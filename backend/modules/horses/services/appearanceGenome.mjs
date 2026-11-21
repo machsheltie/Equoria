@@ -51,6 +51,8 @@ const phaseQualities = new Set(['DIRECT', 'pedigreeInferred', 'STATISTICAL', 'UN
 const provenanceValues = new Set([null, 'legacyInferred']);
 /** A legacy allele pair holds two tokens, so no locus can have observed more. */
 const legacyPairTokens = 2;
+/** One token of a legacy `x/y` pair: not empty, no slash, no whitespace. */
+export const legacyTokenPattern = /^[^/\s]+$/;
 
 /** The horse karyotype: autosomes ECA1-ECA31 plus ECAX. No appearance variant sits on ECAY. */
 const knownChromosomes = new Set([...Array.from({ length: 31 }, (_, i) => `ECA${i + 1}`), 'ECAX']);
@@ -221,21 +223,22 @@ function validateCalls(list, path, errors, onValid) {
   });
 }
 
-/** Every set (size 2+) of present variants that may not share a copy with each other. */
-function exclusiveCliques(variantIds, conflicts) {
-  const cliques = [];
-  const extend = (clique, candidates) => {
-    if (clique.length >= 2) {
-      cliques.push(clique);
+/** Over-full sets (2+) of mutually exclusive variants; a set stops growing once over 1-2 copies. */
+function overfullCliques(variantIds, conflicts, dosage, limit) {
+  const found = [];
+  const extend = (clique, total, candidates) => {
+    if (clique.length >= 2 && total > limit) {
+      found.push({ clique, total });
+      return;
     }
     candidates.forEach((v, i) => {
       if (clique.every(c => conflicts(c, v))) {
-        extend([...clique, v], candidates.slice(i + 1));
+        extend([...clique, v], total + dosage.get(v), candidates.slice(i + 1));
       }
     });
   };
-  extend([], variantIds);
-  return cliques;
+  extend([], 0, variantIds);
+  return found;
 }
 
 /** Per-variant and joint capacity: each copy holds at most one of a mutually exclusive set. */
@@ -251,17 +254,14 @@ function checkCapacity(chromosomeId, dosage, limit, conflicts, errors) {
       });
     }
   }
-  for (const clique of exclusiveCliques([...dosage.keys()], conflicts)) {
-    const total = clique.reduce((sum, id) => sum + dosage.get(id), 0);
-    if (total > limit) {
-      errors.push({
-        code: 'jointSiteCapacityExceeded',
-        chromosome: chromosomeId,
-        variantIds: clique,
-        dosage: total,
-        copies: limit,
-      });
-    }
+  for (const { clique, total } of overfullCliques([...dosage.keys()], conflicts, dosage, limit)) {
+    errors.push({
+      code: 'jointSiteCapacityExceeded',
+      chromosome: chromosomeId,
+      variantIds: clique,
+      dosage: total,
+      copies: limit,
+    });
   }
 }
 
@@ -456,6 +456,7 @@ function validateLegacyRecords(genome, errors) {
       isPlainObject(obs) &&
       typeof obs.legacyLocus === 'string' &&
       typeof obs.token === 'string' &&
+      legacyTokenPattern.test(obs.token) &&
       Number.isInteger(obs.count) &&
       obs.count >= 1 &&
       obs.count <= legacyPairTokens &&

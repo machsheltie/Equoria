@@ -13,7 +13,7 @@ import {
   transmitChromosomeCopy,
 } from '../services/appearanceGenome.mjs';
 import { registryCallRepresentation } from '../services/appearanceCallRecord.mjs';
-import { getVariant } from '../services/appearanceVariantRegistry.mjs';
+import { getVariant, variantRegistry } from '../services/appearanceVariantRegistry.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 /** The registry's call representation; an unknown id gets one so only its id is wrong. */
@@ -704,5 +704,41 @@ describe('appearance genome (review round 7)', () => {
     for (const copy of genome.chromosomes.ECA3.copies) {
       expect(copy.phasedVariants[0]).toMatchObject({ phaseQuality: 'DIRECT', assayId: 'PARENT-ASSAY' });
     }
+  });
+});
+
+describe('validateAppearanceGenome stays bounded on hostile records', () => {
+  const eca3 = Object.keys(variantRegistry).filter(id => variantRegistry[id].chromosome === 'ECA3');
+
+  /** Every listed variant unphased once on ECA3, each in TRANS with every other. */
+  function jointErrorsAllInTrans(ids) {
+    const genome = createEmptyAppearanceGenome({ sexChromosomes: 'XX' });
+    const phaseConstraints = ids.flatMap((a, i) =>
+      ids.slice(i + 1).map(b => ({ kind: 'TRANS', variantIds: [a, b], source: 'legacyEncoded' })),
+    );
+    genome.chromosomes.ECA3 = {
+      copies: [
+        { copyId: 'A', phasedVariants: [] },
+        { copyId: 'B', phasedVariants: [] },
+      ],
+      unphasedCalls: ids.map(id => uc(id, 1)),
+      phaseResolution: 'UNRESOLVED',
+      phaseConstraints,
+    };
+    return validateAppearanceGenome(genome).errors.filter(e => e.code === 'jointSiteCapacityExceeded');
+  }
+
+  test('reports only the smallest over-full sets of mutually exclusive variants', () => {
+    const ids = eca3.filter(id => !getVariant(id).isSentinel && getVariant(id).requiresCisWith.length === 0);
+    const joint = jointErrorsAllInTrans(ids.slice(0, 12));
+    // Any three of twelve single-copy calls that exclude each other overfill two copies.
+    expect(joint).toHaveLength(220);
+    expect(joint.every(e => e.variantIds.length === 3 && e.dosage === 3)).toBe(true);
+  });
+
+  test.each(['', ' ', '/', 'At/A+'])('rejects the legacy observation token %p', token => {
+    const genome = createEmptyAppearanceGenome({ sexChromosomes: 'XX' });
+    genome.legacyObservations = [{ legacyLocus: 'A_Agouti', token, count: 1, reason: 'notAMolecularAllele' }];
+    expect(codes(validateAppearanceGenome(genome))).toContain('invalidField');
   });
 });

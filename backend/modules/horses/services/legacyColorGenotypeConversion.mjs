@@ -32,7 +32,7 @@
  * Slice 1 is not wired into the game; the live code still reads colorGenotype.
  */
 
-import { createEmptyAppearanceGenome } from './appearanceGenome.mjs';
+import { createEmptyAppearanceGenome, legacyTokenPattern } from './appearanceGenome.mjs';
 import { getVariant } from './appearanceVariantRegistry.mjs';
 import { phaseLosses, writeBackPhaseConstraints } from './legacyColorPhaseWriteBack.mjs';
 import { registryCallRepresentation } from './appearanceCallRecord.mjs';
@@ -460,6 +460,15 @@ export function toLegacyColorGenotype(genome) {
         legacyLocus: obs.legacyLocus,
         token: obs.token,
         count: obs.count,
+      });
+      continue;
+    }
+    // A token holding a slash, a space or nothing would break the `x/y` pair.
+    if (typeof obs.token !== 'string' || !legacyTokenPattern.test(obs.token)) {
+      loss.push({
+        code: 'invalidObservationToken',
+        legacyLocus: obs.legacyLocus,
+        token: obs.token,
       });
       continue;
     }

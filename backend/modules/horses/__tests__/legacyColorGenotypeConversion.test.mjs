@@ -785,3 +785,11 @@ test('a corrupt trillion-copy dosage returns at once instead of looping', () => 
   expect(genotype.W_DominantWhite).toBe('w/w');
   expect(loss.filter(l => l.code === 'invalidCallDosage')).toHaveLength(3);
 });
+
+test('back conversion writes no observation token that would break the legacy pair', () => {
+  const { genome } = fromLegacyColorGenotype({ A_Agouti: 'At/a' });
+  genome.legacyObservations[0].token = '/';
+  const { genotype, loss } = toLegacyColorGenotype(genome);
+  expect(genotype.A_Agouti).toBe('A/a');
+  expect(loss).toContainEqual({ code: 'invalidObservationToken', legacyLocus: 'A_Agouti', token: '/' });
+});
