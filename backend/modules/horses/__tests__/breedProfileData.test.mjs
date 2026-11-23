@@ -62,6 +62,27 @@ describe('the DB breed profiles agree with the seed files (owner ruling 2026-10-
     expect(carriers).toEqual([]);
   });
 
+  // Owner ruling q399 (2026-11-20): W20/W20 horses live (q394), so no breed
+  // forbids them. Old contract: these five breeds listed W20/W20 as disallowed.
+  // Their other dominant-white entries (W4, W10, W22) stay.
+  it.each([
+    ['American Indian Horse', ['W4/W4']],
+    ['American Paint Horse', ['W4/W4', 'W10/W10']],
+    ['American Quarter Horse', ['W4/W4']],
+    ['American Saddlebred', ['W22/W22']],
+    ['American Warmblood', ['W4/W4', 'W22/W22']],
+  ])('%s: disallows %j and not W20/W20, in the seed file and the DB (owner q399)', (name, whites) => {
+    expect(seedProfiles[name].disallowedCombinations.W_DominantWhite).toEqual(whites);
+    expect(getBreedProfile(name).disallowedCombinations.W_DominantWhite).toEqual(whites);
+  });
+
+  it('no breed disallows W20/W20 (owner q399)', () => {
+    const carriers = Object.entries(seedProfiles)
+      .filter(([, p]) => (p.disallowedCombinations?.W_DominantWhite ?? []).includes('W20/W20'))
+      .map(([name]) => name);
+    expect(carriers).toEqual([]);
+  });
+
   it('carries no starterStats copy (backend/data/breedStarterStats.json is the one copy)', () => {
     expect(Object.values(seedProfiles).filter(p => 'starterStats' in p)).toEqual([]);
   });

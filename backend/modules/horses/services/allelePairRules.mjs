@@ -50,8 +50,8 @@ export const lethalCombinations = {
  *
  * Shape: `{ locus: Set<allelePairKey> }` (order-free keys). A breed may
  * forbid genotypes that are not biologically lethal (e.g. AQH forbids the
- * dominant-white homozygotes W4/W4 and W20/W20 because the breed registry does
- * not recognise those). These are enforced exactly like lethals during
+ * dominant-white homozygote W4/W4; owner ruling q399 removed W20/W20 from
+ * every breed's list because W20/W20 horses live). These are enforced exactly like lethals during
  * inheritance (reroll, then non-disallowed fallback).
  *
  * @param {Object|null} breedProfile - foal breed's breedGeneticProfile JSONB
