@@ -49,6 +49,7 @@ import {
   generateGenotype,
   calculatePhenotype,
   generateMarkings,
+  buildAppearanceGenomeRecord,
 } from '../modules/horses/index.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -96,7 +97,7 @@ async function run() {
   // Candidate set: breedless starters with a non-null genotype. We filter to
   // default-signature in-memory (raw JSON-equality in SQL is brittle).
   const candidates = await prisma.$queryRaw`
-    SELECT id, "colorGenotype"
+    SELECT id, sex, "colorGenotype"
     FROM horses
     WHERE name LIKE '%''s First Horse'
       AND "breedId" IS NULL
@@ -121,12 +122,15 @@ async function run() {
       const baseColor = calculatePhenotype(colorGenotype, null);
       const markings = generateMarkings(null, baseColor.colorName, Math.random, colorGenotype);
       const phenotype = { ...baseColor, ...markings };
+      // Genetics slice 2: the phased genome is written with the genotype, in the same UPDATE.
+      const appearanceGenome = buildAppearanceGenomeRecord(colorGenotype, horse.sex);
 
       if (!dryRun) {
         // id-scoped single-row update — never bulk/unscoped.
         await prisma.$executeRaw`
           UPDATE horses
           SET "colorGenotype" = ${JSON.stringify(colorGenotype)}::jsonb,
+              "appearanceGenome" = ${JSON.stringify(appearanceGenome)}::jsonb,
               phenotype = ${JSON.stringify(phenotype)}::jsonb
           WHERE id = ${horse.id}
         `;

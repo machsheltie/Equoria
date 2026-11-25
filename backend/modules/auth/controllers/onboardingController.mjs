@@ -62,6 +62,7 @@ import {
   breedBirthDisciplineScores,
   rollCoatImageUrl,
   defaultHorseImageUrl,
+  appearanceGenomeWriteFields,
 } from '../../horses/index.mjs';
 import { generateStoreHorseTraitRoster } from '../../traits/index.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
@@ -351,6 +352,8 @@ export const advanceOnboarding = async (req, res, next) => {
     // a missing breed.
     let starterColorGenotype = null;
     let starterPhenotype = null;
+    // Genetics slice 2: the phased genome written with the genotype, built outside the tx too.
+    let starterAppearanceGenome = {};
     if (hasHorseCustomization) {
       let breedGeneticProfile = null;
       try {
@@ -386,6 +389,7 @@ export const advanceOnboarding = async (req, res, next) => {
         starterColorGenotype,
       );
       starterPhenotype = { ...starterBaseColor, ...starterMarkings };
+      starterAppearanceGenome = appearanceGenomeWriteFields(starterColorGenotype, normalizedGender);
     }
 
     // Equoria-7x9po: transient P2028 tx-timeout -> retryable 503 (AppError
@@ -456,6 +460,7 @@ export const advanceOnboarding = async (req, res, next) => {
             // picked), and a breed with coat portraits rolls the horse's one portrait.
             // A color with no portrait keeps the column default (the breed picture).
             colorGenotype: starterColorGenotype,
+            ...starterAppearanceGenome,
             phenotype: starterPhenotype,
             imageUrl: rollCoatImageUrl(breed.name, starterPhenotype) ?? defaultHorseImageUrl,
           };

@@ -167,6 +167,10 @@ model Horse {
   /// Coat color genetics (Epic 31E)
   colorGenotype           Json?                 // Allele pairs per locus: { E_Extension: "E/e", ... }
   phenotype               Json?                 // Calculated phenotype: { colorName, shade, markings, ... }. The one source of a horse's color and markings.
+  /// Genetics slice 2 (Equoria-8xxnf, owner q396): the phased genome converted from colorGenotype,
+  /// written with it in the same write. colorGenotype stays the live source; never sent to players.
+  /// One owner: backend/modules/horses/services/appearanceGenomeRecord.mjs.
+  appearanceGenome        Json?
   shade                   String?
   imageUrl                String?               @default("/images/samplehorse.JPG")
   /// Traits and characteristics

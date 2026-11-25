@@ -13,6 +13,7 @@ import { generateGenotype } from './genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from './phenotypeCalculationService.mjs';
 import { generateMarkings } from './markingGenerationService.mjs';
 import { hasNoChosenPicture, rollCoatImageUrl } from './coatImageService.mjs';
+import { appearanceGenomeWriteFields } from './appearanceGenomeRecord.mjs';
 
 /** The breed id a createHorse call names, in any of its accepted shapes. */
 function breedIdOf(breedId, breed) {
@@ -258,6 +259,8 @@ async function createHorse(horseData, client = prisma) {
         ...(sex && { sex }),
         ...(dateOfBirth && { dateOfBirth: new Date(dateOfBirth) }),
         ...(resolvedColorGenotype && { colorGenotype: resolvedColorGenotype }),
+        // Genetics slice 2: the phased genome is written with the genotype, in this same insert.
+        ...(resolvedColorGenotype && appearanceGenomeWriteFields(resolvedColorGenotype, sex)),
         ...(resolvedPhenotype && { phenotype: resolvedPhenotype }),
         ...(shade && { shade }),
         ...(resolvedImageUrl && { imageUrl: resolvedImageUrl }),

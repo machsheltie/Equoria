@@ -66,6 +66,7 @@ import {
   breedBirthDisciplineScores,
   defaultTemperamentBreed,
   horseNameMaxLength,
+  buildAppearanceGenomeRecord,
 } from '../../horses/index.mjs';
 import { generateStoreHorseTraitRoster } from '../../traits/index.mjs';
 
@@ -225,9 +226,15 @@ export async function createStarterHorseForNewUser(
         starterGenotype,
       );
       const starterPhenotype = { ...starterBaseColor, ...starterMarkings };
+      // Genetics slice 2: the phased genome is written with the genotype, in this same UPDATE.
+      const starterAppearanceGenome = buildAppearanceGenomeRecord(
+        starterGenotype,
+        starterHorse.sex,
+      );
       await prisma.$executeRaw`
         UPDATE horses
         SET "colorGenotype" = ${JSON.stringify(starterGenotype)}::jsonb,
+            "appearanceGenome" = ${JSON.stringify(starterAppearanceGenome)}::jsonb,
             phenotype = ${JSON.stringify(starterPhenotype)}::jsonb
         WHERE id = ${starterHorse.id}
       `;

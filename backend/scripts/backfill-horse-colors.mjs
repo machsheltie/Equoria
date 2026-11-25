@@ -22,6 +22,7 @@ import {
   generateGenotype,
   calculateBreedPhenotype,
   generateMarkings,
+  buildAppearanceGenomeRecord,
 } from '../modules/horses/index.mjs';
 
 /**
@@ -56,11 +57,11 @@ export async function backfillHorseColors({
   // Prisma's JSON null filter is complex; use raw SQL instead for reliability
   const horses = Array.isArray(horseIds)
     ? await prisma.$queryRaw`
-        SELECT id, "breedId", "colorGenotype" FROM horses
+        SELECT id, sex, "breedId", "colorGenotype" FROM horses
         WHERE phenotype IS NULL AND id = ANY(${horseIds}::int[])
       `
     : await prisma.$queryRaw`
-        SELECT id, "breedId", "colorGenotype" FROM horses WHERE phenotype IS NULL
+        SELECT id, sex, "breedId", "colorGenotype" FROM horses WHERE phenotype IS NULL
       `;
 
   log(`Found ${horses.length} horses without color data. Generating...`);
@@ -99,6 +100,10 @@ export async function backfillHorseColors({
       );
       const phenotype = { ...baseColor, ...markings };
       const genotypeJson = JSON.stringify(colorGenotype);
+      // Genetics slice 2: a generated genotype is written with its phased genome.
+      const appearanceGenomeJson = JSON.stringify(
+        buildAppearanceGenomeRecord(colorGenotype, horse.sex),
+      );
       const phenotypeJson = JSON.stringify(phenotype);
 
       // Raw SQL since the Prisma client in packages/database may be stale.
@@ -114,6 +119,7 @@ export async function backfillHorseColors({
           : tx.$executeRaw`
               UPDATE horses
               SET "colorGenotype" = ${genotypeJson}::jsonb,
+                  "appearanceGenome" = ${appearanceGenomeJson}::jsonb,
                   phenotype = ${phenotypeJson}::jsonb
               WHERE id = ${horse.id}
                 AND phenotype IS NULL

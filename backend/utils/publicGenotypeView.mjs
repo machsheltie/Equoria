@@ -22,12 +22,35 @@
  *     or, for a row without one, from the horse the request's ownership check
  *     verified (`horseId`/`id` equal to it). Anything else is held back.
  *
+ * Genetics slice 2 (Equoria-8xxnf): `appearanceGenome`, the phased genome
+ * stored beside `colorGenotype`, is internal. `withoutAppearanceGenome` drops it
+ * from every object for every viewer, the game admin included, and
+ * `withoutHiddenGenotype` applies it first.
+ *
  * Copy-on-write (utils/copyOnWriteRewrite.mjs): the input is never mutated.
  * Pure: no database access.
  */
 import { rewriteMatching } from './copyOnWriteRewrite.mjs';
 
 const holdsGenotype = node => Object.hasOwn(node, 'colorGenotype');
+
+const holdsAppearanceGenome = node => Object.hasOwn(node, 'appearanceGenome');
+
+function withoutAppearanceGenomeKey(node) {
+  const { appearanceGenome: _dropped, ...rest } = node;
+  return rest;
+}
+
+/**
+ * `body` with `appearanceGenome` removed from every object, at any depth.
+ *
+ * @template T
+ * @param {T} body
+ * @returns {T}
+ */
+export function withoutAppearanceGenome(body) {
+  return rewriteMatching(body, holdsAppearanceGenome, withoutAppearanceGenomeKey);
+}
 
 function withoutGenotypeKey(node) {
   const { colorGenotype: _dropped, ...rest } = node;
@@ -67,8 +90,8 @@ function viewerOwns(node, viewer) {
 }
 
 /**
- * `body` with `colorGenotype` removed from every object (at any depth) unless
- * the viewer is the game admin, or the row is marked `colorGeneticsTested: true`
+ * `body` without `appearanceGenome` anywhere, and with `colorGenotype` removed
+ * from every object (at any depth) unless the viewer is the game admin, or the row is marked `colorGeneticsTested: true`
  * AND the viewer owns the horse.
  *
  * @template T
@@ -77,11 +100,12 @@ function viewerOwns(node, viewer) {
  * @returns {T}
  */
 export function withoutHiddenGenotype(body, viewer = {}) {
+  const sendable = withoutAppearanceGenome(body);
   if (viewer.isAdmin === true) {
-    return body;
+    return sendable;
   }
   return rewriteMatching(
-    body,
+    sendable,
     node => holdsGenotype(node) && (node.colorGeneticsTested !== true || !viewerOwns(node, viewer)),
     withoutGenotypeKey,
   );

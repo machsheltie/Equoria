@@ -148,7 +148,9 @@ function splitPair(value) {
     return null;
   }
   const parts = value.split('/');
-  return parts.length === 2 && parts.every(p => p.length > 0) ? parts : null;
+  // Each half must be one allele token (legacyTokenPattern: not empty, no
+  // whitespace), the same rule the validator applies to stored tokens.
+  return parts.length === 2 && parts.every(p => legacyTokenPattern.test(p)) ? parts : null;
 }
 
 function chromosomeFor(genome, chromosomeId) {

@@ -1,0 +1,233 @@
+/**
+ * appearanceGenomeRecord.mjs
+ *
+ * The stored appearance-genome record (genetics master spec §17, Equoria-8xxnf
+ * slice 2, owner ruling q396): `Horse.appearanceGenome` holds the phased genome
+ * converted from `Horse.colorGenotype`, which stays the game's live colour
+ * source. Nothing in the game reads the record yet, and no player ever receives
+ * it (utils/publicGenotypeView.mjs drops it from every response).
+ *
+ * This file is the one owner of that JSON value:
+ *   - `buildAppearanceGenomeRecord` converts a legacy genotype. It never throws.
+ *     A genotype that cannot be converted, whose genome fails validation, or
+ *     that does not survive the trip back to the legacy shape and forward
+ *     again, becomes a `quarantined` record with no genome and the reasons in
+ *     `problems`; the horse's `colorGenotype` is never changed.
+ *   - `readAppearanceGenomeRecord` checks a stored value before anyone uses it:
+ *     `missing`, `unreadable`, `stale` (built from a different genotype or
+ *     sex), `quarantined`, or `current`.
+ *   - `appearanceGenomeWriteFields` is what every write of `colorGenotype`
+ *     spreads into the same Prisma write, so both columns change together.
+ *
+ * Pure: no database access.
+ */
+
+import { createHash } from 'node:crypto';
+import { canonicalizeHorseSexOrNull } from '../../../../packages/database/horseSexCanonical.mjs';
+import { validateAppearanceGenome } from './appearanceGenome.mjs';
+import {
+  fromLegacyColorGenotype,
+  toLegacyColorGenotype,
+} from './legacyColorGenotypeConversion.mjs';
+
+export const appearanceGenomeRecordVersion = 1;
+
+const statuses = new Set(['converted', 'quarantined']);
+const sexValues = new Set(['XX', 'XY', 'UNKNOWN']);
+const xxSexes = new Set(['Mare', 'Filly']);
+const xySexes = new Set(['Stallion', 'Colt']);
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** Canonical JSON: object keys sorted at every depth, array order kept. */
+function canonicalJson(value) {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(',')}]`;
+  }
+  if (isPlainObject(value)) {
+    const keys = Object.keys(value).sort();
+    return `{${keys.map(k => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+/**
+ * The same as canonicalJson, but array order is ignored too. Used only to
+ * compare two conversions of one horse, where call and observation order
+ * follows the legacy key order and means nothing.
+ */
+function orderFreeJson(value) {
+  if (Array.isArray(value)) {
+    return `[${value.map(orderFreeJson).sort().join(',')}]`;
+  }
+  if (isPlainObject(value)) {
+    const keys = Object.keys(value).sort();
+    return `{${keys.map(k => `${JSON.stringify(k)}:${orderFreeJson(value[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+/**
+ * @param {unknown} sex - Horse.sex
+ * @returns {'XX'|'XY'|'UNKNOWN'}
+ */
+export function sexChromosomesFor(sex) {
+  let canonical;
+  try {
+    canonical = canonicalizeHorseSexOrNull(sex);
+  } catch {
+    // Not one of the game's four sexes: the chromosomes are unknown.
+    return 'UNKNOWN';
+  }
+  if (xxSexes.has(canonical)) {
+    return 'XX';
+  }
+  return xySexes.has(canonical) ? 'XY' : 'UNKNOWN';
+}
+
+/**
+ * SHA-256 of the genotype's canonical JSON, so a record can tell whether it
+ * was built from the genotype the horse has now.
+ *
+ * @param {unknown} colorGenotype
+ * @returns {string} 64 hex characters
+ */
+export function legacyGenotypeFingerprint(colorGenotype) {
+  return createHash('sha256').update(canonicalJson(colorGenotype)).digest('hex');
+}
+
+function quarantined(base, problems) {
+  return {
+    ...base,
+    status: 'quarantined',
+    genome: null,
+    unresolved: [],
+    reconciliations: [],
+    problems,
+  };
+}
+
+/** Problems with converting the genome back and forward again; empty when nothing is lost. */
+function roundTripProblems(genome, sexChromosomes) {
+  const back = toLegacyColorGenotype(genome);
+  if (back.loss.length > 0) {
+    return [{ code: 'roundTripLoss', loss: back.loss }];
+  }
+  const again = fromLegacyColorGenotype(back.genotype, { sexChromosomes }).genome;
+  return orderFreeJson(again) === orderFreeJson(genome) ? [] : [{ code: 'roundTripMismatch' }];
+}
+
+/**
+ * @param {unknown} colorGenotype - Horse.colorGenotype
+ * @param {unknown} sex - Horse.sex
+ * @returns {object|null} the record, or null when the horse has no genotype
+ */
+export function buildAppearanceGenomeRecord(colorGenotype, sex) {
+  if (colorGenotype === null || colorGenotype === undefined) {
+    return null;
+  }
+  const sexChromosomes = sexChromosomesFor(sex);
+  const base = {
+    recordVersion: appearanceGenomeRecordVersion,
+    sourceFingerprint: legacyGenotypeFingerprint(colorGenotype),
+    sexChromosomes,
+  };
+  try {
+    const { genome, unresolved, reconciliations } = fromLegacyColorGenotype(colorGenotype, {
+      sexChromosomes,
+    });
+    const { valid, errors } = validateAppearanceGenome(genome);
+    if (!valid) {
+      return quarantined(base, [{ code: 'invalidGenome', errors }]);
+    }
+    const lost = roundTripProblems(genome, sexChromosomes);
+    if (lost.length > 0) {
+      return quarantined(base, lost);
+    }
+    return { ...base, status: 'converted', genome, unresolved, reconciliations, problems: [] };
+  } catch (error) {
+    return quarantined(base, [
+      { code: 'conversionFailed', message: String(error?.message ?? error) },
+    ]);
+  }
+}
+
+/**
+ * The Prisma data fields to spread into every write that sets `colorGenotype`.
+ *
+ * @param {unknown} colorGenotype
+ * @param {unknown} sex
+ * @returns {{ appearanceGenome?: object }}
+ */
+export function appearanceGenomeWriteFields(colorGenotype, sex) {
+  const record = buildAppearanceGenomeRecord(colorGenotype, sex);
+  return record === null ? {} : { appearanceGenome: record };
+}
+
+function shapeProblems(stored) {
+  if (!isPlainObject(stored)) {
+    return [{ code: 'notAnObject' }];
+  }
+  const problems = [];
+  if (stored.recordVersion !== appearanceGenomeRecordVersion) {
+    problems.push({ code: 'wrongRecordVersion' });
+  }
+  if (!statuses.has(stored.status)) {
+    problems.push({ code: 'unknownStatus' });
+  }
+  if (typeof stored.sourceFingerprint !== 'string') {
+    problems.push({ code: 'missingFingerprint' });
+  }
+  if (!sexValues.has(stored.sexChromosomes)) {
+    problems.push({ code: 'invalidSexChromosomes' });
+  }
+  for (const list of ['unresolved', 'reconciliations', 'problems']) {
+    if (!Array.isArray(stored[list])) {
+      problems.push({ code: 'notAList', field: list });
+    }
+  }
+  if (stored.status === 'quarantined' && stored.genome !== null) {
+    problems.push({ code: 'quarantinedWithGenome' });
+  }
+  if (stored.status === 'converted') {
+    const { valid, errors } = validateAppearanceGenome(stored.genome);
+    if (!valid) {
+      problems.push({ code: 'invalidGenome', errors });
+    } else if (stored.genome.sexChromosomes !== stored.sexChromosomes) {
+      problems.push({ code: 'sexChromosomesDisagree' });
+    }
+  }
+  return problems;
+}
+
+/**
+ * Check a stored record against the horse it belongs to. Never throws.
+ *
+ * @param {unknown} stored - Horse.appearanceGenome
+ * @param {{ colorGenotype: unknown, sex: unknown }} source - the horse's current values
+ * @returns {{ state: 'missing'|'unreadable'|'stale'|'quarantined'|'current', record: object|null, problems: object[] }}
+ */
+export function readAppearanceGenomeRecord(stored, { colorGenotype, sex }) {
+  if (stored === null || stored === undefined) {
+    return { state: 'missing', record: null, problems: [] };
+  }
+  const problems = shapeProblems(stored);
+  if (problems.length > 0) {
+    return { state: 'unreadable', record: null, problems };
+  }
+  const sameSource =
+    colorGenotype !== null &&
+    colorGenotype !== undefined &&
+    stored.sourceFingerprint === legacyGenotypeFingerprint(colorGenotype) &&
+    stored.sexChromosomes === sexChromosomesFor(sex);
+  if (!sameSource) {
+    return { state: 'stale', record: stored, problems: [] };
+  }
+  return {
+    state: stored.status === 'converted' ? 'current' : 'quarantined',
+    record: stored,
+    problems: [],
+  };
+}

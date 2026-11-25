@@ -38,6 +38,12 @@ export { runFoalingJob, createFoalFromPregnancy } from './services/foalingServic
 export { writeBirthdayTx, assertHorseTakesNewStaffTx } from './services/horseRetirementStaff.mjs';
 export { genericDefaults, generateGenotype } from './services/genotypeGenerationService.mjs';
 export { createHorse } from './services/horseCreation.mjs';
+// Genetics slice 2 (Equoria-8xxnf): every write of colorGenotype outside this module spreads these fields.
+export {
+  appearanceGenomeWriteFields,
+  buildAppearanceGenomeRecord,
+  readAppearanceGenomeRecord,
+} from './services/appearanceGenomeRecord.mjs';
 // Owner request 2026-10-28 (Equoria-vqz4b, Equoria-17zgu): marketplace's Horse Trader and auth's
 // onboarding roll conformation and gaits from the breed's ranges.
 export {
