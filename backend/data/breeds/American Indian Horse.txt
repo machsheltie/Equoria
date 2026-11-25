@@ -9,7 +9,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Ch_Champagne": ["n/n", "Ch/n"],
     "G_Gray": ["g/g", "G/g", "G/G"],
     "Rn_Roan": ["rn/rn", "Rn/rn", "Rn/Rn"],
-    "W_DominantWhite": ["w/w", "W4/w", "W20/w"],
+    "W_DominantWhite": ["w/w", "W4/w", "W20/w", "W20/W20"],
     "TO_Tobiano": ["to/to", "TO/to", "TO/TO"],
     "O_FrameOvero": ["n/n", "O/n"],
     "SB1_Sabino1": ["n/n", "SB1/n"],

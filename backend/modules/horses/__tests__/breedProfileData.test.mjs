@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { validateProfile } from '../../../seed/breedProfileValidator.mjs';
 import { getBreedProfile } from '../data/breedProfileLoader.mjs';
+import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const dataDir = resolve(__dirname, '../../../data');
@@ -74,6 +75,24 @@ describe('the DB breed profiles agree with the seed files (owner ruling 2026-10-
   ])('%s: disallows %j and not W20/W20, in the seed file and the DB (owner q399)', (name, whites) => {
     expect(seedProfiles[name].disallowedCombinations.W_DominantWhite).toEqual(whites);
     expect(getBreedProfile(name).disallowedCombinations.W_DominantWhite).toEqual(whites);
+  });
+
+  // Codex review of q399 (2026-11-25): the allowedAlleles whitelist listed only
+  // W20/w, so inheritance replaced a W20/W20 foal with w/w. Old contract: these
+  // five breeds' whitelists held W20/w and no W20/W20.
+  it.each([
+    'American Indian Horse',
+    'American Paint Horse',
+    'American Quarter Horse',
+    'American Saddlebred',
+    'American Warmblood',
+  ])('%s: two W20/w parents can have a W20/W20 foal, by the seed and the DB profile (owner q394, q399)', name => {
+    const parent = { W_DominantWhite: 'W20/w' };
+    const firstAllele = () => 0.1;
+    for (const profile of [seedProfiles[name], getBreedProfile(name)]) {
+      const foal = inheritColorGenotype(parent, parent, profile, firstAllele);
+      expect(foal.W_DominantWhite).toBe('W20/W20');
+    }
   });
 
   it('no breed disallows W20/W20 (owner q399)', () => {
