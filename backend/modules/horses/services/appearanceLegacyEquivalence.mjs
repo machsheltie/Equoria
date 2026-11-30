@@ -8,7 +8,8 @@
  *
  * Owner ruling q413: equivalence is biology only. Compared: base pigment
  * family, dilution dosage or presence, the expression of the recessive
- * dilutions (pearl, snowdrop, sunshine, mushroom: carrier versus expressed),
+ * dilutions (pearl, snowdrop, sunshine, mushroom: carrier versus expressed,
+ * and for mushroom cryptic on a black coat as the resolver reads it),
  * true dun (nd1/nd2 is non-dun), gray presence, major white-pattern presence,
  * and cryptic versus expressed silver.
  * Never compared: colour names, shades, descriptors, gray stage or subtype,
@@ -25,9 +26,10 @@
  *   match              both engines read the same biology;
  *   expectedLegacyGap  they differ for one named, documented reason below;
  *   notComparable      one side has no reading (an unreadable legacy value,
- *                      no colour genetics, a channel the live engine lacks, or
- *                      an SLC45A2 compound whose phase the genome does not
- *                      know: reason phaseUnknown);
+ *                      no colour genetics, a channel the live engine lacks, an
+ *                      SLC45A2 compound whose phase the genome does not know:
+ *                      reason phaseUnknown, or an expressing mushroom dose on a
+ *                      base the genome cannot read: basePigmentUnresolved);
  *   unexpectedMismatch anything else. Slice 3 accepts none in its domain.
  *
  * Pure: no database.
@@ -78,20 +80,6 @@ function liveCompoundExpression(copies, partnerCopies) {
   }
   return copies >= 2 || partnerCopies >= 1 ? 'expressed' : 'carrier';
 }
-
-/**
- * The molecular mushroom reading on the same scale. Masking by a body-wide
- * black coat (cryptic) is base pigment's business, compared in its own channel;
- * the live engine also counts mushroom as acting there (it names Mushroom
- * Black). An unresolved base leaves the dose itself known.
- */
-const molecularMushroomExpression = Object.freeze({
-  none: 'none',
-  carrier: 'carrier',
-  expressed: 'expressed',
-  cryptic: 'expressed',
-  unresolved: 'expressed',
-});
 
 /**
  * Whether the live engine reads this genotype as non-red only because of its
@@ -170,7 +158,9 @@ export function projectMolecularBiology(interpretation) {
     champagnePresent: dilutions.champagne.copies > 0,
     trueDunPresent: dilutions.trueDun.copies > 0,
     silverExpressed: dilutions.silver.expression === 'expressed',
-    mushroomExpression: molecularMushroomExpression[dilutions.mushroom.expression],
+    // As the resolver reads it: none, carrier, expressed, cryptic (two copies
+    // on a body-wide black coat) or unresolved (the base itself is unread).
+    mushroomExpression: dilutions.mushroom.expression,
     grayPresent: gray.present,
     dominantWhitePresent: patterns.dominantWhite.present,
     tobianoPresent: patterns.tobiano.present,
@@ -225,15 +215,31 @@ export const molecularOnlyChannels = Object.freeze({
   patternOnePresent: 'liveEngineReadsPatternOneOnlyInNames',
 });
 
-/**
- * Copies of cream the conversion recovered from the Prl_Pearl slot alone, or
- * 0 when the live genotype's own pearl slot does not name that many creams.
- */
-function pearlSlotCreamsAdded(record, colorGenotype) {
-  const added = record.genome.legacyObservations
-    .filter(obs => obs.legacyLocus === 'Prl_Pearl' && obs.reason === 'pearlSlotCreamAdded')
+function pearlSlotObservedCreams(record, reason) {
+  return record.genome.legacyObservations
+    .filter(obs => obs.legacyLocus === 'Prl_Pearl' && obs.token === 'cr' && obs.reason === reason)
     .reduce((sum, obs) => sum + obs.count, 0);
-  return legacyTokenCopies(colorGenotype.Prl_Pearl, 'cr') >= added ? added : 0;
+}
+
+/**
+ * Copies of cream the conversion recovered from the Prl_Pearl slot alone, or 0
+ * unless the record accounts for the live pearl slot exactly. Every `cr` in
+ * the live slot is either matched to a Cr_Cream cream or added, so: the
+ * recorded matched plus added creams equal the slot's `cr` count; the added
+ * creams are exactly the slot creams the live Cr_Cream does not already hold;
+ * and the genome holds exactly that many more creams than the live engine. A
+ * conversion that kept only some of the slot's creams is not this gap.
+ */
+function pearlSlotCreamsAdded({ record, colorGenotype, legacyForm, interpretation }) {
+  const added = pearlSlotObservedCreams(record, 'pearlSlotCreamAdded');
+  const matched = pearlSlotObservedCreams(record, 'pearlSlotCreamMatched');
+  const slotCreams = legacyTokenCopies(colorGenotype.Prl_Pearl, 'cr');
+  const exact =
+    added > 0 &&
+    matched + added === slotCreams &&
+    added === Math.max(0, slotCreams - legacyForm.creamCopies) &&
+    interpretation.dilutions.cream.copies - legacyForm.creamCopies === added;
+  return exact ? added : 0;
 }
 
 /**
@@ -290,12 +296,16 @@ export const expectedLegacyGaps = Object.freeze([
     // Cr_Cream, the live engine also leaves that horse's single pearl a carrier,
     // while the genome holds the trans cream/pearl compound, which expresses.
     //
-    // Narrow: the live genotype's pearl slot must itself name at least that
-    // many creams. Cream: the genome has exactly the added creams more. Pearl:
-    // one pearl, trans to a cream, and the live engine sees no cream at all.
+    // Narrow, for both channels: the record accounts for the live pearl slot
+    // exactly (pearlSlotCreamsAdded: recorded slot creams equal the slot's `cr`
+    // count, the added ones are exactly those Cr_Cream lacks, and the genome's
+    // cream excess equals them). Cream: the genome has exactly the added creams
+    // more. Pearl: one pearl, trans to a cream, and the live engine sees no
+    // cream at all.
     reason: 'liveEngineCountsCreamOnlyInCreamSlot',
-    explains({ channel, legacy, molecular, record, colorGenotype, legacyForm, interpretation }) {
-      const added = pearlSlotCreamsAdded(record, colorGenotype);
+    explains(context) {
+      const { channel, legacy, molecular, legacyForm, interpretation } = context;
+      const added = pearlSlotCreamsAdded(context);
       if (added === 0) {
         return false;
       }
@@ -321,6 +331,10 @@ export const expectedLegacyGaps = Object.freeze([
     //
     // Narrow: exactly one mushroom copy on both sides, live expressed, genome a
     // carrier. A genome that lost or gained a copy is not this gap.
+    //
+    // One copy on a black coat is this gap and only this one: the resolver
+    // reads a single copy as a carrier on any base (masking applies only to an
+    // expressed dose), so the black-coat gap below never sees one copy.
     reason: 'liveEngineExpressesRecessiveMushroomFromOneCopy',
     explains({ legacy, molecular, interpretation, colorGenotype }) {
       return (
@@ -331,7 +345,43 @@ export const expectedLegacyGaps = Object.freeze([
       );
     },
   },
+  {
+    name: 'mushroomShownOnNonRedBase',
+    channels: ['mushroomExpression'],
+    // MFSD12 mushroom dilutes red pigment, so two copies on a body-wide black
+    // coat have nothing to act on: the resolver reads them as cryptic. Live
+    // coatColorNaming.readState shows mushroom on any base (it names Mushroom
+    // Black). The owner decides at cutover; slice 3 changes nothing.
+    //
+    // Narrow: two mushroom copies on both sides, the genome's base readable and
+    // black, the live base black too, live expressed, genome cryptic. A genome
+    // that gained or lost a copy, or whose base the live engine does not share,
+    // is not this gap.
+    reason: 'liveEngineShowsMushroomOnBlackBase',
+    explains({ legacy, molecular, interpretation, colorGenotype, legacyForm }) {
+      return (
+        legacy === 'expressed' &&
+        molecular === 'cryptic' &&
+        interpretation.basePigment.family === 'black' &&
+        legacyForm.basePigmentFamily === 'black' &&
+        interpretation.dilutions.mushroom.copies === 2 &&
+        legacyTokenCopies(colorGenotype.MFSD12_Mushroom, 'M') === 2
+      );
+    },
+  },
 ]);
+
+/**
+ * Molecular values that are no reading at all, with the notComparable reason.
+ * phaseDependent: an SLC45A2 compound whose copies are known but whose phase is
+ * not, so the genome cannot say whether it expresses. unresolved: mushroom
+ * whose dose would express but whose base the genome cannot read, so it cannot
+ * say whether a black coat hides it.
+ */
+const molecularValuesWithoutReading = Object.freeze({
+  phaseDependent: 'phaseUnknown',
+  unresolved: 'basePigmentUnresolved',
+});
 
 function rejected(reason, problems) {
   return { status: 'rejected', reason, problems, channels: [] };
@@ -350,10 +400,8 @@ function compareChannel({ channel, legacyLoci }, context) {
       legacyLoci: unreadable,
     };
   }
-  if (molecular === 'phaseDependent') {
-    // An SLC45A2 compound whose copies are known but whose phase is not: the
-    // genome cannot say whether it expresses, so there is nothing to compare.
-    return { ...base, outcome: 'notComparable', reason: 'phaseUnknown' };
+  if (Object.hasOwn(molecularValuesWithoutReading, molecular)) {
+    return { ...base, outcome: 'notComparable', reason: molecularValuesWithoutReading[molecular] };
   }
   if (legacy === molecular) {
     return { ...base, outcome: 'match' };
