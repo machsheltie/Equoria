@@ -126,6 +126,9 @@ export function projectLegacyBiology(colorGenotype) {
     silverExpressed: state.silver,
     // readState's own reading: mushroom shows from any copy.
     mushroomExpression: state.mushroom ? 'expressed' : 'none',
+    // readState keeps only a yes/no for mushroom, so the dose is counted
+    // structurally from the same pair it reads (missing = N/N, as live).
+    mushroomCopies: legacyTokenCopies(colorGenotype.MFSD12_Mushroom ?? 'N/N', 'M'),
     grayPresent: noWhite.isGrey,
     dominantWhitePresent: dominantWhiteName(colorGenotype.W_DominantWhite) !== null,
     tobianoPresent: noWhite.hasTobiano,
@@ -161,6 +164,7 @@ export function projectMolecularBiology(interpretation) {
     // As the resolver reads it: none, carrier, expressed, cryptic (two copies
     // on a body-wide black coat) or unresolved (the base itself is unread).
     mushroomExpression: dilutions.mushroom.expression,
+    mushroomCopies: dilutions.mushroom.copies,
     grayPresent: gray.present,
     dominantWhitePresent: patterns.dominantWhite.present,
     tobianoPresent: patterns.tobiano.present,
@@ -192,6 +196,7 @@ export const comparedChannels = Object.freeze([
   { channel: 'trueDunPresent', legacyLoci: ['D_Dun'] },
   { channel: 'silverExpressed', legacyLoci: ['Z_Silver', 'E_Extension', 'EDXW'] },
   { channel: 'mushroomExpression', legacyLoci: ['MFSD12_Mushroom'] },
+  { channel: 'mushroomCopies', legacyLoci: ['MFSD12_Mushroom'] },
   { channel: 'grayPresent', legacyLoci: ['G_Gray'] },
   { channel: 'dominantWhitePresent', legacyLoci: ['W_DominantWhite'] },
   { channel: 'tobianoPresent', legacyLoci: ['TO_Tobiano'] },

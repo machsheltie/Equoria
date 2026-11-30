@@ -281,10 +281,15 @@ describe('dilution expression is compared, not only presence or copies', () => {
       legacy: 'expressed',
       molecular: 'carrier',
     });
-    // No mushroom channel reports this horse as a plain match.
-    const mushroomChannels = result.channels.filter(c => c.channel.startsWith('mushroom'));
-    expect(mushroomChannels.length).toBeGreaterThan(0);
-    expect(mushroomChannels.filter(c => c.outcome === 'match')).toEqual([]);
+    // Codex slice-3 round 3 added mushroomCopies. Old contract: no mushroom
+    // channel matched this horse (expression was the only one). Both sides
+    // carry one copy, so the dose matches; the expression difference stays the
+    // named gap and is never reported as a match.
+    expect(channel(result, 'mushroomCopies')).toMatchObject({ outcome: 'match', legacy: 1, molecular: 1 });
+    expect(result.channels.filter(c => c.channel.startsWith('mushroom')).map(c => c.channel)).toEqual([
+      'mushroomExpression',
+      'mushroomCopies',
+    ]);
   });
 
   it('two mushroom copies express on both sides on a red or bay base', () => {
@@ -346,6 +351,20 @@ describe('dilution expression is compared, not only presence or copies', () => {
       outcome: 'unexpectedMismatch',
       legacy: 'expressed',
       molecular: 'carrier',
+    });
+  });
+
+  // Codex slice-3 round 3: on a red or bay coat one and two mushroom copies
+  // both read as expressed, so expression alone missed a gained copy.
+  it.each([
+    ['red', { E_Extension: 'e/e' }],
+    ['bay', { E_Extension: 'E/e', A_Agouti: 'A/a' }],
+  ])('a %s genome that gained a mushroom copy is an unexpected mismatch in mushroomCopies', (_base, coat) => {
+    const result = tampered({ ...coat, MFSD12_Mushroom: 'M/N' }, { ...coat, MFSD12_Mushroom: 'M/M' });
+    expect(channel(result, 'mushroomCopies')).toMatchObject({
+      outcome: 'unexpectedMismatch',
+      legacy: 1,
+      molecular: 2,
     });
   });
 
