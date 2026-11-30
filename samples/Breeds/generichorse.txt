@@ -10,8 +10,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "G_Gray": ["g/g", "G/g", "G/G"],
       "Rn_Roan": ["rn/rn", "Rn/rn", "Rn/Rn"],
       "W_DominantWhite": ["w/w", "W1/w", "W2/w", "W3/w", "W4/w", "W5/w", "W6/w", "W7/w",
-        "W8/w", "W9/w", "W10/w", "W11/w", "W12/w", "W13/w", "W14/w", "W15/w", "W16/w",
-        "W17/w", "W18/w", "W19/w", "W20/w", "W21/w", "W22/w", "W23/w", "W24/w", "W25/w",
+        "W8/w", "W9/w", "W10/w", "W11/w", "W12/w", "W13/w", "W14/w", "W15/w", "W15/W15", "W16/w",
+        "W17/w", "W18/w", "W19/w", "W19/W19", "W20/w", "W20/W20", "W21/w", "W22/w", "W23/w", "W24/w", "W25/w",
         "W26/w", "W27/w", "W28/w", "W29/w", "W30/w", "W31/w", "W32/w", "W33/w", "W34/w",
         "W35/w", "W36/w", "W37/w", "W38/w", "W39/w"],
       "TO_Tobiano": ["to/to", "TO/to", "TO/TO"],
@@ -20,16 +20,16 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "SW_SplashWhite": ["n/n", "SW1/n", "SW2/n", "SW3/n", "SW4/n", "SW5/n", "SW6/n", "SW7/n", "SW8/n", "SW9/n", "SW10/n"],
       "LP_LeopardComplex": ["lp/lp", "LP/lp", "LP/LP"],
       "PATN1_Pattern1": ["patn1/patn1", "PATN1/patn1", "PATN1/PATN1"],
-      "EDXW": ["n/n", "EDXW1/n", "EDXW2/n", "EDXW3/n"],
+      "EDXW": ["n/n", "EDXW1/n", "EDXW1/EDXW1", "EDXW2/n", "EDXW3/n", "EDXW3/EDXW3"],
       "MFSD12_Mushroom": ["N/N", "Mu/N", "Mu/Mu"],
       "Prl_Pearl": ["n/n", "n/prl", "prl/prl", "cr/prl"],
       "BR1_Brindle1": ["n/n", "n/br1", "br1/br1", "br1/y"]
     },
     "disallowedCombinations": {
       "O_FrameOvero": ["O/O"],
-      "W_DominantWhite": ["W5/W5", "W10/W10", "W13/W13", "W15/W15", "W19/W19", "W20/W20", "W22/W22", "W36/W36", "W37/W37", "W38/W38", "W39/W39"],
+      "W_DominantWhite": ["W5/W5", "W10/W10", "W13/W13", "W22/W22", "W36/W36", "W37/W37", "W38/W38", "W39/W39"],
       "SW_SplashWhite": ["SW3/SW3", "SW4/SW4", "SW5/SW5", "SW6/SW6", "SW7/SW7", "SW8/SW8", "SW9/SW9", "SW10/SW10"],
-      "EDXW": ["EDXW1/EDXW1", "EDXW2/EDXW2", "EDXW3/EDXW3"]
+      "EDXW": ["EDXW2/EDXW2"]
     },
     "alleleWeights": {
       "E_Extension": {"e/e": 0.3, "E/e": 0.4, "E/E": 0.3},
