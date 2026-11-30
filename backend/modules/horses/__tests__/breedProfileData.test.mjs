@@ -95,6 +95,32 @@ describe('the DB breed profiles agree with the seed files (owner ruling 2026-10-
     }
   });
 
+  // Owner ruling q422 (2026-11-30): only a combination that would be fatal
+  // re-rolls. Two-copy SW1 and SW2 horses live, so a breed that admits SW1/n or
+  // SW2/n keeps a two-copy foal. Old contract: these whitelists held SW1/n and
+  // SW2/n only, so inheritance replaced SW1/SW1 and SW2/SW2 foals.
+  const splashCarriers = allele =>
+    Object.keys(seedProfiles).filter(name =>
+      (seedProfiles[name].allowedAlleles?.SW_SplashWhite ?? []).includes(`${allele}/n`),
+    );
+
+  it('19 breeds admit SW1/n and 3 admit SW2/n', () => {
+    expect(splashCarriers('SW1')).toHaveLength(19);
+    expect(splashCarriers('SW2')).toEqual(['American Indian Horse', 'American Paint Horse', 'American Warmblood']);
+  });
+
+  it.each([...splashCarriers('SW1').map(name => [name, 'SW1']), ...splashCarriers('SW2').map(name => [name, 'SW2'])])(
+    '%s: two %s/n parents can have a two-copy foal, by the seed and the DB profile (owner q422)',
+    (name, allele) => {
+      const parent = { SW_SplashWhite: `${allele}/n` };
+      const firstAllele = () => 0.1;
+      for (const profile of [seedProfiles[name], getBreedProfile(name)]) {
+        const foal = inheritColorGenotype(parent, parent, profile, firstAllele);
+        expect(foal.SW_SplashWhite).toBe(`${allele}/${allele}`);
+      }
+    },
+  );
+
   it('no breed disallows W20/W20 (owner q399)', () => {
     const carriers = Object.entries(seedProfiles)
       .filter(([, p]) => (p.disallowedCombinations?.W_DominantWhite ?? []).includes('W20/W20'))

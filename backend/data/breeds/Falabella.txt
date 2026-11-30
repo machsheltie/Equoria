@@ -56,7 +56,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     ],
     "SW_SplashWhite": [
       "n/n",
-      "SW1/n"
+      "SW1/n",
+      "SW1/SW1"
     ],
     "LP_LeopardComplex": [
       "lp/lp",

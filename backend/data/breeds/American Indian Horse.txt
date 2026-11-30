@@ -13,7 +13,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "TO_Tobiano": ["to/to", "TO/to", "TO/TO"],
     "O_FrameOvero": ["n/n", "O/n"],
     "SB1_Sabino1": ["n/n", "SB1/n"],
-    "SW_SplashWhite": ["n/n", "SW1/n", "SW2/n"],
+    "SW_SplashWhite": ["n/n", "SW1/n", "SW1/SW1", "SW2/n", "SW2/SW2"],
     "LP_LeopardComplex": ["lp/lp", "LP/lp", "LP/LP"],
     "PATN1_Pattern1": ["patn1/patn1", "PATN1/patn1", "PATN1/PATN1"],
     "EDXW": ["n/n"],
