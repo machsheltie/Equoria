@@ -70,12 +70,14 @@ export function getBaseColor(genotype) {
 }
 
 /**
- * The genotype as the naming rules read it.
+ * The genotype as the naming rules read it. Exported only so the dark genetics
+ * equivalence harness (genetics slice 3) compares the live engine's own
+ * reading rather than a second copy of it.
  *
  * @param {Object} genotype
  * @param {boolean} roanShows - roan in the genotype and not hidden by gray/appaloosa
  */
-function readState(genotype, roanShows) {
+export function readState(genotype, roanShows) {
   const base = getBaseColor(genotype);
   return {
     base,

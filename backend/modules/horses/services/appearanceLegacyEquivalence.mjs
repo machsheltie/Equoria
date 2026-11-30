@@ -1,0 +1,294 @@
+/**
+ * appearanceLegacyEquivalence.mjs
+ *
+ * Genetics slice 3 (Equoria-8xxnf): a dark comparison of the live colour engine
+ * and the molecular resolver. Both are projected into one small biological form
+ * and compared channel by channel. Nothing in the game reads the result; it
+ * feeds the read-only audit script and the tests.
+ *
+ * Owner ruling q413: equivalence is biology only. Compared: base pigment
+ * family, dilution dosage or presence, true dun (nd1/nd2 is non-dun), gray
+ * presence, major white-pattern presence, and cryptic versus expressed silver.
+ * Never compared: colour names, shades, descriptors, gray stage or subtype,
+ * portraits, or which pattern shows over another (q409/q411).
+ *
+ * The live side is read through the live engine's own functions
+ * (getBaseColor, readState, dominantWhiteName, calculatePhenotype), never a
+ * second copy of its rules. calculatePhenotype hides every other pattern under
+ * dominant white and hides roan under gray or appaloosa; that is precedence,
+ * which q409/q411 leave out, so pattern presence is read from the same
+ * genotype with the hiding locus set to its wild type.
+ *
+ * Each channel is one of:
+ *   match              both engines read the same biology;
+ *   expectedLegacyGap  they differ for one named, documented reason below;
+ *   notComparable      one side has no reading (an unreadable legacy value,
+ *                      no colour genetics, or a channel the live engine lacks);
+ *   unexpectedMismatch anything else. Slice 3 accepts none in its domain.
+ *
+ * Pure: no database.
+ */
+
+import { getBaseColor, dominantWhiteName, readState } from './coatColorNaming.mjs';
+import { calculatePhenotype } from './phenotypeCalculationService.mjs';
+import { resolveAppearanceGenome } from './appearanceMolecularResolver.mjs';
+
+export const equivalenceOutcomes = Object.freeze({
+  match: 'match',
+  expectedLegacyGap: 'expectedLegacyGap',
+  notComparable: 'notComparable',
+  unexpectedMismatch: 'unexpectedMismatch',
+});
+
+/** The live engine's base colours as biological base-pigment families (q417: A+ and At are bay). */
+const familyForLiveBase = Object.freeze({
+  chestnut: 'red',
+  wildBay: 'bay',
+  bay: 'bay',
+  sealBrown: 'bay',
+  black: 'black',
+});
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * The live engine's biological reading of a legacy genotype, or null when it
+ * has none (calculatePhenotype names an empty or non-object genotype Unknown).
+ *
+ * @param {unknown} colorGenotype
+ * @returns {object|null}
+ */
+export function projectLegacyBiology(colorGenotype) {
+  if (!isPlainObject(colorGenotype) || Object.keys(colorGenotype).length === 0) {
+    return null;
+  }
+  const state = readState(colorGenotype, false);
+  const noWhite = calculatePhenotype({ ...colorGenotype, W_DominantWhite: 'w/w' });
+  const roanUnhidden = calculatePhenotype({
+    ...colorGenotype,
+    W_DominantWhite: 'w/w',
+    G_Gray: 'g/g',
+    LP_LeopardComplex: 'lp/lp',
+  });
+  return {
+    basePigmentFamily: familyForLiveBase[getBaseColor(colorGenotype)],
+    creamCopies: state.cream,
+    pearlCopies: state.pearl,
+    snowdropCopies: state.snowdrop,
+    sunshineCopies: state.sunshine,
+    champagnePresent: state.champagne,
+    trueDunPresent: state.dun,
+    silverExpressed: state.silver,
+    mushroomPresent: state.mushroom,
+    grayPresent: noWhite.isGrey,
+    dominantWhitePresent: dominantWhiteName(colorGenotype.W_DominantWhite) !== null,
+    tobianoPresent: noWhite.hasTobiano,
+    frameOveroPresent: noWhite.hasFrameOvero,
+    sabino1Present: noWhite.hasSabino,
+    splashPresent: noWhite.hasSplash,
+    classicRoanPresent: roanUnhidden.isRoan,
+    leopardComplexPresent: noWhite.isAppaloosa,
+    brindlePresent: noWhite.isBrindle,
+  };
+}
+
+/**
+ * The resolver's interpretation in the same form.
+ *
+ * @param {object} interpretation - resolveAppearanceGenome(...).interpretation
+ * @returns {object}
+ */
+export function projectMolecularBiology(interpretation) {
+  const { basePigment, dilutions, limitedCalls, gray, patterns } = interpretation;
+  return {
+    basePigmentFamily: basePigment.family,
+    creamCopies: dilutions.cream.copies,
+    pearlCopies: dilutions.pearl.copies,
+    snowdropCopies: limitedCalls.snowdrop.copies,
+    sunshineCopies: limitedCalls.sunshine.copies,
+    champagnePresent: dilutions.champagne.copies > 0,
+    trueDunPresent: dilutions.trueDun.copies > 0,
+    silverExpressed: dilutions.silver.expression === 'expressed',
+    mushroomPresent: dilutions.mushroom.copies > 0,
+    grayPresent: gray.present,
+    dominantWhitePresent: patterns.dominantWhite.present,
+    tobianoPresent: patterns.tobiano.present,
+    frameOveroPresent: patterns.frameOvero.present,
+    sabino1Present: patterns.sabino1.present,
+    splashPresent: patterns.splash.present,
+    classicRoanPresent: patterns.classicRoan.present,
+    leopardComplexPresent: patterns.leopardComplex.present,
+    brindlePresent: patterns.brindle.present,
+    edenWhitePresent: patterns.edenWhite.present,
+    patternOnePresent: patterns.patternOne.present,
+  };
+}
+
+/**
+ * Every compared channel and the legacy loci the live engine reads for it. A
+ * channel is not comparable when the record could not read one of its loci.
+ */
+export const comparedChannels = Object.freeze([
+  { channel: 'basePigmentFamily', legacyLoci: ['E_Extension', 'A_Agouti', 'EDXW'] },
+  { channel: 'creamCopies', legacyLoci: ['Cr_Cream', 'Prl_Pearl'] },
+  { channel: 'pearlCopies', legacyLoci: ['Prl_Pearl'] },
+  { channel: 'snowdropCopies', legacyLoci: ['Sdp_Snowdrop'] },
+  { channel: 'sunshineCopies', legacyLoci: ['Sun_Sunshine'] },
+  { channel: 'champagnePresent', legacyLoci: ['Ch_Champagne'] },
+  { channel: 'trueDunPresent', legacyLoci: ['D_Dun'] },
+  { channel: 'silverExpressed', legacyLoci: ['Z_Silver', 'E_Extension', 'EDXW'] },
+  { channel: 'mushroomPresent', legacyLoci: ['MFSD12_Mushroom'] },
+  { channel: 'grayPresent', legacyLoci: ['G_Gray'] },
+  { channel: 'dominantWhitePresent', legacyLoci: ['W_DominantWhite'] },
+  { channel: 'tobianoPresent', legacyLoci: ['TO_Tobiano'] },
+  { channel: 'frameOveroPresent', legacyLoci: ['O_FrameOvero'] },
+  { channel: 'sabino1Present', legacyLoci: ['SB1_Sabino1'] },
+  { channel: 'splashPresent', legacyLoci: ['SW_SplashWhite'] },
+  { channel: 'classicRoanPresent', legacyLoci: ['Rn_Roan'] },
+  { channel: 'leopardComplexPresent', legacyLoci: ['LP_LeopardComplex'] },
+  { channel: 'brindlePresent', legacyLoci: ['BR1_Brindle1'] },
+]);
+
+/**
+ * Molecular channels the live engine has no reading of, with the reason. They
+ * are always notComparable; the resolver still records them.
+ */
+export const molecularOnlyChannels = Object.freeze({
+  // The live engine reads Eden White only as an Extension allele (see the
+  // edxwActsAsExtension gap), never as a white pattern.
+  edenWhitePresent: 'liveEngineHasNoEdenWhitePattern',
+  // The live engine reads PATN1 only to choose between appaloosa names.
+  patternOnePresent: 'liveEngineReadsPatternOneOnlyInNames',
+});
+
+/** Copies of cream the conversion recovered from the Prl_Pearl slot alone. */
+function pearlSlotCreamsAdded(record) {
+  return record.genome.legacyObservations
+    .filter(obs => obs.legacyLocus === 'Prl_Pearl' && obs.reason === 'pearlSlotCreamAdded')
+    .reduce((sum, obs) => sum + obs.count, 0);
+}
+
+/**
+ * The known, documented differences between the live engine and the molecular
+ * reading. Each names the channels it may explain and predicts the exact
+ * disagreement; a difference it does not predict stays unexpected.
+ */
+export const expectedLegacyGaps = Object.freeze([
+  {
+    name: 'edxwActsAsExtension',
+    channels: ['basePigmentFamily', 'silverExpressed'],
+    // Live coatColorNaming.getBaseColor treats any Eden White as a working
+    // Extension allele (Equoria-1set), so an e/e horse with EDXW shows bay or
+    // black, and its silver shows. Owner q415/q420: EDXW is an HPS5 white
+    // pattern only and never changes base pigment, so molecularly the horse is
+    // red underneath with cryptic silver. Existing horses are corrected at the
+    // later cutover, not in slice 3.
+    reason: 'liveEngineReadsEdenWhiteAsExtension',
+    explains({ channel, legacy, molecular, interpretation }) {
+      const { basePigment, patterns } = interpretation;
+      if (!patterns.edenWhite.present || basePigment.extension.state !== 'red') {
+        return false;
+      }
+      if (channel === 'silverExpressed') {
+        return legacy === true && molecular === false;
+      }
+      const agoutiFamily = basePigment.agouti.state === 'bodyWideBlack' ? 'black' : 'bay';
+      return molecular === 'red' && legacy === agoutiFamily;
+    },
+  },
+  {
+    name: 'pearlSlotCreamUnreadByLiveEngine',
+    channels: ['creamCopies'],
+    // A legacy Prl_Pearl pair can name a cream (`cr/prl`, `cr/n`). The live
+    // engine counts cream only in Cr_Cream, so a cream named only in the pearl
+    // slot does not dilute the live colour. The slice-1 conversion keeps that
+    // cream as a real SLC45A2_Cr call (reconciliation pearlSlotCreamAdded), so
+    // the molecular reading has exactly that many more creams.
+    reason: 'liveEngineCountsCreamOnlyInCreamSlot',
+    explains({ legacy, molecular, record }) {
+      const added = pearlSlotCreamsAdded(record);
+      return added > 0 && molecular - legacy === added;
+    },
+  },
+]);
+
+function rejected(reason, problems) {
+  return { status: 'rejected', reason, problems, channels: [] };
+}
+
+function compareChannel({ channel, legacyLoci }, context) {
+  const legacy = context.legacyForm[channel];
+  const molecular = context.molecularForm[channel];
+  const base = { channel, legacy, molecular };
+  const unreadable = legacyLoci.filter(locus => context.unreadableLoci.has(locus));
+  if (unreadable.length > 0) {
+    return {
+      ...base,
+      outcome: 'notComparable',
+      reason: 'legacyValueUnreadable',
+      legacyLoci: unreadable,
+    };
+  }
+  if (legacy === molecular) {
+    return { ...base, outcome: 'match' };
+  }
+  const gap = expectedLegacyGaps.find(
+    candidate =>
+      candidate.channels.includes(channel) && candidate.explains({ ...context, ...base }),
+  );
+  if (gap) {
+    return { ...base, outcome: 'expectedLegacyGap', gap: gap.name };
+  }
+  return { ...base, outcome: 'unexpectedMismatch', rule: channel };
+}
+
+/**
+ * Compare one horse's live colour reading with the molecular reading of its
+ * stored appearance genome. Only a current record is compared; anything else
+ * is rejected with the reason. Never throws.
+ *
+ * @param {{ colorGenotype: unknown, sex: unknown, appearanceGenome: unknown }} horse
+ * @returns {{ status: 'compared'|'rejected', reason?: string, problems?: object[], channels: object[] }}
+ */
+export function compareAppearanceEquivalence({ colorGenotype, sex, appearanceGenome }) {
+  const resolved = resolveAppearanceGenome(appearanceGenome, { colorGenotype, sex });
+  if (resolved.status !== 'resolved') {
+    return rejected(resolved.reason, resolved.problems);
+  }
+  try {
+    const { interpretation, record } = resolved;
+    const molecularForm = projectMolecularBiology(interpretation);
+    const legacyForm = projectLegacyBiology(colorGenotype);
+    const molecularOnly = Object.entries(molecularOnlyChannels).map(([channel, reason]) => ({
+      channel,
+      legacy: null,
+      molecular: molecularForm[channel],
+      outcome: 'notComparable',
+      reason,
+    }));
+    if (legacyForm === null) {
+      const channels = comparedChannels.map(({ channel }) => ({
+        channel,
+        legacy: null,
+        molecular: molecularForm[channel],
+        outcome: 'notComparable',
+        reason: 'legacyHasNoColorGenetics',
+      }));
+      return { status: 'compared', channels: [...channels, ...molecularOnly] };
+    }
+    const unreadableLoci = new Set(
+      interpretation.unresolvedLegacyValues
+        .filter(value => value.reason !== 'xDosageExceedsCopies')
+        .map(value => value.legacyLocus),
+    );
+    const context = { legacyForm, molecularForm, unreadableLoci, interpretation, record };
+    const channels = comparedChannels.map(spec => compareChannel(spec, context));
+    return { status: 'compared', channels: [...channels, ...molecularOnly] };
+  } catch (error) {
+    return rejected('comparisonFailed', [
+      { code: 'comparisonFailed', message: String(error?.message ?? error) },
+    ]);
+  }
+}
