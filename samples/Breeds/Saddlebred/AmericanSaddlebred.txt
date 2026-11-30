@@ -9,11 +9,11 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Ch_Champagne": ["n/n", "Ch/n", "Ch/Ch"],
     "G_Gray": ["g/g", "G/g", "G/G"],
     "Rn_Roan": ["rn/rn"],
-    "W_DominantWhite": ["w/w", "W20/w", "W22/w"],
+    "W_DominantWhite": ["w/w", "W20/w", "W20/W20", "W22/w"],
     "TO_Tobiano": ["to/to", "TO/to", "TO/TO"],
     "O_FrameOvero": ["n/n"],
     "SB1_Sabino1": ["n/n", "SB1/n"],
-    "SW_SplashWhite": ["n/n", "SW1/n"],
+    "SW_SplashWhite": ["n/n", "SW1/n", "SW1/SW1"],
     "LP_LeopardComplex": ["lp/lp"],
     "PATN1_Pattern1": ["patn1/patn1"],
     "EDXW": ["n/n"],
@@ -22,7 +22,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": ["N/N"]
   },
   "disallowedCombinations": {
-    "W_DominantWhite": ["W20/W20", "W22/W22"]
+    "W_DominantWhite": ["W22/W22"]
   },
   "alleleWeights": {
     "E_Extension": {"e/e": 0.34, "E/e": 0.45, "E/E": 0.21},
