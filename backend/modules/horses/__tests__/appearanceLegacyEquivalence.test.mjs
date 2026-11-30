@@ -22,6 +22,7 @@ import {
   expectedLegacyGaps,
   projectLegacyBiology,
 } from '../services/appearanceLegacyEquivalence.mjs';
+import { dilutedColorName } from '../services/coatColorNaming.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const breedsDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../data/breeds');
@@ -204,7 +205,11 @@ describe('targeted multi-locus horses', () => {
 describe('expected legacy gaps', () => {
   it('every gap is named, explained and scoped to compared channels', () => {
     const names = comparedChannels.map(c => c.channel);
-    expect(expectedLegacyGaps.map(g => g.name)).toEqual(['edxwActsAsExtension', 'pearlSlotCreamUnreadByLiveEngine']);
+    expect(expectedLegacyGaps.map(g => g.name)).toEqual([
+      'edxwActsAsExtension',
+      'pearlSlotCreamUnreadByLiveEngine',
+      'mushroomExpressedFromOneCopy',
+    ]);
     for (const gap of expectedLegacyGaps) {
       expect(gap.reason).toEqual(expect.any(String));
       expect(gap.channels.every(c => names.includes(c))).toBe(true);
@@ -248,6 +253,175 @@ describe('expected legacy gaps', () => {
   });
 });
 
+/** A current-looking record whose genome came from a different genotype. */
+function tampered(colorGenotype, genomeFrom) {
+  const record = buildAppearanceGenomeRecord(genomeFrom, 'Mare');
+  return compareAppearanceEquivalence({
+    colorGenotype,
+    sex: 'Mare',
+    appearanceGenome: { ...record, sourceFingerprint: legacyGenotypeFingerprint(colorGenotype) },
+  });
+}
+
+describe('dilution expression is compared, not only presence or copies', () => {
+  it('mushroomExpressedFromOneCopy: one M copy is expressed live and a carrier molecularly', () => {
+    const result = compare({ E_Extension: 'e/e', MFSD12_Mushroom: 'M/N' });
+    expect(channel(result, 'mushroomExpression')).toMatchObject({
+      outcome: 'expectedLegacyGap',
+      gap: 'mushroomExpressedFromOneCopy',
+      legacy: 'expressed',
+      molecular: 'carrier',
+    });
+    // No mushroom channel reports this horse as a plain match.
+    const mushroomChannels = result.channels.filter(c => c.channel.startsWith('mushroom'));
+    expect(mushroomChannels.length).toBeGreaterThan(0);
+    expect(mushroomChannels.filter(c => c.outcome === 'match')).toEqual([]);
+  });
+
+  it('two mushroom copies express on both sides, also under a black coat', () => {
+    expect(channel(compare({ E_Extension: 'e/e', MFSD12_Mushroom: 'M/M' }), 'mushroomExpression')).toMatchObject({
+      outcome: 'match',
+      legacy: 'expressed',
+      molecular: 'expressed',
+    });
+    expect(channel(compare({ A_Agouti: 'a/a', MFSD12_Mushroom: 'M/M' }), 'mushroomExpression').outcome).toBe('match');
+  });
+
+  it('the mushroom gap does not excuse a genome that lost a copy', () => {
+    const result = tampered({ MFSD12_Mushroom: 'M/M' }, { MFSD12_Mushroom: 'M/N' });
+    expect(channel(result, 'mushroomExpression')).toMatchObject({
+      outcome: 'unexpectedMismatch',
+      legacy: 'expressed',
+      molecular: 'carrier',
+    });
+  });
+
+  it('a cream/pearl compound of unknown phase is not comparable, not a match', () => {
+    const result = compare({ Cr_Cream: 'Cr/n', Prl_Pearl: 'prl/n' });
+    expect(channel(result, 'pearlExpression')).toMatchObject({
+      outcome: 'notComparable',
+      reason: 'phaseUnknown',
+      legacy: 'expressed',
+      molecular: 'phaseDependent',
+    });
+  });
+
+  it('a cream/pearl compound whose trans phase is known compares normally', () => {
+    expect(channel(compare({ Cr_Cream: 'Cr/n', Prl_Pearl: 'cr/prl' }), 'pearlExpression')).toMatchObject({
+      outcome: 'match',
+      legacy: 'expressed',
+      molecular: 'expressed',
+    });
+    expect(channel(compare({ Prl_Pearl: 'prl/n' }), 'pearlExpression')).toMatchObject({
+      outcome: 'match',
+      legacy: 'carrier',
+      molecular: 'carrier',
+    });
+  });
+
+  it('a pearl-slot cream the live engine cannot see leaves its pearl a carrier live (same named gap)', () => {
+    const result = compare({ Cr_Cream: 'n/n', Prl_Pearl: 'cr/prl' });
+    expect(channel(result, 'pearlExpression')).toMatchObject({
+      outcome: 'expectedLegacyGap',
+      gap: 'pearlSlotCreamUnreadByLiveEngine',
+      legacy: 'carrier',
+      molecular: 'expressed',
+    });
+  });
+
+  it('snowdrop and sunshine, one of each, of unknown phase are not comparable', () => {
+    const result = compare({ Sdp_Snowdrop: 'sdp/n', Sun_Sunshine: 'sun/n' });
+    for (const name of ['snowdropExpression', 'sunshineExpression']) {
+      expect(channel(result, name)).toMatchObject({
+        outcome: 'notComparable',
+        reason: 'phaseUnknown',
+        legacy: 'expressed',
+        molecular: 'phaseDependent',
+      });
+    }
+  });
+
+  it('two snowdrops and one sunshine express on both sides', () => {
+    const result = compare({ Sdp_Snowdrop: 'sdp/sdp', Sun_Sunshine: 'sun/n' });
+    expect(channel(result, 'snowdropExpression')).toMatchObject({ outcome: 'match', molecular: 'expressed' });
+    expect(channel(result, 'sunshineExpression')).toMatchObject({ outcome: 'match', molecular: 'expressed' });
+  });
+
+  // The live state holds copies only; the harness's expression reading of the
+  // recessive SLC45A2 dilutions must agree with what the live engine names.
+  it('the live expression reading agrees with the live engine on every plain colour', () => {
+    const bases = [
+      { E_Extension: 'e/e', A_Agouti: 'A/a' },
+      { E_Extension: 'E/e', A_Agouti: 'A/a' },
+      { E_Extension: 'E/e', A_Agouti: 'A+/a' },
+      { E_Extension: 'E/e', A_Agouti: 'At/a' },
+      { E_Extension: 'E/E', A_Agouti: 'a/a' },
+    ];
+    const pair = (allele, n) => ['n/n', `${allele}/n`, `${allele}/${allele}`][n];
+    const disagreements = [];
+    for (const base of bases) {
+      for (const a of [0, 1, 2]) {
+        for (const b of [0, 1, 2]) {
+          const pearlHorse = { ...base, Cr_Cream: ['n/n', 'Cr/n', 'Cr/Cr'][a], Prl_Pearl: pair('prl', b) };
+          const sdpHorse = { ...base, Sdp_Snowdrop: pair('sdp', a), Sun_Sunshine: pair('sun', b) };
+          const checks = [
+            [pearlHorse, 'pearlExpression', 'Pearl'],
+            [sdpHorse, 'snowdropExpression', 'Snowdrop'],
+            [sdpHorse, 'sunshineExpression', 'Sunshine'],
+          ];
+          for (const [horse, field, word] of checks) {
+            const named = dilutedColorName(horse, false).includes(word);
+            if (named !== (projectLegacyBiology(horse)[field] === 'expressed')) {
+              disagreements.push({ horse, field });
+            }
+          }
+        }
+      }
+    }
+    expect(disagreements).toEqual([]);
+  });
+});
+
+describe('gap predicates are narrow', () => {
+  it('the EDXW silver exception does not hide a genome that lost its silver', () => {
+    const horse = { E_Extension: 'e/e', A_Agouti: 'A/a', EDXW: 'EDXW1/n', Z_Silver: 'Z/n' };
+    const result = tampered(horse, { ...horse, Z_Silver: 'n/n' });
+    expect(channel(result, 'silverExpressed')).toMatchObject({
+      outcome: 'unexpectedMismatch',
+      legacy: true,
+      molecular: false,
+    });
+    expect(channel(result, 'basePigmentFamily')).toMatchObject({ gap: 'edxwActsAsExtension' });
+  });
+
+  it('the EDXW base exception does not excuse a genome that lost a working Extension', () => {
+    // Live is bay through its own E, not through EDXW; the genome says e/e.
+    const result = tampered(
+      { E_Extension: 'E/e', A_Agouti: 'A/a', EDXW: 'EDXW1/n' },
+      { E_Extension: 'e/e', A_Agouti: 'A/a', EDXW: 'EDXW1/n' },
+    );
+    expect(channel(result, 'basePigmentFamily')).toMatchObject({
+      outcome: 'unexpectedMismatch',
+      legacy: 'bay',
+      molecular: 'red',
+    });
+  });
+
+  it('the EDXW silver exception does not excuse silver on a horse live reads non-red without EDXW', () => {
+    const result = tampered(
+      { E_Extension: 'E/e', A_Agouti: 'A/a', EDXW: 'EDXW1/n', Z_Silver: 'Z/n' },
+      { E_Extension: 'e/e', A_Agouti: 'A/a', EDXW: 'EDXW1/n', Z_Silver: 'Z/n' },
+    );
+    expect(channel(result, 'silverExpressed').outcome).toBe('unexpectedMismatch');
+  });
+
+  it('the pearl-slot gap needs a cream actually named in the live pearl slot', () => {
+    const result = tampered({ Cr_Cream: 'n/n', Prl_Pearl: 'prl/n' }, { Cr_Cream: 'n/n', Prl_Pearl: 'cr/prl' });
+    expect(channel(result, 'creamCopies')).toMatchObject({ outcome: 'unexpectedMismatch', legacy: 0, molecular: 1 });
+    expect(channel(result, 'pearlExpression').outcome).toBe('unexpectedMismatch');
+  });
+});
+
 describe('records that are not comparable or not current', () => {
   it.each([
     ['an unreadable Extension', { E_Extension: 'E/x', Z_Silver: 'Z/n' }, ['basePigmentFamily', 'silverExpressed']],
@@ -256,7 +430,7 @@ describe('records that are not comparable or not current', () => {
     [
       'a pearl-slot cream beside a malformed Cream',
       { Cr_Cream: 42, Prl_Pearl: 'cr/prl' },
-      ['creamCopies', 'pearlCopies'],
+      ['creamCopies', 'pearlCopies', 'pearlExpression'],
     ],
   ])('%s leaves exactly its channels not comparable', (_label, colorGenotype, names) => {
     const result = compare(colorGenotype);
@@ -293,16 +467,6 @@ describe('the harness catches a real disagreement', () => {
       molecular: true,
     });
   });
-
-  /** A current-looking record whose genome came from a different genotype. */
-  function tampered(colorGenotype, genomeFrom) {
-    const record = buildAppearanceGenomeRecord(genomeFrom, 'Mare');
-    return compareAppearanceEquivalence({
-      colorGenotype,
-      sex: 'Mare',
-      appearanceGenome: { ...record, sourceFingerprint: legacyGenotypeFingerprint(colorGenotype) },
-    });
-  }
 
   it('the EDXW gap does not excuse a base it does not predict', () => {
     const result = tampered(

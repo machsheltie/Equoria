@@ -103,10 +103,11 @@ describe('audit-appearance-genome-equivalence', () => {
         other: [],
       },
     });
-    // Twenty channels per current horse: eighteen compared plus two the live engine lacks.
+    // Twenty-three channels per current horse: twenty-one compared plus two the live engine lacks.
     const outcomes = Object.values(summary.channelOutcomes).reduce((a, b) => a + b, 0);
-    expect(outcomes).toBe(4 * 20);
-    expect(summary.channelOutcomes.expectedLegacyGap).toBe(2);
+    expect(outcomes).toBe(4 * 23);
+    // edxw: base pigment; pearlCream: cream copies and pearl expression.
+    expect(summary.channelOutcomes.expectedLegacyGap).toBe(3);
     expect(summary.channelOutcomes.unexpectedMismatch).toBe(1);
   });
 

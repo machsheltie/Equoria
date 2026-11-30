@@ -258,17 +258,18 @@ function resolveBasePigment(genome, copiesOf, unresolved) {
 }
 
 /**
- * Whether one cream and one pearl sit on opposite copies: 'trans', 'cis', or
- * 'phaseUnknown' when neither the copies nor a legacy constraint says.
+ * Whether one copy each of two SLC45A2 (ECA21) calls sit on opposite copies:
+ * 'trans', 'cis', or 'phaseUnknown' when neither the copies nor a legacy
+ * constraint says.
  */
-function creamPearlPhase(genome) {
+function slc45a2Phase(genome, firstId, secondId) {
   const eca21 = genome.chromosomes.ECA21;
   if (!eca21) {
     return 'phaseUnknown';
   }
   const declaredTrans = (eca21.phaseConstraints ?? []).some(
     ({ kind, variantIds }) =>
-      kind === 'TRANS' && variantIds.includes('SLC45A2_Cr') && variantIds.includes('SLC45A2_Prl'),
+      kind === 'TRANS' && variantIds.includes(firstId) && variantIds.includes(secondId),
   );
   if (declaredTrans) {
     return 'trans';
@@ -278,29 +279,43 @@ function creamPearlPhase(genome) {
   }
   const together = eca21.copies.some(copy => {
     const ids = copy.phasedVariants.map(call => call.variantId);
-    return ids.includes('SLC45A2_Cr') && ids.includes('SLC45A2_Prl');
+    return ids.includes(firstId) && ids.includes(secondId);
   });
   return together ? 'cis' : 'trans';
 }
 
 /**
- * Pearl is recessive, but one pearl opposite a cream expresses (Cr/Prl). With
- * cream and pearl on the same copy, the other copy has neither.
+ * A recessive SLC45A2 allele with a partner it forms a compound with: two
+ * copies express; one copy opposite the partner expresses (pearl opposite a
+ * cream, Cr/Prl; snowdrop opposite sunshine, owner q313); on the same copy as
+ * the partner, the other copy has neither, so it is carried. Two partners leave
+ * no copy without one, so the single copy is opposite a partner.
+ *
+ * @returns {{ expression: string, compound: 'none'|'trans'|'cis'|'phaseUnknown' }}
  */
-function pearlExpression(genome, pearlCopies, creamCopies) {
-  if (pearlCopies === 0) {
-    return { expression: 'none', compoundWithCream: 'none' };
+function slc45a2CompoundExpression(genome, { id, copies, partnerId, partnerCopies }) {
+  if (copies === 0) {
+    return { expression: 'none', compound: 'none' };
   }
-  if (pearlCopies >= 2) {
-    return { expression: 'expressed', compoundWithCream: creamCopies > 0 ? 'trans' : 'none' };
+  if (copies >= 2) {
+    return { expression: 'expressed', compound: partnerCopies > 0 ? 'trans' : 'none' };
   }
-  if (creamCopies === 0) {
-    return { expression: 'carrier', compoundWithCream: 'none' };
+  if (partnerCopies === 0) {
+    return { expression: 'carrier', compound: 'none' };
   }
-  // Two creams leave no copy without one, so the pearl is opposite a cream.
-  const phase = creamCopies >= 2 ? 'trans' : creamPearlPhase(genome);
+  const phase = partnerCopies >= 2 ? 'trans' : slc45a2Phase(genome, id, partnerId);
   const expression = { trans: 'expressed', cis: 'carrier', phaseUnknown: 'phaseDependent' }[phase];
-  return { expression, compoundWithCream: phase };
+  return { expression, compound: phase };
+}
+
+function pearlExpression(genome, pearlCopies, creamCopies) {
+  const { expression, compound } = slc45a2CompoundExpression(genome, {
+    id: 'SLC45A2_Prl',
+    copies: pearlCopies,
+    partnerId: 'SLC45A2_Cr',
+    partnerCopies: creamCopies,
+  });
+  return { expression, compoundWithCream: compound };
 }
 
 function dosageExpression(copies, expressedFrom) {
@@ -310,14 +325,35 @@ function dosageExpression(copies, expressedFrom) {
   return copies >= expressedFrom ? 'expressed' : 'carrier';
 }
 
-function limitedCall(variantId, copies) {
-  const { evidence, foundationGeneration } = getVariant(variantId);
+/**
+ * Snowdrop and sunshine are both SLC45A2 (ECA21) alleles, so like cream and
+ * pearl they form a compound: one of each in trans expresses (the live rule,
+ * owner q313, and the trans reading the resolver gives Cr/Prl). Phase comes
+ * from the record; a legacy pair cannot hold it, so one of each is
+ * phaseDependent. Registry evidence rides along as metadata (q408).
+ */
+function limitedCalls(genome, copiesOf) {
+  const call = (variantId, partnerId, compoundKey) => {
+    const { evidence, foundationGeneration } = getVariant(variantId);
+    const copies = copiesOf(variantId);
+    const { expression, compound } = slc45a2CompoundExpression(genome, {
+      id: variantId,
+      copies,
+      partnerId,
+      partnerCopies: copiesOf(partnerId),
+    });
+    return {
+      copies,
+      expression,
+      [compoundKey]: compound,
+      evidenceTier: evidence.tier,
+      populationScope: evidence.populationScope,
+      foundationGeneration,
+    };
+  };
   return {
-    copies,
-    expression: dosageExpression(copies, 2),
-    evidenceTier: evidence.tier,
-    populationScope: evidence.populationScope,
-    foundationGeneration,
+    snowdrop: call('SLC45A2_Sno', 'SLC45A2_Sun', 'compoundWithSunshine'),
+    sunshine: call('SLC45A2_Sun', 'SLC45A2_Sno', 'compoundWithSnowdrop'),
   };
 }
 
@@ -456,10 +492,7 @@ function interpret(record) {
     sexChromosomes: genome.sexChromosomes,
     basePigment,
     dilutions,
-    limitedCalls: {
-      snowdrop: limitedCall('SLC45A2_Sno', copiesOf('SLC45A2_Sno')),
-      sunshine: limitedCall('SLC45A2_Sun', copiesOf('SLC45A2_Sun')),
-    },
+    limitedCalls: limitedCalls(genome, copiesOf),
     gray: resolveGray(copiesOf),
     patterns,
     crypticStates: crypticStates(basePigment, dilutions, patterns),

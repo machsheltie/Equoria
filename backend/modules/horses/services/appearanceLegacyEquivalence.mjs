@@ -7,8 +7,10 @@
  * feeds the read-only audit script and the tests.
  *
  * Owner ruling q413: equivalence is biology only. Compared: base pigment
- * family, dilution dosage or presence, true dun (nd1/nd2 is non-dun), gray
- * presence, major white-pattern presence, and cryptic versus expressed silver.
+ * family, dilution dosage or presence, the expression of the recessive
+ * dilutions (pearl, snowdrop, sunshine, mushroom: carrier versus expressed),
+ * true dun (nd1/nd2 is non-dun), gray presence, major white-pattern presence,
+ * and cryptic versus expressed silver.
  * Never compared: colour names, shades, descriptors, gray stage or subtype,
  * portraits, or which pattern shows over another (q409/q411).
  *
@@ -23,7 +25,9 @@
  *   match              both engines read the same biology;
  *   expectedLegacyGap  they differ for one named, documented reason below;
  *   notComparable      one side has no reading (an unreadable legacy value,
- *                      no colour genetics, or a channel the live engine lacks);
+ *                      no colour genetics, a channel the live engine lacks, or
+ *                      an SLC45A2 compound whose phase the genome does not
+ *                      know: reason phaseUnknown);
  *   unexpectedMismatch anything else. Slice 3 accepts none in its domain.
  *
  * Pure: no database.
@@ -53,6 +57,54 @@ function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+/** Copies of one token in a legacy allele pair; structural only, no colour rule. */
+function legacyTokenCopies(pair, token) {
+  return typeof pair === 'string' ? pair.split('/').filter(part => part === token).length : 0;
+}
+
+/**
+ * How the live engine expresses a recessive SLC45A2 dilution. Its state
+ * (readState) holds copies only; expression is the rule its naming applies and
+ * states: two copies show, and one copy beside any copy of the partner shows as
+ * the compound. Pearl beside cream: legacyName and champagneName (cream 1 +
+ * pearl), doubleCreamName (q316). Snowdrop beside sunshine:
+ * snowdropSunshineName (q313). The live engine reads no phase. The test
+ * 'the live expression reading agrees with the live engine on every plain
+ * colour' pins this reading to the live names.
+ */
+function liveCompoundExpression(copies, partnerCopies) {
+  if (copies === 0) {
+    return 'none';
+  }
+  return copies >= 2 || partnerCopies >= 1 ? 'expressed' : 'carrier';
+}
+
+/**
+ * The molecular mushroom reading on the same scale. Masking by a body-wide
+ * black coat (cryptic) is base pigment's business, compared in its own channel;
+ * the live engine also counts mushroom as acting there (it names Mushroom
+ * Black). An unresolved base leaves the dose itself known.
+ */
+const molecularMushroomExpression = Object.freeze({
+  none: 'none',
+  carrier: 'carrier',
+  expressed: 'expressed',
+  cryptic: 'expressed',
+  unresolved: 'expressed',
+});
+
+/**
+ * Whether the live engine reads this genotype as non-red only because of its
+ * Eden White: getBaseColor gives a non-red base, and the same genotype without
+ * EDXW is chestnut (e/e).
+ */
+function liveNonRedOnlyThroughEdenWhite(colorGenotype) {
+  return (
+    getBaseColor(colorGenotype) !== 'chestnut' &&
+    getBaseColor({ ...colorGenotype, EDXW: 'n/n' }) === 'chestnut'
+  );
+}
+
 /**
  * The live engine's biological reading of a legacy genotype, or null when it
  * has none (calculatePhenotype names an empty or non-object genotype Unknown).
@@ -76,12 +128,16 @@ export function projectLegacyBiology(colorGenotype) {
     basePigmentFamily: familyForLiveBase[getBaseColor(colorGenotype)],
     creamCopies: state.cream,
     pearlCopies: state.pearl,
+    pearlExpression: liveCompoundExpression(state.pearl, state.cream),
     snowdropCopies: state.snowdrop,
+    snowdropExpression: liveCompoundExpression(state.snowdrop, state.sunshine),
     sunshineCopies: state.sunshine,
+    sunshineExpression: liveCompoundExpression(state.sunshine, state.snowdrop),
     champagnePresent: state.champagne,
     trueDunPresent: state.dun,
     silverExpressed: state.silver,
-    mushroomPresent: state.mushroom,
+    // readState's own reading: mushroom shows from any copy.
+    mushroomExpression: state.mushroom ? 'expressed' : 'none',
     grayPresent: noWhite.isGrey,
     dominantWhitePresent: dominantWhiteName(colorGenotype.W_DominantWhite) !== null,
     tobianoPresent: noWhite.hasTobiano,
@@ -106,12 +162,15 @@ export function projectMolecularBiology(interpretation) {
     basePigmentFamily: basePigment.family,
     creamCopies: dilutions.cream.copies,
     pearlCopies: dilutions.pearl.copies,
+    pearlExpression: dilutions.pearl.expression,
     snowdropCopies: limitedCalls.snowdrop.copies,
+    snowdropExpression: limitedCalls.snowdrop.expression,
     sunshineCopies: limitedCalls.sunshine.copies,
+    sunshineExpression: limitedCalls.sunshine.expression,
     champagnePresent: dilutions.champagne.copies > 0,
     trueDunPresent: dilutions.trueDun.copies > 0,
     silverExpressed: dilutions.silver.expression === 'expressed',
-    mushroomPresent: dilutions.mushroom.copies > 0,
+    mushroomExpression: molecularMushroomExpression[dilutions.mushroom.expression],
     grayPresent: gray.present,
     dominantWhitePresent: patterns.dominantWhite.present,
     tobianoPresent: patterns.tobiano.present,
@@ -134,12 +193,15 @@ export const comparedChannels = Object.freeze([
   { channel: 'basePigmentFamily', legacyLoci: ['E_Extension', 'A_Agouti', 'EDXW'] },
   { channel: 'creamCopies', legacyLoci: ['Cr_Cream', 'Prl_Pearl'] },
   { channel: 'pearlCopies', legacyLoci: ['Prl_Pearl'] },
+  { channel: 'pearlExpression', legacyLoci: ['Prl_Pearl', 'Cr_Cream'] },
   { channel: 'snowdropCopies', legacyLoci: ['Sdp_Snowdrop'] },
+  { channel: 'snowdropExpression', legacyLoci: ['Sdp_Snowdrop', 'Sun_Sunshine'] },
   { channel: 'sunshineCopies', legacyLoci: ['Sun_Sunshine'] },
+  { channel: 'sunshineExpression', legacyLoci: ['Sun_Sunshine', 'Sdp_Snowdrop'] },
   { channel: 'champagnePresent', legacyLoci: ['Ch_Champagne'] },
   { channel: 'trueDunPresent', legacyLoci: ['D_Dun'] },
   { channel: 'silverExpressed', legacyLoci: ['Z_Silver', 'E_Extension', 'EDXW'] },
-  { channel: 'mushroomPresent', legacyLoci: ['MFSD12_Mushroom'] },
+  { channel: 'mushroomExpression', legacyLoci: ['MFSD12_Mushroom'] },
   { channel: 'grayPresent', legacyLoci: ['G_Gray'] },
   { channel: 'dominantWhitePresent', legacyLoci: ['W_DominantWhite'] },
   { channel: 'tobianoPresent', legacyLoci: ['TO_Tobiano'] },
@@ -163,11 +225,15 @@ export const molecularOnlyChannels = Object.freeze({
   patternOnePresent: 'liveEngineReadsPatternOneOnlyInNames',
 });
 
-/** Copies of cream the conversion recovered from the Prl_Pearl slot alone. */
-function pearlSlotCreamsAdded(record) {
-  return record.genome.legacyObservations
+/**
+ * Copies of cream the conversion recovered from the Prl_Pearl slot alone, or
+ * 0 when the live genotype's own pearl slot does not name that many creams.
+ */
+function pearlSlotCreamsAdded(record, colorGenotype) {
+  const added = record.genome.legacyObservations
     .filter(obs => obs.legacyLocus === 'Prl_Pearl' && obs.reason === 'pearlSlotCreamAdded')
     .reduce((sum, obs) => sum + obs.count, 0);
+  return legacyTokenCopies(colorGenotype.Prl_Pearl, 'cr') >= added ? added : 0;
 }
 
 /**
@@ -185,14 +251,29 @@ export const expectedLegacyGaps = Object.freeze([
     // pattern only and never changes base pigment, so molecularly the horse is
     // red underneath with cryptic silver. Existing horses are corrected at the
     // later cutover, not in slice 3.
+    //
+    // Narrow: the genome's Extension is red and it carries Eden White, the live
+    // engine is non-red only through EDXW (the same genotype without EDXW is
+    // chestnut), and the live base is the family the genome's agouti predicts.
+    // For silver the genome must also hold silver, cryptic on its red base; a
+    // genome that lost its silver call is not this gap.
     reason: 'liveEngineReadsEdenWhiteAsExtension',
-    explains({ channel, legacy, molecular, interpretation }) {
-      const { basePigment, patterns } = interpretation;
-      if (!patterns.edenWhite.present || basePigment.extension.state !== 'red') {
+    explains({ channel, legacy, molecular, interpretation, colorGenotype }) {
+      const { basePigment, patterns, dilutions } = interpretation;
+      if (
+        !patterns.edenWhite.present ||
+        basePigment.extension.state !== 'red' ||
+        !liveNonRedOnlyThroughEdenWhite(colorGenotype)
+      ) {
         return false;
       }
       if (channel === 'silverExpressed') {
-        return legacy === true && molecular === false;
+        return (
+          legacy === true &&
+          molecular === false &&
+          dilutions.silver.copies > 0 &&
+          dilutions.silver.expression === 'cryptic'
+        );
       }
       const agoutiFamily = basePigment.agouti.state === 'bodyWideBlack' ? 'black' : 'bay';
       return molecular === 'red' && legacy === agoutiFamily;
@@ -200,16 +281,54 @@ export const expectedLegacyGaps = Object.freeze([
   },
   {
     name: 'pearlSlotCreamUnreadByLiveEngine',
-    channels: ['creamCopies'],
+    channels: ['creamCopies', 'pearlExpression'],
     // A legacy Prl_Pearl pair can name a cream (`cr/prl`, `cr/n`). The live
     // engine counts cream only in Cr_Cream, so a cream named only in the pearl
     // slot does not dilute the live colour. The slice-1 conversion keeps that
     // cream as a real SLC45A2_Cr call (reconciliation pearlSlotCreamAdded), so
-    // the molecular reading has exactly that many more creams.
+    // the molecular reading has exactly that many more creams. With no cream in
+    // Cr_Cream, the live engine also leaves that horse's single pearl a carrier,
+    // while the genome holds the trans cream/pearl compound, which expresses.
+    //
+    // Narrow: the live genotype's pearl slot must itself name at least that
+    // many creams. Cream: the genome has exactly the added creams more. Pearl:
+    // one pearl, trans to a cream, and the live engine sees no cream at all.
     reason: 'liveEngineCountsCreamOnlyInCreamSlot',
-    explains({ legacy, molecular, record }) {
-      const added = pearlSlotCreamsAdded(record);
-      return added > 0 && molecular - legacy === added;
+    explains({ channel, legacy, molecular, record, colorGenotype, legacyForm, interpretation }) {
+      const added = pearlSlotCreamsAdded(record, colorGenotype);
+      if (added === 0) {
+        return false;
+      }
+      if (channel === 'pearlExpression') {
+        const { pearl } = interpretation.dilutions;
+        return (
+          legacy === 'carrier' &&
+          molecular === 'expressed' &&
+          legacyForm.creamCopies === 0 &&
+          pearl.copies === 1 &&
+          pearl.compoundWithCream === 'trans'
+        );
+      }
+      return molecular - legacy === added;
+    },
+  },
+  {
+    name: 'mushroomExpressedFromOneCopy',
+    channels: ['mushroomExpression'],
+    // Live coatColorNaming.readState shows mushroom from any copy of M, so a
+    // one-copy M/N horse is named Mushroom. MFSD12 mushroom is recessive: one
+    // copy is a carrier. The owner decides at cutover; slice 3 changes nothing.
+    //
+    // Narrow: exactly one mushroom copy on both sides, live expressed, genome a
+    // carrier. A genome that lost or gained a copy is not this gap.
+    reason: 'liveEngineExpressesRecessiveMushroomFromOneCopy',
+    explains({ legacy, molecular, interpretation, colorGenotype }) {
+      return (
+        legacy === 'expressed' &&
+        molecular === 'carrier' &&
+        interpretation.dilutions.mushroom.copies === 1 &&
+        legacyTokenCopies(colorGenotype.MFSD12_Mushroom, 'M') === 1
+      );
     },
   },
 ]);
@@ -230,6 +349,11 @@ function compareChannel({ channel, legacyLoci }, context) {
       reason: 'legacyValueUnreadable',
       legacyLoci: unreadable,
     };
+  }
+  if (molecular === 'phaseDependent') {
+    // An SLC45A2 compound whose copies are known but whose phase is not: the
+    // genome cannot say whether it expresses, so there is nothing to compare.
+    return { ...base, outcome: 'notComparable', reason: 'phaseUnknown' };
   }
   if (legacy === molecular) {
     return { ...base, outcome: 'match' };
@@ -283,7 +407,14 @@ export function compareAppearanceEquivalence({ colorGenotype, sex, appearanceGen
         .filter(value => value.reason !== 'xDosageExceedsCopies')
         .map(value => value.legacyLocus),
     );
-    const context = { legacyForm, molecularForm, unreadableLoci, interpretation, record };
+    const context = {
+      colorGenotype,
+      legacyForm,
+      molecularForm,
+      unreadableLoci,
+      interpretation,
+      record,
+    };
     const channels = comparedChannels.map(spec => compareChannel(spec, context));
     return { status: 'compared', channels: [...channels, ...molecularOnly] };
   } catch (error) {

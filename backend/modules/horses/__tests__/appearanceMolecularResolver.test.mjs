@@ -258,20 +258,76 @@ describe('dilutions', () => {
   });
 
   it('snowdrop and sunshine are read like any call, carrying registry evidence (q408)', () => {
-    const interpretation = resolveLegacy({ Sdp_Snowdrop: 'sdp/sdp', Sun_Sunshine: 'sun/n' });
+    const interpretation = resolveLegacy({ Sdp_Snowdrop: 'sdp/sdp', Sun_Sunshine: 'n/n' });
     expect(interpretation.limitedCalls.snowdrop).toEqual({
       copies: 2,
       expression: 'expressed',
+      compoundWithSunshine: 'none',
       evidenceTier: variantRegistry.SLC45A2_Sno.evidence.tier,
       populationScope: 'LINEAGE',
       foundationGeneration: 'lineageBound',
     });
-    expect(interpretation.limitedCalls.sunshine).toMatchObject({
+    expect(resolveLegacy({ Sun_Sunshine: 'sun/n' }).limitedCalls.sunshine).toMatchObject({
       copies: 1,
       expression: 'carrier',
+      compoundWithSnowdrop: 'none',
       evidenceTier: 'cCandidate',
       foundationGeneration: 'researchOnly',
     });
+  });
+
+  // Snowdrop and sunshine are both SLC45A2 (ECA21) alleles, like cream and pearl:
+  // one of each in trans is a compound that expresses (q313).
+  it('one snowdrop and one sunshine with unknown phase depend on phase', () => {
+    const { limitedCalls } = resolveLegacy({ Sdp_Snowdrop: 'sdp/n', Sun_Sunshine: 'sun/n' });
+    expect(limitedCalls.snowdrop).toMatchObject({
+      copies: 1,
+      expression: 'phaseDependent',
+      compoundWithSunshine: 'phaseUnknown',
+    });
+    expect(limitedCalls.sunshine).toMatchObject({
+      copies: 1,
+      expression: 'phaseDependent',
+      compoundWithSnowdrop: 'phaseUnknown',
+    });
+  });
+
+  it('two of one leave the other no copy alone, so a single snowdrop or sunshine expresses', () => {
+    const { limitedCalls } = resolveLegacy({ Sdp_Snowdrop: 'sdp/sdp', Sun_Sunshine: 'sun/n' });
+    expect(limitedCalls.snowdrop).toMatchObject({ expression: 'expressed', compoundWithSunshine: 'trans' });
+    expect(limitedCalls.sunshine).toMatchObject({ expression: 'expressed', compoundWithSnowdrop: 'trans' });
+  });
+
+  it('phased snowdrop and sunshine: trans expresses, cis carries; evidence metadata kept', () => {
+    const phased = together => {
+      const genome = createEmptyAppearanceGenome({ sexChromosomes: 'XX' });
+      const call = id => ({ variantId: id, ...registryCallRepresentation(id), phaseQuality: 'DIRECT' });
+      genome.chromosomes.ECA21 = {
+        copies: [
+          {
+            copyId: 'A',
+            phasedVariants: together ? [call('SLC45A2_Sno'), call('SLC45A2_Sun')] : [call('SLC45A2_Sno')],
+          },
+          { copyId: 'B', phasedVariants: together ? [] : [call('SLC45A2_Sun')] },
+        ],
+        unphasedCalls: [],
+        phaseResolution: 'RESOLVED',
+      };
+      const { stored, source } = current(genome);
+      return resolveAppearanceGenome(stored, source).interpretation.limitedCalls;
+    };
+    expect(phased(false).snowdrop).toMatchObject({
+      expression: 'expressed',
+      compoundWithSunshine: 'trans',
+      populationScope: 'LINEAGE',
+    });
+    expect(phased(false).sunshine).toMatchObject({
+      expression: 'expressed',
+      compoundWithSnowdrop: 'trans',
+      foundationGeneration: 'researchOnly',
+    });
+    expect(phased(true).snowdrop).toMatchObject({ expression: 'carrier', compoundWithSunshine: 'cis' });
+    expect(phased(true).sunshine).toMatchObject({ expression: 'carrier', compoundWithSnowdrop: 'cis' });
   });
 });
 
