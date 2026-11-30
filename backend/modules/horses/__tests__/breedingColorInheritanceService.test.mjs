@@ -164,8 +164,17 @@ describe('isLethalCombination', () => {
     expect(isLethalCombination('SW_SplashWhite', 'SW1/n')).toBe(false);
   });
 
-  it('identifies EDXW1/EDXW1 as lethal for EDXW', () => {
-    expect(isLethalCombination('EDXW', 'EDXW1/EDXW1')).toBe(true);
+  // Owner ruling q416 (2026-11-30): published cases show living two-copy
+  // EDXW1 and EDXW3 horses, so those foals live; two-copy EDXW2 is unproven
+  // and keeps re-rolling.
+  it('does NOT flag the viable two-copy EDXW1 and EDXW3 as lethal', () => {
+    for (const pair of ['EDXW1/EDXW1', 'EDXW3/EDXW3']) {
+      expect([pair, isLethalCombination('EDXW', pair)]).toEqual([pair, false]);
+    }
+  });
+
+  it('still re-rolls two-copy EDXW2', () => {
+    expect(isLethalCombination('EDXW', 'EDXW2/EDXW2')).toBe(true);
   });
 
   it('does NOT flag EDXW1/n as lethal', () => {
@@ -682,11 +691,17 @@ describe('inheritLocus — reroll exhaustion fallback (Equoria-xb5k)', () => {
     expect(isLethalCombination('SW_SplashWhite', result)).toBe(false);
   });
 
-  it('EDXW EDXW1/n × EDXW1/n → fallback returns EDXW1/n', () => {
+  it('EDXW EDXW2/n × EDXW2/n → fallback returns EDXW2/n', () => {
     const alwaysFirst = deterministicRng([0.1]);
-    const result = inheritLocus('EDXW', 'EDXW1/n', 'EDXW1/n', alwaysFirst);
-    expect(result).toBe('EDXW1/n');
+    const result = inheritLocus('EDXW', 'EDXW2/n', 'EDXW2/n', alwaysFirst);
+    expect(result).toBe('EDXW2/n');
     expect(isLethalCombination('EDXW', result)).toBe(false);
+  });
+
+  // Owner ruling q416 (2026-11-30): two-copy EDXW1 and EDXW3 horses live.
+  it.each(['EDXW1', 'EDXW3'])('EDXW %s/n × %s/n can give a two-copy foal', allele => {
+    const alwaysFirst = deterministicRng([0.1]);
+    expect(inheritLocus('EDXW', `${allele}/n`, `${allele}/n`, alwaysFirst)).toBe(`${allele}/${allele}`);
   });
 });
 

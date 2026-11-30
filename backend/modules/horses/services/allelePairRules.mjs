@@ -20,13 +20,15 @@
  * Owner ruling q394 (2026-11-20): the game has no foal deaths or aborted
  * foals; a combination that would kill the foal re-rolls. Two-copy W15, W19
  * and W20 horses live, so they are not listed. Whites with no known live
- * two-copy horse stay listed until the owner rules otherwise.
+ * two-copy horse stay listed until the owner rules otherwise. Owner ruling
+ * q416 (2026-11-30): two-copy EDXW1 and EDXW3 horses live too; two-copy
+ * EDXW2 is unproven and keeps re-rolling.
  *
  * Sources (PRD-02 §3.3):
  *   - O/O        : Lethal White Overo Syndrome (Frame Overo)
  *   - W5/W5 etc. : Embryonic lethal dominant white homozygotes
  *   - SW3-SW10 homozygous : Splash White embryonic lethal
- *   - EDXW1-EDXW3 homozygous : Extended dominant white embryonic lethal
+ *   - EDXW2 homozygous : no live two-copy horse published (McFadden 2024)
  */
 export const lethalCombinations = {
   O_FrameOvero: new Set(['O/O']),
@@ -41,7 +43,7 @@ export const lethalCombinations = {
     'SW9/SW9',
     'SW10/SW10',
   ]),
-  EDXW: new Set(['EDXW1/EDXW1', 'EDXW2/EDXW2', 'EDXW3/EDXW3']),
+  EDXW: new Set(['EDXW2/EDXW2']),
 };
 
 /**
