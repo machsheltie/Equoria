@@ -638,17 +638,22 @@ describe('inheritColorGenotype — GENERIC_DEFAULTS fallback (Equoria-jeam)', ()
 // ---------------------------------------------------------------------------
 
 describe('inheritColorGenotype — alternate-allowed-allele fallback (Equoria-tr50)', () => {
-  it('uses allowed[1] when allowed[0] is lethal (O/O lethal, O/n picked instead)', () => {
+  // Owner ruling q428 (2026-11-30): a pair of genes the breed already has is
+  // kept. Old setup: n/n parents under ['O/O', 'O/n'] (n is a breed gene, so
+  // under q428 the n/n foal now stays). The foal here carries W4, a gene the
+  // breed doesn't have, so it is still replaced, and the lethal first entry is
+  // still skipped.
+  it('uses allowed[1] when allowed[0] is lethal (W5/W5 lethal, W20/w picked instead)', () => {
     const profile = {
       allowedAlleles: {
-        O_FrameOvero: ['O/O', 'O/n'], // O/O is lethal — must skip and use O/n
+        W_DominantWhite: ['W5/W5', 'W20/w'], // W5/W5 is lethal — must skip and use W20/w
       },
     };
-    const sire = buildGenotype({ O_FrameOvero: 'n/n' });
-    const dam = buildGenotype({ O_FrameOvero: 'n/n' });
-    const foal = inheritColorGenotype(sire, dam, profile);
-    // Inherited n/n is not in allowed; allowed[0]=O/O is lethal → must use O/n
-    expect(foal.O_FrameOvero).toBe('O/n');
+    const sire = buildGenotype({ W_DominantWhite: 'W4/w' });
+    const dam = buildGenotype({ W_DominantWhite: 'W4/w' });
+    const foal = inheritColorGenotype(sire, dam, profile, () => 0.1);
+    // Inherited W4/W4 carries a gene the breed lacks; allowed[0]=W5/W5 is lethal → W20/w
+    expect(foal.W_DominantWhite).toBe('W20/w');
   });
 
   it('skips restriction entirely when EVERY allowed is lethal', () => {

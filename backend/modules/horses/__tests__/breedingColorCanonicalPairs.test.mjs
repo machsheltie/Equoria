@@ -154,16 +154,18 @@ describe('Equoria-q39od: breed check keeps valid genes and never invents alleles
   });
 
   it('a pair the breed does not allow is replaced from the parents own alleles', () => {
-    // Breed lists A/A first; the parents (A/a x A/a) can also give A/a, which is
-    // allowed, so an a/a draw must become A/a or A/A, and both are derivable.
-    // The first allowed entry that the parents cannot give (At/At) is never used.
-    const profile = { allowedAlleles: { A_Agouti: ['At/At', 'A/a', 'A/A'] } };
+    // Owner ruling q428 (2026-11-30): a pair of genes the breed already has is
+    // kept. Old setup listed A/a, so 'a' was a breed gene and under q428 an a/a
+    // draw now stays. Here the breed has no 'a': every A/a or a/a draw must be
+    // replaced, and only A/A is both allowed and derivable from A/a x A/a. The
+    // first allowed entry the parents cannot give (At/At) is never used.
+    const profile = { allowedAlleles: { A_Agouti: ['At/At', 'A/A', 'A/At'] } };
     const sire = buildGenotype({ A_Agouti: 'A/a' });
     const dam = buildGenotype({ A_Agouti: 'A/a' });
     const rng = seededRng(0x2a);
     for (let i = 0; i < 400; i++) {
       const foal = inheritColorGenotype(sire, dam, profile, rng);
-      expect(['A/a', 'A/A']).toContain(foal.A_Agouti);
+      expect(foal.A_Agouti).toBe('A/A');
     }
   });
 });

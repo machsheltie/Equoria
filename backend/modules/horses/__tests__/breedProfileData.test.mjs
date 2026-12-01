@@ -121,6 +121,44 @@ describe('the DB breed profiles agree with the seed files (owner ruling 2026-10-
     },
   );
 
+  // Owner ruling q428 (2026-11-30): a breed's allowed list no longer swaps a
+  // pair that isn't deadly when the breed already has both genes. Old contract:
+  // any pair missing from the list (such as SW1/SW2 or W4/W20) was replaced.
+  // Genes the breed doesn't have, deadly pairs and the breed's own forbidden
+  // pairs are still swapped.
+  describe('breed lists keep non-deadly pairs of genes the breed has (owner q428)', () => {
+    const firstAllele = () => 0.1;
+    const foalOf = (name, sire, dam) =>
+      [seedProfiles[name], getBreedProfile(name)].map(profile => inheritColorGenotype(sire, dam, profile, firstAllele));
+
+    it.each(['American Indian Horse', 'American Paint Horse', 'American Warmblood'])(
+      '%s: SW1/n x SW2/n can have an SW1/SW2 foal, by the seed and the DB profile',
+      name => {
+        for (const foal of foalOf(name, { SW_SplashWhite: 'SW1/n' }, { SW_SplashWhite: 'SW2/n' })) {
+          expect(foal.SW_SplashWhite).toBe('SW1/SW2');
+        }
+      },
+    );
+
+    it('American Quarter Horse: W4/w x W20/w can have a W4/W20 foal, by the seed and the DB profile', () => {
+      for (const foal of foalOf('American Quarter Horse', { W_DominantWhite: 'W4/w' }, { W_DominantWhite: 'W20/w' })) {
+        expect(foal.W_DominantWhite).toBe('W4/W20');
+      }
+    });
+
+    it('American Quarter Horse still swaps W4/W4, which the breed forbids', () => {
+      for (const foal of foalOf('American Quarter Horse', { W_DominantWhite: 'W4/w' }, { W_DominantWhite: 'W4/w' })) {
+        expect(foal.W_DominantWhite).not.toBe('W4/W4');
+      }
+    });
+
+    it('Thoroughbred still keeps out splash white, a gene the breed does not have', () => {
+      for (const foal of foalOf('Thoroughbred', { SW_SplashWhite: 'SW1/n' }, { SW_SplashWhite: 'SW1/n' })) {
+        expect(foal.SW_SplashWhite).toBe('n/n');
+      }
+    });
+  });
+
   it('no breed disallows W20/W20 (owner q399)', () => {
     const carriers = Object.entries(seedProfiles)
       .filter(([, p]) => (p.disallowedCombinations?.W_DominantWhite ?? []).includes('W20/W20'))

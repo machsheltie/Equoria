@@ -226,7 +226,19 @@ function enforceBreedRestrictions(
         continue;
       }
       const allowedKeys = new Set(allowed.map(allelePairKey));
-      if (restricted[locus] !== undefined && !allowedKeys.has(allelePairKey(restricted[locus]))) {
+      // Owner ruling q428 (2026-11-30): a pair that isn't deadly stays when the
+      // breed already has both of its genes (e.g. SW1/SW2, W4/W20), even if the
+      // list doesn't spell that pair out. A gene the breed doesn't have is still
+      // swapped out, and pass 2 still applies the breed's forbidden pairs.
+      const breedAlleles = new Set(allowed.flatMap(splitAlleles));
+      const keptAsBreedGenes = pair =>
+        !isLethalCombination(locus, pair) &&
+        splitAlleles(pair).every(allele => breedAlleles.has(allele));
+      if (
+        restricted[locus] !== undefined &&
+        !allowedKeys.has(allelePairKey(restricted[locus])) &&
+        !keptAsBreedGenes(restricted[locus])
+      ) {
         // Equoria-tr50 / Equoria-26qjf.2: lethal and breed-disallowed entries are
         // never used as the replacement.
         const replacement = pickReplacement(locus, allowed);
