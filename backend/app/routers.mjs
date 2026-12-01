@@ -89,6 +89,7 @@ import craftingRoutes from '../modules/crafting/routes/craftingRoutes.mjs';
 // Equoria-wbt8l: News — the players' feed and the staff News Desk.
 import newsRoutes from '../modules/news/routes/newsRoutes.mjs';
 import newsDeskRoutes from '../modules/news/routes/newsDeskRoutes.mjs';
+import newsImageRoutes from '../modules/news/routes/newsImageRoutes.mjs';
 // Imported directly, never through the staff barrel: this file is the only
 // allowed importer of the staff Router (STAFF-CR-05, check-staff-routes-mount).
 import staffRoutes from '../modules/staff/routes/staffRoutes.mjs';
@@ -173,6 +174,11 @@ export function buildRouters() {
   publicRouter.use('/api/docs', documentationRoutes);
   // Owner ruling q340 (2026-11-03, Equoria-a7f1p): the hidden old player-guide
   // server (/user-docs, /api/user-docs) is removed; the in-game Guide is /guide.
+
+  // Owner ruling q429: News pictures, streamed from the private Railway bucket.
+  // Public (an <img> cannot send a bearer token). The publicRouter is mounted
+  // before the /api/v1 authRouter, so this literal prefix is matched first.
+  publicRouter.use('/api/v1/news/images', newsImageRoutes);
 
   // Public health / readiness / ping / api-info endpoints.
   // Health check endpoint — keep lightweight for Railway liveness probes.

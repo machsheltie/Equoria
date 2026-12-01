@@ -128,6 +128,7 @@
     "GITHUB_OUTPUT": "GitHub Actions runner variable the changes-job script writes its result to (CI workflow changes-job script)",
     "RUNNER_TEMP": "GitHub Actions runner variable the changes-job script uses for scratch files (CI workflow changes-job script)",
     "pull_request": "GitHub Actions event name the workflow is triggered by (CI workflow changes-job script)",
-    "workflow_dispatch": "GitHub Actions event name the workflow is triggered by (CI workflow changes-job script)"
+    "workflow_dispatch": "GitHub Actions event name the workflow is triggered by (CI workflow changes-job script)",
+    "aws4_request": "AWS Signature Version 4 credential-scope terminator, fixed by the S3 API the Railway storage bucket speaks (News picture signer and its tests, owner ruling q429)"
   }
 }

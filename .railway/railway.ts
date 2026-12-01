@@ -83,14 +83,17 @@ export default defineRailway(() => {
       JWT_REFRESH_TOKEN_EXPIRY: preserve(),
       JWT_SECRET: preserve(),
       LOG_LEVEL: preserve(),
+      // News pictures (owner q429, 2026-12-01): the Railway storage bucket,
+      // replacing Supabase Storage.
+      NEWS_BUCKET_ACCESS_KEY_ID: preserve(),
+      NEWS_BUCKET_ENDPOINT: preserve(),
+      NEWS_BUCKET_NAME: preserve(),
+      NEWS_BUCKET_REGION: preserve(),
+      NEWS_BUCKET_SECRET_ACCESS_KEY: preserve(),
       NODE_ENV: preserve(),
       PASSWORD_RESET_URL_BASE: preserve(),
       PORT: preserve(),
       REDIS_DISABLED: preserve(),
-      // News pictures (owner q24/q88, 2026-10-26): Supabase free-plan storage bucket.
-      SUPABASE_NEWS_BUCKET: preserve(),
-      SUPABASE_SERVICE_ROLE_KEY: preserve(),
-      SUPABASE_URL: preserve(),
       VERIFICATION_URL_BASE: preserve(),
     },
   });

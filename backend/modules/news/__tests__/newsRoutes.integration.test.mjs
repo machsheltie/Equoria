@@ -8,22 +8,25 @@
  *     Admin) writes seasonal events, Head Admin letters, updates and contests;
  *     an Admin writes only their own letter ('From Admin <name>'); moderators
  *     and players write nothing;
- *   - tile pictures are uploaded at the desk into the approved Supabase
- *     storage, through uploadGuard; tile URLs must point into that bucket.
+ *   - tile pictures are uploaded at the desk, through uploadGuard, into a
+ *     private Railway storage bucket (owner ruling q429, replacing Supabase)
+ *     and served by Equoria at /api/v1/news/images/<sha256>.<ext>; a tile URL
+ *     must be exactly that route.
  *
  * Every staff level goes through HTTP: the /admin router's requireRole('admin')
  * admits the owner through satisfiesRole (Equoria-4tleh), and the desk asks
  * the staff capability policy for each post type.
  *
- * Supabase Storage is a third-party network boundary with no local sandbox:
- * the upload test points SUPABASE_URL at a local HTTP server standing in for
- * it, and keeps the real route, auth, CSRF, upload guard and response path.
+ * The bucket is a third-party network boundary with no local sandbox: the
+ * picture tests point NEWS_BUCKET_ENDPOINT at ./helpers/s3BucketStub.mjs, a
+ * local HTTP server that checks each request's host, payload hash and SigV4
+ * signature, and keep the real route, auth, CSRF, upload guard and response
+ * path.
  *
  * Fixtures are owned by this file and removed id-scoped, fail-loud.
  */
 
-import { describe, it, expect, beforeAll, afterAll, afterEach } from '@jest/globals';
-import http from 'node:http';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
 import { createHash } from 'node:crypto';
 import request from 'supertest';
 
@@ -35,6 +38,7 @@ import { snapshotEnv, restoreEnv } from '../../../tests/helpers/envSnapshot.mjs'
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { checkedInDeviceCookie } from '../../../tests/helpers/staffDeviceFixture.mjs';
 import { listPublishedNews } from '../services/newsFeedService.mjs';
+import { startS3BucketStub } from './helpers/s3BucketStub.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 const PREFIX = `TestFixture-wbt8l-${Date.now()}`;
@@ -42,6 +46,21 @@ const pngBytes = Buffer.concat([
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
   Buffer.from('a tiny stand-in picture body'),
 ]);
+
+const bucketSettings = [
+  'NEWS_BUCKET_ENDPOINT',
+  'NEWS_BUCKET_NAME',
+  'NEWS_BUCKET_REGION',
+  'NEWS_BUCKET_ACCESS_KEY_ID',
+  'NEWS_BUCKET_SECRET_ACCESS_KEY',
+];
+
+/** supertest: keep a binary body as a Buffer. */
+function binaryParser(res, done) {
+  const chunks = [];
+  res.on('data', chunk => chunks.push(chunk));
+  res.on('end', () => done(null, Buffer.concat(chunks)));
+}
 
 const cleanup = createCleanupTracker();
 const postIds = [];
@@ -393,49 +412,58 @@ describe('Seasonal events publish at the start of the 1st (Eastern)', () => {
   });
 });
 
-describe('News Desk pictures', () => {
+describe('News Desk pictures (Railway bucket, owner ruling q429)', () => {
+  const creds = {
+    bucket: 'news-test',
+    region: 'auto',
+    accessKeyId: 'integrationKeyId',
+    secretAccessKey: 'integrationSecretKey',
+  };
+  const checksum = createHash('sha256').update(pngBytes).digest('hex');
+  const imagePath = `/api/v1/news/images/${checksum}.png`;
   let envSnap;
   let stub;
+
+  beforeEach(() => {
+    envSnap = snapshotEnv();
+    for (const name of bucketSettings) {
+      delete process.env[name];
+    }
+  });
 
   afterEach(async () => {
     restoreEnv(envSnap);
     if (stub) {
-      await new Promise(resolve => stub.server.close(resolve));
+      await stub.close();
       stub = null;
     }
   });
 
-  function startStorageStub() {
-    const received = [];
-    const server = http.createServer((req, res) => {
-      const chunks = [];
-      req.on('data', c => chunks.push(c));
-      req.on('end', () => {
-        received.push({
-          method: req.method,
-          url: req.url,
-          headers: req.headers,
-          body: Buffer.concat(chunks),
-        });
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ Key: req.url }));
-      });
-    });
-    return new Promise(resolve => {
-      server.listen(0, '127.0.0.1', () => {
-        resolve({ server, received, url: `http://127.0.0.1:${server.address().port}` });
-      });
-    });
+  function useBucket(endpoint) {
+    process.env.NEWS_BUCKET_ENDPOINT = endpoint;
+    process.env.NEWS_BUCKET_NAME = creds.bucket;
+    process.env.NEWS_BUCKET_REGION = creds.region;
+    process.env.NEWS_BUCKET_ACCESS_KEY_ID = creds.accessKeyId;
+    process.env.NEWS_BUCKET_SECRET_ACCESS_KEY = creds.secretAccessKey;
   }
 
-  function useStorage(url) {
-    process.env.SUPABASE_URL = url;
-    process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-key';
-    process.env.SUPABASE_NEWS_BUCKET = 'news-test';
+  async function startBucket() {
+    stub = await startS3BucketStub(creds);
+    useBucket(stub.endpoint);
+    return stub;
+  }
+
+  function upload(actor = actors.admin) {
+    return mutate('post', actor, '/api/v1/admin/news/images?filename=tack.png')
+      .set('Content-Type', 'image/png')
+      .send(pngBytes);
+  }
+
+  function getPicture(path) {
+    return request(app).get(path).buffer(true).parse(binaryParser);
   }
 
   it('rejects bytes that are not a picture, whatever the label says', async () => {
-    envSnap = snapshotEnv();
     const res = await mutate('post', actors.admin, '/api/v1/admin/news/images?filename=tack.png')
       .set('Content-Type', 'image/png')
       .send(Buffer.from('<script>alert(1)</script>'));
@@ -443,50 +471,51 @@ describe('News Desk pictures', () => {
   });
 
   it('says image storage is not set up when its settings are missing', async () => {
-    envSnap = snapshotEnv();
-    delete process.env.SUPABASE_URL;
-    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
-    delete process.env.SUPABASE_NEWS_BUCKET;
-    const res = await mutate('post', actors.admin, '/api/v1/admin/news/images?filename=tack.png')
-      .set('Content-Type', 'image/png')
-      .send(pngBytes);
+    const res = await upload();
     expect(res.status).toBe(503);
     expect(res.body.message).toMatch(/not set up/i);
   });
 
   it('turns a moderator away before any picture is read', async () => {
-    envSnap = snapshotEnv();
-    const res = await mutate('post', actors.moderator, '/api/v1/admin/news/images?filename=a.png')
-      .set('Content-Type', 'image/png')
-      .send(pngBytes);
+    await startBucket();
+    const res = await upload(actors.moderator);
     expect(res.status).toBe(403);
+    expect(stub.received).toHaveLength(0);
   });
 
-  it('stores a vetted picture in the News bucket under its checksum', async () => {
-    envSnap = snapshotEnv();
-    stub = await startStorageStub();
-    useStorage(stub.url);
-    const checksum = createHash('sha256').update(pngBytes).digest('hex');
+  it('stores a vetted picture under its checksum with a signed PUT and returns the picture route', async () => {
+    await startBucket();
 
-    const res = await mutate('post', actors.admin, '/api/v1/admin/news/images?filename=tack.png')
-      .set('Content-Type', 'image/png')
-      .send(pngBytes);
+    const res = await upload();
 
     expect(res.status).toBe(201);
-    expect(res.body.data.imageUrl).toBe(`${stub.url}/storage/v1/object/public/news-test/news/${checksum}.png`);
+    expect(res.body.data.imageUrl).toBe(imagePath);
     expect(stub.received).toHaveLength(1);
     const [sent] = stub.received;
-    expect(sent.method).toBe('POST');
-    expect(sent.url).toBe(`/storage/v1/object/news-test/news/${checksum}.png`);
-    expect(sent.headers.authorization).toBe('Bearer test-service-key');
+    expect(sent.method).toBe('PUT');
+    expect(sent.url).toBe(`/news/${checksum}.png`);
+    expect(sent.headers.host).toBe(`news-test.${stub.endpoint.slice('http://'.length)}`);
     expect(sent.headers['content-type']).toBe('image/png');
+    expect(sent.headers['x-amz-content-sha256']).toBe(checksum);
+    expect(sent.headers.authorization).toMatch(
+      /^AWS4-HMAC-SHA256 Credential=integrationKeyId\/\d{8}\/auto\/s3\/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date, Signature=[0-9a-f]{64}$/,
+    );
+    expect(sent.signatureOk).toBe(true);
     expect(sent.body.equals(pngBytes)).toBe(true);
+    // The secret is only ever used to sign, never sent.
+    expect(JSON.stringify(sent.headers)).not.toContain(creds.secretAccessKey);
   });
 
-  it('accepts tile pictures from the News bucket only', async () => {
-    envSnap = snapshotEnv();
-    useStorage('https://storage.example.com');
-    const ours = `https://storage.example.com/storage/v1/object/public/news-test/news/${'a'.repeat(64)}.png`;
+  it('answers 502 when the bucket refuses the upload', async () => {
+    await startBucket();
+    stub.failWith(500);
+    const res = await upload();
+    expect(res.status).toBe(502);
+  });
+
+  it('accepts a tile picture served by the picture route, and refuses any other URL', async () => {
+    useBucket('https://t3.storageapi.dev');
+    const ours = `/api/v1/news/images/${'a'.repeat(64)}.png`;
 
     const res = await mutate('post', actors.owner, '/api/v1/admin/news').send({
       postType: 'seasonalEvent',
@@ -499,13 +528,75 @@ describe('News Desk pictures', () => {
     postIds.push(res.body.data.post.id);
     expect(res.body.data.post.tiles).toEqual([{ imageUrl: ours, caption: 'Limited Edition Tack' }]);
 
-    const foreign = await mutate('post', actors.owner, '/api/v1/admin/news').send({
-      postType: 'seasonalEvent',
-      month: '2099-11',
-      title: 'x',
-      body: 'y',
-      tiles: [{ imageUrl: 'https://elsewhere.example.com/cat.png', caption: 'Cat' }],
-    });
-    expect(foreign.status).toBe(400);
+    for (const imageUrl of [
+      'https://elsewhere.example.com/cat.png',
+      `https://x.supabase.co/storage/v1/object/public/news-test/news/${'a'.repeat(64)}.png`,
+      `https://elsewhere.example.com${ours}`,
+    ]) {
+      const foreign = await mutate('post', actors.owner, '/api/v1/admin/news').send({
+        postType: 'seasonalEvent',
+        month: '2099-11',
+        title: 'x',
+        body: 'y',
+        tiles: [{ imageUrl, caption: 'Cat' }],
+      });
+      expect(foreign.status).toBe(400);
+    }
+  });
+
+  it('serves an uploaded picture to anyone, with a year-long cache and nosniff', async () => {
+    await startBucket();
+    expect((await upload()).status).toBe(201);
+
+    const res = await getPicture(imagePath);
+
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toBe('image/png');
+    expect(res.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(Buffer.from(res.body).equals(pngBytes)).toBe(true);
+    const read = stub.received[1];
+    expect(read).toMatchObject({ method: 'GET', url: `/news/${checksum}.png`, signatureOk: true });
+    expect(read.headers['x-amz-content-sha256']).toBe(createHash('sha256').update('').digest('hex'));
+  });
+
+  it('serves the picture type from the file name, never the label stored with it', async () => {
+    await startBucket();
+    stub.objects.set(`news/${checksum}.png`, { body: pngBytes, contentType: 'text/html' });
+    const res = await getPicture(imagePath);
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toBe('image/png');
+  });
+
+  it('answers 404 for a picture the bucket does not have', async () => {
+    await startBucket();
+    const res = await request(app).get(`/api/v1/news/images/${'b'.repeat(64)}.webp`);
+    expect(res.status).toBe(404);
+    expect(stub.received).toHaveLength(1);
+    expect(res.headers['cache-control']).not.toMatch(/immutable/);
+  });
+
+  it.each([
+    ['a short name', 'abc.png'],
+    ['an unlisted type', `${'c'.repeat(64)}.svg`],
+    ['upper-case hex', `${'C'.repeat(64)}.png`],
+    ['an encoded path escape', `..%2F${'c'.repeat(64)}.png`],
+  ])('answers 404 for %s without asking the bucket', async (_label, fileName) => {
+    await startBucket();
+    const res = await request(app).get(`/api/v1/news/images/${fileName}`);
+    expect(res.status).toBe(404);
+    expect(stub.received).toHaveLength(0);
+  });
+
+  it('answers 502 when the bucket fails a read', async () => {
+    await startBucket();
+    stub.failWith(500);
+    const res = await request(app).get(imagePath);
+    expect(res.status).toBe(502);
+  });
+
+  it('answers 503 when storage is not set up', async () => {
+    const res = await request(app).get(imagePath);
+    expect(res.status).toBe(503);
   });
 });

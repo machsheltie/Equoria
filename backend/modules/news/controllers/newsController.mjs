@@ -2,6 +2,8 @@
  * News HTTP handlers (Equoria-wbt8l).
  *
  * - getNews: the players' feed (GET /api/v1/news).
+ * - serveImage: a stored News picture (GET /api/v1/news/images/:fileName),
+ *   public, streamed from the private bucket (owner ruling q429).
  * - the News Desk (GET/POST /api/v1/admin/news, PUT/DELETE /:id, POST
  *   /images): staff write posts and upload tile pictures. The /admin router
  *   already requires an admin-role token; the desk service re-reads the role
@@ -11,6 +13,8 @@
  * error handler ({ success: false, message }).
  */
 
+import { pipeline } from 'node:stream';
+import logger from '../../../utils/logger.mjs';
 import { listPublishedNews } from '../services/newsFeedService.mjs';
 import {
   createNewsPost,
@@ -18,7 +22,7 @@ import {
   getNewsDesk,
   updateNewsPost,
 } from '../services/newsDeskService.mjs';
-import { uploadNewsImage } from '../services/newsImageStorage.mjs';
+import { openNewsImage, uploadNewsImage } from '../services/newsImageStorage.mjs';
 
 /** GET /api/v1/news?before=<cursor>&limit=<n> */
 export async function getNews(req, res, next) {
@@ -31,6 +35,33 @@ export async function getNews(req, res, next) {
   } catch (error) {
     return next(error);
   }
+}
+
+/**
+ * GET /api/v1/news/images/:fileName — the picture's bytes. The file is named
+ * by its checksum, so it never changes: browsers may keep it for a year.
+ */
+export async function serveImage(req, res, next) {
+  let image;
+  try {
+    image = await openNewsImage(req.params.fileName);
+  } catch (error) {
+    return next(error);
+  }
+  res.status(200);
+  res.set({
+    'Content-Type': image.contentType,
+    'Cache-Control': 'public, max-age=31536000, immutable',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  if (image.contentLength) {
+    res.set('Content-Length', image.contentLength);
+  }
+  return pipeline(image.body, res, error => {
+    if (error) {
+      logger.warn(`[newsController] picture stream ended early: ${error.message}`);
+    }
+  });
 }
 
 /** GET /api/v1/admin/news */
