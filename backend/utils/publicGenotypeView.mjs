@@ -23,7 +23,9 @@
  *     verified (`horseId`/`id` equal to it). Anything else is held back.
  *
  * Genetics slice 2 (Equoria-8xxnf): `appearanceGenome`, the phased genome
- * stored beside `colorGenotype`, is internal. `withoutAppearanceGenome` drops it
+ * stored beside `colorGenotype`, is internal. Genetics slice 4 (owner rulings
+ * q419, q440): `appearanceTendencies`, the horse's hidden inherited appearance
+ * tendencies, are internal too. `withoutInternalAppearanceRecords` drops both
  * from every object for every viewer, the game admin included, and
  * `withoutHiddenGenotype` applies it first.
  *
@@ -34,22 +36,24 @@ import { rewriteMatching } from './copyOnWriteRewrite.mjs';
 
 const holdsGenotype = node => Object.hasOwn(node, 'colorGenotype');
 
-const holdsAppearanceGenome = node => Object.hasOwn(node, 'appearanceGenome');
+const holdsInternalAppearanceRecord = node =>
+  Object.hasOwn(node, 'appearanceGenome') || Object.hasOwn(node, 'appearanceTendencies');
 
-function withoutAppearanceGenomeKey(node) {
-  const { appearanceGenome: _dropped, ...rest } = node;
+function withoutInternalAppearanceKeys(node) {
+  const { appearanceGenome: _genome, appearanceTendencies: _tendencies, ...rest } = node;
   return rest;
 }
 
 /**
- * `body` with `appearanceGenome` removed from every object, at any depth.
+ * `body` with `appearanceGenome` and `appearanceTendencies` removed from every
+ * object, at any depth.
  *
  * @template T
  * @param {T} body
  * @returns {T}
  */
-export function withoutAppearanceGenome(body) {
-  return rewriteMatching(body, holdsAppearanceGenome, withoutAppearanceGenomeKey);
+export function withoutInternalAppearanceRecords(body) {
+  return rewriteMatching(body, holdsInternalAppearanceRecord, withoutInternalAppearanceKeys);
 }
 
 function withoutGenotypeKey(node) {
@@ -90,7 +94,7 @@ function viewerOwns(node, viewer) {
 }
 
 /**
- * `body` without `appearanceGenome` anywhere, and with `colorGenotype` removed
+ * `body` without `appearanceGenome` or `appearanceTendencies` anywhere, and with `colorGenotype` removed
  * from every object (at any depth) unless the viewer is the game admin, or the row is marked `colorGeneticsTested: true`
  * AND the viewer owns the horse.
  *
@@ -100,7 +104,7 @@ function viewerOwns(node, viewer) {
  * @returns {T}
  */
 export function withoutHiddenGenotype(body, viewer = {}) {
-  const sendable = withoutAppearanceGenome(body);
+  const sendable = withoutInternalAppearanceRecords(body);
   if (viewer.isAdmin === true) {
     return sendable;
   }

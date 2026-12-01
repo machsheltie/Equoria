@@ -236,7 +236,7 @@ export function generateAdvancedMarkings(advancedMarkingsBias, rng, hasAppaloosa
  * @param {string} colorName
  * @returns {boolean}
  */
-function isBaseChestnut(colorName) {
+export function isBaseChestnut(colorName) {
   if (!colorName || typeof colorName !== 'string') {
     return false;
   }

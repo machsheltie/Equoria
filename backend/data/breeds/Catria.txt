@@ -57,6 +57,13 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "pangare": 0.10,
     "rabicano": 0.04
   },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 500, "status": "derived"},
+    "sooty": {"value": 433, "status": "derived"},
+    "pangare": {"value": 372, "status": "derived"},
+    "flaxen": {"value": 372, "status": "derived"}
+  },
   "shadeBias": {
     "Chestnut": {"light": 0.3, "medium": 0.4, "dark": 0.3},
     "Bay": {"light": 0.25, "standard": 0.4, "dark": 0.35},

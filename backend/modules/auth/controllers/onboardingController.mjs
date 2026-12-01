@@ -63,6 +63,7 @@ import {
   rollCoatImageUrl,
   defaultHorseImageUrl,
   appearanceGenomeWriteFields,
+  buildBreedSeedTendencyRecord,
 } from '../../horses/index.mjs';
 import { generateStoreHorseTraitRoster } from '../../traits/index.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
@@ -461,6 +462,12 @@ export const advanceOnboarding = async (req, res, next) => {
             // A color with no portrait keeps the column default (the breed picture).
             colorGenotype: starterColorGenotype,
             ...starterAppearanceGenome,
+            // Genetics slice 4: a foundation horse of the CHOSEN breed gets that breed's hidden
+            // tendency means (its own random source, so no existing roll changes).
+            appearanceTendencies: buildBreedSeedTendencyRecord({
+              breedMeans: breed.breedGeneticProfile?.appearanceTendencyMeans,
+              colorGenotype: starterColorGenotype,
+            }),
             phenotype: starterPhenotype,
             imageUrl: rollCoatImageUrl(breed.name, starterPhenotype) ?? defaultHorseImageUrl,
           };

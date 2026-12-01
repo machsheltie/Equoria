@@ -67,6 +67,7 @@ import {
   defaultTemperamentBreed,
   horseNameMaxLength,
   buildAppearanceGenomeRecord,
+  buildBreedSeedTendencyRecord,
 } from '../../horses/index.mjs';
 import { generateStoreHorseTraitRoster } from '../../traits/index.mjs';
 
@@ -127,6 +128,7 @@ export async function createStarterHorseForNewUser(
     // onboarding breed-selection step creates the horse from the chosen breed.
     let starterBreedId = null;
     let starterDisciplineScores;
+    let starterBreedProfile = null;
     try {
       const starterBreed = await prisma.breed.findUnique({
         where: { name: breedName },
@@ -134,6 +136,7 @@ export async function createStarterHorseForNewUser(
       });
       starterBreedId = starterBreed?.id ?? null;
       starterDisciplineScores = breedBirthDisciplineScores(starterBreed);
+      starterBreedProfile = starterBreed?.breedGeneticProfile ?? null;
     } catch (breedLookupError) {
       logger.error(
         '[onboardingService.createStarterHorseForNewUser] FAILED to resolve the starter breed — NOT creating a starter horse (a breedless horse is worse than none):',
@@ -231,10 +234,16 @@ export async function createStarterHorseForNewUser(
         starterGenotype,
         starterHorse.sex,
       );
+      // Genetics slice 4: the starter breed's hidden tendency means, in this same UPDATE.
+      const starterTendencies = buildBreedSeedTendencyRecord({
+        breedMeans: starterBreedProfile?.appearanceTendencyMeans,
+        colorGenotype: starterGenotype,
+      });
       await prisma.$executeRaw`
         UPDATE horses
         SET "colorGenotype" = ${JSON.stringify(starterGenotype)}::jsonb,
             "appearanceGenome" = ${JSON.stringify(starterAppearanceGenome)}::jsonb,
+            "appearanceTendencies" = ${JSON.stringify(starterTendencies)}::jsonb,
             phenotype = ${JSON.stringify(starterPhenotype)}::jsonb
         WHERE id = ${starterHorse.id}
       `;

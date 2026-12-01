@@ -1,0 +1,339 @@
+/**
+ * appearanceTendencyRecord.mjs
+ *
+ * The stored appearance-tendency record (genetics slice 4; owner rulings q417,
+ * q418, q419, q438, q439, q440): `Horse.appearanceTendencies` holds the horse's
+ * four hidden inherited tendencies. It is separate from `appearanceGenome`
+ * (which is rebuilt whenever the genotype changes): tendencies are fixed for
+ * life. Nothing in the game reads the record yet, and no response ever carries
+ * it, admins included (utils/publicGenotypeView.mjs drops it).
+ *
+ *   {
+ *     recordVersion: 1,
+ *     modelVersion: 1,
+ *     status: 'current' | 'quarantined',
+ *     values: { bayBlackDistribution, sooty, pangare, flaxen } | null,
+ *     provenance: { kind: 'legacySeed' | 'breedSeed' | 'inherited' },
+ *     problems: [ { code, ... } ]
+ *   }
+ *
+ * This file is the one owner of that JSON value. Every builder here never
+ * throws: a failure becomes a `quarantined` record with no values and the
+ * reasons in `problems`, so a horse is always created. A foal whose parent has
+ * no current record is quarantined too; it never falls back to a breed mean.
+ *
+ * Pure: no database access.
+ */
+
+import {
+  appearanceTendencyModelVersion,
+  appearanceTendencyTraits,
+  breedTendencyMeanStatuses,
+  drawTendencyAround,
+  legacyAgoutiAnchorAllele,
+  legacyAgoutiAnchors,
+  legacyAgoutiBands,
+  parentAverage,
+  seededTendencyRandom,
+  tendencyMax,
+  tendencyMin,
+  cryptoRandom,
+} from './appearanceTendencyModel.mjs';
+import { isBaseChestnut } from './markingGenerationService.mjs';
+
+export const appearanceTendencyRecordVersion = 1;
+
+const statuses = new Set(['current', 'quarantined']);
+const provenanceKinds = new Set(['legacySeed', 'breedSeed', 'inherited']);
+const recordKeys = ['recordVersion', 'modelVersion', 'status', 'values', 'provenance', 'problems'];
+
+/** The legacy phenotype flag that is evidence for each boolean-modifier tendency. */
+const legacyFlags = { sooty: 'isSooty', pangare: 'hasPangare', flaxen: 'isFlaxen' };
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+const isTendencyValue = value =>
+  Number.isInteger(value) && value >= tendencyMin && value <= tendencyMax;
+
+function currentRecord(kind, values) {
+  return {
+    recordVersion: appearanceTendencyRecordVersion,
+    modelVersion: appearanceTendencyModelVersion,
+    status: 'current',
+    values,
+    provenance: { kind },
+    problems: [],
+  };
+}
+
+/**
+ * A record with no usable values.
+ *
+ * @param {'legacySeed'|'breedSeed'|'inherited'} kind
+ * @param {object[]} problems
+ */
+export function quarantinedTendencyRecord(kind, problems) {
+  return {
+    recordVersion: appearanceTendencyRecordVersion,
+    modelVersion: appearanceTendencyModelVersion,
+    status: 'quarantined',
+    values: null,
+    provenance: { kind },
+    problems,
+  };
+}
+
+function problemFrom(error) {
+  return { code: 'buildFailed', message: String(error?.message ?? error) };
+}
+
+/**
+ * A breed's `appearanceTendencyMeans` (breedGeneticProfile), checked. Every
+ * trait needs a finite value 0-1000 and a known status; an `unknown` mean is
+ * still a usable value (the neutral cross-breed prior, owner q438).
+ *
+ * @param {unknown} means
+ * @returns {{ values: object|null, problems: object[] }}
+ */
+export function readBreedTendencyMeans(means) {
+  if (!isPlainObject(means)) {
+    return { values: null, problems: [{ code: 'noBreedMeans' }] };
+  }
+  const problems = [];
+  if (means.modelVersion !== appearanceTendencyModelVersion) {
+    problems.push({ code: 'breedMeansWrongModelVersion' });
+  }
+  const values = {};
+  for (const trait of appearanceTendencyTraits) {
+    const entry = means[trait];
+    if (
+      !isPlainObject(entry) ||
+      !Number.isFinite(entry.value) ||
+      entry.value < tendencyMin ||
+      entry.value > tendencyMax ||
+      !breedTendencyMeanStatuses.includes(entry.status)
+    ) {
+      problems.push({ code: 'invalidBreedMean', trait });
+      continue;
+    }
+    values[trait] = entry.value;
+  }
+  return problems.length > 0 ? { values: null, problems } : { values, problems };
+}
+
+/**
+ * A foundation horse (no parents): each tendency is its breed mean plus the
+ * birth variation; a legacy A+/A/At allele anchors bayBlackDistribution inside
+ * its band instead.
+ *
+ * @param {{ breedMeans: unknown, colorGenotype: unknown, rng?: () => number }} input
+ * @returns {object} the record; never throws
+ */
+export function buildBreedSeedTendencyRecord({ breedMeans, colorGenotype, rng = cryptoRandom }) {
+  try {
+    const means = readBreedTendencyMeans(breedMeans);
+    if (means.values === null) {
+      return quarantinedTendencyRecord('breedSeed', means.problems);
+    }
+    const values = {};
+    for (const trait of appearanceTendencyTraits) {
+      const anchor =
+        trait === 'bayBlackDistribution' ? legacyAgoutiAnchorAllele(colorGenotype) : null;
+      if (anchor) {
+        const [low, high] = legacyAgoutiBands[anchor];
+        values[trait] = drawTendencyAround(legacyAgoutiAnchors[anchor], rng, { low, high });
+      } else {
+        values[trait] = drawTendencyAround(means.values[trait], rng);
+      }
+    }
+    return currentRecord('breedSeed', values);
+  } catch (error) {
+    return quarantinedTendencyRecord('breedSeed', [problemFrom(error)]);
+  }
+}
+
+/**
+ * A foal: for each tendency independently, the average of its parents' values
+ * plus the birth variation. A parent without a current record quarantines the
+ * foal's record (never a guess, never the breed mean).
+ *
+ * @param {{ sireTendencies: unknown, damTendencies: unknown, rng?: () => number }} input
+ * @returns {object} the record; never throws
+ */
+export function buildInheritedTendencyRecord({
+  sireTendencies,
+  damTendencies,
+  rng = cryptoRandom,
+}) {
+  try {
+    const sire = readAppearanceTendencyRecord(sireTendencies);
+    const dam = readAppearanceTendencyRecord(damTendencies);
+    const parentProblems = [
+      ['sire', sire],
+      ['dam', dam],
+    ]
+      .filter(([, read]) => read.state !== 'current')
+      .map(([parent, read]) => ({ code: 'parentNotCurrent', parent, state: read.state }));
+    if (parentProblems.length > 0) {
+      return quarantinedTendencyRecord('inherited', parentProblems);
+    }
+    const values = {};
+    for (const trait of appearanceTendencyTraits) {
+      const center = parentAverage(sire.record.values[trait], dam.record.values[trait]);
+      values[trait] = drawTendencyAround(center, rng);
+    }
+    return currentRecord('inherited', values);
+  } catch (error) {
+    return quarantinedTendencyRecord('inherited', [problemFrom(error)]);
+  }
+}
+
+/**
+ * What an existing horse's legacy data says about each tendency:
+ *   - bayBlackDistribution: its dominant legacy A+/A/At allele, or 'none'
+ *     (a/a or unreadable);
+ *   - sooty, pangare, flaxen: 'upper' for a true flag, 'lower' for a false
+ *     flag on a coat that could have shown it, otherwise 'none'. The legacy
+ *     engine rolls sooty and pangare on every coat, so their false is evidence
+ *     on every coat; it rolls flaxen only for a base chestnut, so flaxen false
+ *     on any other coat says nothing about the hidden tendency.
+ *
+ * @param {{ colorGenotype: unknown, phenotype: unknown }} horse
+ * @returns {{ bayBlackDistribution: string, sooty: string, pangare: string, flaxen: string }}
+ */
+export function legacySeedEvidence({ colorGenotype, phenotype }) {
+  const modifiers = isPlainObject(phenotype) ? phenotype.modifiers : null;
+  const evidence = { bayBlackDistribution: legacyAgoutiAnchorAllele(colorGenotype) ?? 'none' };
+  for (const trait of Object.keys(legacyFlags)) {
+    const flag = isPlainObject(modifiers) ? modifiers[legacyFlags[trait]] : undefined;
+    const couldShow =
+      trait !== 'flaxen' || (isPlainObject(phenotype) && isBaseChestnut(phenotype.colorName));
+    evidence[trait] = flag === true ? 'upper' : flag === false && couldShow ? 'lower' : 'none';
+  }
+  return evidence;
+}
+
+/** The part of the breed distribution a piece of evidence points to. */
+function evidenceBounds(evidence, mean) {
+  if (evidence === 'upper') {
+    return { low: Math.ceil(mean), high: tendencyMax };
+  }
+  if (evidence === 'lower') {
+    return { low: tendencyMin, high: Math.floor(mean) };
+  }
+  return { low: tendencyMin, high: tendencyMax };
+}
+
+/**
+ * A horse that existed before slice 4 (the backfill). Deterministic: the draws
+ * come from a hash of the horse id, the trait and the model version.
+ *   - bayBlackDistribution: the legacy A+/A/At anchor inside its band; a/a or an
+ *     unreadable genotype uses the breed mean.
+ *   - sooty, pangare, flaxen: a true legacy flag draws from the upper part of
+ *     the breed distribution, a false one from the lower part only when the
+ *     coat could have shown it; otherwise the whole breed distribution.
+ *
+ * @param {{ horseId: number, breedMeans: unknown, colorGenotype: unknown, phenotype: unknown }} input
+ * @returns {object} the record; never throws
+ */
+export function buildLegacySeedTendencyRecord({ horseId, breedMeans, colorGenotype, phenotype }) {
+  try {
+    const means = readBreedTendencyMeans(breedMeans);
+    if (means.values === null) {
+      return quarantinedTendencyRecord('legacySeed', means.problems);
+    }
+    const evidence = legacySeedEvidence({ colorGenotype, phenotype });
+    const values = {};
+    for (const trait of appearanceTendencyTraits) {
+      const rng = seededTendencyRandom(horseId, trait);
+      const mean = means.values[trait];
+      if (trait !== 'bayBlackDistribution') {
+        values[trait] = drawTendencyAround(mean, rng, evidenceBounds(evidence[trait], mean));
+      } else if (evidence[trait] === 'none') {
+        values[trait] = drawTendencyAround(mean, rng);
+      } else {
+        const [low, high] = legacyAgoutiBands[evidence[trait]];
+        values[trait] = drawTendencyAround(legacyAgoutiAnchors[evidence[trait]], rng, {
+          low,
+          high,
+        });
+      }
+    }
+    return currentRecord('legacySeed', values);
+  } catch (error) {
+    return quarantinedTendencyRecord('legacySeed', [problemFrom(error)]);
+  }
+}
+
+function valuesProblems(values) {
+  if (!isPlainObject(values)) {
+    return [{ code: 'valuesNotAnObject' }];
+  }
+  const problems = [];
+  if (Object.keys(values).length !== appearanceTendencyTraits.length) {
+    problems.push({ code: 'wrongTraitCount' });
+  }
+  for (const trait of appearanceTendencyTraits) {
+    if (!isTendencyValue(values[trait])) {
+      problems.push({ code: 'invalidValue', trait });
+    }
+  }
+  return problems;
+}
+
+/**
+ * Every problem with a stored record's shape; empty when it is well formed.
+ *
+ * @param {unknown} stored
+ * @returns {object[]}
+ */
+export function appearanceTendencyRecordProblems(stored) {
+  if (!isPlainObject(stored)) {
+    return [{ code: 'notAnObject' }];
+  }
+  const problems = [];
+  if (Object.keys(stored).some(key => !recordKeys.includes(key))) {
+    problems.push({ code: 'unexpectedKey' });
+  }
+  if (stored.recordVersion !== appearanceTendencyRecordVersion) {
+    problems.push({ code: 'wrongRecordVersion' });
+  }
+  if (!Number.isInteger(stored.modelVersion) || stored.modelVersion < 1) {
+    problems.push({ code: 'invalidModelVersion' });
+  }
+  if (!statuses.has(stored.status)) {
+    problems.push({ code: 'unknownStatus' });
+  }
+  if (!isPlainObject(stored.provenance) || !provenanceKinds.has(stored.provenance.kind)) {
+    problems.push({ code: 'invalidProvenance' });
+  }
+  if (!Array.isArray(stored.problems)) {
+    problems.push({ code: 'notAList', field: 'problems' });
+  }
+  if (stored.status === 'quarantined' && stored.values !== null) {
+    problems.push({ code: 'quarantinedWithValues' });
+  }
+  if (stored.status === 'current') {
+    problems.push(...valuesProblems(stored.values));
+  }
+  return problems;
+}
+
+/**
+ * Check a stored record before anyone uses it. Never throws.
+ *
+ * @param {unknown} stored - Horse.appearanceTendencies
+ * @returns {{ state: 'missing'|'unreadable'|'quarantined'|'current', record: object|null, problems: object[] }}
+ */
+export function readAppearanceTendencyRecord(stored) {
+  if (stored === null || stored === undefined) {
+    return { state: 'missing', record: null, problems: [] };
+  }
+  const problems = appearanceTendencyRecordProblems(stored);
+  if (problems.length > 0) {
+    return { state: 'unreadable', record: null, problems };
+  }
+  return { state: stored.status, record: stored, problems: [] };
+}

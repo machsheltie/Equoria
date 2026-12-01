@@ -154,6 +154,13 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "pangare": 0.1,
     "rabicano": 0.04
   },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 500, "status": "derived"},
+    "sooty": {"value": 416, "status": "derived"},
+    "pangare": {"value": 372, "status": "derived"},
+    "flaxen": {"value": 325, "status": "derived"}
+  },
   "shadeBias": {
     "Grulla": {"silver grey": 0.3, "standard": 0.4, "burnished": 0.3},
     "Bay Dun": {

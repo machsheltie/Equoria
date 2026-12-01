@@ -14,6 +14,11 @@ import { calculateBreedPhenotype } from './phenotypeCalculationService.mjs';
 import { generateMarkings } from './markingGenerationService.mjs';
 import { hasNoChosenPicture, rollCoatImageUrl } from './coatImageService.mjs';
 import { appearanceGenomeWriteFields } from './appearanceGenomeRecord.mjs';
+import {
+  buildBreedSeedTendencyRecord,
+  buildInheritedTendencyRecord,
+  quarantinedTendencyRecord,
+} from './appearanceTendencyRecord.mjs';
 
 /** The breed id a createHorse call names, in any of its accepted shapes. */
 function breedIdOf(breedId, breed) {
@@ -66,7 +71,57 @@ async function breedRolledTemperamentAndGaits(client, resolvedBreedId, temperame
   };
 }
 
-async function createHorse(horseData, client = prisma) {
+/**
+ * Genetics slice 4 (owner q417-q419, q439): the horse's hidden appearance
+ * tendencies, read on the same client as the insert. A horse with a parent
+ * inherits (a parent without a current record quarantines it, never a breed
+ * guess); a horse without parents gets its breed's means. Never throws: a
+ * failure stores a quarantined record and the horse is still created. The
+ * draws use their own random source (`tendencyRng`, default the OS source),
+ * so no existing roll changes.
+ */
+async function appearanceTendencyRecordFor(client, { breedId, sireId, damId, colorGenotype, rng }) {
+  const inherited = Boolean(sireId || damId);
+  try {
+    if (inherited) {
+      const parents = await client.horse.findMany({
+        where: { id: { in: [sireId, damId].filter(Boolean) } },
+        select: { id: true, appearanceTendencies: true },
+      });
+      const tendenciesOf = id =>
+        (id && parents.find(parent => parent.id === id)?.appearanceTendencies) ?? null;
+      return buildInheritedTendencyRecord({
+        sireTendencies: tendenciesOf(sireId),
+        damTendencies: tendenciesOf(damId),
+        rng,
+      });
+    }
+    const rows =
+      breedId === null || breedId === undefined
+        ? []
+        : await client.$queryRaw`
+            SELECT "breedGeneticProfile" -> 'appearanceTendencyMeans' AS means
+            FROM breeds
+            WHERE id = ${breedId}
+          `;
+    return buildBreedSeedTendencyRecord({
+      breedMeans: rows?.[0]?.means ?? null,
+      colorGenotype,
+      rng,
+    });
+  } catch (error) {
+    return quarantinedTendencyRecord(inherited ? 'inherited' : 'breedSeed', [
+      { code: 'lookupFailed', message: String(error?.message ?? error) },
+    ]);
+  }
+}
+
+/**
+ * @param {object} horseData
+ * @param {object} [client] - the caller's transaction client, else the global client
+ * @param {{ tendencyRng?: () => number }} [options] - test seam for the tendency draws only
+ */
+async function createHorse(horseData, client = prisma, { tendencyRng } = {}) {
   try {
     const {
       name,
@@ -248,6 +303,14 @@ async function createHorse(horseData, client = prisma) {
       imageUrl,
     );
 
+    const appearanceTendencies = await appearanceTendencyRecordFor(client, {
+      breedId: breedIdOf(breedId, breed),
+      sireId,
+      damId,
+      colorGenotype: resolvedColorGenotype,
+      rng: tendencyRng,
+    });
+
     // Create horse on `client` — caller's tx if passed, else global prisma (Equoria-gumnp).
     const horse = await client.horse.create({
       data: {
@@ -261,6 +324,8 @@ async function createHorse(horseData, client = prisma) {
         ...(resolvedColorGenotype && { colorGenotype: resolvedColorGenotype }),
         // Genetics slice 2: the phased genome is written with the genotype, in this same insert.
         ...(resolvedColorGenotype && appearanceGenomeWriteFields(resolvedColorGenotype, sex)),
+        // Genetics slice 4: the hidden tendencies, fixed at birth, in this same insert.
+        appearanceTendencies,
         ...(resolvedPhenotype && { phenotype: resolvedPhenotype }),
         ...(shade && { shade }),
         ...(resolvedImageUrl && { imageUrl: resolvedImageUrl }),

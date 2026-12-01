@@ -17,6 +17,24 @@
  */
 
 /**
+ * Genetics slice 4 (owner q438): the four hidden tendencies every seed profile
+ * carries a mean for, the statuses a mean may have, and their range. This file
+ * imports nothing (breedProfileCache.mjs depends on that), so these mirror
+ * modules/horses/services/appearanceTendencyModel.mjs; breedProfileData.test.mjs
+ * holds the two equal.
+ */
+export const expectedAppearanceTendencyTraits = Object.freeze([
+  'bayBlackDistribution',
+  'sooty',
+  'pangare',
+  'flaxen',
+]);
+export const appearanceTendencyMeanStatuses = Object.freeze(['derived', 'override', 'unknown']);
+export const appearanceTendencyMeansModelVersion = 1;
+const tendencyMeanMin = 0;
+const tendencyMeanMax = 1000;
+
+/**
  * Canonical conformation regions every breed profile must carry.
  *
  * Equoria-f8qew (2026-06-02) added `topline` as the 8th region across all
@@ -101,6 +119,9 @@ export const expectedTemperamentWeightSum = 100;
  *     with finite means; gaiting score required for isGaitedBreed=true and
  *     forbidden for isGaitedBreed=false
  *   - temperamentWeights is a 12-key map of integers summing to 100
+ *
+ * The seed files' appearance-tendency means are checked separately
+ * (validateSeedProfile below), never by this runtime gate.
  *
  * @param {number} _breedId - reserved for future breed-specific rules
  * @param {object} profile  - the profile to validate
@@ -205,4 +226,63 @@ export function validateProfile(_breedId, profile) {
   }
 
   return errors;
+}
+
+/**
+ * Genetics slice 4 (owner q438): a breed's four hidden tendency means. Kept
+ * out of validateProfile on purpose: that is the runtime cache's gate
+ * (breedProfileCache.mjs), and a missing mean must never take a breed out of
+ * the live game. Horse creation quarantines the tendency record instead.
+ *
+ * @param {unknown} means - profile.appearanceTendencyMeans
+ * @returns {string[]} empty when the means are complete
+ */
+export function appearanceTendencyMeansErrors(means) {
+  if (means === null || typeof means !== 'object' || Array.isArray(means)) {
+    return ['missing appearanceTendencyMeans'];
+  }
+  const errors = [];
+  if (means.modelVersion !== appearanceTendencyMeansModelVersion) {
+    errors.push(
+      `appearanceTendencyMeans.modelVersion is not ${appearanceTendencyMeansModelVersion}`,
+    );
+  }
+  const extra = Object.keys(means).filter(
+    key => key !== 'modelVersion' && !expectedAppearanceTendencyTraits.includes(key),
+  );
+  if (extra.length > 0) {
+    errors.push(`appearanceTendencyMeans has unexpected keys: ${extra.join(', ')}`);
+  }
+  for (const trait of expectedAppearanceTendencyTraits) {
+    const entry = means[trait];
+    if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
+      errors.push(`missing appearanceTendencyMeans.${trait}`);
+      continue;
+    }
+    if (!Number.isFinite(entry.value)) {
+      errors.push(`appearanceTendencyMeans.${trait}.value is not a finite number`);
+    } else if (entry.value < tendencyMeanMin || entry.value > tendencyMeanMax) {
+      errors.push(`appearanceTendencyMeans.${trait}.value out of range (got ${entry.value})`);
+    }
+    if (!appearanceTendencyMeanStatuses.includes(entry.status)) {
+      errors.push(`appearanceTendencyMeans.${trait}.status is not a known status`);
+    }
+  }
+  return errors;
+}
+
+/**
+ * The seed-data check: everything validateProfile requires, plus the breed's
+ * appearance-tendency means.
+ *
+ * @param {string} breedName
+ * @param {object} profile
+ * @returns {string[]}
+ */
+export function validateSeedProfile(breedName, profile) {
+  const errors = validateProfile(breedName, profile);
+  if (errors.length > 0 || profile === null || typeof profile !== 'object') {
+    return errors;
+  }
+  return appearanceTendencyMeansErrors(profile.appearanceTendencyMeans);
 }

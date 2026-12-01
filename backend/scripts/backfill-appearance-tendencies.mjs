@@ -1,0 +1,211 @@
+/**
+ * backfill-appearance-tendencies.mjs
+ *
+ * Genetics slice 4 (owner rulings q417, q418, q438, q439): fills
+ * `horses."appearanceTendencies"` for horses that existed before the column.
+ * Every such horse is a starting horse for the new system (no replay of past
+ * generations); backend/modules/horses/services/appearanceTendencyRecord.mjs
+ * (buildLegacySeedTendencyRecord) holds the seeding rule:
+ *   - bayBlackDistribution: legacy A+ / A / At anchors 200 / 500 / 800, drawn
+ *     inside each anchor's band; a/a or an unreadable genotype uses the breed mean.
+ *   - sooty, pangare, flaxen: a true legacy flag draws from the upper part of
+ *     the breed distribution, a false one from the lower part only when the
+ *     coat could have shown it (flaxen only on a base chestnut), otherwise the
+ *     whole breed distribution.
+ *   - A horse whose breed has no valid means gets a quarantined record.
+ *
+ *   - Dry run by default: reads everything, writes nothing, prints the summary.
+ *     `--apply` writes.
+ *   - Deterministic: each draw comes from a hash of the horse id, the trait and
+ *     the model version, so the dry run and the apply compute the same values.
+ *   - Writes only `appearanceTendencies`, and only where it is empty (SQL NULL
+ *     or JSON null). Tendencies are fixed for life: a stored record, even an
+ *     unreadable one, is never replaced (unreadable ones are reported).
+ *   - Keyset batches by id. Each write is one id-scoped UPDATE guarded by the
+ *     breed, genotype and phenotype it read and by the empty record, so a horse
+ *     changed since it was read is skipped.
+ *
+ * Usage (DATABASE_URL picks the database; without it, backend/.env):
+ *   node backend/scripts/backfill-appearance-tendencies.mjs            # dry run
+ *   node backend/scripts/backfill-appearance-tendencies.mjs --apply
+ *
+ * Prints counts and horse ids only: never a database address, a genotype or a value.
+ */
+
+import { fileURLToPath } from 'node:url';
+import prisma from '../../packages/database/prismaClient.mjs';
+import {
+  appearanceTendencyTraits,
+  buildLegacySeedTendencyRecord,
+  legacySeedEvidence,
+  readAppearanceTendencyRecord,
+} from '../modules/horses/index.mjs';
+
+const listedIdLimit = 50;
+
+function emptySummary(apply) {
+  const evidence = { bayBlackDistribution: { 'A+': 0, A: 0, At: 0, none: 0 } };
+  for (const trait of appearanceTendencyTraits.slice(1)) {
+    evidence[trait] = { upper: 0, lower: 0, none: 0 };
+  }
+  return {
+    mode: apply ? 'apply' : 'dryRun',
+    scanned: 0,
+    alreadyCurrent: 0,
+    alreadyQuarantined: 0,
+    unreadableKept: 0,
+    toWrite: 0,
+    seeded: 0,
+    quarantined: 0,
+    evidence,
+    written: 0,
+    changedDuringRun: 0,
+    failed: 0,
+    quarantinedIds: [],
+    unreadableIds: [],
+    failedIds: [],
+  };
+}
+
+function listId(list, id) {
+  if (list.length < listedIdLimit) {
+    list.push(id);
+  }
+}
+
+const parsed = text => (text === null || text === undefined ? null : JSON.parse(text));
+
+/** Plan one horse: the record to write, or null when it already has one. */
+function planHorse(horse, summary) {
+  const { state } = readAppearanceTendencyRecord(parsed(horse.tendenciesText));
+  if (state === 'current') {
+    summary.alreadyCurrent++;
+    return null;
+  }
+  if (state === 'quarantined') {
+    summary.alreadyQuarantined++;
+    return null;
+  }
+  if (state === 'unreadable') {
+    summary.unreadableKept++;
+    listId(summary.unreadableIds, horse.id);
+    return null;
+  }
+  summary.toWrite++;
+  const colorGenotype = parsed(horse.genotypeText);
+  const phenotype = parsed(horse.phenotypeText);
+  const record = buildLegacySeedTendencyRecord({
+    horseId: horse.id,
+    breedMeans: horse.breedMeans,
+    colorGenotype,
+    phenotype,
+  });
+  if (record.status === 'current') {
+    summary.seeded++;
+    const evidence = legacySeedEvidence({ colorGenotype, phenotype });
+    for (const trait of appearanceTendencyTraits) {
+      summary.evidence[trait][evidence[trait]]++;
+    }
+  } else {
+    summary.quarantined++;
+    listId(summary.quarantinedIds, horse.id);
+  }
+  return record;
+}
+
+function writeRecord(client, horse, record) {
+  // jsonb is compared as its canonical text, so SQL NULL and JSON null stay distinct.
+  return client.$executeRaw`
+    UPDATE horses
+    SET "appearanceTendencies" = ${JSON.stringify(record)}::jsonb
+    WHERE id = ${horse.id}
+      AND "breedId" IS NOT DISTINCT FROM ${horse.breedId}::int
+      AND "colorGenotype"::text IS NOT DISTINCT FROM ${horse.genotypeText}::text
+      AND phenotype::text IS NOT DISTINCT FROM ${horse.phenotypeText}::text
+      AND ("appearanceTendencies" IS NULL OR "appearanceTendencies" = 'null'::jsonb)
+  `;
+}
+
+function readBatch(client, afterId, batchSize, horseIds) {
+  return Array.isArray(horseIds)
+    ? client.$queryRaw`
+        SELECT h.id, h."breedId", h."colorGenotype"::text AS "genotypeText",
+               h.phenotype::text AS "phenotypeText",
+               h."appearanceTendencies"::text AS "tendenciesText",
+               b."breedGeneticProfile" -> 'appearanceTendencyMeans' AS "breedMeans"
+        FROM horses h LEFT JOIN breeds b ON b.id = h."breedId"
+        WHERE h.id > ${afterId} AND h.id = ANY(${horseIds}::int[])
+        ORDER BY h.id LIMIT ${batchSize}
+      `
+    : client.$queryRaw`
+        SELECT h.id, h."breedId", h."colorGenotype"::text AS "genotypeText",
+               h.phenotype::text AS "phenotypeText",
+               h."appearanceTendencies"::text AS "tendenciesText",
+               b."breedGeneticProfile" -> 'appearanceTendencyMeans' AS "breedMeans"
+        FROM horses h LEFT JOIN breeds b ON b.id = h."breedId"
+        WHERE h.id > ${afterId}
+        ORDER BY h.id LIMIT ${batchSize}
+      `;
+}
+
+/**
+ * @param {{ client?: object, apply?: boolean, batchSize?: number, horseIds?: number[]|null, log?: (msg: string) => void }} [options]
+ * @returns {Promise<object>} the summary
+ */
+export async function backfillAppearanceTendencies({
+  client = prisma,
+  apply = false,
+  batchSize = 200,
+  horseIds = null,
+  log = console.log,
+} = {}) {
+  const summary = emptySummary(apply);
+  let afterId = 0;
+  for (;;) {
+    const horses = await readBatch(client, afterId, batchSize, horseIds);
+    if (horses.length === 0) {
+      break;
+    }
+    afterId = horses[horses.length - 1].id;
+    for (const horse of horses) {
+      summary.scanned++;
+      const record = planHorse(horse, summary);
+      if (record === null || !apply) {
+        continue;
+      }
+      try {
+        const changed = await writeRecord(client, horse, record);
+        if (changed === 0) {
+          summary.changedDuringRun++;
+        } else {
+          summary.written++;
+        }
+      } catch (error) {
+        summary.failed++;
+        listId(summary.failedIds, horse.id);
+        log(`horse ${horse.id}: write failed (${error.code ?? error.name})`);
+      }
+    }
+  }
+  log(JSON.stringify(summary, null, 2));
+  return summary;
+}
+
+async function main() {
+  const apply = process.argv.includes('--apply');
+  try {
+    const summary = await backfillAppearanceTendencies({ apply });
+    if (summary.failed > 0) {
+      process.exitCode = 1;
+    }
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  main().catch(error => {
+    console.error(`backfill-appearance-tendencies failed: ${error.code ?? error.name}`);
+    process.exit(1);
+  });
+}

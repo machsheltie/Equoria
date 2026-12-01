@@ -1,0 +1,329 @@
+/**
+ * Genetics slice 4 (owner rulings q417-q419, q439, q440): createHorse, the
+ * insert every acquisition path uses (the Horse Trader, the trusted API
+ * creation service, foaling), writes the horse's hidden appearance tendencies
+ * in the same insert; a breed without means or a parent without a record gives
+ * a quarantined record and the horse is still created; the draws never touch
+ * Math.random; and no response ever carries the record, to the owner, another
+ * player or the game admin.
+ *
+ * Real app, real database, real auth. Fixtures removed by id.
+ */
+
+import { describe, it, expect, beforeAll, afterAll, jest } from '@jest/globals';
+import { randomBytes } from 'node:crypto';
+import request from 'supertest';
+import app from '../../../app.mjs';
+import prisma from '../../../../packages/database/prismaClient.mjs';
+import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
+import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
+import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { birthDateForAge } from '../../../utils/horseAge.mjs';
+import { withoutHiddenGenotype } from '../../../utils/publicGenotypeView.mjs';
+import { createHorse } from '../services/horseCreation.mjs';
+import { createHorseFromRequest } from '../services/createHorseService.mjs';
+import { buildInheritedTendencyRecord, readAppearanceTendencyRecord } from '../services/appearanceTendencyRecord.mjs';
+import { appearanceTendencyTraits, seededTendencyRandom } from '../services/appearanceTendencyModel.mjs';
+
+const ORIGIN = 'http://localhost:3000';
+const tag = randomBytes(4).toString('hex');
+const genotypeWith = agouti => ({ E_Extension: 'E/e', A_Agouti: agouti, TO_Tobiano: 'to/to' });
+const userIds = [];
+const horseIds = [];
+const breedIds = [];
+const cleanup = createCleanupTracker();
+const dob = birthDateForAge(4);
+let breed;
+let breedMeans;
+let owner;
+
+async function makeUser(label, role = 'user') {
+  const user = await prisma.user.create({
+    data: {
+      email: `s4tend-${label}-${tag}@test.invalid`,
+      username: `s4tend${label}${tag}`.slice(0, 30),
+      password: 'irrelevant-hash',
+      firstName: 'Shadow',
+      lastName: 'Tendency',
+      emailVerified: true,
+      money: 10000,
+      role,
+    },
+  });
+  userIds.push(user.id);
+  return { user, token: generateTestToken({ id: user.id, email: user.email, role }) };
+}
+
+const tendenciesOf = async id =>
+  (await prisma.horse.findUnique({ where: { id }, select: { appearanceTendencies: true } })).appearanceTendencies;
+
+async function newHorse(data, options) {
+  const horse = await createHorse(
+    { breedId: breed.id, age: 4, dateOfBirth: dob, userId: owner.id, ...data },
+    prisma,
+    options,
+  );
+  horseIds.push(horse.id);
+  return horse;
+}
+
+function expectCurrent(stored, kind) {
+  const read = readAppearanceTendencyRecord(stored);
+  expect(read.state).toBe('current');
+  expect(read.record.provenance).toEqual({ kind });
+  for (const trait of appearanceTendencyTraits) {
+    expect(Number.isInteger(read.record.values[trait])).toBe(true);
+  }
+  return read.record.values;
+}
+
+const getHorse = (id, token) =>
+  request(app).get(`/api/v1/horses/${id}`).set('Authorization', `Bearer ${token}`).set('Origin', ORIGIN);
+
+beforeAll(async () => {
+  breed = await prisma.breed.findUnique({ where: { name: 'Morgan USA' } });
+  if (!breed) {
+    throw new Error('Seeded breed "Morgan USA" is missing; run npm run seed:breeds.');
+  }
+  breedMeans = breed.breedGeneticProfile.appearanceTendencyMeans;
+  if (!breedMeans) {
+    throw new Error('Morgan USA has no appearanceTendencyMeans; apply the slice 4 migrations.');
+  }
+  ({ user: owner } = await makeUser('owner'));
+}, 30000);
+
+afterAll(async () => {
+  cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
+  cleanup.add(() => prisma.horse.deleteMany({ where: { userId: { in: userIds } } }), 'owned horses');
+  cleanup.add(() => prisma.breed.deleteMany({ where: { id: { in: breedIds } } }), 'breeds');
+  cleanup.add(() => prisma.refreshToken.deleteMany({ where: { userId: { in: userIds } } }), 'refreshTokens');
+  cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'users');
+  await cleanup.run();
+}, 60000);
+
+describe('a horse without parents is seeded from its breed', () => {
+  it('a centred draw gives exactly the breed means, and the A anchor for an A horse', async () => {
+    const horse = await newHorse(
+      { name: `Seed Mid ${tag}`, sex: 'Mare', colorGenotype: genotypeWith('A/a') },
+      {
+        tendencyRng: () => 0.5,
+      },
+    );
+    const values = expectCurrent(await tendenciesOf(horse.id), 'breedSeed');
+    expect(values).toEqual({
+      bayBlackDistribution: 500,
+      sooty: breedMeans.sooty.value,
+      pangare: breedMeans.pangare.value,
+      flaxen: breedMeans.flaxen.value,
+    });
+  });
+
+  it('an a/a horse takes the breed mean for black distribution', async () => {
+    const horse = await newHorse(
+      { name: `Seed Black ${tag}`, sex: 'Mare', colorGenotype: genotypeWith('a/a') },
+      {
+        tendencyRng: () => 0.5,
+      },
+    );
+    expect(expectCurrent(await tendenciesOf(horse.id), 'breedSeed').bayBlackDistribution).toBe(
+      breedMeans.bayBlackDistribution.value,
+    );
+  });
+
+  it.each([
+    ['A+/a', 0, 349],
+    ['A/At', 350, 650],
+    ['At/a', 651, 1000],
+  ])('a %s horse stays inside its legacy band, however far the draw goes', async (agouti, low, high) => {
+    for (const extreme of [0.0001, 0.9999]) {
+      // The first draw is far outside every band; it is drawn again, never clamped.
+      const rest = seededTendencyRandom(agouti, extreme);
+      let first = true;
+      const tendencyRng = () => (first ? ((first = false), extreme) : rest());
+      const horse = await newHorse(
+        { name: `Seed Band ${tag}`, sex: 'Stallion', colorGenotype: genotypeWith(agouti) },
+        { tendencyRng },
+      );
+      const value = expectCurrent(await tendenciesOf(horse.id), 'breedSeed').bayBlackDistribution;
+      expect(value).toBeGreaterThanOrEqual(low);
+      expect(value).toBeLessThanOrEqual(high);
+    }
+  });
+
+  it('a horse with no genotype given still gets a current record (createHorse rolls the genotype)', async () => {
+    const horse = await newHorse({ name: `Seed Rolled ${tag}`, sex: 'Mare' });
+    expectCurrent(await tendenciesOf(horse.id), 'breedSeed');
+  });
+
+  it('a breed without means quarantines the record and the horse is still created', async () => {
+    const { appearanceTendencyMeans: _dropped, ...profile } = breed.breedGeneticProfile;
+    const bare = await prisma.breed.create({
+      data: { name: `TendencyNoMeans ${tag}`, breedGeneticProfile: profile },
+    });
+    breedIds.push(bare.id);
+    const horse = await newHorse({
+      name: `Seed Bare ${tag}`,
+      sex: 'Mare',
+      breedId: bare.id,
+      colorGenotype: genotypeWith('A/a'),
+      temperament: 'Calm',
+      gaitScores: { walk: 50, trot: 50, canter: 50, gallop: 50, gaiting: null },
+    });
+    const read = readAppearanceTendencyRecord(await tendenciesOf(horse.id));
+    expect(read.state).toBe('quarantined');
+    expect(read.record.provenance).toEqual({ kind: 'breedSeed' });
+    expect(read.record.problems).toEqual([{ code: 'noBreedMeans' }]);
+  });
+});
+
+describe('a horse with parents inherits', () => {
+  it('the foal is the parents’ average plus its own draw, per tendency', async () => {
+    const sire = await newHorse({ name: `Sire ${tag}`, sex: 'Stallion', colorGenotype: genotypeWith('A/a') });
+    const dam = await newHorse({ name: `Dam ${tag}`, sex: 'Mare', colorGenotype: genotypeWith('At/a') });
+    const foal = await newHorse(
+      { name: `Foal ${tag}`, sex: 'Colt', age: 0, sireId: sire.id, damId: dam.id },
+      { tendencyRng: seededTendencyRandom('foal', 'test') },
+    );
+    const expected = buildInheritedTendencyRecord({
+      sireTendencies: await tendenciesOf(sire.id),
+      damTendencies: await tendenciesOf(dam.id),
+      rng: seededTendencyRandom('foal', 'test'),
+    });
+    expect(await tendenciesOf(foal.id)).toEqual(expected);
+    expectCurrent(expected, 'inherited');
+  });
+
+  it.each([
+    ['missing', null],
+    [
+      'quarantined',
+      {
+        recordVersion: 1,
+        modelVersion: 1,
+        status: 'quarantined',
+        values: null,
+        provenance: { kind: 'breedSeed' },
+        problems: [],
+      },
+    ],
+    ['unreadable', { recordVersion: 1, status: 'current' }],
+  ])('a dam whose record is %s gives a quarantined foal, never a breed guess', async (state, damRecord) => {
+    const sire = await newHorse({ name: `Sire Q ${tag}`, sex: 'Stallion' });
+    const dam = await newHorse({ name: `Dam Q ${tag}`, sex: 'Mare' });
+    await prisma.$executeRaw`
+      UPDATE horses SET "appearanceTendencies" = ${damRecord === null ? null : JSON.stringify(damRecord)}::jsonb
+      WHERE id = ${dam.id}
+    `;
+    const foal = await newHorse({ name: `Foal Q ${tag}`, sex: 'Filly', age: 0, sireId: sire.id, damId: dam.id });
+    const read = readAppearanceTendencyRecord(await tendenciesOf(foal.id));
+    expect(read.state).toBe('quarantined');
+    expect(read.record.provenance).toEqual({ kind: 'inherited' });
+    expect(read.record.problems).toEqual([{ code: 'parentNotCurrent', parent: 'dam', state }]);
+  });
+});
+
+describe('the tendency draws never touch the live rolls', () => {
+  /** A seeded stand-in for Math.random, so createHorse's own rolls repeat exactly. */
+  function seededMathRandom() {
+    const next = seededTendencyRandom('mathRandom', 'live');
+    return jest.spyOn(Math, 'random').mockImplementation(next);
+  }
+
+  it('the same Math.random sequence gives the same horse whatever the tendency draws are', async () => {
+    const live = [];
+    const tendencies = [];
+    for (const tendencyRng of [() => 0.2, () => 0.8]) {
+      const spy = seededMathRandom();
+      try {
+        const horse = await newHorse({ name: `Live ${tag}`, sex: 'Mare' }, { tendencyRng });
+        const row = await prisma.horse.findUnique({ where: { id: horse.id } });
+        const { id: _id, createdAt: _c, updatedAt: _u, appearanceTendencies, ...rest } = row;
+        live.push(rest);
+        tendencies.push(appearanceTendencies);
+      } finally {
+        spy.mockRestore();
+      }
+    }
+    expect(live[1]).toEqual(live[0]);
+    expect(tendencies[1].values).not.toEqual(tendencies[0].values);
+  });
+});
+
+describe('the other creation surfaces', () => {
+  it('the Horse Trader writes a breed-seeded record in the purchase insert, and its response omits it', async () => {
+    const { user, token } = await makeUser('trader');
+    const csrf = await fetchCsrf(app, { origin: ORIGIN, extraCookies: [`accessToken=${token}`] });
+    const res = await request(app)
+      .post('/api/v1/marketplace/store/buy')
+      .set('Origin', ORIGIN)
+      .set('Authorization', `Bearer ${token}`)
+      .set('Cookie', csrf.cookieHeader)
+      .set('X-CSRF-Token', csrf.csrfToken)
+      .send({ breedId: breed.id, sex: 'Mare' });
+    expect(res.status).toBe(201);
+    expect(JSON.stringify(res.body)).not.toContain('appearanceTendencies');
+    const horse = await prisma.horse.findFirst({ where: { userId: user.id }, select: { appearanceTendencies: true } });
+    expectCurrent(horse.appearanceTendencies, 'breedSeed');
+  });
+
+  it('the trusted API creation service writes a breed-seeded record', async () => {
+    const response = await createHorseFromRequest(
+      { name: `Api ${tag}`, breedId: breed.id, age: 3, sex: 'mare' },
+      owner.id,
+    );
+    expect(response.status).toBe(201);
+    horseIds.push(response.body.data.id);
+    expectCurrent(await tendenciesOf(response.body.data.id), 'breedSeed');
+  });
+});
+
+describe('no response carries the tendencies (owner q419, q440)', () => {
+  it('the owner of a tested horse gets its genotype but never the tendencies', async () => {
+    const { user, token } = await makeUser('viewer');
+    const horse = await createHorse({
+      name: `Owned ${tag}`,
+      breedId: breed.id,
+      age: 4,
+      dateOfBirth: dob,
+      sex: 'Mare',
+      userId: user.id,
+      colorGenotype: genotypeWith('A/a'),
+    });
+    horseIds.push(horse.id);
+    await prisma.horse.update({ where: { id: horse.id }, data: { colorGeneticsTested: true } });
+    const res = await getHorse(horse.id, token);
+    expect(res.status).toBe(200);
+    expect(res.body.data.colorGenotype).toEqual(genotypeWith('A/a'));
+    expect(JSON.stringify(res.body)).not.toContain('appearanceTendencies');
+  });
+
+  it('the game admin gets every genotype but never the tendencies', async () => {
+    const { user, token } = await makeUser('admin', 'admin');
+    const horse = await createHorse({
+      name: `Admin ${tag}`,
+      breedId: breed.id,
+      age: 4,
+      dateOfBirth: dob,
+      sex: 'Stallion',
+      userId: user.id,
+      colorGenotype: genotypeWith('A/a'),
+    });
+    horseIds.push(horse.id);
+    const res = await getHorse(horse.id, token);
+    expect(res.status).toBe(200);
+    expect(res.body.data.colorGenotype).toEqual(genotypeWith('A/a'));
+    expect(JSON.stringify(res.body)).not.toContain('appearanceTendencies');
+  });
+
+  it('the guard drops them at any depth for another player, a visitor and the admin', () => {
+    const record = { recordVersion: 1, values: { sooty: 1 } };
+    const body = {
+      data: { id: 7, userId: 'someoneElse', appearanceTendencies: record },
+      list: [{ sire: { id: 8, appearanceTendencies: record } }],
+    };
+    for (const viewer of [{ userId: 'stranger' }, {}, { userId: 'admin', isAdmin: true }]) {
+      expect(JSON.stringify(withoutHiddenGenotype(body, viewer))).not.toContain('appearanceTendencies');
+    }
+    expect(body.data.appearanceTendencies).toBe(record);
+  });
+});

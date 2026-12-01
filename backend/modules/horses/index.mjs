@@ -44,6 +44,16 @@ export {
   buildAppearanceGenomeRecord,
   readAppearanceGenomeRecord,
 } from './services/appearanceGenomeRecord.mjs';
+// Genetics slice 4: auth's onboarding starter paths seed a foundation horse's hidden tendencies;
+// the tendency backfill and audit scripts seed and read existing horses' records.
+export {
+  buildBreedSeedTendencyRecord,
+  buildLegacySeedTendencyRecord,
+  legacySeedEvidence,
+  readAppearanceTendencyRecord,
+  readBreedTendencyMeans,
+} from './services/appearanceTendencyRecord.mjs';
+export { appearanceTendencyTraits } from './services/appearanceTendencyModel.mjs';
 // Owner request 2026-10-28 (Equoria-vqz4b, Equoria-17zgu): marketplace's Horse Trader and auth's
 // onboarding roll conformation and gaits from the breed's ranges.
 export {

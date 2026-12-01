@@ -21,7 +21,18 @@ import { describe, it, test, expect } from '@jest/globals';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
-import { validateProfile } from '../../../seed/breedProfileValidator.mjs';
+import {
+  appearanceTendencyMeanStatuses,
+  appearanceTendencyMeansModelVersion,
+  expectedAppearanceTendencyTraits,
+  validateProfile,
+  validateSeedProfile,
+} from '../../../seed/breedProfileValidator.mjs';
+import {
+  appearanceTendencyModelVersion,
+  appearanceTendencyTraits,
+  breedTendencyMeanStatuses,
+} from '../services/appearanceTendencyModel.mjs';
 import { getBreedProfile } from '../data/breedProfileLoader.mjs';
 import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 
@@ -175,6 +186,90 @@ describe('the DB breed profiles agree with the seed files (owner ruling 2026-10-
 
   it('carries no starterStats copy (backend/data/breedStarterStats.json is the one copy)', () => {
     expect(Object.values(seedProfiles).filter(p => 'starterStats' in p)).toEqual([]);
+  });
+});
+
+// Genetics slice 4 (owner ruling q438): every breed carries four hidden
+// appearance-tendency means, written once into the seed files by
+// backend/scripts/generate-appearance-tendency-means.mjs and onto the DB rows by
+// the 20261201130000 migration. An unknown mean holds the median prior.
+describe('appearance-tendency means (owner q438)', () => {
+  const medians = { bayBlackDistribution: 500, sooty: 408, pangare: 359, flaxen: 372 };
+
+  it('every seed breed passes the seed-data check, means included', () => {
+    const failures = Object.entries(seedProfiles)
+      .map(([name, profile]) => [name, validateSeedProfile(name, profile)])
+      .filter(([, errors]) => errors.length > 0);
+    expect(failures).toEqual([]);
+  });
+
+  it.each(Object.keys(seedProfiles))('%s: the DB profile has the same means as the seed file', name => {
+    expect(getBreedProfile(name).appearanceTendencyMeans).toEqual(seedProfiles[name].appearanceTendencyMeans);
+  });
+
+  it('the validator and the model agree on traits, statuses and model version', () => {
+    expect(expectedAppearanceTendencyTraits).toEqual(appearanceTendencyTraits);
+    expect(appearanceTendencyMeanStatuses).toEqual(breedTendencyMeanStatuses);
+    expect(appearanceTendencyMeansModelVersion).toBe(appearanceTendencyModelVersion);
+  });
+
+  it('carries the sourced overrides and marks the unknown means, which hold the median prior', () => {
+    const entry = (name, trait) => seedProfiles[name].appearanceTendencyMeans[trait];
+    expect(entry('Castillonnais', 'bayBlackDistribution')).toEqual({ value: 692, status: 'override' });
+    expect(entry('Bardigiano', 'bayBlackDistribution')).toEqual({ value: 670, status: 'override' });
+    expect(entry('Fjord horse', 'pangare')).toEqual({ value: 664, status: 'override' });
+    const unknown = [];
+    for (const [name, profile] of Object.entries(seedProfiles)) {
+      for (const trait of appearanceTendencyTraits) {
+        const { value, status } = profile.appearanceTendencyMeans[trait];
+        if (status === 'unknown') {
+          unknown.push(`${name}.${trait}`);
+          expect(value).toBe(medians[trait]);
+        }
+      }
+    }
+    expect(unknown.sort()).toEqual(
+      [
+        'Auvergne.bayBlackDistribution',
+        'Auvergne.pangare',
+        'Auvergne.sooty',
+        'Bardigiano.pangare',
+        'Bardigiano.sooty',
+        'Castillonnais.pangare',
+        'Castillonnais.sooty',
+        'Rocky Mountain.flaxen',
+        'Suffolk Punch.flaxen',
+      ].sort(),
+    );
+  });
+
+  it('rejects missing, out-of-range, non-finite and unlabelled means', () => {
+    const withMeans = edit => {
+      const profile = clone(seedProfiles[nonGaited]);
+      edit(profile.appearanceTendencyMeans);
+      return validateSeedProfile(nonGaited, profile);
+    };
+    const { appearanceTendencyMeans: _dropped, ...noMeans } = clone(seedProfiles[nonGaited]);
+    expect(validateSeedProfile(nonGaited, noMeans)).toEqual(['missing appearanceTendencyMeans']);
+    expect(withMeans(m => delete m.flaxen)).toEqual(['missing appearanceTendencyMeans.flaxen']);
+    expect(withMeans(m => (m.sooty.value = 1001))).toEqual([
+      'appearanceTendencyMeans.sooty.value out of range (got 1001)',
+    ]);
+    expect(withMeans(m => (m.sooty.value = Number.NaN))).toEqual([
+      'appearanceTendencyMeans.sooty.value is not a finite number',
+    ]);
+    expect(withMeans(m => (m.pangare.status = 'guess'))).toEqual([
+      'appearanceTendencyMeans.pangare.status is not a known status',
+    ]);
+    expect(withMeans(m => (m.modelVersion = 2))).toEqual(['appearanceTendencyMeans.modelVersion is not 1']);
+    expect(withMeans(m => (m.extra = { value: 1, status: 'derived' }))).toEqual([
+      'appearanceTendencyMeans has unexpected keys: extra',
+    ]);
+  });
+
+  it('the runtime cache gate does not require the means: a breed never leaves the game over them', () => {
+    const { appearanceTendencyMeans: _dropped, ...noMeans } = clone(seedProfiles[nonGaited]);
+    expect(validateProfile(nonGaited, noMeans)).toEqual([]);
   });
 });
 
