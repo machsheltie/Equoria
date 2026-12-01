@@ -18,6 +18,7 @@ import { snapshotEnv, restoreEnv } from '../../../tests/helpers/envSnapshot.mjs'
 import {
   clearNewsImageCache,
   isNewsImageUrl,
+  maxConcurrentNewsImageReads,
   newsImageStorageConfig,
   readNewsImage,
   uploadNewsImage,
@@ -300,5 +301,59 @@ describe('createByteCache (the picture cache)', () => {
     cache.clear();
     expect(cache.totalBytes).toBe(0);
     expect(cache.get('a')).toBeUndefined();
+  });
+});
+
+// Codex q429 round 2: concurrent cold reads each buffered their own copy of a
+// picture, outside the cache's 32 MB bound. Reads of one picture now share a
+// single storage request, and distinct reads in flight are capped.
+describe('readNewsImage under concurrent cold reads', () => {
+  function storePicture(seed) {
+    const body = Buffer.concat([pngBytes, Buffer.from(`-${seed}`)]);
+    const name = `${createHash('sha256').update(body).digest('hex')}.png`;
+    stub.objects.set(`news/${name}`, { body, contentType: 'image/png' });
+    return { body, name };
+  }
+
+  it('many simultaneous reads of one picture make one storage request', async () => {
+    stub = await startS3BucketStub(creds);
+    useBucket(stub.endpoint);
+    const { body, name } = storePicture('shared');
+
+    const images = await Promise.all(Array.from({ length: 25 }, () => readNewsImage(name)));
+    expect(images.every(image => image.bytes.equals(body))).toBe(true);
+    expect(stub.received.filter(request => request.method === 'GET')).toHaveLength(1);
+  });
+
+  it('a visitor who leaves does not cancel the shared read for the others', async () => {
+    stub = await startS3BucketStub(creds);
+    useBucket(stub.endpoint);
+    const { body, name } = storePicture('leaver');
+
+    const leaving = new AbortController();
+    const first = settle(() => readNewsImage(name, { signal: leaving.signal }));
+    const second = readNewsImage(name);
+    leaving.abort();
+
+    expect((await second).bytes.equals(body)).toBe(true);
+    expect((await first).error).toBeDefined();
+    expect(stub.received.filter(request => request.method === 'GET')).toHaveLength(1);
+  });
+
+  it(`refuses a new picture read with 503 while ${maxConcurrentNewsImageReads} others are in flight`, async () => {
+    stub = await startS3BucketStub(creds);
+    useBucket(stub.endpoint);
+    const names = Array.from({ length: maxConcurrentNewsImageReads + 1 }, (_, i) => storePicture(`busy${i}`).name);
+    stub.misbehave('stall');
+
+    const stalled = names.slice(0, -1).map(name => readNewsImage(name).catch(error => error));
+    await new Promise(resolve => setTimeout(resolve, 100));
+    await expect(readNewsImage(names.at(-1))).rejects.toMatchObject({ statusCode: 503 });
+    expect(stub.received.filter(request => request.method === 'GET')).toHaveLength(maxConcurrentNewsImageReads);
+
+    await stub.close();
+    stub = null;
+    const outcomes = await Promise.all(stalled);
+    expect(outcomes.every(outcome => outcome.statusCode === 502)).toBe(true);
   });
 });

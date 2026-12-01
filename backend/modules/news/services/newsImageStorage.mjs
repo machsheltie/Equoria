@@ -86,9 +86,21 @@ const missingMessage = 'That picture is not here.';
 
 const imageCache = createByteCache({ maxBytes: newsImageCacheMaxBytes });
 
+/**
+ * Picture reads from storage in flight at once (Codex q429 round 2). Every
+ * reader of one picture shares its single storage request, and distinct
+ * reads are capped, so buffers awaiting storage never exceed
+ * maxConcurrentNewsImageReads x newsImageMaxBytes (20 MiB) whatever the
+ * number of visitors.
+ */
+export const maxConcurrentNewsImageReads = 4;
+const readsInFlight = new Map();
+const busyMessage = 'Pictures are busy loading just now. Please try again in a moment.';
+
 /** Forget every kept picture (tests start each case from storage). */
 export function clearNewsImageCache() {
   imageCache.clear();
+  readsInFlight.clear();
 }
 
 /**
@@ -294,9 +306,9 @@ export async function uploadNewsImage({ filename, contentType, buffer }) {
  * A stored picture's bytes, from memory when it has been read before.
  *
  * @param {unknown} fileName  '<sha256>.<ext>' from the route
- * @param {{ signal?: AbortSignal }} [options]  aborts the storage read (the visitor left)
+ * @param {{ signal?: AbortSignal }} [options]  this visitor stops waiting when it aborts (the visitor left); the shared storage read continues for others
  * @returns {Promise<{ bytes: Buffer, contentType: string }>}
- * @throws {AppError} 404 no such picture, 503 storage not set up, 502 storage failed
+ * @throws {AppError} 404 no such picture, 503 storage not set up or too many reads in flight, 502 storage failed
  */
 export async function readNewsImage(fileName, { signal } = {}) {
   const match = typeof fileName === 'string' ? fileNamePattern.exec(fileName) : null;
@@ -314,6 +326,35 @@ export async function readNewsImage(fileName, { signal } = {}) {
     throw new AppError('Image storage is not set up yet.', 503);
   }
 
+  let shared = readsInFlight.get(fileName);
+  if (!shared) {
+    if (readsInFlight.size >= maxConcurrentNewsImageReads) {
+      throw new AppError(busyMessage, 503);
+    }
+    const storage = new AbortController();
+    shared = { storage, waiters: 0, bytes: null };
+    shared.bytes = fetchNewsImage(config, fileName, storage.signal).finally(() =>
+      readsInFlight.delete(fileName),
+    );
+    // Every waiter may leave before it settles; its outcome is then unread.
+    shared.bytes.catch(() => {});
+    readsInFlight.set(fileName, shared);
+  }
+  const bytes = await untilDoneOrLeft(shared, signal);
+  return { bytes, contentType };
+}
+
+/**
+ * The shared storage read for one picture. It is cancelled only when every
+ * visitor waiting on it has left (untilDoneOrLeft); bucketRequest's own
+ * deadline still bounds it.
+ *
+ * @param {object} config
+ * @param {string} fileName
+ * @param {AbortSignal} signal  aborted when the last waiter leaves
+ * @returns {Promise<Buffer>}
+ */
+async function fetchNewsImage(config, fileName, signal) {
   const key = `news/${fileName}`;
   let answer;
   try {
@@ -339,5 +380,51 @@ export async function readNewsImage(fileName, { signal } = {}) {
     throw new AppError(loadFailedMessage, 502);
   }
   imageCache.set(fileName, answer.body);
-  return { bytes: answer.body, contentType };
+  return answer.body;
+}
+
+/**
+ * Wait for the shared read, or stop waiting when this visitor leaves. A waiter
+ * without a signal never leaves. When the last waiter leaves, the storage
+ * read itself is cancelled.
+ *
+ * @param {{ storage: AbortController, waiters: number, bytes: Promise<Buffer> }} shared
+ * @param {AbortSignal|undefined} signal
+ * @returns {Promise<Buffer>}
+ */
+function untilDoneOrLeft(shared, signal) {
+  shared.waiters += 1;
+  if (!signal) {
+    return shared.bytes;
+  }
+  return new Promise((resolve, reject) => {
+    let left = false;
+    const leave = () => {
+      left = true;
+      shared.waiters -= 1;
+      if (shared.waiters === 0) {
+        shared.storage.abort();
+      }
+      reject(new AppError(loadFailedMessage, 502));
+    };
+    if (signal.aborted) {
+      leave();
+      return;
+    }
+    signal.addEventListener('abort', leave, { once: true });
+    shared.bytes.then(
+      bytes => {
+        signal.removeEventListener('abort', leave);
+        if (!left) {
+          resolve(bytes);
+        }
+      },
+      error => {
+        signal.removeEventListener('abort', leave);
+        if (!left) {
+          reject(error);
+        }
+      },
+    );
+  });
 }
