@@ -10,6 +10,11 @@
  *     recomputed here from the received request with node:crypto alone
  *     (this file never imports Equoria's signer), matches.
  * A request that fails a check is answered 403, like real storage would.
+ *
+ * misbehave() makes later answers go wrong the way a real network can: send
+ * the headers and a little of the body, then reset the connection ('reset')
+ * or never finish ('stall'). Each misbehaving answer is listed in `broken`
+ * with a `closed` flag set when Equoria (or the network) closes it.
  */
 
 import http from 'node:http';
@@ -80,6 +85,8 @@ export function startS3BucketStub(creds) {
   const objects = new Map();
   const received = [];
   let forcedStatus = null;
+  let misbehaviour = null;
+  const broken = [];
   let port = 0;
 
   const server = http.createServer((req, res) => {
@@ -101,6 +108,19 @@ export function startS3BucketStub(creds) {
       if (!hostOk || !check.ok) {
         res.writeHead(403, { 'Content-Type': 'application/xml' });
         res.end('<Error><Code>SignatureDoesNotMatch</Code></Error>');
+        return;
+      }
+      if (misbehaviour) {
+        const answer = { closed: false };
+        broken.push(answer);
+        res.on('close', () => {
+          answer.closed = true;
+        });
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': 4096 });
+        res.write(Buffer.alloc(16));
+        if (misbehaviour === 'reset') {
+          setImmediate(() => req.socket.destroy());
+        }
         return;
       }
       if (forcedStatus) {
@@ -140,7 +160,16 @@ export function startS3BucketStub(creds) {
         failWith(status) {
           forcedStatus = status;
         },
-        close: () => new Promise(done => server.close(done)),
+        /** 'reset' or 'stall' every later (validly signed) request after its headers. */
+        misbehave(mode) {
+          misbehaviour = mode;
+        },
+        broken,
+        close: () =>
+          new Promise(done => {
+            server.close(done);
+            server.closeAllConnections();
+          }),
       });
     });
   });

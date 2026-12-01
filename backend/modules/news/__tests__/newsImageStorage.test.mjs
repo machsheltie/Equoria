@@ -5,6 +5,10 @@
  * shape, and upload/read against a local stand-in for the bucket
  * (./helpers/s3BucketStub.mjs, a real HTTP server on 127.0.0.1 that checks
  * the host, payload hash and SigV4 signature of each request it receives).
+ *
+ * Codex fix round (q429): a storage answer that breaks after its headers must
+ * settle as a failure, never as an unhandled stream 'error' (which would
+ * restart the server); pictures read once are kept in a size-bounded cache.
  */
 
 import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
@@ -12,11 +16,13 @@ import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { snapshotEnv, restoreEnv } from '../../../tests/helpers/envSnapshot.mjs';
 import {
+  clearNewsImageCache,
   isNewsImageUrl,
   newsImageStorageConfig,
-  openNewsImage,
+  readNewsImage,
   uploadNewsImage,
 } from '../services/newsImageStorage.mjs';
+import { createByteCache } from '../services/newsImageCache.mjs';
 import { startS3BucketStub } from './helpers/s3BucketStub.mjs';
 
 const creds = {
@@ -40,19 +46,29 @@ function useBucket(endpoint, overrides = {}) {
   Object.assign(process.env, overrides);
 }
 
-function readAll(stream) {
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    stream.on('data', c => chunks.push(c));
-    stream.on('end', () => resolve(Buffer.concat(chunks)));
-    stream.on('error', reject);
-  });
+/**
+ * Settle `action`, then give the event loop a moment: an 'error' emitted by a
+ * dropped stream with no listener surfaces as an uncaught exception, which
+ * Jest charges to the running test.
+ */
+async function settle(action) {
+  const outcome = await action().then(
+    value => ({ value }),
+    error => ({ error }),
+  );
+  await new Promise(resolve => setTimeout(resolve, 100));
+  return outcome;
+}
+
+function getsOf(received) {
+  return received.filter(r => r.method === 'GET');
 }
 
 let envSnap;
 let stub;
 
 beforeEach(() => {
+  clearNewsImageCache();
   envSnap = snapshotEnv();
   for (const name of [
     'NEWS_BUCKET_ENDPOINT',
@@ -140,7 +156,7 @@ describe('isNewsImageUrl', () => {
   });
 });
 
-describe('uploadNewsImage and openNewsImage against the bucket stand-in', () => {
+describe('uploadNewsImage and readNewsImage against the bucket stand-in', () => {
   it('puts the picture under news/<sha256>.png and reads it back', async () => {
     stub = await startS3BucketStub(creds);
     useBucket(stub.endpoint);
@@ -155,23 +171,22 @@ describe('uploadNewsImage and openNewsImage against the bucket stand-in', () => 
     });
     expect(stub.received[0].headers['content-type']).toBe('image/png');
 
-    const image = await openNewsImage(`${checksum}.png`);
+    const image = await readNewsImage(`${checksum}.png`);
     expect(image.contentType).toBe('image/png');
-    expect(image.contentLength).toBe(String(pngBytes.length));
-    expect((await readAll(image.body)).equals(pngBytes)).toBe(true);
+    expect(image.bytes.equals(pngBytes)).toBe(true);
     expect(stub.received[1]).toMatchObject({ method: 'GET', hostOk: true, signatureOk: true });
   });
 
   it('answers 404 for a name that cannot be a News picture, without asking storage', async () => {
     stub = await startS3BucketStub(creds);
     useBucket(stub.endpoint);
-    await expect(openNewsImage('../secrets.png')).rejects.toMatchObject({ statusCode: 404 });
-    await expect(openNewsImage(`${checksum}.html`)).rejects.toMatchObject({ statusCode: 404 });
+    await expect(readNewsImage('../secrets.png')).rejects.toMatchObject({ statusCode: 404 });
+    await expect(readNewsImage(`${checksum}.html`)).rejects.toMatchObject({ statusCode: 404 });
     expect(stub.received).toHaveLength(0);
   });
 
   it('answers 503 when storage is not set up', async () => {
-    await expect(openNewsImage(`${checksum}.png`)).rejects.toMatchObject({ statusCode: 503 });
+    await expect(readNewsImage(`${checksum}.png`)).rejects.toMatchObject({ statusCode: 503 });
     await expect(
       uploadNewsImage({ filename: 'tack.png', contentType: 'image/png', buffer: pngBytes }),
     ).rejects.toMatchObject({ statusCode: 503 });
@@ -185,6 +200,105 @@ describe('uploadNewsImage and openNewsImage against the bucket stand-in', () => 
     await expect(
       uploadNewsImage({ filename: 'tack.png', contentType: 'image/png', buffer: pngBytes }),
     ).rejects.toMatchObject({ statusCode: 502 });
-    await expect(openNewsImage(`${checksum}.png`)).rejects.toMatchObject({ statusCode: 502 });
+    await expect(readNewsImage(`${checksum}.png`)).rejects.toMatchObject({ statusCode: 502 });
+  });
+
+  it('answers 502 when storage breaks the connection after the upload headers', async () => {
+    stub = await startS3BucketStub(creds);
+    useBucket(stub.endpoint);
+    stub.misbehave('reset');
+
+    const outcome = await settle(() =>
+      uploadNewsImage({ filename: 'tack.png', contentType: 'image/png', buffer: pngBytes }),
+    );
+
+    expect(outcome.error).toMatchObject({ statusCode: 502 });
+    expect(stub.broken).toHaveLength(1);
+  });
+
+  it('answers 502 when storage breaks the connection part-way through a picture', async () => {
+    stub = await startS3BucketStub(creds);
+    useBucket(stub.endpoint);
+    stub.misbehave('reset');
+
+    const outcome = await settle(() => readNewsImage(`${checksum}.png`));
+
+    expect(outcome.error).toMatchObject({ statusCode: 502 });
+  });
+
+  it('closes a stalled storage answer when the reader goes away', async () => {
+    stub = await startS3BucketStub(creds);
+    useBucket(stub.endpoint);
+    stub.misbehave('stall');
+    const reader = new AbortController();
+
+    const reading = settle(() => readNewsImage(`${checksum}.png`, { signal: reader.signal }));
+    while (stub.broken.length === 0) {
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    reader.abort();
+    const outcome = await reading;
+
+    expect(outcome.error).toMatchObject({ statusCode: 502 });
+    expect(stub.broken[0].closed).toBe(true);
+  });
+
+  it('keeps a picture it has read, so the next read does not ask storage', async () => {
+    stub = await startS3BucketStub(creds);
+    useBucket(stub.endpoint);
+    stub.objects.set(`news/${checksum}.png`, { body: pngBytes, contentType: 'image/png' });
+
+    const first = await readNewsImage(`${checksum}.png`);
+    const second = await readNewsImage(`${checksum}.png`);
+
+    expect(second.bytes.equals(pngBytes)).toBe(true);
+    expect(first.bytes.equals(second.bytes)).toBe(true);
+    expect(getsOf(stub.received)).toHaveLength(1);
+  });
+
+  it('refuses stored bytes that do not match the checksum in the name, and keeps nothing', async () => {
+    stub = await startS3BucketStub(creds);
+    useBucket(stub.endpoint);
+    stub.objects.set(`news/${checksum}.png`, { body: Buffer.from('other bytes'), contentType: 'image/png' });
+
+    await expect(readNewsImage(`${checksum}.png`)).rejects.toMatchObject({ statusCode: 502 });
+    await expect(readNewsImage(`${checksum}.png`)).rejects.toMatchObject({ statusCode: 502 });
+    expect(getsOf(stub.received)).toHaveLength(2);
+  });
+});
+
+describe('createByteCache (the picture cache)', () => {
+  const bytes = (n, fill) => Buffer.alloc(n, fill);
+
+  it('never holds more than its byte limit, dropping the least recently used first', () => {
+    const cache = createByteCache({ maxBytes: 10 });
+    cache.set('a', bytes(4, 1));
+    cache.set('b', bytes(4, 2));
+    expect(cache.get('a')).toBeDefined(); // 'a' is now the most recently used
+    cache.set('c', bytes(4, 3));
+
+    expect(cache.totalBytes).toBeLessThanOrEqual(10);
+    expect(cache.get('b')).toBeUndefined();
+    expect(cache.get('a')?.[0]).toBe(1);
+    expect(cache.get('c')?.[0]).toBe(3);
+  });
+
+  it('does not keep an entry larger than the whole limit', () => {
+    const cache = createByteCache({ maxBytes: 10 });
+    cache.set('a', bytes(4, 1));
+    cache.set('huge', bytes(11, 9));
+    expect(cache.get('huge')).toBeUndefined();
+    expect(cache.get('a')).toBeDefined();
+    expect(cache.totalBytes).toBe(4);
+  });
+
+  it('counts a replaced entry once', () => {
+    const cache = createByteCache({ maxBytes: 10 });
+    cache.set('a', bytes(4, 1));
+    cache.set('a', bytes(6, 2));
+    expect(cache.totalBytes).toBe(6);
+    cache.clear();
+    expect(cache.totalBytes).toBe(0);
+    expect(cache.get('a')).toBeUndefined();
   });
 });

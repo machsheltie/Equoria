@@ -5,7 +5,7 @@
  *
  * The bucket is S3-compatible and PRIVATE (Railway has no public buckets), so
  * pictures are served by Equoria itself: GET /api/v1/news/images/<file> reads
- * the object with a signed GetObject and streams it back. A tile URL is that
+ * the object with a signed GetObject and sends it back. A tile URL is that
  * app-relative path; the game's frontend is served by the same origin.
  *
  * No SDK: requests are signed with ./s3RequestSigner.mjs (AWS SigV4, node:crypto)
@@ -26,6 +26,14 @@
  * magic bytes). Objects are named news/<sha256>.<ext>, so re-uploading the
  * same picture overwrites an identical object instead of piling up copies.
  * No user input reaches the bucket host: it comes from configuration only.
+ *
+ * Every bucket answer is read to its end (or destroyed) under one 20 s
+ * deadline that covers connecting, headers and body; request and response
+ * always have 'error' listeners, so a connection that breaks mid-answer is a
+ * clean failure (502), never an unhandled stream error or a socket left open.
+ * Because names are checksums, a picture read once never changes: up to
+ * newsImageCacheMaxBytes of them are kept in memory (./newsImageCache.mjs),
+ * and a read checks the bytes against the name before keeping or serving them.
  */
 
 import http from 'node:http';
@@ -33,6 +41,7 @@ import https from 'node:https';
 import AppError from '../../../errors/AppError.mjs';
 import logger from '../../../utils/logger.mjs';
 import { assertSafeUpload } from '../../../utils/uploadGuard.mjs';
+import { createByteCache } from './newsImageCache.mjs';
 import {
   emptyPayloadHash,
   encodeObjectPath,
@@ -46,7 +55,17 @@ export const newsImageMaxBytes = 5 * 1024 * 1024;
 /** Where Equoria serves a stored picture; a tile URL is this plus the file name. */
 export const newsImageRoutePrefix = '/api/v1/news/images/';
 
+/**
+ * Pictures kept in memory, in total. A seasonal event has at most four tiles
+ * and only the current month's are on the News page, so 32 MB holds every
+ * live picture (each at most 5 MB, usually far less) while staying a small
+ * slice of the server's memory.
+ */
+export const newsImageCacheMaxBytes = 32 * 1024 * 1024;
+
 const requestTimeoutMs = 20_000;
+/** Bucket answers other than a picture are short XML; anything longer is refused. */
+const answerMaxBytes = 64 * 1024;
 const bucketPattern = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
 const regionPattern = /^[a-z0-9-]{1,32}$/;
 const fileNamePattern = /^[a-f0-9]{64}\.(jpg|jpeg|png|gif|webp)$/;
@@ -62,6 +81,15 @@ const loopbackHost = '127.0.0.1';
 const notSetUpMessage =
   'Image storage is not set up yet, so pictures cannot be uploaded. The game owner needs to configure it.';
 const storeFailedMessage = 'The picture could not be stored just now. Please try again.';
+const loadFailedMessage = 'The picture could not be loaded just now.';
+const missingMessage = 'That picture is not here.';
+
+const imageCache = createByteCache({ maxBytes: newsImageCacheMaxBytes });
+
+/** Forget every kept picture (tests start each case from storage). */
+export function clearNewsImageCache() {
+  imageCache.clear();
+}
 
 /**
  * The storage configuration, or null when it is not (fully, validly) set.
@@ -129,11 +157,25 @@ export function isNewsImageUrl(url) {
 }
 
 /**
- * One signed request to the bucket. Resolves with the response once its
- * headers arrive; the caller consumes or discards the body. `release` must be
- * called when the caller is done, which clears the 20 s timer.
+ * The ETag for a picture file name: its checksum, quoted. Null when the name
+ * cannot be a News picture. The checksum names the bytes exactly, so it is a
+ * strong validator and needs no storage request.
+ * @param {unknown} fileName
+ * @returns {string | null}
  */
-function bucketRequest(config, { method, key, body, contentType }) {
+export function newsImageEtag(fileName) {
+  const match = typeof fileName === 'string' ? fileNamePattern.exec(fileName) : null;
+  return match ? `"${fileName.slice(0, 64)}"` : null;
+}
+
+/**
+ * One signed request to the bucket, read to the end of its answer.
+ * Resolves { status, body } or rejects. On any failure (a network error, a
+ * connection broken mid-answer, an answer over `maxBodyBytes`, the deadline,
+ * or `signal` aborting) request and response are both destroyed. Listeners
+ * stay attached after settling, so late errors from either are absorbed.
+ */
+function bucketRequest(config, { method, key, body, contentType, maxBodyBytes, signal }) {
   const path = encodeObjectPath(key);
   const signed = signS3Request({
     method,
@@ -150,28 +192,58 @@ function bucketRequest(config, { method, key, body, contentType }) {
     headers['content-length'] = String(body.length);
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
-  const release = () => clearTimeout(timer);
   return new Promise((resolve, reject) => {
-    const req = config.transport.request(
-      {
-        method,
-        hostname: config.connectHost,
-        port: config.port,
-        path,
-        headers,
-        signal: controller.signal,
-      },
-      response => {
-        response.once('close', release);
-        resolve({ response, release });
+    let settled = false;
+    let req = null;
+    let response = null;
+    let timer = null;
+    const onAbort = () => finish(new Error('the reader went away'));
+    function finish(error, answer) {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      if (error) {
+        req?.destroy();
+        response?.destroy();
+        reject(error);
+      } else {
+        resolve(answer);
+      }
+    }
+
+    if (signal?.aborted) {
+      onAbort();
+      return;
+    }
+    signal?.addEventListener('abort', onAbort, { once: true });
+    timer = setTimeout(
+      () => finish(new Error(`no complete answer within ${requestTimeoutMs} ms`)),
+      requestTimeoutMs,
+    );
+
+    req = config.transport.request(
+      { method, hostname: config.connectHost, port: config.port, path, headers },
+      res => {
+        response = res;
+        const chunks = [];
+        let size = 0;
+        res.on('error', error => finish(error));
+        res.on('data', chunk => {
+          size += chunk.length;
+          if (size > maxBodyBytes) {
+            finish(new Error(`answer larger than ${maxBodyBytes} bytes`));
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on('end', () => finish(null, { status: res.statusCode, body: Buffer.concat(chunks) }));
+        res.on('close', () => finish(new Error('the answer ended early')));
       },
     );
-    req.once('error', error => {
-      release();
-      reject(error);
-    });
+    req.on('error', error => finish(error));
     req.end(body);
   });
 }
@@ -198,40 +270,44 @@ export async function uploadNewsImage({ filename, contentType, buffer }) {
 
   const fileName = `${safe.checksum}.${safe.extension}`;
   const key = `news/${fileName}`;
-  let status;
+  let answer;
   try {
-    const { response, release } = await bucketRequest(config, {
+    answer = await bucketRequest(config, {
       method: 'PUT',
       key,
       body: buffer,
       contentType: safe.detectedType,
+      maxBodyBytes: answerMaxBytes,
     });
-    status = response.statusCode;
-    response.resume();
-    release();
   } catch (error) {
     logger.error(`[newsImageStorage] upload request failed: ${error.message}`);
     throw new AppError(storeFailedMessage, 502);
   }
-  if (status < 200 || status >= 300) {
-    logger.error(`[newsImageStorage] storage answered ${status} for ${key}`);
+  if (answer.status < 200 || answer.status >= 300) {
+    logger.error(`[newsImageStorage] storage answered ${answer.status} for ${key}`);
     throw new AppError(storeFailedMessage, 502);
   }
   return { imageUrl: newsImageUrlFor(fileName) };
 }
 
 /**
- * Open a stored picture for serving.
+ * A stored picture's bytes, from memory when it has been read before.
  *
  * @param {unknown} fileName  '<sha256>.<ext>' from the route
- * @returns {Promise<{ body: import('node:stream').Readable, contentType: string,
- *                     contentLength: string | undefined }>}
+ * @param {{ signal?: AbortSignal }} [options]  aborts the storage read (the visitor left)
+ * @returns {Promise<{ bytes: Buffer, contentType: string }>}
  * @throws {AppError} 404 no such picture, 503 storage not set up, 502 storage failed
  */
-export async function openNewsImage(fileName) {
+export async function readNewsImage(fileName, { signal } = {}) {
   const match = typeof fileName === 'string' ? fileNamePattern.exec(fileName) : null;
   if (!match) {
-    throw new AppError('That picture is not here.', 404);
+    throw new AppError(missingMessage, 404);
+  }
+  // From our own allow-list, never the stored label.
+  const contentType = typeByExtension[match[1]];
+  const kept = imageCache.get(fileName);
+  if (kept) {
+    return { bytes: kept, contentType };
   }
   const config = newsImageStorageConfig();
   if (!config) {
@@ -239,28 +315,29 @@ export async function openNewsImage(fileName) {
   }
 
   const key = `news/${fileName}`;
-  let opened;
+  let answer;
   try {
-    opened = await bucketRequest(config, { method: 'GET', key });
+    answer = await bucketRequest(config, {
+      method: 'GET',
+      key,
+      maxBodyBytes: newsImageMaxBytes,
+      signal,
+    });
   } catch (error) {
-    logger.error(`[newsImageStorage] read request failed: ${error.message}`);
-    throw new AppError('The picture could not be loaded just now.', 502);
+    logger.error(`[newsImageStorage] read request failed for ${key}: ${error.message}`);
+    throw new AppError(loadFailedMessage, 502);
   }
-  const { response, release } = opened;
-  if (response.statusCode !== 200) {
-    response.resume();
-    release();
-    if (response.statusCode === 404) {
-      throw new AppError('That picture is not here.', 404);
-    }
-    logger.error(`[newsImageStorage] storage answered ${response.statusCode} reading ${key}`);
-    throw new AppError('The picture could not be loaded just now.', 502);
+  if (answer.status === 404) {
+    throw new AppError(missingMessage, 404);
   }
-  const length = response.headers['content-length'];
-  return {
-    body: response,
-    // From our own allow-list, never the stored label.
-    contentType: typeByExtension[match[1]],
-    contentLength: typeof length === 'string' && /^\d+$/.test(length) ? length : undefined,
-  };
+  if (answer.status !== 200) {
+    logger.error(`[newsImageStorage] storage answered ${answer.status} reading ${key}`);
+    throw new AppError(loadFailedMessage, 502);
+  }
+  if (sha256Hex(answer.body) !== fileName.slice(0, 64)) {
+    logger.error(`[newsImageStorage] stored bytes do not match the name ${key}`);
+    throw new AppError(loadFailedMessage, 502);
+  }
+  imageCache.set(fileName, answer.body);
+  return { bytes: answer.body, contentType };
 }

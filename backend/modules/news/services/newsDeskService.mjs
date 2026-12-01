@@ -254,6 +254,8 @@ export async function updateNewsPost({ writerId, id, input, now = new Date() }) 
   if (input.postType !== undefined && input.postType !== post.postType) {
     throw new AppError('A post keeps its type. Write a new post instead.', 400);
   }
+  // Tiles the editor did not send stay as stored, minus any whose picture is
+  // not on the picture route (readTiles leaves those out, as players see it).
   const fields = postFields(post.postType, { tiles: readTiles(post.tiles), ...input }, now, post);
   // Guarded write: the row must still exist (a concurrent removal wins).
   const { count } = await prisma.newsItem.updateMany({ where: { id }, data: fields });

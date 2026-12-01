@@ -8,9 +8,16 @@
  */
 
 import { gameDateKey } from '../../../utils/gameTime.mjs';
+import { isNewsImageUrl } from './newsImageStorage.mjs';
 
 /**
- * Tiles as stored: keep only well-formed { imageUrl, caption } entries.
+ * Tiles as stored: keep only well-formed { imageUrl, caption } entries whose
+ * picture is on Equoria's picture route (isNewsImageUrl). A tile is a picture
+ * with its caption, so a tile whose stored picture is anywhere else (e.g. a
+ * Supabase URL from before owner ruling q429) is left out whole: players and
+ * the desk never get that URL, and because the desk edits from this same
+ * shape (newsDeskService.updateNewsPost), saving such a post drops the tile
+ * instead of refusing tiles the editor did not touch.
  * @param {unknown} raw
  * @returns {{ imageUrl: string, caption: string }[]}
  */
@@ -24,7 +31,7 @@ export function readTiles(raw) {
         tile !== null &&
         typeof tile === 'object' &&
         !Array.isArray(tile) &&
-        typeof tile.imageUrl === 'string' &&
+        isNewsImageUrl(tile.imageUrl) &&
         typeof tile.caption === 'string',
     )
     .map(tile => ({ imageUrl: tile.imageUrl, caption: tile.caption }));

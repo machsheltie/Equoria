@@ -38,6 +38,7 @@ import { snapshotEnv, restoreEnv } from '../../../tests/helpers/envSnapshot.mjs'
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { checkedInDeviceCookie } from '../../../tests/helpers/staffDeviceFixture.mjs';
 import { listPublishedNews } from '../services/newsFeedService.mjs';
+import { clearNewsImageCache } from '../services/newsImageStorage.mjs';
 import { startS3BucketStub } from './helpers/s3BucketStub.mjs';
 
 const ORIGIN = 'http://localhost:3000';
@@ -425,6 +426,9 @@ describe('News Desk pictures (Railway bucket, owner ruling q429)', () => {
   let stub;
 
   beforeEach(() => {
+    // Each test starts with nothing kept from an earlier read (pictures read
+    // once are cached by name; see newsImageStorage.mjs).
+    clearNewsImageCache();
     envSnap = snapshotEnv();
     for (const name of bucketSettings) {
       delete process.env[name];
@@ -542,6 +546,44 @@ describe('News Desk pictures (Railway bucket, owner ruling q429)', () => {
       });
       expect(foreign.status).toBe(400);
     }
+  });
+
+  it('leaves out a stored tile whose picture is not on the picture route, and the post can still be edited', async () => {
+    // Codex fix round (q429): rows written before the move to the Railway
+    // bucket could hold Supabase URLs. Players never get such a URL, and an
+    // edit that does not touch the tiles saves without that tile.
+    useBucket('https://t3.storageapi.dev');
+    const ours = `/api/v1/news/images/${'d'.repeat(64)}.png`;
+    const kept = { imageUrl: ours, caption: 'Kept' };
+    const post = await seedPost({
+      postType: 'seasonalEvent',
+      title: `${PREFIX} old pictures`,
+      publishAt: new Date(Date.now() - 60_000),
+      endsAt: new Date('2099-12-01T05:00:00.000Z'),
+      tiles: [
+        {
+          imageUrl: `https://x.supabase.co/storage/v1/object/public/news/news/${'e'.repeat(64)}.png`,
+          caption: 'Old home',
+        },
+        kept,
+      ],
+    });
+
+    const feed = await get(actors.player, '/api/v1/news?limit=50');
+    expect(feed.status).toBe(200);
+    const shown = feed.body.data.items.find(item => item.id === post.id);
+    expect(shown).toBeDefined();
+    expect(shown.tiles).toEqual([kept]);
+
+    const edited = await mutate('put', actors.owner, `/api/v1/admin/news/${post.id}`).send({
+      title: `${PREFIX} old pictures, edited`,
+      body: 'New words.',
+      month: '2099-11',
+    });
+    expect(edited.status).toBe(200);
+    expect(edited.body.data.post.tiles).toEqual([kept]);
+    const stored = await prisma.newsItem.findUnique({ where: { id: post.id } });
+    expect(stored.tiles).toEqual([kept]);
   });
 
   it('serves an uploaded picture to anyone, with a year-long cache and nosniff', async () => {

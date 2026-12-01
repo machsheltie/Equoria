@@ -3,7 +3,8 @@
  *
  * - getNews: the players' feed (GET /api/v1/news).
  * - serveImage: a stored News picture (GET /api/v1/news/images/:fileName),
- *   public, streamed from the private bucket (owner ruling q429).
+ *   public, read from the private bucket or the in-memory picture cache
+ *   (owner ruling q429).
  * - the News Desk (GET/POST /api/v1/admin/news, PUT/DELETE /:id, POST
  *   /images): staff write posts and upload tile pictures. The /admin router
  *   already requires an admin-role token; the desk service re-reads the role
@@ -13,8 +14,7 @@
  * error handler ({ success: false, message }).
  */
 
-import { pipeline } from 'node:stream';
-import logger from '../../../utils/logger.mjs';
+import AppError from '../../../errors/AppError.mjs';
 import { listPublishedNews } from '../services/newsFeedService.mjs';
 import {
   createNewsPost,
@@ -22,7 +22,7 @@ import {
   getNewsDesk,
   updateNewsPost,
 } from '../services/newsDeskService.mjs';
-import { openNewsImage, uploadNewsImage } from '../services/newsImageStorage.mjs';
+import { newsImageEtag, readNewsImage, uploadNewsImage } from '../services/newsImageStorage.mjs';
 
 /** GET /api/v1/news?before=<cursor>&limit=<n> */
 export async function getNews(req, res, next) {
@@ -39,29 +39,44 @@ export async function getNews(req, res, next) {
 
 /**
  * GET /api/v1/news/images/:fileName — the picture's bytes. The file is named
- * by its checksum, so it never changes: browsers may keep it for a year.
+ * by its checksum, so it never changes: browsers may keep it for a year, and
+ * the checksum is its ETag (a matching If-None-Match is a 304 with no storage
+ * read). Equoria never makes a picture URL with a query string, so one is
+ * refused rather than let cache-busting strings reach storage. If the visitor
+ * leaves before the picture arrives, the storage read is abandoned.
  */
 export async function serveImage(req, res, next) {
+  const etag = newsImageEtag(req.params.fileName);
+  if (!etag || req.originalUrl.includes('?')) {
+    return next(new AppError('That picture is not here.', 404));
+  }
+  res.set('ETag', etag);
+  if (req.fresh) {
+    res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    return res.status(304).end();
+  }
+
+  const visitor = new AbortController();
+  res.once('close', () => visitor.abort());
   let image;
   try {
-    image = await openNewsImage(req.params.fileName);
+    image = await readNewsImage(req.params.fileName, { signal: visitor.signal });
   } catch (error) {
+    if (visitor.signal.aborted) {
+      return undefined;
+    }
+    res.removeHeader('ETag');
     return next(error);
   }
-  res.status(200);
+  if (visitor.signal.aborted) {
+    return undefined;
+  }
   res.set({
     'Content-Type': image.contentType,
     'Cache-Control': 'public, max-age=31536000, immutable',
     'X-Content-Type-Options': 'nosniff',
   });
-  if (image.contentLength) {
-    res.set('Content-Length', image.contentLength);
-  }
-  return pipeline(image.body, res, error => {
-    if (error) {
-      logger.warn(`[newsController] picture stream ended early: ${error.message}`);
-    }
-  });
+  return res.status(200).send(image.bytes);
 }
 
 /** GET /api/v1/admin/news */
