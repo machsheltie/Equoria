@@ -146,8 +146,10 @@ describe('isLethalCombination', () => {
     }
   });
 
+  // Owner ruling q430 (2026-12-01): W3/W3 has never been recorded alive, so it
+  // re-rolls like W5, W10, W13 and W22.
   it('still re-rolls dominant whites with no known live two-copy horse', () => {
-    for (const pair of ['W5/W5', 'W10/W10', 'W13/W13', 'W22/W22']) {
+    for (const pair of ['W3/W3', 'W5/W5', 'W10/W10', 'W13/W13', 'W22/W22']) {
       expect([pair, isLethalCombination('W_DominantWhite', pair)]).toEqual([pair, true]);
     }
   });

@@ -22,7 +22,8 @@
  * and W20 horses live, so they are not listed. Whites with no known live
  * two-copy horse stay listed until the owner rules otherwise. Owner ruling
  * q416 (2026-11-30): two-copy EDXW1 and EDXW3 horses live too; two-copy
- * EDXW2 is unproven and keeps re-rolling.
+ * EDXW2 is unproven and keeps re-rolling. Owner ruling q430 (2026-12-01):
+ * two-copy W3 has never been recorded alive, so it re-rolls too.
  *
  * Sources (PRD-02 §3.3):
  *   - O/O        : Lethal White Overo Syndrome (Frame Overo)
@@ -32,7 +33,7 @@
  */
 export const lethalCombinations = {
   O_FrameOvero: new Set(['O/O']),
-  W_DominantWhite: new Set(['W5/W5', 'W10/W10', 'W13/W13', 'W22/W22']),
+  W_DominantWhite: new Set(['W3/W3', 'W5/W5', 'W10/W10', 'W13/W13', 'W22/W22']),
   SW_SplashWhite: new Set([
     'SW3/SW3',
     'SW4/SW4',
