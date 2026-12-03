@@ -11,7 +11,9 @@
  * Every write here commits or rolls back together, and the score gain is an
  * in-database increment on the committed row value. The caller computes all
  * inputs (modifiers, XP amount) before calling. Training never writes a horse
- * stat (owner rulings 2026-10-19 and 2026-10-21).
+ * stat (owner rulings 2026-10-19 and 2026-10-21), with one exception: an active
+ * Focused trait adds +2 to one of the discipline's three scoring stats, inside
+ * this same transaction (Equoria-issgt, focusedTraining.mjs).
  *
  * Trainer fee (owner ruling 2026-10-22, Equoria-3kegj): when the horse trains
  * with an assigned trainer, the owner pays that trainer's advertised
@@ -22,6 +24,7 @@
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { addXpToUserCore } from '../../users/index.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
+import { focusedStatGain } from './focusedTraining.mjs';
 import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
 import {
   debitMoneyOrThrow,
@@ -74,12 +77,13 @@ export const horseNoLongerYoursReason = 'That horse is no longer yours. Please r
  * @param {Date} p.cooldownNow - claim succeeds if trainingCooldown is null or <= this
  * @param {Date} p.nextEligible - the new trainingCooldown value
  * @param {number} p.disciplineScoreIncrease
+ * @param {() => number} [p.rng] - random source in [0, 1) for Focused's stat pick
  * @param {{trainerId:number, trainerName:string, amount:number}|null} [p.trainerFee] -
  *   the assigned trainer's advertised per-training fee, charged to ownerId
  *   (null or a non-positive amount: nothing is charged)
  * @returns {Promise<{trainingLog:object, updatedHorse:object, xpCore:object|null,
- *   trainingFee:number}|{refused:string}|null>}
- *   trainingFee is the trainer fee charged (0 when none); null when the
+ *   trainingFee:number, focusedGain:{stat:string, amount:number}|null}|{refused:string}|null>}
+ *   focusedGain is the Focused stat raise (null when none); trainingFee is the trainer fee charged (0 when none); null when the
  *   cooldown claim lost; { refused } when the owner cannot pay the trainer fee
  *   (nothing was written in either case).
  */
@@ -93,6 +97,7 @@ export async function commitTrainingSession({
   nextEligible,
   disciplineScoreIncrease,
   trainerFee = null,
+  rng = Math.random,
 }) {
   try {
     return await withRetryableTxMapping(
@@ -182,6 +187,22 @@ export async function commitTrainingSession({
         const before = after - disciplineScoreIncrease;
         const recorded = Number.isInteger(after) && Number.isInteger(before);
 
+        // Equoria-issgt: an ACTIVE Focused adds +2 to one randomly chosen scoring
+        // stat of this discipline. Read on the row this transaction has just
+        // claimed (locked), so the trait cannot change between check and write;
+        // it commits or rolls back with the cooldown claim, the score and the log.
+        const traitRow = await tx.horse.findUnique({
+          where: { id: horseId },
+          select: { epigeneticModifiers: true },
+        });
+        const focusedGain = focusedStatGain(traitRow?.epigeneticModifiers, discipline, rng);
+        if (focusedGain) {
+          await tx.horse.update({
+            where: { id: horseId },
+            data: { [focusedGain.stat]: { increment: focusedGain.amount } },
+          });
+        }
+
         const trainingLog = await tx.trainingLog.create({
           data: {
             horseId,
@@ -197,7 +218,7 @@ export async function commitTrainingSession({
           include: { breed: true, user: true, stable: true },
         });
 
-        return { trainingLog, updatedHorse, xpCore, trainingFee };
+        return { trainingLog, updatedHorse, xpCore, trainingFee, focusedGain };
       }),
       { message: 'The stable is busy right now, please try training again in a moment.' },
     );

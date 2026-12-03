@@ -169,10 +169,16 @@ const refusal = (reason, code = null) => ({
  * @param {{ actorUserId?: string }} [options] - actorUserId: the player who pressed
  *   Train. They pay, and the session runs only while they still own the horse
  *   (Equoria-kiwe5). Omitted by internal callers: the horse's owner is used.
+ * @param {{ rng?: () => number }} [options] - rng: random source for an active
+ *   Focused trait's stat pick (Equoria-issgt); Math.random by default
  * @returns {Object} - Training result with success status, updated horse, and next eligible date
  * @throws {Error} - If validation fails or training is not allowed
  */
-async function trainHorse(horseId, requestedDiscipline, { actorUserId = null } = {}) {
+async function trainHorse(
+  horseId,
+  requestedDiscipline,
+  { actorUserId = null, rng = Math.random } = {},
+) {
   // The canonical name ('Gaited', not 'gaited') is what the gates check and the
   // score is written under (Equoria-i42xr); an unknown name is refused below.
   const discipline = canonicalTrainingDiscipline(requestedDiscipline) ?? requestedDiscipline;
@@ -275,6 +281,7 @@ async function trainHorse(horseId, requestedDiscipline, { actorUserId = null } =
       nextEligible: nextEligibleClaim,
       disciplineScoreIncrease,
       trainerFee: trainingFeeFor(activeTrainer), // Equoria-3kegj: the trainer applied is paid
+      rng,
     });
     if (txResult?.refused) {
       return refusal(txResult.refused);
@@ -286,7 +293,7 @@ async function trainHorse(horseId, requestedDiscipline, { actorUserId = null } =
       return refusal('Training cooldown active for this horse');
     }
 
-    const { trainingLog, updatedHorse, xpCore, trainingFee } = txResult;
+    const { trainingLog, updatedHorse, xpCore, trainingFee, focusedGain } = txResult;
 
     if (xpCore) {
       logger.info(
@@ -332,6 +339,8 @@ async function trainHorse(horseId, requestedDiscipline, { actorUserId = null } =
       xpAwarded: baseXp,
       // Equoria-3kegj: the trainer fee this session charged (0 with no trainer).
       trainingFee,
+      // Equoria-issgt: the stat an active Focused raised (present only when it fired).
+      ...(focusedGain ? { focusedStatGain: focusedGain } : {}),
       message: `Horse trained successfully in ${discipline}. +${disciplineScoreIncrease} added.`,
       nextEligible: nextEligible.toISOString(),
       traitEffects: {
@@ -511,6 +520,7 @@ async function trainRouteHandler(req, res) {
         // trainHorse somehow omitted it (older return shape) — keep it explicit.
         xpAwarded: result.xpAwarded ?? null,
         trainingFee: result.trainingFee ?? 0, // Equoria-3kegj: the trainer fee charged
+        ...(result.focusedStatGain ? { focusedStatGain: result.focusedStatGain } : {}),
         nextEligibleDate: result.nextEligible,
         traitEffects: result.traitEffects,
       });
