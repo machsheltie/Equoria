@@ -367,11 +367,12 @@ const givenBackField = 'givenBack';
 
 /**
  * The weeks one counter's pass recorded inside the window that no standing
- * (not undone) time-back has given back yet: rows ("id", "staffId").
+ * (not undone) time-back has given back yet: rows ("id", "staffId", "tickedAt").
+ * The given-back lookup uses the (tableName, field, rowId) index.
  */
 function openTicks(rule, w) {
   return Prisma.sql`
-    SELECT tk."id", tk."staffId" FROM "staff_career_ticks" tk
+    SELECT tk."id", tk."staffId", tk."tickedAt" FROM "staff_career_ticks" tk
     WHERE tk."staffKind" = ${rule.staffKind} AND tk."tickedAt" >= ${w.s} AND tk."tickedAt" < ${w.e}
       AND NOT EXISTS (
         SELECT 1 FROM "time_back_changes" g JOIN "time_backs" b ON b."id" = g."timeBackId"
@@ -398,15 +399,22 @@ function tickedRows(rule, w) {
 /**
  * Give back the career weeks one counter's pass recorded inside the window and
  * not yet given back: one statement lowers each row, records the change, and
- * marks every week it gave back as given back by this time-back.
+ * marks the weeks it gave back as given back by this time-back.
+ *
+ * Rows are locked in ascending id order (Equoria-tosyd): `target` is
+ * MATERIALIZED, so its sorted, locked rows are produced before any is updated.
+ * A count never goes below 0; when that floor stops it short, only as many
+ * weeks as it took (old minus new, latest first) are marked, and the rest stay
+ * open for a later time-back.
  */
 export async function applyCounterRuleTx(tx, timeBackId, rule, w) {
   const col = Prisma.sql`t.${ident(rule.column)}`;
   const column = ident(rule.column);
   const [{ changed }] = await tx.$queryRaw`
-    WITH target AS (
+    WITH target AS MATERIALIZED (
       SELECT t."id" AS rid, ${col} AS old, GREATEST(${col} - k.weeks, 0) AS nv
       FROM ${tickedRows(rule, w)}
+      ORDER BY t."id"
       FOR NO KEY UPDATE OF t
     ),
     upd AS (
@@ -423,7 +431,13 @@ export async function applyCounterRuleTx(tx, timeBackId, rule, w) {
     given AS (
       INSERT INTO "time_back_changes" ("timeBackId", "tableName", "rowId", "field", "oldValue", "newValue")
       SELECT ${timeBackId}, ${tickTable}, o."id"::text, ${givenBackField}, NULL, 'true'::jsonb
-      FROM (${openTicks(rule, w)}) o JOIN upd ON upd.rid = o."staffId"
+      FROM (
+        SELECT o."id", o."staffId",
+          row_number() OVER (PARTITION BY o."staffId" ORDER BY o."tickedAt" DESC, o."id" DESC) AS n
+        FROM (${openTicks(rule, w)}) o
+      ) o
+      JOIN upd ON upd.rid = o."staffId"
+      WHERE o.n <= upd.old - upd.new
       RETURNING 1
     )
     SELECT (SELECT count(*)::int FROM counted) AS changed, (SELECT count(*)::int FROM given) AS marked`;
@@ -547,6 +561,10 @@ export async function restoreColumnTx(
  * only rows the apply changed. A row that is gone, or that the addition would
  * overflow, is skipped and listed. The weeks' given-back marks stop counting
  * when the time-back is marked undone, so a later time-back may give them back.
+ *
+ * Rows are locked in ascending id order (Equoria-tosyd), whatever order the
+ * change rows were recorded in: `locked` is MATERIALIZED and sorted, and the
+ * update touches only rows it has produced.
  */
 async function restoreCounterTx(tx, timeBackId, { table, column }) {
   const col = ident(column);
@@ -556,9 +574,15 @@ async function restoreCounterTx(tx, timeBackId, { table, column }) {
       FROM "time_back_changes"
       WHERE "timeBackId" = ${timeBackId} AND "tableName" = ${table} AND "field" = ${column}
     ),
+    locked AS MATERIALIZED (
+      SELECT u."id" AS "lockedId", c.taken FROM ${ident(table)} u JOIN c ON u."id" = c."rowId"::int
+      WHERE c.taken > 0
+      ORDER BY u."id"
+      FOR NO KEY UPDATE OF u
+    ),
     upd AS (
-      UPDATE ${ident(table)} u SET ${col} = (u.${col} + c.taken)::int
-      FROM c WHERE u."id" = c."rowId"::int AND c.taken > 0 AND u.${col} + c.taken <= 2147483647
+      UPDATE ${ident(table)} u SET ${col} = (u.${col} + l.taken)::int
+      FROM locked l WHERE u."id" = l."lockedId" AND u.${col} + l.taken <= 2147483647
       RETURNING u."id"::text AS "rowId"
     )
     SELECT (SELECT count(*)::int FROM c) AS total, (SELECT count(*)::int FROM upd) AS restored,

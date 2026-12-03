@@ -527,33 +527,33 @@ describe('A recorded career week is given back at most once', () => {
     await prisma.groom.update({ where: { id: groom.id }, data: { careerWeeks: 2 } });
 
     // A takes the 2 weeks the count holds, and marks 2 of the 3 given back.
-    const first = await giveBack(A, clock);
+    const taken = await giveBack(A, clock);
     expect(await weeksOf('groom', [groom])).toEqual([0]);
-    expect(await changesOf(first.id, 'grooms', [groom])).toEqual([
+    expect(await changesOf(taken.id, 'grooms', [groom])).toEqual([
       { rowId: String(groom.id), oldValue: 2, newValue: 0 },
     ]);
-    const firstMarks = await givenBackMarks(first.id, groom);
-    expect(firstMarks).toHaveLength(2);
+    const takenMarks = await givenBackMarks(taken.id, groom);
+    expect(takenMarks).toHaveLength(2);
 
     // The week it could not take stays open: once the count holds weeks
     // again, a give-back over A takes that week, and only it.
     await prisma.groom.update({ where: { id: groom.id }, data: { careerWeeks: 4 } });
-    const second = await giveBack(A, clock);
+    const rest = await giveBack(A, clock);
     expect(await weeksOf('groom', [groom])).toEqual([3]);
-    expect(await changesOf(second.id, 'grooms', [groom])).toEqual([
+    expect(await changesOf(rest.id, 'grooms', [groom])).toEqual([
       { rowId: String(groom.id), oldValue: 4, newValue: 3 },
     ]);
-    const secondMarks = await givenBackMarks(second.id, groom);
-    expect(secondMarks).toHaveLength(1);
-    expect([...firstMarks, ...secondMarks].sort((a, b) => a - b)).toEqual(await recordedWeeks(groom));
+    const restMarks = await givenBackMarks(rest.id, groom);
+    expect(restMarks).toHaveLength(1);
+    expect([...takenMarks, ...restMarks].sort((a, b) => a - b)).toEqual(await recordedWeeks(groom));
 
     // Every recorded week is given back once now.
-    const third = await giveBack(A, clock);
+    const none = await giveBack(A, clock);
     expect(await weeksOf('groom', [groom])).toEqual([3]);
-    expect(await changesOf(third.id, 'grooms', [groom])).toEqual([]);
+    expect(await changesOf(none.id, 'grooms', [groom])).toEqual([]);
 
     // Undoing each adds back exactly what it took: 2 and 1.
-    for (const record of [first, second, third]) {
+    for (const record of [taken, rest, none]) {
       await undoTimeBack({ actor: owner, timeBackId: record.id, proof: await ownerProof('timeBackUndo') });
     }
     expect(await weeksOf('groom', [groom])).toEqual([6]);
@@ -673,6 +673,11 @@ describe('Apply and undo lock career-week rows in ascending id order', () => {
 
   it('undo: queued on the highest-id groom, it already holds every lower one', async () => {
     const grooms = await fourGrooms(4);
+    // Play since touched the lower-id grooms, so their current rows now sit
+    // after the highest one in the table: a scan meets the highest first.
+    for (const groom of grooms.slice(0, -1)) {
+      await prisma.groom.update({ where: { id: groom.id }, data: { careerWeeks: 4 } });
+    }
     const P = toMinute(Date.now() + 30 * minute).getTime();
     const window = parseWindow(wall(P, P + 2 * minute), new Date(P + 5 * minute));
     // The record of an apply that took one week from each, its change rows in
