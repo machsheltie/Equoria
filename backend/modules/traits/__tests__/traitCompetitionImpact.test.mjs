@@ -143,20 +143,26 @@ describe('calculateTraitCompetitionImpact', () => {
     expect(result.totalScoreModifier).toBeGreaterThan(singleTrait.totalScoreModifier);
   });
 
-  it('returns negative modifier for negative traits that have competition effects', () => {
-    // Check if any negative traits exist in the effects registry
-    const effects = getAllTraitCompetitionEffects();
-    const negativeTraits = Object.entries(effects)
-      .filter(([, e]) => e.type === 'negative' && e.general?.scoreModifier < 0)
-      .map(([name]) => name);
-
-    if (negativeTraits.length > 0) {
-      const horse = makeHorse({ negative: [negativeTraits[0]] });
-      const result = calculateTraitCompetitionImpact(horse, 'Racing', 70);
-      expect(result.totalScoreModifier).toBeLessThan(0);
-    } else {
-      // No negative traits in current registry — skip assertion
-      expect(true).toBe(true);
+  it('applies a negative modifier as a penalty when a registry entry carries one', () => {
+    // No roster trait has a negative competition entry now (Fragile's -1% lives in
+    // rules/fragilePenalty.mjs), so the calculator's negative path is exercised
+    // with explicit input data: a temporary registry entry, removed afterwards.
+    const registry = getAllTraitCompetitionEffects();
+    expect(Object.values(registry).filter(e => e.general?.scoreModifier < 0)).toHaveLength(0);
+    registry.testPenaltyTrait = {
+      name: 'testPenaltyTrait',
+      type: 'negative',
+      general: { scoreModifier: -0.02, description: 'explicit test data' },
+    };
+    try {
+      const result = calculateTraitCompetitionImpact(makeHorse({ negative: ['testPenaltyTrait'] }), 'Racing', 100);
+      expect(result.totalScoreModifier).toBeCloseTo(-0.02, 10);
+      expect(result.traitPenalties).toHaveLength(1);
+      expect(result.traitBonuses).toHaveLength(0);
+      expect(result.details.negativeTraits).toBe(1);
+      expect(result.finalScoreAdjustment).toBeCloseTo(-2, 10);
+    } finally {
+      delete registry.testPenaltyTrait;
     }
   });
 

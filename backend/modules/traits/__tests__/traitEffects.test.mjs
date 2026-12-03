@@ -7,8 +7,8 @@
  * effects keyed to traits no longer on it (calm, bold, intelligent, athletic,
  * nervous, lazy, legendaryBloodline and the rest) were removed, so those names
  * now resolve to no effects. The combination mechanics are exercised with the
- * entries that remain (resilient, eagerLearner, peopleTrusting, fragile and the
- * generated discipline affinities); the old per-trait value checks for removed
+ * entries that remain (resilient, eagerLearner, peopleTrusting and the
+ * generated discipline affinities; fragile keeps a description-only entry); the old per-trait value checks for removed
  * traits became "has no effect" checks.
  */
 
@@ -80,7 +80,7 @@ describe('getAllTraitEffects', () => {
     expect(all.eagerLearner).toBeDefined();
     expect(all.peopleTrusting).toBeDefined();
     // Old contract: Fragile carried injury, recovery, inconsistency and -3.5%/-8%/-6%/-5% score modifiers. Owner rulings 2026-10-26 (no stress) and 2026-12-02 (no injuries; Fragile = -1% in twelve disciplines only) removed them.
-    expect(all.fragile).toBeUndefined();
+    expect(Object.keys(all.fragile)).toEqual(['description']);
     expect(all.calm).toBeUndefined();
     expect(all.bold).toBeUndefined();
     expect(all.intelligent).toBeUndefined();
@@ -153,7 +153,7 @@ describe('getCombinedTraitEffects', () => {
 
   it('boolean effects: true if any trait has it', () => {
     const combined = getCombinedTraitEffects(['fragile', 'resilient']);
-    // Only resilient has suppressTemperamentDrift: true
+    // Only resilient has suppressTemperamentDrift: true (fragile's entry has no effects)
     expect(combined.suppressTemperamentDrift).toBe(true);
   });
 
@@ -230,8 +230,21 @@ describe('traitEffects — exact per-trait definitions (merged from legacy backe
   describe('negative traits — exact penalty values', () => {
     // Old contract: Fragile carried injury, recovery, inconsistency and -3.5%/-8%/-6%/-5% score modifiers. Owner rulings 2026-10-26 (no stress) and 2026-12-02 (no injuries; Fragile = -1% in twelve disciplines only) removed them.
     it('fragile carries no injury, recovery, stress or score-modifier data', () => {
-      expect(getTraitEffects('fragile')).toBeNull();
+      // New contract: the entry exists (the pregnancy-bonus pool needs one) but holds a description only.
+      expect(Object.keys(getTraitEffects('fragile'))).toEqual(['description']);
+      expect(getTraitEffects('fragile').description).not.toMatch(/injur|stress|health|recover/i);
       expect(hasTraitEffect('fragile')).toBe(false);
+      for (const key of [
+        'injuryRecoveryBonus',
+        'injuryRiskModifier',
+        'stressResilience',
+        'stressRecoveryPenalty',
+        'trainingConsistencyPenalty',
+        'competitionScoreModifier',
+        'disciplineModifiers',
+      ]) {
+        expect(hasTraitEffect('fragile', key)).toBe(false);
+      }
     });
 
     it('nervous and lazy, no longer traits, have no penalties', () => {
@@ -265,7 +278,7 @@ describe('traitEffects — exact per-trait definitions (merged from legacy backe
 
     // Old contract: Fragile carried injury, recovery, inconsistency and -3.5%/-8%/-6%/-5% score modifiers. Owner rulings 2026-10-26 (no stress) and 2026-12-02 (no injuries; Fragile = -1% in twelve disciplines only) removed them.
     it('fragile no longer carries negative discipline penalties here', () => {
-      expect(getTraitEffects('fragile')).toBeNull();
+      expect(Object.keys(getTraitEffects('fragile'))).toEqual(['description']);
       expect(getCombinedTraitEffects(['fragile']).disciplineModifiers ?? {}).toEqual({});
     });
   });
@@ -281,9 +294,9 @@ describe('traitEffects — exact per-trait definitions (merged from legacy backe
 
   describe('getAllTraitEffects — includes negative/rare categories', () => {
     // Old contract: Fragile carried injury, recovery, inconsistency and -3.5%/-8%/-6%/-5% score modifiers. Owner rulings 2026-10-26 (no stress) and 2026-12-02 (no injuries; Fragile = -1% in twelve disciplines only) removed them.
-    it('no fragile (owner rulings 2026-10-26, 2026-12-02), no lazy, nervous, legendaryBloodline (q117) and no burnout (Equoria-0d4wa)', () => {
+    it('fragile has no effects (owner rulings 2026-10-26, 2026-12-02), no lazy, nervous, legendaryBloodline (q117) and no burnout (Equoria-0d4wa)', () => {
       const all = getAllTraitEffects();
-      expect(all.fragile).toBeUndefined();
+      expect(Object.keys(all.fragile)).toEqual(['description']);
       expect(all.lazy).toBeUndefined();
       expect(all.nervous).toBeUndefined();
       expect(all.legendaryBloodline).toBeUndefined();

@@ -174,12 +174,12 @@ export function applyPercentTerms(base, percentTerms) {
  * C1/C2). Epic Equoria-k1p62, owner rulings 2026-10-23: the flat points are
  * the horse's trained value in the discipline (decision B) and the saddle and
  * bridle (discipline tack +5 each in its own discipline, All Purpose +2 each,
- * decision A). The percent terms are luck (+1..+10%, never below +5% for an active
- * Heart, which the breakdown records as rolledLuckPercent and luckPercent), the rider's bonus minus
- * penalty, temperament (+5 / 0 / -5, B6) and health (+5 / +3 / 0 / -3 / -5,
+ * decision A). The percent terms are luck (+1..+10%; an active Heart floors the
+ * luck term at +5%, which the breakdown records as rolledLuckPercent and
+ * luckPercent), the rider's bonus minus penalty, temperament (+5 / 0 / -5, B6) and health (+5 / +3 / 0 / -3 / -5,
  * decision C). Traits add only two terms: an active Heart floors luck at +5%
- * (above) and an active Fragile takes 1% off twelve strenuous disciplines
- * (fragilePercent, rules/fragilePenalty.mjs); every other trait adds nothing
+ * (above) and an active Fragile adds a -1% term in twelve strenuous
+ * disciplines (fragilePercent, rules/fragilePenalty.mjs); every other trait adds nothing
  * until it is reworked. Before B5, luck was
  * ±9 points added to the base and the rider was a second multiplication.
  *
