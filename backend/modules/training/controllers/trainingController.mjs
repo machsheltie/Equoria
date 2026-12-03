@@ -7,6 +7,7 @@ import {
 } from '../services/trainingModelService.mjs';
 import { getHorseById } from '../../horses/index.mjs';
 import { commitTrainingSession, trainingFeeFor } from '../services/trainingSessionTx.mjs';
+import { disciplineGainBreakdown } from '../services/eagerLearnerTraining.mjs';
 import { msPerWeek } from '../../../constants/time.mjs';
 import { breedAllowsDiscipline } from '../../../utils/gaitedBreed.mjs';
 import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
@@ -418,12 +419,20 @@ async function getTrainingStatus(horseId, requestedDiscipline) {
     // popup previews the real "current + 5", never "0 + 5". Null for a name that
     // is no discipline.
     let score = null;
+    // Equoria-i6lbj: the gain the next session will add, from the same breakdown the
+    // training transaction uses (an active Eager Learner is +6, anything else +5;
+    // a hidden or dormant trait is inert and never shows). Null when unknown.
+    let expectedDisciplineGain = null;
     try {
       const horseRow = await getHorseById(horseId);
       cooldownEnd = activeTrainingCooldownEnd(horseRow?.trainingCooldown);
       if (canonicalTrainingDiscipline(discipline)) {
         const stored = asFlagObject(horseRow?.disciplineScores)[discipline];
         score = Number.isFinite(stored) ? stored : 0;
+        expectedDisciplineGain = disciplineGainBreakdown(
+          horseRow?.epigeneticModifiers,
+          trainingDisciplineGain,
+        ).total;
       }
     } catch (error) {
       logger.warn(
@@ -460,6 +469,7 @@ async function getTrainingStatus(horseId, requestedDiscipline) {
       ...(eligibilityCheck.code ? { code: eligibilityCheck.code } : {}),
       horseAge: age,
       score,
+      expectedDisciplineGain,
       lastTrainingDate: lastTrainingDateInDiscipline, // Still show discipline-specific for UI
       nextEligibleDate, // ISO string when cooldown is active, null otherwise
       cooldown: cooldownInfo,

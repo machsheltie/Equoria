@@ -9,7 +9,8 @@
  *
  * Features:
  * - Discipline selection
- * - The flat +5 a session adds (owner ruling 2026-10-23: no trait or trainer scaling)
+ * - The gain a session adds, as the server reports it (+5, or +6 with a revealed
+ *   Eager Learner; Equoria-i6lbj)
  * - Eligibility checking with server-side validation
  * - Training execution; on success the popup closes and the Training Center
  *   row updates in place (owner ruling q173, 2026-10-28: no popups, no log).
@@ -83,7 +84,7 @@ const TrainingSessionModal = ({
 
   // Owner ruling 2026-10-07: no discipline ranking or recommendation — the
   // player chooses.
-  const { data: status } = useTrainingStatus(horse.id, discipline);
+  const { data: status, isError: statusFailed } = useTrainingStatus(horse.id, discipline);
   const {
     data: eligibility,
     isFetching: checking,
@@ -95,13 +96,16 @@ const TrainingSessionModal = ({
   // shows no price; the server stays the authority on what is charged.
   const { fee: trainerFee } = useHorseTrainer(horse.id);
 
-  // Owner ruling 2026-10-23: a weekly session adds a flat +5 to the trained
-  // discipline, whatever the horse's traits or trainer.
-  const trainingGain = 5;
-
-  // Calculate expected new score
-  const currentScore = status?.score ?? 0;
-  const expectedNewScore = currentScore + trainingGain;
+  // Equoria-i6lbj: the gain comes from the server's status for this horse (the
+  // same figure the training transaction adds), so a revealed Eager Learner's +6
+  // shows and a hidden trait is never hinted at. Until the server answers, no
+  // number is shown (async-state doctrine: never a plausible default).
+  const currentScore = status?.score;
+  const trainingGain = status?.expectedDisciplineGain;
+  const expectedNewScore =
+    typeof currentScore === 'number' && typeof trainingGain === 'number'
+      ? currentScore + trainingGain
+      : null;
 
   useEffect(() => {
     setErrorMessage(null);
@@ -204,10 +208,14 @@ const TrainingSessionModal = ({
             data-testid="expected-score-display"
           >
             <span className="font-semibold">Expected New Score:</span>{' '}
-            <span data-testid="expected-score-value">{expectedNewScore}</span>
-            <span className="text-[var(--gold-400)] ml-2">
-              (Current: {currentScore} + {trainingGain})
+            <span data-testid="expected-score-value">
+              {expectedNewScore ?? (statusFailed ? 'Unavailable' : 'Pending')}
             </span>
+            {expectedNewScore !== null && (
+              <span className="text-[var(--gold-400)] ml-2">
+                (Current: {currentScore} + {trainingGain})
+              </span>
+            )}
           </div>
 
           {eligibility && (

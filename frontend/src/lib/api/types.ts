@@ -47,6 +47,8 @@ export interface TrainingEligibility {
 export interface DisciplineStatus {
   discipline: string;
   score?: number;
+  /** What the next session adds to this score, from the server (Equoria-i6lbj); null when unknown. */
+  expectedDisciplineGain?: number | null;
   nextEligibleDate?: string | null;
   lastTrainedAt?: string | null;
   /** The server's verdict for this horse and discipline, and why not (Equoria-6m8zv). */

@@ -184,6 +184,7 @@ describe('TrainingSessionModal — flat +5, no trait chips (Equoria-576c0.1)', (
           data: {
             discipline: params.discipline,
             score: 40,
+            expectedDisciplineGain: 5, // Equoria-i6lbj: the server now sends the gain
             nextEligibleDate: null,
             lastTrainedAt: null,
           },
@@ -278,5 +279,72 @@ describe("TrainingSessionModal — the server's verdict", () => {
       await screen.findByText(/Score 12 - Horse is injured and cannot train/i)
     ).toBeInTheDocument();
     expect(screen.queryByText(/Score 12 - Ready/i)).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * Equoria-i6lbj: the expected new score uses the server's gain for this horse
+ * (+6 for a revealed active Eager Learner, +5 otherwise), never a fixed 5, and
+ * shows no plausible number while the status is unresolved or has failed.
+ */
+describe('TrainingSessionModal — expected score from the server gain (Equoria-i6lbj)', () => {
+  const statusWith = (data: Record<string, unknown>) =>
+    http.get(`${base}/api/v1/training/status/:horseId/:discipline`, ({ params }) =>
+      HttpResponse.json({
+        success: true,
+        data: { discipline: params.discipline, nextEligibleDate: null, ...data },
+      })
+    );
+
+  it('shows current + 6 when the server reports a gain of 6', async () => {
+    server.use(statusWith({ score: 40, expectedDisciplineGain: 6 }));
+    renderModal();
+    await waitFor(() => {
+      expect(screen.getByTestId('expected-score-value')).toHaveTextContent('46');
+    });
+    expect(screen.getByText(/Current: 40 \+ 6/)).toBeInTheDocument();
+  });
+
+  it('shows current + 5 when the server reports a gain of 5', async () => {
+    server.use(statusWith({ score: 40, expectedDisciplineGain: 5 }));
+    renderModal();
+    await waitFor(() => {
+      expect(screen.getByTestId('expected-score-value')).toHaveTextContent('45');
+    });
+    expect(screen.getByText(/Current: 40 \+ 5/)).toBeInTheDocument();
+  });
+
+  it('shows Pending, with no number or sum, while the status is loading', async () => {
+    server.use(
+      http.get(`${base}/api/v1/training/status/:horseId/:discipline`, async () => {
+        await new Promise(() => undefined);
+        return HttpResponse.json({});
+      })
+    );
+    renderModal();
+    expect(screen.getByTestId('expected-score-value')).toHaveTextContent('Pending');
+    expect(screen.getByTestId('expected-score-display')).not.toHaveTextContent(/\d/);
+  });
+
+  it('shows Unavailable, with no number or sum, when the status fails', async () => {
+    server.use(
+      http.get(`${base}/api/v1/training/status/:horseId/:discipline`, () =>
+        HttpResponse.json({ success: false, message: 'nope' }, { status: 500 })
+      )
+    );
+    renderModal();
+    await waitFor(() => {
+      expect(screen.getByTestId('expected-score-value')).toHaveTextContent('Unavailable');
+    });
+    expect(screen.getByTestId('expected-score-display')).not.toHaveTextContent(/\d/);
+  });
+
+  it('shows Pending when the server has no gain for the discipline (null)', async () => {
+    server.use(statusWith({ score: null, expectedDisciplineGain: null }));
+    renderModal();
+    await waitFor(() => {
+      expect(screen.getByText(/Score pending|Ready/)).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('expected-score-value')).toHaveTextContent('Pending');
   });
 });
