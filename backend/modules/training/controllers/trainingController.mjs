@@ -251,7 +251,7 @@ async function trainHorse(
     // to the trained discipline. No trainer bonus, no trait scaling, no
     // temperament scaling. (Old contract, Equoria-oey96.7: the gain was
     // max(1, round(5 * (1 + trait trainingXpModifier) * (1 + trainer net))).)
-    const disciplineScoreIncrease = trainingDisciplineGain;
+    const baseDisciplineIncrease = trainingDisciplineGain;
 
     // Owner rulings 2026-10-19 and 2026-10-21: training adds to the trained
     // discipline's score and never raises a horse stat, in every discipline.
@@ -279,7 +279,7 @@ async function trainHorse(
       xpAmount: baseXp,
       cooldownNow,
       nextEligible: nextEligibleClaim,
-      disciplineScoreIncrease,
+      disciplineScoreIncrease: baseDisciplineIncrease,
       trainerFee: trainingFeeFor(activeTrainer), // Equoria-3kegj: the trainer applied is paid
       rng,
     });
@@ -293,7 +293,10 @@ async function trainHorse(
       return refusal('Training cooldown active for this horse');
     }
 
-    const { trainingLog, updatedHorse, xpCore, trainingFee, focusedGain } = txResult;
+    const { trainingLog, updatedHorse, xpCore, trainingFee, focusedGain, disciplineGain } =
+      txResult;
+    // Equoria-br8s1: the committed gain (base 5, +1 with an active Eager Learner).
+    const disciplineScoreIncrease = disciplineGain.total;
 
     if (xpCore) {
       logger.info(
@@ -332,6 +335,8 @@ async function trainHorse(
       success: true,
       updatedHorse,
       disciplineScoreIncrease,
+      // Equoria-br8s1: explicit breakdown of that gain.
+      disciplineGain,
       // Equoria-o1x6g: surface the REAL awarded XP (a flat 5, q31) so the
       // route + frontend result modal can show the actual XP row instead of
       // inferring it from traitEffects.xpModifier (a trait-only delta, not the
@@ -520,6 +525,7 @@ async function trainRouteHandler(req, res) {
         // trainHorse somehow omitted it (older return shape) — keep it explicit.
         xpAwarded: result.xpAwarded ?? null,
         trainingFee: result.trainingFee ?? 0, // Equoria-3kegj: the trainer fee charged
+        ...(result.disciplineGain ? { disciplineGain: result.disciplineGain } : {}),
         ...(result.focusedStatGain ? { focusedStatGain: result.focusedStatGain } : {}),
         nextEligibleDate: result.nextEligible,
         traitEffects: result.traitEffects,
