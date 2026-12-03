@@ -73,6 +73,7 @@
   },
   "overrides": {
     "@vitest/browser": "4.1.12",
+    "cross-spawn": "^7.1.0",
     "eslint-plugin-react": {
       "eslint": "$eslint"
     },
