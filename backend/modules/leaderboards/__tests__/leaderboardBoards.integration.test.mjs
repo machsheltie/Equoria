@@ -346,11 +346,16 @@ describe('Monthly boards read the monthly totals of the current game month', () 
 
   it('reads the month of "now": the roll-over boundary is midnight Eastern on the 1st (EST here)', async () => {
     const { loadBoard } = await import('../services/boardService.mjs');
-    // 2027-01-01 00:00 EST is 05:00Z; the second before still belongs to December.
-    const lastSecond = new Date('2027-01-01T04:59:59Z');
-    const firstSecond = new Date('2027-01-01T05:00:00Z');
-    expect(gameMonthKey(lastSecond)).toBe('2026-12');
-    expect(gameMonthKey(firstSecond)).toBe('2027-01');
+    // The roll-over is exercised in a December/January six game years ahead, so the
+    // totals this file wrote at the real clock (30 xp for u1) never share its months,
+    // whatever month the suite runs in. Dec 31 / Jan 1 are EST: 00:00 EST is 05:00Z.
+    const nextYear = Number(gameMonthKey(new Date()).slice(0, 4)) + 6;
+    const decemberKey = `${nextYear - 1}-12`;
+    const januaryKey = `${nextYear}-01`;
+    const lastSecond = new Date(`${nextYear}-01-01T04:59:59Z`);
+    const firstSecond = new Date(`${nextYear}-01-01T05:00:00Z`);
+    expect(gameMonthKey(lastSecond)).toBe(decemberKey);
+    expect(gameMonthKey(firstSecond)).toBe(januaryKey);
     await addPlayerMonthlyTotals(prisma, users.u1.id, { xp: 11 }, lastSecond);
     await addPlayerMonthlyTotals(prisma, users.u1.id, { xp: 22 }, firstSecond);
     const page = { take: 100, skip: 0 };
