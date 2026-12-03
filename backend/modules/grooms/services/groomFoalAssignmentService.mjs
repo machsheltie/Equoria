@@ -24,7 +24,7 @@ import {
 } from './groomFeeBasisService.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 // Equoria-6p398.14 follow-up: a retired horse (21+, not in foal) is given no new groom.
-import { assertHorseTakesNewStaffTx } from '../../horses/index.mjs';
+import { assertHorseTakesNewStaffTx, openStaffFamiliarityTx } from '../../horses/index.mjs';
 import { assertOwnerStillHoldsHorseAndGroomTx } from './groomAssignmentService.mjs';
 
 /**
@@ -130,7 +130,7 @@ export async function assignGroomToFoal(foalId, groomId, userId, options = {}) {
       });
 
       // Create new assignment
-      return tx.groomAssignment.create({
+      const created = await tx.groomAssignment.create({
         data: {
           foalId,
           groomId,
@@ -145,6 +145,10 @@ export async function assignGroomToFoal(foalId, groomId, userId, options = {}) {
           },
         },
       });
+      // Equoria-40uae: the horse's familiarity with this groom, kept across
+      // assignments (a returning groom resumes it).
+      await openStaffFamiliarityTx(tx, { kind: 'groom', horseId: foalId, staffId: groomId });
+      return created;
     }),
     { message: 'Could not assign the groom just now. Please try again.' },
   );

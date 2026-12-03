@@ -8,6 +8,8 @@
  *  - Bond starts at 0 and each groom adds +5, up to 100 (2026-10-26, q87).
  *  - A foal's groom does one activity a day, which the player picks from the
  *    activities its day band offers (2026-10-14, q67, q70).
+ *  - Each press also adds the day's horse–groom familiarity (Equoria-40uae, owner
+ *    ruling 2026-12-02): a separate store from the horse's bond.
  *  - No receipts (2026-10-26): a groom answers
  *    with the horse's care status, the same object the Care area always shows.
  *
@@ -25,6 +27,7 @@ import { getHorseAgeDays } from '../../../utils/horseAge.mjs';
 import { checkGroomMayWork } from '../rules/groomWorkRules.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import {
+  accrueStaffFamiliarityTx,
   detectAndRecordFoalMilestonesCore,
   getTemperamentGroomSynergy,
 } from '../../horses/index.mjs';
@@ -338,6 +341,15 @@ export async function groomHorse({ horseId, activity, now = new Date() }) {
         where: pairKey,
         create: { groomId, horseId, synergyScore, sessionsTogether: 1, lastAssignedAt: now },
         update: { synergyScore, sessionsTogether: { increment: 1 }, lastAssignedAt: now },
+      });
+      // Equoria-40uae: the day's familiarity between this horse and this groom (the
+      // pair's own store, never Horse.bondScore above). Once per Eastern game day;
+      // the press is already once a day, and the accrual guards itself as well.
+      await accrueStaffFamiliarityTx(tx, {
+        kind: 'groom',
+        horseId,
+        staffId: assignment.groom.id,
+        now,
       });
     }),
   );

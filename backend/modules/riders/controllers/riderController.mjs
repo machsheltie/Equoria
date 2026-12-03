@@ -11,7 +11,7 @@ import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
 import { publicStaffRow } from '../../../utils/staffPublicView.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 // Equoria-6p398.14 follow-up: a retired horse (21+, not in foal) is given no new rider.
-import { assertHorseTakesNewStaffTx } from '../../horses/index.mjs';
+import { assertHorseTakesNewStaffTx, openStaffFamiliarityTx } from '../../horses/index.mjs';
 import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
 import { minActiveAgeYears } from '../../../constants/horseAgePolicy.mjs';
 import { maxHorsesPerRider } from '../config/riderConfig.mjs';
@@ -254,9 +254,13 @@ export async function assignRider(req, res) {
           data: { isActive: false },
         });
 
-        return tx.riderAssignment.create({
+        const created = await tx.riderAssignment.create({
           data: { riderId, horseId, userId, notes, isActive: true },
         });
+        // Equoria-40uae: the horse's familiarity with this rider, kept across
+        // assignments (a returning rider resumes it; no start bonus again).
+        await openStaffFamiliarityTx(tx, { kind: 'rider', horseId, staffId: riderId });
+        return created;
       }),
       { message: 'Rider assignments are busy right now, please retry in a moment.' },
     );

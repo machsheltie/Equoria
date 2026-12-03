@@ -106,6 +106,9 @@ const expectedJobs = [
     lockKey: 'cronJobService:riderTrainerRetirement',
     staleAfterMs: 192 * 60 * 60 * 1000,
   },
+  // Equoria-40uae: the nightly rider/trainer familiarity accrual (00:20 Eastern, a
+  // free minute, early in the new game day), appended last (reorders nothing).
+  { jobName: 'dailyStaffFamiliarity', schedule: '20 0 * * *', staleAfterMs: 30 * 60 * 60 * 1000 },
 ];
 
 afterEach(() => {
@@ -166,6 +169,7 @@ describe('cron job registry structure (Equoria-fx4e7)', () => {
       dailyNewsPosting: 'postDailyNews',
       nightlyTraitReveal: 'revealTraitsFromCare',
       hallOfFameRounds: 'runHallOfFameRounds',
+      dailyStaffFamiliarity: 'accrueStaffFamiliarity',
     };
 
     const directHandlers = {

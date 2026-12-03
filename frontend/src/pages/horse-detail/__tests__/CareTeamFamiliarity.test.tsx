@@ -1,0 +1,207 @@
+import React from 'react';
+import { render, screen, within } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import { describe, it, expect, beforeEach } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { http, HttpResponse } from 'msw';
+import { server } from '../../../test/msw/server';
+import { MemoryRouter } from '../../../test/utils';
+import OverviewTab from '../OverviewTab';
+import type { Horse } from '../HorseDetailPageTypes';
+
+const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+/**
+ * Equoria-40uae (owner ruling 2026-12-02): under each assigned person on the
+ * Care Team, how well the horse knows them: the pair's familiarity out of 100,
+ * the days assigned together, the day's gain and how it adds up (authored
+ * labels only). Driven through the real hooks against HTTP-level MSW overrides
+ * of the real endpoints.
+ */
+
+const HORSE: Horse = {
+  id: 7,
+  name: 'TestFixture-Comet',
+  breed: 'Thoroughbred',
+  age: 5,
+  gender: 'Mare',
+  dateOfBirth: '2021-01-01T00:00:00Z',
+  healthStatus: 'Excellent',
+  stats: {} as Horse['stats'],
+  disciplineScores: {},
+  traits: [],
+  displayedHealth: 'Good',
+  feedHealth: 'Fair',
+};
+
+const trainerAssignment = {
+  id: 5,
+  trainerId: 10,
+  horseId: 7,
+  horseName: 'TestFixture-Comet',
+  trainerName: 'TestFixture-Alice Thornton',
+  trainerPersonality: 'focused',
+  trainerSessionRate: 250,
+  startDate: '2026-02-01T00:00:00Z',
+  isActive: true,
+};
+
+const riderAssignment = {
+  id: 12,
+  riderId: 30,
+  horseId: 7,
+  horseName: 'TestFixture-Comet',
+  riderName: 'TestFixture-Maya Reyes',
+  startDate: '2026-02-01T00:00:00Z',
+  isActive: true,
+};
+
+const careStatus = {
+  horseId: 7,
+  horseName: 'TestFixture-Comet',
+  bond: 10,
+  lastGroomedAt: null,
+  groomedToday: true,
+  canGroomToday: false,
+  refusal: null,
+  groom: { id: 3, name: 'TestFixture-Rosa Bell' },
+  foal: null,
+};
+
+const relationships = [
+  {
+    staffType: 'groom',
+    staff: { id: 3, name: 'TestFixture-Rosa Bell' },
+    isAssigned: true,
+    score: 12,
+    activeAssignmentDays: 6,
+    firstAssignedAt: '2026-11-01T12:00:00.000Z',
+    lastAssignedAt: '2026-11-01T12:00:00.000Z',
+    today: {
+      accrued: true,
+      gain: 3,
+      breakdown: [
+        { key: 'timeTogether', label: 'Time together', points: 2 },
+        { key: 'insecureFirstDays', label: 'Insecure', points: -1 },
+        { key: 'personalityMatch', label: 'Personalities suit each other', points: 1 },
+        { key: 'affectionate', label: 'Affectionate', points: 2 },
+        { key: 'dailyLimit', label: 'Daily limit', points: -1 },
+      ],
+    },
+  },
+  {
+    staffType: 'rider',
+    staff: { id: 30, name: 'TestFixture-Maya Reyes' },
+    isAssigned: true,
+    score: 40,
+    activeAssignmentDays: 1,
+    firstAssignedAt: '2026-11-01T12:00:00.000Z',
+    lastAssignedAt: '2026-11-01T12:00:00.000Z',
+    today: {
+      accrued: false,
+      gain: 2,
+      breakdown: [{ key: 'timeTogether', label: 'Time together', points: 2 }],
+    },
+  },
+  {
+    // A trainer the horse remembers who is not assigned now: not on the Care Team.
+    staffType: 'trainer',
+    staff: { id: 99, name: 'TestFixture-Old Trainer' },
+    isAssigned: false,
+    score: 70,
+    activeAssignmentDays: 40,
+    firstAssignedAt: '2026-10-01T12:00:00.000Z',
+    lastAssignedAt: '2026-10-01T12:00:00.000Z',
+    today: null,
+  },
+];
+
+const serve = (familiarity: () => Response) =>
+  server.use(
+    http.get(`${base}/api/v1/trainers/assignments`, () =>
+      HttpResponse.json({ success: true, data: [trainerAssignment] })
+    ),
+    http.get(`${base}/api/v1/grooms/care/:horseId`, () =>
+      HttpResponse.json({ success: true, data: careStatus })
+    ),
+    http.get(`${base}/api/v1/riders/assignments`, () =>
+      HttpResponse.json({ success: true, data: [riderAssignment] })
+    ),
+    http.get(`${base}/api/v1/horses/:id/staff-familiarity`, familiarity)
+  );
+
+const renderTab = () => {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <MemoryRouter>
+      <QueryClientProvider client={queryClient}>
+        <OverviewTab horse={HORSE} />
+      </QueryClientProvider>
+    </MemoryRouter>
+  );
+};
+
+describe('Care Team familiarity (Equoria-40uae)', () => {
+  beforeEach(() => {
+    server.use(
+      http.get(`${base}/api/v1/horses/:id/overview`, () =>
+        HttpResponse.json({
+          success: true,
+          data: { lastShod: null, lastTrainedAt: null, lastGroomed: null },
+        })
+      )
+    );
+  });
+
+  it("shows the groom's familiarity, days together and today's gain with how it adds up", async () => {
+    serve(() => HttpResponse.json({ success: true, data: { horseId: 7, relationships } }));
+    renderTab();
+
+    const note = await screen.findByTestId('care-team-groom-familiarity');
+    expect(note).toHaveTextContent('Familiarity 12 of 100 · 6 days together · +3 today');
+    expect(
+      within(screen.getByTestId('care-team-groom')).getByTestId('care-team-groom-familiarity')
+    ).toBe(note);
+
+    await userEvent.click(within(note).getByText('How today adds up'));
+    const lines = within(note)
+      .getAllByRole('listitem')
+      .map((li) => li.textContent);
+    expect(lines).toEqual([
+      'Time together +2',
+      'Insecure -1',
+      'Personalities suit each other +1',
+      'Affectionate +2',
+      'Daily limit -1',
+    ]);
+    // Never a stored code name.
+    expect(note.textContent).not.toMatch(/timeTogether|insecureFirstDays|personalityMatch/);
+  });
+
+  it("shows a rider's day still to come as overnight, and one day in the singular", async () => {
+    serve(() => HttpResponse.json({ success: true, data: { horseId: 7, relationships } }));
+    renderTab();
+    const note = await screen.findByTestId('care-team-rider-familiarity');
+    expect(note).toHaveTextContent('Familiarity 40 of 100 · 1 day together · +2 overnight');
+  });
+
+  it('shows nothing for a person with no record yet, and leaves a remembered past trainer off', async () => {
+    serve(() => HttpResponse.json({ success: true, data: { horseId: 7, relationships } }));
+    renderTab();
+    await screen.findByTestId('care-team-groom-familiarity');
+    // The assigned trainer (id 10) has no record: no note, not a made-up zero.
+    expect(screen.queryByTestId('care-team-trainer-familiarity')).not.toBeInTheDocument();
+    expect(screen.queryByText(/TestFixture-Old Trainer/)).not.toBeInTheDocument();
+  });
+
+  it('says so plainly when the familiarity read fails, and the staff lines stay', async () => {
+    serve(() => HttpResponse.json({ success: false, message: 'boom' }, { status: 500 }));
+    renderTab();
+    expect(await screen.findByTestId('care-team-groom-familiarity')).toHaveTextContent(
+      'Familiarity could not be read just now.'
+    );
+    expect(screen.getByText('TestFixture-Rosa Bell')).toBeInTheDocument();
+    expect(await screen.findByText('TestFixture-Maya Reyes')).toBeInTheDocument();
+  });
+});

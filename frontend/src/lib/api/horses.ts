@@ -92,6 +92,35 @@ export interface HorseDisciplineScore {
   level: number;
 }
 
+/**
+ * One line of a familiarity day's breakdown (Equoria-40uae): an authored label
+ * ('Time together', 'Affectionate') and the points it adds or takes away.
+ * `key` is for the code only; players read `label`.
+ */
+export interface StaffFamiliarityLine {
+  key: string;
+  label: string;
+  points: number;
+}
+
+/**
+ * How well the horse knows one groom, rider or trainer (GET
+ * /api/v1/horses/:id/staff-familiarity, Equoria-40uae). `today` is the day's gain
+ * once it happened (`accrued: true`), the gain still to come while the person is
+ * assigned (`accrued: false`: a groom's comes with today's grooming, a rider's or
+ * trainer's overnight), or null for someone no longer assigned.
+ */
+export interface StaffFamiliarity {
+  staffType: 'groom' | 'rider' | 'trainer';
+  staff: { id: number; name: string | null };
+  isAssigned: boolean;
+  score: number;
+  activeAssignmentDays: number;
+  firstAssignedAt: string;
+  lastAssignedAt: string;
+  today: { accrued: boolean; gain: number; breakdown: StaffFamiliarityLine[] } | null;
+}
+
 /** POST /api/v1/horses/:id/allocate-stat answer. */
 export interface AllocateStatResult {
   statName: string;
@@ -164,6 +193,10 @@ export const horsesApi = {
   getDisciplineScores: (horseId: number) =>
     apiClient.get<{ disciplines: HorseDisciplineScore[] }>(
       `/api/v1/horses/${horseId}/discipline-scores`
+    ),
+  getStaffFamiliarity: (horseId: number) =>
+    apiClient.get<{ horseId: number; relationships: StaffFamiliarity[] }>(
+      `/api/v1/horses/${horseId}/staff-familiarity`
     ),
   /** Spend one earned stat allocation on `statName` (every 1,000 Horse Points earns one). */
   allocateStat: (horseId: number, statName: string) =>

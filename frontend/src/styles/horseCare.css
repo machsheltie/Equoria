@@ -100,6 +100,33 @@
   text-shadow: var(--glow-text-ready);
 }
 
+/* ── Familiarity under a Care Team person (Equoria-40uae) ───────────── */
+
+.horse-status__familiarity {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.horse-status__familiarity-why {
+  margin-top: var(--space-1);
+}
+
+.horse-status__familiarity-why summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.horse-status__familiarity-why ul {
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
 /* ── Groom Horse in Quick Actions (Equoria-7dje4) ───────────────────── */
 
 .groom-action {

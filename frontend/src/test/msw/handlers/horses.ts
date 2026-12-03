@@ -146,4 +146,11 @@ export const horseHandlers = [
     }
     return undefined;
   }),
+  // Equoria-40uae: the horse's familiarity with its staff. Default: nobody yet.
+  http.get(`${base}/api/v1/horses/:id/staff-familiarity`, ({ params }) =>
+    HttpResponse.json({
+      success: true,
+      data: { horseId: Number(params.id), relationships: [] },
+    })
+  ),
 ];

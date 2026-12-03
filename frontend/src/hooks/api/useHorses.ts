@@ -1,6 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError, HorseListItemDto, HorseSummary, horsesApi } from '@/lib/api-client';
-import type { HorseDisciplineScore, HorseOffspring, HorsePedigreeEntry } from '@/lib/api/horses';
+import type {
+  HorseDisciplineScore,
+  HorseOffspring,
+  HorsePedigreeEntry,
+  StaffFamiliarity,
+} from '@/lib/api/horses';
 
 const horseKeys = {
   all: ['horses'] as const,
@@ -8,7 +13,21 @@ const horseKeys = {
   offspring: (horseId: number) => ['horses', horseId, 'offspring'] as const,
   pedigree: (horseId: number) => ['horses', horseId, 'pedigree'] as const,
   disciplineScores: (horseId: number) => ['horses', horseId, 'discipline-scores'] as const,
+  staffFamiliarity: (horseId: number) => ['horses', horseId, 'staff-familiarity'] as const,
 };
+
+/**
+ * How well the horse knows each groom, rider and trainer it has been assigned
+ * (Equoria-40uae). Under the ['horses', id] prefix, so grooming the horse (which
+ * refreshes the horse) refreshes this too.
+ */
+export const useHorseStaffFamiliarity = (horseId: number) =>
+  useQuery<StaffFamiliarity[], ApiError>({
+    queryKey: horseKeys.staffFamiliarity(horseId),
+    queryFn: async () => (await horsesApi.getStaffFamiliarity(horseId)).relationships,
+    enabled: Number.isFinite(horseId) && horseId > 0,
+    staleTime: 30 * 1000,
+  });
 
 /**
  * The horse's Discipline Scores (Equoria-a0fim): every discipline's score and

@@ -1,0 +1,221 @@
+/**
+ * Horse–staff familiarity rules (Equoria-40uae, owner ruling 2026-12-02). Pure:
+ * no database. Persistence and the paths that call these are in
+ * staffFamiliarityService.mjs.
+ *
+ * A horse remembers each groom, rider and trainer it has been assigned. The
+ * pair's familiarity (0..100) is separate from the horse's global bondScore.
+ *
+ * Daily gain while the person is actively assigned, in the owner's order:
+ *   1. base +2;
+ *   2. Insecure, during the pair's first seven active assignment days: base +1;
+ *   3. staff compatibility: positive +1, neutral 0, negative -1;
+ *   4. Affectionate +2;
+ *   5. Adaptable cancels one point of an incompatible staff penalty (never a bonus);
+ *   6. Resilient cancels personality penalties from Strict grooms and Competitive
+ *      riders/trainers;
+ *   7. Aloof forces every staff-personality modifier to 0 (base and Affectionate stay);
+ *   8. the day's gain is clamped to 0..5 (the score itself to 0..100 by the service).
+ *
+ * Compatibility sources (no copies of either matrix):
+ *   - groom: the sign of temperamentGroomSynergy (temperamentService.mjs);
+ *   - trainer: the sign of trainerCompatibility (constants/trainerCompatibility.mjs,
+ *     the matrix the trainers module re-exports). Familiarity only: ordinary
+ *     training stays a flat +5 and nothing here touches it;
+ *   - rider: no general table. Only the explicit trait rule: an active Fearful or
+ *     Insecure horse finds Daring and Competitive riders incompatible.
+ *
+ * Starting score of a genuinely new pair: 0; 5 with People Trusting; 10 for a new
+ * rider with Adaptable when any prior rider pair of the horse reached 80. The larger
+ * applies, never the sum. A returning pair keeps its row and gets no start again.
+ *
+ * Only ACTIVE traits act: revealed (positive / negative) and not dormant. A hidden or
+ * dormant trait is inert, so a breakdown never names a hidden trait.
+ */
+
+import { asFlagArray, asFlagObject } from '../../../utils/jsonbArrayGuard.mjs';
+import { playerTraitLabel } from '../../../utils/epigeneticTraits.mjs';
+import { trainerCompatibility } from '../../../constants/trainerCompatibility.mjs';
+import { getTemperamentGroomSynergy } from './temperamentService.mjs';
+
+/** The owner's numbers. */
+export const familiarityRules = Object.freeze({
+  scoreMin: 0,
+  scoreMax: 100,
+  dailyGainMin: 0,
+  dailyGainMax: 5,
+  baseGain: 2,
+  insecureEarlyBaseGain: 1,
+  insecureEarlyDays: 7,
+  affectionateBonus: 2,
+  peopleTrustingStart: 5,
+  adaptableRiderStart: 10,
+  adaptablePriorRiderScore: 80,
+});
+
+/** The three kinds of staff a horse can be familiar with. */
+export const staffFamiliarityKinds = Object.freeze(['groom', 'rider', 'trainer']);
+
+/** Staff personalities each kind's Resilient rule names. */
+const resilientCancels = Object.freeze({
+  groom: 'strict',
+  rider: 'competitive',
+  trainer: 'competitive',
+});
+
+/** Rider personalities a Fearful or Insecure horse finds incompatible. */
+const unsettlingRiders = Object.freeze(new Set(['daring', 'competitive']));
+
+const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+
+/**
+ * The horse's active traits: revealed (positive / negative), minus anything hidden
+ * or dormant.
+ * @param {unknown} modifiers - Horse.epigeneticModifiers
+ * @returns {Set<string>}
+ */
+export function activeTraitSet(modifiers) {
+  const source = asFlagObject(modifiers);
+  const inactive = new Set([...asFlagArray(source.hidden), ...asFlagArray(source.dormant)]);
+  return new Set(
+    [...asFlagArray(source.positive), ...asFlagArray(source.negative)].filter(
+      trait => !inactive.has(trait),
+    ),
+  );
+}
+
+const lower = value => (typeof value === 'string' ? value.trim().toLowerCase() : '');
+
+function trainerSign(personality, temperament) {
+  if (!own(trainerCompatibility, personality)) {
+    return 0;
+  }
+  const row = trainerCompatibility[personality];
+  return own(row, temperament) ? Math.sign(row[temperament]) : 0;
+}
+
+/**
+ * The staff-personality compatibility of a pair: 1, 0 or -1.
+ * @param {{kind:string, staffPersonality:string|null, horseTemperament:string|null,
+ *          activeTraits:Set<string>}} input
+ * @returns {-1|0|1}
+ */
+export function staffPersonalityCompatibility({
+  kind,
+  staffPersonality,
+  horseTemperament,
+  activeTraits,
+}) {
+  const personality = lower(staffPersonality);
+  const temperament = typeof horseTemperament === 'string' ? horseTemperament.trim() : '';
+  if (kind === 'groom') {
+    return Math.sign(getTemperamentGroomSynergy(temperament || null, personality || null)) || 0;
+  }
+  if (kind === 'trainer') {
+    return trainerSign(personality, temperament) || 0;
+  }
+  if (kind === 'rider') {
+    const wary = activeTraits.has('fearful') || activeTraits.has('insecure');
+    return wary && unsettlingRiders.has(personality) ? -1 : 0;
+  }
+  return 0;
+}
+
+const line = (key, label, points) => ({ key, label, points });
+
+/**
+ * One day's familiarity gain for a pair that is actively assigned.
+ * @param {{kind:string, staffPersonality:string|null, horseTemperament:string|null,
+ *          activeTraits:Set<string>, dayNumber:number}} input
+ *   dayNumber: which active assignment day this is for the pair (1 = the first).
+ * @returns {{gain:number, breakdown:{key:string,label:string,points:number}[]}}
+ *   The breakdown's points always add up to the gain.
+ */
+export function dailyFamiliarityGain({
+  kind,
+  staffPersonality,
+  horseTemperament,
+  activeTraits,
+  dayNumber,
+}) {
+  const rules = familiarityRules;
+  const breakdown = [line('timeTogether', 'Time together', rules.baseGain)];
+
+  // 2. Insecure: still new to each other for the first seven active days.
+  if (activeTraits.has('insecure') && dayNumber <= rules.insecureEarlyDays) {
+    breakdown.push(
+      line(
+        'insecureFirstDays',
+        playerTraitLabel('insecure'),
+        rules.insecureEarlyBaseGain - rules.baseGain,
+      ),
+    );
+  }
+
+  // 3. Staff compatibility.
+  const compatibility = staffPersonalityCompatibility({
+    kind,
+    staffPersonality,
+    horseTemperament,
+    activeTraits,
+  });
+  if (compatibility > 0) {
+    breakdown.push(line('personalityMatch', 'Personalities suit each other', compatibility));
+  } else if (compatibility < 0) {
+    breakdown.push(line('personalityClash', 'Personalities clash', compatibility));
+  }
+
+  // 4. Affectionate.
+  if (activeTraits.has('affectionate')) {
+    breakdown.push(line('affectionate', playerTraitLabel('affectionate'), rules.affectionateBonus));
+  }
+
+  // 5-7 act on the personality points only.
+  let personalityPoints = compatibility;
+  if (personalityPoints < 0 && activeTraits.has('adaptable')) {
+    breakdown.push(line('adaptable', playerTraitLabel('adaptable'), 1));
+    personalityPoints += 1;
+  }
+  if (
+    personalityPoints < 0 &&
+    activeTraits.has('resilient') &&
+    lower(staffPersonality) === resilientCancels[kind]
+  ) {
+    breakdown.push(line('resilient', playerTraitLabel('resilient'), -personalityPoints));
+    personalityPoints = 0;
+  }
+  if (personalityPoints !== 0 && activeTraits.has('aloof')) {
+    breakdown.push(line('aloof', playerTraitLabel('aloof'), -personalityPoints));
+  }
+
+  // 8. Clamp the day.
+  const raw = breakdown.reduce((sum, entry) => sum + entry.points, 0);
+  const gain = Math.min(rules.dailyGainMax, Math.max(rules.dailyGainMin, raw));
+  if (gain !== raw) {
+    breakdown.push(line('dailyLimit', 'Daily limit', gain - raw));
+  }
+  return { gain, breakdown };
+}
+
+/**
+ * The score a genuinely new pair starts at.
+ * @param {{kind:string, activeTraits:Set<string>, bestPriorRiderScore?:number|null}} input
+ *   bestPriorRiderScore: the highest score among the horse's OTHER rider pairs.
+ * @returns {number}
+ */
+export function startingFamiliarityScore({ kind, activeTraits, bestPriorRiderScore = null }) {
+  const rules = familiarityRules;
+  let start = 0;
+  if (activeTraits.has('peopleTrusting')) {
+    start = Math.max(start, rules.peopleTrustingStart);
+  }
+  if (
+    kind === 'rider' &&
+    activeTraits.has('adaptable') &&
+    Number.isFinite(bestPriorRiderScore) &&
+    bestPriorRiderScore >= rules.adaptablePriorRiderScore
+  ) {
+    start = Math.max(start, rules.adaptableRiderStart);
+  }
+  return start;
+}

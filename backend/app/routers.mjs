@@ -132,6 +132,10 @@ import horseVisitRoutes from './queries/horseVisitRoutes.mjs';
 // (the show scorer's flat score and its level). Its one two-segment path has no
 // competing pattern in the routers around it.
 import horseDisciplineScoresRoutes from './queries/horseDisciplineScoresRoutes.mjs';
+// Equoria-40uae: GET /horses/:id/staff-familiarity, the owner's view of how well the
+// horse knows each groom, rider and trainer. Its one two-segment path has no
+// competing pattern in the routers around it.
+import horseStaffFamiliarityRoutes from './queries/horseStaffFamiliarityRoutes.mjs';
 // Equoria-q4uem.4 (WS4 S4): GET /users/transactions is bank's handler on the users
 // prefix; bank owns the route module (imported directly, like every route module
 // below after S4) and routers.mjs mounts it at /users ahead of userRoutes.
@@ -213,6 +217,7 @@ export function buildRouters() {
   authRouter.use('/horses', horseQueryRoutes);
   authRouter.use('/horses', horseVisitRoutes);
   authRouter.use('/horses', horseDisciplineScoresRoutes);
+  authRouter.use('/horses', horseStaffFamiliarityRoutes);
   authRouter.use('/horses', horseRoutes);
   authRouter.use('/users', bankUserTransactionsRoutes);
   authRouter.use('/users', userRoutes);

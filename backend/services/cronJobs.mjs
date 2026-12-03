@@ -21,6 +21,7 @@ import { runEmailOutbox } from '../modules/staff/index.mjs';
 import { postDailyNewsEntries } from '../modules/news/index.mjs';
 import { runNightlyTraitReveal } from '../modules/traits/index.mjs';
 import { runHallOfFameRounds } from '../modules/community/index.mjs';
+import { accrueAssignedStaffFamiliarity } from '../modules/horses/index.mjs';
 // Equoria-urqic.3.5: the run-observability concern (heartbeat liveness,
 // CronRunLog persistence, the /api/admin/cron/health surface, and the
 // stale-alert debounce) is now a dedicated collaborator that this scheduler
@@ -303,6 +304,16 @@ class CronJobService {
    */
   async runHallOfFameRounds() {
     return runHallOfFameRounds();
+  }
+
+  /**
+   * Daily horse–staff familiarity (Equoria-40uae, owner ruling 2026-12-02): every
+   * rider and trainer actively assigned to a horse gains that pair's day, once per
+   * Eastern game day. Groom pairs grow through "groom horse" instead.
+   * @returns {Promise<{ gameDay: number, rider: object, trainer: object }>}
+   */
+  async accrueStaffFamiliarity() {
+    return accrueAssignedStaffFamiliarity();
   }
 
   /**

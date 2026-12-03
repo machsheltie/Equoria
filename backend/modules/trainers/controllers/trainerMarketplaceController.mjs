@@ -27,7 +27,7 @@ import { staffHireRefusal } from '../../../errors/staffHireRefusalCodes.mjs';
 import { offerAtLevelPrice, offerLevelAndFee } from '../../../constants/staffLevels.mjs';
 import { publicStaffRow } from '../../../utils/staffPublicView.mjs';
 // Equoria-1poxi: a hire may carry a horseId; the assignment commits with the hire.
-import { assertHorseTakesNewStaffTx } from '../../horses/index.mjs';
+import { assertHorseTakesNewStaffTx, openStaffFamiliarityTx } from '../../horses/index.mjs';
 // Equoria-bvddn.19: remove the hired offer INSIDE the hire transaction via a
 // compare-and-swap on the persisted offer list, instead of a post-commit
 // read-filter-write against a pre-transaction snapshot.
@@ -374,6 +374,8 @@ export async function hireTrainerFromMarketplace(req, res) {
           assignment = await tx.trainerAssignment.create({
             data: { trainerId: trainer.id, horseId, userId, isActive: true },
           });
+          // Equoria-40uae: a hired trainer is a new person to this horse.
+          await openStaffFamiliarityTx(tx, { kind: 'trainer', horseId, staffId: trainer.id });
         }
         return { trainer, assignment };
       }),

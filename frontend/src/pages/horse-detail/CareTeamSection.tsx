@@ -17,6 +17,11 @@
  * they left Horse Details, so each date shows in one place only. The date
  * glows when the server says the horse can be trained / groomed now, with a
  * text note, never color alone.
+ *
+ * Equoria-40uae (owner ruling 2026-12-02): under each assigned person, how well
+ * the horse knows them: the pair's familiarity out of 100, the days they have
+ * spent assigned together, and the day's gain with how it adds up. Read from
+ * the horse's own familiarity read; its failure leaves the staff lines alone.
  */
 
 import React from 'react';
@@ -29,6 +34,8 @@ import { isStaffLevel } from '@/lib/staffLevels';
 import { useHorseTrainer } from '@/hooks/api/useTrainers';
 import { useCareStatus } from '@/hooks/api/useGroomCare';
 import { useRiderAssignments } from '@/hooks/api/useRiders';
+import { useHorseStaffFamiliarity } from '@/hooks/api/useHorses';
+import type { StaffFamiliarity } from '@/lib/api/horses';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { formatDate } from '@/lib/formatDate';
 import type { HorseCareStatus } from '@/lib/api/horseCareStatus';
@@ -50,6 +57,65 @@ const CareDate: React.FC<{
     {ready === true && <span className="sr-only"> (ready now)</span>}
   </span>
 );
+
+const signed = (points: number) => (points > 0 ? `+${points}` : `${points}`);
+
+/** When a day still to come arrives: with the grooming, or overnight. */
+const comingWhen = (staffType: StaffFamiliarity['staffType']) =>
+  staffType === 'groom' ? "with today's grooming" : 'overnight';
+
+/**
+ * "Familiarity 12 of 100 · 6 days together · +3 today", and how today's gain
+ * adds up. Shows nothing while loading or before the pair has a record; says so
+ * plainly when the read failed.
+ */
+const FamiliarityNote: React.FC<{
+  entry: StaffFamiliarity | null;
+  isPending: boolean;
+  isError: boolean;
+  testId: string;
+}> = ({ entry, isPending, isError, testId }) => {
+  if (isPending) {
+    return null;
+  }
+  if (isError) {
+    return (
+      <span className="horse-status__familiarity" data-testid={testId}>
+        Familiarity could not be read just now.
+      </span>
+    );
+  }
+  // No record yet (an assignment older than familiarity, before its first day):
+  // nothing to say, rather than a made-up zero.
+  if (!entry) {
+    return null;
+  }
+  const days = entry.activeAssignmentDays;
+  const today = entry.today;
+  return (
+    <span className="horse-status__familiarity" data-testid={testId}>
+      Familiarity {entry.score} of 100 · {days} {days === 1 ? 'day' : 'days'} together
+      {today && (
+        <>
+          {' · '}
+          {today.accrued
+            ? `${signed(today.gain)} today`
+            : `${signed(today.gain)} ${comingWhen(entry.staffType)}`}
+          <details className="horse-status__familiarity-why">
+            <summary>How today adds up</summary>
+            <ul>
+              {today.breakdown.map((line) => (
+                <li key={line.key}>
+                  {line.label} {signed(line.points)}
+                </li>
+              ))}
+            </ul>
+          </details>
+        </>
+      )}
+    </span>
+  );
+};
 
 /** One Care Team line: loading, then error with Try Again, then the content. */
 const StaffRow: React.FC<{
@@ -143,6 +209,22 @@ const CareTeamSection: React.FC<{
   const trainer = useHorseTrainer(horseId);
   const care = useCareStatus(horseId);
   const riderAssignments = useRiderAssignments();
+  const familiarity = useHorseStaffFamiliarity(horseId);
+  const familiarityFor = (staffType: StaffFamiliarity['staffType'], staffId: number | undefined) =>
+    (Array.isArray(familiarity.data) ? familiarity.data : []).find(
+      (entry) => entry.staffType === staffType && entry.staff.id === Number(staffId)
+    ) ?? null;
+  const familiarityNote = (
+    staffType: StaffFamiliarity['staffType'],
+    staffId: number | undefined
+  ) => (
+    <FamiliarityNote
+      entry={familiarityFor(staffType, staffId)}
+      isPending={familiarity.isPending}
+      isError={familiarity.isError}
+      testId={`care-team-${staffType}-familiarity`}
+    />
+  );
 
   const groom = care.data?.groom ?? null;
   // The same guard useHorseTrainer applies to its assignment list: a body that
@@ -165,14 +247,17 @@ const CareTeamSection: React.FC<{
           loadingText="Loading trainer…"
           onRetry={() => trainer.refetch()}
           after={
-            careDates && (
-              <CareDate
-                label="Last Trained"
-                date={careDates.lastTrainedAt}
-                ready={careDates.canTrainNow}
-                testId="last-trained"
-              />
-            )
+            <>
+              {trainer.assignment && familiarityNote('trainer', trainer.assignment.trainerId)}
+              {careDates && (
+                <CareDate
+                  label="Last Trained"
+                  date={careDates.lastTrainedAt}
+                  ready={careDates.canTrainNow}
+                  testId="last-trained"
+                />
+              )}
+            </>
           }
         >
           {trainer.assignment ? (
@@ -213,14 +298,17 @@ const CareTeamSection: React.FC<{
           loadingText="Loading groom…"
           onRetry={() => care.refetch()}
           after={
-            careDates && (
-              <CareDate
-                label="Last Groomed"
-                date={careDates.lastGroomed}
-                ready={careDates.canGroomToday}
-                testId="last-groomed"
-              />
-            )
+            <>
+              {groom && familiarityNote('groom', groom.id)}
+              {careDates && (
+                <CareDate
+                  label="Last Groomed"
+                  date={careDates.lastGroomed}
+                  ready={careDates.canGroomToday}
+                  testId="last-groomed"
+                />
+              )}
+            </>
           }
         >
           {groom ? (
@@ -245,6 +333,7 @@ const CareTeamSection: React.FC<{
           error={riderAssignments.isError ? riderAssignments.error : null}
           loadingText="Loading rider…"
           onRetry={() => riderAssignments.refetch()}
+          after={riderAssignment && familiarityNote('rider', riderAssignment.riderId)}
         >
           {riderAssignment ? (
             <span>
