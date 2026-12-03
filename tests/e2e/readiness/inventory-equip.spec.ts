@@ -21,7 +21,6 @@
  */
 
 import { test, expect } from '@playwright/test';
-// @ts-expect-error — JS module without .d.ts; import works at runtime via Node.
 import { loadE2ePrisma } from '../helpers/e2eTestStack.mjs';
 import {
   csrfRequest,
@@ -40,6 +39,8 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+  // loadE2ePrisma() refused (or never ran): nothing to clean up or disconnect.
+  if (!prisma) return;
   try {
     await prisma.horse.deleteMany({
       where: { name: { startsWith: 'InvEquip Horse' } },

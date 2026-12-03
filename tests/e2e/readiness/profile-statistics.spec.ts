@@ -24,7 +24,6 @@
  */
 
 import { test, expect } from '@playwright/test';
-// @ts-expect-error — JS module without .d.ts; import works at runtime via Node.
 import { loadE2ePrisma } from '../helpers/e2eTestStack.mjs';
 import {
   expectOk,
@@ -45,6 +44,8 @@ const horseNamePrefix = 'StatsCardTest Horse';
 const showNamePrefix = 'StatsCardTest Show';
 
 test.afterAll(async () => {
+  // loadE2ePrisma() refused (or never ran): nothing to clean up or disconnect.
+  if (!prisma) return;
   try {
     // FK order: results cascade-delete with the horse (onDelete: Cascade).
     await prisma.horse.deleteMany({

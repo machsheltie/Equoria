@@ -1,5 +1,4 @@
 import { test, expect } from '@playwright/test';
-// @ts-expect-error — JS module without .d.ts; import works at runtime via Node.
 import { loadE2ePrisma } from '../helpers/e2eTestStack.mjs';
 import {
   hireAndAssignTrainer,
@@ -25,6 +24,8 @@ test.beforeAll(async () => {
 // suites (the leaderboard boards rank 1st-place results globally). Wipe by Atlas/Readiness name prefix — this also catches
 // leftovers from prior failed runs.
 test.afterAll(async () => {
+  // loadE2ePrisma() refused (or never ran): nothing to clean up or disconnect.
+  if (!prisma) return;
   try {
     await prisma.competitionResult.deleteMany({
       where: { showName: { startsWith: 'Readiness Show' } },

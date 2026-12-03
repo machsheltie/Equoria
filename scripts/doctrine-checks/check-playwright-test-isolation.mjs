@@ -13,9 +13,14 @@
  *       frontend/) has `reuseExistingServer: false`, the literal `false`. An
  *       expression such as `!process.env.CI` fails; so does a missing property,
  *       a spread inside an entry, or a webServer that is not an inline literal.
- *   (b) the local E2E backend port is not 3001: the configs build their server
- *       url and command from resolveE2eBackendPort() (no 3001 literal inside
- *       webServer), and that function answers 3101 on a laptop, 3001 in CI.
+ *   (b) the local E2E backend port is not 3001. The check does not read the
+ *       port from the source text: it EVALUATES each config (transpiled with
+ *       the TypeScript compiler, @playwright/test and dotenv stubbed, run in a
+ *       child process with CI and EQUORIA_BACKEND_PORT unset, as on a laptop)
+ *       and asserts the resolved values: the backend entry's url port, its
+ *       command's PORT=, its env.PORT and process.env.EQUORIA_BACKEND_PORT must
+ *       all be the laptop port (3101), never 3001 (dev backend) or 3000 (dev
+ *       frontend). However the port is spelled, a hard-coded 3001 fails.
  *   (c) the test-database refusals stay wired:
  *       - each config calls assertE2eTestDatabase(process.env) at the top
  *         level, before `defineConfig` (the runner and every worker evaluate it);
@@ -32,6 +37,7 @@
  *
  * Test hook: pass a repo root as argv[2] to check another tree.
  */
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -99,6 +105,138 @@ function listFiles(dir, extensions) {
     }
   }
   return out;
+}
+
+const devPorts = new Set(['3001', '3000']);
+
+/**
+ * Evaluate a Playwright config as a laptop would (CI unset) and return the
+ * resolved object plus the resolved process.env.EQUORIA_BACKEND_PORT.
+ * @playwright/test and dotenv are stubbed (the check must not need browsers or
+ * a .env file); every relative import is rewritten to the real file, so
+ * e2eTestStack.mjs, the backend guard and the secret policy run for real.
+ */
+function evaluateConfig(file) {
+  const source = readFileSync(file, 'utf8');
+  const out = ts.transpileModule(source, {
+    fileName: file,
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const dir = mkdtempSync(path.join(tmpdir(), 'equoria-pw-config-'));
+  try {
+    const stub = path.join(dir, 'stubs.mjs');
+    writeFileSync(
+      stub,
+      `export const defineConfig = (c) => c;
+export const devices = new Proxy({}, { get: () => ({}) });
+export default { config: () => ({ parsed: {} }) };\n`
+    );
+    const stubUrl = pathToFileURL(stub).href;
+    const fileUrl = pathToFileURL(file).href;
+    const rewritten = out
+      .replace(/(from\s+|import\s*\()\s*(['"])(\.{1,2}\/[^'"]+)\2/g, (_m, pre, q, rel) => {
+        const url = pathToFileURL(path.resolve(path.dirname(file), rel)).href;
+        return `${pre}${q}${url}${q}`;
+      })
+      .replace(
+        /(from\s+)(['"])(@playwright\/test|dotenv)\2/g,
+        (_m, pre, q) => `${pre}${q}${stubUrl}${q}`
+      )
+      .replaceAll('import.meta.url', JSON.stringify(fileUrl));
+    const configFile = path.join(dir, 'config.mjs');
+    writeFileSync(configFile, rewritten);
+    const runner = path.join(dir, 'run.mjs');
+    writeFileSync(
+      runner,
+      `const mod = await import(${JSON.stringify(pathToFileURL(configFile).href)});
+process.stdout.write('\\n@@RESULT@@' + JSON.stringify({ config: mod.default, backendPort: process.env.EQUORIA_BACKEND_PORT }));\n`
+    );
+    const env = {
+      ...process.env,
+      DATABASE_URL: 'postgresql://postgres:pw@localhost:5432/equoria_test',
+    };
+    delete env.CI;
+    delete env.EQUORIA_BACKEND_PORT;
+    delete env.PORT;
+    const run = spawnSync(process.execPath, [runner], {
+      env,
+      encoding: 'utf8',
+      cwd: path.dirname(file),
+    });
+    const marker = '@@RESULT@@';
+    const at = (run.stdout || '').lastIndexOf(marker);
+    if (run.status !== 0 || at < 0) {
+      return {
+        error: `${(run.stderr || '').trim().split('\n').slice(-4).join(' | ') || `exit ${run.status}`}`,
+      };
+    }
+    return JSON.parse(run.stdout.slice(at + marker.length));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** (b): the resolved backend port of a config, evaluated as on a laptop. */
+function checkResolvedPorts(label, file, expectedPort, failures) {
+  const result = evaluateConfig(file);
+  if (result.error) {
+    failures.push(
+      `${label}: could not evaluate the config to read its resolved port: ${result.error}`
+    );
+    return;
+  }
+  const { config, backendPort } = result;
+  if (!backendPort || devPorts.has(String(backendPort)) || String(backendPort) !== expectedPort) {
+    failures.push(
+      `${label}: with CI unset, process.env.EQUORIA_BACKEND_PORT resolves to '${backendPort}'; expected ${expectedPort} (never 3001, the dev backend, or 3000, the dev frontend)`
+    );
+  }
+  const servers = [].concat(config?.webServer ?? []);
+  const backends = servers.filter((s) => /backend[\\/]server\.mjs/.test(String(s.command)));
+  if (backends.length !== 1) {
+    failures.push(
+      `${label}: expected exactly one webServer running backend/server.mjs, found ${backends.length}`
+    );
+  }
+  servers.forEach((server, index) => {
+    const where = `${label}: webServer[${index}]`;
+    const isBackend = backends.includes(server);
+    let urlPort = '';
+    try {
+      urlPort = new URL(server.url).port;
+    } catch {
+      failures.push(`${where} has an unusable url '${server.url}'`);
+    }
+    const resolved = [];
+    if (isBackend) {
+      resolved.push(['url port', urlPort]);
+      const fromCommand = [...String(server.command).matchAll(/\bPORT=(\S+?)["'\s&]/g)].map(
+        (m) => m[1]
+      );
+      for (const value of fromCommand) resolved.push(['command PORT=', value]);
+      if (server.env && server.env.PORT !== undefined)
+        resolved.push(['env.PORT', String(server.env.PORT)]);
+      if (!fromCommand.length && !(server.env && server.env.PORT !== undefined)) {
+        failures.push(
+          `${where} (backend) sets no PORT in its command or env, so its port is not pinned`
+        );
+      }
+      for (const [what, value] of resolved) {
+        if (devPorts.has(value) || value !== expectedPort) {
+          failures.push(
+            `${where} (backend) resolves its ${what} to '${value}' with CI unset; expected ${expectedPort}. 3001 is the dev backend on the game database and 3000 the dev frontend (Equoria-8w3ax.2).`
+          );
+        }
+      }
+    } else if (server.env && String(server.env.PORT) === '3001') {
+      failures.push(`${where} sets env.PORT to 3001, the dev backend's port`);
+    }
+    if (server.reuseExistingServer !== false) {
+      failures.push(
+        `${where} resolves reuseExistingServer to ${JSON.stringify(server.reuseExistingServer)}; it must be false`
+      );
+    }
+  });
 }
 
 /** (a) and (b) and the config-load half of (c), for one Playwright config. */
@@ -172,27 +310,7 @@ function checkPlaywrightConfig(label, file, failures) {
     failures.push(`${label}: 'reuseExistingServer' outside a webServer entry: ${prop.getText(sf)}`);
   }
 
-  // (b) no 3001 literal inside webServer; the port comes from resolveE2eBackendPort.
-  const literal3001 = nodes(
-    webServerProps[0],
-    (n) =>
-      (ts.isStringLiteralLike(n) ||
-        ts.isTemplateHead(n) ||
-        ts.isTemplateMiddle(n) ||
-        ts.isTemplateTail(n)) &&
-      /\b3001\b/.test(n.text)
-  );
-  for (const node of literal3001) {
-    failures.push(
-      `${label}: webServer contains the literal port 3001 (${node.getText(sf)}). That is the dev backend's port; use backendPort from resolveE2eBackendPort() (3101 locally, 3001 in CI).`
-    );
-  }
   const calls = nodes(sf, ts.isCallExpression);
-  if (!calls.some((c) => calleeName(c) === 'resolveE2eBackendPort')) {
-    failures.push(
-      `${label}: does not call resolveE2eBackendPort(), so its backend port is not the local-safe one`
-    );
-  }
 
   // (c) assertE2eTestDatabase(process.env) at the top level, before defineConfig.
   const defineConfigCall = calls.find((c) => calleeName(c) === 'defineConfig');
@@ -217,6 +335,21 @@ function checkPlaywrightConfig(label, file, failures) {
       `${label}: assertE2eTestDatabase(process.env) comes after defineConfig(); it must run before`
     );
   }
+}
+
+/** The laptop port resolveE2eBackendPort({}) answers; the configs must resolve to it. */
+async function expectedLocalPort(root, failures) {
+  const file = path.join(root, 'tests/e2e/helpers/e2eTestStack.mjs');
+  if (!existsSync(file)) return null;
+  const mod = await import(pathToFileURL(file).href);
+  const port = String(mod.resolveE2eBackendPort({}));
+  if (port === '3001' || port === '3000') {
+    failures.push(
+      `e2eTestStack.mjs: resolveE2eBackendPort() answers ${port} on a laptop; it must not collide with the dev servers`
+    );
+    return null;
+  }
+  return port;
 }
 
 /** loadE2ePrisma asserts the database before it imports the Prisma client. */
@@ -270,8 +403,15 @@ async function checkLoader(root, failures) {
   try {
     await mod.loadE2ePrisma();
     failures.push('e2eTestStack.mjs: loadE2ePrisma() accepted a non-local, non-test DATABASE_URL');
-  } catch {
-    // refused, as required
+  } catch (error) {
+    // Only the guard's own refusal counts. In CI packages/database is not
+    // installed, so a dead-coded guard would still fail the import there: an
+    // unrelated error must not pass for a refusal.
+    if (!/^\[test-db-guard\] Refusing to run tests/.test(String(error?.message))) {
+      failures.push(
+        `e2eTestStack.mjs: loadE2ePrisma() failed for a reason other than the test-database guard (${String(error?.message).split('\n')[0]}); the guard must refuse before the Prisma client is imported`
+      );
+    }
   } finally {
     if (saved === undefined) delete process.env.DATABASE_URL;
     else process.env.DATABASE_URL = saved;
@@ -389,6 +529,17 @@ export async function checkPlaywrightTestIsolation(root = defaultRoot) {
   }
   for (const file of configs) {
     checkPlaywrightConfig(path.relative(root, file).replaceAll('\\', '/'), file, failures);
+  }
+  const expectedPort = await expectedLocalPort(root, failures);
+  if (expectedPort) {
+    for (const file of configs) {
+      checkResolvedPorts(
+        path.relative(root, file).replaceAll('\\', '/'),
+        file,
+        expectedPort,
+        failures
+      );
+    }
   }
   await checkLoader(root, failures);
   await checkBackendConfig(root, failures);
