@@ -62,7 +62,8 @@ async function canTrain(horseId, discipline) {
     // Caching eligibility results is unsafe: negative results ("cooldown active")
     // become stale as the cooldown expires, and the test infrastructure
     // manipulates trainingLog timestamps directly, bypassing cache invalidation.
-    return computeCanTrain(parsedHorseId, canonical);
+    // `await` so a rejection lands in the catch below and is wrapped (Equoria-5pjex).
+    return await computeCanTrain(parsedHorseId, canonical);
   } catch (error) {
     logger.error(
       `[trainingController.canTrain] Error checking training eligibility: ${error.message}`,
