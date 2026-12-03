@@ -63,17 +63,36 @@ async function filerStillStaff(tx, filedById) {
   return Boolean(row) && hasCapability(row.role, 'ticket.file');
 }
 
+const resolverRoles = [...rolesWithCapability('ticket.resolve')];
+
 /**
- * Everyone who resolves tickets: admins and the owner (Equoria-4tleh). Their
- * bells and emails point at these rows, and each insert would take this same
- * FOR KEY SHARE lock on its own; taking it here, in id order, means an account
- * deleted while the write runs is waited for and then left out, instead of
- * failing the whole ticket on the foreign key (Equoria-eo4hx).
+ * Lock the accounts a filing or a filer's reply touches, before its first
+ * write: the given ids (the writer, and the player a ticket names) and
+ * everyone who resolves tickets, the admins and the owner (Equoria-4tleh),
+ * whose bells and emails it then creates.
+ *
+ * FOR SHARE conflicts with every role change and every delete (Equoria-eo4hx).
+ * One already in flight is waited for and the row read again: a resolver no
+ * longer staff, or an account gone, is left out, instead of a staff-only bell
+ * for a demoted player (STAFF-CR-11) or a foreign-key failure. One that starts
+ * later waits for this write to commit, so a demotion's cleanup sees the bell.
+ * (FOR KEY SHARE, used before, let a role-only update pass.)
+ *
+ * One pass in ascending id order, compared code unit by code unit (COLLATE
+ * "C", the order of lockUserRowsTx and the time-back), so this never holds one
+ * account while waiting for an earlier one; the bells, emails, ticket and log
+ * rows inserted afterwards only re-take weaker locks on rows already held.
  */
-const lockedTicketResolvers = tx => tx.$queryRaw`
-  SELECT id, email, "emailVerified" FROM "User"
-  WHERE role = ANY(${[...rolesWithCapability('ticket.resolve')]})
-  ORDER BY id FOR KEY SHARE`;
+async function lockTicketAccounts(tx, ids) {
+  const rows = await tx.$queryRaw`
+    SELECT id, role, email, "emailVerified" FROM "User"
+    WHERE id = ANY(${ids}) OR role = ANY(${resolverRoles})
+    ORDER BY id COLLATE "C" FOR SHARE`;
+  return {
+    byId: id => rows.find(row => row.id === id) ?? null,
+    resolvers: rows.filter(row => resolverRoles.includes(row.role)),
+  };
+}
 
 /** Tickets a moderator did not file read as missing, not forbidden. */
 const visibleWhere = (staff, id) => (seesAll(staff) ? { id } : { id, ...ownedBy(staff) });
@@ -96,12 +115,9 @@ const noTarget = { error: 'noTarget' };
  * exactly as stored (the same findUnique rule the staff roles lookup uses).
  * Unknown name and unknown ID give the same refusal.
  *
- * Players only (owner ruling 2026-10-13, STAFF-CR-02): the filer, another
- * moderator and the admin are refused by the shared actionable-target rule,
- * whichever way they were named. The role is read under a row lock, so a
- * promotion either commits first and is seen, or waits for this filing.
+ * Returns the player's id, unchecked; playerRefusal judges the locked row.
  */
-async function resolvePlayer(tx, staff, { targetId, targetUsername }) {
+async function findPlayer(tx, { targetId, targetUsername }) {
   const [byId, byName] = await Promise.all([
     targetId ? tx.user.findUnique({ where: { id: targetId }, select: { id: true } }) : null,
     targetUsername
@@ -114,8 +130,17 @@ async function resolvePlayer(tx, staff, { targetId, targetUsername }) {
   if (byId && byName && byId.id !== byName.id) {
     return nameIdDisagree;
   }
-  const id = (byId ?? byName).id;
-  const [locked] = await tx.$queryRaw`SELECT id, role FROM "User" WHERE id = ${id} FOR UPDATE`;
+  return { id: (byId ?? byName).id };
+}
+
+/**
+ * Players only (owner ruling 2026-10-13, STAFF-CR-02): the filer, another
+ * moderator and the admin are refused by the shared actionable-target rule,
+ * whichever way they were named. `locked` is the row lockTicketAccounts read
+ * under its share lock, so a promotion either committed first and is seen, or
+ * waits for this filing. Returns a refusal, or null.
+ */
+function playerRefusal(staff, locked) {
   if (!locked) {
     return noPlayer;
   }
@@ -127,7 +152,7 @@ async function resolvePlayer(tx, staff, { targetId, targetUsername }) {
     }
     throw error;
   }
-  return { id: locked.id };
+  return null;
 }
 
 /**
@@ -177,14 +202,19 @@ async function withTargetUsernames(tickets) {
 export async function fileTicket(staff, { targetType, targetId, targetUsername, category, note }) {
   const notes = [];
   const outcome = await prisma.$transaction(async tx => {
-    const target =
-      targetType === 'user'
-        ? await resolvePlayer(tx, staff, { targetId, targetUsername })
-        : await resolveTarget(tx, targetType, targetId);
+    const isPlayer = targetType === 'user';
+    const target = isPlayer
+      ? await findPlayer(tx, { targetId, targetUsername })
+      : await resolveTarget(tx, targetType, targetId);
     if (target.error) {
       return target;
     }
     const resolvedId = target.id;
+    const accounts = await lockTicketAccounts(tx, isPlayer ? [staff.id, resolvedId] : [staff.id]);
+    const refused = isPlayer ? playerRefusal(staff, accounts.byId(resolvedId)) : null;
+    if (refused) {
+      return refused;
+    }
     const filerRow = await tx.user.findUnique({
       where: { id: staff.id },
       select: { username: true },
@@ -192,7 +222,7 @@ export async function fileTicket(staff, { targetType, targetId, targetUsername, 
     const created = await tx.staffTicket.create({
       data: { filedById: staff.id, targetType, targetId: resolvedId, category, note },
     });
-    const adminRows = await lockedTicketResolvers(tx);
+    const adminRows = accounts.resolvers;
     const details = {
       ticketId: created.id,
       category,
@@ -283,6 +313,12 @@ export async function addReply(staff, id, body) {
     if (!ticket) {
       return notFound();
     }
+    // The filer's own reply tells the admins; their rows are locked before
+    // any write (lockTicketAccounts). Anyone else's reply tells the filer,
+    // only while the filer is still a moderator (STAFF-CR-11). An erased
+    // filer (filedById null) has no one to tell.
+    const filersOwnReply = ticket.filedById !== null && staff.id === ticket.filedById;
+    const resolvers = filersOwnReply ? (await lockTicketAccounts(tx, [staff.id])).resolvers : [];
     const reply = await tx.staffTicketReply.create({
       data: { ticketId: id, authorId: staff.id, body },
     });
@@ -297,12 +333,9 @@ export async function addReply(staff, id, body) {
       before: null,
       after: null,
     });
-    // The filer's own reply tells the admins; anyone else's tells the filer,
-    // only while the filer is still a moderator (STAFF-CR-11). An erased
-    // filer (filedById null) has no one to tell.
     let recipients = [];
-    if (ticket.filedById !== null && staff.id === ticket.filedById) {
-      recipients = (await lockedTicketResolvers(tx)).map(row => row.id);
+    if (filersOwnReply) {
+      recipients = resolvers.map(row => row.id);
     } else if (await filerStillStaff(tx, ticket.filedById)) {
       recipients = [ticket.filedById];
     }

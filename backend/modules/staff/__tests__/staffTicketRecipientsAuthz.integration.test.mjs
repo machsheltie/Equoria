@@ -13,6 +13,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUnreadNotificationsTx } from '../../../utils/notificationService.mjs';
 import {
   staffApi,
   checkIn,
@@ -181,6 +182,82 @@ describe('An admin account removed while the admins are being told', () => {
     const told = await prisma.notification.findMany({ where: { userId: admin.id, type: 'staffTicketUpdate' } });
     expect(told.filter(n => n.payload.ticketId === ticket.id)).toHaveLength(1);
     expect(await prisma.notification.count({ where: { userId: leaving.id } })).toBe(0);
+  });
+});
+
+// Equoria-eo4hx (Codex desk-round-1203b): an admin whose staff role is removed
+// while a filing or a filer's reply is telling the admins must not keep a
+// staff-only bell (STAFF-CR-11), whichever of the two commits first. The role
+// removal is a role-only update plus the demotion's own cleanup of unread
+// staff bells (deleteUnreadNotificationsTx). The office refuses to demote an
+// admin, so it is written here directly; the lock it takes is the same.
+describe('An admin whose staff role is removed while the admins are being told', () => {
+  const removeStaffRole = async (tx, user) => {
+    await tx.user.update({ where: { id: user.id }, data: { role: 'user' } });
+    await deleteUnreadNotificationsTx(tx, user.id, staffBellTypes);
+  };
+
+  const prepareFiling = async () => {
+    const mod = await makeUser('moderator');
+    const modDevice = await checkIn(mod);
+    const subject = await makePost(await makeUser('user'));
+    return preparePost(
+      TICKETS,
+      mod,
+      { targetType: 'post', targetId: String(subject.id), category: 'Needs the admin', note: `n ${uid()}` },
+      modDevice,
+    );
+  };
+
+  it('a filing that waited for the role change leaves them out', async () => {
+    const leaving = await makeUser('admin');
+    const send = await prepareFiling();
+
+    // The role change holds its row lock, uncommitted, while the filing runs.
+    const [res] = await raceUnderLock(tx => removeStaffRole(tx, leaving), [send]);
+
+    expect(res.status).toBe(201);
+    expect((await prisma.user.findUnique({ where: { id: leaving.id } })).role).toBe('user');
+    expect(await staffBells(leaving.id)).toEqual([]);
+    expect(await prisma.emailOutbox.count({ where: { recipientId: leaving.id } })).toBe(0);
+    const told = await prisma.notification.findMany({ where: { userId: admin.id, type: 'staffTicket' } });
+    expect(told.filter(n => n.payload.ticketId === res.body.ticket.id)).toHaveLength(1);
+  });
+
+  it("a filer's reply that waited for the role change leaves them out", async () => {
+    const leaving = await makeUser('admin');
+    const { mod, ticket } = await filedTicket();
+    const modDevice = await checkIn(mod);
+    const send = await preparePost(`${TICKETS}/${ticket.id}/replies`, mod, { body: 'More.' }, modDevice);
+
+    const [res] = await raceUnderLock(tx => removeStaffRole(tx, leaving), [send]);
+
+    expect(res.status).toBe(201);
+    expect(await staffBells(leaving.id)).toEqual([]);
+    const told = await prisma.notification.findMany({ where: { userId: admin.id, type: 'staffTicketUpdate' } });
+    expect(told.filter(n => n.payload.ticketId === ticket.id)).toHaveLength(1);
+  });
+
+  it('a role change that starts while a filing holds the admins waits for it, then clears the bell', async () => {
+    const leaving = await makeUser('admin');
+    // Sorts after every other admin, code unit by code unit, so the filing
+    // holds `leaving` (and the rest) while it waits for this one.
+    const last = await makeUser('admin', { id: `zzzz-eo4hx-${uid()}${uid()}` });
+    const send = await prepareFiling();
+    const sendRoleChange = () => prisma.$transaction(tx => removeStaffRole(tx, leaving));
+
+    // The holder keeps the last admin's row; the filing queues on it. The role
+    // change then starts: it must queue behind the filing, not commit past it.
+    const [res] = await raceUnderLock(
+      tx => tx.$queryRaw`SELECT id FROM "User" WHERE id = ${last.id} FOR UPDATE`,
+      [send, sendRoleChange],
+    );
+
+    expect(res.status).toBe(201);
+    expect((await prisma.user.findUnique({ where: { id: leaving.id } })).role).toBe('user');
+    expect(await staffBells(leaving.id)).toEqual([]);
+    const told = await prisma.notification.findMany({ where: { userId: last.id, type: 'staffTicket' } });
+    expect(told.filter(n => n.payload.ticketId === res.body.ticket.id)).toHaveLength(1);
   });
 });
 
