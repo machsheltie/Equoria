@@ -339,12 +339,59 @@ describe('TrainingSessionModal — expected score from the server gain (Equoria-
     expect(screen.getByTestId('expected-score-display')).not.toHaveTextContent(/\d/);
   });
 
-  it('shows Pending when the server has no gain for the discipline (null)', async () => {
+  // Equoria-i6lbj fix round 1: this test used to expect "Pending" for an answered
+  // status with no gain, which claims it is still loading. The server did answer,
+  // so the value is unknown: the honest marker is an em dash ("Pending" is loading
+  // only), and "Score null" never reaches the player.
+  it('shows an em dash, not Pending, when the server answered with no gain (null)', async () => {
     server.use(statusWith({ score: null, expectedDisciplineGain: null }));
     renderModal();
     await waitFor(() => {
-      expect(screen.getByText(/Score pending|Ready/)).toBeInTheDocument();
+      expect(screen.getByTestId('expected-score-value')).toHaveTextContent('—');
     });
-    expect(screen.getByTestId('expected-score-value')).toHaveTextContent('Pending');
+    expect(screen.getByTestId('expected-score-value')).not.toHaveTextContent('Pending');
+    expect(screen.queryByText(/Score null/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Score —/)).toBeInTheDocument();
+  });
+
+  it('announces loading with role status and aria-busy', () => {
+    server.use(
+      http.get(`${base}/api/v1/training/status/:horseId/:discipline`, async () => {
+        await new Promise(() => undefined);
+        return HttpResponse.json({});
+      })
+    );
+    renderModal();
+    const el = screen.getByTestId('expected-score-value');
+    expect(el).toHaveAttribute('role', 'status');
+    expect(el).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('shows an alert with a working Try again when the status fails', async () => {
+    let calls = 0;
+    server.use(
+      http.get(`${base}/api/v1/training/status/:horseId/:discipline`, ({ params }) => {
+        calls += 1;
+        if (calls === 1) {
+          return HttpResponse.json({ success: false, message: 'nope' }, { status: 500 });
+        }
+        return HttpResponse.json({
+          success: true,
+          data: {
+            discipline: params.discipline,
+            nextEligibleDate: null,
+            score: 40,
+            expectedDisciplineGain: 5,
+          },
+        });
+      })
+    );
+    renderModal();
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
+    await userEvent.click(retry);
+    await waitFor(() => {
+      expect(screen.getByTestId('expected-score-value')).toHaveTextContent('45');
+    });
   });
 });

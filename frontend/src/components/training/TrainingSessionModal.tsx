@@ -40,6 +40,7 @@ import {
 } from '@/hooks/api/useTraining';
 import { useHorseTrainer } from '@/hooks/api/useTrainers';
 import Currency from '@/components/ui/Currency';
+import { InlineError } from '@/components/ui/state';
 import type { TrainableHorse, TrainingResult } from '@/lib/api-client';
 import DisciplineSelector from './DisciplineSelector';
 import HorseStatsCard from './HorseStatsCard';
@@ -84,7 +85,11 @@ const TrainingSessionModal = ({
 
   // Owner ruling 2026-10-07: no discipline ranking or recommendation — the
   // player chooses.
-  const { data: status, isError: statusFailed } = useTrainingStatus(horse.id, discipline);
+  const {
+    data: status,
+    isError: statusFailed,
+    refetch: refetchStatus,
+  } = useTrainingStatus(horse.id, discipline);
   const {
     data: eligibility,
     isFetching: checking,
@@ -113,7 +118,13 @@ const TrainingSessionModal = ({
 
   const statusSummary = useMemo(() => {
     if (!status) return 'Awaiting status...';
-    const scoreText = status.score !== undefined ? `Score ${status.score}` : 'Score pending';
+    // A null score is unknown, shown as the honest marker, never "Score null".
+    const scoreText =
+      status.score === undefined
+        ? 'Score pending'
+        : status.score === null
+          ? 'Score —'
+          : `Score ${status.score}`;
     // The server's verdict, not just the cooldown (Equoria-6m8zv): a refused
     // horse shows why instead of "Ready".
     const cooldownText = status.nextEligibleDate
@@ -208,13 +219,30 @@ const TrainingSessionModal = ({
             data-testid="expected-score-display"
           >
             <span className="font-semibold">Expected New Score:</span>{' '}
-            <span data-testid="expected-score-value">
-              {expectedNewScore ?? (statusFailed ? 'Unavailable' : 'Pending')}
+            <span
+              data-testid="expected-score-value"
+              {...(!status && !statusFailed ? { role: 'status', 'aria-busy': true } : {})}
+            >
+              {expectedNewScore ?? (statusFailed ? 'Unavailable' : status ? '—' : 'Pending')}
             </span>
             {expectedNewScore !== null && (
               <span className="text-[var(--gold-400)] ml-2">
                 (Current: {currentScore} + {trainingGain})
               </span>
+            )}
+            {statusFailed && (
+              <div className="mt-1 flex items-center gap-3">
+                <InlineError message="The expected score could not be loaded." />
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() => {
+                    void refetchStatus();
+                  }}
+                >
+                  Try again
+                </button>
+              </div>
             )}
           </div>
 

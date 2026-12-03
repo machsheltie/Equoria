@@ -20,6 +20,7 @@ export const v1TrailingMirrorHandlers = [
       data: {
         discipline: params.discipline,
         score: 42,
+        expectedDisciplineGain: 5,
         nextEligibleDate: null,
         lastTrainedAt: '2025-12-01T00:00:00Z',
       },

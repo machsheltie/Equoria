@@ -495,6 +495,11 @@ describe('🏋️ UNIT: Training Controller - Horse Training Business Logic', ()
         // Equoria-t6rdk: the status carries the horse's score in the discipline
         // (old contract: no score field, so the popup previewed 0 + 5).
         score: disciplineScores?.Racing ?? 0,
+        // Equoria-i6lbj: the status carries the gain the next session adds (old
+        // contract: no such field, the popup assumed a fixed 5). Owner ruling
+        // 2026-12-02 makes an active Eager Learner +6, so the window shows server
+        // truth; this horse has no such trait, hence 5.
+        expectedDisciplineGain: 5,
         lastTrainingDate: null,
         nextEligibleDate: null,
         cooldown: null,
@@ -555,6 +560,9 @@ describe('🏋️ UNIT: Training Controller - Horse Training Business Logic', ()
         reason: 'Horse is under age',
         horseAge: 2,
         score: 0, // Equoria-t6rdk: the horse's score in the discipline
+        // Equoria-i6lbj: new contract field, the server's gain (5 without an
+        // active Eager Learner); the old contract had no such field.
+        expectedDisciplineGain: 5,
         lastTrainingDate: null,
         nextEligibleDate: null,
         cooldown: null,
