@@ -57,6 +57,7 @@ import {
 } from '../rules/disciplineRules.mjs';
 import { healthScorePercent } from '../rules/healthScoring.mjs';
 import { tackPoints } from '../rules/tackScoring.mjs';
+import { fragilePercent, hasActiveFragile } from '../rules/fragilePenalty.mjs';
 import { riderGrowthPoints } from '../../../constants/staffGrowth.mjs';
 import { hiddenTraitSet, visibleTraitKeys } from '../../../utils/publicTraitView.mjs';
 
@@ -291,7 +292,9 @@ export function scoreShowEntries({
 
     // C2: each modifier as a percent, summed, applied once.
     const riderPercent = (bonusPercent - penaltyPercent) * 100;
-    const percentTerms = [luckPercent, riderPercent, temperamentTerm, healthPercent];
+    // Fragile (Equoria-t2qhe): -1% in twelve strenuous disciplines, a separate recorded term.
+    const fragileTerm = fragilePercent(show.discipline, hasActiveFragile(h.epigeneticModifiers));
+    const percentTerms = [luckPercent, riderPercent, temperamentTerm, healthPercent, fragileTerm];
     const breakdown = {
       base,
       trainingPoints,
@@ -302,6 +305,7 @@ export function scoreShowEntries({
       riderPercent,
       temperamentPercent: temperamentTerm,
       healthPercent,
+      fragilePercent: fragileTerm,
     };
 
     return {

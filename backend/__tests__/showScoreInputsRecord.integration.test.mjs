@@ -50,6 +50,8 @@ const stats100 = {
 };
 const inputKeys = [
   'base',
+  // Equoria-t2qhe: Fragile's -1% is recorded as its own term (0 when not applied).
+  'fragilePercent',
   'healthPercent',
   'luckPercent',
   'riderItemPoints',
