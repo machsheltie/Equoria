@@ -229,7 +229,10 @@ describe('trainHorse with Focused (Equoria-issgt)', () => {
     expect(xpAfter).toBe(xpBefore);
   });
 
-  it('the route handler reports the selected stat and delta only when Focused fired', async () => {
+  // Contract change (Codex desk-round-1203, Equoria-issgt): the response used to
+  // carry focusedStatGain { stat, amount: 2 }. Players never read a trait's exact
+  // numbers, so the route now sends neither; the +2 is read from the database.
+  it('the route handler raises the stat but never reports the Focused stat or amount', async () => {
     const { trainRouteHandler } = await import('../controllers/trainingController.mjs');
     const call = async horseId => {
       const res = {
@@ -247,11 +250,19 @@ describe('trainHorse with Focused (Equoria-issgt)', () => {
       await trainRouteHandler({ body: { horseId, discipline: 'Dressage' }, user: { id: testUser.id } }, res);
       return res;
     };
-    const withFocused = await call((await createHorse(active)).id);
+    const dressageSum = row => disciplineStats.Dressage.reduce((sum, stat) => sum + row[stat], 0);
+    const focusedHorse = await createHorse(active);
+    const before = await readStats(focusedHorse.id);
+    const withFocused = await call(focusedHorse.id);
     expect(withFocused.body.success).toBe(true);
-    expect(withFocused.body.focusedStatGain.amount).toBe(2);
-    expect(disciplineStats.Dressage).toContain(withFocused.body.focusedStatGain.stat);
-    const without = await call((await createHorse(plain)).id);
+    expect(dressageSum(await readStats(focusedHorse.id)) - dressageSum(before)).toBe(2);
+    expect(withFocused.body).not.toHaveProperty('focusedStatGain');
+    expect(JSON.stringify(withFocused.body)).not.toContain('"focused"');
+    const plainHorse = await createHorse(plain);
+    const plainBefore = await readStats(plainHorse.id);
+    const without = await call(plainHorse.id);
+    expect(without.body.success).toBe(true);
+    expect(dressageSum(await readStats(plainHorse.id))).toBe(dressageSum(plainBefore));
     expect(without.body).not.toHaveProperty('focusedStatGain');
   });
 });

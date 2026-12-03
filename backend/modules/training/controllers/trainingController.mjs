@@ -12,6 +12,7 @@ import { msPerWeek } from '../../../constants/time.mjs';
 import { breedAllowsDiscipline } from '../../../utils/gaitedBreed.mjs';
 import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
 import { asFlagObject } from '../../../utils/jsonbArrayGuard.mjs';
+import { playerTraitLabels } from '../../../utils/epigeneticTraits.mjs';
 import logger from '../../../utils/logger.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { invalidateCache, invalidateCachePattern } from '../../../utils/cacheHelper.mjs';
@@ -518,8 +519,8 @@ async function trainRouteHandler(req, res) {
       // computed, leaving the XP row wired to traitEffects.xpModifier (a
       // trait-only delta, not the award) and scoreGain recomputed client-side
       // (drifting from the real value). Surface both. Existing fields
-      // (updatedScore, nextEligibleDate, traitEffects) are preserved verbatim —
-      // the frontend already relies on them. temperamentEffects was removed by
+      // (updatedScore, nextEligibleDate, traitEffects) keep their shape —
+      // the frontend already relies on them (appliedTraits now holds authored labels). temperamentEffects was removed by
       // owner ruling 2026-10-21 (temperament has no training modifier).
       res.json({
         success: true,
@@ -533,10 +534,16 @@ async function trainRouteHandler(req, res) {
         // trainHorse somehow omitted it (older return shape) — keep it explicit.
         xpAwarded: result.xpAwarded ?? null,
         trainingFee: result.trainingFee ?? 0, // Equoria-3kegj: the trainer fee charged
-        ...(result.disciplineGain ? { disciplineGain: result.disciplineGain } : {}),
-        ...(result.focusedStatGain ? { focusedStatGain: result.focusedStatGain } : {}),
+        // Equoria-issgt, Equoria-br8s1 (Codex desk-round-1203): players never read a
+        // trait's numbers or code names. trainHorse's focusedStatGain and
+        // disciplineGain breakdown stay internal; the total above is the approved
+        // player-facing value. (Old contract: both were sent here.)
         nextEligibleDate: result.nextEligible,
-        traitEffects: result.traitEffects,
+        traitEffects: {
+          // The horse's revealed traits, as authored labels, never stored ids.
+          appliedTraits: Object.values(playerTraitLabels(result.traitEffects?.appliedTraits)),
+          xpModifier: result.traitEffects?.xpModifier ?? 0,
+        },
       });
     } else {
       // Return failure response for ineligible training

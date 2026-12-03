@@ -214,7 +214,11 @@ describe('trainHorse with Eager Learner (Equoria-br8s1)', () => {
     expect(xpAfter).toBe(xpBefore);
   });
 
-  it('the route handler reports the +6 and its breakdown', async () => {
+  // Contract change (Codex desk-round-1203, Equoria-br8s1): the response used to
+  // carry disciplineGain { base: 5, eagerLearner: 1, total: 6 }, a code name and a
+  // trait number. Players see only the approved total; the breakdown stays in
+  // trainHorse's own result (asserted above).
+  it('the route handler reports the +6 total and no breakdown', async () => {
     const call = async horseId => {
       const res = {
         statusCode: 200,
@@ -234,9 +238,12 @@ describe('trainHorse with Eager Learner (Equoria-br8s1)', () => {
     const eager = await call((await createHorse(active)).id);
     expect(eager.body.success).toBe(true);
     expect(eager.body.disciplineScoreIncrease).toBe(6);
-    expect(eager.body.disciplineGain).toEqual({ base: 5, eagerLearner: 1, total: 6 });
+    expect(eager.body.updatedScore).toBe(6);
+    expect(eager.body).not.toHaveProperty('disciplineGain');
+    expect(JSON.stringify(eager.body)).not.toContain('eagerLearner');
     const control = await call((await createHorse(plain)).id);
     expect(control.body.disciplineScoreIncrease).toBe(5);
-    expect(control.body.disciplineGain.eagerLearner).toBe(0);
+    expect(control.body.updatedScore).toBe(5);
+    expect(control.body).not.toHaveProperty('disciplineGain');
   });
 });
