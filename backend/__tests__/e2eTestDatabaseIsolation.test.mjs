@@ -1,12 +1,16 @@
 /**
- * Playwright never runs against the owner's game (Equoria-8w3ax.2).
+ * Unit tests for the helpers behind "Playwright never runs against the owner's
+ * game" (Equoria-8w3ax.2).
  *
  * - tests/e2e/helpers/e2eTestStack.mjs: the port the E2E backend gets, the
- *   database check playwright.config.ts and the E2E global setup run, and the
- *   guarded Prisma loader the global setup writes through.
- * - backend/utils/testProfileDatabasePolicy.mjs: a NODE_ENV=beta or
- *   beta-readiness server refuses the database backend/.env (the local game)
- *   names.
+ *   database check, and the guarded Prisma loader.
+ * - backend/utils/testProfileDatabasePolicy.mjs: the refusal a NODE_ENV=beta or
+ *   beta-readiness server applies to the database backend/.env names.
+ *
+ * This file does NOT prove the helpers are wired in: that the two Playwright
+ * configs never reuse a server, call the database guard and use the local port,
+ * and that config.mjs applies the refusal, is pinned by
+ * scripts/doctrine-checks/check-playwright-test-isolation.mjs (run-all.sh).
  */
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -27,25 +27,8 @@
  * (Constitution §3).
  */
 import { test, expect, type Page } from '@playwright/test';
-import { fileURLToPath } from 'url';
-import path from 'path';
+import { loadE2ePrisma } from './helpers/e2eTestStack.mjs';
 import crypto from 'crypto';
-
-// ── Prisma client resolution (mirrors tests/e2e/global-setup.ts) ──
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const projectRoot = path.resolve(__dirname, '..', '..');
-const prismaClientPath = path.join(projectRoot, 'packages', 'database', 'prismaClient.mjs');
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function getPrisma(): Promise<any> {
-  const mod = await import(/* @vite-ignore */ prismaClientPath);
-  const client = mod.default;
-  if (!client) {
-    throw new Error('Could not resolve prisma client from packages/database/prismaClient.mjs');
-  }
-  return client;
-}
 
 // Backend TALENT_TREES.energetic tier1 talents: playtimePro / enthusiasmBoost.
 const seedPersonality = 'energetic';
@@ -79,7 +62,7 @@ async function openSeededGroomDetail(page: Page): Promise<void> {
 test.describe
   .serial('Groom Talent Tree — reachable, no tier open yet (Equoria-oey96.6, Equoria-2xxvd)', () => {
   test.beforeAll(async () => {
-    prisma = await getPrisma();
+    prisma = await loadE2ePrisma();
 
     const email = process.env.E2E_TEST_EMAIL;
     if (!email) {

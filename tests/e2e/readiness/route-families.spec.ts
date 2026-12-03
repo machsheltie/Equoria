@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 // @ts-expect-error — JS module without .d.ts; import works at runtime via Node.
-import prisma from '../../../packages/database/prismaClient.mjs';
+import { loadE2ePrisma } from '../helpers/e2eTestStack.mjs';
 import {
   hireAndAssignTrainer,
   csrfRequest,
@@ -10,6 +10,14 @@ import {
   unwrapData,
   visitLiveRoute,
 } from './support/prodParity';
+
+// Equoria-8w3ax.2: the client loads only after the test-database guard passed.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+let prisma: any;
+
+test.beforeAll(async () => {
+  prisma = await loadE2ePrisma();
+});
 
 // Cleanup hook: this E2E test creates real horses, shows, users, etc. via the
 // API (no test-bypass routes per beta doctrine). Without an afterAll teardown,
