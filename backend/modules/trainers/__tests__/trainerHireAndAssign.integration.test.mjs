@@ -141,6 +141,36 @@ describe('POST /api/v1/trainers/marketplace/hire with horseId (Equoria-1poxi)', 
     expect(active[0].trainerId).toBe(trainer.id);
   });
 
+  it('opens the horse and trainer familiarity pair at its starting score (Equoria-40uae)', async () => {
+    const { user, token } = await makeUser();
+    const horse = await seedHorse(user.id);
+    const [mid] = await seedMarketplace(user.id, 1);
+
+    const res = await hire(token, { marketplaceId: mid, horseId: horse.id });
+    expect(res.status).toBe(201);
+
+    const trainer = await prisma.trainer.findFirst({ where: { userId: user.id } });
+    const pair = await prisma.horseTrainerRelationship.findMany({ where: { horseId: horse.id } });
+    expect(pair).toHaveLength(1);
+    expect(pair[0]).toMatchObject({
+      trainerId: trainer.id,
+      score: 0,
+      startingScore: 0,
+      activeAssignmentDays: 0,
+      lastAccruedGameDay: null,
+    });
+  });
+
+  it('a hire without a horse opens no familiarity pair (Equoria-40uae)', async () => {
+    const { user, token } = await makeUser();
+    const [mid] = await seedMarketplace(user.id, 1);
+
+    expect((await hire(token, { marketplaceId: mid })).status).toBe(201);
+
+    const trainer = await prisma.trainer.findFirst({ where: { userId: user.id } });
+    expect(await prisma.horseTrainerRelationship.count({ where: { trainerId: trainer.id } })).toBe(0);
+  });
+
   it('replaces the previous trainer on the horse (one trainer per horse)', async () => {
     const { user, token } = await makeUser();
     const horse = await seedHorse(user.id);

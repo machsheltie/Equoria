@@ -455,8 +455,10 @@ describe('bounds and transactions', () => {
     await groomHorse({ horseId: horse.id, now: day(50) });
     const capped = await pair.groom(horse.id, groom.id);
     expect(capped.score).toBe(100);
-    // The day's gain is recorded as earned (3); the score is what was bounded.
-    expect(capped.lastDailyGain).toBe(3);
+    // Equoria-40uae fix round 1. OLD CONTRACT: the stored gain was the day's
+    // uncapped gain (3) while the score only moved 1, so the page said "+3 today"
+    // for a score that barely moved. NEW: the stored gain is what the score moved by (1).
+    expect(capped.lastDailyGain).toBe(1);
 
     // Asserted on the refusal's own data, not .rejects.toThrow() (see
     // __tests__/helpers/expectPrismaRejection.mjs): 23514 is check_violation.
@@ -471,6 +473,22 @@ describe('bounds and transactions', () => {
       ),
     ).toBe('23514 on horse_groom_relationships_lastDailyGain_range');
     expect((await pair.groom(horse.id, groom.id)).score).toBe(100);
+  });
+
+  it('at 100 the recorded gain is 0, and the breakdown says why (Equoria-40uae)', async () => {
+    const { horse, groom } = await groomedHorse('ceilingZero', 'patient', { temperament: 'Nervous' });
+    await prisma.horseGroomRelationship.update({
+      where: { horseGroomPair: { horseId: horse.id, groomId: groom.id } },
+      data: { score: 100 },
+    });
+    await groomHorse({ horseId: horse.id, now: day(60) });
+
+    const full = await pair.groom(horse.id, groom.id);
+    expect(full.score).toBe(100);
+    expect(full.lastDailyGain).toBe(0);
+    const lines = full.lastDailyBreakdown;
+    expect(lines.reduce((sum, line) => sum + line.points, 0)).toBe(0);
+    expect(lines.at(-1)).toEqual({ key: 'dailyLimit', label: 'Top of the scale', points: -3 });
   });
 
   it('an accrual in a transaction that fails leaves no trace', async () => {

@@ -131,6 +131,29 @@ export async function openStaffFamiliarityTx(tx, { kind, horseId, staffId, now =
 }
 
 /**
+ * The day's gain as the 0..100 score can take it. At the ceiling (or floor) the
+ * score moves by less than the rules' gain, so the recorded gain and the breakdown
+ * both say so: the lines always add up to what the score actually did.
+ */
+function boundedDay(score, { gain, breakdown }) {
+  const next = Math.min(
+    familiarityRules.scoreMax,
+    Math.max(familiarityRules.scoreMin, score + gain),
+  );
+  const applied = next - score;
+  if (applied === gain) {
+    return { gain, breakdown };
+  }
+  return {
+    gain: applied,
+    breakdown: [
+      ...breakdown,
+      { key: 'dailyLimit', label: 'Top of the scale', points: applied - gain },
+    ],
+  };
+}
+
+/**
  * One day's familiarity for one pair, at most once per Eastern game day and only
  * while the person is actively assigned to the horse. Idempotent: a second call on
  * the same game day changes nothing. The claim is a guarded update (the row must
@@ -174,17 +197,17 @@ export async function accrueStaffFamiliarityTx(tx, { kind, horseId, staffId, now
     readHorse(tx, horseId),
     tx[table.staffModel].findUnique({ where: { id: staffId }, select: { personality: true } }),
   ]);
-  const { gain, breakdown } = dailyFamiliarityGain({
-    kind,
-    staffPersonality: staff?.personality ?? null,
-    horseTemperament: horse?.temperament ?? null,
-    activeTraits: activeTraitSet(horse?.epigeneticModifiers),
-    dayNumber: row.activeAssignmentDays + 1,
-  });
-  const score = Math.min(
-    familiarityRules.scoreMax,
-    Math.max(familiarityRules.scoreMin, row.score + gain),
+  const { gain, breakdown } = boundedDay(
+    row.score,
+    dailyFamiliarityGain({
+      kind,
+      staffPersonality: staff?.personality ?? null,
+      horseTemperament: horse?.temperament ?? null,
+      activeTraits: activeTraitSet(horse?.epigeneticModifiers),
+      dayNumber: row.activeAssignmentDays + 1,
+    }),
   );
+  const score = row.score + gain;
   const activeAssignmentDays = row.activeAssignmentDays + 1;
 
   const claimed = await tx[table.relation].updateMany({
@@ -256,8 +279,9 @@ export async function accrueAssignedStaffFamiliarity({ now = new Date() } = {}) 
         counts[result.accrued ? 'accrued' : 'skipped'] += 1;
       } catch (error) {
         // One pair's failure must not stop every other horse's day; it is counted
-        // in the job's result (and so in its run log) and retried by the next run
-        // on the same game day, which is idempotent.
+        // in the job's result (and so in its run log). The job runs once a day, so
+        // a failed pair loses that day unless the job is run again by hand; the
+        // run is idempotent per game day, so that re-run is safe.
         counts.failed += 1;
         logger.error(
           `[staffFamiliarity] ${kind} pair horse ${horseId} / staff ${staffId} did not accrue: ${error?.message}`,
@@ -321,9 +345,16 @@ function storedBreakdown(value) {
  * @param {number} horseId
  * @param {Date} [now]
  * @param {object} [db]
+ * @param {{groomMayBeGroomedToday?:boolean}} [options] false hides the groom's preview
+ *   (the day's "groom horse" would be refused); the already-accrued day still shows
  * @returns {Promise<{horseId:number, relationships:object[]}|null>} null when the horse does not exist
  */
-export async function getHorseStaffFamiliarity(horseId, now = new Date(), db = prisma) {
+export async function getHorseStaffFamiliarity(
+  horseId,
+  now = new Date(),
+  db = prisma,
+  { groomMayBeGroomedToday = true } = {},
+) {
   const horse = await readHorse(db, horseId);
   if (!horse) {
     return null;
@@ -354,7 +385,12 @@ export async function getHorseStaffFamiliarity(horseId, now = new Date(), db = p
     const onOwnersStaff = assignments
       .filter(a => horse.userId && a[table.staffModel]?.userId === horse.userId)
       .map(a => a[table.staffKey]);
-    const accruing = new Set(kind === 'groom' ? onOwnersStaff.slice(0, 1) : onOwnersStaff);
+    // The groom's preview is only a promise on a day "groom horse" would be
+    // accepted; the caller asks the care service's own verdict (groomMayBeGroomedToday)
+    // so this module never copies its rules.
+    const accruing = new Set(
+      kind === 'groom' ? (groomMayBeGroomedToday ? onOwnersStaff.slice(0, 1) : []) : onOwnersStaff,
+    );
     for (const row of rows) {
       const staffId = row[table.staffKey];
       const staff = row[table.staffModel];
@@ -370,13 +406,16 @@ export async function getHorseStaffFamiliarity(horseId, now = new Date(), db = p
       } else if (accruesToday) {
         todayView = {
           accrued: false,
-          ...dailyFamiliarityGain({
-            kind,
-            staffPersonality: staff?.personality ?? null,
-            horseTemperament: horse.temperament,
-            activeTraits,
-            dayNumber: row.activeAssignmentDays + 1,
-          }),
+          ...boundedDay(
+            row.score,
+            dailyFamiliarityGain({
+              kind,
+              staffPersonality: staff?.personality ?? null,
+              horseTemperament: horse.temperament,
+              activeTraits,
+              dayNumber: row.activeAssignmentDays + 1,
+            }),
+          ),
         };
       }
       relationships.push({

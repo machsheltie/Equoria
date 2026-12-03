@@ -93,7 +93,7 @@ const FamiliarityNote: React.FC<{
   const days = entry.activeAssignmentDays;
   const today = entry.today;
   return (
-    <span className="horse-status__familiarity" data-testid={testId}>
+    <div className="horse-status__familiarity" data-testid={testId}>
       Familiarity {entry.score} of 100 · {days} {days === 1 ? 'day' : 'days'} together
       {today && (
         <>
@@ -113,7 +113,7 @@ const FamiliarityNote: React.FC<{
           </details>
         </>
       )}
-    </span>
+    </div>
   );
 };
 

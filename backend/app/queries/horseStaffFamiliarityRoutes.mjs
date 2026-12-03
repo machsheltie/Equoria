@@ -22,6 +22,7 @@ import {
   rejectPollutedRequest,
 } from '../../modules/horses/routes/_validators.mjs';
 import { getHorseStaffFamiliarity } from '../../modules/horses/index.mjs';
+import { canGroomToday } from '../../modules/grooms/index.mjs';
 import logger from '../../utils/logger.mjs';
 
 const router = express.Router();
@@ -35,7 +36,12 @@ router.get(
   requireOwnership('horse'),
   async (req, res) => {
     try {
-      const familiarity = await getHorseStaffFamiliarity(Number.parseInt(req.params.id, 10));
+      const horseId = Number.parseInt(req.params.id, 10);
+      // The groom's "+N with today's grooming" is shown only when "groom horse"
+      // would be accepted: the care service's own verdict, not a copy of its rules.
+      const familiarity = await getHorseStaffFamiliarity(horseId, new Date(), undefined, {
+        groomMayBeGroomedToday: await canGroomToday(horseId),
+      });
       if (!familiarity) {
         return res.status(404).json({ success: false, message: 'Horse not found' });
       }

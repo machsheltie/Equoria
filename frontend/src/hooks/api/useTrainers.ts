@@ -12,6 +12,7 @@
  */
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { invalidateStaffFamiliarity } from '@/hooks/api/useHorses';
 import {
   trainersApi,
   ApiError,
@@ -120,6 +121,7 @@ export function useHireTrainer() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: trainerKeys.all });
       queryClient.invalidateQueries({ queryKey: ['profile'] });
+      invalidateStaffFamiliarity(queryClient);
     },
   });
 }
@@ -151,6 +153,7 @@ export function useAssignTrainer() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: trainerKeys.assignments() });
       queryClient.invalidateQueries({ queryKey: trainerKeys.all });
+      invalidateStaffFamiliarity(queryClient);
     },
     // NO hook onError on purpose: each consumer (MyTrainersDashboard's horse
     // picker, TrainerPage's assign dialog) shows the refusal beside the control
@@ -166,6 +169,7 @@ export function useDeleteTrainerAssignment() {
     mutationFn: (assignmentId) => trainersApi.deleteAssignment(assignmentId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: trainerKeys.assignments() });
+      invalidateStaffFamiliarity(queryClient);
     },
     // NO hook onError on purpose: MyTrainersDashboard shows a failed unassign
     // beside the assignment it was for (owner ruling q173: no pop-ups). Old

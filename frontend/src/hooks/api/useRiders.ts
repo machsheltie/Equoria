@@ -12,6 +12,7 @@
  */
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { invalidateStaffFamiliarity } from '@/hooks/api/useHorses';
 import { refreshOnConflict } from '@/lib/http/conflict';
 import {
   ridersApi,
@@ -128,6 +129,7 @@ export function useAssignRider() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: riderKeys.assignments() });
       queryClient.invalidateQueries({ queryKey: riderKeys.all });
+      invalidateStaffFamiliarity(queryClient);
     },
     // 409: the horse is no longer the player's, or the assignment moved on
     // (Equoria-6p398.13).
@@ -142,6 +144,7 @@ export function useDeleteRiderAssignment() {
     mutationFn: (assignmentId) => ridersApi.deleteAssignment(assignmentId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: riderKeys.assignments() });
+      invalidateStaffFamiliarity(queryClient);
     },
     // 409: the assignment is no longer the current one (Equoria-6p398.13).
     onError: (error) => refreshOnConflict(queryClient, error, [riderKeys.all]),

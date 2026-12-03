@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { ApiError, HorseListItemDto, HorseSummary, horsesApi } from '@/lib/api-client';
 import type {
   HorseDisciplineScore,
@@ -15,6 +15,16 @@ const horseKeys = {
   disciplineScores: (horseId: number) => ['horses', horseId, 'discipline-scores'] as const,
   staffFamiliarity: (horseId: number) => ['horses', horseId, 'staff-familiarity'] as const,
 };
+
+/**
+ * Refresh every horse's familiarity line at once. Assigning or unassigning a
+ * rider or trainer changes who a horse is paired with, and an unassign knows only
+ * the assignment, not the horse, so this matches by key shape instead of one id.
+ */
+export const invalidateStaffFamiliarity = (queryClient: QueryClient) =>
+  queryClient.invalidateQueries({
+    predicate: ({ queryKey }) => queryKey[0] === 'horses' && queryKey[2] === 'staff-familiarity',
+  });
 
 /**
  * How well the horse knows each groom, rider and trainer it has been assigned

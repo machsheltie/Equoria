@@ -392,6 +392,37 @@ describe("GET /api/v1/horses/:id/staff-familiarity (the owner's read)", () => {
     }
   });
 
+  it("shows the groom's preview only on a day the groom press would be accepted (Equoria-40uae)", async () => {
+    const horse = await makeHorse('previewGate', { temperament: 'Nervous' });
+    const groom = await makeGroom('previewGate', 'patient');
+    await createAssignment(groom.id, horse.id, user.id);
+    const groomToday = async () =>
+      (await readFamiliarity(horse.id)).body.data.relationships.find(r => r.staffType === 'groom').today;
+
+    // Ungroomed and the groom can work: the press would be accepted, so the preview shows.
+    expect(await groomToday()).toMatchObject({ accrued: false, gain: 3 });
+
+    // The groom's fee is unpaid: the press would be refused, so there is no promise.
+    await prisma.groom.update({ where: { id: groom.id }, data: { feeUnpaidSince: new Date() } });
+    expect(await groomToday()).toBeNull();
+    await prisma.groom.update({ where: { id: groom.id }, data: { feeUnpaidSince: null } });
+    expect(await groomToday()).toMatchObject({ accrued: false });
+
+    // The horse was already groomed today (an interaction exists): refused, no preview.
+    await prisma.groomInteraction.create({
+      data: {
+        foalId: horse.id,
+        groomId: groom.id,
+        interactionType: 'groomHorse',
+        duration: 0,
+        bondingChange: 0,
+        quality: 'good',
+        timestamp: new Date(),
+      },
+    });
+    expect(await groomToday()).toBeNull();
+  });
+
   it('shows a person no longer assigned with their remembered score and no day to come', async () => {
     const horse = await makeHorse('readAway');
     const first = await makeRider('readAwayFirst');
