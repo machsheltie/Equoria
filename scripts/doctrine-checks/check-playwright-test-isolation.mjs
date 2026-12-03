@@ -14,13 +14,19 @@
  *       expression such as `!process.env.CI` fails; so does a missing property,
  *       a spread inside an entry, or a webServer that is not an inline literal.
  *   (b) the local E2E backend port is not 3001. The check does not read the
- *       port from the source text: it EVALUATES each config (transpiled with
- *       the TypeScript compiler, @playwright/test and dotenv stubbed, run in a
- *       child process with CI and EQUORIA_BACKEND_PORT unset, as on a laptop)
- *       and asserts the resolved values: the backend entry's url port, its
- *       command's PORT=, its env.PORT and process.env.EQUORIA_BACKEND_PORT must
- *       all be the laptop port (3101), never 3001 (dev backend) or 3000 (dev
- *       frontend). However the port is spelled, a hard-coded 3001 fails.
+ *       port from the source text: it EVALUATES each config (imported from its
+ *       real path in a child process with CI and EQUORIA_BACKEND_PORT unset, so
+ *       its imports resolve from the repo; .ts transpiled with the TypeScript
+ *       compiler; @playwright/test and dotenv stubbed for the config's own
+ *       imports) and asserts the resolved values: the backend entry's url port,
+ *       its command's PORT=, its env.PORT and process.env.EQUORIA_BACKEND_PORT
+ *       must all be the laptop port (3101), never 3001 (dev backend) or 3000
+ *       (dev frontend). Each config is evaluated four times (Equoria-lpj75):
+ *       with process.platform 'win32' and 'linux', so both command branches
+ *       are checked on every machine; and in the laptop env (PORT=3001 as
+ *       backend/.env.test sets it, the env file applied) and a bare env (no
+ *       PORT, nothing loaded). However the port is spelled, a hard-coded 3001
+ *       or a fallback to the laptop's PORT fails.
  *   (c) the test-database refusals stay wired:
  *       - each config calls assertE2eTestDatabase(process.env) at the top
  *         level, before `defineConfig` (the runner and every worker evaluate it);
@@ -39,6 +45,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -109,48 +116,117 @@ function listFiles(dir, extensions) {
 
 const devPorts = new Set(['3001', '3000']);
 
+/** The value backend/.env.test (and its committed .example) gives PORT on the laptop. */
+const laptopEnvPort = '3001';
+
 /**
- * Evaluate a Playwright config as a laptop would (CI unset) and return the
- * resolved object plus the resolved process.env.EQUORIA_BACKEND_PORT.
- * @playwright/test and dotenv are stubbed (the check must not need browsers or
- * a .env file); every relative import is rewritten to the real file, so
- * e2eTestStack.mjs, the backend guard and the secret policy run for real.
+ * Every config is evaluated four times: on both platforms, so the win32 branch
+ * the laptop runs is checked in CI (Linux) and the posix branch CI runs is
+ * checked on the laptop; and in both environments below.
  */
-function evaluateConfig(file) {
-  const source = readFileSync(file, 'utf8');
-  const out = ts.transpileModule(source, {
-    fileName: file,
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
+const platforms = ['win32', 'linux'];
+/**
+ * - laptop: what `npx playwright test` sees on the laptop. PORT is 3001
+ *   (backend/.env.test sets it, and dotenv never overrides a variable that is
+ *   already set, so presetting it gives the same result whether or not the
+ *   file exists, as in CI), and the config's dotenv.config() applies the file
+ *   it names, or its committed .example where the file is absent. A fallback
+ *   such as `process.env.PORT ?? backendPort` resolves to 3001 here.
+ * - bare: nothing loaded and PORT unset, so a value written into the config
+ *   cannot hide behind an inherited one (a frontend entry's own env.PORT, a
+ *   branch taken only when PORT is unset).
+ */
+const profiles = ['laptop', 'bare'];
+
+const typescriptPath = createRequire(import.meta.url).resolve('typescript');
+
+/**
+ * Child-process entry. It imports the config from its real path, so its
+ * relative imports, bare package imports and import.meta.url resolve from the
+ * repo exactly as under Playwright. Module hooks transpile .ts with the
+ * TypeScript compiler and, for the config's own imports only, stub
+ * @playwright/test (no browsers needed) and dotenv (the profile decides what it
+ * loads). process.platform and os.platform() answer the platform under test.
+ */
+const runnerSource = `import os from 'node:os';
+import { createRequire, registerHooks, syncBuiltinESMExports } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+const [configUrl, platform, profile, typescriptPath] = process.argv.slice(2);
+const stubDir = new URL('./', import.meta.url).href;
+const stubs = { '@playwright/test': stubDir + 'playwright-stub.mjs', dotenv: stubDir + 'dotenv-stub.mjs' };
+let ts;
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (context.parentURL === configUrl && stubs[specifier]) return { url: stubs[specifier], shortCircuit: true };
+    try {
+      return nextResolve(specifier, context);
+    } catch (error) {
+      // Playwright's loader accepts extensionless relative imports ('./helpers/api').
+      if (error?.code !== 'ERR_MODULE_NOT_FOUND' || !/^\\.{1,2}\\//.test(specifier)) throw error;
+      for (const suffix of ['.ts', '.mts', '.js', '.mjs', '/index.ts', '/index.js']) {
+        try {
+          return nextResolve(specifier + suffix, context);
+        } catch {}
+      }
+      throw error;
+    }
+  },
+  load(url, context, nextLoad) {
+    if (!url.startsWith('file:') || !/\\.m?ts$/.test(new URL(url).pathname)) return nextLoad(url, context);
+    ts ??= createRequire(import.meta.url)(typescriptPath);
+    const file = fileURLToPath(url);
+    const source = ts.transpileModule(readFileSync(file, 'utf8'), {
+      fileName: file,
+      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    return { format: 'module', source, shortCircuit: true };
+  },
+});
+globalThis[Symbol.for('equoria.isolationCheck')] = { profile };
+Object.defineProperty(process, 'platform', { value: platform, enumerable: true, configurable: true });
+os.platform = () => platform;
+syncBuiltinESMExports();
+const mod = await import(configUrl);
+process.stdout.write('\\n@@RESULT@@' + JSON.stringify({ config: mod.default, backendPort: process.env.EQUORIA_BACKEND_PORT }));
+`;
+
+const playwrightStubSource = `export const defineConfig = (c) => c;
+export const devices = new Proxy({}, { get: () => ({}) });
+`;
+
+const dotenvStubSource = `import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { parseEnv } from 'node:util';
+export function config(options = {}) {
+  if (globalThis[Symbol.for('equoria.isolationCheck')].profile !== 'laptop') return { parsed: {} };
+  const parsed = {};
+  for (const wanted of [].concat(options.path ?? path.resolve(process.cwd(), '.env'))) {
+    const file = [String(wanted), String(wanted) + '.example'].find((f) => existsSync(f));
+    if (file) Object.assign(parsed, parseEnv(readFileSync(file, 'utf8')));
+  }
+  for (const [key, value] of Object.entries(parsed)) {
+    if (options.override || process.env[key] === undefined) process.env[key] = value;
+  }
+  return { parsed };
+}
+export default { config, parse: (src) => parseEnv(String(src)) };
+`;
+
+/**
+ * Evaluate a Playwright config in a child process with CI and
+ * EQUORIA_BACKEND_PORT unset, for one platform and one environment profile,
+ * and return the resolved object plus the resolved
+ * process.env.EQUORIA_BACKEND_PORT. e2eTestStack.mjs, the backend guard and the
+ * secret policy run for real.
+ */
+function evaluateConfig(file, platform, profile) {
   const dir = mkdtempSync(path.join(tmpdir(), 'equoria-pw-config-'));
   try {
-    const stub = path.join(dir, 'stubs.mjs');
-    writeFileSync(
-      stub,
-      `export const defineConfig = (c) => c;
-export const devices = new Proxy({}, { get: () => ({}) });
-export default { config: () => ({ parsed: {} }) };\n`
-    );
-    const stubUrl = pathToFileURL(stub).href;
-    const fileUrl = pathToFileURL(file).href;
-    const rewritten = out
-      .replace(/(from\s+|import\s*\()\s*(['"])(\.{1,2}\/[^'"]+)\2/g, (_m, pre, q, rel) => {
-        const url = pathToFileURL(path.resolve(path.dirname(file), rel)).href;
-        return `${pre}${q}${url}${q}`;
-      })
-      .replace(
-        /(from\s+)(['"])(@playwright\/test|dotenv)\2/g,
-        (_m, pre, q) => `${pre}${q}${stubUrl}${q}`
-      )
-      .replaceAll('import.meta.url', JSON.stringify(fileUrl));
-    const configFile = path.join(dir, 'config.mjs');
-    writeFileSync(configFile, rewritten);
     const runner = path.join(dir, 'run.mjs');
-    writeFileSync(
-      runner,
-      `const mod = await import(${JSON.stringify(pathToFileURL(configFile).href)});
-process.stdout.write('\\n@@RESULT@@' + JSON.stringify({ config: mod.default, backendPort: process.env.EQUORIA_BACKEND_PORT }));\n`
-    );
+    writeFileSync(runner, runnerSource);
+    writeFileSync(path.join(dir, 'playwright-stub.mjs'), playwrightStubSource);
+    writeFileSync(path.join(dir, 'dotenv-stub.mjs'), dotenvStubSource);
     const env = {
       ...process.env,
       DATABASE_URL: 'postgresql://postgres:pw@localhost:5432/equoria_test',
@@ -158,11 +234,12 @@ process.stdout.write('\\n@@RESULT@@' + JSON.stringify({ config: mod.default, bac
     delete env.CI;
     delete env.EQUORIA_BACKEND_PORT;
     delete env.PORT;
-    const run = spawnSync(process.execPath, [runner], {
-      env,
-      encoding: 'utf8',
-      cwd: path.dirname(file),
-    });
+    if (profile === 'laptop') env.PORT = laptopEnvPort;
+    const run = spawnSync(
+      process.execPath,
+      [runner, pathToFileURL(file).href, platform, profile, typescriptPath],
+      { env, encoding: 'utf8', cwd: path.dirname(file) }
+    );
     const marker = '@@RESULT@@';
     const at = (run.stdout || '').lastIndexOf(marker);
     if (run.status !== 0 || at < 0) {
@@ -176,9 +253,22 @@ process.stdout.write('\\n@@RESULT@@' + JSON.stringify({ config: mod.default, bac
   }
 }
 
-/** (b): the resolved backend port of a config, evaluated as on a laptop. */
+/** (b): the resolved backend port of a config, on every platform and profile. */
 function checkResolvedPorts(label, file, expectedPort, failures) {
-  const result = evaluateConfig(file);
+  for (const platform of platforms) {
+    for (const profile of profiles) {
+      checkResolvedPortsOnce(
+        `${label} [platform ${platform}, ${profile} env]`,
+        evaluateConfig(file, platform, profile),
+        profile,
+        expectedPort,
+        failures
+      );
+    }
+  }
+}
+
+function checkResolvedPortsOnce(label, result, profile, expectedPort, failures) {
   if (result.error) {
     failures.push(
       `${label}: could not evaluate the config to read its resolved port: ${result.error}`
@@ -228,7 +318,10 @@ function checkResolvedPorts(label, file, expectedPort, failures) {
           );
         }
       }
-    } else if (server.env && String(server.env.PORT) === '3001') {
+    } else if (profile === 'bare' && server.env && String(server.env.PORT) === '3001') {
+      // Only in the bare env: in the laptop env a frontend entry's
+      // `...process.env` carries the inherited PORT=3001, which Vite ignores
+      // (frontend/vite.config.ts fixes port 3000).
       failures.push(`${where} sets env.PORT to 3001, the dev backend's port`);
     }
     if (server.reuseExistingServer !== false) {
