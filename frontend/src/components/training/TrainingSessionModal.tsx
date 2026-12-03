@@ -117,6 +117,9 @@ const TrainingSessionModal = ({
   }, [discipline]);
 
   const statusSummary = useMemo(() => {
+    // Equoria-0oay8: a failed read never reads "Ready" (an older answer may still be
+    // cached) and never sits on "Awaiting"; the retry is in the box below.
+    if (statusFailed) return 'Status unavailable';
     if (!status) return 'Awaiting status...';
     // A null score is unknown, shown as the honest marker, never "Score null".
     const scoreText =
@@ -133,7 +136,7 @@ const TrainingSessionModal = ({
         ? status.reason || 'Cannot train right now'
         : 'Ready';
     return `${scoreText} - ${cooldownText}`;
-  }, [status]);
+  }, [status, statusFailed]);
 
   const handleCheckEligibility = async () => {
     try {
@@ -232,7 +235,7 @@ const TrainingSessionModal = ({
             )}
             {statusFailed && (
               <div className="mt-1 flex items-center gap-3">
-                <InlineError message="The expected score could not be loaded." />
+                <InlineError message="The training status could not be loaded." />
                 <button
                   type="button"
                   className="underline"

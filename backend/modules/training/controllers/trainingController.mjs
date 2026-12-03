@@ -423,21 +423,18 @@ async function getTrainingStatus(horseId, requestedDiscipline) {
     // training transaction uses (an active Eager Learner is +6, anything else +5;
     // a hidden or dormant trait is inert and never shows). Null when unknown.
     let expectedDisciplineGain = null;
-    try {
-      const horseRow = await getHorseById(horseId);
-      cooldownEnd = activeTrainingCooldownEnd(horseRow?.trainingCooldown);
-      if (canonicalTrainingDiscipline(discipline)) {
-        const stored = asFlagObject(horseRow?.disciplineScores)[discipline];
-        score = Number.isFinite(stored) ? stored : 0;
-        expectedDisciplineGain = disciplineGainBreakdown(
-          horseRow?.epigeneticModifiers,
-          trainingDisciplineGain,
-        ).total;
-      }
-    } catch (error) {
-      logger.warn(
-        `[trainingController.getTrainingStatus] Error reading training cooldown: ${error.message}`,
-      );
+    // Equoria-0oay8: a failed read is not swallowed. A status without the cooldown
+    // would read as "Ready" for a horse that may be resting, so the error goes up to
+    // the outer catch and the route answers 500.
+    const horseRow = await getHorseById(horseId);
+    cooldownEnd = activeTrainingCooldownEnd(horseRow?.trainingCooldown);
+    if (canonicalTrainingDiscipline(discipline)) {
+      const stored = asFlagObject(horseRow?.disciplineScores)[discipline];
+      score = Number.isFinite(stored) ? stored : 0;
+      expectedDisciplineGain = disciplineGainBreakdown(
+        horseRow?.epigeneticModifiers,
+        trainingDisciplineGain,
+      ).total;
     }
 
     let cooldownInfo = null;

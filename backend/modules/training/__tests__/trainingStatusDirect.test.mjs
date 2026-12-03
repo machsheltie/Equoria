@@ -280,6 +280,18 @@ describe('🏋️ INTEGRATION: Training Controller - getTrainingStatus', () => {
       );
     });
 
+    // Equoria-0oay8. Old contract: a failed horse read was logged and the status
+    // still answered with no cooldown, so the window read "Ready" for a horse that
+    // might be resting. New contract: the failure surfaces as an error (the route
+    // answers 500). A horse id past the integer column's range makes the real
+    // database read throw; an unknown discipline keeps canTrain from reading the
+    // horse first, so this is the status' own horse read failing.
+    it('rejects, rather than answering without the cooldown, when the horse read fails', async () => {
+      await expect(getTrainingStatus(99999999999, 'NotARealDiscipline')).rejects.toThrow(
+        /Training status check failed/,
+      );
+    });
+
     it('should report Horse not found for a horse that does not exist', async () => {
       const result = await getTrainingStatus(999999999, 'Dressage');
 

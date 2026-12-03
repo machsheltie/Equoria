@@ -394,4 +394,20 @@ describe('TrainingSessionModal — expected score from the server gain (Equoria-
       expect(screen.getByTestId('expected-score-value')).toHaveTextContent('45');
     });
   });
+
+  // Equoria-0oay8: a failed status read must never leave the window on "Ready" or
+  // on "Awaiting status...", even when an earlier answer is cached.
+  it('replaces the summary with an unavailable line and Try again when the status fails', async () => {
+    server.use(
+      http.get(`${base}/api/v1/training/status/:horseId/:discipline`, () =>
+        HttpResponse.json({ success: false, message: 'nope' }, { status: 500 })
+      )
+    );
+    renderModal();
+    await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.getByText('Status unavailable')).toBeInTheDocument();
+    expect(screen.getByText('The training status could not be loaded.')).toBeInTheDocument();
+    expect(screen.queryByText(/Ready/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Awaiting status...')).not.toBeInTheDocument();
+  });
 });
