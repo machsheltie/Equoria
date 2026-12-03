@@ -55,7 +55,8 @@ describe('breed-data auditors (Equoria-26qjf.4 AC3 — data guard)', () => {
     expect(ok).toBe(total);
     // Old contract: 312 breeds. Owner ruling q337 (2026-11-03): keep 'Tennessee
     // Walking Horse' and remove the duplicate 'Tennessee Walking' -> 311.
-    expect(total).toBeGreaterThanOrEqual(311);
+    // Owner ruling q441 (2026-12-02): merge 'Paint Horse' into 'American Paint Horse' -> 310.
+    expect(total).toBeGreaterThanOrEqual(310);
   });
 
   test('_audit_color_rules.mjs: 0 hard errors', () => {

@@ -139,7 +139,7 @@ describe('generateInheritedConformationScores', () => {
     'American Quarter Horse',
     'Walkaloosa',
     'Lusitano',
-    'Paint Horse',
+    'American Paint Horse',
   ];
 
   test.each(allBreedNames)('breed %s produces valid inherited conformation scores', breedName => {

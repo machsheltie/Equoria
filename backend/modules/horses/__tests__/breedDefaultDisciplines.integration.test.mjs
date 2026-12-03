@@ -51,8 +51,9 @@ const seed = readdirSync(breedsDir)
 describe('breed default disciplines (q232)', () => {
   // Old contract: 312 breeds. Owner ruling q337 (2026-11-03): keep 'Tennessee
   // Walking Horse' and remove the duplicate 'Tennessee Walking' -> 311.
-  it('every one of the 311 seed breeds names a real discipline, never the placeholder', () => {
-    expect(seed).toHaveLength(311);
+  // Owner ruling q441 (2026-12-02): merge 'Paint Horse' into 'American Paint Horse' -> 310.
+  it('every one of the 310 seed breeds names a real discipline, never the placeholder', () => {
+    expect(seed).toHaveLength(310);
     const bad = seed.filter(row => !row.name || !disciplines.has(row.discipline));
     expect(bad).toEqual([]);
   });

@@ -30,7 +30,7 @@ const horseBreedMap = {
   'Silver Mist': 'American Saddlebred',
   Eclipse: 'Lusitano',
   'Copper Rose': 'Andalusian',
-  'Storm Chaser': 'Paint Horse',
+  'Storm Chaser': 'American Paint Horse',
   'Daisy Belle': 'Appaloosa',
   'Lucky Clover': 'American Quarter Horse',
 };

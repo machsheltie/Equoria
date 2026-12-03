@@ -138,7 +138,7 @@ describe('Gait Score Generation Service', () => {
       'American Quarter Horse',
       'Walkaloosa',
       'Lusitano',
-      'Paint Horse',
+      'American Paint Horse',
     ];
     // Owner ruling 2026-10-22: National Show Horse is gaited.
     const gaitedBreedNames = new Set([

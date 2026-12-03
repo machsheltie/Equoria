@@ -69,7 +69,7 @@ describe('generateConformationScores', () => {
     'American Quarter Horse',
     'Walkaloosa',
     'Lusitano',
-    'Paint Horse',
+    'American Paint Horse',
   ];
 
   test.each(allBreedNames)('breed %s produces valid conformation scores', breedName => {

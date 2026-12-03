@@ -79,7 +79,7 @@ describe('Temperament Assignment Service', () => {
         'American Quarter Horse',
         'Walkaloosa',
         'Lusitano',
-        'Paint Horse',
+        'American Paint Horse',
       ]) {
         const temperament = generateTemperament(breedName);
         expect(temperamentTypes).toContain(temperament);
@@ -123,7 +123,7 @@ describe('Temperament Assignment Service', () => {
         'American Quarter Horse',
         'Walkaloosa',
         'Lusitano',
-        'Paint Horse',
+        'American Paint Horse',
       ]) {
         const profile = getBreedProfile(breedName);
         expect(profile).toBeDefined();
@@ -145,7 +145,7 @@ describe('Temperament Assignment Service', () => {
         'American Quarter Horse',
         'Walkaloosa',
         'Lusitano',
-        'Paint Horse',
+        'American Paint Horse',
       ]) {
         const weights = getBreedProfile(breedName).temperamentWeights;
         const sum = Object.values(weights).reduce((a, b) => a + b, 0);
@@ -166,7 +166,7 @@ describe('Temperament Assignment Service', () => {
         'American Quarter Horse',
         'Walkaloosa',
         'Lusitano',
-        'Paint Horse',
+        'American Paint Horse',
       ]) {
         const weights = getBreedProfile(breedName).temperamentWeights;
         const keys = Object.keys(weights);
@@ -189,7 +189,7 @@ describe('Temperament Assignment Service', () => {
         'American Quarter Horse',
         'Walkaloosa',
         'Lusitano',
-        'Paint Horse',
+        'American Paint Horse',
       ]) {
         const weights = getBreedProfile(breedName).temperamentWeights;
         for (const [_type, weight] of Object.entries(weights)) {

@@ -53,8 +53,9 @@ const GAITED = 'American Saddlebred';
 describe('the DB breed profiles agree with the seed files (owner ruling 2026-10-21)', () => {
   // Old contract: 312 breeds. Owner ruling q337 (2026-11-03): keep 'Tennessee
   // Walking Horse' and remove the duplicate 'Tennessee Walking' -> 311.
-  it('has 311 seed breeds', () => {
-    expect(Object.keys(seedProfiles)).toHaveLength(311);
+  // Owner ruling q441 (2026-12-02): merge 'Paint Horse' into 'American Paint Horse' -> 310.
+  it('has 310 seed breeds', () => {
+    expect(Object.keys(seedProfiles)).toHaveLength(310);
   });
 
   it.each(Object.keys(seedProfiles))('%s: same conformation, gaits, gaited status and temperament odds', name => {
@@ -115,8 +116,10 @@ describe('the DB breed profiles agree with the seed files (owner ruling 2026-10-
       (seedProfiles[name].allowedAlleles?.SW_SplashWhite ?? []).includes(`${allele}/n`),
     );
 
-  it('19 breeds admit SW1/n and 3 admit SW2/n', () => {
-    expect(splashCarriers('SW1')).toHaveLength(19);
+  // Old contract: 19 breeds admit SW1/n. Owner ruling q441 (2026-12-02): 'Paint Horse'
+  // (an SW1 breed) is merged into 'American Paint Horse' -> 18.
+  it('18 breeds admit SW1/n and 3 admit SW2/n', () => {
+    expect(splashCarriers('SW1')).toHaveLength(18);
     expect(splashCarriers('SW2')).toEqual(['American Indian Horse', 'American Paint Horse', 'American Warmblood']);
   });
 

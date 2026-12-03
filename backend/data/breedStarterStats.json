@@ -15498,55 +15498,5 @@
       "mean": 15,
       "std": 3
     }
-  },
-  "Paint Horse": {
-    "agility": {
-      "mean": 18,
-      "std": 3
-    },
-    "balance": {
-      "mean": 16,
-      "std": 3
-    },
-    "boldness": {
-      "mean": 17,
-      "std": 3
-    },
-    "endurance": {
-      "mean": 15,
-      "std": 3
-    },
-    "flexibility": {
-      "mean": 16,
-      "std": 3
-    },
-    "focus": {
-      "mean": 16,
-      "std": 3
-    },
-    "intelligence": {
-      "mean": 16,
-      "std": 3
-    },
-    "obedience": {
-      "mean": 16,
-      "std": 3
-    },
-    "precision": {
-      "mean": 15,
-      "std": 3
-    },
-    "speed": {
-      "mean": 20,
-      "std": 3
-    },
-    "stamina": {
-      "mean": 16,
-      "std": 3
-    },
-    "strength": {
-      "mean": 18,
-      "std": 3
-    }
   }
 }

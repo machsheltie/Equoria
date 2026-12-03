@@ -34,7 +34,7 @@ const seedBreedNames = [
   'American Quarter Horse',
   'Walkaloosa',
   'Lusitano',
-  'Paint Horse',
+  'American Paint Horse',
 ];
 
 describe('SEED: horses receive a permanent breed-weighted temperament (Equoria-o7pnn)', () => {

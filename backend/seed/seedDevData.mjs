@@ -72,7 +72,10 @@ const BREEDS = [
     name: 'Lusitano',
     description: 'Courageous Iberian breed known for agility and classical movements',
   },
-  { name: 'Paint Horse', description: 'Colorful stock horse breed excelling in western events' },
+  {
+    name: 'American Paint Horse',
+    description: 'Colorful stock horse breed excelling in western events',
+  },
 ];
 
 // ── User data ───────────────────────────────────────────────────────────────
@@ -168,7 +171,7 @@ const HORSES = [
     name: 'Storm Chaser',
     sex: 'Stallion',
     age: 5,
-    breed: 'Paint Horse',
+    breed: 'American Paint Horse',
     userIdx: 1,
   },
   { name: 'Daisy Belle', sex: 'Mare', age: 2, breed: 'Appaloosa', userIdx: 1 },
