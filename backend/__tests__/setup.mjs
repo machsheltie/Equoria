@@ -10,6 +10,8 @@ import { randomBytes } from 'node:crypto';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { applyTestRateLimitProfile } from '../tests/config/testRateLimitProfile.mjs';
 import { installBreedProfileCache } from '../tests/config/installBreedProfileCache.mjs';
+// Test Memory Budget (2026-12-02): fail a test once this process passes 1.5 GB RSS.
+import '../tests/config/memoryGuard.mjs';
 
 // The DB breed cache, as in tests/setup.mjs (Equoria-fbnw8: no JSON fallback).
 await installBreedProfileCache();

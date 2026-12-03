@@ -4,6 +4,8 @@ import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { applyTestRateLimitProfile } from './config/testRateLimitProfile.mjs';
 import { installBreedProfileCache } from './config/installBreedProfileCache.mjs';
+// Test Memory Budget (2026-12-02): fail a test once this process passes 1.5 GB RSS.
+import './config/memoryGuard.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);

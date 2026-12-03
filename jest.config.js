@@ -125,6 +125,8 @@ export default {
     {
       displayName: 'unit',
       roots: ['<rootDir>/tests/unit'],
+      // Test Memory Budget (2026-12-02): the RSS guard (backend/tests/config/memoryGuard.mjs).
+      setupFilesAfterEnv: ['<rootDir>/backend/tests/config/memoryGuard.mjs'],
       testMatch: [`${REPO_GLOB_ROOT}/tests/unit/**/*.test.{js,mjs}`],
       testEnvironment: 'node',
       preset: null,

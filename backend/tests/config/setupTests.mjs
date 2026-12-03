@@ -6,6 +6,8 @@
  */
 
 import { jest, expect } from '@jest/globals';
+// Test Memory Budget (2026-12-02): fail a test once this process passes 1.5 GB RSS.
+import './memoryGuard.mjs';
 
 // Configure test environment
 process.env.NODE_ENV = 'test';

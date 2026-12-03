@@ -24,6 +24,24 @@ afterEach(() => {
   cleanup();
 });
 
+// Test Memory Budget (laptop-wide rule, 2026-12-02): on this 16 GB laptop a test
+// process once grew to 14-22 GB and Windows killed the running sessions. The
+// heap limit does not cover native memory, so after every test fail once the
+// whole process's resident set passes 1.5 GB. Fix the leak; never raise the
+// limit. GitHub's runners (CI set) are not this laptop and are not guarded.
+const testRssLimitBytes = 1.5 * 1024 ** 3;
+if (!process.env.CI) {
+  afterEach((context) => {
+    const rss = process.memoryUsage().rss;
+    if (rss > testRssLimitBytes) {
+      throw new Error(
+        `Test memory guard: this process holds ${Math.round(rss / 1024 ** 2)} MB (limit 1536 MB) after ` +
+          `${context.task.name}. Close what the test opened; do not raise the limit.`
+      );
+    }
+  });
+}
+
 // Suppress console logs during tests
 global.console.log = () => {};
 global.console.debug = () => {};
