@@ -58,7 +58,7 @@ import {
 import { healthScorePercent } from '../rules/healthScoring.mjs';
 import { tackPoints } from '../rules/tackScoring.mjs';
 import { riderGrowthPoints } from '../../../constants/staffGrowth.mjs';
-import { visibleTraitKeys } from '../../../utils/publicTraitView.mjs';
+import { hiddenTraitSet, visibleTraitKeys } from '../../../utils/publicTraitView.mjs';
 
 /**
  * The ridden base: 50% primary + 30% secondary + 20% tertiary of the
@@ -119,6 +119,38 @@ export function rollLuckPercent(rng) {
 }
 
 /**
+ * Heart (Legendary, positive; owner-approved, Equoria-bahlm): the lowest luck an
+ * active Heart horse can have. It negates the bottom four points of the +1..+10%
+ * roll, so effective luck = max(5, rolled): 1..4 become 5, 5..10 stay. It does not
+ * re-roll, add 5 or pass the 10% ceiling.
+ */
+export const heartLuckFloorPercent = 5;
+
+/**
+ * Is Heart active on this horse? Only a revealed, switched-on Heart counts: it must be
+ * in the positive list (a hidden or dormant Heart is not) and never also hidden.
+ * @param {unknown} epigeneticModifiers - the horse's stored column
+ * @returns {boolean}
+ */
+export function hasActiveHeart(epigeneticModifiers) {
+  return (
+    visibleTraitKeys(epigeneticModifiers).includes('heart') &&
+    !hiddenTraitSet(epigeneticModifiers).has('heart')
+  );
+}
+
+/**
+ * Apply Heart to a rolled luck percent. The one place the floor lives; the scorer
+ * calls it once per entry.
+ * @param {number} rolledLuckPercent - Whole percent 1..10 from rollLuckPercent.
+ * @param {boolean} heartActive
+ * @returns {number} Whole percent 1..10.
+ */
+export function effectiveLuckPercent(rolledLuckPercent, heartActive) {
+  return heartActive ? Math.max(heartLuckFloorPercent, rolledLuckPercent) : rolledLuckPercent;
+}
+
+/**
  * Apply the summed modifier percentages once (owner ruling C2):
  * round(base x (1 + sum / 100)), x.5 or more up, x.4 or less down. Float
  * noise below a millionth is dropped first so an exact x.5 is not read as
@@ -141,7 +173,8 @@ export function applyPercentTerms(base, percentTerms) {
  * C1/C2). Epic Equoria-k1p62, owner rulings 2026-10-23: the flat points are
  * the horse's trained value in the discipline (decision B) and the saddle and
  * bridle (discipline tack +5 each in its own discipline, All Purpose +2 each,
- * decision A). The percent terms are luck (+1..+10%), the rider's bonus minus
+ * decision A). The percent terms are luck (+1..+10%, never below +5% for an active
+ * Heart, which the breakdown records as rolledLuckPercent and luckPercent), the rider's bonus minus
  * penalty, temperament (+5 / 0 / -5, B6) and health (+5 / +3 / 0 / -3 / -5,
  * decision C). Traits add nothing until they are reworked. Before B5, luck was
  * ±9 points added to the base and the rider was a second multiplication.
@@ -201,7 +234,12 @@ export function scoreShowEntries({
           trainingPoints: 0,
           tackPoints: 0,
         };
-    const luckPercent = rollLuckPercent(rng); // one roll per horse per competition (C1)
+    const rolledLuckPercent = rollLuckPercent(rng); // one roll per horse per competition (C1)
+    // Heart (Equoria-bahlm): an active Heart floors the roll at 5%, here and nowhere else.
+    const luckPercent = effectiveLuckPercent(
+      rolledLuckPercent,
+      hasActiveHeart(h.epigeneticModifiers),
+    );
 
     // Apply rider modifiers if an active rider is assigned to this horse.
     // computeRiderModifiers returns 0/0 for missing/null/malformed input —
@@ -259,6 +297,7 @@ export function scoreShowEntries({
       trainingPoints,
       tackPoints: tackBonus,
       riderItemPoints,
+      rolledLuckPercent,
       luckPercent,
       riderPercent,
       temperamentPercent: temperamentTerm,

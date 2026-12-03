@@ -54,6 +54,8 @@ const inputKeys = [
   'luckPercent',
   'riderItemPoints',
   'riderPercent',
+  // Equoria-bahlm: the rolled luck is recorded next to the effective luck (Heart floors it).
+  'rolledLuckPercent',
   'tackPoints',
   'temperamentPercent',
   'trainingPoints',
@@ -150,7 +152,11 @@ describe('settlement records each entry’s score inputs on its result (q01)', (
     const byHorse = new Map(rows.map(r => [r.horseId, r]));
 
     expect(Object.keys(byHorse.get(calm.id).scoreInputs).sort()).toEqual(inputKeys);
-    expect(byHorse.get(calm.id).scoreInputs).toMatchObject({ luckPercent: 1, temperamentPercent: 5 });
+    expect(byHorse.get(calm.id).scoreInputs).toMatchObject({
+      rolledLuckPercent: 1,
+      luckPercent: 1,
+      temperamentPercent: 5,
+    });
     expect(byHorse.get(nervous.id).scoreInputs).toMatchObject({ luckPercent: 1, temperamentPercent: -5 });
     expect(Number(byHorse.get(calm.id).score)).toBe(106);
   });
