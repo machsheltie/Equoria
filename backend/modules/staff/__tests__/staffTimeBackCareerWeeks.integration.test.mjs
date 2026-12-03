@@ -25,6 +25,7 @@ import { CronJobMonitor } from '../../../services/jobs/cronJobMonitor.mjs';
 import { processWeeklyCareerProgression } from '../../grooms/index.mjs';
 import { incrementWeeklyCareerWeeks } from '../../trainers/index.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { createBarrierClient, holdLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { checkFreshCode, requestFreshCode } from '../services/staffFreshCodeService.mjs';
 import { setJobHold } from '../services/jobHoldService.mjs';
 import { applyTimeBack, parseWindow, previewTimeBack, undoTimeBack } from '../services/timeBackService.mjs';
@@ -79,6 +80,16 @@ beforeAll(async () => {
     await prisma.timeBack.deleteMany({ where: { id: { in: ids } } });
   }, 'time-backs');
   cleanup.add(() => prisma.cronRunLog.deleteMany({ where: { id: { in: made.runLogs } } }), 'run logs');
+  // The career weeks recorded for this suite's own staff (by the passes and
+  // tickOneStaff). The staff_career_ticks ledger is raw SQL only.
+  cleanup.add(
+    () => prisma.$executeRaw`
+      DELETE FROM "staff_career_ticks"
+      WHERE ("staffKind" = 'groom' AND "staffId" = ANY(${made.grooms}::int[]))
+        OR ("staffKind" = 'rider' AND "staffId" = ANY(${made.riders}::int[]))
+        OR ("staffKind" = 'trainer' AND "staffId" = ANY(${made.trainers}::int[]))`,
+    'career-week records',
+  );
   cleanup.add(
     () => prisma.groomRetirementSchedule.deleteMany({ where: { groomId: { in: made.grooms } } }),
     'schedules',
@@ -373,13 +384,36 @@ describe('Time-back gives back only the career weeks a weekly pass added', () =>
 describe('A recorded career week is given back at most once', () => {
   const second = 1000;
 
-  /** The outage's first whole minute (at least two minutes from now) and the service's clock. */
-  function outage() {
-    const P = toMinute(Date.now() + 3 * minute).getTime();
+  /**
+   * The outage's first whole minute (at least two minutes from now, or `ahead`
+   * minutes, clear of the earlier scenarios' windows) and the service's clock.
+   */
+  function outage(ahead = 3) {
+    const P = toMinute(Date.now() + ahead * minute).getTime();
     return { P, clock: new Date(P + 5 * minute) };
   }
 
   const wall = (from, to) => ({ start: easternWall(new Date(from)), end: easternWall(new Date(to)) });
+  const groomRule = jobCounterRules.find(r => r.key === 'Groom.careerWeeks');
+
+  /**
+   * The groom counter rule alone, as its own time-back record. The service
+   * refuses an overlapping apply; this checks the counter rule itself.
+   */
+  async function giveBack(input, clock) {
+    const window = parseWindow(input, clock);
+    const record = await prisma.timeBack.create({
+      data: {
+        windowStart: window.start,
+        windowEnd: window.end,
+        pauseSeconds: Math.round(window.pauseMs / 1000),
+        appliedById: owner.id,
+        summary: {},
+      },
+    });
+    await prisma.$transaction(tx => applyCounterRuleTx(tx, record.id, groomRule, windowParams(window)));
+    return record;
+  }
 
   it('undo after a later week, then a corrected re-apply: the outage week comes off once, never twice', async () => {
     const player = await makeUser('user');
@@ -454,38 +488,21 @@ describe('A recorded career week is given back at most once', () => {
     expect(await weeksOf('groom', [groom])).toEqual([10]);
     const A = wall(P, P + 2 * minute);
     const B = wall(P + minute, P + 4 * minute);
-    const groomRule = jobCounterRules.find(r => r.key === 'Groom.careerWeeks');
 
-    // The service refuses an overlapping apply; this checks the counter rule
-    // itself, so a second time-back over the same weeks gives none of them back.
-    const giveBack = async input => {
-      const window = parseWindow(input, clock);
-      const record = await prisma.timeBack.create({
-        data: {
-          windowStart: window.start,
-          windowEnd: window.end,
-          pauseSeconds: Math.round(window.pauseMs / 1000),
-          appliedById: owner.id,
-          summary: {},
-        },
-      });
-      await prisma.$transaction(tx => applyCounterRuleTx(tx, record.id, groomRule, windowParams(window)));
-      return record;
-    };
-
-    const first = await giveBack(A);
+    // A second time-back over the same weeks gives none of them back.
+    const first = await giveBack(A, clock);
     expect(await weeksOf('groom', [groom])).toEqual([9]);
     expect((await previewTimeBack(A, clock)).fields['Groom.careerWeeks']).toBe(0);
 
     // B overlaps A: only the week A did not cover comes off.
-    const overlapping = await giveBack(B);
+    const overlapping = await giveBack(B, clock);
     expect(await weeksOf('groom', [groom])).toEqual([8]);
     expect(await changesOf(overlapping.id, 'grooms', [groom])).toEqual([
       { rowId: String(groom.id), oldValue: 9, newValue: 8 },
     ]);
 
     // A again: both of its weeks are already given back.
-    const again = await giveBack(A);
+    const again = await giveBack(A, clock);
     expect(await weeksOf('groom', [groom])).toEqual([8]);
     expect(await changesOf(again.id, 'grooms', [groom])).toEqual([]);
 
@@ -494,5 +511,201 @@ describe('A recorded career week is given back at most once', () => {
       await undoTimeBack({ actor: owner, timeBackId: record.id, proof: await ownerProof('timeBackUndo') });
     }
     expect(await weeksOf('groom', [groom])).toEqual([10]);
+  }, 120_000);
+
+  it('when the 0 floor stops a give-back short, only the weeks it took are marked given back (Equoria-tosyd)', async () => {
+    const player = await makeUser('user');
+    const groom = await makeGroom(player.id, 5);
+    const { P, clock } = outage(10);
+    const A = wall(P, P + 2 * minute);
+    // Three weeks recorded inside A: 5 -> 8.
+    for (const at of [20, 40, 60]) {
+      expect(await tickOneStaff(prisma, 'groom', groom.id, new Date(P + at * second))).toBe(1);
+    }
+    // The count falls below the weeks recorded. No game code lowers it today
+    // (the passes only add, a time-back takes only recorded weeks), so the test sets it.
+    await prisma.groom.update({ where: { id: groom.id }, data: { careerWeeks: 2 } });
+
+    // A takes the 2 weeks the count holds, and marks 2 of the 3 given back.
+    const first = await giveBack(A, clock);
+    expect(await weeksOf('groom', [groom])).toEqual([0]);
+    expect(await changesOf(first.id, 'grooms', [groom])).toEqual([
+      { rowId: String(groom.id), oldValue: 2, newValue: 0 },
+    ]);
+    const firstMarks = await givenBackMarks(first.id, groom);
+    expect(firstMarks).toHaveLength(2);
+
+    // The week it could not take stays open: once the count holds weeks
+    // again, a give-back over A takes that week, and only it.
+    await prisma.groom.update({ where: { id: groom.id }, data: { careerWeeks: 4 } });
+    const second = await giveBack(A, clock);
+    expect(await weeksOf('groom', [groom])).toEqual([3]);
+    expect(await changesOf(second.id, 'grooms', [groom])).toEqual([
+      { rowId: String(groom.id), oldValue: 4, newValue: 3 },
+    ]);
+    const secondMarks = await givenBackMarks(second.id, groom);
+    expect(secondMarks).toHaveLength(1);
+    expect([...firstMarks, ...secondMarks].sort((a, b) => a - b)).toEqual(await recordedWeeks(groom));
+
+    // Every recorded week is given back once now.
+    const third = await giveBack(A, clock);
+    expect(await weeksOf('groom', [groom])).toEqual([3]);
+    expect(await changesOf(third.id, 'grooms', [groom])).toEqual([]);
+
+    // Undoing each adds back exactly what it took: 2 and 1.
+    for (const record of [first, second, third]) {
+      await undoTimeBack({ actor: owner, timeBackId: record.id, proof: await ownerProof('timeBackUndo') });
+    }
+    expect(await weeksOf('groom', [groom])).toEqual([6]);
+  }, 120_000);
+});
+
+/** The ids of the career weeks recorded for `groom`, ascending. */
+async function recordedWeeks(groom) {
+  const rows = await prisma.$queryRaw`
+    SELECT "id" FROM "staff_career_ticks"
+    WHERE "staffKind" = 'groom' AND "staffId" = ${groom.id} ORDER BY "id"`;
+  return rows.map(r => r.id);
+}
+
+/** The ids of `groom`'s recorded weeks that time-back `timeBackId` marked given back, ascending. */
+async function givenBackMarks(timeBackId, groom) {
+  const recorded = (await recordedWeeks(groom)).map(String);
+  const rows = await prisma.timeBackChange.findMany({
+    where: { timeBackId, tableName: 'staff_career_ticks', field: 'givenBack', rowId: { in: recorded } },
+    select: { rowId: true },
+  });
+  return rows.map(r => Number(r.rowId)).sort((a, b) => a - b);
+}
+
+/**
+ * Apply and undo lock the staff rows of a career-week counter in ascending id
+ * order (Equoria-tosyd), the order every multi-row lock in the time-back takes,
+ * whatever order the window's records or a time-back's change rows list them.
+ *
+ * A barrier on its own connection holds the highest-id groom; the give-back
+ * queues on it (counted by pg_blocking_pids of the barrier only). While it
+ * waits, every lower-id groom must already be locked by it: a probe that skips
+ * locked rows sees none of them.
+ */
+describe('Apply and undo lock career-week rows in ascending id order', () => {
+  let barrierClient;
+
+  beforeAll(() => {
+    barrierClient = createBarrierClient();
+    cleanup.add(() => barrierClient.$disconnect(), 'barrier client');
+  });
+
+  /** Ids among `ids` that no transaction holds a row lock on now (probe on the app client). */
+  const unlockedGrooms = ids =>
+    prisma.$transaction(async tx => {
+      const rows = await tx.$queryRaw`
+        SELECT "id" FROM "grooms" WHERE "id" = ANY(${ids}::int[])
+        ORDER BY "id" FOR NO KEY UPDATE SKIP LOCKED`;
+      return rows.map(r => r.id);
+    });
+
+  /** Run `work` while the barrier holds the highest-id groom; returns its outcome and the probe. */
+  async function behindHighestGroom(grooms, work) {
+    const ids = grooms.map(g => g.id).sort((a, b) => a - b);
+    const highest = ids.at(-1);
+    const barrier = await holdLock(
+      barrierClient,
+      tx => tx.$queryRaw`SELECT "id" FROM "grooms" WHERE "id" = ${highest} FOR NO KEY UPDATE`,
+    );
+    let running;
+    let unlocked;
+    try {
+      running = work().then(
+        result => ({ result }),
+        error => ({ error }),
+      );
+      await barrier.waitForQueued(1);
+      unlocked = await unlockedGrooms(ids.slice(0, -1));
+    } finally {
+      await barrier.release();
+    }
+    return { ...(await running), unlocked };
+  }
+
+  const second = 1000;
+  const wall = (from, to) => ({ start: easternWall(new Date(from)), end: easternWall(new Date(to)) });
+
+  async function fourGrooms(careerWeeks) {
+    const player = await makeUser('user');
+    const grooms = [];
+    for (let i = 0; i < 4; i += 1) {
+      grooms.push(await makeGroom(player.id, careerWeeks));
+    }
+    return grooms;
+  }
+
+  it('apply: queued on the highest-id groom, it already holds every lower one', async () => {
+    const grooms = await fourGrooms(5);
+    const P = toMinute(Date.now() + 20 * minute).getTime();
+    const clock = new Date(P + 5 * minute);
+    // One week each inside the window, recorded highest id first.
+    for (const groom of [...grooms].reverse()) {
+      expect(await tickOneStaff(prisma, 'groom', groom.id, new Date(P + 30 * second))).toBe(1);
+    }
+    const groomRule = jobCounterRules.find(r => r.key === 'Groom.careerWeeks');
+    const window = parseWindow(wall(P, P + 2 * minute), clock);
+    const record = await prisma.timeBack.create({
+      data: {
+        windowStart: window.start,
+        windowEnd: window.end,
+        pauseSeconds: Math.round(window.pauseMs / 1000),
+        appliedById: owner.id,
+        summary: {},
+      },
+    });
+
+    const { error, unlocked } = await behindHighestGroom(grooms, () =>
+      prisma.$transaction(tx => applyCounterRuleTx(tx, record.id, groomRule, windowParams(window))),
+    );
+    expect(error).toBeUndefined();
+    expect(unlocked).toEqual([]);
+    expect(await weeksOf('groom', grooms)).toEqual([5, 5, 5, 5]);
+
+    await undoTimeBack({ actor: owner, timeBackId: record.id, proof: await ownerProof('timeBackUndo') });
+    expect(await weeksOf('groom', grooms)).toEqual([6, 6, 6, 6]);
+  }, 120_000);
+
+  it('undo: queued on the highest-id groom, it already holds every lower one', async () => {
+    const grooms = await fourGrooms(4);
+    const P = toMinute(Date.now() + 30 * minute).getTime();
+    const window = parseWindow(wall(P, P + 2 * minute), new Date(P + 5 * minute));
+    // The record of an apply that took one week from each, its change rows in
+    // the order that apply met the grooms: highest id first (an apply before
+    // Equoria-tosyd recorded them in its join order).
+    const record = await prisma.timeBack.create({
+      data: {
+        windowStart: window.start,
+        windowEnd: window.end,
+        pauseSeconds: Math.round(window.pauseMs / 1000),
+        appliedById: owner.id,
+        summary: {},
+      },
+    });
+    for (const groom of [...grooms].reverse()) {
+      await prisma.timeBackChange.create({
+        data: {
+          timeBackId: record.id,
+          tableName: 'grooms',
+          rowId: String(groom.id),
+          field: 'careerWeeks',
+          oldValue: 5,
+          newValue: 4,
+        },
+      });
+    }
+    const proof = await ownerProof('timeBackUndo');
+
+    const { error, unlocked } = await behindHighestGroom(grooms, () =>
+      undoTimeBack({ actor: owner, timeBackId: record.id, proof }),
+    );
+    expect(error).toBeUndefined();
+    expect(unlocked).toEqual([]);
+    expect(await weeksOf('groom', grooms)).toEqual([5, 5, 5, 5]);
   }, 120_000);
 });

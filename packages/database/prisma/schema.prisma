@@ -2296,6 +2296,8 @@ model TimeBackChange {
   newValue   Json?
 
   @@index([timeBackId, tableName, field])
+  /// The already-given-back lookup: the marks on one row across all time-backs (Equoria-tosyd).
+  @@index([tableName, field, rowId])
   @@map("time_back_changes")
 }
 
