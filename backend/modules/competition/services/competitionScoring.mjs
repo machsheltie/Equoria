@@ -177,7 +177,10 @@ export function applyPercentTerms(base, percentTerms) {
  * decision A). The percent terms are luck (+1..+10%, never below +5% for an active
  * Heart, which the breakdown records as rolledLuckPercent and luckPercent), the rider's bonus minus
  * penalty, temperament (+5 / 0 / -5, B6) and health (+5 / +3 / 0 / -3 / -5,
- * decision C). Traits add nothing until they are reworked. Before B5, luck was
+ * decision C). Traits add only two terms: an active Heart floors luck at +5%
+ * (above) and an active Fragile takes 1% off twelve strenuous disciplines
+ * (fragilePercent, rules/fragilePenalty.mjs); every other trait adds nothing
+ * until it is reworked. Before B5, luck was
  * ±9 points added to the base and the rider was a second multiplication.
  *
  * @param {Object} input
@@ -266,7 +269,8 @@ export function scoreShowEntries({
           })
         : 0;
     // Owner ruling 2026-10-23 (Equoria-k1p62): traits contribute nothing to a
-    // show score until they are reworked, and flags are traits (2026-10-19),
+    // show score until they are reworked (only Heart's luck floor and Fragile's
+    // -1% have been reworked so far), and flags are traits (2026-10-19),
     // so the horse's flags no longer adjust the rider percents (the old
     // applyRiderCompatibility, Equoria-grys6, was deleted with the flag store,
     // Equoria-efs4j).

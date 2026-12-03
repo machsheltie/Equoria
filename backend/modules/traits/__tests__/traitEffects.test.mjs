@@ -79,7 +79,8 @@ describe('getAllTraitEffects', () => {
     expect(all.resilient).toBeDefined();
     expect(all.eagerLearner).toBeDefined();
     expect(all.peopleTrusting).toBeDefined();
-    expect(all.fragile).toBeDefined();
+    // Old contract: Fragile carried injury, recovery, inconsistency and -3.5%/-8%/-6%/-5% score modifiers. Owner rulings 2026-10-26 (no stress) and 2026-12-02 (no injuries; Fragile = -1% in twelve disciplines only) removed them.
+    expect(all.fragile).toBeUndefined();
     expect(all.calm).toBeUndefined();
     expect(all.bold).toBeUndefined();
     expect(all.intelligent).toBeUndefined();
@@ -227,11 +228,10 @@ describe('traitEffects — exact per-trait definitions (merged from legacy backe
   });
 
   describe('negative traits — exact penalty values', () => {
-    it('fragile has correct penalties', () => {
-      const e = getTraitEffects('fragile');
-      expect(e.competitionScoreModifier).toBe(-0.035);
-      expect(e.injuryRisk).toBe(0.3);
-      expect(e.disciplineModifiers['Cross Country']).toBe(-0.08);
+    // Old contract: Fragile carried injury, recovery, inconsistency and -3.5%/-8%/-6%/-5% score modifiers. Owner rulings 2026-10-26 (no stress) and 2026-12-02 (no injuries; Fragile = -1% in twelve disciplines only) removed them.
+    it('fragile carries no injury, recovery, stress or score-modifier data', () => {
+      expect(getTraitEffects('fragile')).toBeNull();
+      expect(hasTraitEffect('fragile')).toBe(false);
     });
 
     it('nervous and lazy, no longer traits, have no penalties', () => {
@@ -263,11 +263,10 @@ describe('traitEffects — exact per-trait definitions (merged from legacy backe
       expect(resilient.disciplineModifiers['Racing']).toBeGreaterThan(0);
     });
 
-    it('negative traits have negative discipline penalties', () => {
-      const fragile = getTraitEffects('fragile');
-      expect(fragile.disciplineModifiers['Racing']).toBeLessThan(0);
-      expect(fragile.disciplineModifiers['Show Jumping']).toBeLessThan(0);
-      expect(fragile.disciplineModifiers['Cross Country']).toBeLessThan(0);
+    // Old contract: Fragile carried injury, recovery, inconsistency and -3.5%/-8%/-6%/-5% score modifiers. Owner rulings 2026-10-26 (no stress) and 2026-12-02 (no injuries; Fragile = -1% in twelve disciplines only) removed them.
+    it('fragile no longer carries negative discipline penalties here', () => {
+      expect(getTraitEffects('fragile')).toBeNull();
+      expect(getCombinedTraitEffects(['fragile']).disciplineModifiers ?? {}).toEqual({});
     });
   });
 
@@ -281,9 +280,10 @@ describe('traitEffects — exact per-trait definitions (merged from legacy backe
   });
 
   describe('getAllTraitEffects — includes negative/rare categories', () => {
-    it('includes fragile; no lazy, nervous, legendaryBloodline (q117) and no burnout (Equoria-0d4wa)', () => {
+    // Old contract: Fragile carried injury, recovery, inconsistency and -3.5%/-8%/-6%/-5% score modifiers. Owner rulings 2026-10-26 (no stress) and 2026-12-02 (no injuries; Fragile = -1% in twelve disciplines only) removed them.
+    it('no fragile (owner rulings 2026-10-26, 2026-12-02), no lazy, nervous, legendaryBloodline (q117) and no burnout (Equoria-0d4wa)', () => {
       const all = getAllTraitEffects();
-      expect(all.fragile).toBeDefined();
+      expect(all.fragile).toBeUndefined();
       expect(all.lazy).toBeUndefined();
       expect(all.nervous).toBeUndefined();
       expect(all.legendaryBloodline).toBeUndefined();

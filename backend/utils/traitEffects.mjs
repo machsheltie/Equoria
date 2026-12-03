@@ -81,26 +81,10 @@ const traitEffects = {
 
   // ===== NEGATIVE TRAITS =====
 
-  fragile: {
-    // Training effects
-    trainingInjuryRisk: 0.3, // 30% higher injury risk from training
-    trainingIntensityLimit: 0.2, // 20% lower max training intensity
-
-    // Competition effects
-    competitionScoreModifier: -0.035, // -3.5% to final score
-    injuryRisk: 0.3, // 30% higher injury risk
-    performanceInconsistency: 0.25, // 25% more inconsistent performance
-
-    // Recovery effects
-    injuryRecoveryPenalty: 0.3, // 30% slower injury recovery
-
-    // Discipline-specific penalties
-    disciplineModifiers: {
-      'Cross Country': -0.08,
-      'Show Jumping': -0.06,
-      Racing: -0.05,
-    },
-  },
+  // Fragile carries no entry: owner rulings 2026-10-26 (no stress) and 2026-12-02
+  // (no injuries; Fragile is -1% in twelve strenuous disciplines only) removed
+  // its injury, recovery and old score modifiers. Its -1% lives in
+  // modules/competition/rules/fragilePenalty.mjs.
 
   // Owner ruling 2026-10-27 (q117; Equoria-2d55z): only roster traits keep an
   // entry. Effects keyed to traits no longer on the roster were removed, so a

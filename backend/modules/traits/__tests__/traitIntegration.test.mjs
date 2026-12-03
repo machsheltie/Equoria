@@ -63,16 +63,17 @@ describe('🎮 UNIT: Trait Integration System - Gameplay Effect Application', ()
       expect(effects.bondingBonus).toBeGreaterThan(0);
     });
 
-    it('should combine positive and negative trait effects', () => {
-      const traits = ['eagerLearner', 'fragile', 'peopleTrusting'];
-      const effects = getCombinedTraitEffects(traits);
+    // Old contract: Fragile carried injury, recovery, inconsistency and -3.5%/-8%/-6%/-5% score modifiers, so listing it
+    // beside positive traits produced a mix of positive and negative effects. Owner rulings 2026-10-26 (no stress) and
+    // 2026-12-02 (no injuries; Fragile = -1% in twelve disciplines only) removed that data, so Fragile adds nothing here.
+    it('should add nothing for fragile beside positive trait effects', () => {
+      const withFragile = getCombinedTraitEffects(['eagerLearner', 'fragile', 'peopleTrusting']);
+      const without = getCombinedTraitEffects(['eagerLearner', 'peopleTrusting']);
 
-      // Should have both positive and negative modifiers
-      expect(effects.trainingXpModifier).toBeDefined();
-      expect(effects.bondingBonus).toBeDefined();
-      expect(effects.injuryRisk).toBe(0.3); // fragile
-      // eagerLearner +0.02 and fragile -0.035
-      expect(effects.competitionScoreModifier).toBeLessThan(0);
+      expect(withFragile.trainingXpModifier).toBeDefined();
+      expect(withFragile.bondingBonus).toBeDefined();
+      expect(withFragile.injuryRisk).toBeUndefined();
+      expect(withFragile).toEqual(without);
     });
 
     it('should handle empty trait arrays', () => {

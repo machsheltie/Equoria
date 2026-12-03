@@ -50,22 +50,9 @@ const traitCompetitionEffects = {
       Eventing: { scoreModifier: 0.04, description: 'Adapts well to varied challenges' },
     },
   },
-
-  // Negative traits
-  fragile: {
-    name: 'Fragile',
-    type: 'negative',
-    general: {
-      scoreModifier: -0.035, // -3.5% to final score
-      injuryRisk: 0.3, // 30% higher injury risk
-      description: 'Higher risk of injury and performance inconsistency',
-    },
-    disciplines: {
-      'Cross Country': { scoreModifier: -0.08, description: 'High risk on demanding terrain' },
-      'Show Jumping': { scoreModifier: -0.06, description: 'Vulnerable to jumping strain' },
-      Racing: { scoreModifier: -0.05, description: 'May not handle racing intensity' },
-    },
-  },
+  // Fragile carries no entry: owner rulings 2026-10-26 (no stress) and
+  // 2026-12-02 (no injuries; -1% in twelve strenuous disciplines only). That
+  // -1% lives in modules/competition/rules/fragilePenalty.mjs.
 };
 
 /**

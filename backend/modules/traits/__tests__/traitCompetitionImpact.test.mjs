@@ -7,7 +7,7 @@
  * entries for traits no longer on it (bold, intelligent, calm, athletic,
  * nervous, stubborn, legendaryBloodline and the rest) were removed, so those
  * names now apply nothing. The mechanics are exercised with the entries that
- * remain (resilient, eagerLearner, fragile); where a test needs four or five
+ * remain (resilient, eagerLearner); where a test needs four or five
  * applied traits it lists a remaining trait twice, because the calculator
  * counts every listed trait.
  */
@@ -54,7 +54,9 @@ describe('getAllTraitCompetitionEffects', () => {
 
   it('holds exactly the roster traits that keep a competition effect', () => {
     const effects = getAllTraitCompetitionEffects();
-    expect(Object.keys(effects).sort()).toEqual(['eagerLearner', 'fragile', 'resilient']);
+    // Old contract: Fragile carried injury, recovery, inconsistency and -3.5%/-8%/-6%/-5% score modifiers. Owner rulings 2026-10-26 (no stress) and 2026-12-02 (no injuries; Fragile = -1% in twelve disciplines only) removed them.
+    expect(Object.keys(effects).sort()).toEqual(['eagerLearner', 'resilient']);
+    expect(getTraitCompetitionEffect('fragile')).toBeNull();
     expect(getTraitCompetitionEffect('bold')).toBeNull();
     expect(getTraitCompetitionEffect('intelligent')).toBeNull();
   });
@@ -162,11 +164,12 @@ describe('calculateTraitCompetitionImpact', () => {
   // calculateDiminishingReturns branch coverage (lines 411-419)
   // -------------------------------------------------------------------
   // Racing modifiers: resilient +0.04 (specialised), eagerLearner +0.035
-  // (general), fragile -0.05 (specialised).
+  // (general). Fragile no longer has an entry here (owner rulings 2026-10-26 and
+  // 2026-12-02), so each case lists remaining traits more than once.
   const sumOf = result => result.appliedTraits.reduce((sum, t) => sum + t.modifier, 0);
 
   it('applies 0.9 diminishing factor for 3 applied traits', () => {
-    const horse = makeHorse({ positive: ['resilient', 'eagerLearner'], negative: ['fragile'] });
+    const horse = makeHorse({ positive: ['resilient', 'eagerLearner', 'eagerLearner'] });
     const result = calculateTraitCompetitionImpact(horse, 'Racing', 70);
     expect(result.appliedTraits.length).toBe(3);
     expect(result.totalScoreModifier).toBeCloseTo(sumOf(result) * 0.9, 12);
@@ -175,8 +178,7 @@ describe('calculateTraitCompetitionImpact', () => {
 
   it('applies 0.85 diminishing factor for 4 applied traits', () => {
     const horse = makeHorse({
-      positive: ['resilient', 'eagerLearner', 'eagerLearner'],
-      negative: ['fragile'],
+      positive: ['resilient', 'eagerLearner', 'eagerLearner', 'resilient'],
     });
     const result = calculateTraitCompetitionImpact(horse, 'Racing', 70);
     expect(result.appliedTraits.length).toBe(4);
@@ -185,8 +187,7 @@ describe('calculateTraitCompetitionImpact', () => {
 
   it('applies 0.8 diminishing factor for 5+ applied traits', () => {
     const horse = makeHorse({
-      positive: ['resilient', 'eagerLearner', 'eagerLearner', 'resilient'],
-      negative: ['fragile'],
+      positive: ['resilient', 'eagerLearner', 'eagerLearner', 'resilient', 'eagerLearner'],
     });
     const result = calculateTraitCompetitionImpact(horse, 'Racing', 70);
     expect(result.appliedTraits.length).toBe(5);
@@ -248,19 +249,27 @@ describe('traitCompetitionImpact — exact modifiers & balance invariants (merge
 
   it('hasSpecializedEffect: exact specialized and non-specialized combinations', () => {
     expect(hasSpecializedEffect('eagerLearner', 'Dressage')).toBe(true);
-    expect(hasSpecializedEffect('fragile', 'Show Jumping')).toBe(true);
+    // Old contract: Fragile carried injury, recovery, inconsistency and -3.5%/-8%/-6%/-5% score modifiers. Owner rulings 2026-10-26 (no stress) and 2026-12-02 (no injuries; Fragile = -1% in twelve disciplines only) removed them.
+    expect(hasSpecializedEffect('fragile', 'Show Jumping')).toBe(false);
     expect(hasSpecializedEffect('resilient', 'Endurance')).toBe(true);
     expect(hasSpecializedEffect('eagerLearner', 'Racing')).toBe(false);
     expect(hasSpecializedEffect('bold', 'Show Jumping')).toBe(false);
     expect(hasSpecializedEffect('unknownTrait', 'Show Jumping')).toBe(false);
   });
 
+  // Old contract: Fragile carried injury, recovery, inconsistency and -3.5%/-8%/-6%/-5% score modifiers. Owner rulings 2026-10-26 (no stress) and 2026-12-02 (no injuries; Fragile = -1% in twelve disciplines only) removed them.
+  it('fragile applies nothing here, in any discipline', () => {
+    ['Show Jumping', 'Cross Country', 'Racing', 'Dressage'].forEach(discipline => {
+      const result = calculateTraitCompetitionImpact(mkHorse([], ['fragile']), discipline, baseScore);
+      expect(result.appliedTraits).toHaveLength(0);
+      expect(result.totalScoreModifier).toBe(0);
+    });
+  });
+
   describe('discipline-specific modifier matrix', () => {
     const cases = [
       { trait: 'resilient', discipline: 'Endurance', expectedModifier: 0.06 },
       { trait: 'eagerLearner', discipline: 'Reining', expectedModifier: 0.045 },
-      { trait: 'fragile', discipline: 'Show Jumping', expectedModifier: -0.06 },
-      { trait: 'fragile', discipline: 'Cross Country', expectedModifier: -0.08 },
     ];
     cases.forEach(({ trait, discipline, expectedModifier }) => {
       it(`${trait} → ${discipline} = ${expectedModifier}`, () => {

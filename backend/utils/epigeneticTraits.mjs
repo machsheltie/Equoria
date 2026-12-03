@@ -56,7 +56,7 @@ const traitDefinitions = Object.freeze({
   insecure: rosterTrait('Insecure', 'negative', 'common'),
   aloof: rosterTrait('Aloof', 'negative', 'uncommon'),
   fragile: rosterTrait('Fragile', 'negative', 'uncommon', {
-    description: 'More susceptible to injury.',
+    description: 'A delicate horse that finds the most strenuous sports harder.',
   }),
   skittish: rosterTrait('Skittish', 'negative', 'common'),
   eagerLearner: rosterTrait('Eager Learner', 'positive', 'uncommon', {
