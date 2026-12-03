@@ -58,7 +58,7 @@ describe('getTraitDefinition', () => {
   it('Fragile description names no injury, stress or health (owner rulings 2026-10-26, 2026-12-02)', () => {
     const { description } = getTraitDefinition(FRAGILE);
     expect(description).toMatch(/strenuous/i);
-    expect(description).not.toMatch(/injur|stress|health|recover|hurt|sound|lame|billb|sick|burnout/i);
+    expect(description).not.toMatch(/injur|stress|health|recover|hurt|sound|lame|sick|burnout/i);
   });
 
   it('includes description string', () => {

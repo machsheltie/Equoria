@@ -5,6 +5,7 @@
  */
 
 import logger from './logger.mjs';
+import { getTraitDefinition } from './epigeneticTraits.mjs';
 import { disciplineAffinityKey } from './epigeneticTraitKeyMap.mjs';
 import { DISCIPLINES } from '../constants/schema.mjs';
 import { getStatsForDiscipline } from './statMap.mjs';
@@ -81,14 +82,15 @@ const traitEffects = {
 
   // ===== NEGATIVE TRAITS =====
 
-  // Fragile keeps an entry only so the trait stays a known, effect-backed roster
-  // trait (the pregnancy-bonus pool requires one, and every entry must be a
-  // non-empty object). It carries a description only, no effect values:
-  // owner rulings 2026-10-26 (no stress) and 2026-12-02 (no injuries; Fragile is
+  // Fragile keeps a description-only entry so the trait stays a known roster
+  // trait here (every entry must be a non-empty object). It has no effect values
+  // in this map; its one effect is the rule in rules/fragilePenalty.mjs. The
+  // description is the player-facing one in epigeneticTraits.mjs (one source).
+  // Owner rulings 2026-10-26 (no stress) and 2026-12-02 (no injuries; Fragile is
   // -1% in twelve strenuous disciplines only) removed its injury, recovery,
   // inconsistency and old score modifiers. Its -1% lives in
   // modules/competition/rules/fragilePenalty.mjs.
-  fragile: { description: 'A delicate horse that finds the most strenuous sports harder' },
+  fragile: { description: getTraitDefinition('fragile').description },
 
   // Owner ruling 2026-10-27 (q117; Equoria-2d55z): only roster traits keep an
   // entry. Effects keyed to traits no longer on the roster were removed, so a

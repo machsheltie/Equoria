@@ -19,6 +19,9 @@ import {
   hasTraitEffect,
   getCombinedTraitEffects,
 } from '../../../utils/traitEffects.mjs';
+import { DISCIPLINES } from '../../../constants/schema.mjs';
+import { getTraitDefinition } from '../../../utils/epigeneticTraits.mjs';
+import { fragileDisciplineKeys, fragilePercent } from '../../competition/index.mjs';
 
 // ---------------------------------------------------------------------------
 // getTraitEffects
@@ -92,6 +95,17 @@ describe('getAllTraitEffects', () => {
       expect(typeof effects).toBe('object');
       expect(Object.keys(effects).length).toBeGreaterThan(0);
     }
+  });
+
+  // Fragile's entry here is a description only, so the check above is satisfied by a
+  // placeholder. Tie it to the live rule: this fails if rules/fragilePenalty.mjs were
+  // removed or emptied (Equoria-rrxpr). The description has one source, the player-facing one.
+  it('Fragile entry is backed by the live fragilePenalty rule and shares the player description', () => {
+    expect(fragileDisciplineKeys).toHaveLength(12);
+    for (const key of fragileDisciplineKeys) {
+      expect(fragilePercent(DISCIPLINES[key], true)).toBe(-1);
+    }
+    expect(getAllTraitEffects().fragile.description).toBe(getTraitDefinition('fragile').description);
   });
 });
 

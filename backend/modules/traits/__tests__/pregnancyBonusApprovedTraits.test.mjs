@@ -25,6 +25,8 @@ import { describe, it, expect } from '@jest/globals';
 import { getTraitEffects } from '../../../utils/traitEffects.mjs';
 import { getTraitDefinition } from '../../../utils/epigeneticTraits.mjs';
 import { calculatePregnancyEpigeneticChances } from '../../../utils/pregnancyBonus.mjs';
+import { DISCIPLINES } from '../../../constants/schema.mjs';
+import { fragileDisciplineKeys, fragilePercent, hasActiveFragile } from '../../competition/index.mjs';
 
 // Mirrors foalingService.PREGNANCY_BONUS_{POSITIVE,NEGATIVE}_TRAITS.
 // Old contract: the pool also held calm, bold, intelligent, nervous, lazy and
@@ -43,6 +45,18 @@ describe('pregnancy-bonus pool is approved + effect-backed (Equoria-9o3n7.4)', (
   it.each(pregnancyBonusPool)('"%s" resolves in traitEffects AND TRAIT_DEFINITIONS', trait => {
     expect(getTraitEffects(trait)).not.toBeNull();
     expect(getTraitDefinition(trait)).not.toBeNull();
+  });
+
+  // Fragile's traitEffects entry is description-only, so the check above passes for it
+  // even with no effect behind it. Its real effect is the rule in rules/fragilePenalty.mjs;
+  // this case fails if that rule were removed or emptied (Equoria-rrxpr).
+  it('"fragile" is backed by the live fragilePenalty rule in its twelve disciplines', () => {
+    expect(pregnancyBonusPool).toContain('fragile');
+    expect(fragileDisciplineKeys).toHaveLength(12);
+    expect(hasActiveFragile({ negative: ['fragile'] })).toBe(true);
+    for (const key of fragileDisciplineKeys) {
+      expect(fragilePercent(DISCIPLINES[key], true)).toBe(-1);
+    }
   });
 
   it.each(formerDeadNames)('former dead trait "%s" no longer resolves in traitEffects', name => {

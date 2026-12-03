@@ -177,10 +177,10 @@ export function applyPercentTerms(base, percentTerms) {
  * decision A). The percent terms are luck (+1..+10%; an active Heart floors the
  * luck term at +5%, which the breakdown records as rolledLuckPercent and
  * luckPercent), the rider's bonus minus penalty, temperament (+5 / 0 / -5, B6) and health (+5 / +3 / 0 / -3 / -5,
- * decision C). Traits add only two terms: an active Heart floors luck at +5%
- * (above) and an active Fragile adds a -1% term in twelve strenuous
- * disciplines (fragilePercent, rules/fragilePenalty.mjs); every other trait adds nothing
- * until it is reworked. Before B5, luck was
+ * decision C). Traits change the score in only two ways: an active Heart floors
+ * the luck term at +5% (above), and an active Fragile adds its own -1% term in
+ * twelve strenuous disciplines (fragilePercent, rules/fragilePenalty.mjs); every
+ * other trait adds nothing until it is reworked. Before B5, luck was
  * ±9 points added to the base and the rider was a second multiplication.
  *
  * @param {Object} input
