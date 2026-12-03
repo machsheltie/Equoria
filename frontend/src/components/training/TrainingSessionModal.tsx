@@ -41,6 +41,7 @@ import {
 import { useHorseTrainer } from '@/hooks/api/useTrainers';
 import Currency from '@/components/ui/Currency';
 import { InlineError } from '@/components/ui/state';
+import { Button } from '@/components/ui/button';
 import type { TrainableHorse, TrainingResult } from '@/lib/api-client';
 import DisciplineSelector from './DisciplineSelector';
 import HorseStatsCard from './HorseStatsCard';
@@ -87,9 +88,15 @@ const TrainingSessionModal = ({
   // player chooses.
   const {
     data: status,
-    isError: statusFailed,
+    isError: statusReadFailed,
     refetch: refetchStatus,
   } = useTrainingStatus(horse.id, discipline);
+  // Equoria-kuigk: while Try again runs, a first-time failure goes back to a pending
+  // query (no error flag), so the retry is tracked here to keep the failure box, and
+  // its locked button, on screen until the answer lands.
+  const [retrying, setRetrying] = useState(false);
+  const statusFailed = statusReadFailed || (retrying && !status);
+  const statusRetrying = retrying;
   const {
     data: eligibility,
     isFetching: checking,
@@ -107,8 +114,10 @@ const TrainingSessionModal = ({
   // number is shown (async-state doctrine: never a plausible default).
   const currentScore = status?.score;
   const trainingGain = status?.expectedDisciplineGain;
+  // Equoria-kuigk: a refetch that fails after an earlier success keeps the old
+  // answer cached, but the number never sits beside the error.
   const expectedNewScore =
-    typeof currentScore === 'number' && typeof trainingGain === 'number'
+    !statusFailed && typeof currentScore === 'number' && typeof trainingGain === 'number'
       ? currentScore + trainingGain
       : null;
 
@@ -224,7 +233,8 @@ const TrainingSessionModal = ({
             <span className="font-semibold">Expected New Score:</span>{' '}
             <span
               data-testid="expected-score-value"
-              {...(!status && !statusFailed ? { role: 'status', 'aria-busy': true } : {})}
+              role="status"
+              aria-busy={(!status && !statusFailed) || (statusFailed && statusRetrying)}
             >
               {expectedNewScore ?? (statusFailed ? 'Unavailable' : status ? '—' : 'Pending')}
             </span>
@@ -236,15 +246,17 @@ const TrainingSessionModal = ({
             {statusFailed && (
               <div className="mt-1 flex items-center gap-3">
                 <InlineError message="The training status could not be loaded." />
-                <button
+                <Button
                   type="button"
-                  className="underline"
+                  variant="secondary"
+                  pending={statusRetrying}
                   onClick={() => {
-                    void refetchStatus();
+                    setRetrying(true);
+                    void refetchStatus().finally(() => setRetrying(false));
                   }}
                 >
                   Try again
-                </button>
+                </Button>
               </div>
             )}
           </div>

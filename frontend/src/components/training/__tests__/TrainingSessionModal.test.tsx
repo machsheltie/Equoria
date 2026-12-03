@@ -388,15 +388,109 @@ describe('TrainingSessionModal — expected score from the server gain (Equoria-
     );
     renderModal();
     const retry = await screen.findByRole('button', { name: 'Try again' });
-    expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
+    expect(screen.getByRole('alert')).toHaveTextContent('The training status could not be loaded.');
     await userEvent.click(retry);
     await waitFor(() => {
       expect(screen.getByTestId('expected-score-value')).toHaveTextContent('45');
     });
   });
 
+  // Equoria-kuigk: Try again is the shared Button (44px target), is locked while the
+  // refetch runs, and the value that arrives after the retry is announced.
+  it('locks Try again while the retry runs, then announces the value that arrives', async () => {
+    let calls = 0;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get(`${base}/api/v1/training/status/:horseId/:discipline`, async ({ params }) => {
+        calls += 1;
+        if (calls === 1) {
+          return HttpResponse.json({ success: false, message: 'nope' }, { status: 500 });
+        }
+        await gate;
+        return HttpResponse.json({
+          success: true,
+          data: {
+            discipline: params.discipline,
+            nextEligibleDate: null,
+            score: 40,
+            expectedDisciplineGain: 5,
+          },
+        });
+      })
+    );
+    renderModal();
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    expect(retry).toHaveClass('h-11');
+    expect(retry).toBeEnabled();
+    await userEvent.click(retry);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeDisabled();
+    });
+    expect(screen.getByRole('button', { name: 'Try again' })).toHaveAttribute('aria-busy', 'true');
+    const value = screen.getByTestId('expected-score-value');
+    expect(value).toHaveAttribute('role', 'status');
+    expect(value).toHaveAttribute('aria-busy', 'true');
+    release();
+    await waitFor(() => {
+      expect(screen.getByTestId('expected-score-value')).toHaveTextContent('45');
+    });
+    const resolved = screen.getByTestId('expected-score-value');
+    expect(resolved).toHaveAttribute('role', 'status');
+    expect(resolved).not.toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  // Equoria-0oay8 review 1: a refetch that fails after an earlier success leaves the
+  // cached answer in place, but no old number may sit beside the error.
+  it('shows no cached expected score beside the error when a refetch fails after a success', async () => {
+    let fail = false;
+    server.use(
+      http.get(`${base}/api/v1/training/status/:horseId/:discipline`, ({ params }) => {
+        if (fail) {
+          return HttpResponse.json({ success: false, message: 'nope' }, { status: 500 });
+        }
+        return HttpResponse.json({
+          success: true,
+          data: {
+            discipline: params.discipline,
+            nextEligibleDate: null,
+            score: 40,
+            expectedDisciplineGain: 5,
+          },
+        });
+      })
+    );
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TrainingSessionModal horse={mockHorse} onClose={vi.fn()} />
+      </QueryClientProvider>
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('expected-score-value')).toHaveTextContent('45');
+    });
+    expect(screen.getByText(/Current: 40 \+ 5/)).toBeInTheDocument();
+
+    fail = true;
+    await queryClient.invalidateQueries({
+      queryKey: ['training', mockHorse.id, 'status', 'Barrel Racing'],
+    });
+
+    await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.getByText('Status unavailable')).toBeInTheDocument();
+    expect(screen.getByTestId('expected-score-value')).toHaveTextContent('Unavailable');
+    expect(screen.getByTestId('expected-score-display')).not.toHaveTextContent(/\d/);
+    expect(screen.queryByText(/Current:/)).not.toBeInTheDocument();
+  });
+
   // Equoria-0oay8: a failed status read must never leave the window on "Ready" or
-  // on "Awaiting status...", even when an earlier answer is cached.
+  // on "Awaiting status...". This test is the first-time failure (nothing cached);
+  // the cached-then-failed case is the "shows no cached expected score" test above.
   it('replaces the summary with an unavailable line and Try again when the status fails', async () => {
     server.use(
       http.get(`${base}/api/v1/training/status/:horseId/:discipline`, () =>
