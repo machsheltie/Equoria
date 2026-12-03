@@ -57,8 +57,9 @@ describe('syncBreedGeneticProfiles (Equoria-hxhqk)', () => {
   // Old contract: 312 breed files. Owner ruling q337 (2026-11-03): keep
   // 'Tennessee Walking Horse' and remove the duplicate 'Tennessee Walking'.
   // Owner ruling q441 (2026-12-02): merge 'Paint Horse' into 'American Paint Horse' -> 310.
-  it('loads all 310 breed files', async () => {
-    expect(sources.size).toBe(310);
+  // Owner ruling q443 (2026-12-03): add 'Exmoor Pony' -> 311.
+  it('loads all 311 breed files', async () => {
+    expect(sources.size).toBe(311);
     expect(sources.has('Tennessee Walking')).toBe(false);
     expect(sources.has('Tennessee Walking Horse')).toBe(true);
     expect(sources.has('Paint Horse')).toBe(false);
@@ -195,7 +196,7 @@ describe('syncBreedGeneticProfiles (Equoria-hxhqk)', () => {
   it('loads each file breed with its defaultTrait', async () => {
     const { loadBreedSourceRows } = await import('./syncBreedGeneticProfiles.mjs');
     const rowsBySource = await loadBreedSourceRows();
-    expect(rowsBySource.size).toBe(310);
+    expect(rowsBySource.size).toBe(311); // q443: Exmoor Pony added
     expect(rowsBySource.get('Tennessee Walking Horse').defaultTrait).toBe('Gaited');
     expect(rowsBySource.get('Taishū horse').defaultTrait).toBe('Endurance');
     expect(rowsBySource.get('Pony Of The Americas').defaultTrait).toBe('Gymkhana');

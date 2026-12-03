@@ -1,0 +1,115 @@
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('Exmoor Pony', 'Endurance', $json${
+  "allowedAlleles": {
+    "E_Extension": ["E/e", "E/E"],
+    "A_Agouti": ["A/a", "A/A"],
+    "Cr_Cream": ["n/n"],
+    "D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2"],
+    "Z_Silver": ["n/n"],
+    "Ch_Champagne": ["n/n"],
+    "G_Gray": ["g/g"],
+    "Rn_Roan": ["rn/rn"],
+    "W_DominantWhite": ["w/w"],
+    "TO_Tobiano": ["to/to"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
+    "SW_SplashWhite": ["n/n"],
+    "LP_LeopardComplex": ["lp/lp"],
+    "PATN1_Pattern1": ["patn1/patn1"],
+    "EDXW": ["n/n"],
+    "MFSD12_Mushroom": ["N/N"],
+    "Prl_Pearl": ["n/n"],
+    "BR1_Brindle1": ["n/n"]
+  },
+  "disallowedCombinations": {},
+  "alleleWeights": {
+    "E_Extension": {"E/e": 0.10, "E/E": 0.90},
+    "A_Agouti": {"A/a": 0.10, "A/A": 0.90},
+    "Cr_Cream": {"n/n": 1.0},
+    "D_Dun": {"nd1/nd1": 0.20, "nd1/nd2": 0.30, "nd2/nd2": 0.50},
+    "Z_Silver": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 1.0},
+    "G_Gray": {"g/g": 1.0},
+    "Rn_Roan": {"rn/rn": 1.0},
+    "W_DominantWhite": {"w/w": 1.0},
+    "TO_Tobiano": {"to/to": 1.0},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 1.0},
+    "PATN1_Pattern1": {"patn1/patn1": 1.0},
+    "EDXW": {"n/n": 1.0},
+    "MFSD12_Mushroom": {"N/N": 1.0},
+    "Prl_Pearl": {"n/n": 1.0},
+    "BR1_Brindle1": {"n/n": 1.0}
+  },
+  "markingBias": {
+    "face": {"none": 1.0, "star": 0.0, "strip": 0.0, "blaze": 0.0, "snip": 0.0},
+    "legsGeneralProbability": 0.0,
+    "legSpecificProbabilities": {
+      "coronet": 0.25, "pastern": 0.25, "sock": 0.25, "stocking": 0.25
+    },
+    "maxLegsMarked": 0
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.35,
+    "flaxen": 0.0,
+    "pangare": 1.0,
+    "rabicano": 0.0
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 650, "status": "override"},
+    "sooty": {"value": 461, "status": "derived"},
+    "pangare": {"value": 1000, "status": "derived"},
+    "flaxen": {"value": 0, "status": "derived"}
+  },
+  "shadeBias": {
+    "Bay": {"light": 0.25, "standard": 0.35, "dark": 0.40},
+    "Black": {"standard": 0.5, "faded": 0.5},
+    "Chestnut": {"light": 0.3, "medium": 0.4, "dark": 0.3}
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 0.0,
+    "snowflakeProbabilityMultiplier": 0.0,
+    "frostProbabilityMultiplier": 0.0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": { "mean": 70, "stdDev": 7 },
+      "neck": { "mean": 72, "stdDev": 7 },
+      "shoulders": { "mean": 74, "stdDev": 7 },
+      "back": { "mean": 78, "stdDev": 6 },
+      "hindquarters": { "mean": 78, "stdDev": 6 },
+      "legs": { "mean": 84, "stdDev": 6 },
+      "hooves": { "mean": 88, "stdDev": 5 },
+      "topline": { "mean": 72, "stdDev": 7 }
+    },
+    "gaits": {
+      "walk": { "mean": 78, "stdDev": 7 },
+      "trot": { "mean": 74, "stdDev": 8 },
+      "canter": { "mean": 70, "stdDev": 8 },
+      "gallop": { "mean": 66, "stdDev": 8 },
+      "gaiting": null
+    },
+    "isGaitedBreed": false
+  },
+  "temperamentWeights": {
+    "Spirited": 9,
+    "Nervous": 3,
+    "Calm": 13,
+    "Bold": 13,
+    "Steady": 14,
+    "Willing": 7,
+    "Independent": 15,
+    "Reactive": 4,
+    "Stubborn": 11,
+    "Driven": 6,
+    "Lazy": 4,
+    "Aggressive": 1
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();
