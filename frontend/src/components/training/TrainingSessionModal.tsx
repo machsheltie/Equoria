@@ -31,7 +31,7 @@
 
 import { userMessageFor } from '@/lib/http/userMessage';
 import { actionMessageFor, trainRefused } from '@/lib/http/actionMessage';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { GameDialog, GameDialogContent, GameDialogTitle } from '@/components/ui/game/GameDialog';
 import {
   useTrainingEligibility,
@@ -93,10 +93,20 @@ const TrainingSessionModal = ({
   } = useTrainingStatus(horse.id, discipline);
   // Equoria-kuigk: while Try again runs, a first-time failure goes back to a pending
   // query (no error flag), so the retry is tracked here to keep the failure box, and
-  // its locked button, on screen until the answer lands.
-  const [retrying, setRetrying] = useState(false);
+  // its locked button, on screen until the answer lands. Equoria-2fg5w: it names the
+  // discipline being retried, so another discipline that is merely loading never
+  // shows as failed.
+  const [retryingDiscipline, setRetryingDiscipline] = useState<string | null>(null);
+  const retrying = retryingDiscipline === discipline;
   const statusFailed = statusReadFailed || (retrying && !status);
-  const statusRetrying = retrying;
+  // Each failed retry gives the error a new identity, so a screen reader announces it
+  // again instead of staying silent on an alert that never left the page.
+  const [failedRetries, setFailedRetries] = useState(0);
+  // Where focus goes once a retry settles (Equoria-2fg5w): the discipline retried,
+  // and the two places it can land.
+  const settledRetry = useRef<string | null>(null);
+  const retryButtonRef = useRef<HTMLButtonElement>(null);
+  const valueRef = useRef<HTMLSpanElement>(null);
   const {
     data: eligibility,
     isFetching: checking,
@@ -124,6 +134,25 @@ const TrainingSessionModal = ({
   useEffect(() => {
     setErrorMessage(null);
   }, [discipline]);
+
+  // Equoria-2fg5w: the locked Try again button loses focus while it works, and on
+  // success it is removed. When the retry settles, focus goes to Try again if it
+  // failed again, otherwise to the value that arrived. Never when the player has
+  // moved on to another discipline or another control.
+  useEffect(() => {
+    if (retryingDiscipline !== null || settledRetry.current === null) return;
+    const settled = settledRetry.current;
+    settledRetry.current = null;
+    if (settled !== discipline) return;
+    const active = document.activeElement;
+    const adrift =
+      !active ||
+      active === document.body ||
+      active === retryButtonRef.current ||
+      active.getAttribute('role') === 'dialog';
+    if (!adrift) return;
+    (retryButtonRef.current ?? valueRef.current)?.focus();
+  }, [retryingDiscipline, discipline]);
 
   const statusSummary = useMemo(() => {
     // Equoria-0oay8: a failed read never reads "Ready" (an older answer may still be
@@ -232,9 +261,12 @@ const TrainingSessionModal = ({
           >
             <span className="font-semibold">Expected New Score:</span>{' '}
             <span
+              ref={valueRef}
+              tabIndex={-1}
+              className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gold-bright)]"
               data-testid="expected-score-value"
               role="status"
-              aria-busy={(!status && !statusFailed) || (statusFailed && statusRetrying)}
+              aria-busy={(!status && !statusFailed) || (statusFailed && retrying)}
             >
               {expectedNewScore ?? (statusFailed ? 'Unavailable' : status ? '—' : 'Pending')}
             </span>
@@ -245,14 +277,26 @@ const TrainingSessionModal = ({
             )}
             {statusFailed && (
               <div className="mt-1 flex items-center gap-3">
-                <InlineError message="The training status could not be loaded." />
+                <InlineError
+                  key={failedRetries}
+                  message="The training status could not be loaded."
+                />
                 <Button
+                  ref={retryButtonRef}
                   type="button"
                   variant="secondary"
-                  pending={statusRetrying}
+                  pending={retrying}
                   onClick={() => {
-                    setRetrying(true);
-                    void refetchStatus().finally(() => setRetrying(false));
+                    const retried = discipline;
+                    setRetryingDiscipline(retried);
+                    void refetchStatus()
+                      .then((result) => {
+                        if (result.isError) setFailedRetries((count) => count + 1);
+                      })
+                      .finally(() => {
+                        settledRetry.current = retried;
+                        setRetryingDiscipline(null);
+                      });
                   }}
                 >
                   Try again

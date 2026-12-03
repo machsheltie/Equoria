@@ -504,4 +504,125 @@ describe('TrainingSessionModal — expected score from the server gain (Equoria-
     expect(screen.queryByText(/Ready/)).not.toBeInTheDocument();
     expect(screen.queryByText('Awaiting status...')).not.toBeInTheDocument();
   });
+
+  // Equoria-2fg5w: the retry belongs to one discipline, keyboard focus lands somewhere
+  // sensible after it settles, and a retry that fails again is announced anew.
+  describe('Try again (Equoria-2fg5w)', () => {
+    const statusUrl = `${base}/api/v1/training/status/:horseId/:discipline`;
+    const okBody = (discipline: unknown) =>
+      HttpResponse.json({
+        success: true,
+        data: { discipline, nextEligibleDate: null, score: 40, expectedDisciplineGain: 5 },
+      });
+    const failBody = () => HttpResponse.json({ success: false, message: 'nope' }, { status: 500 });
+    const makeGate = () => {
+      let open: () => void = () => undefined;
+      const promise = new Promise<void>((resolve) => {
+        open = resolve;
+      });
+      return { promise, open };
+    };
+
+    it('does not show another discipline as failed while a retry runs for the first', async () => {
+      const retryGate = makeGate();
+      const dressageGate = makeGate();
+      let barrelCalls = 0;
+      server.use(
+        http.get(statusUrl, async ({ params }) => {
+          if (params.discipline === 'Barrel Racing') {
+            barrelCalls += 1;
+            if (barrelCalls === 1) return failBody();
+            await retryGate.promise;
+            return failBody();
+          }
+          await dressageGate.promise;
+          return okBody(params.discipline);
+        })
+      );
+      renderModal();
+      await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Try again' })).toBeDisabled();
+      });
+      await userEvent.click(screen.getByRole('button', { name: /Dressage/ }));
+      // Dressage has not failed; it is loading.
+      expect(screen.queryByText('Status unavailable')).not.toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+      expect(screen.getByTestId('expected-score-value')).toHaveTextContent('Pending');
+      retryGate.open();
+      dressageGate.open();
+      await waitFor(() => {
+        expect(screen.getByTestId('expected-score-value')).toHaveTextContent('45');
+      });
+    });
+
+    it('puts focus on the value when Try again succeeds, never on the dialog body', async () => {
+      let calls = 0;
+      server.use(
+        http.get(statusUrl, ({ params }) => {
+          calls += 1;
+          return calls === 1 ? failBody() : okBody(params.discipline);
+        })
+      );
+      renderModal();
+      await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+      await waitFor(() => {
+        expect(screen.getByTestId('expected-score-value')).toHaveTextContent('45');
+      });
+      await waitFor(() => {
+        expect(screen.getByTestId('expected-score-value')).toHaveFocus();
+      });
+      expect(document.body).not.toHaveFocus();
+    });
+
+    it('puts focus back on an enabled Try again when the retry fails again', async () => {
+      server.use(http.get(statusUrl, () => failBody()));
+      renderModal();
+      await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
+      });
+      expect(screen.getByRole('button', { name: 'Try again' })).toHaveFocus();
+    });
+
+    it('announces a retry that fails again as a new alert', async () => {
+      server.use(http.get(statusUrl, () => failBody()));
+      renderModal();
+      const retry = await screen.findByRole('button', { name: 'Try again' });
+      const firstAlert = screen.getByRole('alert');
+      await userEvent.click(retry);
+      await waitFor(() => {
+        expect(firstAlert).not.toBeInTheDocument();
+      });
+      const secondAlert = screen.getByRole('alert');
+      expect(secondAlert).toHaveTextContent('The training status could not be loaded.');
+      expect(secondAlert).not.toBe(firstAlert);
+    });
+
+    it('leaves focus alone when the player moved on to another discipline', async () => {
+      const retryGate = makeGate();
+      let barrelCalls = 0;
+      server.use(
+        http.get(statusUrl, async ({ params }) => {
+          if (params.discipline === 'Barrel Racing') {
+            barrelCalls += 1;
+            if (barrelCalls === 1) return failBody();
+            await retryGate.promise;
+            return okBody(params.discipline);
+          }
+          return okBody(params.discipline);
+        })
+      );
+      renderModal();
+      await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+      const dressage = screen.getByRole('button', { name: /Dressage/ });
+      await userEvent.click(dressage);
+      retryGate.open();
+      await waitFor(() => {
+        expect(screen.getByTestId('expected-score-value')).toHaveTextContent('45');
+      });
+      expect(dressage).toHaveFocus();
+    });
+  });
 });
