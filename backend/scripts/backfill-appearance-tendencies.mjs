@@ -13,17 +13,23 @@
  *     coat could have shown it (flaxen only on a base chestnut), otherwise the
  *     whole breed distribution.
  *   - A horse whose breed has no valid means gets a quarantined record.
+ *   - A foal quarantined at birth only because a parent had no record yet (born
+ *     after slice 4 deployed, before this backfill) is finished once both
+ *     parents have current records: parents' average plus the birth variation,
+ *     the same rule as at birth (buildLateInheritedTendencyRecord). A parent
+ *     still without one leaves the foal waiting for a later run.
  *
  *   - Dry run by default: reads everything, writes nothing, prints the summary.
  *     `--apply` writes.
  *   - Deterministic: each draw comes from a hash of the horse id, the trait and
  *     the model version, so the dry run and the apply compute the same values.
  *   - Writes only `appearanceTendencies`, and only where it is empty (SQL NULL
- *     or JSON null). Tendencies are fixed for life: a stored record, even an
- *     unreadable one, is never replaced (unreadable ones are reported).
+ *     or JSON null) or is a foal record waiting for its parents. Tendencies are
+ *     fixed for life: any other stored record, even an unreadable one, is never
+ *     replaced (unreadable ones are reported).
  *   - Keyset batches by id. Each write is one id-scoped UPDATE guarded by the
- *     breed, genotype and phenotype it read and by the empty record, so a horse
- *     changed since it was read is skipped.
+ *     breed, the breed's means, the genotype and phenotype it read and by the
+ *     record it read, so a horse or breed changed since it was read is skipped.
  *
  * Usage (DATABASE_URL picks the database; without it, backend/.env):
  *   node backend/scripts/backfill-appearance-tendencies.mjs            # dry run
@@ -36,6 +42,8 @@ import { fileURLToPath } from 'node:url';
 import prisma from '../../packages/database/prismaClient.mjs';
 import {
   appearanceTendencyTraits,
+  awaitsParentTendencies,
+  buildLateInheritedTendencyRecord,
   buildLegacySeedTendencyRecord,
   legacySeedEvidence,
   readAppearanceTendencyRecord,
@@ -53,6 +61,9 @@ function emptySummary(apply) {
     scanned: 0,
     alreadyCurrent: 0,
     alreadyQuarantined: 0,
+    awaitingParents: 0,
+    lateInherited: 0,
+    stillAwaitingParents: 0,
     unreadableKept: 0,
     toWrite: 0,
     seeded: 0,
@@ -62,6 +73,7 @@ function emptySummary(apply) {
     changedDuringRun: 0,
     failed: 0,
     quarantinedIds: [],
+    stillAwaitingParentIds: [],
     unreadableIds: [],
     failedIds: [],
   };
@@ -75,12 +87,47 @@ function listId(list, id) {
 
 const parsed = text => (text === null || text === undefined ? null : JSON.parse(text));
 
+/** The parents' stored records, read now (a parent may have been written earlier in this run). */
+async function readParentRecords(client, horse) {
+  const ids = [horse.sireId, horse.damId].filter(Number.isInteger);
+  const rows = ids.length
+    ? await client.$queryRaw`
+        SELECT id, "appearanceTendencies"::text AS "tendenciesText"
+        FROM horses WHERE id = ANY(${ids}::int[])
+      `
+    : [];
+  const byId = new Map(rows.map(row => [row.id, parsed(row.tendenciesText)]));
+  return { sire: byId.get(horse.sireId) ?? null, dam: byId.get(horse.damId) ?? null };
+}
+
+/** A foal waiting for its parents' records: its finished record, or null while it still waits. */
+async function planWaitingFoal(client, horse, summary) {
+  summary.awaitingParents++;
+  const parents = await readParentRecords(client, horse);
+  const record = buildLateInheritedTendencyRecord({
+    horseId: horse.id,
+    sireTendencies: parents.sire,
+    damTendencies: parents.dam,
+  });
+  if (record.status !== 'current') {
+    summary.stillAwaitingParents++;
+    listId(summary.stillAwaitingParentIds, horse.id);
+    return null;
+  }
+  summary.lateInherited++;
+  return record;
+}
+
 /** Plan one horse: the record to write, or null when it already has one. */
-function planHorse(horse, summary) {
-  const { state } = readAppearanceTendencyRecord(parsed(horse.tendenciesText));
+async function planHorse(client, horse, summary) {
+  const stored = parsed(horse.tendenciesText);
+  const { state } = readAppearanceTendencyRecord(stored);
   if (state === 'current') {
     summary.alreadyCurrent++;
     return null;
+  }
+  if (awaitsParentTendencies(stored)) {
+    return planWaitingFoal(client, horse, summary);
   }
   if (state === 'quarantined') {
     summary.alreadyQuarantined++;
@@ -115,33 +162,46 @@ function planHorse(horse, summary) {
 
 function writeRecord(client, horse, record) {
   // jsonb is compared as its canonical text, so SQL NULL and JSON null stay distinct.
+  // The record read was either empty or a foal waiting for its parents; the
+  // latter must still be exactly that record.
+  const waiting = record.provenance.kind === 'inherited';
   return client.$executeRaw`
     UPDATE horses
     SET "appearanceTendencies" = ${JSON.stringify(record)}::jsonb
     WHERE id = ${horse.id}
       AND "breedId" IS NOT DISTINCT FROM ${horse.breedId}::int
+      AND (SELECT (b."breedGeneticProfile" -> 'appearanceTendencyMeans')::text
+             FROM breeds b WHERE b.id = horses."breedId")
+          IS NOT DISTINCT FROM ${horse.breedMeansText}::text
       AND "colorGenotype"::text IS NOT DISTINCT FROM ${horse.genotypeText}::text
       AND phenotype::text IS NOT DISTINCT FROM ${horse.phenotypeText}::text
-      AND ("appearanceTendencies" IS NULL OR "appearanceTendencies" = 'null'::jsonb)
+      AND (CASE WHEN ${waiting}::boolean
+                THEN "appearanceTendencies"::text IS NOT DISTINCT FROM ${horse.tendenciesText}::text
+                ELSE ("appearanceTendencies" IS NULL OR "appearanceTendencies" = 'null'::jsonb)
+           END)
   `;
 }
 
 function readBatch(client, afterId, batchSize, horseIds) {
   return Array.isArray(horseIds)
     ? client.$queryRaw`
-        SELECT h.id, h."breedId", h."colorGenotype"::text AS "genotypeText",
+        SELECT h.id, h."breedId", h."sireId", h."damId",
+               h."colorGenotype"::text AS "genotypeText",
                h.phenotype::text AS "phenotypeText",
                h."appearanceTendencies"::text AS "tendenciesText",
-               b."breedGeneticProfile" -> 'appearanceTendencyMeans' AS "breedMeans"
+               b."breedGeneticProfile" -> 'appearanceTendencyMeans' AS "breedMeans",
+               (b."breedGeneticProfile" -> 'appearanceTendencyMeans')::text AS "breedMeansText"
         FROM horses h LEFT JOIN breeds b ON b.id = h."breedId"
         WHERE h.id > ${afterId} AND h.id = ANY(${horseIds}::int[])
         ORDER BY h.id LIMIT ${batchSize}
       `
     : client.$queryRaw`
-        SELECT h.id, h."breedId", h."colorGenotype"::text AS "genotypeText",
+        SELECT h.id, h."breedId", h."sireId", h."damId",
+               h."colorGenotype"::text AS "genotypeText",
                h.phenotype::text AS "phenotypeText",
                h."appearanceTendencies"::text AS "tendenciesText",
-               b."breedGeneticProfile" -> 'appearanceTendencyMeans' AS "breedMeans"
+               b."breedGeneticProfile" -> 'appearanceTendencyMeans' AS "breedMeans",
+               (b."breedGeneticProfile" -> 'appearanceTendencyMeans')::text AS "breedMeansText"
         FROM horses h LEFT JOIN breeds b ON b.id = h."breedId"
         WHERE h.id > ${afterId}
         ORDER BY h.id LIMIT ${batchSize}
@@ -169,7 +229,7 @@ export async function backfillAppearanceTendencies({
     afterId = horses[horses.length - 1].id;
     for (const horse of horses) {
       summary.scanned++;
-      const record = planHorse(horse, summary);
+      const record = await planHorse(client, horse, summary);
       if (record === null || !apply) {
         continue;
       }

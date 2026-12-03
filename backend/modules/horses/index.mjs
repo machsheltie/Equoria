@@ -45,9 +45,12 @@ export {
   readAppearanceGenomeRecord,
 } from './services/appearanceGenomeRecord.mjs';
 // Genetics slice 4: auth's onboarding starter paths seed a foundation horse's hidden tendencies;
-// the tendency backfill and audit scripts seed and read existing horses' records.
+// the tendency backfill and audit scripts seed and read existing horses' records, and the
+// backfill finishes foals born before their parents had records.
 export {
+  awaitsParentTendencies,
   buildBreedSeedTendencyRecord,
+  buildLateInheritedTendencyRecord,
   buildLegacySeedTendencyRecord,
   legacySeedEvidence,
   readAppearanceTendencyRecord,

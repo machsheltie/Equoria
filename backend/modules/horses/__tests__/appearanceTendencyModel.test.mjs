@@ -16,8 +16,10 @@ import {
   seededTendencyRandom,
 } from '../services/appearanceTendencyModel.mjs';
 import {
+  awaitsParentTendencies,
   buildBreedSeedTendencyRecord,
   buildInheritedTendencyRecord,
+  buildLateInheritedTendencyRecord,
   buildLegacySeedTendencyRecord,
   quarantinedTendencyRecord,
   readAppearanceTendencyRecord,
@@ -323,5 +325,63 @@ describe('seeding horses that existed before slice 4', () => {
       expect(Math.abs(average(list) - means[trait].value)).toBeLessThan(15);
       expect(list.some(v => v > means[trait].value) && list.some(v => v < means[trait].value)).toBe(true);
     }
+  });
+});
+
+// Codex slice 4 review: a record from another model version is not current,
+// and a foal born before its parents had records is finished by the backfill.
+describe('model version and foals waiting for their parents', () => {
+  const parent = values => record(values);
+  const sire = parent({ bayBlackDistribution: 200, sooty: 800, pangare: 100, flaxen: 600 });
+  const dam = parent({ bayBlackDistribution: 400, sooty: 600, pangare: 300, flaxen: 640 });
+
+  it('only the current model version is readable, so another version never breeds', () => {
+    for (const modelVersion of [99, 2, 0, '1', null]) {
+      const other = { ...sire, modelVersion };
+      expect(readAppearanceTendencyRecord(other).state).toBe('unreadable');
+      expect(buildInheritedTendencyRecord({ sireTendencies: other, damTendencies: dam })).toEqual(
+        quarantinedTendencyRecord('inherited', [{ code: 'parentNotCurrent', parent: 'sire', state: 'unreadable' }]),
+      );
+    }
+  });
+
+  it('awaitsParentTendencies is true only for a foal quarantined for want of parent records', () => {
+    const waiting = buildInheritedTendencyRecord({ sireTendencies: null, damTendencies: null });
+    expect(awaitsParentTendencies(waiting)).toBe(true);
+    expect(awaitsParentTendencies(buildInheritedTendencyRecord({ sireTendencies: sire, damTendencies: dam }))).toBe(
+      false,
+    );
+    expect(awaitsParentTendencies(quarantinedTendencyRecord('inherited', []))).toBe(false);
+    expect(awaitsParentTendencies(quarantinedTendencyRecord('inherited', [{ code: 'buildFailed' }]))).toBe(false);
+    expect(
+      awaitsParentTendencies(
+        quarantinedTendencyRecord('inherited', [...waiting.problems, { code: 'buildFailed', message: 'x' }]),
+      ),
+    ).toBe(false);
+    expect(awaitsParentTendencies(quarantinedTendencyRecord('legacySeed', waiting.problems))).toBe(false);
+    expect(awaitsParentTendencies(null)).toBe(false);
+    expect(awaitsParentTendencies({ ...waiting, modelVersion: 2 })).toBe(false);
+  });
+
+  it('the late record follows the birth rule with draws hashed from the foal id', () => {
+    const late = buildLateInheritedTendencyRecord({ horseId: 4242, sireTendencies: sire, damTendencies: dam });
+    expect(late.status).toBe('current');
+    expect(late.provenance).toEqual({ kind: 'inherited' });
+    for (const trait of appearanceTendencyTraits) {
+      const centre = parentAverage(sire.values[trait], dam.values[trait]);
+      expect(late.values[trait]).toBe(drawTendencyAround(centre, seededTendencyRandom(4242, trait)));
+    }
+    expect(buildLateInheritedTendencyRecord({ horseId: 4242, sireTendencies: sire, damTendencies: dam })).toEqual(late);
+    expect(
+      buildLateInheritedTendencyRecord({ horseId: 4243, sireTendencies: sire, damTendencies: dam }).values,
+    ).not.toEqual(late.values);
+  });
+
+  it('a parent still without a record leaves the foal waiting', () => {
+    const still = buildLateInheritedTendencyRecord({ horseId: 7, sireTendencies: sire, damTendencies: undefined });
+    expect(still).toEqual(
+      quarantinedTendencyRecord('inherited', [{ code: 'parentNotCurrent', parent: 'dam', state: 'missing' }]),
+    );
+    expect(awaitsParentTendencies(still)).toBe(true);
   });
 });

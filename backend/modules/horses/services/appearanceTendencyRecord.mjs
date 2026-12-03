@@ -167,6 +167,11 @@ export function buildInheritedTendencyRecord({
   damTendencies,
   rng = cryptoRandom,
 }) {
+  return inheritedRecord(sireTendencies, damTendencies, () => rng);
+}
+
+/** The inheritance rule; `rngFor(trait)` gives the variation source of each tendency. */
+function inheritedRecord(sireTendencies, damTendencies, rngFor) {
   try {
     const sire = readAppearanceTendencyRecord(sireTendencies);
     const dam = readAppearanceTendencyRecord(damTendencies);
@@ -182,12 +187,48 @@ export function buildInheritedTendencyRecord({
     const values = {};
     for (const trait of appearanceTendencyTraits) {
       const center = parentAverage(sire.record.values[trait], dam.record.values[trait]);
-      values[trait] = drawTendencyAround(center, rng);
+      values[trait] = drawTendencyAround(center, rngFor(trait));
     }
     return currentRecord('inherited', values);
   } catch (error) {
     return quarantinedTendencyRecord('inherited', [problemFrom(error)]);
   }
+}
+
+/**
+ * Whether a stored record is a foal's inherited record quarantined only because
+ * a parent had no current record when the foal was born (for example a foal
+ * born after slice 4 deployed but before its parents were backfilled).
+ *
+ * @param {unknown} stored
+ * @returns {boolean}
+ */
+export function awaitsParentTendencies(stored) {
+  const read = readAppearanceTendencyRecord(stored);
+  return (
+    read.state === 'quarantined' &&
+    read.record.provenance.kind === 'inherited' &&
+    read.record.problems.length > 0 &&
+    read.record.problems.every(problem => problem?.code === 'parentNotCurrent')
+  );
+}
+
+/**
+ * Such a foal's record once both parents have current records (the backfill):
+ * the same inheritance rule as at birth (parents' average plus the birth
+ * variation per tendency). Parents' tendencies are fixed for life, so the
+ * centre is the one the foal would have had at birth. Deterministic: each
+ * draw comes from a hash of the foal's id, the trait and the model version, so
+ * the dry run and the apply agree. A parent still without a current record
+ * leaves the foal quarantined.
+ *
+ * @param {{ horseId: number, sireTendencies: unknown, damTendencies: unknown }} input
+ * @returns {object} the record; never throws
+ */
+export function buildLateInheritedTendencyRecord({ horseId, sireTendencies, damTendencies }) {
+  return inheritedRecord(sireTendencies, damTendencies, trait =>
+    seededTendencyRandom(horseId, trait),
+  );
 }
 
 /**
@@ -300,8 +341,10 @@ export function appearanceTendencyRecordProblems(stored) {
   if (stored.recordVersion !== appearanceTendencyRecordVersion) {
     problems.push({ code: 'wrongRecordVersion' });
   }
-  if (!Number.isInteger(stored.modelVersion) || stored.modelVersion < 1) {
-    problems.push({ code: 'invalidModelVersion' });
+  // A record from another model version may use another scale or inheritance
+  // rule, so only the current version is readable.
+  if (stored.modelVersion !== appearanceTendencyModelVersion) {
+    problems.push({ code: 'wrongModelVersion' });
   }
   if (!statuses.has(stored.status)) {
     problems.push({ code: 'unknownStatus' });

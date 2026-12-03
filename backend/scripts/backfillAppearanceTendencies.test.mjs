@@ -14,6 +14,8 @@ import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { backfillAppearanceTendencies } from './backfill-appearance-tendencies.mjs';
 import {
+  buildInheritedTendencyRecord,
+  buildLateInheritedTendencyRecord,
   buildLegacySeedTendencyRecord,
   readAppearanceTendencyRecord,
 } from '../modules/horses/services/appearanceTendencyRecord.mjs';
@@ -180,5 +182,111 @@ describe('backfill-appearance-tendencies', () => {
     expect(summary).toMatchObject({ toWrite: 1, written: 0, changedDuringRun: 1 });
     const [row] = await prisma.$queryRaw`SELECT "appearanceTendencies" FROM horses WHERE id = ${ids.missing}`;
     expect(row.appearanceTendencies).toBeNull();
+  });
+});
+
+// Codex slice 4 review: a foal born after the deploy but before its parents were
+// backfilled is finished by the backfill, and a write is skipped when the
+// breed's means changed between the read and the write.
+describe('backfill-appearance-tendencies: waiting foals and changed breed means', () => {
+  const late = {};
+  let ownBreed;
+
+  async function lateHorse(label, { breedId, sireId = null, damId = null, tendencies = null }) {
+    const color = fixtureColor();
+    const horse = await prisma.horse.create({
+      data: await testHorseData(prisma, {
+        ...color,
+        name: `${stamp}_late_${label}`,
+        sex: 'Mare',
+        age: 4,
+        breedId,
+        dateOfBirth: gameCalendarDate(new Date(), 0),
+      }),
+    });
+    const json = value => (value === null ? null : JSON.stringify(value));
+    await prisma.$executeRaw`
+      UPDATE horses
+      SET "appearanceTendencies" = ${json(tendencies)}::jsonb, "sireId" = ${sireId}::int, "damId" = ${damId}::int
+      WHERE id = ${horse.id}
+    `;
+    late[label] = horse.id;
+    return horse.id;
+  }
+
+  const tendenciesOf = async id =>
+    (await prisma.horse.findUnique({ where: { id }, select: { appearanceTendencies: true } })).appearanceTendencies;
+
+  const waitingRecord = buildInheritedTendencyRecord({ sireTendencies: null, damTendencies: null });
+
+  beforeAll(async () => {
+    ownBreed = await prisma.breed.create({
+      data: { name: `${stamp}_breed`, breedGeneticProfile: breed.breedGeneticProfile },
+    });
+    const sire = await lateHorse('sire', { breedId: breed.id });
+    const dam = await lateHorse('dam', { breedId: breed.id });
+    await lateHorse('foal', { breedId: breed.id, sireId: sire, damId: dam, tendencies: waitingRecord });
+    const orphanSire = await lateHorse('noBreedSire', { breedId: null });
+    await lateHorse('stuckFoal', { breedId: breed.id, sireId: orphanSire, damId: dam, tendencies: waitingRecord });
+    await lateHorse('ownBreedHorse', { breedId: ownBreed.id });
+  }, 60000);
+
+  afterAll(async () => {
+    const all = Object.values(late);
+    const { count } = await prisma.horse.deleteMany({ where: { id: { in: all } } });
+    expect(count).toBe(all.length);
+    await prisma.breed.delete({ where: { id: ownBreed.id } });
+  });
+
+  it('finishes a waiting foal from its parents once they have records; one still missing a parent waits', async () => {
+    const horseIds = ['sire', 'dam', 'noBreedSire', 'foal', 'stuckFoal'].map(label => late[label]);
+    const dry = await run({ horseIds });
+    expect(dry).toMatchObject({ awaitingParents: 2, lateInherited: 0, stillAwaitingParents: 2, written: 0 });
+    expect(await tendenciesOf(late.foal)).toEqual(waitingRecord);
+
+    const summary = await run({ apply: true, horseIds, batchSize: 10 });
+    expect(summary).toMatchObject({
+      awaitingParents: 2,
+      lateInherited: 1,
+      stillAwaitingParents: 1,
+      stillAwaitingParentIds: [late.stuckFoal],
+      changedDuringRun: 0,
+      failed: 0,
+    });
+    const [sire, dam] = [await tendenciesOf(late.sire), await tendenciesOf(late.dam)];
+    expect(readAppearanceTendencyRecord(sire).state).toBe('current');
+    expect(await tendenciesOf(late.foal)).toEqual(
+      buildLateInheritedTendencyRecord({ horseId: late.foal, sireTendencies: sire, damTendencies: dam }),
+    );
+    expect(readAppearanceTendencyRecord(await tendenciesOf(late.foal)).state).toBe('current');
+    expect(await tendenciesOf(late.stuckFoal)).toEqual(waitingRecord);
+
+    const again = await run({ apply: true, horseIds, batchSize: 10 });
+    expect(again).toMatchObject({ written: 0, lateInherited: 0, stillAwaitingParents: 1 });
+  });
+
+  it('skips a horse whose breed means changed between the read and the write', async () => {
+    const changedMeans = {
+      ...breed.breedGeneticProfile.appearanceTendencyMeans,
+      sooty: { value: 999, status: 'override' },
+    };
+    const racingClient = {
+      $queryRaw: async (...args) => {
+        const batch = await prisma.$queryRaw(...args);
+        await prisma.breed.update({
+          where: { id: ownBreed.id },
+          data: { breedGeneticProfile: { ...breed.breedGeneticProfile, appearanceTendencyMeans: changedMeans } },
+        });
+        return batch;
+      },
+      $executeRaw: (...args) => prisma.$executeRaw(...args),
+    };
+    const summary = await run({ apply: true, client: racingClient, horseIds: [late.ownBreedHorse] });
+    expect(summary).toMatchObject({ toWrite: 1, written: 0, changedDuringRun: 1 });
+    expect(await tendenciesOf(late.ownBreedHorse)).toBeNull();
+
+    const retry = await run({ apply: true, horseIds: [late.ownBreedHorse] });
+    expect(retry).toMatchObject({ written: 1 });
+    expect((await tendenciesOf(late.ownBreedHorse)).values.sooty).toBeGreaterThanOrEqual(0);
   });
 });

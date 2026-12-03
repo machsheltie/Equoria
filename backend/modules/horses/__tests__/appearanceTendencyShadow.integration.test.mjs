@@ -20,6 +20,7 @@ import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { withoutHiddenGenotype } from '../../../utils/publicGenotypeView.mjs';
+import { withoutBreedTendencyMeans } from '../../../utils/publicBreedProfileView.mjs';
 import { createHorse } from '../services/horseCreation.mjs';
 import { createHorseFromRequest } from '../services/createHorseService.mjs';
 import { buildInheritedTendencyRecord, readAppearanceTendencyRecord } from '../services/appearanceTendencyRecord.mjs';
@@ -325,5 +326,57 @@ describe('no response carries the tendencies (owner q419, q440)', () => {
       expect(JSON.stringify(withoutHiddenGenotype(body, viewer))).not.toContain('appearanceTendencies');
     }
     expect(body.data.appearanceTendencies).toBe(record);
+  });
+});
+
+// Codex slice 4 review: the breed means travel inside the joined breed profile,
+// which the game admin is sent; the guard keeps the rest of it and drops them.
+describe("no response carries a breed's tendency means, admins included (owner q440)", () => {
+  it('the game admin gets the joined breed profile without its tendency means', async () => {
+    const { user, token } = await makeUser('adminBreed', 'admin');
+    const horse = await createHorse({
+      name: `Admin Breed ${tag}`,
+      breedId: breed.id,
+      age: 4,
+      dateOfBirth: dob,
+      sex: 'Mare',
+      userId: user.id,
+      colorGenotype: genotypeWith('A/a'),
+    });
+    horseIds.push(horse.id);
+    const res = await getHorse(horse.id, token);
+    expect(res.status).toBe(200);
+    const { appearanceTendencyMeans: _means, ...rest } = breed.breedGeneticProfile;
+    expect(res.body.data.breed.breedGeneticProfile).toEqual(rest);
+    expect(JSON.stringify(res.body)).not.toContain('appearanceTendencyMeans');
+  });
+
+  it('a horse the admin buys comes back without the breed tendency means', async () => {
+    const { token } = await makeUser('adminBuy', 'admin');
+    const csrf = await fetchCsrf(app, { origin: ORIGIN, extraCookies: [`accessToken=${token}`] });
+    const res = await request(app)
+      .post('/api/v1/marketplace/store/buy')
+      .set('Origin', ORIGIN)
+      .set('Authorization', `Bearer ${token}`)
+      .set('Cookie', csrf.cookieHeader)
+      .set('X-CSRF-Token', csrf.csrfToken)
+      .send({ breedId: breed.id, sex: 'Mare' });
+    expect(res.status).toBe(201);
+    expect(JSON.stringify(res.body)).not.toContain('appearanceTendencyMeans');
+    expect(JSON.stringify(res.body)).not.toContain('appearanceTendencies');
+  });
+
+  it('withoutBreedTendencyMeans drops only the means, at any depth, without mutating the input', () => {
+    const profile = { alleleWeights: { E_Extension: { 'E/e': 1 } }, appearanceTendencyMeans: breedMeans };
+    const body = {
+      data: { id: 1, breed: { id: 2, breedGeneticProfile: profile } },
+      list: [{ sire: { breed: { breedGeneticProfile: profile } } }, { breedGeneticProfile: null }],
+    };
+    const out = withoutBreedTendencyMeans(body);
+    expect(out.data.breed).toEqual({ id: 2, breedGeneticProfile: { alleleWeights: profile.alleleWeights } });
+    expect(out.list[0].sire.breed.breedGeneticProfile).toEqual({ alleleWeights: profile.alleleWeights });
+    expect(out.list[1]).toEqual({ breedGeneticProfile: null });
+    expect(body.data.breed.breedGeneticProfile).toBe(profile);
+    expect(profile.appearanceTendencyMeans).toBe(breedMeans);
   });
 });

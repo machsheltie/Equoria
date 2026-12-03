@@ -38,3 +38,33 @@ function withoutProfileKey(node) {
 export function withoutBreedOdds(body) {
   return rewriteMatching(body, holdsProfile, withoutProfileKey);
 }
+
+/*
+ * Genetics slice 4 (owner rulings q438, q440): a breed profile's
+ * `appearanceTendencyMeans` (the breed averages of the hidden appearance
+ * tendencies) stay inside the server for every viewer, the game admin included,
+ * like each horse's own tendency record (utils/publicGenotypeView.mjs).
+ */
+const holdsTendencyMeans = node =>
+  holdsProfile(node) &&
+  node.breedGeneticProfile !== null &&
+  typeof node.breedGeneticProfile === 'object' &&
+  !Array.isArray(node.breedGeneticProfile) &&
+  Object.hasOwn(node.breedGeneticProfile, 'appearanceTendencyMeans');
+
+function withoutTendencyMeansKey(node) {
+  const { appearanceTendencyMeans: _dropped, ...profile } = node.breedGeneticProfile;
+  return { ...node, breedGeneticProfile: profile };
+}
+
+/**
+ * `body` with `appearanceTendencyMeans` removed from every `breedGeneticProfile`
+ * (at any depth); the rest of each profile is kept. What the game admin is sent.
+ *
+ * @template T
+ * @param {T} body
+ * @returns {T}
+ */
+export function withoutBreedTendencyMeans(body) {
+  return rewriteMatching(body, holdsTendencyMeans, withoutTendencyMeansKey);
+}
