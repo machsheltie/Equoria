@@ -105,6 +105,10 @@ const TrainingSessionModal = ({
   // Where focus goes once a retry settles (Equoria-2fg5w): the discipline retried,
   // and the two places it can land.
   const settledRetry = useRef<string | null>(null);
+  const currentDiscipline = useRef(discipline);
+  useEffect(() => {
+    currentDiscipline.current = discipline;
+  }, [discipline]);
   const retryButtonRef = useRef<HTMLButtonElement>(null);
   const valueRef = useRef<HTMLSpanElement>(null);
   const {
@@ -263,7 +267,7 @@ const TrainingSessionModal = ({
             <span
               ref={valueRef}
               tabIndex={-1}
-              className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gold-bright)]"
+              className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gold-bright)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-deep-space)]"
               data-testid="expected-score-value"
               role="status"
               aria-busy={(!status && !statusFailed) || (statusFailed && retrying)}
@@ -291,11 +295,17 @@ const TrainingSessionModal = ({
                     setRetryingDiscipline(retried);
                     void refetchStatus()
                       .then((result) => {
-                        if (result.isError) setFailedRetries((count) => count + 1);
+                        // The result describes the observer's current discipline; only
+                        // announce for the one that was retried.
+                        if (result.isError && currentDiscipline.current === retried) {
+                          setFailedRetries((count) => count + 1);
+                        }
                       })
                       .finally(() => {
                         settledRetry.current = retried;
-                        setRetryingDiscipline(null);
+                        // Clear only this retry's own flag; another discipline's retry
+                        // may have started since.
+                        setRetryingDiscipline((cur) => (cur === retried ? null : cur));
                       });
                   }}
                 >

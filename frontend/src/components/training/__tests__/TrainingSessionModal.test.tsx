@@ -576,14 +576,106 @@ describe('TrainingSessionModal — expected score from the server gain (Equoria-
       expect(document.body).not.toHaveFocus();
     });
 
-    it('puts focus back on an enabled Try again when the retry fails again', async () => {
-      server.use(http.get(statusUrl, () => failBody()));
+    // jsdom keeps focus on a disabled button; a browser drops it to the body (or the
+    // dialog). The helper emulates that so the focus-restoring effect is exercised.
+    const retryFailsAgainWithFocusLost = async (focusDialog: boolean) => {
+      const retryGate = makeGate();
+      let calls = 0;
+      server.use(
+        http.get(statusUrl, async () => {
+          calls += 1;
+          if (calls > 1) await retryGate.promise;
+          return failBody();
+        })
+      );
       renderModal();
       await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
       await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Try again' })).toBeDisabled();
+      });
+      // jsdom's blur() does nothing on a disabled button, so focus is moved to the
+      // dialog first (and off it again for the body variant), as a browser would.
+      const dialog = screen.getByRole('dialog');
+      dialog.focus();
+      if (!focusDialog) dialog.blur();
+      expect(screen.getByRole('button', { name: 'Try again' })).not.toHaveFocus();
+      retryGate.open();
+      await waitFor(() => {
         expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
       });
-      expect(screen.getByRole('button', { name: 'Try again' })).toHaveFocus();
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Try again' })).toHaveFocus();
+      });
+    };
+
+    it('puts focus back on an enabled Try again when the retry fails again (focus fell to the body)', async () => {
+      await retryFailsAgainWithFocusLost(false);
+    });
+
+    it('puts focus back on an enabled Try again when the retry fails again (focus fell to the dialog)', async () => {
+      await retryFailsAgainWithFocusLost(true);
+    });
+
+    it("keeps another discipline's Try again locked when an earlier retry settles first", async () => {
+      const gateA = makeGate();
+      const gateB = makeGate();
+      const calls: Record<string, number> = {};
+      server.use(
+        http.get(statusUrl, async ({ params }) => {
+          const d = String(params.discipline);
+          calls[d] = (calls[d] ?? 0) + 1;
+          if (calls[d] > 1) await (d === 'Barrel Racing' ? gateA : gateB).promise;
+          return failBody();
+        })
+      );
+      renderModal();
+      await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Try again' })).toBeDisabled();
+      });
+      await userEvent.click(screen.getByRole('button', { name: /Dressage/ }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Try again' })).toBeDisabled();
+      });
+      gateA.open();
+      // Barrel Racing's retry has settled; Dressage's is still running.
+      await waitFor(() => {
+        expect(calls['Barrel Racing']).toBe(2);
+      });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeDisabled();
+      gateB.open();
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
+      });
+    });
+
+    it("does not announce a retried discipline's failure on the one the player moved to", async () => {
+      const gateA = makeGate();
+      let barrelCalls = 0;
+      server.use(
+        http.get(statusUrl, async ({ params }) => {
+          if (params.discipline === 'Barrel Racing') {
+            barrelCalls += 1;
+            if (barrelCalls > 1) await gateA.promise;
+          }
+          return failBody();
+        })
+      );
+      renderModal();
+      await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Try again' })).toBeDisabled();
+      });
+      await userEvent.click(screen.getByRole('button', { name: /Dressage/ }));
+      const dressageAlert = await screen.findByRole('alert');
+      gateA.open();
+      await waitFor(() => {
+        expect(barrelCalls).toBe(2);
+      });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(screen.getByRole('alert')).toBe(dressageAlert);
     });
 
     it('announces a retry that fails again as a new alert', async () => {
