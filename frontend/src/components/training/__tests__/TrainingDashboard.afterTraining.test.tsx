@@ -89,3 +89,39 @@ describe('Training Center after a session (q173)', () => {
     expect(screen.queryByTestId('section-ready')).not.toBeInTheDocument();
   });
 });
+
+it('shows the refusal for the selected horse without suggesting another horse', async () => {
+  server.use(
+    http.get(`${base}/api/v1/training/trainable/${userId}`, () =>
+      HttpResponse.json({
+        success: true,
+        data: [filly(false), { ...filly(false), id: 2, horseId: 2, name: 'Ready Mare' }],
+      })
+    ),
+    http.post(`${base}/api/v1/training/check-eligibility`, () =>
+      HttpResponse.json({
+        success: true,
+        data: { eligible: false, reason: 'This horse has already trained this week.' },
+      })
+    )
+  );
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const user = userEvent.setup();
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <TrainingDashboard userId={userId} />
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+
+  const ready = await screen.findByTestId('section-ready');
+  expect(within(ready).getByText('Ready Mare')).toBeInTheDocument();
+  await user.click(within(ready).getByTestId('train-button-1'));
+
+  const dialog = within(await screen.findByRole('dialog', { name: 'Fit Filly' }));
+  expect(await dialog.findByText('This horse has already trained this week.')).toBeVisible();
+  expect(dialog.queryByRole('button', { name: 'Ready Mare' })).not.toBeInTheDocument();
+});

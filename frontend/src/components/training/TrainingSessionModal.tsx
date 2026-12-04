@@ -45,26 +45,11 @@ import { Button } from '@/components/ui/button';
 import type { TrainableHorse, TrainingResult } from '@/lib/api-client';
 import DisciplineSelector from './DisciplineSelector';
 import HorseStatsCard from './HorseStatsCard';
-import EligibilityAlternatives from './EligibilityAlternatives';
 
 interface TrainingSessionModalProps {
   horse: TrainableHorse;
   onClose: () => void;
   onCompleted?: (_result: TrainingResult) => void;
-  /**
-   * Equoria-9zluc: the user's real trainable-horses list, used to suggest
-   * currently-eligible alternatives when this horse is ineligible
-   * ("No dead ends" UX-spec rule). Optional — when omitted, the
-   * alternatives block is skipped (the modal still shows the reason).
-   */
-  trainableHorses?: TrainableHorse[];
-  /** Loading state of the trainable-horses query. */
-  trainableHorsesLoading?: boolean;
-  /**
-   * Called when the user picks an eligible alternative horse; the caller
-   * re-targets the flow to that horse.
-   */
-  onSwitchHorse?: (_horse: TrainableHorse) => void;
 }
 
 // Equoria-2dnd2: the krjw5 invalid-date guard + date+time formatting now come
@@ -73,14 +58,7 @@ interface TrainingSessionModalProps {
 // ("Dec 10, 2025, 12:00 AM"); the 'Date unavailable' fallback is preserved.
 import { formatDateTime } from '@/lib/formatDate';
 
-const TrainingSessionModal = ({
-  horse,
-  onClose,
-  onCompleted,
-  trainableHorses,
-  trainableHorsesLoading,
-  onSwitchHorse,
-}: TrainingSessionModalProps) => {
+const TrainingSessionModal = ({ horse, onClose, onCompleted }: TrainingSessionModalProps) => {
   const [discipline, setDiscipline] = useState<string>('Barrel Racing');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -327,18 +305,6 @@ const TrainingSessionModal = ({
                 ? 'Eligible to train'
                 : eligibility.reason || 'Not eligible to train'}
             </div>
-          )}
-
-          {/* Equoria-9zluc — "No dead ends": when this horse is ineligible,
-                suggest the user's real currently-eligible horses instead of
-                stopping at the reason. */}
-          {eligibility && !eligibility.eligible && onSwitchHorse && (
-            <EligibilityAlternatives
-              blockedHorseId={horse.horseId ?? horse.id}
-              trainableHorses={trainableHorses}
-              isLoading={trainableHorsesLoading}
-              onSelectAlternative={onSwitchHorse}
-            />
           )}
 
           {errorMessage && (

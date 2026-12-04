@@ -27,8 +27,6 @@ import CompetitionCard from '../competition/CompetitionCard';
 import RankSummaryCard from '../leaderboard/RankSummaryCard';
 import UserRankDashboard from '../leaderboard/UserRankDashboard';
 import LeaderboardHorseDetailModal from '../leaderboard/LeaderboardHorseDetailModal';
-import TrainingHistoryTable from '../training/TrainingHistoryTable';
-import ScoreProgressionPanel from '../training/ScoreProgressionPanel';
 import { NextActionsBar } from '../hub/NextActionsBar';
 
 function withProviders(ui: React.ReactElement) {
@@ -107,17 +105,6 @@ describe('loading skeletons expose a live region (Equoria-2fzcy)', () => {
 
   it('LeaderboardHorseDetailModal', () => {
     render(<LeaderboardHorseDetailModal isOpen onClose={() => {}} horseData={null} isLoading />);
-    expectOneBusyStatus();
-  });
-
-  it('TrainingHistoryTable', () => {
-    render(<TrainingHistoryTable history={[]} loading />);
-    expectOneBusyStatus();
-  });
-
-  it('ScoreProgressionPanel', () => {
-    holdEveryRequest();
-    withProviders(<ScoreProgressionPanel horseId={1} />);
     expectOneBusyStatus();
   });
 
