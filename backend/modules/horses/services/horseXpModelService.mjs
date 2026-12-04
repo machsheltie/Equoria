@@ -1,21 +1,13 @@
 /**
- * Horse XP Model
+ * Horse Points and stat allocations
  *
- * Manages horse-specific experience points and stat allocation system.
- * Separate from user XP system - horses earn their own XP from competitions and training.
+ * Horses earn Points from completed competitions. Training awards player XP
+ * and improves the trained discipline without awarding Horse Points.
  *
- * Business Rules:
- * - Every 1,000 Horse Points allow +1 stat point allocation to any horse stat
- *   (owner ruling C15, 2026-10-16; was 100). Allocations already stored on a
- *   horse are kept (owner ruling 2026-10-07: no data conversion).
- * - Horses earn XP from competition participation (separate from user XP)
- * - Stat points can be allocated to any of the 10 core horse stats
- * - All XP events are logged for auditing and analytics
- *
- * Integration Points:
- * - Competition system awards horse XP based on performance
- * - Training system can award horse XP for skill development
- * - API endpoints for viewing and managing horse XP
+ * Every 1,000 Points banks one stat point for the player to allocate to an
+ * eligible horse stat. Existing allocations are retained. Server awards are
+ * recorded in HorseXpEvent, and the existing horseXp fields and API routes
+ * carry the Points balance and stat allocations.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -41,7 +33,7 @@ export const horsePointsPerStatPoint = 1000;
 const validHorseStats = horseStatValues;
 
 /**
- * Cache keys of the horse XP routes (horseXpController): the status read and
+ * Cache keys of the Horse Points routes (horseXpController): the status read and
  * one key per history page. One source for the reads and the invalidation.
  */
 export function horseXpStatusCacheKey(horseId) {
@@ -53,8 +45,8 @@ export function horseXpHistoryCacheKey(horseId, limit, offset, cursor = '') {
 }
 
 /**
- * Drop a horse's cached XP status and every cached XP history page
- * (Equoria-7vhgr). Call it after the transaction that awarded the XP has
+ * Drop a horse's cached Points status and every cached Points history page
+ * (Equoria-7vhgr). Call it after the transaction that awarded the Points has
  * committed, so the next read cannot re-cache the pre-award value.
  *
  * @param {number} horseId
@@ -66,9 +58,9 @@ export async function invalidateHorseXpCaches(horseId) {
 }
 
 /**
- * Calculate available stat points based on horse XP
- * @param {number} horseXp - Current horse XP
- * @returns {number} Total available stat points
+ * Calculate earned stat points from the horse's Points balance.
+ * @param {number} horseXp - Current Horse Points balance
+ * @returns {number} Total earned stat points
  */
 function calculateAvailableStatPoints(horseXp) {
   const earnedStatPoints = Math.floor(horseXp / horsePointsPerStatPoint);
@@ -91,30 +83,30 @@ export function statPointProgress(currentXP) {
 }
 
 /**
- * Tx-aware core for awarding horse XP. Every mutation runs on the passed `db`
+ * Transaction-aware core for awarding Horse Points. Every mutation runs on the passed `db`
  * client — either the base prisma client or an interactive-transaction client —
  * so a caller that already holds a transaction can COMPOSE this without opening a
  * nested `$transaction`. This is a hard requirement of the overnight show
  * executor (Equoria-oey96.4): `executeClosedShows` awards prize money, user XP,
- * and horse XP in ONE per-entry interactive tx, and an internally-self-transacted
+ * and Horse Points in ONE per-entry interactive tx, and an internally-self-transacted
  * award called there would open a second transaction on a second connection that
  * blocks on the outer tx's row locks while the outer awaits it — a guaranteed
  * self-deadlock (P2028) whenever a prize is being paid.
  *
  * Equoria-geo1a (semantics preserved verbatim): the former read -> absolute JS
  * write -> SEPARATE un-transacted horseXpEvent.create was BOTH a lost-update race
- * (concurrent awards read the same base, last writer wins, XP + derived stat
+ * (concurrent awards read the same base, last writer wins, Points and derived stat
  * points silently lost) AND an audit-drift hazard (a crash between the two
  * statements left Horse.horseXp != SUM(HorseXpEvent.amount)). Every mutation runs
  * as a RELATIVE increment on `db`:
  *   - the row lock from the horseXp increment serializes competing awards, so
  *     none are lost;
- *   - the horseXpEvent audit row commits or rolls back together with the XP
+ *   - the horseXpEvent audit row commits or rolls back together with the Points
  *     write, so Horse.horseXp == SUM(HorseXpEvent.amount) always holds.
  *
  * @param {object} db - prisma client or a `$transaction` tx client.
  * @param {number} horseId - Horse ID (validated by the public wrapper).
- * @param {number} amount - Positive XP amount (validated by the public wrapper).
+ * @param {number} amount - Positive award amount (validated by the public wrapper).
  * @param {string} reason - Non-empty audit reason (validated by the wrapper).
  * @returns {Promise<{name:string, newXp:number, statPointsGained:number, newAvailableStatPoints:number}>}
  */
@@ -143,7 +135,7 @@ export async function addXpToHorseCore(db, horseId, amount, reason) {
     pointsAfter = bumped.availableStatPoints;
   }
 
-  // Audit row on the SAME client — commits or rolls back with the XP write.
+  // The audit row commits or rolls back with the Points write on the same client.
   await db.horseXpEvent.create({
     data: {
       horseId,
@@ -164,7 +156,7 @@ export async function addXpToHorseCore(db, horseId, amount, reason) {
 }
 
 /**
- * Add XP to a horse and update available stat points.
+ * Award Horse Points and update available stat points.
  *
  * Public wrapper over {@link addXpToHorseCore}: opens its own `$transaction`
  * around the core and keeps the exact prior return shape
@@ -172,8 +164,8 @@ export async function addXpToHorseCore(db, horseId, amount, reason) {
  * callers are unaffected.
  *
  * @param {number} horseId - Horse ID
- * @param {number} amount - Amount of XP to add
- * @param {string} reason - Reason for XP gain
+ * @param {number} amount - Points to add
+ * @param {string} reason - Reason for the award
  * @returns {Promise<Object>} Result object with success status and updated values
  */
 export async function addXpToHorse(horseId, amount, reason) {
@@ -316,11 +308,11 @@ export async function allocateStatPoint(horseId, statName) {
 }
 
 /**
- * Get horse XP event history
+ * Get the horse's Points award history.
  * @param {number} horseId - Horse ID
  * @param {number|Object} limitOrOptions - Limit (for backward compatibility) or options object
  * @param {number} offset - Offset (for backward compatibility)
- * @returns {Promise<Object>} Result object with XP events
+ * @returns {Promise<Object>} Result object with Points award events
  */
 export async function getHorseXpHistory(horseId, limitOrOptions = {}, offset = 0) {
   try {
@@ -398,9 +390,9 @@ export async function getHorseXpHistory(horseId, limitOrOptions = {}, offset = 0
 }
 
 /**
- * Get horse XP status with progression information
+ * Get the horse's Points balance and stat allocation progress.
  * @param {number} horseId - Horse ID
- * @returns {Promise<Object>} Result object with XP status
+ * @returns {Promise<Object>} Result object with Points and allocation status
  */
 export async function getHorseXpStatus(horseId) {
   try {
@@ -422,7 +414,7 @@ export async function getHorseXpStatus(horseId) {
       throw new Error('Horse not found.');
     }
 
-    // Calculate XP progression info
+    // Calculate progress toward the next stat allocation.
     const currentXP = horse.horseXp || 0;
     const availableStatPoints = horse.availableStatPoints || 0;
 
