@@ -112,7 +112,6 @@ describe('POST /marketplace/store/buy: the horse carries hidden roster traits (E
   it.each([
     ['GET /horses/:id', id => `/api/v1/horses/${id}`],
     ['GET /traits/horse/:id', id => `/api/v1/traits/horse/${id}`],
-    ['GET /traits/discovery-status/:id', id => `/api/v1/traits/discovery-status/${id}`],
     ['GET /horses/:id/breeding-data', id => `/api/v1/horses/${id}/breeding-data`],
   ])("the owner's %s names no hidden trait", async (_label, path) => {
     for (const [i, id] of createdHorseIds.entries()) {

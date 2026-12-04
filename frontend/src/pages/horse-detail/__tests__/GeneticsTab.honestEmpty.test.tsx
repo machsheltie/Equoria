@@ -51,12 +51,6 @@ function stubTraits(visibleNames: string[], hiddenCount: number) {
           },
         },
       })
-    ),
-    http.get(`${base}/api/v1/traits/discovery-status/77`, () =>
-      HttpResponse.json({
-        success: true,
-        data: { traitCounts: { visible: visibleNames.length, hidden: hiddenCount } },
-      })
     )
   );
 }

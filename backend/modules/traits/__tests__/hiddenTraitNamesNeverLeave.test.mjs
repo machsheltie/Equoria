@@ -4,7 +4,7 @@
  *
  * Owner ruling (Stacey, 2026-10-16): an unrevealed hidden trait stays hidden
  * from everyone, the horse's owner included; once revealed it is public
- * forever. A COUNT of hidden traits may still be sent (HiddenTraitIndicator).
+ * forever. The horse trait display may receive the number of hidden traits.
  *
  * Every test calls a real route through the real app, as the horse's OWNER,
  * against the real test database, and asserts the serialised body names none

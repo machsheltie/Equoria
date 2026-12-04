@@ -1,7 +1,6 @@
 /**
  * Trait Management Controller
- * Read-only trait handlers: a horse's traits, trait definitions and discovery
- * status.
+ * Reads a horse's traits and records whether the viewer has seen them.
  *
  * The discoverTraits / batchDiscoverTraits handlers were removed with their
  * routes (Equoria-gu8jk; owner ruling 2026-10-20: players must never write
@@ -178,86 +177,6 @@ export async function markHorseTraitsSeen(req, res) {
     return res.status(500).json({
       success: false,
       message: 'Failed to record seen traits',
-      error: process.env.NODE_ENV === 'development' ? error.message : 'Internal server error',
-    });
-  }
-}
-
-/**
- * GET /api/traits/discovery-status/:horseId
- * Get discovery status and conditions for a horse
- */
-export async function getDiscoveryStatus(req, res) {
-  try {
-    const { horseId } = req.params;
-
-    // Validate horse ID
-    const parsedHorseId = parseInt(horseId, 10);
-    if (isNaN(parsedHorseId) || parsedHorseId <= 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid horse ID. Must be a positive integer.',
-        data: null,
-      });
-    }
-
-    logger.info(
-      `[traitController.getDiscoveryStatus] Getting discovery status for horse ${parsedHorseId}`,
-    );
-
-    // Horse ownership already validated by requireOwnership middleware
-    // Fetch full horse data with needed fields (ownership check already done by middleware)
-    const horse = await prisma.horse.findUnique({
-      where: { id: parsedHorseId },
-    });
-
-    if (!horse) {
-      logger.error(
-        `[traitController.getDiscoveryStatus] Horse ${parsedHorseId} not found after middleware validation`,
-      );
-      return res.status(404).json({
-        success: false,
-        message: 'Horse not found',
-        data: null,
-      });
-    }
-
-    // Import discovery functions
-    const { checkDiscoveryConditions } = await import('../../../utils/traitDiscovery.mjs');
-
-    // Check current conditions. There is no enrichment discovery list
-    // (Equoria-ecp0i; owner ruling 2026-10-16: the player-run enrichment
-    // activities it counted no longer exist).
-    const metConditions = await checkDiscoveryConditions(horse);
-
-    const traits = horse.epigeneticModifiers || { positive: [], negative: [], hidden: [] };
-
-    res.status(200).json({
-      success: true,
-      message: `Discovery status for horse ${horse.name}`,
-      data: {
-        horseId: parsedHorseId,
-        horseName: horse.name,
-        currentStats: {
-          bondScore: horse.bondScore || 0,
-          age: liveHorseAgeYears(horse),
-        },
-        traitCounts: {
-          visible: (traits.positive?.length || 0) + (traits.negative?.length || 0),
-          hidden: traits.hidden?.length || 0,
-        },
-        discoveryConditions: {
-          met: metConditions,
-          total: metConditions.length,
-        },
-        canDiscover: metConditions.length > 0 && (traits.hidden?.length || 0) > 0,
-      },
-    });
-  } catch (error) {
-    logger.error(`[traitController.getDiscoveryStatus] Error: ${error.message}`);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to get discovery status',
       error: process.env.NODE_ENV === 'development' ? error.message : 'Internal server error',
     });
   }

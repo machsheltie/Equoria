@@ -10,8 +10,7 @@
  *   - the daily temporary-flag sweep and the environmental-event flag writer;
  *   - the invented ultra-rare trigger run after every foal milestone (it recorded
  *     off-roster traits such as phoenix-born as triggered);
- *   - the adult discovery conditions (age 3+ bond, weekly training) advertised
- *     by GET /api/traits/discovery-status.
+ *   - the legacy discovery-conditions helper and middleware.
  *
  * Real database for the milestone foal.
  */
@@ -27,7 +26,6 @@ import cronJobRegistry from '../../../services/jobs/index.mjs';
 import cronJobService from '../../../services/cronJobs.mjs';
 import * as traitsApi from '../index.mjs';
 import { evaluateEnhancedMilestone } from '../../../utils/enhancedMilestoneEvaluationSystem.mjs';
-import { checkDiscoveryConditions } from '../../../utils/traitDiscovery.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 
 const RUN = randomBytes(5).toString('hex');
@@ -98,10 +96,9 @@ describe('foal milestones claim no traits (Equoria-kqdde)', () => {
   }, 60_000);
 });
 
-describe('no adult discovery (Equoria-kqdde)', () => {
-  it('an adult horse meets exactly the conditions a foal with the same bond meets', async () => {
-    const adult = await checkDiscoveryConditions({ id: -1, age: 4, bondScore: 100 });
-    const foal = await checkDiscoveryConditions({ id: -1, age: 1, bondScore: 100 });
-    expect(adult).toEqual(foal);
+describe('retired trait discovery modules', () => {
+  it('keeps the legacy conditions helper and middleware out of the runtime', () => {
+    expect(moduleGone('../../../utils/traitDiscovery.mjs')).toBe(true);
+    expect(moduleGone('../../../middleware/traitDiscoveryMiddleware.mjs')).toBe(true);
   });
 });

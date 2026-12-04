@@ -1,16 +1,12 @@
 /**
  * Unit Tests: useHorseTraits hooks + pure mappers
  *
- * Covers Equoria-hriey (discovery-status hook; the discover mutation and its
- * cases were removed by Equoria-gu8jk — players never reveal traits),
- * Equoria-6rf97 (authoritative positive/negative classification), and the
- * data feeding Equoria-vpgmc (detail modal).
+ * Covers the horse trait classification and the data feeding the detail modal.
  *
  * Network boundary stubbed with MSW per-test `server.use(...)` overrides —
  * NOT vi.mock of the api-client. This exercises the real api-client fetch +
  * `{ success, data }` unwrap and the hook mappers against the ACTUAL backend
- * JSON shapes (verified against traitController.mjs getHorseTraits /
- * getDiscoveryStatus).
+ * GET /traits/horse/:horseId JSON shape.
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
@@ -18,13 +14,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactNode } from 'react';
-import {
-  useHorseTraits,
-  useHorseTraitDiscoveryStatus,
-  mapHorseTraits,
-  mapDiscoveryStatus,
-  humanizeTraitKey,
-} from '../useHorseTraits';
+import { useHorseTraits, mapHorseTraits, humanizeTraitKey } from '../useHorseTraits';
 import { server } from '../../test/msw/server';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -62,18 +52,6 @@ const realHorseTraits = {
     hiddenCount: 2,
   },
   summary: { totalTraits: 4, visibleTraits: 2, hiddenTraits: 2 },
-};
-
-const realDiscoveryStatus = {
-  horseId: 42,
-  horseName: 'TestFixture-Trait-Horse',
-  currentStats: { bondScore: 50, age: 4 },
-  traitCounts: { visible: 2, hidden: 2 },
-  discoveryConditions: {
-    met: [{ trait: 'brave', reason: 'High bond score reached' }],
-    total: 1,
-  },
-  canDiscover: true,
 };
 
 describe('useHorseTraits — pure mappers', () => {
@@ -142,77 +120,6 @@ describe('useHorseTraits — pure mappers', () => {
     });
   });
 
-  describe('mapDiscoveryStatus', () => {
-    it('maps backend counts into the HiddenTraitIndicator shape', () => {
-      const status = mapDiscoveryStatus(realDiscoveryStatus);
-      expect(status.totalTraits).toBe(4);
-      expect(status.discoveredTraits).toBe(2);
-      expect(status.hiddenTraits).toBe(2);
-      expect(status.partiallyDiscoveredTraits).toBe(0);
-      expect(status.discoveryProgress).toBe(50);
-      expect(status.nextDiscoveryHint).toMatch(/bond score/i);
-    });
-
-    it('handles no hidden traits / no conditions', () => {
-      const status = mapDiscoveryStatus({ horseId: 1, traitCounts: { visible: 3, hidden: 0 } });
-      expect(status.hiddenTraits).toBe(0);
-      expect(status.discoveryProgress).toBe(100);
-      expect(status.nextDiscoveryHint).toBeUndefined();
-    });
-
-    // Equoria-9zmc4: pre-eligibility flag + reason mapping.
-    it('passes through canDiscover=true with no reason when eligible', () => {
-      const status = mapDiscoveryStatus(realDiscoveryStatus);
-      expect(status.canDiscover).toBe(true);
-      expect(status.cannotDiscoverReason).toBeUndefined();
-    });
-
-    it('derives an "already discovered" reason when not eligible and no hidden traits', () => {
-      const status = mapDiscoveryStatus({
-        horseId: 1,
-        traitCounts: { visible: 5, hidden: 0 },
-        canDiscover: false,
-      });
-      expect(status.canDiscover).toBe(false);
-      expect(status.cannotDiscoverReason).toMatch(/already been discovered/i);
-    });
-
-    it('derives a "no conditions met" reason when not eligible but hidden traits remain', () => {
-      const status = mapDiscoveryStatus({
-        horseId: 1,
-        traitCounts: { visible: 2, hidden: 3 },
-        discoveryConditions: { met: [], total: 0 },
-        canDiscover: false,
-      });
-      expect(status.canDiscover).toBe(false);
-      expect(status.hiddenTraits).toBe(3);
-      expect(status.cannotDiscoverReason).toMatch(/no discovery conditions are met/i);
-    });
-
-    // Equoria-ecp0i. OLD CONTRACT: the first `enrichment` condition became the
-    // hint when no `met` condition existed. NEW RULING (owner, 2026-10-16,
-    // fr2kg F14): the player-run enrichment discovery list is removed; the
-    // backend no longer sends it and a stray one is ignored.
-    it('ignores a legacy enrichment condition list (Equoria-ecp0i)', () => {
-      const status = mapDiscoveryStatus({
-        horseId: 1,
-        traitCounts: { visible: 1, hidden: 2 },
-        discoveryConditions: {
-          met: [],
-          enrichment: [{ reason: 'Socialization activities completed' }],
-          total: 1,
-        },
-      } as Parameters<typeof mapDiscoveryStatus>[0]);
-      expect(status.nextDiscoveryHint).toBeUndefined();
-    });
-
-    it('defaults a MISSING canDiscover flag to true (never silently disables)', () => {
-      const status = mapDiscoveryStatus({ horseId: 1, traitCounts: { visible: 1, hidden: 2 } });
-      expect(status.canDiscover).toBe(true);
-      expect(status.cannotDiscoverReason).toBeUndefined();
-    });
-  });
-
   describe('humanizeTraitKey', () => {
     it('title-cases snake and camel keys', () => {
       expect(humanizeTraitKey('resilient')).toBe('Resilient');
@@ -247,18 +154,6 @@ describe('useHorseTraits hooks', () => {
     expect(result.current.data?.positive[0].name).toBe('Resilient');
     expect(result.current.data?.negative[0].valence).toBe('negative');
     expect(result.current.data?.hiddenCount).toBe(2);
-  });
-
-  it('useHorseTraitDiscoveryStatus fetches /traits/discovery-status/:id', async () => {
-    server.use(
-      http.get(`${base}/api/v1/traits/discovery-status/42`, () =>
-        HttpResponse.json({ success: true, data: realDiscoveryStatus })
-      )
-    );
-    const { result } = renderHook(() => useHorseTraitDiscoveryStatus(42), { wrapper });
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data?.hiddenTraits).toBe(2);
-    expect(result.current.data?.discoveryProgress).toBe(50);
   });
 
   it('does not fetch when horseId is 0', async () => {

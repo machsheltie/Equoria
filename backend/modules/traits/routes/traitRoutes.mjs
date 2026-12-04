@@ -18,11 +18,7 @@
 import express from 'express';
 import { param, validationResult } from 'express-validator';
 import { requireOwnership } from '../../../middleware/ownership.mjs';
-import {
-  getHorseTraits,
-  markHorseTraitsSeen,
-  getDiscoveryStatus,
-} from '../controllers/traitController.mjs';
+import { getHorseTraits, markHorseTraitsSeen } from '../controllers/traitController.mjs';
 import logger from '../../../utils/logger.mjs';
 // Equoria-jk9oj.2: declare auth at the router that OWNS these mutations rather
 // than inferring it from the authRouter mount comment. Idempotent with the
@@ -53,7 +49,7 @@ const handleValidationErrors = (req, res, next) => {
  * @swagger
  * tags:
  *   name: Traits
- *   description: Horse trait discovery and management endpoints
+ *   description: Horse trait display and viewed status
  */
 
 /**
@@ -131,64 +127,6 @@ router.post(
     requireOwnership('horse', { idParam: 'horseId' }),
   ],
   markHorseTraitsSeen,
-);
-
-/**
- * @swagger
- * /api/traits/discovery-status/{horseId}:
- *   get:
- *     summary: Get discovery status and conditions for a horse
- *     tags: [Traits]
- *     parameters:
- *       - in: path
- *         name: horseId
- *         required: true
- *         schema:
- *           type: integer
- *           minimum: 1
- *         description: ID of the horse
- *     responses:
- *       200:
- *         description: Discovery status retrieved successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                 message:
- *                   type: string
- *                 data:
- *                   type: object
- *                   properties:
- *                     horseId:
- *                       type: integer
- *                     horseName:
- *                       type: string
- *                     currentStats:
- *                       type: object
- *                     traitCounts:
- *                       type: object
- *                     discoveryConditions:
- *                       type: object
- *                     canDiscover:
- *                       type: boolean
- *       400:
- *         description: Invalid horse ID
- *       404:
- *         description: Horse not found
- *       500:
- *         description: Internal server error
- */
-router.get(
-  '/discovery-status/:horseId',
-  [
-    param('horseId').isInt({ min: 1 }).withMessage('Horse ID must be a positive integer'),
-    handleValidationErrors,
-    requireOwnership('horse', { idParam: 'horseId' }),
-  ],
-  getDiscoveryStatus,
 );
 
 export default router;

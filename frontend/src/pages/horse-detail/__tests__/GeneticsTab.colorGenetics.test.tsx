@@ -46,9 +46,6 @@ function stub(genetics: Record<string, unknown>) {
         },
       })
     ),
-    http.get(`${base}/api/v1/traits/discovery-status/79`, () =>
-      HttpResponse.json({ success: true, data: { traitCounts: { visible: 1, hidden: 0 } } })
-    ),
     http.get(`${base}/api/v1/horses/79/genetics`, () =>
       HttpResponse.json({ success: true, data: genetics })
     )

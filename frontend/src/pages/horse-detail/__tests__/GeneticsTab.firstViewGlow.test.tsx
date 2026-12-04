@@ -57,12 +57,6 @@ function stubTraits(traits: Array<{ name: string; isNew: boolean }>) {
         },
       })
     ),
-    http.get(`${base}/api/v1/traits/discovery-status/78`, () =>
-      HttpResponse.json({
-        success: true,
-        data: { traitCounts: { visible: traits.length, hidden: 0 } },
-      })
-    ),
     http.post(`${base}/api/v1/traits/horse/78/seen`, ({ request }) => {
       seenCalls.push(request.url);
       return HttpResponse.json({ success: true, data: null });

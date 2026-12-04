@@ -2,34 +2,27 @@
  * React Query hooks for the authoritative per-horse trait surface.
  *
  * Equoria-hriey / Equoria-6rf97 / Equoria-vpgmc:
- * These hooks back the LIVE Genetics tab trait features (valence badge, detail
- * modal, hidden-trait discovery). They read the REAL backend trait endpoints
- * whose response shapes are documented inline:
+ * The Genetics tab uses these hooks for the trait badges, detail modal, and
+ * hidden trait count.
  *
  *  - GET  /api/v1/traits/horse/:horseId           → authoritative positive /
  *      negative classification + a hidden COUNT + per-trait definition (label,
  *      description, category, type). Never the rarity (owner ruling 2026-10-27, q112). This is the single source of truth for a
  *      trait's beneficial-vs-detrimental valence (definition.type / which
  *      bucket the name is in) — NOT a client-side stat-sign guess.
- *  - GET  /api/v1/traits/discovery-status/:horseId → discovery progress counts
- *      + canDiscover eligibility, mapped to the @/types/traits
- *      TraitDiscoveryStatus shape consumed by HiddenTraitIndicator.
+ *  - POST /api/v1/traits/horse/:horseId/seen records the viewer's seen traits.
  *
  * There is no discover/reveal call: players never reveal traits (Equoria-gu8jk;
  * owner ruling 2026-10-20). POST /traits/discover/:horseId and the
  * useDiscoverTraits mutation were removed.
  *
- * Backend route handlers (read-only references, verified at build time):
+ * Backend route handlers:
  *   backend/modules/traits/controllers/traitController.mjs
- *     getHorseTraits, getDiscoveryStatus
- *
- * The path prefix is `/api/v1/` per the Epic 20 api-client convention
- * (authRouter is mounted on both `/api` and `/api/v1/v1` in backend/app.mjs).
+ *     getHorseTraits, markHorseTraitsSeen
  */
 
 import { useMutation, useQuery, useQueryClient, UseQueryResult } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
-import type { TraitDiscoveryStatus } from '@/types/traits';
 
 /* ============================================================================
  * RAW BACKEND SHAPES (post `{ success, data }` unwrap)
@@ -77,19 +70,6 @@ export interface RawHorseTraits {
     visibleTraits?: number;
     hiddenTraits?: number;
   };
-}
-
-/** GET /traits/discovery-status/:id → data */
-export interface RawDiscoveryStatus {
-  horseId?: number;
-  horseName?: string;
-  currentStats?: { bondScore?: number; age?: number };
-  traitCounts?: { visible?: number; hidden?: number };
-  discoveryConditions?: {
-    met?: Array<{ trait?: string; reason?: string } | string>;
-    total?: number;
-  };
-  canDiscover?: boolean;
 }
 
 /* ============================================================================
@@ -202,71 +182,6 @@ export function mapHorseTraits(raw: RawHorseTraits | null | undefined): HorseTra
   return view;
 }
 
-/**
- * Map GET /traits/discovery-status/:id → TraitDiscoveryStatus (the shape
- * HiddenTraitIndicator consumes). The backend exposes visible/hidden counts
- * and a `canDiscover` flag + met conditions; there is no separate "partial"
- * state, so partiallyDiscoveredTraits is 0. The first met condition (if any)
- * becomes the next-discovery hint. There is no enrichment condition list
- * (Equoria-ecp0i).
- */
-export function mapDiscoveryStatus(
-  raw: RawDiscoveryStatus | null | undefined
-): TraitDiscoveryStatus {
-  const visible = raw?.traitCounts?.visible ?? 0;
-  const hidden = raw?.traitCounts?.hidden ?? 0;
-  const total = visible + hidden;
-
-  const conditions = Array.isArray(raw?.discoveryConditions?.met)
-    ? raw!.discoveryConditions!.met!
-    : [];
-  let nextDiscoveryHint: string | undefined;
-  const first = conditions[0];
-  if (first) {
-    if (typeof first === 'string') {
-      nextDiscoveryHint = first;
-    } else if (typeof first.reason === 'string') {
-      nextDiscoveryHint = first.reason;
-    } else if (typeof first.trait === 'string') {
-      nextDiscoveryHint = `A trait may be revealed soon: ${humanizeTraitKey(first.trait)}`;
-    }
-  }
-
-  const discoveryProgress = total > 0 ? Math.round((visible / total) * 100) : 0;
-
-  // Equoria-9zmc4: surface the backend's authoritative eligibility flag plus a
-  // human-readable reason the action is unavailable, so the discover button can
-  // be pre-disabled BEFORE a wasted 400 round-trip. The backend computes
-  // canDiscover = (metConditions > 0) AND hidden > 0
-  // (traitController.getDiscoveryStatus). We default a MISSING flag to true so a
-  // shape regression never silently disables a real action; only an explicit
-  // `false` disables. The reason mirrors the two branches of that AND so the
-  // hint matches why the backend would itself decline.
-  const canDiscover = raw?.canDiscover !== false;
-  let cannotDiscoverReason: string | undefined;
-  if (!canDiscover) {
-    if (hidden <= 0) {
-      cannotDiscoverReason = 'All traits for this horse have already been discovered.';
-    } else {
-      // hidden > 0 but the backend says no — no discovery condition is met yet.
-      cannotDiscoverReason =
-        'No discovery conditions are met yet. Keep bonding, completing milestones, and enrichment activities to reveal hidden traits.';
-    }
-  }
-
-  return {
-    horseId: raw?.horseId ?? 0,
-    totalTraits: total,
-    discoveredTraits: visible,
-    partiallyDiscoveredTraits: 0,
-    hiddenTraits: hidden,
-    nextDiscoveryHint,
-    discoveryProgress,
-    canDiscover,
-    cannotDiscoverReason,
-  };
-}
-
 /* ============================================================================
  * API surface
  * ==========================================================================*/
@@ -279,12 +194,6 @@ export const horseTraitsApi = {
   /** Record that the owner has now seen the revealed traits (Equoria-lylhb). */
   markTraitsSeen: async (horseId: number): Promise<void> => {
     await apiClient.post(`/api/v1/traits/horse/${horseId}/seen`, {});
-  },
-  getDiscoveryStatus: async (horseId: number): Promise<TraitDiscoveryStatus> => {
-    const raw = await apiClient.get<RawDiscoveryStatus>(
-      `/api/v1/traits/discovery-status/${horseId}`
-    );
-    return mapDiscoveryStatus(raw);
   },
 };
 
@@ -329,21 +238,5 @@ export function useMarkTraitsSeen(horseId: number) {
           : view
       );
     },
-  });
-}
-
-/**
- * Hidden-trait discovery status (counts + progress + canDiscover). Backs
- * HiddenTraitIndicator (hriey).
- */
-export function useHorseTraitDiscoveryStatus(
-  horseId: number,
-  options?: { enabled?: boolean; staleTime?: number }
-): UseQueryResult<TraitDiscoveryStatus, Error> {
-  return useQuery({
-    queryKey: ['horse', horseId, 'trait-discovery-status'],
-    queryFn: () => horseTraitsApi.getDiscoveryStatus(horseId),
-    enabled: options?.enabled !== false && !!horseId,
-    staleTime: options?.staleTime ?? 60 * 1000,
   });
 }

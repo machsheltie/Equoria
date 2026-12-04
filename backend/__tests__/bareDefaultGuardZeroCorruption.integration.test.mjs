@@ -14,23 +14,25 @@
  * the live readers and must come out as 0.
  *
  * Sibling unit arms live beside their services:
- *   modules/traits/__tests__/traitDiscovery.test.mjs
  *   modules/horses/__tests__/enhancedMilestoneEvaluationSystem.test.mjs
  *   modules/traits/__tests__/applyEpigeneticTraitsAtBirthUnit.test.mjs
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
+import request from 'supertest';
+import app from '../app.mjs';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { createTestHorse } from './helpers/createTestHorse.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
-import { checkDiscoveryConditions } from '../utils/traitDiscovery.mjs';
+import { generateTestToken } from '../tests/helpers/authHelper.mjs';
 import { gameCalendarDate } from '../utils/gameTime.mjs';
 
 describe('Equoria-4maxb — legitimate 0 on NOT NULL Horse columns survives the live readers', () => {
   const cleanup = createCleanupTracker();
   const horseIds = [];
   let userId;
+  let token;
   let calmUnbondedId;
 
   beforeAll(async () => {
@@ -52,6 +54,7 @@ describe('Equoria-4maxb — legitimate 0 on NOT NULL Horse columns survives the 
       },
     });
     userId = user.id;
+    token = generateTestToken({ id: user.id, email: user.email });
 
     const fiveYearsAgo = gameCalendarDate(new Date(), -5 * 365);
 
@@ -80,17 +83,13 @@ describe('Equoria-4maxb — legitimate 0 on NOT NULL Horse columns survives the 
     expect(stored).toEqual({ bondScore: 0 });
   });
 
-  it('trait discovery reads an unbonded (bondScore 0) horse as unbonded', async () => {
-    // Equoria-tpofm: getDiscoveryProgress (whose `horse.bondScore || 50`
-    // promoted 0 into neutral-50) was deleted with no caller left. The live
-    // reader is checkDiscoveryConditions, behind GET /traits/discovery-status,
-    // fed the stored row exactly as the controller feeds it.
-    const stored = await prisma.horse.findUnique({ where: { id: calmUnbondedId } });
-    const conditions = await checkDiscoveryConditions(stored);
+  it('the horse trait read preserves a stored bond score of zero', async () => {
+    const response = await request(app)
+      .get(`/api/v1/traits/horse/${calmUnbondedId}`)
+      .set('Origin', 'http://localhost:3000')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
 
-    const met = conditions.map(c => c.name);
-    // Unbonded: no bond-based discovery may fire.
-    expect(met).not.toContain('highBond');
-    expect(met).not.toContain('perfectCare');
+    expect(response.body.data.bondScore).toBe(0);
   }, 30000);
 });

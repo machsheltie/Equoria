@@ -1,7 +1,7 @@
 /**
  * traitController integration tests (Equoria-rr7 coverage sprint).
  *
- * Covers: getHorseTraits, getDiscoveryStatus. (getTraitDefinitions and
+ * Covers getHorseTraits. (getTraitDefinitions and
  * getTraitCompetitionEffects went with GET /traits/definitions and
  * /traits/competition-effects, owner ruling 2026-10-28, q152; Equoria-a7f1p;
  * pinned in removedTraitReportRoutes.) (discoverTraits and its POST /traits/discover/:horseId
@@ -90,53 +90,6 @@ describe('GET /api/v1/traits/horse/:horseId', () => {
 
   it('returns 401 without auth', async () => {
     const res = await request(app).get(`/api/v1/traits/horse/${horse.id}`).set('Origin', ORIGIN);
-
-    expect(res.status).toBe(401);
-  });
-});
-
-// ─── GET /api/v1/traits/discovery-status/:horseId ─────────────────────────────
-
-describe('GET /api/v1/traits/discovery-status/:horseId', () => {
-  it('returns 200 with discovery status for owned horse', async () => {
-    const res = await request(app)
-      .get(`/api/v1/traits/discovery-status/${horse.id}`)
-      .set('Origin', ORIGIN)
-      .set('Authorization', `Bearer ${token}`);
-
-    expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-    expect(res.body.data).toHaveProperty('horseId');
-  });
-
-  // Equoria-ecp0i. OLD CONTRACT: discoveryConditions carried an `enrichment`
-  // list (six player-run enrichment activity names) counted into `total` and
-  // `canDiscover`. NEW RULING (owner, 2026-10-16, fr2kg F14): nothing produces
-  // those activities since the player-run enrichment was removed, so the list
-  // is gone; `total` counts the met conditions only.
-  it('carries no enrichment discovery list (Equoria-ecp0i)', async () => {
-    const res = await request(app)
-      .get(`/api/v1/traits/discovery-status/${horse.id}`)
-      .set('Origin', ORIGIN)
-      .set('Authorization', `Bearer ${token}`);
-
-    expect(res.status).toBe(200);
-    const { discoveryConditions } = res.body.data;
-    expect(discoveryConditions).not.toHaveProperty('enrichment');
-    expect(discoveryConditions.total).toBe(discoveryConditions.met.length);
-  });
-
-  it('returns 400 for non-numeric horseId', async () => {
-    const res = await request(app)
-      .get('/api/v1/traits/discovery-status/notanumber')
-      .set('Origin', ORIGIN)
-      .set('Authorization', `Bearer ${token}`);
-
-    expect(res.status).toBe(400);
-  });
-
-  it('returns 401 without auth', async () => {
-    const res = await request(app).get(`/api/v1/traits/discovery-status/${horse.id}`).set('Origin', ORIGIN);
 
     expect(res.status).toBe(401);
   });

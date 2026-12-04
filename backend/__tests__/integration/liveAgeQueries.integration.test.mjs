@@ -346,14 +346,11 @@ describe('in-memory age reads and shown ages follow the live age (real clock)', 
     expect(invalid.ageClass).toBeNull();
   });
 
-  it('the trait routes show the live age', async () => {
+  it('the horse trait route shows the live age', async () => {
     const user = await makeUser();
     const horse = await makeHorse(user, { dateOfBirth: daysAgo(4 * 7), age: 3 });
     const traits = await get(user, `/api/v1/traits/horse/${horse.id}`);
     expect(traits.status).toBe(200);
     expect(traits.body.data.age).toBe(4);
-    const discovery = await get(user, `/api/v1/traits/discovery-status/${horse.id}`);
-    expect(discovery.status).toBe(200);
-    expect(discovery.body.data.currentStats.age).toBe(4);
   });
 });

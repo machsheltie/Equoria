@@ -20,6 +20,7 @@
  *     GET  /trait-discovery/conditions
  *     POST /trait-discovery/check-conditions/:horseId
  *     GET  /trait-discovery/discovery-status/:horseId
+ *     GET  /traits/discovery-status/:horseId (Equoria-z4v77.1, 2026-12-03 ruling)
  * - Only two life milestones exist, ages 3 and 21 (2026-10-07):
  *     GET  /milestones/milestone-status/:horseId
  *     GET  /milestones/milestone-definitions
@@ -212,6 +213,7 @@ describe('retired trait and advice routes (Equoria-a7f1p)', () => {
     ['get', id => `/api/v1/trait-discovery/progress/${id}`],
     ['post', id => `/api/v1/trait-discovery/check-conditions/${id}`, {}],
     ['get', id => `/api/v1/trait-discovery/discovery-status/${id}`],
+    ['get', id => `/api/v1/traits/discovery-status/${id}`],
     ['get', id => `/api/v1/ultra-rare-traits/horse/${id}`],
     // Equoria-efs4j (q300): kept below until the flag store was dropped.
     ['get', id => `/api/v1/horses/${id}/trait-interactions`],
@@ -257,7 +259,7 @@ describe('retired trait and advice routes (Equoria-a7f1p)', () => {
   const kept = [
     // GET /epigenetic-traits/history/:horseId was kept here until owner ruling
     // 2026-10-28 (q152) removed the trait reports; removedTraitReportRoutes pins it.
-    ['GET /traits/discovery-status/:horseId', id => `/api/v1/traits/discovery-status/${id}`],
+    ['GET /traits/horse/:horseId', id => `/api/v1/traits/horse/${id}`],
   ];
 
   it.each(kept)('%s still answers 200 for the owner', async (_label, path) => {

@@ -7,14 +7,11 @@
  * no longer grants or constrains it.
  *
  * COLLISIONS:
- * `Horse`, `Foal`, and `EpigeneticTrait` are intentionally re-exported
- * only from their canonical files (horse.ts / foal.ts / traits.ts). The
+ * `Horse` and `Foal` are re-exported from horse.ts and foal.ts. The
  * breeding.ts module also declares local `Horse` and `Foal` interfaces
  * used internally by breeding analysis types, but they are NOT exported
  * through this barrel to avoid TS2308 ambiguity. Callers wanting the
  * breeding-specific shape should import directly from `@/types/breeding`.
- * Likewise, `foal.ts` declares its own narrower `EpigeneticTrait` —
- * the canonical one is in `traits.ts` and is the one re-exported here.
  *
  * Domain types not exported here remain colocated with their current owners.
  * Do not create new type modules merely to reproduce an archived file tree.
@@ -23,12 +20,8 @@
 // Canonical owner of `Horse`, `HorseStats`, `HorseRef`.
 export * from './horse';
 
-// `Foal` (extends Horse), foal development surfaces. We must NOT re-export
-// foal.ts's local `EpigeneticTrait` — that's the conflict resolved below.
+// `Foal` (extends Horse) and foal development status.
 export type { Foal, FoalDevelopmentStatus } from './foal';
-
-// Canonical owner of `EpigeneticTrait` and trait helpers.
-export * from './traits';
 
 // Breeding analysis types. We must NOT re-export breeding.ts's local
 // `Horse` and `Foal` — they shadow the canonical ones above.
