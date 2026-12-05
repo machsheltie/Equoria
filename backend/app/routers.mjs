@@ -66,9 +66,8 @@ import groomSalaryRoutes from '../modules/grooms/routes/groomSalaryRoutes.mjs';
 import dynamicCompatibilityRoutes from '../modules/grooms/routes/dynamicCompatibilityRoutes.mjs';
 import leaderboardRoutes from '../modules/leaderboards/routes/leaderboardRoutes.mjs';
 // Equoria-q4uem.4 (WS4 S1): the former labs module was dissolved into traits,
-// horses and admin.
-import apiOptimizationRoutes from '../modules/admin/routes/apiOptimizationRoutes.mjs';
-import memoryManagementRoutes from '../modules/admin/routes/memoryManagementRoutes.mjs';
+// horses and admin. Equoria-tt62f.2 retired unused apiOptimizationRoutes and
+// memoryManagementRoutes (Steward server-health keeps the underlying services).
 import documentationRoutes from '../modules/docs/routes/documentationRoutes.mjs';
 import adminRoutes from '../modules/admin/routes/adminRoutes.mjs';
 import riderRoutes from '../modules/riders/routes/riderRoutes.mjs';
@@ -273,28 +272,10 @@ export function buildRouters() {
   // (trait history, timeline, stable report, comparison, export) were removed
   // (owner ruling 2026-10-28, q152: no trait reports for players).
 
-  // Performance optimization and environmental systems
-  // Equoria-rvmse (SECURITY P1): /optimization and /memory expose operational
-  // telemetry (memory/resource/status, optimization/compression/cache metrics)
-  // — diagnostics for operators, NOT player features. They were authenticated
-  // but not role-gated, so any authenticated non-admin (a beta tester) could
-  // read process-internal health/resource data. Gate the whole mount with
-  // requireRole('admin') so the gate covers every current and future sub-route
-  // (the destructive POST /memory/gc + /memory/cleanup were already admin-only
-  // per-route under Story 21S-8; this closes the read-side gap). URLs are
-  // unchanged (/api/v1/optimization/*, /api/v1/memory/*) — admin-only, not moved.
-  authRouter.use(
-    '/optimization',
-    requireRole('admin'),
-    requireStaffCheckin('admin'),
-    apiOptimizationRoutes,
-  );
-  authRouter.use(
-    '/memory',
-    requireRole('admin'),
-    requireStaffCheckin('admin'),
-    memoryManagementRoutes,
-  );
+  // Equoria-tt62f.2 (Phase 3j Q-3J #1): /optimization and /memory enterprise APM
+  // routes were retired (zero Steward, frontend, E2E, or CI callers). Steward
+  // operational health continues to read memoryResourceManagementService and
+  // apiResponseOptimizationService directly via staffServerHealthController.
   // Equoria-oey96.37 (owner ruling 2026-07-07): clusters no screen uses are
   // admin-gated. /compatibility has no frontend consumer; the routes and their
   // tables stay (q143 parks the compatibility tables), only players lose access.

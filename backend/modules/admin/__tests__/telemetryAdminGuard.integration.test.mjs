@@ -1,34 +1,18 @@
 /**
  * telemetryAdminGuard.integration.test.mjs
  *
- * Equoria-rvmse (SECURITY P1): the READ telemetry endpoints under
- * `/api/v1/memory` (memory/resource/status, metrics, resources, health,
- * alerts) and `/api/v1/optimization` (metrics, performance, compression /
- * cache analytics, recommendations) expose operational diagnostics — process
- * memory, resource counts, response-optimization internals — NOT player
- * features. They were authenticated but NOT role-gated: any authenticated
- * non-admin (a beta tester) could read process-internal health data.
+ * Equoria-tt62f.2 (Phase 3j Q-3J #1): the enterprise APM telemetry mounts
+ * `/api/v1/memory/*` and `/api/v1/optimization/*` were retired and unmounted
+ * from `backend/app/routers.mjs` (Steward operational health continues via
+ * `staffServerHealthController.mjs`).
  *
- * The mount-level fix in backend/app/routers.mjs gates the WHOLE
- * /optimization and /memory mounts with requireRole('admin'):
- *   authRouter.use('/optimization', requireRole('admin'), apiOptimizationRoutes);
- *   authRouter.use('/memory',       requireRole('admin'), memoryManagementRoutes);
+ * This sentinel proves against the REAL mounted app that every former read
+ * telemetry path stays closed:
+ *   - unauthenticated         → 401 (authRouter requires auth)
+ *   - authenticated non-admin → 404 (route unmounted)
+ *   - checked-in admin        → 404 (route unmounted)
  *
- * This suite proves the gate against the REAL app composition (app.mjs →
- * routers.mjs), not the per-route handlers in isolation:
- *   - unauthenticated            → 401 (authenticateToken on authRouter)
- *   - authenticated non-admin    → 403 (requireRole('admin') — THE fix)
- *   - authenticated admin        → 200 (gate passes, telemetry returned)
- *
- * These are GET reads, so no CSRF token is involved (csrfProtection only
- * gates state-changing verbs). The destructive POST /memory/cleanup +
- * /memory/gc were already admin-only per-route (Story 21S-8) and are covered
- * by memoryAdminGuard.integration.test.mjs — this suite closes the READ-side
- * gap that fix did not.
- *
- * Real-DB integration test — no mocks. The non-admin token carries no embedded
- * role, so requireRole resolves the real DB row; the admin user is a real
- * role=admin row.
+ * Real-DB integration test — no mocks.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -95,25 +79,23 @@ describe('INTEGRATION: telemetry admin guard — read endpoints (Equoria-rvmse)'
     });
   });
 
-  describe('authenticated NON-admin → 403 (the Equoria-rvmse fix)', () => {
-    it.each(allReadRoutes)('GET %s returns 403 for a non-admin user', async route => {
+  describe('authenticated NON-admin → 404 (retired APM mounts stay closed — Equoria-tt62f.2)', () => {
+    it.each(allReadRoutes)('GET %s returns 404 for a non-admin user', async route => {
       const res = await request(app).get(route).set('Origin', ORIGIN).set('Authorization', `Bearer ${regularToken}`);
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(404);
       expect(res.body.success).toBe(false);
-      // requireRole('admin') rejects with "Insufficient permissions" (auth.mjs).
-      expect(String(res.body.message)).toMatch(/insufficient permissions/i);
     });
   });
 
-  describe('authenticated admin → 200 (gate passes, telemetry returned)', () => {
-    it.each(allReadRoutes)('GET %s returns 200 for an admin user', async route => {
+  describe('checked-in admin → 404 (retired APM mounts stay closed — Equoria-tt62f.2)', () => {
+    it.each(allReadRoutes)('GET %s returns 404 for a checked-in admin user', async route => {
       const res = await request(app)
         .get(route)
         .set('Origin', ORIGIN)
         .set('Authorization', `Bearer ${adminToken}`)
         .set('Cookie', adminDevice);
-      expect(res.status).toBe(200);
-      expect(res.body.success).toBe(true);
+      expect(res.status).toBe(404);
+      expect(res.body.success).toBe(false);
     });
   });
 });

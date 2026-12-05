@@ -178,16 +178,16 @@ describe('admin routes are found from the mounted app (Equoria-n256i)', () => {
       'GET /api/v1/admin/news',
       'POST /api/v1/admin/news',
       'GET /api/v1/performance/metrics',
-      'POST /api/v1/memory/gc',
       'POST /api/v1/breeds',
       'PATCH /api/v1/forum/threads/:id/pin',
       'POST /api/v1/shows/execute',
     ]) {
       expect(keys).toContain(known);
     }
-    expect(keys.some(k => k.includes(' /api/v1/optimization/'))).toBe(true);
+    // Equoria-tt62f.2: /api/v1/optimization/* and /api/v1/memory/* APM mounts were retired.
+    expect(keys.some(k => k.includes(' /api/v1/optimization/') || k.includes(' /api/v1/memory/'))).toBe(false);
     expect(keys.some(k => k.includes(' /api/v1/compatibility/'))).toBe(true);
-    expect(routes.length).toBeGreaterThan(30);
+    expect(routes.length).toBeGreaterThan(20);
   });
 
   it('every admin route carries the check-in guard', () => {

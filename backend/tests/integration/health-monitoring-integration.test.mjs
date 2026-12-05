@@ -42,12 +42,7 @@ import { register, login } from '../../modules/auth/controllers/authController.m
 import { authenticateToken } from '../../middleware/auth.mjs';
 import { handleValidationErrors } from '../../middleware/validationErrorHandler.mjs';
 import { handlePing, handleHealthCheck } from '../../modules/health/controllers/pingController.mjs';
-import memoryManagementRoutes from '../../modules/admin/routes/memoryManagementRoutes.mjs';
 import documentationRoutes from '../../modules/docs/routes/documentationRoutes.mjs';
-import {
-  initializeMemoryManagement,
-  shutdownMemoryManagement,
-} from '../../services/memoryResourceManagementService.mjs';
 import prisma from '../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../helpers/authHelper.mjs';
 import { randomBytes } from 'node:crypto';
@@ -101,8 +96,7 @@ const createTestApp = () => {
     }
   });
 
-  // System health routes
-  app.use('/api/memory', memoryManagementRoutes);
+  // System health routes (Equoria-tt62f.2 retired memoryManagementRoutes)
   app.use('/api/docs', documentationRoutes);
 
   // Test endpoint for health monitoring validation
@@ -125,7 +119,6 @@ describe('🏥 Health Monitoring Integration Tests', () => {
   let app;
   let _testUser;
   let authToken;
-  let _memoryManager;
   let server;
   // Equoria-cs6wf: randomize fixture identifiers so a crashed prior run's
   // partial cleanup cannot collide with the next run's beforeEach on the
@@ -147,13 +140,6 @@ describe('🏥 Health Monitoring Integration Tests', () => {
     app = createTestApp();
     // Start server once for all tests
     server = app.listen(0);
-
-    // Initialize memory management for health testing
-    _memoryManager = initializeMemoryManagement({
-      memoryThreshold: 100 * 1024 * 1024, // 100MB for testing
-      monitoringInterval: 1000, // 1 second for testing
-      gcInterval: 2000, // 2 seconds for testing
-    });
   });
 
   afterAll(async () => {
@@ -169,9 +155,6 @@ describe('🏥 Health Monitoring Integration Tests', () => {
     await prisma.user.deleteMany({
       where: { email: { contains: 'healthintegration' } },
     });
-
-    // Shutdown memory management
-    shutdownMemoryManagement();
 
     // Close server and disconnect
     if (server) {
@@ -275,41 +258,7 @@ describe('🏥 Health Monitoring Integration Tests', () => {
     });
   });
 
-  describe('🧠 Memory Management Health', () => {
-    test('should provide memory system health assessment', async () => {
-      const response = await request(app)
-        .get('/api/memory/health')
-        .set('Origin', 'http://localhost:3000')
-        .set('Authorization', `Bearer ${authToken}`);
-
-      expect(response.status).toBe(200);
-      expect(response.body.success).toBe(true);
-      expect(response.body.data).toBeDefined();
-      expect(response.body.data.score).toBeDefined();
-      expect(response.body.data.status).toBeDefined();
-      expect(response.body.data.memory).toBeDefined();
-      expect(response.body.data.memory.utilization).toBeDefined();
-      expect(response.body.data.memory.status).toBeDefined();
-      expect(response.body.data.resources).toBeDefined();
-      expect(response.body.data.uptime).toBeDefined();
-      expect(response.body.data.recommendations).toBeDefined();
-    });
-
-    test('should validate memory health score ranges', async () => {
-      const response = await request(app)
-        .get('/api/memory/health')
-        .set('Origin', 'http://localhost:3000')
-        .set('Authorization', `Bearer ${authToken}`);
-
-      expect(response.status).toBe(200);
-      const healthData = response.body.data;
-
-      expect(healthData.score).toBeGreaterThanOrEqual(0);
-      expect(healthData.score).toBeLessThanOrEqual(100);
-      expect(['excellent', 'good', 'fair', 'poor']).toContain(healthData.status);
-      expect(['healthy', 'warning', 'critical']).toContain(healthData.memory.status);
-    });
-  });
+  // Memory Management Health endpoints were retired in Equoria-tt62f.2.
 
   describe('📚 Documentation System Health', () => {
     test('should provide API documentation health status', async () => {
@@ -338,7 +287,6 @@ describe('🏥 Health Monitoring Integration Tests', () => {
         { path: '/ping', requiresAuth: false },
         { path: '/health', requiresAuth: false },
         { path: '/ready', requiresAuth: false },
-        { path: '/api/memory/health', requiresAuth: true },
         { path: '/api/docs/health', requiresAuth: true },
       ];
 
@@ -366,7 +314,7 @@ describe('🏥 Health Monitoring Integration Tests', () => {
       const responses = await Promise.all([
         request(app).get('/health').set('Origin', 'http://localhost:3000'),
         request(app)
-          .get('/api/memory/health')
+          .get('/api/docs/health')
           .set('Origin', 'http://localhost:3000')
           .set('Authorization', `Bearer ${authToken}`),
       ]);
@@ -414,7 +362,7 @@ describe('🏥 Health Monitoring Integration Tests', () => {
 
   describe('🛡️ Health Monitoring Security', () => {
     test('should require authentication for protected health endpoints', async () => {
-      const protectedEndpoints = ['/api/memory/health', '/api/docs/health', '/api/test/health-status'];
+      const protectedEndpoints = ['/api/docs/health', '/api/test/health-status'];
 
       for (const endpoint of protectedEndpoints) {
         const response = await request(app).get(endpoint).set('Origin', 'http://localhost:3000');
@@ -452,9 +400,8 @@ describe('🏥 Health Monitoring Integration Tests', () => {
     test('should provide meaningful error messages for health failures', async () => {
       // Test with invalid token
       const response = await request(app)
-        .get('/api/memory/health')
+        .get('/api/docs/health')
         .set('Origin', 'http://localhost:3000')
-
         .set('Authorization', 'Bearer invalid-token');
 
       expect(response.status).toBe(401);
