@@ -44,7 +44,7 @@
  *     frontend `RIDER_PERSONALITY_DATA` to avoid a frontend→backend import.
  *     A follow-up issue can extract it into a shared package.
  */
-import { staffCareerLevel, staffLevels } from '../constants/staffLevels.mjs';
+import { staffCareerLevel, staffLevels } from '../../../constants/staffLevels.mjs';
 
 // Single source of truth for rider cap constants (Equoria-pqdte). Previously
 // these were locally re-declared in simulateCompetition.mjs and

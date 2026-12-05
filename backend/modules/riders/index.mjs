@@ -14,3 +14,4 @@ export { settleEndedRiderPayWeek } from './services/riderPlayerPayService.mjs';
 export { replayRiderPayrollTx } from './services/riderPayrollReplay.mjs';
 export { processRiderRetirement } from './services/riderRetirementService.mjs';
 export { backfillRiderRetirementSchedules } from './services/riderRetirementBackfillService.mjs';
+export { applyRiderModifiers, computeRiderModifiers } from './services/riderBonus.mjs';

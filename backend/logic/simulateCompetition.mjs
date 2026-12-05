@@ -22,7 +22,7 @@
 
 import { getStatScore } from '../utils/getStatScore.mjs';
 import { getHealthModifier } from '../utils/healthBonus.mjs';
-import { applyRiderModifiers } from '../utils/riderBonus.mjs';
+import { applyRiderModifiers } from '../modules/riders/index.mjs';
 import { calculateTraitCompetitionImpact } from '../utils/traitCompetitionImpact.mjs';
 import { resolveTackBonus } from '../modules/economy/index.mjs';
 import { disciplineAffinityKey } from '../utils/epigeneticTraitKeyMap.mjs';

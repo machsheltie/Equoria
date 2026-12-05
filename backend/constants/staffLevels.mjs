@@ -80,7 +80,7 @@ export function staffLevelLabel(level) {
  * training bonus, no open talent tier and no mentoring. Staff growth (Equoria-xlw03)
  * raises riders' and grooms' star levels, but q244 still holds, so these modifiers keep
  * reading this constant. The one exception is a rider's own show bonus by star level
- * (owner ruling 2026-10-29, q302: backend/utils/riderBonus.mjs riderStarLevelBonus),
+ * (owner ruling 2026-10-29, q302: riderStarLevelBonus in the riders module),
  * which reads the rider's starLevel, not this constant.
  */
 export const staffCareerLevel = 1;

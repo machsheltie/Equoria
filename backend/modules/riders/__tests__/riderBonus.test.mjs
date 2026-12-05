@@ -1,7 +1,20 @@
 import { describe, it, expect } from '@jest/globals';
-import { applyRiderModifiers, computeRiderModifiers, riderStarLevelBonus } from '../../../utils/riderBonus.mjs';
+import {
+  applyRiderModifiers,
+  bonusCap,
+  computeRiderModifiers,
+  penaltyCap,
+  riderStarLevelBonus,
+} from '../services/riderBonus.mjs';
 
 describe('applyRiderModifiers', () => {
+  it('exports the canonical rider bonus and penalty caps (Equoria-pqdte)', () => {
+    expect(typeof bonusCap).toBe('number');
+    expect(typeof penaltyCap).toBe('number');
+    expect(bonusCap).toBe(0.1);
+    expect(penaltyCap).toBe(0.08);
+  });
+
   it('returns score unchanged when both bonus and penalty are 0', () => {
     expect(applyRiderModifiers(100, 0, 0)).toBe(100);
   });

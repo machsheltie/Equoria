@@ -10,8 +10,7 @@
  * so a matched expert trainer gained 6, an `intelligent` horse with that
  * trainer gained 8, and the response surfaced a `trainerModifier` breakdown
  * and a `traitEffects.scoreModifier` delta. Those assertions are replaced
- * here by the ruling; the trainer-fit pure function (computeTrainerModifiers)
- * is unchanged and keeps its unit matrix in the second describe block.
+ * here by the ruling. Equoria-2yb2b.1 retires the unwired trainer-fit helper.
  *
  * This suite drives the REAL train path against the REAL DB (no mocks).
  * Fixtures are scoped (TestFixture- name prefix + id-collector cleanup).
@@ -37,14 +36,6 @@ const { createTestHorse, cleanupTestHorses } = await import(
   join(__dirname, '../../../__tests__/helpers/createTestHorse.mjs')
 );
 const { trainHorse, trainRouteHandler } = await import(join(__dirname, '../controllers/trainingController.mjs'));
-const { computeTrainerModifiers, trainerBonusCap, trainerPenaltyCap, trainerCanonicalTemperaments } = await import(
-  join(__dirname, '../../trainers/index.mjs')
-);
-// Cross-module barrel import (allowed in tests) — the horses module OWNS the
-// canonical temperament list; the trainer service duplicates it locally to stay
-// a leaf, and this sentinel proves the two never drift.
-const { temperamentTypes } = await import(join(__dirname, '../../horses/index.mjs'));
-
 const SUFFIX = randomBytes(6).toString('hex');
 
 function createRes() {
@@ -266,122 +257,5 @@ describe('🏋️ INTEGRATION: trainer training modifier — real DB (Equoria-oe
     expect(res.body.updatedScore).toBe(5);
     expect(res.body).not.toHaveProperty('trainerModifier');
     expect(res.body.traitEffects).not.toHaveProperty('scoreModifier');
-  });
-});
-
-// ═════════════════════════════════════════════════════════════════════════════
-// Pure-function unit matrix for computeTrainerModifiers (no DB).
-// Testing OUR OWN pure logic — not a mock of any service/DB.
-// ═════════════════════════════════════════════════════════════════════════════
-
-describe('computeTrainerModifiers — unit (pure) (Equoria-oey96.7)', () => {
-  it('null / malformed trainer → { 0, 0 } (no-trainer path)', () => {
-    expect(computeTrainerModifiers()).toEqual({ bonusPercent: 0, penaltyPercent: 0 });
-    expect(computeTrainerModifiers({ trainer: null, discipline: 'Dressage' })).toEqual({
-      bonusPercent: 0,
-      penaltyPercent: 0,
-    });
-    expect(computeTrainerModifiers({ trainer: 'not-an-object', discipline: 'Dressage' })).toEqual({
-      bonusPercent: 0,
-      penaltyPercent: 0,
-    });
-  });
-
-  // Owner rulings 2026-10-28: q229 dropped the old 1-10 level column, and q244 says stars
-  // give no bonus for now, so every rider/trainer is at the old level 1
-  // (staffCareerLevel) and the level term adds nothing.
-  // So the best trainer no longer reaches the cap (it used to: 0.235 with level 10).
-  it('T4 (cap sentinel): expert matched patient+Stubborn (raw 0.19) stays within the +20% cap', () => {
-    const result = computeTrainerModifiers({
-      trainer: { skillLevel: 'expert', starLevel: 'expert', level: 10, speciality: 'Dressage', personality: 'patient' },
-      discipline: 'Dressage',
-      horseTemperament: 'Stubborn',
-    });
-    // 0.10 + 0.05 + 0.04 = 0.19; neither the stars nor a stray old level add anything.
-    expect(result.bonusPercent).toBeCloseTo(0.19, 10);
-    expect(result.bonusPercent).toBeLessThanOrEqual(trainerBonusCap);
-    expect(result.penaltyPercent).toBe(0);
-  });
-
-  it('T5 (canonical-set guard): a typo personality/temperament never leaks a compat value', () => {
-    // Typo'd personality ("competetive") + typo'd temperament ("nervouss") on
-    // an otherwise-minimal trainer: ONLY the untainted skill term (novice 0.02)
-    // survives — the competitive+Nervous −0.04 penalty does NOT leak.
-    const guarded = computeTrainerModifiers({
-      trainer: { skillLevel: 'novice', speciality: 'Racing', personality: 'competetive' },
-      discipline: 'Dressage',
-      horseTemperament: 'nervouss',
-    });
-    expect(guarded.bonusPercent).toBeCloseTo(0.02, 10);
-    expect(guarded.penaltyPercent).toBe(0);
-
-    // SENTINEL-POSITIVE: the SAME fixture with correct spellings DOES apply the
-    // −0.04 penalty — proving the guard above is load-bearing, not vacuous.
-    const unguarded = computeTrainerModifiers({
-      trainer: { skillLevel: 'novice', speciality: 'Racing', personality: 'competitive' },
-      discipline: 'Dressage',
-      horseTemperament: 'Nervous',
-    });
-    expect(unguarded.bonusPercent).toBeCloseTo(0.02, 10);
-    expect(unguarded.penaltyPercent).toBeCloseTo(0.04, 10);
-  });
-
-  // Owner ruling 2026-10-21: Driven keeps Playful's trainer fit (focused +0.03,
-  // encouraging +0.02); Willing fits encouraging (+0.04) and technical (+0.03).
-  // A novice, unmatched trainer is +0.02, so the compat is the rest.
-  it.each([
-    ['focused', 'Driven', 0.05],
-    ['encouraging', 'Driven', 0.04],
-    ['encouraging', 'Willing', 0.06],
-    ['technical', 'Willing', 0.05],
-    ['competitive', 'Willing', 0.02],
-    // A leftover 'Playful' value is no longer a temperament: base +0.02 only.
-    ['focused', 'Playful', 0.02],
-  ])('trainer fit: %s trainer + %s horse → bonus %d', (personality, temperament, bonus) => {
-    const result = computeTrainerModifiers({
-      trainer: { skillLevel: 'novice', speciality: 'Racing', personality },
-      discipline: 'Dressage',
-      horseTemperament: temperament,
-    });
-    expect(result.bonusPercent).toBeCloseTo(bonus, 10);
-    expect(result.penaltyPercent).toBe(0);
-  });
-
-  it('T6 (retired defensive): retired trainer → { 0, penalty cap }, never net-positive', () => {
-    const result = computeTrainerModifiers({
-      // Even an otherwise-elite matched trainer is a dead-end once retired.
-      trainer: {
-        skillLevel: 'expert',
-        starLevel: 'expert',
-        speciality: 'Dressage',
-        personality: 'patient',
-        retired: true,
-      },
-      discipline: 'Dressage',
-      horseTemperament: 'Stubborn',
-    });
-    expect(result.bonusPercent).toBe(0);
-    expect(result.penaltyPercent).toBeCloseTo(trainerPenaltyCap, 10);
-    expect(result.bonusPercent - result.penaltyPercent).toBeLessThan(0);
-  });
-
-  it('a valid-but-unlisted personality×temperament pair legitimately contributes 0 compat', () => {
-    // patient has no Bold entry → compat 0 (not a typo, just no synergy). Skill
-    // + match still apply; the level term adds nothing (q229/q244).
-    const result = computeTrainerModifiers({
-      trainer: { skillLevel: 'developing', starLevel: 'novice', speciality: 'Dressage', personality: 'patient' },
-      discipline: 'Dressage',
-      horseTemperament: 'Bold',
-    });
-    // 0.05 + 0.05 + 0 = 0.10
-    expect(result.bonusPercent).toBeCloseTo(0.1, 10);
-    expect(result.penaltyPercent).toBe(0);
-  });
-
-  it('drift sentinel: trainer-local canonical temperaments === horses temperamentTypes', () => {
-    // The compat guard duplicates the 12-temperament list to keep the trainer
-    // service a leaf (no heavyweight horses-barrel import). If the horses module
-    // ever adds/renames a temperament, this fails so the duplicate is updated.
-    expect([...trainerCanonicalTemperaments].sort()).toEqual([...temperamentTypes].sort());
   });
 });

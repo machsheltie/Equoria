@@ -9,7 +9,7 @@
  *
  * Owner ruling 2026-10-22 (Equoria-0d4wa): a rider's prestige also stays at
  * its generated value - wins never raise it - so the 1st/2nd prestige bump is
- * gone too. The show bonus still reads the fixed prestige (utils/riderBonus.mjs).
+ * gone too. The rider scoring service still reads the fixed prestige.
  *
  * What remains: the weekly career-week ticker (retentionMaintenance job).
  */

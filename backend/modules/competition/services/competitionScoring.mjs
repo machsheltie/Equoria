@@ -47,7 +47,7 @@
  * store, so the helper and its flag-valence factor are deleted.
  */
 
-import { computeRiderModifiers } from '../../../utils/riderBonus.mjs';
+import { computeRiderModifiers } from '../../riders/index.mjs';
 import logger from '../../../utils/logger.mjs';
 import {
   disciplineStats,
