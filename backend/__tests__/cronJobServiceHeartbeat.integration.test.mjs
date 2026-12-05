@@ -11,14 +11,15 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll, afterEach } from '@jest/globals';
-import cron from 'node-cron';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { initializeCronJobs, stopCronJobs } from '../services/cronJobService.mjs';
 import cronJobService from '../services/cronJobs.mjs';
-import serviceRegistry from '../services/cron-job-service-jobs/index.mjs';
+import { cronJobRegistry } from '../services/jobs/index.mjs';
+import { withAdvisoryLock } from '../utils/cronLock.mjs';
 import { snapshotCronSingleton, restoreCronSingleton } from './helpers/cronSingletonIsolation.mjs';
 
-const registryNames = serviceRegistry.map(job => job.jobName);
+const registryNames = ['weeklySalaries', 'tokenCleanup', 'foaling', 'riderTrainerRetirement'];
+const serviceRegistry = registryNames.map(name => cronJobRegistry.find(job => job.jobName === name));
 
 describe('cronJobService registry heartbeat coverage (Equoria-cmw85.9)', () => {
   let cronSnapshot;
@@ -63,8 +64,7 @@ describe('cronJobService registry heartbeat coverage (Equoria-cmw85.9)', () => {
 
   it('a scheduled registry run records a heartbeat and a CronRunLog row', async () => {
     initializeCronJobs();
-    const tokenCleanup = serviceRegistry.find(job => job.jobName === 'tokenCleanup');
-    const task = [...cron.getTasks().values()].find(t => t.getPattern() === tokenCleanup.schedule);
+    const task = cronJobService.jobs.get('tokenCleanup');
     expect(task).toBeDefined();
 
     await task.execute();
@@ -80,5 +80,14 @@ describe('cronJobService registry heartbeat coverage (Equoria-cmw85.9)', () => {
     });
     expect(rows).toHaveLength(1);
     expect(rows[0].status).toBe('success');
+  });
+
+  it('scheduled token cleanup respects the established lock held by an older replica', async () => {
+    initializeCronJobs();
+    const task = cronJobService.jobs.get('tokenCleanup');
+
+    const holder = await withAdvisoryLock('cronJobService:tokenCleanup', () => task.execute());
+    expect(holder.acquired).toBe(true);
+    expect(cronJobService.heartbeats.get('tokenCleanup').status).toBe('skipped-locked');
   });
 });

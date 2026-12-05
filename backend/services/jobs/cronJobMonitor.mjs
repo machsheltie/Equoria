@@ -95,27 +95,6 @@ export class CronJobMonitor {
     // lastAlertedAt ms). One alert per stale streak; cleared on a
     // successful run so a recovered + re-staling job alerts again.
     this.staleAlertState = new Map();
-    // Equoria-cmw85.9: jobs scheduled by the sibling function-based scheduler
-    // (backend/services/cronJobService.mjs) but observed through this monitor.
-    // jobName -> staleAfterMs. They are listed by getHealth() alongside the
-    // scheduler's own jobs; a job that is not registered here is invisible to
-    // /api/admin/cron/health.
-    this.externalJobs = new Map();
-  }
-
-  /**
-   * Equoria-cmw85.9: declare a job scheduled elsewhere so the health surface
-   * reports it and judges its staleness against its own budget.
-   * @param {string} jobName
-   * @param {number} staleAfterMs
-   */
-  registerExternalJob(jobName, staleAfterMs) {
-    this.externalJobs.set(jobName, staleAfterMs);
-  }
-
-  /** Equoria-cmw85.9: forget every externally scheduled job (scheduler stopped). */
-  clearExternalJobs() {
-    this.externalJobs.clear();
   }
 
   /**
@@ -171,7 +150,7 @@ export class CronJobMonitor {
    * @param {Object}  [opts]
    * @param {boolean} [opts.applyLock=false]
    * @param {string}  [opts.lockKey] - advisory-lock name when it differs from
-   *   `jobName` (Equoria-cmw85.9: the function-based scheduler's jobs keep their
+   *   `jobName` (Equoria-cmw85.9: moved jobs retain their
    *   existing 'cronJobService:<job>' keys so a rolling deploy still excludes).
    */
   async runWithHeartbeat(jobName, handler, opts = {}) {
@@ -434,10 +413,9 @@ export class CronJobMonitor {
     const perJob = {};
     let anyStale = false;
 
-    for (const jobName of new Set([...jobNames, ...this.externalJobs.keys()])) {
+    for (const jobName of new Set(jobNames)) {
       const hb = this.heartbeats.get(jobName) ?? null;
-      const stalenessMs =
-        jobStalenessMs[jobName] ?? this.externalJobs.get(jobName) ?? defaultStalenessMs;
+      const stalenessMs = jobStalenessMs[jobName] ?? defaultStalenessMs;
       const lastFinishedAt = hb?.finishedAt ?? null;
       const lastStartedAt = hb?.startedAt ?? null;
       const status = hb?.status ?? 'never-run';

@@ -1,6 +1,5 @@
 /**
- * Weekly staff pay-week end (Equoria-hc96y; registry entry consumed by
- * initializeCronJobs() in cronJobService.mjs).
+ * Weekly staff pay-week end (Equoria-hc96y; scheduled by CronJobService.start()).
  *
  * Owner rulings 2026-10-28 (q262/q265 notes) and 2026-10-29 (q268): payday is a player
  * action — the player presses Pay Groom / Pay Rider any time during the week — and the
@@ -44,6 +43,7 @@ export default Object.freeze({
   // that minute is dailyHorseAging's, and the cron collision sentinel keeps every
   // locked job on its own start minute (Equoria-bvddn.15). 00:07 is free every day.
   schedule: '7 0 * * 0',
+  applyLock: true,
   lockKey: 'cronJobService:weeklySalaries',
   // Heartbeat staleness budget (Equoria-cmw85.9): 168h period + 24h tolerance, as the primary registry.
   staleAfterMs: 192 * 60 * 60 * 1000,

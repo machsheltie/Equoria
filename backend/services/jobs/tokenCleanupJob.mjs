@@ -1,7 +1,7 @@
 /**
  * Token cleanup job descriptor (Equoria-1j167 cronJobService split).
  *
- * Registry entry consumed by initializeCronJobs() in cronJobService.mjs.
+ * Registry entry consumed by CronJobService.start().
  * Behaviour identical to the pre-split inline `cron.schedule('0 3 * * *', ...)`:
  * Daily 03:15 Eastern (moved from 03:00 by Equoria-bvddn.15 / Equoria-cmw85.8 (owner ruling 2026-09-30): it shared the minute
  * with nightlyShowExecution, the heaviest job; hour unchanged), advisory-locked
@@ -60,6 +60,7 @@ export default Object.freeze({
   jobName: 'tokenCleanup',
   // Daily at 03:15 Eastern. Old: '0 3 * * *' (collided with nightlyShowExecution).
   schedule: '15 3 * * *',
+  applyLock: true,
   lockKey: 'cronJobService:tokenCleanup',
   // Heartbeat staleness budget (Equoria-cmw85.9): 24h period + 6h tolerance, as the primary registry.
   staleAfterMs: 30 * 60 * 60 * 1000,

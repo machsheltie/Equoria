@@ -1,7 +1,7 @@
 /**
  * Foaling job descriptor (Equoria-1j167 cronJobService split).
  *
- * Registry entry consumed by initializeCronJobs() in cronJobService.mjs.
+ * Registry entry consumed by CronJobService.start().
  * Behaviour identical to the pre-split inline `cron.schedule('5 0 * * *', ...)`:
  * Daily 00:25 Eastern (moved from 00:05 by Equoria-bvddn.15 / Equoria-cmw85.8 (owner ruling 2026-09-30): it shared the minute
  * with dailyHorseAging; it stays AFTER aging so newborns are not double-processed
@@ -37,9 +37,9 @@ export async function runFoalingJobScheduled() {
 export default Object.freeze({
   jobName: 'foaling',
   // Daily at 00:25 Eastern. Old: '5 0 * * *' (collided with dailyHorseAging).
-  // Keep it after aging (00:05) and off every other job's minute across BOTH
-  // registries (this file and backend/services/jobs/index.mjs).
+  // Keep it after aging (00:05) and off competing jobs' start times.
   schedule: '25 0 * * *',
+  applyLock: true,
   lockKey: 'cronJobService:foaling',
   // Heartbeat staleness budget (Equoria-cmw85.9): 24h period + 6h tolerance, as the primary registry.
   staleAfterMs: 30 * 60 * 60 * 1000,

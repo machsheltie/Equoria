@@ -3,12 +3,13 @@
  *
  * Single ordered list of every scheduled-job descriptor that CronJobService
  * wires in `start()`. Each descriptor is `{ jobName, schedule, applyLock,
- * staleAfterMs, run }`:
+ * staleAfterMs, run, lockKey? }`:
  *   - jobName      — canonical key (CronJobService.jobs / heartbeats key,
  *                    /api/admin/cron/health key).
  *   - schedule     — node-cron schedule string (Eastern game clock, GAME_TIME_ZONE).
  *   - applyLock    — true => wrap in pg_try_advisory_xact_lock so the
  *                    side-effect runs EXACTLY ONCE cluster-wide (Equoria-iot0h).
+ *   - lockKey      — optional established advisory-lock key for rolling deploys.
  *   - staleAfterMs — heartbeat staleness budget (Equoria-0elk) — surfaced in
  *                    the cron-health endpoint and used by getHealth().
  *   - run(service) — thunk invoking the matching CronJobService instance
@@ -21,11 +22,8 @@
  *                    registry extracts the per-job METADATA + wiring, which is
  *                    what bloated start()/JOB_STALENESS_MS.
  *
- * SCHEDULE MINUTES: this registry and the function-based one in
- * backend/services/cron-job-service-jobs/index.mjs share ONE Postgres pool (3
- * connections by default) and every job holds a connection for its advisory
- * lock. No two jobs across BOTH registries may start in the same minute
- * (Equoria-bvddn.15 / Equoria-cmw85.8). Pick a free minute when adding a job.
+ * Scheduled jobs share one Postgres pool and hold a connection for their
+ * advisory lock. Pick a free start time when adding a job (Equoria-bvddn.15).
  *
  * ORDER IS PRESERVED from the pre-split `start()` registration sequence so the
  * Map insertion order (and therefore getStatus()/getHealth() iteration order)
@@ -48,6 +46,10 @@ import emailOutboxJob from './emailOutboxJob.mjs';
 import dailyNewsPostingJob from './dailyNewsPostingJob.mjs';
 import nightlyTraitRevealJob from './nightlyTraitRevealJob.mjs';
 import hallOfFameRoundsJob from './hallOfFameRoundsJob.mjs';
+import weeklySalariesJob from './weeklySalariesJob.mjs';
+import tokenCleanupJob from './tokenCleanupJob.mjs';
+import foalingJob from './foalingJob.mjs';
+import riderTrainerRetirementJob from './riderTrainerRetirementJob.mjs';
 
 /**
  * Ordered registry. The first ten entries match the original `this.jobs.set(...)`
@@ -64,16 +66,15 @@ import hallOfFameRoundsJob from './hallOfFameRoundsJob.mjs';
  *
  * groomCareerProgression (Equoria-m9lz1) is appended last, after
  * showExecutionReaper, for the same reason — it reorders nothing. It lives in
- * THIS registry rather than the function-based cronJobService because it is the
- * one job whose silent failure has no external symptom (grooms simply never age
- * out), so it needs runWithHeartbeat, a CronRunLog row and visibility at
- * /api/admin/cron/health. See its descriptor header.
+ * same registry to give its silent failures a heartbeat, CronRunLog row and
+ * visibility at /api/admin/cron/health. See its descriptor header.
  *
  * staffCheckinRetention (STAFF-CR-18) is appended after it, reordering nothing.
  * emailOutboxDelivery (STAFF-CR-10) is appended after that, likewise.
  * dailyNewsPosting (Equoria-wbt8l) is appended after that, likewise.
  * nightlyTraitReveal (Equoria-2d55z) is appended after that, likewise.
  * hallOfFameRounds (Equoria-vb1n0) is appended after that, likewise.
+ * Equoria-sjyvs.4 appends the former service jobs in their original health order.
  *
  * weeklyFlagEvaluation (Mondays 00:30) was removed (Equoria-koxep; owner rulings
  * 2026-10-27, q112-q118): it turned a foal's weekly care pattern into traits,
@@ -98,6 +99,10 @@ export const cronJobRegistry = Object.freeze([
   dailyNewsPostingJob,
   nightlyTraitRevealJob,
   hallOfFameRoundsJob,
+  weeklySalariesJob,
+  tokenCleanupJob,
+  foalingJob,
+  riderTrainerRetirementJob,
 ]);
 
 export default cronJobRegistry;

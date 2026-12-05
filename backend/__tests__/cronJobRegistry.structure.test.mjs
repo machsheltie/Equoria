@@ -24,6 +24,10 @@
 
 import { describe, it, expect, afterEach } from '@jest/globals';
 import { cronJobRegistry } from '../services/jobs/index.mjs';
+import { runSalaryProcessing } from '../services/jobs/weeklySalariesJob.mjs';
+import { runTokenCleanup } from '../services/jobs/tokenCleanupJob.mjs';
+import { runFoalingJobScheduled } from '../services/jobs/foalingJob.mjs';
+import { runRiderTrainerRetirement } from '../services/jobs/riderTrainerRetirementJob.mjs';
 import cronJobService from '../services/cronJobs.mjs';
 
 // The canonical job order + schedules + staleness budgets that existed as inline
@@ -80,6 +84,30 @@ const expectedJobs = [
   // Equoria-vb1n0: Hall of Fame rounds, hourly at :13 (a free minute), so a
   // one-day run-off is decided within the hour after it ends; appended last.
   { jobName: 'hallOfFameRounds', schedule: '13 * * * *', staleAfterMs: 2 * 60 * 60 * 1000 },
+  {
+    jobName: 'weeklySalaries',
+    schedule: '7 0 * * 0',
+    lockKey: 'cronJobService:weeklySalaries',
+    staleAfterMs: 192 * 60 * 60 * 1000,
+  },
+  {
+    jobName: 'tokenCleanup',
+    schedule: '15 3 * * *',
+    lockKey: 'cronJobService:tokenCleanup',
+    staleAfterMs: 30 * 60 * 60 * 1000,
+  },
+  {
+    jobName: 'foaling',
+    schedule: '25 0 * * *',
+    lockKey: 'cronJobService:foaling',
+    staleAfterMs: 30 * 60 * 60 * 1000,
+  },
+  {
+    jobName: 'riderTrainerRetirement',
+    schedule: '30 9 * * 1',
+    lockKey: 'cronJobService:riderTrainerRetirement',
+    staleAfterMs: 192 * 60 * 60 * 1000,
+  },
 ];
 
 afterEach(() => {
@@ -117,10 +145,11 @@ describe('cron job registry structure (Equoria-fx4e7)', () => {
       expect(actual).toBeDefined();
       expect(actual.schedule).toBe(expected.schedule);
       expect(actual.staleAfterMs).toBe(expected.staleAfterMs);
+      expect(actual.lockKey).toBe(expected.lockKey);
     }
   });
 
-  it('run(service) invokes the matching CronJobService instance method', () => {
+  it('each run handler calls the matching service method or owns the job directly', () => {
     // Map each jobName to the method name its run thunk must call. Proves the
     // wiring is correct without executing any DB work: we pass a stub whose
     // methods record their own invocation.
@@ -143,7 +172,18 @@ describe('cron job registry structure (Equoria-fx4e7)', () => {
       hallOfFameRounds: 'runHallOfFameRounds',
     };
 
+    const directHandlers = {
+      weeklySalaries: runSalaryProcessing,
+      tokenCleanup: runTokenCleanup,
+      foaling: runFoalingJobScheduled,
+      riderTrainerRetirement: runRiderTrainerRetirement,
+    };
+
     for (const job of cronJobRegistry) {
+      if (Object.hasOwn(directHandlers, job.jobName)) {
+        expect(job.run).toBe(directHandlers[job.jobName]);
+        continue;
+      }
       const called = [];
       const stub = {};
       // Build a stub that records which method the run thunk calls.

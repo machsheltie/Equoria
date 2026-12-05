@@ -73,16 +73,6 @@ class CronJobService {
     return this.monitor.runWithHeartbeat(jobName, handler, opts);
   }
 
-  /** Equoria-cmw85.9 delegator → CronJobMonitor.registerExternalJob. */
-  registerExternalJob(jobName, staleAfterMs) {
-    return this.monitor.registerExternalJob(jobName, staleAfterMs);
-  }
-
-  /** Equoria-cmw85.9 delegator → CronJobMonitor.clearExternalJobs. */
-  clearExternalJobs() {
-    return this.monitor.clearExternalJobs();
-  }
-
   /** Equoria-9wby delegator → CronJobMonitor.persistRunLog. */
   async persistRunLog(entry) {
     return this.monitor.persistRunLog(entry);
@@ -144,11 +134,11 @@ class CronJobService {
 
     logger.info('[CronJobService] Starting cron job service');
 
-    for (const { jobName, schedule, applyLock, run } of cronJobRegistry) {
+    for (const { jobName, schedule, applyLock, lockKey, run } of cronJobRegistry) {
       const job = cron.schedule(
         schedule,
         async () => {
-          await this.runWithHeartbeat(jobName, () => run(this), { applyLock });
+          await this.runWithHeartbeat(jobName, () => run(this), { applyLock, lockKey });
         },
         {
           scheduled: false,

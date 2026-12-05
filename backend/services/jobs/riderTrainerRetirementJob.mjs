@@ -2,7 +2,7 @@
  * Rider/Trainer auto-retirement job descriptor (Equoria-1j167 cronJobService
  * split).
  *
- * Registry entry consumed by initializeCronJobs() in cronJobService.mjs.
+ * Registry entry consumed by CronJobService.start().
  * Behaviour identical to the pre-split inline `cron.schedule('30 9 * * 1', ...)`:
  * Every Monday 09:30 Eastern (just after weekly salary processing), advisory-locked
  * under 'cronJobService:riderTrainerRetirement'. Retires trainers whose
@@ -43,6 +43,7 @@ export default Object.freeze({
   jobName: 'riderTrainerRetirement',
   // Every Monday at 09:30 Eastern.
   schedule: '30 9 * * 1',
+  applyLock: true,
   lockKey: 'cronJobService:riderTrainerRetirement',
   // Heartbeat staleness budget (Equoria-cmw85.9): 168h period + 24h tolerance, as the primary registry.
   staleAfterMs: 192 * 60 * 60 * 1000,
