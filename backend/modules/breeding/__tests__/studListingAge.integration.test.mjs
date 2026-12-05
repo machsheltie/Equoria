@@ -117,13 +117,16 @@ describe('a stallion stands at stud only within ages 3-20 (Equoria-e7tgc.2 / Equ
     expect(await listingOf(colt.id)).toEqual(before);
   });
 
-  it('lists a 3-year-old', async () => {
+  it.each([
+    ['public', 'At Public Stud'],
+    ['private', 'At Private Stud'],
+  ])('lists a 3-year-old stallion in %s mode', async (mode, expectedStatus) => {
     const young = await stallion(3);
 
-    const res = await listAtStud(owner.token, young.id, { studFee: 500, mode: 'public' });
+    const res = await listAtStud(owner.token, young.id, { studFee: 500, mode });
 
     expect(res.status).toBe(200);
-    expect(await listingOf(young.id)).toEqual({ studStatus: 'At Public Stud', studFee: 500 });
+    expect(await listingOf(young.id)).toEqual({ studStatus: expectedStatus, studFee: 500 });
   });
 
   it.each([

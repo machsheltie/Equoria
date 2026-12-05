@@ -96,7 +96,10 @@ export function standingRefusal(error: unknown, horseName: string): string {
   return actionMessageFor(
     error,
     { 400: `${horseName} can't stand at stud with that fee.` },
-    { stallionTooYoungForStud: `${horseName} can stand at stud from age 3.` }
+    {
+      stallionTooYoungForStud: `${horseName} can stand at stud from age 3.`,
+      stallionRetiredFromStud: `${horseName} is retired and cannot stand at stud.`,
+    }
   );
 }
 

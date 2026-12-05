@@ -106,6 +106,62 @@ describe('StudStanding', () => {
     expect(screen.getByText('Thunder Orchard can stand at stud from age 3.')).toBeInTheDocument();
   });
 
+  it('a retired stallion aged 21+ cannot stand at stud, but a preexisting listing can still be unlisted', async () => {
+    let deleted = 0;
+    server.use(
+      http.delete(listingUrl, () => {
+        deleted += 1;
+        return HttpResponse.json({
+          success: true,
+          data: { studStatus: 'Not at Stud', studFee: 0 },
+        });
+      })
+    );
+    const user = userEvent.setup();
+    renderStanding({ ageYears: 21, studStatus: 'At Public Stud', studFee: 500 });
+
+    expect(screen.getByRole('radio', { name: 'Public Stud' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Private Stud' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Not at stud' })).not.toBeDisabled();
+    expect(screen.queryByLabelText('Stud fee')).not.toBeInTheDocument();
+    expect(
+      screen.getByText('Thunder Orchard is retired and cannot stand at stud.')
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('radio', { name: 'Not at stud' }));
+    expect(
+      await screen.findByText('Thunder Orchard is no longer standing at stud.')
+    ).toBeInTheDocument();
+    expect(deleted).toBe(1);
+  });
+
+  it('maps stallionRetiredFromStud refusal to authored retirement copy without leaking server text', async () => {
+    server.use(
+      http.post(listingUrl, () =>
+        HttpResponse.json(
+          { success: false, code: 'stallionRetiredFromStud', message: 'RAW retired server words' },
+          { status: 400 }
+        )
+      )
+    );
+    const user = userEvent.setup();
+    renderStanding({ ageYears: 20 });
+
+    await user.click(screen.getByRole('radio', { name: 'Public Stud' }));
+    const fee = screen.getByLabelText('Stud fee');
+    await user.clear(fee);
+    await user.type(fee, '500');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByText('Thunder Orchard is retired and cannot stand at stud.')
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/RAW retired server words|stallionRetiredFromStud/)
+    ).not.toBeInTheDocument();
+    expect(fee).toHaveValue(500);
+  });
+
   it('a refused save says why in authored words and keeps the typed fee', async () => {
     server.use(
       http.post(listingUrl, () =>

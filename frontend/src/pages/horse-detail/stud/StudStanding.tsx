@@ -12,7 +12,7 @@ import React, { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/state';
 import { useSetStudStanding, type StudStanding as Standing } from '@/hooks/api/useStuds';
-import { minBreedingAge, standingRefusal } from './studBreeding';
+import { maxBreedingAge, minBreedingAge, standingRefusal } from './studBreeding';
 
 const standingOptions: { value: Standing; label: string }[] = [
   { value: 'none', label: 'Not at stud' },
@@ -56,6 +56,8 @@ const StudStanding: React.FC<StudStandingProps> = ({
   const [feeProblem, setFeeProblem] = useState<string | null>(null);
   const setStanding = useSetStudStanding(horseId);
   const tooYoung = ageYears !== null && ageYears < minBreedingAge;
+  const retired = ageYears !== null && ageYears > maxBreedingAge;
+  const cannotStand = tooYoung || retired;
 
   const save = (standing: Standing) => {
     setFeeProblem(null);
@@ -85,7 +87,7 @@ const StudStanding: React.FC<StudStandingProps> = ({
             type="button"
             role="radio"
             aria-checked={choice === value}
-            disabled={(tooYoung && value !== 'none') || setStanding.isPending}
+            disabled={(cannotStand && value !== 'none') || setStanding.isPending}
             onClick={() => pick(value)}
           >
             {label}
@@ -95,11 +97,13 @@ const StudStanding: React.FC<StudStandingProps> = ({
 
       {tooYoung ? (
         <p className="stud-explain">{horseName} can stand at stud from age 3.</p>
+      ) : retired ? (
+        <p className="stud-explain">{horseName} is retired and cannot stand at stud.</p>
       ) : (
         <p className="stud-explain">{EXPLAIN[choice]}</p>
       )}
 
-      {choice !== 'none' && !tooYoung && (
+      {choice !== 'none' && !cannotStand && (
         <form
           className="stud-feeset"
           onSubmit={(event) => {
