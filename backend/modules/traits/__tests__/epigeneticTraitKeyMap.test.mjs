@@ -25,9 +25,12 @@ describe('disciplineAffinityKey — canonical PascalCase derivation for all 24 d
     expect(disciplineAffinityKey(null)).toBe('');
     expect(disciplineAffinityKey(undefined)).toBe('');
   });
-  it('every canonical discipline produces a non-empty unique camelCase key', () => {
+  it('every canonical discipline produces a non-empty unique camelCase key (24 disciplines)', () => {
     const keys = Object.values(DISCIPLINES).map(disciplineAffinityKey);
-    expect(keys.every(k => k.startsWith('disciplineAffinity') && k.length > 'disciplineAffinity'.length)).toBe(true);
+    expect(keys).toHaveLength(24);
+    expect(
+      keys.every(k => k.startsWith('disciplineAffinity') && k.length > 'disciplineAffinity'.length && !k.includes('_')),
+    ).toBe(true);
     expect(new Set(keys).size).toBe(keys.length); // no collisions
   });
 });

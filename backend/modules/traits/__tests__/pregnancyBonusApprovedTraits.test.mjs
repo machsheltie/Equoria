@@ -8,21 +8,20 @@
  * None had a traitEffects entry OR a TRAIT_DEFINITIONS entry, so a
  * premium-feed roll produced a trait that did NOTHING in competition/training.
  *
- * Per the 9o3n7 canonical roster (§B), the pools were repointed at approved,
- * effect-backed traits. This sentinel proves (OPTIMAL_FIX_DISCIPLINE §2):
- *   1. Every trait the repointed pools can emit resolves in BOTH traitEffects
- *      (mechanically real) AND epigeneticTraits TRAIT_DEFINITIONS (roster member).
- *   2. The 5 dead names no longer resolve in traitEffects — proving the dead
- *      emission is closed (it would FAIL if the old pool were restored).
+ * Per the 9o3n7 canonical roster (§B) and Equoria-sjyvs.1 (which retired unused
+ * `traitEffects.mjs`), the pools point only at approved roster traits. This
+ * sentinel proves (OPTIMAL_FIX_DISCIPLINE §2):
+ *   1. Every trait the repointed pools can emit resolves in epigeneticTraits
+ *      TRAIT_DEFINITIONS (roster member), and `fragile` is backed by the live
+ *      `fragilePenalty` rule.
+ *   2. The 5 former dead names do NOT resolve in TRAIT_DEFINITIONS — proving
+ *      the dead emission stays closed.
  *
  * The repointed pools are mirrored here from foalingService.mjs (the module
- * does not export them). A drift between this list and the source would be
- * caught by the "every pool trait is effect-backed" assertion failing if a
- * future edit added an unbacked trait.
+ * does not export them).
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { getTraitEffects } from '../../../utils/traitEffects.mjs';
 import { getTraitDefinition } from '../../../utils/epigeneticTraits.mjs';
 import { calculatePregnancyEpigeneticChances } from '../../../utils/pregnancyBonus.mjs';
 import { DISCIPLINES } from '../../../constants/schema.mjs';
@@ -41,14 +40,12 @@ const pregnancyBonusPool = [
 
 const formerDeadNames = ['wellNourished', 'vigorous', 'undernourished', 'weakImmunity', 'lowVigor'];
 
-describe('pregnancy-bonus pool is approved + effect-backed (Equoria-9o3n7.4)', () => {
-  it.each(pregnancyBonusPool)('"%s" resolves in traitEffects AND TRAIT_DEFINITIONS', trait => {
-    expect(getTraitEffects(trait)).not.toBeNull();
+describe('pregnancy-bonus pool is approved + roster-backed (Equoria-9o3n7.4)', () => {
+  it.each(pregnancyBonusPool)('"%s" resolves in TRAIT_DEFINITIONS', trait => {
     expect(getTraitDefinition(trait)).not.toBeNull();
   });
 
-  // Fragile's traitEffects entry is description-only, so the check above passes for it
-  // even with no effect behind it. Its real effect is the rule in rules/fragilePenalty.mjs;
+  // Fragile's live effect is the rule in rules/fragilePenalty.mjs;
   // this case fails if that rule were removed or emptied (Equoria-rrxpr).
   it('"fragile" is backed by the live fragilePenalty rule in its twelve disciplines', () => {
     expect(pregnancyBonusPool).toContain('fragile');
@@ -59,8 +56,8 @@ describe('pregnancy-bonus pool is approved + effect-backed (Equoria-9o3n7.4)', (
     }
   });
 
-  it.each(formerDeadNames)('former dead trait "%s" no longer resolves in traitEffects', name => {
-    expect(getTraitEffects(name)).toBeNull();
+  it.each(formerDeadNames)('former dead trait "%s" does not resolve in TRAIT_DEFINITIONS', name => {
+    expect(getTraitDefinition(name)).toBeNull();
   });
 });
 
