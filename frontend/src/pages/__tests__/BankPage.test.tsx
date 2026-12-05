@@ -170,6 +170,15 @@ describe('BankPage — transaction history four-state (Equoria-4hra5)', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('does not advertise auctions or Make Offer negotiations', async () => {
+    server.use(http.get(transactionsPath, () => HttpResponse.json(transactionsEnvelope([]))));
+
+    renderPage();
+
+    expect(await screen.findByRole('heading', { name: 'About the Vault' })).toBeInTheDocument();
+    expect(screen.queryByText(/auctions?|make offer/i)).not.toBeInTheDocument();
+  });
+
   // RETRY WIRING — the retry affordance must call refetch (not be a dead
   // button / a page reload). First fetch fails; clicking Try Again re-fetches
   // and the second (successful) response renders rows.

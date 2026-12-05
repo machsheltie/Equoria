@@ -113,12 +113,17 @@ is a layout, a page structure or a copy deck.
 
 ## Vet
 
-- The vet sells fixed one-horse services. Every service records the visit date
-  on the horse (the game calendar date). Some also set the horse's stated health
-  finding; the others change only the visit date.
-- Displayed health is the worse of feed health and vet health, and critical
-  displayed health blocks breeding and show entry (`feed-system.md`). A vet
-  visit does not erase neglect, and feeding does not erase a vet problem.
+- The Vet Clinic offers two services for one horse at a time. A General Health
+  Check records the Eastern game date and restores vet health to Excellent.
+  It costs 100 coins at Very Good, 200 at Good, 300 at Fair, or 400 at Bad.
+  A horse whose vet health is already Excellent cannot buy another check.
+- Genetic Testing costs 500 coins and sets `Horse.colorGeneticsTested`. It leaves
+  the last vet visit date and vet health unchanged.
+- The five displayed health bands are Excellent, Very Good, Good, Fair, and
+  Bad. Hunger at Fair lowers displayed health one band from vet health, and
+  hunger at Bad lowers it two bands, with Bad as the floor. Breeding,
+  training, and show entry require displayed health of Fair or better.
+  `horseHealth.mjs` and [the feed contract](feed-system.md) define the care clocks.
 
 ## Farrier
 

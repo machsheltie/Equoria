@@ -304,7 +304,6 @@ const BankPage: React.FC = () => {
             <li>Weekly rewards of 5,000 coins reset every Sunday at midnight</li>
             <li>Transaction history is persisted to your account ledger</li>
             <li>Coins are spent at the Tack Shop, Vet Clinic, Feed Shop, and Farrier</li>
-            <li>Larger balances unlock access to premium auctions and breeding fees</li>
           </ul>
         </Surface>
       </div>

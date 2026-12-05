@@ -122,11 +122,6 @@ export const flagDefinitions = {
     description: 'Enable horse marketplace',
     defaultValue: false,
   },
-  FF_MARKETPLACE_AUCTIONS: {
-    type: 'boolean',
-    description: 'Enable auction functionality',
-    defaultValue: false,
-  },
 
   // ============================================
   // Beta Flags

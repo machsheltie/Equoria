@@ -33,31 +33,11 @@
  * cronJobService.executeOvernightShows directly) exercise them on the
  * singleton too — those entrypoints MUST stay instance methods.
  *
- * NAME-COLLISION OWNERSHIP (Equoria-urqic.3.3): cronJobs.mjs previously
- * imported `{ purgeExpiredAuditLogs }` (modules/admin), `{ decayHoofConditions }`
- * (modules/horses), `{ purgeExpiredCronRunLogs }` (cronRunLogRetentionService),
- * `{ incrementWeeklyCareerWeeks }` (modules/trainers), `{ executeClosedShows }`
- * (modules/competition), `{ processFoalMilestoneEvaluations }`
- * (utils/horseAgingSystem), and `{ recordCoverageSnapshot }` +
- * `{ purgeExpiredDocCoverageSnapshots }` (api-doc/doc-coverage services) AND
- * had same-named class methods for the first three. The imported domain
- * functions and the class wrappers shadowed each other only by lexical scope
- * (the method body called the free import). After this move, THIS impl module
- * owns all those imports; cronJobs.mjs keeps only the class delegators (each
- * forwards here), so the collisions — and all those now-unused imports — are
- * gone from the orchestrator.
+ * The implementation module owns the domain imports, and cronJobs.mjs keeps
+ * the class delegators (Equoria-urqic.3.3).
  *
- * NO log-then-rethrow wrapper (Equoria-urqic.3.3 / Equoria-ej9k1 doctrine):
- * the pre-split processFoalMilestones, tickRiderTrainerCareerWeeks,
- * executeOvernightShows, purgeExpiredAuditLogs, and decayHoofConditions each
- * had a `try { ... } catch (error) { logger.error(...); throw error; }` outer
- * wrapper. All five were DROPPED in the move (not carried over) because the
- * cron orchestrator's runWithHeartbeat already logs job failures with the job
- * key + full context — a local catch that only logged then `throw error`'d
- * would double-log and add nothing. (purgeExpiredCronRunLogs +
- * recordDocCoverageSnapshot already had no such wrapper pre-split.) This
- * ratchets the cronJobs.mjs rethrow-after-log baseline DOWN by 5 (5 -> 0,
- * the cronJobs.mjs entry is removed from the baseline JSON).
+ * Errors propagate to the cron orchestrator's runWithHeartbeat, which logs
+ * the job key and failure context once (Equoria-ej9k1).
  *
  * CAUTION (CLAUDE.md / GENERAL_RULES): no inline horse-age math here.
  * processFoalMilestones defers ALL age-window logic to

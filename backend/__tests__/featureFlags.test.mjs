@@ -71,6 +71,10 @@ describe('isFlagDefined', () => {
   it('returns false for an unknown flag', () => {
     expect(isFlagDefined('FF_IMAGINARY_FLAG')).toBe(false);
   });
+
+  it('rejects the retired marketplace auction flag', () => {
+    expect(isFlagDefined('FF_MARKETPLACE_AUCTIONS')).toBe(false);
+  });
 });
 
 describe('getFlagsByType', () => {
