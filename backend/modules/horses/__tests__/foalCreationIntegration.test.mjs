@@ -8,7 +8,7 @@
  * UPDATED 2026-04-29 (B3, parent Equoria-3gqg) — feed-system redesign:
  * breeding no longer creates a foal Horse row immediately. The endpoint sets
  * the dam's pregnancy state (`inFoalSinceDate`, `pregnancySireId`,
- * `pregnancyFeedingsByTier`, `lastBredDate`) and returns 200 with
+ * `pregnancyFeedingsByTier`, leaving `lastBredDate` until foaling) and returns 200 with
  * `{ success, data: { pregnancyStarted, damId, sireId, foalDueDate } }`.
  * Foal materialisation happens 7 days later in the foaling job (B5) via
  * `foalingService.createFoalFromPregnancy()`. Tests that previously asserted
@@ -229,7 +229,8 @@ describe('INTEGRATION: Foal Creation API — Real Database', () => {
     expect(dbDam.inFoalSinceDate).toBeTruthy();
     expect(dbDam.pregnancySireId).toBe(testSire.id);
     expect(dbDam.pregnancyFeedingsByTier).toEqual({});
-    expect(dbDam.lastBredDate).toBeTruthy();
+    // Equoria-kvire (BF-06): mare cooldown starts at foaling, not conception.
+    expect(dbDam.lastBredDate).toBeNull();
 
     // Wjxw: pendingFoalName must be persisted so the foaling job can honour
     // caller intent at delivery time. Equoria-5nwwf (owner ruling 2026-10-20):

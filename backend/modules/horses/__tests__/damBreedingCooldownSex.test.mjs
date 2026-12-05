@@ -25,4 +25,8 @@ describe('damBreedingCooldownEndsAt — sex compared case-insensitively (Equoria
   it.each(['Stallion', 'stallion', null])('a %s is never on cooldown', sex => {
     expect(damBreedingCooldownEndsAt({ sex, lastBredDate: BRED }, NOW)).toBeNull();
   });
+
+  it('returns null while a mare is in foal (cooldown starts at foaling, not conception — Equoria-kvire)', () => {
+    expect(damBreedingCooldownEndsAt({ sex: 'Mare', lastBredDate: BRED, inFoalSinceDate: BRED }, NOW)).toBeNull();
+  });
 });

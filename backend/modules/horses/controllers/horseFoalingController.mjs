@@ -33,11 +33,13 @@ function claimFailure(code, details = {}) {
 /**
  * Begin a delayed pregnancy on the dam mare.
  *
- * Phase B (feed-system redesign 2026-04-29): breeding no longer creates a
- * foal Horse row. This handler validates sire/dam, then sets the mare's
- * `inFoalSinceDate`, `pregnancySireId`, `pregnancyFeedingsByTier`, and
- * `lastBredDate`. The foaling job (B5) materialises the foal +7 days later
- * via `foalingService.createFoalFromPregnancy()`.
+ * Phase B (feed-system redesign 2026-04-29) & Equoria-kvire (BF-06 2026-12-04):
+ * breeding no longer creates a foal Horse row. This handler validates sire/dam,
+ * then sets the mare's `inFoalSinceDate`, `pregnancySireId`,
+ * `pregnancyFeedingsByTier`, and `pendingFoalName`. The foaling job (B5)
+ * materialises the foal +7 days later via `foalingService.createFoalFromPregnancy()`,
+ * which atomically clears the pregnancy and stamps `lastBredDate` so the mare's
+ * 7-day breeding cooldown starts at foaling rather than conception.
  *
  * Response shape: 200 with
  *   { success, message, data: { pregnancyStarted, damId, sireId, foalDueDate } }

@@ -24,7 +24,6 @@ import { describe, it, expect, beforeEach, afterEach, afterAll } from '@jest/glo
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
-import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 import { pendingRequestMessage } from '../../horses/index.mjs';
 import {
   sharedBreed,
@@ -216,7 +215,6 @@ describe('stud cross-flow hardening (Equoria-e7tgc.8)', () => {
     const firstMare = await horse({ ownerId: firstMareOwner.user.id, sex: 'Mare' });
     const secondMare = await horse({ ownerId: secondMareOwner.user.id, sex: 'Mare' });
     const startTotal = (await Promise.all(participants.map(moneyOf))).reduce((a, b) => a + b, 0);
-    const before = new Date();
 
     expect((await listAtStud(studOwner.token, stud.id, { studFee: privateFee, mode: 'private' })).status).toBe(200);
     const cancelledId = await sendRequest(firstMareOwner, stud, firstMare, privateFee);
@@ -227,7 +225,6 @@ describe('stud cross-flow hardening (Equoria-e7tgc.8)', () => {
     const booked = await bookStud(secondMareOwner.token, stud.id, { damId: secondMare.id, expectedStudFee: publicFee });
     expect(booked.status).toBe(200);
     expect((await unlistAtStud(studOwner.token, stud.id)).status).toBe(200);
-    const after = new Date();
 
     // Money: transfers only, so the total is unchanged and each player moved by exactly one fee.
     const endTotal = (await Promise.all(participants.map(moneyOf))).reduce((a, b) => a + b, 0);
@@ -257,14 +254,14 @@ describe('stud cross-flow hardening (Equoria-e7tgc.8)', () => {
       }),
     ).toBe(1);
 
-    // Pregnancies and cooldown stamps: both mares, stamped with the Eastern
-    // game date of the breeding; the stallion carries no cooldown.
-    const stampDays = [gameCalendarDate(before).getTime(), gameCalendarDate(after).getTime()];
+    // Pregnancies: both mares are in foal; cooldown (`lastBredDate`) is NOT
+    // stamped until foaling (Equoria-kvire / BF-06), and the stallion carries
+    // no cooldown.
     for (const dam of [firstMare, secondMare]) {
       const row = await horseRow(dam.id);
       expect(row.pregnancySireId).toBe(stud.id);
       expect(row.inFoalSinceDate).not.toBeNull();
-      expect(stampDays).toContain(row.lastBredDate.getTime());
+      expect(row.lastBredDate).toBeNull();
     }
     expect(await horseRow(stud.id)).toMatchObject({ lastBredDate: null, studStatus: 'Not at Stud', studFee: 0 });
   });

@@ -140,6 +140,7 @@ export async function getNextActions(req, res) {
         healthStatus: true,
         trainingCooldown: true,
         lastBredDate: true,
+        inFoalSinceDate: true,
         sex: true,
         // Displayed health (the bad-health gate, Equoria-3tna6).
         lastFedDate: true,
@@ -321,18 +322,19 @@ export async function getNextActions(req, res) {
       }
     }
 
-    // ── breed (priority 5) — one per Stallion, and per Mare off her cooldown ──
-    // The breeding guard's own rule (Equoria-kha18; owner rulings 2026-10-02 /
-    // S-Q1 2026-10-16): only a mare has a cooldown, 7 Eastern game days from
-    // lastBredDate. A breed action is only offered once it is over, so its
-    // cooldownEndsAt is always null.
+    // ── breed (priority 5) — one per Stallion, and per open Mare off cooldown ─
+    // The breeding guard's own rules (Equoria-kha18; Equoria-kvire / BF-06
+    // 2026-12-04): only a mare has a cooldown, 7 Eastern game days after
+    // foaling (`lastBredDate`), and an in-foal mare cannot be bred. A breed
+    // action is only offered once eligible, so its cooldownEndsAt is always null.
     for (const h of horses) {
       const sex = h.sex?.toLowerCase();
       if (
         (sex === 'mare' || sex === 'stallion') &&
         isActiveAge(h, now) &&
         !isInjured(h.healthStatus) &&
-        !isInBadHealth(h, now)
+        !isInBadHealth(h, now) &&
+        !h.inFoalSinceDate
       ) {
         if (damBreedingCooldownEndsAt(h, now) === null) {
           actions.push({

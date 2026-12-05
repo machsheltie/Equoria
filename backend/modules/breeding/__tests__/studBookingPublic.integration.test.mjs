@@ -112,7 +112,8 @@ describe('public stud booking moves the stud fee atomically with the pregnancy (
     const dam = await prisma.horse.findUnique({ where: { id: mare.id } });
     expect(dam.inFoalSinceDate).not.toBeNull();
     expect(dam.pregnancySireId).toBe(stud.id);
-    expect(dam.lastBredDate).not.toBeNull();
+    // Equoria-kvire (BF-06): mare cooldown starts at foaling, not conception.
+    expect(dam.lastBredDate).toBeNull();
 
     const records = await prisma.breedingRecord.findMany({ where: { damId: mare.id } });
     expect(records).toHaveLength(1);

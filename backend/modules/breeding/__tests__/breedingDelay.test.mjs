@@ -5,7 +5,7 @@
  * row immediately. POST /api/v1/horses/foals must:
  *   1. Validate sire/dam (existence, sex, ownership-of-mare semantics).
  *   2. Set the mare's `inFoalSinceDate = now`, `pregnancySireId = sireId`,
- *      `pregnancyFeedingsByTier = {}`, and `lastBredDate = now`.
+ *      `pregnancyFeedingsByTier = {}`, leaving `lastBredDate` untouched until foaling (Equoria-kvire).
  *   3. NOT create a foal Horse row — that happens 7 days later via the
  *      foaling job (B5) which calls `createFoalFromPregnancy()`.
  *   4. Return 200 with `{ success: true, data: { pregnancyStarted: true,
@@ -157,7 +157,8 @@ describe('createFoal — delayed pregnancy (B3)', () => {
     expect(dam.inFoalSinceDate).toBeTruthy();
     expect(dam.pregnancySireId).toBe(sireId);
     expect(dam.pregnancyFeedingsByTier).toEqual({});
-    expect(dam.lastBredDate).toBeTruthy();
+    // Equoria-kvire (BF-06): mare cooldown starts at foaling, not conception.
+    expect(dam.lastBredDate).toBeNull();
 
     const foalCount = await prisma.horse.count({ where: { damId } });
     expect(foalCount).toBe(0);

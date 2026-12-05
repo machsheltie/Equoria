@@ -310,6 +310,7 @@ describe('createFoal - biological validation guards (Equoria-mhdul)', () => {
     const dbDam = await prisma.horse.findUnique({ where: { id: adultMare.id } });
     expect(dbDam.inFoalSinceDate).toBeTruthy();
     expect(dbDam.pregnancySireId).toBe(adultStallion.id);
-    expect(dbDam.lastBredDate).toBeTruthy();
+    // Equoria-kvire (BF-06): mare cooldown starts at foaling, not conception.
+    expect(dbDam.lastBredDate).toBeNull();
   });
 });

@@ -280,7 +280,8 @@ describe('POST /horses/foals — minimal breeding-surface payload (Equoria-6w3ur
       const dbDam = await prisma.horse.findUnique({ where: { id: mare.id } });
       expect(dbDam.inFoalSinceDate).toBeTruthy();
       expect(dbDam.pregnancySireId).toBe(stallion.id);
-      expect(dbDam.lastBredDate).toBeTruthy();
+      // Equoria-kvire (BF-06): mare cooldown starts at foaling, not conception.
+      expect(dbDam.lastBredDate).toBeNull();
       // No pending NAME was sent, so none is stored — the foaling job derives it.
       expect(dbDam.pendingFoalName).toBeNull();
       // The BREED is stored nowhere (Equoria-5nwwf, owner ruling 2026-10-20). Equoria-
@@ -394,9 +395,9 @@ describe('POST /horses/foals — minimal breeding-surface payload (Equoria-6w3ur
 
       const second = await postFoals({ sireId: crossBredStallion.id, damId: mare.id });
       expect(second.status).toBe(400);
-      // The dam cooldown guard runs before the in-foal guard (the first breed
-      // stamped lastBredDate), so either message is a correct refusal.
-      expect(second.body.message).toMatch(/already in foal|breeding cooldown/);
+      // Equoria-kvire (BF-06): cooldown starts at foaling, so while in foal
+      // the refusal is the in-foal guard ("already in foal").
+      expect(second.body.message).toMatch(/already in foal/);
 
       // What actually matters: the second request changed nothing — the first
       // pregnancy's sire and conception stamp are intact.

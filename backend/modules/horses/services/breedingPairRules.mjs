@@ -15,9 +15,11 @@
  *   - both between minBreedingAgeYears (3) and maxBreedingAgeYears (20)
  *     game-years old, inclusive; a retired horse (21+) cannot breed (owner
  *     ruling, Stacey 2026-10-23, Equoria-e7tgc.4)
- *   - the DAM is off cooldown: damBreedingCooldownDays after lastBredDate.
+ *   - the DAM is off cooldown: damBreedingCooldownDays (7 real days) after
+ *     foaling (`lastBredDate`, stamped atomically in `foalingService.mjs` when
+ *     the foal is born — owner ruling 2026-12-04, BF-06 / Equoria-kvire).
  *     Mares only; stallions have no cooldown or limit (owner rulings 2026-07-02,
- *     2026-10-02, S2 2026-10-15; S-Q1 2026-10-16 keeps 7 days)
+ *     2026-10-02, S2 2026-10-15, S-Q1 2026-10-16).
  *   - sire and dam are the SAME breed, and the foal is always born that breed
  *     (owner ruling, Stacey 2026-10-20, Equoria-5nwwf). Nobody chooses a foal's
  *     breed; there are no grade horses and no crossbreeds.
@@ -31,11 +33,7 @@ import { getBreedProfile } from '../data/breedProfileLoader.mjs';
 import { maxActiveAgeYears, minActiveAgeYears } from '../../../constants/horseAgePolicy.mjs';
 import { badHealthMessage, hasBadHealth } from '../../../utils/horseHealth.mjs';
 import { getHorseAgeDays, getHorseAgeYears } from '../../../utils/horseAge.mjs';
-import {
-  calendarDateDayIndex,
-  gameCalendarDate,
-  startOfGameDayIndex,
-} from '../../../utils/gameTime.mjs';
+import { calendarDateDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 
 /** Minimum breeding age in game-years (PRD-08 s2.5). 3 game-years = 21 real days. */
 export const minBreedingAgeYears = minActiveAgeYears;
@@ -49,11 +47,14 @@ export const minBreedingAgeYears = minActiveAgeYears;
 export const maxBreedingAgeYears = maxActiveAgeYears;
 
 /**
- * Dam cooldown in real days after conception (user decision 2026-07-02):
+ * Dam cooldown in real days after FOALING (owner ruling 2026-12-04, BF-06 /
+ * Equoria-kvire; 7-day duration confirmed 2026-07-02 & S-Q1 2026-10-16):
  * 1 game year = 7 real days, DAM only, stallions unrestricted.
  *
- * Anchor is lastBredDate (conception stamp, not foaling date).
- * Semantics: a mare bred any time on day D is breedable from 00:00 Eastern
+ * Anchor is lastBredDate, stamped atomically when the foal is born in
+ * foalingService.createFoalFromPregnancy (NOT at conception, which overlapped
+ * 7-day gestation and left 0 days of post-foaling rest).
+ * Semantics: a mare who foals any time on day D is breedable from 00:00 Eastern
  * on D+7 (mirrors the Equoria-vdw5 date-only, Eastern game clock convention).
  */
 export const damBreedingCooldownDays = 7;
@@ -129,9 +130,18 @@ export async function validateBreedingPair({ sire, dam, client = prisma }) {
     );
   }
 
-  // Guard 4: dam cooldown (1 game year = 7 real days; user decision 2026-07-02).
-  // Stallions are unrestricted. Null-check FIRST — getHorseAgeDays(null) returns 0
-  // which would be < damBreedingCooldownDays and block every first breeding (trap).
+  // Guard 4a: already in foal (advisory 400 on the common path; the race is
+  // closed by the caller's guarded claim WHERE inFoalSinceDate IS NULL).
+  // Checked before post-foaling cooldown and breed so a pregnant mare always
+  // reports "already in foal" (matching frontend studBreeding.ts).
+  if (dam.inFoalSinceDate) {
+    return refuse(400, `${dam.name} is already in foal.`, 'mare');
+  }
+
+  // Guard 4b: dam post-foaling cooldown (1 game year = 7 real days after
+  // foaling; owner ruling 2026-12-04 BF-06 / Equoria-kvire). Stallions are
+  // unrestricted. Null-check FIRST — getHorseAgeDays(null) returns 0 which
+  // would be < damBreedingCooldownDays and block every first breeding (trap).
   if (dam.lastBredDate) {
     const daysSinceLastBred = getHorseAgeDays(dam.lastBredDate, new Date());
     if (daysSinceLastBred < damBreedingCooldownDays) {
@@ -218,23 +228,18 @@ export async function validateBreedingPair({ sire, dam, client = prisma }) {
     );
   }
 
-  // Advisory "already in foal" check: a friendly 400 on the common path. The
-  // race is closed by the caller's guarded claim (inFoalSinceDate: null in the
-  // WHERE, count must be 1).
-  if (dam.inFoalSinceDate) {
-    return refuse(400, `${dam.name} is already in foal.`, 'mare');
-  }
-
   return { ok: true };
 }
 
 /**
  * The column values the guarded pregnancy claim writes on the dam. Everything
  * that must happen exactly once per pregnancy rides on that ONE statement:
- * the claim itself, the sire, the empty per-tier feed counters, the cooldown
- * stamp (date-only column: the Eastern date) and the pending foal name. The
- * foal's breed is NOT stored: it is always the parents' breed, read at foaling
- * (Equoria-5nwwf).
+ * the claim itself, the sire, the empty per-tier feed counters, and the
+ * pending foal name. `lastBredDate` (the 7-day mare cooldown anchor) is NOT
+ * stamped at conception — it is stamped atomically at foaling in
+ * `foalingService.createFoalFromPregnancy` (owner ruling 2026-12-04, BF-06 /
+ * Equoria-kvire). The foal's breed is NOT stored: it is always the parents'
+ * breed, read at foaling (Equoria-5nwwf).
  *
  * @param {{ sireId: number, name?: string | null, now: Date }} params
  */
@@ -243,7 +248,6 @@ export function pregnancyClaimData({ sireId, name, now }) {
     inFoalSinceDate: now,
     pregnancySireId: sireId,
     pregnancyFeedingsByTier: {},
-    lastBredDate: gameCalendarDate(now),
     pendingFoalName: name ?? null,
   };
 }
@@ -261,13 +265,15 @@ export function pendingRequestMessage(damName) {
  * damBreedingCooldownDays, so it ends at 00:00 Eastern that day
  * (lastBredDate is a date-only column: calendarDateDayIndex, never UTC ms).
  *
- * @param {{ sex?: string, lastBredDate?: Date|string|null }} horse
+ * @param {{ sex?: string, lastBredDate?: Date|string|null, inFoalSinceDate?: Date|string|null }} horse
  * @param {Date} [now]
- * @returns {string | null} ISO instant, or null when not a mare or not on cooldown
+ * @returns {string | null} ISO instant, or null when not a mare, in foal, or not on cooldown
  */
 export function damBreedingCooldownEndsAt(horse, now = new Date()) {
   // Case-insensitive, as next-actions reads sex (Equoria-kha18 review).
-  if (String(horse?.sex).toLowerCase() !== 'mare' || !horse.lastBredDate) {
+  // While in foal the mare is pregnant rather than on post-foaling rest
+  // (Equoria-kvire / BF-06; also protects legacy pre-fix pregnancies).
+  if (String(horse?.sex).toLowerCase() !== 'mare' || horse.inFoalSinceDate || !horse.lastBredDate) {
     return null;
   }
   const ends = startOfGameDayIndex(

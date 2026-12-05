@@ -405,6 +405,7 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
   const statRng = typeof options.statRng === 'function' ? options.statRng : rng;
   const birthStats = await resolveFoalBirthStats({ sireId, damId, lineage, rng: statRng });
 
+  const foalingDate = gameCalendarDate(options.now instanceof Date ? options.now : new Date());
   const horseData = {
     // Equoria-4fnro (ruling 2026-09-14): unnamed at birth — see horseNamePolicy.
     name: options.name || dam.pendingFoalName || unnamedHorseName,
@@ -420,7 +421,7 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
     lastVettedDate: dam.lastVettedDate ?? undefined,
     lastFedDate: dam.lastFedDate ?? undefined,
     hungerSince: dam.hungerSince ?? undefined,
-    dateOfBirth: gameCalendarDate().toISOString(), // born today, Eastern
+    dateOfBirth: foalingDate.toISOString(), // born today, Eastern
     conformationScores,
     gaitScores,
     temperament,
@@ -437,18 +438,9 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
     _epigeneticTraitsApplied: true,
   };
 
-  // Equoria-bvddn.20: the pregnancy claim, the foal insert and the foalBorn notification row
-  // commit as ONE transaction. They used to be separate autocommit writes with a compensating
-  // restore on failure, so a crash (or a rejected restore) between the claim and the insert lost
-  // the pregnancy with no foal. Now a failure anywhere rolls the claim back with it. The claim is a
-  // guarded conditional update (Equoria-wgw5k): it clears the pregnancy only if it is STILL set for
-  // this sire, so of N overlapping callers (foaling-job runs or foal-now requests) exactly one
-  // matches (count=1); the others match 0 and throw pregnancyNotClaimable ("not in foal", which
-  // foal-now maps to 400 and the job treats as already foaled). `options.dueBy` is the foaling
-  // job's gestation cutoff. All fallible generation above ran before the transaction, so it stays
-  // short. Lock order: the tx write-locks only this mare's row, then inserts the foal and the
-  // notification (FK checks take KEY SHARE on the user/sire rows). It never write-locks a User row,
-  // so it cannot invert User -> Horse.
+  // Equoria-bvddn.20 / wgw5k / kvire: guarded pregnancy claim, post-foaling cooldown
+  // stamp (BF-06), foal insert, and foalBorn notification commit in one transaction.
+  // Lock order: write-locks only this mare's row (never a User row).
   const { foal: newFoal, ownerId: notifUserId } = await prisma.$transaction(async tx => {
     const claim = await tx.horse.updateMany({
       where: {
@@ -461,6 +453,7 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
         pregnancySireId: null,
         pregnancyFeedingsByTier: {},
         pendingFoalName: null,
+        lastBredDate: foalingDate,
       },
     });
     if (claim.count === 0) {
@@ -573,6 +566,7 @@ export async function runFoalingJob({ now = new Date(), rng = Math.random, trait
         options: {
           damSnapshot: snapshot,
           dueBy: cutoff,
+          now,
           positiveTraitChance: positiveChance,
           negativeTraitChance: negativeChance,
           rng,

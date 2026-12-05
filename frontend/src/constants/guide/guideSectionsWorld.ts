@@ -18,7 +18,7 @@ export const guideSectionsWorld: readonly GuideSection[] = [
         items: [
           '**Same breed only.** A mare and stallion must be the same breed, and the foal is that breed too.',
           '**Ages 3 to 20** for both mare and stallion, and both must be in **Fair health or better**.',
-          "**Mares rest 7 days** (one game year) after being bred. Stallions don't need to rest.",
+          "**Mares rest 7 days** (one game year) after foaling. Stallions don't need to rest.",
           '**Your own pair is free.** Breeding your mare to your own stallion costs nothing.',
           "**Stud fees are set by players.** If you own a stallion aged 3 or over, you decide whether he stands at stud and what his fee is. Choose **Public Stud**, where bookings go through automatically, or **Private Stud**, where you approve or turn down each request. When a mare is bred to another player's stallion, her owner pays that stallion's fee to his owner. There are no other breeding fees.",
           '**Finding a stallion.** The **Horse Marketplace** search covers every horse. Tick **At stud**, **For sale**, or both, and narrow it down by breed, age, sex, color, sale price, stud fee and Public or Private Stud.',
