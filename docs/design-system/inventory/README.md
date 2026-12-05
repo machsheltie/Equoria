@@ -26,7 +26,7 @@ universal page recipe, or override the route-concept gate in `PRODUCT.md`.
 
 | File                                     | Load only when                                                                                                 |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| [`foundation.md`](foundation.md)         | Changing shared shell, navigation, backgrounds, layout/UI primitives, or the design-audit infrastructure       |
+| [`foundation.md`](foundation.md)         | Changing shared shell, navigation, backgrounds, layout/UI primitives, or anti-SaaS doctrine checks             |
 | [`world-services.md`](world-services.md) | Changing the World Hub, vet, farrier, shops, crafting, grooms, riders, or trainers                             |
 | [`stable-entity.md`](stable-entity.md)   | Changing Stable, horse/foal detail, horse equipment, lineage, genetics, traits, or horse identity presentation |
 | [`workflow-pages.md`](workflow-pages.md) | Changing breeding, training, competitions, results, conformation, or leaderboards                              |
@@ -59,10 +59,11 @@ tracked issue.
 Static counts and line numbers do not belong in these files. Use:
 
 ```bash
-node scripts/design-audit/check-design-system.mjs --report
+bash scripts/doctrine-checks/run-all.sh
 git log -- docs/design-system frontend/src
 ```
 
-The audit report is the current mechanical residue list. Git is the migration
-history. Source is the current implementation. [`../EXCEPTIONS.md`](../EXCEPTIONS.md)
-is the only registry for temporary audit suppression.
+The doctrine checks enforce the active anti-SaaS boundaries (`check-no-radix-imports`,
+`check-no-shadcn-semantic-colors`, `check-no-new-rejected-ui-deps`). Git is the
+migration history. Source is the current implementation. [`../EXCEPTIONS.md`](../EXCEPTIONS.md)
+tracks temporary design-system exceptions.

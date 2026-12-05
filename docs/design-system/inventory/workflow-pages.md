@@ -46,6 +46,6 @@ new presentation direction when it establishes a reusable visual pattern.
 ## Verification
 
 ```bash
-node scripts/design-audit/check-design-system.mjs --report
+bash scripts/doctrine-checks/run-all.sh
 npm run typecheck
 ```

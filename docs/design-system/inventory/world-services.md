@@ -42,12 +42,12 @@ exist.
   evaluated as game-event choreography, not flattened into a toast or generic
   modal.
 
-Confirm all locations with the live audit; do not preserve static line numbers
+Confirm all locations in live source; do not preserve static line numbers
 or counts here.
 
 ## Verification
 
 ```bash
-node scripts/design-audit/check-design-system.mjs --report
+bash scripts/doctrine-checks/run-all.sh
 npm run typecheck
 ```

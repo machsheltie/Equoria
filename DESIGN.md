@@ -773,7 +773,7 @@ The celebration surface for foal birth, ultra-rare trait discovery, and major re
 
 ### Named Rules
 
-**The Replacement Is a Conversation Rule.** When a component is removed for being generic — the shadcn layer is the live case — **an agent does not pick its replacement alone.** Deleting SaaS-shaped drivel and substituting a different vendor's SaaS-shaped drivel is not progress; it is the same failure with a new import path. Bring the replacement to the user through `/impeccable` (`shape` for a component's behavior and states, `critique` or `bolder` for an existing one, `document` when the outcome changes this file) and let them choose the direction before the code is written. The only thing an agent decides unilaterally here is _that_ something must go, never _what arrives in its place_.
+**The Replacement Is a Conversation Rule.** When a component is removed for being generic — the shadcn layer is the live case — **an agent does not pick its replacement alone.** Deleting SaaS-shaped drivel and substituting a different vendor's SaaS-shaped drivel is not progress; it is the same failure with a new import path. Bring the proposed replacement direction (behavior, states, and any updates needed to this file) to the owner for approval before writing code. The only thing an agent decides unilaterally here is _that_ something must go, never _what arrives in its place_.
 
 **The Art Direction Precedence Rule.**
 Generic design-system heuristics are advisory, not governing. Consistency, minimal font count, conventional component patterns, scalability to hypothetical future products, and industry-standard aesthetics do not override Equoria's established visual direction.
@@ -814,7 +814,7 @@ New restrictions on art direction, tone, typography, visual language, satire, or
 ### Don't:
 
 - **Don't** use the shadcn semantic color utilities — `bg-primary`, `text-primary`, `bg-muted`, `border-border`, `bg-card`, `text-foreground` and the rest of that family. They resolve to the deprecated RGB-triplet layer, not to Celestial Night, and `primary` there is cobalt blue.
-- **Don't** replace a removed generic component with another generic component on your own judgment. Take the replacement to the user through `/impeccable` first — see The Replacement Is a Conversation Rule.
+- **Don't** replace a removed generic component with another generic component on your own judgment. Bring the replacement direction to the owner for approval first — see The Replacement Is a Conversation Rule.
 - **Don't** add a shadcn/ui component, or copy one in. The product has its own primitives — Button, Surface, GameBadge, the shared field recipe. A game does not borrow its controls from an accounting dashboard.
 - **Don't** add `backdrop-blur` in page code. Blur belongs to the panel and overlay surfaces and to layout chrome — one visible blurred layer at a time.
 - **Don't** put hover lift or glow on static content. Only the interactive surface variant moves.

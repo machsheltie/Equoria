@@ -50,6 +50,6 @@ copying its old wrapper.
 ## Verification
 
 ```bash
-node scripts/design-audit/check-design-system.mjs --report
+bash scripts/doctrine-checks/run-all.sh
 npm run typecheck
 ```

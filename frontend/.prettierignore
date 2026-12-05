@@ -27,6 +27,3 @@ package-lock.json
 /navigation/
 /screens/
 /__mocks__/
-
-# impeccable design-hook cache (generated)
-.impeccable/

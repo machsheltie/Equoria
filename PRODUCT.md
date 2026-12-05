@@ -1,7 +1,5 @@
 # Product
 
-<!-- impeccable:product-schema 1 -->
-
 ## Product Contract
 
 Equoria is a **magical browser-based horse simulation for horsewomen who never grew up and never wanted to**. It is a place to inhabit, not a database to administer. The player should feel that she has returned to her horses and her world—not opened business software with horse nouns pasted over it.

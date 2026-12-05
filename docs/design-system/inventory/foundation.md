@@ -1,7 +1,7 @@
 # Foundation Implementation Inventory
 
 **Load only when:** changing shared shell, global navigation, scene backgrounds,
-layout/UI primitives, or design-audit infrastructure.
+layout/UI primitives, or anti-SaaS doctrine checks.
 
 ## Purpose and authority
 
@@ -21,8 +21,9 @@ approved shape of every route. `PRODUCT.md`, `DESIGN.md`, and
   form/state primitives, `CanonicalTabs`, and `GameDialog`.
 - Tokens and utilities: `frontend/src/styles/tokens.css`, shared style sheets,
   and Tailwind configuration.
-- Enforcement: `scripts/design-audit/check-design-system.mjs`,
-  `scripts/design-audit/baseline.json`, and `../EXCEPTIONS.md`.
+- Enforcement: `scripts/doctrine-checks/check-no-radix-imports.mjs`,
+  `scripts/doctrine-checks/check-no-shadcn-semantic-colors.mjs`,
+  `scripts/doctrine-checks/check-no-new-rejected-ui-deps.mjs`, and `../EXCEPTIONS.md`.
 
 ## Binding interpretation
 
@@ -41,10 +42,10 @@ approved shape of every route. `PRODUCT.md`, `DESIGN.md`, and
 
 ## Active cleanup concerns
 
-Use the live audit report before naming residue. Its `fixed-overlay` baseline
-includes both legitimate pattern owners (`GameDialog`, full-screen art/loading
-layers) and migration candidates such as hand-rolled celebration or picker
-overlays. Classify behavior before replacing it; an authored game moment is not
+Inspect live source before naming residue. Existing fixed-overlay uses include
+both legitimate pattern owners (`GameDialog`, full-screen art/loading layers)
+and migration candidates such as hand-rolled celebration or picker overlays.
+Classify behavior before replacing it; an authored game moment is not
 automatically an ordinary dialog.
 
 The existing shell needs owner-reviewed replacement direction. Foundation work
@@ -54,6 +55,5 @@ new generic app shell.
 ## Verification
 
 ```bash
-node scripts/design-audit/check-design-system.mjs --report
 bash scripts/doctrine-checks/run-all.sh
 ```
