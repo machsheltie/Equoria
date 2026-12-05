@@ -19,6 +19,7 @@ import { CardGrid } from '@/components/ui/CardGrid';
 import { ErrorCard } from '@/components/ui/ErrorCard';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/IconButton';
+import { Input, Select } from '@/components/ui/form';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Surface } from '@/components/ui/Surface';
@@ -57,10 +58,33 @@ function getHorseCategory(horse: HorseCardData): string {
   const age = horse.ageYears;
   const sex = horse.sex ?? horse.gender;
   if (age >= retirementAgeYears) return 'retired';
-  if (age < 3) return 'foal';
-  if (isMaleHorseSex(sex)) return 'stallion';
-  if (isFemaleHorseSex(sex)) return 'mare';
+  if (isMaleHorseSex(sex)) return age < 3 ? 'colts' : 'stallions';
+  if (isFemaleHorseSex(sex)) return age < 3 ? 'fillies' : 'mares';
   return 'unknown';
+}
+
+const horseNameCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+const horseSortOptions = [
+  { value: 'roster', label: 'Roster order' },
+  { value: 'name-asc', label: 'Name A–Z' },
+  { value: 'name-desc', label: 'Name Z–A' },
+  { value: 'youngest', label: 'Youngest first' },
+  { value: 'oldest', label: 'Oldest first' },
+];
+
+function sortHorses(horses: HorseCardData[], order: string) {
+  switch (order) {
+    case 'name-asc':
+      return horses.sort((a, b) => horseNameCollator.compare(a.name, b.name));
+    case 'name-desc':
+      return horses.sort((a, b) => horseNameCollator.compare(b.name, a.name));
+    case 'youngest':
+      return horses.sort((a, b) => a.ageYears - b.ageYears);
+    case 'oldest':
+      return horses.sort((a, b) => b.ageYears - a.ageYears);
+    default:
+      return horses;
+  }
 }
 
 /* ─── Skeleton card for loading state ─────────────────────────────────── */
@@ -80,6 +104,16 @@ const StableView = () => {
     return stored === 'grid' || stored === 'list' ? stored : 'grid';
   });
   const [currentPage, setCurrentPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [sortOrder, setSortOrder] = useState('roster');
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+    setCurrentPage(1);
+  };
+  const handleSortChange = (value: string) => {
+    setSortOrder(value);
+    setCurrentPage(1);
+  };
   // The page number belongs to one category: switching category starts at its
   // first page (Equoria-t1vz2), so Next never steps from another tab's page.
   const [activeCategory, setActiveCategory] = useState('all');
@@ -106,21 +140,9 @@ const StableView = () => {
 
   const xpPercent = playerStats.xp === null ? 0 : getXPProgressPercent(playerStats.xp);
 
-  // Compute categories for each horse — the category tabs operate on the
-  // full roster. (Search/filter lives on the Horse Marketplace, not here —
-  // user decision 2026-08-18 removing the Equoria-oey96.3 stable surface.)
-  //
-  // Equoria-apik2: the rows are typed HorseCardData (the list item plus the
-  // detail-only fields as OPTIONAL) on purpose. Equoria-9spb2 (owner ruling
-  // 2026-10-23): GET /horses sends `imageUrl`, `lastShod` and `trainingCooldown`,
-  // so the portrait, the Shod chip and the Cooldown column are real; a horse has
-  // no level, so the list has no Level column.
-  const horsesWithCategory = (horsesData ?? []).map((horse: HorseCardData) => ({
-    horse,
-    category: getHorseCategory(horse),
-  }));
+  const searchTerm = search.trim().toLocaleLowerCase();
 
-  const renderHorseList = (tabCategory: string) => {
+  const renderHorseList = () => {
     if (isLoading) {
       return (
         <CardGrid className="p-4" aria-label="Loading horses">
@@ -141,20 +163,20 @@ const StableView = () => {
       );
     }
 
-    const filtered =
-      tabCategory === 'all'
-        ? horsesWithCategory
-        : horsesWithCategory.filter(({ category }) => {
-            if (tabCategory === 'foals') return category === 'foal';
-            if (tabCategory === 'stallions') return category === 'stallion';
-            if (tabCategory === 'mares') return category === 'mare';
-            if (tabCategory === 'retired') return category === 'retired';
-            return true;
-          });
+    // The listing hook retrieves the entire roster. Narrow and order it before
+    // slicing the displayed page so matches from later pages stay reachable.
+    const filtered = sortHorses(
+      (horsesData ?? []).filter(
+        (horse) =>
+          (activeCategory === 'all' || getHorseCategory(horse) === activeCategory) &&
+          horse.name.toLocaleLowerCase().includes(searchTerm)
+      ),
+      sortOrder
+    );
 
     if (!filtered.length) {
       const stableIsEmpty = (horsesData?.length ?? 0) === 0;
-      const isAll = tabCategory === 'all';
+      const isAll = activeCategory === 'all';
 
       // Genuinely-empty stable → first-use encouragement (only on the All tab,
       // one gold primary + one secondary action, D-08).
@@ -173,15 +195,17 @@ const StableView = () => {
         );
       }
 
-      // The stable is NOT empty but this tab matched nothing. Show an honest
-      // no-results state (never the "stable is empty" first-use copy when
-      // horses exist — that would be a lie about system state).
       return (
         <EmptyState
           variant="filtered"
           icon={<Star className="w-8 h-8" />}
-          title={`No ${tabCategory} yet`}
-          description="You have no horses in this category yet."
+          title={searchTerm ? 'No horses match your search' : `No ${activeCategory} yet`}
+          description={searchTerm ? undefined : 'You have no horses in this category yet.'}
+          secondaryAction={
+            searchTerm
+              ? { label: 'Clear search', onClick: () => handleSearchChange('') }
+              : undefined
+          }
         />
       );
     }
@@ -231,7 +255,7 @@ const StableView = () => {
         {/* Grid or List view */}
         {viewMode === 'grid' ? (
           <CardGrid>
-            {paginated.map(({ horse }) => (
+            {paginated.map((horse) => (
               <HorseCard
                 key={horse.id}
                 horse={horse}
@@ -248,7 +272,7 @@ const StableView = () => {
               <span>Status</span>
               <span>Cooldown</span>
             </div>
-            {paginated.map(({ horse }) => {
+            {paginated.map((horse) => {
               const allStats: (keyof HorseSummary['stats'])[] = [
                 'speed',
                 'agility',
@@ -375,37 +399,13 @@ const StableView = () => {
   };
 
   const tabs = [
-    {
-      value: 'all',
-      label: 'All',
-      icon: <Star className="w-4 h-4" />,
-      content: renderHorseList('all'),
-    },
-    {
-      value: 'foals',
-      label: 'Foals',
-      icon: <Star className="w-4 h-4" />,
-      content: renderHorseList('foals'),
-    },
-    {
-      value: 'mares',
-      label: 'Mares',
-      icon: <Users className="w-4 h-4" />,
-      content: renderHorseList('mares'),
-    },
-    {
-      value: 'stallions',
-      label: 'Stallions',
-      icon: <Users className="w-4 h-4" />,
-      content: renderHorseList('stallions'),
-    },
-    {
-      value: 'retired',
-      label: 'Retired',
-      icon: <Award className="w-4 h-4" />,
-      content: renderHorseList('retired'),
-    },
-  ];
+    { value: 'all', label: 'View All', icon: <Star className="w-4 h-4" /> },
+    { value: 'colts', label: 'Colts', icon: <Star className="w-4 h-4" /> },
+    { value: 'fillies', label: 'Fillies', icon: <Star className="w-4 h-4" /> },
+    { value: 'stallions', label: 'Stallions', icon: <Users className="w-4 h-4" /> },
+    { value: 'mares', label: 'Mares', icon: <Users className="w-4 h-4" /> },
+    { value: 'retired', label: 'Retired', icon: <Award className="w-4 h-4" /> },
+  ].map((tab) => ({ ...tab, content: tab.value === activeCategory ? renderHorseList() : null }));
 
   return (
     <PageContainer variant="wide" padded={false} className="pb-8">
@@ -469,6 +469,26 @@ const StableView = () => {
 
       {/* Main content — tabbed horse grid */}
       <div className="mt-2">
+        {!isLoading && !isError && !!horsesData?.length && (
+          <div className="flex flex-wrap gap-3 px-4 pb-3">
+            <label className="grid min-w-48 flex-1 gap-1 text-sm text-role-secondary">
+              Search horses
+              <Input
+                type="search"
+                value={search}
+                onChange={(event) => handleSearchChange(event.target.value)}
+              />
+            </label>
+            <label className="grid min-w-44 gap-1 text-sm text-role-secondary">
+              Sort horses
+              <Select
+                value={sortOrder}
+                options={horseSortOptions}
+                onChange={(event) => handleSortChange(event.target.value)}
+              />
+            </label>
+          </div>
+        )}
         <CanonicalTabs tabs={tabs} value={activeCategory} onValueChange={handleCategoryChange} />
       </div>
     </PageContainer>

@@ -2,15 +2,17 @@
  * StableView category-tab filter tests (Equoria-o5hub.30)
  *
  * StableView was mocked out in App.story-8-1.test.tsx, leaving its category tab
- * filter (All / Foals / Mares / Stallions / Retired) without coverage. The tabs
+ * filter without coverage. BF-03 subsequently split Foals into Colts and Fillies. The tabs
  * filter the user's horse list by age + sex; this is pure client-side filtering,
  * RTL-testable against the default MSW horse list (Storm Runner = stallion age 5,
  * Midnight Dream = mare age 4). No vi.mock of our API client (CLAUDE.md §3).
  */
 
-import { describe, it, expect } from 'vitest';
+import { beforeEach, describe, it, expect } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { server } from '@/test/msw/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
@@ -30,9 +32,13 @@ function renderPage() {
 }
 
 describe('StableView — category tab filter (Equoria-o5hub.30)', () => {
-  it('All tab shows every horse', async () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('defaults to View All and shows every horse', async () => {
     renderPage();
-    // Both default horses are present on the All tab.
+    expect(screen.getByRole('tab', { name: 'View All' })).toHaveAttribute('aria-selected', 'true');
     expect(await screen.findByText('Storm Runner')).toBeInTheDocument();
     expect(screen.getByText('Midnight Dream')).toBeInTheDocument();
   });
@@ -63,17 +69,44 @@ describe('StableView — category tab filter (Equoria-o5hub.30)', () => {
     });
   });
 
-  it('Foals tab shows the honest filtered-empty state (no horses under age 3)', async () => {
+  it('groups by age and sex, including adults with legacy foal labels and retirees', async () => {
+    const user = userEvent.setup();
+    const roster = [
+      { id: 1, name: 'Young Colt', sex: 'Stallion', ageYears: 2 },
+      { id: 2, name: 'Young Filly', sex: 'Mare', ageYears: 2 },
+      { id: 3, name: 'Grown Colt', sex: 'Colt', ageYears: 3 },
+      { id: 4, name: 'Grown Filly', sex: 'Filly', ageYears: 20 },
+      { id: 5, name: 'Retired Mare', sex: 'Mare', ageYears: 21 },
+    ];
+    const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+    server.use(
+      http.get(`${base}/api/v1/horses`, () => HttpResponse.json({ success: true, data: roster }))
+    );
+    renderPage();
+    await screen.findByText('Young Colt');
+
+    const groups = [
+      ['Colts', 'Young Colt'],
+      ['Fillies', 'Young Filly'],
+      ['Stallions', 'Grown Colt'],
+      ['Mares', 'Grown Filly'],
+      ['Retired', 'Retired Mare'],
+    ];
+    for (const [tab, name] of groups) {
+      await user.click(screen.getByRole('tab', { name: tab }));
+      expect(screen.getByText(name)).toBeInTheDocument();
+      for (const horse of roster) {
+        if (horse.name !== name) expect(screen.queryByText(horse.name)).not.toBeInTheDocument();
+      }
+    }
+  });
+
+  it('shows the successful empty Colts result when the stable has only adults', async () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findByText('Storm Runner');
-
-    await user.click(screen.getByRole('tab', { name: /foals/i }));
-
-    // Neither adult horse should appear under Foals.
-    await waitFor(() => {
-      expect(screen.queryByText('Storm Runner')).not.toBeInTheDocument();
-      expect(screen.queryByText('Midnight Dream')).not.toBeInTheDocument();
-    });
+    await user.click(screen.getByRole('tab', { name: 'Colts' }));
+    expect(screen.getByText('No colts yet')).toBeInTheDocument();
+    expect(screen.queryByText('Your stable is empty')).not.toBeInTheDocument();
   });
 });

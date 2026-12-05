@@ -32,9 +32,17 @@ const horses = Array.from({ length: 48 }, (_, i) => ({
   displayedHealth: 'Good',
 }));
 
-function renderPage() {
+function renderPage(roster = horses) {
   server.use(
-    http.get(`${base}/api/v1/horses`, () => HttpResponse.json({ success: true, data: horses }))
+    http.get(`${base}/api/v1/horses`, ({ request }) => {
+      const nextPage = new URL(request.url).searchParams.get('cursor') === 'page-2';
+      const hasMore = !nextPage && roster.length > 200;
+      return HttpResponse.json({
+        success: true,
+        data: nextPage ? roster.slice(200) : roster.slice(0, 200),
+        pageInfo: { hasMore, nextCursor: hasMore ? 'page-2' : null },
+      });
+    })
   );
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -68,5 +76,46 @@ describe('StableView — paging after a category switch (Equoria-t1vz2)', () => 
 
     await user.click(within(maresPanel).getByRole('button', { name: 'Next' }));
     expect(within(screen.getByRole('tabpanel')).getByText(/Page 2 of 3/)).toBeInTheDocument();
+  });
+
+  it('searches horses beyond the first server page and combines the search with its tab', async () => {
+    const user = userEvent.setup();
+    const largeStable = [
+      ...horses,
+      ...Array.from({ length: 166 }, (_, index) => ({
+        ...horses[47],
+        id: index + 49,
+        name: `Horse ${index + 49}`,
+      })),
+    ];
+    renderPage(largeStable);
+    const panel = await screen.findByRole('tabpanel');
+    await within(panel).findByText(/Page 1 of 18/);
+    await user.click(within(panel).getByRole('button', { name: '18' }));
+    expect(within(panel).getByText(/Page 18 of 18/)).toBeInTheDocument();
+
+    const search = screen.getByRole('searchbox', { name: 'Search horses' });
+    await user.type(search, '  hOrSe 203  ');
+    expect(within(panel).getByText('Horse 203')).toBeInTheDocument();
+    expect(within(panel).queryByText('Horse 214')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'Mares' }));
+    expect(screen.getByText('No horses match your search')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(search).toHaveValue('');
+    expect(within(screen.getByRole('tabpanel')).getByText('Horse 1')).toBeInTheDocument();
+  });
+
+  it('sorts the whole result before paging and returns to page one', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const panel = await screen.findByRole('tabpanel');
+    await within(panel).findByText(/Page 1 of 4/);
+    await user.click(within(panel).getByRole('button', { name: '4' }));
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Sort horses' }), 'name-desc');
+    expect(within(panel).getByText(/Page 1 of 4/)).toBeInTheDocument();
+    expect(within(panel).getByText('Horse 48')).toBeInTheDocument();
+    expect(within(panel).queryByText('Horse 36')).not.toBeInTheDocument();
   });
 });
