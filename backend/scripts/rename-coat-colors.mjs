@@ -2,7 +2,8 @@
  * rename-coat-colors.mjs (Equoria-7woyj)
  *
  * One-time data migration: gives every stored horse color the owner's 2026-10-29
- * name (rulings q309-q316; mapping in docs/features/coat-color-names.md).
+ * name (q309-q316). The original mapping is in
+ * docs/.archive/retired-2026-12-03/docs/features/coat-color-names.md.
  *
  * A horse with color genes is renamed by the name calculation itself, so a stored
  * color always equals what a new horse with the same genes is called:

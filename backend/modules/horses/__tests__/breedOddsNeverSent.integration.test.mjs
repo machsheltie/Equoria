@@ -31,7 +31,7 @@ import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createTestUser, createTestHorse, cleanupTestData } from '../../../tests/helpers/testAuth.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
-import { withoutHiddenGenotype } from '../../../utils/publicGenotypeView.mjs';
+import { withoutHiddenGenotype } from '../services/publicGenotypeView.mjs';
 import { withoutBreedOdds } from '../../../utils/publicBreedProfileView.mjs';
 
 const fixturePrefix = 'TestFixture-breedOdds-9kakx';

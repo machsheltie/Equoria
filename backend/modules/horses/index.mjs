@@ -37,6 +37,8 @@ export { runFoalingJob, createFoalFromPregnancy } from './services/foalingServic
 // Equoria-6p398.14 follow-up: the groom, rider and trainer assign paths refuse a retired horse.
 export { writeBirthdayTx, assertHorseTakesNewStaffTx } from './services/horseRetirementStaff.mjs';
 export { genericDefaults, generateGenotype } from './services/genotypeGenerationService.mjs';
+export { isDefaultSignature } from './services/defaultGenotypeSignature.mjs';
+export { withoutHiddenGenotype } from './services/publicGenotypeView.mjs';
 export { createHorse } from './services/horseCreation.mjs';
 // Genetics slice 2 (Equoria-8xxnf): every write of colorGenotype outside this module spreads these fields.
 export {

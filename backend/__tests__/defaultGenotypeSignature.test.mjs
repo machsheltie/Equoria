@@ -13,7 +13,7 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { isDefaultSignature, signatureOptionalLoci } from '../utils/defaultGenotypeSignature.mjs';
+import { isDefaultSignature, signatureOptionalLoci } from '../modules/horses/services/defaultGenotypeSignature.mjs';
 import { genericDefaults } from '../modules/horses/index.mjs';
 
 // The 17-locus all-Bay signature a legacy "First Horse" carries (pre-color-system

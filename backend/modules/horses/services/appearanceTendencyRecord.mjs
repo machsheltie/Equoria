@@ -6,7 +6,7 @@
  * four hidden inherited tendencies. It is separate from `appearanceGenome`
  * (which is rebuilt whenever the genotype changes): tendencies are fixed for
  * life. Nothing in the game reads the record yet, and no response ever carries
- * it, admins included (utils/publicGenotypeView.mjs drops it).
+ * it, admins included (publicGenotypeView.mjs drops it).
  *
  *   {
  *     recordVersion: 1,

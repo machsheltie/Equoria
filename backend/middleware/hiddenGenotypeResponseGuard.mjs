@@ -8,14 +8,14 @@
  * that send whole horse rows (the ownership middleware loads every column)
  * carried it anyway. This guard drops `colorGenotype` from every object in a
  * JSON body unless that row is marked `colorGeneticsTested: true` and the
- * viewer owns the horse (utils/publicGenotypeView.mjs), just before it is
+ * viewer owns the horse (withoutHiddenGenotype), just before it is
  * serialised. The game admin (owner or admin role) is sent every genotype,
  * tested or not (q294). Ownership of a row without `userId` comes from
  * the horse requireOwnership verified for this request (req.horse).
  *
  * Mounted once in app.mjs, beside hiddenTraitResponseGuard, ahead of every router.
  */
-import { withoutHiddenGenotype } from '../utils/publicGenotypeView.mjs';
+import { withoutHiddenGenotype } from '../modules/horses/index.mjs';
 import { satisfiesRole } from '../modules/staff/index.mjs';
 
 function viewerOf(req) {

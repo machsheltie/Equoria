@@ -1,8 +1,9 @@
 /**
  * Coat color names from a color genotype (Equoria-7woyj).
  *
- * Owner list 2026-10-29 with rulings q309-q316 (docs/features/coat-color-names.md
- * maps every name), plus two names added by q317 (2026-10-30). Split out of phenotypeCalculationService.mjs, which still owns
+ * Names come from the owner's 2026-10-29 list (q309-q316) and additions in q317.
+ * The original list is in docs/.archive/retired-2026-12-03/docs/features/coat-color-names.md.
+ * phenotypeCalculationService.mjs still owns
  * the pattern overlays (gray, appaloosa, brindle) and the shade roll.
  *
  * How a name is chosen:

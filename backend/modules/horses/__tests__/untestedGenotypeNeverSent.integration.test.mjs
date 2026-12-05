@@ -18,7 +18,7 @@ import { randomBytes } from 'node:crypto';
 
 import app from '../../../app.mjs';
 import { createTestUser, createTestHorse, cleanupTestData } from '../../../tests/helpers/testAuth.mjs';
-import { withoutUntestedGenotype } from '../../../utils/publicGenotypeView.mjs';
+import { withoutUntestedGenotype } from '../services/publicGenotypeView.mjs';
 
 const fixturePrefix = 'TestFixture-untestedGenotype-2wdp8';
 const genotype = { E_Extension: 'E/e', A_Agouti: 'A/a' };

@@ -1,9 +1,9 @@
 /**
  * coatColorNaming.test.mjs (Equoria-7woyj)
  *
- * The owner's 2026-10-29 coat color names (rulings q309-q316), table-driven from
- * docs/features/coat-color-names.md: every owner name the game can make comes out
- * of calculatePhenotype for its genes; the new genes (wild bay A+, snowdrop,
+ * Table-driven coverage of the owner's 2026-10-29 coat color names (q309-q316).
+ * The original list is in docs/.archive/retired-2026-12-03/docs/features/coat-color-names.md.
+ * The table checks the names emitted by calculatePhenotype. New genes (wild bay A+, snowdrop,
  * sunshine, mushroom names, dominant white W5...W35) name, order and inherit
  * correctly; and no breed can roll a new gene yet (breed odds deferred to
  * 2026-11-02, Equoria-8xxnf). Pure functions, real breed data files; no DB.

@@ -5,7 +5,7 @@
  * slice 2, owner ruling q396): `Horse.appearanceGenome` holds the phased genome
  * converted from `Horse.colorGenotype`, which stays the game's live colour
  * source. Nothing in the game reads the record yet, and no player ever receives
- * it (utils/publicGenotypeView.mjs drops it from every response).
+ * it (publicGenotypeView.mjs drops it from every response).
  *
  * This file is the one owner of that JSON value:
  *   - `buildAppearanceGenomeRecord` converts a legacy genotype. It never throws.

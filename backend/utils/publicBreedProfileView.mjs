@@ -43,7 +43,7 @@ export function withoutBreedOdds(body) {
  * Genetics slice 4 (owner rulings q438, q440): a breed profile's
  * `appearanceTendencyMeans` (the breed averages of the hidden appearance
  * tendencies) stay inside the server for every viewer, the game admin included,
- * like each horse's own tendency record (utils/publicGenotypeView.mjs).
+ * like each horse's own tendency record (publicGenotypeView.mjs).
  */
 const holdsTendencyMeans = node =>
   holdsProfile(node) &&

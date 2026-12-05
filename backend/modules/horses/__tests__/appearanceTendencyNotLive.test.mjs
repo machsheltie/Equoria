@@ -86,7 +86,7 @@ describe('the hidden tendencies are never on a live colour or health path', () =
       'modules/auth/services/onboardingService.mjs',
       'modules/horses/services/appearanceTendencyRecord.mjs',
       'modules/horses/services/horseCreation.mjs',
-      'utils/publicGenotypeView.mjs',
+      'modules/horses/services/publicGenotypeView.mjs',
     ]);
   });
 });

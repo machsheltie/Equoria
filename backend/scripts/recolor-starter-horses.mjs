@@ -47,6 +47,7 @@ import { fileURLToPath } from 'node:url';
 import prisma from '../../packages/database/prismaClient.mjs';
 import {
   generateGenotype,
+  isDefaultSignature,
   calculatePhenotype,
   generateMarkings,
   buildAppearanceGenomeRecord,
@@ -59,12 +60,11 @@ const args = new Set(process.argv.slice(2));
 const dryRun = args.has('--dry-run');
 
 // Equoria-kfgep: isDefaultSignature lives in the shared helper module
-// backend/utils/defaultGenotypeSignature.mjs (with SIGNATURE_OPTIONAL_LOCI for
+// horses service defaultGenotypeSignature.mjs (with signatureOptionalLoci for
 // the Prl/BR1 carve-out — loci added in Equoria-26qjf.1, missing keys on
 // legacy starter rows treated as default since the wild-type IS 'n/n'). Import
 // it and re-export so this module's local callers and its test keep working
 // with the canonical single-source implementation.
-import { isDefaultSignature } from '../utils/defaultGenotypeSignature.mjs';
 export { isDefaultSignature };
 
 /** Distinct colorName counts for the starter ("First Horse") population only. */

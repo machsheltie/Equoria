@@ -32,7 +32,7 @@
  * Copy-on-write (utils/copyOnWriteRewrite.mjs): the input is never mutated.
  * Pure: no database access.
  */
-import { rewriteMatching } from './copyOnWriteRewrite.mjs';
+import { rewriteMatching } from '../../../utils/copyOnWriteRewrite.mjs';
 
 const holdsGenotype = node => Object.hasOwn(node, 'colorGenotype');
 

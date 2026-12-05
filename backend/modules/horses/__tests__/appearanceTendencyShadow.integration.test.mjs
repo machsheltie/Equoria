@@ -19,7 +19,7 @@ import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
-import { withoutHiddenGenotype } from '../../../utils/publicGenotypeView.mjs';
+import { withoutHiddenGenotype } from '../services/publicGenotypeView.mjs';
 import { withoutBreedTendencyMeans } from '../../../utils/publicBreedProfileView.mjs';
 import { createHorse } from '../services/horseCreation.mjs';
 import { createHorseFromRequest } from '../services/createHorseService.mjs';

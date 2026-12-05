@@ -16,8 +16,7 @@
 import { describe, it, expect } from '@jest/globals';
 // Equoria-kfgep: isDefaultSignature was extracted from the seed script into a
 // shared helper module — import from there.
-import { isDefaultSignature } from '../utils/defaultGenotypeSignature.mjs';
-import { genericDefaults } from '../modules/horses/services/genotypeGenerationService.mjs';
+import { genericDefaults, isDefaultSignature } from '../modules/horses/index.mjs';
 
 // The original 17-locus genericDefaults set, BEFORE Prl_Pearl/BR1_Brindle1 were
 // added in 26qjf.1. A legacy starter horse's stored genotype looks like this.

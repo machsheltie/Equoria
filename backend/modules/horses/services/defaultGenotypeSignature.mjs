@@ -17,7 +17,7 @@
  * 'n/n' = no expression) should those loci ever be added to genericDefaults.
  */
 
-import { genericDefaults } from '../modules/horses/index.mjs';
+import { genericDefaults } from './genotypeGenerationService.mjs';
 
 /**
  * Loci added in Equoria-26qjf.1. Legacy starter rows predate them, so a MISSING
