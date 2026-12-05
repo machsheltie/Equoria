@@ -6,15 +6,10 @@
  * round-trip count is bounded by the number of generations, not by the (2^n)
  * size of the pedigree.
  *
- * Origin: `collectAncestorIdsBFS` was introduced in lineageTree.mjs
- * (Equoria-a56gl / gakyp); inbreedingAnalysis.getLineage still used a
- * per-ancestor `findUnique` loop. Both now use this module, as do the
- * population/pair-search inbreeding analyses (Equoria-cmw85.4, cmw85.5) and the
- * foal lineage (cmw85.13). It lives in utils/ because breeding and horses
- * both consume it and neither may import the other's internals.
+ * Used by foalLineage.mjs to read both parents' ancestry at birth.
  */
 
-import prisma from '../../packages/database/prismaClient.mjs';
+import prisma from '../../../../packages/database/prismaClient.mjs';
 
 /**
  * BFS-collect all ancestor IDs reachable from `seedIds` within

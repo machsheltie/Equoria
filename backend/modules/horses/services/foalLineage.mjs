@@ -8,7 +8,7 @@
  */
 
 import logger from '../../../utils/logger.mjs';
-import { fetchPedigreeGraph, walkPedigreesInGraph } from '../../../utils/pedigreeWalker.mjs';
+import { fetchPedigreeGraph, walkPedigreesInGraph } from './pedigreeWalker.mjs';
 
 /**
  * Walk the sire/dam ancestry up to `generations` generations and return a
