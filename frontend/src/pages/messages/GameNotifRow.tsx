@@ -20,7 +20,7 @@ import { Surface } from '@/components/ui/Surface';
 import { GameBadge, type GameBadgeProps } from '@/components/ui/game';
 import type { GameNotification } from '@/lib/api-client';
 import { groomSpecialtyLabel } from '@/lib/groomSpecialtyLabels';
-import { formatDate } from '@/lib/formatDate';
+import { formatDate, toValidDate } from '@/lib/formatDate';
 import { relativeTime } from './constants';
 import { StarMark } from '@/pages/horse-detail/stud/StarMark';
 
@@ -110,20 +110,24 @@ const StatGainRow: React.FC<{ notif: GameNotification }> = ({ notif }) => {
 
 const FoalBornRow: React.FC<{ notif: GameNotification }> = ({ notif }) => {
   const p = notif.payload ?? {};
-  const damName = typeof p.damName === 'string' && p.damName.trim() ? p.damName : 'Your mare';
-  const sireName = typeof p.sireName === 'string' && p.sireName.trim() ? p.sireName : null;
-  const rawSex = typeof p.foalSex === 'string' ? p.foalSex.toLowerCase() : '';
+  const trimmedDam = typeof p.damName === 'string' ? p.damName.trim() : '';
+  const damName = trimmedDam || 'Your mare';
+  const trimmedSire = typeof p.sireName === 'string' ? p.sireName.trim() : '';
+  const sireName = trimmedSire || null;
+  const rawSex = typeof p.foalSex === 'string' ? p.foalSex.trim().toLowerCase() : '';
   const sexWord = rawSex === 'colt' || rawSex === 'filly' ? rawSex : 'foal';
   // Equoria-77wve (BF-06 2026-12-04): clicking links directly to /horses/:foalId
   // with canonical copy "[Mare Name] foaled a (colt/filly) ([Horse Number]) on [Date]".
   const foalId =
     typeof p.foalId === 'number' && Number.isInteger(p.foalId) && p.foalId > 0 ? p.foalId : null;
-  const dateLabel = formatDate(
-    typeof p.bornDate === 'string' && p.bornDate.trim() ? p.bornDate : notif.createdAt
-  );
+  const trimmedBornDate = typeof p.bornDate === 'string' ? p.bornDate.trim() : '';
+  const dateInput =
+    trimmedBornDate && toValidDate(trimmedBornDate) ? trimmedBornDate : notif.createdAt;
+  const dateLabel = formatDate(dateInput, undefined, '');
+  const dateSuffix = dateLabel ? ` on ${dateLabel}` : '';
   const canonicalLine = foalId
-    ? `${damName} foaled a ${sexWord} (${foalId}) on ${dateLabel}`
-    : `${damName} foaled a ${sexWord} on ${dateLabel}`;
+    ? `${damName} foaled a ${sexWord} (${foalId})${dateSuffix}`
+    : `${damName} foaled a ${sexWord}${dateSuffix}`;
 
   return (
     <GameNotifShell

@@ -2,12 +2,14 @@
  * What a birth writes about itself, inside the foaling transaction
  * (split from foalingService.mjs to keep it under the 600-line cap).
  *
- * - foalBornPayload: the foalBorn notification's payload (the notice links the
- *   foal's name to its horse page, Equoria-nzl9e).
+ * - foalBornPayload: the foalBorn notification's payload (canonical birth copy
+ *   + direct `/horses/:foalId` link, Equoria-77wve).
  * - linkBreedingRecordToFoalTx: the breeding record names its foal (Equoria-wnlf0).
  *
  * @module modules/horses/services/foalBirthRecords
  */
+
+import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 
 const utcCalendarDateFormat = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
@@ -16,13 +18,18 @@ const utcCalendarDateFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
-/** Normalize foal sex to canonical lowercase 'colt' or 'filly'. */
+/** Normalize foal sex to canonical lowercase 'colt', 'filly', or 'foal'. */
 function foalSexLabel(sex) {
-  const normalized = String(sex ?? '').toLowerCase();
+  const normalized = String(sex ?? '')
+    .trim()
+    .toLowerCase();
   if (normalized === 'colt' || normalized === 'stallion' || normalized === 'male') {
     return 'colt';
   }
-  return 'filly';
+  if (normalized === 'filly' || normalized === 'mare' || normalized === 'female') {
+    return 'filly';
+  }
+  return 'foal';
 }
 
 /**
@@ -32,15 +39,18 @@ function foalSexLabel(sex) {
  *   "[Mare Name] foaled a (colt/filly) ([Horse Number]) on [Date]"
  * Direct link: `/horses/${foal.id}`.
  */
-export function foalBornPayload(foal, dam, sire) {
+export function foalBornPayload(foal, dam, sire, now = new Date()) {
   const foalSex = foalSexLabel(foal?.sex);
-  const birthDate =
+  const parsedBirthDate =
     foal?.dateOfBirth instanceof Date
       ? foal.dateOfBirth
       : foal?.dateOfBirth
         ? new Date(foal.dateOfBirth)
-        : new Date();
-  const validBirthDate = Number.isNaN(birthDate.getTime()) ? new Date() : birthDate;
+        : null;
+  const validBirthDate =
+    parsedBirthDate && !Number.isNaN(parsedBirthDate.getTime())
+      ? parsedBirthDate
+      : gameCalendarDate(now);
   const bornDate = validBirthDate.toISOString().slice(0, 10);
   const formattedDate = utcCalendarDateFormat.format(validBirthDate);
   const link = `/horses/${foal.id}`;

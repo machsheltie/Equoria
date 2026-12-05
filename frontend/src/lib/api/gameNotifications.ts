@@ -17,7 +17,7 @@ export interface StatGainNotificationPayload {
 export interface FoalBornNotificationPayload {
   foalName: string;
   foalId: number;
-  foalSex?: 'colt' | 'filly' | string;
+  foalSex?: 'colt' | 'filly' | 'foal' | (string & {});
   damName: string;
   sireName: string;
   bornDate?: string;

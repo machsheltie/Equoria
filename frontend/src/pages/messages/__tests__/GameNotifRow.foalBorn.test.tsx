@@ -89,4 +89,61 @@ describe('GameNotifRow — foal born (Equoria-77wve / BF-06)', () => {
     expect(r).toHaveTextContent('Wren foaled a filly on Oct 8, 2026');
     expect(within(r).queryByRole('link')).not.toBeInTheDocument();
   });
+
+  it('formats legacy ISO createdAt in America/New_York across the UTC midnight boundary', () => {
+    // 2026-10-09T02:00:00Z is 2026-10-08 10:00 PM EDT
+    const r = row(
+      { foalName: 'Moonflower', foalId: 812, damName: 'Wren', sireName: 'Thunder' },
+      '2026-10-09T02:00:00.000Z'
+    );
+
+    const link = within(r).getByRole('link', {
+      name: 'Wren foaled a foal (812) on Oct 8, 2026',
+    });
+    expect(link).toHaveAttribute('href', '/horses/812');
+  });
+
+  it('trims padded bornDate, names, and sex without shifting the calendar date', () => {
+    const r = row({
+      foalName: 'unnamed',
+      foalId: 945,
+      foalSex: ' Colt ',
+      damName: '  Starlight  ',
+      sireName: '  Comet  ',
+      bornDate: ' 2026-10-08 ',
+    });
+
+    const link = within(r).getByRole('link', {
+      name: 'Starlight foaled a colt (945) on Oct 8, 2026',
+    });
+    expect(link).toHaveAttribute('href', '/horses/945');
+    expect(r).toHaveTextContent('By Comet.');
+  });
+
+  it('falls back to createdAt when bornDate is malformed, and omits date when both are invalid', () => {
+    const r = row(
+      {
+        foalName: 'Moonflower',
+        foalId: 812,
+        foalSex: 'filly',
+        damName: 'Wren',
+        bornDate: 'TBD',
+      },
+      '2026-10-09T02:00:00.000Z'
+    );
+    expect(
+      within(r).getByRole('link', { name: 'Wren foaled a filly (812) on Oct 8, 2026' })
+    ).toHaveAttribute('href', '/horses/812');
+    expect(r).not.toHaveTextContent('By ');
+  });
+
+  it('omits date clause and uses mare fallback when dates and names are missing or invalid', () => {
+    const r = row({ foalId: 501, foalSex: 'colt', damName: '   ', bornDate: 'invalid' }, '');
+    const link = within(r).getByRole('link', {
+      name: 'Your mare foaled a colt (501)',
+    });
+    expect(link).toHaveAttribute('href', '/horses/501');
+    expect(r).not.toHaveTextContent('Date unavailable');
+    expect(r).not.toHaveTextContent('By ');
+  });
 });
