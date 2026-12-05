@@ -7,7 +7,7 @@
 
 import { apiClient } from '../http/apiClient.js';
 import type { HorseListItemDto } from './horseList.js';
-import type { HorseSummary, HorseTrainingAnalytics, HorseXP } from './types.js';
+import type { HorseSummary, HorseXP } from './types.js';
 
 /**
  * 31E-4 — coat-color genetics & color response types (Equoria-lsdb).
@@ -134,8 +134,6 @@ export const horsesApi = {
   },
   get: (horseId: number) =>
     apiClient.get<HorseSummary>(`/api/v1/horses/${horseId}?t=${Date.now()}`),
-  getTrainingHistory: (horseId: number) =>
-    apiClient.get<HorseTrainingAnalytics>(`/api/v1/horses/${horseId}/training-history`),
   getOffspring: (horseId: number) =>
     apiClient.get<HorseOffspring[]>(`/api/v1/horses/${horseId}/offspring`),
   getBreedingData: (horseId: number) =>

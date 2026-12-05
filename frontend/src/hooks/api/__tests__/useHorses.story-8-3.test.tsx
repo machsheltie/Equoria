@@ -5,7 +5,6 @@
  * - useHorses: returns HorseSummary[] from GET /api/horses
  * - useHorse: returns single HorseSummary from GET /api/horses/:id
  * - useHorse(999): surfaces 404 error
- * - useHorseTrainingHistory: returns training history array from GET /api/horses/:id/training-history
  * - horseQueryKeys: correct query key structure
  */
 
@@ -13,7 +12,7 @@ import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useHorses, useHorse, useHorseTrainingHistory, horseQueryKeys } from '../useHorses';
+import { useHorses, useHorse, horseQueryKeys } from '../useHorses';
 
 // ─── Test wrapper ─────────────────────────────────────────────────────────────
 
@@ -123,30 +122,6 @@ describe('useHorse 404 error', () => {
   });
 });
 
-// ─── useHorseTrainingHistory ──────────────────────────────────────────────────
-
-describe('useHorseTrainingHistory', () => {
-  it('returns training history array for a horse', async () => {
-    const { result } = renderHook(() => useHorseTrainingHistory(1), { wrapper: createWrapper() });
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(Array.isArray(result.current.data)).toBe(true);
-  });
-
-  it('returns training entries with discipline field', async () => {
-    const { result } = renderHook(() => useHorseTrainingHistory(1), { wrapper: createWrapper() });
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    const entries = result.current.data;
-    expect(entries?.[0]?.discipline).toBeDefined();
-  });
-
-  it('is disabled when horseId is 0 (falsy)', () => {
-    const { result } = renderHook(() => useHorseTrainingHistory(0), {
-      wrapper: createWrapper(),
-    });
-    expect(result.current.fetchStatus).toBe('idle');
-  });
-});
-
 // ─── horseQueryKeys ────────────────────────────────────────────────────────────
 
 describe('horseQueryKeys', () => {
@@ -156,9 +131,5 @@ describe('horseQueryKeys', () => {
 
   it('detail key includes horseId', () => {
     expect(horseQueryKeys.detail(42)).toEqual(['horses', 42]);
-  });
-
-  it('trainingHistory key includes horseId and segment', () => {
-    expect(horseQueryKeys.trainingHistory(42)).toEqual(['horses', 42, 'training-history']);
   });
 });

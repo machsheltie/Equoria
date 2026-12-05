@@ -32,7 +32,7 @@ import EligibilityIndicator from './EligibilityIndicator';
 import EligibilityFilter from './EligibilityFilter';
 import type { EligibilityFilterType } from './EligibilityFilter';
 import TrainingSessionModal from './TrainingSessionModal';
-import TrainingHistoryPanel from './TrainingHistoryPanel';
+import DisciplineStatusPanel from './DisciplineStatusPanel';
 
 /**
  * Props for TrainingDashboard component
@@ -409,8 +409,8 @@ const TrainingDashboard = ({ userId: userIdProp }: TrainingDashboardProps): JSX.
       {/* Horse Display - Grouped or Filtered */}
       {selectedFilter === 'all' ? renderGroupedSections() : renderFilteredList()}
 
-      {/* Training History Panel */}
-      <TrainingHistoryPanel horseId={selectedHorse?.id} />
+      {/* Live Discipline Status Panel (Equoria-0fzdj.3) */}
+      <DisciplineStatusPanel horseId={selectedHorse?.id} />
 
       {/* Training Session Modal */}
       {selectedHorse && (

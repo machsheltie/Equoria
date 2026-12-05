@@ -1,18 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  ApiError,
-  HorseListItemDto,
-  HorseSummary,
-  HorseTrainingHistoryEntry,
-  HorseTrainingAnalytics,
-  horsesApi,
-} from '@/lib/api-client';
+import { ApiError, HorseListItemDto, HorseSummary, horsesApi } from '@/lib/api-client';
 import type { HorseDisciplineScore, HorseOffspring } from '@/lib/api/horses';
 
 const horseKeys = {
   all: ['horses'] as const,
   detail: (horseId: number) => ['horses', horseId] as const,
-  trainingHistory: (horseId: number) => ['horses', horseId, 'training-history'] as const,
   offspring: (horseId: number) => ['horses', horseId, 'offspring'] as const,
   disciplineScores: (horseId: number) => ['horses', horseId, 'discipline-scores'] as const,
 };
@@ -48,15 +40,6 @@ export const useHorse = (horseId: number) =>
     queryFn: () => horsesApi.get(horseId),
     enabled: Boolean(horseId),
     staleTime: 60 * 1000,
-  });
-
-export const useHorseTrainingHistory = (horseId: number) =>
-  useQuery<HorseTrainingAnalytics, ApiError, HorseTrainingHistoryEntry[]>({
-    queryKey: horseKeys.trainingHistory(horseId),
-    queryFn: () => horsesApi.getTrainingHistory(horseId),
-    enabled: Boolean(horseId),
-    staleTime: 30 * 1000,
-    select: (data) => data.trainingHistory, // Extract the array from the analytics object
   });
 
 /**

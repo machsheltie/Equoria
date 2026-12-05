@@ -74,33 +74,22 @@ test.describe('Horse Detail — Progression Tab (Equoria-prfgh)', () => {
     await expect(page.getByRole('heading', { name: /Age-Up Counter/i })).toHaveCount(0);
   });
 
-  test('training dashboard exposes discipline status surface (TrainingHistoryPanel)', async ({
+  test('training dashboard exposes discipline status surface (DisciplineStatusPanel)', async ({
     page,
   }) => {
-    // TrainingHistoryPanel renders inside TrainingDashboard on /training. Its
-    // unit test was deleted along with the ProgressionTab test; this spec
-    // confirms the real surface is reachable with real backend data.
+    // DisciplineStatusPanel renders inside TrainingDashboard on /training
+    // (Equoria-0fzdj.3 retired the player-facing Training History section).
     const creds = readTestCredentials();
     const horseId = creds.testHorseId;
     expect(horseId, 'global-setup must seed testHorseId').toBeTruthy();
-    // Equoria-c2erw: this used to open a bare /training and assume the
-    // dashboard auto-selected the first owned horse. It does not — and never
-    // renders Discipline Status until a horse IS selected; with none chosen,
-    // TrainingHistoryPanel.tsx:24-29 renders its authored prompt, "Select a
-    // horse above to view discipline status and training history." The one
-    // shipped way to land on /training with a horse already selected is the
-    // ?horse=<id> deep link (TrainingDashboard.tsx:192-204, Equoria-ocn9), so
-    // the spec now uses that real production path with the seeded horse
-    // instead of a selection the page never performed. No mock, no bypass; the
-    // assertion below is unchanged.
     await page.goto(`/training?horse=${horseId}`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-testid="training-page"]')).toBeVisible({ timeout: 20000 });
 
-    // The "Discipline Status" heading is the panel's primary tell. It renders
-    // unconditionally once a horse is selected. The heading text is hardcoded
-    // in TrainingHistoryPanel.tsx and so is a stable real-DB assertion.
+    // The "Discipline Status" heading renders unconditionally once a horse is
+    // selected via ?horse=<id>; "Training History" must not appear.
     await expect(page.getByRole('heading', { name: /Discipline Status/i }).first()).toBeVisible({
       timeout: 15000,
     });
+    await expect(page.getByRole('heading', { name: /Training History/i })).toHaveCount(0);
   });
 });

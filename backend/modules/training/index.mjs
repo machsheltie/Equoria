@@ -9,7 +9,6 @@
  * boundaries"); add a name here when a consumer genuinely needs it, never `export *`.
  */
 
-export { trainingAnalyticsService } from './services/trainingAnalyticsService.mjs';
 export {
   activeTrainingCooldownEnd,
   getAnyRecentTraining,

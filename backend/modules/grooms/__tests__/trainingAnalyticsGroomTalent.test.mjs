@@ -1,14 +1,12 @@
 /**
- * trainingAnalyticsService + groomTalentService unit tests
- * (Equoria-rr7 coverage sprint).
+ * groomTalentService unit tests
+ * (Equoria-rr7 coverage sprint; trainingAnalyticsService retired in Equoria-0fzdj.3).
  *
- * Shared DB fixture: user + Filly foal + groom.
- * Horse has no training history; groom has no talent selections.
+ * Shared DB fixture: user + groom with no talent selections.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
-import { trainingAnalyticsService } from '../../training/index.mjs';
 import {
   getTalentTreeDefinitions,
   getGroomTalentSelections,
@@ -17,28 +15,22 @@ import {
   selectTalent,
 } from '../services/groomTalentService.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
-// Equoria-odjt: spread a CI-proven valid colorGenotype+phenotype so fixture
-// horses can never leak as NULL-phenotype rows.
-import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 // Equoria-w5n8c: serialise arrange-step create burst (jpmza sibling).
 import { createSequentially } from '../../../tests/helpers/createSequentially.mjs';
 // Equoria-1ohys: fail-loud scoped cleanup — a cleanup delete that fails must
 // turn the suite red so the leaked fixture is fixed at the source, not hidden
 // behind a silent no-op catch arm (which leaks rows into the canonical DB).
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
-import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
 let user;
-let horse;
 let groom;
 // Module-level fail-loud cleanup for the shared top-level fixtures.
 const sharedCleanup = createCleanupTracker();
 
 beforeAll(async () => {
-  // Register scoped, FK-ordered cleanup: groom + horse (Restrict on
-  // Groom.userId/Horse.userId) before the owning user. All id-scoped.
+  // Register scoped, FK-ordered cleanup: groom (Restrict on Groom.userId)
+  // before the owning user. All id-scoped.
   sharedCleanup.add(() => prisma.groom.delete({ where: { id: groom.id } }), 'shared groom');
-  sharedCleanup.add(() => prisma.horse.delete({ where: { id: horse.id } }), 'shared horse');
   sharedCleanup.add(() => prisma.user.delete({ where: { id: user.id } }), 'shared user');
 
   user = await prisma.user.create({
@@ -53,17 +45,6 @@ beforeAll(async () => {
     },
   });
 
-  horse = await prisma.horse.create({
-    data: await testHorseData(prisma, {
-      ...fixtureColor(),
-      name: `TestFixture-TrainTalentHorse-${Date.now()}`,
-      sex: 'Filly',
-      dateOfBirth: new Date(),
-      age: 0,
-      userId: user.id,
-    }),
-  });
-
   groom = await prisma.groom.create({
     data: {
       name: `TestFixture-TrainTalentGroom-${Date.now()}`,
@@ -75,86 +56,6 @@ beforeAll(async () => {
 }, 30000);
 
 afterAll(() => sharedCleanup.run(), 30000);
-
-// ── trainingAnalyticsService ──────────────────────────────────────────────────
-
-describe('trainingAnalyticsService.getTrainingHistory', () => {
-  it('throws for non-existent horse', async () => {
-    await expect(trainingAnalyticsService.getTrainingHistory(999999999)).rejects.toThrow();
-  });
-
-  it('returns empty history for horse with no training sessions', async () => {
-    const result = await trainingAnalyticsService.getTrainingHistory(horse.id);
-    expect(Array.isArray(result.trainingHistory)).toBe(true);
-    expect(result.trainingHistory).toHaveLength(0);
-    expect(typeof result.disciplineBalance).toBe('object');
-    expect(typeof result.trainingFrequency).toBe('object');
-    expect(result.trainingFrequency.totalSessions).toBe(0);
-  });
-
-  it('returns non-empty analytics when horse has training sessions (lines 51-54, Equoria-rr7)', async () => {
-    // Insert a training log so getTrainingHistory takes the non-empty path (lines 51-54)
-    const log = await prisma.trainingLog.create({
-      data: { horseId: horse.id, discipline: 'Dressage', trainedAt: new Date() },
-    });
-
-    try {
-      const result = await trainingAnalyticsService.getTrainingHistory(horse.id);
-      expect(result.trainingHistory.length).toBeGreaterThan(0);
-      expect(typeof result.disciplineBalance).toBe('object');
-      expect(result.disciplineBalance.Dressage).toBeDefined();
-      expect(typeof result.trainingFrequency.totalSessions).toBe('number');
-      expect(result.trainingFrequency.totalSessions).toBeGreaterThan(0);
-    } finally {
-      // Equoria-1ohys: fail-loud — id-scoped delete of the log this test created;
-      // a failure here must surface (no silent no-op catch arm) so the row can't
-      // leak into the canonical DB. The finally still runs on assertion failure;
-      // Jest reports the test-body failure first, then this cleanup error.
-      await prisma.trainingLog.delete({ where: { id: log.id } });
-    }
-  });
-});
-
-describe('trainingAnalyticsService.calculateTrainingFrequency', () => {
-  it('returns zero totals for empty history', () => {
-    const result = trainingAnalyticsService.calculateTrainingFrequency([]);
-    expect(result.totalSessions).toBe(0);
-    expect(typeof result.sessionsPerDiscipline).toBe('object');
-    expect(Array.isArray(result.recentActivity)).toBe(true);
-  });
-
-  it('counts sessions and disciplines correctly', () => {
-    const mockHistory = [
-      { discipline: 'Dressage', trainedAt: new Date() },
-      { discipline: 'Dressage', trainedAt: new Date() },
-      { discipline: 'Jumping', trainedAt: new Date() },
-    ];
-    const result = trainingAnalyticsService.calculateTrainingFrequency(mockHistory);
-    expect(result.totalSessions).toBe(3);
-    expect(result.sessionsPerDiscipline.Dressage).toBe(2);
-    expect(result.sessionsPerDiscipline.Jumping).toBe(1);
-  });
-});
-
-describe('trainingAnalyticsService.calculateDisciplineBalance', () => {
-  it('returns empty object for empty history', () => {
-    const result = trainingAnalyticsService.calculateDisciplineBalance([]);
-    expect(typeof result).toBe('object');
-  });
-
-  it('calculates balance for multi-discipline history', () => {
-    const mockHistory = [
-      { discipline: 'Dressage', trainedAt: new Date() },
-      { discipline: 'Jumping', trainedAt: new Date() },
-    ];
-    const result = trainingAnalyticsService.calculateDisciplineBalance(mockHistory);
-    expect(typeof result).toBe('object');
-    expect(result.Dressage).toBeDefined();
-    expect(result.Jumping).toBeDefined();
-    expect(typeof result.Dressage.sessionCount).toBe('number');
-    expect(typeof result.Dressage.percentage).toBe('number');
-  });
-});
 
 // ── groomTalentService ────────────────────────────────────────────────────────
 
@@ -209,43 +110,6 @@ describe('applyTalentEffects', () => {
     expect(result.bondingChange).toBe(5);
     expect(Array.isArray(result.talentBonuses)).toBe(true);
     expect(result.talentBonuses).toHaveLength(0);
-  });
-});
-
-// ── trainingAnalyticsService — date update branches (Equoria-jkht) ─────────────
-// calculateDisciplineBalance: the !lastTrainingDate null-check is hit on first
-// occurrence; the sessionDate > lastTrainingDate branch is hit when a LATER date
-// follows; sessionDate < firstTrainingDate is hit when an EARLIER date follows.
-
-describe('trainingAnalyticsService.calculateDisciplineBalance — date update branches (Equoria-jkht)', () => {
-  it('updates lastTrainingDate for newer session and firstTrainingDate for older session', () => {
-    const d1 = new Date(Date.now() + 1000); // middle
-    const d2 = new Date(Date.now() - 1000); // oldest → firstTrainingDate update
-    const d3 = new Date(Date.now() + 2000); // newest → lastTrainingDate update
-
-    const history = [
-      { discipline: 'Dressage', trainedAt: d1 },
-      { discipline: 'Dressage', trainedAt: d2 }, // d2 < d1 → firstTrainingDate := d2
-      { discipline: 'Dressage', trainedAt: d3 }, // d3 > d1 → lastTrainingDate := d3
-    ];
-    const result = trainingAnalyticsService.calculateDisciplineBalance(history);
-    expect(result.Dressage.lastTrainingDate.getTime()).toBe(d3.getTime());
-    expect(result.Dressage.firstTrainingDate.getTime()).toBe(d2.getTime());
-  });
-});
-
-// ── trainingAnalyticsService — recentActivity filter branch (Equoria-jkht) ─────
-
-describe('trainingAnalyticsService.calculateTrainingFrequency — old session excluded (Equoria-jkht)', () => {
-  it('excludes sessions older than 30 days from recentActivity (filter false branch)', () => {
-    const oldDate = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
-    const history = [
-      { discipline: 'Dressage', trainedAt: new Date() },
-      { discipline: 'Dressage', trainedAt: oldDate },
-    ];
-    const result = trainingAnalyticsService.calculateTrainingFrequency(history);
-    expect(result.recentActivity).toHaveLength(1);
-    expect(result.totalSessions).toBe(2);
   });
 });
 

@@ -60,10 +60,7 @@ function stubScores() {
     http.get('*/api/v1/horses/:horseId/discipline-scores', () => {
       calls += 1;
       return HttpResponse.json({ success: true, data: { disciplines } });
-    }),
-    http.get('*/api/v1/horses/:horseId/training-history', () =>
-      HttpResponse.json({ success: true, data: { trainingHistory: [] } })
-    )
+    })
   );
   return () => calls;
 }
@@ -155,9 +152,6 @@ describe('Progression: Discipline Scores (Equoria-a0fim)', () => {
         fail
           ? HttpResponse.json({ success: false }, { status: 500 })
           : HttpResponse.json({ success: true, data: { disciplines } })
-      ),
-      http.get('*/api/v1/horses/:horseId/training-history', () =>
-        HttpResponse.json({ success: true, data: { trainingHistory: [] } })
       )
     );
     const user = userEvent.setup();

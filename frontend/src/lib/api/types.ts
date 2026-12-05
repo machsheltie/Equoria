@@ -315,24 +315,6 @@ export interface HorseSummary {
   hasChampionship?: boolean;
 }
 
-export interface HorseTrainingHistoryEntry {
-  id?: number;
-  discipline?: string;
-  trainedAt?: string;
-  /**
-   * The trained discipline's score just before / just after the session
-   * (Equoria-ky2ob). Null on sessions logged before they were recorded.
-   */
-  scoreBefore?: number | null;
-  scoreAfter?: number | null;
-}
-
-export interface HorseTrainingAnalytics {
-  trainingHistory: HorseTrainingHistoryEntry[];
-  disciplineBalance: Record<string, unknown>;
-  trainingFrequency: Record<string, unknown>;
-}
-
 /** GET /api/v1/horses/:id/xp — one shape, defined in ./xp (Equoria-576c0 B13). */
 export type { HorseLevelInfo as HorseXP } from './xp';
 

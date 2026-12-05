@@ -40,7 +40,6 @@
  * ── Horses ───────────────────────────────────────────────────────────────
  * GET    /api/v1/horses                             list all user horses
  * GET    /api/v1/horses/:id                         horse detail
- * GET    /api/v1/horses/:id/training-history        training log
  * GET    /api/v1/horses/:id/forecast                genetic potential forecast
  * GET    /api/v1/horses/:id/breeding-data           breeding stats
  * GET    /api/v1/horses/:id/competition-history     show results history

@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw';
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 /**
- * Horse list / detail / training-history handlers.
+ * Horse list / detail handlers.
  * Registered after auth, before breeding. First-match-wins order preserved.
  */
 export const horseHandlers = [
@@ -111,20 +111,4 @@ export const horseHandlers = [
     }
     return undefined;
   }),
-  // (Equoria-0fw18) Deleted dead unversioned /api/horses/:id/training-history —
-  // v1 mirror below serves horsesApi.getTrainingHistory.
-  // v1 training-history (horsesApi.getTrainingHistory → GET /api/v1/horses/:id/training-history)
-  http.get(`${base}/api/v1/horses/:id/training-history`, () =>
-    HttpResponse.json({
-      success: true,
-      data: {
-        trainingHistory: [
-          { id: 101, discipline: 'dressage', score: 40, trainedAt: '2025-12-01T00:00:00Z' },
-          { id: 102, discipline: 'racing', score: 55, trainedAt: '2025-12-02T00:00:00Z' },
-        ],
-        disciplineBalance: {},
-        trainingFrequency: {},
-      },
-    })
-  ),
 ];

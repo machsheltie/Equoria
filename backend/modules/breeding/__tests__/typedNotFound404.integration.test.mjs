@@ -158,7 +158,7 @@ describe('INTEGRATION: type-based 404 vs 500-unexpected — Equoria-4xwyi routes
       expect(res.body).toMatchObject({ success: false });
     });
 
-    it('GET /horses/:id/training-history → 404 (ownership gate; horseHistoryRoutes)', async () => {
+    it('GET /horses/:id/training-history → 404 (route retired in Equoria-0fzdj.3)', async () => {
       const res = await request(app)
         .get(`/api/v1/horses/${missingId}/training-history`)
         .set('Origin', ORIGIN)

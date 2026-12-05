@@ -19,7 +19,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { server } from '@/test/msw/server';
 import { MemoryRouter } from 'react-router';
 import GroomHorseAction from '@/pages/horse-detail/GroomHorseAction';
-import TrainingHistoryPanel from '@/components/training/TrainingHistoryPanel';
+import DisciplineStatusPanel from '@/components/training/DisciplineStatusPanel';
 import GeneticsTab from '@/pages/horse-detail/GeneticsTab';
 import type { Horse } from '@/pages/horse-detail/HorseDetailPageTypes';
 import { userMessageFor } from '@/lib/http/userMessage';
@@ -88,12 +88,11 @@ describe('server error text is mapped, never echoed (Equoria-0vm61)', () => {
     expect(screen.queryByText(/connection reset by 10\.0\.0\.7/)).not.toBeInTheDocument();
   });
 
-  it('TrainingHistoryPanel shows the mapped copy for both failed reads', async () => {
+  it('DisciplineStatusPanel shows the mapped copy for a failed status read', async () => {
     failEverythingWithSentinel();
-    renderWithQuery(<TrainingHistoryPanel horseId={5} />);
+    renderWithQuery(<DisciplineStatusPanel horseId={5} />);
 
-    const copies = await screen.findAllByText(serverFaultCopy);
-    expect(copies).toHaveLength(2);
+    expect(await screen.findByText(serverFaultCopy)).toBeInTheDocument();
     expect(screen.queryByText(/connection reset by 10\.0\.0\.7/)).not.toBeInTheDocument();
   });
 

@@ -8,15 +8,17 @@
  * inside the same transaction as the score increment, so the pair always
  * matches the score the horse actually holds afterwards.
  *
- * Real DB, real trainHorse, real training-history service; no mocks.
+ * Real DB, real trainHorse, real Express app; no mocks.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
+import request from 'supertest';
+import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
+import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { trainHorse } from '../controllers/trainingController.mjs';
-import { trainingAnalyticsService } from '../services/trainingAnalyticsService.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { assignTestTrainer, cleanupTestTrainers } from '../../../tests/helpers/assignTrainer.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
@@ -107,18 +109,23 @@ describe('TrainingLog records the discipline score before and after the session 
     expect(log).toMatchObject({ scoreBefore: 0, scoreAfter: result.disciplineScoreIncrease });
   });
 
-  it('the training-history read returns the recorded pair', async () => {
-    const horse = await createHorse('history', { disciplineScores: { Racing: 40 } });
+  it('GET /api/v1/horses/:id/training-history is retired (404) while TrainingLog still persists', async () => {
+    const horse = await createHorse('retired-history', { disciplineScores: { Racing: 40 } });
     const result = await trainHorse(horse.id, 'Racing');
     expect(result.success).toBe(true);
 
-    const history = await trainingAnalyticsService.getTrainingHistory(horse.id);
-
-    expect(history.trainingHistory).toHaveLength(1);
-    expect(history.trainingHistory[0]).toMatchObject({
+    const log = await prisma.trainingLog.findFirst({ where: { horseId: horse.id } });
+    expect(log).toMatchObject({
       discipline: 'Racing',
       scoreBefore: 40,
       scoreAfter: 40 + result.disciplineScoreIncrease,
     });
+
+    const token = generateTestToken({ id: testUser.id, email: testUser.email, role: 'user' });
+    const res = await request(app)
+      .get(`/api/v1/horses/${horse.id}/training-history`)
+      .set('Origin', 'http://localhost:3000')
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(404);
   });
 });

@@ -16,9 +16,10 @@
  * asserts that.
  *
  *   GET /:id/overview             — Horses + Training + Competition composition
- *   GET /:id/training-history     — Training: analytics for a horse
  *   GET /:id/breeding-data        — Breeding: breeding data + trait predictions
  *
+ * Equoria-0fzdj.3 (owner ruling 2026-12-03 Phase 3e #2): GET /:id/training-history
+ * and trainingAnalyticsService.mjs were retired; internal TrainingLog writes stay intact.
  * Equoria-a7f1p: GET /:id/trait-card went with the trait reports (owner ruling
  * 2026-10-28, q152). GET /:id/history went with the duplicate lookups (owner
  * ruling 2026-10-28, q151): the Show Results tab reads
@@ -27,7 +28,6 @@
  * same getTrainableHorses query.
  */
 import express from 'express';
-import { param, validationResult } from 'express-validator';
 import { authenticateToken } from '../../middleware/auth.mjs';
 import { requireOwnership } from '../../middleware/ownership.mjs';
 import { queryRateLimiter } from '../../middleware/rateLimiting.mjs';
@@ -35,10 +35,8 @@ import { queryRateLimiter } from '../../middleware/rateLimiting.mjs';
 // not domain capabilities, so the horses barrel does not export them; the
 // application layer imports the route-local validators file directly.
 import { validateHorseId } from '../../modules/horses/routes/_validators.mjs';
-import { trainingAnalyticsService } from '../../modules/training/index.mjs';
 import { generateBreedingData } from '../../modules/breeding/index.mjs';
 import AppError from '../../errors/AppError.mjs';
-import logger from '../../utils/logger.mjs';
 import { getHorseOverview } from './horseOverviewQuery.mjs';
 
 const router = express.Router();
@@ -63,62 +61,6 @@ router.get(
       res.status(500).json({
         success: false,
         message: 'Internal server error',
-        error: process.env.NODE_ENV === 'development' ? error.message : 'Something went wrong',
-      });
-    }
-  },
-);
-
-/**
- * GET /horses/:id/training-history
- *
- * Returns training history and discipline analytics for a specific horse.
- * Delegates to trainingAnalyticsService.getTrainingHistory() which queries
- * TrainingLog records for the horse.
- *
- * Wired in Equoria-kbr0: the service existed but had no HTTP route.
- *
- * Security: validates horse ownership before returning training data.
- */
-router.get(
-  '/:id/training-history',
-  authenticateToken, // base pass-through of horseXpRoutes.mjs:48 (see header)
-  queryRateLimiter,
-  authenticateToken,
-  [
-    param('id').isInt({ min: 1 }).withMessage('Horse ID must be a positive integer'),
-    (req, res, next) => {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res
-          .status(400)
-          .json({ success: false, message: 'Validation failed', errors: errors.array() });
-      }
-      return next();
-    },
-  ],
-  requireOwnership('horse'),
-  async (req, res) => {
-    try {
-      const horseId = parseInt(req.params.id, 10);
-      const data = await trainingAnalyticsService.getTrainingHistory(horseId);
-      return res.json({
-        success: true,
-        message: 'Training history retrieved successfully',
-        data,
-      });
-    } catch (error) {
-      // Equoria-4xwyi: TYPE-based 404 detection. getTrainingHistory throws a typed
-      // AppError(404) for a missing horse. Fail-closed: any other error surfaces as
-      // 500 rather than being string-matched into a misleading 404 (the
-      // Equoria-93lhj antipattern).
-      if (AppError.isAppError(error) && error.statusCode === 404) {
-        return res.status(404).json({ success: false, message: error.message });
-      }
-      logger.error(`[horseHistoryRoutes GET /:id/training-history] Error: ${error.message}`);
-      return res.status(500).json({
-        success: false,
-        message: 'Failed to retrieve training history',
         error: process.env.NODE_ENV === 'development' ? error.message : 'Something went wrong',
       });
     }
