@@ -1912,25 +1912,7 @@ paths:
         '200': { description: 'Foaling process triggered' }
         '403': { description: 'Forbidden' }
 
-  # ── Admin telemetry and compatibility (admin-gated) ──────────────────────────
-  /optimization/metrics:
-    get:
-      tags: [Admin]
-      summary: '[EXPERIMENTAL] Get API optimization metrics'
-      description: 'Non-SLO endpoint. Response shape subject to change without notice.'
-      security: [{ bearerAuth: [] }]
-      responses:
-        '200': { description: 'Optimization metrics' }
-
-  /memory/status:
-    get:
-      tags: [Admin]
-      summary: '[EXPERIMENTAL] Get memory management status'
-      description: 'Non-SLO endpoint. Response shape subject to change without notice.'
-      security: [{ bearerAuth: [] }]
-      responses:
-        '200': { description: 'Memory status' }
-
+  # ── Admin compatibility (admin-gated; /optimization & /memory retired in Equoria-tt62f.2) ──
   /compatibility:
     post:
       tags: [Admin]

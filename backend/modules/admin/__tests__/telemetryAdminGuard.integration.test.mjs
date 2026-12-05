@@ -23,10 +23,8 @@ import { checkedInDeviceCookie } from '../../../tests/helpers/staffDeviceFixture
 
 const ORIGIN = 'http://localhost:3000';
 
-// Representative READ telemetry routes from the AC (status/resources/health/
-// metrics + optimization metrics/performance). The fix is a mount-level gate,
-// so any of these proves coverage of the whole mount; we assert several to
-// prove the gate is on the MOUNT (not just one handler).
+// Representative former READ telemetry routes now retired and unmounted from
+// backend/app/routers.mjs (Equoria-tt62f.2).
 const memoryReadRoutes = [
   '/api/v1/memory/status',
   '/api/v1/memory/metrics',
@@ -71,7 +69,7 @@ describe('INTEGRATION: telemetry admin guard — read endpoints (Equoria-rvmse)'
     await cleanupTestData();
   }, 120000);
 
-  describe('unauthenticated → 401 (sentinel: the mount still requires auth)', () => {
+  describe('unauthenticated → 401 (authRouter still requires auth before route resolution)', () => {
     it.each(allReadRoutes)('GET %s returns 401 without a token', async route => {
       const res = await request(app).get(route).set('Origin', ORIGIN);
       expect(res.status).toBe(401);

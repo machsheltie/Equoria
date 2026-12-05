@@ -19,16 +19,10 @@ import { createTestUser, cleanupTestData } from '../../../tests/helpers/testAuth
 
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { checkedInDeviceCookie } from '../../../tests/helpers/staffDeviceFixture.mjs';
-describe('INTEGRATION: memory-management admin guard (21S-8)', () => {
-  // Equoria-vivsi: per-user CSRF binding. On authRouter the chain is
-  // authenticateToken → csrfProtection → (route-level) requireRole('admin')
-  // (routers.mjs:93,95; memoryManagementRoutes.mjs:196-199,263-266). CSRF
-  // therefore validates BEFORE the admin guard runs, so a salt-bound token
-  // would 403 on CSRF for ANY authenticated caller — masking the real
-  // role-403 (non-admin) and breaking the admin 200/400 path entirely. We
-  // mint a CSRF token bound to each user (forward their accessToken on the
-  // GET so getCsrfToken's tryPopulateUserFromAccessCookie resolves req.user.id
-  // — csrf.mjs:95-108) so the role guard is what the test actually exercises.
+describe('INTEGRATION: retired memory-management APM routes stay closed (Equoria-tt62f.2)', () => {
+  // Per-user CSRF tokens are still minted so authRouter's csrfProtection
+  // passes and the assertions genuinely prove the retired routes return 404
+  // rather than failing early on CSRF.
   let regularToken;
   let adminToken;
   let regularCsrf;
