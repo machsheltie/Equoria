@@ -14,7 +14,6 @@
  *   POST /api/admin/horses/age           — manually trigger horse aging for all horses (Owner only, q341)
  *   POST /api/admin/horses/:id/set-age   — set a specific horse's game age (Owner only, q341)
  *   POST /api/admin/foaling/trigger      — deliver overdue foals now (real time; no fast-forward)
- *   (the API-doc handlers live in adminDocsController.mjs)
  */
 
 import cronJobService from '../../../services/cronJobs.mjs';

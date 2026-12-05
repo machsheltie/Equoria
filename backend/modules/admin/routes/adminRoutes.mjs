@@ -24,11 +24,6 @@ import {
   triggerFoaling,
   backfillPruneNotifications,
 } from '../controllers/adminController.mjs';
-import {
-  generateApiDocumentation,
-  registerApiEndpoint,
-  registerApiSchema,
-} from '../controllers/adminDocsController.mjs';
 
 const router = express.Router();
 
@@ -66,15 +61,8 @@ router.post('/foaling/trigger', triggerFoaling);
 // ADR-007 one-time backfill: prune every user's notifications down to the cap.
 router.post('/notifications/backfill-prune', backfillPruneNotifications);
 
-// ── API-doc management (Equoria-7osu4) ───────────────────────────────────────────
-// Privileged OpenAPI-spec mutations. Relocated here from the PUBLIC /docs router
-// (modules/docs/routes/documentationRoutes.mjs) where they carried only a
-// per-route authenticateToken (no admin role, no CSRF), letting any
-// authenticated non-admin register endpoints/schemas and force a swagger.yaml
-// disk write via /generate. Inherits authenticateToken + requireRole('admin')
-// + csrfProtection from adminRouter.
-router.post('/docs/generate', generateApiDocumentation);
-router.post('/docs/endpoints', registerApiEndpoint);
-router.post('/docs/schemas', registerApiSchema);
+// Equoria-tt62f.3 (Phase 3j Q-3J #1): runtime /docs/{generate,endpoints,schemas}
+// mutation handlers were retired. Served /api-docs/swagger.json and
+// docCoverageSnapshotJob (apiDocumentationService) stay intact.
 
 export default router;

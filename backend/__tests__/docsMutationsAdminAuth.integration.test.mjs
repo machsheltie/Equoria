@@ -1,45 +1,28 @@
 /**
- * 🔒 API-documentation mutations — public-write removal + admin gating
- *     (Equoria-7osu4, OWASP A01 Broken Access Control)
+ * 🔒 API-documentation mutations — public-write removal + runtime admin
+ *     mutation retirement (Equoria-7osu4, Equoria-tt62f.3)
  *
- * The defect: `documentationRoutes` is mounted on the PUBLIC (unauthenticated)
- * router at `/docs` and `/api/docs` (backend/app/routers.mjs), and it exposed
- * three state-changing endpoints — `POST /generate`, `POST /endpoints`, and
- * `POST /schemas` — carrying only a per-route `authenticateToken`. There was NO
- * admin-role gating and NO CSRF. That let any authenticated NON-admin caller
- * register arbitrary endpoints/schemas and, via `generateDocumentation()`,
- * force a write to the curated `swagger.yaml` on disk.
+ * Equoria-7osu4 removed the public POST mutations from `/api/docs/*`.
+ * Equoria-tt62f.3 (Phase 3j Q-3J #1) retired the runtime admin mutation
+ * handlers (`POST /api/v1/admin/docs/{generate,endpoints,schemas}`) as well:
+ *   - Public `POST /api/docs/{generate,endpoints,schemas}` → 404.
+ *   - Anonymous / non-admin `POST /api/v1/admin/docs/*` → rejected at the
+ *     adminRouter auth/role gate (401/403).
+ *   - Checked-in admin `POST /api/v1/admin/docs/{generate,endpoints,schemas}`
+ *     → 404 (handlers retired; no runtime disk writes to swagger.yaml).
+ *   - Served `GET /api-docs/swagger.json` and read endpoints
+ *     (`GET /api/docs/health`, `GET /api/docs/analytics`) stay intact.
  *
- * The fix (mirrors the Equoria-bs6fc `/api/v1/admin/docs/refresh` fix):
- *   1. REMOVE the public POST mutations from the /docs router. A public POST to
- *      either mount now 404s (no handler).
- *   2. Relocate the privileged mutations behind the adminRouter:
- *        POST /api/v1/admin/docs/generate
- *        POST /api/v1/admin/docs/endpoints
- *        POST /api/v1/admin/docs/schemas
- *      each inheriting authenticateToken + requireRole('admin') + csrfProtection.
- *   3. Keep the public GET read endpoints (auth-gated reads) working.
- *
- * No mocks. Real Express app, real DB, real JWT, real CSRF. This is a
- * cross-cutting test (public docs router + admin router + auth/CSRF middleware),
- * so it lives in backend/__tests__/ per the module-test convention.
- *
- * The shared apiDocumentationService singleton's `swaggerPath` is redirected to
- * a throwaway temp copy for the lifetime of this suite so the admin /generate
- * test cannot mutate the curated backend/docs/swagger.yaml on disk.
+ * No mocks. Real Express app, real DB, real JWT, real CSRF.
  */
 
 import request from 'supertest';
 import { randomBytes } from 'crypto';
 import bcrypt from 'bcryptjs';
-import { cpSync, mkdtempSync, rmSync, existsSync } from 'fs';
-import { join } from 'path';
-import os from 'os';
 import app from '../app.mjs';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../tests/helpers/csrfHelper.mjs';
-import { getApiDocumentationService } from '../services/apiDocumentationService.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
 import { checkedInDeviceCookie } from '../tests/helpers/staffDeviceFixture.mjs';
 
@@ -54,9 +37,6 @@ describe('API-documentation mutation access control (Equoria-7osu4)', () => {
   let adminDevice;
   let member;
   let memberToken;
-  let docService;
-  let originalSwaggerPath;
-  let tempDir;
   const ts = `${randomBytes(4).toString('hex')}_${randomBytes(4).toString('hex')}`;
   const cleanup = createCleanupTracker();
 
@@ -97,26 +77,9 @@ describe('API-documentation mutation access control (Equoria-7osu4)', () => {
     // Equoria-n256i (owner ruling q289): admin tools need the emailed staff check-in.
     adminDevice = await checkedInDeviceCookie(admin.id);
     memberToken = generateTestToken({ id: member.id, role: 'user' });
-
-    // Redirect the singleton's swaggerPath to a throwaway temp copy so the
-    // admin /generate test does not mutate the curated swagger.yaml on disk.
-    docService = getApiDocumentationService();
-    originalSwaggerPath = docService.swaggerPath;
-    const canonical = join(process.cwd(), 'docs', 'swagger.yaml');
-    const source = existsSync(canonical) ? canonical : docService.swaggerPath;
-    tempDir = mkdtempSync(join(os.tmpdir(), 'equoria-docs-7osu4-'));
-    const tempSwagger = join(tempDir, 'swagger.yaml');
-    cpSync(source, tempSwagger);
-    docService.swaggerPath = tempSwagger;
   }, 120000);
 
   afterAll(async () => {
-    if (docService && originalSwaggerPath) {
-      docService.swaggerPath = originalSwaggerPath;
-    }
-    if (tempDir && existsSync(tempDir)) {
-      rmSync(tempDir, { recursive: true, force: true });
-    }
     await cleanup.run();
   }, 120000);
 
@@ -177,10 +140,13 @@ describe('API-documentation mutation access control (Equoria-7osu4)', () => {
     expect(res.status).toBe(403);
   });
 
-  // ─── Positive-path: relocated admin routes MUST work for an admin ───────────
+  // ─── Retired admin mutations return 404 even for a checked-in admin (Equoria-tt62f.3) ─
 
-  it('admin (real JWT + CSRF) POST /api/v1/admin/docs/endpoints registers (201)', async () => {
-    const csrf = await fetchCsrf(app, { origin: ORIGIN, extraCookies: [adminDevice] });
+  it('checked-in admin POST /api/v1/admin/docs/endpoints is retired (404)', async () => {
+    const csrf = await fetchCsrf(app, {
+      origin: ORIGIN,
+      extraCookies: [`accessToken=${adminToken}`, adminDevice],
+    });
     const res = await request(app)
       .post(adminEndpoints)
       .set('Origin', ORIGIN)
@@ -191,35 +157,16 @@ describe('API-documentation mutation access control (Equoria-7osu4)', () => {
         method: 'GET',
         path: `/api/test/7osu4-${ts}`,
         summary: '7osu4 endpoint',
-        description: '7osu4 endpoint',
-        tags: ['Testing'],
-        responses: { 200: { description: 'Success' } },
       });
 
-    expect(res.status).toBe(201);
-    expect(res.body.success).toBe(true);
-    expect(res.body.data.method).toBe('GET');
-    expect(res.body.data.path).toBe(`/api/test/7osu4-${ts}`);
+    expect(res.status).toBe(404);
   });
 
-  it('admin POST /api/v1/admin/docs/endpoints validates input (400)', async () => {
-    const csrf = await fetchCsrf(app, { origin: ORIGIN, extraCookies: [adminDevice] });
-    const res = await request(app)
-      .post(adminEndpoints)
-      .set('Origin', ORIGIN)
-      .set('Authorization', `Bearer ${adminToken}`)
-      .set('Cookie', csrf.cookieHeader)
-      .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ method: 'INVALID', path: '', summary: '' });
-
-    expect(res.status).toBe(400);
-    expect(res.body.success).toBe(false);
-    expect(res.body.message).toBe('Validation failed');
-    expect(Array.isArray(res.body.errors)).toBe(true);
-  });
-
-  it('admin (real JWT + CSRF) POST /api/v1/admin/docs/schemas registers (201)', async () => {
-    const csrf = await fetchCsrf(app, { origin: ORIGIN, extraCookies: [adminDevice] });
+  it('checked-in admin POST /api/v1/admin/docs/schemas is retired (404)', async () => {
+    const csrf = await fetchCsrf(app, {
+      origin: ORIGIN,
+      extraCookies: [`accessToken=${adminToken}`, adminDevice],
+    });
     const res = await request(app)
       .post(adminSchemas)
       .set('Origin', ORIGIN)
@@ -231,13 +178,14 @@ describe('API-documentation mutation access control (Equoria-7osu4)', () => {
         schema: { type: 'object', properties: { id: { type: 'string' } } },
       });
 
-    expect(res.status).toBe(201);
-    expect(res.body.success).toBe(true);
-    expect(res.body.data.name).toBe(`Schema7osu4_${ts}`);
+    expect(res.status).toBe(404);
   });
 
-  it('admin (real JWT + CSRF) POST /api/v1/admin/docs/generate succeeds (200)', async () => {
-    const csrf = await fetchCsrf(app, { origin: ORIGIN, extraCookies: [adminDevice] });
+  it('checked-in admin POST /api/v1/admin/docs/generate is retired (404)', async () => {
+    const csrf = await fetchCsrf(app, {
+      origin: ORIGIN,
+      extraCookies: [`accessToken=${adminToken}`, adminDevice],
+    });
     const res = await request(app)
       .post(adminGenerate)
       .set('Origin', ORIGIN)
@@ -246,13 +194,17 @@ describe('API-documentation mutation access control (Equoria-7osu4)', () => {
       .set('X-CSRF-Token', csrf.csrfToken)
       .send({});
 
-    expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-    expect(res.body.data.generatedAt).toBeDefined();
-    expect(res.body.data.specificationVersion).toBeDefined();
+    expect(res.status).toBe(404);
   });
 
-  // ─── Read endpoints stay (auth-gated) reads — no regression ─────────────────
+  // ─── Read endpoints and served OpenAPI JSON stay intact — no regression ─────
+
+  it('GET /api-docs/swagger.json serves the OpenAPI spec (200)', async () => {
+    const res = await request(app).get('/api-docs/swagger.json').set('Origin', ORIGIN);
+    expect(res.status).toBe(200);
+    expect(res.body.openapi).toBeDefined();
+    expect(res.body.paths).toBeDefined();
+  });
 
   it('public GET /api/docs/health still requires auth (401, not 404 — route exists)', async () => {
     const res = await request(app).get('/api/docs/health').set('Origin', ORIGIN);
