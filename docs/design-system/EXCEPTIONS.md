@@ -1,9 +1,10 @@
 # Design-System Exception Registry
 
-Explicit, owned, **expiring** exceptions to the design-system source audit
-(`scripts/design-audit/check-design-system.mjs`). A matching unexpired row
-excludes its matches from the audit counts; an **expired row fails the audit
-outright** — renew it consciously or fix the code.
+Historical exception registry for the retired design-system source audit
+(`Equoria-sjyvs.5` retired `scripts/design-audit/check-design-system.mjs` and
+`check-design-system-ratchet.mjs` ahead of the bespoke GUI overhaul; anti-SaaS
+guards `check-no-radix-imports.mjs`, `check-no-shadcn-semantic-colors.mjs`, and
+`check-no-new-rejected-ui-deps.mjs` remain active).
 
 **Authority:** Exceptions are subordinate to `PRODUCT.md`, `DESIGN.md`, and
 `DECISIONS.md`. An exception may temporarily suppress a mechanically detected

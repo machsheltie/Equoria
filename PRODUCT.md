@@ -149,7 +149,7 @@ These are steering examples, not complete wireframes:
 - **Hall of Fame / achievements:** a commemorative gallery or ceremony—not another repeated card list.
 - **Foal birth, rare traits, championships, and major rewards:** authored, bounded game moments centered on the horse or achievement—not toast pills or an ordinary confirmation dialog.
 
-The Stable and Horse Roster bullets above are approved route direction, with full behavior and asset requirements in the [Equoria Stable UX / Visual Brief](_bmad-output/planning-artifacts/equoria-stable-ux-visual-brief.md). The remaining bullets are steering examples. Do not clone them mechanically; their common lesson is that each feature earns its own experiential metaphor and composition.
+The Stable and Horse Roster bullets above are approved route direction (the earlier BMAD visual brief was retired ahead of the bespoke GUI overhaul under owner ruling `UI-OVERHAUL-2026-12-04`, `Equoria-sjyvs.5`). The remaining bullets are steering examples. Do not clone them mechanically; their common lesson is that each feature earns its own experiential metaphor and composition.
 
 ## Frontend Dependency Policy
 
@@ -185,7 +185,7 @@ Use this hierarchy when documents disagree:
 1. The user's explicit current ruling.
 2. `PRODUCT.md` for product identity, player promise, experience architecture, and allowed/rejected product behavior.
 3. `DESIGN.md` for the binding Celestial Night visual language, typography, composition, motion, and component expression.
-4. Owner-approved route briefs for route-specific hierarchy, interaction, responsive behavior, and asset requirements. For Stable Home and Horse Roster, this is `_bmad-output/planning-artifacts/equoria-stable-ux-visual-brief.md`.
+4. Owner-approved route briefs and bespoke visual references for route-specific hierarchy, interaction, responsive behavior, and asset requirements (the earlier BMAD stable brief was retired under `UI-OVERHAUL-2026-12-04`).
 5. Current token and motion implementation in `docs/design-system/TOKENS.md` and `MOTION.md`.
 6. Narrow implementation decisions that do not conflict with items 1–5.
 

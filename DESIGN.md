@@ -538,7 +538,7 @@ When `PageHero` is used, its approved ceremonial treatment is **the gilt icon co
 
 ### Approved Stable and Horse Roster Direction
 
-The binding route-specific authority is the [Equoria Stable UX / Visual Brief](_bmad-output/planning-artifacts/equoria-stable-ux-visual-brief.md). This section records only its durable design-system rulings:
+The earlier BMAD stable brief was retired ahead of the bespoke GUI overhaul (owner ruling `UI-OVERHAUL-2026-12-04`, `Equoria-sjyvs.5`). This section records the durable design-system rulings:
 
 - **The canonical low-fidelity decision pass is approved.** The [final Equoria Redesign Wireframes](https://claude.ai/code/artifact/518d148f-c476-4d3a-a32d-183430bda4b2), finalized 2026-08-27, govern spatial hierarchy and responsive behavior; they do not replace this file's visual and material direction.
 
