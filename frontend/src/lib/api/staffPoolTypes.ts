@@ -9,6 +9,7 @@
  */
 
 import type { StaffGrowthView } from './types';
+import type { GroomPersonality } from '../../types/groomPersonality';
 
 export interface PoolRider {
   id: number;
@@ -30,7 +31,7 @@ export interface PoolGroom {
   id: number;
   name: string;
   /** Stored word, used only as the badge key; players read `personalityLabel`. */
-  personality: string;
+  personality: GroomPersonality;
   personalityLabel: string;
   starLevel: string;
   speciality: string;

@@ -45,8 +45,8 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 // ── getLegacyPerks — pure function ────────────────────────────────────────────
 
 describe('getLegacyPerks — pure function', () => {
-  it('returns perks array for calm personality', () => {
-    const perks = getLegacyPerks('calm');
+  it('returns perks array for gentle personality', () => {
+    const perks = getLegacyPerks('gentle');
     expect(Array.isArray(perks)).toBe(true);
     expect(perks.length).toBeGreaterThan(0);
     expect(perks[0]).toHaveProperty('id');
@@ -54,8 +54,8 @@ describe('getLegacyPerks — pure function', () => {
   });
 
   // Folded from tests/services/groomLegacyService.test.mjs (Equoria-k1vly B).
-  it('every calm perk carries an id, name, description and effect', () => {
-    getLegacyPerks('calm').forEach(perk => {
+  it('every gentle perk carries an id, name, description and effect', () => {
+    getLegacyPerks('gentle').forEach(perk => {
       expect(perk).toHaveProperty('id');
       expect(perk).toHaveProperty('name');
       expect(perk).toHaveProperty('description');
@@ -68,8 +68,8 @@ describe('getLegacyPerks — pure function', () => {
     expect(perks.length).toBeGreaterThan(0);
   });
 
-  it('returns perks array for methodical personality', () => {
-    const perks = getLegacyPerks('methodical');
+  it('returns perks array for patient personality', () => {
+    const perks = getLegacyPerks('patient');
     expect(perks.length).toBeGreaterThan(0);
   });
 
@@ -86,9 +86,9 @@ describe('getLegacyPerks — pure function', () => {
     // Equoria-h82zc: old contract said a numeric protégé skill bonus existed; it was
     // never applied, and the orchestrator ruled (rulings 10-21, q244) to drop it.
     expect(legacyConstants).not.toHaveProperty('protegeSkillBonus');
-    expect(legacyPerks.calm).toHaveLength(3);
+    expect(legacyPerks.gentle).toHaveLength(3);
     expect(legacyPerks.energetic).toHaveLength(3);
-    expect(legacyPerks.methodical).toHaveLength(3);
+    expect(legacyPerks.patient).toHaveLength(3);
   });
 });
 
@@ -96,7 +96,7 @@ describe('getLegacyPerks — pure function', () => {
 
 describe('player-facing legacy perks (Equoria-gghoi)', () => {
   it('getPlayerLegacyPerks gives the backend perks with authored labels only, no effect codes', () => {
-    const perks = getPlayerLegacyPerks('methodical');
+    const perks = getPlayerLegacyPerks('patient');
     expect(perks.map(p => p.id)).toEqual(['dataDriven', 'memoryBuilder', 'precisionTraining']);
     perks.forEach(perk => {
       expect(Object.keys(perk).sort()).toEqual(['description', 'id', 'name']);
@@ -196,7 +196,7 @@ describe('groomLegacyService — DB fixture branch coverage (Equoria-jkht)', () 
       data: {
         name: `TestFixture-GLS-Active-${ts}`,
         speciality: 'general',
-        personality: 'calm',
+        personality: 'gentle',
         retired: false,
         userId: glsUser.id,
       },
@@ -206,7 +206,7 @@ describe('groomLegacyService — DB fixture branch coverage (Equoria-jkht)', () 
       data: {
         name: `TestFixture-GLS-LowLevel-${ts}`,
         speciality: 'general',
-        personality: 'calm',
+        personality: 'gentle',
         retired: true,
         userId: glsUser.id,
       },
@@ -216,7 +216,7 @@ describe('groomLegacyService — DB fixture branch coverage (Equoria-jkht)', () 
       data: {
         name: `TestFixture-GLS-Eligible-${ts}`,
         speciality: 'general',
-        personality: 'methodical',
+        personality: 'patient',
         retired: true,
         experience: 200,
         starLevel: 'expert',
@@ -239,7 +239,7 @@ describe('groomLegacyService — DB fixture branch coverage (Equoria-jkht)', () 
       data: {
         name: `TestFixture-GLS-ProtegeStub-${ts}`,
         speciality: 'general',
-        personality: 'calm',
+        personality: 'gentle',
         userId: glsUser.id,
       },
     });
@@ -260,7 +260,7 @@ describe('groomLegacyService — DB fixture branch coverage (Equoria-jkht)', () 
       data: {
         name: `TestFixture-GLS-ExpertMentor-${ts}`,
         speciality: 'general',
-        personality: 'calm',
+        personality: 'gentle',
         retired: true,
         starLevel: 'expert',
         userId: glsUser.id,
@@ -270,7 +270,7 @@ describe('groomLegacyService — DB fixture branch coverage (Equoria-jkht)', () 
       data: {
         name: `TestFixture-GLS-ExpertProtege-${ts}`,
         speciality: 'general',
-        personality: 'methodical',
+        personality: 'patient',
         userId: glsUser.id,
       },
     });
@@ -278,7 +278,7 @@ describe('groomLegacyService — DB fixture branch coverage (Equoria-jkht)', () 
       data: {
         retiredGroomId: glsExpertMentor.id,
         legacyGroomId: glsExpertProtege.id,
-        inheritedPerk: getLegacyPerks('calm')[0].id,
+        inheritedPerk: getLegacyPerks('gentle')[0].id,
         createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
       },
     });
@@ -350,7 +350,7 @@ describe('groomLegacyService — DB fixture branch coverage (Equoria-jkht)', () 
     expect(entry).toBeDefined();
     expect(entry.retiredGroomName).toBe(glsExpertMentor.name);
     expect(entry.protegeGroomName).toBe(glsExpertProtege.name);
-    expect(entry.inheritedPerk).toBe(getLegacyPerks('calm')[0].id);
+    expect(entry.inheritedPerk).toBe(getLegacyPerks('gentle')[0].id);
     expect(entry.retiredGroomStarLevel).toBe('expert');
     expect(entry.protegeGroomStarLevel).toBe('rookie');
     expect(entry).not.toHaveProperty('mentorLevel');

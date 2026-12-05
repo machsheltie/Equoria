@@ -55,7 +55,6 @@ describe('Trait History Service', () => {
         experience: 10,
         skillLevel: 'intermediate',
         personality: 'patient',
-        epigeneticInfluenceType: 'patient',
         sessionRate: 20.0,
         userId: testUser.id,
       },

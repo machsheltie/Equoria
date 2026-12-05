@@ -9,6 +9,7 @@
  */
 
 import type { StaffGrowthView } from './types';
+import type { GroomPersonality } from '../../types/groomPersonality';
 
 // Equoria-cbkw — GroomProfile response shape from GET /api/v1/grooms/:id/profile.
 export interface GroomProfile {
@@ -21,7 +22,7 @@ export interface GroomProfile {
   skillLevel: string;
   /** Equoria-nawn5: star level (rookie..expert); shown through StaffLevelStars, never raw. */
   starLevel?: string;
-  personality: string;
+  personality: GroomPersonality;
   sessionRate: number;
   currentAssignments: number;
   /** Equoria-xlw03: the groom's level, personality and revealed growth items only. */
@@ -52,7 +53,7 @@ export interface MarketplaceGroom {
   /** Owner rulings 2026-10-28 (q226/q228): the groom's weekly fee, their star level's
    *  price; hiring charges one week of it. The server sends it on every offer. */
   weeklyFee: number;
-  personality: string;
+  personality: GroomPersonality;
   experience: number;
   sessionRate: number;
   bio: string;

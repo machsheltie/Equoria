@@ -31,7 +31,7 @@ const baseGroom: GroomTalentData = {
   id: 1,
   name: 'Oliver',
   starLevel: 'rookie',
-  groomPersonality: 'calm',
+  groomPersonality: 'gentle',
   talentSelections: null,
 };
 
@@ -81,21 +81,21 @@ describe('talentRequirements constants', () => {
 
 describe('talentTrees data', () => {
   it('calm personality has 3 tiers', () => {
-    expect(talentTrees.calm.tier1).toBeDefined();
-    expect(talentTrees.calm.tier2).toBeDefined();
-    expect(talentTrees.calm.tier3).toBeDefined();
+    expect(talentTrees.gentle.tier1).toBeDefined();
+    expect(talentTrees.gentle.tier2).toBeDefined();
+    expect(talentTrees.gentle.tier3).toBeDefined();
   });
 
   it('calm tier1 has 2 talents', () => {
-    expect(talentTrees.calm.tier1).toHaveLength(2);
+    expect(talentTrees.gentle.tier1).toHaveLength(2);
   });
 
   it('calm tier2 has 1 talent', () => {
-    expect(talentTrees.calm.tier2).toHaveLength(1);
+    expect(talentTrees.gentle.tier2).toHaveLength(1);
   });
 
   it('calm tier3 has 1 talent', () => {
-    expect(talentTrees.calm.tier3).toHaveLength(1);
+    expect(talentTrees.gentle.tier3).toHaveLength(1);
   });
 
   it('energetic personality exists', () => {
@@ -103,7 +103,7 @@ describe('talentTrees data', () => {
   });
 
   it('methodical personality exists', () => {
-    expect(talentTrees.methodical).toBeDefined();
+    expect(talentTrees.patient).toBeDefined();
   });
 });
 
@@ -159,41 +159,41 @@ describe('getTalentTiersWithState', () => {
     expect(tiers).toHaveLength(0);
   });
 
-  it('returns 3 tiers for calm personality', () => {
-    const tiers = getTalentTiersWithState('calm', 'expert', null);
+  it('returns 3 tiers for gentle personality', () => {
+    const tiers = getTalentTiersWithState('gentle', 'expert', null);
     expect(tiers).toHaveLength(3);
   });
 
   it('all tiers locked below Novice', () => {
-    const tiers = getTalentTiersWithState('calm', 'rookie', null);
+    const tiers = getTalentTiersWithState('gentle', 'rookie', null);
     expect(tiers[0].isUnlocked).toBe(false);
     expect(tiers[1].isUnlocked).toBe(false);
     expect(tiers[2].isUnlocked).toBe(false);
   });
 
   it('tier1 unlocked at Novice', () => {
-    const tiers = getTalentTiersWithState('calm', 'novice', null);
+    const tiers = getTalentTiersWithState('gentle', 'novice', null);
     expect(tiers[0].isUnlocked).toBe(true);
     expect(tiers[1].isUnlocked).toBe(false);
   });
 
   it('tier2 unlocked at Intermediate', () => {
-    const tiers = getTalentTiersWithState('calm', 'intermediate', null);
+    const tiers = getTalentTiersWithState('gentle', 'intermediate', null);
     expect(tiers[1].isUnlocked).toBe(true);
   });
 
   it('tier3 unlocked at Advanced', () => {
-    const tiers = getTalentTiersWithState('calm', 'advanced', null);
+    const tiers = getTalentTiersWithState('gentle', 'advanced', null);
     expect(tiers[2].isUnlocked).toBe(true);
   });
 
   it('talents in locked tier are locked', () => {
-    const tiers = getTalentTiersWithState('calm', 'rookie', null);
+    const tiers = getTalentTiersWithState('gentle', 'rookie', null);
     tiers[0].talents.forEach((t) => expect(t.isLocked).toBe(true));
   });
 
   it('tier1 talents available when unlocked with no selection', () => {
-    const tiers = getTalentTiersWithState('calm', 'novice', null);
+    const tiers = getTalentTiersWithState('gentle', 'novice', null);
     tiers[0].talents.forEach((t) => {
       expect(t.isAvailable).toBe(true);
       expect(t.isLocked).toBe(false);
@@ -201,38 +201,38 @@ describe('getTalentTiersWithState', () => {
   });
 
   it('tier2 talents locked when tier1 not selected yet', () => {
-    const tiers = getTalentTiersWithState('calm', 'intermediate', null);
+    const tiers = getTalentTiersWithState('gentle', 'intermediate', null);
     expect(tiers[1].prerequisiteMet).toBe(false);
     tiers[1].talents.forEach((t) => expect(t.isLocked).toBe(true));
   });
 
   it('tier2 available after tier1 selected', () => {
-    const tiers = getTalentTiersWithState('calm', 'intermediate', { tier1: 'gentleHands' });
+    const tiers = getTalentTiersWithState('gentle', 'intermediate', { tier1: 'gentleHands' });
     expect(tiers[1].prerequisiteMet).toBe(true);
     tiers[1].talents.forEach((t) => expect(t.isLocked).toBe(false));
   });
 
   it('selected talent has isSelected=true', () => {
-    const tiers = getTalentTiersWithState('calm', 'novice', { tier1: 'gentleHands' });
+    const tiers = getTalentTiersWithState('gentle', 'novice', { tier1: 'gentleHands' });
     const gentleHands = tiers[0].talents.find((t) => t.id === 'gentleHands')!;
     expect(gentleHands.isSelected).toBe(true);
   });
 
   it('non-selected talent in same tier has isSelected=false', () => {
-    const tiers = getTalentTiersWithState('calm', 'novice', { tier1: 'gentleHands' });
+    const tiers = getTalentTiersWithState('gentle', 'novice', { tier1: 'gentleHands' });
     const patienceVirtue = tiers[0].talents.find((t) => t.id === 'patienceVirtue')!;
     expect(patienceVirtue.isSelected).toBe(false);
   });
 
   it('talents unavailable when tier already has selection', () => {
-    const tiers = getTalentTiersWithState('calm', 'novice', { tier1: 'gentleHands' });
+    const tiers = getTalentTiersWithState('gentle', 'novice', { tier1: 'gentleHands' });
     // patienceVirtue should not be available (already selected in this tier)
     const patienceVirtue = tiers[0].talents.find((t) => t.id === 'patienceVirtue')!;
     expect(patienceVirtue.isAvailable).toBe(false);
   });
 
   it('selectedTalentId reflects current selection', () => {
-    const tiers = getTalentTiersWithState('calm', 'intermediate', { tier1: 'gentleHands' });
+    const tiers = getTalentTiersWithState('gentle', 'intermediate', { tier1: 'gentleHands' });
     expect(tiers[0].selectedTalentId).toBe('gentleHands');
     expect(tiers[1].selectedTalentId).toBeNull();
   });
@@ -268,13 +268,13 @@ describe('AC1: All tiers and talents displayed', () => {
     expect(screen.getByTestId('tier-section-tier3')).toBeInTheDocument();
   });
 
-  it('shows all calm tier1 talents', () => {
+  it('shows all gentle tier1 talents', () => {
     render(<GroomTalentTree groom={level8Groom} />);
     expect(screen.getByTestId('talent-card-gentleHands')).toBeInTheDocument();
     expect(screen.getByTestId('talent-card-patienceVirtue')).toBeInTheDocument();
   });
 
-  it('shows all calm tier2 talents', () => {
+  it('shows all gentle tier2 talents', () => {
     render(<GroomTalentTree groom={level8Groom} />);
     expect(screen.getByTestId('talent-card-empathicSync')).toBeInTheDocument();
   });
@@ -374,7 +374,9 @@ describe('AC3: Talent effects clearly explained', () => {
 
   it('shows personality label in panel header', () => {
     render(<GroomTalentTree groom={level8Groom} />);
-    expect(screen.getByTestId('talent-personality-label')).toHaveTextContent('Calm specialization');
+    expect(screen.getByTestId('talent-personality-label')).toHaveTextContent(
+      'Gentle specialization'
+    );
   });
 
   it('capitalizes personality label', () => {

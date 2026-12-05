@@ -11,6 +11,7 @@
  */
 
 import crypto from 'crypto';
+import { groomPersonalityValues } from '../../../constants/schema.mjs';
 import { staffLevelFee } from '../../../constants/staffLevels.mjs';
 
 // Marketplace configuration
@@ -67,9 +68,6 @@ export const marketplaceConfig = {
   },
 };
 
-// Available personalities for grooms
-const PERSONALITIES = ['gentle', 'energetic', 'patient', 'strict'];
-
 // Available specialties
 const _SPECIALTIES = ['general', 'foalCare', 'training', 'medical'];
 
@@ -94,7 +92,8 @@ export function generateRandomGroom() {
     experienceRange.min;
 
   // Select random personality
-  const personality = PERSONALITIES[Math.floor(Math.random() * PERSONALITIES.length)];
+  const personality =
+    groomPersonalityValues[Math.floor(Math.random() * groomPersonalityValues.length)];
 
   // Calculate session rate
   const baseRate = marketplaceConfig.baseSessionRates[skillLevel];

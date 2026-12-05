@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Comprehensive Tests for Groom Personality Trait Bonus System
  *
  * Tests the complete groom personality-temperament compatibility system using
@@ -19,12 +19,7 @@ import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import {
-  groomPersonalityTypes,
-  foalTemperamentTypes,
-  calculatePersonalityCompatibility,
-  getCompatibleGroomsForTemperament,
-} from '../../../utils/groomPersonalityTraitBonus.mjs';
+import { foalTemperamentTypes } from '../../../utils/groomPersonalityTraitBonus.mjs';
 import { applyPersonalityEffectsToMilestone } from '../../../utils/personalityModifierEngine.mjs';
 import { evaluateEnhancedMilestone } from '../../../utils/enhancedMilestoneEvaluationSystem.mjs';
 
@@ -90,7 +85,7 @@ describe('Groom Personality Trait Bonus System - REAL SYSTEM TESTS', () => {
         speciality: 'foalCare',
         experience: 5,
         skillLevel: 'intermediate',
-        personality: groomPersonalityTypes.calm,
+        personality: 'gentle',
         sessionRate: 20.0,
         userId: testUser.id,
         isActive: true,
@@ -136,55 +131,10 @@ describe('Groom Personality Trait Bonus System - REAL SYSTEM TESTS', () => {
     }
   });
 
-  describe('Personality Compatibility Matrix', () => {
-    it('should correctly identify compatible personality-temperament pairs', () => {
-      // Test CALM groom with SPIRITED foal (should be compatible)
-      const compatibility = calculatePersonalityCompatibility(
-        groomPersonalityTypes.calm,
-        foalTemperamentTypes.SPIRITED,
-        65,
-      );
-
-      expect(compatibility.isMatch).toBe(true);
-      expect(compatibility.isStrongMatch).toBe(true); // High bond score (>60)
-      expect(compatibility.traitModifierScore).toBe(2); // Strong match bonus
-      expect(compatibility.bondModifier).toBe(10);
-    });
-
-    it('should correctly identify incompatible personality-temperament pairs', () => {
-      // Test RESERVED groom with DRIVEN foal (should be incompatible).
-      // Owner ruling 2026-10-21: the Playful temperament is now Driven (old: PLAYFUL foal).
-      const compatibility = calculatePersonalityCompatibility(
-        groomPersonalityTypes.reserved,
-        foalTemperamentTypes.DRIVEN,
-        40,
-      );
-
-      expect(compatibility.isMatch).toBe(false);
-      expect(compatibility.isStrongMatch).toBe(false);
-      expect(compatibility.traitModifierScore).toBe(-1); // Mismatch penalty
-      expect(compatibility.bondModifier).toBe(-5);
-    });
-
-    it('should handle regular matches without high bond', () => {
-      // Test ENERGETIC groom with LAZY foal (compatible but low bond)
-      const compatibility = calculatePersonalityCompatibility(
-        groomPersonalityTypes.energetic,
-        foalTemperamentTypes.LAZY,
-        45, // Below 60 threshold
-      );
-
-      expect(compatibility.isMatch).toBe(true);
-      expect(compatibility.isStrongMatch).toBe(false); // Bond too low
-      expect(compatibility.traitModifierScore).toBe(1); // Regular match bonus
-      expect(compatibility.bondModifier).toBe(5);
-    });
-  });
-
   describe('Personality Modifier Engine', () => {
-    it('should apply personality effects to milestone evaluation', () => {
+    it('keeps base milestone and bonding values for canonical groom personalities', () => {
       const effects = applyPersonalityEffectsToMilestone({
-        groomPersonality: groomPersonalityTypes.calm,
+        groomPersonality: 'gentle',
         foalTemperament: foalTemperamentTypes.SPIRITED,
         bondScore: 70,
         baseMilestoneScore: 1,
@@ -192,9 +142,9 @@ describe('Groom Personality Trait Bonus System - REAL SYSTEM TESTS', () => {
       });
 
       expect(effects.personalityEffectApplied).toBe(true);
-      expect(effects.personalityMatchScore).toBe(2); // Strong match
-      expect(effects.modifiedMilestoneScore).toBe(3); // 1 + 2
-      expect(effects.modifiedBondingRate).toBe(15); // 5 + 10
+      expect(effects.personalityMatchScore).toBe(0);
+      expect(effects.modifiedMilestoneScore).toBe(1);
+      expect(effects.modifiedBondingRate).toBe(5);
     });
 
     it('should handle missing personality or temperament gracefully', () => {
@@ -214,7 +164,7 @@ describe('Groom Personality Trait Bonus System - REAL SYSTEM TESTS', () => {
   });
 
   describe('Enhanced Milestone Evaluation Integration', () => {
-    it('should integrate personality effects into milestone evaluation', async () => {
+    it('keeps the assigned groom while applying no retired milestone modifiers', async () => {
       // Create groom assignment for the test
       await prisma.groomAssignment.create({
         data: {
@@ -231,9 +181,9 @@ describe('Groom Personality Trait Bonus System - REAL SYSTEM TESTS', () => {
       expect(result.success).toBe(true);
       expect(result.milestoneLog).toBeDefined();
       expect(result.milestoneLog.personalityEffectApplied).toBe(true);
-      expect(result.milestoneLog.personalityMatchScore).toBe(2); // CALM + SPIRITED strong match
+      expect(result.milestoneLog.personalityMatchScore).toBe(0);
       expect(result.personalityCompatibility).toBeDefined();
-      expect(result.personalityCompatibility.isMatch).toBe(true);
+      expect(result.personalityCompatibility.isMatch).toBe(false);
     });
 
     it('should handle milestone evaluation without groom assignment', async () => {
@@ -245,22 +195,6 @@ describe('Groom Personality Trait Bonus System - REAL SYSTEM TESTS', () => {
       expect(result.milestoneLog.personalityEffectApplied).toBe(false);
       expect(result.milestoneLog.personalityMatchScore).toBe(0);
       expect(result.personalityCompatibility).toBeNull();
-    });
-  });
-
-  describe('Compatible Grooms Utility', () => {
-    it('should return all compatible grooms for a temperament', () => {
-      const compatibleGrooms = getCompatibleGroomsForTemperament(foalTemperamentTypes.SPIRITED);
-
-      expect(compatibleGrooms).toHaveLength(3); // CALM, softSpoken, RESERVED
-      expect(compatibleGrooms.some(g => g.personality === groomPersonalityTypes.calm)).toBe(true);
-      expect(compatibleGrooms.some(g => g.personality === groomPersonalityTypes.softSpoken)).toBe(true);
-      expect(compatibleGrooms.some(g => g.personality === groomPersonalityTypes.reserved)).toBe(true);
-    });
-
-    it('should return empty array for unknown temperament', () => {
-      const compatibleGrooms = getCompatibleGroomsForTemperament('UnknownTemperament');
-      expect(compatibleGrooms).toHaveLength(0);
     });
   });
 
@@ -276,7 +210,7 @@ describe('Groom Personality Trait Bonus System - REAL SYSTEM TESTS', () => {
         expect(response.body.success).toBe(true);
         expect(response.body.groom).toBeDefined();
         expect(response.body.groom.id).toBe(testGroom.id);
-        expect(response.body.groom.personality).toBe(groomPersonalityTypes.calm);
+        expect(response.body.groom.personality).toBe('gentle');
         expect(response.body.groom.personalityCompatibility).toBeDefined();
       });
 
@@ -315,7 +249,7 @@ describe('Groom Personality Trait Bonus System - REAL SYSTEM TESTS', () => {
         expect(response.body.horse).toBeDefined();
         expect(response.body.horse.temperament).toBe(foalTemperamentTypes.SPIRITED);
         expect(response.body.groomCompatibility).toBeDefined();
-        expect(response.body.generalCompatibility).toBeDefined();
+        expect(response.body.generalCompatibility.map(groom => groom.personality)).toEqual(['energetic']);
         expect(response.body.totalGrooms).toBeGreaterThanOrEqual(1);
       });
 

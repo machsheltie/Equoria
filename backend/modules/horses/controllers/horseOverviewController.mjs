@@ -7,6 +7,7 @@
  */
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
+import { groomPersonalityValues } from '../../../constants/schema.mjs';
 import {
   InvalidCursorError,
   findKeysetPage,
@@ -14,6 +15,7 @@ import {
 } from '../../../utils/paginationHelper.mjs';
 import { staffLabels, staffPersonalityLabel } from '../../../utils/staffPublicView.mjs';
 import { computeHorsePrestige } from '../services/horsePrestige.mjs';
+import { getTemperamentGroomSynergy } from '../services/temperamentService.mjs';
 
 /**
  * GET /api/horses/:horseId/competition-history
@@ -300,15 +302,9 @@ export async function getHorsePersonalityImpact(req, res) {
     });
 
     // Calculate compatibility for each groom
-    const { getCompatibleGroomsForTemperament, calculatePersonalityCompatibility } =
-      await import('../../../utils/groomPersonalityTraitBonus.mjs');
-
     const groomCompatibility = grooms.map(groom => {
-      const compatibility = calculatePersonalityCompatibility(
-        groom.personality,
-        horse.temperament,
-        horse.bondScore,
-      );
+      const rank = getTemperamentGroomSynergy(horse.temperament, groom.personality);
+      const isMatch = rank > 0;
 
       return {
         groom: {
@@ -324,11 +320,11 @@ export async function getHorsePersonalityImpact(req, res) {
           ...staffLabels('groom', groom),
         },
         // Read for the sort below only; never sent (Equoria-2wdp8).
-        rank: compatibility.traitModifierScore,
+        rank,
         compatibility: {
-          isMatch: compatibility.isMatch,
-          description: compatibility.description,
-          recommendation: compatibility.isMatch
+          isMatch,
+          description: isMatch ? 'Suits this temperament' : 'No positive temperament match',
+          recommendation: isMatch
             ? "Excellent match for this horse's temperament"
             : "May not be the best match for this horse's temperament",
         },
@@ -349,13 +345,13 @@ export async function getHorsePersonalityImpact(req, res) {
     // Owner ruling 2026-10-28 (q164, Equoria-2wdp8): the player learns which
     // grooms suit the horse, never the modifiers, bonuses or bond threshold
     // behind it. Which personalities suit this temperament, in words only.
-    const generalCompatibility = getCompatibleGroomsForTemperament(horse.temperament).map(
-      ({ personality, description }) => ({
+    const generalCompatibility = groomPersonalityValues
+      .filter(personality => getTemperamentGroomSynergy(horse.temperament, personality) > 0)
+      .map(personality => ({
         personality,
         personalityLabel: staffPersonalityLabel(personality),
-        description,
-      }),
-    );
+        description: 'Suits this temperament',
+      }));
 
     logger.info(
       `[horseController.getHorsePersonalityImpact] Retrieved personality compatibility for horse ${horseId} (${horse.temperament})`,

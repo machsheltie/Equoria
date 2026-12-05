@@ -88,7 +88,7 @@ describe('Groom Handler System Integration Tests', () => {
         userId: testUser.id,
         speciality: 'showHandling',
         skillLevel: 'expert',
-        personality: 'confident',
+        personality: 'strict',
         experience: 10,
         sessionRate: 35.0,
         bio: 'Test groom for handler system',

@@ -116,7 +116,7 @@ beforeAll(async () => {
   const groomData = [
     {
       name: `Calm Expert ${uid}`,
-      personality: 'calm',
+      personality: 'gentle',
       skillLevel: 'expert',
       experience: 200,
       speciality: 'foalCare',
@@ -130,7 +130,7 @@ beforeAll(async () => {
     },
     {
       name: `Methodical Intermediate ${uid}`,
-      personality: 'methodical',
+      personality: 'patient',
       skillLevel: 'intermediate',
       experience: 120,
       speciality: 'enrichment',
@@ -146,7 +146,6 @@ beforeAll(async () => {
           name: data.name,
           speciality: data.speciality,
           personality: data.personality,
-          epigeneticInfluenceType: data.personality,
           skillLevel: data.skillLevel,
           experience: data.experience,
           sessionRate: 25.0,
@@ -210,8 +209,7 @@ beforeAll(async () => {
       userId: foreignUser.id,
       name: `Foreign Groom ${uid}`,
       speciality: 'foalCare',
-      personality: 'calm',
-      epigeneticInfluenceType: 'calm',
+      personality: 'gentle',
       skillLevel: 'expert',
       experience: 10,
       sessionRate: 25.0,
@@ -352,7 +350,7 @@ describe('POST /api/compatibility/calculate', () => {
 
   // Equoria-fefh2.40 migrated: high compatibility — calm/expert groom with a
   // fearful (nervous) horse should score highlyRecommended.
-  it('calculates high compatibility for calm groom with fearful horse', async () => {
+  it('calculates high compatibility for gentle groom with fearful horse', async () => {
     const [calmGroom] = grooms;
     const [fearfulHorse] = horses;
 

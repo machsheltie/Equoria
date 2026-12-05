@@ -15,6 +15,7 @@
  */
 
 import { staffLevelAtLeast, type StaffLevel } from '@/lib/staffLevels';
+import type { GroomPersonality } from './groomPersonality';
 
 export interface TalentEffect {
   [key: string]: number;
@@ -60,7 +61,7 @@ export interface GroomTalentData {
   name: string;
   /** The level that opens tiers: staffCareerStarLevel for every groom for now (q244). */
   starLevel: string;
-  groomPersonality: string;
+  groomPersonality: GroomPersonality;
   talentSelections: TalentSelections | null;
 }
 
@@ -85,8 +86,8 @@ export const talentRequirements = {
  * All talent trees by personality type.
  * Mirrors talentTrees in backend groomTalentService.mjs.
  */
-export const talentTrees: Record<string, TalentTier> = {
-  calm: {
+export const talentTrees = {
+  gentle: {
     tier1: [
       {
         id: 'gentleHands',
@@ -156,7 +157,7 @@ export const talentTrees: Record<string, TalentTier> = {
       },
     ],
   },
-  methodical: {
+  patient: {
     tier1: [
       {
         id: 'dataDriven',
@@ -194,7 +195,7 @@ export const talentTrees: Record<string, TalentTier> = {
       },
     ],
   },
-};
+} satisfies Partial<Record<GroomPersonality, TalentTier>>;
 
 /**
  * Get the talent tier list for a given personality, resolved with state.
@@ -205,8 +206,8 @@ export function getTalentTiersWithState(
   starLevel: string,
   selections: TalentSelections | null
 ): TalentTierWithState[] {
-  const tree = talentTrees[personality];
-  if (!tree) return [];
+  if (!Object.prototype.hasOwnProperty.call(talentTrees, personality)) return [];
+  const tree: TalentTier = talentTrees[personality as keyof typeof talentTrees];
 
   const tiers: Array<'tier1' | 'tier2' | 'tier3'> = ['tier1', 'tier2', 'tier3'];
 

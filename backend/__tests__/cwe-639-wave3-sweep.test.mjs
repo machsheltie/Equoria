@@ -148,7 +148,7 @@ describe('CWE-639 wave-3 sweep (Equoria-1i6w)', () => {
         name: `CweGroomW3A-${randomBytes(8).toString('hex')}`,
         userId: userA.id,
         speciality: 'TRAINING',
-        personality: 'diligent',
+        personality: 'patient',
       },
     });
     groomB = await prisma.groom.create({
@@ -156,7 +156,7 @@ describe('CWE-639 wave-3 sweep (Equoria-1i6w)', () => {
         name: `CweGroomW3B-${randomBytes(8).toString('hex')}`,
         userId: userB.id,
         speciality: 'CARE',
-        personality: 'calm',
+        personality: 'gentle',
       },
     });
   });

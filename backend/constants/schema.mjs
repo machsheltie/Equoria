@@ -177,11 +177,9 @@ export const groomPersonalities = {
   ENERGETIC: 'energetic',
   PATIENT: 'patient',
   STRICT: 'strict',
-  CONFIDENT: 'confident',
-  CALM: 'calm',
 };
 
-export const groomPersonalityValues = Object.values(groomPersonalities);
+export const groomPersonalityValues = Object.freeze(Object.values(groomPersonalities));
 
 /**
  * Groom interaction types

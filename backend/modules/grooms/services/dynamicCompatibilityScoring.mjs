@@ -40,7 +40,7 @@ const historySample = 10;
 const groomSelect = {
   id: true,
   name: true,
-  epigeneticInfluenceType: true,
+  personality: true,
   skillLevel: true,
   experience: true,
   sessionRate: true,
@@ -128,10 +128,7 @@ export function scoreCompatibility(inputs, groomId, context) {
 
   // Calculate contextual modifiers
   const experienceBonus = calculateExperienceBonus(groom);
-  const taskSpecificModifier = getTaskCompatibilityModifier(
-    context.taskType,
-    groom.epigeneticInfluenceType,
-  );
+  const taskSpecificModifier = getTaskCompatibilityModifier(context.taskType, groom.personality);
   const environmentalModifier = calculateEnvironmentalModifier(context);
   const timeOfDayModifier = calculateTimeOfDayModifier(context);
   const historicalModifier = calculateHistoricalModifier(inputs, groomId);
@@ -157,10 +154,10 @@ export function scoreCompatibility(inputs, groomId, context) {
   // Cap at 1.5 to allow experience bonuses to show through
   overallScore = Math.min(1.5, overallScore);
 
-  // Apply additional cap for moderate compatibility scenarios (methodical grooms only)
+  // Apply additional cap for moderate compatibility scenarios (patient grooms only)
   if (baseCompatibility <= 0.5 && overallScore > 0.75) {
-    const groomPersonality = groom?.epigeneticInfluenceType;
-    if (groomPersonality === 'methodical') {
+    const groomPersonality = groom?.personality;
+    if (groomPersonality === 'patient') {
       overallScore = Math.min(0.75, overallScore);
     }
   }
@@ -279,7 +276,7 @@ export function rankGrooms(inputs, context) {
       return {
         groomId: groom.id,
         groomName: groom.name,
-        epigeneticInfluenceType: groom.epigeneticInfluenceType,
+        epigeneticInfluenceType: groom.personality,
         skillLevel: groom.skillLevel,
         experience: groom.experience,
         sessionRate: groom.sessionRate,

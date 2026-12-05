@@ -27,6 +27,7 @@ import {
 import StaffDiscoveryPanel from '@/components/common/StaffDiscoveryPanel';
 import GroomTalentTree from './GroomTalentTree';
 import type { GroomTalentData } from '../../types/groomTalent';
+import type { GroomPersonality } from '../../types/groomPersonality';
 import { staffCareerStarLevel } from '@/lib/staffLevels';
 
 interface GroomDetailPanelProps {
@@ -39,7 +40,7 @@ interface GroomDetailPanelProps {
    * (owner ruling 2026-10-28, q244: stars give no bonus for now).
    */
   groomName: string;
-  groomPersonality: string;
+  groomPersonality: GroomPersonality;
   /** Only fetch when the panel is actually expanded. */
   enabled: boolean;
 }

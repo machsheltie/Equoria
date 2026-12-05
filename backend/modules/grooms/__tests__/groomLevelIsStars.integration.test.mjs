@@ -69,7 +69,7 @@ describe('grooms carry star levels, not the old 1-10 level (Equoria-2xxvd)', () 
     const groomData = (label, extra) => ({
       name: `${fixturePrefix}-${label}-${tag()}`,
       speciality: 'general',
-      personality: 'calm',
+      personality: 'gentle',
       userId: user.id,
       ...extra,
     });
@@ -108,8 +108,8 @@ describe('grooms carry star levels, not the old 1-10 level (Equoria-2xxvd)', () 
   });
 
   it('stars open no talent tier for now (q244): an Expert groom is refused like a level-1 groom', async () => {
-    const [firstCalmTalent] = getTalentTreeDefinitions().calm.tier1;
-    const result = await validateTalentSelection(expertGroom.id, 'tier1', firstCalmTalent.id);
+    const [firstGentleTalent] = getTalentTreeDefinitions().gentle.tier1;
+    const result = await validateTalentSelection(expertGroom.id, 'tier1', firstGentleTalent.id);
 
     expect(result).toEqual({
       valid: false,

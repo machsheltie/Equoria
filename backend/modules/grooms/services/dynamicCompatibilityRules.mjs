@@ -41,17 +41,17 @@ export const timeOfDayDefault = 1.0;
 
 // personality -> temperament -> match score (missing: 0.5).
 export const personalityMatchMatrix = deepFreeze({
-  calm: { nervous: 0.9, fearful: 0.9, reactive: 0.8, confident: 0.7, developing: 0.7 },
+  gentle: { nervous: 0.9, fearful: 0.9, reactive: 0.8, confident: 0.7, developing: 0.7 },
   energetic: { confident: 0.4, outgoing: 0.8, nervous: 0.3, fearful: 0.2, developing: 0.6 },
-  methodical: { developing: 0.4, complex: 0.5, confident: 0.4, nervous: 0.5, reactive: 0.4 },
+  patient: { developing: 0.4, complex: 0.5, confident: 0.4, nervous: 0.5, reactive: 0.4 },
 });
 export const personalityMatchDefault = 0.5;
 
 // personality -> temperament (or `all`) -> task effectiveness (missing: 0.6).
 export const taskEffectivenessMatrix = deepFreeze({
-  calm: { nervous: 0.9, fearful: 0.9, developing: 0.8 },
+  gentle: { nervous: 0.9, fearful: 0.9, developing: 0.8 },
   energetic: { confident: 0.9, outgoing: 0.8, curious: 0.8 },
-  methodical: { developing: 0.9, complex: 0.8, all: 0.7 },
+  patient: { developing: 0.9, complex: 0.8, all: 0.7 },
 });
 export const taskEffectivenessDefault = 0.6;
 
@@ -75,19 +75,19 @@ export const riskFactorRules = deepFreeze([
   {
     when: [
       { field: 'bondScore', op: 'lt', value: 15 },
-      { field: 'personality', op: 'eq', value: 'methodical' },
+      { field: 'personality', op: 'eq', value: 'patient' },
     ],
-    texts: ['Low-bonding horse may need more emotional approach than methodical'],
+    texts: ['Low-bonding horse may need more emotional approach than a patient groom'],
   },
 ]);
 
 export const strengthFactorRules = deepFreeze([
   {
     when: [
-      { field: 'personality', op: 'eq', value: 'calm' },
+      { field: 'personality', op: 'eq', value: 'gentle' },
       { field: 'temperament', op: 'in', value: ['nervous', 'fearful'] },
     ],
-    texts: ['Calm groom excellent for building trust with nervous horses'],
+    texts: ['Gentle groom excellent for building trust with nervous horses'],
   },
   {
     when: [
@@ -98,10 +98,10 @@ export const strengthFactorRules = deepFreeze([
   },
   {
     when: [
-      { field: 'personality', op: 'eq', value: 'methodical' },
+      { field: 'personality', op: 'eq', value: 'patient' },
       { field: 'temperament', op: 'eq', value: 'developing' },
     ],
-    texts: ['Methodical approach ideal for developing consistent routines'],
+    texts: ['Patient approach ideal for developing consistent routines'],
   },
   {
     when: [{ field: 'experienceLevel', op: 'eq', value: 'high' }],

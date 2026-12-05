@@ -224,7 +224,7 @@ describe('Player bodies cannot carry trait fields (Equoria-gu8jk)', () => {
         data: {
           name: `TestFixture-gu8jk-mentor-${randomBytes(4).toString('hex')}`,
           speciality: 'foalCare',
-          personality: 'calm',
+          personality: 'gentle',
           userId: player.id,
           experience: 2000,
           retired: true,

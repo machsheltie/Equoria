@@ -43,7 +43,7 @@ describe('Groom Talent Service', () => {
     testGroom = await prisma.groom.create({
       data: {
         name: `Test Groom ${testSuffix}`,
-        personality: 'calm',
+        personality: 'gentle',
         skillLevel: 'intermediate',
         speciality: 'foalCare',
         userId: testUser.id,
@@ -85,12 +85,12 @@ describe('Groom Talent Service', () => {
     test('should return complete talent tree definitions', async () => {
       const definitions = getTalentTreeDefinitions();
 
-      expect(definitions).toHaveProperty('calm');
+      expect(definitions).toHaveProperty('gentle');
       expect(definitions).toHaveProperty('energetic');
-      expect(definitions).toHaveProperty('methodical');
+      expect(definitions).toHaveProperty('patient');
 
-      // Check structure for calm personality
-      const calmTree = definitions.calm;
+      // Check structure for gentle personality
+      const calmTree = definitions.gentle;
       expect(calmTree).toHaveProperty('tier1');
       expect(calmTree).toHaveProperty('tier2');
       expect(calmTree).toHaveProperty('tier3');
@@ -131,7 +131,7 @@ describe('Groom Talent Service', () => {
       const lowLevelGroom = await prisma.groom.create({
         data: {
           name: `Low Level Groom ${randomBytes(4).toString('hex')}_${randomBytes(4).toString('hex')}`,
-          personality: 'calm',
+          personality: 'gentle',
           skillLevel: 'novice',
           speciality: 'foalCare',
           userId: testUser.id,
@@ -204,7 +204,7 @@ describe('Groom Talent Service', () => {
       const lowLevelGroom = await prisma.groom.create({
         data: {
           name: `Low Level Groom ${randomBytes(4).toString('hex')}_${randomBytes(4).toString('hex')}`,
-          personality: 'calm',
+          personality: 'gentle',
           skillLevel: 'novice',
           speciality: 'foalCare',
           userId: testUser.id,

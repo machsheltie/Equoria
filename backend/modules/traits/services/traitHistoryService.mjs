@@ -63,7 +63,7 @@ export async function logTraitAssignment(traitData, client = prisma) {
         select: { name: true, dateOfBirth: true },
       },
       groom: {
-        select: { name: true, epigeneticInfluenceType: true },
+        select: { name: true, personality: true },
       },
     },
   });

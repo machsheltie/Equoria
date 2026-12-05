@@ -35,6 +35,7 @@ import {
 import { getBreedProfile } from '../modules/horses/data/breedProfileLoader.mjs';
 import { birthDateForAge } from '../utils/horseAge.mjs';
 import { staffLevels } from '../constants/staffLevels.mjs';
+import { groomPersonalityValues } from '../constants/schema.mjs';
 
 // Pre-load the breed-starter-stats JSON so we can filter the breed pool
 // down to ONLY breeds that have a profile. The DB may contain test-leftover
@@ -353,13 +354,13 @@ async function seedPerformanceGrooms() {
     },
   });
 
-  const personalities = ['calm', 'energetic', 'methodical'];
   const specialties = ['foalCare', 'generalGrooming', 'competition'];
   const grooms = [];
 
   for (const user of users) {
     for (let i = 1; i <= performanceDataConfig.groomsPerUser; i++) {
-      const personality = personalities[Math.floor(Math.random() * personalities.length)];
+      const personality =
+        groomPersonalityValues[Math.floor(Math.random() * groomPersonalityValues.length)];
       const specialty = specialties[Math.floor(Math.random() * specialties.length)];
 
       // Schema fields (chunk-B fix 2026-04-30): the column is `speciality`

@@ -49,7 +49,7 @@ function meetsMentorLevel() {
  * Each perk provides specific bonuses to the protégé
  */
 export const legacyPerks = {
-  calm: [
+  gentle: [
     {
       id: 'gentleHands',
       name: 'Gentle Hands',
@@ -89,7 +89,7 @@ export const legacyPerks = {
       effect: { hyperactiveBonus: 0.2, focusImprovement: 0.1 },
     },
   ],
-  methodical: [
+  patient: [
     {
       id: 'dataDriven',
       name: 'Data Driven',
@@ -215,7 +215,7 @@ export async function checkLegacyEligibility(groomId) {
 
 /**
  * Get available legacy perks for a personality type
- * @param {string} personality - Personality type (calm, energetic, methodical)
+ * @param {string} personality - Canonical groom personality
  * @returns {Array} Array of available perks
  */
 export function getLegacyPerks(personality) {

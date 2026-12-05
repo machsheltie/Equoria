@@ -372,7 +372,7 @@ describe('dynamicCompatibilityScoring — branch coverage (Equoria-jkht)', () =>
   let branchUser;
   let branchHorse;
   let highExpGroom; // level=10, experience=200 → guaranteed highlyRecommended
-  let methodicalGroom; // epigeneticInfluenceType='methodical', high exp → cap test
+  let methodicalGroom; // personality='patient', high exp → cap test
   const cleanup = createCleanupTracker();
 
   beforeAll(async () => {
@@ -426,8 +426,7 @@ describe('dynamicCompatibilityScoring — branch coverage (Equoria-jkht)', () =>
           data: {
             name: `TestFixture-DC-MethodicalGroom-${ts}`,
             speciality: 'foalCare',
-            personality: 'methodical',
-            epigeneticInfluenceType: 'methodical',
+            personality: 'patient',
             experience: 200,
             userId: branchUser.id,
           },
@@ -575,7 +574,7 @@ describe('dynamicCompatibilityScoring — branch coverage (Equoria-jkht)', () =>
   });
 
   it('methodical groom: high-experience score is in valid range (exercises outer cap false branch)', async () => {
-    // methodical groom with high experience → experienceBonus=1.9
+    // patient groom with high experience → experienceBonus=1.9
     // A fresh horse has baseCompatibility > 0.5 so the outer condition is false — exercises that branch
     const result = await analyzePair(methodicalGroom.id, branchHorse.id, scoreCompatibility, {
       taskType: 'coatCheck',
@@ -652,8 +651,7 @@ describe('dynamicCompatibilityScoring — extended branch coverage (Equoria-rr7)
       data: {
         name: `TestFixture-RR7-Methodical-${ts}`,
         speciality: 'general',
-        personality: 'calm',
-        epigeneticInfluenceType: 'methodical',
+        personality: 'patient',
         experience: 0,
         skillLevel: 'novice',
         userId: rr7User.id,
@@ -665,7 +663,6 @@ describe('dynamicCompatibilityScoring — extended branch coverage (Equoria-rr7)
         name: `TestFixture-RR7-Energetic-${ts}`,
         speciality: 'general',
         personality: 'energetic',
-        epigeneticInfluenceType: 'energetic',
         experience: 0,
         skillLevel: 'novice',
         userId: rr7User.id,
@@ -742,26 +739,26 @@ describe('dynamicCompatibilityScoring — extended branch coverage (Equoria-rr7)
     expect(result.bondingPotential.potential).toBe(0.7);
   });
 
-  it('analyzeCompatibilityFactors: methodical groom → bonding potential=0.6 (line 727)', async () => {
+  it('analyzeCompatibilityFactors: patient groom → bonding potential=0.6 (line 727)', async () => {
     const result = await analyzeCompatibilityFactors(rr7MethodicalGroom.id, rr7Horse.id);
-    // methodical → potential=0.6
+    // patient → potential=0.6
     expect(result.bondingPotential.potential).toBe(0.6);
   });
 
-  it('analyzeCompatibilityFactors: methodical + low bond (bondScore=0) → risk factor added (line 780)', async () => {
+  it('analyzeCompatibilityFactors: patient + low bond (bondScore=0) → risk factor added (line 780)', async () => {
     const result = await analyzeCompatibilityFactors(rr7MethodicalGroom.id, rr7Horse.id);
-    // bondScore < 15 && methodical → pushes risk factor
+    // bondScore < 15 && patient → pushes risk factor
     expect(Array.isArray(result.riskFactors)).toBe(true);
-    expect(result.riskFactors.some(r => r.includes('methodical'))).toBe(true);
+    expect(result.riskFactors.some(r => r.includes('patient'))).toBe(true);
   });
 
-  it('analyzeCompatibilityFactors: methodical + developing temperament → strength factor (line 803)', async () => {
+  it('analyzeCompatibilityFactors: patient + developing temperament → strength factor (line 803)', async () => {
     const result = await analyzeCompatibilityFactors(rr7MethodicalGroom.id, rr7Horse.id);
     // rr7Horse has no epigenetic flags → primaryTemperament='developing'
-    // methodical + developing → strengthFactor pushed
+    // patient + developing → strengthFactor pushed
     expect(Array.isArray(result.strengthFactors)).toBe(true);
     expect(
-      result.strengthFactors.some(s => s.includes('Methodical') || s.includes('methodical') || s.includes('routine')),
+      result.strengthFactors.some(s => s.includes('Patient') || s.includes('patient') || s.includes('routine')),
     ).toBe(true);
   });
 });

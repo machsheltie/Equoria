@@ -37,7 +37,7 @@ const oneGroom = [
     name: 'Alice Thornton',
     skillLevel: 'Expert',
     specialty: 'Dressage',
-    personality: 'Calm',
+    personality: 'gentle',
     experience: 8,
     sessionRate: 150,
     isActive: true,

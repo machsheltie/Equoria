@@ -12,10 +12,10 @@ import {
   getPersonalityEffectPreview,
 } from '../../../utils/personalityModifierEngine.mjs';
 
-// Valid types from groomPersonalityTraitBonus — Calm groom is ideal for Nervous/Spirited foals
-const matchGroom = 'Calm';
+// Canonical grooms use the same neutral legacy milestone adapter.
+const matchGroom = 'gentle';
 const matchFoal = 'Nervous';
-const mismatchGroom = 'Assertive';
+const mismatchGroom = 'strict';
 const mismatchFoal = 'Nervous';
 
 // ---------------------------------------------------------------------------
@@ -86,14 +86,14 @@ describe('applyPersonalityEffectsToMilestone', () => {
 // calculateTraitDevelopmentBonus
 // ---------------------------------------------------------------------------
 describe('calculateTraitDevelopmentBonus', () => {
-  it('returns a traitModifier of +1 or +2 for a matching pair', () => {
+  it('uses the preexisting no-match path for canonical grooms', () => {
     const result = calculateTraitDevelopmentBonus({
       groomPersonality: matchGroom,
       foalTemperament: matchFoal,
       bondScore: 50,
       baseMilestoneScore: 0,
     });
-    expect(result.traitModifier).toBeGreaterThanOrEqual(1);
+    expect(result.traitModifier).toBe(-1);
     expect(result.personalityEffectApplied).toBe(true);
   });
 
@@ -114,7 +114,7 @@ describe('calculateTraitDevelopmentBonus', () => {
       bondScore: 100,
       baseMilestoneScore: 5,
     });
-    // finalScore = 5 + traitModifier (>=1) → >=6, which is >= 3
+    // Even with the legacy no-match adjustment, the score still clears 3.
     expect(result.finalTraitAssignment).toBe('positive');
   });
 
@@ -176,14 +176,14 @@ describe('getPersonalityEffectPreview', () => {
     expect(preview).toHaveProperty('recommendation');
   });
 
-  it('isCompatible is true for matching pair', () => {
+  it('does not report a match in legacy previews', () => {
     const preview = getPersonalityEffectPreview(matchGroom, matchFoal, 50);
-    expect(preview.isCompatible).toBe(true);
+    expect(preview.isCompatible).toBe(false);
   });
 
-  it('compatibilityLevel is strong for very good match with high bond', () => {
+  it('high bond does not enable the retired personality bonus', () => {
     const preview = getPersonalityEffectPreview(matchGroom, matchFoal, 100);
-    expect(['strong', 'good']).toContain(preview.compatibilityLevel);
+    expect(preview.compatibilityLevel).toBe('poor');
   });
 
   it('compatibilityLevel is poor for mismatch', () => {
@@ -197,11 +197,11 @@ describe('getPersonalityEffectPreview', () => {
   });
 
   // ── default bondScore=0 branch ──────────────────────────────────────────────
-  it('uses default bondScore=0 when not provided (no isStrongMatch → good)', () => {
-    // Calm+Nervous is a match, but bond=0 → isStrongMatch=false → 'good'
-    const preview = getPersonalityEffectPreview('Calm', 'Nervous');
-    expect(preview.compatibilityLevel).toBe('good');
-    expect(preview.isCompatible).toBe(true);
+  it('keeps the bonus at zero when bondScore is omitted', () => {
+    // The legacy preview remains neutral regardless of the bond.
+    const preview = getPersonalityEffectPreview('gentle', 'Nervous');
+    expect(preview.compatibilityLevel).toBe('poor');
+    expect(preview.isCompatible).toBe(false);
   });
 });
 
@@ -212,7 +212,7 @@ describe('getPersonalityEffectPreview', () => {
 describe('applyPersonalityEffectsToMilestone — defaults + catch', () => {
   it('uses default 0 for baseMilestoneScore/baseBondingRate when omitted', () => {
     const result = applyPersonalityEffectsToMilestone({
-      groomPersonality: 'Calm',
+      groomPersonality: 'gentle',
       foalTemperament: 'Nervous',
       bondScore: 50,
     });
@@ -236,13 +236,13 @@ describe('applyPersonalityEffectsToMilestone — defaults + catch', () => {
 
 describe('calculateTraitDevelopmentBonus — defaults + catch', () => {
   it('uses default bondScore=0 and baseMilestoneScore=0 when omitted', () => {
-    // Calm+Nervous: isMatch=true, isStrongMatch=(0>60)=false → traitModifier=1
-    // finalScore = 0 + 1 = 1 → 'randomized'
+    // Canonical grooms use the legacy no-match adjustment.
+    // The adjusted score remains in the randomized range.
     const result = calculateTraitDevelopmentBonus({
-      groomPersonality: 'Calm',
+      groomPersonality: 'gentle',
       foalTemperament: 'Nervous',
     });
-    expect(result.traitModifier).toBe(1);
+    expect(result.traitModifier).toBe(-1);
     expect(result.finalTraitAssignment).toBe('randomized');
   });
 

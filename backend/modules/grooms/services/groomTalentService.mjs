@@ -33,7 +33,7 @@ export const talentRequirements = {
  * Talent tree definitions by personality type
  */
 export const talentTrees = {
-  calm: {
+  gentle: {
     tier1: [
       {
         id: 'gentleHands',
@@ -103,7 +103,7 @@ export const talentTrees = {
       },
     ],
   },
-  methodical: {
+  patient: {
     tier1: [
       {
         id: 'dataDriven',
@@ -321,7 +321,7 @@ export async function applyTalentEffects(groomId, baseInteraction) {
   // Apply effects from each selected talent
   ['tier1', 'tier2', 'tier3'].forEach(tier => {
     const selectedTalentId = selections[tier];
-    if (selectedTalentId && personalityTree[tier]) {
+    if (selectedTalentId && personalityTree?.[tier]) {
       const talent = personalityTree[tier].find(t => t.id === selectedTalentId);
       if (talent) {
         talentBonuses.push({

@@ -228,11 +228,13 @@ describe('groomSkillLevelValues', () => {
 });
 
 describe('groomPersonalities', () => {
-  it('is an object with string values', () => {
-    expect(typeof groomPersonalities).toBe('object');
-    for (const v of Object.values(groomPersonalities)) {
-      expect(typeof v).toBe('string');
-    }
+  it('contains exactly the four canonical personalities', () => {
+    expect(groomPersonalities).toEqual({
+      GENTLE: 'gentle',
+      ENERGETIC: 'energetic',
+      PATIENT: 'patient',
+      STRICT: 'strict',
+    });
   });
 });
 

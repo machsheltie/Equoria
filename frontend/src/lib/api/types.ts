@@ -15,6 +15,7 @@
  */
 
 import type { HealthBand } from '../healthWords';
+import type { GroomPersonality } from '../../types/groomPersonality';
 
 export interface TrainableHorse {
   id: number;
@@ -328,7 +329,7 @@ export interface Groom {
   /** Equoria-nawn5: star level (rookie..expert); shown through StaffLevelStars, never raw. */
   starLevel?: string;
   specialty: string;
-  personality: string;
+  personality: GroomPersonality;
   experience: number;
   /**
    * Equoria-fby1t (owner ruling, 2026-09-14) — the groom's age in game-years, shown

@@ -22,8 +22,8 @@ import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createTestUser, createTestHorse, cleanupTestData } from '../../../tests/helpers/testAuth.mjs';
 
-// A calm groom suits a reactive foal (utils/groomPersonalityTraitBonus.mjs).
-const calmGroom = 'Calm';
+// A gentle groom suits a reactive foal under the canonical temperament synergy.
+const gentleGroom = 'gentle';
 const reactiveFoal = 'Reactive';
 const fixturePrefix = 'TestFixture-2wdp8-impact';
 const internals = ['traitModifier', 'bondModifier', 'traitDevBonus', 'isStrongMatch', 'idealMatches'];
@@ -49,7 +49,7 @@ beforeAll(async () => {
     data: {
       name: `${fixturePrefix}-groom-${tag}`,
       speciality: 'foalCare',
-      personality: calmGroom,
+      personality: gentleGroom,
       skillLevel: 'novice',
       userId: created.user.id,
     },

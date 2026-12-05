@@ -66,11 +66,11 @@ describe('getTalentTreeDefinitions', () => {
     expect(Object.keys(result).length).toBeGreaterThan(0);
   });
 
-  it('calm personality tree has tier1 talents', () => {
+  it('gentle personality tree has tier1 talents', () => {
     const result = getTalentTreeDefinitions();
-    expect(result.calm).toBeDefined();
-    expect(Array.isArray(result.calm.tier1)).toBe(true);
-    expect(result.calm.tier1.length).toBeGreaterThan(0);
+    expect(result.gentle).toBeDefined();
+    expect(Array.isArray(result.gentle.tier1)).toBe(true);
+    expect(result.gentle.tier1.length).toBeGreaterThan(0);
   });
 });
 
@@ -122,7 +122,7 @@ describe('groomTalentService — branch coverage (Equoria-jkht)', () => {
   let ttUser;
   let ttGroomCalmL5; // personality='calm', level=5, tier1 selected in beforeAll
   let ttGroomCalmL5Fresh; // personality='calm', level=5, no talent selections
-  let ttGroomGentleL3; // personality='gentle', level=3 → invalidPersonalityTier
+  let ttGroomStrictL3; // personality='strict', level=3 → invalidPersonalityTier
   // Equoria-1ohys: fail-loud scoped cleanup for this describe's fixtures.
   const ttCleanup = createCleanupTracker();
 
@@ -155,13 +155,13 @@ describe('groomTalentService — branch coverage (Equoria-jkht)', () => {
       },
     });
 
-    [ttGroomCalmL5, ttGroomCalmL5Fresh, ttGroomGentleL3] = await createSequentially([
+    [ttGroomCalmL5, ttGroomCalmL5Fresh, ttGroomStrictL3] = await createSequentially([
       () =>
         prisma.groom.create({
           data: {
             name: `TestFixture-TT-CalmL5-${ts}`,
             speciality: 'foalCare',
-            personality: 'calm',
+            personality: 'gentle',
             userId: ttUser.id,
           },
         }),
@@ -170,16 +170,16 @@ describe('groomTalentService — branch coverage (Equoria-jkht)', () => {
           data: {
             name: `TestFixture-TT-CalmL5Fresh-${ts}`,
             speciality: 'foalCare',
-            personality: 'calm',
+            personality: 'gentle',
             userId: ttUser.id,
           },
         }),
       () =>
         prisma.groom.create({
           data: {
-            name: `TestFixture-TT-GentleL3-${ts}`,
+            name: `TestFixture-TT-StrictL3-${ts}`,
             speciality: 'foalCare',
-            personality: 'gentle',
+            personality: 'strict',
             userId: ttUser.id,
           },
         }),
@@ -199,9 +199,9 @@ describe('groomTalentService — branch coverage (Equoria-jkht)', () => {
     expect(result.reason).toBe('invalidTalent');
   });
 
-  it('invalidPersonalityTier: personality not in TALENT_TREES (gentle)', async () => {
-    // gentle personality → TALENT_TREES.gentle is undefined → invalidPersonalityTier
-    const result = await validateTalentSelection(ttGroomGentleL3.id, 'tier1', 'anyTalent');
+  it('invalidPersonalityTier: personality not in TALENT_TREES (strict)', async () => {
+    // strict personality → TALENT_TREES.strict is undefined → invalidPersonalityTier
+    const result = await validateTalentSelection(ttGroomStrictL3.id, 'tier1', 'anyTalent');
     expect(result.valid).toBe(false);
     expect(result.reason).toBe('invalidPersonalityTier');
   });
@@ -287,7 +287,7 @@ describe('groomTalentService — selectTalent and effect branches (Equoria-rr7)'
           data: {
             name: `TestFixture-ST2-CalmL3-${ts}`,
             speciality: 'foalCare',
-            personality: 'calm',
+            personality: 'gentle',
             userId: st2User.id,
           },
         }),
@@ -296,7 +296,7 @@ describe('groomTalentService — selectTalent and effect branches (Equoria-rr7)'
           data: {
             name: `TestFixture-ST2-CalmL8-${ts}`,
             speciality: 'foalCare',
-            personality: 'calm',
+            personality: 'gentle',
             userId: st2User.id,
           },
         }),

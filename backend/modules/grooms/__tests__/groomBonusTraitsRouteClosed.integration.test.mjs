@@ -74,8 +74,7 @@ describe('🔒 REGRESSION: PUT /api/v1/grooms/:id/bonus-traits is closed (Equori
         speciality: 'foalCare',
         experience: 10,
         skillLevel: 'expert',
-        personality: 'calm',
-        epigeneticInfluenceType: 'calm',
+        personality: 'gentle',
         sessionRate: 25.0,
         bonusTraitMap: {
           sensitive: 0.2,

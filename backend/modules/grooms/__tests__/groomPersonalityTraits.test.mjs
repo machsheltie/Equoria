@@ -2,7 +2,7 @@
  * groomPersonalityTraits service unit tests (Equoria-rr7 coverage sprint).
  *
  * getPersonalityTraitDefinitions: pure, no DB.
- * Remaining functions: DB fixture — user + groom (epigeneticInfluenceType=calm) + horse.
+ * Remaining functions: DB fixture — user + groom (personality=gentle) + horse.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -10,6 +10,7 @@ import { randomBytes } from 'node:crypto';
 import {
   getPersonalityTraitDefinitions,
   getGroomPersonalityTraits,
+  personalityTraitsFor,
   calculatePersonalityModifiers,
   analyzePersonalityCompatibility,
 } from '../services/groomPersonalityTraits.mjs';
@@ -60,7 +61,6 @@ beforeAll(async () => {
       name: `TestFixture-GroomPersonGroom-${Date.now()}`,
       speciality: 'foalCare',
       personality: 'gentle',
-      epigeneticInfluenceType: 'calm',
       userId: user.id,
     },
   });
@@ -81,8 +81,8 @@ describe('getPersonalityTraitDefinitions', () => {
     const result = await getPersonalityTraitDefinitions();
     expect(result).toBeDefined();
     expect(typeof result.personalities).toBe('object');
-    expect(result.personalities).toHaveProperty('calm');
-    expect(result.personalities).toHaveProperty('balanced');
+    expect(result.personalities).toHaveProperty('gentle');
+    expect(result.personalities).toHaveProperty('strict');
   });
 
   it('returns compatibilityMatrix', async () => {
@@ -105,12 +105,12 @@ describe('getGroomPersonalityTraits', () => {
     await expect(getGroomPersonalityTraits(999999999)).rejects.toThrow();
   });
 
-  it('returns trait shape for known groom with calm personality', async () => {
+  it('returns trait shape for known groom with gentle personality', async () => {
     const result = await getGroomPersonalityTraits(groom.id);
 
     expect(result).toBeDefined();
     expect(result.groomId).toBe(groom.id);
-    expect(result.primaryPersonality).toBe('calm');
+    expect(result.primaryPersonality).toBe('gentle');
     expect(typeof result.experienceLevel).toBe('string');
     expect(typeof result.traitStrength).toBe('number');
     expect(Array.isArray(result.traits)).toBe(true);
@@ -202,7 +202,6 @@ describe('groomPersonalityTraits — branch coverage (Equoria-jkht)', () => {
         name: `TestFixture-GPT-MediumGroom-${ts}`,
         speciality: 'foalCare',
         personality: 'gentle',
-        epigeneticInfluenceType: 'calm',
         experience: 51,
         userId: gptUser.id,
       },
@@ -214,19 +213,17 @@ describe('groomPersonalityTraits — branch coverage (Equoria-jkht)', () => {
         name: `TestFixture-GPT-HighGroom-${ts}`,
         speciality: 'foalCare',
         personality: 'gentle',
-        epigeneticInfluenceType: 'calm',
         experience: 101,
         userId: gptUser.id,
       },
     });
 
-    // experience=201 → 'expert'; calm + fearful horse → overallScore > 0.7
+    // experience=201 → 'expert'; gentle + fearful horse → overallScore > 0.7
     calmExpertGroom = await prisma.groom.create({
       data: {
         name: `TestFixture-GPT-ExpertGroom-${ts}`,
         speciality: 'foalCare',
         personality: 'gentle',
-        epigeneticInfluenceType: 'calm',
         experience: 201,
         userId: gptUser.id,
       },
@@ -237,8 +234,7 @@ describe('groomPersonalityTraits — branch coverage (Equoria-jkht)', () => {
       data: {
         name: `TestFixture-GPT-EnergeticGroom-${ts}`,
         speciality: 'foalCare',
-        personality: 'active',
-        epigeneticInfluenceType: 'energetic',
+        personality: 'energetic',
         experience: 0,
         userId: gptUser.id,
       },
@@ -271,7 +267,7 @@ describe('groomPersonalityTraits — branch coverage (Equoria-jkht)', () => {
 
   // CONTRACT CHANGED BY THE OWNER, 2026-10-29 (q300, Equoria-efs4j): the old
   // epigeneticFlags store is dropped with every reader. Old contract: this horse
-  // was fearful, so the calm expert scored > 0.7 (strengths, "Excellent") and the
+  // was fearful, so the gentle expert scored > 0.7 (strengths, "Excellent") and the
   // energetic groom < 0.4 (challenges, "calm, patient groom"). New contract: no
   // horse has flags, so both get the no-flag result a flagless horse always got.
   it.each([
@@ -331,7 +327,6 @@ describe('groomPersonalityTraits — branch coverage (Equoria-jkht)', () => {
             name: `TestFixture-GP-EnergeticGroom-${ts}`,
             speciality: 'foalCare',
             personality: 'energetic',
-            epigeneticInfluenceType: 'energetic',
             userId: gpUser.id,
           },
         }),
@@ -340,8 +335,7 @@ describe('groomPersonalityTraits — branch coverage (Equoria-jkht)', () => {
           data: {
             name: `TestFixture-GP-CalmExpert-${ts}`,
             speciality: 'foalCare',
-            personality: 'calm',
-            epigeneticInfluenceType: 'calm',
+            personality: 'gentle',
             experience: 250,
             userId: gpUser.id,
           },
@@ -351,8 +345,7 @@ describe('groomPersonalityTraits — branch coverage (Equoria-jkht)', () => {
           data: {
             name: `TestFixture-GP-CalmMedium-${ts}`,
             speciality: 'foalCare',
-            personality: 'calm',
-            epigeneticInfluenceType: 'calm',
+            personality: 'gentle',
             experience: 75,
             userId: gpUser.id,
           },
@@ -362,8 +355,7 @@ describe('groomPersonalityTraits — branch coverage (Equoria-jkht)', () => {
           data: {
             name: `TestFixture-GP-CalmHigh-${ts}`,
             speciality: 'foalCare',
-            personality: 'calm',
-            epigeneticInfluenceType: 'calm',
+            personality: 'gentle',
             experience: 150,
             userId: gpUser.id,
           },
@@ -438,7 +430,7 @@ describe('groomPersonalityTraits — branch coverage (Equoria-jkht)', () => {
 
   // ── calculatePersonalityModifiers — trustBuilding task branch ────────────────
   it('trustBuilding task: gentle trait trustBuilding effect applied', async () => {
-    // outer calm groom → gentle trait has trustBuilding:1.4 (neutral compatibility, Equoria-efs4j)
+    // outer gentle groom → gentle trait has trustBuilding:1.4 (neutral compatibility, Equoria-efs4j)
     const result = await calculatePersonalityModifiers(groom.id, gpHorseFearfulReactive.id, 'trustBuilding');
     expect(result.taskEffectiveness).toBeGreaterThan(1.0);
   });
@@ -468,60 +460,21 @@ describe('groomPersonalityTraits — branch coverage (Equoria-jkht)', () => {
 });
 
 // ── groomPersonalityTraits — remaining branches (Equoria-rr7) ─────────────────
-// Line 247: unknown epigeneticInfluenceType → throws
-// Line 392: analyzePersonalityCompatibility non-existent horse → throws
-
-describe('groomPersonalityTraits — remaining branches (Equoria-rr7)', () => {
-  let rbrUser;
-  let rbrGroomBadType;
-  const cleanup = createCleanupTracker();
-
-  beforeAll(async () => {
-    const ts = Date.now();
-    const rand = () => Math.random().toString(36).slice(2, 8);
-
-    rbrUser = await prisma.user.create({
-      data: {
-        emailVerified: true,
-        email: `rbr-${ts}-${rand()}@test.com`,
-        username: `rbr${ts}${rand()}`,
-        password: 'irrelevant-hash',
-        firstName: 'RBR',
-        lastName: 'Branch',
-        money: 1000,
-      },
-    });
-
-    rbrGroomBadType = await prisma.groom.create({
-      data: {
-        name: `TestFixture-RBR-BadType-${ts}`,
-        speciality: 'foalCare',
-        personality: 'gentle',
-        epigeneticInfluenceType: 'invalidTypeXyz',
-        userId: rbrUser.id,
-      },
-    });
-  }, 60000);
-
-  // FK order: grooms (Restrict on user) → user. The `?.` guard
-  // tolerates a fixture that failed to create (id undefined) without a
-  // TypeError, while still deleting what exists.
-  afterAll(() => {
-    cleanup.add(() => prisma.groom.deleteMany({ where: { name: { startsWith: 'TestFixture-RBR-' } } }), 'rbrGrooms');
-    cleanup.add(() => prisma.user.delete({ where: { id: rbrUser?.id } }), 'rbrUser');
-    return cleanup.run();
-  }, 30000);
-
-  it('getGroomPersonalityTraits: unknown epigeneticInfluenceType → throws (line 247)', async () => {
-    await expect(getGroomPersonalityTraits(rbrGroomBadType.id)).rejects.toThrow('Unknown personality type');
+describe('groom personality compatibility input boundaries', () => {
+  it('rejects unknown personalities in the pure scorer', () => {
+    expect(() => personalityTraitsFor({ personality: 'invalidTypeXyz' })).toThrow('Unknown personality type');
   });
 
-  it('analyzePersonalityCompatibility: non-existent horse → throws (line 392)', async () => {
-    // outer `groom` has valid epigeneticInfluenceType='calm'; horseId 999999999 does not exist
+  it('returns a neutral legacy trait profile for a strict groom', () => {
+    const profile = personalityTraitsFor({ personality: 'strict', experience: 0 });
+    expect(profile.primaryPersonality).toBe('strict');
+    expect(profile.traits).toEqual([]);
+  });
+
+  it('rejects a missing horse in the database-backed analysis', async () => {
     await expect(analyzePersonalityCompatibility(groom.id, 999999999)).rejects.toThrow('Horse not found');
   });
 });
-
 // ── per-personality detail (folded from tests/services/groomPersonalityTraits.test.mjs) ──
 // Equoria-k1vly B: the cases the module file did not already pin — each personality's
 // named traits and strength band, the 'low' experience level, the trait-definition
@@ -551,9 +504,9 @@ describe('groomPersonalityTraits — per-personality detail (Equoria-k1vly)', ()
 
     gpfGrooms = await createSequentially(
       [
-        ['Calm', 'calm', 150], // high experience
+        ['Gentle', 'gentle', 150], // high experience
         ['Energetic', 'energetic', 25], // low experience
-        ['Methodical', 'methodical', 80], // medium experience
+        ['Patient', 'patient', 80], // medium experience
       ].map(
         ([label, type, experience]) =>
           () =>
@@ -562,7 +515,6 @@ describe('groomPersonalityTraits — per-personality detail (Equoria-k1vly)', ()
                 name: `TestFixture-GPF-${label}-${ts}`,
                 speciality: 'foalCare',
                 personality: type,
-                epigeneticInfluenceType: type,
                 experience,
                 userId: gpfUser.id,
               },
@@ -601,11 +553,11 @@ describe('groomPersonalityTraits — per-personality detail (Equoria-k1vly)', ()
     return cleanup.run();
   }, 30000);
 
-  it('a calm groom with high experience is patient, gentle and consistent, with strong traits', async () => {
+  it('a gentle groom with high experience is patient, gentle and consistent, with strong traits', async () => {
     const [calmGroom] = gpfGrooms;
     const traits = await getGroomPersonalityTraits(calmGroom.id);
     expect(traits.groomId).toBe(calmGroom.id);
-    expect(traits.primaryPersonality).toBe('calm');
+    expect(traits.primaryPersonality).toBe('gentle');
     const traitNames = traits.traits.map(t => t.name);
     expect(traitNames).toContain('patient');
     expect(traitNames).toContain('gentle');
@@ -625,9 +577,9 @@ describe('groomPersonalityTraits — per-personality detail (Equoria-k1vly)', ()
     expect(traits.traitStrength).toBeLessThan(0.5);
   });
 
-  it('a methodical groom with medium experience is systematic, thorough and precise, with medium traits', async () => {
+  it('a patient groom with medium experience is systematic, thorough and precise, with medium traits', async () => {
     const traits = await getGroomPersonalityTraits(gpfGrooms[2].id);
-    expect(traits.primaryPersonality).toBe('methodical');
+    expect(traits.primaryPersonality).toBe('patient');
     const traitNames = traits.traits.map(t => t.name);
     expect(traitNames).toContain('systematic');
     expect(traitNames).toContain('thorough');
@@ -641,9 +593,9 @@ describe('groomPersonalityTraits — per-personality detail (Equoria-k1vly)', ()
   // flags, so every pair gets the no-flag values: compatibility 0.6, modifiers that
   // do not depend on the horse.
   it.each([
-    ['calm', 0, 'trustBuilding'],
+    ['gentle', 0, 'trustBuilding'],
     ['energetic', 1, 'desensitization'],
-    ['methodical', 2, 'hoofHandling'],
+    ['patient', 2, 'hoofHandling'],
   ])('a %s groom gets the same no-flag modifiers with every horse', async (_label, groomIndex, taskType) => {
     const results = [];
     for (const horse of gpfHorses) {
@@ -679,12 +631,12 @@ describe('groomPersonalityTraits — per-personality detail (Equoria-k1vly)', ()
     }
   });
 
-  it('getPersonalityTraitDefinitions defines calm, energetic and methodical with full trait entries', async () => {
+  it('getPersonalityTraitDefinitions defines calm, energetic and patient with full trait entries', async () => {
     const definitions = await getPersonalityTraitDefinitions();
-    expect(definitions.personalities.calm).toBeDefined();
+    expect(definitions.personalities.gentle).toBeDefined();
     expect(definitions.personalities.energetic).toBeDefined();
-    expect(definitions.personalities.methodical).toBeDefined();
-    const calmTraits = definitions.personalities.calm.traits;
+    expect(definitions.personalities.patient).toBeDefined();
+    const calmTraits = definitions.personalities.gentle.traits;
     expect(Array.isArray(calmTraits)).toBe(true);
     expect(calmTraits.length).toBeGreaterThan(0);
     const [firstTrait] = calmTraits;

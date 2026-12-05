@@ -27,8 +27,8 @@ const neutralOverallCompatibility = 0.6;
 
 // Personality trait definitions
 const personalityTraitDefinitions = {
-  calm: {
-    name: 'Calm',
+  gentle: {
+    name: 'Gentle',
     description: 'Steady, patient, and reassuring approach to horse care',
     traits: [
       {
@@ -124,8 +124,8 @@ const personalityTraitDefinitions = {
       },
     ],
   },
-  methodical: {
-    name: 'Methodical',
+  patient: {
+    name: 'Patient',
     description: 'Systematic, thorough, and precise approach to horse care',
     traits: [
       {
@@ -174,53 +174,12 @@ const personalityTraitDefinitions = {
       },
     ],
   },
-  balanced: {
-    name: 'Balanced',
-    description: 'Well-rounded, adaptable approach combining multiple care styles',
-    traits: [
-      {
-        name: 'adaptable',
-        description: 'Adjusts approach based on horse needs and situations',
-        effects: {
-          bondingModifier: 1.15,
-          qualityModifier: 1.15,
-          adaptabilityBonus: 1.2,
-        },
-        compatibleWith: ['all-types'],
-        incompatibleWith: [],
-      },
-      {
-        name: 'versatile',
-        description: 'Competent across various care activities and horse types',
-        effects: {
-          skillRange: 1.2,
-          consistencyBonus: 1.1,
-          learningModifier: 1.1,
-        },
-        compatibleWith: ['mixed-temperaments'],
-        incompatibleWith: [],
-      },
-      {
-        name: 'moderate',
-        description: 'Provides steady, reliable care without extremes',
-        effects: {
-          trustBuilding: 1.1,
-          reliabilityBonus: 1.2,
-        },
-        compatibleWith: ['stable', 'developing'],
-        incompatibleWith: ['crisis-situations'],
-      },
-      {
-        name: 'composed',
-        description: 'Maintains calm professionalism in varied situations',
-        effects: {
-          emotionalStability: 1.2,
-          confidenceBuilding: 1.1,
-        },
-        compatibleWith: ['all-ages', 'varied-temperaments'],
-        incompatibleWith: [],
-      },
-    ],
+  // No legacy trait profile exists for strict grooms. Keep the existing
+  // compatibility response shape with zero additional traits until G3.
+  strict: {
+    name: 'Strict',
+    description: 'No legacy personality traits',
+    traits: [],
   },
 };
 
@@ -231,7 +190,7 @@ export async function getGroomPersonalityTraits(groomId) {
     select: {
       id: true,
       name: true,
-      epigeneticInfluenceType: true,
+      personality: true,
       experience: true,
     },
   });
@@ -245,9 +204,9 @@ export async function getGroomPersonalityTraits(groomId) {
 
 /** A groom row's personality traits, scaled by experience; throws for an unknown type. Pure. */
 export function personalityTraitsFor(groom) {
-  const personalityDef = personalityTraitDefinitions[groom.epigeneticInfluenceType];
-  if (!personalityDef) {
-    throw new Error(`Unknown personality type: ${groom.epigeneticInfluenceType}`);
+  const personalityDef = personalityTraitDefinitions[groom.personality];
+  if (!Object.hasOwn(personalityTraitDefinitions, groom.personality)) {
+    throw new Error(`Unknown personality type: ${groom.personality}`);
   }
 
   const experienceLevel = calculateExperienceLevel(groom.experience);
@@ -264,7 +223,7 @@ export function personalityTraitsFor(groom) {
   return {
     groomId: groom.id,
     groomName: groom.name,
-    primaryPersonality: groom.epigeneticInfluenceType,
+    primaryPersonality: groom.personality,
     experienceLevel,
     traitStrength,
     traits: enhancedTraits,
@@ -483,7 +442,7 @@ function getCompatibilityLevel(score) {
  */
 function generateCompatibilityMatrix() {
   return {
-    calm: {
+    gentle: {
       strengths: ['fearful', 'insecure', 'reactive', 'fragile'],
       neutral: ['confident', 'brave', 'social'],
       challenges: [],
@@ -493,7 +452,7 @@ function generateCompatibilityMatrix() {
       neutral: [],
       challenges: ['fearful', 'insecure', 'fragile', 'reactive'],
     },
-    methodical: {
+    patient: {
       strengths: ['developing', 'learning', 'structured'],
       neutral: ['confident', 'brave', 'social', 'calm'],
       challenges: ['impatient', 'chaotic'],

@@ -154,7 +154,7 @@ describe('CWE-639 adjacent-locations sweep (Equoria-4o39)', () => {
         name: `CweGroomA-${randomBytes(8).toString('hex')}`,
         userId: userA.id,
         speciality: 'TRAINING',
-        personality: 'diligent',
+        personality: 'patient',
       },
     });
     groomB = await prisma.groom.create({
@@ -162,7 +162,7 @@ describe('CWE-639 adjacent-locations sweep (Equoria-4o39)', () => {
         name: `CweGroomB-${randomBytes(8).toString('hex')}`,
         userId: userB.id,
         speciality: 'CARE',
-        personality: 'calm',
+        personality: 'gentle',
       },
     });
   });

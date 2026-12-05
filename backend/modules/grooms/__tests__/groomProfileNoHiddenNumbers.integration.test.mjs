@@ -24,8 +24,8 @@ import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 import { getGroomProfile } from '../controllers/groomRosterController.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
-// A calm groom suits a reactive foal (utils/groomPersonalityTraitBonus.mjs).
-const calmGroom = 'Calm';
+// A gentle groom suits a reactive foal under the canonical temperament synergy.
+const gentleGroom = 'gentle';
 const reactiveFoal = 'Reactive';
 const fixturePrefix = 'TestFixture-2wdp8-profile';
 
@@ -74,7 +74,7 @@ describe('GET /grooms/:id/profile sends no compatibility numbers or tables', () 
       data: {
         name: `${fixturePrefix}-groom-${suffix}`,
         speciality: 'foalCare',
-        personality: calmGroom,
+        personality: gentleGroom,
         skillLevel: 'novice',
         userId: user.id,
       },

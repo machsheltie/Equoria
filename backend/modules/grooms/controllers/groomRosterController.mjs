@@ -16,6 +16,7 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
+import { getTemperamentGroomSynergy } from '../../horses/index.mjs';
 import { parsePaginationParams } from '../../../utils/paginationHelper.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 // Equoria-fby1t (owner, 2026-09-14): the player may SEE a groom's age —
@@ -165,17 +166,9 @@ export async function getGroomProfile(req, res) {
     }
 
     // Calculate personality compatibility with current assignments
-    const { calculatePersonalityCompatibility } =
-      await import('../../../utils/groomPersonalityTraitBonus.mjs');
     const personalityCompatibility = groom.groomAssignments
       .map(assignment => {
         if (assignment.foal.temperament) {
-          const compatibility = calculatePersonalityCompatibility(
-            groom.personality,
-            assignment.foal.temperament,
-            assignment.foal.bondScore,
-          );
-
           // Owner ruling 2026-10-28 (q164, Equoria-2wdp8): the player learns
           // whether the pairing suits, never the table, modifiers or bond
           // threshold behind it.
@@ -183,7 +176,8 @@ export async function getGroomProfile(req, res) {
             foalId: assignment.foal.id,
             foalName: assignment.foal.name,
             foalTemperament: assignment.foal.temperament,
-            suitsFoal: compatibility.isMatch,
+            suitsFoal:
+              getTemperamentGroomSynergy(assignment.foal.temperament, groom.personality) > 0,
           };
         }
         return null;

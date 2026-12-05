@@ -103,7 +103,7 @@ describe('Groom Retirement Routes', () => {
     testGroom = await prisma.groom.create({
       data: {
         name: `Test Groom ${ts}`,
-        personality: 'calm',
+        personality: 'gentle',
         skillLevel: 'intermediate',
         speciality: 'foalCare',
         userId: testUser.id,
@@ -233,9 +233,9 @@ describe('Groom Retirement Routes', () => {
         .expect(200);
 
       expect(response.body.success).toBe(true);
-      expect(response.body.data).toHaveProperty('calm');
+      expect(response.body.data).toHaveProperty('gentle');
       expect(response.body.data).toHaveProperty('energetic');
-      expect(response.body.data).toHaveProperty('methodical');
+      expect(response.body.data).toHaveProperty('patient');
     });
 
     test('GET /api/v1/grooms/:id/talents should return groom talent selections', async () => {

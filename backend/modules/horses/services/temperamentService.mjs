@@ -21,6 +21,7 @@
 // modifier; outside the show matrix (competition rules) it matters only for
 // groom bond synergy (here) and trainer fit (trainers/services/trainerModifiers.mjs).
 
+import { isValidGroomPersonality } from '../../../constants/schema.mjs';
 import { temperamentTypes } from '../data/temperamentTypes.mjs';
 import { getBreedProfile } from '../data/breedProfileLoader.mjs';
 import logger from '../../../utils/logger.mjs';
@@ -56,9 +57,6 @@ export const temperamentGroomSynergy = Object.freeze({
  * @param {string|null} groomPersonality - Groom personality (gentle/energetic/patient/strict), or null
  * @returns {number} Decimal modifier (e.g., 0.25 = +25%) or 0 for no synergy
  */
-// Canonical groom personalities — used to validate inputs before synergy lookup.
-const canonicalGroomPersonalities = new Set(['gentle', 'energetic', 'patient', 'strict']);
-
 export function getTemperamentGroomSynergy(temperament, groomPersonality) {
   if (!temperament || typeof temperament !== 'string') {
     return 0;
@@ -79,7 +77,7 @@ export function getTemperamentGroomSynergy(temperament, groomPersonality) {
 
   // TEMP-5: warn when personality is not canonical so DB data errors surface in logs
   // (an unrecognised personality silently returns 0 for Calm/Steady _any synergy without this)
-  if (!canonicalGroomPersonalities.has(normalizedPersonality)) {
+  if (!isValidGroomPersonality(normalizedPersonality)) {
     logger.warn(
       `[temperamentService] Unrecognized groom personality "${groomPersonality}" — not in canonical set, returning zero synergy`,
     );

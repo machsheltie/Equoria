@@ -71,11 +71,11 @@ function analyzeBondingPotential(groomTraits, horse) {
   const personality = groomTraits.primaryPersonality;
 
   let potential = 0.5;
-  if (personality === 'calm' && currentBond < 20) {
+  if (personality === 'gentle' && currentBond < 20) {
     potential = 0.8;
   } else if (personality === 'energetic' && currentBond > 25) {
     potential = 0.7;
-  } else if (personality === 'methodical') {
+  } else if (personality === 'patient') {
     potential = 0.6;
   }
 

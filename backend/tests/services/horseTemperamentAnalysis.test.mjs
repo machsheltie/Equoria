@@ -59,8 +59,7 @@ describe('Horse Temperament Analysis', () => {
         prisma.groom.create({
           data: {
             name: `Calm Groom ${randomBytes(4).toString('hex')}_${randomBytes(4).toString('hex')}`,
-            personality: 'calm',
-            epigeneticInfluenceType: 'calm',
+            personality: 'gentle',
             skillLevel: 'expert',
             speciality: 'foalCare',
             userId: testUser.id,
@@ -72,7 +71,6 @@ describe('Horse Temperament Analysis', () => {
           data: {
             name: `Energetic Groom ${randomBytes(4).toString('hex')}_${randomBytes(4).toString('hex')}`,
             personality: 'energetic',
-            epigeneticInfluenceType: 'energetic',
             skillLevel: 'expert',
             speciality: 'generalGrooming',
             userId: testUser.id,

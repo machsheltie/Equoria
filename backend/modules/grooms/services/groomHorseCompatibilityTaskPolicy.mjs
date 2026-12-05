@@ -6,10 +6,9 @@
  * GET /compatibility/config `taskTypes` list and the scorer's task modifier all
  * read this object, so they cannot drift apart.
  *
- * Values are the pre-refactor scorer's, verbatim. `balanced` (the Groom schema
- * default) and coatCheck / tyingPractice / earlyTouch previously fell through
- * to an implicit 1.0; they are now explicit neutral entries. Changing any number
- * is a game-mechanics change and needs the owner's approval.
+ * The legacy weights follow the known aliases for gentle and patient. Strict has
+ * no legacy weight. coatCheck, tyingPractice and earlyTouch remain neutral for
+ * all personalities.
  *
  * The 8 tasks are a subset of the canonical foal task lists in
  * config/groomConfig.mjs (enrichment + foal grooming, 12 tasks); gentleTouch,
@@ -17,16 +16,17 @@
  * compatibility weighting and are not accepted here.
  */
 
+import { groomPersonalityValues } from '../../../constants/schema.mjs';
 import { ValidationError } from '../../../errors/index.mjs';
 
-const NEUTRAL = Object.freeze({ calm: 1, energetic: 1, methodical: 1, balanced: 1 });
+const NEUTRAL = Object.freeze({ gentle: 1, energetic: 1, patient: 1, strict: 1 });
 
 export const groomHorseCompatibilityTaskPolicy = Object.freeze({
-  trustBuilding: Object.freeze({ calm: 1.3, methodical: 1.1, energetic: 0.8, balanced: 1 }),
-  desensitization: Object.freeze({ energetic: 1.1, calm: 1.2, methodical: 0.9, balanced: 1 }),
-  hoofHandling: Object.freeze({ methodical: 1.2, calm: 1.1, energetic: 0.8, balanced: 1 }),
-  showgroundExposure: Object.freeze({ energetic: 1.2, calm: 0.9, methodical: 1, balanced: 1 }),
-  spongeBath: Object.freeze({ calm: 1.2, methodical: 1.3, energetic: 0.9, balanced: 1 }),
+  trustBuilding: Object.freeze({ gentle: 1.3, patient: 1.1, energetic: 0.8, strict: 1 }),
+  desensitization: Object.freeze({ energetic: 1.1, gentle: 1.2, patient: 0.9, strict: 1 }),
+  hoofHandling: Object.freeze({ patient: 1.2, gentle: 1.1, energetic: 0.8, strict: 1 }),
+  showgroundExposure: Object.freeze({ energetic: 1.2, gentle: 0.9, patient: 1, strict: 1 }),
+  spongeBath: Object.freeze({ gentle: 1.2, patient: 1.3, energetic: 0.9, strict: 1 }),
   coatCheck: NEUTRAL,
   tyingPractice: NEUTRAL,
   earlyTouch: NEUTRAL,
@@ -36,7 +36,7 @@ export const groomHorseCompatibilityTaskTypes = Object.freeze(
   Object.keys(groomHorseCompatibilityTaskPolicy),
 );
 
-export const groomHorseCompatibilityPersonalities = Object.freeze(Object.keys(NEUTRAL));
+export const groomHorseCompatibilityPersonalities = groomPersonalityValues;
 
 /** Throws a ValidationError (400) unless `taskType` is one of groomHorseCompatibilityTaskTypes. */
 export function assertCompatibilityTaskType(taskType) {

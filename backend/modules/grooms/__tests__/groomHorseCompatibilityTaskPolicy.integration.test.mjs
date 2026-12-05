@@ -37,14 +37,14 @@ const policyModule = '../services/groomHorseCompatibilityTaskPolicy.mjs';
 // not in the scorer's table and fell through to the `|| 1.0` fallback, as did the
 // three accepted-but-unlisted tasks.
 const expectedTaskModifiers = {
-  trustBuilding: { calm: 1.3, methodical: 1.1, energetic: 0.8, balanced: 1 },
-  desensitization: { energetic: 1.1, calm: 1.2, methodical: 0.9, balanced: 1 },
-  hoofHandling: { methodical: 1.2, calm: 1.1, energetic: 0.8, balanced: 1 },
-  showgroundExposure: { energetic: 1.2, calm: 0.9, methodical: 1, balanced: 1 },
-  spongeBath: { calm: 1.2, methodical: 1.3, energetic: 0.9, balanced: 1 },
-  coatCheck: { calm: 1, energetic: 1, methodical: 1, balanced: 1 },
-  tyingPractice: { calm: 1, energetic: 1, methodical: 1, balanced: 1 },
-  earlyTouch: { calm: 1, energetic: 1, methodical: 1, balanced: 1 },
+  trustBuilding: { gentle: 1.3, patient: 1.1, energetic: 0.8, strict: 1 },
+  desensitization: { energetic: 1.1, gentle: 1.2, patient: 0.9, strict: 1 },
+  hoofHandling: { patient: 1.2, gentle: 1.1, energetic: 0.8, strict: 1 },
+  showgroundExposure: { energetic: 1.2, gentle: 0.9, patient: 1, strict: 1 },
+  spongeBath: { gentle: 1.2, patient: 1.3, energetic: 0.9, strict: 1 },
+  coatCheck: { gentle: 1, energetic: 1, patient: 1, strict: 1 },
+  tyingPractice: { gentle: 1, energetic: 1, patient: 1, strict: 1 },
+  earlyTouch: { gentle: 1, energetic: 1, patient: 1, strict: 1 },
 };
 const formerlyUnscoredTasks = ['coatCheck', 'tyingPractice', 'earlyTouch'];
 const unsupportedTask = 'grooming';
@@ -101,7 +101,6 @@ function groomData(ownerId, name, personality) {
     name,
     speciality: 'foalCare',
     personality,
-    epigeneticInfluenceType: personality,
     skillLevel: 'intermediate',
     experience: 60,
     sessionRate: 25.0,
@@ -182,14 +181,14 @@ beforeAll(async () => {
   token = generateTestToken({ id: user.id, email: user.email, role: 'admin' });
   adminDevice = await checkedInDeviceCookie(user.id);
 
-  for (const personality of ['calm', 'energetic', 'methodical', 'balanced']) {
+  for (const personality of ['gentle', 'energetic', 'patient', 'strict']) {
     groomsByPersonality[personality] = await prisma.groom.create({
       data: groomData(user.id, `Policy ${personality} ${uid}`, personality),
     });
   }
   horse = await prisma.horse.create({ data: await testHorseData(prisma, horseData(user.id, `Policy Horse ${uid}`)) });
   foreignGroom = await prisma.groom.create({
-    data: groomData(foreignUser.id, `Foreign Policy Groom ${uid}`, 'calm'),
+    data: groomData(foreignUser.id, `Foreign Policy Groom ${uid}`, 'gentle'),
   });
   foreignHorse = await prisma.horse.create({
     data: await testHorseData(prisma, horseData(foreignUser.id, `Foreign Policy Horse ${uid}`)),
@@ -281,7 +280,7 @@ describe('task modifiers', () => {
 describe('unsupported task types are rejected, never defaulted', () => {
   it("old input 'grooming' (formerly scored a silent 1.0; now rejected per Equoria-q4uem.3): POST /calculate returns 400", async () => {
     const res = await postWithCsrf('/calculate', {
-      groomId: groomsByPersonality.calm.id,
+      groomId: groomsByPersonality.gentle.id,
       horseId: horse.id,
       context: { taskType: 'grooming' },
     });
@@ -291,13 +290,13 @@ describe('unsupported task types are rejected, never defaulted', () => {
 
   it("old input 'grooming' (formerly scored a silent 1.0; now rejected per Equoria-q4uem.3): the scorer throws a 400", async () => {
     await expect(
-      analyzePair(groomsByPersonality.calm.id, horse.id, scoreCompatibility, { taskType: 'grooming' }),
+      analyzePair(groomsByPersonality.gentle.id, horse.id, scoreCompatibility, { taskType: 'grooming' }),
     ).rejects.toMatchObject({ message: 'Unsupported compatibility task type: grooming', statusCode: 400 });
   });
 
   it.each(taskRoutes)('POST %s rejects an unsupported task with 400', async routePath => {
     const res = await postWithCsrf(routePath, {
-      groomId: groomsByPersonality.calm.id,
+      groomId: groomsByPersonality.gentle.id,
       horseId: horse.id,
       context: { taskType: unsupportedTask },
     });
@@ -311,12 +310,12 @@ describe('unsupported task types are rejected, never defaulted', () => {
       message: `Unsupported compatibility task type: ${unsupportedTask}`,
       statusCode: 400,
     };
-    await expect(analyzePair(groomsByPersonality.calm.id, horse.id, scoreCompatibility, context)).rejects.toMatchObject(
-      unsupported,
-    );
-    await expect(analyzePair(groomsByPersonality.calm.id, horse.id, predictInteraction, context)).rejects.toMatchObject(
-      unsupported,
-    );
+    await expect(
+      analyzePair(groomsByPersonality.gentle.id, horse.id, scoreCompatibility, context),
+    ).rejects.toMatchObject(unsupported);
+    await expect(
+      analyzePair(groomsByPersonality.gentle.id, horse.id, predictInteraction, context),
+    ).rejects.toMatchObject(unsupported);
     await expect(rankFor(horse.id, context)).rejects.toMatchObject(unsupported);
   });
 
@@ -330,11 +329,11 @@ describe('unsupported task types are rejected, never defaulted', () => {
       }
       return null;
     };
-    expect(thrownBy(() => getTaskCompatibilityModifier(unsupportedTask, 'calm'))).toEqual({
+    expect(thrownBy(() => getTaskCompatibilityModifier(unsupportedTask, 'gentle'))).toEqual({
       message: `Unsupported compatibility task type: ${unsupportedTask}`,
       statusCode: 400,
     });
-    expect(thrownBy(() => getTaskCompatibilityModifier('constructor', 'calm'))).toEqual({
+    expect(thrownBy(() => getTaskCompatibilityModifier('constructor', 'gentle'))).toEqual({
       message: 'Unsupported compatibility task type: constructor',
       statusCode: 400,
     });
@@ -358,7 +357,7 @@ describe('ownership is enforced on every compatibility route', () => {
       context: task,
     });
     const h = await postWithCsrf('/calculate', {
-      groomId: groomsByPersonality.calm.id,
+      groomId: groomsByPersonality.gentle.id,
       horseId: foreignHorse.id,
       context: task,
     });
@@ -369,7 +368,7 @@ describe('ownership is enforced on every compatibility route', () => {
 
   it('GET /factors rejects a foreign groom and a foreign horse with 404', async () => {
     const g = await getAuthed(`/factors/${foreignGroom.id}/${horse.id}`);
-    const h = await getAuthed(`/factors/${groomsByPersonality.calm.id}/${foreignHorse.id}`);
+    const h = await getAuthed(`/factors/${groomsByPersonality.gentle.id}/${foreignHorse.id}`);
     expect([g.status, h.status]).toEqual([404, 404]);
     expect(g.body.data).toBeUndefined();
     expect(h.body.data).toBeUndefined();
@@ -403,7 +402,7 @@ describe('trait task bonuses through the full scorer (characterization)', () => 
   // 1.0527, control 0.957, task effectiveness 1.23548085528. Base is unchanged.
   const cases = [
     // [taskType, personality, horse, policy modifier, task overall, task effectiveness]
-    ['trustBuilding', 'calm', () => horse, 1.3, 0.9126, 1.071397647112],
+    ['trustBuilding', 'gentle', () => horse, 1.3, 0.9126, 1.071397647112],
     ['desensitization', 'energetic', () => horse, 1.1, 0.7722, 1.060999848596],
   ];
   const controlOverall = 0.702;

@@ -75,9 +75,9 @@ describe('getCompatibilityConfig', () => {
 
     await getCompatibilityConfig(req, res);
 
-    expect(res.bodyValue.data.personalityTypes).toContain('calm');
+    expect(res.bodyValue.data.personalityTypes).toContain('gentle');
     expect(res.bodyValue.data.personalityTypes).toContain('energetic');
-    expect(res.bodyValue.data.personalityTypes).toContain('methodical');
+    expect(res.bodyValue.data.personalityTypes).toContain('patient');
   });
 
   it('includes expected quality levels', async () => {

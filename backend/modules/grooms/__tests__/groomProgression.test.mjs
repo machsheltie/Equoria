@@ -100,7 +100,6 @@ describe('Groom Progression System', () => {
           experience: 0,
           skillLevel: 'novice',
           personality: 'gentle',
-          epigeneticInfluenceType: 'calm',
           sessionRate: 25.0,
           userId: testUser.id,
         },

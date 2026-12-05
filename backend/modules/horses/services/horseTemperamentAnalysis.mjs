@@ -122,7 +122,7 @@ export async function analyzeHorseTemperament(horseId) {
     },
     include: {
       groom: {
-        select: { epigeneticInfluenceType: true, skillLevel: true },
+        select: { personality: true, skillLevel: true },
       },
     },
     orderBy: { createdAt: 'asc' },
@@ -229,7 +229,7 @@ export async function analyzeBondingPreferences(horseId) {
     where: { foalId: horseId },
     include: {
       groom: {
-        select: { epigeneticInfluenceType: true, skillLevel: true },
+        select: { personality: true, skillLevel: true },
       },
     },
   });
@@ -250,7 +250,7 @@ export async function analyzeBondingPreferences(horseId) {
   const interactionTypePerformance = {};
 
   interactions.forEach(interaction => {
-    const personality = interaction.groom?.epigeneticInfluenceType;
+    const personality = interaction.groom?.personality;
     const { interactionType } = interaction;
     const bondingChange = interaction.bondingChange || 0;
 

@@ -129,7 +129,7 @@ async function makeGroom(userId, careerWeeks, extra = {}) {
     data: {
       name: `TestFixture-tbw-${uid()}`,
       speciality: 'foalCare',
-      personality: 'calm',
+      personality: 'gentle',
       userId,
       careerWeeks,
       startAge: 20,

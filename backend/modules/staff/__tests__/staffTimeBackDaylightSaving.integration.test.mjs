@@ -117,7 +117,7 @@ beforeAll(async () => {
     data: {
       name: `TestFixture-tb-dst-${uid()}`,
       speciality: 'foalCare',
-      personality: 'calm',
+      personality: 'gentle',
       feeUnpaidSince: groomUnpaid,
     },
   });

@@ -212,7 +212,7 @@ describe('Schema Validation', () => {
         name: 'Schema Test Groom 3',
         speciality: 'training',
         skillLevel: 'master',
-        personality: 'firm',
+        personality: 'strict',
         sessionRate: 35.0,
         userId: testUser.id,
       },

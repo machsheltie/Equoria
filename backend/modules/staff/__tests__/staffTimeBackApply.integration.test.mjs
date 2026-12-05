@@ -181,7 +181,7 @@ beforeAll(async () => {
     data: {
       name: `TestFixture-tb-${uid()}`,
       speciality: 'foalCare',
-      personality: 'calm',
+      personality: 'gentle',
       careerWeeks: 3,
       createdAt: plus(S, -day),
     },

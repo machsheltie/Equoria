@@ -16,7 +16,7 @@
  * epigeneticFlags store is dropped with every reader. Old contract: the three
  * horses carried flags (fearful/reactive/insecure, brave/confident/social,
  * curious/calm) and four cases below pinned flag-driven results (energetic +
- * fearful < 0.4 and 'notRecommended', methodical + curious/calm under 0.8,
+ * fearful < 0.4 and 'notRecommended', patient + curious/calm under 0.8,
  * 'energetic'/'fearful' risk factors, a bonding prediction under 2). New
  * contract: every horse is flagless, so those cases pin the no-flag values a
  * flagless horse always got: base compatibility 0.6 for every pair.
@@ -64,12 +64,11 @@ describe('Dynamic Compatibility Scoring', () => {
 
         // Create test grooms with different personalities and experience levels
         testGrooms = await Promise.all([
-          // Expert calm groom
+          // Expert gentle groom
           tx.groom.create({
             data: {
               name: `Expert Calm Groom ${randomBytes(4).toString('hex')}_${randomBytes(4).toString('hex')}`,
-              personality: 'calm',
-              epigeneticInfluenceType: 'calm',
+              personality: 'gentle',
               skillLevel: 'expert',
               speciality: 'foalCare',
               userId: testUser.id,
@@ -82,7 +81,6 @@ describe('Dynamic Compatibility Scoring', () => {
             data: {
               name: `Novice Energetic Groom ${randomBytes(4).toString('hex')}_${randomBytes(4).toString('hex')}`,
               personality: 'energetic',
-              epigeneticInfluenceType: 'energetic',
               skillLevel: 'novice',
               speciality: 'generalGrooming',
               userId: testUser.id,
@@ -90,12 +88,11 @@ describe('Dynamic Compatibility Scoring', () => {
               experience: 20,
             },
           }),
-          // Experienced methodical groom
+          // Experienced patient groom
           tx.groom.create({
             data: {
               name: `Experienced Methodical Groom ${randomBytes(4).toString('hex')}_${randomBytes(4).toString('hex')}`,
-              personality: 'methodical',
-              epigeneticInfluenceType: 'methodical',
+              personality: 'patient',
               skillLevel: 'experienced',
               speciality: 'foalCare',
               userId: testUser.id,
@@ -165,8 +162,8 @@ describe('Dynamic Compatibility Scoring', () => {
   });
 
   describe('calculateDynamicCompatibility', () => {
-    test('should calculate high compatibility for calm groom with fearful horse', async () => {
-      const [calmGroom] = testGrooms; // Expert calm groom
+    test('should calculate high compatibility for gentle groom with fearful horse', async () => {
+      const [calmGroom] = testGrooms; // Expert gentle groom
       const [fearfulHorse] = testHorses; // Fearful horse
 
       const context = {
@@ -211,7 +208,7 @@ describe('Dynamic Compatibility Scoring', () => {
     });
 
     test('should calculate moderate compatibility with contextual improvements', async () => {
-      const methodicalGroom = testGrooms[2]; // Experienced methodical groom
+      const methodicalGroom = testGrooms[2]; // Experienced patient groom
 
       const moderateHorse = testHorses[2]; // Moderate temperament horse
 

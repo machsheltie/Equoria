@@ -56,14 +56,14 @@ afterAll(() => cleanup.run(), 30000);
 describe('legacyPerks', () => {
   it('contains personality categories', () => {
     expect(typeof legacyPerks).toBe('object');
-    expect(Array.isArray(legacyPerks.calm)).toBe(true);
-    expect(legacyPerks.calm.length).toBeGreaterThan(0);
+    expect(Array.isArray(legacyPerks.gentle)).toBe(true);
+    expect(legacyPerks.gentle.length).toBeGreaterThan(0);
   });
 });
 
 describe('getLegacyPerks', () => {
-  it('returns array of perks for calm personality', () => {
-    const result = getLegacyPerks('calm');
+  it('returns array of perks for gentle personality', () => {
+    const result = getLegacyPerks('gentle');
     expect(Array.isArray(result)).toBe(true);
     expect(result.length).toBeGreaterThan(0);
     expect(typeof result[0].id).toBe('string');

@@ -4,7 +4,7 @@
  * buildCompatibilityFixtures(prisma, token, colour) creates owned fixtures: an
  * owner with five grooms (calm, an expert calm, energetic, methodical,
  * balanced) and horses of chosen bond; a
- * second owner whose only groom has an unknown personality type; a third owner
+ * second owner with a strict groom; a third owner
  * with a horse and no grooms. Interaction histories sit inside and outside the
  * 14-day history window, at most 10 per pair inside it (which 10 of more is
  * unspecified today: Equoria-ld219), and give trends 0 to 7 data points.
@@ -99,19 +99,19 @@ const predictionContexts = [
   'coat-array-time',
 ];
 
-// [key, influence, experience, level, owner]. `level` is the fixture's old 1-10 level,
+// [historical fixture key, canonical personality, experience, level, owner]. `level` is the fixture's old 1-10 level,
 // kept only to derive its skill word and session rate: grooms no longer store a level,
 // and the compatibility level term is the old level 1 for every groom (owner rulings
 // 2026-10-28, q229 and q244; the golden digests were re-recorded then, Equoria-2xxvd).
 const GROOMS = [
-  ['calm', 'calm', 30, 2, 'A'],
-  ['calm-expert', 'calm', 220, 9, 'A'],
+  ['calm', 'gentle', 30, 2, 'A'],
+  ['calm-expert', 'gentle', 220, 9, 'A'],
   ['energetic', 'energetic', 80, 4, 'A'],
-  ['methodical', 'methodical', 150, 6, 'A'],
-  ['balanced', 'balanced', 0, 1, 'A'],
-  ['unknown-type', 'chaotic', 60, 3, 'B'],
-  // Low experience + methodical, with the complex low-bond c-horse: two risk texts at once.
-  ['methodical-novice', 'methodical', 20, 1, 'B'],
+  ['methodical', 'patient', 150, 6, 'A'],
+  ['balanced', 'strict', 0, 1, 'A'],
+  ['unknown-type', 'strict', 60, 3, 'B'],
+  // Low experience + patient, with the complex low-bond c-horse: two risk texts at once.
+  ['methodical-novice', 'patient', 20, 1, 'B'],
 ];
 
 // [key, bondScore, owner]
@@ -197,13 +197,12 @@ export async function buildCompatibilityFixtures(prisma, token, colour) {
     });
   }
   const grooms = {};
-  for (const [key, influence, experience, level, owner] of GROOMS) {
+  for (const [key, personality, experience, level, owner] of GROOMS) {
     grooms[key] = await prisma.groom.create({
       data: {
         name: `Compat Groom ${key} ${token}`,
         speciality: 'foalCare',
-        personality: influence,
-        epigeneticInfluenceType: influence,
+        personality,
         experience,
         skillLevel: level > 5 ? 'expert' : 'novice',
         sessionRate: 10 + level,
