@@ -8,7 +8,7 @@
  * Every record carries the §18 VariantRegistryEntry contract: evidence record
  * (tier, detection basis, population scope, sources, review date), founder
  * breeds/families, phenotype model and observed range, study observations,
- * health classification, cis/trans relationships, same-site group, and
+ * cis/trans relationships, same-site group, and
  * mappings with the §18 verification-status vocabulary.
  */
 
@@ -79,19 +79,6 @@ function evidenceRecord(fields) {
   };
 }
 
-/** Health classification from homozygous status unless the record states one. */
-function healthClassification(fields) {
-  if (fields.healthClass) {
-    return fields.healthClass;
-  }
-  const byHom = {
-    lethalConfirmed: 'lethalConfirmed',
-    UNOBSERVED: 'homozygoteUnobserved',
-    UNKNOWN: 'UNKNOWN',
-  };
-  return byHom[fields.hom] ?? 'BENIGN';
-}
-
 /**
  * A published effect from one cohort (spec §2 PublishedStudyObservation). It is
  * calibration evidence for that population, never a universal effect size.
@@ -134,8 +121,6 @@ function commonFields(fields) {
     evidence: evidenceRecord(fields),
     studyObservations: fields.studies ?? [],
     legacyApproximation: fields.legacyApproximation ?? null,
-    healthClassification: healthClassification(fields),
-    healthRuleIds: fields.health ?? [],
     knownCisWith: [],
     knownTransWith: [],
     incompatibleWith: fields.incompatibleWith ?? [],

@@ -20,7 +20,6 @@
  *   - Gene membership never implies incompatibility. Two calls conflict on one
  *     chromosome copy only when their sites overlap (cisIncompatibilityReason)
  *     or the registry declares them alternative states (incompatibleWith).
- *   - Health effects live in appearanceHealthRules.mjs, linked by healthRuleIds.
  *   - Absent homozygotes are 'UNOBSERVED' or 'UNKNOWN', never lethal.
  */
 
@@ -160,8 +159,6 @@ const entries = [
     evidence: 'A',
     citation: 'Brunberg 2006; Andersson 2013',
     hom: 'observedViable',
-    health: ['pmelZMcoa', 'pmelZHomozygousMcoa'],
-    healthClass: 'riskAssociated',
     range: 'Dilutes eumelanin; cryptic on chestnut',
   }),
   variant('MFSD12_Mu', 'MFSD12', 'ECA7', {
@@ -185,10 +182,8 @@ const entries = [
     hom: 'UNKNOWN',
     copyNumber: 2,
     site: 'stx17CnvSegment',
-    health: ['stx17G2MelanomaLower'],
-    healthClass: 'riskAssociated',
     incompatibleWith: ['stx17GrayUnknownCopyNumber'],
-    range: 'Slow graying; lower melanoma incidence than G3',
+    range: 'Slow graying',
   }),
   variant('STX17_G3', 'STX17', 'ECA25', {
     callKind: 'CNV',
@@ -198,10 +193,8 @@ const entries = [
     hom: 'observedViable',
     copyNumber: 3,
     site: 'stx17CnvSegment',
-    health: ['stx17G3MelanomaHigher'],
-    healthClass: 'riskAssociated',
     incompatibleWith: ['stx17GrayUnknownCopyNumber'],
-    range: 'Faster average graying; higher melanoma risk',
+    range: 'Faster average graying',
   }),
   // The STX17 duplication is causal (Rubin 2024), but this legacy state is not a
   // molecular call: the copy number was never recorded, so it is gameplay-only.
@@ -213,10 +206,8 @@ const entries = [
     hom: 'observedViable',
     model: 'stx17Gray',
     site: 'stx17CnvSegment',
-    health: ['stx17GrayUnknownMelanoma'],
-    healthClass: 'riskAssociated',
     incompatibleWith: ['STX17_G2', 'STX17_G3'],
-    range: 'Gray; speed and melanoma risk unknown until copy number is known',
+    range: 'Gray; speed unknown until copy number is known',
   }),
 
   ...whitePatternVariants,

@@ -12,17 +12,9 @@ import {
   cisIncompatibilityReason,
   listFoundationGenerationUnits,
 } from '../services/appearanceVariantRegistry.mjs';
-import { healthRules } from '../services/appearanceHealthRules.mjs';
 
 const entries = Object.values(variantRegistry);
-const zygosityStates = new Set([
-  'observedViable',
-  'observedAffected',
-  'UNOBSERVED',
-  'predictedNonviable',
-  'lethalConfirmed',
-  'UNKNOWN',
-]);
+const zygosityStates = new Set(['observedViable', 'UNOBSERVED', 'predictedNonviable', 'lethalConfirmed', 'UNKNOWN']);
 // Closed vocabularies from master spec §2 and §18.
 const TIERS = new Set([
   'aValidatedCausal',
@@ -39,15 +31,6 @@ const DETECTION = new Set([
   'phenotypeOrBreedingEstimateOnly',
 ]);
 const SCOPES = new Set(['LINEAGE', 'breedLimited', 'multiBreed', 'BROAD', 'UNKNOWN']);
-const healthClasses = new Set([
-  'BENIGN',
-  'riskAssociated',
-  'severeMorbidity',
-  'lethalConfirmed',
-  'predictedNonviable',
-  'homozygoteUnobserved',
-  'UNKNOWN',
-]);
 const mappingStatuses = new Set([
   'primaryBreakpointValidated',
   'accessionValidated',
@@ -62,6 +45,14 @@ function preferred(entry) {
 }
 
 describe('variant registry integrity', () => {
+  test('variant records carry appearance information without health metadata (q410)', () => {
+    for (const entry of entries) {
+      expect(Object.keys(entry).filter(key => /health/i.test(key))).toEqual([]);
+      expect(entry).not.toHaveProperty('lethal');
+      expect(entry.phenotypeRange ?? '').not.toMatch(/melanoma|deaf|mcoa|night blindness/i);
+    }
+  });
+
   test('every entry is keyed by its own variantId', () => {
     for (const [key, entry] of Object.entries(variantRegistry)) {
       expect(entry.variantId).toBe(key);
@@ -98,7 +89,6 @@ describe('variant registry integrity', () => {
       expect([id, SCOPES.has(entry.evidence.populationScope)]).toEqual([id, true]);
       expect(entry.evidence.sourceIds.length).toBeGreaterThan(0);
       expect(entry.evidence.lastReviewed).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-      expect([id, healthClasses.has(entry.healthClassification)]).toEqual([id, true]);
       expect(typeof entry.phenotypeModelId).toBe('string');
       expect(Array.isArray(entry.breedsOrFamilies)).toBe(true);
       expect(Array.isArray(entry.studyObservations)).toBe(true);
@@ -120,26 +110,13 @@ describe('variant registry integrity', () => {
   test('absent homozygotes are never recorded as lethal (W5, W10, W22, SW3)', () => {
     for (const id of ['KIT_W5', 'KIT_W10', 'KIT_W22', 'MITF_SW3', 'PAX3_SW4']) {
       expect(getVariant(id).zygosityEvidence.homozygous).toBe('UNOBSERVED');
-      expect(getVariant(id).healthClassification).toBe('homozygoteUnobserved');
     }
   });
 
   test('viable homozygotes the literature reports are recorded as viable', () => {
-    for (const id of ['KIT_W15', 'KIT_W19', 'KIT_W20', 'PAX3_SW2', 'MITF_SW1', 'KIT_TO']) {
+    for (const id of ['KIT_W15', 'KIT_W19', 'KIT_W20', 'PAX3_SW2', 'MITF_SW1', 'KIT_TO', 'TRPM1_LP']) {
       expect(getVariant(id).zygosityEvidence.homozygous).toBe('observedViable');
     }
-  });
-
-  test('health is linked through rule ids, not a lethal flag on the variant', () => {
-    for (const entry of entries) {
-      expect(entry).not.toHaveProperty('lethal');
-      expect(Array.isArray(entry.healthRuleIds)).toBe(true);
-      for (const ruleId of entry.healthRuleIds) {
-        expect(healthRules[ruleId]).toBeDefined();
-      }
-    }
-    expect(getVariant('EDNRB_O').healthRuleIds).toContain('ednrbOHomozygousLwos');
-    expect(getVariant('TRPM1_LP').healthRuleIds).toContain('trpm1LpHomozygousCsnb');
   });
 
   test('every non-sentinel entry has a mapping in its preferred assembly or is explicitly unmapped', () => {
@@ -305,48 +282,6 @@ describe('variant registry integrity', () => {
     expect(getVariant('MBTPS2_BR1')).toMatchObject({ chromosome: 'ECAX', inheritance: 'xLinked' });
   });
 
-  test('health rules are designed in but inactive in this slice', () => {
-    // Round 3: field names follow master spec §14 GeneticHealthOutcome.
-    const required = [
-      'genotypePredicate',
-      'syndromeId',
-      'triggerGenotype',
-      'stage',
-      'outcome',
-      'birthStatus',
-      'riskLevel',
-      'evidence',
-    ];
-    expect(Object.keys(healthRules).length).toBeGreaterThan(0);
-    for (const [ruleId, rule] of Object.entries(healthRules)) {
-      expect(rule.ruleId).toBe(ruleId);
-      expect(rule.active).toBe(false);
-      for (const field of required) {
-        expect(rule).toHaveProperty(field);
-      }
-      const predicate = rule.genotypePredicate;
-      for (const id of [...predicate.variantIds, ...predicate.absentVariantIds]) {
-        expect(getVariant(id)).not.toBeNull();
-      }
-    }
-  });
-
-  test('G2, G3 and unknown-copy gray have separate melanoma rules with distinct risk', () => {
-    const ruleFor = id => Object.values(healthRules).filter(r => r.genotypePredicate.variantIds.includes(id));
-    const [g2] = ruleFor('STX17_G2');
-    const [g3] = ruleFor('STX17_G3');
-    const [unknown] = ruleFor('stx17GrayUnknownCopyNumber');
-    expect(new Set([g2.ruleId, g3.ruleId, unknown.ruleId]).size).toBe(3);
-    expect(g3.riskLevel).toBe('HIGHER');
-    expect(g2.riskLevel).toBe('LOWER');
-    expect(unknown.riskLevel).toBe('UNKNOWN');
-    // A horse carrying G3 is governed by the G3 rule, not also the G2 rule.
-    expect(g2.genotypePredicate.absentVariantIds).toContain('STX17_G3');
-    for (const id of g3.genotypePredicate.variantIds) {
-      expect(id).toBe('STX17_G3');
-    }
-  });
-
   test('cisIncompatibilityReason rejects an unknown variant id', () => {
     expect(() => cisIncompatibilityReason('KIT_TO', 'KIT_W99')).toThrow(/KIT_W99/);
   });
@@ -403,144 +338,6 @@ describe('variant registry (review round 2)', () => {
     expect(lineage.map(u => u.unitId).sort()).toEqual(['KIT_W17', 'KIT_W35_W37', 'SLC45A2_Sno']);
     for (const unit of lineage) {
       expect([unit.unitId, unit.breedsOrFamilies.length > 0]).toEqual([unit.unitId, true]);
-    }
-  });
-});
-
-describe('health rules follow the master spec §14 contract (review round 3)', () => {
-  const STAGES = new Set([
-    'EMBRYONIC',
-    'FETAL',
-    'STILLBIRTH',
-    'NEONATAL',
-    'JUVENILE',
-    'ADULT',
-    'ageDependent',
-    'prenatalUnknown',
-    'UNKNOWN',
-  ]);
-  const OUTCOMES = new Set(['LETHAL', 'severeMorbidity', 'chronicRisk', 'BENIGN', 'UNKNOWN']);
-  const BIRTH = new Set(['prenatalLoss', 'STILLBIRTH', 'liveUnaffected', 'liveAffected']);
-  const PROGNOSES = new Set(['neonatalLethal', 'juvenileSevere', 'chronicMorbidity', 'ageDependentRisk']);
-
-  test('every rule uses the §14 GeneticHealthOutcome vocabularies', () => {
-    for (const rule of Object.values(healthRules)) {
-      const id = rule.ruleId;
-      expect(typeof rule.syndromeId).toBe('string');
-      expect(typeof rule.triggerGenotype).toBe('string');
-      expect([id, STAGES.has(rule.stage)]).toEqual([id, true]);
-      expect([id, OUTCOMES.has(rule.outcome)]).toEqual([id, true]);
-      expect([id, BIRTH.has(rule.birthStatus)]).toEqual([id, true]);
-      if (rule.birthStatus === 'liveAffected' || rule.stage === 'ageDependent') {
-        expect([id, PROGNOSES.has(rule.prognosis)]).toEqual([id, true]);
-      }
-      expect([id, TIERS.has(rule.evidence.tier)]).toEqual([id, true]);
-      expect([id, DETECTION.has(rule.evidence.detectionBasis)]).toEqual([id, true]);
-      expect([id, SCOPES.has(rule.evidence.populationScope)]).toEqual([id, true]);
-      expect(rule.evidence.sourceIds.length).toBeGreaterThan(0);
-      expect(rule.evidence.lastReviewed).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    }
-  });
-
-  test('each rule matches its §14 table row', () => {
-    const row = id => {
-      const { stage, outcome, birthStatus, prognosis } = healthRules[id];
-      return { stage, outcome, birthStatus, prognosis };
-    };
-    expect(row('ednrbOHomozygousLwos')).toEqual({
-      stage: 'NEONATAL',
-      outcome: 'LETHAL',
-      birthStatus: 'liveAffected',
-      prognosis: 'neonatalLethal',
-    });
-    expect(row('trpm1LpHomozygousCsnb')).toEqual({
-      stage: 'NEONATAL',
-      outcome: 'severeMorbidity',
-      birthStatus: 'liveAffected',
-      prognosis: 'chronicMorbidity',
-    });
-    expect(row('pmelZMcoa')).toMatchObject({ stage: 'NEONATAL', outcome: 'chronicRisk' });
-    for (const id of ['stx17G3MelanomaHigher', 'stx17G2MelanomaLower', 'stx17GrayUnknownMelanoma']) {
-      // Melanoma is never created at conception.
-      expect(row(id)).toEqual({
-        stage: 'ageDependent',
-        outcome: 'chronicRisk',
-        birthStatus: 'liveUnaffected',
-        prognosis: 'ageDependentRisk',
-      });
-    }
-  });
-});
-
-describe('health rule penetrance state (review round 4)', () => {
-  test('every rule states whether its penetrance is complete or still uncalibrated', () => {
-    for (const rule of Object.values(healthRules)) {
-      expect([rule.ruleId, ['COMPLETE', 'UNCALIBRATED'].includes(rule.penetranceStatus)]).toEqual([rule.ruleId, true]);
-      if (rule.penetranceStatus === 'UNCALIBRATED' && rule.birthStatus === 'liveAffected') {
-        // A carrier who is not penetrant is born unaffected; the rule must say so.
-        expect([rule.ruleId, rule.birthStatusWhenNotPenetrant]).toEqual([rule.ruleId, 'liveUnaffected']);
-      }
-    }
-  });
-
-  test('PMEL Z carriers are not all affected while penetrance is uncalibrated', () => {
-    const rule = healthRules.pmelZMcoa;
-    expect(rule.penetranceStatus).toBe('UNCALIBRATED');
-    expect(rule.birthStatusWhenNotPenetrant).toBe('liveUnaffected');
-    expect(healthRules.ednrbOHomozygousLwos.penetranceStatus).toBe('COMPLETE');
-    expect(healthRules.trpm1LpHomozygousCsnb.penetranceStatus).toBe('COMPLETE');
-  });
-});
-
-describe('health rule dosage strata (review round 5)', () => {
-  // A rule matches when the summed dosage of its variantIds lies within
-  // [minTotalDosage, maxTotalDosage] and none of its absentVariantIds is present.
-  function matchingRules(dosageByVariant) {
-    return Object.values(healthRules).filter(rule => {
-      const { variantIds, minTotalDosage, maxTotalDosage, absentVariantIds } = rule.genotypePredicate;
-      const total = variantIds.reduce((sum, id) => sum + (dosageByVariant[id] ?? 0), 0);
-      return (
-        total >= minTotalDosage &&
-        (maxTotalDosage === null || total <= maxTotalDosage) &&
-        absentVariantIds.every(id => !dosageByVariant[id])
-      );
-    });
-  }
-
-  test('N/Z and Z/Z each match exactly one PMEL rule, and Z/Z carries the higher risk', () => {
-    const [heterozygous, ...extraHet] = matchingRules({ PMEL_Z: 1 });
-    const [homozygous, ...extraHom] = matchingRules({ PMEL_Z: 2 });
-    expect([extraHet, extraHom]).toEqual([[], []]);
-    expect(heterozygous.ruleId).not.toBe(homozygous.ruleId);
-    expect(heterozygous.riskLevel).toBe('LOWER');
-    expect(homozygous.riskLevel).toBe('HIGHER');
-    for (const rule of [heterozygous, homozygous]) {
-      expect(rule).toMatchObject({
-        syndromeId: 'multipleCongenitalOcularAnomalies',
-        penetranceStatus: 'UNCALIBRATED',
-        birthStatusWhenNotPenetrant: 'liveUnaffected',
-      });
-    }
-  });
-
-  test('every predicate states its dosage bounds explicitly', () => {
-    for (const rule of Object.values(healthRules)) {
-      const { minTotalDosage, maxTotalDosage } = rule.genotypePredicate;
-      expect([rule.ruleId, maxTotalDosage === null || maxTotalDosage >= minTotalDosage]).toEqual([rule.ruleId, true]);
-    }
-  });
-});
-
-describe('health rule reachability (review round 6)', () => {
-  test('every rule is linked from each variant its predicate counts', () => {
-    for (const rule of Object.values(healthRules)) {
-      for (const variantId of rule.genotypePredicate.variantIds) {
-        expect([rule.ruleId, variantId, getVariant(variantId).healthRuleIds.includes(rule.ruleId)]).toEqual([
-          rule.ruleId,
-          variantId,
-          true,
-        ]);
-      }
     }
   });
 });

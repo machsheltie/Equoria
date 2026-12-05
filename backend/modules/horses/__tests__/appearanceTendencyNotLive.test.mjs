@@ -48,7 +48,7 @@ describe('the hidden tendencies are never on a live colour or health path', () =
     'coatColorNames.mjs',
     'coatShade.mjs',
     'coatImageService.mjs',
-    'appearanceHealthRules.mjs',
+    'appearanceVariantRegistry.mjs',
     'genotypeGenerationService.mjs',
     'breedingColorInheritanceService.mjs',
     'allelePairRules.mjs',

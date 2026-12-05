@@ -251,7 +251,6 @@ export const whitePatternVariants = [
     evidence: 'A',
     citation: 'Metallinos 1998, PMID 9585428',
     hom: 'lethalConfirmed',
-    health: ['ednrbOHomozygousLwos'],
     range: 'Variable frame in heterozygotes',
   }),
   splash('MITF', 1, 21579201, {
@@ -261,8 +260,7 @@ export const whitePatternVariants = [
     citation: 'Hauswirth 2012, PMID 22511888',
     hom: 'observedViable',
     scope: 'multiBreed',
-    healthClass: 'riskAssociated',
-    range: 'Splash; blue eyes; deafness risk',
+    range: 'Splash; blue eyes',
   }),
   splash('PAX3', 2, 11199026, {
     ref: 'C',
@@ -299,8 +297,7 @@ export const whitePatternVariants = [
     hom: 'UNOBSERVED',
     scope: 'breedLimited',
     families: ['Paint', 'Quarter Horse'],
-    healthClass: 'riskAssociated',
-    range: 'Blue eyes/deafness reported',
+    range: 'Blue eyes reported',
   }),
   splash('MITF', 6, 21551060, {
     callKind: 'INDEL',
@@ -318,8 +315,7 @@ export const whitePatternVariants = [
     citation: 'Patterson Rosa 2022, DOI 10.1111/age.13225',
     scope: 'LINEAGE',
     families: ['Quarter/Paint family'],
-    healthClass: 'riskAssociated',
-    range: 'SW1/SW7 near/all-white and deaf reported',
+    range: 'SW1/SW7 near/all-white reported',
   }),
   splash('MITF', 8, 21555811, {
     callKind: 'INDEL',
@@ -329,8 +325,7 @@ export const whitePatternVariants = [
     citation: 'PMID 37697831',
     scope: 'LINEAGE',
     families: ['Thoroughbred family'],
-    healthClass: 'riskAssociated',
-    range: 'Nearly all-white deaf carrier documented',
+    range: 'Nearly all-white carrier documented',
   }),
   splash('MITF', 9, 21559940, {
     ref: 'A',
@@ -403,9 +398,7 @@ export const whitePatternVariants = [
     callKind: 'INSERTION',
     evidence: 'A',
     citation: 'Bellone 2013, PMID 24167615',
-    hom: 'observedAffected',
-    health: ['trpm1LpHomozygousCsnb'],
-    healthClass: 'severeMorbidity',
+    hom: 'observedViable',
     range: 'Incomplete dominant leopard-complex pattern switch',
     mappings: [
       mapping('EquCab3.0', {
