@@ -1,32 +1,8 @@
-/**
- * Enhanced Competition Simulation — live helpers only (Equoria-toqet, 2026-05-29).
- *
- * History: this file used to host `executeEnhancedCompetition`, the on-demand
- * competition executor called by POST /api/competition/execute and
- * POST /api/competition/enter-show. Equoria-kacla removed both routes (410 Gone)
- * and made the nightly cron's `showExecutionService.executeClosedShows` the sole
- * canonical executor. `executeEnhancedCompetition` survived only as a test
- * target and embedded an implicit-mint money-credit pattern (creator wallet
- * incremented with no SystemAccount debit) that violated the si69u escrow
- * invariant — a latent foot-gun if anyone resurrected its call path.
- *
- * Equoria-toqet deleted the dead function + its dedicated test files
- * (enhancedCompetitionSimulation.test.mjs, enhancedCompetitionPlacementNotification.sentinel.test.mjs).
- * Re-anchoring the deleted placement-notification sentinel onto the live
- * executeClosedShows path is tracked separately as Equoria-dfet1.
- *
- * What remains in this file:
- *   - getCompetitionEligibilitySummary — imported by competitionRoutes.mjs
- *     (GET /api/competition/eligibility/:horseId/:discipline).
- *
- * validateCompetitionEntry was deleted (owner ruling 2026-10-23, Equoria-0d4wa):
- * nothing called it, and its Good/Excellent health requirement contradicted
- * the one health bar (critical displayed health; utils/competitionEntryRules).
- */
+/** Competition entry eligibility for the horse summary endpoint. */
 
-import logger from '../utils/logger.mjs';
-import prisma from '../../packages/database/prismaClient.mjs';
-import { getHorseAgeYears } from '../utils/horseAge.mjs';
+import logger from '../../../utils/logger.mjs';
+import prisma from '../../../../packages/database/prismaClient.mjs';
+import { getHorseAgeYears } from '../../../utils/horseAge.mjs';
 import {
   ageRefusal,
   entryRefusalMessage,
@@ -35,8 +11,8 @@ import {
   loadActiveAssignments,
   loadActiveDisciplineTypes,
   riderRefusal,
-} from '../utils/competitionEntryRules.mjs';
-import { calculateHorseLevel, getDisciplineConfig } from '../utils/competitionLogic.mjs';
+} from '../../../utils/competitionEntryRules.mjs';
+import { calculateHorseLevel, getDisciplineConfig } from '../../../utils/competitionLogic.mjs';
 
 /**
  * Get competition eligibility summary for a horse (GET /competition/eligibility).
@@ -85,10 +61,7 @@ export async function getCompetitionEligibilitySummary(
       disciplineScore: horse.disciplineScores?.[discipline] || 0,
     };
   } catch (error) {
-    logger.error(
-      '[enhancedCompetitionSimulation.getCompetitionEligibilitySummary] Error:',
-      error.message,
-    );
+    logger.error('[competitionEligibilitySummary] Error:', error.message);
     return {
       eligible: false,
       refusal: null,

@@ -4,12 +4,7 @@ import conformationShowRoutes from './conformationShowRoutes.mjs';
 import { getUserResultsSummary } from '../services/resultModelService.mjs';
 import { getShowResultsView, toPlayerShowStatus } from '../services/competitionResultRecord.mjs';
 import { requireOwnership } from '../../../middleware/ownership.mjs';
-// Equoria-kacla: enterAndRunShow / executeEnhancedCompetition /
-// validateCompetitionEntry are no longer imported — the legacy instant
-// enter-and-run (/enter-show) and on-demand execute (/execute) paths were
-// removed (410 Gone) and /enter now performs a canonical deferred ShowEntry.
-// getCompetitionEligibilitySummary is still used by GET /eligibility.
-import { getCompetitionEligibilitySummary } from '../../../logic/enhancedCompetitionSimulation.mjs';
+import { getCompetitionEligibilitySummary } from '../services/competitionEligibilitySummary.mjs';
 import { getDisciplineConfig, calculateHorseLevel } from '../../../utils/competitionLogic.mjs';
 import { competitionDisciplines, isKnownDiscipline } from '../rules/disciplineRules.mjs';
 import { sendEntryRefusal } from '../services/entryEligibility.mjs';

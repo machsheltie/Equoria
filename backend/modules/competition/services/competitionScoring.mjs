@@ -1,50 +1,9 @@
 /**
- * Shared competition scoring helpers (Equoria-pqdte).
+ * Canonical ridden show scorer, called by showOrdering during overnight settlement.
  *
- * Background — the duplication this module eliminates:
- * Two engines in the codebase score competition entries:
- *   1. backend/logic/simulateCompetition.mjs (rich, instant-path simulator —
- *      full stats / traits / tack / health / luck pipeline).
- *   2. backend/modules/competition/shows/showExecutionService.mjs#executeClosedShows
- *      (the nightly 7-day-show cron — 50/30/20 discipline base + luck + rider; B4a).
- *
- * The two engines differed ON PURPOSE for the rest of the formula, but BOTH
- * applied the SAME rider flag-compatibility adjustment to the rider percents
- * before using them (the instant simulator through `applyRiderModifiers`; the
- * nightly scorer as one summed percent term, Equoria-576c0 B5). Pre-pqdte that block was literally
- * copy-pasted, including the two cap constants:
- *     const RIDER_BONUS_CAP = 0.1;   // mirrors riderBonus.mjs BONUS_CAP
- *     const RIDER_PENALTY_CAP = 0.08;// mirrors riderBonus.mjs PENALTY_CAP
- * and the showController comment at line 489 literally said
- *     "Mirrors simulateCompetition.mjs exactly."
- * — i.e. the engineers had already noted the drift risk in the source.
- *
- * After pqdte:
- *   - riderBonus.mjs exports BONUS_CAP / PENALTY_CAP (single source of truth).
- *   - This module exported `applyRiderCompatibility` that both engines called
- *     (deleted with the flag store, Equoria-efs4j).
- *   - The shared sentinel test
- *     `competitionScoringShared.test.mjs` asserts neither engine re-declares
- *     a local cap constant — drift is now a CI failure, not a silent bug.
- *
- * Scope note (AC §1 — "Single scoreCompetitionEntry function"):
- * The two engines apply substantively different scoring formulas (the full
- * sim uses 50/30/20 weighted stats + traits + tack + health, the
- * cron uses the 50/30/20 base + luck + rider only). They are not realistically
- * unifiable into a single scorer without changing product semantics. The
- * pragmatic interpretation of "single scoring function the two engines
- * consume" is this module: the rider flag-compat fragment was the only
- * scoring step that was actually duplicated. The other formula differences
- * are intentional, not duplication.
- *
- * Current state: simulateCompetition.mjs was deleted as dead code on
- * 2026-10-21, so the nightly scorer below is the only engine. Epic
- * Equoria-k1p62 brings the owner's locked factors into it (rulings
- * 2026-10-23): the trained value and saddle/bridle tack as flat points, health
- * as a percent term, and no trait effect at all until traits are reworked -
- * so the scorer stopped calling applyRiderCompatibility (horse flags are
- * traits). Owner ruling 2026-10-29 (q300, Equoria-efs4j) removed the old flag
- * store, so the helper and its flag-valence factor are deleted.
+ * The scorer sums flat points with the discipline-weighted base, adds the
+ * show-day percentage terms together, then applies that total once before
+ * rounding. The horse's Discipline Scores view uses the same flat subtotal.
  */
 
 import { computeRiderModifiers } from '../../riders/index.mjs';

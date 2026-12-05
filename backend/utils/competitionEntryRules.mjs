@@ -5,7 +5,7 @@
  * every reader applies the same rules without a module cycle: the entry
  * transaction (modules/competition/services/entryEligibility.mjs), the
  * next-action suggestions (modules/users) and the eligibility summary
- * (logic/enhancedCompetitionSimulation.mjs). The users module cannot import
+ * (modules/competition/services/competitionEligibilitySummary.mjs). The users module cannot import
  * the competition barrel (competition already imports users), the same
  * reason the old XP bracket lived in utils/horseCompetitionLevel.mjs.
  *

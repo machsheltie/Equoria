@@ -1,12 +1,8 @@
 /**
  * Rider scoring modifiers for the Equoria competition system.
  *
- * Formula owned by this module and its current callers/tests:
- *
- *     FinalScore = subtotal * (1 + RiderBonusPercent - RiderPenaltyPercent)
- *
- * where `subtotal = base + luck` (or, in the richer simulateCompetition path,
- * `subtotal = baseStatScore + traitBonuses + trainingScore + tackBonuses`).
+ * The overnight scorer adds the derived rider percentage to its other
+ * show-day percentages before applying their sum to the flat score.
  *
  * This module exposes two helpers:
  *
@@ -46,11 +42,7 @@
  */
 import { staffCareerLevel, staffLevels } from '../../../constants/staffLevels.mjs';
 
-// Single source of truth for rider cap constants (Equoria-pqdte). Previously
-// these were locally re-declared in simulateCompetition.mjs and
-// showExecutionService.mjs#executeClosedShows (with a comment admitting drift —
-// `// mirrors riderBonus.mjs bonusCap`). applyRiderModifiers below validates against
-// them, so a change here propagates to every scoring path automatically.
+// Both modifier helpers use the same rider caps (Equoria-pqdte).
 export const bonusCap = 0.1; // 10%
 export const penaltyCap = 0.08; // 8%
 
