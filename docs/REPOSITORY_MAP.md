@@ -2,7 +2,7 @@
 
 - **Status:** Active contract
 - **Owner:** Project owner
-- **Last verified:** 2026-09-16
+- **Last verified:** 2026-12-05
 - **Load only when:** locating an unfamiliar subsystem; deciding where a file or
   directory belongs; or creating, moving, renaming, consolidating, or retiring
   a repository path
@@ -113,12 +113,12 @@ manual migrations, source modules, or additional Markdown authorities.
 These locations are structurally unusual but still have exact-path consumers.
 They are migration debt, not destinations for new work.
 
-| Home              | Why it remains                                                                              | Rule                                                                                                                                                                  |
-| ----------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `config/`         | Legacy epigenetic flag configuration consumed by root compatibility services                | Do not add configuration. New backend configuration belongs in `backend/config/`.                                                                                     |
-| `services/`       | Legacy epigenetic evaluation services retained for exact-path tests                         | Do not add services or treat this as the mounted backend service layer. New behavior belongs in `backend/modules/<domain>/` or an existing backend shared owner.      |
-| `utils/`          | Repository agent utilities with exact-path sentinel tests                                   | Do not add application utilities. Repository-wide automation belongs in `scripts/`; runtime utilities belong with backend or frontend.                                |
-| `samples/Breeds/` | Breed import fixtures and executable breed-data auditors consumed by seed scripts and tests | Keep only required fixtures/auditors. Runtime breed data belongs in `backend/data/breeds/`; generated images and general reference dumps do not belong in `samples/`. |
+| Home              | Why it remains                                                                                      | Rule                                                                                                                                                                  |
+| ----------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `config/`         | Retired compatibility root — Git tracks zero files here (live config lives in `backend/config/`)    | Do not recreate or add files here. All backend configuration belongs in `backend/config/`.                                                                            |
+| `services/`       | Retired compatibility root — Git tracks zero files here (live services live in `backend/services/`) | Do not recreate or add files here. New domain behavior belongs in `backend/modules/<domain>/` or an existing `backend/services/` shared owner.                        |
+| `utils/`          | Repository agent utilities with exact-path sentinel tests                                           | Do not add application utilities. Repository-wide automation belongs in `scripts/`; runtime utilities belong with backend or frontend.                                |
+| `samples/Breeds/` | Breed import fixtures and executable breed-data auditors consumed by seed scripts and tests         | Keep only required fixtures/auditors. Runtime breed data belongs in `backend/data/breeds/`; generated images and general reference dumps do not belong in `samples/`. |
 
 Move one of these paths only in an explicitly scoped migration that updates all
 imports, scripts, tests, comments, and configuration in the same change.
