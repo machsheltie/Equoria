@@ -107,9 +107,24 @@ describe('SENTINEL: foal born → foalBorn Notification', () => {
     });
 
     expect(rows.length).toBeGreaterThanOrEqual(1);
-    expect(rows[0].payload).toHaveProperty('foalName');
-    expect(rows[0].payload).toHaveProperty('foalId');
-    expect(rows[0].payload).toHaveProperty('damName');
-    expect(rows[0].payload).toHaveProperty('sireName');
+    const payload = rows[0].payload;
+    const expectedSex = result.foal.sex.toLowerCase();
+    const expectedDate = new Intl.DateTimeFormat('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      timeZone: 'UTC',
+    }).format(new Date(result.foal.dateOfBirth));
+
+    expect(payload).toMatchObject({
+      foalName: result.foal.name,
+      foalId: result.foal.id,
+      foalSex: expectedSex,
+      damName: dam.name,
+      sireName: sire.name,
+      bornDate: new Date(result.foal.dateOfBirth).toISOString().slice(0, 10),
+      link: `/horses/${result.foal.id}`,
+      message: `${dam.name} foaled a ${expectedSex} (${result.foal.id}) on ${expectedDate}`,
+    });
   }, 30000);
 });

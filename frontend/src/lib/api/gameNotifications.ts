@@ -17,8 +17,12 @@ export interface StatGainNotificationPayload {
 export interface FoalBornNotificationPayload {
   foalName: string;
   foalId: number;
+  foalSex?: 'colt' | 'filly' | string;
   damName: string;
   sireName: string;
+  bornDate?: string;
+  link?: string;
+  message?: string;
 }
 
 /** One horse this groom was looking after until the retirement ended it. */
