@@ -15,6 +15,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { listHorseAtStud, unlistHorseAtStud } from '../controllers/horseController.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { birthDateForAge } from '../../../utils/horseAge.mjs';
 
 const suitePrefix = 'studlist';
 
@@ -45,7 +46,7 @@ async function createHorse(userId, breedId, sex, overrides = {}) {
       ...fixtureColor(),
       name: `${suitePrefix}-h-${randomBytes(4).toString('hex')}`,
       sex,
-      dateOfBirth: new Date('2020-01-01'),
+      dateOfBirth: birthDateForAge(5),
       user: { connect: { id: userId } },
       breed: { connect: { id: breedId } },
       ...overrides,

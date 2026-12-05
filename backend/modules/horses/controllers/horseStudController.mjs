@@ -24,7 +24,7 @@ import { AppError } from '../../../errors/index.mjs';
 import { studStatuses } from '../../../constants/schema.mjs';
 import { finalizeNotificationAfterCommit } from '../../../utils/notificationService.mjs';
 import { declinePendingRequestsForSire } from '../services/studRequestCleanup.mjs';
-import { minBreedingAgeYears } from '../services/breedingPairRules.mjs';
+import { minBreedingAgeYears, maxBreedingAgeYears } from '../services/breedingPairRules.mjs';
 import { getHorseAgeYears } from '../../../utils/horseAge.mjs';
 
 /** Owner ruling 2026-10-15: the stallion owner chooses Public Stud or Private Stud. */
@@ -89,14 +89,23 @@ export async function listHorseAtStud(req, res) {
       });
     }
 
-    // Owner ruling (Stacey, 2026-10-23, Equoria-e7tgc.2): a stallion cannot
-    // stand at stud until he is old enough to breed. Age only grows, so this
-    // read cannot be raced into a wrong answer.
-    if (getHorseAgeYears(req.horse.dateOfBirth) < minBreedingAgeYears) {
+    // Owner rulings (Stacey, 2026-10-23, Equoria-e7tgc.2 / Equoria-e7tgc.4 /
+    // Equoria-0norx.2): stallions stand at stud only within the 3-20 breeding
+    // window. Retired stallions (21+) cannot be listed or have their listing
+    // edited, though owners can still unlist them via DELETE.
+    const ageYears = getHorseAgeYears(req.horse.dateOfBirth);
+    if (ageYears < minBreedingAgeYears) {
       return res.status(400).json({
         success: false,
         code: 'stallionTooYoungForStud',
         message: `${req.horse.name} cannot stand at stud until he is ${minBreedingAgeYears} years old.`,
+      });
+    }
+    if (ageYears > maxBreedingAgeYears) {
+      return res.status(400).json({
+        success: false,
+        code: 'stallionRetiredFromStud',
+        message: `${req.horse.name} is retired and cannot stand at stud (${ageYears} game-years; horses breed until ${maxBreedingAgeYears}).`,
       });
     }
 

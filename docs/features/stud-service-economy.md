@@ -1,208 +1,172 @@
 # Cross-Owner Stud Service Contract
 
-**Status:** Planned; public listing exists, cross-owner breeding and private requests are not implemented
+**Status:** Active
 **Owner:** Breeding and economy systems
-**Last verified:** 2026-10-23
+**Last verified:** 2026-12-05
 **Load only when:** implementing or reviewing public/private stud listings, cross-owner breeding, stud-fee transfer, stud eligibility, or private breeding requests
-**Do not load for:** own-horse breeding, unrelated economy work, generic horse-detail UI, or broad visual work
-**Live sources:** current horse-breeding routes/controllers, breeding services, financial ledger, Prisma schema/migrations, GDPR service, tests, and the current issue state
-**Retire when:** the durable rules move into implemented source-backed contracts or the owner cancels/supersedes the feature
+**Do not load for:** unrelated economy work, generic horse-detail UI, or broad visual work
+**Live sources:** `backend/modules/horses/controllers/horseStudController.mjs`, `backend/modules/horses/services/breedingPairRules.mjs`, `backend/modules/horses/services/studRequestCleanup.mjs`, `backend/modules/breeding/controllers/studBookingController.mjs`, `backend/modules/breeding/routes/studBookingRoutes.mjs`, `backend/modules/breeding/services/studBookingShared.mjs`, `backend/modules/marketplace/controllers/horseSearchController.mjs`, `backend/modules/economy/services/userMoneyTransfer.mjs`, `packages/database/prisma/schema.prisma`
+**Retire when:** superseded by a newer owner-approved contract
 
-This file preserves the owner-approved gameplay, money, authorization, and
-concurrency invariants for cross-owner breeding. It is not an implementation
-plan, route-layout prescription, issue checklist, or permission to run a
-migration. Verify all proposed names and paths against current source.
+This file records the live owner-approved gameplay, money, authorization, and
+concurrency invariants for stud listings and cross-owner breeding.
 
-`PRODUCT.md`, `DESIGN.md`, and the triggered design-system documents govern
-every player-facing surface. This contract cannot approve a marketplace
-template, admin inbox, generic card grid, tabs, modal, toast, or dependency.
+`PRODUCT.md`, `DESIGN.md`, and the active UI rules govern every player-facing
+surface. This contract does not prescribe visual layouts or frontend libraries.
 
 ## Current boundary
 
-The current application can mark an owned stallion `At Public Stud` with a
-fee, but no cross-owner breeding flow consumes that listing. The existing
-own-both-parents flow and delayed pregnancy/foaling model remain separate until
-an explicitly scoped implementation unifies them safely.
+Public stud listings, private stud listings, public cross-owner breeding, and
+private breeding request submission/approval/rejection/cancellation are all
+implemented and active. Both the own-pair breeding route
+(`POST /api/v1/horses/foals`) and the cross-owner stud booking routes share the
+single authoritative rule set in `breedingPairRules.mjs`.
 
-The planned feature has two modes:
+Stud listings support two active modes:
 
-- **Public:** a mare owner breeds immediately to a listed stallion. One
-  transaction starts the pregnancy and transfers the listed fee.
-- **Private:** a mare owner submits a request without payment. The current
-  stallion owner accepts or rejects it; money moves only on acceptance.
+- **Public (`At Public Stud`):** a mare owner breeds immediately to a listed
+  stallion. One transaction starts the pregnancy and transfers 100% of the
+  listed stud fee (zero house cut or burn).
+- **Private (`At Private Stud`):** a mare owner submits a request without
+  payment. The current stallion owner approves or declines it; money moves only
+  on approval.
 
 ## Product decisions
 
-1. **Beta crossbreeding fails closed.** Same-breed pairs are allowed. Different
-   breeds are rejected until the owner supplies a compatibility ruleset.
-   Horses with no `breedId` are rejected because compatibility cannot be
-   evaluated. This is a beta boundary, not permission to invent a permanent
-   crossbreed taxonomy.
-2. **Listing state stays on the horse.** The existing `studStatus` and
-   `studFee` fields remain the listing source; do not add a parallel listing
-   table without a new decision.
-3. **Private requests snapshot the submitted fee.** Acceptance charges the
-   exact amount the requester consented to, even if the listing later changes.
-4. **Leaving private mode closes pending requests.** Unlisting, switching to
-   public mode, or anonymizing the owner/stallion must atomically reject all
-   pending requests for that stallion without moving money.
-5. **Permanent and temporary accept failures differ.** A permanently invalid
-   request becomes rejected. Temporary lack of funds, cooldown, recoverable
-   health, or an underage horse leaves it pending so it may become valid.
-6. **Players cannot pay themselves.** A mare owner cannot use the paid
-   cross-owner flow with their own stallion; the existing own-horse breeding
-   path serves that case.
-7. **Zero-fee listings are valid.** Breeding may proceed, but no zero-value
-   ledger rows are created.
-8. **Mare age is 3–20 game years inclusive.** Stallions retain the existing
-   minimum age of 3. A stallion maximum remains an open owner decision.
-9. **Both parents must pass the critical-health gate.** Cross-owner breeding
-   cannot bypass existing health restrictions.
-10. **A public breeding pays the stable in-transaction fee.** Listing and fee
-    edits racing a breed must serialize so the player is never charged an
-    unconfirmed amount.
+1. **Same-breed breeding only (owner ruling 2026-10-20, `Equoria-5nwwf`).**
+   Sire and dam must share the same breed, and the foal is always born that
+   breed. Horses with no `breedId` or without a usable breed profile are
+   refused before any pregnancy or cooldown stamp is written.
+2. **Listing state stays on the horse.** `Horse.studStatus` and `Horse.studFee`
+   are the single source of truth; the stallion owner sets the fee freely
+   (never derived from horse level or stats). Stud listings never expire
+   automatically (`Q-3H-1`, 2026-12-04) and remain active until manually
+   unlisted or cleared by a horse sale/transfer.
+3. **Private requests snapshot the submitted fee.** Approval charges the exact
+   fee the mare owner consented to, even if the stallion owner later edits the
+   listing fee.
+4. **Leaving private mode declines pending requests.** Unlisting, switching
+   from Private to Public, selling/transferring the stallion, or anonymizing
+   the owner/stallion atomically declines all `PENDING` requests for that
+   stallion without moving money.
+5. **Permanent and temporary approval failures differ.** A permanently invalid
+   request becomes `DECLINED`. Temporary lack of funds, mare cooldown, or
+   recoverable health leaves it `PENDING` so it may succeed later.
+6. **Players cannot pay themselves.** Same-owner breeding uses the free
+   own-pair flow (`POST /api/v1/horses/foals`, fee `0`); cross-owner stud
+   booking rejects a stallion owned by the mare owner.
+7. **Zero-fee listings are valid.** Cross-owner breeding at fee `0` proceeds
+   without writing zero-value ledger rows.
+8. **Both mares and stallions breed and stand at stud only at ages 3–20 game
+   years inclusive (owner rulings 2026-10-23 & `Equoria-0norx.2`).**
+   `POST /api/v1/horses/:id/stud-listing` refuses stallions under age `3`
+   (`stallionTooYoungForStud`) and retired stallions aged `21+`
+   (`stallionRetiredFromStud`) for both Public and Private listing writes and
+   edits, leaving existing listing state and pending requests untouched. Owners
+   may still unlist a preexisting retired stallion (`DELETE`). Marketplace stud
+   search (`atStud=true`) excludes stallions outside ages `3–20`.
+9. **Both parents must pass the Fair-or-better health gate.** Neither parent
+   may be in `Bad` displayed health (`horseHealth.mjs`, owner ruling
+   2026-10-23).
+10. **Public breeding pays the in-transaction listed fee.** Concurrent listing
+    edits and bookings serialize inside Prisma transactions so the player is
+    never charged an unconfirmed amount.
+11. **No receipts, no odds/genetics previews, no auctions, and no Make Offer
+    (owner rulings 2026-10-26 & `Q-3H-3`).** Show the fee directly on the
+    action button and act in one click; never expose foal outcome odds,
+    genotype previews, auction flows, or public last-sold price history.
 
 ## Private-request state machine
 
-`pending` is the only mutable state. Terminal states never transition again.
+`PENDING` is the only mutable `BreedingStatus`. Terminal states never
+transition again.
 
 ```text
-pending -> accepted   payment and pregnancy commit exactly once
-pending -> rejected   owner action, permanent invalidity, or listing removed
-pending -> cancelled  requester action
+PENDING -> COMPLETED  payment and pregnancy commit exactly once
+PENDING -> DECLINED   owner action, permanent invalidity, or listing removed
+PENDING -> CANCELLED  mare owner cancels or sells the mare
 ```
 
-A mare may have at most one pending private request across all stallions. This
-must be enforced by the database, not by a read-then-insert check. A partial
-unique index on `mareId` where `status = 'pending'` is the intended invariant;
-map a racing unique violation to a stable conflict response.
-
-A request retains:
-
-- stallion and mare references;
-- the requester/payer;
-- a display-only submit-time stallion-owner snapshot;
-- the fee snapshot;
-- state, resolution reason, and timestamps;
-- optional foal intent that is validated before being written to pregnancy
-  state.
+A mare may have at most one `PENDING` private request across all stallions,
+enforced by the database partial unique index on `BreedingRecord(damId)` where
+`status = 'PENDING'`.
 
 Authorization and payment always use the stallion's **current** owner at
-acceptance. The snapshot is never an authorization or payee source.
+approval. Stored display names (`stallionOwnerName`, `mareOwnerName`,
+`sireName`, `damName`) are audit/display snapshots only and are never used for
+authorization or payout routing.
 
 ## Shared eligibility contract
 
-Public breeding, private submission, and private acceptance must use one
-shared decision function. Submission is advisory; acceptance and public
-breeding re-evaluate inside the authoritative transaction.
+Own-pair breeding, public stud booking, private submission, and private
+approval all use `validateBreedingPair` in `breedingPairRules.mjs`. Submission
+is advisory; approval and public booking re-evaluate inside the authoritative
+transaction.
 
 The shared rules include:
 
-- different horse IDs, stallion sire, mare dam;
-- requester owns the mare but not the stallion;
-- required public/private listing mode is still active;
-- same-breed-only beta compatibility and non-null breed IDs;
-- any supplied foal breed exists and matches the allowed pairing;
-- both parents aged 3–20 inclusive (owner ruling, Stacey 2026-10-23: a stallion
-  cannot stand at stud before 3, and no horse breeds at 21 or later);
-- neither parent is in Bad displayed health: both must be Fair or better (owner
-  ruling 2026-10-23; an injured horse is Bad);
-- mare is not pregnant and is at least seven UTC calendar days beyond the
-  conception-stamped dam cooldown;
-- requester has enough money for the applicable fee.
+- different horse IDs, `Stallion` sire, `Mare` dam;
+- requester owns the mare (and does not own the stallion on cross-owner flows);
+- required public/private listing mode is active;
+- same-breed pairing with non-null `breedId` and a valid breed profile;
+- both parents aged `3–20` game years inclusive (using `getHorseAgeYears`,
+  Eastern game calendar, `7` real days = `1` game year);
+- neither parent in `Bad` displayed health (both `Fair` or better);
+- mare is not already in foal and is off her `7` **Eastern game calendar day**
+  mare-only breeding cooldown (`calendarDateDayIndex` / `00:00` Eastern;
+  stallions never have a cooldown or weekly cap);
+- requester has enough coins for the applicable fee.
 
-Every failure needs a stable machine-readable code. Ownership failures for a
-caller-supplied horse ID use the repository's not-found/not-owned response
-shape. Do not leak another player's private horse or account data while
-explaining eligibility.
-
-Treat these as permanently invalid for an already-pending request when they
-cannot recover: wrong identity/sex/owner, dead listing, unknown or incompatible
-breed, invalid foal breed, overage, already-pregnant mare, or sold stallion.
-Treat recoverable health, cooldown, insufficient funds, and aging into the
-minimum as temporary.
+Every failure returns a stable error message (and machine-readable code where
+defined). Ownership failures use the repository's standard 404 shape without
+leaking private horse or account data.
 
 ## Money and transaction invariants
 
-Every money-moving breed or accept operation must use one Prisma transaction
-and the repository's retryable transaction handling.
+Every money-moving breed or approval runs in one Prisma transaction wrapped in
+`withRetryableTxMapping`:
 
-Within that transaction:
-
-1. claim the still-active listing or pending request;
+1. claim the still-active listing or `PENDING` request;
 2. load/revalidate current stallion, mare, owners, and fee;
-3. atomically claim the mare only if she is owned by the requester, not
-   pregnant, and off cooldown;
-4. conditionally debit the requester only when their balance is sufficient;
-5. credit the current stallion owner by the same amount;
-6. write the paired debit and credit ledger entries;
-7. commit pregnancy state, request state, and payment together.
+3. atomically claim the mare only if owned by the requester, not in foal, and
+   off cooldown;
+4. debit the requester and credit the current stallion owner by the exact fee
+   via `userMoneyTransfer.mjs` (keeping `sum(User.money)` invariant with paired
+   debit/credit `UserTransaction` ledger rows);
+5. commit pregnancy state, `BreedingRecord`, and payment together.
 
-If any step fails, nothing moves: no partial pregnancy, balance change, ledger
-row, or accepted request may remain. Notifications happen only after commit.
-At fee zero, skip both balance and ledger operations.
+If any step fails, nothing moves. Notifications finalize only after commit. At
+fee `0`, balance and ledger writes are skipped.
 
-The reusable user-to-user transfer must reject non-positive amounts and
-self-transfers, keep `sum(User.money)` invariant, and write both sides of the
-ledger through the transaction client. Existing user-to-system debit helpers
-are not substitutes for a user-to-user transfer.
+## Concurrency invariants (covered by real-DB integration tests)
 
-## Concurrency acceptance criteria
+Real-database integration suites under `backend/modules/breeding/__tests__/`
+and `backend/modules/horses/__tests__/` verify:
 
-Implementation is incomplete until real-database tests prove all of these:
-
-- two accepts of one request yield one acceptance and one payment;
-- cancel racing accept yields exactly one terminal state, with payment only
-  when accepted;
-- two submissions for one mare yield one pending row;
-- public breeding racing private acceptance for one mare yields one pregnancy
-  and at most one fee;
-- unlisting racing acceptance yields either a paid acceptance or an unpaid
-  rejection, never charged-and-rejected;
-- two public breeds racing for one mare yield one pregnancy and only the winner
-  pays.
-
-Tests must also prove fee conservation, snapshot-price behavior, zero-fee
-behavior, ownership/privacy responses, cooldown and age boundaries, health and
-breed rejection, terminal-state immutability, and no-charge failures.
+- racing approvals of one request yield one completion and one payment;
+- cancel racing approval yields one terminal state, with payment only if
+  completed;
+- racing private submissions for one mare yield one `PENDING` row;
+- public booking racing private approval yields one pregnancy and at most one
+  fee;
+- unlisting racing approval yields either a paid completion or an unpaid
+  decline;
+- racing public bookings for one mare yield one pregnancy and one fee;
+- ages `2`, `3`, `20`, and `21` on listing, public/private modes, rejected
+  retired-stallion edits leaving listings and `PENDING` requests untouched, and
+  unlisting a preexisting retired stallion.
 
 ## Privacy and lifecycle
 
-- Account export includes requests made by the player when the feature exists.
-- Deletion/cascade behavior must not strand pending requests.
-- If account erasure preserves and anonymizes a stallion, pending requests are
-  rejected in the same transaction before ownership disappears.
-- A soft owner snapshot may remain only under the same documented retention
-  basis as other audit-like soft references; it cannot be used operationally.
-- Mutations retain current authentication, CSRF, validation, pollution,
-  rate-limit, ownership, and audit middleware. This document does not freeze
-  route names or middleware ordering; verify the current application pipeline.
-
-## Player journeys
-
-The implementation must support these complete journeys without turning the
-game into a marketplace dashboard:
-
-- discover a stallion through horse-led identity, lineage, performance,
-  owner, mode, and fee context;
-- review the mare and stallion together with compatibility, blocking reasons,
-  fee consequence, and foal intent before committing;
-- submit a private request with the fee snapshot and no payment;
-- manage a stallion's mode and fee from the stallion's own context, including
-  the consequence of closing pending requests;
-- accept, reject, review, or cancel requests as equestrian correspondence or a
-  breeding book—not an enterprise inbox.
-
-Loading, error, empty, success, and mutation-pending states remain distinct.
-Do not fabricate eligibility, fee, balance, or availability; do not expose raw
-server errors; and do not communicate ownership, mode, or state by color alone.
-Phone and desktop must preserve the same complete decision through responsive
-recomposition.
+- Selling or transferring a stallion clears its stud listing and declines
+  `PENDING` requests in the same transaction (`horseTransferReconciliation.mjs`).
+- Selling or transferring a mare cancels her `PENDING` request in the same
+  transaction.
+- Account anonymization declines `PENDING` requests before ownership is cleared.
+- Mutations retain standard authentication, CSRF, validation, rate-limit,
+  ownership, and audit middleware.
 
 ## Open owner decisions
 
-- permanent crossbreed compatibility rules beyond same-breed-only beta scope;
-- policy for legacy horses without a breed (today they are refused, as above).
-
-Surface these decisions before expanding the beta rule. Do not infer answers
-from an old implementation plan or from common horse-game conventions.
+- policy for legacy horses without a breed record (currently refused at
+  breeding time).

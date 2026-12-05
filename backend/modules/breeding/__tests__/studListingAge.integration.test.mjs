@@ -1,12 +1,14 @@
 /**
- * A stallion cannot stand at stud before he is 3 (owner ruling, Stacey
- * 2026-10-23, Equoria-e7tgc.2).
+ * A stallion stands at stud only within the 3-20 breeding age window
+ * (owner rulings, Stacey 2026-10-23, Equoria-e7tgc.2, Equoria-e7tgc.4, Equoria-0norx.2).
  *
- *   - POST /horses/:id/stud-listing refuses a stallion under 3 with a 400 and
- *     a code, for a first listing and for a mode or fee change alike, and
- *     leaves the horse exactly as it was; at 3 the listing goes through.
- *   - GET /marketplace/search (at stud) never offers a stallion under 3, even one whose
- *     listing was written before the guard existed (no data migration).
+ *   - POST /horses/:id/stud-listing refuses stallions under 3 (`stallionTooYoungForStud`)
+ *     and retired stallions aged 21+ (`stallionRetiredFromStud`) with 400, for public,
+ *     private, and fee/mode changes alike, leaving listing state and pending requests untouched.
+ *   - Ages 3 and 20 list cleanly in both public and private modes.
+ *   - DELETE /horses/:id/stud-listing still allows unlisting a preexisting retired stallion
+ *     (and declines its pending requests).
+ *   - GET /marketplace/search (at stud) offers ages 3-20 and excludes both <3 and 21+.
  *
  * Real DB, real HTTP, real CSRF, scoped fail-loud fixtures.
  */
@@ -41,7 +43,17 @@ async function listAtStud(token, horseId, body) {
     .send(body);
 }
 
-describe('a stallion stands at stud only from age 3 (Equoria-e7tgc.2)', () => {
+async function unlistAtStud(token, horseId) {
+  const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
+  return request(app)
+    .delete(`/api/v1/horses/${horseId}/stud-listing`)
+    .set('Authorization', `Bearer ${token}`)
+    .set('Origin', ORIGIN)
+    .set('Cookie', csrf.cookieHeader)
+    .set('X-CSRF-Token', csrf.csrfToken);
+}
+
+describe('a stallion stands at stud only within ages 3-20 (Equoria-e7tgc.2 / Equoria-0norx.2)', () => {
   const cleanup = createCleanupTracker();
   let breed;
   let owner;
@@ -114,11 +126,121 @@ describe('a stallion stands at stud only from age 3 (Equoria-e7tgc.2)', () => {
     expect(await listingOf(young.id)).toEqual({ studStatus: 'At Public Stud', studFee: 500 });
   });
 
-  it('the stud search never offers a stallion under 3, even one listed before the guard', async () => {
+  it.each([
+    ['public', 'At Public Stud'],
+    ['private', 'At Private Stud'],
+  ])('lists a 20-year-old stallion in %s mode', async (mode, expectedStatus) => {
+    const prime = await stallion(20);
+
+    const res = await listAtStud(owner.token, prime.id, { studFee: 750, mode });
+
+    expect(res.status).toBe(200);
+    expect(await listingOf(prime.id)).toEqual({ studStatus: expectedStatus, studFee: 750 });
+  });
+
+  it.each([
+    ['a first public listing', {}, { studFee: 500, mode: 'public' }],
+    ['a first private listing', {}, { studFee: 500, mode: 'private' }],
+    ['a fee change on a preexisting listing', { studStatus: 'At Public Stud', studFee: 100 }, { studFee: 900 }],
+    [
+      'a mode change from private to public on a preexisting listing',
+      { studStatus: 'At Private Stud', studFee: 400 },
+      { studFee: 400, mode: 'public' },
+    ],
+  ])(
+    'refuses %s for a retired 21-year-old and leaves listing and pending requests untouched',
+    async (_label, existing, body) => {
+      const retired = await stallion(21, existing);
+      const requester = await makePlayer(PREFIX, 'requester', 2000);
+      userIds.push(requester.user.id);
+      const mare = await makeHorse(PREFIX, {
+        ownerId: requester.user.id,
+        sex: 'Mare',
+        breedId: breed.id,
+        dateOfBirth: birthDateForAge(5),
+        age: 5,
+      });
+      horseIds.push(mare.id);
+      const pendingReq = await prisma.breedingRecord.create({
+        data: {
+          kind: 'privateStud',
+          status: 'PENDING',
+          fee: existing.studFee ?? 400,
+          sireId: retired.id,
+          damId: mare.id,
+          mareOwnerId: requester.user.id,
+          stallionOwnerId: owner.user.id,
+          sireName: retired.name,
+          damName: mare.name,
+          mareOwnerName: requester.user.username,
+          stallionOwnerName: owner.user.username,
+        },
+      });
+      const before = await listingOf(retired.id);
+
+      const res = await listAtStud(owner.token, retired.id, body);
+
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({
+        success: false,
+        code: 'stallionRetiredFromStud',
+        message: `${retired.name} is retired and cannot stand at stud (21 game-years; horses breed until 20).`,
+      });
+      expect(await listingOf(retired.id)).toEqual(before);
+      const reqAfter = await prisma.breedingRecord.findUnique({
+        where: { id: pendingReq.id },
+        select: { status: true },
+      });
+      expect(reqAfter?.status).toBe('PENDING');
+    },
+  );
+
+  it('still allows unlisting a preexisting retired 21-year-old stallion and declines pending requests', async () => {
+    const retired = await stallion(21, { studStatus: 'At Private Stud', studFee: 500 });
+    const requester = await makePlayer(PREFIX, 'unlist-req', 2000);
+    userIds.push(requester.user.id);
+    const mare = await makeHorse(PREFIX, {
+      ownerId: requester.user.id,
+      sex: 'Mare',
+      breedId: breed.id,
+      dateOfBirth: birthDateForAge(5),
+      age: 5,
+    });
+    horseIds.push(mare.id);
+    const pendingReq = await prisma.breedingRecord.create({
+      data: {
+        kind: 'privateStud',
+        status: 'PENDING',
+        fee: 500,
+        sireId: retired.id,
+        damId: mare.id,
+        mareOwnerId: requester.user.id,
+        stallionOwnerId: owner.user.id,
+        sireName: retired.name,
+        damName: mare.name,
+        mareOwnerName: requester.user.username,
+        stallionOwnerName: owner.user.username,
+      },
+    });
+
+    const res = await unlistAtStud(owner.token, retired.id);
+
+    expect(res.status).toBe(200);
+    expect(await listingOf(retired.id)).toEqual({ studStatus: 'Not at Stud', studFee: 0 });
+    const reqAfter = await prisma.breedingRecord.findUnique({
+      where: { id: pendingReq.id },
+      select: { status: true },
+    });
+    expect(reqAfter?.status).toBe('DECLINED');
+  });
+
+  it('the stud search offers ages 3-20 and excludes stallions under 3 or 21+, even if pre-listed', async () => {
     const viewer = await makePlayer(PREFIX, 'viewer', 1000);
     userIds.push(viewer.user.id);
     const tooYoung = await stallion(2, { studStatus: 'At Public Stud', studFee: 100 });
-    const oldEnough = await stallion(3, { studStatus: 'At Private Stud', studFee: 100 });
+    const minAge = await stallion(3, { studStatus: 'At Private Stud', studFee: 100 });
+    const maxAge = await stallion(20, { studStatus: 'At Public Stud', studFee: 100 });
+    const retired = await stallion(21, { studStatus: 'At Public Stud', studFee: 100 });
 
     const res = await request(app)
       .get(`/api/v1/marketplace/search?atStud=true&name=${encodeURIComponent(PREFIX)}&limit=100`)
@@ -126,7 +248,9 @@ describe('a stallion stands at stud only from age 3 (Equoria-e7tgc.2)', () => {
 
     expect(res.status).toBe(200);
     const ids = res.body.data.horses.map(horse => horse.id);
-    expect(ids).toContain(oldEnough.id);
+    expect(ids).toContain(minAge.id);
+    expect(ids).toContain(maxAge.id);
     expect(ids).not.toContain(tooYoung.id);
+    expect(ids).not.toContain(retired.id);
   });
 });

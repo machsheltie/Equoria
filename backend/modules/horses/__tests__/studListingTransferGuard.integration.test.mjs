@@ -31,6 +31,7 @@ import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { birthDateForAge } from '../../../utils/horseAge.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 const fixturePrefix = 'TestFixture-q4uem9-studxfer';
@@ -66,7 +67,7 @@ async function makeStudStallionForSale(ownerId) {
       ...fixtureColor(),
       name: `${fixturePrefix}-stallion-${tag()}`,
       sex: 'Stallion',
-      dateOfBirth: new Date('2019-06-15'),
+      dateOfBirth: birthDateForAge(6),
       age: 6,
       userId: ownerId,
       healthStatus: 'Excellent',
