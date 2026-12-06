@@ -78,8 +78,8 @@ export function toBreedingHorse(horse: HorseListItemDto): BreedingHorse | null {
     age: horse.ageYears,
     sex,
     breedName: getBreedName(horse.breed),
-    healthStatus: horse.healthStatus,
-    // Equoria-u0jop: the selector's Fair-or-better gate and health label.
+    // Equoria-u0jop / Equoria-26egc: prefer canonical care-derived displayedHealth.
+    healthStatus: horse.displayedHealth ?? horse.healthStatus,
     displayedHealth: horse.displayedHealth,
     dateOfBirth: horse.dateOfBirth,
     // Server truth (Equoria-q4uem.9): the selector's cooldown and in-foal

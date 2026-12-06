@@ -88,7 +88,7 @@ function HorseCard({ horse }: { horse: HorseCardData }) {
     name: horse.name,
     feedHealth: horse.feedHealth,
     displayedHealth: horse.displayedHealth,
-    healthStatus: horse.healthStatus,
+    healthStatus: horse.displayedHealth ?? horse.healthStatus,
     inFoalSinceDate: horse.inFoalSinceDate,
     lastFedDate: horse.lastFedDate,
     lastGroomed: horse.lastGroomed,

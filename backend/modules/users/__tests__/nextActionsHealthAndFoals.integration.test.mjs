@@ -155,7 +155,15 @@ describe('next-actions respects the health gate (Equoria-3tna6)', () => {
 
     const actions = (await actionsFor(user)).filter(a => a.horseId === mare.id);
 
-    expect(actions.filter(a => a.type === 'visit-vet')).toHaveLength(1);
+    expect(actions.filter(a => a.type === 'visit-vet')).toEqual([
+      expect.objectContaining({
+        metadata: expect.objectContaining({
+          healthStatus: 'Bad',
+          displayedHealth: 'Bad',
+          needsFeeding: true,
+        }),
+      }),
+    ]);
     expect(actions.filter(a => a.type === 'feed')).toEqual([
       expect.objectContaining({ metadata: { displayedHealth: 'Bad' } }),
     ]);

@@ -100,10 +100,14 @@ describe('toBreedingHorse', () => {
     expect(horse?.inFoal).toBe(true);
   });
 
-  // Equoria-u0jop: the selector's health gate and label read the server's
-  // displayed health (Fair or better to breed), so the projection keeps it.
-  it("carries the server's displayed health", () => {
-    expect(toBreedingHorse(listHorse({ displayedHealth: 'Fair' }))?.displayedHealth).toBe('Fair');
+  // Equoria-u0jop / Equoria-26egc: the selector's health gate and label read the
+  // server's care-derived displayedHealth, overriding stale raw healthStatus.
+  it("carries the server's displayed health and routes healthStatus through it", () => {
+    const horse = toBreedingHorse(
+      listHorse({ healthStatus: 'Excellent', displayedHealth: 'Fair' })
+    );
+    expect(horse?.displayedHealth).toBe('Fair');
+    expect(horse?.healthStatus).toBe('Fair');
   });
 
   it('toBreedingHorses drops rejected horses and keeps order', () => {

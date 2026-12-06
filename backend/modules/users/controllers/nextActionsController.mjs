@@ -69,7 +69,12 @@ import {
 } from '../../../utils/horseAge.mjs';
 import { gameDayBounds } from '../../../utils/gameTime.mjs';
 import { maxActiveAgeYears, minActiveAgeYears } from '../../../constants/horseAgePolicy.mjs';
-import { getFeedHealth, hasBadHealth, hungerFeedingPlan } from '../../../utils/horseHealth.mjs';
+import {
+  getDisplayedHealth,
+  getFeedHealth,
+  hasBadHealth,
+  hungerFeedingPlan,
+} from '../../../utils/horseHealth.mjs';
 import { damBreedingCooldownEndsAt } from '../../horses/index.mjs';
 
 // Story 23.4 priority table. 1 = highest.
@@ -93,12 +98,6 @@ const maxActions = 10;
 // horses schema stores `age` as an Int column.
 const minActiveAge = minActiveAgeYears;
 
-// Case-insensitive injured check — the canonical persisted value is 'Injured'
-// (Horse.healthStatus default 'Excellent'). enterShow uses the same
-// `String(x).toLowerCase() === 'injured'` form; the previous
-// `=== 'injured' || === 'INJURED'` form here MISSED the real 'Injured' value.
-const isInjured = healthStatus => String(healthStatus).toLowerCase() === 'injured';
-
 // Equoria-66qkj: the live Eastern age the training gate uses (liveHorseAgeYears:
 // a pending birthday counts; a row with no stored age reads its dateOfBirth).
 const isActiveAge = (h, now) => {
@@ -107,12 +106,12 @@ const isActiveAge = (h, now) => {
 };
 
 // The health gate breeding, training and show entry apply (Equoria-3tna6,
-// Equoria-u0jop): displayed health (worse of feed and vet health) Bad.
+// Equoria-u0jop, Equoria-26egc): canonical care-derived displayed health is Bad
+// (which also captures vet-finding overrides such as 'Injured').
 const isInBadHealth = (h, now) => hasBadHealth(h, now);
 
 const isTrainable = (h, now) =>
   isActiveAge(h, now) &&
-  !isInjured(h.healthStatus) &&
   !isInBadHealth(h, now) &&
   (!h.trainingCooldown || new Date(h.trainingCooldown) <= now);
 
@@ -332,7 +331,6 @@ export async function getNextActions(req, res) {
       if (
         (sex === 'mare' || sex === 'stallion') &&
         isActiveAge(h, now) &&
-        !isInjured(h.healthStatus) &&
         !isInBadHealth(h, now) &&
         !h.inFoalSinceDate
       ) {
@@ -370,16 +368,18 @@ export async function getNextActions(req, res) {
     // second feeding on the same Eastern game day).
     for (const h of horses) {
       const badHealth = isInBadHealth(h, now);
-      if (isInjured(h.healthStatus) || badHealth) {
+      if (badHealth) {
         // q28 (owner 2026-10-23): the hub line adds "and fed" when the horse is
-        // hungry (hunger Fair or Bad).
+        // hungry (hunger Fair or Bad). Equoria-26egc: emit canonical displayedHealth
+        // rather than stale raw Horse.healthStatus.
+        const displayedHealth = getDisplayedHealth(h, now);
         const hungry = ['Fair', 'Bad'].includes(getFeedHealth(h, now));
         actions.push({
           type: 'visit-vet',
           priority: specPriority['visit-vet'],
           horseId: h.id,
           horseName: h.name,
-          metadata: { healthStatus: h.healthStatus, needsFeeding: hungry },
+          metadata: { healthStatus: displayedHealth, displayedHealth, needsFeeding: hungry },
         });
       }
       if (badHealth && hungerFeedingPlan(h, now).canFeed) {

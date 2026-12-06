@@ -51,7 +51,11 @@ import {
 import { unnamedHorseName } from './horseNamePolicy.mjs';
 import { releaseStaffIfRetiredTx } from './horseRetirementStaff.mjs';
 import { foalBornPayload, linkBreedingRecordToFoalTx } from './foalBirthRecords.mjs';
-import { horseHealthGrade, negativeTraitChanceMultiplier } from '../../../utils/horseHealth.mjs';
+import {
+  horseHealthGrade,
+  negativeTraitChanceMultiplier,
+  toHealthWord,
+} from '../../../utils/horseHealth.mjs';
 import { gameCalendarDate, gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 
 // Gestation length; mirrors pregnancyBonus.mjs gestationDays, kept local for the job's date math.
@@ -111,32 +115,19 @@ function pickFirstUnused(pool, existing) {
 }
 
 /**
- * Map a mare's healthStatus + bondScore to the 0-100 feedQuality metric used
- * by `applyEpigeneticTraitsAtBirth`. Mirrors the implementation that lived
- * inline in `horseController.createFoal` before the B3 refactor.
+ * Map a mare's canonical health grade + bondScore to the 0-100 feedQuality
+ * metric used by `applyEpigeneticTraitsAtBirth` (Equoria-26egc / BF-04).
  */
-function assessFeedQualityFromMare(mare) {
+function assessFeedQualityFromMare(mare, healthGrade) {
   try {
-    let feedQuality = 50;
-    switch (mare.healthStatus) {
-      case 'Excellent':
-        feedQuality = 90;
-        break;
-      case 'Good':
-        feedQuality = 75;
-        break;
-      case 'Fair':
-        feedQuality = 55;
-        break;
-      case 'Poor':
-        feedQuality = 30;
-        break;
-      case 'Critical':
-        feedQuality = 15;
-        break;
-      default:
-        feedQuality = 50;
-    }
+    const baseByGrade = {
+      excellent: 90,
+      veryGood: 82,
+      good: 75,
+      fair: 55,
+      bad: 25,
+    };
+    let feedQuality = baseByGrade[healthGrade] ?? 50;
     const bondScore = mare.bondScore;
     if (bondScore >= 80) {
       feedQuality += 10;
@@ -219,14 +210,16 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
     throw new Error(`createFoalFromPregnancy: pregnancy sire ${sireId} not found`);
   }
 
+  // Canonical care-derived mare health (Equoria-w4ivy, Equoria-pw7cm, Equoria-26egc).
+  const damHealthGrade = horseHealthGrade(dam);
   const mareStats = {
     id: dam.id,
     name: dam.name,
     bondScore: dam.bondScore,
-    healthStatus: dam.healthStatus || 'Good',
+    healthStatus: toHealthWord(damHealthGrade),
   };
   const lineage = await gatherLineage(sireId, damId, 3);
-  const feedQuality = assessFeedQualityFromMare(mareStats);
+  const feedQuality = assessFeedQualityFromMare(mareStats, damHealthGrade);
 
   // §A inheritance: each parent's carried traits. Tests seed it (`epigeneticSeed`, `traitRng`).
   const damTraits = collectEpigeneticTraits(dam.epigeneticModifiers);
@@ -236,9 +229,7 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
   const sireActiveTraits = collectActiveTraits(sire.epigeneticModifiers);
   const damActiveTraits = collectActiveTraits(dam.epigeneticModifiers);
   const parentActiveTraits = [...new Set([...damActiveTraits, ...sireActiveTraits])];
-  // A Fair mare multiplies EVERY negative foal-trait roll by 1.25, a Bad mare by 1.5
-  // (owner rulings 2026-10-23 Equoria-w4ivy and 2026-10-26 Equoria-pw7cm).
-  const damHealthGrade = horseHealthGrade(dam);
+  // A Fair mare multiplies EVERY negative foal-trait roll by 1.25, a Bad mare by 1.5.
   const negativeRollMultiplier = negativeTraitChanceMultiplier(damHealthGrade);
   const epigeneticTraits = applyEpigeneticTraitsAtBirth({
     mare: mareStats,

@@ -156,6 +156,15 @@ describe('normalizeHorseDetail', () => {
     expect(normalizeHorseDetail(detail({ age: 5, ageYears: 8 })).age).toBe(8);
   });
 
+  // Equoria-26egc: healthStatus follows canonical care-derived displayedHealth.
+  it('prefers server displayedHealth over stale raw healthStatus', () => {
+    const normalized = normalizeHorseDetail(
+      detail({ healthStatus: 'Excellent', displayedHealth: 'Bad' })
+    );
+    expect(normalized.displayedHealth).toBe('Bad');
+    expect(normalized.healthStatus).toBe('Bad');
+  });
+
   it('does not mutate the cached payload', () => {
     const raw = detail({ phenotype: { colorName: 'Bay', faceMarking: 'star' } });
     const before = JSON.stringify(raw);

@@ -3,6 +3,7 @@
 import logger from '../../../utils/logger.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { getHorseAgeYears } from '../../../utils/horseAge.mjs';
+import { getDisplayedHealth, horseHealthGrade } from '../../../utils/horseHealth.mjs';
 import {
   ageRefusal,
   entryRefusalMessage,
@@ -45,6 +46,8 @@ export async function getCompetitionEligibilitySummary(
       now,
     });
     const disciplineConfig = getDisciplineConfig(discipline);
+    const displayedHealth = getDisplayedHealth(horse, now);
+    const healthGrade = horseHealthGrade(horse, now);
 
     return {
       eligible: code === null,
@@ -57,7 +60,9 @@ export async function getCompetitionEligibilitySummary(
       traitEligible: gaitingRefusal(discipline, horse.gaitScores, horse.breed) === null,
       disciplineStats: disciplineConfig.stats,
       currentAge: getHorseAgeYears(horse.dateOfBirth, now),
-      healthStatus: horse.healthStatus,
+      healthStatus: displayedHealth,
+      displayedHealth,
+      healthGrade,
       disciplineScore: horse.disciplineScores?.[discipline] || 0,
     };
   } catch (error) {

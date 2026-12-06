@@ -31,8 +31,8 @@ type Story = StoryObj<typeof GameBadge>;
 
 export const Default: Story = { args: { children: 'Gold Badge', variant: 'default' } };
 export const Secondary: Story = { args: { children: 'Secondary', variant: 'secondary' } };
-export const Destructive: Story = { args: { children: 'Injured', variant: 'destructive' } };
-export const Success: Story = { args: { children: 'Healthy', variant: 'success' } };
+export const Destructive: Story = { args: { children: 'Bad', variant: 'destructive' } };
+export const Success: Story = { args: { children: 'Excellent', variant: 'success' } };
 export const Warning: Story = { args: { children: 'Caution', variant: 'warning' } };
 export const Primary: Story = { args: { children: 'Info', variant: 'primary' } };
 export const Outline: Story = { args: { children: 'Outline', variant: 'outline' } };

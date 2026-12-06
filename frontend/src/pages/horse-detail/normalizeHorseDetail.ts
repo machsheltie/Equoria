@@ -126,7 +126,7 @@ export function normalizeHorseDetail(raw: HorseSummary): Horse {
     // Equoria-gncv — null for legacy horses with no temperament.
     temperament: raw.temperament ?? null,
     dateOfBirth: raw.dateOfBirth,
-    healthStatus: raw.healthStatus,
+    healthStatus: raw.displayedHealth ?? raw.healthStatus,
     bondScore: raw.bondScore,
     imageUrl: raw.imageUrl,
     stats,
