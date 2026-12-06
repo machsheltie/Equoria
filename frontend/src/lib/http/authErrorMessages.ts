@@ -41,6 +41,9 @@ function conductRefusalMessage(error: ApiError): string | null {
   if (error.code === 'accessBlocked') {
     return 'This connection can no longer be used to sign in or create an account.';
   }
+  if (error.code === 'emailNotVerified') {
+    return 'Please verify your email address before entering Equoria. Check your inbox for the verification link.';
+  }
   return null;
 }
 

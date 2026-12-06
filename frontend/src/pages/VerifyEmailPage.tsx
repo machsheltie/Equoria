@@ -9,7 +9,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { useSearchParams, useNavigate } from 'react-router';
+import { useSearchParams, useNavigate, useLocation } from 'react-router';
 import { Mail, CheckCircle, XCircle, RefreshCw, Loader2 } from 'lucide-react';
 import { useVerifyEmail, useResendVerification, useVerificationStatus } from '../hooks/useAuth';
 import { useAuth } from '../contexts/AuthContext';
@@ -20,8 +20,10 @@ type VerificationState = 'idle' | 'verifying' | 'success' | 'error' | 'already-v
 
 const VerifyEmailPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
+  const fromLogin = (location.state as { fromLogin?: boolean } | null)?.fromLogin === true;
 
   const { isAuthenticated, isEmailVerified, logout, isLoggingOut, refetchProfile } = useAuth();
   const { mutate: verifyEmail, isPending: isVerifying, error: verifyError } = useVerifyEmail();
@@ -278,6 +280,15 @@ const VerifyEmailPage: React.FC = () => {
 
         {isAuthenticated ? (
           <div className="space-y-3">
+            {fromLogin && (
+              <p
+                role="status"
+                data-testid="verify-email-login-gate"
+                className="text-sm font-medium text-[var(--gold-light)]"
+              >
+                Your email address must be verified before you can enter Equoria.
+              </p>
+            )}
             <p className="text-sm text-[var(--text-primary)]">
               Please check your inbox for a verification email. Click the link to verify your
               account.

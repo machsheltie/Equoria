@@ -16,6 +16,7 @@ import { useNavigate, useLocation, Link } from 'react-router';
 import { Mail, Lock } from 'lucide-react';
 import { loginSchema, type LoginFormData } from '../lib/validation-schemas';
 import { useLogin } from '../hooks/useAuth';
+import type { LoginResult } from '../lib/api/auth';
 import { Button } from '@/components/ui/button';
 import { safeRedirectTarget } from '../lib/safeRedirect';
 import { AuthLayout, AuthError } from '@/components/auth/AuthLayout';
@@ -44,10 +45,14 @@ const LoginPage: React.FC = () => {
   /**
    * The single session-finalization path. Cookies are already set by the
    * server, the user-bound CSRF token was seeded by the API layer, and the
-   * profile query was invalidated by the hook — all that is left is the safe
-   * redirect.
+   * profile query was invalidated by the hook. Unverified accounts go straight
+   * to /verify-email instead of entering gameplay routes (Equoria-ymshj / BF-01).
    */
-  const enterTheGame = () => {
+  const enterTheGame = (result: LoginResult) => {
+    if (result.user.emailVerified === false) {
+      navigate('/verify-email', { replace: true, state: { fromLogin: true } });
+      return;
+    }
     const rawFrom = (location.state as { from?: string })?.from;
     // CWE-601: validate redirect target before navigating (Equoria-rxkna).
     navigate(safeRedirectTarget(rawFrom, '/'), { replace: true });

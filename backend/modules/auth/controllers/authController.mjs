@@ -1,4 +1,4 @@
-﻿import bcrypt from 'bcryptjs';
+import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { AppError, ValidationError } from '../../../errors/index.mjs';
 
@@ -317,6 +317,7 @@ export const login = async (req, res, next) => {
         level: true,
         xp: true,
         role: true,
+        emailVerified: true,
         settings: true,
       },
     });
@@ -385,6 +386,7 @@ export const login = async (req, res, next) => {
           level: user.level,
           xp: user.xp,
           role: user.role,
+          emailVerified: user.emailVerified === true,
           completedOnboarding: loginCompletedOnboarding,
           onboardingStep: loginOnboardingStep,
         },

@@ -47,8 +47,10 @@ describe('email gate: no play until the email is confirmed', () => {
       .send(body);
   };
 
+  let accountSeq = 0;
   const makeAccount = async (role, emailVerified) => {
-    const tag = `${prefix}${role}${emailVerified ? 'v' : 'u'}`;
+    accountSeq += 1;
+    const tag = `${prefix}${role}${emailVerified ? 'v' : 'u'}${accountSeq}`;
     const user = await prisma.user.create({
       data: {
         username: tag,
@@ -144,6 +146,7 @@ describe('email gate: no play until the email is confirmed', () => {
       .set('Origin', origin)
       .send({ email: user.email, password: 'GateTestPass123!' });
     expect(login.status).toBe(200);
+    expect(login.body.data.user.emailVerified).toBe(false);
     accessCookie = accessCookieFrom(login);
     cleanup.add(() => prisma.refreshToken.deleteMany({ where: { userId: user.id } }), 'refreshToken:signout');
 
@@ -156,6 +159,28 @@ describe('email gate: no play until the email is confirmed', () => {
 
     const logout = await post('/api/v1/auth/logout');
     expect(logout.status).toBe(200);
+  });
+
+  it('reports emailVerified true on login for a verified account and keeps Settings JSON export cut', async () => {
+    const { user } = await makeAccount('user', true);
+    const login = await request(app)
+      .post('/api/v1/auth/login')
+      .set('Origin', origin)
+      .send({ email: user.email, password: 'GateTestPass123!' });
+    expect(login.status).toBe(200);
+    expect(login.body.data.user.emailVerified).toBe(true);
+    const verifiedCookie = accessCookieFrom(login);
+    cleanup.add(() => prisma.refreshToken.deleteMany({ where: { userId: user.id } }), 'refreshToken:verified');
+
+    const horses = await request(app).get('/api/v1/horses').set('Origin', origin).set('Cookie', verifiedCookie);
+    expect(horses.status).toBe(200);
+
+    // BF-01 / Equoria-a7f1p: Settings JSON account export remains permanently cut.
+    const exportRes = await request(app)
+      .get('/api/v1/account/export')
+      .set('Origin', origin)
+      .set('Cookie', verifiedCookie);
+    expect(exportRes.status).toBe(404);
   });
 
   it('holds an unconfirmed admin to the same rule, and lets a confirmed one through', async () => {

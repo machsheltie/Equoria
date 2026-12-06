@@ -111,8 +111,11 @@ export function useLogin() {
   return useMutation<LoginResult, ApiError, LoginCredentials>({
     mutationFn: authApi.login,
     onSuccess: () => {
-      // Force fresh profile fetch so balance, level, role etc. are correct
+      // Force fresh profile and verification truth so balance, level, role, and
+      // email-gate status never bleed across sessions in the same browser tab.
       queryClient.invalidateQueries({ queryKey: ['profile'] });
+      queryClient.removeQueries({ queryKey: ['verificationStatus'] });
+      queryClient.invalidateQueries({ queryKey: ['verificationStatus'] });
     },
   });
 }
@@ -127,8 +130,11 @@ export function useRegister() {
   return useMutation<{ user: User; sessionIssued?: boolean }, ApiError, RegisterData>({
     mutationFn: authApi.register,
     onSuccess: () => {
-      // Force fresh profile fetch so balance, level, role etc. are correct
+      // Force fresh profile and verification truth so balance, level, role, and
+      // email-gate status never bleed across sessions in the same browser tab.
       queryClient.invalidateQueries({ queryKey: ['profile'] });
+      queryClient.removeQueries({ queryKey: ['verificationStatus'] });
+      queryClient.invalidateQueries({ queryKey: ['verificationStatus'] });
     },
   });
 }

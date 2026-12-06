@@ -43,6 +43,7 @@ export const authHandlers = [
           money: 1000,
           level: 1,
           xp: 0,
+          emailVerified: true,
         },
       },
     });
@@ -97,6 +98,7 @@ export const authHandlers = [
           firstName: 'Test',
           lastName: 'User',
           role: 'user',
+          emailVerified: true,
         },
       },
     })

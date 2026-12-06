@@ -1,0 +1,230 @@
+/**
+ * Email-verified login gate tests (Equoria-ymshj / BF-01).
+ *
+ * Verifies that:
+ * - Logging in with an unverified account (`emailVerified: false`) routes
+ *   straight to `/verify-email` with `fromLogin` notice (never entering `/`
+ *   or a saved gameplay `from` route), and lets the player resend verification.
+ * - Logging in with a verified account (`emailVerified: true`) enters gameplay
+ *   normally.
+ * - A 403 `emailNotVerified` refusal renders authored copy without leaking raw
+ *   server wording or navigating.
+ */
+
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { http, HttpResponse } from 'msw';
+import { server } from '@/test/msw/server';
+import { AuthProvider } from '@/contexts/AuthContext';
+import EmailVerificationGuard from '@/components/auth/EmailVerificationGuard';
+import LoginPage from '../LoginPage';
+import VerifyEmailPage from '../VerifyEmailPage';
+
+const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+describe('LoginPage & VerifyEmailPage — email-verified login gate (Equoria-ymshj)', () => {
+  let queryClient: QueryClient;
+
+  beforeEach(() => {
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
+    });
+  });
+
+  afterEach(() => {
+    queryClient.clear();
+  });
+
+  function renderAuthFlow(initialEntries: Array<string | { pathname: string; state?: unknown }>) {
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <MemoryRouter initialEntries={initialEntries}>
+            <EmailVerificationGuard>
+              <Routes>
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/verify-email" element={<VerifyEmailPage />} />
+                <Route path="/" element={<div data-testid="home-gameplay">Home Gameplay</div>} />
+                <Route
+                  path="/stable"
+                  element={<div data-testid="stable-gameplay">Stable Gameplay</div>}
+                />
+              </Routes>
+            </EmailVerificationGuard>
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>
+    );
+  }
+
+  it('routes an unverified login directly to /verify-email and supports resend', async () => {
+    let signedIn = false;
+    let resendCalls = 0;
+
+    server.use(
+      http.get(`${base}/api/v1/auth/profile`, () =>
+        signedIn
+          ? HttpResponse.json({
+              status: 'success',
+              data: {
+                user: {
+                  id: 'u-unverified',
+                  username: 'unverifiedplayer',
+                  email: 'unverified@example.com',
+                  emailVerified: false,
+                },
+              },
+            })
+          : HttpResponse.json({ status: 'error', message: 'Unauthorized' }, { status: 401 })
+      ),
+      http.get(`${base}/api/v1/auth/verification-status`, () =>
+        signedIn
+          ? HttpResponse.json({
+              status: 'success',
+              data: {
+                verified: false,
+                email: 'unverified@example.com',
+                verifiedAt: null,
+              },
+            })
+          : HttpResponse.json({ status: 'error', message: 'Unauthorized' }, { status: 401 })
+      ),
+      http.post(`${base}/api/v1/auth/login`, () => {
+        signedIn = true;
+        return HttpResponse.json({
+          status: 'success',
+          data: {
+            user: {
+              id: 'u-unverified',
+              username: 'unverifiedplayer',
+              email: 'unverified@example.com',
+              emailVerified: false,
+            },
+            csrfToken: 'csrf-unverified',
+          },
+        });
+      }),
+      http.post(`${base}/api/v1/auth/resend-verification`, () => {
+        resendCalls += 1;
+        return HttpResponse.json({
+          status: 'success',
+          data: {
+            emailSent: true,
+            expiresAt: '2026-12-06T12:00:00.000Z',
+          },
+        });
+      })
+    );
+
+    renderAuthFlow([{ pathname: '/login', state: { from: '/stable' } }]);
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText(/email address/i), 'unverified@example.com');
+    await user.type(screen.getByLabelText(/^password$/i), 'GateTestPass123!');
+    await user.click(screen.getByRole('button', { name: /^enter$/i }));
+
+    expect(await screen.findByTestId('verify-email-login-gate')).toHaveTextContent(
+      /email address must be verified before you can enter equoria/i
+    );
+    expect(screen.queryByTestId('stable-gameplay')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('home-gameplay')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /resend verification email/i }));
+    await waitFor(() => expect(resendCalls).toBe(1));
+    expect(await screen.findByText(/new verification email has been sent/i)).toBeInTheDocument();
+  });
+
+  it('lets a verified account log in directly into gameplay', async () => {
+    let signedIn = false;
+
+    server.use(
+      http.get(`${base}/api/v1/auth/profile`, () =>
+        signedIn
+          ? HttpResponse.json({
+              status: 'success',
+              data: {
+                user: {
+                  id: 'u-verified',
+                  username: 'verifiedplayer',
+                  email: 'verified@example.com',
+                  emailVerified: true,
+                },
+              },
+            })
+          : HttpResponse.json({ status: 'error', message: 'Unauthorized' }, { status: 401 })
+      ),
+      http.get(`${base}/api/v1/auth/verification-status`, () =>
+        signedIn
+          ? HttpResponse.json({
+              status: 'success',
+              data: {
+                verified: true,
+                email: 'verified@example.com',
+                verifiedAt: '2026-12-05T10:00:00.000Z',
+              },
+            })
+          : HttpResponse.json({ status: 'error', message: 'Unauthorized' }, { status: 401 })
+      ),
+      http.post(`${base}/api/v1/auth/login`, () => {
+        signedIn = true;
+        return HttpResponse.json({
+          status: 'success',
+          data: {
+            user: {
+              id: 'u-verified',
+              username: 'verifiedplayer',
+              email: 'verified@example.com',
+              emailVerified: true,
+            },
+            csrfToken: 'csrf-verified',
+          },
+        });
+      })
+    );
+
+    renderAuthFlow(['/login']);
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText(/email address/i), 'verified@example.com');
+    await user.type(screen.getByLabelText(/^password$/i), 'GateTestPass123!');
+    await user.click(screen.getByRole('button', { name: /^enter$/i }));
+
+    expect(await screen.findByTestId('home-gameplay')).toBeInTheDocument();
+    expect(screen.queryByTestId('verify-email-login-gate')).not.toBeInTheDocument();
+  });
+
+  it('renders authored copy without leaking raw server text on 403 emailNotVerified', async () => {
+    server.use(
+      http.get(`${base}/api/v1/auth/profile`, () =>
+        HttpResponse.json({ status: 'error', message: 'Unauthorized' }, { status: 401 })
+      ),
+      http.post(`${base}/api/v1/auth/login`, () =>
+        HttpResponse.json(
+          {
+            success: false,
+            status: 'error',
+            code: 'emailNotVerified',
+            message: 'internal raw server detail',
+          },
+          { status: 403 }
+        )
+      )
+    );
+
+    renderAuthFlow(['/login']);
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText(/email address/i), 'unverified@example.com');
+    await user.type(screen.getByLabelText(/^password$/i), 'GateTestPass123!');
+    await user.click(screen.getByRole('button', { name: /^enter$/i }));
+
+    expect(
+      await screen.findByText(/please verify your email address before entering equoria/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/internal raw server detail/i)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('home-gameplay')).not.toBeInTheDocument();
+  });
+});
