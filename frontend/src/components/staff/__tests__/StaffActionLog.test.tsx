@@ -189,4 +189,51 @@ describe('StaffActionLog: the steward filter lists everyone in the ledger (STAFF
     ).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
+
+  it('formats thread.pin entries and filters by Pinning threads (Equoria-g222x)', async () => {
+    const capabilities: (string | null)[] = [];
+    server.use(
+      http.get(`${STAFF}/log`, ({ request }) => {
+        capabilities.push(new URL(request.url).searchParams.get('capability'));
+        return HttpResponse.json({
+          entries: [
+            {
+              ...entry(11, 'admin-1', 'admin', '42'),
+              capability: 'thread.pin',
+              targetType: 'thread',
+              before: { isPinned: false },
+              after: { isPinned: true },
+            },
+            {
+              ...entry(12, 'admin-2', 'admin', '42'),
+              capability: 'thread.pin',
+              targetType: 'thread',
+              before: { isPinned: true },
+              after: { isPinned: false },
+            },
+          ],
+          nextCursor: null,
+        });
+      }),
+      http.get(`${STAFF}/log/actors`, () => HttpResponse.json({ actors: [] })),
+      http.get(`${STAFF}/roles`, () =>
+        HttpResponse.json({
+          staff: [
+            { id: 'admin-1', username: 'Hazel', role: 'admin' },
+            { id: 'admin-2', username: 'Rowan', role: 'admin' },
+          ],
+        })
+      )
+    );
+
+    const user = userEvent.setup();
+    renderAdminLedger();
+
+    expect(await screen.findByText('You pinned thread #42.')).toBeInTheDocument();
+    expect(await screen.findByText('Rowan unpinned thread #42.')).toBeInTheDocument();
+
+    const actionSelect = screen.getByLabelText('Action');
+    await user.selectOptions(actionSelect, 'thread.pin');
+    await waitFor(() => expect(capabilities).toContain('thread.pin'));
+  });
 });

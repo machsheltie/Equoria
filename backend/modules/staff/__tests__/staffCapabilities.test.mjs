@@ -163,6 +163,13 @@ describe('staff capabilities (Equoria-puj1e.2)', () => {
       expect(hasCapability('user', 'news.post')).toBe(false);
     });
 
+    it('lets owner and admin pin forum threads, never a moderator or a player (Equoria-g222x)', () => {
+      expect(hasCapability('owner', 'thread.pin')).toBe(true);
+      expect(hasCapability('admin', 'thread.pin')).toBe(true);
+      expect(hasCapability('moderator', 'thread.pin')).toBe(false);
+      expect(hasCapability('user', 'thread.pin')).toBe(false);
+    });
+
     it('lets only the owner see hidden traits', () => {
       expect(hasCapability('owner', 'traits.hidden.view')).toBe(true);
       expect(hasCapability('admin', 'traits.hidden.view')).toBe(false);

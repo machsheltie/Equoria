@@ -325,7 +325,7 @@ describe('POST /api/v1/forum/threads/:id/view', () => {
 // ─── PATCH /api/v1/forum/threads/:id/pin ────────────────────────────────────────
 
 describe('PATCH /api/v1/forum/threads/:id/pin', () => {
-  it('returns 403 when non-admin tries to pin', async () => {
+  it('returns 403 when non-admin tries to pin and writes no StaffActionLog row', async () => {
     const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
     const res = await request(app)
       .patch(`/api/v1/forum/threads/${thread.id}/pin`)
@@ -335,9 +335,30 @@ describe('PATCH /api/v1/forum/threads/:id/pin', () => {
       .set('X-CSRF-Token', csrf.csrfToken);
 
     expect(res.status).toBe(403);
+    const count = await prisma.staffActionLog.count({
+      where: { capability: 'thread.pin', targetType: 'thread', targetId: String(thread.id) },
+    });
+    expect(count).toBe(0);
   });
 
-  it('audits both concurrent admin toggles with the actual before and after state', async () => {
+  it('returns 404 for a nonexistent thread and writes no StaffActionLog row', async () => {
+    const device = await checkedInDeviceCookie(adminUser.id);
+    const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${adminToken}`, device] });
+    const res = await request(app)
+      .patch('/api/v1/forum/threads/999999999/pin')
+      .set('Origin', ORIGIN)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .set('Cookie', csrf.cookieHeader)
+      .set('X-CSRF-Token', csrf.csrfToken);
+
+    expect(res.status).toBe(404);
+    const count = await prisma.staffActionLog.count({
+      where: { capability: 'thread.pin', targetType: 'thread', targetId: '999999999' },
+    });
+    expect(count).toBe(0);
+  });
+
+  it('audits both concurrent admin toggles and exposes them via GET /api/v1/staff/log?capability=thread.pin', async () => {
     const device = await checkedInDeviceCookie(adminUser.id);
     const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${adminToken}`, device] });
     const toggle = () =>
@@ -376,6 +397,15 @@ describe('PATCH /api/v1/forum/threads/:id/pin', () => {
     expect(responses.map(res => res.body.data.isPinned).sort()).toEqual([false, true]);
     const current = await prisma.forumThread.findUnique({ where: { id: thread.id } });
     expect(current.isPinned).toBe(false);
+
+    // Verify the Staff Action Log endpoint accepts capability=thread.pin and returns both rows.
+    const logRes = await request(app)
+      .get(`/api/v1/staff/log?capability=thread.pin&targetId=${thread.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .set('Cookie', `accessToken=${adminToken}; ${device}`);
+    expect(logRes.status).toBe(200);
+    expect(logRes.body.entries).toHaveLength(2);
+    expect(logRes.body.entries.map(e => e.after.isPinned).sort()).toEqual([false, true]);
   });
 
   it('returns 401 without auth', async () => {

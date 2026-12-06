@@ -53,6 +53,7 @@ const actionOptions = [
   { value: 'ticket.resolve', label: 'marking tickets' },
   { value: 'ticket.reply', label: 'Ticket replies' },
   { value: 'staff.checkin', label: 'Check-ins' },
+  { value: 'thread.pin', label: 'Pinning threads' },
 ];
 
 // Owner ruling 2026-10-23 (Equoria-4tleh): three staff levels.
@@ -108,6 +109,7 @@ const targetWords: Record<string, string> = {
   groom: 'groom',
   rider: 'rider',
   report: 'report',
+  thread: 'thread',
 };
 
 /** The two forum word lists, in the ledger's words (Equoria-puj1e.3, q381). */
@@ -203,6 +205,11 @@ function describeEntry(
         return `${actor} resolved forum ${target}`;
       }
       return `${actor} dismissed forum ${target}`;
+    case 'thread.pin':
+      if (after.isPinned === true) {
+        return `${actor} pinned ${target}`;
+      }
+      return `${actor} unpinned ${target}`;
     default:
       // A staff tool the ledger has no sentence for yet: never show its stored code.
       return `${actor} took a staff action on ${target}`;

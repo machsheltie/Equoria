@@ -61,6 +61,8 @@ const adminOnly = [
   // Owner ruling q381 (2026-11-18, Equoria-puj1e.3): only the Owner and Admins add or
   // remove words on the forum's blocked-word and review-word lists. Never moderators.
   'words.manage',
+  // Equoria-g222x (CH18-F3): pinning or unpinning forum threads is admin/owner only.
+  'thread.pin',
 ];
 const ownerOnly = [
   // Owner ruling q76 (2026-10-26, Equoria-i1hgt): only the owner manages ALL staff
