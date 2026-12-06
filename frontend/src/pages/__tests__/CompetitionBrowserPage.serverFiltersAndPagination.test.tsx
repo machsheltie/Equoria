@@ -213,4 +213,97 @@ describe('CompetitionBrowserPage — server filters & multi-page pagination (Equ
     const panel = screen.getByTestId('ridden-tab-panel');
     expect(within(panel).getAllByTestId('competition-card')).toHaveLength(20);
   });
+
+  it('forwards level filter and resets page to 1 when level changes', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(await screen.findByText('Arena Show #1')).toBeInTheDocument();
+    await user.click(screen.getByTestId('competitions-pagination-next'));
+    expect(await screen.findByText('Arena Show #21')).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByTestId('filter-level'), '7');
+
+    await waitFor(() => {
+      const latest = requests[requests.length - 1];
+      expect(latest.get('level')).toBe('7');
+      expect(latest.get('page')).toBe('1');
+    });
+  });
+
+  it('clamps page back to last valid page when entering the final show on page 2 shrinks results', async () => {
+    // 21 shows total -> page 1 has 20, page 2 has 1 (Arena Show #21).
+    shows = makeShows(21);
+    shows.forEach((s) => {
+      s.enteredByMe = false;
+    });
+
+    server.use(
+      http.get(`${base}/api/v1/competition/show/:showId/entries`, ({ params }) =>
+        HttpResponse.json({
+          success: true,
+          show: {
+            id: Number(params.showId),
+            name: `Arena Show #${params.showId}`,
+            discipline: 'Dressage',
+            entryFee: 200,
+            status: 'open',
+            closeDate: runDate,
+          },
+          entryCount: 0,
+          daysRemaining: 3,
+          entries: [],
+        })
+      ),
+      http.post(`${base}/api/v1/competition/enter`, async ({ request }) => {
+        const body = (await request.json()) as { showId: number; horseId: number };
+        const target = shows.find((s) => s.id === body.showId);
+        if (target) {
+          target.enteredByMe = true;
+        }
+        return HttpResponse.json(
+          {
+            success: true,
+            data: { entryId: 999, horseId: body.horseId, showId: body.showId, entryFee: 200 },
+          },
+          { status: 201 }
+        );
+      })
+    );
+
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(await screen.findByText('Arena Show #1')).toBeInTheDocument();
+    await user.click(screen.getByTestId('filter-unentered-only'));
+    expect(await screen.findByTestId('competitions-pagination-status')).toHaveTextContent(
+      'Page 1 of 2 (1–20 of 21)'
+    );
+
+    await user.click(screen.getByTestId('competitions-pagination-next'));
+    expect(await screen.findByText('Arena Show #21')).toBeInTheDocument();
+
+    // Enter Arena Show #21 -> remaining unentered shows drop from 21 to 20 (1 page total).
+    await user.click(screen.getByText('Arena Show #21'));
+    const enterBtn = await screen.findByRole('button', { name: /enter competition/i });
+    await user.click(enterBtn);
+
+    // Page clamps back to page 1 and displays the 20 remaining unentered shows.
+    expect(await screen.findByText('Arena Show #1')).toBeInTheDocument();
+    expect(screen.getByText('20 competitions available')).toBeInTheDocument();
+    expect(screen.queryByTestId('competitions-pagination')).not.toBeInTheDocument();
+  });
+
+  it('does not render contradictory pagination nav when server omits pagination metadata', async () => {
+    const bareShows = makeShows(25);
+    server.use(
+      http.get(`${base}/api/v1/competition`, () =>
+        HttpResponse.json({ success: true, data: bareShows })
+      )
+    );
+
+    renderPage();
+    expect(await screen.findByText('Arena Show #25')).toBeInTheDocument();
+    expect(screen.queryByTestId('competitions-pagination')).not.toBeInTheDocument();
+  });
 });

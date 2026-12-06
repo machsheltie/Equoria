@@ -136,10 +136,18 @@ function normalizeCompetitionPagination(
   };
 }
 
-function buildCompetitionListQuery(params: CompetitionListPageParams): string {
+function positiveInt(value: number | undefined, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 1
+    ? Math.floor(value)
+    : fallback;
+}
+
+function buildCompetitionListQuery(
+  params: CompetitionListPageParams,
+  page: number,
+  limit: number
+): string {
   const search = new URLSearchParams();
-  const page = params.page && params.page >= 1 ? Math.floor(params.page) : 1;
-  const limit = params.limit && params.limit >= 1 ? Math.floor(params.limit) : 20;
   search.set('page', String(page));
   search.set('limit', String(limit));
 
@@ -170,9 +178,9 @@ function buildCompetitionListQuery(params: CompetitionListPageParams): string {
 async function listOpenShowsPage(
   params: CompetitionListPageParams = {}
 ): Promise<CompetitionListPageResult> {
-  const page = params.page && params.page >= 1 ? Math.floor(params.page) : 1;
-  const limit = params.limit && params.limit >= 1 ? Math.floor(params.limit) : 20;
-  const query = buildCompetitionListQuery({ ...params, page, limit });
+  const page = positiveInt(params.page, 1);
+  const limit = positiveInt(params.limit, 20);
+  const query = buildCompetitionListQuery(params, page, limit);
   const envelope = await apiClient.getEnvelope<CompetitionListEnvelope | Competition[]>(
     `/api/v1/competition?${query}`
   );

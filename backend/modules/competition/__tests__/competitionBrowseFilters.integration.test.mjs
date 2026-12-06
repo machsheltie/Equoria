@@ -40,6 +40,7 @@ let jumpingFreeShow;
 let reiningHighFeeShow;
 let conformationShow;
 let closingSoonShow;
+let closingTodayShow;
 let pastCloseShow;
 const paginationShows = [];
 
@@ -128,6 +129,8 @@ beforeAll(async () => {
 
   const now = new Date();
   const in2Hours = new Date(now.getTime() + 2 * 3_600_000);
+  const endOfTodayEastern = new Date(startOfGameDayIndex(gameDayIndex(now) + 1).getTime() - 1000);
+  const todayTarget = endOfTodayEastern.getTime() > now.getTime() + 5000 ? endOfTodayEastern : null;
   const in3Days = new Date(startOfGameDayIndex(gameDayIndex(now) + 3).getTime() + 12 * 3_600_000);
   const in14Days = new Date(startOfGameDayIndex(gameDayIndex(now) + 14).getTime() + 12 * 3_600_000);
   const in45Days = new Date(startOfGameDayIndex(gameDayIndex(now) + 45).getTime() + 12 * 3_600_000);
@@ -217,6 +220,21 @@ beforeAll(async () => {
     closeDate: in2Hours,
   });
 
+  if (todayTarget) {
+    closingTodayShow = await createShow({
+      name: `TestFixture-BF-ClosingToday-${tag}`,
+      discipline: 'Endurance',
+      showType: 'ridden',
+      levelMin: 5,
+      levelMax: 5,
+      status: 'open',
+      entryFee: 75,
+      prize: 750,
+      runDate: todayTarget,
+      closeDate: todayTarget,
+    });
+  }
+
   pastCloseShow = await createShow({
     name: `TestFixture-BF-PastClose-${tag}`,
     discipline: 'Endurance',
@@ -299,12 +317,24 @@ describe('GET /api/v1/competition server-side filters and pagination (Equoria-c9
     const noPrizeIds = await collectAllIds('prize=none&discipline=show-jumping');
     expect(noPrizeIds.has(jumpingFreeShow.id)).toBe(true);
     expect(noPrizeIds.has(reiningHighFeeShow.id)).toBe(false);
+
+    const under1000PrizeIds = await collectAllIds('prize=under1000&level=4');
+    expect(under1000PrizeIds.has(enteredShow.id)).toBe(true);
+    expect(under1000PrizeIds.has(otherEnteredShow.id)).toBe(false);
   });
 
   it('filters by dateRange on closeDate (with runDate fallback) and excludes already-closed shows', async () => {
     const closingIds = await collectAllIds('dateRange=closing&discipline=endurance');
     expect(closingIds.has(closingSoonShow.id)).toBe(true);
     expect(closingIds.has(pastCloseShow.id)).toBe(false);
+
+    const todayIds = await collectAllIds('dateRange=today&discipline=endurance');
+    expect(todayIds.has(pastCloseShow.id)).toBe(false);
+    if (closingTodayShow) {
+      expect(todayIds.has(closingTodayShow.id)).toBe(true);
+    }
+    const todayDressageIds = await collectAllIds('dateRange=today&discipline=dressage');
+    expect(todayDressageIds.has(enteredShow.id)).toBe(false);
 
     const weekIds = await collectAllIds('dateRange=week&discipline=dressage');
     expect(weekIds.has(enteredShow.id)).toBe(true);
@@ -334,41 +364,55 @@ describe('GET /api/v1/competition server-side filters and pagination (Equoria-c9
 
   it('pages filtered results across multiple pages with accurate pagination metadata', async () => {
     const query = 'showType=ridden&discipline=vaulting&level=19&entryFee=range&prize=range';
-    const p1 = await get(`?${query}&limit=2&page=1`);
-    const p2 = await get(`?${query}&limit=2&page=2`);
-    const p3 = await get(`?${query}&limit=2&page=3`);
+    const seenIds = new Set();
+    let totalReturned = 0;
+    let firstPageMeta = null;
+    let secondPageMeta = null;
 
-    expect(p1.status).toBe(200);
-    expect(p2.status).toBe(200);
-    expect(p3.status).toBe(200);
-
-    expect(p1.body.data).toHaveLength(2);
-    expect(p2.body.data).toHaveLength(2);
-    expect(p3.body.data.length).toBeGreaterThanOrEqual(1);
-
-    expect(p1.body.pagination.currentPage).toBe(1);
-    expect(p1.body.pagination.pageSize).toBe(2);
-    expect(p1.body.pagination.totalRecords).toBeGreaterThanOrEqual(5);
-    expect(p1.body.pagination.totalPages).toBeGreaterThanOrEqual(3);
-    expect(p1.body.pagination.hasNextPage).toBe(true);
-    expect(p1.body.pagination.hasPrevPage).toBe(false);
-
-    expect(p2.body.pagination.currentPage).toBe(2);
-    expect(p2.body.pagination.hasPrevPage).toBe(true);
-
-    const allReturnedIds = new Set([
-      ...p1.body.data.map(s => s.id),
-      ...p2.body.data.map(s => s.id),
-      ...p3.body.data.map(s => s.id),
-    ]);
-    expect(allReturnedIds.size).toBe(p1.body.data.length + p2.body.data.length + p3.body.data.length);
-    for (const s of paginationShows) {
-      expect(allReturnedIds.has(s.id)).toBe(true);
+    for (let page = 1; page <= 50; page += 1) {
+      const res = await get(`?${query}&limit=2&page=${page}`);
+      expect(res.status).toBe(200);
+      if (page === 1) {
+        firstPageMeta = res.body.pagination;
+        expect(res.body.data).toHaveLength(2);
+      } else if (page === 2) {
+        secondPageMeta = res.body.pagination;
+        expect(res.body.data).toHaveLength(2);
+      }
+      for (const row of res.body.data) {
+        expect(seenIds.has(row.id)).toBe(false);
+        seenIds.add(row.id);
+        totalReturned += 1;
+      }
+      if (!res.body.pagination.hasNextPage) {
+        break;
+      }
     }
+
+    expect(firstPageMeta.currentPage).toBe(1);
+    expect(firstPageMeta.pageSize).toBe(2);
+    expect(firstPageMeta.totalRecords).toBeGreaterThanOrEqual(5);
+    expect(firstPageMeta.totalPages).toBeGreaterThanOrEqual(3);
+    expect(firstPageMeta.hasNextPage).toBe(true);
+    expect(firstPageMeta.hasPrevPage).toBe(false);
+
+    expect(secondPageMeta.currentPage).toBe(2);
+    expect(secondPageMeta.hasPrevPage).toBe(true);
+
+    expect(seenIds.size).toBe(totalReturned);
+    for (const s of paginationShows) {
+      expect(seenIds.has(s.id)).toBe(true);
+    }
+  });
+
+  it('rejects unauthenticated requests with 401', async () => {
+    const res = await request(app).get('/api/v1/competition?unenteredOnly=true').set('Origin', ORIGIN);
+    expect(res.status).toBe(401);
   });
 
   it.each([
     'discipline=made-up-sport',
+    'discipline=dressage&discipline=reining',
     'dateRange=decade',
     'entryFee=cheap',
     'prize=millions',

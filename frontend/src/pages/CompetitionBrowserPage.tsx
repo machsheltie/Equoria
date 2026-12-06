@@ -78,6 +78,7 @@ const CompetitionBrowserPage = (): JSX.Element => {
     data: pageResult,
     isLoading,
     isFetching,
+    isPlaceholderData,
     error,
     refetch,
   } = useCompetitionsPage(listQueryParams);
@@ -86,12 +87,15 @@ const CompetitionBrowserPage = (): JSX.Element => {
   const hasServerPagination = pageResult?.hasServerPagination ?? false;
 
   // When a mutation or refetch shrinks the result set (e.g. entering the last
-  // unentered show on page 2), clamp back to the last available page.
+  // unentered show on page 2), clamp back to the last available page (or page 1
+  // when the filtered result set becomes empty).
   useEffect(() => {
-    if (pagination && pagination.totalPages > 0 && page > pagination.totalPages) {
-      setPage(pagination.totalPages);
+    if (!hasServerPagination || isPlaceholderData || !pagination) return;
+    const maxPage = Math.max(1, pagination.totalPages);
+    if (page > maxPage) {
+      setPage(maxPage);
     }
-  }, [pagination, page]);
+  }, [hasServerPagination, isPlaceholderData, pagination, page]);
 
   // The Conformation tab owns conformation shows (Equoria-g3n8c); keep the
   // client-side guard even when showType=ridden is sent so stubs that ignore
@@ -229,7 +233,6 @@ const CompetitionBrowserPage = (): JSX.Element => {
       setSelectedCompetition(null);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: competitionKeys.all }),
-        refetch(),
         refetchProfile(),
         queryClient.invalidateQueries({ queryKey: ['transactions'] }),
       ]);
@@ -410,7 +413,7 @@ const CompetitionBrowserPage = (): JSX.Element => {
             />
 
             {/* Multi-page Pagination (Equoria-c9tbd, BF-08) */}
-            {pagination && pagination.totalPages > 1 && (
+            {hasServerPagination && pagination && pagination.totalPages > 1 && (
               <nav
                 aria-label="Competitions pagination"
                 data-testid="competitions-pagination"

@@ -279,7 +279,7 @@ const CompetitionFilters = ({
         </div>
 
         {/* Unentered Only Filter (Equoria-c9tbd, BF-08) */}
-        <div className="flex flex-col justify-end">
+        <div>
           <span className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
             <CheckCircle2 className="inline h-4 w-4 mr-1" aria-hidden="true" />
             Entry Status
