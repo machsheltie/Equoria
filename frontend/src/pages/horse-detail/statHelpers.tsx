@@ -32,7 +32,7 @@ export type TabType =
   | 'training'
   | 'show-results'
   | 'pedigree'
-  | 'health'
+  | 'progeny'
   | 'stud-sale'
   | 'tack';
 

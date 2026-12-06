@@ -31,7 +31,7 @@ import {
   Loader2,
   Ruler,
   GitBranch,
-  Stethoscope,
+  GitFork,
   Tag,
   ShoppingCart,
   Wind,
@@ -71,7 +71,7 @@ import OverviewTab from './horse-detail/OverviewTab';
 import DisciplinesTab from './horse-detail/DisciplinesTab';
 import ProgressionTab from './horse-detail/ProgressionTab';
 import PedigreeTab from './horse-detail/PedigreeTab';
-import HealthVetTab from './horse-detail/HealthVetTab';
+import HorseOffspringList from './horse-detail/HorseOffspringList';
 import TackTab from './horse-detail/TackTab';
 import StudSaleTab from './horse-detail/StudSaleTab';
 import RiderPickerModal from './horse-detail/RiderPickerModal';
@@ -102,6 +102,7 @@ const visitorTabs: ReadonlySet<TabType> = new Set<TabType>([
   'gaits',
   'show-results',
   'pedigree',
+  'progeny',
   'stud-sale',
 ]);
 
@@ -228,12 +229,11 @@ const HorseDetailPage: React.FC = () => {
     { id: 'training', label: 'Training', icon: <Dumbbell className="w-4 h-4" /> },
     { id: 'show-results', label: 'Show Results', icon: <Award className="w-4 h-4" /> },
     { id: 'pedigree', label: 'Pedigree', icon: <GitBranch className="w-4 h-4" /> },
-    { id: 'health', label: 'Health & Vet', icon: <Stethoscope className="w-4 h-4" /> },
+    { id: 'progeny', label: 'Progeny', icon: <GitFork className="w-4 h-4" /> },
     { id: 'tack', label: 'Tack', icon: <ShoppingCart className="w-4 h-4" /> },
     { id: 'stud-sale', label: 'Stud / Sale', icon: <Tag className="w-4 h-4" /> },
   ];
-  // A visitor sees these tabs only (owner, 2026-10-28); Progression, Training,
-  // Health & Vet and Tack stay the owner's.
+  // Progression, Training, and Tack are owner-only.
   const tabs = isVisitor ? allTabs.filter((tab) => visitorTabs.has(tab.id)) : allTabs;
 
   return (
@@ -354,8 +354,8 @@ const HorseDetailPage: React.FC = () => {
               <TabsContent value="pedigree" className="mt-0 p-6">
                 <PedigreeTab horse={horse} />
               </TabsContent>
-              <TabsContent value="health" className="mt-0 p-6">
-                <HealthVetTab horse={horse} />
+              <TabsContent value="progeny" className="mt-0 p-6">
+                <HorseOffspringList horse={horse} />
               </TabsContent>
               <TabsContent value="tack" className="mt-0 p-6">
                 <TackTab horse={horse} />

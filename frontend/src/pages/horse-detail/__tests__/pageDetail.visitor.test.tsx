@@ -8,7 +8,7 @@
  * Old contract, replaced by that ruling: a separate visitor composition with an
  * arch-shaped portrait (HorseVisitorView, e017dfe61). Now: the owner page's
  * profile card with the horse's normal image, and the tabs Overview,
- * Disciplines, Genetics, Conformation, Gaits, Show Results, Pedigree and
+ * Disciplines, Genetics, Conformation, Gaits, Show Results, Pedigree, Progeny and
  * Stud / Sale, all fed by GET /horses/:id/visit. No owner controls; the
  * visitor's own actions (breed to a stallion at stud, answer a request, buy a
  * listed horse) sit in Stud / Sale. Never a hidden trait name or the genotype.
@@ -147,6 +147,7 @@ describe('the horse page in visitor mode is the owner page, read-only', () => {
       'Gaits',
       'Show Results',
       'Pedigree',
+      'Progeny',
       'Stud / Sale',
     ]);
 
@@ -228,6 +229,54 @@ describe('the horse page in visitor mode is the owner page, read-only', () => {
     expect(within(screen.getByTestId('pedigree-sire')).getByRole('link')).toHaveAttribute(
       'href',
       '/horses/50'
+    );
+  });
+
+  it('Progeny shows the visited stallion’s foals as profile links', async () => {
+    serve({
+      success: true,
+      data: { ...visit, offspring: [...visit.offspring, { id: 121, name: 'Night Chorus' }] },
+    });
+    renderAt('/horses/99');
+    await screen.findByRole('heading', { name: 'Moonrise Sonata' });
+    await openTab('Progeny');
+
+    const panel = within(screen.getByRole('tabpanel', { name: 'Progeny' }));
+    expect(panel.getByRole('link', { name: 'Little Sonata' })).toHaveAttribute(
+      'href',
+      '/horses/120'
+    );
+    expect(panel.getByRole('link', { name: 'Night Chorus' })).toHaveAttribute(
+      'href',
+      '/horses/121'
+    );
+  });
+
+  it('replaces the owner-only Health & Vet tab with the mare’s Progeny links', async () => {
+    server.use(
+      http.get(`${base}/api/v1/horses/99`, () =>
+        HttpResponse.json({ success: true, data: { ...visit, sex: 'Mare' } })
+      ),
+      http.get(`${base}/api/v1/horses/99/overview`, () =>
+        HttpResponse.json({
+          success: true,
+          data: { showRecord: visit.showRecord, careTeam: visit.careTeam },
+        })
+      ),
+      http.get(`${base}/api/v1/horses/99/offspring`, () =>
+        HttpResponse.json({ success: true, data: [{ id: 202, name: 'Evening Echo' }] })
+      )
+    );
+    renderAt('/horses/99');
+    await screen.findByRole('heading', { name: 'Moonrise Sonata' });
+
+    expect(screen.getByTestId('health-badge')).toHaveTextContent('Good');
+    expect(screen.queryByRole('tab', { name: 'Health & Vet' })).not.toBeInTheDocument();
+    await openTab('Progeny');
+    const panel = within(screen.getByRole('tabpanel', { name: 'Progeny' }));
+    expect(await panel.findByRole('link', { name: 'Evening Echo' })).toHaveAttribute(
+      'href',
+      '/horses/202'
     );
   });
 
