@@ -51,11 +51,11 @@ const VerifyEmailPage: React.FC = () => {
     if (isEmailVerified || verificationStatus?.verified) {
       setState('already-verified');
       setVerifiedEmail(verificationStatus?.email ?? null);
-    } else if (state === 'already-verified' && verificationStatus?.verified === false) {
+    } else if (!token && state === 'already-verified' && verificationStatus?.verified === false) {
       setState('idle');
       setVerifiedEmail(null);
     }
-  }, [isAuthLoading, isEmailVerified, verificationStatus, state]);
+  }, [isAuthLoading, isEmailVerified, verificationStatus, token, state]);
 
   useEffect(() => {
     if (token && state === 'idle' && !isEmailVerified) {

@@ -446,4 +446,84 @@ describe('LoginPage & VerifyEmailPage — email-verified login gate (Equoria-yms
       await screen.findByRole('button', { name: /resend verification email/i })
     ).toBeInTheDocument();
   });
+
+  it('does not loop verify-email requests when an unverified user visits with an already-used token', async () => {
+    let verifyCalls = 0;
+
+    server.use(
+      http.get(`${base}/api/v1/auth/profile`, () =>
+        HttpResponse.json({
+          status: 'success',
+          data: {
+            user: {
+              id: 'u-unverified',
+              username: 'unverifiedplayer',
+              email: 'unverified@example.com',
+              emailVerified: false,
+            },
+          },
+        })
+      ),
+      http.get(`${base}/api/v1/auth/verification-status`, () =>
+        HttpResponse.json({
+          status: 'success',
+          data: { verified: false, email: 'unverified@example.com', verifiedAt: null },
+        })
+      ),
+      http.get(`${base}/api/v1/auth/verify-email`, () => {
+        verifyCalls += 1;
+        return HttpResponse.json(
+          { status: 'error', message: 'Verification token has already been used' },
+          { status: 400 }
+        );
+      })
+    );
+
+    renderAuthFlow(['/verify-email?token=already-used-token']);
+
+    expect(await screen.findByRole('heading', { name: /already verified/i })).toBeInTheDocument();
+    // Give any rogue effect re-trigger a chance to fire; must stay at 1.
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(verifyCalls).toBe(1);
+  });
+
+  it('shows verify-email-loading instead of signed-out fallback during a cold load with pending profile', async () => {
+    let resolveProfile: (() => void) | null = null;
+    const coldProfileGate = new Promise<void>((resolve) => {
+      resolveProfile = resolve;
+    });
+
+    server.use(
+      http.get(`${base}/api/v1/auth/profile`, async () => {
+        await coldProfileGate;
+        return HttpResponse.json({
+          status: 'success',
+          data: {
+            user: {
+              id: 'u-unverified',
+              username: 'unverifiedplayer',
+              email: 'unverified@example.com',
+              emailVerified: false,
+            },
+          },
+        });
+      }),
+      http.get(`${base}/api/v1/auth/verification-status`, () =>
+        HttpResponse.json({
+          status: 'success',
+          data: { verified: false, email: 'unverified@example.com', verifiedAt: null },
+        })
+      )
+    );
+
+    renderAuthFlow(['/verify-email']);
+
+    expect(await screen.findByTestId('verify-email-loading')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /go to login/i })).not.toBeInTheDocument();
+
+    resolveProfile?.();
+    expect(
+      await screen.findByRole('button', { name: /resend verification email/i })
+    ).toBeInTheDocument();
+  });
 });
