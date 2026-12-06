@@ -39,7 +39,22 @@ describe('PlayerSearchPage & PublicPlayerProfilePage (Equoria-h3b6u)', () => {
   beforeEach(() => {
     server.use(
       http.get(`${base}/api/v1/users/search`, ({ request }) => {
-        const q = new URL(request.url).searchParams.get('username') ?? '';
+        const url = new URL(request.url);
+        const q = url.searchParams.get('username') ?? '';
+        const page = Number(url.searchParams.get('page') ?? '1');
+        if (q.toLowerCase() === 'pa') {
+          const users =
+            page === 1
+              ? [{ id: 'u-p1', username: 'PageOneRider' }]
+              : [{ id: 'u-p2', username: 'PageTwoRider' }];
+          return HttpResponse.json({
+            success: true,
+            data: {
+              users,
+              pagination: { total: 2, limit: 1, offset: page - 1, hasMore: page === 1 },
+            },
+          });
+        }
         const users = q.toLowerCase().startsWith('st')
           ? [{ id: 'u-1', username: 'StarRider' }]
           : [];
@@ -57,13 +72,12 @@ describe('PlayerSearchPage & PublicPlayerProfilePage (Equoria-h3b6u)', () => {
             success: true,
             data: {
               player: {
-                id: 'u-1',
                 username: 'StarRider',
                 stableName: 'Starlight Meadows',
                 bio: 'Dressage breeder',
                 level: 9,
                 joinedAt: '2026-01-01T00:00:00.000Z',
-                horseCount: 1,
+                horseCount: 65,
                 horses: [
                   {
                     id: 42,
@@ -99,9 +113,26 @@ describe('PlayerSearchPage & PublicPlayerProfilePage (Equoria-h3b6u)', () => {
     expect(await screen.findByTestId('public-player-profile-page')).toBeInTheDocument();
     expect(screen.getByText('Starlight Meadows')).toBeInTheDocument();
     expect(screen.getByText('Dressage breeder')).toBeInTheDocument();
+    expect(screen.getByTestId('public-player-horses-truncated')).toHaveTextContent(
+      'Showing the latest 1 of 65 horses.'
+    );
 
     const horseLink = screen.getByRole('link', { name: /silver comet/i });
     expect(horseLink).toHaveAttribute('href', '/horses/42');
+  });
+
+  it('paginates player search results when more matching players exist', async () => {
+    const user = userEvent.setup();
+    renderPlayerRoutes('/players');
+
+    await user.type(screen.getByTestId('player-search-input'), 'Pa');
+    expect(await screen.findByTestId('player-result-PageOneRider')).toBeInTheDocument();
+    expect(screen.getByTestId('player-search-count')).toHaveTextContent(
+      'Showing 1–1 of 2 matching players'
+    );
+
+    await user.click(screen.getByRole('button', { name: /next page/i }));
+    expect(await screen.findByTestId('player-result-PageTwoRider')).toBeInTheDocument();
   });
 
   it('shows empty state when no usernames match', async () => {

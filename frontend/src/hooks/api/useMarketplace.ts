@@ -15,12 +15,13 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { horseMarketplaceApi, MarketplaceSearchFilters } from '@/lib/api-client';
 import { refreshOnConflict } from '@/lib/http/conflict';
 
-export function useMarketplaceSearch(filters: MarketplaceSearchFilters) {
+export function useMarketplaceSearch(filters: MarketplaceSearchFilters, enabled = true) {
   return useQuery({
     queryKey: ['marketplace', 'search', filters],
     queryFn: () => horseMarketplaceApi.search(filters),
     // Owner ruling 2026-12-04 (Equoria-h3b6u / BF-02): unticking both For sale
     // and At stud searches ALL horses in Equoria, so every combination is valid.
+    enabled,
     staleTime: 60_000,
   });
 }

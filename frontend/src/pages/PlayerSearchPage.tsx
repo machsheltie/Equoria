@@ -9,10 +9,11 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Search, User, ArrowRight } from 'lucide-react';
+import { Search, User, ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Surface } from '@/components/ui/Surface';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/form';
 import { Skeleton, ErrorState } from '@/components/ui/state';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -25,11 +26,15 @@ const minQueryLength = 2;
 const PlayerSearchPage: React.FC = () => {
   const [inputValue, setInputValue] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     const trimmed = inputValue.trim();
     const timer = window.setTimeout(() => {
-      setDebouncedQuery(trimmed);
+      setDebouncedQuery((prev) => {
+        if (prev !== trimmed) setPage(1);
+        return trimmed;
+      });
     }, searchDebounceMs);
     return () => window.clearTimeout(timer);
   }, [inputValue]);
@@ -37,13 +42,19 @@ const PlayerSearchPage: React.FC = () => {
   const queryReady = debouncedQuery.length >= minQueryLength;
 
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['users', 'search', debouncedQuery],
-    queryFn: () => usersApi.search(debouncedQuery),
+    queryKey: ['users', 'search', debouncedQuery, page],
+    queryFn: () => usersApi.search(debouncedQuery, page),
     enabled: queryReady,
     staleTime: 30_000,
   });
 
   const players = data?.users ?? [];
+  const pagination = data?.pagination;
+  const errorMsg = isError ? userMessageFor(error) : null;
+  const hasMultiplePages = Boolean(pagination && (page > 1 || pagination.hasMore));
+  const totalPages = pagination
+    ? Math.max(1, Math.ceil(pagination.total / Math.max(1, pagination.limit)))
+    : 1;
 
   return (
     <PageContainer
@@ -105,11 +116,13 @@ const PlayerSearchPage: React.FC = () => {
             ))}
           </div>
         </Surface>
-      ) : isError ? (
+      ) : isError && errorMsg ? (
         <ErrorState
-          title={userMessageFor(error).title}
-          message={userMessageFor(error).message}
-          retry={{ label: 'Try Again', onClick: () => void refetch() }}
+          title={errorMsg.title}
+          message={errorMsg.message}
+          retry={
+            errorMsg.retryable ? { label: 'Try Again', onClick: () => void refetch() } : undefined
+          }
         />
       ) : players.length === 0 ? (
         <EmptyState
@@ -119,36 +132,74 @@ const PlayerSearchPage: React.FC = () => {
           description={`No player usernames start with "${debouncedQuery}".`}
         />
       ) : (
-        <Surface variant="panel">
-          <ul
-            className="divide-y divide-[var(--glass-border)]"
-            data-testid="player-search-results"
-            aria-label="Matching players"
-          >
-            {players.map((player) => (
-              <li key={player.id} className="py-3 first:pt-0 last:pb-0">
-                <Link
-                  to={`/players/${encodeURIComponent(player.username)}`}
-                  className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] px-2 py-2 hover:bg-[var(--glass-surface-subtle-bg)] transition-colors group"
-                  data-testid={`player-result-${player.username}`}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-full bg-[var(--bg-twilight)] border border-[var(--gold-dim)] flex items-center justify-center flex-shrink-0 text-[var(--gold-light)]">
-                      <User className="w-4 h-4" aria-hidden="true" />
+        <div className="space-y-4">
+          {pagination && (
+            <p className="text-xs text-[var(--text-muted)]" data-testid="player-search-count">
+              Showing {pagination.offset + 1}–{pagination.offset + players.length} of{' '}
+              {pagination.total} matching {pagination.total === 1 ? 'player' : 'players'}
+            </p>
+          )}
+          <Surface variant="panel">
+            <ul
+              className="divide-y divide-[var(--glass-border)]"
+              data-testid="player-search-results"
+              aria-label="Matching players"
+            >
+              {players.map((player) => (
+                <li key={player.id} className="py-3 first:pt-0 last:pb-0">
+                  <Link
+                    to={`/players/${encodeURIComponent(player.username)}`}
+                    className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] px-2 py-2 hover:bg-[var(--glass-surface-subtle-bg)] transition-colors group"
+                    data-testid={`player-result-${player.username}`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-full bg-[var(--bg-twilight)] border border-[var(--gold-dim)] flex items-center justify-center flex-shrink-0 text-[var(--gold-light)]">
+                        <User className="w-4 h-4" aria-hidden="true" />
+                      </div>
+                      <span className="font-medium text-[var(--text-primary)] group-hover:text-[var(--gold-400)] truncate">
+                        {player.username}
+                      </span>
                     </div>
-                    <span className="font-medium text-[var(--text-primary)] group-hover:text-[var(--gold-400)] truncate">
-                      {player.username}
+                    <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)] group-hover:text-[var(--gold-400)]">
+                      View profile
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                     </span>
-                  </div>
-                  <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)] group-hover:text-[var(--gold-400)]">
-                    View profile
-                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Surface>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Surface>
+          {hasMultiplePages && (
+            <div
+              className="flex items-center justify-center gap-3"
+              data-testid="player-search-pagination"
+            >
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                aria-label="Previous page"
+              >
+                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+              </Button>
+              <span className="text-sm text-[var(--text-muted)]">
+                Page {page} of {totalPages}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!pagination?.hasMore}
+                onClick={() => setPage((p) => p + 1)}
+                aria-label="Next page"
+              >
+                <ChevronRight className="w-4 h-4" aria-hidden="true" />
+              </Button>
+            </div>
+          )}
+        </div>
       )}
     </PageContainer>
   );

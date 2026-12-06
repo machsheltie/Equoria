@@ -10,6 +10,7 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
 
 function readOptionalText(settings, key) {
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
@@ -34,7 +35,6 @@ export async function getPublicPlayerProfileByUsername(username) {
   const user = await prisma.user.findFirst({
     where: { username: { equals: clean, mode: 'insensitive' } },
     select: {
-      id: true,
       username: true,
       level: true,
       createdAt: true,
@@ -47,6 +47,7 @@ export async function getPublicPlayerProfileByUsername(username) {
           id: true,
           name: true,
           age: true,
+          dateOfBirth: true,
           sex: true,
           phenotype: true,
           imageUrl: true,
@@ -61,7 +62,6 @@ export async function getPublicPlayerProfileByUsername(username) {
   }
 
   return {
-    id: user.id,
     username: user.username,
     stableName: readOptionalText(user.settings, 'stableName'),
     bio: readOptionalText(user.settings, 'bio'),
@@ -72,9 +72,9 @@ export async function getPublicPlayerProfileByUsername(username) {
       id: horse.id,
       name: horse.name,
       breed: horse.breed?.name ?? 'Unknown',
-      age: horse.age,
+      age: liveHorseAgeYears(horse),
       sex: horse.sex,
-      color: horse.phenotype?.colorName ?? null,
+      color: typeof horse.phenotype?.colorName === 'string' ? horse.phenotype.colorName : null,
       imageUrl: horse.imageUrl ?? null,
     })),
   };

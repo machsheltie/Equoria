@@ -63,7 +63,17 @@ export const HorseSearchRow: React.FC<Props> = ({ horse, onBuy }) => {
           <span className="text-xs font-normal text-[var(--text-muted)]">#{horse.id}</span>
         </h3>
         <p className="text-sm text-[var(--text-muted)]">
-          {facts} · Kept by {horse.owner.username}
+          {facts} · Kept by{' '}
+          {horse.owner.username && horse.owner.username !== 'Unknown' ? (
+            <Link
+              to={`/players/${encodeURIComponent(horse.owner.username)}`}
+              className="text-[var(--text-secondary)] hover:text-[var(--gold-400)] underline-offset-2 hover:underline"
+            >
+              {horse.owner.username}
+            </Link>
+          ) : (
+            horse.owner.username
+          )}
         </p>
         {traits.length > 0 && (
           <p className="text-xs text-[var(--text-secondary)] mt-1">

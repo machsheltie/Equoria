@@ -18,7 +18,6 @@ export interface PublicPlayerHorse {
 }
 
 export interface PublicPlayerProfile {
-  id: string;
   username: string;
   stableName: string | null;
   bio: string | null;
@@ -28,11 +27,24 @@ export interface PublicPlayerProfile {
   horses: PublicPlayerHorse[];
 }
 
+export interface UserSearchPagination {
+  total: number;
+  limit: number;
+  offset: number;
+  hasMore: boolean;
+}
+
+export interface UserSearchResult {
+  users: { id: string; username: string }[];
+  pagination?: UserSearchPagination;
+}
+
 export const usersApi = {
-  search: (username: string) =>
-    apiClient.get<{ users: { id: string; username: string }[] }>(
-      `/api/v1/users/search?username=${encodeURIComponent(username)}`
-    ),
+  search: (username: string, page?: number) => {
+    const params = new URLSearchParams({ username });
+    if (page && page > 1) params.set('page', String(page));
+    return apiClient.get<UserSearchResult>(`/api/v1/users/search?${params.toString()}`);
+  },
   getPublicProfile: (username: string) =>
     apiClient.get<{ player: PublicPlayerProfile }>(
       `/api/v1/users/public/${encodeURIComponent(username)}`

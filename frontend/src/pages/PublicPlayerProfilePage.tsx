@@ -62,7 +62,7 @@ const PublicPlayerProfilePage: React.FC = () => {
         severity="page"
         title={msg.title}
         message={msg.message}
-        retry={{ label: 'Try Again', onClick: () => void refetch() }}
+        retry={msg.retryable ? { label: 'Try Again', onClick: () => void refetch() } : undefined}
       />
     );
   }
@@ -130,7 +130,17 @@ const PublicPlayerProfilePage: React.FC = () => {
         </Surface>
 
         <section aria-label={`${player.username}'s horses`}>
-          <h2 className="type-label mb-3">Stable Horses</h2>
+          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+            <h2 className="type-label">Stable Horses</h2>
+            {player.horseCount > player.horses.length && (
+              <p
+                className="text-xs text-[var(--text-muted)]"
+                data-testid="public-player-horses-truncated"
+              >
+                Showing the latest {player.horses.length} of {player.horseCount} horses.
+              </p>
+            )}
+          </div>
           {player.horses.length === 0 ? (
             <EmptyState
               variant="no-results"

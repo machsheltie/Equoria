@@ -163,17 +163,34 @@ describe('marketplace all-horses search (Equoria-q4uem.9.1)', () => {
   // Owner ruling 2026-12-04 (Equoria-h3b6u / BF-02): Marketplace Horse Search
   // searches ANY and ALL owned horses in Equoria (for sale, at stud, unlisted,
   // and the viewer's own horses) when neither market filter is ticked.
-  it('neither ticked searches ALL owned horses regardless of sale/stud status (Equoria-h3b6u)', async () => {
-    const mine = await horse({ label: 'mine', ownerId: viewer.user.id });
-    await horse({ label: 'plain' });
+  it('neither ticked (including explicit false flags) searches ALL owned horses without leaking hidden traits or ownerless horses (Equoria-h3b6u)', async () => {
+    const mine = await horse({ label: 'mine', ownerId: viewer.user.id, ...forSale(400) });
+    await horse({
+      label: 'plain',
+      epigeneticModifiers: { positive: [REVEALED], negative: [], hidden: [SECRET] },
+    });
     await horse({ label: 'sale', ...forSale(500) });
     await horse({ label: 'stud', ...atStud(300) });
+    const stray = await prisma.horse.create({
+      data: await testHorseData(prisma, {
+        name: `${run}-stray`,
+        sex: 'Mare',
+        dateOfBirth: birthDateForAge(5),
+        age: 5,
+        breedId: breed.id,
+        userId: null,
+        phenotype: { colorName: 'Standard Bay' },
+      }),
+    });
+    horseIds.push(stray.id);
 
-    const res = await search('');
+    const res = await search('&forSale=false&atStud=false');
     expect(res.status).toBe(200);
     expect(labels(res).sort()).toEqual(['mine', 'plain', 'sale', 'stud']);
+    expect(JSON.stringify(res.body)).not.toContain(SECRET);
     const mineRow = res.body.data.horses.find(h => h.id === mine.id);
     expect(mineRow.isOwnHorse).toBe(true);
+    expect(mineRow.sale).toEqual({ price: 400 });
     expect(mineRow).not.toHaveProperty('userId');
     const plainRow = res.body.data.horses.find(h => h.name.endsWith('-plain'));
     expect(plainRow.isOwnHorse).toBe(false);
@@ -198,7 +215,7 @@ describe('marketplace all-horses search (Equoria-q4uem.9.1)', () => {
     expect(zero.status).toBe(400);
   });
 
-  it("never lists the viewer's own horses", async () => {
+  it("never lists the viewer's own horses in marketplace listing mode (forSale / atStud)", async () => {
     await horse({ label: 'mine', ownerId: viewer.user.id, ...forSale(500) });
     await horse({ label: 'theirs', ...forSale(500) });
 

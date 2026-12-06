@@ -18,6 +18,7 @@ import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
+import { birthDateForAge } from '../../../utils/horseAge.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 const tag = randomBytes(4).toString('hex');
@@ -27,9 +28,16 @@ let viewer;
 let viewerToken;
 let target;
 let targetHorse;
+let nullAgeHorse;
 
 beforeAll(async () => {
-  cleanup.add(() => prisma.horse.deleteMany({ where: { id: targetHorse?.id } }), 'horse');
+  cleanup.add(
+    () =>
+      prisma.horse.deleteMany({
+        where: { id: { in: [targetHorse?.id, nullAgeHorse?.id].filter(Boolean) } },
+      }),
+    'horses',
+  );
   cleanup.add(
     () => prisma.user.deleteMany({ where: { id: { in: [viewer?.id, target?.id].filter(Boolean) } } }),
     'users',
@@ -54,6 +62,7 @@ beforeAll(async () => {
       password: 'secret-password-hash',
       firstName: 'PrivateFirstName',
       lastName: 'PrivateLastName',
+      dateOfBirth: new Date('1994-06-15'),
       money: 98765,
       level: 7,
       settings: {
@@ -75,11 +84,22 @@ beforeAll(async () => {
       ...fixtureColor(),
       name: `TestFixture-PubHorse-${tag}`,
       sex: 'Mare',
-      dateOfBirth: new Date('2021-01-01'),
+      dateOfBirth: birthDateForAge(4),
       age: 4,
       breedId: breed.id,
       userId: target.id,
       epigeneticModifiers: { positive: ['brave'], negative: [], hidden: ['secretHiddenTrait'] },
+    }),
+  });
+  nullAgeHorse = await prisma.horse.create({
+    data: await testHorseData(prisma, {
+      ...fixtureColor(),
+      name: `TestFixture-NullAgeHorse-${tag}`,
+      sex: 'Stallion',
+      dateOfBirth: birthDateForAge(6),
+      age: null,
+      breedId: breed.id,
+      userId: target.id,
     }),
   });
 }, 30000);
@@ -101,27 +121,49 @@ describe('GET /api/v1/users/public/:username (Equoria-h3b6u)', () => {
     expect(player.stableName).toBe('Moonlit Meadows');
     expect(player.bio).toBe('Breeding champion Dressage horses.');
     expect(player.level).toBe(7);
-    expect(player.horseCount).toBe(1);
-    expect(player.horses).toHaveLength(1);
-    expect(player.horses[0]).toMatchObject({
+    expect(player.horseCount).toBe(2);
+    expect(player.horses).toHaveLength(2);
+    const pubHorse = player.horses.find(h => h.id === targetHorse.id);
+    expect(pubHorse).toMatchObject({
       id: targetHorse.id,
       name: targetHorse.name,
       breed: 'Thoroughbred',
+      age: 4,
       sex: 'Mare',
     });
+    const computedAgeHorse = player.horses.find(h => h.id === nullAgeHorse.id);
+    expect(computedAgeHorse).toMatchObject({
+      id: nullAgeHorse.id,
+      name: nullAgeHorse.name,
+      age: 6,
+      sex: 'Stallion',
+    });
 
-    // Strict CWE-200/359 PII & secret exclusion
+    // Strict CWE-200/359 PII & secret exclusion (no account UUID id/userId or dateOfBirth)
     const serialized = JSON.stringify(res.body);
+    expect(player).not.toHaveProperty('id');
+    expect(player).not.toHaveProperty('userId');
+    expect(player).not.toHaveProperty('dateOfBirth');
     expect(player).not.toHaveProperty('email');
     expect(player).not.toHaveProperty('firstName');
     expect(player).not.toHaveProperty('lastName');
     expect(player).not.toHaveProperty('money');
     expect(player).not.toHaveProperty('password');
     expect(player).not.toHaveProperty('settings');
+    expect(serialized).not.toContain(target.id);
+    expect(serialized).not.toContain('1994-06-15');
     expect(serialized).not.toContain('PrivateFirstName');
     expect(serialized).not.toContain('PrivateLastName');
     expect(serialized).not.toContain('secretHiddenTrait');
     expect(serialized).not.toContain('98765');
+  });
+
+  it('returns 400 when username exceeds 100 characters', async () => {
+    const res = await request(app)
+      .get(`/api/v1/users/public/${'a'.repeat(101)}`)
+      .set('Origin', ORIGIN)
+      .set('Authorization', `Bearer ${viewerToken}`);
+    expect(res.status).toBe(400);
   });
 
   it('returns 404 when no player matches the username', async () => {

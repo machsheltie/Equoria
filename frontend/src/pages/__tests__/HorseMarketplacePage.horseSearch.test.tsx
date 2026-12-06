@@ -211,12 +211,44 @@ describe('Marketplace all-horses search (Equoria-q4uem.9.1)', () => {
     expect(screen.queryByText(/trustBuilding/)).not.toBeInTheDocument();
   });
 
-  it('Buy on a horse for sale opens the purchase dialog', async () => {
+  it('Buy on a horse for sale opens the purchase dialog and owner name links to public player profile', async () => {
     const user = userEvent.setup();
     renderPage();
+    const ownerLink = await screen.findByRole('link', { name: 'TestFixture-keeper' });
+    expect(ownerLink).toHaveAttribute('href', '/players/TestFixture-keeper');
+
     await user.click(
       await screen.findByRole('button', { name: /^buy testfixture-q4uem91-both$/i })
     );
     expect(await screen.findByRole('button', { name: /buy now/i })).toBeInTheDocument();
+  });
+
+  it('disables and clears market-only advanced filters in All horses mode and guards Horse #ID bounds', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: /advanced filters/i }));
+
+    await user.selectOptions(screen.getByLabelText(/^stud$/i), 'private');
+    await user.type(screen.getByLabelText(/max sale price/i), '5000');
+
+    await user.click(screen.getByTestId('filter-all-horses'));
+    expect(screen.getByLabelText(/^stud$/i)).toBeDisabled();
+    expect(screen.getByLabelText(/max sale price/i)).toBeDisabled();
+    expect(screen.getByLabelText(/min stud fee/i)).toBeDisabled();
+
+    await waitFor(() => {
+      const p = last();
+      expect(p.get('forSale')).toBe('false');
+      expect(p.get('atStud')).toBe('false');
+      expect(p.get('studMode')).toBeNull();
+      expect(p.get('maxPrice')).toBeNull();
+    });
+
+    const idInput = screen.getByTestId('filter-horse-id');
+    await user.type(idInput, '0');
+    expect(idInput).toHaveValue('');
+
+    await user.type(idInput, '9999999999');
+    expect(screen.getByTestId('horse-id-range-error')).toHaveTextContent(/2,147,483,647 or less/i);
   });
 });

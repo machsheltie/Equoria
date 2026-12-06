@@ -24,6 +24,8 @@ import type { MarketplaceSearchFilters, MarketplaceSearchHorse } from '@/lib/api
 
 // Debounce window for the name input (Equoria-gb2uq): one request per pause, not per key.
 const textDebounceMs = 300;
+// Matches PostgreSQL int4 upper bound validated by horseSearchQuery.mjs.
+const maxHorseId = 2147483647;
 
 const sortOptions = [
   { value: 'newest', label: 'Newest First' },
@@ -88,7 +90,12 @@ export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchas
   const [showFilters, setShowFilters] = useState(false);
   const [buying, setBuying] = useState<MarketplaceSearchHorse | null>(null);
 
-  const { data, isLoading, isError, error, refetch } = useMarketplaceSearch(filters);
+  const horseIdOutOfRange = horseIdInput.length > 0 && Number(horseIdInput) > maxHorseId;
+
+  const { data, isLoading, isError, error, refetch } = useMarketplaceSearch(
+    filters,
+    !horseIdOutOfRange
+  );
   const horses = data?.horses ?? [];
   const pagination = data?.pagination;
   const allHorsesMode = !filters.forSale && !filters.atStud;
@@ -117,7 +124,13 @@ export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchas
   useEffect(() => {
     const name = nameInput.trim() || undefined;
     const rawId = horseIdInput.trim();
-    const parsedId = /^\d+$/.test(rawId) && Number(rawId) >= 1 ? Number(rawId) : undefined;
+    if (rawId && Number(rawId) > maxHorseId) {
+      return undefined;
+    }
+    const parsedId =
+      /^\d+$/.test(rawId) && Number(rawId) >= 1 && Number(rawId) <= maxHorseId
+        ? Number(rawId)
+        : undefined;
     const handle = window.setTimeout(() => {
       setFilters((prev) =>
         prev.name === name && prev.horseId === parsedId
@@ -138,7 +151,17 @@ export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchas
               checked={allHorsesMode}
               onCheckedChange={(checked) => {
                 if (checked === true) {
-                  setFilters((prev) => ({ ...prev, forSale: false, atStud: false, page: 1 }));
+                  setFilters((prev) => ({
+                    ...prev,
+                    forSale: false,
+                    atStud: false,
+                    minPrice: undefined,
+                    maxPrice: undefined,
+                    minStudFee: undefined,
+                    maxStudFee: undefined,
+                    studMode: undefined,
+                    page: 1,
+                  }));
                 } else {
                   setFilters((prev) => ({ ...prev, forSale: true, atStud: true, page: 1 }));
                 }
@@ -151,7 +174,15 @@ export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchas
           <label className="flex items-center gap-2 min-h-11 cursor-pointer text-[var(--text-primary)]">
             <Checkbox
               checked={filters.forSale}
-              onCheckedChange={(v) => update('forSale', v === true)}
+              onCheckedChange={(v) => {
+                const next = v === true;
+                setFilters((prev) => ({
+                  ...prev,
+                  forSale: next,
+                  ...(next ? {} : { minPrice: undefined, maxPrice: undefined }),
+                  page: 1,
+                }));
+              }}
               aria-label="Horses for sale"
             />
             <span>For sale</span>
@@ -159,7 +190,17 @@ export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchas
           <label className="flex items-center gap-2 min-h-11 cursor-pointer text-[var(--text-primary)]">
             <Checkbox
               checked={filters.atStud}
-              onCheckedChange={(v) => update('atStud', v === true)}
+              onCheckedChange={(v) => {
+                const next = v === true;
+                setFilters((prev) => ({
+                  ...prev,
+                  atStud: next,
+                  ...(next
+                    ? {}
+                    : { minStudFee: undefined, maxStudFee: undefined, studMode: undefined }),
+                  page: 1,
+                }));
+              }}
               aria-label="Stallions at stud"
             />
             <span>At stud</span>
@@ -183,11 +224,15 @@ export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchas
           <Input
             type="text"
             inputMode="numeric"
+            maxLength={10}
             placeholder="Horse #ID"
             aria-label="Search by horse ID"
+            aria-invalid={horseIdOutOfRange || undefined}
             data-testid="filter-horse-id"
             value={horseIdInput}
-            onChange={(e) => setHorseIdInput(e.target.value.replace(/[^0-9]/g, ''))}
+            onChange={(e) =>
+              setHorseIdInput(e.target.value.replace(/[^0-9]/g, '').replace(/^0+/, ''))
+            }
           />
         </div>
         <Select
@@ -247,6 +292,7 @@ export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchas
             {(fieldProps) => (
               <Select
                 {...fieldProps}
+                disabled={!filters.atStud}
                 value={filters.studMode ?? ''}
                 onChange={(e) =>
                   update(
@@ -258,23 +304,37 @@ export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchas
               />
             )}
           </FormField>
-          {numberFilters.map(({ key, label }) => (
-            <FormField key={key} label={label} htmlFor={`filter-${key}`}>
-              {(fieldProps) => (
-                <Input
-                  {...fieldProps}
-                  type="number"
-                  min={0}
-                  value={filters[key] ?? ''}
-                  onChange={(e) => update(key, e.target.value ? Number(e.target.value) : undefined)}
-                />
-              )}
-            </FormField>
-          ))}
+          {numberFilters.map(({ key, label }) => {
+            const isDisabled =
+              ((key === 'minPrice' || key === 'maxPrice') && !filters.forSale) ||
+              ((key === 'minStudFee' || key === 'maxStudFee') && !filters.atStud);
+            return (
+              <FormField key={key} label={label} htmlFor={`filter-${key}`}>
+                {(fieldProps) => (
+                  <Input
+                    {...fieldProps}
+                    type="number"
+                    min={0}
+                    disabled={isDisabled}
+                    value={filters[key] ?? ''}
+                    onChange={(e) =>
+                      update(key, e.target.value ? Number(e.target.value) : undefined)
+                    }
+                  />
+                )}
+              </FormField>
+            );
+          })}
         </Surface>
       )}
 
-      {isLoading ? (
+      {horseIdOutOfRange ? (
+        <Surface variant="panel" role="alert" data-testid="horse-id-range-error">
+          <p className="text-sm text-[var(--status-danger)]">
+            Horse ID must be 2,147,483,647 or less.
+          </p>
+        </Surface>
+      ) : isLoading ? (
         <ul
           className="divide-y divide-[var(--glass-border)]"
           role="status"
@@ -302,7 +362,7 @@ export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchas
         </ul>
       )}
 
-      {pagination && pagination.totalPages > 1 && (
+      {!horseIdOutOfRange && pagination && pagination.totalPages > 1 && (
         <div className="flex items-center justify-center gap-3 mt-6" data-testid="pagination">
           <Button
             type="button"

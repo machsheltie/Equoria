@@ -63,6 +63,7 @@ function getSceneForPath(pathname: string): SceneKey {
     // Equoria-vb1n0: the Hall of Fame is a Community page (/my-stable only redirects to it).
     pathname.startsWith('/hall-of-fame') ||
     pathname.startsWith('/clubs') ||
+    pathname.startsWith('/players') ||
     pathname.startsWith('/messages') ||
     pathname.startsWith('/message-board')
   ) {

@@ -33,6 +33,7 @@ const routeLabels: Record<string, string> = {
   world: 'World',
   marketplace: 'Marketplace',
   community: 'Community',
+  players: 'Player Search',
   messages: 'Messages',
   riders: 'Riders',
   staff: 'Staff',
