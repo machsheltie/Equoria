@@ -1,29 +1,13 @@
 /**
- * Outage time-back and a foal's final development day (Equoria-oyayo, owner
- * ruling q391, 2026-11-20): "After an outage, if a foal finished its last
- * development day during the outage, should it stay finished when you give the
- * time back?" — "Set it back and let the final day run again."
- *
- * Real HTTP apply and undo with the Owner's real fresh codes, then the real
- * nightly foal pass (cronJobService.evaluateFoalTraits, exactly as the nightly
- * evaluateDailyFoalTraits issues it for each foal) against the real test
- * database. Nothing is mocked.
- *
- * Window: from 3 days ago to 1 day ago (a 2-day pause), in Eastern wall time.
- *
- * - finishedInWindow: final day evaluated inside the outage. The time-back sets
- *   it back (not finished), and the next nightly pass evaluates the final day
- *   again. Before the fix it stayed finished and the pass skipped it.
- * - untouchedInWindow: the same, but no pass runs before undo, so undo puts its
- *   original finish time back.
- * - finishedBefore: final day evaluated before the outage. It stays finished
- *   (the time moves by the pause) and the pass still skips it.
+ * Outage time-back reopens the canonical final trait evaluation (q391, B2).
+ * The completion receipt is refreshed without rolling or writing history twice.
+ * Historical development markers remain independently auditable on apply/undo.
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
 import '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import cronJobService from '../../../services/cronJobs.mjs';
+import { runNightlyTraitReveal } from '../../traits/index.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
@@ -59,7 +43,7 @@ const S = toMinute(now - 3 * day);
 const E = toMinute(now - day);
 const windowBody = { start: easternWall(S), end: easternWall(E) };
 const plus = (date, ms) => new Date(date.getTime() + ms);
-const inWindowFinish = plus(S, 3_600_000);
+const inWindowFinish = plus(S, day + 3_600_000);
 const beforeWindowFinish = plus(S, -day);
 
 let holdBefore;
@@ -110,19 +94,23 @@ beforeAll(async () => {
         age: 1,
         dateOfBirth: gameCalendarDate(new Date(now), -daysOld),
         userId: player.id,
+
+        epigeneticModifiers: { hidden: ['fearful'], revealEvaluatedThroughDay: 21 },
       }),
     });
     madeHorses.push(row.id);
+    await prisma.$executeRaw`
+      UPDATE "horses" SET "traitRevealCompletedAt" = ${finishedAt.toISOString()}::timestamp WHERE "id" = ${row.id}`;
     await prisma.foalDevelopment.create({
       data: { foalId: row.id, currentDay: 6, finalDayEvaluatedAt: finishedAt },
     });
     return row;
   };
-  // Seven days old at the outage start: its final day was due and evaluated inside it.
-  finishedInWindow = await finishedFoal(10, inWindowFinish);
-  untouchedInWindow = await finishedFoal(10, inWindowFinish);
+  // The final 21-day evaluation was completed during the outage.
+  finishedInWindow = await finishedFoal(23, inWindowFinish);
+  untouchedInWindow = await finishedFoal(23, inWindowFinish);
   // Finished the day before the outage began.
-  finishedBefore = await finishedFoal(12, beforeWindowFinish);
+  finishedBefore = await finishedFoal(25, beforeWindowFinish);
 }, 120_000);
 
 // Safety net: never leave a time-back applied in the shared database.
@@ -151,10 +139,14 @@ beforeEach(() => startEmailCapture());
 afterEach(() => stopEmailCapture());
 
 const reloadDev = foalId => prisma.foalDevelopment.findUnique({ where: { foalId } });
-const loadFoal = foalId => prisma.horse.findUnique({ where: { id: foalId }, include: { foalDevelopment: true } });
-/** One nightly pass for one foal, exactly as evaluateDailyFoalTraits issues it. */
-const nightlyPass = async foalId => cronJobService.evaluateFoalTraits(await loadFoal(foalId));
 const finalDayKey = 'FoalDevelopment.finalDayEvaluatedAt';
+const canonicalKey = 'Horse.traitRevealCompletedAt';
+const reloadHorse = async id => {
+  const [horse] = await prisma.$queryRaw`
+    SELECT "dateOfBirth", "traitRevealCompletedAt", "epigeneticModifiers"
+    FROM "horses" WHERE "id" = ${id}`;
+  return horse;
+};
 
 describe('Outage time-back sets back a foal that finished during the outage (q391)', () => {
   it('apply sets back a foal that finished inside the outage; one that finished before stays finished', async () => {
@@ -164,10 +156,15 @@ describe('Outage time-back sets back a foal that finished during the outage (q39
     expect(res.status).toBe(200);
     applied = res.body.data;
     expect(applied.summary.fields[finalDayKey]).toBeGreaterThanOrEqual(3);
+    expect(applied.summary.fields[canonicalKey]).toBeGreaterThanOrEqual(3);
+    expect((await reloadHorse(finishedBefore.id)).traitRevealCompletedAt).toEqual(plus(beforeWindowFinish, pauseMs));
 
     for (const foal of [finishedInWindow, untouchedInWindow]) {
       const dev = await reloadDev(foal.id);
       expect(dev.finalDayEvaluatedAt).toBeNull();
+      const horse = await reloadHorse(foal.id);
+      expect(horse.traitRevealCompletedAt).toBeNull();
+      expect(horse.epigeneticModifiers.revealEvaluatedThroughDay).toBe(21);
       expect(dev.currentDay).toBe(6);
       // Recorded like every other change, so undo can put it back.
       const changes = await prisma.timeBackChange.findMany({
@@ -185,27 +182,53 @@ describe('Outage time-back sets back a foal that finished during the outage (q39
     expect((await reloadDev(finishedBefore.id)).finalDayEvaluatedAt).toEqual(plus(beforeWindowFinish, pauseMs));
   }, 120_000);
 
-  it('the next nightly pass evaluates the final day again, once; a foal finished before stays skipped', async () => {
+  it('reissues the receipt when due without another roll or legacy-counter change', async () => {
     expect(applied?.id).toBeDefined();
     expect((await post(`${staffApi}/jobs/release`, owner, {}, device)).status).toBe(200);
 
-    const rerun = await nightlyPass(finishedInWindow.id);
-    expect(rerun.reason).toBe('noNewTraits');
-    const dev = await reloadDev(finishedInWindow.id);
-    expect(dev.currentDay).toBe(6);
-    expect(dev.finalDayEvaluatedAt).not.toBeNull();
-    expect(new Date(dev.finalDayEvaluatedAt).getTime()).toBeGreaterThan(E.getTime());
-    // Evaluated once: the following night it is finished again.
-    expect(await nightlyPass(finishedInWindow.id)).toEqual({ traitsRevealed: 0, reason: 'developmentComplete' });
-    expect(await reloadDev(finishedInWindow.id)).toEqual(dev);
+    let rolls = 0;
+    const rng = () => {
+      rolls++;
+      return 0;
+    };
+    const id = finishedInWindow.id;
+    const prior = await reloadHorse(id);
+    const beforeDue = new Date(now - day);
+    const options = { rng, horseIds: [id] };
+    expect(await runNightlyTraitReveal({ ...options, now: beforeDue })).toMatchObject({
+      horsesEvaluated: 1,
+      changes: 0,
+      errors: 0,
+    });
+    expect((await reloadHorse(id)).traitRevealCompletedAt).toBeNull();
 
-    expect(await nightlyPass(finishedBefore.id)).toEqual({ traitsRevealed: 0, reason: 'developmentComplete' });
+    // The durable outage record also reaches a foal now outside the ordinary scan window.
+    const evaluationTime = new Date(now + 4 * day);
+    const pass = await runNightlyTraitReveal({ ...options, now: evaluationTime });
+    expect(pass).toMatchObject({ horsesEvaluated: 1, changes: 0, errors: 0 });
+    expect(await reloadHorse(id)).toMatchObject({
+      epigeneticModifiers: prior.epigeneticModifiers,
+    });
+    expect(await runNightlyTraitReveal({ ...options, now: evaluationTime })).toMatchObject({
+      horsesEvaluated: 0,
+      changes: 0,
+      errors: 0,
+    });
+    expect((await reloadHorse(id)).traitRevealCompletedAt.getTime()).toBe(evaluationTime.getTime());
+    expect(rolls).toBe(0);
+    expect(await prisma.traitHistoryLog.count({ where: { horseId: id } })).toBe(0);
+    expect(await reloadDev(id)).toMatchObject({ currentDay: 6, finalDayEvaluatedAt: null });
     expect((await reloadDev(finishedBefore.id)).finalDayEvaluatedAt).toEqual(plus(beforeWindowFinish, pauseMs));
   }, 60_000);
 
-  it('undo restores untouched finish times and lists the one the nightly pass evaluated again', async () => {
+  it('undo restores untouched finish times and reports a marker changed since apply', async () => {
     expect(applied?.id).toBeDefined();
-    const rerunAt = (await reloadDev(finishedInWindow.id)).finalDayEvaluatedAt;
+    const changedAt = new Date();
+    // Seed an intervening persisted change to verify the guarded undo path.
+    await prisma.foalDevelopment.update({
+      where: { foalId: finishedInWindow.id },
+      data: { finalDayEvaluatedAt: changedAt },
+    });
     const undoUrl = `${staffApi}/time-back/${applied.id}/undo`;
     const res = await post(undoUrl, owner, { code: await freshCode(owner, device, 'timeBackUndo') }, device);
     expect(res.status).toBe(200);
@@ -219,9 +242,12 @@ describe('Outage time-back sets back a foal that finished during the outage (q39
       expect((await prisma.horse.findUnique({ where: { id: foal.id } })).dateOfBirth).toEqual(foal.dateOfBirth);
     }
     expect(summary.restored[finalDayKey]).toBeGreaterThanOrEqual(2);
-    // The final day ran again after the time-back, so undo leaves that and names the row.
-    expect((await reloadDev(finishedInWindow.id)).finalDayEvaluatedAt).toEqual(rerunAt);
+    // Undo preserves the intervening write and identifies that row.
+    expect((await reloadDev(finishedInWindow.id)).finalDayEvaluatedAt).toEqual(changedAt);
     expect(summary.skippedRows[finalDayKey]).toContain(String((await reloadDev(finishedInWindow.id)).id));
     expect(summary.skippedRows[finalDayKey] ?? []).not.toContain(String(untouched.id));
+    expect((await reloadHorse(untouchedInWindow.id)).traitRevealCompletedAt).toEqual(inWindowFinish);
+    expect((await reloadHorse(finishedBefore.id)).traitRevealCompletedAt).toEqual(beforeWindowFinish);
+    expect(summary.skippedRows[canonicalKey]).toContain(String(finishedInWindow.id));
   }, 120_000);
 });

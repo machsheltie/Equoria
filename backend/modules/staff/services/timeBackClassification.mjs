@@ -43,6 +43,7 @@ export const pastEventFields = Object.freeze([
   'Rider.freeAgentSince',
   'RiderRetirementSchedule.noticeSentAt',
   'FoalDevelopment.finalDayEvaluatedAt',
+  'Horse.traitRevealCompletedAt',
 ]);
 
 export const pendingDeadlineFields = Object.freeze([

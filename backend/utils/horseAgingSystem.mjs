@@ -1,6 +1,6 @@
 /**
  * Horse Aging System
- * Handles automatic horse aging with trait milestone integration
+ * Handles automatic horse aging and retirement milestones
  *
  * 🎯 FEATURES:
  * - Automatic age calculation from dateOfBirth
@@ -10,7 +10,6 @@
  * - Batch processing for daily updates
  *
  * 🔧 DEPENDENCIES:
- * - foalTaskLogManager.mjs (task log utilities)
  * - prisma (database operations)
  * - logger (logging)
  *
@@ -27,12 +26,6 @@
 
 import prisma from '../../packages/database/prismaClient.mjs';
 import logger from './logger.mjs';
-import {
-  evaluateEnhancedMilestone,
-  developmentalWindows,
-  isStretchDueForScoring,
-  milestoneTypes,
-} from './enhancedMilestoneEvaluationSystem.mjs';
 import { getHorseAgeDays } from './horseAge.mjs';
 import { writeBirthdayTx } from '../modules/horses/index.mjs';
 
@@ -244,22 +237,6 @@ export async function checkForMilestones(horseId, previousAge, newAge) {
       `[horseAgingSystem.checkForMilestones] Checking milestones for horse ${horseId}: ${previousAge} → ${newAge} days`,
     );
 
-    // Age 2/3 milestone trait evaluation (14/21 real-time days) is NOT handled
-    // here. Equoria-bvddn.16: the code that used to live in this branch called
-    // prisma.horse.findUnique({ select: { task_log, trait_milestones, ... } }) —
-    // neither field exists on the Horse model (schema has `taskLog` and no
-    // `trait_milestones` column at all), so every invocation threw a
-    // PrismaClientValidationError that the surrounding try/catch swallowed
-    // into a log line. The equivalent developmental windows (8-14 real-time
-    // days = age 2, 15-21 real-time days = age 3 — see
-    // enhancedMilestoneEvaluationSystem.developmentalWindows
-    // CURIOSITY_PLAY/TRUST_HANDLING) are evaluated for real by the daily
-    // `dailyMilestoneJob` cron (backend/services/jobs/dailyMilestoneJob.mjs ->
-    // processFoalMilestones -> processFoalMilestoneEvaluations below in this
-    // file -> evaluateEnhancedMilestone), which reads real Horse columns
-    // (dateOfBirth, groomAssignments) and persists to the real
-    // MilestoneTraitLog table. That path was deleted rather than repaired.
-
     // Retirement milestone (21 years = 147 days)
     if (crossesThreshold(previousAge, newAge, retirementMilestoneDays)) {
       // Retirement enforcement is implicit: competition entry for horses over
@@ -445,124 +422,10 @@ export async function processHorseBirthdays(options = {}) {
   };
 }
 
-/**
- * Equoria-3yxz: Daily cron pass that fires MilestoneTraitLog writes for
- * every foal that has just finished (and not yet been evaluated for) a
- * developmental window from enhancedMilestoneEvaluationSystem.developmentalWindows.
- *
- * Owner ruling 2026-11-03 (q352, Equoria-gveno): a stretch is scored the night
- * after it ends, so all of its grooming counts. It used to be scored on its
- * first day, before most of that care had happened.
- *
- * Without this, the system relies on the manual POST /api/v1/milestones/evaluate-milestone
- * endpoint — meaning a foal's developmental milestones never trigger organically
- * and the MilestoneTraitLog table stays empty for most accounts.
- *
- * Algorithm:
- *   1. Find horses born within the last 30 days (covers all five windows
- *      0-28d with a small safety margin).
- *   2. For each, compute ageInDays and identify any window that has ended
- *      (ageInDays > end) and began before game age 3 (isStretchDueForScoring).
- *      A night the job missed is caught up on its next run.
- *   3. For each matching window: if no existing MilestoneTraitLog row exists
- *      for (horseId, milestoneType), call evaluateEnhancedMilestone — which
- *      writes the row (or returns a 'already evaluated' / 'window mismatch'
- *      reason that we tally rather than treat as error).
- *
- * @param {Object} options - { dryRun, specificHorseId }
- * @returns {Promise<Object>} { totalProcessed, milestonesEvaluated, milestonesSkipped, errors, duration }
- */
-export async function processFoalMilestoneEvaluations(options = {}) {
-  const startTime = Date.now();
-  const { dryRun = false, specificHorseId = null } = options;
-
-  logger.info(
-    '[horseAgingSystem.processFoalMilestoneEvaluations] Starting daily foal milestone evaluation pass',
-  );
-
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - 30);
-
-  const where = specificHorseId ? { id: specificHorseId } : { dateOfBirth: { gte: cutoff } };
-
-  const foals = await prisma.horse.findMany({
-    where,
-    select: { id: true, name: true, dateOfBirth: true },
-    orderBy: { id: 'asc' },
-  });
-
-  let milestonesEvaluated = 0;
-  let milestonesSkipped = 0;
-  let errors = 0;
-
-  for (const foal of foals) {
-    // Equoria-kha18: whole Eastern game days, as evaluateEnhancedMilestone reads it.
-    // A millisecond delta from the date-only dob ran a day ahead from 20:00 ET.
-    const ageInDays = getHorseAgeDays(foal.dateOfBirth);
-
-    for (const milestoneType of Object.values(milestoneTypes)) {
-      const window = developmentalWindows[milestoneType];
-      if (!window || !isStretchDueForScoring(window, ageInDays)) {
-        continue;
-      }
-
-      try {
-        const existing = await prisma.milestoneTraitLog.findFirst({
-          where: { horseId: foal.id, milestoneType },
-          select: { id: true },
-        });
-        if (existing) {
-          milestonesSkipped++;
-          continue;
-        }
-
-        if (dryRun) {
-          logger.info(
-            `[horseAgingSystem.processFoalMilestoneEvaluations] DRY RUN: would evaluate milestone '${milestoneType}' for foal ${foal.id} (${foal.name}, ${ageInDays}d)`,
-          );
-          milestonesEvaluated++;
-          continue;
-        }
-
-        const result = await evaluateEnhancedMilestone(foal.id, milestoneType, {
-          stretchEnded: true,
-        });
-        if (result?.success === false) {
-          milestonesSkipped++;
-          logger.info(
-            `[horseAgingSystem.processFoalMilestoneEvaluations] Skipped ${milestoneType} for foal ${foal.id}: ${result.reason}`,
-          );
-        } else {
-          milestonesEvaluated++;
-        }
-      } catch (error) {
-        errors++;
-        logger.error(
-          `[horseAgingSystem.processFoalMilestoneEvaluations] Error evaluating ${milestoneType} for foal ${foal.id}: ${error.message}`,
-        );
-      }
-    }
-  }
-
-  const duration = Date.now() - startTime;
-  logger.info(
-    `[horseAgingSystem.processFoalMilestoneEvaluations] Completed in ${duration}ms — foals checked: ${foals.length}, evaluated: ${milestonesEvaluated}, skipped: ${milestonesSkipped}, errors: ${errors}`,
-  );
-
-  return {
-    totalProcessed: foals.length,
-    milestonesEvaluated,
-    milestonesSkipped,
-    errors,
-    duration,
-  };
-}
-
 export default {
   calculateAgeFromBirth,
   calculateAgeInGameYears,
   updateHorseAge,
   checkForMilestones,
   processHorseBirthdays,
-  processFoalMilestoneEvaluations,
 };

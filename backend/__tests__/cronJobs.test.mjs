@@ -5,7 +5,6 @@
  * Targets branches reachable without any database call:
  *   start()  — isRunning guard (second call returns early)
  *   stop()   — !isRunning guard (call before start returns early)
- *   evaluateFoalTraits() — currentDay > 6 early return (no DB)
  *   getStatus() — before and after start (pure getter)
  *
  * Tests that would reach prisma.horse.update (currentDay <= 6 paths) are
@@ -48,7 +47,9 @@ describe('CronJobService.getStatus()', () => {
     const status = cronJobService.getStatus();
     expect(status.serviceRunning).toBe(true);
     expect(status.totalJobs).toBeGreaterThanOrEqual(3);
-    expect(status.jobs).toHaveProperty('dailyTraitEvaluation');
+    expect(status.jobs).toHaveProperty('nightlyTraitReveal');
+    expect(status.jobs).not.toHaveProperty('dailyTraitEvaluation');
+    expect(status.jobs).not.toHaveProperty('dailyFoalMilestoneEvaluation');
     expect(status.jobs).toHaveProperty('dailyHorseAging');
     expect(status.jobs).toHaveProperty('electionStatusTransition');
   });
@@ -105,45 +106,6 @@ describe('CronJobService.stop()', () => {
 
     cronJobService.stop();
     expect(cronJobService.getStatus().serviceRunning).toBe(false);
-  });
-});
-
-// ─── evaluateFoalTraits() — pure early-exit branch ───────────────────────────
-
-describe('CronJobService.evaluateFoalTraits() — currentDay > 6 early exit', () => {
-  it('returns developmentComplete when currentDay is 7', async () => {
-    const foal = {
-      id: 999901,
-      name: 'TestFoal-CronBranch-7',
-      foalDevelopment: { currentDay: 7 },
-      epigeneticModifiers: null,
-    };
-    const result = await cronJobService.evaluateFoalTraits(foal);
-    expect(result).toEqual({ traitsRevealed: 0, reason: 'developmentComplete' });
-  });
-
-  it('returns developmentComplete when currentDay is 20', async () => {
-    const foal = {
-      id: 999902,
-      name: 'TestFoal-CronBranch-20',
-      foalDevelopment: { currentDay: 20 },
-      epigeneticModifiers: { positive: ['resilient'], negative: [], hidden: [] },
-    };
-    const result = await cronJobService.evaluateFoalTraits(foal);
-    expect(result.reason).toBe('developmentComplete');
-    expect(result.traitsRevealed).toBe(0);
-  });
-
-  it('returns developmentComplete when currentDay is exactly boundary+1 (day 7)', async () => {
-    // Boundary: day 6 is still in development; day 7 exits early
-    const foal = {
-      id: 999903,
-      name: 'TestFoal-CronBranch-boundary',
-      foalDevelopment: { currentDay: 7 },
-      epigeneticModifiers: null,
-    };
-    const result = await cronJobService.evaluateFoalTraits(foal);
-    expect(result).toEqual({ traitsRevealed: 0, reason: 'developmentComplete' });
   });
 });
 

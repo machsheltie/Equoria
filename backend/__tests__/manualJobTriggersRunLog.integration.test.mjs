@@ -7,7 +7,7 @@
  * called the passes directly. They wrote no cron run log (so a time-back could
  * not see they had run inside an outage), ignored the owner's nightly-job hold,
  * and took no advisory lock. Now each runs through the monitor under its
- * scheduled job's name ('dailyHorseAging', 'dailyTraitEvaluation'), exactly as
+ * scheduled job's name ('dailyHorseAging', 'nightlyTraitReveal'), exactly as
  * "deliver overdue foals now" does.
  *
  * Aging every horse is never run for real here: it ages the whole shared
@@ -23,6 +23,7 @@ import '../app.mjs';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { jobNameToLockKey } from '../utils/cronLock.mjs';
 import { birthDateForAge } from '../utils/horseAge.mjs';
+import { gameCalendarDate } from '../utils/gameTime.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
 import { testHorseData } from './helpers/createTestHorse.mjs';
 import {
@@ -33,12 +34,18 @@ import {
   stopEmailCapture,
   uid,
 } from '../modules/staff/__tests__/helpers/staffFixtures.mjs';
-import { restoreHold, snapshotHold } from '../modules/staff/__tests__/helpers/timeBackFixtures.mjs';
+import {
+  gameWideSuiteLock,
+  gameWideSuiteWaitMs,
+  restoreHold,
+  snapshotHold,
+} from '../modules/staff/__tests__/helpers/timeBackFixtures.mjs';
 
 const ageAllRoute = '/api/v1/admin/horses/age';
 const evaluateRoute = '/api/v1/admin/traits/evaluate';
-const jobNames = ['dailyHorseAging', 'dailyTraitEvaluation'];
+const jobNames = ['dailyHorseAging', 'nightlyTraitReveal', 'dailyTraitEvaluation'];
 const cleanup = createCleanupTracker();
+const suiteLock = gameWideSuiteLock();
 const { makeUser, createdUserIds } = createUserFactory('jobtrig');
 const horses = [];
 let holdBefore;
@@ -56,6 +63,8 @@ const runsOf = jobName =>
 const hold = () =>
   prisma.gameControl.create({ data: { id: 1, jobsHeld: true, heldAt: new Date(), heldById: owner.id } });
 
+beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
+
 beforeAll(async () => {
   holdBefore = await snapshotHold();
   startedAt = new Date();
@@ -65,6 +74,8 @@ beforeAll(async () => {
     () => prisma.cronRunLog.deleteMany({ where: { jobName: { in: jobNames }, startedAt: { gte: startedAt } } }),
     'trigger runs',
   );
+  cleanup.add(() => prisma.traitHistoryLog.deleteMany({ where: { horseId: { in: horses } } }), 'trait history');
+  cleanup.add(() => prisma.foalDevelopment.deleteMany({ where: { foalId: { in: horses } } }), 'foal development');
   cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horses } } }), 'horses');
   cleanup.add(() => prisma.staffActionLog.deleteMany({ where: { actorId: scope() } }), 'action log');
   cleanup.add(() => prisma.staffCheckinCode.deleteMany({ where: { userId: scope() } }), 'checkin codes');
@@ -79,6 +90,7 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(() => cleanup.run(), 60_000);
+afterAll(() => suiteLock.release());
 
 beforeEach(() => startEmailCapture());
 
@@ -139,14 +151,58 @@ describe('Trait evaluation trigger', () => {
 
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('jobsHeld');
-    expect(await runsOf('dailyTraitEvaluation')).toEqual([{ status: 'skipped-held' }]);
+    expect(await runsOf('nightlyTraitReveal')).toEqual([{ status: 'skipped-held' }]);
   }, 60_000);
 
-  it('runs when the jobs are not held and writes its run to the log', async () => {
-    const res = await post(evaluateRoute, owner, {}, device);
+  it('uses the nightly reveal advisory lock and records a refused run', async () => {
+    const before = (await runsOf('nightlyTraitReveal')).length;
+    const key = jobNameToLockKey('nightlyTraitReveal');
+    const res = await prisma.$transaction(
+      async tx => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${key}::bigint)`;
+        return post(evaluateRoute, owner, {}, device);
+      },
+      { timeout: 30_000, maxWait: 10_000 },
+    );
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('jobsHeld');
+    expect((await runsOf('nightlyTraitReveal')).slice(before)).toEqual([{ status: 'skipped-locked' }]);
+  }, 60_000);
 
+  it('records each run and evaluates a completed Eastern day once without advancing the legacy day', async () => {
+    const player = await makeUser('user');
+    const horse = await prisma.horse.create({
+      data: await testHorseData(prisma, {
+        name: `TestFixture-jobtrig-foal-${uid()}`,
+        sex: 'Filly',
+        userId: player.id,
+        age: 0,
+        dateOfBirth: gameCalendarDate(new Date(), -1),
+      }),
+    });
+    horses.push(horse.id);
+    await prisma.foalDevelopment.create({ data: { foalId: horse.id, currentDay: 0 } });
+
+    const before = (await runsOf('nightlyTraitReveal')).length;
+    const res = await post(evaluateRoute, owner, {}, device);
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
-    expect(await runsOf('dailyTraitEvaluation')).toEqual([{ status: 'skipped-held' }, { status: 'success' }]);
+    expect(res.body.data).toMatchObject({ skipped: null, errors: 0 });
+    const readState = () =>
+      prisma.horse.findUnique({
+        where: { id: horse.id },
+        select: { epigeneticModifiers: true, foalDevelopment: { select: { currentDay: true } } },
+      });
+    const evaluated = await readState();
+    expect(evaluated).toMatchObject({
+      epigeneticModifiers: { revealEvaluatedThroughDay: 1 },
+      foalDevelopment: { currentDay: 0 },
+    });
+
+    const repeated = await post(evaluateRoute, owner, {}, device);
+    expect(repeated.status).toBe(200);
+    expect(await readState()).toEqual(evaluated);
+    expect((await runsOf('nightlyTraitReveal')).slice(before)).toEqual([{ status: 'success' }, { status: 'success' }]);
+    expect(await runsOf('dailyTraitEvaluation')).toEqual([]);
   }, 120_000);
 });

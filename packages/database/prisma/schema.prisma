@@ -244,6 +244,8 @@ model Horse {
   // RiderAssignment row is the only record of who rides a horse.
   disciplineScores        Json?
   epigeneticModifiers     Json?                 @default("{\"hidden\": [], \"negative\": [], \"positive\": []}")
+  /// Completion receipt for the canonical nightly trait window; q391 time-back may clear it without reopening rolls.
+  traitRevealCompletedAt  DateTime?
   /// Conformation scoring (1-100 scale per body region)
   conformationScores      Json?                 @default("{\"head\": 20, \"neck\": 20, \"shoulders\": 20, \"back\": 20, \"legs\": 20, \"hooves\": 20, \"topline\": 20, \"hindquarters\": 20, \"overallConformation\": 20}")
   /// Gait quality scores (permanent, generated at birth; Equoria-576c0.5: NOT NULL)

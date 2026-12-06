@@ -9,11 +9,6 @@
  *
  *   - (flagEvaluationEngine.getEligibleHorses had a guard case here; the
  *     engine was deleted with no caller left, Equoria-1vep2.)
- *   - horseAgingSystem.processFoalMilestoneEvaluations aged a foal as
- *     floor((Date.now() - dob) / day), one day too old in that window, so
- *     milestone windows opened a day early and closed a day early. Since
- *     owner ruling q352 (2026-11-03, Equoria-gveno) a window is scored the
- *     night after it ends, so a day-ahead read would score it a day early.
  *   - horseAgingSystem.calculateAgeFromBirth (behind updateHorseAge, which
  *     writes Horse.age in game-years) was the same millisecond delta, so a
  *     6-game-day-old foal was written 1 game-year old in the evening.
@@ -30,7 +25,7 @@ import { describe, it, expect, jest, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 
 import prisma from '../../packages/database/prismaClient.mjs';
-import { processFoalMilestoneEvaluations, updateHorseAge } from '../utils/horseAgingSystem.mjs';
+import { updateHorseAge } from '../utils/horseAgingSystem.mjs';
 import { gameCalendarDate } from '../utils/gameTime.mjs';
 import { cleanupTestHorses, testHorseData } from './helpers/createTestHorse.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
@@ -103,10 +98,6 @@ beforeAll(async () => {
 
 afterAll(async () => {
   const cleanup = createCleanupTracker();
-  cleanup.add(
-    () => prisma.milestoneTraitLog.deleteMany({ where: { horseId: { in: createdHorseIds } } }),
-    'milestoneTraitLog',
-  );
   cleanup.add(() => cleanupTestHorses(prisma, createdHorseIds), 'horses');
   if (owner) {
     cleanup.add(() => prisma.user.deleteMany({ where: { id: owner.id } }), 'user');
@@ -115,25 +106,6 @@ afterAll(async () => {
 }, 120000);
 
 describe.each(EVENINGS)('Eastern day counts for foals (%s) — Equoria-kha18', (_label, now) => {
-  it('the milestone pass reads a foal born yesterday (Eastern) as day 1: no window has ended yet', async () => {
-    const foal = await makeHorse(gameCalendarDate(now, -1));
-
-    const result = await at(now, () => processFoalMilestoneEvaluations({ dryRun: true, specificHorseId: foal.id }));
-
-    // Day 1 is still inside imprinting (0-1); read as day 2 it would score imprinting.
-    expect(result).toMatchObject({ totalProcessed: 1, milestonesEvaluated: 0, errors: 0 });
-  });
-
-  it('the milestone pass reads a foal born 21 game days ago as day 21: trust window still open', async () => {
-    const foal = await makeHorse(gameCalendarDate(now, -21));
-
-    const result = await at(now, () => processFoalMilestoneEvaluations({ dryRun: true, specificHorseId: foal.id }));
-
-    // Day 21 is the last day of trust/handling (15-21): imprinting, socialization
-    // and curiosity/play have ended; read as day 22 trust/handling would be a fourth.
-    expect(result).toMatchObject({ totalProcessed: 1, milestonesEvaluated: 3, errors: 0 });
-  });
-
   it('the aging pass keeps a foal born 6 game days ago at 0 game-years and ages one born 7 days ago to 1', async () => {
     const six = await makeHorse(gameCalendarDate(now, -6));
     const seven = await makeHorse(gameCalendarDate(now, -7));

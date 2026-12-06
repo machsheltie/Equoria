@@ -25,7 +25,8 @@ import { describe, it, expect, jest, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 
 import prisma from '../../packages/database/prismaClient.mjs';
-import cronJobService from '../services/cronJobs.mjs';
+import { evaluateHorseTraitReveal } from '../modules/traits/services/traitRevealEngine.mjs';
+import { traitRevealSettings } from '../modules/traits/config/traitRevealSettings.mjs';
 import { gameCalendarDate } from '../utils/gameTime.mjs';
 import { birthDateForAge, getHorseAgeDays, getHorseAgeYears } from '../utils/horseAge.mjs';
 import { fixtureColor } from '../tests/helpers/fixtureColor.mjs';
@@ -155,24 +156,27 @@ describe.each(EVENINGS)('the Eastern evening window (%s) — Equoria-4urzd', (_l
     });
   });
 
-  it('the nightly pass advances a foal born yesterday (Eastern) to day 1 and leaves a foal born today at day 0', async () => {
+  it('the nightly pass evaluates yesterday’s completed Eastern day and leaves today’s foal unevaluated', async () => {
     const yesterday = await makeHorse({ dateOfBirth: gameCalendarDate(now, -1) });
     const today = await makeHorse({ dateOfBirth: gameCalendarDate(now) });
     await prisma.foalDevelopment.create({ data: { foalId: yesterday.id, currentDay: 0 } });
     await prisma.foalDevelopment.create({ data: { foalId: today.id, currentDay: 0 } });
 
-    const [foalYesterday, foalToday] = [await loadHorse(yesterday.id), await loadHorse(today.id)];
-    const [resultToday, resultYesterday] = await at(now, async () => [
-      await cronJobService.evaluateFoalTraits(foalToday),
-      await cronJobService.evaluateFoalTraits(foalYesterday),
-    ]);
+    const resultToday = await evaluateHorseTraitReveal(today.id, {
+      settings: traitRevealSettings,
+      rng: Math.random,
+      now,
+    });
+    const resultYesterday = await evaluateHorseTraitReveal(yesterday.id, {
+      settings: traitRevealSettings,
+      rng: Math.random,
+      now,
+    });
 
-    expect(resultToday).toMatchObject({ traitsRevealed: 0, reason: 'dayNotElapsed' });
-    // Day 0 elapsed: the pass evaluated it (reveals are random, so not pinned) and advanced.
-    expect(resultYesterday.reason).not.toBe('dayNotElapsed');
-    expect(resultYesterday).toMatchObject({ currentDay: 1 });
+    expect(resultToday.daysEvaluated).toBe(0);
+    expect(resultYesterday.daysEvaluated).toBe(1);
     expect((await loadHorse(today.id)).foalDevelopment.currentDay).toBe(0);
-    expect((await loadHorse(yesterday.id)).foalDevelopment.currentDay).toBe(1);
+    expect((await loadHorse(yesterday.id)).foalDevelopment.currentDay).toBe(0);
   });
   // (The groom-availability case tested utils/dailyCareAutomation.mjs, deleted
   // 2026-10-21: grooms never act automatically; the player activates them.)

@@ -25,7 +25,7 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import cronJobRegistry from '../../../services/jobs/index.mjs';
 import cronJobService from '../../../services/cronJobs.mjs';
 import * as traitsApi from '../index.mjs';
-import { evaluateEnhancedMilestone } from '../../../utils/enhancedMilestoneEvaluationSystem.mjs';
+import { detectAndRecordFoalMilestonesCore } from '../../horses/index.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 
 const RUN = randomBytes(5).toString('hex');
@@ -50,7 +50,7 @@ beforeAll(async () => {
 afterAll(async () => {
   const cleanup = createCleanupTracker();
   const ids = [...horseIds];
-  cleanup.add(() => prisma.milestoneTraitLog.deleteMany({ where: { horseId: { in: ids } } }), 'milestoneTraitLogs');
+  cleanup.add(() => prisma.foalDevelopment.deleteMany({ where: { foalId: { in: ids } } }), 'foal development');
   cleanup.add(() => prisma.traitHistoryLog.deleteMany({ where: { horseId: { in: ids } } }), 'traitHistoryLog');
   cleanup.add(() => cleanupTestHorses(prisma, horseIds), 'horses');
   cleanup.add(() => prisma.user.deleteMany({ where: { id: user?.id ?? 'none' } }), 'user');
@@ -70,7 +70,7 @@ describe('temporary flags are gone (Equoria-kqdde)', () => {
 });
 
 describe('foal milestones claim no traits (Equoria-kqdde)', () => {
-  it('a milestone evaluation runs no invented ultra-rare trigger and leaves the traits as they were', async () => {
+  it('recording F6 bond badges leaves hidden traits untouched and creates no legacy milestone row', async () => {
     const modifiers = { positive: [], negative: [], hidden: ['brave'] };
     const foal = await createTestHorse(
       prisma,
@@ -86,9 +86,10 @@ describe('foal milestones claim no traits (Equoria-kqdde)', () => {
       horseIds,
     );
 
-    const result = await evaluateEnhancedMilestone(foal.id, 'socialization');
+    const result = await prisma.$transaction(tx => detectAndRecordFoalMilestonesCore(tx, foal.id));
 
-    expect(result.success).toBe(true);
+    expect(result.newMilestones).toEqual(['bond-25', 'bond-50']);
+    expect(await prisma.milestoneTraitLog.count({ where: { horseId: foal.id } })).toBe(0);
     expect(result).not.toHaveProperty('ultraRareEvaluation');
     const after = await prisma.horse.findUnique({ where: { id: foal.id } });
     expect(after.epigeneticModifiers).toEqual(modifiers);
@@ -100,5 +101,12 @@ describe('retired trait discovery modules', () => {
   it('keeps the legacy conditions helper and middleware out of the runtime', () => {
     expect(moduleGone('../../../utils/traitDiscovery.mjs')).toBe(true);
     expect(moduleGone('../../../middleware/traitDiscoveryMiddleware.mjs')).toBe(true);
+  });
+
+  it('keeps retired trait evaluators out of the runtime', () => {
+    expect(moduleGone('../../../utils/enhancedMilestoneEvaluationSystem.mjs')).toBe(true);
+    expect(moduleGone('../../../services/jobs/impl/foalTraitEvaluation.mjs')).toBe(true);
+    expect(cronJobService.evaluateFoalTraits).toBeUndefined();
+    expect(cronJobService.processFoalMilestones).toBeUndefined();
   });
 });
