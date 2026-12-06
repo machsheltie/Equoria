@@ -66,6 +66,10 @@ describe('OnboardingGuard (Equoria-bvddn.38)', () => {
     const Onboarding = makePage('onboarding-page', seen);
     const Verify = makePage('verify-page', seen);
     const Reset = makePage('reset-page', seen);
+    const Legal = makePage('legal-page', seen);
+    const Terms = makePage('terms-page', seen);
+    const Privacy = makePage('privacy-page', seen);
+    const Support = makePage('support-page', seen);
     return render(
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
@@ -76,6 +80,10 @@ describe('OnboardingGuard (Equoria-bvddn.38)', () => {
                 <Route path="/onboarding" element={<Onboarding />} />
                 <Route path="/verify-email" element={<Verify />} />
                 <Route path="/reset-password" element={<Reset />} />
+                <Route path="/legal" element={<Legal />} />
+                <Route path="/terms" element={<Terms />} />
+                <Route path="/privacy" element={<Privacy />} />
+                <Route path="/support" element={<Support />} />
               </Routes>
             </OnboardingGuard>
           </MemoryRouter>
@@ -125,4 +133,21 @@ describe('OnboardingGuard (Equoria-bvddn.38)', () => {
     await waitFor(() => expect(seen).toContain('stable-page'));
     expect(screen.queryByTestId('onboarding-page')).not.toBeInTheDocument();
   });
+
+  it.each([
+    ['/legal', 'legal-page'],
+    ['/terms', 'terms-page'],
+    ['/privacy', 'privacy-page'],
+    ['/support', 'support-page'],
+  ] as const)(
+    'leaves a step-0 player on %s without redirecting to /onboarding (Equoria-gg8nb)',
+    async (path, testId) => {
+      stubProfile({ completedOnboarding: false, onboardingStep: 0 });
+      renderAt(path);
+
+      await waitFor(() => expect(seen).toContain(testId));
+      expect(screen.getByTestId(testId)).toBeInTheDocument();
+      expect(screen.queryByTestId('onboarding-page')).not.toBeInTheDocument();
+    }
+  );
 });

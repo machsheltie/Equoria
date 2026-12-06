@@ -12,6 +12,7 @@ import React, { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Sparkles } from 'lucide-react';
 import { usePageBackground, PageBackground } from '@/components/layout/PageBackground';
+import { LegalFooterLinks } from '@/components/layout/LegalFooterLinks';
 
 // =============================================================================
 // Types
@@ -79,6 +80,7 @@ export const AuthHeader: React.FC = () => (
  */
 export const AuthFooter: React.FC = () => (
   <footer className="p-4 text-center border-t" style={{ borderColor: 'var(--border-muted)' }}>
+    <LegalFooterLinks className="mb-1" />
     <p className="text-xs text-[var(--text-muted)]">
       &copy; {new Date().getFullYear()} Equoria. All rights reserved.
     </p>

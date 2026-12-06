@@ -26,6 +26,11 @@ const openPaths = new Set([
   '/forgot-password',
   '/reset-password',
   '/confirm-email-change',
+  // Public platform policy & support pages (Equoria-gg8nb / BF-10)
+  '/legal',
+  '/terms',
+  '/privacy',
+  '/support',
 ]);
 
 const EmailVerificationGuard: React.FC<{ children?: ReactNode }> = ({ children }) => {

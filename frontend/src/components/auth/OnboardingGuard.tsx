@@ -21,8 +21,8 @@ import React, { type ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { useAuth } from '@/contexts/AuthContext';
 
-/** Never redirected away from: the wizard itself (Equoria-bvddn.38). */
-const exemptPaths = new Set(['/onboarding']);
+/** Never redirected away from: the wizard itself (Equoria-bvddn.38) and public policy/support pages (Equoria-gg8nb). */
+const exemptPaths = new Set(['/onboarding', '/legal', '/terms', '/privacy', '/support']);
 
 /**
  * Emailed-link routes are exempt only when they carry a token, so the link is

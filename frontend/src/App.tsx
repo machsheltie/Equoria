@@ -43,6 +43,11 @@ const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
 // confirmation link. Public for the same reason /verify-email is — the link is
 // opened from the mailbox of the NEW address, routinely in another browser.
 const ConfirmEmailChangePage = lazy(() => import('./pages/ConfirmEmailChangePage'));
+// Public platform information pages (Equoria-gg8nb / BF-10)
+const LegalPage = lazy(() => import('./pages/LegalPage'));
+const TermsOfServicePage = lazy(() => import('./pages/TermsOfServicePage'));
+const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
+const SupportPage = lazy(() => import('./pages/SupportPage'));
 const HorseDetailPage = lazy(() => import('./pages/HorseDetailPage'));
 const HorseEquipPage = lazy(() => import('./pages/horses/HorseEquipPage'));
 // Allocate Stats is its own page (owner ruling q223, 2026-10-28; Equoria-a0fim).
@@ -115,6 +120,11 @@ const App = () => (
                       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                       <Route path="/reset-password" element={<ResetPasswordPage />} />
                       <Route path="/confirm-email-change" element={<ConfirmEmailChangePage />} />
+                      {/* Public platform policy & support routes (Equoria-gg8nb / BF-10) */}
+                      <Route path="/legal" element={<LegalPage />} />
+                      <Route path="/terms" element={<TermsOfServicePage />} />
+                      <Route path="/privacy" element={<PrivacyPolicyPage />} />
+                      <Route path="/support" element={<SupportPage />} />
 
                       {/* The Steward's Office (STAFF-CR-17): StewardGate decides before
                       any login redirect or nav shell, so for anyone who is not

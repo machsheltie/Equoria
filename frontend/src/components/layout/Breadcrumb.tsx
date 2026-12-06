@@ -58,6 +58,10 @@ const routeLabels: Record<string, string> = {
   'reset-password': 'Reset Password',
   'verify-email': 'Verify Email',
   steward: "The Steward's Office",
+  legal: 'Legal',
+  terms: 'Terms of Service',
+  privacy: 'Privacy Policy',
+  support: 'Support',
 };
 
 interface Crumb {

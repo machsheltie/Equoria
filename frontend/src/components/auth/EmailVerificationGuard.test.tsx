@@ -77,6 +77,10 @@ describe('EmailVerificationGuard (Equoria-voasj)', () => {
     const Onboarding = makePage('onboarding-page', seen);
     const Verify = makePage('verify-page', seen);
     const Login = makePage('login-page', seen);
+    const Legal = makePage('legal-page', seen);
+    const Terms = makePage('terms-page', seen);
+    const Privacy = makePage('privacy-page', seen);
+    const Support = makePage('support-page', seen);
     return render(
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
@@ -88,6 +92,10 @@ describe('EmailVerificationGuard (Equoria-voasj)', () => {
                   <Route path="/onboarding" element={<Onboarding />} />
                   <Route path="/verify-email" element={<Verify />} />
                   <Route path="/login" element={<Login />} />
+                  <Route path="/legal" element={<Legal />} />
+                  <Route path="/terms" element={<Terms />} />
+                  <Route path="/privacy" element={<Privacy />} />
+                  <Route path="/support" element={<Support />} />
                 </Routes>
               </OnboardingGuard>
             </EmailVerificationGuard>
@@ -143,4 +151,22 @@ describe('EmailVerificationGuard (Equoria-voasj)', () => {
 
     expect(await screen.findByTestId('onboarding-page')).toBeInTheDocument();
   });
+
+  it.each([
+    ['/legal', 'legal-page'],
+    ['/terms', 'terms-page'],
+    ['/privacy', 'privacy-page'],
+    ['/support', 'support-page'],
+  ] as const)(
+    'never redirects an unconfirmed player away from %s (Equoria-gg8nb)',
+    async (path, testId) => {
+      stubProfile({ emailVerified: false, completedOnboarding: false, onboardingStep: 0 });
+      renderAt(path);
+
+      await waitFor(() => expect(seen).toContain(testId));
+      expect(screen.getByTestId(testId)).toBeInTheDocument();
+      expect(screen.queryByTestId('verify-page')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('onboarding-page')).not.toBeInTheDocument();
+    }
+  );
 });

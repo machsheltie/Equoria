@@ -19,6 +19,7 @@ import { usePageBackground } from './PageBackground';
 import { BottomNav } from './BottomNav';
 import { RealmSubmenu } from './RealmSubmenu';
 import { NavPanel } from './NavPanel';
+import { LegalFooterLinks } from './LegalFooterLinks';
 import type { NavRealmId } from './navItems';
 import {
   ContextualBottomActionsProvider,
@@ -172,6 +173,7 @@ const DashboardLayout: React.FC = () => {
               <p className="text-2xs text-[var(--text-secondary)] mt-1 tracking-wide">
                 A world of horses, stars, and legacy
               </p>
+              <LegalFooterLinks className="mt-3" />
             </div>
           </footer>
         </div>

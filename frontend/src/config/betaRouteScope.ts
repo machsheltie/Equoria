@@ -78,6 +78,11 @@ export const betaScope: Record<string, BetaScope> = {
   '/community': 'beta-live',
   // Equoria-kd2dd: the in-game new player guide.
   '/guide': 'beta-live',
+  // Equoria-gg8nb (BF-10): public Legal, Terms, Privacy & Support routes.
+  '/legal': 'beta-live',
+  '/terms': 'beta-live',
+  '/privacy': 'beta-live',
+  '/support': 'beta-live',
 };
 
 /**

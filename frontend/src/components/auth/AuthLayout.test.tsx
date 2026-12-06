@@ -103,6 +103,24 @@ describe('AuthFooter', () => {
     render(<AuthFooter />);
     expect(screen.getByText(/equoria\. all rights reserved/i)).toBeInTheDocument();
   });
+
+  it('renders Legal, Terms of Service, Privacy Policy, and Support links (Equoria-gg8nb)', () => {
+    render(
+      <MemoryRouter>
+        <AuthFooter />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole('link', { name: 'Legal' })).toHaveAttribute('href', '/legal');
+    expect(screen.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute(
+      'href',
+      '/terms'
+    );
+    expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute(
+      'href',
+      '/privacy'
+    );
+    expect(screen.getByRole('link', { name: 'Support' })).toHaveAttribute('href', '/support');
+  });
 });
 
 describe('AuthCardHeader', () => {
