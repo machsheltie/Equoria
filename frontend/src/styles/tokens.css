@@ -432,13 +432,38 @@
   /* Component-specific layout sizes */
   --sidebar-width: 280px;
   --topbar-height: 60px;
-  --bottom-nav-height: 56px;
+  /* Persistent 5-realm Moonlit Stable Hardware bottom ribbon (Equoria-rouwz / codex2.png). */
+  --bottom-nav-height: 76px;
   --horse-card-width: 200px;
   --horse-card-height: 160px;
   --horse-portrait-hero: 800px;
   --touch-target-min: 44px; /* WCAG 2.1 AA minimum touch target */
 
-  /* ── Viewport-bottom stack (Equoria-o5hub.5 / D-24) ──────────────────────
+  /* ── Moonlit Stable Hardware Shell tokens (Equoria-rouwz / codex2.png) ─── */
+  --shell-slate-bg: linear-gradient(180deg, rgba(16, 26, 48, 0.96) 0%, rgba(9, 16, 32, 0.98) 100%);
+  --shell-slate-deep: rgba(7, 13, 27, 0.96);
+  --shell-slate-panel: linear-gradient(
+    180deg,
+    rgba(13, 23, 44, 0.97) 0%,
+    rgba(8, 15, 30, 0.99) 100%
+  );
+  --shell-gilt-border: rgba(200, 168, 78, 0.48);
+  --shell-gilt-border-strong: rgba(232, 212, 139, 0.78);
+  --shell-gilt-bevel: inset 0 1px 0 rgba(245, 230, 163, 0.22), inset 0 -1px 0 rgba(7, 11, 22, 0.85);
+  --shell-celestial-halo: 0 0 16px rgba(96, 165, 250, 0.55), 0 0 28px rgba(59, 130, 246, 0.3);
+  --shell-medallion-bg: radial-gradient(
+    circle at 35% 30%,
+    rgba(30, 46, 82, 0.95) 0%,
+    rgba(10, 18, 36, 0.98) 72%
+  );
+  --shell-medallion-selected-bg: radial-gradient(
+    circle at 50% 40%,
+    rgba(37, 99, 235, 0.52) 0%,
+    rgba(15, 35, 74, 0.96) 72%
+  );
+  --shell-rivet-bg: radial-gradient(circle at 30% 30%, var(--gold-bright) 0%, var(--gold-dim) 80%);
+
+  /* ── Viewport-bottom stack (Equoria-o5hub.5 / D-24; updated Equoria-rouwz) ─
      iOS home-indicator inset; 0px on every other platform. Applied as
      padding-bottom on BottomNav and as an offset for the contextual-actions
      slot so fixed bottom chrome never sits under the home indicator. */
@@ -451,14 +476,14 @@
   --contextual-actions-height: 60px;
 
   /* Combined content-bottom reservation used by DashboardLayout while a
-     contextual action bar is registered:
-       mobile  (<768px, BottomNav visible) = nav + actions + 1rem gap + safe area
-       desktop (≥768px, no BottomNav)      = actions + 1rem gap + safe area */
+     contextual action bar is registered. BottomNav is now persistent on both
+     mobile and desktop (Equoria-rouwz / codex2.png), so both breakpoints
+     reserve nav + actions + 1rem gap + safe area. */
   --content-bottom-reserve: calc(
     var(--bottom-nav-height) + var(--contextual-actions-height) + 1rem + var(--safe-area-bottom)
   );
   --content-bottom-reserve-desktop: calc(
-    var(--contextual-actions-height) + 1rem + var(--safe-area-bottom)
+    var(--bottom-nav-height) + var(--contextual-actions-height) + 1rem + var(--safe-area-bottom)
   );
 }
 

@@ -28,45 +28,20 @@ test.describe('Celestial Night Navigation — Authenticated', () => {
     // Wait for page to load
     await expect(page.locator('h1')).toBeVisible({ timeout: 15000 });
 
-    // Equoria-d7k6: viewport-aware nav open. Desktop returns the always-
-    // visible SidebarNav directly; mobile clicks the hamburger to open the
-    // NavPanel overlay. Either way the returned Locator scopes the link
-    // queries below. (Link list itself is tracked by Equoria-d5q1 — 'Stable'
-    // vs 'My Stable' and Training-not-in-nav drift remain that issue's scope.)
+    // Equoria-rouwz (codex2.png / BF-02-FINAL): persistent 5-realm bottom ribbon
+    // on desktop; mobile hamburger opens the full NavPanel.
     const navContainer = await openNavPanel(page);
 
-    // NavPanel opens — check for core section links present in the actual
-    // sidebar (frontend/src/components/layout/navItems.ts NAV_SECTIONS).
-    // D-27 (Equoria-o5hub.20 / DECISIONS.md §10): /stable nav label renamed
-    // 'My Stable' → 'Stable'. 'Training' remains excluded (not a top-level
-    // nav item — Training Grounds is reached via /world per Epic 13).
-    // exact: true forces accessible-name equality.
-    // Owner ruling q89 (Equoria-q4uem.9): no Breeding link; the hall is gone.
-    // Owner ruling q249 (Equoria-m5ml8): five realms; Compete has no page, so
-    // its shows are links beneath it. Old contract: a Competitions link.
-    const expectedNavLinks = ['Home', 'World', 'Community', 'Marketplace'];
-
-    for (const linkName of expectedNavLinks) {
-      const link = navContainer.getByRole('link', { name: linkName, exact: true }).first();
-      await expect(link).toBeVisible({ timeout: 10000 });
+    const homeMenu = await openHomeRooms(navContainer);
+    for (const room of ['Home', 'Stable', 'Staff', 'Inventory', 'Bank', 'Settings', 'Profile']) {
+      await expect(homeMenu.getByRole('link', { name: room, exact: true }).first()).toBeVisible({
+        timeout: 10000,
+      });
     }
 
-    // Owner ruling 2026-10-26 (q96, Equoria-3qjwz). Old contract: Stable (and
-    // Inventory, Bank, Riders) were top-level sidebar links. Now Stable, Staff,
-    // Inventory and Bank hang beneath Home on a thread the player lets down,
-    // and the top-level Riders link is gone.
-    // q249 adds Settings and Profile under Home.
-    await openHomeRooms(navContainer);
-    for (const room of ['Stable', 'Staff', 'Inventory', 'Bank', 'Settings', 'Profile']) {
-      await expect(navContainer.getByRole('link', { name: room, exact: true }).first()).toBeVisible(
-        {
-          timeout: 10000,
-        }
-      );
-    }
-    // q249: Riders is listed again, under Marketplace (all for hire).
-    await openRealm(navContainer, 'marketplace');
-    await expect(navContainer.getByRole('link', { name: 'Riders', exact: true })).toBeVisible();
+    // q249: Riders is listed under Marketplace (all for hire).
+    const marketMenu = await openRealm(navContainer, 'marketplace');
+    await expect(marketMenu.getByRole('link', { name: 'Riders', exact: true })).toBeVisible();
   });
 
   test('World Hub loads with location cards', async ({ page }) => {

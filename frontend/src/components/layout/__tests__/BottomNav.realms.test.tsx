@@ -1,34 +1,38 @@
 /**
- * The phone bottom bar is the five realms (owner ruling 2026-10-28, q267).
+ * Persistent 5-Realm Bottom Ribbon & Attached Realm Submenu (Equoria-rouwz / codex2.png, BF-02).
  *
- * Home, World, Community, Marketplace and Compete, matching the menu. Each opens
- * its realm's list the way the phone menu shows it, and the realm the player is
- * in stays marked. Old contract: Home, Horses, Compete, Market links and a More
- * button. Real BottomNav and NavPanel wired as DashboardLayout wires them.
+ * Home, World, Community, Marketplace and Compete stay anchored across BOTH
+ * desktop and mobile viewports. Clicking any realm medallion opens its directly
+ * attached submenu above the ribbon (including the painted WORLD location gallery).
+ * Real BottomNav and RealmSubmenu wired identically to DashboardLayout.
  */
 
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { BottomNav } from '../BottomNav';
-import { NavPanel } from '../NavPanel';
+import { RealmSubmenu } from '../RealmSubmenu';
 import { navRealms, type NavRealmId } from '../navItems';
 
-function PhoneShell({ path = '/' }: { path?: string }) {
+function RibbonShell({ path = '/' }: { path?: string }) {
   const [realm, setRealm] = useState<NavRealmId | null>(null);
   return (
     <MemoryRouter initialEntries={[path]}>
       <BottomNav openRealm={realm} onRealmClick={setRealm} />
-      <NavPanel isOpen={realm !== null} realm={realm} onClose={() => setRealm(null)} />
+      <RealmSubmenu realm={realm} onClose={() => setRealm(null)} />
     </MemoryRouter>
   );
 }
 
-describe('BottomNav — the five realms (q267)', () => {
-  it('shows Home, World, Community, Marketplace and Compete, in that order', () => {
-    render(<PhoneShell />);
+describe('BottomNav & RealmSubmenu — persistent 5-realm shell (Equoria-rouwz / codex2.png)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('shows Home, World, Community, Marketplace and Compete in order', () => {
+    render(<RibbonShell />);
     const bar = screen.getByTestId('bottom-nav');
     expect(
       within(bar)
@@ -38,30 +42,57 @@ describe('BottomNav — the five realms (q267)', () => {
     expect(within(bar).queryByRole('link')).not.toBeInTheDocument();
   });
 
-  it('each realm opens its own list, as the phone menu shows it', async () => {
+  it('uses compact "Market" label on narrow mobile viewports while preserving aria-label (codex2.png §9)', () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
+      matches: query === '(max-width: 639px)',
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }));
+
+    render(<RibbonShell />);
+    const marketBtn = screen.getByTestId('bottom-nav-marketplace');
+    expect(marketBtn).toHaveTextContent('Market');
+    expect(marketBtn).toHaveAttribute('aria-label', 'Marketplace');
+  });
+
+  it('each realm opens its attached submenu above the ribbon and restores focus on Escape', async () => {
     const user = userEvent.setup();
-    render(<PhoneShell />);
+    render(<RibbonShell />);
     for (const realm of navRealms) {
       const button = screen.getByTestId(`bottom-nav-${realm.id}`);
       expect(button).toHaveAttribute('aria-expanded', 'false');
       await user.click(button);
       expect(button).toHaveAttribute('aria-expanded', 'true');
       const dialog = screen.getByRole('dialog', { name: realm.name });
+      expect(dialog).toHaveAttribute('data-testid', `realm-submenu-${realm.id}`);
       const names = within(dialog)
         .getAllByRole('link')
         .map((link) => link.textContent);
+      const expectedOverview = realm.id === 'world' ? 'Equoria Town' : realm.name;
       expect(names).toEqual([
-        ...(realm.href ? [realm.name] : []),
+        ...(realm.href ? [expectedOverview] : []),
         ...realm.items.map((item) => item.name),
       ]);
+      if (realm.id === 'world') {
+        expect(within(dialog).getByTestId('world-submenu-gallery')).toBeInTheDocument();
+        expect(within(dialog).getByTestId('world-submenu-card-equoria-town')).toHaveAttribute(
+          'href',
+          '/world'
+        );
+      }
       await user.keyboard('{Escape}');
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(document.activeElement).toBe(button);
     }
   });
 
-  it('marks the realm the player is in', () => {
-    render(<PhoneShell path="/riders" />);
+  it('marks the realm the player is in with aria-current and active dot', () => {
+    render(<RibbonShell path="/riders" />);
     expect(screen.getByTestId('bottom-nav-marketplace')).toHaveAttribute(
       'aria-current',
       'location'
@@ -70,8 +101,8 @@ describe('BottomNav — the five realms (q267)', () => {
     expect(screen.getByTestId('bottom-nav-home')).not.toHaveAttribute('aria-current');
   });
 
-  it('every realm button carries the 44px touch area', () => {
-    render(<PhoneShell />);
+  it('every realm medallion carries the 44px touch area', () => {
+    render(<RibbonShell />);
     for (const realm of navRealms) {
       expect(screen.getByTestId(`bottom-nav-${realm.id}`)).toHaveClass('nav-touch-target');
     }

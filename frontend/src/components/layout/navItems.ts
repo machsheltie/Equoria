@@ -8,8 +8,9 @@
  * only once its page exists; the ruling's Breeding Specialist, Equestrian Tailor,
  * Seasonal Events and Parades have no page yet and are left out until they do.
  *
- * Shared by SidebarNav (desktop), NavPanel (phone menu) and BottomNav (the phone
- * bottom bar, the same five realms: owner ruling q267).
+ * Shared by BottomNav (persistent 5-realm bottom ribbon across desktop and
+ * mobile, Equoria-rouwz / codex2.png), RealmSubmenu (attached submenu tray
+ * including the painted WORLD location gallery), and NavPanel (mobile full menu).
  */
 
 import {
@@ -54,6 +55,10 @@ export interface NavItem {
   Icon: LucideIcon;
   /** Mobile-first abbreviation used on bottom-tab labels */
   shortName?: string;
+  /** Optional scene artwork used in the attached WORLD submenu gallery (codex2.png). */
+  artwork?: string;
+  /** Optional fallback painted gradient when a location has no dedicated artwork yet. */
+  artworkGradient?: string;
 }
 
 export type NavRealmId = 'home' | 'world' | 'community' | 'marketplace' | 'compete';
@@ -61,9 +66,13 @@ export type NavRealmId = 'home' | 'world' | 'community' | 'marketplace' | 'compe
 export interface NavRealm {
   id: NavRealmId;
   name: string;
+  /** Compact mobile label on narrow phone screens (e.g., "Market" per codex2.png §9). */
+  shortName?: string;
   Icon: LucideIcon;
   /** The realm's own page, when it has one. Compete has none: it only opens its menu. */
   href?: string;
+  /** Optional scene artwork for the realm's own entry card in the attached WORLD gallery. */
+  overviewArtwork?: string;
   items: NavItem[];
 }
 
@@ -89,14 +98,51 @@ export const navRealms: NavRealm[] = [
     name: 'World',
     href: '/world',
     Icon: Globe,
+    overviewArtwork: '/images/equoriavisitorscenter.webp',
     items: [
-      { name: 'Vet Clinic', href: '/vet', Icon: Stethoscope },
-      { name: 'Farrier', href: '/farrier', Icon: Hammer },
-      { name: 'Tack Shop', href: '/tack-shop', Icon: Store },
-      { name: 'Feed Shop', href: '/feed-shop', Icon: Wheat },
-      { name: 'Training Center', href: '/training', Icon: Dumbbell },
-      { name: 'Premium Shop', href: '/premium-shop', Icon: Gem },
-      { name: 'Leathersmith', href: '/crafting', Icon: Scissors },
+      {
+        name: 'Vet Clinic',
+        href: '/vet',
+        Icon: Stethoscope,
+        artwork: '/images/veterinarian.webp',
+      },
+      {
+        name: 'Farrier',
+        href: '/farrier',
+        Icon: Hammer,
+        artwork: '/images/farriershop.webp',
+      },
+      {
+        name: 'Tack Shop',
+        href: '/tack-shop',
+        Icon: Store,
+        artwork: '/images/tackstoreclerk.webp',
+      },
+      {
+        name: 'Feed Shop',
+        href: '/feed-shop',
+        Icon: Wheat,
+        artwork: '/images/feedstore.webp',
+      },
+      {
+        name: 'Training Center',
+        href: '/training',
+        Icon: Dumbbell,
+        artwork: '/images/bg-stable.webp',
+      },
+      {
+        name: 'Premium Shop',
+        href: '/premium-shop',
+        Icon: Gem,
+        artworkGradient:
+          'linear-gradient(160deg, rgba(90,60,12,0.88) 0%, rgba(40,26,8,0.96) 65%, rgba(7,13,27,0.98) 100%)',
+      },
+      {
+        name: 'Leathersmith',
+        href: '/crafting',
+        Icon: Scissors,
+        artwork: '/assets/art/farrier.webp',
+      },
     ],
   },
   {
@@ -122,6 +168,7 @@ export const navRealms: NavRealm[] = [
   {
     id: 'marketplace',
     name: 'Marketplace',
+    shortName: 'Market',
     href: '/marketplace',
     Icon: ShoppingCart,
     items: [

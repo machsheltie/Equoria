@@ -202,6 +202,22 @@ describe('MainNavigation Component', () => {
       expect(screen.getByTestId('logout-button')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /log out/i })).toBeInTheDocument();
     });
+
+    test('renders Messages in the top HUD bar with unread DM count and omits Chronicle / Global Search (Equoria-rouwz)', async () => {
+      stubDmUnread(3);
+      render(
+        <TestWrapper>
+          <MainNavigation />
+        </TestWrapper>
+      );
+
+      const messagesLink = screen.getByTestId('top-hud-messages');
+      expect(messagesLink).toHaveAttribute('href', '/messages');
+      await waitFor(() => expect(messagesLink).toHaveAttribute('aria-label', 'Messages, 3 unread'));
+      expect(screen.getByTestId('top-hud-messages-badge')).toHaveTextContent('3');
+      expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+      expect(screen.queryByText(/chronicle/i)).not.toBeInTheDocument();
+    });
   });
 
   describe('Notifications', () => {

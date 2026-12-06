@@ -1,17 +1,21 @@
 /**
- * The main menu's five realms (Equoria-m5ml8, NAV-01).
+ * The main menu's five realms & persistent 5-realm shell (Equoria-m5ml8, Equoria-h3b6u, Equoria-rouwz).
  *
- * Owner ruling 2026-10-28 (decisions page q249) plus her same-day addition that
- * News and Guide belong under Community. Only places with a real page are
- * listed: the ruling's Breeding Specialist, Equestrian Tailor, Seasonal Events
- * and Parades have none yet. Real router, real sidebar and phone menu, no mocks.
+ * Owner ruling 2026-10-28 (q249) + 2026-12-04 (BF-02-FINAL):
+ *   - Five realms: Home, World, Community, Marketplace, Compete.
+ *   - Persistent 5-realm bottom ribbon + attached submenu replaces legacy desktop SidebarNav.
+ *   - Messages stays in the top HUD bar; Community lists Player Search instead.
+ *   - Zero top-bar Global Search; zero Chronicle button.
+ * Real router, real DashboardLayout / BottomNav / RealmSubmenu / NavPanel, no mocks.
  */
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
-import { SidebarNav } from '../SidebarNav';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Route, Routes } from 'react-router';
+import { MemoryRouter, MockAuthProvider } from '../../../test/utils';
+import DashboardLayout from '../DashboardLayout';
 import { NavPanel } from '../NavPanel';
 import { navRealms, currentMenuHref, navMenuHrefs } from '../navItems';
 import { navItems as routeTable } from '../../../nav-items';
@@ -27,8 +31,6 @@ const ruling: Record<string, string[]> = {
     'Premium Shop',
     'Leathersmith',
   ],
-  // Owner ruling 2026-12-04 (Equoria-h3b6u / BF-02): Messages stays in the top
-  // HUD bar; Community lists Player Search in its place (old contract: Messages).
   Community: [
     'Message Boards',
     'Clubs',
@@ -48,7 +50,26 @@ function hasPage(href: string): boolean {
   return routeTable.some(({ to }) => to === path);
 }
 
-describe('main menu realms (owner ruling q249)', () => {
+function renderShell(path = '/') {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MockAuthProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route element={<DashboardLayout />}>
+              <Route path="*" element={<div data-testid="shell-body">Body</div>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </MockAuthProvider>
+    </QueryClientProvider>
+  );
+}
+
+describe('main menu realms (owner rulings q249 & BF-02-FINAL)', () => {
   it('is five realms in order, each holding the places the owner named', () => {
     expect(navRealms.map((realm) => realm.name)).toEqual(Object.keys(ruling));
     for (const realm of navRealms) {
@@ -81,58 +102,74 @@ describe('main menu realms (owner ruling q249)', () => {
   });
 });
 
-describe('SidebarNav — realm threads', () => {
-  beforeEach(() => {
-    window.localStorage.clear();
+describe('DashboardLayout — 5-realm persistent shell replaces legacy SidebarNav (Equoria-rouwz)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
-  const placesUnder = (realmId: string) =>
-    within(screen.getByTestId(`${realmId}-rooms-thread`))
-      .queryAllByRole('link')
-      .map((link) => link.textContent);
+  it('renders the 5-realm bottom ribbon on desktop with zero left SidebarNav and Messages in top HUD', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
+      matches: query === '(min-width: 1024px)',
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }));
 
-  it('lets each realm down on its own thread', async () => {
     const user = userEvent.setup();
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <SidebarNav />
-      </MemoryRouter>
+    renderShell('/riders');
+
+    expect(screen.queryByTestId('sidebar-nav')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('hamburger-menu')).not.toBeInTheDocument();
+    expect(screen.getByTestId('bottom-nav')).toBeInTheDocument();
+    expect(screen.getByTestId('top-hud-messages')).toHaveAttribute('href', '/messages');
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(screen.queryByText(/chronicle/i)).not.toBeInTheDocument();
+
+    // Marketplace is marked current on /riders; opening it marks only Riders as current page.
+    expect(screen.getByTestId('bottom-nav-marketplace')).toHaveAttribute(
+      'aria-current',
+      'location'
     );
-    for (const realm of navRealms) {
-      const toggle = screen.getByTestId(`${realm.id}-thread-toggle`);
-      expect(toggle).toHaveAttribute('aria-expanded', 'false');
-      await user.click(toggle);
-      expect(toggle).toHaveAttribute('aria-expanded', 'true');
-      expect(placesUnder(realm.id)).toEqual(ruling[realm.name]);
-    }
+    await user.click(screen.getByTestId('bottom-nav-marketplace'));
+    const marketDialog = screen.getByRole('dialog', { name: 'Marketplace' });
+    expect(within(marketDialog).getByRole('link', { name: 'Riders' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    expect(within(marketDialog).getByRole('link', { name: 'Marketplace' })).not.toHaveAttribute(
+      'aria-current'
+    );
   });
 
-  it('Compete has no page of its own: its heading is the button that opens it', () => {
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <SidebarNav />
-      </MemoryRouter>
-    );
-    expect(screen.queryByRole('link', { name: 'Compete' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Compete/ })).toHaveAttribute(
-      'aria-expanded',
-      'false'
-    );
+  it('opens the attached WORLD painted location gallery directly from the bottom ribbon', async () => {
+    const user = userEvent.setup();
+    renderShell('/');
+
+    await user.click(screen.getByTestId('bottom-nav-world'));
+    const worldDialog = screen.getByRole('dialog', { name: 'World' });
+    const gallery = within(worldDialog).getByTestId('world-submenu-gallery');
+    const names = within(gallery)
+      .getAllByRole('link')
+      .map((link) => link.textContent);
+    expect(names).toEqual(['Equoria Town', ...ruling.World]);
   });
 
-  it('opens the thread of the realm the player is in and marks only that place', () => {
-    render(
-      <MemoryRouter initialEntries={['/riders']}>
-        <SidebarNav />
-      </MemoryRouter>
-    );
-    expect(screen.getByTestId('marketplace-thread-toggle')).toHaveAttribute(
-      'aria-expanded',
-      'true'
-    );
-    expect(screen.getByRole('link', { name: 'Riders' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: 'Marketplace' })).not.toHaveAttribute('aria-current');
-    expect(screen.getByTestId('world-thread-toggle')).toHaveAttribute('aria-expanded', 'false');
+  it('Compete has no overview page of its own: its submenu lists only its show destinations', async () => {
+    const user = userEvent.setup();
+    renderShell('/');
+
+    await user.click(screen.getByTestId('bottom-nav-compete'));
+    const dialog = screen.getByRole('dialog', { name: 'Compete' });
+    expect(within(dialog).queryByRole('link', { name: 'Compete' })).not.toBeInTheDocument();
+    expect(
+      within(dialog)
+        .getAllByRole('link')
+        .map((link) => link.textContent)
+    ).toEqual(ruling.Compete);
   });
 });
 

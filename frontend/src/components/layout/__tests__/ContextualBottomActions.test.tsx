@@ -91,17 +91,16 @@ describe('DashboardLayout contextual bottom-action slot (Equoria-o5hub.5)', () =
     expect(document.getElementById('main-content')!.contains(action)).toBe(false);
   });
 
-  it('slot stacks above BottomNav on mobile and at the safe-area bottom on md+, at the nav z-tier', () => {
+  it('slot stacks above the persistent BottomNav on all viewports at the nav z-tier', () => {
     renderLayout(true);
 
     const slot = screen.getByTestId('contextual-bottom-actions');
     expect(slot.className).toContain('fixed');
-    // Mobile: bottom offset clears the bottom nav + iOS safe area.
+    // Persistent 5-realm bottom ribbon (Equoria-rouwz): bottom offset clears the
+    // bottom nav + iOS safe area on both mobile and desktop.
     expect(slot.className).toContain(
       'bottom-[calc(var(--bottom-nav-height)+var(--safe-area-bottom))]'
     );
-    // md+ (BottomNav hidden ≥768px): viewport bottom, safe area only.
-    expect(slot.className).toContain('md:bottom-[var(--safe-area-bottom)]');
     // z tier: nav, NEVER modal — dialogs must layer above the action bar.
     expect(slot.className).toContain('z-[var(--z-nav)]');
     expect(slot.className).not.toContain('z-[var(--z-modal)]');
@@ -129,7 +128,6 @@ describe('DashboardLayout contextual bottom-action slot (Equoria-o5hub.5)', () =
 
     const wrapper = getContentWrapper();
     expect(wrapper.className).toContain(defaultPadding);
-    expect(wrapper.className).toContain('md:pb-0');
     expect(wrapper.className).not.toContain(reservedPadding);
   });
 
@@ -152,7 +150,6 @@ describe('DashboardLayout contextual bottom-action slot (Equoria-o5hub.5)', () =
     expect(screen.queryByTestId('contextual-bottom-actions')).not.toBeInTheDocument();
     const wrapper = getContentWrapper();
     expect(wrapper.className).toContain(defaultPadding);
-    expect(wrapper.className).toContain('md:pb-0');
   });
 
   it('BottomNav respects the iOS safe-area inset (height grows, inset consumed as padding)', () => {

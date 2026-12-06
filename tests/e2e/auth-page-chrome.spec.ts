@@ -14,7 +14,7 @@
  */
 
 import { test, expect } from '@playwright/test';
-import { openNavPanel } from './helpers/nav';
+import { openHomeRooms, openNavPanel } from './helpers/nav';
 
 // ── No auth for public pages ─────────────────────────────────────────────────
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -154,13 +154,12 @@ test.describe('NavPanel active item — gold border indicator', () => {
     // was also missing a CSRF token and was 403'ing silently via .catch().
     await page.goto('/', { waitUntil: 'domcontentloaded' });
 
-    // Equoria-d7k6: viewport-aware nav open. Desktop returns the always-
-    // visible SidebarNav; mobile clicks the hamburger and returns the
-    // NavPanel overlay dialog. Either Locator scopes the link query.
+    // Equoria-rouwz: persistent 5-realm bottom ribbon on desktop, hamburger NavPanel on mobile.
     const navContainer = await openNavPanel(page);
+    const homeContainer = await openHomeRooms(navContainer);
 
     // Find the Home link (active on '/')
-    const homeLink = navContainer.getByRole('link', { name: /home/i });
+    const homeLink = homeContainer.getByRole('link', { name: /home/i });
     await expect(homeLink).toBeVisible();
 
     // Active link must have a border-l-2 (2px left border) Tailwind class

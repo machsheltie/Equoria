@@ -1,9 +1,9 @@
 /**
- * World Hub Page — The Realm of Equoria
+ * WorldHubPage — Equoria Town (`/world`, Equoria-rouwz / BF-02).
  *
- * 11 location cards for the game world with atmospheric header.
- * This is the map screen — exploring the world should feel expansive.
- *
+ * Replaces the legacy 11-card kitchen-sink grid (which mixed Marketplace staff
+ * hiring and the removed Breeding Hall into World) with the curated Equoria
+ * Town overview matching the attached WORLD submenu in codex2.png.
  */
 
 import React from 'react';
@@ -24,15 +24,15 @@ const worldLocations: LocationCardProps[] = [
     backgroundPosition: '50% 40%',
   },
   {
-    id: 'farrier',
-    name: 'Farrier',
-    description: 'Keep hooves trimmed and shod. Neglected hooves reduce performance.',
-    icon: '🔨',
-    href: '/farrier',
+    id: 'feed-shop',
+    name: 'Feed Shop',
+    description: 'Stock quality feed and supplements to keep your horses energized and healthy.',
+    icon: '🌾',
+    href: '/feed-shop',
     paintingGradient:
-      'linear-gradient(160deg, rgba(92,52,8,0.85) 0%, rgba(64,36,5,0.95) 60%, rgba(5,13,26,0.98) 100%)',
-    backgroundImage: '/images/farriershop.webp',
-    backgroundPosition: '50% 50%',
+      'linear-gradient(160deg, rgba(45,78,10,0.85) 0%, rgba(28,48,5,0.95) 60%, rgba(5,13,26,0.98) 100%)',
+    backgroundImage: '/images/feedstore.webp',
+    backgroundPosition: '55% 35%',
   },
   {
     id: 'tack-shop',
@@ -47,26 +47,6 @@ const worldLocations: LocationCardProps[] = [
     backgroundPosition: '50% 25%',
   },
   {
-    id: 'feed-shop',
-    name: 'Feed Shop',
-    description: 'Stock quality feed and supplements to keep your horses energized and healthy.',
-    icon: '🌾',
-    href: '/feed-shop',
-    paintingGradient:
-      'linear-gradient(160deg, rgba(45,78,10,0.85) 0%, rgba(28,48,5,0.95) 60%, rgba(5,13,26,0.98) 100%)',
-    backgroundImage: '/images/feedstore.webp',
-    backgroundPosition: '55% 35%',
-  },
-  {
-    id: 'premium-shop',
-    name: 'Premium Shop',
-    description: 'Rare finds and limited-edition goods. Coming soon.',
-    icon: '💎',
-    href: '/premium-shop',
-    paintingGradient:
-      'linear-gradient(160deg, rgba(90,60,12,0.85) 0%, rgba(60,40,8,0.95) 60%, rgba(5,13,26,0.98) 100%)',
-  },
-  {
     id: 'training-center',
     name: 'Training Center',
     description:
@@ -75,42 +55,19 @@ const worldLocations: LocationCardProps[] = [
     href: '/training',
     paintingGradient:
       'linear-gradient(160deg, rgba(55,30,100,0.85) 0%, rgba(35,18,70,0.95) 60%, rgba(5,13,26,0.98) 100%)',
+    backgroundImage: '/images/bg-stable.webp',
+    backgroundPosition: '50% 45%',
   },
   {
-    id: 'grooms',
-    name: 'Grooms',
-    description: 'Hire, assign, and manage grooms to care for your foals and horses daily.',
-    icon: '🧑‍🌾',
-    href: '/grooms',
+    id: 'farrier',
+    name: 'Farrier',
+    description: 'Keep hooves trimmed and shod. Neglected hooves reduce performance.',
+    icon: '🔨',
+    href: '/farrier',
     paintingGradient:
-      'linear-gradient(160deg, rgba(100,20,40,0.85) 0%, rgba(70,12,25,0.95) 60%, rgba(5,13,26,0.98) 100%)',
-  },
-  {
-    id: 'riders',
-    name: 'Riders',
-    description: 'Find skilled jockeys and riders to partner with your competition horses.',
-    icon: '🏇',
-    href: '/riders',
-    paintingGradient:
-      'linear-gradient(160deg, rgba(120,50,8,0.85) 0%, rgba(80,30,5,0.95) 60%, rgba(5,13,26,0.98) 100%)',
-  },
-  {
-    id: 'breeding-specialist',
-    name: 'Breeding Specialist',
-    description: 'Consult on bloodlines, genetic pairings, and foal development strategies.',
-    icon: '🧬',
-    href: '/breeding',
-    paintingGradient:
-      'linear-gradient(160deg, rgba(100,15,60,0.85) 0%, rgba(65,8,38,0.95) 60%, rgba(5,13,26,0.98) 100%)',
-  },
-  {
-    id: 'trainers',
-    name: 'Trainers',
-    description: 'Hire expert trainers and assign them to your horses to boost training results.',
-    icon: '🎓',
-    href: '/trainers',
-    paintingGradient:
-      'linear-gradient(160deg, rgba(40,25,90,0.85) 0%, rgba(25,14,60,0.95) 60%, rgba(5,13,26,0.98) 100%)',
+      'linear-gradient(160deg, rgba(92,52,8,0.85) 0%, rgba(64,36,5,0.95) 60%, rgba(5,13,26,0.98) 100%)',
+    backgroundImage: '/images/farriershop.webp',
+    backgroundPosition: '50% 50%',
   },
   {
     id: 'crafting',
@@ -121,6 +78,17 @@ const worldLocations: LocationCardProps[] = [
     href: '/crafting',
     paintingGradient:
       'linear-gradient(160deg, rgba(80,45,10,0.85) 0%, rgba(55,30,5,0.95) 60%, rgba(5,13,26,0.98) 100%)',
+    backgroundImage: '/assets/art/farrier.webp',
+    backgroundPosition: '50% 45%',
+  },
+  {
+    id: 'premium-shop',
+    name: 'Premium Shop',
+    description: 'Rare finds and limited-edition goods for your stable.',
+    icon: '💎',
+    href: '/premium-shop',
+    paintingGradient:
+      'linear-gradient(160deg, rgba(90,60,12,0.85) 0%, rgba(60,40,8,0.95) 60%, rgba(5,13,26,0.98) 100%)',
   },
 ];
 
@@ -128,16 +96,15 @@ const WorldHubPage: React.FC = () => (
   <div className="min-h-screen" data-testid="world-hub-page">
     <PageHero
       title="The World of Equoria"
-      subtitle="Explore the realm — visit locations to care for your horses, train, compete, and forge your legacy."
+      subtitle="Equoria Town — visit shops, specialists, and training grounds, or jump directly from the WORLD submenu below."
       mood="default"
       icon={<Globe className="w-7 h-7 text-[var(--gold-400)]" aria-hidden="true" />}
     />
 
-    {/* Location Grid */}
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
       <section
         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"
-        aria-label="World locations"
+        aria-label="Equoria Town locations"
         data-onboarding-target="world-hub-explore"
       >
         {worldLocations.map((location) => (
