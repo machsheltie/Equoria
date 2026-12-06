@@ -98,21 +98,31 @@ pregnancy negative-trait chance as it stands).
 
 ## Pregnancy-care contract
 
-Gestation lasts seven days. A successful daily feeding while a mare is in foal
-increments `pregnancyFeedingsByTier` for the equipped tier. At foaling:
+Gestation lasts seven days. At most one daily feeding per Eastern game day while
+a mare is in foal increments `pregnancyFeedingsByTier` for the equipped tier
+(same-day catch-up feedings restore hunger without double-counting gestation
+days). At foaling (`Equoria-6euf8` / BF-13, owner rulings 2026-12-04):
 
 ```text
-totalFeedings = sum(recognized tier counts)
-weightedSum = sum(count × tier pregnancy weight)
-positiveChance = weightedSum / max(7, totalFeedings)
-unfedDays = max(0, 7 - totalFeedings)
-negativeChance = unfedDays × 5
+totalFeedings     = sum(recognized tier counts)
+divisor           = max(7, totalFeedings)
+positiveChance    = sum(count × tier trait weight [0/5/10/15/20]) / divisor
+birthStatBoostPct = totalFeedings >= 7
+                      ? sum(count × tier stat weight [0/1/2/3/4]) / divisor
+                      : 0
+feedQuality       = round(sum(count × tier quality [60/75/85/95/100]) / divisor)
+negativeChance    = 0  # fragile comes strictly from inbreeding only, never missed feeds
 ```
 
-The values are percentage chances. Unknown tier keys do not contribute. The
-positive and negative rolls are independent, so both may succeed or both may
-fail. Feeding after seven recorded feedings cannot inflate the positive chance
-beyond the weighted average and cannot make the missed-day count negative.
+`positiveChance` (percentage points, 0–20) boosts Stage 0 inheritance of the
+parents' positive roster traits (never negative traits; hidden traits stay
+hidden/inert). Feeding all 7 gestation days awards `birthStatBoostPct` (0–4%
+extra inherited birth stat boost in `foalBirthStats.mjs`); any missed day
+forfeits the stat boost to 0%. `feedQuality` is derived solely from real
+`pregnancyFeedingsByTier` (0 when unfed — no bonus without feeding), while
+`horseHealthGrade` governs `negativeTraitChanceMultiplier` and inherited care
+clocks. Unknown tier keys and non-positive counts do not contribute, and extra
+feedings beyond 7 cannot inflate either average past the top tier.
 
 ## Live implementation map
 

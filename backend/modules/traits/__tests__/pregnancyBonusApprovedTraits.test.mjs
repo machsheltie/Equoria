@@ -27,15 +27,14 @@ import { calculatePregnancyEpigeneticChances } from '../../../utils/pregnancyBon
 import { DISCIPLINES } from '../../../constants/schema.mjs';
 import { fragileDisciplineKeys, fragilePercent, hasActiveFragile } from '../../competition/index.mjs';
 
-// Mirrors foalingService.PREGNANCY_BONUS_{POSITIVE,NEGATIVE}_TRAITS.
-// Old contract: the pool also held calm, bold, intelligent, nervous, lazy and
-// stubborn (this mirror had drifted from the source, which held athletic,
-// lowImmunity and reactive instead). Owner ruling 2026-10-27 (q117) replaced the
-// roster; only roster traits stay in the pools.
+// Canonical roster traits exercised by the birth / inbreeding / feed-nutrition
+// pipeline (Equoria-9o3n7.4, updated by owner ruling 2026-12-04 Equoria-6euf8:
+// foalingService's legacy independent bonus pools were replaced by Stage 0
+// parent positive-trait inheritance boosts, while `fragile` is inbreeding-only).
 const pregnancyBonusPool = [
   'resilient',
   'peopleTrusting', // positive
-  'fragile', // negative
+  'fragile', // negative (inbreeding-only)
 ];
 
 const formerDeadNames = ['wellNourished', 'vigorous', 'undernourished', 'weakImmunity', 'lowVigor'];

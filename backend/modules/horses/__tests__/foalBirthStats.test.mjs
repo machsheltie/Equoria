@@ -86,4 +86,11 @@ describe('inheritedBaseStats', () => {
     expect(inheritedBaseStats(allStats(100), allStats(100), () => 0.5, -5)).toEqual(allStats(100));
     expect(inheritedBaseStats(allStats(100), allStats(100), () => 0.5, Number.NaN)).toEqual(allStats(100));
   });
+
+  it('combines non-middle variation rolls and fractional pregnancy stat boosts cleanly', () => {
+    // Low roll (0.9) * 4% Elite boost = 93.6 -> rounds half up to 94.
+    expect(inheritedBaseStats(allStats(100), allStats(100), () => 0, 4).speed).toBe(94);
+    // 4× Elite + 3× Basic = 16/7% (~2.2857%) on middle roll -> 102.2857 -> 102.
+    expect(inheritedBaseStats(allStats(100), allStats(100), () => 0.5, 16 / 7).speed).toBe(102);
+  });
 });

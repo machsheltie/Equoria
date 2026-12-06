@@ -499,3 +499,81 @@ describe('applyEpigeneticTraitsAtBirth — condition coverage (merged from legac
     expect(carried(result).filter(t => t === 'lowImmunity').length).toBeLessThanOrEqual(1);
   });
 });
+
+describe('applyEpigeneticTraitsAtBirth — positiveInheritanceBonus (Equoria-6euf8 / BF-13)', () => {
+  it('boosts positive roster traits only, leaving negative roster traits at base 25%', () => {
+    const res = applyEpigeneticTraitsAtBirth({
+      mare: baseMare(),
+      lineage: emptyLineage(),
+      feedQuality: 0,
+      positiveInheritanceBonus: 0.2,
+      damTraits: ['brave', 'fearful'],
+      damActiveTraits: ['brave', 'fearful'],
+      rng: () => 0.35, // fails 0.25, passes 0.45
+    });
+    expect(res.positive).toEqual(['brave']);
+    expect(res.negative).toEqual([]);
+    expect(res.hidden).toEqual([]);
+  });
+
+  it('clamps boosted positive chance at 1.0 and ignores negative/non-finite bonuses', () => {
+    const clamped = applyEpigeneticTraitsAtBirth({
+      mare: baseMare(),
+      lineage: emptyLineage(),
+      feedQuality: 0,
+      positiveInheritanceBonus: 2.0,
+      sireTraits: ['brave'],
+      sireActiveTraits: ['brave'],
+      rng: () => 0.9999,
+    });
+    expect(clamped.positive).toEqual(['brave']);
+
+    for (const invalid of [-0.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const res = applyEpigeneticTraitsAtBirth({
+        mare: baseMare(),
+        lineage: emptyLineage(),
+        feedQuality: 0,
+        positiveInheritanceBonus: invalid,
+        sireTraits: ['brave'],
+        sireActiveTraits: ['brave'],
+        rng: () => 0.35,
+      });
+      expect(res.positive).toEqual([]);
+    }
+  });
+
+  it('preserves hidden and dormant visibility when inherited via positiveInheritanceBonus', () => {
+    const res = applyEpigeneticTraitsAtBirth({
+      mare: baseMare(),
+      lineage: emptyLineage(),
+      feedQuality: 0,
+      positiveInheritanceBonus: 0.2,
+      damTraits: ['curious', 'confident'],
+      damActiveTraits: [],
+      damDormantTraits: ['confident'],
+      rng: () => 0.35,
+    });
+    expect(res.positive).toEqual([]);
+    expect(res.hidden).toEqual(['curious']);
+    expect(res.dormant).toEqual(['confident']);
+  });
+
+  it('applies positiveInheritanceBonus to both carriers independently when both parents carry a positive trait', () => {
+    const rolls = [0.9, 0.35]; // sire fails 0.45, dam passes 0.45
+    let i = 0;
+    const res = applyEpigeneticTraitsAtBirth({
+      mare: baseMare(),
+      lineage: emptyLineage(),
+      feedQuality: 0,
+      positiveInheritanceBonus: 0.2,
+      sireTraits: ['brave'],
+      damTraits: ['brave'],
+      sireActiveTraits: ['brave'],
+      damActiveTraits: [],
+      rng: () => rolls[i++] ?? 0.99,
+    });
+    // Dam passed it on as hidden (sire's roll lost -> q354 state follows winning carrier).
+    expect(res.hidden).toEqual(['brave']);
+    expect(res.positive).toEqual([]);
+  });
+});

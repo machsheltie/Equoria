@@ -20,6 +20,7 @@ import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createFoalFromPregnancy } from '../services/foalingService.mjs';
+import { feedHorse } from '../services/horseFeedService.mjs';
 import { horseStatNames } from '../services/foalLineageStatBonus.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
@@ -100,15 +101,19 @@ afterAll(async () => {
 }, 30000);
 
 describe('Equoria-6euf8: pregnant mare feed coverage improves foal traits and birth stats', () => {
-  it('7× Elite boosts inheriting parents positive traits (25% -> 45%), leaves negative traits at 25%, and keeps hidden traits inert', async () => {
+  it('7× Elite boosts inheriting parents positive traits (25% -> 45%), leaves canonical negative roster traits at 25%, and keeps hidden traits inert', async () => {
     const modifiers = {
       positive: ['brave'],
-      negative: ['spooky'],
+      negative: ['fearful'], // canonical negative roster trait (epigeneticTraits.mjs)
       hidden: ['curious'], // positive roster trait carried hidden
     };
     const eliteDam = await createDam('elite-traits', {
       pregnancyFeedingsByTier: { elite: 7 },
       epigeneticModifiers: modifiers,
+    });
+    const eliteNegControlDam = await createDam('elite-neg-control', {
+      pregnancyFeedingsByTier: { elite: 7 },
+      epigeneticModifiers: { positive: [], negative: ['fearful'], hidden: [] },
     });
     const unfedDam = await createDam('unfed-traits', {
       pregnancyFeedingsByTier: {},
@@ -120,6 +125,11 @@ describe('Equoria-6euf8: pregnant mare feed coverage improves foal traits and bi
       damId: eliteDam.id,
       options: { traitRng: () => 0.35, statRng: () => 0.5 },
     });
+    // traitRng = 0.10: passes base 25% -> proves 'fearful' genuinely enters Stage 0.
+    const negControlResult = await createFoalFromPregnancy({
+      damId: eliteNegControlDam.id,
+      options: { traitRng: () => 0.1, statRng: () => 0.5 },
+    });
     const unfedResult = await createFoalFromPregnancy({
       damId: unfedDam.id,
       options: { traitRng: () => 0.35, statRng: () => 0.5 },
@@ -130,9 +140,11 @@ describe('Equoria-6euf8: pregnant mare feed coverage improves foal traits and bi
     // Hidden positive trait inherited via boost stays HIDDEN (inert), never active:
     expect(eliteEpi.hidden).toContain('curious');
     expect(eliteEpi.positive).not.toContain('curious');
-    // Negative parent trait is NOT boosted by feed (0.35 >= 0.25 -> not inherited):
-    expect(eliteEpi.negative).not.toContain('spooky');
-    expect(eliteEpi.hidden).not.toContain('spooky');
+    // Negative roster trait IS inheritable at base 25% (0.10 < 0.25) ...
+    expect(negControlResult.foal.epigeneticModifiers.negative).toContain('fearful');
+    // ... but is NOT boosted by Elite feed (0.35 >= 0.25 -> not inherited):
+    expect(eliteEpi.negative).not.toContain('fearful');
+    expect(eliteEpi.hidden).not.toContain('fearful');
 
     // Unfed mare gets NO positive trait boost (0.35 >= 0.25 -> nothing inherited):
     const unfedEpi = unfedResult.foal.epigeneticModifiers;
@@ -210,5 +222,30 @@ describe('Equoria-6euf8: pregnant mare feed coverage improves foal traits and bi
     ];
     expect(allTraits).not.toContain('fragile');
     expect(res.breedingAnalysis.pregnancyBonus.negativeChance).toBe(0);
+  });
+
+  it('same-day catch-up feedings do not double-increment pregnancyFeedingsByTier', async () => {
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        settings: {
+          inventory: [{ id: 'feed-elite', quantity: 5 }],
+        },
+      },
+    });
+    const hungryDam = await createDam('catchup-mare', {
+      lastFedDate: new Date(Date.now() - 8 * dayMs), // Fair hunger -> allows multiple catch-up feeds today
+      hungerSince: new Date(Date.now() - 8 * dayMs),
+      equippedFeedType: 'elite',
+      pregnancyFeedingsByTier: {},
+    });
+
+    const first = await feedHorse({ userId: user.id, horseId: hungryDam.id, rng: () => 0.99 });
+    expect(first.horse.pregnancyFeedingsByTier).toEqual({ elite: 1 });
+
+    // Second catch-up feed on the SAME Eastern day raises hunger again,
+    // but must NOT count as a second gestation day toward all-7-days stat boost.
+    const second = await feedHorse({ userId: user.id, horseId: hungryDam.id, rng: () => 0.99 });
+    expect(second.horse.pregnancyFeedingsByTier).toEqual({ elite: 1 });
   });
 });

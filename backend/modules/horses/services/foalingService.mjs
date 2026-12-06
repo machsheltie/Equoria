@@ -104,13 +104,15 @@ export const pregnancyNotClaimable = 'pregnancyNotClaimable';
  * @param {number} params.damId - id of the in-foal mare
  * @param {object} [params.options] - { name?, sex?, ownerId?,
  *   userId?, playerId?, stableId?, healthStatus?, positiveTraitChance?,
- *   negativeTraitChance?, rng?, statRng?, damSnapshot?, sireSnapshot?, dueBy? }.
- *   The bonus chance fields are produced by
- *   `calculatePregnancyEpigeneticChances()` and applied as independent rolls
- *   on top of `applyEpigeneticTraitsAtBirth`. `rng` is a () => number
- *   returning [0,1); defaults to Math.random. `damSnapshot` (and optional
- *   `sireSnapshot`) lets the foaling job skip re-reading the dam; `dueBy`
- *   limits the claim to a pregnancy that began on or before that Date.
+ *   rng?, statRng?, traitRng?, damSnapshot?, sireSnapshot?, dueBy?, now? }.
+ *   When `positiveTraitChance` is omitted, pregnancy nutrition is computed from
+ *   `dam.pregnancyFeedingsByTier` via `calculatePregnancyEpigeneticChances()`:
+ *   the 7-day average boosts Stage 0 inheritance of parents' positive traits,
+ *   and feeding all 7 gestation days grants a 0/1/2/3/4% birth stat boost.
+ *   `rng` is a () => number returning [0,1); defaults to Math.random.
+ *   `damSnapshot` (and optional `sireSnapshot`) lets the foaling job skip
+ *   re-reading the dam; `dueBy` limits the claim to a pregnancy that began on
+ *   or before that Date.
  * @returns {Promise<object>} the created foal Horse row + applied traits
  * @throws {Error} with `code === pregnancyNotClaimable` when the mare is no
  *   longer in foal at claim time (another caller foaled her first).
@@ -144,10 +146,12 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
 
   // A foal is born with its mare's health and hunger (owner ruling 2026-10-23,
   // Equoria-w4ivy), and foaling reads real pregnancyFeedingsByTier (Equoria-6euf8).
-  // A caller's snapshot may omit care clocks or feeding counters; read them.
+  // A caller's snapshot may omit care clocks or feeding counters; hydrate only
+  // missing (undefined) fields so caller-supplied snapshot values stay intact.
   if (
     dam.lastVettedDate === undefined ||
     dam.lastFedDate === undefined ||
+    dam.hungerSince === undefined ||
     dam.pregnancyFeedingsByTier === undefined
   ) {
     const careRow = await prisma.horse.findUnique({
@@ -159,7 +163,19 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
         pregnancyFeedingsByTier: true,
       },
     });
-    dam = { ...dam, ...careRow };
+    if (careRow) {
+      dam = {
+        ...dam,
+        lastVettedDate:
+          dam.lastVettedDate === undefined ? careRow.lastVettedDate : dam.lastVettedDate,
+        lastFedDate: dam.lastFedDate === undefined ? careRow.lastFedDate : dam.lastFedDate,
+        hungerSince: dam.hungerSince === undefined ? careRow.hungerSince : dam.hungerSince,
+        pregnancyFeedingsByTier:
+          dam.pregnancyFeedingsByTier === undefined
+            ? careRow.pregnancyFeedingsByTier
+            : dam.pregnancyFeedingsByTier,
+      };
+    }
   }
 
   const sire = options.sireSnapshot ?? (await getHorseById(sireId));
@@ -181,9 +197,13 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
   const lineage = await gatherLineage(sireId, damId, 3);
   const pregnancyNutrition = calculatePregnancyEpigeneticChances(dam.pregnancyFeedingsByTier);
   const feedQuality = pregnancyNutrition.feedQuality;
+  const rawOverrideChance =
+    options.positiveTraitChance !== undefined ? Number(options.positiveTraitChance) : Number.NaN;
   const positiveChance =
     options.positiveTraitChance !== undefined
-      ? Math.max(0, Number(options.positiveTraitChance) || 0)
+      ? Number.isFinite(rawOverrideChance) && rawOverrideChance > 0
+        ? rawOverrideChance
+        : 0
       : pregnancyNutrition.positiveChance;
   const birthStatBoostPct = pregnancyNutrition.birthStatBoostPct;
 

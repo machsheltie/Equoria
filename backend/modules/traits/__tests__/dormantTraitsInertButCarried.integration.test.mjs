@@ -42,7 +42,7 @@ const scriptedRolls = draws => {
 };
 
 /** A stallion and an in-foal mare with the given epigenetic modifiers. */
-async function makeParents(label, sireModifiers, damModifiers) {
+async function makeParents(label, sireModifiers, damModifiers, damOverrides = {}) {
   const sire = await prisma.horse.create({
     data: await testHorseData(prisma, {
       ...fixtureColor(),
@@ -71,6 +71,7 @@ async function makeParents(label, sireModifiers, damModifiers) {
       pregnancySireId: sire.id,
       pregnancyFeedingsByTier: {},
       epigeneticModifiers: damModifiers,
+      ...damOverrides,
     }),
   });
   horseIds.push(sire.id, dam.id);
@@ -243,12 +244,16 @@ describe('an inherited trait follows the parent that passed it on (q354)', () =>
   }, 60_000);
 
   it('a prenatal trait the sire shows is born active though his roll lost (q356 unchanged)', async () => {
+    // Owner ruling 2026-12-04 (Equoria-6euf8 / BRE-07): feedQuality comes strictly
+    // from real pregnancyFeedingsByTier (not mare health), so a well-fed dam
+    // triggers the Stage 1 well-kept-mare Resilient roll.
     const { dam } = await makeParents(
       'q356Prenatal',
       { positive: ['resilient'], negative: [], hidden: [] },
       { positive: [], negative: [], hidden: [] },
+      { pregnancyFeedingsByTier: { elite: 7 } },
     );
-    // The sire's inheritance roll loses; the well-kept-mare Resilient roll (Excellent dam) wins.
+    // The sire's inheritance roll loses; the well-kept-mare Resilient roll (well-fed dam) wins.
     const born = await foalOf(dam, { traitRng: scriptedRolls([0.99, 0.05]) });
 
     expect(born.epigeneticModifiers.positive).toEqual(['resilient']);

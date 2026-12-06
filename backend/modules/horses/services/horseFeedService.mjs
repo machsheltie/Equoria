@@ -29,7 +29,7 @@
 
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { feedCatalog } from '../../economy/index.mjs';
-import { hungerFeedingPlan } from '../../../utils/horseHealth.mjs';
+import { alreadyFedToday, hungerFeedingPlan } from '../../../utils/horseHealth.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { retirementAgeYears } from '../../../constants/horseAgePolicy.mjs';
 import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
@@ -311,9 +311,10 @@ export async function feedHorse({ userId, horseId, rng = Math.random }) {
         setFragments.push(Prisma.sql`${statCol} = ${statCol} + 1`);
       }
 
-      if (horse.inFoalSinceDate) {
-        // pregnancyFeedingsByTier[tier.id] += 1, atomically, on the column's
-        // committed value at statement time (NOT a stale read-modify-write).
+      if (horse.inFoalSinceDate && !alreadyFedToday(horse.lastFedDate, feedNow)) {
+        // pregnancyFeedingsByTier[tier.id] += 1 at most once per Eastern game day
+        // (Equoria-6euf8 / BF-13): same-day catch-up feeds restore hunger but must
+        // not double-count gestation days toward the all-7-days stat boost.
         // tier.id is a feedCatalog id (basic/performance/…); bound as a param.
         setFragments.push(
           Prisma.sql`"pregnancyFeedingsByTier" = jsonb_set(COALESCE("pregnancyFeedingsByTier", '{}'::jsonb), ARRAY[${tier.id}], to_jsonb(COALESCE(("pregnancyFeedingsByTier" ->> ${tier.id})::int, 0) + 1), true)`,

@@ -48,7 +48,7 @@ async function pregnantMare(label, care) {
 const foalWith = (damId, options = {}) =>
   createFoalFromPregnancy({
     damId,
-    options: { rng: () => 0.99, negativeTraitChance: 40, positiveTraitChance: 30, ...options },
+    options: { rng: () => 0.99, positiveTraitChance: 30, ...options },
   });
 
 const vettedDaysAgo = days => gameCalendarDate(new Date(), -days);
