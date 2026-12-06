@@ -6,9 +6,11 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { msPerWeek } from '../../../constants/time.mjs';
+import { bondScoreMax } from '../../../config/groomConfig.mjs';
 import {
   getAvailableInteractions,
   calculateRelationshipLevel,
+  relationshipLevels,
 } from '../services/enhancedGroomInteractions.mjs';
 import { getHorseAgeDays, liveHorseAgeYears } from '../../../utils/horseAge.mjs';
 
@@ -39,7 +41,7 @@ export async function getEnhancedInteractions(req, res) {
 
     // Use validated resources from middleware (ownership already verified by requireOwnership middleware)
     // Fetch full groom and horse data with all needed fields
-    const [groom, horse] = await Promise.all([
+    const [groom, horse, bondingPoints] = await Promise.all([
       prisma.groom.findUnique({
         where: { id: parseInt(groomId) },
         select: {
@@ -64,6 +66,7 @@ export async function getEnhancedInteractions(req, res) {
           bondScore: true,
         },
       }),
+      getPairBond(parseInt(groomId), parseInt(horseId)),
     ]);
 
     // Resources are guaranteed to exist and be owned by user due to middleware validation
@@ -77,7 +80,7 @@ export async function getEnhancedInteractions(req, res) {
     const ageInDays = getHorseAgeDays(horse.dateOfBirth);
 
     // Get relationship level
-    const relationshipLevel = calculateRelationshipLevel(horse.bondScore || 0);
+    const relationshipLevel = calculateRelationshipLevel(bondingPoints);
 
     // Get available interactions
     const availableInteractions = getAvailableInteractions(groom, horse);
@@ -125,13 +128,7 @@ export async function getEnhancedInteractions(req, res) {
           ageInDays,
           bondScore: horse.bondScore,
         },
-        relationship: {
-          level: relationshipLevel.name,
-          levelNumber: relationshipLevel.level,
-          bondingPoints: horse.bondScore || 0,
-          nextThreshold: getNextThreshold(relationshipLevel.level),
-          multiplier: relationshipLevel.multiplier,
-        },
+        relationship: relationshipSummary(bondingPoints, relationshipLevel),
         availableInteractions,
         recentInteractions,
         recommendations: generateInteractionRecommendations(groom, horse, relationshipLevel),
@@ -180,7 +177,7 @@ export async function getRelationshipDetails(req, res) {
     // the 'or not owned' wording) in case middleware is ever bypassed.
     const horse = await prisma.horse.findUnique({
       where: { id: parseInt(horseId) },
-      select: { bondScore: true, name: true, userId: true },
+      select: { userId: true },
     });
 
     if (!horse || horse.userId !== userId) {
@@ -191,22 +188,17 @@ export async function getRelationshipDetails(req, res) {
       });
     }
 
-    const relationshipLevel = calculateRelationshipLevel(horse.bondScore || 0);
+    const bondingPoints = await getPairBond(parseInt(groomId), parseInt(horseId));
+    const relationshipLevel = calculateRelationshipLevel(bondingPoints);
 
     // Calculate relationship statistics
-    const stats = calculateRelationshipStats(interactions);
+    const stats = calculateRelationshipStats(interactions, bondingPoints);
 
     res.status(200).json({
       success: true,
       message: 'Relationship details retrieved successfully',
       data: {
-        relationship: {
-          level: relationshipLevel.name,
-          levelNumber: relationshipLevel.level,
-          bondingPoints: horse.bondScore || 0,
-          nextThreshold: getNextThreshold(relationshipLevel.level),
-          multiplier: relationshipLevel.multiplier,
-        },
+        relationship: relationshipSummary(bondingPoints, relationshipLevel),
         statistics: stats,
         recentInteractions: interactions.slice(0, 10),
         milestones: generateRelationshipMilestones(interactions, relationshipLevel),
@@ -224,9 +216,25 @@ export async function getRelationshipDetails(req, res) {
 
 // Helper functions
 
-function getNextThreshold(currentLevel) {
-  const levels = [0, 20, 50, 100, 200, 350, 500];
-  return levels[currentLevel + 1] || null;
+async function getPairBond(groomId, horseId) {
+  const pair = await prisma.groomHorseSynergy.findUnique({
+    where: { groomIdHorseId: { groomId, horseId } },
+    select: { synergyScore: true },
+  });
+  return pair?.synergyScore ?? 0;
+}
+
+function relationshipSummary(bondingPoints, relationshipLevel) {
+  const nextLevel = Object.values(relationshipLevels).find(
+    level => level.level === relationshipLevel.level + 1,
+  );
+  return {
+    level: relationshipLevel.name,
+    levelNumber: relationshipLevel.level,
+    bondingPoints,
+    nextThreshold: nextLevel && nextLevel.threshold <= bondScoreMax ? nextLevel.threshold : null,
+    multiplier: relationshipLevel.multiplier,
+  };
 }
 
 export function generateInteractionRecommendations(groom, horse, relationshipLevel) {
@@ -257,9 +265,8 @@ export function generateInteractionRecommendations(groom, horse, relationshipLev
   return recommendations;
 }
 
-function calculateRelationshipStats(interactions) {
+function calculateRelationshipStats(interactions, bondingPoints) {
   const totalInteractions = interactions.length;
-  const totalBonding = interactions.reduce((sum, i) => sum + (i.bondingChange || 0), 0);
   const averageQuality =
     interactions.length > 0 ? interactions.filter(i => i.quality).length / interactions.length : 0;
 
@@ -272,7 +279,7 @@ function calculateRelationshipStats(interactions) {
 
   return {
     totalInteractions,
-    totalBonding,
+    totalBonding: bondingPoints,
     averageQuality: Math.round(averageQuality * 100),
     qualityDistribution,
     firstInteraction: interactions[interactions.length - 1]?.timestamp || null,

@@ -195,6 +195,60 @@ describe('groom horse: a grown horse', () => {
     expect(synergy.sessionsTogether).toBe(1);
   }, 60000);
 
+  it('reads durable groom bond across reassignment in both enhanced endpoints', async () => {
+    const horse = await makeHorse(alice, 'pair-read', { ageDays: 35, bondScore: 40 });
+    const firstGroom = await makeGroom(alice, 'pair-read-first');
+    const replacement = await makeGroom(alice, 'pair-read-second');
+    await assign(alice, horse, firstGroom);
+    await prisma.groomHorseSynergy.create({
+      data: { horseId: horse.id, groomId: firstGroom.id, synergyScore: 95 },
+    });
+
+    const groomed = await post(alice, groomUrl(horse));
+    expect(groomed.status).toBe(200);
+    expect(groomed.body.data.bond).toBe(45);
+
+    const replacePrimary = groom =>
+      post(alice, '/api/v1/groom-assignments', { horseId: horse.id, groomId: groom.id, replacePrimary: true });
+    const readBoth = async groom => {
+      const [details, interactions] = await Promise.all([
+        get(alice, `/api/v1/grooms/enhanced/relationship/${groom.id}/${horse.id}`),
+        get(alice, `/api/v1/grooms/enhanced/interactions/${groom.id}/${horse.id}`),
+      ]);
+      expect([details.status, interactions.status]).toEqual([200, 200]);
+      return [details.body.data, interactions.body.data];
+    };
+
+    expect((await replacePrimary(replacement)).status).toBe(201);
+    const [newDetails, newInteractions] = await readBoth(replacement);
+    expect([newDetails.relationship.bondingPoints, newInteractions.relationship.bondingPoints]).toEqual([0, 0]);
+    const stranger = { level: 'Stranger', levelNumber: 0, bondingPoints: 0, nextThreshold: 20, multiplier: 0.8 };
+    expect(newDetails.relationship).toEqual(stranger);
+    expect(newInteractions.relationship).toEqual(stranger);
+    expect(newDetails.statistics).toMatchObject({ totalInteractions: 0, totalBonding: 0 });
+    expect(newDetails.milestones).toEqual([]);
+    expect(newInteractions.recentInteractions).toEqual([]);
+    expect(newInteractions.recommendations).toEqual(
+      expect.arrayContaining([expect.objectContaining({ type: 'dailyCare' })]),
+    );
+    expect(newInteractions.horse.bondScore).toBe(45);
+
+    expect((await replacePrimary(firstGroom)).status).toBe(201);
+    const [returningDetails, returningInteractions] = await readBoth(firstGroom);
+    const trusted = { level: 'Trusted', levelNumber: 3, bondingPoints: 100, nextThreshold: null, multiplier: 1.2 };
+    expect(returningDetails.relationship).toEqual(trusted);
+    expect(returningInteractions.relationship).toEqual(trusted);
+    expect(returningDetails.statistics).toMatchObject({ totalInteractions: 1, totalBonding: 100 });
+    expect(returningDetails.milestones).toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: 'Trusted Companion', achieved: true })]),
+    );
+    expect(returningInteractions.recommendations).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ type: 'dailyCare' })]),
+    );
+    expect(returningInteractions.recentInteractions).toEqual([expect.objectContaining({ bondingChange: 5 })]);
+    expect(returningInteractions.horse.bondScore).toBe(45);
+  }, 60000);
+
   it('refuses a second groom the same Eastern day and changes nothing', async () => {
     const horse = await makeHorse(alice, 'twice', { bondScore: 10 });
     await assign(alice, horse, await makeGroom(alice, 'twice-groom'));
