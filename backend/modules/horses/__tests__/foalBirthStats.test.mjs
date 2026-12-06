@@ -69,4 +69,21 @@ describe('inheritedBaseStats', () => {
     // Independent rolls: a foal's 12 stats are not all moved by the same amount.
     expect(Math.max(...differentValues)).toBeGreaterThan(1);
   });
+
+  // Owner ruling 2026-12-04 (Equoria-6euf8 / BF-13): all 7 pregnancy days fed
+  // grants 0%/1%/2%/3%/4% extra inherited birth stat boost.
+  it.each([
+    [0, 100],
+    [1, 101],
+    [2, 102],
+    [3, 103],
+    [4, 104],
+  ])('applies %i%% pregnancy feed stat boost on middle roll (%i -> %i)', (boostPct, expected) => {
+    expect(inheritedBaseStats(allStats(100), allStats(100), () => 0.5, boostPct)).toEqual(allStats(expected));
+  });
+
+  it('ignores non-positive or non-finite pregnancyStatBoostPct values', () => {
+    expect(inheritedBaseStats(allStats(100), allStats(100), () => 0.5, -5)).toEqual(allStats(100));
+    expect(inheritedBaseStats(allStats(100), allStats(100), () => 0.5, Number.NaN)).toEqual(allStats(100));
+  });
 });

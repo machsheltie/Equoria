@@ -61,21 +61,6 @@ import { gameCalendarDate, gameDayIndex, startOfGameDayIndex } from '../../../ut
 // Gestation length; mirrors pregnancyBonus.mjs gestationDays, kept local for the job's date math.
 const gestationDays = 7;
 
-/**
- * Pool of bonus epigenetic traits the pregnancy formula can roll on top of
- * the regular at-birth pipeline. The first trait NOT already present is
- * added so duplicates are avoided.
- *
- * Equoria-9o3n7.4: repointed at APPROVED, effect-backed traits only (the
- * former wellNourished/vigorous/undernourished/weakImmunity/lowVigor pool had
- * no traitEffects entry and no definition, so its rolls did nothing).
- */
-// Owner ruling 2026-10-27 (q117, Equoria-2d55z): only roster traits are ever
-// generated, so athletic, calm, lowImmunity, nervous and reactive (no longer
-// traits) left both pools. Order is unchanged for the names that remain.
-const pregnancyBonusPositiveTraits = Object.freeze(['resilient', 'peopleTrusting']);
-const pregnancyBonusNegativeTraits = Object.freeze(['fragile']);
-
 /** One trait list of a stored epigeneticModifiers value; [] when absent or not a list. */
 function traitList(modifiers, key) {
   const list = modifiers?.[key];
@@ -104,44 +89,6 @@ function collectActiveTraits(modifiers) {
 
 /** Error code thrown when the guarded pregnancy claim matches no row. */
 export const pregnancyNotClaimable = 'pregnancyNotClaimable';
-
-function pickFirstUnused(pool, existing) {
-  for (const trait of pool) {
-    if (!existing.includes(trait)) {
-      return trait;
-    }
-  }
-  return null;
-}
-
-/**
- * Map a mare's canonical health grade + bondScore to the 0-100 feedQuality
- * metric used by `applyEpigeneticTraitsAtBirth` (Equoria-26egc / BF-04).
- */
-function assessFeedQualityFromMare(mare, healthGrade) {
-  try {
-    const baseByGrade = {
-      excellent: 90,
-      veryGood: 82,
-      good: 75,
-      fair: 55,
-      bad: 25,
-    };
-    let feedQuality = baseByGrade[healthGrade] ?? 50;
-    const bondScore = mare.bondScore;
-    if (bondScore >= 80) {
-      feedQuality += 10;
-    } else if (bondScore >= 60) {
-      feedQuality += 5;
-    } else if (bondScore <= 30) {
-      feedQuality -= 10;
-    }
-    return Math.max(0, Math.min(100, feedQuality));
-  } catch (error) {
-    logger.error(`[foalingService.assessFeedQualityFromMare] ${error.message}`);
-    return 50;
-  }
-}
 
 /**
  * Materialise a foal from a mare's pregnancy state.
@@ -196,11 +143,21 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
   }
 
   // A foal is born with its mare's health and hunger (owner ruling 2026-10-23,
-  // Equoria-w4ivy). A caller's snapshot may not carry the care clocks; read them.
-  if (dam.lastVettedDate === undefined || dam.lastFedDate === undefined) {
+  // Equoria-w4ivy), and foaling reads real pregnancyFeedingsByTier (Equoria-6euf8).
+  // A caller's snapshot may omit care clocks or feeding counters; read them.
+  if (
+    dam.lastVettedDate === undefined ||
+    dam.lastFedDate === undefined ||
+    dam.pregnancyFeedingsByTier === undefined
+  ) {
     const careRow = await prisma.horse.findUnique({
       where: { id: damId },
-      select: { lastVettedDate: true, lastFedDate: true, hungerSince: true },
+      select: {
+        lastVettedDate: true,
+        lastFedDate: true,
+        hungerSince: true,
+        pregnancyFeedingsByTier: true,
+      },
     });
     dam = { ...dam, ...careRow };
   }
@@ -210,7 +167,9 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
     throw new Error(`createFoalFromPregnancy: pregnancy sire ${sireId} not found`);
   }
 
-  // Canonical care-derived mare health (Equoria-w4ivy, Equoria-pw7cm, Equoria-26egc).
+  // Canonical care-derived mare health (Equoria-w4ivy, Equoria-pw7cm, Equoria-26egc)
+  // + real 7-day pregnancy feed coverage (Equoria-6euf8 / BF-13; BRE-07 removed
+  // the stale assessFeedQualityFromMare() proxy).
   const foalingNow = options.now instanceof Date ? options.now : new Date();
   const damHealthGrade = horseHealthGrade(dam, foalingNow);
   const mareStats = {
@@ -220,13 +179,19 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
     healthStatus: toHealthWord(damHealthGrade),
   };
   const lineage = await gatherLineage(sireId, damId, 3);
-  const feedQuality = assessFeedQualityFromMare(mareStats, damHealthGrade);
+  const pregnancyNutrition = calculatePregnancyEpigeneticChances(dam.pregnancyFeedingsByTier);
+  const feedQuality = pregnancyNutrition.feedQuality;
+  const positiveChance =
+    options.positiveTraitChance !== undefined
+      ? Math.max(0, Number(options.positiveTraitChance) || 0)
+      : pregnancyNutrition.positiveChance;
+  const birthStatBoostPct = pregnancyNutrition.birthStatBoostPct;
 
   // §A inheritance: each parent's carried traits. Tests seed it (`epigeneticSeed`, `traitRng`).
   const damTraits = collectEpigeneticTraits(dam.epigeneticModifiers);
   const sireTraits = collectEpigeneticTraits(sire.epigeneticModifiers);
   // An inherited trait takes its state on the parent that passed it on (q354, q355); a
-  // prenatal or bonus trait is active if either parent shows it (q98, kept by q356).
+  // prenatal trait is active if either parent shows it (q98, kept by q356).
   const sireActiveTraits = collectActiveTraits(sire.epigeneticModifiers);
   const damActiveTraits = collectActiveTraits(dam.epigeneticModifiers);
   const parentActiveTraits = [...new Set([...damActiveTraits, ...sireActiveTraits])];
@@ -237,6 +202,7 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
     lineage,
     feedQuality,
     negativeRollMultiplier,
+    positiveInheritanceBonus: positiveChance / 100,
     sireTraits,
     damTraits,
     parentActiveTraits,
@@ -250,42 +216,14 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
   const hiddenTraits = [...(epigeneticTraits.hidden || [])];
   const dormant = [...(epigeneticTraits.dormant || [])]; // revealed but switched off (q355)
 
-  // B5: per-feeding pregnancy bonus rolls. The foaling job passes
-  // positiveTraitChance / negativeTraitChance (0..100 percent points)
-  // computed by calculatePregnancyEpigeneticChances(); independent rolls.
+  // Owner ruling 2026-12-04 (Equoria-6euf8 / BF-13): pregnancy feed boosts
+  // inheriting parents' positive traits (applied in Stage 0 above) and grants
+  // 0/1/2/3/4% birth stat boost when all 7 days are fed; `fragile` comes
+  // strictly from inbreeding only (never missed feeds, negativeChance = 0).
   const rng = typeof options.rng === 'function' ? options.rng : Math.random;
-  const positiveChance = Number(options.positiveTraitChance) || 0;
-  // A Fair mare raises the CURRENT negative-trait chance by 25%, a Bad mare by
-  // 50% (owner ruling 2026-10-23, Equoria-w4ivy); no other odds move.
-  const negativeChance = Math.min(
-    100,
-    (Number(options.negativeTraitChance) || 0) * negativeRollMultiplier,
-  );
+  const negativeChance = 0;
   const positiveTraits = [...(epigeneticTraits.positive || [])];
   const negativeTraits = [...(epigeneticTraits.negative || [])];
-
-  // A bonus trait is hidden unless a parent had it active and revealed (q98, kept by q356).
-  const carriedTraits = () => [...positiveTraits, ...negativeTraits, ...hiddenTraits, ...dormant];
-  const bornAs = (trait, activeList) =>
-    parentActiveTraits.includes(trait) ? activeList : hiddenTraits;
-  if (positiveChance > 0 && rng() * 100 < positiveChance) {
-    const bonus = pickFirstUnused(pregnancyBonusPositiveTraits, carriedTraits());
-    if (bonus) {
-      bornAs(bonus, positiveTraits).push(bonus);
-      logger.info(
-        `[foalingService] Bonus positive epigenetic trait '${bonus}' rolled (chance=${positiveChance}%)`,
-      );
-    }
-  }
-  if (negativeChance > 0 && rng() * 100 < negativeChance) {
-    const bonus = pickFirstUnused(pregnancyBonusNegativeTraits, carriedTraits());
-    if (bonus) {
-      bornAs(bonus, negativeTraits).push(bonus);
-      logger.info(
-        `[foalingService] Bonus negative epigenetic trait '${bonus}' rolled (chance=${negativeChance}%)`,
-      );
-    }
-  }
 
   // The foal is its parents' breed; nobody chooses it (Equoria-5nwwf). A pre-ruling
   // pregnancy with a sire of another breed still foals, as the dam's (a throw strands her).
@@ -392,10 +330,17 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
     rng,
   });
 
-  // Equoria-fq9ob (q247): parents' average +/-10% per stat, plus the lineage bonus.
+  // Equoria-fq9ob (q247) + Equoria-6euf8 (BF-13): parents' average +/-10% per
+  // stat, boosted by 0/1/2/3/4% when all 7 gestation days were fed, plus lineage bonus.
   // Drawn last so seeded colour/sex/discipline rolls are unchanged; statRng is a test seam.
   const statRng = typeof options.statRng === 'function' ? options.statRng : rng;
-  const birthStats = await resolveFoalBirthStats({ sireId, damId, lineage, rng: statRng });
+  const birthStats = await resolveFoalBirthStats({
+    sireId,
+    damId,
+    lineage,
+    rng: statRng,
+    pregnancyStatBoostPct: birthStatBoostPct,
+  });
 
   const foalingDate = gameCalendarDate(foalingNow);
   const horseData = {
@@ -482,7 +427,13 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
     breedingAnalysis: {
       feedQuality,
       lineageCount: lineage.length,
-      pregnancyBonus: { positiveChance, negativeChance },
+      pregnancyBonus: {
+        positiveChance,
+        negativeChance,
+        birthStatBoostPct,
+        allDaysFed: pregnancyNutrition.allDaysFed,
+      },
+      negativeRollMultiplier,
       damHealthGrade,
       sire: { id: sire.id, name: sire.name },
       dam: { id: dam.id, name: dam.name },
@@ -550,17 +501,12 @@ export async function runFoalingJob({ now = new Date(), rng = Math.random, trait
     // next run; a parallel runner that foaled her first makes the claim match
     // nothing, which is a skip, not an error.
     try {
-      const chances = calculatePregnancyEpigeneticChances(snapshot.pregnancyFeedingsByTier);
-      const { positiveChance, negativeChance } = chances;
-
       await createFoalFromPregnancy({
         damId,
         options: {
           damSnapshot: snapshot,
           dueBy: cutoff,
           now,
-          positiveTraitChance: positiveChance,
-          negativeTraitChance: negativeChance,
           rng,
           traitRng,
           name: snapshot.pendingFoalName ?? undefined,

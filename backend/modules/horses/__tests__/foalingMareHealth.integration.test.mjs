@@ -94,26 +94,27 @@ afterAll(async () => {
   await cleanup.run();
 }, 30000);
 
-describe('negative-trait chance by the mare health at foaling (Equoria-w4ivy)', () => {
-  it('leaves the chance alone for an Excellent mare', async () => {
+describe('negative-trait multiplier by mare health at foaling (Equoria-w4ivy, Equoria-6euf8)', () => {
+  it('leaves the negative roll multiplier at 1 for an Excellent mare', async () => {
     const dam = await pregnantMare('excellent', { lastVettedDate: vettedDaysAgo(0), lastFedDate: new Date() });
     const { breedingAnalysis } = await foalWith(dam.id);
     expect(breedingAnalysis.damHealthGrade).toBe('excellent');
-    expect(breedingAnalysis.pregnancyBonus.negativeChance).toBe(40);
+    expect(breedingAnalysis.negativeRollMultiplier).toBe(1);
+    expect(breedingAnalysis.pregnancyBonus.negativeChance).toBe(0);
   });
 
-  it('raises it 25% for a Fair mare (vetted 22 days ago)', async () => {
+  it('raises the negative roll multiplier to 1.25 for a Fair mare (vetted 22 days ago)', async () => {
     const dam = await pregnantMare('fair', { lastVettedDate: vettedDaysAgo(22), lastFedDate: new Date() });
     const { breedingAnalysis } = await foalWith(dam.id);
     expect(breedingAnalysis.damHealthGrade).toBe('fair');
-    expect(breedingAnalysis.pregnancyBonus.negativeChance).toBe(50);
+    expect(breedingAnalysis.negativeRollMultiplier).toBe(1.25);
   });
 
-  it('raises it 50% for a Bad mare (vetted 29 days ago), and leaves the positive chance alone', async () => {
+  it('raises the negative roll multiplier to 1.5 for a Bad mare (vetted 29 days ago), and leaves positiveChance alone', async () => {
     const dam = await pregnantMare('bad', { lastVettedDate: vettedDaysAgo(29), lastFedDate: new Date() });
     const { breedingAnalysis } = await foalWith(dam.id);
     expect(breedingAnalysis.damHealthGrade).toBe('bad');
-    expect(breedingAnalysis.pregnancyBonus.negativeChance).toBe(60);
+    expect(breedingAnalysis.negativeRollMultiplier).toBe(1.5);
     expect(breedingAnalysis.pregnancyBonus.positiveChance).toBe(30);
   });
 
@@ -122,42 +123,40 @@ describe('negative-trait chance by the mare health at foaling (Equoria-w4ivy)', 
     const dam = await pregnantMare('hungry', { lastVettedDate: vettedDaysAgo(0), lastFedDate: null });
     const { breedingAnalysis } = await foalWith(dam.id);
     expect(breedingAnalysis.damHealthGrade).toBe('good');
-    expect(breedingAnalysis.pregnancyBonus.negativeChance).toBe(40);
+    expect(breedingAnalysis.negativeRollMultiplier).toBe(1);
   });
 
-  it('derives breedingAnalysis.feedQuality from canonical horseHealthGrade even when raw healthStatus is Excellent (Equoria-26egc)', async () => {
-    const excellentDam = await pregnantMare('fq-excellent', {
-      bondScore: 50,
+  // Old contract (Equoria-26egc): assessFeedQualityFromMare derived feedQuality from health grade + bond.
+  // Owner ruling 2026-12-04 (Equoria-6euf8 / BRE-07): assessFeedQualityFromMare deleted;
+  // foaling reads ONLY canonical horseHealthGrade + real pregnancyFeedingsByTier.
+  it('derives breedingAnalysis.feedQuality strictly from real pregnancyFeedingsByTier (BRE-07 / Equoria-6euf8)', async () => {
+    const unfedExcellentDam = await pregnantMare('fq-unfed', {
       lastVettedDate: vettedDaysAgo(0),
       lastFedDate: new Date(),
+      pregnancyFeedingsByTier: {},
     });
-    const veryGoodDam = await pregnantMare('fq-verygood', {
-      bondScore: 50,
-      lastVettedDate: vettedDaysAgo(10),
+    const basicDam = await pregnantMare('fq-basic', {
+      lastVettedDate: vettedDaysAgo(0),
       lastFedDate: new Date(),
+      pregnancyFeedingsByTier: { basic: 7 },
     });
-    const fairDam = await pregnantMare('fq-fair', {
-      bondScore: 50,
-      lastVettedDate: vettedDaysAgo(22),
-      lastFedDate: new Date(),
-    });
-    const badDam = await pregnantMare('fq-bad', {
-      bondScore: 50,
+    const eliteDam = await pregnantMare('fq-elite', {
       lastVettedDate: vettedDaysAgo(29),
       lastFedDate: new Date(),
+      pregnancyFeedingsByTier: { elite: 7 },
     });
 
-    const [excRes, vgRes, fairRes, badRes] = await Promise.all([
-      foalWith(excellentDam.id),
-      foalWith(veryGoodDam.id),
-      foalWith(fairDam.id),
-      foalWith(badDam.id),
+    const [unfedRes, basicRes, eliteRes] = await Promise.all([
+      foalWith(unfedExcellentDam.id),
+      foalWith(basicDam.id),
+      foalWith(eliteDam.id),
     ]);
 
-    expect(excRes.breedingAnalysis.feedQuality).toBe(90);
-    expect(vgRes.breedingAnalysis.feedQuality).toBe(82);
-    expect(fairRes.breedingAnalysis.feedQuality).toBe(55);
-    expect(badRes.breedingAnalysis.feedQuality).toBe(25);
+    expect(unfedRes.breedingAnalysis.damHealthGrade).toBe('excellent');
+    expect(unfedRes.breedingAnalysis.feedQuality).toBe(0);
+    expect(basicRes.breedingAnalysis.feedQuality).toBe(60);
+    expect(eliteRes.breedingAnalysis.damHealthGrade).toBe('bad');
+    expect(eliteRes.breedingAnalysis.feedQuality).toBe(100);
   });
 });
 

@@ -71,10 +71,17 @@ describe('pregnancy feed-tier mechanic still biases foal outcomes (Equoria-9o3n7
     expect(poor.positiveChance).toBe(0);
   });
 
-  it('under-feeding raises negativeChance (missed days penalty)', () => {
+  // Old contract: under-feeding raised negativeChance (5%/missed day -> fragile).
+  // Owner ruling 2026-12-04 (Equoria-6euf8 / BF-13): fragile comes strictly from
+  // inbreeding only (never missed feeds); missed feeds instead forfeit the 7-day
+  // birth stat boost and dilute positiveChance.
+  it('missed days forfeit birthStatBoostPct and never roll fragile (negativeChance = 0)', () => {
     const fed = calculatePregnancyEpigeneticChances({ elite: 7 });
     const neglected = calculatePregnancyEpigeneticChances({ elite: 2 }); // 5 missed days
-    expect(neglected.negativeChance).toBeGreaterThan(fed.negativeChance);
+    expect(fed.birthStatBoostPct).toBe(4);
+    expect(neglected.birthStatBoostPct).toBe(0);
+    expect(neglected.positiveChance).toBeLessThan(fed.positiveChance);
+    expect(neglected.negativeChance).toBe(0);
     expect(fed.negativeChance).toBe(0);
   });
 });

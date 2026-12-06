@@ -31,7 +31,6 @@ import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 // Owner ruling 2026-10-27 (q117): the bonus pools hold roster traits only
 // (athletic, calm, lowImmunity, nervous and reactive are no longer traits).
 const positiveBonusPool = /^(resilient|peopleTrusting)$/;
-const negativeBonusPool = /^fragile$/;
 
 const dayMs = 24 * 60 * 60 * 1000;
 
@@ -265,7 +264,10 @@ describe('runFoalingJob (B5)', () => {
     expect(foals.length).toBe(1);
   });
 
-  it('zero feedings: 35% negative_chance applied; foal still born', async () => {
+  // Old contract: zero feedings applied a 35% negativeChance rolling `fragile`.
+  // Owner ruling 2026-12-04 (Equoria-6euf8 / BF-13): `fragile` comes STRICTLY
+  // from inbreeding only (never missed feeds), and 0 feedings earns no bonus.
+  it('zero feedings: never awards fragile from missed feeds; foal still born', async () => {
     const user = await createUser('zerofeed');
     createdUserIds.push(user.id);
 
@@ -276,8 +278,7 @@ describe('runFoalingJob (B5)', () => {
       pregnancyFeedingsByTier: {},
     });
 
-    // rng=()=>0 forces both rolls to succeed → bonus negative trait inserted.
-    const result = await runFoalingJob({ rng: () => 0 });
+    const result = await runFoalingJob({ rng: () => 0, traitRng: () => 0 });
     expect(result.foalsBorn).toBeGreaterThanOrEqual(1);
 
     const refreshedDam = await prisma.horse.findUnique({ where: { id: dam.id } });
@@ -286,13 +287,15 @@ describe('runFoalingJob (B5)', () => {
     const foals = await prisma.horse.findMany({ where: { damId: dam.id } });
     expect(foals.length).toBe(1);
     const epi = foals[0].epigeneticModifiers || {};
-    // Owner ruling 2026-10-26 (q98, Equoria-2d55z): a bonus trait is carried
-    // hidden, because neither parent has it active and revealed.
-    expect(epi.hidden).toEqual(expect.arrayContaining([expect.stringMatching(negativeBonusPool)]));
+    const allTraits = [...(epi.positive || []), ...(epi.negative || []), ...(epi.hidden || [])];
+    expect(allTraits).not.toContain('fragile');
     expect(epi.negative).toEqual([]);
   });
 
-  it('positive bonus roll: high-tier feedings + rng=0 produces a positive bonus trait', async () => {
+  // Owner ruling 2026-12-04 (Equoria-6euf8 / BF-13): high-tier feedings raise
+  // feedQuality (>= 80 -> well-kept mare Stage 1 resilient) and boost inheriting
+  // parents' positive traits (0..+20%).
+  it('positive bonus roll: high-tier feedings + traitRng=0 yields well-kept-mare resilient (hidden)', async () => {
     const user = await createUser('posroll');
     createdUserIds.push(user.id);
 
@@ -300,16 +303,16 @@ describe('runFoalingJob (B5)', () => {
       userId: user.id,
       breedId,
       inFoalSinceDate: new Date(Date.now() - 8 * dayMs),
-      pregnancyFeedingsByTier: { elite: 7 }, // positiveChance = 20%
+      pregnancyFeedingsByTier: { elite: 7 }, // feedQuality = 100 >= 80, positiveChance = 20%
     });
 
-    const result = await runFoalingJob({ rng: () => 0 });
+    const result = await runFoalingJob({ rng: () => 0, traitRng: () => 0 });
     expect(result.foalsBorn).toBeGreaterThanOrEqual(1);
 
     const foals = await prisma.horse.findMany({ where: { damId: dam.id } });
     expect(foals.length).toBe(1);
     const epi = foals[0].epigeneticModifiers || {};
-    // Owner ruling 2026-10-26 (q98, Equoria-2d55z): a bonus trait is carried
+    // Owner ruling 2026-10-26 (q98, Equoria-2d55z): a prenatal trait is carried
     // hidden, because neither parent has it active and revealed.
     expect(epi.hidden).toEqual(expect.arrayContaining([expect.stringMatching(positiveBonusPool)]));
     expect(epi.positive).toEqual([]);
@@ -424,7 +427,11 @@ describe('runFoalingJob (B5)', () => {
     expect(result.foalsBorn).toBeGreaterThanOrEqual(1);
   });
 
-  it('createFoalFromPregnancy: positive/negative chance overrides force trait insertion', async () => {
+  // Old contract: positiveTraitChance/negativeTraitChance rolled directly into
+  // pregnancyBonus{Positive,Negative}Traits (including fragile).
+  // Owner ruling 2026-12-04 (Equoria-6euf8 / BF-13): positiveTraitChance boosts
+  // inheriting parents' positive traits (Stage 0) and missed feeds never roll fragile.
+  it('createFoalFromPregnancy: positiveTraitChance boosts parent positive-trait inheritance and never invents fragile', async () => {
     const user = await createUser('direct');
     createdUserIds.push(user.id);
 
@@ -434,26 +441,25 @@ describe('runFoalingJob (B5)', () => {
       inFoalSinceDate: new Date(Date.now() - 8 * dayMs),
       pregnancyFeedingsByTier: {},
     });
+    await prisma.horse.update({
+      where: { id: dam.id },
+      data: { epigeneticModifiers: { positive: ['brave'], negative: [], hidden: [] } },
+    });
 
     const result = await createFoalFromPregnancy({
       damId: dam.id,
       options: {
-        positiveTraitChance: 100, // guaranteed positive bonus trait
-        negativeTraitChance: 100, // guaranteed negative bonus trait
+        positiveTraitChance: 75, // 25% base + 75% = 100% inheritance of dam's positive trait
         rng: () => 0,
+        traitRng: () => 0.5, // would fail plain 25%, passes boosted 100%
       },
     });
 
     expect(result.foal).toBeTruthy();
     expect(result.appliedTraits).toBeTruthy();
     const epi = result.foal.epigeneticModifiers || {};
-    // Owner ruling 2026-10-26 (q98, Equoria-2d55z): a bonus trait is carried
-    // hidden, because neither parent has it active and revealed.
-    expect(epi.hidden).toEqual(
-      expect.arrayContaining([expect.stringMatching(positiveBonusPool), expect.stringMatching(negativeBonusPool)]),
-    );
-    expect(epi.positive).toEqual([]);
-    expect(epi.negative).toEqual([]);
+    expect(epi.positive).toContain('brave');
+    expect([...epi.negative, ...epi.hidden]).not.toContain('fragile');
   });
 
   it('pendingFoalName: foaling job uses caller-specified foal name from dam record', async () => {

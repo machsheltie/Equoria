@@ -126,6 +126,7 @@ function stateOnParent(parent, trait) {
  * @param {Array}  params.lineage - ancestor records (inbreeding check)
  * @param {number} params.feedQuality - 0-100
  * @param {number} [params.negativeRollMultiplier] - mare-health multiplier on every negative roll (default 1)
+ * @param {number} [params.positiveInheritanceBonus] - pregnancy feed bonus in [0, 1] added to each positive parent-trait inheritance roll (Equoria-6euf8 / BF-13; default 0)
  * @param {string[]} [params.sireTraits] - sire's epigenetic traits (pos∪neg∪hidden)
  * @param {string[]} [params.damTraits]  - dam's epigenetic traits (pos∪neg∪hidden)
  * @param {string[]} [params.parentActiveTraits] - traits active and revealed on
@@ -144,6 +145,7 @@ export function applyEpigeneticTraitsAtBirth({
   lineage,
   feedQuality,
   negativeRollMultiplier = 1,
+  positiveInheritanceBonus = 0,
   sireTraits = [],
   damTraits = [],
   parentActiveTraits = [],
@@ -199,13 +201,23 @@ export function applyEpigeneticTraitsAtBirth({
     active: rosterTraitsOf(damActiveTraits ?? parentActiveTraits),
     dormant: rosterTraitsOf(damDormantTraits),
   };
+  const positiveBonus =
+    typeof positiveInheritanceBonus === 'number' && Number.isFinite(positiveInheritanceBonus)
+      ? Math.max(0, positiveInheritanceBonus)
+      : 0;
+  const positiveInheritanceChance = Math.min(1, inheritanceChance + positiveBonus);
   // The best state an inherited trait had on a parent whose roll passed it on
   // (q354, q355). Same rolls, same order as before: only who won is kept.
   const inheritedState = new Map();
   const parentTraits = [...new Set([...sireCarried, ...damCarried])];
   for (const trait of parentTraits) {
     const def = getTraitDefinition(trait);
-    const p = def?.type === 'negative' ? negativeChance(inheritanceChance) : inheritanceChance;
+    const p =
+      def?.type === 'negative'
+        ? negativeChance(inheritanceChance)
+        : def?.type === 'positive'
+          ? positiveInheritanceChance
+          : inheritanceChance;
     const carriers = [sire, dam].filter(parent => parent.carried.has(trait));
     let inherited = false;
     for (const carrier of carriers) {

@@ -1,29 +1,31 @@
 /**
- * Pregnancy bonus formula (feed-system redesign 2026-04-29).
+ * Pregnancy nutrition & bonus formula (feed-system redesign 2026-04-29;
+ * updated by owner rulings 2026-12-04, Equoria-6euf8 / BF-13).
  *
- * Pure function: takes the per-tier feeding counters accrued during a
- * mare's 7-day in-foal window and returns the epigenetic-trait probability
- * adjustments to apply at foaling.
+ * Pure function: takes the per-tier feeding counters accrued during a mare's
+ * 7-day in-foal window and returns the foaling nutrition effects:
  *
- * Contract: docs/features/feed-system.md § Pregnancy-care contract.
- *
- * Formula:
- *   - Each tier has a per-feeding bonus weight (basic 0%, performance 5%,
- *     performancePlus 10%, highPerformance 15%, elite 20%).
- *   - positiveChance = weightedSum / max(gestationDays, totalFeedings)
- *     The divisor floor at gestationDays prevents under-fed gestations from
- *     inflating the bonus. The max(...) cap also bounds the bonus when a
- *     mare is fed beyond the 7-day window (8th-day edge per §8.6).
- *   - negativeChance = unfedDays * negPerMissedDay
- *     Each missed day adds 5% chance of a negative epigenetic trait.
- *
- * At foaling: two independent rolls (positive + negative) — both can succeed,
- * both can fail. Trait selection is delegated to the existing trait-discovery
- * system (B5 wires this in).
+ *   1. Positive parent-trait inheritance boost (Option A — 7-day average):
+ *      - Basic 0%, Performance +5%, Performance Plus +10%,
+ *        High Performance +15%, Elite +20%, missed day = 0%.
+ *      - positiveChance = weightedSum / max(gestationDays, totalFeedings)
+ *        (adds percentage points to Stage 0 inheritance odds of parents'
+ *        positive traits in applyEpigeneticTraitsAtBirth).
+ *   2. Extra inherited birth stat boost (only when all 7 gestation days are fed):
+ *      - Basic 0%, Performance +1%, Performance Plus +2%,
+ *        High Performance +3%, Elite +4%.
+ *      - If totalFeedings < gestationDays (any missed day): 0%.
+ *      - If totalFeedings >= gestationDays: weightedStatSum / totalFeedings.
+ *   3. Canonical feed quality (0-100, replaces stale assessFeedQualityFromMare
+ *      BRE-07): derived strictly from real pregnancyFeedingsByTier (0 when unfed,
+ *      so no bonus is ever granted without feeding).
+ *   4. Missed feeds NEVER roll `fragile` (negativeChance is always 0):
+ *      owner ruling 2026-12-04 (BF-13) — `fragile` comes strictly from
+ *      inbreeding only.
  */
 
 /**
- * Per-feeding bonus weight (in percentage points) by tier.
+ * Per-feeding positive-trait inheritance bonus weight (percentage points) by tier.
  * Unknown tier keys are ignored.
  */
 export const pregnancyBonusPct = Object.freeze({
@@ -35,9 +37,37 @@ export const pregnancyBonusPct = Object.freeze({
 });
 
 /**
- * Percentage points added to negativeChance per missed day.
+ * Per-feeding extra inherited birth stat boost (percentage points) by tier,
+ * earned ONLY when all 7 gestation days are fed (Equoria-6euf8 / BF-13).
  */
-export const negPerMissedDay = 5;
+export const pregnancyStatBoostPct = Object.freeze({
+  basic: 0,
+  performance: 1,
+  performancePlus: 2,
+  highPerformance: 3,
+  elite: 4,
+});
+
+/**
+ * Per-feeding nutrition quality score (0-100) by tier. Divided by
+ * max(gestationDays, totalFeedings) so unfed mares score 0 and Basic-fed mares
+ * score 60 (below the 80 well-kept-mare threshold — no bonus without premium
+ * feeding).
+ */
+export const pregnancyFeedQualityScore = Object.freeze({
+  basic: 60,
+  performance: 75,
+  performancePlus: 85,
+  highPerformance: 95,
+  elite: 100,
+});
+
+/**
+ * Percentage points added to negativeChance per missed day.
+ * Owner ruling 2026-12-04 (BF-13): 0 — missed feeds never cause `fragile`
+ * (fragile comes strictly from inbreeding only).
+ */
+export const negPerMissedDay = 0;
 
 /**
  * Length of an Equoria gestation, in days. Doubles as the divisor floor.
@@ -45,34 +75,56 @@ export const negPerMissedDay = 5;
 export const gestationDays = 7;
 
 /**
- * Calculate the pregnancy epigenetic-trait probability adjustments at foaling.
+ * Calculate the pregnancy nutrition adjustments at foaling from real
+ * `pregnancyFeedingsByTier`.
  *
  * @param {Object<string, number>} [feedingsByTier] - Map of tier key → number of feedings.
- *   Keys MUST match `pregnancyBonusPct`. Unknown keys are silently ignored.
+ *   Keys MUST match `pregnancyBonusPct`. Unknown keys and non-positive counts are ignored.
  *   Missing/null/undefined input is treated as zero feedings.
- * @returns {{ positiveChance: number, negativeChance: number }}
- *   Both fields are percentages (0-100).
+ * @returns {{
+ *   positiveChance: number,
+ *   negativeChance: number,
+ *   birthStatBoostPct: number,
+ *   feedQuality: number,
+ *   allDaysFed: boolean,
+ *   totalFeedings: number,
+ * }}
  */
 export function calculatePregnancyEpigeneticChances(feedingsByTier) {
-  const counters = feedingsByTier ?? {};
+  const counters =
+    feedingsByTier && typeof feedingsByTier === 'object' && !Array.isArray(feedingsByTier)
+      ? feedingsByTier
+      : {};
 
   let totalFeedings = 0;
-  let weightedSum = 0;
+  let weightedTraitSum = 0;
+  let weightedStatSum = 0;
+  let weightedQualitySum = 0;
 
   for (const [tier, rawCount] of Object.entries(counters)) {
-    if (pregnancyBonusPct[tier] === null || pregnancyBonusPct[tier] === undefined) {
+    if (!Object.hasOwn(pregnancyBonusPct, tier)) {
       continue; // unknown tier key — ignore silently
     }
-    const count = Number(rawCount) || 0;
+    const parsed = Number(rawCount);
+    const count = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
     totalFeedings += count;
-    weightedSum += count * pregnancyBonusPct[tier];
+    weightedTraitSum += count * pregnancyBonusPct[tier];
+    weightedStatSum += count * pregnancyStatBoostPct[tier];
+    weightedQualitySum += count * pregnancyFeedQualityScore[tier];
   }
 
   const divisor = Math.max(gestationDays, totalFeedings);
-  const positiveChance = weightedSum / divisor;
+  const positiveChance = weightedTraitSum / divisor;
+  const allDaysFed = totalFeedings >= gestationDays;
+  const birthStatBoostPct = allDaysFed ? weightedStatSum / divisor : 0;
+  const feedQuality = Math.round(weightedQualitySum / divisor);
 
-  const unfedDays = Math.max(0, gestationDays - totalFeedings);
-  const negativeChance = unfedDays * negPerMissedDay;
-
-  return { positiveChance, negativeChance };
+  return {
+    positiveChance,
+    negativeChance: 0,
+    birthStatBoostPct,
+    feedQuality,
+    allDaysFed,
+    totalFeedings,
+  };
 }
