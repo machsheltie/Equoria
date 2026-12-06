@@ -37,20 +37,14 @@
  * for success, CinematicMoment for ceremony). Charts → purpose-built semantic
  * HTML, accessible tables, CSS Grid, timelines, ledgers, gauges, pedigrees or
  * authored inline SVG. Do NOT pick a replacement yourself: an agent may decide
- * THAT a rejected component goes, never WHAT arrives in its place — that goes
- * through /impeccable to the owner.
+ * THAT a rejected component goes, never WHAT arrives in its place. Bring
+ * the proposed replacement direction to the owner before writing code.
  *
  * ── EXCEPTIONS.md DOES NOT APPLY ──────────────────────────────────────────
- * docs/design-system/EXCEPTIONS.md governs the design-audit rule ids
- * (palette-classes, text-opacity, …) consumed by
- * scripts/design-audit/check-design-system.mjs, and it says in its own
- * Authority section that an exception "cannot approve a rejected dependency."
- * Three of the chart consumers hold `palette-classes` rows there; those rows
- * suppress raw-color-class findings, not the rejected import. This check
- * therefore reads no exception registry on purpose — the baseline JSON beside
- * it is the only ledger, and it may only shrink. (That split is exactly how
- * the count grew unnoticed: the palette rule caught colors, nothing caught the
- * import that brings the generic composition with it.)
+ * docs/design-system/EXCEPTIONS.md records historical exceptions to the
+ * retired design audit. Those exceptions cannot approve a rejected
+ * dependency. This active check reads no exception registry: the
+ * baseline JSON beside it is the only ledger, and it may only shrink.
  *
  * ── toast() CALL SITES (Equoria-go70a) ────────────────────────────────────
  * CLAUDE.md's sonner rule is broader than the import: "Do not add imports or

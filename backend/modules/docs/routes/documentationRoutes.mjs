@@ -1,12 +1,10 @@
 /**
  * 📚 Documentation Management Routes
  *
- * REST API endpoints for managing and monitoring API documentation:
+ * Authenticated, read-only API documentation diagnostics:
  * - Documentation health and metrics
- * - Specification validation and generation
- * - Endpoint registration and management
- * - Schema management and validation
- * - Documentation analytics and insights
+ * - Specification validation
+ * - Coverage analysis, trends, and recommendations
  *
  * Features:
  * - Real-time documentation metrics
@@ -154,22 +152,11 @@ router.get('/validation', authenticateToken, async (req, res) => {
 });
 
 /**
- * NOTE (Equoria-7osu4): The state-changing documentation endpoints
- * `POST /generate`, `POST /endpoints`, and `POST /schemas` were REMOVED from
- * this router. This router is mounted on the PUBLIC (unauthenticated) router at
- * `/docs` and `/api/docs` (see backend/app/routers.mjs), so those mutations
- * carried only a per-route `authenticateToken` — no admin role gating and NO
- * CSRF. That let any authenticated NON-admin caller register arbitrary
- * endpoints/schemas and, via `generateDocumentation()`, force a write to the
- * curated `swagger.yaml` on disk. The privileged mutations now live ONLY behind
- * the admin router (mirroring the Equoria-bs6fc `/api/v1/admin/docs/refresh`
- * fix):
- *   - POST /api/v1/admin/docs/generate   — regenerate the OpenAPI spec
- *   - POST /api/v1/admin/docs/endpoints  — register an endpoint
- *   - POST /api/v1/admin/docs/schemas    — register a schema
- * each inheriting authenticateToken + requireRole('admin') + csrfProtection
- * from `adminRouter` (backend/app/routers.mjs). The GET read endpoints below
- * remain (auth-gated) reads — all a diagnostics reader needs.
+ * Equoria-7osu4 removed this router's documentation write endpoints.
+ * Equoria-tt62f.3 later retired the equivalent admin endpoints for spec
+ * generation, endpoint registration, and schema registration. These
+ * authenticated reads, the served OpenAPI spec, and the internal
+ * docCoverageSnapshotJob remain available.
  */
 
 /**
