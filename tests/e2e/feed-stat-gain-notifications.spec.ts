@@ -17,7 +17,7 @@
 import { test, expect } from '@playwright/test';
 import { createAuthedSession, csrfMutate, type AuthedSession } from './helpers/api';
 import { seedOwnedHorse } from './fixtures/ownedHorses';
-import { markHorseFedTwoDaysAgo } from './fixtures/feedHistory';
+import { markHorseEligibleForDailyFeed } from './fixtures/feedHistory';
 
 test.describe.serial('Feed stat-gain notifications — end-to-end (Equoria-50pn)', () => {
   let session: AuthedSession;
@@ -106,9 +106,9 @@ test.describe.serial('Feed stat-gain notifications — end-to-end (Equoria-50pn)
     test.setTimeout(180_000);
 
     // Step 1 — feed via API until a statBoost fires, at most
-    // statGainApiFeedLimit times. Each feed call sets lastFedDate=today; the
-    // feedHistory fixture backdates it in the test database between feeds
-    // (Equoria-mwjst — no production route may rewind it).
+    // statGainApiFeedLimit times. Each attempt represents a fresh Eastern game
+    // day with Excellent hunger. Both clocks are set in the test database
+    // (Equoria-mwjst — no production route may rewind them).
     //
     // Why 132 (Equoria-7i4cw, owner ruling 2026-10-23: flaky tests may be made
     // deterministic, never weaker): Performance Feed rolls a stat 10% of the
@@ -121,10 +121,7 @@ test.describe.serial('Feed stat-gain notifications — end-to-end (Equoria-50pn)
     let statBoostFired = false;
     let attempts = 0;
     while (attempts < statGainApiFeedLimit && !statBoostFired) {
-      // Give the horse earlier feeding history so the next feed proceeds.
-      if (attempts > 0) {
-        await markHorseFedTwoDaysAgo(horseId);
-      }
+      await markHorseEligibleForDailyFeed(horseId);
 
       const feedRes = await csrfMutate(session, 'POST', `/api/v1/horses/${horseId}/feed`);
       expect(feedRes.ok(), `feed attempt ${attempts} failed: ${feedRes.status()}`).toBeTruthy();
@@ -210,7 +207,7 @@ test.describe.serial('Feed stat-gain notifications — end-to-end (Equoria-50pn)
     test.setTimeout(180_000);
 
     // Make sure the test horse can be fed via the UI (test-database fixture).
-    await markHorseFedTwoDaysAgo(horseId);
+    await markHorseEligibleForDailyFeed(horseId);
 
     // Stat-gain notifications that already exist (the API loop above made at
     // least one for this horse) — the one this test finds must be new.
@@ -241,7 +238,7 @@ test.describe.serial('Feed stat-gain notifications — end-to-end (Equoria-50pn)
         )
       );
 
-    // We loop UI feeds (resetting last-fed each round) until a feed rolls a stat
+    // We loop ordinary daily UI feeds until a feed rolls a stat
     // gain, at most statGainUiFeedLimit times — same statRollPct assumption the
     // API loop above relies on.
     //
@@ -252,28 +249,22 @@ test.describe.serial('Feed stat-gain notifications — end-to-end (Equoria-50pn)
     // reload the page (~1+ s), which put 132 rounds near the 180 s test limit.
     // A round now does what a player returning to the tab does instead: the
     // page's own refocus refetch (a visibilitychange event, which TanStack Query
-    // listens to) re-reads the horse and picks up the backdated lastFedDate. No
-    // reload, no production hook, no change to the odds, and every per-round
-    // assertion below is unchanged. The loop still stops at the first gain (about
-    // 10 feeds on average).
+    // listens to) re-reads the horse and picks up the backdated feed history.
+    // The loop stops at the first gain (about 10 feeds on average).
     const statGainUiFeedLimit = 132;
     let gain: { stat: string; feedName: string } | null = null;
     let nonGainFeeds = 0;
 
     for (let i = 0; i < statGainUiFeedLimit && !gain; i++) {
       if (i > 0) {
-        // The previous feed's response marks the horse fed today and disables the
-        // button; wait for that so the backdate below cannot race the page's own
-        // post-feed bookkeeping.
-        await expect(page.getByTestId('action-feed')).toBeDisabled({ timeout: 15_000 });
-        await markHorseFedTwoDaysAgo(horseId);
+        await markHorseEligibleForDailyFeed(horseId);
         // Tell the page it is visible again (what returning to the tab does). The
         // refocus refetch re-reads the horse and re-enables the button; the nudge
         // is repeated until the page has taken it, so a refetch already in flight
         // cannot swallow it.
         await expect(async () => {
           await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
-          await expect(page.getByTestId('action-feed')).toBeEnabled({ timeout: 2_000 });
+          await expect(feedButton).toBeEnabled({ timeout: 2_000 });
         }).toPass({ timeout: 15_000 });
       }
 
@@ -288,7 +279,7 @@ test.describe.serial('Feed stat-gain notifications — end-to-end (Equoria-50pn)
           resp.url().includes(`/api/v1/horses/${horseId}/feed`) &&
           resp.request().method() === 'POST'
       );
-      await page.getByTestId('action-feed').click();
+      await feedButton.click();
       const feedResponse = await feedResp;
       expect(feedResponse.ok()).toBeTruthy();
       const feedJson = (await feedResponse.json()) as {
@@ -302,6 +293,15 @@ test.describe.serial('Feed stat-gain notifications — end-to-end (Equoria-50pn)
       // The feed ran for THIS horse with the equipped feed and reported stock.
       expect(feedJson.message).toBe(`Fed ${horseName} with ${feedJson.data.feed.name}.`);
       expect(Number.isInteger(feedJson.data.remainingUnits)).toBe(true);
+
+      // Establish that the page applied the daily feed response before the
+      // fixture writes again. A button disabled only while pending cannot pass.
+      await expect(feedButton).toHaveAttribute(
+        'title',
+        'Fed today. Available again at midnight Eastern time.',
+        { timeout: 15_000 }
+      );
+      await expect(feedButton).toBeDisabled();
 
       const boost = feedJson.data.statBoost;
       if (boost) {
