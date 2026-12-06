@@ -6,8 +6,7 @@
  *          behind the scenes too (as riders and trainers were).
  *   q244 - stars give no bonus for now: whatever read the old level reads the constant old
  *          level 1 (staffCareerLevel / staffCareerStarLevel), where every game-made groom
- *          sat. So an Expert groom opens no talent tier and mentors nobody, exactly as a
- *          level-1 groom did before.
+ *          sat. So an Expert groom mentors nobody, exactly as a level-1 groom did before.
  *   q177 - every groom the game makes for the hiring list starts as a Rookie.
  *
  * Real DB and real HTTP, no mocks, id-scoped fail-loud cleanup.
@@ -21,7 +20,6 @@ import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
-import { getTalentTreeDefinitions, validateTalentSelection } from '../services/groomTalentService.mjs';
 import { autoCreateLegacyOnRetirement, checkLegacyEligibility } from '../services/groomLegacyService.mjs';
 import { generateRandomGroom } from '../services/groomMarketplace.mjs';
 
@@ -105,17 +103,6 @@ describe('grooms carry star levels, not the old 1-10 level (Equoria-2xxvd)', () 
     for (const groom of res.body.grooms) {
       expect(groom).not.toHaveProperty('level');
     }
-  });
-
-  it('stars open no talent tier for now (q244): an Expert groom is refused like a level-1 groom', async () => {
-    const [firstGentleTalent] = getTalentTreeDefinitions().gentle.tier1;
-    const result = await validateTalentSelection(expertGroom.id, 'tier1', firstGentleTalent.id);
-
-    expect(result).toEqual({
-      valid: false,
-      reason: refusedByLevel,
-      requiredStarLevel: 'novice',
-    });
   });
 
   it('mentoring needs Advanced, and stars give no mentoring for now (q244)', async () => {

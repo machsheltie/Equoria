@@ -1,40 +1,7 @@
 /**
- * 🧪 REGRESSION: PUT /api/v1/grooms/:id/bonus-traits is closed (Equoria-bvddn.3)
- *
- * Audit finding (2026-09-25): `assignBonusTraits` only checked the shape of
- * the submitted map (≤3 traits, ≤0.3 bonus each) — it never checked the
- * service's own earning conditions (bond >= 60, >= 75% assignment window
- * coverage, groomBonusTraitService.mjs:29-30/236-237). Any authenticated
- * owner of a groom could PUT arbitrary bonus traits — including three
- * invented ultra-rare trait names at 0.3 each — straight into
- * `Groom.bonusTraitMap` with zero play, which also made the groom
- * immediately eligible for the `any-with-3-rare-bonuses` rare-trait booster
- * perk (backend/utils/groomRareTraitPerks.mjs:173-181, evaluatePerkEligibility)
- * without ever earning it.
- *
- * No player caller exists (frontend/src only reads `groom.bonusTraitMap` to
- * render GroomBonusTraitPanel; it never PUTs this route) and no server-side
- * caller exists either — `assignBonusTraits` is invoked only from
- * `groomBonusTraitsController.updateGroomBonusTraits`, i.e. only from this
- * route. The earned-bonus path (`checkBonusEligibility`, once consumed by
- * `traitAssignmentLogic.mjs`, deleted unused in Equoria-xix5n) never wrote
- * `bonusTraitMap`. Per the owner's default ruling
- * ("Were players ever meant to author a groom's bonusTraitMap? ... no —
- * close the route"), this closes PUT outright, mirroring the horse-XP
- * (Equoria-6p398.3) and user-XP (Equoria-bvddn.1) closed-route precedent.
- *
- * This suite proves, against the real database:
- * - An authenticated owner's PUT is 410 Gone and leaves `Groom.bonusTraitMap`
- *   completely unchanged (the audited exploit is dead).
- * - An anonymous caller still gets 401.
- *
- * GET /:id/bonus-traits (read-only, not part of the exploit) was left by this
- * fix; Equoria-a7f1p (owner ruling 2026-10-28, q151) later removed it as a duplicate lookup, with
- * its case here.
- *
- * Before the fix, the first test in this file fails: the route answers 200
- * and persists the submitted (unearned) bonus traits, including three rare
- * trait names that would also unlock the rare-trait booster perk.
+ * PUT /api/v1/grooms/:id/bonus-traits remains closed (Equoria-bvddn.3).
+ * Q-3A retires the persisted map (Equoria-car5d.2). Assert the authenticated
+ * 410 and anonymous 401 contracts and verify attempts leave the groom untouched.
  */
 
 import { randomBytes } from 'crypto';
@@ -76,11 +43,6 @@ describe('🔒 REGRESSION: PUT /api/v1/grooms/:id/bonus-traits is closed (Equori
         skillLevel: 'expert',
         personality: 'gentle',
         sessionRate: 25.0,
-        bonusTraitMap: {
-          sensitive: 0.2,
-          noble: 0.1,
-          quickLearner: 0.15,
-        },
         userId: testUser.id,
       },
     });
@@ -103,7 +65,7 @@ describe('🔒 REGRESSION: PUT /api/v1/grooms/:id/bonus-traits is closed (Equori
     }
   });
 
-  it('refuses an owner PUT with 410 and leaves bonusTraitMap unchanged, even for 3 rare traits', async () => {
+  it('refuses an owner PUT with 410 and leaves the groom unchanged, even for 3 rare traits', async () => {
     // Three invented ultra-rare trait names at the max per-trait bonus — the
     // exact shape that used to unlock the rare-trait booster perk for free.
     const exploitBonusTraits = {
@@ -123,15 +85,8 @@ describe('🔒 REGRESSION: PUT /api/v1/grooms/:id/bonus-traits is closed (Equori
     expect(response.status).toBe(410);
     expect(response.body.success).toBe(false);
 
-    const persisted = await prisma.groom.findUnique({
-      where: { id: testGroom.id },
-      select: { bonusTraitMap: true },
-    });
-    expect(persisted.bonusTraitMap).toEqual({
-      sensitive: 0.2,
-      noble: 0.1,
-      quickLearner: 0.15,
-    });
+    const persisted = await prisma.groom.findUnique({ where: { id: testGroom.id } });
+    expect(persisted).toEqual(testGroom);
   });
 
   // Folded from groomBonusTraits.test.mjs (Equoria-k1vly B): a body the old
@@ -173,14 +128,7 @@ describe('🔒 REGRESSION: PUT /api/v1/grooms/:id/bonus-traits is closed (Equori
 
     expect(response.status).toBe(401);
 
-    const persisted = await prisma.groom.findUnique({
-      where: { id: testGroom.id },
-      select: { bonusTraitMap: true },
-    });
-    expect(persisted.bonusTraitMap).toEqual({
-      sensitive: 0.2,
-      noble: 0.1,
-      quickLearner: 0.15,
-    });
+    const persisted = await prisma.groom.findUnique({ where: { id: testGroom.id } });
+    expect(persisted).toEqual(testGroom);
   });
 });

@@ -47,7 +47,7 @@
  *
  * WHAT A RELEASE DOES *NOT* TOUCH, AND WHY (owner question, not a decision)
  *   Nothing about the groom themself is reset: `experience`, `starLevel`,
- *   `careerWeeks`, `startAge`, `bonusTraitMap`, `GroomHorseSynergy` rows,
+ *   `careerWeeks`, `startAge`, `GroomHorseSynergy` rows,
  *   `GroomInteraction` history and `GroomAssignmentLog` history all survive
  *   untouched, exactly as they do through retirement (invariant I5). Preserving
  *   is the reversible choice and destroying is not, so it is the safe default —

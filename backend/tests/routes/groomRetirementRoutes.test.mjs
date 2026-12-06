@@ -1,7 +1,7 @@
 /**
  * Groom Retirement Routes Tests
  *
- * Tests for the groom retirement, legacy, and talent API endpoints
+ * Tests for groom retirement, legacy, and retired talent API endpoints.
  *
  * Testing Approach: NO MOCKING - Real database operations
  * This validates actual API behavior and database constraints
@@ -26,8 +26,7 @@
  * CRITICAL SAFETY (CLAUDE.md §2): every fixture row's id is tracked the
  * moment it is created and cleanup is FAIL-LOUD (createCleanupTracker — a
  * failed delete throws in afterAll instead of leaking silently) and
- * FK-ORDERED (children before parents: groomTalentSelections →
- * groomLegacyLogs → grooms → users). Every delete is scoped strictly to the
+ * FK-ORDERED (children before parents: groomLegacyLogs → grooms → users). Every delete is scoped strictly to the
  * tracked fixture ids — never a broad deleteMany.
  */
 
@@ -58,13 +57,7 @@ describe('Groom Retirement Routes', () => {
 
   beforeAll(() => {
     // FK-ordered, id-scoped, fail-loud cleanup. Registration order = run
-    // order (children before parents). Talent selections are created by the
-    // POST /talents/select endpoint under test, so they are scoped by the
-    // tracked groom ids (the suite never learns the selection row ids).
-    cleanup.add(
-      () => prisma.groomTalentSelections.deleteMany({ where: { groomId: { in: ids.grooms } } }),
-      'groomTalentSelections',
-    );
+    // order (children before parents).
     cleanup.add(
       () =>
         prisma.groomLegacyLog.deleteMany({
@@ -224,67 +217,27 @@ describe('Groom Retirement Routes', () => {
     });
   });
 
-  describe('Talent Endpoints', () => {
-    test('GET /api/v1/grooms/talents/definitions should return talent definitions', async () => {
-      const response = await request(app)
-        .get('/api/v1/grooms/talents/definitions')
-        .set('Origin', 'http://localhost:3000')
-        .set('Authorization', `Bearer ${testToken}`)
-        .expect(200);
+  // Q-3A: Staff Growth replaces talent selections. The old endpoints
+  // returned definitions, selections or validation/selection responses.
+  describe('Retired talent endpoints (Equoria-car5d.2)', () => {
+    test.each([
+      ['get', () => '/api/v1/grooms/talents/definitions'],
+      ['get', () => `/api/v1/grooms/${testGroom.id}/talents`],
+      ['post', () => `/api/v1/grooms/${testGroom.id}/talents/validate`],
+      ['post', () => `/api/v1/grooms/${testGroom.id}/talents/select`],
+    ])('%s no longer reaches a talent handler', async (method, route) => {
+      const call = request(app)[method](route());
+      call.set('Origin', 'http://localhost:3000').set('Authorization', `Bearer ${testToken}`);
 
-      expect(response.body.success).toBe(true);
-      expect(response.body.data).toHaveProperty('gentle');
-      expect(response.body.data).toHaveProperty('energetic');
-      expect(response.body.data).toHaveProperty('patient');
-    });
+      if (method === 'post') {
+        call
+          .set('Cookie', __csrf__.cookieHeader)
+          .set('X-CSRF-Token', __csrf__.csrfToken)
+          .send({ tier: 'tier1', talentId: 'gentleHands' });
+      }
 
-    test('GET /api/v1/grooms/:id/talents should return groom talent selections', async () => {
-      const response = await request(app)
-        .get(`/api/v1/grooms/${testGroom.id}/talents`)
-        .set('Origin', 'http://localhost:3000')
-        .set('Authorization', `Bearer ${testToken}`)
-        .expect(200);
-
-      expect(response.body.success).toBe(true);
-      // Should be "none" for new groom with no selections
-      expect(response.body.data).toBe('none');
-    });
-
-    test('POST /api/v1/grooms/:id/talents/validate should validate talent selection', async () => {
-      const response = await request(app)
-        .post(`/api/v1/grooms/${testGroom.id}/talents/validate`)
-        .set('Authorization', `Bearer ${testToken}`)
-        .set('Origin', 'http://localhost:3000')
-        .set('Cookie', __csrf__.cookieHeader)
-        .set('X-CSRF-Token', __csrf__.csrfToken)
-        .send({
-          tier: 'tier1',
-          talentId: 'gentleHands',
-        })
-        .expect(200);
-
-      expect(response.body.success).toBe(true);
-      expect(response.body.data).toHaveProperty('valid');
-    });
-
-    // Owner rulings 2026-10-28 (q229, q244; Equoria-2xxvd): stars open no talent tier for
-    // now, so the route refuses with 400 and writes nothing. Old contract: a level-5
-    // groom's tier 1 choice was saved (200).
-    test('POST /api/v1/grooms/:id/talents/select refuses: stars open no tier for now', async () => {
-      const response = await request(app)
-        .post(`/api/v1/grooms/${testGroom.id}/talents/select`)
-        .set('Authorization', `Bearer ${testToken}`)
-        .set('Origin', 'http://localhost:3000')
-        .set('Cookie', __csrf__.cookieHeader)
-        .set('X-CSRF-Token', __csrf__.csrfToken)
-        .send({
-          tier: 'tier1',
-          talentId: 'gentleHands',
-        })
-        .expect(400);
-
-      expect(response.body.success).toBe(false);
-      expect(await prisma.groomTalentSelections.count({ where: { groomId: testGroom.id } })).toBe(0);
+      const response = await call.expect(404);
+      expect(response.body).toMatchObject({ success: false, message: 'Route not found' });
     });
   });
 
@@ -301,20 +254,6 @@ describe('Groom Retirement Routes', () => {
         .set('Origin', 'http://localhost:3000')
 
         .expect(401);
-
-      await request(app)
-        .get(`/api/v1/grooms/${testGroom.id}/talents`)
-        .set('Origin', 'http://localhost:3000')
-
-        .expect(401);
-    });
-
-    test('should require authentication for talent definitions', async () => {
-      await request(app)
-        .get('/api/v1/grooms/talents/definitions')
-        .set('Origin', 'http://localhost:3000')
-        .set('Authorization', `Bearer ${testToken}`)
-        .expect(200);
     });
   });
 
@@ -324,20 +263,6 @@ describe('Groom Retirement Routes', () => {
         .get('/api/v1/grooms/invalid/retirement/eligibility')
         .set('Origin', 'http://localhost:3000')
         .set('Authorization', `Bearer ${testToken}`)
-        .expect(400);
-    });
-
-    test('should validate talent selection data', async () => {
-      await request(app)
-        .post(`/api/v1/grooms/${testGroom.id}/talents/select`)
-        .set('Authorization', `Bearer ${testToken}`)
-        .set('Origin', 'http://localhost:3000')
-        .set('Cookie', __csrf__.cookieHeader)
-        .set('X-CSRF-Token', __csrf__.csrfToken)
-        .send({
-          tier: 'invalidTier',
-          talentId: 'gentleHands',
-        })
         .expect(400);
     });
   });

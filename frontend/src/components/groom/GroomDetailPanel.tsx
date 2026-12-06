@@ -1,7 +1,7 @@
 /**
  * GroomDetailPanel Component (Equoria-cbkw)
  *
- * Renders the groom's assignment history and talent tree. The groom reputation /
+ * Renders the groom's assignment history and discoveries. The groom reputation /
  * performance scores were retired (owner ruling 2026-10-27, q128, Equoria-q4dko).
  *  - GroomAssignmentLog: past-assignment history (milestonesCompleted,
  *    traitsShaped chips) written on each unassign. xpGained is not shown:
@@ -14,56 +14,24 @@
  * dashboard with N grooms does not fire 2N requests until a panel is opened.
  */
 
-import { actionMessageFor } from '@/lib/http/actionMessage';
 import React from 'react';
 import { formatDate } from '@/lib/formatDate';
-import { History, Award } from 'lucide-react';
-import {
-  useGroomAssignmentLogs,
-  useGroomProfile,
-  useGroomTalents,
-  useSelectTalent,
-} from '../../hooks/api/useGrooms';
+import { History } from 'lucide-react';
+import { useGroomAssignmentLogs, useGroomProfile } from '../../hooks/api/useGrooms';
 import StaffDiscoveryPanel from '@/components/common/StaffDiscoveryPanel';
-import GroomTalentTree from './GroomTalentTree';
-import type { GroomTalentData } from '../../types/groomTalent';
-import type { GroomPersonality } from '../../types/groomPersonality';
-import { staffCareerStarLevel } from '@/lib/staffLevels';
 
 interface GroomDetailPanelProps {
   groomId: number;
-  /**
-   * Equoria-oey96.6 — the groom's name / personality, needed to render the talent
-   * tree: the tree keys its talents by personality. Sourced from the already-loaded
-   * groom LIST row in the dashboard, so the tree renders without waiting on a second
-   * profile fetch. Tier gating reads staffCareerStarLevel, not the groom's stars
-   * (owner ruling 2026-10-28, q244: stars give no bonus for now).
-   */
-  groomName: string;
-  groomPersonality: GroomPersonality;
   /** Only fetch when the panel is actually expanded. */
   enabled: boolean;
 }
 
-const GroomDetailPanel: React.FC<GroomDetailPanelProps> = ({
-  groomId,
-  groomName,
-  groomPersonality,
-  enabled,
-}) => {
+const GroomDetailPanel: React.FC<GroomDetailPanelProps> = ({ groomId, enabled }) => {
   const {
     data: logs,
     isLoading: logsLoading,
     error: logsError,
   } = useGroomAssignmentLogs(groomId, { enabled });
-  // Equoria-oey96.6 — talent-tree read + write. Selections come from the real
-  // backend (source of truth); the mutation is permanent (no respec).
-  const {
-    data: talents,
-    isLoading: talentsLoading,
-    error: talentsError,
-  } = useGroomTalents(groomId, { enabled });
-  const selectTalent = useSelectTalent();
   // Equoria-xlw03 — what this groom has revealed of its hidden items.
   const {
     data: profile,
@@ -71,22 +39,11 @@ const GroomDetailPanel: React.FC<GroomDetailPanelProps> = ({
     error: profileError,
   } = useGroomProfile(groomId, { enabled });
 
-  // Equoria-oey96.6 — map the list-row groom fields + backend selections into
-  // the shape GroomTalentTree consumes. `talentSelections: null` is the honest
-  // empty state (no talents chosen yet), NOT a placeholder.
-  const talentData: GroomTalentData = {
-    id: groomId,
-    name: groomName,
-    starLevel: staffCareerStarLevel,
-    groomPersonality,
-    talentSelections: talents ?? null,
-  };
-
   return (
     <div
       className="mt-3 rounded-lg border border-[rgba(37,99,235,0.3)] bg-[rgba(15,35,70,0.5)] p-4 space-y-5"
       data-testid={`groom-detail-panel-${groomId}`}
-      aria-label={`Assignment history and talents for groom ${groomId}`}
+      aria-label={`Assignment history and discoveries for groom ${groomId}`}
     >
       {/* ---- Assignment history ---- */}
       <section data-testid={`groom-assignment-log-section-${groomId}`}>
@@ -170,53 +127,6 @@ const GroomDetailPanel: React.FC<GroomDetailPanelProps> = ({
         )}
         {!profileLoading && !profileError && profile?.growth && (
           <StaffDiscoveryPanel growth={profile.growth} staffKind="groom" />
-        )}
-      </section>
-
-      {/* ---- Talent tree (Equoria-oey96.6) ---- */}
-      <section data-testid={`groom-talents-section-${groomId}`}>
-        <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3 flex items-center gap-1">
-          <Award className="w-3 h-3" aria-hidden="true" />
-          Talents
-        </h4>
-
-        {talentsLoading && (
-          <p
-            className="text-xs text-slate-400 italic"
-            data-testid={`groom-talents-loading-${groomId}`}
-          >
-            Loading talents…
-          </p>
-        )}
-
-        {!talentsLoading && talentsError && (
-          <p className="text-xs text-red-400" data-testid={`groom-talents-error-${groomId}`}>
-            Could not load talents.
-          </p>
-        )}
-
-        {!talentsLoading && !talentsError && (
-          <>
-            {/* AC5 — a rejected selection (e.g. locked tier) surfaces here as mapped
-                copy (never the server's own text, Equoria-mr1kq); it is never silently
-                swallowed. */}
-            {selectTalent.isError && (
-              <p
-                className="text-xs text-red-400 mb-2"
-                role="alert"
-                data-testid={`groom-talent-select-error-${groomId}`}
-              >
-                {actionMessageFor(selectTalent.error, {
-                  400: "That talent can't be chosen yet. Check the groom's level and the talent's prerequisites.",
-                })}
-              </p>
-            )}
-            <GroomTalentTree
-              groom={talentData}
-              onSelectTalent={(tier, talentId) => selectTalent.mutate({ groomId, tier, talentId })}
-              isSaving={selectTalent.isPending}
-            />
-          </>
         )}
       </section>
     </div>

@@ -5,15 +5,14 @@
  * Equoria-8mdpc god-file split: this parent keeps the foundational endpoints
  * (assign / interact / user / profile / synergy / assignment-logs /
  * bonus-traits (closed PUT)) and mounts
- * three sub-domain sub-routers at the bottom (mirroring the Equoria-y8u2j
+ * two sub-domain sub-routers at the bottom (mirroring the Equoria-y8u2j
  * horseRoutes pattern):
  *   - groomRetirementRoutes.mjs  (/retirement/*, /:id/retirement/*)
  *   - groomLegacyRoutes.mjs      (/legacy/*,     /:id/legacy/*)
- *   - groomTalentsRoutes.mjs     (/talents/*,    /:id/talents/*)
  *
  * Sub-routers are mounted AFTER the parent's own routes are registered, so the
  * relative registration order of the parent's foundational routes is preserved
- * exactly. The sub-router prefixes (/retirement, /legacy, /talents and their
+ * exactly. The sub-router prefixes (/retirement, /legacy and their
  * /:id/<prefix> resource variants) do not overlap with any foundational route,
  * so mount order is not load-bearing — but the original order is preserved
  * regardless to guarantee zero behaviour change.
@@ -36,7 +35,6 @@ import { handleValidationErrors } from './_groomRouteHelpers.mjs';
 import { retiredGroomDoor } from '../controllers/groomCareController.mjs';
 import groomRetirementRoutes from './groomRetirementRoutes.mjs';
 import groomLegacyRoutes from './groomLegacyRoutes.mjs';
-import groomTalentsRoutes from './groomTalentsRoutes.mjs';
 
 const router = express.Router();
 
@@ -273,46 +271,15 @@ router.get(
   getGroomAssignmentLogs,
 );
 
-// GET /:id/bonus-traits was removed with the duplicate lookups (owner ruling 2026-10-28, q151, Equoria-a7f1p):
-// the groom profile already carries bonusTraitMap.
-
-/**
- * PUT /:id/bonus-traits — REMOVED (Equoria-bvddn.3, audit 2026-09-25, mirrors
- * Equoria-6p398.3's horse-XP closure and Equoria-bvddn.1's user-XP closure).
- *
- * `updateGroomBonusTraits` -> `assignBonusTraits` only checked the SHAPE of
- * the submitted map (<=3 traits, <=0.3 each, groomBonusTraitService.mjs:
- * 27-28) — never the service's own earning conditions (bond >= 60, >= 75%
- * assignment coverage, :29-30, enforced only inside checkBonusEligibility,
- * :236-237). Any owner could PUT arbitrary bonus traits into
- * `Groom.bonusTraitMap` with zero play, including 3 rare traits at 0.3
- * each, which also unlocked the `any-with-3-rare-bonuses` rare-trait
- * booster perk (groomRareTraitPerks.mjs:173-181) for free.
- *
- * No caller to preserve: the frontend only read `bonusTraitMap`
- * (GroomBonusTraitPanel, since deleted unused, Equoria-1vep2), and no server code calls `assignBonusTraits`
- * except this route's controller. The real earned-bonus path
- * (`checkBonusEligibility` -> `traitAssignmentLogic.mjs`, the latter deleted
- * unused in Equoria-xix5n) never wrote `bonusTraitMap`. groomBonusTraitService
- * itself (assignBonusTraits, checkBonusEligibility) was later deleted as dead
- * code (Equoria-czpa5). GET /:id/bonus-traits (read-only, not part of the
- * exploit) was left too; it went later as a duplicate lookup (Equoria-a7f1p,
- * q151), with the now-unused groomBonusTraitsController.
- *
- * 410 mirrors the established closed-route idiom. `authenticateToken` is
- * kept (file has no router-level auth) so anonymous still gets 401; the
- * `param('id')`/`body('bonusTraits')` validators and
- * `requireOwnership('groom')` are removed — the refusal runs before any of
- * that.
- */
+// Keep the authenticated 410 response for the retired write route
+// (Equoria-bvddn.3, Equoria-car5d.2). There is no bonus map to read or write.
 router.put('/:id/bonus-traits', authenticateToken, (req, res) => {
   logger.info(
     '[groomRoutes.PUT /:id/bonus-traits] 410 Gone — self-service bonus trait assignment removed (Equoria-bvddn.3, audit 2026-09-25)',
   );
   return res.status(410).json({
     success: false,
-    message:
-      'Manual bonus-trait assignment has been removed. Bonus traits are earned through groom care (bond and assignment coverage) and applied automatically during trait rolls.',
+    message: 'Groom bonus traits have been retired.',
   });
 });
 
@@ -335,10 +302,9 @@ router.post(
 // ===== SUB-DOMAIN SUB-ROUTERS (Equoria-8mdpc god-file split) =====
 // Mounted after the parent's foundational routes so the parent's relative
 // registration order is preserved. Each sub-router carries a distinct
-// sub-domain prefix (/retirement, /legacy, /talents and their /:id/<prefix>
+// sub-domain prefix (/retirement, /legacy and their /:id/<prefix>
 // resource variants) that does not overlap with any foundational route above.
 router.use(groomRetirementRoutes);
 router.use(groomLegacyRoutes);
-router.use(groomTalentsRoutes);
 
 export default router;

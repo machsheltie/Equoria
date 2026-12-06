@@ -35,10 +35,8 @@ export type {
 } from './breeding';
 
 // Groom and rider domain types — no known cross-file collisions.
-export * from './groomBonusTrait';
 export * from './groomLegacy';
 export * from './groomPersonality';
-export * from './groomTalent';
 export * from './groomTasks';
 export * from './riderCareer';
 export * from './riderPersonality';

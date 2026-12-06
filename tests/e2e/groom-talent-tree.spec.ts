@@ -1,38 +1,15 @@
 /**
- * Groom Talent Tree — view + allocate + persist — E2E (Equoria-oey96.6)
+ * Groom Detail retirement regression (Equoria-car5d.2).
  *
- * Proves the flagship Epic-7 false-closure fix: the GroomTalentTree component
- * (Story 7-6) is now REACHABLE and WIRED to the live backend. A beta tester can
- * open a groom's detail panel, see the talent tree sourced from the REAL
- * backend, allocate an available talent, and the selection PERSISTS across a
- * full page reload (real DB write via POST /grooms/:id/talents/select).
- *
- * Real everything: real auth (storageState from tests/e2e/global-setup.ts),
- * real backend under NODE_ENV=beta (full CSRF round-trip), real Postgres. No
- * bypass headers, no route interception, no mocked endpoints — per CLAUDE.md
- * Constitution §3, the E2E is the proof, not a vitest mock.
- *
- * Owner rulings 2026-10-28 (Equoria-2xxvd): q229 replaced the groom's old 1-10
- * level with the star level, and q244 says stars give no bonus for now, so no
- * talent tier opens for any groom until staff growth (Equoria-xlw03). Old
- * contract: a level-5 groom allocated a tier-1 talent here and it persisted.
- * This spec now proves the tree is still reachable from the live backend, that
- * it offers no choice even to an Expert groom, and that the backend refuses a
- * tier-1 choice (the one tier with no prerequisite) with HTTP 400.
- *
- * Seeding: a groom of a personality that HAS a tree (backend TALENT_TREES is
- * keyed calm|energetic|methodical), personality 'energetic', at Expert stars,
- * owned by the shared E2E user, seeded directly through Prisma (mirroring
- * global-setup.ts) with a TestFixture- name and an id-scoped afterAll cleanup
- * (Constitution §3).
+ * Q-3A replaces the old talent tree with Staff Growth. Exercise the real
+ * authenticated Groom Quarters and confirm the retired write route is gone.
  */
 import { test, expect, type Page } from '@playwright/test';
 import { loadE2ePrisma } from './helpers/e2eTestStack.mjs';
 import crypto from 'crypto';
 
-// Backend TALENT_TREES.energetic tier1 talents: playtimePro / enthusiasmBoost.
 const seedPersonality = 'energetic';
-const seedStarLevel = 'expert'; // the top level; still opens no tier (q244)
+const seedStarLevel = 'expert';
 const tier1TalentId = 'playtimePro';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -52,15 +29,16 @@ async function openSeededGroomDetail(page: Page): Promise<void> {
   const card = page.locator(`[data-testid="groom-card-${groomId}"]`);
   await expect(card).toBeVisible({ timeout: 20_000 });
 
-  // Expand the Performance & History / Talents detail panel.
+  // Expand the detail panel and wait for a live section to appear.
   await page.locator(`[data-testid="groom-detail-toggle-${groomId}"]`).click();
-  await expect(page.locator(`[data-testid="groom-talents-section-${groomId}"]`)).toBeVisible({
-    timeout: 15_000,
-  });
+  await expect(page.locator(`[data-testid="groom-assignment-log-section-${groomId}"]`)).toBeVisible(
+    {
+      timeout: 15_000,
+    }
+  );
 }
 
-test.describe
-  .serial('Groom Talent Tree — reachable, no tier open yet (Equoria-oey96.6, Equoria-2xxvd)', () => {
+test.describe.serial('Groom Detail without the retired talent tree (Equoria-car5d.2)', () => {
   test.beforeAll(async () => {
     prisma = await loadE2ePrisma();
 
@@ -88,45 +66,26 @@ test.describe
       select: { id: true, personality: true, starLevel: true },
     });
     groomId = groom.id;
-    // Preconditions must hold or the tree test is meaningless.
-    expect(groom.personality, 'seeded groom personality must have a talent tree').toBe(
-      seedPersonality
-    );
+    expect(groom.personality, 'seeded groom has the expected personality').toBe(seedPersonality);
     expect(groom.starLevel, 'seeded groom must be at the top level').toBe(seedStarLevel);
   });
 
   test.afterAll(async () => {
     if (!prisma || !groomId) return;
-    // Scoped, id-based cleanup (Constitution §3). Delete selections then the
-    // groom (GroomTalentSelections also cascades, but we scope-delete both).
-    await prisma.groomTalentSelections.deleteMany({ where: { groomId } });
+    // Scoped, id-based cleanup (Constitution §3).
     await prisma.groom.delete({ where: { id: groomId } });
   });
 
-  test('views the talent tree from the live backend; an Expert groom is offered no talent (q244)', async ({
-    page,
-  }) => {
+  test('shows assignment history and discoveries without the talent tree', async ({ page }) => {
     test.setTimeout(90_000);
 
     await openSeededGroomDetail(page);
-
-    const tree = page.locator('[data-testid="groom-talent-tree"]');
-    await expect(tree).toBeVisible({ timeout: 15_000 });
-    await expect(tree.locator('[data-testid="talent-allocated-count"]')).toHaveText(
-      '0 / 3 allocated'
-    );
-    for (const tier of ['tier1', 'tier2', 'tier3']) {
-      await expect(tree.locator(`[data-testid="tier-requirement-${tier}"]`)).toHaveText(
-        'Not open yet'
-      );
-    }
-    await expect(tree.locator(`[data-testid="talent-select-btn-${tier1TalentId}"]`)).toHaveCount(0);
-    await expect(tree.getByText(/Level \d/)).toHaveCount(0);
+    await expect(page.getByTestId(`groom-discovery-section-${groomId}`)).toBeVisible();
+    await expect(page.getByTestId('groom-talent-tree')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Talents', exact: true })).toHaveCount(0);
   });
 
-  test('the backend refuses a tier-1 talent choice: stars open no tier for now (q244)', async ({
-    page,
-  }) => {
+  test('the retired talent selection route returns the generic 404', async ({ page }) => {
     const csrfRes = await page.request.get('/api/v1/auth/csrf-token');
     expect(csrfRes.ok(), 'CSRF token fetch must succeed').toBe(true);
     const csrfJson = await csrfRes.json();
@@ -137,9 +96,7 @@ test.describe
       data: { tier: 'tier1', talentId: tier1TalentId },
       headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
     });
-    expect(res.status(), 'a tier-1 choice must be refused with 400').toBe(400);
-    const body = await res.json();
-    expect(body?.success, 'rejection envelope must be success:false').toBe(false);
-    expect(await prisma.groomTalentSelections.count({ where: { groomId } })).toBe(0);
+    expect(res.status()).toBe(404);
+    expect(await res.json()).toMatchObject({ success: false, message: 'Route not found' });
   });
 });
