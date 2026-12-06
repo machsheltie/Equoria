@@ -183,6 +183,9 @@ describe('evaluateHorseTraitReveal — the owner ladder on real horses and groom
       ['heart', 19],
     ]);
     expect((await stored(horse.id))[revealProgressKey]).toBe(21);
+    const [receipt] = await prisma.$queryRaw`
+      SELECT "traitRevealCompletedAt" FROM "horses" WHERE "id" = ${horse.id}`;
+    expect(receipt.traitRevealCompletedAt.getTime()).toBe(NOW.getTime());
   }, 60_000);
 
   it('a groomed day past the gate keeps rolling: the same seed gives the same days on two horses', async () => {

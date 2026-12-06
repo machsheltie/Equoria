@@ -1,53 +1,13 @@
 /**
  * Retention / maintenance cluster (Equoria-urqic.3.3 cronJobs split).
  *
- * Holds the seven single-delegator retention/maintenance cron wrappers —
- * extracted out of the CronJobService class so the orchestrator
- * (backend/services/cronJobs.mjs) stays a thin scheduler + heartbeat +
- * persistence + health surface. Each wrapper is the SAME shape: call an
- * already-extracted domain/retention service, build a log line + a JSON-safe
- * summary, return it.
- *
- *   purgeExpiredAuditLogs        -> modules/admin purgeExpiredAuditLogs
- *   purgeExpiredCronRunLogs      -> cronRunLogRetentionService
- *   recordDocCoverageSnapshot    -> apiDocumentationService.recordCoverageSnapshot
- *                                   + docCoverageSnapshotRetentionService
- *   processFoalMilestones        -> utils/horseAgingSystem processFoalMilestoneEvaluations
- *   tickRiderTrainerCareerWeeks  -> modules/trainers incrementWeeklyCareerWeeks
- *   executeOvernightShows        -> modules/competition executeClosedShows
- *
- * PLAIN FREE FUNCTIONS (no `service` handle): unlike the foal-trait /
- * horse-aging clusters, NONE of these jobs re-enters any sibling
- * CronJobService method — each is a self-contained summary-building wrapper
- * around an already-extracted domain function. So they take no `service`
- * handle (mirroring electionTransition.mjs / flagEvaluation.mjs, not
- * horseAging.mjs).
- *
- * The class keeps thin delegators with the SAME public names because every
- * registry handler (jobs/dailyMilestoneJob, jobs/weeklyRiderTrainerCareerJob,
- * jobs/nightlyShowExecutionJob, jobs/auditLogRetentionJob,
- * jobs/docCoverageSnapshotJob,
- * jobs/cronRunLogRetentionJob) invokes them on the singleton via
- * `service.<method>()`, and integration suites
- * (cronJobsOvernightShowExecution.test.mjs calls
- * cronJobService.executeOvernightShows directly) exercise them on the
- * singleton too — those entrypoints MUST stay instance methods.
- *
- * The implementation module owns the domain imports, and cronJobs.mjs keeps
- * the class delegators (Equoria-urqic.3.3).
- *
- * Errors propagate to the cron orchestrator's runWithHeartbeat, which logs
- * the job key and failure context once (Equoria-ej9k1).
- *
- * CAUTION (CLAUDE.md / GENERAL_RULES): no inline horse-age math here.
- * processFoalMilestones defers ALL age-window logic to
- * processFoalMilestoneEvaluations (utils/horseAgingSystem, canonical
- * arithmetic); the retention purges key off each row's stored timestamp, not
- * horse age. Nothing to route through backend/utils/horseAge.mjs.
+ * The registry invokes these single-job wrappers through CronJobService.
+ * Each calls a domain service, builds a JSON-safe summary, and lets failures
+ * reach the cron orchestrator so it can record the failed run. Retention uses
+ * each row's stored timestamp; no inline horse-age calculation belongs here.
  */
 
 import logger from '../../../utils/logger.mjs';
-import { processFoalMilestoneEvaluations } from '../../../utils/horseAgingSystem.mjs';
 import { incrementWeeklyCareerWeeks } from '../../../modules/trainers/index.mjs';
 import { purgeExpiredAuditLogs as purgeExpiredAuditLogsService } from '../../../modules/admin/index.mjs';
 import { executeClosedShows } from '../../../modules/competition/index.mjs';
@@ -58,27 +18,6 @@ import {
   purgeSettledEmails,
   purgeStaleStaffCheckinRecords,
 } from '../../../modules/staff/index.mjs';
-
-/**
- * Equoria-3yxz: Daily foal milestone evaluation pass.
- * Iterates active foals in developmental windows and writes a MilestoneTraitLog
- * row for any window the foal has just entered (and not yet been evaluated for).
- *
- * @param {Object} options - { dryRun, specificHorseId }
- * @returns {Promise<Object>} Processing results
- *   ({ totalProcessed, milestonesEvaluated, milestonesSkipped, errors })
- */
-export async function processFoalMilestones(options = {}) {
-  const startTime = Date.now();
-  logger.info('[CronJobService.processFoalMilestones] Starting daily foal milestone evaluation');
-
-  const result = await processFoalMilestoneEvaluations(options);
-  const duration = Date.now() - startTime;
-  logger.info(
-    `[CronJobService.processFoalMilestones] Completed in ${duration}ms — foals: ${result.totalProcessed}, evaluated: ${result.milestonesEvaluated}, skipped: ${result.milestonesSkipped}, errors: ${result.errors}`,
-  );
-  return result;
-}
 
 /**
  * Equoria-r1nr: Weekly career-week ++ pass for riders and trainers.

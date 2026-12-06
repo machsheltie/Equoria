@@ -16,7 +16,6 @@ import {
   updateHorseAge,
   checkForMilestones,
   processHorseBirthdays,
-  processFoalMilestoneEvaluations,
 } from '../../../utils/horseAgingSystem.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
@@ -335,7 +334,6 @@ describe('checkForMilestones() — Equoria-bvddn.16 age-2/3 dead path removal', 
   beforeAll(async () => {
     const ts = Date.now();
     const rand = () => Math.random().toString(36).slice(2, 8);
-    cleanup.add(() => prisma.milestoneTraitLog.deleteMany({ where: { horseId: bvHorse.id } }), 'milestoneTraitLog');
     cleanup.add(() => prisma.horse.deleteMany({ where: { name: { startsWith: 'TestFixture-BV16-' } } }), 'horses');
     cleanup.add(() => prisma.user.delete({ where: { id: bvUser.id } }), 'user');
 
@@ -392,15 +390,11 @@ describe('checkForMilestones() — Equoria-bvddn.16 age-2/3 dead path removal', 
     expect(result.milestonesTriggered).not.toContain('age3MilestoneChecked');
   });
 
-  it('real coverage: the equivalent developmental window (8-14 real-time days = age-2) is evaluated by processFoalMilestoneEvaluations, once it has ended, and persists a MilestoneTraitLog row', async () => {
-    const result = await processFoalMilestoneEvaluations({ specificHorseId: bvHorse.id });
+  it('crossing the former foal windows writes no legacy milestone logs', async () => {
+    await checkForMilestones(bvHorse.id, 13, 14);
+    await checkForMilestones(bvHorse.id, 20, 21);
 
-    expect(result.errors).toBe(0);
-    expect(result.milestonesEvaluated).toBeGreaterThanOrEqual(1);
-
-    const logs = await prisma.milestoneTraitLog.findMany({ where: { horseId: bvHorse.id } });
-    expect(logs.length).toBeGreaterThanOrEqual(1);
-    expect(logs.some(l => l.milestoneType === 'curiosityPlay')).toBe(true);
+    expect(await prisma.milestoneTraitLog.count({ where: { horseId: bvHorse.id } })).toBe(0);
   });
 });
 

@@ -71,6 +71,13 @@ const fieldRules = Object.freeze([
     // window goes back to 20.
     extra: w => Prisma.sql`t."dateOfBirth" > (${w.startDate}::date - ${daysUntilRetirement}::int)`,
   },
+  {
+    key: 'Horse.traitRevealCompletedAt',
+    table: 'horses',
+    column: 'traitRevealCompletedAt',
+    // q391 / Equoria-z4v77.2: reset the final completion receipt, never the roll cursor.
+    clearInWindow: true,
+  },
   { key: 'Horse.lastBredDate', table: 'horses', column: 'lastBredDate', type: 'date' },
   { key: 'Horse.lastVettedDate', table: 'horses', column: 'lastVettedDate', type: 'date' },
   { key: 'Horse.inFoalSinceDate', table: 'horses', column: 'inFoalSinceDate' },

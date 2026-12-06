@@ -86,7 +86,7 @@ describe('Hidden trait names never leave the server (Equoria-6dace)', () => {
     breed = await prisma.breed.create({ data: { name: `HiddenTraitBreed ${tag()}_${tag()}` } });
     foal = await makeFoal();
     // History rows the nightly job writes: one for the visible trait, one for
-    // each still-hidden trait (foalTraitEvaluation logs hidden ones too).
+    // each still-hidden trait represented in the underlying history.
     await prisma.traitHistoryLog.createMany({
       data: [VISIBLE, ...HIDDEN].map((traitName, i) => ({
         horseId: foal.id,

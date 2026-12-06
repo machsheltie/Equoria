@@ -17,6 +17,7 @@
  */
 
 import cronJobService from '../../../services/cronJobs.mjs';
+import nightlyTraitRevealJob from '../../../services/jobs/nightlyTraitRevealJob.mjs';
 import { getActiveConnectionMetrics } from '../../../services/eventBus.mjs';
 import { getMultiInstanceStatus } from '../../../utils/sseMultiInstanceGuard.mjs';
 import { runFoalingJob } from '../../horses/index.mjs';
@@ -149,15 +150,15 @@ async function runAsScheduled(res, jobName, handler, lockKey = jobName) {
 
 /**
  * POST /api/admin/traits/evaluate
- * Manually trigger daily trait evaluation, as the nightly job runs it.
+ * Manually run the canonical nightly trait reveal pass.
  */
 export async function evaluateTraits(req, res) {
   try {
     logger.info(
       '[adminController] POST /api/admin/traits/evaluate - Manual trait evaluation triggered',
     );
-    const result = await runAsScheduled(res, 'dailyTraitEvaluation', () =>
-      cronJobService.manualTraitEvaluation(),
+    const result = await runAsScheduled(res, nightlyTraitRevealJob.jobName, () =>
+      nightlyTraitRevealJob.run(cronJobService),
     );
     if (result === null) {
       return;

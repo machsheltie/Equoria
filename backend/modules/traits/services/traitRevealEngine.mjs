@@ -34,7 +34,7 @@
  * trait's rarity (q134) and polarity (q135) come from the roster. A name off
  * the roster has neither and is never touched. Players can
  * never trigger an evaluation: there is no route to this engine; the nightly
- * job (services/jobs/nightlyTraitRevealJob.mjs) is the only caller.
+ * job and protected admin action share this same guarded pass.
  *
  * Grooming is READ here, never recorded. The default reader takes
  * GroomInteraction rows (the record the "groom horse" action writes, see the
@@ -210,7 +210,7 @@ export async function evaluateHorseTraitReveal(
   }
   return client.$transaction(async tx => {
     const rows = await tx.$queryRaw`
-      SELECT "id", "dateOfBirth", "epigeneticModifiers"
+      SELECT "id", "dateOfBirth", "epigeneticModifiers", "traitRevealCompletedAt"
       FROM "horses" WHERE "id" = ${horseId} FOR UPDATE`;
     const horse = rows[0];
     if (!horse) {
@@ -231,7 +231,17 @@ export async function evaluateHorseTraitReveal(
     const evaluatedThrough = Number.isInteger(stored[revealProgressKey])
       ? stored[revealProgressKey]
       : 0;
+    const shouldComplete =
+      Number.isFinite(settings.lastDayOfLife) &&
+      throughDay === settings.lastDayOfLife &&
+      horse.traitRevealCompletedAt === null;
     if (throughDay <= evaluatedThrough) {
+      // Time-back may re-open the final evaluation, but it does not erase any
+      // rolled day, trait transition, or history entry. Only re-issue the receipt.
+      if (shouldComplete) {
+        await tx.$executeRaw`
+          UPDATE "horses" SET "traitRevealCompletedAt" = ${now.toISOString()}::timestamp WHERE "id" = ${horseId}`;
+      }
       return { horseId, daysEvaluated: 0, changes: [] };
     }
 
@@ -273,7 +283,8 @@ export async function evaluateHorseTraitReveal(
         '{negative}', ${JSON.stringify(traits.negative)}::jsonb),
         '{hidden}', ${JSON.stringify(traits.hidden)}::jsonb),
         '{dormant}', ${JSON.stringify(traits.dormant)}::jsonb),
-        ARRAY[${revealProgressKey}::text], ${JSON.stringify(throughDay)}::jsonb)
+        ARRAY[${revealProgressKey}::text], ${JSON.stringify(throughDay)}::jsonb),
+        "traitRevealCompletedAt" = COALESCE("traitRevealCompletedAt", ${shouldComplete ? now.toISOString() : null}::timestamp)
       WHERE "id" = ${horseId}`;
 
     for (const change of changes) {
@@ -325,9 +336,25 @@ export async function runNightlyTraitReveal({
     // Born on or after (today - lastDayOfLife - 1): the window may still have a
     // day to evaluate (day lastDayOfLife is calendar day birth + lastDayOfLife - 1,
     // completed once today is birth + lastDayOfLife). One spare day of slack.
-    where.dateOfBirth = {
-      gte: new Date((gameDayIndex(now) - settings.lastDayOfLife - 1) * 86_400_000),
-    };
+    // An outage can also have reopened a receipt after that normal pass window.
+    // Revisit only horses with a still-applied, recorded reset; old horses that
+    // never had a receipt are not turned into catch-up roll candidates.
+    const reopened = await prisma.$queryRaw`
+      SELECT DISTINCT h."id"
+      FROM "time_back_changes" c
+      JOIN "time_backs" b ON b."id" = c."timeBackId"
+      JOIN "horses" h ON h."id"::text = c."rowId"
+      WHERE c."tableName" = 'horses' AND c."field" = 'traitRevealCompletedAt'
+        AND c."newValue" IS NULL AND b."reversedAt" IS NULL
+        AND h."traitRevealCompletedAt" IS NULL`;
+    where.OR = [
+      {
+        dateOfBirth: {
+          gte: new Date((gameDayIndex(now) - settings.lastDayOfLife - 1) * 86_400_000),
+        },
+      },
+      { id: { in: reopened.map(row => row.id) } },
+    ];
   }
   if (Array.isArray(horseIds)) {
     where.id = { in: horseIds };

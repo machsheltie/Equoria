@@ -33,9 +33,7 @@ import cronJobService from '../services/cronJobs.mjs';
 // The canonical job order + schedules + staleness budgets that existed as inline
 // literals before the split. Any drift here is a behaviour change, not a refactor.
 const expectedJobs = [
-  { jobName: 'dailyTraitEvaluation', schedule: '0 0 * * *', staleAfterMs: 30 * 60 * 60 * 1000 },
   { jobName: 'dailyHorseAging', schedule: '5 0 * * *', staleAfterMs: 30 * 60 * 60 * 1000 },
-  { jobName: 'dailyFoalMilestoneEvaluation', schedule: '10 0 * * *', staleAfterMs: 30 * 60 * 60 * 1000 },
   { jobName: 'weeklyRiderTrainerCareerWeeks', schedule: '15 0 * * 1', staleAfterMs: 192 * 60 * 60 * 1000 },
   // owner ruling 2026-09-30, Equoria-bvddn.15: old '*/15 * * * *', new '3,18,33,48 * * * *'
   // (same 15-minute cadence; minutes shifted off the :00/:15/:30/:45 minutes other locked jobs use).
@@ -154,9 +152,7 @@ describe('cron job registry structure (Equoria-fx4e7)', () => {
     // wiring is correct without executing any DB work: we pass a stub whose
     // methods record their own invocation.
     const expectedMethod = {
-      dailyTraitEvaluation: 'evaluateDailyFoalTraits',
       dailyHorseAging: 'processHorseAging',
-      dailyFoalMilestoneEvaluation: 'processFoalMilestones',
       weeklyRiderTrainerCareerWeeks: 'tickRiderTrainerCareerWeeks',
       electionStatusTransition: 'transitionElectionStatuses',
       nightlyShowExecution: 'executeOvernightShows',

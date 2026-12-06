@@ -95,16 +95,13 @@ describe('care patterns never write traits (Equoria-koxep)', () => {
 
     // Every roll wins: if any pass could mint a trait, it would.
     await runNightlyTraitReveal({ horseIds: [foal.id], rng: () => 0 });
-    const loaded = await prisma.horse.findUnique({
-      where: { id: foal.id },
-      include: { foalDevelopment: true },
-    });
-    await cronJobService.evaluateFoalTraits(loaded);
+    await runNightlyTraitReveal({ horseIds: [foal.id], rng: () => 0 });
 
     const after = await prisma.horse.findUnique({ where: { id: foal.id } });
     expect(after.epigeneticModifiers.positive).toEqual([]);
     expect(after.epigeneticModifiers.negative).toEqual([]);
     expect(after.epigeneticModifiers.hidden).toEqual([]);
+    expect((await prisma.foalDevelopment.findUnique({ where: { foalId: foal.id } })).currentDay).toBe(0);
     expect(await prisma.traitHistoryLog.count({ where: { horseId: foal.id } })).toBe(0);
   }, 60_000);
 });

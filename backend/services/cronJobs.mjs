@@ -5,12 +5,11 @@ import { gameTimeZone } from '../utils/gameTime.mjs';
 // into focused, individually-testable impl modules. The class keeps thin
 // delegator methods (the names integration tests call on the singleton) that
 // forward into these. See each impl module's header for the why.
-import * as foalTraitImpl from './jobs/impl/foalTraitEvaluation.mjs';
 import * as horseAgingImpl from './jobs/impl/horseAging.mjs';
 import { transitionElectionStatuses as transitionElectionStatusesImpl } from './jobs/impl/electionTransition.mjs';
 // Equoria-urqic.3.3: retention/maintenance single-delegator cluster (audit-log /
-// cron-run-log / doc-coverage purges + recording, hoof decay, foal milestones,
-// rider/trainer career tick, overnight show execution).
+// cron-run-log / doc-coverage purges + recording, rider/trainer career tick,
+// overnight show execution).
 import * as retentionMaintenanceImpl from './jobs/impl/retentionMaintenance.mjs';
 import * as showExecutionReaperImpl from './jobs/impl/showExecutionReaper.mjs';
 import * as groomCareerProgressionImpl from './jobs/impl/groomCareerProgression.mjs';
@@ -179,76 +178,6 @@ class CronJobService {
   }
 
   /**
-   * Equoria-urqic.3: thin delegators into the foal-trait-evaluation impl module
-   * (backend/services/jobs/impl/foalTraitEvaluation.mjs). The heavy logic moved
-   * out of this orchestrator; these entrypoints stay on the class because
-   * real-DB integration tests call them directly on the singleton
-   * (cronJobService.evaluateFoalTraits / .logTraitRevelation /
-   * .notifyTraitRevelation / .advanceFoalDevelopmentDay) and share a
-   * `this`-coupled call graph. `this` is forwarded as the `service` handle so
-   * the impl re-enters through these same delegators (a test spy on one
-   * delegator still observes the call).
-   *
-   * Main daily trait evaluation — iterates all foals aged 0-1 and evaluates
-   * traits for revelation.
-   */
-  async evaluateDailyFoalTraits() {
-    return foalTraitImpl.evaluateDailyFoalTraits(this);
-  }
-
-  /**
-   * Evaluate traits for a single foal.
-   * @param {Object} foal - Foal data with development information
-   * @returns {Promise<Object>} - Evaluation result
-   */
-  async evaluateFoalTraits(foal) {
-    return foalTraitImpl.evaluateFoalTraits(this, foal);
-  }
-
-  /**
-   * Equoria-3lb8q: Advance a foal's development day by one (capped at 6).
-   * @param {number} foalId
-   * @param {number} currentDay - the day that was just evaluated
-   * @returns {Promise<number>} the new currentDay
-   */
-  async advanceFoalDevelopmentDay(foalId, currentDay) {
-    return foalTraitImpl.advanceFoalDevelopmentDay(foalId, currentDay);
-  }
-
-  /**
-   * Equoria-yy1a5: Fire a player-facing notification when the nightly job
-   * reveals one or more VISIBLE traits for a foal.
-   * @param {Object} foal - foal record (needs id, name, userId)
-   * @param {Object} newTraits - { positive: [], negative: [], hidden: [] }
-   * @param {number} currentDay - development day the reveal happened on
-   */
-  async notifyTraitRevelation(foal, newTraits, currentDay) {
-    return foalTraitImpl.notifyTraitRevelation(foal, newTraits, currentDay);
-  }
-
-  /**
-   * Equoria-bfo1t: Log trait revelation — Winston line + queryable
-   * TraitHistoryLog persistence (sourceType 'dailyEvaluation').
-   * @param {number} foalId
-   * @param {string} foalName
-   * @param {Object} newTraits
-   * @param {number} currentDay
-   * @param {Object} [foal] - Full foal record (for bondScore)
-   * @param {Object} [tx] - The caller's transaction (Equoria-mwjst)
-   */
-  async logTraitRevelation(foalId, foalName, newTraits, currentDay, foal = null, tx = null) {
-    return foalTraitImpl.logTraitRevelation(foalId, foalName, newTraits, currentDay, foal, tx);
-  }
-
-  /**
-   * Log daily trait-evaluation audit summary.
-   * @param {Object} summary - Summary data
-   */
-  async logAuditSummary(summary) {
-    return foalTraitImpl.logAuditSummary(summary);
-  }
-
-  /**
    * Equoria-urqic.3.1: thin delegators into the horse-aging impl module
    * (backend/services/jobs/impl/horseAging.mjs). The heavy logic moved out of
    * this orchestrator; these entrypoints stay on the class because real-DB
@@ -264,23 +193,6 @@ class CronJobService {
    */
   async processHorseAging(options = {}) {
     return horseAgingImpl.processHorseAging(this, options);
-  }
-
-  /**
-   * Equoria-urqic.3.3: thin delegators into the retention/maintenance impl
-   * module (backend/services/jobs/impl/retentionMaintenance.mjs). The heavy
-   * logic (delegate-to-domain-service + summary-shaping + logging) moved out of
-   * this orchestrator; these entrypoints stay on the class because every
-   * registry handler invokes them on the singleton via `service.<method>()`
-   * (and cronJobsOvernightShowExecution.test.mjs calls
-   * cronJobService.executeOvernightShows directly).
-   *
-   * Daily foal milestone evaluation pass (Equoria-3yxz).
-   * @param {Object} options - { dryRun, specificHorseId }
-   * @returns {Promise<Object>}
-   */
-  async processFoalMilestones(options = {}) {
-    return retentionMaintenanceImpl.processFoalMilestones(options);
   }
 
   /**
@@ -421,15 +333,6 @@ class CronJobService {
    */
   async transitionElectionStatuses() {
     return transitionElectionStatusesImpl();
-  }
-
-  /**
-   * Manually trigger trait evaluation (for testing/admin purposes).
-   * @returns {Object} - Evaluation results
-   */
-  async manualTraitEvaluation() {
-    logger.info('[CronJobService.manualTraitEvaluation] Manual trait evaluation triggered');
-    return await this.evaluateDailyFoalTraits();
   }
 
   /**

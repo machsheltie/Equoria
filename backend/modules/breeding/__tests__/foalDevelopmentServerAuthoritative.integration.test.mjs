@@ -40,7 +40,7 @@ import { randomBytes } from 'node:crypto';
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
-import cronJobService from '../../../services/cronJobs.mjs';
+import { runNightlyTraitReveal } from '../../traits/index.mjs';
 import { createTestUser, createTestHorse, cleanupTestData } from '../../../tests/helpers/testAuth.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 
@@ -153,20 +153,16 @@ describe('foal development is server-authoritative (Equoria-mwjst Finding 3)', (
     expect(await readDevelopment(foal.id)).toMatchObject({ bondingLevel: 50 });
   });
 
-  it('the nightly trait job still advances the development day by exactly one per run', async () => {
-    // Born yesterday: day 0 has fully elapsed, so the nightly pass may move it
-    // (Equoria-3i34b — a foal born today would correctly stay on day 0).
+  it('the nightly trait job evaluates elapsed days without changing the legacy development record', async () => {
     const foal = await makeFoal({ bornDaysAgo: 1 });
-    const loaded = await prisma.horse.findUnique({
-      where: { id: foal.id },
-      include: { foalDevelopment: true },
-    });
+    const before = await readDevelopment(foal.id);
 
-    // Day 0 reveals nothing (every trait needs minAge >= 1); the run ends by
-    // advancing the day — the only legitimate way it moves.
-    await cronJobService.evaluateFoalTraits(loaded);
+    const result = await runNightlyTraitReveal({ horseIds: [foal.id] });
+    const horse = await prisma.horse.findUniqueOrThrow({ where: { id: foal.id } });
 
-    expect((await readDevelopment(foal.id)).currentDay).toBe(1);
+    expect(result).toMatchObject({ horsesEvaluated: 1, errors: 0 });
+    expect(horse.epigeneticModifiers.revealEvaluatedThroughDay).toBe(1);
+    expect(await readDevelopment(foal.id)).toEqual(before);
   });
 
   it('POST /:id/activity is not a route: 404, the record is unchanged and no FoalActivity row is written', async () => {

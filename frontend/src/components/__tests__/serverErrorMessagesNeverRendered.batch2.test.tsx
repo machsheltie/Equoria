@@ -23,7 +23,6 @@ import ConformationTab from '@/components/horse/ConformationTab';
 import GaitsTab from '@/components/horse/GaitsTab';
 import XpProgressBar from '@/components/horse/XpProgressBar';
 import TemperamentReferenceModal from '@/components/horse/TemperamentReferenceModal';
-import MilestoneEvaluationDisplay from '@/components/foal/MilestoneEvaluationDisplay';
 import CompetitionResultsModal from '@/components/competition/CompetitionResultsModal';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -57,7 +56,6 @@ const surfaces: Array<[string, () => React.ReactElement]> = [
     'TemperamentReferenceModal',
     () => <TemperamentReferenceModal isOpen onClose={() => undefined} />,
   ],
-  ['MilestoneEvaluationDisplay', () => <MilestoneEvaluationDisplay foalId={1} />],
   [
     'CompetitionResultsModal',
     () => <CompetitionResultsModal isOpen onClose={() => undefined} competitionId={7} />,

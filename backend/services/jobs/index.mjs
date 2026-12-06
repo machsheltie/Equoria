@@ -15,7 +15,7 @@
  *   - run(service) — thunk invoking the matching CronJobService instance
  *                    method. The domain impls stay as instance methods on the
  *                    class because integration tests call them directly on the
- *                    singleton (e.g. evaluateFoalTraits, transitionElectionStatuses,
+ *                    singleton (e.g. processHorseAging, transitionElectionStatuses,
  *                    executeOvernightShows, manualHorseAging)
  *                    and they share a `this`-coupled call graph; moving the
  *                    bodies to free functions would break that contract. This
@@ -30,9 +30,7 @@
  * is byte-identical to before the split.
  */
 
-import dailyTraitJob from './dailyTraitJob.mjs';
 import dailyAgingJob from './dailyAgingJob.mjs';
-import dailyMilestoneJob from './dailyMilestoneJob.mjs';
 import weeklyRiderTrainerCareerJob from './weeklyRiderTrainerCareerJob.mjs';
 import electionTransitionJob from './electionTransitionJob.mjs';
 import nightlyShowExecutionJob from './nightlyShowExecutionJob.mjs';
@@ -52,17 +50,8 @@ import foalingJob from './foalingJob.mjs';
 import riderTrainerRetirementJob from './riderTrainerRetirementJob.mjs';
 
 /**
- * Ordered registry. The first ten entries match the original `this.jobs.set(...)`
- * order in cronJobs.mjs#start() exactly:
- *   dailyTraitEvaluation, dailyHorseAging, dailyFoalMilestoneEvaluation,
- *   weeklyRiderTrainerCareerWeeks, electionStatusTransition,
- *   nightlyShowExecution, auditLogRetention,
- *   weeklyFlagEvaluation, temporaryFlagExpiry.
- *
- * docCoverageSnapshot (Equoria-qr114) is APPENDED at the end so the pre-existing
- * job order — and therefore getStatus()/getHealth() iteration order for those
- * ten jobs — is unchanged. cronRunLogRetention (Equoria-2tx16) is appended after
- * it for the same order-preserving reason.
+ * Ordered registry. Removing the two retired foal jobs leaves the
+ * scheduling and relative order of every remaining job intact.
  *
  * groomCareerProgression (Equoria-m9lz1) is appended last, after
  * showExecutionReaper, for the same reason — it reorders nothing. It lives in
@@ -83,9 +72,7 @@ import riderTrainerRetirementJob from './riderTrainerRetirementJob.mjs';
  * (Equoria-kqdde; owner ruling 2026-10-22 on Equoria-q4uem.17).
  */
 export const cronJobRegistry = Object.freeze([
-  dailyTraitJob,
   dailyAgingJob,
-  dailyMilestoneJob,
   weeklyRiderTrainerCareerJob,
   electionTransitionJob,
   nightlyShowExecutionJob,

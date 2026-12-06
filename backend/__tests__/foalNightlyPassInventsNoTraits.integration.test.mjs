@@ -5,18 +5,19 @@
  * The pass used to roll new trait names from the foal's bond score every night
  * (traitEvaluation.evaluateTraitRevelation) and append them. A horse now
  * carries a trait or it doesn't; only grooming and neglect days reveal or
- * switch off traits it carries. The pass still advances the development day.
+ * switch off traits it carries. The legacy development day stays unchanged.
  *
- * Real database; Math.random is pinned to 0 so the old roll would certainly
- * have fired for a fully bonded foal.
+ * Real database. The reveal RNG always returns 0 so an eligible roll would
+ * succeed.
  */
 
-import { describe, beforeAll, afterAll, afterEach, expect, it, jest } from '@jest/globals';
+import { describe, beforeAll, afterAll, expect, it } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { createTestHorse, cleanupTestHorses } from './helpers/createTestHorse.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
-import cronJobService from '../services/cronJobs.mjs';
+import { evaluateHorseTraitReveal } from '../modules/traits/services/traitRevealEngine.mjs';
+import { traitRevealSettings } from '../modules/traits/config/traitRevealSettings.mjs';
 import { gameCalendarDate } from '../utils/gameTime.mjs';
 
 const RUN = randomBytes(5).toString('hex');
@@ -38,10 +39,6 @@ describe('nightly foal pass invents no traits (Equoria-2d55z)', () => {
     });
   }, 60_000);
 
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
   afterAll(async () => {
     const cleanup = createCleanupTracker();
     const ids = [...horseIds];
@@ -52,7 +49,7 @@ describe('nightly foal pass invents no traits (Equoria-2d55z)', () => {
     await cleanup.run();
   }, 60_000);
 
-  it('a fully bonded foal gains no trait names, and its development day still advances', async () => {
+  it('a fully bonded foal gains no trait names and keeps its legacy development day', async () => {
     const foal = await createTestHorse(
       prisma,
       {
@@ -67,21 +64,20 @@ describe('nightly foal pass invents no traits (Equoria-2d55z)', () => {
       horseIds,
     );
     await prisma.foalDevelopment.create({ data: { foalId: foal.id, currentDay: 4 } });
-    jest.spyOn(Math, 'random').mockReturnValue(0);
+    const result = await evaluateHorseTraitReveal(foal.id, { settings: traitRevealSettings, rng: () => 0 });
 
-    const loaded = await prisma.horse.findUnique({
-      where: { id: foal.id },
-      include: { foalDevelopment: true },
-    });
-    const result = await cronJobService.evaluateFoalTraits(loaded);
-
-    expect(result.traitsRevealed).toBe(0);
+    expect(result).toMatchObject({ daysEvaluated: 5, changes: [] });
     const after = await prisma.horse.findUnique({
       where: { id: foal.id },
       include: { foalDevelopment: true },
     });
-    expect(after.epigeneticModifiers).toEqual({ positive: [], negative: [], hidden: ['brave'] });
-    expect(after.foalDevelopment.currentDay).toBe(5);
+    expect(after.epigeneticModifiers).toMatchObject({
+      positive: [],
+      negative: [],
+      hidden: ['brave'],
+      revealEvaluatedThroughDay: 5,
+    });
+    expect(after.foalDevelopment.currentDay).toBe(4);
     expect(await prisma.traitHistoryLog.count({ where: { horseId: foal.id } })).toBe(0);
   }, 60_000);
 });

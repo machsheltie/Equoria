@@ -1,37 +1,16 @@
 /**
- * No premature foal aging — Equoria-3i34b (follow-up of Equoria-mwjst).
- *
- * Owner ruling 2026-10-06: "there is to be NO PREMATURE AGING" (after
- * 2026-10-05: "THEY MUST WAIT OUT THE FULL 7 DAY AGING PROCESS").
- *
- * The defect: the nightly trait pass (`evaluateFoalTraits`) ended every run by
- * advancing `FoalDevelopment.currentDay` one step, whatever the clock said. The
- * day gates epigenetic trait revelation (traitEvaluation minAge 1–6), and the
- * pass is reachable on demand through the admin `POST /api/admin/traits/evaluate`
- * (manualTraitEvaluation → evaluateDailyFoalTraits → evaluateFoalTraits) and by
- * any second fire of the cron. Each extra run aged every foal's development by a
- * day and re-rolled its reveals; a foal born minutes before the job ran was
- * advanced at once.
- *
- * The invariant this file locks: a development day is evaluated and advanced
- * only after it has fully elapsed — `currentDay` never exceeds the foal's age in
- * whole Eastern calendar days (getHorseAgeDays, Equoria-vdw5; Eastern game clock
- * per the owner's 2026-10-09 ruling — this file said UTC days before; the same
- * age the canonical enrichment day uses). Extra runs on the same day are no-ops, and the
- * advance itself refuses to move past the elapsed days whoever calls it.
- *
- * This file drives the per-foal pass the admin route and the cron both reach,
- * not the global admin route: that would evaluate every young foal in the shared
- * test database, including other suites' fixtures.
- *
- * Real database, real job functions. No mocks.
+ * Equoria-3i34b and Equoria-z4v77.2: Canonical reveal evaluates only completed
+ * Eastern days. Same-day reruns and concurrent passes cannot reevaluate one.
+ * The retired development counter is read here to verify that the pass leaves
+ * it unchanged. Real database and engine.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 
 import prisma from '../../packages/database/prismaClient.mjs';
-import cronJobService from '../services/cronJobs.mjs';
+import { evaluateHorseTraitReveal } from '../modules/traits/services/traitRevealEngine.mjs';
+import { traitRevealSettings } from '../modules/traits/config/traitRevealSettings.mjs';
 import { fixtureColor } from '../tests/helpers/fixtureColor.mjs';
 import { cleanupTestHorses, testHorseData } from './helpers/createTestHorse.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
@@ -63,13 +42,8 @@ function loadFoal(foalId) {
   return prisma.horse.findUnique({ where: { id: foalId }, include: { foalDevelopment: true } });
 }
 
-async function currentDayOf(foalId) {
-  return (await prisma.foalDevelopment.findUnique({ where: { foalId } })).currentDay;
-}
-
-/** One nightly pass for one foal, exactly as evaluateDailyFoalTraits issues it. */
-async function runPass(foalId) {
-  return cronJobService.evaluateFoalTraits(await loadFoal(foalId));
+function runPass(foalId) {
+  return evaluateHorseTraitReveal(foalId, { settings: traitRevealSettings, rng: Math.random });
 }
 
 beforeAll(async () => {
@@ -107,7 +81,7 @@ describe('no premature foal aging (Equoria-3i34b)', () => {
 
     for (let i = 0; i < 3; i++) {
       const result = await runPass(foal.id);
-      expect(result).toMatchObject({ traitsRevealed: 0, reason: 'dayNotElapsed' });
+      expect(result).toMatchObject({ daysEvaluated: 0, changes: [] });
     }
 
     const after = await loadFoal(foal.id);
@@ -115,48 +89,37 @@ describe('no premature foal aging (Equoria-3i34b)', () => {
     expect(after.epigeneticModifiers).toEqual(before.epigeneticModifiers);
   });
 
-  it('an extra run on the same day — the admin trigger or a second cron fire — is a no-op', async () => {
+  it('evaluates a completed day once without advancing the legacy counter', async () => {
     const foal = await makeFoal(1);
 
-    await runPass(foal.id);
-    expect(await currentDayOf(foal.id)).toBe(1);
+    expect(await runPass(foal.id)).toMatchObject({ daysEvaluated: 1 });
     const afterFirst = await loadFoal(foal.id);
+    expect(afterFirst.epigeneticModifiers.revealEvaluatedThroughDay).toBe(1);
+    expect(afterFirst.foalDevelopment.currentDay).toBe(0);
 
-    const extra = await runPass(foal.id);
-    expect(extra).toMatchObject({ traitsRevealed: 0, reason: 'dayNotElapsed' });
-    const afterExtra = await loadFoal(foal.id);
-    expect(afterExtra.foalDevelopment.currentDay).toBe(1);
-    expect(afterExtra.epigeneticModifiers).toEqual(afterFirst.epigeneticModifiers);
+    expect(await runPass(foal.id)).toMatchObject({ daysEvaluated: 0, changes: [] });
+    expect(await loadFoal(foal.id)).toEqual(afterFirst);
   });
 
-  it('the development day never runs ahead of the foal’s age in game days', async () => {
-    const foal = await makeFoal(3);
+  it('evaluates catch-up days only through the last completed game day', async () => {
+    const foal = await makeFoal(3, 1);
 
-    const days = [];
-    for (let i = 0; i < 5; i++) {
-      await runPass(foal.id);
-      days.push(await currentDayOf(foal.id));
-    }
-
-    expect(days).toEqual([1, 2, 3, 3, 3]);
+    expect(await runPass(foal.id)).toMatchObject({ daysEvaluated: 3 });
+    expect(await runPass(foal.id)).toMatchObject({ daysEvaluated: 0 });
+    expect(await loadFoal(foal.id)).toMatchObject({
+      epigeneticModifiers: { revealEvaluatedThroughDay: 3 },
+      foalDevelopment: { currentDay: 1 },
+    });
   });
 
-  it('advanceFoalDevelopmentDay itself refuses to move a foal past its elapsed days', async () => {
-    const newborn = await makeFoal(0);
-    expect(await cronJobService.advanceFoalDevelopmentDay(newborn.id, 0)).toBe(0);
-    expect(await currentDayOf(newborn.id)).toBe(0);
-
-    const twoDaysOld = await makeFoal(2);
-    expect(await cronJobService.advanceFoalDevelopmentDay(twoDaysOld.id, 0)).toBe(1);
-    expect(await currentDayOf(twoDaysOld.id)).toBe(1);
-  });
-
-  it('two concurrent passes over the same due foal advance it once', async () => {
+  it('two concurrent passes claim each completed day once', async () => {
     const foal = await makeFoal(2);
-    const snapshot = await loadFoal(foal.id);
+    const results = await Promise.all([runPass(foal.id), runPass(foal.id)]);
 
-    await Promise.all([cronJobService.evaluateFoalTraits(snapshot), cronJobService.evaluateFoalTraits(snapshot)]);
-
-    expect(await currentDayOf(foal.id)).toBe(1);
+    expect(results.map(({ daysEvaluated }) => daysEvaluated).sort()).toEqual([0, 2]);
+    expect(await loadFoal(foal.id)).toMatchObject({
+      epigeneticModifiers: { revealEvaluatedThroughDay: 2 },
+      foalDevelopment: { currentDay: 0 },
+    });
   });
 });
