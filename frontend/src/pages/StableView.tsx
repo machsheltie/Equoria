@@ -73,6 +73,10 @@ const horseSortOptions = [
   { value: 'oldest', label: 'Oldest first' },
 ];
 
+function normalizeHorseSearch(value: string) {
+  return value.normalize().toLocaleLowerCase().normalize();
+}
+
 function sortHorses(horses: HorseCardData[], order: string) {
   switch (order) {
     case 'name-asc':
@@ -146,7 +150,18 @@ const StableView = () => {
 
   const xpPercent = playerStats.xp === null ? 0 : getXPProgressPercent(playerStats.xp);
 
-  const searchTerm = search.trim().toLocaleLowerCase();
+  const searchTerm = normalizeHorseSearch(search.trim());
+  const showRosterControls = !isLoading && !isError && !!horsesData?.length;
+
+  // Narrow and order the complete roster before slicing the visible page.
+  const filtered = sortHorses(
+    (horsesData ?? []).filter(
+      (horse) =>
+        (activeCategory === 'all' || getHorseCategory(horse) === activeCategory) &&
+        normalizeHorseSearch(horse.name).includes(searchTerm)
+    ),
+    sortOrder
+  );
 
   const renderHorseList = () => {
     if (isLoading) {
@@ -170,17 +185,6 @@ const StableView = () => {
         />
       );
     }
-
-    // The listing hook retrieves the entire roster. Narrow and order it before
-    // slicing the displayed page so matches from later pages stay reachable.
-    const filtered = sortHorses(
-      (horsesData ?? []).filter(
-        (horse) =>
-          (activeCategory === 'all' || getHorseCategory(horse) === activeCategory) &&
-          horse.name.toLocaleLowerCase().includes(searchTerm)
-      ),
-      sortOrder
-    );
 
     if (!filtered.length) {
       const stableIsEmpty = (horsesData?.length ?? 0) === 0;
@@ -475,7 +479,11 @@ const StableView = () => {
 
       {/* Main content — tabbed horse grid */}
       <div className="mt-2">
-        {!isLoading && !isError && !!horsesData?.length && (
+        <p className="sr-only" role="status">
+          {showRosterControls &&
+            `${filtered.length} horse${filtered.length !== 1 ? 's' : ''} found`}
+        </p>
+        {showRosterControls && (
           <div className="flex flex-wrap gap-3 px-4 pb-3">
             <label className="grid min-w-48 flex-1 gap-1 text-sm text-role-secondary">
               Search horses

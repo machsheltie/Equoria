@@ -108,6 +108,35 @@ describe('StableView — paging after a category switch (Equoria-t1vz2)', () => 
     expect(within(screen.getByRole('tabpanel')).getByText('Horse 1')).toBeInTheDocument();
   });
 
+  it('announces matching and empty search results in the same status region', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText('Horse 1');
+
+    const status = screen.getByRole('status');
+    const search = screen.getByRole('searchbox', { name: 'Search horses' });
+    await user.type(search, 'Horse 48');
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status).toHaveTextContent('1 horse found');
+    expect(search).toHaveFocus();
+
+    await user.type(search, '9');
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status).toHaveTextContent('0 horses found');
+    expect(search).toHaveFocus();
+  });
+
+  it('matches canonically equivalent name spellings without changing the displayed name', async () => {
+    const user = userEvent.setup();
+    const name = 'Lune\u0301';
+    renderPage([{ ...horses[0], name }, horses[1]]);
+    await screen.findByText(name);
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search horses' }), 'Lun\u00e9');
+    expect(screen.getByText(name)).toBeInTheDocument();
+    expect(screen.queryByText('Horse 2')).not.toBeInTheDocument();
+  });
+
   it('sorts the whole result before paging and returns to page one', async () => {
     const user = userEvent.setup();
     renderPage();
