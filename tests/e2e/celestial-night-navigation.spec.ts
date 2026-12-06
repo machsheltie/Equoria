@@ -55,7 +55,7 @@ test.describe('Celestial Night Navigation — Authenticated', () => {
     // Page heading
     await expect(page.locator('h1')).toContainText('The World', { timeout: 10000 });
 
-    // Should show multiple location cards (at least 5 of the 9 locations)
+    // Should show multiple Equoria Town location cards (at least 5 of the 7 locations)
     const locationLinks = page.locator('[data-testid="world-hub-page"] a');
     const count = await locationLinks.count();
     expect(count).toBeGreaterThanOrEqual(5);

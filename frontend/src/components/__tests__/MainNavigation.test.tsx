@@ -24,7 +24,7 @@
  * Many earlier expectations (desktop sidebar links, role-based admin links,
  * search input, mobile menu toggle, profile dropdown menu, skip-to-content link)
  * were features of an older MainNavigation. The current component is intentionally
- * minimal — those features now live in SidebarNav, NavPanel, or are removed.
+ * minimal — those features now live in BottomNav, RealmSubmenu, NavPanel, or are removed.
  *
  * `useEventStream` is real and degrades silently in jsdom (no `EventSource`),
  * so it issues no network call and needs no boundary stub.

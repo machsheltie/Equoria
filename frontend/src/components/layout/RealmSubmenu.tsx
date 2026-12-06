@@ -56,6 +56,18 @@ export function RealmSubmenu({ realm, onClose }: RealmSubmenuProps) {
     : undefined;
   const currentHref = currentMenuHref(location.pathname, location.search, navMenuHrefs);
 
+  // Lock body scroll while the attached submenu modal is open (matches NavPanel).
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [isOpen]);
+
   useEffect(() => {
     if (!isOpen) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;

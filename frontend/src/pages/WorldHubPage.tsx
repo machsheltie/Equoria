@@ -18,8 +18,7 @@ const worldLocations: LocationCardProps[] = [
     description: 'Schedule check-ups, treat injuries, and monitor the health of your horses.',
     icon: '🏥',
     href: '/vet',
-    paintingGradient:
-      'linear-gradient(160deg, rgba(5,80,55,0.85) 0%, rgba(5,46,30,0.95) 60%, rgba(5,13,26,0.98) 100%)',
+    paintingGradient: 'var(--world-gradient-vet)',
     backgroundImage: '/images/veterinarian.webp',
     backgroundPosition: '50% 40%',
   },
@@ -29,8 +28,7 @@ const worldLocations: LocationCardProps[] = [
     description: 'Stock quality feed and supplements to keep your horses energized and healthy.',
     icon: '🌾',
     href: '/feed-shop',
-    paintingGradient:
-      'linear-gradient(160deg, rgba(45,78,10,0.85) 0%, rgba(28,48,5,0.95) 60%, rgba(5,13,26,0.98) 100%)',
+    paintingGradient: 'var(--world-gradient-feed)',
     backgroundImage: '/images/feedstore.webp',
     backgroundPosition: '55% 35%',
   },
@@ -41,8 +39,7 @@ const worldLocations: LocationCardProps[] = [
       'Browse saddles, bridles, and specialized gear to boost your horses in competition.',
     icon: '🧴',
     href: '/tack-shop',
-    paintingGradient:
-      'linear-gradient(160deg, rgba(14,50,100,0.85) 0%, rgba(8,30,64,0.95) 60%, rgba(5,13,26,0.98) 100%)',
+    paintingGradient: 'var(--world-gradient-tack)',
     backgroundImage: '/images/tackstoreclerk.webp',
     backgroundPosition: '50% 25%',
   },
@@ -53,8 +50,7 @@ const worldLocations: LocationCardProps[] = [
       'Sharpen skills and improve discipline stats through structured training sessions.',
     icon: '🏋️',
     href: '/training',
-    paintingGradient:
-      'linear-gradient(160deg, rgba(55,30,100,0.85) 0%, rgba(35,18,70,0.95) 60%, rgba(5,13,26,0.98) 100%)',
+    paintingGradient: 'var(--world-gradient-training)',
     backgroundImage: '/images/bg-stable.webp',
     backgroundPosition: '50% 45%',
   },
@@ -64,8 +60,7 @@ const worldLocations: LocationCardProps[] = [
     description: 'Keep hooves trimmed and shod. Neglected hooves reduce performance.',
     icon: '🔨',
     href: '/farrier',
-    paintingGradient:
-      'linear-gradient(160deg, rgba(92,52,8,0.85) 0%, rgba(64,36,5,0.95) 60%, rgba(5,13,26,0.98) 100%)',
+    paintingGradient: 'var(--world-gradient-farrier)',
     backgroundImage: '/images/farriershop.webp',
     backgroundPosition: '50% 50%',
   },
@@ -76,8 +71,7 @@ const worldLocations: LocationCardProps[] = [
       'Craft custom tack from leather, metal, and rare materials. Upgrade your workshop for better recipes.',
     icon: '🔧',
     href: '/crafting',
-    paintingGradient:
-      'linear-gradient(160deg, rgba(80,45,10,0.85) 0%, rgba(55,30,5,0.95) 60%, rgba(5,13,26,0.98) 100%)',
+    paintingGradient: 'var(--world-gradient-crafting)',
     backgroundImage: '/assets/art/farrier.webp',
     backgroundPosition: '50% 45%',
   },
@@ -87,8 +81,7 @@ const worldLocations: LocationCardProps[] = [
     description: 'Rare finds and limited-edition goods for your stable.',
     icon: '💎',
     href: '/premium-shop',
-    paintingGradient:
-      'linear-gradient(160deg, rgba(90,60,12,0.85) 0%, rgba(60,40,8,0.95) 60%, rgba(5,13,26,0.98) 100%)',
+    paintingGradient: 'var(--world-gradient-premium)',
   },
 ];
 

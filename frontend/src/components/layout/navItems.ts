@@ -134,8 +134,7 @@ export const navRealms: NavRealm[] = [
         name: 'Premium Shop',
         href: '/premium-shop',
         Icon: Gem,
-        artworkGradient:
-          'linear-gradient(160deg, rgba(90,60,12,0.88) 0%, rgba(40,26,8,0.96) 65%, rgba(7,13,27,0.98) 100%)',
+        artworkGradient: 'var(--world-gradient-premium)',
       },
       {
         name: 'Leathersmith',

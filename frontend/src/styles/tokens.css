@@ -260,7 +260,7 @@
 
   /* Page structure (aliases pointing to spec tokens) */
   --bg-page: var(--bg-night-sky);
-  --bg-sidebar: #0d1f3c;
+  --bg-sidebar: #0d1f3c; /* legacy surface alias retained for token compatibility */
   --bg-card: var(--bg-twilight);
   --bg-overlay: var(--bg-deep-space);
 
@@ -430,7 +430,6 @@
   --space-24: 6rem; /* 96px */
 
   /* Component-specific layout sizes */
-  --sidebar-width: 280px;
   --topbar-height: 60px;
   /* Persistent 5-realm Moonlit Stable Hardware bottom ribbon (Equoria-rouwz / codex2.png). */
   --bottom-nav-height: 76px;
@@ -442,15 +441,39 @@
   /* ── Moonlit Stable Hardware Shell tokens (Equoria-rouwz / codex2.png) ─── */
   --shell-slate-bg: linear-gradient(180deg, rgba(16, 26, 48, 0.96) 0%, rgba(9, 16, 32, 0.98) 100%);
   --shell-slate-deep: rgba(7, 13, 27, 0.96);
+  --shell-slate-breadcrumb: rgba(7, 13, 27, 0.7);
   --shell-slate-panel: linear-gradient(
     180deg,
     rgba(13, 23, 44, 0.97) 0%,
     rgba(8, 15, 30, 0.99) 100%
   );
+  --shell-slate-link: rgba(10, 20, 40, 0.72);
+  --shell-slate-link-hover: rgba(24, 38, 70, 0.85);
+  --shell-slate-link-active: rgba(200, 168, 78, 0.14);
   --shell-gilt-border: rgba(200, 168, 78, 0.48);
+  --shell-gilt-border-subtle: rgba(200, 168, 78, 0.24);
+  --shell-gilt-border-faint: rgba(200, 168, 78, 0.14);
   --shell-gilt-border-strong: rgba(232, 212, 139, 0.78);
   --shell-gilt-bevel: inset 0 1px 0 rgba(245, 230, 163, 0.22), inset 0 -1px 0 rgba(7, 11, 22, 0.85);
+  --shell-gilt-glow-soft: 0 0 12px rgba(200, 168, 78, 0.28);
+  --shell-gilt-glow-mid: 0 0 14px rgba(200, 168, 78, 0.38);
+  --shell-gilt-text-glow: 0 0 14px rgba(200, 168, 78, 0.35);
   --shell-celestial-halo: 0 0 16px rgba(96, 165, 250, 0.55), 0 0 28px rgba(59, 130, 246, 0.3);
+  --shell-unread-dot-glow: 0 0 8px rgba(59, 130, 246, 0.85);
+  --shell-hud-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  --shell-ribbon-shadow-mobile: 0 -6px 26px rgba(0, 0, 0, 0.58);
+  --shell-ribbon-shadow-desktop: 0 -4px 28px rgba(0, 0, 0, 0.65), 0 0 18px rgba(200, 168, 78, 0.14);
+  --shell-submenu-shadow: 0 -10px 36px rgba(0, 0, 0, 0.72), 0 0 24px rgba(200, 168, 78, 0.16);
+  --shell-card-hover-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 0 14px rgba(200, 168, 78, 0.35);
+  --shell-card-label-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  --shell-rivet-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
+  --shell-backdrop-scrim: rgba(4, 8, 18, 0.58);
+  --shell-card-scrim: linear-gradient(
+    180deg,
+    rgba(6, 12, 26, 0.12) 0%,
+    rgba(6, 12, 26, 0.55) 55%,
+    rgba(6, 12, 26, 0.94) 100%
+  );
   --shell-medallion-bg: radial-gradient(
     circle at 35% 30%,
     rgba(30, 46, 82, 0.95) 0%,
@@ -462,6 +485,50 @@
     rgba(15, 35, 74, 0.96) 72%
   );
   --shell-rivet-bg: radial-gradient(circle at 30% 30%, var(--gold-bright) 0%, var(--gold-dim) 80%);
+
+  /* World location painted gradients (Equoria Town & attached WORLD gallery) */
+  --world-gradient-vet: linear-gradient(
+    160deg,
+    rgba(5, 80, 55, 0.85) 0%,
+    rgba(5, 46, 30, 0.95) 60%,
+    rgba(5, 13, 26, 0.98) 100%
+  );
+  --world-gradient-feed: linear-gradient(
+    160deg,
+    rgba(45, 78, 10, 0.85) 0%,
+    rgba(28, 48, 5, 0.95) 60%,
+    rgba(5, 13, 26, 0.98) 100%
+  );
+  --world-gradient-tack: linear-gradient(
+    160deg,
+    rgba(14, 50, 100, 0.85) 0%,
+    rgba(8, 30, 64, 0.95) 60%,
+    rgba(5, 13, 26, 0.98) 100%
+  );
+  --world-gradient-training: linear-gradient(
+    160deg,
+    rgba(55, 30, 100, 0.85) 0%,
+    rgba(35, 18, 70, 0.95) 60%,
+    rgba(5, 13, 26, 0.98) 100%
+  );
+  --world-gradient-farrier: linear-gradient(
+    160deg,
+    rgba(92, 52, 8, 0.85) 0%,
+    rgba(64, 36, 5, 0.95) 60%,
+    rgba(5, 13, 26, 0.98) 100%
+  );
+  --world-gradient-crafting: linear-gradient(
+    160deg,
+    rgba(80, 45, 10, 0.85) 0%,
+    rgba(55, 30, 5, 0.95) 60%,
+    rgba(5, 13, 26, 0.98) 100%
+  );
+  --world-gradient-premium: linear-gradient(
+    160deg,
+    rgba(90, 60, 12, 0.88) 0%,
+    rgba(40, 26, 8, 0.96) 65%,
+    rgba(7, 13, 27, 0.98) 100%
+  );
 
   /* ── Viewport-bottom stack (Equoria-o5hub.5 / D-24; updated Equoria-rouwz) ─
      iOS home-indicator inset; 0px on every other platform. Applied as
@@ -559,7 +626,7 @@
   /* Tailwind defaults — mirrored here so JS media queries can import them   */
   --bp-sm: 640px; /* ≥ sm: tablet portrait                              */
   --bp-md: 768px; /* ≥ md: tablet landscape                             */
-  --bp-lg: 1024px; /* ≥ lg: laptop — sidebar appears, bottom nav hides   */
+  --bp-lg: 1024px; /* ≥ lg: desktop — persistent bottom ribbon + 8-col WORLD gallery */
   --bp-xl: 1280px; /* ≥ xl: standard desktop                             */
   --bp-2xl: 1536px; /* ≥ 2xl: large desktop                               */
 }

@@ -107,4 +107,43 @@ describe('BottomNav & RealmSubmenu — persistent 5-realm shell (Equoria-rouwz /
       expect(screen.getByTestId(`bottom-nav-${realm.id}`)).toHaveClass('nav-touch-target');
     }
   });
+
+  it('enforces NAV-05 keyboard trap, background inert, body scroll lock, and close/backdrop focus return', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<RibbonShell />);
+
+    const worldBtn = screen.getByTestId('bottom-nav-world');
+    await user.click(worldBtn);
+
+    const dialog = screen.getByRole('dialog', { name: 'World' });
+    expect(container).toHaveAttribute('inert');
+    expect(document.body.style.overflow).toBe('hidden');
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    // Tab and Shift+Tab wrap inside the attached submenu dialog.
+    const focusables = Array.from(dialog.querySelectorAll<HTMLElement>('a[href], button'));
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    last.focus();
+    await user.tab();
+    expect(document.activeElement).toBe(first);
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(last);
+
+    // Clicking the close button clears inert & scroll lock and restores focus to opener.
+    await user.click(screen.getByTestId('realm-submenu-close'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(container).not.toHaveAttribute('inert');
+    expect(document.body.style.overflow).toBe('');
+    expect(document.activeElement).toBe(worldBtn);
+
+    // Re-open and close via backdrop click — restores focus cleanly.
+    await user.click(worldBtn);
+    expect(screen.getByRole('dialog', { name: 'World' })).toBeInTheDocument();
+    await user.click(screen.getByTestId('realm-submenu-backdrop'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(container).not.toHaveAttribute('inert');
+    expect(document.body.style.overflow).toBe('');
+    expect(document.activeElement).toBe(worldBtn);
+  });
 });

@@ -5,9 +5,9 @@
  * Contract under test:
  *  1. A page registering actions via <ContextualBottomActions> gets them
  *     rendered inside the layout's fixed slot (NOT in the page flow).
- *  2. The slot stacks ABOVE BottomNav on mobile (bottom offset = nav height
- *     + safe area) and sits at the viewport bottom (safe area only) on md+,
- *     at the --z-nav tier — never --z-modal (dialogs must layer above).
+ *  2. The slot stacks ABOVE BottomNav on all viewports (bottom offset = nav
+ *     height + safe area), at the --z-nav tier — never --z-modal (dialogs must
+ *     layer above).
  *  3. The content wrapper switches to the combined nav+actions reservation
  *     while actions are registered and reverts when they unregister.
  *  4. Sentinel-negative: with no registration, no slot exists and the

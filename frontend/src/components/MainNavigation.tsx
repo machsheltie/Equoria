@@ -143,7 +143,7 @@ const MainNavigation: React.FC<MainNavigationProps> = ({ onOpenNav, hideHamburge
           {/* User Settings / Avatar medallion */}
           <Link
             to="/settings"
-            className="nav-touch-target equoria-hud-medallion overflow-hidden"
+            className="nav-touch-target equoria-hud-medallion"
             aria-label="User settings"
             data-testid="user-avatar"
           >
