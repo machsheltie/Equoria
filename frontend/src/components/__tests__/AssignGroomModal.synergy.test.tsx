@@ -20,7 +20,8 @@ import '@testing-library/jest-dom';
 import { expectTypeOf, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { SynergyPreview } from '../../hooks/api/useGrooms';
-import type { Groom, groomsApi } from '../../lib/api-client';
+import type { Groom, GroomProfile, groomsApi } from '../../lib/api-client';
+import type { PoolGroom, PoolRider } from '../../lib/api/staffPoolTypes';
 import type { GroomPersonality } from '../../types/groomPersonality';
 import { BrowserRouter } from '../../test/utils';
 import AssignGroomModal from '../AssignGroomModal';
@@ -136,6 +137,16 @@ describe('AssignGroomModal — Synergy Preview (Equoria-atb6)', () => {
   test('uses canonical personalities in the synergy client and query', () => {
     expectTypeOf<SynergyResponse['personality']>().toEqualTypeOf<GroomPersonality | null>();
     expectTypeOf<SynergyPreview>().toEqualTypeOf<SynergyResponse>();
+  });
+
+  test('uses canonical personalities in groom growth responses', () => {
+    expectTypeOf<
+      NonNullable<GroomProfile['growth']>['personality']
+    >().toEqualTypeOf<GroomPersonality>();
+    expectTypeOf<
+      NonNullable<PoolGroom['growth']>['personality']
+    >().toEqualTypeOf<GroomPersonality>();
+    expectTypeOf<NonNullable<PoolRider['growth']>['personality']>().toEqualTypeOf<string>();
   });
 
   afterEach(() => {

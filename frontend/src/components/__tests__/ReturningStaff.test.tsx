@@ -27,7 +27,8 @@ import { MockAuthProvider } from '@/test/utils';
 import RiderList from '../RiderList';
 import GroomList from '../GroomList';
 import RidersPage from '@/pages/RidersPage';
-import type { RiderMarketplaceData } from '@/lib/api/types';
+import type { RiderMarketplaceData, StaffGrowthView } from '@/lib/api/types';
+import type { PoolGroom } from '@/lib/api/staffPoolTypes';
 import type { MarketplaceData } from '@/lib/api/groomStaffTypes';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -36,7 +37,7 @@ const riderHireUrl = `${base}/api/v1/riders/free-agents/hire`;
 const groomPoolUrl = `${base}/api/v1/groom-marketplace/free-agents`;
 const groomHireUrl = `${base}/api/v1/groom-marketplace/free-agents/hire`;
 
-const growth = (starLevel: string) => ({
+const growth = (starLevel: string): StaffGrowthView => ({
   starLevel,
   stars: 2,
   levelLabel: 'Novice',
@@ -91,7 +92,11 @@ const poolGroom = {
   experience: 3,
   sessionRate: 20,
   weeklyFee: 200,
-  growth: growth('novice'),
+  growth: {
+    ...growth('novice'),
+    personality: 'gentle',
+    personalityLabel: 'Gentle',
+  } satisfies NonNullable<PoolGroom['growth']>,
 };
 
 // One newly generated rider / groom, so a test can see both kinds in one list.

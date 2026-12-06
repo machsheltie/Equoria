@@ -26,7 +26,7 @@ export interface GroomProfile {
   sessionRate: number;
   currentAssignments: number;
   /** Equoria-xlw03: the groom's level, personality and revealed growth items only. */
-  growth?: StaffGrowthView;
+  growth?: StaffGrowthView<GroomPersonality>;
 }
 
 // Equoria-cbkw — GroomAssignmentLog rows from GET /api/v1/grooms/:id/assignment-logs.

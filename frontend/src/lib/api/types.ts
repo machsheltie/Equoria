@@ -519,11 +519,11 @@ export interface StaffGrowthCategory {
   revealed: StaffGrowthItem[];
 }
 
-export interface StaffGrowthView {
+export interface StaffGrowthView<Personality extends string = string> {
   starLevel: string;
   stars: number;
   levelLabel: string;
-  personality: string;
+  personality: Personality;
   /** Authored personality word (Equoria-no441). */
   personalityLabel?: string;
   totalItems: number;

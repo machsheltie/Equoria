@@ -39,7 +39,7 @@ export interface PoolGroom {
   bio?: string | null;
   /** One week at the groom's current level's price; hiring charges this once. */
   weeklyFee: number;
-  growth?: StaffGrowthView;
+  growth?: StaffGrowthView<GroomPersonality>;
 }
 
 /** GET /api/v1/riders/free-agents (unwrapped `data`). */
