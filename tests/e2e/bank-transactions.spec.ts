@@ -24,6 +24,7 @@
  * yet" (the false empty), so this spec FAILS RED before the fix and PASSES after.
  */
 import { test, expect } from '@playwright/test';
+import { openHomeRooms, openNavPanel } from './helpers/nav';
 
 test.describe('Bank transaction history — four-state (Equoria-4hra5)', () => {
   test.beforeEach(() => {
@@ -51,7 +52,9 @@ test.describe('Bank transaction history — four-state (Equoria-4hra5)', () => {
     // 1. Open the Vault ONLINE through the real navigation, so the route chunk
     //    is loaded and the ledger has been fetched once.
     await page.goto('/stable', { waitUntil: 'domcontentloaded' });
-    const bankLink = page.getByRole('link', { name: 'Bank' }).first();
+    const nav = await openNavPanel(page);
+    const homeMenu = await openHomeRooms(nav);
+    const bankLink = homeMenu.getByRole('link', { name: 'Bank' }).first();
     await expect(bankLink).toBeVisible({ timeout: 20000 });
     const firstLedgerOk = page.waitForResponse(
       (resp) =>
