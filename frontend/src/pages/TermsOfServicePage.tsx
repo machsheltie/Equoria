@@ -9,14 +9,14 @@ import React from 'react';
 import { Link } from 'react-router';
 import { PublicInfoLayout } from '@/components/layout/PublicInfoLayout';
 
-const TERMS_LAST_UPDATED = 'December 2026';
+const termsLastUpdated = 'December 2026';
 
 export const TermsOfServicePage: React.FC = () => (
   <PublicInfoLayout
     eyebrow="Legal Agreement"
     title="Terms of Service"
     lead="The rules that keep Equoria fair, welcoming, and safe for every stable and breeder."
-    lastUpdated={TERMS_LAST_UPDATED}
+    lastUpdated={termsLastUpdated}
     testId="terms-page"
   >
     <section className="public-info-section" aria-labelledby="terms-acceptance-heading">

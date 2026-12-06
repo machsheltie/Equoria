@@ -10,7 +10,7 @@ import React, { type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { AuthFooter } from '@/components/auth/AuthLayout';
 import { PageBackground, usePageBackground } from '@/components/layout/PageBackground';
-import { LEGAL_FOOTER_LINKS } from '@/components/layout/LegalFooterLinks';
+import { legalFooterLinks } from '@/components/layout/LegalFooterLinks';
 import { useOptionalAuth } from '@/contexts/AuthContext';
 import '@/styles/publicInfo.css';
 
@@ -38,8 +38,21 @@ export const PublicInfoLayout: React.FC<PublicInfoLayoutProps> = ({
   testId,
 }) => {
   const location = useLocation();
+  const normalizedPathname =
+    location.pathname.length > 1 ? location.pathname.replace(/\/+$/, '') : location.pathname;
   const auth = useOptionalAuth();
   const isAuthenticated = Boolean(auth?.isAuthenticated);
+  const needsEmailVerification = isAuthenticated && auth?.user?.emailVerified === false;
+  const needsOnboarding =
+    isAuthenticated &&
+    !needsEmailVerification &&
+    auth?.user?.completedOnboarding === false &&
+    (auth?.user?.onboardingStep ?? 0) === 0;
+  const authenticatedHomeTarget = needsEmailVerification
+    ? { to: '/verify-email', label: 'Verify Email' }
+    : needsOnboarding
+      ? { to: '/onboarding', label: 'Continue Setup' }
+      : { to: '/', label: 'Back to Stable' };
   const bgStyle = usePageBackground({ scene: 'auth' });
 
   return (
@@ -55,14 +68,20 @@ export const PublicInfoLayout: React.FC<PublicInfoLayoutProps> = ({
 
       <header className="public-info-header">
         <div className="public-info-header__inner">
-          <Link to={isAuthenticated ? '/' : '/login'} className="public-info-brand">
+          <Link
+            to={isAuthenticated ? authenticatedHomeTarget.to : '/login'}
+            className="public-info-brand"
+          >
             Equoria
           </Link>
 
           <div className="public-info-header__actions">
             {isAuthenticated ? (
-              <Link to="/" className="public-info-action public-info-action--primary">
-                Back to Stable
+              <Link
+                to={authenticatedHomeTarget.to}
+                className="public-info-action public-info-action--primary"
+              >
+                {authenticatedHomeTarget.label}
               </Link>
             ) : (
               <>
@@ -80,8 +99,8 @@ export const PublicInfoLayout: React.FC<PublicInfoLayoutProps> = ({
 
       <nav aria-label="Platform policies and support" className="public-info-subnav">
         <ul className="public-info-subnav__list">
-          {LEGAL_FOOTER_LINKS.map((item) => {
-            const isCurrent = location.pathname === item.to;
+          {legalFooterLinks.map((item) => {
+            const isCurrent = normalizedPathname === item.to;
             return (
               <li key={item.to}>
                 <Link

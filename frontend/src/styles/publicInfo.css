@@ -19,9 +19,7 @@
   position: relative;
   z-index: var(--z-raised);
   border-bottom: 1px solid var(--glass-border);
-  background: var(--footer-bg);
-  backdrop-filter: var(--glass-bg-filter);
-  -webkit-backdrop-filter: var(--glass-bg-filter);
+  background: var(--bg-night-sky);
 }
 
 .public-info-header__inner {
@@ -158,10 +156,16 @@
 }
 
 .public-info-card {
-  background: var(--glass-bg);
+  background: var(--bg-night-sky);
   border: 1px solid var(--glass-border);
   border-radius: 1rem;
   padding: 1.5rem;
+}
+
+/* Single-Blur-Layer Rule (DECISIONS.md §5): only the primary reading card blurs,
+   and only under .celestial so ?theme=default degrades cleanly without blur. */
+.celestial .public-info-card {
+  background: var(--glass-bg);
   backdrop-filter: var(--glass-bg-filter);
   -webkit-backdrop-filter: var(--glass-bg-filter);
 }
@@ -287,6 +291,13 @@
 
 .public-info-inline-link:hover {
   color: var(--gold-bright);
+}
+
+.public-info-tile .public-info-inline-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  align-self: flex-start;
 }
 
 /* Shared footer legal navigation (AuthFooter + DashboardLayout footer) */

@@ -15,9 +15,10 @@ import { AuthProvider } from '@/contexts/AuthContext';
 import EmailVerificationGuard from '@/components/auth/EmailVerificationGuard';
 import OnboardingGuard from '@/components/auth/OnboardingGuard';
 import DashboardLayout from '@/components/layout/DashboardLayout';
+import { ContextualBottomActions } from '@/components/layout/ContextualBottomActions';
 import { GameTooltipProvider } from '@/components/ui/game';
 import { server } from '@/test/msw/server';
-import { isBetaLive } from '@/config/betaRouteScope';
+import { betaScope } from '@/config/betaRouteScope';
 import LegalPage from '../LegalPage';
 import TermsOfServicePage from '../TermsOfServicePage';
 import PrivacyPolicyPage from '../PrivacyPolicyPage';
@@ -171,16 +172,52 @@ describe('Public Legal, Terms, Privacy & Support routes (Equoria-gg8nb)', () => 
     );
   });
 
-  it('links Legal, Terms of Service, Privacy Policy, and Support from the authenticated DashboardLayout footer', async () => {
+  it('normalizes trailing slashes for active nav highlight and shows state-aware CTA for unverified/step-0 users', async () => {
+    stubLoggedIn({ emailVerified: false, completedOnboarding: false, onboardingStep: 0 });
+    renderPublicRoutes('/privacy/');
+
+    expect(await screen.findByTestId('privacy-page')).toBeInTheDocument();
+    const subnav = screen.getByRole('navigation', { name: 'Platform policies and support' });
+    expect(within(subnav).getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    expect(await screen.findByRole('link', { name: 'Verify Email' })).toHaveAttribute(
+      'href',
+      '/verify-email'
+    );
+  });
+
+  it('shows Continue Setup CTA for a verified step-0 player on /terms', async () => {
+    stubLoggedIn({ emailVerified: true, completedOnboarding: false, onboardingStep: 0 });
+    renderPublicRoutes('/terms');
+
+    expect(await screen.findByTestId('terms-page')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Continue Setup' })).toHaveAttribute(
+      'href',
+      '/onboarding'
+    );
+  });
+
+  it('links Legal, Terms of Service, Privacy Policy, and Support from the authenticated DashboardLayout footer and clears ContextualBottomActions', async () => {
     stubLoggedIn();
+    const HorseWithActions = () => (
+      <div>
+        <div>Horse Body</div>
+        <ContextualBottomActions>
+          <button type="button">Feed Horse</button>
+        </ContextualBottomActions>
+      </div>
+    );
+
     render(
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <GameTooltipProvider>
-            <MemoryRouter initialEntries={['/stable']}>
+            <MemoryRouter initialEntries={['/horses/42']}>
               <Routes>
                 <Route element={<DashboardLayout />}>
-                  <Route path="/stable" element={<div>Stable Body</div>} />
+                  <Route path="/horses/:id" element={<HorseWithActions />} />
                 </Route>
               </Routes>
             </MemoryRouter>
@@ -190,6 +227,7 @@ describe('Public Legal, Terms, Privacy & Support routes (Equoria-gg8nb)', () => 
     );
 
     const footer = await screen.findByRole('contentinfo', { name: 'Game footer' });
+    expect(footer.className).toContain('pb-[var(--content-bottom-reserve)]');
     expect(within(footer).getByRole('link', { name: 'Legal' })).toHaveAttribute('href', '/legal');
     expect(within(footer).getByRole('link', { name: 'Terms of Service' })).toHaveAttribute(
       'href',
@@ -205,10 +243,10 @@ describe('Public Legal, Terms, Privacy & Support routes (Equoria-gg8nb)', () => 
     );
   });
 
-  it('registers all four platform routes as beta-live in betaRouteScope', () => {
-    expect(isBetaLive('/legal')).toBe(true);
-    expect(isBetaLive('/terms')).toBe(true);
-    expect(isBetaLive('/privacy')).toBe(true);
-    expect(isBetaLive('/support')).toBe(true);
+  it('explicitly registers all four platform routes as beta-live in betaScope', () => {
+    expect(betaScope['/legal']).toBe('beta-live');
+    expect(betaScope['/terms']).toBe('beta-live');
+    expect(betaScope['/privacy']).toBe('beta-live');
+    expect(betaScope['/support']).toBe('beta-live');
   });
 });

@@ -139,9 +139,15 @@ const DashboardLayout: React.FC = () => {
             {showAside && <AsidePanel />}
           </div>
 
-          {/* Atmospheric footer — sits above the persistent 5-realm bottom ribbon */}
+          {/* Atmospheric footer — sits above the persistent 5-realm bottom ribbon
+              (and above ContextualBottomActions when a route registers one). */}
           <footer
-            className="relative z-[var(--z-raised)] mt-auto border-t border-[var(--glass-border)] pb-[calc(var(--bottom-nav-height)+var(--safe-area-bottom))]"
+            className={cn(
+              'relative z-[var(--z-raised)] mt-auto border-t border-[var(--glass-border)]',
+              bottomActions.hasActions
+                ? 'pb-[var(--content-bottom-reserve)] md:pb-[var(--content-bottom-reserve-desktop)]'
+                : 'pb-[calc(var(--bottom-nav-height)+var(--safe-area-bottom))]'
+            )}
             aria-label="Game footer"
             style={{
               background: 'var(--footer-bg)',

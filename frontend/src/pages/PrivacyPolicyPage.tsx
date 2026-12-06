@@ -9,14 +9,14 @@ import React from 'react';
 import { Link } from 'react-router';
 import { PublicInfoLayout } from '@/components/layout/PublicInfoLayout';
 
-const PRIVACY_LAST_UPDATED = 'December 2026';
+const privacyLastUpdated = 'December 2026';
 
 export const PrivacyPolicyPage: React.FC = () => (
   <PublicInfoLayout
     eyebrow="Data & Privacy"
     title="Privacy Policy"
     lead="How Equoria collects, protects, and uses account and gameplay information."
-    lastUpdated={PRIVACY_LAST_UPDATED}
+    lastUpdated={privacyLastUpdated}
     testId="privacy-page"
   >
     <section className="public-info-section" aria-labelledby="privacy-collected-heading">

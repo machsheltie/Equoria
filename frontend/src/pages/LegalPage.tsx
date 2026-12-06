@@ -9,7 +9,7 @@ import React from 'react';
 import { Link } from 'react-router';
 import { PublicInfoLayout } from '@/components/layout/PublicInfoLayout';
 
-const POLICY_LAST_UPDATED = 'December 2026';
+const policyLastUpdated = 'December 2026';
 
 export const LegalPage: React.FC = () => {
   const year = new Date().getFullYear();
@@ -19,7 +19,7 @@ export const LegalPage: React.FC = () => {
       eyebrow="Platform Policies"
       title="Legal Notice"
       lead="Equoria's governing policies, intellectual property notice, and player protections in one place."
-      lastUpdated={POLICY_LAST_UPDATED}
+      lastUpdated={policyLastUpdated}
       testId="legal-page"
     >
       <section className="public-info-section" aria-labelledby="legal-documents-heading">

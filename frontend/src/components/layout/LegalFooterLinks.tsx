@@ -15,7 +15,7 @@ export interface LegalLinkItem {
   readonly to: '/legal' | '/terms' | '/privacy' | '/support';
 }
 
-export const LEGAL_FOOTER_LINKS: readonly LegalLinkItem[] = [
+export const legalFooterLinks: readonly LegalLinkItem[] = [
   { label: 'Legal', to: '/legal' },
   { label: 'Terms of Service', to: '/terms' },
   { label: 'Privacy Policy', to: '/privacy' },
@@ -32,7 +32,7 @@ export const LegalFooterLinks: React.FC<LegalFooterLinksProps> = ({ className })
   return (
     <nav aria-label="Legal and support" className={className}>
       <ul className="legal-footer-links">
-        {LEGAL_FOOTER_LINKS.map((item) => (
+        {legalFooterLinks.map((item) => (
           <li key={item.to}>
             {inRouter ? (
               <Link to={item.to} className="legal-footer-links__link">

@@ -157,6 +157,7 @@ describe('EmailVerificationGuard (Equoria-voasj)', () => {
     ['/terms', 'terms-page'],
     ['/privacy', 'privacy-page'],
     ['/support', 'support-page'],
+    ['/privacy/', 'privacy-page'],
   ] as const)(
     'never redirects an unconfirmed player away from %s (Equoria-gg8nb)',
     async (path, testId) => {

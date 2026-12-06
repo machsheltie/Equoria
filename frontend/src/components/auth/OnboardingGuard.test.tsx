@@ -139,6 +139,7 @@ describe('OnboardingGuard (Equoria-bvddn.38)', () => {
     ['/terms', 'terms-page'],
     ['/privacy', 'privacy-page'],
     ['/support', 'support-page'],
+    ['/terms/', 'terms-page'],
   ] as const)(
     'leaves a step-0 player on %s without redirecting to /onboarding (Equoria-gg8nb)',
     async (path, testId) => {

@@ -9,14 +9,14 @@ import React from 'react';
 import { Link } from 'react-router';
 import { PublicInfoLayout } from '@/components/layout/PublicInfoLayout';
 
-const SUPPORT_LAST_UPDATED = 'December 2026';
+const supportLastUpdated = 'December 2026';
 
 export const SupportPage: React.FC = () => (
   <PublicInfoLayout
     eyebrow="Player Assistance"
     title="Support"
     lead="Need a hand with your account, a bug report, or a community concern? Start with the right path below."
-    lastUpdated={SUPPORT_LAST_UPDATED}
+    lastUpdated={supportLastUpdated}
     testId="support-page"
   >
     <section className="public-info-section" aria-labelledby="support-ingame-heading">
@@ -49,10 +49,7 @@ export const SupportPage: React.FC = () => (
 
     <section className="public-info-section" aria-labelledby="support-recovery-heading">
       <h2 id="support-recovery-heading">Account Access &amp; Recovery</h2>
-      <p>
-        Locked out or waiting on a confirmation email? Use the self-service recovery tools below
-        without needing to sign in:
-      </p>
+      <p>Locked out or waiting on a confirmation email? Use the account recovery tools below:</p>
       <div className="public-info-grid">
         <div className="public-info-tile">
           <h3>Reset Your Password</h3>
@@ -63,7 +60,10 @@ export const SupportPage: React.FC = () => (
         </div>
         <div className="public-info-tile">
           <h3>Email Verification</h3>
-          <p>Resend your confirmation link or finish verifying a new account.</p>
+          <p>
+            Open your confirmation link from your inbox, or sign in to an unverified account to
+            request a fresh verification email.
+          </p>
           <Link to="/verify-email" className="public-info-inline-link">
             Verify Email
           </Link>

@@ -34,14 +34,16 @@ const tokenPaths = new Set(['/verify-email', '/reset-password', '/confirm-email-
 const OnboardingGuard: React.FC<{ children?: ReactNode }> = ({ children }) => {
   const { user, isLoading } = useAuth();
   const location = useLocation();
+  const normalizedPathname =
+    location.pathname.length > 1 ? location.pathname.replace(/\/+$/, '') : location.pathname;
 
   const carriesToken =
-    tokenPaths.has(location.pathname) && new URLSearchParams(location.search).has('token');
+    tokenPaths.has(normalizedPathname) && new URLSearchParams(location.search).has('token');
 
   const mustOnboard =
     !isLoading &&
     !!user &&
-    !exemptPaths.has(location.pathname) &&
+    !exemptPaths.has(normalizedPathname) &&
     !carriesToken &&
     // Equoria-voasj: the email comes first; EmailVerificationGuard holds an
     // unconfirmed player on /verify-email, so the wizard waits.

@@ -36,9 +36,11 @@ const openPaths = new Set([
 const EmailVerificationGuard: React.FC<{ children?: ReactNode }> = ({ children }) => {
   const { user, isLoading } = useAuth();
   const location = useLocation();
+  const normalizedPathname =
+    location.pathname.length > 1 ? location.pathname.replace(/\/+$/, '') : location.pathname;
 
   const mustConfirm =
-    !isLoading && !!user && user.emailVerified === false && !openPaths.has(location.pathname);
+    !isLoading && !!user && user.emailVerified === false && !openPaths.has(normalizedPathname);
 
   if (mustConfirm) return <Navigate to="/verify-email" replace />;
   return <>{children}</>;
