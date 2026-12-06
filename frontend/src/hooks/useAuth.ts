@@ -110,12 +110,20 @@ export function useLogin() {
 
   return useMutation<LoginResult, ApiError, LoginCredentials>({
     mutationFn: authApi.login,
-    onSuccess: () => {
-      // Force fresh profile and verification truth so balance, level, role, and
-      // email-gate status never bleed across sessions in the same browser tab.
-      queryClient.invalidateQueries({ queryKey: ['profile'] });
-      queryClient.removeQueries({ queryKey: ['verificationStatus'] });
-      queryClient.invalidateQueries({ queryKey: ['verificationStatus'] });
+    onSuccess: async (result) => {
+      // Synchronously replace cached profile/verification truth before LoginPage
+      // navigates so EmailVerificationGuard and VerifyEmailPage never act on a
+      // prior account in the same tab, then yield one tick so AuthProvider
+      // commits the new contextValue before mutate's onSuccess navigates.
+      queryClient.setQueryData<{ user: User } | undefined>(['profile'], (prev) =>
+        prev?.user?.id === result.user.id
+          ? { ...prev, user: { ...prev.user, ...result.user } }
+          : { user: result.user }
+      );
+      queryClient.setQueryData(['verificationStatus'], undefined);
+      void queryClient.invalidateQueries({ queryKey: ['profile'] });
+      void queryClient.resetQueries({ queryKey: ['verificationStatus'] });
+      await new Promise((resolve) => setTimeout(resolve, 0));
     },
   });
 }
@@ -129,12 +137,14 @@ export function useRegister() {
 
   return useMutation<{ user: User; sessionIssued?: boolean }, ApiError, RegisterData>({
     mutationFn: authApi.register,
-    onSuccess: () => {
-      // Force fresh profile and verification truth so balance, level, role, and
-      // email-gate status never bleed across sessions in the same browser tab.
-      queryClient.invalidateQueries({ queryKey: ['profile'] });
-      queryClient.removeQueries({ queryKey: ['verificationStatus'] });
-      queryClient.invalidateQueries({ queryKey: ['verificationStatus'] });
+    onSuccess: (result) => {
+      // Equoria-nqky1: only seed cached profile when registration opened a session.
+      if (result.sessionIssued !== false && result.user) {
+        queryClient.setQueryData<{ user: User } | undefined>(['profile'], { user: result.user });
+      }
+      queryClient.setQueryData(['verificationStatus'], undefined);
+      void queryClient.invalidateQueries({ queryKey: ['profile'] });
+      void queryClient.resetQueries({ queryKey: ['verificationStatus'] });
     },
   });
 }

@@ -227,4 +227,223 @@ describe('LoginPage & VerifyEmailPage — email-verified login gate (Equoria-yms
     expect(screen.queryByText(/internal raw server detail/i)).not.toBeInTheDocument();
     expect(screen.queryByTestId('home-gameplay')).not.toBeInTheDocument();
   });
+
+  it('clears stale verified session truth when switching to an unverified account in the same tab', async () => {
+    let activeAccount: 'verified' | 'unverified' = 'verified';
+
+    server.use(
+      http.get(`${base}/api/v1/auth/profile`, () =>
+        HttpResponse.json({
+          status: 'success',
+          data: {
+            user:
+              activeAccount === 'verified'
+                ? {
+                    id: 'u-verified',
+                    username: 'verifiedplayer',
+                    email: 'verified@example.com',
+                    emailVerified: true,
+                  }
+                : {
+                    id: 'u-unverified',
+                    username: 'unverifiedplayer',
+                    email: 'unverified@example.com',
+                    emailVerified: false,
+                  },
+          },
+        })
+      ),
+      http.get(`${base}/api/v1/auth/verification-status`, () =>
+        HttpResponse.json({
+          status: 'success',
+          data:
+            activeAccount === 'verified'
+              ? {
+                  verified: true,
+                  email: 'verified@example.com',
+                  verifiedAt: '2026-12-05T10:00:00.000Z',
+                }
+              : {
+                  verified: false,
+                  email: 'unverified@example.com',
+                  verifiedAt: null,
+                },
+        })
+      ),
+      http.post(`${base}/api/v1/auth/login`, () => {
+        activeAccount = 'unverified';
+        return HttpResponse.json({
+          status: 'success',
+          data: {
+            user: {
+              id: 'u-unverified',
+              username: 'unverifiedplayer',
+              email: 'unverified@example.com',
+              emailVerified: false,
+            },
+            csrfToken: 'csrf-unverified-2',
+          },
+        });
+      })
+    );
+
+    renderAuthFlow(['/login']);
+    // Wait until verified User A's profile & verificationStatus are cached in AuthProvider.
+    await waitFor(() => {
+      expect(queryClient.getQueryData(['verificationStatus'])).toMatchObject({ verified: true });
+    });
+
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/email address/i), 'unverified@example.com');
+    await user.type(screen.getByLabelText(/^password$/i), 'GateTestPass123!');
+    await user.click(screen.getByRole('button', { name: /^enter$/i }));
+
+    expect(await screen.findByTestId('verify-email-login-gate')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /resend verification email/i })).toBeInTheDocument();
+    expect(screen.queryByText(/already verified/i)).not.toBeInTheDocument();
+  });
+
+  it('clears stale unverified profile when switching to a verified account in the same tab', async () => {
+    let activeAccount: 'unverified' | 'verified' = 'unverified';
+
+    server.use(
+      http.get(`${base}/api/v1/auth/profile`, () =>
+        HttpResponse.json({
+          status: 'success',
+          data: {
+            user:
+              activeAccount === 'unverified'
+                ? {
+                    id: 'u-unverified',
+                    username: 'unverifiedplayer',
+                    email: 'unverified@example.com',
+                    emailVerified: false,
+                  }
+                : {
+                    id: 'u-verified',
+                    username: 'verifiedplayer',
+                    email: 'verified@example.com',
+                    emailVerified: true,
+                  },
+          },
+        })
+      ),
+      http.get(`${base}/api/v1/auth/verification-status`, () =>
+        HttpResponse.json({
+          status: 'success',
+          data:
+            activeAccount === 'unverified'
+              ? {
+                  verified: false,
+                  email: 'unverified@example.com',
+                  verifiedAt: null,
+                }
+              : {
+                  verified: true,
+                  email: 'verified@example.com',
+                  verifiedAt: '2026-12-05T10:00:00.000Z',
+                },
+        })
+      ),
+      http.post(`${base}/api/v1/auth/login`, () => {
+        activeAccount = 'verified';
+        return HttpResponse.json({
+          status: 'success',
+          data: {
+            user: {
+              id: 'u-verified',
+              username: 'verifiedplayer',
+              email: 'verified@example.com',
+              emailVerified: true,
+            },
+            csrfToken: 'csrf-verified-2',
+          },
+        });
+      })
+    );
+
+    renderAuthFlow([{ pathname: '/login', state: { from: '/stable' } }]);
+    // Wait until unverified User A's profile is cached in AuthProvider.
+    await waitFor(() => {
+      expect(queryClient.getQueryData(['profile'])).toMatchObject({
+        user: { emailVerified: false },
+      });
+    });
+
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/email address/i), 'verified@example.com');
+    await user.type(screen.getByLabelText(/^password$/i), 'GateTestPass123!');
+    await user.click(screen.getByRole('button', { name: /^enter$/i }));
+
+    expect(await screen.findByTestId('stable-gameplay')).toBeInTheDocument();
+    expect(screen.queryByTestId('verify-email-login-gate')).not.toBeInTheDocument();
+  });
+
+  it('shows the fromLogin gate notice instead of signed-out fallback while post-login profile is loading', async () => {
+    let signedIn = false;
+    let resolveProfile: (() => void) | null = null;
+    const postLoginProfileGate = new Promise<void>((resolve) => {
+      resolveProfile = resolve;
+    });
+
+    server.use(
+      http.get(`${base}/api/v1/auth/profile`, async () => {
+        if (!signedIn) {
+          return HttpResponse.json({ status: 'error', message: 'Unauthorized' }, { status: 401 });
+        }
+        await postLoginProfileGate;
+        return HttpResponse.json({
+          status: 'success',
+          data: {
+            user: {
+              id: 'u-unverified',
+              username: 'unverifiedplayer',
+              email: 'unverified@example.com',
+              emailVerified: false,
+            },
+          },
+        });
+      }),
+      http.get(`${base}/api/v1/auth/verification-status`, () =>
+        signedIn
+          ? HttpResponse.json({
+              status: 'success',
+              data: { verified: false, email: 'unverified@example.com', verifiedAt: null },
+            })
+          : HttpResponse.json({ status: 'error', message: 'Unauthorized' }, { status: 401 })
+      ),
+      http.post(`${base}/api/v1/auth/login`, () => {
+        signedIn = true;
+        return HttpResponse.json({
+          status: 'success',
+          data: {
+            user: {
+              id: 'u-unverified',
+              username: 'unverifiedplayer',
+              email: 'unverified@example.com',
+              emailVerified: false,
+            },
+            csrfToken: 'csrf-pending-profile',
+          },
+        });
+      })
+    );
+
+    renderAuthFlow(['/login']);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/email address/i), 'unverified@example.com');
+    await user.type(screen.getByLabelText(/^password$/i), 'GateTestPass123!');
+    await user.click(screen.getByRole('button', { name: /^enter$/i }));
+
+    // Even while GET /api/v1/auth/profile is still in flight, VerifyEmailPage
+    // must keep the fromLogin gate notice visible and NEVER flash the
+    // signed-out "Go to Login" fallback.
+    expect(await screen.findByTestId('verify-email-login-gate')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /go to login/i })).not.toBeInTheDocument();
+
+    resolveProfile?.();
+    expect(
+      await screen.findByRole('button', { name: /resend verification email/i })
+    ).toBeInTheDocument();
+  });
 });

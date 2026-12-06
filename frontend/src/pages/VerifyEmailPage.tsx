@@ -25,7 +25,14 @@ const VerifyEmailPage: React.FC = () => {
   const token = searchParams.get('token');
   const fromLogin = (location.state as { fromLogin?: boolean } | null)?.fromLogin === true;
 
-  const { isAuthenticated, isEmailVerified, logout, isLoggingOut, refetchProfile } = useAuth();
+  const {
+    isAuthenticated,
+    isLoading: isAuthLoading,
+    isEmailVerified,
+    logout,
+    isLoggingOut,
+    refetchProfile,
+  } = useAuth();
   const { mutate: verifyEmail, isPending: isVerifying, error: verifyError } = useVerifyEmail();
   const {
     mutate: resendVerification,
@@ -40,11 +47,15 @@ const VerifyEmailPage: React.FC = () => {
   const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
 
   useEffect(() => {
+    if (isAuthLoading) return;
     if (isEmailVerified || verificationStatus?.verified) {
       setState('already-verified');
       setVerifiedEmail(verificationStatus?.email ?? null);
+    } else if (state === 'already-verified' && verificationStatus?.verified === false) {
+      setState('idle');
+      setVerifiedEmail(null);
     }
-  }, [isEmailVerified, verificationStatus]);
+  }, [isAuthLoading, isEmailVerified, verificationStatus, state]);
 
   useEffect(() => {
     if (token && state === 'idle' && !isEmailVerified) {
@@ -209,7 +220,12 @@ const VerifyEmailPage: React.FC = () => {
             </p>
           </div>
 
-          {isAuthenticated ? (
+          {isAuthLoading ? (
+            <p className="text-sm text-[var(--text-primary)] inline-flex items-center justify-center gap-2 pt-1">
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+              Checking your account…
+            </p>
+          ) : isAuthenticated ? (
             <div className="space-y-3 pt-1">
               <p className="text-xs text-[var(--text-muted)]">
                 Would you like us to send a new verification email?
@@ -278,7 +294,23 @@ const VerifyEmailPage: React.FC = () => {
           </h2>
         </div>
 
-        {isAuthenticated ? (
+        {isAuthLoading ? (
+          <div className="space-y-3" data-testid="verify-email-loading">
+            {fromLogin && (
+              <p
+                role="status"
+                data-testid="verify-email-login-gate"
+                className="text-sm font-medium text-[var(--gold-light)]"
+              >
+                Your email address must be verified before you can enter Equoria.
+              </p>
+            )}
+            <p className="text-sm text-[var(--text-primary)] inline-flex items-center justify-center gap-2">
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+              Checking your verification status…
+            </p>
+          </div>
+        ) : isAuthenticated ? (
           <div className="space-y-3">
             {fromLogin && (
               <p
