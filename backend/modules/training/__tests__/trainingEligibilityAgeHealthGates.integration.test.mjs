@@ -209,6 +209,11 @@ describe('🏋️ INTEGRATION: Training eligibility — max-age (20) + injury ga
   });
 
   describe('control (regression pin)', () => {
+    it('a healthy horse with a trainer can train in Obedience Training', async () => {
+      const result = await canTrain(horseHealthy.id, 'Obedience Training');
+      expect(result).toMatchObject({ eligible: true, reason: null });
+    });
+
     it('a healthy horse aged 3..20 is ELIGIBLE', async () => {
       const result = await canTrain(horseHealthy.id, 'Dressage');
       expect(result.eligible).toBe(true);

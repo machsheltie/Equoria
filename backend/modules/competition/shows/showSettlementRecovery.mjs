@@ -17,6 +17,7 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { calculatePlacedPrize, paidPlaceCount } from '../rules/competitionRewards.mjs';
 import { lockUserRowsTx } from './showEscrowTx.mjs';
 
 /**
@@ -67,9 +68,6 @@ export async function findPartiallySettledShowIds({ now, showIds }) {
   return settled.map(s => s.id);
 }
 
-/** Each placing's share of the prize: 1st / 2nd / 3rd. */
-const prizeSlots = [0.5, 0.3, 0.2];
-
 /**
  * Which staged placements still need paying, and what each is paid.
  *
@@ -93,11 +91,7 @@ const prizeSlots = [0.5, 0.3, 0.2];
  */
 export function planPlacementPayouts(show, stagedOrdering, settledHorseIds) {
   const totalPrize = Math.max(0, show.prize);
-  const floorShare = placement => Math.floor(totalPrize * (prizeSlots[placement - 1] ?? 0));
-  const prizeFor = placement =>
-    placement === 1 && stagedOrdering.length >= prizeSlots.length
-      ? totalPrize - floorShare(2) - floorShare(3)
-      : floorShare(placement);
+  const prizeFor = placement => calculatePlacedPrize(totalPrize, placement, stagedOrdering.length);
 
   const pending = stagedOrdering
     .filter(staged => !settledHorseIds.has(staged.horseId))
@@ -108,7 +102,7 @@ export function planPlacementPayouts(show, stagedOrdering, settledHorseIds) {
   const pendingTotal = pending.reduce((sum, p) => sum + p.prize, 0);
   const winnerPending = pending.some(p => p.staged.placement === 1);
   const unpaidPrizeShare =
-    stagedOrdering.length < prizeSlots.length &&
+    stagedOrdering.length < paidPlaceCount &&
     winnerPending &&
     show.prizeEscrow >= totalPrize - paidSoFar
       ? show.prizeEscrow - pendingTotal

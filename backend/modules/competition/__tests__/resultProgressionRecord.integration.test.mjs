@@ -25,7 +25,7 @@ import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs'
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 
 const uid = () => randomBytes(6).toString('hex');
-// The Dressage stats the post-show roll may raise (utils/competitionRewards.mjs).
+// The Dressage stats the post-show roll may raise (rules/competitionRewards.mjs).
 const dressageGainStats = ['precision', 'focus', 'obedience'];
 
 const cleanup = createCleanupTracker();

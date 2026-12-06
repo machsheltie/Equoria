@@ -1,0 +1,139 @@
+import logger from '../../../utils/logger.mjs';
+import { getDisciplineStats } from './disciplineRules.mjs';
+
+export { getDisciplineStats as getRelevantStats };
+
+/** The shares for 1st, 2nd, and 3rd. */
+const prizeSlots = [0.5, 0.3, 0.2];
+export const paidPlaceCount = prizeSlots.length;
+
+/**
+ * Coins owed to a staged placing. Shares round down and, in a full podium,
+ * the remaining coins go to the winner (Equoria-w7fnz).
+ */
+export function calculatePlacedPrize(totalPrize, placement, entrantCount) {
+  const floorShare = place => Math.floor(totalPrize * (prizeSlots[place - 1] ?? 0));
+  return placement === 1 && entrantCount >= paidPlaceCount
+    ? totalPrize - floorShare(2) - floorShare(3)
+    : floorShare(placement);
+}
+
+/**
+ * Calculate the prize for a placing in a field of the given size.
+ * @param {number} totalPrizePool - Total prize money available
+ * @param {number} placement - Horse's placement (1st, 2nd, 3rd, etc.)
+ * @param {number} totalEntries - Total number of entries
+ * @returns {number} Prize amount
+ */
+export function calculatePrizeAmount(totalPrizePool, placement, totalEntries) {
+  try {
+    if (placement <= 0 || placement > totalEntries) {
+      return 0;
+    }
+
+    return calculatePlacedPrize(Math.max(0, totalPrizePool), placement, totalEntries);
+  } catch (error) {
+    logger.error('[competitionRewards.calculatePrizeAmount] Error:', error.message);
+    return 0;
+  }
+}
+
+/** The paid shares for a full podium. */
+export function calculatePrizeDistribution(totalPrize) {
+  return {
+    first: calculatePrizeAmount(totalPrize, 1, paidPlaceCount),
+    second: calculatePrizeAmount(totalPrize, 2, paidPlaceCount),
+    third: calculatePrizeAmount(totalPrize, 3, paidPlaceCount),
+  };
+}
+
+/**
+ * Award table. Horse Points (stored as `horseXp`) are 10 / 5 / 3 for 1st / 2nd /
+ * 3rd and 1 for every other finisher: owner ruling R8 (Stacey, 2026-10-15) and
+ * BIBLE 13:209-210 [LOCKED] (Equoria-576c0 B1; was PRD-03 §2.1's 30/27/25/20).
+ * Player XP 20/15/10 (BIBLE 13:86-88) and the 10/5/3% stat-gain chances are
+ * unchanged. Frozen and pinned by competitionAwards.test.mjs.
+ */
+const placementAwardTable = Object.freeze({
+  1: Object.freeze({ horseXp: 10, userXp: 20, statGainChance: 0.1, ordinal: '1st' }),
+  2: Object.freeze({ horseXp: 5, userXp: 15, statGainChance: 0.05, ordinal: '2nd' }),
+  3: Object.freeze({ horseXp: 3, userXp: 10, statGainChance: 0.03, ordinal: '3rd' }),
+});
+
+// Every completed competition earns Horse Points, including non-placement
+// (BIBLE 13:209): 1 Horse Point for 4th and beyond, but NO player XP and NO
+// stat-gain roll.
+const participationAward = Object.freeze({ horseXp: 1, userXp: 0, statGainChance: 0 });
+
+/**
+ * Map a NUMERIC placement (the executor stores the Int rank, Equoria-f46tb; this
+ * takes the 1-based number) to its award row. Placements 1-3 get the podium row;
+ * 4th+ (and any non-integer/invalid input, defensively) get the participation
+ * row. The returned `ordinal` ('1st'/'2nd'/'3rd' or `${n}th`) is what
+ * `calculateStatGains` keys on and what the audit reason strings read.
+ *
+ * @param {number} placementNumber - 1-based finishing position.
+ * @returns {{horseXp:number, userXp:number, statGainChance:number, ordinal:string}}
+ */
+export function computePlacementAwards(placementNumber) {
+  const n = Number(placementNumber);
+  const podium = Number.isInteger(n) ? placementAwardTable[n] : undefined;
+  if (podium) {
+    return podium;
+  }
+  const ordinal = Number.isInteger(n) && n >= 1 ? `${n}th` : 'participant';
+  return { ...participationAward, ordinal };
+}
+
+const podiumByOrdinal = new Map(
+  Object.values(placementAwardTable).map(award => [award.ordinal, award]),
+);
+
+/**
+ * Calculate stat gains for competition winners
+ * @param {string} placement - "1st", "2nd", or "3rd"
+ * @param {string} discipline - Competition discipline
+ * @param {Function} _rngFn - RNG function (default Math.random); injectable for deterministic tests
+ * @returns {Object|null} - Stat gain object or null if no gain
+ */
+export function calculateStatGains(placement, discipline, _rngFn = Math.random) {
+  const chance = podiumByOrdinal.get(placement)?.statGainChance;
+  if (!chance || _rngFn() > chance) {
+    return null; // No stat gain
+  }
+
+  // Select random stat from relevant discipline stats
+  const relevantStats = getDisciplineStats(discipline);
+  const randomStat = relevantStats[Math.floor(_rngFn() * relevantStats.length)];
+
+  logger.info(
+    `[competitionRewards.calculateStatGains] ${placement} place winner gained +1 ${randomStat} (${Math.round(chance * 100)}% chance)`,
+  );
+
+  return {
+    stat: randomStat,
+    gain: 1,
+  };
+}
+
+/** Numeric-placement form of the same post-show stat roll. */
+export function calculateStatGain(placement, discipline) {
+  try {
+    const { ordinal } = computePlacementAwards(placement);
+    const gain = calculateStatGains(ordinal, discipline);
+    return gain && { stat: gain.stat, amount: gain.gain };
+  } catch (error) {
+    logger.error('[competitionRewards.calculateStatGain] Error:', error.message);
+    return null;
+  }
+}
+
+/**
+ * Calculate total entry fees collected from participants
+ * @param {number} entryFee - Entry fee per horse
+ * @param {number} numEntries - Number of horses entered
+ * @returns {number} - Total entry fees collected
+ */
+export function calculateEntryFees(entryFee, numEntries) {
+  return entryFee * numEntries;
+}

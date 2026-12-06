@@ -22,7 +22,7 @@ import {
   parsePaginationParams,
 } from '../../../utils/paginationHelper.mjs';
 import { listShowsPaginated } from '../services/competitionRouteQueries.mjs';
-import { maxHorseLevel } from '../../../utils/competitionLogic.mjs';
+import { maxHorseLevel } from '../rules/competitionLevels.mjs';
 import { competitionDisciplines } from '../rules/disciplineRules.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 

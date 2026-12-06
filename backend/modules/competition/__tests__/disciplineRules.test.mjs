@@ -18,8 +18,8 @@ import {
   isKnownDiscipline,
   getDisciplineStats,
 } from '../rules/disciplineRules.mjs';
-import { calculateStatGains } from '../../../utils/competitionRewards.mjs';
-import { getDisciplineConfig } from '../../../utils/competitionLogic.mjs';
+import { calculateStatGains } from '../rules/competitionRewards.mjs';
+import { getDisciplineConfig } from '../rules/disciplineConfig.mjs';
 import { horseStatValues } from '../../../constants/schema.mjs';
 
 // The bible table, transcribed: [50% primary, 30% secondary, 20% tertiary].

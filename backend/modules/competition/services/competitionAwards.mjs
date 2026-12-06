@@ -27,52 +27,11 @@
 // Equoria-v8l96.4). Both cores are tx-aware (accept a `db` client first arg).
 import { addXpToHorseCore } from '../../horses/index.mjs';
 import { addXpToUserCore } from '../../users/index.mjs';
-// calculateStatGains is a shared util (ordinal-keyed) with an injectable RNG seam
-// (_rngFn) — reuse it rather than reinventing the chance/stat-selection logic.
-import { calculateStatGains } from '../../../utils/competitionRewards.mjs';
 import logger from '../../../utils/logger.mjs';
 import { isKnownDiscipline } from '../rules/disciplineRules.mjs';
+import { calculateStatGains, computePlacementAwards } from '../rules/competitionRewards.mjs';
 
-/**
- * Award table. Horse Points (stored as `horseXp`) are 10 / 5 / 3 for 1st / 2nd /
- * 3rd and 1 for every other finisher: owner ruling R8 (Stacey, 2026-10-15) and
- * BIBLE 13:209-210 [LOCKED] (Equoria-576c0 B1; was PRD-03 §2.1's 30/27/25/20).
- * Player XP 20/15/10 (BIBLE 13:86-88) and the 10/5/3% stat-gain chances are
- * unchanged. Frozen and pinned by competitionAwards.test.mjs.
- */
-const placementAwardTable = Object.freeze({
-  1: Object.freeze({ horseXp: 10, userXp: 20, statGainChance: 0.1, ordinal: '1st' }),
-  2: Object.freeze({ horseXp: 5, userXp: 15, statGainChance: 0.05, ordinal: '2nd' }),
-  3: Object.freeze({ horseXp: 3, userXp: 10, statGainChance: 0.03, ordinal: '3rd' }),
-});
-
-// Every completed competition earns Horse Points, including non-placement
-// (BIBLE 13:209): 1 Horse Point for 4th and beyond, but NO player XP and NO
-// stat-gain roll.
-const participationAward = Object.freeze({ horseXp: 1, userXp: 0, statGainChance: 0 });
-
-/**
- * Map a NUMERIC placement (the executor stores the Int rank, Equoria-f46tb; this
- * takes the 1-based number) to its award row. Placements 1-3 get the podium row;
- * 4th+ (and any non-integer/invalid input, defensively) get the participation
- * row. The returned `ordinal` ('1st'/'2nd'/'3rd' or `${n}th`) is what
- * `calculateStatGains` keys on and what the audit reason strings read.
- *
- * Pure — no I/O. This is the number->ordinal normalization boundary so the
- * numeric-placement executor never touches the ordinal-keyed legacy helpers.
- *
- * @param {number} placementNumber - 1-based finishing position.
- * @returns {{horseXp:number, userXp:number, statGainChance:number, ordinal:string}}
- */
-export function computePlacementAwards(placementNumber) {
-  const n = Number(placementNumber);
-  const podium = Number.isInteger(n) ? placementAwardTable[n] : undefined;
-  if (podium) {
-    return podium;
-  }
-  const ordinal = Number.isInteger(n) && n >= 1 ? `${n}th` : 'participant';
-  return { ...participationAward, ordinal };
-}
+export { computePlacementAwards };
 
 /**
  * Perform ALL progression writes for one placed entry, on the supplied client.

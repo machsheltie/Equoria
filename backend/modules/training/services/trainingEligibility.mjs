@@ -17,7 +17,10 @@
 import { minActiveAgeYears, maxActiveAgeYears } from '../../../constants/horseAgePolicy.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { badHealthMessage, hasBadHealth } from '../../../utils/horseHealth.mjs';
-import { getAllDisciplines } from '../../../utils/competitionLogic.mjs';
+import { competitionDisciplines } from '../../competition/index.mjs';
+
+// Obedience Training has a weekly training score but has no ridden show.
+const trainingDisciplines = [...competitionDisciplines, 'Obedience Training'];
 
 const disciplineKey = value =>
   String(value)
@@ -40,7 +43,7 @@ export function canonicalTrainingDiscipline(discipline) {
     return null;
   }
   const wanted = disciplineKey(discipline);
-  return getAllDisciplines().find(name => disciplineKey(name) === wanted) ?? null;
+  return trainingDisciplines.find(name => disciplineKey(name) === wanted) ?? null;
 }
 
 /** The authored reason a request naming no discipline is refused. */

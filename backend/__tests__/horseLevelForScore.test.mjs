@@ -5,7 +5,7 @@
  * Pure function, no DB, no mocks.
  */
 import { describe, it, expect } from '@jest/globals';
-import { levelForScore, calculateHorseLevel, maxHorseLevel } from '../utils/competitionLogic.mjs';
+import { levelForScore, calculateHorseLevel, maxHorseLevel } from '../modules/competition/rules/competitionLevels.mjs';
 
 describe('levelForScore (Equoria-v89t8)', () => {
   it('the top level is 20', () => {

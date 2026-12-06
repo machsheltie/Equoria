@@ -13,7 +13,8 @@ import {
   loadActiveDisciplineTypes,
   riderRefusal,
 } from '../../../utils/competitionEntryRules.mjs';
-import { calculateHorseLevel, getDisciplineConfig } from '../../../utils/competitionLogic.mjs';
+import { calculateHorseLevel } from '../rules/competitionLevels.mjs';
+import { getDisciplineStats } from '../rules/disciplineRules.mjs';
 
 /**
  * Get competition eligibility summary for a horse (GET /competition/eligibility).
@@ -45,7 +46,7 @@ export async function getCompetitionEligibilitySummary(
       userId,
       now,
     });
-    const disciplineConfig = getDisciplineConfig(discipline);
+    const disciplineStats = [...getDisciplineStats(discipline)];
     const displayedHealth = getDisplayedHealth(horse, now);
     const healthGrade = horseHealthGrade(horse, now);
 
@@ -58,7 +59,7 @@ export async function getCompetitionEligibilitySummary(
       riderEligible: riderRefusal(assignment, userId) === null,
       // Gaited: a gaited breed with named special gaits (Equoria-uszhf).
       traitEligible: gaitingRefusal(discipline, horse.gaitScores, horse.breed) === null,
-      disciplineStats: disciplineConfig.stats,
+      disciplineStats,
       currentAge: getHorseAgeYears(horse.dateOfBirth, now),
       healthStatus: displayedHealth,
       displayedHealth,
