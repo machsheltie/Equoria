@@ -77,13 +77,19 @@ export const AuthHeader: React.FC = () => (
 
 /**
  * Authentication page footer
+ *
+ * Uses a single-row desktop layout (48px total height with 44px link targets)
+ * so the centered auth glass panel keeps exact vertical alignment on desktop.
  */
 export const AuthFooter: React.FC = () => (
-  <footer className="p-4 text-center border-t" style={{ borderColor: 'var(--border-muted)' }}>
-    <LegalFooterLinks className="mb-1" />
+  <footer
+    className="px-4 py-0.5 text-center border-t flex flex-col sm:flex-row sm:items-center sm:justify-center sm:gap-4"
+    style={{ borderColor: 'var(--border-muted)' }}
+  >
     <p className="text-xs text-[var(--text-muted)]">
       &copy; {new Date().getFullYear()} Equoria. All rights reserved.
     </p>
+    <LegalFooterLinks />
   </footer>
 );
 
