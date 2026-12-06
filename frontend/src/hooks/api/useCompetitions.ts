@@ -9,12 +9,20 @@
  */
 
 import { useQuery, useQueries, keepPreviousData } from '@tanstack/react-query';
-import { competitionsApi, ApiError, Competition, EligibilityResult } from '@/lib/api-client';
+import {
+  competitionsApi,
+  ApiError,
+  Competition,
+  CompetitionListPageParams,
+  CompetitionListPageResult,
+  EligibilityResult,
+} from '@/lib/api-client';
 
 // Query Keys
 export const competitionKeys = {
   all: ['competitions'] as const,
   list: () => [...competitionKeys.all, 'list'] as const,
+  page: (params: CompetitionListPageParams) => [...competitionKeys.list(), 'page', params] as const,
   disciplines: () => [...competitionKeys.all, 'disciplines'] as const,
   eligibility: (horseId: number, discipline: string) =>
     [...competitionKeys.all, 'eligibility', horseId, discipline] as const,
@@ -30,6 +38,22 @@ export function useCompetitions(level?: number) {
   return useQuery<Competition[], ApiError>({
     queryKey: level === undefined ? competitionKeys.list() : [...competitionKeys.list(), { level }],
     queryFn: () => competitionsApi.list(level),
+    placeholderData: keepPreviousData,
+    staleTime: 1 * 60 * 1000, // 1 minute
+    gcTime: 5 * 60 * 1000, // 5 minutes
+    refetchOnWindowFocus: true,
+  });
+}
+
+/**
+ * Paginated, server-filtered open shows (Equoria-c9tbd, BF-08).
+ * Preserves server pagination metadata and keeps the previous page visible
+ * while the next page or filter query loads.
+ */
+export function useCompetitionsPage(params: CompetitionListPageParams) {
+  return useQuery<CompetitionListPageResult, ApiError>({
+    queryKey: competitionKeys.page(params),
+    queryFn: () => competitionsApi.listPage(params),
     placeholderData: keepPreviousData,
     staleTime: 1 * 60 * 1000, // 1 minute
     gcTime: 5 * 60 * 1000, // 5 minutes

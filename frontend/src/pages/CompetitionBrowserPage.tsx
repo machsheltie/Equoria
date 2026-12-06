@@ -9,8 +9,8 @@ import { actionMessageFor, enterShowRefused } from '@/lib/http/actionMessage';
 import { type JSX, useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Trophy } from 'lucide-react';
-import { useCompetitions } from '@/hooks/api/useCompetitions';
+import { Trophy, ChevronLeft, ChevronRight } from 'lucide-react';
+import { competitionKeys, useCompetitionsPage } from '@/hooks/api/useCompetitions';
 import { useHorses } from '@/hooks/api/useHorses';
 import { useAuth } from '@/contexts/AuthContext';
 import { competitionsApi, ApiError } from '@/lib/api-client';
@@ -40,17 +40,62 @@ import { useShowField } from '@/hooks/api/useShowField';
 // state lives in the ?tab= search param so /conformation-shows can redirect
 // to /competitions?tab=conformation and deep-link straight to the panel.
 type BrowserTab = 'ridden' | 'conformation';
+const pageSize = 20;
 
 const CompetitionBrowserPage = (): JSX.Element => {
-  // The level search runs on the server (Equoria-i33ow): GET
-  // /api/v1/competition?level=N lists only the shows open to that level.
+  const [disciplineFilter, setDisciplineFilter] = useState<DisciplineFilter>('all');
+  const [dateRangeFilter, setDateRangeFilter] = useState<DateRangeFilter>('all');
+  const [entryFeeFilter, setEntryFeeFilter] = useState<EntryFeeFilter>('all');
+  const [prizeFilter, setPrizeFilter] = useState<PrizeFilter>('all');
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all');
-  const { data, isLoading, error, refetch } = useCompetitions(
-    levelFilter === 'all' ? undefined : levelFilter
+  const [unenteredOnly, setUnenteredOnly] = useState(false);
+  const [page, setPage] = useState(1);
+
+  const listQueryParams = useMemo(
+    () => ({
+      page,
+      limit: pageSize,
+      showType: 'ridden' as const,
+      ...(levelFilter !== 'all' ? { level: levelFilter } : {}),
+      ...(disciplineFilter !== 'all' ? { discipline: disciplineFilter } : {}),
+      ...(dateRangeFilter !== 'all' ? { dateRange: dateRangeFilter } : {}),
+      ...(entryFeeFilter !== 'all' ? { entryFee: entryFeeFilter } : {}),
+      ...(prizeFilter !== 'all' ? { prize: prizeFilter } : {}),
+      ...(unenteredOnly ? { unenteredOnly: true } : {}),
+    }),
+    [
+      page,
+      levelFilter,
+      disciplineFilter,
+      dateRangeFilter,
+      entryFeeFilter,
+      prizeFilter,
+      unenteredOnly,
+    ]
   );
-  // The list endpoint returns every open show; the Conformation tab takes the
-  // conformation ones, so the Ridden tab must not offer them (their entry goes
-  // through the conformation route; the ridden route refuses them, Equoria-g3n8c).
+
+  const {
+    data: pageResult,
+    isLoading,
+    isFetching,
+    error,
+    refetch,
+  } = useCompetitionsPage(listQueryParams);
+  const data = pageResult?.competitions;
+  const pagination = pageResult?.pagination;
+  const hasServerPagination = pageResult?.hasServerPagination ?? false;
+
+  // When a mutation or refetch shrinks the result set (e.g. entering the last
+  // unentered show on page 2), clamp back to the last available page.
+  useEffect(() => {
+    if (pagination && pagination.totalPages > 0 && page > pagination.totalPages) {
+      setPage(pagination.totalPages);
+    }
+  }, [pagination, page]);
+
+  // The Conformation tab owns conformation shows (Equoria-g3n8c); keep the
+  // client-side guard even when showType=ridden is sent so stubs that ignore
+  // query parameters still never surface conformation shows on the Ridden tab.
   const riddenCompetitions = useMemo(
     () => (data ?? []).filter((c) => c.showType !== 'conformation'),
     [data]
@@ -59,22 +104,53 @@ const CompetitionBrowserPage = (): JSX.Element => {
   const { refetchProfile } = useAuth();
   const queryClient = useQueryClient();
 
-  const [disciplineFilter, setDisciplineFilter] = useState<DisciplineFilter>('all');
-  const [dateRangeFilter, setDateRangeFilter] = useState<DateRangeFilter>('all');
-  const [entryFeeFilter, setEntryFeeFilter] = useState<EntryFeeFilter>('all');
-  const [prizeFilter, setPrizeFilter] = useState<PrizeFilter>('all');
-  // The filters narrow the list the player sees (Equoria-oey96.12); the page
-  // owns this so CompetitionList stays presentational.
+  // When the server returns a paginated envelope, all filters ran server-side
+  // across the full dataset. When a test stub returns a bare array without
+  // pagination metadata, applyCompetitionFilters narrows it client-side.
   const visibleCompetitions = useMemo(
     () =>
-      applyCompetitionFilters(riddenCompetitions, {
-        discipline: disciplineFilter,
-        dateRange: dateRangeFilter,
-        entryFee: entryFeeFilter,
-        prize: prizeFilter,
-      }),
-    [riddenCompetitions, disciplineFilter, dateRangeFilter, entryFeeFilter, prizeFilter]
+      hasServerPagination
+        ? riddenCompetitions
+        : applyCompetitionFilters(riddenCompetitions, {
+            discipline: disciplineFilter,
+            dateRange: dateRangeFilter,
+            entryFee: entryFeeFilter,
+            prize: prizeFilter,
+          }),
+    [
+      hasServerPagination,
+      riddenCompetitions,
+      disciplineFilter,
+      dateRangeFilter,
+      entryFeeFilter,
+      prizeFilter,
+    ]
   );
+
+  const handleDisciplineChange = useCallback((next: DisciplineFilter) => {
+    setDisciplineFilter(next);
+    setPage(1);
+  }, []);
+  const handleDateRangeChange = useCallback((next: DateRangeFilter) => {
+    setDateRangeFilter(next);
+    setPage(1);
+  }, []);
+  const handleEntryFeeChange = useCallback((next: EntryFeeFilter) => {
+    setEntryFeeFilter(next);
+    setPage(1);
+  }, []);
+  const handlePrizeChange = useCallback((next: PrizeFilter) => {
+    setPrizeFilter(next);
+    setPage(1);
+  }, []);
+  const handleLevelChange = useCallback((next: LevelFilter) => {
+    setLevelFilter(next);
+    setPage(1);
+  }, []);
+  const handleUnenteredOnlyChange = useCallback((next: boolean) => {
+    setUnenteredOnly(next);
+    setPage(1);
+  }, []);
   const [selectedCompetition, setSelectedCompetition] = useState<ModalCompetition | null>(null);
   const [selectedHorseId, setSelectedHorseId] = useState<number | ''>('');
   const [entryError, setEntryError] = useState<string | undefined>();
@@ -152,6 +228,7 @@ const CompetitionBrowserPage = (): JSX.Element => {
       setEntryError(undefined);
       setSelectedCompetition(null);
       await Promise.all([
+        queryClient.invalidateQueries({ queryKey: competitionKeys.all }),
         refetch(),
         refetchProfile(),
         queryClient.invalidateQueries({ queryKey: ['transactions'] }),
@@ -168,6 +245,8 @@ const CompetitionBrowserPage = (): JSX.Element => {
     setEntryFeeFilter('all');
     setPrizeFilter('all');
     setLevelFilter('all');
+    setUnenteredOnly(false);
+    setPage(1);
   }, []);
 
   const handleCompetitionClick = useCallback(
@@ -308,13 +387,15 @@ const CompetitionBrowserPage = (): JSX.Element => {
               disciplineFilter={disciplineFilter}
               dateRangeFilter={dateRangeFilter}
               entryFeeFilter={entryFeeFilter}
-              onDisciplineChange={setDisciplineFilter}
-              onDateRangeChange={setDateRangeFilter}
-              onEntryFeeChange={setEntryFeeFilter}
+              onDisciplineChange={handleDisciplineChange}
+              onDateRangeChange={handleDateRangeChange}
+              onEntryFeeChange={handleEntryFeeChange}
               levelFilter={levelFilter}
-              onLevelChange={setLevelFilter}
+              onLevelChange={handleLevelChange}
               prizeFilter={prizeFilter}
-              onPrizeChange={setPrizeFilter}
+              onPrizeChange={handlePrizeChange}
+              unenteredOnly={unenteredOnly}
+              onUnenteredOnlyChange={handleUnenteredOnlyChange}
               onClearFilters={handleClearFilters}
               className="mb-6"
             />
@@ -325,7 +406,49 @@ const CompetitionBrowserPage = (): JSX.Element => {
               isLoading={isLoading}
               onCompetitionClick={handleCompetitionClick}
               title="Available Competitions"
+              totalCount={hasServerPagination ? pagination?.totalRecords : undefined}
             />
+
+            {/* Multi-page Pagination (Equoria-c9tbd, BF-08) */}
+            {pagination && pagination.totalPages > 1 && (
+              <nav
+                aria-label="Competitions pagination"
+                data-testid="competitions-pagination"
+                className="mt-6 flex flex-wrap items-center justify-between gap-3 glass-panel rounded-lg px-4 py-3"
+              >
+                <p
+                  className="text-sm text-[var(--text-secondary)]"
+                  data-testid="competitions-pagination-status"
+                >
+                  Page {pagination.currentPage} of {pagination.totalPages} ({pagination.startRecord}
+                  –{pagination.endRecord} of {pagination.totalRecords})
+                </p>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    disabled={!pagination.hasPrevPage || isFetching}
+                    data-testid="competitions-pagination-prev"
+                  >
+                    <ChevronLeft className="h-4 w-4 mr-1" aria-hidden="true" />
+                    Previous
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
+                    disabled={!pagination.hasNextPage || isFetching}
+                    data-testid="competitions-pagination-next"
+                  >
+                    Next
+                    <ChevronRight className="h-4 w-4 ml-1" aria-hidden="true" />
+                  </Button>
+                </div>
+              </nav>
+            )}
           </TabsContent>
         </Tabs>
       </main>

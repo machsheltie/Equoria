@@ -214,7 +214,13 @@ export { userProgressApi } from './api/userProgress.js';
 // compat. (Distinct from ./api/competitions.ts, which hosts the standalone
 // fetchCompetitions/... function surface.)
 export { competitionsApi } from './api/competitionsApi.js';
-export type { ShowFieldEntry, ShowFieldResponse } from './api/competitionsApi.js';
+export type {
+  CompetitionListPageParams,
+  CompetitionListPageResult,
+  CompetitionPagination,
+  ShowFieldEntry,
+  ShowFieldResponse,
+} from './api/competitionsApi.js';
 
 // -- Conformation Shows --
 // Extracted to ./api/conformationShows (Equoria-rfsml). Re-exported for barrel compat.

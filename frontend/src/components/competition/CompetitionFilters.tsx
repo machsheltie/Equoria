@@ -22,7 +22,7 @@
  * for consistency with other competition components.
  */
 
-import { Filter, Calendar, Coins, Award, Trophy, X } from 'lucide-react';
+import { Filter, Calendar, Coins, Award, Trophy, CheckCircle2, X } from 'lucide-react';
 import { DISCIPLINES } from '@/lib/utils/training-utils';
 import { Select } from '@/components/ui/form';
 import { type JSX, useMemo, memo } from 'react';
@@ -51,6 +51,9 @@ export interface CompetitionFiltersProps {
   /** The prize bucket searched for (Equoria-esz55); 'all' when none is chosen. */
   prizeFilter?: PrizeFilter;
   onPrizeChange?: (_prize: PrizeFilter) => void;
+  /** Hide shows the signed-in player has already entered (Equoria-c9tbd, BF-08). */
+  unenteredOnly?: boolean;
+  onUnenteredOnlyChange?: (_unenteredOnly: boolean) => void;
   onClearFilters: () => void;
   className?: string;
 }
@@ -145,6 +148,8 @@ const CompetitionFilters = ({
   onLevelChange,
   prizeFilter = 'all',
   onPrizeChange,
+  unenteredOnly = false,
+  onUnenteredOnlyChange,
   onClearFilters,
   className = '',
 }: CompetitionFiltersProps): JSX.Element => {
@@ -155,8 +160,9 @@ const CompetitionFilters = ({
       dateRangeFilter !== 'all' ||
       entryFeeFilter !== 'all' ||
       levelFilter !== 'all' ||
-      prizeFilter !== 'all',
-    [disciplineFilter, dateRangeFilter, entryFeeFilter, levelFilter, prizeFilter]
+      prizeFilter !== 'all' ||
+      unenteredOnly,
+    [disciplineFilter, dateRangeFilter, entryFeeFilter, levelFilter, prizeFilter, unenteredOnly]
   );
 
   return (
@@ -270,6 +276,28 @@ const CompetitionFilters = ({
               </option>
             ))}
           </Select>
+        </div>
+
+        {/* Unentered Only Filter (Equoria-c9tbd, BF-08) */}
+        <div className="flex flex-col justify-end">
+          <span className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
+            <CheckCircle2 className="inline h-4 w-4 mr-1" aria-hidden="true" />
+            Entry Status
+          </span>
+          <button
+            type="button"
+            onClick={() => onUnenteredOnlyChange?.(!unenteredOnly)}
+            className={`w-full px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+              unenteredOnly
+                ? 'bg-[var(--celestial-primary-fill)] text-[var(--text-primary)]'
+                : 'bg-[var(--alpha-bg-midnight-50)] text-[var(--text-secondary)] hover:bg-[rgba(15,35,70,0.7)]'
+            }`}
+            data-testid="filter-unentered-only"
+            aria-pressed={unenteredOnly}
+            aria-label="Show unentered competitions only"
+          >
+            Unentered Only
+          </button>
         </div>
 
         {/* Clear Filters */}

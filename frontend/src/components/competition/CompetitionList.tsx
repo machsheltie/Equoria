@@ -24,6 +24,8 @@ export interface CompetitionListProps {
   isLoading?: boolean;
   className?: string;
   title?: string;
+  /** Optional server-reported total across all pages (falls back to competitions.length). */
+  totalCount?: number;
 }
 
 /**
@@ -71,8 +73,10 @@ const CompetitionList = ({
   isLoading = false,
   className = '',
   title,
+  totalCount,
 }: CompetitionListProps) => {
   const competitionCount = competitions.length;
+  const displayedCount = totalCount ?? competitionCount;
   const displayTitle = title || 'Competitions';
 
   return (
@@ -88,7 +92,7 @@ const CompetitionList = ({
           <h2 className="text-lg font-semibold text-[rgb(220,235,255)]">{displayTitle}</h2>
           {!isLoading && (
             <p className="text-sm text-slate-400">
-              {competitionCount} {competitionCount === 1 ? 'competition' : 'competitions'} available
+              {displayedCount} {displayedCount === 1 ? 'competition' : 'competitions'} available
             </p>
           )}
           {isLoading && <p className="text-sm text-slate-400">Loading competitions...</p>}

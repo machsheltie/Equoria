@@ -45,6 +45,44 @@ export interface ShowFieldResponse {
   entries: ShowFieldEntry[];
 }
 
+export interface CompetitionPagination {
+  currentPage: number;
+  pageSize: number;
+  totalRecords: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+  nextPage: number | null;
+  prevPage: number | null;
+  startRecord: number;
+  endRecord: number;
+}
+
+export interface CompetitionListPageParams {
+  page?: number;
+  limit?: number;
+  level?: number;
+  discipline?: string;
+  dateRange?: string;
+  entryFee?: string;
+  prize?: string;
+  unenteredOnly?: boolean;
+  showType?: 'ridden' | 'conformation' | 'parade';
+}
+
+export interface CompetitionListPageResult {
+  competitions: Competition[];
+  pagination: CompetitionPagination;
+  /** True when the response carried server pagination metadata (false for bare mock arrays). */
+  hasServerPagination: boolean;
+}
+
+interface CompetitionListEnvelope {
+  success?: boolean;
+  data?: Competition[];
+  pagination?: Partial<CompetitionPagination>;
+}
+
 /**
  * The list endpoint pages its open shows (100 at most per page). A page shorter
  * than the page size is the last one, so the list is walked until then and the
@@ -54,6 +92,113 @@ const listPageSize = 100;
 // A safety stop against a server that never answers a short page; 100 pages is
 // 10,000 open shows, far past anything the game can hold open at once.
 const listMaxPages = 100;
+
+function normalizeCompetitionPagination(
+  raw: Partial<CompetitionPagination> | undefined,
+  page: number,
+  limit: number,
+  itemCount: number
+): CompetitionPagination {
+  const currentPage =
+    typeof raw?.currentPage === 'number' && raw.currentPage >= 1 ? raw.currentPage : page;
+  const pageSize = typeof raw?.pageSize === 'number' && raw.pageSize >= 1 ? raw.pageSize : limit;
+  const totalRecords =
+    typeof raw?.totalRecords === 'number' && raw.totalRecords >= 0 ? raw.totalRecords : itemCount;
+  const totalPages =
+    typeof raw?.totalPages === 'number' && raw.totalPages >= 0
+      ? raw.totalPages
+      : Math.ceil(totalRecords / pageSize);
+  const hasNextPage =
+    typeof raw?.hasNextPage === 'boolean' ? raw.hasNextPage : currentPage < totalPages;
+  const hasPrevPage = typeof raw?.hasPrevPage === 'boolean' ? raw.hasPrevPage : currentPage > 1;
+  const startRecord =
+    typeof raw?.startRecord === 'number'
+      ? raw.startRecord
+      : totalRecords > 0
+        ? (currentPage - 1) * pageSize + 1
+        : 0;
+  const endRecord =
+    typeof raw?.endRecord === 'number'
+      ? raw.endRecord
+      : Math.min(currentPage * pageSize, totalRecords);
+
+  return {
+    currentPage,
+    pageSize,
+    totalRecords,
+    totalPages,
+    hasNextPage,
+    hasPrevPage,
+    nextPage: raw?.nextPage !== undefined ? raw.nextPage : hasNextPage ? currentPage + 1 : null,
+    prevPage: raw?.prevPage !== undefined ? raw.prevPage : hasPrevPage ? currentPage - 1 : null,
+    startRecord,
+    endRecord,
+  };
+}
+
+function buildCompetitionListQuery(params: CompetitionListPageParams): string {
+  const search = new URLSearchParams();
+  const page = params.page && params.page >= 1 ? Math.floor(params.page) : 1;
+  const limit = params.limit && params.limit >= 1 ? Math.floor(params.limit) : 20;
+  search.set('page', String(page));
+  search.set('limit', String(limit));
+
+  if (params.level !== undefined) {
+    search.set('level', String(params.level));
+  }
+  if (params.discipline && params.discipline !== 'all') {
+    search.set('discipline', params.discipline);
+  }
+  if (params.dateRange && params.dateRange !== 'all') {
+    search.set('dateRange', params.dateRange);
+  }
+  if (params.entryFee && params.entryFee !== 'all') {
+    search.set('entryFee', params.entryFee);
+  }
+  if (params.prize && params.prize !== 'all') {
+    search.set('prize', params.prize);
+  }
+  if (params.unenteredOnly) {
+    search.set('unenteredOnly', 'true');
+  }
+  if (params.showType) {
+    search.set('showType', params.showType);
+  }
+  return search.toString();
+}
+
+async function listOpenShowsPage(
+  params: CompetitionListPageParams = {}
+): Promise<CompetitionListPageResult> {
+  const page = params.page && params.page >= 1 ? Math.floor(params.page) : 1;
+  const limit = params.limit && params.limit >= 1 ? Math.floor(params.limit) : 20;
+  const query = buildCompetitionListQuery({ ...params, page, limit });
+  const envelope = await apiClient.getEnvelope<CompetitionListEnvelope | Competition[]>(
+    `/api/v1/competition?${query}`
+  );
+
+  if (Array.isArray(envelope)) {
+    return {
+      competitions: envelope,
+      pagination: normalizeCompetitionPagination(undefined, page, limit, envelope.length),
+      hasServerPagination: false,
+    };
+  }
+
+  const competitions = Array.isArray(envelope?.data) ? envelope.data : [];
+  const hasServerPagination =
+    Boolean(envelope?.pagination) && typeof envelope.pagination?.totalRecords === 'number';
+  return {
+    competitions,
+    pagination: normalizeCompetitionPagination(
+      envelope?.pagination,
+      page,
+      limit,
+      competitions.length
+    ),
+    hasServerPagination,
+  };
+}
 
 async function listAllOpenShows(level?: number): Promise<Competition[]> {
   const shows: Competition[] = [];
@@ -70,6 +215,7 @@ async function listAllOpenShows(level?: number): Promise<Competition[]> {
 
 export const competitionsApi = {
   list: listAllOpenShows,
+  listPage: listOpenShowsPage,
   getDisciplines: () =>
     apiClient.get<{ disciplines: string[]; disciplineDetails: Record<string, unknown>[] }>(
       '/api/v1/competition/disciplines'

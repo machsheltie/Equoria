@@ -231,6 +231,30 @@ describe('CompetitionFilters', () => {
     });
   });
 
+  describe('Unentered Only Filter (Equoria-c9tbd)', () => {
+    it('renders the Unentered Only toggle with aria-pressed state and calls callback', async () => {
+      const onUnenteredOnlyChange = vi.fn();
+      render(
+        <CompetitionFilters
+          {...defaultProps}
+          unenteredOnly={false}
+          onUnenteredOnlyChange={onUnenteredOnlyChange}
+        />
+      );
+
+      const toggle = screen.getByTestId('filter-unentered-only');
+      expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      await userEvent.click(toggle);
+      expect(onUnenteredOnlyChange).toHaveBeenCalledWith(true);
+    });
+
+    it('enables Clear Filters when Unentered Only is active', () => {
+      render(<CompetitionFilters {...defaultProps} unenteredOnly={true} />);
+      expect(screen.getByTestId('filter-unentered-only')).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByTestId('filter-clear')).not.toBeDisabled();
+    });
+  });
+
   describe('Clear Button', () => {
     it('is disabled when no filters are active', () => {
       render(<CompetitionFilters {...defaultProps} />);
