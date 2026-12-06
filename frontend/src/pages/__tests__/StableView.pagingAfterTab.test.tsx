@@ -151,6 +151,41 @@ describe('StableView — paging after a category switch (Equoria-t1vz2)', () => 
     expect(screen.getByText(name)).toBeInTheDocument();
   });
 
+  it('matches case expansions while preserving distinct letters', async () => {
+    const user = userEvent.setup();
+    const names = ['Straße', 'STRAẞE', 'Işık', 'Isik', 'ϴεσσαλία'];
+    renderPage(names.map((name, index) => ({ ...horses[index], name })));
+    await screen.findByText('Straße');
+    const search = screen.getByRole('searchbox', { name: 'Search horses' });
+
+    await user.type(search, 'STRASSE');
+    expect(screen.getByText('Straße')).toBeInTheDocument();
+    expect(screen.getByText('STRAẞE')).toBeInTheDocument();
+
+    await user.clear(search);
+    await user.type(search, 'IK');
+    expect(screen.getByText('Isik')).toBeInTheDocument();
+    expect(screen.queryByText('Işık')).not.toBeInTheDocument();
+
+    await user.clear(search);
+    await user.type(search, 'θεσ');
+    expect(screen.getByText('ϴεσσαλία')).toBeInTheDocument();
+  });
+
+  it('keeps the roster usable after pasting a very large search', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText('Horse 1');
+    const search = screen.getByRole('searchbox', { name: 'Search horses' });
+    await user.click(search);
+    await user.paste('x'.repeat(100_000));
+
+    expect(screen.getByRole('status')).toHaveTextContent('0 horses found');
+    await user.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(search).toHaveFocus();
+    expect(screen.getByText('Horse 1')).toBeInTheDocument();
+  });
+
   it('treats search punctuation as literal text', async () => {
     const user = userEvent.setup();
     renderPage();

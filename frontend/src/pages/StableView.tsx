@@ -73,10 +73,15 @@ const horseSortOptions = [
   { value: 'oldest', label: 'Oldest first' },
 ];
 
-function horseSearchPattern(value: string) {
-  const literal = value.normalize().replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');
-  // Unicode case folding treats both sigma forms alike, even across word boundaries.
-  return new RegExp(literal, 'iu');
+function foldHorseSearchText(value: string): string {
+  // Uppercasing expands sharp s and unifies both forms of Greek sigma.
+  // Keep dotless i distinct and unify the two capital-only variants.
+  return value
+    .normalize()
+    .replace(/[^ı]+/gu, (part) => part.toUpperCase())
+    .replace(/ẞ/g, 'SS')
+    .replace(/ϴ/g, 'Θ')
+    .normalize();
 }
 
 function sortHorses(horses: HorseCardData[], order: string) {
@@ -153,7 +158,7 @@ const StableView = () => {
   const xpPercent = playerStats.xp === null ? 0 : getXPProgressPercent(playerStats.xp);
 
   const searchTerm = search.trim();
-  const searchPattern = searchTerm ? horseSearchPattern(searchTerm) : null;
+  const foldedSearch = foldHorseSearchText(searchTerm);
   const showRosterControls = !isLoading && !isError && !!horsesData?.length;
 
   // Narrow and order the complete roster before slicing the visible page.
@@ -161,7 +166,7 @@ const StableView = () => {
     (horsesData ?? []).filter(
       (horse) =>
         (activeCategory === 'all' || getHorseCategory(horse) === activeCategory) &&
-        (!searchPattern || searchPattern.test(horse.name.normalize()))
+        (!foldedSearch || foldHorseSearchText(horse.name).includes(foldedSearch))
     ),
     sortOrder
   );
