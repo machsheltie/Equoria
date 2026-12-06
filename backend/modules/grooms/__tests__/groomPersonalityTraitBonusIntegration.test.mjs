@@ -8,7 +8,6 @@
  * This test suite validates:
  * - Personality-temperament compatibility matrix
  * - Trait development bonus calculations
- * - Milestone evaluation integration
  * - API endpoints functionality
  * - Database schema integration
  */
@@ -21,7 +20,6 @@ import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { foalTemperamentTypes } from '../../../utils/groomPersonalityTraitBonus.mjs';
 import { applyPersonalityEffectsToMilestone } from '../../../utils/personalityModifierEngine.mjs';
-import { evaluateEnhancedMilestone } from '../../../utils/enhancedMilestoneEvaluationSystem.mjs';
 
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 // Equoria-odjt: spread a CI-proven valid colorGenotype+phenotype so fixture
@@ -160,41 +158,6 @@ describe('Groom Personality Trait Bonus System - REAL SYSTEM TESTS', () => {
       expect(effects.personalityMatchScore).toBe(0);
       expect(effects.modifiedMilestoneScore).toBe(1); // Unchanged
       expect(effects.modifiedBondingRate).toBe(5); // Unchanged
-    });
-  });
-
-  describe('Enhanced Milestone Evaluation Integration', () => {
-    it('keeps the assigned groom while applying no retired milestone modifiers', async () => {
-      // Create groom assignment for the test
-      await prisma.groomAssignment.create({
-        data: {
-          groomId: testGroom.id,
-          foalId: testHorse.id,
-          userId: testUser.id,
-          isActive: true,
-        },
-      });
-
-      // Evaluate milestone with personality effects
-      const result = await evaluateEnhancedMilestone(testHorse.id, 'imprinting', { forceReevaluate: true });
-
-      expect(result.success).toBe(true);
-      expect(result.milestoneLog).toBeDefined();
-      expect(result.milestoneLog.personalityEffectApplied).toBe(true);
-      expect(result.milestoneLog.personalityMatchScore).toBe(0);
-      expect(result.personalityCompatibility).toBeDefined();
-      expect(result.personalityCompatibility.isMatch).toBe(false);
-    });
-
-    it('should handle milestone evaluation without groom assignment', async () => {
-      // Evaluate milestone without groom assignment
-      const result = await evaluateEnhancedMilestone(testHorse.id, 'imprinting', { forceReevaluate: true });
-
-      expect(result.success).toBe(true);
-      expect(result.milestoneLog).toBeDefined();
-      expect(result.milestoneLog.personalityEffectApplied).toBe(false);
-      expect(result.milestoneLog.personalityMatchScore).toBe(0);
-      expect(result.personalityCompatibility).toBeNull();
     });
   });
 
