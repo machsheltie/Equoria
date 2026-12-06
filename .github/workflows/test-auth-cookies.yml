@@ -241,6 +241,15 @@ jobs:
     name: E2E Authentication Flow
     runs-on: ubuntu-latest
     needs: [backend-auth-tests, frontend-auth-tests]
+    # Migrations, breed seeding, and the local server use the same test configuration.
+    env:
+      DATABASE_URL: postgresql://postgres:ci_test_pg_strong_pass_42@localhost:5432/equoria_test
+      JWT_SECRET: test_secret_key_for_ci_must_be_at_least_32_chars
+      JWT_REFRESH_SECRET: test_refresh_secret_for_ci_must_be_at_least_32_chars
+      # Backend defaults to port 3001 in test mode (see backend/server.mjs).
+      # The E2E flow below hits localhost:3000, so pin PORT explicitly to match.
+      PORT: '3000'
+      NODE_ENV: test
 
     services:
       postgres:
@@ -280,8 +289,6 @@ jobs:
 
       - name: Run database migrations
         working-directory: packages/database
-        env:
-          DATABASE_URL: postgresql://postgres:ci_test_pg_strong_pass_42@localhost:5432/equoria_test
         run: npx prisma migrate deploy --schema=prisma/schema.prisma
 
       - name: Seed breed profiles
@@ -289,22 +296,12 @@ jobs:
         # breeds.breedGeneticProfile (Equoria-cfg6q); a migrate-only database
         # has none. seed:breeds takes about a second.
         working-directory: backend
-        env:
-          DATABASE_URL: postgresql://postgres:ci_test_pg_strong_pass_42@localhost:5432/equoria_test
         run: |
           npm run seed
           npm run seed:breeds
 
       - name: Start backend server
         working-directory: backend
-        env:
-          DATABASE_URL: postgresql://postgres:ci_test_pg_strong_pass_42@localhost:5432/equoria_test
-          JWT_SECRET: test_secret_key_for_ci_must_be_at_least_32_chars
-          JWT_REFRESH_SECRET: test_refresh_secret_for_ci_must_be_at_least_32_chars
-          # Backend defaults to port 3001 in test mode (see backend/server.mjs).
-          # The E2E flow below hits localhost:3000, so pin PORT explicitly to match.
-          PORT: '3000'
-          NODE_ENV: test
         run: |
           npm start &
           sleep 5
