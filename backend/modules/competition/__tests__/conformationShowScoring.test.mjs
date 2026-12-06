@@ -230,10 +230,6 @@ describe('calculateSynergy', () => {
     expect(calculateSynergy('calm', 'patient')).toBe(86);
   });
 
-  test('calm + calm → 86 (beneficial)', () => {
-    expect(calculateSynergy('calm', 'calm')).toBe(86);
-  });
-
   test('calm + energetic → 23 (detrimental)', () => {
     expect(calculateSynergy('calm', 'energetic')).toBe(23);
   });
@@ -250,10 +246,6 @@ describe('calculateSynergy', () => {
   // Spirited temperament
   test('spirited + energetic → 91 (beneficial)', () => {
     expect(calculateSynergy('spirited', 'energetic')).toBe(91);
-  });
-
-  test('spirited + confident → 91 (beneficial)', () => {
-    expect(calculateSynergy('spirited', 'confident')).toBe(91);
   });
 
   test('spirited + strict → 91 (beneficial)', () => {
@@ -277,10 +269,6 @@ describe('calculateSynergy', () => {
     expect(calculateSynergy('nervous', 'patient')).toBe(100);
   });
 
-  test('nervous + calm → 100 (beneficial)', () => {
-    expect(calculateSynergy('nervous', 'calm')).toBe(100);
-  });
-
   test('nervous + energetic → 14 (detrimental)', () => {
     expect(calculateSynergy('nervous', 'energetic')).toBe(14);
   });
@@ -289,17 +277,9 @@ describe('calculateSynergy', () => {
     expect(calculateSynergy('nervous', 'strict')).toBe(14);
   });
 
-  test('nervous + confident → 14 (detrimental)', () => {
-    expect(calculateSynergy('nervous', 'confident')).toBe(14);
-  });
-
   // Aggressive temperament
   test('aggressive + strict → 80 (beneficial)', () => {
     expect(calculateSynergy('aggressive', 'strict')).toBe(80);
-  });
-
-  test('aggressive + confident → 80 (beneficial)', () => {
-    expect(calculateSynergy('aggressive', 'confident')).toBe(80);
   });
 
   test('aggressive + gentle → 34 (detrimental)', () => {
@@ -309,6 +289,16 @@ describe('calculateSynergy', () => {
   test('aggressive + patient → 34 (detrimental)', () => {
     expect(calculateSynergy('aggressive', 'patient')).toBe(34);
   });
+
+  // Retired groom personalities (Equoria-1e1jt / Set A canonicalization)
+  test.each(['calm', 'confident', 'firm', 'methodical'])(
+    'retired groom personality "%s" returns 0 (neutral) across all mapped temperaments',
+    retiredPersonality => {
+      for (const temperament of ['calm', 'spirited', 'nervous', 'aggressive']) {
+        expect(calculateSynergy(temperament, retiredPersonality)).toBe(0);
+      }
+    },
+  );
 
   // Neutral
   test('calm + unknown personality → 0 (neutral)', () => {

@@ -19,7 +19,7 @@
 // Also provides the groom bond synergy lookup. Owner ruling 2026-10-21: a
 // temperament has no training modifier and no ridden/conformation score
 // modifier; outside the show matrix (competition rules) it matters only for
-// groom bond synergy (here) and trainer fit (trainers/services/trainerModifiers.mjs).
+// groom bond synergy (here). (Stale trainerModifiers.mjs reference removed, Equoria-1e1jt.)
 
 import { isValidGroomPersonality } from '../../../constants/schema.mjs';
 import { temperamentTypes } from '../data/temperamentTypes.mjs';

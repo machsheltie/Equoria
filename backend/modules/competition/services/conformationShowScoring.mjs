@@ -96,27 +96,28 @@ export const scoreNeutralConformationClass = Object.values(conformationClasses)[
 // Synergy scores are on a [0, 100] scale (normalized from PRD-03 §3.6 0.80–1.15 multiplier range).
 // Formula: Math.round((oldMultiplier * 100 - 80) / 35 * 100)
 // neutral (0.80) → 0, nervous+beneficial (1.15) → 100
+// Canonical Set A groom personalities only: gentle, energetic, patient, strict (Equoria-1e1jt).
 const synergyTable = {
   calm: {
-    beneficial: ['gentle', 'patient', 'calm'],
+    beneficial: ['gentle', 'patient'],
     detrimental: ['energetic', 'strict'],
     beneficialScore: 86,
     detrimentalScore: 23,
   },
   spirited: {
-    beneficial: ['energetic', 'confident', 'strict'],
+    beneficial: ['energetic', 'strict'],
     detrimental: ['gentle', 'patient'],
     beneficialScore: 91,
     detrimentalScore: 23,
   },
   nervous: {
-    beneficial: ['gentle', 'patient', 'calm'],
-    detrimental: ['energetic', 'strict', 'confident'],
+    beneficial: ['gentle', 'patient'],
+    detrimental: ['energetic', 'strict'],
     beneficialScore: 100,
     detrimentalScore: 14,
   },
   aggressive: {
-    beneficial: ['strict', 'confident'],
+    beneficial: ['strict'],
     detrimental: ['gentle', 'patient'],
     beneficialScore: 80,
     detrimentalScore: 34,
