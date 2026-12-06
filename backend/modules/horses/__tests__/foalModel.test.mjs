@@ -3,6 +3,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import * as foalModel from '../models/foalModel.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { birthDateForAge } from '../../../utils/horseAge.mjs';
 
 const { getFoalDevelopment } = foalModel;
 
@@ -25,7 +26,6 @@ const { getFoalDevelopment } = foalModel;
  */
 
 const PREFIX = 'TestFixture-FoalModel-';
-const dateOfBirth = new Date('2020-01-01');
 
 async function mkFoal(suffix, opts = {}) {
   return prisma.horse.create({
@@ -33,7 +33,7 @@ async function mkFoal(suffix, opts = {}) {
       ...fixtureColor(),
       name: `${PREFIX}${suffix}`,
       sex: opts.sex ?? 'Colt',
-      dateOfBirth: opts.dateOfBirth ?? dateOfBirth,
+      dateOfBirth: opts.dateOfBirth ?? birthDateForAge(opts.age ?? 0),
       age: opts.age ?? 0,
       ...(opts.bondScore !== undefined && { bondScore: opts.bondScore }),
     }),
@@ -96,7 +96,7 @@ describe('getFoalDevelopment', () => {
   });
 
   it('throws for a 3-year-old horse (boundary)', async () => {
-    const foal = await mkFoal('Adult-3', { age: 3 });
+    const foal = await mkFoal('Adult-3', { age: 2, dateOfBirth: birthDateForAge(3) });
     try {
       await expect(getFoalDevelopment(foal.id)).rejects.toThrow('Horse is not a foal (age 3 or older)');
     } finally {
@@ -105,13 +105,13 @@ describe('getFoalDevelopment', () => {
   });
 
   it('accepts a 2-year-old horse (under 3, Equoria-lu6xo)', async () => {
-    const foal = await mkFoal('TwoYearOld', { age: 2 });
+    const foal = await mkFoal('TwoYearOld', { age: 1, dateOfBirth: birthDateForAge(2) });
     try {
       await mkDev(foal.id, { currentDay: 3 });
       const result = await getFoalDevelopment(foal.id);
       expect(result.foal.name).toBe(`${PREFIX}TwoYearOld`);
       expect(result.foal.age).toBe(2);
-      expect(result.development.currentDay).toBe(3);
+      expect(result.ageInDays).toBe(14);
     } finally {
       await rmFoal(foal.id);
     }
@@ -123,7 +123,7 @@ describe('getFoalDevelopment', () => {
       await mkDev(foal.id, { currentDay: 1, bondingLevel: 55 });
       const result = await getFoalDevelopment(foal.id);
       expect(result.foal.name).toBe(`${PREFIX}Yearling`);
-      expect(result.development.currentDay).toBe(1);
+      expect(result.ageInDays).toBe(7);
     } finally {
       await rmFoal(foal.id);
     }
@@ -138,7 +138,7 @@ describe('getFoalDevelopment', () => {
     try {
       await mkDev(foal.id, { bondingLevel: 50 });
       const result = await getFoalDevelopment(foal.id);
-      expect(result.development.bondingLevel).toBe(37);
+      expect(result.bondScore).toBe(37);
     } finally {
       await rmFoal(foal.id);
     }
@@ -154,10 +154,10 @@ describe('getFoalDevelopment', () => {
       });
       const result = await getFoalDevelopment(foal.id);
       expect(result).toHaveProperty('foal');
-      expect(result).toHaveProperty('development');
+      expect(result).not.toHaveProperty('development');
       expect(result).toHaveProperty('activityHistory');
-      expect(result.development.currentDay).toBe(2);
-      expect(result.development.bondingLevel).toBe(60);
+      expect(result.ageInDays).toBe(0);
+      expect(result.bondScore).toBe(60);
     } finally {
       await rmFoal(foal.id);
     }
@@ -168,9 +168,9 @@ describe('getFoalDevelopment', () => {
     try {
       await mkDev(foal.id, { completedActivities: { 0: ['gentleTouch'] } });
       const result = await getFoalDevelopment(foal.id);
-      expect(result.development).not.toHaveProperty('completedActivities');
-      expect(result.development).not.toHaveProperty('enrichmentDay');
-      expect(result.development).not.toHaveProperty('enrichmentWindowOpen');
+      expect(result).not.toHaveProperty('completedActivities');
+      expect(result).not.toHaveProperty('enrichmentDay');
+      expect(result).not.toHaveProperty('enrichmentWindowOpen');
       expect(result).not.toHaveProperty('availableEnrichmentActivities');
       expect(result).not.toHaveProperty('availableActivities');
     } finally {
@@ -182,10 +182,10 @@ describe('getFoalDevelopment', () => {
     const foal = await mkFoal('NoDev', { age: 0, bondScore: 4 });
     try {
       const result = await getFoalDevelopment(foal.id);
-      expect(result.development.currentDay).toBe(0);
+      expect(result.ageInDays).toBe(0);
       expect(await prisma.foalDevelopment.count({ where: { foalId: foal.id } })).toBe(1);
       // The bond is the horse's own (Equoria-fr2kg Q16).
-      expect(result.development.bondingLevel).toBe(4);
+      expect(result.bondScore).toBe(4);
     } finally {
       await rmFoal(foal.id);
     }

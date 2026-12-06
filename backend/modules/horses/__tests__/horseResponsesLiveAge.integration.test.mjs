@@ -180,18 +180,35 @@ describe('GET /admin/foals/development lists foals by their live age (Equoria-6p
     return new Map(res.body.data.foals.map(f => [f.id, f]));
   }
 
-  it('a foal turning 2 drops off at 00:30 Eastern; one turning 1 reads 1', async () => {
+  it('rejects a player without admin access', async () => {
+    const res = await get('/api/v1/admin/foals/development', ownerToken());
+    expect(res.status).toBe(403);
+  });
+
+  it('uses canonical age and bond across Eastern midnight and keeps the age filter', async () => {
     at(lateEve);
     const turningTwo = await makeHorse('foal-two', twoOnBirthday, 1);
-    const turningOne = await makeHorse('foal-one', oneOnBirthday, 0);
+    const turningOne = await makeHorse('foal-one', oneOnBirthday, 0, { bondScore: 37 });
+    await prisma.foalDevelopment.create({
+      data: { foalId: turningOne.id, currentDay: 2, bondingLevel: 50 },
+      select: { id: true },
+    });
 
     const eve = await foals(lateEve);
-    expect(eve.get(turningTwo.id)).toMatchObject({ age: 1 });
-    expect(eve.get(turningOne.id)).toMatchObject({ age: 0 });
+    expect(eve.get(turningTwo.id)).toMatchObject({ age: 1, foalDevelopment: null });
+    expect(eve.get(turningOne.id)).toMatchObject({
+      age: 0,
+      bondScore: 37,
+      foalDevelopment: { currentDay: 6, bondingLevel: 37 },
+    });
 
     const morning = await foals(afterMidnight);
     expect(morning.has(turningTwo.id)).toBe(false);
-    expect(morning.get(turningOne.id)).toMatchObject({ age: 1 });
+    expect(morning.get(turningOne.id)).toMatchObject({
+      age: 1,
+      bondScore: 37,
+      foalDevelopment: { currentDay: 7, bondingLevel: 37 },
+    });
   });
 });
 

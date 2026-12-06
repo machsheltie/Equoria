@@ -74,16 +74,16 @@ describe('useFoal', () => {
 // ─── useFoalDevelopment ───────────────────────────────────────────────────────
 
 describe('useFoalDevelopment', () => {
-  it('returns a FLAT FoalDevelopment from the nested MSW envelope (AC: 3; Equoria-n3yw6)', async () => {
+  it('returns canonical development data from the foal endpoint', async () => {
     const { result } = renderHook(() => useFoalDevelopment(10), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toBeDefined();
-    // End-to-end: MSW returns { data: { development: { currentDay,... } } };
-    // the api-client normalizer must flatten it so the real fields are at the
-    // top level (not nested under data.development). currentDay 1 / maxDay 6.
-    expect(result.current.data?.currentDay).toBe(1);
-    expect(result.current.data?.maxDay).toBe(6);
-    expect(result.current.data?.bondingLevel).toBe(50);
+    expect(result.current.data).toMatchObject({
+      ageInDays: 1,
+      bondScore: 50,
+      activityHistory: [],
+      completedMilestones: [{ id: 'bond-25', timestamp: '2026-12-02T12:00:00.000Z' }],
+    });
   });
 
   it('is disabled when foalId is 0 (falsy)', () => {

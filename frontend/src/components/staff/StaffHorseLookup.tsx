@@ -46,7 +46,8 @@ function HorseFacts({ horse }: { horse: StaffHorse }) {
     );
   }
   if (horse.foalDevelopmentDay !== null) {
-    facts.push(`Foal development day ${horse.foalDevelopmentDay}.`);
+    const days = horse.foalDevelopmentDay;
+    facts.push(`Foal is ${days} ${days === 1 ? 'day' : 'days'} old.`);
   }
   facts.push(
     shown.length > 0 ? `Traits: ${traitNames(shown, horse.traitLabels)}.` : 'No traits shown.'

@@ -110,11 +110,11 @@ time back too, the same as every other game clock.**
 
 - Rule 1: `Horse.hungerSince` (hunger), `Rider.freeAgentSince` (time in the
   riders-for-hire pool), `RiderRetirementSchedule.noticeSentAt` (a rider's
-  retirement notice), `FoalDevelopment.finalDayEvaluatedAt` (a foal's final
-  development day). Owner ruling q391 (2026-11-20): a foal that finished its
-  final development day inside the outage is set back (the value is cleared,
-  not moved to `E`), so the next nightly pass evaluates that day again; undo
-  puts the old value back unless the day has been evaluated again since.
+  retirement notice), and the foal's completion receipt, `Horse.traitRevealCompletedAt`.
+  Owner ruling q391 (2026-11-20) clears a receipt created inside the outage so
+  the nightly pass can reevaluate completion when the foal reaches that age.
+  Undo restores the old receipt if it still holds the applied value and has
+  not been reissued since.
 - Rule 2: `Rider.feeUnpaidSince` (a rider's unpaid pay week; like the groom's,
   moved in whole weeks only), `HallOfFameRound.startsAt` / `endsAt` (voting
   rounds and run-offs not yet decided, `closedAt` null).
@@ -127,9 +127,10 @@ time back too, the same as every other game clock.**
 
 **Rule 3 — job counters:** `Groom.careerWeeks` (groomCareerProgression, Mon
 09:45 UTC), `Rider.careerWeeks` and `Trainer.careerWeeks`
-(weeklyRiderTrainerCareerWeeks, Mon 00:15 UTC), `FoalDevelopment.currentDay`
-(dailyTraitEvaluation — clamp to the foal's new age, Equoria-3i34b).
+(weeklyRiderTrainerCareerWeeks, Mon 00:15 UTC).
 `Horse.age` is recomputed from the shifted birth date in the same transaction.
+Foal ages follow the shifted birth date on the Eastern calendar. Undo reports
+changes recorded by older runs for retired foal fields as skipped.
 
 Career weeks are given back from per-row evidence, never from the run log
 (Codex r2 #2/#3, 2026-11-19). Every week a weekly pass adds is recorded in
@@ -305,7 +306,7 @@ traits already revealed, payroll already charged.
   8-day fast-forward: it runs the foaling job at real time, so only mares
   already past their due time foal. The fast-forward is removed.
 - **Horse lookup** by id or name shows owner, birth date, age, retired or not,
-  pregnancy and due time, and foal development day. Built 2026-11-18:
+  pregnancy and due time, and the foal's age in days. Built 2026-11-18:
   `GET /api/v1/staff/horses/lookup?q=` behind `horse.admin` (the Owner and
   Admins; moderators are refused), at most 20 horses, ages read from the birth
   date on the Eastern calendar. It also shows the horse's traits by their

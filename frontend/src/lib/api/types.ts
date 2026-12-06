@@ -6,12 +6,7 @@
  * breeding, competitions, userProgress, marketplace) and re-exported from the
  * api-client barrel. They live here so the remaining inline domains can be
  * extracted to ./api/<domain>.ts in follow-up slices without a circular
- * dependency on the barrel, which re-exports every type below unchanged.
- *
- * NOTE: `normalizeFoalDevelopment` (the runtime flattener) stays in
- * api-client.ts because it is exported from the barrel and bound to the
- * foal-development contract sentinel test; it imports FoalDevelopment /
- * RawFoalDevelopmentBody from here.
+ * dependency on the barrel, which re-exports these types.
  */
 
 import type { HealthBand } from '../healthWords';
@@ -106,47 +101,29 @@ export interface BreedRequest {
   damId: number;
 }
 
-/**
- * FoalDevelopment — the FLAT, canonical foal-development contract the UI
- * consumes (Equoria-n3yw6).
- *
- * IMPORTANT: the real backend (GET /api/foals/:foalId/development) returns
- *   { success, data: { foal, development: { currentDay, bondingLevel,
- *     maxDay }, activityHistory } }
- * After the apiClient `.data` unwrap that leaves the development stats nested
- * one level deeper (data.development.development.*), so consumers reading
- * `development.currentDay` saw `undefined` and rendered placeholders. The
- * `getFoalDevelopment` API fn below normalizes that envelope into this flat
- * shape so every field here maps to a REAL backend value — there are no
- * fabricated `stage` / `progress` / `enrichmentLevel` placeholder fields.
- * The player-run enrichment fields were removed (Equoria-fr2kg; owner ruling
- * 2026-10-14/15: foal enrichment is the groom's job).
- */
+/** Owner's foal development read, from GET /api/v1/foals/:foalId/development. */
 export interface FoalDevelopment {
-  /** Manually-incremented development day (0–6). */
-  currentDay: number;
-  /** Max development day (6 — the 7-day 0..6 window). */
-  maxDay: number;
-  /** Bond score 0–100. */
-  bondingLevel: number;
-}
-
-/**
- * Raw backend envelope-body for GET /api/foals/:foalId/development, AFTER the
- * apiClient `.data` unwrap. The development stats live under a nested
- * `development` key here — `normalizeFoalDevelopment` flattens it.
- */
-export interface RawFoalDevelopmentBody {
-  development?: {
-    currentDay?: number;
-    bondingLevel?: number;
-    maxDay?: number;
+  foal: {
+    id: number;
+    name: string;
+    age: number;
+    breed: string;
+    owner: string;
   };
-  // The PUT /develop endpoint returns the FLAT shape already, so the same
-  // normalizer must also pass through a body that has these fields at the top.
-  currentDay?: number;
-  bondingLevel?: number;
-  maxDay?: number;
+  ageInDays: number;
+  ageInWeeks: number;
+  birthDate: string;
+  bondScore: number;
+  activityHistory: Array<{
+    id: number;
+    day: number;
+    activityType: string;
+    outcome: string;
+    bondingChange: number;
+    description: string;
+    timestamp: string;
+  }>;
+  completedMilestones: Array<{ id: string; timestamp: string }>;
 }
 
 export interface Foal {
@@ -156,6 +133,7 @@ export interface Foal {
   damId?: number;
   ageDays?: number;
   ageInDays?: number;
+  bondScore?: number;
   dateOfBirth?: string;
   /** Alias for dateOfBirth — some API responses use this field name */
   birthDate?: string;

@@ -110,9 +110,6 @@ export interface Foal extends Horse {
   currentMilestone: MilestoneType | null;
   completedMilestones: MilestoneType[];
 
-  // Development metrics
-  bondingLevel?: number; // 0-100
-
   // Parent references
   sireId: number;
   damId: number;

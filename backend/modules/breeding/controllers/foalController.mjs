@@ -13,12 +13,8 @@
  * ruling 2026-10-20: players must never write traits for themselves — traits
  * will be activated by grooms, not a player button).
  *
- * The former PUT /develop (client-set day/bond) and POST /advance-day
- * handlers were removed (Equoria-mwjst): foals wait out the full development
- * week, and only the nightly trait job advances the day. The player-run
- * POST /activity, /enrichment, /enrich and /graduate handlers were removed
- * too (Equoria-fr2kg; owner ruling 2026-10-14/15: foal enrichment is the
- * groom's job, and there is no graduation).
+ * Player handlers that set a day, bond or activity were removed. Grooms do
+ * foal enrichment and there is no graduation (Equoria-mwjst, Equoria-fr2kg).
  *
  * No response carries a named life stage (newborn / weanling / yearling /
  * twoYearOld): Equoria-fr2kg Q5, owner ruling 2026-10-15 — the named life
@@ -32,7 +28,8 @@ import { getFoalDevelopment } from '../../horses/index.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { publicTraitModifiers } from '../../../utils/publicTraitView.mjs';
 import { can } from '../../staff/index.mjs';
-import { computeAgeInWeeks, isFoalByBirthDate } from '../../../utils/foalAgeUtils.mjs';
+import { isFoalByBirthDate } from '../../../utils/foalAgeUtils.mjs';
+import { getHorseAgeDays } from '../../../utils/horseAge.mjs';
 import logger from '../../../utils/logger.mjs';
 import AppError from '../../../errors/AppError.mjs';
 
@@ -105,13 +102,12 @@ export async function getFoalHandler(req, res) {
     }
 
     // Reject horses no longer foals (game age 3+ / 21 real days; Equoria-oey96.16).
-    if (!isFoalByBirthDate(foal.dateOfBirth)) {
+    const now = new Date();
+    if (!isFoalByBirthDate(foal.dateOfBirth, now)) {
       return res
         .status(404)
         .json({ success: false, message: 'Horse is not a foal (age 3 or older)' });
     }
-
-    const ageInWeeks = computeAgeInWeeks(foal.dateOfBirth);
 
     res.json({
       success: true,
@@ -120,7 +116,7 @@ export async function getFoalHandler(req, res) {
         name: foal.name,
         sex: foal.sex,
         dateOfBirth: foal.dateOfBirth,
-        ageInDays: ageInWeeks * 7,
+        ageInDays: getHorseAgeDays(foal.dateOfBirth, now),
         sireId: foal.sireId,
         damId: foal.damId,
         userId: foal.userId,

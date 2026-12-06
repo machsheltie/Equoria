@@ -8,7 +8,7 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
+import { getHorseAgeDays, liveHorseAgeYears } from '../../../utils/horseAge.mjs';
 
 /** The oldest live age the monitor lists, in game-years. */
 const oldestFoalAge = 1;
@@ -30,18 +30,17 @@ export async function listFoalsInDevelopment(now = new Date()) {
       bondScore: true,
       epigeneticModifiers: true,
       breed: { select: { name: true } },
-      foalDevelopment: {
-        select: {
-          currentDay: true,
-          bondingLevel: true,
-        },
-      },
+      foalDevelopment: { select: { id: true } },
     },
   });
   return rows
-    .map(({ dateOfBirth, ...foal }) => ({
+    .map(({ dateOfBirth, foalDevelopment, ...foal }) => ({
       ...foal,
       age: liveHorseAgeYears({ age: foal.age, dateOfBirth }, now),
+      // Keep the monitor's existing keys and derive their values from Horse.
+      foalDevelopment: foalDevelopment
+        ? { currentDay: getHorseAgeDays(dateOfBirth, now), bondingLevel: foal.bondScore }
+        : null,
     }))
     .filter(foal => foal.age <= oldestFoalAge);
 }

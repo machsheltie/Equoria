@@ -146,9 +146,9 @@ describe('foal development is server-authoritative (Equoria-mwjst Finding 3)', (
       select: { bondScore: true },
     });
     expect(horse.bondScore).not.toBe(100);
-    expect(res.body.data.development).toMatchObject({
-      currentDay: 0,
-      bondingLevel: horse.bondScore,
+    expect(res.body.data).toMatchObject({
+      ageInDays: 0,
+      bondScore: horse.bondScore,
     });
     expect(await readDevelopment(foal.id)).toMatchObject({ bondingLevel: 50 });
   });

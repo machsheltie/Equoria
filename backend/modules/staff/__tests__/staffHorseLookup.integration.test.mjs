@@ -86,7 +86,7 @@ beforeAll(async () => {
     age: 0,
     dateOfBirth: birthDateForAge(3 / 7),
   });
-  await prisma.foalDevelopment.create({ data: { foalId: foal.id, currentDay: 3 } });
+  await prisma.foalDevelopment.create({ data: { foalId: foal.id, currentDay: 1 } });
   elder = await horse({ name: `TestFixture-sthlook-${tag}-elder`, sex: 'Mare', age: 22 });
 }, 120_000);
 
@@ -121,7 +121,7 @@ describe('Horse lookup (Owner and Admins)', () => {
     });
   }, 60_000);
 
-  it('finds every horse whose name holds the text, ignoring case, with retirement and development day', async () => {
+  it('finds every horse whose name holds the text, ignoring case, with retirement and calendar foal age', async () => {
     const res = await lookUp('owner', `testfixture-sthlook-${tag}`);
     expect(res.status).toBe(200);
     const byId = new Map(res.body.data.horses.map(h => [h.id, h]));

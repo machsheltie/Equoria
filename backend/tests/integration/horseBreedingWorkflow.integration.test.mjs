@@ -369,7 +369,11 @@ describe('🐎 INTEGRATION: Complete Horse Breeding Workflow', () => {
 
     expect(developmentData).toBeDefined();
     expect(developmentData.foal.id).toBe(foal.id);
-    expect(developmentData.development.currentDay).toBeGreaterThanOrEqual(0);
+    expect(developmentData.ageInDays).toBeGreaterThanOrEqual(0);
+    expect(developmentData.bondScore).toBe(5);
+    expect(developmentData.activityHistory).toContainEqual(
+      expect.objectContaining({ activityType: chosenActivity, bondingChange: 5 }),
+    );
 
     // VERIFY: Development record exists in database
     const dbDevelopment = await prisma.foalDevelopment.findUnique({

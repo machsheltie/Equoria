@@ -20,10 +20,8 @@
 import { apiClient } from './http/apiClient.js';
 import type { ApiError, ApiResponse } from './http/types.js';
 
-// Shared API types extracted to ./api/types (Equoria-aodym). Imported here
-// for the inline domain wrappers below + normalizeFoalDevelopment, and
-// re-exported at the bottom of this barrel so the public type surface is
-// unchanged.
+// Shared API types live in ./api/types (Equoria-aodym). The wrappers below
+// use them, and this barrel re-exports them.
 import type {
   ActivityFeedItem,
   BreedRequest,
@@ -45,7 +43,6 @@ import type {
   MarketplaceGroom,
   MarketplaceRider,
   MarketplaceStats,
-  RawFoalDevelopmentBody,
   Rider,
   RiderAssignment,
   RiderDiscoveryData,
@@ -74,10 +71,7 @@ export { apiClient };
 export { trainingApi } from './api/training.js';
 
 // -- Breeding / Foal --
-// Extracted to ./api/breeding (Equoria-jog8w). normalizeFoalDevelopment travels
-// WITH breedingApi (it is the shared foal-development contract the n3yw6
-// sentinel asserts on). Re-exported here — including normalizeFoalDevelopment +
-// RawFoalDevelopmentBody at the bottom of this barrel — for barrel compat.
+// Extracted to ./api/breeding (Equoria-jog8w).
 export { breedingApi } from './api/breeding.js';
 
 // -- Horses --
@@ -279,12 +273,6 @@ export type {
   GameNotification,
   GameNotificationsResponse,
 } from './api/gameNotifications.js';
-
-// Equoria-n3yw6: exported for the foal-development contract sentinel test.
-// normalizeFoalDevelopment now lives in ./api/breeding (Equoria-jog8w); the
-// barrel re-exports it so the sentinel's `@/lib/api-client` import is unchanged.
-export { normalizeFoalDevelopment } from './api/breeding.js';
-export type { RawFoalDevelopmentBody };
 
 /**
  * Export both for convenience

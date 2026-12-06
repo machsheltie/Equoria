@@ -114,16 +114,6 @@ const fieldRules = Object.freeze([
     column: 'noticeSentAt',
     id: 'riderId',
   },
-  {
-    key: 'FoalDevelopment.finalDayEvaluatedAt',
-    table: 'foal_development',
-    column: 'finalDayEvaluatedAt',
-    // Owner ruling q391 (2026-11-20, Equoria-oyayo): a foal that finished its
-    // last development day inside the outage is set back, so the nightly pass
-    // evaluates the final day again. That evaluation grants nothing (q98); it
-    // only marks the foal finished.
-    clearInWindow: true,
-  },
   // Rule 2: pending deadlines.
   { key: 'Horse.trainingCooldown', table: 'horses', column: 'trainingCooldown' },
   {
@@ -229,15 +219,9 @@ export async function careerTicksCoverWindow(client, window) {
 /** Values recomputed from a moved birth date, recorded like every other change. */
 export const derivedRules = Object.freeze([
   { key: 'Horse.age', table: 'horses', column: 'age', type: 'int' },
-  {
-    key: 'FoalDevelopment.currentDay',
-    table: 'foal_development',
-    column: 'currentDay',
-    type: 'int',
-  },
 ]);
 
-/** Every rule whose changes an undo restores: table, column and cast type. */
+/** Active columns and retired audit keys handled by undo. */
 export const restorableColumns = Object.freeze([
   ...movedFieldRules.map(r => ({
     key: r.key,
@@ -255,6 +239,20 @@ export const restorableColumns = Object.freeze([
     counter: true,
   })),
   ...derivedRules.map(r => ({ ...r, id: 'id' })),
+  // Preserve earlier runs' changes in the undo summary without looking up
+  // the retired fields.
+  {
+    key: 'FoalDevelopment.currentDay',
+    table: 'foal_development',
+    column: 'currentDay',
+    retired: true,
+  },
+  {
+    key: 'FoalDevelopment.finalDayEvaluatedAt',
+    table: 'foal_development',
+    column: 'finalDayEvaluatedAt',
+    retired: true,
+  },
 ]);
 
 const ident = name => Prisma.raw(`"${name}"`);
@@ -439,8 +437,7 @@ export async function countCounterRule(client, rule, w) {
 }
 
 /**
- * Recompute Horse.age (game-years) and clamp FoalDevelopment.currentDay for
- * every horse whose birth date this time-back moved.
+ * Recompute Horse.age for each birth date moved by this time-back.
  */
 export async function applyDerivedRulesTx(tx, timeBackId, w) {
   const today = Prisma.sql`${w.todayDate}::date`;
@@ -457,18 +454,7 @@ export async function applyDerivedRulesTx(tx, timeBackId, w) {
       WHERE t."id" IN (${moved}) AND t."age" IS DISTINCT FROM ${ageExpr}
       FOR NO KEY UPDATE OF t`,
   );
-  const ageDays = Prisma.sql`GREATEST(${today} - h."dateOfBirth", 0)`;
-  const day = await updateAndRecordTx(
-    tx,
-    timeBackId,
-    derivedRules[1],
-    Prisma.sql`
-      SELECT t."id" AS rid, t."currentDay" AS old, ${ageDays} AS nv
-      FROM "foal_development" t JOIN "horses" h ON h."id" = t."foalId"
-      WHERE t."foalId" IN (${moved}) AND t."currentDay" > ${ageDays}
-      FOR NO KEY UPDATE OF t`,
-  );
-  return [age, day];
+  return [age];
 }
 
 /** Horses that are 21 or older now but go back under 21 when their birth date moves. */
@@ -494,12 +480,14 @@ export async function countHorsesUnretired(client, w) {
  * A career-week counter (`counter`) instead gets back exactly the weeks the
  * apply took from it, added to whatever it holds now (weeks gained since stay).
  */
-export async function restoreColumnTx(tx, timeBackId, { table, column, id = 'id', type, counter }) {
+export async function restoreColumnTx(
+  tx,
+  timeBackId,
+  { table, column, id = 'id', type, counter, retired },
+) {
   if (counter) {
     return restoreCounterTx(tx, timeBackId, { table, column });
   }
-  const cast = Prisma.raw(type);
-  const pk = ident(id);
   const changes = Prisma.sql`
     SELECT "id", "rowId", "oldValue", "newValue" FROM "time_back_changes"
     WHERE "timeBackId" = ${timeBackId} AND "tableName" = ${table} AND "field" = ${column}`;
@@ -521,6 +509,17 @@ export async function restoreColumnTx(tx, timeBackId, { table, column, id = 'id'
   if (total === 0) {
     return { restored: 0, skipped: 0, skippedRows: [] };
   }
+  if (retired) {
+    const rows = await tx.timeBackChange.findMany({
+      where: { timeBackId, tableName: table, field: column },
+      orderBy: { rowId: 'asc' },
+      select: { rowId: true },
+      take: 50,
+    });
+    return { restored: 0, skipped: total, skippedRows: rows.map(row => row.rowId) };
+  }
+  const cast = Prisma.raw(type);
+  const pk = ident(id);
   const [{ restored, skippedRows }] = await tx.$queryRaw`
     WITH c AS (${changes}),
     locked AS (

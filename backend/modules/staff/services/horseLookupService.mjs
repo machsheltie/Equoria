@@ -16,9 +16,10 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { gestationDays } from '../../../constants/time.mjs';
+import { isFoalAge } from '../../../constants/schema.mjs';
 import { retirementAgeYears } from '../../../constants/horseAgePolicy.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
-import { getHorseAgeYears } from '../../../utils/horseAge.mjs';
+import { gameYearsFromDays, getHorseAgeDays } from '../../../utils/horseAge.mjs';
 import { publicTraitModifiers } from '../../../utils/publicTraitView.mjs';
 
 export const maxLookupResults = 20;
@@ -54,13 +55,14 @@ const horseSelect = Object.freeze({
   pregnancySireId: true,
   epigeneticModifiers: true,
   user: { select: { username: true } },
-  foalDevelopment: { select: { currentDay: true } },
+  foalDevelopment: { select: { id: true } },
 });
 
 const calendarDate = date => (date ? date.toISOString().slice(0, 10) : null);
 
 function describe(horse, sireNames, includeHidden, now) {
-  const age = horse.dateOfBirth ? getHorseAgeYears(horse.dateOfBirth, now) : null;
+  const ageDays = horse.dateOfBirth ? getHorseAgeDays(horse.dateOfBirth, now) : null;
+  const age = ageDays === null ? null : gameYearsFromDays(ageDays);
   const pregnancy = horse.inFoalSinceDate
     ? {
         since: horse.inFoalSinceDate,
@@ -78,7 +80,7 @@ function describe(horse, sireNames, includeHidden, now) {
     age,
     retired: age !== null && age >= retirementAgeYears,
     pregnancy,
-    foalDevelopmentDay: horse.foalDevelopment?.currentDay ?? null,
+    foalDevelopmentDay: horse.foalDevelopment && age !== null && isFoalAge(age) ? ageDays : null,
     epigeneticModifiers: publicTraitModifiers(horse.epigeneticModifiers, { includeHidden }),
   };
 }

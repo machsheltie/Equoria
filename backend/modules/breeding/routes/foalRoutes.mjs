@@ -4,11 +4,9 @@
  * Handlers extracted to foalController.mjs — pure structural refactor.
  * Validation middleware (express-validator) and ownership checks remain here.
  *
- * No route here may set or advance a foal's development day, or write its
- * bond values (Equoria-mwjst; owner ruling 2026-10-05: "THEY MUST WAIT
- * OUT THE FULL 7 DAY AGING PROCESS"). PUT /:foalId/develop (client-chosen
- * day/bond) and POST /:foalId/advance-day were removed; the nightly
- * trait job is the only thing that moves FoalDevelopment.currentDay.
+ * Foal age comes from the Eastern calendar and bond comes from groom care.
+ * The former player routes to set or advance development were removed
+ * (Equoria-mwjst).
  *
  * There is no player-run enrichment, foal activity or graduation either
  * (Equoria-fr2kg; owner ruling 2026-10-14/15: foal enrichment is the groom's

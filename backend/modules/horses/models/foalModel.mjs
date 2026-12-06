@@ -2,15 +2,24 @@
 // Paths adjusted for the new depth (models→horses→modules→backend→repo).
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-import { computeAgeInWeeks } from '../../../utils/foalAgeUtils.mjs';
+import { gameYearsFromDays, getHorseAgeDays } from '../../../utils/horseAge.mjs';
 import { isFoalAge } from '../../../constants/schema.mjs';
-import { detectAndRecordFoalMilestones } from '../services/foalMilestoneService.mjs';
+import {
+  bondMilestoneThresholds,
+  detectAndRecordFoalMilestones,
+  firstTraitMilestoneId,
+} from '../services/foalMilestoneService.mjs';
 import AppError from '../../../errors/AppError.mjs';
 
 // Equoria-fr2kg (owner ruling 2026-10-14/15): foal enrichment is the groom's
 // job and there is no graduation. The player-run getAvailableActivities (day
 // 0-6 table), completeActivity, completeEnrichmentActivity and graduateFoal
 // were AI inventions and were removed; this model only reads development.
+
+const displayMilestones = new Set([
+  ...bondMilestoneThresholds.map(({ id }) => id),
+  firstTraitMilestoneId,
+]);
 
 function parseFoalId(foalId) {
   const parsedFoalId = parseInt(foalId, 10);
@@ -34,10 +43,14 @@ async function getFoalDevelopment(foalId) {
   // Get foal basic info
   const foal = await prisma.horse.findUnique({
     where: { id: parsedFoalId },
-    include: {
-      breed: true,
-      user: true,
-      stable: true,
+    select: {
+      id: true,
+      name: true,
+      dateOfBirth: true,
+      bondScore: true,
+      breed: { select: { name: true } },
+      user: { select: { firstName: true } },
+      foalDevelopment: { select: { id: true } },
     },
   });
 
@@ -48,32 +61,19 @@ async function getFoalDevelopment(foalId) {
     throw new AppError('Foal not found', 404);
   }
 
-  // A horse is a foal while its game age is under 3 (owner ruling 2026-10-22,
-  // Equoria-lu6xo: development is served for ages 0-2, every horse under 3;
-  // "under 3" uses the game age, owner ruling 2026-10-19 #18).
-  // NOTE (Equoria-4xwyi): this is NOT a not-found case — it is a state rejection
-  // that the controller still maps to 404 via its retained `'not a foal'` string
-  // branch. Left as a plain Error on purpose; converting it would conflate
-  // "wrong-state" with "missing-resource".
-  if (!isFoalAge(foal.age)) {
+  const now = new Date();
+  const ageInDays = getHorseAgeDays(foal.dateOfBirth, now);
+  const ageInWeeks = gameYearsFromDays(ageInDays);
+  if (!isFoalAge(ageInWeeks)) {
     throw new Error('Horse is not a foal (age 3 or older)');
   }
 
-  // Get foal development record or create default
-  let development = await prisma.foalDevelopment.findUnique({
-    where: { foalId: parsedFoalId },
-  });
-
-  if (!development) {
-    // Create default development record for new foal
-    development = await prisma.foalDevelopment.create({
-      data: {
-        foalId: parsedFoalId,
-        currentDay: 0,
-        bondingLevel: 50,
-        completedActivities: {},
-      },
-    });
+  // Keep the development record available to the next-actions feed.
+  if (!foal.foalDevelopment) {
+    await prisma.$executeRaw`
+      INSERT INTO "foal_development" ("foalId", "updatedAt")
+      VALUES (${parsedFoalId}, NOW())
+      ON CONFLICT ("foalId") DO NOTHING`;
   }
 
   // Get activity history
@@ -85,41 +85,22 @@ async function getFoalDevelopment(foalId) {
 
   logger.info(`[foalModel.getFoalDevelopment] Retrieved development data for foal ${parsedFoalId}`);
 
-  // Equoria-oey96.17 (BB.1/BB.3): surface the age payload ADDITIVELY on the
-  // ratified game-year clock (Equoria-oey96.16 — 7 real days = 1 game year,
-  // via foalAgeUtils, NOT real weeks), read LIVE from Horse.dateOfBirth.
-  // No named life stage (Equoria-fr2kg Q5, owner ruling 2026-10-15); the
-  // never-written FoalDevelopment.ageStage column is not read.
-  const ageInWeeks = computeAgeInWeeks(foal.dateOfBirth);
-  const birthDate = foal.dateOfBirth ? new Date(foal.dateOfBirth).toISOString() : null;
-
-  // BB.3 (Equoria-oey96.18): lazy milestone detection on read. Bond and
-  // first-trait milestones are a function of the foal's persisted state, so
-  // viewing development is a legitimate detection trigger. Detect + persist idempotently, then surface the
-  // up-to-date store below instead of the pre-detection `development` snapshot.
+  // Keep display badges current when the foal is viewed, even if it has never
+  // had a groom interaction.
   const { completedMilestones: milestoneStore } = await detectAndRecordFoalMilestones(parsedFoalId);
 
   return {
     foal: {
       id: foal.id,
       name: foal.name,
-      age: foal.age,
+      age: ageInWeeks,
       breed: foal.breed?.name || 'Unknown',
       owner: foal.user?.firstName || 'Unknown',
     },
-    // BB.1 (Equoria-oey96.17): age fields, additive alongside the legacy
-    // `development` block below.
+    ageInDays,
     ageInWeeks,
-    birthDate,
-    development: {
-      currentDay: development.currentDay,
-      // Equoria-fr2kg Q16 (owner ruling 2026-10-22): the horse's real bond,
-      // which grooms write (Horse.bondScore). The legacy
-      // FoalDevelopment.bondingLevel column sat frozen at its 50 default; it is
-      // kept (C5, owner-deferred drop) but no longer read.
-      bondingLevel: foal.bondScore,
-      maxDay: 6, // Foal development period is 7 days (0-6)
-    },
+    birthDate: foal.dateOfBirth.toISOString(),
+    bondScore: foal.bondScore,
     activityHistory: activityHistory.map(activity => ({
       id: activity.id,
       day: activity.day,
@@ -129,12 +110,6 @@ async function getFoalDevelopment(foalId) {
       description: activity.description,
       timestamp: activity.createdAt,
     })),
-    // BB.3 (Equoria-oey96.17): surface the REAL persisted milestone store as
-    // Array<{ id, timestamp }>. The milestone DETECTION/WRITE path is
-    // Equoria-oey96.18 (still open) — until it lands, FoalDevelopment
-    // .completedMilestones stays `{}` and this returns [] HONESTLY (never a
-    // fabricated value). When .18 begins writing entries, they surface here
-    // automatically with no further change.
     completedMilestones: toCompletedMilestonesArray(milestoneStore),
   };
 }
@@ -148,13 +123,15 @@ async function getFoalDevelopment(foalId) {
  * full four-part type guard (CONTRIBUTING.md § JSONB) precedes any read.
  *
  * @param {import('@prisma/client').Prisma.JsonValue} store
- * @returns {Array<{ id: string, timestamp: unknown }>}
+ * @returns {Array<{ id: string, timestamp: string }>}
  */
 function toCompletedMilestonesArray(store) {
   if (store === null || store === undefined || typeof store !== 'object' || Array.isArray(store)) {
     return [];
   }
-  return Object.entries(store).map(([id, timestamp]) => ({ id, timestamp }));
+  return Object.entries(store)
+    .filter(([id, timestamp]) => displayMilestones.has(id) && typeof timestamp === 'string')
+    .map(([id, timestamp]) => ({ id, timestamp }));
 }
 
 export { getFoalDevelopment };

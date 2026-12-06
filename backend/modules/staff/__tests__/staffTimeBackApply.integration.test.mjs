@@ -242,7 +242,6 @@ const reloadRider = id => prisma.rider.findUnique({ where: { id }, include: { ri
 const reloadRound = id => prisma.hallOfFameRound.findUnique({ where: { id } });
 const newClocks = [
   'Horse.hungerSince',
-  'FoalDevelopment.finalDayEvaluatedAt',
   'Rider.freeAgentSince',
   'RiderRetirementSchedule.noticeSentAt',
   'HallOfFameRound.startsAt',
@@ -333,7 +332,7 @@ describe('Outage time-back (Owner, fresh code each time)', () => {
     // Derived and job counters. A logged groom pass alone gives back no career
     // week: only the weeks a pass recorded adding to a groom are given back
     // (Codex r2 #2/#3; staffTimeBackCareerWeeks covers the ones that are).
-    expect((await prisma.foalDevelopment.findUnique({ where: { foalId: foal.id } })).currentDay).toBe(3);
+    expect((await prisma.foalDevelopment.findUnique({ where: { foalId: foal.id } })).currentDay).toBe(5);
     expect((await prisma.groom.findUnique({ where: { id: made.groomId } })).careerWeeks).toBe(3);
     expect(
       await prisma.timeBackChange.count({
@@ -346,11 +345,8 @@ describe('Outage time-back (Owner, fresh code each time)', () => {
     // q383 clocks. Hunger and free-agent time are past events (rule 1).
     expect(f.hungerSince).toEqual(plus(foal.hungerSince, pauseMs));
     expect(el.hungerSince).toEqual(plus(elder.hungerSince, pauseMs));
-    // Owner ruling q391 (2026-11-20, Equoria-oyayo): a final development day
-    // evaluated inside the window is set back, so the nightly pass runs it again
-    // (staffTimeBackFoalFinalDay covers the re-run).
-    expect((await reloadDev(foal.id)).finalDayEvaluatedAt).toBeNull();
-    expect((await reloadDev(ancient.id)).finalDayEvaluatedAt).toEqual(plus(S, pauseMs - day));
+    expect((await reloadDev(foal.id)).finalDayEvaluatedAt).toEqual(plus(S, 3_600_000));
+    expect((await reloadDev(ancient.id)).finalDayEvaluatedAt).toEqual(plus(S, -day));
     const [rk, rr] = await Promise.all([riderKept.id, riderRehired.id].map(reloadRider));
     expect(rk.freeAgentSince).toEqual(plus(riderKept.freeAgentSince, pauseMs));
     expect(rr.freeAgentSince).toEqual(plus(riderRehired.freeAgentSince, pauseMs));
@@ -404,11 +400,6 @@ describe('Outage time-back (Owner, fresh code each time)', () => {
     // q383: play changes one value of each newer clock after the time-back.
     const fedNow = new Date();
     await prisma.horse.update({ where: { id: elder.id }, data: { hungerSince: fedNow } });
-    const evaluatedNow = new Date();
-    await prisma.foalDevelopment.update({
-      where: { foalId: ancient.id },
-      data: { finalDayEvaluatedAt: evaluatedNow },
-    });
     await prisma.rider.update({ where: { id: riderRehired.id }, data: { freeAgentSince: null } });
     const noticedNow = new Date();
     await prisma.riderRetirementSchedule.update({
@@ -426,7 +417,6 @@ describe('Outage time-back (Owner, fresh code each time)', () => {
     expect(summary.skippedRows['Horse.lastGroomed']).toContain(String(foal.id));
     const skippedByPlay = {
       'Horse.hungerSince': elder.id,
-      'FoalDevelopment.finalDayEvaluatedAt': (await reloadDev(ancient.id)).id,
       'Rider.freeAgentSince': riderRehired.id,
       'RiderRetirementSchedule.noticeSentAt': riderRehired.id,
       'HallOfFameRound.startsAt': roundChanged.id,
@@ -452,7 +442,7 @@ describe('Outage time-back (Owner, fresh code each time)', () => {
     expect(f.hungerSince).toEqual(foal.hungerSince);
     expect(el.hungerSince).toEqual(fedNow);
     expect((await reloadDev(foal.id)).finalDayEvaluatedAt).toEqual(plus(S, 3_600_000));
-    expect((await reloadDev(ancient.id)).finalDayEvaluatedAt).toEqual(evaluatedNow);
+    expect((await reloadDev(ancient.id)).finalDayEvaluatedAt).toEqual(plus(S, -day));
     const [rk, rr] = await Promise.all([riderKept.id, riderRehired.id].map(reloadRider));
     expect(rk.freeAgentSince).toEqual(riderKept.freeAgentSince);
     expect(rk.riderRetirementSchedule.noticeSentAt).toEqual(plus(S, 3_600_000));

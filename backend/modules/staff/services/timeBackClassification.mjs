@@ -42,7 +42,6 @@ export const pastEventFields = Object.freeze([
   'Horse.hungerSince',
   'Rider.freeAgentSince',
   'RiderRetirementSchedule.noticeSentAt',
-  'FoalDevelopment.finalDayEvaluatedAt',
   'Horse.traitRevealCompletedAt',
 ]);
 
@@ -90,6 +89,8 @@ export const neverMovedFields = Object.freeze([
   'CompetitionResult.runDate',
   'CompetitionResult.createdAt',
   'CompetitionResult.viewedAt',
+  // Retired clock. Time-back uses Horse.traitRevealCompletedAt.
+  'FoalDevelopment.finalDayEvaluatedAt',
   'FoalDevelopment.lastInteractionAt',
   'FoalDevelopment.createdAt',
   'FoalDevelopment.updatedAt',

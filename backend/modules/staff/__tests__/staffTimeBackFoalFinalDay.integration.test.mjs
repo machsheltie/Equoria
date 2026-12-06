@@ -154,13 +154,13 @@ describe('Outage time-back sets back a foal that finished during the outage (q39
     const res = await post(`${staffApi}/time-back/apply`, owner, { ...windowBody, code }, device);
     expect(res.status).toBe(200);
     applied = res.body.data;
-    expect(applied.summary.fields[finalDayKey]).toBeGreaterThanOrEqual(3);
+    expect(applied.summary.fields[finalDayKey]).toBeUndefined();
     expect(applied.summary.fields[canonicalKey]).toBeGreaterThanOrEqual(3);
     expect((await reloadHorse(finishedBefore.id)).traitRevealCompletedAt).toEqual(plus(beforeWindowFinish, pauseMs));
 
     for (const foal of [finishedInWindow, untouchedInWindow]) {
       const dev = await reloadDev(foal.id);
-      expect(dev.finalDayEvaluatedAt).toBeNull();
+      expect(dev.finalDayEvaluatedAt).toEqual(inWindowFinish);
       const horse = await reloadHorse(foal.id);
       expect(horse.traitRevealCompletedAt).toBeNull();
       expect(horse.epigeneticModifiers.revealEvaluatedThroughDay).toBe(21);
@@ -169,16 +169,16 @@ describe('Outage time-back sets back a foal that finished during the outage (q39
       const changes = await prisma.timeBackChange.findMany({
         where: {
           timeBackId: applied.id,
-          tableName: 'foal_development',
-          rowId: String(dev.id),
-          field: 'finalDayEvaluatedAt',
+          tableName: 'horses',
+          rowId: String(foal.id),
+          field: 'traitRevealCompletedAt',
         },
       });
       expect(changes).toHaveLength(1);
       expect(new Date(`${changes[0].oldValue}Z`)).toEqual(inWindowFinish);
       expect(changes[0].newValue).toBeNull();
     }
-    expect((await reloadDev(finishedBefore.id)).finalDayEvaluatedAt).toEqual(plus(beforeWindowFinish, pauseMs));
+    expect((await reloadDev(finishedBefore.id)).finalDayEvaluatedAt).toEqual(beforeWindowFinish);
   }, 120_000);
 
   it('reissues the receipt when due without another roll or legacy-counter change', async () => {
@@ -216,17 +216,25 @@ describe('Outage time-back sets back a foal that finished during the outage (q39
     expect((await reloadHorse(id)).traitRevealCompletedAt.getTime()).toBe(evaluationTime.getTime());
     expect(rolls).toBe(0);
     expect(await prisma.traitHistoryLog.count({ where: { horseId: id } })).toBe(0);
-    expect(await reloadDev(id)).toMatchObject({ currentDay: 6, finalDayEvaluatedAt: null });
-    expect((await reloadDev(finishedBefore.id)).finalDayEvaluatedAt).toEqual(plus(beforeWindowFinish, pauseMs));
+    expect(await reloadDev(id)).toMatchObject({ currentDay: 6, finalDayEvaluatedAt: inWindowFinish });
+    expect((await reloadDev(finishedBefore.id)).finalDayEvaluatedAt).toEqual(beforeWindowFinish);
   }, 60_000);
 
   it('undo restores untouched finish times and reports a marker changed since apply', async () => {
     expect(applied?.id).toBeDefined();
-    const changedAt = new Date();
-    // Seed an intervening persisted change to verify the guarded undo path.
-    await prisma.foalDevelopment.update({
-      where: { foalId: finishedInWindow.id },
-      data: { finalDayEvaluatedAt: changedAt },
+    // Simulate audit entries written by an older release before the fields
+    // retired. Both new values match the live legacy data.
+    const { id: legacyId } = await reloadDev(untouchedInWindow.id);
+    const rowId = String(legacyId);
+    await prisma.timeBackChange.createMany({
+      data: [
+        { field: 'currentDay', oldValue: 7, newValue: 6 },
+        {
+          field: 'finalDayEvaluatedAt',
+          oldValue: beforeWindowFinish.toISOString(),
+          newValue: inWindowFinish.toISOString(),
+        },
+      ].map(change => ({ ...change, timeBackId: applied.id, tableName: 'foal_development', rowId })),
     });
     const undoUrl = `${staffApi}/time-back/${applied.id}/undo`;
     const res = await post(undoUrl, owner, { code: await freshCode(owner, device, 'timeBackUndo') }, device);
@@ -240,11 +248,11 @@ describe('Outage time-back sets back a foal that finished during the outage (q39
     for (const foal of [finishedInWindow, untouchedInWindow, finishedBefore]) {
       expect((await prisma.horse.findUnique({ where: { id: foal.id } })).dateOfBirth).toEqual(foal.dateOfBirth);
     }
-    expect(summary.restored[finalDayKey]).toBeGreaterThanOrEqual(2);
-    // Undo preserves the intervening write and identifies that row.
-    expect((await reloadDev(finishedInWindow.id)).finalDayEvaluatedAt).toEqual(changedAt);
-    expect(summary.skippedRows[finalDayKey]).toContain(String((await reloadDev(finishedInWindow.id)).id));
-    expect(summary.skippedRows[finalDayKey] ?? []).not.toContain(String(untouched.id));
+    for (const key of [finalDayKey, 'FoalDevelopment.currentDay']) {
+      expect(summary.restored[key]).toBe(0);
+      expect(summary.skipped[key]).toBe(1);
+      expect(summary.skippedRows[key]).toEqual([rowId]);
+    }
     expect((await reloadHorse(untouchedInWindow.id)).traitRevealCompletedAt).toEqual(inWindowFinish);
     expect((await reloadHorse(finishedBefore.id)).traitRevealCompletedAt).toEqual(beforeWindowFinish);
     expect(summary.skippedRows[canonicalKey]).toContain(String(finishedInWindow.id));

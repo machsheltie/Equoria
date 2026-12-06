@@ -93,17 +93,16 @@ export const v1TrailingMirrorHandlers = [
     })
   ),
   http.get(`${base}/api/v1/foals/:id/development`, () =>
-    // Equoria-n3yw6: real backend envelope — nested `data.development`.
     HttpResponse.json({
       success: true,
       data: {
         foal: { id: 1, name: 'TestFixture-Foal', age: 0, breed: 'X', owner: 'Y' },
-        development: {
-          currentDay: 1,
-          bondingLevel: 50,
-          maxDay: 6,
-        },
+        ageInDays: 1,
+        ageInWeeks: 0,
+        birthDate: '2026-12-01T00:00:00.000Z',
+        bondScore: 50,
         activityHistory: [],
+        completedMilestones: [{ id: 'bond-25', timestamp: '2026-12-02T12:00:00.000Z' }],
       },
     })
   ),
