@@ -78,6 +78,7 @@ afterAll(async () => {
     () => prisma.forumThread.deleteMany({ where: { authorId: { in: [user.id, adminUser.id] } } }),
     'forumThread',
   );
+  cleanup.add(() => prisma.staffActionLog.deleteMany({ where: { actorId: adminUser.id } }), 'staffActionLog:byAdmin');
   cleanup.add(() => prisma.user.delete({ where: { id: user.id } }), 'user');
   cleanup.add(() => prisma.user.delete({ where: { id: adminUser.id } }), 'adminUser');
   await cleanup.run();
@@ -336,19 +337,45 @@ describe('PATCH /api/v1/forum/threads/:id/pin', () => {
     expect(res.status).toBe(403);
   });
 
-  it('returns 200 when admin pins thread', async () => {
-    // Equoria-n256i (owner ruling q289): admin tools need the emailed staff check-in.
+  it('audits both concurrent admin toggles with the actual before and after state', async () => {
     const device = await checkedInDeviceCookie(adminUser.id);
     const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${adminToken}`, device] });
-    const res = await request(app)
-      .patch(`/api/v1/forum/threads/${thread.id}/pin`)
-      .set('Origin', ORIGIN)
-      .set('Authorization', `Bearer ${adminToken}`)
-      .set('Cookie', csrf.cookieHeader)
-      .set('X-CSRF-Token', csrf.csrfToken);
-
-    expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
+    const toggle = () =>
+      request(app)
+        .patch(`/api/v1/forum/threads/${thread.id}/pin`)
+        .set('Origin', ORIGIN)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .set('Cookie', csrf.cookieHeader)
+        .set('X-CSRF-Token', csrf.csrfToken);
+    const responses = await Promise.all([toggle(), toggle()]);
+    for (const res of responses) {
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+    }
+    const rows = await prisma.staffActionLog.findMany({
+      where: { capability: 'thread.pin', targetType: 'thread', targetId: String(thread.id) },
+      orderBy: { id: 'asc' },
+    });
+    expect(rows).toHaveLength(2);
+    expect(rows).toMatchObject([
+      {
+        actorId: adminUser.id,
+        actorRole: 'admin',
+        outcome: 'succeeded',
+        before: { isPinned: false },
+        after: { isPinned: true },
+      },
+      {
+        actorId: adminUser.id,
+        actorRole: 'admin',
+        outcome: 'succeeded',
+        before: { isPinned: true },
+        after: { isPinned: false },
+      },
+    ]);
+    expect(responses.map(res => res.body.data.isPinned).sort()).toEqual([false, true]);
+    const current = await prisma.forumThread.findUnique({ where: { id: thread.id } });
+    expect(current.isPinned).toBe(false);
   });
 
   it('returns 401 without auth', async () => {

@@ -32,6 +32,7 @@ import {
   forumWordVerdict,
   postingCooldownRefusal,
   postingCooldownUntil,
+  recordStaffActionTx,
 } from '../../staff/index.mjs';
 
 /** In-memory dedup map: key = `${userId}:${threadId}`, value = timestamp of last view increment */
@@ -394,18 +395,36 @@ export async function pinThread(req, res) {
   }
 
   try {
-    const thread = await prisma.forumThread.findUnique({ where: { id } });
-    if (!thread) {
-      return res.status(404).json({ success: false, message: 'Thread not found' });
-    }
+    const updated = await withRetryableTxMapping(
+      prisma.$transaction(async tx => {
+        // Serialize concurrent toggles so each audit row records the state it changed.
+        const [thread] = await tx.$queryRaw`
+          SELECT "isPinned" FROM "ForumThread" WHERE id = ${id} FOR UPDATE
+        `;
+        if (!thread) {
+          throw threadNotFound();
+        }
 
-    const updated = await prisma.forumThread.update({
-      where: { id },
-      data: { isPinned: !thread.isPinned },
-    });
+        const result = await tx.forumThread.update({
+          where: { id },
+          data: { isPinned: !thread.isPinned },
+          select: { isPinned: true },
+        });
+        await recordStaffActionTx(tx, {
+          actorId: req.user.id,
+          actorRole: req.user.role,
+          capability: 'thread.pin',
+          targetType: 'thread',
+          targetId: String(id),
+          before: { isPinned: thread.isPinned },
+          after: { isPinned: result.isPinned },
+        });
+        return result;
+      }),
+      busyMessage,
+    );
     return res.json({ success: true, data: { isPinned: updated.isPinned } });
   } catch (error) {
-    logger.error(`[forumController.pinThread] ${error.message}`);
-    return res.status(500).json({ success: false, message: 'Failed to update pin status' });
+    return answerPostingError(res, error, 'pinThread', 'Failed to update pin status');
   }
 }

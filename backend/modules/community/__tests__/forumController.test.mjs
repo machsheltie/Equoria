@@ -57,7 +57,7 @@ function makeReqRes(userId, overrides = {}) {
   };
 }
 
-async function createUser() {
+async function createUser(role = 'user') {
   const uid = randomBytes(8).toString('hex');
   return prisma.user.create({
     data: {
@@ -68,6 +68,7 @@ async function createUser() {
       lastName: 'Test',
       password: '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewY5GyGJ4lxPcxqy',
       emailVerified: true,
+      role,
     },
   });
 }
@@ -107,6 +108,7 @@ async function cleanupSuite() {
   // ForumThread.author has no onDelete clause, so manual deletion required.
   // ForumPost.thread has onDelete: Cascade.
   await prisma.forumThread.deleteMany({ where: { authorId: { in: userIds } } });
+  await prisma.staffActionLog.deleteMany({ where: { actorId: { in: userIds } } });
   await prisma.user.deleteMany({ where: { id: { in: userIds } } });
 }
 
@@ -302,10 +304,10 @@ describe('forumController (real DB)', () => {
 
   describe('pinThread', () => {
     it('toggles isPinned from false to true and persists to DB', async () => {
-      const user = await createUser();
+      const user = await createUser('admin');
       const thread = await createThreadInDb(user.id); // isPinned defaults to false
 
-      const h = makeReqRes(user.id, { params: { id: String(thread.id) } });
+      const h = makeReqRes(user.id, { user: { id: user.id, role: user.role }, params: { id: String(thread.id) } });
       await pinThread(h.req, h.res);
 
       expect(h.res.jsonValue.success).toBe(true);
@@ -315,10 +317,10 @@ describe('forumController (real DB)', () => {
     });
 
     it('toggles isPinned from true to false', async () => {
-      const user = await createUser();
+      const user = await createUser('admin');
       const thread = await createThreadInDb(user.id, { extra: { isPinned: true } });
 
-      const h = makeReqRes(user.id, { params: { id: String(thread.id) } });
+      const h = makeReqRes(user.id, { user: { id: user.id, role: user.role }, params: { id: String(thread.id) } });
       await pinThread(h.req, h.res);
 
       expect(h.res.jsonValue.success).toBe(true);
@@ -328,8 +330,8 @@ describe('forumController (real DB)', () => {
     });
 
     it('returns 404 when thread does not exist', async () => {
-      const user = await createUser();
-      const h = makeReqRes(user.id, { params: { id: '999999999' } });
+      const user = await createUser('admin');
+      const h = makeReqRes(user.id, { user: { id: user.id, role: user.role }, params: { id: '999999999' } });
       await pinThread(h.req, h.res);
 
       expect(h.res.statusValue).toBe(404);
