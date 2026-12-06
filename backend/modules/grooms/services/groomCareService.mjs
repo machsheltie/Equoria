@@ -24,8 +24,10 @@ import { gameDayBounds, gameDayIndex } from '../../../utils/gameTime.mjs';
 import { getHorseAgeDays } from '../../../utils/horseAge.mjs';
 import { checkGroomMayWork } from '../../../utils/groomWorkRules.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
-import { detectAndRecordFoalMilestonesCore } from '../../horses/index.mjs';
-import { interactionCompletedAction, updateGroomSynergy } from './groomProgressionService.mjs';
+import {
+  detectAndRecordFoalMilestonesCore,
+  getTemperamentGroomSynergy,
+} from '../../horses/index.mjs';
 import { foalActivityLabel, foalCareToday } from './foalCareSchedule.mjs';
 
 /** The interaction type stored for a horse aged 3 or over (no activity choice). */
@@ -46,6 +48,7 @@ const groomSelect = {
   name: true,
   // Equoria-nawn5: the Care Team shows the groom's star level with the name.
   starLevel: true,
+  personality: true,
   userId: true,
   retired: true,
   isActive: true,
@@ -317,8 +320,25 @@ export async function groomHorse({ horseId, activity, now = new Date() }) {
           source: groomInteractionSource,
         },
       });
-      // Staff row last (lock order). Grooms are fixed NPCs: no XP, no level.
-      await updateGroomSynergy(assignment.groom.id, horseId, interactionCompletedAction, 1, tx);
+      // The existing horse lock serializes all daily writes to this pair. Use the
+      // durable groom/horse key so reassignment never transfers or resets bond.
+      const groomId = assignment.groom.id;
+      const pairKey = { groomIdHorseId: { groomId, horseId } };
+      const pair = await tx.groomHorseSynergy.findUnique({
+        where: pairKey,
+        select: { synergyScore: true },
+      });
+      const synergy = getTemperamentGroomSynergy(horse.temperament, assignment.groom.personality);
+      const pairGain = Math.round(dailyBondGain * (1 + synergy)) + groomBondPoints;
+      const synergyScore = Math.min(
+        bondScoreMax,
+        Math.max(0, (pair?.synergyScore ?? 0) + pairGain),
+      );
+      await tx.groomHorseSynergy.upsert({
+        where: pairKey,
+        create: { groomId, horseId, synergyScore, sessionsTogether: 1, lastAssignedAt: now },
+        update: { synergyScore, sessionsTogether: { increment: 1 }, lastAssignedAt: now },
+      });
     }),
   );
   return getCareStatus(horseId, now);

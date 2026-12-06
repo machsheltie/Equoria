@@ -10,7 +10,6 @@
  */
 
 export { processWeeklyCareerProgression } from './services/groomCareerProgressionService.mjs';
-export { updateGroomSynergy } from './services/groomProgressionService.mjs';
 export { processWeeklySalaries } from './services/groomSalaryService.mjs';
 export { settleEndedGroomPayWeek } from './services/groomPlayerPayService.mjs';
 // Equoria-brh8c: the owner's payroll re-run, reached by the staff routes through a port.

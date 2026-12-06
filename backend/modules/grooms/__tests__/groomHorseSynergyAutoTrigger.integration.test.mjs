@@ -4,14 +4,9 @@
  * (POST /api/grooms/care/:horseId/groom), the only grooming door since
  * POST /api/grooms/interact was retired (Equoria-l7xag).
  *
- * Pre-fix behavior: synergy row stays absent (or unchanged) after generic
- * brushing/grooming sessions. Only updateGroomSynergy callers tied to
- * milestoneCompleted / traitShaped / rareTraitInfluenced events touch it.
- *
- * Post-fix behavior: each interaction increments sessionsTogether by 1; the
- * synergyScore gains +1 every 4th session crossed (small relative to
- * milestones, but cumulative).
- *
+ * Equoria-car5d.3: each daily interaction advances the pair score and session
+ * count together under the horse lock.
+
  * Real DB, real auth, real CSRF.
  */
 
@@ -89,6 +84,7 @@ describe('Equoria-5v6g: groom horse auto-updates GroomHorseSynergy', () => {
         dateOfBirth: dob,
         age: 21,
         bondScore: 50,
+        temperament: 'Spirited',
         userId: user.id,
       }),
     });
@@ -105,6 +101,7 @@ describe('Equoria-5v6g: groom horse auto-updates GroomHorseSynergy', () => {
         isActive: true,
       },
     });
+    await prisma.groomGrowthProfile.create({ data: { groomId: groom.id, items: [] } });
     await prisma.groomAssignment.create({
       data: { foalId: foal.id, groomId: groom.id, userId: user.id, isActive: true },
     });
@@ -144,11 +141,10 @@ describe('Equoria-5v6g: groom horse auto-updates GroomHorseSynergy', () => {
     });
     expect(post).not.toBeNull();
     expect(post.sessionsTogether).toBe(1);
-    // First session — no synergyScore increment yet (only on every 4th session).
-    expect(post.synergyScore).toBe(0);
+    expect(post.synergyScore).toBe(5);
   }, 30000);
 
-  it('increments sessionsTogether on each subsequent interaction and grants +1 synergyScore on the 4th session', async () => {
+  it('adds the daily pair gain once when session count crosses four', async () => {
     // Create a fresh foal so the daily-limit + mutual-exclusivity rules from the
     // first test don't block additional interactions today.
     const dob = new Date();
@@ -161,6 +157,7 @@ describe('Equoria-5v6g: groom horse auto-updates GroomHorseSynergy', () => {
         dateOfBirth: dob,
         age: 21,
         bondScore: 50,
+        temperament: 'Spirited',
         userId: user.id,
       }),
     });
@@ -183,8 +180,7 @@ describe('Equoria-5v6g: groom horse auto-updates GroomHorseSynergy', () => {
       data: { foalId: freshFoal.id, groomId: groom.id, userId: user.id, isActive: true },
     });
 
-    // Seed a synergy row at sessionsTogether=3 directly. The next interaction
-    // should bump it to 4 and trigger the modulo-4 +1 synergyScore reward.
+    // Session count advances for this pair independent of its prior score.
     await prisma.groomHorseSynergy.create({
       data: {
         groomId: groom.id,
@@ -210,6 +206,6 @@ describe('Equoria-5v6g: groom horse auto-updates GroomHorseSynergy', () => {
       where: { groomId: groom.id, horseId: freshFoal.id },
     });
     expect(updated.sessionsTogether).toBe(4);
-    expect(updated.synergyScore).toBe(1);
+    expect(updated.synergyScore).toBe(5);
   }, 30000);
 });

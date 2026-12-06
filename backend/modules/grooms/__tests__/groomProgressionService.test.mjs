@@ -13,7 +13,7 @@
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
-import { updateGroomSynergy, logGroomAssignment, getGroomProfile } from '../services/groomProgressionService.mjs';
+import { logGroomAssignment, getGroomProfile } from '../services/groomProgressionService.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 // Equoria-odjt: spread a CI-proven valid colorGenotype+phenotype so fixture
 // horses can never leak as NULL-phenotype rows.
@@ -72,22 +72,6 @@ afterAll(() => {
   return topCleanup.run();
 }, 30000);
 
-// ── updateGroomSynergy ────────────────────────────────────────────────────────
-
-describe('updateGroomSynergy', () => {
-  it('returns error object for non-existent groom', async () => {
-    const result = await updateGroomSynergy(999999999, horse.id, 'assignment', 1);
-    expect(result).toBeDefined();
-    expect(result.success).toBe(false);
-  });
-
-  it('returns synergy result for valid groom+horse', async () => {
-    const result = await updateGroomSynergy(groom.id, horse.id, 'assignment', 1);
-    expect(result).toBeDefined();
-    expect(typeof result).toBe('object');
-  });
-});
-
 // ── logGroomAssignment ────────────────────────────────────────────────────────
 
 describe('logGroomAssignment', () => {
@@ -110,85 +94,6 @@ describe('getGroomProfile', () => {
     const result = await getGroomProfile(groom.id);
     expect(result).toBeDefined();
     expect(typeof result).toBe('object');
-  });
-});
-
-// ── updateGroomSynergy — branch coverage (Equoria-jkht) ──────────────────────
-
-describe('updateGroomSynergy — branch coverage (Equoria-jkht)', () => {
-  let sgUser;
-  let sgGroom;
-  let sgHorse;
-  const cleanup = createCleanupTracker();
-
-  beforeAll(async () => {
-    const ts = Date.now();
-    const rand = () => Math.random().toString(36).slice(2, 8);
-
-    sgUser = await prisma.user.create({
-      data: {
-        emailVerified: true,
-        email: `gp-sg-${ts}-${rand()}@test.com`,
-        username: `gpsg${ts}${rand()}`,
-        password: 'irrelevant-hash',
-        firstName: 'GP',
-        lastName: 'SG',
-        money: 1000,
-      },
-    });
-
-    sgGroom = await prisma.groom.create({
-      data: {
-        name: `TestFixture-GP-SG-Groom-${ts}`,
-        speciality: 'foalCare',
-        personality: 'gentle',
-        userId: sgUser.id,
-      },
-    });
-
-    sgHorse = await prisma.horse.create({
-      data: await testHorseData(prisma, {
-        ...fixtureColor(),
-        name: `TestFixture-GP-SG-Horse-${ts}`,
-        sex: 'Filly',
-        dateOfBirth: new Date(),
-        age: 0,
-        userId: sgUser.id,
-      }),
-    });
-  }, 30000);
-
-  // FK order: groomHorseSynergy children → horse + groom (both Restrict on user) → user.
-  afterAll(() => {
-    cleanup.add(() => prisma.groomHorseSynergy.deleteMany({ where: { groomId: sgGroom.id } }), 'sgSynergy');
-    cleanup.add(() => prisma.horse.delete({ where: { id: sgHorse.id } }), 'sgHorse');
-    cleanup.add(() => prisma.groom.delete({ where: { id: sgGroom.id } }), 'sgGroom');
-    cleanup.add(() => prisma.user.delete({ where: { id: sgUser.id } }), 'sgUser');
-    return cleanup.run();
-  }, 30000);
-
-  it('creates new synergy record with unknown action → synergyGained=0 (new-record + ||0 branches)', async () => {
-    const result = await updateGroomSynergy(sgGroom.id, sgHorse.id, 'petHorse');
-    expect(result.success).toBe(true);
-    expect(result.synergyGained).toBe(0);
-    expect(result.newSynergyScore).toBe(0);
-    expect(result.sessionsTogether).toBe(1);
-  });
-
-  it('updates existing synergy record on second call (existing-record branch)', async () => {
-    const result = await updateGroomSynergy(sgGroom.id, sgHorse.id, 'milestoneCompleted');
-    expect(result.success).toBe(true);
-    expect(result.synergyGained).toBe(1);
-    expect(result.newSynergyScore).toBe(1);
-    expect(result.sessionsTogether).toBe(2);
-  });
-
-  it('reassignedEarly clamps synergy to 0 via Math.max (negative-gain branch)', async () => {
-    // Current score=1, synergyGain=-5 → Math.max(0, 1-5) = 0
-    const result = await updateGroomSynergy(sgGroom.id, sgHorse.id, 'reassignedEarly');
-    expect(result.success).toBe(true);
-    expect(result.synergyGained).toBe(-5);
-    expect(result.newSynergyScore).toBe(0);
   });
 });
 

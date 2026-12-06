@@ -186,7 +186,7 @@ describe('admin routes are found from the mounted app (Equoria-n256i)', () => {
     }
     // Equoria-tt62f.2: /api/v1/optimization/* and /api/v1/memory/* APM mounts were retired.
     expect(keys.some(k => k.includes(' /api/v1/optimization/') || k.includes(' /api/v1/memory/'))).toBe(false);
-    expect(keys.some(k => k.includes(' /api/v1/compatibility/'))).toBe(true);
+    expect(keys.some(k => k.includes(' /api/v1/compatibility/'))).toBe(false);
     expect(routes.length).toBeGreaterThan(20);
   });
 

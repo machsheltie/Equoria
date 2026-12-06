@@ -63,7 +63,6 @@ import enhancedGroomRoutes from '../modules/grooms/routes/enhancedGroomRoutes.mj
 import groomAssignmentRoutes from '../modules/grooms/routes/groomAssignmentRoutes.mjs';
 import groomHandlerRoutes from '../modules/grooms/routes/groomHandlerRoutes.mjs';
 import groomSalaryRoutes from '../modules/grooms/routes/groomSalaryRoutes.mjs';
-import dynamicCompatibilityRoutes from '../modules/grooms/routes/dynamicCompatibilityRoutes.mjs';
 import leaderboardRoutes from '../modules/leaderboards/routes/leaderboardRoutes.mjs';
 // Equoria-q4uem.4 (WS4 S1): the former labs module was dissolved into traits,
 // horses and admin. Equoria-tt62f.2 retired unused apiOptimizationRoutes and
@@ -276,15 +275,6 @@ export function buildRouters() {
   // routes were retired (zero Steward, frontend, E2E, or CI callers). Steward
   // operational health continues to read memoryResourceManagementService and
   // apiResponseOptimizationService directly via staffServerHealthController.
-  // Equoria-oey96.37 (owner ruling 2026-07-07): clusters no screen uses are
-  // admin-gated. /compatibility has no frontend consumer; the routes and their
-  // tables stay (q143 parks the compatibility tables), only players lose access.
-  authRouter.use(
-    '/compatibility',
-    requireRole('admin'),
-    requireStaffCheckin('admin'),
-    dynamicCompatibilityRoutes,
-  );
 
   // ADMIN ROUTES (Admin role required)
   // Equoria-wbt8l: the News Desk; per-type rules live in the news module.

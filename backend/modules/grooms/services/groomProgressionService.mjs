@@ -1,7 +1,7 @@
 /**
  * Groom Progression Service
  *
- * Handles groom-horse synergy tracking, assignment history and profile data.
+ * Reads stored groom-horse synergy and handles assignment history and profile data.
  * Implements the groom progression and personality system as specified in
  * groomprogressionpersonality.md.
  *
@@ -18,100 +18,6 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-
-/**
- * Update synergy between groom and horse
- * @param {number} groomId - ID of the groom
- * @param {number} horseId - ID of the horse
- * @param {string} action - Action type (milestoneCompleted, traitShaped, rareTraitInfluenced, reassignedEarly)
- * @param {number} sessions - Number of sessions to add
- * @param {object} [client] - Prisma client or interactive-transaction client.
- *   Pass a `tx` to enlist this write in the caller's transaction (Equoria-po1fl);
- *   when a tx is passed, failures are RETHROWN instead of fail-softed.
- * @returns {Object} Result with synergy changes
- */
-/** The action a grooming session reports (camelCase name for new callers, Equoria-pjvp8). */
-export const interactionCompletedAction = 'interactionCompleted';
-
-export async function updateGroomSynergy(groomId, horseId, action, sessions = 1, client = prisma) {
-  try {
-    logger.info(
-      `[groomProgressionService.updateGroomSynergy] Updating synergy for groom ${groomId} and horse ${horseId}: ${action}`,
-    );
-
-    // Synergy gain amounts based on action
-    const synergyGains = {
-      milestoneCompleted: 1,
-      traitShaped: 2,
-      rareTraitInfluenced: 3,
-      reassignedEarly: -5,
-      // Equoria-5v6g: generic interactions track sessions every time, with a small
-      // synergyScore delta every 4th session (handled inline via sessionsTogether modulo).
-      interactionCompleted: 0,
-    };
-
-    let synergyGain = synergyGains[action] || 0;
-
-    // Find or create synergy record
-    let synergyRecord = await client.groomHorseSynergy.findFirst({
-      where: { groomId, horseId },
-    });
-
-    // Equoria-5v6g: for generic interactions, award +1 synergy every 4th session crossed.
-    // This keeps synergy growth small relative to milestone events (+1) but ensures
-    // sustained grooming still increases the score over time.
-    if (action === interactionCompletedAction) {
-      const oldSessions = synergyRecord?.sessionsTogether ?? 0;
-      const newSessions = oldSessions + sessions;
-      synergyGain = Math.floor(newSessions / 4) - Math.floor(oldSessions / 4);
-    }
-
-    if (!synergyRecord) {
-      synergyRecord = await client.groomHorseSynergy.create({
-        data: {
-          groomId,
-          horseId,
-          synergyScore: Math.max(0, synergyGain), // Minimum 0
-          sessionsTogether: sessions,
-          lastAssignedAt: new Date(),
-        },
-      });
-    } else {
-      const newSynergyScore = Math.max(0, synergyRecord.synergyScore + synergyGain);
-      synergyRecord = await client.groomHorseSynergy.update({
-        where: { id: synergyRecord.id },
-        data: {
-          synergyScore: newSynergyScore,
-          sessionsTogether: synergyRecord.sessionsTogether + sessions,
-          lastAssignedAt: new Date(),
-        },
-      });
-    }
-
-    logger.info(
-      `[groomProgressionService.updateGroomSynergy] Synergy updated: ${synergyRecord.synergyScore} (${synergyGain >= 0 ? '+' : ''}${synergyGain})`,
-    );
-
-    return {
-      success: true,
-      synergyGained: synergyGain,
-      newSynergyScore: synergyRecord.synergyScore,
-      sessionsTogether: synergyRecord.sessionsTogether,
-    };
-  } catch (error) {
-    logger.error('[groomProgressionService.updateGroomSynergy] Error updating synergy:', error);
-    // Equoria-po1fl: inside a caller's transaction the failed statement has
-    // already aborted that transaction, so a swallowed error would be a
-    // half-written player state. Propagate; standalone callers stay fail-soft.
-    if (client !== prisma) {
-      throw error;
-    }
-    return {
-      success: false,
-      error: error.message,
-    };
-  }
-}
 
 /**
  * Log groom assignment start/end with performance data

@@ -59,7 +59,7 @@ describe("a groom's hidden items at grooming", () => {
   afterAll(() => cleanup.run(), 60000);
 
   /** Groom a fresh adult horse (bond 40) with a groom holding `items`; returns the bond gained. */
-  async function bondGainedWith(items) {
+  async function createPair(items, { temperament = horseTemperament, personality = 'gentle' } = {}) {
     const horse = await createTestHorse(
       prisma,
       {
@@ -68,7 +68,7 @@ describe("a groom's hidden items at grooming", () => {
         dateOfBirth: birthDateForAge(5),
         userId: user.id,
         breedId,
-        temperament: horseTemperament,
+        temperament,
         healthStatus: 'Excellent',
         bondScore: 40,
       },
@@ -78,7 +78,7 @@ describe("a groom's hidden items at grooming", () => {
       data: {
         name: `${fixturePrefix}-groom-${tag()}`,
         speciality: 'general',
-        personality: 'gentle',
+        personality,
         skillLevel: 'expert',
         sessionRate: 40,
         startAge: 20,
@@ -92,12 +92,70 @@ describe("a groom's hidden items at grooming", () => {
     await prisma.groomAssignment.create({
       data: { groomId: groom.id, foalId: horse.id, userId: user.id, isActive: true },
     });
+    return { horse, groom };
+  }
+
+  async function bondGainedWith(items) {
+    const { horse, groom } = await createPair(items);
     await groomHorse({ horseId: horse.id });
     const after = await prisma.horse.findUnique({ where: { id: horse.id }, select: { bondScore: true } });
     const interaction = await prisma.groomInteraction.findFirst({ where: { groomId: groom.id } });
     expect(interaction.bondingChange).toBe(after.bondScore - 40);
     return after.bondScore - 40;
   }
+
+  it.each([
+    ['neutral', 'Spirited', 'gentle', [], 5, 5],
+    ['positive', 'Nervous', 'patient', [item('temperament', 'Nervous')], 7, 6],
+    ['negative', 'Nervous', 'strict', [item('temperament', 'Nervous', 'negative')], 3, 4],
+  ])(
+    'records %s pair synergy without changing horse-wide bond',
+    async (_, temperament, personality, items, pairBond, horseBond) => {
+      const { horse, groom } = await createPair(items, { temperament, personality });
+      const status = await groomHorse({ horseId: horse.id });
+      expect(status.bond).toBe(40 + horseBond);
+      const pair = await prisma.groomHorseSynergy.findUnique({
+        where: { groomIdHorseId: { groomId: groom.id, horseId: horse.id } },
+      });
+      expect(pair).toMatchObject({ synergyScore: pairBond, sessionsTogether: 1 });
+    },
+  );
+
+  it('caps and preserves pair bond across reassignment and concurrent submissions', async () => {
+    const { horse, groom } = await createPair([item('breed', breedId)], { temperament: 'Spirited' });
+    const { groom: replacement } = await createPair([], { temperament: 'Spirited' });
+    const where = { groomIdHorseId: { groomId: groom.id, horseId: horse.id } };
+    await prisma.groomHorseSynergy.create({ data: { groomId: groom.id, horseId: horse.id, synergyScore: 96 } });
+
+    const day1 = new Date('2026-12-06T18:00:00Z');
+    const outcomes = await Promise.allSettled([
+      groomHorse({ horseId: horse.id, now: day1 }),
+      groomHorse({ horseId: horse.id, now: day1 }),
+    ]);
+    expect(outcomes.filter(outcome => outcome.status === 'fulfilled')).toHaveLength(1);
+    expect(outcomes.find(outcome => outcome.status === 'rejected')?.reason.code).toBe('alreadyGroomedToday');
+    expect(await prisma.groomHorseSynergy.findUnique({ where })).toMatchObject({
+      synergyScore: 100,
+      sessionsTogether: 1,
+    });
+
+    await prisma.groomAssignment.updateMany({ where: { foalId: horse.id, isActive: true }, data: { isActive: false } });
+    await prisma.groomAssignment.create({ data: { groomId: replacement.id, foalId: horse.id, userId: user.id } });
+    await groomHorse({ horseId: horse.id, now: new Date('2026-12-07T18:00:00Z') });
+    expect(
+      await prisma.groomHorseSynergy.findUnique({
+        where: { groomIdHorseId: { groomId: replacement.id, horseId: horse.id } },
+      }),
+    ).toMatchObject({ synergyScore: 5, sessionsTogether: 1 });
+
+    await prisma.groomAssignment.updateMany({ where: { foalId: horse.id, isActive: true }, data: { isActive: false } });
+    await prisma.groomAssignment.create({ data: { groomId: groom.id, foalId: horse.id, userId: user.id } });
+    await groomHorse({ horseId: horse.id, now: new Date('2026-12-08T18:00:00Z') });
+    expect(await prisma.groomHorseSynergy.findUnique({ where })).toMatchObject({
+      synergyScore: 100,
+      sessionsTogether: 2,
+    });
+  });
 
   it('with nothing matching, a grooming adds the plain 5', async () => {
     expect(await bondGainedWith([])).toBe(5);

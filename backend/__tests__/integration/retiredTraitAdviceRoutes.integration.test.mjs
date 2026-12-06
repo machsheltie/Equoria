@@ -315,25 +315,16 @@ describe('retired trait and advice routes (Equoria-a7f1p)', () => {
     expect(res.body.success).toBe(true);
   });
 
-  const keptCompatibility = [
-    ['GET /compatibility/config', () => '/api/v1/compatibility/config'],
-    [
-      'GET /compatibility/factors/:groomId/:horseId',
-      () => `/api/v1/compatibility/factors/${adminGroom.id}/${adminHorse.id}`,
-    ],
-  ];
-
-  it.each(keptCompatibility)('%s still answers 200 for an admin', async (_label, path) => {
-    const res = await send('get', path(), admin.token);
-
-    expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-  });
-
-  it('GET /compatibility/config refuses a player with 403 (admin-only, Equoria-oey96.37)', async () => {
-    const res = await send('get', '/api/v1/compatibility/config', owner.token);
-
-    expect(res.status).toBe(403);
+  // Equoria-car5d.3: the former admin-only compatibility reads are retired.
+  it.each([
+    ['config', () => '/api/v1/compatibility/config'],
+    ['factors', () => `/api/v1/compatibility/factors/${adminGroom.id}/${adminHorse.id}`],
+  ])('returns the same missing-route response for retired compatibility %s', async (_label, path) => {
+    for (const token of [admin.token, owner.token]) {
+      const res = await send('get', path(), token);
+      expect(res.status).toBe(404);
+      expect(res.body).toMatchObject({ success: false, message: 'Route not found' });
+    }
   });
 
   // Old contract: POST /flags/batch-evaluate stayed (admin-only; a player got

@@ -1912,22 +1912,6 @@ paths:
         '200': { description: 'Foaling process triggered' }
         '403': { description: 'Forbidden' }
 
-  # ── Admin compatibility (admin-gated; /optimization & /memory retired in Equoria-tt62f.2) ──
-  /compatibility:
-    post:
-      tags: [Admin]
-      summary: '[EXPERIMENTAL] Calculate dynamic compatibility between horses'
-      description: 'Non-SLO endpoint. Response shape subject to change without notice.'
-      security: [{ bearerAuth: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-      responses:
-        '200': { description: 'Compatibility score' }
-
 components:
   securitySchemes:
     bearerAuth:
