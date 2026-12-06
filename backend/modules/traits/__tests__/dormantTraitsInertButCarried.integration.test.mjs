@@ -24,7 +24,7 @@ import { createFoalFromPregnancy } from '../../horses/index.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { calendarDateDayIndex, gameCalendarDate, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
-import { calculateTraitCompetitionImpact } from '../../../utils/traitCompetitionImpact.mjs';
+import { dormantTraitKeys, visibleTraitKeys } from '../../../utils/publicTraitView.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { traitRevealSettings } from '../config/traitRevealSettings.mjs';
 import { evaluateHorseTraitReveal } from '../services/traitRevealEngine.mjs';
@@ -120,25 +120,6 @@ afterAll(async () => {
   await cleanup.run();
 }, 60_000);
 
-describe('dormant traits have no effect (Equoria-nrto5)', () => {
-  it('a dormant trait changes no competition score; the same trait active does', () => {
-    const dormant = calculateTraitCompetitionImpact(
-      { id: 1, epigeneticModifiers: { positive: [], negative: [], hidden: [], dormant: ['resilient'] } },
-      'Dressage',
-      100,
-    );
-    expect(dormant.totalScoreModifier).toBe(0);
-    expect(dormant.appliedTraits).toEqual([]);
-
-    const active = calculateTraitCompetitionImpact(
-      { id: 1, epigeneticModifiers: { positive: ['resilient'], negative: [], hidden: [], dormant: [] } },
-      'Dressage',
-      100,
-    );
-    expect(active.totalScoreModifier).not.toBe(0);
-  });
-});
-
 describe('dormant traits are still carried (Equoria-nrto5)', () => {
   it("a foal can inherit its dam's dormant trait, and is born with it revealed and dormant (q355)", async () => {
     const { dam } = await makeParents(
@@ -152,10 +133,8 @@ describe('dormant traits are still carried (Equoria-nrto5)', () => {
     expect(born.epigeneticModifiers.dormant).toEqual(['resilient']);
     expect(born.epigeneticModifiers.hidden).not.toContain('resilient');
     expect(born.epigeneticModifiers.positive).not.toContain('resilient');
-    // It does nothing (resilient is the one trait with a competition modifier).
-    const impact = calculateTraitCompetitionImpact(born, 'Dressage', 100);
-    expect(impact.totalScoreModifier).toBe(0);
-    expect(impact.appliedTraits).toEqual([]);
+    expect(dormantTraitKeys(born.epigeneticModifiers)).toEqual(['resilient']);
+    expect(visibleTraitKeys(born.epigeneticModifiers)).not.toContain('resilient');
 
     // Grooming can still switch it on inside the reveal window: 13 groomed days open the
     // rare (12-day) gate. The foal is days old, far under 3.
@@ -171,7 +150,8 @@ describe('dormant traits are still carried (Equoria-nrto5)', () => {
     const switchedOn = await prisma.horse.findUnique({ where: { id: born.id } });
     expect(switchedOn.epigeneticModifiers.positive).toEqual(['resilient']);
     expect(switchedOn.epigeneticModifiers.dormant).toEqual([]);
-    expect(calculateTraitCompetitionImpact(switchedOn, 'Dressage', 100).totalScoreModifier).not.toBe(0);
+    expect(dormantTraitKeys(switchedOn.epigeneticModifiers)).toEqual([]);
+    expect(visibleTraitKeys(switchedOn.epigeneticModifiers)).toContain('resilient');
   }, 60_000);
 
   it("a sire's dormant trait he passes on is born revealed and dormant (q355)", async () => {

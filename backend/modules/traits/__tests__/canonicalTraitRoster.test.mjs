@@ -1,28 +1,23 @@
 /**
  * Sentinel: canonical horse-trait roster invariants (Equoria-9o3n7.3, §B + §E).
  *
- * Asserts the reconciled single-source-of-truth roster holds across the
- * remaining real trait catalogs (Equoria-sjyvs.1 retired unused traitEffects.mjs):
- *   - backend/utils/epigeneticTraits.mjs        (TRAIT_DEFINITIONS — inheritance roster)
- *   - backend/utils/traitCompetitionImpact.mjs  (competition-impact effects)
+ * Asserts the canonical trait definitions and the live nightly reveal settings
+ * use the same owner-approved roster.
  *
  * Invariants (each is sentinel-positive: it FAILS if a regression reintroduces
  * the bad state):
  *   (a) §E — the four dropped names (weatherImmunity/nightVision/fireResistance/
  *       waterPhobia, any casing) appear in NONE of the catalogs.
  *   (b) Owner ruling 2026-10-27 (q117, Equoria-2d55z): TRAIT_DEFINITIONS is
- *       exactly the twenty-trait roster, and the effect catalog carries no trait
- *       off it. Old contract: legendaryBloodline present in all catalogs
+ *       exactly the twenty-trait roster, and the nightly reveal settings carry
+ *       no trait off it. Old contract: legendaryBloodline present in all catalogs
  *       (§E); the owner removed it from the roster, so it must now be absent.
  *   (c) §B — no groom-personality name leaks into the horse trait catalog.
- *   (d) §C/§B — no snake_case key survives in TRAIT_DEFINITIONS. The
- *       discipline_affinity_* effect keys were exempt until §F (9o3n7.5) made
- *       them disciplineAffinity<Discipline>; the guard is now "zero snake keys"
- *       (Equoria-pjvp8.9).
+ *   (d) §C/§B — no snake_case key survives in TRAIT_DEFINITIONS.
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { getAllTraitCompetitionEffects } from '../../../utils/traitCompetitionImpact.mjs';
+import { traitRevealSettings } from '../config/traitRevealSettings.mjs';
 import { getTraitsByType, traitRosterIds } from '../../../utils/epigeneticTraits.mjs';
 
 const DROPPED = ['weatherimmunity', 'nightvision', 'fireresistance', 'waterphobia'];
@@ -48,9 +43,10 @@ const groomGhosts = [
   'delicate',
 ];
 
-const impactKeys = Object.keys(getAllTraitCompetitionEffects());
 const definitionKeys = getTraitsByType('all');
-const allKeys = [...impactKeys, ...definitionKeys];
+const revealPolarityKeys = Object.keys(traitRevealSettings.traitPolarity);
+const revealRarityKeys = Object.keys(traitRevealSettings.traitRarity);
+const allKeys = [...definitionKeys, ...revealPolarityKeys, ...revealRarityKeys];
 
 describe('canonical trait roster — §E dropped names', () => {
   it('none of the four dropped traits appear in any catalog', () => {
@@ -86,9 +82,9 @@ describe('canonical trait roster — the owner roster of 2026-10-27 (q117)', () 
     expect(definitionKeys).toEqual(ROSTER);
     expect([...traitRosterIds]).toEqual(ROSTER);
   });
-  it('the effect catalog carries no trait off the roster (discipline affinities aside)', () => {
-    const offRoster = impactKeys.filter(k => !ROSTER.includes(k) && !k.startsWith('disciplineAffinity'));
-    expect(offRoster).toEqual([]);
+  it('nightly reveal rarity and polarity cover exactly the owner roster', () => {
+    expect(revealPolarityKeys).toEqual(ROSTER);
+    expect(revealRarityKeys).toEqual(ROSTER);
   });
   it('legendaryBloodline, in either casing, is in no catalog', () => {
     expect(allKeys).not.toContain('legendaryBloodline');

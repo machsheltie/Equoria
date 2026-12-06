@@ -1,16 +1,4 @@
-/**
- * Comprehensive Tests for Groom Personality Trait Bonus System
- *
- * Tests the complete groom personality-temperament compatibility system using
- * REAL database operations and REAL business logic. NO MOCKING approach as
- * required by user specifications.
- *
- * This test suite validates:
- * - Personality-temperament compatibility matrix
- * - Trait development bonus calculations
- * - API endpoints functionality
- * - Database schema integration
- */
+/** Real HTTP coverage for the live groom profile and horse personality-impact reads. */
 
 import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
@@ -19,7 +7,6 @@ import jwt from 'jsonwebtoken';
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { foalTemperamentTypes } from '../../../utils/groomPersonalityTraitBonus.mjs';
-import { applyPersonalityEffectsToMilestone } from '../../../utils/personalityModifierEngine.mjs';
 
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 // Equoria-odjt: spread a CI-proven valid colorGenotype+phenotype so fixture
@@ -127,38 +114,6 @@ describe('Groom Personality Trait Bonus System - REAL SYSTEM TESTS', () => {
     if (testBreed) {
       await prisma.breed.deleteMany({ where: { id: testBreed.id } });
     }
-  });
-
-  describe('Personality Modifier Engine', () => {
-    it('keeps base milestone and bonding values for canonical groom personalities', () => {
-      const effects = applyPersonalityEffectsToMilestone({
-        groomPersonality: 'gentle',
-        foalTemperament: foalTemperamentTypes.SPIRITED,
-        bondScore: 70,
-        baseMilestoneScore: 1,
-        baseBondingRate: 5,
-      });
-
-      expect(effects.personalityEffectApplied).toBe(true);
-      expect(effects.personalityMatchScore).toBe(0);
-      expect(effects.modifiedMilestoneScore).toBe(1);
-      expect(effects.modifiedBondingRate).toBe(5);
-    });
-
-    it('should handle missing personality or temperament gracefully', () => {
-      const effects = applyPersonalityEffectsToMilestone({
-        groomPersonality: null,
-        foalTemperament: foalTemperamentTypes.SPIRITED,
-        bondScore: 70,
-        baseMilestoneScore: 1,
-        baseBondingRate: 5,
-      });
-
-      expect(effects.personalityEffectApplied).toBe(false);
-      expect(effects.personalityMatchScore).toBe(0);
-      expect(effects.modifiedMilestoneScore).toBe(1); // Unchanged
-      expect(effects.modifiedBondingRate).toBe(5); // Unchanged
-    });
   });
 
   describe('API Endpoints - REAL HTTP TESTS', () => {

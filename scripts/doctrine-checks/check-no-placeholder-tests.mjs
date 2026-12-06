@@ -22,8 +22,7 @@
  * work/assertions around them, owned by other doctrine concerns):
  *   - did-not-throw coverage tests that do real work first
  *   - conditional-fallback assertions inside if/else branches whose sibling
- *     branch asserts for real (e.g. marketplaces.test.mjs,
- *     traitCompetitionImpact.test.mjs) — the graceful-skip concern is
+ *     branch asserts for real (e.g. marketplaces.test.mjs) — the graceful-skip concern is
  *     check-no-graceful-skip.mjs territory.
  *
  * SCOPED EXEMPTION — a line comment containing
