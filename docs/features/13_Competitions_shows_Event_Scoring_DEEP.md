@@ -1,6 +1,13 @@
 EQUORIA DESIGN BIBLE  •  VOLUME 13 OF 23
 13. Competitions, Shows & Event Scoring
 Recovered design intent • consolidated 6 October 2026
+
+> **Current ridden-show scoring (later owner rulings).** The October reconstruction below remains useful for historical context; it does not override the later scoring decisions.
+>
+> - Luck is a single positive roll of **+1% to +10%** in whole percentages; it never subtracts points. Active **Heart** sets a **+5% minimum**, not an extra five points or a reroll.
+> - There is **no generic +5 matching-trait bonus**. Active **Fragile** applies a separate **−1%** modifier in qualifying disciplines; other traits do not currently alter ridden-show scores.
+> - See [`scoreShowEntries`, `rollLuckPercent` and `effectiveLuckPercent`](../../backend/modules/competition/services/competitionScoring.mjs) and the [golden ridden-show settlement test](../../backend/modules/competition/__tests__/goldenRiddenShowScore.integration.test.mjs) for the later rulings and regression coverage. These rules are for standard ridden shows, not conformation or parades.
+
 Purpose of this volume
 Reconstructs Equoria’s competition engine in detail: eligibility and search, show hosting, exact 24-discipline stat-weight map, score components, riders/health/luck, prizes/stat gains/player XP, three active slots, result history, conformation/parade systems and special Cups/events.
 
@@ -9,7 +16,7 @@ LOCKED	Standard age 3–20, rider required, max three simultaneous show slots, n
 
 LOCKED	Shows run 7 days after creation; search includes discipline/level/fee/prize/run date and 20/page.
 
-LOCKED	24-discipline 50/30/20 stat map; rider ±; luck ±1–10; prizes 50/30/20; Horse Points 1/3/5/10 by result; seasonal game events double Horse Points.
+LOCKED	24-discipline 50/30/20 stat map; rider ±; prizes 50/30/20; Horse Points 1/3/5/10 by result; seasonal game events double Horse Points. For ridden-show luck, see the later ruling above.
 
 LOCKED	Conformation 70/20/10 and Parade 50/30/20 baselines.
 
@@ -69,15 +76,15 @@ Racing	Speed	Stamina	Focus
 Harness Racing	Speed	Precision	Stamina
 Pleasure Driving	Obedience	Balance	Focus
 
-Competition score components
+Competition score components (October reconstruction; not the live formula)
 Component	Recovered rule
 Horse stats	Weighted 50/30/20 from the discipline map.
-Matching trait	+5 when the horse’s relevant trait matches the discipline requirement/advantage.
+Matching trait	SUPERSEDED for ridden shows: the October reference listed a generic +5 match bonus. See the later Heart and Fragile rules above.
 Discipline training	Training/development contribution described on a 0–100 scale; exact conversion from weekly +5 needs normalization.
 Tack/equipment	Appropriate tack/gear bonus was part of the score model; final item values open.
 Rider compatibility	Good pairing +0–10%; incompatible pairing penalty 0–8%.
 Health	Older table: Excellent +5%, Very Good +3%, Good 0, Fair −3%, Bad −5%.
-Random/luck	Bounded ±1–10% modifier.
+Random/luck	SUPERSEDED for ridden shows: the October reference listed ±1–10%. See the positive-only roll above.
 Temperament / conformation / gaits	Minor compatibility bonuses/penalties were proposed in later overview docs; do not double-count without a final formula.
 
 Health scoring conflict
@@ -145,7 +152,7 @@ Open decisions still requiring an explicit lock
 •	Normalize health-state vocabulary/modifiers.
 •	Define exact training-value scale and conversion into competition score.
 •	Define tack/item bonus ranges and prevent stacking exploits.
-•	Confirm whether matching-trait +5 is flat score points or percent.
+•	SUPERSEDED for ridden shows: no flat or percent generic matching-trait +5 decision remains open.
 •	Final show-level system if horse levels are retained.
 •	Fairness review of 10 vs 100 user-hosted shows/week.
 •	Conformation classes/ages and whether later groom/bond weighting replaces or supplements 70/20/10.
