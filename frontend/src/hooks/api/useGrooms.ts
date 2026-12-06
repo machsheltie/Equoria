@@ -145,12 +145,7 @@ export function useAssignGroom() {
 }
 
 // Equoria-w1vq — temperament x personality synergy preview
-export interface SynergyPreview {
-  synergyModifier: number;
-  temperament: string | null;
-  personality: string | null;
-  message: string;
-}
+export type SynergyPreview = Awaited<ReturnType<typeof groomsApi.getSynergy>>;
 
 export function useGroomHorseSynergy(groomId: number | null, horseId: number | null) {
   return useQuery<SynergyPreview, ApiError>({

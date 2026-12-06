@@ -19,6 +19,7 @@
  *   POST   /api/v1/grooms/:groomId/release                    → { groomId } (q285)
  */
 
+import type { GroomPersonality } from '../../types/groomPersonality.js';
 import { apiClient } from '../http/apiClient.js';
 
 import type {
@@ -99,7 +100,7 @@ export const groomsApi = {
     apiClient.get<{
       synergyModifier: number;
       temperament: string | null;
-      personality: string | null;
+      personality: GroomPersonality | null;
       message: string;
     }>(`/api/v1/grooms/${groomId}/horses/${horseId}/synergy`),
   // Equoria-cbkw — backend returns { success, groom: profile }; no .data key

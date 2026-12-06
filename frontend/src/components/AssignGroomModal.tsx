@@ -29,6 +29,7 @@
 import React, { useState, useEffect } from 'react';
 import { User, AlertCircle, Sparkles } from 'lucide-react';
 import { useAssignGroom, useGroomHorseSynergy } from '../hooks/api/useGrooms';
+import type { Groom } from '@/lib/api-client';
 import { actionMessageFor, assignStaffRefusalCodes } from '@/lib/http/actionMessage';
 import { Button } from '@/components/ui/button';
 import { Surface } from '@/components/ui/Surface';
@@ -44,25 +45,6 @@ import { Checkbox } from '@/components/ui/form';
 import { groomSpecialtyTitle } from '@/lib/staffLabels';
 import StaffLevelStars from '@/components/common/StaffLevelStars';
 import { staffLevelPhrase } from '@/lib/staffLevels';
-
-// Type definitions
-interface Groom {
-  id: number;
-  name: string;
-  skillLevel: string;
-  /** Equoria-nawn5: the groom's star level. */
-  starLevel?: string;
-  specialty: string;
-  personality: string;
-  experience: number;
-  /** Equoria-fby1t — the groom's age in game-years; null when not yet known. */
-  ageYears?: number | null;
-  sessionRate: number;
-  isActive: boolean;
-  availableSlots: number;
-  currentAssignments: number;
-  maxAssignments: number;
-}
 
 interface AssignGroomModalProps {
   isOpen: boolean;

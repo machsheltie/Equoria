@@ -22,8 +22,9 @@
 
 import React from 'react';
 import { render, screen, within } from '@testing-library/react';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, expectTypeOf } from 'vitest';
 import GroomLegacyPanel from '../groom/GroomLegacyPanel';
+import type { GroomPersonality } from '../../types/groomPersonality';
 import * as groomLegacyModule from '../../types/groomLegacy';
 import {
   checkLegacyEligibility,
@@ -43,13 +44,18 @@ import {
 // the old level 1 (staffCareerStarLevel) for every groom, so no groom is eligible for now.
 // Old contract: a retired level-7+ groom was eligible; "Level N" showed in the lineage.
 describe('groomLegacy helpers', () => {
+  it('uses canonical personalities for the groom and mentor', () => {
+    expectTypeOf<GroomLegacyData['groomPersonality']>().toEqualTypeOf<GroomPersonality>();
+    expectTypeOf<MentorInfo['mentorPersonality']>().toEqualTypeOf<GroomPersonality>();
+  });
+
   describe('checkLegacyEligibility', () => {
     const retiredLevel7Groom: GroomLegacyData = {
       id: 1,
       name: 'Senior Groom',
       starLevel: 'expert',
       retired: true,
-      groomPersonality: 'calm',
+      groomPersonality: 'gentle',
       experience: 2000,
     };
 
@@ -129,7 +135,7 @@ describe('groomLegacy helpers', () => {
 
 // The perks exactly as the backend sends them (GET /api/v1/grooms/:id/legacy/eligibility
 // availablePerks, from LEGACY_PERKS in groomLegacyService.mjs).
-const backendCalmPerks: LegacyPerk[] = [
+const backendGentlePerks: LegacyPerk[] = [
   { id: 'gentleHands', name: 'Gentle Hands', description: 'Inherited gentle touch technique' },
   {
     id: 'empathicSync',
@@ -143,7 +149,7 @@ const backendCalmPerks: LegacyPerk[] = [
   },
 ];
 
-const backendMethodicalPerks: LegacyPerk[] = [
+const backendPatientPerks: LegacyPerk[] = [
   {
     id: 'dataDriven',
     name: 'Data Driven',
@@ -170,7 +176,7 @@ const activeGroom: GroomLegacyData = {
   name: 'Aria Thompson',
   starLevel: 'intermediate',
   retired: false,
-  groomPersonality: 'calm',
+  groomPersonality: 'gentle',
   experience: 1500,
 };
 
@@ -179,7 +185,7 @@ const retiredSeniorGroom: GroomLegacyData = {
   name: 'Marcus Reid',
   starLevel: 'expert',
   retired: true,
-  groomPersonality: 'methodical',
+  groomPersonality: 'patient',
   experience: 4000,
 };
 
@@ -187,7 +193,7 @@ const sampleMentorInfo: MentorInfo = {
   mentorId: 10,
   mentorName: 'Eleanor Walsh',
   mentorStarLevel: 'advanced',
-  mentorPersonality: 'calm',
+  mentorPersonality: 'gentle',
   inheritedPerk: {
     id: 'gentleHands',
     name: 'Gentle Hands',
@@ -347,7 +353,7 @@ describe('AC2: Legacy trees show lineage', () => {
 
 describe('AC3: Trait inheritance preview', () => {
   it('renders the transferable perks section', () => {
-    render(<GroomLegacyPanel groom={activeGroom} availablePerks={backendCalmPerks} />);
+    render(<GroomLegacyPanel groom={activeGroom} availablePerks={backendGentlePerks} />);
     expect(screen.getByTestId('trait-inheritance-preview')).toBeInTheDocument();
   });
 
@@ -357,20 +363,20 @@ describe('AC3: Trait inheritance preview', () => {
     expect(screen.queryByTestId('perk-card-gentleHands')).not.toBeInTheDocument();
   });
 
-  it('shows all 3 calm personality perks in preview', () => {
-    render(<GroomLegacyPanel groom={activeGroom} availablePerks={backendCalmPerks} />);
+  it('shows all 3 gentle personality perks in preview', () => {
+    render(<GroomLegacyPanel groom={activeGroom} availablePerks={backendGentlePerks} />);
     expect(screen.getByTestId('perk-card-gentleHands')).toBeInTheDocument();
     expect(screen.getByTestId('perk-card-empathicSync')).toBeInTheDocument();
     expect(screen.getByTestId('perk-card-patienceMastery')).toBeInTheDocument();
   });
 
   it('shows personality label in inheritance preview', () => {
-    render(<GroomLegacyPanel groom={activeGroom} availablePerks={backendCalmPerks} />);
-    expect(screen.getByTestId('perk-personality-label')).toHaveTextContent('calm personality');
+    render(<GroomLegacyPanel groom={activeGroom} availablePerks={backendGentlePerks} />);
+    expect(screen.getByTestId('perk-personality-label')).toHaveTextContent('gentle personality');
   });
 
-  it('shows exactly the methodical perks the game grants (Equoria-gghoi)', () => {
-    render(<GroomLegacyPanel groom={retiredSeniorGroom} availablePerks={backendMethodicalPerks} />);
+  it('shows exactly the patient perks the game grants (Equoria-gghoi)', () => {
+    render(<GroomLegacyPanel groom={retiredSeniorGroom} availablePerks={backendPatientPerks} />);
     expect(screen.getByTestId('perk-card-dataDriven')).toBeInTheDocument();
     expect(screen.getByTestId('perk-card-memoryBuilder')).toBeInTheDocument();
     expect(screen.getByTestId('perk-card-precisionTraining')).toBeInTheDocument();
@@ -383,7 +389,7 @@ describe('AC3: Trait inheritance preview', () => {
     render(
       <GroomLegacyPanel
         groom={retiredSeniorGroom}
-        availablePerks={backendMethodicalPerks}
+        availablePerks={backendPatientPerks}
         hasCreatedProtégé
       />
     );
@@ -391,7 +397,7 @@ describe('AC3: Trait inheritance preview', () => {
   });
 
   it('perks in preview are NOT marked as inherited', () => {
-    render(<GroomLegacyPanel groom={activeGroom} availablePerks={backendCalmPerks} />);
+    render(<GroomLegacyPanel groom={activeGroom} availablePerks={backendGentlePerks} />);
     // gentleHands perk in preview should not have inherited badge
     expect(screen.queryByTestId('perk-inherited-badge-gentleHands')).not.toBeInTheDocument();
   });

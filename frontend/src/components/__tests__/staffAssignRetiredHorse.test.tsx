@@ -15,6 +15,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from '../../test/utils';
+import type { Groom } from '@/lib/api-client';
 import { server } from '@/test/msw/server';
 import MyRidersDashboard from '../MyRidersDashboard';
 import MyTrainersDashboard from '../MyTrainersDashboard';
@@ -66,7 +67,7 @@ const trainer = {
   retired: false,
 };
 
-const groom = {
+const groom: Groom = {
   id: 1,
   name: 'Sarah Johnson',
   skillLevel: 'expert',

@@ -10,6 +10,7 @@ import { render, screen, within, fireEvent } from '@testing-library/react';
 import { BrowserRouter } from '../../test/utils';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom';
+import type { Groom } from '../../lib/api-client';
 import MyGroomsDashboard from '../MyGroomsDashboard';
 
 // Test wrapper with React Query and Router
@@ -31,7 +32,7 @@ const createTestWrapper = () => {
 };
 
 // Mock data structures (NO MOCKING - real data passed as props)
-const mockGroomsData = [
+const mockGroomsData: Groom[] = [
   {
     id: 1,
     name: 'Sarah Johnson',
@@ -42,12 +43,10 @@ const mockGroomsData = [
     experience: 8,
     ageYears: 34, // Equoria-fby1t — a groom's age is part of their identity
     sessionRate: 100,
-    bio: 'Experienced foal care specialist',
     isActive: true,
     availableSlots: 2,
     currentAssignments: 2,
     maxAssignments: 4,
-    userId: 1,
   },
   {
     id: 2,
@@ -59,12 +58,10 @@ const mockGroomsData = [
     experience: 5,
     ageYears: null, // predates the age model: unknown, not zero
     sessionRate: 75,
-    bio: 'General care expert',
     isActive: true,
     availableSlots: 3,
     currentAssignments: 0,
     maxAssignments: 3,
-    userId: 1,
   },
   {
     id: 3,
@@ -76,12 +73,10 @@ const mockGroomsData = [
     experience: 12,
     ageYears: 51,
     sessionRate: 150,
-    bio: 'Master training specialist',
     isActive: true,
     availableSlots: 4,
     currentAssignments: 1,
     maxAssignments: 5,
-    userId: 1,
   },
 ];
 

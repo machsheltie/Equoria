@@ -21,12 +21,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from '../../test/utils';
 import { http, HttpResponse } from 'msw';
 import { AuthProvider } from '../../contexts/AuthContext';
-import { authApi } from '../../lib/api-client';
+import { authApi, type MarketplaceData } from '../../lib/api-client';
 import { server } from '../../test/msw/server';
 import GroomList from '../GroomList';
 
 // Mock data for testing (NO MOCKING - real data passed as props)
-const mockMarketplaceData = {
+const mockMarketplaceData: MarketplaceData = {
   grooms: [
     {
       marketplaceId: 'groom-1',

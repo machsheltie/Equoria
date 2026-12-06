@@ -17,12 +17,15 @@
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { vi } from 'vitest';
+import { expectTypeOf, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { SynergyPreview } from '../../hooks/api/useGrooms';
+import type { Groom, groomsApi } from '../../lib/api-client';
+import type { GroomPersonality } from '../../types/groomPersonality';
 import { BrowserRouter } from '../../test/utils';
 import AssignGroomModal from '../AssignGroomModal';
 
-const mockAvailableGrooms = [
+const mockAvailableGrooms: Groom[] = [
   {
     id: 1,
     name: 'Sarah Johnson',
@@ -50,6 +53,8 @@ const mockAvailableGrooms = [
     maxAssignments: 3,
   },
 ];
+
+type SynergyResponse = Awaited<ReturnType<typeof groomsApi.getSynergy>>;
 
 const originalFetch = global.fetch;
 
@@ -82,7 +87,7 @@ function makeSynergyFetch(synergyByGroomId: Record<number, number>) {
                   : modifier < 0
                     ? `${pct}% bonding: ${groomId === 1 ? 'Patient' : 'Strict'} groom × Nervous horse`
                     : 'No synergy',
-            },
+            } satisfies SynergyResponse,
           }),
       } as Response);
     }
@@ -121,6 +126,18 @@ function renderModal(props: { horseTemperament?: string | null; fetchImpl?: type
 }
 
 describe('AssignGroomModal — Synergy Preview (Equoria-atb6)', () => {
+  test('uses canonical personalities for available grooms', () => {
+    type AvailableGrooms = NonNullable<
+      React.ComponentProps<typeof AssignGroomModal>['availableGrooms']
+    >;
+    expectTypeOf<AvailableGrooms[number]['personality']>().toEqualTypeOf<GroomPersonality>();
+  });
+
+  test('uses canonical personalities in the synergy client and query', () => {
+    expectTypeOf<SynergyResponse['personality']>().toEqualTypeOf<GroomPersonality | null>();
+    expectTypeOf<SynergyPreview>().toEqualTypeOf<SynergyResponse>();
+  });
+
   afterEach(() => {
     global.fetch = originalFetch;
     vi.restoreAllMocks();

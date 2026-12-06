@@ -285,7 +285,11 @@ describe('AC1: All tiers and talents displayed', () => {
   });
 
   it('shows unknown personality fallback', () => {
-    const unknownGroom = { ...baseGroom, groomPersonality: 'unknown' };
+    const unknownGroom: GroomTalentData = {
+      ...baseGroom,
+      // @ts-expect-error Verify the defensive rendering for an out-of-contract personality.
+      groomPersonality: 'unknown',
+    };
     render(<GroomTalentTree groom={unknownGroom} />);
     expect(screen.getByTestId('talent-unknown-personality')).toBeInTheDocument();
   });
@@ -380,7 +384,7 @@ describe('AC3: Talent effects clearly explained', () => {
   });
 
   it('capitalizes personality label', () => {
-    const energeticGroom = { ...level8Groom, groomPersonality: 'energetic' };
+    const energeticGroom: GroomTalentData = { ...level8Groom, groomPersonality: 'energetic' };
     render(<GroomTalentTree groom={energeticGroom} />);
     expect(screen.getByTestId('talent-personality-label')).toHaveTextContent(
       'Energetic specialization'

@@ -13,13 +13,14 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { Groom } from '@/lib/api-client';
 import { server } from '@/test/msw/server';
 import AssignGroomModal from '../AssignGroomModal';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const ASSIGN = `${base}/api/v1/groom-assignments`;
 
-const grooms = [
+const grooms: Groom[] = [
   {
     id: 1,
     name: 'Sarah Johnson',

@@ -28,13 +28,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from '../../test/utils';
 import { http, HttpResponse } from 'msw';
 import { AuthProvider } from '../../contexts/AuthContext';
-import { authApi } from '../../lib/api-client';
+import { authApi, type Groom, type MarketplaceData } from '../../lib/api-client';
 import { server } from '../../test/msw/server';
 import GroomList from '../GroomList';
 import MyGroomsDashboard from '../MyGroomsDashboard';
 
 // Sample marketplace data covering all price ranges and specialties
-const marketplaceData = {
+const marketplaceData: MarketplaceData = {
   grooms: [
     {
       marketplaceId: 'groom-budget',
@@ -355,7 +355,7 @@ describe('Story 7-1: Groom Hiring Interface', () => {
   // AC5: Hired grooms appear in my stable (MyGroomsDashboard)
   // =========================================================================
   describe('AC5: Hired grooms appear in stable', () => {
-    const hiredGroomData = {
+    const hiredGroomData: Groom = {
       id: 1,
       name: 'Tom Fields',
       specialty: 'foalCare',
@@ -390,7 +390,7 @@ describe('Story 7-1: Groom Hiring Interface', () => {
       render(
         <MyGroomsDashboard
           userId={1}
-          groomsData={[hiredGroomData as any]}
+          groomsData={[hiredGroomData]}
           assignmentsData={[]}
           salaryCostsData={salaryCosts}
         />,
@@ -407,7 +407,7 @@ describe('Story 7-1: Groom Hiring Interface', () => {
       render(
         <MyGroomsDashboard
           userId={1}
-          groomsData={[hiredGroomData as any]}
+          groomsData={[hiredGroomData]}
           assignmentsData={[]}
           salaryCostsData={salaryCosts}
         />,
@@ -423,7 +423,7 @@ describe('Story 7-1: Groom Hiring Interface', () => {
       render(
         <MyGroomsDashboard
           userId={1}
-          groomsData={[hiredGroomData as any]}
+          groomsData={[hiredGroomData]}
           assignmentsData={[]}
           salaryCostsData={salaryCosts}
         />,

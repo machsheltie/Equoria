@@ -126,7 +126,7 @@ const groomMarket: MarketplaceData = {
       skillLevel: 'novice',
       starLevel: 'rookie',
       weeklyFee: 100,
-      personality: 'calm',
+      personality: 'gentle',
       experience: 1,
       sessionRate: 15,
       bio: 'Steady hands.',

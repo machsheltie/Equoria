@@ -21,13 +21,14 @@ import { vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from '../../test/utils';
 import { http, HttpResponse } from 'msw';
+import type { Groom } from '@/lib/api-client';
 import { server } from '@/test/msw/server';
 import AssignGroomModal from '../AssignGroomModal';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 // Mock data for testing (NO MOCKING - real data passed as props)
-const mockAvailableGrooms = [
+const mockAvailableGrooms: Groom[] = [
   {
     id: 1,
     name: 'Sarah Johnson',

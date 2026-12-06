@@ -19,6 +19,7 @@
  */
 
 import { staffCareerStarLevel, staffLevelAtLeast } from '@/lib/staffLevels';
+import type { GroomPersonality } from './groomPersonality';
 
 /** A legacy perk as the backend sends it to players: authored labels only. */
 export interface LegacyPerk {
@@ -32,7 +33,7 @@ export interface GroomLegacyData {
   name: string;
   starLevel: string;
   retired: boolean;
-  groomPersonality: string;
+  groomPersonality: GroomPersonality;
   experience: number;
 }
 
@@ -40,7 +41,8 @@ export interface MentorInfo {
   mentorId: number;
   mentorName: string;
   mentorStarLevel: string; // the mentor's star level
-  mentorPersonality: string;
+  /** The linked groom’s current personality. The legacy log stores the inherited perk ID. */
+  mentorPersonality: GroomPersonality;
   inheritedPerk: LegacyPerk;
   mentorshipDate: string; // ISO timestamp
 }
