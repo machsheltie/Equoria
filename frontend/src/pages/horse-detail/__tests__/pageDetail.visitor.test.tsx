@@ -27,6 +27,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/msw/server';
 import { MockAuthProvider } from '@/test/utils';
+import { gameDayIndex } from '@/lib/gameTime';
 import HorseDetailPage from '@/pages/HorseDetailPage';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -168,6 +169,23 @@ describe('the horse page in visitor mode is the owner page, read-only', () => {
     expect(screen.getByTestId('horse-temperament-value')).toHaveTextContent('Willing');
     expect(screen.getByTestId('care-team-trainer')).toHaveTextContent('Alice Thornton');
     expect(screen.getByTestId('care-team-groom')).toHaveTextContent('No groom assigned.');
+  });
+
+  it('does not request the owner-only development record when visiting a foal', async () => {
+    const born = new Date((gameDayIndex(new Date()) - 4) * 86_400_000).toISOString();
+    serve({ success: true, data: { ...visit, age: 0, dateOfBirth: born } });
+    let developmentReads = 0;
+    server.use(
+      http.get(`${base}/api/v1/foals/${visit.id}/development`, () => {
+        developmentReads += 1;
+        return HttpResponse.json({ success: false, message: 'Foal not found' }, { status: 404 });
+      })
+    );
+    renderAt('/horses/99');
+
+    expect(await screen.findByTestId('horse-age')).toHaveTextContent('4 days old');
+    expect(screen.queryByRole('region', { name: 'Foal Development' })).not.toBeInTheDocument();
+    expect(developmentReads).toBe(0);
   });
 
   it('Genetics shows trait chips with hidden traits as a count, and no colour genotype', async () => {

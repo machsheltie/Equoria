@@ -6,7 +6,7 @@ import { gameYearsFromDays, getHorseAgeDays } from '../../../utils/horseAge.mjs'
 import { isFoalAge } from '../../../constants/schema.mjs';
 import {
   bondMilestoneThresholds,
-  detectAndRecordFoalMilestones,
+  detectAndRecordFoalMilestonesCore,
   firstTraitMilestoneId,
 } from '../services/foalMilestoneService.mjs';
 import AppError from '../../../errors/AppError.mjs';
@@ -14,7 +14,7 @@ import AppError from '../../../errors/AppError.mjs';
 // Equoria-fr2kg (owner ruling 2026-10-14/15): foal enrichment is the groom's
 // job and there is no graduation. The player-run getAvailableActivities (day
 // 0-6 table), completeActivity, completeEnrichmentActivity and graduateFoal
-// were AI inventions and were removed; this model only reads development.
+// were AI inventions and were removed; this model serves the development read.
 
 const displayMilestones = new Set([
   ...bondMilestoneThresholds.map(({ id }) => id),
@@ -68,50 +68,55 @@ async function getFoalDevelopment(foalId) {
     throw new Error('Horse is not a foal (age 3 or older)');
   }
 
-  // Keep the development record available to the next-actions feed.
-  if (!foal.foalDevelopment) {
-    await prisma.$executeRaw`
-      INSERT INTO "foal_development" ("foalId", "updatedAt")
-      VALUES (${parsedFoalId}, NOW())
-      ON CONFLICT ("foalId") DO NOTHING`;
-  }
+  const development = await prisma.$transaction(async tx => {
+    // Keep the development record available to the next-actions feed.
+    if (!foal.foalDevelopment) {
+      await tx.$executeRaw`
+        INSERT INTO "foal_development" ("foalId", "updatedAt")
+        VALUES (${parsedFoalId}, NOW())
+        ON CONFLICT ("foalId") DO NOTHING`;
+    }
 
-  // Get activity history
-  const activityHistory = await prisma.foalActivity.findMany({
-    where: { foalId: parsedFoalId },
-    orderBy: { createdAt: 'desc' },
-    take: 20, // Last 20 activities
+    const activityHistory = await tx.foalActivity.findMany({
+      where: { foalId: parsedFoalId },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    });
+
+    // Keep display badges current even if the foal has never had a groom interaction.
+    const { completedMilestones: milestoneStore } = await detectAndRecordFoalMilestonesCore(
+      tx,
+      parsedFoalId,
+      { now },
+    );
+
+    return {
+      foal: {
+        id: foal.id,
+        name: foal.name,
+        age: ageInWeeks,
+        breed: foal.breed?.name || 'Unknown',
+        owner: foal.user?.firstName || 'Unknown',
+      },
+      ageInDays,
+      ageInWeeks,
+      birthDate: foal.dateOfBirth.toISOString(),
+      bondScore: foal.bondScore,
+      activityHistory: activityHistory.map(activity => ({
+        id: activity.id,
+        day: activity.day,
+        activityType: activity.activityType,
+        outcome: activity.outcome,
+        bondingChange: activity.bondingChange,
+        description: activity.description,
+        timestamp: activity.createdAt,
+      })),
+      completedMilestones: toCompletedMilestonesArray(milestoneStore),
+    };
   });
 
   logger.info(`[foalModel.getFoalDevelopment] Retrieved development data for foal ${parsedFoalId}`);
-
-  // Keep display badges current when the foal is viewed, even if it has never
-  // had a groom interaction.
-  const { completedMilestones: milestoneStore } = await detectAndRecordFoalMilestones(parsedFoalId);
-
-  return {
-    foal: {
-      id: foal.id,
-      name: foal.name,
-      age: ageInWeeks,
-      breed: foal.breed?.name || 'Unknown',
-      owner: foal.user?.firstName || 'Unknown',
-    },
-    ageInDays,
-    ageInWeeks,
-    birthDate: foal.dateOfBirth.toISOString(),
-    bondScore: foal.bondScore,
-    activityHistory: activityHistory.map(activity => ({
-      id: activity.id,
-      day: activity.day,
-      activityType: activity.activityType,
-      outcome: activity.outcome,
-      bondingChange: activity.bondingChange,
-      description: activity.description,
-      timestamp: activity.createdAt,
-    })),
-    completedMilestones: toCompletedMilestonesArray(milestoneStore),
-  };
+  return development;
 }
 
 /**

@@ -28,8 +28,9 @@
 import React from 'react';
 import { formatDate } from '@/lib/formatDate';
 import { gameDayIndex } from '@/lib/gameTime';
-import { horseAgeWords } from '@/lib/horseAgeWords';
+import { horseAgeDays, horseAgeWords, youngHorseDays } from '@/lib/horseAgeWords';
 import CareTeamSection, { VisitorCareTeam } from './CareTeamSection';
+import FoalDevelopmentSection from './FoalDevelopmentSection';
 import { useHorseVisitData } from './horseVisitContext';
 import { InlineError } from '@/components/ui/state';
 import { HealthLevelBar } from '@/components/horse/HealthLevelBar';
@@ -87,6 +88,7 @@ const OverviewTab: React.FC<{
   const visit = useHorseVisitData();
   const careStatus = useHorseCareStatus(visit ? 0 : Number(horse.id));
   const care = visit ? undefined : careStatus.data;
+  const ageInDays = horseAgeDays(horse.dateOfBirth);
 
   return (
     <div className="space-y-6" data-testid="horse-detail-overview">
@@ -218,6 +220,10 @@ const OverviewTab: React.FC<{
           onAssignRider={onAssignRider}
           careDates={care}
         />
+      )}
+
+      {!visit && ageInDays !== null && ageInDays < youngHorseDays && (
+        <FoalDevelopmentSection horseId={Number(horse.id)} />
       )}
 
       {horse.traits && horse.traits.length > 0 && (

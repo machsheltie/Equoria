@@ -10,7 +10,7 @@ import {
 } from '@/lib/api-client';
 import { retryOnMountUnlessClientError } from '@/lib/queryClient';
 
-const breedingKeys = {
+export const breedingKeys = {
   root: ['breeding'] as const,
   pairs: ['breeding', 'pairs'] as const,
   foal: (foalId: number) => ['foals', foalId] as const,

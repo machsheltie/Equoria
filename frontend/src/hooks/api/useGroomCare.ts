@@ -3,8 +3,8 @@
  *
  * The care status key sits under ['horses', horseId] so anything that
  * invalidates the horse refreshes it. Grooming changes the horse's bond and
- * last-groomed date, the home reminders and the hub's next actions, so a
- * successful groom invalidates all of them.
+ * last-groomed date, foal activity and badges, the home reminders and the hub's
+ * next actions, so a successful groom invalidates all of them.
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -16,6 +16,7 @@ import {
   type UngroomedHorse,
 } from '@/lib/api/groomCare';
 import { nextActionsKeys } from '@/hooks/api/useNextActions';
+import { breedingKeys } from '@/hooks/api/useBreeding';
 import type { ApiError } from '@/lib/api-client';
 
 export const groomCareKeys = {
@@ -39,6 +40,7 @@ export const useGroomHorse = (horseId: number) => {
       // The answer is the horse's care status after grooming: show it at once.
       queryClient.setQueryData(groomCareKeys.status(horseId), status);
       queryClient.invalidateQueries({ queryKey: ['horses', horseId] });
+      queryClient.invalidateQueries({ queryKey: breedingKeys.foal(horseId) });
       queryClient.invalidateQueries({ queryKey: groomCareKeys.ungroomedToday });
       queryClient.invalidateQueries({ queryKey: nextActionsKeys.all });
     },

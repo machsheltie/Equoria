@@ -19,17 +19,18 @@ import '@testing-library/jest-dom';
 import { describe, it, expect } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Routes, Route } from 'react-router';
-import { http, HttpResponse } from 'msw';
+import { http, HttpResponse, type HttpResponseResolver } from 'msw';
 import { server } from '@/test/msw/server';
 import { MockAuthProvider } from '@/test/utils';
 import HorseDetailPage from '../HorseDetailPage';
-import { gameDateKey } from '@/lib/gameTime';
+import { gameDayIndex } from '@/lib/gameTime';
+import type { CareStatus } from '@/lib/api/groomCare';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const foalId = 4242;
 
-// Born four Eastern game days ago (the stored birth date is a calendar date).
-const fourDaysAgo = gameDateKey(new Date(Date.now() - 4 * 86_400_000));
+const birthDateDaysAgo = (days: number) =>
+  new Date((gameDayIndex(new Date()) - days) * 86_400_000).toISOString();
 
 const foal = {
   id: foalId,
@@ -38,7 +39,7 @@ const foal = {
   age: 0,
   sex: 'Filly',
   gender: 'Filly',
-  dateOfBirth: `${fourDaysAgo}T00:00:00.000Z`,
+  dateOfBirth: birthDateDaysAgo(4),
   healthStatus: 'Excellent',
   bondScore: 15,
   displayedHealth: 'Excellent',
@@ -48,46 +49,80 @@ const foal = {
   traits: [],
 };
 
-function servePage() {
+const development = {
+  foal: { id: foalId, name: foal.name, age: 1, breed: foal.breed, owner: 'Stacey' },
+  ageInDays: 9,
+  ageInWeeks: 1,
+  birthDate: birthDateDaysAgo(9),
+  bondScore: 27,
+  activityHistory: [
+    {
+      id: 8,
+      day: 8,
+      activityType: 'hoofHandling',
+      outcome: 'good',
+      bondingChange: 5,
+      description: 'Hoof Handling with the groom',
+      timestamp: birthDateDaysAgo(0),
+    },
+  ],
+  completedMilestones: [{ id: 'bond-25', timestamp: birthDateDaysAgo(0) }],
+};
+
+const emptyDevelopment = (horse: typeof foal) => ({
+  ...development,
+  foal: { ...development.foal, age: horse.age },
+  ageInDays: 4,
+  ageInWeeks: horse.age,
+  birthDate: horse.dateOfBirth,
+  bondScore: horse.bondScore,
+  activityHistory: [],
+  completedMilestones: [],
+});
+
+const careUrl = `${base}/api/v1/grooms/care/${foalId}`;
+const openCare: CareStatus = {
+  horseId: foalId,
+  horseName: foal.name,
+  bond: 15,
+  lastGroomedAt: null,
+  groomedToday: false,
+  canGroomToday: true,
+  refusal: null,
+  groom: { id: 7, name: 'Hazel Brook' },
+  foal: {
+    day: 5,
+    band: {
+      id: 'confidenceManners',
+      label: 'Confidence, Manners and Weaning Readiness',
+      firstDay: 5,
+      lastDay: 7,
+    },
+    activities: [
+      { id: 'confidenceWalk', label: 'Confidence Walk' },
+      { id: 'mannersWeaning', label: 'Manners and Weaning Preparation' },
+    ],
+    todaysActivity: null,
+  },
+};
+
+function servePage(
+  horse = foal,
+  readDevelopment: HttpResponseResolver = () =>
+    HttpResponse.json({ success: true, data: emptyDevelopment(horse) })
+) {
   server.use(
     http.get(`${base}/api/v1/horses/${foalId}`, () =>
-      HttpResponse.json({ success: true, data: foal })
+      HttpResponse.json({ success: true, data: horse })
     ),
+    http.get(`${base}/api/v1/foals/${foalId}/development`, readDevelopment),
     http.get(`${base}/api/v1/horses/${foalId}/overview`, () =>
       HttpResponse.json({
         success: true,
         data: { lastShod: null, lastTrainedAt: null, lastGroomed: null, canGroomToday: true },
       })
     ),
-    http.get(`${base}/api/v1/grooms/care/${foalId}`, () =>
-      HttpResponse.json({
-        success: true,
-        data: {
-          horseId: foalId,
-          horseName: 'TestFixture-Starling',
-          bond: 15,
-          lastGroomedAt: null,
-          groomedToday: false,
-          canGroomToday: true,
-          refusal: null,
-          groom: { id: 7, name: 'Hazel Brook' },
-          foal: {
-            day: 5,
-            band: {
-              id: 'confidenceManners',
-              label: 'Confidence, Manners and Weaning Readiness',
-              firstDay: 5,
-              lastDay: 7,
-            },
-            activities: [
-              { id: 'confidenceWalk', label: 'Confidence Walk' },
-              { id: 'mannersWeaning', label: 'Manners and Weaning Preparation' },
-            ],
-            todaysActivity: null,
-          },
-        },
-      })
-    ),
+    http.get(careUrl, () => HttpResponse.json({ success: true, data: openCare })),
     // Everything else the page reads (trainer, riders, rare traits…): empty success.
     http.get(`${base}/api/v1/*`, () => HttpResponse.json({ success: true, data: null }))
   );
@@ -139,5 +174,123 @@ describe('HorseDetailPage for a foal (Equoria-jaeot)', () => {
 
     expect(screen.queryByText(/stress/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/0 days/)).not.toBeInTheDocument();
+  });
+
+  it('shows the canonical activity and earned badges on a nine-day-old owner horse page', async () => {
+    let releaseDevelopment = () => {};
+    const pending = new Promise<void>((resolve) => {
+      releaseDevelopment = resolve;
+    });
+    servePage(
+      { ...foal, dateOfBirth: development.birthDate, bondScore: development.bondScore },
+      async () => {
+        await pending;
+        return HttpResponse.json({ success: true, data: development });
+      }
+    );
+    renderPage();
+
+    try {
+      expect(await screen.findByTestId('horse-age')).toHaveTextContent('1 year old (9 days)');
+      expect(screen.getByTestId('horse-bond')).toHaveTextContent('27');
+      expect(screen.getByRole('status', { name: 'Loading foal development' })).toBeVisible();
+    } finally {
+      releaseDevelopment();
+    }
+    const section = screen.getByRole('region', { name: 'Foal Development' });
+    expect(await within(section).findByText('Hoof Handling with the groom')).toBeVisible();
+    expect(within(section).getByText('Bond 25')).toBeVisible();
+    expect(within(section).queryByText('Bond 50')).not.toBeInTheDocument();
+  });
+
+  it('allows retrying a failed development read and then shows the successful empty state', async () => {
+    let requestCount = 0;
+    servePage(foal, () => {
+      requestCount += 1;
+      if (requestCount === 1) {
+        return HttpResponse.json({ success: false, message: 'Internal failure' }, { status: 500 });
+      }
+      return HttpResponse.json({ success: true, data: emptyDevelopment(foal) });
+    });
+    renderPage();
+
+    const section = await screen.findByRole('region', { name: 'Foal Development' });
+    expect(await within(section).findByRole('alert')).toBeVisible();
+    expect(within(section).queryByText('No groom activities recorded yet')).not.toBeInTheDocument();
+    await userEvent.click(within(section).getByRole('button', { name: 'Try Again' }));
+    expect(await within(section).findByText('No groom activities recorded yet')).toBeVisible();
+    expect(within(section).getByText('No badges earned yet')).toBeVisible();
+  });
+
+  it('refreshes the activity and earned badge after grooming on the horse page', async () => {
+    const ungroomed = { ...foal, bondScore: 22 };
+    const empty = emptyDevelopment(ungroomed);
+    const activity = {
+      ...development.activityHistory[0],
+      day: 4,
+      activityType: 'confidenceWalk',
+      description: 'Confidence Walk with the groom',
+      timestamp: new Date().toISOString(),
+    };
+    let groomed = false;
+    servePage(ungroomed, () =>
+      HttpResponse.json({
+        success: true,
+        data: groomed
+          ? {
+              ...empty,
+              bondScore: 27,
+              activityHistory: [activity],
+              completedMilestones: [{ id: 'bond-25', timestamp: activity.timestamp }],
+            }
+          : empty,
+      })
+    );
+    const tendedCare: CareStatus = {
+      ...openCare,
+      bond: 27,
+      groomedToday: true,
+      canGroomToday: false,
+      lastGroomedAt: activity.timestamp,
+      refusal: { code: 'alreadyGroomedToday', message: 'Already groomed today.' },
+      foal: {
+        ...openCare.foal!,
+        todaysActivity: { id: 'confidenceWalk', label: 'Confidence Walk' },
+      },
+    };
+    server.use(
+      http.get(careUrl, () =>
+        HttpResponse.json({ success: true, data: groomed ? tendedCare : { ...openCare, bond: 22 } })
+      ),
+      http.post(`${careUrl}/groom`, async ({ request }) => {
+        expect(await request.json()).toEqual({ activity: 'confidenceWalk' });
+        groomed = true;
+        return HttpResponse.json({ success: true, data: tendedCare });
+      })
+    );
+    renderPage();
+
+    const section = await screen.findByRole('region', { name: 'Foal Development' });
+    expect(await within(section).findByText('No badges earned yet')).toBeVisible();
+    const groom = screen.getByRole('button', { name: 'Groom Horse' });
+    await waitFor(() => expect(groom).toBeEnabled());
+    await userEvent.click(groom);
+    await userEvent.click(screen.getByRole('button', { name: 'Confidence Walk' }));
+
+    expect(await within(section).findByText('Confidence Walk with the groom')).toBeVisible();
+    expect(within(section).getByText('Bond 25')).toBeVisible();
+  });
+
+  it('does not request foal development at 21 Eastern game days', async () => {
+    let requestCount = 0;
+    servePage({ ...foal, age: 3, dateOfBirth: birthDateDaysAgo(21) }, () => {
+      requestCount += 1;
+      return HttpResponse.json({ success: true, data: development });
+    });
+    renderPage();
+
+    expect(await screen.findByTestId('horse-age')).toHaveTextContent('3 years old');
+    expect(screen.queryByRole('region', { name: 'Foal Development' })).not.toBeInTheDocument();
+    expect(requestCount).toBe(0);
   });
 });

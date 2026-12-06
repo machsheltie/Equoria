@@ -243,5 +243,48 @@ describe('INTEGRATION: type-based 404 vs 500-unexpected — Equoria-4xwyi routes
       expect(res.body).toMatchObject({ success: false, message: 'Internal server error' });
       expect(await prisma.foalDevelopment.count({ where: { foalId: ownedFoal.id } })).toBe(0);
     });
+
+    it('rolls back the new development record when recording an earned badge fails', async () => {
+      const foal = await createTestHorse({
+        name: `TestFixture-z4v77-badge-fault-${Date.now()}`,
+        userId: owner.id,
+        age: 0,
+        dateOfBirth: new Date(),
+        bondScore: 25,
+      });
+      const fn = `b3_reject_badge_${foal.id}`;
+      const trg = `b3_reject_badge_trg_${foal.id}`;
+      await prisma.$executeRawUnsafe(`
+        CREATE FUNCTION ${fn}() RETURNS trigger AS $$
+        BEGIN
+          IF NEW."foalId" = ${Number(foal.id)} AND NEW."completedMilestones" ? 'bond-25' THEN
+            RAISE EXCEPTION 'injected badge write failure (Equoria-z4v77.3)';
+          END IF;
+          RETURN NEW;
+        END $$ LANGUAGE plpgsql`);
+
+      const getDevelopment = () =>
+        request(app)
+          .get(`/api/v1/foals/${foal.id}/development`)
+          .set('Origin', ORIGIN)
+          .set('Authorization', `Bearer ${ownerToken}`);
+
+      try {
+        await prisma.$executeRawUnsafe(
+          `CREATE TRIGGER ${trg} BEFORE INSERT OR UPDATE ON foal_development FOR EACH ROW EXECUTE FUNCTION ${fn}()`,
+        );
+        expect(await prisma.foalDevelopment.count({ where: { foalId: foal.id } })).toBe(0);
+        const failed = await getDevelopment();
+        expect(failed.status).toBe(500);
+        expect(await prisma.foalDevelopment.count({ where: { foalId: foal.id } })).toBe(0);
+      } finally {
+        await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS ${trg} ON foal_development`);
+        await prisma.$executeRawUnsafe(`DROP FUNCTION IF EXISTS ${fn}()`);
+      }
+
+      const retried = await getDevelopment();
+      expect(retried.status).toBe(200);
+      expect(retried.body.data.completedMilestones).toEqual([{ id: 'bond-25', timestamp: expect.any(String) }]);
+    });
   });
 });
