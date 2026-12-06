@@ -222,4 +222,60 @@ describe('appearanceWhitePatternResolver (q409 presence-only, q410 no health)', 
     const serialized = JSON.stringify(res.maskPresence);
     expect(serialized).not.toMatch(/health|deaf|mcoa|melanoma|nightBlindness|percentExtent|pixelMask/i);
   });
+
+  it('audits unphased W17 and W35+W37 co-occurrences as unresolvedCoOccurrence without inventing cis phase or duplicating members', () => {
+    const unphasedW17 = buildPhasedGenome({
+      unphased: [
+        ['KIT_W17_E667D', 1],
+        ['KIT_W17_L674P', 1],
+        ['MC1R_e', 1],
+      ],
+    });
+    const w17Wrapped = wrapCurrent(unphasedW17);
+    const w17Res = resolveWhitePatternPresence(w17Wrapped.stored, w17Wrapped.source, {
+      breedName: 'Japanese Draft',
+    });
+    expect(w17Res.status).toBe('resolved');
+    expect(w17Res.maskPresence.detectedHaplotypes).toEqual([]);
+    expect(w17Res.maskPresence.breedProvenanceAudit).toEqual([
+      expect.objectContaining({
+        unitId: 'KIT_W17',
+        phaseState: 'unresolvedCoOccurrence',
+        eligible: true,
+        evidenceBasis: 'documented',
+      }),
+    ]);
+
+    const unphasedW35W37 = buildPhasedGenome({
+      unphased: [
+        ['KIT_W35', 1],
+        ['KIT_W37', 1],
+      ],
+    });
+    const w35Wrapped = wrapCurrent(unphasedW35W37);
+    const w35Res = resolveWhitePatternPresence(w35Wrapped.stored, w35Wrapped.source, {
+      breedName: 'Zangersheide',
+    });
+    expect(w35Res.status).toBe('resolved');
+    expect(w35Res.maskPresence.detectedHaplotypes).toEqual([]);
+    expect(w35Res.maskPresence.breedProvenanceAudit).toEqual([
+      expect.objectContaining({
+        unitId: 'KIT_W35_W37',
+        phaseState: 'unresolvedCoOccurrence',
+        eligible: true,
+        evidenceBasis: 'documented',
+      }),
+    ]);
+  });
+
+  it('never throws when options is null and omits duplicate haplotype members on phased KIT_W35_W37', () => {
+    const { stored, source } = wrapCurrent(buildPhasedGenome({ copyA: ['KIT_W35', 'KIT_W37', 'MC1R_e'] }));
+    const nullOptRes = resolveWhitePatternPresence(stored, source, null);
+    expect(nullOptRes.status).toBe('resolved');
+    expect(nullOptRes.maskPresence.breedProvenanceAudit).toBeNull();
+
+    const audited = resolveWhitePatternPresence(stored, source, { breedName: 'Zangersheide' });
+    expect(audited.status).toBe('resolved');
+    expect(audited.maskPresence.breedProvenanceAudit.map(e => e.unitId)).toEqual(['KIT_W35_W37']);
+  });
 });

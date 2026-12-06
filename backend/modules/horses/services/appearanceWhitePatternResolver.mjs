@@ -18,10 +18,11 @@
  */
 
 import { readAppearanceGenomeRecord } from './appearanceGenomeRecord.mjs';
-import { getVariant, knownCisHaplotypes, variantRegistry } from './appearanceVariantRegistry.mjs';
+import { getVariant, knownCisHaplotypes } from './appearanceVariantRegistry.mjs';
 import {
   evaluateBreedProvenance,
   evaluateHomozygousViability,
+  getBreedProvenanceRule,
 } from './appearanceBreedProvenance.mjs';
 
 export const whitePatternResolverVersion = 1;
@@ -159,32 +160,81 @@ function unresolvedWhitePatternFamilies(genome) {
 }
 
 /**
- * Audit optional breed provenance for carried restricted variants/haplotypes
- * (Snowdrop, Sunshine, Mushroom, W1–W39, SW1–SW10). Pure internal metadata.
+ * Detect unphased co-occurrence of all members of a known cis haplotype on an
+ * unresolved chromosome (e.g. legacy-converted W17/w or W35/W37) WITHOUT
+ * inventing cis phase in `detectedHaplotypes`.
  */
-function evaluateCarriedProvenance(dosages, detectedHaplotypes, breedName) {
+function detectUnphasedHaplotypeCoOccurrences(genome, dosages, phasedIds) {
+  const coOccurring = [];
+  for (const [haplotypeId, hap] of Object.entries(knownCisHaplotypes)) {
+    if (phasedIds.has(haplotypeId)) {
+      continue;
+    }
+    const chromosome = genome.chromosomes[hap.chromosome];
+    if (!chromosome || chromosome.phaseResolution === 'RESOLVED') {
+      continue;
+    }
+    if (hap.variantIds.every(id => (dosages.get(id) ?? 0) > 0)) {
+      coOccurring.push({ haplotypeId, variantIds: [...hap.variantIds] });
+    }
+  }
+  return coOccurring;
+}
+
+/**
+ * Audit optional breed provenance for carried provenance-governed or
+ * white-pattern variants/haplotypes (Snowdrop, Sunshine, Mushroom, W1–W39,
+ * SW1–SW10). Suppresses duplicate member entries already covered by a phased
+ * or unphased co-occurring haplotype, and omits unrestricted non-white calls.
+ */
+function evaluateCarriedProvenance(genome, dosages, detectedHaplotypes, breedName) {
   if (typeof breedName !== 'string' || !breedName.trim()) {
     return null;
   }
-  const haplotypeMembers = new Set(detectedHaplotypes.flatMap(h => h.variantIds));
-  const unitsToCheck = [
-    ...detectedHaplotypes.map(h => h.haplotypeId),
-    ...[...dosages.keys()].filter(id => {
-      const entry = variantRegistry[id];
-      if (!entry || entry.isSentinel) {
-        return false;
-      }
-      if (entry.generationHaplotypeId !== null && haplotypeMembers.has(id)) {
-        return false;
-      }
-      return true;
-    }),
-  ];
-  const uniqueUnits = [...new Set(unitsToCheck)].sort();
-  return uniqueUnits.map(unitId => ({
-    unitId,
-    ...evaluateBreedProvenance(unitId, breedName),
-  }));
+  const phasedIds = new Set(detectedHaplotypes.map(h => h.haplotypeId));
+  const unphasedHaplotypes = detectUnphasedHaplotypeCoOccurrences(genome, dosages, phasedIds);
+  const coveredMembers = new Set([
+    ...detectedHaplotypes.flatMap(h => h.variantIds),
+    ...unphasedHaplotypes.flatMap(h => h.variantIds),
+  ]);
+
+  const auditEntries = [];
+  for (const h of detectedHaplotypes) {
+    auditEntries.push({
+      unitId: h.haplotypeId,
+      phaseState: 'resolved',
+      ...evaluateBreedProvenance(h.haplotypeId, breedName),
+    });
+  }
+  for (const h of unphasedHaplotypes) {
+    auditEntries.push({
+      unitId: h.haplotypeId,
+      phaseState: 'unresolvedCoOccurrence',
+      ...evaluateBreedProvenance(h.haplotypeId, breedName),
+    });
+  }
+  for (const id of dosages.keys()) {
+    if (coveredMembers.has(id)) {
+      continue;
+    }
+    const entry = getVariant(id);
+    if (!entry || entry.isSentinel) {
+      continue;
+    }
+    const isWhite = whitePatternFamilyForVariant(id) !== null;
+    const hasRule = getBreedProvenanceRule(id) !== null;
+    if (!isWhite && !hasRule) {
+      continue;
+    }
+    auditEntries.push({
+      unitId: id,
+      phaseState: 'individual',
+      ...evaluateBreedProvenance(id, breedName),
+    });
+  }
+
+  auditEntries.sort((a, b) => a.unitId.localeCompare(b.unitId, 'en'));
+  return auditEntries;
 }
 
 function resolvePresence(record, breedName) {
@@ -262,7 +312,7 @@ function resolvePresence(record, breedName) {
     crypticPatterns,
     families,
     detectedHaplotypes,
-    breedProvenanceAudit: evaluateCarriedProvenance(dosages, detectedHaplotypes, breedName),
+    breedProvenanceAudit: evaluateCarriedProvenance(genome, dosages, detectedHaplotypes, breedName),
   };
 }
 
@@ -273,12 +323,13 @@ function resolvePresence(record, breedName) {
  *
  * @param {unknown} stored - Horse.appearanceGenome
  * @param {{ colorGenotype: unknown, sex: unknown }} source
- * @param {{ breedName?: string }} [options]
+ * @param {{ breedName?: string } | null} [options]
  * @returns {{ status: 'resolved', maskPresence: object, record: object }
  *   | { status: 'rejected', reason: string, problems: object[] }}
  */
-export function resolveWhitePatternPresence(stored, source, { breedName } = {}) {
+export function resolveWhitePatternPresence(stored, source, options = {}) {
   try {
+    const breedName = options?.breedName;
     const read = readAppearanceGenomeRecord(stored, source ?? {});
     if (read.state !== 'current') {
       return { status: 'rejected', reason: read.state, problems: read.problems };

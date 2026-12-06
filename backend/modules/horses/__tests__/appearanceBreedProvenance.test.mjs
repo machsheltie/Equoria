@@ -233,10 +233,13 @@ describe('q394 / q416 / q422 / q428 / q430 viable vs silent re-roll rules', () =
     });
   });
 
-  it('allows confirmed viable compound pairs (SW1/SW2, W4/W20, W20/W22, W32/W35, W35/W37)', () => {
+  it('allows confirmed viable compound pairs (SW1/SW2, SW1/SW6, SW1/SW7, W4/W20, W17 cis, W20/W22, W32/W35, W35/W37)', () => {
     for (const [a, b] of [
       ['MITF_SW1', 'PAX3_SW2'],
+      ['MITF_SW1', 'MITF_SW6'],
+      ['MITF_SW1', 'MITF_SW7'],
       ['KIT_W4', 'KIT_W20'],
+      ['KIT_W17_E667D', 'KIT_W17_L674P'],
       ['KIT_W20', 'KIT_W22'],
       ['KIT_W32', 'KIT_W35'],
       ['KIT_W35', 'KIT_W37'],
@@ -246,6 +249,39 @@ describe('q394 / q416 / q422 / q428 / q430 viable vs silent re-roll rules', () =
         rerollRequired: false,
       });
     }
+  });
+
+  it('classifies identical unknown, null, undefined, and prototype keys as unknownVariant (never throws)', () => {
+    for (const bad of ['KIT_W29', null, undefined, '__proto__', 'constructor']) {
+      expect(evaluateWhitePatternPairViability(bad, bad)).toEqual({
+        viable: false,
+        rerollRequired: true,
+        reason: 'unknownVariant',
+      });
+    }
+    expect(evaluateBreedProvenance('KIT_W1', 'Freiberger', null)).toMatchObject({
+      eligible: true,
+      evidenceBasis: 'documented',
+    });
+    expect(evaluateBreedProvenance('__proto__', 'Freiberger')).toMatchObject({
+      eligible: false,
+      reason: 'unknownUnit',
+    });
+  });
+
+  it('has no duplicate breeds in W35 documented provenance and uses camelCase reroll reasons', () => {
+    const w35Breeds = getBreedProvenanceRule('KIT_W35').documentedBreeds;
+    expect(w35Breeds.length).toBe(new Set(w35Breeds).size);
+    expect(evaluateWhitePatternPairViability('KIT_W5', 'KIT_W5')).toEqual({
+      viable: false,
+      rerollRequired: true,
+      reason: 'homozygousUnobserved',
+    });
+    expect(evaluateWhitePatternPairViability('EDNRB_O', 'EDNRB_O')).toEqual({
+      viable: false,
+      rerollRequired: true,
+      reason: 'homozygousLethalConfirmed',
+    });
   });
 
   it('re-rolls unproven same-gene white compounds and keeps independent loci viable', () => {
