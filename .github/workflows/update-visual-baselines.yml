@@ -97,6 +97,7 @@ jobs:
           # GITHUB_TOKEN is the actions bot (not an admin) and gets rejected.
           # Create BASELINE_PUSH_PAT as a repo secret: classic PAT with repo scope.
           token: ${{ secrets.BASELINE_PUSH_PAT || github.token }}
+          fetch-depth: 0
 
       - name: 'Setup Node.js'
         uses: actions/setup-node@v6
