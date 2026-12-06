@@ -501,8 +501,20 @@ export async function restoreColumnTx(tx, timeBackId, { table, column, id = 'id'
   const cast = Prisma.raw(type);
   const pk = ident(id);
   const changes = Prisma.sql`
-    SELECT "rowId", "oldValue", "newValue" FROM "time_back_changes"
+    SELECT "id", "rowId", "oldValue", "newValue" FROM "time_back_changes"
     WHERE "timeBackId" = ${timeBackId} AND "tableName" = ${table} AND "field" = ${column}`;
+  // A later change proves a cleared receipt was reissued in between: apply
+  // never records an already-NULL receipt. Keep that evidence even if the
+  // later time-back was undone. The exclusive job barrier serializes applies
+  // and undos, so the change IDs order the writes to this receipt.
+  const receiptGuard =
+    table === 'horses' && column === 'traitRevealCompletedAt'
+      ? Prisma.sql`AND (c."newValue" IS NOT NULL OR NOT EXISTS (
+          SELECT 1 FROM "time_back_changes" later
+          WHERE later."tableName" = ${table} AND later."field" = ${column}
+            AND later."rowId" = c."rowId" AND later."id" > c."id"
+        ))`
+      : Prisma.empty;
   const [{ total }] = await tx.$queryRaw`
     SELECT count(*)::int AS total FROM "time_back_changes"
     WHERE "timeBackId" = ${timeBackId} AND "tableName" = ${table} AND "field" = ${column}`;
@@ -514,6 +526,7 @@ export async function restoreColumnTx(tx, timeBackId, { table, column, id = 'id'
     locked AS (
       SELECT u.${pk} AS "lockedId" FROM ${ident(table)} u JOIN c ON u.${pk}::text = c."rowId"
       WHERE u.${ident(column)} IS NOT DISTINCT FROM (c."newValue" #>> '{}')::${cast}
+      ${receiptGuard}
       FOR NO KEY UPDATE OF u
     ),
     upd AS (

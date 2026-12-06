@@ -48,6 +48,7 @@ const beforeWindowFinish = plus(S, -day);
 
 let holdBefore;
 let owner;
+let player;
 let device;
 const madeHorses = [];
 let finishedInWindow;
@@ -58,6 +59,26 @@ let applied;
 const suiteLock = gameWideSuiteLock();
 // First: one game-wide suite at a time (gameWideSuiteLock).
 beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
+
+async function finishedFoal(daysOld, finishedAt) {
+  const row = await prisma.horse.create({
+    data: await testHorseData(prisma, {
+      name: `TestFixture-tbfoal-${uid()}`,
+      sex: 'Filly',
+      age: 1,
+      dateOfBirth: gameCalendarDate(new Date(now), -daysOld),
+      userId: player.id,
+      epigeneticModifiers: { hidden: ['fearful'], revealEvaluatedThroughDay: 21 },
+    }),
+  });
+  madeHorses.push(row.id);
+  await prisma.$executeRaw`
+    UPDATE "horses" SET "traitRevealCompletedAt" = ${finishedAt.toISOString()}::timestamp WHERE "id" = ${row.id}`;
+  await prisma.foalDevelopment.create({
+    data: { foalId: row.id, currentDay: 6, finalDayEvaluatedAt: finishedAt },
+  });
+  return row;
+}
 
 beforeAll(async () => {
   holdBefore = await snapshotHold();
@@ -83,29 +104,7 @@ beforeAll(async () => {
   owner = await makeUser('owner');
   device = await checkIn(owner);
   stopEmailCapture();
-  const player = await makeUser('user');
-
-  // A foal `daysOld` Eastern game days old whose day 6 was evaluated at `finishedAt`.
-  const finishedFoal = async (daysOld, finishedAt) => {
-    const row = await prisma.horse.create({
-      data: await testHorseData(prisma, {
-        name: `TestFixture-tbfoal-${uid()}`,
-        sex: 'Filly',
-        age: 1,
-        dateOfBirth: gameCalendarDate(new Date(now), -daysOld),
-        userId: player.id,
-
-        epigeneticModifiers: { hidden: ['fearful'], revealEvaluatedThroughDay: 21 },
-      }),
-    });
-    madeHorses.push(row.id);
-    await prisma.$executeRaw`
-      UPDATE "horses" SET "traitRevealCompletedAt" = ${finishedAt.toISOString()}::timestamp WHERE "id" = ${row.id}`;
-    await prisma.foalDevelopment.create({
-      data: { foalId: row.id, currentDay: 6, finalDayEvaluatedAt: finishedAt },
-    });
-    return row;
-  };
+  player = await makeUser('user');
   // The final 21-day evaluation was completed during the outage.
   finishedInWindow = await finishedFoal(23, inWindowFinish);
   untouchedInWindow = await finishedFoal(23, inWindowFinish);
@@ -249,5 +248,57 @@ describe('Outage time-back sets back a foal that finished during the outage (q39
     expect((await reloadHorse(untouchedInWindow.id)).traitRevealCompletedAt).toEqual(inWindowFinish);
     expect((await reloadHorse(finishedBefore.id)).traitRevealCompletedAt).toEqual(beforeWindowFinish);
     expect(summary.skippedRows[canonicalKey]).toContain(String(finishedInWindow.id));
+  }, 120_000);
+
+  it('does not restore a stale receipt when undoing an older outage while a later reset is pending', async () => {
+    const { id } = await finishedFoal(35, inWindowFinish);
+    const initial = await reloadHorse(id);
+    const hour = 3_600_000;
+    const reissuedAt = plus(E, 3 * hour);
+    const secondWindow = { start: easternWall(plus(E, 2 * hour)), end: easternWall(plus(E, 4 * hour)) };
+    let rolls = 0;
+    const rng = () => {
+      rolls++;
+      return 0;
+    };
+
+    const applyOutage = async window => {
+      expect((await post(`${staffApi}/jobs/hold`, owner, {}, device)).status).toBe(200);
+      const code = await freshCode(owner, device, 'timeBackApply');
+      const res = await post(`${staffApi}/time-back/apply`, owner, { ...window, code }, device);
+      expect(res.status).toBe(200);
+      expect((await post(`${staffApi}/jobs/release`, owner, {}, device)).status).toBe(200);
+      return res.body.data.id;
+    };
+
+    const first = await applyOutage(windowBody);
+    expect((await reloadHorse(id)).traitRevealCompletedAt).toBeNull();
+    expect(await runNightlyTraitReveal({ now: reissuedAt, rng, horseIds: [id] })).toMatchObject({
+      horsesEvaluated: 1,
+      changes: 0,
+      errors: 0,
+    });
+    expect((await reloadHorse(id)).traitRevealCompletedAt).toEqual(reissuedAt);
+
+    await applyOutage(secondWindow);
+    expect((await reloadHorse(id)).traitRevealCompletedAt).toBeNull();
+    const code = await freshCode(owner, device, 'timeBackUndo');
+    const undo = await post(`${staffApi}/time-back/${first}/undo`, owner, { code }, device);
+    expect(undo.status).toBe(200);
+    expect(undo.body.data.reverseSummary.skippedRows[canonicalKey]).toContain(String(id));
+    expect((await reloadHorse(id)).traitRevealCompletedAt).toBeNull();
+
+    const nextPassAt = plus(E, 5 * hour);
+    expect(await runNightlyTraitReveal({ now: nextPassAt, rng, horseIds: [id] })).toMatchObject({
+      horsesEvaluated: 1,
+      changes: 0,
+      errors: 0,
+    });
+    expect(await reloadHorse(id)).toMatchObject({
+      traitRevealCompletedAt: nextPassAt,
+      epigeneticModifiers: initial.epigeneticModifiers,
+    });
+    expect(rolls).toBe(0);
+    expect(await prisma.traitHistoryLog.count({ where: { horseId: id } })).toBe(0);
   }, 120_000);
 });
