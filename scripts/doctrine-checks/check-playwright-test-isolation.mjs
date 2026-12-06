@@ -148,41 +148,49 @@ const typescriptPath = createRequire(import.meta.url).resolve('typescript');
  * @playwright/test (no browsers needed) and dotenv (the profile decides what it
  * loads). process.platform and os.platform() answer the platform under test.
  */
-const runnerSource = `import os from 'node:os';
-import { createRequire, registerHooks, syncBuiltinESMExports } from 'node:module';
+const hookSource = `import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-const [configUrl, platform, profile, typescriptPath] = process.argv.slice(2);
+let configUrl;
+let typescriptPath;
+export function initialize(data) {
+  ({ configUrl, typescriptPath } = data);
+}
 const stubDir = new URL('./', import.meta.url).href;
 const stubs = { '@playwright/test': stubDir + 'playwright-stub.mjs', dotenv: stubDir + 'dotenv-stub.mjs' };
 let ts;
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (context.parentURL === configUrl && stubs[specifier]) return { url: stubs[specifier], shortCircuit: true };
-    try {
-      return nextResolve(specifier, context);
-    } catch (error) {
-      // Playwright's loader accepts extensionless relative imports ('./helpers/api').
-      if (error?.code !== 'ERR_MODULE_NOT_FOUND' || !/^\\.{1,2}\\//.test(specifier)) throw error;
-      for (const suffix of ['.ts', '.mts', '.js', '.mjs', '/index.ts', '/index.js']) {
-        try {
-          return nextResolve(specifier + suffix, context);
-        } catch {}
-      }
-      throw error;
+export async function resolve(specifier, context, nextResolve) {
+  if (context.parentURL === configUrl && stubs[specifier]) return { url: stubs[specifier], shortCircuit: true };
+  try {
+    return await nextResolve(specifier, context);
+  } catch (error) {
+    // Playwright's loader accepts extensionless relative imports ('./helpers/api').
+    if (error?.code !== 'ERR_MODULE_NOT_FOUND' || !/^\\.{1,2}\\//.test(specifier)) throw error;
+    for (const suffix of ['.ts', '.mts', '.js', '.mjs', '/index.ts', '/index.js']) {
+      try {
+        return await nextResolve(specifier + suffix, context);
+      } catch {}
     }
-  },
-  load(url, context, nextLoad) {
-    if (!url.startsWith('file:') || !/\\.m?ts$/.test(new URL(url).pathname)) return nextLoad(url, context);
-    ts ??= createRequire(import.meta.url)(typescriptPath);
-    const file = fileURLToPath(url);
-    const source = ts.transpileModule(readFileSync(file, 'utf8'), {
-      fileName: file,
-      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-    }).outputText;
-    return { format: 'module', source, shortCircuit: true };
-  },
-});
+    throw error;
+}
+}
+export function load(url, context, nextLoad) {
+  if (!url.startsWith('file:') || !/\\.m?ts$/.test(new URL(url).pathname)) return nextLoad(url, context);
+  ts ??= createRequire(import.meta.url)(typescriptPath);
+  const file = fileURLToPath(url);
+  const source = ts.transpileModule(readFileSync(file, 'utf8'), {
+    fileName: file,
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  return { format: 'module', source, shortCircuit: true };
+}
+`;
+
+const runnerSource = `import os from 'node:os';
+// module.register is available on the supported Node 22.13 floor.
+import { register, syncBuiltinESMExports } from 'node:module';
+const [configUrl, platform, profile, typescriptPath] = process.argv.slice(2);
+register('./config-hooks.mjs', import.meta.url, { data: { configUrl, typescriptPath } });
 globalThis[Symbol.for('equoria.isolationCheck')] = { profile };
 Object.defineProperty(process, 'platform', { value: platform, enumerable: true, configurable: true });
 os.platform = () => platform;
@@ -225,6 +233,7 @@ function evaluateConfig(file, platform, profile) {
   try {
     const runner = path.join(dir, 'run.mjs');
     writeFileSync(runner, runnerSource);
+    writeFileSync(path.join(dir, 'config-hooks.mjs'), hookSource);
     writeFileSync(path.join(dir, 'playwright-stub.mjs'), playwrightStubSource);
     writeFileSync(path.join(dir, 'dotenv-stub.mjs'), dotenvStubSource);
     const env = {
