@@ -335,7 +335,7 @@ describe('variant registry (review round 2)', () => {
 
   test('every lineage-bound unit names the population it belongs to', () => {
     const lineage = listFoundationGenerationUnits().filter(u => u.foundationGeneration === 'lineageBound');
-    expect(lineage.map(u => u.unitId).sort()).toEqual(['KIT_W17', 'KIT_W35_W37', 'SLC45A2_Sno']);
+    expect(lineage.map(u => u.unitId).sort()).toEqual(['KIT_W17', 'KIT_W35_W37', 'KIT_W38', 'KIT_W39', 'SLC45A2_Sno']);
     for (const unit of lineage) {
       expect([unit.unitId, unit.breedsOrFamilies.length > 0]).toEqual([unit.unitId, true]);
     }
