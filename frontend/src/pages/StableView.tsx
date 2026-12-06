@@ -73,8 +73,10 @@ const horseSortOptions = [
   { value: 'oldest', label: 'Oldest first' },
 ];
 
-function normalizeHorseSearch(value: string) {
-  return value.normalize().toLocaleLowerCase().normalize();
+function horseSearchPattern(value: string) {
+  const literal = value.normalize().replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');
+  // Unicode case folding treats both sigma forms alike, even across word boundaries.
+  return new RegExp(literal, 'iu');
 }
 
 function sortHorses(horses: HorseCardData[], order: string) {
@@ -150,7 +152,8 @@ const StableView = () => {
 
   const xpPercent = playerStats.xp === null ? 0 : getXPProgressPercent(playerStats.xp);
 
-  const searchTerm = normalizeHorseSearch(search.trim());
+  const searchTerm = search.trim();
+  const searchPattern = searchTerm ? horseSearchPattern(searchTerm) : null;
   const showRosterControls = !isLoading && !isError && !!horsesData?.length;
 
   // Narrow and order the complete roster before slicing the visible page.
@@ -158,7 +161,7 @@ const StableView = () => {
     (horsesData ?? []).filter(
       (horse) =>
         (activeCategory === 'all' || getHorseCategory(horse) === activeCategory) &&
-        normalizeHorseSearch(horse.name).includes(searchTerm)
+        (!searchPattern || searchPattern.test(horse.name.normalize()))
     ),
     sortOrder
   );

@@ -137,6 +137,30 @@ describe('StableView — paging after a category switch (Equoria-t1vz2)', () => 
     expect(screen.queryByText('Horse 2')).not.toBeInTheDocument();
   });
 
+  it('matches an exact Greek prefix regardless of sigma position or case', async () => {
+    const user = userEvent.setup();
+    const name = 'ΔΙΟΣΚΟΥΡΟΣ';
+    renderPage([{ ...horses[0], name }, horses[1]]);
+    await screen.findByText(name);
+
+    const search = screen.getByRole('searchbox', { name: 'Search horses' });
+    await user.type(search, 'ΔΙΟΣ');
+    expect(screen.getByText(name)).toBeInTheDocument();
+    await user.clear(search);
+    await user.type(search, 'διος');
+    expect(screen.getByText(name)).toBeInTheDocument();
+  });
+
+  it('treats search punctuation as literal text', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText('Horse 1');
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search horses' }), '.*');
+    expect(screen.getByText('No horses match your search')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('0 horses found');
+  });
+
   it('sorts the whole result before paging and returns to page one', async () => {
     const user = userEvent.setup();
     renderPage();

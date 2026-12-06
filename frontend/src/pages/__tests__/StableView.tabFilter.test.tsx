@@ -61,6 +61,17 @@ describe('StableView — category tab filter (Equoria-o5hub.30)', () => {
     expect(screen.queryByText('Your stable is empty')).not.toBeInTheDocument();
   });
 
+  it('shows the first-use state after a successful empty roster response', async () => {
+    server.use(
+      http.get(`${base}/api/v1/horses`, () => HttpResponse.json({ success: true, data: [] }))
+    );
+    renderPage();
+
+    expect(await screen.findByText('Your stable is empty')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Browse Marketplace' })).toBeInTheDocument();
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+  });
+
   it('announces a failed roster request and loads horses when retried', async () => {
     const user = userEvent.setup();
     server.use(
