@@ -27,10 +27,12 @@ const ruling: Record<string, string[]> = {
     'Premium Shop',
     'Leathersmith',
   ],
+  // Owner ruling 2026-12-04 (Equoria-h3b6u / BF-02): Messages stays in the top
+  // HUD bar; Community lists Player Search in its place (old contract: Messages).
   Community: [
     'Message Boards',
     'Clubs',
-    'Messages',
+    'Player Search',
     'Leaderboards',
     'Hall of Fame',
     'News',

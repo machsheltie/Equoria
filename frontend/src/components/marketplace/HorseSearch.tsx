@@ -55,6 +55,7 @@ const numberFilters = [
 ] as const;
 
 export function emptyTitle(f: Pick<MarketplaceSearchFilters, 'forSale' | 'atStud'>): string {
+  if (!f.forSale && !f.atStud) return 'No matching horses found';
   if (f.forSale && f.atStud) return 'No horses for sale or at stud right now';
   if (f.atStud) return 'No stallions at stud right now';
   return 'No horses listed for sale right now';
@@ -83,13 +84,14 @@ export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchas
     page: 1,
   });
   const [nameInput, setNameInput] = useState('');
+  const [horseIdInput, setHorseIdInput] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [buying, setBuying] = useState<MarketplaceSearchHorse | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useMarketplaceSearch(filters);
   const horses = data?.horses ?? [];
   const pagination = data?.pagination;
-  const noneTicked = !filters.forSale && !filters.atStud;
+  const allHorsesMode = !filters.forSale && !filters.atStud;
 
   const { data: breedsData } = useBreeds();
   const breedOptions = [
@@ -111,20 +113,41 @@ export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchas
     []
   );
 
-  // The name reaches the query key only after the player pauses typing.
+  // The name and horse ID reach the query key only after the player pauses typing.
   useEffect(() => {
     const name = nameInput.trim() || undefined;
+    const rawId = horseIdInput.trim();
+    const parsedId = /^\d+$/.test(rawId) && Number(rawId) >= 1 ? Number(rawId) : undefined;
     const handle = window.setTimeout(() => {
-      setFilters((prev) => (prev.name === name ? prev : { ...prev, name, page: 1 }));
+      setFilters((prev) =>
+        prev.name === name && prev.horseId === parsedId
+          ? prev
+          : { ...prev, name, horseId: parsedId, page: 1 }
+      );
     }, textDebounceMs);
     return () => window.clearTimeout(handle);
-  }, [nameInput]);
+  }, [nameInput, horseIdInput]);
 
   return (
     <div>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 mb-4">
-        <fieldset className="flex items-center gap-5 border-0 p-0 m-0">
+        <fieldset className="flex flex-wrap items-center gap-5 border-0 p-0 m-0">
           <legend className="sr-only">Show me</legend>
+          <label className="flex items-center gap-2 min-h-11 cursor-pointer text-[var(--text-primary)]">
+            <Checkbox
+              checked={allHorsesMode}
+              onCheckedChange={(checked) => {
+                if (checked === true) {
+                  setFilters((prev) => ({ ...prev, forSale: false, atStud: false, page: 1 }));
+                } else {
+                  setFilters((prev) => ({ ...prev, forSale: true, atStud: true, page: 1 }));
+                }
+              }}
+              aria-label="All horses"
+              data-testid="filter-all-horses"
+            />
+            <span>All horses</span>
+          </label>
           <label className="flex items-center gap-2 min-h-11 cursor-pointer text-[var(--text-primary)]">
             <Checkbox
               checked={filters.forSale}
@@ -154,6 +177,17 @@ export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchas
             value={nameInput}
             onChange={(e) => setNameInput(e.target.value)}
             className="pl-9"
+          />
+        </div>
+        <div className="w-28">
+          <Input
+            type="text"
+            inputMode="numeric"
+            placeholder="Horse #ID"
+            aria-label="Search by horse ID"
+            data-testid="filter-horse-id"
+            value={horseIdInput}
+            onChange={(e) => setHorseIdInput(e.target.value.replace(/[^0-9]/g, ''))}
           />
         </div>
         <Select
@@ -240,14 +274,7 @@ export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchas
         </Surface>
       )}
 
-      {noneTicked ? (
-        <EmptyState
-          variant="no-results"
-          icon={<ShoppingCart className="h-8 w-8" aria-hidden="true" />}
-          title="Tick For sale, At stud, or both"
-          description="The search needs to know which horses to look for."
-        />
-      ) : isLoading ? (
+      {isLoading ? (
         <ul
           className="divide-y divide-[var(--glass-border)]"
           role="status"

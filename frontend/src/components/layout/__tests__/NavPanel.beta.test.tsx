@@ -37,7 +37,10 @@ describe('NavPanel — full exposure', () => {
     expect(screen.queryByRole('link', { name: /breeding/i })).not.toBeInTheDocument();
     // q249 adds Horse Marketplace beside Marketplace, so the name is matched exactly.
     expect(screen.getByRole('link', { name: 'Marketplace' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /messages/i })).toBeInTheDocument();
+    // Owner ruling 2026-12-04 (Equoria-h3b6u / BF-02): Messages stays in the top HUD bar;
+    // Community exposes Player Search in its place (old contract: Messages).
+    expect(screen.getByRole('link', { name: /player search/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^messages$/i })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /bank/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /settings/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /world/i })).toBeInTheDocument();

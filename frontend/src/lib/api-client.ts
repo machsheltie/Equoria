@@ -267,6 +267,7 @@ export type {
 // -- Users (search) --
 // Extracted to ./api/users (Equoria-rfsml). Re-exported for barrel compat.
 export { usersApi } from './api/users.js';
+export type { PublicPlayerHorse, PublicPlayerProfile } from './api/users.js';
 
 // -- Game Notifications --
 // Extracted to ./api/gameNotifications (Equoria-rfsml). Re-exported for barrel compat.

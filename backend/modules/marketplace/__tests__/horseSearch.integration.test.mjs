@@ -159,10 +159,43 @@ describe('marketplace all-horses search (Equoria-q4uem.9.1)', () => {
     expect(stud.sale).toBeNull();
   });
 
-  it('neither ticked is a 400 with a plain sentence', async () => {
+  // Old contract (q104): neither ticked returned 400.
+  // Owner ruling 2026-12-04 (Equoria-h3b6u / BF-02): Marketplace Horse Search
+  // searches ANY and ALL owned horses in Equoria (for sale, at stud, unlisted,
+  // and the viewer's own horses) when neither market filter is ticked.
+  it('neither ticked searches ALL owned horses regardless of sale/stud status (Equoria-h3b6u)', async () => {
+    const mine = await horse({ label: 'mine', ownerId: viewer.user.id });
+    await horse({ label: 'plain' });
+    await horse({ label: 'sale', ...forSale(500) });
+    await horse({ label: 'stud', ...atStud(300) });
+
     const res = await search('');
-    expect(res.status).toBe(400);
-    expect(res.body.success).toBe(false);
+    expect(res.status).toBe(200);
+    expect(labels(res).sort()).toEqual(['mine', 'plain', 'sale', 'stud']);
+    const mineRow = res.body.data.horses.find(h => h.id === mine.id);
+    expect(mineRow.isOwnHorse).toBe(true);
+    expect(mineRow).not.toHaveProperty('userId');
+    const plainRow = res.body.data.horses.find(h => h.name.endsWith('-plain'));
+    expect(plainRow.isOwnHorse).toBe(false);
+    expect(plainRow.sale).toBeNull();
+    expect(plainRow.stud).toBeNull();
+  });
+
+  it('finds any horse by exact horseId in all-horses mode and rejects horseId=0 (Equoria-h3b6u)', async () => {
+    const target = await horse({ label: 'byid' });
+    await horse({ label: 'other' });
+
+    const found = await request(app)
+      .get(`/api/v1/marketplace/search?horseId=${target.id}`)
+      .set('Authorization', `Bearer ${viewer.token}`);
+    expect(found.status).toBe(200);
+    expect(found.body.data.horses).toHaveLength(1);
+    expect(found.body.data.horses[0].id).toBe(target.id);
+
+    const zero = await request(app)
+      .get('/api/v1/marketplace/search?horseId=0')
+      .set('Authorization', `Bearer ${viewer.token}`);
+    expect(zero.status).toBe(400);
   });
 
   it("never lists the viewer's own horses", async () => {
@@ -327,6 +360,8 @@ describe('marketplace all-horses search (Equoria-q4uem.9.1)', () => {
     ['forSale=maybe'],
     ['color[]=a&color[]=b'],
     ['cursor=not-a-cursor'],
+    ['horseId=abc'],
+    ['horseId=0'],
   ])('refuses %s with a 400', async query => {
     const res = await search(`&forSale=true&${query}`);
     expect(res.status).toBe(400);

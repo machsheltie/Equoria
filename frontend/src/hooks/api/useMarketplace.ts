@@ -19,8 +19,8 @@ export function useMarketplaceSearch(filters: MarketplaceSearchFilters) {
   return useQuery({
     queryKey: ['marketplace', 'search', filters],
     queryFn: () => horseMarketplaceApi.search(filters),
-    // Neither box ticked is not a search: the page asks the player to tick one.
-    enabled: filters.forSale || filters.atStud,
+    // Owner ruling 2026-12-04 (Equoria-h3b6u / BF-02): unticking both For sale
+    // and At stud searches ALL horses in Equoria, so every combination is valid.
     staleTime: 60_000,
   });
 }

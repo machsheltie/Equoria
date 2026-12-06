@@ -51,6 +51,8 @@ export interface MarketplaceSearchHorse {
   sex: string;
   color: string | null;
   owner: { username: string };
+  /** True when the signed-in viewer owns this horse (all-horses search mode). */
+  isOwnHorse?: boolean;
   stats: MarketplaceListing['stats'];
   /** Revealed traits only; the server never sends a hidden one. */
   revealedTraits: { positive: string[]; negative: string[] };
@@ -67,9 +69,10 @@ export interface MarketplaceSearchResult {
 }
 
 export interface MarketplaceSearchFilters {
-  /** At least one of forSale / atStud must be true. */
+  /** When both are false, searches ALL owned horses in Equoria (Equoria-h3b6u / BF-02). */
   forSale: boolean;
   atStud: boolean;
+  horseId?: number;
   name?: string;
   breedId?: number;
   /** 'Mare' | 'Stallion' (the server matches the whole sex group). */
@@ -119,6 +122,7 @@ export const horseMarketplaceApi = {
     params.set('forSale', String(filters.forSale));
     params.set('atStud', String(filters.atStud));
     const optional: Array<[string, string | number | undefined]> = [
+      ['horseId', filters.horseId],
       ['name', filters.name],
       ['breedId', filters.breedId],
       ['sex', filters.sex],

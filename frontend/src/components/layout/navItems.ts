@@ -21,7 +21,7 @@ import {
   ShoppingCart,
   BarChart3,
   MessageSquare,
-  Mail,
+  Search,
   Landmark,
   UsersRound,
   Users,
@@ -107,7 +107,9 @@ export const navRealms: NavRealm[] = [
     items: [
       { name: 'Message Boards', href: '/message-board', Icon: MessageSquare },
       { name: 'Clubs', href: '/clubs', Icon: Flag },
-      { name: 'Messages', href: '/messages', Icon: Mail },
+      // Owner ruling 2026-12-04 (Equoria-h3b6u / BF-02): Messages stays in the
+      // top HUD bar; Community lists Player Search in its place.
+      { name: 'Player Search', href: '/players', Icon: Search },
       { name: 'Leaderboards', href: '/leaderboards', Icon: BarChart3 },
       // Its own page; /my-stable redirects there (stable agent, Equoria-631wc).
       { name: 'Hall of Fame', href: '/hall-of-fame', Icon: Crown },

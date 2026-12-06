@@ -45,7 +45,7 @@ const saleFirst = { key: 'forSale', dir: 'desc', type: 'bool', nullable: true, n
 /** The order for a sort name given which sides are ticked. */
 function sortFor(name, { forSale, atStud }) {
   const price = dir => {
-    if (forSale && atStud) {
+    if (forSale === atStud) {
       return [saleFirst, saleCol(dir), feeCol(dir), idAsc];
     }
     return [forSale ? saleCol(dir) : feeCol(dir), idAsc];
@@ -95,8 +95,9 @@ function text(query, key) {
 export function parseHorseSearch(query) {
   const forSale = flag(query, 'forSale');
   const atStud = flag(query, 'atStud');
-  if (!forSale && !atStud) {
-    throw new BadQuery('Choose horses for sale, horses at stud, or both');
+  const horseId = boundedInt(query, 'horseId', int4Limit);
+  if (horseId !== undefined && horseId < 1) {
+    throw new BadQuery('horseId must be at least 1');
   }
   const studMode = single(query, 'studMode');
   const sex = text(query, 'sex');
@@ -111,6 +112,7 @@ export function parseHorseSearch(query) {
   return {
     forSale,
     atStud,
+    horseId,
     studStatuses: studMode
       ? [ownValue(studModes, studMode, 'stud mode')]
       : Object.values(studModes),
@@ -136,10 +138,26 @@ const range = (min, max) => ({
   ...(max !== undefined ? { lte: max } : {}),
 });
 
-/** The Prisma `where` for a parsed search, as seen by `viewerId`. */
+/**
+ * The Prisma `where` for a parsed search, as seen by `viewerId`.
+ *
+ * Owner ruling 2026-12-04 (Equoria-h3b6u / BF-02): when neither `forSale` nor
+ * `atStud` is ticked, the search spans ALL owned horses in Equoria (regardless
+ * of sale/stud status or owner), supporting lookup by name, horseId, breed,
+ * sex, color, and age. When `forSale` and/or `atStud` is ticked, marketplace
+ * listing mode applies (other players' horses matching the ticked market sides).
+ */
 export function horseSearchWhere(p, viewerId) {
-  // Other players' horses only; an ownerless (erased) horse is never listed.
-  const and = [{ userId: { not: null } }, { userId: { not: viewerId } }];
+  const isMarketFilter = p.forSale || p.atStud;
+  // Ownerless (erased) horses are never listed; marketplace listing mode hides
+  // the viewer's own horses so players cannot buy their own listings.
+  const and = [{ userId: { not: null } }];
+  if (isMarketFilter) {
+    and.push({ userId: { not: viewerId } });
+  }
+  if (p.horseId !== undefined) {
+    and.push({ id: p.horseId });
+  }
   if (p.name) {
     and.push({ name: { contains: p.name, mode: 'insensitive' } });
   }
@@ -161,30 +179,34 @@ export function horseSearchWhere(p, viewerId) {
     and.push({ dateOfBirth: { gt: birthDateForAge(p.maxAge + 1) } });
   }
 
-  const sides = [];
-  if (p.forSale) {
-    const price = range(p.minPrice, p.maxPrice);
-    sides.push({ forSale: true, ...(Object.keys(price).length ? { salePrice: price } : {}) });
-  }
-  if (p.atStud) {
-    const stud = {
-      studStatus: { in: p.studStatuses },
-      sex: 'Stallion',
-      // Stallions are at stud from 3 to 20 (breeding ages): a younger or retired stallion
-      // is never offered, even if listed before the guard existed.
-      AND: [
-        { dateOfBirth: { lte: birthDateForAge(minBreedingAgeYears) } },
-        { dateOfBirth: { gt: birthDateForAge(maxBreedingAgeYears + 1) } },
-      ],
-    };
-    const fee = range(p.minStudFee, p.maxStudFee);
-    if (Object.keys(fee).length) {
-      // A null studFee is a legacy 0.
-      const zeroInRange = (fee.gte ?? 0) <= 0 && (fee.lte ?? 0) >= 0;
-      stud.AND.push(zeroInRange ? { OR: [{ studFee: fee }, { studFee: null }] } : { studFee: fee });
+  if (isMarketFilter) {
+    const sides = [];
+    if (p.forSale) {
+      const price = range(p.minPrice, p.maxPrice);
+      sides.push({ forSale: true, ...(Object.keys(price).length ? { salePrice: price } : {}) });
     }
-    sides.push(stud);
+    if (p.atStud) {
+      const stud = {
+        studStatus: { in: p.studStatuses },
+        sex: 'Stallion',
+        // Stallions are at stud from 3 to 20 (breeding ages): a younger or retired stallion
+        // is never offered, even if listed before the guard existed.
+        AND: [
+          { dateOfBirth: { lte: birthDateForAge(minBreedingAgeYears) } },
+          { dateOfBirth: { gt: birthDateForAge(maxBreedingAgeYears + 1) } },
+        ],
+      };
+      const fee = range(p.minStudFee, p.maxStudFee);
+      if (Object.keys(fee).length) {
+        // A null studFee is a legacy 0.
+        const zeroInRange = (fee.gte ?? 0) <= 0 && (fee.lte ?? 0) >= 0;
+        stud.AND.push(
+          zeroInRange ? { OR: [{ studFee: fee }, { studFee: null }] } : { studFee: fee },
+        );
+      }
+      sides.push(stud);
+    }
+    and.push({ OR: sides });
   }
-  and.push({ OR: sides });
   return { AND: and };
 }

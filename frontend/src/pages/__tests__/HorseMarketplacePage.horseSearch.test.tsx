@@ -103,7 +103,11 @@ describe('Marketplace all-horses search (Equoria-q4uem.9.1)', () => {
     expect(screen.getByRole('checkbox', { name: /stallions at stud/i })).toBeChecked();
   });
 
-  it('unticking a box narrows the search; unticking both asks for a tick and sends nothing', async () => {
+  // Old contract (q104): unticking both boxes asked for a tick and sent nothing.
+  // Owner ruling 2026-12-04 (Equoria-h3b6u / BF-02): Marketplace Horse Search
+  // supports searching ALL horses in Equoria when neither For sale nor At stud
+  // is ticked (or via the All horses toggle), plus lookup by Horse ID.
+  it('unticking both boxes or checking All horses searches all horses and supports Horse ID lookup', async () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findByText('TestFixture-q4uem91-both');
@@ -114,11 +118,36 @@ describe('Marketplace all-horses search (Equoria-q4uem.9.1)', () => {
       expect(last().get('forSale')).toBe('true');
     });
 
-    const before = captured.length;
     await user.click(screen.getByRole('checkbox', { name: /horses for sale/i }));
-    expect(await screen.findByText(/tick for sale, at stud, or both/i)).toBeInTheDocument();
-    await new Promise((r) => setTimeout(r, 100));
-    expect(captured.length).toBe(before);
+    await waitFor(() => {
+      expect(last().get('forSale')).toBe('false');
+      expect(last().get('atStud')).toBe('false');
+    });
+    expect(screen.getByRole('checkbox', { name: /all horses/i })).toBeChecked();
+
+    // Searching by Horse ID forwards horseId=31 to the backend
+    await user.type(screen.getByTestId('filter-horse-id'), '31');
+    await waitFor(() => {
+      expect(last().get('horseId')).toBe('31');
+    });
+  });
+
+  it('hides Buy and shows Your horse when searching own horses in All horses mode', async () => {
+    server.use(
+      http.get('*/api/v1/marketplace/search', ({ request }) => {
+        captured.push(new URL(request.url).searchParams);
+        return HttpResponse.json({
+          success: true,
+          data: {
+            horses: [{ ...BOTH, isOwnHorse: true }],
+            pagination: { page: 1, totalPages: 1, total: 1 },
+          },
+        });
+      })
+    );
+    renderPage();
+    expect(await screen.findByText('Your horse')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^buy /i })).not.toBeInTheDocument();
   });
 
   it('stud, price, color and sort filters reach the server', async () => {

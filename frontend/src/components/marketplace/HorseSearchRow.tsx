@@ -59,7 +59,8 @@ export const HorseSearchRow: React.FC<Props> = ({ horse, onBuy }) => {
             className="hover:text-[var(--gold-400)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gold-primary)] rounded-sm"
           >
             {horse.name}
-          </Link>
+          </Link>{' '}
+          <span className="text-xs font-normal text-[var(--text-muted)]">#{horse.id}</span>
         </h3>
         <p className="text-sm text-[var(--text-muted)]">
           {facts} · Kept by {horse.owner.username}
@@ -98,14 +99,18 @@ export const HorseSearchRow: React.FC<Props> = ({ horse, onBuy }) => {
               amount={horse.sale.price}
               className="text-[var(--role-success-text)] font-bold"
             />
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => onBuy(horse)}
-              aria-label={`Buy ${horse.name}`}
-            >
-              Buy
-            </Button>
+            {horse.isOwnHorse ? (
+              <span className="text-xs text-[var(--text-muted)]">Your horse</span>
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => onBuy(horse)}
+                aria-label={`Buy ${horse.name}`}
+              >
+                Buy
+              </Button>
+            )}
           </div>
         )}
       </div>

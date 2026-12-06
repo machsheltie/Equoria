@@ -16,6 +16,7 @@ import {
   getGameNotifications,
   markGameNotificationsRead,
 } from '../controllers/userController.mjs';
+import { getPublicPlayerProfileByUsername } from '../services/publicPlayerProfileService.mjs';
 import { refuseAccountDeletion } from '../controllers/gdprAccountController.mjs';
 import { authenticateToken } from '../../../middleware/auth.mjs';
 import { requireSelfAccess } from '../../../middleware/ownership.mjs';
@@ -74,6 +75,24 @@ router.get('/search', queryRateLimiter, authenticateToken, async (req, res) => {
   } catch (err) {
     logger.error(`[userRoutes.search] Error: ${err.message}`);
     return res.status(500).json({ success: false, message: 'Search failed' });
+  }
+});
+
+/** GET /api/users/public/:username — safe public player profile (no PII; Equoria-h3b6u). */
+router.get('/public/:username', queryRateLimiter, authenticateToken, async (req, res) => {
+  const username = typeof req.params.username === 'string' ? req.params.username.trim() : '';
+  if (!username || username.length > 100) {
+    return res.status(400).json({ success: false, message: 'Invalid username' });
+  }
+  try {
+    const profile = await getPublicPlayerProfileByUsername(username);
+    if (!profile) {
+      return res.status(404).json({ success: false, message: 'Player not found' });
+    }
+    return res.json({ success: true, data: { player: profile } });
+  } catch (err) {
+    logger.error(`[userRoutes.publicProfile] Error: ${err.message}`);
+    return res.status(500).json({ success: false, message: 'Failed to load player profile' });
   }
 });
 

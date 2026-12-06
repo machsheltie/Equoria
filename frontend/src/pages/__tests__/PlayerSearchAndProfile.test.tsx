@@ -1,0 +1,119 @@
+/**
+ * PlayerSearchPage & PublicPlayerProfilePage integration tests (Equoria-h3b6u, BF-02).
+ *
+ * Real pages, real React Router navigation, real apiClient + React Query;
+ * only the network boundary is stubbed with MSW.
+ */
+
+import React from 'react';
+import { describe, it, expect, beforeEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { http, HttpResponse } from 'msw';
+import { server } from '@/test/msw/server';
+import PlayerSearchPage from '../PlayerSearchPage';
+import PublicPlayerProfilePage from '../PublicPlayerProfilePage';
+
+const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+function renderPlayerRoutes(initialEntry = '/players') {
+  const qc = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <Routes>
+          <Route path="/players" element={<PlayerSearchPage />} />
+          <Route path="/players/:username" element={<PublicPlayerProfilePage />} />
+          <Route path="/horses/:id" element={<div data-testid="horse-page-stub">Horse page</div>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+}
+
+describe('PlayerSearchPage & PublicPlayerProfilePage (Equoria-h3b6u)', () => {
+  beforeEach(() => {
+    server.use(
+      http.get(`${base}/api/v1/users/search`, ({ request }) => {
+        const q = new URL(request.url).searchParams.get('username') ?? '';
+        const users = q.toLowerCase().startsWith('st')
+          ? [{ id: 'u-1', username: 'StarRider' }]
+          : [];
+        return HttpResponse.json({
+          success: true,
+          data: {
+            users,
+            pagination: { total: users.length, limit: 10, offset: 0, hasMore: false },
+          },
+        });
+      }),
+      http.get(`${base}/api/v1/users/public/:username`, ({ params }) => {
+        if (String(params.username).toLowerCase() === 'starrider') {
+          return HttpResponse.json({
+            success: true,
+            data: {
+              player: {
+                id: 'u-1',
+                username: 'StarRider',
+                stableName: 'Starlight Meadows',
+                bio: 'Dressage breeder',
+                level: 9,
+                joinedAt: '2026-01-01T00:00:00.000Z',
+                horseCount: 1,
+                horses: [
+                  {
+                    id: 42,
+                    name: 'Silver Comet',
+                    breed: 'Thoroughbred',
+                    age: 5,
+                    sex: 'Mare',
+                    color: 'Steel Grey',
+                    imageUrl: null,
+                  },
+                ],
+              },
+            },
+          });
+        }
+        return HttpResponse.json({ success: false, message: 'Player not found' }, { status: 404 });
+      })
+    );
+  });
+
+  it('searches players by username prefix and opens their public profile with horse links', async () => {
+    const user = userEvent.setup();
+    renderPlayerRoutes('/players');
+
+    expect(screen.getByText(/search the equoria community/i)).toBeInTheDocument();
+
+    await user.type(screen.getByTestId('player-search-input'), 'St');
+    const resultLink = await screen.findByTestId('player-result-StarRider');
+    expect(resultLink).toHaveAttribute('href', '/players/StarRider');
+
+    await user.click(resultLink);
+
+    expect(await screen.findByTestId('public-player-profile-page')).toBeInTheDocument();
+    expect(screen.getByText('Starlight Meadows')).toBeInTheDocument();
+    expect(screen.getByText('Dressage breeder')).toBeInTheDocument();
+
+    const horseLink = screen.getByRole('link', { name: /silver comet/i });
+    expect(horseLink).toHaveAttribute('href', '/horses/42');
+  });
+
+  it('shows empty state when no usernames match', async () => {
+    const user = userEvent.setup();
+    renderPlayerRoutes('/players');
+
+    await user.type(screen.getByTestId('player-search-input'), 'zz');
+    expect(await screen.findByText(/no players found/i)).toBeInTheDocument();
+  });
+
+  it('shows not-found state on an unknown public profile URL', async () => {
+    renderPlayerRoutes('/players/GhostRider');
+    await waitFor(() => expect(screen.getByText(/player not found/i)).toBeInTheDocument());
+  });
+});

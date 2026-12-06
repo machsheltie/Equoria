@@ -38,7 +38,7 @@ function standsAtStud(row) {
   );
 }
 
-function toSearchRow(view) {
+function toSearchRow(view, viewerId) {
   const traits = view.epigeneticModifiers ?? {};
   return {
     id: view.id,
@@ -48,6 +48,7 @@ function toSearchRow(view) {
     sex: view.sex,
     color: view.phenotype?.colorName ?? null,
     owner: { username: view.user?.username ?? 'Unknown' },
+    isOwnHorse: view.userId === viewerId,
     stats: {
       speed: view.speed ?? 0,
       stamina: view.stamina ?? 0,
@@ -97,7 +98,7 @@ export async function searchHorses(req, res) {
     return res.json({
       success: true,
       data: {
-        horses: items.map(h => toSearchRow(withoutUnrevealedTraits(h))),
+        horses: items.map(h => toSearchRow(withoutUnrevealedTraits(h), req.user.id)),
         pagination: {
           page: pageNum,
           limit: pageSize,

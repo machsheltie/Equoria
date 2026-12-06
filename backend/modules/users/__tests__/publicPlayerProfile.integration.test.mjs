@@ -1,0 +1,141 @@
+/**
+ * Integration test — GET /api/v1/users/public/:username (Equoria-h3b6u, BF-02).
+ *
+ * Verifies real-DB lookup of public player profiles from Community -> Player Search:
+ *   - Returns username, stableName, bio, level, joinedAt, horseCount, and safe public horse list
+ *   - Case-insensitive exact username lookup
+ *   - Strictly excludes PII (email, firstName, lastName, money, password, dateOfBirth, settings)
+ *     and hidden horse traits
+ *   - 404 for unknown player, 401 when unauthenticated
+ */
+
+import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { randomBytes } from 'node:crypto';
+import request from 'supertest';
+import app from '../../../app.mjs';
+import prisma from '../../../../packages/database/prismaClient.mjs';
+import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
+import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
+
+const ORIGIN = 'http://localhost:3000';
+const tag = randomBytes(4).toString('hex');
+const cleanup = createCleanupTracker();
+
+let viewer;
+let viewerToken;
+let target;
+let targetHorse;
+
+beforeAll(async () => {
+  cleanup.add(() => prisma.horse.deleteMany({ where: { id: targetHorse?.id } }), 'horse');
+  cleanup.add(
+    () => prisma.user.deleteMany({ where: { id: { in: [viewer?.id, target?.id].filter(Boolean) } } }),
+    'users',
+  );
+
+  viewer = await prisma.user.create({
+    data: {
+      emailVerified: true,
+      email: `pubprof-viewer-${tag}@test.com`,
+      username: `PubViewer${tag}`,
+      password: 'irrelevant-hash',
+      firstName: 'ViewerFirst',
+      lastName: 'ViewerLast',
+      money: 1000,
+    },
+  });
+  target = await prisma.user.create({
+    data: {
+      emailVerified: true,
+      email: `pubprof-target-${tag}@test.com`,
+      username: `StarStable_${tag}`,
+      password: 'secret-password-hash',
+      firstName: 'PrivateFirstName',
+      lastName: 'PrivateLastName',
+      money: 98765,
+      level: 7,
+      settings: {
+        stableName: 'Moonlit Meadows',
+        bio: 'Breeding champion Dressage horses.',
+        inventory: [{ id: 'feed-elite', quantity: 50 }],
+      },
+    },
+  });
+  viewerToken = generateTestToken({ id: viewer.id, email: viewer.email, role: 'user' });
+
+  const breed = await prisma.breed.upsert({
+    where: { name: 'Thoroughbred' },
+    update: {},
+    create: { name: 'Thoroughbred', description: 'Public profile test breed' },
+  });
+  targetHorse = await prisma.horse.create({
+    data: await testHorseData(prisma, {
+      ...fixtureColor(),
+      name: `TestFixture-PubHorse-${tag}`,
+      sex: 'Mare',
+      dateOfBirth: new Date('2021-01-01'),
+      age: 4,
+      breedId: breed.id,
+      userId: target.id,
+      epigeneticModifiers: { positive: ['brave'], negative: [], hidden: ['secretHiddenTrait'] },
+    }),
+  });
+}, 30000);
+
+afterAll(() => cleanup.run(), 30000);
+
+describe('GET /api/v1/users/public/:username (Equoria-h3b6u)', () => {
+  it('returns safe public profile & horses with zero PII or hidden traits', async () => {
+    const res = await request(app)
+      .get(`/api/v1/users/public/${encodeURIComponent(target.username.toLowerCase())}`)
+      .set('Origin', ORIGIN)
+      .set('Authorization', `Bearer ${viewerToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+
+    const player = res.body.data.player;
+    expect(player.username).toBe(target.username);
+    expect(player.stableName).toBe('Moonlit Meadows');
+    expect(player.bio).toBe('Breeding champion Dressage horses.');
+    expect(player.level).toBe(7);
+    expect(player.horseCount).toBe(1);
+    expect(player.horses).toHaveLength(1);
+    expect(player.horses[0]).toMatchObject({
+      id: targetHorse.id,
+      name: targetHorse.name,
+      breed: 'Thoroughbred',
+      sex: 'Mare',
+    });
+
+    // Strict CWE-200/359 PII & secret exclusion
+    const serialized = JSON.stringify(res.body);
+    expect(player).not.toHaveProperty('email');
+    expect(player).not.toHaveProperty('firstName');
+    expect(player).not.toHaveProperty('lastName');
+    expect(player).not.toHaveProperty('money');
+    expect(player).not.toHaveProperty('password');
+    expect(player).not.toHaveProperty('settings');
+    expect(serialized).not.toContain('PrivateFirstName');
+    expect(serialized).not.toContain('PrivateLastName');
+    expect(serialized).not.toContain('secretHiddenTrait');
+    expect(serialized).not.toContain('98765');
+  });
+
+  it('returns 404 when no player matches the username', async () => {
+    const res = await request(app)
+      .get(`/api/v1/users/public/NoSuchPlayer_${tag}`)
+      .set('Origin', ORIGIN)
+      .set('Authorization', `Bearer ${viewerToken}`);
+    expect(res.status).toBe(404);
+  });
+
+  it('returns 401 when unauthenticated', async () => {
+    const res = await request(app)
+      .get(`/api/v1/users/public/${encodeURIComponent(target.username)}`)
+      .set('Origin', ORIGIN);
+    expect(res.status).toBe(401);
+  });
+});

@@ -58,6 +58,8 @@ const MessageBoardPage = lazy(() => import('./pages/MessageBoardPage'));
 const MessageThreadPage = lazy(() => import('./pages/MessageThreadPage'));
 const ClubsPage = lazy(() => import('./pages/ClubsPage'));
 const MessagesPage = lazy(() => import('./pages/MessagesPage'));
+const PlayerSearchPage = lazy(() => import('./pages/PlayerSearchPage'));
+const PublicPlayerProfilePage = lazy(() => import('./pages/PublicPlayerProfilePage'));
 // Equoria-wbt8l — News (the Night Road) and the staff News Desk
 const NewsPage = lazy(() => import('./pages/NewsPage'));
 const NeedHelpPage = lazy(() => import('./pages/NeedHelpPage'));
@@ -308,6 +310,19 @@ export const navItems = [
     to: '/messages',
     icon: null,
     Page: MessagesPage,
+  },
+  // Equoria-h3b6u (BF-02): Player Search in Community nav + public player profile route.
+  {
+    title: 'Player Search',
+    to: '/players',
+    icon: null,
+    Page: PlayerSearchPage,
+  },
+  {
+    title: 'Player Profile',
+    to: '/players/:username',
+    icon: null,
+    Page: PublicPlayerProfilePage,
   },
   // Equoria-vc5x1 — Need Help?: reached from the "!" button in the top bar.
   {
