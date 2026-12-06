@@ -6,7 +6,6 @@ import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import { foalTemperamentTypes } from '../../../utils/groomPersonalityTraitBonus.mjs';
 
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 // Equoria-odjt: spread a CI-proven valid colorGenotype+phenotype so fixture
@@ -15,7 +14,7 @@ import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
-describe('Groom Personality Trait Bonus System - REAL SYSTEM TESTS', () => {
+describe('Groom profile and horse personality impact', () => {
   let __csrf__;
 
   let testUser;
@@ -55,7 +54,7 @@ describe('Groom Personality Trait Bonus System - REAL SYSTEM TESTS', () => {
         name: `GPT-TestHorse_${randomBytes(4).toString('hex')}_${randomBytes(4).toString('hex')}`,
         userId: testUser.id,
         dateOfBirth: gameCalendarDate(new Date()), // 0 days old (newborn for imprinting)
-        temperament: foalTemperamentTypes.SPIRITED,
+        temperament: 'Spirited',
         bondScore: 65,
         healthStatus: 'Good',
         sex: 'filly',
@@ -165,7 +164,7 @@ describe('Groom Personality Trait Bonus System - REAL SYSTEM TESTS', () => {
 
         expect(response.body.success).toBe(true);
         expect(response.body.horse).toBeDefined();
-        expect(response.body.horse.temperament).toBe(foalTemperamentTypes.SPIRITED);
+        expect(response.body.horse.temperament).toBe('Spirited');
         expect(response.body.groomCompatibility).toBeDefined();
         expect(response.body.generalCompatibility.map(groom => groom.personality)).toEqual(['energetic']);
         expect(response.body.totalGrooms).toBeGreaterThanOrEqual(1);

@@ -14,6 +14,7 @@ import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { gameDayBounds } from '../../../utils/gameTime.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { horseTemperamentValues } from '../../../constants/schema.mjs';
 import { groomHorse } from '../services/groomCareService.mjs';
@@ -127,7 +128,9 @@ describe("a groom's hidden items at grooming", () => {
     const where = { groomIdHorseId: { groomId: groom.id, horseId: horse.id } };
     await prisma.groomHorseSynergy.create({ data: { groomId: groom.id, horseId: horse.id, synergyScore: 96 } });
 
-    const day1 = new Date('2026-12-06T18:00:00Z');
+    const day1 = new Date();
+    const day2 = gameDayBounds(day1).end;
+    const day3 = gameDayBounds(day2).end;
     const outcomes = await Promise.allSettled([
       groomHorse({ horseId: horse.id, now: day1 }),
       groomHorse({ horseId: horse.id, now: day1 }),
@@ -141,7 +144,7 @@ describe("a groom's hidden items at grooming", () => {
 
     await prisma.groomAssignment.updateMany({ where: { foalId: horse.id, isActive: true }, data: { isActive: false } });
     await prisma.groomAssignment.create({ data: { groomId: replacement.id, foalId: horse.id, userId: user.id } });
-    await groomHorse({ horseId: horse.id, now: new Date('2026-12-07T18:00:00Z') });
+    await groomHorse({ horseId: horse.id, now: day2 });
     expect(
       await prisma.groomHorseSynergy.findUnique({
         where: { groomIdHorseId: { groomId: replacement.id, horseId: horse.id } },
@@ -150,7 +153,7 @@ describe("a groom's hidden items at grooming", () => {
 
     await prisma.groomAssignment.updateMany({ where: { foalId: horse.id, isActive: true }, data: { isActive: false } });
     await prisma.groomAssignment.create({ data: { groomId: groom.id, foalId: horse.id, userId: user.id } });
-    await groomHorse({ horseId: horse.id, now: new Date('2026-12-08T18:00:00Z') });
+    await groomHorse({ horseId: horse.id, now: day3 });
     expect(await prisma.groomHorseSynergy.findUnique({ where })).toMatchObject({
       synergyScore: 100,
       sessionsTogether: 2,
