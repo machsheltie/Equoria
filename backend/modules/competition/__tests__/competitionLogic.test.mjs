@@ -1,13 +1,9 @@
 import { describe, it, expect, jest, afterEach } from '@jest/globals';
-import {
-  calculatePrizeAmount,
-  calculatePlacements,
-  getAllDisciplines,
-  getDisciplineConfig,
-  checkAgeRequirements,
-  calculateHorseLevel,
-  calculateStatGain,
-} from '../../../utils/competitionLogic.mjs';
+import { calculatePlacements, checkAgeRequirements } from '../../../utils/competitionLogic.mjs';
+import { competitionDisciplines } from '../rules/disciplineRules.mjs';
+import { getDisciplineConfig } from '../rules/disciplineConfig.mjs';
+import { calculateHorseLevel } from '../rules/competitionLevels.mjs';
+import { calculatePrizeAmount, calculateStatGain } from '../rules/competitionRewards.mjs';
 import { breedAllowsDiscipline } from '../../../utils/gaitedBreed.mjs';
 
 describe('calculatePrizeAmount', () => {
@@ -76,9 +72,9 @@ describe('calculatePlacements', () => {
   });
 });
 
-describe('getAllDisciplines', () => {
+describe('competitionDisciplines', () => {
   it('returns an array of discipline strings', () => {
-    const disciplines = getAllDisciplines();
+    const disciplines = competitionDisciplines;
     expect(Array.isArray(disciplines)).toBe(true);
     expect(disciplines.length).toBeGreaterThan(15);
     expect(disciplines).toContain('Racing');
@@ -100,6 +96,10 @@ describe('getDisciplineConfig', () => {
   // Old contract: an unknown discipline got the Racing config. New: an error.
   it('throws for an unknown discipline instead of answering with Racing', () => {
     expect(() => getDisciplineConfig('Underwater Polo')).toThrow(/Unknown discipline/);
+  });
+
+  it('rejects training-only Obedience Training as a competition config', () => {
+    expect(() => getDisciplineConfig('Obedience Training')).toThrow(/Unknown discipline/);
   });
 });
 
@@ -455,7 +455,7 @@ describe('calculatePrizeAmount — ten-horse field', () => {
 
 describe('discipline roster and stat triples', () => {
   it('lists at least 24 disciplines including the named ones', () => {
-    const disciplines = getAllDisciplines();
+    const disciplines = competitionDisciplines;
     expect(disciplines.length).toBeGreaterThanOrEqual(24);
     ['Racing', 'Dressage', 'Show Jumping', 'Gaited', 'Western Pleasure', 'Barrel Racing'].forEach(name => {
       expect(disciplines).toContain(name);

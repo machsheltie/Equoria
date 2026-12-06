@@ -17,9 +17,9 @@
 import {
   competitionDisciplines,
   disciplineStandingScore,
+  levelForScore,
 } from '../../modules/competition/index.mjs';
 import prisma from '../../../packages/database/prismaClient.mjs';
-import { levelForScore } from '../../utils/competitionLogic.mjs';
 
 /** Everything the flat score reads: the ten competition stats, training and tack. */
 const scoreInputs = Object.freeze({

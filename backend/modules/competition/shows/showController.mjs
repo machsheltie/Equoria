@@ -12,7 +12,7 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-import { maxHorseLevel } from '../../../utils/competitionLogic.mjs';
+import { maxHorseLevel } from '../rules/competitionLevels.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { msPerWeek } from '../../../constants/time.mjs';
 // Equoria-si69u: show money now routes through a named system-account escrow

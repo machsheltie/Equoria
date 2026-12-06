@@ -31,7 +31,7 @@ import { createTestUser, createTestShow, cleanupTestData } from '../tests/helper
 import { createTestHorse } from './helpers/createTestHorse.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
 import { applyPercentTerms, scoreShowEntries } from '../modules/competition/services/competitionScoring.mjs';
-import { levelForScore } from '../utils/competitionLogic.mjs';
+import { levelForScore } from '../modules/competition/index.mjs';
 
 const uid = () => randomBytes(5).toString('hex');
 const origin = 'http://localhost:3000';

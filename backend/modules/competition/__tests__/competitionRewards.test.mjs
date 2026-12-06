@@ -4,7 +4,7 @@ import {
   getRelevantStats,
   calculateStatGains,
   calculateEntryFees,
-} from '../../../utils/competitionRewards.mjs';
+} from '../rules/competitionRewards.mjs';
 
 describe('calculatePrizeDistribution', () => {
   it('distributes 50/30/20 correctly for a round prize', () => {
@@ -28,11 +28,12 @@ describe('calculatePrizeDistribution', () => {
     expect(dist.third).toBe(0);
   });
 
-  it('returns integer values (Math.round applied)', () => {
+  it('rounds placed shares down and gives the full-podium remainder to the winner', () => {
     const dist = calculatePrizeDistribution(333);
     expect(Number.isInteger(dist.first)).toBe(true);
     expect(Number.isInteger(dist.second)).toBe(true);
     expect(Number.isInteger(dist.third)).toBe(true);
+    expect(dist).toEqual({ first: 168, second: 99, third: 66 });
   });
 });
 

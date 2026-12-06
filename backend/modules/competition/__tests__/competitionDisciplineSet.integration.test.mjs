@@ -18,7 +18,6 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
-import { getAllDisciplines } from '../../../utils/competitionLogic.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
 const ORIGIN = 'http://localhost:3000';
@@ -87,7 +86,10 @@ describe('Obedience Training is not a competition discipline (R8)', () => {
     expect(res.status).toBe(400);
   });
 
-  it('training still knows Obedience Training (its list is not the competition set)', () => {
-    expect(getAllDisciplines()).toContain('Obedience Training');
+  it('training returns a score for the Obedience Training discipline', async () => {
+    const res = await get(`/api/v1/training/status/${horse.id}/obedience-training`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.score).toBe(0);
   });
 });

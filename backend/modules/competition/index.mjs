@@ -13,8 +13,8 @@
 // scorer's own flat-score function: the horse page's Discipline Scores read it
 // (app layer, Equoria-a0fim).
 export { disciplineStandingScore } from './services/competitionScoring.mjs';
-// The competition discipline stat map (Equoria-576c0 B3): the bible's 24-discipline
-// table. The shared stat-gain and competition-config helpers read it.
+export { levelForScore } from './rules/competitionLevels.mjs';
+// The competition discipline stat map (Equoria-576c0 B3): the bible's 24-discipline table.
 export {
   disciplineStats,
   competitionDisciplines,
