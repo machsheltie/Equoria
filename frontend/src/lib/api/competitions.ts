@@ -53,6 +53,7 @@ export interface EligibleHorse {
   age: number;
   level: number;
   healthStatus: string;
+  displayedHealth?: string;
   isEligible: boolean;
   eligibilityReasons?: string[];
   alreadyEntered: boolean;
@@ -153,7 +154,7 @@ export async function fetchCompetitionDetails(id: number): Promise<CompetitionDa
  * Eligibility is calculated based on:
  * - Horse age meeting competition requirements
  * - Horse level meeting minimum requirements
- * - Horse health status (must be healthy)
+ * - Horse health status (must be Fair health or better)
  * - Whether horse is already entered in this competition
  *
  * @param competitionId - Competition ID to check eligibility for

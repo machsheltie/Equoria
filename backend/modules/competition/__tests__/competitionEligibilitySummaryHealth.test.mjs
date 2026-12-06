@@ -102,4 +102,34 @@ describe('getCompetitionEligibilitySummary canonical health derivation (Equoria-
     expect(summary.displayedHealth).toBe('Excellent');
     expect(summary.healthGrade).toBe('excellent');
   });
+
+  it('preserves horseInjured refusal while reporting canonical Bad displayedHealth', async () => {
+    const now = new Date();
+    const horse = await createTestHorse(
+      prisma,
+      {
+        name: `TestFixture-26egc-Inj-${rand()}`,
+        sex: 'Mare',
+        age: 6,
+        dateOfBirth: competitionDateOfBirth(6),
+        healthStatus: 'Injured',
+        lastFedDate: now,
+        lastVettedDate: gameCalendarDate(now, -1),
+        userId: user.id,
+      },
+      horseIds,
+    );
+    await giveEligibleRider(prisma, { horseId: horse.id, userId: user.id }, riderIds);
+
+    const summary = await getCompetitionEligibilitySummary(horse, 'Dressage', {
+      userId: user.id,
+      now,
+    });
+
+    expect(summary.eligible).toBe(false);
+    expect(summary.refusal?.code).toBe('horseInjured');
+    expect(summary.healthStatus).toBe('Bad');
+    expect(summary.displayedHealth).toBe('Bad');
+    expect(summary.healthGrade).toBe('bad');
+  });
 });

@@ -14,7 +14,7 @@
  *   5. breed          — a Stallion, or a Mare off her breeding cooldown
  *   6. groom-foal      — a foal development record for a horse under 3 that has
  *                       not been groomed this Eastern game day
- *   7. visit-vet      — an injured horse, or one in bad health
+ *   7. visit-vet      — a horse in Bad displayed health (incl. vet findings)
  *      feed           — a horse in bad health (Equoria-cn6kt)
  *
  * Health gate (owner rulings 2026-10-22 Equoria-3tna6, 2026-10-23
@@ -24,7 +24,7 @@
  * utils/horseHealth.mjs hasBadHealth (was displayed health 'critical' only).
  *
  * Actions are emitted PER real entity (one train per trainable horse, one
- * breed per breedable horse, one visit-vet per injured horse, one groom-foal
+ * breed per breedable horse, one visit-vet per Bad-health horse, one groom-foal
  * per foal under 3). `compete` is a single opportunity action for the
  * most-urgent open show the user can actually enter, and `check-results` is a
  * single aggregate action carrying the unviewed COUNT plus the most recent
@@ -70,6 +70,7 @@ import {
 import { gameDayBounds } from '../../../utils/gameTime.mjs';
 import { maxActiveAgeYears, minActiveAgeYears } from '../../../constants/horseAgePolicy.mjs';
 import {
+  careBeneathRetirement,
   getDisplayedHealth,
   getFeedHealth,
   hasBadHealth,
@@ -360,20 +361,21 @@ export async function getNextActions(req, res) {
       });
     }
 
-    // ── visit-vet + feed (priority 7) — care for injured / bad-health horses ──
-    // Owner ruling 2026-10-22 (Equoria-cn6kt): a horse in Bad health is
-    // suggested BOTH a vet visit and feeding. An injured horse keeps its vet
-    // visit; a horse that is both gets one vet suggestion. Feeding is offered
-    // only while the horse can still be fed today (the feed path refuses a
-    // second feeding on the same Eastern game day).
+    // ── visit-vet + feed (priority 7) — care for Bad-health horses ───────────
+    // Owner rulings 2026-10-22 (Equoria-cn6kt) & 2026-10-23 (Equoria-1re40):
+    // a horse in Bad displayed health (which includes vet-finding overrides
+    // such as 'Injured') gets a vet visit and, if still feedable today, feed.
+    // A retired mare still in foal is evaluated on her underlying care to match
+    // vetController.mjs; non-in-foal retired horses stay excluded.
     for (const h of horses) {
-      const badHealth = isInBadHealth(h, now);
+      const careTarget = h.inFoalSinceDate ? careBeneathRetirement(h) : h;
+      const displayedHealth = getDisplayedHealth(careTarget, now);
+      const badHealth = displayedHealth === 'Bad';
       if (badHealth) {
         // q28 (owner 2026-10-23): the hub line adds "and fed" when the horse is
         // hungry (hunger Fair or Bad). Equoria-26egc: emit canonical displayedHealth
         // rather than stale raw Horse.healthStatus.
-        const displayedHealth = getDisplayedHealth(h, now);
-        const hungry = ['Fair', 'Bad'].includes(getFeedHealth(h, now));
+        const hungry = ['Fair', 'Bad'].includes(getFeedHealth(careTarget, now));
         actions.push({
           type: 'visit-vet',
           priority: specPriority['visit-vet'],

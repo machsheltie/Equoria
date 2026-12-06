@@ -78,6 +78,8 @@ export async function getCompetitionEligibilitySummary(
       disciplineStats: [],
       currentAge: 0,
       healthStatus: 'Unknown',
+      displayedHealth: 'Unknown',
+      healthGrade: null,
       disciplineScore: 0,
     };
   }

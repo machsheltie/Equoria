@@ -211,7 +211,8 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
   }
 
   // Canonical care-derived mare health (Equoria-w4ivy, Equoria-pw7cm, Equoria-26egc).
-  const damHealthGrade = horseHealthGrade(dam);
+  const foalingNow = options.now instanceof Date ? options.now : new Date();
+  const damHealthGrade = horseHealthGrade(dam, foalingNow);
   const mareStats = {
     id: dam.id,
     name: dam.name,
@@ -396,7 +397,7 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
   const statRng = typeof options.statRng === 'function' ? options.statRng : rng;
   const birthStats = await resolveFoalBirthStats({ sireId, damId, lineage, rng: statRng });
 
-  const foalingDate = gameCalendarDate(options.now instanceof Date ? options.now : new Date());
+  const foalingDate = gameCalendarDate(foalingNow);
   const horseData = {
     // Equoria-4fnro (ruling 2026-09-14): unnamed at birth — see horseNamePolicy.
     name: options.name || dam.pendingFoalName || unnamedHorseName,

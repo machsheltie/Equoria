@@ -124,6 +124,41 @@ describe('negative-trait chance by the mare health at foaling (Equoria-w4ivy)', 
     expect(breedingAnalysis.damHealthGrade).toBe('good');
     expect(breedingAnalysis.pregnancyBonus.negativeChance).toBe(40);
   });
+
+  it('derives breedingAnalysis.feedQuality from canonical horseHealthGrade even when raw healthStatus is Excellent (Equoria-26egc)', async () => {
+    const excellentDam = await pregnantMare('fq-excellent', {
+      bondScore: 50,
+      lastVettedDate: vettedDaysAgo(0),
+      lastFedDate: new Date(),
+    });
+    const veryGoodDam = await pregnantMare('fq-verygood', {
+      bondScore: 50,
+      lastVettedDate: vettedDaysAgo(10),
+      lastFedDate: new Date(),
+    });
+    const fairDam = await pregnantMare('fq-fair', {
+      bondScore: 50,
+      lastVettedDate: vettedDaysAgo(22),
+      lastFedDate: new Date(),
+    });
+    const badDam = await pregnantMare('fq-bad', {
+      bondScore: 50,
+      lastVettedDate: vettedDaysAgo(29),
+      lastFedDate: new Date(),
+    });
+
+    const [excRes, vgRes, fairRes, badRes] = await Promise.all([
+      foalWith(excellentDam.id),
+      foalWith(veryGoodDam.id),
+      foalWith(fairDam.id),
+      foalWith(badDam.id),
+    ]);
+
+    expect(excRes.breedingAnalysis.feedQuality).toBe(90);
+    expect(vgRes.breedingAnalysis.feedQuality).toBe(82);
+    expect(fairRes.breedingAnalysis.feedQuality).toBe(55);
+    expect(badRes.breedingAnalysis.feedQuality).toBe(25);
+  });
 });
 
 describe('the foal is born with the mare health and hunger (Equoria-w4ivy)', () => {

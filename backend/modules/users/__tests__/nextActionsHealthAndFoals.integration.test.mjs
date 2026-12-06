@@ -199,6 +199,47 @@ describe('next-actions respects the health gate (Equoria-3tna6)', () => {
     expect(types.filter(t => t === 'visit-vet')).toHaveLength(1);
     expect(types).not.toContain('feed');
   });
+
+  it('omits visit-vet for a retired non-in-foal horse, but keeps it for a retired in-foal mare (Equoria-1re40)', async () => {
+    const user = await makeUser();
+    const retiredOpen = await createTestHorse(
+      prisma,
+      {
+        name: `TestFixture-26egc-RetOpen-${rand()}`,
+        sex: 'Mare',
+        age: 22,
+        dateOfBirth: competitionDateOfBirth(22),
+        healthStatus: 'Injured',
+        lastFedDate: new Date(),
+        lastVettedDate: gameCalendarDate(),
+        userId: user.id,
+      },
+      horseIds,
+    );
+    const retiredInFoal = await createTestHorse(
+      prisma,
+      {
+        name: `TestFixture-26egc-RetFoal-${rand()}`,
+        sex: 'Mare',
+        age: 22,
+        dateOfBirth: competitionDateOfBirth(22),
+        healthStatus: 'Injured',
+        lastFedDate: new Date(),
+        lastVettedDate: gameCalendarDate(),
+        inFoalSinceDate: new Date(Date.now() - 2 * DAY),
+        userId: user.id,
+      },
+      horseIds,
+    );
+
+    const actions = await actionsFor(user);
+    expect(actions.filter(a => a.horseId === retiredOpen.id)).toHaveLength(0);
+    expect(actions.filter(a => a.horseId === retiredInFoal.id && a.type === 'visit-vet')).toEqual([
+      expect.objectContaining({
+        metadata: expect.objectContaining({ healthStatus: 'Bad', displayedHealth: 'Bad' }),
+      }),
+    ]);
+  });
 });
 
 describe('groom-foal follows game age, not FoalDevelopment.isActive (Equoria-fr2kg Q11)', () => {
