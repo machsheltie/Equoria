@@ -188,6 +188,24 @@ describe('evaluateHorseTraitReveal — the owner ladder on real horses and groom
     expect(receipt.traitRevealCompletedAt.getTime()).toBe(NOW.getTime());
   }, 60_000);
 
+  it('leaves a pre-cutover completion inside the nightly scan undated', async () => {
+    const modifiers = { positive: [], negative: [], hidden: ['brave'], [revealProgressKey]: SETTINGS.lastDayOfLife };
+    const horse = await makeHorse({ livedDays: SETTINGS.lastDayOfLife + 1, modifiers });
+    const result = await runNightlyTraitReveal({
+      settings: SETTINGS,
+      rng: () => {
+        throw new Error('An evaluated day must not roll again');
+      },
+      now: NOW,
+      horseIds: [horse.id],
+    });
+    expect(result).toEqual({ skipped: null, horsesEvaluated: 1, changes: 0, errors: 0 });
+    const [receipt] = await prisma.$queryRaw`
+      SELECT "traitRevealCompletedAt" FROM "horses" WHERE "id" = ${horse.id}`;
+    expect(receipt.traitRevealCompletedAt).toBeNull();
+    expect(await stored(horse.id)).toEqual(modifiers);
+  }, 60_000);
+
   it('a groomed day past the gate keeps rolling: the same seed gives the same days on two horses', async () => {
     const outcome = async () => {
       const horse = await makeHorse({

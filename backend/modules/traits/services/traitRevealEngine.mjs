@@ -236,11 +236,18 @@ export async function evaluateHorseTraitReveal(
       throughDay === settings.lastDayOfLife &&
       horse.traitRevealCompletedAt === null;
     if (throughDay <= evaluatedThrough) {
-      // Time-back may re-open the final evaluation, but it does not erase any
-      // rolled day, trait transition, or history entry. Only re-issue the receipt.
+      // Reissue only a receipt cleared by a still-applied time-back. A horse
+      // that finished before receipts existed has no recorded completion time.
       if (shouldComplete) {
         await tx.$executeRaw`
-          UPDATE "horses" SET "traitRevealCompletedAt" = ${now.toISOString()}::timestamp WHERE "id" = ${horseId}`;
+          UPDATE "horses" h
+          SET "traitRevealCompletedAt" = ${now.toISOString()}::timestamp
+          WHERE h."id" = ${horseId} AND EXISTS (
+            SELECT 1 FROM "time_back_changes" c
+            JOIN "time_backs" b ON b."id" = c."timeBackId"
+            WHERE c."tableName" = 'horses' AND c."field" = 'traitRevealCompletedAt'
+              AND c."rowId" = h."id"::text AND c."newValue" IS NULL AND b."reversedAt" IS NULL
+          )`;
       }
       return { horseId, daysEvaluated: 0, changes: [] };
     }
