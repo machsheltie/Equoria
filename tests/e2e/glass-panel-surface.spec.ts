@@ -136,4 +136,53 @@ test.describe('Glass Panel Surface — Story 22-4', () => {
       maxDiffPixelRatio: 0.02,
     });
   });
+
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 375, height: 812 },
+  ]) {
+    test(`login legal footer keeps accessible link targets at ${viewport.width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.goto('/login', { waitUntil: 'domcontentloaded' });
+
+      const footer = page.getByRole('contentinfo');
+      const navigation = footer.getByRole('navigation', { name: 'Legal and support' });
+      await expect(navigation.getByRole('link')).toHaveCount(4);
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+      });
+      const copyrightCenter =
+        viewport.width === 1440
+          ? await footer.getByText(/all rights reserved/i).evaluate((text) => {
+              const bounds = text.getBoundingClientRect();
+              return bounds.y + bounds.height / 2;
+            })
+          : undefined;
+
+      for (const [name, path] of [
+        ['Legal', '/legal'],
+        ['Terms of Service', '/terms'],
+        ['Privacy Policy', '/privacy'],
+        ['Support', '/support'],
+      ]) {
+        const link = navigation.getByRole('link', { name, exact: true });
+        await expect(link).toHaveAttribute('href', path);
+        await expect(link).toBeInViewport({ ratio: 1 });
+        const { width, height, y } = await link.evaluate((element) => {
+          const bounds = element.getBoundingClientRect();
+          return { width: bounds.width, height: bounds.height, y: bounds.y };
+        });
+        expect(width, `${name} target width`).toBeGreaterThanOrEqual(44);
+        expect(height, `${name} target height`).toBeGreaterThanOrEqual(44);
+
+        if (copyrightCenter !== undefined) {
+          expect(y + height / 2, `${name} shares the desktop copyright row`).toBeCloseTo(
+            copyrightCenter
+          );
+        }
+      }
+    });
+  }
 });

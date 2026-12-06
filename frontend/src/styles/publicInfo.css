@@ -301,6 +301,27 @@
 }
 
 /* Shared footer legal navigation (AuthFooter + DashboardLayout footer) */
+.auth-legal-footer {
+  display: flex;
+  flex-direction: column;
+  inline-size: max-content;
+  max-inline-size: 100%;
+  padding: 0.125rem var(--space-3);
+  border-block-start: 1px solid var(--border-muted);
+  text-align: center;
+}
+
+@media (min-width: 640px) {
+  .auth-legal-footer {
+    /* The footer can exceed the form column while staying inside the viewport. */
+    max-inline-size: calc(100vw - 2 * var(--space-4));
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-4);
+  }
+}
+
 .legal-footer-links {
   display: flex;
   flex-wrap: wrap;
@@ -315,7 +336,9 @@
 .legal-footer-links__link {
   display: inline-flex;
   align-items: center;
-  min-height: 2.75rem;
+  justify-content: center;
+  min-inline-size: var(--touch-target-min);
+  min-block-size: var(--touch-target-min);
   padding: 0.25rem 0.4rem;
   font-size: 0.75rem;
   color: var(--text-secondary);
