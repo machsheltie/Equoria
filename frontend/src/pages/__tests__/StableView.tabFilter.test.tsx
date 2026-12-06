@@ -11,12 +11,14 @@
 import { beforeEach, describe, it, expect } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { server } from '@/test/msw/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 import StableView from '../StableView';
+
+const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 function renderPage() {
   const qc = new QueryClient({
@@ -41,6 +43,42 @@ describe('StableView — category tab filter (Equoria-o5hub.30)', () => {
     expect(screen.getByRole('tab', { name: 'View All' })).toHaveAttribute('aria-selected', 'true');
     expect(await screen.findByText('Storm Runner')).toBeInTheDocument();
     expect(screen.getByText('Midnight Dream')).toBeInTheDocument();
+  });
+
+  it('announces that the roster is loading while the request is unresolved', () => {
+    server.use(
+      http.get(`${base}/api/v1/horses`, async () => {
+        await delay('infinite');
+        return HttpResponse.json({ success: true, data: [] });
+      })
+    );
+    renderPage();
+
+    expect(screen.getByRole('status', { name: 'Loading horses' })).toHaveAttribute(
+      'aria-busy',
+      'true'
+    );
+    expect(screen.queryByText('Your stable is empty')).not.toBeInTheDocument();
+  });
+
+  it('announces a failed roster request and loads horses when retried', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get(
+        `${base}/api/v1/horses`,
+        () => HttpResponse.json({ message: 'Roster unavailable' }, { status: 503 }),
+        { once: true }
+      )
+    );
+    renderPage();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Unable to Load Horses');
+    expect(screen.queryByText('Your stable is empty')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Try Again' }));
+
+    expect(await screen.findByText('Storm Runner')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('Stallions tab filters to the stallion only', async () => {
@@ -78,7 +116,6 @@ describe('StableView — category tab filter (Equoria-o5hub.30)', () => {
       { id: 4, name: 'Grown Filly', sex: 'Filly', ageYears: 20 },
       { id: 5, name: 'Retired Mare', sex: 'Mare', ageYears: 21 },
     ];
-    const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
     server.use(
       http.get(`${base}/api/v1/horses`, () => HttpResponse.json({ success: true, data: roster }))
     );

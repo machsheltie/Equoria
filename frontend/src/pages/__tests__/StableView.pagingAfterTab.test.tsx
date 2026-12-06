@@ -101,8 +101,10 @@ describe('StableView — paging after a category switch (Equoria-t1vz2)', () => 
 
     await user.click(screen.getByRole('tab', { name: 'Mares' }));
     expect(screen.getByText('No horses match your search')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Clear search' }));
+    screen.getByRole('button', { name: 'Clear search' }).focus();
+    await user.keyboard('{Enter}');
     expect(search).toHaveValue('');
+    expect(search).toHaveFocus();
     expect(within(screen.getByRole('tabpanel')).getByText('Horse 1')).toBeInTheDocument();
   });
 

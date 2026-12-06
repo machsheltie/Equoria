@@ -10,12 +10,13 @@
  * the shared EmptyState; coins render via the canonical Currency component.
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Award, Grid3X3, List, Star, Users } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { CanonicalTabs } from '@/components/ui/game';
 import { SkeletonBase } from '@/components/ui/SkeletonCard';
 import { CardGrid } from '@/components/ui/CardGrid';
+import { LoadingRegion } from '@/components/ui/state';
 import { ErrorCard } from '@/components/ui/ErrorCard';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/IconButton';
@@ -106,9 +107,14 @@ const StableView = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [search, setSearch] = useState('');
   const [sortOrder, setSortOrder] = useState('roster');
+  const searchInput = useRef<HTMLInputElement>(null);
   const handleSearchChange = (value: string) => {
     setSearch(value);
     setCurrentPage(1);
+  };
+  const handleClearSearch = () => {
+    handleSearchChange('');
+    searchInput.current?.focus();
   };
   const handleSortChange = (value: string) => {
     setSortOrder(value);
@@ -145,11 +151,13 @@ const StableView = () => {
   const renderHorseList = () => {
     if (isLoading) {
       return (
-        <CardGrid className="p-4" aria-label="Loading horses">
-          {[...Array(6)].map((_, i) => (
-            <SkeletonHorseCard key={i} />
-          ))}
-        </CardGrid>
+        <LoadingRegion label="Loading horses">
+          <CardGrid className="p-4">
+            {[...Array(6)].map((_, i) => (
+              <SkeletonHorseCard key={i} />
+            ))}
+          </CardGrid>
+        </LoadingRegion>
       );
     }
 
@@ -202,9 +210,7 @@ const StableView = () => {
           title={searchTerm ? 'No horses match your search' : `No ${activeCategory} yet`}
           description={searchTerm ? undefined : 'You have no horses in this category yet.'}
           secondaryAction={
-            searchTerm
-              ? { label: 'Clear search', onClick: () => handleSearchChange('') }
-              : undefined
+            searchTerm ? { label: 'Clear search', onClick: handleClearSearch } : undefined
           }
         />
       );
@@ -474,6 +480,7 @@ const StableView = () => {
             <label className="grid min-w-48 flex-1 gap-1 text-sm text-role-secondary">
               Search horses
               <Input
+                ref={searchInput}
                 type="search"
                 value={search}
                 onChange={(event) => handleSearchChange(event.target.value)}
