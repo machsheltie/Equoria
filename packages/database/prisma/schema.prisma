@@ -495,8 +495,6 @@ model Groom {
   starLevel         String             @default("rookie")
   /// Canonical groom personality. Enforced by grooms_personality_check.
   personality       String
-  /// Bonus trait map for rare trait acquisition (JSON object with trait names and probability bonuses)
-  bonusTraitMap     Json               @default("{}")
   /// Session rate (per session, not hourly)
   sessionRate       Decimal            @default(15.0) @db.Decimal(10, 2)
   /// Availability schedule
@@ -585,7 +583,6 @@ model Groom {
   groomAssignmentLogs GroomAssignmentLog[]
   /// Equoria-mwjst: conformation entries this groom presents at settlement.
   showEntries         ShowEntry[]
-  groomTalentSelections GroomTalentSelections?
   /// Equoria-m9lz1: the game's HIDDEN retirement schedule for this groom.
   /// Deliberately a separate table, not a column on `grooms`: the retirement
   /// age must not be discoverable until the week it takes effect, and a
@@ -1507,23 +1504,6 @@ model GroomLegacyLog {
   @@index([retiredGroomId])
   @@index([legacyGroomId])
   @@map("groom_legacy_logs")
-}
-
-model GroomTalentSelections {
-  /// Unique identifier for each talent selection record
-  id      Int     @id @default(autoincrement())
-  /// Groom these talent selections belong to
-  groomId Int     @unique
-  /// Tier 1 talent selection
-  tier1   String?
-  /// Tier 2 talent selection
-  tier2   String?
-  /// Tier 3 talent selection
-  tier3   String?
-
-  groom   Groom   @relation(fields: [groomId], references: [id], onDelete: Cascade)
-
-  @@map("groom_talent_selections")
 }
 
 model Rider {
