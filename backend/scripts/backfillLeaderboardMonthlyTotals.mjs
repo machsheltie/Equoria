@@ -16,8 +16,26 @@
  * owner ruling q256, Equoria-r9q06, Equoria-ltzro), as live settlements credit
  * it, so a horse sold since keeps its results off the buyer's totals. Only a
  * legacy row that never recorded its entrant falls back to the horse's owner.
- * Run it in a quiet moment: a settlement landing between its read and its write
- * for the current month would be set back to the history it read.
+ *
+ * Live totals keep moving while it runs (every settlement and XP award adds to
+ * them), so --apply rebuilds each table in its own transaction that first takes
+ * the table in SHARE ROW EXCLUSIVE mode (Equoria-ltzro). That mode conflicts with
+ * the ROW EXCLUSIVE lock every live INSERT ... ON CONFLICT increment takes, and
+ * with another backfill, but not with board reads:
+ *   - a writer that already added to the table makes the backfill wait until it
+ *     commits, so the history the backfill then reads includes that award;
+ *   - a writer that has not reached the table yet waits until the backfill
+ *     commits, then adds its award on top of the rebuilt figure.
+ * Without it, an award committing between the rebuild's read and its write was
+ * overwritten with the older history, and lost for good.
+ * One table per transaction, because live writers do not take the two tables in
+ * one order: a settlement's totals write players then horses
+ * (recordSettledResultTotals), but its progression awards horse Points before the
+ * owner's XP (competitionAwards). A backfill holding one table while it waited for
+ * the other could deadlock either kind of writer. Holding one table, taken as its
+ * first statement, it never waits while holding anything a writer needs. The two
+ * tables are independent figures and every write is a SET, so a run that stops
+ * between them is finished by running it again.
  *
  * Usage (never run against production without the owner's say-so):
  *   node backend/scripts/backfillLeaderboardMonthlyTotals.mjs --dry-run   # counts, writes nothing
@@ -82,19 +100,51 @@ const summed = (kind, userIds) => {
   GROUP BY "month", "category", "subjectId"`;
 };
 
+const tables = {
+  player: { table: Prisma.sql`"player_monthly_totals"`, subject: Prisma.sql`"playerId"` },
+  horse: { table: Prisma.sql`"horse_monthly_totals"`, subject: Prisma.sql`"horseId"` },
+};
+
+/** How many rows of one table the history would add or change. */
+async function countPendingOf(db, kind, userIds) {
+  const { table, subject } = tables[kind];
+  const rows = await db.$queryRaw(Prisma.sql`
+    SELECT COUNT(*)::int AS "pending" FROM (${summed(kind, userIds)}) h
+    LEFT JOIN ${table} t
+      ON t."month" = h."month" AND t."category" = h."category" AND t.${subject} = h."subjectId"
+    WHERE t."value" IS DISTINCT FROM h."value"`);
+  return Number(rows[0].pending);
+}
+
 /** How many rows of each table the history would add or change. */
 async function countPending(db, userIds) {
-  const players = await db.$queryRaw(Prisma.sql`
-    SELECT COUNT(*)::int AS "pending" FROM (${summed('player', userIds)}) h
-    LEFT JOIN "player_monthly_totals" t
-      ON t."month" = h."month" AND t."category" = h."category" AND t."playerId" = h."subjectId"
-    WHERE t."value" IS DISTINCT FROM h."value"`);
-  const horses = await db.$queryRaw(Prisma.sql`
-    SELECT COUNT(*)::int AS "pending" FROM (${summed('horse', userIds)}) h
-    LEFT JOIN "horse_monthly_totals" t
-      ON t."month" = h."month" AND t."category" = h."category" AND t."horseId" = h."subjectId"
-    WHERE t."value" IS DISTINCT FROM h."value"`);
-  return { players: Number(players[0].pending), horses: Number(horses[0].pending) };
+  return {
+    players: await countPendingOf(db, 'player', userIds),
+    horses: await countPendingOf(db, 'horse', userIds),
+  };
+}
+
+/**
+ * Rebuild one table from history in its own transaction, holding the table in
+ * SHARE ROW EXCLUSIVE mode from its first statement (see the header: no live
+ * increment can land between the history read and the write, and none is lost).
+ */
+function rebuildTable(db, kind, userIds) {
+  const { table, subject } = tables[kind];
+  return db.$transaction(
+    async tx => {
+      await tx.$executeRaw(Prisma.sql`LOCK TABLE ${table} IN SHARE ROW EXCLUSIVE MODE`);
+      const pending = await countPendingOf(tx, kind, userIds);
+      const written = await tx.$executeRaw(Prisma.sql`
+        INSERT INTO ${table} ("month", "category", ${subject}, "value")
+        SELECT "month", "category", "subjectId", "value" FROM (${summed(kind, userIds)}) h
+        ORDER BY "month", "category", "subjectId"
+        ON CONFLICT ("month", "category", ${subject}) DO UPDATE SET "value" = EXCLUDED."value"
+        WHERE ${table}."value" IS DISTINCT FROM EXCLUDED."value"`);
+      return { pending, written };
+    },
+    { maxWait: 20_000, timeout: 300_000 },
+  );
 }
 
 /**
@@ -119,25 +169,13 @@ export async function backfillLeaderboardMonthlyTotals({
       written: { players: 0, horses: 0 },
     };
   }
-  return db.$transaction(
-    async tx => {
-      const pending = await countPending(tx, userIds);
-      const players = await tx.$executeRaw(Prisma.sql`
-        INSERT INTO "player_monthly_totals" ("month", "category", "playerId", "value")
-        SELECT "month", "category", "subjectId", "value" FROM (${summed('player', userIds)}) h
-        ORDER BY "month", "category", "subjectId"
-        ON CONFLICT ("month", "category", "playerId") DO UPDATE SET "value" = EXCLUDED."value"
-        WHERE "player_monthly_totals"."value" IS DISTINCT FROM EXCLUDED."value"`);
-      const horses = await tx.$executeRaw(Prisma.sql`
-        INSERT INTO "horse_monthly_totals" ("month", "category", "horseId", "value")
-        SELECT "month", "category", "subjectId", "value" FROM (${summed('horse', userIds)}) h
-        ORDER BY "month", "category", "subjectId"
-        ON CONFLICT ("month", "category", "horseId") DO UPDATE SET "value" = EXCLUDED."value"
-        WHERE "horse_monthly_totals"."value" IS DISTINCT FROM EXCLUDED."value"`);
-      return { dryRun: false, pending, written: { players, horses } };
-    },
-    { timeout: 300_000 },
-  );
+  const players = await rebuildTable(db, 'player', userIds);
+  const horses = await rebuildTable(db, 'horse', userIds);
+  return {
+    dryRun: false,
+    pending: { players: players.pending, horses: horses.pending },
+    written: { players: players.written, horses: horses.written },
+  };
 }
 
 async function main() {

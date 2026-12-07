@@ -39,28 +39,44 @@ const playerRecords = Prisma.sql`
   WHERE r."placement" IS NOT NULL AND ${resultPlayer} IS NOT NULL
   GROUP BY ${resultPlayer}`;
 
-// A player's lifetime prize money: each prize to the player its result belongs to.
-// Horse.totalEarnings grows with every prize paid (Equoria-xal4m), so whatever a
-// horse carries beyond its results' prizes (seeded or pre-result earnings, which
-// no result attributes) stays with the horse's owner, as it always counted.
+// A player's lifetime prize money (Overall Earnings). A sale moves only the prizes
+// the seller earned (owner ruling q256, Equoria-ltzro), nothing else:
+//   - a player who entered a horse that is not theirs today is credited with
+//     exactly the prizes of the results they entered;
+//   - the horse's current owner keeps the horse's stored totalEarnings minus those
+//     prizes. Results the owner entered, and legacy results with no recorded
+//     entrant, stay inside that stored figure as they always did, so a horse that
+//     was never sold counts exactly its totalEarnings, as before.
+// Horse.totalEarnings is NOT the sum of its results' prizes: results settled
+// before Equoria-xal4m (2026-10-22, no backfill of old rows) paid prizeWon without
+// adding it to the horse, and seeded or pre-result earnings have no result at all.
+// So the stored figure can be smaller than the prizes other players entered. The
+// owner's share is then clamped at 0, never negative; each entrant still gets
+// exactly their own prizes, so no prize is counted twice. The per-horse sums are
+// computed once (enteredByOthers) and read twice.
 const playerLifetimeEarnings = Prisma.sql`
-  SELECT "subjectId", SUM("amount")::float8 AS "value", ${noRecord}
-  FROM (
-    SELECT ${resultPlayer} AS "subjectId", r."prizeWon"::float8 AS "amount"
+  WITH "enteredByOthers" AS (
+    SELECT r."horseId", r."entrantUserId" AS "subjectId", SUM(r."prizeWon")::float8 AS "amount"
     FROM "competition_results" r
     JOIN "horses" h ON h."id" = r."horseId"
     WHERE r."prizeWon" > 0
+      AND r."entrantUserId" IS NOT NULL
+      AND r."entrantUserId" IS DISTINCT FROM h."userId"
+    GROUP BY r."horseId", r."entrantUserId"
+  )
+  SELECT "subjectId", SUM("amount")::float8 AS "value", ${noRecord}
+  FROM (
+    SELECT "subjectId", "amount" FROM "enteredByOthers"
     UNION ALL
-    SELECT h."userId", h."totalEarnings"::float8 - COALESCE(p."paid", 0)
+    SELECT h."userId",
+           CASE WHEN o."amount" IS NULL THEN h."totalEarnings"::float8
+                ELSE GREATEST(h."totalEarnings"::float8 - o."amount", 0) END
     FROM "horses" h
     LEFT JOIN (
-      SELECT "horseId", SUM("prizeWon")::float8 AS "paid"
-      FROM "competition_results" WHERE "prizeWon" > 0
-      GROUP BY "horseId"
-    ) p ON p."horseId" = h."id"
-    WHERE h."totalEarnings" > COALESCE(p."paid", 0)
+      SELECT "horseId", SUM("amount") AS "amount" FROM "enteredByOthers" GROUP BY "horseId"
+    ) o ON o."horseId" = h."id"
+    WHERE h."userId" IS NOT NULL
   ) AS "earned"
-  WHERE "subjectId" IS NOT NULL
   GROUP BY "subjectId"
   HAVING SUM("amount") > 0`;
 

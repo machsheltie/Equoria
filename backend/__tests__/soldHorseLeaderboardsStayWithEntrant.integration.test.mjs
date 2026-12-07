@@ -180,10 +180,89 @@ async function recordLegacyResult() {
   Object.assign(legacy, { owner, horse });
 }
 
+// Overall Earnings fixtures (review-1 of Equoria-ltzro). Horse.totalEarnings is the
+// stored figure; results settled before Equoria-xal4m paid prizeWon without adding
+// it there, so the rows below set both as the game holds them.
+const unsold = {};
+const shortSold = {};
+const normalSold = {};
+
+/** A settled result row of `horse`, entered by `entrantUserId`, that paid `prizeWon`. */
+async function settledResult(horse, entrantUserId, prizeWon, placement = 1) {
+  const show = await createTestShow({
+    name: 'TestFixture-ltzro-earningsShow',
+    discipline: 'Dressage',
+    status: 'completed',
+    runDate: new Date(),
+  });
+  await prisma.competitionResult.create({
+    data: {
+      showId: show.id,
+      horseId: horse.id,
+      entrantUserId,
+      score: 90,
+      placement,
+      discipline: 'Dressage',
+      runDate: new Date(),
+      showName: show.name,
+      prizeWon,
+    },
+  });
+}
+
+async function recordEarningsHistories() {
+  // Never sold: an older prize (500) the stored figure never got, beside 200 the
+  // stored figure holds, and a legacy row (no recorded entrant) also outside it.
+  unsold.owner = (await createTestUser()).user;
+  unsold.horse = await createTestHorse({
+    name: 'TestFixture-ltzro-unsoldHorse',
+    userId: unsold.owner.id,
+    totalEarnings: 200,
+  });
+  await settledResult(unsold.horse, unsold.owner.id, 500);
+  await settledResult(unsold.horse, null, 100, 2);
+
+  // Sold, and the stored figure (200, pre-result earnings) is smaller than the
+  // prize the seller entered before Equoria-xal4m (500, never added to it). The
+  // buyer also owns a never-sold horse with 1000 stored.
+  shortSold.seller = (await createTestUser()).user;
+  shortSold.buyer = (await createTestUser()).user;
+  shortSold.horse = await createTestHorse({
+    name: 'TestFixture-ltzro-shortSoldHorse',
+    userId: shortSold.seller.id,
+    totalEarnings: 200,
+  });
+  await settledResult(shortSold.horse, shortSold.seller.id, 500);
+  await prisma.horse.update({ where: { id: shortSold.horse.id }, data: { userId: shortSold.buyer.id } });
+  await createTestHorse({
+    name: 'TestFixture-ltzro-buyerOtherHorse',
+    userId: shortSold.buyer.id,
+    totalEarnings: 1000,
+  });
+
+  // Sold, normal case: 300 earned before any result, then a 500 prize the seller
+  // entered (added to the stored figure, 800), the sale, and a 200 prize the buyer
+  // entered (1000 stored).
+  normalSold.seller = (await createTestUser()).user;
+  normalSold.buyer = (await createTestUser()).user;
+  normalSold.horse = await createTestHorse({
+    name: 'TestFixture-ltzro-normalSoldHorse',
+    userId: normalSold.seller.id,
+    totalEarnings: 800,
+  });
+  await settledResult(normalSold.horse, normalSold.seller.id, 500);
+  await prisma.horse.update({
+    where: { id: normalSold.horse.id },
+    data: { userId: normalSold.buyer.id, totalEarnings: 1000 },
+  });
+  await settledResult(normalSold.horse, normalSold.buyer.id, 200);
+}
+
 beforeAll(async () => {
   await settleRiddenThenSell();
   await enterConformationThenSellThenSettle();
   await recordLegacyResult();
+  await recordEarningsHistories();
 }, 180000);
 
 afterAll(async () => {
@@ -217,6 +296,35 @@ describe('Overall player boards and "Your rankings" credit the entrant (Equoria-
     const summary = await rankSummary(legacy.owner.id);
     expect(summary.playerWins).toBe(1);
     expect(summary.playerEarnings).toBe(legacyPrize);
+  });
+});
+
+describe('Overall Earnings moves only what a sale moves (Equoria-ltzro review-1)', () => {
+  const earnings = async userId => (await loadPlayerStanding('playerEarnings', userId))?.primaryStat ?? null;
+
+  it('a horse never sold counts exactly its stored totalEarnings, as before, even when older prizes are missing from it', async () => {
+    // Today's board: SUM(Horse.totalEarnings) of the owner's horses = 200. The
+    // 500 prize from before Equoria-xal4m and the legacy 100 are not added on top.
+    expect(await earnings(unsold.owner.id)).toBe(200);
+  });
+
+  it('a sold horse whose stored figure is smaller than the prize the seller entered: no negative share, no double count', async () => {
+    // The seller is credited exactly the prize they entered.
+    expect(await earnings(shortSold.seller.id)).toBe(500);
+    // The buyer's share of the sold horse is 200 - 500, clamped at 0: their
+    // figure is their other horse's 1000, neither reduced (700) nor increased.
+    expect(await earnings(shortSold.buyer.id)).toBe(1000);
+    const summary = await rankSummary(shortSold.buyer.id);
+    expect(summary.playerEarnings).toBe(1000);
+  });
+
+  it('a sold horse, normal case: the seller keeps their prize, the buyer keeps the rest of the stored figure', async () => {
+    expect(await earnings(normalSold.seller.id)).toBe(500);
+    // 1000 stored - 500 the seller entered = the 300 earned before any result
+    // plus the 200 the buyer entered.
+    expect(await earnings(normalSold.buyer.id)).toBe(500);
+    const seller = await rankSummary(normalSold.seller.id);
+    expect(seller.playerEarnings).toBe(500);
   });
 });
 
