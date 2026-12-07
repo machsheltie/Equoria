@@ -63,7 +63,7 @@ function documentedRule(
   });
 }
 
-function broadRule(rulingRef, extra = {}) {
+function broadRule(rulingRef) {
   return Object.freeze({
     mode: 'broad',
     documentedBreeds: emptyList,
@@ -71,7 +71,6 @@ function broadRule(rulingRef, extra = {}) {
     excludedBreeds: emptyList,
     rareFounder: false,
     rulingRef,
-    ...extra,
   });
 }
 
@@ -215,37 +214,41 @@ const provenanceRules = Object.freeze({
   MITF_SW8: documentedRule(['Thoroughbred'], { rulingRef: 'q408' }),
   MITF_SW9: documentedRule(['Andalusian'], { rulingRef: 'q408' }),
   PAX3_SW10: documentedRule(['Andalusian'], { rulingRef: 'q408' }),
+  // Breed names below are Equoria breed names (backend/data/breeds/*.txt). The
+  // Vault's Franches-Montagnes stallion is Equoria's 'Freiberger'.
   MITF_Mac: Object.freeze({
     mode: 'singleCaseReference',
-    documentedBreeds: uniqueFrozen(['Freiberger', 'Franches-Montagnes']),
+    documentedBreeds: uniqueFrozen(['Freiberger']),
     gameplayOnlyBreeds: emptyList,
     excludedBreeds: emptyList,
     rareFounder: false,
     rulingRef: 'q408',
   }),
 
-  // Equoria-8xxnf.10 — Paso Fino Tiger-Eye (SLC24A5_TE1 / SLC24A5_TE2)
-  SLC24A5_TE1: documentedRule(['Paso Fino', 'Puerto Rican Paso Fino'], {
+  // Equoria-8xxnf.10 — Tiger-Eye (SLC24A5_TE1 / SLC24A5_TE2). The Vault's
+  // Puerto Rican Paso Fino study population is Equoria's 'Paso Fino'.
+  SLC24A5_TE1: documentedRule(['Paso Fino'], { rulingRef: 'q408', rareFounder: false }),
+  SLC24A5_TE2: documentedRule(['Paso Fino'], { rulingRef: 'q408', rareFounder: false }),
+
+  // Equoria-8xxnf.10 — Curly coat (CURLY_KRT25 / CURLY_SP6). The Vault names no
+  // study breed; the scope is Equoria's one breed defined by the curly coat.
+  CURLY_KRT25: documentedRule(['American Bashkir Curly'], {
     rulingRef: 'q408',
     rareFounder: false,
   }),
-  SLC24A5_TE2: documentedRule(['Paso Fino', 'Puerto Rican Paso Fino'], {
+  CURLY_SP6: documentedRule(['American Bashkir Curly'], { rulingRef: 'q408', rareFounder: false }),
+
+  // Equoria-8xxnf.10 — Linked classic-roan KIT marker haplotypes (never causal).
+  // Breed-scoped per master spec §18.3 and q428: only the populations the Vault
+  // names (RN1: the American Quarter Horse of Everts 2025's title; RN2: North
+  // American stock ancestry; RN3: Quarter/Paint samples). Roans in other breeds
+  // whose seed file allows Rn use the roanUnknownKit route. Never a breed whose
+  // seed file allows only rn/rn.
+  KIT_RN1: documentedRule(['American Quarter Horse'], {
     rulingRef: 'q408',
     rareFounder: false,
+    extra: { linkedMarkerOnly: true },
   }),
-
-  // Equoria-8xxnf.10 — Curly coat (CURLY_KRT25 / CURLY_SP6)
-  CURLY_KRT25: documentedRule(
-    ['American Bashkir Curly', 'North American Curly Horse', 'Missouri Fox Trotter'],
-    { rulingRef: 'q408', rareFounder: false },
-  ),
-  CURLY_SP6: documentedRule(
-    ['American Bashkir Curly', 'North American Curly Horse', 'Missouri Fox Trotter'],
-    { rulingRef: 'q408', rareFounder: false },
-  ),
-
-  // Equoria-8xxnf.10 — Linked classic-roan KIT marker haplotypes (never causal)
-  KIT_RN1: broadRule('q408', { linkedMarkerOnly: true }),
   KIT_RN2: documentedRule(stockFamilyBreeds, {
     rulingRef: 'q408',
     rareFounder: false,
@@ -518,6 +521,15 @@ export function evaluateWhitePatternPairViability(variantA, variantB) {
   }
   if (aEntry.gene !== bEntry.gene) {
     return { viable: true, rerollRequired: false, reason: 'independentLoci' };
+  }
+  // A linked marker haplotype (RN1-RN3) is not a coding allele, so it forms no
+  // coding compound with another variant at the same gene. Its own homozygote
+  // still follows the zygosity evidence above (q394).
+  if (
+    aEntry.associationKind === 'linkedHaplotypeMarker' ||
+    bEntry.associationKind === 'linkedHaplotypeMarker'
+  ) {
+    return { viable: true, rerollRequired: false, reason: 'linkedMarkerNotCodingCompound' };
   }
   const bothObservedViable =
     aEntry.zygosityEvidence.homozygous === 'observedViable' &&

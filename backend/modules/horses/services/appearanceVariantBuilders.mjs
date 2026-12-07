@@ -119,17 +119,32 @@ export function mapping(assembly, fields = {}) {
   };
 }
 
+/**
+ * Whether a record may be called a causal allele. Derived from the evidence
+ * tier, never asserted above it: only tier A (validated causal) qualifies.
+ * Mixed labels such as A/B take the lower tier, so they do not qualify, and
+ * neither do linked marker haplotypes. The precision audit defines C as "not
+ * proven causal" and B as association with an incomplete causal mechanism. A
+ * record may pass `isCausalAllele: false` to opt out; passing `true` above its
+ * tier is a data error.
+ */
+function causalFlag(fields) {
+  const tierAllows =
+    tierForLabel[fields.evidence] === 'aValidatedCausal' && fields.callKind !== 'haplotypeMarker';
+  if (fields.isCausalAllele === true && !tierAllows) {
+    throw new Error(
+      `isCausalAllele cannot be asserted for evidence ${fields.evidence} (${fields.callKind ?? 'SNV'})`,
+    );
+  }
+  return tierAllows && fields.isCausalAllele !== false;
+}
+
 function commonFields(fields) {
-  const defaultCausal =
-    fields.callKind !== 'haplotypeMarker' &&
-    fields.evidence !== 'LEGACY' &&
-    fields.evidence !== 'D' &&
-    fields.evidence !== 'Q/B';
   return {
     sameSiteGroup: fields.site ?? null,
     copyNumber: fields.copyNumber ?? null,
     markerLoci: fields.markerLoci ?? [],
-    isCausalAllele: fields.isCausalAllele ?? defaultCausal,
+    isCausalAllele: causalFlag(fields),
     associationKind:
       fields.associationKind ??
       (fields.callKind === 'haplotypeMarker'

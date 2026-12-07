@@ -83,11 +83,11 @@ export const whitePatternVariants = [
     associationKind: 'linkedHaplotypeMarker',
     citation: 'Everts 2025, PMID 40564257, PMC12189688',
     evidenceNotes:
-      'Associated KIT-region marker haplotype, not a causal roan mutation; never flatten to Rn. RN1/RN1 and RN1/RN2 horses observed viable.',
+      'Associated KIT-region marker haplotype, not a causal roan mutation; never flatten to Rn. RN1/RN1 and RN1/RN2 horses observed viable. The Vault says only "multiple breeds" and names the American Quarter Horse (Everts 2025 title); no other population is listed until a Vault source names it.',
     hom: 'observedViable',
     model: 'kitClassicRoan',
     scope: 'multiBreed',
-    families: ['American Quarter Horse', 'American Paint Horse', 'Belgian Draft', 'Welsh Pony'],
+    families: ['American Quarter Horse'],
     range: 'Dominant-associated classic roan marker across multiple studied breeds',
     mappings: [
       mapping('EquCab3.0', {
@@ -303,16 +303,15 @@ export const whitePatternVariants = [
     start: 21564980,
     ref: 'T',
     alt: 'C',
-    currentHgvs: 'c.629A>G (p.N310S)',
     publishedHgvs: 'p.N310S',
     evidence: 'A',
     detection: 'researchMethodOnly',
     citations: ['Hauswirth 2012, PMID 22511888', 'PMID 23531944'],
     evidenceNotes:
-      'Single-individual de novo missense in one Franches-Montagnes stallion; no inheritance series, no ordinary founders, no assumed commercial assay, and unknown homozygous status.',
+      'Single-individual de novo missense in one Franches-Montagnes (Freiberger) stallion; no inheritance series, no ordinary founders, no assumed commercial assay, and unknown homozygous status. The Vault coding string c.629A>G is kept as published but is internally inconsistent with p.N310S (codon 310 is c.928-930), so no current coding HGVS is asserted; see registryAuthorityReconciliations.mitfMacchiatoCodingHgvs.',
     hom: 'UNKNOWN',
     scope: 'LINEAGE',
-    families: ['Freiberger', 'Franches-Montagnes'],
+    families: ['Freiberger'],
     generation: 'disabled',
     range:
       'Single-case de novo dilute/white-spotted phenotype; no inheritance series or ordinary founders',

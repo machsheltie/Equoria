@@ -1,5 +1,44 @@
-// Appearance genome (schemaVersion 2): phased chromosome copies with wild type
-// represented by absence of a call. Pure functions, no Prisma. Dark until cutover.
+/**
+ * appearanceGenome.mjs
+ *
+ * The phased molecular state of a horse's appearance genetics (genetics master
+ * spec §3 and §13, Equoria-8xxnf slice 1). Pure functions, no Prisma.
+ *
+ * Shape (schemaVersion 2):
+ *   {
+ *     schemaVersion: 2,
+ *     sexChromosomes: 'XX' | 'XY' | 'UNKNOWN',
+ *     chromosomes: {
+ *       [chromosomeId]: {
+ *         copies: [{ copyId, phasedVariants: [{ variantId, assembly, callKind, phaseQuality,
+ *                                               copyNumber?, assayId? }] }, ...],
+ *         unphasedCalls: [{ variantId, assembly, callKind, dosage }],   // copy not known
+ *         phaseResolution: 'RESOLVED' | 'UNRESOLVED',
+ *         phaseConstraints?: [{ kind: 'TRANS', variantIds: [a, b], source: 'legacyEncoded' }],
+ *       },                                         // known partial phase: a and b never share a copy
+ *     },
+ *     unplacedCalls: [{ variantId, assembly, callKind, dosage }],  // no known chromosome
+ *     legacyObservations: [{ legacyLocus, token, count, reason }],
+ *     legacyRawValues: [{ legacyLocus, value, reason }],  // legacy input kept verbatim
+ *     migrationProvenance: 'legacyInferred' | null,
+ *   }
+ *
+ * A chromosome absent from `chromosomes` is two wild-type copies. Wild type is
+ * the absence of a call, never a literal `n` variant. Unphased calls never enter
+ * transmission: a chromosome with unresolved phase cannot be passed on until its
+ * phase is inferred, tested, or sampled once and persisted.
+ *
+ * Copy-number states (STX17_G2/G3) are identified by their variantId; a call's
+ * optional copyNumber must agree with the registry record.
+ *
+ * Validation reads the canonical variant registry unless a caller passes a
+ * data-only extended registry (createExtendedVariantRegistry, spec §18.4).
+ * Copy capacity and copy-assignment search live in
+ * appearanceGenomeCopyCapacity.mjs.
+ *
+ * Slice 1 is not wired into the game. Quantitative, developmental and life-event
+ * layers arrive in later slices.
+ */
 
 import {
   getVariant,
@@ -7,6 +46,7 @@ import {
   variantRegistry,
 } from './appearanceVariantRegistry.mjs';
 import { checkCallRecord } from './appearanceCallRecord.mjs';
+import { checkCapacity, hasCopyAssignment } from './appearanceGenomeCopyCapacity.mjs';
 
 /**
  * Transmission that passes one whole parental chromosome copy with no
@@ -195,48 +235,6 @@ function validateCalls(list, path, errors, onValid) {
   });
 }
 
-/** Over-full sets (2+) of mutually exclusive variants; a set stops growing once over 1-2 copies. */
-function overfullCliques(variantIds, conflicts, dosage, limit) {
-  const found = [];
-  const extend = (clique, total, candidates) => {
-    if (clique.length >= 2 && total > limit) {
-      found.push({ clique, total });
-      return;
-    }
-    candidates.forEach((v, i) => {
-      if (clique.every(c => conflicts(c, v))) {
-        extend([...clique, v], total + dosage.get(v), candidates.slice(i + 1));
-      }
-    });
-  };
-  extend([], 0, variantIds);
-  return found;
-}
-
-/** Per-variant and joint capacity: each copy holds at most one of a mutually exclusive set. */
-function checkCapacity(chromosomeId, dosage, limit, conflicts, errors) {
-  for (const [variantId, total] of dosage) {
-    if (total > limit) {
-      errors.push({
-        code: 'dosageExceedsCopies',
-        chromosome: chromosomeId,
-        variantId,
-        dosage: total,
-        copies: limit,
-      });
-    }
-  }
-  for (const { clique, total } of overfullCliques([...dosage.keys()], conflicts, dosage, limit)) {
-    errors.push({
-      code: 'jointSiteCapacityExceeded',
-      chromosome: chromosomeId,
-      variantIds: clique,
-      dosage: total,
-      copies: limit,
-    });
-  }
-}
-
 const phaseConstraintSources = new Set(['legacyEncoded']);
 
 /**
@@ -275,57 +273,6 @@ function validatePhaseConstraints(chromosome, path, present, errors) {
     }
   });
   return pairs;
-}
-
-function copyChoices(limit, dosage) {
-  if (dosage === 1) {
-    return Array.from({ length: limit }, (_, i) => [i]);
-  }
-  return dosage === 2 && limit === 2 ? [[0, 1]] : [];
-}
-
-/**
- * Whether the unphased calls can be placed on the copies around the phased
- * calls already there: no copy holds a variant twice or two variants that may
- * not share a copy, and (when requireCis) no copy, phased calls included, ends
- * up holding half of a required cis haplotype. Only calls that conflict with,
- * or require, another present variant can fail, so only they are searched.
- */
-function hasCopyAssignment(copySets, unphasedDosage, present, conflicts, requireCis, registry) {
-  const constrained = id =>
-    getVariant(id, registry).requiresCisWith.length > 0 ||
-    [...present].some(other => other !== id && conflicts(id, other));
-  const calls = [...unphasedDosage].filter(([id]) => constrained(id)).sort((a, b) => b[1] - a[1]);
-  const placed = copySets.map(() => []);
-  const fits = (copyIndex, id) => {
-    const onCopy = [...copySets[copyIndex], ...placed[copyIndex]];
-    return !onCopy.includes(id) && onCopy.every(other => !conflicts(other, id));
-  };
-  const cisComplete = () =>
-    copySets.every((phased, i) => {
-      const onCopy = [...phased, ...placed[i]];
-      return onCopy.every(id =>
-        getVariant(id, registry).requiresCisWith.every(partner => onCopy.includes(partner)),
-      );
-    });
-  const search = index => {
-    if (index === calls.length) {
-      return !requireCis || cisComplete();
-    }
-    const [id, dosage] = calls[index];
-    for (const choice of copyChoices(copySets.length, dosage)) {
-      if (choice.every(c => fits(c, id))) {
-        choice.forEach(c => placed[c].push(id));
-        const found = search(index + 1);
-        choice.forEach(c => placed[c].pop());
-        if (found) {
-          return true;
-        }
-      }
-    }
-    return false;
-  };
-  return search(0);
 }
 
 function validateChromosome(chromosomeId, chromosome, sexChromosomes, errors, registry) {

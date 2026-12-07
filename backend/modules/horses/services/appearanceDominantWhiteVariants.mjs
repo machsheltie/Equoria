@@ -175,7 +175,9 @@ export const dominantWhiteVariants = [
     ref: 'T',
     alt: 'A',
     currentHgvs: 'c.2001A>T (p.E667D)',
-    publishedHgvs: 'c.2001A>T (p.E667D)',
+    // No published coding string is asserted: the Vault row (c.2000A>T) is the
+    // q393 typo, kept in the notes and registryAuthorityReconciliations.
+    publishedHgvs: null,
     evidenceNotes:
       'Follows OMIA 000209-9796 and owner ruling q393 (NC_009146.3:g.79548264T>A, c.2001A>T, p.E667D). Vault Design Bible tables list a 1-bp shifted g.79548265T>A / c.2000A>T row; discrepancy preserved here without editing the read-only Design Bible.',
     requiresCisWith: ['KIT_W17_L674P'],

@@ -193,14 +193,14 @@ const entries = [
     start: 143145865,
     ref: 'A',
     alt: 'T',
-    publishedHgvs: 'c.272A>T (p.F91Y)',
+    publishedHgvs: 'p.F91Y',
     evidence: 'B',
     citation: 'Mack 2017, PMID 28655738, PMC5555483',
     evidenceNotes:
-      'Precision audit classifies TE1 as B (strong association) whereas master spec §4.2 summary lists A; registry follows the conservative B tier and preserves the split. Iris-only effect, not a general coat dilution.',
+      'Precision audit classifies TE1 as B (strong association) whereas master spec §4.2 summary lists A; registry follows the conservative B tier and preserves the split. Iris-only effect, not a general coat dilution. Vault study population: Puerto Rican Paso Fino (Equoria breed Paso Fino). The Vault coding string c.272A>T is kept as published but is internally inconsistent with p.F91Y (F to Y needs c.272T>A), so no coding HGVS is asserted; see registryAuthorityReconciliations.slc24a5Te1CodingHgvs.',
     hom: 'observedViable',
     scope: 'breedLimited',
-    families: ['Puerto Rican Paso Fino', 'Paso Fino'],
+    families: ['Paso Fino'],
     range: 'Recessive/compound tiger-eye iris pigmentation; little or no coat effect',
   }),
   variant('SLC24A5_TE2', 'SLC24A5', 'ECA1', {
@@ -215,7 +215,7 @@ const entries = [
       'Precision audit classifies TE2 as B (strong association) whereas master spec §4.2 summary lists A; registry follows the conservative B tier and preserves the split. Iris-only effect in biallelic or TE1/TE2 compound states, not a general coat dilution.',
     hom: 'observedViable',
     scope: 'breedLimited',
-    families: ['Puerto Rican Paso Fino', 'Paso Fino'],
+    families: ['Paso Fino'],
     range:
       'Recessive/compound tiger-eye iris pigmentation with TE1 or TE2; little or no coat effect',
   }),
@@ -273,10 +273,10 @@ const entries = [
     evidence: 'A/B',
     citations: ['Morgenthaler 2017, PMID 29141579', 'Thomer 2018, PMID 29686323'],
     evidenceNotes:
-      'Autosomal dominant curly coat with variable hair-density reduction; epistatic over SP6 curl quality. Locus heterogeneity exists; breeds lacking documented curly provenance remain disabled.',
+      'Autosomal dominant curly coat with variable hair-density reduction; epistatic over SP6 curl quality. Locus heterogeneity exists; breeds lacking documented curly provenance remain disabled. The Vault names no study breed; the Equoria scope is American Bashkir Curly, the breed defined by this coat.',
     hom: 'observedViable',
     scope: 'breedLimited',
-    families: ['American Bashkir Curly', 'North American Curly Horse', 'Missouri Fox Trotter'],
+    families: ['American Bashkir Curly'],
     range: 'Dominant curly coat with variable hair-density reduction; epistatic over SP6',
   }),
   variant('CURLY_SP6', 'SP6', 'ECA11', {
@@ -291,7 +291,7 @@ const entries = [
       'Autosomal dominant curly coat typically without KRT25-type hair-density reduction when KRT25 mutant is absent; breeds lacking documented curly provenance remain disabled.',
     hom: 'observedViable',
     scope: 'breedLimited',
-    families: ['American Bashkir Curly', 'North American Curly Horse', 'Missouri Fox Trotter'],
+    families: ['American Bashkir Curly'],
     range: 'Dominant curly coat without KRT25-type density reduction when KRT25 variant is absent',
   }),
   variant('MBTPS2_BR1', 'MBTPS2', 'ECAX', {

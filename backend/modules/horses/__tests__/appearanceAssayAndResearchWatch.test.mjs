@@ -18,6 +18,8 @@ import {
   canPreserveArchivedAssay,
   validateAssayCallLinkage,
   validateGenomeAssays,
+  createAssayRegistry,
+  buildAssayEntry,
 } from '../services/appearanceAssayRegistry.mjs';
 import {
   researchWatchVersion,
@@ -36,7 +38,37 @@ const allowedAvailability = new Set(['available', 'limited', 'researchOnly', 'di
 const allowedDisclosureClasses = new Set(['testedDnaVariant', 'linkedMarker', 'none']);
 
 describe('dated assay availability registry (§18.2)', () => {
-  it('stores frozen, dated, source-cited assay entries separated from biological variant records', () => {
+  // Fix round 1: the real catalog documents only VGL SW1-SW8 (Vault precision audit), so
+  // gate branches with no real entry (discontinued, expiry, assembly mismatch) run against
+  // an explicit fixture registry, never against invented catalog data.
+  const fixture = (assayId, fields) =>
+    buildAssayEntry(assayId, {
+      provider: 'fixtureLab',
+      assayName: `Fixture ${assayId}`,
+      targetKind: 'directVariant',
+      firstVerified: '2026-01-01',
+      lastVerified: '2026-01-01',
+      effectiveFrom: '2026-01-01',
+      reportedAssembly: 'EquCab3.0',
+      source: 'test fixture, not seed data',
+      ...fields,
+    });
+  const fixtureRegistry = createAssayRegistry([
+    fixture('fixtureSw2CurrentV1', { targetId: 'PAX3_SW2', availability: 'available' }),
+    fixture('fixtureSw2RetiredV1', {
+      targetId: 'PAX3_SW2',
+      availability: 'discontinued',
+      reportedAssembly: 'EquCab2.0',
+      effectiveUntil: '2026-06-30',
+    }),
+    fixture('fixtureSw2ExpiredV1', {
+      targetId: 'PAX3_SW2',
+      availability: 'available',
+      effectiveUntil: '2026-06-30',
+    }),
+  ]);
+
+  it('stores frozen, source-cited assay entries separated from biological variant records', () => {
     expect(typeof assayRegistryVersion).toBe('number');
     expect(Object.isFrozen(assayRegistry)).toBe(true);
 
@@ -51,7 +83,12 @@ describe('dated assay availability registry (§18.2)', () => {
       expect(allowedTargetKinds.has(entry.targetKind)).toBe(true);
       expect(allowedAvailability.has(entry.availability)).toBe(true);
       expect(allowedDisclosureClasses.has(entry.disclosureClass)).toBe(true);
-      expect(entry.lastVerified).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      // A provider claim is dated; an unverified entry carries no date at all.
+      if (entry.availability === 'available' || entry.availability === 'limited') {
+        expect(entry.lastVerified).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      } else {
+        expect(entry.lastVerified).toBeNull();
+      }
       expect(typeof entry.sourceUrlOrDocumentId).toBe('string');
       expect(entry.sourceUrlOrDocumentId.length).toBeGreaterThan(0);
       // Zero health metadata on assays (q410).
@@ -75,43 +112,48 @@ describe('dated assay availability registry (§18.2)', () => {
         expect(assay.targetKind).toBe('linkedMarker');
         expect(assay.disclosureClass).toBe('linkedMarker');
         expect(assay.claimsCausalMutation).toBe(false);
+        // No Vault source documents a provider for these markers.
         const evaluation = evaluateAssayForDisclosure(assay.assayId, {
           asOfDate: '2026-10-30',
-          population: assay.supportedPopulations[0] ?? 'American Quarter Horse',
+          population: 'American Quarter Horse',
         });
-        expect(evaluation.eligible).toBe(true);
-        expect(evaluation.disclosureClass).toBe('linkedMarker');
-        expect(evaluation.resultLabelKind).toBe('associatedMarkerHaplotype');
+        expect(evaluation).toMatchObject({ eligible: false, reason: 'availabilityUnknown' });
         expect(evaluation.claimsCausalMutation).toBe(false);
       }
     }
   });
 
-  it('denies unknown, expired, discontinued, research-only, wrong-population, and unverified-assay claims for new disclosure', () => {
+  it('denies unknown, expired, discontinued, research-only, not-yet-effective and unverified-assay claims for new disclosure', () => {
     // Unknown assay ID denied.
+    expect(getAssay('nonExistentAssayV1')).toBeNull();
     expect(evaluateAssayForDisclosure('nonExistentAssayV1', { asOfDate: '2026-10-30' })).toMatchObject({
       eligible: false,
       reason: 'unknownAssay',
     });
 
-    // Discontinued historical EquCab2 assay denied for new disclosure, but preserved for archived records.
-    const discontinued = getAssay('vglTrpm1LpEquCab2V1');
-    expect(discontinued).not.toBeNull();
-    expect(discontinued.availability).toBe('discontinued');
-    expect(evaluateAssayForDisclosure('vglTrpm1LpEquCab2V1', { asOfDate: '2026-10-30' })).toMatchObject({
-      eligible: false,
-      reason: 'assayDiscontinued',
-    });
-    expect(canPreserveArchivedAssay('vglTrpm1LpEquCab2V1')).toBe(true);
+    // Discontinued assay denied for new disclosure, but its id is preserved for archived records.
+    expect(
+      evaluateAssayForDisclosure('fixtureSw2RetiredV1', { asOfDate: '2026-12-07', registry: fixtureRegistry }),
+    ).toMatchObject({ eligible: false, reason: 'assayDiscontinued' });
+    expect(canPreserveArchivedAssay('fixtureSw2RetiredV1', { registry: fixtureRegistry })).toBe(true);
+    expect(canPreserveArchivedAssay('fixtureSw2RetiredV1')).toBe(false);
 
-    // Date before effectiveFrom denied.
-    expect(evaluateAssayForDisclosure('vglMc1rExtensionEquCab3V1', { asOfDate: '2010-01-01' })).toMatchObject({
+    // Date before effectiveFrom, and after effectiveUntil, denied.
+    expect(
+      evaluateAssayForDisclosure('fixtureSw2CurrentV1', { asOfDate: '2025-12-31', registry: fixtureRegistry }),
+    ).toMatchObject({ eligible: false, reason: 'assayNotYetEffective' });
+    expect(
+      evaluateAssayForDisclosure('fixtureSw2ExpiredV1', { asOfDate: '2026-07-01', registry: fixtureRegistry }),
+    ).toMatchObject({ eligible: false, reason: 'assayExpired' });
+    // The documented VGL SW2 entry was observed at the 2026-10-30 cutoff, not before.
+    const sw2 = listAssaysForTarget('PAX3_SW2')[0];
+    expect(evaluateAssayForDisclosure(sw2.assayId, { asOfDate: '2026-10-29' })).toMatchObject({
       eligible: false,
       reason: 'assayNotYetEffective',
     });
 
-    // Unknown commercial availability (SW9/SW10/Macchiato/EDXW1-3/W37-39) denied.
-    for (const targetId of ['MITF_SW9', 'PAX3_SW10', 'MITF_Mac', 'HPS5_EDXW1', 'KIT_W37']) {
+    // Unknown commercial availability (SW9/SW10/Macchiato/EDXW1/W37/Tiger Eye/base colors) denied.
+    for (const targetId of ['MITF_SW9', 'PAX3_SW10', 'MITF_Mac', 'HPS5_EDXW1', 'KIT_W37', 'SLC24A5_TE1', 'MC1R_e']) {
       const assays = listAssaysForTarget(targetId);
       expect(assays.length).toBeGreaterThan(0);
       for (const assay of assays) {
@@ -134,77 +176,55 @@ describe('dated assay availability registry (§18.2)', () => {
         });
       }
     }
-
-    // Population-scoped TE1/TE2 assays accept Paso Fino and deny unsupported populations.
-    const te1Assay = listAssaysForTarget('SLC24A5_TE1')[0];
-    expect(
-      evaluateAssayForDisclosure(te1Assay.assayId, { asOfDate: '2026-10-30', population: 'Paso Fino' }),
-    ).toMatchObject({
-      eligible: true,
-      disclosureClass: 'testedDnaVariant',
-    });
-    expect(
-      evaluateAssayForDisclosure(te1Assay.assayId, { asOfDate: '2026-10-30', population: 'Thoroughbred' }),
-    ).toMatchObject({
-      eligible: false,
-      reason: 'unsupportedPopulation',
-    });
   });
 
   it('validates MolecularVariantCall assay linkage, build/assembly match, and historical archive mode', () => {
-    // Valid current EquCab3 call passes.
+    // A documented VGL SW2 call passes on or after the observation date.
+    const sw2 = listAssaysForTarget('PAX3_SW2')[0];
     expect(
       validateAssayCallLinkage(
-        {
-          variantId: 'MC1R_e',
-          assembly: 'EquCab3.0',
-          callKind: 'SNV',
-          assayId: 'vglMc1rExtensionEquCab3V1',
-        },
+        { variantId: 'PAX3_SW2', assembly: 'EquCab3.0', callKind: 'SNV', assayId: sw2.assayId },
         { asOfDate: '2026-10-30' },
       ),
     ).toEqual({ valid: true, errors: [] });
 
     // Assembly mismatch rejected on import.
     const wrongAssembly = validateAssayCallLinkage(
-      {
-        variantId: 'MC1R_e',
-        assembly: 'EquCab2.0',
-        callKind: 'SNV',
-        assayId: 'vglMc1rExtensionEquCab3V1',
-      },
-      { asOfDate: '2026-10-30' },
+      { variantId: 'PAX3_SW2', assembly: 'EquCab2.0', callKind: 'SNV', assayId: 'fixtureSw2CurrentV1' },
+      { asOfDate: '2026-12-07', registry: fixtureRegistry },
     );
     expect(wrongAssembly.valid).toBe(false);
     expect(wrongAssembly.errors.map(e => e.code)).toContain('assayAssemblyMismatch');
 
     // Target mismatch rejected.
     const wrongTarget = validateAssayCallLinkage(
-      {
-        variantId: 'ASIP_a',
-        assembly: 'EquCab3.0',
-        callKind: 'INDEL',
-        assayId: 'vglMc1rExtensionEquCab3V1',
-      },
+      { variantId: 'MITF_SW1', assembly: 'EquCab3.0', callKind: 'INDEL', assayId: sw2.assayId },
       { asOfDate: '2026-10-30' },
     );
     expect(wrongTarget.valid).toBe(false);
     expect(wrongTarget.errors.map(e => e.code)).toContain('assayTargetMismatch');
 
-    // Discontinued historical EquCab2 assay fails for new calls but passes when allowHistorical is true.
+    // A discontinued assay fails for new calls but passes when allowHistorical is true.
     const historicalCall = {
-      variantId: 'TRPM1_LP',
+      variantId: 'PAX3_SW2',
       assembly: 'EquCab2.0',
-      callKind: 'INSERTION',
-      assayId: 'vglTrpm1LpEquCab2V1',
+      callKind: 'SNV',
+      assayId: 'fixtureSw2RetiredV1',
     };
-    expect(validateAssayCallLinkage(historicalCall, { asOfDate: '2026-10-30', allowHistorical: false }).valid).toBe(
-      false,
-    );
-    expect(validateAssayCallLinkage(historicalCall, { asOfDate: '2026-10-30', allowHistorical: true })).toEqual({
-      valid: true,
-      errors: [],
-    });
+    expect(
+      validateAssayCallLinkage(historicalCall, {
+        asOfDate: '2026-12-07',
+        allowHistorical: false,
+        registry: fixtureRegistry,
+      }).valid,
+    ).toBe(false);
+    expect(
+      validateAssayCallLinkage(historicalCall, {
+        asOfDate: '2026-12-07',
+        allowHistorical: true,
+        registry: fixtureRegistry,
+      }),
+    ).toEqual({ valid: true, errors: [] });
 
     // Genome-level assay linkage validation rejects unknown/invalid assayIds while preserving dark boundaries.
     const genome = createEmptyAppearanceGenome({ sexChromosomes: 'XX' });

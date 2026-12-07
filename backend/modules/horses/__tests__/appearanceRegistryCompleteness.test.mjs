@@ -16,6 +16,10 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join, resolve } from 'node:path';
+import { getBreedProfile } from '../data/breedProfileLoader.mjs';
 import {
   variantRegistry,
   getVariant,
@@ -25,7 +29,12 @@ import {
   createExtendedVariantRegistry,
 } from '../services/appearanceVariantRegistry.mjs';
 import { variant as buildVariant } from '../services/appearanceVariantBuilders.mjs';
-import { evaluateBreedProvenance, evaluateHomozygousViability } from '../services/appearanceBreedProvenance.mjs';
+import {
+  evaluateBreedProvenance,
+  evaluateHomozygousViability,
+  evaluateWhitePatternPairViability,
+} from '../services/appearanceBreedProvenance.mjs';
+import { registryAuthorityReconciliations } from '../services/appearanceResearchWatchRegistry.mjs';
 import { createEmptyAppearanceGenome, validateAppearanceGenome } from '../services/appearanceGenome.mjs';
 import { registryCallRepresentation } from '../services/appearanceCallRecord.mjs';
 import { resolveAppearanceGenome } from '../services/appearanceMolecularResolver.mjs';
@@ -38,6 +47,17 @@ function preferredMapping(entry) {
 function phasedCall(variantId, phaseQuality = 'DIRECT') {
   return { variantId, ...registryCallRepresentation(variantId), phaseQuality };
 }
+
+const breedsDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../data/breeds');
+const seedRoanAlleles = Object.fromEntries(
+  readdirSync(breedsDir).map(file => {
+    const body = readFileSync(join(breedsDir, file), 'utf8');
+    const name = body.match(/^\('((?:[^']|'')+)', /m)[1].replace(/''/g, "'");
+    const profile = JSON.parse(body.match(/\$json\$([\s\S]*)\$json\$/)[1]);
+    return [name, profile.allowedAlleles.Rn_Roan];
+  }),
+);
+const breedHasRoan = alleles => (alleles ?? []).some(pair => /Rn/.test(pair));
 
 describe('visible-appearance registry expansion: SLC24A5 TE1/TE2 and KRT25/SP6', () => {
   it('registers SLC24A5_TE1 and SLC24A5_TE2 on ECA1 with conservative B evidence, build metadata, and Mack 2017 source', () => {
@@ -145,10 +165,8 @@ describe('visible-appearance registry expansion: SLC24A5 TE1/TE2 and KRT25/SP6',
         eligible: true,
         evidenceBasis: 'documented',
       });
-      expect(evaluateBreedProvenance(teId, 'Puerto Rican Paso Fino')).toMatchObject({
-        eligible: true,
-        evidenceBasis: 'documented',
-      });
+      // 'Puerto Rican Paso Fino' is the Vault study population, not an Equoria breed
+      // (fix round 1, minor 10); Equoria's breed is 'Paso Fino'.
       for (const nonProvenance of ['Thoroughbred', 'Arabian', 'American Quarter Horse', 'American Bashkir Curly']) {
         expect(evaluateBreedProvenance(teId, nonProvenance)).toMatchObject({
           eligible: false,
@@ -162,10 +180,7 @@ describe('visible-appearance registry expansion: SLC24A5 TE1/TE2 and KRT25/SP6',
         eligible: true,
         evidenceBasis: 'documented',
       });
-      expect(evaluateBreedProvenance(curlyId, 'Missouri Fox Trotter')).toMatchObject({
-        eligible: true,
-        evidenceBasis: 'documented',
-      });
+      // 'Missouri Fox Trotter' is not an Equoria breed and no Vault source names it (fix round 1).
       for (const nonProvenance of ['Thoroughbred', 'Arabian', 'Paso Fino', 'Hanoverian horse', 'Andalusian']) {
         expect(evaluateBreedProvenance(curlyId, nonProvenance)).toMatchObject({
           eligible: false,
@@ -331,12 +346,13 @@ describe('MITF Macchiato single-case record and registry authority reconciliatio
       foundationGeneration: 'disabled',
       zygosityEvidence: { heterozygous: 'observedViable', homozygous: 'UNKNOWN' },
     });
+    // Genomic coordinate only; the Vault's coding string is not pinned as correct (see the
+    // source-inconsistency test below).
     expect(preferredMapping(mac)).toMatchObject({
       assembly: 'EquCab3.0',
       startBp: 21564980,
       reference: 'T',
       alternate: 'C',
-      currentHgvs: 'c.629A>G (p.N310S)',
     });
     expect(mac.evidence.detectionBasis).toBe('researchMethodOnly');
     expect(mac.evidence.sourceIds.join(' ')).toMatch(/Hauswirth 2012|23531944/);
@@ -369,6 +385,10 @@ describe('MITF Macchiato single-case record and registry authority reconciliatio
       alternate: 'G',
       currentHgvs: 'c.2021T>C (p.L674P)',
     });
+    // Published and current HGVS stay separate: the current (q393) string is not copied into
+    // publishedHgvs; the Vault's c.2000A>T row is kept in notes and the reconciliation log.
+    expect(preferredMapping(e667d).publishedHgvs).not.toBe(preferredMapping(e667d).currentHgvs);
+    expect(preferredMapping(e667d).publishedHgvs).toBeNull();
     // Explicitly documents both the followed source (OMIA / q393) and the Vault table's 79548265 / c.2000A>T row.
     expect(e667d.evidence.notes).toMatch(/79548265/);
     expect(e667d.evidence.notes).toMatch(/c\.2000A>T/);
@@ -390,6 +410,128 @@ describe('MITF Macchiato single-case record and registry authority reconciliatio
       const entry = getVariant(id);
       expect(preferredMapping(entry).mappingVerificationStatus).toBe('notIndependentlyVerified');
       expect(entry.evidence.notes).toMatch(/OMIA|assay-level confirmation/i);
+    }
+  });
+});
+
+describe('fix round 1: causal flags, roan breed scope, marker compounds and source inconsistencies', () => {
+  it('derives isCausalAllele from the evidence tier: only tier A, never a marker, candidate or association', () => {
+    for (const entry of Object.values(variantRegistry)) {
+      const expected = entry.evidence.tier === 'aValidatedCausal' && entry.callKind !== 'haplotypeMarker';
+      expect([entry.variantId, entry.isCausalAllele]).toEqual([entry.variantId, expected]);
+    }
+    for (const id of ['KIT_W37', 'KIT_W38', 'KIT_W39', 'SLC45A2_Sno', 'KIT_W32', 'SLC45A2_Sun']) {
+      expect([id, getVariant(id).evidence.tier, getVariant(id).isCausalAllele]).toEqual([id, 'cCandidate', false]);
+    }
+    for (const id of ['HPS5_EDXW1', 'HPS5_EDXW2', 'HPS5_EDXW3', 'SLC24A5_TE1', 'SLC24A5_TE2', 'RFWD3_PATN1']) {
+      expect([id, getVariant(id).isCausalAllele]).toEqual([id, false]);
+    }
+  });
+
+  it('refuses to build a record that asserts causality above its evidence tier', () => {
+    const build = evidence =>
+      buildVariant('TEST_Claimed1', 'TEST', 'ECA5', {
+        start: 1000000,
+        ref: 'A',
+        alt: 'G',
+        evidence,
+        citation: 'causal-flag guard fixture',
+        hom: 'UNKNOWN',
+        model: 'testDataOnlyExtension',
+        isCausalAllele: true,
+      });
+    for (const evidence of ['C', 'B/C', 'B/D', 'B', 'A/B', 'D', 'Q/B']) {
+      expect(() => build(evidence)).toThrow(/isCausalAllele/);
+    }
+    expect(build('A').isCausalAllele).toBe(true);
+  });
+
+  it('never lets a roan marker found in a breed whose seed file allows only rn/rn', () => {
+    const rnOnly = Object.keys(seedRoanAlleles).filter(name => !breedHasRoan(seedRoanAlleles[name]));
+    expect(rnOnly).toEqual(expect.arrayContaining(['Arabian', 'Friesian', 'Thoroughbred']));
+    for (const rnId of ['KIT_RN1', 'KIT_RN2', 'KIT_RN3']) {
+      for (const breed of rnOnly) {
+        expect([rnId, breed, evaluateBreedProvenance(rnId, breed).eligible]).toEqual([rnId, breed, false]);
+      }
+      for (const breed of Object.keys(seedRoanAlleles)) {
+        if (evaluateBreedProvenance(rnId, breed).eligible) {
+          expect([rnId, breed, breedHasRoan(seedRoanAlleles[breed])]).toEqual([rnId, breed, true]);
+        }
+      }
+    }
+  });
+
+  it('scopes RN1 to the breed the Vault names for it and leaves other roans to the unexplained route', () => {
+    expect(evaluateBreedProvenance('KIT_RN1', 'American Quarter Horse')).toMatchObject({
+      eligible: true,
+      evidenceBasis: 'documented',
+    });
+    for (const breed of ['Arabian', 'Friesian', 'Thoroughbred', 'Paso Fino', 'Icelandic horse', 'Belgian Draft']) {
+      expect(evaluateBreedProvenance('KIT_RN1', breed)).toMatchObject({ eligible: false });
+    }
+    // Every population label on a roan marker is a Vault-named study population.
+    for (const rnId of ['KIT_RN1', 'KIT_RN2', 'KIT_RN3']) {
+      for (const family of getVariant(rnId).breedsOrFamilies) {
+        expect(['American Quarter Horse', 'American Paint Horse']).toContain(family);
+      }
+    }
+  });
+
+  it('serves the same Rn_Roan alleles from the DB breed rows as the seed files hold', () => {
+    for (const [name, alleles] of Object.entries(seedRoanAlleles)) {
+      expect([name, getBreedProfile(name).allowedAlleles.Rn_Roan]).toEqual([name, alleles]);
+    }
+  });
+
+  it('names only real Equoria breeds in the breed-provenance rules this bead added', () => {
+    const seedBreeds = new Set(Object.keys(seedRoanAlleles));
+    expect(evaluateBreedProvenance('SLC24A5_TE1', 'Puerto Rican Paso Fino').eligible).toBe(false);
+    for (const curlyId of ['CURLY_KRT25', 'CURLY_SP6']) {
+      for (const notEquoria of ['North American Curly Horse', 'Missouri Fox Trotter']) {
+        expect(evaluateBreedProvenance(curlyId, notEquoria).eligible).toBe(false);
+      }
+    }
+    for (const breed of ['Paso Fino', 'American Bashkir Curly', 'American Quarter Horse', 'American Paint Horse']) {
+      expect(seedBreeds.has(breed)).toBe(true);
+    }
+  });
+
+  it('keeps linked roan markers out of same-gene compound re-rolls, but keeps the unknown homozygote re-roll', () => {
+    for (const other of ['KIT_TO', 'KIT_W20', 'KIT_SB1', 'KIT_RN1', 'KIT_RN2']) {
+      expect(evaluateWhitePatternPairViability('KIT_RN3', other)).toMatchObject({
+        viable: true,
+        rerollRequired: false,
+      });
+    }
+    expect(evaluateWhitePatternPairViability('KIT_RN3', 'KIT_RN3')).toMatchObject({
+      rerollRequired: true,
+      reason: 'homozygousUnknown',
+    });
+    // A coding same-gene compound with an unproven homozygote still re-rolls (q394).
+    expect(evaluateWhitePatternPairViability('KIT_W5', 'KIT_W10')).toMatchObject({
+      rerollRequired: true,
+      reason: 'unprovenSameGeneCompound',
+    });
+  });
+
+  it('records the Vault TE1 and Macchiato coding strings as published but internally inconsistent', () => {
+    const te1 = registryAuthorityReconciliations.slc24a5Te1CodingHgvs;
+    const mac = registryAuthorityReconciliations.mitfMacchiatoCodingHgvs;
+    expect(te1).toMatchObject({
+      variantIds: ['SLC24A5_TE1'],
+      vaultValue: 'c.272A>T (p.F91Y)',
+      status: 'asPublishedInconsistent',
+    });
+    expect(mac).toMatchObject({
+      variantIds: ['MITF_Mac'],
+      vaultValue: 'c.629A>G (p.N310S)',
+      status: 'asPublishedInconsistent',
+    });
+    for (const id of ['SLC24A5_TE1', 'MITF_Mac']) {
+      const m = preferredMapping(getVariant(id));
+      // The inconsistent coding string is never presented as the current transcript description.
+      expect([id, m.currentHgvs]).toEqual([id, null]);
+      expect(getVariant(id).evidence.notes).toMatch(/inconsistent/i);
     }
   });
 });

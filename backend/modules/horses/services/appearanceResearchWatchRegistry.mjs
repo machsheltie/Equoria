@@ -429,4 +429,34 @@ export const registryAuthorityReconciliations = deepFreeze({
     rationale:
       'Single-family scientific provenance (Bisbee 2020, PMID 31961951) is preserved at cCandidate and research-only assay status, while owner rulings q322 and q408 authorize rare founder-line scope strictly in Gypsy Vanner / Gypsy Cob.',
   },
+  slc24a5Te1CodingHgvs: {
+    variantIds: ['SLC24A5_TE1'],
+    vaultValue: 'c.272A>T (p.F91Y)',
+    status: 'asPublishedInconsistent',
+    vaultSources: [
+      'equine_variant_registry_precision_audit_2026.md',
+      'EQUORIA_GENETICS_MASTER_SPEC §4.2',
+    ],
+    rationale:
+      'Phenylalanine (TTY) to tyrosine (TAY) changes the second codon base from T to A, so p.F91Y needs c.272T>A, not c.272A>T. The genomic record (g.143145865A>T) is unaffected. The registry asserts only p.F91Y until a corrected spec row exists; the Design Bible is not edited (q393 precedent: the spec owner corrects it).',
+  },
+  mitfMacchiatoCodingHgvs: {
+    variantIds: ['MITF_Mac'],
+    vaultValue: 'c.629A>G (p.N310S)',
+    status: 'asPublishedInconsistent',
+    vaultSources: ['equine_variant_registry_precision_audit_2026.md'],
+    rationale:
+      'Codon 310 spans c.928-930, so p.N310S (AAT to AGT) is c.929A>G. On the same MITF transcript SW3 c.837 maps to g.21567245 and SW7 c.949 to g.21559953, which bracket g.21564980, so c.629 cannot be right. The genomic record (g.21564980T>C) is unaffected. The registry asserts only p.N310S until a corrected spec row exists; the Design Bible is not edited.',
+  },
+  kitRoanMarkerBreedScope: {
+    variantIds: ['KIT_RN1', 'KIT_RN2', 'KIT_RN3'],
+    ownerRulings: ['q428'],
+    followedScope: {
+      KIT_RN1: ['American Quarter Horse'],
+      KIT_RN2: ['American Quarter Horse', 'American Paint Horse'],
+      KIT_RN3: ['American Quarter Horse', 'American Paint Horse'],
+    },
+    rationale:
+      'Master spec §18.3 makes RN1-RN3 breed-scoped associated haplotypes, and q428 keeps out genes a breed does not have. The Vault says RN1 occurs in "multiple breeds" but names only the American Quarter Horse, so RN1 is not seeded elsewhere; roans in other breeds whose seed file allows Rn use roanUnknownKit. No marker is eligible in a breed whose seed file allows only rn/rn.',
+  },
 });
