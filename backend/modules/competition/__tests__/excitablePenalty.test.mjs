@@ -201,15 +201,15 @@ describe('the term is -3 once, in the percent sum', () => {
   });
 
   it('the rule gives -3 only for an active Excitable in a listed discipline of a ridden show', () => {
-    expect(excitablePercent('Dressage', true)).toBe(-3);
-    expect(excitablePercent('Dressage', true, 'ridden')).toBe(-3);
-    expect(excitablePercent('Dressage', false)).toBe(0);
-    expect(excitablePercent('Racing', true)).toBe(0);
-    expect(excitablePercent('Legacy Trail Class', true)).toBe(0);
-    expect(excitablePercent('Conformation', true)).toBe(0);
-    expect(excitablePercent('Parade', true)).toBe(0);
-    expect(excitablePercent('Dressage', true, 'conformation')).toBe(0);
-    expect(excitablePercent('Dressage', true, 'parade')).toBe(0);
+    expect(excitablePercent({ discipline: 'Dressage', active: true })).toBe(-3);
+    expect(excitablePercent({ discipline: 'Dressage', active: true, showType: 'ridden' })).toBe(-3);
+    expect(excitablePercent({ discipline: 'Dressage', active: false })).toBe(0);
+    expect(excitablePercent({ discipline: 'Racing', active: true })).toBe(0);
+    expect(excitablePercent({ discipline: 'Legacy Trail Class', active: true })).toBe(0);
+    expect(excitablePercent({ discipline: 'Conformation', active: true })).toBe(0);
+    expect(excitablePercent({ discipline: 'Parade', active: true })).toBe(0);
+    expect(excitablePercent({ discipline: 'Dressage', active: true, showType: 'conformation' })).toBe(0);
+    expect(excitablePercent({ discipline: 'Dressage', active: true, showType: 'parade' })).toBe(0);
   });
 });
 

@@ -16,7 +16,7 @@
  */
 
 import { hiddenTraitSet, publicTraitModifiers } from '../../traits/index.mjs';
-import { isKnownDiscipline, isRiddenShowType } from './disciplineRules.mjs';
+import { isKnownDiscipline, parseTraitRuleOptions } from './disciplineRules.mjs';
 
 /** The stored trait id of Competitive. */
 export const competitiveTraitKey = 'competitive';
@@ -55,24 +55,28 @@ export function isCompetitiveRider(rider) {
   );
 }
 
+const competitiveOptionKeys = Object.freeze(['discipline', 'active', 'rider', 'showType']);
+
 /**
  * The Competitive percent term for one entry: +3 for an active Competitive horse ridden
  * by a Competitive rider in a ridden show in one of the 24 competition disciplines,
  * otherwise 0.
- * @param {string} discipline - the show's discipline name
- * @param {boolean} competitiveActive
- * @param {unknown} rider - the Rider row of the entry's active assignment, or null
- * @param {string|null} [showType] - the show's type; a stored show is always 'ridden',
- *   'conformation' or 'parade', and only 'ridden' can carry the term
+ * @param {Object} options
+ * @param {string} options.discipline - the show's discipline name
+ * @param {boolean} options.active - whether Competitive is active on the horse
+ * @param {unknown} [options.rider] - the Rider row of the entry's active assignment, or null
+ * @param {string|null} [options.showType] - the show's type; a stored show is always
+ *   'ridden', 'conformation' or 'parade', and only 'ridden' can carry the term
  * @returns {number}
  */
-export function competitivePercent(discipline, competitiveActive, rider, showType = 'ridden') {
-  if (
-    !competitiveActive ||
-    !isRiddenShowType(showType) ||
-    !isKnownDiscipline(discipline) ||
-    !isCompetitiveRider(rider)
-  ) {
+export function competitivePercent(options, ...extra) {
+  const { discipline, active, ridden } = parseTraitRuleOptions(
+    'competitivePercent',
+    options,
+    extra.length,
+    competitiveOptionKeys,
+  );
+  if (!active || !ridden || !isKnownDiscipline(discipline) || !isCompetitiveRider(options.rider)) {
     return 0;
   }
   return competitiveBonusPercent;

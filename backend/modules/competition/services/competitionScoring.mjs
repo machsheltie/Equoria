@@ -12,6 +12,7 @@ import {
   disciplineStats,
   disciplineTrainingPoints,
   isKnownDiscipline,
+  isRiddenShowType,
   temperamentPercent,
 } from '../rules/disciplineRules.mjs';
 import { healthScorePercent } from '../rules/healthScoring.mjs';
@@ -173,6 +174,9 @@ export function scoreShowEntries({
   now = new Date(),
   riderItemsByRiderId = new Map(),
 }) {
+  // Validate showType up front so an unknown value fails loudly even for an
+  // empty entry list (Equoria-nt94k).
+  isRiddenShowType(show.showType);
   // A show row whose discipline is outside the 24 (a legacy name) keeps the
   // pre-B4a flat 5-stat average, so the show still settles instead of failing
   // the nightly run.
@@ -267,37 +271,36 @@ export function scoreShowEntries({
     const riderPercent = (bonusPercent - penaltyPercent) * 100;
     // Fragile (Equoria-t2qhe): -1% in twelve strenuous disciplines of a ridden show, a
     // separate recorded term; conformation and parade never use normal traits (Q-DESK-450).
-    const fragileTerm = fragilePercent(
-      show.discipline,
-      hasActiveFragile(h.epigeneticModifiers),
-      show.showType,
-    );
+    const fragileTerm = fragilePercent({
+      discipline: show.discipline,
+      active: hasActiveFragile(h.epigeneticModifiers),
+      showType: show.showType,
+    });
     // Biddable (Equoria-hvvt5, Q-DESK-444): +3% in a ridden show where the matrix marks
     // Willing +1, a separate recorded term; conformation, parade and legacy disciplines get 0.
-    const biddableTerm = biddablePercent(
-      show.discipline,
-      hasActiveBiddable(h.epigeneticModifiers),
-      undefined,
-      show.showType,
-    );
+    const biddableTerm = biddablePercent({
+      discipline: show.discipline,
+      active: hasActiveBiddable(h.epigeneticModifiers),
+      showType: show.showType,
+    });
     // Competitive (Equoria-8fvwf, Q-DESK-444): +3% in a ridden show only when the rider of
     // this entry's active assignment is Competitive; its own recorded term, never folded into
     // the rider's discipline affinity above. No trainer or groom is read; conformation and
     // parade get 0 (Q-DESK-450).
-    const competitiveTerm = competitivePercent(
-      show.discipline,
-      hasActiveCompetitive(h.epigeneticModifiers),
-      assignment?.rider ?? null,
-      show.showType,
-    );
+    const competitiveTerm = competitivePercent({
+      discipline: show.discipline,
+      active: hasActiveCompetitive(h.epigeneticModifiers),
+      rider: assignment?.rider ?? null,
+      showType: show.showType,
+    });
     // Excitable (Equoria-p0jtz, Q-DESK-444): -3% in eleven calm or precise disciplines, a
     // separate recorded term; only a ridden show carries it, never conformation or parade
     // (Q-DESK-450), and the temperament term above is left exactly as the matrix gives it.
-    const excitableTerm = excitablePercent(
-      show.discipline,
-      hasActiveExcitable(h.epigeneticModifiers),
-      show.showType,
-    );
+    const excitableTerm = excitablePercent({
+      discipline: show.discipline,
+      active: hasActiveExcitable(h.epigeneticModifiers),
+      showType: show.showType,
+    });
     const percentTerms = [
       luckPercent,
       riderPercent,

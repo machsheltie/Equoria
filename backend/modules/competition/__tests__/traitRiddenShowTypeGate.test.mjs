@@ -1,11 +1,13 @@
 /**
- * traitRiddenShowTypeGate.test.mjs (Equoria-tm61p)
+ * traitRiddenShowTypeGate.test.mjs (Equoria-tm61p, Equoria-nt94k)
  *
  * Owner ruling 2026-12-07 (Q-DESK-450): conformation and parade classes never use a
  * horse's normal traits, even when a show row carries a ridden discipline name.
  * Fragile, Biddable, Competitive and Excitable share one guard (isRiddenShowType in
- * disciplineRules.mjs): only ridden show types carry their discipline percent terms,
- * and ridden shows score identically to before.
+ * disciplineRules.mjs) and one options-object signature ({ discipline, active, showType }):
+ * only ridden show types carry their discipline percent terms, unknown showType values
+ * throw instead of silently dropping effects, and legacy/misordered calls throw TypeError
+ * instead of silently returning 0. Ridden shows score identically to before.
  */
 
 import { describe, it, expect } from '@jest/globals';
@@ -76,8 +78,12 @@ function scoreOne(show, epigeneticModifiers, withRider = false) {
   return result;
 }
 
-describe('shared isRiddenShowType guard (Equoria-tm61p)', () => {
-  it('accepts ridden and omitted/null showType, and rejects parade, conformation and other values', () => {
+describe('shared isRiddenShowType guard (Equoria-tm61p, Equoria-nt94k)', () => {
+  // Old contract (tm61p): isRiddenShowType returned false for unknown values like '',
+  // 'Ridden' and 'exhibition'. New contract (Equoria-nt94k): known values are 'ridden',
+  // 'conformation', 'parade', null and undefined; any other value throws a clear Error
+  // instead of silently dropping trait effects.
+  it('accepts ridden and omitted/null showType, returns false for parade and conformation, and throws on unknown values', () => {
     expect(isRiddenShowType('ridden')).toBe(true);
     expect(isRiddenShowType(undefined)).toBe(true);
     expect(isRiddenShowType(null)).toBe(true);
@@ -85,25 +91,101 @@ describe('shared isRiddenShowType guard (Equoria-tm61p)', () => {
 
     expect(isRiddenShowType('parade')).toBe(false);
     expect(isRiddenShowType('conformation')).toBe(false);
-    expect(isRiddenShowType('')).toBe(false);
-    expect(isRiddenShowType('Ridden')).toBe(false);
-    expect(isRiddenShowType('exhibition')).toBe(false);
+
+    for (const unknown of ['', 'Ridden', 'exhibition', 'Parade', 123, true, {}]) {
+      expect(() => isRiddenShowType(unknown)).toThrow(/Unknown showType/);
+    }
   });
 
-  it('gates Fragile, Biddable, Competitive and Excitable consistently on showType', () => {
+  it('gates Fragile, Biddable, Competitive and Excitable consistently with one options-object signature', () => {
     for (const allowed of ['ridden', undefined, null]) {
-      expect(fragilePercent('Eventing', true, allowed)).toBe(-1);
-      expect(biddablePercent('Eventing', true, temperamentMatrix, allowed)).toBe(3);
-      expect(competitivePercent('Eventing', true, competitiveRider, allowed)).toBe(3);
-      expect(excitablePercent('Eventing', true, allowed)).toBe(-3);
+      expect(fragilePercent({ discipline: 'Eventing', active: true, showType: allowed })).toBe(-1);
+      expect(
+        biddablePercent({
+          discipline: 'Eventing',
+          active: true,
+          showType: allowed,
+          matrix: temperamentMatrix,
+        }),
+      ).toBe(3);
+      expect(
+        competitivePercent({
+          discipline: 'Eventing',
+          active: true,
+          rider: competitiveRider,
+          showType: allowed,
+        }),
+      ).toBe(3);
+      expect(excitablePercent({ discipline: 'Eventing', active: true, showType: allowed })).toBe(-3);
     }
 
-    for (const blocked of ['parade', 'conformation', '', 'Ridden']) {
-      expect(fragilePercent('Eventing', true, blocked)).toBe(0);
-      expect(biddablePercent('Eventing', true, temperamentMatrix, blocked)).toBe(0);
-      expect(competitivePercent('Eventing', true, competitiveRider, blocked)).toBe(0);
-      expect(excitablePercent('Eventing', true, blocked)).toBe(0);
+    for (const blocked of ['parade', 'conformation']) {
+      expect(fragilePercent({ discipline: 'Eventing', active: true, showType: blocked })).toBe(0);
+      expect(
+        biddablePercent({
+          discipline: 'Eventing',
+          active: true,
+          showType: blocked,
+          matrix: temperamentMatrix,
+        }),
+      ).toBe(0);
+      expect(
+        competitivePercent({
+          discipline: 'Eventing',
+          active: true,
+          rider: competitiveRider,
+          showType: blocked,
+        }),
+      ).toBe(0);
+      expect(excitablePercent({ discipline: 'Eventing', active: true, showType: blocked })).toBe(0);
     }
+
+    for (const unknown of ['', 'Ridden', 'exhibition']) {
+      for (const active of [true, false]) {
+        expect(() => fragilePercent({ discipline: 'Eventing', active, showType: unknown })).toThrow(/Unknown showType/);
+        expect(() =>
+          biddablePercent({
+            discipline: 'Eventing',
+            active,
+            showType: unknown,
+            matrix: temperamentMatrix,
+          }),
+        ).toThrow(/Unknown showType/);
+        expect(() =>
+          competitivePercent({
+            discipline: 'Eventing',
+            active,
+            rider: competitiveRider,
+            showType: unknown,
+          }),
+        ).toThrow(/Unknown showType/);
+        expect(() => excitablePercent({ discipline: 'Eventing', active, showType: unknown })).toThrow(
+          /Unknown showType/,
+        );
+      }
+    }
+  });
+
+  it('rejects misordered or legacy positional calls instead of silently zeroing Biddable or other traits', () => {
+    // Previously, passing showType as the 3rd arg to Biddable treated 'ridden' as the
+    // temperament matrix and silently returned 0 even in ridden shows.
+    expect(() => biddablePercent('Eventing', true, 'ridden')).toThrow(TypeError);
+    expect(() => biddablePercent('Eventing', true, temperamentMatrix, 'ridden')).toThrow(TypeError);
+    expect(() => fragilePercent('Eventing', true, 'ridden')).toThrow(TypeError);
+    expect(() => competitivePercent('Eventing', true, competitiveRider, 'ridden')).toThrow(TypeError);
+    expect(() => excitablePercent('Eventing', true, 'ridden')).toThrow(TypeError);
+
+    // Non-object, missing, array, stray trailing arg, missing active, or unknown key.
+    for (const fn of [fragilePercent, biddablePercent, competitivePercent, excitablePercent]) {
+      expect(() => fn()).toThrow(TypeError);
+      expect(() => fn(null)).toThrow(TypeError);
+      expect(() => fn(['Eventing', true])).toThrow(TypeError);
+      expect(() => fn({ discipline: 'Eventing', active: true }, 'parade')).toThrow(TypeError);
+      expect(() => fn({ discipline: 'Eventing' })).toThrow(TypeError);
+      expect(() => fn({ discipline: 'Eventing', active: true, showtype: 'parade' })).toThrow(TypeError);
+    }
+
+    expect(() => biddablePercent({ discipline: 'Eventing', active: true, matrix: 'ridden' })).toThrow(TypeError);
   });
 });
 
@@ -128,5 +210,22 @@ describe('scoreShowEntries gates all four trait terms on ridden showType across 
     const defaultRidden = scoreOne({ discipline }, allFourTraits, true);
     expect(explicitRidden.score).toBe(defaultRidden.score);
     expect(explicitRidden.breakdown).toEqual(defaultRidden.breakdown);
+  });
+
+  it('throws on an unknown showType whether horses have traits, have none, or entries is empty', () => {
+    for (const unknown of ['', 'Ridden', 'exhibition']) {
+      expect(() => scoreOne({ discipline: 'Eventing', showType: unknown }, allFourTraits, true)).toThrow(
+        /Unknown showType/,
+      );
+      expect(() => scoreOne({ discipline: 'Eventing', showType: unknown }, none, false)).toThrow(/Unknown showType/);
+      expect(() =>
+        scoreShowEntries({
+          show: { id: 0, discipline: 'Eventing', showType: unknown },
+          entries: [],
+          assignmentByHorseId: new Map(),
+          rng: rollFive,
+        }),
+      ).toThrow(/Unknown showType/);
+    }
   });
 });

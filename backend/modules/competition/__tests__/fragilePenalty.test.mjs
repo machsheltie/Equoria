@@ -164,11 +164,11 @@ describe('the term is -1 once, in the percent sum', () => {
   });
 
   it('the rule gives -1 only for an active Fragile in a listed discipline; conformation and parade get 0', () => {
-    expect(fragilePercent('Racing', true)).toBe(-1);
-    expect(fragilePercent('Racing', false)).toBe(0);
-    expect(fragilePercent('Dressage', true)).toBe(0);
-    expect(fragilePercent('Conformation', true)).toBe(0);
-    expect(fragilePercent('Parade', true)).toBe(0);
+    expect(fragilePercent({ discipline: 'Racing', active: true })).toBe(-1);
+    expect(fragilePercent({ discipline: 'Racing', active: false })).toBe(0);
+    expect(fragilePercent({ discipline: 'Dressage', active: true })).toBe(0);
+    expect(fragilePercent({ discipline: 'Conformation', active: true })).toBe(0);
+    expect(fragilePercent({ discipline: 'Parade', active: true })).toBe(0);
   });
 });
 

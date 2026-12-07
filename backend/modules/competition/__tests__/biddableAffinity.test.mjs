@@ -86,18 +86,18 @@ describe('Biddable is a canonical trait and follows the matrix', () => {
   it('a changed matrix changes eligibility with no Biddable list to edit', () => {
     const cuttingWilling = temperamentMatrix.Cutting.Willing;
     expect(cuttingWilling).not.toBe(1);
-    expect(biddablePercent('Cutting', true)).toBe(0);
+    expect(biddablePercent({ discipline: 'Cutting', active: true })).toBe(0);
     const changed = { ...temperamentMatrix, Cutting: { ...temperamentMatrix.Cutting, Willing: 1 } };
-    expect(biddablePercent('Cutting', true, changed)).toBe(biddableBonusPercent);
+    expect(biddablePercent({ discipline: 'Cutting', active: true, matrix: changed })).toBe(biddableBonusPercent);
     const dropped = { ...temperamentMatrix, Dressage: { ...temperamentMatrix.Dressage, Willing: 0 } };
-    expect(biddablePercent('Dressage', true)).toBe(biddableBonusPercent);
-    expect(biddablePercent('Dressage', true, dropped)).toBe(0);
+    expect(biddablePercent({ discipline: 'Dressage', active: true })).toBe(biddableBonusPercent);
+    expect(biddablePercent({ discipline: 'Dressage', active: true, matrix: dropped })).toBe(0);
   });
 
   it('Willing Neutral (0) and Negative (-1) both give 0', () => {
     for (const willing of [0, -1]) {
       const matrix = { Dressage: { ...temperamentMatrix.Dressage, Willing: willing } };
-      expect(biddablePercent('Dressage', true, matrix)).toBe(0);
+      expect(biddablePercent({ discipline: 'Dressage', active: true, matrix })).toBe(0);
     }
   });
 });
@@ -177,8 +177,8 @@ describe('the term is +3 once, in the percent sum', () => {
 
 describe('conformation and parade never use Biddable (ruling 2026-12-07)', () => {
   it('the rule gives 0 for Conformation and Parade', () => {
-    expect(biddablePercent('Conformation', true)).toBe(0);
-    expect(biddablePercent('Parade', true)).toBe(0);
+    expect(biddablePercent({ discipline: 'Conformation', active: true })).toBe(0);
+    expect(biddablePercent({ discipline: 'Parade', active: true })).toBe(0);
   });
 
   it('a conformation score is the same with and without an active Biddable', () => {

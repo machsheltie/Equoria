@@ -14,7 +14,7 @@
  */
 
 import { hiddenTraitSet, publicTraitModifiers } from '../../traits/index.mjs';
-import { isRiddenShowType, TEMPERAMENTS, temperamentMatrix } from './disciplineRules.mjs';
+import { parseTraitRuleOptions, TEMPERAMENTS, temperamentMatrix } from './disciplineRules.mjs';
 
 /** The stored trait id of Biddable. */
 export const biddableTraitKey = 'biddable';
@@ -44,30 +44,33 @@ export function hasActiveBiddable(epigeneticModifiers) {
   );
 }
 
+const biddableOptionKeys = Object.freeze(['discipline', 'active', 'showType', 'matrix']);
+
 /**
  * The Biddable percent term for one entry: +3 for an active Biddable in a ridden show
  * when the discipline's matrix row marks Willing as +1, otherwise 0.
- * @param {string} discipline - the show's discipline name
- * @param {boolean} biddableActive
- * @param {Readonly<Record<string, Readonly<Record<string, number>>>>} [matrix] - the
- *   temperament matrix; always the live one in play, a parameter so the rule can be
+ * @param {Object} options
+ * @param {string} options.discipline - the show's discipline name
+ * @param {boolean} options.active - whether Biddable is active on the horse
+ * @param {string|null} [options.showType] - the show's type; a stored show is always
+ *   'ridden', 'conformation' or 'parade', and only 'ridden' can carry the term
+ * @param {Readonly<Record<string, Readonly<Record<string, number>>>>} [options.matrix] -
+ *   the temperament matrix; always the live one in play, a parameter so the rule can be
  *   shown to follow a changed matrix
- * @param {string|null} [showType] - the show's type; a stored show is always 'ridden',
- *   'conformation' or 'parade', and only 'ridden' can carry the term
  * @returns {number}
  */
-export function biddablePercent(
-  discipline,
-  biddableActive,
-  matrix = temperamentMatrix,
-  showType = 'ridden',
-) {
-  if (
-    !biddableActive ||
-    !isRiddenShowType(showType) ||
-    typeof discipline !== 'string' ||
-    !Object.hasOwn(matrix, discipline)
-  ) {
+export function biddablePercent(options, ...extra) {
+  const { discipline, active, ridden } = parseTraitRuleOptions(
+    'biddablePercent',
+    options,
+    extra.length,
+    biddableOptionKeys,
+  );
+  const matrix = options.matrix === undefined ? temperamentMatrix : options.matrix;
+  if (matrix === null || typeof matrix !== 'object' || Array.isArray(matrix)) {
+    throw new TypeError('[biddablePercent] options.matrix must be a plain object');
+  }
+  if (!active || !ridden || typeof discipline !== 'string' || !Object.hasOwn(matrix, discipline)) {
     return 0;
   }
   return matrix[discipline][biddableTemperamentColumn] === 1 ? biddableBonusPercent : 0;

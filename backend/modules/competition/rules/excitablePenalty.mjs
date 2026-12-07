@@ -16,7 +16,7 @@
 
 import { DISCIPLINES } from '../../../constants/schema.mjs';
 import { hiddenTraitSet, publicTraitModifiers } from '../../traits/index.mjs';
-import { isRiddenShowType } from './disciplineRules.mjs';
+import { parseTraitRuleOptions } from './disciplineRules.mjs';
 
 /** The stored trait id of Excitable. */
 export const excitableTraitKey = 'excitable';
@@ -62,17 +62,26 @@ export function hasActiveExcitable(epigeneticModifiers) {
   );
 }
 
+const excitableOptionKeys = Object.freeze(['discipline', 'active', 'showType']);
+
 /**
  * The Excitable percent term for one entry: -3 for an active Excitable in a ridden show in
  * one of the eleven disciplines, otherwise 0.
- * @param {string} discipline - the show's discipline name
- * @param {boolean} excitableActive
- * @param {string|null} [showType] - the show's type; a stored show is always 'ridden',
- *   'conformation' or 'parade', and only 'ridden' can carry the term
+ * @param {Object} options
+ * @param {string} options.discipline - the show's discipline name
+ * @param {boolean} options.active - whether Excitable is active on the horse
+ * @param {string|null} [options.showType] - the show's type; a stored show is always
+ *   'ridden', 'conformation' or 'parade', and only 'ridden' can carry the term
  * @returns {number}
  */
-export function excitablePercent(discipline, excitableActive, showType = 'ridden') {
-  if (!excitableActive || !isRiddenShowType(showType)) {
+export function excitablePercent(options, ...extra) {
+  const { discipline, active, ridden } = parseTraitRuleOptions(
+    'excitablePercent',
+    options,
+    extra.length,
+    excitableOptionKeys,
+  );
+  if (!active || !ridden) {
     return 0;
   }
   return excitableDisciplineNames.has(discipline) ? excitablePenaltyPercent : 0;

@@ -56,18 +56,67 @@ export function isKnownDiscipline(discipline) {
   return typeof discipline === 'string' && Object.hasOwn(disciplineStats, discipline);
 }
 
+/** The three canonical Show.showType values (schema.prisma defaults to 'ridden'). */
+export const showTypes = Object.freeze(['ridden', 'conformation', 'parade']);
+const knownShowTypes = new Set(showTypes);
+
 /**
  * Shared show-type guard for normal trait discipline effects (owner ruling 2026-12-07,
- * Q-DESK-450; Equoria-tm61p): conformation and parade classes use gaits, conformation
- * scores and temperament, never a horse's normal traits, even when a parade show row
- * carries a ridden discipline name. A stored Show row defaults showType to 'ridden';
- * omitted or null inputs follow that default.
+ * Q-DESK-450; Equoria-tm61p, Equoria-nt94k): conformation and parade classes use gaits,
+ * conformation scores and temperament, never a horse's normal traits, even when a parade
+ * show row carries a ridden discipline name. A stored Show row defaults showType to
+ * 'ridden'; omitted or null inputs follow that default. Any other value (such as '',
+ * 'Ridden', 'exhibition', or a non-string) throws instead of silently dropping effects.
  *
  * @param {string|null} [showType] - the show's type ('ridden', 'conformation' or 'parade')
  * @returns {boolean} true only for ridden shows
+ * @throws {Error} For any value outside 'ridden', 'conformation', 'parade', null, or undefined.
  */
 export function isRiddenShowType(showType = 'ridden') {
-  return (showType ?? 'ridden') === 'ridden';
+  const resolved = showType ?? 'ridden';
+  if (typeof resolved !== 'string' || !knownShowTypes.has(resolved)) {
+    const formatted = typeof showType === 'string' ? JSON.stringify(showType) : String(showType);
+    throw new Error(`Unknown showType: ${formatted} (expected one of: ${showTypes.join(', ')})`);
+  }
+  return resolved === 'ridden';
+}
+
+/**
+ * Validate the single options object shared by normal trait discipline-effect rules
+ * (Equoria-nt94k). Rejects legacy positional calls, stray trailing arguments, missing
+ * boolean active flags, and unknown option keys so a misordered call fails loudly instead
+ * of silently returning 0. Checks showType before active so an unknown showType always
+ * throws.
+ *
+ * @param {string} ruleName
+ * @param {unknown} options
+ * @param {number} extraArgCount
+ * @param {readonly string[]} allowedKeys
+ * @returns {{ discipline: unknown, active: boolean, ridden: boolean }}
+ */
+export function parseTraitRuleOptions(ruleName, options, extraArgCount, allowedKeys) {
+  if (
+    extraArgCount > 0 ||
+    options === null ||
+    typeof options !== 'object' ||
+    Array.isArray(options)
+  ) {
+    throw new TypeError(
+      `[${ruleName}] expected a single options object ({ ${allowedKeys.join(', ')} })`,
+    );
+  }
+  for (const key of Object.keys(options)) {
+    if (!allowedKeys.includes(key)) {
+      throw new TypeError(
+        `[${ruleName}] unknown option "${key}" (expected keys: ${allowedKeys.join(', ')})`,
+      );
+    }
+  }
+  if (typeof options.active !== 'boolean') {
+    throw new TypeError(`[${ruleName}] options.active must be a boolean`);
+  }
+  const ridden = isRiddenShowType(options.showType);
+  return { discipline: options.discipline, active: options.active, ridden };
 }
 
 /**

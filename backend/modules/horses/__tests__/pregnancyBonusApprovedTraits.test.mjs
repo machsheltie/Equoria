@@ -51,7 +51,7 @@ describe('pregnancy-bonus pool is approved + roster-backed (Equoria-9o3n7.4)', (
     expect(fragileDisciplineKeys).toHaveLength(12);
     expect(hasActiveFragile({ negative: ['fragile'] })).toBe(true);
     for (const key of fragileDisciplineKeys) {
-      expect(fragilePercent(DISCIPLINES[key], true)).toBe(-1);
+      expect(fragilePercent({ discipline: DISCIPLINES[key], active: true })).toBe(-1);
     }
   });
 

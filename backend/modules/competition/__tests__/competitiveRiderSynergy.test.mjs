@@ -226,8 +226,8 @@ describe('the term is +3 once, beside the rider affinity and Biddable', () => {
 
 describe('conformation and parade never use Competitive (ruling 2026-12-07)', () => {
   it('the rule gives 0 for Conformation and Parade', () => {
-    expect(competitivePercent('Conformation', true, rider('competitive'))).toBe(0);
-    expect(competitivePercent('Parade', true, rider('competitive'))).toBe(0);
+    expect(competitivePercent({ discipline: 'Conformation', active: true, rider: rider('competitive') })).toBe(0);
+    expect(competitivePercent({ discipline: 'Parade', active: true, rider: rider('competitive') })).toBe(0);
   });
 
   it('a conformation score is the same with and without an active Competitive', () => {
