@@ -728,12 +728,15 @@ function listZipEntries(buffer) {
     const extraEnd = nameEnd + buffer.readUInt16LE(at + 30);
     const commentEnd = extraEnd + buffer.readUInt16LE(at + 32);
     const local = buffer.readUInt32LE(at + 42);
-    const name = buffer.toString('utf8', at + 46, nameEnd);
+    const nameBytes = buffer.subarray(at + 46, nameEnd);
+    const name = nameBytes.toString('utf8');
     const extra = buffer.subarray(nameEnd, extraEnd);
     at = commentEnd;
+    // Views into the archive, decoded only while the entry is searched, so
+    // the headers of all entries are never held as text at once.
     const header = {
-      comment: buffer.toString('utf8', extraEnd, commentEnd),
-      extra: binaryText(extra),
+      comment: buffer.subarray(extraEnd, commentEnd),
+      extra,
       localName: null,
       localExtra: null,
     };
@@ -747,10 +750,10 @@ function listZipEntries(buffer) {
       if (buffer.readUInt32LE(local) !== 0x04034b50) throw new Error('corrupt local header');
       const localNameEnd = local + 30 + buffer.readUInt16LE(local + 26);
       const start = localNameEnd + buffer.readUInt16LE(local + 28);
-      const localName = buffer.toString('utf8', local + 30, localNameEnd);
+      const localName = buffer.subarray(local + 30, localNameEnd);
       const localExtra = buffer.subarray(localNameEnd, start);
-      if (localName !== name) header.localName = localName;
-      if (!localExtra.equals(extra)) header.localExtra = binaryText(localExtra);
+      if (!localName.equals(nameBytes)) header.localName = localName;
+      if (!localExtra.equals(extra)) header.localExtra = localExtra;
       entry.body = buffer.subarray(start, start + size);
       if (entry.body.length !== size) throw new Error('truncated');
       ranges.push([local, storedDataEnd(buffer, flags, start + size, hasZip64Extra(localExtra))]);
@@ -852,13 +855,13 @@ function scanArchive(rel, buffer, findings, depth, budget) {
     // comments and the Unicode names kept in extra fields.
     const { header } = entry;
     scanText(`${label} (entry name)`, entry.name, findings);
-    scanText(`${label} (entry comment)`, header.comment, findings);
-    scanText(`${label} (extra field)`, header.extra, findings);
+    scanText(`${label} (entry comment)`, header.comment.toString('utf8'), findings);
+    scanText(`${label} (extra field)`, binaryText(header.extra), findings);
     if (header.localName !== null) {
-      scanText(`${label} (local header name)`, header.localName, findings);
+      scanText(`${label} (local header name)`, header.localName.toString('utf8'), findings);
     }
     if (header.localExtra !== null) {
-      scanText(`${label} (local extra field)`, header.localExtra, findings);
+      scanText(`${label} (local extra field)`, binaryText(header.localExtra), findings);
     }
     if (entry.folder) continue;
     let data;
