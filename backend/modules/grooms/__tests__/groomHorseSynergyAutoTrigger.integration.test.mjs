@@ -139,7 +139,9 @@ describe('Equoria-5v6g: groom horse auto-updates GroomHorseSynergy', () => {
     });
     expect(post).not.toBeNull();
     expect(post.sessionsTogether).toBe(1);
-    expect(post.synergyScore).toBe(5);
+    // Equoria-40uae, owner ruling Q-DESK-445: OLD 5 (5 x (1 + 0)); NEW the familiarity
+    // day, base 2 (a Spirited horse and a Patient groom are a neutral fit).
+    expect(post.synergyScore).toBe(2);
   }, 30000);
 
   it('adds the daily pair gain once when session count crosses four', async () => {
@@ -204,6 +206,7 @@ describe('Equoria-5v6g: groom horse auto-updates GroomHorseSynergy', () => {
       where: { groomId: groom.id, horseId: freshFoal.id },
     });
     expect(updated.sessionsTogether).toBe(4);
-    expect(updated.synergyScore).toBe(5);
+    // Equoria-40uae, owner ruling Q-DESK-445: OLD 5; NEW base 2 (neutral fit).
+    expect(updated.synergyScore).toBe(2);
   }, 30000);
 });

@@ -1,7 +1,9 @@
 /**
- * Equoria-40uae: every assign path opens the horse–person pair, a new pair starts
- * at the owner's starting score, a returning pair resumes, and the owner can read
- * it all (owner ruling 2026-12-02).
+ * Equoria-40uae: every rider and trainer assign path opens the horse–person pair,
+ * a groom pair opens with the pair's first "groom horse" press (the one canonical
+ * groom pair, GroomHorseSynergy, as it always has), a new pair starts at the
+ * owner's starting score, a returning pair resumes, and the owner can read it all
+ * (owner rulings 2026-12-02 and Q-DESK-445).
  *
  * Starting score of a genuinely new pair: 0; 5 with People Trusting (groom, rider
  * or trainer); 10 for a new rider with Adaptable once a prior rider pair of the
@@ -30,7 +32,10 @@ import { gameDayIndex } from '../utils/gameTime.mjs';
 import { createAssignment } from '../modules/grooms/services/groomAssignmentService.mjs';
 import { assignGroomToFoal } from '../modules/grooms/services/groomFoalAssignmentService.mjs';
 import { groomHorse } from '../modules/grooms/services/groomCareService.mjs';
-import { accrueAssignedStaffFamiliarity } from '../modules/horses/services/staffFamiliarityService.mjs';
+import {
+  accrueAssignedStaffFamiliarity,
+  accrueStaffFamiliarityTx,
+} from '../modules/horses/services/staffFamiliarityService.mjs';
 
 const RUN = randomBytes(4).toString('hex');
 const ORIGIN = 'http://localhost:3000';
@@ -65,9 +70,7 @@ const makeGroom = (label, personality = 'gentle') =>
   prisma.groom.create({
     data: {
       name: `TestFixture-40uae-${label}-${RUN}`,
-      speciality: 'general',
       personality,
-      skillLevel: 'expert',
       sessionRate: 40,
       startAge: 20,
       userId: user.id,
@@ -119,6 +122,9 @@ async function assignTrainer(trainerId, horseId) {
   expect(res.status).toBe(201);
   return res.body.data;
 }
+
+const groomPair = (horseId, groomId) =>
+  prisma.groomHorseSynergy.findUnique({ where: { groomIdHorseId: { groomId, horseId } } });
 
 const riderPair = (horseId, riderId) =>
   prisma.horseRiderRelationship.findUnique({ where: { horseRiderPair: { horseId, riderId } } });
@@ -188,7 +194,6 @@ describe('every assign path opens the pair at its starting score', () => {
     await assignRider(rider.id, horse.id);
     await assignTrainer(trainer.id, horse.id);
     const rows = await Promise.all([
-      prisma.horseGroomRelationship.findMany({ where: { horseId: horse.id } }),
       prisma.horseRiderRelationship.findMany({ where: { horseId: horse.id } }),
       prisma.horseTrainerRelationship.findMany({ where: { horseId: horse.id } }),
     ]);
@@ -196,6 +201,11 @@ describe('every assign path opens the pair at its starting score', () => {
       expect(list).toHaveLength(1);
       expect(list[0]).toMatchObject({ score: 0, startingScore: 0, activeAssignmentDays: 0 });
     }
+    // The groom pair opens with the first grooming together: from 0, plus that day
+    // (an Independent horse and a Gentle groom: the base 2).
+    expect(await groomPair(horse.id, groom.id)).toBeNull();
+    await groomHorse({ horseId: horse.id });
+    expect(await groomPair(horse.id, groom.id)).toMatchObject({ synergyScore: 2, sessionsTogether: 1 });
   });
 
   it('People Trusting starts a new groom, rider and trainer at 5 (the foal groom path too)', async () => {
@@ -211,20 +221,20 @@ describe('every assign path opens the pair at its starting score', () => {
     const foalGroom = await makeGroom('trustingFoal');
     await assignGroomToFoal(foal.id, foalGroom.id, user.id);
 
-    const [g, r, t, f] = await Promise.all([
-      prisma.horseGroomRelationship.findUnique({
-        where: { horseGroomPair: { horseId: horse.id, groomId: groom.id } },
-      }),
-      riderPair(horse.id, rider.id),
-      prisma.horseTrainerRelationship.findUnique({
+    expect(await riderPair(horse.id, rider.id)).toMatchObject({ score: 5, startingScore: 5 });
+    expect(
+      await prisma.horseTrainerRelationship.findUnique({
         where: { horseTrainerPair: { horseId: horse.id, trainerId: trainer.id } },
       }),
-      prisma.horseGroomRelationship.findUnique({
-        where: { horseGroomPair: { horseId: foal.id, groomId: foalGroom.id } },
-      }),
-    ]);
-    for (const row of [g, r, t, f]) {
-      expect(row).toMatchObject({ score: 5, startingScore: 5 });
+    ).toMatchObject({ score: 5, startingScore: 5 });
+
+    // Each groom pair opens at 5 with its first day together, which adds the base 2.
+    await groomHorse({ horseId: horse.id });
+    await prisma.$transaction(tx =>
+      accrueStaffFamiliarityTx(tx, { kind: 'groom', horseId: foal.id, staffId: foalGroom.id }),
+    );
+    for (const row of [await groomPair(horse.id, groom.id), await groomPair(foal.id, foalGroom.id)]) {
+      expect(row).toMatchObject({ synergyScore: 7, sessionsTogether: 1, lastDailyGain: 2 });
     }
   });
 
@@ -314,7 +324,10 @@ describe('every assign path opens the pair at its starting score', () => {
     const trainer = await makeTrainer('survive');
     await createAssignment(groom.id, horse.id, user.id);
     const trainerAssignment = await assignTrainer(trainer.id, horse.id);
-    await prisma.horseGroomRelationship.updateMany({ where: { horseId: horse.id }, data: { score: 40 } });
+    // A long history together with the groom, on the one groom pair.
+    await prisma.groomHorseSynergy.create({
+      data: { groomId: groom.id, horseId: horse.id, synergyScore: 40, sessionsTogether: 20 },
+    });
     await prisma.horseTrainerRelationship.updateMany({ where: { horseId: horse.id }, data: { score: 30 } });
 
     await prisma.groomAssignment.updateMany({
@@ -325,8 +338,8 @@ describe('every assign path opens the pair at its starting score', () => {
 
     await createAssignment(groom.id, horse.id, user.id);
     await assignTrainer(trainer.id, horse.id);
-    expect(await prisma.horseGroomRelationship.findMany({ where: { horseId: horse.id } })).toEqual([
-      expect.objectContaining({ score: 40, startingScore: 0 }),
+    expect(await prisma.groomHorseSynergy.findMany({ where: { horseId: horse.id } })).toEqual([
+      expect.objectContaining({ groomId: groom.id, synergyScore: 40, sessionsTogether: 20 }),
     ]);
     expect(await prisma.horseTrainerRelationship.findMany({ where: { horseId: horse.id } })).toEqual([
       expect.objectContaining({ score: 30, startingScore: 0 }),
@@ -399,7 +412,10 @@ describe("GET /api/v1/horses/:id/staff-familiarity (the owner's read)", () => {
     const groomToday = async () =>
       (await readFamiliarity(horse.id)).body.data.relationships.find(r => r.staffType === 'groom').today;
 
-    // Ungroomed and the groom can work: the press would be accepted, so the preview shows.
+    // Groomed together on an earlier day, so the pair has its record.
+    await groomHorse({ horseId: horse.id, now: new Date(Date.now() - 36 * 60 * 60 * 1000) });
+
+    // Ungroomed today and the groom can work: the press would be accepted, so the preview shows.
     expect(await groomToday()).toMatchObject({ accrued: false, gain: 3 });
 
     // The groom's fee is unpaid: the press would be refused, so there is no promise.

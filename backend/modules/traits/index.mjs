@@ -23,6 +23,7 @@ export {
   getTraitsByType,
   isRosterTrait,
   playerTraitDefinition,
+  playerTraitLabel,
   playerTraitLabels,
   traitRosterIds,
 } from './rules/epigeneticTraits.mjs';

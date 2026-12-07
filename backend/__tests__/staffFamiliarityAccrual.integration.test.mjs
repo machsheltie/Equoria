@@ -1,14 +1,20 @@
 /**
  * Equoria-40uae: horse–staff familiarity accrues once per Eastern game day, only
- * while the person is actively assigned (owner ruling 2026-12-02).
+ * while the person is actively assigned (owner rulings 2026-12-02 and Q-DESK-445,
+ * 2026-12-07: 0..5 a day per pair; grooms only on days the player presses "groom
+ * horse", riders and trainers once per Eastern day while assigned).
+ *
+ * A groom's familiarity is the one canonical groom–horse pair, GroomHorseSynergy
+ * (Equoria-car5d.3): its synergyScore is the familiarity and its sessionsTogether
+ * the days gained. There is no second groom pair store.
  *
  * Real database, real code: grooms are assigned with the real assignment service
- * and groomed with the real "groom horse" press; riders and trainers are assigned
- * through the real HTTP endpoints and accrue through the real nightly accrual.
- * Nothing is mocked.
+ * and groomed with the real "groom horse" press (over HTTP where the action
+ * itself is the point); riders and trainers are assigned through the real HTTP
+ * endpoints and accrue through the real nightly accrual. Nothing is mocked.
  *
- * Covered here: the groom press accrues the groom pair and never writes the wrong
- * store; same-day retries; the nightly rider/trainer accrual and its idempotency;
+ * Covered here: the groom press accrues the one groom pair and never writes the
+ * wrong store; same-day retries; the nightly rider/trainer accrual and its idempotency;
  * unassignment and reassignment (the gap does not count); two different people;
  * score bounds; the daily traits (Insecure days 1-7 / 8, Affectionate, Aloof,
  * Resilient, Adaptable) and inert hidden/dormant traits; personality
@@ -36,8 +42,6 @@ import {
   accrueAssignedStaffFamiliarity,
   accrueStaffFamiliarityTx,
 } from '../modules/horses/services/staffFamiliarityService.mjs';
-import { trainerCompatibility } from '../constants/trainerCompatibility.mjs';
-import { trainerCompatibility as trainerModifiersMatrix } from '../modules/trainers/services/trainerModifiers.mjs';
 
 const RUN = randomBytes(4).toString('hex');
 const ORIGIN = 'http://localhost:3000';
@@ -75,9 +79,7 @@ const makeGroom = (label, personality) =>
   prisma.groom.create({
     data: {
       name: `TestFixture-40uae-${label}-${RUN}`,
-      speciality: 'general',
       personality,
-      skillLevel: 'expert',
       sessionRate: 40,
       startAge: 20,
       userId: user.id,
@@ -130,9 +132,14 @@ async function assignTrainer(trainerId, horseId) {
   return res.body.data;
 }
 
+/** The canonical groom pair, with its familiarity under the shared names (score, days). */
+async function groomPair(horseId, groomId) {
+  const row = await prisma.groomHorseSynergy.findUnique({ where: { groomIdHorseId: { groomId, horseId } } });
+  return row && { ...row, score: row.synergyScore, activeAssignmentDays: row.sessionsTogether };
+}
+
 const pair = {
-  groom: (horseId, groomId) =>
-    prisma.horseGroomRelationship.findUnique({ where: { horseGroomPair: { horseId, groomId } } }),
+  groom: groomPair,
   rider: (horseId, riderId) =>
     prisma.horseRiderRelationship.findUnique({ where: { horseRiderPair: { horseId, riderId } } }),
   trainer: (horseId, trainerId) =>
@@ -181,19 +188,20 @@ beforeAll(async () => {
 afterAll(() => cleanup.run(), 60_000);
 
 describe('the groom pair grows with the daily "groom horse" press', () => {
-  it('a new assignment opens the pair at 0, and one press adds the day to the pair only', async () => {
+  it('an assignment opens no groom pair; the first press opens the canonical pair and adds the day to it only', async () => {
     const { horse, groom } = await groomedHorse('press', 'patient', { temperament: 'Nervous' });
-    const opened = await pair.groom(horse.id, groom.id);
-    expect(opened).toMatchObject({ score: 0, startingScore: 0, activeAssignmentDays: 0 });
-    expect(opened.lastAccruedGameDay).toBeNull();
+    // As the canonical pair always was: no row until the pair is first groomed.
+    expect(await pair.groom(horse.id, groom.id)).toBeNull();
 
     await groomHorse({ horseId: horse.id, now: day(1) });
 
-    const after = await pair.groom(horse.id, groom.id);
+    const after = await prisma.groomHorseSynergy.findUnique({
+      where: { groomIdHorseId: { groomId: groom.id, horseId: horse.id } },
+    });
     // Nervous horse, Patient groom: base 2 + a good personality fit 1.
     expect(after).toMatchObject({
-      score: 3,
-      activeAssignmentDays: 1,
+      synergyScore: 3,
+      sessionsTogether: 1,
       lastAccruedGameDay: gameDayIndex(day(1)),
       lastDailyGain: 3,
     });
@@ -259,7 +267,71 @@ describe('the groom pair grows with the daily "groom horse" press', () => {
       accrueStaffFamiliarityTx(tx, { kind: 'groom', horseId: horse.id, staffId: groom.id, now: day(6) }),
     );
     expect(result).toEqual({ accrued: false, reason: 'notAssigned' });
-    expect(await pair.groom(horse.id, groom.id)).toMatchObject({ score: 0, activeAssignmentDays: 0 });
+    expect(await pair.groom(horse.id, groom.id)).toBeNull();
+  });
+});
+
+describe('one groom pair store: a real Groom Horse action (Equoria-40uae after Equoria-car5d.3)', () => {
+  const groomPress = horseId => send('post', `/api/v1/grooms/care/${horseId}/groom`, {});
+
+  it('writes one familiarity gain to the canonical groom pair; a same-day retry accrues none', async () => {
+    const { horse, groom } = await groomedHorse('httpPress', 'patient', { temperament: 'Nervous' });
+
+    const pressed = await groomPress(horse.id);
+    expect(pressed.status).toBe(200);
+    // The horse-wide bond keeps its own rule (+5 a grooming, q87) for the foal and badge rules.
+    expect(pressed.body.data.bond).toBe(5);
+
+    const pairs = await prisma.groomHorseSynergy.findMany({ where: { horseId: horse.id } });
+    expect(pairs).toHaveLength(1);
+    // One gain by the familiarity rules (Q-DESK-445): base 2 + a good fit 1 = 3,
+    // not the earlier pair formula's 5 x (1 + synergy).
+    expect(pairs[0]).toMatchObject({
+      groomId: groom.id,
+      synergyScore: 3,
+      sessionsTogether: 1,
+      lastAccruedGameDay: gameDayIndex(new Date()),
+      lastDailyGain: 3,
+    });
+    expect(pairs[0].lastDailyBreakdown.map(line => line.key)).toEqual(['timeTogether', 'personalityMatch']);
+
+    const retry = await groomPress(horse.id);
+    expect(retry.status).toBe(409);
+    expect(retry.body).toMatchObject({ success: false, data: { code: 'alreadyGroomedToday' } });
+    const direct = await prisma.$transaction(tx =>
+      accrueStaffFamiliarityTx(tx, { kind: 'groom', horseId: horse.id, staffId: groom.id, now: new Date() }),
+    );
+    expect(direct).toEqual({ accrued: false, reason: 'alreadyAccruedToday' });
+    expect(await prisma.groomHorseSynergy.findMany({ where: { horseId: horse.id } })).toEqual(pairs);
+    expect((await prisma.horse.findUnique({ where: { id: horse.id } })).bondScore).toBe(5);
+  });
+
+  it('has no second groom familiarity store, and the read shows the canonical pair', async () => {
+    // The draft's separate groom table is gone from the client and the database.
+    expect(prisma.horseGroomRelationship).toBeUndefined();
+    const [{ exists }] = await prisma.$queryRaw`
+      SELECT to_regclass('public.horse_groom_relationships') IS NOT NULL AS "exists"`;
+    expect(exists).toBe(false);
+
+    const { horse, groom } = await groomedHorse('oneMeter', 'gentle', { temperament: 'Calm' });
+    await groomHorse({ horseId: horse.id, now: day(7) });
+    await groomHorse({ horseId: horse.id, now: day(8) });
+    const res = await request(app)
+      .get(`/api/v1/horses/${horse.id}/staff-familiarity`)
+      .set('Authorization', `Bearer ${token}`)
+      .set('Origin', ORIGIN);
+    expect(res.status).toBe(200);
+    const groomViews = res.body.data.relationships.filter(r => r.staffType === 'groom');
+    const canonical = await groomPair(horse.id, groom.id);
+    expect(groomViews).toEqual([
+      expect.objectContaining({
+        staff: { id: groom.id, name: groom.name },
+        score: canonical.synergyScore,
+        activeAssignmentDays: canonical.sessionsTogether,
+      }),
+    ]);
+    // Calm suits every groom: 3 a day, two days.
+    expect(canonical).toMatchObject({ synergyScore: 6, sessionsTogether: 2 });
   });
 });
 
@@ -389,9 +461,7 @@ describe('daily traits act on the pair, in order; hidden and dormant traits are 
   });
 
   it("Resilient cancels a Strict groom's clash; Adaptable cancels a Competitive trainer's clash", async () => {
-    // The trainer clash comes from the one trainer matrix: the trainers module
-    // re-exports the same object, not a copy.
-    expect(trainerModifiersMatrix).toBe(trainerCompatibility);
+    // The trainer clash comes from the one trainer matrix (constants/trainerCompatibility.mjs).
     const steady = await groomedHorse('resilient', 'strict', {
       temperament: 'Nervous',
       modifiers: { positive: ['resilient'], negative: [], hidden: [] },
@@ -446,12 +516,9 @@ describe('daily traits act on the pair, in order; hidden and dormant traits are 
 });
 
 describe('bounds and transactions', () => {
-  it('the score stops at 100, and the database refuses anything outside 0..100', async () => {
+  it('the score stops at 100, and the database refuses anything outside the bounds', async () => {
     const { horse, groom } = await groomedHorse('ceiling', 'patient', { temperament: 'Nervous' });
-    await prisma.horseGroomRelationship.update({
-      where: { horseGroomPair: { horseId: horse.id, groomId: groom.id } },
-      data: { score: 99 },
-    });
+    await prisma.groomHorseSynergy.create({ data: { groomId: groom.id, horseId: horse.id, synergyScore: 99 } });
     await groomHorse({ horseId: horse.id, now: day(50) });
     const capped = await pair.groom(horse.id, groom.id);
     expect(capped.score).toBe(100);
@@ -462,25 +529,43 @@ describe('bounds and transactions', () => {
 
     // Asserted on the refusal's own data, not .rejects.toThrow() (see
     // __tests__/helpers/expectPrismaRejection.mjs): 23514 is check_violation.
+    expect(
+      await prismaRejectionOf(
+        prisma.groomHorseSynergy.update({ where: { id: capped.id }, data: { lastDailyGain: 6 } }),
+      ),
+    ).toBe('23514 on groom_horse_synergies_lastDailyGain_range');
+    const rider = await makeRider('ceiling', 'methodical');
+    await assignRider(rider.id, horse.id);
+    const riderRow = await pair.rider(horse.id, rider.id);
     for (const score of [101, -1]) {
       expect(
-        await prismaRejectionOf(prisma.horseGroomRelationship.update({ where: { id: capped.id }, data: { score } })),
-      ).toBe('23514 on horse_groom_relationships_score_range');
+        await prismaRejectionOf(prisma.horseRiderRelationship.update({ where: { id: riderRow.id }, data: { score } })),
+      ).toBe('23514 on horse_rider_relationships_score_range');
     }
     expect(
       await prismaRejectionOf(
-        prisma.horseGroomRelationship.update({ where: { id: capped.id }, data: { lastDailyGain: 6 } }),
+        prisma.horseRiderRelationship.update({ where: { id: riderRow.id }, data: { lastDailyGain: 6 } }),
       ),
-    ).toBe('23514 on horse_groom_relationships_lastDailyGain_range');
+    ).toBe('23514 on horse_rider_relationships_lastDailyGain_range');
     expect((await pair.groom(horse.id, groom.id)).score).toBe(100);
+  });
+
+  it('a groom pair stored above the scale (before familiarity) counts as 100 and gains nothing', async () => {
+    const { horse, groom } = await groomedHorse('overScale', 'patient', { temperament: 'Nervous' });
+    await prisma.groomHorseSynergy.create({
+      data: { groomId: groom.id, horseId: horse.id, synergyScore: 110, sessionsTogether: 20 },
+    });
+    await groomHorse({ horseId: horse.id, now: day(61) });
+    expect(await pair.groom(horse.id, groom.id)).toMatchObject({
+      synergyScore: 100,
+      sessionsTogether: 21,
+      lastDailyGain: 0,
+    });
   });
 
   it('at 100 the recorded gain is 0, and the breakdown says why (Equoria-40uae)', async () => {
     const { horse, groom } = await groomedHorse('ceilingZero', 'patient', { temperament: 'Nervous' });
-    await prisma.horseGroomRelationship.update({
-      where: { horseGroomPair: { horseId: horse.id, groomId: groom.id } },
-      data: { score: 100 },
-    });
+    await prisma.groomHorseSynergy.create({ data: { groomId: groom.id, horseId: horse.id, synergyScore: 100 } });
     await groomHorse({ horseId: horse.id, now: day(60) });
 
     const full = await pair.groom(horse.id, groom.id);

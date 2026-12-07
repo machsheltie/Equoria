@@ -1,24 +1,32 @@
 /**
- * Horse–staff familiarity persistence (Equoria-40uae, owner ruling 2026-12-02).
- * The rules are in staffFamiliarityRules.mjs; this file reads and writes the
- * three pair tables (horse_groom_relationships, horse_rider_relationships,
- * horse_trainer_relationships).
+ * Horse–staff familiarity persistence (Equoria-40uae; owner rulings 2026-12-02
+ * and Q-DESK-445, 2026-12-07). The rules are in staffFamiliarityRules.mjs; this
+ * file reads and writes the pair stores:
+ *   - groom: the one canonical groom–horse pair, groom_horse_synergies
+ *     (GroomHorseSynergy, Equoria-car5d.3). Its synergyScore is the familiarity
+ *     and its sessionsTogether the days the pair has gained. There is no second
+ *     groom pair table or meter.
+ *   - rider: horse_rider_relationships; trainer: horse_trainer_relationships.
  *
  * Who calls what:
- *   - openStaffFamiliarityTx: every path that assigns a groom, rider or trainer to a
+ *   - openStaffFamiliarityTx: every path that assigns a rider or trainer to a
  *     horse, inside its own transaction. A new pair gets its starting score; a
- *     returning pair keeps its row and score (no start bonus again).
+ *     returning pair keeps its row and score (no start bonus again). A groom pair
+ *     is opened by its first "groom horse" press instead (as the canonical pair
+ *     always was), with the same starting-score rule.
  *   - accrueStaffFamiliarityTx: one day's gain for one pair, at most once per Eastern
  *     game day and only while the person is actively assigned.
- *       grooms: inside the player's daily "groom horse" press (groomCareService).
- *         Grooms never work on their own (owner ruling 2026-10-20), so a groom pair
- *         grows on the days the player grooms, never by a job.
+ *       grooms: inside the player's daily "groom horse" press (groomCareService),
+ *         as that press's one pair write. Grooms never work on their own (owner
+ *         ruling 2026-10-20), so a groom pair grows on the days the player grooms,
+ *         never by a job.
  *       riders and trainers: accrueAssignedStaffFamiliarity, the nightly job
  *         (services/jobs/dailyStaffFamiliarityJob.mjs). It does not touch training.
  *   - getHorseStaffFamiliarity: the owner's read for the horse page.
  *
- * Never writes Horse.bondScore (the horse's global bond) or anything else on the
- * horse: familiarity is its own store.
+ * Never writes Horse.bondScore (the horse's global bond, which the press keeps
+ * for the foal and badge rules) or anything else on the horse: familiarity is
+ * the pair's own store.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -32,14 +40,27 @@ import {
   startingFamiliarityScore,
 } from './staffFamiliarityRules.mjs';
 
+/**
+ * Where each kind's pair lives. `fields` names the store's columns for the
+ * familiarity score, the days gained, and when the pair began; `startingScore`
+ * is null where the store keeps no starting score (the groom pair predates it).
+ */
 const tables = Object.freeze({
   groom: Object.freeze({
-    relation: 'horseGroomRelationship',
+    relation: 'groomHorseSynergy',
     staffKey: 'groomId',
     staffModel: 'groom',
     assignment: 'groomAssignment',
     assignmentHorseKey: 'foalId',
-    pairKey: 'horseGroomPair',
+    pairKey: 'groomIdHorseId',
+    fields: Object.freeze({
+      score: 'synergyScore',
+      days: 'sessionsTogether',
+      firstAssignedAt: 'createdAt',
+      startingScore: null,
+    }),
+    // The canonical pair has always dated its last grooming here.
+    claimStamp: now => ({ lastAssignedAt: now }),
   }),
   rider: Object.freeze({
     relation: 'horseRiderRelationship',
@@ -48,6 +69,13 @@ const tables = Object.freeze({
     assignment: 'riderAssignment',
     assignmentHorseKey: 'horseId',
     pairKey: 'horseRiderPair',
+    fields: Object.freeze({
+      score: 'score',
+      days: 'activeAssignmentDays',
+      firstAssignedAt: 'firstAssignedAt',
+      startingScore: 'startingScore',
+    }),
+    claimStamp: () => ({}),
   }),
   trainer: Object.freeze({
     relation: 'horseTrainerRelationship',
@@ -56,6 +84,13 @@ const tables = Object.freeze({
     assignment: 'trainerAssignment',
     assignmentHorseKey: 'horseId',
     pairKey: 'horseTrainerPair',
+    fields: Object.freeze({
+      score: 'score',
+      days: 'activeAssignmentDays',
+      firstAssignedAt: 'firstAssignedAt',
+      startingScore: 'startingScore',
+    }),
+    claimStamp: () => ({}),
   }),
 });
 
@@ -68,6 +103,24 @@ function tableFor(kind) {
 
 function pairWhere(table, horseId, staffId) {
   return { [table.pairKey]: { horseId, [table.staffKey]: staffId } };
+}
+
+/** A stored score inside 0..100 (a groom pair from before the scale can sit above it). */
+const boundedScore = value =>
+  Math.min(familiarityRules.scoreMax, Math.max(familiarityRules.scoreMin, Number(value) || 0));
+
+/** One stored pair row in the shape this module works with, whichever store it is from. */
+function pairView(table, row) {
+  return {
+    id: row.id,
+    score: boundedScore(row[table.fields.score]),
+    days: row[table.fields.days],
+    firstAssignedAt: row[table.fields.firstAssignedAt],
+    lastAssignedAt: row.lastAssignedAt,
+    lastAccruedGameDay: row.lastAccruedGameDay,
+    lastDailyGain: row.lastDailyGain,
+    lastDailyBreakdown: row.lastDailyBreakdown,
+  };
 }
 
 async function readHorse(db, horseId) {
@@ -88,16 +141,17 @@ async function bestPriorRiderScore(db, horseId, riderId) {
 
 /**
  * Record that `staffId` is (again) assigned to the horse. Run inside the
- * assigning transaction, after the assignment row is written.
+ * assigning transaction, after the assignment row is written (for a groom, by the
+ * first "groom horse" press of the pair).
  *
  * A genuinely new pair is created at its starting score (0, 5 for People Trusting,
  * 10 for an Adaptable horse's new rider after a prior rider pair reached 80). An
- * existing pair only gets its lastAssignedAt moved: the score, the active-day count
- * and the starting score are kept, and no start bonus is applied again.
+ * existing pair only gets its lastAssignedAt moved: the score, the day count and
+ * any starting score are kept, and no start bonus is applied again.
  *
  * @param {object} tx - a Prisma transaction client
  * @param {{kind:'groom'|'rider'|'trainer', horseId:number, staffId:number, now?:Date}} input
- * @returns {Promise<object>} the pair row
+ * @returns {Promise<object>} the stored pair row
  */
 export async function openStaffFamiliarityTx(tx, { kind, horseId, staffId, now = new Date() }) {
   const table = tableFor(kind);
@@ -112,21 +166,21 @@ export async function openStaffFamiliarityTx(tx, { kind, horseId, staffId, now =
     activeTraits: activeTraitSet(horse?.epigeneticModifiers),
     bestPriorRiderScore: kind === 'rider' ? await bestPriorRiderScore(tx, horseId, staffId) : null,
   });
+  const data = {
+    horseId,
+    [table.staffKey]: staffId,
+    [table.fields.score]: start,
+    lastAssignedAt: now,
+  };
+  if (table.fields.startingScore) {
+    data[table.fields.startingScore] = start;
+  }
+  if (table.fields.firstAssignedAt !== 'createdAt') {
+    data[table.fields.firstAssignedAt] = now;
+  }
   // ON CONFLICT DO NOTHING: a concurrent first assignment of the same pair keeps
   // the row it wrote, and this call reads it back instead of failing.
-  await tx[table.relation].createMany({
-    data: [
-      {
-        horseId,
-        [table.staffKey]: staffId,
-        score: start,
-        startingScore: start,
-        firstAssignedAt: now,
-        lastAssignedAt: now,
-      },
-    ],
-    skipDuplicates: true,
-  });
+  await tx[table.relation].createMany({ data: [data], skipDuplicates: true });
   return tx[table.relation].findUnique({ where });
 }
 
@@ -136,10 +190,7 @@ export async function openStaffFamiliarityTx(tx, { kind, horseId, staffId, now =
  * both say so: the lines always add up to what the score actually did.
  */
 function boundedDay(score, { gain, breakdown }) {
-  const next = Math.min(
-    familiarityRules.scoreMax,
-    Math.max(familiarityRules.scoreMin, score + gain),
-  );
+  const next = boundedScore(score + gain);
   const applied = next - score;
   if (applied === gain) {
     return { gain, breakdown };
@@ -158,10 +209,10 @@ function boundedDay(score, { gain, breakdown }) {
  * while the person is actively assigned to the horse. Idempotent: a second call on
  * the same game day changes nothing. The claim is a guarded update (the row must
  * still show the day count and last accrual it was computed from), so two callers
- * in flight accrue once.
+ * in flight accrue once. The claim is the pair's only write and its last step.
  *
- * A pair whose assignment predates familiarity has no row yet: it is opened here,
- * dated from the assignment.
+ * A pair with no row yet (a groom before the first grooming together, or an
+ * assignment that predates familiarity) is opened here, dated from the assignment.
  *
  * @param {object} tx - a Prisma transaction client
  * @param {{kind:'groom'|'rider'|'trainer', horseId:number, staffId:number, now?:Date}} input
@@ -179,7 +230,7 @@ export async function accrueStaffFamiliarityTx(tx, { kind, horseId, staffId, now
     return { accrued: false, reason: 'notAssigned' };
   }
   const where = pairWhere(table, horseId, staffId);
-  const row =
+  const stored =
     (await tx[table.relation].findUnique({ where })) ??
     (await openStaffFamiliarityTx(tx, {
       kind,
@@ -187,6 +238,7 @@ export async function accrueStaffFamiliarityTx(tx, { kind, horseId, staffId, now
       staffId,
       now: assignment.startDate ?? now,
     }));
+  const row = pairView(table, stored);
 
   const today = gameDayIndex(now);
   if (row.lastAccruedGameDay !== null && row.lastAccruedGameDay >= today) {
@@ -204,24 +256,25 @@ export async function accrueStaffFamiliarityTx(tx, { kind, horseId, staffId, now
       staffPersonality: staff?.personality ?? null,
       horseTemperament: horse?.temperament ?? null,
       activeTraits: activeTraitSet(horse?.epigeneticModifiers),
-      dayNumber: row.activeAssignmentDays + 1,
+      dayNumber: row.days + 1,
     }),
   );
   const score = row.score + gain;
-  const activeAssignmentDays = row.activeAssignmentDays + 1;
+  const activeAssignmentDays = row.days + 1;
 
   const claimed = await tx[table.relation].updateMany({
     where: {
       id: row.id,
-      activeAssignmentDays: row.activeAssignmentDays,
+      [table.fields.days]: row.days,
       OR: [{ lastAccruedGameDay: null }, { lastAccruedGameDay: { lt: today } }],
     },
     data: {
-      score,
-      activeAssignmentDays,
+      [table.fields.score]: score,
+      [table.fields.days]: activeAssignmentDays,
       lastAccruedGameDay: today,
       lastDailyGain: gain,
       lastDailyBreakdown: breakdown,
+      ...table.claimStamp(now),
     },
   });
   if (claimed.count !== 1) {
@@ -391,9 +444,10 @@ export async function getHorseStaffFamiliarity(
     const accruing = new Set(
       kind === 'groom' ? (groomMayBeGroomedToday ? onOwnersStaff.slice(0, 1) : []) : onOwnersStaff,
     );
-    for (const row of rows) {
-      const staffId = row[table.staffKey];
-      const staff = row[table.staffModel];
+    for (const stored of rows) {
+      const staffId = stored[table.staffKey];
+      const staff = stored[table.staffModel];
+      const row = pairView(table, stored);
       const isAssigned = assigned.has(staffId);
       const accruesToday = accruing.has(staffId);
       let todayView = null;
@@ -413,7 +467,7 @@ export async function getHorseStaffFamiliarity(
               staffPersonality: staff?.personality ?? null,
               horseTemperament: horse.temperament,
               activeTraits,
-              dayNumber: row.activeAssignmentDays + 1,
+              dayNumber: row.days + 1,
             }),
           ),
         };
@@ -423,7 +477,7 @@ export async function getHorseStaffFamiliarity(
         staff: { id: staffId, name: staffName(kind, staff) },
         isAssigned,
         score: row.score,
-        activeAssignmentDays: row.activeAssignmentDays,
+        activeAssignmentDays: row.days,
         firstAssignedAt: row.firstAssignedAt.toISOString(),
         lastAssignedAt: row.lastAssignedAt.toISOString(),
         today: todayView,

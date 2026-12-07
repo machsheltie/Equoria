@@ -8,8 +8,11 @@
  *  - Bond starts at 0 and each groom adds +5, up to 100 (2026-10-26, q87).
  *  - A foal's groom does one activity a day, which the player picks from the
  *    activities its day band offers (2026-10-14, q67, q70).
- *  - Each press also adds the day's horse–groom familiarity (Equoria-40uae, owner
- *    ruling 2026-12-02): a separate store from the horse's bond.
+ *  - Each press also adds the day's familiarity to the one canonical groom–horse
+ *    pair (GroomHorseSynergy), 0..5 a day by the staff familiarity rules
+ *    (Equoria-40uae, owner ruling Q-DESK-445, 2026-12-07). The pair is its own
+ *    store: the horse's bond above stays the horse-wide score the foal and
+ *    badge rules read.
  *  - No receipts (2026-10-26): a groom answers
  *    with the horse's care status, the same object the Care area always shows.
  *
@@ -29,7 +32,6 @@ import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs'
 import {
   accrueStaffFamiliarityTx,
   detectAndRecordFoalMilestonesCore,
-  getTemperamentGroomSynergy,
 } from '../../horses/index.mjs';
 import { foalActivityLabel, foalCareToday } from './foalCareSchedule.mjs';
 
@@ -323,28 +325,11 @@ export async function groomHorse({ horseId, activity, now = new Date() }) {
           source: groomInteractionSource,
         },
       });
-      // The existing horse lock serializes all daily writes to this pair. Use the
-      // durable groom/horse key so reassignment never transfers or resets bond.
-      const groomId = assignment.groom.id;
-      const pairKey = { groomIdHorseId: { groomId, horseId } };
-      const pair = await tx.groomHorseSynergy.findUnique({
-        where: pairKey,
-        select: { synergyScore: true },
-      });
-      const synergy = getTemperamentGroomSynergy(horse.temperament, assignment.groom.personality);
-      const pairGain = Math.round(dailyBondGain * (1 + synergy)) + groomBondPoints;
-      const synergyScore = Math.min(
-        bondScoreMax,
-        Math.max(0, (pair?.synergyScore ?? 0) + pairGain),
-      );
-      await tx.groomHorseSynergy.upsert({
-        where: pairKey,
-        create: { groomId, horseId, synergyScore, sessionsTogether: 1, lastAssignedAt: now },
-        update: { synergyScore, sessionsTogether: { increment: 1 }, lastAssignedAt: now },
-      });
-      // Equoria-40uae: the day's familiarity between this horse and this groom (the
-      // pair's own store, never Horse.bondScore above). Once per Eastern game day;
-      // the press is already once a day, and the accrual guards itself as well.
+      // The day's familiarity on the one canonical groom–horse pair, its only write
+      // and the last step (staff rows after the horse, in lock order). The horse
+      // lock and today's-interaction check above make the press once a day; the
+      // accrual guards the pair's game day as well. Reassignment never transfers
+      // or resets a pair: each groom keeps their own.
       await accrueStaffFamiliarityTx(tx, {
         kind: 'groom',
         horseId,

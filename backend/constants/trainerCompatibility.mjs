@@ -1,20 +1,18 @@
 /**
  * Trainer personality × horse temperament compatibility: the one matrix.
  *
- * Moved here unchanged from backend/modules/trainers/services/trainerModifiers.mjs
- * (Equoria-40uae), which imports and re-exports it. Two readers use it:
- *   - computeTrainerModifiers (trainers module), its original consumer;
- *   - the horse–trainer familiarity rules (horses module,
- *     staffFamiliarityRules.mjs), which use only the SIGN of a cell. The trainers
- *     module imports the horses barrel, so the horses module cannot import the
- *     trainers barrel back without a module cycle; a shared constant is the
- *     no-duplication way for both to read the same cells.
+ * Its only reader is the horse–trainer familiarity rule (Equoria-40uae, owner
+ * ruling Q-DESK-445: personality ±1 a day), in
+ * backend/modules/horses/services/staffFamiliarityRules.mjs, which uses only the
+ * SIGN of a cell. It came from backend/modules/trainers/services/trainerModifiers.mjs,
+ * whose percentage training modifier was retired (Equoria-2yb2b.1): ordinary
+ * training stays a flat +5 and nothing here touches it. It lives in constants so
+ * the horses module can read it without importing the trainers module.
  *
- * Decimals in [−0.04, +0.04]. Unlisted (valid) pairs = 0. Every cell is explicit —
- * NO wildcard sentinel — so an unknown key can never leak a value. Focused tests
- * pin every cell and the defensive unknown-key behavior. Owner ruling 2026-10-21:
- * Driven keeps Playful's cells; Willing (eager to please, takes instruction well)
- * fits encouraging and technical trainers.
+ * Decimals in [−0.04, +0.04]; only the sign is read. Unlisted (valid) pairs = 0.
+ * Every cell is explicit — NO wildcard sentinel — so an unknown key can never leak
+ * a value. Owner ruling 2026-10-21: Driven keeps Playful's cells; Willing (eager to
+ * please, takes instruction well) fits encouraging and technical trainers.
  */
 export const trainerCompatibility = Object.freeze({
   focused: Object.freeze({ Driven: 0.03, Spirited: 0.02, Reactive: 0.02, Lazy: -0.02 }),

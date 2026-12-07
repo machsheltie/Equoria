@@ -107,9 +107,10 @@ export {
 export { temperamentTypes } from './data/temperamentTypes.mjs';
 // Equoria-z4v77.5: breeding's foal read view decides foal status from the birth date.
 export { isFoalByBirthDate } from './services/foalAgeUtils.mjs';
-// Equoria-40uae: horse–staff familiarity. Every assign path opens the pair in its
-// transaction; "groom horse" accrues the groom pair; the nightly job accrues riders
-// and trainers; the application layer serves the owner's read.
+// Equoria-40uae: horse–staff familiarity. Rider and trainer assign paths open their
+// pair in their transaction; "groom horse" opens and accrues the one canonical groom
+// pair (GroomHorseSynergy); the nightly job accrues riders and trainers; the
+// application layer serves the owner's read.
 export {
   accrueAssignedStaffFamiliarity,
   accrueStaffFamiliarityTx,

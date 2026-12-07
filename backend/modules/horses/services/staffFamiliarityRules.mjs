@@ -1,10 +1,12 @@
 /**
- * Horse–staff familiarity rules (Equoria-40uae, owner ruling 2026-12-02). Pure:
- * no database. Persistence and the paths that call these are in
- * staffFamiliarityService.mjs.
+ * Horse–staff familiarity rules (Equoria-40uae; owner ruling 2026-12-02, numbers
+ * approved as proposed in Q-DESK-445, 2026-12-07). Pure: no database. Persistence
+ * and the paths that call these are in staffFamiliarityService.mjs.
  *
  * A horse remembers each groom, rider and trainer it has been assigned. The
  * pair's familiarity (0..100) is separate from the horse's global bondScore.
+ * A groom pair grows only on days the player presses "groom horse"; riders and
+ * trainers once per Eastern day while actively assigned.
  *
  * Daily gain while the person is actively assigned, in the owner's order:
  *   1. base +2;
@@ -19,9 +21,8 @@
  *
  * Compatibility sources (no copies of either matrix):
  *   - groom: the sign of temperamentGroomSynergy (temperamentService.mjs);
- *   - trainer: the sign of trainerCompatibility (constants/trainerCompatibility.mjs,
- *     the matrix the trainers module re-exports). Familiarity only: ordinary
- *     training stays a flat +5 and nothing here touches it;
+ *   - trainer: the sign of trainerCompatibility (constants/trainerCompatibility.mjs).
+ *     Familiarity only: ordinary training stays a flat +5 and nothing here touches it;
  *   - rider: no general table. Only the explicit trait rule: an active Fearful or
  *     Insecure horse finds Daring and Competitive riders incompatible.
  *
@@ -34,7 +35,8 @@
  */
 
 import { asFlagArray, asFlagObject } from '../../../utils/jsonbArrayGuard.mjs';
-import { playerTraitLabel } from '../../../utils/epigeneticTraits.mjs';
+// Equoria-z4v77.5 moved the authored trait names into the traits module.
+import { playerTraitLabel } from '../../traits/index.mjs';
 import { trainerCompatibility } from '../../../constants/trainerCompatibility.mjs';
 import { getTemperamentGroomSynergy } from './temperamentService.mjs';
 

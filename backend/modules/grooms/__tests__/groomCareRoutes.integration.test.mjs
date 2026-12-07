@@ -228,7 +228,10 @@ describe('groom horse: a grown horse', () => {
     expect(status.body.data.bond).toBe(45);
 
     expect((await replacePrimary(firstGroom)).status).toBe(201);
-    expect(await pairOf(firstGroom)).toEqual({ synergyScore: 100, sessionsTogether: 1 });
+    // Equoria-40uae, owner ruling Q-DESK-445: OLD 95 + 5 x 1.1 capped at 100; NEW the
+    // pair gains its day by the familiarity rules, a Calm horse suiting every groom:
+    // base 2 + 1 = 95 + 3.
+    expect(await pairOf(firstGroom)).toEqual({ synergyScore: 98, sessionsTogether: 1 });
     expect(await pairOf(replacement)).toBeNull();
     const interactions = await prisma.groomInteraction.findMany({
       where: { foalId: horse.id },

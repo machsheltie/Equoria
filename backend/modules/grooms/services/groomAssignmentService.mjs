@@ -19,7 +19,7 @@ import {
 // client-facing mutation's transient timeout must surface as a retryable 503.
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 // Equoria-6p398.14 follow-up: a retired horse (21+, not in foal) is given no new groom.
-import { assertHorseTakesNewStaffTx, openStaffFamiliarityTx } from '../../horses/index.mjs';
+import { assertHorseTakesNewStaffTx } from '../../horses/index.mjs';
 
 /**
  * Assignment configuration.
@@ -246,7 +246,7 @@ export async function createAssignment(groomId, horseId, userId, options = {}) {
       }
 
       // Create the assignment
-      const created = await tx.groomAssignment.create({
+      return tx.groomAssignment.create({
         data: {
           groomId,
           foalId: horseId,
@@ -271,10 +271,6 @@ export async function createAssignment(groomId, horseId, userId, options = {}) {
           },
         },
       });
-      // Equoria-40uae: the horse's familiarity with this groom, kept across
-      // assignments (a returning groom resumes it).
-      await openStaffFamiliarityTx(tx, { kind: 'groom', horseId, staffId: groomId });
-      return created;
     }),
     { message: 'Could not assign the groom just now. Please try again.' },
   );

@@ -103,10 +103,16 @@ describe("a groom's hidden items at grooming", () => {
     return after.bondScore - 40;
   }
 
+  // Equoria-40uae, owner ruling Q-DESK-445 (2026-12-07). OLD CONTRACT (Equoria-car5d.3):
+  // the pair gained round(5 x (1 + temperament synergy)) + the groom's q331 items a
+  // grooming. NEW: the pair is the horse's familiarity with the groom and gains
+  // 0..5 a day by the staff familiarity rules: base 2, a good fit +1, a clash -1
+  // (the sign of the same synergy matrix). The groom's q331 items still act once a
+  // grooming, on the horse-wide bond (horseBond below), which is unchanged.
   it.each([
-    ['neutral', 'Spirited', 'gentle', [], 5, 5],
-    ['positive', 'Nervous', 'patient', [item('temperament', 'Nervous')], 7, 6],
-    ['negative', 'Nervous', 'strict', [item('temperament', 'Nervous', 'negative')], 3, 4],
+    ['neutral', 'Spirited', 'gentle', [], 2, 5],
+    ['positive', 'Nervous', 'patient', [item('temperament', 'Nervous')], 3, 6],
+    ['negative', 'Nervous', 'strict', [item('temperament', 'Nervous', 'negative')], 1, 4],
   ])(
     'records %s pair synergy without changing horse-wide bond',
     async (_, temperament, personality, items, pairBond, horseBond) => {
@@ -135,8 +141,9 @@ describe("a groom's hidden items at grooming", () => {
     ]);
     expect(outcomes.filter(outcome => outcome.status === 'fulfilled')).toHaveLength(1);
     expect(outcomes.find(outcome => outcome.status === 'rejected')?.reason.code).toBe('alreadyGroomedToday');
+    // Equoria-40uae (Q-DESK-445): OLD 96 + 6 capped at 100; NEW 96 + the base 2 = 98.
     expect(await prisma.groomHorseSynergy.findUnique({ where })).toMatchObject({
-      synergyScore: 100,
+      synergyScore: 98,
       sessionsTogether: 1,
     });
 
@@ -147,11 +154,12 @@ describe("a groom's hidden items at grooming", () => {
       await prisma.groomHorseSynergy.findUnique({
         where: { groomIdHorseId: { groomId: replacement.id, horseId: horse.id } },
       }),
-    ).toMatchObject({ synergyScore: 5, sessionsTogether: 1 });
+    ).toMatchObject({ synergyScore: 2, sessionsTogether: 1 }); // Equoria-40uae (Q-DESK-445): OLD 5, NEW base 2
 
     await prisma.groomAssignment.updateMany({ where: { foalId: horse.id, isActive: true }, data: { isActive: false } });
     await prisma.groomAssignment.create({ data: { groomId: groom.id, foalId: horse.id, userId: user.id } });
     await groomHorse({ horseId: horse.id, now: day3 });
+    // 98 + 2: the pair resumes its own score and stops at the top of the scale.
     expect(await prisma.groomHorseSynergy.findUnique({ where })).toMatchObject({
       synergyScore: 100,
       sessionsTogether: 2,

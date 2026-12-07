@@ -285,8 +285,8 @@ model Horse {
   groomAssignmentLogs     GroomAssignmentLog[]
   riderAssignments        RiderAssignment[]
   trainerAssignments      TrainerAssignment[]
-  /// Equoria-40uae: what this horse remembers of each groom, rider and trainer.
-  groomRelationships      HorseGroomRelationship[]
+  /// Equoria-40uae: what this horse remembers of each rider and trainer (each
+  /// groom's familiarity is the canonical groom pair, GroomHorseSynergy).
   riderRelationships      HorseRiderRelationship[]
   trainerRelationships    HorseTrainerRelationship[]
   breed                   Breed?                @relation(fields: [breedId], references: [id])
@@ -577,8 +577,6 @@ model Groom {
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
   groomAssignments    GroomAssignment[]
-  /// Equoria-40uae: each horse's familiarity with this groom.
-  horseRelationships  HorseGroomRelationship[]
   groomInteractions   GroomInteraction[]
   groomSalaryPayments GroomSalaryPayment[]
   traitHistoryLogs    TraitHistoryLog[]
@@ -1364,6 +1362,15 @@ model GroomHorseSynergy {
   sessionsTogether Int      @default(0)
   /// Last time they were assigned together
   lastAssignedAt   DateTime @default(now())
+  /// Equoria-40uae (owner ruling Q-DESK-445): this pair is the horse's
+  /// familiarity with the groom. synergyScore is the 0..100 familiarity and
+  /// sessionsTogether the days it has gained (one per "groom horse" press).
+  /// gameDayIndex (Eastern) of the last gain: one gain per pair per game day.
+  lastAccruedGameDay Int?
+  /// That day's gain (0..5, a CHECK in 20261207180000_horse_staff_familiarity)
+  /// and its modifier breakdown, for the owner's familiarity read.
+  lastDailyGain      Int?
+  lastDailyBreakdown Json?
   /// Timestamps
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
@@ -1688,18 +1695,19 @@ model TrainerAssignment {
   @@map("trainer_assignments")
 }
 
-/// Equoria-40uae (owner ruling 2026-12-02): a horse's familiarity with one
-/// groom. One row per horse/groom pair, kept when the assignment ends, so a
-/// returning groom resumes the same score. Distinct from Horse.bondScore (the
-/// horse's global bond), which this row never writes. The three relationship
-/// tables share one shape; the rules are in
+/// Equoria-40uae (owner rulings 2026-12-02 and Q-DESK-445): a horse's
+/// familiarity with one rider. One row per horse/rider pair, kept when the
+/// assignment ends, so a returning rider resumes the same score. Distinct from
+/// Horse.bondScore (the horse's global bond), which this row never writes. The
+/// rider and trainer tables share one shape (a groom's familiarity is the
+/// canonical groom pair, GroomHorseSynergy); the rules are in
 /// backend/modules/horses/services/staffFamiliarityRules.mjs, and the 0..100,
 /// 0..5 and non-negative bounds are CHECK constraints in migration
-/// 20261203120000_horse_staff_familiarity.
-model HorseGroomRelationship {
+/// 20261207180000_horse_staff_familiarity.
+model HorseRiderRelationship {
   id                   Int      @id @default(autoincrement())
   horseId              Int
-  groomId              Int
+  riderId              Int
   /// Familiarity, 0..100.
   score                Int      @default(0)
   /// The score the pair started at: 0, 5 (People Trusting) or 10 (Adaptable rider).
@@ -1717,29 +1725,6 @@ model HorseGroomRelationship {
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
   horse                Horse    @relation(fields: [horseId], references: [id], onDelete: Cascade)
-  groom                Groom    @relation(fields: [groomId], references: [id], onDelete: Cascade)
-
-  @@unique([horseId, groomId], name: "horseGroomPair")
-  @@index([groomId])
-  @@map("horse_groom_relationships")
-}
-
-/// Equoria-40uae: a horse's familiarity with one rider. See HorseGroomRelationship.
-model HorseRiderRelationship {
-  id                   Int      @id @default(autoincrement())
-  horseId              Int
-  riderId              Int
-  score                Int      @default(0)
-  startingScore        Int      @default(0)
-  firstAssignedAt      DateTime @default(now())
-  lastAssignedAt       DateTime @default(now())
-  activeAssignmentDays Int      @default(0)
-  lastAccruedGameDay   Int?
-  lastDailyGain        Int?
-  lastDailyBreakdown   Json?
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
-  horse                Horse    @relation(fields: [horseId], references: [id], onDelete: Cascade)
   rider                Rider    @relation(fields: [riderId], references: [id], onDelete: Cascade)
 
   @@unique([horseId, riderId], name: "horseRiderPair")
@@ -1747,7 +1732,7 @@ model HorseRiderRelationship {
   @@map("horse_rider_relationships")
 }
 
-/// Equoria-40uae: a horse's familiarity with one trainer. See HorseGroomRelationship.
+/// Equoria-40uae: a horse's familiarity with one trainer. See HorseRiderRelationship.
 model HorseTrainerRelationship {
   id                   Int      @id @default(autoincrement())
   horseId              Int
