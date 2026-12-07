@@ -18,7 +18,8 @@ import {
   excitableFamiliarityRule,
   excitableGroomPoints,
 } from '../services/staffFamiliarityRules.mjs';
-import { groomPersonalityValues } from '../../../constants/schema.mjs';
+import { getTemperamentGroomSynergy } from '../services/temperamentService.mjs';
+import { groomPersonalityValues, horseTemperamentValues } from '../../../constants/schema.mjs';
 
 const traits = (...names) => new Set(names);
 const gain = input =>
@@ -145,6 +146,91 @@ describe('nothing from Excitable anywhere else', () => {
       const activeTraits = activeTraitSet(modifiers);
       expect(activeTraits.has('excitable')).toBe(false);
       expect(gain({ kind: 'groom', staffPersonality: 'energetic', activeTraits }).gain).toBe(2);
+    }
+  });
+});
+
+/**
+ * Equoria-40uae.3: Adaptable and Aloof beside Excitable with an Energetic groom, as built
+ * (owner rulings 2026-12-07):
+ *   - Q-DESK-506 A: Adaptable helps only when the day's personality points actually end as
+ *     a clash. Excitable's -1 is added to the temperament fit first, so on the six
+ *     temperaments that suit an Energetic groom (+1) the points net 0 and Adaptable adds
+ *     nothing (the day is 2, not 3). On the six neutral temperaments the -1 is a clash and
+ *     Adaptable cancels it (the day is 2, not 1).
+ *   - Q-DESK-507 A: Aloof also cancels Excitable's -1 with an Energetic groom, so that
+ *     horse gains 2 a day, whatever its temperament.
+ */
+describe('Adaptable and Aloof beside Excitable with an Energetic groom (Equoria-40uae.3; Q-DESK-506 A, Q-DESK-507 A)', () => {
+  const suitsEnergetic = ['Spirited', 'Calm', 'Bold', 'Steady', 'Driven', 'Lazy'];
+  const neutralWithEnergetic = ['Nervous', 'Willing', 'Independent', 'Reactive', 'Stubborn', 'Aggressive'];
+  const energeticDay = (horseTemperament, ...names) =>
+    gain({ kind: 'groom', staffPersonality: 'energetic', horseTemperament, activeTraits: traits(...names) });
+
+  it('the groom matrix splits the 12 temperaments into six that suit an Energetic groom and six neutral, none clashing', () => {
+    expect([...suitsEnergetic, ...neutralWithEnergetic].sort()).toEqual([...horseTemperamentValues].sort());
+    for (const temperament of suitsEnergetic) {
+      expect(getTemperamentGroomSynergy(temperament, 'energetic')).toBeGreaterThan(0);
+    }
+    for (const temperament of neutralWithEnergetic) {
+      expect(getTemperamentGroomSynergy(temperament, 'energetic')).toBe(0);
+    }
+  });
+
+  it('control: Excitable alone gains 2 on a suiting temperament (2 + 1 - 1) and 1 on a neutral one (2 - 1)', () => {
+    for (const temperament of suitsEnergetic) {
+      const result = energeticDay(temperament, 'excitable');
+      expect(keys(result)).toEqual(['timeTogether', 'personalityMatch', 'excitable']);
+      expect(result.gain).toBe(2);
+    }
+    for (const temperament of neutralWithEnergetic) {
+      const result = energeticDay(temperament, 'excitable');
+      expect(keys(result)).toEqual(['timeTogether', 'excitable']);
+      expect(result.gain).toBe(1);
+    }
+  });
+
+  it('Q-DESK-506 A: on a temperament that suits an Energetic groom the day is no clash, so Adaptable adds nothing (2, not 3)', () => {
+    for (const temperament of suitsEnergetic) {
+      const result = energeticDay(temperament, 'excitable', 'adaptable');
+      expect(result.breakdown).toEqual([
+        { key: 'timeTogether', label: 'Time together', points: 2 },
+        { key: 'personalityMatch', label: 'Personalities suit each other', points: 1 },
+        { key: 'excitable', label: 'Excitable', points: -1 },
+      ]);
+      expect(result.gain).toBe(2);
+      expect(result).toEqual(energeticDay(temperament, 'excitable'));
+    }
+  });
+
+  it('Q-DESK-506 A: on a neutral temperament the -1 is a clash, and Adaptable cancels it (2, not 1)', () => {
+    for (const temperament of neutralWithEnergetic) {
+      const result = energeticDay(temperament, 'excitable', 'adaptable');
+      expect(result.breakdown).toEqual([
+        { key: 'timeTogether', label: 'Time together', points: 2 },
+        { key: 'excitable', label: 'Excitable', points: -1 },
+        { key: 'adaptable', label: 'Adaptable', points: 1 },
+      ]);
+      expect(result.gain).toBe(2);
+      expect(pointsTotal(result)).toBe(result.gain);
+    }
+  });
+
+  it('Q-DESK-507 A: Aloof cancels the Excitable -1, so the horse gains 2 a day on every temperament', () => {
+    for (const temperament of neutralWithEnergetic) {
+      const result = energeticDay(temperament, 'excitable', 'aloof');
+      expect(result.breakdown).toEqual([
+        { key: 'timeTogether', label: 'Time together', points: 2 },
+        { key: 'excitable', label: 'Excitable', points: -1 },
+        { key: 'aloof', label: 'Aloof', points: 1 },
+      ]);
+      expect(result.gain).toBe(2);
+    }
+    // A suiting temperament's +1 already offsets the -1: Aloof has nothing left to cancel.
+    for (const temperament of suitsEnergetic) {
+      const result = energeticDay(temperament, 'excitable', 'aloof');
+      expect(keys(result)).toEqual(['timeTogether', 'personalityMatch', 'excitable']);
+      expect(result.gain).toBe(2);
     }
   });
 });

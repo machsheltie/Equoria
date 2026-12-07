@@ -205,3 +205,76 @@ describe('Excitable and an Energetic groom (Equoria-p0jtz)', () => {
     expect(JSON.stringify(inert.body)).not.toMatch(/excitable/i);
   });
 });
+
+/**
+ * Equoria-40uae.3 (owner rulings 2026-12-07, both "as built"):
+ *   - Q-DESK-506 A: Adaptable helps only when an Excitable horse's day with an Energetic
+ *     groom actually ends as a clash. Calm suits an Energetic groom (+1), so Excitable's
+ *     -1 nets the personality points to 0 and Adaptable adds nothing: the day is 2.
+ *     Independent is neutral, so the -1 is a clash and Adaptable cancels it: also 2.
+ *   - Q-DESK-507 A: Aloof also cancels Excitable's -1 with an Energetic groom, so that
+ *     horse gains 2 a day.
+ * Same real path as above: real assignment, real "groom horse" press, real canonical pair.
+ */
+describe('Adaptable and Aloof beside Excitable with an Energetic groom (Equoria-40uae.3)', () => {
+  const excitableWith = (...positive) => traits({ positive, negative: ['excitable'] });
+  const excitableAloof = () => traits({ negative: ['excitable', 'aloof'] });
+
+  it('Q-DESK-506 A: a Calm Excitable + Adaptable horse gains 2 a day, the same as without Adaptable', async () => {
+    const adaptable = await groomedHorse('calmAdaptable', 'energetic', {
+      temperament: 'Calm',
+      modifiers: excitableWith('adaptable'),
+    });
+    const control = await groomedHorse('calmControl', 'energetic', { temperament: 'Calm', modifiers: excitable() });
+    await groomHorse({ horseId: adaptable.horse.id, now: day(7) });
+    await groomHorse({ horseId: control.horse.id, now: day(7) });
+
+    const adaptablePair = await groomPair(adaptable.horse.id, adaptable.groom.id);
+    expect(adaptablePair).toMatchObject({ synergyScore: 2, sessionsTogether: 1, lastDailyGain: 2 });
+    expect(adaptablePair.lastDailyBreakdown).toEqual([
+      { key: 'timeTogether', label: 'Time together', points: 2 },
+      { key: 'personalityMatch', label: 'Personalities suit each other', points: 1 },
+      { key: 'excitable', label: 'Excitable', points: -1 },
+    ]);
+    const controlPair = await groomPair(control.horse.id, control.groom.id);
+    expect(controlPair).toMatchObject({ synergyScore: 2, lastDailyGain: 2 });
+    expect(controlPair.lastDailyBreakdown).toEqual(adaptablePair.lastDailyBreakdown);
+  });
+
+  it('Q-DESK-506 A: an Independent Excitable + Adaptable horse has a real clash, and Adaptable cancels it (2, against 1)', async () => {
+    const adaptable = await groomedHorse('independentAdaptable', 'energetic', {
+      modifiers: excitableWith('adaptable'),
+    });
+    const control = await groomedHorse('independentControl', 'energetic', { modifiers: excitable() });
+    await groomHorse({ horseId: adaptable.horse.id, now: day(8) });
+    await groomHorse({ horseId: control.horse.id, now: day(8) });
+
+    const adaptablePair = await groomPair(adaptable.horse.id, adaptable.groom.id);
+    expect(adaptablePair).toMatchObject({ synergyScore: 2, lastDailyGain: 2 });
+    expect(adaptablePair.lastDailyBreakdown).toEqual([
+      { key: 'timeTogether', label: 'Time together', points: 2 },
+      { key: 'excitable', label: 'Excitable', points: -1 },
+      { key: 'adaptable', label: 'Adaptable', points: 1 },
+    ]);
+    expect(await groomPair(control.horse.id, control.groom.id)).toMatchObject({ synergyScore: 1, lastDailyGain: 1 });
+  });
+
+  it('Q-DESK-507 A: an Excitable + Aloof horse gains 2 a day with an Energetic groom', async () => {
+    const aloof = await groomedHorse('aloof', 'energetic', { modifiers: excitableAloof() });
+    await groomHorse({ horseId: aloof.horse.id, now: day(9) });
+    const first = await groomPair(aloof.horse.id, aloof.groom.id);
+    expect(first).toMatchObject({ synergyScore: 2, sessionsTogether: 1, lastDailyGain: 2 });
+    expect(first.lastDailyBreakdown).toEqual([
+      { key: 'timeTogether', label: 'Time together', points: 2 },
+      { key: 'excitable', label: 'Excitable', points: -1 },
+      { key: 'aloof', label: 'Aloof', points: 1 },
+    ]);
+
+    await groomHorse({ horseId: aloof.horse.id, now: day(10) });
+    expect(await groomPair(aloof.horse.id, aloof.groom.id)).toMatchObject({
+      synergyScore: 4,
+      sessionsTogether: 2,
+      lastDailyGain: 2,
+    });
+  });
+});
