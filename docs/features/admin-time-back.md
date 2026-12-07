@@ -3,8 +3,9 @@
 - **Status:** Active contract — implemented 2026-11-18 (Equoria-puj1e.5); the
   newer clocks move too since owner ruling q383 (2026-11-18)
 - **Owner:** Project owner (Stacey)
-- **Last verified:** 2026-11-20 (each career week given back at most once; apply
-  and reverse lock rows in a show entry's order)
+- **Last verified:** 2026-12-07 (a waiting hold, apply or undo keeps no
+  transaction open; each career week given back at most once; apply and reverse
+  lock rows in a show entry's order)
 - **Load only when:** designing, planning, implementing, or reviewing the admin
   "give time back after an outage" operation, the durable nightly-job hold, or
   the overdue-only foaling control
@@ -252,7 +253,11 @@ minutes. A hold must therefore be durable:
   q398, 2026-11-20; Equoria-puj1e.5.2). If jobs are still running after 10
   seconds, the hold, apply or undo is refused (409 `jobsRunning`) and nothing
   changes. Undo takes the same barrier first (it does not need the jobs held),
-  so no job body runs while it restores (Codex r2, 2026-11-19).
+  so no job body runs while it restores (Codex r2, 2026-11-19). While it waits,
+  the hold, apply or undo keeps no transaction open: it checks the barrier with
+  one quick statement at a time and opens its transaction only once no job is
+  running, so jobs that start meanwhile always have database connections for
+  their work (production has 3; Codex desk-round-1203b).
 - The show settlements that are not nightly jobs take the same barrier in
   shared mode before any row lock (Equoria-puj1e.5.3): the admin's run of every
   due show (`POST /api/v1/shows/execute`) for its whole run, and the Owner's
