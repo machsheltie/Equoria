@@ -217,9 +217,11 @@ export function buildRouters() {
   //   /horses — query router FIRST. Its paths (/trainable/:userId, /:id/<sub>)
   //     have no competing two-segment pattern in horseRoutes, and at base they
   //     were reached before any other two-segment route could match.
-  //   /users  — bank's GET /transactions FIRST (at base userRoutes registered
-  //     /transactions ahead of GET /:id; mounting the bank router before
-  //     userRoutes keeps /users/transactions from being claimed by /:id).
+  //   /users  — bank's GET /transactions FIRST. It once had to be: userRoutes
+  //     had a GET /:id that would have claimed /users/transactions. That route
+  //     was retired (owner ruling q151, Equoria-s6cd0) and userRoutes has no
+  //     one-segment GET parameter pattern now, so today the order is a safeguard: a
+  //     future GET /:id in userRoutes still cannot shadow /transactions.
   authRouter.use('/horses', horseQueryRoutes);
   authRouter.use('/horses', horseVisitRoutes);
   authRouter.use('/horses', horseDisciplineScoresRoutes);

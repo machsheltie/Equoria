@@ -19,7 +19,7 @@ import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
 /**
  * The most horses one groom may be working at a time. Enforced where assignments
  * are CREATED (groomAssignmentService.validateAssignmentEligibility and
- * groomFoalAssignmentService.assignGroomToFoal), which is the only place it can be enforced
+ * createAssignment), which is the only place it can be enforced
  * without lying to a player about a roster they can see.
  *
  * Owner ruling 2026-10-26 (q68): twenty horses (was ten). Players still press
@@ -164,9 +164,10 @@ export async function acquireGroomRosterLockTx(tx, groomId) {
 /**
  * Refuse an eleventh horse. Equoria-95yrv.
  *
- * Both doors that create a `GroomAssignment` call this — the service path
- * (groomAssignmentService.createAssignment) and groomFoalAssignmentService.assignGroomToFoal, which
- * had no limit at all. The message is written for a player: horses, not
+ * The one door that creates a `GroomAssignment` calls this —
+ * groomAssignmentService.createAssignment. (A second door, the foal-assignment
+ * service behind the retired POST /grooms/assign, had no limit at all before
+ * Equoria-95yrv; it was deleted by Equoria-wjwhq.) The message is written for a player: horses, not
  * "assignments", and a number they can count on their own roster.
  *
  * CALL IT ON A TRANSACTION CLIENT, AFTER `acquireGroomRosterLockTx`, AND CREATE THE

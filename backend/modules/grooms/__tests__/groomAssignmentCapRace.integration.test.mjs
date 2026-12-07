@@ -47,7 +47,6 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import { jobNameToLockKey } from '../../../utils/cronLock.mjs';
 import { maxHorsesPerGroom } from '../services/groomFeeBasisService.mjs';
 import { createAssignment } from '../services/groomAssignmentService.mjs';
-import { assignGroomToFoal } from '../services/groomFoalAssignmentService.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
 const fixturePrefix = 'TestFixture-95yrv-race';
@@ -250,13 +249,7 @@ describe('Equoria-95yrv F1 — two assignments racing one short of the cap seat 
     expect(active).toBe(maxHorsesPerGroom);
   }, 120000);
 
-  it('assignGroomToFoal: the loser is refused and the roster holds the cap', async () => {
-    const outcomes = await raceForTheLastSeat(horse => assignGroomToFoal(horse.id, groom.id, user.id));
-    expectExactlyOneSeated(outcomes);
-
-    const active = await prisma.groomAssignment.count({
-      where: { groomId: groom.id, isActive: true },
-    });
-    expect(active).toBe(maxHorsesPerGroom);
-  }, 120000);
+  // The assignGroomToFoal case went with that service (Equoria-wjwhq): its route,
+  // POST /grooms/assign, was retired (Equoria-s6cd0), so createAssignment is the
+  // only door that creates an assignment.
 });

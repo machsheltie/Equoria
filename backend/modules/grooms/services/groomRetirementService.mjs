@@ -60,8 +60,8 @@
  * assignment logs. Both retire a groom at any age, and the assignment-count one
  * fires after a dozen ordinary re-assignments — long before age 50 — so keeping
  * it would have meant the age rule almost never fired. The reason strings stay in
- * `retirementReasons` for existing `Groom.retirementReason` rows, which
- * `getRetirementStatistics` groups by; nothing computes them. Reinstating a
+ * `retirementReasons` for existing `Groom.retirementReason` rows; nothing
+ * computes them. Reinstating a
  * "master groom graduates" mechanic is a product decision (Equoria-8l6lg).
  *
  * THE SCHEDULER: backend/services/jobs/groomCareerProgressionJob.mjs (registry A,
@@ -105,18 +105,12 @@ import { tickOneStaff } from '../../../utils/staffCareerTicks.mjs';
 import { arrearsOwedStatuses, arrearsWrittenOffStatus } from './groomFeeBasisService.mjs';
 // Equoria-ypb7d.2: retirement CLOSES the engagement (players never own grooms).
 import { engagementEndReasons, endEngagementTx } from './groomEngagementService.mjs';
-// Equoria-ypb7d.1: a reporting read over rows retirement already wrote, split out
-// so the age model fits under the 600-line cap. Re-exported so the route and every
-// existing importer are unchanged.
-import { getRetirementStatistics } from './groomRetirementStatsService.mjs';
 // Equoria-t08a4: recipient resolution and notice payload assembly, split out so
 // this file's explanations stop being trimmed to fit the 600-line cap.
 import {
   buildRetirementNotices,
   reportUnattributedHorses,
 } from './groomRetirementNoticeService.mjs';
-
-export { getRetirementStatistics };
 
 // Fix round 3: nothing from groomRetirementScheduleService.mjs is re-exported here
 // or on the default export. `export { drawRetirementAge, ensureRetirementSchedule }`
@@ -129,7 +123,7 @@ export { getRetirementStatistics };
  * `AGE` is the only value the game computes after Equoria-m9lz1.
  * `mandatoryCareerLimit`, `earlyLevelCap`, `earlyAssignmentLimit` and
  * `VOLUNTARY` are retained for HISTORICAL rows only — `Groom.retirementReason`
- * already holds them and `getRetirementStatistics` groups by that column.
+ * already holds them.
  * Nothing produces them any more.
  */
 export const retirementReasons = {
@@ -516,7 +510,6 @@ export default {
   ensureRetirementDrawn,
   checkRetirementEligibility,
   processRetirement,
-  getRetirementStatistics,
   retirementReasons,
   careerConstants,
   groomRetiredNotificationType,

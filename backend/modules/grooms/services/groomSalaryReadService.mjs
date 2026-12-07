@@ -1,8 +1,7 @@
 /**
  * Groom Salary Reads — what a player's staff COSTS, and what they have paid.
  *
- * Split out of groomSalaryService.mjs (Equoria-95yrv) for the same reason
- * groomRetirementStatsService was split out of the retirement service: these two
+ * Split out of groomSalaryService.mjs (Equoria-95yrv) because these two
  * functions only READ rows the weekly pass has already written, they share no
  * transaction, lock or consequence with it, and the collection file is at its
  * 600-line cap. `groomSalaryService` re-exports both, so every existing importer

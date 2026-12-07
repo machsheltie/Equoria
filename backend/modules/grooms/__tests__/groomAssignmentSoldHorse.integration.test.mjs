@@ -18,7 +18,6 @@ import { describe, it, expect, beforeEach, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createAssignment } from '../services/groomAssignmentService.mjs';
-import { assignGroomToFoal } from '../services/groomFoalAssignmentService.mjs';
 import { createBarrierClient, raceBehindLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
@@ -108,14 +107,8 @@ describe('a groom is never assigned to a horse sold mid-request (Equoria-9e5ff)'
     expect(await prisma.groomAssignment.count({ where: { groomId: groom.id } })).toBe(0);
   });
 
-  it('assignGroomToFoal refuses with 409 and writes no assignment', async () => {
-    const [outcome] = await raceBehindLock(barrierClient, sellHorseUnderLock, [
-      () => settle(assignGroomToFoal(horse.id, groom.id, seller.id)),
-    ]);
-
-    expect(outcome.error?.statusCode).toBe(409);
-    expect(await prisma.groomAssignment.count({ where: { groomId: groom.id } })).toBe(0);
-  });
+  // The assignGroomToFoal case went with that service (Equoria-wjwhq): its route,
+  // POST /grooms/assign, was retired (Equoria-s6cd0).
 
   it('a groom dismissed mid-request is not assigned', async () => {
     const [outcome] = await raceBehindLock(

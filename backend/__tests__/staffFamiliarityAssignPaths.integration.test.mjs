@@ -35,7 +35,6 @@ import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
 import { createTestHorse, cleanupTestHorses } from './helpers/createTestHorse.mjs';
 import { gameDayIndex } from '../utils/gameTime.mjs';
 import { createAssignment } from '../modules/grooms/services/groomAssignmentService.mjs';
-import { assignGroomToFoal } from '../modules/grooms/services/groomFoalAssignmentService.mjs';
 import { groomHorse } from '../modules/grooms/services/groomCareService.mjs';
 import {
   accrueAssignedStaffFamiliarity,
@@ -213,7 +212,11 @@ describe('every assign path opens the pair at its starting score', () => {
     expect(await groomPair(horse.id, groom.id)).toMatchObject({ synergyScore: 2, sessionsTogether: 1 });
   });
 
-  it('People Trusting starts a new groom, rider and trainer at 5 (the foal groom path too)', async () => {
+  // The foal case used the foal-assignment door (assignGroomToFoal). That service was
+  // deleted (Equoria-wjwhq) after its route, POST /grooms/assign, was retired
+  // (Equoria-s6cd0); the foal is now assigned through the one live door,
+  // createAssignment, and its assertions are unchanged.
+  it('People Trusting starts a new groom, rider and trainer at 5 (a foal too)', async () => {
     const trusting = traitsOf(['peopleTrusting']);
     const horse = await makeHorse('trusting', { modifiers: trusting });
     const groom = await makeGroom('trusting');
@@ -224,7 +227,7 @@ describe('every assign path opens the pair at its starting score', () => {
     await assignTrainer(trainer.id, horse.id);
     const foal = await makeHorse('trustingFoal', { modifiers: trusting, age: 1 });
     const foalGroom = await makeGroom('trustingFoal');
-    await assignGroomToFoal(foal.id, foalGroom.id, user.id);
+    await createAssignment(foalGroom.id, foal.id, user.id);
 
     expect(await riderPair(horse.id, rider.id)).toMatchObject({ score: 5, startingScore: 5 });
     expect(

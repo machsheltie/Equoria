@@ -41,7 +41,7 @@
  *   Retirement CLOSES the engagement but leaves `Groom.userId` set. `retired`
  *   already bars the groom from working and from the hire pool, and keeping the
  *   pointer is what lets a player still read their retired grooms
- *   (`getRetirementStatistics`, `getUserGrooms`) — the readable history
+ *   (`getUserGrooms`) — the readable history
  *   Equoria-m9lz1 established. Release for non-payment DOES clear it, because
  *   the whole point is that someone else can hire them.
  *

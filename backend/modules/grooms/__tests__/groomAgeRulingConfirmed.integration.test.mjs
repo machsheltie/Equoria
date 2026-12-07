@@ -15,10 +15,11 @@
  *      the groom's AGE IN YEARS. It used to carry `careerWeeks`, a number that
  *      under the old reading WAS the age and under the new one is a bare counter
  *      of weekly passes with no meaning to a player.
- *   2. `getRetirementStatistics` reports `averageCareerYears`. It used to report
- *      `averageCareerLength`, whose unit was weeks-since-hire.
+ *   2. (Removed.) `getRetirementStatistics` reported `averageCareerYears`, not the
+ *      old `averageCareerLength`. Its route was retired (q152, Equoria-s6cd0) and
+ *      the function deleted (Equoria-wjwhq), so nothing reports it any more.
  *
- * Both are player-facing contract changes and the implementation changes with
+ * Both were player-facing contract changes and the implementation changes with
  * them, which is why they are asserted here rather than by relaxing an old
  * assertion somewhere else.
  *
@@ -30,7 +31,7 @@ import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
-import { processRetirement, getRetirementStatistics } from '../services/groomRetirementService.mjs';
+import { processRetirement } from '../services/groomRetirementService.mjs';
 import { ensureRetirementSchedule } from '../services/groomRetirementScheduleService.mjs';
 
 const fixturePrefix = 'TestFixture-maeba-age';
@@ -100,12 +101,5 @@ describe('Equoria-maeba — the game speaks in YEARS, not career weeks', () => {
     });
     expect(stored.payload.ageYears).toBe(retirementAge);
     expect(stored.payload).not.toHaveProperty('careerWeeks');
-  }, 30000);
-
-  it('retirement statistics report an average career length in YEARS, named as such', async () => {
-    const stats = await getRetirementStatistics(user.id);
-
-    expect(typeof stats.averageCareerYears).toBe('number');
-    expect(stats).not.toHaveProperty('averageCareerLength');
   }, 30000);
 });

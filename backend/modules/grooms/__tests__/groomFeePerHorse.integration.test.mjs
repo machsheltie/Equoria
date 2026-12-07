@@ -30,7 +30,6 @@ import {
   processWeeklySalaries,
 } from '../services/groomSalaryService.mjs';
 import { createAssignment } from '../services/groomAssignmentService.mjs';
-import { assignGroomToFoal } from '../services/groomFoalAssignmentService.mjs';
 import { systemAccountBurn } from '../../economy/index.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
@@ -215,12 +214,6 @@ describe('Equoria-95yrv — a groom works at most twenty horses (q68)', () => {
     expect(count).toBe(maxHorsesPerGroom);
   }, 30000);
 
-  it('refuses the horse past the cap through assignGroomToFoal too', async () => {
-    await expect(assignGroomToFoal(spareHorse.id, groom.id, user.id)).rejects.toThrow(/already caring for 20 horses/i);
-
-    const count = await prisma.groomAssignment.count({
-      where: { groomId: groom.id, isActive: true },
-    });
-    expect(count).toBe(maxHorsesPerGroom);
-  }, 30000);
+  // The assignGroomToFoal case went with that service (Equoria-wjwhq): its route,
+  // POST /grooms/assign, was retired (Equoria-s6cd0).
 });

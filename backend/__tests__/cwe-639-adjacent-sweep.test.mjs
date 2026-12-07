@@ -17,6 +17,9 @@
  *   - Equoria-q4yy — traitDiscoveryRoutes /discover/batch (route removed by
  *     Equoria-gu8jk — players never reveal traits — so its case went with it)
  *   - Equoria-5w2v — groomAssignmentService.validateAssignmentEligibility
+ *   - Equoria-a7dy — groomFoalAssignmentService.assignGroomToFoal direct call
+ *     (service deleted by Equoria-wjwhq — its route POST /grooms/assign was
+ *     retired by Equoria-s6cd0 — so its case went with it)
  */
 
 import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
@@ -216,37 +219,6 @@ describe('CWE-639 adjacent-locations sweep (Equoria-4o39)', () => {
       expect(resForeignHorse.status).toBe(resMissingHorse.status);
       expect(resForeignHorse.body).toEqual(resMissingHorse.body);
       expect(JSON.stringify(resForeignHorse.body)).not.toContain('You do not own');
-    });
-  });
-
-  // ─── Equoria-a7dy ────────────────────────────────────────────────────────
-  // groomFoalAssignmentService.assignGroomToFoal utility — defense-in-depth dead-code error
-  // string that previously read 'You do not own groom X'. Even though the
-  // route-level dual findOwnedResource middleware already 404s before this
-  // throw is reachable, a service-level direct call (bypass) must surface the
-  // same byte-identical 'Groom with ID X not found' error as the missing-row
-  // case so a future caller cannot leak ownership status.
-  describe('groomFoalAssignmentService.assignGroomToFoal direct service call (bypass middleware)', () => {
-    it('cross-user groom yields byte-identical error to missing groom', async () => {
-      const { assignGroomToFoal } = await import('../modules/grooms/services/groomFoalAssignmentService.mjs');
-
-      // Caller (userA) tries to assign userB's groom to a foal — bypass the
-      // route middleware by calling the utility directly.
-      const crossUserError = await assignGroomToFoal(horseA.id, groomB.id, userA.id).catch(e => e);
-
-      // Same call shape, but with a non-existent groom ID.
-      const missingError = await assignGroomToFoal(horseA.id, nonexistentId, userA.id).catch(e => e);
-
-      expect(crossUserError).toBeInstanceOf(Error);
-      expect(missingError).toBeInstanceOf(Error);
-      // The leak vector: previously crossUserError.message contained the
-      // groom's name plus 'You do not own groom'. After Equoria-a7dy hardening
-      // both errors must read 'Groom with ID <id> not found' — the only ID-
-      // dependent variation is the literal ID the caller supplied.
-      expect(crossUserError.message).toBe(`Groom with ID ${groomB.id} not found`);
-      expect(missingError.message).toBe(`Groom with ID ${nonexistentId} not found`);
-      // Sentinel: the leaky substring must be gone.
-      expect(crossUserError.message).not.toContain('You do not own');
     });
   });
 

@@ -11,7 +11,7 @@
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
-import { checkRetirementEligibility, getRetirementStatistics } from '../services/groomRetirementService.mjs';
+import { checkRetirementEligibility } from '../services/groomRetirementService.mjs';
 import {
   calculateWeeklyFee,
   getSalaryPaymentHistory,
@@ -100,15 +100,9 @@ describe('checkRetirementEligibility', () => {
 // known until the week they retire"), so there is no successor function to
 // point this describe block at.
 
-describe('getRetirementStatistics', () => {
-  it('returns statistics shape for user', async () => {
-    const result = await getRetirementStatistics(user.id);
-    expect(typeof result.activeGrooms).toBe('number');
-    expect(typeof result.retiredGrooms).toBe('number');
-    expect(typeof result.totalGrooms).toBe('number');
-    expect(result.totalGrooms).toBe(result.activeGrooms + result.retiredGrooms);
-  });
-});
+// getRetirementStatistics was deleted (Equoria-wjwhq) after its route,
+// GET /grooms/retirement/statistics, was retired (q152, Equoria-s6cd0); its
+// case here went with it.
 
 // ── groomSalaryService ────────────────────────────────────────────────────────
 

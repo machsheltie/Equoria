@@ -41,7 +41,6 @@ import {
   incrementCareerWeeks,
   checkRetirementEligibility,
   processRetirement,
-  getRetirementStatistics,
 } from '../services/groomRetirementService.mjs';
 // Equoria-ypb7d.1: the weekly pass moved to its own service when the age model
 // pushed groomRetirementService.mjs past the 600-line cap. Same function, same
@@ -470,18 +469,9 @@ describe('groomRetirementService — DB fixture branch coverage (Equoria-jkht)',
     expect(retirementReasons.VOLUNTARY).toBe('voluntary');
   });
 
-  it('getRetirementStatistics: returns object with required numeric keys and NO approaching count', async () => {
-    const result = await getRetirementStatistics(grsUser.id);
-    expect(typeof result.activeGrooms).toBe('number');
-    expect(typeof result.retiredGrooms).toBe('number');
-    expect(typeof result.totalGrooms).toBe('number');
-    expect(typeof result.retirementRate).toBe('number');
-    expect(typeof result.averageCareerYears).toBe('number');
-    expect(result.totalGrooms).toBe(result.activeGrooms + result.retiredGrooms);
-    // Equoria-m9lz1: a count of grooms about to retire is still a disclosure —
-    // it tells the player one of them goes this week.
-    expect(result).not.toHaveProperty('approachingRetirement');
-  });
+  // getRetirementStatistics was deleted (Equoria-wjwhq) after its route,
+  // GET /grooms/retirement/statistics, was retired (q152, Equoria-s6cd0); its
+  // cases in this file went with it.
 });
 
 // ── processWeeklyCareerProgression branch coverage ────────────────────────────
@@ -617,19 +607,5 @@ describe('groomRetirementService — processWeeklyCareerProgression branch cover
     expect(retiredRow.isActive).toBe(false);
     const skipped = await prisma.groom.findUnique({ where: { id: wcpGroomRetired.id } });
     expect(skipped.careerWeeks).toBe(10);
-  });
-
-  // Folded from tests/services/groomRetirementService.test.mjs (Equoria-k1vly B).
-  // Reads the state the pass above left: the Normal groom still working, the
-  // Mandatory groom retired for AGE, and the pre-retired fixture.
-  it('getRetirementStatistics after the pass counts the retirements and their reasons', async () => {
-    const stats = await getRetirementStatistics(wcpUser.id);
-    expect(stats.totalGrooms).toBe(3);
-    expect(stats.activeGrooms).toBe(1);
-    expect(stats.retiredGrooms).toBe(2);
-    expect(stats.retirementReasons).toBeDefined();
-    expect(stats.retirementReasons[retirementReasons.AGE]).toBe(1);
-    expect(stats.averageCareerYears).toBeGreaterThan(0);
-    expect(stats).not.toHaveProperty('approachingRetirement');
   });
 });

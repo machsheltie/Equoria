@@ -1,5 +1,5 @@
 /**
- * groomAssignmentService, groomHandlerService unit tests
+ * groomAssignmentService unit tests
  * (Equoria-rr7 coverage sprint).
  *
  * Shared DB fixture: user + Filly foal + groom.
@@ -13,7 +13,6 @@ import {
   validateAssignmentEligibility,
   getUserAssignments,
 } from '../services/groomAssignmentService.mjs';
-import { getAssignedHandler } from '../services/groomHandlerService.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 // Equoria-odjt: spread a CI-proven valid colorGenotype+phenotype so fixture
 // horses can never leak as NULL-phenotype rows.
@@ -111,13 +110,6 @@ describe('getUserAssignments', () => {
 // groom and any groom may handle in any class. Old contract:
 // calculateHandlerBonus and validateHandlerEligibility judged a groom per
 // conformation class and priced per-discipline handler bonuses; they were
-// removed with that ruling, and so were their tests here.
-
-describe('getAssignedHandler', () => {
-  it('returns hasHandler:false for horse with no assignment', async () => {
-    const result = await getAssignedHandler(horse.id, user.id);
-    expect(result.hasHandler).toBe(false);
-    expect(result.assignment).toBeNull();
-    expect(result.groom).toBeNull();
-  });
-});
+// removed with that ruling, and so were their tests here. The last function,
+// getAssignedHandler, lost its route (GET /groom-handlers/horse/:horseId, q151,
+// Equoria-s6cd0); the service and its case here went with it (Equoria-wjwhq).

@@ -310,6 +310,9 @@ describe('🐎 INTEGRATION: Complete Horse Breeding Workflow', () => {
     // foal starts with none; the player's own groom (a hired-groom fixture) is
     // assigned through the real assignment door. The old step called the deleted
     // ensureDefaultGroomAssignment, which created a default groom in test mode.
+    // It then used the foal-assignment door (assignGroomToFoal), deleted by
+    // Equoria-wjwhq after its route POST /grooms/assign was retired (Equoria-s6cd0);
+    // createAssignment is the one live door. Assertions unchanged.
     expect(await prisma.groomAssignment.count({ where: { foalId: foal.id } })).toBe(0);
     const playerGroom = await prisma.groom.create({
       data: {
@@ -321,8 +324,8 @@ describe('🐎 INTEGRATION: Complete Horse Breeding Workflow', () => {
     });
     // No hidden growth items (q331): the grooming below is exactly +5 bond.
     await giveStaffGrowthProfile(prisma, 'groom', playerGroom.id);
-    const { assignGroomToFoal } = await import('../../modules/grooms/services/groomFoalAssignmentService.mjs');
-    const assignmentResult = await assignGroomToFoal(foal.id, playerGroom.id, testUser.id);
+    const { createAssignment } = await import('../../modules/grooms/services/groomAssignmentService.mjs');
+    const assignmentResult = await createAssignment(playerGroom.id, foal.id, testUser.id);
 
     expect(assignmentResult.success).toBe(true);
     expect(assignmentResult.assignment).toBeDefined();
