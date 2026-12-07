@@ -29,6 +29,8 @@ context.
 | [`legal/`](legal/)                                 | Legal text                                                                                                                                                                                                                    |
 | [`.archive/`](.archive/)                           | Retired originals awaiting owner extraction; never active context                                                                                                                                                             |
 
+Load [Appearance genetics coverage and cutover gates](features/genetics-coverage.md) when changing the appearance genetics model or verifying a genetics release.
+
 ## Cross-cutting operational references
 
 | File                                                             | Load only when                                                                            |
