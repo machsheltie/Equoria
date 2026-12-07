@@ -143,6 +143,7 @@ beforeAll(async () => {
   await prisma.competitionResult.createMany({
     data: [
       result(riddenShow, rivalHorse, {
+        entrantUserId: rival.id,
         score: 81.5,
         placement: 1,
         prizeWon: 500,
@@ -150,15 +151,17 @@ beforeAll(async () => {
         statGains: { stat: 'focus', gain: 1 },
       }),
       result(riddenShow, viewerHorse, {
+        entrantUserId: viewer.id,
         score: 64.25,
         placement: 2,
         prizeWon: 300,
         horsePointsAwarded: 27,
         statGains: { stat: 'precision', gain: 1 },
       }),
-      // Settled before A1: nothing recorded, and a malformed statGains value.
+      // Settled before A1 / entrantUserId: nothing recorded, and a malformed statGains value.
       result(riddenShow, legacyHorse, { score: 40, placement: 3, prizeWon: 200, statGains: { stat: 7 } }),
       result(conformationShow, viewerHorse, {
+        entrantUserId: viewer.id,
         score: 72,
         placement: 1,
         prizeWon: null,
@@ -233,7 +236,12 @@ describe('GET /api/v1/competition/show/:showId/results — scoped DTO (R4)', () 
     const res = await getResults(riddenShow.id);
     const legacyRow = res.body.results[2];
 
-    expect(legacyRow).toMatchObject({ placement: 3, horsePointsAwarded: null, statGain: null });
+    expect(legacyRow).toMatchObject({
+      placement: 3,
+      ownerName: null,
+      horsePointsAwarded: null,
+      statGain: null,
+    });
   });
 
   it('reads a conformation result as a ribbon award with no prize money', async () => {

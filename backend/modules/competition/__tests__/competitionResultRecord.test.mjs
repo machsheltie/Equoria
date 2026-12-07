@@ -10,7 +10,12 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { readStatGain, readConformationAward, toHorseShowRow } from '../services/competitionResultRecord.mjs';
+import {
+  readStatGain,
+  readConformationAward,
+  toHorseShowRow,
+  toResultView,
+} from '../services/competitionResultRecord.mjs';
 
 describe('readStatGain', () => {
   it('reads a ridden stat gain', () => {
@@ -85,5 +90,31 @@ describe('toHorseShowRow', () => {
 
   it('marks a show being settled as running', () => {
     expect(toHorseShowRow({ ...upcomingShow, status: 'executing' }, null).status).toBe('running');
+  });
+});
+
+describe('toResultView', () => {
+  const baseRow = {
+    id: 42,
+    horseId: 7,
+    placement: 1,
+    score: '88.50',
+    prizeWon: '500.00',
+    runDate: new Date('2026-10-20T07:00:00.000Z'),
+    discipline: 'Dressage',
+    statGains: { stat: 'focus', gain: 1 },
+    horsePointsAwarded: 30,
+    horse: { name: 'Starlight', userId: 'buyer-id', user: { username: 'buyerName' } },
+    entrant: { username: 'sellerName' },
+  };
+
+  it('derives ownerName from entrant, never from the horse current owner', () => {
+    const view = toResultView(baseRow, 'observer-id');
+    expect(view.ownerName).toBe('sellerName');
+  });
+
+  it('returns null ownerName when entrant is absent without falling back to horse owner', () => {
+    const view = toResultView({ ...baseRow, entrant: null }, 'observer-id');
+    expect(view.ownerName).toBeNull();
   });
 });

@@ -96,7 +96,7 @@ function toPlacement(raw) {
 /**
  * Project one result row (scoped select, below) for a viewer.
  *
- * @param {object} row - CompetitionResult with `horse: { name, userId, user: { username } }`.
+ * @param {object} row - CompetitionResult with `horse: { name, userId }` and `entrant: { username } | null`.
  * @param {string} viewerId - The authenticated player's id.
  * @returns {object} The player-facing result.
  */
@@ -107,7 +107,9 @@ export function toResultView(row, viewerId) {
     resultId: row.id,
     horseId: row.horseId,
     horseName: row.horse?.name ?? null,
-    ownerName: row.horse?.user?.username ?? null,
+    // Equoria-6p8ql (owner ruling q256): name the player who entered the horse,
+    // never the current owner after a sale; show none when entrantUserId is absent.
+    ownerName: row.entrant?.username ?? null,
     isViewerHorse,
     placement: toPlacement(row.placement),
     score: Number(row.score),
@@ -136,7 +138,8 @@ const resultSelect = {
   discipline: true,
   statGains: true,
   horsePointsAwarded: true,
-  horse: { select: { name: true, userId: true, user: { select: { username: true } } } },
+  horse: { select: { name: true, userId: true } },
+  entrant: { select: { username: true } },
 };
 
 /**
