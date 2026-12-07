@@ -85,11 +85,35 @@ export async function openRowLockBarrier(client, lock) {
 /**
  * Resolves once `count` sessions are transitively blocked by `barrierPid`.
  * A real lock-state observation; throws on timeout.
+ *
+ * `among` (backend pids, from appPoolSessionPids) counts only those sessions.
+ * Without it, every session queued anywhere behind the barrier counts: when a
+ * racer that is already queued holds a game-wide row (a system account), a
+ * session of ANOTHER test file on the same database (CI runs two workers on
+ * one) that wants that row queues behind it, is transitively blocked by the
+ * barrier too, and is counted as a racer (Equoria-9f20h).
  */
-export async function waitForBlockedSessions(client, barrierPid, count, timeoutMs = 15000) {
+export async function waitForBlockedSessions(
+  client,
+  barrierPid,
+  count,
+  timeoutMs = 15000,
+  { among = null } = {},
+) {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
-    const rows = await client.$queryRaw`
+    const rows = among
+      ? await client.$queryRaw`
+      WITH RECURSIVE chain AS (
+        SELECT pid FROM pg_stat_activity WHERE pid = ${barrierPid}
+        UNION
+        SELECT a.pid
+        FROM pg_stat_activity a
+        JOIN chain c ON c.pid = ANY (pg_blocking_pids(a.pid))
+      )
+      SELECT count(*)::int AS blocked FROM chain
+      WHERE pid <> ${barrierPid} AND pid = ANY (${among}::int[])`
+      : await client.$queryRaw`
       WITH RECURSIVE chain AS (
         SELECT pid FROM pg_stat_activity WHERE pid = ${barrierPid}
         UNION
@@ -123,6 +147,58 @@ export async function blockedSessionPids(client, barrierPid) {
     WHERE ${barrierPid}::int = ANY (pg_blocking_pids(pid))
     ORDER BY pid`;
   return rows.map(row => Number(row.pid));
+}
+
+/**
+ * The backend pids of every session in the app's Prisma pool (`client` is the
+ * singleton the racers run on), for `waitForBlockedSessions(..., { among })`.
+ * Opens one transaction per pooled connection (the connection_limit the
+ * singleton's URL carries) at once; each reports its session and holds its
+ * connection until all have, so the pool hands out every connection it has.
+ * No timer decides it: a pool that cannot give that many at once fails the
+ * acquire (maxWait), loudly.
+ *
+ * Take it right before the race. A connection the pool opens later is not in
+ * the set, so a racer on it is never counted as queued and the wait times out:
+ * a loud failure, never a false "finished".
+ * @returns {Promise<number[]>}
+ */
+export async function appPoolSessionPids(client) {
+  const size = Number(
+    new URL(buildDatabaseUrl(process.env.DATABASE_URL, process.env)).searchParams.get(
+      'connection_limit',
+    ),
+  );
+  if (!Number.isInteger(size) || size < 1) {
+    throw new Error('appPoolSessionPids: the database URL sets no connection_limit');
+  }
+  const pids = [];
+  let arrive;
+  const everyoneArrived = new Promise(r => {
+    arrive = r;
+  });
+  await Promise.all(
+    Array.from({ length: size }, () =>
+      client.$transaction(
+        async tx => {
+          const rows = await tx.$queryRaw`SELECT pg_backend_pid()::int AS pid`;
+          pids.push(Number(rows[0].pid));
+          if (pids.length === size) {
+            arrive();
+          }
+          await everyoneArrived;
+        },
+        { maxWait: 10000, timeout: 20000 },
+      ),
+    ),
+  );
+  const distinct = [...new Set(pids)];
+  if (distinct.length !== size) {
+    throw new Error(
+      `appPoolSessionPids: expected ${size} distinct sessions, saw ${pids.join(', ')}`,
+    );
+  }
+  return distinct.sort((a, b) => a - b);
 }
 
 /** `lock` for a barrier: the horse row FOR UPDATE, or FOR SHARE when mode is 'SHARE'. */

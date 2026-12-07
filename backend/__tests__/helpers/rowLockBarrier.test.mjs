@@ -18,7 +18,9 @@
  * would break: the wait never resolves when nothing is blocked, and sessions
  * blocked by SOMEONE ELSE are not counted. Case 4 guards the positive control's
  * own side effects: no barrier from this file is left holding a lock or a
- * waiter.
+ * waiter. Case 5 pins the `among` filter: a session of another file, queued
+ * behind a row one of our racers holds, is transitively blocked by the holder
+ * but is not counted as ours (Equoria-9f20h).
  *
  * Real PostgreSQL, no mocks, no sleeps. The only rows touched are this file's
  * own two fixture users, deleted fail-loud in afterAll.
@@ -29,7 +31,15 @@ import { randomBytes } from 'node:crypto';
 
 import prisma from '../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from './failLoudCleanup.mjs';
-import { blockedSessionPids, createBarrierClient, holdLock, raceBehindLock } from './rowLockBarrier.mjs';
+import { buildDatabaseUrl } from '../../../packages/database/dbPoolConfig.mjs';
+import {
+  appPoolSessionPids,
+  blockedSessionPids,
+  createBarrierClient,
+  holdLock,
+  raceBehindLock,
+  waitForBlockedSessions,
+} from './rowLockBarrier.mjs';
 
 const fixturePrefix = 'TestFixture-sgkjp-barrier';
 const barrierClient = createBarrierClient();
@@ -171,6 +181,51 @@ describe('rowLockBarrier proves itself (Equoria-sgkjp)', () => {
       SELECT count(*)::int AS n FROM pg_locks
       WHERE pid = ANY(${barrierPids}::int[]) AND locktype IN ('tuple', 'transactionid')`;
     expect(held[0].n).toBe(0);
+    expect(await rowIsLocked(user.id)).toBe(false);
+    expect(await rowIsLocked(bystander.id)).toBe(false);
+  }, 60000);
+
+  it('with `among`, counts only the app pool, not another file queued behind a racer (Equoria-9f20h)', async () => {
+    const ownPids = await appPoolSessionPids(prisma);
+    const limit = Number(
+      new URL(buildDatabaseUrl(process.env.DATABASE_URL, process.env)).searchParams.get('connection_limit'),
+    );
+    expect(ownPids).toHaveLength(limit);
+    const [{ pid: plainPid }] = await prisma.$queryRaw`SELECT pg_backend_pid()::int AS pid`;
+    expect(ownPids).toContain(plainPid);
+
+    const bystanderMoney = await readMoney(bystander.id);
+    const barrier = await holdLock(barrierClient, userRowLock(user.id));
+    let racer;
+    let foreign;
+    try {
+      // Our racer holds the bystander row (as Run Show holds a system account)
+      // and queues on the barrier's row.
+      racer = prisma.$transaction(
+        async tx => {
+          await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${bystander.id} FOR UPDATE`;
+          await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
+        },
+        { timeout: 20000 },
+      );
+      await waitForBlockedSessions(barrierClient, barrier.pid, 1, 15000, { among: ownPids });
+      // Another file's session, on its own pool, wants the row our racer holds.
+      // A Prisma query is lazy until it is awaited or then'd; Promise.resolve starts it.
+      foreign = Promise.resolve(
+        otherClient.$executeRaw`UPDATE "User" SET money = money + 1 WHERE id = ${bystander.id}`,
+      );
+      // Both are transitively blocked by the barrier...
+      expect(await barrier.waitForQueued(2)).toBe(2);
+      // ...but only one of them is ours.
+      await expect(waitForBlockedSessions(barrierClient, barrier.pid, 2, 400, { among: ownPids })).rejects.toThrow(
+        /saw 1/,
+      );
+    } finally {
+      await barrier.release();
+    }
+    await racer;
+    await foreign;
+    expect(await readMoney(bystander.id)).toBe(bystanderMoney + 1);
     expect(await rowIsLocked(user.id)).toBe(false);
     expect(await rowIsLocked(bystander.id)).toBe(false);
   }, 60000);

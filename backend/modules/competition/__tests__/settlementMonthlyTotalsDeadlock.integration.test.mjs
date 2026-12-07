@@ -19,8 +19,9 @@
  * The interleaving is forced, not timed: a second client holds a row the first
  * side locks part-way through (a presenting groom, or a placing's rider), the
  * second side is started and either finishes or is observed queued behind it
- * (pg_blocking_pids of the holder only, a fresh statement each poll). Releasing
- * lets both finish, or deadlock.
+ * (pg_blocking_pids of the holder only, a fresh statement each poll, counting
+ * only this file's own pooled sessions). Releasing lets both finish, or
+ * deadlock.
  *
  * Real controllers create, fund and enter the ridden shows, the real
  * conformation entry route enters the horses, the real Run Show, nightly
@@ -38,7 +39,12 @@ import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { competitionDateOfBirth, giveEligibleRider } from '../../../__tests__/helpers/eligibleCompetitor.mjs';
-import { createBarrierClient, holdLock, waitForBlockedSessions } from '../../../__tests__/helpers/rowLockBarrier.mjs';
+import {
+  appPoolSessionPids,
+  createBarrierClient,
+  holdLock,
+  waitForBlockedSessions,
+} from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { gameMonthKey } from '../../../utils/gameTime.mjs';
 import { createShow, enterShow } from '../shows/showController.mjs';
 import { executeClosedShows } from '../shows/showExecutionService.mjs';
@@ -247,12 +253,15 @@ function outcomeOf(promise) {
 }
 
 /**
- * Wait until `inFlight` has finished, or until `count` sessions are queued
- * behind the barrier, whichever comes first. Every poll is a fresh statement
- * outside any transaction, so pg_stat_activity is never a stale snapshot.
+ * Wait until `inFlight` has finished, or until `count` of this file's own
+ * sessions (`ownPids`, the app pool's) are queued behind the barrier, whichever
+ * comes first. Every poll is a fresh statement outside any transaction, so
+ * pg_stat_activity is never a stale snapshot. Only this file's sessions count:
+ * Run Show, queued, holds the burn and escrow accounts, and another test file
+ * on CI's second worker writing either one queues behind it (Equoria-9f20h).
  * @returns {Promise<'finished'|'queued'>}
  */
-async function finishedOrQueued(inFlight, barrier, count, timeoutMs = 15000) {
+async function finishedOrQueued(inFlight, barrier, count, ownPids, timeoutMs = 15000) {
   let finished = false;
   inFlight.then(() => {
     finished = true;
@@ -262,7 +271,9 @@ async function finishedOrQueued(inFlight, barrier, count, timeoutMs = 15000) {
     if (finished) {
       return 'finished';
     }
-    const queued = await waitForBlockedSessions(barrierClient, barrier.pid, count, 0).then(
+    const queued = await waitForBlockedSessions(barrierClient, barrier.pid, count, 0, {
+      among: ownPids,
+    }).then(
       () => true,
       () => false,
     );
@@ -270,7 +281,7 @@ async function finishedOrQueued(inFlight, barrier, count, timeoutMs = 15000) {
       return 'queued';
     }
     if (Date.now() > deadline) {
-      throw new Error(`Neither finished nor ${count} session(s) queued behind pid ${barrier.pid}`);
+      throw new Error(`Neither finished nor ${count} of this file's session(s) queued behind pid ${barrier.pid}`);
     }
     await new Promise(r => setTimeout(r, 20));
   }
@@ -278,15 +289,16 @@ async function finishedOrQueued(inFlight, barrier, count, timeoutMs = 15000) {
 
 /** Hold `lock`, start `first`, wait for it to queue, start `second`, see whether it finished while held. */
 async function raceAroundBarrier(lock, first, second) {
+  const ownPids = await appPoolSessionPids(prisma);
   const barrier = await holdLock(barrierClient, lock);
   let firstRun;
   let secondRun;
   let secondWhileHeld;
   try {
     firstRun = outcomeOf(first());
-    await barrier.waitForQueued(1);
+    await waitForBlockedSessions(barrierClient, barrier.pid, 1, 15000, { among: ownPids });
     secondRun = outcomeOf(second());
-    secondWhileHeld = await finishedOrQueued(secondRun, barrier, 2);
+    secondWhileHeld = await finishedOrQueued(secondRun, barrier, 2, ownPids);
   } finally {
     await barrier.release();
   }
