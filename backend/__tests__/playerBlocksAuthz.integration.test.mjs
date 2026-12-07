@@ -534,6 +534,102 @@ describe('Direct messages and blocks', () => {
   });
 });
 
+// Equoria-r3i5m: a post the reporter cannot see answers like a missing one, and a
+// block or mute is one more way not to see a post.
+describe('A post hidden from a player by a block or mute cannot be reported by them', () => {
+  const reportPostAs = (player, postId) =>
+    post(`${forum}/posts/${postId}/report`, player, { reason: 'rudeOrBullying' });
+  const missingPost = 2_000_000_000;
+  const reportsOn = postId => prisma.forumReport.count({ where: { postId } });
+
+  it("the blocked player reporting the blocker's post is told it could not be found; nothing is filed", async () => {
+    const blocker = await makeUser('user');
+    const blocked = await makeUser('user');
+    const hostThread = await threadBy(await makeUser('user'));
+    const blockerReply = await replyBy(blocker, hostThread, 'Words from the blocker');
+    await setBlock(blocker, blocked, 'block');
+
+    const missing = await reportPostAs(blocked, missingPost);
+    expect(missing.status).toBe(404);
+    const res = await reportPostAs(blocked, blockerReply.id);
+    expect(res.status).toBe(missing.status);
+    expect(res.body).toEqual(missing.body);
+    expect(await reportsOn(blockerReply.id)).toBe(0);
+  });
+
+  it("the blocker reporting the blocked player's post is told it could not be found; nothing is filed", async () => {
+    const blocker = await makeUser('user');
+    const blocked = await makeUser('user');
+    const hostThread = await threadBy(await makeUser('user'));
+    const blockedReply = await replyBy(blocked, hostThread, 'Words from the blocked player');
+    await setBlock(blocker, blocked, 'block');
+
+    const missing = await reportPostAs(blocker, missingPost);
+    const res = await reportPostAs(blocker, blockedReply.id);
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual(missing.body);
+    expect(await reportsOn(blockedReply.id)).toBe(0);
+  });
+
+  it("another player can still report the blocker's post", async () => {
+    const blocker = await makeUser('user');
+    const blocked = await makeUser('user');
+    const reader = await makeUser('user');
+    const hostThread = await threadBy(await makeUser('user'));
+    const blockerReply = await replyBy(blocker, hostThread, 'Words from the blocker');
+    await setBlock(blocker, blocked, 'block');
+
+    const res = await reportPostAs(reader, blockerReply.id);
+    expect(res.status).toBe(201);
+    expect(res.body.data).toEqual({ postId: blockerReply.id, reportedByMe: true });
+    expect(await reportsOn(blockerReply.id)).toBe(1);
+  });
+
+  it("a post in the blocker's own thread is missing to the blocked player too, whoever wrote it", async () => {
+    const blocker = await makeUser('user');
+    const blocked = await makeUser('user');
+    const blockerThread = await threadBy(blocker);
+    const otherReply = await replyBy(await makeUser('user'), blockerThread, 'Words from a third player');
+    await setBlock(blocker, blocked, 'block');
+
+    const missing = await reportPostAs(blocked, missingPost);
+    const res = await reportPostAs(blocked, otherReply.id);
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual(missing.body);
+    expect(await reportsOn(otherReply.id)).toBe(0);
+  });
+
+  it("a mute hides the muted player's post from the muter alone, so only the muter cannot report it", async () => {
+    const muter = await makeUser('user');
+    const muted = await makeUser('user');
+    const hostThread = await threadBy(await makeUser('user'));
+    const mutedReply = await replyBy(muted, hostThread, 'Words from the muted player');
+    const muterReply = await replyBy(muter, hostThread, 'Words from the muter');
+    await setBlock(muter, muted, 'mute');
+
+    const missing = await reportPostAs(muter, missingPost);
+    const res = await reportPostAs(muter, mutedReply.id);
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual(missing.body);
+    expect(await reportsOn(mutedReply.id)).toBe(0);
+
+    // A mute is one-way: the muted player still sees, and may report, the muter's post.
+    expect((await reportPostAs(muted, muterReply.id)).status).toBe(201);
+  });
+
+  it("a steward reports a player's post even with a block row from before their promotion", async () => {
+    const steward = await makeUser('moderator');
+    const player = await makeUser('user');
+    const hostThread = await threadBy(await makeUser('user'));
+    const playerReply = await replyBy(player, hostThread, 'Words from a player');
+    await prisma.playerBlock.create({
+      data: { blockerId: player.id, blockedId: steward.id, kind: 'block' },
+    });
+
+    expect((await reportPostAs(steward, playerReply.id)).status).toBe(201);
+  });
+});
+
 describe('Staff see everything and reach everyone', () => {
   it('a steward reads every post, even with a block row from before their promotion', async () => {
     const steward = await makeUser('moderator');

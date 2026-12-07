@@ -8,7 +8,8 @@
  * Steward's Office. A player has at most one open report per post: a second while
  * the first is open is refused (a partial unique index holds this under a race).
  * A player cannot report their own post, or a post they cannot see (a held post,
- * or anything in a held thread, answers like a missing one).
+ * anything in a held thread, or a post the forum hides from them by a mute or
+ * block, answers like a missing one).
  *
  * POST /api/v1/messages/:id/report { reason, note? } (Equoria-10fyr, BF-09B-10)
  *
@@ -20,6 +21,7 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
+import { hiddenAuthorIdsFor } from '../services/playerBlocks.mjs';
 
 export const forumReportReasons = Object.freeze([
   'rudeOrBullying',
@@ -100,10 +102,21 @@ export async function reportPost(req, res) {
     await prisma.$transaction(async tx => {
       const post = await tx.forumPost.findUnique({
         where: { id: postId },
-        select: { authorId: true, status: true, thread: { select: { status: true } } },
+        select: {
+          authorId: true,
+          status: true,
+          thread: { select: { status: true, authorId: true } },
+        },
       });
       // A post the reporter cannot see answers exactly like a missing one.
       if (!post || post.status !== 'published' || post.thread.status !== 'published') {
+        throw new ReportRefusal(404, 'forumReportPost', 'That post could not be found.');
+      }
+      // Equoria-r3i5m: so does a post the forum hides from them, its writer or its
+      // thread's writer muted or blocked by them, or blocking them (Equoria-sj8f3).
+      // Stewards are never hidden from, and never have anything hidden (Q-DESK-493 A).
+      const hiddenIds = await hiddenAuthorIdsFor(tx, req.user);
+      if (hiddenIds.includes(post.authorId) || hiddenIds.includes(post.thread.authorId)) {
         throw new ReportRefusal(404, 'forumReportPost', 'That post could not be found.');
       }
       if (post.authorId === reporterId) {
