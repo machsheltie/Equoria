@@ -44,7 +44,7 @@ describe('the slice 3 resolver is never on a live path', () => {
     }
   });
 
-  it('no production file names either dark module, except the two modules themselves', () => {
+  it('no production file names either dark module, except dark slice modules themselves', () => {
     const importers = files
       .filter(file => darkModules.some(name => readFileSync(file, 'utf8').includes(name)))
       .map(relativePath)
@@ -52,6 +52,7 @@ describe('the slice 3 resolver is never on a live path', () => {
     expect(importers).toEqual([
       'modules/horses/services/appearanceLegacyEquivalence.mjs',
       'modules/horses/services/appearanceMolecularResolver.mjs',
+      'modules/horses/services/appearancePhenotypeNaming.mjs',
     ]);
   });
 

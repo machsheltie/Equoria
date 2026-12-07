@@ -1,0 +1,470 @@
+/**
+ * appearancePhenotypeNaming.mjs
+ *
+ * Genetics slice 7 (Equoria-8xxnf.3): dark, pure molecular phenotype naming
+ * and quantitative modifier naming over stored `Horse.appearanceGenome` and
+ * `Horse.appearanceTendencies` records.
+ *
+ * Owner rulings and biological contract enforced:
+ *   - q404 / q411 / q440: DARK until explicit Slice 8 cutover — never imported
+ *     by any live route, controller, horse creation, foaling, or horses barrel.
+ *   - q410: STRICTLY appearance-only — zero health-genetics or melanoma hooks.
+ *   - q325 / q326 / q417 & 2026-11-18 Saddlebred ruling: no molecular A+ or At
+ *     allele. Wild Bay comes from `bayBlackDistribution` restrictedPoints
+ *     (0..349); Saddlebred seal brown comes from extendedShading / nearBodyWide.
+ *   - q328 / q418: quantitative `sooty` (fixed for life), `flaxen` (red-base
+ *     only), and `pangare` modifiers compose into `displayColorName` while
+ *     keeping `baseColorName` portrait-key compatible with `coatColorNaming.mjs`.
+ *   - q329: continuous shade axes classify Honey Bay, Isabella Palomino,
+ *     Copper Buckskin, and all six color families without fictional `I1-I4` loci.
+ *   - q420: EDXW is white-pattern-only (`hasEdenWhite`) and never changes
+ *     underlying chestnut base pigment.
+ *
+ * Pure: no database access, never throws.
+ */
+
+import { createHash } from 'node:crypto';
+import { resolveAppearanceGenome } from './appearanceMolecularResolver.mjs';
+import { readAppearanceTendencyRecord } from './appearanceTendencyRecord.mjs';
+import { tendencyMax } from './appearanceTendencyModel.mjs';
+import {
+  dilutedColorName,
+  familyShadeName,
+  familyShadeNames,
+  spottedDominantWhiteAlleles,
+} from './coatColorNaming.mjs';
+import { calculatePhenotype } from './phenotypeCalculationService.mjs';
+import {
+  bayProfileClassifierVersion,
+  buildBayAppearanceProfile,
+  clampScore,
+  classifyBayBlackDistribution,
+  classifyBayBodyTone,
+  classifyBlackPigmentQuality,
+  evaluateQuantitativeModifiers,
+  quantitativeModifierThreshold,
+  resolveContinuousFamilyShade,
+} from './appearanceBayShadeProfile.mjs';
+
+export {
+  bayProfileClassifierVersion,
+  buildBayAppearanceProfile,
+  classifyBayBlackDistribution,
+  classifyBayBodyTone,
+  classifyBlackPigmentQuality,
+  evaluateQuantitativeModifiers,
+  quantitativeModifierThreshold,
+  resolveContinuousFamilyShade,
+};
+
+export const molecularPhenotypeNamingVersion = 1;
+
+const neutralTendencyValue = 500;
+const spottedWhiteSet = new Set(spottedDominantWhiteAlleles);
+
+const appaloosaPatternNames = Object.freeze([
+  'Blanket',
+  'Leopard',
+  'Heavy Snowflake Leopard',
+  'Light Snowflake Leopard',
+  'Moderate Snowflake Leopard',
+  'Heavy Frost Roan Varnish',
+  'Light Frost Roan Varnish',
+  'Moderate Frost Roan Varnish',
+]);
+
+const appaloosaMinimalNames = Object.freeze(['Varnish Roan', 'Fewspot Leopard', 'Snowcap']);
+
+const greyColorNames = Object.freeze([
+  'Dapple Grey',
+  'Steel Grey',
+  'Rose Grey',
+  'White Grey',
+  'Fleabitten Grey',
+  'Dapple Grey',
+  'Light Dapple Grey',
+  'Rose Grey',
+  'Rose Grey',
+]);
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function normalizeSeed(seed) {
+  if (typeof seed === 'string' && seed.length > 0) {
+    return seed;
+  }
+  if (typeof seed === 'number' && Number.isFinite(seed)) {
+    return String(seed);
+  }
+  return 'default';
+}
+
+function stableHashUint32(seed) {
+  return createHash('sha256')
+    .update(
+      `equoria:molecularPhenotypeNaming:v${molecularPhenotypeNamingVersion}:${normalizeSeed(seed)}`,
+    )
+    .digest()
+    .readUInt32BE(0);
+}
+
+function derivedAxisFromSeed(seed, channel) {
+  return stableHashUint32(`${normalizeSeed(seed)}:${channel}`) % (tendencyMax + 1);
+}
+
+/**
+ * Resolve dominant-white coat name from molecular KIT dominant-white variants.
+ * Collapses the cis-only KIT_W17_E667D + KIT_W17_L674P haplotype into 1 allele.
+ */
+function resolveMolecularDominantWhiteName(dominantWhitePattern) {
+  if (!dominantWhitePattern?.present || !Array.isArray(dominantWhitePattern.variants)) {
+    return null;
+  }
+  const alleleTokens = [];
+  let w17Copies = 0;
+
+  for (const { variantId, copies } of dominantWhitePattern.variants) {
+    if (!Number.isInteger(copies) || copies <= 0) {
+      continue;
+    }
+    if (variantId === 'KIT_W17_E667D' || variantId === 'KIT_W17_L674P') {
+      w17Copies = Math.max(w17Copies, copies);
+      continue;
+    }
+    const match = /^KIT_(W\d+)$/.exec(variantId);
+    const token = match ? match[1] : variantId;
+    for (let i = 0; i < copies; i += 1) {
+      alleleTokens.push(token);
+    }
+  }
+  for (let i = 0; i < w17Copies; i += 1) {
+    alleleTokens.push('W17');
+  }
+
+  if (alleleTokens.length === 0) {
+    return null;
+  }
+  if (alleleTokens.length >= 2) {
+    return 'Compound Dominant White';
+  }
+  return spottedWhiteSet.has(alleleTokens[0]) ? 'Dominant White Sabino' : 'Dominant White';
+}
+
+function resolveBayDistributionScore(tendencyRead, interpretation) {
+  if (tendencyRead.state === 'current') {
+    return {
+      score: tendencyRead.record.values.bayBlackDistribution,
+      source: 'appearanceTendencies',
+    };
+  }
+  const hint = interpretation.basePigment.agouti.legacyBlackDistributionHint;
+  if (hint) {
+    if (hint.low > 0) {
+      return { score: 200, source: 'legacyAgoutiHint' };
+    }
+    if (hint.middle > 0) {
+      return { score: 500, source: 'legacyAgoutiHint' };
+    }
+    if (hint.high > 0) {
+      return { score: 800, source: 'legacyAgoutiHint' };
+    }
+  }
+  return { score: neutralTendencyValue, source: 'neutralFallback' };
+}
+
+function buildCanonicalNamingProjection(interpretation, bayDistributionClass) {
+  const { basePigment, dilutions, limitedCalls } = interpretation;
+  let ext = 'E/e';
+  let ag = 'A/a';
+  if (basePigment.family === 'red') {
+    ext = 'e/e';
+  } else if (basePigment.family === 'black') {
+    ag = 'a/a';
+  } else if (bayDistributionClass === 'restrictedPoints') {
+    ag = 'A+/a';
+  } else if (
+    bayDistributionClass === 'extendedShading' ||
+    bayDistributionClass === 'nearBodyWide'
+  ) {
+    ag = 'At/a';
+  }
+
+  const crCopies = dilutions.cream.copies;
+  const crPair = crCopies >= 2 ? 'Cr/Cr' : crCopies === 1 ? 'Cr/n' : 'n/n';
+
+  const isExpressedOrUnphasedCompound = expr => expr === 'expressed' || expr === 'phaseDependent';
+
+  let prlPair = 'n/n';
+  if (isExpressedOrUnphasedCompound(dilutions.pearl.expression)) {
+    prlPair = dilutions.pearl.copies >= 2 ? 'prl/prl' : 'prl/n';
+  }
+
+  let sdpPair = 'n/n';
+  if (isExpressedOrUnphasedCompound(limitedCalls.snowdrop.expression)) {
+    sdpPair = limitedCalls.snowdrop.copies >= 2 ? 'sdp/sdp' : 'sdp/n';
+  }
+
+  let sunPair = 'n/n';
+  if (isExpressedOrUnphasedCompound(limitedCalls.sunshine.expression)) {
+    sunPair = limitedCalls.sunshine.copies >= 2 ? 'sun/sun' : 'sun/n';
+  }
+
+  const mushroomActive =
+    dilutions.mushroom.expression === 'expressed' || dilutions.mushroom.expression === 'cryptic';
+
+  return {
+    E_Extension: ext,
+    A_Agouti: ag,
+    Cr_Cream: crPair,
+    Prl_Pearl: prlPair,
+    Sdp_Snowdrop: sdpPair,
+    Sun_Sunshine: sunPair,
+    D_Dun: dilutions.trueDun.copies > 0 ? 'D/nd2' : 'nd2/nd2',
+    Z_Silver: dilutions.silver.expression === 'expressed' ? 'Z/n' : 'n/n',
+    Ch_Champagne: dilutions.champagne.copies > 0 ? 'Ch/n' : 'n/n',
+    MFSD12_Mushroom: mushroomActive ? 'M/M' : 'N/N',
+    EDXW: 'n/n', // q420: EDXW is a white pattern only, never Extension.
+  };
+}
+
+/**
+ * Resolve dark molecular phenotype naming & quantitative modifier naming
+ * from stored `Horse.appearanceGenome` + `Horse.appearanceTendencies`.
+ * Pure, deterministic, never throws, strictly dark until Slice 8 cutover.
+ */
+export function resolveMolecularPhenotypeName(
+  storedGenome,
+  source,
+  storedTendencies = null,
+  options = {},
+) {
+  try {
+    const safeOptions = isPlainObject(options) ? options : {};
+    const genomeRes = resolveAppearanceGenome(storedGenome, source ?? {});
+    if (genomeRes.status !== 'resolved') {
+      return { status: 'rejected', reason: genomeRes.reason, problems: genomeRes.problems };
+    }
+
+    const { interpretation, record } = genomeRes;
+    if (interpretation.basePigment.family === null) {
+      return {
+        status: 'rejected',
+        reason: 'unresolvedBasePigment',
+        problems: [{ code: 'unresolvedBasePigment', channels: interpretation.unresolvedChannels }],
+      };
+    }
+
+    const tendencyRead = readAppearanceTendencyRecord(storedTendencies);
+    const seed = normalizeSeed(safeOptions.individualSeed ?? record.sourceFingerprint);
+    const hash = stableHashUint32(seed);
+
+    const axesInput = isPlainObject(safeOptions.shadeAxes) ? safeOptions.shadeAxes : {};
+    const pheomelaninDepth = clampScore(
+      axesInput.pheomelaninDepth,
+      derivedAxisFromSeed(seed, 'pheomelaninDepth'),
+    );
+    const saturation = clampScore(axesInput.saturation, derivedAxisFromSeed(seed, 'saturation'));
+    const eumelaninDepth = clampScore(
+      axesInput.eumelaninDepth,
+      derivedAxisFromSeed(seed, 'eumelaninDepth'),
+    );
+
+    const bayDist = resolveBayDistributionScore(tendencyRead, interpretation);
+    const bayDistributionClass =
+      interpretation.basePigment.family === 'bay'
+        ? classifyBayBlackDistribution(bayDist.score)
+        : null;
+
+    const { patterns, gray, dilutions } = interpretation;
+    const dominantWhiteName = resolveMolecularDominantWhiteName(patterns.dominantWhite);
+    const isWhite = dominantWhiteName !== null;
+    const isGrey = gray.present === true;
+    const isAppaloosa = patterns.leopardComplex.present === true;
+    const isRoan = patterns.classicRoan.present === true && !isWhite && !isGrey && !isAppaloosa;
+    const isBrindle = patterns.brindle.present === true && !isWhite;
+
+    const projection = buildCanonicalNamingProjection(interpretation, bayDistributionClass);
+    const familyOrDilutedName = dilutedColorName(projection, isRoan);
+
+    const modifiers = evaluateQuantitativeModifiers({
+      tendencies: tendencyRead.state === 'current' ? tendencyRead.record.values : null,
+      baseFamily: interpretation.basePigment.family,
+      creamCopies: dilutions.cream.copies,
+      isWhite,
+      isGrey,
+    });
+
+    const bayAppearanceProfile =
+      interpretation.basePigment.family === 'bay'
+        ? buildBayAppearanceProfile({
+            bayBlackDistribution: bayDist.score,
+            bodyToneScore: pheomelaninDepth,
+            saturation,
+            eumelaninDepth,
+            sootyActive: modifiers.isSooty,
+            pangareActive: modifiers.hasPangare,
+          })
+        : null;
+
+    let underlyingColorName = familyOrDilutedName;
+    let resolvedShadeKey = 'standard';
+    if (Object.hasOwn(familyShadeNames, familyOrDilutedName)) {
+      if (typeof safeOptions.explicitShade === 'string' && safeOptions.explicitShade.length > 0) {
+        const mapped = familyShadeName(familyOrDilutedName, safeOptions.explicitShade, hash);
+        underlyingColorName = mapped.colorName;
+        resolvedShadeKey = safeOptions.explicitShade;
+      } else {
+        const cont = resolveContinuousFamilyShade(familyOrDilutedName, {
+          pheomelaninDepth,
+          saturation,
+          eumelaninDepth,
+          bayProfile: bayAppearanceProfile,
+        });
+        underlyingColorName = cont.colorName;
+        resolvedShadeKey = cont.shadeKey;
+      }
+    }
+
+    let baseColorName = underlyingColorName;
+    if (isWhite) {
+      baseColorName = dominantWhiteName;
+    } else if (isBrindle) {
+      baseColorName = 'Brindle';
+    } else if (isGrey) {
+      baseColorName = greyColorNames[hash % greyColorNames.length];
+    } else if (isAppaloosa) {
+      const names = patterns.patternOne.present ? appaloosaPatternNames : appaloosaMinimalNames;
+      baseColorName = names[hash % names.length];
+    }
+
+    const includeModifiers = safeOptions.includeModifiersInDisplayName !== false;
+    const displayColorName =
+      includeModifiers && modifiers.labels.length > 0 && !isWhite && !isGrey && !isBrindle
+        ? `${modifiers.labels.join(' ')} ${baseColorName}`
+        : baseColorName;
+
+    const phaseDependentCompounds = [];
+    if (dilutions.pearl.expression === 'phaseDependent') {
+      phaseDependentCompounds.push('pearlWithCream');
+    }
+    if (
+      interpretation.limitedCalls.snowdrop.expression === 'phaseDependent' ||
+      interpretation.limitedCalls.sunshine.expression === 'phaseDependent'
+    ) {
+      phaseDependentCompounds.push('snowdropWithSunshine');
+    }
+
+    return {
+      status: 'resolved',
+      phenotype: {
+        namingVersion: molecularPhenotypeNamingVersion,
+        sourceFingerprint: record.sourceFingerprint,
+        breed: typeof safeOptions.breed === 'string' ? safeOptions.breed : null,
+        baseColorName,
+        displayColorName,
+        underlyingColorName,
+        shade: 'standard',
+        continuousShadeKey: resolvedShadeKey,
+        basePigmentFamily: interpretation.basePigment.family,
+        bayDistributionSource: bayDist.source,
+        bayAppearanceProfile,
+        tendencyStatus: tendencyRead.state,
+        phaseDependentCompounds,
+        modifiers,
+        patterns: {
+          isWhite,
+          isGrey,
+          isRoan,
+          isAppaloosa,
+          isBrindle,
+          hasTobiano: patterns.tobiano.present === true,
+          hasFrameOvero: patterns.frameOvero.present === true,
+          hasSabino: patterns.sabino1.present === true,
+          hasSplash: patterns.splash.present === true,
+          hasEdenWhite: patterns.edenWhite.present === true,
+          hasPatternOne: patterns.patternOne.present === true,
+        },
+        continuousAxes: { pheomelaninDepth, saturation, eumelaninDepth },
+      },
+    };
+  } catch (error) {
+    return {
+      status: 'rejected',
+      reason: 'namingFailed',
+      problems: [{ code: 'namingFailed', message: String(error?.message ?? error) }],
+    };
+  }
+}
+
+/**
+ * Compare dark molecular phenotype naming against live `calculatePhenotype`.
+ */
+export function auditMolecularPhenotypeNaming(input = {}) {
+  const safe = isPlainObject(input) ? input : {};
+  const {
+    storedGenome,
+    colorGenotype,
+    sex = 'Mare',
+    storedTendencies = null,
+    family = null,
+    explicitShade = null,
+  } = safe;
+  const shadeBias = family && explicitShade ? { [family]: { [explicitShade]: 1 } } : null;
+  const live = calculatePhenotype(colorGenotype, shadeBias);
+  const molecular = resolveMolecularPhenotypeName(
+    storedGenome,
+    { colorGenotype, sex },
+    storedTendencies,
+    {
+      explicitShade: explicitShade ?? 'standard',
+      includeModifiersInDisplayName: false,
+    },
+  );
+  if (molecular.status !== 'resolved') {
+    return {
+      outcome: 'unexpectedMismatch',
+      reason: molecular.reason,
+      liveName: live.colorName,
+      molecularName: null,
+    };
+  }
+  if (molecular.phenotype.baseColorName === live.colorName) {
+    return {
+      outcome: 'match',
+      reason: null,
+      liveName: live.colorName,
+      molecularName: molecular.phenotype.baseColorName,
+    };
+  }
+  const mPair = colorGenotype?.MFSD12_Mushroom;
+  if (mPair === 'M/N' || mPair === 'N/M') {
+    return {
+      outcome: 'expectedMolecularGap',
+      reason: 'mushroomHeterozygousRecessive',
+      liveName: live.colorName,
+      molecularName: molecular.phenotype.baseColorName,
+    };
+  }
+  const edxwPair = colorGenotype?.EDXW;
+  if (
+    colorGenotype?.E_Extension === 'e/e' &&
+    typeof edxwPair === 'string' &&
+    edxwPair !== 'n/n' &&
+    edxwPair.length > 0
+  ) {
+    return {
+      outcome: 'expectedMolecularGap',
+      reason: 'edxwWhitePatternOnly',
+      liveName: live.colorName,
+      molecularName: molecular.phenotype.baseColorName,
+    };
+  }
+  return {
+    outcome: 'unexpectedMismatch',
+    reason: 'nameDiverged',
+    liveName: live.colorName,
+    molecularName: molecular.phenotype.baseColorName,
+  };
+}
