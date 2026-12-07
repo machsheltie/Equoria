@@ -18,12 +18,15 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 
-// Temperament classification definitions
+// Temperament classification definitions. Each `traits` list names only roster
+// traits (owner roster 2026-10-27, q117; Equoria-qw4kp): the retired names
+// social, reactive, sensitive, energetic, calm, patient, stable, mixed and
+// variable were dropped. The lists are informational and drive nothing.
 const temperamentClassifications = {
   confident: {
     name: 'Confident',
     description: 'Self-assured, bold, and adaptable',
-    traits: ['brave', 'confident', 'social', 'curious'],
+    traits: ['brave', 'confident', 'curious'],
     characteristics: {
       confidenceLevel: [0.7, 1.0],
       socialTendency: [0.5, 1.0],
@@ -33,7 +36,7 @@ const temperamentClassifications = {
   nervous: {
     name: 'Nervous',
     description: 'Anxious, sensitive, and cautious',
-    traits: ['fearful', 'insecure', 'reactive', 'fragile'],
+    traits: ['fearful', 'insecure', 'fragile'],
     characteristics: {
       confidenceLevel: [0.0, 0.4],
       socialTendency: [0.0, 0.5],
@@ -43,7 +46,7 @@ const temperamentClassifications = {
   reactive: {
     name: 'Reactive',
     description: 'Quick to respond, emotionally volatile',
-    traits: ['reactive', 'sensitive', 'energetic'],
+    traits: [],
     characteristics: {
       confidenceLevel: [0.3, 0.7],
       socialTendency: [0.3, 0.8],
@@ -53,7 +56,7 @@ const temperamentClassifications = {
   calm: {
     name: 'Calm',
     description: 'Steady, patient, and reliable',
-    traits: ['calm', 'patient', 'stable'],
+    traits: [],
     characteristics: {
       confidenceLevel: [0.5, 0.8],
       socialTendency: [0.4, 0.8],
@@ -63,7 +66,7 @@ const temperamentClassifications = {
   outgoing: {
     name: 'Outgoing',
     description: 'Social, friendly, and engaging',
-    traits: ['social', 'affectionate', 'curious'],
+    traits: ['affectionate', 'curious'],
     characteristics: {
       confidenceLevel: [0.6, 0.9],
       socialTendency: [0.7, 1.0],
@@ -73,7 +76,7 @@ const temperamentClassifications = {
   complex: {
     name: 'Complex',
     description: 'Mixed traits, variable responses',
-    traits: ['mixed', 'variable'],
+    traits: [],
     characteristics: {
       confidenceLevel: [0.3, 0.7],
       socialTendency: [0.3, 0.7],

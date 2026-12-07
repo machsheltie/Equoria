@@ -21,6 +21,7 @@ import {
   detectTemperamentChanges,
 } from '../services/horseTemperamentAnalysis.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { isRosterTrait } from '../../traits/index.mjs';
 // Equoria-odjt: a CI-proven colorGenotype+phenotype, so no NULL-phenotype fixture leaks.
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
@@ -524,6 +525,15 @@ describe('horseTemperamentAnalysis — remaining branch coverage (Equoria-rr7)',
     const result = await analyzeHorseTemperament(nervousHorse.id);
     expect(result.dataSource).toBe('interactions');
     expect(result.primaryTemperament).toBe('nervous');
+  });
+
+  // Owner roster 2026-10-27 (q117, Equoria-qw4kp): only the twenty roster traits
+  // exist. A temperament's trait list names no retired trait (social, reactive).
+  it('temperamentTraits names only roster traits', async () => {
+    for (const fixture of [confidentHorse, nervousHorse]) {
+      const result = await analyzeHorseTemperament(fixture.id);
+      expect(result.temperamentTraits.filter(trait => !isRosterTrait(trait))).toEqual([]);
+    }
   });
 
   // ── analyzeBehavioralTrends remaining directions ──────────────────────────────
