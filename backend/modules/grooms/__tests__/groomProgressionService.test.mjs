@@ -183,9 +183,15 @@ describe('logGroomAssignment — branch coverage (Equoria-jkht)', () => {
   });
 });
 
-// ── calculateSynergyEffects via getGroomProfile — branch coverage (Equoria-jkht)
+// ── getGroomProfile synergy records carry no promised effects (Equoria-car5d.7) ──
+//
+// Old contract (Equoria-jkht): calculateSynergyEffects attached effects to each record:
+// bondGrowthBonus 5 ("+5% bond growth") at >= 25, milestoneTraitModifier 1 at >= 50 and
+// cosmeticBonus 'nameplate' at >= 100. Nothing in the game applied any of them, so the
+// promises are gone (bead ruling: remove false promises; any replacement is the owner's
+// call). The stored synergy itself is still read.
 
-describe('calculateSynergyEffects via getGroomProfile — branch coverage (Equoria-jkht)', () => {
+describe('getGroomProfile synergy records carry no promised effects (Equoria-car5d.7)', () => {
   let seUser;
   let seGroom;
   let seHorse;
@@ -226,7 +232,7 @@ describe('calculateSynergyEffects via getGroomProfile — branch coverage (Equor
       }),
     });
 
-    // Create synergy record with score=110 to trigger all 3 effect thresholds (>=25, >=50, >=100)
+    // Score 110: above every old effect threshold (25, 50, 100).
     await prisma.groomHorseSynergy.create({
       data: {
         groomId: seGroom.id,
@@ -247,24 +253,15 @@ describe('calculateSynergyEffects via getGroomProfile — branch coverage (Equor
     return cleanup.run();
   }, 30000);
 
-  it('effects.bondGrowthBonus=5 (>=25 branch) when synergyScore=110', async () => {
+  it('reads the stored synergy at score 110 and attaches no bond, trait or nameplate effect', async () => {
     const result = await getGroomProfile(seGroom.id);
     expect(result.success).toBe(true);
     const synergy = result.groom.synergyRecords.find(s => s.horseId === seHorse.id);
     expect(synergy).toBeDefined();
-    expect(synergy.effects.bondGrowthBonus).toBe(5);
-  });
-
-  it('effects.milestoneTraitModifier=1 (>=50 branch) when synergyScore=110', async () => {
-    const result = await getGroomProfile(seGroom.id);
-    const synergy = result.groom.synergyRecords.find(s => s.horseId === seHorse.id);
-    expect(synergy.effects.milestoneTraitModifier).toBe(1);
-  });
-
-  it('effects.cosmeticBonus=nameplate (>=100 branch) when synergyScore=110', async () => {
-    const result = await getGroomProfile(seGroom.id);
-    const synergy = result.groom.synergyRecords.find(s => s.horseId === seHorse.id);
-    expect(synergy.effects.cosmeticBonus).toBe('nameplate');
+    expect(synergy.synergyScore).toBe(110);
+    expect(synergy.sessionsTogether).toBe(20);
+    expect(synergy.horse).toEqual({ id: seHorse.id, name: seHorse.name });
+    expect(synergy).not.toHaveProperty('effects');
   });
 });
 

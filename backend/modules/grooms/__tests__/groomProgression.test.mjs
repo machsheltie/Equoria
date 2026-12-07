@@ -180,7 +180,10 @@ describe('Groom Progression System', () => {
       expect(profile.groom.currentAssignments).toBeDefined();
     });
 
-    test('Should include synergy effects in profile', async () => {
+    // Equoria-car5d.7. Old contract: a synergy record carried effects, with
+    // bondGrowthBonus 5 ("+5% bond growth") at 25 synergy. Nothing applied it, so the
+    // promise is gone; the stored synergy is still read.
+    test('Should include stored synergy in profile without promised effects', async () => {
       await prisma.groomHorseSynergy.create({
         data: { groomId: testGroom.id, horseId: testHorse.id, synergyScore: 25, sessionsTogether: 5 },
       });
@@ -189,8 +192,7 @@ describe('Groom Progression System', () => {
       const synergyRecord = profile.groom.synergyRecords.find(s => s.horseId === testHorse.id);
 
       expect(synergyRecord.synergyScore).toBe(25);
-      expect(synergyRecord.effects).toBeDefined();
-      expect(synergyRecord.effects.bondGrowthBonus).toBe(5); // +5% at 25 synergy
+      expect(synergyRecord).not.toHaveProperty('effects');
     });
   });
 });

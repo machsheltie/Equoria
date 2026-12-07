@@ -10,8 +10,14 @@
  * and the XP-to-level curve that lived here are gone; nothing writes a groom's
  * `experience` or `level` after it is created.
  *
+ * Equoria-car5d.7: synergy records no longer carry promised effects. The old
+ * calculateSynergyEffects attached "+5% bond growth" (bondGrowthBonus 5 at synergy 25),
+ * a +1 milestone trait modifier (at 50) and a nameplate unlock (at 100); nothing in the
+ * game applied any of them, so they are gone. Bond grows only through the daily Groom
+ * Horse action (owner ruling 2026-12-03).
+ *
  * Features:
- * - Groom-horse synergy tracking with effects
+ * - Groom-horse synergy reads (stored score and sessions)
  * - Assignment history logging
  * - Enhanced profile data aggregation
  */
@@ -119,7 +125,7 @@ export async function getGroomProfile(groomId) {
       throw new Error(`Groom with ID ${groomId} not found`);
     }
 
-    // Get synergy records with effects calculation
+    // Stored synergy records (no promised effects, Equoria-car5d.7)
     const synergyRecords = await prisma.groomHorseSynergy.findMany({
       where: { groomId },
       include: {
@@ -128,12 +134,6 @@ export async function getGroomProfile(groomId) {
         },
       },
     });
-
-    // Calculate synergy effects
-    const synergyWithEffects = synergyRecords.map(synergy => ({
-      ...synergy,
-      effects: calculateSynergyEffects(synergy.synergyScore),
-    }));
 
     // Get assignment history
     const assignmentHistory = await prisma.groomAssignmentLog.findMany({
@@ -151,7 +151,7 @@ export async function getGroomProfile(groomId) {
       success: true,
       groom: {
         ...groom,
-        synergyRecords: synergyWithEffects,
+        synergyRecords,
         assignmentHistory,
         currentAssignments: groom.groomAssignments,
       },
@@ -163,31 +163,4 @@ export async function getGroomProfile(groomId) {
       error: error.message,
     };
   }
-}
-
-/**
- * Calculate synergy effects based on synergy score
- * @param {number} synergyScore - Current synergy score
- * @returns {Object} Effects object with bonuses
- */
-function calculateSynergyEffects(synergyScore) {
-  const effects = {
-    bondGrowthBonus: 0,
-    milestoneTraitModifier: 0,
-    cosmeticBonus: null,
-  };
-
-  if (synergyScore >= 25) {
-    effects.bondGrowthBonus = 5; // +5% bond growth
-  }
-
-  if (synergyScore >= 50) {
-    effects.milestoneTraitModifier = 1; // +1 to milestone trait modifier
-  }
-
-  if (synergyScore >= 100) {
-    effects.cosmeticBonus = 'nameplate'; // Unlock nameplate
-  }
-
-  return effects;
 }

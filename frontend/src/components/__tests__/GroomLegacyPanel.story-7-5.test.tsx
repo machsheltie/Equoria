@@ -158,7 +158,9 @@ const backendPatientPerks: LegacyPerk[] = [
   {
     id: 'memoryBuilder',
     name: 'Memory Builder',
-    description: 'Exceptional at building horse-groom synergy',
+    // Equoria-car5d.7: the backend removed this perk's false bond promise ('Exceptional
+    // at building horse-groom synergy'); its description is empty pending the owner.
+    description: '',
   },
   {
     id: 'precisionTraining',

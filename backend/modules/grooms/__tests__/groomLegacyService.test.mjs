@@ -24,6 +24,13 @@
  * Player-facing perks (Equoria-gghoi): the backend table is the only perk table; the
  * frontend reads authored names/descriptions from these responses, never effect codes.
  *
+ * Equoria-car5d.7 (bead ruling: remove false promises; what replaces them is the
+ * owner's call). Old contract: every perk carried an `effect` map (bondingBonus 0.05,
+ * synergyRate 0.2, ...) and Memory Builder read "Exceptional at building horse-groom
+ * synergy". Nothing in the game ever read an effect map, so no perk carries one now,
+ * and Memory Builder's bond promise is gone; its description is empty until the owner
+ * decides what, if anything, it says.
+ *
  * getUserLegacyHistory:
  *   non-existent userId → []
  *   with a game-made legacy log → returns entry
@@ -50,16 +57,25 @@ describe('getLegacyPerks — pure function', () => {
     expect(Array.isArray(perks)).toBe(true);
     expect(perks.length).toBeGreaterThan(0);
     expect(perks[0]).toHaveProperty('id');
-    expect(perks[0]).toHaveProperty('effect');
+    // Equoria-car5d.7: no effect map (old contract: toHaveProperty('effect')).
+    expect(perks[0]).not.toHaveProperty('effect');
   });
 
   // Folded from tests/services/groomLegacyService.test.mjs (Equoria-k1vly B).
-  it('every gentle perk carries an id, name, description and effect', () => {
+  it('every gentle perk carries an id, name and description, and no effect map', () => {
     getLegacyPerks('gentle').forEach(perk => {
       expect(perk).toHaveProperty('id');
       expect(perk).toHaveProperty('name');
       expect(perk).toHaveProperty('description');
-      expect(perk).toHaveProperty('effect');
+      expect(perk).not.toHaveProperty('effect');
+    });
+  });
+
+  it('no legacy perk of any personality carries an effect map, since nothing applies one (Equoria-car5d.7)', () => {
+    const allPerks = Object.values(legacyPerks).flat();
+    expect(allPerks).toHaveLength(9);
+    allPerks.forEach(perk => {
+      expect(Object.keys(perk).sort()).toEqual(['description', 'id', 'name']);
     });
   });
 
@@ -101,8 +117,14 @@ describe('player-facing legacy perks (Equoria-gghoi)', () => {
     perks.forEach(perk => {
       expect(Object.keys(perk).sort()).toEqual(['description', 'id', 'name']);
       expect(perk.name).toBeTruthy();
-      expect(perk.description).toBeTruthy();
     });
+    // Equoria-car5d.7: Memory Builder's bond promise is removed and nothing replaces it
+    // (owner's call). Old contract: every patient perk had a non-empty description.
+    expect(perks.map(p => p.description)).toEqual([
+      'Systematic approach to trait development',
+      '',
+      'Meticulous attention to training details',
+    ]);
   });
 
   it('getPlayerLegacyPerks gives nothing for personalities the backend does not define', () => {
@@ -114,7 +136,8 @@ describe('player-facing legacy perks (Equoria-gghoi)', () => {
     expect(findPlayerLegacyPerk('memoryBuilder')).toEqual({
       id: 'memoryBuilder',
       name: 'Memory Builder',
-      description: 'Exceptional at building horse-groom synergy',
+      // Equoria-car5d.7 (old contract: 'Exceptional at building horse-groom synergy').
+      description: '',
     });
     expect(findPlayerLegacyPerk('routineMastery')).toBeNull();
   });

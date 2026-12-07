@@ -45,8 +45,15 @@ function meetsMentorLevel() {
 }
 
 /**
- * Legacy perks by personality type
- * Each perk provides specific bonuses to the protégé
+ * Legacy perks by personality type: the perk a protégé inherits is recorded in its
+ * legacy log and shown by name and description.
+ *
+ * Equoria-car5d.7: no perk carries an effect. Each used to hold an `effect` map
+ * (bondingBonus 0.05, synergyRate 0.2 and others) that nothing in the game ever read,
+ * so those dead values are gone. Bond grows only through the daily Groom Horse action
+ * (owner ruling 2026-12-03). Memory Builder's description promised a bond effect
+ * ("Exceptional at building horse-groom synergy") and is removed; what, if anything,
+ * replaces it is the owner's call, so it is empty, not rewritten.
  */
 export const legacyPerks = {
   gentle: [
@@ -54,19 +61,16 @@ export const legacyPerks = {
       id: 'gentleHands',
       name: 'Gentle Hands',
       description: 'Inherited gentle touch technique',
-      effect: { bondingBonus: 0.05 },
     },
     {
       id: 'empathicSync',
       name: 'Empathic Sync',
       description: 'Natural ability to read horse emotions',
-      effect: { milestoneAccuracy: 0.1, reactiveHorseBonus: 0.15 },
     },
     {
       id: 'patienceMastery',
       name: 'Patience Mastery',
       description: 'Exceptional patience with difficult horses',
-      effect: { consistencyBonus: 0.1 },
     },
   ],
   energetic: [
@@ -74,19 +78,16 @@ export const legacyPerks = {
       id: 'playtimePro',
       name: 'Playtime Pro',
       description: 'Expert at engaging horses through play',
-      effect: { milestoneVariety: 0.1, curiosityBonus: 0.15 },
     },
     {
       id: 'fearBuster',
       name: 'Fear Buster',
       description: 'Specialized in building horse confidence',
-      effect: { braveryChance: 0.15, confidenceBonus: 0.2 },
     },
     {
       id: 'energyChanneling',
       name: 'Energy Channeling',
       description: 'Ability to direct horse energy positively',
-      effect: { hyperactiveBonus: 0.2, focusImprovement: 0.1 },
     },
   ],
   patient: [
@@ -94,26 +95,22 @@ export const legacyPerks = {
       id: 'dataDriven',
       name: 'Data Driven',
       description: 'Systematic approach to trait development',
-      effect: { traitAccuracy: 0.05, analysisBonus: 0.1 },
     },
     {
       id: 'memoryBuilder',
       name: 'Memory Builder',
-      description: 'Exceptional at building horse-groom synergy',
-      effect: { synergyRate: 0.2, memoryBonus: 0.15 },
+      description: '',
     },
     {
       id: 'precisionTraining',
       name: 'Precision Training',
       description: 'Meticulous attention to training details',
-      effect: { taskQuality: 0.1, precisionBonus: 0.15 },
     },
   ],
 };
 
 /**
  * A legacy perk as a player sees it: its authored name and description only. The
- * `effect` map is internal (its keys are code names, never shown to players), and the
  * frontend keeps no copy of this table: it reads the perks from these responses
  * (Equoria-gghoi).
  * @param {{ id: string, name: string, description: string }} perk

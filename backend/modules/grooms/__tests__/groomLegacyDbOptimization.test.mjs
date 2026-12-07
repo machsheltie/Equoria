@@ -66,7 +66,9 @@ describe('getLegacyPerks', () => {
     expect(Array.isArray(result)).toBe(true);
     expect(result.length).toBeGreaterThan(0);
     expect(typeof result[0].id).toBe('string');
-    expect(typeof result[0].effect).toBe('object');
+    // Equoria-car5d.7: nothing applied a perk's effect map, so perks carry none.
+    // Old contract: typeof result[0].effect was 'object'.
+    expect(result[0]).not.toHaveProperty('effect');
   });
 
   it('returns empty array for unknown personality', () => {
