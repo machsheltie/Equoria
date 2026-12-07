@@ -14,86 +14,59 @@
  * - Bonding preference analysis based on groom interactions
  * - Temperament stability and change detection
  * - Confidence scoring based on data quality and consistency
+ *
+ * Two separate inputs, never interchangeable (Equoria-l6jav):
+ * - `temperament` is Horse.temperament, one of the twelve (owner 2026-10-21).
+ *   Reactive is a temperament only; it is never read from the trait store.
+ * - `temperamentTraits` are the horse's revealed, active roster traits (owner
+ *   roster 2026-10-27, q117). Hidden and dormant traits are inert (owner
+ *   2026-10-19) and a stored name off the roster is read as nothing. The 10-27
+ *   renames were applied to stored rows by migration
+ *   20261027140000_trait_roster_existing_horses; no alias is guessed here.
+ *   No trait has an owner-given effect on this classification, so all twenty
+ *   are explicitly neutral to it.
+ * `primaryTemperament` is the groom-interaction bond pattern (confident,
+ * nervous, outgoing or developing). It reads neither input above.
+ *
+ * Groom compatibility is not computed here: getTemperamentGroomSynergy
+ * (temperamentService.mjs) reads Horse.temperament only, and the old
+ * trait-keyed compatibility tables were retired (owner 2026-12-03,
+ * Equoria-car5d.3).
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { horseTemperamentValues } from '../../../constants/schema.mjs';
+import { isRosterTrait } from '../../traits/index.mjs';
 
-// Temperament classification definitions. Each `traits` list names only roster
-// traits (owner roster 2026-10-27, q117; Equoria-qw4kp): the retired names
-// social, reactive, sensitive, energetic, calm, patient, stable, mixed and
-// variable were dropped. The lists are informational and drive nothing.
-const temperamentClassifications = {
-  confident: {
-    name: 'Confident',
-    description: 'Self-assured, bold, and adaptable',
-    traits: ['brave', 'confident', 'curious'],
-    characteristics: {
-      confidenceLevel: [0.7, 1.0],
-      socialTendency: [0.5, 1.0],
-      adaptability: [0.6, 1.0],
-    },
-  },
-  nervous: {
-    name: 'Nervous',
-    description: 'Anxious, sensitive, and cautious',
-    traits: ['fearful', 'insecure', 'fragile'],
-    characteristics: {
-      confidenceLevel: [0.0, 0.4],
-      socialTendency: [0.0, 0.5],
-      adaptability: [0.0, 0.4],
-    },
-  },
-  reactive: {
-    name: 'Reactive',
-    description: 'Quick to respond, emotionally volatile',
-    traits: [],
-    characteristics: {
-      confidenceLevel: [0.3, 0.7],
-      socialTendency: [0.3, 0.8],
-      adaptability: [0.3, 0.7],
-    },
-  },
-  calm: {
-    name: 'Calm',
-    description: 'Steady, patient, and reliable',
-    traits: [],
-    characteristics: {
-      confidenceLevel: [0.5, 0.8],
-      socialTendency: [0.4, 0.8],
-      adaptability: [0.5, 0.8],
-    },
-  },
-  outgoing: {
-    name: 'Outgoing',
-    description: 'Social, friendly, and engaging',
-    traits: ['affectionate', 'curious'],
-    characteristics: {
-      confidenceLevel: [0.6, 0.9],
-      socialTendency: [0.7, 1.0],
-      adaptability: [0.6, 0.9],
-    },
-  },
-  complex: {
-    name: 'Complex',
-    description: 'Mixed traits, variable responses',
-    traits: [],
-    characteristics: {
-      confidenceLevel: [0.3, 0.7],
-      socialTendency: [0.3, 0.7],
-      adaptability: [0.4, 0.8],
-    },
-  },
-  developing: {
-    name: 'Developing',
-    description: 'Temperament still forming, insufficient data',
-    traits: [],
-    characteristics: {
-      confidenceLevel: [0.4, 0.6],
-      socialTendency: [0.4, 0.6],
-      adaptability: [0.4, 0.6],
-    },
-  },
-};
+/**
+ * Horse.temperament when it is one of the twelve, else null (an unmigrated
+ * legacy value such as Playful is no temperament).
+ * @param {unknown} temperament
+ * @returns {string|null}
+ */
+function canonicalTemperament(temperament) {
+  return typeof temperament === 'string' && horseTemperamentValues.includes(temperament)
+    ? temperament
+    : null;
+}
+
+/**
+ * The horse's revealed, active roster traits: positive then negative, each
+ * once. A trait also listed as hidden or dormant (a malformed row) is inert.
+ * @param {unknown} modifiers - Horse.epigeneticModifiers
+ * @returns {string[]}
+ */
+function activeRosterTraits(modifiers) {
+  const source =
+    modifiers !== null && typeof modifiers === 'object' && !Array.isArray(modifiers)
+      ? modifiers
+      : {};
+  const list = key => (Array.isArray(source[key]) ? source[key] : []);
+  const inert = new Set([...list('hidden'), ...list('dormant')]);
+  return [...new Set([...list('positive'), ...list('negative')])].filter(
+    trait => isRosterTrait(trait) && !inert.has(trait),
+  );
+}
 
 /**
  * Analyze comprehensive horse temperament
@@ -108,6 +81,8 @@ export async function analyzeHorseTemperament(horseId) {
       name: true,
       bondScore: true,
       dateOfBirth: true,
+      temperament: true,
+      epigeneticModifiers: true,
     },
   });
 
@@ -152,7 +127,8 @@ export async function analyzeHorseTemperament(horseId) {
     horseId: horse.id,
     horseName: horse.name,
     primaryTemperament: temperamentAnalysis.primaryTemperament,
-    temperamentTraits: temperamentAnalysis.traits,
+    temperament: canonicalTemperament(horse.temperament),
+    temperamentTraits: activeRosterTraits(horse.epigeneticModifiers),
     confidenceLevel: temperamentAnalysis.confidenceLevel,
     socialTendency: temperamentAnalysis.socialTendency,
     adaptability: temperamentAnalysis.adaptability,
@@ -401,7 +377,6 @@ export async function detectTemperamentChanges(horseId) {
 function performTemperamentAnalysis(horse, interactions, dataSource) {
   let analysis = {
     primaryTemperament: 'developing',
-    traits: [],
     confidenceLevel: 0.5,
     socialTendency: 0.5,
     adaptability: 0.5,
@@ -420,7 +395,10 @@ function performTemperamentAnalysis(horse, interactions, dataSource) {
 }
 
 /**
- * Analyze temperament from interaction patterns
+ * Analyze temperament from interaction patterns. Returns the bond pattern
+ * (confident, nervous, outgoing or developing); it names no trait and no
+ * temperament. The old unreachable reactive, calm and complex classes and the
+ * trait lists each pattern carried were removed (Equoria-l6jav).
  */
 function analyzeFromInteractions(horse, interactions) {
   const avgBonding =
@@ -447,7 +425,6 @@ function analyzeFromInteractions(horse, interactions) {
 
   return {
     primaryTemperament,
-    traits: temperamentClassifications[primaryTemperament]?.traits || [],
     confidenceLevel,
     socialTendency,
     adaptability,

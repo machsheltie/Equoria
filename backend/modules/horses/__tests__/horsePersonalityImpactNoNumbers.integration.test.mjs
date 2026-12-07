@@ -81,3 +81,41 @@ describe('the personality-impact read says whether grooms suit, not by how much'
     }
   });
 });
+
+// Equoria-l6jav: groom compatibility reads Horse.temperament only. Reactive is
+// a temperament, never a trait; off-roster names (social, calm, reactive and
+// the rest) and hidden traits (owner 2026-10-19: inert) in the trait store
+// change nothing about which grooms suit the horse.
+describe('groom compatibility reads the temperament, not the trait store', () => {
+  const read = () =>
+    request(app)
+      .get(`/api/v1/horses/${horse.id}/personality-impact`)
+      .set('Authorization', `Bearer ${token}`)
+      .set('Origin', 'http://localhost:3000');
+
+  it('gives the same grooms with ghost and hidden trait names stored as without them', async () => {
+    await prisma.horse.update({
+      where: { id: horse.id },
+      data: { epigeneticModifiers: { positive: [], negative: [], hidden: [] } },
+    });
+    const plain = await read();
+    expect(plain.status).toBe(200);
+
+    await prisma.horse.update({
+      where: { id: horse.id },
+      data: {
+        epigeneticModifiers: {
+          positive: ['reactive', 'social', 'calm', 'sensitive', 'patient', 'stable', 'energetic'],
+          negative: ['antisocial', 'nervous', 'reactive'],
+          hidden: ['excitable', 'affectionate', 'aloof', 'insecure'],
+        },
+      },
+    });
+    const ghosted = await read();
+    expect(ghosted.status).toBe(200);
+
+    expect(ghosted.body.horse.temperament).toBe(reactiveFoal);
+    expect(ghosted.body.groomCompatibility).toEqual(plain.body.groomCompatibility);
+    expect(ghosted.body.generalCompatibility).toEqual(plain.body.generalCompatibility);
+  });
+});

@@ -21,7 +21,7 @@ import {
   detectTemperamentChanges,
 } from '../services/horseTemperamentAnalysis.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import { isRosterTrait } from '../../traits/index.mjs';
+import { isRosterTrait, getTraitDefinition, traitRosterIds } from '../../traits/index.mjs';
 // Equoria-odjt: a CI-proven colorGenotype+phenotype, so no NULL-phenotype fixture leaks.
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
@@ -560,5 +560,123 @@ describe('horseTemperamentAnalysis — remaining branch coverage (Equoria-rr7)',
     expect(result.changeDirection).toBe('negative');
     expect(result.changeDetected).toBe(true);
     expect(result.contributingFactors).toContain('decliningBonding');
+  });
+});
+
+// ── Temperament and active traits are separate inputs (Equoria-l6jav) ────────
+// The temperament is Horse.temperament, one of the twelve (owner 2026-10-21);
+// Reactive is a temperament only. The traits are the horse's revealed, active
+// roster traits (owner roster 2026-10-27, q117): hidden and dormant traits are
+// inert (owner 2026-10-19), and a stored name off the roster is read as
+// nothing. The 10-27 renames (social -> outgoing and the rest) were applied to
+// stored rows by migration 20261027140000_trait_roster_existing_horses; the
+// analyzer guesses no alias. No trait has an owner-given effect on this
+// classification, so every trait leaves it exactly as it is without traits.
+
+describe('horseTemperamentAnalysis — temperament and active traits (Equoria-l6jav)', () => {
+  const baselineFields = ['primaryTemperament', 'confidenceLevel', 'socialTendency', 'adaptability'];
+
+  async function horseWith(label, temperament, epigeneticModifiers) {
+    return prisma.horse.create({
+      data: await testHorseData(prisma, {
+        ...fixtureColor(),
+        name: `TestFixture-HTA-l6jav-${label}-${randomBytes(4).toString('hex')}`,
+        sex: 'Mare',
+        age: 5,
+        userId: user.id,
+        temperament,
+        epigeneticModifiers,
+      }),
+    });
+  }
+
+  const pick = (result, fields) => Object.fromEntries(fields.map(field => [field, result[field]]));
+
+  it('reports Horse.temperament as the temperament: a Reactive horse is Reactive', async () => {
+    const reactive = await horseWith('reactive', 'Reactive', { positive: [], negative: [], hidden: [] });
+    const result = await analyzeHorseTemperament(reactive.id);
+    expect(result.temperament).toBe('Reactive');
+    expect(result.temperamentTraits).toEqual([]);
+  });
+
+  it('never reads Reactive from the trait store as a trait', async () => {
+    const baseline = await analyzeHorseTemperament(
+      (await horseWith('calmBase', 'Calm', { positive: [], negative: [], hidden: [] })).id,
+    );
+    const ghost = await horseWith('calmGhost', 'Calm', {
+      positive: ['reactive', 'Reactive'],
+      negative: ['reactive'],
+      hidden: ['reactive'],
+    });
+    const result = await analyzeHorseTemperament(ghost.id);
+    expect(result.temperament).toBe('Calm');
+    expect(result.temperamentTraits).toEqual([]);
+    expect(pick(result, baselineFields)).toEqual(pick(baseline, baselineFields));
+  });
+
+  it('lists each of the twenty roster traits when active and leaves the classification neutral', async () => {
+    expect(traitRosterIds).toHaveLength(20);
+    const fixture = await horseWith('roster', 'Steady', { positive: [], negative: [], hidden: [] });
+    const baseline = await analyzeHorseTemperament(fixture.id);
+    expect(baseline.temperamentTraits).toEqual([]);
+
+    for (const trait of traitRosterIds) {
+      const polarity = getTraitDefinition(trait).type;
+      await prisma.horse.update({
+        where: { id: fixture.id },
+        data: {
+          epigeneticModifiers: {
+            positive: polarity === 'positive' ? [trait] : [],
+            negative: polarity === 'negative' ? [trait] : [],
+            hidden: [],
+          },
+        },
+      });
+      const result = await analyzeHorseTemperament(fixture.id);
+      expect({ trait, traits: result.temperamentTraits }).toEqual({ trait, traits: [trait] });
+      expect({ trait, temperament: result.temperament }).toEqual({ trait, temperament: 'Steady' });
+      expect({ trait, ...pick(result, baselineFields) }).toEqual({ trait, ...pick(baseline, baselineFields) });
+    }
+  });
+
+  it('ignores hidden and dormant traits, even on a malformed row that also lists them as active', async () => {
+    const quiet = await horseWith('hidden', 'Bold', {
+      positive: ['heart'],
+      negative: ['skittish'],
+      hidden: ['brave', 'heart'],
+      dormant: ['skittish', 'fearful'],
+    });
+    const result = await analyzeHorseTemperament(quiet.id);
+    expect(result.temperament).toBe('Bold');
+    expect(result.temperamentTraits).toEqual([]);
+  });
+
+  it('drops unknown legacy data instead of guessing', async () => {
+    const legacy = await horseWith('legacy', 'Playful', {
+      positive: ['social', 'calm', 'sensitive', 'patient', 'stable', 'energetic', 'bold', 'bonded', 42, null],
+      negative: ['antisocial', 'nervous', 'reactive', 'Eager Learner'],
+      hidden: [],
+    });
+    const result = await analyzeHorseTemperament(legacy.id);
+    // Playful was renamed Driven (owner 2026-10-21); an unmigrated value is no temperament.
+    expect(result.temperament).toBeNull();
+    expect(result.temperamentTraits).toEqual([]);
+
+    const malformed = await horseWith('malformed', 'Driven', ['brave']);
+    const malformedResult = await analyzeHorseTemperament(malformed.id);
+    expect(malformedResult.temperament).toBe('Driven');
+    expect(malformedResult.temperamentTraits).toEqual([]);
+  });
+
+  it('keeps temperament and traits apart on mixed input', async () => {
+    const mixed = await horseWith('mixed', 'Reactive', {
+      positive: ['resilient', 'reactive', 'social', 'resilient'],
+      negative: ['skittish', 'antisocial'],
+      hidden: ['brave'],
+    });
+    const result = await analyzeHorseTemperament(mixed.id);
+    expect(result.temperament).toBe('Reactive');
+    expect(result.temperamentTraits).toEqual(['resilient', 'skittish']);
+    expect(['confident', 'nervous', 'outgoing', 'developing']).toContain(result.primaryTemperament);
   });
 });
