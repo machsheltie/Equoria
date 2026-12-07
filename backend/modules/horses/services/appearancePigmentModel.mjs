@@ -16,11 +16,33 @@
  *   - A foal's breeding value is its parents' average plus Mendelian sampling
  *     with covariance ½(1 - mean parental inbreeding) x the additive
  *     covariance. Residuals, current appearance and names never enter it.
- *   - A latent phenotype maps to the 0-1000 naming scale through the normal
- *     CDF, so a neutral founder population spreads evenly across the scale.
- *   - Heritabilities and correlations are implementation choices from the
- *     spec's qualitative strength column (§5.1 says strength is not a
- *     biological constant), kept modest and documented here.
+ *   - Variation follows the owner's ruling q439 (MEDIUM: SD 100 on the
+ *     0-1000 scale, the same birth variation as the four slice 4 tendencies).
+ *     A latent phenotype maps LINEARLY onto the naming scale,
+ *         score = 500 + 100 x latent / siblingLatentSd(axis),
+ *     where siblingLatentSd = sqrt(½h² + (1 - h²)) is the latent spread of
+ *     full siblings of unrelated parents (Mendelian sampling ½h² plus the
+ *     residual 1 - h²). So full siblings vary by SD 100 on every axis, exactly
+ *     as a slice 4 foal varies around its parents' average; an inbred pair's
+ *     foals vary a little less (½(1 - F) Mendelian sampling). A neutral
+ *     founder population is then centred on 500 with SD 100/siblingLatentSd
+ *     (104-129 by axis): shades near the breed average are common and the
+ *     extremes are bred for, as with the slice 4 tendencies. Breed averages
+ *     come from researched prevalence (q438, follow-up Equoria-8xxnf.23).
+ *   - Heritability sets parent resemblance inside that fixed sibling spread:
+ *     a foal's expected score is 500 + h² x (its parents' average score -
+ *     500) for parents typical of their score. Spec §5.2 gives suspected-
+ *     heritable axes "a low-strength liability and wide prediction
+ *     intervals": under q439 the interval stays SD 100, so the low strength
+ *     shows only as a stronger pull back to the breed average (h² 0.15-0.25).
+ *     Red-pigment depth (genomic association, medium strength, the axis that
+ *     names chestnut, bay, palomino and buckskin shades; §5.2 allows strong
+ *     selective breeding for it) uses h² 0.8, close to the slice 4 rule that
+ *     centres a foal on its parents' average: two typical Dark Chestnuts have
+ *     a Red Chestnut or darker foal about 9 times in 10, rarely a lighter one.
+ *     The other heritabilities and the correlations are implementation choices
+ *     from the spec's qualitative strength column (§5.1 says strength is not
+ *     a biological constant), kept modest and documented here.
  *   - Countershading, frosty roan and Gulastra plume are observation-only: no
  *     transmissible value. Genotype-conditioned priors (ASIP, MC1R, ECA22,
  *     SALL1 region) contribute zero until a calibrated, population-scoped
@@ -31,7 +53,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { inverseStandardNormal } from './appearanceTendencyModel.mjs';
+import { birthVariationSd, inverseStandardNormal } from './appearanceTendencyModel.mjs';
 import { modifierDefaults } from './markingGenerationService.mjs';
 
 export const pigmentModelVersion = 1;
@@ -55,10 +77,10 @@ const definition = (trait, inheritanceEvidence, strength, heritability) =>
 /**
  * The inherited pigment axes (spec §5.1 trait registry, camelCase). Strength
  * words follow the spec; heritability is the implementation value for that
- * strength.
+ * strength (the header explains why red-pigment depth uses 0.8).
  */
 export const pigmentTraitDefinitions = Object.freeze([
-  definition('pheomelaninDepth', 'genomicAssociation', 'medium', 0.45),
+  definition('pheomelaninDepth', 'genomicAssociation', 'medium', 0.8),
   definition('pheomelaninHue', 'suspectedHeritable', 'lowMedium', 0.25),
   definition('eumelaninDepth', 'heritabilityEstimated', 'lowMedium', 0.3),
   definition('pigmentSaturation', 'suspectedHeritable', 'low', 0.2),
@@ -178,12 +200,57 @@ export function standardNormalCdf(z) {
   return 0.5 * erfc(-z / Math.SQRT2);
 }
 
-/** A latent phenotype as a 0-1000 naming-scale integer. */
-export function pigmentScore(latent) {
-  if (typeof latent !== 'number' || Number.isNaN(latent)) {
+// --- the naming scale (owner ruling q439) ---------------------------------
+
+/** Full-sibling spread on the 0-1000 naming scale for unrelated parents (q439 MEDIUM). */
+export const pigmentSiblingScoreSd = birthVariationSd;
+
+const heritabilityOf = Object.fromEntries(
+  pigmentTraitDefinitions.map(entry => [entry.trait, entry.heritability]),
+);
+
+/**
+ * Naming-scale points per latent unit for an axis: 100 / sqrt(½h² + 1 - h²),
+ * so full siblings of unrelated parents vary by SD 100 (q439). Null for an
+ * unknown axis.
+ *
+ * @param {string} trait
+ * @returns {number|null}
+ */
+export function pigmentScorePerLatent(trait) {
+  const h2 = heritabilityOf[trait];
+  return h2 === undefined ? null : pigmentSiblingScoreSd / Math.sqrt(1 - h2 / 2);
+}
+
+/**
+ * A latent phenotype as a 0-1000 naming-scale integer: 500 at the latent
+ * mean, linear (q439), clamped at the ends. Null for a non-number or an
+ * unknown axis.
+ *
+ * @param {number} latent
+ * @param {string} trait
+ * @returns {number|null}
+ */
+export function pigmentScore(latent, trait) {
+  const perLatent = pigmentScorePerLatent(trait);
+  if (typeof latent !== 'number' || Number.isNaN(latent) || perLatent === null) {
     return null;
   }
-  return Math.min(1000, Math.max(0, Math.round(1000 * standardNormalCdf(latent))));
+  return Math.min(1000, Math.max(0, Math.round(500 + perLatent * latent)));
+}
+
+/**
+ * The latent interval whose realized score falls inside [low, high] (both
+ * inclusive), for an axis: the inverse of pigmentScore's rounding and clamp.
+ *
+ * @returns {[number, number]}
+ */
+export function pigmentLatentInterval(trait, low, high) {
+  const perLatent = pigmentScorePerLatent(trait);
+  return [
+    low <= 0 ? -Infinity : (low - 0.5 - 500) / perLatent,
+    high >= 1000 ? Infinity : (high + 0.5 - 500) / perLatent,
+  ];
 }
 
 // --- covariance ----------------------------------------------------------
@@ -352,6 +419,132 @@ export function drawFoundationPigment(means, rng) {
   return { breedingValues, residuals: residualDraw(rng) };
 }
 
+/** Solve L Lᵀ x = b for x, given the lower Cholesky factor L. */
+function choleskySolve(lower, b) {
+  const n = b.length;
+  const y = new Array(n).fill(0);
+  for (let i = 0; i < n; i++) {
+    let sum = b[i];
+    for (let k = 0; k < i; k++) {
+      sum -= lower[i][k] * y[k];
+    }
+    y[i] = sum / lower[i][i];
+  }
+  const x = new Array(n).fill(0);
+  for (let i = n - 1; i >= 0; i--) {
+    let sum = y[i];
+    for (let k = i + 1; k < n; k++) {
+      sum -= lower[k][i] * x[k];
+    }
+    x[i] = sum / lower[i][i];
+  }
+  return x;
+}
+
+/** A draw from N(mean, sd²) restricted to [low, high] by inverse CDF. */
+function truncatedNormalDraw(mean, sd, low, high, rng) {
+  let a = (low - mean) / sd;
+  let b = (high - mean) / sd;
+  // Work in the lower half of the distribution, where the CDF is precise.
+  const flip = a > 0;
+  if (flip) {
+    [a, b] = [-b, -a];
+  }
+  const pa = standardNormalCdf(a);
+  const pb = standardNormalCdf(b);
+  if (!(pb > pa)) {
+    throw new Error('pigmentBoundsUnreachable');
+  }
+  let u = Number.NaN;
+  for (let attempt = 0; attempt < maxDrawAttempts && !(u > 0 && u < 1); attempt++) {
+    u = pa + rng() * (pb - pa);
+  }
+  if (!(u > 0 && u < 1)) {
+    throw new Error('pigmentDrawExhausted');
+  }
+  const z = Math.min(b, Math.max(a, inverseStandardNormal(u)));
+  return mean + sd * (flip ? -z : z);
+}
+
+const gibbsSweeps = 25;
+
+/**
+ * A foundation horse whose realized scores fall inside the given bounds
+ * (legacy seeding, spec §17): the bounded axes' phenotypes are drawn from
+ * the founder distribution restricted to their bands (exactly for one axis;
+ * by Gibbs sweeps for several, whose phenotypic correlations are at most
+ * about 0.12), then breeding values and residuals are drawn conditional on
+ * those phenotypes (an unconditional founder draw corrected by the
+ * covariance). So each bounded phenotype splits into a breeding value and a
+ * residual by its heritability, and the axis correlations hold. Throws when
+ * a band cannot be reached.
+ *
+ * @param {Object<string, number>} means
+ * @param {Object<string, [number, number]>} scoreBounds - axis to [low, high] realized score
+ * @param {() => number} rng
+ * @returns {{ breedingValues: Object<string, number>, residuals: Object<string, number> }}
+ */
+export function drawBoundedFoundationPigment(means, scoreBounds, rng) {
+  const bounded = pigmentTraits
+    .map((trait, index) => ({ trait, index }))
+    .filter(({ trait }) => Object.hasOwn(scoreBounds, trait));
+  if (bounded.length === 0) {
+    return drawFoundationPigment(means, rng);
+  }
+  const additive = pigmentAdditiveCovariance();
+  // Phenotypic covariance of the bounded axes: additive plus the residual (1 - h²) diagonal.
+  const phenotypic = bounded.map(({ index: i }) =>
+    bounded.map(({ index: j }) => additive[i][j] + (i === j ? 1 - additive[i][i] : 0)),
+  );
+  const lower = choleskyLower(phenotypic);
+  const precision = bounded.map((_, j) =>
+    choleskySolve(
+      lower,
+      bounded.map((__, k) => (k === j ? 1 : 0)),
+    ),
+  );
+  const intervals = bounded.map(({ trait }) =>
+    pigmentLatentInterval(trait, scoreBounds[trait][0], scoreBounds[trait][1]),
+  );
+  const mu = bounded.map(({ trait }) => means[trait]);
+  const targets = bounded.map((_, j) =>
+    truncatedNormalDraw(mu[j], Math.sqrt(phenotypic[j][j]), ...intervals[j], rng),
+  );
+  for (let sweep = 0; bounded.length > 1 && sweep < gibbsSweeps; sweep++) {
+    for (let j = 0; j < bounded.length; j++) {
+      let shift = 0;
+      for (let k = 0; k < bounded.length; k++) {
+        if (k !== j) {
+          shift += precision[j][k] * (targets[k] - mu[k]);
+        }
+      }
+      const conditionalMean = mu[j] - shift / precision[j][j];
+      const conditionalSd = Math.sqrt(1 / precision[j][j]);
+      targets[j] = truncatedNormalDraw(conditionalMean, conditionalSd, ...intervals[j], rng);
+    }
+  }
+  // Condition an unconditional founder draw on the target phenotypes.
+  const free = drawFoundationPigment(means, rng);
+  const gap = bounded.map(
+    ({ trait }, j) => targets[j] - (free.breedingValues[trait] + free.residuals[trait]),
+  );
+  const weights = choleskySolve(lower, gap);
+  const breedingValues = Object.fromEntries(
+    pigmentTraits.map((trait, i) => [
+      trait,
+      round4(
+        free.breedingValues[trait] +
+          bounded.reduce((sum, { index: j }, k) => sum + additive[i][j] * weights[k], 0),
+      ),
+    ]),
+  );
+  const residuals = { ...free.residuals };
+  bounded.forEach(({ trait, index }, k) => {
+    residuals[trait] = round4(residuals[trait] + (1 - additive[index][index]) * weights[k]);
+  });
+  return { breedingValues, residuals };
+}
+
 /** The Mendelian-sampling scale: sqrt(½(1 - mean parental inbreeding)). */
 export function mendelianSamplingScale(sireInbreeding = 0, damInbreeding = 0) {
   const clean = value => (Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0);
@@ -398,7 +591,7 @@ export function realizedPigmentScores({ breedingValues, residuals }, shifts = {}
   return Object.fromEntries(
     pigmentTraits.map(trait => {
       const shift = Number.isFinite(shifts?.[trait]) ? shifts[trait] : 0;
-      return [trait, pigmentScore(breedingValues[trait] + residuals[trait] + shift)];
+      return [trait, pigmentScore(breedingValues[trait] + residuals[trait] + shift, trait)];
     }),
   );
 }

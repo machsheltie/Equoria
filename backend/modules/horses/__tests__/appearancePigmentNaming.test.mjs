@@ -8,8 +8,7 @@
 import { describe, it, expect } from '@jest/globals';
 import { buildAppearanceGenomeRecord } from '../services/appearanceGenomeRecord.mjs';
 import { buildBreedSeedTendencyRecord } from '../services/appearanceTendencyRecord.mjs';
-import { inverseStandardNormal } from '../services/appearanceTendencyModel.mjs';
-import { pigmentTraits } from '../services/appearancePigmentModel.mjs';
+import { pigmentScorePerLatent, pigmentTraits } from '../services/appearancePigmentModel.mjs';
 import { realizedPigmentScoresOf } from '../services/appearancePigmentRecord.mjs';
 import { resolveMolecularPhenotypeName } from '../services/appearancePhenotypeNaming.mjs';
 
@@ -41,10 +40,11 @@ const base = {
 /** A current tendency record whose pigment realizes exactly the given 0-1000 scores. */
 function recordWithScores(scores) {
   const record = buildBreedSeedTendencyRecord({ breedMeans: means, colorGenotype: null, rng: () => 0.5 });
-  const latent = score => Math.round(inverseStandardNormal(score / 1000) * 10000) / 10000;
+  // The inverse of the linear q439 naming scale (appearancePigmentModel pigmentScore).
+  const latent = (score, trait) => Math.round(((score - 500) / pigmentScorePerLatent(trait)) * 10000) / 10000;
   const target = { ...Object.fromEntries(pigmentTraits.map(trait => [trait, 500])), ...scores };
   record.pigment.breedingValues = Object.fromEntries(pigmentTraits.map(trait => [trait, 0]));
-  record.pigment.residuals = Object.fromEntries(pigmentTraits.map(trait => [trait, latent(target[trait])]));
+  record.pigment.residuals = Object.fromEntries(pigmentTraits.map(trait => [trait, latent(target[trait], trait)]));
   expect(realizedPigmentScoresOf(record.pigment)).toEqual(target);
   return record;
 }

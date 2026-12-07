@@ -19,6 +19,8 @@ import {
   pigmentObservationTraits,
   pigmentPriorMeans,
   pigmentScore,
+  pigmentScorePerLatent,
+  pigmentSiblingScoreSd,
   pigmentTraitDefinitions,
   pigmentTraits,
   rabicanoPriorMean,
@@ -116,15 +118,28 @@ describe('the latent scale', () => {
     expect(standardNormalCdf(z)).toBeCloseTo(p, 6);
   });
 
-  it('maps a latent value onto 0-1000 monotonically, 0 to 500', () => {
-    expect(pigmentScore(0)).toBe(500);
-    expect(pigmentScore(-20)).toBe(0);
-    expect(pigmentScore(20)).toBe(1000);
-    expect(pigmentScore(Number.NaN)).toBeNull();
-    let previous = -1;
-    for (let z = -4; z <= 4; z += 0.05) {
-      expect(pigmentScore(z)).toBeGreaterThanOrEqual(previous);
-      previous = pigmentScore(z);
+  it('maps a latent value onto 0-1000 monotonically, 0 to 500, on every axis', () => {
+    for (const trait of pigmentTraits) {
+      expect(pigmentScore(0, trait)).toBe(500);
+      expect(pigmentScore(-20, trait)).toBe(0);
+      expect(pigmentScore(20, trait)).toBe(1000);
+      expect(pigmentScore(Number.NaN, trait)).toBeNull();
+      let previous = -1;
+      for (let z = -4; z <= 4; z += 0.05) {
+        expect(pigmentScore(z, trait)).toBeGreaterThanOrEqual(previous);
+        previous = pigmentScore(z, trait);
+      }
+    }
+    expect(pigmentScore(0, 'notAnAxis')).toBeNull();
+  });
+
+  it('q439: one full-sibling latent SD is 100 points on every axis', () => {
+    for (const entry of pigmentTraitDefinitions) {
+      const siblingLatentSd = Math.sqrt(0.5 * entry.heritability + (1 - entry.heritability));
+      expect(pigmentSiblingScoreSd).toBe(100);
+      expect(pigmentScorePerLatent(entry.trait) * siblingLatentSd).toBeCloseTo(100, 10);
+      expect(pigmentScore(siblingLatentSd, entry.trait)).toBe(600);
+      expect(pigmentScore(-siblingLatentSd, entry.trait)).toBe(400);
     }
   });
 });
@@ -133,14 +148,19 @@ describe('foundation horses (spec §6.1)', () => {
   const rng = seededPigmentRandom('founders', 'test');
   const founders = Array.from({ length: 4000 }, () => drawFoundationPigment(neutral, rng));
 
-  it('a neutral founder population spreads evenly over the naming scale', () => {
-    const depths = founders.map(f => realizedPigmentScores(f).pheomelaninDepth);
-    expect(Math.abs(average(depths) - 500)).toBeLessThan(15);
-    for (let decile = 0; decile < 10; decile++) {
-      const share = depths.filter(d => d >= decile * 100 && d < (decile + 1) * 100).length / depths.length;
-      expect(share).toBeGreaterThan(0.07);
-      expect(share).toBeLessThan(0.13);
+  it('a neutral founder population centres on 500 with the q439 spread (100 / full-sibling latent SD)', () => {
+    for (const entry of pigmentTraitDefinitions.filter(e => e.trait !== 'rabicanoLiability')) {
+      const scores = founders.map(f => realizedPigmentScores(f)[entry.trait]);
+      const expectedSd = 100 / Math.sqrt(1 - entry.heritability / 2);
+      expect(Math.abs(average(scores) - 500)).toBeLessThan(8);
+      expect(Math.abs(Math.sqrt(variance(scores)) - expectedSd)).toBeLessThan(5);
     }
+    // Shades near the average are common; the extremes exist but are bred for.
+    const depths = founders.map(f => realizedPigmentScores(f).pheomelaninDepth);
+    const standard = depths.filter(d => d >= 400 && d <= 599).length / depths.length;
+    expect(standard).toBeGreaterThan(0.5);
+    expect(depths.some(d => d >= 750)).toBe(true);
+    expect(depths.some(d => d <= 199)).toBe(true);
   });
 
   it('splits phenotype variance into heritability and a separate residual', () => {
@@ -188,8 +208,25 @@ describe('inheritance (spec §6.1, §19 quantitative acceptance)', () => {
   };
 
   it('two dark chestnuts usually, but not invariably, have darker-than-average foals', () => {
-    const dark = { ...uniformValues(0), pheomelaninDepth: 1.2 };
-    const depths = foals(dark, dark, 'darkPair').map(f => realizedPigmentScores(f).pheomelaninDepth);
+    // Typical Dark Chestnut-named founders (realized depth 750-899) with the
+    // breeding values they really carry, not a hand-picked extreme value.
+    const r = seededPigmentRandom('darkNamedFounders', 'test');
+    const darkNamed = [];
+    while (darkNamed.length < 60) {
+      const founder = drawFoundationPigment(neutral, r);
+      const depth = realizedPigmentScores(founder).pheomelaninDepth;
+      if (depth >= 750 && depth <= 899) {
+        darkNamed.push(founder.breedingValues);
+      }
+    }
+    const depths = [];
+    for (let i = 0; i < darkNamed.length; i += 2) {
+      depths.push(
+        ...foals(darkNamed[i], darkNamed[i + 1], `darkPair${i}`, 100).map(
+          f => realizedPigmentScores(f).pheomelaninDepth,
+        ),
+      );
+    }
     const aboveAverage = depths.filter(d => d > 500).length / depths.length;
     expect(average(depths)).toBeGreaterThan(650);
     expect(aboveAverage).toBeGreaterThan(0.75);
@@ -376,7 +413,8 @@ describe('genotype-conditioned priors contribute zero until calibrated and enabl
 
   it('a shift moves the realized phenotype, never the stored breeding value', () => {
     const pigment = { breedingValues: uniformValues(0), residuals: uniformValues(0) };
-    expect(realizedPigmentScores(pigment, { pheomelaninDepth: 1 }).pheomelaninDepth).toBe(841);
+    // One latent unit on red-pigment depth (h² 0.8) is 100 / sqrt(0.6) = 129.1 points.
+    expect(realizedPigmentScores(pigment, { pheomelaninDepth: 1 }).pheomelaninDepth).toBe(629);
     expect(pigment.breedingValues.pheomelaninDepth).toBe(0);
   });
 });

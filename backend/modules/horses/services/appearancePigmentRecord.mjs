@@ -33,6 +33,7 @@
 
 import { familyShadeNames } from './coatColorNaming.mjs';
 import {
+  drawBoundedFoundationPigment,
   drawFoundationPigment,
   drawInheritedPigment,
   isLatentPigmentValue,
@@ -61,7 +62,7 @@ const blockKeys = [
   'provenance',
   'problems',
 ];
-const maxLegacyAttempts = 20000;
+const maxLegacyAttempts = 50;
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -320,9 +321,10 @@ function withinBounds(scores, bounds) {
 
 /**
  * A horse that existed before this slice (the backfill). Deterministic per
- * horse id. Founder draws are redrawn until every stated bound holds, which
- * keeps the axis correlations and splits each bounded phenotype into a
- * breeding value and a residual by its heritability.
+ * horse id. The founder draw is conditioned on every stated bound
+ * (drawBoundedFoundationPigment), which keeps the axis correlations and
+ * splits each bounded phenotype into a breeding value and a residual by its
+ * heritability; a draw that rounds onto a band edge is drawn again.
  *
  * @param {{ horseId: number, phenotype: unknown, standaloneShade?: unknown, rabicanoPrevalence?: unknown }} input
  * @returns {object} the block; never throws
@@ -343,7 +345,7 @@ export function buildLegacySeedPigmentBlock({
     }
     const rng = seededPigmentRandom(horseId, 'legacySeed');
     for (let attempt = 0; attempt < maxLegacyAttempts; attempt++) {
-      const drawn = drawFoundationPigment(means, rng);
+      const drawn = drawBoundedFoundationPigment(means, bounds, rng);
       if (withinBounds(realizedPigmentScores(drawn), bounds)) {
         return currentBlock({ kind: 'legacySeed', axes, labelSource: evidence.labelSource }, drawn);
       }
