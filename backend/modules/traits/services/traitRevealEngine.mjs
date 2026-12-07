@@ -30,6 +30,12 @@
  * dormant trait can turn back on by the same gate and chance that reveal a
  * hidden one, as a switched-off trait could before it stayed revealed.
  *
+ * Curious (owner ruling 2026-12-07, Q-DESK-444): on a groomed day before age 3
+ * when the groom did Environment Exploration or Showground Exposure, active
+ * Curious rolls the first other trait this day would roll anyway at 35% instead
+ * of 25%. One trait, no extra roll, gates unchanged, never itself, never a
+ * negative; hidden or dormant Curious does nothing.
+ *
  * Every number lives in modules/traits/config/traitRevealSettings.mjs, and each
  * trait's rarity (q134) and polarity (q135) come from the roster. A name off
  * the roster has neither and is never touched. Players can
@@ -107,11 +113,31 @@ export function ruledTraits(settings) {
 }
 
 /**
+ * Whether active Curious lifts a roll on this day (Q-DESK-444): Curious is
+ * revealed and active at the start of the day, the day is a groomed day of life
+ * no later than the boost's last day (before age 3), and the groom did one of
+ * the approved activities. Hidden or dormant Curious, an unknown day of life or
+ * an unknown activity never lift anything.
+ */
+function curiousLiftsToday(traits, day, boost) {
+  return Boolean(
+    boost &&
+    day.groomed &&
+    traits.positive.includes(boost.trait) &&
+    Number.isInteger(day.dayOfLife) &&
+    day.dayOfLife <= boost.lastDayOfLife &&
+    Array.isArray(day.activities) &&
+    day.activities.some(a => boost.activities.includes(a)),
+  );
+}
+
+/**
  * Apply ONE completed game day to a horse's traits. Pure: no I/O.
  *
  * @param {{positive:string[], negative:string[], hidden:string[], dormant:string[]}} traits
- * @param {{groomed:boolean, groomedDays:number, neglectedDays:number}} day -
- *   counts INCLUDE this day, so a gate of N rolls first when the count is N (q139)
+ * @param {{groomed:boolean, groomedDays:number, neglectedDays:number, dayOfLife?:number, activities?:string[]}} day -
+ *   counts INCLUDE this day, so a gate of N rolls first when the count is N (q139);
+ *   `activities` are the foal care activity ids the groom did that day
  * @param {object} settings - a ready settings object (see revealSettingsReady)
  * @param {() => number} rng - returns [0, 1)
  * @returns {{traits: object, changes: Array<{trait:string, change:'revealed'|'reactivated'|'switchedOff', polarity:string}>}}
@@ -120,7 +146,7 @@ export function applyTraitDay(traits, day, settings, rng) {
   const next = traitArrays(traits);
   const changes = [];
   const ruled = ruledTraits(settings);
-  const roll = rarity => rng() < settings.dailyChance[rarity];
+  const roll = chance => rng() < chance;
   const count = day.groomed ? day.groomedDays : day.neglectedDays;
   // The qualifying day that opens a gate rolls, and so does every one after it (q139).
   const gateOpen = gate => count >= gate;
@@ -130,12 +156,27 @@ export function applyTraitDay(traits, day, settings, rng) {
 
   // Hidden and dormant traits are both inactive; either can turn on.
   const inactive = [...new Set([...next.hidden, ...next.dormant])].sort();
-  for (const trait of inactive) {
+  const eligible = trait => {
     const rule = ruled.get(trait);
-    if (!rule || rule.polarity !== revealPolarity) {
+    return (
+      rule !== undefined &&
+      rule.polarity === revealPolarity &&
+      gateOpen(settings.revealDays[revealPolarity][rule.rarity])
+    );
+  };
+  // Curious lifts the first trait the ladder would roll anyway, in the same
+  // order, never itself: it changes that one roll's chance and adds no roll.
+  const boost = settings.curiousBoost;
+  const liftedTrait = curiousLiftsToday(next, day, boost)
+    ? (inactive.find(t => t !== boost.trait && eligible(t)) ?? null)
+    : null;
+  for (const trait of inactive) {
+    if (!eligible(trait)) {
       continue;
     }
-    if (gateOpen(settings.revealDays[revealPolarity][rule.rarity]) && roll(rule.rarity)) {
+    const rule = ruled.get(trait);
+    const chance = trait === liftedTrait ? boost.chance : settings.dailyChance[rule.rarity];
+    if (roll(chance)) {
       const wasHidden = next.hidden.includes(trait);
       next.hidden = next.hidden.filter(t => t !== trait);
       next.dormant = next.dormant.filter(t => t !== trait);
@@ -157,7 +198,10 @@ export function applyTraitDay(traits, day, settings, rng) {
     if (changes.some(c => c.trait === trait)) {
       continue;
     }
-    if (gateOpen(settings.switchOffDays[switchOffPolarity][rule.rarity]) && roll(rule.rarity)) {
+    if (
+      gateOpen(settings.switchOffDays[switchOffPolarity][rule.rarity]) &&
+      roll(settings.dailyChance[rule.rarity])
+    ) {
       next.positive = next.positive.filter(t => t !== trait);
       next.negative = next.negative.filter(t => t !== trait);
       if (!next.dormant.includes(trait)) {
@@ -172,8 +216,11 @@ export function applyTraitDay(traits, day, settings, rng) {
 
 /**
  * Default grooming reader: the Eastern game-day indexes in [fromDay, toDay] on
- * which the horse has a GroomInteraction row.
- * @returns {Promise<Set<number>>}
+ * which the horse has a GroomInteraction row, each with the activity ids the
+ * groom did that day. "Groom horse" stores the chosen foal care activity in
+ * taskType, in the same transaction as the rest of the groom, so a refused or
+ * rolled-back press leaves neither a groomed day nor an activity.
+ * @returns {Promise<Map<number, string[]>>}
  */
 export async function readGroomedGameDays(client, horseId, fromDay, toDay) {
   const rows = await client.groomInteraction.findMany({
@@ -181,10 +228,28 @@ export async function readGroomedGameDays(client, horseId, fromDay, toDay) {
       foalId: horseId,
       timestamp: { gte: startOfGameDayIndex(fromDay), lt: startOfGameDayIndex(toDay + 1) },
     },
-    select: { timestamp: true },
+    select: { timestamp: true, taskType: true },
   });
-  return new Set(rows.map(r => gameDayIndex(r.timestamp)));
+  const days = new Map();
+  for (const row of rows) {
+    const dayIndex = gameDayIndex(row.timestamp);
+    const activities = days.get(dayIndex) ?? [];
+    if (typeof row.taskType === 'string' && !activities.includes(row.taskType)) {
+      activities.push(row.taskType);
+    }
+    days.set(dayIndex, activities);
+  }
+  return days;
 }
+
+/**
+ * The activity ids a reader recorded for a game day. A reader may return a plain
+ * Set of groomed days; it then knows no activity, so nothing is lifted.
+ */
+const activitiesOn = (groomedDays, dayIndex) =>
+  groomedDays instanceof Map && Array.isArray(groomedDays.get(dayIndex))
+    ? groomedDays.get(dayIndex)
+    : [];
 
 /** epigeneticModifiers key holding the last day of life this engine evaluated. */
 export const revealProgressKey = 'revealEvaluatedThroughDay';
@@ -198,7 +263,8 @@ export const revealProgressKey = 'revealEvaluatedThroughDay';
  * @param {object} opts.settings - ready settings
  * @param {() => number} opts.rng
  * @param {Date} [opts.now]
- * @param {Function} [opts.readGroomedDays] - (client, horseId, fromDay, toDay) => Set<dayIndex>
+ * @param {Function} [opts.readGroomedDays] - (client, horseId, fromDay, toDay) =>
+ *   Map<dayIndex, activityIds[]> (or a Set<dayIndex>, which records no activities)
  * @returns {Promise<{horseId:number, daysEvaluated:number, changes:Array}>}
  */
 export async function evaluateHorseTraitReveal(
@@ -269,7 +335,13 @@ export async function evaluateHorseTraitReveal(
       groomedCount += groomed ? 1 : 0;
       const result = applyTraitDay(
         traits,
-        { groomed, groomedDays: groomedCount, neglectedDays: d - groomedCount },
+        {
+          groomed,
+          groomedDays: groomedCount,
+          neglectedDays: d - groomedCount,
+          dayOfLife: d,
+          activities: groomed ? activitiesOn(groomedDays, calendarDayOf(d)) : [],
+        },
         settings,
         rng,
       );

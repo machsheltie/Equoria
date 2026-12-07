@@ -72,6 +72,21 @@ export const traitRevealSettings = Object.freeze({
    * it (q112).
    */
   traitRarity: perTrait('rarity'),
+
+  /**
+   * Curious (owner ruling 2026-12-07, Q-DESK-444; Equoria-1cyrl): on a groomed
+   * day of life up to lastDayOfLife (the last day before age 3) on which the
+   * groom did one of these activities, active Curious rolls ONE other eligible
+   * carried positive trait at `chance` instead of the daily chance. The ids are
+   * the foal care activity ids the "groom horse" press stores
+   * (modules/grooms/services/foalCareSchedule.mjs).
+   */
+  curiousBoost: Object.freeze({
+    trait: 'curious',
+    activities: Object.freeze(['environmentExploration', 'showgroundExposure']),
+    chance: 0.35,
+    lastDayOfLife: 21,
+  }),
 });
 
 export default traitRevealSettings;
