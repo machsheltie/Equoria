@@ -18,6 +18,7 @@ import { healthScorePercent } from '../rules/healthScoring.mjs';
 import { tackPoints } from '../rules/tackScoring.mjs';
 import { fragilePercent, hasActiveFragile } from '../rules/fragilePenalty.mjs';
 import { biddablePercent, hasActiveBiddable } from '../rules/biddableAffinity.mjs';
+import { competitivePercent, hasActiveCompetitive } from '../rules/competitiveRiderSynergy.mjs';
 import { riderGrowthPoints } from '../../../constants/staffGrowth.mjs';
 import { hiddenTraitSet, visibleTraitKeys } from '../../traits/index.mjs';
 
@@ -137,11 +138,13 @@ export function applyPercentTerms(base, percentTerms) {
  * decision A). The percent terms are luck (+1..+10%; an active Heart floors the
  * luck term at +5%, which the breakdown records as rolledLuckPercent and
  * luckPercent), the rider's bonus minus penalty, temperament (+5 / 0 / -5, B6) and health (+5 / +3 / 0 / -3 / -5,
- * decision C). Traits change the score in only three ways: an active Heart floors
+ * decision C). Traits change the score in only four ways: an active Heart floors
  * the luck term at +5% (above), an active Fragile adds its own -1% term in
- * twelve strenuous disciplines (fragilePercent, rules/fragilePenalty.mjs), and an
+ * twelve strenuous disciplines (fragilePercent, rules/fragilePenalty.mjs), an
  * active Biddable adds its own +3% term where the temperament matrix marks Willing
- * as Positive (biddablePercent, rules/biddableAffinity.mjs); every other trait adds
+ * as Positive (biddablePercent, rules/biddableAffinity.mjs), and an active
+ * Competitive adds its own +3% term when the entry's assigned rider is Competitive
+ * (competitivePercent, rules/competitiveRiderSynergy.mjs); every other trait adds
  * nothing until it is reworked. Before B5, luck was
  * ±9 points added to the base and the rider was a second multiplication.
  *
@@ -231,8 +234,9 @@ export function scoreShowEntries({
           })
         : 0;
     // Owner ruling 2026-10-23 (Equoria-k1p62): traits contribute nothing to a
-    // show score until they are reworked (only Heart's luck floor, Fragile's -1%
-    // and Biddable's +3% have been reworked so far), and flags are traits (2026-10-19),
+    // show score until they are reworked (only Heart's luck floor, Fragile's -1%,
+    // Biddable's +3% and Competitive's +3% have been reworked so far), and flags are
+    // traits (2026-10-19),
     // so the horse's flags no longer adjust the rider percents (the old
     // applyRiderCompatibility, Equoria-grys6, was deleted with the flag store,
     // Equoria-efs4j).
@@ -263,6 +267,14 @@ export function scoreShowEntries({
     // Biddable (Equoria-hvvt5, Q-DESK-444): +3% where the matrix marks Willing +1, a
     // separate recorded term; a legacy discipline has no matrix row and gets 0.
     const biddableTerm = biddablePercent(show.discipline, hasActiveBiddable(h.epigeneticModifiers));
+    // Competitive (Equoria-8fvwf, Q-DESK-444): +3% only when the rider of this entry's active
+    // assignment is Competitive; its own recorded term, never folded into the rider's
+    // discipline affinity above. No trainer or groom is read.
+    const competitiveTerm = competitivePercent(
+      show.discipline,
+      hasActiveCompetitive(h.epigeneticModifiers),
+      assignment?.rider ?? null,
+    );
     const percentTerms = [
       luckPercent,
       riderPercent,
@@ -270,6 +282,7 @@ export function scoreShowEntries({
       healthPercent,
       fragileTerm,
       biddableTerm,
+      competitiveTerm,
     ];
     const breakdown = {
       base,
@@ -283,6 +296,7 @@ export function scoreShowEntries({
       healthPercent,
       fragilePercent: fragileTerm,
       biddablePercent: biddableTerm,
+      competitivePercent: competitiveTerm,
     };
 
     return {
