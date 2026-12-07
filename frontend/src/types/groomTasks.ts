@@ -1,8 +1,14 @@
 /**
  * Groom Task Types for Story 7-3 (Task Assignment UI)
  *
- * Defines task data for groom task assignment UI, mirroring backend groomConfig.mjs.
- * Includes age eligibility, durations, effects, and category groupings.
+ * Client-side task catalog for the groom task assignment UI: age eligibility,
+ * durations, effects, and category groupings. It is NOT a mirror of the backend:
+ * backend/config/groomConfig.mjs no longer holds task lists (Equoria-u5q75), and
+ * nothing in the backend or the live care flow reads this file. The live source
+ * of truth for a foal's activities is the weekly care schedule in
+ * backend/modules/grooms/services/foalCareSchedule.mjs, delivered to the client
+ * through the horse care status API (lib/api/horseCareStatus.ts). The only
+ * in-repo consumer is the re-export in types/index.ts.
  *
  * Task categories:
  * - Enrichment (0-2 years): Epigenetic trait development and bonding
@@ -28,7 +34,7 @@ export interface TaskInfo {
   description: string;
 }
 
-/** Age thresholds matching backend groomConfig.mjs constants */
+/** Age thresholds for the task catalog below (client-side values, not read from the backend) */
 export const taskAgeThresholds = {
   foalEnrichmentMin: 0,
   foalEnrichmentMax: 2,
@@ -282,7 +288,7 @@ export const taskCategoryInfo: Record<
 
 /**
  * Get all tasks available for a horse of a given age.
- * Mirrors backend age eligibility logic from groomConfig.mjs.
+ * Filters the client-side task catalog by age; the backend applies no such list.
  */
 export function getTasksForAge(ageYears: number): TaskInfo[] {
   return taskData.filter((task) => {

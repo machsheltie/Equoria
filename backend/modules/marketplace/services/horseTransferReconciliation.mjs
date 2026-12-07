@@ -25,9 +25,12 @@
  *     `userId` weekly for every active assignment, so the seller kept paying a
  *     groom's wages for a horse they had sold.
  *
- * (The interactive groom-care endpoint does check `horse.userId !== userId`
- * — groomCareController, which refuses a horse the caller does not own — so the manual path was already safe.
- * The automated paths above are what make groom reconciliation necessary.)
+ * (The interactive groom-care endpoints were already safe: groomCareRoutes.mjs
+ * mounts the `requireOwnership('horse')` middleware, which refuses a horse the
+ * caller does not own, and groomCareController trusts the `req.horse` it sets
+ * without checking ownership itself. So the controller must never be mounted
+ * without that guard. The automated paths above are what make groom
+ * reconciliation necessary.)
  *
  * WHAT IT DOES
  * Ends every active staff assignment on the transferred horse. The buyer starts
