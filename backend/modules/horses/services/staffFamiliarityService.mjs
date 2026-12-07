@@ -318,12 +318,17 @@ async function assignedPairs(kind) {
  * when the player grooms (groomCareService.groomHorse).
  *
  * Each kind is isolated from the other: if reading one kind's assigned pairs
- * fails (a pool timeout, a dropped connection), that kind is recorded as
- * `pairsUnread` in the result and logged, and the other kind still gains its day.
+ * fails (a pool timeout, a dropped connection), the other kind still gains its
+ * day. Once both kinds have run, a kind whose pairs could not be read fails the
+ * pass: it throws an error naming that kind, so the cron run log and the
+ * cron-health page say 'error' for the night (as incrementWeeklyCareerWeeks
+ * does, Equoria-puj1e.5). The other kind's pairs are already committed, each in
+ * its own transaction, so the throw undoes nothing.
  *
  * @param {{now?:Date}} [options]
  * @returns {Promise<{gameDay:number, rider:object, trainer:object}>} counts per kind:
  *   `{ accrued, skipped, failed, pairsUnread }`
+ * @throws {Error} when either kind's pairs could not be read
  */
 export async function accrueAssignedStaffFamiliarity({ now = new Date() } = {}) {
   const summary = { gameDay: gameDayIndex(now) };
@@ -334,10 +339,10 @@ export async function accrueAssignedStaffFamiliarity({ now = new Date() } = {}) 
     try {
       pairs = await assignedPairs(kind);
     } catch (error) {
-      // One kind's failure must not stop the other kind's day. Like a failed pair,
-      // it is in the job's result and the error log; every pair of this kind loses
-      // the day unless the job is run again by hand, which is safe because the run
-      // is idempotent per game day.
+      // One kind's failure must not stop the other kind's day, so it is held
+      // until both kinds have run and then fails the pass (below). Every pair of
+      // this kind misses the day: no admin route runs this job by hand, and the
+      // next night's run gives the next day only.
       counts.pairsUnread = true;
       logger.error(
         `[staffFamiliarity] ${kind} pairs could not be read; no ${kind} pair accrued: ${error?.message}`,
@@ -351,16 +356,28 @@ export async function accrueAssignedStaffFamiliarity({ now = new Date() } = {}) 
         );
         counts[result.accrued ? 'accrued' : 'skipped'] += 1;
       } catch (error) {
-        // One pair's failure must not stop every other horse's day; it is counted
-        // in the job's result and logged as an error. The job runs once a day, so
-        // a failed pair loses that day unless the job is run again by hand; the
-        // run is idempotent per game day, so that re-run is safe.
+        // One pair's failure must not stop every other horse's day. It is logged
+        // as an error and counted in the pass's return value (which the cron run
+        // log does not keep); when a kind also fails to read, the counts are in
+        // the thrown error's message, which the run log does keep. The job runs
+        // once a day and no admin route runs it by hand, so a failed pair misses
+        // that day.
         counts.failed += 1;
         logger.error(
           `[staffFamiliarity] ${kind} pair horse ${horseId} / staff ${staffId} did not accrue: ${error?.message}`,
         );
       }
     }
+  }
+  const unread = ['rider', 'trainer'].filter(kind => summary[kind].pairsUnread);
+  if (unread.length > 0) {
+    const counts = ({ accrued, skipped, failed }) =>
+      `${accrued} accrued, ${skipped} skipped, ${failed} failed`;
+    throw new Error(
+      `[staffFamiliarity] ${unread.join(' and ')} pairs could not be read; the pass is incomplete ` +
+        `(rider: ${summary.rider.pairsUnread ? 'unread' : counts(summary.rider)}; ` +
+        `trainer: ${summary.trainer.pairsUnread ? 'unread' : counts(summary.trainer)})`,
+    );
   }
   return summary;
 }

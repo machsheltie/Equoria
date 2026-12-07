@@ -15,7 +15,8 @@
  *
  * Covered here: the groom press accrues the one groom pair and never writes the
  * wrong store; same-day retries; the nightly rider/trainer accrual, its idempotency
- * and its per-kind isolation (a failed read of one kind's pairs spares the other);
+ * and its per-kind isolation (a failed read of one kind's pairs spares the other
+ * and fails the night's run);
  * unassignment and reassignment (the gap does not count); two different people;
  * score bounds; the daily traits (Insecure days 1-7 / 8, Affectionate, Aloof,
  * Resilient, Adaptable) and inert hidden/dormant traits; personality
@@ -37,6 +38,9 @@ import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
 import { prismaRejectionOf } from './helpers/expectPrismaRejection.mjs';
 import { createTestHorse, cleanupTestHorses } from './helpers/createTestHorse.mjs';
 import { createBarrierClient, holdLock } from './helpers/rowLockBarrier.mjs';
+import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../modules/staff/__tests__/helpers/timeBackFixtures.mjs';
+import { CronJobMonitor } from '../services/jobs/cronJobMonitor.mjs';
+import dailyStaffFamiliarityJob from '../services/jobs/dailyStaffFamiliarityJob.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../utils/gameTime.mjs';
 import { createAssignment } from '../modules/grooms/services/groomAssignmentService.mjs';
 import { groomHorse } from '../modules/grooms/services/groomCareService.mjs';
@@ -432,55 +436,102 @@ describe('riders and trainers accrue in the nightly familiarity pass', () => {
     expect(await pair.rider(horse.id, rider.id)).toMatchObject({ score: 0, activeAssignmentDays: 0 });
     await prisma.horse.update({ where: { id: horse.id }, data: { userId: user.id } });
   });
+});
 
-  // Review v2-1 I-1: reading one kind's pairs failing must not cost the other
-  // kind its day. The fault is a real database error on the real rider query,
-  // with nothing mocked: a second connection (rowLockBarrier's barrier client,
-  // outside the pool under test) holds the rider assignment table, the pass's
-  // rider read queues behind it, and the test cancels exactly that queued
-  // statement with pg_cancel_backend, the same failure a dropped connection or a
-  // cancelled statement gives production. The lock is released at once, so the
-  // trainer read meets a healthy database.
-  it("a failed read of one kind's pairs is reported, and the other kind still gains its day", async () => {
+// Review v2-1 I-1 and v2-2 I-2: reading one kind's pairs failing must not cost
+// the other kind its day, and must fail the night's run (the run log says
+// 'error', as incrementWeeklyCareerWeeks does), never record it as a success.
+// The fault is a real database error on the real rider query, with nothing
+// mocked: a second connection (rowLockBarrier's barrier client, outside the
+// pool under test) holds the rider assignment table, the pass's rider read
+// queues behind it, and the test cancels exactly that queued statement with
+// pg_cancel_backend, the same failure a dropped connection or a cancelled
+// statement gives production. The lock is released at once, so the trainer read
+// meets a healthy database.
+//
+// The pass runs through the real cron monitor under the registry's own job name
+// and lock, as the schedule runs it. The monitor reads the owner's nightly-job
+// hold, so this block takes the game-wide suite lock first, like every suite
+// that runs a job through the monitor: no hold suite can switch the hold on
+// mid-run.
+describe('a kind whose pairs cannot be read fails the nightly run', () => {
+  const suiteLock = gameWideSuiteLock();
+  const runLogIds = [];
+
+  beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
+  afterAll(async () => {
+    await prisma.cronRunLog.deleteMany({ where: { id: { in: runLogIds } } });
+    await suiteLock.release();
+  });
+
+  it('the run fails naming the unread kind, and the other kind still gains its day', async () => {
     const horse = await makeHorse('kindFault');
     const rider = await makeRider('kindFault', 'methodical');
     const trainer = await makeTrainer('kindFault', 'focused');
     await assignRider(rider.id, horse.id);
     await assignTrainer(trainer.id, horse.id);
 
+    const { jobName, applyLock, lockKey } = dailyStaffFamiliarityJob;
+    const monitor = new CronJobMonitor();
+    const startedAt = new Date(Date.now() - 1000);
     const barrierClient = createBarrierClient();
-    let summary;
-    let pass;
+    let outcome;
+    let run;
     try {
       const barrier = await holdLock(
         barrierClient,
         tx => tx.$executeRaw`LOCK TABLE "rider_assignments" IN ACCESS EXCLUSIVE MODE`,
       );
       try {
-        pass = accrueAssignedStaffFamiliarity({ now: day(37) });
+        run = monitor
+          .runWithHeartbeat(jobName, () => accrueAssignedStaffFamiliarity({ now: day(37) }), {
+            applyLock,
+            lockKey,
+          })
+          .then(
+            result => ({ result }),
+            error => ({ error }),
+          );
         const riderRead = await queuedRiderRead(barrierClient, barrier.pid);
         await barrierClient.$queryRaw`SELECT pg_cancel_backend(${riderRead}::int) AS cancelled`;
       } finally {
         await barrier.release();
       }
-      summary = await pass;
+      outcome = await run;
     } finally {
-      // If the barrier step failed, the pass is still running: let it finish
-      // before the fixtures are cleaned up (its own outcome is asserted above).
-      await Promise.allSettled([pass]);
+      // If the barrier step failed, the run is still going: let it finish before
+      // the fixtures are cleaned up (its own outcome is asserted below).
+      await Promise.allSettled([run]);
       await barrierClient.$disconnect();
+      const runs = await prisma.cronRunLog.findMany({
+        where: { jobName, startedAt: { gte: startedAt } },
+        select: { id: true },
+      });
+      runLogIds.push(...runs.map(r => r.id));
     }
 
-    // The rider kind is on the record as unread, with nothing accrued for it.
-    expect(summary.rider).toEqual({ accrued: 0, skipped: 0, failed: 0, pairsUnread: true });
+    // The pass rejected, naming the rider kind only, and the trainer kind's
+    // counts are in the message.
+    expect(outcome.error).toBeInstanceOf(Error);
+    expect(outcome.error.message).toMatch(/\brider pairs could not be read\b/);
+    expect(outcome.error.message).not.toMatch(/\btrainer pairs could not be read\b/);
+    expect(outcome.error.message).toMatch(/rider: unread; trainer: \d+ accrued, \d+ skipped, 0 failed/);
+
+    // The cron wrapper recorded the night as an error, in its heartbeat and in
+    // the persisted run log.
+    expect(monitor.heartbeats.get(jobName)).toMatchObject({ status: 'error' });
+    const logged = await prisma.cronRunLog.findMany({
+      where: { id: { in: runLogIds } },
+      select: { status: true, errorMessage: true },
+    });
+    expect(logged).toEqual([{ status: 'error', errorMessage: outcome.error.message }]);
+
+    // Nothing accrued for the rider pair; the trainer pair still gained its day.
     expect(await pair.rider(horse.id, rider.id)).toMatchObject({ score: 0, activeAssignmentDays: 0 });
-    // The trainer kind still ran and this trainer pair gained its day.
-    expect(summary.trainer).toMatchObject({ failed: 0, pairsUnread: false });
-    expect(summary.trainer.accrued).toBeGreaterThanOrEqual(1);
     expect(await pair.trainer(horse.id, trainer.id)).toMatchObject({ score: 2, activeAssignmentDays: 1 });
 
-    // Running the job again by hand that day gives the riders their day, and the
-    // trainers nothing twice.
+    // Were the pass run again that game day, the riders would gain their day and
+    // the trainers nothing twice: the pass is idempotent per game day.
     const rerun = await accrueAssignedStaffFamiliarity({ now: day(37) });
     expect(rerun.rider).toMatchObject({ failed: 0, pairsUnread: false });
     expect(await pair.rider(horse.id, rider.id)).toMatchObject({ score: 2, activeAssignmentDays: 1 });
@@ -491,7 +542,10 @@ describe('riders and trainers accrue in the nightly familiarity pass', () => {
 /**
  * The pid of the nightly pass's rider-pair read, queued behind the barrier on
  * the rider assignment table. Other sessions queued on that table (another test
- * file's cleanup, say) are not it: only the read of active rider assignments is.
+ * file's cleanup, or another file's read of active rider assignments) are not
+ * it: only the pass's read filters active assignments by the rider's `retired`
+ * flag (`"j0"."retired" = $2` in the SQL Prisma sends), and no other rider
+ * assignment query in the code does.
  */
 async function queuedRiderRead(barrierClient, barrierPid, timeoutMs = 15_000) {
   const deadline = Date.now() + timeoutMs;
@@ -501,6 +555,7 @@ async function queuedRiderRead(barrierClient, barrierPid, timeoutMs = 15_000) {
       WHERE ${barrierPid}::int = ANY (pg_blocking_pids(pid))
         AND query LIKE '%rider_assignments%'
         AND query LIKE '%isActive%'
+        AND query LIKE '%"retired" = %'
         AND query NOT LIKE '%pg_stat_activity%'
       ORDER BY pid`;
     if (rows.length === 1) {
