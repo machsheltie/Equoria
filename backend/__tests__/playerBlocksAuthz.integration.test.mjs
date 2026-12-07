@@ -40,7 +40,7 @@ const forum = '/api/v1/forum';
 const messages = '/api/v1/messages';
 
 const cleanup = createCleanupTracker();
-const { makeUser, createdUserIds } = createUserFactory('playerblock');
+const { makeUser, createdUserIds } = createUserFactory('playersafety');
 
 beforeAll(() => {
   const scope = () => ({ in: createdUserIds });
@@ -95,7 +95,7 @@ async function threadBy(author) {
   return prisma.forumThread.create({
     data: {
       section: 'general',
-      title: `TestFixture-playerblock-${uid()}`,
+      title: `TestFixture-playersafety-${uid()}`,
       authorId: author.id,
       lastActivityAt: frontOfList,
       posts: { create: [{ authorId: author.id, content: 'Opening words' }] },

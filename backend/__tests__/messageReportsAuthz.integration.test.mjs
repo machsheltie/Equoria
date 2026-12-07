@@ -19,6 +19,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
+import { prismaRejectionOf } from './helpers/expectPrismaRejection.mjs';
 import {
   checkIn,
   createUserFactory,
@@ -321,18 +322,24 @@ describe('The report table holds exactly one target per report', () => {
       include: { posts: true },
     });
     const message = await messageFrom(author, reporter);
-    await expect(
-      prisma.forumReport.create({
-        data: {
-          postId: thread.posts[0].id,
-          messageId: message.id,
-          reporterId: reporter.id,
-          reason: 'spamOrSelling',
-        },
-      }),
-    ).rejects.toThrow(/forum_reports_one_target_check/);
-    await expect(
-      prisma.forumReport.create({ data: { reporterId: reporter.id, reason: 'spamOrSelling' } }),
-    ).rejects.toThrow(/forum_reports_one_target_check/);
+    // Prisma's error crosses the Jest realm boundary, so `rejects.toThrow` cannot
+    // see it as an Error; the shared helper reads the SQLSTATE and constraint name.
+    expect(
+      await prismaRejectionOf(
+        prisma.forumReport.create({
+          data: {
+            postId: thread.posts[0].id,
+            messageId: message.id,
+            reporterId: reporter.id,
+            reason: 'spamOrSelling',
+          },
+        }),
+      ),
+    ).toBe('23514 on forum_reports_one_target_check');
+    expect(
+      await prismaRejectionOf(
+        prisma.forumReport.create({ data: { reporterId: reporter.id, reason: 'spamOrSelling' } }),
+      ),
+    ).toBe('23514 on forum_reports_one_target_check');
   });
 });
