@@ -2,8 +2,8 @@
  * fragilePenalty.mjs (Equoria-t2qhe)
  *
  * Fragile (Uncommon, negative; owner-approved, Stacey 2026-12-02): an active Fragile horse
- * scores -1% in twelve strenuous ridden disciplines, and nowhere else. There is no stress
- * system and no injury; the weekly vet rule is the only health system and Fragile does not
+ * scores -1% in twelve strenuous ridden disciplines, and nowhere else. There is no
+ * strain measure (owner ruling 2026-10-26) and no injury; the weekly vet rule is the only health system and Fragile does not
  * touch it. Conformation and parade are not ridden disciplines and never reach this rule.
  *
  * The twelve are listed by their canonical DISCIPLINES keys and resolved to the names a

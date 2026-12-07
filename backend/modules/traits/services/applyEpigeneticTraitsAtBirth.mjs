@@ -82,9 +82,9 @@ const inheritanceChance = 0.25;
 
 /**
  * Feed quality from which a mare counts as well kept (unchanged threshold), and the
- * bible 08 chance her foal gets a positive constitution trait: "Mare stress <30 +
+ * bible 08 chance her foal gets a positive constitution trait: "Mare <low strain measure> +
  * good feed: ~10% chance of Resilient / High Immunity-style positive flag" (owner
- * ruling 2026-10-28, q175: use the bible numbers). Equoria has no stress, so good
+ * ruling 2026-10-28, q175: use the bible numbers). Equoria has no such measure (owner ruling 2026-10-26), so good
  * feed alone qualifies; High Immunity is not on the trait roster, so the one
  * roster trait the passage names, Resilient, is the outcome.
  */
