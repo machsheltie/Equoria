@@ -38,13 +38,20 @@ export async function getGroomHorseSynergyPreview(req, res) {
       });
     }
 
+    // Equoria-qkm70: the route's requireOwnership checks already refuse a groom or
+    // horse that is not the caller's; scoping these reads to the caller too keeps
+    // the hidden match private even if the handler is ever mounted without them.
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ success: false, message: 'Authentication required' });
+    }
     const [groom, horse] = await Promise.all([
-      prisma.groom.findUnique({
-        where: { id: groomId },
+      prisma.groom.findFirst({
+        where: { id: groomId, userId },
         select: { id: true, name: true, personality: true },
       }),
-      prisma.horse.findUnique({
-        where: { id: horseId },
+      prisma.horse.findFirst({
+        where: { id: horseId, userId },
         select: { id: true, name: true, temperament: true },
       }),
     ]);

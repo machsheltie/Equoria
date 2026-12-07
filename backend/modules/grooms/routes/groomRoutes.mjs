@@ -138,8 +138,10 @@ router.get(
  *       401:
  *         description: Authentication required
  *       404:
- *         description: Groom or horse not found
+ *         description: Groom or horse not found, or not the caller's
  */
+// Equoria-qkm70: the match is hidden information, so the caller must hold both
+// the groom and the horse. Missing and another player's are the same 404.
 router.get(
   '/:groomId/horses/:horseId/synergy',
   authenticateToken,
@@ -148,6 +150,8 @@ router.get(
     param('horseId').isInt({ min: 1 }).withMessage('horseId must be a positive integer'),
     handleValidationErrors,
   ],
+  requireOwnership('groom', { idParam: 'groomId' }),
+  requireOwnership('horse', { idParam: 'horseId' }),
   getGroomHorseSynergyPreview,
 );
 
