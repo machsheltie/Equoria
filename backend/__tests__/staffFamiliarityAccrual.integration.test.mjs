@@ -276,6 +276,9 @@ describe('one groom pair store: a real Groom Horse action (Equoria-40uae after E
 
   it('writes one familiarity gain to the canonical groom pair; a same-day retry accrues none', async () => {
     const { horse, groom } = await groomedHorse('httpPress', 'patient', { temperament: 'Nervous' });
+    // No hidden likes or dislikes (q331), so the horse-wide bond is exactly the +5 rule:
+    // a drawn profile could like or dislike this Nervous horse or its breed.
+    await prisma.groomGrowthProfile.create({ data: { groomId: groom.id, items: [] } });
 
     const pressed = await groomPress(horse.id);
     expect(pressed.status).toBe(200);
@@ -332,6 +335,27 @@ describe('one groom pair store: a real Groom Horse action (Equoria-40uae after E
     ]);
     // Calm suits every groom: 3 a day, two days.
     expect(canonical).toMatchObject({ synergyScore: 6, sessionsTogether: 2 });
+  });
+
+  it('the nightly familiarity pass never accrues a groom: a groom pair grows only by the press', async () => {
+    const pressed = await groomedHorse('nightlyPressed', 'gentle', { temperament: 'Calm' });
+    const unpressed = await groomedHorse('nightlyUnpressed', 'gentle', { temperament: 'Calm' });
+    await groomHorse({ horseId: pressed.horse.id, now: day(30) });
+    const before = await prisma.groomHorseSynergy.findMany({
+      where: { horseId: { in: [pressed.horse.id, unpressed.horse.id] } },
+    });
+    expect(before).toHaveLength(1);
+
+    const summary = await accrueAssignedStaffFamiliarity({ now: day(31) });
+
+    // No groom count in the pass, no pair opened for the groom never pressed, and
+    // the pressed pair exactly as the press left it.
+    expect(Object.keys(summary).sort()).toEqual(['gameDay', 'rider', 'trainer']);
+    expect(
+      await prisma.groomHorseSynergy.findMany({
+        where: { horseId: { in: [pressed.horse.id, unpressed.horse.id] } },
+      }),
+    ).toEqual(before);
   });
 });
 
