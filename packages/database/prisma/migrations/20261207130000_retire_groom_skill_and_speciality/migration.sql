@@ -24,8 +24,12 @@ $$;
 
 -- Keep cached offer IDs, order, refresh state, and the same star-based hire
 -- price. Resolve a missing star with the pre-retirement mapping just once.
-WITH normalized AS (
-  SELECT state.id, jsonb_agg(
+CREATE FUNCTION pg_temp.normalize_groom_offers(cached_offers jsonb)
+RETURNS jsonb
+LANGUAGE sql
+STRICT
+AS $$
+  SELECT COALESCE(jsonb_agg(
     CASE WHEN jsonb_typeof(offer) = 'object' THEN
       (offer - 'specialty' - 'speciality' - 'skillLevel') ||
       jsonb_build_object('starLevel',
@@ -42,19 +46,20 @@ WITH normalized AS (
         END
       )
     ELSE offer END ORDER BY position
-  ) AS offers
-  FROM staff_marketplace_state AS state
-  CROSS JOIN LATERAL jsonb_array_elements(
-    CASE WHEN jsonb_typeof(state.offers) = 'array' THEN state.offers ELSE '[]'::jsonb END
-  ) WITH ORDINALITY AS entries(offer, position)
-  WHERE state."staffType" = 'groom'
-  GROUP BY state.id
-)
-UPDATE staff_marketplace_state AS state
-SET offers = normalized.offers
-FROM normalized
-WHERE state.id = normalized.id AND state.offers IS DISTINCT FROM normalized.offers;
+  ), cached_offers)
+  FROM jsonb_array_elements(
+    CASE WHEN jsonb_typeof(cached_offers) = 'array' THEN cached_offers ELSE '[]'::jsonb END
+  ) WITH ORDINALITY AS entries(offer, position);
+$$;
 
+-- Recompute from the target row PostgreSQL rechecks after a concurrent write.
+-- A separate read of the cache could restore a hired offer or undo a refresh.
+UPDATE staff_marketplace_state AS state
+SET offers = pg_temp.normalize_groom_offers(state.offers)
+WHERE state."staffType" = 'groom'
+  AND state.offers IS DISTINCT FROM pg_temp.normalize_groom_offers(state.offers);
+
+DROP FUNCTION pg_temp.normalize_groom_offers(jsonb);
 DROP FUNCTION pg_temp.groom_offer_has_novice_experience(text);
 
 ALTER TABLE "grooms" DROP COLUMN "speciality", DROP COLUMN "skillLevel";
