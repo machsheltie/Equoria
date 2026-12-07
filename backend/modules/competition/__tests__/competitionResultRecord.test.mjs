@@ -117,4 +117,36 @@ describe('toResultView', () => {
     const view = toResultView({ ...baseRow, entrant: null }, 'observer-id');
     expect(view.ownerName).toBeNull();
   });
+
+  // Equoria-j52zs: the entrant keeps the result (q256); the current owner sees the stat gain (R7).
+  const soldRow = { ...baseRow, entrantUserId: 'seller-id' };
+
+  it('marks the entry as the seller’s, without the stat gain of the horse she sold', () => {
+    const view = toResultView(soldRow, 'seller-id');
+    expect(view).toMatchObject({ isViewerEntry: true, isViewerHorse: false, statGain: null });
+  });
+
+  it('gives the buyer the stat gain of the horse she owns, but not the entry', () => {
+    const view = toResultView(soldRow, 'buyer-id');
+    expect(view).toMatchObject({
+      isViewerEntry: false,
+      isViewerHorse: true,
+      statGain: { stat: 'focus', gain: 1 },
+    });
+  });
+
+  it('reads a null entrant as nobody’s entry, never the current owner’s', () => {
+    const view = toResultView({ ...soldRow, entrantUserId: null }, 'buyer-id');
+    expect(view).toMatchObject({ isViewerEntry: false, isViewerHorse: true });
+  });
+
+  it('gives a signed-out viewer neither flag', () => {
+    const view = toResultView(soldRow, undefined);
+    expect(view).toMatchObject({ isViewerEntry: false, isViewerHorse: false, statGain: null });
+  });
+
+  it('never puts the entrant’s account id in the view', () => {
+    const view = toResultView(soldRow, 'seller-id');
+    expect(JSON.stringify(view)).not.toContain('seller-id');
+  });
 });

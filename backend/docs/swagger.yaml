@@ -637,10 +637,12 @@ paths:
         `{ success, showId, count, show, results }`. `show` is
         `{ id, name, discipline, showType, status, scheduledRunDate, executedAt, prize }`,
         or null when the show does not exist (results is then []). Each result is
-        `{ resultId, horseId, horseName, ownerName, isViewerHorse, placement, score,
-        prizeWon, runDate, horsePointsAwarded, statGain, conformationAward }`, sorted
-        by placement. `statGain` is filled for the viewer's own horses only (R7);
-        unrecorded values are null, never 0. No horse, show or account rows are exposed.
+        `{ resultId, horseId, horseName, ownerName, isViewerEntry, isViewerHorse, placement,
+        score, prizeWon, runDate, horsePointsAwarded, statGain, conformationAward }`, sorted
+        by placement. `ownerName` and `isViewerEntry` follow the player who entered the
+        horse, who keeps the result after a sale (q256); `isViewerHorse` follows the
+        horse's current owner, and `statGain` is filled for the viewer's own horses only
+        (R7); unrecorded values are null, never 0. No horse, show or account rows are exposed.
       security: [{ bearerAuth: [] }]
       parameters:
         - { name: showId, in: path, required: true, schema: { type: integer } }

@@ -13,6 +13,13 @@
  *     `ownerName` is `null` — never falls back to the horse's current owner.
  *   - No other result DTO field regresses.
  *
+ * Equoria-j52zs splits the one viewer flag in two:
+ *   - `isViewerEntry` (the viewer entered the horse, q256) drives the row
+ *     highlight and the prize card, so after a sale the seller keeps them and
+ *     the buyer gets neither. A null entrant reads false, like `ownerName`.
+ *   - `isViewerHorse` (the viewer owns the horse now) gates `statGain` (R7),
+ *     so the buyer sees the gain and the seller does not.
+ *
  * Real DB, real Express route (`GET /api/v1/competition/show/:showId/results`),
  * real show creation/entry/settlement, scoped fixtures.
  */
@@ -38,6 +45,7 @@ const resultKeys = [
   'horseId',
   'horseName',
   'horsePointsAwarded',
+  'isViewerEntry',
   'isViewerHorse',
   'ownerName',
   'placement',
@@ -56,6 +64,7 @@ let buyer;
 let observer;
 let soldHorse;
 let showId;
+let recordedStatGains;
 let legacyOwner;
 let legacyHorse;
 let legacyShow;
@@ -74,7 +83,14 @@ beforeAll(async () => {
   showId = show.showId;
   seller = show.entrants[0].owner;
   soldHorse = show.entrants[0].horse;
-  await executeClosedShows({ body: { showIds: [showId] } }, null);
+  // statGainRng 0 forces the winner's chance-gated stat roll, so the gain the
+  // buyer may see (R7) and the seller may not is a real recorded value.
+  await executeClosedShows({ body: { showIds: [showId] } }, null, { statGainRng: () => 0 });
+  const settled = await prisma.competitionResult.findFirst({
+    where: { showId, horseId: soldHorse.id },
+    select: { statGains: true },
+  });
+  recordedStatGains = settled.statGains;
 
   // 2. The horse is transferred to player B (buyer).
   buyer = await fx.makeUser(0, 'buyer');
@@ -147,6 +163,7 @@ describe('GET /api/v1/competition/show/:showId/results — entrant attribution a
     expect(row).toMatchObject({
       horseId: soldHorse.id,
       horseName: soldHorse.name,
+      isViewerEntry: false,
       isViewerHorse: false,
       placement: 1,
       prizeWon: winnerPrize,
@@ -171,7 +188,39 @@ describe('GET /api/v1/competition/show/:showId/results — entrant attribution a
     const [row] = res.body.results;
     expect(row.ownerName).toBe(seller.username);
     expect(row.ownerName).not.toBe(buyer.username);
-    expect(row.isViewerHorse).toBe(true);
+  });
+
+  it('records a real stat gain on the settled result, so the R7 checks below are not vacuous', () => {
+    expect(recordedStatGains).toMatchObject({ stat: expect.any(String), gain: 1 });
+  });
+
+  it('gives the buyer no highlight or prize card (q256) but the stat gain of the horse she now owns (R7)', async () => {
+    const res = await getShowResults(showId, buyer);
+
+    expect(res.status).toBe(200);
+    const [row] = res.body.results;
+    expect(Object.keys(row).sort()).toEqual(resultKeys);
+    expect(row).toMatchObject({
+      isViewerEntry: false,
+      isViewerHorse: true,
+      statGain: { stat: recordedStatGains.stat, gain: 1 },
+    });
+  });
+
+  it("keeps the seller's highlight and prize card (q256) without the stat gain of a horse she sold (R7)", async () => {
+    const res = await getShowResults(showId, seller);
+
+    expect(res.status).toBe(200);
+    const [row] = res.body.results;
+    expect(Object.keys(row).sort()).toEqual(resultKeys);
+    expect(row).toMatchObject({
+      ownerName: seller.username,
+      isViewerEntry: true,
+      isViewerHorse: false,
+      placement: 1,
+      prizeWon: winnerPrize,
+      statGain: null,
+    });
   });
 
   it('returns null ownerName when entrantUserId is absent (never falls back to current owner)', async () => {
@@ -189,6 +238,7 @@ describe('GET /api/v1/competition/show/:showId/results — entrant attribution a
       placement: 1,
       score: 71.25,
       prizeWon: 250,
+      isViewerEntry: false,
       isViewerHorse: false,
       horsePointsAwarded: null,
       statGain: null,

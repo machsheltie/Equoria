@@ -96,11 +96,19 @@ function toPlacement(raw) {
 /**
  * Project one result row (scoped select, below) for a viewer.
  *
- * @param {object} row - CompetitionResult with `horse: { name, userId }` and `entrant: { username } | null`.
+ * Two viewer flags, because a sold horse's result has two players
+ * (Equoria-j52zs): `isViewerEntry` says the viewer entered the horse, so the
+ * result and its prize are hers (owner ruling q256; the row highlight and the
+ * prize card follow it), and `isViewerHorse` says she owns the horse now, so
+ * she sees its stat gain (R7). A result with no recorded entrant is nobody's
+ * entry, never the current owner's, as with `ownerName`.
+ *
+ * @param {object} row - CompetitionResult with `entrantUserId`, `horse: { name, userId }` and `entrant: { username } | null`.
  * @param {string} viewerId - The authenticated player's id.
  * @returns {object} The player-facing result.
  */
 export function toResultView(row, viewerId) {
+  const isViewerEntry = Boolean(viewerId) && row.entrantUserId === viewerId;
   const isViewerHorse = Boolean(viewerId) && row.horse?.userId === viewerId;
   const { statGain, conformationAward } = readRecordedAwards(row.discipline, row.statGains);
   return {
@@ -110,6 +118,7 @@ export function toResultView(row, viewerId) {
     // Equoria-6p8ql (owner ruling q256): name the player who entered the horse,
     // never the current owner after a sale; show none when entrantUserId is absent.
     ownerName: row.entrant?.username ?? null,
+    isViewerEntry,
     isViewerHorse,
     placement: toPlacement(row.placement),
     score: Number(row.score),
@@ -138,6 +147,7 @@ const resultSelect = {
   discipline: true,
   statGains: true,
   horsePointsAwarded: true,
+  entrantUserId: true,
   horse: { select: { name: true, userId: true } },
   entrant: { select: { username: true } },
 };

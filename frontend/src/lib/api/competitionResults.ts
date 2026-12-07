@@ -33,8 +33,17 @@ export interface ShowResultRow {
   resultId: number;
   horseId: number;
   horseName: string | null;
+  /** The player who entered the horse (owner ruling q256); null when unrecorded. */
   ownerName: string | null;
-  /** True for the signed-in player's own horses. */
+  /**
+   * True when the signed-in player entered this horse: the result and its prize
+   * are hers, even after a sale (owner ruling q256, Equoria-j52zs).
+   */
+  isViewerEntry: boolean;
+  /**
+   * True when the signed-in player owns the horse now; it gates `statGain` (R7).
+   * After a sale this is the buyer, not the entrant.
+   */
   isViewerHorse: boolean;
   placement: number | null;
   score: number;
@@ -79,6 +88,11 @@ export interface ParticipantResult {
   ownerName: string | null;
   finalScore: number;
   prizeWon: number | null;
+  /**
+   * The signed-in player's own entry (the wire's `isViewerEntry`, owner ruling
+   * q256): her row is highlighted and her podium prizes fill the prize card.
+   * Never the horse's current owner after a sale.
+   */
   isCurrentUser: boolean;
   horsePointsAwarded: number | null;
   statGain: StatGain | null;
@@ -136,7 +150,7 @@ export function toCompetitionResults(envelope: ShowResultsEnvelope): Competition
       ownerName: r.ownerName,
       finalScore: r.score,
       prizeWon: r.prizeWon,
-      isCurrentUser: r.isViewerHorse,
+      isCurrentUser: r.isViewerEntry,
       horsePointsAwarded: r.horsePointsAwarded,
       statGain: r.statGain,
       conformationAward: r.conformationAward,

@@ -289,9 +289,10 @@ const ResultsRankings = memo(function ResultsRankings({
         </thead>
         <tbody className="divide-y divide-[rgba(37,99,235,0.2)]">
           {rows.map((result, index) => {
-            const isUserHorse = result.isCurrentUser;
+            // The player's own entry, not the horse's current owner (q256, Equoria-j52zs).
+            const isViewerEntry = result.isCurrentUser;
             const rowClasses = `
-              ${isUserHorse ? 'bg-[rgba(37,99,235,0.1)]' : index % 2 === 0 ? 'bg-[rgba(15,35,70,0.4)]' : 'bg-[rgba(15,35,70,0.5)]'}
+              ${isViewerEntry ? 'bg-[rgba(37,99,235,0.1)]' : index % 2 === 0 ? 'bg-[rgba(15,35,70,0.4)]' : 'bg-[rgba(15,35,70,0.5)]'}
               transition-colors
             `;
 

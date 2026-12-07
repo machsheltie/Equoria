@@ -32,6 +32,7 @@ const resultKeys = [
   'horseId',
   'horseName',
   'horsePointsAwarded',
+  'isViewerEntry',
   'isViewerHorse',
   'ownerName',
   'placement',

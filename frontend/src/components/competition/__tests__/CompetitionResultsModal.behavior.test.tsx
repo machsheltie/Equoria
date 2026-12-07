@@ -125,6 +125,8 @@ function toWire(results: CompetitionResults): ShowResultsEnvelope {
       horseId: r.horseId,
       horseName: r.horseName,
       ownerName: r.ownerName,
+      // The fixture player entered and still owns each of her horses.
+      isViewerEntry: r.isCurrentUser,
       isViewerHorse: r.isCurrentUser,
       placement: r.rank,
       score: r.finalScore,
@@ -137,10 +139,17 @@ function toWire(results: CompetitionResults): ShowResultsEnvelope {
   };
 }
 
-function renderModal(results: CompetitionResults = RESULTS, props = {}) {
+type WireRow = ShowResultsEnvelope['results'][number];
+
+function renderModal(
+  results: CompetitionResults = RESULTS,
+  props = {},
+  adjustRow: (row: WireRow) => WireRow = (row) => row
+) {
+  const wire = toWire(results);
   server.use(
     http.get(`${apiBase}/api/v1/competition/show/${results.competitionId}/results`, () =>
-      HttpResponse.json(toWire(results))
+      HttpResponse.json({ ...wire, results: wire.results.map(adjustRow) })
     )
   );
   const qc = new QueryClient({
@@ -267,6 +276,39 @@ describe('CompetitionResultsModal — behavior (Equoria-o5hub.34)', () => {
     });
     await screen.findByTestId('results-table');
     expect(screen.queryByTestId('prize-summary-card')).not.toBeInTheDocument();
+  });
+
+  // Equoria-j52zs (owner ruling q256): the player who entered a horse keeps its
+  // result after a sale. The row highlight and the prize card follow the entry,
+  // never the horse's current owner (who keeps only its stat gain, R7).
+  const viewerRowClass = 'bg-[rgba(37,99,235,0.1)]';
+
+  it('keeps the seller’s prize card and highlighted row after she sells the winner', async () => {
+    renderModal(RESULTS, {}, (row) =>
+      row.horseId === 102 ? { ...row, isViewerEntry: true, isViewerHorse: false } : row
+    );
+
+    const card = await screen.findByTestId('prize-summary-card');
+    expect(within(card).getByTestId('total-prize-money')).toHaveTextContent('3,000');
+    expect(screen.getByTestId('result-row-102')).toHaveClass(viewerRowClass);
+  });
+
+  it('gives the buyer of the winner no prize card and no highlighted row', async () => {
+    renderModal(RESULTS, {}, (row) =>
+      row.horseId === 102
+        ? {
+            ...row,
+            ownerName: 'Seller',
+            isViewerEntry: false,
+            isViewerHorse: true,
+            statGain: { stat: 'precision', gain: 1 },
+          }
+        : row
+    );
+
+    await screen.findByTestId('results-table');
+    expect(screen.queryByTestId('prize-summary-card')).not.toBeInTheDocument();
+    expect(screen.getByTestId('result-row-102')).not.toHaveClass(viewerRowClass);
   });
 
   it('shows the empty state honestly when there are zero results', async () => {

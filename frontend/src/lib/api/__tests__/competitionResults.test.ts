@@ -26,6 +26,7 @@ function row(overrides: Partial<ShowResultRow>): ShowResultRow {
     horseId: 1,
     horseName: 'Comet',
     ownerName: 'stacey',
+    isViewerEntry: false,
     isViewerHorse: false,
     placement: 1,
     score: 80,
@@ -72,6 +73,7 @@ describe('toCompetitionResults', () => {
             horseId: 4,
             horseName: 'Zephyr',
             ownerName: 'me',
+            isViewerEntry: true,
             isViewerHorse: true,
             placement: 2,
             score: 64.25,
@@ -131,6 +133,32 @@ describe('toCompetitionResults', () => {
           conformationAward: null,
         },
       ],
+    });
+  });
+
+  // Equoria-j52zs (owner ruling q256): after a sale the player who entered the
+  // horse keeps the result, so her row is the highlighted one; the buyer, who
+  // owns the horse now, keeps only its stat gain (R7).
+  it('marks the entrant’s row as the player’s own, not the current owner’s, after a sale', () => {
+    const sellerView = toCompetitionResults(
+      envelope({ results: [row({ isViewerEntry: true, isViewerHorse: false, statGain: null })] })
+    );
+    expect(sellerView.results[0]).toMatchObject({ isCurrentUser: true, statGain: null });
+
+    const buyerView = toCompetitionResults(
+      envelope({
+        results: [
+          row({
+            isViewerEntry: false,
+            isViewerHorse: true,
+            statGain: { stat: 'precision', gain: 1 },
+          }),
+        ],
+      })
+    );
+    expect(buyerView.results[0]).toMatchObject({
+      isCurrentUser: false,
+      statGain: { stat: 'precision', gain: 1 },
     });
   });
 
