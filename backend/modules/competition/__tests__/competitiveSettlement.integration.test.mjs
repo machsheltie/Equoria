@@ -179,9 +179,7 @@ beforeAll(async () => {
   const groom = await prisma.groom.create({
     data: {
       name: `Competitive TestFixture-8fvwf-${uid()}`,
-      speciality: 'general',
       personality: 'strict',
-      skillLevel: 'novice',
       starLevel: 'rookie',
       userId: owner.id,
     },
