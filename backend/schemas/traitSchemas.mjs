@@ -8,13 +8,4 @@
     },
     tags: ['traits'],
   },
-  {
-    path: '/trait-discovery',
-    method: 'get',
-    summary: 'Trait discovery status',
-    responses: {
-      200: { description: 'Discovery info returned' },
-    },
-    tags: ['traits'],
-  },
 ];
