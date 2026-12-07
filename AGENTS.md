@@ -44,6 +44,10 @@ projects) + Playwright (`playwright.config.ts`, beta gate:
     the Base `Questions for Stacey`; the orchestrator applies it to
     `rulings.md` and the bead, and the note shows `status: applied` with the
     ruling (search `askedBy: <you>` or the Base's "By agent" view).
+  - **Token budget (every agent):** one chat or thread per task; before
+    closing it, write a handoff note to `Equoria-Vault/06_Handoffs/` and
+    start fresh from it. Search large files and logs instead of opening them
+    whole. Details: `Equoria-Vault/02_Projects/Antigravity_Session_Hygiene.md`.
   - Never review your own work: a change you made gets its adversarial
     review from a different agent.
 - **Claude Code (Fable 5): IMPLEMENTER.** Your full operating instructions
