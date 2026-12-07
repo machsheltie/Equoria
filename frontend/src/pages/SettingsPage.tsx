@@ -8,7 +8,8 @@
  * 1. Account — username, recovery address, password change
  * 2. Display — accessibility preferences (applied by DisplayPreferencesApplier)
  * 3. Sound — sound-effects master toggle + previews
- * 4. Muted & Blocked — undo a mute or block (Equoria-10fyr; the section owns its query)
+ * 4. Muted & Blocked — undo a mute or block (Equoria-10fyr; the section owns its query;
+ *    `/settings?section=blocked` opens it)
  *
  * Owner ruling 2026-10-28 (q247, Equoria-apfwp): the Display switches work and
  * the Notifications switches are removed — nothing ever read them.
@@ -32,6 +33,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronRight, Settings } from 'lucide-react';
+import { useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import PageHeader from '@/components/layout/PageHeader';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -54,7 +56,13 @@ import { SoundSection } from './settings/SoundSection';
 import { BlockedPlayersSection } from './settings/BlockedPlayersSection';
 
 const SettingsPage: React.FC = () => {
-  const [activeSection, setActiveSection] = useState<string>('account');
+  // Equoria-10fyr: `?section=blocked` opens a section directly (the forum's
+  // hidden-post note links to Muted & Blocked). Unknown values open Account.
+  const [searchParams] = useSearchParams();
+  const askedSection = searchParams.get('section');
+  const [activeSection, setActiveSection] = useState<string>(() =>
+    sections.some((section) => section.id === askedSection) ? (askedSection as string) : 'account'
+  );
 
   const { user } = useAuth();
   const updatePreferences = useUpdatePreferences();

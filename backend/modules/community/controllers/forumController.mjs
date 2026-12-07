@@ -32,6 +32,7 @@ import {
   forumWordVerdict,
   postingCooldownRefusal,
   postingCooldownUntil,
+  isStaffRole,
   recordStaffActionTx,
 } from '../../staff/index.mjs';
 // Equoria-10fyr (owner ruling BF-09B-10): a player's blocks and mutes hide those
@@ -216,7 +217,7 @@ export async function getThread(req, res) {
         posts: {
           where: { ...visibleTo(viewerId), ...notBy(hiddenIds) },
           orderBy: { createdAt: 'asc' },
-          include: { author: { select: { id: true, username: true } } },
+          include: { author: { select: { id: true, username: true, role: true } } },
         },
       },
     });
@@ -236,7 +237,13 @@ export async function getThread(req, res) {
           })
         : [];
     const reportedIds = new Set(reported.map(r => r.postId));
-    const shaped = posts.map(p => ({ ...p, reportedByMe: reportedIds.has(p.id) }));
+    // Equoria-10fyr: whether each writer is a steward (never the role itself), so the
+    // page offers no mute or block where the server would refuse it.
+    const shaped = posts.map(({ author: { role, ...author }, ...p }) => ({
+      ...p,
+      author: { ...author, isSteward: isStaffRole(role) },
+      reportedByMe: reportedIds.has(p.id),
+    }));
     // Equoria-10fyr: how many published posts here are by players this viewer blocked
     // or muted, so the page can say some are hidden (the viewer chose that).
     const hiddenPostCount =

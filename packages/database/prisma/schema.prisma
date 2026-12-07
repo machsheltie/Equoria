@@ -77,7 +77,7 @@ model User {
   /// has blocked or muted this player (never shown to them).
   playerBlocksMade        PlayerBlock[]            @relation("PlayerBlocksMade")
   playerBlocksReceived    PlayerBlock[]            @relation("PlayerBlocksReceived")
-  clubsLed              Club[]                   @relation("ClubsLed")
+  clubsLed                Club[]                   @relation("ClubsLed")
   clubMemberships         ClubMembership[]         @relation("ClubMemberships")
   candidacies             ClubCandidate[]          @relation("ElectionCandidacies")
   ballots                 ClubBallot[]             @relation("CastBallots")

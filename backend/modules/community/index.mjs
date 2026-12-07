@@ -13,3 +13,7 @@
 
 // Equoria-vb1n0: the Hall of Fame rounds step, run by the hourly cron job.
 export { runHallOfFameRounds } from './services/hallOfFameService.mjs';
+
+// Equoria-10fyr: whose forum threads a viewer does not see (they blocked or muted them),
+// read by the users module's Community hub activity feed.
+export { hiddenAuthorIdsFor } from './services/playerBlocks.mjs';

@@ -5,8 +5,8 @@
  *   - useSetPlayerBlock()      → mutation({ userId, kind })
  *   - useClearPlayerBlock()    → mutation(userId)
  *
- * A change refetches the list, the forum (posts by that player appear or vanish)
- * and the message boxes.
+ * A change refetches the list, the forum (posts by that player appear or vanish),
+ * the Community hub's news of new threads, and the message boxes.
  */
 
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
@@ -26,6 +26,7 @@ export function usePlayerBlocks(enabled = true) {
 function refreshAfterChange(queryClient: QueryClient) {
   queryClient.invalidateQueries({ queryKey: playerBlocksKey });
   queryClient.invalidateQueries({ queryKey: ['forum'] });
+  queryClient.invalidateQueries({ queryKey: ['community', 'activity'] });
   queryClient.invalidateQueries({ queryKey: ['messages'] });
 }
 

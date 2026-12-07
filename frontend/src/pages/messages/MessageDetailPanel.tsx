@@ -12,7 +12,8 @@
  *
  * Equoria-10fyr (owner ruling BF-09B-10): under a message they received, a player
  * may report it to the moderators; under any message, they may mute or block the
- * other player. Stewards keep every player reachable and get neither control.
+ * other player. Stewards keep every player reachable and get neither control, and a
+ * message to or from a steward offers no mute or block either.
  */
 
 import React from 'react';
@@ -41,6 +42,8 @@ export const MessageDetailPanel: React.FC<{ messageId: number; onClose: () => vo
     message !== undefined && viewerId !== undefined && message.recipientId === viewerId;
   const sent = message !== undefined && viewerId !== undefined && message.senderId === viewerId;
   const other = received ? message?.sender : sent ? message?.recipient : undefined;
+  // A steward can't be muted or blocked, so a message to or from one offers neither.
+  const canBlock = other !== undefined && !isSteward && other.isSteward !== true;
 
   return (
     <Surface
@@ -106,12 +109,12 @@ export const MessageDetailPanel: React.FC<{ messageId: number; onClose: () => vo
           <p className="text-sm text-role-secondary leading-relaxed whitespace-pre-wrap break-words">
             {message.content}
           </p>
-          {(received || (other && !isSteward)) && (
+          {(received || canBlock) && (
             <div className="community-actions">
               {received && (
                 <MessageReport messageId={message.id} reported={message.reportedByMe === true} />
               )}
-              {other && !isSteward && (
+              {canBlock && other && (
                 <PlayerSafetyControls userId={other.id} username={other.username} />
               )}
             </div>

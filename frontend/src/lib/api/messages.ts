@@ -17,6 +17,8 @@ import type { ForumReportReason } from './forum.js';
 export interface DirectMessageUser {
   id: string;
   username: string;
+  /** Equoria-10fyr: on a single message, this player is a steward (never muted or blocked). */
+  isSteward?: boolean;
 }
 
 export interface DirectMessage {

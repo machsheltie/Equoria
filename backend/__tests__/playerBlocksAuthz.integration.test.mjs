@@ -278,6 +278,58 @@ describe('The forum hides a muted or blocked author from that player only', () =
   });
 });
 
+describe("The Community hub's news of new threads hides a muted or blocked author", () => {
+  const activity = '/api/v1/users/community/activity';
+
+  /** A thread newer than any real one, so it leads the hub's short list of new threads. */
+  const newestThreadBy = author =>
+    prisma.forumThread.create({
+      data: {
+        section: 'general',
+        title: `TestFixture-playersafety-${uid()}`,
+        authorId: author.id,
+        createdAt: frontOfList,
+        lastActivityAt: frontOfList,
+        posts: { create: [{ authorId: author.id, content: 'Opening words' }] },
+      },
+    });
+
+  const threadIdsInActivityOf = async viewer => {
+    const res = await get(activity, viewer);
+    expect(res.status).toBe(200);
+    return res.body.data.filter(item => item.type === 'forumPost').map(item => item.metadata.threadId);
+  };
+
+  it.each(['mute', 'block'])("a %s keeps their new thread out of that player's hub alone", async kind => {
+    const viewer = await makeUser('user');
+    const reader = await makeUser('user');
+    const hidden = await makeUser('user');
+    const theirThread = await newestThreadBy(hidden);
+    expect((await setBlock(viewer, hidden, kind)).status).toBe(200);
+
+    const viewerRes = await get(activity, viewer);
+    expect(viewerRes.status).toBe(200);
+    expect(viewerRes.body.data.map(item => item.metadata?.threadId)).not.toContain(theirThread.id);
+    expect(JSON.stringify(viewerRes.body)).not.toContain(theirThread.title);
+    expect(await threadIdsInActivityOf(reader)).toContain(theirThread.id);
+
+    // Clearing brings it back.
+    await clearBlock(viewer, hidden);
+    expect(await threadIdsInActivityOf(viewer)).toContain(theirThread.id);
+  });
+
+  it("a steward's hub shows every new thread, even with a block row from before their promotion", async () => {
+    const steward = await makeUser('moderator');
+    const player = await makeUser('user');
+    const thread = await newestThreadBy(player);
+    await prisma.playerBlock.create({
+      data: { blockerId: steward.id, blockedId: player.id, kind: 'block' },
+    });
+
+    expect(await threadIdsInActivityOf(steward)).toContain(thread.id);
+  });
+});
+
 describe('Direct messages and blocks', () => {
   it("a blocked player's new messages never reach the blocker, even after an unblock", async () => {
     const blocker = await makeUser('user');
@@ -392,5 +444,35 @@ describe('Staff see everything and reach everyone', () => {
     const notice = await dm(steward, player, 'A note from the stewards');
     expect(notice.status).toBe(201);
     expect(await inboxIds(player)).toContain(notice.body.data.message.id);
+  });
+
+  it('a post or message says whether its writer is a steward (so no block is offered), never the role', async () => {
+    const player = await makeUser('user');
+    const steward = await makeUser('moderator');
+    const other = await makeUser('user');
+    const thread = await threadBy(other);
+    const stewardReply = await replyBy(steward, thread, 'A word from the stewards');
+
+    const posts = (await threadSeenBy(player, thread)).posts;
+    const authorOf = postId => posts.find(p => p.id === postId).author;
+    expect(authorOf(stewardReply.id)).toEqual({ id: steward.id, username: steward.username, isSteward: true });
+    const opening = posts.find(p => p.id !== stewardReply.id);
+    expect(opening.author).toEqual({ id: other.id, username: other.username, isSteward: false });
+
+    const notice = await dm(steward, player, 'A note from the stewards');
+    expect(notice.status).toBe(201);
+    const opened = await get(`${messages}/${notice.body.data.message.id}`, player);
+    expect(opened.status).toBe(200);
+    expect(opened.body.data.message.sender).toEqual({
+      id: steward.id,
+      username: steward.username,
+      isSteward: true,
+    });
+    expect(opened.body.data.message.recipient).toEqual({
+      id: player.id,
+      username: player.username,
+      isSteward: false,
+    });
+    expect(JSON.stringify(opened.body)).not.toMatch(/"role"|moderator/);
   });
 });

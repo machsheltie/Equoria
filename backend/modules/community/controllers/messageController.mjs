@@ -37,6 +37,16 @@ import { blockKindBetween } from '../services/playerBlocks.mjs';
 
 const userSelect = { id: true, username: true };
 
+/**
+ * A message's two players for the single-message view: whether each is a steward
+ * (never the role itself), so the page offers no mute or block where the server
+ * would refuse it (Equoria-10fyr).
+ */
+const withStewardMarks = ({ sender, recipient, ...message }) => {
+  const mark = ({ role, ...user }) => ({ ...user, isSteward: isStaffRole(role) });
+  return { ...message, sender: mark(sender), recipient: mark(recipient) };
+};
+
 /** What a recipient can see: everything sent to them that a block did not withhold. */
 const deliveredTo = userId => ({ recipientId: userId, withheldFromRecipient: false });
 
@@ -172,8 +182,8 @@ export async function getMessage(req, res) {
         OR: [{ senderId: userId }, deliveredTo(userId)],
       },
       include: {
-        sender: { select: userSelect },
-        recipient: { select: userSelect },
+        sender: { select: { ...userSelect, role: true } },
+        recipient: { select: { ...userSelect, role: true } },
       },
     });
 
@@ -194,7 +204,10 @@ export async function getMessage(req, res) {
         where: { messageId: id, reporterId: userId, status: 'open' },
       })) > 0;
 
-    return res.json({ success: true, data: { message: { ...shown(message), reportedByMe } } });
+    return res.json({
+      success: true,
+      data: { message: { ...withStewardMarks(shown(message)), reportedByMe } },
+    });
   } catch (error) {
     logger.error(`[messageController.getMessage] ${error.message}`);
     return res.status(500).json({ success: false, message: 'Failed to fetch message' });

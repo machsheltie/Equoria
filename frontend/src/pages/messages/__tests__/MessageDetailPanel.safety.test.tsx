@@ -6,6 +6,11 @@
  * report a message they received (the q382 reasons; Other needs a note), never one
  * they sent; the message then says it was reported. Mute and Block sit beside it
  * for the other player; a steward gets neither.
+ *
+ * Fix round 1 (orchestrator ruling on review 1, M-2/M-3): each button's accessible
+ * name now carries the other player's name ("Block Rider"; was "Block"), and a
+ * message to or from a steward offers neither control. Absence checks match any
+ * Mute/Block name, so they cannot pass vacuously on the new names.
  */
 
 import React from 'react';
@@ -43,10 +48,23 @@ const sent = {
   recipient: { id: 'p-rider', username: 'Rider' },
 };
 
-function renderPanel(role: 'user' | 'moderator' = 'user') {
+// Any Mute/Unmute or Block/Unblock button, whoever it names.
+const anyMute = /^(un)?mute\b/i;
+const anyBlock = /^(un)?block\b/i;
+
+/**
+ * `knownBlockList`: the player's (empty) list of muted and blocked players is
+ * already loaded, so Mute and Block would show at once with the message; an
+ * absence check then cannot pass merely because the list was still loading.
+ */
+function renderPanel(
+  role: 'user' | 'moderator' = 'user',
+  { knownBlockList = false }: { knownBlockList?: boolean } = {}
+) {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
+  if (knownBlockList) qc.setQueryData(['player-blocks'], { players: [] });
   return render(
     <QueryClientProvider client={qc}>
       <MockAuthProvider userOverrides={{ id: 1, role }}>
@@ -122,8 +140,8 @@ describe('MessageDetailPanel: report, mute and block', () => {
     server.use(http.get(message40, () => HttpResponse.json({ message: sent })));
     renderPanel();
     const panel = await screen.findByTestId('message-detail-40');
-    expect(await within(panel).findByRole('button', { name: 'Block' })).toBeInTheDocument();
-    expect(within(panel).getByRole('button', { name: 'Mute' })).toBeInTheDocument();
+    expect(await within(panel).findByRole('button', { name: 'Block Rider' })).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Mute Rider' })).toBeInTheDocument();
     expect(within(panel).queryByRole('button', { name: 'Report' })).toBeNull();
   });
 
@@ -142,7 +160,7 @@ describe('MessageDetailPanel: report, mute and block', () => {
     const user = userEvent.setup();
     renderPanel();
     const panel = await screen.findByTestId('message-detail-40');
-    await user.click(await within(panel).findByRole('button', { name: 'Block' }));
+    await user.click(await within(panel).findByRole('button', { name: 'Block Rider' }));
     expect(
       await within(panel).findByText(
         'You blocked Rider. Their posts are hidden and their messages will not reach you.'
@@ -155,7 +173,37 @@ describe('MessageDetailPanel: report, mute and block', () => {
     renderPanel('moderator');
     const panel = await screen.findByTestId('message-detail-40');
     expect(await within(panel).findByRole('button', { name: 'Report' })).toBeInTheDocument();
-    expect(within(panel).queryByRole('button', { name: 'Block' })).toBeNull();
-    expect(within(panel).queryByRole('button', { name: 'Mute' })).toBeNull();
+    expect(within(panel).queryByRole('button', { name: anyBlock })).toBeNull();
+    expect(within(panel).queryByRole('button', { name: anyMute })).toBeNull();
+  });
+
+  it("offers a player Report but no Mute or Block on a steward's message", async () => {
+    const fromSteward = {
+      ...received,
+      senderId: 'p-steward',
+      sender: { id: 'p-steward', username: 'Hollis', isSteward: true },
+      recipient: { id: '1', username: 'TestUser', isSteward: false },
+    };
+    server.use(http.get(message40, () => HttpResponse.json({ message: fromSteward })));
+    renderPanel('user', { knownBlockList: true });
+    const panel = await screen.findByTestId('message-detail-40');
+    expect(await within(panel).findByRole('button', { name: 'Report' })).toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: anyBlock })).toBeNull();
+    expect(within(panel).queryByRole('button', { name: anyMute })).toBeNull();
+  });
+
+  it('offers no Mute or Block on a message the player sent to a steward', async () => {
+    const toSteward = {
+      ...sent,
+      recipientId: 'p-steward',
+      sender: { id: '1', username: 'TestUser', isSteward: false },
+      recipient: { id: 'p-steward', username: 'Hollis', isSteward: true },
+    };
+    server.use(http.get(message40, () => HttpResponse.json({ message: toSteward })));
+    renderPanel('user', { knownBlockList: true });
+    const panel = await screen.findByTestId('message-detail-40');
+    expect(await within(panel).findByText('Sell her to me or else')).toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: anyBlock })).toBeNull();
+    expect(within(panel).queryByRole('button', { name: anyMute })).toBeNull();
   });
 });

@@ -55,7 +55,8 @@ const PostCard: React.FC<{
   canModerate: boolean;
   /** A signed-in player reading someone else's published post may report it (q382). */
   canReport: boolean;
-  /** ...and mute or block its writer (Equoria-10fyr); stewards see everyone. */
+  /** ...and mute or block its writer (Equoria-10fyr); stewards see everyone and are
+   * never muted or blocked, so their posts carry no such controls. */
   canBlock: boolean;
   onRemoved: (removed: 'post' | 'thread') => void;
 }> = ({ post, isFirst, canModerate, canReport, canBlock, onRemoved }) => (
@@ -261,7 +262,12 @@ const MessageThreadPage: React.FC = () => {
                 canReport={
                   viewerId !== undefined && post.author.id !== viewerId && post.status !== 'held'
                 }
-                canBlock={!isSteward && viewerId !== undefined && post.author.id !== viewerId}
+                canBlock={
+                  !isSteward &&
+                  viewerId !== undefined &&
+                  post.author.id !== viewerId &&
+                  post.author.isSteward !== true
+                }
                 onRemoved={onRemoved}
               />
             ))}
@@ -273,7 +279,14 @@ const MessageThreadPage: React.FC = () => {
             {hiddenPostCount === 1
               ? '1 post is hidden because you muted or blocked its writer.'
               : `${hiddenPostCount} posts are hidden because you muted or blocked their writers.`}{' '}
-            You can change that in Settings.
+            You can change that in{' '}
+            <Link
+              to="/settings?section=blocked"
+              className="text-[var(--link-gold)] underline underline-offset-2"
+            >
+              Settings
+            </Link>
+            .
           </p>
         )}
 

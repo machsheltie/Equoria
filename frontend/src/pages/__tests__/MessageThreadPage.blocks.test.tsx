@@ -6,7 +6,14 @@
  * (MSW). A player may mute or block the writer of someone else's post, never their
  * own; stewards get neither (they see everyone). Doing it shows one plain line
  * (the visible change) and offers the undo. A refusal shows in words beside the
- * buttons. When the server left posts out for this player, the page says how many.
+ * buttons. When the server left posts out for this player, the page says how many
+ * and links to Muted & Blocked in Settings.
+ *
+ * Fix round 1 (orchestrator ruling on review 1, M-2/M-3/M-4/M-7): each button's
+ * accessible name now carries the writer's name ("Block Starter"; was "Block"); a
+ * steward's post offers neither control; a list that fails to load says so with
+ * Try Again; the hidden-post note links to Settings. Absence checks match any
+ * Mute/Block name, so they cannot pass vacuously on the new names.
  */
 
 import React from 'react';
@@ -57,6 +64,10 @@ const mine = {
   reportedByMe: false,
 };
 
+// Any Mute/Unmute or Block/Unblock button, whoever it names.
+const anyMute = /^(un)?mute\b/i;
+const anyBlock = /^(un)?block\b/i;
+
 function renderThread(role: 'user' | 'moderator' = 'user') {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -79,19 +90,63 @@ describe('MessageThreadPage: muting and blocking a writer', () => {
     server.use(http.get(thread7, () => HttpResponse.json({ thread, posts: [theirs, mine] })));
     renderThread();
     const other = await screen.findByTestId('post-71');
-    expect(await within(other).findByRole('button', { name: 'Mute' })).toBeInTheDocument();
-    expect(within(other).getByRole('button', { name: 'Block' })).toBeInTheDocument();
+    expect(await within(other).findByRole('button', { name: 'Mute Starter' })).toBeInTheDocument();
+    expect(within(other).getByRole('button', { name: 'Block Starter' })).toBeInTheDocument();
     const own = screen.getByTestId('post-72');
-    expect(within(own).queryByRole('button', { name: 'Mute' })).toBeNull();
-    expect(within(own).queryByRole('button', { name: 'Block' })).toBeNull();
+    expect(within(own).queryByRole('button', { name: anyMute })).toBeNull();
+    expect(within(own).queryByRole('button', { name: anyBlock })).toBeNull();
   });
 
   it('gives a steward neither control', async () => {
     server.use(http.get(thread7, () => HttpResponse.json({ thread, posts: [theirs] })));
     renderThread('moderator');
     const other = await screen.findByTestId('post-71');
-    expect(within(other).queryByRole('button', { name: 'Mute' })).toBeNull();
-    expect(within(other).queryByRole('button', { name: 'Block' })).toBeNull();
+    expect(within(other).queryByRole('button', { name: anyMute })).toBeNull();
+    expect(within(other).queryByRole('button', { name: anyBlock })).toBeNull();
+  });
+
+  it("offers neither control on a steward's post, since a steward can't be muted or blocked", async () => {
+    const stewardPost = {
+      ...theirs,
+      id: 73,
+      author: { id: 'p-steward', username: 'Hollis', isSteward: true },
+      content: 'Please keep it kind',
+    };
+    server.use(
+      http.get(thread7, () => HttpResponse.json({ thread, posts: [theirs, stewardPost] }))
+    );
+    renderThread();
+    expect(
+      await within(await screen.findByTestId('post-71')).findByRole('button', {
+        name: 'Block Starter',
+      })
+    ).toBeInTheDocument();
+    const steward = screen.getByTestId('post-73');
+    expect(within(steward).queryByRole('button', { name: anyMute })).toBeNull();
+    expect(within(steward).queryByRole('button', { name: anyBlock })).toBeNull();
+  });
+
+  it('says so with Try Again when the list of muted and blocked players cannot load', async () => {
+    let calls = 0;
+    server.use(
+      http.get(thread7, () => HttpResponse.json({ thread, posts: [theirs] })),
+      http.get(blocksUrl, () => {
+        calls += 1;
+        return calls === 1
+          ? HttpResponse.json({ success: false, message: 'raw server words' }, { status: 500 })
+          : HttpResponse.json({ players: [] });
+      })
+    );
+    const user = userEvent.setup();
+    renderThread();
+    const post = await screen.findByTestId('post-71');
+    expect(
+      await within(post).findByText('Mute and Block are unavailable right now.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText('raw server words')).toBeNull();
+    await user.click(within(post).getByRole('button', { name: 'Try Again' }));
+    expect(await within(post).findByRole('button', { name: 'Block Starter' })).toBeInTheDocument();
+    expect(within(post).queryByText('Mute and Block are unavailable right now.')).toBeNull();
   });
 
   it('mutes the writer in one click, says so, and offers Unmute', async () => {
@@ -111,14 +166,14 @@ describe('MessageThreadPage: muting and blocking a writer', () => {
     const user = userEvent.setup();
     renderThread();
     const post = await screen.findByTestId('post-71');
-    await user.click(await within(post).findByRole('button', { name: 'Mute' }));
+    await user.click(await within(post).findByRole('button', { name: 'Mute Starter' }));
 
     expect(
       await within(post).findByText('You muted Starter. Their posts are hidden from you.')
     ).toBeInTheDocument();
     expect(sent).toEqual({ kind: 'mute' });
-    expect(within(post).getByRole('button', { name: 'Unmute' })).toBeInTheDocument();
-    expect(within(post).getByRole('button', { name: 'Block' })).toBeInTheDocument();
+    expect(within(post).getByRole('button', { name: 'Unmute Starter' })).toBeInTheDocument();
+    expect(within(post).getByRole('button', { name: 'Block Starter' })).toBeInTheDocument();
   });
 
   it('blocks the writer and offers Unblock, which clears it', async () => {
@@ -147,15 +202,15 @@ describe('MessageThreadPage: muting and blocking a writer', () => {
     const user = userEvent.setup();
     renderThread();
     const post = await screen.findByTestId('post-71');
-    await user.click(await within(post).findByRole('button', { name: 'Block' }));
+    await user.click(await within(post).findByRole('button', { name: 'Block Starter' }));
     expect(
       await within(post).findByText(
         'You blocked Starter. Their posts are hidden and their messages will not reach you.'
       )
     ).toBeInTheDocument();
 
-    await user.click(within(post).getByRole('button', { name: 'Unblock' }));
-    expect(await within(post).findByRole('button', { name: 'Mute' })).toBeInTheDocument();
+    await user.click(within(post).getByRole('button', { name: 'Unblock Starter' }));
+    expect(await within(post).findByRole('button', { name: 'Mute Starter' })).toBeInTheDocument();
     expect(cleared).toBe(true);
     expect(within(post).queryByText(/You blocked Starter/)).toBeNull();
   });
@@ -173,7 +228,7 @@ describe('MessageThreadPage: muting and blocking a writer', () => {
     const user = userEvent.setup();
     renderThread();
     const post = await screen.findByTestId('post-71');
-    await user.click(await within(post).findByRole('button', { name: 'Block' }));
+    await user.click(await within(post).findByRole('button', { name: 'Block Starter' }));
     expect(
       await within(post).findByText('Stewards cannot be blocked or muted.')
     ).toBeInTheDocument();
@@ -185,8 +240,13 @@ describe('MessageThreadPage: muting and blocking a writer', () => {
       http.get(thread7, () => HttpResponse.json({ thread, posts: [mine], hiddenPostCount: 2 }))
     );
     renderThread();
-    expect(await screen.findByTestId('hidden-post-note')).toHaveTextContent(
+    const note = await screen.findByTestId('hidden-post-note');
+    expect(note).toHaveTextContent(
       '2 posts are hidden because you muted or blocked their writers.'
+    );
+    expect(within(note).getByRole('link', { name: 'Settings' })).toHaveAttribute(
+      'href',
+      '/settings?section=blocked'
     );
   });
 

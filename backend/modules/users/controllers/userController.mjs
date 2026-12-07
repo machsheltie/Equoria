@@ -49,6 +49,7 @@ import { validateSettingsPayload } from '../services/settingsValidation.mjs';
 // Extracted from getUserCompetitionStats so /progress and /competition-stats
 // compute identical numbers from one code path (no copy-paste drift).
 import { computeUserCompetitionStats, countUserBredFoals } from '../services/userStatsService.mjs';
+import { hiddenAuthorIdsFor } from '../../community/index.mjs';
 
 // Safe field selection for user search results — id and username (social handle) only.
 // firstName/lastName are real-name PII; they must NOT be returned from a search endpoint
@@ -200,8 +201,13 @@ export const getCommunityActivity = async (req, res, next) => {
   try {
     // 1. Get latest forum threads
     // Equoria-puj1e.3 (q376): a held thread is nobody else's news until it is accepted.
+    // Equoria-10fyr: nor is a thread by a player this viewer blocked or muted (staff see all).
+    const hiddenIds = await hiddenAuthorIdsFor(prisma, req.user);
     const threads = await prisma.forumThread.findMany({
-      where: { status: 'published' },
+      where: {
+        status: 'published',
+        ...(hiddenIds.length > 0 ? { authorId: { notIn: hiddenIds } } : {}),
+      },
       orderBy: { createdAt: 'desc' },
       take: 5,
       include: { author: { select: { username: true } } },

@@ -6,7 +6,10 @@
  * Mute hides their forum threads and posts from you. Block does that too and stops
  * their new messages reaching you. They are never told. One click each, no
  * confirmation (both are undone the same way); the line beside the buttons is the
- * visible change. A refusal shows in words beside the buttons.
+ * visible change. A refusal shows in words beside the buttons. Each button's
+ * accessible name carries the player's name ("Block Moonrider"), so a list of
+ * buttons on a long thread still says whose. If the list of muted and blocked
+ * players can't load, the controls say so and offer Try Again instead of vanishing.
  */
 
 import { Button } from '@/components/ui/button';
@@ -28,6 +31,9 @@ export const playerSafetyStatus: Record<PlayerBlockKind, (_username: string) => 
     `You blocked ${username}. Their posts are hidden and their messages will not reach you.`,
 };
 
+/** When the list of muted and blocked players could not load. */
+export const playerSafetyUnavailable = 'Mute and Block are unavailable right now.';
+
 function safetyErrorMessage(error: unknown): string {
   const apiError = (error ?? {}) as Partial<ApiError>;
   if (apiError.code === 'playerBlockStaff') return 'Stewards cannot be blocked or muted.';
@@ -46,7 +52,25 @@ export function PlayerSafetyControls({ userId, username }: PlayerSafetyControlsP
   const clearBlock = useClearPlayerBlock();
 
   // Until the list is known the controls wait rather than guess the current state.
-  if (!blocks.isSuccess) return null;
+  if (blocks.data === undefined) {
+    if (!blocks.isError) return null;
+    return (
+      <div className="player-safety" data-testid={`player-safety-${userId}`}>
+        <div className="player-safety-actions">
+          <InlineError message={playerSafetyUnavailable} />
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={blocks.isFetching}
+            onClick={() => void blocks.refetch()}
+          >
+            Try Again
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   const kind = blocks.data.players.find((player) => player.userId === userId)?.kind ?? null;
   const pending = setBlock.isPending || clearBlock.isPending;
@@ -75,13 +99,21 @@ export function PlayerSafetyControls({ userId, username }: PlayerSafetyControlsP
             variant="ghost"
             size="sm"
             disabled={pending}
+            aria-label={`Mute ${username}`}
             onClick={() => choose('mute')}
           >
             Mute
           </Button>
         )}
         {kind === 'mute' && (
-          <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={undo}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={pending}
+            aria-label={`Unmute ${username}`}
+            onClick={undo}
+          >
             Unmute
           </Button>
         )}
@@ -91,13 +123,21 @@ export function PlayerSafetyControls({ userId, username }: PlayerSafetyControlsP
             variant="ghost"
             size="sm"
             disabled={pending}
+            aria-label={`Block ${username}`}
             onClick={() => choose('block')}
           >
             Block
           </Button>
         )}
         {kind === 'block' && (
-          <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={undo}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={pending}
+            aria-label={`Unblock ${username}`}
+            onClick={undo}
+          >
             Unblock
           </Button>
         )}

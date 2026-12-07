@@ -64,6 +64,7 @@ export const BlockedPlayersSection: React.FC = () => {
                 className="min-h-[44px]"
                 disabled={clear.isPending}
                 pending={clear.isPending && clear.variables === player.userId}
+                aria-label={`${undoWords[player.kind]} ${player.username}`}
                 onClick={() => clear.mutate(player.userId)}
               >
                 {undoWords[player.kind]}

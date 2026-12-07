@@ -29,6 +29,8 @@ export type ForumStatus = 'published' | 'held';
 export interface ForumAuthor {
   id: string;
   username: string;
+  /** Equoria-10fyr: on a thread's posts, the writer is a steward (never muted or blocked). */
+  isSteward?: boolean;
 }
 
 export interface ForumThread {

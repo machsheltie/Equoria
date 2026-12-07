@@ -4,6 +4,9 @@
  *
  * The real section, hooks and api-client; MSW stubs the HTTP boundary. Loading,
  * error (with a working Try Again), empty and the list are four distinct states.
+ *
+ * Fix round 1 (orchestrator ruling on review 1, M-2): each undo button's accessible
+ * name now carries the player's name ("Unmute Willow"; was "Unmute").
  */
 
 import React from 'react';
@@ -55,11 +58,11 @@ describe('BlockedPlayersSection', () => {
     const willow = await screen.findByTestId('blocked-player-p-1');
     expect(willow).toHaveTextContent('Willow');
     expect(willow).toHaveTextContent('Muted');
-    expect(within(willow).getByRole('button', { name: 'Unmute' })).toBeInTheDocument();
+    expect(within(willow).getByRole('button', { name: 'Unmute Willow' })).toBeInTheDocument();
     const bramble = screen.getByTestId('blocked-player-p-2');
     expect(bramble).toHaveTextContent('Blocked');
 
-    await user.click(within(bramble).getByRole('button', { name: 'Unblock' }));
+    await user.click(within(bramble).getByRole('button', { name: 'Unblock Bramble' }));
     expect(clearedId).toBe('p-2');
     expect(await screen.findByTestId('blocked-player-p-1')).toBeInTheDocument();
     await screen.findByText('Willow');

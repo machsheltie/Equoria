@@ -11,7 +11,10 @@
 
 import { apiClient } from '../http/apiClient.js';
 
-/** Stored values; players see the words in components/community/playerSafetyWords.ts. */
+/**
+ * Stored values; players see the words in components/community/PlayerSafetyControls.tsx
+ * and pages/settings/BlockedPlayersSection.tsx.
+ */
 export type PlayerBlockKind = 'block' | 'mute';
 
 export interface BlockedPlayer {
