@@ -103,11 +103,17 @@ import {
   registerQuarantinedShowTools,
 } from '../modules/staff/index.mjs';
 // Equoria-puj1e.3: a steward's horse rename obeys the players' horse-name rule.
-import { horseNameRejectionReason } from '../modules/horses/index.mjs';
+// Equoria-40uae.4: the horses module's familiarity accrual reads the grooms module's
+// foal care schedule through a port (grooms imports horses, so not the other way).
+import { horseNameRejectionReason, registerFoalCareSchedule } from '../modules/horses/index.mjs';
 // Equoria-z4v77.5: a steward's horse lookup shows traits through the traits module's public view.
 import { publicTraitModifiers } from '../modules/traits/index.mjs';
 // Equoria-opdt7 (owner ruling q262): the owner's manual groom payday, by the same kind of port.
-import { processWeeklySalaries, replayGroomPayrollTx } from '../modules/grooms/index.mjs';
+import {
+  foalCareToday,
+  processWeeklySalaries,
+  replayGroomPayrollTx,
+} from '../modules/grooms/index.mjs';
 // Equoria-brh8c: the owner's payroll re-run for one groom or rider, by the same kind of port.
 import { replayRiderPayrollTx } from '../modules/riders/index.mjs';
 import {
@@ -156,6 +162,7 @@ export function buildRouters() {
   registerPayrollReplays({ groom: replayGroomPayrollTx, rider: replayRiderPayrollTx });
   registerHorseNameRule(horseNameRejectionReason);
   registerHorseTraitView(publicTraitModifiers);
+  registerFoalCareSchedule(foalCareToday);
 
   // Public router - No authentication required
   const publicRouter = express.Router();

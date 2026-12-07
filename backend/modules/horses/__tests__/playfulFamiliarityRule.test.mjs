@@ -106,9 +106,17 @@ describe('Playful gives nothing outside its rule', () => {
     expect(playfulGroomPoints({ kind: 'groom', activeTraits: traits('playful') })).toBe(0);
   });
 
-  it('nothing without an active Playful', () => {
-    const result = gain({ activeTraits: traits('affectionate'), foalEnrichment: true });
-    expect(keys(result)).not.toContain('playful');
+  it('nothing without an active Playful: the enrichment day is exactly its other lines', () => {
+    const affectionate = gain({ activeTraits: traits('affectionate'), foalEnrichment: true });
+    expect(affectionate.gain).toBe(4);
+    expect(affectionate.breakdown).toEqual([
+      { key: 'timeTogether', label: 'Time together', points: 2 },
+      { key: 'affectionate', label: 'Affectionate', points: 2 },
+    ]);
+
+    const plain = gain({ activeTraits: traits(), foalEnrichment: true });
+    expect(plain.gain).toBe(2);
+    expect(plain.breakdown).toEqual([{ key: 'timeTogether', label: 'Time together', points: 2 }]);
   });
 
   it('nothing for a hidden or dormant Playful', () => {

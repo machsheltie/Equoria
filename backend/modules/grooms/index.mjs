@@ -25,3 +25,6 @@ export {
   deriveTaskCountsFromActivities,
   reconcileTaskLogFromActivities,
 } from './services/foalActivityStore.mjs';
+// Equoria-40uae.4: the foal care schedule, handed to the horses module's familiarity
+// accrual through its port by backend/app/routers.mjs (horses cannot import grooms).
+export { foalCareToday } from './services/foalCareSchedule.mjs';

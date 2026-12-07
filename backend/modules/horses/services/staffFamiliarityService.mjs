@@ -21,7 +21,9 @@
  *         ruling 2026-10-20), so a groom pair grows on the days the player grooms,
  *         never by a job. For a foal the press is the day's enrichment (the groom
  *         does one of the activities the foal care schedule offers), and the press
- *         says so with foalEnrichment, which Playful reads (Equoria-rqyh2).
+ *         says so with foalEnrichment, which Playful reads (Equoria-rqyh2). The
+ *         accrual checks that claim against the day's stored interaction and the
+ *         schedule itself (Equoria-40uae.4).
  *       riders and trainers: accrueAssignedStaffFamiliarity, the nightly job
  *         (services/jobs/dailyStaffFamiliarityJob.mjs). It does not touch training.
  *   - getHorseStaffFamiliarity: the owner's read for the horse page.
@@ -35,6 +37,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { gameDayIndex } from '../../../utils/gameTime.mjs';
 import { isFoalByBirthDate } from './foalAgeUtils.mjs';
+import { foalEnrichmentDoneTx } from './foalCarePort.mjs';
 import {
   activeTraitSet,
   dailyFamiliarityGain,
@@ -213,6 +216,16 @@ function boundedDay(score, { gain, breakdown }) {
   };
 }
 
+/** Whether a foal enrichment would change this pair's day at all (today only Playful does). */
+function enrichmentChangesDay(ruleInput) {
+  const withEnrichment = dailyFamiliarityGain({ ...ruleInput, foalEnrichment: true });
+  const without = dailyFamiliarityGain({ ...ruleInput, foalEnrichment: false });
+  return (
+    withEnrichment.gain !== without.gain ||
+    JSON.stringify(withEnrichment.breakdown) !== JSON.stringify(without.breakdown)
+  );
+}
+
 /**
  * One day's familiarity for one pair, at most once per Eastern game day and only
  * while the person is actively assigned to the horse. Idempotent: a second call on
@@ -223,11 +236,14 @@ function boundedDay(score, { gain, breakdown }) {
  * A pair with no row yet (a groom before the first grooming together, or an
  * assignment that predates familiarity) is opened here, dated from the assignment.
  *
- * foalEnrichment (groom only): the caller's word that this day the assigned groom did
+ * foalEnrichment (groom only): the caller's claim that this day the assigned groom did
  * one of the foal care schedule's activities with the horse, in the same transaction
- * (the "groom horse" press for a foal). It counts only while the horse is under 3 on
- * the game clock at `now`; Playful reads it (Equoria-rqyh2). The day is still accrued
- * once, so the bonus can come at most once a day per pair.
+ * (the "groom horse" press for a foal). The claim is never taken on trust: it counts
+ * only while the horse is under 3 on the game clock at `now` and, whenever it would
+ * change the day (Playful, Equoria-rqyh2), only if this groom's interaction that game
+ * day is an activity the foal care schedule offers the horse that day
+ * (foalEnrichmentDoneTx, Equoria-40uae.4). The day is still accrued once, so the bonus
+ * can come at most once a day per pair.
  *
  * @param {object} tx - a Prisma transaction client
  * @param {{kind:'groom'|'rider'|'trainer', horseId:number, staffId:number, now?:Date,
@@ -268,18 +284,32 @@ export async function accrueStaffFamiliarityTx(
     readHorse(tx, horseId),
     tx[table.staffModel].findUnique({ where: { id: staffId }, select: { personality: true } }),
   ]);
+  const ruleInput = {
+    kind,
+    staffPersonality: staff?.personality ?? null,
+    horseTemperament: horse?.temperament ?? null,
+    activeTraits: activeTraitSet(horse?.epigeneticModifiers),
+    dayNumber: row.days + 1,
+  };
+  const enrichmentClaimed =
+    kind === 'groom' &&
+    foalEnrichment === true &&
+    isFoalByBirthDate(horse?.dateOfBirth ?? null, now);
   const { gain, breakdown } = boundedDay(
     row.score,
     dailyFamiliarityGain({
-      kind,
-      staffPersonality: staff?.personality ?? null,
-      horseTemperament: horse?.temperament ?? null,
-      activeTraits: activeTraitSet(horse?.epigeneticModifiers),
-      dayNumber: row.days + 1,
+      ...ruleInput,
+      // True only once verified. Where an enrichment would not change the day, false
+      // gives the same day, so the check (and the schedule port) is not needed there.
       foalEnrichment:
-        kind === 'groom' &&
-        foalEnrichment === true &&
-        isFoalByBirthDate(horse?.dateOfBirth ?? null, now),
+        enrichmentClaimed &&
+        enrichmentChangesDay(ruleInput) &&
+        (await foalEnrichmentDoneTx(tx, {
+          horseId,
+          groomId: staffId,
+          dateOfBirth: horse.dateOfBirth,
+          now,
+        })),
     }),
   );
   const score = row.score + gain;

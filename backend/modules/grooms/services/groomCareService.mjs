@@ -334,7 +334,8 @@ export async function groomHorse({ horseId, activity, now = new Date() }) {
       // or resets a pair: each groom keeps their own.
       // For a foal this press is the day's enrichment: chooseInteractionType above
       // accepted only an activity the foal care schedule offers today, so the groom
-      // has done one (Playful reads it, Equoria-rqyh2).
+      // has done one (Playful reads it, Equoria-rqyh2). The accrual does not take this
+      // flag on trust: it finds the interaction written above (Equoria-40uae.4).
       await accrueStaffFamiliarityTx(tx, {
         kind: 'groom',
         horseId,

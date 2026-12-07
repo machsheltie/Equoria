@@ -13,11 +13,13 @@
  * Temperaments: Independent is neutral with Gentle and Energetic grooms (base 2 alone);
  * Spirited suits an Energetic groom (+1).
  *
- * Game days used are in the past, so no fixture row is ever ahead of real time, except
- * the owner's-read case, which grooms at the real now.
+ * Game days used are in the past, so no fixture row is ever ahead of real time. The
+ * owner's-read case sets the clock the route reads (Date only, every timer stays real)
+ * to a fixed past instant, so the press and the read share one game day even if the run
+ * crosses Eastern midnight (Equoria-40uae.4).
  */
 
-import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { describe, it, expect, jest, beforeAll, afterAll, afterEach } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 
@@ -26,6 +28,7 @@ import prisma from '../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../tests/helpers/authHelper.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
 import { createTestHorse, cleanupTestHorses } from './helpers/createTestHorse.mjs';
+import { createBarrierClient, horseRowLock, raceBehindLock } from './helpers/rowLockBarrier.mjs';
 import { gameCalendarDate, gameDayIndex, startOfGameDayIndex } from '../utils/gameTime.mjs';
 import { createAssignment } from '../modules/grooms/services/groomAssignmentService.mjs';
 import { groomHorse } from '../modules/grooms/services/groomCareService.mjs';
@@ -44,10 +47,28 @@ const nearMidnight = (n, minutes) => new Date(startOfGameDayIndex(todayIndex - 6
 /** A birth date that makes the horse `daysOld` Eastern days old at `instant`. */
 const bornDaysBefore = (instant, daysOld) => gameCalendarDate(instant, -daysOld);
 
+/** Every timer and tick stays real; only Date (the clock the route reads) is set. */
+const realExceptDate = [
+  'hrtime',
+  'nextTick',
+  'performance',
+  'queueMicrotask',
+  'requestAnimationFrame',
+  'cancelAnimationFrame',
+  'requestIdleCallback',
+  'cancelIdleCallback',
+  'setImmediate',
+  'clearImmediate',
+  'setInterval',
+  'clearInterval',
+  'setTimeout',
+  'clearTimeout',
+];
+
 const cleanup = createCleanupTracker();
+const barrierClient = createBarrierClient();
 const horseIds = [];
 let user;
-let token;
 
 const traits = ({ positive = [], negative = [], hidden = [], dormant = [] } = {}) => ({
   positive,
@@ -108,11 +129,35 @@ const keysOf = row => row.lastDailyBreakdown.map(line => line.key);
 const bondOf = async horseId =>
   (await prisma.horse.findUnique({ where: { id: horseId }, select: { bondScore: true } })).bondScore;
 
+/** The day's foal activity row as the press stores it, written directly (no press). */
+const activityRow = (horse, groom, activity, timestamp) =>
+  prisma.groomInteraction.create({
+    data: {
+      foalId: horse.id,
+      groomId: groom.id,
+      interactionType: activity,
+      taskType: activity,
+      duration: 0,
+      timestamp,
+    },
+  });
+
+/** A groom pair's day claimed as an enrichment day by a direct caller, not by the press. */
+const claimEnrichment = (horse, groom, now) =>
+  prisma.$transaction(tx =>
+    accrueStaffFamiliarityTx(tx, { kind: 'groom', horseId: horse.id, staffId: groom.id, now, foalEnrichment: true }),
+  );
+
+// The token is minted at call time, so it is dated by the same clock the route reads.
 const readFamiliarity = horseId =>
   request(app)
     .get(`/api/v1/horses/${horseId}/staff-familiarity`)
-    .set('Authorization', `Bearer ${token}`)
+    .set('Authorization', `Bearer ${generateTestToken({ id: user.id, email: user.email, role: 'user' })}`)
     .set('Origin', ORIGIN);
+
+afterEach(() => {
+  jest.useRealTimers();
+});
 
 beforeAll(async () => {
   const suffix = randomBytes(5).toString('hex');
@@ -127,8 +172,8 @@ beforeAll(async () => {
       money: 100000,
     },
   });
-  token = generateTestToken({ id: user.id, email: user.email, role: 'user' });
   const ids = () => [...horseIds];
+  cleanup.add(() => barrierClient.$disconnect(), 'barrierClient');
   cleanup.add(() => prisma.groomInteraction.deleteMany({ where: { foalId: { in: ids() } } }), 'groomInteractions');
   cleanup.add(() => prisma.foalActivity.deleteMany({ where: { foalId: { in: ids() } } }), 'foalActivities');
   cleanup.add(() => prisma.foalDevelopment.deleteMany({ where: { foalId: { in: ids() } } }), 'foalDevelopment');
@@ -346,8 +391,21 @@ describe('Playful foal enrichment with its assigned groom (Equoria-rqyh2)', () =
     expect(before.synergyScore).toBe(3);
 
     const rollback = new Error('rolled back on purpose');
+    // Equoria-40uae.4: the accrual now checks the day's enrichment itself, so the day's
+    // offered activity is written in the same transaction first, as the press does.
+    const offered = foalCareToday(horse.dateOfBirth, day(22)).activities[0].id;
     await expect(
       prisma.$transaction(async tx => {
+        await tx.groomInteraction.create({
+          data: {
+            foalId: horse.id,
+            groomId: groom.id,
+            interactionType: offered,
+            taskType: offered,
+            duration: 0,
+            timestamp: day(22),
+          },
+        });
         const result = await accrueStaffFamiliarityTx(tx, {
           kind: 'groom',
           horseId: horse.id,
@@ -366,13 +424,18 @@ describe('Playful foal enrichment with its assigned groom (Equoria-rqyh2)', () =
       sessionsTogether: 1,
       lastAccruedGameDay: before.lastAccruedGameDay,
     });
+    expect(await prisma.groomInteraction.count({ where: { foalId: horse.id, timestamp: day(22) } })).toBe(0);
     // The next day can still be had once.
     await groomFoal(horse, day(22));
     expect((await groomPair(horse.id, groom.id)).synergyScore).toBe(6);
   });
 
   it("the owner's read shows the day's Playful line by its authored name, and never a hidden one", async () => {
-    const now = new Date();
+    // Equoria-40uae.4: one fixed instant for the press and the clock the route reads
+    // (noon Eastern, yesterday), so both always fall on the same game day.
+    const now = new Date(startOfGameDayIndex(todayIndex - 1).getTime() + 12 * hourMs);
+    jest.useFakeTimers({ now, doNotFake: realExceptDate });
+    expect(gameDayIndex(new Date())).toBe(gameDayIndex(now));
     const birth = bornDaysBefore(now, 2);
     const groomed = await groomedHorse('readGroomed', 'gentle', { birth, modifiers: playful() });
     const waiting = await groomedHorse('readWaiting', 'gentle', { birth, modifiers: playful() });
@@ -386,8 +449,8 @@ describe('Playful foal enrichment with its assigned groom (Equoria-rqyh2)', () =
     expect(doneRow.today).toMatchObject({ accrued: true, gain: 3 });
     expect(doneRow.today.breakdown).toContainEqual({ key: 'playful', label: 'Playful', points: 1 });
 
-    // Groomed yesterday, not yet today: the preview promises what today's press will bring.
-    await groomFoal(waiting.horse, new Date(startOfGameDayIndex(todayIndex - 1).getTime() + 12 * hourMs));
+    // Groomed the day before, not yet today: the preview promises what today's press will bring.
+    await groomFoal(waiting.horse, new Date(startOfGameDayIndex(todayIndex - 2).getTime() + 12 * hourMs));
     const preview = await readFamiliarity(waiting.horse.id);
     expect(preview.status).toBe(200);
     const [previewRow] = preview.body.data.relationships.filter(r => r.staffType === 'groom');
@@ -399,5 +462,85 @@ describe('Playful foal enrichment with its assigned groom (Equoria-rqyh2)', () =
     const inert = await readFamiliarity(hidden.horse.id);
     expect(inert.status).toBe(200);
     expect(JSON.stringify(inert.body)).not.toMatch(/playful/i);
+  });
+
+  it('two presses in flight for a Playful foal groom it once and give one Playful day', async () => {
+    const { horse, groom } = await groomedHorse('race', 'gentle', {
+      birth: bornDaysBefore(day(26), 4),
+      modifiers: playful(),
+    });
+    const press = () =>
+      groomFoal(horse, day(26)).then(
+        () => 'groomed',
+        error => error.code ?? String(error),
+      );
+    // Both presses are provably queued on the horse row lock before either runs.
+    const outcomes = await raceBehindLock(barrierClient, horseRowLock(horse.id), [press, press]);
+
+    expect(outcomes.sort()).toEqual(['alreadyGroomedToday', 'groomed']);
+    const pair = await groomPair(horse.id, groom.id);
+    expect(pair).toMatchObject({ synergyScore: 3, sessionsTogether: 1, lastDailyGain: 3 });
+    expect(pair.lastDailyBreakdown).toEqual([
+      { key: 'timeTogether', label: 'Time together', points: 2 },
+      { key: 'playful', label: 'Playful', points: 1 },
+    ]);
+    expect(await prisma.groomInteraction.count({ where: { foalId: horse.id } })).toBe(1);
+    expect(await prisma.foalActivity.count({ where: { foalId: horse.id } })).toBe(1);
+  }, 120_000);
+});
+
+describe('the familiarity service checks the enrichment itself (Equoria-40uae.4)', () => {
+  // Day 6 of life (age 5 days): the day's band offers confidenceWalk and others, not gentleTouch.
+  const claimDay = day(28);
+  const birth = bornDaysBefore(claimDay, 5);
+  const offeredToday = () => foalCareToday(birth, claimDay).activities.map(a => a.id);
+  const timeTogetherOnly = [{ key: 'timeTogether', label: 'Time together', points: 2 }];
+
+  it('a caller claiming an enrichment day with no activity done that day gives no Playful', async () => {
+    const { horse, groom } = await groomedHorse('claimNoActivity', 'gentle', { birth, modifiers: playful() });
+    const claimed = await claimEnrichment(horse, groom, claimDay);
+    expect(claimed).toEqual({ accrued: true, gain: 2, score: 2, activeAssignmentDays: 1, breakdown: timeTogetherOnly });
+  });
+
+  it('an activity the foal care schedule does not offer that day is no enrichment', async () => {
+    expect(offeredToday()).not.toContain('gentleTouch');
+    const { horse, groom } = await groomedHorse('claimNotOffered', 'gentle', { birth, modifiers: playful() });
+    await activityRow(horse, groom, 'gentleTouch', claimDay);
+    const claimed = await claimEnrichment(horse, groom, claimDay);
+    expect(claimed).toMatchObject({ accrued: true, gain: 2, breakdown: timeTogetherOnly });
+  });
+
+  it("another groom's activity, or this groom's on another day, is not this pair's enrichment today", async () => {
+    const offered = offeredToday()[0];
+    const byOther = await groomedHorse('claimOtherGroom', 'gentle', { birth, modifiers: playful() });
+    const otherGroom = await makeGroom('claimOtherGroomActor', 'gentle');
+    await activityRow(byOther.horse, otherGroom, offered, claimDay);
+    expect(await claimEnrichment(byOther.horse, byOther.groom, claimDay)).toMatchObject({
+      accrued: true,
+      gain: 2,
+      breakdown: timeTogetherOnly,
+    });
+
+    const yesterday = await groomedHorse('claimYesterday', 'gentle', { birth, modifiers: playful() });
+    const dayBefore = new Date(claimDay.getTime() - 24 * hourMs);
+    await activityRow(yesterday.horse, yesterday.groom, foalCareToday(birth, dayBefore).activities[0].id, dayBefore);
+    expect(await claimEnrichment(yesterday.horse, yesterday.groom, claimDay)).toMatchObject({
+      accrued: true,
+      gain: 2,
+      breakdown: timeTogetherOnly,
+    });
+  });
+
+  it("this groom's offered activity that day is the enrichment: Playful +1", async () => {
+    const { horse, groom } = await groomedHorse('claimDone', 'gentle', { birth, modifiers: playful() });
+    await activityRow(horse, groom, offeredToday()[0], claimDay);
+    const claimed = await claimEnrichment(horse, groom, claimDay);
+    expect(claimed).toEqual({
+      accrued: true,
+      gain: 3,
+      score: 3,
+      activeAssignmentDays: 1,
+      breakdown: [...timeTogetherOnly, { key: 'playful', label: 'Playful', points: 1 }],
+    });
   });
 });
