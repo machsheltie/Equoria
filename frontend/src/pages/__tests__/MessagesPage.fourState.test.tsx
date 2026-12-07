@@ -70,7 +70,7 @@ describe('MessagesPage — inbox four-state (Equoria-l22ki)', () => {
   const renderPage = () =>
     render(
       <QueryClientProvider client={queryClient}>
-        <MockAuthProvider userOverrides={{ id: 7, username: 'MsgTester' }}>
+        <MockAuthProvider userOverrides={{ id: '7', username: 'MsgTester' }}>
           <MemoryRouter initialEntries={['/messages']}>
             <MessagesPage />
           </MemoryRouter>
@@ -179,7 +179,7 @@ describe('MessagesPage — notifications four-state (Equoria-l22ki)', () => {
   const renderPage = () =>
     render(
       <QueryClientProvider client={queryClient}>
-        <MockAuthProvider userOverrides={{ id: 7, username: 'MsgTester' }}>
+        <MockAuthProvider userOverrides={{ id: '7', username: 'MsgTester' }}>
           <MemoryRouter initialEntries={['/messages']}>
             <MessagesPage />
           </MemoryRouter>

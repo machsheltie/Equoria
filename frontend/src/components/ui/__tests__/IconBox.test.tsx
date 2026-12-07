@@ -14,22 +14,24 @@ import { render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import '@testing-library/jest-dom';
 import { Star } from 'lucide-react';
-import { IconBox } from '../IconBox';
+import { IconBox, type IconBoxProps } from '../IconBox';
 
-const variantClasses: Record<string, string[]> = {
-  neutral: ['bg-[var(--glass-surface-subtle-bg)]', 'text-[var(--text-secondary)]'],
-  accent: ['bg-[var(--btn-gold-bg)]', 'text-[var(--gold-light)]'],
-  success: ['bg-[var(--badge-success-bg)]', 'text-[var(--status-success)]'],
-  warning: ['bg-[var(--badge-warning-bg)]', 'text-[var(--status-warning)]'],
-  danger: ['bg-[var(--badge-danger-bg)]', 'text-[var(--status-danger)]'],
-  info: ['bg-[var(--badge-info-bg)]', 'text-[var(--status-info)]'],
-};
+type IconBoxVariant = NonNullable<IconBoxProps['variant']>;
+
+const variantEntries: Array<[IconBoxVariant, string[]]> = [
+  ['neutral', ['bg-[var(--glass-surface-subtle-bg)]', 'text-[var(--text-secondary)]']],
+  ['accent', ['bg-[var(--btn-gold-bg)]', 'text-[var(--gold-light)]']],
+  ['success', ['bg-[var(--badge-success-bg)]', 'text-[var(--status-success)]']],
+  ['warning', ['bg-[var(--badge-warning-bg)]', 'text-[var(--status-warning)]']],
+  ['danger', ['bg-[var(--badge-danger-bg)]', 'text-[var(--status-danger)]']],
+  ['info', ['bg-[var(--badge-info-bg)]', 'text-[var(--status-info)]']],
+];
 
 describe('IconBox — variants', () => {
-  for (const [variant, classes] of Object.entries(variantClasses)) {
+  for (const [variant, classes] of variantEntries) {
     it(`${variant} variant applies its token classes`, () => {
       render(
-        <IconBox variant={variant as keyof typeof variantClasses}>
+        <IconBox variant={variant}>
           <Star />
         </IconBox>
       );

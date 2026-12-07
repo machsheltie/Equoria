@@ -67,7 +67,7 @@ function renderPanel(
   if (knownBlockList) qc.setQueryData(['player-blocks'], { players: [] });
   return render(
     <QueryClientProvider client={qc}>
-      <MockAuthProvider userOverrides={{ id: 1, role }}>
+      <MockAuthProvider userOverrides={{ id: '1', role }}>
         <MemoryRouter>
           <MessageDetailPanel messageId={40} onClose={() => undefined} />
         </MemoryRouter>

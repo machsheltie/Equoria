@@ -16,7 +16,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { useHorseCoatGenetics } from '../useHorseCoatGenetics';
 import { server } from '../../test/msw/server';
 
@@ -24,7 +24,7 @@ const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 describe('Horse Coat-Color Genetics Hooks (31E-4 / Equoria-1wed)', () => {
   let queryClient: QueryClient;
-  let wrapper: ({ children }: { children: ReactNode }) => JSX.Element;
+  let wrapper: ({ children }: { children: ReactNode }) => ReactElement;
 
   beforeEach(() => {
     queryClient = new QueryClient({

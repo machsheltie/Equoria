@@ -28,7 +28,7 @@ const createHorse = (overrides: Partial<Horse> = {}): Horse => ({
   name: 'Test Horse',
   age: 5,
   breedId: 1,
-  sex: 'Male',
+  sex: 'Stallion',
   healthStatus: 'Healthy',
   dateOfBirth: '2020-01-01',
   ...overrides,

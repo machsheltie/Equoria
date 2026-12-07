@@ -117,7 +117,7 @@ describe('HorseDetailPage Component', () => {
       // Fetch returns the in-foal mare for both /horses/7 (the mare) and
       // /horses/99 (the sire lookup). Genetics endpoints fall through to
       // the success-empty handlers in createFetchMock.
-      global.fetch = vi.fn(((url: string) => {
+      global.fetch = vi.fn(((url: RequestInfo | URL) => {
         const urlStr = typeof url === 'string' ? url : url.toString();
         if (urlStr.includes('/epigenetic-insights')) {
           return Promise.resolve({

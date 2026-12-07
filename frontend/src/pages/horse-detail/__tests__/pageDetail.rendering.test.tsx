@@ -34,7 +34,7 @@ describe('HorseDetailPage Component', () => {
   describe('Component Rendering', () => {
     test('renders horse detail page with loading state', async () => {
       // Mock fetch to simulate loading
-      global.fetch = vi.fn(() => new Promise(() => {})); // Never resolves
+      global.fetch = vi.fn(() => new Promise<Response>(() => {})); // Never resolves
 
       const TestWrapper = createTestWrapper('1');
       window.history.pushState({}, 'Test', '/horses/1');

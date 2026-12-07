@@ -109,7 +109,7 @@ describe('CompetitionResultsPage results error (Equoria-gle1m #3)', () => {
     const user = userEvent.setup();
     render(
       <QueryClientProvider client={newClient()}>
-        <MockAuthProvider userOverrides={{ id: 123, username: 'TestUser' }}>
+        <MockAuthProvider userOverrides={{ id: '123', username: 'TestUser' }}>
           <MemoryRouter>
             <CompetitionResultsPage />
           </MemoryRouter>

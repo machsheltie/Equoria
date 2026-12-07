@@ -27,6 +27,7 @@ function detail(overrides: Partial<HorseSummary> = {}): HorseSummary {
     name: 'Moonflower',
     breed: { id: 3, name: 'Arabian' },
     age: 5,
+    ageYears: 5,
     gender: '',
     sex: 'Mare',
     dateOfBirth: '2021-01-01T00:00:00.000Z',

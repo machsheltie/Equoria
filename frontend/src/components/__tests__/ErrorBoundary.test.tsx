@@ -8,11 +8,12 @@
  * page. These cases pin the two behaviours that matter — normal children render
  * untouched, and a throwing descendant produces the fallback instead of nothing.
  */
+import type { ReactElement } from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest';
 import ErrorBoundary from '../ErrorBoundary';
 
-function Boom(): JSX.Element {
+function Boom(): ReactElement {
   throw new Error('render exploded');
 }
 

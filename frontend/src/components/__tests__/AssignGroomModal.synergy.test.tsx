@@ -113,7 +113,6 @@ function renderModal(props: { horseTemperament?: string | null; fetchImpl?: type
           onClose={() => {}}
           horseId={42}
           horseName="Nervous Nelly"
-          userId={1}
           availableGrooms={mockAvailableGrooms}
           horseTemperament={props.horseTemperament ?? null}
         />

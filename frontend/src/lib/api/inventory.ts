@@ -11,7 +11,19 @@ import { apiClient } from '../http/apiClient.js';
 export interface InventoryItem {
   id: string;
   itemId: string;
-  category: 'saddle' | 'bridle' | 'feed';
+  category:
+    | 'saddle'
+    | 'bridle'
+    | 'feed'
+    | 'halter'
+    | 'blanket'
+    | 'breastplate'
+    | 'decorative'
+    | 'girth'
+    | 'legWraps'
+    | 'reins'
+    | 'saddlePad'
+    | 'cosmetic';
   name: string;
   bonus?: string;
   /** True for tack that does not score yet (owner ruling 2026-10-23). */

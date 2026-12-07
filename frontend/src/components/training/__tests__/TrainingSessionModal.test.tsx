@@ -14,7 +14,6 @@ const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const mockHorse: TrainableHorse = {
   id: 1,
   name: 'Thunder',
-  level: 5,
   gender: 'Stallion',
   age: 5,
   canTrain: true,

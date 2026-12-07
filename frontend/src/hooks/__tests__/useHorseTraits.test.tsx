@@ -13,14 +13,19 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ReactNode } from 'react';
-import { useHorseTraits, mapHorseTraits, humanizeTraitKey } from '../useHorseTraits';
+import type { ReactElement, ReactNode } from 'react';
+import {
+  useHorseTraits,
+  mapHorseTraits,
+  humanizeTraitKey,
+  type RawHorseTraits,
+} from '../useHorseTraits';
 import { server } from '../../test/msw/server';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 /* Real backend-shaped payloads (post `{ success, data }` unwrap = data). */
-const realHorseTraits = {
+const realHorseTraits: RawHorseTraits = {
   horseId: 42,
   horseName: 'TestFixture-Trait-Horse',
   bondScore: 50,
@@ -132,7 +137,7 @@ describe('useHorseTraits — pure mappers', () => {
 
 describe('useHorseTraits hooks', () => {
   let queryClient: QueryClient;
-  let wrapper: ({ children }: { children: ReactNode }) => JSX.Element;
+  let wrapper: ({ children }: { children: ReactNode }) => ReactElement;
 
   beforeEach(() => {
     queryClient = new QueryClient({

@@ -133,7 +133,7 @@ describe('Story 7-1: Groom Hiring Interface', () => {
   // =========================================================================
   describe('AC1: Browse grooms with stats, personality, and hire cost', () => {
     it('displays groom names in the marketplace', () => {
-      render(<GroomList userId={1} marketplaceData={marketplaceData} />, {
+      render(<GroomList marketplaceData={marketplaceData} />, {
         wrapper: createWrapper(),
       });
 
@@ -143,7 +143,7 @@ describe('Story 7-1: Groom Hiring Interface', () => {
     });
 
     it('shows groom skill level (stats) for each groom', () => {
-      render(<GroomList userId={1} marketplaceData={marketplaceData} />, {
+      render(<GroomList marketplaceData={marketplaceData} />, {
         wrapper: createWrapper(),
       });
 
@@ -152,7 +152,7 @@ describe('Story 7-1: Groom Hiring Interface', () => {
     });
 
     it('shows groom experience (stats) for each groom', () => {
-      render(<GroomList userId={1} marketplaceData={marketplaceData} />, {
+      render(<GroomList marketplaceData={marketplaceData} />, {
         wrapper: createWrapper(),
       });
 
@@ -165,7 +165,7 @@ describe('Story 7-1: Groom Hiring Interface', () => {
     });
 
     it('shows hire cost for each groom', () => {
-      render(<GroomList userId={1} marketplaceData={marketplaceData} />, {
+      render(<GroomList marketplaceData={marketplaceData} />, {
         wrapper: createWrapper(),
       });
 
@@ -179,7 +179,7 @@ describe('Story 7-1: Groom Hiring Interface', () => {
     });
 
     it('renders the groom marketplace container', () => {
-      render(<GroomList userId={1} marketplaceData={marketplaceData} />, {
+      render(<GroomList marketplaceData={marketplaceData} />, {
         wrapper: createWrapper(),
       });
 
@@ -193,7 +193,7 @@ describe('Story 7-1: Groom Hiring Interface', () => {
   // =========================================================================
   describe('AC2: Filter by level and price', () => {
     it('shows the level filter control', () => {
-      render(<GroomList userId={1} marketplaceData={marketplaceData} />, {
+      render(<GroomList marketplaceData={marketplaceData} />, {
         wrapper: createWrapper(),
       });
 
@@ -202,7 +202,7 @@ describe('Story 7-1: Groom Hiring Interface', () => {
 
     it('filters grooms by star level', async () => {
       const user = userEvent.setup();
-      render(<GroomList userId={1} marketplaceData={marketplaceData} />, {
+      render(<GroomList marketplaceData={marketplaceData} />, {
         wrapper: createWrapper(),
       });
 
@@ -217,7 +217,7 @@ describe('Story 7-1: Groom Hiring Interface', () => {
 
     it('can reset the level filter to show all grooms', async () => {
       const user = userEvent.setup();
-      render(<GroomList userId={1} marketplaceData={marketplaceData} />, {
+      render(<GroomList marketplaceData={marketplaceData} />, {
         wrapper: createWrapper(),
       });
 
@@ -231,7 +231,7 @@ describe('Story 7-1: Groom Hiring Interface', () => {
     });
 
     it('shows price sort control for price range navigation', () => {
-      render(<GroomList userId={1} marketplaceData={marketplaceData} />, {
+      render(<GroomList marketplaceData={marketplaceData} />, {
         wrapper: createWrapper(),
       });
 
@@ -245,7 +245,7 @@ describe('Story 7-1: Groom Hiring Interface', () => {
 
     it('sorts grooms by price ascending when selected', async () => {
       const user = userEvent.setup();
-      render(<GroomList userId={1} marketplaceData={marketplaceData} />, {
+      render(<GroomList marketplaceData={marketplaceData} />, {
         wrapper: createWrapper(),
       });
 
@@ -262,7 +262,7 @@ describe('Story 7-1: Groom Hiring Interface', () => {
       // User with limited budget
       await signInWithBalance(250);
 
-      render(<GroomList userId={1} marketplaceData={marketplaceData} />, {
+      render(<GroomList marketplaceData={marketplaceData} />, {
         wrapper: createWrapper(),
       });
 
@@ -279,7 +279,7 @@ describe('Story 7-1: Groom Hiring Interface', () => {
   // =========================================================================
   describe('AC3: Personality traits clearly displayed', () => {
     it('shows personality type for each groom', () => {
-      render(<GroomList userId={1} marketplaceData={marketplaceData} />, {
+      render(<GroomList marketplaceData={marketplaceData} />, {
         wrapper: createWrapper(),
       });
 
@@ -290,7 +290,7 @@ describe('Story 7-1: Groom Hiring Interface', () => {
     });
 
     it('displays personality information in groom cards', () => {
-      render(<GroomList userId={1} marketplaceData={marketplaceData} />, {
+      render(<GroomList marketplaceData={marketplaceData} />, {
         wrapper: createWrapper(),
       });
 
@@ -300,7 +300,7 @@ describe('Story 7-1: Groom Hiring Interface', () => {
     });
 
     it('shows stars for each groom', () => {
-      render(<GroomList userId={1} marketplaceData={marketplaceData} />, {
+      render(<GroomList marketplaceData={marketplaceData} />, {
         wrapper: createWrapper(),
       });
 
@@ -316,7 +316,7 @@ describe('Story 7-1: Groom Hiring Interface', () => {
   describe('AC4: one-click hire with the costs on the card', () => {
     it('clicking hire opens no confirmation box', async () => {
       const user = userEvent.setup();
-      render(<GroomList userId={1} marketplaceData={marketplaceData} />, {
+      render(<GroomList marketplaceData={marketplaceData} />, {
         wrapper: createWrapper(),
       });
 
@@ -326,7 +326,7 @@ describe('Story 7-1: Groom Hiring Interface', () => {
     });
 
     it("each card states the groom's weekly fee, per groom, not per horse (q228)", () => {
-      render(<GroomList userId={1} marketplaceData={marketplaceData} />, {
+      render(<GroomList marketplaceData={marketplaceData} />, {
         wrapper: createWrapper(),
       });
 
@@ -336,7 +336,7 @@ describe('Story 7-1: Groom Hiring Interface', () => {
     });
 
     it("the hire button carries one week's fee and names the groom", () => {
-      render(<GroomList userId={1} marketplaceData={marketplaceData} />, {
+      render(<GroomList marketplaceData={marketplaceData} />, {
         wrapper: createWrapper(),
       });
 
@@ -452,7 +452,7 @@ describe('Story 7-1: Groom Hiring Interface', () => {
   // =========================================================================
   describe('Filter accessibility', () => {
     it('filter controls are accessible with labels', () => {
-      render(<GroomList userId={1} marketplaceData={marketplaceData} />, {
+      render(<GroomList marketplaceData={marketplaceData} />, {
         wrapper: createWrapper(),
       });
 

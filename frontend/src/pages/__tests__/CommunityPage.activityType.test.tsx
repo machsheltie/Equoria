@@ -75,7 +75,7 @@ describe('CommunityPage — community feed activity types (Equoria-pjvp8.4)', ()
 
     render(
       <QueryClientProvider client={queryClient}>
-        <MockAuthProvider userOverrides={{ id: 7, username: 'FeedReader' }}>
+        <MockAuthProvider userOverrides={{ id: '7', username: 'FeedReader' }}>
           <MemoryRouter initialEntries={['/community']}>
             <CommunityPage />
           </MemoryRouter>

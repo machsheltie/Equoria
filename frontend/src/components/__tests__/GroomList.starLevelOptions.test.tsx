@@ -40,7 +40,7 @@ describe('GroomList star filter', () => {
   test('offers exactly the five star levels', () => {
     render(
       <TestWrapper>
-        <GroomList userId={1} marketplaceData={marketplaceData as never} />
+        <GroomList marketplaceData={marketplaceData as never} />
       </TestWrapper>
     );
     const select = screen.getByTestId('star-level-filter') as HTMLSelectElement;
@@ -54,7 +54,7 @@ describe('GroomList star filter', () => {
     async (starLevel, index) => {
       render(
         <TestWrapper>
-          <GroomList userId={1} marketplaceData={marketplaceData as never} />
+          <GroomList marketplaceData={marketplaceData as never} />
         </TestWrapper>
       );
       fireEvent.change(screen.getByTestId('star-level-filter'), { target: { value: starLevel } });

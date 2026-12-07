@@ -59,7 +59,7 @@ export const originalFetch = global.fetch;
 
 // Helper to create fetch mock that handles both horse data AND genetics endpoints
 export const createFetchMock = (horseResponse?: any) => {
-  return vi.fn(((url: string, ...args) => {
+  return vi.fn(((url: RequestInfo | URL, ...args: unknown[]) => {
     const urlStr = typeof url === 'string' ? url : url.toString();
 
     // Handle genetics endpoints

@@ -155,7 +155,6 @@ describe('DisciplineSelector', () => {
           selectedDiscipline="Dressage"
           onDisciplineChange={mockOnChange}
           disciplines={customDisciplines}
-          recommendedDisciplines={[]}
         />
       );
 

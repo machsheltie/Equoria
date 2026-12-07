@@ -79,7 +79,7 @@ describe('CompetitionResultsPage — first-ever win (Equoria-oey96.41)', () => {
   const renderPage = () =>
     render(
       <QueryClientProvider client={queryClient}>
-        <MockAuthProvider userOverrides={{ id: 123, username: 'TestUser' }}>
+        <MockAuthProvider userOverrides={{ id: '123', username: 'TestUser' }}>
           <MemoryRouter initialEntries={['/competitions/results']}>
             <Routes>
               <Route path="/competitions/results" element={<CompetitionResultsPage />} />

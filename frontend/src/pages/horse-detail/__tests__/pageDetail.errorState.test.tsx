@@ -96,7 +96,7 @@ describe('HorseDetailPage Component', () => {
       // path so genetics-endpoint pre-fetches don't consume retry attempts.
       let horseFetchCount = 0;
 
-      global.fetch = vi.fn(((url: string) => {
+      global.fetch = vi.fn(((url: RequestInfo | URL) => {
         const urlStr = typeof url === 'string' ? url : url.toString();
 
         // Pass-through mocks for adjacent endpoints the page also fetches.

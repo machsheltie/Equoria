@@ -33,7 +33,8 @@
  */
 
 import { useQuery } from '@tanstack/react-query';
-import { fetchLeaderboard, LeaderboardResponse, LeaderboardApiError } from '@/lib/api/leaderboards';
+import { fetchLeaderboard, LeaderboardResponse } from '@/lib/api/leaderboards';
+import type { ApiError } from '@/lib/api-client';
 import type {
   LeaderboardCategory,
   TimePeriod,
@@ -89,7 +90,7 @@ export const leaderboardQueryKeys = {
 export function useLeaderboard(params: UseLeaderboardParams) {
   const { category, period, discipline, page = 1, limit = 50, enabled = true } = params;
 
-  return useQuery<LeaderboardResponse, LeaderboardApiError>({
+  return useQuery<LeaderboardResponse, ApiError>({
     queryKey: leaderboardQueryKeys.list(category, period, discipline, page, limit),
     queryFn: () =>
       fetchLeaderboard({

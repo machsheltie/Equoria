@@ -102,7 +102,6 @@ const riderMarket: RiderMarketplaceData = {
       marketplaceId: 'mktRiderNew',
       firstName: 'Ada',
       lastName: 'Brooks',
-      skillLevel: 'rookie',
       starLevel: 'rookie',
       personality: 'methodical',
       experience: 0,

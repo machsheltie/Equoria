@@ -60,10 +60,7 @@ async function renderList(grooms: unknown[]) {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <BrowserRouter>
-          <GroomList
-            userId={1}
-            marketplaceData={marketplace(grooms) as unknown as MarketplaceData}
-          />
+          <GroomList marketplaceData={marketplace(grooms) as unknown as MarketplaceData} />
         </BrowserRouter>
       </AuthProvider>
     </QueryClientProvider>

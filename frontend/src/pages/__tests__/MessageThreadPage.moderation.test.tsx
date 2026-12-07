@@ -61,7 +61,7 @@ function renderThread(role: UserRole) {
   });
   return render(
     <QueryClientProvider client={qc}>
-      <MockAuthProvider userOverrides={{ id: 1, role }}>
+      <MockAuthProvider userOverrides={{ id: '1', role }}>
         <MemoryRouter initialEntries={['/message-board/7']}>
           <Routes>
             <Route path="/message-board/:threadId" element={<MessageThreadPage />} />

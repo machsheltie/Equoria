@@ -97,9 +97,7 @@ describe('loading skeletons expose a live region (Equoria-2fzcy)', () => {
   });
 
   it('UserRankDashboard announces once, not once per placeholder card', () => {
-    render(
-      <UserRankDashboard userId="u1" userName="Ada" rankings={[]} bestRankings={[]} isLoading />
-    );
+    render(<UserRankDashboard userName="Ada" rankings={[]} bestRankings={[]} isLoading />);
     expectOneBusyStatus();
   });
 

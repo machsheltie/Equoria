@@ -53,7 +53,6 @@ describe('RewardToast event wiring (55bo.1)', () => {
               date: '2026-05-18',
               placement: 1,
               prizeMoney: 500,
-              xpGained: 20,
             }}
           />
         )

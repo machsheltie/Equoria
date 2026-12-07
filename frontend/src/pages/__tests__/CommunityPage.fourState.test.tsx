@@ -134,7 +134,7 @@ describe('CommunityPage — hub stats four-state (Equoria-r4cyk)', () => {
   const renderPage = () =>
     render(
       <QueryClientProvider client={queryClient}>
-        <MockAuthProvider userOverrides={{ id: 7, username: 'HubTester' }}>
+        <MockAuthProvider userOverrides={{ id: '7', username: 'HubTester' }}>
           <MemoryRouter initialEntries={['/community']}>
             <CommunityPage />
           </MemoryRouter>

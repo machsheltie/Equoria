@@ -65,7 +65,7 @@ function renderPage() {
   });
   return render(
     <QueryClientProvider client={qc}>
-      <MockAuthProvider userOverrides={{ id: 3, username: 'ClubTester' }}>
+      <MockAuthProvider userOverrides={{ id: '3', username: 'ClubTester' }}>
         <MemoryRouter initialEntries={['/clubs']}>
           <ClubsPage />
         </MemoryRouter>

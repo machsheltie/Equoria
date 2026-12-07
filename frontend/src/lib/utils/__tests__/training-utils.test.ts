@@ -21,7 +21,6 @@ import {
   isValidDiscipline,
   getCategoryColor,
   type Horse,
-  type _Discipline,
 } from '../training-utils';
 
 describe('Training Utilities', () => {

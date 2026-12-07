@@ -23,7 +23,7 @@ import BankPage from '../BankPage';
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const transactionsPath = `${base}/api/v1/users/transactions`;
 const claimStatusPath = `${base}/api/v1/bank/claim-status`;
-const userId = 42;
+const userId = '42';
 
 function stubTransactions() {
   server.use(

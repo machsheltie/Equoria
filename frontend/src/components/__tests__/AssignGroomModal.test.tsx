@@ -71,7 +71,7 @@ const mockAvailableGrooms: Groom[] = [
 const createTestWrapper = () => {
   const queryClient = new QueryClient({
     defaultOptions: {
-      queries: { retry: false, cacheTime: 0 },
+      queries: { retry: false, gcTime: 0 },
       mutations: { retry: false },
     },
   });
@@ -90,13 +90,7 @@ describe('AssignGroomModal Component', () => {
     test('renders modal when isOpen is true', () => {
       render(
         <TestWrapper>
-          <AssignGroomModal
-            isOpen={true}
-            onClose={() => {}}
-            horseId={1}
-            horseName="Thunder"
-            userId={1}
-          />
+          <AssignGroomModal isOpen={true} onClose={() => {}} horseId={1} horseName="Thunder" />
         </TestWrapper>
       );
 
@@ -108,13 +102,7 @@ describe('AssignGroomModal Component', () => {
     test('does not render modal when isOpen is false', () => {
       render(
         <TestWrapper>
-          <AssignGroomModal
-            isOpen={false}
-            onClose={() => {}}
-            horseId={1}
-            horseName="Thunder"
-            userId={1}
-          />
+          <AssignGroomModal isOpen={false} onClose={() => {}} horseId={1} horseName="Thunder" />
         </TestWrapper>
       );
 
@@ -124,13 +112,7 @@ describe('AssignGroomModal Component', () => {
     test('displays horse information', () => {
       render(
         <TestWrapper>
-          <AssignGroomModal
-            isOpen={true}
-            onClose={() => {}}
-            horseId={1}
-            horseName="Thunder"
-            userId={1}
-          />
+          <AssignGroomModal isOpen={true} onClose={() => {}} horseId={1} horseName="Thunder" />
         </TestWrapper>
       );
 
@@ -147,7 +129,6 @@ describe('AssignGroomModal Component', () => {
             onClose={() => {}}
             horseId={1}
             horseName="Thunder"
-            userId={1}
             availableGrooms={mockAvailableGrooms}
           />
         </TestWrapper>
@@ -167,7 +148,6 @@ describe('AssignGroomModal Component', () => {
             onClose={() => {}}
             horseId={1}
             horseName="Thunder"
-            userId={1}
             availableGrooms={mockAvailableGrooms}
           />
         </TestWrapper>
@@ -187,7 +167,6 @@ describe('AssignGroomModal Component', () => {
             onClose={() => {}}
             horseId={1}
             horseName="Thunder"
-            userId={1}
             availableGrooms={mockAvailableGrooms}
           />
         </TestWrapper>
@@ -207,7 +186,6 @@ describe('AssignGroomModal Component', () => {
             onClose={() => {}}
             horseId={1}
             horseName="Thunder"
-            userId={1}
             availableGrooms={[]}
           />
         </TestWrapper>
@@ -228,7 +206,6 @@ describe('AssignGroomModal Component', () => {
             onClose={() => {}}
             horseId={1}
             horseName="Thunder"
-            userId={1}
             availableGrooms={mockAvailableGrooms}
           />
         </TestWrapper>
@@ -249,7 +226,6 @@ describe('AssignGroomModal Component', () => {
             onClose={() => {}}
             horseId={1}
             horseName="Thunder"
-            userId={1}
             availableGrooms={mockAvailableGrooms}
           />
         </TestWrapper>
@@ -282,7 +258,6 @@ describe('AssignGroomModal Component', () => {
             onClose={onClose}
             horseId={1}
             horseName="Thunder"
-            userId={1}
             availableGrooms={mockAvailableGrooms}
           />
         </TestWrapper>
@@ -343,7 +318,6 @@ describe('AssignGroomModal Component', () => {
             onClose={() => {}}
             horseId={1}
             horseName="Thunder"
-            userId={1}
             availableGrooms={mockAvailableGrooms}
           />
         </TestWrapper>
@@ -361,7 +335,6 @@ describe('AssignGroomModal Component', () => {
             onClose={() => {}}
             horseId={1}
             horseName="Thunder"
-            userId={1}
             availableGrooms={mockAvailableGrooms}
           />
         </TestWrapper>
@@ -384,13 +357,7 @@ describe('AssignGroomModal Component', () => {
       const onClose = vi.fn();
       render(
         <TestWrapper>
-          <AssignGroomModal
-            isOpen={true}
-            onClose={onClose}
-            horseId={1}
-            horseName="Thunder"
-            userId={1}
-          />
+          <AssignGroomModal isOpen={true} onClose={onClose} horseId={1} horseName="Thunder" />
         </TestWrapper>
       );
 
@@ -403,13 +370,7 @@ describe('AssignGroomModal Component', () => {
       const onClose = vi.fn();
       render(
         <TestWrapper>
-          <AssignGroomModal
-            isOpen={true}
-            onClose={onClose}
-            horseId={1}
-            horseName="Thunder"
-            userId={1}
-          />
+          <AssignGroomModal isOpen={true} onClose={onClose} horseId={1} horseName="Thunder" />
         </TestWrapper>
       );
 
@@ -423,13 +384,7 @@ describe('AssignGroomModal Component', () => {
     test('has proper ARIA labels', () => {
       render(
         <TestWrapper>
-          <AssignGroomModal
-            isOpen={true}
-            onClose={() => {}}
-            horseId={1}
-            horseName="Thunder"
-            userId={1}
-          />
+          <AssignGroomModal isOpen={true} onClose={() => {}} horseId={1} horseName="Thunder" />
         </TestWrapper>
       );
 
@@ -439,13 +394,7 @@ describe('AssignGroomModal Component', () => {
     test('traps focus within modal', () => {
       render(
         <TestWrapper>
-          <AssignGroomModal
-            isOpen={true}
-            onClose={() => {}}
-            horseId={1}
-            horseName="Thunder"
-            userId={1}
-          />
+          <AssignGroomModal isOpen={true} onClose={() => {}} horseId={1} horseName="Thunder" />
         </TestWrapper>
       );
 

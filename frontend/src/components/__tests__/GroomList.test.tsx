@@ -84,7 +84,7 @@ const mockUserData = {
 // Test wrapper with required providers
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { retry: false, cacheTime: 0 },
+    queries: { retry: false, gcTime: 0 },
     mutations: { retry: false },
   },
 });
@@ -131,7 +131,7 @@ describe('GroomList Component', () => {
     test('renders groom list with loading state', () => {
       render(
         <TestWrapper>
-          <GroomList userId={1} marketplaceData={undefined} />
+          <GroomList marketplaceData={undefined} />
         </TestWrapper>
       );
 
@@ -141,7 +141,7 @@ describe('GroomList Component', () => {
     test('renders groom list with marketplace data', async () => {
       render(
         <TestWrapper>
-          <GroomList userId={1} marketplaceData={mockMarketplaceData} />
+          <GroomList marketplaceData={mockMarketplaceData} />
         </TestWrapper>
       );
 
@@ -154,7 +154,7 @@ describe('GroomList Component', () => {
     test('renders with proper structure and sections', async () => {
       render(
         <TestWrapper>
-          <GroomList userId={1} marketplaceData={mockMarketplaceData} />
+          <GroomList marketplaceData={mockMarketplaceData} />
         </TestWrapper>
       );
 
@@ -170,7 +170,7 @@ describe('GroomList Component', () => {
     test('displays all grooms from marketplace', async () => {
       render(
         <TestWrapper>
-          <GroomList userId={1} marketplaceData={mockMarketplaceData} />
+          <GroomList marketplaceData={mockMarketplaceData} />
         </TestWrapper>
       );
 
@@ -184,7 +184,7 @@ describe('GroomList Component', () => {
     test('displays groom details correctly', async () => {
       render(
         <TestWrapper>
-          <GroomList userId={1} marketplaceData={mockMarketplaceData} />
+          <GroomList marketplaceData={mockMarketplaceData} />
         </TestWrapper>
       );
 
@@ -206,7 +206,7 @@ describe('GroomList Component', () => {
     test('displays groom bio information', async () => {
       render(
         <TestWrapper>
-          <GroomList userId={1} marketplaceData={mockMarketplaceData} />
+          <GroomList marketplaceData={mockMarketplaceData} />
         </TestWrapper>
       );
 
@@ -223,7 +223,7 @@ describe('GroomList Component', () => {
     test('filters grooms by star level', async () => {
       render(
         <TestWrapper>
-          <GroomList userId={1} marketplaceData={mockMarketplaceData} />
+          <GroomList marketplaceData={mockMarketplaceData} />
         </TestWrapper>
       );
 
@@ -241,7 +241,7 @@ describe('GroomList Component', () => {
     test('sorts grooms by price (low to high)', async () => {
       render(
         <TestWrapper>
-          <GroomList userId={1} marketplaceData={mockMarketplaceData} />
+          <GroomList marketplaceData={mockMarketplaceData} />
         </TestWrapper>
       );
 
@@ -260,7 +260,7 @@ describe('GroomList Component', () => {
     test('sorts grooms by experience (high to low)', async () => {
       render(
         <TestWrapper>
-          <GroomList userId={1} marketplaceData={mockMarketplaceData} />
+          <GroomList marketplaceData={mockMarketplaceData} />
         </TestWrapper>
       );
 
@@ -281,7 +281,7 @@ describe('GroomList Component', () => {
     test('displays hire button for each groom', async () => {
       render(
         <TestWrapper>
-          <GroomList userId={1} marketplaceData={mockMarketplaceData} />
+          <GroomList marketplaceData={mockMarketplaceData} />
         </TestWrapper>
       );
 
@@ -306,7 +306,7 @@ describe('GroomList Component', () => {
       );
       render(
         <TestWrapper>
-          <GroomList userId={1} marketplaceData={mockMarketplaceData} userData={mockUserData} />
+          <GroomList marketplaceData={mockMarketplaceData} />
         </TestWrapper>
       );
 
@@ -320,7 +320,7 @@ describe('GroomList Component', () => {
     test("the hire button carries one week's fee", async () => {
       render(
         <TestWrapper>
-          <GroomList userId={1} marketplaceData={mockMarketplaceData} userData={mockUserData} />
+          <GroomList marketplaceData={mockMarketplaceData} />
         </TestWrapper>
       );
 
@@ -337,7 +337,7 @@ describe('GroomList Component', () => {
 
       render(
         <TestWrapper>
-          <GroomList userId={1} marketplaceData={mockMarketplaceData} userData={poorUserData} />
+          <GroomList marketplaceData={mockMarketplaceData} />
         </TestWrapper>
       );
 
@@ -354,7 +354,7 @@ describe('GroomList Component', () => {
 
       render(
         <TestWrapper>
-          <GroomList userId={1} marketplaceData={mockMarketplaceData} userData={poorUserData} />
+          <GroomList marketplaceData={mockMarketplaceData} />
         </TestWrapper>
       );
 
@@ -369,7 +369,7 @@ describe('GroomList Component', () => {
     test('displays refresh button', async () => {
       render(
         <TestWrapper>
-          <GroomList userId={1} marketplaceData={mockMarketplaceData} />
+          <GroomList marketplaceData={mockMarketplaceData} />
         </TestWrapper>
       );
 
@@ -381,7 +381,7 @@ describe('GroomList Component', () => {
     test('shows free refresh indicator when available', async () => {
       render(
         <TestWrapper>
-          <GroomList userId={1} marketplaceData={mockMarketplaceData} />
+          <GroomList marketplaceData={mockMarketplaceData} />
         </TestWrapper>
       );
 
@@ -399,7 +399,7 @@ describe('GroomList Component', () => {
 
       render(
         <TestWrapper>
-          <GroomList userId={1} marketplaceData={paidRefreshData} />
+          <GroomList marketplaceData={paidRefreshData} />
         </TestWrapper>
       );
 
@@ -413,7 +413,7 @@ describe('GroomList Component', () => {
     test('displays next free refresh time', async () => {
       render(
         <TestWrapper>
-          <GroomList userId={1} marketplaceData={mockMarketplaceData} />
+          <GroomList marketplaceData={mockMarketplaceData} />
         </TestWrapper>
       );
 
@@ -432,7 +432,7 @@ describe('GroomList Component', () => {
 
       render(
         <TestWrapper>
-          <GroomList userId={1} marketplaceData={emptyMarketplace} />
+          <GroomList marketplaceData={emptyMarketplace} />
         </TestWrapper>
       );
 
@@ -450,7 +450,7 @@ describe('GroomList Component', () => {
     test('has proper ARIA labels', async () => {
       render(
         <TestWrapper>
-          <GroomList userId={1} marketplaceData={mockMarketplaceData} />
+          <GroomList marketplaceData={mockMarketplaceData} />
         </TestWrapper>
       );
 
@@ -462,7 +462,7 @@ describe('GroomList Component', () => {
     test('supports keyboard navigation', async () => {
       render(
         <TestWrapper>
-          <GroomList userId={1} marketplaceData={mockMarketplaceData} userData={mockUserData} />
+          <GroomList marketplaceData={mockMarketplaceData} />
         </TestWrapper>
       );
 
@@ -484,7 +484,7 @@ describe('GroomList Component', () => {
 
       render(
         <TestWrapper>
-          <GroomList userId={1} marketplaceData={mockMarketplaceData} />
+          <GroomList marketplaceData={mockMarketplaceData} />
         </TestWrapper>
       );
 
@@ -500,7 +500,7 @@ describe('GroomList Component', () => {
 
       render(
         <TestWrapper>
-          <GroomList userId={1} marketplaceData={mockMarketplaceData} />
+          <GroomList marketplaceData={mockMarketplaceData} />
         </TestWrapper>
       );
 

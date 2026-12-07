@@ -19,7 +19,7 @@ describe('CommunityPage — Hall of Fame card (Equoria-631wc)', () => {
     });
     render(
       <QueryClientProvider client={queryClient}>
-        <MockAuthProvider userOverrides={{ id: 7, username: 'HubTester' }}>
+        <MockAuthProvider userOverrides={{ id: '7', username: 'HubTester' }}>
           <MemoryRouter initialEntries={['/community']}>
             <CommunityPage />
           </MemoryRouter>

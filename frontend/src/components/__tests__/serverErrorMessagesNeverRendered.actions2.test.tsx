@@ -53,7 +53,6 @@ function renderWith(ui: React.ReactElement) {
 const trainableHorse: TrainableHorse = {
   id: 1,
   name: 'Thunder',
-  level: 5,
   gender: 'Stallion',
   age: 5,
   canTrain: true,

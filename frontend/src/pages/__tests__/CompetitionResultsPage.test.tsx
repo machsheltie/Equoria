@@ -53,26 +53,40 @@ const statsPath = `${base}/api/v1/users/123/competition-stats`;
 const userResultsPath = `${base}/api/v1/competition/user-results`;
 
 // Mock the results list component to isolate page testing (legitimate child stub).
-vi.mock('@/components/competition/CompetitionResultsList', () => ({
+const mockResultsList = vi.hoisted(() =>
   // Equoria-oey96.5: the page now uses useUserCompetitionResults which resolves
   // asynchronously via MSW. Loading and error states are tested at the
   // CompetitionResultsList unit level; this page-level stub renders the list
   // immediately so page-integration assertions (modal open, result-click,
   // testId presence) stay synchronous and race-free.
-  default: vi.fn(({ onResultClick, isLoading, error }) => {
-    if (error) {
-      return <div data-testid="results-list-error">{error}</div>;
+  vi.fn(
+    ({
+      onResultClick,
+      isLoading,
+      error,
+    }: {
+      onResultClick: (id: number) => void;
+      isLoading?: boolean;
+      error?: string | null;
+    }) => {
+      if (error) {
+        return <div data-testid="results-list-error">{error}</div>;
+      }
+      // Render the list even during loading - the stub is not a fidelity model
+      // of the real component, it is a boundary for page-integration tests.
+      return (
+        <div data-testid="competition-results-list" data-loading={isLoading ? 'true' : 'false'}>
+          <button data-testid="mock-result-item" onClick={() => onResultClick(123)}>
+            Mock Competition Result
+          </button>
+        </div>
+      );
     }
-    // Render the list even during loading - the stub is not a fidelity model
-    // of the real component, it is a boundary for page-integration tests.
-    return (
-      <div data-testid="competition-results-list" data-loading={isLoading ? 'true' : 'false'}>
-        <button data-testid="mock-result-item" onClick={() => onResultClick(123)}>
-          Mock Competition Result
-        </button>
-      </div>
-    );
-  }),
+  )
+);
+
+vi.mock('@/components/competition/CompetitionResultsList', () => ({
+  default: mockResultsList,
 }));
 
 // Mock the results modal component (legitimate child stub — the real modal
@@ -147,7 +161,7 @@ describe('CompetitionResultsPage', () => {
   const renderPage = (route = '/competitions/results') => {
     return render(
       <QueryClientProvider client={queryClient}>
-        <MockAuthProvider userOverrides={{ id: 123, username: 'TestUser' }}>
+        <MockAuthProvider userOverrides={{ id: '123', username: 'TestUser' }}>
           <MemoryRouter initialEntries={[route]}>
             <Routes>
               <Route path="/competitions/results" element={<CompetitionResultsPage />} />
@@ -165,7 +179,7 @@ describe('CompetitionResultsPage', () => {
   const renderPageSimple = () => {
     return render(
       <QueryClientProvider client={queryClient}>
-        <MockAuthProvider userOverrides={{ id: 123, username: 'TestUser' }}>
+        <MockAuthProvider userOverrides={{ id: '123', username: 'TestUser' }}>
           <TestRouter>
             <CompetitionResultsPage />
           </TestRouter>
@@ -327,16 +341,11 @@ describe('CompetitionResultsPage', () => {
     });
 
     it('filters passed correctly to results list', async () => {
-      // Import the mocked module dynamically
-      const CompetitionResultsListModule =
-        await import('@/components/competition/CompetitionResultsList');
-      const MockedResultsList = CompetitionResultsListModule.default as ReturnType<typeof vi.fn>;
-
       renderPageSimple();
 
-      expect(MockedResultsList).toHaveBeenCalled();
+      expect(mockResultsList).toHaveBeenCalled();
       // Verify it was called with expected props
-      const lastCall = MockedResultsList.mock.calls[MockedResultsList.mock.calls.length - 1][0];
+      const lastCall = mockResultsList.mock.calls[mockResultsList.mock.calls.length - 1][0];
       expect(lastCall).toHaveProperty('onResultClick');
       expect(lastCall).toHaveProperty('userId');
     });

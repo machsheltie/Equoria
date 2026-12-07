@@ -26,7 +26,7 @@ const wyagPath = `${base}/api/v1/while-you-were-gone`;
 const lastVisitPrefix = 'equoria-last-visit';
 const fiveHoursAgo = new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString();
 
-function renderWYAG(userId: number) {
+function renderWYAG(userId: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
@@ -51,7 +51,7 @@ describe('WhileYouWereGone — failure is not "nothing new" (Equoria-bvddn.39)',
       )
     );
 
-    renderWYAG(7);
+    renderWYAG('7');
 
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
@@ -90,7 +90,7 @@ describe('WhileYouWereGone — failure is not "nothing new" (Equoria-bvddn.39)',
     );
 
     const user = userEvent.setup();
-    renderWYAG(7);
+    renderWYAG('7');
 
     await user.click(await screen.findByRole('button', { name: /try again/i }));
     expect(await screen.findByText('Thunder won 1st place!')).toBeInTheDocument();
@@ -114,20 +114,20 @@ describe('WhileYouWereGone — last visit is per user (Equoria-bvddn.39)', () =>
 
   it("does not show another account's absence window to a different user", () => {
     localStorage.setItem(`${lastVisitPrefix}:7`, fiveHoursAgo);
-    renderWYAG(8);
+    renderWYAG('8');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it("records this user's visit under their own key, leaving the other user's alone", () => {
     localStorage.setItem(`${lastVisitPrefix}:7`, fiveHoursAgo);
-    renderWYAG(8);
+    renderWYAG('8');
     expect(localStorage.getItem(`${lastVisitPrefix}:8`)).not.toBeNull();
     expect(localStorage.getItem(`${lastVisitPrefix}:7`)).toBe(fiveHoursAgo);
   });
 
   it('shows the overlay for the user whose own key is 4+ hours old', async () => {
     localStorage.setItem(`${lastVisitPrefix}:7`, fiveHoursAgo);
-    renderWYAG(7);
+    renderWYAG('7');
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 });

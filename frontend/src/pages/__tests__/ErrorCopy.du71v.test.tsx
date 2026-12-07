@@ -23,7 +23,7 @@ import PrizeHistoryPage from '../PrizeHistoryPage';
 import StableView from '../StableView';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-const userId = 42;
+const userId = '42';
 const transactionsPath = `${base}/api/v1/users/transactions`;
 const claimStatusPath = `${base}/api/v1/bank/claim-status`;
 const claimPath = `${base}/api/v1/bank/claim`;

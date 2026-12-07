@@ -149,7 +149,7 @@ export const createFetchMock = (
     trainerAssignments = [createMockTrainerAssignment()],
   } = options;
 
-  return vi.fn((url: string | Request, init?: RequestInit) => {
+  return vi.fn<typeof fetch>((url, init) => {
     const urlStr = typeof url === 'string' ? url : url.toString();
     const method = init?.method?.toUpperCase() || 'GET';
 
@@ -245,7 +245,7 @@ export const createFetchMock = (
       status: 200,
       json: () => Promise.resolve({ success: true, data: {} }),
     } as Response);
-  }) as typeof fetch;
+  });
 };
 
 // Test wrapper with required providers

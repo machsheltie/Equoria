@@ -98,7 +98,6 @@ describe('UserRankDashboard', () => {
     it('renders the user name in the dashboard header', () => {
       render(
         <UserRankDashboard
-          userId="user-1"
           userName="John Doe"
           rankings={mockRankings}
           bestRankings={mockBestRankings}
@@ -110,7 +109,6 @@ describe('UserRankDashboard', () => {
     it('renders a Trophy icon in the dashboard header', () => {
       render(
         <UserRankDashboard
-          userId="user-1"
           userName="John Doe"
           rankings={mockRankings}
           bestRankings={mockBestRankings}
@@ -122,7 +120,6 @@ describe('UserRankDashboard', () => {
     it('renders a RankSummaryCard for each category ranking', () => {
       render(
         <UserRankDashboard
-          userId="user-1"
           userName="John Doe"
           rankings={mockRankings}
           bestRankings={mockBestRankings}
@@ -135,7 +132,6 @@ describe('UserRankDashboard', () => {
     it('displays all category labels in the summary cards', () => {
       render(
         <UserRankDashboard
-          userId="user-1"
           userName="John Doe"
           rankings={mockRankings}
           bestRankings={mockBestRankings}
@@ -154,7 +150,6 @@ describe('UserRankDashboard', () => {
     it('renders the "Best Rankings" section header', () => {
       render(
         <UserRankDashboard
-          userId="user-1"
           userName="John Doe"
           rankings={mockRankings}
           bestRankings={mockBestRankings}
@@ -166,7 +161,6 @@ describe('UserRankDashboard', () => {
     it('displays each best ranking with category, rank, and achievement', () => {
       render(
         <UserRankDashboard
-          userId="user-1"
           userName="John Doe"
           rankings={mockRankings}
           bestRankings={mockBestRankings}
@@ -178,14 +172,7 @@ describe('UserRankDashboard', () => {
     });
 
     it('shows "No achievements yet" when bestRankings is empty', () => {
-      render(
-        <UserRankDashboard
-          userId="user-1"
-          userName="John Doe"
-          rankings={mockRankings}
-          bestRankings={[]}
-        />
-      );
+      render(<UserRankDashboard userName="John Doe" rankings={mockRankings} bestRankings={[]} />);
       expect(screen.getByText('No achievements yet')).toBeInTheDocument();
     });
   });
@@ -193,13 +180,7 @@ describe('UserRankDashboard', () => {
   describe('Loading State', () => {
     it('renders skeleton cards when isLoading is true', () => {
       render(
-        <UserRankDashboard
-          userId="user-1"
-          userName="John Doe"
-          rankings={[]}
-          bestRankings={[]}
-          isLoading={true}
-        />
+        <UserRankDashboard userName="John Doe" rankings={[]} bestRankings={[]} isLoading={true} />
       );
       const skeletons = screen.getAllByTestId('rank-summary-card-skeleton');
       expect(skeletons.length).toBeGreaterThan(0);
@@ -208,7 +189,6 @@ describe('UserRankDashboard', () => {
     it('does not render rank summary cards when loading', () => {
       render(
         <UserRankDashboard
-          userId="user-1"
           userName="John Doe"
           rankings={mockRankings}
           bestRankings={mockBestRankings}
@@ -221,9 +201,7 @@ describe('UserRankDashboard', () => {
 
   describe('Empty State', () => {
     it('renders empty state message when rankings array is empty and not loading', () => {
-      render(
-        <UserRankDashboard userId="user-1" userName="John Doe" rankings={[]} bestRankings={[]} />
-      );
+      render(<UserRankDashboard userName="John Doe" rankings={[]} bestRankings={[]} />);
       expect(screen.getByTestId('empty-rankings-state')).toBeInTheDocument();
       expect(screen.getByText(/no rankings yet/i)).toBeInTheDocument();
     });
@@ -233,7 +211,6 @@ describe('UserRankDashboard', () => {
     it('applies responsive grid classes for 3/2/1 column layout', () => {
       render(
         <UserRankDashboard
-          userId="user-1"
           userName="John Doe"
           rankings={mockRankings}
           bestRankings={mockBestRankings}
@@ -253,7 +230,6 @@ describe('UserRankDashboard', () => {
       const handleCategoryClick = vi.fn();
       render(
         <UserRankDashboard
-          userId="user-1"
           userName="John Doe"
           rankings={mockRankings}
           bestRankings={mockBestRankings}
@@ -272,7 +248,6 @@ describe('UserRankDashboard', () => {
       const handleCategoryClick = vi.fn();
       render(
         <UserRankDashboard
-          userId="user-1"
           userName="John Doe"
           rankings={mockRankings}
           bestRankings={mockBestRankings}
@@ -291,7 +266,6 @@ describe('UserRankDashboard', () => {
     it('has an accessible heading for the dashboard', () => {
       render(
         <UserRankDashboard
-          userId="user-1"
           userName="John Doe"
           rankings={mockRankings}
           bestRankings={mockBestRankings}
@@ -304,7 +278,6 @@ describe('UserRankDashboard', () => {
     it('applies custom className when provided', () => {
       render(
         <UserRankDashboard
-          userId="user-1"
           userName="John Doe"
           rankings={mockRankings}
           bestRankings={mockBestRankings}
@@ -317,7 +290,6 @@ describe('UserRankDashboard', () => {
     it('has an aria-label on the dashboard container', () => {
       render(
         <UserRankDashboard
-          userId="user-1"
           userName="John Doe"
           rankings={mockRankings}
           bestRankings={mockBestRankings}

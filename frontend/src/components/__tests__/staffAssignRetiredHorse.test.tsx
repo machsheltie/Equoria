@@ -147,7 +147,6 @@ describe('a retired horse refused for staff (Equoria-70gu6)', () => {
           onClose={() => {}}
           horseId={1}
           horseName="Thunder"
-          userId={1}
           availableGrooms={[groom]}
         />
       </QueryClientProvider>

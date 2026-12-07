@@ -22,7 +22,7 @@ describe('/competition-results/:competitionId (Equoria-iz7eu)', () => {
     });
     render(
       <QueryClientProvider client={qc}>
-        <MockAuthProvider userOverrides={{ id: 123, username: 'TestUser' }}>
+        <MockAuthProvider userOverrides={{ id: '123', username: 'TestUser' }}>
           <MemoryRouter initialEntries={['/competition-results/7']}>
             <Suspense fallback={<p>Loading</p>}>
               <Routes>

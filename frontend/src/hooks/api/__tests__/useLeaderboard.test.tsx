@@ -73,31 +73,10 @@ const mockEntries: LeaderboardEntryData[] = [
 ];
 
 const mockLeaderboardResponse: LeaderboardResponse = {
-  category: 'player-xp',
-  period: 'monthly',
   totalEntries: 1254,
   currentPage: 1,
   totalPages: 26,
   entries: mockEntries,
-  userRank: {
-    rank: 42,
-    entry: {
-      rank: 42,
-      horseId: 200,
-      horseName: 'My Horse',
-      ownerId: 'user-123',
-      ownerName: 'John Doe',
-      primaryStat: 15,
-      secondaryStats: {
-        totalCompetitions: 20,
-        wins: 5,
-        winRate: 25,
-      },
-      isCurrentUser: true,
-      rankChange: 5,
-    },
-  },
-  lastUpdated: '2026-02-03T10:30:00Z',
 };
 
 interface CapturedRequest {
@@ -420,8 +399,7 @@ describe('useLeaderboard', () => {
   it('should pass discipline parameter when category is discipline', async () => {
     const disciplineResponse: LeaderboardResponse = {
       ...mockLeaderboardResponse,
-      category: 'discipline',
-      period: 'overall',
+      totalEntries: 412,
     };
 
     server.use(
@@ -536,11 +514,10 @@ describe('useLeaderboard', () => {
   it('should cache different categories separately with unique query keys', async () => {
     const levelResponse: LeaderboardResponse = {
       ...mockLeaderboardResponse,
-      category: 'player-xp',
+      totalEntries: 1254,
     };
     const prizeResponse: LeaderboardResponse = {
       ...mockLeaderboardResponse,
-      category: 'horse-earnings',
       totalEntries: 800,
     };
 

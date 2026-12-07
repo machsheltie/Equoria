@@ -49,7 +49,7 @@ function renderList(money = 5000) {
   return render(
     <QueryClientProvider client={qc}>
       <MockAuthProvider userOverrides={{ money }}>
-        <RiderList userId="user-1" />
+        <RiderList />
       </MockAuthProvider>
     </QueryClientProvider>
   );

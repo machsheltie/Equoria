@@ -69,7 +69,7 @@ function renderList() {
   return render(
     <QueryClientProvider client={qc}>
       <MockAuthProvider userOverrides={{ money: 5000 }}>
-        <GroomList userId="user-1" />
+        <GroomList />
       </MockAuthProvider>
     </QueryClientProvider>
   );

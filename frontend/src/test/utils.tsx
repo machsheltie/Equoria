@@ -20,7 +20,7 @@ export * from 'react-router';
  * don't care about specific user properties.
  */
 export const defaultMockUser: User = {
-  id: 1,
+  id: '1',
   username: 'TestUser',
   email: 'test@equoria.local',
   firstName: 'Test',

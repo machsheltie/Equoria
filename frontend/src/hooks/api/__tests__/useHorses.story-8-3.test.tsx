@@ -13,6 +13,7 @@ import { describe, it, expect } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useHorses, useHorse, horseQueryKeys } from '../useHorses';
+import type { HorseSummary } from '@/lib/api-client';
 
 // ─── Test wrapper ─────────────────────────────────────────────────────────────
 
@@ -48,7 +49,9 @@ describe('useHorses', () => {
   it('returns horse with correct breed and gender', async () => {
     const { result } = renderHook(() => useHorses(), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    const first = result.current.data?.[0];
+    // MSW returns full HorseSummary fixtures for GET /api/v1/horses, while useHorses()
+    // narrows the list type to HorseListItemDto (Equoria-apik2).
+    const first = result.current.data?.[0] as HorseSummary | undefined;
     expect(first?.breed).toBe('Thoroughbred');
     expect(first?.gender).toBe('stallion');
   });
@@ -56,7 +59,8 @@ describe('useHorses', () => {
   it('returns horse with full stats object', async () => {
     const { result } = renderHook(() => useHorses(), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    const first = result.current.data?.[0];
+    // MSW returns full HorseSummary fixtures for GET /api/v1/horses (Equoria-apik2).
+    const first = result.current.data?.[0] as HorseSummary | undefined;
     expect(first?.stats).toBeDefined();
     expect(first?.stats.speed).toBe(75);
     expect(first?.stats.stamina).toBe(70);
@@ -65,7 +69,8 @@ describe('useHorses', () => {
   it('returns horse with disciplineScores', async () => {
     const { result } = renderHook(() => useHorses(), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    const first = result.current.data?.[0];
+    // MSW returns full HorseSummary fixtures for GET /api/v1/horses (Equoria-apik2).
+    const first = result.current.data?.[0] as HorseSummary | undefined;
     expect(first?.disciplineScores).toBeDefined();
     expect(first?.disciplineScores.dressage).toBe(45);
   });

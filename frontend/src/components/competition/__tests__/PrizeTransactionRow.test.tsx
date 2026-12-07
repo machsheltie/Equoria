@@ -51,7 +51,6 @@ describe('PrizeTransactionRow', () => {
     discipline: 'Racing',
     placement: 1,
     prizeMoney: 5000,
-    xpGained: 150,
     claimed: true,
     claimedAt: '2026-01-25T15:30:00Z',
   };
@@ -61,7 +60,6 @@ describe('PrizeTransactionRow', () => {
     transactionId: 'txn-002',
     placement: 2,
     prizeMoney: 2500,
-    xpGained: 100,
   };
 
   const thirdPlaceTransaction: PrizeTransaction = {
@@ -69,7 +67,6 @@ describe('PrizeTransactionRow', () => {
     transactionId: 'txn-003',
     placement: 3,
     prizeMoney: 1000,
-    xpGained: 75,
   };
 
   const defaultProps: PrizeTransactionRowProps = {

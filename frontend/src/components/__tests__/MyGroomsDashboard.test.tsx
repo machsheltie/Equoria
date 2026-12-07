@@ -166,7 +166,12 @@ describe('MyGroomsDashboard Component', () => {
           userId={1}
           groomsData={[]}
           assignmentsData={[]}
-          salaryCostsData={{ weeklyCost: 0, totalPaid: 0, groomCount: 0, breakdown: [] }}
+          salaryCostsData={{
+            totalWeeklyCost: 0,
+            groomCount: 0,
+            maxHorsesPerGroom: 10,
+            breakdown: [],
+          }}
         />,
         { wrapper: Wrapper }
       );
@@ -503,11 +508,10 @@ describe('MyGroomsDashboard Component', () => {
         ...Array.from({ length: 10 }, (_, i) => ({
           id: 100 + i,
           groomId: 1,
-          foalId: 200 + i,
+          horseId: 200 + i,
           bondScore: 60,
-          createdAt: new Date('2025-10-15').toISOString(),
+          startDate: new Date('2025-10-15').toISOString(),
           isActive: true,
-          horse: { id: 200 + i, name: `Horse ${i}`, age: 2 },
         })),
       ];
 

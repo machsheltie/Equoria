@@ -53,7 +53,7 @@ function renderList() {
   return render(
     <QueryClientProvider client={qc}>
       <MockAuthProvider>
-        <RiderList userId="user-1" />
+        <RiderList />
       </MockAuthProvider>
     </QueryClientProvider>
   );

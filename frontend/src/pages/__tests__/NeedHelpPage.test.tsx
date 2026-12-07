@@ -41,9 +41,7 @@ function renderPage(ui: React.ReactElement = <NeedHelpPage />) {
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <MockAuthProvider userOverrides={{ id: 'player-1' as unknown as number }}>
-          {ui}
-        </MockAuthProvider>
+        <MockAuthProvider userOverrides={{ id: 'player-1' }}>{ui}</MockAuthProvider>
       </MemoryRouter>
     </QueryClientProvider>
   );

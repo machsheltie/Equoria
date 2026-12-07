@@ -46,7 +46,6 @@ async function submitAssignment() {
         onClose={() => {}}
         horseId={1}
         horseName="Thunder"
-        userId={1}
         availableGrooms={grooms}
       />
     </QueryClientProvider>

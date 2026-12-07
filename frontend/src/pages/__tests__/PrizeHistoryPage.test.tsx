@@ -38,7 +38,7 @@ const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 // The MockAuthProvider injects this user; userId '123' drives the
 // /users/123/prize-history boundary request the page issues.
-const userId = 123;
+const userId = '123';
 const prizeHistoryPath = `${base}/api/v1/users/${userId}/prize-history`;
 
 /**

@@ -19,6 +19,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, MockAuthProvider } from '@/test/utils';
 import { server } from '@/test/msw/server';
 import { WhileYouWereGone } from '../WhileYouWereGone';
+import type { WYAGItem } from '@/hooks/api/useWhileYouWereGone';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const wyagPath = `${base}/api/v1/while-you-were-gone`;
@@ -26,7 +27,7 @@ const wyagPath = `${base}/api/v1/while-you-were-gone`;
 const lastVisitKey = 'equoria-last-visit';
 const fiveHoursAgo = new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString();
 
-const mockItems = [
+const mockItems: WYAGItem[] = [
   {
     type: 'competition-result' as const,
     priority: 1,
@@ -48,7 +49,7 @@ const mockItems = [
  * Stub the WYAG network boundary with a given items payload. The hook unwraps
  * the `{ success, data }` envelope, so the test mirrors the real wire shape.
  */
-function stubWyag(items: typeof mockItems, opts: { hasMore?: boolean } = {}) {
+function stubWyag(items: WYAGItem[], opts: { hasMore?: boolean } = {}) {
   server.use(
     http.get(wyagPath, () =>
       HttpResponse.json({

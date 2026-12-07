@@ -64,7 +64,7 @@ describe('ClubsPage — discipline grid four-state (Equoria-l22ki)', () => {
   const renderPage = () =>
     render(
       <QueryClientProvider client={queryClient}>
-        <MockAuthProvider userOverrides={{ id: 3, username: 'ClubTester' }}>
+        <MockAuthProvider userOverrides={{ id: '3', username: 'ClubTester' }}>
           <MemoryRouter initialEntries={['/clubs']}>
             <ClubsPage />
           </MemoryRouter>

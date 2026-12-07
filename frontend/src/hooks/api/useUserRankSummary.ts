@@ -26,11 +26,8 @@
  */
 
 import { useQuery } from '@tanstack/react-query';
-import {
-  fetchUserRankSummary,
-  UserRankSummaryResponse,
-  LeaderboardApiError,
-} from '@/lib/api/leaderboards';
+import { fetchUserRankSummary, UserRankSummaryResponse } from '@/lib/api/leaderboards';
+import type { ApiError } from '@/lib/api-client';
 
 /**
  * Parameters for the useUserRankSummary hook.
@@ -72,7 +69,7 @@ export const userRankSummaryQueryKeys = {
 export function useUserRankSummary(params: UseUserRankSummaryParams) {
   const { userId, enabled = true } = params;
 
-  return useQuery<UserRankSummaryResponse, LeaderboardApiError>({
+  return useQuery<UserRankSummaryResponse, ApiError>({
     queryKey: userRankSummaryQueryKeys.user(userId),
     queryFn: () => fetchUserRankSummary(userId),
     staleTime: 5 * 60 * 1000, // 5 minutes
