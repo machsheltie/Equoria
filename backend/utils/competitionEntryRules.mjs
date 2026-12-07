@@ -15,8 +15,8 @@
  *   - C12: a Gaited show needs gaitScores.gaiting present (a non-empty list);
  *   - no double entry in one show; no general competition cooldown;
  *   - R9: XP and points never gate entry (the level/range returns with B8).
- * Health: an injured horse is refused, and so is any horse whose displayed
- * health is Bad — a horse must be Fair or better to enter (owner rulings
+ * Health: any horse whose displayed health is Bad is refused, including the
+ * stored legacy finding 'Injured' — a horse must be Fair or better to enter (owner rulings
  * 2026-10-22 Equoria-0d4wa, 2026-10-23 Equoria-u0jop).
  * C11: conformation keeps its own age 0+ / groom rules; only double entry
  * applies to it here.
@@ -40,7 +40,12 @@ export const entryRefusals = Object.freeze({
     message: 'Horse must be at least 3 years old to compete',
   }),
   ageTooOld: Object.freeze({ status: 400, message: 'Horses over 20 years old cannot compete' }),
-  horseInjured: Object.freeze({ status: 400, message: 'Injured horses cannot compete' }),
+  // Owner ruling Q-DESK-477 (2026-12-07): health words; there is no injury system. The code
+  // stays for the stored legacy finding 'Injured', which reads as Bad health.
+  horseInjured: Object.freeze({
+    status: 400,
+    message: 'A horse in Bad health cannot compete - visit the Vet',
+  }),
   // camelCase: new codes may not add snake-case names (Equoria-pjvp8 ratchet).
   // Owner ruling 2026-10-23 (Equoria-u0jop); was horseCriticalHealth.
   horseBadHealth: Object.freeze({
@@ -229,8 +234,9 @@ export function ageRefusal(dateOfBirth, now = new Date()) {
 }
 
 /**
- * Health rule: a refusal code or null. An injured horse keeps its own code; any
- * other horse in Bad health is refused too (owner rulings 2026-10-22
+ * Health rule: a refusal code or null. The stored legacy finding 'Injured'
+ * keeps its own code (worded as Bad health, Q-DESK-477); any other horse in
+ * Bad health is refused too (owner rulings 2026-10-22
  * Equoria-0d4wa, 2026-10-23 Equoria-u0jop: Fair or better to enter). The gate
  * is the one breeding, training and conformation entry apply: hasBadHealth.
  *

@@ -533,7 +533,8 @@ describe('POST /api/v1/shows/:id/enter — additional validation paths', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
-    expect(res.body.message).toMatch(/injured/i);
+    // Owner ruling Q-DESK-477 (2026-12-07): health words, never injury wording.
+    expect(res.body.message).toBe('A horse in Bad health cannot compete - visit the Vet');
   });
 
   it('returns 201 when show has entry fee and user has sufficient funds (lines 207-217)', async () => {

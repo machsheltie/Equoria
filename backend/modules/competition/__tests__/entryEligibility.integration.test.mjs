@@ -263,7 +263,8 @@ describe.each(PATHS)('%s applies the entry rules', (_label, enter) => {
   it('keeps refusing an injured horse (unchanged until B7)', async () => {
     const show = await makeShow();
     const horse = await makeHorse({ healthStatus: 'injured' });
-    await expectRefused(show.id, horse.id, 400, 'horseInjured', 'Injured horses cannot compete');
+    // Owner ruling Q-DESK-477 (2026-12-07): health words, never injury wording.
+    await expectRefused(show.id, horse.id, 400, 'horseInjured', 'A horse in Bad health cannot compete - visit the Vet');
   });
 
   it('no longer refuses on the XP level bracket (R9)', async () => {

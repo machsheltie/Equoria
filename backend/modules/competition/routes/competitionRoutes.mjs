@@ -355,7 +355,7 @@ router.post(
       }
 
       // Equoria-576c0 B9: the horse's entry rules (age 3-20, rider, Gaited,
-      // double entry, injured) run inside enterShowDeferredTx through the
+      // double entry, health) run inside enterShowDeferredTx through the
       // shared checkEntryEligibility, the same check as POST /shows/:id/enter.
 
       // Equoria-nx8t1 R7: atomically debit the entrant the entryFee, CREDIT

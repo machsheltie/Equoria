@@ -285,7 +285,7 @@ export async function getNextActions(req, res) {
     // ── compete (priority 4) — the most-urgent open show the user can enter ───
     // The entry transaction's own rules (utils/competitionEntryRules,
     // Equoria-576c0 B9): age 3-20 from dateOfBirth, an eligible rider, Gaited
-    // needs gaiting, not already entered, not injured. XP never gates entry (R9).
+    // needs gaiting, not already entered, Fair or better health. XP never gates entry (R9).
     if (horses.length > 0 && openShows.length > 0) {
       const horseIds = horses.map(h => h.id);
       const [assignments, activeTypes, groomReady, entries] = await Promise.all([

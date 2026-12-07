@@ -204,7 +204,8 @@ describe('🏋️ INTEGRATION: Training eligibility — max-age (20) + injury ga
     it('an injured horse is INELIGIBLE with a distinct injury reason', async () => {
       const result = await canTrain(horseInjured.id, 'Dressage');
       expect(result.eligible).toBe(false);
-      expect(result.reason).toBe('Horse is injured and cannot train');
+      // Owner ruling Q-DESK-477 (2026-12-07): health words, never injury wording.
+      expect(result.reason).toBe('A horse in Bad health cannot train - visit the Vet');
     });
   });
 

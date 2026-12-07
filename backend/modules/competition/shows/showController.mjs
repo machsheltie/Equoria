@@ -344,7 +344,7 @@ export async function enterShow(req, res) {
         .json({ success: false, code: 'horseNotFound', message: 'Horse not found' });
     }
     // Equoria-576c0 B9: the horse's entry rules (age 3-20, rider, Gaited, double
-    // entry, injured) run inside enterShowAtomicTx through the shared
+    // entry, health) run inside enterShowAtomicTx through the shared
     // checkEntryEligibility, the same check as POST /competition/enter.
 
     // Equoria-nx8t1 R7: atomically debit the entrant the entryFee, CREDIT the

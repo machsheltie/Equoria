@@ -93,7 +93,7 @@ async function computeCanTrain(parsedHorseId, discipline) {
   // now. The same rule as getTrainableHorses() and the training verdict.
   const effectiveAge = liveHorseAgeYears(horse);
 
-  // Age window 3..20 (retires at 21), injury and Fair-or-better health: one shared
+  // Age window 3..20 (retires at 21) and Fair-or-better health: one shared
   // rule set with the trainable-horses list (services/trainingEligibility.mjs,
   // Equoria-2nacc, Equoria-oey96.15, Equoria-u0jop, Equoria-du9bn). effectiveAge is
   // helper-derived (getHorseAge -> getHorseAgeYears, Equoria-vdw5), never inline ms-math.

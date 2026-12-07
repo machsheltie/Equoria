@@ -301,7 +301,7 @@ async function getTrainableHorses(userId) {
             .map(([name]) => name),
           nextEligibleAt: null,
           // The server's verdict, from the same rules the train call applies (age
-          // window, injury, Fair-or-better health: Equoria-du9bn), so a client never
+          // window, Fair-or-better health: Equoria-du9bn), so a client never
           // has to re-derive it. Cooldown is reported by nextEligibleAt below.
           canTrain: true,
           ineligibleReason: null,

@@ -7,9 +7,10 @@
  * and discipline requirements are separate and stay with their callers.
  *
  * Rules (owner rulings 2026-10-23): the active-age window is 3-20 inclusive
- * (constants/horseAgePolicy.mjs; retirement at 21), an injured horse does not
- * train, and a horse must be Fair or better to train (hasBadHealth, the same
- * gate as breeding and every show entry). A trainer is required (owner ruling
+ * (constants/horseAgePolicy.mjs; retirement at 21), and a horse must be Fair
+ * or better to train (hasBadHealth, the same gate as breeding and every show
+ * entry). There is no injury system: a stored legacy vet finding 'Injured'
+ * reads as Bad health and is refused in health words (Q-DESK-477). A trainer is required (owner ruling
  * 2026-10-26, Equoria-r8a6h): a horse with no assigned trainer does not train,
  * and every surface says so with the same coded refusal.
  */
@@ -62,13 +63,14 @@ export function trainingRefusalReason(horse, effectiveAge) {
   if (effectiveAge > maxActiveAgeYears) {
     return 'Horse is too old to train';
   }
-  // Case-insensitive against healthStatus casing drift; a null status is not injured.
+  // The stored legacy finding 'Injured' (case-insensitive against casing drift; a
+  // null status is not it) is Bad health, refused in health words (Q-DESK-477).
   if (
     String(horse.healthStatus ?? '')
       .trim()
       .toLowerCase() === 'injured'
   ) {
-    return 'Horse is injured and cannot train';
+    return 'A horse in Bad health cannot train - visit the Vet';
   }
   if (hasBadHealth(horse)) {
     return badHealthMessage(horse.name ?? 'This horse', 'train');

@@ -1,7 +1,7 @@
 /**
  * The server's verdict on training a horse right now, for the horse page's
  * "Last Trained" line (Equoria-0l0tq). It applies exactly what the train call
- * applies (services/trainingEligibility.mjs: age window, injury, Fair-or-better
+ * applies (services/trainingEligibility.mjs: age window, Fair-or-better
  * health, an assigned trainer, and the weekly cooldown), so the page never recomputes it.
  */
 

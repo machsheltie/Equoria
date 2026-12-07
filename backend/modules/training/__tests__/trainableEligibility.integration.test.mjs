@@ -91,7 +91,8 @@ describe('GET /api/v1/training/trainable/:userId carries the server verdict (Equ
     }
     expect(get('retired').ineligibleReason).toMatch(/too old/i);
     expect(get('foal').ineligibleReason).toMatch(/under age/i);
-    expect(get('injured').ineligibleReason).toMatch(/injured/i);
+    // Owner ruling Q-DESK-477 (2026-12-07): health words, never injury wording.
+    expect(get('injured').ineligibleReason).toBe('A horse in Bad health cannot train - visit the Vet');
     expect(get('unfed').ineligibleReason).toMatch(/Bad health/);
   }, 60000);
 

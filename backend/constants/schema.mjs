@@ -75,7 +75,8 @@ export const horseTemperamentValues = Object.freeze(Object.values(horseTemperame
  * Horse health words (owner ruling 2026-10-23, Equoria-u0jop): exactly
  * Excellent, Very Good, Good, Fair, Bad. Stored Poor / Critical read as Bad
  * through utils/horseHealth.mjs toHealthWord. Old contract: Excellent, Good,
- * Fair, Poor, Injured.
+ * Fair, Poor, Injured (a stored legacy Injured also reads as Bad; there is no
+ * injury system, Q-DESK-477).
  */
 export const horseHealthStatus = {
   excellent: 'Excellent',
