@@ -203,8 +203,10 @@ export function auditMolecularPhenotypeNaming(input = {}) {
   if (
     family === 'Bay' &&
     explicitShade === 'wild' &&
+    live.colorName === 'Wild Bay' &&
     phenotype.bayAppearanceProfile?.blackDistribution !== 'restrictedPoints' &&
-    phenotype.baseColorName === 'Standard Bay'
+    calculatePhenotype(colorGenotype, { Bay: { standard: 1 } }).colorName ===
+      phenotype.baseColorName
   ) {
     return {
       outcome: 'expectedMolecularGap',
@@ -217,8 +219,10 @@ export function auditMolecularPhenotypeNaming(input = {}) {
   if (
     family === 'Seal Brown' &&
     explicitShade === 'sealskin' &&
+    live.colorName === 'Sealskin' &&
     phenotype.bayAppearanceProfile?.blackDistribution !== 'nearBodyWide' &&
-    phenotype.baseColorName === 'Standard Seal Brown'
+    calculatePhenotype(colorGenotype, { 'Seal Brown': { standard: 1 } }).colorName ===
+      phenotype.baseColorName
   ) {
     return {
       outcome: 'expectedMolecularGap',

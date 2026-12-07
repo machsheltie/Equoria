@@ -217,6 +217,10 @@ function buildCanonicalNamingProjection(interpretation, bayDistributionClass) {
  */
 function resolveExplicitFamilyShade(familyName, explicitShade, bayDistributionClass, hash) {
   const family = familyShadeNames[familyName];
+  // 2026-11-18 / spec §6.2.1: nearBodyWide stays Sealskin regardless of explicit/unknown shade.
+  if (familyName === 'Seal Brown' && bayDistributionClass === 'nearBodyWide') {
+    return { colorName: 'Sealskin', shadeKey: 'sealskin' };
+  }
   if (typeof explicitShade !== 'string' || !Object.hasOwn(family, explicitShade)) {
     return { colorName: family.standard, shadeKey: 'standard' };
   }
@@ -227,10 +231,6 @@ function resolveExplicitFamilyShade(familyName, explicitShade, bayDistributionCl
     bayDistributionClass !== 'restrictedPoints'
   ) {
     return { colorName: family.standard, shadeKey: 'standard' };
-  }
-  // 2026-11-18 / spec §6.2.1: Sealskin requires nearBodyWide; nearBodyWide stays Sealskin.
-  if (familyName === 'Seal Brown' && bayDistributionClass === 'nearBodyWide') {
-    return { colorName: 'Sealskin', shadeKey: 'sealskin' };
   }
   if (
     familyName === 'Seal Brown' &&

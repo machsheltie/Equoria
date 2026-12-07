@@ -367,6 +367,25 @@ describe('Equivalence audit against live coatColorNaming.test.mjs (0 unexpected 
     });
     expect(badEdxwAudit.outcome).toBe('notComparable');
     expect(badEdxwAudit.unresolvedChannels).toContain('edenWhite');
+
+    // Counterfactual guards prevent Bay/wild and Seal Brown/sealskin from masking M/N mismatches.
+    const bayMHet = genes('bay mHet');
+    const bayMHetWild = auditMolecularPhenotypeNaming({
+      storedGenome: buildAppearanceGenomeRecord(bayMHet, 'Mare'),
+      colorGenotype: bayMHet,
+      family: 'Bay',
+      explicitShade: 'wild',
+    });
+    expect(bayMHetWild.reason).not.toBe('wildBayRequiresRestrictedPoints');
+
+    const sealMHet = genes('seal mHet');
+    const sealMHetSkin = auditMolecularPhenotypeNaming({
+      storedGenome: buildAppearanceGenomeRecord(sealMHet, 'Mare'),
+      colorGenotype: sealMHet,
+      family: 'Seal Brown',
+      explicitShade: 'sealskin',
+    });
+    expect(sealMHetSkin.reason).not.toBe('sealskinRequiresNearBodyWide');
   });
 
   it('enforces Round 1 review invariants (unresolved channels, Seal Brown agreement, explicitShade guards, modifier hygiene)', () => {
@@ -408,6 +427,19 @@ describe('Equivalence audit against live coatColorNaming.test.mjs (0 unexpected 
     );
     expect(badShade.phenotype.baseColorName).toBe('Standard Bay');
     expect(badShade.phenotype.continuousShadeKey).toBe('standard');
+
+    // nearBodyWide stays Sealskin even when passed light, dark, or unknown/prototype explicitShade.
+    for (const shade of ['light', 'dark', '__proto__', 'unknownShade']) {
+      const nbwRes = resolveMolecularPhenotypeName(
+        bay.storedGenome,
+        bay.source,
+        tendencyRecord({ bayBlackDistribution: 900 }),
+        { explicitShade: shade },
+      );
+      expect(nbwRes.phenotype.baseColorName).toBe('Sealskin');
+      expect(nbwRes.phenotype.continuousShadeKey).toBe('sealskin');
+      expect(nbwRes.phenotype.bayAppearanceProfile.compositeName).toBe('Sealskin');
+    }
 
     const wildBayRes = resolveMolecularPhenotypeName(
       bay.storedGenome,
