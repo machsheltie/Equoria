@@ -19,6 +19,13 @@
  *     shared request behind a waiting exclusive one, each holding a pooled
  *     connection; Equoria-puj1e.5.2). A job that starts during that wait is
  *     admitted, runs normally, and the hold waits for it too (owner q398);
+ *   - while it waits it holds no pooled connection (inJobHoldTransaction):
+ *     each retry is one statement that never waits, and its transaction opens
+ *     only once the barrier is free. Admitted work keeps its lock transaction's
+ *     connection AND runs its body through the root client, so a waiting hold
+ *     that kept a transaction open took the last of production's three
+ *     connections from two admitted runs and stalled both until it gave up
+ *     (Codex desk-round-1203b);
  *   - once the hold has the lock, a job that has not yet read the hold waits
  *     for the hold to commit, then reads "held" and records 'skipped-held';
  *   - while apply or undo holds the lock, no job body can be running or start.
@@ -47,7 +54,7 @@ const barrierKey = jobNameToLockKey('nightlyJobBarrier');
 const holdLockWaitMs = 10_000;
 /** How often a waiting hold, release, apply or undo tries the barrier again. */
 const barrierRetryMs = 50;
-/** setJobHold's transaction outlives the bounded wait (Prisma's default is 5s). */
+/** setJobHold's transaction budget (Prisma's default is 5s). */
 const holdTxTimeoutMs = holdLockWaitMs + 20_000;
 
 /** A refused hold or release; `code` is for the API, the message for a person. */
@@ -103,37 +110,56 @@ export async function takeJobBarrierSharedTx(tx) {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(${barrierKey}::bigint)`;
 }
 
-/**
- * Take the barrier exclusively, waiting at most holdLockWaitMs for running jobs
- * to finish. Must be the transaction's first lock. It only ever TRIES the lock:
- * a blocking exclusive request would make every new shared admission queue
- * behind it (Equoria-puj1e.5.2), so instead jobs that start meanwhile run, and
- * this waits for them too, within the same bound.
- */
-async function excludeJobRunsTx(tx) {
-  const deadline = Date.now() + holdLockWaitMs;
-  for (;;) {
-    const [{ taken }] =
-      await tx.$queryRaw`SELECT pg_try_advisory_xact_lock(${barrierKey}::bigint) AS taken`;
-    if (taken === true) {
-      return;
-    }
-    if (Date.now() >= deadline) {
-      throw new JobHoldError(
-        'A nightly job is running right now. Try again in a minute, once it finishes.',
-        409,
-        'jobsRunning',
-      );
-    }
-    await new Promise(resolve => setTimeout(resolve, barrierRetryMs));
+/** Refused because jobs ran past the bounded wait; nothing changed. */
+function jobsRunningError() {
+  return new JobHoldError(
+    'A nightly job is running right now. Try again in a minute, once it finishes.',
+    409,
+    'jobsRunning',
+  );
+}
+
+/** The barrier was not free when this transaction tried it (lockJobHoldTx). */
+class BarrierTakenError extends JobHoldError {
+  constructor() {
+    const refusal = jobsRunningError();
+    super(refusal.message, refusal.statusCode, refusal.code);
   }
 }
 
 /**
- * Wait out any running job, keep new runs from starting until this transaction
- * ends, lock the control row (creating it, not held, if absent) and return the
- * hold. Serializes hold, release and time-back apply against each other and
- * against every job run. Must be the first statement of the transaction.
+ * Whether the barrier is free right now, as one statement outside any
+ * transaction: the try takes the lock and the statement's own end releases it.
+ * It never waits, so a waiting hold occupies a pooled connection only for this
+ * one statement.
+ */
+async function barrierLooksFree() {
+  const [{ taken }] =
+    await prisma.$queryRaw`SELECT pg_try_advisory_xact_lock(${barrierKey}::bigint) AS taken`;
+  return taken === true;
+}
+
+/**
+ * Take the barrier exclusively on `tx`, without waiting: refused with
+ * BarrierTakenError (409 jobsRunning) when a job run or settlement holds it.
+ * A blocking exclusive request would make every new shared admission queue
+ * behind it (Equoria-puj1e.5.2). Must be the transaction's first lock.
+ */
+async function excludeJobRunsTx(tx) {
+  const [{ taken }] =
+    await tx.$queryRaw`SELECT pg_try_advisory_xact_lock(${barrierKey}::bigint) AS taken`;
+  if (taken !== true) {
+    throw new BarrierTakenError();
+  }
+}
+
+/**
+ * Keep new runs from starting until this transaction ends, lock the control
+ * row (creating it, not held, if absent) and return the hold. Serializes hold,
+ * release and time-back apply against each other and against every job run.
+ * Must be the first statement of the transaction. It does not wait: a running
+ * job refuses it at once (409 jobsRunning); inJobHoldTransaction is the
+ * waiting form every caller uses.
  */
 export async function lockJobHoldTx(tx) {
   await excludeJobRunsTx(tx);
@@ -147,15 +173,50 @@ export async function lockJobHoldTx(tx) {
 }
 
 /**
+ * Run `body(tx, hold)` in a transaction that first holds the barrier
+ * exclusively (lockJobHoldTx), waiting at most holdLockWaitMs for running jobs
+ * and settlements, including ones that start during the wait (owner q398);
+ * past it, refused with 409 jobsRunning and nothing changed.
+ *
+ * The wait holds no pooled connection (Codex desk-round-1203b): it polls with
+ * barrierLooksFree and opens the transaction only once the barrier is free.
+ * If a run slips in first, the transaction's try fails at once and it rolls
+ * back, so it is never open while it waits. Admitted work therefore always
+ * gets a connection for its body, and once a hold has the barrier no job or
+ * settlement is mid-run; the body uses only `tx`.
+ * @template T
+ * @param {(tx: object, hold: object) => Promise<T>} body
+ * @param {{ timeout?: number, maxWait?: number }} [txOptions]
+ * @returns {Promise<T>}
+ */
+export async function inJobHoldTransaction(body, txOptions) {
+  const deadline = Date.now() + holdLockWaitMs;
+  for (;;) {
+    if (await barrierLooksFree()) {
+      try {
+        return await prisma.$transaction(async tx => body(tx, await lockJobHoldTx(tx)), txOptions);
+      } catch (error) {
+        if (!(error instanceof BarrierTakenError)) {
+          throw error;
+        }
+      }
+    }
+    if (Date.now() >= deadline) {
+      throw jobsRunningError();
+    }
+    await new Promise(resolve => setTimeout(resolve, barrierRetryMs));
+  }
+}
+
+/**
  * Hold or release the nightly jobs.
  * @param {{ actor: { id: string, role: string }, held: boolean, reason?: string }} params
  * @returns {Promise<object>} the hold after the change
  */
 export async function setJobHold({ actor, held, reason }) {
   const note = typeof reason === 'string' ? reason.trim().slice(0, maxReasonLength) : '';
-  return prisma.$transaction(
-    async tx => {
-      const before = await lockJobHoldTx(tx);
+  return inJobHoldTransaction(
+    async (tx, before) => {
       if (before.held === held) {
         throw held
           ? new JobHoldError('The nightly jobs are already held.', 409, 'jobsAlreadyHeld')
