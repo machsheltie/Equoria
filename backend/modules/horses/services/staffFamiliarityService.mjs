@@ -317,14 +317,34 @@ async function assignedPairs(kind) {
  * the same game day accrues nothing. Grooms are not here: a groom pair grows only
  * when the player grooms (groomCareService.groomHorse).
  *
+ * Each kind is isolated from the other: if reading one kind's assigned pairs
+ * fails (a pool timeout, a dropped connection), that kind is recorded as
+ * `pairsUnread` in the result and logged, and the other kind still gains its day.
+ *
  * @param {{now?:Date}} [options]
- * @returns {Promise<{gameDay:number, rider:object, trainer:object}>} counts per kind
+ * @returns {Promise<{gameDay:number, rider:object, trainer:object}>} counts per kind:
+ *   `{ accrued, skipped, failed, pairsUnread }`
  */
 export async function accrueAssignedStaffFamiliarity({ now = new Date() } = {}) {
   const summary = { gameDay: gameDayIndex(now) };
   for (const kind of ['rider', 'trainer']) {
-    const counts = { accrued: 0, skipped: 0, failed: 0 };
-    for (const { horseId, staffId } of await assignedPairs(kind)) {
+    const counts = { accrued: 0, skipped: 0, failed: 0, pairsUnread: false };
+    summary[kind] = counts;
+    let pairs;
+    try {
+      pairs = await assignedPairs(kind);
+    } catch (error) {
+      // One kind's failure must not stop the other kind's day. Like a failed pair,
+      // it is in the job's result and the error log; every pair of this kind loses
+      // the day unless the job is run again by hand, which is safe because the run
+      // is idempotent per game day.
+      counts.pairsUnread = true;
+      logger.error(
+        `[staffFamiliarity] ${kind} pairs could not be read; no ${kind} pair accrued: ${error?.message}`,
+      );
+      continue;
+    }
+    for (const { horseId, staffId } of pairs) {
       try {
         const result = await prisma.$transaction(tx =>
           accrueStaffFamiliarityTx(tx, { kind, horseId, staffId, now }),
@@ -332,7 +352,7 @@ export async function accrueAssignedStaffFamiliarity({ now = new Date() } = {}) 
         counts[result.accrued ? 'accrued' : 'skipped'] += 1;
       } catch (error) {
         // One pair's failure must not stop every other horse's day; it is counted
-        // in the job's result (and so in its run log). The job runs once a day, so
+        // in the job's result and logged as an error. The job runs once a day, so
         // a failed pair loses that day unless the job is run again by hand; the
         // run is idempotent per game day, so that re-run is safe.
         counts.failed += 1;
@@ -341,7 +361,6 @@ export async function accrueAssignedStaffFamiliarity({ now = new Date() } = {}) 
         );
       }
     }
-    summary[kind] = counts;
   }
   return summary;
 }

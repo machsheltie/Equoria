@@ -14,7 +14,8 @@
  * endpoints and accrue through the real nightly accrual. Nothing is mocked.
  *
  * Covered here: the groom press accrues the one groom pair and never writes the
- * wrong store; same-day retries; the nightly rider/trainer accrual and its idempotency;
+ * wrong store; same-day retries; the nightly rider/trainer accrual, its idempotency
+ * and its per-kind isolation (a failed read of one kind's pairs spares the other);
  * unassignment and reassignment (the gap does not count); two different people;
  * score bounds; the daily traits (Insecure days 1-7 / 8, Affectionate, Aloof,
  * Resilient, Adaptable) and inert hidden/dormant traits; personality
@@ -35,6 +36,7 @@ import { fetchCsrf } from '../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
 import { prismaRejectionOf } from './helpers/expectPrismaRejection.mjs';
 import { createTestHorse, cleanupTestHorses } from './helpers/createTestHorse.mjs';
+import { createBarrierClient, holdLock } from './helpers/rowLockBarrier.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../utils/gameTime.mjs';
 import { createAssignment } from '../modules/grooms/services/groomAssignmentService.mjs';
 import { groomHorse } from '../modules/grooms/services/groomCareService.mjs';
@@ -430,7 +432,89 @@ describe('riders and trainers accrue in the nightly familiarity pass', () => {
     expect(await pair.rider(horse.id, rider.id)).toMatchObject({ score: 0, activeAssignmentDays: 0 });
     await prisma.horse.update({ where: { id: horse.id }, data: { userId: user.id } });
   });
+
+  // Review v2-1 I-1: reading one kind's pairs failing must not cost the other
+  // kind its day. The fault is a real database error on the real rider query,
+  // with nothing mocked: a second connection (rowLockBarrier's barrier client,
+  // outside the pool under test) holds the rider assignment table, the pass's
+  // rider read queues behind it, and the test cancels exactly that queued
+  // statement with pg_cancel_backend, the same failure a dropped connection or a
+  // cancelled statement gives production. The lock is released at once, so the
+  // trainer read meets a healthy database.
+  it("a failed read of one kind's pairs is reported, and the other kind still gains its day", async () => {
+    const horse = await makeHorse('kindFault');
+    const rider = await makeRider('kindFault', 'methodical');
+    const trainer = await makeTrainer('kindFault', 'focused');
+    await assignRider(rider.id, horse.id);
+    await assignTrainer(trainer.id, horse.id);
+
+    const barrierClient = createBarrierClient();
+    let summary;
+    let pass;
+    try {
+      const barrier = await holdLock(
+        barrierClient,
+        tx => tx.$executeRaw`LOCK TABLE "rider_assignments" IN ACCESS EXCLUSIVE MODE`,
+      );
+      try {
+        pass = accrueAssignedStaffFamiliarity({ now: day(37) });
+        const riderRead = await queuedRiderRead(barrierClient, barrier.pid);
+        await barrierClient.$queryRaw`SELECT pg_cancel_backend(${riderRead}::int) AS cancelled`;
+      } finally {
+        await barrier.release();
+      }
+      summary = await pass;
+    } finally {
+      // If the barrier step failed, the pass is still running: let it finish
+      // before the fixtures are cleaned up (its own outcome is asserted above).
+      await Promise.allSettled([pass]);
+      await barrierClient.$disconnect();
+    }
+
+    // The rider kind is on the record as unread, with nothing accrued for it.
+    expect(summary.rider).toEqual({ accrued: 0, skipped: 0, failed: 0, pairsUnread: true });
+    expect(await pair.rider(horse.id, rider.id)).toMatchObject({ score: 0, activeAssignmentDays: 0 });
+    // The trainer kind still ran and this trainer pair gained its day.
+    expect(summary.trainer).toMatchObject({ failed: 0, pairsUnread: false });
+    expect(summary.trainer.accrued).toBeGreaterThanOrEqual(1);
+    expect(await pair.trainer(horse.id, trainer.id)).toMatchObject({ score: 2, activeAssignmentDays: 1 });
+
+    // Running the job again by hand that day gives the riders their day, and the
+    // trainers nothing twice.
+    const rerun = await accrueAssignedStaffFamiliarity({ now: day(37) });
+    expect(rerun.rider).toMatchObject({ failed: 0, pairsUnread: false });
+    expect(await pair.rider(horse.id, rider.id)).toMatchObject({ score: 2, activeAssignmentDays: 1 });
+    expect(await pair.trainer(horse.id, trainer.id)).toMatchObject({ score: 2, activeAssignmentDays: 1 });
+  }, 60_000);
 });
+
+/**
+ * The pid of the nightly pass's rider-pair read, queued behind the barrier on
+ * the rider assignment table. Other sessions queued on that table (another test
+ * file's cleanup, say) are not it: only the read of active rider assignments is.
+ */
+async function queuedRiderRead(barrierClient, barrierPid, timeoutMs = 15_000) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const rows = await barrierClient.$queryRaw`
+      SELECT pid::int AS pid FROM pg_stat_activity
+      WHERE ${barrierPid}::int = ANY (pg_blocking_pids(pid))
+        AND query LIKE '%rider_assignments%'
+        AND query LIKE '%isActive%'
+        AND query NOT LIKE '%pg_stat_activity%'
+      ORDER BY pid`;
+    if (rows.length === 1) {
+      return Number(rows[0].pid);
+    }
+    if (rows.length > 1) {
+      throw new Error(`Expected one queued rider-pair read behind pid ${barrierPid}; saw ${rows.length}`);
+    }
+    if (Date.now() > deadline) {
+      throw new Error(`Timed out waiting for the rider-pair read to queue behind pid ${barrierPid}`);
+    }
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+}
 
 describe('daily traits act on the pair, in order; hidden and dormant traits are inert', () => {
   it('Insecure: +1 on active days 1-7, +2 from day 8, and a gap does not use up a day', async () => {
