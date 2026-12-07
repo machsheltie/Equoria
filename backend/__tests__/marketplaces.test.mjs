@@ -329,6 +329,13 @@ describe('generateRandomTrainer', () => {
       expect(t.sessionRate).toBe(staffLevelFee(t.starLevel));
     }
   });
+
+  it('skillLevel is one of known levels', () => {
+    const valid = new Set(Object.keys(trainerMarketplaceConfig.skillDistribution));
+    for (let i = 0; i < 20; i++) {
+      expect(valid.has(generateRandomTrainer().skillLevel)).toBe(true);
+    }
+  });
 });
 
 // ---------------------------------------------------------------------------

@@ -40,7 +40,6 @@ const marketplaceData: MarketplaceData = {
       marketplaceId: 'groom-budget',
       firstName: 'Tom',
       lastName: 'Fields',
-      starLevel: 'rookie',
       personality: 'patient',
       experience: 1,
       sessionRate: 30,
