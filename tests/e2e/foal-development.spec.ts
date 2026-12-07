@@ -21,8 +21,8 @@ import { foalMareNow } from './fixtures/foaling';
  *    skip the wait by running the real foaling service from this process
  *    (fixtures/foaling.ts) to mint a real foal owned by the session user
  *    (Equoria-6w3ur, Equoria-6nl3j).
- *  - The newborn foal starts at currentDay 0 / maxDay 6 with no traits.
- *    We prove the retired develop endpoint cannot move the development day
+ *  - The newborn foal uses Eastern-calendar age and the horse's bond score.
+ *    We prove the retired develop endpoint cannot change age or bond
  *    (Equoria-mwjst) and the retired reveal-traits endpoint is gone
  *    (Equoria-gu8jk; owner ruling 2026-10-20: players never reveal traits).
  *
@@ -256,11 +256,13 @@ test.describe('Foal Development Lifecycle (one horse page: /foals/:id lands on /
       const res = await session.request.get(`/api/v1/foals/${foalId}/development`);
       expect(res.ok(), `GET /development returned ${res.status()}`).toBeTruthy();
       const json = (await res.json()) as {
-        data?: {
-          development?: { currentDay?: number; bondingLevel?: number };
-        };
+        data?: { ageInDays?: number; bondScore?: number };
       };
-      return json.data?.development;
+      const ageInDays = json.data?.ageInDays;
+      const bondScore = json.data?.bondScore;
+      expect(Number.isInteger(ageInDays), 'GET /development must return ageInDays').toBe(true);
+      expect(Number.isInteger(bondScore), 'GET /development must return bondScore').toBe(true);
+      return { ageInDays, bondScore };
     };
 
     const before = await readDevelopment();

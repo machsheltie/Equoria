@@ -1,6 +1,6 @@
 // Equoria-pq3oi: relocated from backend/models/ to backend/modules/horses/models/.
 // Paths adjusted for the new depth (models→horses→modules→backend→repo).
-import prisma from '../../../../packages/database/prismaClient.mjs';
+import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { gameYearsFromDays, getHorseAgeDays } from '../../../utils/horseAge.mjs';
 import { isFoalAge } from '../../../constants/schema.mjs';
@@ -40,80 +40,85 @@ async function getFoalDevelopment(foalId) {
 
   logger.info(`[foalModel.getFoalDevelopment] Getting development data for foal ${parsedFoalId}`);
 
-  // Get foal basic info
-  const foal = await prisma.horse.findUnique({
-    where: { id: parsedFoalId },
-    select: {
-      id: true,
-      name: true,
-      dateOfBirth: true,
-      bondScore: true,
-      breed: { select: { name: true } },
-      user: { select: { firstName: true } },
-      foalDevelopment: { select: { id: true } },
+  const development = await prisma.$transaction(
+    async tx => {
+      // Grooming locks Horse before updating bond, activity and milestones.
+      // Take the same lock before reading any of those fields.
+      await tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${parsedFoalId} FOR UPDATE`;
+      const foal = await tx.horse.findUnique({
+        where: { id: parsedFoalId },
+        select: {
+          id: true,
+          name: true,
+          dateOfBirth: true,
+          bondScore: true,
+          breed: { select: { name: true } },
+          user: { select: { firstName: true } },
+          foalDevelopment: { select: { id: true } },
+        },
+      });
+
+      if (!foal) {
+        // Equoria-4xwyi: typed 404 (AppError) so foalController.getFoalDevelopmentHandler
+        // can detect not-found by type, not error.message.includes('not found'). Raw
+        // AppError preserves the exact 'Foal not found' message the controller echoes.
+        throw new AppError('Foal not found', 404);
+      }
+
+      const now = new Date();
+      const ageInDays = getHorseAgeDays(foal.dateOfBirth, now);
+      const ageInWeeks = gameYearsFromDays(ageInDays);
+      if (!isFoalAge(ageInWeeks)) {
+        throw new Error('Horse is not a foal (age 3 or older)');
+      }
+
+      // Keep the development record available to the next-actions feed.
+      if (!foal.foalDevelopment) {
+        await tx.$executeRaw`
+          INSERT INTO "foal_development" ("foalId", "updatedAt")
+          VALUES (${parsedFoalId}, NOW())
+          ON CONFLICT ("foalId") DO NOTHING`;
+      }
+
+      const activityHistory = await tx.foalActivity.findMany({
+        where: { foalId: parsedFoalId },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+      });
+
+      // Keep display badges current even if the foal has never had a groom interaction.
+      const { completedMilestones: milestoneStore } = await detectAndRecordFoalMilestonesCore(
+        tx,
+        parsedFoalId,
+        { now },
+      );
+
+      return {
+        foal: {
+          id: foal.id,
+          name: foal.name,
+          age: ageInWeeks,
+          breed: foal.breed?.name || 'Unknown',
+          owner: foal.user?.firstName || 'Unknown',
+        },
+        ageInDays,
+        ageInWeeks,
+        birthDate: foal.dateOfBirth.toISOString(),
+        bondScore: foal.bondScore,
+        activityHistory: activityHistory.map(activity => ({
+          id: activity.id,
+          day: activity.day,
+          activityType: activity.activityType,
+          outcome: activity.outcome,
+          bondingChange: activity.bondingChange,
+          description: activity.description,
+          timestamp: activity.createdAt,
+        })),
+        completedMilestones: toCompletedMilestonesArray(milestoneStore),
+      };
     },
-  });
-
-  if (!foal) {
-    // Equoria-4xwyi: typed 404 (AppError) so foalController.getFoalDevelopmentHandler
-    // can detect not-found by type, not error.message.includes('not found'). Raw
-    // AppError preserves the exact 'Foal not found' message the controller echoes.
-    throw new AppError('Foal not found', 404);
-  }
-
-  const now = new Date();
-  const ageInDays = getHorseAgeDays(foal.dateOfBirth, now);
-  const ageInWeeks = gameYearsFromDays(ageInDays);
-  if (!isFoalAge(ageInWeeks)) {
-    throw new Error('Horse is not a foal (age 3 or older)');
-  }
-
-  const development = await prisma.$transaction(async tx => {
-    // Keep the development record available to the next-actions feed.
-    if (!foal.foalDevelopment) {
-      await tx.$executeRaw`
-        INSERT INTO "foal_development" ("foalId", "updatedAt")
-        VALUES (${parsedFoalId}, NOW())
-        ON CONFLICT ("foalId") DO NOTHING`;
-    }
-
-    const activityHistory = await tx.foalActivity.findMany({
-      where: { foalId: parsedFoalId },
-      orderBy: { createdAt: 'desc' },
-      take: 20,
-    });
-
-    // Keep display badges current even if the foal has never had a groom interaction.
-    const { completedMilestones: milestoneStore } = await detectAndRecordFoalMilestonesCore(
-      tx,
-      parsedFoalId,
-      { now },
-    );
-
-    return {
-      foal: {
-        id: foal.id,
-        name: foal.name,
-        age: ageInWeeks,
-        breed: foal.breed?.name || 'Unknown',
-        owner: foal.user?.firstName || 'Unknown',
-      },
-      ageInDays,
-      ageInWeeks,
-      birthDate: foal.dateOfBirth.toISOString(),
-      bondScore: foal.bondScore,
-      activityHistory: activityHistory.map(activity => ({
-        id: activity.id,
-        day: activity.day,
-        activityType: activity.activityType,
-        outcome: activity.outcome,
-        bondingChange: activity.bondingChange,
-        description: activity.description,
-        timestamp: activity.createdAt,
-      })),
-      completedMilestones: toCompletedMilestonesArray(milestoneStore),
-    };
-  });
+    { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+  );
 
   logger.info(`[foalModel.getFoalDevelopment] Retrieved development data for foal ${parsedFoalId}`);
   return development;

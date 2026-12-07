@@ -492,6 +492,45 @@ describe('groom horse: foals follow the band schedule', () => {
     });
   }, 60000);
 
+  it('development shows the committed bond, activity and badge together when grooming overlaps', async () => {
+    const foal = await makeHorse(alice, 'development-race', { ageDays: 3, bondScore: 22 });
+    const groom = await makeGroom(alice, 'development-race-groom');
+    await assign(alice, foal, groom);
+    const synergy = await prisma.groomHorseSynergy.create({
+      data: { horseId: foal.id, groomId: groom.id },
+    });
+    const developmentUrl = `/api/v1/foals/${foal.id}/development`;
+
+    // Grooming writes bond, the badge and activity before updating synergy.
+    // Pause its final update so the GET arrives just before grooming commits.
+    const barrier = await holdLock(
+      barrierClient,
+      tx => tx.$queryRaw`SELECT "id" FROM "groom_horse_synergies" WHERE "id" = ${synergy.id} FOR UPDATE`,
+    );
+    const grooming = Promise.resolve(post(alice, groomUrl(foal), { activity: 'leading' }));
+    let development;
+    try {
+      await barrier.waitForQueued(1, 4000);
+      development = Promise.resolve(get(alice, developmentUrl));
+      await barrier.waitForQueued(2, 4000);
+    } finally {
+      await barrier.release();
+      await Promise.allSettled([grooming, development]);
+    }
+
+    expect((await grooming).status).toBe(200);
+    const response = await development;
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({
+      bondScore: 27,
+      activityHistory: [expect.objectContaining({ activityType: 'leading', bondingChange: 5 })],
+      completedMilestones: [{ id: 'bond-25', timestamp: expect.any(String) }],
+    });
+    const retry = await get(alice, developmentUrl);
+    expect(retry.status).toBe(200);
+    expect(retry.body.data).toEqual(response.body.data);
+  }, 60000);
+
   it('the birth day is day 1, day 21 is the last foal day, and day 22 is grown', async () => {
     const newborn = await makeHorse(alice, 'born-today', { ageDays: 0 });
     const lastDay = await makeHorse(alice, 'day21', { ageDays: 20 });
