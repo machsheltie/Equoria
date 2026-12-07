@@ -1,8 +1,7 @@
 /**
  * Breeding Prediction Service
  *
- * The per-horse breeding data summary (GET /horses/:id/breeding-data) and the
- * temperament compatibility of a pair.
+ * The per-horse breeding data summary (GET /horses/:id/breeding-data).
  *
  * Owner ruling 2026-10-19 (Equoria-6dace fix round 1): the pair inheritance
  * functions that read BOTH parents' raw trait history — another player's
@@ -37,92 +36,6 @@ const ageCutoffDays = 1460; // 4 years in days
 const negativeTraits = Object.freeze(getTraitsByType('negative'));
 
 /**
- * Calculate temperament influence and compatibility
- * @param {number} stallionId - ID of the stallion
- * @param {number} mareId - ID of the mare
- * @returns {Object} Temperament influence analysis
- */
-export async function calculateTemperamentInfluence(stallionId, mareId) {
-  logger.info(
-    `[breedingPredictionService.calculateTemperamentInfluence] Calculating temperament influence for stallion ${stallionId} and mare ${mareId}`,
-  );
-
-  // Get horse temperaments
-  const stallion = await prisma.horse.findUnique({
-    where: { id: stallionId },
-    select: { temperament: true },
-  });
-
-  const mare = await prisma.horse.findUnique({
-    where: { id: mareId },
-    select: { temperament: true },
-  });
-
-  if (!stallion || !mare) {
-    // Equoria-ywsid: throw a TYPED NotFoundError (AppError subclass, statusCode
-    // 404) for the missing-horse case so any HTTP handler can detect not-found
-    // by type (AppError.isAppError + statusCode===404) rather than the fragile
-    // error.message.includes('not found') string-sniff (the Equoria-93lhj
-    // antipattern). Two horses are involved here (no single id), so the bare
-    // NotFoundError('Horse') yields the identical message 'Horse not found' —
-    // the original message is preserved verbatim.
-    throw new NotFoundError('Horse');
-  }
-
-  // Calculate compatibility score
-  const compatibilityMatrix = {
-    'calm-calm': 85,
-    'calm-spirited': 70,
-    'calm-gentle': 90,
-    'spirited-spirited': 60,
-    'spirited-calm': 70,
-    'spirited-gentle': 65,
-    'gentle-gentle': 95,
-    'gentle-calm': 90,
-    'gentle-spirited': 65,
-  };
-
-  const compatibilityKey = `${stallion.temperament}-${mare.temperament}`;
-  const compatibilityScore = compatibilityMatrix[compatibilityKey] || 50;
-
-  // Predict offspring temperament
-  const temperamentPredictions = {
-    'calm-calm': ['calm', 'gentle'],
-    'calm-spirited': ['calm', 'spirited', 'balanced'],
-    'spirited-spirited': ['spirited', 'fiery'],
-    'gentle-gentle': ['gentle', 'calm'],
-  };
-
-  const predictedOffspringTemperament = temperamentPredictions[compatibilityKey] || ['balanced'];
-
-  // Calculate trait influence modifiers
-  const traitInfluenceModifiers = {
-    boldness:
-      stallion.temperament === 'spirited' ? 1.2 : mare.temperament === 'spirited' ? 1.1 : 1.0,
-    empathy: mare.temperament === 'gentle' ? 1.3 : stallion.temperament === 'gentle' ? 1.2 : 1.0,
-    calmness: stallion.temperament === 'calm' ? 1.2 : mare.temperament === 'calm' ? 1.1 : 1.0,
-    energy: stallion.temperament === 'spirited' ? 1.3 : mare.temperament === 'spirited' ? 1.2 : 1.0,
-  };
-
-  const result = {
-    stallionId,
-    mareId,
-    stallionTemperament: stallion.temperament,
-    mareTemperament: mare.temperament,
-    compatibilityScore,
-    predictedOffspringTemperament,
-    traitInfluenceModifiers,
-    calculatedAt: new Date(),
-  };
-
-  logger.info(
-    `[breedingPredictionService.calculateTemperamentInfluence] Calculated temperament compatibility: ${compatibilityScore}`,
-  );
-
-  return result;
-}
-
-/**
  * Generate comprehensive breeding data for a horse
  * @param {number} horseId - ID of the horse
  * @returns {Object} Complete breeding data summary
@@ -139,7 +52,6 @@ export async function generateBreedingData(horseId) {
       id: true,
       name: true,
       sex: true,
-      temperament: true,
       epigeneticModifiers: true,
     },
   });
@@ -198,32 +110,12 @@ export async function generateBreedingData(horseId) {
     totalFlags: positive.length + negative.length + hiddenCount,
   };
 
-  // Calculate temperament influence data
-  const temperamentInfluence = {
-    temperament: horse.temperament,
-    traitAffinities: {
-      boldness:
-        horse.temperament === 'spirited' ? 'high' : horse.temperament === 'calm' ? 'low' : 'medium',
-      empathy:
-        horse.temperament === 'gentle'
-          ? 'high'
-          : horse.temperament === 'spirited'
-            ? 'low'
-            : 'medium',
-      calmness:
-        horse.temperament === 'calm' ? 'high' : horse.temperament === 'spirited' ? 'low' : 'medium',
-      energy:
-        horse.temperament === 'spirited' ? 'high' : horse.temperament === 'calm' ? 'low' : 'medium',
-    },
-  };
-
   const result = {
     horseId,
     horseName: horse.name,
     sex: horse.sex,
     traitSummary,
     epigeneticFlags,
-    temperamentInfluence,
     hasInsufficientData: traitHistory.length === 0,
     breedingQuality: calculateBreedingQuality(traitSummary, epigeneticFlags),
     generatedAt: new Date(),

@@ -161,50 +161,9 @@ describe('Breeding Prediction System', () => {
 
   // The pair inheritance / flag inheritance / offspring prediction tests were
   // deleted with calculateInheritanceProbabilities, calculateFlagInheritanceScore
-  // and predictOffspringTraits (owner ruling 2026-10-19, Equoria-6dace).
-  describe('Inheritance Probability Logic', () => {
-    it('should calculate temperament influence modifiers', async () => {
-      // Create trait history with temperament-related traits
-      await prisma.traitHistoryLog.create({
-        data: {
-          horseId: testStallion.id,
-          traitName: 'bold',
-          sourceType: 'milestone',
-          isEpigenetic: true,
-          ageInDays: 45,
-          groomId: null,
-          bondScore: 70,
-          influenceScore: 5,
-        },
-      });
-
-      await prisma.traitHistoryLog.create({
-        data: {
-          horseId: testMare.id,
-          traitName: 'gentle',
-          sourceType: 'groom',
-          isEpigenetic: true,
-          ageInDays: 60,
-          groomId: testGroom.id,
-          bondScore: 85,
-          influenceScore: 6,
-        },
-      });
-
-      const { calculateTemperamentInfluence } = await import('../services/breedingPredictionService.mjs');
-
-      const influence = await calculateTemperamentInfluence(testStallion.id, testMare.id);
-
-      expect(influence.stallionTemperament).toBe('spirited');
-      expect(influence.mareTemperament).toBe('calm');
-      expect(influence.compatibilityScore).toBeGreaterThan(0);
-      expect(influence.predictedOffspringTemperament).toBeDefined();
-      expect(influence.traitInfluenceModifiers).toBeDefined();
-      expect(influence.traitInfluenceModifiers.boldness).toBeDefined();
-      expect(influence.traitInfluenceModifiers.empathy).toBeDefined();
-    });
-  });
-
+  // and predictOffspringTraits (owner ruling 2026-10-19, Equoria-6dace). The
+  // temperament-influence modifier test went with calculateTemperamentInfluence
+  // (owner ruling 2026-12-07, Q-DESK-471, Equoria-ynttm).
   describe('API Extension', () => {
     it('should extend breeding-data endpoint with prediction data', async () => {
       // Create some trait history
@@ -234,7 +193,36 @@ describe('Breeding Prediction System', () => {
       // Owner ruling 2026-10-28 (q169): the category counts are removed.
       expect(response.body.data.breedingData).not.toHaveProperty('flagInheritanceScore');
       expect(response.body.data.breedingData.epigeneticFlags).toBeDefined();
-      expect(response.body.data.breedingData.temperamentInfluence).toBeDefined();
+      // Owner ruling 2026-12-07 (Q-DESK-471, Equoria-ynttm): the dead temperamentInfluence block is gone.
+      expect(response.body.data.breedingData).not.toHaveProperty('temperamentInfluence');
+    });
+
+    // Owner ruling 2026-12-07 (Q-DESK-471, Equoria-ynttm): only the dead
+    // temperamentInfluence block left the response; every other field stays.
+    it('breeding-data carries no temperamentInfluence and keeps the rest of its shape', async () => {
+      const response = await request(app)
+        .get(`/api/v1/horses/${testStallion.id}/breeding-data`)
+        .set('Origin', 'http://localhost:3000')
+        .set('Authorization', authToken);
+
+      expect(response.status).toBe(200);
+      const { breedingData } = response.body.data;
+      expect(Object.keys(breedingData).sort()).toEqual(
+        [
+          'breedingQuality',
+          'epigeneticFlags',
+          'generatedAt',
+          'hasInsufficientData',
+          'horseId',
+          'horseName',
+          'sex',
+          'traitSummary',
+        ].sort(),
+      );
+      expect(breedingData.horseId).toBe(testStallion.id);
+      expect(breedingData.hasInsufficientData).toBe(true);
+      // No trait rows; two revealed positive flags earn 1 point (unchanged scoring) → 'fair'.
+      expect(breedingData.breedingQuality).toBe('fair');
     });
 
     it('should require authentication for breeding-data endpoint', async () => {

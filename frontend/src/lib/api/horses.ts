@@ -45,10 +45,6 @@ export interface HorseBreedingData {
     totalTraits: number;
     [key: string]: unknown;
   };
-  temperamentInfluence?: {
-    temperament?: string;
-    [key: string]: unknown;
-  };
   [key: string]: unknown;
 }
 

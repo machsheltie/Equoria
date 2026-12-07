@@ -2,13 +2,9 @@
  * breedingPredictionService branch-coverage tests (Equoria-jkht coverage sprint).
  *
  * Pure-path tests (no DB fixture):
- *   calculateTemperamentInfluence — non-existent IDs → throws 'Horse not found'
  *   generateBreedingData — non-existent ID → throws
  *
  * DB-fixture branch coverage:
- *   calculateTemperamentInfluence:
- *     known key 'calm-gentle' → compatibilityScore=90, predictedOffspringTemperament=['balanced']
- *     unknown key (calm+null) → compatibilityScore=50
  *   generateBreedingData:
  *     horse with traits → hasInsufficientData=false, breedingQuality calculated
  *     horse without traits → hasInsufficientData=true, breedingQuality='poor'
@@ -19,7 +15,7 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
-import { calculateTemperamentInfluence, generateBreedingData } from '../services/breedingPredictionService.mjs';
+import { generateBreedingData } from '../services/breedingPredictionService.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 // Equoria-odjt: spread a CI-proven valid colorGenotype+phenotype so fixture
 // horses can never leak as NULL-phenotype rows.
@@ -30,12 +26,6 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
 // ── Pure-path tests — no fixture ──────────────────────────────────────────────
-
-describe('calculateTemperamentInfluence — non-existent horses', () => {
-  it('throws "Horse not found" for non-existent IDs', async () => {
-    await expect(calculateTemperamentInfluence(999999991, 999999992)).rejects.toThrow('Horse not found');
-  });
-});
 
 describe('generateBreedingData — non-existent horse', () => {
   it('throws when horse does not exist', async () => {
@@ -177,26 +167,6 @@ describe('breedingPredictionService — DB fixture branch coverage (Equoria-jkht
 
   afterAll(() => cleanup.run(), 30000);
 
-  // ── calculateTemperamentInfluence branches ──────────────────────────────────
-
-  it('calculateTemperamentInfluence: known key "calm-gentle" → compatibilityScore=90', async () => {
-    const result = await calculateTemperamentInfluence(bpsStallionCalm.id, bpsMareGentle.id);
-    expect(result.stallionTemperament).toBe('calm');
-    expect(result.mareTemperament).toBe('gentle');
-    expect(result.compatibilityScore).toBe(90);
-    // 'calm-gentle' is not in temperamentPredictions → ['balanced']
-    expect(result.predictedOffspringTemperament).toEqual(['balanced']);
-    expect(result.traitInfluenceModifiers.empathy).toBe(1.3); // mare.temperament==='gentle'
-    expect(result.traitInfluenceModifiers.calmness).toBe(1.2); // stallion.temperament==='calm'
-  });
-
-  it('calculateTemperamentInfluence: unknown key (calm + null temperament) → compatibilityScore=50', async () => {
-    // bpsHorseNoTraits has temperament=null → key='calm-null' → not in matrix → 50
-    const result = await calculateTemperamentInfluence(bpsStallionCalm.id, bpsHorseNoTraits.id);
-    expect(result.compatibilityScore).toBe(50);
-    expect(result.predictedOffspringTemperament).toEqual(['balanced']);
-  });
-
   // ── generateBreedingData branches ───────────────────────────────────────────
 
   it('generateBreedingData: horse with traits → hasInsufficientData=false, quality computed', async () => {
@@ -212,7 +182,6 @@ describe('breedingPredictionService — DB fixture branch coverage (Equoria-jkht
     // 2026-10-28 (q170): no rare bonus. score = 2 (traits≥4) - 1 (negative) = 1 → 'fair'
     expect(result.breedingQuality).toBe('fair');
     expect(result.epigeneticFlags).toBeDefined();
-    expect(result.temperamentInfluence.temperament).toBe('calm');
   });
 
   // Owner ruling 2026-10-28 (q170): the quality label gives no rare-trait
@@ -230,7 +199,8 @@ describe('breedingPredictionService — DB fixture branch coverage (Equoria-jkht
     const result = await generateBreedingData(bpsStallionCalm.id);
     expect(result.traitSummary).not.toHaveProperty('traitsByCategory');
     expect(result).not.toHaveProperty('flagInheritanceScore');
-    expect(result.temperamentInfluence).not.toHaveProperty('breedingCompatibility');
+    // Owner ruling 2026-12-07 (Q-DESK-471, Equoria-ynttm): the dead temperamentInfluence block is gone.
+    expect(result).not.toHaveProperty('temperamentInfluence');
   });
 
   it('generateBreedingData: horse without traits → hasInsufficientData=true, quality="poor"', async () => {
@@ -238,14 +208,5 @@ describe('breedingPredictionService — DB fixture branch coverage (Equoria-jkht
     expect(result.hasInsufficientData).toBe(true);
     expect(result.traitSummary.totalTraits).toBe(0);
     expect(result.breedingQuality).toBe('poor');
-  });
-
-  it('generateBreedingData: temperamentInfluence affinities computed correctly for "calm"', async () => {
-    const result = await generateBreedingData(bpsStallionCalm.id);
-    const { traitAffinities } = result.temperamentInfluence;
-    // calm: boldness=low, empathy=medium, calmness=high, energy=low
-    expect(traitAffinities.boldness).toBe('low');
-    expect(traitAffinities.calmness).toBe('high');
-    expect(traitAffinities.energy).toBe('low');
   });
 });

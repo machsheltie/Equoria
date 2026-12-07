@@ -7,14 +7,13 @@
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
-import { calculateTemperamentInfluence, generateBreedingData } from '../services/breedingPredictionService.mjs';
+import { generateBreedingData } from '../services/breedingPredictionService.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 // Equoria-odjt: spread a CI-proven valid colorGenotype+phenotype so fixture
 // horses can never leak as NULL-phenotype rows.
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
-import { realDateOrReason } from '../../../__tests__/helpers/expectRealDate.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
 let user;
@@ -73,22 +72,6 @@ afterAll(() => cleanup.run(), 30000);
 // calculateInheritanceProbabilities / calculateFlagInheritanceScore /
 // predictOffspringTraits were deleted with their tests (owner ruling
 // 2026-10-19, Equoria-6dace fix round 1).
-
-describe('calculateTemperamentInfluence', () => {
-  it('throws for non-existent horse IDs', async () => {
-    await expect(calculateTemperamentInfluence(999999999, 999999998)).rejects.toThrow();
-  });
-
-  it('returns compatibility shape for valid pair', async () => {
-    const result = await calculateTemperamentInfluence(stallion.id, mare.id);
-    expect(result.stallionId).toBe(stallion.id);
-    expect(result.mareId).toBe(mare.id);
-    expect(typeof result.compatibilityScore).toBe('number');
-    expect(Array.isArray(result.predictedOffspringTemperament)).toBe(true);
-    expect(typeof result.traitInfluenceModifiers).toBe('object');
-    expect(realDateOrReason(result.calculatedAt)).toBe('valid date');
-  });
-});
 
 describe('generateBreedingData', () => {
   it('throws for non-existent horse', async () => {

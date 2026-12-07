@@ -120,11 +120,8 @@ export interface HorseBreedingData {
     hidden: string[];
     totalFlags: number;
   };
-  temperamentInfluence: {
-    temperament: string;
-    traitAffinities: Record<string, 'high' | 'medium' | 'low'>;
-    // No breeding compatibility block (owner ruling 2026-10-28, q167).
-  };
+  // No temperamentInfluence block (owner ruling 2026-12-07, Q-DESK-471) and no
+  // breeding compatibility block (owner ruling 2026-10-28, q167).
   hasInsufficientData: boolean;
   breedingQuality: 'exceptional' | 'excellent' | 'good' | 'fair' | 'poor';
   generatedAt: Date;
