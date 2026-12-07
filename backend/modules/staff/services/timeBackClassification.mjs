@@ -115,6 +115,17 @@ export const neverMovedFields = Object.freeze([
   'GroomHorseSynergy.lastAssignedAt',
   'GroomHorseSynergy.createdAt',
   'GroomHorseSynergy.updatedAt',
+  // Equoria-40uae: the rider and trainer familiarity pairs are the same kind of
+  // record as the groom pair above. Their days accrue by Eastern game-day index
+  // (an Int), so no clock of play reads these.
+  'HorseRiderRelationship.firstAssignedAt',
+  'HorseRiderRelationship.lastAssignedAt',
+  'HorseRiderRelationship.createdAt',
+  'HorseRiderRelationship.updatedAt',
+  'HorseTrainerRelationship.firstAssignedAt',
+  'HorseTrainerRelationship.lastAssignedAt',
+  'HorseTrainerRelationship.createdAt',
+  'HorseTrainerRelationship.updatedAt',
   'GroomAssignmentLog.assignedAt',
   'GroomAssignmentLog.unassignedAt',
   'GroomAssignmentLog.createdAt',
