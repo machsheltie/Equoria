@@ -20,7 +20,7 @@ import { isFoalAge } from '../../../constants/schema.mjs';
 import { retirementAgeYears } from '../../../constants/horseAgePolicy.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import { gameYearsFromDays, getHorseAgeDays } from '../../../utils/horseAge.mjs';
-import { publicTraitModifiers } from '../../../utils/publicTraitView.mjs';
+import { horseTraitView } from './horseTraitViewPort.mjs';
 
 export const maxLookupResults = 20;
 const maxQueryLength = 40;
@@ -81,7 +81,7 @@ function describe(horse, sireNames, includeHidden, now) {
     retired: age !== null && age >= retirementAgeYears,
     pregnancy,
     foalDevelopmentDay: horse.foalDevelopment && age !== null && isFoalAge(age) ? ageDays : null,
-    epigeneticModifiers: publicTraitModifiers(horse.epigeneticModifiers, { includeHidden }),
+    epigeneticModifiers: horseTraitView(horse.epigeneticModifiers, { includeHidden }),
   };
 }
 

@@ -1,6 +1,6 @@
 /**
  * Epigenetic trait definitions and lookups. The live at-birth roll is
- * utils/applyEpigeneticTraitsAtBirth.mjs; the orphaned calculateEpigeneticTraits
+ * modules/traits/services/applyEpigeneticTraitsAtBirth.mjs; the orphaned calculateEpigeneticTraits
  * model that this file used to carry (it had no caller outside its tests) was
  * removed with the owner ruling of 2026-10-26, Equoria-b76x0.
  */

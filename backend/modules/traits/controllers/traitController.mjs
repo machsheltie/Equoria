@@ -7,7 +7,7 @@
  * traits for themselves).
  */
 
-import { playerTraitDefinition } from '../../../utils/epigeneticTraits.mjs';
+import { playerTraitDefinition } from '../rules/epigeneticTraits.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
@@ -15,7 +15,7 @@ import {
   dormantTraitKeys,
   publicTraitModifiers,
   visibleTraitKeys,
-} from '../../../utils/publicTraitView.mjs';
+} from '../services/publicTraitView.mjs';
 import { markTraitsSeen, seenTraitKeys } from '../services/traitSeenService.mjs';
 import { can } from '../../staff/index.mjs';
 

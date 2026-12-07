@@ -7,7 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import { traitCategoryLabel } from '../traitLabels';
 
-// Values in backend/utils/epigeneticTraits.mjs definitions.
+// Values in backend/modules/traits/rules/epigeneticTraits.mjs definitions.
 describe('trait labels', () => {
   it.each([
     ['epigenetic', 'Care Trait'],

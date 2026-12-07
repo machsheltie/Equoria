@@ -25,7 +25,7 @@ import {
   revealAllGrowthItems,
   revealRandomGrowthItems,
 } from '../constants/staffGrowth.mjs';
-import { getTraitDefinition, traitRosterIds } from '../utils/epigeneticTraits.mjs';
+import { getTraitDefinition, traitRosterIds } from '../modules/traits/index.mjs';
 import { staffPersonalityLabel } from '../utils/staffPublicView.mjs';
 
 const staffTables = Object.freeze({

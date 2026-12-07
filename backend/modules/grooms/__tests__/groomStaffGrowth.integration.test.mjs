@@ -23,7 +23,7 @@ import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { releaseGroomTx } from '../services/groomEngagementService.mjs';
 import { recordStaffShowsTx } from '../../../services/staffGrowthService.mjs';
-import { getTraitDefinition } from '../../../utils/epigeneticTraits.mjs';
+import { getTraitDefinition } from '../../traits/index.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 const prefix = 'TestFixture-xlw03-groom';

@@ -16,7 +16,7 @@ import {
   validateTaskLog,
   getFoalCareSummary,
   resetFoalCareStreak,
-} from '../../../utils/foalTaskLogManager.mjs';
+} from '../services/foalTaskLogManager.mjs';
 
 const daysAgo = days => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 

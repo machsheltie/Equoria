@@ -24,11 +24,10 @@
 import { validationResult } from 'express-validator';
 // Equoria-pq3oi: foalModel moved into the horses module; this cross-module
 // (breeding → horses) import now routes through the horses public-API barrel.
-import { getFoalDevelopment } from '../../horses/index.mjs';
+import { getFoalDevelopment, isFoalByBirthDate } from '../../horses/index.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import { publicTraitModifiers } from '../../../utils/publicTraitView.mjs';
+import { publicTraitModifiers } from '../../traits/index.mjs';
 import { can } from '../../staff/index.mjs';
-import { isFoalByBirthDate } from '../../../utils/foalAgeUtils.mjs';
 import { getHorseAgeDays } from '../../../utils/horseAge.mjs';
 import logger from '../../../utils/logger.mjs';
 import AppError from '../../../errors/AppError.mjs';

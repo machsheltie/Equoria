@@ -21,7 +21,7 @@ import {
   hasActiveFragile,
 } from '../rules/fragilePenalty.mjs';
 import { DISCIPLINES, disciplineValues } from '../../../constants/schema.mjs';
-import { getTraitDefinition } from '../../../utils/epigeneticTraits.mjs';
+import { getTraitDefinition } from '../../traits/index.mjs';
 
 const flat = v => ({
   speed: v,

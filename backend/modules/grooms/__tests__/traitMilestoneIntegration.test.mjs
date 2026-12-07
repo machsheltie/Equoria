@@ -14,7 +14,7 @@
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import { getFoalCareSummary } from '../../../utils/foalTaskLogManager.mjs';
+import { getFoalCareSummary } from '../services/foalTaskLogManager.mjs';
 // Equoria-odjt: spread a CI-proven valid colorGenotype+phenotype so fixture
 // horses can never leak as NULL-phenotype rows.
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';

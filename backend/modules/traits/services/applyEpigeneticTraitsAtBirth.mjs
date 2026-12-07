@@ -37,7 +37,7 @@
  *     hidden), which made a store-bred foal's traits visible by chance.
  *
  * Only roster traits are generated (owner ruling 2026-10-27, q117: the
- * twenty-trait roster in utils/epigeneticTraits.mjs replaces the old one).
+ * twenty-trait roster in modules/traits/rules/epigeneticTraits.mjs replaces the old one).
  * The rolls that produced names no longer on it were removed: reactive and
  * lowImmunity from inbreeding, legacyTalent from a strong lineage, and
  * lowImmunity from poor feed. A parent's off-roster trait is never inherited.
@@ -51,15 +51,15 @@
  * Determinism: pass `seed` (number) or `rng` (a function returning [0, 1))
  * for reproducible rolls in tests. With neither, Math.random is used.
  *
- * Canonical trait keys (camelCase) only — see backend/utils/epigeneticTraitKeyMap.mjs.
+ * Canonical trait keys (camelCase) only — see backend/modules/traits/rules/epigeneticTraitKeyMap.mjs.
  *
  * Every log line here is per birth and routine, so it is debug (Equoria-erpmu):
  * at info, the flat-rate test's ~37,000 seeded births wrote ~121,000 lines and
  * took 930 s instead of 1 s.
  */
 
-import logger from './logger.mjs';
-import { getTraitDefinition, isRosterTrait } from './epigeneticTraits.mjs';
+import logger from '../../../utils/logger.mjs';
+import { getTraitDefinition, isRosterTrait } from '../rules/epigeneticTraits.mjs';
 
 /**
  * Small deterministic LCG so seeded runs are reproducible. Mirrors the

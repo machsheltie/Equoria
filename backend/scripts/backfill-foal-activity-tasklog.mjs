@@ -43,7 +43,7 @@ import { fileURLToPath } from 'node:url';
 import {
   deriveTaskCountsFromActivities,
   reconcileTaskLogFromActivities,
-} from '../utils/foalActivityStore.mjs';
+} from '../modules/grooms/index.mjs';
 
 const args = process.argv.slice(2);
 const printOnly = args.includes('--print-only');

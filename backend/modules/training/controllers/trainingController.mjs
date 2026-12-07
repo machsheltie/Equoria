@@ -12,7 +12,7 @@ import { msPerWeek } from '../../../constants/time.mjs';
 import { breedAllowsDiscipline } from '../../../utils/gaitedBreed.mjs';
 import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
 import { asFlagObject } from '../../../utils/jsonbArrayGuard.mjs';
-import { playerTraitLabels } from '../../../utils/epigeneticTraits.mjs';
+import { playerTraitLabels } from '../../traits/index.mjs';
 import logger from '../../../utils/logger.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { invalidateCache, invalidateCachePattern } from '../../../utils/cacheHelper.mjs';

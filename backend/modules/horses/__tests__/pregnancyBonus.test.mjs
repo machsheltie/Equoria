@@ -14,7 +14,7 @@ import {
   pregnancyFeedQualityScore,
   gestationDays,
   negPerMissedDay,
-} from '../../../utils/pregnancyBonus.mjs';
+} from '../services/pregnancyBonus.mjs';
 
 // Owner ruling 2026-12-04 (Equoria-6euf8 / BF-13):
 // - positiveChance uses 7-day average coverage (Option A, divisor max(7, total))

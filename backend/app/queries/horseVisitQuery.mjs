@@ -38,8 +38,11 @@ import { getHorseAgeYears } from '../../utils/horseAge.mjs';
 import { asFlagObject } from '../../utils/jsonbArrayGuard.mjs';
 import { withoutUnrevealedTraits } from '../../modules/breeding/index.mjs';
 import { getHorseShowResults } from '../../modules/competition/index.mjs';
-import { dormantTraitKeys, publicTraitModifiers } from '../../utils/publicTraitView.mjs';
-import { playerTraitDefinition } from '../../utils/epigeneticTraits.mjs';
+import {
+  dormantTraitKeys,
+  playerTraitDefinition,
+  publicTraitModifiers,
+} from '../../modules/traits/index.mjs';
 import { calculateOverallConformation } from '../../modules/horses/index.mjs';
 
 const studModeByStatus = Object.freeze({

@@ -30,7 +30,7 @@ import {
   updateFoalCareData,
   getFoalCareSummary,
   calculateStreakFromLastCareDate,
-} from '../../../utils/foalTaskLogManager.mjs';
+} from '../services/foalTaskLogManager.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';

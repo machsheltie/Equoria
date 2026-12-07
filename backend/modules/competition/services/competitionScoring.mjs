@@ -18,7 +18,7 @@ import { healthScorePercent } from '../rules/healthScoring.mjs';
 import { tackPoints } from '../rules/tackScoring.mjs';
 import { fragilePercent, hasActiveFragile } from '../rules/fragilePenalty.mjs';
 import { riderGrowthPoints } from '../../../constants/staffGrowth.mjs';
-import { hiddenTraitSet, visibleTraitKeys } from '../../../utils/publicTraitView.mjs';
+import { hiddenTraitSet, visibleTraitKeys } from '../../traits/index.mjs';
 
 /**
  * The ridden base: 50% primary + 30% secondary + 20% tertiary of the

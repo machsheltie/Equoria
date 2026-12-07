@@ -19,7 +19,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { bondScoreMax, careStreakGraceDays, dailyBondGain } from '../../../config/groomConfig.mjs';
 import { groomGrowthBondPoints } from '../../../constants/staffGrowth.mjs';
 import { ensureGrowthProfileTx } from '../../../services/staffGrowthService.mjs';
-import { groomInteractionSource } from '../../../utils/foalActivityStore.mjs';
+import { groomInteractionSource } from './foalActivityStore.mjs';
 import { gameDayBounds, gameDayIndex } from '../../../utils/gameTime.mjs';
 import { getHorseAgeDays } from '../../../utils/horseAge.mjs';
 import { checkGroomMayWork } from '../../../utils/groomWorkRules.mjs';

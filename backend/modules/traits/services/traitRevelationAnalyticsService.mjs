@@ -19,7 +19,7 @@
  * trait into the `hidden` bucket at reveal time, but only the trait *key* is
  * persisted to TraitHistoryLog — the hidden/visible distinction is lost. The only
  * category recoverable from the stored data is the trait's *definitional* category
- * from the 20-trait roster (utils/epigeneticTraits.mjs, owner ruling 2026-10-27,
+ * from the 20-trait roster (modules/traits/rules/epigeneticTraits.mjs, owner ruling 2026-10-27,
  * q117): its polarity, positive | negative. This service therefore classifies by
  * definitional category. A trait key that is off the roster, or on it with no ruled
  * polarity yet, is bucketed as "unknown", so the category totals always reconcile
@@ -27,9 +27,9 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import { getTraitDefinition } from '../../../utils/epigeneticTraits.mjs';
+import { getTraitDefinition } from '../rules/epigeneticTraits.mjs';
 import { gameDateKey } from '../../../utils/gameTime.mjs';
-import { withoutHiddenTraitHistory } from '../../../utils/publicTraitView.mjs';
+import { withoutHiddenTraitHistory } from './publicTraitView.mjs';
 
 /**
  * Classify a persisted traitName into its definitional category.

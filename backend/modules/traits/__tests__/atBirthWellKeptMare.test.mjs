@@ -13,7 +13,7 @@
  */
 
 import { describe, expect, it } from '@jest/globals';
-import { applyEpigeneticTraitsAtBirth } from '../../../utils/applyEpigeneticTraitsAtBirth.mjs';
+import { applyEpigeneticTraitsAtBirth } from '../services/applyEpigeneticTraitsAtBirth.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const mare = { id: 1, name: 'Well Kept Mare', bondScore: 50 };

@@ -26,8 +26,8 @@
  *
  * Pure: no database access, inputs are never mutated.
  */
-import { asFlagArray, asFlagObject } from './jsonbArrayGuard.mjs';
-import { playerTraitLabels } from './epigeneticTraits.mjs';
+import { asFlagArray, asFlagObject } from '../../../utils/jsonbArrayGuard.mjs';
+import { playerTraitLabels } from '../rules/epigeneticTraits.mjs';
 
 /**
  * The trait keys currently hidden on a horse, as a Set.

@@ -97,11 +97,14 @@ import staffRoutes from '../modules/staff/routes/staffRoutes.mjs';
 import {
   registerGroomPayrollRun,
   registerHorseNameRule,
+  registerHorseTraitView,
   registerPayrollReplays,
   registerQuarantinedShowTools,
 } from '../modules/staff/index.mjs';
 // Equoria-puj1e.3: a steward's horse rename obeys the players' horse-name rule.
 import { horseNameRejectionReason } from '../modules/horses/index.mjs';
+// Equoria-z4v77.5: a steward's horse lookup shows traits through the traits module's public view.
+import { publicTraitModifiers } from '../modules/traits/index.mjs';
 // Equoria-opdt7 (owner ruling q262): the owner's manual groom payday, by the same kind of port.
 import { processWeeklySalaries, replayGroomPayrollTx } from '../modules/grooms/index.mjs';
 // Equoria-brh8c: the owner's payroll re-run for one groom or rider, by the same kind of port.
@@ -147,6 +150,7 @@ export function buildRouters() {
   registerGroomPayrollRun(() => processWeeklySalaries());
   registerPayrollReplays({ groom: replayGroomPayrollTx, rider: replayRiderPayrollTx });
   registerHorseNameRule(horseNameRejectionReason);
+  registerHorseTraitView(publicTraitModifiers);
 
   // Public router - No authentication required
   const publicRouter = express.Router();

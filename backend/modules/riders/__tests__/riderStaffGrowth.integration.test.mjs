@@ -31,7 +31,7 @@ import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { executeClosedShows } from '../../competition/index.mjs';
 import { recordStaffShowsTx } from '../../../services/staffGrowthService.mjs';
 import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
-import { traitRosterIds } from '../../../utils/epigeneticTraits.mjs';
+import { traitRosterIds } from '../../traits/index.mjs';
 import { disciplineValues, horseTemperamentValues } from '../../../constants/schema.mjs';
 
 const fixturePrefix = 'TestFixture-xlw03-rider';
@@ -110,7 +110,7 @@ async function labelsOf(items) {
     select: { id: true, name: true },
   });
   const names = new Map(breeds.map(b => [b.id, b.name]));
-  const { getTraitDefinition } = await import('../../../utils/epigeneticTraits.mjs');
+  const { getTraitDefinition } = await import('../../traits/index.mjs');
   return items.map(i =>
     i.kind === 'trait' ? getTraitDefinition(i.value).label : i.kind === 'breed' ? names.get(i.value) : i.value,
   );

@@ -26,8 +26,8 @@
  * - Derived count for a task = COUNT(*) WHERE foalId=? AND activityType=task
  */
 
-import prisma from '../../packages/database/prismaClient.mjs';
-import logger from './logger.mjs';
+import prisma from '../../../../packages/database/prismaClient.mjs';
+import logger from '../../../utils/logger.mjs';
 
 /**
  * FoalActivity stream-source discriminators (Equoria-8yhe3).

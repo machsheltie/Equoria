@@ -16,7 +16,7 @@ import {
 import { studStatuses } from '../../../constants/schema.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { getDisplayedHealth } from '../../../utils/horseHealth.mjs';
-import { playerTraitLabels } from '../../../utils/epigeneticTraits.mjs';
+import { playerTraitLabels } from '../../traits/index.mjs';
 import { withoutUnrevealedTraits } from '../../breeding/index.mjs';
 import { coatColorNames, minBreedingAgeYears, maxBreedingAgeYears } from '../../horses/index.mjs';
 import { parseOr400 } from '../services/listingQueryParams.mjs';

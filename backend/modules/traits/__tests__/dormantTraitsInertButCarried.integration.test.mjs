@@ -24,7 +24,7 @@ import { createFoalFromPregnancy } from '../../horses/index.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { calendarDateDayIndex, gameCalendarDate, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
-import { dormantTraitKeys, visibleTraitKeys } from '../../../utils/publicTraitView.mjs';
+import { dormantTraitKeys, visibleTraitKeys } from '../services/publicTraitView.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { traitRevealSettings } from '../config/traitRevealSettings.mjs';
 import { evaluateHorseTraitReveal } from '../services/traitRevealEngine.mjs';

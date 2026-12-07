@@ -24,7 +24,7 @@
 import { describe, it, expect } from '@jest/globals';
 import { applyTraitDay, revealSettingsReady, ruledTraits } from '../services/traitRevealEngine.mjs';
 import { traitRevealSettings as settings } from '../config/traitRevealSettings.mjs';
-import { traitRosterIds } from '../../../utils/epigeneticTraits.mjs';
+import { traitRosterIds } from '../rules/epigeneticTraits.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const always = () => 0;

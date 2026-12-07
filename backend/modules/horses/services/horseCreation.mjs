@@ -226,7 +226,7 @@ async function createHorse(horseData, client = prisma, { tendencyRng } = {}) {
     // GENERIC creation path; it does NOT roll at-birth epigenetic traits.
     // At-birth trait assignment lives exclusively in the live foaling path
     // (`foalingService.createFoalFromPregnancy()` → `applyEpigeneticTraitsAtBirth`
-    // in `utils/applyEpigeneticTraitsAtBirth.mjs`), which passes the resolved
+    // in `modules/traits/services/applyEpigeneticTraitsAtBirth.mjs`), which passes the resolved
     // modifiers down to createHorse. The former horseModel fallback (Impl B,
     // `utils/atBirthTraits.mjs`) was removed per review decision B1
     // (Equoria-313oc): it used an incorrect trait vocabulary

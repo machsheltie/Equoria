@@ -27,14 +27,13 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { NotFoundError } from '../../../errors/index.mjs';
-import { hiddenTraitSet, publicTraitModifiers } from '../../../utils/publicTraitView.mjs';
-import { getTraitsByType } from '../../../utils/epigeneticTraits.mjs';
+import { hiddenTraitSet, publicTraitModifiers, getTraitsByType } from '../../traits/index.mjs';
 
 // Constants for inheritance calculations
 const ageCutoffDays = 1460; // 4 years in days
 
 // Negative traits, keyed on the twenty-trait roster's polarity (q135) from
-// utils/epigeneticTraits.mjs, their one source (Equoria-qw4kp).
+// modules/traits/rules/epigeneticTraits.mjs, their one source (Equoria-qw4kp).
 const negativeTraits = Object.freeze(getTraitsByType('negative'));
 
 /**

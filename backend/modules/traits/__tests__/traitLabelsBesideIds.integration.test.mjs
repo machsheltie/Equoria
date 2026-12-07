@@ -23,7 +23,7 @@ import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
-import { withPublicTraitModifiers } from '../../../utils/publicTraitView.mjs';
+import { withPublicTraitModifiers } from '../services/publicTraitView.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
 const fixturePrefix = 'TestFixture-no441-traits';

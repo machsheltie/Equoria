@@ -21,7 +21,7 @@
  */
 
 import { describe, expect, it } from '@jest/globals';
-import { applyEpigeneticTraitsAtBirth } from '../../../utils/applyEpigeneticTraitsAtBirth.mjs';
+import { applyEpigeneticTraitsAtBirth } from '../services/applyEpigeneticTraitsAtBirth.mjs';
 
 const SEEDS = Array.from({ length: 4000 }, (_, i) => i + 1);
 

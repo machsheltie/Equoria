@@ -23,7 +23,7 @@
  * can seed it. Nothing here touches the database.
  */
 
-import { traitRosterIds } from '../../../utils/epigeneticTraits.mjs';
+import { traitRosterIds } from '../rules/epigeneticTraits.mjs';
 import { storeHorseTraitSettings } from '../config/storeHorseTraitSettings.mjs';
 
 /**

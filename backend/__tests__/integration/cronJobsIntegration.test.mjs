@@ -21,7 +21,7 @@
 import { describe, beforeAll, afterAll, expect, it } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
-import { traitRosterIds } from '../../utils/epigeneticTraits.mjs';
+import { traitRosterIds } from '../../modules/traits/rules/epigeneticTraits.mjs';
 import prisma from '../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../tests/helpers/authHelper.mjs';
 import bcrypt from 'bcryptjs';

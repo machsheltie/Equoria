@@ -18,7 +18,7 @@
 
 import { describe, it, expect } from '@jest/globals';
 import { traitRevealSettings } from '../config/traitRevealSettings.mjs';
-import { getTraitsByType, traitRosterIds } from '../../../utils/epigeneticTraits.mjs';
+import { getTraitsByType, traitRosterIds } from '../rules/epigeneticTraits.mjs';
 
 const DROPPED = ['weatherimmunity', 'nightvision', 'fireresistance', 'waterphobia'];
 // The specific groom-personality / temperament "ghost" names the 2026-05-21

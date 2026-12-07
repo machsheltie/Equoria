@@ -21,8 +21,8 @@
  * gate (getHorseAgeYears >= 3 = 21 real days).
  */
 
-import { getHorseAgeDays, getHorseAgeYears } from './horseAge.mjs';
-import { isFoalAge } from '../constants/schema.mjs';
+import { getHorseAgeDays, getHorseAgeYears } from '../../../utils/horseAge.mjs';
+import { isFoalAge } from '../../../constants/schema.mjs';
 
 /**
  * Whether a horse born on `dateOfBirth` is still a foal (game age under 3).

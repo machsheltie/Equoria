@@ -12,7 +12,7 @@
  *     which ones.
  *
  * Each trait's tier is its ruled rarity (q134), read from the roster table in
- * utils/epigeneticTraits.mjs through traitRevealSettings.traitRarity.
+ * modules/traits/rules/epigeneticTraits.mjs through traitRevealSettings.traitRarity.
  */
 
 import { traitRarities, traitRevealSettings } from './traitRevealSettings.mjs';

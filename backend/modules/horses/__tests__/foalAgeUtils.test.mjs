@@ -10,7 +10,7 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
-import * as foalAgeUtils from '../../../utils/foalAgeUtils.mjs';
+import * as foalAgeUtils from '../services/foalAgeUtils.mjs';
 import { getHorseAgeYears } from '../../../utils/horseAge.mjs';
 
 const { isFoalByBirthDate, computeAgeInWeeks } = foalAgeUtils;

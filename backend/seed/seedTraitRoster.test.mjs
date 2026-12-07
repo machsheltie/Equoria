@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { isRosterTrait } from '../utils/epigeneticTraits.mjs';
+import { isRosterTrait } from '../modules/traits/rules/epigeneticTraits.mjs';
 import { sampleHorses } from './horseSeed.mjs';
 
 describe('seed scripts write only roster traits (Equoria-aib2f)', () => {

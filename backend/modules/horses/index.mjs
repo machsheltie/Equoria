@@ -105,3 +105,5 @@ export {
 // training/__tests__/temperamentTrainingModifiers.test.mjs. No production importer.
 // Equoria-7t1tn: kept as a small documented public API (orchestrator decision 2026-10-23).
 export { temperamentTypes } from './data/temperamentTypes.mjs';
+// Equoria-z4v77.5: breeding's foal read view decides foal status from the birth date.
+export { isFoalByBirthDate } from './services/foalAgeUtils.mjs';

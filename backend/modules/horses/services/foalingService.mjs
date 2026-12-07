@@ -25,7 +25,7 @@ import { birthDisciplineScores, resolveFoalBirthDiscipline } from './birthDiscip
 import { getHorseById } from './horseRouteQueries.mjs';
 import { gatherLineage } from './foalLineage.mjs';
 import { resolveFoalBirthStats } from './foalBirthStats.mjs';
-import { applyEpigeneticTraitsAtBirth } from '../../../utils/applyEpigeneticTraitsAtBirth.mjs';
+import { applyEpigeneticTraitsAtBirth } from '../../traits/index.mjs';
 import {
   generateConformationScores,
   generateInheritedConformationScores,
@@ -43,7 +43,7 @@ import { inheritColorGenotype } from './breedingColorInheritanceService.mjs';
 import { generateMarkings, inheritMarkings } from './markingGenerationService.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-import { calculatePregnancyEpigeneticChances } from '../../../utils/pregnancyBonus.mjs';
+import { calculatePregnancyEpigeneticChances } from './pregnancyBonus.mjs';
 import {
   createNotificationTx,
   finalizeNotificationAfterCommit,

@@ -19,7 +19,7 @@ import {
   getTraitsByCategory,
   getTraitsAtOrAboveRarity,
   getTraitMetadata,
-} from '../../../utils/epigeneticTraits.mjs';
+} from '../rules/epigeneticTraits.mjs';
 
 // Known valid traits from TRAIT_DEFINITIONS
 const RESILIENT = 'resilient'; // positive, rare, epigenetic

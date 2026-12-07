@@ -25,7 +25,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
-import { isRosterTrait } from '../../../utils/epigeneticTraits.mjs';
+import { isRosterTrait } from '../../traits/index.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 const PURCHASES = 4;

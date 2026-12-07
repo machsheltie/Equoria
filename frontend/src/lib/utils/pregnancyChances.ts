@@ -4,7 +4,7 @@
  *
  * Owner ruling 2026-10-29 (q293, Equoria-9kakx): the in-foal panel shows no
  * trait-chance numbers. The client-side copy of the pregnancy trait-chance
- * formula (backend/utils/pregnancyBonus.mjs) was removed with them, so the
+ * formula (backend/modules/horses/services/pregnancyBonus.mjs) was removed with them, so the
  * odds do not ship in the browser bundle either.
  */
 

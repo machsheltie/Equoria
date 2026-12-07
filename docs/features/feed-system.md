@@ -129,7 +129,7 @@ feedings beyond 7 cannot inflate either average past the top tier.
 - Catalog and purchase: `backend/modules/economy/feedShop/`
 - Daily action: `backend/modules/horses/services/horseFeedService.mjs`
 - Health helpers: `backend/utils/horseHealth.mjs`
-- Pregnancy formula: `backend/utils/pregnancyBonus.mjs`
+- Pregnancy formula: `backend/modules/horses/services/pregnancyBonus.mjs`
 - Delayed foaling: `backend/modules/horses/services/foalingService.mjs`
 - Schema history: migration `20260430055822_feed_phase_a` and later pregnancy
   migrations. That migration's comment block cites

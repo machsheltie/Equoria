@@ -12,7 +12,7 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { applyEpigeneticTraitsAtBirth } from '../../../utils/applyEpigeneticTraitsAtBirth.mjs';
+import { applyEpigeneticTraitsAtBirth } from '../services/applyEpigeneticTraitsAtBirth.mjs';
 
 const mare = { bondScore: 90, healthStatus: 'Excellent' };
 const carried = r => [...r.positive, ...r.negative, ...r.hidden];

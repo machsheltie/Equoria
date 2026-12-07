@@ -31,7 +31,7 @@ import {
   deriveTaskCountsFromActivities,
   deriveTotalActivityCount,
   reconcileTaskLogFromActivities,
-} from '../../utils/foalActivityStore.mjs';
+} from '../../modules/grooms/services/foalActivityStore.mjs';
 import { testHorseData } from '../helpers/createTestHorse.mjs';
 
 const cleanup = createCleanupTracker();

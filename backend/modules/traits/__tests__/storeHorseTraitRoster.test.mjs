@@ -11,7 +11,7 @@
 import { describe, it, expect } from '@jest/globals';
 import { generateStoreHorseTraitRoster } from '../services/storeHorseTraitRoster.mjs';
 import { storeHorseTraitSettings } from '../config/storeHorseTraitSettings.mjs';
-import { getTraitDefinition, traitRosterIds } from '../../../utils/epigeneticTraits.mjs';
+import { getTraitDefinition, traitRosterIds } from '../rules/epigeneticTraits.mjs';
 
 // Deterministic mulberry32 in [0, 1): well mixed even for consecutive seeds.
 function seeded(seed) {

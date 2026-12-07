@@ -24,13 +24,16 @@ import { runFoalingJob } from '../../horses/index.mjs';
 import { finishHorseAge, planHorseAge, writeHorseAgeTx } from '../../../utils/horseAgingSystem.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { pruneNotificationsForAllUsers } from '../../../utils/notificationService.mjs';
-import { getTraitRevelationAnalytics } from '../../traits/index.mjs';
+import {
+  getTraitRevelationAnalytics,
+  traitRosterIds,
+  getTraitMetadata,
+} from '../../traits/index.mjs';
 import { can } from '../../staff/index.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { listFoalsInDevelopment } from '../services/foalDevelopmentService.mjs';
-import { traitRosterIds, getTraitMetadata } from '../../../utils/epigeneticTraits.mjs';
 
 /**
  * GET /api/admin/cron/status

@@ -272,7 +272,7 @@ describe('feedHorse service — stat-boost integration (real DB)', () => {
  * When an in-foal mare (`inFoalSinceDate IS NOT NULL`) is fed, the per-tier
  * counter `pregnancyFeedingsByTier` MUST increment by 1 for the equipped
  * feed's tier. The B5 foaling job will read these counters and apply the
- * formula in `backend/utils/pregnancyBonus.mjs`.
+ * formula in `backend/modules/horses/services/pregnancyBonus.mjs`.
  *
  * Tier keys used here MUST exactly match `FEED_CATALOG[*].id` (which also
  * match the keys consumed by `calculatePregnancyEpigeneticChances` in

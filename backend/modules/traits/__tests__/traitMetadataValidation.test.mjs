@@ -33,7 +33,7 @@ const __dirname = dirname(__filename);
 
 // Import trait functions and definitions
 const { getTraitDefinition, getTraitsByType, getTraitsByCategory, getTraitMetadata } = await import(
-  join(__dirname, '../../../utils/epigeneticTraits.mjs')
+  join(__dirname, '../rules/epigeneticTraits.mjs')
 );
 
 describe('Trait Metadata Validation', () => {

@@ -14,3 +14,24 @@ export { runNightlyTraitReveal } from './services/traitRevealEngine.mjs';
 export { getTraitRevelationAnalytics } from './services/traitRevelationAnalyticsService.mjs';
 export { appendEpigeneticTraits } from './services/epigeneticModifiersWrites.mjs';
 export { generateStoreHorseTraitRoster } from './services/storeHorseTraitRoster.mjs';
+
+// Equoria-z4v77.5: the roster, labels and public (hidden-trait-safe) views moved here from
+// backend/utils; other modules, the app queries, the response guard and staff growth read them here.
+export {
+  getTraitDefinition,
+  getTraitMetadata,
+  getTraitsByType,
+  isRosterTrait,
+  playerTraitDefinition,
+  playerTraitLabels,
+  traitRosterIds,
+} from './rules/epigeneticTraits.mjs';
+export {
+  dormantTraitKeys,
+  hiddenTraitSet,
+  publicTraitModifiers,
+  visibleTraitKeys,
+  withPublicTraitModifiers,
+} from './services/publicTraitView.mjs';
+// Equoria-z4v77.5: foaling (horses) calls the traits service at birth.
+export { applyEpigeneticTraitsAtBirth } from './services/applyEpigeneticTraitsAtBirth.mjs';

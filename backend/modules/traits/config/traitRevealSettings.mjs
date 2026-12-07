@@ -14,11 +14,11 @@
  *     and grooming can switch off any active negative trait.
  *
  *   - Each trait's rarity (q134) and polarity (q135) are read from the roster
- *     table in utils/epigeneticTraits.mjs, their one source. A trait with no
+ *     table in modules/traits/rules/epigeneticTraits.mjs, their one source. A trait with no
  *     ruled rarity or polarity would never be touched by the engine.
  */
 
-import { getTraitDefinition, traitRosterIds } from '../../../utils/epigeneticTraits.mjs';
+import { getTraitDefinition, traitRosterIds } from '../rules/epigeneticTraits.mjs';
 
 /** Rarity names the owner ruled (q98), as stored in this file. */
 export const traitRarities = Object.freeze([

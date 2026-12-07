@@ -23,7 +23,7 @@
 
 import { describe, it, expect } from '@jest/globals';
 import { traitRevealSettings } from '../config/traitRevealSettings.mjs';
-import { getTraitDefinition } from '../../../utils/epigeneticTraits.mjs';
+import { getTraitDefinition } from '../rules/epigeneticTraits.mjs';
 
 // All four dropped names, both casings — must be absent everywhere.
 const droppedNames = [

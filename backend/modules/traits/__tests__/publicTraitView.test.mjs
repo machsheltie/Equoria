@@ -12,7 +12,7 @@ import {
   visibleTraitKeys,
   withPublicTraitModifiers,
   withoutHiddenTraitHistory,
-} from '../../../utils/publicTraitView.mjs';
+} from '../services/publicTraitView.mjs';
 
 const STORED = { positive: ['resilient'], negative: ['nervous'], hidden: ['bold', 'zenith'] };
 

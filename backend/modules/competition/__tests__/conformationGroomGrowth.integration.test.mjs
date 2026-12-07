@@ -18,7 +18,7 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { executeConformationShow } from '../services/conformationShowService.mjs';
 import { ensureGrowthProfileTx } from '../../../services/staffGrowthService.mjs';
-import { getTraitDefinition } from '../../../utils/epigeneticTraits.mjs';
+import { getTraitDefinition } from '../../traits/index.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
 const ORIGIN = 'http://localhost:3000';

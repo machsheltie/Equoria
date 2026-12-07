@@ -22,8 +22,8 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { getTraitDefinition } from '../../../utils/epigeneticTraits.mjs';
-import { calculatePregnancyEpigeneticChances } from '../../../utils/pregnancyBonus.mjs';
+import { getTraitDefinition } from '../rules/epigeneticTraits.mjs';
+import { calculatePregnancyEpigeneticChances } from '../services/pregnancyBonus.mjs';
 import { DISCIPLINES } from '../../../constants/schema.mjs';
 import { fragileDisciplineKeys, fragilePercent, hasActiveFragile } from '../../competition/index.mjs';
 

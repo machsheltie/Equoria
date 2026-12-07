@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from '@jest/globals';
-import { applyEpigeneticTraitsAtBirth } from '../../../utils/applyEpigeneticTraitsAtBirth.mjs';
+import { applyEpigeneticTraitsAtBirth } from '../services/applyEpigeneticTraitsAtBirth.mjs';
 
 // Owner ruling 2026-10-26 (q98, Equoria-2d55z): traits from the birth stages are
 // born hidden, so "the foal gets X" means X is among the traits it carries.

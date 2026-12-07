@@ -7,7 +7,7 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { disciplineAffinityKey } from '../../../utils/epigeneticTraitKeyMap.mjs';
+import { disciplineAffinityKey } from '../rules/epigeneticTraitKeyMap.mjs';
 import { DISCIPLINES } from '../../../constants/schema.mjs';
 
 describe('disciplineAffinityKey — canonical PascalCase derivation for all 24 disciplines', () => {

@@ -12,7 +12,7 @@
  */
 
 import { DISCIPLINES } from '../../../constants/schema.mjs';
-import { hiddenTraitSet, publicTraitModifiers } from '../../../utils/publicTraitView.mjs';
+import { hiddenTraitSet, publicTraitModifiers } from '../../traits/index.mjs';
 
 /** The canonical discipline keys Fragile penalises (owner's list, in her order). */
 export const fragileDisciplineKeys = Object.freeze([

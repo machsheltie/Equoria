@@ -41,7 +41,7 @@
  * - backend/utils/horseAgingSystem.mjs (cron) writes to Horse.age. After
  *   Equoria-son6 lands, that column stores game-years and this helper
  *   matches it.
- * - backend/utils/foalAgeUtils.mjs.isFoalByBirthDate decides "still a foal"
+ * - backend/modules/horses/services/foalAgeUtils.mjs.isFoalByBirthDate decides "still a foal"
  *   on THIS game-year clock via getHorseAgeYears (Equoria-oey96.16), so the
  *   foal window closes exactly at the age-3 training gate (21 real days).
  */

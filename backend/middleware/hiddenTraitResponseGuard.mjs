@@ -12,7 +12,7 @@
  * carries `epigeneticModifiers.hidden`. Rather than strip that key at each of
  * those exits — a list that grows with every new route — this guard rewrites
  * every `epigeneticModifiers` value in a JSON body to its public view
- * (`{ positive, negative, hiddenCount }`, utils/publicTraitView.mjs) just
+ * (`{ positive, negative, hiddenCount }`, modules/traits/services/publicTraitView.mjs) just
  * before it is serialised. For the game owner the view also keeps `hidden`
  * (the still-hidden keys, labelled in `traitLabels`), and the response is
  * marked `Cache-Control: private, no-store` so no browser, proxy or CDN keeps
@@ -23,7 +23,7 @@
  * The role is read from req.user (the signed access token), as the genotype and
  * breed-odds guards do. Mounted once in app.mjs, ahead of every router.
  */
-import { withPublicTraitModifiers } from '../utils/publicTraitView.mjs';
+import { withPublicTraitModifiers } from '../modules/traits/index.mjs';
 import { can } from '../modules/staff/index.mjs';
 
 export function hiddenTraitResponseGuard(req, res, next) {

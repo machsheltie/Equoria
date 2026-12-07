@@ -15,3 +15,8 @@ export { settleEndedGroomPayWeek } from './services/groomPlayerPayService.mjs';
 // Equoria-brh8c: the owner's payroll re-run, reached by the staff routes through a port.
 export { replayGroomPayrollTx } from './services/groomPayrollReplay.mjs';
 export { canGroomToday } from './services/groomVerdict.mjs';
+// Equoria-z4v77.5: the foal-activity backfill script derives and reconciles task counts from FoalActivity rows.
+export {
+  deriveTaskCountsFromActivities,
+  reconcileTaskLogFromActivities,
+} from './services/foalActivityStore.mjs';

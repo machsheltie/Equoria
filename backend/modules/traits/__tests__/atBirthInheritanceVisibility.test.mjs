@@ -19,7 +19,7 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { applyEpigeneticTraitsAtBirth } from '../../../utils/applyEpigeneticTraitsAtBirth.mjs';
+import { applyEpigeneticTraitsAtBirth } from '../services/applyEpigeneticTraitsAtBirth.mjs';
 
 const goodMare = { bondScore: 90, healthStatus: 'Excellent' };
 const poorMare = { bondScore: 20, healthStatus: 'Poor' }; // used in determinism test

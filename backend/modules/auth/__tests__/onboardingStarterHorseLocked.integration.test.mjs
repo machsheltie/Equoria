@@ -35,7 +35,7 @@ import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { temperamentTypes } from '../../horses/index.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
-import { isRosterTrait } from '../../../utils/epigeneticTraits.mjs';
+import { isRosterTrait } from '../../traits/index.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 const plantedTemperament = 'TestFixture-planted-temperament';

@@ -13,7 +13,7 @@
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import prisma from '../../packages/database/prismaClient.mjs';
-import { traitRosterIds } from '../utils/epigeneticTraits.mjs';
+import { traitRosterIds } from '../modules/traits/rules/epigeneticTraits.mjs';
 import { generateStoreHorseTraitRoster } from '../modules/traits/index.mjs';
 import {
   classifyTraitModifiers,
