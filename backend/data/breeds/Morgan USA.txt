@@ -2,7 +2,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Morgan USA', 'Saddleseat', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
-    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/A", "A+/At", "A+/a"],
     "Cr_Cream": ["n/n", "n/Cr", "Cr/Cr"],
     "D_Dun": ["D/D", "D/nd1", "D/nd2", "nd1/nd1", "nd1/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n", "Z/n", "Z/Z"],
@@ -24,7 +24,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"e/e": 0.32, "E/e": 0.49, "E/E": 0.19},
-    "A_Agouti": {"a/a": 0.293, "A/a": 0.410, "A/A": 0.143, "A/At": 0.061, "At/At": 0.006, "At/a": 0.087},
+    "A_Agouti": {"a/a": 0.293, "A/a": 0.401877, "A/A": 0.137379, "A/At": 0.0598, "At/At": 0.006, "At/a": 0.087, "A+/A+": 0.000056, "A+/A": 0.005565, "A+/At": 0.0012, "A+/a": 0.008123},
     "Cr_Cream": {"n/n": 0.919, "n/Cr": 0.075, "Cr/Cr": 0.006},
     "D_Dun": {"D/D": 0.000025, "D/nd1": 0.0031, "D/nd2": 0.00685, "nd1/nd1": 0.0961, "nd1/nd2": 0.4247, "nd2/nd2": 0.469225},
     "Z_Silver": {"n/n": 0.99298, "Z/n": 0.007, "Z/Z": 0.00002},
@@ -59,7 +59,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 539, "status": "derived"},
+    "bayBlackDistribution": {"value": 533, "status": "derived"},
     "sooty": {"value": 408, "status": "derived"},
     "pangare": {"value": 359, "status": "derived"},
     "flaxen": {"value": 383, "status": "derived"}

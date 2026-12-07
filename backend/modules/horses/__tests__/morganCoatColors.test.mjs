@@ -7,6 +7,9 @@
  *     brown is seal brown, made by the At agouti token as for the Saddlebred,
  *     so a new Morgan can be seal brown and two seal brown Morgans can have a
  *     seal brown foal.
+ *   - Wild bay exists in Morgans (owner ruling 2026-12-07, Equoria-z8jy4):
+ *     the A+ agouti token, about 1 in 100 new Morgans, and two wild bay
+ *     Morgans can have a wild bay foal.
  *   - Colors with no record in purebred Morgans never roll: champagne, pearl,
  *     mushroom, appaloosa, brindle and an all-white dominant white; and no
  *     Morgan carries tobiano or Sabino1 (0 of 465 Morgans, Avila et al. 2022).
@@ -33,10 +36,16 @@ function sealBased(genotype) {
   return base.colorName === 'Standard Seal Brown';
 }
 
+function wildBased(genotype) {
+  const base = calculatePhenotype({ E_Extension: genotype.E_Extension, A_Agouti: genotype.A_Agouti });
+  return base.colorName === 'Wild Bay';
+}
+
 describe('Morgan coat colors (Equoria-svj33)', () => {
   let profile;
   const colorCounts = new Map();
   let sealCount = 0;
+  let wildCount = 0;
   let tobianoCount = 0;
   let sabinoCount = 0;
 
@@ -49,6 +58,9 @@ describe('Morgan coat colors (Equoria-svj33)', () => {
       colorCounts.set(phenotype.colorName, (colorCounts.get(phenotype.colorName) ?? 0) + 1);
       if (sealBased(genotype)) {
         sealCount++;
+      }
+      if (wildBased(genotype)) {
+        wildCount++;
       }
       if (phenotype.hasTobiano) {
         tobianoCount++;
@@ -78,9 +90,23 @@ describe('Morgan coat colors (Equoria-svj33)', () => {
     expect(calculatePhenotype(foal).colorName).toBe('Standard Seal Brown');
   });
 
+  it('makes about 1 in 100 new Morgans wild bay-based (A+ allele 0.0075, Equoria-z8jy4)', () => {
+    const share = wildCount / rolls;
+    expect(share).toBeGreaterThan(0.0085);
+    expect(share).toBeLessThan(0.012);
+    expect(colorCounts.get('Wild Bay') > 0).toBe(true);
+  });
+
+  it('two wild bay Morgans can have a wild bay foal', () => {
+    const parent = { E_Extension: 'E/E', A_Agouti: 'A+/A+' };
+    const foal = inheritColorGenotype(parent, parent, profile, () => 0.1);
+    expect(foal.A_Agouti).toBe('A+/A+');
+    expect(calculatePhenotype(foal).colorName).toBe('Wild Bay');
+  });
+
   it('never rolls a color the breed does not have', () => {
     const absent = [...colorCounts.keys()].filter(name =>
-      /champagne|pearl|mushroom|dominant white|brindle|leopard|blanket|varnish|snowcap|wild/i.test(name),
+      /champagne|pearl|mushroom|dominant white|brindle|leopard|blanket|varnish|snowcap/i.test(name),
     );
     expect(absent).toEqual([]);
     expect(tobianoCount).toBe(0);
