@@ -1,0 +1,100 @@
+/**
+ * Equoria-masgo: the staff module's start-up ports fail closed until the app fills them.
+ *
+ * The staff routes reach other modules' rules and tools through five ports, because the
+ * staff module cannot import those modules without a cycle. Only the app layer fills them:
+ * backend/app/routers.mjs calls each register* in buildRouters. Unfilled, every port throws
+ * a clear error rather than answer with nothing, so a script or test that skips the app
+ * fails loudly instead of renaming without the name rule, showing traits without the
+ * viewer rule, or running an empty payday or show tool.
+ *
+ * Each case takes a fresh copy of its port in its own module registry
+ * (jest.isolateModulesAsync, as in
+ * modules/staff/__tests__/staffDeviceCookieProfiles.integration.test.mjs) and registers the
+ * real implementation routers.mjs registers, so nothing here changes what any other test in
+ * this worker reads. Payday, replays and show tools are only checked to be the registered
+ * functions; nothing is run.
+ */
+
+import { describe, it, expect, jest, afterEach } from '@jest/globals';
+
+import { horseNameRejectionReason } from '../modules/horses/index.mjs';
+import { publicTraitModifiers } from '../modules/traits/index.mjs';
+import { processWeeklySalaries, replayGroomPayrollTx } from '../modules/grooms/index.mjs';
+import { replayRiderPayrollTx } from '../modules/riders/index.mjs';
+import { diagnoseQuarantinedShow, testRunQuarantinedShow, runQuarantinedShow } from '../modules/competition/index.mjs';
+
+/** A fresh, never-registered copy of a staff port, in its own module registry. */
+async function freshPort(file) {
+  let port;
+  await jest.isolateModulesAsync(async () => {
+    port = await import(`../modules/staff/services/${file}`);
+  });
+  return port;
+}
+
+afterEach(() => jest.resetModules());
+
+describe('staff start-up ports fail closed until registered (Equoria-masgo)', () => {
+  it('horse-name rule: throws unregistered; registered, answers exactly as the horses rule', async () => {
+    const port = await freshPort('contentRulesPort.mjs');
+    expect(() => port.horseNameRejection('Moonlit Meadow')).toThrow(
+      'The horse-name rule was not registered at start-up',
+    );
+
+    port.registerHorseNameRule(horseNameRejectionReason);
+    for (const name of ['Moonlit Meadow', 42, '', 'x'.repeat(500)]) {
+      expect(port.horseNameRejection(name)).toBe(horseNameRejectionReason(name));
+    }
+    expect(port.horseNameRejection('Moonlit Meadow')).toBeNull();
+    expect(port.horseNameRejection(42)).toBe('type');
+  });
+
+  it('horse trait view: throws unregistered; registered, shows hidden traits only when asked', async () => {
+    const port = await freshPort('horseTraitViewPort.mjs');
+    const modifiers = { positive: ['curious'], negative: [], hidden: ['playful'], dormant: [] };
+    expect(() => port.horseTraitView(modifiers, { includeHidden: false })).toThrow(
+      'The horse trait view was not registered at start-up',
+    );
+
+    port.registerHorseTraitView(publicTraitModifiers);
+    for (const includeHidden of [false, true]) {
+      expect(port.horseTraitView(modifiers, { includeHidden })).toEqual(
+        publicTraitModifiers(modifiers, { includeHidden }),
+      );
+    }
+    expect(port.horseTraitView(modifiers, { includeHidden: false })).not.toHaveProperty('hidden');
+  });
+
+  it('groom payday: throws unregistered; registered, hands back the registered payday', async () => {
+    const port = await freshPort('groomPayrollPort.mjs');
+    expect(() => port.groomPayrollRun()).toThrow('The groom payday was not registered at start-up');
+
+    // As routers.mjs registers it: the whole weekly payday, unscoped.
+    const payday = () => processWeeklySalaries();
+    port.registerGroomPayrollRun(payday);
+    expect(port.groomPayrollRun()).toBe(payday);
+  });
+
+  it("payroll re-run: throws unregistered; registered, hands back each kind's replay and still refuses other kinds", async () => {
+    const port = await freshPort('payrollReplayPort.mjs');
+    for (const staffType of ['groom', 'rider']) {
+      expect(() => port.payrollReplay(staffType)).toThrow('The payroll re-run was not registered at start-up');
+    }
+
+    port.registerPayrollReplays({ groom: replayGroomPayrollTx, rider: replayRiderPayrollTx });
+    expect(port.payrollReplay('groom')).toBe(replayGroomPayrollTx);
+    expect(port.payrollReplay('rider')).toBe(replayRiderPayrollTx);
+    expect(() => port.payrollReplay('trainer')).toThrow('The payroll re-run was not registered at start-up');
+  });
+
+  it('quarantined-show tools: throw unregistered; registered, hands back the competition tools', async () => {
+    const port = await freshPort('quarantinedShowToolsPort.mjs');
+    expect(() => port.quarantinedShowTools()).toThrow('Quarantined-show tools were not registered at start-up');
+
+    port.registerQuarantinedShowTools({ diagnoseQuarantinedShow, testRunQuarantinedShow, runQuarantinedShow });
+    const tools = port.quarantinedShowTools();
+    expect(tools).toEqual({ diagnoseQuarantinedShow, testRunQuarantinedShow, runQuarantinedShow });
+    expect(Object.isFrozen(tools)).toBe(true);
+  });
+});

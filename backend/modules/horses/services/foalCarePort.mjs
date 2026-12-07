@@ -8,6 +8,13 @@
  * cannot import grooms without a module cycle. The app layer hands the horses module the
  * schedule once at start-up: backend/app/routers.mjs calls registerFoalCareSchedule (as it
  * does for the staff module's ports).
+ *
+ * Fails closed (Equoria-masgo): until registered, foalEnrichmentDoneTx throws rather than
+ * answer "no enrichment", so Playful can never silently stop applying. A script or test
+ * that grooms a foal with an active Playful trait (accrueStaffFamiliarityTx with
+ * foalEnrichment) without loading backend/app/routers.mjs therefore throws; it must load the
+ * app or call registerFoalCareSchedule(foalCareToday) from the grooms barrel first.
+ * Proved by backend/__tests__/foalCarePort.integration.test.mjs.
  */
 
 import { gameDayBounds } from '../../../utils/gameTime.mjs';

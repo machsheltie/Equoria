@@ -250,6 +250,8 @@ function enrichmentChangesDay(ruleInput) {
  *   foalEnrichment?:boolean}} input
  * @returns {Promise<{accrued:boolean, reason?:string, gain?:number, score?:number,
  *   activeAssignmentDays?:number, breakdown?:object[]}>}
+ * @throws {Error} when an enrichment claim would change the day (an active Playful foal)
+ *   and the app never registered the foal care schedule (foalCarePort.mjs, Equoria-masgo)
  */
 export async function accrueStaffFamiliarityTx(
   tx,
