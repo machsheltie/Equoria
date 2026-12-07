@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
 const backendDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-const darkSlice7Modules = ['appearancePhenotypeNaming', 'appearanceBayShadeProfile'];
+const darkSlice7Modules = ['appearancePhenotypeNaming', 'appearanceBayShadeProfile', 'appearancePhenotypeNamingAudit'];
 const skippedDirs = new Set(['node_modules', '__tests__', 'tests', 'coverage', 'coverage-security', 'scripts']);
 
 function productionFiles(dir = backendDir) {
@@ -52,6 +52,7 @@ describe('Genetics slice 7 molecular phenotype naming stays dark until cutover (
     expect(importers).toEqual([
       'modules/horses/services/appearanceBayShadeProfile.mjs',
       'modules/horses/services/appearancePhenotypeNaming.mjs',
+      'modules/horses/services/appearancePhenotypeNamingAudit.mjs',
     ]);
   });
 
@@ -61,6 +62,7 @@ describe('Genetics slice 7 molecular phenotype naming stays dark until cutover (
       'molecularPhenotypeNamingVersion',
       'bayProfileClassifierVersion',
       'quantitativeModifierThreshold',
+      'clampScore',
       'classifyBayBlackDistribution',
       'classifyBayBodyTone',
       'classifyBlackPigmentQuality',

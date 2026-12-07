@@ -38,6 +38,17 @@ export function clampScore(value, fallback = neutralTendencyValue) {
   return Math.round(Math.min(tendencyMax, Math.max(tendencyMin, value)));
 }
 
+function readOptionalScore(obj, key) {
+  if (!obj || !Object.hasOwn(obj, key)) {
+    return null;
+  }
+  const value = obj[key];
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return null;
+  }
+  return Math.round(Math.min(tendencyMax, Math.max(tendencyMin, value)));
+}
+
 /**
  * Classify `bayBlackDistribution` (0-1000) into the canonical four-class
  * multidimensional distribution axis (Master spec §6.2.1 & Slice 4 bands).
@@ -101,7 +112,7 @@ export function classifyBlackPigmentQuality(eumelaninDepth) {
 }
 
 function intensityBandForScore(score, active) {
-  if (!active) {
+  if (!active || score === null) {
     return 'none';
   }
   if (score < 650) {
@@ -113,19 +124,44 @@ function intensityBandForScore(score, active) {
   return 'strong';
 }
 
+/** Single source of truth for Bay / Seal Brown composite naming & shade key. */
+function bayCompositeFromClasses(blackDistribution, bodyTone, saturation) {
+  if (blackDistribution === 'restrictedPoints') {
+    return { colorName: 'Wild Bay', shadeKey: 'wild' };
+  }
+  if (blackDistribution === 'nearBodyWide') {
+    return { colorName: 'Sealskin', shadeKey: 'sealskin' };
+  }
+  if (blackDistribution === 'extendedShading') {
+    if (bodyTone === 'honeyGold' || bodyTone === 'golden') {
+      return { colorName: 'Light Seal Brown', shadeKey: 'light' };
+    }
+    if (bodyTone === 'mahogany') {
+      return { colorName: 'Dark Seal Brown', shadeKey: 'dark' };
+    }
+    return { colorName: 'Standard Seal Brown', shadeKey: 'standard' };
+  }
+  if (bodyTone === 'honeyGold') {
+    return { colorName: 'Honey Bay', shadeKey: 'honey' };
+  }
+  if (bodyTone === 'golden') {
+    return { colorName: 'Golden Bay', shadeKey: 'light' };
+  }
+  if (bodyTone === 'red') {
+    return saturation >= 700
+      ? { colorName: 'Blood Bay', shadeKey: 'blood' }
+      : { colorName: 'Standard Bay', shadeKey: 'standard' };
+  }
+  if (bodyTone === 'copper') {
+    return { colorName: 'Copper Bay', shadeKey: 'copper' };
+  }
+  return { colorName: 'Mahogany Bay', shadeKey: 'dark' };
+}
+
 /**
  * Build the multidimensional `BayAppearanceProfile` (spec §6.2.1).
  * Sooty/pangare/sun-fade never alter `blackDistribution`.
- *
- * @param {{
- *   bayBlackDistribution?: number,
- *   bodyToneScore?: number,
- *   saturation?: number,
- *   eumelaninDepth?: number,
- *   sootyActive?: boolean,
- *   pangareActive?: boolean,
- *   sunFaded?: boolean,
- * }} input
+ * Explicit `sunFaded: false` is respected without coupling `blackQuality`.
  */
 export function buildBayAppearanceProfile(input = {}) {
   const safe = isPlainObject(input) ? input : {};
@@ -145,34 +181,15 @@ export function buildBayAppearanceProfile(input = {}) {
   if (safe.pangareActive === true) {
     modifiers.push('pangare');
   }
-  if (safe.sunFaded === true || blackQuality === 'faded') {
+  if (safe.sunFaded === true || (safe.sunFaded === undefined && blackQuality === 'faded')) {
     modifiers.push('sunFaded');
   }
 
-  let compositeName;
-  if (blackDistribution === 'restrictedPoints') {
-    compositeName = 'Wild Bay';
-  } else if (blackDistribution === 'nearBodyWide') {
-    compositeName = 'Sealskin';
-  } else if (blackDistribution === 'extendedShading') {
-    if (bodyTone === 'honeyGold' || bodyTone === 'golden') {
-      compositeName = 'Light Seal Brown';
-    } else if (bodyTone === 'mahogany') {
-      compositeName = 'Dark Seal Brown';
-    } else {
-      compositeName = 'Standard Seal Brown';
-    }
-  } else if (bodyTone === 'honeyGold') {
-    compositeName = 'Honey Bay';
-  } else if (bodyTone === 'golden') {
-    compositeName = 'Golden Bay';
-  } else if (bodyTone === 'red') {
-    compositeName = saturation >= 700 ? 'Blood Bay' : 'Standard Bay';
-  } else if (bodyTone === 'copper') {
-    compositeName = 'Copper Bay';
-  } else {
-    compositeName = 'Mahogany Bay';
-  }
+  const { colorName: compositeName } = bayCompositeFromClasses(
+    blackDistribution,
+    bodyTone,
+    saturation,
+  );
 
   return {
     bodyTone,
@@ -184,18 +201,25 @@ export function buildBayAppearanceProfile(input = {}) {
   };
 }
 
+const shadeKeyByBayComposite = Object.freeze({
+  'Wild Bay': 'wild',
+  'Honey Bay': 'honey',
+  'Golden Bay': 'light',
+  'Standard Bay': 'standard',
+  'Blood Bay': 'blood',
+  'Copper Bay': 'copper',
+  'Mahogany Bay': 'dark',
+  'Light Seal Brown': 'light',
+  'Standard Seal Brown': 'standard',
+  'Dark Seal Brown': 'dark',
+  Sealskin: 'sealskin',
+});
+
 /**
  * Resolve continuous shade name for any of the six color families (`q329`)
  * from continuous pigment axes (0-1000) without fictional `I1-I4` loci.
- *
- * @param {string} familyName
- * @param {{
- *   pheomelaninDepth?: number,
- *   saturation?: number,
- *   eumelaninDepth?: number,
- *   bayProfile?: object | null,
- * }} axes
- * @returns {{ colorName: string, shadeKey: string }}
+ * Shares exact thresholds with `buildBayAppearanceProfile` so `baseColorName`
+ * and `bayAppearanceProfile.compositeName` can never contradict.
  */
 export function resolveContinuousFamilyShade(familyName, axes = {}) {
   const safeAxes = isPlainObject(axes) ? axes : {};
@@ -203,37 +227,17 @@ export function resolveContinuousFamilyShade(familyName, axes = {}) {
   const saturation = clampScore(safeAxes.saturation);
   const eumelaninDepth = clampScore(safeAxes.eumelaninDepth);
 
-  if (familyName === 'Bay') {
-    const profile =
-      safeAxes.bayProfile ??
-      buildBayAppearanceProfile({ bodyToneScore: depth, saturation, eumelaninDepth });
-    const shadeByName = {
-      'Honey Bay': 'honey',
-      'Golden Bay': 'light',
-      'Standard Bay': 'standard',
-      'Blood Bay': 'blood',
-      'Copper Bay': 'copper',
-      'Mahogany Bay': 'dark',
-      'Wild Bay': 'wild',
-    };
-    const colorName = Object.hasOwn(shadeByName, profile.compositeName)
-      ? profile.compositeName
-      : 'Standard Bay';
-    return { colorName, shadeKey: shadeByName[colorName] };
-  }
-
-  if (familyName === 'Seal Brown') {
-    const dist = safeAxes.bayProfile?.blackDistribution ?? 'extendedShading';
-    if (dist === 'nearBodyWide') {
-      return { colorName: 'Sealskin', shadeKey: 'sealskin' };
+  if (familyName === 'Bay' || familyName === 'Seal Brown') {
+    if (
+      isPlainObject(safeAxes.bayProfile) &&
+      typeof safeAxes.bayProfile.compositeName === 'string' &&
+      Object.hasOwn(shadeKeyByBayComposite, safeAxes.bayProfile.compositeName)
+    ) {
+      const colorName = safeAxes.bayProfile.compositeName;
+      return { colorName, shadeKey: shadeKeyByBayComposite[colorName] };
     }
-    if (depth < 350) {
-      return { colorName: 'Light Seal Brown', shadeKey: 'light' };
-    }
-    if (depth >= 700) {
-      return { colorName: 'Dark Seal Brown', shadeKey: 'dark' };
-    }
-    return { colorName: 'Standard Seal Brown', shadeKey: 'standard' };
+    const defaultDist = familyName === 'Seal Brown' ? 'extendedShading' : 'standardPoints';
+    return bayCompositeFromClasses(defaultDist, classifyBayBodyTone(depth), saturation);
   }
 
   if (familyName === 'Palomino') {
@@ -309,24 +313,46 @@ export function evaluateQuantitativeModifiers(input = {}) {
     typeof safeInput.creamCopies === 'number' && Number.isFinite(safeInput.creamCopies)
       ? safeInput.creamCopies
       : 0;
-  const isDoubleCream = creamCopies >= 2;
-  const hiddenByWhiteOrGrey = safeInput.isWhite === true || safeInput.isGrey === true;
-  const baseFamily = typeof safeInput.baseFamily === 'string' ? safeInput.baseFamily : null;
+  const pearlExpressed = safeInput.pearlExpressed === true;
+  const champagnePresent = safeInput.champagnePresent === true;
+  const snowdropOrSunshineExpressed = safeInput.snowdropOrSunshineExpressed === true;
 
-  const sootyScore = safeTendencies ? clampScore(safeTendencies.sooty, 0) : null;
-  const flaxenScore = safeTendencies ? clampScore(safeTendencies.flaxen, 0) : null;
-  const pangareScore = safeTendencies ? clampScore(safeTendencies.pangare, 0) : null;
+  // Double cream and pseudo-double-cream (Cr + expressed Prl) wash out visible modifiers.
+  const isDoubleOrPseudoCream = creamCopies >= 2 || (creamCopies === 1 && pearlExpressed);
+  const hiddenByPattern =
+    safeInput.isWhite === true ||
+    safeInput.isGrey === true ||
+    safeInput.isBrindle === true ||
+    safeInput.isAppaloosa === true;
+  const baseFamily =
+    safeInput.baseFamily === 'red' ||
+    safeInput.baseFamily === 'bay' ||
+    safeInput.baseFamily === 'black'
+      ? safeInput.baseFamily
+      : null;
 
-  // Sooty (q418: fixed for life) darkens pigmented non-black, non-double-cream coats.
-  const canShowSooty = !hiddenByWhiteOrGrey && !isDoubleCream && baseFamily !== 'black';
+  const sootyScore = readOptionalScore(safeTendencies, 'sooty');
+  const flaxenScore = readOptionalScore(safeTendencies, 'flaxen');
+  const pangareScore = readOptionalScore(safeTendencies, 'pangare');
+
+  const isPigmentedNonBlack = baseFamily === 'red' || baseFamily === 'bay';
+
+  // Sooty (q418: fixed for life) darkens pigmented non-black, non-double/pseudo-cream coats.
+  const canShowSooty = !hiddenByPattern && !isDoubleOrPseudoCream && isPigmentedNonBlack;
   const isSooty = canShowSooty && sootyScore !== null && sootyScore >= effectiveThreshold;
 
-  // Flaxen expresses only on chestnut/red-base coats (never bay or black).
-  const canShowFlaxen = !hiddenByWhiteOrGrey && !isDoubleCream && baseFamily === 'red';
+  // Flaxen expresses only on undiluted chestnut/red-base coats (matching Slice 4 isBaseChestnut).
+  const isUndilutedRedBase =
+    baseFamily === 'red' &&
+    creamCopies === 0 &&
+    !pearlExpressed &&
+    !champagnePresent &&
+    !snowdropOrSunshineExpressed;
+  const canShowFlaxen = !hiddenByPattern && isUndilutedRedBase;
   const isFlaxen = canShowFlaxen && flaxenScore !== null && flaxenScore >= effectiveThreshold;
 
-  // Pangaré expresses on non-black, non-double-cream pigmented coats.
-  const canShowPangare = !hiddenByWhiteOrGrey && !isDoubleCream && baseFamily !== 'black';
+  // Pangaré expresses on non-black, non-double/pseudo-cream pigmented coats.
+  const canShowPangare = !hiddenByPattern && !isDoubleOrPseudoCream && isPigmentedNonBlack;
   const hasPangare = canShowPangare && pangareScore !== null && pangareScore >= effectiveThreshold;
 
   const labels = [];
@@ -351,9 +377,9 @@ export function evaluateQuantitativeModifiers(input = {}) {
     sootyFixedForLife: true,
     scores: { sooty: sootyScore, flaxen: flaxenScore, pangare: pangareScore },
     intensities: {
-      sooty: intensityBandForScore(sootyScore ?? 0, isSooty),
-      flaxen: intensityBandForScore(flaxenScore ?? 0, isFlaxen),
-      pangare: intensityBandForScore(pangareScore ?? 0, hasPangare),
+      sooty: intensityBandForScore(sootyScore, isSooty),
+      flaxen: intensityBandForScore(flaxenScore, isFlaxen),
+      pangare: intensityBandForScore(pangareScore, hasPangare),
     },
     labels,
     codes,
