@@ -7,8 +7,9 @@
  * nothing in the backend or the live care flow reads this file. The live source
  * of truth for a foal's activities is the weekly care schedule in
  * backend/modules/grooms/services/foalCareSchedule.mjs, delivered to the client
- * through the horse care status API (lib/api/horseCareStatus.ts). The only
- * in-repo consumer is the re-export in types/index.ts.
+ * through the groom care API (GET /grooms/care/:horseId, read by
+ * lib/api/groomCare.ts). The only in-repo consumer is the re-export in
+ * types/index.ts.
  *
  * Task categories:
  * - Enrichment (0-2 years): Epigenetic trait development and bonding
