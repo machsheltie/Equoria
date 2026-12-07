@@ -536,9 +536,9 @@ export async function executeConformationShow(showId, { now = new Date() } = {})
         // the escrow account a payout to that owner held: a deadlock.
         await recordSettledResultTotals(
           tx,
-          placed.map(({ horse, placement }) => ({
+          placed.map(({ horse, placement, entrantUserId }) => ({
             horseId: horse.id,
-            ownerId: horse.userId,
+            ownerId: entrantUserId, // q256/ltzro: credit the entering player
             placement,
             prize: 0,
             discipline: 'conformation',

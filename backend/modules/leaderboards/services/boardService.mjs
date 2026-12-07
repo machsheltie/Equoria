@@ -23,15 +23,46 @@ export const boardPeriods = ['overall', 'monthly'];
 
 const noRecord = Prisma.sql`0 AS "wins", 0 AS "shows"`;
 
+// The player a result belongs to (owner ruling q256, Equoria-r9q06, Equoria-ltzro):
+// the player who entered the show, so selling a horse never moves its past results
+// onto the buyer. Only a legacy row that never recorded its entrant falls back to
+// the horse's owner.
+const resultPlayer = Prisma.sql`COALESCE(r."entrantUserId", h."userId")`;
+
 // A win is a first place; a placeholder row (no placement) is not a show entered.
 const playerRecords = Prisma.sql`
-  SELECT h."userId" AS "subjectId",
+  SELECT ${resultPlayer} AS "subjectId",
          (COUNT(*) FILTER (WHERE r."placement" = 1))::int AS "wins",
          COUNT(*)::int AS "shows"
   FROM "competition_results" r
   JOIN "horses" h ON h."id" = r."horseId"
-  WHERE r."placement" IS NOT NULL AND h."userId" IS NOT NULL
-  GROUP BY h."userId"`;
+  WHERE r."placement" IS NOT NULL AND ${resultPlayer} IS NOT NULL
+  GROUP BY ${resultPlayer}`;
+
+// A player's lifetime prize money: each prize to the player its result belongs to.
+// Horse.totalEarnings grows with every prize paid (Equoria-xal4m), so whatever a
+// horse carries beyond its results' prizes (seeded or pre-result earnings, which
+// no result attributes) stays with the horse's owner, as it always counted.
+const playerLifetimeEarnings = Prisma.sql`
+  SELECT "subjectId", SUM("amount")::float8 AS "value", ${noRecord}
+  FROM (
+    SELECT ${resultPlayer} AS "subjectId", r."prizeWon"::float8 AS "amount"
+    FROM "competition_results" r
+    JOIN "horses" h ON h."id" = r."horseId"
+    WHERE r."prizeWon" > 0
+    UNION ALL
+    SELECT h."userId", h."totalEarnings"::float8 - COALESCE(p."paid", 0)
+    FROM "horses" h
+    LEFT JOIN (
+      SELECT "horseId", SUM("prizeWon")::float8 AS "paid"
+      FROM "competition_results" WHERE "prizeWon" > 0
+      GROUP BY "horseId"
+    ) p ON p."horseId" = h."id"
+    WHERE h."totalEarnings" > COALESCE(p."paid", 0)
+  ) AS "earned"
+  WHERE "subjectId" IS NOT NULL
+  GROUP BY "subjectId"
+  HAVING SUM("amount") > 0`;
 
 const horseRecords = discipline => Prisma.sql`
   SELECT r."horseId" AS "subjectId",
@@ -94,12 +125,7 @@ const boards = {
     kind: 'player',
     stat: 'value',
     records: (period, { month }) =>
-      period === 'monthly'
-        ? playerCounter(month, 'earnings')
-        : Prisma.sql`
-  SELECT "userId" AS "subjectId", SUM("totalEarnings")::float8 AS "value", ${noRecord}
-  FROM "horses" WHERE "userId" IS NOT NULL
-  GROUP BY "userId" HAVING SUM("totalEarnings") > 0`,
+      period === 'monthly' ? playerCounter(month, 'earnings') : playerLifetimeEarnings,
   },
   playerWins: {
     kind: 'player',

@@ -12,8 +12,10 @@
  *
  * Every figure is SET to what the history says, never added, so a second run
  * writes nothing new and a re-run after a partial one is safe. A result is
- * credited to the horse's CURRENT owner, because results do not record who
- * owned the horse on the day; live settlements record the owner of the day.
+ * credited to the player who entered the show (competition_results.entrantUserId,
+ * owner ruling q256, Equoria-r9q06, Equoria-ltzro), as live settlements credit
+ * it, so a horse sold since keeps its results off the buyer's totals. Only a
+ * legacy row that never recorded its entrant falls back to the horse's owner.
  * Run it in a quiet moment: a settlement landing between its read and its write
  * for the current month would be set back to the history it read.
  *
@@ -33,7 +35,8 @@ const month = column =>
 /** Rows (month, category, subjectId, value) the history says each table holds. */
 const historicalRows = {
   player: Prisma.sql`
-    SELECT ${month(Prisma.sql`r."runDate"`)} AS "month", c."category", h."userId" AS "subjectId", c."value"
+    SELECT ${month(Prisma.sql`r."runDate"`)} AS "month", c."category",
+           COALESCE(r."entrantUserId", h."userId") AS "subjectId", c."value"
     FROM (
       SELECT r."id", 'shows' AS "category", 1 AS "value" FROM "competition_results" r WHERE r."placement" IS NOT NULL
       UNION ALL
@@ -43,7 +46,7 @@ const historicalRows = {
     ) c
     JOIN "competition_results" r ON r."id" = c."id"
     JOIN "horses" h ON h."id" = r."horseId"
-    WHERE h."userId" IS NOT NULL
+    WHERE COALESCE(r."entrantUserId", h."userId") IS NOT NULL
     UNION ALL
     SELECT ${month(Prisma.sql`e."timestamp"`)}, 'xp', e."userId", e."amount"
     FROM "xp_events" e WHERE e."amount" > 0`,
