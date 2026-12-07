@@ -30,6 +30,19 @@ const relativePath = path => relative(backendDir, path).split(sep).join('/');
 describe('Genetics slice 6 gray progression stays dark until cutover (q404 / q440)', () => {
   const files = productionFiles();
 
+  it('scans the live entry points so the guard cannot silently scan an empty directory', () => {
+    const rel = new Set(files.map(relativePath));
+    for (const expected of [
+      'server.mjs',
+      'app.mjs',
+      'modules/horses/index.mjs',
+      'modules/horses/services/horseCreation.mjs',
+      'modules/horses/services/foalingService.mjs',
+    ]) {
+      expect(rel.has(expected)).toBe(true);
+    }
+  });
+
   it('no production file imports appearanceGrayProgression outside itself', () => {
     const importers = files
       .filter(file => darkSlice6Modules.some(name => readFileSync(file, 'utf8').includes(name)))
@@ -41,6 +54,8 @@ describe('Genetics slice 6 gray progression stays dark until cutover (q404 / q44
   it('the horses barrel exports none of slice 6', async () => {
     const barrel = await import('../index.mjs');
     for (const name of [
+      'grayProgressionVersion',
+      'grayProgressionStages',
       'resolveGrayProgression',
       'computeGrayTrajectory',
       'classifyStx17GrayGenotype',

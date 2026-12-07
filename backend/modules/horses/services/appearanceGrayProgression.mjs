@@ -49,25 +49,54 @@ export const grayProgressionStages = Object.freeze([
  *
  * Biological ordering (Rubin et al. 2024):
  *   - G3/G3 fastest average graying
+ *   - G3/legacyUnknown (biologically G2/G3 or G3/G3) stays fast and faster than G1/G3
  *   - G2/G3 & G1/G3 faster average graying than G2-only
+ *   - G2/legacyUnknown (biologically G2/G2 or G2/G3) sits between G2/G2 and G2/G3
  *   - G2/G2 slightly faster than G1/G2, both slower than G3 carriers
- *   - legacyUnknownCopyNumber uses a neutral intermediate curve until copy
- *     number is resolved
+ *   - legacyUnknown uses a neutral intermediate curve until copy number is resolved
  */
 const trajectoryParamsByGenotype = Object.freeze({
   'G1/G1': null,
+  unresolved: null,
   'G1/G2': Object.freeze({ midpointYears: 9.0, slope: 0.48, speedClass: 'slow' }),
   'G2/G2': Object.freeze({ midpointYears: 7.5, slope: 0.54, speedClass: 'slow' }),
-  'G1/G3': Object.freeze({ midpointYears: 5.2, slope: 0.72, speedClass: 'fast' }),
-  'G2/G3': Object.freeze({ midpointYears: 4.8, slope: 0.76, speedClass: 'fast' }),
-  'G3/G3': Object.freeze({ midpointYears: 3.8, slope: 0.85, speedClass: 'fast' }),
-  legacyUnknown: Object.freeze({ midpointYears: 6.2, slope: 0.62, speedClass: 'unknownLegacy' }),
-  mixedKnownAndLegacy: Object.freeze({
-    midpointYears: 5.8,
-    slope: 0.65,
+  'G2/legacyUnknown': Object.freeze({
+    midpointYears: 6.2,
+    slope: 0.62,
     speedClass: 'unknownLegacy',
   }),
+  'G1/G3': Object.freeze({ midpointYears: 5.2, slope: 0.72, speedClass: 'fast' }),
+  'G2/G3': Object.freeze({ midpointYears: 4.8, slope: 0.76, speedClass: 'fast' }),
+  'G3/legacyUnknown': Object.freeze({ midpointYears: 4.3, slope: 0.8, speedClass: 'fast' }),
+  'G3/G3': Object.freeze({ midpointYears: 3.8, slope: 0.85, speedClass: 'fast' }),
+  legacyUnknown: Object.freeze({ midpointYears: 6.2, slope: 0.62, speedClass: 'unknownLegacy' }),
 });
+
+/** Reversed diploid haplotype aliases normalized to canonical summaries. */
+const reversedHaplotypeAliases = Object.freeze({
+  'G2/G1': 'G1/G2',
+  'G3/G1': 'G1/G3',
+  'G3/G2': 'G2/G3',
+  'legacyUnknown/G2': 'G2/legacyUnknown',
+  'legacyUnknown/G3': 'G3/legacyUnknown',
+});
+
+function normalizeHaplotypeSummary(value) {
+  if (typeof value !== 'string') {
+    return 'G1/G1';
+  }
+  if (Object.hasOwn(trajectoryParamsByGenotype, value)) {
+    return value;
+  }
+  if (Object.hasOwn(reversedHaplotypeAliases, value)) {
+    return reversedHaplotypeAliases[value];
+  }
+  return 'G1/G1';
+}
+
+function sanitizeNonNegativeInt(value) {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : 0;
+}
 
 /** Bounded deterministic individual variation ranges (spec §12.2). */
 const maxMidpointOffsetYears = 1.5;
@@ -91,11 +120,13 @@ function round4(value) {
  * Returns { midpointOffsetYears: 0, slopeOffset: 0 } when no seed is supplied.
  */
 function deterministicOffsetsForSeed(individualSeed) {
-  if (individualSeed === null || individualSeed === undefined || individualSeed === '') {
+  const isValidString = typeof individualSeed === 'string' && individualSeed.length > 0;
+  const isValidNumber = typeof individualSeed === 'number' && Number.isFinite(individualSeed);
+  if (!isValidString && !isValidNumber) {
     return { midpointOffsetYears: 0, slopeOffset: 0 };
   }
   const digest = createHash('sha256')
-    .update(`equoria:grayProgression:v${grayProgressionVersion}:${String(individualSeed)}`)
+    .update(`equoria:grayProgression:v${grayProgressionVersion}:${individualSeed}`)
     .digest();
   // Two independent uniform draws in [-1, 1] from separate 32-bit slices.
   const u1 = (digest.readUInt32BE(0) / 0xffffffff) * 2 - 1;
@@ -153,26 +184,42 @@ function hasUnresolvedGrayLegacy(genome) {
 /**
  * Summarize the diploid STX17 gray genotype from allele copy counts.
  *
- * @param {{ g2: number, g3: number, legacy: number }} counts
+ * @param {{ g2?: number, g3?: number, legacy?: number } | null | undefined} counts
+ * @param {{ unresolvedGrayChannel?: boolean } | null | undefined} [options]
  * @returns {{
- *   isGray: boolean,
+ *   isGray: boolean | null,
  *   grayCopies: number,
- *   copyState: 'nonGray' | 'knownCopyNumber' | 'legacyUnknownCopyNumber' | 'mixedKnownAndLegacy',
+ *   copyState: 'nonGray' | 'unresolved' | 'knownCopyNumber' | 'legacyUnknownCopyNumber' | 'mixedKnownAndLegacy',
  *   haplotypeSummary: string,
  * }}
  */
-export function classifyStx17GrayGenotype({ g2 = 0, g3 = 0, legacy = 0 } = {}) {
+export function classifyStx17GrayGenotype(counts = {}, options = {}) {
+  const safeCounts = counts && typeof counts === 'object' ? counts : {};
+  const safeOptions = options && typeof options === 'object' ? options : {};
+  const g2 = sanitizeNonNegativeInt(safeCounts.g2);
+  const g3 = sanitizeNonNegativeInt(safeCounts.g3);
+  const legacy = sanitizeNonNegativeInt(safeCounts.legacy);
   const known = g2 + g3;
   const grayCopies = known + legacy;
+
   if (grayCopies === 0) {
+    if (safeOptions.unresolvedGrayChannel === true) {
+      return {
+        isGray: null,
+        grayCopies: 0,
+        copyState: 'unresolved',
+        haplotypeSummary: 'unresolved',
+      };
+    }
     return { isGray: false, grayCopies: 0, copyState: 'nonGray', haplotypeSummary: 'G1/G1' };
   }
   if (known > 0 && legacy > 0) {
+    const haplotypeSummary = g3 >= 1 ? 'G3/legacyUnknown' : 'G2/legacyUnknown';
     return {
       isGray: true,
       grayCopies,
       copyState: 'mixedKnownAndLegacy',
-      haplotypeSummary: 'mixedKnownAndLegacy',
+      haplotypeSummary,
     };
   }
   if (legacy > 0) {
@@ -209,24 +256,29 @@ export function classifyStx17GrayGenotype({ g2 = 0, g3 = 0, legacy = 0 } = {}) {
  * Map a normalized gray depigmentation amount in [0, 1] to an ordered
  * appearance-only visual stage.
  *
- * @param {boolean} isGray
+ * @param {boolean | null} isGray
  * @param {number} grayAmount
  * @returns {string}
  */
 export function grayStageForAmount(isGray, grayAmount) {
+  if (isGray === null) {
+    return 'unresolved';
+  }
   if (!isGray) {
     return 'nonGray';
   }
-  if (grayAmount < 0.12) {
+  const safeAmount =
+    typeof grayAmount === 'number' && Number.isFinite(grayAmount) ? clamp(grayAmount, 0, 1) : 0;
+  if (safeAmount < 0.12) {
     return 'birthCoat';
   }
-  if (grayAmount < 0.35) {
+  if (safeAmount < 0.35) {
     return 'earlyGraying';
   }
-  if (grayAmount < 0.68) {
+  if (safeAmount < 0.68) {
     return 'dappledGray';
   }
-  if (grayAmount < 0.88) {
+  if (safeAmount < 0.88) {
     return 'lightGray';
   }
   return 'matureWhiteGray';
@@ -256,11 +308,7 @@ export function grayStageForAmount(isGray, grayAmount) {
  */
 export function computeGrayTrajectory(params = {}) {
   const safeParams = params ?? {};
-  const haplotypeSummary =
-    typeof safeParams.haplotypeSummary === 'string' &&
-    Object.hasOwn(trajectoryParamsByGenotype, safeParams.haplotypeSummary)
-      ? safeParams.haplotypeSummary
-      : 'G1/G1';
+  const haplotypeSummary = normalizeHaplotypeSummary(safeParams.haplotypeSummary);
   const baseParams = trajectoryParamsByGenotype[haplotypeSummary];
   const rawAgeDays =
     typeof safeParams.ageDays === 'number' &&
@@ -270,6 +318,23 @@ export function computeGrayTrajectory(params = {}) {
       : 0;
   const ageYears = Math.floor(rawAgeDays / daysPerGameYear);
   const ageYearsExact = round4(rawAgeDays / daysPerGameYear);
+
+  if (haplotypeSummary === 'unresolved') {
+    return {
+      isGray: null,
+      haplotypeSummary: 'unresolved',
+      speedClass: 'unresolved',
+      ageDays: rawAgeDays,
+      ageYears,
+      ageYearsExact,
+      grayAmount: null,
+      stage: 'unresolved',
+      midpointYears: null,
+      slope: null,
+      birthBaseRetained: true,
+      skinPigmentPreserved: true,
+    };
+  }
 
   if (!baseParams) {
     return {
@@ -357,7 +422,7 @@ export function resolveGrayProgression(stored, source, options = {}) {
     const { genome } = read.record;
     const counts = collectStx17Dosages(genome);
     const unresolvedGrayChannel = hasUnresolvedGrayLegacy(genome);
-    const classified = classifyStx17GrayGenotype(counts);
+    const classified = classifyStx17GrayGenotype(counts, { unresolvedGrayChannel });
 
     let ageDays = 0;
     let ageYears = 0;
