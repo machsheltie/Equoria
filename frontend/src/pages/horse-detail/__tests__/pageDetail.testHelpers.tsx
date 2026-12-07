@@ -24,7 +24,8 @@ import { vi } from 'vitest';
 
 // Mock horse data for testing (NO MOCKING - real data structures). The detail
 // read sends the Horse row: `breed` as the relation object, `sex` and the stats
-// as flat columns (Equoria-yzmos).
+// as flat columns (Equoria-yzmos), the parents as the row's sireId / damId and no
+// description, traits array or parentIds (Equoria-49ouo).
 export const mockHorse = {
   id: 1,
   name: 'Thunder',
@@ -33,7 +34,6 @@ export const mockHorse = {
   sex: 'Stallion',
   dateOfBirth: '2020-03-15',
   healthStatus: 'Excellent',
-  description: 'A magnificent thoroughbred with exceptional speed and stamina.',
   imageUrl: 'https://example.com/horses/thunder.jpg',
   speed: 85,
   stamina: 80,
@@ -46,11 +46,8 @@ export const mockHorse = {
     'Show Jumping': 78,
     Endurance: 72,
   },
-  traits: ['Fast Learner', 'Even Tempered', 'Strong Build'],
-  parentIds: {
-    sireId: 10,
-    damId: 11,
-  },
+  sireId: 10,
+  damId: 11,
 };
 
 // Mock fetch globally

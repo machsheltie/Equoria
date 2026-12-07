@@ -35,8 +35,8 @@ const mockHorse = {
   name: 'Thunder',
   breed: { id: 2, name: 'Arabian' },
   age: 4,
-  sex: 'stallion' as const,
-  ownerId: 1,
+  // The canonical stored value (horseSex.STALLION); the row has userId, not ownerId.
+  sex: 'Stallion',
 };
 
 const createWrapper = (client: QueryClient) => {

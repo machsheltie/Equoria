@@ -125,11 +125,8 @@ function HorseCard({ horse }: { horse: HorseCardData }) {
               (e.target as HTMLImageElement).src = '/images/horse-placeholder.png';
             }}
           />
-          {horse.level != null && (
-            <span className="absolute -bottom-1 -right-1 bg-[var(--glass-glow)] border border-[var(--gold-dim)] rounded-[var(--radius-sm)] px-1.5 py-px text-2xs font-bold text-[var(--gold-light)]">
-              {horse.level}
-            </span>
-          )}
+          {/* No horse-wide level badge: a level exists only per discipline (owner
+              ruling q227); the list never sent one (Equoria-49ouo). */}
         </div>
 
         <div className="flex-1 min-w-0">

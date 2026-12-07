@@ -225,22 +225,6 @@ const OverviewTab: React.FC<{
       )}
 
       {isOwnedFoal && <FoalDevelopmentSection development={development} />}
-
-      {horse.traits && horse.traits.length > 0 && (
-        <div>
-          <h3 className="type-section-heading mb-3">Traits</h3>
-          <div className="flex flex-wrap gap-2">
-            {horse.traits.map((trait, index) => (
-              <span
-                key={index}
-                className="px-3 py-1 bg-[var(--alpha-gold-primary-20)] text-[var(--text-primary)] rounded-full text-sm fantasy-body border border-[var(--alpha-gold-primary-40)]"
-              >
-                {trait}
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 };

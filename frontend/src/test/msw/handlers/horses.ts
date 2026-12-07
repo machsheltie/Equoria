@@ -152,7 +152,8 @@ export const horseHandlers = [
     // withHealth / withAgeYears / breedingStateFields
     // (backend/modules/horses/routes/horseRoutes.mjs GET /:id) and the response
     // guards (colorGenotype dropped until tested; appearanceGenome and
-    // appearanceTendencies never sent; epigeneticModifiers as its public view).
+    // appearanceTendencies never sent; epigeneticModifiers as its public view;
+    // breed.breedGeneticProfile removed for a player).
     // Flat stat columns, `sex`, `breed` as the relation object, `sireId`/`damId`;
     // no nested `stats`, `gender`, `traits`, `description` or `parentIds`.
     return HttpResponse.json({
@@ -237,7 +238,8 @@ export const horseHandlers = [
           name: 'Thoroughbred',
           description: null,
           defaultTrait: null,
-          breedGeneticProfile: null,
+          // No breedGeneticProfile: hiddenBreedOddsResponseGuard removes the key
+          // for every non-admin viewer (Equoria-49ouo M1).
         },
         // withHealth: the server-derived health every gate and screen reads (Equoria-u0jop).
         feedHealth: 'Good',

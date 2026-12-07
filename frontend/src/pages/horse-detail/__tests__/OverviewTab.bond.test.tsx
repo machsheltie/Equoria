@@ -26,7 +26,6 @@ const horseAged = (age: number, bondScore: number): Horse => ({
   healthStatus: 'Excellent',
   stats: {} as Horse['stats'],
   disciplineScores: {},
-  traits: [],
   displayedHealth: 'Good',
   feedHealth: 'Fair',
   bondScore,

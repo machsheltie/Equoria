@@ -111,7 +111,6 @@ describe('TrainingTab — failed training (Equoria-mr1kq)', () => {
       focus: 50,
     },
     disciplineScores: { Dressage: 10 },
-    traits: [],
   };
 
   const confirm = async () => {

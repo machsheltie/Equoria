@@ -10,8 +10,7 @@ import type { HorseSummary } from './types.js';
  *
  * The list serializer (backend/modules/horses/routes/horseRoutes.mjs over
  * HORSE_LIST_SELECT in services/horseRouteQueries.mjs) sends a narrower row than
- * the detail read: no nested `stats`, no `disciplineScores`, no `gender`, `level`,
- * `description`, `traits`, `parentIds` or `tack`, and none of the other
+ * the detail read: no `disciplineScores` or `tack`, and none of the other
  * detail-only care/pregnancy fields. It does send `imageUrl`, `lastShod` and
  * `trainingCooldown` (Equoria-9spb2, owner ruling 2026-10-23): the stable list
  * view's portrait, Shod chip and Cooldown column read them. It sends
@@ -24,18 +23,7 @@ import type { HorseSummary } from './types.js';
  */
 export type HorseListItemDto = Omit<
   HorseSummary,
-  | 'stats'
-  | 'disciplineScores'
-  | 'gender'
-  | 'level'
-  | 'description'
-  | 'traits'
-  | 'parentIds'
-  | 'tack'
-  | 'earnings'
-  | 'equippedFeedType'
-  | 'pregnancySireId'
-  | 'pregnancyFeedingsByTier'
+  'disciplineScores' | 'tack' | 'equippedFeedType' | 'pregnancySireId' | 'pregnancyFeedingsByTier'
 >;
 
 /**

@@ -44,7 +44,6 @@ const HORSE: Horse = {
   healthStatus: 'Excellent',
   stats: {} as Horse['stats'],
   disciplineScores: {},
-  traits: [],
   displayedHealth: 'Good',
   feedHealth: 'Fair',
 };

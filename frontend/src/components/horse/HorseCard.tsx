@@ -67,7 +67,8 @@ export function HorseCard({
   const age = horse.ageYears;
   const sex = horse.sex ?? '';
   const isLegendary = !!(horse as unknown as Record<string, unknown>).isLegendary;
-  const traits = horse.traits ?? (horse.trait ? [horse.trait] : []);
+  // The list sends the row's single `trait` column; it sends no `traits` array.
+  const traits = horse.trait ? [horse.trait] : [];
   const cooldown = trainingCooldownChip(horse.trainingCooldown);
   // Equoria-yyn7 — in-foal indicator so users can manage multiple pregnant
   // mares from list/grid views without drilling into each HorseDetailPage.
@@ -125,11 +126,8 @@ export function HorseCard({
               (e.target as HTMLImageElement).src = '/images/horse-placeholder.png';
             }}
           />
-          {horse.level != null && (
-            <span className="absolute -bottom-1 -right-1 bg-[var(--glass-glow)] border border-[var(--gold-dim)] rounded-[var(--radius-sm)] px-1.5 py-px text-2xs font-bold text-[var(--gold-light)]">
-              {horse.level}
-            </span>
-          )}
+          {/* No horse-wide level badge: a level exists only per discipline (owner
+              ruling q227); the list never sent one (Equoria-49ouo). */}
         </div>
 
         <div className="flex-1 min-w-0">

@@ -187,7 +187,11 @@ export interface SimpleHorseStats {
  * horseRoutes.mjs) with the `breed` relation, plus the derived ageYears, health
  * bands and breeding state. The row has flat stat columns, `sex` and `breed` as
  * the relation object; it never sends a nested `stats`, a `gender`, a string
- * breed or `earnings` (Equoria-yzmos). The detail page's normalized shape is `Horse`
+ * breed or `earnings` (Equoria-yzmos). Nor does it send a `level` (no horse-wide
+ * level, owner ruling q227: a level exists only per discipline), a `description`
+ * (no such column), a `traits` array (revealed traits come from the trait
+ * endpoints the Genetics tab reads) or `parentIds` (the row's sireId / damId)
+ * (Equoria-49ouo). The detail page's normalized shape is `Horse`
  * (pages/horse-detail/normalizeHorseDetail.ts).
  */
 export interface HorseSummary extends SimpleHorseStats {
@@ -200,23 +204,17 @@ export interface HorseSummary extends SimpleHorseStats {
   age: number;
   ageYears: number;
   sex: string;
-  level?: number;
   dateOfBirth: string;
   healthStatus: string;
   // Bond, 0-100 (GET /horses/:id returns the whole row).
   bondScore?: number;
   imageUrl?: string;
   disciplineScores: Record<string, number>;
-  traits?: string[];
-  trait?: string;
-  description?: string;
+  // The row's nullable `trait` column (the list sends it too).
+  trait?: string | null;
   forSale?: boolean;
   salePrice?: number;
   userId?: string;
-  parentIds?: {
-    sireId?: number;
-    damId?: number;
-  };
   // The horse row's own parent columns (GET /horses/:id returns the whole row);
   // null for a store horse (Equoria-qi7rm).
   sireId?: number | null;

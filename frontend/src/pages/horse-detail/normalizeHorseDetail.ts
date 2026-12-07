@@ -133,8 +133,6 @@ export function normalizeHorseDetail(raw: HorseSummary): Horse {
     imageUrl: raw.imageUrl,
     stats,
     disciplineScores: raw.disciplineScores ?? {},
-    traits: raw.traits,
-    description: raw.description,
     forSale: raw.forSale,
     salePrice: raw.salePrice,
     // Equoria-zd12a: a stallion at stud shows its standing, the fee its owner
@@ -144,8 +142,9 @@ export function normalizeHorseDetail(raw: HorseSummary): Horse {
     userId: raw.userId,
     // Equoria-qi7rm: the detail read sends the row's sireId / damId; nothing
     // on the server builds parentIds, so without these a bred horse showed
-    // "Store Horse" parents with no links and no View Parents.
-    parentIds: raw.parentIds ?? {
+    // "Store Horse" parents with no links and no View Parents (Equoria-49ouo:
+    // they are the only source).
+    parentIds: {
       sireId: raw.sireId ?? undefined,
       damId: raw.damId ?? undefined,
     },

@@ -30,7 +30,6 @@ export const createMockHorse = (overrides = {}) => ({
   gender: 'Stallion',
   dateOfBirth: '2020-03-15',
   healthStatus: 'Excellent',
-  description: 'A magnificent thoroughbred with exceptional speed and stamina.',
   imageUrl: 'https://example.com/horses/thunder.jpg',
   stats: {
     speed: 85,
@@ -47,11 +46,8 @@ export const createMockHorse = (overrides = {}) => ({
     endurance: 25,
     'barrel-racing': 0,
   },
-  traits: ['Fast Learner', 'Even Tempered', 'Strong Build'],
-  parentIds: {
-    sireId: 10,
-    damId: 11,
-  },
+  sireId: 10,
+  damId: 11,
   ...overrides,
 });
 

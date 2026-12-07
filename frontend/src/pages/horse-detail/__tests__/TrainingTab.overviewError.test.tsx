@@ -53,7 +53,6 @@ const HORSE: Horse = {
     focus: 50,
   },
   disciplineScores: { dressage: 10 },
-  traits: [],
 };
 
 // Owner ruling 2026-10-26 (q81, Equoria-r8a6h): a trainer is required to train;

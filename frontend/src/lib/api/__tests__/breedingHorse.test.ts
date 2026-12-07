@@ -45,8 +45,10 @@ describe('toBreedingHorse', () => {
   // Old contract: the view also carried `imageUrl` and `level`. Equoria-apik2
   // (HorseListItemDto): GET /horses sends neither, BreedingHorse is now picked from
   // the list DTO, and nothing in the breeding UI read them, so they are not carried.
+  // Equoria-49ouo: no horse read sends a `level` (owner ruling q227), so the type no
+  // longer has one; a real list field the view does not carry (studFee) stands in.
   it('projects a valid list horse into the breeding view', () => {
-    expect(toBreedingHorse(listHorse({ imageUrl: '/img/a.jpg', level: 4 }))).toEqual({
+    expect(toBreedingHorse(listHorse({ imageUrl: '/img/a.jpg', studFee: 400 }))).toEqual({
       id: 7,
       name: 'TestFixture-Starlight',
       age: 6,

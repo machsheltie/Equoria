@@ -13,9 +13,8 @@
  *   breedingCooldownEndsAt, inFoal                 — added by breedingStateFields
  *                                                    (Equoria-q4uem.9 slice 6; the
  *                                                    cooldown is a mare's only)
- * `imageUrl` and `level` are NOT in the list select, so they are absent on
- * this endpoint today; they are carried as the optional fields HorseSummary
- * already declares so the breeding UI keeps its existing fallbacks.
+ * The view carries no `imageUrl` and no `level`: the breeding UI reads neither,
+ * and no horse read sends a horse-wide level (owner ruling q227, Equoria-49ouo).
  *
  * Sex handling preserves the page's prior observable behaviour: HorseSelector
  * only ever listed a horse whose `sex` matched the canonical vocabulary

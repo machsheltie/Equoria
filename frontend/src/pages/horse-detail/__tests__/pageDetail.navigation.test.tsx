@@ -198,10 +198,41 @@ describe('HorseDetailPage Component', () => {
       expect(screen.getAllByText(/enter competition/i)).toHaveLength(1);
       expect(screen.getByTestId('action-enter-competition')).toBeInTheDocument();
 
-      // View Parents button should appear if parentIds exist
-      if (mockHorse.parentIds) {
-        expect(screen.getByText(/view parents/i)).toBeInTheDocument();
-      }
+      // Old contract: checked View Parents only `if (mockHorse.parentIds)`, a field
+      // the detail read never sends. Equoria-49ouo: the fixture sends the row's
+      // sireId / damId, so a bred horse always shows View Parents.
+      expect(screen.getByText(/view parents/i)).toBeInTheDocument();
+    });
+
+    // Equoria-49ouo: takes the slot of the retired 'displays horse description if
+    // available' (rendering suite): the parents come from the row's sireId.
+    test('View Parents opens the sire the detail read names', async () => {
+      global.fetch = vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ success: true, data: mockHorse }),
+        } as Response)
+      );
+
+      const TestWrapper = createTestWrapper('1');
+      window.history.pushState({}, 'Test', '/horses/1');
+
+      render(
+        <TestWrapper>
+          <HorseDetailPage />
+        </TestWrapper>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText('Thunder')).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: /view parents/i }));
+
+      await waitFor(() => {
+        expect(window.location.pathname).toBe(`/horses/${mockHorse.sireId}`);
+      });
     });
 
     // Equoria-k8wxl: the competition press moved to Quick Actions; old contract

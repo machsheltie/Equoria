@@ -41,8 +41,8 @@ export interface Horse {
   imageUrl?: string;
   stats: HorseStats;
   disciplineScores: Record<string, number>;
-  traits?: string[];
-  description?: string;
+  // No `traits` or `description` (Equoria-49ouo): neither read sends them. The
+  // horse's revealed traits are on the Genetics tab.
   forSale?: boolean;
   salePrice?: number;
   // Stud listing fields (Equoria-q072) — set/cleared via /api/v1/horses/:id/stud-listing

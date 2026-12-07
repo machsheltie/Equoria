@@ -109,39 +109,21 @@ describe('HorseDetailPage Component', () => {
   });
 
   describe('Data Display', () => {
-    test('displays horse description if available', async () => {
-      global.fetch = vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          status: 200,
-          json: () => Promise.resolve({ success: true, data: mockHorse }),
-        } as Response)
-      );
+    // Old contract: 'displays horse description if available' fed a `description`
+    // and expected it on the page. Equoria-49ouo: the Horse row has no description
+    // column and GET /horses/:id never sends one, so no production path reaches it;
+    // the test is retired. Its slot moved to pageDetail.navigation ('View Parents
+    // opens the sire the detail read names').
 
-      const TestWrapper = createTestWrapper('1');
-      window.history.pushState({}, 'Test', '/horses/1');
-
-      render(
-        <TestWrapper>
-          <HorseDetailPage />
-        </TestWrapper>
-      );
-
-      await waitFor(() => {
-        expect(screen.getByText('Thunder')).toBeInTheDocument();
-      });
-
-      // Verify description is shown
-      expect(screen.getByText(/magnificent thoroughbred/i)).toBeInTheDocument();
-    });
-
+    // Old contract: the optional fields were description, traits and parentIds,
+    // none of which the detail read sends. Equoria-49ouo: they are the row's real
+    // optional values: no image, and a store horse's null sireId / damId.
     test('handles missing optional fields gracefully', async () => {
       const horseWithoutOptionalFields = {
         ...mockHorse,
-        description: undefined,
         imageUrl: undefined,
-        traits: undefined,
-        parentIds: undefined,
+        sireId: null,
+        damId: null,
       };
 
       global.fetch = vi.fn(() =>
@@ -165,8 +147,10 @@ describe('HorseDetailPage Component', () => {
         expect(screen.getByText('Thunder')).toBeInTheDocument();
       });
 
-      // Component should still render without errors (but no description so only one match)
+      // Component should still render without errors
       expect(screen.getByText(/thoroughbred/i)).toBeInTheDocument();
+      // A horse with no sire on record offers no View Parents.
+      expect(screen.queryByText(/view parents/i)).not.toBeInTheDocument();
     });
 
     test('displays placeholder image when imageUrl is missing', async () => {

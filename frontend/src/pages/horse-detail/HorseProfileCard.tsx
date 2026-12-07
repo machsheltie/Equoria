@@ -293,11 +293,6 @@ const HorseProfileCard: React.FC<HorseProfileCardProps> = ({
             }
           />
 
-          {/* Description */}
-          {horse.description && (
-            <p className="fantasy-body text-[var(--text-primary)] mb-4">{horse.description}</p>
-          )}
-
           {/* In-foal panel — feed-system redesign 2026-04-29 (B6, Equoria-ta4s). */}
           {horse.inFoalSinceDate && (
             <div className="mb-4">
