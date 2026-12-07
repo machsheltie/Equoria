@@ -78,7 +78,7 @@ async function getFirstWinResultIds(horseIds) {
  * group with totalParticipants + a per-horse rank (Equoria-oey96.5).
  *
  * Design notes:
- *   - Ownership scoping delegated to getResultsByUser (horse.userId).
+ *   - Ownership scoping delegated to getResultsByUser (the entrant, Equoria-r9q06).
  *   - Rank resolution: prefer the persisted placement string (1st/2nd/3rd)
  *     as the authoritative game-generated rank; fall back to position
  *     within the show ordered by score DESC when placement is null
@@ -170,10 +170,13 @@ async function getUserResultsSummary(userId) {
  * keeps nudging the player while any of their results still has `viewedAt`
  * NULL, and opening the results surface is what clears it.
  *
- * OWNERSHIP. The `where` clause reaches through the horse relation
- * (`horse: { userId } `), so a caller can only ever stamp results belonging to
- * horses they own. A show id naming somebody else's result is simply not
- * matched — there is no id-guessing surface here, and no row is read back.
+ * OWNERSHIP. A caller can only ever stamp results they entered (owner ruling
+ * q256 / Equoria-r9q06), whoever owns the horse now; a row with no recorded
+ * entrant falls back to the horse's owner. These are exactly the rows the
+ * `check-results` count reads (Equoria-snjio: this matched the horse's current
+ * owner, so a buyer could clear a seller's notice and the seller never could).
+ * A show id naming somebody else's result is simply not matched — there is no
+ * id-guessing surface here, and no row is read back.
  *
  * ONE-WAY LATCH. `viewedAt: null` is part of the filter, so an already-viewed
  * result keeps its original timestamp. Calling this repeatedly is idempotent and
@@ -210,7 +213,7 @@ async function markUserResultsViewed(userId, showIds) {
         where: {
           showId: { in: uniqueShowIds },
           viewedAt: null,
-          horse: { userId },
+          OR: [{ entrantUserId: userId }, { entrantUserId: null, horse: { userId } }],
         },
         data: { viewedAt: new Date() },
       });

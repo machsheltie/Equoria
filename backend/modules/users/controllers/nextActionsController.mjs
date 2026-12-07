@@ -7,8 +7,8 @@
  *
  * Priority contract implemented by this controller (1 = highest):
  *   1. claim-prize    — unclaimed competition prizes            (NOT emitted; out of scope for oey96.28)
- *   2. check-results  — a CompetitionResult on one of the user's horses that
- *                       still has `viewedAt` NULL
+ *   2. check-results  — a CompetitionResult the user entered (Equoria-snjio:
+ *                       whoever owns the horse now) that still has `viewedAt` NULL
  *   3. train          — a horse whose training cooldown expired
  *   4. compete        — an OPEN show the user has an eligible horse for
  *   5. breed          — a Stallion, or a Mare off her breeding cooldown
@@ -214,9 +214,14 @@ export async function getNextActions(req, res) {
       });
     }
 
-    // Query 4 — unviewed competition results (Equoria-oey96.28). Ownership is
-    // expressed through the horse relation: a result belongs to the player who
-    // owns the horse that ran. The array form of `$transaction` is a single
+    // Query 4 — unviewed competition results (Equoria-oey96.28). A result
+    // belongs to the player who entered the show, whoever owns the horse now
+    // (owner ruling q256 / Equoria-r9q06; Equoria-snjio: this read used the
+    // horse's current owner, so a buyer was told to check the seller's results).
+    // A row with no recorded entrant falls back to the horse's owner, the
+    // COALESCE(entrantUserId, horse.userId) the leaderboards use; the write that
+    // clears the notice (markUserResultsViewed) matches the same rows. The array
+    // form of `$transaction` is a single
     // read-only round trip (the same posture the retryable-transaction sentinel
     // records for read-only array-form sites — a 503-vs-500 on a hub read is not
     // meaningful, so it is deliberately not wrapped). The defensive catch keeps
@@ -224,10 +229,14 @@ export async function getNextActions(req, res) {
     let unviewedResultCount = 0;
     let mostRecentUnviewed = null;
     try {
+      const unviewedOfPlayer = {
+        viewedAt: null,
+        OR: [{ entrantUserId: userId }, { entrantUserId: null, horse: { userId } }],
+      };
       const [count, mostRecent] = await prisma.$transaction([
-        prisma.competitionResult.count({ where: { viewedAt: null, horse: { userId } } }),
+        prisma.competitionResult.count({ where: unviewedOfPlayer }),
         prisma.competitionResult.findFirst({
-          where: { viewedAt: null, horse: { userId } },
+          where: unviewedOfPlayer,
           orderBy: [{ runDate: 'desc' }, { id: 'desc' }],
           select: { showId: true, showName: true, runDate: true },
         }),

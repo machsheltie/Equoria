@@ -219,13 +219,20 @@ export const getCommunityActivity = async (req, res, next) => {
       take: 5,
     });
 
-    // 3. Get latest top competition wins (1st place)
+    // 3. Get latest top competition wins (1st place). A win is credited to the
+    // player who entered the show, whoever owns the horse now (owner ruling q256
+    // / Equoria-r9q06; Equoria-snjio: this named the horse's current owner, so a
+    // buyer was shown beside the seller's wins). A row with no recorded entrant
+    // falls back to the horse's owner, as the leaderboards do.
     const wins = await prisma.competitionResult.findMany({
       where: { placement: 1 },
       omit: { scoreInputs: true }, // Equoria-4q02c: staff only, never a player surface
       orderBy: { runDate: 'desc' },
       take: 5,
-      include: { horse: { select: { name: true, user: { select: { username: true } } } } },
+      include: {
+        entrant: { select: { username: true } },
+        horse: { select: { name: true, user: { select: { username: true } } } },
+      },
     });
 
     // Map all to common activity format
@@ -247,7 +254,7 @@ export const getCommunityActivity = async (req, res, next) => {
       ...wins.map(w => ({
         id: `win-${w.id}`,
         type: 'competitionWin',
-        description: `${w.horse.user?.username || 'Someone'}'s horse ${w.horse.name} won the ${w.showName}!`,
+        description: `${(w.entrantUserId ? w.entrant?.username : w.horse.user?.username) || 'Someone'}'s horse ${w.horse.name} won the ${w.showName}!`,
         timestamp: w.runDate,
         metadata: { horseId: w.horseId, score: w.score },
       })),
