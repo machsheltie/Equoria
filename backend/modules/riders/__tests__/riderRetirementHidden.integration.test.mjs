@@ -290,9 +290,12 @@ describe('the weekly pass: one-week notice, then retirement (Equoria-or2ua)', ()
     const result = await processRiderRetirement();
 
     expect(result.noticedIds).toContain(rider.id);
-    const mentions = spy => spy.mock.calls.filter(c => String(c[0]).includes(rider.id));
+    const mentions = spy => spy.mock.calls.filter(c => new RegExp(`\\bRider ${rider.id}\\b`).test(String(c[0])));
     expect(mentions(errorSpy)).toHaveLength(0);
-    expect(mentions(infoSpy).length).toBeGreaterThan(0);
+    // The exact new line, not the generic "Sent one-week retirement notices" summary.
+    expect(mentions(infoSpy).map(c => c[0])).toEqual([
+      `[riderRetirementService] Rider ${rider.id} retires next week; no player to notify.`,
+    ]);
   }, 60000);
 
   it('leaves a younger rider, and a rider with no schedule yet, completely alone', async () => {

@@ -92,6 +92,16 @@
 // finds every read. Any mention of that name in non-test backend source outside
 // the three rider files in `riderOwnerFiles` is a violation: the relation as an
 // include/select/where key or a `prisma.riderRetirementSchedule` delegate call.
+// The groom schedule module is NOT exempt from this pattern: only the three rider
+// owner files are, so it is scanned for the rider name like every other file.
+// The raw table name `rider_retirement_schedules` (the `@@map` of that model) is
+// flagged too, so raw SQL cannot reach the age without the relation name. Its one
+// legitimate user outside the owners is the time-back undo,
+// `backend/modules/staff/services/timeBackRules.mjs`, exempted by full path
+// (`riderRawTableExemptFiles`); it resets only the `noticeSentAt` clock.
+// Raw SQL that builds the table name from pieces is still invisible (see the
+// limits above). Line comments are stripped only where the `//` is outside a
+// string literal.
 // Matched as a whole identifier, case-sensitive: `riderRetirementScheduleService.mjs`
 // import paths do not match, and the capitalised model/table name
 // `RiderRetirementSchedule` (time-back classification strings, the backfill
@@ -139,6 +149,36 @@ export const riderOwnerFiles = new Set([
   'backend/modules/riders/services/riderRetirementService.mjs',
   'backend/modules/riders/services/riderRetirementBackfillService.mjs',
 ]);
+
+// Raw-SQL spelling of the same table (`@@map("rider_retirement_schedules")`).
+export const riderRawTableRx = /(?<![A-Za-z0-9_$])rider_retirement_schedules(?![A-Za-z0-9_$])/;
+
+// The time-back undo resets the notice clock by table name; it never reads the age.
+export const riderRawTableExemptFiles = new Set([
+  'backend/modules/staff/services/timeBackRules.mjs',
+]);
+
+/**
+ * Remove a trailing `//` comment, but only where the `//` is outside a string
+ * literal (single, double or template quote), so `'http://x', include: {...}`
+ * keeps its code. Per-line scan: a template literal spanning lines is treated as
+ * ending at the line break, which can only make the scan stricter, never blinder.
+ */
+export function stripLineComment(line) {
+  let quote = null;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quote) {
+      if (ch === '\\') i++;
+      else if (ch === quote) quote = null;
+    } else if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch;
+    } else if (ch === '/' && line[i + 1] === '/') {
+      return line.slice(0, i);
+    }
+  }
+  return line;
+}
 
 export const riderScheduleRx = /(?<![A-Za-z0-9_$])riderRetirementSchedule(?![A-Za-z0-9_$])/;
 
@@ -225,7 +265,8 @@ export function scanRetirementScheduleLeaks(repoRoot) {
     // So an owner file is no longer skipped outright: patterns 1 and 2 do not
     // apply to it, pattern 3 does.
     const checkReExport = rel !== scheduleModuleFile;
-    if (isOwner && !checkReExport) continue;
+    // The groom schedule module is exempt from patterns 1-3 only (`isOwner`,
+    // handled below); the rider check still applies to it (Equoria-mt4f9).
     const isRiderOwner = riderOwnerFiles.has(rel);
 
     const source = readScannedFileSyncTolerant(file, 'no-retirement-schedule-leak');
@@ -235,7 +276,7 @@ export function scanRetirementScheduleLeaks(repoRoot) {
       .split(/\r?\n/);
 
     for (let i = 0; i < lines.length; i++) {
-      const code = lines[i].replace(/\/\/.*$/, ''); // strip trailing line comment
+      const code = stripLineComment(lines[i]); // strip trailing line comment
 
       if (checkReExport && (reExportListRx.test(code) || reExportStarRx.test(code))) {
         violations.push({
@@ -251,6 +292,14 @@ export function scanRetirementScheduleLeaks(repoRoot) {
       if (!isRiderOwner && riderScheduleRx.test(code)) {
         violations.push({
           kind: 'rider-schedule',
+          file: rel,
+          line: i + 1,
+          snippet: lines[i].trim().slice(0, 120),
+        });
+      }
+      if (!isRiderOwner && !riderRawTableExemptFiles.has(rel) && riderRawTableRx.test(code)) {
+        violations.push({
+          kind: 'rider-schedule-table',
           file: rel,
           line: i + 1,
           snippet: lines[i].trim().slice(0, 120),
@@ -303,10 +352,14 @@ function main() {
   const keyCount = violations.filter((v) => v.kind === 'include-key').length;
   const apiCount = violations.filter((v) => v.kind === 'schedule-api').length;
   const reExportCount = violations.filter((v) => v.kind === 're-export').length;
-  const riderCount = violations.filter((v) => v.kind === 'rider-schedule').length;
+  const riderCount = violations.filter(
+    (v) => v.kind === 'rider-schedule' || v.kind === 'rider-schedule-table'
+  ).length;
 
-  process.stderr.write(
-    `[no-retirement-schedule-leak] FAIL — ${keyCount} retirementSchedule include/select key(s), ` +
+  let message = `[no-retirement-schedule-leak] FAIL — ${violations.length} violation(s).\n`;
+  if (keyCount + apiCount + reExportCount > 0) {
+    message +=
+      `  ${keyCount} retirementSchedule include/select key(s), ` +
       `${apiCount} schedule-module function reference(s) outside the files that own them, and ` +
       `${reExportCount} re-publication(s) of the schedule API (Equoria-sg79g).\n` +
       `  Only groomRetirementScheduleService.mjs and groomRetirementService.mjs may query the\n` +
@@ -316,9 +369,17 @@ function main() {
       `  elsewhere. The two hire controllers may trigger the draw only as a value-discarding\n` +
       `  \`await ensureRetirementSchedule(tx, groom.id);\` statement. NO file outside\n` +
       `  groomRetirementScheduleService.mjs may re-export the schedule API or star-export that\n` +
-      `  module — that is how the age reached the whole backend through the grooms barrel.\n` +
-      `  See CLAUDE.md.\n\n`
-  );
+      `  module — that is how the age reached the whole backend through the grooms barrel.\n`;
+  }
+  if (riderCount > 0) {
+    message +=
+      `  ${riderCount} riderRetirementSchedule / rider_retirement_schedules reference(s) outside the\n` +
+      `  three rider owner files (Equoria-mt4f9). A rider's retirement age is hidden: only\n` +
+      `  riderRetirementScheduleService.mjs, riderRetirementService.mjs and\n` +
+      `  riderRetirementBackfillService.mjs may touch that relation or table. Move the read into\n` +
+      `  one of them, or expose a safe accessor that never returns the age.\n`;
+  }
+  process.stderr.write(`${message}  See CLAUDE.md.\n\n`);
   for (const v of violations) {
     process.stderr.write(`  [${v.kind}] ${v.file}:${v.line}  ${v.snippet}\n`);
   }
