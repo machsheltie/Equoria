@@ -70,10 +70,10 @@ describe('staff start-up ports fail closed until registered (Equoria-masgo)', ()
     const port = await freshPort('groomPayrollPort.mjs');
     expect(() => port.groomPayrollRun()).toThrow('The groom payday was not registered at start-up');
 
-    // As routers.mjs registers it: the whole weekly payday, unscoped.
-    const payday = () => processWeeklySalaries();
-    port.registerGroomPayrollRun(payday);
-    expect(port.groomPayrollRun()).toBe(payday);
+    // The grooms module's weekly payday itself (routers.mjs registers it behind a
+    // no-argument wrapper); it is handed back, never run here.
+    port.registerGroomPayrollRun(processWeeklySalaries);
+    expect(port.groomPayrollRun()).toBe(processWeeklySalaries);
   });
 
   it("payroll re-run: throws unregistered; registered, hands back each kind's replay and still refuses other kinds", async () => {
