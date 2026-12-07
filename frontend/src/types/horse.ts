@@ -33,7 +33,6 @@ export interface Horse {
   breed: string | { id?: number; name?: string; description?: string };
   age: number;
   sex?: string;
-  level: number;
   health: number;
   xp: number;
   imageUrl?: string;

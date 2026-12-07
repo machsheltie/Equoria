@@ -1,10 +1,8 @@
 /**
  * HorseCard — canonical horse card for grid views.
  *
- * One implementation reused by StableView, the equip horse picker, and the
- * "My Horses" tabs in Vet, Farrier, and TackShop. Replaces the local
- * StableHorseCard that lived in StableView and the duplicated inline horse
- * cards in the service pages.
+ * Used by StableView only. Replaced the local StableHorseCard that lived in
+ * StableView.
  *
  * Text scale matches ItemCard so item and horse grids feel like one system:
  *   name     → text-base font-semibold truncate    (was text-[1.1rem] — too wide for a 260px column)
@@ -67,8 +65,9 @@ export function HorseCard({
   const age = horse.ageYears;
   const sex = horse.sex ?? '';
   const isLegendary = !!(horse as unknown as Record<string, unknown>).isLegendary;
-  // The list sends the row's single `trait` column; it sends no `traits` array.
-  const traits = horse.trait ? [horse.trait] : [];
+  // No trait chip: the list's single `trait` column is a dead legacy value that
+  // nothing writes and that ignores reveal state; revealed traits show on the
+  // Genetics tab (Equoria-icfnx).
   const cooldown = trainingCooldownChip(horse.trainingCooldown);
   // Equoria-yyn7 — in-foal indicator so users can manage multiple pregnant
   // mares from list/grid views without drilling into each HorseDetailPage.
@@ -212,20 +211,6 @@ export function HorseCard({
                 {getStat(horse, key)}
               </span>
             </div>
-          ))}
-        </div>
-      )}
-
-      {/* Trait chips */}
-      {traits.length > 0 && (
-        <div className="px-3 pt-2 pb-0 flex flex-wrap gap-1">
-          {traits.map((t) => (
-            <span
-              key={t}
-              className="px-2 py-0.5 rounded-[var(--radius-sm)] text-2xs font-medium bg-[var(--glass-glow)] text-[var(--gold-light)]"
-            >
-              {t}
-            </span>
           ))}
         </div>
       )}

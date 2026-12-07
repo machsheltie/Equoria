@@ -162,14 +162,9 @@ function HorseCard({ horse }: { horse: HorseCardData }) {
         ))}
       </div>
 
-      {/* Trait chip (if present) */}
-      {horse.trait && (
-        <div className="px-4 pt-2 pb-0 flex flex-wrap gap-1">
-          <span className="px-2 py-0.5 rounded-[var(--radius-sm)] text-2xs font-medium bg-[var(--glass-glow)] text-[var(--gold-light)]">
-            {horse.trait}
-          </span>
-        </div>
-      )}
+      {/* No trait chip: the list's single `trait` column is a dead legacy value
+          that ignores reveal state; revealed traits show on the Genetics tab
+          (Equoria-icfnx). */}
 
       {/* Inline cooldown timer (PRD Section 09: cooldown timers visible on card) */}
       <div className="px-4 pt-2">
