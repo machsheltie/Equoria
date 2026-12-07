@@ -7,25 +7,48 @@ import { jobNameToLockKey } from '../../utils/cronLock.mjs';
 const gameWideSuiteKey = jobNameToLockKey('gameWideTestSuites');
 
 /**
- * One at a time for the suites that change the whole game at once: they hold
- * the nightly jobs (the one game_control row) or give time back (every
- * matching row of every player). Two side by side on one database (CI runs a
- * second Jest worker against it) release each other's hold and give back each
- * other's weeks. Each such suite takes this lock first, in its first
- * beforeAll, and releases it last in afterAll. It is a Postgres session lock
- * on its own connection; ending the session releases it, even a lock still
- * being waited for, so a suite that dies never leaves it taken.
+ * A Postgres session advisory lock on `key`, on its own connection. Exclusive
+ * by default; `shared: true` takes the shared mode of the same key, which any
+ * number of shared holders hold at once and which an exclusive holder excludes
+ * (and waits for). Ending the session releases it, even a lock still being
+ * waited for, so a suite that dies never leaves it taken.
+ *
+ * Suites use gameWideSuiteLock below; this is exported so the helper's own
+ * test can prove the two modes on a key no suite uses.
  */
-export function gameWideSuiteLock() {
+export function advisorySuiteLock(key, { shared = false } = {}) {
+  const lockFunction = shared ? 'pg_advisory_lock_shared' : 'pg_advisory_lock';
   let client = null;
   return {
     async take() {
       client = new pg.Client({ connectionString: process.env.DATABASE_URL });
       await client.connect();
-      await client.query('SELECT pg_advisory_lock($1::bigint)', [String(gameWideSuiteKey)]);
+      await client.query(`SELECT ${lockFunction}($1::bigint)`, [String(key)]);
     },
     release: () => client?.end(),
   };
+}
+
+/**
+ * The game-wide suite lock.
+ *
+ * Exclusive (the default) for the suites that change the whole game at once:
+ * they hold the nightly jobs (the one game_control row), give time back (every
+ * matching row of every player), or run a job over every player's rows. Two
+ * side by side on one database (CI runs a second Jest worker against it)
+ * release each other's hold, give back each other's weeks, or move each
+ * other's rows.
+ *
+ * Shared (`{ shared: true }`) for the suites that only assert values those
+ * writers move (dates time-back shifts, for example) and change nothing beyond
+ * their own fixtures. They run alongside each other, but never alongside an
+ * exclusive holder.
+ *
+ * Each suite takes it first, in its first beforeAll, and releases it last, in
+ * its own afterAll.
+ */
+export function gameWideSuiteLock({ shared = false } = {}) {
+  return advisorySuiteLock(gameWideSuiteKey, { shared });
 }
 
 /** How long a suite may wait for another to finish before it fails. */

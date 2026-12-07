@@ -49,9 +49,10 @@ import { gameWideSuiteLock, gameWideSuiteWaitMs } from './helpers/gameWideSuiteL
 // after the settlement it asserts feeUnpaidSince is this week and compares later
 // snapshots to it, and the bank-claims time-back suite's week-long window
 // (two Sundays back to last Sunday) moves this week's value a week later. So
-// this file takes the game-wide suite lock first and releases it last
+// this file takes the game-wide suite lock in shared mode first and releases it
+// last. It changes nothing game-wide, so other shared holders run alongside it
 // (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock();
+const suiteLock = gameWideSuiteLock({ shared: true });
 beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const prefix = 'TestFixture-brh8c';

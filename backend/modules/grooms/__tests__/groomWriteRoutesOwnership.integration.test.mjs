@@ -75,8 +75,10 @@ const payrollFailureWhere = ids => ({
 // time-back suite running in the other CI worker moved this file's offers row
 // by two minutes mid-test (Quality Gate run 47869837393). Taking the same
 // game-wide suite lock the time-back and job-hold suites take keeps them from
-// running alongside this one; the snapshot assertions are unchanged.
-const suiteLock = gameWideSuiteLock();
+// running alongside this one; the snapshot assertions are unchanged. It takes
+// the shared mode: it changes nothing game-wide (only its own fixtures), so
+// other shared holders run alongside it (Equoria-g750f.1.1.1).
+const suiteLock = gameWideSuiteLock({ shared: true });
 beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 beforeAll(async () => {

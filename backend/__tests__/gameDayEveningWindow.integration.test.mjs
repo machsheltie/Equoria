@@ -37,9 +37,10 @@ import { gameWideSuiteLock, gameWideSuiteWaitMs } from './helpers/gameWideSuiteL
 // Time-back suites move Horse.dateOfBirth and lastBredDate on every player's rows
 // (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
 // of them. A time-back suite in the other CI worker would shift them mid-test, so
-// this file takes the game-wide suite lock first and releases it last
+// this file takes the game-wide suite lock in shared mode first and releases it
+// last. It changes nothing game-wide, so other shared holders run alongside it
 // (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock();
+const suiteLock = gameWideSuiteLock({ shared: true });
 beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const PREFIX = `TestFixture-4urzd-${randomBytes(4).toString('hex')}`;

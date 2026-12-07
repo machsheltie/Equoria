@@ -27,7 +27,9 @@ import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpe
 // Time-back suites move ClubElection.endsAt on every player's rows
 // (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
 // of them. A time-back suite in the other CI worker would shift them mid-test, so
-// this file takes the game-wide suite lock first and releases it last
+// this file takes the game-wide suite lock first and releases it last.
+// It stays exclusive: it also runs
+// postDailyNewsEntries, which posts club news for every club in the database
 // (Equoria-g750f.1.1.1). The assertions are unchanged.
 const suiteLock = gameWideSuiteLock();
 beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
