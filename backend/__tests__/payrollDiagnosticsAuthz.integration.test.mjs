@@ -30,6 +30,8 @@ import { hasCapability } from '../modules/staff/capabilities.mjs';
 import { capabilityRequiredCode, checkinRequiredCode } from '../modules/staff/middleware/requireStaffCapability.mjs';
 import { recordPayrollFailure } from '../modules/staff/services/payrollFailureLog.mjs';
 import { rerunPayrollFailure, testRunPayrollFailure } from '../modules/staff/services/payrollDiagnosticsService.mjs';
+import { readServerHealth } from '../modules/staff/services/serverHealthService.mjs';
+import { SerializationService, getPerformanceMetrics } from '../services/apiResponseOptimizationService.mjs';
 import {
   checkIn,
   createUserFactory,
@@ -553,5 +555,33 @@ describe("the server's memory and speed", () => {
     } finally {
       delete process.env.BRH8C_FIXTURE_SECRET;
     }
+  }, 60_000);
+
+  // Equoria-tt62f.5: the metrics store moved into the staff module. The response
+  // serializer must still write the very store the health panel reads.
+  it('reports the packing times the response serializer records', async () => {
+    // One real packing pass that takes a measurable time: its transform holds 25 ms.
+    const heldTransform = data => {
+      const until = Date.now() + 25;
+      while (Date.now() < until) {
+        // hold the packing pass open
+      }
+      return data;
+    };
+    SerializationService.optimizeResponse({ name: `${prefix}-packing` }, { transform: heldTransform });
+
+    const read = readServerHealth();
+    const metrics = getPerformanceMetrics();
+    const samples = Object.values(metrics.serializationTime);
+    expect(samples.at(-1)).toBeGreaterThanOrEqual(25);
+    const average = Math.round(samples.reduce((a, b) => a + b, 0) / samples.length);
+    expect(read.speed.averagePackingMs).toBe(average);
+    expect(read.speed.cachedAnswersPercent).toBe(Math.round(metrics.cacheHitRate * 100));
+    expect(read.report).toContain(`Average time to package an answer: ${average} ms`);
+
+    // The owner's route reads the same store: it has readings, so it reports a time.
+    const res = await get(health, owner, ownerDevice);
+    expect(res.status).toBe(200);
+    expect(res.body.health.speed.averagePackingMs).toEqual(expect.any(Number));
   }, 60_000);
 });

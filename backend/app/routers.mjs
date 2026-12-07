@@ -284,7 +284,8 @@ export function buildRouters() {
   // Equoria-tt62f.2 (Phase 3j Q-3J #1): /optimization and /memory enterprise APM
   // routes were retired (zero Steward, frontend, E2E, or CI callers). Steward
   // operational health continues to read memoryResourceManagementService and
-  // apiResponseOptimizationService directly via staffServerHealthController.
+  // the response packing metrics directly via staffServerHealthController
+  // (Equoria-tt62f.5: those metrics live in the staff module now).
 
   // ADMIN ROUTES (Admin role required)
   // Equoria-wbt8l: the News Desk; per-type rules live in the news module.

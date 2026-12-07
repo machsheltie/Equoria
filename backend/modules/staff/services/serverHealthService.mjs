@@ -13,7 +13,7 @@
  */
 
 import { getMemoryManager } from '../../../services/memoryResourceManagementService.mjs';
-import { getPerformanceMetrics } from '../../../services/apiResponseOptimizationService.mjs';
+import { getPerformanceMetrics } from './responsePerformanceMetrics.mjs';
 import { deployedCommitSha } from '../../../utils/deployedCommitSha.mjs';
 import { redactSecrets } from '../../../utils/diagnosticReport.mjs';
 import { routeTimingTotals, slowestRoutes } from '../../../utils/answerTimings.mjs';

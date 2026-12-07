@@ -19,17 +19,13 @@
 import compression from 'compression';
 import { createHash } from 'crypto';
 import logger from '../utils/logger.mjs';
+// Equoria-tt62f.5: the performance metrics store (bounded serializationTime
+// samples, Equoria-cmw85.30) lives in the staff module, whose server health panel
+// is its reader; the staff health path no longer imports this file. Re-exported
+// below so existing callers keep importing getPerformanceMetrics from here.
+import { getPerformanceMetrics, recordSerializationTime } from '../modules/staff/index.mjs';
 
-// Performance metrics tracking. serializationTime keeps only the most recent
-// samples: one entry per JSON response, forever, was a slow leak (Equoria-cmw85.30).
-const maxSerializationSamples = 1000;
-const performanceMetrics = {
-  compressionRatio: new Map(),
-  responseSize: new Map(),
-  serializationTime: new Map(),
-  cacheHits: 0,
-  cacheMisses: 0,
-};
+export { getPerformanceMetrics };
 
 /**
  * Create compression middleware with intelligent algorithm selection
@@ -110,12 +106,7 @@ export class SerializationService {
       optimizedData = this.compressDataStructure(optimizedData);
     }
 
-    const serializationTime = Date.now() - startTime;
-    const samples = performanceMetrics.serializationTime;
-    if (samples.size >= maxSerializationSamples) {
-      samples.delete(samples.keys().next().value); // oldest first: Maps keep insertion order
-    }
-    samples.set(Date.now(), serializationTime);
+    recordSerializationTime(Date.now() - startTime);
 
     return optimizedData;
   }
@@ -451,21 +442,6 @@ export class ResponseCacheService {
       res.setHeader('ETag', etag);
     }
   }
-}
-
-/**
- * Get performance metrics
- */
-export function getPerformanceMetrics() {
-  return {
-    compressionRatio: Object.fromEntries(performanceMetrics.compressionRatio),
-    responseSize: Object.fromEntries(performanceMetrics.responseSize),
-    serializationTime: Object.fromEntries(performanceMetrics.serializationTime),
-    cacheHitRate:
-      performanceMetrics.cacheHits /
-        (performanceMetrics.cacheHits + performanceMetrics.cacheMisses) || 0,
-    totalRequests: performanceMetrics.cacheHits + performanceMetrics.cacheMisses,
-  };
 }
 
 export default {
