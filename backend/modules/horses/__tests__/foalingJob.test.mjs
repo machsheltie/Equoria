@@ -17,7 +17,7 @@
  * Real DB. NO mocks. NO bypass headers.
  */
 
-import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
+import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { runFoalingJob, createFoalFromPregnancy } from '../services/foalingService.mjs';
@@ -26,6 +26,15 @@ import { coreLoci } from '../services/genotypeGenerationService.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
+
+// This file runs runFoalingJob unscoped: every due mare in the database foals,
+// other suites' mares included, and it asserts Horse.inFoalSinceDate, which
+// time-back suites move on every player's rows (modules/staff/services/timeBackRules.mjs).
+// So it takes the game-wide suite lock exclusive, first, and releases it last
+// (Equoria-g750f.1.1.1). The assertions are unchanged.
+const suiteLock = gameWideSuiteLock();
+beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 // The pregnancy bonus pools in foalingService.mjs.
 // Owner ruling 2026-10-27 (q117): the bonus pools hold roster traits only
@@ -728,3 +737,6 @@ describe('runFoalingJob (B5)', () => {
     expect(foals[0].phenotype).toBeTruthy();
   });
 });
+
+// Last: the next game-wide suite may start.
+afterAll(() => suiteLock.release());
