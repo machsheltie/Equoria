@@ -39,7 +39,8 @@ export const handleValidationErrors = (req, res, next) => {
  * Validation middleware for horse ID path parameter (:id must be positive int).
  */
 export const validateHorseId = [
-  param('id').isInt({ min: 1 }).withMessage('Horse ID must be a positive integer'),
+  // Max is the Postgres Int ceiling: a larger id would reach Prisma and 500 (Equoria-939jg).
+  param('id').isInt({ min: 1, max: 2147483647 }).withMessage('Horse ID must be a positive integer'),
   handleValidationErrors,
 ];
 
