@@ -10,7 +10,7 @@ import horseBreedingRoutes from './horseBreedingRoutes.mjs';
 import horseHistoryRoutes from './horseHistoryRoutes.mjs';
 import horseFoalRoutes from './horseFoalRoutes.mjs';
 import horseIdentityRoutes from './horseIdentityRoutes.mjs';
-import { rejectPollutedRequest, validateHorseId } from './_validators.mjs';
+import { maxPostgresInt, rejectPollutedRequest, validateHorseId } from './_validators.mjs';
 import {
   listHorses,
   getRecentResultsForHorses,
@@ -87,7 +87,14 @@ router.get('/', queryRateLimiter, authenticateToken, rejectPollutedRequest, asyn
     }
 
     if (breedId) {
-      where.breedId = parseInt(breedId);
+      // A positive whole number inside the Postgres Int range, or 400: NaN or a
+      // value above 2147483647 would reach Prisma and answer 500 (Equoria-16tb5).
+      const breedIdNumber =
+        typeof breedId === 'string' && /^\d+$/.test(breedId) ? Number(breedId) : NaN;
+      if (!(breedIdNumber >= 1 && breedIdNumber <= maxPostgresInt)) {
+        return res.status(400).json({ success: false, message: 'Invalid parameters' });
+      }
+      where.breedId = breedIdNumber;
     }
 
     // Read fresh every time — no server-side list cache (Equoria-de3op, owner

@@ -24,7 +24,7 @@ import { findOwnedResource } from '../../../middleware/ownership.mjs';
 import { foalRateLimiter } from '../../../middleware/rateLimiting.mjs';
 import logger from '../../../utils/logger.mjs';
 import { healthWords } from '../../../utils/horseHealth.mjs';
-import { horseNameBodyRule } from './_validators.mjs';
+import { horseNameBodyRule, maxPostgresInt } from './_validators.mjs';
 
 const router = express.Router();
 
@@ -95,8 +95,12 @@ const validateFoalCreation = [
   //   and it was proved non-inert by re-planting the hazard: dropping `optional`
   //   here fails 12 of its cases. If it ever goes red, start in this region.
   horseNameBodyRule({ optional: true }),
-  body('sireId').isInt({ min: 1 }).withMessage('Sire ID must be a positive integer'),
-  body('damId').isInt({ min: 1 }).withMessage('Dam ID must be a positive integer'),
+  body('sireId')
+    .isInt({ min: 1, max: maxPostgresInt })
+    .withMessage('Sire ID must be a positive integer'),
+  body('damId')
+    .isInt({ min: 1, max: maxPostgresInt })
+    .withMessage('Dam ID must be a positive integer'),
   body('sex')
     .optional()
     .custom(async value => {
