@@ -10,7 +10,9 @@
  *    activities its day band offers (2026-10-14, q67, q70).
  *  - Each press also adds the day's familiarity to the one canonical groom–horse
  *    pair (GroomHorseSynergy), 0..5 a day by the staff familiarity rules
- *    (Equoria-40uae, owner ruling Q-DESK-445, 2026-12-07). The pair is its own
+ *    (Equoria-40uae, owner ruling Q-DESK-445, 2026-12-07); a foal's press is its
+ *    enrichment day, worth +1 more with an active Playful (Equoria-rqyh2,
+ *    Q-DESK-444). The pair is its own
  *    store: the horse's bond above stays the horse-wide score the foal and
  *    badge rules read.
  *  - No receipts (2026-10-26): a groom answers
@@ -330,11 +332,15 @@ export async function groomHorse({ horseId, activity, now = new Date() }) {
       // lock and today's-interaction check above make the press once a day; the
       // accrual guards the pair's game day as well. Reassignment never transfers
       // or resets a pair: each groom keeps their own.
+      // For a foal this press is the day's enrichment: chooseInteractionType above
+      // accepted only an activity the foal care schedule offers today, so the groom
+      // has done one (Playful reads it, Equoria-rqyh2).
       await accrueStaffFamiliarityTx(tx, {
         kind: 'groom',
         horseId,
         staffId: assignment.groom.id,
         now,
+        foalEnrichment: foalCare !== null,
       });
     }),
   );

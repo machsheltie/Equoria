@@ -14,7 +14,9 @@
  *   3. staff compatibility: positive +1, neutral 0, negative -1; for a groom, an active
  *      Excitable horse also finds an Energetic groom incompatible: -1 more
  *      (Equoria-p0jtz, owner ruling 2026-12-07, Q-DESK-444), on its own breakdown line;
- *   4. Affectionate +2;
+ *   4. Affectionate +2; Playful +1 for a groom on a foal enrichment day (Equoria-rqyh2, owner
+ *      ruling 2026-12-07, Q-DESK-444), on its own breakdown line. Both are the horse's own
+ *      traits, not staff pairings, so 5-7 never touch them;
  *   5. Adaptable cancels one point of an incompatible staff penalty (never a bonus);
  *   6. Resilient cancels personality penalties from Strict grooms and Competitive
  *      riders/trainers;
@@ -105,6 +107,34 @@ export function excitableGroomPoints({ kind, staffPersonality, activeTraits }) {
     : 0;
 }
 
+/**
+ * Playful (Equoria-rqyh2; owner ruling 2026-12-07, Q-DESK-444): an active Playful horse
+ * under 3 gains +1 more familiarity with its groom on a day the groom does one of the foal
+ * care schedule's activities with it (the player's daily "groom horse" press for a foal).
+ * The rules compute one day, so it can count at most once a day per pair, and it sits
+ * before the 0..5 clamp. Riders and trainers get nothing from it.
+ */
+export const playfulFamiliarityRule = Object.freeze({
+  trait: 'playful',
+  points: 1,
+});
+
+/**
+ * The Playful points for one pair's day: +1 for a groom pair whose horse has an active
+ * Playful on a foal enrichment day, otherwise 0.
+ * @param {{kind:string, activeTraits:Set<string>, foalEnrichment?:boolean}} input
+ *   foalEnrichment: true only when the day is a foal enrichment day for this pair (the
+ *   horse is under 3 and its assigned groom did one of the day's scheduled activities)
+ * @returns {number}
+ */
+export function playfulGroomPoints({ kind, activeTraits, foalEnrichment = false }) {
+  return kind === 'groom' &&
+    foalEnrichment === true &&
+    activeTraits.has(playfulFamiliarityRule.trait)
+    ? playfulFamiliarityRule.points
+    : 0;
+}
+
 const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 
 /**
@@ -165,8 +195,9 @@ const line = (key, label, points) => ({ key, label, points });
 /**
  * One day's familiarity gain for a pair that is actively assigned.
  * @param {{kind:string, staffPersonality:string|null, horseTemperament:string|null,
- *          activeTraits:Set<string>, dayNumber:number}} input
+ *          activeTraits:Set<string>, dayNumber:number, foalEnrichment?:boolean}} input
  *   dayNumber: which active assignment day this is for the pair (1 = the first).
+ *   foalEnrichment: the day is a foal enrichment day for a groom pair (see playfulGroomPoints).
  * @returns {{gain:number, breakdown:{key:string,label:string,points:number}[]}}
  *   The breakdown's points always add up to the gain.
  */
@@ -176,6 +207,7 @@ export function dailyFamiliarityGain({
   horseTemperament,
   activeTraits,
   dayNumber,
+  foalEnrichment = false,
 }) {
   const rules = familiarityRules;
   const breakdown = [line('timeTogether', 'Time together', rules.baseGain)];
@@ -213,6 +245,12 @@ export function dailyFamiliarityGain({
   // 4. Affectionate.
   if (activeTraits.has('affectionate')) {
     breakdown.push(line('affectionate', playerTraitLabel('affectionate'), rules.affectionateBonus));
+  }
+  // Playful: a foal enrichment day with its groom. The horse's own trait, outside the
+  // personality points below, and inside the day's clamp.
+  const playfulPoints = playfulGroomPoints({ kind, activeTraits, foalEnrichment });
+  if (playfulPoints !== 0) {
+    breakdown.push(line('playful', playerTraitLabel('playful'), playfulPoints));
   }
 
   // 5-7 act on the personality points only.

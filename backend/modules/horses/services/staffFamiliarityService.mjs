@@ -19,7 +19,9 @@
  *       grooms: inside the player's daily "groom horse" press (groomCareService),
  *         as that press's one pair write. Grooms never work on their own (owner
  *         ruling 2026-10-20), so a groom pair grows on the days the player grooms,
- *         never by a job.
+ *         never by a job. For a foal the press is the day's enrichment (the groom
+ *         does one of the activities the foal care schedule offers), and the press
+ *         says so with foalEnrichment, which Playful reads (Equoria-rqyh2).
  *       riders and trainers: accrueAssignedStaffFamiliarity, the nightly job
  *         (services/jobs/dailyStaffFamiliarityJob.mjs). It does not touch training.
  *   - getHorseStaffFamiliarity: the owner's read for the horse page.
@@ -32,6 +34,7 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { gameDayIndex } from '../../../utils/gameTime.mjs';
+import { isFoalByBirthDate } from './foalAgeUtils.mjs';
 import {
   activeTraitSet,
   dailyFamiliarityGain,
@@ -126,7 +129,13 @@ function pairView(table, row) {
 async function readHorse(db, horseId) {
   return db.horse.findUnique({
     where: { id: horseId },
-    select: { id: true, userId: true, temperament: true, epigeneticModifiers: true },
+    select: {
+      id: true,
+      userId: true,
+      temperament: true,
+      epigeneticModifiers: true,
+      dateOfBirth: true,
+    },
   });
 }
 
@@ -214,12 +223,22 @@ function boundedDay(score, { gain, breakdown }) {
  * A pair with no row yet (a groom before the first grooming together, or an
  * assignment that predates familiarity) is opened here, dated from the assignment.
  *
+ * foalEnrichment (groom only): the caller's word that this day the assigned groom did
+ * one of the foal care schedule's activities with the horse, in the same transaction
+ * (the "groom horse" press for a foal). It counts only while the horse is under 3 on
+ * the game clock at `now`; Playful reads it (Equoria-rqyh2). The day is still accrued
+ * once, so the bonus can come at most once a day per pair.
+ *
  * @param {object} tx - a Prisma transaction client
- * @param {{kind:'groom'|'rider'|'trainer', horseId:number, staffId:number, now?:Date}} input
+ * @param {{kind:'groom'|'rider'|'trainer', horseId:number, staffId:number, now?:Date,
+ *   foalEnrichment?:boolean}} input
  * @returns {Promise<{accrued:boolean, reason?:string, gain?:number, score?:number,
  *   activeAssignmentDays?:number, breakdown?:object[]}>}
  */
-export async function accrueStaffFamiliarityTx(tx, { kind, horseId, staffId, now = new Date() }) {
+export async function accrueStaffFamiliarityTx(
+  tx,
+  { kind, horseId, staffId, now = new Date(), foalEnrichment = false },
+) {
   const table = tableFor(kind);
   const assignment = await tx[table.assignment].findFirst({
     where: { [table.assignmentHorseKey]: horseId, [table.staffKey]: staffId, isActive: true },
@@ -257,6 +276,10 @@ export async function accrueStaffFamiliarityTx(tx, { kind, horseId, staffId, now
       horseTemperament: horse?.temperament ?? null,
       activeTraits: activeTraitSet(horse?.epigeneticModifiers),
       dayNumber: row.days + 1,
+      foalEnrichment:
+        kind === 'groom' &&
+        foalEnrichment === true &&
+        isFoalByBirthDate(horse?.dateOfBirth ?? null, now),
     }),
   );
   const score = row.score + gain;
@@ -403,6 +426,8 @@ const breakdownKeys = new Set([
   // Equoria-p0jtz: an active Excitable horse with an Energetic groom.
   'excitable',
   'affectionate',
+  // Equoria-rqyh2: an active Playful foal's enrichment day with its groom.
+  'playful',
   'adaptable',
   'resilient',
   'aloof',
@@ -506,6 +531,10 @@ export async function getHorseStaffFamiliarity(
               horseTemperament: horse.temperament,
               activeTraits,
               dayNumber: row.days + 1,
+              // A foal's "groom horse" is always one of the day's scheduled activities
+              // (the care service refuses a foal's press without one), so the groom's
+              // day for a foal is an enrichment day.
+              foalEnrichment: kind === 'groom' && isFoalByBirthDate(horse.dateOfBirth, now),
             }),
           ),
         };
