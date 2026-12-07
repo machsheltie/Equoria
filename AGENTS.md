@@ -35,6 +35,15 @@ projects) + Playwright (`playwright.config.ts`, beta gate:
     than the shared main checkout, run only the affected tests and the
     doctrine gates before pushing, never use `--no-verify` or `git stash`,
     and never change an existing test just to make it pass.
+  - **Questions for Stacey (every agent):** never ask her in chat. Each
+    question is one note in `Equoria-Vault/02_Projects/Owner_Questions/`;
+    read `README - How to ask Stacey.md` there first. Codex and Gemini queue
+    with `node C:/Users/heirr/AppData/Local/Temp/equoria-team/desk/owner-q.mjs new`
+    (2–4 options, recommended first, plain English, no code names). Dot
+    copies `_Drafts/_TEMPLATE - copy me.md` into `_Drafts/`. She answers in
+    the Base `Questions for Stacey`; the orchestrator applies it to
+    `rulings.md` and the bead, and the note shows `status: applied` with the
+    ruling (search `askedBy: <you>` or the Base's "By agent" view).
   - Never review your own work: a change you made gets its adversarial
     review from a different agent.
 - **Claude Code (Fable 5): IMPLEMENTER.** Your full operating instructions
