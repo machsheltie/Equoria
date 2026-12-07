@@ -358,9 +358,10 @@ describe('one groom pair store: a real Groom Horse action (Equoria-40uae after E
 
     const summary = await accrueAssignedStaffFamiliarity({ now: day(31) });
 
-    // No groom count in the pass, no pair opened for the groom never pressed, and
-    // the pressed pair exactly as the press left it.
-    expect(Object.keys(summary).sort()).toEqual(['gameDay', 'rider', 'trainer']);
+    // No groom count in the pass, numeric top-level errors count (Equoria-40uae.1),
+    // no pair opened for the groom never pressed, and the pressed pair untouched.
+    expect(summary).not.toHaveProperty('groom');
+    expect(summary.errors).toBe(0);
     expect(
       await prisma.groomHorseSynergy.findMany({
         where: { horseId: { in: [pressed.horse.id, unpressed.horse.id] } },
@@ -384,6 +385,7 @@ describe('riders and trainers accrue in the nightly familiarity pass', () => {
 
     const summary = await accrueAssignedStaffFamiliarity({ now: day(11) });
     expect(summary.gameDay).toBe(gameDayIndex(day(11)));
+    expect(summary.errors).toBe(0);
     expect(summary.rider.failed).toBe(0);
     expect(summary.trainer.failed).toBe(0);
     expect(await pair.rider(horse.id, rider.id)).toMatchObject({ score: 4, activeAssignmentDays: 2 });
@@ -454,9 +456,9 @@ describe('riders and trainers accrue in the nightly familiarity pass', () => {
 // meets a healthy database.
 //
 // The pass runs through the real cron monitor under the registry's own job name
-// and lock, as the schedule runs it. The monitor reads the owner's nightly-job
-// hold; the file's exclusive game-wide lock (docblock) keeps every hold suite
-// from switching the hold on mid-run.
+// and advisory lock, as the schedule runs it. The monitor checks the owner's
+// nightly-job hold; this file's exclusive game-wide lock (leading docblock)
+// prevents other locked backend suites (including hold suites) from running concurrently.
 describe('a kind whose pairs cannot be read fails the nightly run', () => {
   const runLogIds = [];
 
@@ -533,6 +535,7 @@ describe('a kind whose pairs cannot be read fails the nightly run', () => {
     // Were the pass run again that game day, the riders would gain their day and
     // the trainers nothing twice: the pass is idempotent per game day.
     const rerun = await accrueAssignedStaffFamiliarity({ now: day(37) });
+    expect(rerun.errors).toBe(0);
     expect(rerun.rider).toMatchObject({ failed: 0, pairsUnread: false });
     expect(await pair.rider(horse.id, rider.id)).toMatchObject({ score: 2, activeAssignmentDays: 1 });
     expect(await pair.trainer(horse.id, trainer.id)).toMatchObject({ score: 2, activeAssignmentDays: 1 });
@@ -541,11 +544,13 @@ describe('a kind whose pairs cannot be read fails the nightly run', () => {
 
 /**
  * The pid of the nightly pass's rider-pair read, queued behind the barrier on
- * the rider assignment table. Other sessions queued on that table (another test
- * file's cleanup, or another file's read of active rider assignments) are not
- * it: only the pass's read filters active assignments by the rider's `retired`
- * flag (`"j0"."retired" = $2` in the SQL Prisma sends), and no other rider
- * assignment query in the code does.
+ * the rider assignment table. Only `assignedPairs('rider')` inside
+ * `accrueAssignedStaffFamiliarity` filters active rider assignments by the
+ * rider's `retired` flag (`"j0"."retired" = $2` in the SQL Prisma sends);
+ * `staffFamiliarityAssignPaths.integration.test.mjs` calls the same pass and
+ * runs the same query, so the exclusive game-wide lock (leading docblock) on
+ * both files is what guarantees no other test file queues a matching read
+ * behind this barrier.
  */
 async function queuedRiderRead(barrierClient, barrierPid, timeoutMs = 15_000) {
   const deadline = Date.now() + timeoutMs;

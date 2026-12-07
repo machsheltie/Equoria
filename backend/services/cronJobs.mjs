@@ -310,7 +310,7 @@ class CronJobService {
    * Daily horse–staff familiarity (Equoria-40uae, owner ruling 2026-12-02): every
    * rider and trainer actively assigned to a horse gains that pair's day, once per
    * Eastern game day. Groom pairs grow through "groom horse" instead.
-   * @returns {Promise<{ gameDay: number, rider: object, trainer: object }>}
+   * @returns {Promise<{ gameDay: number, errors: number, rider: object, trainer: object }>}
    */
   async accrueStaffFamiliarity() {
     return accrueAssignedStaffFamiliarity();

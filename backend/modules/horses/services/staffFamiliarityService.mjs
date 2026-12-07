@@ -349,12 +349,14 @@ async function assignedPairs(kind) {
  * its own transaction, so the throw undoes nothing.
  *
  * @param {{now?:Date}} [options]
- * @returns {Promise<{gameDay:number, rider:object, trainer:object}>} counts per kind:
+ * @returns {Promise<{gameDay:number, errors:number, rider:object, trainer:object}>}
+ *   top-level `errors` is the total failed pairs across rider and trainer (kept by
+ *   CronJobMonitor.summarizeResult in the heartbeat and CronRunLog); counts per kind:
  *   `{ accrued, skipped, failed, pairsUnread }`
  * @throws {Error} when either kind's pairs could not be read
  */
 export async function accrueAssignedStaffFamiliarity({ now = new Date() } = {}) {
-  const summary = { gameDay: gameDayIndex(now) };
+  const summary = { gameDay: gameDayIndex(now), errors: 0 };
   for (const kind of ['rider', 'trainer']) {
     const counts = { accrued: 0, skipped: 0, failed: 0, pairsUnread: false };
     summary[kind] = counts;
@@ -380,12 +382,13 @@ export async function accrueAssignedStaffFamiliarity({ now = new Date() } = {}) 
         counts[result.accrued ? 'accrued' : 'skipped'] += 1;
       } catch (error) {
         // One pair's failure must not stop every other horse's day. It is logged
-        // as an error and counted in the pass's return value (which the cron run
-        // log does not keep); when a kind also fails to read, the counts are in
-        // the thrown error's message, which the run log does keep. The job runs
-        // once a day and no admin route runs it by hand, so a failed pair misses
-        // that day.
+        // as an error and counted in counts.failed and top-level summary.errors
+        // (which CronJobMonitor.summarizeResult persists to CronRunLog.errorsCount
+        // and summary.errors); when a kind also fails to read, the counts are in
+        // the thrown error's message. The job runs once a day and no admin route
+        // runs it by hand, so a failed pair misses that day.
         counts.failed += 1;
+        summary.errors += 1;
         logger.error(
           `[staffFamiliarity] ${kind} pair horse ${horseId} / staff ${staffId} did not accrue: ${error?.message}`,
         );
