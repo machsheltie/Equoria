@@ -324,12 +324,6 @@ describe('Temperament Assignment Service', () => {
   // ── Immutability verification ───────────────────────────────────────────
 
   describe('Immutability', () => {
-    test('temperament is NOT in the horse update allowed fields', () => {
-      // The validateHorseUpdatePayload in horseRoutes.mjs uses this whitelist
-      const allowedUpdateFields = new Set(['name', 'sex', 'gender', 'dateOfBirth', 'breedName']);
-      expect(allowedUpdateFields.has('temperament')).toBe(false);
-    });
-
     test('generateTemperament is a pure function (no side effects on breed data)', () => {
       const profileBefore = JSON.stringify(getBreedProfile('Thoroughbred').temperamentWeights);
       generateTemperament('Thoroughbred');

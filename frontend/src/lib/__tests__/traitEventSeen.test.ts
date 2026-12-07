@@ -55,6 +55,7 @@ describe('purgeOrphanedUrtSeenKeys', () => {
       'urt-seen-146323': '1',
       'urt-seen-99': '1',
       'urt-seen-12345': '1',
+      'urt-seen-0': '1',
     });
 
     purgeOrphanedUrtSeenKeys(store);
@@ -83,12 +84,14 @@ describe('purgeOrphanedUrtSeenKeys', () => {
     const store = makeFakeStorage({
       'urt-seen-1': '1',
       'some-other-key': 'value',
+      'urt-seen-': 'value',
       theme: 'dark',
     });
 
     purgeOrphanedUrtSeenKeys(store);
 
     expect(store.getItem('some-other-key')).toBe('value');
+    expect(store.getItem('urt-seen-')).toBe('value');
     expect(store.getItem('theme')).toBe('dark');
   });
 
@@ -109,15 +112,5 @@ describe('purgeOrphanedUrtSeenKeys', () => {
   it('handles empty storage without throwing', () => {
     const store = makeFakeStorage({});
     expect(() => purgeOrphanedUrtSeenKeys(store)).not.toThrow();
-  });
-
-  it('does not match urt-seen-ids via the regex (sanity check)', () => {
-    // Verify our regex contract in isolation — if this fails the safety
-    // assumption of the whole cleanup is broken.
-    const oldPattern = /^urt-seen-\d+$/;
-    expect(oldPattern.test('urt-seen-ids')).toBe(false);
-    expect(oldPattern.test('urt-seen-146323')).toBe(true);
-    expect(oldPattern.test('urt-seen-0')).toBe(true);
-    expect(oldPattern.test('urt-seen-')).toBe(false); // no digits
   });
 });
