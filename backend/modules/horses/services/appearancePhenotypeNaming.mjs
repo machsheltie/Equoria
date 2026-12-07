@@ -318,6 +318,7 @@ export function resolveMolecularPhenotypeName(
       creamCopies: dilutions.cream.copies,
       pearlExpressed,
       champagnePresent: dilutions.champagne.copies > 0,
+      trueDunPresent: dilutions.trueDun.copies > 0,
       snowdropOrSunshineExpressed,
       isWhite,
       isGrey,

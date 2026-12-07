@@ -318,6 +318,7 @@ export function evaluateQuantitativeModifiers(input = {}) {
       : 0;
   const pearlExpressed = safeInput.pearlExpressed === true;
   const champagnePresent = safeInput.champagnePresent === true;
+  const trueDunPresent = safeInput.trueDunPresent === true;
   const snowdropOrSunshineExpressed = safeInput.snowdropOrSunshineExpressed === true;
 
   // Double cream and pseudo-double-cream (Cr + expressed Prl) wash out visible modifiers.
@@ -350,6 +351,7 @@ export function evaluateQuantitativeModifiers(input = {}) {
     creamCopies === 0 &&
     !pearlExpressed &&
     !champagnePresent &&
+    !trueDunPresent &&
     !snowdropOrSunshineExpressed;
   const canShowFlaxen = !hiddenByPattern && isUndilutedRedBase;
   const isFlaxen = canShowFlaxen && flaxenScore !== null && flaxenScore >= effectiveThreshold;

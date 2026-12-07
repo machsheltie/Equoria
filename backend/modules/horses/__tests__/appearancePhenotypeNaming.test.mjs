@@ -249,6 +249,26 @@ describe('Continuous shade axes (q329: Honey Bay, Isabella Palomino, Copper Buck
 });
 
 describe('Quantitative modifier naming (q328, q418: sooty fixed for life, flaxen red-only, pangare)', () => {
+  it.each([
+    ['D/nd2', 'Red Dun', 'Red Dun', false],
+    ['D/D', 'Red Dun', 'Red Dun', false],
+    ['nd1/nd2', 'Standard Chestnut', 'Flaxen Standard Chestnut', true],
+    ['nd2/nd2', 'Standard Chestnut', 'Flaxen Standard Chestnut', true],
+  ])(
+    'resolves a red-base horse with high flaxen tendency and dun genotype %s',
+    (dun, baseName, displayName, isFlaxen) => {
+      const { storedGenome, source } = molecularRecordFor({ ...wildType, E_Extension: 'e/e', D_Dun: dun });
+      const result = resolveMolecularPhenotypeName(storedGenome, source, tendencyRecord({ flaxen: 880 }), {
+        explicitShade: 'standard',
+      });
+
+      expect(result.status).toBe('resolved');
+      expect(result.phenotype.baseColorName).toBe(baseName);
+      expect(result.phenotype.displayColorName).toBe(displayName);
+      expect(result.phenotype.modifiers.isFlaxen).toBe(isFlaxen);
+    },
+  );
+
   it('composes Sooty, Flaxen, and Pangaré into displayColorName while keeping baseColorName portrait-safe', () => {
     const buckskin = molecularRecordFor({ ...wildType, Cr_Cream: 'Cr/n' });
     const sootyBuck = resolveMolecularPhenotypeName(

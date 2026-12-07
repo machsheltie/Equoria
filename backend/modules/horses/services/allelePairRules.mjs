@@ -29,9 +29,8 @@
  * consequence from these genes.
  *
  * Evidence tier: the authority is the variant registry,
- * `zygosityEvidence.homozygous` on each entry (appearanceWhitePatternVariants
- * .mjs, read through appearanceVariantRegistry.mjs and
- * appearanceBreedProvenance.mjs evaluateHomozygousViability). Its tiers are
+ * `zygosityEvidence.homozygous` on each white-pattern entry (see
+ * `appearanceVariantRegistry.mjs` and `evaluateHomozygousViability`). Its tiers are
  * observedViable, UNOBSERVED, UNKNOWN, predictedNonviable and lethalConfirmed;
  * anything but observedViable re-rolls there too. Read the tier from the
  * registry rather than from this comment. When this list was checked against
