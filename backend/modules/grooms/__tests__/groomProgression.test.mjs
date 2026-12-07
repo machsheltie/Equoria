@@ -3,7 +3,6 @@
  *
  * Tests the complete groom progression system including:
  * - Groom-horse synergy tracking
- * - Assignment history logging
  * - Enhanced profile API
  *
  * Following TDD approach with NO MOCKING as specified in project guidelines.
@@ -11,7 +10,7 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import { logGroomAssignment, getGroomProfile } from '../services/groomProgressionService.mjs';
+import { getGroomProfile } from '../services/groomProgressionService.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
@@ -126,34 +125,10 @@ describe('Groom Progression System', () => {
   // the level-10 cap) and calculateGroomLevel. Both were removed with the
   // ruling; staffAreFixedNpcs.integration.test.mjs pins the new contract.
 
-  describe('Assignment History Logging', () => {
-    test('Should log assignment start', async () => {
-      const result = await logGroomAssignment(testGroom.id, testHorse.id, 'assigned');
-
-      expect(result.success).toBe(true);
-      expect(result.assignmentLog).toBeDefined();
-      expect(result.assignmentLog.assignedAt).toBeDefined();
-      expect(result.assignmentLog.unassignedAt).toBeNull();
-    });
-
-    test('Should log assignment completion with performance data', async () => {
-      // Start assignment
-      await logGroomAssignment(testGroom.id, testHorse.id, 'assigned');
-
-      // Complete assignment with performance data
-      const result = await logGroomAssignment(testGroom.id, testHorse.id, 'unassigned', {
-        milestonesCompleted: 2,
-        traitsShaped: ['confident', 'calm'],
-        xpGained: 30,
-      });
-
-      expect(result.success).toBe(true);
-      expect(result.assignmentLog.unassignedAt).toBeDefined();
-      expect(result.assignmentLog.milestonesCompleted).toBe(2);
-      expect(result.assignmentLog.traitsShaped).toEqual(['confident', 'calm']);
-      expect(result.assignmentLog.xpGained).toBe(30);
-    });
-  });
+  // Equoria-iuh5v: an 'Assignment History Logging' block here pinned
+  // logGroomAssignment, the only writer of GroomAssignmentLog.traitsShaped (raw trait
+  // code names). It had no live caller and was retired with that bead, so its block
+  // went with it.
 
   describe('Enhanced Groom Profile API', () => {
     test('Should return comprehensive groom profile', async () => {
@@ -164,7 +139,11 @@ describe('Groom Progression System', () => {
       await prisma.groomHorseSynergy.create({
         data: { groomId: testGroom.id, horseId: testHorse.id, synergyScore: 1, sessionsTogether: 3 },
       });
-      await logGroomAssignment(testGroom.id, testHorse.id, 'assigned');
+      // Equoria-iuh5v: logGroomAssignment is retired; an open assignment-log row is
+      // fixtured directly instead.
+      await prisma.groomAssignmentLog.create({
+        data: { groomId: testGroom.id, horseId: testHorse.id, assignedAt: new Date() },
+      });
 
       const profile = await getGroomProfile(testGroom.id);
 

@@ -19,8 +19,12 @@ import logger from '../../../utils/logger.mjs';
 /**
  * GET /api/grooms/:id/assignment-logs
  * Equoria-wb7z — Surface GroomAssignmentLog rows for a single groom so the
- * frontend can render assignment history (milestonesCompleted, traitsShaped,
- * xpGained per past assignment). Ownership is enforced by route middleware.
+ * frontend can render assignment history (milestonesCompleted, xpGained per
+ * past assignment). Ownership is enforced by route middleware.
+ *
+ * Equoria-iuh5v: the stored `traitsShaped` column is NOT selected. Its entries are
+ * raw, possibly hidden, trait code names, and players never see code names (owner
+ * ruling 2026-10-23) or hidden trait names (owner ruling 2026-10-19).
  */
 export async function getGroomAssignmentLogs(req, res) {
   try {
@@ -33,7 +37,16 @@ export async function getGroomAssignmentLogs(req, res) {
     const logs = await prisma.groomAssignmentLog.findMany({
       where: { groomId },
       orderBy: { assignedAt: 'desc' },
-      include: {
+      select: {
+        id: true,
+        groomId: true,
+        horseId: true,
+        assignedAt: true,
+        unassignedAt: true,
+        milestonesCompleted: true,
+        xpGained: true,
+        createdAt: true,
+        updatedAt: true,
         horse: { select: { id: true, name: true } },
       },
       take: 50,

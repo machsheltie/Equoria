@@ -35,7 +35,6 @@ export interface GroomAssignmentLogEntry {
   assignedAt: string;
   unassignedAt: string | null;
   milestonesCompleted: number;
-  traitsShaped: string[];
   xpGained: number;
   horse: { id: number; name: string };
 }

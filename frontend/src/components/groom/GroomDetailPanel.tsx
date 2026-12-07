@@ -3,9 +3,11 @@
  *
  * Renders the groom's assignment history and discoveries. The groom reputation /
  * performance scores were retired (owner ruling 2026-10-27, q128, Equoria-q4dko).
- *  - GroomAssignmentLog: past-assignment history (milestonesCompleted,
- *    traitsShaped chips) written on each unassign. xpGained is not shown:
- *    grooms are fixed NPCs with no XP (Equoria-dea06).
+ *  - GroomAssignmentLog: past-assignment history (horse, dates,
+ *    milestonesCompleted). xpGained is not shown: grooms are fixed NPCs with no
+ *    XP (Equoria-dea06). Stored traitsShaped entries are raw, possibly hidden,
+ *    trait code names, so they are never shown or sent (Equoria-iuh5v; owner
+ *    rulings 2026-10-23 and 2026-10-19).
  *
  * Data sources (Equoria-wb7z backend half):
  *  - GET /api/v1/grooms/:id/assignment-logs  → assignment history
@@ -96,21 +98,6 @@ const GroomDetailPanel: React.FC<GroomDetailPanelProps> = ({ groomId, enabled })
                     Milestones: {log.milestonesCompleted}
                   </span>
                 </div>
-                {log.traitsShaped.length > 0 && (
-                  <div
-                    className="flex flex-wrap gap-1 mt-2"
-                    data-testid={`groom-log-traits-${log.id}`}
-                  >
-                    {log.traitsShaped.map((trait) => (
-                      <span
-                        key={trait}
-                        className="px-2 py-0.5 text-[10px] rounded-full bg-[rgba(16,185,129,0.12)] text-[rgb(16,185,129)] border border-[rgba(16,185,129,0.25)]"
-                      >
-                        {trait}
-                      </span>
-                    ))}
-                  </div>
-                )}
               </li>
             ))}
           </ul>

@@ -16,86 +16,17 @@
  * game applied any of them, so they are gone. Bond grows only through the daily Groom
  * Horse action (owner ruling 2026-12-03).
  *
+ * Equoria-iuh5v: logGroomAssignment (the only writer of GroomAssignmentLog.traitsShaped,
+ * which stored raw trait code names) had no live caller and is retired. The column
+ * stays in the schema until a separate schema change drops it.
+ *
  * Features:
  * - Groom-horse synergy reads (stored score and sessions)
- * - Assignment history logging
  * - Enhanced profile data aggregation
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-
-/**
- * Log groom assignment start/end with performance data
- * @param {number} groomId - ID of the groom
- * @param {number} horseId - ID of the horse
- * @param {string} action - 'assigned' or 'unassigned'
- * @param {Object} performanceData - Optional performance data for unassignment
- * @returns {Object} Result with assignment log
- */
-export async function logGroomAssignment(groomId, horseId, action, performanceData = {}) {
-  try {
-    logger.info(
-      `[groomProgressionService.logGroomAssignment] Logging assignment ${action} for groom ${groomId} and horse ${horseId}`,
-    );
-
-    if (action === 'assigned') {
-      // Create new assignment log
-      const assignmentLog = await prisma.groomAssignmentLog.create({
-        data: {
-          groomId,
-          horseId,
-          assignedAt: new Date(),
-          milestonesCompleted: 0,
-          traitsShaped: [],
-          xpGained: 0,
-        },
-      });
-
-      return {
-        success: true,
-        assignmentLog,
-      };
-    } else if (action === 'unassigned') {
-      // Find and update existing assignment log
-      const assignmentLog = await prisma.groomAssignmentLog.findFirst({
-        where: {
-          groomId,
-          horseId,
-          unassignedAt: null,
-        },
-        orderBy: { assignedAt: 'desc' },
-      });
-
-      if (!assignmentLog) {
-        throw new Error('No active assignment found to complete');
-      }
-
-      const updatedLog = await prisma.groomAssignmentLog.update({
-        where: { id: assignmentLog.id },
-        data: {
-          unassignedAt: new Date(),
-          milestonesCompleted: performanceData.milestonesCompleted || 0,
-          traitsShaped: performanceData.traitsShaped || [],
-          xpGained: performanceData.xpGained || 0,
-        },
-      });
-
-      return {
-        success: true,
-        assignmentLog: updatedLog,
-      };
-    }
-
-    throw new Error(`Invalid action: ${action}`);
-  } catch (error) {
-    logger.error('[groomProgressionService.logGroomAssignment] Error logging assignment:', error);
-    return {
-      success: false,
-      error: error.message,
-    };
-  }
-}
 
 /**
  * Get comprehensive groom profile with progression data

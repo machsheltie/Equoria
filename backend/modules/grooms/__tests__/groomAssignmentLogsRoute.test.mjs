@@ -118,7 +118,13 @@ describe('GET /api/grooms/:id/assignment-logs (Equoria-wb7z)', () => {
     // Logs are ordered by assignedAt desc, so the most-recent (May) comes first.
     const first = res.body.logs[0];
     expect(first.milestonesCompleted).toBe(1);
-    expect(first.traitsShaped).toEqual(['curious']);
+    // Equoria-iuh5v, owner rulings 2026-10-23 (players never see code names) and
+    // 2026-10-19 (hidden trait names are private). Old contract: the row carried its
+    // stored traitsShaped (['curious']). New: the raw trait code names are never sent.
+    for (const log of res.body.logs) {
+      expect(log).not.toHaveProperty('traitsShaped');
+    }
+    expect(JSON.stringify(res.body)).not.toMatch(/curious|calm|confident/);
     expect(first.xpGained).toBe(20);
     expect(first.horse).toHaveProperty('id', testHorse.id);
     expect(first.horse).toHaveProperty('name');

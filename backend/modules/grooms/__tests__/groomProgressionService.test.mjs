@@ -9,11 +9,16 @@
  * and fallback branches). Both functions were removed with the ruling, so their
  * blocks here were removed too; staffAreFixedNpcs.integration.test.mjs pins the
  * new contract.
+ *
+ * Equoria-iuh5v: logGroomAssignment (the only writer of the raw trait code names in
+ * GroomAssignmentLog.traitsShaped) had no live caller and was retired, so its three
+ * blocks here (shape, Equoria-jkht branch coverage, Equoria-rr7 fallback branches)
+ * went with it.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
-import { logGroomAssignment, getGroomProfile } from '../services/groomProgressionService.mjs';
+import { getGroomProfile } from '../services/groomProgressionService.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 // Equoria-odjt: spread a CI-proven valid colorGenotype+phenotype so fixture
 // horses can never leak as NULL-phenotype rows.
@@ -71,16 +76,6 @@ afterAll(() => {
   return topCleanup.run();
 }, 30000);
 
-// ── logGroomAssignment ────────────────────────────────────────────────────────
-
-describe('logGroomAssignment', () => {
-  it('returns log entry for valid groom+horse assign action', async () => {
-    const result = await logGroomAssignment(groom.id, horse.id, 'assign', {});
-    expect(result).toBeDefined();
-    expect(typeof result).toBe('object');
-  });
-});
-
 // ── getGroomProfile ───────────────────────────────────────────────────────────
 
 describe('getGroomProfile', () => {
@@ -93,93 +88,6 @@ describe('getGroomProfile', () => {
     const result = await getGroomProfile(groom.id);
     expect(result).toBeDefined();
     expect(typeof result).toBe('object');
-  });
-});
-
-// ── logGroomAssignment — branch coverage (Equoria-jkht) ──────────────────────
-
-describe('logGroomAssignment — branch coverage (Equoria-jkht)', () => {
-  let laUser;
-  let laGroom;
-  let laHorse;
-  const cleanup = createCleanupTracker();
-
-  beforeAll(async () => {
-    const ts = Date.now();
-    const rand = () => Math.random().toString(36).slice(2, 8);
-
-    laUser = await prisma.user.create({
-      data: {
-        emailVerified: true,
-        email: `gp-la-${ts}-${rand()}@test.com`,
-        username: `gpla${ts}${rand()}`,
-        password: 'irrelevant-hash',
-        firstName: 'GP',
-        lastName: 'LA',
-        money: 1000,
-      },
-    });
-
-    laGroom = await prisma.groom.create({
-      data: {
-        name: `TestFixture-GP-LA-Groom-${ts}`,
-        personality: 'gentle',
-        userId: laUser.id,
-      },
-    });
-
-    laHorse = await prisma.horse.create({
-      data: await testHorseData(prisma, {
-        ...fixtureColor(),
-        name: `TestFixture-GP-LA-Horse-${ts}`,
-        sex: 'Filly',
-        dateOfBirth: new Date(),
-        age: 0,
-        userId: laUser.id,
-      }),
-    });
-  }, 30000);
-
-  // FK order: groomAssignmentLog children → horse + groom (both Restrict on user) → user.
-  afterAll(() => {
-    cleanup.add(() => prisma.groomAssignmentLog.deleteMany({ where: { groomId: laGroom.id } }), 'laAssignmentLog');
-    cleanup.add(() => prisma.horse.delete({ where: { id: laHorse.id } }), 'laHorse');
-    cleanup.add(() => prisma.groom.delete({ where: { id: laGroom.id } }), 'laGroom');
-    cleanup.add(() => prisma.user.delete({ where: { id: laUser.id } }), 'laUser');
-    return cleanup.run();
-  }, 30000);
-
-  it("'assigned' action creates new assignment log (assigned branch)", async () => {
-    const result = await logGroomAssignment(laGroom.id, laHorse.id, 'assigned', {});
-    expect(result.success).toBe(true);
-    expect(result.assignmentLog).toBeDefined();
-    expect(result.assignmentLog.groomId).toBe(laGroom.id);
-    expect(result.assignmentLog.unassignedAt).toBeNull();
-  });
-
-  it("'unassigned' action closes existing log with performanceData (unassigned branch)", async () => {
-    const result = await logGroomAssignment(laGroom.id, laHorse.id, 'unassigned', {
-      milestonesCompleted: 2,
-      traitsShaped: ['brave'],
-      xpGained: 50,
-    });
-    expect(result.success).toBe(true);
-    expect(result.assignmentLog.milestonesCompleted).toBe(2);
-    expect(result.assignmentLog.xpGained).toBe(50);
-    expect(result.assignmentLog.unassignedAt).not.toBeNull();
-  });
-
-  it("'unassigned' with no active log returns {success:false} (no-active-log branch)", async () => {
-    // Previous test closed the only active log; no active assignment remains
-    const result = await logGroomAssignment(laGroom.id, laHorse.id, 'unassigned', {});
-    expect(result.success).toBe(false);
-    expect(typeof result.error).toBe('string');
-  });
-
-  it('invalid action returns {success:false} (invalid-action catch branch)', async () => {
-    const result = await logGroomAssignment(laGroom.id, laHorse.id, 'invalidAction', {});
-    expect(result.success).toBe(false);
-    expect(typeof result.error).toBe('string');
   });
 });
 
@@ -262,75 +170,5 @@ describe('getGroomProfile synergy records carry no promised effects (Equoria-car
     expect(synergy.sessionsTogether).toBe(20);
     expect(synergy.horse).toEqual({ id: seHorse.id, name: seHorse.name });
     expect(synergy).not.toHaveProperty('effects');
-  });
-});
-
-// ── groomProgressionService — null-coalesce fallback branches (Equoria-rr7) ──
-
-describe('logGroomAssignment — default-param + null-coalesce fallback branches (lines 190+232-234, Equoria-rr7)', () => {
-  let la2User;
-  let la2Groom;
-  let la2Horse;
-  const cleanup = createCleanupTracker();
-
-  beforeAll(async () => {
-    const ts = Date.now();
-    const rand = () => Math.random().toString(36).slice(2, 8);
-
-    la2User = await prisma.user.create({
-      data: {
-        emailVerified: true,
-        email: `gp-la2-${ts}-${rand()}@test.com`,
-        username: `gpla2${ts}${rand()}`,
-        password: 'irrelevant-hash',
-        firstName: 'GP',
-        lastName: 'LA2',
-        money: 1000,
-      },
-    });
-
-    la2Groom = await prisma.groom.create({
-      data: {
-        name: `TestFixture-GP-LA2-Groom-${ts}`,
-        personality: 'gentle',
-        userId: la2User.id,
-      },
-    });
-
-    la2Horse = await prisma.horse.create({
-      data: await testHorseData(prisma, {
-        ...fixtureColor(),
-        name: `TestFixture-GP-LA2-Horse-${ts}`,
-        sex: 'Filly',
-        dateOfBirth: new Date(),
-        age: 0,
-        userId: la2User.id,
-      }),
-    });
-  }, 30000);
-
-  // FK order: groomAssignmentLog children → horse + groom (both Restrict on user) → user.
-  afterAll(() => {
-    cleanup.add(() => prisma.groomAssignmentLog.deleteMany({ where: { groomId: la2Groom.id } }), 'la2AssignmentLog');
-    cleanup.add(() => prisma.horse.delete({ where: { id: la2Horse.id } }), 'la2Horse');
-    cleanup.add(() => prisma.groom.delete({ where: { id: la2Groom.id } }), 'la2Groom');
-    cleanup.add(() => prisma.user.delete({ where: { id: la2User.id } }), 'la2User');
-    return cleanup.run();
-  }, 30000);
-
-  it('omitting performanceData arg hits default={} on line 190 (assigned action)', async () => {
-    // No 4th arg → hits the `= {}` default parameter branch
-    const result = await logGroomAssignment(la2Groom.id, la2Horse.id, 'assigned');
-    expect(result.success).toBe(true);
-    expect(result.assignmentLog).toBeDefined();
-  });
-
-  it('unassigned with empty performanceData hits || 0 and || [] fallbacks (lines 232-234)', async () => {
-    // performanceData={} → milestonesCompleted=undefined || 0, traitsShaped=undefined || [], xpGained=undefined || 0
-    const result = await logGroomAssignment(la2Groom.id, la2Horse.id, 'unassigned', {});
-    expect(result.success).toBe(true);
-    expect(result.assignmentLog.milestonesCompleted).toBe(0);
-    expect(result.assignmentLog.xpGained).toBe(0);
-    expect(Array.isArray(result.assignmentLog.traitsShaped)).toBe(true);
   });
 });
