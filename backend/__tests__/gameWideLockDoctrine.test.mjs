@@ -227,7 +227,6 @@ describe('game-wide lock doctrine check: catalog, allowlist pins, pragma parity,
       'await settleDueConformationShows({ now, showIds: [show.id] });',
       'await runEmailOutbox({ clock });',
       'await runEmailOutbox({ clock, keys });',
-      "await post('/api/v1/admin/cron/start', admin, {});",
       '',
     ].join('\n');
     expect(findAllRowCalls(source)).toEqual([
@@ -241,8 +240,20 @@ describe('game-wide lock doctrine check: catalog, allowlist pins, pragma parity,
       { entryPoint: 'initializeCronJobs', line: 8 },
       { entryPoint: 'settleDueConformationShows (unscoped)', line: 9 },
       { entryPoint: 'runEmailOutbox (unscoped)', line: 11 },
-      { entryPoint: 'route cron start', line: 13 },
     ]);
+  });
+
+  // POST /admin/cron/start and /stop were retired (q158, q377, Equoria-s6cd0):
+  // they answer the route-not-found 404 (retiredDuplicateRoutes proves it), so a
+  // request to them starts nothing. The scheduler start itself still counts.
+  it('does not count a request to the retired cron start and stop routes', () => {
+    const source = [
+      "await post('/api/v1/admin/cron/start', admin, {});",
+      "['post', '/api/v1/admin/cron/stop', {}],",
+      'cronJobService.start();',
+      '',
+    ].join('\n');
+    expect(findAllRowCalls(source)).toEqual([{ entryPoint: 'cron scheduler start', line: 3 }]);
   });
 
   it('counts a scheduler start under whatever name the file imports the cron service as', () => {

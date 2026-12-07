@@ -208,7 +208,13 @@ export const schedulerStartEntryPoint = 'cron scheduler start';
 export const schedulerStartMethod = 'start';
 const cronServiceModule = /(?:^|\/)services\/cronJobs\.mjs$/;
 
-/** Routes whose handler runs an all-row job or switches the hold / time-back. */
+/**
+ * Routes whose handler runs an all-row job or switches the hold / time-back.
+ * Only routes the backend still serves: POST /admin/cron/start and /stop were
+ * retired (q158, q377, Equoria-s6cd0) and answer the app's route-not-found 404,
+ * so a request to them starts nothing and is not a call. The scheduler start
+ * itself stays catalogued (`cron scheduler start`, initializeCronJobs).
+ */
 export const allRowRoutes = [
   ['route time-back apply', /\/time-back\/apply\b/],
   ['route time-back undo', /\/time-back\/[^'"`\s]*\/undo\b/],
@@ -219,7 +225,6 @@ export const allRowRoutes = [
   ['route trait evaluation', /\/admin\/traits\/evaluate\b/],
   ['route notification backfill prune', /\/notifications\/backfill-prune\b/],
   ['route groom payroll run', /\/payroll\/grooms\/run\b/],
-  ['route cron start', /\/admin\/cron\/start\b/],
 ];
 
 /**

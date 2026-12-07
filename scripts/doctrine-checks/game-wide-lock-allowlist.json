@@ -80,15 +80,6 @@
         "['POST /api/v1/staff/payroll/grooms/run', () => ['post', '/api/v1/staff/payroll/grooms/run', {}]],"
       ],
       "reason": "Listed in the write-route table, which is only posted without a login (401) or as another player (owner-only staff route, refused); the payday never runs."
-    },
-    {
-      "file": "backend/__tests__/integration/security/routeAuth.integration.test.mjs",
-      "entryPoint": "route cron start",
-      "calls": [
-        "label: 'POST /api/v1/admin/cron/start (adminRouter — start cron)',",
-        "path: '/api/v1/admin/cron/start',"
-      ],
-      "reason": "A row of the route-auth table, posted only without a login and asserted refused (401/403, not 2xx, not 404); the scheduler never starts."
     }
   ],
   "exclusiveWithoutAllRowJob": [
