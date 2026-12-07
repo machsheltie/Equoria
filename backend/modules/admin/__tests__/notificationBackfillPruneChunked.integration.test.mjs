@@ -15,6 +15,12 @@
  *
  * Fixture users get ids under a per-run prefix that sorts after every uuid,
  * so a scan started at the prefix sees only this suite's users. No mocks.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs the notification
+ * backfill prune route, pruneNotificationsForAllUsers over every player's
+ * rows.
+ *
+ * @gameWideLock exclusive
  */
 import request from 'supertest';
 import { randomBytes } from 'crypto';

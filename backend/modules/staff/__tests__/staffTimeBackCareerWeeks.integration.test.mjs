@@ -16,6 +16,13 @@
  * HTTP route always uses the real clock, and a window may not end in the
  * future). Apply moves every matching row in the database, so each scenario
  * undoes what it applied, and afterAll undoes anything a failed test left.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs restoreHold,
+ * undoTimeBack, setJobHold, applyTimeBack, incrementWeeklyCareerWeeks, the
+ * jobs hold route, the time-back apply route, the time-back undo route, the
+ * jobs release route over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
@@ -45,8 +52,6 @@ import {
   actionCodesFor,
   easternWall,
   freshCode,
-  gameWideSuiteLock,
-  gameWideSuiteWaitMs,
   restoreHold,
   snapshotHold,
   toMinute,
@@ -63,10 +68,6 @@ const counterKeys = ['Groom.careerWeeks', 'Rider.careerWeeks', 'Trainer.careerWe
 let holdBefore;
 let owner;
 const made = { grooms: [], riders: [], trainers: [], runLogs: [] };
-
-const suiteLock = gameWideSuiteLock();
-// First: one game-wide suite at a time (gameWideSuiteLock).
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 beforeAll(async () => {
   holdBefore = await snapshotHold();
@@ -105,9 +106,6 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(() => cleanup.run(), 120_000);
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());
 
 beforeEach(async () => {
   startEmailCapture();

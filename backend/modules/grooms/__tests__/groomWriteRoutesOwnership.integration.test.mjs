@@ -44,7 +44,6 @@ import { giveStaffGrowthProfile } from '../../../__tests__/helpers/staffGrowthFi
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { systemAccountBurn, systemAccountShowEscrow } from '../../economy/index.mjs';
 import { recordPayrollFailure } from '../../staff/index.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 const runTag = `g750f-${randomBytes(4).toString('hex')}`;
@@ -69,17 +68,6 @@ const payrollFailureWhere = ids => ({
     AND: [{ summary: { path: ['staffType'], equals: 'groom' } }, { summary: { path: ['staffId'], equals: id } }],
   })),
 });
-
-// The snapshots below compare whole rows, including columns that time-back
-// shifts for every player (StaffMarketplaceState.lastRefresh among them). A
-// time-back suite running in the other CI worker moved this file's offers row
-// by two minutes mid-test (Quality Gate run 47869837393). Taking the same
-// game-wide suite lock the time-back and job-hold suites take keeps them from
-// running alongside this one; the snapshot assertions are unchanged. It takes
-// the shared mode: it changes nothing game-wide (only its own fixtures), so
-// other shared holders run alongside it (Equoria-g750f.1.1.1).
-const suiteLock = gameWideSuiteLock({ shared: true });
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 beforeAll(async () => {
   // Present for the hire and pay paths; the same upsert the pay and hire suites use.
@@ -172,10 +160,6 @@ beforeAll(async () => {
 });
 
 afterAll(() => cleanup.run(), 60000);
-
-// Last, in its own hook: a cleanup that times out still releases the lock, so no
-// game-wide suite in the other worker is left waiting on it.
-afterAll(() => suiteLock.release());
 
 // ── Fixtures ───────────────────────────────────────────────────────────────────
 

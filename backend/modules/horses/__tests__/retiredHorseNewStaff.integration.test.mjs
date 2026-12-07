@@ -30,17 +30,6 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 import { processWeeklySalaries } from '../../grooms/index.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
-
-// Time-back suites move Horse.dateOfBirth on every player's rows and recompute
-// Horse.age (modules/staff/services/timeBackRules.mjs). This file builds horses
-// from the real clock whose live age sits on a birthday (21 today, for example),
-// so a time-back in the other CI worker would make them a year younger mid-test.
-// It takes the game-wide suite lock in shared mode first and releases it last. It
-// changes nothing game-wide, so other shared holders run alongside it
-// (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock({ shared: true });
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const scope = 'TestFixture-6p398_14-newStaff';
 const run = randomBytes(5).toString('hex');
@@ -278,6 +267,3 @@ describe('Equoria-6p398.14 — a mare who is 21 and in foal is not retired from 
     expect(payment).toEqual({ amount: 100, status: 'paid' });
   }, 60_000);
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

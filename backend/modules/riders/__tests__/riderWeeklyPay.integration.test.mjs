@@ -14,7 +14,7 @@
  * are fixed dates in 2031 so no other suite's rows can collide.
  */
 
-import { describe, it, expect, afterAll, beforeAll } from '@jest/globals';
+import { describe, it, expect, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
@@ -31,16 +31,6 @@ import { settleEndedRiderPayWeek } from '../index.mjs';
 import { payRider } from '../services/riderPlayerPayService.mjs';
 import { getRiderPayWeekStart, riderPayWeekKey } from '../services/riderPayWeek.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
-
-// Time-back suites move Rider.feeUnpaidSince on every player's rows
-// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
-// of them. A time-back suite in the other CI worker would shift them mid-test, so
-// this file takes the game-wide suite lock in shared mode first and releases it
-// last. It changes nothing game-wide, so other shared holders run alongside it
-// (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock({ shared: true });
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const PREFIX = 'TestFixture-gafyt';
 const tag = () => randomBytes(4).toString('hex');
@@ -367,6 +357,3 @@ describe('rider payday: an unpaid rider cannot ride, then leaves', () => {
     expect(await moneyOf(user.id)).toBe(400);
   });
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

@@ -16,6 +16,11 @@
  * that trainer as already retired).
  *
  * Real DB, real services, scoped fail-loud fixtures. No mocks.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs
+ * processRiderTrainerRetirement over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -26,17 +31,6 @@ import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { processRiderTrainerRetirement } from '../index.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
-
-// Time-back suites move RiderRetirementSchedule.noticeSentAt on every player's rows
-// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
-// of them. A time-back suite in the other CI worker would shift them mid-test, so
-// this file takes the game-wide suite lock first and releases it last.
-// It stays exclusive: it also runs
-// processRiderTrainerRetirement, which retires every due rider and trainer
-// (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock();
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 // The one-week notice type (riders riderRetirementService.riderRetiringNotificationType).
 const riderRetiringNotificationType = 'riderRetiring';
@@ -197,6 +191,3 @@ describe('weekly rider + trainer retirement re-run (Equoria-g8fhu)', () => {
     }
   }, 60000);
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

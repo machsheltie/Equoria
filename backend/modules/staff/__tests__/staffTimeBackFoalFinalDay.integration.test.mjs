@@ -4,6 +4,13 @@
  * Equoria-z4v77.4 dropped the legacy development markers (currentDay,
  * finalDayEvaluatedAt): apply records nothing for foal_development, and undo
  * still reports an older release's recorded marker changes, as skipped.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs restoreHold,
+ * undoTimeBack, the jobs hold route, the time-back apply route, the jobs
+ * release route, runNightlyTraitReveal unscoped, the time-back undo route over
+ * every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
@@ -28,8 +35,6 @@ import {
   actionCodesFor,
   easternWall,
   freshCode,
-  gameWideSuiteLock,
-  gameWideSuiteWaitMs,
   restoreHold,
   snapshotHold,
   toMinute,
@@ -57,10 +62,6 @@ let finishedInWindow;
 let untouchedInWindow;
 let finishedBefore;
 let applied;
-
-const suiteLock = gameWideSuiteLock();
-// First: one game-wide suite at a time (gameWideSuiteLock).
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 async function finishedFoal(daysOld, finishedAt) {
   const row = await prisma.horse.create({
@@ -129,9 +130,6 @@ afterAll(async () => {
   }
   await cleanup.run();
 }, 120_000);
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());
 
 beforeEach(() => startEmailCapture());
 

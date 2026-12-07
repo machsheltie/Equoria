@@ -16,6 +16,11 @@
  *
  * Auth tested:
  * - All endpoints require admin authentication (401 without token)
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs the trait evaluation
+ * route over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, beforeAll, afterAll, expect, it } from '@jest/globals';

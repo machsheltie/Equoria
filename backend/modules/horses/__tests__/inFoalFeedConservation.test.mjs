@@ -49,7 +49,7 @@
  *     measuring the real in-foal coupling, not an unconditional increment.
  */
 
-import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll } from '@jest/globals';
+import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -59,17 +59,6 @@ import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
-
-// This file plants a mare in foal for 8 days with a sire: a due mare. Suites that
-// hold the game-wide lock exclusive run the foaling job over every due mare in
-// the database, and time-back suites move Horse.inFoalSinceDate on every
-// player's rows (modules/staff/services/timeBackRules.mjs); either would foal or
-// un-due this file's mare mid-test. It takes the game-wide suite lock in shared
-// mode first and releases it last. It changes nothing game-wide, so other shared
-// holders run alongside it (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock({ shared: true });
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const startUnits = 100;
 
@@ -271,6 +260,3 @@ describe('feedHorse — in-foal feed conservation, exact equality (Equoria-qi1ns
     expect(sumCounters(pregnancyFeedingsByTier)).toBe(0);
   });
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

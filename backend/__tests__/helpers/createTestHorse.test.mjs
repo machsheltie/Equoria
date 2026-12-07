@@ -33,16 +33,6 @@ import { createTestHorse, cleanupTestHorses, testHorseData } from './createTestH
 // delete are migrated off silent no-op catch arms.)
 import { createCleanupTracker } from './failLoudCleanup.mjs';
 import { getHorseAgeYears } from '../../utils/horseAge.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from './gameWideSuiteLock.mjs';
-
-// Time-back suites move Horse.dateOfBirth on every player's rows
-// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
-// of them. A time-back suite in the other CI worker would shift them mid-test, so
-// this file takes the game-wide suite lock in shared mode first and releases it
-// last. It changes nothing game-wide, so other shared holders run alongside it
-// (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock({ shared: true });
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const randHex = (n = 4) => randomBytes(n).toString('hex');
 
@@ -277,6 +267,3 @@ describe('every fixture horse has a breed, temperament and gaits (Equoria-576c0.
     expect(Number.isFinite(given.gaitScores.walk)).toBe(true);
   }, 15000);
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

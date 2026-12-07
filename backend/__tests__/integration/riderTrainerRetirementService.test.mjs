@@ -13,6 +13,12 @@
  * drive that rule through processRiderRetirement; the full lifecycle, the
  * notification and the hidden-age checks live in
  * modules/riders/__tests__/riderRetirementHidden.integration.test.mjs.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs
+ * processRiderRetirement, processRiderTrainerRetirement over every player's
+ * rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -29,14 +35,6 @@ import {
 import { fixtureColor } from '../../tests/helpers/fixtureColor.mjs';
 import { gameCalendarDate } from '../../utils/gameTime.mjs';
 import { testHorseData } from '../helpers/createTestHorse.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../helpers/gameWideSuiteLock.mjs';
-
-// This file runs processRiderRetirement and processRiderTrainerRetirement
-// unscoped: each pass retires every due rider and trainer in the database, other
-// suites' staff included. So it takes the game-wide suite lock exclusive, first,
-// and releases it last (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock();
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const UNIQUE = randomBytes(6).toString('hex');
 const PREFIX = `TestFixture-Retire-${UNIQUE}-`;
@@ -226,6 +224,3 @@ describe('processRiderTrainerRetirement (Equoria-osum)', () => {
     expect(typeof result.trainers.retiredCount).toBe('number');
   });
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

@@ -19,6 +19,12 @@
  * Real app: the Owner's real fresh code, hold and apply over HTTP; the admin's
  * real check-in, CSRF and execute route; the player's real conformation entry;
  * the real show create and entry routes, test run and Run Show; real undo; real DB.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs the time-back apply
+ * route, restoreHold, the jobs hold route, undoTimeBack over every player's
+ * rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
@@ -51,8 +57,6 @@ import {
   actionCodesFor,
   easternWall,
   freshCode,
-  gameWideSuiteLock,
-  gameWideSuiteWaitMs,
   restoreHold,
   snapshotHold,
   toMinute,
@@ -80,10 +84,6 @@ let adminDevice;
 let csrf;
 let barrierClient;
 const made = { grooms: [], assignments: [], logs: [], horses: [], riders: [], shows: [], players: [] };
-
-const suiteLock = gameWideSuiteLock();
-// First: one game-wide suite at a time (gameWideSuiteLock).
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 beforeAll(async () => {
   process.env.RAILWAY_GIT_COMMIT_SHA = 'feed5eed53535353535353535353535353535353';
@@ -165,9 +165,6 @@ afterAll(async () => {
   }
   await cleanup.run();
 }, 120_000);
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());
 
 beforeEach(() => startEmailCapture());
 

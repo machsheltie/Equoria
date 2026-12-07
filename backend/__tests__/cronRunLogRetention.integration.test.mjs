@@ -6,6 +6,11 @@
  * unscoped deleteMany (CLAUDE.md real-DB rule). Runs against the canonical
  * Equoria DB; fixtures are filtered by a unique jobName sentinel so a loose
  * query can never touch real cron-history rows.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs
+ * purgeExpiredCronRunLogs over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeEach, afterAll } from '@jest/globals';

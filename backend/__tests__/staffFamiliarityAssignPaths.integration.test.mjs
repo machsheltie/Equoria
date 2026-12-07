@@ -16,6 +16,11 @@
  *
  * Real database, real HTTP (riders, trainers, the read), the real groom
  * assignment services. No mocks.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs
+ * accrueAssignedStaffFamiliarity over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';

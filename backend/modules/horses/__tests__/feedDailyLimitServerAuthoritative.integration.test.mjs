@@ -42,16 +42,6 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import horseRoutes from '../routes/horseRoutes.mjs';
 import { createTestUser, createTestHorse, cleanupTestData } from '../../../tests/helpers/testAuth.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
-
-// Time-back suites move Horse.lastFedDate on every player's rows
-// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
-// of them. A time-back suite in the other CI worker would shift them mid-test, so
-// this file takes the game-wide suite lock in shared mode first and releases it
-// last. It changes nothing game-wide, so other shared holders run alongside it
-// (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock({ shared: true });
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const fixturePrefix = 'TestFixture-mwjst-feed';
 const ORIGIN = 'http://localhost:3000';
@@ -261,6 +251,3 @@ describe('daily feed limit is server-authoritative (Equoria-mwjst Finding 1)', (
     expect(after.lastFedDate.getTime()).toBeGreaterThan(backdated.getTime());
   });
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

@@ -54,16 +54,6 @@ import {
 import { hireFromMarketplace, refreshMarketplace } from '../controllers/groomMarketplaceController.mjs';
 import { listFreeAgentGrooms } from '../controllers/groomFreeAgentController.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
-
-// Time-back suites move Groom.careerWeeks on every player's rows
-// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
-// of them. A time-back suite in the other CI worker would shift them mid-test, so
-// this file takes the game-wide suite lock in shared mode first and releases it
-// last. It changes nothing game-wide, so other shared holders run alongside it
-// (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock({ shared: true });
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const fixturePrefix = 'TestFixture-ypb7d-age';
 const tag = () => randomBytes(6).toString('hex');
@@ -531,6 +521,3 @@ describe('Equoria-ypb7d.1 — retirement compares AGE, and only chance decides w
     expect(keys.has('retirementSchedule')).toBe(false);
   });
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

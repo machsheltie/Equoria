@@ -33,17 +33,6 @@ import { createHorseFromRequest } from '../../modules/horses/services/createHors
 import { createFoalFromPregnancy } from '../../modules/horses/services/foalingService.mjs';
 import { createStarterHorseForNewUser } from '../../modules/auth/services/onboardingService.mjs';
 import { horseTemperamentValues } from '../../constants/schema.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../helpers/gameWideSuiteLock.mjs';
-
-// This file plants a mare in foal for 8 days with a sire: a due mare. Suites that
-// hold the game-wide lock exclusive run the foaling job over every due mare in
-// the database, and time-back suites move Horse.inFoalSinceDate on every
-// player's rows (modules/staff/services/timeBackRules.mjs); either would foal or
-// un-due this file's mare mid-test. It takes the game-wide suite lock in shared
-// mode first and releases it last. It changes nothing game-wide, so other shared
-// holders run alongside it (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock({ shared: true });
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const ORIGIN = 'http://localhost:3000';
 const standardGaits = ['walk', 'trot', 'canter', 'gallop'];
@@ -288,6 +277,3 @@ describe('shared test-fixture factories', () => {
     expectBreedRolled(await storedRow(horse.id), { gaited: false });
   });
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

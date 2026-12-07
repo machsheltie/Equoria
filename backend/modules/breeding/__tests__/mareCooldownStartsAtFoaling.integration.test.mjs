@@ -27,6 +27,11 @@
  *   7. Stallions never get a breeding cooldown (conception or foaling).
  *
  * Real DB, real HTTP. NO mocks.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs runFoalingJob over
+ * every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, jest, beforeAll, afterAll } from '@jest/globals';
@@ -42,17 +47,6 @@ import { createTestHorse, cleanupTestHorses } from '../../../__tests__/helpers/c
 import { runFoalingJob } from '../../horses/index.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { gameCalendarDate, gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
-
-// Time-back suites move Horse.lastBredDate on every player's rows
-// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
-// of them. A time-back suite in the other CI worker would shift them mid-test, so
-// this file takes the game-wide suite lock first and releases it last.
-// It stays exclusive: it also runs
-// runFoalingJob, which foals every due mare in the database
-// (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock();
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const ORIGIN = 'http://localhost:3000';
 const TAG = randomBytes(4).toString('hex');
@@ -367,6 +361,3 @@ describe('Mare 7-day breeding cooldown starts at foaling, not conception (Equori
     });
   }, 60000);
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

@@ -15,9 +15,14 @@
  * deterministic: `() => 0` passes every roll, `() => 0.99` fails every roll.
  *
  * Real DB. No mocks.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs runFoalingJob over
+ * every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
-import { describe, it, expect, afterEach, beforeAll, afterAll } from '@jest/globals';
+import { describe, it, expect, afterEach } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { runFoalingJob } from '../services/foalingService.mjs';
@@ -25,14 +30,6 @@ import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
-
-// This file runs runFoalingJob unscoped: every due mare in the database foals,
-// other suites' mares included (a shared suite's overdue mare among them). So it
-// takes the game-wide suite lock exclusive, first, and releases it last
-// (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock();
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const dayMs = 24 * 60 * 60 * 1000;
 const cleanup = createCleanupTracker();
@@ -150,6 +147,3 @@ describe('runFoalingJob: the dam passes on her traits (BRE-03)', () => {
     expect(carried).not.toContain('curious');
   });
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

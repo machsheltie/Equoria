@@ -10,6 +10,11 @@
  *
  * Scoped cleanup only (CLAUDE.md §2): every fixture user/club/election uses the
  * cronPrefix and is deleted in FK order, scoped to the ids this suite created.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs
+ * transitionElectionStatuses over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll, afterEach } from '@jest/globals';

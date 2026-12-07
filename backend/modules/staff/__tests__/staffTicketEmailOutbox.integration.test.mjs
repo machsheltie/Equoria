@@ -13,6 +13,11 @@
  * or the Gmail API pointed at a local server that never answers. Delivery in
  * test mode reaches the email service's own EMAIL_CAPTURE_FILE sink. Nothing
  * is mocked.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs
+ * purgeStaleStaffCheckins over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';

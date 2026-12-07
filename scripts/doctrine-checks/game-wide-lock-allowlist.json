@@ -1,0 +1,65 @@
+{
+  "scopedOrRefusedCalls": [
+    {
+      "file": "backend/__tests__/cronJobRegistry.structure.test.mjs",
+      "entryPoint": "cron registry job run",
+      "reason": "Runs each registry job against a stub service that only records the method name; the four direct-handler jobs (salaries, token cleanup, foaling, retirement) are compared by reference and skipped before job.run, so nothing touches the database."
+    },
+    {
+      "file": "backend/modules/competition/__tests__/showControllerConcurrentExecuteRace.test.mjs",
+      "entryPoint": "executeClosedShows (unscoped)",
+      "reason": "Both calls pass `scoped`, built on the line above as { body: { showIds: [raceShowId] } }: the suite's own show only."
+    },
+    {
+      "file": "backend/modules/admin/__tests__/adminHorseAgeOwnerOnly.integration.test.mjs",
+      "entryPoint": "route age every horse",
+      "reason": "Only non-owner roles post to age-every-horse, and each is asserted refused with 403; the owner's 200 is the single-horse set-age route."
+    },
+    {
+      "file": "backend/modules/admin/__tests__/adminTraitEvaluateAuthz.integration.test.mjs",
+      "entryPoint": "route trait evaluation",
+      "reason": "Every request is asserted refused (401 without login, 403 for a player or a bad CSRF token); the evaluation never runs."
+    },
+    {
+      "file": "backend/modules/staff/__tests__/staffTimeBackAuthz.integration.test.mjs",
+      "entryPoint": "route time-back apply",
+      "reason": "Every apply is asserted refused (404 for a player, 403 for a steward, a missing check-in or a wrong or wrong-purpose code); no time-back is applied."
+    },
+    {
+      "file": "backend/modules/staff/__tests__/staffTimeBackAuthz.integration.test.mjs",
+      "entryPoint": "route time-back undo",
+      "reason": "Every undo is asserted refused (404 for a player, 403 for a steward or a wrong-purpose code); nothing is undone."
+    },
+    {
+      "file": "backend/modules/staff/__tests__/staffPayrollRunAuthz.integration.test.mjs",
+      "entryPoint": "route groom payroll run",
+      "reason": "Every request is asserted refused (403 without check-in or capability, 404 for a player); the payday never runs."
+    },
+    {
+      "file": "backend/modules/grooms/__tests__/groomWriteRoutesOwnership.integration.test.mjs",
+      "entryPoint": "route groom payroll run",
+      "reason": "Listed in the write-route table, which is only posted without a login (401) or as another player (owner-only staff route, refused); the payday never runs."
+    },
+    {
+      "file": "backend/__tests__/gameWideLockDoctrine.test.mjs",
+      "entryPoint": "route time-back apply",
+      "reason": "The doctrine check's own test: the route is a planted source string the check is asked to find, never requested."
+    },
+    {
+      "file": "backend/__tests__/gameWideLockDoctrine.test.mjs",
+      "entryPoint": "route time-back undo",
+      "reason": "The doctrine check's own test: the route is a planted source string the check is asked to find, never requested."
+    },
+    {
+      "file": "backend/__tests__/gameWideLockDoctrine.test.mjs",
+      "entryPoint": "route foaling trigger",
+      "reason": "The doctrine check's own test: the route is a planted source string the check is asked to find, never requested."
+    }
+  ],
+  "exclusiveWithoutAllRowJob": [
+    {
+      "file": "backend/__tests__/helpers/gameWideSuiteLockExclusive.test.mjs",
+      "reason": "The test environment's own self-test: proves a file with the exclusive pragma holds only the exclusive game-wide lock. It runs no job; it is exclusive to be observed."
+    }
+  ]
+}

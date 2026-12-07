@@ -57,7 +57,7 @@
  *   Equoria-dgnle.
  */
 
-import { jest, describe, it, expect, beforeEach, afterEach, beforeAll, afterAll } from '@jest/globals';
+import { jest, describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 // Equoria-odjt: spread a CI-proven valid colorGenotype+phenotype so fixture
@@ -78,16 +78,6 @@ import cronJobService from '../../../services/cronJobs.mjs';
 // DB mock. See the Error Handling describe block below for the full rationale.
 import { updateHorseAge } from '../../../utils/horseAgingSystem.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
-
-// Time-back suites move Horse.age on every player's rows
-// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
-// of them. A time-back suite in the other CI worker would shift them mid-test, so
-// this file takes the game-wide suite lock in shared mode first and releases it
-// last. It changes nothing game-wide, so other shared holders run alongside it
-// (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock({ shared: true });
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 // born `days` Eastern game days ago, as a date-only value (Equoria-1lk00).
 const bornDaysAgo = days => gameCalendarDate(new Date(), -days);
@@ -424,6 +414,3 @@ describe('Horse Aging Integration (Equoria-hg9wy — real-DB)', () => {
     });
   });
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

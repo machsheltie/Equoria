@@ -5,6 +5,11 @@
  * Tests token generation, verification, rate limiting, and cleanup.
  *
  * Phase 1, Day 6-7: Email Verification System
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs cleanupExpiredTokens
+ * over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import crypto from 'crypto';

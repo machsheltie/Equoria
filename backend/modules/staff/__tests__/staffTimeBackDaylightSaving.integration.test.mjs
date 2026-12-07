@@ -20,6 +20,12 @@
  * windows (the last three weeks). Apply moves every matching row in the shared
  * database, so the suite always undoes what it applied (the undo test, and the
  * afterAll safety net if a test failed first).
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs the time-back apply
+ * route, restoreHold, undoTimeBack, the jobs hold route, the time-back undo
+ * route over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
@@ -40,14 +46,7 @@ import {
   stopEmailCapture,
   uid,
 } from './helpers/staffFixtures.mjs';
-import {
-  actionCodesFor,
-  freshCode,
-  gameWideSuiteLock,
-  gameWideSuiteWaitMs,
-  restoreHold,
-  snapshotHold,
-} from './helpers/timeBackFixtures.mjs';
+import { actionCodesFor, freshCode, restoreHold, snapshotHold } from './helpers/timeBackFixtures.mjs';
 
 const cleanup = createCleanupTracker();
 const { makeUser, createdUserIds } = createUserFactory('sttbdst');
@@ -74,10 +73,6 @@ let owner;
 let device;
 let applied;
 const made = { riderId: null, groomId: null };
-
-const suiteLock = gameWideSuiteLock();
-// First: one game-wide suite at a time (gameWideSuiteLock).
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 beforeAll(async () => {
   holdBefore = await snapshotHold();
@@ -140,9 +135,6 @@ afterAll(async () => {
   }
   await cleanup.run();
 }, 120_000);
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());
 
 beforeEach(() => startEmailCapture());
 

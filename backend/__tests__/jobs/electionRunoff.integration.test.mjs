@@ -12,6 +12,11 @@
  *
  * Scoped cleanup only: every fixture user/club uses the PREFIX and is removed in
  * FK order by id.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs
+ * transitionElectionStatuses over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll, afterEach } from '@jest/globals';

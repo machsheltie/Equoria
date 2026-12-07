@@ -9,11 +9,6 @@ import prisma from '../../../../../packages/database/prismaClient.mjs';
 import { gameDateParts } from '../../../../utils/gameTime.mjs';
 import { post, staffApi } from './staffFixtures.mjs';
 
-export {
-  gameWideSuiteLock,
-  gameWideSuiteWaitMs,
-} from '../../../../__tests__/helpers/gameWideSuiteLock.mjs';
-
 /** The fresh one-time codes the email service captured for this address. */
 export function actionCodesFor(email) {
   const file = process.env.EMAIL_CAPTURE_FILE;

@@ -13,6 +13,11 @@
  *   cleanupExpiredTokens       — safe delete of already-expired rows, returns count shape
  *   createVerificationToken    — ghost UUID → count+findFirst safe, create→FK fail→catch
  *   resendVerificationEmail    — ghost UUID → user not found → AppError catch + re-throw
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs cleanupExpiredTokens
+ * over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect } from '@jest/globals';

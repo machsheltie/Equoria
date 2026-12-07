@@ -19,16 +19,6 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { getHorseAgeYears } from '../../../utils/horseAge.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
-
-// Time-back suites move Horse.dateOfBirth and Horse.age on every player's rows
-// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
-// of them. A time-back suite in the other CI worker would shift them mid-test, so
-// this file takes the game-wide suite lock in shared mode first and releases it
-// last. It changes nothing game-wide, so other shared holders run alongside it
-// (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock({ shared: true });
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 // Test-bypass headers were purged from production middleware in commits
 // 5a158681 / 3590916e. Empty object preserves `.set(rateLimitBypass)`
 // call-site signatures with no behavior. Rate pressure in test env is
@@ -133,6 +123,3 @@ describe('POST /api/v1/auth/register — starter horse integration', () => {
     expect(horse.healthStatus).toBeTruthy();
   });
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

@@ -14,6 +14,12 @@
  * retirement notices, Hall of Fame voting rounds and a foal's final development
  * day get the time back like every other clock. (Rider unpaid fees move by
  * whole pay weeks, so the 7-day bank suite covers them.)
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs the time-back apply
+ * route, restoreHold, undoTimeBack, the jobs hold route, the time-back undo
+ * route over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
@@ -38,8 +44,6 @@ import {
   actionCodesFor,
   easternWall,
   freshCode,
-  gameWideSuiteLock,
-  gameWideSuiteWaitMs,
   restoreHold,
   snapshotHold,
   toMinute,
@@ -74,10 +78,6 @@ let roundChanged;
 let roundClosed;
 // Far past every Hall of Fame suite's synthetic weeks, so no round runner closes it.
 const farEnd = new Date(Date.UTC(2200, 0, 1));
-
-const suiteLock = gameWideSuiteLock();
-// First: one game-wide suite at a time (gameWideSuiteLock).
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 beforeAll(async () => {
   holdBefore = await snapshotHold();
@@ -231,9 +231,6 @@ afterAll(async () => {
   }
   await cleanup.run();
 }, 120_000);
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());
 
 beforeEach(() => startEmailCapture());
 

@@ -6,6 +6,11 @@
  * boundary is checked from both sides with a fixed clock, then the purge is
  * rerun to prove it is idempotent, and the nightly job is run through the
  * cron registry.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs cron registry job run
+ * over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';

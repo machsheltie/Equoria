@@ -27,16 +27,6 @@ import { processWeeklySalaries, settleEndedGroomPayWeek } from '../index.mjs';
 import { getGroomPayStatus, payGroom } from '../services/groomPlayerPayService.mjs';
 import { getPayWeekStart } from '../services/groomSalaryService.mjs';
 import { checkGroomMayWork } from '../services/groomEngagementService.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
-
-// Time-back suites move Groom.feeUnpaidSince on every player's rows
-// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
-// of them. A time-back suite in the other CI worker would shift them mid-test, so
-// this file takes the game-wide suite lock in shared mode first and releases it
-// last. It changes nothing game-wide, so other shared holders run alongside it
-// (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock({ shared: true });
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const PREFIX = 'TestFixture-groomPlayerPay';
 // Usernames are capped at 30 characters. PREFIX alone is 26, so `${PREFIX}-${tag}` sliced to 30
@@ -335,6 +325,3 @@ describe('the end of the week: unpaid grooms get the unpaid rules, and nothing i
     expect(await moneyOf(user.id)).toBe(1000);
   });
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

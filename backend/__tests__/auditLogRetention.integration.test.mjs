@@ -6,6 +6,11 @@
  * deleteMany (CLAUDE.md real-DB rule). Runs against the canonical Equoria DB;
  * fixtures are filtered by a unique action sentinel so a loose query can never
  * touch real audit rows.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs purgeExpiredAuditLogs
+ * over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeEach, afterAll } from '@jest/globals';

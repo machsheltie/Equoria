@@ -11,6 +11,11 @@
  *
  * Real DB. No mocks. Cleanup is scoped by TestFixture- prefix per CLAUDE.md
  * "REAL DB ONLY" rule.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs executeOvernightShows
+ * over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';

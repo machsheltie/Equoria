@@ -11,6 +11,11 @@
  *   validateRefreshToken — type-check fail + sessionUpgradeRequired paths
  *   detectTokenReuse    — catch path (null), token-not-found, sessionUpgradeRequired
  *   invalidateTokenFamily — nonexistent family (updateMany returns 0)
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs cleanupExpiredTokens
+ * over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';

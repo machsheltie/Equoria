@@ -16,6 +16,11 @@
  * by this suite (the run is logged as skipped and refused). The trait
  * evaluation's full 200 is the one cronJobsIntegration already runs; here it
  * also leaves a 'success' row in the run log.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs the age every horse
+ * route, the trait evaluation route, restoreHold over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
@@ -34,18 +39,12 @@ import {
   stopEmailCapture,
   uid,
 } from '../modules/staff/__tests__/helpers/staffFixtures.mjs';
-import {
-  gameWideSuiteLock,
-  gameWideSuiteWaitMs,
-  restoreHold,
-  snapshotHold,
-} from '../modules/staff/__tests__/helpers/timeBackFixtures.mjs';
+import { restoreHold, snapshotHold } from '../modules/staff/__tests__/helpers/timeBackFixtures.mjs';
 
 const ageAllRoute = '/api/v1/admin/horses/age';
 const evaluateRoute = '/api/v1/admin/traits/evaluate';
 const jobNames = ['dailyHorseAging', 'nightlyTraitReveal', 'dailyTraitEvaluation'];
 const cleanup = createCleanupTracker();
-const suiteLock = gameWideSuiteLock();
 const { makeUser, createdUserIds } = createUserFactory('jobtrig');
 const horses = [];
 let holdBefore;
@@ -62,8 +61,6 @@ const runsOf = jobName =>
 
 const hold = () =>
   prisma.gameControl.create({ data: { id: 1, jobsHeld: true, heldAt: new Date(), heldById: owner.id } });
-
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 beforeAll(async () => {
   holdBefore = await snapshotHold();
@@ -90,7 +87,6 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(() => cleanup.run(), 60_000);
-afterAll(() => suiteLock.release());
 
 beforeEach(() => startEmailCapture());
 

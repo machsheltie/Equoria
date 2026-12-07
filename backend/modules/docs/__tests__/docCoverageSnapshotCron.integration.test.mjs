@@ -19,6 +19,11 @@
  *
  * Cleanup is id-scoped (CLAUDE.md §2): only the snapshot ids this suite creates
  * are deleted — never a bare deleteMany().
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs
+ * recordDocCoverageSnapshot over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, afterEach, afterAll } from '@jest/globals';

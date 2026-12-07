@@ -13,6 +13,11 @@
  *
  * The pass runs at a fixed "now" in 2035 so only this file's fixtures fall in
  * its window. Real database, no mocks, id-scoped fail-loud cleanup.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs postDailyNewsEntries
+ * over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -22,17 +27,6 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { collectNewItems, postDailyNewsEntries, postGameNewsEntries } from '../services/dailyNewsEntries.mjs';
 import { executeClosedShows } from '../../competition/shows/showExecutionService.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
-
-// Time-back suites move ClubElection.endsAt on every player's rows
-// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
-// of them. A time-back suite in the other CI worker would shift them mid-test, so
-// this file takes the game-wide suite lock first and releases it last.
-// It stays exclusive: it also runs
-// postDailyNewsEntries, which posts club news for every club in the database
-// (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock();
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const T = randomBytes(5).toString('hex');
 const PREFIX = `TestFixture-wbt8l-daily-${T}`;
@@ -385,6 +379,3 @@ describe('regular shows never post News (owner ruling 2026-10-23)', () => {
     expect(await prisma.newsItem.count()).toBe(before);
   });
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

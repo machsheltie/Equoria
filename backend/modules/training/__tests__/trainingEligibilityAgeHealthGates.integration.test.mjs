@@ -27,17 +27,6 @@ import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 import { assignTestTrainer, cleanupTestTrainers } from '../../../tests/helpers/assignTrainer.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
-
-// Time-back suites move Horse.dateOfBirth on every player's rows and recompute
-// Horse.age (modules/staff/services/timeBackRules.mjs). This file builds horses
-// from the real clock whose live age sits on a birthday (21 today, for example),
-// so a time-back in the other CI worker would make them a year younger mid-test.
-// It takes the game-wide suite lock in shared mode first and releases it last. It
-// changes nothing game-wide, so other shared holders run alongside it
-// (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock({ shared: true });
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 afterAll(() => cleanupTestTrainers(), 60000);
 
@@ -232,6 +221,3 @@ describe('🏋️ INTEGRATION: Training eligibility — max-age (20) + injury ga
     });
   });
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

@@ -19,6 +19,11 @@
  *   hashRefreshToken edge inputs, generateTokenFamily format checks,
  *   cleanupExpiredTokens boundary values, invalidateTokenFamily edge cases,
  *   validateRefreshToken non-string input types.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs cleanupExpiredTokens
+ * over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';

@@ -17,7 +17,7 @@
  * Real DB, real service, no mocks.
  */
 
-import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll } from '@jest/globals';
+import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { feedHorse } from '../services/horseFeedService.mjs';
@@ -25,17 +25,6 @@ import { startOfGameDay } from '../../../utils/horseHealth.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
-
-// Time-back suites move past-event times on every player's rows, Horse.lastFedDate
-// among them (modules/staff/services/timeBackRules.mjs). This file asserts a
-// feeding time and feeds a horse last fed just before midnight, so a time-back in
-// the other CI worker would move them mid-test. It takes the game-wide suite lock
-// in shared mode first and releases it last. It changes nothing game-wide, so
-// other shared holders run alongside it (Equoria-g750f.1.1.1). The assertions are
-// unchanged.
-const suiteLock = gameWideSuiteLock({ shared: true });
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const noBoost = () => 0.99;
 
@@ -109,6 +98,3 @@ describe('feedHorse lastFedDate is UTC regardless of the session TimeZone (Equor
     expect(fresh.lastFedDate.getTime()).toBeGreaterThan(lastFedDate.getTime());
   });
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

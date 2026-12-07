@@ -22,6 +22,11 @@
  * Scoped cleanup only (CLAUDE.md §2): every fixture row uses a TestFixture-
  * prefix or a tracked id and is deleted in FK order, scoped to the rows this
  * suite created. No unscoped deleteMany() against the canonical DB.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs
+ * recordDocCoverageSnapshot, executeOvernightShows over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';

@@ -4,6 +4,11 @@
  * Unit tests for token rotation utilities and services.
  * These tests focus on individual functions and components
  * rather than full integration scenarios.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs cleanupExpiredTokens
+ * over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import jwt from 'jsonwebtoken';

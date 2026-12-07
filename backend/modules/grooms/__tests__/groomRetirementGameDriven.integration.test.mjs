@@ -69,7 +69,7 @@
  * @module modules/grooms/__tests__/groomRetirementGameDriven.integration
  */
 
-import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll } from '@jest/globals';
+import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 
@@ -96,17 +96,6 @@ import {
   readRetirementAge,
 } from '../services/groomRetirementScheduleService.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
-
-// Time-back suites give back the career weeks the weekly pass recorded inside
-// their window, on every player's staff (modules/staff/services/timeBackRules.mjs).
-// This file runs that pass for its own grooms and asserts exact careerWeeks, so a
-// time-back in the other CI worker could give its weeks back mid-test. It takes
-// the game-wide suite lock in shared mode first and releases it last. It changes
-// nothing game-wide, so other shared holders run alongside it
-// (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock({ shared: true });
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const ORIGIN = 'http://localhost:3000';
 const fixturePrefix = 'TestFixture-m9lz1-game';
@@ -636,6 +625,3 @@ describe('Equoria-m9lz1 — the game path retires, preserves history, and notifi
     expect(row).toEqual({ retired: false, careerWeeks: 2 });
   }, 120000);
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

@@ -8,9 +8,14 @@
  * players who use a rider are notified ONE WEEK before.
  *
  * Real DB, real routes (supertest), scoped fail-loud fixtures. No mocks.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs
+ * processRiderRetirement over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
-import { describe, it, expect, afterAll, jest, beforeAll } from '@jest/globals';
+import { describe, it, expect, afterAll, jest } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
@@ -35,14 +40,6 @@ import { generateRiderMarketplace } from '../services/riderMarketplace.mjs';
 import { processRiderRetirement, backfillRiderRetirementSchedules } from '../index.mjs';
 import logger from '../../../utils/logger.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
-
-// This file runs processRiderRetirement unscoped: the pass retires every due
-// rider in the database, other suites' riders included. So it takes the
-// game-wide suite lock exclusive, first, and releases it last
-// (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock();
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const PREFIX = 'TestFixture-or2ua';
 const tag = () => randomBytes(4).toString('hex');
@@ -375,6 +372,3 @@ describe('the backfill for riders that predate the ruling (Equoria-or2ua)', () =
     expect(again.riderRetirementSchedule.retirementAge).toBe(rolled.riderRetirementSchedule.retirementAge);
   }, 60000);
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

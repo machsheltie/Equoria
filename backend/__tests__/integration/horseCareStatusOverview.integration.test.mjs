@@ -16,16 +16,6 @@ import { createTestHorse } from '../helpers/createTestHorse.mjs';
 import { assignTestTrainer, cleanupTestTrainers } from '../../tests/helpers/assignTrainer.mjs';
 import { createCleanupTracker } from '../helpers/failLoudCleanup.mjs';
 import { gameCalendarDate } from '../../utils/gameTime.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../helpers/gameWideSuiteLock.mjs';
-
-// Time-back suites move Horse.lastShod and lastGroomed on every player's rows
-// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
-// of them. A time-back suite in the other CI worker would shift them mid-test, so
-// this file takes the game-wide suite lock in shared mode first and releases it
-// last. It changes nothing game-wide, so other shared holders run alongside it
-// (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock({ shared: true });
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const uid = () => randomBytes(5).toString('hex');
 const dayMs = 24 * 60 * 60 * 1000;
@@ -163,6 +153,3 @@ describe('overview Current Status verdicts (Equoria-0l0tq)', () => {
     expect((await overview(horse.id)).canGroomToday).toBe(false);
   });
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

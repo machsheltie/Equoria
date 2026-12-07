@@ -17,6 +17,12 @@
  *
  * Owner ruling q383 (2026-11-18): a rider's unpaid pay week gets the time back
  * like a groom's, in whole weeks, so this week-long window covers it too.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs the time-back apply
+ * route, restoreHold, undoTimeBack, the jobs hold route, the jobs release
+ * route, the time-back undo route over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
@@ -41,15 +47,7 @@ import {
   stopEmailCapture,
   uid,
 } from './helpers/staffFixtures.mjs';
-import {
-  actionCodesFor,
-  easternWall,
-  freshCode,
-  gameWideSuiteLock,
-  gameWideSuiteWaitMs,
-  restoreHold,
-  snapshotHold,
-} from './helpers/timeBackFixtures.mjs';
+import { actionCodesFor, easternWall, freshCode, restoreHold, snapshotHold } from './helpers/timeBackFixtures.mjs';
 
 const cleanup = createCleanupTracker();
 const { makeUser, createdUserIds } = createUserFactory('sttbbank');
@@ -78,10 +76,6 @@ const unpaidKey = 'Rider.feeUnpaidSince';
 const settingsOf = async user => (await prisma.user.findUnique({ where: { id: user.id } })).settings;
 const moneyOf = async user => (await prisma.user.findUnique({ where: { id: user.id } })).money;
 const owedOf = async user => (await settingsOf(user)).owedWeeklyClaims;
-
-const suiteLock = gameWideSuiteLock();
-// First: one game-wide suite at a time (gameWideSuiteLock).
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 beforeAll(async () => {
   holdBefore = await snapshotHold();
@@ -174,9 +168,6 @@ afterAll(async () => {
   }
   await cleanup.run();
 }, 120_000);
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());
 
 beforeEach(() => startEmailCapture());
 

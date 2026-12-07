@@ -15,6 +15,11 @@
  * The test fills the pool with transactions of its own that wait on a gate,
  * and releases them in `finally`, so the pool is never left full for a later
  * test or file even when an assertion fails.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs restoreHold,
+ * setJobHold, undoTimeBack over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from '@jest/globals';
@@ -24,7 +29,7 @@ import { getPoolConfig } from '../../../../packages/database/dbPoolConfig.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { JobHoldError, setJobHold } from '../services/jobHoldService.mjs';
 import { undoTimeBack } from '../services/timeBackService.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs, restoreHold, snapshotHold } from './helpers/timeBackFixtures.mjs';
+import { restoreHold, snapshotHold } from './helpers/timeBackFixtures.mjs';
 
 /** The advertised wait (jobHoldService holdLockWaitMs) and the slack allowed past it. */
 const waitMs = 10_000;
@@ -34,13 +39,9 @@ const giveUpMs = 20_000;
 const poolSize = getPoolConfig(process.env).connection_limit;
 
 const cleanup = createCleanupTracker();
-const suiteLock = gameWideSuiteLock();
 const userIds = [];
 let holdBefore;
 let owner;
-
-// First: one game-wide suite at a time (it may hold the nightly jobs).
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 beforeAll(async () => {
   holdBefore = await snapshotHold();
@@ -66,9 +67,6 @@ beforeAll(async () => {
 });
 
 afterAll(() => cleanup.run(), 60_000);
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());
 
 // Every scenario starts with the jobs running (not held).
 beforeEach(() => prisma.gameControl.deleteMany({ where: { id: 1 } }));

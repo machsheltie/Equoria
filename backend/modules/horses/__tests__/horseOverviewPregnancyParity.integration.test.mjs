@@ -22,16 +22,6 @@ import { randomBytes } from 'node:crypto';
 
 import app from '../../../app.mjs';
 import { createTestUser, createTestHorse, cleanupTestData } from '../../../tests/helpers/testAuth.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
-
-// Time-back suites move Horse.inFoalSinceDate on every player's rows
-// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
-// of them. A time-back suite in the other CI worker would shift them mid-test, so
-// this file takes the game-wide suite lock in shared mode first and releases it
-// last. It changes nothing game-wide, so other shared holders run alongside it
-// (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock({ shared: true });
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const fixturePrefix = 'TestFixture-overview-1adr';
 
@@ -122,6 +112,3 @@ describe('GET /api/v1/horses/:id/overview — pregnancy-field parity (Equoria-1a
     expect(res.body.data.pregnancyFeedingsByTier).toEqual({});
   });
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

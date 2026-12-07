@@ -24,6 +24,11 @@
  * Adaptable) and the owner's read are in staffFamiliarityAssignPaths.
  *
  * Game days used are in the past, so no fixture row is ever ahead of real time.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs
+ * accrueAssignedStaffFamiliarity over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -38,7 +43,6 @@ import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
 import { prismaRejectionOf } from './helpers/expectPrismaRejection.mjs';
 import { createTestHorse, cleanupTestHorses } from './helpers/createTestHorse.mjs';
 import { createBarrierClient, holdLock } from './helpers/rowLockBarrier.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../modules/staff/__tests__/helpers/timeBackFixtures.mjs';
 import { CronJobMonitor } from '../services/jobs/cronJobMonitor.mjs';
 import dailyStaffFamiliarityJob from '../services/jobs/dailyStaffFamiliarityJob.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../utils/gameTime.mjs';
@@ -451,17 +455,13 @@ describe('riders and trainers accrue in the nightly familiarity pass', () => {
 //
 // The pass runs through the real cron monitor under the registry's own job name
 // and lock, as the schedule runs it. The monitor reads the owner's nightly-job
-// hold, so this block takes the game-wide suite lock first, like every suite
-// that runs a job through the monitor: no hold suite can switch the hold on
-// mid-run.
+// hold; the file's exclusive game-wide lock (docblock) keeps every hold suite
+// from switching the hold on mid-run.
 describe('a kind whose pairs cannot be read fails the nightly run', () => {
-  const suiteLock = gameWideSuiteLock();
   const runLogIds = [];
 
-  beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
   afterAll(async () => {
     await prisma.cronRunLog.deleteMany({ where: { id: { in: runLogIds } } });
-    await suiteLock.release();
   });
 
   it('the run fails naming the unread kind, and the other kind still gains its day', async () => {

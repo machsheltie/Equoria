@@ -20,6 +20,12 @@
  * the hold is still waiting runs normally, and the hold waits for it too. It
  * used to queue behind the waiting hold, holding a pooled connection, and then
  * skip as held.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs restoreHold, the jobs
+ * hold route, the time-back apply route, the time-back undo route over every
+ * player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
@@ -39,15 +45,7 @@ import {
   stopEmailCapture,
   uid,
 } from './helpers/staffFixtures.mjs';
-import {
-  easternWall,
-  freshCode,
-  gameWideSuiteLock,
-  gameWideSuiteWaitMs,
-  restoreHold,
-  snapshotHold,
-  toMinute,
-} from './helpers/timeBackFixtures.mjs';
+import { easternWall, freshCode, restoreHold, snapshotHold, toMinute } from './helpers/timeBackFixtures.mjs';
 
 const cleanup = createCleanupTracker();
 const { makeUser, createdUserIds } = createUserFactory('stjobbar');
@@ -55,10 +53,6 @@ const probeJob = `jobHoldBarrierProbe${uid()}`;
 const day = 86_400_000;
 let holdBefore;
 let observer;
-
-const suiteLock = gameWideSuiteLock();
-// First: one game-wide suite at a time (gameWideSuiteLock).
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 beforeAll(async () => {
   holdBefore = await snapshotHold();
@@ -76,9 +70,6 @@ beforeAll(async () => {
 });
 
 afterAll(() => cleanup.run(), 60_000);
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());
 
 beforeEach(async () => {
   startEmailCapture();

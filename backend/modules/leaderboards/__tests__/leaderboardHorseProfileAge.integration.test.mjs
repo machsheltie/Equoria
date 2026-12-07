@@ -26,16 +26,6 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createTestUser, createTestHorse } from '../../../tests/helpers/testAuth.mjs';
 import { getHorseAgeYears } from '../../../utils/horseAge.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
-
-// Time-back suites move Horse.dateOfBirth (age) on every player's rows
-// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
-// of them. A time-back suite in the other CI worker would shift them mid-test, so
-// this file takes the game-wide suite lock in shared mode first and releases it
-// last. It changes nothing game-wide, so other shared holders run alongside it
-// (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock({ shared: true });
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 describe('INTEGRATION: GET /api/v1/leaderboards/horse/:horseId age field (Equoria-rkld)', () => {
   let token;
@@ -109,6 +99,3 @@ describe('INTEGRATION: GET /api/v1/leaderboards/horse/:horseId age field (Equori
     expect(res.body.data.age).toBe(getHorseAgeYears(dob));
   }, 60000);
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

@@ -14,6 +14,11 @@
  *
  * transitionElectionStatuses() integration tests use real DB fixtures prefixed
  * 'cron-' and clean up after each test.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs
+ * transitionElectionStatuses over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, afterEach, beforeAll, afterAll } from '@jest/globals';

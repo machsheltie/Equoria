@@ -28,6 +28,7 @@ import v8 from 'node:v8';
 import { TestEnvironment as NodeEnvironment } from 'jest-environment-node';
 import { cleanupPrismaInstances } from '../../../packages/database/prismaTestLifecycle.mjs';
 import { guardTestDatabase } from './testDatabaseGuard.mjs';
+import { gameWideSuiteLockForFile } from '../../__tests__/helpers/gameWideSuiteLock.mjs';
 
 // Second, independent retainer (Equoria-k09r9, heap-snapshot retainer path
 // 2026-09-14): V8's compilation cache keeps each compiled script together with
@@ -202,6 +203,10 @@ export default class PrismaCleanupEnvironment extends NodeEnvironment {
     super(config, context);
     this._sandboxTimers = trackSandboxTimers(this.global);
     this._prismaMethodSnapshot = snapshotGuardedPrismaMethods(this.global);
+    // Equoria-g750f.7: every file holds the game-wide suite lock while it runs,
+    // shared unless its docblock says `@gameWideLock exclusive` (or `none`). A
+    // bad pragma value throws here, before any connection is opened.
+    this._gameWideLock = gameWideSuiteLockForFile(context);
   }
 
   async setup() {
@@ -210,6 +215,9 @@ export default class PrismaCleanupEnvironment extends NodeEnvironment {
     // test file runs; refuse any database that is not a local test database.
     guardTestDatabase();
     this.global[breedProfileRowsGlobal] = await readBreedProfileRowsJson();
+    // Last, so nothing above can fail while the lock is held; a failed or
+    // timed-out take ends its own session, and teardown runs either way.
+    await this._gameWideLock?.take();
   }
 
   async teardown() {
@@ -257,6 +265,18 @@ export default class PrismaCleanupEnvironment extends NodeEnvironment {
       await super.teardown();
     } catch (error) {
       failures.push(error);
+    }
+
+    // Equoria-g750f.7: release the game-wide suite lock after every hook, the
+    // Prisma drain and the base teardown, so nothing of this file still runs
+    // when the next one is let in. Ending the session releases it, held or
+    // still waited for; a failed or timed-out file reaches here all the same.
+    try {
+      await this._gameWideLock?.release();
+    } catch (error) {
+      failures.push(error);
+    } finally {
+      this._gameWideLock = null;
     }
 
     if (failures.length === 1) {

@@ -11,6 +11,11 @@
  *
  * Real database for the foal; the registry check runs every scheduled job's
  * thunk against a recording stub, so no job does any work.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs cron registry job run
+ * over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, beforeAll, afterAll, it, expect } from '@jest/globals';

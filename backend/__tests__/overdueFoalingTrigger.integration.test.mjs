@@ -10,6 +10,11 @@
  *
  * The refusals below never run the job. The last case runs it at the real time
  * and proves a mare bred two days ago is still in foal afterwards.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs the foaling trigger
+ * route, restoreHold over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
@@ -26,16 +31,6 @@ import {
   uid,
 } from '../modules/staff/__tests__/helpers/staffFixtures.mjs';
 import { restoreHold, snapshotHold } from '../modules/staff/__tests__/helpers/timeBackFixtures.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from './helpers/gameWideSuiteLock.mjs';
-
-// This file deletes and writes the one game_control hold row and, through the
-// admin trigger, runs the foaling job over every mare in the database. It also
-// asserts an exact Horse.inFoalSinceDate, which time-back suites move on every
-// player's rows (modules/staff/services/timeBackRules.mjs). So it takes the
-// game-wide suite lock exclusive, first, and releases it last
-// (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock();
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const TRIGGER = '/api/v1/admin/foaling/trigger';
 const day = 86_400_000;
@@ -126,6 +121,3 @@ describe('Deliver overdue foals now', () => {
     expect(runs).toHaveLength(1);
   }, 60_000);
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

@@ -22,6 +22,12 @@
  * real JWT, CSRF and conformation entry route; real undo; real DB. Apply moves
  * every matching row in the shared database, so each scenario undoes its
  * time-back (and the afterAll safety net undoes any left, newest first).
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs the time-back apply
+ * route, restoreHold, the jobs hold route, undoTimeBack over every player's
+ * rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
@@ -50,8 +56,6 @@ import {
   actionCodesFor,
   easternWall,
   freshCode,
-  gameWideSuiteLock,
-  gameWideSuiteWaitMs,
   restoreHold,
   snapshotHold,
   toMinute,
@@ -74,10 +78,6 @@ let device;
 let csrf;
 let barrierClient;
 const made = { grooms: [], assignments: [], logs: [], rounds: [] };
-
-const suiteLock = gameWideSuiteLock();
-// First: one game-wide suite at a time (gameWideSuiteLock).
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 beforeAll(async () => {
   holdBefore = await snapshotHold();
@@ -136,9 +136,6 @@ afterAll(async () => {
   }
   await cleanup.run();
 }, 120_000);
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());
 
 beforeEach(() => startEmailCapture());
 

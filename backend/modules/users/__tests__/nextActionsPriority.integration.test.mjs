@@ -45,17 +45,6 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import { createTestHorse, cleanupTestHorses } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { competitionDateOfBirth, giveEligibleRider } from '../../../__tests__/helpers/eligibleCompetitor.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
-
-// Time-back suites move pending deadlines on every player's rows, among them
-// Horse.trainingCooldown and an open show's runDate and closeDate
-// (modules/staff/services/timeBackRules.mjs). This file asserts values that move
-// with them, so a time-back in the other CI worker would change them mid-test.
-// It takes the game-wide suite lock in shared mode first and releases it last. It
-// changes nothing game-wide, so other shared holders run alongside it
-// (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock({ shared: true });
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const ORIGIN = 'http://localhost:3000';
 const msPerDay = 24 * 60 * 60 * 1000;
@@ -542,6 +531,3 @@ describe('GET /api/v1/next-actions — caps at 10 actions (Equoria-oey96.28)', (
     expect(actions.map(a => a.priority)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   });
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

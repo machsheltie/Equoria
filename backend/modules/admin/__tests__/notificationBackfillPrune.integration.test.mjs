@@ -16,6 +16,11 @@
  *
  * No mocks. Real Express app, real DB, real JWT, real CSRF. SCOPED
  * TestFixture- fixtures with id-scoped cleanup — never a bare deleteMany.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs the notification
+ * backfill prune route over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import request from 'supertest';

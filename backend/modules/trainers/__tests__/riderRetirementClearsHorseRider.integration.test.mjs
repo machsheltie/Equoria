@@ -15,9 +15,14 @@
  * barrier retires the rider before releasing.
  *
  * Real DB, real HTTP, real CSRF, scoped fail-loud fixtures. No mocks.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs
+ * processRiderRetirement over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
-import { describe, it, expect, beforeEach, afterEach, afterAll, beforeAll } from '@jest/globals';
+import { describe, it, expect, beforeEach, afterEach, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 
@@ -30,14 +35,6 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import { createBarrierClient, holdLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { processRiderRetirement } from '../../riders/index.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
-
-// This file runs processRiderRetirement unscoped: the pass retires every due
-// rider in the database, other suites' riders included. So it takes the
-// game-wide suite lock exclusive, first, and releases it last
-// (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock();
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const ORIGIN = 'http://localhost:3000';
 const fixturePrefix = 'TestFixture-r9u5k';
@@ -152,6 +149,3 @@ describe('rider retirement ends the assignment on the horse (Equoria-r9u5k)', ()
     expect(await prisma.riderAssignment.count({ where: { riderId: rider.id } })).toBe(0);
   }, 60000);
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

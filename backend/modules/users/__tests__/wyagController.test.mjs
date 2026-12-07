@@ -14,17 +14,6 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { createTestHorse, cleanupTestHorses } from '../../../__tests__/helpers/createTestHorse.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
-
-// Time-back suites move pending deadlines on every player's rows, among them
-// Horse.trainingCooldown and an open show's runDate and closeDate
-// (modules/staff/services/timeBackRules.mjs). This file asserts values that move
-// with them, so a time-back in the other CI worker would change them mid-test.
-// It takes the game-wide suite lock in shared mode first and releases it last. It
-// changes nothing game-wide, so other shared holders run alongside it
-// (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock({ shared: true });
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const ORIGIN = 'http://localhost:3000';
 
@@ -458,6 +447,3 @@ describe('GET /api/v1/while-you-were-gone — six event-type aggregation (Equori
     expect(byType['market-sale']).toBe(6);
   });
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

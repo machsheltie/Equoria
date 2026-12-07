@@ -18,6 +18,11 @@
  *
  * The concurrency case pins that two overlapping job runs for one mare still
  * produce exactly one foal and one foalBorn notification.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs runFoalingJob over
+ * every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
@@ -27,17 +32,6 @@ import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
-
-// Time-back suites move Horse.inFoalSinceDate on every player's rows
-// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
-// of them. A time-back suite in the other CI worker would shift them mid-test, so
-// this file takes the game-wide suite lock first and releases it last.
-// It stays exclusive: it also runs
-// runFoalingJob unscoped (every due mare foals) and adds CHECK constraints to horses
-// (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock();
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const dayMs = 24 * 60 * 60 * 1000;
 const fixturePrefix = 'TestFixture-bvddn20';
@@ -227,6 +221,3 @@ describe('foaling is one transaction — the pregnancy is never lost (Equoria-bv
     expect(forThisFoal).toHaveLength(1);
   });
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());

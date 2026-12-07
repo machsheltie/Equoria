@@ -16,17 +16,6 @@ import { assignTestTrainer, cleanupTestTrainers } from '../../../tests/helpers/a
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { disciplineGainBreakdown, hasActiveEagerLearner } from '../services/eagerLearnerTraining.mjs';
-import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
-
-// Time-back suites move pending deadlines on every player's rows, among them
-// Horse.trainingCooldown and an open show's runDate and closeDate
-// (modules/staff/services/timeBackRules.mjs). This file asserts values that move
-// with them, so a time-back in the other CI worker would change them mid-test.
-// It takes the game-wide suite lock in shared mode first and releases it last. It
-// changes nothing game-wide, so other shared holders run alongside it
-// (Equoria-g750f.1.1.1). The assertions are unchanged.
-const suiteLock = gameWideSuiteLock({ shared: true });
-beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 afterAll(() => cleanupTestTrainers(), 60000);
 
@@ -258,6 +247,3 @@ describe('trainHorse with Eager Learner (Equoria-br8s1)', () => {
     expect(control.body).not.toHaveProperty('disciplineGain');
   });
 });
-
-// Last: the next game-wide suite may start.
-afterAll(() => suiteLock.release());
