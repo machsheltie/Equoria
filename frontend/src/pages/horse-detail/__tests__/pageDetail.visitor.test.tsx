@@ -230,6 +230,45 @@ describe('the horse page in visitor mode is the owner page, read-only', () => {
 
   it('Conformation, Gaits and Pedigree render from the visit', async () => {
     serve({ success: true, data: visit });
+    // Owner ruling BF-05-06 (Equoria-kvaii): the Pedigree tab is now the
+    // five-generation Royal Studbook, read from the public
+    // GET /horses/:id/pedigree for owner and visitor alike. Old contract: the
+    // sire link came from the visit's own `sire`. The tree here is the visit's
+    // parentage (sire Midnight Ledger, no dam), so the assertions are unchanged.
+    server.use(
+      http.get(`${base}/api/v1/horses/:id/pedigree`, () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            id: 99,
+            name: 'Moonrise Sonata',
+            sex: 'Stallion',
+            breed: 'Friesian',
+            colorName: 'Black',
+            shade: 'dark',
+            dateOfBirth: '2019-09-01T00:00:00.000Z',
+            imageUrl: null,
+            title: null,
+            hallOfFame: false,
+            sire: {
+              id: 50,
+              name: 'Midnight Ledger',
+              sex: 'Stallion',
+              breed: 'Friesian',
+              colorName: 'Black',
+              shade: null,
+              dateOfBirth: '2012-04-01T00:00:00.000Z',
+              imageUrl: null,
+              title: null,
+              hallOfFame: false,
+              sire: null,
+              dam: null,
+            },
+            dam: null,
+          },
+        })
+      )
+    );
     renderAt('/horses/99');
     await screen.findByRole('heading', { name: 'Moonrise Sonata' });
 
@@ -245,7 +284,7 @@ describe('the horse page in visitor mode is the owner page, read-only', () => {
       'href',
       '/horses/120'
     );
-    expect(within(screen.getByTestId('pedigree-sire')).getByRole('link')).toHaveAttribute(
+    expect(within(await screen.findByTestId('pedigree-sire')).getByRole('link')).toHaveAttribute(
       'href',
       '/horses/50'
     );

@@ -1,11 +1,12 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError, HorseListItemDto, HorseSummary, horsesApi } from '@/lib/api-client';
-import type { HorseDisciplineScore, HorseOffspring } from '@/lib/api/horses';
+import type { HorseDisciplineScore, HorseOffspring, HorsePedigreeEntry } from '@/lib/api/horses';
 
 const horseKeys = {
   all: ['horses'] as const,
   detail: (horseId: number) => ['horses', horseId] as const,
   offspring: (horseId: number) => ['horses', horseId, 'offspring'] as const,
+  pedigree: (horseId: number) => ['horses', horseId, 'pedigree'] as const,
   disciplineScores: (horseId: number) => ['horses', horseId, 'discipline-scores'] as const,
 };
 
@@ -51,6 +52,19 @@ export const useHorseOffspring = (horseId: number) =>
   useQuery<HorseOffspring[], ApiError>({
     queryKey: horseKeys.offspring(horseId),
     queryFn: () => horsesApi.getOffspring(horseId),
+    enabled: Boolean(horseId),
+    staleTime: 60 * 1000,
+  });
+
+/**
+ * A horse's five-generation pedigree for the Royal Studbook (Equoria-kvaii).
+ * Public: the same read serves the owner and a visitor. Under the
+ * ['horses', id] prefix, so a rename of the horse refreshes it.
+ */
+export const useHorsePedigree = (horseId: number) =>
+  useQuery<HorsePedigreeEntry, ApiError>({
+    queryKey: horseKeys.pedigree(horseId),
+    queryFn: () => horsesApi.getPedigree(horseId),
     enabled: Boolean(horseId),
     staleTime: 60 * 1000,
   });

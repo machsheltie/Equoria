@@ -97,6 +97,41 @@ export const horseHandlers = [
       },
     });
   }),
+  // The Royal Studbook (horsesApi.getPedigree → GET /api/v1/horses/:id/pedigree,
+  // Equoria-kvaii): the default detail horse with the parents its parentIds
+  // name (sire 10, dam 11) and nothing further back. Id 999 does not exist.
+  // Tests about the studbook stub their own tree.
+  http.get(`${base}/api/v1/horses/:id/pedigree`, ({ params }) => {
+    if (params.id === '999') {
+      return HttpResponse.json(
+        { success: false, message: 'Horse not found', status: 'fail' },
+        { status: 404 }
+      );
+    }
+    const parent = (id: number, name: string, sex: string) => ({
+      id,
+      name,
+      sex,
+      breed: 'Thoroughbred',
+      colorName: 'Bay',
+      shade: null,
+      dateOfBirth: '2012-04-01T00:00:00Z',
+      imageUrl: null,
+      title: null,
+      hallOfFame: false,
+      sire: null,
+      dam: null,
+    });
+    return HttpResponse.json({
+      success: true,
+      data: {
+        ...parent(Number(params.id), 'Storm Runner', 'Stallion'),
+        dateOfBirth: '2020-01-01T00:00:00Z',
+        sire: parent(10, 'Thunder Ridge', 'Stallion'),
+        dam: parent(11, 'Silver Lark', 'Mare'),
+      },
+    });
+  }),
   // Visitor view (studsApi.visit → GET /api/v1/horses/:id/visit). HorseDetailPage
   // reads it when the owner-only detail read above answers 404 (Equoria-d3tzl).
   // Id 999 does not exist, so the visitor read 404s too, with the shape

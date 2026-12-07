@@ -1,0 +1,674 @@
+/*
+ * PedigreeTab — the five-generation pedigree in an open book (Equoria-kvaii;
+ * owner ruling BF-05-06, studbook.jpg; owner ruling 2026-12-07: the tree uses
+ * both pages). A leather cover, two paper pages: the horse, its parents and
+ * grandparents on the left; great-grandparents to the fifth generation on the
+ * right. Authored CSS on the studbook tokens in tokens.css only.
+ *
+ * Wide screens: the two pages side by side, the tree running across the
+ * gutter. Narrow screens: the pages stack, and each page's chart scrolls
+ * sideways inside it rather than crushing the generations into a phone.
+ */
+
+.studbook-tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+/* ── The book ──────────────────────────────────────────────────────────── */
+
+.studbook {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  padding: 14px;
+  border-radius: 14px;
+  background: radial-gradient(
+    ellipse at 50% 35%,
+    var(--studbook-leather) 0%,
+    var(--studbook-leather-dark) 100%
+  );
+  box-shadow: var(--shadow-floating);
+}
+
+/* The gilt tooling pressed into the cover's edge. */
+.studbook::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1px solid var(--studbook-gilt);
+  border-radius: 10px;
+  pointer-events: none;
+}
+
+.studbook__page {
+  position: relative;
+  min-width: 0;
+  padding: var(--space-7) var(--space-6) var(--space-6);
+  color: var(--studbook-ink);
+  font-family: var(--font-body);
+  background-color: var(--studbook-paper);
+  /* A double gilt rule inside the page edge. */
+  box-shadow:
+    inset 0 0 0 12px var(--studbook-paper),
+    inset 0 0 0 13px var(--studbook-gilt),
+    inset 0 0 0 16px var(--studbook-paper),
+    inset 0 0 0 17px var(--studbook-gilt);
+}
+
+/* The pages darken toward the gutter where they bend into the spine. */
+.studbook__page--left {
+  border-radius: 6px 2px 2px 6px;
+  background-image:
+    linear-gradient(to left, var(--studbook-gutter-shadow), transparent 8%),
+    radial-gradient(ellipse at 50% 45%, transparent 55%, var(--studbook-paper-shade) 100%);
+}
+
+.studbook__page--right {
+  border-radius: 2px 6px 6px 2px;
+  background-image:
+    linear-gradient(to right, var(--studbook-gutter-shadow), transparent 8%),
+    radial-gradient(ellipse at 50% 45%, transparent 55%, var(--studbook-paper-shade) 100%);
+}
+
+/* The silk bookmark hanging from the gutter. */
+.studbook__ribbon {
+  position: absolute;
+  grid-column: 2;
+  grid-row: 1;
+  left: -7px;
+  bottom: -26px;
+  width: 14px;
+  height: 44px;
+  background: linear-gradient(
+    to right,
+    var(--studbook-seal) 0%,
+    var(--studbook-seal-light) 50%,
+    var(--studbook-seal) 100%
+  );
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+  pointer-events: none;
+}
+
+.studbook-flourish {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  color: var(--studbook-gilt);
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.studbook-flourish circle {
+  fill: currentColor;
+  stroke: none;
+}
+
+.studbook-flourish--tl {
+  top: 20px;
+  left: 20px;
+}
+
+.studbook-flourish--tr {
+  top: 20px;
+  right: 20px;
+  transform: scaleX(-1);
+}
+
+.studbook-flourish--bl {
+  bottom: 20px;
+  left: 20px;
+  transform: scaleY(-1);
+}
+
+.studbook-flourish--br {
+  bottom: 20px;
+  right: 20px;
+  transform: scale(-1, -1);
+}
+
+.studbook__header {
+  margin-bottom: var(--space-5);
+  text-align: center;
+}
+
+.studbook__title {
+  margin: 0;
+  color: var(--studbook-ink);
+  font-family: var(--font-announcer);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+}
+
+/* A gilt rule beneath each page title. */
+.studbook__title::after,
+.studbook-rule {
+  content: '';
+  display: block;
+  width: 60%;
+  height: 1px;
+  margin: var(--space-3) auto 0;
+  background: linear-gradient(to right, transparent, var(--studbook-gilt), transparent);
+}
+
+.studbook-rule {
+  margin: var(--space-3) auto;
+}
+
+/* Screen-reader words; the chart's position says the same to the eye. */
+.studbook-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── The horse: the root of the tree, first column of the left page ─── */
+
+.studbook-root {
+  position: relative;
+  display: flex;
+  grid-column: 1;
+  grid-row: 1 / span 32;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 0;
+  text-align: center;
+}
+
+.studbook-root p {
+  margin: 0;
+}
+
+/* The horse's line out to its parents. */
+.studbook-root::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: calc(var(--studbook-gap) / -2);
+  width: calc(var(--studbook-gap) / 2);
+  border-top: 1px solid var(--studbook-ink-faint);
+}
+
+.studbook-root .studbook-medallion--plate {
+  margin-bottom: var(--space-3);
+}
+
+.studbook-root__name {
+  margin: 0;
+  color: var(--studbook-ink);
+  font-family: var(--font-entity);
+  font-size: var(--text-h3);
+  font-weight: 400;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.studbook-root__coat {
+  color: var(--studbook-ink);
+  font-size: var(--text-base);
+}
+
+.studbook-root__line {
+  color: var(--studbook-ink-soft);
+  font-size: var(--text-xs);
+}
+
+.studbook-honors {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.studbook-honors__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: left;
+}
+
+.studbook-honors__item .studbook-seal {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.studbook-honors__label {
+  display: block;
+  color: var(--studbook-ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.studbook-honors__note {
+  display: block;
+  color: var(--studbook-ink-soft);
+  font-size: var(--text-xs);
+}
+
+.studbook-honors__none {
+  margin: 0;
+  color: var(--studbook-ink-soft);
+  font-size: var(--text-sm);
+  font-style: italic;
+}
+
+/* ── Portraits and seals ───────────────────────────────────────────────── */
+
+.studbook-medallion {
+  display: block;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--studbook-paper-shade);
+  box-shadow:
+    0 0 0 2px var(--studbook-gilt-light),
+    0 0 0 3px var(--studbook-gilt);
+}
+
+.studbook-medallion img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The horse's own portrait: a framed plate, not a medallion. */
+.studbook-medallion--plate {
+  width: 8.5rem;
+  height: 8.5rem;
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 3px var(--studbook-gilt-light),
+    0 0 0 5px var(--studbook-gilt),
+    0 0 0 8px var(--studbook-paper),
+    0 0 0 9px var(--studbook-gilt),
+    var(--shadow-raised);
+}
+
+.studbook-seal {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.studbook-seal__star {
+  width: 58%;
+  height: 58%;
+  fill: var(--studbook-paper);
+}
+
+/* Wax: a little uneven, as a pressed seal is. */
+.studbook-seal--hall {
+  border-radius: 47% 53% 50% 50% / 53% 47% 53% 47%;
+  background: radial-gradient(
+    circle at 35% 30%,
+    var(--studbook-seal-light) 0%,
+    var(--studbook-seal) 70%
+  );
+  box-shadow: 0 1px 2px var(--studbook-gutter-shadow);
+}
+
+.studbook-seal--title {
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 35% 30%,
+    var(--studbook-gilt-light) 0%,
+    var(--studbook-gilt) 75%
+  );
+  box-shadow:
+    0 0 0 1px var(--studbook-gilt),
+    0 1px 2px var(--studbook-gutter-shadow);
+}
+
+/* ── The chart on each page ────────────────────────────────────────────── */
+
+.studbook__note {
+  margin: 0 0 var(--space-4);
+  color: var(--studbook-ink-soft);
+  font-size: var(--text-sm);
+  font-style: italic;
+  text-align: center;
+}
+
+/* Shown only where the chart is wider than its page. */
+.studbook-chart__hint {
+  display: none;
+  margin: 0 0 var(--space-3);
+  color: var(--studbook-ink-soft);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+.studbook-chart__scroll {
+  overflow-x: auto;
+  border-radius: 6px;
+}
+
+.studbook-chart__scroll:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow:
+    0 0 0 2px var(--bg-deep-space),
+    0 0 0 4px var(--gold-bright);
+}
+
+.studbook-chart {
+  --studbook-row: 24px;
+  --studbook-gap: 16px;
+  display: grid;
+  grid-template-columns: var(--studbook-columns);
+  column-gap: var(--studbook-gap);
+  padding: 0 var(--space-2) var(--space-2);
+}
+
+/* The horse, parents, grandparents. */
+.studbook-chart--left {
+  --studbook-columns: minmax(10rem, 1.2fr) minmax(8.5rem, 1fr) minmax(9rem, 1fr);
+}
+
+/* Great-grandparents, fourth and fifth generations. */
+.studbook-chart--right {
+  --studbook-columns: minmax(8.5rem, 1.15fr) minmax(6.5rem, 0.95fr) minmax(6.5rem, 0.95fr);
+}
+
+/* Touch screens: every ancestor's line is at least a finger's height. */
+@media (pointer: coarse) {
+  .studbook-chart {
+    --studbook-row: 44px;
+  }
+}
+
+.studbook-chart__heading {
+  grid-row: 1;
+  margin: 0 0 var(--space-3);
+  color: var(--studbook-ink-soft);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.studbook-chart--left .studbook-chart__heading:first-child {
+  text-align: center;
+}
+
+.studbook-chart__places {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: var(--studbook-columns);
+  grid-template-rows: repeat(32, var(--studbook-row));
+  column-gap: var(--studbook-gap);
+}
+
+.studbook-place {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.studbook-place p {
+  margin: 0;
+}
+
+/* Each pair is joined where their offspring stands: the sire's line runs
+   down from its middle, the dam's up to its middle. */
+.studbook-place--recorded::before,
+.studbook-place--unrecorded::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--studbook-gap) / -2);
+  width: calc(var(--studbook-gap) / 2);
+  border-left: 1px solid var(--studbook-ink-faint);
+}
+
+.studbook-place--sire.studbook-place--recorded::before,
+.studbook-place--sire.studbook-place--unrecorded::before {
+  top: 50%;
+  bottom: 0;
+  border-top: 1px solid var(--studbook-ink-faint);
+}
+
+.studbook-place--dam.studbook-place--recorded::before,
+.studbook-place--dam.studbook-place--unrecorded::before {
+  top: 0;
+  bottom: 50%;
+  border-bottom: 1px solid var(--studbook-ink-faint);
+}
+
+/* A recorded horse's line out to its own parents. */
+.studbook-place--recorded:not(.studbook-place--gen5)::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: calc(var(--studbook-gap) / -2);
+  width: calc(var(--studbook-gap) / 2);
+  border-top: 1px solid var(--studbook-ink-faint);
+}
+
+.studbook-place__role {
+  color: var(--studbook-ink);
+  font-family: var(--font-entity);
+  font-size: var(--text-lg);
+}
+
+.studbook-place__link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 6px;
+  color: var(--studbook-link);
+  font-weight: 600;
+  text-decoration: none;
+  transition: var(--transition-color);
+}
+
+.studbook-place__link:hover .studbook-place__name {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.studbook-place__link:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow:
+    0 0 0 2px var(--bg-deep-space),
+    0 0 0 4px var(--gold-bright);
+}
+
+.studbook-place__name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studbook-place__coat,
+.studbook-place__foaled,
+.studbook-place__unrecorded {
+  overflow: hidden;
+  color: var(--studbook-ink-soft);
+  font-size: var(--text-xs);
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studbook-place__unrecorded {
+  /* Room for the italic's overhang, which overflow would otherwise clip. */
+  padding-right: 2px;
+  font-style: italic;
+}
+
+.studbook-place__honors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.studbook-place__honor {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.studbook-place__honor-label {
+  color: var(--studbook-ink-soft);
+  font-size: var(--text-xs);
+}
+
+/* Parents: the portrait above the name, centred in the column. */
+.studbook-place--gen1 {
+  align-items: center;
+  gap: var(--space-1);
+  text-align: center;
+}
+
+.studbook-place--gen1 .studbook-place__link {
+  flex-direction: column;
+}
+
+.studbook-place--gen1 .studbook-medallion {
+  width: 4.5rem;
+  height: 4.5rem;
+}
+
+.studbook-place--gen1 .studbook-place__name {
+  font-family: var(--font-entity);
+  font-size: var(--text-lg);
+  font-weight: 400;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.studbook-place--gen1 .studbook-place__honors {
+  justify-content: center;
+}
+
+.studbook-place--gen1 .studbook-place__unrecorded {
+  font-size: var(--text-sm);
+}
+
+.studbook-place--gen2 .studbook-medallion {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+/* The two oldest generations: name and seal on one line, coat beneath. */
+.studbook-place--gen4,
+.studbook-place--gen5 {
+  flex-flow: row wrap;
+  justify-content: flex-start;
+  align-content: center;
+  align-items: center;
+  column-gap: 4px;
+  row-gap: 0;
+}
+
+.studbook-place--gen4 .studbook-place__coat {
+  flex-basis: 100%;
+  order: 2;
+}
+
+.studbook-place--gen4 .studbook-place__name,
+.studbook-place--gen5 .studbook-place__name {
+  font-size: var(--text-xs);
+}
+
+.studbook-place--gen4 .studbook-place__link,
+.studbook-place--gen5 .studbook-place__link {
+  flex: 0 1 auto;
+}
+
+.studbook-place--gen4 .studbook-place__honors,
+.studbook-place--gen5 .studbook-place__honors {
+  flex: none;
+}
+
+.studbook-place__rule {
+  display: block;
+  width: 70%;
+  border-bottom: 1px dashed var(--studbook-ink-faint);
+}
+
+/* ── Offspring, beneath the book ───────────────────────────────────────── */
+
+.studbook-foals__heading {
+  margin: 0 0 var(--space-2);
+  color: var(--text-primary);
+  font-family: var(--font-entity);
+  font-size: var(--text-h3);
+  font-weight: 400;
+}
+
+/* ── Narrow screens: the pages stack ───────────────────────────────────── */
+
+@media (max-width: 1023px) {
+  .studbook {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 6px;
+  }
+
+  .studbook__page--left,
+  .studbook__page--right {
+    border-radius: 6px;
+    background-image: radial-gradient(
+      ellipse at 50% 45%,
+      transparent 55%,
+      var(--studbook-paper-shade) 100%
+    );
+  }
+
+  .studbook__ribbon {
+    display: none;
+  }
+
+  .studbook-chart__hint {
+    display: block;
+  }
+}
+
+@media (max-width: 639px) {
+  .studbook {
+    padding: 8px;
+  }
+
+  .studbook::before {
+    inset: 3px;
+  }
+
+  .studbook__page {
+    padding: var(--space-6) var(--space-4) var(--space-5);
+  }
+
+  .studbook__header {
+    padding: 0 var(--space-6);
+  }
+
+  .studbook-flourish {
+    width: 32px;
+    height: 32px;
+  }
+}

@@ -62,6 +62,29 @@ export interface HorseOffspring {
 }
 
 /**
+ * One horse in GET /api/v1/horses/:id/pedigree (Equoria-kvaii, the Royal
+ * Studbook): public facts only, with its own sire and dam beneath it. The
+ * root is the horse itself; five generations of ancestors hang below it. An
+ * unrecorded parent (or one beyond the fifth generation) is null. The coat is
+ * the colour name and shade only, never the genotype.
+ */
+export interface HorsePedigreeEntry {
+  id: number;
+  name: string;
+  sex: string | null;
+  breed: string | null;
+  colorName: string | null;
+  shade: string | null;
+  dateOfBirth: string | null;
+  imageUrl: string | null;
+  /** The conformation title earned in shows ('Champion'), if any. */
+  title: string | null;
+  hallOfFame: boolean;
+  sire: HorsePedigreeEntry | null;
+  dam: HorsePedigreeEntry | null;
+}
+
+/**
  * One line of GET /api/v1/horses/:id/discipline-scores (Equoria-a0fim): the
  * horse's score in a discipline (its three stats 50/30/20, its training there
  * and its saddle and bridle; no show-day modifiers) and that score's level.
@@ -136,6 +159,9 @@ export const horsesApi = {
     apiClient.get<HorseSummary>(`/api/v1/horses/${horseId}?t=${Date.now()}`),
   getOffspring: (horseId: number) =>
     apiClient.get<HorseOffspring[]>(`/api/v1/horses/${horseId}/offspring`),
+  /** The five-generation studbook pedigree; public, any player's horse (Equoria-kvaii). */
+  getPedigree: (horseId: number) =>
+    apiClient.get<HorsePedigreeEntry>(`/api/v1/horses/${horseId}/pedigree`),
   getBreedingData: (horseId: number) =>
     apiClient.get<HorseBreedingData>(`/api/v1/horses/${horseId}/breeding-data`),
   getXP: (horseId: number) => apiClient.get<HorseXP>(`/api/v1/horses/${horseId}/xp`),

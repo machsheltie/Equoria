@@ -893,3 +893,28 @@
   --conformation-rating-excellent-bg: rgba(200, 150, 255, 0.12);
   --conformation-rating-excellent-border: rgba(200, 150, 255, 0.3);
 }
+
+/* ─────────────────────────────────────────────────────────────────────────── */
+/*  ROYAL STUDBOOK (Equoria-kvaii; owner ruling BF-05-06, studbook.jpg)        */
+/*  The horse page's Pedigree tab is an open two-page studbook: warm paper    */
+/*  pages in a leather cover, inked entries, gilt rules and wax seals. Scoped */
+/*  to that one surface. Contrast on --studbook-paper: ink 12.16:1, ink-soft  */
+/*  6.94:1, link 8.56:1, seal 7.90:1. Gilt is 3.94:1 — rules and frames only, */
+/*  never text.                                                               */
+/* ─────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  --studbook-paper: #efe3c6;
+  --studbook-paper-shade: #e4d3ac;
+  --studbook-ink: #2e2213;
+  --studbook-ink-soft: #5c4630;
+  --studbook-ink-faint: rgba(46, 34, 19, 0.28); /* ruled lines, connectors — never text */
+  --studbook-link: #6e2412;
+  --studbook-gilt: #8b6a24;
+  --studbook-gilt-light: #c8a84e;
+  --studbook-seal: #7d1f1c;
+  --studbook-seal-light: #a8362f;
+  --studbook-leather: #4a2a17;
+  --studbook-leather-dark: #24130a;
+  --studbook-gutter-shadow: rgba(46, 34, 19, 0.22);
+}
