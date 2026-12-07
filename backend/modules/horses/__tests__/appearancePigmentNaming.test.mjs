@@ -61,7 +61,7 @@ describe('naming consumes the stored pigment axes', () => {
   it('a chestnut is named from its stored red-pigment depth, whatever its individual seed', () => {
     const chestnut = { ...base, E_Extension: 'e/e' };
     for (const [depth, expected] of [
-      [120, 'Light Yellow Chestnut'],
+      [120, 'Light Chestnut'],
       [500, 'Standard Chestnut'],
       [950, 'Liver Chestnut'],
     ]) {
@@ -100,7 +100,7 @@ describe('naming consumes the stored pigment axes', () => {
   it('explicit shade axes still override the stored ones (previews and tests)', () => {
     const tendencies = recordWithScores({ pheomelaninDepth: 950 });
     const res = name({ ...base, E_Extension: 'e/e' }, tendencies, { shadeAxes: { pheomelaninDepth: 100 } });
-    expect(res.phenotype.underlyingColorName).toBe('Light Yellow Chestnut');
+    expect(res.phenotype.underlyingColorName).toBe('Light Chestnut');
   });
 });
 

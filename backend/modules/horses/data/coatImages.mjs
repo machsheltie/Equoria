@@ -94,7 +94,7 @@ const saddlebredColors = {
   'Red Chestnut': 'redchestnut',
   'Dark Chestnut': 'darkchestnut',
   'Liver Chestnut': 'liverchestnut',
-  'Light Yellow Chestnut': 'lightchestnut',
+  'Light Chestnut': 'lightchestnut',
   'Golden Chestnut': 'goldenchestnut',
   'Nonfading Black': 'nonfadingblack',
   'Fading Black': 'fadingblack',

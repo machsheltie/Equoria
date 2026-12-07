@@ -214,7 +214,7 @@ describe('the versioned tendency record keeps the four slice 4 tendencies and ad
 
 describe('legacy shade labels seed bounded legacyInferred evidence (spec §17)', () => {
   const nameCases = [
-    ['Chestnut', 'Light Yellow Chestnut'],
+    ['Chestnut', 'Light Chestnut'],
     ['Chestnut', 'Golden Chestnut'],
     ['Chestnut', 'Standard Chestnut'],
     ['Chestnut', 'Red Chestnut'],
@@ -369,7 +369,7 @@ describe('shade source precedence (Q-3C: phenotype shade wins, standalone shade 
       ).map(block => realizedPigmentScoresOf(block).pheomelaninDepth);
     };
     const darkFoals = cohort('Liver Chestnut', 'dark');
-    const lightFoals = cohort('Light Yellow Chestnut', 'light');
+    const lightFoals = cohort('Light Chestnut', 'light');
     expect(average(darkFoals)).toBeGreaterThan(average(lightFoals) + 150);
     expect(Math.min(...darkFoals)).toBeLessThan(900);
   });

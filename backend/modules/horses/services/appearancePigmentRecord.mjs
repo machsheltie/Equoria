@@ -191,7 +191,7 @@ const band = (low, high) => Object.freeze([low, high]);
  * distribution only, which the slice 4 tendency already holds.
  */
 const legacyNameBounds = Object.freeze({
-  'Light Yellow Chestnut': { pheomelaninDepth: band(0, 199) },
+  'Light Chestnut': { pheomelaninDepth: band(0, 199) },
   'Golden Chestnut': { pheomelaninDepth: band(200, 399) },
   'Standard Chestnut': { pheomelaninDepth: band(400, 599) },
   'Red Chestnut': { pheomelaninDepth: band(600, 749) },

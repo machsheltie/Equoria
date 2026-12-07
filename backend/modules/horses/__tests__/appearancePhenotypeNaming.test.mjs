@@ -214,7 +214,7 @@ describe('Continuous shade axes (q329: Honey Bay, Isabella Palomino, Copper Buck
     expect(resolveContinuousFamilyShade('Buckskin', { pheomelaninDepth: 620 }).colorName).toBe('Golden Buckskin');
     expect(resolveContinuousFamilyShade('Buckskin', { pheomelaninDepth: 850 }).colorName).toBe('Copper Buckskin');
 
-    expect(resolveContinuousFamilyShade('Chestnut', { pheomelaninDepth: 100 }).colorName).toBe('Light Yellow Chestnut');
+    expect(resolveContinuousFamilyShade('Chestnut', { pheomelaninDepth: 100 }).colorName).toBe('Light Chestnut');
     expect(resolveContinuousFamilyShade('Chestnut', { pheomelaninDepth: 940 }).colorName).toBe('Liver Chestnut');
 
     expect(resolveContinuousFamilyShade('Black', { eumelaninDepth: 150 }).colorName).toBe('Fading Black');

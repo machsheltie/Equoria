@@ -909,9 +909,9 @@ describe('createHorseFromRequest — breeding inheritance integration', () => {
     expect(foal.colorGenotype.E_Extension).toBe('e/e');
 
     // Phenotype must be a chestnut (e/e → chestnut); Equoria-7woyj: the owner's
-    // chestnut names (Standard, Red, Dark, Liver, Light Yellow, Golden Chestnut).
+    // chestnut names (Standard, Red, Dark, Liver, Light, Golden Chestnut).
     expect(foal.phenotype).toBeDefined();
-    expect(foal.phenotype.colorName).toMatch(/^(Standard|Red|Dark|Liver|Light Yellow|Golden) Chestnut$/);
+    expect(foal.phenotype.colorName).toMatch(/^(Standard|Red|Dark|Liver|Light|Golden) Chestnut$/);
 
     foalHorseId = foal.id;
   });

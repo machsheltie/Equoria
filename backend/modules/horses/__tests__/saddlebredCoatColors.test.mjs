@@ -79,7 +79,7 @@ describe('American Saddlebred coat colors (Equoria-de7ts)', () => {
   // Each shade's owner name(s); dark chestnut is Dark Chestnut or Liver Chestnut.
   const newShades = {
     Bay: [['Standard Bay'], ['Mahogany Bay'], ['Golden Bay'], ['Blood Bay'], ['Copper Bay'], ['Wild Bay']],
-    Chestnut: [['Red Chestnut'], ['Dark Chestnut', 'Liver Chestnut'], ['Light Yellow Chestnut'], ['Golden Chestnut']],
+    Chestnut: [['Red Chestnut'], ['Dark Chestnut', 'Liver Chestnut'], ['Light Chestnut'], ['Golden Chestnut']],
     // q321 (owner 2026-10-30): five Palomino shades; Classic Palomino now rolls.
     Palomino: [
       ['Light Palomino'],
@@ -165,7 +165,7 @@ describe('shade roll (Equoria-de7ts)', () => {
     const profile = { shadeBias: { Chestnut: { light: 0.5, golden: 0.5 } } };
     const genotype = { E_Extension: 'e/e', A_Agouti: 'A/a' };
     // Equoria-7woyj: the rolled shade picks the owner's name (light, golden).
-    expect(calculateBreedPhenotype(genotype, profile, () => 0).colorName).toBe('Light Yellow Chestnut');
+    expect(calculateBreedPhenotype(genotype, profile, () => 0).colorName).toBe('Light Chestnut');
     expect(calculateBreedPhenotype(genotype, profile, () => 0.99).colorName).toBe('Golden Chestnut');
   });
 

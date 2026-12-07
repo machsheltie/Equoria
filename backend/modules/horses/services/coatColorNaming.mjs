@@ -479,7 +479,7 @@ export const familyShadeNames = Object.freeze({
     standard: 'Standard Chestnut',
     medium: 'Red Chestnut',
     dark: Object.freeze(['Dark Chestnut', 'Liver Chestnut']),
-    light: 'Light Yellow Chestnut',
+    light: 'Light Chestnut',
     golden: 'Golden Chestnut',
   }),
   Black: Object.freeze({ standard: 'Nonfading Black', faded: 'Fading Black' }),

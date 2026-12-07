@@ -216,7 +216,7 @@ const familyShades = [
   ['bay', 'Bay', 'honey', 'Honey Bay'],
   ['chestnut', 'Chestnut', 'standard', 'Standard Chestnut'],
   ['chestnut', 'Chestnut', 'medium', 'Red Chestnut'],
-  ['chestnut', 'Chestnut', 'light', 'Light Yellow Chestnut'],
+  ['chestnut', 'Chestnut', 'light', 'Light Chestnut'],
   ['chestnut', 'Chestnut', 'golden', 'Golden Chestnut'],
   ['black', 'Black', 'standard', 'Nonfading Black'],
   ['black', 'Black', 'faded', 'Fading Black'],

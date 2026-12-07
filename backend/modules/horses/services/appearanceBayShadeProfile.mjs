@@ -276,7 +276,7 @@ export function resolveContinuousFamilyShade(familyName, axes = {}) {
 
   if (familyName === 'Chestnut') {
     if (depth < 200) {
-      return { colorName: 'Light Yellow Chestnut', shadeKey: 'light' };
+      return { colorName: 'Light Chestnut', shadeKey: 'light' };
     }
     if (depth < 400) {
       return { colorName: 'Golden Chestnut', shadeKey: 'golden' };

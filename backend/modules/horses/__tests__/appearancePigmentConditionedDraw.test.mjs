@@ -66,7 +66,7 @@ describe('drawBoundedFoundationPigment', () => {
     }
   });
 
-  it('reaches rare stated combinations on every draw (Liver Chestnut with rabicano, Light Yellow, Mahogany)', () => {
+  it('reaches rare stated combinations on every draw (Liver Chestnut with rabicano, Light Chestnut, Mahogany)', () => {
     const rabicano = pigmentPriorMeans({ rabicanoPrevalence: 0.05 }).means;
     for (const bounds of [
       { pheomelaninDepth: [900, 1000], rabicanoLiability: [500, 1000] },
