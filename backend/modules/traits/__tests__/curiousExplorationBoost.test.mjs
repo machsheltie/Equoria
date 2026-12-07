@@ -66,7 +66,7 @@ describe('Curious — an approved activity lifts one other positive roll to 35%'
   });
 
   it('an unapproved activity leaves the roll at 25%', () => {
-    for (const activity of ['trustBuilding', 'confidenceWalk', 'groomHorse', 'environment_exploration']) {
+    for (const activity of ['trustBuilding', 'confidenceWalk', 'groomHorse', 'EnvironmentExploration']) {
       expect(revealed(traits, day({ activities: [activity] }), fixed(0.3))).toEqual([]);
     }
   });
