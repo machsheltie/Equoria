@@ -9,18 +9,18 @@
  *   2. deriveCoverageTrend() classifies a >=2-snapshot history as
  *      improving / declining / stable (the REAL trend), and reports the honest
  *      not-tracked shape for a <2-snapshot history.
- *   3. The /api/docs/analytics route reports tracked:true with a real direction
- *      once >=2 recent snapshots are persisted.
+ *   3. getDocumentationCoverageTrend() with its default window reports
+ *      tracked:true with a real direction once >=2 recent snapshots are
+ *      persisted. (This was read through GET /api/docs/analytics, one of the
+ *      five documentation report pages removed by owner ruling Q-DESK-510 A,
+ *      Equoria-xfzxz; the page returned this call's result, so the assertion
+ *      now reads the service.)
  *
  * Cleanup is id-scoped (CLAUDE.md §2): only the snapshot ids this suite creates
  * are deleted — never a bare deleteMany().
  */
 
-import { describe, test, expect, beforeAll, afterAll } from '@jest/globals';
-import request from 'supertest';
-import express from 'express';
-import jwt from 'jsonwebtoken';
-import documentationRoutes from '../routes/documentationRoutes.mjs';
+import { describe, test, expect, afterAll } from '@jest/globals';
 import {
   recordCoverageSnapshot,
   getDocumentationCoverageTrend,
@@ -30,30 +30,6 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 
 describe('Documentation Coverage Trend (Equoria-zr9kl)', () => {
   const createdSnapshotIds = [];
-  let testApp;
-  let testUser;
-  let authToken;
-
-  beforeAll(async () => {
-    testUser = await prisma.user.create({
-      data: {
-        emailVerified: true,
-        username: `TestFixture-zr9kl-${Math.random().toString(16).slice(2, 10)}`,
-        email: `testfixture-zr9kl-${Math.random().toString(16).slice(2, 10)}@test.com`,
-        password: 'testPassword123',
-        firstName: 'Trend',
-        lastName: 'Test',
-      },
-    });
-
-    authToken = jwt.sign({ id: testUser.id, username: testUser.username }, process.env.JWT_SECRET || 'test-secret', {
-      expiresIn: '1h',
-    });
-
-    testApp = express();
-    testApp.use(express.json());
-    testApp.use('/api/docs', documentationRoutes);
-  }, 120000);
 
   afterAll(async () => {
     // Scoped cleanup — only the snapshot rows this suite created.
@@ -61,9 +37,6 @@ describe('Documentation Coverage Trend (Equoria-zr9kl)', () => {
       await prisma.docCoverageSnapshot.deleteMany({
         where: { id: { in: createdSnapshotIds } },
       });
-    }
-    if (testUser?.id) {
-      await prisma.user.deleteMany({ where: { id: testUser.id } });
     }
   });
 
@@ -178,9 +151,9 @@ describe('Documentation Coverage Trend (Equoria-zr9kl)', () => {
     });
   });
 
-  describe('GET /api/docs/analytics — route reflects persisted trend', () => {
+  describe('getDocumentationCoverageTrend() default window — reflects persisted trend', () => {
     test('reports tracked:true with a real direction once >=2 snapshots exist', async () => {
-      // Ensure two newest snapshots dominate the default window read by the route.
+      // Ensure two newest snapshots dominate the default window.
       const base = Date.now();
       await seedSnapshot({
         coveragePct: 30,
@@ -193,12 +166,7 @@ describe('Documentation Coverage Trend (Equoria-zr9kl)', () => {
         capturedAt: new Date(base + 1_200_000),
       });
 
-      const response = await request(testApp)
-        .get('/api/docs/analytics')
-        .set('Authorization', `Bearer ${authToken}`)
-        .expect(200);
-
-      const { trends } = response.body.data;
+      const trends = await getDocumentationCoverageTrend();
       expect(trends.tracked).toBe(true);
       // The two dominant newest rows are improving; with the default window the
       // direction may include earlier seeded rows, but a real non-null direction

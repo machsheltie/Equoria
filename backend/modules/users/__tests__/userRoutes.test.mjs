@@ -18,7 +18,7 @@
  * 1. GET /api/v1/users/:id/progress - User progress with XP calculations
  * 2. (GET /api/v1/users/:id — retired, q151, Equoria-s6cd0)
  * 3. POST /api/v1/users - User creation with validation
- * 4. PUT /api/v1/users/:id - User updates with existence checks
+ * 4. (PUT /api/v1/users/:id — removed, Q-DESK-511 A, Equoria-xfzxz; the account edit is PUT /api/v1/auth/profile)
  * 5. (DELETE /api/v1/users/:id — closed by Equoria-gfany, tested elsewhere)
  * 6. POST /api/v1/users/:id/add-xp - closed, 410 Gone (Equoria-bvddn.1)
  * 7. Input validation: ID constraints, data validation, error responses
@@ -399,15 +399,17 @@ describe('🌐 INTEGRATION: User Routes - HTTP API Endpoints', () => {
     });
   });
 
-  describe('PUT /api/v1/users/:id', () => {
-    it('should update an existing user with an allowlisted field', async () => {
-      // Equoria-qia4j fix: send an allowlisted field (firstName), NOT a privileged
-      // field like money. The prior test sent money: 2500 which was proving the
-      // mass-assignment vulnerability — that test was incorrect by design.
-      const updates = { firstName: 'Updated' };
+  // Old contract: this block drove PUT /api/v1/users/:id, the duplicate account-edit
+  // door removed by owner ruling Q-DESK-511 A (Equoria-xfzxz); the removed door's
+  // 'User updated successfully' message and its 403 for another account's id were
+  // that door's own wiring. The account edit the game uses is PUT /auth/profile
+  // (bio, not firstName); the other-account case lives in userController.test.mjs.
+  describe('PUT /api/v1/auth/profile (account edit)', () => {
+    it('should update the signed-in user with a writable field', async () => {
+      const updates = { bio: 'Updated' };
 
       const response = await request(app)
-        .put(`/api/v1/users/${testUserForCrud.id}`)
+        .put('/api/v1/auth/profile')
         .send(updates)
         .set('Authorization', `Bearer ${authTokenForCrud}`)
         .set('Origin', 'http://localhost:3000')
@@ -416,26 +418,12 @@ describe('🌐 INTEGRATION: User Routes - HTTP API Endpoints', () => {
         .expect(200);
 
       expect(response.body.success).toBe(true);
-      expect(response.body.message).toBe('User updated successfully');
-      expect(response.body.data).toMatchObject({
+      expect(response.body.data.user).toMatchObject({
         id: testUserForCrud.id,
-        firstName: updates.firstName,
+        bio: updates.bio,
       });
-      expect(response.body.data).toHaveProperty('username');
-      expect(response.body.data).toHaveProperty('updatedAt');
-    });
-
-    it('should return 403 if user to update is not authorized', async () => {
-      const nonExistentUuid = '550e8400-e29b-41d4-a716-446655440001';
-      const response = await request(app)
-        .put(`/api/v1/users/${nonExistentUuid}`)
-        .send({ firstName: 'Hacked' })
-        .set('Authorization', `Bearer ${authToken}`)
-        .set('Origin', 'http://localhost:3000')
-        .set('Cookie', __csrf__.cookieHeader)
-        .set('X-CSRF-Token', __csrf__.csrfToken)
-        .expect(403);
-      expect(response.body.success).toBe(false);
+      expect(response.body.data.user).toHaveProperty('username');
+      expect(response.body.data.user).toHaveProperty('updatedAt');
     });
   });
 

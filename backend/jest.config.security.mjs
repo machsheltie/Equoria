@@ -137,8 +137,9 @@ export const conventionPatterns = [
 export const explicitModuleControlTests = [
   // CWE-639 parentage hijack on PUT /horses/:id (Equoria-hg62v).
   '<rootDir>/modules/horses/__tests__/horseUpdateParentageHijack.integration.test.mjs',
-  // CWE-915/CWE-269 mass assignment / self-privilege-escalation (Equoria-qia4j).
-  '<rootDir>/modules/users/__tests__/userUpdateMassAssignment.integration.test.mjs',
+  // CWE-915/CWE-269 mass assignment / self-privilege-escalation (Equoria-qia4j)
+  // moved with its door to modules/auth/__tests__/profileUpdateMassAssignment
+  // (Equoria-xfzxz), which the auth scope pattern above already includes.
   // breedId mass assignment on PUT /horses/:id (Equoria-tmyd2). Same class as
   // the entry above; the file is spelled "MassAssign", not "MassAssignment",
   // so no token reaches it. Exactly what this list exists for.

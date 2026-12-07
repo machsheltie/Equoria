@@ -34,7 +34,6 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createTestUser, createTestHorse, createTestShow, cleanupTestData } from '../../../tests/helpers/testAuth.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { enterShowDeferredTx } from '../services/competitionRouteQueries.mjs';
-import { enterShowAtomicTx } from '../shows/showEscrowTx.mjs';
 import {
   checkConformationEntryInTx,
   executeConformationShow,
@@ -275,10 +274,15 @@ describe('two different entries against money for one fee (Equoria-mwjst)', () =
   });
 });
 
-describe('both entry routes keep the same books (Equoria-mwjst)', () => {
-  it('POST /shows/:id/enter writes the entrant’s debit row with the balance it left, like POST /competition/enter', async () => {
+// Old contract: this compared the two entry routes, POST /shows/:id/enter
+// (enterShowAtomicTx) and POST /competition/enter (enterShowDeferredTx). Owner
+// ruling Q-DESK-511 A removed the duplicate door and its transaction
+// (Equoria-xfzxz); the same book-keeping assertions now hold the one entry
+// transaction to the contract both routes shared.
+describe('the entry transaction keeps the books (Equoria-mwjst)', () => {
+  it('POST /competition/enter writes the entrant’s debit row with the balance it left', async () => {
     const results = [];
-    for (const enterFn of [enterShowAtomicTx, enterShowDeferredTx]) {
+    for (const enterFn of [enterShowDeferredTx]) {
       const { user } = await makePlayer('parity');
       const { horse } = await addHorse(user, 'parity');
       const show = await makeShow();

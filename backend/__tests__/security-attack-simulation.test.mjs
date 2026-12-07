@@ -225,23 +225,24 @@ describe('Security Attack Simulation Tests', () => {
 
       it("should block modification of another user's profile (CSRF bound to attacker)", async () => {
         const response = await request(app)
-          .put(`/api/v1/users/${userB.id}`)
+          .put('/api/v1/auth/profile')
           .set('Origin', 'http://localhost:3000')
           .set('Authorization', `Bearer ${attackerToken}`)
           .set('Cookie', __csrf__.cookieHeader)
           .set('X-CSRF-Token', __csrf__.csrfToken)
           .send({
+            id: userB.id,
             username: 'hacked',
             email: 'attacker@evil.com',
           });
 
-        // 403 is the ownership decision, not a CSRF failure: CSRF is bound to
-        // userA above, so it passes, and requireSelfAccess returns 403 for the
-        // cross-user target. Assert NOT-200 so a regression that lets the write
-        // through (or a CSRF-masking 403 with the wrong message) is caught.
+        // Old contract: PUT /users/:id (removed, Q-DESK-511 A, Equoria-xfzxz) gave 403
+        // "your own user data". PUT /auth/profile has no id in its path, so the attack
+        // names the victim in the body; CSRF is bound to userA and passes, and the
+        // changed recovery address is refused (403) before any write.
         expect(response.status).toBe(403);
         expect(response.body.success).toBe(false);
-        expect(response.body.message).toMatch(/your own user data/i);
+        expect(response.body.message).toMatch(/confirm/i);
 
         // Integrity: victim's record is untouched.
         const victim = await prisma.user.findUnique({ where: { id: userB.id } });
@@ -499,18 +500,17 @@ describe('Security Attack Simulation Tests', () => {
       it('should have rate limiting configured on profile update endpoint', async () => {
         const requests = [];
 
-        // Attempt 40 rapid profile updates against the attacker's OWN profile
-        // (limit is 30 per minute). Uses the real self-access path with CSRF.
+        // 40 rapid edits of the attacker's OWN profile via PUT /auth/profile (Equoria-xfzxz).
         for (let i = 0; i < 40; i++) {
           requests.push(
             request(app)
-              .put(`/api/v1/users/${userA.id}`)
+              .put('/api/v1/auth/profile')
               .set('Origin', 'http://localhost:3000')
               .set('Authorization', `Bearer ${attackerToken}`)
               .set('Cookie', __csrf__.cookieHeader)
               .set('X-CSRF-Token', __csrf__.csrfToken)
               .send({
-                firstName: `Name${randomBytes(8).toString('hex')}_${i}`,
+                bio: `Bio${randomBytes(8).toString('hex')}_${i}`,
               }),
           );
         }

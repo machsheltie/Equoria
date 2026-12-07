@@ -32,7 +32,8 @@ import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs'
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { competitionDateOfBirth, giveEligibleRider } from '../../../__tests__/helpers/eligibleCompetitor.mjs';
 import { createBarrierClient, holdLock, waitForBlockedSessions } from '../../../__tests__/helpers/rowLockBarrier.mjs';
-import { createShow, enterShow } from '../shows/showController.mjs';
+import { createShow } from '../shows/showController.mjs';
+import { enterCompetitionShow } from '../controllers/competitionEntryController.mjs';
 import { runQuarantinedShow, testRunQuarantinedShow } from '../shows/showQuarantineResolution.mjs';
 import { showFailureJobName } from '../shows/showFailureLog.mjs';
 import { executeConformationShow } from '../services/conformationShowService.mjs';
@@ -108,7 +109,7 @@ async function buildQuarantinedRiddenShow(host, owner, horse) {
   const showId = created.body.data.show.id;
   showIds.push(showId);
   const entered = fakeRes();
-  await enterShow({ user: { id: owner.id }, params: { id: String(showId) }, body: { horseId: horse.id } }, entered);
+  await enterCompetitionShow({ user: { id: owner.id }, body: { horseId: horse.id, showId } }, entered);
   expect(entered.statusCode).toBe(201);
   await prisma.show.update({
     where: { id: showId },

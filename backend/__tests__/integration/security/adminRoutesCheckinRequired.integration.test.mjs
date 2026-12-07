@@ -189,6 +189,8 @@ describe('admin routes are found from the mounted app (Equoria-n256i)', () => {
       'GET /api/v1/admin/cron/status',
       'GET /api/v1/performance/metrics',
       'POST /api/v1/shows/execute',
+      // Owner ruling Q-DESK-511 A (Equoria-xfzxz): the one-time inbox cleanup went.
+      'POST /api/v1/admin/notifications/backfill-prune',
     ]) {
       expect(keys).not.toContain(retired);
     }
@@ -197,9 +199,11 @@ describe('admin routes are found from the mounted app (Equoria-n256i)', () => {
     expect(keys.some(k => k.includes(' /api/v1/compatibility/'))).toBe(false);
     // Old contract: more than 20 admin routes. Owner ruling q158 (Equoria-s6cd0)
     // retired or moved seven of them (cron status/health/start/stop, sse/metrics,
-    // performance/metrics, shows/execute); the floor is the 15 that remain, so the
-    // walk losing any one of them still fails here.
-    expect(routes.length).toBeGreaterThanOrEqual(15);
+    // performance/metrics, shows/execute), leaving 15. Owner ruling Q-DESK-511 A
+    // (2026-12-07, Equoria-xfzxz) removed one more, POST
+    // /admin/notifications/backfill-prune, so the floor is the 14 that remain and
+    // the walk losing any one of them still fails here.
+    expect(routes.length).toBeGreaterThanOrEqual(14);
   });
 
   it('every admin route carries the check-in guard', () => {

@@ -65,7 +65,6 @@ import leaderboardRoutes from '../modules/leaderboards/routes/leaderboardRoutes.
 // Equoria-q4uem.4 (WS4 S1): the former labs module was dissolved into traits,
 // horses and admin. Equoria-tt62f.2 retired unused apiOptimizationRoutes and
 // memoryManagementRoutes (Steward server-health keeps the underlying services).
-import documentationRoutes from '../modules/docs/routes/documentationRoutes.mjs';
 import adminRoutes from '../modules/admin/routes/adminRoutes.mjs';
 import riderRoutes from '../modules/riders/routes/riderRoutes.mjs';
 import trainerRoutes from '../modules/trainers/routes/trainerRoutes.mjs';
@@ -182,9 +181,10 @@ export function buildRouters() {
   // PUBLIC ROUTES (No authentication)
   // Public auth endpoints (login, register, password reset, CSRF token) — no JWT required
   publicRouter.use('/api/v1/auth', authRoutes);
-  // Documentation endpoints
-  publicRouter.use('/docs', documentationRoutes);
-  publicRouter.use('/api/docs', documentationRoutes);
+  // Owner ruling Q-DESK-510 (2026-12-07, Equoria-xfzxz): the five API-documentation
+  // report pages (/docs and /api/docs health, metrics, validation, coverage,
+  // analytics) are removed. The served /api-docs/swagger.json and
+  // apiDocumentationService stay (2026-12-03 ruling).
   // Owner ruling q340 (2026-11-03, Equoria-a7f1p): the hidden old player-guide
   // server (/user-docs, /api/user-docs) is removed; the in-game Guide is /guide.
 

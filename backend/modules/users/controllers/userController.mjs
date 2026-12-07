@@ -31,15 +31,11 @@
  * - Consistent response format across all endpoints
  */
 
-import { getUserProgress, levelProgress, updateUser } from '../services/userModelService.mjs';
-import { getCachedQuery, invalidateCache } from '../../../utils/cacheHelper.mjs';
+import { getUserProgress, levelProgress } from '../services/userModelService.mjs';
+import { getCachedQuery } from '../../../utils/cacheHelper.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-import { updateUserSettingsPaths } from '../../../utils/userSettingsPaths.mjs';
-import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
-import { assertNoDirectEmailWrite } from '../../../utils/emailIdentityPolicy.mjs';
 import AppError from '../../../errors/AppError.mjs';
-import { validateSettingsPayload } from '../services/settingsValidation.mjs';
 // Equoria-oey96.2: shared competition-stats aggregation + bred-foal count.
 // Extracted from getUserCompetitionStats so /progress and /competition-stats
 // compute identical numbers from one code path (no copy-paste drift).
@@ -265,16 +261,6 @@ export const getCommunityActivity = async (req, res, next) => {
   }
 };
 
-/**
- * Equoria-pt9dh (ACC-11): the player's own account as the API may show it.
- * The password hash and its change stamp never leave the server, not even to
- * the account's owner.
- */
-function toOwnAccountView(user) {
-  const { password: _password, passwordChangedAt: _passwordChangedAt, ...visible } = user;
-  return visible;
-}
-
 // getUser went with GET /api/v1/users/:id (owner ruling 2026-10-28 q151, Equoria-s6cd0):
 // GET /api/v1/auth/profile and /auth/me already return the player's own account.
 
@@ -289,189 +275,9 @@ function toOwnAccountView(user) {
 // createUserController (grep-verified), so its sole import (`createUser`)
 // was also dropped from this controller.
 
-/**
- * Fields a user is permitted to update on their own profile via
- * PUT /api/v1/users/:id.
- *
- * SECURITY (Equoria-qia4j, CWE-915 / CWE-269): This allowlist is the ONLY
- * fields that may pass through to Prisma. Everything else in req.body is
- * silently dropped at this boundary. Do NOT add privileged fields here
- * (role, money, level, xp, password, emailVerified*, etc.) — those
- * each have dedicated, properly-gated endpoints.
- */
-const userUpdateAllowlist = ['username', 'email', 'firstName', 'lastName', 'settings'];
-
-/**
- * Fields that are sensitive/privileged enough that their presence in a
- * self-update request body should be logged as a security warning.
- * (Still stripped — this list triggers the warning only.)
- */
-const sensitiveBlockedFields = new Set([
-  'role',
-  'money',
-  'level',
-  'xp',
-  'password',
-  'emailVerified',
-  'emailVerifiedAt',
-  'passwordChangedAt',
-]);
-
-/**
- * Marker error for "the user row is gone", thrown INSIDE the Step 4
- * transaction so the settings-path write rolls back with it. Carries no HTTP
- * status of its own — the controller maps it to the endpoint's existing 404
- * envelope.
- */
-function userMissingError() {
-  const error = new Error('User not found');
-  error.userMissing = true;
-  return error;
-}
-
-/**
- * Update user
- * @route PUT /api/v1/users/:id
- *
- * SECURITY (Equoria-qia4j): Applies a strict server-side allowlist before
- * passing data to the model. Only userUpdateAllowlist fields may be set
- * via this endpoint. Any sensitive/privileged field in the request body
- * triggers a security warning log but the request is still processed
- * (strip-and-proceed for forward-compatibility).
- *
- * SECURITY (Equoria-6p398.5, Finding 5): `email` is accepted in the body only
- * so a no-op resubmission of the stored address still works. A CHANGED address
- * is refused with 403 by the shared recovery-identity policy — the earlier
- * "reset the verification flags and let the address move" rule was not a
- * sufficient defense. Moving the recovery identity requires
- * POST /auth/email-change/request plus confirmation of the new address.
- */
-export const updateUserController = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const rawBody = req.body || {};
-
-    // ── Step 1: Detect any attempt to set protected/privileged fields ───────
-    const presentSensitiveFields = Object.keys(rawBody).filter(k => sensitiveBlockedFields.has(k));
-    if (presentSensitiveFields.length > 0) {
-      logger.warn(
-        `[userController.updateUser] SECURITY: user ${id} attempted to set protected field(s) via self-update: [${presentSensitiveFields.join(', ')}] — stripped before DB write`,
-      );
-    }
-
-    // ── Step 2: Build the allowlisted update object ──────────────────────────
-    const updates = {};
-    // Populated in Step 2b, written in Step 4 inside the transaction.
-    let settingsPaths;
-    for (const key of userUpdateAllowlist) {
-      if (Object.prototype.hasOwnProperty.call(rawBody, key)) {
-        updates[key] = rawBody[key];
-      }
-    }
-
-    // ── Step 2b: Shape-validate `settings` contents (Equoria-bddjw) ──────────
-    // The top-level `settings` key is allow-listed, but its CONTENTS were
-    // previously written verbatim — letting a client inject arbitrary nested
-    // keys / oversized blobs and clobber server-owned state (economy,
-    // onboarding, milestones, inventory). Constrain the client-writable
-    // surface to the SAME known-key allowlist the sibling /auth/profile +
-    // /auth/profile/preferences paths enforce (shared ALLOWED_PREFERENCE_KEYS),
-    // then MERGE into the stored settings so server-owned keys are preserved.
-    if (updates.settings !== undefined) {
-      // Shallow-merge each validated top-level key into its existing value so
-      // nested client preferences are additive.
-      //
-      // Finding 1 (Equoria-6p398.1): applied by PATH via updateUserSettingsPaths
-      // and REMOVED from `updates`, so only the client-writable keys are
-      // rewritten (a whole-document write erased a concurrent bank claim's
-      // `lastWeeklyClaimDate`). Equoria-6p398.15: the merge itself runs inside
-      // the UPDATE statement (`merge`), not from a pre-request read, so two
-      // concurrent changes to different fields of one key both survive. A
-      // missing user is the transaction's affected-row 404 below.
-      settingsPaths = validateSettingsPayload(updates.settings);
-      // The write itself happens in Step 4, in the SAME transaction as the
-      // identity columns — see the note there.
-      delete updates.settings;
-    }
-
-    // ── Step 3: the recovery identity is not writable here ───────────────────
-    // Finding 5 (Equoria-6p398.5): this route previously accepted a changed
-    // email and merely reset emailVerified/emailVerifiedAt. That does NOT close
-    // session-to-recovery takeover — the recovery address has already moved, so
-    // a stolen session can drive POST /auth/forgot-password to lasting access.
-    // The SAME shared policy the /auth/profile route uses applies here, so this
-    // sibling cannot be an alternate path around fresh authentication and
-    // pending-address confirmation. A same-address PUT stays a no-op that does
-    // not disturb verification state; a different address is refused (403) and
-    // routed to POST /auth/email-change/request.
-    if (Object.prototype.hasOwnProperty.call(updates, 'email')) {
-      const currentUser = await prisma.user.findUnique({
-        where: { id },
-        select: { email: true },
-      });
-      if (!currentUser) {
-        return res.status(404).json({
-          success: false,
-          message: 'User not found',
-        });
-      }
-      assertNoDirectEmailWrite({ requestedEmail: updates.email, currentEmail: currentUser.email });
-      delete updates.email;
-    }
-
-    logger.info(`[userController.updateUser] Updating user ${id}`);
-
-    // ── Step 4: settings paths + identity columns, in ONE transaction ────────
-    // Finding 1 review (Equoria-6p398.1): these were briefly two independent
-    // statements. A PUT that then failed at the identity write (duplicate
-    // email/username -> P2002, or a vanished row -> 404) had ALREADY committed
-    // the settings change: the request reported failure while player state had
-    // moved. `updateUser` runs on this transaction's client, so its P2002
-    // rethrow now rolls the settings write back with it.
-    let user;
-    try {
-      user = await withRetryableTxMapping(
-        prisma.$transaction(async tx => {
-          if (settingsPaths && Object.keys(settingsPaths).length > 0) {
-            const affected = await updateUserSettingsPaths(tx, id, { merge: settingsPaths });
-            if (affected !== 1) {
-              throw userMissingError();
-            }
-          }
-
-          const updated = await updateUser(id, updates, tx);
-          if (!updated) {
-            // P2025 -> null from the model. Throw so the settings write above
-            // rolls back rather than surviving a 404 response.
-            throw userMissingError();
-          }
-          return updated;
-        }),
-        { message: 'User service is busy right now, please retry in a moment.' },
-      );
-    } catch (error) {
-      if (error?.userMissing === true) {
-        return res.status(404).json({
-          success: false,
-          message: 'User not found',
-        });
-      }
-      throw error;
-    }
-
-    // Invalidate user caches
-    await invalidateCache(`user:progress:${id}`);
-
-    res.status(200).json({
-      success: true,
-      message: 'User updated successfully',
-      data: toOwnAccountView(user),
-    });
-  } catch (error) {
-    logger.error(`[userController.updateUser] Error: ${error.message}`);
-    next(error);
-  }
-};
+// updateUserController went with PUT /api/v1/users/:id (owner ruling Q-DESK-511 A,
+// 2026-12-07, Equoria-xfzxz): account edits go through PUT /api/v1/auth/profile
+// and PATCH /api/v1/auth/profile/preferences.
 
 /**
  * GET /api/users/:userId/competition-stats

@@ -278,57 +278,10 @@ router.post('/', mutationRateLimiter, authenticateToken, (req, res) => {
   });
 });
 
-/**
- * POST /horses/batch-update
- * Stubbed endpoint to reject polluted batch update payloads
- */
-router.post(
-  '/batch-update',
-  mutationRateLimiter,
-  authenticateToken,
-  rejectPollutedRequest,
-  async (req, res) => {
-    try {
-      const { horseIds, updates, data } = req.body || {};
-
-      if (data && Array.isArray(data)) {
-        const getDepth = (arr, depth = 1) =>
-          Array.isArray(arr)
-            ? Math.max(...arr.map(item => getDepth(item, depth + 1)), depth)
-            : depth;
-        const depth = getDepth(data);
-        if (depth > 5) {
-          return res
-            .status(400)
-            .json({ success: false, message: 'Invalid payload: nested too deep' });
-        }
-      }
-
-      if (!Array.isArray(horseIds)) {
-        return res.status(400).json({ success: false, message: 'Invalid horseIds' });
-      }
-
-      if (horseIds.length > 1000) {
-        return res.status(400).json({ success: false, message: 'Too many horseIds' });
-      }
-
-      const invalidIds = horseIds.some(id => !Number.isInteger(id) || id <= 0);
-      if (invalidIds) {
-        return res.status(400).json({ success: false, message: 'Invalid horseIds' });
-      }
-
-      if (!updates || typeof updates !== 'object') {
-        return res.status(400).json({ success: false, message: 'Invalid updates payload' });
-      }
-
-      // Security-first stub: reject by default to prevent mass assignment
-      return res.status(400).json({ success: false, message: 'Batch updates are not allowed' });
-    } catch (error) {
-      logger.error(`[horseRoutes] Error in batch-update: ${error.message}`);
-      return res.status(500).json({ success: false, message: 'Internal server error' });
-    }
-  },
-);
+// POST /horses/batch-update (an always-refusing placeholder for bulk horse
+// edits, kept only as a target for security payload tests) was removed: owner
+// ruling Q-DESK-511 A (2026-12-07, Equoria-xfzxz). It answers the app's 404;
+// those tests drive the live horse write, PATCH /horses/:id/name.
 
 /**
  * PUT /horses/:id — GONE (410, Equoria-h4zni). Its field allow-list shrank to

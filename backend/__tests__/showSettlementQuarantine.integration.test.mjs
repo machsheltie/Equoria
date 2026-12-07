@@ -20,7 +20,8 @@ import prisma from '../../packages/database/prismaClient.mjs';
 import { fixtureColor } from '../tests/helpers/fixtureColor.mjs';
 import { competitionDateOfBirth, giveEligibleRider } from './helpers/eligibleCompetitor.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
-import { createShow, enterShow } from '../modules/competition/shows/showController.mjs';
+import { createShow } from '../modules/competition/shows/showController.mjs';
+import { enterCompetitionShow } from '../modules/competition/controllers/competitionEntryController.mjs';
 import { executeClosedShows } from '../modules/competition/index.mjs';
 import {
   checkIn,
@@ -130,10 +131,7 @@ async function buildHalfSettledShow() {
   showIds.push(showId);
   for (const horse of horses) {
     const enterRes = fakeRes();
-    await enterShow(
-      { user: { id: entrant.id }, params: { id: String(showId) }, body: { horseId: horse.id } },
-      enterRes,
-    );
+    await enterCompetitionShow({ user: { id: entrant.id }, body: { horseId: horse.id, showId } }, enterRes);
     expect(enterRes.statusCode).toBe(201);
   }
   await prisma.show.update({

@@ -2,7 +2,7 @@
  * Entry-window claim-race guard sentinel (Equoria-8pb6w, cluster 2).
  *
  * DEFECT: both entry transactions — showController.enterShowAtomicTx (the
- * canonical POST /api/v1/shows/:id/enter path) and
+ * POST /api/v1/shows/:id/enter path) and
  * competitionRouteQueries.enterShowDeferredTx (the live-frontend
  * POST /api/v1/competition/enter path) — checked `show.status === 'open'`
  * ONLY in a pre-tx guard, then wrote `show.update({ feeEscrow: { increment } })`
@@ -30,6 +30,11 @@
  * (the fee is debited / escrow credited / feeEscrow incremented / a ShowEntry
  * is created and the call resolves instead of throwing). Against the fix it
  * passes. Real DB, no mocks, scoped fail-loud cleanup.
+ *
+ * Owner ruling Q-DESK-511 A removed POST /api/v1/shows/:id/enter and its
+ * transaction, enterShowAtomicTx (Equoria-xfzxz). Its three cases here were the
+ * same sentinels as the enterShowDeferredTx ones below, run against the removed
+ * function, so they went with it; the live transaction keeps all three.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -38,7 +43,6 @@ import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
-import { enterShowAtomicTx } from '../shows/showEscrowTx.mjs';
 import { enterShowDeferredTx } from '../services/competitionRouteQueries.mjs';
 // Equoria-576c0 B9: both entry txs run the shared entry rules first (age 3-20,
 // an eligible rider; the XP bracket is gone, R9). The horses are eligible, so
@@ -227,14 +231,6 @@ beforeAll(async () => {
 afterAll(() => cleanup.run(), 60000);
 
 describe('entry claim-race guard (Equoria-8pb6w)', () => {
-  it('SENTINEL: enterShowAtomicTx (paid) racing the claim → 409/entryClosed, no charge, no entry', async () => {
-    await assertRejectsClosed(enterShowAtomicTx, 100);
-  });
-
-  it('SENTINEL: enterShowAtomicTx (FREE show — the trap) racing the claim → entryClosed, no entry', async () => {
-    await assertRejectsClosed(enterShowAtomicTx, 0);
-  });
-
   it('SENTINEL: enterShowDeferredTx (paid) racing the claim → 409/entryClosed, no charge, no entry', async () => {
     await assertRejectsClosed(enterShowDeferredTx, 100);
   });
@@ -245,10 +241,6 @@ describe('entry claim-race guard (Equoria-8pb6w)', () => {
 
   // Boundary: prove the increment:0 free-show guard does NOT over-reject a
   // legitimately-open free show (the positive side of the trap).
-  it('enterShowAtomicTx (FREE show, still open) succeeds — increment:0 guard does not over-reject', async () => {
-    await assertAcceptsOpenFree(enterShowAtomicTx);
-  });
-
   it('enterShowDeferredTx (FREE show, still open) succeeds — increment:0 guard does not over-reject', async () => {
     await assertAcceptsOpenFree(enterShowDeferredTx);
   });

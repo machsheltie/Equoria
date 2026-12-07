@@ -70,6 +70,14 @@ const stableNameMinLength = 3;
 const stableNameMaxLength = 40;
 
 /**
+ * Hard cap on the serialized size of the display and notification settings one
+ * PUT /auth/profile may write (Equoria-bddjw unbounded-blob guard). The real
+ * surface is a handful of toggles, well under 1 KB. The cap moved here from the
+ * removed duplicate door PUT /users/:id (Equoria-xfzxz) with its test.
+ */
+const maxProfileSettingsBytes = 4096;
+
+/**
  * The stable's own name (Equoria-kgush, owner ruling 2026-10-28 q250): stored in
  * User.settings JSONB beside bio, never in User.username. Null until the player
  * names her stable.
@@ -281,6 +289,15 @@ export const updateProfile = async (req, res, next) => {
     }
     if (display !== undefined && display !== null && !isPlainPrefs(display)) {
       throw new ValidationError('display must be an object of primitive values');
+    }
+    if (
+      hasPreferenceUpdate &&
+      Buffer.byteLength(JSON.stringify({ notifications, display }), 'utf8') >
+        maxProfileSettingsBytes
+    ) {
+      throw new ValidationError(
+        `Display and notification settings are too large (max ${maxProfileSettingsBytes} bytes)`,
+      );
     }
 
     // Merge preferences + bio into existing settings JSON without clobbering

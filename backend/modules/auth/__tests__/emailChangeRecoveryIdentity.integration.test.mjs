@@ -209,6 +209,41 @@ describe('Finding 5 — PUT /api/v1/auth/profile cannot move the recovery addres
     expect(after.emailVerified).toBe(true);
     expect(after.emailVerifiedAt.getTime()).toBe(before.emailVerifiedAt.getTime());
   });
+
+  // Moved from modules/users/__tests__/userUpdateEmailChangePolicy (Equoria-xfzxz):
+  // that suite drove the duplicate account-edit door PUT /users/:id, removed by
+  // owner ruling Q-DESK-511 A. Its firstName field became bio and display, the
+  // fields this door writes; every other assertion is unchanged.
+  it('refuses before any write — a bundled bio and display change does not land, and nothing is staged', async () => {
+    const readProfile = () => prisma.user.findUnique({ where: { id: user.id }, select: { settings: true } });
+    const before = await readProfile();
+    const tokensBefore = await prisma.emailVerificationToken.count({ where: { userId: user.id } });
+
+    const res = await authedSend('put', '/api/v1/auth/profile', {
+      bio: 'Smuggled',
+      display: { theme: 'smuggled' },
+      email: `${PREFIX}-bundle-${uid()}@test.com`,
+    });
+
+    expect(res.status).toBe(403);
+    const after = await readProfile();
+    expect(after.settings?.bio).toBe(before.settings?.bio);
+    expect(after.settings?.display?.theme).toBe(before.settings?.display?.theme);
+    expect(after.settings?.display?.theme).not.toBe('smuggled');
+    expect(await prisma.emailVerificationToken.count({ where: { userId: user.id } })).toBe(tokensBefore);
+  });
+
+  it('leaves ordinary non-identity updates fully usable without any fresh-auth proof (display settings)', async () => {
+    const res = await authedSend('put', '/api/v1/auth/profile', {
+      bio: 'Ordinary',
+      display: { theme: 'dark' },
+    });
+
+    expect(res.status).toBe(200);
+    const fresh = await prisma.user.findUnique({ where: { id: user.id }, select: { settings: true } });
+    expect(fresh.settings.bio).toBe('Ordinary');
+    expect(fresh.settings.display.theme).toBe('dark');
+  });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -394,12 +394,14 @@ describe('R3+R7: unlimited entries; entry fee credited to creator', () => {
 
     const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${entrantToken}`] });
     const res = await request(app)
-      .post(`/api/v1/shows/${showId}/enter`)
+      // POST /competition/enter: the duplicate POST /shows/:id/enter door was
+      // removed by owner ruling Q-DESK-511 A (Equoria-xfzxz).
+      .post('/api/v1/competition/enter')
       .set('Origin', ORIGIN)
       .set('Authorization', `Bearer ${entrantToken}`)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ horseId: entrantHorseId });
+      .send({ horseId: entrantHorseId, showId });
 
     expect(res.status).toBe(201);
 
@@ -450,12 +452,12 @@ describe('R3+R7: unlimited entries; entry fee credited to creator', () => {
       await giveEligibleRider(prisma, { horseId: h.id, userId: entrant.id }, riderIds);
       const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${entrantToken}`] });
       const res = await request(app)
-        .post(`/api/v1/shows/${showId}/enter`)
+        .post('/api/v1/competition/enter')
         .set('Origin', ORIGIN)
         .set('Authorization', `Bearer ${entrantToken}`)
         .set('Cookie', csrf.cookieHeader)
         .set('X-CSRF-Token', csrf.csrfToken)
-        .send({ horseId: h.id });
+        .send({ horseId: h.id, showId });
       expect(res.status).toBe(201);
     }
     const count = await prisma.showEntry.count({ where: { showId } });

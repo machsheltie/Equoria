@@ -391,7 +391,7 @@ describe('🏆 INTEGRATION: Complete Competition Workflow', () => {
     expect(entryResponse.body.data.eligibilityDetails).toBeUndefined();
 
     // VERIFY: Entry fee deducted from user account. testShow has no
-    // createdByUserId, so the fee is sunk (matches canonical enterShow) —
+    // createdByUserId, so the fee is sunk (the one entry transaction) —
     // net effect is still initialMoney - entryFee for the entrant.
     const userAfterEntry = await prisma.user.findUnique({ where: { id: testUser.id } });
     expect(userAfterEntry.money).toBe(initialMoney - testShow.entryFee);

@@ -3,7 +3,7 @@
  * settlement suites (Equoria-wmwbr, fzmiy, cmw85.1, xal4m).
  *
  * createShow debits the creator the prize into SystemAccount[showEscrow] and
- * enterShow debits each entrant the fee into it, so a show built here holds
+ * enterCompetitionShow (POST /competition/enter) debits each entrant the fee into it, so a show built here holds
  * exactly the money a player-made show holds. Every row is recorded in an id
  * collector and removed by `cleanup()`, which fails loud.
  *
@@ -17,7 +17,8 @@
 import { randomBytes } from 'node:crypto';
 import { expect } from '@jest/globals';
 import prisma from '../../../../../packages/database/prismaClient.mjs';
-import { createShow, enterShow } from '../../shows/showController.mjs';
+import { createShow } from '../../shows/showController.mjs';
+import { enterCompetitionShow } from '../../controllers/competitionEntryController.mjs';
 import { createTestHorse } from '../../../../__tests__/helpers/createTestHorse.mjs';
 import { createCleanupTracker } from '../../../../__tests__/helpers/failLoudCleanup.mjs';
 import {
@@ -131,14 +132,13 @@ export function createFundedShowFixtures(prefix) {
     return { creator, showId };
   }
 
-  /** Enter one horse through POST /shows/:id/enter; returns the response. */
+  /** Enter one horse through POST /competition/enter (the live handler); returns the response. */
   async function enter(showId, entrant) {
     const res = fakeRes();
-    await enterShow(
+    await enterCompetitionShow(
       {
         user: { id: entrant.owner.id },
-        params: { id: String(showId) },
-        body: { horseId: entrant.horse.id },
+        body: { horseId: entrant.horse.id, showId },
       },
       res,
     );

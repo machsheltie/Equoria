@@ -79,11 +79,12 @@ exactly as above. Add a token to this table and to `MODULE_CONTROL_TOKENS` in th
 in the same commit.
 
 **3 — Explicit list.** `EXPLICIT_MODULE_CONTROL_TESTS` in the config, for control suites
-the convention cannot name (parentage hijack, the two mass-assignment suites,
+the convention cannot name (parentage hijack, the horse mass-assignment suite,
 deliberately closed endpoints, an environment-gated bypass route). Add to it rather than
 renaming a suite whose name already means something — `horseUpdateBreedMassAssign` is
-spelled `MassAssign`, its sibling `userUpdateMassAssignment` is not, and neither spelling
-is a token.
+spelled `MassAssign`, which is not a token. (The account mass-assignment suite,
+`profileUpdateMassAssignment`, lives in `modules/auth/__tests__/`, which layer 1 already
+covers.)
 
 To check the selection, ask Jest itself (`--listTests` with this config) what it selects.
 

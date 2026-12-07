@@ -9,7 +9,6 @@ import {
   getUserProgressAPI,
   getUserActivity,
   getCommunityActivity,
-  updateUserController,
   searchUsers,
   getUserCompetitionStats,
   getGameNotifications,
@@ -194,14 +193,9 @@ router.get(
 // deleted rather than admin-gated. An anonymous or authenticated
 // POST /api/v1/users now finds no matching route and returns 404.
 
-router.put(
-  '/:id',
-  mutationRateLimiter,
-  authenticateToken,
-  validateUserId,
-  requireSelfAccess(),
-  updateUserController,
-);
+// PUT /:id (a second account-edit door, duplicating PUT /api/v1/auth/profile
+// and PATCH /api/v1/auth/profile/preferences, which the game uses) was removed:
+// owner ruling Q-DESK-511 A (2026-12-07, Equoria-xfzxz). It answers the app's 404.
 // DELETE /api/v1/users/:id — CLOSED (owner ruling, Equoria-gfany: players
 // cannot delete their accounts). It sits BEHIND `authenticateToken` and BEFORE
 // `validateUserId` / `requireSelfAccess`, so the caller's own id, another

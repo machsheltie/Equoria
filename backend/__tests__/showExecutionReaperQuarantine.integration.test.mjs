@@ -13,7 +13,7 @@
  * a staff decision. Only the owner sees it, at GET /api/v1/staff/shows/
  * quarantined (Equoria-ehlbj); admins, moderators and players do not.
  *
- * Real controllers build and fund the show (createShow / enterShow), the real
+ * Real controllers build and fund the show (createShow / enterCompetitionShow), the real
  * reaper and executor run, the staff route goes through the real app with a
  * real email-code check-in. No mocks. Crash artifacts are planted the same way
  * as showExecutionReaper.integration.test.mjs.
@@ -26,7 +26,8 @@ import prisma from '../../packages/database/prismaClient.mjs';
 import { fixtureColor } from '../tests/helpers/fixtureColor.mjs';
 import { competitionDateOfBirth, giveEligibleRider } from './helpers/eligibleCompetitor.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
-import { createShow, enterShow } from '../modules/competition/shows/showController.mjs';
+import { createShow } from '../modules/competition/shows/showController.mjs';
+import { enterCompetitionShow } from '../modules/competition/controllers/competitionEntryController.mjs';
 import { executeClosedShows } from '../modules/competition/index.mjs';
 import { maxExecutionAttempts, reapStaleExecutingShows } from '../services/jobs/impl/showExecutionReaper.mjs';
 import {
@@ -106,10 +107,7 @@ async function buildFundedShow() {
   const showId = createRes.body.data.show.id;
   showIds.push(showId);
   const enterRes = fakeRes();
-  await enterShow(
-    { user: { id: entrant.id }, params: { id: String(showId) }, body: { horseId: entrantHorse.id } },
-    enterRes,
-  );
+  await enterCompetitionShow({ user: { id: entrant.id }, body: { horseId: entrantHorse.id, showId } }, enterRes);
   expect(enterRes.statusCode).toBe(201);
   return showId;
 }

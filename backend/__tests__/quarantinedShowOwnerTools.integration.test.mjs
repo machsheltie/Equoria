@@ -15,7 +15,7 @@
  * has passed on the commit the server runs now, and aborts on a coin-count
  * mismatch. The preview/confirm tests changed with that ruling.
  *
- * Real controllers fund the show (createShow / enterShow), the real staff routes
+ * Real controllers fund the show (createShow / enterCompetitionShow), the real staff routes
  * run behind a real email-code check-in, the real settlement code pays. No mocks.
  */
 
@@ -26,7 +26,8 @@ import prisma from '../../packages/database/prismaClient.mjs';
 import { fixtureColor } from '../tests/helpers/fixtureColor.mjs';
 import { competitionDateOfBirth, giveEligibleRider } from './helpers/eligibleCompetitor.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
-import { createShow, enterShow } from '../modules/competition/shows/showController.mjs';
+import { createShow } from '../modules/competition/shows/showController.mjs';
+import { enterCompetitionShow } from '../modules/competition/controllers/competitionEntryController.mjs';
 import {
   executeClosedShows,
   recordShowFailure,
@@ -111,10 +112,7 @@ async function buildQuarantinedShow({ stagedUserId } = {}) {
   const showId = createRes.body.data.show.id;
   showIds.push(showId);
   const enterRes = fakeRes();
-  await enterShow(
-    { user: { id: entrant.id }, params: { id: String(showId) }, body: { horseId: entrantHorse.id } },
-    enterRes,
-  );
+  await enterCompetitionShow({ user: { id: entrant.id }, body: { horseId: entrantHorse.id, showId } }, enterRes);
   expect(enterRes.statusCode).toBe(201);
   await prisma.show.update({
     where: { id: showId },

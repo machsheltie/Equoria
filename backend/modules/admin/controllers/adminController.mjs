@@ -18,7 +18,6 @@ import nightlyTraitRevealJob from '../../../services/jobs/nightlyTraitRevealJob.
 import { runFoalingJob } from '../../horses/index.mjs';
 import { finishHorseAge, planHorseAge, writeHorseAgeTx } from '../../../utils/horseAgingSystem.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
-import { pruneNotificationsForAllUsers } from '../../../utils/notificationService.mjs';
 import {
   getTraitRevelationAnalytics,
   traitRosterIds,
@@ -302,71 +301,6 @@ export async function triggerFoaling(req, res) {
     res.status(500).json({
       success: false,
       message: 'Failed to run foaling job',
-      error: error.message,
-    });
-  }
-}
-
-/**
- * POST /api/v1/admin/notifications/backfill-prune
- *
- * One-time backfill for ADR-007 (notification-retention-policy). The
- * prune-on-write policy (Equoria-1fqs) only trims a user's notifications when
- * that user's NEXT notification is created. Accounts that have not inserted a
- * new notification since the cap shipped keep their pre-cap backlog forever.
- *
- * This admin-only endpoint walks the users in id order and runs the existing,
- * already-scoped per-user prune for each (pruneNotificationsForAllUsers). It
- * introduces NO new delete logic and no unscoped deleteMany; each user's prune
- * is its own short transaction.
- *
- * Equoria-ctyia: one request stops taking new users once its time budget
- * (backfillTimeBudgetMs, inside the 30s request timeout) has passed and
- * returns `nextCursor`; send it back as `cursor` to carry on. `done` is true
- * and `nextCursor` null once every user has been processed.
- *
- * Body: { batchSize?: number, cursor?: string } — users per page (default
- * 500, 1–5000); the `nextCursor` of a previous call.
- *
- * Returns: { usersProcessed, usersPruned, rowsPruned, nextCursor, done }.
- */
-export async function backfillPruneNotifications(req, res) {
-  try {
-    const batchSize = Number(req.body?.batchSize ?? 500);
-    if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 5000) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'batchSize must be an integer between 1 and 5000' });
-    }
-    const cursor = req.body?.cursor ?? null;
-    if (cursor !== null && (typeof cursor !== 'string' || cursor === '' || cursor.length > 64)) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'cursor must be the nextCursor of a previous call' });
-    }
-
-    logger.info(
-      `[adminController] POST /api/v1/admin/notifications/backfill-prune — batchSize=${batchSize}`,
-    );
-
-    const result = await pruneNotificationsForAllUsers({ batchSize, cursor });
-    const done = result.nextCursor === null;
-    const summary = `Processed ${result.usersProcessed} user(s), pruned ${result.rowsPruned} row(s) across ${result.usersPruned} user(s).`;
-
-    res.json({
-      success: true,
-      message: done
-        ? `Notification backfill prune complete. ${summary}`
-        : `Notification backfill prune paused. ${summary} Send nextCursor as cursor to continue.`,
-      data: { ...result, done },
-    });
-  } catch (error) {
-    logger.error(
-      `[adminController] POST /api/v1/admin/notifications/backfill-prune error: ${error.message}`,
-    );
-    res.status(500).json({
-      success: false,
-      message: 'Failed to run notification backfill prune',
       error: error.message,
     });
   }

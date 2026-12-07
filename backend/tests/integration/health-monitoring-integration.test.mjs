@@ -40,7 +40,6 @@ import { register, login } from '../../modules/auth/controllers/authController.m
 import { authenticateToken } from '../../middleware/auth.mjs';
 import { handleValidationErrors } from '../../middleware/validationErrorHandler.mjs';
 import { handlePing, handleHealthCheck } from '../../modules/health/controllers/pingController.mjs';
-import documentationRoutes from '../../modules/docs/routes/documentationRoutes.mjs';
 import prisma from '../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../helpers/authHelper.mjs';
 import { randomBytes } from 'node:crypto';
@@ -94,8 +93,8 @@ const createTestApp = () => {
     }
   });
 
-  // System health routes (Equoria-tt62f.2 retired memoryManagementRoutes)
-  app.use('/api/docs', documentationRoutes);
+  // System health routes (Equoria-tt62f.2 retired memoryManagementRoutes; the
+  // /api/docs report pages were removed by owner ruling Q-DESK-510 A, Equoria-xfzxz)
 
   // Test endpoint for health monitoring validation
   app.get('/api/test/health-status', authenticateToken, (req, res) => {
@@ -258,24 +257,14 @@ describe('🏥 Health Monitoring Integration Tests', () => {
 
   // Memory Management Health endpoints were retired in Equoria-tt62f.2.
 
-  describe('📚 Documentation System Health', () => {
-    test('should provide API documentation health status', async () => {
-      const response = await request(app)
-        .get('/api/docs/health')
-        .set('Origin', 'http://localhost:3000')
-        .set('Authorization', `Bearer ${authToken}`);
-
-      expect(response.status).toBe(200);
-      expect(response.body.success).toBe(true);
-      expect(response.body.data).toBeDefined();
-      expect(response.body.data.status).toBeDefined();
-      expect(response.body.data.metrics).toBeDefined();
-      expect(response.body.data.validation).toBeDefined();
-    });
-
-    // The user-documentation health check went with the old player-guide
-    // server (owner ruling q340, 2026-11-03, Equoria-a7f1p).
-  });
+  // The API documentation health page (GET /api/docs/health) went with the other
+  // documentation report pages (owner ruling Q-DESK-510 A, 2026-12-07,
+  // Equoria-xfzxz); getDocumentationHealth() keeps its service tests in
+  // modules/docs/__tests__/apiDocumentationService.test.mjs. The user-documentation
+  // health check went with the old player-guide server (owner ruling q340,
+  // 2026-11-03, Equoria-a7f1p). Where the cases below used /api/docs/health as
+  // the authenticated health endpoint, they now use this app's own authenticated
+  // one, /api/test/health-status.
 
   // The epigenetic flag health stub went with the /flags routes (Equoria-a7f1p).
 
@@ -285,7 +274,6 @@ describe('🏥 Health Monitoring Integration Tests', () => {
         { path: '/ping', requiresAuth: false },
         { path: '/health', requiresAuth: false },
         { path: '/ready', requiresAuth: false },
-        { path: '/api/docs/health', requiresAuth: true },
       ];
 
       for (const endpoint of healthEndpoints) {
@@ -312,7 +300,7 @@ describe('🏥 Health Monitoring Integration Tests', () => {
       const responses = await Promise.all([
         request(app).get('/health').set('Origin', 'http://localhost:3000'),
         request(app)
-          .get('/api/docs/health')
+          .get('/api/test/health-status')
           .set('Origin', 'http://localhost:3000')
           .set('Authorization', `Bearer ${authToken}`),
       ]);
@@ -360,7 +348,7 @@ describe('🏥 Health Monitoring Integration Tests', () => {
 
   describe('🛡️ Health Monitoring Security', () => {
     test('should require authentication for protected health endpoints', async () => {
-      const protectedEndpoints = ['/api/docs/health', '/api/test/health-status'];
+      const protectedEndpoints = ['/api/test/health-status'];
 
       for (const endpoint of protectedEndpoints) {
         const response = await request(app).get(endpoint).set('Origin', 'http://localhost:3000');
@@ -398,7 +386,7 @@ describe('🏥 Health Monitoring Integration Tests', () => {
     test('should provide meaningful error messages for health failures', async () => {
       // Test with invalid token
       const response = await request(app)
-        .get('/api/docs/health')
+        .get('/api/test/health-status')
         .set('Origin', 'http://localhost:3000')
         .set('Authorization', 'Bearer invalid-token');
 

@@ -35,7 +35,7 @@
  *
  * Even when the immediate re-drive fails, the release alone ends the
  * stranding: an 'open' show with a past closeDate is re-owned by the normal
- * nightly executor (and re-entry stays impossible — enterShow rejects any
+ * nightly executor (and re-entry stays impossible — the show entry rejects any
  * show whose closeDate has passed, independent of status).
  *
  * BOUNDED ATTEMPTS (Equoria-c7mx0.1, owner ruling 2026-10-23): each stranding

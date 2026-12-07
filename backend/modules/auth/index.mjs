@@ -9,4 +9,4 @@
  * boundaries"); add a name here when a consumer genuinely needs it, never `export *`.
  */
 
-export { allowedPreferenceKeys, starterCraftingMaterials } from './constants/authConstants.mjs';
+export { starterCraftingMaterials } from './constants/authConstants.mjs';

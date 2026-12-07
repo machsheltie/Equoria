@@ -371,7 +371,7 @@
     },
     {
       "name": "schedulePrune",
-      "reason": "schedulePrune(userId): prunes the one user's old notifications; the every-user prune is the catalogued pruneNotificationsForAllUsers."
+      "reason": "schedulePrune(userId): prunes the one user's old notifications (the every-user backfill prune was removed, Equoria-xfzxz)."
     },
     {
       "name": "createPruneScheduler",

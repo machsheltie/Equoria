@@ -122,4 +122,92 @@ describe('notificationService', () => {
       expect(newest?.payload).toMatchObject({ sentinel: true });
     }, 60000);
   });
+
+  // Moved from modules/admin/__tests__/notificationBackfillPrune (Equoria-uuhq1)
+  // by Equoria-xfzxz. That suite drove POST /api/v1/admin/notifications/backfill-prune,
+  // the one-time inbox cleanup removed by owner ruling Q-DESK-511 A (2026-12-07).
+  // The game's door for the cap is the prune that runs when a notification lands,
+  // so its outcome assertions run there: a long over-cap backlog comes down to
+  // exactly the cap keeping the newest rows, and a player under the cap loses
+  // nothing. The one new notification takes the newest slot, so the oldest
+  // survivor is one index later than after the backfill. The admin-only gate and
+  // the resumable cursor were the removed door's own wiring and went with it.
+  describe('a long over-cap backlog is trimmed when a notification lands (Equoria-uuhq1)', () => {
+    let overCapUser;
+    let underCapUser;
+
+    const overCapTotal = notificationRetentionCount + 25; // 125
+    const underCapTotal = 7;
+
+    const seedBacklog = async (userId, total) => {
+      const baseTime = Date.now() - (total + 60) * 1000;
+      await prisma.notification.createMany({
+        data: Array.from({ length: total }, (_, idx) => ({
+          userId,
+          type: 'statGain',
+          payload: { idx },
+          createdAt: new Date(baseTime + idx * 1000),
+        })),
+      });
+    };
+
+    const waitForCount = async (userId, expected) => {
+      let count = await prisma.notification.count({ where: { userId } });
+      for (let attempt = 0; attempt < 30 && count !== expected; attempt += 1) {
+        await new Promise(r => setTimeout(r, 100));
+        count = await prisma.notification.count({ where: { userId } });
+      }
+      return count;
+    };
+
+    beforeAll(async () => {
+      overCapUser = (
+        await createTestUser({
+          username: `notif_over_${Date.now()}`,
+          email: `notif_over_${Date.now()}@test.com`,
+        })
+      ).user;
+      underCapUser = (
+        await createTestUser({
+          username: `notif_under_${Date.now()}`,
+          email: `notif_under_${Date.now()}@test.com`,
+        })
+      ).user;
+      await seedBacklog(overCapUser.id, overCapTotal);
+      await seedBacklog(underCapUser.id, underCapTotal);
+    }, 30000);
+
+    afterAll(async () => {
+      await prisma.notification.deleteMany({
+        where: { userId: { in: [overCapUser?.id, underCapUser?.id].filter(Boolean) } },
+      });
+    }, 30000);
+
+    it('prunes the over-cap player to exactly the cap and leaves the under-cap player untouched', async () => {
+      await createNotification(overCapUser.id, 'statGain', { sentinel: true });
+
+      // (a) over-cap user reduced to exactly the cap.
+      expect(await waitForCount(overCapUser.id, notificationRetentionCount)).toBe(notificationRetentionCount);
+
+      // The surviving rows are the NEWEST ones (oldest deleted).
+      const survivors = await prisma.notification.findMany({
+        where: { userId: overCapUser.id },
+        orderBy: { createdAt: 'asc' },
+        select: { payload: true },
+      });
+      expect(survivors).toHaveLength(notificationRetentionCount);
+      // Seeded idx 0..124 plus the new row: the oldest 26 go, idx 26..124 and
+      // the new row stay.
+      expect(survivors[0].payload).toMatchObject({ idx: overCapTotal - notificationRetentionCount + 1 });
+      expect(survivors[survivors.length - 2].payload).toMatchObject({ idx: overCapTotal - 1 });
+      expect(survivors[survivors.length - 1].payload).toMatchObject({ sentinel: true });
+
+      // (b) under-cap user untouched by another player's prune …
+      expect(await prisma.notification.count({ where: { userId: underCapUser.id } })).toBe(underCapTotal);
+
+      // … and by their own: a new notification under the cap deletes nothing.
+      await createNotification(underCapUser.id, 'statGain', { sentinel: true });
+      expect(await waitForCount(underCapUser.id, underCapTotal + 1)).toBe(underCapTotal + 1);
+    }, 120000);
+  });
 });

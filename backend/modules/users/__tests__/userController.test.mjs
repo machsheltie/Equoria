@@ -215,19 +215,24 @@ describe('GET /api/v1/users/:id/activity', () => {
   });
 });
 
-// ─── PUT /api/v1/users/:id — updateUserController ────────────────────────────────
-// (covers updateUserController lines 494-521)
+// ─── Account edit — PUT /api/v1/auth/profile ─────────────────────────────────────
+// Old contract: these three cases drove PUT /api/v1/users/:id (updateUserController),
+// the duplicate account-edit door removed by owner ruling Q-DESK-511 A
+// (Equoria-xfzxz). They now drive PUT /api/v1/auth/profile, the door the game uses.
+// It writes bio, not firstName, and has no account id in its path: it only ever
+// edits the signed-in account, so "updating another user" is now a body that names
+// another account's id, which must leave that account untouched.
 
-describe('PUT /api/v1/users/:id', () => {
+describe('PUT /api/v1/auth/profile (account edit)', () => {
   it('returns 200 when updating self', async () => {
     const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
     const res = await request(app)
-      .put(`/api/v1/users/${user.id}`)
+      .put('/api/v1/auth/profile')
       .set('Origin', ORIGIN)
       .set('Authorization', `Bearer ${token}`)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ firstName: 'Updated' });
+      .send({ bio: 'Updated' });
 
     expect([200, 204]).toContain(res.status);
   });
@@ -235,16 +240,16 @@ describe('PUT /api/v1/users/:id', () => {
   it('returns 401 without auth', async () => {
     const csrf = await fetchCsrf(app);
     const res = await request(app)
-      .put(`/api/v1/users/${user.id}`)
+      .put('/api/v1/auth/profile')
       .set('Origin', ORIGIN)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ firstName: 'Updated' });
+      .send({ bio: 'Updated' });
 
     expect(res.status).toBe(401);
   });
 
-  it('returns 403 when updating another user', async () => {
+  it('cannot update another user: a body naming their id edits only the caller', async () => {
     const other = await prisma.user.create({
       data: {
         emailVerified: true,
@@ -261,14 +266,18 @@ describe('PUT /api/v1/users/:id', () => {
 
     const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
     const res = await request(app)
-      .put(`/api/v1/users/${other.id}`)
+      .put('/api/v1/auth/profile')
       .set('Origin', ORIGIN)
       .set('Authorization', `Bearer ${token}`)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ firstName: 'Hacked' });
+      .send({ id: other.id, userId: other.id, bio: 'Hacked' });
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(200);
+    expect(res.body.data.user.id).toBe(user.id);
+    const otherAfter = await prisma.user.findUnique({ where: { id: other.id } });
+    expect(otherAfter.settings?.bio).toBeUndefined();
+    expect(otherAfter.firstName).toBe('Put');
   });
 });
 

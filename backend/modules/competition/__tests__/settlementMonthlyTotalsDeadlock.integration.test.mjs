@@ -46,7 +46,8 @@ import {
   waitForBlockedSessions,
 } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { gameMonthKey } from '../../../utils/gameTime.mjs';
-import { createShow, enterShow } from '../shows/showController.mjs';
+import { createShow } from '../shows/showController.mjs';
+import { enterCompetitionShow } from '../controllers/competitionEntryController.mjs';
 import { executeClosedShows } from '../shows/showExecutionService.mjs';
 import { readShowFailures, showFailureJobName } from '../shows/showFailureLog.mjs';
 import { runQuarantinedShow, testRunQuarantinedShow } from '../shows/showQuarantineResolution.mjs';
@@ -162,7 +163,7 @@ async function buildRiddenShow(host, entrants) {
   showIds.push(showId);
   for (const { owner, horse } of entrants) {
     const entered = fakeRes();
-    await enterShow({ user: { id: owner.id }, params: { id: String(showId) }, body: { horseId: horse.id } }, entered);
+    await enterCompetitionShow({ user: { id: owner.id }, body: { horseId: horse.id, showId } }, entered);
     expect(entered.statusCode).toBe(201);
   }
   await prisma.show.update({ where: { id: showId }, data: { closeDate: new Date(Date.now() - hourMs) } });

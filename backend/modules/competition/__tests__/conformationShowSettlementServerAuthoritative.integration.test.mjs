@@ -562,19 +562,6 @@ describe('only settleable entries are accepted into a conformation show', () => 
     expect(state.money).toBe(1000);
   });
 
-  it('POST /shows/:id/enter refuses a conformation show and takes no fee', async () => {
-    const show = await freshShow('shows');
-    const entrant = await makeEntrant();
-
-    const res = await post(`/api/v1/shows/${show.id}/enter`, entrant).send({
-      horseId: entrant.horse.id,
-    });
-
-    expect(res.status).toBe(400);
-    expect(res.body.message).toMatch(/conformation/i);
-    const state = await entryState(show, entrant);
-    expect(state.entries).toEqual([]);
-    expect(state.feeEscrow).toBe(0);
-    expect(state.money).toBe(1000);
-  });
+  // POST /shows/:id/enter ran this same case until owner ruling Q-DESK-511 A
+  // removed that duplicate door (Equoria-xfzxz); the case above is the live door.
 });

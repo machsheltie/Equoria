@@ -4,13 +4,15 @@
  *
  * Houses the two escrow-touching transactions whose tx-internal invariants the
  * Equoria-8pb6w sentinels exercise deterministically:
- *   - enterShowAtomicTx     — the canonical POST /shows/:id/enter entry tx.
+ *   - enterShowTx           — the one show-entry tx (POST /competition/enter and
+ *                             the conformation entry, via
+ *                             competitionRouteQueries.enterShowDeferredTx).
  *   - settleShowFeeEscrow   — the executeClosedShows fee-settlement tx.
  * plus refundUnpaidPrizeShareInTx, the unpaid-prize-share refund that runs
  * inside the executor's first-place payout tx (Equoria-w7fnz).
  *
  * Both are pulled out of showController so a test can call them directly
- * (enterShowAtomicTx with a stale `show` snapshot; settleShowFeeEscrow with an
+ * (the entry tx with a stale `show` snapshot; settleShowFeeEscrow with an
  * injectable Prisma client) rather than racing an HTTP call against the cron.
  */
 
@@ -31,8 +33,8 @@ import {
  * `open`, past its openDate and before its closeDate (Equoria-mwjst). A null
  * date leaves that side unbounded, exactly as the callers' pre-transaction
  * checks have always read it. It is the WHERE of the status-scoped feeEscrow
- * increment in BOTH entry transactions (this file's enterShowAtomicTx and
- * services/competitionRouteQueries.enterShowDeferredTx), so the entry window is
+ * increment in the entry transaction (enterShowTx, which
+ * services/competitionRouteQueries.enterShowDeferredTx runs), so the entry window is
  * enforced atomically with the debit and the entry, not only by an earlier read.
  *
  * @param {number} showId
@@ -50,10 +52,11 @@ export function openForEntriesWhere(showId, now = new Date()) {
 }
 
 /**
- * The ONE show-entry transaction (Equoria-mwjst: both entry routes — POST
- * /api/v1/shows/:id/enter via enterShowAtomicTx, POST /api/v1/competition/enter
- * and the conformation entry via competitionRouteQueries.enterShowDeferredTx —
- * run this body, so a fix can never land on one path only). Debits the entrant
+ * The ONE show-entry transaction (Equoria-mwjst: POST /api/v1/competition/enter
+ * and the conformation entry run this body via
+ * competitionRouteQueries.enterShowDeferredTx, so a fix can never land on one
+ * path only; the duplicate POST /api/v1/shows/:id/enter door was removed by
+ * owner ruling Q-DESK-511 A, Equoria-xfzxz). Debits the entrant
  * the entryFee, credits SystemAccount[showEscrow], increments the per-show
  * feeEscrow, creates the ShowEntry and writes the entrant's debit ledger row
  * with the balance after it — all in one transaction, so a fee can never be
@@ -200,17 +203,6 @@ export function enterShowTx(
       { timeout: 30000 },
     ),
     { message: busyMessage },
-  );
-}
-
-/**
- * POST /api/v1/shows/:id/enter's name for the one entry transaction (kept so
- * the Equoria-8pb6w sentinels and the show controller call it unchanged).
- */
-export function enterShowAtomicTx({ show, showId, horseId, userId }) {
-  return enterShowTx(
-    { show, showId, horseId, userId },
-    'Show service is busy right now, please retry in a moment.',
   );
 }
 

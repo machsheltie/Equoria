@@ -293,10 +293,13 @@ test('all beta route families execute real read and write flows', async ({ page,
     'GET /api/v1/competition/eligibility/:horseId/:discipline'
   );
   await expectOk(
-    await csrfRequest(page, 'POST', `/api/v1/shows/${show.id}/enter`, {
+    // The game's show-entry door; POST /api/v1/shows/:id/enter was removed by
+    // owner ruling Q-DESK-511 A (Equoria-xfzxz).
+    await csrfRequest(page, 'POST', '/api/v1/competition/enter', {
       horseId: starterHorseId,
+      showId: show.id,
     }),
-    'POST /api/v1/shows/:id/enter'
+    'POST /api/v1/competition/enter'
   );
 
   // Vet (owner ruling 2026-10-26): two services, each acting on a horse picked from

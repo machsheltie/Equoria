@@ -9,7 +9,7 @@
  *
  *   PATCH /auth/profile/preferences  -> settings.preferences
  *   PUT   /auth/profile              -> settings.notifications / display
- *   PUT   /users/:id                 -> settings.preferences / notifications / display
+ *   (PUT /users/:id, a duplicate of these two, was removed: Q-DESK-511 A, Equoria-xfzxz)
  *
  * The interleaving is forced with a real row lock (rowLockBarrier): both
  * requests read the pre-write settings, then queue on the User-row UPDATE.
@@ -129,10 +129,13 @@ describe('settings: concurrent writes to the same nested key both survive (Equor
     });
   }, 60000);
 
-  it('PUT /users/:id: two display changes both persist', async () => {
+  // Old contract: the display race ran on PUT /users/:id, the duplicate
+  // account-edit door removed by owner ruling Q-DESK-511 A (Equoria-xfzxz).
+  // PUT /auth/profile writes display too, so the same race runs there.
+  it('PUT /auth/profile: two display changes both persist', async () => {
     const responses = await race(
-      () => send('put', `/api/v1/users/${user.id}`, token, { settings: { display: { compact: true } } }),
-      () => send('put', `/api/v1/users/${user.id}`, token, { settings: { display: { cardSize: 'large' } } }),
+      () => send('put', '/api/v1/auth/profile', token, { display: { compact: true } }),
+      () => send('put', '/api/v1/auth/profile', token, { display: { cardSize: 'large' } }),
     );
     expect(responses.map(r => r.status)).toEqual([200, 200]);
 

@@ -249,7 +249,8 @@ async function makeQuarantinedRiddenShow() {
   expect(created.status).toBe(201);
   const showId = created.body.data.show.id;
   made.shows.push(showId);
-  const entered = await playerPost(`/api/v1/shows/${showId}/enter`, riderToken, { horseId: horse.id });
+  // The game's show-entry door; POST /shows/:id/enter was removed (Q-DESK-511 A, Equoria-xfzxz).
+  const entered = await playerPost('/api/v1/competition/enter', riderToken, { horseId: horse.id, showId });
   expect(entered.status).toBe(201);
   await prisma.show.update({
     where: { id: showId },

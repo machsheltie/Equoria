@@ -208,7 +208,8 @@ describe('Bad health blocks training', () => {
 });
 
 describe.each([
-  ['POST /api/v1/shows/:id/enter', (showId, horseId) => post(`/api/v1/shows/${showId}/enter`, { horseId })],
+  // POST /api/v1/shows/:id/enter ran these same cases until owner ruling
+  // Q-DESK-511 A removed that duplicate door (Equoria-xfzxz).
   ['POST /api/v1/competition/enter', (showId, horseId) => post('/api/v1/competition/enter', { horseId, showId })],
 ])('Bad health blocks ridden show entry: %s', (_label, enter) => {
   async function riddenHorse(fields) {

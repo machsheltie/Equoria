@@ -663,11 +663,14 @@ describe('Finding 1 — User.settings economy state survives inventory + setting
       expect(settings.completedOnboarding).toBe(true);
     }, 60000);
 
-    it('PUT /users/:id preserves it', async () => {
+    // Old contract: this ran on PUT /users/:id, the duplicate account-edit door
+    // removed by owner ruling Q-DESK-511 A (Equoria-xfzxz). The same display
+    // write now goes through PUT /auth/profile, the door the game uses.
+    it('PUT /auth/profile display write preserves it', async () => {
       await seed({});
 
-      const res = await put(`/api/v1/users/${user.id}`, token, {
-        settings: { display: { compact: true } },
+      const res = await put('/api/v1/auth/profile', token, {
+        display: { compact: true },
       });
       expect(res.status).toBe(200);
 

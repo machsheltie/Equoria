@@ -2,8 +2,6 @@
  * Shared auth-module constants.
  *
  * Extracted from authController.mjs (Equoria-vhv3i) so that:
- *   - settingsValidation.mjs (users/services) does NOT have to import from a
- *     controller, breaking a cross-module-boundary smell.
  *   - One-shot scripts can import data without dragging the controller's
  *     prisma / bcrypt / jwt / mfa deps.
  *
@@ -12,8 +10,7 @@
  *     (Equoria-oroi).
  *   - starterCraftingMaterials: backend/modules/auth/__tests__/buildStarterSettings.test.mjs
  *     (Equoria-aazk).
- *   - allowedPreferenceKeys: backend/modules/auth/__tests__/preferencesRoutes.integration.test.mjs
- *     and users/services/settingsValidation.mjs (cross-module consumer).
+ *   - allowedPreferenceKeys: backend/modules/auth/__tests__/preferencesRoutes.integration.test.mjs.
  */
 
 /**

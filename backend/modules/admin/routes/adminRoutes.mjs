@@ -17,7 +17,6 @@ import {
   manualHorseAging,
   setHorseAge,
   triggerFoaling,
-  backfillPruneNotifications,
 } from '../controllers/adminController.mjs';
 
 const router = express.Router();
@@ -52,8 +51,9 @@ router.post('/horses/:id/set-age', ...ownerOnly, setHorseAge);
 router.post('/foaling/trigger', triggerFoaling);
 
 // ── Notifications ───────────────────────────────────────────────────────────────
-// ADR-007 one-time backfill: prune every user's notifications down to the cap.
-router.post('/notifications/backfill-prune', backfillPruneNotifications);
+// POST /notifications/backfill-prune (the ADR-007 one-time inbox cleanup) was
+// removed: owner ruling Q-DESK-511 A (2026-12-07, Equoria-xfzxz). A player's
+// inbox is trimmed to the cap whenever a notification lands (createNotification).
 
 // Equoria-tt62f.3 (Phase 3j Q-3J #1): runtime /docs/{generate,endpoints,schemas}
 // mutation handlers were retired. Served /api-docs/swagger.json and

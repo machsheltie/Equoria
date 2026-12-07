@@ -14,7 +14,7 @@
  * transaction (result row, prize, progression) rolls back. Restoring the
  * column is the "fix the cause" step before the re-run.
  *
- * Real DB, real controllers (createShow / enterShow fund the escrow), scoped
+ * Real DB, real controllers (createShow / enterCompetitionShow fund the escrow), scoped
  * fixtures. Conservation is asserted over suite-owned wallets plus the show's
  * own escrow columns.
  */

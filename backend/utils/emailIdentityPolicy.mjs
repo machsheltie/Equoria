@@ -9,10 +9,10 @@
  * `POST /auth/forgot-password` to lasting access. A stolen session must not be
  * able to move it.
  *
- * This module is deliberately tiny, dependency-light and DB-free so BOTH
- * controllers (auth module and users module) can enforce the SAME rule without
- * a cross-module barrel import: ordinary profile writes may never carry a
- * changed recovery address. The staged request/confirm flow that CAN move it
+ * This module is deliberately tiny, dependency-light and DB-free: ordinary
+ * profile writes may never carry a changed recovery address. (The users-module
+ * door PUT /api/v1/users/:id that shared it was removed, Equoria-xfzxz; the
+ * profile write is PUT /api/v1/auth/profile.) The staged request/confirm flow that CAN move it
  * lives in `backend/modules/auth/services/emailChangeService.mjs`.
  *
  * Normalization matches the existing signup/login behavior rather than

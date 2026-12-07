@@ -9,8 +9,9 @@
  * Old contract: GET /user-docs, /api/user-docs and their sub-paths answered
  * 200, and POST /api/v1/admin/docs/refresh answered 200 for a checked-in
  * admin. Ruling: every one answers 404 now. The neighbouring API docs route
- * (/api/docs/health, authenticated) is pinned too, so the removal did not take
- * a live route with it.
+ * is pinned too, so the removal did not take a live route with it: the served
+ * OpenAPI file /api-docs/swagger.json (it was /api/docs/health until owner
+ * ruling Q-DESK-510 A removed that page, Equoria-xfzxz).
  *
  * Real app, real DB, real CSRF and staff check-in, scoped fail-loud fixtures.
  */
@@ -80,12 +81,12 @@ describe('the old player-guide server is removed (q340)', () => {
     expect(res.status).toBe(404);
   });
 
-  it('the API docs neighbour still answers (GET /api/docs/health for a signed-in account)', async () => {
+  it('the API docs neighbour still answers (GET /api-docs/swagger.json for a signed-in account)', async () => {
     const res = await request(app)
-      .get('/api/docs/health')
+      .get('/api-docs/swagger.json')
       .set('Origin', ORIGIN)
       .set('Authorization', `Bearer ${adminToken}`);
     expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
+    expect(res.body.openapi).toBeDefined();
   });
 });

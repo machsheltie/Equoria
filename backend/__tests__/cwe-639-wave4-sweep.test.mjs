@@ -7,7 +7,10 @@
  * what makes these CWE-639 tests, not just "404 instead of 403" tests.
  *
  * Wave-4 issue:
- *   - Equoria-bik1 — showController.enterShow (POST /api/v1/shows/:id/enter)
+ *   - Equoria-bik1 — showController.enterShow (POST /api/v1/shows/:id/enter).
+ *     That duplicate door was removed by owner ruling Q-DESK-511 A
+ *     (Equoria-xfzxz); the same sentinel now runs on the game's show-entry door,
+ *     POST /api/v1/competition/enter (requireOwnership).
  *
  * Adjacent leaks identified in wave 4 but filed for separate landing per
  * non-bundling rule (EDGE_CASE_FIX_DISCIPLINE.md §7):
@@ -114,7 +117,7 @@ describe('CWE-639 wave-4 sweep (Equoria-9ov8)', () => {
     // below, so csrfProtection validates instead of 403ing.
     __csrf__ = await fetchCsrf(app, { extraCookies: [`accessToken=${tokenA}`] });
 
-    // Horse owned by user A — age 5 to satisfy enterShow age gate
+    // Horse owned by user A — age 5 to satisfy the entry age gate
     horseA = await prisma.horse.create({
       data: await testHorseData(prisma, {
         ...fixtureColor(),
@@ -157,28 +160,28 @@ describe('CWE-639 wave-4 sweep (Equoria-9ov8)', () => {
   afterEach(() => cleanup.run());
 
   // ─── Equoria-bik1 ────────────────────────────────────────────────────────
-  describe('showController.enterShow POST /api/v1/shows/:id/enter', () => {
+  describe('show entry POST /api/v1/competition/enter', () => {
     it('returns 404 for cross-user horseId with byte-identical response to not-exists', async () => {
       // Cross-user case: user A trying to enter user B's horse
       const resCrossUser = await request(app)
-        .post(`/api/v1/shows/${show.id}/enter`)
+        .post('/api/v1/competition/enter')
         .set('Authorization', `Bearer ${tokenA}`)
         .set('Origin', 'http://localhost:3000')
         .set('Cookie', __csrf__.cookieHeader)
         .set('X-CSRF-Token', __csrf__.csrfToken)
-        .send({ horseId: horseB.id });
+        .send({ horseId: horseB.id, showId: show.id });
 
       expect(resCrossUser.status).toBe(404);
       expect(resCrossUser.body.success).toBe(false);
 
       // Not-exists case: user A trying to enter a non-existent horse
       const resMissing = await request(app)
-        .post(`/api/v1/shows/${show.id}/enter`)
+        .post('/api/v1/competition/enter')
         .set('Authorization', `Bearer ${tokenA}`)
         .set('Origin', 'http://localhost:3000')
         .set('Cookie', __csrf__.cookieHeader)
         .set('X-CSRF-Token', __csrf__.csrfToken)
-        .send({ horseId: nonexistentId });
+        .send({ horseId: nonexistentId, showId: show.id });
 
       expect(resMissing.status).toBe(404);
       // Byte-identical sentinel — divergence enables horse ID enumeration.

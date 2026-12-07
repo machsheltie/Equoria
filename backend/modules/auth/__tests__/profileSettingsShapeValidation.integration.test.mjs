@@ -1,23 +1,25 @@
 /**
- * Sentinel-positive integration test for settings shape-validation on
- * PUT /api/v1/users/:id (Equoria-bddjw, CWE-915 nested-write hardening).
+ * Settings shape-validation and write atomicity on the account-edit doors the
+ * game uses: PUT /api/v1/auth/profile (bio, stable name, username, display and
+ * notification settings) and PATCH /api/v1/auth/profile/preferences (the known
+ * preference toggles). Equoria-bddjw (CWE-915 nested-write hardening) and
+ * Equoria-6p398.1 (settings write atomicity).
  *
- * Background: the top-level `settings` key is allow-listed by the prior
- * C1 / Equoria-qia4j fix, but its CONTENTS were written verbatim — letting a
- * client inject arbitrary nested keys / oversized blobs and clobber
- * server-owned state. This suite proves the contents are now constrained to
- * the same known-key surface the sibling /auth/profile +
- * /auth/profile/preferences paths enforce (shared ALLOWED_PREFERENCE_KEYS).
+ * Moved here from modules/users/__tests__/userSettingsShapeValidation by
+ * Equoria-xfzxz: that suite drove PUT /api/v1/users/:id with a `settings` body,
+ * the duplicate account-edit door removed by owner ruling Q-DESK-511 A
+ * (2026-12-07). Each case now sends the same content to the live door that owns
+ * it: `settings.preferences` to PATCH /auth/profile/preferences, and
+ * `settings.display` / `settings.notifications` to PUT /auth/profile. The
+ * assertions are unchanged. The atomicity case fails the identity part on a
+ * taken username (this door's identity write) instead of a taken email, which
+ * this door refuses before any write.
  *
- * FAILING TEST FIRST (EDGE_CASE_FIX_DISCIPLINE §1 / OPTIMAL_FIX_DISCIPLINE §2):
- *   - The "MUST reject unknown settings key" + "MUST reject unknown preference
- *     key" + "MUST reject oversized blob" tests FAIL against the un-patched
- *     controller (which persisted them verbatim with HTTP 200).
- *   - They are sentinel-positive: deleting validateSettingsPayload from the
- *     controller makes them fail again.
+ * The oversized-blob case needed the 4 KB cap the removed door carried; it was
+ * moved onto PUT /auth/profile with this suite.
  *
  * No bypass headers. Real auth token. Real CSRF. Real DB writes + re-reads.
- * Scoped fixture cleanup. Co-located per module-test convention.
+ * Scoped fixture cleanup.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -76,20 +78,17 @@ beforeAll(async () => {
 afterAll(() => cleanup.run(), 30_000);
 
 /**
- * Send PUT /api/v1/users/:id with full auth (JWT + CSRF) and return the
+ * Send an account-edit request with full auth (JWT + CSRF) and return the
  * response plus a fresh DB read of the user row.
  *
  * Equoria-myfc5 / plw0h: per-user CSRF binding. The CSRF token must be issued
- * under the SAME sessionIdentifier the mutation resolves to. The PUT
- * authenticates via the Bearer header → req.user.id; so the token must also be
- * issued bound to user.id. We forward the access token as a cookie on the
- * GET /csrf-token call (fetchCsrf shims req.user from it), and the returned
- * cookieHeader carries both that access cookie and the csrf cookie onto the PUT.
+ * under the SAME sessionIdentifier the mutation resolves to, so the access
+ * token is forwarded as a cookie on the GET /csrf-token call.
  */
-async function doPut(body) {
+async function send(method, path, body) {
   const csrf = await fetchCsrf(app, { origin: ORIGIN, extraCookies: [`accessToken=${token}`] });
-  const res = await request(app)
-    .put(`/api/v1/users/${user.id}`)
+  const agent = request(app);
+  const res = await agent[method](path)
     .set('Origin', ORIGIN)
     .set('Authorization', `Bearer ${token}`)
     .set('Cookie', csrf.cookieHeader)
@@ -100,17 +99,20 @@ async function doPut(body) {
   return { res, fresh };
 }
 
-describe('PUT /api/v1/users/:id — settings write atomicity (Equoria-6p398.1)', () => {
-  it('leaves settings untouched when the identity update fails on a duplicate email', async () => {
-    // A second account owns the email this request will try to claim, so the
-    // identity write raises Prisma P2002 AFTER the settings paths were written
-    // inside the same transaction.
+const putProfile = body => send('put', '/api/v1/auth/profile', body);
+const patchPreferences = body => send('patch', '/api/v1/auth/profile/preferences', body);
+
+describe('PUT /api/v1/auth/profile — settings write atomicity (Equoria-6p398.1)', () => {
+  it('leaves settings untouched when the identity update fails on a taken username', async () => {
+    // A second account owns the username this request will try to claim.
     const suffix = `${uid()}${uid()}`;
     const other = await prisma.user.create({
       data: {
         emailVerified: true,
         email: `testfixture-settingsatomic-${suffix}@test.com`,
-        username: `TestFixture-settingsatomic-${suffix}`,
+        // Inside the door's 3-30 letters, digits and underscores, so the refusal
+        // is the taken name, not the format.
+        username: `Taken_${suffix}`,
         password: '$2b$12$originalHashThatShouldNeverChange.XXXXXXXXXXXXXXXXXXXXX',
         firstName: 'Other',
         lastName: 'User',
@@ -124,28 +126,30 @@ describe('PUT /api/v1/users/:id — settings write atomicity (Equoria-6p398.1)',
     const before = await prisma.user.findUnique({ where: { id: user.id } });
     expect(before.settings.preferences.emailSystem).toBe(true);
 
-    const { res, fresh } = await doPut({
-      settings: { preferences: { emailSystem: false } },
-      email: other.email,
+    const { res, fresh } = await putProfile({
+      notifications: { emailSystem: false },
+      display: { theme: 'claimed' },
+      username: other.username,
     });
 
     // The request failed …
     expect(res.status).toBeGreaterThanOrEqual(400);
     expect(res.status).toBeLessThan(500);
-    // … so NO player state may have moved. Pre-fix the settings write was a
-    // separate statement that had already committed by this point.
+    expect(res.status).toBe(409); // on the taken username
+    // … so NO player state may have moved.
     expect(fresh.settings).toEqual(before.settings);
     expect(fresh.settings.preferences.emailSystem).toBe(true);
+    expect(fresh.username).toBe(before.username);
     expect(fresh.email).toBe(before.email);
     expect(fresh.emailVerified).toBe(before.emailVerified);
   });
 });
 
-describe('PUT /api/v1/users/:id — settings shape validation (Equoria-bddjw)', () => {
+describe('account-edit doors — settings shape validation (Equoria-bddjw)', () => {
   // ─── Sentinel-positive: arbitrary nested keys MUST be rejected ──────────────
 
-  it('MUST reject an unknown top-level settings key', async () => {
-    const { res, fresh } = await doPut({ settings: { isAdmin: true, evil: 'payload' } });
+  it('MUST reject an unknown top-level settings key (PUT /auth/profile)', async () => {
+    const { res, fresh } = await putProfile({ settings: { isAdmin: true, evil: 'payload' } });
 
     expect(res.status).toBe(400);
     // Nothing arbitrary persisted.
@@ -153,29 +157,29 @@ describe('PUT /api/v1/users/:id — settings shape validation (Equoria-bddjw)', 
     expect(fresh.settings.evil).toBeUndefined();
   });
 
-  it('MUST reject an unknown preference key inside settings.preferences', async () => {
-    const { res, fresh } = await doPut({ settings: { preferences: { hackedPref: true } } });
+  it('MUST reject an unknown preference key (PATCH /auth/profile/preferences)', async () => {
+    const { res, fresh } = await patchPreferences({ hackedPref: true });
 
     expect(res.status).toBe(400);
     expect(fresh.settings.preferences.hackedPref).toBeUndefined();
   });
 
-  it('MUST reject a non-primitive (nested-object) preference value', async () => {
-    const { res } = await doPut({
-      settings: { preferences: { emailSystem: { nested: 'object' } } },
-    });
+  it('MUST reject a non-primitive (nested-object) preference value (PATCH /auth/profile/preferences)', async () => {
+    const { res } = await patchPreferences({ emailSystem: { nested: 'object' } });
     expect(res.status).toBe(400);
   });
 
-  it('MUST reject a non-object settings value', async () => {
-    const { res } = await doPut({ settings: 'not-an-object' });
-    expect(res.status).toBe(400);
+  it('MUST reject a non-object settings value (PUT /auth/profile display and notifications)', async () => {
+    const display = await putProfile({ display: 'not-an-object' });
+    expect(display.res.status).toBe(400);
+    const notifications = await putProfile({ notifications: 'not-an-object' });
+    expect(notifications.res.status).toBe(400);
   });
 
-  it('MUST reject an oversized settings blob (unbounded-blob guard)', async () => {
-    // ~5 KB string under a (would-be) display key — well over the 4 KB cap.
+  it('MUST reject an oversized settings blob (unbounded-blob guard, PUT /auth/profile)', async () => {
+    // ~5 KB string under a display key — well over the 4 KB cap.
     const huge = 'x'.repeat(5000);
-    const { res, fresh } = await doPut({ settings: { display: { highContrast: huge } } });
+    const { res, fresh } = await putProfile({ display: { highContrast: huge } });
 
     expect(res.status).toBe(400);
     // The huge value must not have been written.
@@ -186,12 +190,11 @@ describe('PUT /api/v1/users/:id — settings shape validation (Equoria-bddjw)', 
   // ─── Positive-path: known-key contents MUST be accepted + merged ────────────
 
   it('MUST accept known notifications/display/preferences keys', async () => {
-    const { res, fresh } = await doPut({
-      settings: {
-        preferences: { inAppTraining: false },
-        display: { reducedMotion: true },
-        notifications: { something: true },
-      },
+    const preferences = await patchPreferences({ inAppTraining: false });
+    expect(preferences.res.status).toBe(200);
+    const { res, fresh } = await putProfile({
+      display: { reducedMotion: true },
+      notifications: { something: true },
     });
 
     expect(res.status).toBe(200);
@@ -201,9 +204,7 @@ describe('PUT /api/v1/users/:id — settings shape validation (Equoria-bddjw)', 
   });
 
   it('MUST preserve server-owned settings keys (no clobber) and merge preferences', async () => {
-    const { res, fresh } = await doPut({
-      settings: { preferences: { inAppNews: true } },
-    });
+    const { res, fresh } = await patchPreferences({ inAppNews: true });
 
     expect(res.status).toBe(200);
     // Server-owned keys survive the update.

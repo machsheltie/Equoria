@@ -63,8 +63,7 @@ import {
 } from '../../../middleware/csrf.mjs';
 import { meetsCoppaMinimumAge, coppaMinAgeYears } from '../../../utils/humanAge.mjs';
 // Equoria-vhv3i: shared constants moved to ../constants/authConstants.mjs so
-// settingsValidation.mjs (and the crafting-backfill script) can import the
-// canonical lists without dragging the controller's prisma/bcrypt/jwt graph.
+// the crafting-backfill script can import the canonical lists without dragging the controller's prisma/bcrypt/jwt graph.
 // Re-exported below for backward compatibility (existing tests still import
 // from this controller module by path).
 import {

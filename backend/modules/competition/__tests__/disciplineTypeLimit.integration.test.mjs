@@ -109,18 +109,10 @@ async function makeHorse() {
   return horse;
 }
 
+// Old contract: enter() used POST /api/v1/shows/:id/enter and the undated case
+// below ran on both doors. Owner ruling Q-DESK-511 A removed that duplicate door
+// (Equoria-xfzxz); every entry here now goes through the game's door.
 async function enter(showId, horseId) {
-  const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
-  return request(app)
-    .post(`/api/v1/shows/${showId}/enter`)
-    .set('Origin', ORIGIN)
-    .set('Authorization', `Bearer ${token}`)
-    .set('Cookie', csrf.cookieHeader)
-    .set('X-CSRF-Token', csrf.csrfToken)
-    .send({ horseId });
-}
-
-async function enterViaCompetition(showId, horseId) {
   const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
   return request(app)
     .post('/api/v1/competition/enter')
@@ -233,10 +225,10 @@ describe('at most 3 discipline types active at once (B10, C13)', () => {
 // runs a ridden show whose closeDate has passed, so an undated ridden show never
 // runs; an entry in one would keep its type active forever.
 describe('undated ridden shows (B10 review)', () => {
-  it('refuses entry into a ridden show with no closing date, on both paths', async () => {
+  it('refuses entry into a ridden show with no closing date', async () => {
     const horse = await makeHorse();
     const undated = await makeShow('Dressage', { undated: true });
-    for (const res of [await enter(undated.id, horse.id), await enterViaCompetition(undated.id, horse.id)]) {
+    for (const res of [await enter(undated.id, horse.id)]) {
       expect({ status: res.status, code: res.body.code, message: res.body.message }).toEqual({
         status: 409,
         code: 'showUndated',

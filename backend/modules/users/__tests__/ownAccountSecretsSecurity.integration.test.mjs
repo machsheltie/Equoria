@@ -75,19 +75,24 @@ describe('Equoria-pt9dh — own-account responses carry no credential secrets', 
     expect(res.body.data.user.username).toBe(user.username);
   });
 
-  it('PUT /api/v1/users/:id omits the password hash', async () => {
+  // Old contract: this case wrote through PUT /api/v1/users/:id, the duplicate
+  // account-edit door removed by owner ruling Q-DESK-511 A (Equoria-xfzxz).
+  // PUT /auth/profile is the own-account write the game uses, so the same
+  // no-secrets rule is pinned there; its written field is bio, not firstName.
+  it('PUT /api/v1/auth/profile omits the password hash', async () => {
     const csrf = await fetchCsrf(app, { origin: ORIGIN, extraCookies: [`accessToken=${token}`] });
     const res = await request(app)
-      .put(`/api/v1/users/${user.id}`)
+      .put('/api/v1/auth/profile')
       .set('Origin', ORIGIN)
       .set('Authorization', `Bearer ${token}`)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ firstName: 'Renamed' });
+      .send({ bio: 'Renamed' });
 
     expect(res.status).toBe(200);
-    expectNoSecrets(res.body.data);
-    expect(res.body.data.firstName).toBe('Renamed');
+    expectNoSecrets(res.body.data.user);
+    expect(JSON.stringify(res.body)).not.toContain('fixtureHashThatMustNeverLeaveTheServer');
+    expect(res.body.data.user.bio).toBe('Renamed');
 
     // The hash itself was not touched by the write.
     const fresh = await prisma.user.findUnique({ where: { id: user.id } });

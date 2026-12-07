@@ -3,7 +3,8 @@
  *
  * BA-2: POST /api/v1/shows/create     — create a player-run show
  * BA-3: GET  /api/v1/shows            — browse shows (paginated)
- * BA-3: POST /api/v1/shows/:id/enter  — enter a horse in a show
+ * BA-3: POST /api/v1/shows/:id/enter  — RETIRED (owner ruling Q-DESK-511 A,
+ *       Equoria-xfzxz); the game enters shows through POST /api/v1/competition/enter.
  * BA-4: POST /api/v1/shows/execute    — RETIRED (q158, Equoria-s6cd0); the nightly
  *       show job runs due shows, and the Owner re-runs one that did not run from
  *       the Steward's Office (Diagnose, Test Run, Run Show).
@@ -13,7 +14,7 @@
  */
 
 import express from 'express';
-import { createShow, getShows, enterShow, getHostingStatus } from './showController.mjs';
+import { createShow, getShows, getHostingStatus } from './showController.mjs';
 
 const router = express.Router();
 
@@ -28,6 +29,8 @@ router.post('/create', createShow);
 
 router.get('/hosting', getHostingStatus);
 router.get('/', getShows);
-router.post('/:id/enter', enterShow);
+// POST /:id/enter (a second door into the same entry transaction as
+// POST /competition/enter, which the game uses) was removed: owner ruling
+// Q-DESK-511 A (2026-12-07, Equoria-xfzxz). It answers the app's 404.
 
 export default router;

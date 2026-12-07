@@ -34,6 +34,23 @@
  * cannot have taken one with it.
  *
  * Real DB, real HTTP, real CSRF, scoped fail-loud fixtures.
+ *
+ * Second block (Equoria-xfzxz), owner rulings Q-DESK-510 A and Q-DESK-511 A
+ * (2026-12-07):
+ * - Q-DESK-510: the five API-documentation report pages any signed-in player
+ *   could open, mounted at /docs and /api/docs:
+ *     GET /docs/health, /docs/metrics, /docs/validation, /docs/coverage,
+ *     /docs/analytics (and the same five under /api/docs)
+ *   The served OpenAPI file /api-docs/swagger.json and apiDocumentationService
+ *   stay (2026-12-03 ruling).
+ * - Q-DESK-511: four unused duplicate doors:
+ *     POST /shows/:id/enter                   (POST /competition/enter is the game's door)
+ *     PUT  /users/:id                         (PUT /auth/profile and
+ *                                              PATCH /auth/profile/preferences)
+ *     POST /horses/batch-update               (an always-refusing placeholder)
+ *     POST /admin/notifications/backfill-prune (the one-time inbox cleanup; a
+ *                                              player's inbox is trimmed to the
+ *                                              cap whenever a notification lands)
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -213,5 +230,150 @@ describe('retired duplicate and unused routes (Equoria-s6cd0)', () => {
       const res = await send('get', path, account.token);
       expect([path, res.status]).toEqual([path, 200]);
     }
+  }, 60_000);
+});
+
+describe('retired documentation reports and duplicate doors (Equoria-xfzxz)', () => {
+  const cleanup = createCleanupTracker();
+  const startingName = `${fixturePrefix}-xfzxz-horse-${tag()}`;
+  let player;
+  let admin;
+  let owner;
+  let horse;
+  let show;
+
+  beforeAll(async () => {
+    const users = () => [player?.user.id, admin?.user.id, owner?.user.id].filter(Boolean);
+    cleanup.add(() => prisma.showEntry.deleteMany({ where: { showId: show?.id ?? -1 } }), 'entries');
+    cleanup.add(() => prisma.show.deleteMany({ where: { id: show?.id ?? -1 } }), 'show');
+    cleanup.add(() => prisma.horse.deleteMany({ where: { id: horse?.id ?? -1 } }), 'horse');
+    cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: users() } } }), 'users');
+
+    const breed = await prisma.breed.upsert({
+      where: { name: 'Thoroughbred' },
+      update: {},
+      create: { name: 'Thoroughbred', description: 'Shared test breed' },
+    });
+    player = await makeAccount('xfzxzPlayer');
+    admin = await makeAccount('xfzxzAdmin', 'admin');
+    owner = await makeAccount('xfzxzOwner', 'owner');
+    horse = await prisma.horse.create({
+      data: await testHorseData(prisma, {
+        ...fixtureColor(),
+        name: startingName,
+        sex: 'Mare',
+        dateOfBirth: birthDateForAge(5),
+        age: 5,
+        breedId: breed.id,
+        userId: player.user.id,
+        healthStatus: 'Good',
+        lastFedDate: new Date(),
+      }),
+    });
+    // An open show the player hosts, free to enter, so a refusal can only be
+    // the missing route.
+    show = await prisma.show.create({
+      data: {
+        name: `${fixturePrefix}-xfzxz-show-${tag()}`,
+        discipline: 'Dressage',
+        levelMin: 1,
+        levelMax: 20,
+        entryFee: 0,
+        prize: 0,
+        runDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        closeDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        createdByUserId: player.user.id,
+      },
+    });
+  }, 60_000);
+
+  afterAll(async () => {
+    await cleanup.run();
+  });
+
+  const reportPages = ['health', 'metrics', 'validation', 'coverage', 'analytics'];
+  const docsPaths = ['/docs', '/api/docs'].flatMap(base => reportPages.map(page => `${base}/${page}`));
+
+  it.each(docsPaths)('GET %s answers the JSON route-not-found 404 to a signed-in player', async path => {
+    const res = await send('get', path, player.token);
+
+    expect(res.status).toBe(404);
+    expect(res.body).toMatchObject({ success: false, message: 'Route not found' });
+  });
+
+  // The documentation writers moved off the public mount in Equoria-7osu4 and
+  // were retired in Equoria-tt62f.3; with the mount gone they stay gone.
+  it.each(['generate', 'endpoints', 'schemas'])('POST /api/docs/%s answers the route-not-found 404', async name => {
+    const res = await send('post', `/api/docs/${name}`, player.token, {});
+
+    expect(res.status).toBe(404);
+    expect(res.body).toMatchObject({ success: false, message: 'Route not found' });
+  });
+
+  it('POST /shows/:id/enter (own horse, own open show) answers 404 and enters nothing', async () => {
+    const moneyBefore = (await prisma.user.findUnique({ where: { id: player.user.id } })).money;
+
+    const res = await send('post', `/api/v1/shows/${show.id}/enter`, player.token, { horseId: horse.id });
+
+    expect(res.status).toBe(404);
+    expect(res.body).toMatchObject({ success: false, message: 'Route not found' });
+    expect(await prisma.showEntry.count({ where: { showId: show.id } })).toBe(0);
+    expect((await prisma.user.findUnique({ where: { id: player.user.id } })).money).toBe(moneyBefore);
+  });
+
+  it('PUT /users/:id (own account) answers 404 and changes nothing', async () => {
+    const res = await send('put', `/api/v1/users/${player.user.id}`, player.token, {
+      firstName: 'Changed',
+      settings: { display: { compact: true } },
+    });
+
+    expect(res.status).toBe(404);
+    expect(res.body).toMatchObject({ success: false, message: 'Route not found' });
+    const stored = await prisma.user.findUnique({ where: { id: player.user.id } });
+    expect(stored.firstName).toBe('Retired');
+    expect(stored.settings?.display).toBeUndefined();
+  });
+
+  it('POST /horses/batch-update (own horse) answers 404 and changes nothing', async () => {
+    const res = await send('post', '/api/v1/horses/batch-update', player.token, {
+      horseIds: [horse.id],
+      updates: { name: 'Renamed' },
+    });
+
+    expect(res.status).toBe(404);
+    expect(res.body).toMatchObject({ success: false, message: 'Route not found' });
+    expect((await prisma.horse.findUnique({ where: { id: horse.id } })).name).toBe(startingName);
+  });
+
+  it('POST /admin/notifications/backfill-prune answers 404 to a checked-in admin and to the checked-in owner', async () => {
+    for (const account of [admin, owner]) {
+      const res = await send('post', '/api/v1/admin/notifications/backfill-prune', account.token, {});
+      expect([account.user.role, res.status]).toEqual([account.user.role, 404]);
+      expect(res.body).toMatchObject({ success: false, message: 'Route not found' });
+    }
+  });
+
+  // Neighbours that stay, each reaching its handler for the account it serves.
+  it('the live neighbours still answer', async () => {
+    const swagger = await request(app).get('/api-docs/swagger.json');
+    expect(swagger.status).toBe(200);
+    expect(swagger.body.openapi ?? swagger.body.swagger).toBeDefined();
+
+    for (const [path, account] of [
+      ['/api/v1/shows', player],
+      ['/api/v1/auth/profile', player],
+      [`/api/v1/horses/${horse.id}`, player],
+      ['/api/v1/admin/foals/development', admin],
+    ]) {
+      const res = await send('get', path, account.token);
+      expect([path, res.status]).toEqual([path, 200]);
+    }
+
+    // The game's show-entry door takes the same entry.
+    const entered = await send('post', '/api/v1/competition/enter', player.token, {
+      horseId: horse.id,
+      showId: show.id,
+    });
+    expect(entered.body.message).not.toBe('Route not found');
   }, 60_000);
 });

@@ -46,10 +46,13 @@ import { body } from 'express-validator';
 import { register, login } from '../../modules/auth/controllers/authController.mjs';
 import { authenticateToken } from '../../middleware/auth.mjs';
 import { handleValidationErrors } from '../../middleware/validationErrorHandler.mjs';
-import documentationRoutes from '../../modules/docs/routes/documentationRoutes.mjs';
 import { setupSwaggerDocs } from '../../middleware/swaggerSetup.mjs';
 import os from 'os';
-import { getApiDocumentationService } from '../../services/apiDocumentationService.mjs';
+import {
+  getApiDocumentationService,
+  getDocumentationMetrics,
+  getDocumentationHealth,
+} from '../../services/apiDocumentationService.mjs';
 import prisma from '../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../helpers/authHelper.mjs';
 import { confirmEmail } from '../helpers/confirmEmail.mjs';
@@ -83,7 +86,8 @@ const createTestApp = () => {
   );
 
   // Documentation routes
-  app.use('/api/docs', documentationRoutes);
+  // The /api/docs report pages were removed by owner ruling Q-DESK-510 A
+  // (Equoria-xfzxz); the served OpenAPI file below stays.
 
   // Setup Swagger documentation
   setupSwaggerDocs(app);
@@ -347,50 +351,28 @@ describe('📚 Documentation System Integration Tests', () => {
     });
   });
 
+  // Old contract: these read GET /api/docs/metrics, /health and /coverage, three of
+  // the five documentation report pages removed by owner ruling Q-DESK-510 A
+  // (Equoria-xfzxz). The metrics and health pages returned these service calls,
+  // so their assertions read the service now; the coverage-by-tag page computed
+  // its report inside the removed route file, so it went with it.
   describe('📊 Documentation Coverage and Health', () => {
-    test('should provide documentation metrics and coverage', async () => {
-      const response = await request(app)
-        .get('/api/docs/metrics')
-        .set('Origin', 'http://localhost:3000')
-        .set('Authorization', `Bearer ${authToken}`);
+    test('should provide documentation metrics and coverage', () => {
+      const metrics = getDocumentationMetrics();
 
-      expect(response.status).toBe(200);
-      expect(response.body.success).toBe(true);
-      expect(response.body.data).toBeDefined();
-      expect(response.body.data.metrics).toBeDefined();
-      expect(response.body.data.metrics.totalEndpoints).toBeDefined();
-      expect(response.body.data.metrics.documentedEndpoints).toBeDefined();
-      expect(response.body.data.metrics.coverage).toBeDefined();
-      expect(response.body.data.analytics).toBeDefined();
+      expect(metrics).toBeDefined();
+      expect(metrics.totalEndpoints).toBeDefined();
+      expect(metrics.documentedEndpoints).toBeDefined();
+      expect(metrics.coverage).toBeDefined();
     });
 
-    test('should provide documentation health status', async () => {
-      const response = await request(app)
-        .get('/api/docs/health')
-        .set('Origin', 'http://localhost:3000')
-        .set('Authorization', `Bearer ${authToken}`);
+    test('should provide documentation health status', () => {
+      const health = getDocumentationHealth();
 
-      expect(response.status).toBe(200);
-      expect(response.body.success).toBe(true);
-      expect(response.body.data).toBeDefined();
-      expect(response.body.data.status).toBeDefined();
-      expect(response.body.data.metrics).toBeDefined();
-      expect(response.body.data.validation).toBeDefined();
-    });
-
-    test('should analyze documentation coverage by system', async () => {
-      const response = await request(app)
-        .get('/api/docs/coverage')
-        .set('Origin', 'http://localhost:3000')
-        .set('Authorization', `Bearer ${authToken}`);
-
-      expect(response.status).toBe(200);
-      expect(response.body.success).toBe(true);
-      expect(response.body.data).toBeDefined();
-      expect(response.body.data.overall).toBeDefined();
-      expect(response.body.data.overall.percentage).toBeDefined();
-      expect(response.body.data.byTag).toBeDefined();
-      expect(response.body.data.missing).toBeDefined();
+      expect(health).toBeDefined();
+      expect(health.status).toBeDefined();
+      expect(health.metrics).toBeDefined();
+      expect(health.validation).toBeDefined();
     });
   });
 
@@ -433,7 +415,8 @@ describe('📚 Documentation System Integration Tests', () => {
 
   describe('🛡️ Documentation Security and Access (Equoria-7osu4)', () => {
     // The public /api/docs router no longer exposes the state-changing
-    // management endpoints — they were relocated behind the admin router.
+    // management endpoints — they were relocated behind the admin router, and
+    // the read pages were removed too (Q-DESK-510 A, Equoria-xfzxz).
     // A public POST therefore matches no route (404), which is the whole point
     // of the fix: a non-admin can no longer mutate documentation here.
     test('public POST /api/docs/endpoints is removed (404), even with a valid token', async () => {

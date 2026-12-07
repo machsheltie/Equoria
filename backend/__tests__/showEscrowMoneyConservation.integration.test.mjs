@@ -34,7 +34,8 @@ import { fixtureColor } from '../tests/helpers/fixtureColor.mjs';
 // (owner entry rules + C10); horses that enter get a game-age dateOfBirth and a
 // rider. Fixture-only; no assertion changed.
 import { competitionDateOfBirth, giveEligibleRider } from '../__tests__/helpers/eligibleCompetitor.mjs';
-import { createShow, enterShow } from '../modules/competition/shows/showController.mjs';
+import { createShow } from '../modules/competition/shows/showController.mjs';
+import { enterCompetitionShow } from '../modules/competition/controllers/competitionEntryController.mjs';
 import { executeClosedShows } from '../modules/competition/index.mjs';
 import { testHorseData } from './helpers/createTestHorse.mjs';
 
@@ -210,11 +211,10 @@ describe('Show escrow money-conservation sentinel (Equoria-si69u)', () => {
     for (let i = 0; i < entrants.length; i++) {
       const enterReq = {
         user: { id: entrants[i].id },
-        params: { id: String(showId) },
-        body: { horseId: entrantHorses[i].id },
+        body: { horseId: entrantHorses[i].id, showId },
       };
       const enterRes = fakeRes();
-      await enterShow(enterReq, enterRes);
+      await enterCompetitionShow(enterReq, enterRes);
       expect(enterRes.statusCode).toBe(201);
     }
 
@@ -275,10 +275,9 @@ describe('Show escrow money-conservation sentinel (Equoria-si69u)', () => {
     for (let i = 0; i < entrants.length; i++) {
       const enterReq = {
         user: { id: entrants[i].id },
-        params: { id: String(sid) },
-        body: { horseId: entrantHorses[i].id },
+        body: { horseId: entrantHorses[i].id, showId: sid },
       };
-      await enterShow(enterReq, fakeRes());
+      await enterCompetitionShow(enterReq, fakeRes());
     }
 
     // ATTACKER STEP: null the creator's createdByUserId on the show row

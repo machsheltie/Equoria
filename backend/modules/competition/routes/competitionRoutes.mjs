@@ -8,18 +8,15 @@ import { getCompetitionEligibilitySummary } from '../services/competitionEligibi
 import { getDisciplineConfig } from '../rules/disciplineConfig.mjs';
 import { calculateHorseLevel } from '../rules/competitionLevels.mjs';
 import { competitionDisciplines, isKnownDiscipline } from '../rules/disciplineRules.mjs';
-import { sendEntryRefusal } from '../services/entryEligibility.mjs';
 import auth from '../../../middleware/auth.mjs';
 import { queryRateLimiter, mutationRateLimiter } from '../../../middleware/rateLimiting.mjs';
 import logger from '../../../utils/logger.mjs';
 import {
   getShowMetadata,
   getShowEntriesWithHorseStats,
-  getShowForEntry,
-  conformationEntryOnlyMessage,
-  enterShowDeferredTx,
 } from '../services/competitionRouteQueries.mjs';
 import { listOpenShows } from '../controllers/openShowsController.mjs';
+import { enterCompetitionShow } from '../controllers/competitionEntryController.mjs';
 
 const router = express.Router();
 
@@ -39,7 +36,7 @@ router.get('/', queryRateLimiter, auth, listOpenShows);
  * referenced `/enter-show`; only test mocks/backend tests did. There is no
  * UI to keep working, so the instant path is removed outright rather than
  * delegated. Players use `POST /api/shows/create` then
- * `POST /api/shows/:id/enter`; the nightly cron scores shows at day 7.
+ * `POST /api/competition/enter`; the nightly cron scores shows at day 7.
  *
  * `mutationRateLimiter` is kept so the deprecation response still carries
  * standard rate-limit headers (locked by competition-rate-limiting.test).
@@ -51,7 +48,7 @@ router.post('/enter-show', mutationRateLimiter, auth, (req, res) => {
   return res.status(410).json({
     success: false,
     message:
-      'The instant enter-and-run competition path has been removed. Shows now use a 7-day deferred window: create a show with POST /api/shows/create, enter horses with POST /api/shows/:id/enter, and the nightly cron scores it 7 days after creation.',
+      'The instant enter-and-run competition path has been removed. Shows now use a 7-day deferred window: create a show with POST /api/shows/create, enter horses with POST /api/competition/enter, and the nightly cron scores it 7 days after creation.',
   });
 });
 
@@ -271,6 +268,10 @@ router.get('/user-results', queryRateLimiter, auth, async (req, res) => {
  *
  * Security: Validates horse ownership via requireOwnership middleware
  * (atomic single-query check from req.body; Equoria-8ug7 / spec-5oll).
+ *
+ * The handler is controllers/competitionEntryController.enterCompetitionShow.
+ * This is the game's only ridden show-entry door: the duplicate
+ * POST /shows/:id/enter was removed (owner ruling Q-DESK-511 A, Equoria-xfzxz).
  */
 router.post(
   '/enter',
@@ -300,136 +301,7 @@ router.post(
     next();
   },
   requireOwnership('horse', { idParam: 'horseId', from: 'body' }),
-  async (req, res) => {
-    try {
-      const { horseId, showId } = req.body;
-      const userId = req.user.id;
-
-      logger.info(
-        `[competitionRoutes.POST /enter] User ${userId} entering horse ${horseId} in show ${showId}`,
-      );
-
-      // Ownership validated by requireOwnership middleware (Equoria-8ug7); the
-      // entry rules read the horse inside the entry transaction (B9).
-
-      // ── Equoria-kacla: DEFERRED ENTRY ONLY ──────────────────────────────
-      // This endpoint used to write a pre-scored row into competitionResult
-      // (score 0, placement null) — a parallel, NON-canonical entry record
-      // the nightly cron never reads, AND it never credited the show creator
-      // (violating nx8t1 R7). The frontend `competitionsApi.enter` still
-      // calls this route, so per the 21R doctrine it must keep working — but
-      // on the CORRECT semantics. We now perform the exact canonical
-      // deferred-entry transaction (mirrors showController.enterShow): open +
-      // window guards, ShowEntry row (the table the cron executes), entrant
-      // debited, creator credited. NO instant execution, NO results returned.
-      const show = await getShowForEntry(showId);
-
-      if (!show) {
-        return res
-          .status(404)
-          .json({ success: false, code: 'showNotFound', message: 'Show not found' });
-      }
-      if (show.showType === 'conformation') {
-        return res.status(400).json({
-          success: false,
-          code: 'conformationEntryOnly',
-          message: conformationEntryOnlyMessage,
-        });
-      }
-
-      // 7-day window guards (nx8t1): only an open show inside its entry
-      // window accepts entries; scoring is exclusively the cron's job.
-      if (show.status !== 'open') {
-        return res.status(409).json({
-          success: false,
-          code: 'showNotOpen',
-          message: 'This show is no longer accepting entries',
-        });
-      }
-      if (show.closeDate && new Date(show.closeDate) <= new Date()) {
-        return res.status(409).json({
-          success: false,
-          code: 'entryPeriodClosed',
-          message: 'Entry period has closed',
-        });
-      }
-
-      // Equoria-576c0 B9: the horse's entry rules (age 3-20, rider, Gaited,
-      // double entry, health) run inside enterShowDeferredTx through the
-      // shared checkEntryEligibility, the same check as POST /shows/:id/enter.
-
-      // Equoria-nx8t1 R7: atomically debit the entrant the entryFee, CREDIT
-      // the show creator the same amount, and create the canonical ShowEntry
-      // — all in one transaction. The conditional updateMany (money >=
-      // entryFee) is the atomic insufficient-funds guard and closes a
-      // concurrent-spend race.
-
-      let entry;
-      try {
-        // Service-layer atomic deferred-entry transaction (Equoria-becrm)
-        entry = await enterShowDeferredTx({ show, showId, horseId, userId });
-      } catch (txError) {
-        // A refused entry rolled back in full (the rules run first in the tx).
-        if (sendEntryRefusal(res, txError)) {
-          return res;
-        }
-        if (txError.message === 'insufficientFunds') {
-          return res.status(402).json({
-            success: false,
-            code: 'insufficientFunds',
-            message: 'Insufficient funds for entry fee',
-          });
-        }
-        // Equoria-8pb6w: the show was claimed by the executor between the
-        // pre-tx guard and the tx-internal status recheck — reject the late
-        // entry rather than let a fee land on an already-scoring show.
-        if (txError.message === 'entryClosed') {
-          return res.status(409).json({
-            success: false,
-            code: 'showNotOpen',
-            message: 'This show is no longer accepting entries',
-          });
-        }
-        if (txError.code === 'P2002') {
-          return res.status(409).json({
-            success: false,
-            code: 'alreadyEntered',
-            message: 'Horse is already entered in this show',
-          });
-        }
-        throw txError;
-      }
-
-      logger.info(
-        `[competitionRoutes.POST /enter] Horse ${horseId} entered show ${showId} by user ${userId} (deferred — cron will score at closeDate)`,
-      );
-
-      // Same response shape the frontend `competitionsApi.enter` expects:
-      // { entryId, horseId, showId, entryFee }. Crucially NO results /
-      // placement / score — the cron produces those at day 7.
-      res.status(201).json({
-        success: true,
-        message: 'Horse entered. The show runs 7 days after it was created.',
-        data: {
-          entryId: entry.id,
-          horseId,
-          showId,
-          entryFee: show.entryFee,
-        },
-      });
-    } catch (error) {
-      // Equoria-7x9po: surface the retryable 503 from withRetryableTxMapping.
-      if (error?.status === 503) {
-        return res.status(503).json({ success: false, message: error.message });
-      }
-      logger.error(`[competitionRoutes.POST /enter] Error: ${error.message}`);
-      res.status(500).json({
-        success: false,
-        message: 'Internal server error',
-        error: process.env.NODE_ENV === 'development' ? error.message : 'Something went wrong',
-      });
-    }
-  },
+  enterCompetitionShow,
 );
 
 /**
@@ -456,7 +328,7 @@ router.post('/execute', mutationRateLimiter, auth, (req, res) => {
   return res.status(410).json({
     success: false,
     message:
-      'On-demand competition execution has been removed. Shows are scored automatically by the nightly cron 7 days after creation (the 7-day deferred-window model). Use POST /api/shows/create and POST /api/shows/:id/enter.',
+      'On-demand competition execution has been removed. Shows are scored automatically by the nightly cron 7 days after creation (the 7-day deferred-window model). Use POST /api/shows/create and POST /api/competition/enter.',
   });
 });
 

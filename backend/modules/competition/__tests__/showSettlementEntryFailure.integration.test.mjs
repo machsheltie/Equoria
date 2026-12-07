@@ -14,7 +14,7 @@
  * planted before settlement, so that entrant's settlement transaction hits the
  * @@unique([showId, horseId]) guard (P2002) and rolls back.
  *
- * Real DB, real controllers (createShow / enterShow fund the escrow), scoped
+ * Real DB, real controllers (createShow / enterCompetitionShow fund the escrow), scoped
  * fixtures. Conservation is asserted over suite-owned wallets plus the show's
  * own escrow columns.
  */

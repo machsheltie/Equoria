@@ -1,11 +1,11 @@
 /**
  * entryEligibility.mjs (Equoria-576c0 B9)
  *
- * The one entry-eligibility check both ridden entry paths run inside their
- * entry transaction (showEscrowTx.enterShowAtomicTx for POST
- * /api/v1/shows/:id/enter, competitionRouteQueries.enterShowDeferredTx for
- * POST /api/v1/competition/enter), so a rule can never pass on one path and
- * fail on the other, and every read is atomic with the entry it allows. The
+ * The one entry-eligibility check the ridden entry runs inside its entry
+ * transaction (competitionRouteQueries.enterShowDeferredTx for
+ * POST /api/v1/competition/enter; the duplicate POST /api/v1/shows/:id/enter
+ * was removed, Equoria-xfzxz), so every read is atomic with the entry it
+ * allows. The
  * rules themselves are utils/competitionEntryRules.mjs.
  */
 

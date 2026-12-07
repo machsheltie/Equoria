@@ -68,6 +68,18 @@ router.put(
       .trim()
       .isLength({ min: 3, max: 40 })
       .withMessage('Stable name must be between 3 and 40 characters'),
+    // Equoria-xfzxz: sanitizeRequestData keeps only the fields named in this
+    // chain whenever any named field is sent. email, display and notifications
+    // were unnamed, so a request that also carried a bio or username dropped
+    // them silently: a changed email bundled with a bio answered 200 instead of
+    // the 403 the controller's recovery-address policy gives, and display or
+    // notification settings sent with a bio never saved. Naming them (no
+    // transform; the controller validates them) lets the controller see the
+    // whole request. This is the contract PUT /users/:id held before owner
+    // ruling Q-DESK-511 A removed that duplicate door.
+    body('email').optional(),
+    body('display').optional(),
+    body('notifications').optional(),
     handleValidationErrors,
     sanitizeRequestData,
   ],

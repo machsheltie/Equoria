@@ -5,7 +5,10 @@
  *
  * BA-2: POST /api/v1/shows/create
  * BA-3: GET  /api/v1/shows        — browse open shows (paginated)
- * BA-3: POST /api/v1/shows/:id/enter — enter a horse in a show
+ * Entering a show is POST /api/v1/competition/enter
+ *       (controllers/competitionEntryController.mjs); the duplicate
+ *       POST /api/v1/shows/:id/enter was removed (owner ruling Q-DESK-511 A,
+ *       Equoria-xfzxz).
  * BA-4: overnight execution is executeClosedShows in ./showExecutionService.mjs
  *       (Equoria-q4uem.4); its admin route POST /api/v1/shows/execute was retired
  *       (owner ruling q158, Equoria-s6cd0).
@@ -20,14 +23,6 @@ import { msPerWeek } from '../../../constants/time.mjs';
 // so creator account deletion can never sink entry fees mid-flight. See the
 // si69u close note for the full design + the money-conservation sentinel.
 import { systemAccountShowEscrow, creditSystemAccount } from '../../economy/index.mjs';
-// Equoria-8pb6w: the two escrow-touching transactions live in a sibling module
-// (extracted for deterministic testability + file-size discipline).
-import { enterShowAtomicTx } from './showEscrowTx.mjs';
-import {
-  getShowForEntry,
-  conformationEntryOnlyMessage,
-} from '../services/competitionRouteQueries.mjs';
-import { sendEntryRefusal } from '../services/entryEligibility.mjs';
 // The 24 competition disciplines, from the one bible table (Equoria-576c0 B3 review).
 import { isKnownDiscipline } from '../rules/disciplineRules.mjs';
 // Equoria-whfj4: a player hosts at most weeklyShowCreationLimit shows per game-time week.
@@ -43,7 +38,7 @@ import { startOfShowWeek, weeklyShowCreationLimit } from '../rules/showHostingLi
 // working, and the 201 response carries the derived prize it was charged. The show
 // auto-runs exactly 7 days after createdAt (the nightly cron picks up
 // closeDate <= now AND status='open'). Entries are UNLIMITED (no cap). Entry
-// fees flow to the creator's balance as horses are entered (see enterShow).
+// fees flow to the creator's balance as horses are entered (POST /competition/enter).
 //
 // Constraints enforced here:
 //   - prize = 10 * entryFee exactly (e.g. entryFee 10 → prize 100)
@@ -280,124 +275,5 @@ export async function getShows(req, res) {
     return res
       .status(500)
       .json({ success: false, code: 'internalError', message: 'Failed to fetch shows' });
-  }
-}
-
-// ── BA-3: Enter a show ─────────────────────────────────────────────────────────
-
-export async function enterShow(req, res) {
-  try {
-    const userId = req.user?.id;
-    if (!userId) {
-      return res.status(401).json({ success: false, message: 'Authentication required' });
-    }
-
-    const showId = parseInt(req.params.id, 10);
-    const { horseId } = req.body;
-
-    if (!horseId || typeof horseId !== 'number') {
-      return res
-        .status(400)
-        .json({ success: false, code: 'horseIdRequired', message: 'horseId is required' });
-    }
-
-    // Same select as POST /competition/enter.
-    const show = await getShowForEntry(showId);
-
-    if (!show) {
-      return res
-        .status(404)
-        .json({ success: false, code: 'showNotFound', message: 'Show not found' });
-    }
-    if (show.showType === 'conformation') {
-      return res.status(400).json({
-        success: false,
-        code: 'conformationEntryOnly',
-        message: conformationEntryOnlyMessage,
-      });
-    }
-    if (show.status !== 'open') {
-      return res.status(409).json({
-        success: false,
-        code: 'showNotOpen',
-        message: 'This show is no longer accepting entries',
-      });
-    }
-    if (show.closeDate && new Date(show.closeDate) <= new Date()) {
-      return res
-        .status(409)
-        .json({ success: false, code: 'entryPeriodClosed', message: 'Entry period has closed' });
-    }
-    // Owner ruling q339 (2026-11-03): shows have no entry cap, ever.
-
-    // Verify horse ownership via WHERE-scoped findFirst — collapses
-    // not-found and cross-user-owned into a single null result, returning
-    // a byte-identical 404 in both cases (CWE-639 hardening, Equoria-bik1).
-    const horse = await prisma.horse.findFirst({
-      where: { id: horseId, userId },
-      select: { id: true, name: true, userId: true },
-    });
-
-    if (!horse) {
-      return res
-        .status(404)
-        .json({ success: false, code: 'horseNotFound', message: 'Horse not found' });
-    }
-    // Equoria-576c0 B9: the horse's entry rules (age 3-20, rider, Gaited, double
-    // entry, health) run inside enterShowAtomicTx through the shared
-    // checkEntryEligibility, the same check as POST /competition/enter.
-
-    // Equoria-nx8t1 R7: atomically debit the entrant the entryFee, CREDIT the
-    // show escrow, and create the entry — all in one transaction so a fee can
-    // never be debited without (a) the escrow being credited and (b) the entry
-    // row existing. The conditional updateMany (money >= entryFee) is the
-    // atomic insufficient-funds guard and also closes a concurrent-spend race.
-    // Extracted to enterShowAtomicTx (Equoria-8pb6w) so the tx-internal
-    // entry-window guard can be exercised deterministically.
-    let entry;
-    try {
-      entry = await enterShowAtomicTx({ show, showId, horseId, userId });
-    } catch (txError) {
-      // A refused entry rolled back in full (the rules run first in the tx).
-      if (sendEntryRefusal(res, txError)) {
-        return res;
-      }
-      if (txError.message === 'insufficientFunds') {
-        return res.status(402).json({
-          success: false,
-          code: 'insufficientFunds',
-          message: 'Insufficient funds for entry fee',
-        });
-      }
-      // Equoria-8pb6w: the show was claimed by the executor between the pre-tx
-      // guard and the tx-internal status recheck — reject the late entry.
-      if (txError.message === 'entryClosed') {
-        return res.status(409).json({
-          success: false,
-          code: 'showNotOpen',
-          message: 'This show is no longer accepting entries',
-        });
-      }
-      throw txError;
-    }
-
-    logger.info(`Horse ${horseId} entered show ${showId} by user ${userId}`);
-    return res.status(201).json({ success: true, data: { entry, horseName: horse.name } });
-  } catch (error) {
-    // Equoria-7x9po: surface the retryable 503 from withRetryableTxMapping.
-    if (error?.status === 503) {
-      return res.status(503).json({ success: false, code: 'serviceBusy', message: error.message });
-    }
-    if (error.code === 'P2002') {
-      return res.status(409).json({
-        success: false,
-        code: 'alreadyEntered',
-        message: 'Horse is already entered in this show',
-      });
-    }
-    logger.error('showController.enterShow error:', error);
-    return res
-      .status(500)
-      .json({ success: false, code: 'internalError', message: 'Failed to enter show' });
   }
 }

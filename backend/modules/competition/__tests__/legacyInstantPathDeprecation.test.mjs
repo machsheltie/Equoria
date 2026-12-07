@@ -244,7 +244,7 @@ describe('Equoria-kacla: POST /api/v1/competition/enter is a deferred entry (no 
     expect(cr).toBeNull();
 
     // Equoria-si69u / Equoria-jnk6r / Equoria-9iffb: the deferred /enter path
-    // (enterShowDeferredTx) is byte-identical to showController.enterShow — it
+    // (enterShowDeferredTx, the one entry transaction) — it
     // ESCROWS the entry fee in SystemAccount[showEscrow] (per-show
     // Show.feeEscrow) on entry rather than crediting the creator's wallet
     // immediately. The creator is paid the accumulated fees at execution (or
@@ -299,8 +299,12 @@ describe('Equoria-kacla: POST /api/v1/competition/enter is a deferred entry (no 
   }, 30000);
 });
 
+// Old contract: the entry step used POST /api/v1/shows/:id/enter, the duplicate
+// door removed by owner ruling Q-DESK-511 A (Equoria-xfzxz). It now enters
+// through POST /api/v1/competition/enter, the game's door, whose 201 carries
+// the entry as entryId (the removed door returned it as entry).
 describe('Equoria-kacla: canonical /api/v1/shows 7-day path still works (no nx8t1 regression)', () => {
-  it('create → enter via /api/v1/shows/:id/enter → cron executes at day 7', async () => {
+  it('create → enter via /api/v1/competition/enter → cron executes at day 7', async () => {
     const showRes = await createShow({
       name: `TestFixture-kacla-canon-${Date.now()}`,
       discipline: 'Dressage',
@@ -313,14 +317,15 @@ describe('Equoria-kacla: canonical /api/v1/shows 7-day path still works (no nx8t
 
     const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${entrantToken}`] });
     const enterRes = await request(app)
-      .post(`/api/v1/shows/${show.id}/enter`)
+      .post('/api/v1/competition/enter')
       .set('Origin', ORIGIN)
       .set('Authorization', `Bearer ${entrantToken}`)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ horseId: entrantHorseId });
+      .send({ horseId: entrantHorseId, showId: show.id });
     expect(enterRes.status).toBe(201);
-    expect(enterRes.body.data.entry).toBeDefined();
+    expect(enterRes.body.data.entryId).toBeDefined();
+    expect(await prisma.showEntry.count({ where: { id: enterRes.body.data.entryId, showId: show.id } })).toBe(1);
     // Entering does NOT instant-execute.
     expect(enterRes.body.data.results).toBeUndefined();
 

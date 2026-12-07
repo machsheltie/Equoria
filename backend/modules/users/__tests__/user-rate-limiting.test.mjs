@@ -80,22 +80,25 @@ describe('User Routes Rate Limiting Integration Tests', () => {
   });
 
   describe('Mutation Rate Limiting (PUT/POST/DELETE endpoints)', () => {
-    it('should apply mutationRateLimiter to PUT /api/v1/users/:id', async () => {
+    // Old contract: the account edit was PUT /api/v1/users/:id under
+    // mutationRateLimiter. That duplicate door was removed (owner ruling
+    // Q-DESK-511 A, Equoria-xfzxz); the game's account edit is PUT
+    // /api/v1/auth/profile under profileRateLimiter, so the limiter is pinned there.
+    it('should apply a rate limiter to the account edit, PUT /api/v1/auth/profile', async () => {
       const response = await request(app)
-        .put(`/api/v1/users/${userId}`)
+        .put('/api/v1/auth/profile')
         .set('Origin', 'http://localhost:3000')
         .set('Authorization', `Bearer ${token}`)
         .set('Cookie', __csrf__.cookieHeader)
         .set('X-CSRF-Token', __csrf__.csrfToken)
         .send({ username: 'newusername' });
 
-      // Self-owned non-persisted UUID with CSRF satisfied: reaches the update
+      // Non-persisted UUID with CSRF satisfied: reaches the profile update
       // handler, which reports the missing user (404; 500 if the lookup throws).
       // 400 covers a body-validation rejection; the test's real assertion is the
       // presence of the mutation rate-limit headers below.
       expect([200, 400, 404, 500]).toContain(response.status);
 
-      // mutationRateLimiter: 30 requests per minute
       expect(Number(response.headers['ratelimit-limit'])).toBeGreaterThan(0);
       expect(response.headers['ratelimit-remaining']).toBeDefined();
     });
@@ -140,9 +143,10 @@ describe('User Routes Rate Limiting Integration Tests', () => {
         .set('Origin', 'http://localhost:3000')
         .set('Authorization', `Bearer ${token}`);
 
-      // Mutation operations allow 30 requests per minute (or global 1000)
+      // Mutation operations: the account edit (PUT /auth/profile since the
+      // duplicate PUT /users/:id was removed, Equoria-xfzxz).
       const mutationResponse = await request(app)
-        .put(`/api/v1/users/${userId}`)
+        .put('/api/v1/auth/profile')
         .set('Origin', 'http://localhost:3000')
         .set('Authorization', `Bearer ${token}`)
         .set('Cookie', __csrf__.cookieHeader)

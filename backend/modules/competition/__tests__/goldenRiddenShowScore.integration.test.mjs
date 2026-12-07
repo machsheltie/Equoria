@@ -24,7 +24,7 @@
  * Then placements, the 50/30/20 prize split from the show's escrow, Horse
  * Points 10/5/3 and money conservation over the suite's own wallets + escrow.
  *
- * The show and entries are built through the real createShow / enterShow
+ * The show and entries are built through the real createShow / enterCompetitionShow
  * controllers (escrow-funded, entry rules enforced). The post-show +1 stat
  * roll (decision E, kept) is not rolled here (statGainRng never succeeds); its
  * own suites cover it.

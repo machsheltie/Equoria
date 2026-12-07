@@ -603,6 +603,16 @@ components:
       expect(spec.info['x-generated'].schemaCount).toBe(1);
       expect(spec.info['x-generated'].generator).toBe('ApiDocumentationService');
     });
+
+    // Moved from documentationRoutes.test.mjs: GET /api/docs/metrics (removed, Q-DESK-510 A).
+    test('endpoints registration reflects in metrics (read path)', () => {
+      for (const route of ['GET /api/users', 'POST /api/users', 'GET /api/horses']) {
+        const [method, path] = route.split(' ');
+        docService.registerEndpoint(method, path, { summary: path, responses: { 200: { description: 'OK' } } });
+      }
+      docService.generateDocumentation();
+      expect(getDocumentationMetrics().totalEndpoints).toBeGreaterThanOrEqual(3);
+    });
   });
 
   describe('Specification Validation', () => {

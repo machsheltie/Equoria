@@ -601,17 +601,20 @@ describe('SQL Injection Attempts Integration Tests', () => {
   });
 
   describe('SQL Injection in Batch Operations', () => {
+    // Old contract: the injected id rode in the body of POST
+    // /api/v1/horses/batch-update, an always-refusing placeholder removed by owner
+    // ruling Q-DESK-511 A (Equoria-xfzxz). The live horse write,
+    // PATCH /api/v1/horses/:id/name, takes the id in its path, so the same
+    // injected id goes there.
     it('should reject SQL injection in batch horse updates', async () => {
+      const injectedId = encodeURIComponent(`${testHorse.id}' OR '1'='1`);
       const response = await request(app)
-        .post('/api/v1/horses/batch-update')
+        .patch(`/api/v1/horses/${injectedId}/name`)
         .set('Authorization', `Bearer ${validToken}`)
         .set('Origin', 'http://localhost:3000')
         .set('Cookie', __csrf__.cookieHeader)
         .set('X-CSRF-Token', __csrf__.csrfToken)
-        .send({
-          horseIds: [`${testHorse.id}' OR '1'='1`],
-          updates: { name: 'HackedName' },
-        });
+        .send({ name: 'HackedName' });
 
       expectBlocked(response);
 

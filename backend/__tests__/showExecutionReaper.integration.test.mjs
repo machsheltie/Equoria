@@ -7,7 +7,7 @@
  * strands the show in 'executing' forever — prize + fee escrow frozen.
  *
  * These tests build a REAL show through the REAL controllers (createShow /
- * enterShow — real escrow funding, real DB, no mocks), then reproduce the
+ * enterCompetitionShow — real escrow funding, real DB, no mocks), then reproduce the
  * exact crash artifact: the claim write committed ('executing' + claimedAt)
  * and nothing after it. The reaper must:
  *   - FIRE on a genuinely stranded show (stale claimedAt, and the
@@ -37,7 +37,8 @@ import { fixtureColor } from '../tests/helpers/fixtureColor.mjs';
 // (owner entry rules + C10); horses that enter get a game-age dateOfBirth and a
 // rider. Fixture-only; no assertion changed.
 import { competitionDateOfBirth, giveEligibleRider } from '../__tests__/helpers/eligibleCompetitor.mjs';
-import { createShow, enterShow } from '../modules/competition/shows/showController.mjs';
+import { createShow } from '../modules/competition/shows/showController.mjs';
+import { enterCompetitionShow } from '../modules/competition/controllers/competitionEntryController.mjs';
 import { reapStaleExecutingShows, staleClaimThresholdMs } from '../services/jobs/impl/showExecutionReaper.mjs';
 import { releaseShowEscrow } from './helpers/releaseShowEscrow.mjs';
 import { testHorseData } from './helpers/createTestHorse.mjs';
@@ -152,11 +153,10 @@ async function buildFundedShow() {
 
   for (let i = 0; i < entrants.length; i++) {
     const enterRes = fakeRes();
-    await enterShow(
+    await enterCompetitionShow(
       {
         user: { id: entrants[i].id },
-        params: { id: String(showId) },
-        body: { horseId: entrantHorses[i].id },
+        body: { horseId: entrantHorses[i].id, showId },
       },
       enterRes,
     );

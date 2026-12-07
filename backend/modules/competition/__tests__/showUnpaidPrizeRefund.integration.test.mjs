@@ -13,7 +13,7 @@
  * whatever of the escrow the placed shares did not take, so
  * placed shares + refund == prizeEscrow exactly.
  *
- * Real DB, no mocks. Shows are entered through the real enterShow controller
+ * Real DB, no mocks. Shows are entered through the real enterCompetitionShow controller (POST /competition/enter)
  * and the executor always runs scoped to this suite's show ids.
  *
  * The shows are built as the game built them BEFORE the owner ruling of
@@ -28,7 +28,7 @@
 import { describe, it, expect, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import { enterShow } from '../shows/showController.mjs';
+import { enterCompetitionShow } from '../controllers/competitionEntryController.mjs';
 import { creditSystemAccount } from '../../economy/index.mjs';
 import { executeClosedShows } from '../shows/showExecutionService.mjs';
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
@@ -151,8 +151,8 @@ async function runShow({ prize, entrantCount, entryFee = 0 }) {
   for (let i = 0; i < entrantCount; i++) {
     const entrant = await makeEntrant(entryFee);
     const enterRes = fakeRes();
-    await enterShow(
-      { user: { id: entrant.owner.id }, params: { id: String(showId) }, body: { horseId: entrant.horse.id } },
+    await enterCompetitionShow(
+      { user: { id: entrant.owner.id }, body: { horseId: entrant.horse.id, showId } },
       enterRes,
     );
     expect(enterRes.statusCode).toBe(201);

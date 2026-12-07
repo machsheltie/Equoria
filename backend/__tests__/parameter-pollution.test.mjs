@@ -43,8 +43,9 @@ describe('Parameter Pollution Attack Integration Tests', () => {
   // exact new message plus the unchanged stored name.
   //
   // Equoria-0ys7m / Equoria-plw0h per-user CSRF binding. The CSRF-gated
-  // mutations here (PATCH /api/v1/horses/:id/name, POST /api/v1/horses/batch-update)
-  // run on the authRouter behind csrfProtection. The previous anonymous
+  // mutation here (PATCH /api/v1/horses/:id/name; POST /api/v1/horses/batch-update
+  // was removed, Equoria-xfzxz)
+  // runs on the authRouter behind csrfProtection. The previous anonymous
   // fetchCsrf(app) in beforeAll minted a token whose sessionIdentifier
   // (CSRF_SESSION_SALT) did not match req.user.id at validation time, so every
   // mutation 403'd at the CSRF gate before the pollution/validation middleware
@@ -376,91 +377,93 @@ describe('Parameter Pollution Attack Integration Tests', () => {
     });
   });
 
+  // Old contract: these five cases drove POST /api/v1/horses/batch-update, an
+  // always-refusing placeholder for bulk horse edits that existed only as their
+  // target. Owner ruling Q-DESK-511 A (Equoria-xfzxz) removed it and pointed them
+  // at the live horse write, PATCH /api/v1/horses/:id/name. Its body admits one
+  // string key, `name`, so each array payload is refused at the allow-list with
+  // the rename validator's exact message (the placeholder's 'Too many' and
+  // 'nested' wording belonged to its own array rules, which no live door has),
+  // and the stored name is pinned unchanged.
   describe('Array Parameter Manipulation', () => {
+    const expectRefusedUnchanged = async response => {
+      expect(response.body.success).toBe(false);
+      expect(response.body.message).toBe('Invalid rename payload: unexpected field');
+      expect(await storedName()).toBe(testHorse.name);
+    };
+
     it('should reject oversized arrays in batch operations', async () => {
       const largeArray = Array(1001)
         .fill(1)
         .map((_, i) => i);
 
-      const response = await request(app)
-        .post('/api/v1/horses/batch-update')
-        .set('Authorization', `Bearer ${validToken}`)
-        .set('Origin', 'http://localhost:3000')
-        .set('Cookie', __csrf__.cookieHeader)
-        .set('X-CSRF-Token', __csrf__.csrfToken)
+      const response = await renameRequest()
         .send({
           horseIds: largeArray,
         })
         .expect(400);
 
-      expect(response.body.success).toBe(false);
-      expect(response.body.message).toContain('Too many');
+      await expectRefusedUnchanged(response);
     });
 
     it('should reject mixed-type arrays', async () => {
-      const response = await request(app)
-        .post('/api/v1/horses/batch-update')
-        .set('Authorization', `Bearer ${validToken}`)
-        .set('Origin', 'http://localhost:3000')
-        .set('Cookie', __csrf__.cookieHeader)
-        .set('X-CSRF-Token', __csrf__.csrfToken)
+      const response = await renameRequest()
         .send({
           horseIds: [1, '2', null, undefined, {}, []],
         })
         .expect(400);
 
-      expect(response.body.success).toBe(false);
+      await expectRefusedUnchanged(response);
     });
 
     it('should reject negative indices in array parameters', async () => {
-      const response = await request(app)
-        .post('/api/v1/horses/batch-update')
-        .set('Authorization', `Bearer ${validToken}`)
-        .set('Origin', 'http://localhost:3000')
-        .set('Cookie', __csrf__.cookieHeader)
-        .set('X-CSRF-Token', __csrf__.csrfToken)
+      const response = await renameRequest()
         .send({
           horseIds: [1, 2, -1], // Negative index
         })
         .expect(400);
 
-      expect(response.body.success).toBe(false);
+      await expectRefusedUnchanged(response);
     });
 
     it('should reject sparse arrays with undefined holes', async () => {
       // eslint-disable-next-line no-sparse-arrays
       const sparseArray = [1, , , 4]; // Has undefined holes (intentional for security test)
 
-      const response = await request(app)
-        .post('/api/v1/horses/batch-update')
-        .set('Authorization', `Bearer ${validToken}`)
-        .set('Origin', 'http://localhost:3000')
-        .set('Cookie', __csrf__.cookieHeader)
-        .set('X-CSRF-Token', __csrf__.csrfToken)
+      const response = await renameRequest()
         .send({
           horseIds: sparseArray,
         })
         .expect(400);
 
-      expect(response.body.success).toBe(false);
+      await expectRefusedUnchanged(response);
     });
 
     it('should enforce maximum array nesting depth', async () => {
       const deeplyNested = [[[[[[[[[[1]]]]]]]]]]; // 10 levels deep
 
-      const response = await request(app)
-        .post('/api/v1/horses/batch-update')
-        .set('Authorization', `Bearer ${validToken}`)
-        .set('Origin', 'http://localhost:3000')
-        .set('Cookie', __csrf__.cookieHeader)
-        .set('X-CSRF-Token', __csrf__.csrfToken)
+      const response = await renameRequest()
         .send({
           data: deeplyNested,
         })
         .expect(400);
 
+      await expectRefusedUnchanged(response);
+    });
+
+    it('should reject an array nested past the request body depth cap', async () => {
+      // The app-wide JSON depth cap (requestBodySecurity, 32 levels) is the live
+      // nesting guard on every door; past it the body is refused before routing.
+      let nested = 1;
+      for (let level = 0; level < 40; level++) {
+        nested = [nested];
+      }
+
+      const response = await renameRequest().send({ name: nested }).expect(400);
+
       expect(response.body.success).toBe(false);
-      expect(response.body.message).toContain('nested');
+      expect(response.body.message).toContain('nesting too deep');
+      expect(await storedName()).toBe(testHorse.name);
     });
   });
 

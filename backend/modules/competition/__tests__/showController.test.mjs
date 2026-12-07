@@ -1,7 +1,7 @@
 /**
  * showController integration tests (Equoria-rr7 coverage sprint).
  *
- * Covers: createShow, getShows, enterShow, executeClosedShows.
+ * Covers: createShow, getShows, show entry (POST /competition/enter), executeClosedShows.
  * Routes live under authRouter at /api/v1/shows. executeClosedShows is called the
  * way the nightly show reaper calls it: its admin route, POST /shows/execute, was
  * retired (owner ruling q158, Equoria-s6cd0).
@@ -332,18 +332,25 @@ describe('POST /api/v1/shows/create', () => {
   });
 });
 
-// ─── POST /api/v1/shows/:id/enter ────────────────────────────────────────────────
+// Old contract: these cases ran on POST /api/v1/shows/:id/enter (show id in the
+// path). Owner ruling Q-DESK-511 A (2026-12-07) removed that duplicate door
+// (Equoria-xfzxz); every case now runs on the game's show-entry door, POST
+// /api/v1/competition/enter, with the show id in the body. Its refusals match:
+// ownership answers "Horse not found" (404), the shared entry rules answer the
+// age and health refusals, and the show-state and funds checks keep their codes.
 
-describe('POST /api/v1/shows/:id/enter', () => {
+// ─── POST /api/v1/competition/enter ────────────────────────────────────────────────
+
+describe('POST /api/v1/competition/enter', () => {
   it('returns 400 when horseId is missing', async () => {
     const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
     const res = await request(app)
-      .post(`/api/v1/shows/${createdShowId ?? 1}/enter`)
+      .post('/api/v1/competition/enter')
       .set('Origin', ORIGIN)
       .set('Authorization', `Bearer ${token}`)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({});
+      .send({ showId: createdShowId ?? 1 });
 
     // 400 (validation) or 404 (show not yet created in this run order) are both valid
     expect([400, 404]).toContain(res.status);
@@ -353,12 +360,12 @@ describe('POST /api/v1/shows/:id/enter', () => {
   it('returns 404 for a non-existent show', async () => {
     const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
     const res = await request(app)
-      .post('/api/v1/shows/999999999/enter')
+      .post('/api/v1/competition/enter')
       .set('Origin', ORIGIN)
       .set('Authorization', `Bearer ${token}`)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ horseId: horse.id });
+      .send({ horseId: horse.id, showId: 999999999 });
 
     expect(res.status).toBe(404);
     expect(res.body.success).toBe(false);
@@ -370,12 +377,12 @@ describe('POST /api/v1/shows/:id/enter', () => {
     }
     const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
     const res = await request(app)
-      .post(`/api/v1/shows/${createdShowId}/enter`)
+      .post('/api/v1/competition/enter')
       .set('Origin', ORIGIN)
       .set('Authorization', `Bearer ${token}`)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ horseId: horse.id });
+      .send({ horseId: horse.id, showId: createdShowId });
 
     // 201 on first entry; 409 if already entered
     expect([201, 409]).toContain(res.status);
@@ -385,19 +392,19 @@ describe('POST /api/v1/shows/:id/enter', () => {
   it('returns 401 without auth', async () => {
     const csrf = await fetchCsrf(app);
     const res = await request(app)
-      .post('/api/v1/shows/1/enter')
+      .post('/api/v1/competition/enter')
       .set('Origin', ORIGIN)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ horseId: horse.id });
+      .send({ horseId: horse.id, showId: 1 });
 
     expect(res.status).toBe(401);
   });
 });
 
-// ─── POST /api/v1/shows/:id/enter — additional validation paths ─────────────────
+// ─── POST /api/v1/competition/enter — additional validation paths ─────────────────
 
-describe('POST /api/v1/shows/:id/enter — additional validation paths', () => {
+describe('POST /api/v1/competition/enter — additional validation paths', () => {
   let ageTestHorseId;
   let injuredHorseId;
   let completedShowId;
@@ -488,12 +495,12 @@ describe('POST /api/v1/shows/:id/enter — additional validation paths', () => {
   it('returns 409 when show status is not open (line 174-177)', async () => {
     const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
     const res = await request(app)
-      .post(`/api/v1/shows/${completedShowId}/enter`)
+      .post('/api/v1/competition/enter')
       .set('Origin', ORIGIN)
       .set('Authorization', `Bearer ${token}`)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ horseId: horse.id });
+      .send({ horseId: horse.id, showId: completedShowId });
 
     expect(res.status).toBe(409);
     expect(res.body.success).toBe(false);
@@ -506,12 +513,12 @@ describe('POST /api/v1/shows/:id/enter — additional validation paths', () => {
     }
     const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
     const res = await request(app)
-      .post(`/api/v1/shows/${createdShowId}/enter`)
+      .post('/api/v1/competition/enter')
       .set('Origin', ORIGIN)
       .set('Authorization', `Bearer ${token}`)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ horseId: ageTestHorseId });
+      .send({ horseId: ageTestHorseId, showId: createdShowId });
 
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
@@ -524,12 +531,12 @@ describe('POST /api/v1/shows/:id/enter — additional validation paths', () => {
     }
     const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
     const res = await request(app)
-      .post(`/api/v1/shows/${createdShowId}/enter`)
+      .post('/api/v1/competition/enter')
       .set('Origin', ORIGIN)
       .set('Authorization', `Bearer ${token}`)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ horseId: injuredHorseId });
+      .send({ horseId: injuredHorseId, showId: createdShowId });
 
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
@@ -540,12 +547,12 @@ describe('POST /api/v1/shows/:id/enter — additional validation paths', () => {
   it('returns 201 when show has entry fee and user has sufficient funds (lines 207-217)', async () => {
     const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
     const res = await request(app)
-      .post(`/api/v1/shows/${feeShowId}/enter`)
+      .post('/api/v1/competition/enter')
       .set('Origin', ORIGIN)
       .set('Authorization', `Bearer ${token}`)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ horseId: horse.id });
+      .send({ horseId: horse.id, showId: feeShowId });
 
     // 201 (success) or 409 (already entered)
     expect([201, 409]).toContain(res.status);
@@ -585,12 +592,12 @@ describe('POST /api/v1/shows/:id/enter — additional validation paths', () => {
 
     const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${brokeToken}`] });
     const res = await request(app)
-      .post(`/api/v1/shows/${feeShowId}/enter`)
+      .post('/api/v1/competition/enter')
       .set('Origin', ORIGIN)
       .set('Authorization', `Bearer ${brokeToken}`)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ horseId: brokeHorse.id });
+      .send({ horseId: brokeHorse.id, showId: feeShowId });
 
     expect(res.status).toBe(402);
     expect(res.body.success).toBe(false);
@@ -598,9 +605,9 @@ describe('POST /api/v1/shows/:id/enter — additional validation paths', () => {
   });
 });
 
-// ─── POST /api/v1/shows/:id/enter — horse not owned (line 195) ──────────────────
+// ─── POST /api/v1/competition/enter — horse not owned (line 195) ──────────────────
 
-describe('POST /api/v1/shows/:id/enter — horse not owned by requesting user', () => {
+describe('POST /api/v1/competition/enter — horse not owned by requesting user', () => {
   it('returns 404 when horse exists but belongs to another user (line 195)', async () => {
     if (!createdShowId) {
       return;
@@ -608,12 +615,12 @@ describe('POST /api/v1/shows/:id/enter — horse not owned by requesting user', 
     // horse belongs to user, but we use execToken (execUser) to try entering it
     const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${execToken}`] });
     const res = await request(app)
-      .post(`/api/v1/shows/${createdShowId}/enter`)
+      .post('/api/v1/competition/enter')
       .set('Origin', ORIGIN)
       .set('Authorization', `Bearer ${execToken}`)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ horseId: horse.id });
+      .send({ horseId: horse.id, showId: createdShowId });
 
     // horse.userId = user.id, but execToken belongs to execUser → horse not found
     expect(res.status).toBe(404);
@@ -622,9 +629,9 @@ describe('POST /api/v1/shows/:id/enter — horse not owned by requesting user', 
   });
 });
 
-// ─── POST /api/v1/shows/:id/enter — show is full (line 182-183) ─────────────────
+// ─── POST /api/v1/competition/enter — show is full (line 182-183) ─────────────────
 
-describe('POST /api/v1/shows/:id/enter — unlimited entries (Equoria-nx8t1 R3)', () => {
+describe('POST /api/v1/competition/enter — unlimited entries (Equoria-nx8t1 R3)', () => {
   let fullShowId;
   const fullShowCleanup = createCleanupTracker();
 
@@ -670,12 +677,12 @@ describe('POST /api/v1/shows/:id/enter — unlimited entries (Equoria-nx8t1 R3)'
     // Second horse must STILL be accepted (201) — no cap is enforced.
     const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
     const res = await request(app)
-      .post(`/api/v1/shows/${fullShowId}/enter`)
+      .post('/api/v1/competition/enter')
       .set('Origin', ORIGIN)
       .set('Authorization', `Bearer ${token}`)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ horseId: horse.id });
+      .send({ horseId: horse.id, showId: fullShowId });
 
     expect(res.status).toBe(201);
     expect(res.body.success).toBe(true);
@@ -685,9 +692,9 @@ describe('POST /api/v1/shows/:id/enter — unlimited entries (Equoria-nx8t1 R3)'
   });
 });
 
-// ─── POST /api/v1/shows/:id/enter — already-closed show path (line 179) ─────────
+// ─── POST /api/v1/competition/enter — already-closed show path (line 179) ─────────
 
-describe('POST /api/v1/shows/:id/enter — already-closed show path', () => {
+describe('POST /api/v1/competition/enter — already-closed show path', () => {
   let closedShowId;
   const closedShowCleanup = createCleanupTracker();
 
@@ -720,12 +727,12 @@ describe('POST /api/v1/shows/:id/enter — already-closed show path', () => {
 
     const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
     const res = await request(app)
-      .post(`/api/v1/shows/${closedShowId}/enter`)
+      .post('/api/v1/competition/enter')
       .set('Origin', ORIGIN)
       .set('Authorization', `Bearer ${token}`)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ horseId: horse.id });
+      .send({ horseId: horse.id, showId: closedShowId });
 
     expect(res.status).toBe(409);
     expect(res.body.success).toBe(false);
