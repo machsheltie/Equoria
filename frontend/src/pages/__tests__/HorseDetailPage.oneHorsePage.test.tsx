@@ -158,7 +158,7 @@ describe('HorseDetailPage for a foal (Equoria-jaeot)', () => {
     // so the age is said once, in Horse Details.
     expect(await screen.findByTestId('horse-age')).toHaveTextContent('4 days old');
     expect(screen.queryByTestId('horse-detail-age')).not.toBeInTheDocument();
-    expect(screen.getByTestId('horse-bond')).toHaveTextContent('15');
+    expect(await screen.findByTestId('horse-bond')).toHaveTextContent('15');
 
     expect(screen.queryByTestId('horse-care')).not.toBeInTheDocument();
     expect(screen.queryByText(/Tonight.s Care/)).not.toBeInTheDocument();
@@ -181,24 +181,22 @@ describe('HorseDetailPage for a foal (Equoria-jaeot)', () => {
     const pending = new Promise<void>((resolve) => {
       releaseDevelopment = resolve;
     });
-    servePage(
-      { ...foal, dateOfBirth: development.birthDate, bondScore: development.bondScore },
-      async () => {
-        await pending;
-        return HttpResponse.json({ success: true, data: development });
-      }
-    );
+    servePage({ ...foal, dateOfBirth: development.birthDate }, async () => {
+      await pending;
+      return HttpResponse.json({ success: true, data: development });
+    });
     renderPage();
 
     try {
       expect(await screen.findByTestId('horse-age')).toHaveTextContent('1 year old (9 days)');
-      expect(screen.getByTestId('horse-bond')).toHaveTextContent('27');
       expect(screen.getByRole('status', { name: 'Loading foal development' })).toBeVisible();
+      expect(screen.queryByRole('meter', { name: 'Bond' })).not.toBeInTheDocument();
     } finally {
       releaseDevelopment();
     }
     const section = screen.getByRole('region', { name: 'Foal Development' });
     expect(await within(section).findByText('Hoof Handling with the groom')).toBeVisible();
+    expect(screen.getByRole('meter', { name: 'Bond' })).toHaveAttribute('aria-valuenow', '27');
     expect(within(section).getByText('Bond 25')).toBeVisible();
     expect(within(section).queryByText('Bond 50')).not.toBeInTheDocument();
   });
@@ -216,13 +214,15 @@ describe('HorseDetailPage for a foal (Equoria-jaeot)', () => {
 
     const section = await screen.findByRole('region', { name: 'Foal Development' });
     expect(await within(section).findByRole('alert')).toBeVisible();
+    expect(screen.queryByRole('meter', { name: 'Bond' })).not.toBeInTheDocument();
     expect(within(section).queryByText('No groom activities recorded yet')).not.toBeInTheDocument();
     await userEvent.click(within(section).getByRole('button', { name: 'Try Again' }));
     expect(await within(section).findByText('No groom activities recorded yet')).toBeVisible();
     expect(within(section).getByText('No badges earned yet')).toBeVisible();
+    expect(screen.getByRole('meter', { name: 'Bond' })).toHaveAttribute('aria-valuenow', '15');
   });
 
-  it('refreshes the activity and earned badge after grooming on the horse page', async () => {
+  it('refreshes bond, activity and the earned badge together after grooming', async () => {
     const ungroomed = { ...foal, bondScore: 22 };
     const empty = emptyDevelopment(ungroomed);
     const activity = {
@@ -272,6 +272,7 @@ describe('HorseDetailPage for a foal (Equoria-jaeot)', () => {
 
     const section = await screen.findByRole('region', { name: 'Foal Development' });
     expect(await within(section).findByText('No badges earned yet')).toBeVisible();
+    expect(screen.getByRole('meter', { name: 'Bond' })).toHaveAttribute('aria-valuenow', '22');
     const groom = screen.getByRole('button', { name: 'Groom Horse' });
     await waitFor(() => expect(groom).toBeEnabled());
     await userEvent.click(groom);
@@ -279,6 +280,7 @@ describe('HorseDetailPage for a foal (Equoria-jaeot)', () => {
 
     expect(await within(section).findByText('Confidence Walk with the groom')).toBeVisible();
     expect(within(section).getByText('Bond 25')).toBeVisible();
+    expect(screen.getByRole('meter', { name: 'Bond' })).toHaveAttribute('aria-valuenow', '27');
   });
 
   it('does not request foal development at 21 Eastern game days', async () => {
@@ -290,6 +292,7 @@ describe('HorseDetailPage for a foal (Equoria-jaeot)', () => {
     renderPage();
 
     expect(await screen.findByTestId('horse-age')).toHaveTextContent('3 years old');
+    expect(screen.getByRole('meter', { name: 'Bond' })).toHaveAttribute('aria-valuenow', '15');
     expect(screen.queryByRole('region', { name: 'Foal Development' })).not.toBeInTheDocument();
     expect(requestCount).toBe(0);
   });

@@ -184,6 +184,7 @@ describe('the horse page in visitor mode is the owner page, read-only', () => {
     renderAt('/horses/99');
 
     expect(await screen.findByTestId('horse-age')).toHaveTextContent('4 days old');
+    expect(screen.getByRole('meter', { name: 'Bond' })).toHaveAttribute('aria-valuenow', '40');
     expect(screen.queryByRole('region', { name: 'Foal Development' })).not.toBeInTheDocument();
     expect(developmentReads).toBe(0);
   });

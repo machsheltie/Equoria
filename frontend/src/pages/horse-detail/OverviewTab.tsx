@@ -34,6 +34,7 @@ import FoalDevelopmentSection from './FoalDevelopmentSection';
 import { useHorseVisitData } from './horseVisitContext';
 import { InlineError } from '@/components/ui/state';
 import { HealthLevelBar } from '@/components/horse/HealthLevelBar';
+import { useFoalDevelopment } from '@/hooks/api/useBreeding';
 import { useHorseCareStatus } from '@/hooks/api/useHorseCareStatus';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { getBreedName } from '@/lib/utils';
@@ -86,9 +87,14 @@ const OverviewTab: React.FC<{
   // Visitor mode (q205): the care dates are the owner's read; a visitor's page
   // shows the rest of Horse Details and the Care Team from the visit.
   const visit = useHorseVisitData();
-  const careStatus = useHorseCareStatus(visit ? 0 : Number(horse.id));
+  const horseId = Number(horse.id);
+  const careStatus = useHorseCareStatus(visit ? 0 : horseId);
   const care = visit ? undefined : careStatus.data;
   const ageInDays = horseAgeDays(horse.dateOfBirth);
+  const isOwnedFoal = !visit && ageInDays !== null && ageInDays < youngHorseDays;
+  const development = useFoalDevelopment(isOwnedFoal ? horseId : 0);
+  const foalBondScore = development.isSuccess ? development.data?.bondScore : undefined;
+  const bondScore = isOwnedFoal ? foalBondScore : horse.bondScore;
 
   return (
     <div className="space-y-6" data-testid="horse-detail-overview">
@@ -108,26 +114,26 @@ const OverviewTab: React.FC<{
               level={horse.feedHealth}
               testId="hunger-status-bar"
             />
-            {typeof horse.bondScore === 'number' && (
+            {typeof bondScore === 'number' && (
               <div data-testid="horse-bond">
                 <div className="horse-status__bond-head">
                   <p className="fantasy-caption text-[var(--text-secondary)]">Bond</p>
                   <p className="fantasy-body text-[var(--text-primary)] tabular-nums">
-                    {horse.bondScore}
+                    {bondScore}
                   </p>
                 </div>
                 <div
                   className="horse-status__bond-track"
                   role="meter"
                   aria-label="Bond"
-                  aria-valuenow={horse.bondScore}
+                  aria-valuenow={bondScore}
                   aria-valuemin={0}
                   aria-valuemax={100}
                 >
                   <div
                     className="horse-status__bond-fill"
                     style={{
-                      transform: `scaleX(${Math.min(100, Math.max(0, horse.bondScore)) / 100})`,
+                      transform: `scaleX(${Math.min(100, Math.max(0, bondScore)) / 100})`,
                     }}
                   />
                 </div>
@@ -215,16 +221,10 @@ const OverviewTab: React.FC<{
       {visit ? (
         <VisitorCareTeam careTeam={visit.careTeam ?? null} />
       ) : (
-        <CareTeamSection
-          horseId={Number(horse.id)}
-          onAssignRider={onAssignRider}
-          careDates={care}
-        />
+        <CareTeamSection horseId={horseId} onAssignRider={onAssignRider} careDates={care} />
       )}
 
-      {!visit && ageInDays !== null && ageInDays < youngHorseDays && (
-        <FoalDevelopmentSection horseId={Number(horse.id)} />
-      )}
+      {isOwnedFoal && <FoalDevelopmentSection development={development} />}
 
       {horse.traits && horse.traits.length > 0 && (
         <div>

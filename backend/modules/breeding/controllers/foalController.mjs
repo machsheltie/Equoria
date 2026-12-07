@@ -52,7 +52,7 @@ export async function getFoalDevelopmentHandler(req, res) {
     logger.info(`[foalController] GET /api/foals/${foalId}/development`);
 
     // Reading a foal never assigns it a groom (owner ruling 2026-10-28, q153).
-    const developmentData = await getFoalDevelopment(foalId);
+    const developmentData = await getFoalDevelopment(foalId, req.user.id);
 
     res.json({ success: true, data: developmentData });
   } catch (error) {
@@ -63,10 +63,10 @@ export async function getFoalDevelopmentHandler(req, res) {
     // branch — converting that status is out of scope. Fail-closed: any other
     // error (e.g. a future ERR_MODULE_NOT_FOUND import failure) is NOT string-
     // matched into a misleading 404; it surfaces loudly as 500.
-    if (
-      (AppError.isAppError(error) && error.statusCode === 404) ||
-      error.message.includes('not a foal')
-    ) {
+    if (AppError.isAppError(error) && error.statusCode === 404) {
+      return res.status(404).json({ success: false, message: error.message, status: error.status });
+    }
+    if (error.message.includes('not a foal')) {
       return res.status(404).json({ success: false, message: error.message });
     }
     res.status(500).json({ success: false, message: 'Internal server error' });

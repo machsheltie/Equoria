@@ -1,7 +1,7 @@
 import { EmptyState } from '@/components/ui/EmptyState';
 import { GameBadge } from '@/components/ui/game/GameBadge';
 import { ErrorState, SectionLoading } from '@/components/ui/state';
-import { useFoalDevelopment } from '@/hooks/api/useBreeding';
+import type { useFoalDevelopment } from '@/hooks/api/useBreeding';
 import { formatDate } from '@/lib/formatDate';
 import { userMessageFor } from '@/lib/http/userMessage';
 
@@ -13,8 +13,11 @@ const badgeLabels = [
   ['first-trait', 'First Trait'],
 ] as const;
 
-export default function FoalDevelopmentSection({ horseId }: { horseId: number }) {
-  const development = useFoalDevelopment(horseId);
+export default function FoalDevelopmentSection({
+  development,
+}: {
+  development: ReturnType<typeof useFoalDevelopment>;
+}) {
   const activities = development.data?.activityHistory ?? [];
   const earnedIds = new Set(development.data?.completedMilestones.map(({ id }) => id));
   const badges = badgeLabels.filter(([id]) => earnedIds.has(id));

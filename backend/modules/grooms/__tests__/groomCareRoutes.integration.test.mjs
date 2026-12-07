@@ -126,6 +126,7 @@ beforeAll(async () => {
   cleanup.add(() => prisma.foalActivity.deleteMany({ where: { foalId: { in: horseIds } } }), 'foalActivity');
   cleanup.add(() => prisma.groomHorseSynergy.deleteMany({ where: { horseId: { in: horseIds } } }), 'groomHorseSynergy');
   cleanup.add(() => prisma.groomAssignment.deleteMany({ where: { foalId: { in: horseIds } } }), 'groomAssignment');
+  cleanup.add(() => prisma.horseSale.deleteMany({ where: { horseId: { in: horseIds } } }), 'horseSale');
   cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
   cleanup.add(() => prisma.groom.deleteMany({ where: { id: { in: groomIds } } }), 'grooms');
   cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'users');
@@ -529,6 +530,53 @@ describe('groom horse: foals follow the band schedule', () => {
     const retry = await get(alice, developmentUrl);
     expect(retry.status).toBe(200);
     expect(retry.body.data).toEqual(response.body.data);
+  }, 60000);
+
+  it('rejects the seller’s development read queued behind a marketplace purchase', async () => {
+    const foal = await makeHorse(alice, 'development-sale', { ageDays: 3, bondScore: 25 });
+    const assignment = await assign(alice, foal, await makeGroom(alice, 'development-sale-groom'));
+    await prisma.horse.update({
+      where: { id: foal.id },
+      data: { forSale: true, salePrice: 100 },
+    });
+    const developmentUrl = `/api/v1/foals/${foal.id}/development`;
+    const nonOwner = await get(bob, developmentUrl);
+    expect(nonOwner.status).toBe(404);
+
+    // The purchase changes the owner before ending the old groom assignment.
+    const barrier = await holdLock(
+      barrierClient,
+      tx => tx.$queryRaw`SELECT "id" FROM "groom_assignments" WHERE "id" = ${assignment.id} FOR UPDATE`,
+    );
+    const purchase = Promise.resolve(post(bob, `/api/v1/marketplace/buy/${foal.id}`));
+    let sellerRead;
+    try {
+      await barrier.waitForQueued(1, 4000);
+      sellerRead = Promise.resolve(get(alice, developmentUrl));
+      await barrier.waitForQueued(2, 4000);
+    } finally {
+      await barrier.release();
+      await Promise.allSettled([purchase, sellerRead]);
+    }
+
+    expect((await purchase).status).toBe(200);
+    const denied = await sellerRead;
+    expect(denied.status).toBe(404);
+    expect(denied.body).toEqual({
+      success: false,
+      message: 'Foal not found',
+      status: 'fail',
+    });
+    expect(denied.body).toEqual(nonOwner.body);
+    expect(await prisma.foalDevelopment.count({ where: { foalId: foal.id } })).toBe(0);
+
+    const allowed = await get(bob, developmentUrl);
+    expect(allowed.status).toBe(200);
+    expect(allowed.body.data).toMatchObject({
+      foal: { id: foal.id },
+      bondScore: 25,
+      completedMilestones: [{ id: 'bond-25', timestamp: expect.any(String) }],
+    });
   }, 60000);
 
   it('the birth day is day 1, day 21 is the last foal day, and day 22 is grown', async () => {

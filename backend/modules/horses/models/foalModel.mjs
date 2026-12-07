@@ -32,10 +32,11 @@ function parseFoalId(foalId) {
 /**
  * Get foal development data including current status and activity history
  * @param {number} foalId - ID of the foal
+ * @param {string} [ownerId] - Required current owner for an authenticated player read
  * @returns {Object} - Foal development data with current status and activity log
  * @throws {Error} - If validation fails or database error occurs
  */
-async function getFoalDevelopment(foalId) {
+async function getFoalDevelopment(foalId, ownerId) {
   const parsedFoalId = parseFoalId(foalId);
 
   logger.info(`[foalModel.getFoalDevelopment] Getting development data for foal ${parsedFoalId}`);
@@ -43,10 +44,10 @@ async function getFoalDevelopment(foalId) {
   const development = await prisma.$transaction(
     async tx => {
       // Grooming locks Horse before updating bond, activity and milestones.
-      // Take the same lock before reading any of those fields.
+      // Take the same lock before reading those fields or checking current ownership.
       await tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${parsedFoalId} FOR UPDATE`;
       const foal = await tx.horse.findUnique({
-        where: { id: parsedFoalId },
+        where: { id: parsedFoalId, ...(ownerId === undefined ? {} : { userId: ownerId }) },
         select: {
           id: true,
           name: true,
