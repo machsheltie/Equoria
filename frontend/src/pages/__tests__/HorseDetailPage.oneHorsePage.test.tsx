@@ -35,22 +35,21 @@ const birthDateDaysAgo = (days: number) =>
 const foal = {
   id: foalId,
   name: 'TestFixture-Starling',
-  breed: 'Arabian',
+  // The detail read's row shape (Equoria-yzmos): breed relation, sex, flat stats.
+  breed: { id: 2, name: 'Arabian' },
   age: 0,
   sex: 'Filly',
-  gender: 'Filly',
   dateOfBirth: birthDateDaysAgo(4),
   healthStatus: 'Excellent',
   bondScore: 15,
   displayedHealth: 'Excellent',
   feedHealth: 'Good',
-  stats: {},
   disciplineScores: {},
   traits: [],
 };
 
 const development = {
-  foal: { id: foalId, name: foal.name, age: 1, breed: foal.breed, owner: 'Stacey' },
+  foal: { id: foalId, name: foal.name, age: 1, breed: foal.breed.name, owner: 'Stacey' },
   ageInDays: 9,
   ageInWeeks: 1,
   birthDate: birthDateDaysAgo(9),

@@ -3,7 +3,7 @@
  *
  * Tests that horse hooks fetch real data via MSW:
  * - useHorses: returns HorseListItemDto[] (the list wire shape) from GET /api/v1/horses
- * - useHorse: returns single HorseSummary from GET /api/v1/horses/:id
+ * - useHorse: returns single HorseSummary (the detail wire shape) from GET /api/v1/horses/:id
  * - useHorse(999): surfaces 404 error
  * - horseQueryKeys: correct query key structure
  */
@@ -90,11 +90,23 @@ describe('useHorse', () => {
     expect(result.current.data?.healthStatus).toBe('Good');
   });
 
-  it('returns horse with full stats', async () => {
+  // The detail read sends the whole Horse row (Equoria-yzmos): the stats are
+  // flat columns, `sex` not `gender`, `breed` the relation object. useHorse
+  // returns that payload as sent (the page normalizes it later).
+  it('returns horse with flat stat columns, not a nested stats object', async () => {
     const { result } = renderHook(() => useHorse(1), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data?.stats.agility).toBe(65);
-    expect(result.current.data?.stats.strength).toBe(60);
+    expect(result.current.data?.agility).toBe(65);
+    expect(result.current.data?.strength).toBe(60);
+    expect(result.current.data).not.toHaveProperty('stats');
+  });
+
+  it('returns horse with breed as the relation object and sex, not gender', async () => {
+    const { result } = renderHook(() => useHorse(1), { wrapper: createWrapper() });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.breed).toMatchObject({ id: 1, name: 'Thoroughbred' });
+    expect(result.current.data?.sex).toBe('Stallion');
+    expect(result.current.data).not.toHaveProperty('gender');
   });
 
   it('returns horse with disciplineScores', async () => {

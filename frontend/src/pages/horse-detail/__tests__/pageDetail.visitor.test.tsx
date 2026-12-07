@@ -313,7 +313,18 @@ describe('the horse page in visitor mode is the owner page, read-only', () => {
   it('replaces the owner-only Health & Vet tab with the mare’s Progeny links', async () => {
     server.use(
       http.get(`${base}/api/v1/horses/99`, () =>
-        HttpResponse.json({ success: true, data: { ...visit, sex: 'Mare' } })
+        // The owner read sends the row shape: breed relation and flat stat
+        // columns, no nested stats (Equoria-yzmos).
+        HttpResponse.json({
+          success: true,
+          data: {
+            ...visit,
+            ...visit.stats,
+            stats: undefined,
+            breed: { id: visit.breedId, name: visit.breed },
+            sex: 'Mare',
+          },
+        })
       ),
       http.get(`${base}/api/v1/horses/99/overview`, () =>
         HttpResponse.json({

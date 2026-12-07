@@ -124,12 +124,13 @@ describe('Hub horse card stats (Equoria-qqhwh)', () => {
             {
               id: 11,
               name: 'Statline',
-              breed: 'Thoroughbred',
+              breed: { id: 1, name: 'Thoroughbred' },
               sex: 'Mare',
               age: 6,
               ageYears: 6,
-              // Only speed is present, and it is a genuine zero.
-              stats: { speed: 0 },
+              // Only speed is present, and it is a genuine zero. The list sends
+              // the stats as flat columns (Equoria-yzmos).
+              speed: 0,
             },
           ],
         })

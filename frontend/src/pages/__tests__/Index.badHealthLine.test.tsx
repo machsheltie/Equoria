@@ -20,7 +20,7 @@ function badHealthHorse(id: number, name: string, feedHealth: string) {
   return {
     id,
     name,
-    breed: 'Thoroughbred',
+    breed: { id: 1, name: 'Thoroughbred' },
     sex: 'Mare',
     age: 6,
     ageYears: 6,
@@ -28,7 +28,6 @@ function badHealthHorse(id: number, name: string, feedHealth: string) {
     vetHealth: 'Bad',
     feedHealth,
     displayedHealth: 'Bad',
-    stats: {},
   };
 }
 

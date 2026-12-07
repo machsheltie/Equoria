@@ -2,7 +2,7 @@
  * HorseDetailPage Integration Tests (Story 8.3: Horse Management Live)
  *
  * Tests that HorseDetailPage renders real horse data from MSW:
- * - Horse name, breed, age, gender, healthStatus from GET /api/horses/:id
+ * - Horse name, breed, age, sex (shown as gender), healthStatus from GET /api/v1/horses/:id
  * - Loading spinner renders while data fetches
  * - Error state "Horse Not Found" for id 999
  *
@@ -60,9 +60,9 @@ describe('HorseDetailPage — Story 8.3 Live Data', () => {
 
   it('renders horse gender from the API (AC: 2)', async () => {
     renderHorseDetailPage('1');
-    // Horse Details' Gender row.
+    // Horse Details' Gender row: the row's `sex`, as the API sends it (Equoria-yzmos).
     const details = await screen.findByRole('region', { name: 'Horse Details' });
-    expect(within(details).getByText('stallion')).toBeInTheDocument();
+    expect(within(details).getByText('Stallion')).toBeInTheDocument();
   });
 
   it('renders horse healthStatus from the API (AC: 2)', async () => {

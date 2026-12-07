@@ -36,11 +36,12 @@ import { userMessageFor } from '@/lib/http/userMessage';
 import { getXPProgressPercent } from '@/lib/xp-utils';
 import { isFemaleHorseSex, isMaleHorseSex } from '@/lib/utils';
 import { retirementAgeYears } from '@/lib/horseAgePolicy';
-import type { HorseCardData, HorseSummary } from '@/lib/api-client';
+import type { HorseCardData } from '@/lib/api-client';
+import type { SimpleHorseStats } from '@/lib/api/types';
 
-/** Resolve stat value from flat fields or nested stats object — used by list view's top-stat reducer. */
-function getStat(horse: HorseCardData, stat: keyof HorseSummary['stats']): number {
-  return (horse[stat] as number | undefined) ?? horse.stats?.[stat] ?? 0;
+/** Resolve a stat from the horse's flat stat columns — used by list view's top-stat reducer. */
+function getStat(horse: HorseCardData, stat: keyof SimpleHorseStats): number {
+  return horse[stat] ?? 0;
 }
 
 /* ─── Helpers ────────────────────────────────────────────────────────── */
@@ -57,7 +58,7 @@ function getStat(horse: HorseCardData, stat: keyof HorseSummary['stats']): numbe
  */
 function getHorseCategory(horse: HorseCardData): string {
   const age = horse.ageYears;
-  const sex = horse.sex ?? horse.gender;
+  const sex = horse.sex;
   if (age >= retirementAgeYears) return 'retired';
   if (isMaleHorseSex(sex)) return age < 3 ? 'colts' : 'stallions';
   if (isFemaleHorseSex(sex)) return age < 3 ? 'fillies' : 'mares';
@@ -291,7 +292,7 @@ const StableView = () => {
               <span>Cooldown</span>
             </div>
             {paginated.map((horse) => {
-              const allStats: (keyof HorseSummary['stats'])[] = [
+              const allStats: (keyof SimpleHorseStats)[] = [
                 'speed',
                 'agility',
                 'stamina',

@@ -22,25 +22,24 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Routes, Route, MockAuthProvider } from '../../../test/utils';
 import { vi } from 'vitest';
 
-// Mock horse data for testing (NO MOCKING - real data structures)
+// Mock horse data for testing (NO MOCKING - real data structures). The detail
+// read sends the Horse row: `breed` as the relation object, `sex` and the stats
+// as flat columns (Equoria-yzmos).
 export const mockHorse = {
   id: 1,
   name: 'Thunder',
-  breed: 'Thoroughbred',
+  breed: { id: 1, name: 'Thoroughbred' },
   age: 5,
-  gender: 'Stallion',
+  sex: 'Stallion',
   dateOfBirth: '2020-03-15',
   healthStatus: 'Excellent',
   description: 'A magnificent thoroughbred with exceptional speed and stamina.',
   imageUrl: 'https://example.com/horses/thunder.jpg',
-  stats: {
-    speed: 85,
-    stamina: 80,
-    agility: 75,
-    strength: 82,
-    intelligence: 78,
-    health: 95,
-  },
+  speed: 85,
+  stamina: 80,
+  agility: 75,
+  strength: 82,
+  intelligence: 78,
   disciplineScores: {
     'Western Pleasure': 85,
     Dressage: 70,

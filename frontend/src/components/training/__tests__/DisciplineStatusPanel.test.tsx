@@ -166,13 +166,13 @@ describe('DisciplineStatusPanel — current scores and retired history surface',
           data: {
             id: 7,
             name: 'TestFixture-Scored',
-            breed: 'Thoroughbred',
-            gender: 'mare',
+            // The detail read's row shape (Equoria-yzmos).
+            breed: { id: 1, name: 'Thoroughbred' },
+            sex: 'Mare',
             age: 5,
             ageYears: 5,
             dateOfBirth: '2020-01-01T00:00:00Z',
             healthStatus: 'Good',
-            stats: {},
             disciplineScores: { Dressage: 40, 'Show Jumping': 12 },
           },
         })

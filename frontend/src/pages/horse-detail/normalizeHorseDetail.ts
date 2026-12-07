@@ -84,15 +84,17 @@ function markingsFrom(phenotype: Record<string, unknown> | null): HorseMarkings 
 }
 
 export function normalizeHorseDetail(raw: HorseSummary): Horse {
-  // The API returns a Prisma relation object { id, name, ... } for breed, but the
-  // page and its tabs expect the plain breed name.
-  const breed = typeof raw.breed === 'string' ? raw.breed : (raw.breed?.name ?? '');
+  // The API returns the Prisma relation object { id, name, ... } for breed
+  // (null when the row has no breedId), but the page and its tabs expect the
+  // plain breed name.
+  const breed = raw.breed?.name ?? '';
 
-  // The Prisma model stores `sex` (e.g. "MARE"); the page's Horse uses `gender`.
-  const gender = raw.gender || raw.sex || '';
+  // The Prisma model stores `sex` (e.g. "Mare"); the page's Horse calls it `gender`.
+  const gender = raw.sex || '';
 
-  // A Prisma raw query can return the twelve stats flat instead of nested.
-  const stats: HorseStats = raw.stats ?? {
+  // The row carries the twelve stats as flat columns (Equoria-yzmos: the detail
+  // read never sends a nested `stats` object); the page groups them.
+  const stats: HorseStats = {
     precision: raw.precision ?? 0,
     strength: raw.strength ?? 0,
     speed: raw.speed ?? 0,

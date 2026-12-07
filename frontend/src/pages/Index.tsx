@@ -39,16 +39,17 @@ import {
   horseNeedsCare,
 } from '@/lib/utils/care-status-utils';
 import { useReadyToTrainCount } from '@/hooks/api/useTraining';
-import type { HorseCardData, HorseSummary } from '@/lib/api-client';
+import type { HorseCardData } from '@/lib/api-client';
+import type { SimpleHorseStats } from '@/lib/api/types';
 import { userMessageFor } from '@/lib/http/userMessage';
 
 /**
- * Resolve stat value from flat fields or nested stats object. An absent stat is
+ * Resolve a stat from the horse's flat stat columns. An absent stat is
  * null (rendered "—"), never 0 — a real zero stat must stay distinguishable
  * (Equoria-qqhwh).
  */
-function getStat(horse: HorseCardData, stat: keyof HorseSummary['stats']): number | null {
-  return (horse[stat] as number | undefined) ?? horse.stats?.[stat] ?? null;
+function getStat(horse: HorseCardData, stat: keyof SimpleHorseStats): number | null {
+  return horse[stat] ?? null;
 }
 
 /* ─── Legacy route-local horse summary; not a reusable design pattern ─── */

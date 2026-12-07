@@ -20,9 +20,10 @@ import { careChipStatus, trainingCooldownChip } from '@/lib/utils/care-status-ut
 import { getPregnancyProgress, gestationDays } from '@/lib/utils/pregnancyChances';
 import { CareChip } from '@/components/common/CareChip';
 import { GoldBorderFrame } from '@/components/ui/GoldBorderFrame';
-import type { HorseCardData, HorseSummary } from '@/lib/api-client';
+import type { HorseCardData } from '@/lib/api-client';
+import type { SimpleHorseStats } from '@/lib/api/types';
 
-const statKeys: { label: string; key: keyof HorseSummary['stats'] }[] = [
+const statKeys: { label: string; key: keyof SimpleHorseStats }[] = [
   { label: 'PRC', key: 'precision' },
   { label: 'STR', key: 'strength' },
   { label: 'SPD', key: 'speed' },
@@ -37,8 +38,8 @@ const statKeys: { label: string; key: keyof HorseSummary['stats'] }[] = [
   { label: 'FCS', key: 'focus' },
 ];
 
-function getStat(horse: HorseCardData, stat: keyof HorseSummary['stats']): number {
-  return (horse[stat] as number | undefined) ?? horse.stats?.[stat] ?? 0;
+function getStat(horse: HorseCardData, stat: keyof SimpleHorseStats): number {
+  return horse[stat] ?? 0;
 }
 
 interface HorseCardProps {
@@ -64,7 +65,7 @@ export function HorseCard({
   'data-testid': dataTestId = 'horse-card',
 }: HorseCardProps) {
   const age = horse.ageYears;
-  const sex = horse.sex ?? horse.gender ?? '';
+  const sex = horse.sex ?? '';
   const isLegendary = !!(horse as unknown as Record<string, unknown>).isLegendary;
   const traits = horse.traits ?? (horse.trait ? [horse.trait] : []);
   const cooldown = trainingCooldownChip(horse.trainingCooldown);

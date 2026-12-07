@@ -28,20 +28,21 @@ function detail(overrides: Partial<HorseSummary> = {}): HorseSummary {
     breed: { id: 3, name: 'Arabian' },
     age: 5,
     ageYears: 5,
-    gender: '',
     sex: 'Mare',
     dateOfBirth: '2021-01-01T00:00:00.000Z',
     healthStatus: 'Good',
-    stats,
+    ...stats,
     disciplineScores: {},
     ...overrides,
   };
 }
 
 describe('normalizeHorseDetail', () => {
-  it('reads the breed name off the relation object and keeps a plain string as is', () => {
+  // Old contract: a plain string breed was kept as is. Equoria-yzmos: the detail
+  // read only ever sends the Breed relation object, null for a row without a breedId.
+  it('reads the breed name off the relation object; a row without a breed has none', () => {
     expect(normalizeHorseDetail(detail()).breed).toBe('Arabian');
-    expect(normalizeHorseDetail(detail({ breed: 'Thoroughbred' })).breed).toBe('Thoroughbred');
+    expect(normalizeHorseDetail(detail({ breed: null })).breed).toBe('');
   });
 
   // Equoria-u0jop: the detail page dropped displayedHealth, so its health badge
@@ -57,19 +58,19 @@ describe('normalizeHorseDetail', () => {
     ]);
   });
 
-  it('falls back to sex when gender is empty', () => {
+  // Old contract: a `gender` on the payload won over `sex`. Equoria-yzmos: the
+  // detail read sends `sex` only; the page's `gender` is the row's sex.
+  it("gives the page's gender from the row's sex", () => {
     expect(normalizeHorseDetail(detail()).gender).toBe('Mare');
-    expect(normalizeHorseDetail(detail({ gender: 'Stallion', sex: 'Mare' })).gender).toBe(
-      'Stallion'
-    );
+    expect(normalizeHorseDetail(detail({ sex: 'Stallion' })).gender).toBe('Stallion');
   });
 
-  it('builds stats from the flat fields when no nested stats object came back', () => {
-    // A Prisma raw query can send the twelve stats flat; the type says nested.
-    const flat = { ...detail(), ...stats, speed: 40 };
-    Reflect.deleteProperty(flat, 'stats');
-    expect(normalizeHorseDetail(flat).stats.speed).toBe(40);
-    expect(normalizeHorseDetail(flat).stats.focus).toBe(12);
+  // Old contract: a nested `stats` object won over the flat columns. Equoria-yzmos:
+  // the detail read sends the twelve stats as flat columns only.
+  it("groups the row's flat stat columns into the page's stats", () => {
+    const horse = normalizeHorseDetail(detail({ speed: 40 }));
+    expect(horse.stats.speed).toBe(40);
+    expect(horse.stats.focus).toBe(12);
   });
 
   it('keeps a legitimate zero count and defaults the missing ones', () => {

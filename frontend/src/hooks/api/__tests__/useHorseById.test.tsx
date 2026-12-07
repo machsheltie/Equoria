@@ -33,7 +33,7 @@ const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const mockHorse = {
   id: 42,
   name: 'Thunder',
-  breed: 'Arabian',
+  breed: { id: 2, name: 'Arabian' },
   age: 4,
   sex: 'stallion' as const,
   ownerId: 1,

@@ -165,7 +165,7 @@ export interface FoalActivity {
   createdAt?: string;
 }
 
-// Simple stats object for components — all 12 horse stats
+// The twelve horse stats, sent as flat columns on the horse row (list and detail).
 export interface SimpleHorseStats {
   precision: number;
   strength: number;
@@ -181,23 +181,31 @@ export interface SimpleHorseStats {
   focus: number;
 }
 
-export interface HorseSummary {
+/**
+ * One horse as `GET /api/v1/horses/:id` sends it: the whole Horse row (the
+ * ownership middleware loads every column, backend/modules/horses/routes/
+ * horseRoutes.mjs) with the `breed` relation, plus the derived ageYears, health
+ * bands and breeding state. The row has flat stat columns, `sex` and `breed` as
+ * the relation object; it never sends a nested `stats`, a `gender`, a string
+ * breed or `earnings` (Equoria-yzmos). The detail page's normalized shape is `Horse`
+ * (pages/horse-detail/normalizeHorseDetail.ts).
+ */
+export interface HorseSummary extends SimpleHorseStats {
   id: number;
   name: string;
-  breed: string | { id?: number; name?: string; description?: string };
+  // The Breed relation; null only for a row without a breedId.
+  breed: { id: number; name: string; description?: string | null } | null;
   // Foreign key to the breed row, returned flat beside the `breed` relation.
   breedId?: number;
   age: number;
   ageYears: number;
-  gender: string;
-  sex?: string;
+  sex: string;
   level?: number;
   dateOfBirth: string;
   healthStatus: string;
   // Bond, 0-100 (GET /horses/:id returns the whole row).
   bondScore?: number;
   imageUrl?: string;
-  stats: SimpleHorseStats;
   disciplineScores: Record<string, number>;
   traits?: string[];
   trait?: string;
@@ -230,9 +238,7 @@ export interface HorseSummary {
   // The mare's waiting Private Stud request (owner ruling S-Q4: she cannot be
   // bred elsewhere until it is answered or withdrawn). Own horses only.
   pendingStudRequest?: { id: number; stallionId: number; stallionName: string } | null;
-  // Earnings fields (API may return either name)
   totalEarnings?: number;
-  earnings?: number;
   // Full phenotype JSONB — returned by GET /horses/:id; colorName is the player-visible color
   phenotype?: { colorName?: string; [key: string]: unknown } | null;
   // Epic 31D — horse temperament (e.g. "Calm", "Spirited"). Null/undefined for legacy horses.
@@ -247,19 +253,6 @@ export interface HorseSummary {
   titlePoints?: number;
   // Equipped tack (JSON field) — includes item IDs and <category>_condition values
   tack?: Record<string, unknown>;
-  // Stats returned flat from API (all 12)
-  precision?: number;
-  strength?: number;
-  speed?: number;
-  agility?: number;
-  endurance?: number;
-  intelligence?: number;
-  stamina?: number;
-  balance?: number;
-  boldness?: number;
-  flexibility?: number;
-  obedience?: number;
-  focus?: number;
   // Feed-system redesign 2026-04-29 (A11): equipped feed tier (per-horse)
   // and the three derived health bands injected by the backend serializer
   // (backend/utils/horseHealth.mjs withHealth()).

@@ -106,7 +106,7 @@ describe('HorseDetailPage Component', () => {
       ...mockHorse,
       id: 7,
       name: 'Brood',
-      gender: 'Mare',
+      sex: 'Mare',
       // Bred ~3 days ago (UTC-safe — comparison is absolute ms).
       inFoalSinceDate: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
       pregnancySireId: 99,

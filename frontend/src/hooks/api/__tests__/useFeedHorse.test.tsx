@@ -101,7 +101,7 @@ describe('useFeedHorse — stat gain shows without reopening the page (Equoria-d
     let speed = 50;
     server.use(
       http.get('/api/v1/horses/42', () =>
-        HttpResponse.json({ success: true, data: { id: 42, name: 'Comet', stats: { speed } } })
+        HttpResponse.json({ success: true, data: { id: 42, name: 'Comet', speed } })
       ),
       http.post('/api/v1/horses/42/feed', () => {
         speed = 51;

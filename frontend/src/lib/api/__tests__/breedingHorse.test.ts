@@ -21,24 +21,21 @@ function listHorse(overrides: Partial<HorseSummary> = {}): HorseSummary {
     breed: { id: 3, name: 'Arabian' },
     age: 5,
     ageYears: 6,
-    gender: '',
     sex: 'Mare',
     dateOfBirth: '2020-01-01T00:00:00.000Z',
     healthStatus: 'Excellent',
-    stats: {
-      precision: 1,
-      strength: 1,
-      speed: 1,
-      agility: 1,
-      endurance: 1,
-      intelligence: 1,
-      stamina: 1,
-      balance: 1,
-      boldness: 1,
-      flexibility: 1,
-      obedience: 1,
-      focus: 1,
-    },
+    precision: 1,
+    strength: 1,
+    speed: 1,
+    agility: 1,
+    endurance: 1,
+    intelligence: 1,
+    stamina: 1,
+    balance: 1,
+    boldness: 1,
+    flexibility: 1,
+    obedience: 1,
+    focus: 1,
     disciplineScores: {},
     ...overrides,
   };
@@ -85,11 +82,14 @@ describe('toBreedingHorse', () => {
   });
 
   it('does not fall back to `gender` — the list endpoint never emits it', () => {
-    expect(toBreedingHorse(listHorse({ sex: undefined, gender: 'Stallion' }))).toBeNull();
+    // `gender` is not a HorseSummary field (Equoria-yzmos), so it rides on the object.
+    const withGender = Object.assign(listHorse({ sex: undefined }), { gender: 'Stallion' });
+    expect(toBreedingHorse(withGender)).toBeNull();
   });
 
   it("renders a missing breed as the honest 'not recorded' label", () => {
-    expect(toBreedingHorse(listHorse({ breed: '' }))?.breedName).toBe('not recorded');
+    // Old contract used breed ''; the list only sends the relation, null without a breedId (Equoria-yzmos).
+    expect(toBreedingHorse(listHorse({ breed: null }))?.breedName).toBe('not recorded');
   });
 
   it("carries the server's breeding state: a mare's cooldown end and in-foal flag (Equoria-q4uem.9)", () => {

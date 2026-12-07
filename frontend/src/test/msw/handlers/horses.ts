@@ -147,31 +147,114 @@ export const horseHandlers = [
     if (params.id === '999') {
       return HttpResponse.json({ status: 'error', message: 'Horse not found' }, { status: 404 });
     }
+    // The detail wire shape (Equoria-yzmos): the whole Horse row that
+    // requireOwnership loads (every column, plus the `breed` relation), through
+    // withHealth / withAgeYears / breedingStateFields
+    // (backend/modules/horses/routes/horseRoutes.mjs GET /:id) and the response
+    // guards (colorGenotype dropped until tested; appearanceGenome and
+    // appearanceTendencies never sent; epigeneticModifiers as its public view).
+    // Flat stat columns, `sex`, `breed` as the relation object, `sireId`/`damId`;
+    // no nested `stats`, `gender`, `traits`, `description` or `parentIds`.
     return HttpResponse.json({
       success: true,
       data: {
         id: Number(params.id),
         name: 'Storm Runner',
-        breed: 'Thoroughbred',
-        gender: 'stallion',
-        age: 5,
-        ageYears: 5,
-        dateOfBirth: '2020-01-01T00:00:00Z',
+        sex: 'Stallion',
+        dateOfBirth: '2020-01-01T00:00:00.000Z',
+        breedId: 1,
+        stableId: null,
+        phenotype: null,
+        shade: null,
+        imageUrl: null,
+        trait: null,
+        temperament: 'Calm',
+        personality: null,
+        precision: 50,
+        strength: 60,
+        speed: 75,
+        agility: 65,
+        endurance: 50,
+        intelligence: 55,
+        stamina: 70,
+        balance: 50,
+        boldness: 50,
+        flexibility: 50,
+        obedience: 50,
+        focus: 50,
+        totalEarnings: 0,
+        sireId: 10,
+        damId: 11,
+        studStatus: 'Not at Stud',
+        studFee: 0,
+        lastBredDate: null,
+        inFoalSinceDate: null,
+        pregnancySireId: null,
+        pregnancyFeedingsByTier: {},
+        pendingFoalName: null,
+        forSale: false,
+        salePrice: 0,
         healthStatus: 'Good',
-        // The server-derived health every gate and screen reads (Equoria-u0jop).
-        displayedHealth: 'Good',
-        imageUrl: undefined,
-        stats: { speed: 75, stamina: 70, agility: 65, strength: 60, intelligence: 55, health: 80 },
+        lastVettedDate: null,
+        colorGeneticsTested: false,
+        bondScore: 0,
+        daysGroomedInARow: 0,
+        taskLog: null,
+        consecutiveDaysFoalCare: 0,
+        lastGroomed: null,
+        tack: {},
+        age: 5,
+        userId: 'user-1',
+        trainingCooldown: null,
         disciplineScores: { dressage: 45, showJumping: 55 },
-        traits: ['Bold', 'Athletic'],
-        description: 'A spirited thoroughbred with excellent racing potential.',
-        parentIds: { sireId: 10, damId: 11 },
+        epigeneticModifiers: { positive: [], negative: [], hiddenCount: 0 },
+        traitRevealCompletedAt: null,
+        conformationScores: {
+          head: 20,
+          neck: 20,
+          shoulders: 20,
+          back: 20,
+          legs: 20,
+          hooves: 20,
+          topline: 20,
+          hindquarters: 20,
+          overallConformation: 20,
+        },
+        gaitScores: {},
+        horseXp: 0,
+        availableStatPoints: 0,
+        lastShod: null,
+        equippedFeedType: null,
+        lastFedDate: null,
+        hungerSince: null,
+        titlePoints: 0,
+        currentTitle: null,
+        breedingValueBoost: 0,
+        createdAt: '2020-01-01T00:00:00.000Z',
+        updatedAt: '2020-01-01T00:00:00.000Z',
+        breed: {
+          id: 1,
+          name: 'Thoroughbred',
+          description: null,
+          defaultTrait: null,
+          breedGeneticProfile: null,
+        },
+        // withHealth: the server-derived health every gate and screen reads (Equoria-u0jop).
+        feedHealth: 'Good',
+        vetHealth: 'Good',
+        displayedHealth: 'Good',
+        // withAgeYears
+        ageYears: 5,
+        // breedingStateFields
+        breedingCooldownEndsAt: null,
+        inFoal: false,
+        pendingStudRequest: null,
       },
     });
   }),
   // The Royal Studbook (horsesApi.getPedigree → GET /api/v1/horses/:id/pedigree,
-  // Equoria-kvaii): the default detail horse with the parents its parentIds
-  // name (sire 10, dam 11) and nothing further back. Id 999 does not exist.
+  // Equoria-kvaii): the default detail horse with the parents its sireId and
+  // damId name (sire 10, dam 11) and nothing further back. Id 999 does not exist.
   // Tests about the studbook stub their own tree.
   http.get(`${base}/api/v1/horses/:id/pedigree`, ({ params }) => {
     if (params.id === '999') {
