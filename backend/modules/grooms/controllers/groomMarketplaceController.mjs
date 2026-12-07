@@ -32,7 +32,7 @@ import { CapExceededError } from '../groomErrors.mjs';
 import { removeMarketplaceOfferCas } from '../../../utils/staffMarketplaceOfferCas.mjs';
 import { StaleOfferError } from '../../../errors/index.mjs';
 import { staffHireRefusal } from '../../../errors/staffHireRefusalCodes.mjs';
-import { isStaffLevel, staffLevelFee } from '../../../constants/staffLevels.mjs';
+import { offerAtLevelPrice, offerLevelAndFee } from '../../../constants/staffLevels.mjs';
 import { publicStaffRow } from '../../../utils/staffPublicView.mjs';
 // Equoria-m9lz1: draw the groom's HIDDEN retirement age at hire, inside the
 // hire transaction, so a hired groom always has a schedule and a rolled-back
@@ -48,41 +48,6 @@ import { maxHorsesPerGroom } from '../services/groomSalaryService.mjs';
 
 const staffType = 'groom';
 
-// Keep old workers able to hire newly refreshed offers until the G4 cutover.
-// These storage values are filtered out by publicStaffRow.
-function generateStoredMarketplace() {
-  return generateMarketplace().map(offer => ({
-    ...offer,
-    specialty: 'general',
-    skillLevel: 'novice',
-  }));
-}
-
-// Preserve the old quote for pre-star offers until the cache is normalized.
-// A valid stored star always takes priority.
-function cachedGroomStarLevel(offer) {
-  if (isStaffLevel(offer.starLevel)) {
-    return offer.starLevel;
-  }
-  switch (offer.skillLevel) {
-    case 'master':
-      return 'expert';
-    case 'expert':
-      return 'advanced';
-    case 'intermediate':
-      return 'intermediate';
-    case 'novice':
-      return Number(offer.experience) >= 3 ? 'novice' : 'rookie';
-    default:
-      return 'rookie';
-  }
-}
-
-function publicGroomOffer(offer) {
-  const starLevel = cachedGroomStarLevel(offer);
-  return publicStaffRow('groom', { ...offer, starLevel, weeklyFee: staffLevelFee(starLevel) });
-}
-
 /**
  * Load (or auto-generate) the persisted marketplace state for a user.
  * If no record exists or the refresh window has expired, a fresh set of
@@ -96,7 +61,7 @@ async function loadOrCreateMarketplace(userId) {
   });
 
   if (!record || needsRefresh(record.lastRefresh)) {
-    const grooms = generateStoredMarketplace();
+    const grooms = generateMarketplace();
     const refreshCount = (record?.refreshCount ?? 0) + 1;
     const updated = await prisma.staffMarketplaceState.upsert({
       where: { userIdStaffType: { userId, staffType } },
@@ -139,7 +104,9 @@ export async function getMarketplace(req, res) {
       message: 'Marketplace retrieved successfully',
       data: {
         // Owner rulings q226/q228: every offer shows its weekly fee, the price its hire charges.
-        grooms: offers.map(publicGroomOffer),
+        grooms: offers.map(o =>
+          publicStaffRow('groom', offerAtLevelPrice('groom', o, 'weeklyFee')),
+        ),
         lastRefresh,
         nextFreeRefresh,
         refreshCost,
@@ -213,7 +180,7 @@ export async function refreshMarketplace(req, res) {
     // principal debit ledger row is written via recordTransactionTx, and
     // InsufficientFundsError surfaces as a 400. Mirrors refreshTrainerMarketplace
     // / refreshRiderMarketplace (Equoria-t65fh / kl16c).
-    const grooms = generateStoredMarketplace();
+    const grooms = generateMarketplace();
     const refreshCount = (record?.refreshCount ?? 0) + 1;
     let updated;
     try {
@@ -269,7 +236,7 @@ export async function refreshMarketplace(req, res) {
       success: true,
       message: 'Marketplace refreshed successfully',
       data: {
-        grooms: updated.offers.map(publicGroomOffer),
+        grooms: updated.offers.map(o => publicStaffRow('groom', o)),
         lastRefresh: updated.lastRefresh,
         nextFreeRefresh,
         refreshCost: 0,
@@ -325,9 +292,8 @@ export async function hireFromMarketplace(req, res) {
 
     const groomData = offers[groomIndex];
     // Owner ruling 2026-10-28 (Equoria-nawn5): hiring charges one week at the groom's
-    // star-level price quoted by the listing.
-    const starLevel = cachedGroomStarLevel(groomData);
-    const hiringCost = staffLevelFee(starLevel);
+    // star-level price. The retirement migration normalizes older cached offers.
+    const { starLevel, fee: hiringCost } = offerLevelAndFee('groom', groomData);
 
     // Equoria-hduc5: fast-path roster-cap reject (mirrors hireGroom). Previously
     // hireFromMarketplace enforced NO cap at all — a user could exceed
@@ -559,7 +525,7 @@ export async function getMarketplaceStats(req, res) {
     const starLevelDistribution = {};
 
     offers.forEach(groom => {
-      const starLevel = cachedGroomStarLevel(groom);
+      const { starLevel } = offerLevelAndFee('groom', groom);
       starLevelDistribution[starLevel] = (starLevelDistribution[starLevel] || 0) + 1;
     });
 

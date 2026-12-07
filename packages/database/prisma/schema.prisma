@@ -478,9 +478,6 @@ model Horse {
 }
 
 model Groom {
-  // Remove these compatibility columns after the pre-G4 runtime stops serving.
-  speciality        String             @default("general") @ignore
-  skillLevel        String             @default("novice") @ignore
   /// Unique identifier for each groom
   id                Int                @id @default(autoincrement())
   /// Name of the groom
