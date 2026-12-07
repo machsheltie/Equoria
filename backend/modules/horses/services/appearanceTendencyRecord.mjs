@@ -14,8 +14,15 @@
  *     status: 'current' | 'quarantined',
  *     values: { bayBlackDistribution, sooty, pangare, flaxen } | null,
  *     provenance: { kind: 'legacySeed' | 'breedSeed' | 'inherited' },
- *     problems: [ { code, ... } ]
+ *     problems: [ { code, ... } ],
+ *     pigment?: { ... }   // Equoria-8xxnf.9, current records only
  *   }
+ *
+ * Versioned storage (Equoria-8xxnf.9): the optional `pigment` block carries
+ * its own `pigmentModelVersion` and holds the quantitative pigment axes
+ * (appearancePigmentRecord.mjs owns its shape). A record without it (every
+ * record written before that slice) stays readable with its four values
+ * exactly as they were; the pigment backfill adds the block.
  *
  * This file is the one owner of that JSON value. Every builder here never
  * throws: a failure becomes a `quarantined` record with no values and the
@@ -40,12 +47,25 @@ import {
   cryptoRandom,
 } from './appearanceTendencyModel.mjs';
 import { isBaseChestnut } from './markingGenerationService.mjs';
+import {
+  buildFoundationPigmentBlock,
+  buildInheritedPigmentBlock,
+  readPigmentBlock,
+} from './appearancePigmentRecord.mjs';
 
 export const appearanceTendencyRecordVersion = 1;
 
 const statuses = new Set(['current', 'quarantined']);
 const provenanceKinds = new Set(['legacySeed', 'breedSeed', 'inherited']);
-const recordKeys = ['recordVersion', 'modelVersion', 'status', 'values', 'provenance', 'problems'];
+const recordKeys = [
+  'recordVersion',
+  'modelVersion',
+  'status',
+  'values',
+  'provenance',
+  'problems',
+  'pigment',
+];
 
 /** The legacy phenotype flag that is evidence for each boolean-modifier tendency. */
 const legacyFlags = { sooty: 'isSooty', pangare: 'hasPangare', flaxen: 'isFlaxen' };
@@ -57,7 +77,7 @@ function isPlainObject(value) {
 const isTendencyValue = value =>
   Number.isInteger(value) && value >= tendencyMin && value <= tendencyMax;
 
-function currentRecord(kind, values) {
+function currentRecord(kind, values, pigment) {
   return {
     recordVersion: appearanceTendencyRecordVersion,
     modelVersion: appearanceTendencyModelVersion,
@@ -65,6 +85,7 @@ function currentRecord(kind, values) {
     values,
     provenance: { kind },
     problems: [],
+    ...(pigment && { pigment }),
   };
 }
 
@@ -126,12 +147,18 @@ export function readBreedTendencyMeans(means) {
 /**
  * A foundation horse (no parents): each tendency is its breed mean plus the
  * birth variation; a legacy A+/A/At allele anchors bayBlackDistribution inside
- * its band instead.
+ * its band instead. The pigment block is drawn after the four tendencies from
+ * the same source (Equoria-8xxnf.9).
  *
- * @param {{ breedMeans: unknown, colorGenotype: unknown, rng?: () => number }} input
+ * @param {{ breedMeans: unknown, colorGenotype: unknown, rabicanoPrevalence?: unknown, rng?: () => number }} input
  * @returns {object} the record; never throws
  */
-export function buildBreedSeedTendencyRecord({ breedMeans, colorGenotype, rng = cryptoRandom }) {
+export function buildBreedSeedTendencyRecord({
+  breedMeans,
+  colorGenotype,
+  rabicanoPrevalence,
+  rng = cryptoRandom,
+}) {
   try {
     const means = readBreedTendencyMeans(breedMeans);
     if (means.values === null) {
@@ -148,7 +175,11 @@ export function buildBreedSeedTendencyRecord({ breedMeans, colorGenotype, rng = 
         values[trait] = drawTendencyAround(means.values[trait], rng);
       }
     }
-    return currentRecord('breedSeed', values);
+    return currentRecord(
+      'breedSeed',
+      values,
+      buildFoundationPigmentBlock({ rabicanoPrevalence, rng }),
+    );
   } catch (error) {
     return quarantinedTendencyRecord('breedSeed', [problemFrom(error)]);
   }
@@ -157,21 +188,28 @@ export function buildBreedSeedTendencyRecord({ breedMeans, colorGenotype, rng = 
 /**
  * A foal: for each tendency independently, the average of its parents' values
  * plus the birth variation. A parent without a current record quarantines the
- * foal's record (never a guess, never the breed mean).
+ * foal's record (never a guess, never the breed mean). The pigment block
+ * follows from the parents' pigment blocks (Equoria-8xxnf.9); `relatedness`
+ * carries the parents' inbreeding coefficients for Mendelian sampling.
  *
- * @param {{ sireTendencies: unknown, damTendencies: unknown, rng?: () => number }} input
+ * @param {{ sireTendencies: unknown, damTendencies: unknown, rng?: () => number,
+ *   relatedness?: { sireInbreeding?: number, damInbreeding?: number } }} input
  * @returns {object} the record; never throws
  */
 export function buildInheritedTendencyRecord({
   sireTendencies,
   damTendencies,
   rng = cryptoRandom,
+  relatedness = {},
 }) {
-  return inheritedRecord(sireTendencies, damTendencies, () => rng);
+  return inheritedRecord(sireTendencies, damTendencies, () => rng, relatedness);
 }
 
-/** The inheritance rule; `rngFor(trait)` gives the variation source of each tendency. */
-function inheritedRecord(sireTendencies, damTendencies, rngFor) {
+/**
+ * The inheritance rule; `rngFor(trait)` gives the variation source of each
+ * tendency, and `rngFor('pigment')` that of the pigment block.
+ */
+function inheritedRecord(sireTendencies, damTendencies, rngFor, relatedness = {}) {
   try {
     const sire = readAppearanceTendencyRecord(sireTendencies);
     const dam = readAppearanceTendencyRecord(damTendencies);
@@ -189,7 +227,13 @@ function inheritedRecord(sireTendencies, damTendencies, rngFor) {
       const center = parentAverage(sire.record.values[trait], dam.record.values[trait]);
       values[trait] = drawTendencyAround(center, rngFor(trait));
     }
-    return currentRecord('inherited', values);
+    const pigment = buildInheritedPigmentBlock({
+      sirePigment: sire.record.pigment,
+      damPigment: dam.record.pigment,
+      rng: rngFor('pigment'),
+      relatedness,
+    });
+    return currentRecord('inherited', values, pigment);
   } catch (error) {
     return quarantinedTendencyRecord('inherited', [problemFrom(error)]);
   }
@@ -225,9 +269,17 @@ export function awaitsParentTendencies(stored) {
  * @param {{ horseId: number, sireTendencies: unknown, damTendencies: unknown }} input
  * @returns {object} the record; never throws
  */
-export function buildLateInheritedTendencyRecord({ horseId, sireTendencies, damTendencies }) {
-  return inheritedRecord(sireTendencies, damTendencies, trait =>
-    seededTendencyRandom(horseId, trait),
+export function buildLateInheritedTendencyRecord({
+  horseId,
+  sireTendencies,
+  damTendencies,
+  relatedness = {},
+}) {
+  return inheritedRecord(
+    sireTendencies,
+    damTendencies,
+    trait => seededTendencyRandom(horseId, trait),
+    relatedness,
   );
 }
 
@@ -360,6 +412,14 @@ export function appearanceTendencyRecordProblems(stored) {
   }
   if (stored.status === 'current') {
     problems.push(...valuesProblems(stored.values));
+  }
+  if (Object.hasOwn(stored, 'pigment')) {
+    // Only a current record carries a pigment block, and it must be well formed.
+    if (stored.status !== 'current') {
+      problems.push({ code: 'pigmentOnQuarantinedRecord' });
+    } else if (!['current', 'quarantined'].includes(readPigmentBlock(stored.pigment).state)) {
+      problems.push({ code: 'invalidPigment' });
+    }
   }
   return problems;
 }

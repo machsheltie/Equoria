@@ -201,7 +201,11 @@ describe('the records', () => {
       colorGenotype: { A_Agouti: 'a/a' },
       rng: () => 0.5,
     });
-    expect(built).toEqual(record({ bayBlackDistribution: 500, sooty: 420, pangare: 359, flaxen: 380 }));
+    // Equoria-8xxnf.9 adds the pigment block beside the four tendencies; the
+    // rest of the record is exactly what slice 4 wrote.
+    const { pigment, ...slice4 } = built;
+    expect(slice4).toEqual(record({ bayBlackDistribution: 500, sooty: 420, pangare: 359, flaxen: 380 }));
+    expect(pigment.status).toBe('current');
     expect(readAppearanceTendencyRecord(built).state).toBe('current');
   });
 

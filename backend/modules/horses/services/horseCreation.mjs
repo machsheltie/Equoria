@@ -19,6 +19,8 @@ import {
   buildInheritedTendencyRecord,
   quarantinedTendencyRecord,
 } from './appearanceTendencyRecord.mjs';
+import { pedigreeInbreeding } from './appearancePigmentModel.mjs';
+import { fetchPedigreeGraph } from './pedigreeWalker.mjs';
 
 /** The breed id a createHorse call names, in any of its accepted shapes. */
 function breedIdOf(breedId, breed) {
@@ -71,6 +73,27 @@ async function breedRolledTemperamentAndGaits(client, resolvedBreedId, temperame
   };
 }
 
+/** Generations read above the parents to measure their inbreeding (Equoria-8xxnf.9). */
+const pigmentPedigreeGenerations = 6;
+
+/**
+ * The parents' inbreeding coefficients for the pigment Mendelian sampling,
+ * read on the insert's client. A read failure reaches the caller's catch
+ * (a quarantined record), like the parents' own read.
+ */
+async function parentInbreeding(client, sireId, damId) {
+  const graph = await fetchPedigreeGraph(
+    [sireId, damId].filter(Boolean),
+    pigmentPedigreeGenerations,
+    {},
+    client,
+  );
+  return {
+    sireInbreeding: sireId ? pedigreeInbreeding(graph, sireId) : 0,
+    damInbreeding: damId ? pedigreeInbreeding(graph, damId) : 0,
+  };
+}
+
 /**
  * Genetics slice 4 (owner q417-q419, q439): the horse's hidden appearance
  * tendencies, read on the same client as the insert. A horse with a parent
@@ -78,7 +101,9 @@ async function breedRolledTemperamentAndGaits(client, resolvedBreedId, temperame
  * guess); a horse without parents gets its breed's means. Never throws: a
  * failure stores a quarantined record and the horse is still created. The
  * draws use their own random source (`tendencyRng`, default the OS source),
- * so no existing roll changes.
+ * so no existing roll changes. Equoria-8xxnf.9 adds the pigment block: a foal
+ * inherits it with relatedness-adjusted sampling, a founder draws it around
+ * its breed's priors (rabicano from the breed's legacy prevalence).
  */
 async function appearanceTendencyRecordFor(client, { breedId, sireId, damId, colorGenotype, rng }) {
   const inherited = Boolean(sireId || damId);
@@ -94,19 +119,22 @@ async function appearanceTendencyRecordFor(client, { breedId, sireId, damId, col
         sireTendencies: tendenciesOf(sireId),
         damTendencies: tendenciesOf(damId),
         rng,
+        relatedness: await parentInbreeding(client, sireId, damId),
       });
     }
     const rows =
       breedId === null || breedId === undefined
         ? []
         : await client.$queryRaw`
-            SELECT "breedGeneticProfile" -> 'appearanceTendencyMeans' AS means
+            SELECT "breedGeneticProfile" -> 'appearanceTendencyMeans' AS means,
+                   "breedGeneticProfile" -> 'booleanModifiersPrevalence' -> 'rabicano' AS rabicano
             FROM breeds
             WHERE id = ${breedId}
           `;
     return buildBreedSeedTendencyRecord({
       breedMeans: rows?.[0]?.means ?? null,
       colorGenotype,
+      rabicanoPrevalence: rows?.[0]?.rabicano ?? undefined,
       rng,
     });
   } catch (error) {

@@ -1,0 +1,338 @@
+/**
+ * Equoria-8xxnf.9: the stored pigment block inside the hidden tendency record.
+ * Versioned storage that keeps the four slice 4 tendencies exactly as they
+ * were, foundation and foal builders, deterministic legacy seeding from
+ * existing shade labels (bounded `legacyInferred` evidence, never an allele),
+ * the shade-source precedence (Q-3C), and the reader. Pure, no database.
+ */
+
+import { describe, it, expect } from '@jest/globals';
+import {
+  awaitsParentPigment,
+  buildFoundationPigmentBlock,
+  buildInheritedPigmentBlock,
+  buildLateInheritedPigmentBlock,
+  buildLegacySeedPigmentBlock,
+  legacyPigmentEvidence,
+  quarantinedPigmentBlock,
+  readPigmentBlock,
+  realizedPigmentScoresOf,
+} from '../services/appearancePigmentRecord.mjs';
+import { pigmentModelVersion, pigmentTraits, seededPigmentRandom } from '../services/appearancePigmentModel.mjs';
+import {
+  buildBreedSeedTendencyRecord,
+  buildInheritedTendencyRecord,
+  readAppearanceTendencyRecord,
+} from '../services/appearanceTendencyRecord.mjs';
+import { seededTendencyRandom } from '../services/appearanceTendencyModel.mjs';
+import { resolveContinuousFamilyShade } from '../services/appearancePhenotypeNaming.mjs';
+
+const means = {
+  modelVersion: 1,
+  bayBlackDistribution: { value: 500, status: 'derived' },
+  sooty: { value: 420, status: 'derived' },
+  pangare: { value: 359, status: 'unknown' },
+  flaxen: { value: 380, status: 'override' },
+};
+const v1Record = values => ({
+  recordVersion: 1,
+  modelVersion: 1,
+  status: 'current',
+  values,
+  provenance: { kind: 'breedSeed' },
+  problems: [],
+});
+const fourValues = { bayBlackDistribution: 300, sooty: 600, pangare: 200, flaxen: 700 };
+const average = list => list.reduce((sum, x) => sum + x, 0) / list.length;
+const legacy = (horseId, phenotype, standaloneShade = null, rabicanoPrevalence = 0.05) =>
+  buildLegacySeedPigmentBlock({ horseId, phenotype, standaloneShade, rabicanoPrevalence });
+
+describe('foundation and foal pigment blocks', () => {
+  it('a foundation block is current, versioned and names the source of every axis', () => {
+    const block = buildFoundationPigmentBlock({ rabicanoPrevalence: 0.07, rng: seededPigmentRandom(1, 'test') });
+    expect(block).toMatchObject({ pigmentModelVersion, status: 'current', problems: [] });
+    expect(Object.keys(block.breedingValues)).toEqual(pigmentTraits);
+    expect(Object.keys(block.residuals)).toEqual(pigmentTraits);
+    expect(block.provenance.kind).toBe('breedSeed');
+    expect(block.provenance.axes.pheomelaninDepth).toBe('populationDefault');
+    expect(block.provenance.axes.rabicanoLiability).toBe('breedPrevalence');
+    expect(readPigmentBlock(block).state).toBe('current');
+  });
+
+  it('a foal inherits from its parents’ breeding values; a parent without a current block quarantines it', () => {
+    const sire = buildFoundationPigmentBlock({ rng: seededPigmentRandom(2, 'test') });
+    const dam = buildFoundationPigmentBlock({ rng: seededPigmentRandom(3, 'test') });
+    const foal = buildInheritedPigmentBlock({
+      sirePigment: sire,
+      damPigment: dam,
+      rng: seededPigmentRandom(4, 'test'),
+    });
+    expect(foal.status).toBe('current');
+    expect(foal.provenance).toEqual({
+      kind: 'inherited',
+      axes: Object.fromEntries(pigmentTraits.map(trait => [trait, 'inherited'])),
+    });
+    for (const [label, sirePigment] of [
+      ['missing', undefined],
+      ['quarantined', quarantinedPigmentBlock('breedSeed', [])],
+      ['unreadable', { ...sire, residuals: null }],
+    ]) {
+      const waiting = buildInheritedPigmentBlock({ sirePigment, damPigment: dam, rng: seededPigmentRandom(5, 't') });
+      expect(waiting).toEqual(
+        quarantinedPigmentBlock('inherited', [{ code: 'parentPigmentNotCurrent', parent: 'sire', state: label }]),
+      );
+      expect(awaitsParentPigment(waiting)).toBe(true);
+    }
+    expect(awaitsParentPigment(foal)).toBe(false);
+    expect(awaitsParentPigment(quarantinedPigmentBlock('inherited', [{ code: 'buildFailed' }]))).toBe(false);
+  });
+
+  it('the late foal block is deterministic per horse and follows the birth rule', () => {
+    const sire = buildFoundationPigmentBlock({ rng: seededPigmentRandom(6, 'test') });
+    const dam = buildFoundationPigmentBlock({ rng: seededPigmentRandom(7, 'test') });
+    const late = buildLateInheritedPigmentBlock({ horseId: 99, sirePigment: sire, damPigment: dam });
+    expect(late).toEqual(buildLateInheritedPigmentBlock({ horseId: 99, sirePigment: sire, damPigment: dam }));
+    expect(late).toEqual(
+      buildInheritedPigmentBlock({
+        sirePigment: sire,
+        damPigment: dam,
+        rng: seededPigmentRandom(99, 'lateInherited'),
+      }),
+    );
+    expect(buildLateInheritedPigmentBlock({ horseId: 100, sirePigment: sire, damPigment: dam })).not.toEqual(late);
+  });
+
+  it('a failing random source quarantines the block instead of throwing', () => {
+    const failing = () => {
+      throw new Error('rng down');
+    };
+    expect(buildFoundationPigmentBlock({ rng: failing })).toEqual(
+      quarantinedPigmentBlock('breedSeed', [{ code: 'buildFailed', message: 'rng down' }]),
+    );
+  });
+});
+
+describe('the reader', () => {
+  const good = buildFoundationPigmentBlock({ rng: seededPigmentRandom(8, 'test') });
+
+  it('names every state and refuses a malformed block', () => {
+    expect(readPigmentBlock(undefined).state).toBe('missing');
+    expect(readPigmentBlock(quarantinedPigmentBlock('legacySeed', [])).state).toBe('quarantined');
+    for (const bad of [
+      { ...good, pigmentModelVersion: 2 },
+      { ...good, status: 'guess' },
+      { ...good, breedingValues: { ...good.breedingValues, eumelaninDepth: 9 } },
+      { ...good, breedingValues: { ...good.breedingValues, extra: 0 } },
+      { ...good, residuals: { ...good.residuals, sunFadeLiability: '0.1' } },
+      { ...good, provenance: { kind: 'breedSeed', axes: { ...good.provenance.axes, maneTailContrast: 'guess' } } },
+      { ...good, provenance: { kind: 'measured', axes: good.provenance.axes } },
+      { ...good, secret: 1 },
+      { ...quarantinedPigmentBlock('inherited', []), breedingValues: good.breedingValues },
+      [],
+    ]) {
+      expect(readPigmentBlock(bad).state).toBe('unreadable');
+    }
+    expect(realizedPigmentScoresOf(good)).toEqual(expect.objectContaining({ pheomelaninDepth: expect.any(Number) }));
+    expect(realizedPigmentScoresOf(quarantinedPigmentBlock('inherited', []))).toBeNull();
+  });
+});
+
+describe('the versioned tendency record keeps the four slice 4 tendencies and adds the pigment block', () => {
+  it('a v1 record without pigment stays readable with its four values untouched', () => {
+    const read = readAppearanceTendencyRecord(v1Record(fourValues));
+    expect(read.state).toBe('current');
+    expect(read.record.values).toEqual(fourValues);
+    expect(read.record.pigment).toBeUndefined();
+  });
+
+  it('a foundation record carries the same four values it always did plus a current pigment block', () => {
+    const built = buildBreedSeedTendencyRecord({
+      breedMeans: means,
+      colorGenotype: { A_Agouti: 'a/a' },
+      rabicanoPrevalence: 0.07,
+      rng: () => 0.5,
+    });
+    expect(built.values).toEqual({ bayBlackDistribution: 500, sooty: 420, pangare: 359, flaxen: 380 });
+    expect(built.pigment.status).toBe('current');
+    expect(built.pigment.provenance.axes.rabicanoLiability).toBe('breedPrevalence');
+    expect(readAppearanceTendencyRecord(built).state).toBe('current');
+  });
+
+  it('a foal record inherits pigment from its parents’ blocks, and waits when a parent has none', () => {
+    const rng = seededTendencyRandom('parents', 'test');
+    const sire = buildBreedSeedTendencyRecord({ breedMeans: means, colorGenotype: null, rng });
+    const dam = buildBreedSeedTendencyRecord({ breedMeans: means, colorGenotype: null, rng });
+    const foal = buildInheritedTendencyRecord({ sireTendencies: sire, damTendencies: dam, rng });
+    expect(foal.status).toBe('current');
+    expect(foal.pigment.status).toBe('current');
+    const waiting = buildInheritedTendencyRecord({ sireTendencies: sire, damTendencies: v1Record(fourValues), rng });
+    expect(waiting.status).toBe('current');
+    expect(waiting.pigment).toEqual(
+      quarantinedPigmentBlock('inherited', [{ code: 'parentPigmentNotCurrent', parent: 'dam', state: 'missing' }]),
+    );
+  });
+
+  it('a malformed pigment block, or one on a quarantined record, makes the record unreadable', () => {
+    const built = buildBreedSeedTendencyRecord({ breedMeans: means, colorGenotype: null, rng: () => 0.4 });
+    expect(readAppearanceTendencyRecord({ ...built, pigment: null }).state).toBe('unreadable');
+    expect(readAppearanceTendencyRecord({ ...built, pigment: { ...built.pigment, status: 'x' } }).state).toBe(
+      'unreadable',
+    );
+    expect(readAppearanceTendencyRecord({ ...built, status: 'quarantined', values: null, problems: [] }).state).toBe(
+      'unreadable',
+    );
+  });
+});
+
+describe('legacy shade labels seed bounded legacyInferred evidence (spec §17)', () => {
+  const nameCases = [
+    ['Chestnut', 'Light Yellow Chestnut'],
+    ['Chestnut', 'Golden Chestnut'],
+    ['Chestnut', 'Standard Chestnut'],
+    ['Chestnut', 'Red Chestnut'],
+    ['Chestnut', 'Dark Chestnut'],
+    ['Chestnut', 'Liver Chestnut'],
+    ['Palomino', 'Isabella Palomino'],
+    ['Palomino', 'Light Palomino'],
+    ['Palomino', 'Classic Palomino'],
+    ['Palomino', 'Golden Palomino'],
+    ['Palomino', 'Dark Palomino'],
+    ['Palomino', 'Chocolate Palomino'],
+    ['Buckskin', 'Buttermilk Buckskin'],
+    ['Buckskin', 'Classic Buckskin'],
+    ['Buckskin', 'Golden Buckskin'],
+    ['Buckskin', 'Copper Buckskin'],
+    ['Bay', 'Honey Bay'],
+    ['Bay', 'Golden Bay'],
+    ['Bay', 'Standard Bay'],
+    ['Bay', 'Blood Bay'],
+    ['Bay', 'Copper Bay'],
+    ['Bay', 'Mahogany Bay'],
+    ['Seal Brown', 'Light Seal Brown'],
+    ['Seal Brown', 'Standard Seal Brown'],
+    ['Seal Brown', 'Dark Seal Brown'],
+    ['Black', 'Fading Black'],
+    ['Black', 'Nonfading Black'],
+  ];
+
+  it.each(nameCases)('a %s horse named %s keeps that name under the dark classifier', (family, colorName) => {
+    for (let horseId = 1; horseId <= 40; horseId++) {
+      const block = legacy(horseId, { colorName, shade: 'standard' });
+      expect(block.status).toBe('current');
+      const scores = realizedPigmentScoresOf(block);
+      const named = resolveContinuousFamilyShade(family, {
+        pheomelaninDepth: scores.pheomelaninDepth,
+        saturation: scores.pigmentSaturation,
+        eumelaninDepth: scores.eumelaninDepth,
+        sunFaded: scores.sunFadeLiability >= 500,
+      });
+      expect(named.colorName).toBe(colorName);
+    }
+  });
+
+  it('marks only the axes the label states as legacyInferred; the rest keep their prior source', () => {
+    const liver = legacy(1, { colorName: 'Liver Chestnut' });
+    expect(liver.provenance).toMatchObject({ kind: 'legacySeed', labelSource: 'colorName' });
+    expect(liver.provenance.axes.pheomelaninDepth).toBe('legacyInferred');
+    expect(liver.provenance.axes.eumelaninDepth).toBe('populationDefault');
+    expect(liver.provenance.axes.sunFadeLiability).toBe('populationDefault');
+    const blood = legacy(2, { colorName: 'Blood Bay' });
+    expect(blood.provenance.axes.pigmentSaturation).toBe('legacyInferred');
+  });
+
+  it('Wild Bay and Sealskin state black distribution only, so they seed no pigment axis', () => {
+    for (const colorName of ['Wild Bay', 'Sealskin', 'Dapple Grey', 'Dominant White']) {
+      const block = legacy(3, { colorName });
+      expect(Object.values(block.provenance.axes)).not.toContain('legacyInferred');
+      expect(block.provenance.labelSource).toBe('none');
+    }
+  });
+
+  it('is deterministic, and the bounded draws still vary between horses', () => {
+    expect(legacy(42, { colorName: 'Golden Bay' })).toEqual(legacy(42, { colorName: 'Golden Bay' }));
+    const depths = Array.from(
+      { length: 60 },
+      (_, i) => realizedPigmentScoresOf(legacy(i, { colorName: 'Golden Bay' })).pheomelaninDepth,
+    );
+    expect(new Set(depths).size).toBeGreaterThan(30);
+    expect(Math.min(...depths)).toBeGreaterThanOrEqual(200);
+    expect(Math.max(...depths)).toBeLessThanOrEqual(399);
+  });
+
+  it('a legacy rabicano flag bounds the rabicano liability; no flag leaves the breed prior', () => {
+    const shown = legacy(5, { colorName: 'Bay', modifiers: { isRabicano: true } });
+    const hidden = legacy(5, { colorName: 'Bay', modifiers: { isRabicano: false } });
+    expect(realizedPigmentScoresOf(shown).rabicanoLiability).toBeGreaterThanOrEqual(500);
+    expect(realizedPigmentScoresOf(hidden).rabicanoLiability).toBeLessThan(500);
+    expect(shown.provenance.axes.rabicanoLiability).toBe('legacyInferred');
+    expect(legacy(5, { colorName: 'Bay' }).provenance.axes.rabicanoLiability).toBe('breedPrevalence');
+  });
+
+  it('Smoky Black stated as faded seeds sun fade; other smoky shades say nothing', () => {
+    expect(legacyPigmentEvidence({ phenotype: { colorName: 'Smoky Black', shade: 'faded' } }).bounds).toEqual({
+      sunFadeLiability: [500, 1000],
+    });
+    expect(legacyPigmentEvidence({ phenotype: { colorName: 'Smoky Black', shade: 'rich chocolate' } }).bounds).toEqual(
+      {},
+    );
+  });
+});
+
+describe('shade source precedence (Q-3C: phenotype shade wins, standalone shade is only a fallback)', () => {
+  it('a conflicting standalone shade loses to the phenotype shade', () => {
+    const evidence = legacyPigmentEvidence({
+      phenotype: { colorName: 'Bay', shade: 'light' },
+      standaloneShade: 'dark',
+    });
+    expect(evidence).toEqual({
+      bounds: { pheomelaninDepth: [200, 399] },
+      labelSource: 'phenotypeShade',
+      label: 'Golden Bay',
+    });
+  });
+
+  it('a standalone shade is used only when the phenotype has none', () => {
+    expect(legacyPigmentEvidence({ phenotype: { colorName: 'Bay' }, standaloneShade: 'dark' })).toEqual({
+      bounds: { pheomelaninDepth: [800, 1000] },
+      labelSource: 'standaloneShade',
+      label: 'Mahogany Bay',
+    });
+    // Chestnut 'dark' named Dark or Liver Chestnut: the evidence is the union of both bands.
+    expect(legacyPigmentEvidence({ phenotype: { colorName: 'Chestnut' }, standaloneShade: 'dark' }).bounds).toEqual({
+      pheomelaninDepth: [750, 1000],
+    });
+  });
+
+  it('a horse with neither shade stays unknown', () => {
+    for (const phenotype of [{ colorName: 'Bay' }, { colorName: 'Bay', shade: 'standard' }, null, 'corrupt']) {
+      expect(legacyPigmentEvidence({ phenotype, standaloneShade: null })).toEqual({
+        bounds: {},
+        labelSource: 'none',
+        label: null,
+      });
+    }
+  });
+
+  it('a full shade name is the statement, whatever the shade fields say', () => {
+    expect(
+      legacyPigmentEvidence({
+        phenotype: { colorName: 'Copper Buckskin', shade: 'standard' },
+        standaloneShade: 'cream',
+      }),
+    ).toEqual({ bounds: { pheomelaninDepth: [750, 1000] }, labelSource: 'colorName', label: 'Copper Buckskin' });
+  });
+
+  it('dark parents produce darker foals than light parents across a seeded cohort, with exceptions', () => {
+    const cohort = (colorName, label) => {
+      const parents = Array.from({ length: 40 }, (_, i) => legacy(i + 1, { colorName }));
+      const rng = seededPigmentRandom(label, 'cohort');
+      return Array.from({ length: 20 }, (_, i) =>
+        buildInheritedPigmentBlock({ sirePigment: parents[2 * i], damPigment: parents[2 * i + 1], rng }),
+      ).map(block => realizedPigmentScoresOf(block).pheomelaninDepth);
+    };
+    const darkFoals = cohort('Liver Chestnut', 'dark');
+    const lightFoals = cohort('Light Yellow Chestnut', 'light');
+    expect(average(darkFoals)).toBeGreaterThan(average(lightFoals) + 150);
+    expect(Math.min(...darkFoals)).toBeLessThan(900);
+  });
+});

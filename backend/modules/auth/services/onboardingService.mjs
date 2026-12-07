@@ -238,6 +238,7 @@ export async function createStarterHorseForNewUser(
       const starterTendencies = buildBreedSeedTendencyRecord({
         breedMeans: starterBreedProfile?.appearanceTendencyMeans,
         colorGenotype: starterGenotype,
+        rabicanoPrevalence: starterBreedProfile?.booleanModifiersPrevalence?.rabicano,
       });
       await prisma.$executeRaw`
         UPDATE horses

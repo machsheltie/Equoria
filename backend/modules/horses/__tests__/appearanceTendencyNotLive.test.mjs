@@ -78,6 +78,8 @@ describe('the hidden tendencies are never on a live colour or health path', () =
       'modules/horses/index.mjs',
       'modules/horses/services/appearanceBayShadeProfile.mjs',
       'modules/horses/services/appearancePhenotypeNaming.mjs',
+      // Equoria-8xxnf.9: the dark pigment model reuses the tendency model's inverse normal.
+      'modules/horses/services/appearancePigmentModel.mjs',
       'modules/horses/services/appearanceTendencyRecord.mjs',
       'modules/horses/services/horseCreation.mjs',
     ]);

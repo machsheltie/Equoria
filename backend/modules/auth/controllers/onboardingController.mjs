@@ -467,6 +467,7 @@ export const advanceOnboarding = async (req, res, next) => {
             appearanceTendencies: buildBreedSeedTendencyRecord({
               breedMeans: breed.breedGeneticProfile?.appearanceTendencyMeans,
               colorGenotype: starterColorGenotype,
+              rabicanoPrevalence: breed.breedGeneticProfile?.booleanModifiersPrevalence?.rabicano,
             }),
             phenotype: starterPhenotype,
             imageUrl: rollCoatImageUrl(breed.name, starterPhenotype) ?? defaultHorseImageUrl,

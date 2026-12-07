@@ -161,7 +161,8 @@ function bayCompositeFromClasses(blackDistribution, bodyTone, saturation) {
 /**
  * Build the multidimensional `BayAppearanceProfile` (spec §6.2.1).
  * Sooty/pangare/sun-fade never alter `blackDistribution`.
- * Explicit `sunFaded: false` is respected without coupling `blackQuality`.
+ * Explicit `sunFaded: false` is respected without coupling `blackQuality`;
+ * `sunFaded: true` bleaches black quality to `faded` (Equoria-8xxnf.9).
  */
 export function buildBayAppearanceProfile(input = {}) {
   const safe = isPlainObject(input) ? input : {};
@@ -172,7 +173,8 @@ export function buildBayAppearanceProfile(input = {}) {
 
   const blackDistribution = classifyBayBlackDistribution(distributionScore);
   const bodyTone = classifyBayBodyTone(bodyToneScore);
-  const blackQuality = classifyBlackPigmentQuality(eumelaninDepth);
+  const blackQuality =
+    safe.sunFaded === true ? 'faded' : classifyBlackPigmentQuality(eumelaninDepth);
 
   const modifiers = [];
   if (safe.sootyActive === true) {
@@ -292,7 +294,8 @@ export function resolveContinuousFamilyShade(familyName, axes = {}) {
   }
 
   if (familyName === 'Black') {
-    if (classifyBlackPigmentQuality(eumelaninDepth) === 'faded') {
+    // Equoria-8xxnf.9: an expressed sun-fade liability fades the black too.
+    if (safeAxes.sunFaded === true || classifyBlackPigmentQuality(eumelaninDepth) === 'faded') {
       return { colorName: 'Fading Black', shadeKey: 'faded' };
     }
     return { colorName: 'Nonfading Black', shadeKey: 'standard' };

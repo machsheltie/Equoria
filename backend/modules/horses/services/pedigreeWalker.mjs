@@ -63,9 +63,10 @@ export async function collectAncestorIdsBFS(seedIds, maxRemainingDepth) {
  * @param {Array<number>} rootIds
  * @param {number} generations
  * @param {Object<string, true>} [extraSelect] - further horse columns to read per row
+ * @param {object} [client] - the caller's transaction client, else the global client
  * @returns {Promise<Map<number, {id:number,name:string,sireId:number|null,damId:number|null}>>}
  */
-export async function fetchPedigreeGraph(rootIds, generations, extraSelect = {}) {
+export async function fetchPedigreeGraph(rootIds, generations, extraSelect = {}, client = prisma) {
   const graph = new Map();
   const seen = new Set();
   let frontier = [...new Set(rootIds)];
@@ -75,7 +76,7 @@ export async function fetchPedigreeGraph(rootIds, generations, extraSelect = {})
     if (toFetch.length === 0) {
       break;
     }
-    const rows = await prisma.horse.findMany({
+    const rows = await client.horse.findMany({
       where: { id: { in: toFetch } },
       select: { id: true, name: true, sireId: true, damId: true, ...extraSelect },
     });

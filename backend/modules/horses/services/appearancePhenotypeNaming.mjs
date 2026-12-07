@@ -19,6 +19,11 @@
  *     Copper Buckskin, and all six color families without fictional `I1-I4` loci.
  *   - q420: EDXW is white-pattern-only (`hasEdenWhite`) and never changes
  *     underlying chestnut base pigment.
+ *   - Equoria-8xxnf.9: pigment axes come from the stored, inherited pigment
+ *     block (breeding value + stable residual), never from a hash. Without a
+ *     current block they are neutral. The individual seed only breaks ties
+ *     (gray, appaloosa and two-name shade picks). Sun fade changes black
+ *     quality, never black distribution.
  *
  * Pure: no database access, never throws.
  */
@@ -26,7 +31,8 @@
 import { createHash } from 'node:crypto';
 import { resolveAppearanceGenome } from './appearanceMolecularResolver.mjs';
 import { readAppearanceTendencyRecord } from './appearanceTendencyRecord.mjs';
-import { tendencyMax } from './appearanceTendencyModel.mjs';
+import { pigmentExpressionScore, pigmentObservations } from './appearancePigmentModel.mjs';
+import { realizedPigmentScoresOf } from './appearancePigmentRecord.mjs';
 import {
   dilutedColorName,
   familyShadeName,
@@ -87,10 +93,6 @@ function stableHashUint32(seed) {
     )
     .digest()
     .readUInt32BE(0);
-}
-
-function derivedAxisFromSeed(seed, channel) {
-  return stableHashUint32(`${normalizeSeed(seed)}:${channel}`) % (tendencyMax + 1);
 }
 
 /**
@@ -274,16 +276,19 @@ export function resolveMolecularPhenotypeName(
     const seed = normalizeSeed(safeOptions.individualSeed ?? record.sourceFingerprint);
     const hash = stableHashUint32(seed);
 
+    // Equoria-8xxnf.9: the stored pigment axes (explicit shadeAxes still win).
+    const pigmentScores =
+      tendencyRead.state === 'current'
+        ? realizedPigmentScoresOf(tendencyRead.record.pigment)
+        : null;
+    const storedAxis = key => (pigmentScores ? pigmentScores[key] : neutralTendencyValue);
     const axesInput = isPlainObject(safeOptions.shadeAxes) ? safeOptions.shadeAxes : {};
-    const pheomelaninDepth = clampScore(
-      axesInput.pheomelaninDepth,
-      derivedAxisFromSeed(seed, 'pheomelaninDepth'),
-    );
-    const saturation = clampScore(axesInput.saturation, derivedAxisFromSeed(seed, 'saturation'));
-    const eumelaninDepth = clampScore(
-      axesInput.eumelaninDepth,
-      derivedAxisFromSeed(seed, 'eumelaninDepth'),
-    );
+    const pheomelaninDepth = clampScore(axesInput.pheomelaninDepth, storedAxis('pheomelaninDepth'));
+    const saturation = clampScore(axesInput.saturation, storedAxis('pigmentSaturation'));
+    const eumelaninDepth = clampScore(axesInput.eumelaninDepth, storedAxis('eumelaninDepth'));
+    const sunFaded = pigmentScores
+      ? pigmentScores.sunFadeLiability >= pigmentExpressionScore
+      : undefined;
 
     const isBayFamily = interpretation.basePigment.family === 'bay';
     const bayDist = isBayFamily
@@ -328,6 +333,7 @@ export function resolveMolecularPhenotypeName(
           eumelaninDepth,
           sootyActive: modifiers.isSooty,
           pangareActive: modifiers.hasPangare,
+          sunFaded,
         })
       : null;
 
@@ -353,6 +359,7 @@ export function resolveMolecularPhenotypeName(
           pheomelaninDepth,
           saturation,
           eumelaninDepth,
+          sunFaded,
           bayProfile: bayAppearanceProfile,
         });
         underlyingColorName = cont.colorName;
@@ -434,6 +441,12 @@ export function resolveMolecularPhenotypeName(
           hasPatternOne: patterns.patternOne.present === true,
         },
         continuousAxes: { pheomelaninDepth, saturation, eumelaninDepth },
+        pigmentAxesSource: pigmentScores ? 'storedPigment' : 'neutralFallback',
+        pigmentObservations: pigmentObservations(pigmentScores, {
+          baseFamily: interpretation.basePigment.family,
+          isWhite,
+          isGrey,
+        }),
       },
       record,
     };
