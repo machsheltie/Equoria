@@ -18,6 +18,7 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { findKeysetPage } from '../../../utils/paginationHelper.mjs';
+import { buildPedigreeTree, fetchPedigreeGraph } from './pedigreeWalker.mjs';
 
 /**
  * The horse-list select shape (Equoria-tkyx, Equoria-lvjy, Equoria-u7e6,
@@ -178,6 +179,59 @@ export function listOffspring(horseId) {
     select: { id: true, name: true },
     orderBy: [{ dateOfBirth: 'asc' }, { id: 'asc' }],
   });
+}
+
+/** Ancestor generations in the Royal Studbook: parents to great-great-great-grandparents. */
+export const studbookAncestorGenerations = 5;
+
+/** A non-empty string, or null. */
+const textOrNull = value => (typeof value === 'string' && value.length > 0 ? value : null);
+
+/**
+ * One horse in the studbook: public facts only (the same facts the visitor
+ * page shows). The coat is the phenotype's colour name and shade, never the
+ * genotype (owner rulings q72/q278: genetics only by vet).
+ */
+function studbookEntryOf(row) {
+  const phenotype =
+    row.phenotype && typeof row.phenotype === 'object' && !Array.isArray(row.phenotype)
+      ? row.phenotype
+      : {};
+  return {
+    id: row.id,
+    name: row.name,
+    sex: row.sex ?? null,
+    breed: row.breed?.name ?? null,
+    colorName: textOrNull(phenotype.colorName),
+    shade: textOrNull(phenotype.shade),
+    dateOfBirth: row.dateOfBirth ?? null,
+    imageUrl: row.imageUrl ?? null,
+    title: row.currentTitle ?? null,
+    hallOfFame: Boolean(row.hallOfFameInduction),
+  };
+}
+
+/**
+ * A horse's five-generation pedigree for the horse page's Royal Studbook
+ * (Equoria-kvaii, owner ruling BF-05-06: horse pages are public, the Pedigree
+ * tab is a five-generation studbook). The horse and up to 62 ancestors as a
+ * sire/dam tree, read in one query per generation through the shared pedigree
+ * walker. An unrecorded parent is null.
+ *
+ * @param {number} horseId
+ * @returns {Promise<object|null>} the tree, or null when there is no such horse
+ */
+export async function getHorsePedigree(horseId) {
+  const graph = await fetchPedigreeGraph([horseId], studbookAncestorGenerations + 1, {
+    sex: true,
+    dateOfBirth: true,
+    phenotype: true,
+    imageUrl: true,
+    currentTitle: true,
+    breed: { select: { name: true } },
+    hallOfFameInduction: { select: { id: true } },
+  });
+  return buildPedigreeTree(graph, horseId, studbookAncestorGenerations, studbookEntryOf);
 }
 
 /**

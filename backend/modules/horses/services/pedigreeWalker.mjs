@@ -6,7 +6,9 @@
  * round-trip count is bounded by the number of generations, not by the (2^n)
  * size of the pedigree.
  *
- * Used by foalLineage.mjs to read both parents' ancestry at birth.
+ * Used by foalLineage.mjs to read both parents' ancestry at birth, and by
+ * horseRouteQueries.getHorsePedigree for the horse page's Royal Studbook
+ * (Equoria-kvaii).
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -153,6 +155,39 @@ export function walkPedigreesInGraph(graph, rootIds, generations) {
   }
 
   return lineage;
+}
+
+/**
+ * One horse's pedigree as a sire/dam tree, read from an already-fetched graph
+ * (Equoria-kvaii, the Royal Studbook). Pure: no queries.
+ *
+ * Unlike the breadth-first walks above, an ancestor is placed in EVERY slot it
+ * fills: a line-bred grandsire appears on both sides, as a printed pedigree
+ * shows it. The root is generation 0; `ancestorGenerations` more generations
+ * hang beneath it (5 = parents through great-great-great-grandparents, 62
+ * slots). A parent that is unrecorded, missing from the graph, or beyond the
+ * last generation is `null`.
+ *
+ * @param {Map<number, {id:number,sireId:number|null,damId:number|null}>} graph
+ * @param {number} rootId
+ * @param {number} ancestorGenerations
+ * @param {(row: object) => object} project - the public facts to send per horse
+ * @returns {object|null} `{ ...project(row), sire, dam }`, or null without a root
+ */
+export function buildPedigreeTree(graph, rootId, ancestorGenerations, project) {
+  const nodeAt = (id, generation) => {
+    const row = id ? graph.get(id) : undefined;
+    if (!row) {
+      return null;
+    }
+    const deeper = generation < ancestorGenerations;
+    return {
+      ...project(row),
+      sire: deeper ? nodeAt(row.sireId, generation + 1) : null,
+      dam: deeper ? nodeAt(row.damId, generation + 1) : null,
+    };
+  };
+  return nodeAt(rootId, 0);
 }
 
 /**

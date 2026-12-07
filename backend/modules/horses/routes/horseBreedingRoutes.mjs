@@ -8,6 +8,7 @@
  *   POST   /:id/stud-listing           — list a stallion at stud (set fee)
  *   DELETE /:id/stud-listing           — unlist a stallion from stud
  *   GET    /:id/offspring              — the horse's foals, id + name only
+ *   GET    /:id/pedigree               — the five-generation studbook (public)
  *
  * POST /breeding/color-prediction was removed (owner ruling q91, Equoria-m13fh):
  * players see no foal outcome, and it leaked an untested horse's genotype.
@@ -17,7 +18,9 @@
  * /:id/<sub-path> (2 segments), so it cannot match the parent's GET /:id
  * (1 segment); mount position is not load-bearing for Express path-matching.
  *
- * Security: every /:id/* route runs validateHorseId + requireOwnership('horse').
+ * Security: every /:id/* route runs validateHorseId + requireOwnership('horse'),
+ * except GET /:id/pedigree: horse pages are public to every signed-in player
+ * (owner ruling BF-05-06), and it sends public facts only.
  */
 
 import express from 'express';
@@ -26,7 +29,7 @@ import { mutationRateLimiter, queryRateLimiter } from '../../../middleware/rateL
 import { authenticateToken } from '../../../middleware/auth.mjs';
 import { requireOwnership } from '../../../middleware/ownership.mjs';
 import { listHorseAtStud, unlistHorseAtStud } from '../controllers/horseController.mjs';
-import { listOffspring } from '../services/horseRouteQueries.mjs';
+import { listOffspring, getHorsePedigree } from '../services/horseRouteQueries.mjs';
 import logger from '../../../utils/logger.mjs';
 import { validateHorseId, rejectPollutedRequest, handleValidationErrors } from './_validators.mjs';
 
@@ -53,6 +56,35 @@ router.get(
       return res.json({ success: true, data: offspring });
     } catch (error) {
       logger.error(`[horseBreedingRoutes.GET /:id/offspring] Error: ${error.message}`);
+      return res.status(500).json({ success: false, message: 'Internal server error' });
+    }
+  },
+);
+
+/**
+ * GET /horses/:id/pedigree (Equoria-kvaii, owner ruling BF-05-06)
+ * The horse page's Royal Studbook: the horse and up to five generations of
+ * ancestors as a sire/dam tree, each with public facts only (name, sex, breed,
+ * coat colour, birth date, portrait, title, Hall of Fame).
+ *
+ * Security: horse pages are public and read-only for every player, so there is
+ * no ownership check; the projection in getHorsePedigree is the allow-list.
+ */
+router.get(
+  '/:id/pedigree',
+  queryRateLimiter,
+  authenticateToken,
+  rejectPollutedRequest,
+  validateHorseId,
+  async (req, res) => {
+    try {
+      const pedigree = await getHorsePedigree(Number.parseInt(req.params.id, 10));
+      if (!pedigree) {
+        return res.status(404).json({ success: false, message: 'Horse not found', status: 'fail' });
+      }
+      return res.json({ success: true, data: pedigree });
+    } catch (error) {
+      logger.error(`[horseBreedingRoutes.GET /:id/pedigree] Error: ${error.message}`);
       return res.status(500).json({ success: false, message: 'Internal server error' });
     }
   },
