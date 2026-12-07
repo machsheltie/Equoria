@@ -69,7 +69,17 @@ function buildCoatColorNames() {
 /** Every coat color name, alphabetical. */
 export const coatColorNames = buildCoatColorNames();
 
-const byLowerCase = new Map(coatColorNames.map(name => [name.toLowerCase(), name]));
+/**
+ * Names the owner retired, read as the name that replaced them, so an old link
+ * or filter still finds the same horses. Never listed in coatColorNames.
+ * Owner ruling 2026-12-07 (Equoria-mg8dm): Light Yellow Chestnut is Light Chestnut.
+ */
+const retiredCoatColorNames = Object.freeze({ 'light yellow chestnut': 'Light Chestnut' });
+
+const byLowerCase = new Map([
+  ...Object.entries(retiredCoatColorNames),
+  ...coatColorNames.map(name => [name.toLowerCase(), name]),
+]);
 
 /** The coat color's own spelling for `value` (any case), or undefined when it is not one. */
 export function canonicalCoatColorName(value) {

@@ -87,4 +87,15 @@ describe('coatColorNames (Equoria-merxy)', () => {
     expect(canonicalCoatColorName('Unknown')).toBeUndefined();
     expect(canonicalCoatColorName(['Standard Bay'])).toBeUndefined();
   });
+
+  // Owner ruling 2026-12-07 (Equoria-mg8dm): "Light Yellow Chestnut" is renamed
+  // game-wide to "Light Chestnut". The list carries only the new name; an old link
+  // or filter that still sends the old name finds the same horses.
+  it('lists Light Chestnut, never Light Yellow Chestnut, and reads the old name as the new one', () => {
+    expect(coatColorNames).toContain('Light Chestnut');
+    expect(coatColorNames.filter(name => /yellow/i.test(name))).toEqual([]);
+    expect(canonicalCoatColorName('Light Chestnut')).toBe('Light Chestnut');
+    expect(canonicalCoatColorName('Light Yellow Chestnut')).toBe('Light Chestnut');
+    expect(canonicalCoatColorName(' light yellow chestnut ')).toBe('Light Chestnut');
+  });
 });

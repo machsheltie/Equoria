@@ -290,6 +290,20 @@ describe('marketplace all-horses search (Equoria-q4uem.9.1)', () => {
     expect(labels(await search('&forSale=true&color=Standard%20Bay')).sort()).toEqual(['a10', 'a4', 'filly']);
   });
 
+  // Owner ruling 2026-12-07 (Equoria-mg8dm): Light Yellow Chestnut is now Light
+  // Chestnut. A search that still sends the old name finds the Light Chestnut horses.
+  it('finds Light Chestnut horses by the new name and by the retired Light Yellow Chestnut', async () => {
+    await horse({ label: 'light', phenotype: { colorName: 'Light Chestnut' }, ...forSale(500) });
+    await horse({ label: 'golden', phenotype: { colorName: 'Golden Chestnut' }, ...forSale(500) });
+
+    expect(labels(await search('&forSale=true&color=Light%20Chestnut'))).toEqual(['light']);
+    expect(labels(await search('&forSale=true&color=Light%20Yellow%20Chestnut'))).toEqual(['light']);
+
+    const res = await request(app).get('/api/v1/marketplace/colors').set('Authorization', `Bearer ${viewer.token}`);
+    expect(res.body.data).toContain('Light Chestnut');
+    expect(res.body.data).not.toContain('Light Yellow Chestnut');
+  });
+
   it('refuses a color that is not a coat color in the game (Equoria-merxy)', async () => {
     const res = await search('&forSale=true&color=grey');
     expect(res.status).toBe(400);
