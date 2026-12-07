@@ -22,7 +22,7 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { getTraitDefinition } from '../rules/epigeneticTraits.mjs';
+import { getTraitDefinition } from '../../traits/index.mjs';
 import { calculatePregnancyEpigeneticChances } from '../services/pregnancyBonus.mjs';
 import { DISCIPLINES } from '../../../constants/schema.mjs';
 import { fragileDisciplineKeys, fragilePercent, hasActiveFragile } from '../../competition/index.mjs';
