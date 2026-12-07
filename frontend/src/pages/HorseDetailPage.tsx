@@ -235,6 +235,8 @@ const HorseDetailPage: React.FC = () => {
   ];
   // Progression, Training, and Tack are owner-only.
   const tabs = isVisitor ? allTabs.filter((tab) => visitorTabs.has(tab.id)) : allTabs;
+  // A same-route visit can retain the preceding horse's selected tab.
+  const visibleTab = isVisitor && !visitorTabs.has(activeTab) ? 'overview' : activeTab;
 
   return (
     <HorseVisitContext.Provider value={visitData}>
@@ -249,13 +251,13 @@ const HorseDetailPage: React.FC = () => {
           {/* Header — the back link now renders inside HorseProfileCard's
             EntityHeader (D-01 identity header). */}
           <div className="mb-6">
-            {/* Equoria-vb1n0: a retired horse's owner may nominate it to the Hall
-                of Fame, once (owner view only; the visitor view never renders this). */}
-            <NominateHallOfFameButton
-              horseId={horse.id}
-              horseName={horse.name}
-              ageYears={horse.ageYears}
-            />
+            {!isVisitor && (
+              <NominateHallOfFameButton
+                horseId={horse.id}
+                horseName={horse.name}
+                ageYears={horse.ageYears}
+              />
+            )}
             {/* Horse Profile Card */}
             <HorseProfileCard
               horse={horse}
@@ -295,7 +297,7 @@ const HorseDetailPage: React.FC = () => {
             lazy "render only the active tab" behavior. */}
           <Surface variant="panel" className="p-0 mb-6">
             <Tabs
-              value={activeTab}
+              value={visibleTab}
               onValueChange={(v) => {
                 const next = tabs.find((tab) => tab.id === v);
                 if (next) setActiveTab(next.id);
