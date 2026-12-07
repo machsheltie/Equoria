@@ -196,7 +196,7 @@ export function drawStaffLevel(staffType, random = Math.random) {
  */
 export function legacyStaffLevel(staffType, skillLevel, measure) {
   if (staffType === 'rider' || staffType === 'groom') {
-    // Older groom offers are normalized by the G4 migration.
+    // The groom marketplace handles pre-star quotes during the G4 cutover.
     return 'rookie';
   }
   const tiers = tiersFor(staffType);
