@@ -59,7 +59,7 @@ const existingListKeys = [
   'strength',
   'endurance',
   'totalEarnings',
-  'trait',
+  // 'trait' left the list in Equoria-bi5p9 (the retired column is never read out).
   'temperament',
   'titlePoints',
   'currentTitle',

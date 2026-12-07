@@ -34,7 +34,6 @@ export interface Horse {
   age: number;
   sex?: string;
   health: number;
-  xp: number;
   imageUrl?: string;
   healthStatus?: string;
   color?: string;

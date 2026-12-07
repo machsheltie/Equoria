@@ -109,6 +109,13 @@ const connectionConfig = {
       url: buildDatabaseUrl(process.env.DATABASE_URL, process.env),
     },
   },
+  // Equoria-bi5p9: the retired single `Horse.trait` column is never read out. Nothing
+  // writes it and no screen shows it; older rows hold raw stored ids ('brave') that a
+  // player must never see (owner rulings 2026-10-19, 2026-10-23). Many routes send whole
+  // horse rows (GET /horses/:id spreads the ownership middleware's row), so the omit
+  // sits here, once, instead of in each of them. The column stays until a schema bead
+  // drops it; that migration must delete this entry in the same change.
+  omit: { horse: { trait: true } },
   // Additional test-specific configuration
   ...(process.env.NODE_ENV === 'test' && {
     log: [], // No logging in tests

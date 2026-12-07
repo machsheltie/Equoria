@@ -8,7 +8,7 @@
  * static fixtures they cannot leak mutation between tests.
  *
  * Shape mirrors the canonical `Horse` interface in src/types/horse.ts
- * (id/name/breed/age/health/xp/stats/disciplineScores) plus the optional
+ * (id/name/breed/age/health/stats/disciplineScores) plus the optional
  * fields list/grid components read. Kept structurally typed (not importing the
  * canonical interface) because there are several divergent `Horse` interfaces
  * across the codebase; the factory targets the list/card surface that the
@@ -37,7 +37,6 @@ export interface MockHorse {
   age: number;
   sex?: string;
   health: number;
-  xp: number;
   imageUrl?: string;
   stats: MockHorseStats;
   disciplineScores: Record<string, number>;
@@ -71,7 +70,6 @@ export function createMockHorse(overrides: Partial<MockHorse> = {}): MockHorse {
     age: 5,
     sex: 'Mare',
     health: 95,
-    xp: 1500,
     imageUrl: 'https://example.com/horses/test-horse.jpg',
     stats: { ...defaultStats, ...(statOverrides ?? {}) },
     disciplineScores: { Dressage: 70 },

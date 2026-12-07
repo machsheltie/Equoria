@@ -210,8 +210,6 @@ export interface HorseSummary extends SimpleHorseStats {
   bondScore?: number;
   imageUrl?: string;
   disciplineScores: Record<string, number>;
-  // The row's nullable `trait` column (the list sends it too).
-  trait?: string | null;
   forSale?: boolean;
   salePrice?: number;
   userId?: string;

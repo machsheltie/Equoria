@@ -20,13 +20,12 @@ import { fetchPedigreeGraph, walkPedigreesInGraph } from './pedigreeWalker.mjs';
  * @param {number} sireId
  * @param {number} damId
  * @param {number} generations
- * @returns {Promise<Array<{id:number,name:string,discipline:string|null,disciplineScores:unknown,generation:number,trait:unknown,temperament:unknown}>>}
+ * @returns {Promise<Array<{id:number,name:string,discipline:string|null,disciplineScores:unknown,generation:number,temperament:unknown}>>}
  */
 export async function gatherLineage(sireId, damId, generations) {
   try {
     const graph = await fetchPedigreeGraph([sireId, damId], generations, {
       disciplineScores: true,
-      trait: true,
       temperament: true,
     });
 
@@ -50,7 +49,6 @@ export async function gatherLineage(sireId, damId, generations) {
         discipline: primaryDiscipline,
         disciplineScores: horse.disciplineScores,
         generation,
-        trait: horse.trait,
         temperament: horse.temperament,
       };
     });

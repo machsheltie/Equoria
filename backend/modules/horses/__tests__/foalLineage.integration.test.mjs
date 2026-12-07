@@ -122,7 +122,7 @@ describe('gatherLineage (Equoria-cmw85.13)', () => {
       discipline: 'Racing',
       disciplineScores: { Dressage: 12, Racing: 30, Show: 'n/a' },
       generation: 2,
-      trait: 'bold',
+      // Equoria-bi5p9: X's legacy trait column holds 'bold' (fixture above) and is not read out.
       temperament: 'Driven',
     });
     expect(byKey('B').discipline).toBe('Jumping');

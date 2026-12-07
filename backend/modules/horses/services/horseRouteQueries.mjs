@@ -57,7 +57,6 @@ export const horseListSelect = Object.freeze({
   strength: true,
   endurance: true,
   totalEarnings: true,
-  trait: true,
   temperament: true,
   titlePoints: true,
   currentTitle: true,

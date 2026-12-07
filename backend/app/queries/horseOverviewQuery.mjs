@@ -49,7 +49,6 @@ export async function getHorseOverview(req, res) {
         // dateOfBirth required by getHorseAgeYears() — supplies the
         // ageYears field on the overview response (Equoria-lvjy).
         dateOfBirth: true,
-        trait: true,
         disciplineScores: true,
         totalEarnings: true,
         tack: true,
@@ -176,7 +175,6 @@ export async function getHorseOverview(req, res) {
       // Game-year age computed from dateOfBirth (1 week = 1 game-year).
       // Frontend reads `horse.ageYears ?? horse.age` — this is the primary path.
       ageYears: getHorseAgeYears(horse.dateOfBirth),
-      trait: horse.trait,
       disciplineScores: asFlagObject(horse.disciplineScores),
       nextTrainingDate,
       earnings: horse.totalEarnings || 0,

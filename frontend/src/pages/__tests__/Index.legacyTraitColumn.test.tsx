@@ -1,7 +1,8 @@
 /**
  * Home horse card shows no legacy `trait` column (Equoria-icfnx).
  *
- * GET /api/v1/horses still sends the row's old single `trait` column, which
+ * GET /api/v1/horses used to send the row's old single `trait` column (it no
+ * longer does, Equoria-bi5p9; a stale row must still print nothing), which
  * nothing in the game writes any more; older rows carry migration-rewritten
  * stored ids such as 'brave'. Players never see a raw code name (owner ruling
  * 2026-10-23) and a trait is shown only once revealed (owner ruling
