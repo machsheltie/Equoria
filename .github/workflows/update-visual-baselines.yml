@@ -164,7 +164,7 @@ jobs:
         # and sets workers:1, retries:2.
         run: |
           npx playwright test "${{ github.event.inputs.spec || 'tests/e2e/glass-panel-surface.spec.ts' }}" \
-            --update-snapshots \
+            --update-snapshots=all \
             --project=chromium
         env:
           CI: 'true'
