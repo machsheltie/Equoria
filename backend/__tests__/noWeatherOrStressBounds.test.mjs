@@ -1,0 +1,365 @@
+/**
+ * Behaviour of scripts/doctrine-checks/check-no-weather-or-stress.mjs on crafted
+ * content (Equoria-3vx0w fix round 2): bounded memory and time for XML entity
+ * decoding, a capped violation list and CLI report, zip directories that
+ * disagree with their end record, media-named text, and Office XML joins
+ * (CDATA, parts with any name, block and break elements). Split from
+ * noWeatherOrStressArchiveLimits.test.mjs to keep each file under the
+ * test-size threshold.
+ *
+ * The memory and time tests scan in a child node process with a 512 MB heap
+ * and read its peak resident memory, so the measure covers only the scan.
+ * Crafted files are planted in temporary trees outside the repo, removed in
+ * afterEach.
+ */
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { afterEach, describe, expect, it } from '@jest/globals';
+import { scanWeatherAndStressDetailed } from '../../scripts/doctrine-checks/check-no-weather-or-stress.mjs';
+import { makeZip } from './helpers/zipFixture.mjs';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const checkScript = path.join(repoRoot, 'scripts', 'doctrine-checks', 'check-no-weather-or-stress.mjs');
+const tempRoots = [];
+
+function makeTree(files) {
+  const root = mkdtempSync(path.join(tmpdir(), 'equoria-weather-stress-'));
+  tempRoots.push(root);
+  for (const [rel, content] of Object.entries(files)) {
+    writeBytes(root, rel, content);
+  }
+  return root;
+}
+
+function writeBytes(root, rel, bytes) {
+  const full = path.join(root, rel);
+  mkdirSync(path.dirname(full), { recursive: true });
+  writeFileSync(full, bytes);
+}
+
+afterEach(() => {
+  while (tempRoots.length > 0) {
+    rmSync(tempRoots.pop(), { recursive: true, force: true });
+  }
+});
+
+const megabyte = 1024 * 1024;
+
+// Scans `root` in a child node process with a 512 MB heap. Returns its exit
+// status, the scan's wall time, the child's peak resident memory, and the
+// detailed result.
+function scanInChild(root) {
+  const code = [
+    'const [scriptUrl, root] = process.argv.slice(1);',
+    'const { scanWeatherAndStressDetailed } = await import(scriptUrl);',
+    'const started = Date.now();',
+    'const detail = scanWeatherAndStressDetailed(root);',
+    'const ms = Date.now() - started;',
+    'const peakBytes = process.resourceUsage().maxRSS * 1024;',
+    'process.stdout.write(JSON.stringify({ ms, peakBytes, detail }));',
+  ].join('\n');
+  const result = spawnSync(
+    process.execPath,
+    ['--max-old-space-size=512', '--input-type=module', '-e', code, pathToFileURL(checkScript).href, root],
+    { encoding: 'utf8', maxBuffer: 64 * megabyte, windowsHide: true },
+  );
+  const parsed = result.status === 0 ? JSON.parse(result.stdout) : null;
+  return { status: result.status, stderr: result.stderr.slice(-2000), ...parsed };
+}
+
+// The local-entry part of a zip (everything before its central directory).
+const localPart = zip => zip.subarray(0, zip.readUInt32LE(zip.length - 22 + 16));
+
+// A zip whose entries use data descriptors (flag bit 3): sizes are 0 in the
+// local header and follow the data, with or without the optional signature.
+function makeDescriptorZip(entries) {
+  const locals = [];
+  const centrals = [];
+  let offset = 0;
+  for (const { name, data, signed } of entries) {
+    const nameBuf = Buffer.from(name);
+    const body = Buffer.from(data);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(8, 6);
+    local.writeUInt16LE(nameBuf.length, 26);
+    const descriptor = Buffer.alloc(signed ? 16 : 12);
+    if (signed) {
+      descriptor.writeUInt32LE(0x08074b50, 0);
+    }
+    descriptor.writeUInt32LE(body.length, signed ? 8 : 4);
+    descriptor.writeUInt32LE(body.length, signed ? 12 : 8);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(8, 8);
+    central.writeUInt32LE(body.length, 20);
+    central.writeUInt32LE(body.length, 24);
+    central.writeUInt16LE(nameBuf.length, 28);
+    central.writeUInt32LE(offset, 42);
+    locals.push(local, nameBuf, body, descriptor);
+    centrals.push(central, nameBuf);
+    offset += local.length + nameBuf.length + body.length + descriptor.length;
+  }
+  const directory = Buffer.concat(centrals);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, directory, end]);
+}
+
+const found = detail => detail.violations.map(v => `${v.file}:${v.line}`).sort();
+
+describe('check-no-weather-or-stress: bounded work and report size', () => {
+  it('decodes XML entities in bounded memory and time: six 65 KB .docx files of 4 x 16 MB &lt; entries', () => {
+    // Each entry inflates to 16 MB of &lt; (4 M references), under the
+    // per-entry limit. The global-replace decode peaked at 1.4 GB per entry
+    // and took 36 s for these six files.
+    const entries = [0, 1, 2, 3].map(n => ({
+      name: `word/part${n}.xml`,
+      data: Buffer.from('&lt;'.repeat(4 * megabyte)),
+    }));
+    const zip = makeZip(entries);
+    const root = makeTree({ 'backend/modules/x/ok.mjs': 'ok\n' });
+    for (let n = 0; n < 6; n++) {
+      writeBytes(root, `docs/features/lt${n}.docx`, zip);
+    }
+    // A mention behind references after a long run of them is still found.
+    writeBytes(
+      root,
+      'docs/features/after.docx',
+      makeZip([{ name: 'word/document.xml', data: `${'&lt;'.repeat(megabyte)}We&#97;th&#x65;r` }]),
+    );
+
+    const run = scanInChild(root);
+    expect(run.stderr).toBe('');
+    expect(run.status).toBe(0);
+    expect(found(run.detail)).toEqual(['docs/features/after.docx!/word/document.xml:1']);
+    expect(run.peakBytes).toBeLessThan(500 * megabyte);
+    expect(run.ms).toBeLessThan(6000);
+  });
+
+  it('caps the violations per file: three 98 KB .docx files of 4 x 16 MB "stress" lines give a short report', () => {
+    // 4 entries of 16 MB - 1 of "stress\n": 9 586 980 matching lines per file.
+    // Listing every one ran the gate out of heap with three files.
+    const lines = Math.floor((16 * megabyte - 1) / 7);
+    const body = Buffer.from('stress\n'.repeat(lines));
+    const zip = makeZip([0, 1, 2, 3].map(n => ({ name: `word/s${n}.txt`, data: body })));
+    const root = makeTree({ 'backend/modules/x/ok.mjs': 'ok\n' });
+    for (let n = 0; n < 3; n++) {
+      writeBytes(root, `docs/features/v${n}.docx`, zip);
+    }
+
+    const run = scanInChild(root);
+    expect(run.stderr).toBe('');
+    expect(run.status).toBe(0);
+    expect(run.detail.findingCount).toBe(3 * 4 * lines);
+    expect(run.detail.violations).toHaveLength(3 * 51);
+    for (let n = 0; n < 3; n++) {
+      const file = run.detail.violations.filter(v => v.file.startsWith(`docs/features/v${n}.docx`));
+      expect(file).toHaveLength(51);
+      expect(file.slice(0, 50).every(v => v.file === `docs/features/v${n}.docx!/word/s0.txt` && v.line > 0)).toBe(true);
+      expect(file[50]).toEqual({
+        file: `docs/features/v${n}.docx`,
+        line: 0,
+        snippet: `${4 * lines - 50} more finding(s) in this file are not listed (at most 50 are listed per file)`,
+      });
+    }
+    expect(run.peakBytes).toBeLessThan(500 * megabyte);
+    expect(run.ms).toBeLessThan(6000);
+  });
+
+  it('prints at most 200 entries through the CLI, with the total count, and still exits 1', () => {
+    const cliFiles = [
+      'backend/modules/x/a.mjs',
+      'frontend/src/a.ts',
+      'frontend/public/a.json',
+      'frontend/index.html',
+      'docs/features/a.md',
+      'docs/design-system/a.md',
+      'docs/api-contracts-backend/a.md',
+      'packages/database/prisma/schema.prisma',
+    ];
+    const sixtyMentions = 'weather\n'.repeat(60);
+    const root = makeTree({
+      ...Object.fromEntries(cliFiles.map(rel => [rel, 'ok\n'])),
+      ...Object.fromEntries([0, 1, 2, 3, 4].map(n => [`backend/modules/x/m${n}.mjs`, sixtyMentions])),
+    });
+    for (const rel of [
+      'scripts/doctrine-checks/check-no-weather-or-stress.mjs',
+      'scripts/lib/doctrine-scan-patterns.mjs',
+    ]) {
+      mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+      cpSync(path.join(repoRoot, rel), path.join(root, rel));
+    }
+    const result = spawnSync(
+      process.execPath,
+      [path.join(root, 'scripts', 'doctrine-checks', 'check-no-weather-or-stress.mjs')],
+      {
+        cwd: root,
+        encoding: 'utf8',
+        windowsHide: true,
+      },
+    );
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('FAIL — 300 finding(s)');
+    const printed = result.stderr.split('\n').filter(line => /^ {2}\S+:\d+ {2}/.test(line));
+    expect(printed).toHaveLength(200);
+    expect(result.stderr).toContain('... and 55 more entries, not printed');
+    expect(result.stderr).toContain('backend/modules/x/m0.mjs:0  10 more finding(s) in this file are not listed');
+  });
+});
+
+describe('check-no-weather-or-stress: zip directories that disagree with their end record', () => {
+  it('reports an archive whose end record lists fewer entries than its directory holds', () => {
+    const zip = makeZip([
+      { name: 'a.txt', data: 'ok\n' },
+      { name: 'w.txt', data: 'weather\n' },
+    ]);
+    const end = zip.length - 22;
+    zip.writeUInt16LE(1, end + 8);
+    zip.writeUInt16LE(1, end + 10);
+    const root = makeTree({ 'backend/modules/x/ok.mjs': 'ok\n' });
+    writeBytes(root, 'docs/features/c.docx', zip);
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(found(detail)).toEqual(['docs/features/c.docx:0']);
+    expect(detail.violations[0].snippet).toContain('the end record lists 1 entries');
+  });
+
+  it('reports a local entry no directory record lists, data after the end record, and searches the archive comment', () => {
+    const root = makeTree({ 'backend/modules/x/ok.mjs': 'ok\n' });
+    // A stored "weather" entry placed before an archive whose directory lists only a.txt.
+    const hidden = localPart(makeZip([{ name: 'hidden.txt', data: 'weather\n', stored: true }]));
+    const visible = makeZip([{ name: 'a.txt', data: 'ok\n' }]);
+    const end = visible.length - 22;
+    const directoryStart = visible.readUInt32LE(end + 16);
+    visible.writeUInt32LE(visible.readUInt32LE(directoryStart + 42) + hidden.length, directoryStart + 42);
+    visible.writeUInt32LE(directoryStart + hidden.length, end + 16);
+    writeBytes(root, 'docs/features/hidden.docx', Buffer.concat([hidden, visible]));
+    writeBytes(
+      root,
+      'frontend/public/tail.zip',
+      Buffer.concat([makeZip([{ name: 'a.txt', data: 'ok\n' }]), Buffer.from('weather\n')]),
+    );
+    const commented = makeZip([{ name: 'a.txt', data: 'ok\n' }]);
+    const comment = Buffer.from('packed on a stress test day');
+    commented.writeUInt16LE(comment.length, commented.length - 22 + 20);
+    writeBytes(root, 'frontend/public/comment.zip', Buffer.concat([commented, comment]));
+    // Data descriptors, with and without their signature, are part of their entry.
+    writeBytes(
+      root,
+      'frontend/public/descriptors.zip',
+      makeDescriptorZip([
+        { name: 'a.txt', data: 'ok\n', signed: true },
+        { name: 'b.txt', data: 'weather\n', signed: false },
+        { name: 'c.txt', data: 'ok\n', signed: false },
+      ]),
+    );
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(found(detail)).toEqual([
+      'docs/features/hidden.docx:0',
+      'frontend/public/comment.zip!/(archive comment):1',
+      'frontend/public/descriptors.zip!/b.txt:1',
+      'frontend/public/tail.zip:0',
+    ]);
+    const snippet = file => detail.violations.find(v => v.file === file).snippet;
+    expect(snippet('docs/features/hidden.docx')).toContain('outside every listed entry');
+    expect(snippet('frontend/public/tail.zip')).toContain('data after the end record');
+  });
+});
+
+describe('check-no-weather-or-stress: media-named text and Office XML joins', () => {
+  it('searches media-named files whose content after the signature is text: Latin-1 after GIF or ID3, UTF-16 after a font or PNG signature', () => {
+    const root = makeTree({ 'backend/modules/x/ok.mjs': 'ok\n' });
+    writeBytes(root, 'frontend/public/a.gif', Buffer.from('GIF89a weather caf\xe9\n', 'latin1'));
+    writeBytes(root, 'frontend/public/a.mp3', Buffer.from('ID3 stress \xe9', 'latin1'));
+    writeBytes(
+      root,
+      'frontend/public/a.ttf',
+      Buffer.concat([Buffer.from([0, 1, 0, 0]), Buffer.from('weather', 'utf16le')]),
+    );
+    writeBytes(
+      root,
+      'frontend/public/b.png',
+      Buffer.concat([
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        Buffer.from('a stress line\n', 'utf16le'),
+      ]),
+    );
+    // Latin-1 text past the first 4 KB with one stray NUL: the whole file is
+    // read, and it is text, not media.
+    const latinText = Buffer.from('caf\xe9 and pasture weather '.repeat(250), 'latin1');
+    writeBytes(root, 'frontend/public/c.gif', Buffer.concat([Buffer.from('GIF89a'), latinText, Buffer.from([0])]));
+    // A text-like first 4 KB followed by dense binary data: the whole file is
+    // read, and it is media.
+    writeBytes(
+      root,
+      'frontend/public/d.gif',
+      Buffer.concat([Buffer.from('GIF89a'), Buffer.alloc(5000, 0xe9), Buffer.alloc(200, 0)]),
+    );
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(found(detail)).toEqual([
+      'frontend/public/a.gif:0',
+      'frontend/public/a.gif:1',
+      'frontend/public/a.mp3:0',
+      'frontend/public/a.mp3:1',
+      'frontend/public/a.ttf:0',
+      'frontend/public/a.ttf:1',
+      // The PNG signature's own CR LF and LF bytes end lines 1 and 2.
+      'frontend/public/b.png:0',
+      'frontend/public/b.png:3',
+      'frontend/public/c.gif:0',
+      'frontend/public/c.gif:1',
+    ]);
+  });
+
+  it('joins runs through CDATA and in parts whose names do not end in .xml, but never across headings, cells, tabs or breaks', () => {
+    const root = makeTree({ 'backend/modules/x/ok.mjs': 'ok\n' });
+    const doc = (rel, name, xml) => writeBytes(root, rel, makeZip([{ name, data: xml }]));
+    doc(
+      'docs/features/cdata.docx',
+      'word/document.xml',
+      '<w:p><w:r><w:t>Wea</w:t></w:r><w:r><w:t><![CDATA[ther]]></w:t></w:r></w:p>',
+    );
+    doc(
+      'docs/features/cdataGt.docx',
+      'word/document.xml',
+      '<w:p><w:r><w:t><![CDATA[a > b, str]]></w:t></w:r><w:r><w:t>ess</w:t></w:r></w:p>',
+    );
+    doc(
+      'docs/features/part.docx',
+      'word/document.dat',
+      '<w:p><w:r><w:t>Str</w:t></w:r><w:r><w:t>ess</w:t></w:r></w:p>',
+    );
+    doc(
+      'docs/features/heading.odt',
+      'content.xml',
+      '<office:text><text:h>Wea</text:h><text:p>ther</text:p></office:text>',
+    );
+    doc('docs/features/tab.docx', 'word/document.xml', '<w:p><w:r><w:t>Wea</w:t><w:tab/><w:t>ther</w:t></w:r></w:p>');
+    doc(
+      'docs/features/break.docx',
+      'word/document.xml',
+      '<w:p><w:r><w:t>Str</w:t><w:br w:type="page"/><w:t>ess</w:t></w:r></w:p>',
+    );
+    doc(
+      'docs/features/cells.xlsx',
+      'xl/worksheets/sheet1.xml',
+      '<row><c t="inlineStr"><is><t>Wea</t></is></c><c t="inlineStr"><is><t>ther</t></is></c></row>',
+    );
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(found(detail)).toEqual([
+      'docs/features/cdata.docx!/word/document.xml:1',
+      'docs/features/cdataGt.docx!/word/document.xml:1',
+      'docs/features/part.docx!/word/document.dat:1',
+    ]);
+  });
+});
