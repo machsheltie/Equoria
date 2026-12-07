@@ -111,7 +111,11 @@ describe("a groom's hidden items at grooming", () => {
   // grooming, on the horse-wide bond (horseBond below), which is unchanged.
   it.each([
     ['neutral', 'Spirited', 'gentle', [], 2, 5],
+    // Pending Q-DESK-504 (do the groom's q331 likes count toward familiarity?):
+    // pairBond 3 is the as-built answer A; answer B would make it 4.
     ['positive', 'Nervous', 'patient', [item('temperament', 'Nervous')], 3, 6],
+    // Pending Q-DESK-504 (do the groom's q331 dislikes count toward familiarity?):
+    // pairBond 1 is the as-built answer A; answer B would make it 0.
     ['negative', 'Nervous', 'strict', [item('temperament', 'Nervous', 'negative')], 1, 4],
   ])(
     'records %s pair synergy without changing horse-wide bond',
