@@ -21,6 +21,8 @@ export const lastReviewedDate = '2026-10-30';
 export const ACCESSION = {
   ECA1: 'NC_009144.3',
   ECA3: 'NC_009146.3',
+  ECA7: 'NC_009150.3',
+  ECA11: 'NC_009154.3',
   ECA17: 'NC_009160.3',
   ECA21: 'NC_009164.3',
   ECA22: 'NC_009165.3',
@@ -49,6 +51,7 @@ const modelForGene = {
   MC1R: 'mc1rExtension',
   ASIP: 'asipAgouti',
   SLC45A2: 'slc45a2CreamPearl',
+  SLC24A5: 'slc24a5TigerEye',
   SLC36A1: 'slc36a1Champagne',
   TBX3: 'tbx3Dun',
   PMEL: 'pmelSilver',
@@ -61,6 +64,8 @@ const modelForGene = {
   HPS5: 'hps5EdenWhite',
   TRPM1: 'leopardComplex',
   RFWD3: 'leopardComplex',
+  KRT25: 'curlyKrt25',
+  SP6: 'curlySp6',
   MBTPS2: 'brindle1Mbtps2',
 };
 
@@ -69,13 +74,15 @@ function evidenceRecord(fields) {
   if (!tier) {
     throw new Error(`Unknown evidence label: ${fields.evidence}`);
   }
+  const sourceIds = Array.isArray(fields.citations) ? [...fields.citations] : [fields.citation];
+  const baseNote = `Master spec evidence label: ${fields.evidence}`;
   return {
     tier,
     detectionBasis: fields.detection ?? 'directVariantAssayPossible',
     populationScope: fields.scope ?? 'UNKNOWN',
-    sourceIds: [fields.citation],
+    sourceIds,
     lastReviewed: lastReviewedDate,
-    notes: `Master spec evidence label: ${fields.evidence}`,
+    notes: fields.evidenceNotes ? `${baseNote}. ${fields.evidenceNotes}` : baseNote,
   };
 }
 
@@ -113,9 +120,21 @@ export function mapping(assembly, fields = {}) {
 }
 
 function commonFields(fields) {
+  const defaultCausal =
+    fields.callKind !== 'haplotypeMarker' &&
+    fields.evidence !== 'LEGACY' &&
+    fields.evidence !== 'D' &&
+    fields.evidence !== 'Q/B';
   return {
     sameSiteGroup: fields.site ?? null,
     copyNumber: fields.copyNumber ?? null,
+    markerLoci: fields.markerLoci ?? [],
+    isCausalAllele: fields.isCausalAllele ?? defaultCausal,
+    associationKind:
+      fields.associationKind ??
+      (fields.callKind === 'haplotypeMarker'
+        ? 'linkedHaplotypeMarker'
+        : 'sequenceOrStructuralVariant'),
     phenotypeRange: fields.range ?? null,
     breedsOrFamilies: fields.families ?? [],
     evidence: evidenceRecord(fields),
@@ -170,7 +189,12 @@ export function sentinel(variantId, chromosome, fields) {
     preferredMappingAssembly: null,
     zygosityEvidence: { heterozygous: 'observedViable', homozygous: fields.hom },
     foundationGeneration: 'legacyOnly',
-    ...commonFields({ ...fields, detection: 'phenotypeOrBreedingEstimateOnly' }),
+    ...commonFields({
+      ...fields,
+      detection: 'phenotypeOrBreedingEstimateOnly',
+      isCausalAllele: false,
+      associationKind: 'unresolvedSentinel',
+    }),
   };
 }
 

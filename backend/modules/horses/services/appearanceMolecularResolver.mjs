@@ -47,6 +47,10 @@ const callChannels = new Map([
   ['TBX3_nd1', 'nonDunPrimitive'],
   ['PMEL_Z', 'silver'],
   ['MFSD12_Mu', 'mushroom'],
+  ['SLC24A5_TE1', 'tigerEye1'],
+  ['SLC24A5_TE2', 'tigerEye2'],
+  ['CURLY_KRT25', 'curlyKrt25'],
+  ['CURLY_SP6', 'curlySp6'],
   ['STX17_G2', 'gray'],
   ['STX17_G3', 'gray'],
   ['stx17GrayUnknownCopyNumber', 'gray'],
@@ -262,26 +266,30 @@ function resolveBasePigment(genome, copiesOf, unresolved) {
  * 'trans', 'cis', or 'phaseUnknown' when neither the copies nor a legacy
  * constraint says.
  */
-function slc45a2Phase(genome, firstId, secondId) {
-  const eca21 = genome.chromosomes.ECA21;
-  if (!eca21) {
+function chromosomePhase(genome, chromosomeId, firstId, secondId) {
+  const chromosome = genome.chromosomes[chromosomeId];
+  if (!chromosome) {
     return 'phaseUnknown';
   }
-  const declaredTrans = (eca21.phaseConstraints ?? []).some(
+  const declaredTrans = (chromosome.phaseConstraints ?? []).some(
     ({ kind, variantIds }) =>
       kind === 'TRANS' && variantIds.includes(firstId) && variantIds.includes(secondId),
   );
   if (declaredTrans) {
     return 'trans';
   }
-  if (eca21.phaseResolution !== 'RESOLVED') {
+  if (chromosome.phaseResolution !== 'RESOLVED') {
     return 'phaseUnknown';
   }
-  const together = eca21.copies.some(copy => {
+  const together = chromosome.copies.some(copy => {
     const ids = copy.phasedVariants.map(call => call.variantId);
     return ids.includes(firstId) && ids.includes(secondId);
   });
   return together ? 'cis' : 'trans';
+}
+
+function slc45a2Phase(genome, firstId, secondId) {
+  return chromosomePhase(genome, 'ECA21', firstId, secondId);
 }
 
 /**
@@ -390,6 +398,30 @@ function resolveDilutions(genome, copiesOf, base) {
   };
 }
 
+function resolveIris(genome, copiesOf) {
+  const te1 = copiesOf('SLC24A5_TE1');
+  const te2 = copiesOf('SLC24A5_TE2');
+  let compoundPhase = 'none';
+  if (te1 > 0 && te2 > 0) {
+    compoundPhase =
+      te1 >= 2 || te2 >= 2
+        ? 'trans'
+        : chromosomePhase(genome, 'ECA1', 'SLC24A5_TE1', 'SLC24A5_TE2');
+  }
+  return {
+    tigerEye1: { copies: te1 },
+    tigerEye2: { copies: te2 },
+    compoundPhase,
+  };
+}
+
+function resolveHairStructure(copiesOf) {
+  return {
+    curlyKrt25: { copies: copiesOf('CURLY_KRT25') },
+    curlySp6: { copies: copiesOf('CURLY_SP6') },
+  };
+}
+
 function resolveGray(copiesOf) {
   const g2 = copiesOf('STX17_G2');
   const g3 = copiesOf('STX17_G3');
@@ -492,6 +524,8 @@ function interpret(record) {
     sexChromosomes: genome.sexChromosomes,
     basePigment,
     dilutions,
+    iris: resolveIris(genome, copiesOf),
+    hairStructure: resolveHairStructure(copiesOf),
     limitedCalls: limitedCalls(genome, copiesOf),
     gray: resolveGray(copiesOf),
     patterns,

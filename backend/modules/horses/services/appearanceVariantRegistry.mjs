@@ -26,6 +26,8 @@
 import { mapping, sentinel, variant } from './appearanceVariantBuilders.mjs';
 import { whitePatternVariants } from './appearanceWhitePatternVariants.mjs';
 
+export const registryVersion = 2;
+
 const stx17Segment = { start: 6625295, end: 6629872 };
 
 const entries = [
@@ -68,12 +70,14 @@ const entries = [
     range: 'On E/_, biallelic deletion permits body-wide black',
   }),
 
-  // §4.2 dilutions
+  // §4.2 dilutions and iris effects
   variant('SLC45A2_Cr', 'SLC45A2', 'ECA21', {
+    specAccession: true,
     start: 31690653,
     ref: 'G',
     alt: 'A',
-    currentHgvs: 'c.601G>A',
+    currentHgvs: 'c.601G>A (p.D201N)',
+    publishedHgvs: 'p.D153N',
     evidence: 'A',
     citation: 'Mariat 2003, PMID 12605854',
     hom: 'observedViable',
@@ -81,22 +85,29 @@ const entries = [
     range: 'One-copy cream; two-copy double-cream',
   }),
   variant('SLC45A2_Prl', 'SLC45A2', 'ECA21', {
+    specAccession: true,
     start: 31709690,
     ref: 'G',
     alt: 'A',
-    currentHgvs: 'c.1129G>A',
+    currentHgvs: 'c.1129G>A (p.A377T)',
+    publishedHgvs: 'c.985G>A (p.A329T)',
     evidence: 'A',
     citation: 'Sevane 2019, PMID 30968968; Holl 2019, PMID 31006892',
     hom: 'observedViable',
     range: 'Expresses in Prl/Prl and trans Cr/Prl',
   }),
   variant('SLC45A2_Sun', 'SLC45A2', 'ECA21', {
+    specAccession: true,
     start: 31705404,
     ref: 'G',
     alt: 'A',
-    currentHgvs: 'c.712G>A',
+    currentHgvs: 'c.712G>A (p.G238R)',
+    publishedHgvs: 'c.568G>A (p.G190R)',
     evidence: 'D',
-    citation: 'Durward-Akhurst 2024, PMID 38600096',
+    detection: 'researchMethodOnly',
+    citations: ['Holl 2019, PMID 31006892', 'Durward-Akhurst 2024, PMID 38600096'],
+    evidenceNotes:
+      'Disputed causality: Durward-Akhurst 2024 WGS found 146 heterozygotes and 390 homozygotes among 605 ordinary horses; research-only under q323/q408.',
     hom: 'UNKNOWN',
     generation: 'researchOnly',
     model: 'slc45a2Sunshine',
@@ -107,15 +118,18 @@ const entries = [
     start: 31688649,
     ref: 'G',
     alt: 'A',
-    currentHgvs: 'XM_001498110.4:c.449G>A',
-    publishedHgvs: 'c.305G>A (EquCab2 transcript)',
+    currentHgvs: 'XM_001498110.4:c.449G>A (p.R150Q)',
+    publishedHgvs: 'c.305G>A (p.R102Q; EquCab2 transcript)',
     evidence: 'B/C',
+    detection: 'researchMethodOnly',
     citation: 'Bisbee 2020, PMID 31961951; mapping OMIA',
+    evidenceNotes:
+      'Single Gypsy/Vanner family discovery; owner rulings q322 and q408 authorize rare founder-line scope strictly in Gypsy Vanner / Gypsy Cob without cross-breed generalization.',
     hom: 'observedViable',
     generation: 'lineageBound',
     model: 'slc45a2Snowdrop',
     scope: 'LINEAGE',
-    families: ['Gypsy/Vanner family'],
+    families: ['Gypsy Vanner', 'Gypsy Cob'],
     range: 'Rare lineage-limited dilution',
   }),
   variant('SLC36A1_Ch', 'SLC36A1', 'ECA14', {
@@ -155,16 +169,18 @@ const entries = [
     start: 74569773,
     ref: 'G',
     alt: 'A',
-    publishedHgvs: 'c.1849C>T',
+    currentHgvs: 'c.1849C>T (p.R617C)',
+    publishedHgvs: 'c.1849C>T (p.R618C)',
     evidence: 'A',
-    citation: 'Brunberg 2006; Andersson 2013',
+    citation: 'Brunberg 2006, PMID 17029645; Andersson 2013, PMID 24086599',
     hom: 'observedViable',
     range: 'Dilutes eumelanin; cryptic on chestnut',
   }),
   variant('MFSD12_Mu', 'MFSD12', 'ECA7', {
+    specAccession: true,
     callKind: 'INSERTION',
     start: 2544518,
-    publishedHgvs: 'c.600dup',
+    publishedHgvs: 'c.600dup (p.D201fs)',
     evidence: 'A',
     citation: 'Tanaka 2019, PMID 31635058',
     hom: 'observedViable',
@@ -172,14 +188,47 @@ const entries = [
     families: ['Shetland', 'Miniature'],
     range: 'Recessive red-pigment dilution',
   }),
+  variant('SLC24A5_TE1', 'SLC24A5', 'ECA1', {
+    specAccession: true,
+    start: 143145865,
+    ref: 'A',
+    alt: 'T',
+    publishedHgvs: 'c.272A>T (p.F91Y)',
+    evidence: 'B',
+    citation: 'Mack 2017, PMID 28655738, PMC5555483',
+    evidenceNotes:
+      'Precision audit classifies TE1 as B (strong association) whereas master spec §4.2 summary lists A; registry follows the conservative B tier and preserves the split. Iris-only effect, not a general coat dilution.',
+    hom: 'observedViable',
+    scope: 'breedLimited',
+    families: ['Puerto Rican Paso Fino', 'Paso Fino'],
+    range: 'Recessive/compound tiger-eye iris pigmentation; little or no coat effect',
+  }),
+  variant('SLC24A5_TE2', 'SLC24A5', 'ECA1', {
+    specAccession: true,
+    callKind: 'INDEL',
+    start: 143129074,
+    end: 143129702,
+    publishedHgvs: 'g.143129074_143129702del (629-bp deletion)',
+    evidence: 'B',
+    citation: 'Mack 2017, PMID 28655738, PMC5555483',
+    evidenceNotes:
+      'Precision audit classifies TE2 as B (strong association) whereas master spec §4.2 summary lists A; registry follows the conservative B tier and preserves the split. Iris-only effect in biallelic or TE1/TE2 compound states, not a general coat dilution.',
+    hom: 'observedViable',
+    scope: 'breedLimited',
+    families: ['Puerto Rican Paso Fino', 'Paso Fino'],
+    range:
+      'Recessive/compound tiger-eye iris pigmentation with TE1 or TE2; little or no coat effect',
+  }),
 
   // §4.3 gray: copy number of one STX17 segment
   variant('STX17_G2', 'STX17', 'ECA25', {
     callKind: 'CNV',
     ...stx17Segment,
     evidence: 'A',
-    citation: 'Rubin 2024, PMID 39209879',
-    hom: 'UNKNOWN',
+    citations: ['Rubin 2024, PMID 39209879', 'Kawate 2026, PMID 42435135'],
+    evidenceNotes:
+      'Distinct rare Japanese Thoroughbred G2 lineage and copy-number workflow documented by Kawate 2026 (no fourth gray allele). Assay caveat (Rubin 2024): routine copy-number counts may not separate G1/G3 from G2/G2 without confirmatory methods.',
+    hom: 'observedViable',
     copyNumber: 2,
     site: 'stx17CnvSegment',
     incompatibleWith: ['stx17GrayUnknownCopyNumber'],
@@ -190,6 +239,8 @@ const entries = [
     ...stx17Segment,
     evidence: 'A',
     citation: 'Rubin 2024, PMID 39209879',
+    evidenceNotes:
+      'Assay caveat (Rubin 2024): total copy-number testing may not separate G1/G3 from G2/G2 without confirmatory methods.',
     hom: 'observedViable',
     copyNumber: 3,
     site: 'stx17CnvSegment',
@@ -212,15 +263,46 @@ const entries = [
 
   ...whitePatternVariants,
 
-  // §4.7 X-linked brindle
+  // §4.7 hair structure and X-linked brindle
+  variant('CURLY_KRT25', 'KRT25', 'ECA11', {
+    specAccession: true,
+    start: 21962991,
+    ref: 'G',
+    alt: 'A',
+    publishedHgvs: 'c.266G>A (p.R89H)',
+    evidence: 'A/B',
+    citations: ['Morgenthaler 2017, PMID 29141579', 'Thomer 2018, PMID 29686323'],
+    evidenceNotes:
+      'Autosomal dominant curly coat with variable hair-density reduction; epistatic over SP6 curl quality. Locus heterogeneity exists; breeds lacking documented curly provenance remain disabled.',
+    hom: 'observedViable',
+    scope: 'breedLimited',
+    families: ['American Bashkir Curly', 'North American Curly Horse', 'Missouri Fox Trotter'],
+    range: 'Dominant curly coat with variable hair-density reduction; epistatic over SP6',
+  }),
+  variant('CURLY_SP6', 'SP6', 'ECA11', {
+    specAccession: true,
+    start: 24096309,
+    ref: 'C',
+    alt: 'T',
+    publishedHgvs: 'c.1090G>A (p.G364S)',
+    evidence: 'A/B',
+    citations: ['Thomer 2018, PMID 29686323', 'OMIA 002175-9796'],
+    evidenceNotes:
+      'Autosomal dominant curly coat typically without KRT25-type hair-density reduction when KRT25 mutant is absent; breeds lacking documented curly provenance remain disabled.',
+    hom: 'observedViable',
+    scope: 'breedLimited',
+    families: ['American Bashkir Curly', 'North American Curly Horse', 'Missouri Fox Trotter'],
+    range: 'Dominant curly coat without KRT25-type density reduction when KRT25 variant is absent',
+  }),
   variant('MBTPS2_BR1', 'MBTPS2', 'ECAX', {
     specAccession: true,
     start: 17286855,
     ref: 'T',
     alt: 'C',
     currentHgvs: 'c.1340+4T>C',
-    evidence: 'A',
-    citation: 'Murgiano 2016, PMID 27449517',
+    publishedHgvs: 'c.1437+4T>C',
+    evidence: 'A/B',
+    citation: 'Murgiano 2016, PMID 27449517, DOI 10.1534/g3.116.032433',
     hom: 'UNKNOWN',
     range: 'X-linked incomplete dominant vertical hair-texture/pigment striping',
   }),
@@ -323,33 +405,63 @@ export function listFoundationGenerationUnits({ includeResearchOnly = false } = 
 }
 
 /**
- * @param {string} variantId
- * @returns {object|null} the frozen registry entry, or null when unknown
+ * Build a new frozen registry combining the canonical variantRegistry with
+ * additional data-only VariantRegistryEntry records (spec §18.4). Does not
+ * mutate the canonical registry.
+ *
+ * @param {Array<object>} extraEntries
+ * @returns {Readonly<Record<string, object>>}
  */
-export function getVariant(variantId) {
-  return Object.hasOwn(variantRegistry, variantId) ? variantRegistry[variantId] : null;
+export function createExtendedVariantRegistry(extraEntries = []) {
+  const merged = { ...variantRegistry };
+  for (const entry of extraEntries) {
+    if (!entry || typeof entry.variantId !== 'string' || entry.variantId.trim() === '') {
+      throw new Error(
+        'createExtendedVariantRegistry: each extra entry must carry a non-empty variantId',
+      );
+    }
+    if (Object.hasOwn(merged, entry.variantId)) {
+      throw new Error(`createExtendedVariantRegistry: duplicate variantId ${entry.variantId}`);
+    }
+    merged[entry.variantId] = deepFreeze(JSON.parse(JSON.stringify(entry)));
+  }
+  return Object.freeze(merged);
 }
 
-function preferredInterval(entry) {
+/**
+ * @param {string} variantId
+ * @param {Record<string, object>} [registry]
+ * @returns {object|null} the frozen registry entry, or null when unknown
+ */
+export function getVariant(variantId, registry = variantRegistry) {
+  return Object.hasOwn(registry, variantId) ? registry[variantId] : null;
+}
+
+function preferredIntervals(entry) {
+  if (Array.isArray(entry.markerLoci) && entry.markerLoci.length > 0) {
+    return entry.markerLoci.filter(locus => locus.startBp !== null && locus.endBp !== null);
+  }
   if (entry.preferredMappingAssembly === null) {
-    return null;
+    return [];
   }
   const m = entry.mappings.find(x => x.assembly === entry.preferredMappingAssembly);
-  return m && m.startBp !== null ? m : null;
+  return m && m.startBp !== null ? [m] : [];
 }
 
 /**
  * Why two calls cannot sit on the same chromosome copy, or null when they can.
  * Same gene is never a reason. An inversion does not conflict with the variants
- * it spans.
+ * it spans. Multi-site linked marker haplotypes check their discrete markerLoci
+ * rather than spanning intervening non-marker bases.
  *
  * @param {string} a - variantId
  * @param {string} b - variantId
+ * @param {{ registry?: Record<string, object> }} [options]
  * @returns {'declaredIncompatible'|'overlappingSite'|null}
  */
-export function cisIncompatibilityReason(a, b) {
-  const ea = getVariant(a);
-  const eb = getVariant(b);
+export function cisIncompatibilityReason(a, b, { registry = variantRegistry } = {}) {
+  const ea = getVariant(a, registry);
+  const eb = getVariant(b, registry);
   for (const [id, e] of [
     [a, ea],
     [b, eb],
@@ -367,10 +479,17 @@ export function cisIncompatibilityReason(a, b) {
   if (ea.callKind === 'INVERSION' || eb.callKind === 'INVERSION') {
     return null;
   }
-  const ia = preferredInterval(ea);
-  const ib = preferredInterval(eb);
-  if (!ia || !ib) {
+  const intervalsA = preferredIntervals(ea);
+  const intervalsB = preferredIntervals(eb);
+  if (intervalsA.length === 0 || intervalsB.length === 0) {
     return null;
   }
-  return ia.startBp <= ib.endBp && ib.startBp <= ia.endBp ? 'overlappingSite' : null;
+  for (const ia of intervalsA) {
+    for (const ib of intervalsB) {
+      if (ia.startBp <= ib.endBp && ib.startBp <= ia.endBp) {
+        return 'overlappingSite';
+      }
+    }
+  }
+  return null;
 }

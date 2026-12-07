@@ -140,6 +140,10 @@ describe('every registry variant is read into a channel', () => {
       expect(interpretation.dilutions.trueDun).toMatchObject({ copies: 0, nonDunPrimitiveCopies: copies });
     } else if (channel === 'snowdrop' || channel === 'sunshine') {
       expect(interpretation.limitedCalls[channel].copies).toBe(copies);
+    } else if (channel === 'tigerEye1' || channel === 'tigerEye2') {
+      expect(interpretation.iris[channel].copies).toBe(copies);
+    } else if (channel === 'curlyKrt25' || channel === 'curlySp6') {
+      expect(interpretation.hairStructure[channel].copies).toBe(copies);
     } else {
       expect(interpretation.dilutions[channel].copies).toBe(copies);
     }

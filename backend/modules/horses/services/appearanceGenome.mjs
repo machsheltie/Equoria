@@ -1,41 +1,11 @@
-/**
- * appearanceGenome.mjs
- *
- * The phased molecular state of a horse's appearance genetics (genetics master
- * spec §3 and §13, Equoria-8xxnf slice 1). Pure functions, no Prisma.
- *
- * Shape (schemaVersion 2):
- *   {
- *     schemaVersion: 2,
- *     sexChromosomes: 'XX' | 'XY' | 'UNKNOWN',
- *     chromosomes: {
- *       [chromosomeId]: {
- *         copies: [{ copyId, phasedVariants: [{ variantId, assembly, callKind, phaseQuality,
- *                                               copyNumber?, assayId? }] }, ...],
- *         unphasedCalls: [{ variantId, assembly, callKind, dosage }],   // copy not known
- *         phaseResolution: 'RESOLVED' | 'UNRESOLVED',
- *         phaseConstraints?: [{ kind: 'TRANS', variantIds: [a, b], source: 'legacyEncoded' }],
- *       },                                         // known partial phase: a and b never share a copy
- *     },
- *     unplacedCalls: [{ variantId, assembly, callKind, dosage }],  // no known chromosome
- *     legacyObservations: [{ legacyLocus, token, count, reason }],
- *     legacyRawValues: [{ legacyLocus, value, reason }],  // legacy input kept verbatim
- *     migrationProvenance: 'legacyInferred' | null,
- *   }
- *
- * A chromosome absent from `chromosomes` is two wild-type copies. Wild type is
- * the absence of a call, never a literal `n` variant. Unphased calls never enter
- * transmission: a chromosome with unresolved phase cannot be passed on until its
- * phase is inferred, tested, or sampled once and persisted.
- *
- * Copy-number states (STX17_G2/G3) are identified by their variantId; a call's
- * optional copyNumber must agree with the registry record.
- *
- * Slice 1 is not wired into the game. Quantitative, developmental and life-event
- * layers arrive in later slices.
- */
+// Appearance genome (schemaVersion 2): phased chromosome copies with wild type
+// represented by absence of a call. Pure functions, no Prisma. Dark until cutover.
 
-import { getVariant, cisIncompatibilityReason } from './appearanceVariantRegistry.mjs';
+import {
+  getVariant,
+  cisIncompatibilityReason,
+  variantRegistry,
+} from './appearanceVariantRegistry.mjs';
 import { checkCallRecord } from './appearanceCallRecord.mjs';
 
 /**
@@ -104,8 +74,8 @@ function expectedCopies(chromosomeId, sexChromosomes) {
   return sexChromosomes === 'XX' ? 2 : null;
 }
 
-function checkPlacement(variantId, chromosomeId, errors) {
-  const entry = getVariant(variantId);
+function checkPlacement(variantId, chromosomeId, errors, registry) {
+  const entry = getVariant(variantId, registry);
   if (!entry) {
     errors.push({ code: 'unknownVariant', chromosome: chromosomeId, variantId });
     return null;
@@ -137,7 +107,7 @@ function checkCopyNumber(call, entry, path, errors) {
 }
 
 /** Validates one copy; returns the registry-known variantIds on it. */
-function validateCopy(copy, path, chromosomeId, errors) {
+function validateCopy(copy, path, chromosomeId, errors, registry) {
   if (!isPlainObject(copy)) {
     invalid(errors, path, 'copy must be an object');
     return [];
@@ -166,7 +136,7 @@ function validateCopy(copy, path, chromosomeId, errors) {
       });
       return;
     }
-    const entry = checkPlacement(call.variantId, chromosomeId, errors);
+    const entry = checkPlacement(call.variantId, chromosomeId, errors, registry);
     if (entry) {
       checkCopyNumber(call, entry, callPath, errors);
       onCopy.push(call.variantId);
@@ -174,7 +144,7 @@ function validateCopy(copy, path, chromosomeId, errors) {
   });
   for (let i = 0; i < onCopy.length; i++) {
     for (let j = i + 1; j < onCopy.length; j++) {
-      const reason = cisIncompatibilityReason(onCopy[i], onCopy[j]);
+      const reason = cisIncompatibilityReason(onCopy[i], onCopy[j], { registry });
       if (reason) {
         errors.push({
           code: 'cisIncompatible',
@@ -190,10 +160,12 @@ function validateCopy(copy, path, chromosomeId, errors) {
 }
 
 /** Variants on a fully phased copy whose required cis partners are not on it. */
-function checkPartialHaplotypesOnCopies(chromosomeId, copySets, copyIds, errors) {
+function checkPartialHaplotypesOnCopies(chromosomeId, copySets, copyIds, errors, registry) {
   copySets.forEach((onCopy, i) => {
     for (const id of onCopy) {
-      const missing = getVariant(id).requiresCisWith.filter(other => !onCopy.includes(other));
+      const missing = getVariant(id, registry).requiresCisWith.filter(
+        other => !onCopy.includes(other),
+      );
       if (missing.length > 0) {
         errors.push({
           code: 'partialRequiredHaplotype',
@@ -319,9 +291,9 @@ function copyChoices(limit, dosage) {
  * up holding half of a required cis haplotype. Only calls that conflict with,
  * or require, another present variant can fail, so only they are searched.
  */
-function hasCopyAssignment(copySets, unphasedDosage, present, conflicts, requireCis) {
+function hasCopyAssignment(copySets, unphasedDosage, present, conflicts, requireCis, registry) {
   const constrained = id =>
-    getVariant(id).requiresCisWith.length > 0 ||
+    getVariant(id, registry).requiresCisWith.length > 0 ||
     [...present].some(other => other !== id && conflicts(id, other));
   const calls = [...unphasedDosage].filter(([id]) => constrained(id)).sort((a, b) => b[1] - a[1]);
   const placed = copySets.map(() => []);
@@ -333,7 +305,7 @@ function hasCopyAssignment(copySets, unphasedDosage, present, conflicts, require
     copySets.every((phased, i) => {
       const onCopy = [...phased, ...placed[i]];
       return onCopy.every(id =>
-        getVariant(id).requiresCisWith.every(partner => onCopy.includes(partner)),
+        getVariant(id, registry).requiresCisWith.every(partner => onCopy.includes(partner)),
       );
     });
   const search = index => {
@@ -356,7 +328,7 @@ function hasCopyAssignment(copySets, unphasedDosage, present, conflicts, require
   return search(0);
 }
 
-function validateChromosome(chromosomeId, chromosome, sexChromosomes, errors) {
+function validateChromosome(chromosomeId, chromosome, sexChromosomes, errors, registry) {
   const path = `chromosomes.${chromosomeId}`;
   if (!isPlainObject(chromosome)) {
     invalid(errors, path, 'chromosome must be an object');
@@ -387,7 +359,7 @@ function validateChromosome(chromosomeId, chromosome, sexChromosomes, errors) {
       invalid(errors, `${path}.copies`, 'copyIds must be unique');
     }
     copies.forEach((copy, i) => {
-      const onCopy = validateCopy(copy, `${path}.copies[${i}]`, chromosomeId, errors);
+      const onCopy = validateCopy(copy, `${path}.copies[${i}]`, chromosomeId, errors, registry);
       onCopy.forEach(id => add(id, 1));
       if (i < limit) {
         copySets[i] = onCopy;
@@ -399,7 +371,7 @@ function validateChromosome(chromosomeId, chromosome, sexChromosomes, errors) {
   const unphased = requireArray(chromosome.unphasedCalls, `${path}.unphasedCalls`, errors) ?? [];
   const unphasedDosage = new Map();
   validateCalls(unphased, `${path}.unphasedCalls`, errors, (call, callPath) => {
-    const entry = checkPlacement(call.variantId, chromosomeId, errors);
+    const entry = checkPlacement(call.variantId, chromosomeId, errors, registry);
     if (entry) {
       checkCopyNumber(call, entry, callPath, errors);
       add(call.variantId, call.dosage);
@@ -414,7 +386,8 @@ function validateChromosome(chromosomeId, chromosome, sexChromosomes, errors) {
   const transPairs = validatePhaseConstraints(chromosome, path, present, errors);
   const inTrans = (a, b) =>
     transPairs.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
-  const conflicts = (a, b) => cisIncompatibilityReason(a, b) !== null || inTrans(a, b);
+  const conflicts = (a, b) =>
+    cisIncompatibilityReason(a, b, { registry }) !== null || inTrans(a, b);
   copySets.forEach((onCopy, i) => {
     for (const [a, b] of transPairs) {
       if (onCopy.includes(a) && onCopy.includes(b)) {
@@ -429,7 +402,7 @@ function validateChromosome(chromosomeId, chromosome, sexChromosomes, errors) {
   });
 
   if (unphasedDosage.size === 0) {
-    checkPartialHaplotypesOnCopies(chromosomeId, copySets, copyIds, errors);
+    checkPartialHaplotypesOnCopies(chromosomeId, copySets, copyIds, errors, registry);
   }
   const before = errors.length;
   checkCapacity(chromosomeId, dosage, limit, conflicts, errors);
@@ -437,8 +410,15 @@ function validateChromosome(chromosomeId, chromosome, sexChromosomes, errors) {
     return;
   }
   // One search decides capacity and required cis together, phased calls included.
-  if (!hasCopyAssignment(copySets, unphasedDosage, present, conflicts, true)) {
-    const fitsWithoutCis = hasCopyAssignment(copySets, unphasedDosage, present, conflicts, false);
+  if (!hasCopyAssignment(copySets, unphasedDosage, present, conflicts, true, registry)) {
+    const fitsWithoutCis = hasCopyAssignment(
+      copySets,
+      unphasedDosage,
+      present,
+      conflicts,
+      false,
+      registry,
+    );
     errors.push({
       code: fitsWithoutCis ? 'partialRequiredHaplotype' : 'jointSiteCapacityExceeded',
       chromosome: chromosomeId,
@@ -502,7 +482,7 @@ function validateLegacyRecords(genome, errors) {
  * @param {unknown} genome
  * @returns {{ valid: boolean, errors: Array<{ code: string }> }}
  */
-export function validateAppearanceGenome(genome) {
+export function validateAppearanceGenome(genome, { registry = variantRegistry } = {}) {
   if (!isPlainObject(genome)) {
     return { valid: false, errors: [{ code: 'notAnObject' }] };
   }
@@ -519,7 +499,7 @@ export function validateAppearanceGenome(genome) {
   if (isPlainObject(genome.chromosomes)) {
     for (const [chromosomeId, chromosome] of Object.entries(genome.chromosomes)) {
       if (knownChromosomes.has(chromosomeId)) {
-        validateChromosome(chromosomeId, chromosome, genome.sexChromosomes, errors);
+        validateChromosome(chromosomeId, chromosome, genome.sexChromosomes, errors, registry);
       } else {
         errors.push({ code: 'unknownChromosome', chromosome: chromosomeId });
       }
@@ -530,7 +510,7 @@ export function validateAppearanceGenome(genome) {
   const unplaced = requireArray(genome.unplacedCalls, 'unplacedCalls', errors) ?? [];
   const unplacedDosage = new Map();
   validateCalls(unplaced, 'unplacedCalls', errors, (call, path) => {
-    const entry = getVariant(call.variantId);
+    const entry = getVariant(call.variantId, registry);
     if (!entry) {
       errors.push({ code: 'unknownVariant', variantId: call.variantId });
     } else if (entry.chromosome !== null) {

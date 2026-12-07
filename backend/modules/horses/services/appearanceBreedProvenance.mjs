@@ -63,7 +63,7 @@ function documentedRule(
   });
 }
 
-function broadRule(rulingRef) {
+function broadRule(rulingRef, extra = {}) {
   return Object.freeze({
     mode: 'broad',
     documentedBreeds: emptyList,
@@ -71,6 +71,7 @@ function broadRule(rulingRef) {
     excludedBreeds: emptyList,
     rareFounder: false,
     rulingRef,
+    ...extra,
   });
 }
 
@@ -214,6 +215,47 @@ const provenanceRules = Object.freeze({
   MITF_SW8: documentedRule(['Thoroughbred'], { rulingRef: 'q408' }),
   MITF_SW9: documentedRule(['Andalusian'], { rulingRef: 'q408' }),
   PAX3_SW10: documentedRule(['Andalusian'], { rulingRef: 'q408' }),
+  MITF_Mac: Object.freeze({
+    mode: 'singleCaseReference',
+    documentedBreeds: uniqueFrozen(['Freiberger', 'Franches-Montagnes']),
+    gameplayOnlyBreeds: emptyList,
+    excludedBreeds: emptyList,
+    rareFounder: false,
+    rulingRef: 'q408',
+  }),
+
+  // Equoria-8xxnf.10 — Paso Fino Tiger-Eye (SLC24A5_TE1 / SLC24A5_TE2)
+  SLC24A5_TE1: documentedRule(['Paso Fino', 'Puerto Rican Paso Fino'], {
+    rulingRef: 'q408',
+    rareFounder: false,
+  }),
+  SLC24A5_TE2: documentedRule(['Paso Fino', 'Puerto Rican Paso Fino'], {
+    rulingRef: 'q408',
+    rareFounder: false,
+  }),
+
+  // Equoria-8xxnf.10 — Curly coat (CURLY_KRT25 / CURLY_SP6)
+  CURLY_KRT25: documentedRule(
+    ['American Bashkir Curly', 'North American Curly Horse', 'Missouri Fox Trotter'],
+    { rulingRef: 'q408', rareFounder: false },
+  ),
+  CURLY_SP6: documentedRule(
+    ['American Bashkir Curly', 'North American Curly Horse', 'Missouri Fox Trotter'],
+    { rulingRef: 'q408', rareFounder: false },
+  ),
+
+  // Equoria-8xxnf.10 — Linked classic-roan KIT marker haplotypes (never causal)
+  KIT_RN1: broadRule('q408', { linkedMarkerOnly: true }),
+  KIT_RN2: documentedRule(stockFamilyBreeds, {
+    rulingRef: 'q408',
+    rareFounder: false,
+    extra: { linkedMarkerOnly: true },
+  }),
+  KIT_RN3: documentedRule(stockFamilyBreeds, {
+    rulingRef: 'q408',
+    rareFounder: false,
+    extra: { linkedMarkerOnly: true },
+  }),
 });
 
 const ruleIndex = Object.freeze(
@@ -245,6 +287,7 @@ const viableWhiteCompoundPairs = new Set(
     ['KIT_W20', 'KIT_W22'],
     ['KIT_W32', 'KIT_W35'],
     ['KIT_W35', 'KIT_W37'],
+    ['KIT_RN1', 'KIT_RN2'],
   ].map(([a, b]) => orderedPairKey(a, b)),
 );
 
@@ -336,6 +379,17 @@ export function evaluateBreedProvenance(unitId, breedName, options = {}) {
           requiredHaplotypeId: null,
           rulingRef: rule.rulingRef,
         };
+  }
+
+  if (rule.mode === 'singleCaseReference') {
+    return {
+      eligible: false,
+      evidenceBasis: 'none',
+      rareFounder: false,
+      reason: 'singleCaseNoOrdinaryFounders',
+      requiredHaplotypeId: null,
+      rulingRef: rule.rulingRef,
+    };
   }
 
   if (rule.mode === 'haplotypeOnly') {
