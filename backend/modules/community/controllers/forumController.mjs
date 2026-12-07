@@ -35,9 +35,9 @@ import {
   isStaffRole,
   recordStaffActionTx,
 } from '../../staff/index.mjs';
-// Equoria-10fyr (owner ruling BF-09B-10): a player's blocks and mutes hide those
-// authors' threads and posts from that player only.
-import { blockKindBetween, hiddenAuthorIdsFor } from '../services/playerBlocks.mjs';
+// Equoria-10fyr (owner ruling BF-09B-10): a player's mutes hide those authors' threads
+// and posts from that player only; a block hides them both ways (Q-DESK-490 B).
+import { forumHidingFor, hiddenAuthorIdsFor } from '../services/playerBlocks.mjs';
 
 /** In-memory dedup map: key = `${userId}:${threadId}`, value = timestamp of last view increment */
 const _viewLog = new Map();
@@ -57,7 +57,7 @@ const visibleTo = viewerId =>
     ? { OR: [{ status: 'published' }, { authorId: viewerId }] }
     : { status: 'published' };
 
-/** Leave out the authors this viewer blocked or muted (none: no filter at all). */
+/** Leave out the authors hidden from this viewer (none: no filter at all). */
 const notBy = hiddenIds => (hiddenIds.length > 0 ? { authorId: { notIn: hiddenIds } } : {});
 
 /** A refusal decided inside a posting transaction: nothing is written, the body is sent. */
@@ -209,7 +209,7 @@ export async function getThread(req, res) {
 
   try {
     const viewerId = req.user?.id;
-    const hiddenIds = await hiddenAuthorIdsFor(prisma, req.user);
+    const { hiddenIds, chosenIds } = await forumHidingFor(prisma, req.user);
     const thread = await prisma.forumThread.findUnique({
       where: { id },
       include: {
@@ -224,6 +224,15 @@ export async function getThread(req, res) {
 
     // A held thread answers exactly like a missing one to everyone but its author.
     if (!thread || (thread.status === 'held' && thread.authorId !== viewerId)) {
+      return res.status(404).json({ success: false, message: 'Thread not found' });
+    }
+    // Equoria-sj8f3 (Q-DESK-495 B): a thread whose writer this viewer muted or blocked
+    // answers only that it is hidden, nothing of what it holds. A thread whose writer
+    // blocked the viewer answers like a missing one (Q-DESK-490 B: block is two-way).
+    if (chosenIds.includes(thread.authorId)) {
+      return res.json({ success: true, data: { threadHidden: true } });
+    }
+    if (hiddenIds.includes(thread.authorId)) {
       return res.status(404).json({ success: false, message: 'Thread not found' });
     }
 
@@ -245,11 +254,12 @@ export async function getThread(req, res) {
       reportedByMe: reportedIds.has(p.id),
     }));
     // Equoria-10fyr: how many published posts here are by players this viewer blocked
-    // or muted, so the page can say some are hidden (the viewer chose that).
+    // or muted, so the page can say some are hidden (the viewer chose that). Posts by
+    // a player who blocked the viewer are left out without a word (Equoria-sj8f3).
     const hiddenPostCount =
-      hiddenIds.length > 0
+      chosenIds.length > 0
         ? await prisma.forumPost.count({
-            where: { threadId: id, status: 'published', authorId: { in: hiddenIds } },
+            where: { threadId: id, status: 'published', authorId: { in: chosenIds } },
           })
         : 0;
     return res.json({
@@ -326,6 +336,11 @@ export async function createPost(req, res) {
         if (!found || (found.status === 'held' && found.authorId !== authorId)) {
           throw threadNotFound();
         }
+        // Equoria-sj8f3 (Q-DESK-490 B): a thread hidden from the replier (its writer
+        // muted or blocked by them, or blocking them) is missing to them.
+        if ((await hiddenAuthorIdsFor(tx, req.user)).includes(found.authorId)) {
+          throw threadNotFound();
+        }
         const byWords = await statusForWords(tx, [content]);
         // A reply in a thread still awaiting a moderator waits too: accepting the
         // opening post must never publish a reply nobody has reviewed (q376).
@@ -342,10 +357,17 @@ export async function createPost(req, res) {
           });
         }
         // Equoria-10fyr: the thread's author hears nothing of a reply by a player they
-        // blocked or muted.
+        // muted. Both users' live roles count, so a steward is always heard
+        // (Equoria-sj8f3, 10fyr review M-B).
+        const threadAuthor =
+          found.authorId && found.authorId !== authorId
+            ? await tx.user.findUnique({
+                where: { id: found.authorId },
+                select: { id: true, role: true },
+              })
+            : null;
         const silenced =
-          found.authorId !== authorId &&
-          (await blockKindBetween(tx, found.authorId, authorId)) !== null;
+          threadAuthor !== null && (await hiddenAuthorIdsFor(tx, threadAuthor)).includes(authorId);
         return { thread: found, post: created, status: saved, silenced };
       }),
       busyMessage,
@@ -399,8 +421,10 @@ export async function incrementView(req, res) {
   }
 
   try {
+    // Equoria-sj8f3: a thread hidden from the viewer by a mute or block is not counted.
+    const hiddenIds = await hiddenAuthorIdsFor(prisma, req.user);
     const { count } = await prisma.forumThread.updateMany({
-      where: { id, ...visibleTo(userId) },
+      where: { id, ...visibleTo(userId), ...notBy(hiddenIds) },
       data: { viewCount: { increment: 1 } },
     });
     if (count === 0) {

@@ -1,18 +1,22 @@
 /**
- * Players' blocks and mutes (Equoria-10fyr, owner ruling BF-09B-10).
+ * Players' blocks and mutes (Equoria-10fyr, owner ruling BF-09B-10; Stacey's answers
+ * of 2026-12-07, Q-DESK-488..495, applied in Equoria-sj8f3).
  *
  * One row per (blocker, blocked) pair, kind 'block' or 'mute':
- *  - mute: the blocked player's forum threads and posts are hidden from the
- *    blocker, and from nobody else;
- *  - block: the same, and the blocked player's NEW direct messages to the blocker
- *    are withheld (saved as sent for the sender, never received). Messages already
- *    received stay, so the blocker can still read and report them. The blocker
- *    cannot write to a player they blocked until they unblock them.
+ *  - mute (489 A): the muted player's forum threads and posts are hidden from the
+ *    muter, and from nobody else; their messages still arrive. The muted player is
+ *    never told.
+ *  - block (490 B): works both ways. Neither player sees the other's forum threads
+ *    and posts, and neither can reply in the other's threads. Neither can write to
+ *    the other (491 A+): the blocked player is told "This player isn't taking your
+ *    messages." (488 B). Messages already received stay on both sides, to read and
+ *    report. A message an earlier build withheld during a block stays undelivered
+ *    after an unblock (492 A).
  *
- * Nobody is ever told that someone blocked or muted them: no read, count or
- * refusal changes for the blocked player. Staff stay reachable and see the forum
- * as it is: a staff account can't be blocked or muted, a staff account doesn't
- * block or mute, and a block never withholds a message to or from staff.
+ * The blocker's list is their own: no read lists who blocked you. Staff stay
+ * reachable and see the forum as it is (493 A): a staff account can't be blocked or
+ * muted, doesn't block or mute, and a row made before someone became staff hides
+ * nothing in either direction.
  */
 
 import { isStaffRole } from '../../staff/index.mjs';
@@ -22,22 +26,55 @@ export const playerBlockKinds = Object.freeze(['block', 'mute']);
 const isPlayerId = id => typeof id === 'string' && id !== '';
 
 /**
- * The ids of the authors whose forum threads and posts this viewer does not see:
- * everyone they blocked or muted. Empty for a signed-out viewer and for staff, and
- * a player who has since become staff is never hidden.
+ * Whose forum threads and posts this viewer does not see.
+ *  - `hiddenIds`: everyone they blocked or muted, and everyone who blocked them;
+ *  - `chosenIds`: only those they blocked or muted themself, so the page can say
+ *    "because you muted or blocked" truthfully.
+ * Both are empty for a signed-out viewer and for staff, and a player who has since
+ * become staff is never hidden.
+ * @param {object} client prisma or a transaction
+ * @param {{ id?: string, role?: string } | undefined} viewer req.user
+ * @returns {Promise<{ hiddenIds: string[], chosenIds: string[] }>}
+ */
+export async function forumHidingFor(client, viewer) {
+  if (!isPlayerId(viewer?.id) || isStaffRole(viewer.role)) {
+    return { hiddenIds: [], chosenIds: [] };
+  }
+  const rows = await client.playerBlock.findMany({
+    where: { OR: [{ blockerId: viewer.id }, { blockedId: viewer.id, kind: 'block' }] },
+    select: {
+      blockerId: true,
+      blockedId: true,
+      blocker: { select: { role: true } },
+      blocked: { select: { role: true } },
+    },
+  });
+  const hidden = new Set();
+  const chosen = new Set();
+  for (const row of rows) {
+    const mine = row.blockerId === viewer.id;
+    const other = mine ? row.blocked : row.blocker;
+    if (isStaffRole(other.role)) {
+      continue;
+    }
+    const otherId = mine ? row.blockedId : row.blockerId;
+    hidden.add(otherId);
+    if (mine) {
+      chosen.add(otherId);
+    }
+  }
+  return { hiddenIds: [...hidden], chosenIds: [...chosen] };
+}
+
+/**
+ * The ids of the authors whose forum threads and posts this viewer does not see
+ * (see forumHidingFor).
  * @param {object} client prisma or a transaction
  * @param {{ id?: string, role?: string } | undefined} viewer req.user
  * @returns {Promise<string[]>}
  */
 export async function hiddenAuthorIdsFor(client, viewer) {
-  if (!isPlayerId(viewer?.id) || isStaffRole(viewer.role)) {
-    return [];
-  }
-  const rows = await client.playerBlock.findMany({
-    where: { blockerId: viewer.id },
-    select: { blockedId: true, blocked: { select: { role: true } } },
-  });
-  return rows.filter(row => !isStaffRole(row.blocked.role)).map(row => row.blockedId);
+  return (await forumHidingFor(client, viewer)).hiddenIds;
 }
 
 /**
