@@ -287,6 +287,16 @@ describe('legacy shade labels seed bounded legacyInferred evidence (spec §17)',
     expect(Math.max(...depths)).toBeLessThanOrEqual(399);
   });
 
+  it('a rare stated combination (Liver Chestnut with rabicano in a 5% breed) is seeded for every horse', () => {
+    for (let horseId = 1; horseId <= 60; horseId++) {
+      const block = legacy(horseId, { colorName: 'Liver Chestnut', modifiers: { isRabicano: true } });
+      expect(block.status).toBe('current');
+      const scores = realizedPigmentScoresOf(block);
+      expect(scores.pheomelaninDepth).toBeGreaterThanOrEqual(900);
+      expect(scores.rabicanoLiability).toBeGreaterThanOrEqual(500);
+    }
+  });
+
   it('a legacy rabicano flag bounds the rabicano liability; no flag leaves the breed prior', () => {
     const shown = legacy(5, { colorName: 'Bay', modifiers: { isRabicano: true } });
     const hidden = legacy(5, { colorName: 'Bay', modifiers: { isRabicano: false } });

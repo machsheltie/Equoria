@@ -14,7 +14,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 
 const backendDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const skippedDirs = new Set(['node_modules', '__tests__', 'tests', 'coverage', 'coverage-security', 'scripts']);
-const pigmentModule = /appearancePigment(Model|Record)/;
+const pigmentModule = /appearancePigment(Model|Record|ConditionedDraw)/;
 
 function productionFiles(dir = backendDir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
@@ -44,6 +44,7 @@ describe('the pigment model is never on a live path', () => {
       .sort();
     expect(importers).toEqual([
       'modules/horses/services/appearancePhenotypeNaming.mjs',
+      'modules/horses/services/appearancePigmentConditionedDraw.mjs',
       'modules/horses/services/appearancePigmentModel.mjs',
       'modules/horses/services/appearancePigmentRecord.mjs',
       'modules/horses/services/appearanceTendencyRecord.mjs',
@@ -58,6 +59,7 @@ describe('the pigment model is never on a live path', () => {
       'pigmentTraitDefinitions',
       'drawFoundationPigment',
       'drawInheritedPigment',
+      'drawBoundedFoundationPigment',
       'realizedPigmentScores',
       'pedigreeInbreeding',
       'buildFoundationPigmentBlock',

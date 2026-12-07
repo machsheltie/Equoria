@@ -32,8 +32,8 @@
  */
 
 import { familyShadeNames } from './coatColorNaming.mjs';
+import { drawBoundedFoundationPigment } from './appearancePigmentConditionedDraw.mjs';
 import {
-  drawBoundedFoundationPigment,
   drawFoundationPigment,
   drawInheritedPigment,
   isLatentPigmentValue,
