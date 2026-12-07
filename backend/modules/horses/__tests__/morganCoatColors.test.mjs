@@ -8,8 +8,8 @@
  *     so a new Morgan can be seal brown and two seal brown Morgans can have a
  *     seal brown foal.
  *   - Wild bay exists in Morgans (owner ruling 2026-12-07, Equoria-z8jy4):
- *     a Bay shade rolled at birth, as for the American Saddlebred, so 1 in 41
- *     new Morgan bays (about 1 in 110 new Morgans) is Wild Bay. It is not
+ *     a Bay shade rolled at birth, as for the American Saddlebred, so 1 in 10
+ *     new Morgan bays (about 1 in 27 new Morgans) is Wild Bay. It is not
  *     inherited: the A+ allele stays out of every breed until the genetics
  *     overhaul sets breed odds (q313/q315, Equoria-8xxnf; Equoria-7e379).
  *   - Colors with no record in purebred Morgans never roll: champagne, pearl,
@@ -84,14 +84,14 @@ describe('Morgan coat colors (Equoria-svj33)', () => {
     expect(calculatePhenotype(foal).colorName).toBe('Standard Seal Brown');
   });
 
-  it('rolls Wild Bay as a birth shade of bay, 1 in 41 new Morgan bays (Equoria-7e379)', () => {
+  it('rolls Wild Bay as a birth shade of bay, 1 in 10 new Morgan bays (Equoria-7e379)', () => {
     const bayNames = new Set(Object.values(familyShadeNames.Bay));
     const bays = [...colorCounts].filter(([name]) => bayNames.has(name)).reduce((sum, [, n]) => sum + n, 0);
     const wild = colorCounts.get('Wild Bay') ?? 0;
-    expect(wild / bays).toBeGreaterThan(0.02);
-    expect(wild / bays).toBeLessThan(0.029);
-    expect(wild / rolls).toBeGreaterThan(0.007);
-    expect(wild / rolls).toBeLessThan(0.012);
+    expect(wild / bays).toBeGreaterThan(0.085);
+    expect(wild / bays).toBeLessThan(0.115);
+    expect(wild / rolls).toBeGreaterThan(0.032);
+    expect(wild / rolls).toBeLessThan(0.043);
   });
 
   it('never rolls a color the breed does not have', () => {

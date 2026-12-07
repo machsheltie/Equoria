@@ -15,12 +15,11 @@
 --      appearanceTendencyMeans.bayBlackDistribution (533 -> 539, derived by
 --      ruleComputedMeans in backend/scripts/generate-appearance-tendency-means.mjs)
 --      are again those of 20261207200000_morgan_coat_colors_real_breed.
---    - shadeBias.Bay gains "wild". backend/modules/horses/services/coatShade.mjs
---      turns shade weights into slots of 0.1 each, at least one per shade, so
---      the old weights (light 0.1, standard 0.3, dark 0.2, blood 0.2, copper 0.1,
---      honey 0.1; ten slots) are scaled by 4 and wild takes one slot: 1 of 41
---      bay slots, about 1 in 110 new Morgans. The other shades keep their
---      proportions. The weights are relative and no longer sum to 1.
+--    - shadeBias.Bay gains "wild" 0.1, taken from "standard" (0.3 -> 0.2):
+--      light 0.1, standard 0.2, dark 0.2, blood 0.2, copper 0.1, honey 0.1,
+--      wild 0.1, still summing to 1. backend/modules/horses/services/coatShade.mjs
+--      turns shade weights into slots of 0.1 each, so wild is 1 of 10 bay
+--      slots: 1 in 10 new Morgan bays, about 4% of new Morgans.
 -- Existing horses keep their genotype and color: only the breed profile, used
 -- for new Morgans, changes. A Morgan born with A+ under 20261207210000 keeps it.
 --
@@ -39,7 +38,7 @@ WITH src(profile) AS (VALUES ('{
   "markingBias": {"face":{"none":0.28,"star":0.26,"strip":0.16,"blaze":0.16,"snip":0.14},"legsGeneralProbability":0.45,"legSpecificProbabilities":{"coronet":0.26,"pastern":0.27,"sock":0.25,"stocking":0.22},"maxLegsMarked":4},
   "booleanModifiersPrevalence": {"sooty":0.18,"flaxen":0.12,"pangare":0.08,"rabicano":0.01},
   "appearanceTendencyMeans": {"modelVersion":1,"bayBlackDistribution":{"value":539,"status":"derived"},"sooty":{"value":408,"status":"derived"},"pangare":{"value":359,"status":"derived"},"flaxen":{"value":383,"status":"derived"}},
-  "shadeBias": {"Chestnut":{"light":0.2,"standard":0.2,"medium":0.2,"dark":0.3,"golden":0.1},"Bay":{"light":0.4,"standard":1.2,"dark":0.8,"blood":0.8,"copper":0.4,"honey":0.4,"wild":0.1},"Seal Brown":{"standard":0.3,"dark":0.3,"light":0.2,"sealskin":0.2},"Black":{"standard":0.5,"faded":0.5},"Palomino":{"pale":0.2,"golden":0.2,"classic":0.2,"copper":0.2,"chocolate":0.1,"isabella":0.1},"Buckskin":{"cream":0.3,"golden":0.3,"burnished":0.3,"copper":0.1},"Smoky Black":{"faded":0.5,"rich chocolate":0.5},"Cremello":{"ice":0.5,"peachy":0.5},"Perlino":{"cream":0.5,"peachy":0.5},"Smoky Cream":{"light cream":0.5,"dark cream":0.5},"Grulla":{"silver grey":0.3,"standard":0.4,"burnished":0.3},"Red Dun":{"strawberry":0.4,"medium":0.3,"dark red":0.3},"Bay Dun":{"light":0.3,"standard":0.4,"dark":0.3},"Silver Bay":{"light":0.3,"brushed bronze":0.4,"burnished":0.3},"Silver Black":{"steel":0.5,"rich black":0.5},"Red Roan":{"rose":0.25,"cherry":0.15,"rust":0.1,"pinkish":0.2,"amber":0.2,"wine":0.1},"Blue Roan":{"steel":0.4,"cool grey":0.4,"charcoal":0.2}},
+  "shadeBias": {"Chestnut":{"light":0.2,"standard":0.2,"medium":0.2,"dark":0.3,"golden":0.1},"Bay":{"light":0.1,"standard":0.2,"dark":0.2,"blood":0.2,"copper":0.1,"honey":0.1,"wild":0.1},"Seal Brown":{"standard":0.3,"dark":0.3,"light":0.2,"sealskin":0.2},"Black":{"standard":0.5,"faded":0.5},"Palomino":{"pale":0.2,"golden":0.2,"classic":0.2,"copper":0.2,"chocolate":0.1,"isabella":0.1},"Buckskin":{"cream":0.3,"golden":0.3,"burnished":0.3,"copper":0.1},"Smoky Black":{"faded":0.5,"rich chocolate":0.5},"Cremello":{"ice":0.5,"peachy":0.5},"Perlino":{"cream":0.5,"peachy":0.5},"Smoky Cream":{"light cream":0.5,"dark cream":0.5},"Grulla":{"silver grey":0.3,"standard":0.4,"burnished":0.3},"Red Dun":{"strawberry":0.4,"medium":0.3,"dark red":0.3},"Bay Dun":{"light":0.3,"standard":0.4,"dark":0.3},"Silver Bay":{"light":0.3,"brushed bronze":0.4,"burnished":0.3},"Silver Black":{"steel":0.5,"rich black":0.5},"Red Roan":{"rose":0.25,"cherry":0.15,"rust":0.1,"pinkish":0.2,"amber":0.2,"wine":0.1},"Blue Roan":{"steel":0.4,"cool grey":0.4,"charcoal":0.2}},
   "advancedMarkingsBias": {"bloodyShoulderProbabilityMultiplier":1,"snowflakeProbabilityMultiplier":0,"frostProbabilityMultiplier":0},
   "ratingProfiles": {"conformation":{"head":{"mean":80,"stdDev":7},"neck":{"mean":84,"stdDev":6},"shoulders":{"mean":82,"stdDev":7},"back":{"mean":80,"stdDev":7},"hindquarters":{"mean":84,"stdDev":6},"legs":{"mean":82,"stdDev":7},"hooves":{"mean":82,"stdDev":6},"topline":{"mean":70,"stdDev":8}},"gaits":{"walk":{"mean":78,"stdDev":8},"trot":{"mean":84,"stdDev":7},"canter":{"mean":82,"stdDev":7},"gallop":{"mean":78,"stdDev":8},"gaiting":null},"isGaitedBreed":false},
   "temperamentWeights": {"Spirited":12,"Nervous":4,"Calm":14,"Bold":15,"Steady":15,"Willing":12,"Independent":5,"Reactive":5,"Stubborn":4,"Driven":12,"Lazy":1,"Aggressive":1}
