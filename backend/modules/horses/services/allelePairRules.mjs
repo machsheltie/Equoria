@@ -9,27 +9,39 @@
  */
 
 // ---------------------------------------------------------------------------
-// Lethal combination constants (biological — not breed-specific)
+// Re-roll combination constants (not breed-specific)
 // ---------------------------------------------------------------------------
 
 /**
- * Map of locus → Set of lethal allele pairs.
- * These genotypes cause embryonic death or severe disease and must never appear
- * in a live foal's genotype. The reroll mechanism prevents them.
+ * Map of locus → Set of allele pairs a foal is never born with. Every pair
+ * here re-rolls during generation and inheritance (isLethalCombination). The
+ * name `lethalCombinations` is historical: most entries are NOT proven lethal,
+ * they are two-copy combinations with no recorded live horse.
  *
- * Owner ruling q394 (2026-11-20): the game has no foal deaths or aborted
- * foals; a combination that would kill the foal re-rolls. Two-copy W15, W19
- * and W20 horses live, so they are not listed. Whites with no known live
- * two-copy horse stay listed until the owner rules otherwise. Owner ruling
- * q416 (2026-11-30): two-copy EDXW1 and EDXW3 horses live too; two-copy
- * EDXW2 is unproven and keeps re-rolling. Owner ruling q430 (2026-12-01):
- * two-copy W3 has never been recorded alive, so it re-rolls too.
+ * Owner rulings: q394 (2026-11-20) the game has no foal deaths or aborted
+ * foals, and a combination that would kill the foal re-rolls; combinations
+ * whose outcome is unknown also re-roll until the owner rules otherwise.
+ * Two-copy W15, W19 and W20 horses live, so they are not listed. q416
+ * (2026-11-30): two-copy EDXW1 and EDXW3 live; EDXW2 keeps re-rolling. q430
+ * (2026-12-01): two-copy W3 has never been recorded alive, so it re-rolls.
+ * q410: the re-roll is a modeling choice that keeps the game free of foal
+ * deaths. It is not a health effect, and no horse carries a health
+ * consequence from these genes.
  *
- * Sources (PRD-02 §3.3):
- *   - O/O        : Lethal White Overo Syndrome (Frame Overo)
- *   - W5/W5 etc. : Embryonic lethal dominant white homozygotes
- *   - SW3-SW10 homozygous : Splash White embryonic lethal
- *   - EDXW2 homozygous : no live two-copy horse published (McFadden 2024)
+ * Evidence tier: the authority is the variant registry,
+ * `zygosityEvidence.homozygous` on each entry (appearanceWhitePatternVariants
+ * .mjs, read through appearanceVariantRegistry.mjs and
+ * appearanceBreedProvenance.mjs evaluateHomozygousViability). Its tiers are
+ * observedViable, UNOBSERVED, UNKNOWN, predictedNonviable and lethalConfirmed;
+ * anything but observedViable re-rolls there too. Read the tier from the
+ * registry rather than from this comment. When this list was checked against
+ * it (registryVersion 2, 2026-12-07):
+ *   - O/O (EDNRB_O): lethalConfirmed (Lethal White Overo Syndrome).
+ *   - W3, W5, W10, W13, W22 two-copy: UNOBSERVED, not proven lethal.
+ *   - SW splashed white two-copy: none is lethalConfirmed. SW3, SW4, SW5 and
+ *     SW9 are UNOBSERVED; SW6, SW7, SW8 and SW10 are UNKNOWN. SW1 and SW2 are
+ *     observedViable and are not listed.
+ *   - EDXW2 two-copy: UNKNOWN, no live horse published (McFadden 2024).
  */
 export const lethalCombinations = {
   O_FrameOvero: new Set(['O/O']),

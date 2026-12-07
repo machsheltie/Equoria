@@ -5,8 +5,12 @@
  * Derives a foal's colorGenotype from sire + dam genotypes following standard
  * Mendelian inheritance: one random allele from each parent per locus.
  *
- * Lethal combinations (embryonic lethal) are detected immediately and rerolled
- * up to 100 times; heterozygous fallback used if still lethal after 100 attempts.
+ * Re-roll combinations (allelePairRules `lethalCombinations`: confirmed lethal
+ * or two-copy pairs with no recorded live horse; the evidence tier is in the
+ * variant registry) are detected immediately and rerolled up to 100 times;
+ * heterozygous fallback used if still matched after 100 attempts. No foal ever
+ * dies (owner ruling q394); the re-roll is a modeling choice, not a health
+ * effect (q410).
  *
  * Breed allele restrictions are enforced: loci producing allele pairs outside the
  * foal breed's `allowedAlleles` are overridden with the most common allowed allele.
