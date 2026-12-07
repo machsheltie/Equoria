@@ -1,0 +1,78 @@
+/**
+ * excitablePenalty.mjs (Equoria-p0jtz)
+ *
+ * Excitable (Common, negative; owner ruling 2026-12-07, Q-DESK-444): an active Excitable
+ * horse scores -3% in a ridden show in eleven calm or precise disciplines, and 0%
+ * everywhere else. It has no health, injury or care-readiness effect. Conformation and
+ * parade never use a horse's normal traits (ruling 2026-12-07, Q-DESK-450), so a show
+ * whose showType is not 'ridden' always gets 0, whatever discipline name it carries.
+ * Excitable's other effect, a -1 daily familiarity with Energetic grooms, is in
+ * horses/services/staffFamiliarityRules.mjs.
+ *
+ * The eleven are listed once, by their canonical DISCIPLINES keys, and resolved to the
+ * names a show row carries; a key that is not a real discipline throws at import, so a
+ * typo cannot silently drop a discipline.
+ */
+
+import { DISCIPLINES } from '../../../constants/schema.mjs';
+import { hiddenTraitSet, publicTraitModifiers } from '../../traits/index.mjs';
+
+/** The stored trait id of Excitable. */
+export const excitableTraitKey = 'excitable';
+
+/** The canonical discipline keys Excitable penalizes (owner's list, in her order). */
+export const excitableDisciplineKeys = Object.freeze([
+  'westernPleasure',
+  'cutting',
+  'roping',
+  'hunter',
+  'endurance',
+  'eventing',
+  'dressage',
+  'vaulting',
+  'combinedDriving',
+  'gymkhana',
+  'pleasureDriving',
+]);
+
+/** What an active Excitable adds, in percent, in one of the eleven. */
+export const excitablePenaltyPercent = -3;
+
+const excitableDisciplineNames = new Set(
+  excitableDisciplineKeys.map(key => {
+    const name = Object.hasOwn(DISCIPLINES, key) ? DISCIPLINES[key] : undefined;
+    if (name === undefined) {
+      throw new Error(`[excitablePenalty] "${key}" is not a canonical discipline key`);
+    }
+    return name;
+  }),
+);
+
+/**
+ * Is Excitable active? Only a revealed, switched-on Excitable counts: it must be in the
+ * negative list (hidden and dormant are not) and never also hidden.
+ * @param {unknown} epigeneticModifiers - the horse's stored column
+ * @returns {boolean}
+ */
+export function hasActiveExcitable(epigeneticModifiers) {
+  return (
+    publicTraitModifiers(epigeneticModifiers).negative.includes(excitableTraitKey) &&
+    !hiddenTraitSet(epigeneticModifiers).has(excitableTraitKey)
+  );
+}
+
+/**
+ * The Excitable percent term for one entry: -3 for an active Excitable in a ridden show in
+ * one of the eleven disciplines, otherwise 0.
+ * @param {string} discipline - the show's discipline name
+ * @param {boolean} excitableActive
+ * @param {string|null} [showType] - the show's type; a stored show is always 'ridden',
+ *   'conformation' or 'parade', and only 'ridden' can carry the term
+ * @returns {number}
+ */
+export function excitablePercent(discipline, excitableActive, showType = 'ridden') {
+  if (!excitableActive || (showType ?? 'ridden') !== 'ridden') {
+    return 0;
+  }
+  return excitableDisciplineNames.has(discipline) ? excitablePenaltyPercent : 0;
+}

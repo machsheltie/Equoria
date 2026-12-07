@@ -400,6 +400,8 @@ const breakdownKeys = new Set([
   'insecureFirstDays',
   'personalityMatch',
   'personalityClash',
+  // Equoria-p0jtz: an active Excitable horse with an Energetic groom.
+  'excitable',
   'affectionate',
   'adaptable',
   'resilient',

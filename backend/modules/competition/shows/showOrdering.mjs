@@ -17,8 +17,9 @@ import { rankScoredEntries, scoreShowEntries } from '../services/competitionScor
  * health fields behind the health percent term. Of a horse's traits only an
  * active Heart (luck floor), an active Fragile (-1% in twelve strenuous
  * disciplines), an active Biddable (+3% where the matrix marks Willing
- * Positive) and an active Competitive (+3% with a Competitive rider, read from
- * the active assignment below) touch its own score; the rest are read only so a rider's hidden
+ * Positive), an active Competitive (+3% with a Competitive rider, read from
+ * the active assignment below) and an active Excitable (-3% in eleven calm or
+ * precise disciplines of a ridden show) touch its own score; the rest are read only so a rider's hidden
  * trait items can match them (owner ruling q331).
  */
 export const scoringHorseSelect = {

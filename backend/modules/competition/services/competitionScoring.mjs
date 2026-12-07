@@ -19,6 +19,7 @@ import { tackPoints } from '../rules/tackScoring.mjs';
 import { fragilePercent, hasActiveFragile } from '../rules/fragilePenalty.mjs';
 import { biddablePercent, hasActiveBiddable } from '../rules/biddableAffinity.mjs';
 import { competitivePercent, hasActiveCompetitive } from '../rules/competitiveRiderSynergy.mjs';
+import { excitablePercent, hasActiveExcitable } from '../rules/excitablePenalty.mjs';
 import { riderGrowthPoints } from '../../../constants/staffGrowth.mjs';
 import { hiddenTraitSet, visibleTraitKeys } from '../../traits/index.mjs';
 
@@ -138,18 +139,20 @@ export function applyPercentTerms(base, percentTerms) {
  * decision A). The percent terms are luck (+1..+10%; an active Heart floors the
  * luck term at +5%, which the breakdown records as rolledLuckPercent and
  * luckPercent), the rider's bonus minus penalty, temperament (+5 / 0 / -5, B6) and health (+5 / +3 / 0 / -3 / -5,
- * decision C). Traits change the score in only four ways: an active Heart floors
+ * decision C). Traits change the score in only five ways: an active Heart floors
  * the luck term at +5% (above), an active Fragile adds its own -1% term in
  * twelve strenuous disciplines (fragilePercent, rules/fragilePenalty.mjs), an
  * active Biddable adds its own +3% term where the temperament matrix marks Willing
- * as Positive (biddablePercent, rules/biddableAffinity.mjs), and an active
+ * as Positive (biddablePercent, rules/biddableAffinity.mjs), an active
  * Competitive adds its own +3% term when the entry's assigned rider is Competitive
- * (competitivePercent, rules/competitiveRiderSynergy.mjs); every other trait adds
+ * (competitivePercent, rules/competitiveRiderSynergy.mjs), and an active Excitable
+ * adds its own -3% term in eleven calm or precise disciplines of a ridden show
+ * (excitablePercent, rules/excitablePenalty.mjs); every other trait adds
  * nothing until it is reworked. Before B5, luck was
  * ±9 points added to the base and the rider was a second multiplication.
  *
  * @param {Object} input
- * @param {Object} input.show    - Show row (discipline read).
+ * @param {Object} input.show    - Show row (discipline and showType read).
  * @param {Array}  input.entries - ShowEntry rows incl. `horse` stats,
  *   temperament, disciplineScores, tack and the health fields.
  * @param {Map}    input.assignmentByHorseId - horseId -> active RiderAssignment.
@@ -235,8 +238,8 @@ export function scoreShowEntries({
         : 0;
     // Owner ruling 2026-10-23 (Equoria-k1p62): traits contribute nothing to a
     // show score until they are reworked (only Heart's luck floor, Fragile's -1%,
-    // Biddable's +3% and Competitive's +3% have been reworked so far), and flags are
-    // traits (2026-10-19),
+    // Biddable's +3%, Competitive's +3% and Excitable's -3% have been reworked so far),
+    // and flags are traits (2026-10-19),
     // so the horse's flags no longer adjust the rider percents (the old
     // applyRiderCompatibility, Equoria-grys6, was deleted with the flag store,
     // Equoria-efs4j).
@@ -275,6 +278,14 @@ export function scoreShowEntries({
       hasActiveCompetitive(h.epigeneticModifiers),
       assignment?.rider ?? null,
     );
+    // Excitable (Equoria-p0jtz, Q-DESK-444): -3% in eleven calm or precise disciplines, a
+    // separate recorded term; only a ridden show carries it, never conformation or parade
+    // (Q-DESK-450), and the temperament term above is left exactly as the matrix gives it.
+    const excitableTerm = excitablePercent(
+      show.discipline,
+      hasActiveExcitable(h.epigeneticModifiers),
+      show.showType,
+    );
     const percentTerms = [
       luckPercent,
       riderPercent,
@@ -283,6 +294,7 @@ export function scoreShowEntries({
       fragileTerm,
       biddableTerm,
       competitiveTerm,
+      excitableTerm,
     ];
     const breakdown = {
       base,
@@ -297,6 +309,7 @@ export function scoreShowEntries({
       fragilePercent: fragileTerm,
       biddablePercent: biddableTerm,
       competitivePercent: competitiveTerm,
+      excitablePercent: excitableTerm,
     };
 
     return {

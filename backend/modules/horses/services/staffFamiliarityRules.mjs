@@ -11,7 +11,9 @@
  * Daily gain while the person is actively assigned, in the owner's order:
  *   1. base +2;
  *   2. Insecure, during the pair's first seven active assignment days: base +1;
- *   3. staff compatibility: positive +1, neutral 0, negative -1;
+ *   3. staff compatibility: positive +1, neutral 0, negative -1; for a groom, an active
+ *      Excitable horse also finds an Energetic groom incompatible: -1 more
+ *      (Equoria-p0jtz, owner ruling 2026-12-07, Q-DESK-444), on its own breakdown line;
  *   4. Affectionate +2;
  *   5. Adaptable cancels one point of an incompatible staff penalty (never a bonus);
  *   6. Resilient cancels personality penalties from Strict grooms and Competitive
@@ -20,7 +22,10 @@
  *   8. the day's gain is clamped to 0..5 (the score itself to 0..100 by the service).
  *
  * Compatibility sources (no copies of either matrix):
- *   - groom: the sign of temperamentGroomSynergy (temperamentService.mjs);
+ *   - groom: the sign of temperamentGroomSynergy (temperamentService.mjs), plus the
+ *     explicit trait rule: an active Excitable horse with an Energetic groom is -1.
+ *     No groom temperament cell is negative for Energetic, so a groom pair's
+ *     compatibility stays within -1..+1;
  *   - trainer: the sign of trainerCompatibility (constants/trainerCompatibility.mjs).
  *     Familiarity only: ordinary training stays a flat +5 and nothing here touches it;
  *   - rider: no general table. Only the explicit trait rule: an active Fearful or
@@ -35,6 +40,7 @@
  */
 
 import { asFlagArray, asFlagObject } from '../../../utils/jsonbArrayGuard.mjs';
+import { groomPersonalityValues } from '../../../constants/schema.mjs';
 // Equoria-z4v77.5 moved the authored trait names into the traits module.
 import { playerTraitLabel } from '../../traits/index.mjs';
 import { trainerCompatibility } from '../../../constants/trainerCompatibility.mjs';
@@ -67,6 +73,37 @@ const resilientCancels = Object.freeze({
 
 /** Rider personalities a Fearful or Insecure horse finds incompatible. */
 const unsettlingRiders = Object.freeze(new Set(['daring', 'competitive']));
+
+/**
+ * Excitable (Equoria-p0jtz; owner ruling 2026-12-07, Q-DESK-444): an active Excitable
+ * horse finds an Energetic groom incompatible, -1 a day to that pair's familiarity.
+ * Every other groom personality, and every rider and trainer, gets nothing from it.
+ */
+export const excitableFamiliarityRule = Object.freeze({
+  trait: 'excitable',
+  groomPersonality: 'energetic',
+  points: -1,
+});
+
+if (!groomPersonalityValues.includes(excitableFamiliarityRule.groomPersonality)) {
+  throw new Error(
+    `[staffFamiliarityRules] "${excitableFamiliarityRule.groomPersonality}" is not a canonical groom personality`,
+  );
+}
+
+/**
+ * The Excitable points for one pair: -1 for an active Excitable horse and an Energetic
+ * groom, otherwise 0.
+ * @param {{kind:string, staffPersonality:string|null, activeTraits:Set<string>}} input
+ * @returns {number}
+ */
+export function excitableGroomPoints({ kind, staffPersonality, activeTraits }) {
+  return kind === 'groom' &&
+    activeTraits.has(excitableFamiliarityRule.trait) &&
+    lower(staffPersonality) === excitableFamiliarityRule.groomPersonality
+    ? excitableFamiliarityRule.points
+    : 0;
+}
 
 const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 
@@ -166,6 +203,12 @@ export function dailyFamiliarityGain({
   } else if (compatibility < 0) {
     breakdown.push(line('personalityClash', 'Personalities clash', compatibility));
   }
+  // Excitable with an Energetic groom: an incompatible pairing on its own line, part of
+  // the personality points that Adaptable and Aloof act on below.
+  const excitablePoints = excitableGroomPoints({ kind, staffPersonality, activeTraits });
+  if (excitablePoints !== 0) {
+    breakdown.push(line('excitable', playerTraitLabel('excitable'), excitablePoints));
+  }
 
   // 4. Affectionate.
   if (activeTraits.has('affectionate')) {
@@ -173,7 +216,7 @@ export function dailyFamiliarityGain({
   }
 
   // 5-7 act on the personality points only.
-  let personalityPoints = compatibility;
+  let personalityPoints = compatibility + excitablePoints;
   if (personalityPoints < 0 && activeTraits.has('adaptable')) {
     breakdown.push(line('adaptable', playerTraitLabel('adaptable'), 1));
     personalityPoints += 1;

@@ -54,6 +54,8 @@ const inputKeys = [
   'biddablePercent',
   // Equoria-8fvwf: Competitive's +3% with a Competitive rider is its own term (0 when not applied).
   'competitivePercent',
+  // Equoria-p0jtz: Excitable's -3% in its eleven disciplines is its own term (0 when not applied).
+  'excitablePercent',
   // Equoria-t2qhe: Fragile's -1% is recorded as its own term (0 when not applied).
   'fragilePercent',
   'healthPercent',
