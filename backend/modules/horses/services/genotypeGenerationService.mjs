@@ -149,7 +149,12 @@ export const genericStarterWeights = Object.freeze({
   LP_LeopardComplex: { 'lp/lp': 0.98, 'LP/lp': 0.02 },
   PATN1_Pattern1: { 'patn1/patn1': 0.97, 'PATN1/patn1': 0.03 },
   EDXW: { 'n/n': 1.0 },
-  MFSD12_Mushroom: { 'N/N': 0.98, 'M/N': 0.02 },
+  // Equoria-rolqn (owner ruling Q-DESK-497, option A): Mushroom chance is zero
+  // here. Only the breeds named in q324 may carry Mushroom, and they get it from
+  // their own breed profile, never from this fallback. Keep 'M/N' out entirely:
+  // a zero-weight last entry would still be picked by sampleWeightedAllele's
+  // floating-point fallback.
+  MFSD12_Mushroom: { 'N/N': 1.0 },
   // Equoria-26qjf.1: starter-population frequencies for the two new loci.
   // Lowercase 'n/n' wild-type (see genericDefaults note). Pearl is a rare
   // recessive carrier in the general population; Brindle is rare and
