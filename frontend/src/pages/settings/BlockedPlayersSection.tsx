@@ -3,7 +3,11 @@
  *
  * The players this player muted or blocked, each with a one-click undo. Muting and
  * blocking happen where players meet (a forum post, a message); this is where they
- * are undone later. Nobody on the list is ever told they are on it.
+ * are undone later. Nobody can see whose list they are on.
+ *
+ * Equoria-sj8f3 (Stacey's answers Q-DESK-488..491, 2026-12-07): a mute is untold and
+ * forum-only; a block works both ways, in the forum and in messages, and a blocked
+ * player who writes is told the other player isn't taking their messages.
  */
 
 import React from 'react';
@@ -24,8 +28,9 @@ export const BlockedPlayersSection: React.FC = () => {
     <Surface variant="panel" className="space-y-4" data-testid="settings-blocked">
       <h2 className="type-section-heading">Muted and Blocked Players</h2>
       <p className="text-xs text-role-muted">
-        Muting hides a player&apos;s forum threads and posts from you. Blocking does that too, and
-        their new messages will not reach you. They are never told.
+        Muting hides a player&apos;s forum threads and posts from you, and they are never told.
+        Blocking works both ways: neither of you sees the other&apos;s forum threads and posts, and
+        neither of you can message the other.
       </p>
 
       {blocks.isPending && <SectionLoading label="Loading muted and blocked players" />}

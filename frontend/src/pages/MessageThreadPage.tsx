@@ -14,6 +14,9 @@
  * Equoria-10fyr (owner ruling BF-09B-10): a player may mute or block the writer of
  * someone else's post from the post itself. Posts by players they muted or blocked
  * are left out by the server; the page says how many, since the player chose it.
+ *
+ * Equoria-sj8f3 (Stacey's answer Q-DESK-495 B): a direct link to a thread whose writer
+ * the player muted or blocked says only that it is hidden, with a link to Settings.
  */
 
 import React, { useState, useEffect } from 'react';
@@ -127,7 +130,7 @@ const MessageThreadPage: React.FC = () => {
   const { threadId } = useParams<{ threadId: string }>();
   const id = parseInt(threadId ?? '0', 10);
 
-  const { thread, posts, hiddenPostCount, isLoading, error } = useThread(id || null);
+  const { thread, posts, hiddenPostCount, threadHidden, isLoading, error } = useThread(id || null);
   const createPost = useCreatePost();
   const incrementView = useIncrementView();
   const queryClient = useQueryClient();
@@ -159,7 +162,13 @@ const MessageThreadPage: React.FC = () => {
     <div className="min-h-screen">
       <PageContainer variant="content" padded={false} className="pb-8">
         <PageHeader
-          title={isLoading ? 'Loading…' : (thread?.title ?? 'Thread not found')}
+          title={
+            isLoading
+              ? 'Loading…'
+              : threadHidden
+                ? 'Hidden thread'
+                : (thread?.title ?? 'Thread not found')
+          }
           subtitle={
             thread
               ? `${posts.length} post${posts.length !== 1 ? 's' : ''} · ${sectionLabel}`
@@ -242,7 +251,20 @@ const MessageThreadPage: React.FC = () => {
           />
         )}
 
-        {!isLoading && !error && !thread && (
+        {!isLoading && !error && threadHidden && (
+          <p className="text-sm text-role-muted mb-8" data-testid="hidden-thread-note">
+            This thread is hidden because you muted or blocked its writer. You can change that in{' '}
+            <Link
+              to="/settings?section=blocked"
+              className="text-[var(--link-gold)] underline underline-offset-2"
+            >
+              Settings
+            </Link>
+            .
+          </p>
+        )}
+
+        {!isLoading && !error && !thread && !threadHidden && (
           <EmptyState
             variant="unavailable"
             icon={<MessageSquare className="h-8 w-8 text-[var(--gold-400)]" aria-hidden="true" />}

@@ -54,6 +54,7 @@ export function useThread(id: number | null) {
     thread: data?.thread ?? null,
     posts: data?.posts ?? [],
     hiddenPostCount: data?.hiddenPostCount ?? 0,
+    threadHidden: data?.threadHidden === true,
     isLoading,
     error,
   };

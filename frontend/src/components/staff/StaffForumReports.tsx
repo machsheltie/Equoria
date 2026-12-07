@@ -159,7 +159,7 @@ export function StaffForumReports({ onCheckinRequired }: StaffForumReportsProps)
 
   return (
     <StaffSection
-      title="Reported posts"
+      title="Reported posts and messages"
       intro="Posts and messages players have reported. Moderate a post from its thread, or the writer of a message from their account, then mark the report resolved; dismiss it if nothing needs doing."
     >
       {body}

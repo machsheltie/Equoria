@@ -170,7 +170,9 @@ describe('MessageDetailPanel: report, mute and block', () => {
 
   it('gives a steward Report on a received message but no Mute or Block', async () => {
     server.use(http.get(message40, () => HttpResponse.json({ message: received })));
-    renderPanel('moderator');
+    // Equoria-sj8f3 (10fyr review-2 M-A): an already-loaded list, so the absence
+    // check below cannot pass merely because the list was still loading.
+    renderPanel('moderator', { knownBlockList: true });
     const panel = await screen.findByTestId('message-detail-40');
     expect(await within(panel).findByRole('button', { name: 'Report' })).toBeInTheDocument();
     expect(within(panel).queryByRole('button', { name: anyBlock })).toBeNull();

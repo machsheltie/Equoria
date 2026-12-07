@@ -7,6 +7,9 @@
  *
  * Fix round 1 (orchestrator ruling on review 1, M-2): each undo button's accessible
  * name now carries the player's name ("Unmute Willow"; was "Unmute").
+ *
+ * Equoria-sj8f3 (Stacey's answers Q-DESK-488..491, 2026-12-07): the explainer says a
+ * block works both ways and stops messages both ways; only a mute goes untold.
  */
 
 import React from 'react';
@@ -41,6 +44,19 @@ function renderSection() {
 }
 
 describe('BlockedPlayersSection', () => {
+  it('explains that a block works both ways and only a mute goes untold', async () => {
+    server.use(http.get(blocksUrl, () => HttpResponse.json({ players: [] })));
+    renderSection();
+    const section = await screen.findByTestId('settings-blocked');
+    expect(section).toHaveTextContent(
+      "Muting hides a player's forum threads and posts from you, and they are never told."
+    );
+    expect(section).toHaveTextContent(
+      "Blocking works both ways: neither of you sees the other's forum threads and posts, and neither of you can message the other."
+    );
+    expect(section).not.toHaveTextContent('their new messages will not reach you');
+  });
+
   it('lists each muted or blocked player with the matching undo, and undoes one', async () => {
     let players = [muted, blocked];
     let clearedId: string | null = null;

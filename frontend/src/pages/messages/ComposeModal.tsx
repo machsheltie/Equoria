@@ -10,6 +10,10 @@
  * and nested backdrop-blur. Fields use canonical FormField + Input/Textarea;
  * errors use InlineError. The dialog's accessible name is "Compose Message"
  * (asserted by tests/e2e/community.spec.ts).
+ *
+ * Equoria-sj8f3 (Stacey's answers Q-DESK-488 B and 491 A+, 2026-12-07): a block stops
+ * messages both ways, and a refused send says why in the page's own words, keyed by
+ * the server's code (never the server's text).
  */
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -25,7 +29,19 @@ import { FormField, Input, Textarea } from '@/components/ui/form';
 import { InlineError } from '@/components/ui/state';
 import { useSendMessage } from '@/hooks/api/useMessages';
 import { usersApi } from '@/lib/api-client';
+import type { ApiError } from '@/lib/http/types';
 import { userMessageFor } from '@/lib/http/userMessage';
+
+/** What a refused send says, by the server's refusal code. */
+const sendRefusals = new Map<string, string>([
+  ['messageBlockedByRecipient', "This player isn't taking your messages."],
+  ['messageRecipientBlocked', 'You have blocked this player. Unblock them to write to them.'],
+]);
+
+function sendErrorMessage(error: unknown): string {
+  const code = ((error ?? {}) as Partial<ApiError>).code;
+  return sendRefusals.get(code ?? '') ?? 'Failed to send message. Please try again.';
+}
 
 export const ComposeModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const [recipientId, setRecipientId] = useState('');
@@ -197,7 +213,7 @@ export const ComposeModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
 
         {/* Error */}
         {sendMessage.isError && (
-          <InlineError message="Failed to send message. Please try again." className="mt-3" />
+          <InlineError message={sendErrorMessage(sendMessage.error)} className="mt-3" />
         )}
 
         {/* Actions */}

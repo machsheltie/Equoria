@@ -82,10 +82,16 @@ export interface ThreadsResponse {
 }
 
 export interface ThreadDetailResponse {
-  thread: ForumThread;
-  posts: ForumPost[];
+  /** Absent when the thread is hidden from the viewer (`threadHidden`). */
+  thread?: ForumThread;
+  posts?: ForumPost[];
   /** Equoria-10fyr: published posts here by players the viewer blocked or muted. */
   hiddenPostCount?: number;
+  /**
+   * Equoria-sj8f3 (Q-DESK-495 B): the viewer muted or blocked this thread's writer, so
+   * the server sends nothing else about it.
+   */
+  threadHidden?: boolean;
 }
 
 export interface CreateThreadRequest {

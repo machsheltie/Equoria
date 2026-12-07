@@ -14,6 +14,12 @@
  * steward's post offers neither control; a list that fails to load says so with
  * Try Again; the hidden-post note links to Settings. Absence checks match any
  * Mute/Block name, so they cannot pass vacuously on the new names.
+ *
+ * Equoria-sj8f3: the steward absence check now waits on an already-loaded list
+ * (10fyr review-2 M-A, it could pass while the list was still loading); a list that
+ * fails to load is said once quietly, not as an alert on every post (M-C); and a
+ * direct link to a thread whose writer the player muted or blocked says only that it
+ * is hidden, with a link to Settings (Stacey's answer Q-DESK-495 B).
  */
 
 import React from 'react';
@@ -68,10 +74,19 @@ const mine = {
 const anyMute = /^(un)?mute\b/i;
 const anyBlock = /^(un)?block\b/i;
 
-function renderThread(role: 'user' | 'moderator' = 'user') {
+/**
+ * `knownBlockList`: the player's (empty) list of muted and blocked players is already
+ * loaded, so Mute and Block would show at once with the post; an absence check then
+ * cannot pass merely because the list was still loading.
+ */
+function renderThread(
+  role: 'user' | 'moderator' = 'user',
+  { knownBlockList = false }: { knownBlockList?: boolean } = {}
+) {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
+  if (knownBlockList) qc.setQueryData(['player-blocks'], { players: [] });
   return render(
     <QueryClientProvider client={qc}>
       <MockAuthProvider userOverrides={{ id: '1', role }}>
@@ -99,7 +114,7 @@ describe('MessageThreadPage: muting and blocking a writer', () => {
 
   it('gives a steward neither control', async () => {
     server.use(http.get(thread7, () => HttpResponse.json({ thread, posts: [theirs] })));
-    renderThread('moderator');
+    renderThread('moderator', { knownBlockList: true });
     const other = await screen.findByTestId('post-71');
     expect(within(other).queryByRole('button', { name: anyMute })).toBeNull();
     expect(within(other).queryByRole('button', { name: anyBlock })).toBeNull();
@@ -147,6 +162,23 @@ describe('MessageThreadPage: muting and blocking a writer', () => {
     await user.click(within(post).getByRole('button', { name: 'Try Again' }));
     expect(await within(post).findByRole('button', { name: 'Block Starter' })).toBeInTheDocument();
     expect(within(post).queryByText('Mute and Block are unavailable right now.')).toBeNull();
+  });
+
+  it('says it once, quietly, not as an alert on every post (10fyr review-2 M-C)', async () => {
+    const second = { ...theirs, id: 74, content: 'And another thing' };
+    server.use(
+      http.get(thread7, () => HttpResponse.json({ thread, posts: [theirs, second] })),
+      http.get(blocksUrl, () =>
+        HttpResponse.json({ success: false, message: 'raw server words' }, { status: 500 })
+      )
+    );
+    renderThread();
+    expect(
+      await within(await screen.findByTestId('post-74')).findByText(
+        'Mute and Block are unavailable right now.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryAllByRole('alert')).toEqual([]);
   });
 
   it('mutes the writer in one click, says so, and offers Unmute', async () => {
@@ -248,6 +280,30 @@ describe('MessageThreadPage: muting and blocking a writer', () => {
       'href',
       '/settings?section=blocked'
     );
+  });
+
+  it('a direct link to a thread whose writer the player muted or blocked says it is hidden (Q-DESK-495 B)', async () => {
+    let replies = 0;
+    server.use(
+      http.get(thread7, () => HttpResponse.json({ success: true, data: { threadHidden: true } })),
+      http.post(`${thread7}/posts`, () => {
+        replies += 1;
+        return HttpResponse.json({ success: true, data: { post: mine } }, { status: 201 });
+      })
+    );
+    renderThread();
+    const note = await screen.findByTestId('hidden-thread-note');
+    expect(note).toHaveTextContent(
+      'This thread is hidden because you muted or blocked its writer.'
+    );
+    expect(within(note).getByRole('link', { name: 'Settings' })).toHaveAttribute(
+      'href',
+      '/settings?section=blocked'
+    );
+    expect(screen.queryByText('Thread not found')).toBeNull();
+    expect(screen.queryByText('Could not load thread')).toBeNull();
+    expect(screen.queryByTestId('reply-box')).toBeNull();
+    expect(replies).toBe(0);
   });
 
   it('says nothing about hidden posts when none are hidden', async () => {

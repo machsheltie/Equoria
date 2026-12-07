@@ -3,13 +3,15 @@
  * (a forum post, a direct message), and undo it (Equoria-10fyr, owner ruling
  * BF-09B-10).
  *
- * Mute hides their forum threads and posts from you. Block does that too and stops
- * their new messages reaching you. They are never told. One click each, no
+ * Mute hides their forum threads and posts from you, and they are never told. Block
+ * works both ways (Equoria-sj8f3, Stacey's answers Q-DESK-488..491): neither player
+ * sees the other's threads and posts, and neither can message the other. One click each, no
  * confirmation (both are undone the same way); the line beside the buttons is the
  * visible change. A refusal shows in words beside the buttons. Each button's
  * accessible name carries the player's name ("Block Moonrider"), so a list of
  * buttons on a long thread still says whose. If the list of muted and blocked
- * players can't load, the controls say so and offer Try Again instead of vanishing.
+ * players can't load, the controls say so and offer Try Again instead of vanishing;
+ * quietly, since every post on a thread repeats it (10fyr review-2 M-C).
  */
 
 import { Button } from '@/components/ui/button';
@@ -57,7 +59,7 @@ export function PlayerSafetyControls({ userId, username }: PlayerSafetyControlsP
     return (
       <div className="player-safety" data-testid={`player-safety-${userId}`}>
         <div className="player-safety-actions">
-          <InlineError message={playerSafetyUnavailable} />
+          <p className="player-safety-status">{playerSafetyUnavailable}</p>
           <Button
             type="button"
             variant="ghost"

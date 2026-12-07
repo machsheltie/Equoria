@@ -4,6 +4,11 @@
  * report.review; the word lists only for the Owner and Admins (words.manage),
  * never a moderator.
  *
+ * Equoria-sj8f3: Stacey's answer Q-DESK-494 A (2026-12-07) renames the section
+ * heading from "Reported posts" to "Reported posts and messages", since players now
+ * report messages too and both land in the same list. The heading checks below follow
+ * that ruling; what they check is otherwise unchanged.
+ *
  * The real gate, page and hooks; MSW stubs the HTTP boundary.
  */
 
@@ -49,7 +54,9 @@ function renderOffice(role: string, capabilities: string[]) {
 describe("The Steward's Office forum tools", () => {
   it('gives a moderator the reported posts and not the word lists', async () => {
     renderOffice('moderator', ['post.review', 'report.review']);
-    expect(await screen.findByRole('heading', { name: 'Reported posts' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Reported posts and messages' })
+    ).toBeInTheDocument();
     expect(await screen.findByText('No reports are waiting.')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Forum words' })).toBeNull();
   });
@@ -58,6 +65,8 @@ describe("The Steward's Office forum tools", () => {
     renderOffice('admin', ['post.review', 'report.review', 'words.manage']);
     expect(await screen.findByRole('heading', { name: 'Forum words' })).toBeInTheDocument();
     expect(await screen.findByText('No blocked words yet.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Reported posts' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Reported posts and messages' })
+    ).toBeInTheDocument();
   });
 });
