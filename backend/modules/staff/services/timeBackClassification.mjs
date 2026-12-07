@@ -155,6 +155,10 @@ export const neverMovedFields = Object.freeze([
   'ForumReport.createdAt',
   'ForumReport.decidedAt',
   'DirectMessage.createdAt',
+  // Equoria-89c8x: a player's block or mute is a community record with no
+  // expiry; the dates only say since when it stands (the block list's "since").
+  'PlayerBlock.createdAt',
+  'PlayerBlock.updatedAt',
   'Club.createdAt',
   'ClubMembership.joinedAt',
   'ClubBallot.createdAt',

@@ -48,7 +48,10 @@ the 8-day world-wide foaling fast-forward does not.
    double compensation). `E` may not be in the future; windows over 30 days are
    refused.
 7. Every schema `DateTime` field and every known JSON clock is classified in
-   one rulebook registry. An unclassified field fails a sentinel test.
+   one rulebook registry. An unclassified field, a listed field the schema no
+   longer has, or a field in two lists fails
+   `backend/modules/staff/__tests__/staffTimeBackClassificationParity.test.mjs`,
+   which reads `schema.prisma` through Prisma's own parser (Equoria-89c8x).
 
 ## Rulebook
 
@@ -175,7 +178,8 @@ during an outage that ended recently is complete.
 **Rule 4 — never moved:** login/refresh/verification/reset tokens,
 `User.passwordChangedAt`, `User.emailVerifiedAt`, `User.dateOfBirth`,
 `GroomSalaryPayment.paymentDate`, competition results, XP/trait/milestone
-histories, sales, forum and club records, `Show.executedAt` and `claimedAt`,
+histories, sales, forum and club records, player blocks and mutes
+(`PlayerBlock.createdAt`/`updatedAt`, Equoria-89c8x), `Show.executedAt` and `claimedAt`,
 run logs, display-only staff dates, `User.settings` milestones and crafted
 timestamps, MFA recovery codes.
 
