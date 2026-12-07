@@ -654,15 +654,21 @@ jobs:
         run: npm ci
 
       - name: Typecheck frontend tests
+        id: typecheckFrontendTests
         # Equoria-uzgyc: gate frontend test types in the existing frontend-tests
         # job (~10s; reuses the root + frontend installs already done above).
         run: npm run typecheck:frontend-tests
 
+      # The next two steps still run when only the typecheck failed, so a test
+      # type error does not hide the Vitest results (the job still fails). An
+      # install failure above still skips them.
       - name: Install Playwright Chromium (required by storybook vitest project)
+        if: ${{ !cancelled() && (success() || steps.typecheckFrontendTests.outcome == 'failure') }}
         working-directory: ./frontend
         run: npx playwright install --with-deps chromium
 
       - name: Run Vitest with coverage
+        if: ${{ !cancelled() && (success() || steps.typecheckFrontendTests.outcome == 'failure') }}
         working-directory: ./frontend
         # Equoria-zzlh (2026-05-04): removed continue-on-error: true. The
         # original "97/231 failing" comment was stale — actual baseline was

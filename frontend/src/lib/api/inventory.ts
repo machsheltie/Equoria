@@ -22,8 +22,7 @@ export interface InventoryItem {
     | 'girth'
     | 'legWraps'
     | 'reins'
-    | 'saddlePad'
-    | 'cosmetic';
+    | 'saddlePad';
   name: string;
   bonus?: string;
   /** True for tack that does not score yet (owner ruling 2026-10-23). */

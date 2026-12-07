@@ -46,7 +46,7 @@ describe('useShoeHorse — cache invalidation (Equoria-z3yv3)', () => {
     const { result } = renderHook(() => useShoeHorse(), { wrapper: wrapper(qc) });
 
     await act(async () => {
-      result.current.mutate({ horseId: 1, serviceId: 'basic-trim' });
+      result.current.mutate({ horseId: 1, serviceId: 'basic-shoes' });
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 

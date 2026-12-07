@@ -2,8 +2,8 @@
  * useHorses Hook Tests (Story 8.3: Horse Management Live)
  *
  * Tests that horse hooks fetch real data via MSW:
- * - useHorses: returns HorseSummary[] from GET /api/horses
- * - useHorse: returns single HorseSummary from GET /api/horses/:id
+ * - useHorses: returns HorseListItemDto[] (the list wire shape) from GET /api/v1/horses
+ * - useHorse: returns single HorseSummary from GET /api/v1/horses/:id
  * - useHorse(999): surfaces 404 error
  * - horseQueryKeys: correct query key structure
  */
@@ -13,7 +13,6 @@ import { describe, it, expect } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useHorses, useHorse, horseQueryKeys } from '../useHorses';
-import type { HorseSummary } from '@/lib/api-client';
 
 // ─── Test wrapper ─────────────────────────────────────────────────────────────
 
@@ -46,33 +45,32 @@ describe('useHorses', () => {
     expect(first?.name).toBe('Storm Runner');
   });
 
-  it('returns horse with correct breed and gender', async () => {
+  // The list sends horseListSelect's row (Equoria-apik2, Equoria-uzgyc): `breed`
+  // as {id,name}, `sex`, flat stat columns. It never sends `gender`, a nested
+  // `stats` object or `disciplineScores`; those reads belong to useHorse.
+  it('returns horse with breed {id,name} and sex, not gender', async () => {
     const { result } = renderHook(() => useHorses(), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    // MSW returns full HorseSummary fixtures for GET /api/v1/horses, while useHorses()
-    // narrows the list type to HorseListItemDto (Equoria-apik2).
-    const first = result.current.data?.[0] as HorseSummary | undefined;
-    expect(first?.breed).toBe('Thoroughbred');
-    expect(first?.gender).toBe('stallion');
+    const first = result.current.data?.[0];
+    expect(first?.breed).toEqual({ id: 1, name: 'Thoroughbred' });
+    expect(first?.sex).toBe('Stallion');
+    expect(first).not.toHaveProperty('gender');
   });
 
-  it('returns horse with full stats object', async () => {
+  it('returns horse with flat stat columns, not a nested stats object', async () => {
     const { result } = renderHook(() => useHorses(), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    // MSW returns full HorseSummary fixtures for GET /api/v1/horses (Equoria-apik2).
-    const first = result.current.data?.[0] as HorseSummary | undefined;
-    expect(first?.stats).toBeDefined();
-    expect(first?.stats.speed).toBe(75);
-    expect(first?.stats.stamina).toBe(70);
+    const first = result.current.data?.[0];
+    expect(first).not.toHaveProperty('stats');
+    expect(first?.speed).toBe(75);
+    expect(first?.stamina).toBe(70);
   });
 
-  it('returns horse with disciplineScores', async () => {
+  it('does not carry disciplineScores (a detail-read field)', async () => {
     const { result } = renderHook(() => useHorses(), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    // MSW returns full HorseSummary fixtures for GET /api/v1/horses (Equoria-apik2).
-    const first = result.current.data?.[0] as HorseSummary | undefined;
-    expect(first?.disciplineScores).toBeDefined();
-    expect(first?.disciplineScores.dressage).toBe(45);
+    const first = result.current.data?.[0];
+    expect(first).not.toHaveProperty('disciplineScores');
   });
 });
 
@@ -102,6 +100,10 @@ describe('useHorse', () => {
   it('returns horse with disciplineScores', async () => {
     const { result } = renderHook(() => useHorse(1), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    // The detail read sends the horse's disciplineScores JSON column; the list
+    // does not (moved here from the useHorses block, Equoria-uzgyc).
+    expect(result.current.data?.disciplineScores).toBeDefined();
+    expect(result.current.data?.disciplineScores.dressage).toBe(45);
     expect(result.current.data?.disciplineScores.showJumping).toBe(55);
   });
 
