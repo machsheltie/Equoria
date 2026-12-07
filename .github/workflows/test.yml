@@ -653,6 +653,11 @@ jobs:
         working-directory: ./frontend
         run: npm ci
 
+      - name: Typecheck frontend tests
+        # Equoria-uzgyc: gate frontend test types in the existing frontend-tests
+        # job (~10s; reuses the root + frontend installs already done above).
+        run: npm run typecheck:frontend-tests
+
       - name: Install Playwright Chromium (required by storybook vitest project)
         working-directory: ./frontend
         run: npx playwright install --with-deps chromium
