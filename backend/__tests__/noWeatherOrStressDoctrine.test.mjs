@@ -11,6 +11,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } fr
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { deflateRawSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from '@jest/globals';
 import {
   scanFiles,
@@ -76,6 +77,55 @@ function tempGit(cwd, args) {
 
 const dirLinkType = process.platform === 'win32' ? 'junction' : 'dir';
 const savedGitDir = process.env.GIT_DIR;
+
+// A minimal zip (the container of .docx/.xlsx files): local headers, central
+// directory and end record. Entries are deflated unless `stored` is set. CRCs
+// are left at 0; the check reads the structure, not the checksums.
+function makeZip(entries) {
+  const locals = [];
+  const centrals = [];
+  let offset = 0;
+  for (const { name, data, stored = false } of entries) {
+    const nameBuf = Buffer.from(name, 'utf8');
+    const raw = Buffer.from(data);
+    const body = stored ? raw : deflateRawSync(raw);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(stored ? 0 : 8, 8);
+    local.writeUInt32LE(body.length, 18);
+    local.writeUInt32LE(raw.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(stored ? 0 : 8, 10);
+    central.writeUInt32LE(body.length, 20);
+    central.writeUInt32LE(raw.length, 24);
+    central.writeUInt16LE(nameBuf.length, 28);
+    central.writeUInt32LE(offset, 42);
+    locals.push(local, nameBuf, body);
+    centrals.push(central, nameBuf);
+    offset += local.length + nameBuf.length + body.length;
+  }
+  const directory = Buffer.concat(centrals);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, directory, end]);
+}
+
+const pngHeader = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
+
+function writeBytes(root, rel, bytes) {
+  const full = path.join(root, rel);
+  mkdirSync(path.dirname(full), { recursive: true });
+  writeFileSync(full, bytes);
+}
 
 afterEach(() => {
   if (savedGitDir === undefined) {
@@ -227,7 +277,7 @@ describe('check-no-weather-or-stress', () => {
     ).toEqual(rels);
   });
 
-  it('scans .cts, .less, .env.example and extensionless files, never real .env files, and skips binary data', () => {
+  it('scans .cts, .less, .env.example and extensionless files, never real .env files, and reports extensionless binary data', () => {
     const rels = [
       'backend/modules/x/a.cts',
       'frontend/src/styles/a.less',
@@ -241,11 +291,13 @@ describe('check-no-weather-or-stress', () => {
       'backend/.env.test': 'stress\n',
     });
     writeFileSync(path.join(root, 'backend', 'blob'), Buffer.concat([Buffer.from([0, 1, 2]), Buffer.from('weather')]));
+    // Equoria-3vx0w (m2): an extensionless file with a NUL byte is reported
+    // (line 0) and its text is still searched (line 1), never skipped.
     expect(
       scanWeatherAndStress(root)
         .map(v => v.file)
         .sort(),
-    ).toEqual([...rels].sort());
+    ).toEqual([...rels, 'backend/blob', 'backend/blob'].sort());
   });
 
   it('scans a text file larger than 2 MB', () => {
@@ -343,11 +395,13 @@ describe('check-no-weather-or-stress', () => {
       path.join(root, 'frontend', 'public', 'u16.svg'),
       Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('<svg><text>weather</text></svg>\n', 'utf16le')]),
     );
-    // Extensionless binary data is still skipped.
+    // Equoria-3vx0w (m2): extensionless binary data is reported too, not skipped.
     writeFileSync(path.join(root, 'backend', 'blob'), Buffer.concat([Buffer.from([0, 1, 2]), Buffer.from('weather')]));
     const detail = scanWeatherAndStressDetailed(root);
     const found = detail.violations.map(v => `${v.file}:${v.line}`).sort();
     expect(found).toEqual([
+      'backend/blob:0',
+      'backend/blob:1',
       'backend/modules/x/nul.mjs:0',
       'backend/modules/x/nul.mjs:2',
       'backend/modules/x/quiet.mjs:0',
@@ -496,5 +550,242 @@ describe('check-no-weather-or-stress', () => {
     const dirty = spawnSync(process.execPath, [script], { encoding: 'utf8' });
     expect(dirty.status).toBe(1);
     expect(dirty.stderr).toContain('backend/modules/x/a.mjs:1');
+  });
+
+  // Equoria-3vx0w: every file in a scan root is either searched or reported.
+
+  it('searches files of any unlisted type that hold text (.vtt captions, .toml, a .dat loaded as code)', () => {
+    const root = makeTree({
+      'frontend/public/tutorial.vtt': 'WEBVTT\n\n00:00.000 --> 00:02.000\nCheck the weather before the show\n',
+      'backend/config/app.toml': '[game]\nmode = "stress"\n',
+      'backend/modules/x/strings.dat': 'module.exports = { label: "weather report" };\n',
+      'docs/features/notes.rst': 'Fine\n=====\n\nDistress call\n',
+      'backend/modules/x/clean.dat': 'module.exports = { label: "show day" };\n',
+    });
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(detail.violations.map(v => `${v.file}:${v.line}`).sort()).toEqual([
+      'backend/config/app.toml:2',
+      'backend/modules/x/strings.dat:1',
+      'docs/features/notes.rst:4',
+      'frontend/public/tutorial.vtt:4',
+    ]);
+    expect(detail.filesScanned).toBe(5);
+  });
+
+  it('skips real images and fonts by their signature, searches a media-named file that holds text, and reports unrecognised binary content', () => {
+    const root = makeTree({ 'backend/modules/x/ok.mjs': 'ok\n' });
+    writeBytes(root, 'frontend/public/images/horse.png', Buffer.concat([pngHeader, Buffer.from('IHDR weather')]));
+    writeBytes(
+      root,
+      'frontend/public/images/horse.jpg',
+      Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]), Buffer.from('JFIF stress')]),
+    );
+    writeBytes(
+      root,
+      'frontend/public/images/horse.webp',
+      Buffer.concat([Buffer.from('RIFF'), Buffer.from([0x20, 0, 0, 0]), Buffer.from('WEBPVP8 weather')]),
+    );
+    writeBytes(
+      root,
+      'frontend/src/assets/fonts/a.woff2',
+      Buffer.concat([Buffer.from('wOF2'), Buffer.from([0, 1, 0, 0]), Buffer.from('stress')]),
+    );
+    // Named like an image but holds code: searched as text.
+    writeBytes(root, 'frontend/public/images/fake.png', 'export const weather = 1;\n');
+    // An unknown type with binary content: reported, and its text still searched.
+    writeBytes(root, 'backend/modules/x/data.bin', Buffer.concat([Buffer.from([0, 1, 2]), Buffer.from('\nstress')]));
+    // No NUL byte, but not UTF-8 text either: reported.
+    writeBytes(root, 'backend/modules/x/odd.dat', Buffer.from([0xc3, 0x28, 0x41, 0x0a]));
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(detail.violations.map(v => `${v.file}:${v.line}`).sort()).toEqual([
+      'backend/modules/x/data.bin:0',
+      'backend/modules/x/data.bin:2',
+      'backend/modules/x/odd.dat:0',
+      'frontend/public/images/fake.png:1',
+    ]);
+    expect(detail.filesScanned).toBe(2);
+  });
+
+  it('searches the text inside Office documents and zip archives, words split across runs included, and reports an unreadable archive', () => {
+    const root = makeTree({ 'backend/modules/x/ok.mjs': 'ok\n' });
+    writeBytes(
+      root,
+      'docs/features/split.docx',
+      makeZip([
+        { name: '[Content_Types].xml', data: '<?xml version="1.0"?><Types/>' },
+        {
+          name: 'word/document.xml',
+          data: '<w:document><w:body><w:p><w:r><w:t>Wea</w:t></w:r><w:r><w:t>ther</w:t></w:r></w:p></w:body></w:document>',
+        },
+      ]),
+    );
+    writeBytes(
+      root,
+      'docs/features/alt.docx',
+      makeZip([{ name: 'word/document.xml', data: '<w:p><wp:docPr id="1" descr="storm and stress"/></w:p>' }]),
+    );
+    writeBytes(
+      root,
+      'docs/features/clean.docx',
+      makeZip([
+        { name: 'word/document.xml', data: '<w:p><w:r><w:t>Show day</w:t></w:r></w:p>' },
+        { name: 'word/media/image1.png', data: Buffer.concat([pngHeader, Buffer.from('weather')]), stored: true },
+      ]),
+    );
+    writeBytes(root, 'frontend/public/pack.zip', makeZip([{ name: 'readme.txt', data: 'ok\nstress\n', stored: true }]));
+    writeBytes(root, 'docs/features/broken.docx', Buffer.from('PK\u0003\u0004 not really a zip'));
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(detail.violations.map(v => `${v.file}:${v.line}`).sort()).toEqual([
+      'docs/features/alt.docx!/word/document.xml:1',
+      'docs/features/broken.docx:0',
+      'docs/features/split.docx!/word/document.xml:1',
+      'frontend/public/pack.zip!/readme.txt:2',
+    ]);
+    expect(detail.violations.find(v => v.file === 'docs/features/broken.docx').snippet).toContain('archive');
+    // ok.mjs plus the four readable archives (split, alt, clean, pack).
+    expect(detail.filesScanned).toBe(5);
+  });
+
+  it('searches packages/database production code once, but not its migration history or installed dependencies', () => {
+    const root = makeTree({
+      'packages/database/prismaClient.mjs': 'export const stressLevel = 1;\n',
+      'packages/database/scripts/lib/guard.mjs': '// weather\n',
+      'packages/database/prisma/schema.prisma': 'model Horse { weather Int }\n',
+      'packages/database/prisma/migrations/1_x/migration.sql': '-- weather\n',
+      'packages/database/prisma/migrations/migration_lock.toml': '# weather\n',
+      'packages/database/node_modules/pkg/index.js': '// weather\n',
+    });
+    expect(
+      scanWeatherAndStress(root)
+        .map(v => v.file)
+        .sort(),
+    ).toEqual([
+      'packages/database/prisma/schema.prisma',
+      'packages/database/prismaClient.mjs',
+      'packages/database/scripts/lib/guard.mjs',
+    ]);
+    expect(scanRoots).toContain('packages/database');
+  });
+
+  it('allows the packages/database/node_modules worktree junction only when it points at another checkout’s packages/database/node_modules', () => {
+    const root = makeTree({
+      'packages/database/prismaClient.mjs': 'ok\n',
+      'outside/stuff/real.mjs': '// weather\n',
+      'other-checkout/packages/database/node_modules/pkg/index.js': 'ok\n',
+    });
+    const link = path.join(root, 'packages', 'database', 'node_modules');
+    symlinkSync(path.join(root, 'other-checkout', 'packages', 'database', 'node_modules'), link, dirLinkType);
+    expect(scanWeatherAndStress(root)).toEqual([]);
+
+    rmSync(link, { recursive: false, force: true });
+    symlinkSync(path.join(root, 'outside', 'stuff'), link, dirLinkType);
+    expect(scanWeatherAndStress(root)).toMatchObject([{ file: 'packages/database/node_modules', line: 0 }]);
+  });
+
+  it('searches nested node_modules folders, skipping only the anchored dependency folders (walk mode)', () => {
+    const flagged = ['backend/modules/x/node_modules/vendored/index.mjs', 'frontend/src/node_modules/a.ts'];
+    const root = makeTree({
+      ...Object.fromEntries(flagged.map(r => [r, 'export const weather = 1;\n'])),
+      'backend/node_modules/pkg/index.js': '// weather\n',
+      'packages/database/node_modules/pkg/index.js': '// weather\n',
+    });
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(detail.mode).toBe('walk');
+    expect(detail.violations.map(v => v.file).sort()).toEqual(flagged);
+  });
+
+  it('in git mode, searches tracked files force-added under nested node_modules and .jest-cache, even under a hook GIT_DIR', () => {
+    const root = makeTree({
+      '.gitignore': 'node_modules/\n.jest-cache/\n',
+      'backend/modules/x/a.mjs': 'ok\n',
+      'backend/modules/x/node_modules/vendored/index.mjs': 'export const weather = 1;\n',
+      'backend/modules/x/.jest-cache/forced.mjs': 'export const stress = 1;\n',
+      'frontend/src/node_modules/a.ts': 'export const weather = 1;\n',
+      // Anchored folders stay skipped even when force-added.
+      'backend/node_modules/pkg/index.js': '// weather\n',
+      'backend/.jest-cache/forced.mjs': '// weather\n',
+      'packages/database/node_modules/pkg/index.js': '// weather\n',
+      // Untracked and gitignored: cannot ship, not searched.
+      'backend/modules/y/node_modules/pkg/index.js': '// weather\n',
+    });
+    tempGit(root, ['init', '-q']);
+    tempGit(root, ['add', '.gitignore', 'backend/modules/x/a.mjs']);
+    tempGit(root, [
+      'add',
+      '-f',
+      'backend/modules/x/node_modules/vendored/index.mjs',
+      'backend/modules/x/.jest-cache/forced.mjs',
+      'frontend/src/node_modules/a.ts',
+      'backend/node_modules/pkg/index.js',
+      'backend/.jest-cache/forced.mjs',
+      'packages/database/node_modules/pkg/index.js',
+    ]);
+    const expected = [
+      'backend/modules/x/.jest-cache/forced.mjs',
+      'backend/modules/x/node_modules/vendored/index.mjs',
+      'frontend/src/node_modules/a.ts',
+    ];
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(detail.mode).toBe('git');
+    expect(detail.violations.map(v => v.file).sort()).toEqual(expected);
+
+    process.env.GIT_DIR = path.resolve(repoRoot, tempGit(repoRoot, ['rev-parse', '--git-dir']).trim());
+    const underHook = scanWeatherAndStressDetailed(root);
+    expect(underHook.mode).toBe('git');
+    expect(underHook.violations.map(v => v.file).sort()).toEqual(expected);
+  });
+
+  it('never reads env.<name> secret files of an unlisted type (env.beta, env.beta.bak), but searches env.*.example templates and env.* code', () => {
+    const rels = ['backend/env.beta.example', 'backend/config/env.mjs'];
+    const root = makeTree({
+      ...Object.fromEntries(rels.map(r => [r, 'weather\n'])),
+      'backend/env.beta': 'weather\n',
+      'backend/env.beta.bak': 'weather\n',
+      'backend/env.test': 'weather\n',
+      'backend/env.beta-readiness': 'weather\n',
+    });
+    expect(
+      scanWeatherAndStress(root)
+        .map(v => v.file)
+        .sort(),
+    ).toEqual([...rels].sort());
+  });
+
+  it('reports an extensionless file with a NUL byte and still searches its text', () => {
+    const root = makeTree({ 'backend/modules/x/use.mjs': "import { x } from './forecast';\n" });
+    writeBytes(root, 'backend/modules/x/forecast', '// \u0000\nexport const weather = "rain";\n');
+    writeBytes(root, 'backend/modules/x/quietBlob', Buffer.from([0, 1, 2]));
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(detail.violations.map(v => `${v.file}:${v.line}`).sort()).toEqual([
+      'backend/modules/x/forecast:0',
+      'backend/modules/x/forecast:2',
+      'backend/modules/x/quietBlob:0',
+    ]);
+    expect(detail.violations.find(v => v.file === 'backend/modules/x/quietBlob').snippet).toContain('NUL byte');
+    expect(detail.filesScanned).toBe(1);
+  });
+
+  it('in git mode, reports a submodule gitlink and a nested repository instead of dropping them, even under a hook GIT_DIR', () => {
+    const root = makeTree({
+      'backend/modules/x/a.mjs': 'ok\n',
+      'backend/modules/sub/content.mjs': 'export const weather = 1;\n',
+      'frontend/src/nested/b.ts': 'export const stress = 1;\n',
+    });
+    tempGit(root, ['init', '-q']);
+    tempGit(path.join(root, 'backend', 'modules', 'sub'), ['init', '-q']);
+    tempGit(path.join(root, 'frontend', 'src', 'nested'), ['init', '-q']);
+    tempGit(root, ['add', 'backend/modules/x/a.mjs']);
+    const commit = '1234567890abcdef1234567890abcdef12345678';
+    // A checked-out submodule and one whose folder is absent from the work tree.
+    tempGit(root, ['update-index', '--add', '--cacheinfo', `160000,${commit},backend/modules/sub`]);
+    tempGit(root, ['update-index', '--add', '--cacheinfo', `160000,${commit},backend/modules/absentSub`]);
+    const expected = ['backend/modules/absentSub:0', 'backend/modules/sub:0', 'frontend/src/nested:0'];
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(detail.mode).toBe('git');
+    expect(detail.violations.map(v => `${v.file}:${v.line}`).sort()).toEqual(expected);
+
+    process.env.GIT_DIR = path.resolve(repoRoot, tempGit(repoRoot, ['rev-parse', '--git-dir']).trim());
+    const underHook = scanWeatherAndStressDetailed(root);
+    expect(underHook.violations.map(v => `${v.file}:${v.line}`).sort()).toEqual(expected);
   });
 });
