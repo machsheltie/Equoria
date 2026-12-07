@@ -4,8 +4,7 @@
  * The owner's American Saddlebred files live in
  * frontend/public/images/breeds/american_saddlebred/. Every file the table
  * names must exist there, every file she delivered must be used, and every
- * color + shade a Saddlebred can roll either maps to its portraits or is one of
- * the colors with no portrait yet (those show the breed's single picture).
+ * coat color and shade a Saddlebred can roll maps to its portraits.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -24,11 +23,8 @@ const publicDir = join(repoRoot, 'frontend', 'public');
 const breed = 'American Saddlebred';
 const entry = coatImages[breed];
 
-// Colors a Saddlebred can roll that have no portrait yet. Dominant White got
-// portraits 2026-10-29, then the Amber, Classic and Gold Cream Champagnes and
-// Ivory Champagne the same day.
-// Equoria-7woyj: Smoky Seal Brown is now Seal Buckskin (q310).
-const noPortraitYet = ['Sable Cream Champagne', 'Seal Buckskin'];
+// One owner-approved portrait per newly covered color; older variant sets stay intact.
+const singlePortraitStems = new Set(['sealbuckskin', 'sablecreamchampagne', 'compounddominantwhite']);
 
 describe('coat-color portrait table (Equoria-de7ts)', () => {
   it('names only files that exist, and uses every file the owner delivered', () => {
@@ -77,10 +73,33 @@ describe('coat-color portrait table (Equoria-de7ts)', () => {
     );
   });
 
-  it('gives every portrait at least two variants', () => {
+  it('keeps two or more variants except for the three approved single portraits', () => {
     for (const [imageName, files] of Object.entries(entry.images)) {
-      expect({ imageName, enough: files.length >= 2 }).toEqual({ imageName, enough: true });
+      const minimum = singlePortraitStems.has(imageName) ? 1 : 2;
+      expect({ imageName, enough: new Set(files).size >= minimum }).toEqual({ imageName, enough: true });
     }
+  });
+
+  it.each([
+    ['Seal Buckskin', 'sealbuckskin1.webp', { E_Extension: 'E/e', A_Agouti: 'At/a', Cr_Cream: 'n/Cr' }],
+    [
+      'Sable Cream Champagne',
+      'sablecreamchampagne1.webp',
+      { E_Extension: 'E/e', A_Agouti: 'At/a', Cr_Cream: 'n/Cr', Ch_Champagne: 'Ch/n' },
+    ],
+    [
+      'Compound Dominant White',
+      'compounddominantwhite1.webp',
+      { E_Extension: 'E/e', A_Agouti: 'A/a', W_DominantWhite: 'W20/W20' },
+    ],
+  ])('chooses the approved %s portrait from the genotype', (colorName, file, genotype) => {
+    const phenotype = calculateBreedPhenotype(genotype, null, () => 0.5);
+    const expected = `${entry.folder}/${file}`;
+    expect(phenotype.colorName).toBe(colorName);
+    expect(coatImageVariants(breed, phenotype)).toEqual([expected]);
+    expect(rollCoatImageUrl(breed, phenotype, () => 0)).toBe(expected);
+    expect(rollCoatImageUrl(breed, phenotype, () => 0.999)).toBe(expected);
+    expect(coatImageVariants('Arabian', phenotype)).toEqual([]);
   });
 
   it('refers only to image names it defines', () => {
@@ -107,12 +126,10 @@ describe('coat-color portrait table (Equoria-de7ts)', () => {
     const bay = { colorName: 'Blood Bay', shade: 'standard' };
     expect(rollCoatImageUrl(breed, bay, () => 0)).toBe('/images/breeds/american_saddlebred/bloodbay1.webp');
     expect(rollCoatImageUrl(breed, bay, () => 0.999)).toBe('/images/breeds/american_saddlebred/bloodbay2.webp');
-    expect(rollCoatImageUrl(breed, { colorName: 'Seal Buckskin', shade: 'standard' })).toBeNull();
     expect(coatImageVariants(breed, { colorName: 'Dominant White', shade: 'white' })).toEqual([
       '/images/breeds/american_saddlebred/dominantwhite1.webp',
       '/images/breeds/american_saddlebred/dominantwhite2.webp',
     ]);
-    expect(rollCoatImageUrl(breed, { colorName: 'Sable Cream Champagne', shade: 'standard' })).toBeNull();
     expect(rollCoatImageUrl(breed, { colorName: 'Bay', shade: 'blood' })).toBeNull(); // a family word is not a color
     expect(rollCoatImageUrl('Arabian', bay)).toBeNull();
     expect(rollCoatImageUrl(breed, null)).toBeNull();
@@ -131,7 +148,7 @@ describe('coat-color portrait table (Equoria-de7ts)', () => {
       }
     });
 
-    it('maps to its portraits, or is a color with no portrait yet', () => {
+    it('maps to a portrait for every rolled color and shade', () => {
       const unmapped = new Set();
       for (const key of rolled) {
         const [colorName, shade] = key.split('|');
@@ -139,7 +156,7 @@ describe('coat-color portrait table (Equoria-de7ts)', () => {
           unmapped.add(colorName);
         }
       }
-      expect([...unmapped].sort()).toEqual(noPortraitYet);
+      expect([...unmapped].sort()).toEqual([]);
     });
 
     it('reaches every portrait the table offers', () => {
@@ -152,7 +169,13 @@ describe('coat-color portrait table (Equoria-de7ts)', () => {
       }
       // q321 (owner 2026-10-30): the classic shade makes Classic Palomino rollable,
       // so every portrait is reached again (q320 had excused the two Classic Palomino files).
-      expect([...reached].sort()).toEqual(Object.values(entry.images).flat().sort());
+      // W20/W20 is possible through breeding but not weighted for starter rolls.
+      expect([...reached].sort()).toEqual(
+        Object.values(entry.images)
+          .flat()
+          .filter(file => file !== 'compounddominantwhite1.webp')
+          .sort(),
+      );
     });
   });
 });
