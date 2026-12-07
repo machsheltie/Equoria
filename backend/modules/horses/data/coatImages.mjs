@@ -3,7 +3,7 @@
  *
  * Owner request 2026-10-28: a breed's portrait follows the horse's coat color.
  * Each color (colorName + shade from calculatePhenotype) maps to one of the
- * owner's image names; every image name has two or more files (variants). When
+ * owner's image names; most image names have two or more files (variants). When
  * a horse is created it rolls ONE variant of its color and keeps it in
  * horses.imageUrl, so its picture never changes.
  *
@@ -50,6 +50,7 @@ const saddlebredImages = {
   goldenbuckskin: numbered('goldenbuckskin'),
   classicbuckskin: numbered('classicbuckskin'),
   buttermilkbuckskin: numbered('buttermilkbuckskin'),
+  sealbuckskin: numbered('sealbuckskin', 1),
   goldenpalomino: numbered('goldenpalomino'),
   lightpalomino: numbered('lightpalomino'),
   darkpalomino: numbered('darkpalomino'),
@@ -73,8 +74,10 @@ const saddlebredImages = {
   whitegrey: numbered('whitegrey'),
   fleabittengrey: numbered('fleabittengrey'),
   dominantwhite: numbered('dominantwhite'),
+  compounddominantwhite: numbered('compounddominantwhite', 1),
   ambercreamchampagne: numbered('ambercreamchampagne'),
   classiccreamchampagne: numbered('classiccreamchampagne'),
+  sablecreamchampagne: numbered('sablecreamchampagne', 1),
   goldcreamchampagne: numbered('goldcreamchampagne'),
   ivorychampagne: numbered('ivorychampagne'),
 };
@@ -99,6 +102,7 @@ const saddlebredColors = {
   'Golden Buckskin': 'goldenbuckskin',
   'Classic Buckskin': 'classicbuckskin',
   'Buttermilk Buckskin': 'buttermilkbuckskin',
+  'Seal Buckskin': 'sealbuckskin',
   'Golden Palomino': 'goldenpalomino',
   'Light Palomino': 'lightpalomino',
   'Dark Palomino': 'darkpalomino',
@@ -123,10 +127,12 @@ const saddlebredColors = {
   'Fleabitten Grey': 'fleabittengrey',
   // Owner added these portraits 2026-10-29.
   'Dominant White': 'dominantwhite',
+  'Compound Dominant White': 'compounddominantwhite',
   // One W22 copy was plain Dominant White before the owner's names (q315); it keeps the picture.
   'Dominant White Sabino': 'dominantwhite',
   'Amber Cream Champagne': 'ambercreamchampagne',
   'Classic Cream Champagne': 'classiccreamchampagne',
+  'Sable Cream Champagne': 'sablecreamchampagne',
   'Gold Cream Champagne': 'goldcreamchampagne',
   'Ivory Champagne': 'ivorychampagne',
   // Owner added these portraits 2026-10-30 (q320).
