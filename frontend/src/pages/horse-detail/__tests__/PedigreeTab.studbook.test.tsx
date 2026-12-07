@@ -179,6 +179,18 @@ describe('PedigreeTab — the five-generation pedigree across an open book (Equo
     renderTab();
     await screen.findByTestId('studbook-horse');
 
+    // The parents are named "Sire: <name>" and "Dam: <name>" (tests/e2e/horse-profile-visitor.spec.ts
+    // finds the dam by this name).
+    expect(
+      within(screen.getByTestId('pedigree-sire')).getByRole('link', {
+        name: `Sire: ${pedigree.sire!.name}`,
+      })
+    ).toHaveAttribute('href', `/horses/${pedigree.sire!.id}`);
+    expect(
+      within(screen.getByTestId('pedigree-dam')).getByRole('link', {
+        name: `Dam: ${pedigree.dam!.name}`,
+      })
+    ).toHaveAttribute('href', `/horses/${pedigree.dam!.id}`);
     expect(
       spread().getByRole('link', { name: `Sire's dam: ${pedigree.sire!.dam!.name}` })
     ).toBeInTheDocument();

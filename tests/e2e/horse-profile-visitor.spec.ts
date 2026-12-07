@@ -78,10 +78,14 @@ test('a visitor can follow bloodlines without inheriting owner controls', async 
     await page.getByRole('tab', { name: 'Overview' }).click();
     await expect(page.getByTestId('horse-detail-breed')).toBeVisible();
     await page.getByRole('tab', { name: 'Pedigree' }).click();
-    await expect(page.getByRole('link', { name: 'View Dam Profile' })).toHaveAttribute(
-      'href',
-      `/horses/${granddam.id}`
-    );
+    // Old contract: the Pedigree tab had a "View Dam Profile" link. Replaced by the
+    // owner's studbook rulings (BF-05-06, 2026-12-07): a five-generation tree across an
+    // open book, where the dam is linked from the tree as "Dam: <name>".
+    await expect(
+      page
+        .getByTestId('pedigree-dam')
+        .getByRole('link', { name: `Dam: ${granddam.name}`, exact: true })
+    ).toHaveAttribute('href', `/horses/${granddam.id}`);
     await page.getByRole('tab', { name: 'Progeny' }).click();
     const progeny = page.getByRole('tabpanel', { name: 'Progeny' });
     await expect(progeny.getByRole('link', { name: offspring.name })).toHaveAttribute(
