@@ -5,8 +5,9 @@
  * addition that News and Guide belong under Community: the menu is five groups —
  * Home, World, Community, Marketplace and Compete. Grooms, Riders and Trainers
  * sit in the Marketplace because they are all for hire. A destination is listed
- * only once its page exists; the ruling's Breeding Specialist, Equestrian Tailor,
- * Seasonal Events and Parades have no page yet and are left out until they do.
+ * only once its page exists; Seasonal Events and Parades have no page yet and
+ * are left out until they do. Breeding Specialist and Bridleway Clothiers have
+ * live World pages per owner ruling 2026-12-07 (BF-02-WORLD-DESTINATIONS).
  *
  * Shared by BottomNav (persistent 5-realm bottom ribbon across desktop and
  * mobile, Equoria-rouwz / codex2.png), RealmSubmenu (attached submenu tray
@@ -36,7 +37,9 @@ import {
   Wheat,
   Dumbbell,
   Gem,
+  HeartHandshake,
   Scissors,
+  Shirt,
   Flag,
   Crown,
   HandCoins,
@@ -125,10 +128,22 @@ export const navRealms: NavRealm[] = [
         artwork: '/images/feedstore.webp',
       },
       {
+        name: 'Bridleway Clothiers',
+        href: '/bridleway-clothiers',
+        Icon: Shirt,
+        artworkGradient: 'var(--world-gradient-clothiers)',
+      },
+      {
         name: 'Training Center',
         href: '/training',
         Icon: Dumbbell,
         artwork: '/images/bg-stable.webp',
+      },
+      {
+        name: 'Breeding Specialist',
+        href: '/breeding-specialist',
+        Icon: HeartHandshake,
+        artworkGradient: 'var(--world-gradient-breeding)',
       },
       {
         name: 'Premium Shop',

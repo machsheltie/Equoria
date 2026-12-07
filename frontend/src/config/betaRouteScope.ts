@@ -58,6 +58,8 @@ export const betaScope: Record<string, BetaScope> = {
   '/farrier': 'beta-live',
   '/feed-shop': 'beta-live',
   '/tack-shop': 'beta-live',
+  '/bridleway-clothiers': 'beta-live',
+  '/breeding-specialist': 'beta-live',
   '/premium-shop': 'beta-live',
   '/marketplace': 'beta-live',
   '/marketplace/horses': 'beta-live',

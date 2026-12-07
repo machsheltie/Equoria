@@ -44,6 +44,8 @@ Every currently known route is `beta-live`; unknown paths also resolve to `beta-
 | `/farrier`                  | World service       | `betaRouteScope.ts` | `App.tsx`    | beta-live |
 | `/feed-shop`                | World shop          | `betaRouteScope.ts` | `App.tsx`    | beta-live |
 | `/tack-shop`                | World shop          | `betaRouteScope.ts` | `App.tsx`    | beta-live |
+| `/bridleway-clothiers`      | World shop          | `betaRouteScope.ts` | `App.tsx`    | beta-live |
+| `/breeding-specialist`      | World service       | `betaRouteScope.ts` | `App.tsx`    | beta-live |
 | `/premium-shop`             | World shop          | `betaRouteScope.ts` | `App.tsx`    | beta-live |
 | `/marketplace`              | Marketplace         | `betaRouteScope.ts` | `App.tsx`    | beta-live |
 | `/marketplace/horses`       | Horse marketplace   | `betaRouteScope.ts` | `App.tsx`    | beta-live |

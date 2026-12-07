@@ -47,6 +47,14 @@ test.describe('Persistent 5-Realm Shell — desktop (1440px)', () => {
     await expect(submenu.getByTestId('world-submenu-gallery')).toBeVisible();
     await expect(submenu.getByRole('link', { name: 'Equoria Town', exact: true })).toBeVisible();
     await expect(submenu.getByRole('link', { name: 'Vet Clinic', exact: true })).toBeVisible();
+    await expect(
+      submenu.getByRole('link', { name: 'Breeding Specialist', exact: true })
+    ).toBeVisible();
+    await expect(
+      submenu.getByRole('link', { name: 'Bridleway Clothiers', exact: true })
+    ).toBeVisible();
+    await expect(submenu.getByRole('link', { name: 'Breeding Specialist', exact: true })).toBeVisible();
+    await expect(submenu.getByRole('link', { name: 'Bridleway Clothiers', exact: true })).toBeVisible();
 
     await page.keyboard.press('Escape');
     await expect(submenu).not.toBeVisible();

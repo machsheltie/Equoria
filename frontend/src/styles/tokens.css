@@ -529,6 +529,18 @@
     rgba(40, 26, 8, 0.96) 65%,
     rgba(7, 13, 27, 0.98) 100%
   );
+  --world-gradient-clothiers: linear-gradient(
+    160deg,
+    rgba(30, 58, 92, 0.88) 0%,
+    rgba(19, 34, 58, 0.96) 65%,
+    rgba(7, 13, 27, 0.98) 100%
+  );
+  --world-gradient-breeding: linear-gradient(
+    160deg,
+    rgba(78, 36, 56, 0.88) 0%,
+    rgba(38, 18, 34, 0.96) 65%,
+    rgba(7, 13, 27, 0.98) 100%
+  );
 
   /* ── Viewport-bottom stack (Equoria-o5hub.5 / D-24; updated Equoria-rouwz) ─
      iOS home-indicator inset; 0px on every other platform. Applied as

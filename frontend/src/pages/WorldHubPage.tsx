@@ -44,6 +44,14 @@ const worldLocations: LocationCardProps[] = [
     backgroundPosition: '50% 25%',
   },
   {
+    id: 'bridleway-clothiers',
+    name: 'Bridleway Clothiers',
+    description: 'Rider outfits, show apparel, and seasonal attire tailored for your avatar.',
+    icon: '🧥',
+    href: '/bridleway-clothiers',
+    paintingGradient: 'var(--world-gradient-clothiers)',
+  },
+  {
     id: 'training-center',
     name: 'Training Center',
     description:
@@ -53,6 +61,15 @@ const worldLocations: LocationCardProps[] = [
     paintingGradient: 'var(--world-gradient-training)',
     backgroundImage: '/images/bg-stable.webp',
     backgroundPosition: '50% 45%',
+  },
+  {
+    id: 'breeding-specialist',
+    name: 'Breeding Specialist',
+    description:
+      'Breeding consultations, mare readiness guidance, and lineage care for your stable.',
+    icon: '🧬',
+    href: '/breeding-specialist',
+    paintingGradient: 'var(--world-gradient-breeding)',
   },
   {
     id: 'farrier',
