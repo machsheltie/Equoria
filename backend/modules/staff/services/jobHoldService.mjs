@@ -181,8 +181,8 @@ export async function lockJobHoldTx(tx) {
  * The wait holds no pooled connection (Codex desk-round-1203b): it polls with
  * barrierLooksFree and opens the transaction only once the barrier is free.
  * If a run slips in first, the transaction's try fails at once and it rolls
- * back, so it is never open while it waits. Admitted work therefore always
- * gets a connection for its body, and once a hold has the barrier no job or
+ * back, so it is never open while it waits. The wait therefore takes no
+ * connection from admitted work, and once a hold has the barrier no job or
  * settlement is mid-run; the body uses only `tx`.
  * @template T
  * @param {(tx: object, hold: object) => Promise<T>} body

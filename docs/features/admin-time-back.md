@@ -256,8 +256,9 @@ minutes. A hold must therefore be durable:
   so no job body runs while it restores (Codex r2, 2026-11-19). While it waits,
   the hold, apply or undo keeps no transaction open: it checks the barrier with
   one quick statement at a time and opens its transaction only once no job is
-  running, so jobs that start meanwhile always have database connections for
-  their work (production has 3; Codex desk-round-1203b).
+  running, so the wait takes none of the database connections that jobs
+  started meanwhile need for their work (production has 3; Codex
+  desk-round-1203b).
 - The show settlements that are not nightly jobs take the same barrier in
   shared mode before any row lock (Equoria-puj1e.5.3): the admin's run of every
   due show (`POST /api/v1/shows/execute`) for its whole run, and the Owner's
