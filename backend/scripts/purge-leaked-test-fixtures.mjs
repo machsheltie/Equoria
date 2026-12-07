@@ -150,7 +150,6 @@ async function collectDryRunCounts() {
     horseSaleBuyerCount,
     clubMembershipCount,
     showEntryCount,
-    facilityCount,
     hostedShowCount,
     createdShowCount,
   ] = await Promise.all([
@@ -170,7 +169,6 @@ async function collectDryRunCounts() {
     prisma.horseSale.count({ where: { buyerId: { in: userIds } } }),
     prisma.clubMembership.count({ where: { userId: { in: userIds } } }),
     prisma.showEntry.count({ where: { userId: { in: userIds } } }),
-    prisma.facility.count({ where: { userId: { in: userIds } } }),
     prisma.show.count({ where: { hostUserId: { in: userIds } } }),
     prisma.show.count({ where: { createdByUserId: { in: userIds } } }),
   ]);
@@ -197,7 +195,6 @@ async function collectDryRunCounts() {
       horseSalesAsBuyer: horseSaleBuyerCount,
       clubMemberships: clubMembershipCount,
       showEntries: showEntryCount,
-      facilities: facilityCount,
       'shows (host link nulled, not deleted)': hostedShowCount,
       'shows (creator link nulled, not deleted)': createdShowCount,
     },
@@ -323,7 +320,6 @@ async function executeScopedPurge(userIds, horseIds) {
     await tx.passwordResetToken.deleteMany({ where: { userId: { in: userIds } } });
     await tx.emailVerificationToken.deleteMany({ where: { userId: { in: userIds } } });
     await tx.groomSalaryPayment.deleteMany({ where: { userId: { in: userIds } } });
-    await tx.facility.deleteMany({ where: { userId: { in: userIds } } });
 
     // ── Finally the matched user rows ─────────────────────────────────────────
     await tx.user.deleteMany({ where: { id: { in: userIds } } });
