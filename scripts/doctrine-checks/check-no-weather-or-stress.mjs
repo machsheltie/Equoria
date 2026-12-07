@@ -53,36 +53,56 @@
 //
 // FILE CONTENT (every file in a scan root is either searched or reported; no
 // file type is skipped by its name alone). Classification is by content:
-// - A file with an image, font, audio or video extension is media, and skipped,
-//   only when its first bytes are a real image, font, audio or video signature,
-//   its first 4 KB are not text (no UTF-8/UTF-16 byte-order mark, and not
-//   NUL-free valid UTF-8), AND its content after the signature is binary:
-//   control bytes (other than tab, line breaks and form feed) make up at least
-//   1/64 of it, and it is not UTF-16 text (every other byte NUL). A media-named
-//   file that fails any test (code saved as .png, UTF-16 text named .mp3,
-//   "ID3..." text named .ogg, Latin-1 text after a GIF signature, UTF-16 text
-//   after a font signature) is classified like any other file. The content test
-//   is decided from the first 4 KB when they are binary (all real media);
-//   otherwise the whole file is read and tested. Media metadata (PNG text
-//   chunks, ID3 titles) and a text body behind a real binary header (a
-//   polyglot) are not searched.
+// - A file with an image, font, audio or video extension is media, and its
+//   body is not searched as text, only when its first bytes are a real image,
+//   font, audio or video signature, its first 4 KB are not text (no
+//   UTF-8/UTF-16 byte-order mark, and not NUL-free valid UTF-8), AND its
+//   content after the signature is binary: control bytes (other than tab, line
+//   breaks and form feed) make up at least 1/64 of it, and it is not UTF-16
+//   text (every other byte NUL). A media-named file that fails any test (code
+//   saved as .png, UTF-16 text named .mp3, "ID3..." text named .ogg, Latin-1
+//   text after a GIF signature, UTF-16 text after a font signature) is
+//   classified like any other file. The content test is decided from the first
+//   4 KB when they are binary (all real media); otherwise the whole file is
+//   read and tested.
+// - The text metadata of a PNG, JPEG or WebP image (by its signature, inside
+//   archives too) is searched, because AI art tools write their prompts there:
+//   PNG ancillary chunks (tEXt, zTXt and iTXt, inflated when compressed, eXIf,
+//   private chunks such as a C2PA manifest), JPEG APPn segments (EXIF, XMP,
+//   ICC, IPTC, C2PA) and COM segments, and WebP chunks other than image data
+//   (EXIF, XMP, ICCP). Metadata is read as Latin-1 with NUL bytes removed, so
+//   UTF-16 EXIF text (XPComment) reads as words. Pixel data is never searched.
+//   One forward pass per image; a malformed chunk, or one that runs past the
+//   end of the file, ends it. Compressed metadata counts against the archive
+//   limits below, and at most 4096 compressed chunks are inflated per top-level
+//   file; each limit is reported. NOT searched: font, audio and video metadata
+//   (ID3 titles), GIF and AVIF metadata, chunks inside WebP animation frames,
+//   data after a PNG IEND or JPEG EOI, and a text body behind a real binary
+//   header (a polyglot).
 // - A zip container (.docx, .xlsx, .pptx, .odt, .ods, .odp, .zip) is unpacked in
 //   memory one entry at a time, and every entry is classified the same way.
 //   XML entries (named .xml/.rels, or any text entry that starts with '<',
 //   since a package part may have any name) are also searched with character
 //   references decoded, and with their tags removed, CDATA text kept and the
 //   runs of each paragraph joined, so a word split across Word runs (on one
-//   line or several) is found. Paragraph, heading, cell, row, tab and break
-//   elements separate words. Both derived texts are built in one preallocated
-//   buffer no larger than the entry, so their memory is bounded by it. Limits,
-//   each reported (fail closed) and never skipped: 16 MB inflated per entry,
-//   64 MB inflated and 4096 entries per top-level file (nested archives
-//   included), 3 levels of nesting, entries whose compressed data overlap (the
-//   zip-bomb pattern), and a directory whose entry count, size or position
-//   disagrees with its end record, or that leaves bytes outside every entry
-//   (an entry no directory record lists), or data after the end record. The
-//   archive comment is searched. Memory is bounded per file because inflation
-//   stops at the limit. An archive that cannot be read is reported.
+//   line or several, or with whitespace Word does not show between them) is
+//   found. Paragraph, heading, cell, row, tab and break elements separate
+//   words. Both derived texts are built in one preallocated buffer no larger
+//   than the entry, so their memory is bounded by it. Each entry's name, its
+//   comment and extra field (which holds Unicode names), and its local
+//   header's name and extra field are searched, as is the archive comment.
+//   Small ZIP64 archives are read: data descriptors with 8-byte sizes (an
+//   entry whose local header has a ZIP64 extra field), and a ZIP64 end record
+//   and locator before the end record. Limits, each reported (fail closed) and
+//   never skipped: 16 MB inflated per entry, 64 MB inflated and 4096 entries
+//   per top-level file (nested archives included), 3 levels of nesting,
+//   entries whose compressed data overlap (the zip-bomb pattern), a directory
+//   whose entry count, size or position disagrees with its end record (or its
+//   ZIP64 end record), that leaves bytes outside every entry (an entry no
+//   directory record lists), or data after the end record, and ZIP64 sizes or
+//   offsets in the central directory (archives past 4 GB). Memory is bounded
+//   per file because inflation stops at the limit. An archive that cannot be
+//   read is reported.
 // - Anything else is read in full. A NUL byte anywhere is binary content: the
 //   file is reported (line 0) and its text is still searched with the NUL
 //   bytes removed (which also reads ASCII words in UTF-16 files).
@@ -90,6 +110,11 @@
 //   no extension (Dockerfile, LICENSE, dotfiles), is searched as text. A file
 //   of any other type is searched as text when it is valid UTF-8, and reported
 //   (and still searched) when it is not.
+// - Every text file and text archive entry that is not Office XML is also
+//   searched with character references decoded (&#97; &#x61; with any number
+//   of leading zeros, and the five named XML entities), because browsers (svg,
+//   html), JSX, Markdown and HTML built in code show them as the character.
+//   As in HTML, a numeric reference needs no ';' there (We&#97ther).
 // A NEW BINARY ASSET TYPE (.bmp, .flac, .mov, .pdf, .glb, .svgz, ...) fails the
 // gate as "binary content" until its extension and signature are added to the
 // media list below. That is intended: the check fails closed on content it
@@ -116,6 +141,14 @@
 // crafted file with millions of matching lines yields a short report. The CLI
 // prints at most 200 entries and the total count. Any finding fails the gate.
 //
+// TIME: the limits above bound memory per file, and the work per file is linear
+// in its size and in what its archives and image metadata inflate to, but no
+// budget covers the whole run, so time grows with the number of files: each
+// crafted 65 KB archive that inflates to 64 MB of hostile references costs
+// about 1.4 s. Such a file has to be made on purpose in a one-person repository,
+// and a whole-run time limit would also fail the gate on a large legitimate
+// tree, so none is set (Equoria-3vx0w.1 m8).
+//
 // Exit 0 clean, 1 on violations, 2 on an incomplete scan.
 
 import { spawnSync } from 'node:child_process';
@@ -123,7 +156,7 @@ import { isUtf8 } from 'node:buffer';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { inflateRawSync } from 'node:zlib';
+import { inflateRawSync, inflateSync } from 'node:zlib';
 import { walkFiles } from '../lib/doctrine-scan-patterns.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -583,13 +616,52 @@ function scanText(rel, source, findings) {
 // reported and the rest of it is never searched.
 class ArchiveLimitError extends Error {}
 
+// Bytes that may hold text in any encoding (zip extra fields, image metadata)
+// as searchable text: Latin-1, NUL bytes removed, so ASCII words written as
+// UTF-8, Latin-1 or UTF-16 all read as words.
+const binaryText = (bytes) => bytes.toString('latin1').replaceAll('\u0000', '');
+
+// Whether a zip extra field holds a ZIP64 record (header 0x0001). An entry
+// with one has a data descriptor with 8-byte sizes.
+function hasZip64Extra(extra) {
+  for (let p = 0; p + 4 <= extra.length; p += 4 + extra.readUInt16LE(p + 2)) {
+    if (extra.readUInt16LE(p) === 0x0001) return true;
+  }
+  return false;
+}
+
 // The end of an entry's stored data, with the data descriptor that follows it
-// when flag bit 3 is set (12 bytes, or 16 with its optional signature).
-function storedDataEnd(buffer, flags, dataEnd) {
+// when flag bit 3 is set: CRC and 4-byte sizes (12 bytes), or 8-byte sizes
+// when the local header carries a ZIP64 extra field (20 bytes), plus 4 for the
+// optional signature.
+function storedDataEnd(buffer, flags, dataEnd, zip64) {
   if (!(flags & 8)) return dataEnd;
-  return dataEnd + 4 <= buffer.length && buffer.readUInt32LE(dataEnd) === 0x08074b50
-    ? dataEnd + 16
-    : dataEnd + 12;
+  const signed = dataEnd + 4 <= buffer.length && buffer.readUInt32LE(dataEnd) === 0x08074b50;
+  return dataEnd + (signed ? 4 : 0) + (zip64 ? 20 : 12);
+}
+
+// The ZIP64 end record (version 1, 56 bytes) and its 20-byte locator, which sit
+// between the central directory and the end record. Returns the record's
+// offset and values, or null when there is no locator. A locator that points
+// elsewhere, or a record with extensible data, is an error.
+function readZip64End(buffer, end) {
+  if (end < 20 || buffer.readUInt32LE(end - 20) !== 0x07064b50) return null;
+  const at = Number(buffer.readBigUInt64LE(end - 12));
+  if (at + 56 > end - 20 || buffer.readUInt32LE(at) !== 0x06064b50) {
+    throw new Error('the zip64 locator does not point at a zip64 end record');
+  }
+  if (buffer.readBigUInt64LE(at + 4) !== 44n || at + 56 !== end - 20) {
+    throw new Error(
+      'the zip64 end record does not end at its locator (extensible data is not read)'
+    );
+  }
+  return {
+    at,
+    onDisk: Number(buffer.readBigUInt64LE(at + 24)),
+    count: Number(buffer.readBigUInt64LE(at + 32)),
+    size: Number(buffer.readBigUInt64LE(at + 40)),
+    start: Number(buffer.readBigUInt64LE(at + 48)),
+  };
 }
 
 // The entries of a zip container as metadata only (nothing is inflated here),
@@ -597,9 +669,12 @@ function storedDataEnd(buffer, flags, dataEnd) {
 // container is unreadable when entries' stored data ranges overlap (several
 // directory records sharing one compressed body, the zip-bomb pattern), when
 // the directory disagrees with the end record (entry count, size, or position
-// right before the end record), when data follows the end record, and when
-// bytes before the directory lie outside every listed entry (a local entry no
-// directory record lists, which would never be searched).
+// right before the end record or its ZIP64 end record), when a ZIP64 end
+// record disagrees with the end record, when data follows the end record, and
+// when bytes before the directory lie outside every listed entry (a local entry
+// no directory record lists, which would never be searched). Each entry keeps
+// the text of its headers: its name, its comment and extra field, and its
+// local header's name and extra field when they differ.
 function listZipEntries(buffer) {
   let end = -1;
   for (let i = buffer.length - 22; i >= Math.max(0, buffer.length - 65557); i--) {
@@ -609,18 +684,35 @@ function listZipEntries(buffer) {
     }
   }
   if (end < 0) throw new Error('no end-of-central-directory record');
-  const count = buffer.readUInt16LE(end + 10);
-  const directorySize = buffer.readUInt32LE(end + 12);
-  const directoryStart = buffer.readUInt32LE(end + 16);
-  if (count === 0xffff || directoryStart === 0xffffffff) {
-    throw new Error('zip64 archives are not read');
-  }
+  let count = buffer.readUInt16LE(end + 10);
+  let directorySize = buffer.readUInt32LE(end + 12);
+  let directoryStart = buffer.readUInt32LE(end + 16);
   if (buffer.readUInt16LE(end + 8) !== count) {
     throw new Error('entry counts in the end record differ');
   }
   const commentLength = buffer.readUInt16LE(end + 20);
   if (end + 22 + commentLength !== buffer.length) throw new Error('data after the end record');
-  if (directoryStart + directorySize !== end) {
+  let directoryEnd = end;
+  const zip64 = readZip64End(buffer, end);
+  if (zip64) {
+    // A field the end record saturates (0xFFFF, 0xFFFFFFFF) is read from the
+    // ZIP64 record; any other field must agree with it.
+    const agreed = (field, saturated, value) => {
+      if (field !== saturated && field !== value) {
+        throw new Error('the zip64 end record disagrees with the end record');
+      }
+      return value;
+    };
+    if (zip64.onDisk !== zip64.count)
+      throw new Error('entry counts in the zip64 end record differ');
+    count = agreed(count, 0xffff, zip64.count);
+    directorySize = agreed(directorySize, 0xffffffff, zip64.size);
+    directoryStart = agreed(directoryStart, 0xffffffff, zip64.start);
+    directoryEnd = zip64.at;
+  } else if (count === 0xffff || directorySize === 0xffffffff || directoryStart === 0xffffffff) {
+    throw new Error('the end record defers to a zip64 end record that is missing');
+  }
+  if (directoryStart + directorySize !== directoryEnd) {
     throw new Error('central directory does not end at the end record');
   }
   let at = directoryStart;
@@ -632,25 +724,43 @@ function listZipEntries(buffer) {
     const flags = buffer.readUInt16LE(at + 8);
     const method = buffer.readUInt16LE(at + 10);
     const size = buffer.readUInt32LE(at + 20);
-    const nameLength = buffer.readUInt16LE(at + 28);
+    const nameEnd = at + 46 + buffer.readUInt16LE(at + 28);
+    const extraEnd = nameEnd + buffer.readUInt16LE(at + 30);
+    const commentEnd = extraEnd + buffer.readUInt16LE(at + 32);
     const local = buffer.readUInt32LE(at + 42);
-    const name = buffer.toString('utf8', at + 46, at + 46 + nameLength);
-    at += 46 + nameLength + buffer.readUInt16LE(at + 30) + buffer.readUInt16LE(at + 32);
-    const entry = { name, method, error: null, body: null };
+    const name = buffer.toString('utf8', at + 46, nameEnd);
+    const extra = buffer.subarray(nameEnd, extraEnd);
+    at = commentEnd;
+    const header = {
+      comment: buffer.toString('utf8', extraEnd, commentEnd),
+      extra: binaryText(extra),
+      localName: null,
+      localExtra: null,
+    };
+    // A folder entry holds nothing; its headers are still searched.
+    const entry = { name, method, folder: name.endsWith('/'), header, error: null, body: null };
     try {
       if (flags & 1) throw new Error('encrypted');
+      if (size === 0xffffffff || local === 0xffffffff) {
+        throw new Error('zip64 sizes and offsets in the central directory are not read');
+      }
       if (buffer.readUInt32LE(local) !== 0x04034b50) throw new Error('corrupt local header');
-      const start = local + 30 + buffer.readUInt16LE(local + 26) + buffer.readUInt16LE(local + 28);
+      const localNameEnd = local + 30 + buffer.readUInt16LE(local + 26);
+      const start = localNameEnd + buffer.readUInt16LE(local + 28);
+      const localName = buffer.toString('utf8', local + 30, localNameEnd);
+      const localExtra = buffer.subarray(localNameEnd, start);
+      if (localName !== name) header.localName = localName;
+      if (!localExtra.equals(extra)) header.localExtra = binaryText(localExtra);
       entry.body = buffer.subarray(start, start + size);
       if (entry.body.length !== size) throw new Error('truncated');
-      ranges.push([local, storedDataEnd(buffer, flags, start + size)]);
+      ranges.push([local, storedDataEnd(buffer, flags, start + size, hasZip64Extra(localExtra))]);
     } catch (err) {
       entry.error = err.message;
       allRead = false;
     }
-    if (!name.endsWith('/')) entries.push(entry); // a folder entry holds nothing
+    entries.push(entry);
   }
-  if (at !== end) {
+  if (at !== directoryEnd) {
     throw new Error(
       `the end record lists ${count} entries but the central directory holds more or fewer`
     );
@@ -730,7 +840,7 @@ function scanArchive(rel, buffer, findings, depth, budget) {
     return false;
   }
   scanText(`${rel}!/(archive comment)`, comment, findings);
-  budget.entries += entries.length;
+  budget.entries += entries.filter((entry) => !entry.folder).length;
   if (budget.entries > maxArchiveEntries) {
     throw new ArchiveLimitError(
       `archive passes the ${maxArchiveEntries}-entry limit at ${rel}; its contents are never searched`
@@ -738,6 +848,19 @@ function scanArchive(rel, buffer, findings, depth, budget) {
   }
   for (const entry of entries) {
     const label = `${rel}!/${entry.name}`;
+    // A player who opens the archive sees its entry names; tools show the
+    // comments and the Unicode names kept in extra fields.
+    const { header } = entry;
+    scanText(`${label} (entry name)`, entry.name, findings);
+    scanText(`${label} (entry comment)`, header.comment, findings);
+    scanText(`${label} (extra field)`, header.extra, findings);
+    if (header.localName !== null) {
+      scanText(`${label} (local header name)`, header.localName, findings);
+    }
+    if (header.localExtra !== null) {
+      scanText(`${label} (local extra field)`, header.localExtra, findings);
+    }
+    if (entry.folder) continue;
     let data;
     try {
       if (entry.error) throw new Error(entry.error);
@@ -750,6 +873,179 @@ function scanArchive(rel, buffer, findings, depth, budget) {
     scanBuffer(label, entry.name, data, findings, depth + 1, budget);
   }
   return true;
+}
+
+// Text metadata in images. AI art tools write their prompts there (PNG text
+// chunks, EXIF, XMP), so it is searched; pixel data never is. Each format is
+// read in one forward pass over its chunks or segments, and a chunk that is
+// malformed or runs past the end of the file ends the pass. Compressed text is
+// inflated within the top-level file's archive limits (16 MB per chunk, 64 MB
+// per file, archive entries included), and at most maxMetadataInflations
+// compressed chunks are inflated per file; each limit is reported when hit.
+const maxMetadataInflations = 4096;
+const pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const isPng = (h) => startsWith(h, pngSignature);
+const isJpeg = (h) => startsWith(h, [0xff, 0xd8, 0xff]);
+const isWebp = (h) => startsWith(h, latin1('RIFF')) && startsWith(h, latin1('WEBP'), 8);
+const hasImageMetadata = (h) => isPng(h) || isJpeg(h) || isWebp(h);
+
+// The inflated bytes of one zlib-compressed metadata chunk, within the limits.
+function inflateMetadata(body, budget, label) {
+  budget.inflations++;
+  if (budget.inflations > maxMetadataInflations) {
+    throw new ArchiveLimitError(
+      `file has more than ${maxMetadataInflations} compressed image metadata chunks at ${label}; the rest is never searched`
+    );
+  }
+  const remaining = maxArchiveBytes - budget.bytes;
+  const limit = Math.min(maxEntryBytes, remaining);
+  const overFile = (cause) =>
+    new ArchiveLimitError(
+      `file passes the ${maxArchiveBytes / 1048576} MB inflated limit at ${label}; the rest is never searched`,
+      { cause }
+    );
+  if (limit <= 0) throw overFile();
+  let data;
+  try {
+    data = inflateSync(body, { maxOutputLength: limit });
+  } catch (err) {
+    if (err.code !== 'ERR_BUFFER_TOO_LARGE') throw err;
+    if (limit === remaining) throw overFile(err);
+    throw new Error(`it passes the ${maxEntryBytes / 1048576} MB inflated limit`, { cause: err });
+  }
+  budget.bytes += data.length;
+  return data;
+}
+
+// The compressed text of a zTXt chunk (keyword, NUL, method, text) or of a
+// compressed iTXt chunk (keyword, NUL, flag 1, method, language, NUL,
+// translated keyword, NUL, text), or null.
+function compressedPngText(type, data) {
+  const keywordEnd = data.indexOf(0);
+  if (keywordEnd < 0) return null;
+  if (type === 'zTXt') return data.subarray(keywordEnd + 2);
+  if (type !== 'iTXt' || data[keywordEnd + 1] !== 1) return null;
+  const languageEnd = data.indexOf(0, keywordEnd + 3);
+  const translatedEnd = languageEnd < 0 ? -1 : data.indexOf(0, languageEnd + 1);
+  return translatedEnd < 0 ? null : data.subarray(translatedEnd + 1);
+}
+
+// PNG: every ancillary chunk (a lowercase first letter: tEXt, zTXt, iTXt,
+// eXIf, private chunks such as a C2PA caBX) except APNG frame data (fdAT) is
+// searched, compressed text also inflated; the critical chunks (IHDR, PLTE,
+// IDAT) are not. The pass ends at IEND.
+function scanPngMetadata(rel, buffer, findings, budget) {
+  let p = pngSignature.length;
+  while (p + 12 <= buffer.length) {
+    const type = buffer.toString('latin1', p + 4, p + 8);
+    const end = p + 8 + buffer.readUInt32BE(p);
+    if (!/^[A-Za-z]{4}$/.test(type) || end + 4 > buffer.length || type === 'IEND') return;
+    if (type.charCodeAt(0) >= 97 && type !== 'fdAT') {
+      const label = `${rel}!/(PNG ${type} chunk)`;
+      const data = buffer.subarray(p + 8, end);
+      scanText(label, binaryText(data), findings);
+      const compressed = compressedPngText(type, data);
+      if (compressed) {
+        try {
+          const text = binaryText(inflateMetadata(compressed, budget, label));
+          scanText(`${rel}!/(PNG ${type} chunk, inflated)`, text, findings);
+        } catch (err) {
+          if (err instanceof ArchiveLimitError) throw err;
+          report(findings, label, `compressed image metadata could not be read (${err.message})`);
+        }
+      }
+    }
+    p = end + 4; // the CRC
+  }
+}
+
+// The next JPEG marker after entropy-coded data, where 0xFF is followed by a
+// stuffed 0x00, a restart marker or another 0xFF fill byte.
+function nextJpegMarker(buffer, from) {
+  let p = from;
+  for (;;) {
+    const at = buffer.indexOf(0xff, p);
+    if (at < 0 || at + 1 >= buffer.length) return buffer.length;
+    const next = buffer[at + 1];
+    if (next === 0 || (next >= 0xd0 && next <= 0xd7)) p = at + 2;
+    else if (next === 0xff) p = at + 1;
+    else return at;
+  }
+}
+
+// JPEG: the APPn segments (JFIF, EXIF, XMP, ICC, Photoshop IPTC, C2PA) and COM
+// segments, ahead of the scan or after it, are searched; the coding tables and
+// the entropy-coded scan data are not. The pass ends at EOI.
+function scanJpegMetadata(rel, buffer, findings) {
+  let p = 2;
+  while (p + 2 <= buffer.length) {
+    if (buffer[p] !== 0xff) return;
+    const marker = buffer[p + 1];
+    if (marker === 0xff) {
+      p++; // a fill byte
+      continue;
+    }
+    if (marker === 0xd9) return;
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) {
+      p += 2; // a marker without a segment
+      continue;
+    }
+    if (p + 4 > buffer.length) return;
+    const end = p + 2 + buffer.readUInt16BE(p + 2);
+    if (end < p + 4 || end > buffer.length) return;
+    const segment =
+      marker === 0xfe ? 'COM' : marker >= 0xe0 && marker <= 0xef ? `APP${marker - 0xe0}` : null;
+    if (segment) {
+      scanText(
+        `${rel}!/(JPEG ${segment} segment)`,
+        binaryText(buffer.subarray(p + 4, end)),
+        findings
+      );
+    }
+    p = marker === 0xda ? nextJpegMarker(buffer, end) : end;
+  }
+}
+
+// WebP: every chunk except the image data (VP8, VP8L, ALPH, ANMF frames) is
+// searched: EXIF, XMP, ICCP and unknown chunks.
+const webpImageChunks = new Set(['VP8 ', 'VP8L', 'ALPH', 'ANMF']);
+
+function scanWebpMetadata(rel, buffer, findings) {
+  let p = 12;
+  while (p + 8 <= buffer.length) {
+    const id = buffer.toString('latin1', p, p + 4);
+    const size = buffer.readUInt32LE(p + 4);
+    const end = p + 8 + size;
+    if (!/^[\x20-\x7e]{4}$/.test(id) || end > buffer.length) return;
+    if (!webpImageChunks.has(id)) {
+      scanText(
+        `${rel}!/(WebP ${id.trimEnd()} chunk)`,
+        binaryText(buffer.subarray(p + 8, end)),
+        findings
+      );
+    }
+    p = end + (size & 1); // chunks are padded to an even size
+  }
+}
+
+// Searches the text metadata of a PNG, JPEG or WebP image (by its signature,
+// whatever its name). `budget` is null for a top-level image.
+function scanImageMetadata(rel, buffer, findings, budget) {
+  const scan = (fileBudget) => {
+    if (isPng(buffer)) scanPngMetadata(rel, buffer, findings, fileBudget);
+    else if (isJpeg(buffer)) scanJpegMetadata(rel, buffer, findings);
+    else if (isWebp(buffer)) scanWebpMetadata(rel, buffer, findings);
+  };
+  if (budget) {
+    scan(budget);
+    return;
+  }
+  try {
+    scan({ bytes: 0, entries: 0, inflations: 0 });
+  } catch (err) {
+    if (!(err instanceof ArchiveLimitError)) throw err;
+    report(findings, rel, err.message);
+  }
 }
 
 // Builds a derived text in one preallocated UTF-16 buffer. Every derived text
@@ -767,9 +1063,10 @@ class TextWriter {
     this.units[this.length++] = code;
   }
 
-  // Copies source[from, to), optionally without line breaks and with XML
-  // references decoded.
-  copy(source, from, to, { decode = false, dropLineBreaks = false } = {}) {
+  // Copies source[from, to), optionally without line breaks and with
+  // character references decoded (`lenient`: HTML rules, where a numeric
+  // reference needs no ';').
+  copy(source, from, to, { decode = false, dropLineBreaks = false, lenient = false } = {}) {
     const units = this.units;
     let n = this.length;
     for (let i = from; i < to; i++) {
@@ -780,7 +1077,7 @@ class TextWriter {
       }
       if (dropLineBreaks && (c === 10 || c === 13)) continue;
       if (decode && c === 38) {
-        const after = parseXmlReference(source, i, to);
+        const after = parseXmlReference(source, i, to, lenient);
         if (after > 0) {
           const code = referenceCode;
           if (code > 0xffff) {
@@ -804,9 +1101,13 @@ class TextWriter {
 }
 
 // XML character references (&#97; &#x61;) and the five named entities. Parses
-// the reference starting at source[at] (an '&') within source[at, to), with at
-// most 6 hex or 7 decimal digits. Returns the index after its ';' and leaves
-// the code point in referenceCode, or returns -1 (the '&' stays as it is).
+// the reference starting at source[at] (an '&') within source[at, to): any
+// number of leading zeros (XML and HTML allow them), then at most 6 hex or 7
+// decimal digits. Returns the index after its ';' and leaves the code point in
+// referenceCode, or returns -1 (the '&' stays as it is). When `lenient`, a
+// numeric reference without its ';' is decoded too, as HTML does
+// (We&#97ther), and the index after its digits is returned. Each character is
+// read once, so the work is linear.
 let referenceCode = 0;
 
 // Whether source[p, to) starts with `name`, by char codes (no allocation).
@@ -856,38 +1157,49 @@ function digitValue(c, hex) {
   return -1;
 }
 
-function parseXmlReference(source, at, to) {
+function parseXmlReference(source, at, to, lenient = false) {
   let p = at + 1;
   if (source.charCodeAt(p) !== 35) return parseNamedEntity(source, p, to);
   p++;
   const hex = source.charCodeAt(p) === 120 || source.charCodeAt(p) === 88;
   if (hex) p++;
   const digitsStart = p;
+  while (p < to && source.charCodeAt(p) === 48) p++;
+  const significantStart = p;
   const maxDigits = hex ? 6 : 7;
   let code = 0;
-  while (p < to && p - digitsStart < maxDigits) {
+  while (p < to && p - significantStart < maxDigits) {
     const digit = digitValue(source.charCodeAt(p), hex);
     if (digit < 0) break;
     code = code * (hex ? 16 : 10) + digit;
     p++;
   }
-  if (p === digitsStart || p >= to || source.charCodeAt(p) !== 59 || code > 0x10ffff) return -1;
+  if (p === digitsStart || code > 0x10ffff) return -1;
   referenceCode = code;
-  return p + 1;
+  if (p < to && source.charCodeAt(p) === 59) return p + 1;
+  // Without its ';': HTML only, and only when no further digit follows.
+  if (!lenient || (p < to && digitValue(source.charCodeAt(p), hex) >= 0)) return -1;
+  return p;
 }
 
-function decodeXmlReferences(text) {
+function decodeXmlReferences(text, lenient = false) {
   if (!text.includes('&')) return text;
   const out = new TextWriter(text.length);
-  out.copy(text, 0, text.length, { decode: true });
+  out.copy(text, 0, text.length, { decode: true, lenient });
   return out.toString();
 }
 
 // Office XML as plain text: tags removed, character references decoded, CDATA
 // text kept, and the runs of a paragraph joined, so a word split across runs is
 // one word again. One pass, linear in the input (a '<' that never closes cannot
-// make it backtrack). A text gap that is only whitespace with a line break is
-// formatting between elements (pretty-printed XML) and is dropped; line breaks
+// make it backtrack). Whitespace is dropped where the reader never sees it, so
+// a word Word shows joined is never split: in Office Open XML (Word, Excel,
+// PowerPoint), text outside a text element is not content, and a text
+// element's leading and trailing whitespace is not shown unless it sets
+// xml:space="preserve", so every text gap is trimmed except right after an
+// opening tag that preserves it. In ODF and other XML, whitespace between
+// elements is real text (ODF shows it as a space), so only a gap that is
+// whitespace with a line break (pretty-printing) is dropped. Line breaks
 // inside text are removed. The end of a paragraph, heading, shared string,
 // row or cell, and a tab, break or space element, become a new line, so
 // separate blocks are never joined into a false word.
@@ -925,14 +1237,36 @@ function isFormattingGap(source, from, to) {
   return lineBreak;
 }
 
+const isXmlSpace = (c) => c === 32 || c === 9 || c === 10 || c === 13;
+const preserveSpaceRx = /\sxml:space\s*=\s*(["'])preserve\1/;
+
+// Office Open XML parts declare a schemas.openxmlformats.org namespace
+// (purl.oclc.org/ooxml in the strict form); Word reads nothing as
+// WordprocessingML without it.
+const isOfficeOpenXml = (source) =>
+  source.includes('schemas.openxmlformats.org') || source.includes('purl.oclc.org/ooxml');
+
 function officeXmlText(source) {
   const out = new TextWriter(source.length);
   const asText = { decode: true, dropLineBreaks: true };
+  const openXml = isOfficeOpenXml(source);
+  // Office Open XML: the last tag opened an element with xml:space="preserve".
+  let preserve = false;
   let at = 0;
   while (at < source.length) {
     const open = source.indexOf('<', at);
     const textEnd = open < 0 ? source.length : open;
-    if (!isFormattingGap(source, at, textEnd)) out.copy(source, at, textEnd, asText);
+    if (openXml) {
+      let from = at;
+      let to = textEnd;
+      if (!preserve) {
+        while (from < to && isXmlSpace(source.charCodeAt(from))) from++;
+        while (to > from && isXmlSpace(source.charCodeAt(to - 1))) to--;
+      }
+      out.copy(source, from, to, asText);
+    } else if (!isFormattingGap(source, at, textEnd)) {
+      out.copy(source, at, textEnd, asText);
+    }
     if (open < 0) break;
     if (source.startsWith('<![CDATA[', open)) {
       const cdataEnd = source.indexOf(']]>', open + 9);
@@ -959,6 +1293,8 @@ function officeXmlText(source) {
     if ((closing && blockEndTags.has(tagName)) || (empty && breakTags.has(tagName))) {
       out.unit(10);
     }
+    // A CDATA section leaves `preserve` as it was; every tag sets it.
+    preserve = openXml && !closing && !empty && preserveSpaceRx.test(source.slice(nameEnd, close));
     at = close + 1;
   }
   return out.toString();
@@ -969,7 +1305,10 @@ function officeXmlText(source) {
 // of the top-level file being searched.
 function scanBuffer(rel, name, buffer, findings, depth, budget = null) {
   const ext = extOf(name);
-  if (mediaExtensions.has(ext) && isMedia(buffer)) return false;
+  if (mediaExtensions.has(ext) && isMedia(buffer)) {
+    scanImageMetadata(rel, buffer, findings, budget);
+    return false;
+  }
   if (archiveExtensions.has(ext) && startsWith(buffer, latin1('PK'))) {
     if (depth >= maxArchiveDepth) {
       report(
@@ -981,7 +1320,7 @@ function scanBuffer(rel, name, buffer, findings, depth, budget = null) {
     }
     if (budget) return scanArchive(rel, buffer, findings, depth, budget);
     try {
-      return scanArchive(rel, buffer, findings, depth, { bytes: 0, entries: 0 });
+      return scanArchive(rel, buffer, findings, depth, { bytes: 0, entries: 0, inflations: 0 });
     } catch (err) {
       if (!(err instanceof ArchiveLimitError)) throw err;
       report(findings, rel, err.message);
@@ -1020,6 +1359,11 @@ function scanBuffer(rel, name, buffer, findings, depth, budget = null) {
     // while nothing was found, so one mention is reported once.
     if (findings.count === before) scanText(rel, decodeXmlReferences(source), findings);
     if (findings.count === before) scanText(rel, officeXmlText(source), findings);
+  } else if (findings.count === before && source.includes('&')) {
+    // Browsers (svg, html), JSX, Markdown and HTML built in code show a
+    // character reference as its character (We&#97;ther), and HTML needs no
+    // ';' after a numeric one, so every other text is also searched decoded.
+    scanText(rel, decodeXmlReferences(source, true), findings);
   }
   return true;
 }
@@ -1045,6 +1389,9 @@ function scanFile(file, rel) {
       const head = readHead(file, mediaHeadBytes + 1);
       const complete = head.length <= mediaHeadBytes;
       if (mediaVerdict(head.subarray(0, mediaHeadBytes), complete) === true) {
+        // Fonts, audio and video are never read past their head; an image is
+        // read whole for its text metadata.
+        if (hasImageMetadata(head)) scanImageMetadata(rel, fs.readFileSync(file), findings, null);
         return { text: false, findings };
       }
     }

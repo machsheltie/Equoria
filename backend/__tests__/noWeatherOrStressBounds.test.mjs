@@ -3,7 +3,9 @@
  * content (Equoria-3vx0w fix round 2): bounded memory and time for XML entity
  * decoding, a capped violation list and CLI report, zip directories that
  * disagree with their end record, media-named text, and Office XML joins
- * (CDATA, parts with any name, block and break elements). Split from
+ * (CDATA, parts with any name, block and break elements); and (Equoria-3vx0w.1)
+ * zero-padded references, whitespace between Office runs, and references in
+ * top-level files. Split from
  * noWeatherOrStressArchiveLimits.test.mjs to keep each file under the
  * test-size threshold.
  *
@@ -144,7 +146,9 @@ describe('check-no-weather-or-stress: bounded work and report size', () => {
     expect(run.status).toBe(0);
     expect(found(run.detail)).toEqual(['docs/features/after.docx!/word/document.xml:1']);
     expect(run.peakBytes).toBeLessThan(500 * megabyte);
-    expect(run.ms).toBeLessThan(6000);
+    // 15 s leaves room for a laptop loaded by another run (about 2.5 s here)
+    // and still fails the 36 s regression (Equoria-3vx0w.1 m7).
+    expect(run.ms).toBeLessThan(15000);
   });
 
   it('caps the violations per file: three 98 KB .docx files of 4 x 16 MB "stress" lines give a short report', () => {
@@ -174,7 +178,8 @@ describe('check-no-weather-or-stress: bounded work and report size', () => {
       });
     }
     expect(run.peakBytes).toBeLessThan(500 * megabyte);
-    expect(run.ms).toBeLessThan(6000);
+    // About 2.8 s here; the uncapped list ran out of heap (Equoria-3vx0w.1 m7).
+    expect(run.ms).toBeLessThan(15000);
   });
 
   it('prints at most 200 entries through the CLI, with the total count, and still exits 1', () => {
@@ -360,6 +365,100 @@ describe('check-no-weather-or-stress: media-named text and Office XML joins', ()
       'docs/features/cdata.docx!/word/document.xml:1',
       'docs/features/cdataGt.docx!/word/document.xml:1',
       'docs/features/part.docx!/word/document.dat:1',
+    ]);
+  });
+});
+
+describe('check-no-weather-or-stress: character references and run joins (Equoria-3vx0w.1)', () => {
+  it('decodes numeric references with any number of leading zeros', () => {
+    const root = makeTree({ 'backend/modules/x/ok.mjs': 'ok\n' });
+    const doc = (rel, xml) => writeBytes(root, rel, makeZip([{ name: 'word/document.xml', data: xml }]));
+    doc('docs/features/padHex.docx', '<w:p><w:r><w:t>We&#x0000061;ther</w:t></w:r></w:p>');
+    doc('docs/features/padDecimal.docx', '<w:p><w:r><w:t>S&#000000116;ress</w:t></w:r></w:p>');
+    doc('docs/features/padMany.docx', `<w:p><w:r><w:t>We&#x${'0'.repeat(40)}61;ther</w:t></w:r></w:p>`);
+    // Leading zeros never count as digits; past the largest code point the
+    // reference stays as written.
+    doc('docs/features/outOfRange.docx', '<w:p><w:r><w:t>We&#x0110061;ther</w:t></w:r></w:p>');
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(found(detail)).toEqual([
+      'docs/features/padDecimal.docx!/word/document.xml:1',
+      'docs/features/padHex.docx!/word/document.xml:1',
+      'docs/features/padMany.docx!/word/document.xml:1',
+    ]);
+  });
+
+  it('joins Office Open XML runs separated by whitespace that Word does not show, but not a space Word or an ODF file shows', () => {
+    const root = makeTree({ 'backend/modules/x/ok.mjs': 'ok\n' });
+    const wordDoc = body =>
+      `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`;
+    const doc = (rel, name, xml) => writeBytes(root, rel, makeZip([{ name, data: xml }]));
+    doc(
+      'docs/features/spaceGap.docx',
+      'word/document.xml',
+      wordDoc('<w:p><w:r><w:t>Wea</w:t></w:r> <w:r><w:t>ther</w:t></w:r></w:p>'),
+    );
+    doc(
+      'docs/features/tabGap.docx',
+      'word/document.xml',
+      wordDoc('<w:p><w:r><w:t>Str</w:t></w:r>\t<w:r><w:t>ess</w:t></w:r></w:p>'),
+    );
+    // Without xml:space="preserve", Word drops a w:t's leading and trailing whitespace.
+    doc(
+      'docs/features/trimmed.docx',
+      'word/document.xml',
+      wordDoc('<w:p><w:r><w:t>Wea </w:t></w:r><w:r><w:t> </w:t></w:r><w:r><w:t> ther</w:t></w:r></w:p>'),
+    );
+    doc(
+      'docs/features/shared.xlsx',
+      'xl/sharedStrings.xml',
+      '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><r><t>Wea</t></r> <r><t>ther</t></r></si></sst>',
+    );
+    // Shown with a space: preserved whitespace in Word, and a space between spans in ODF.
+    doc(
+      'docs/features/preserved.docx',
+      'word/document.xml',
+      wordDoc('<w:p><w:r><w:t xml:space="preserve">Wea </w:t></w:r><w:r><w:t>ther</w:t></w:r></w:p>'),
+    );
+    doc(
+      'docs/features/spans.odt',
+      'content.xml',
+      '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"><office:body><office:text><text:p><text:span>Wea</text:span> <text:span>ther</text:span></text:p></office:text></office:body></office:document-content>',
+    );
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(found(detail)).toEqual([
+      'docs/features/shared.xlsx!/xl/sharedStrings.xml:1',
+      'docs/features/spaceGap.docx!/word/document.xml:1',
+      'docs/features/tabGap.docx!/word/document.xml:1',
+      'docs/features/trimmed.docx!/word/document.xml:1',
+    ]);
+  });
+
+  it('decodes character references in top-level files, where browsers, JSX and Markdown render them', () => {
+    const root = makeTree({
+      'backend/modules/x/ok.mjs': 'ok\n',
+      'frontend/public/a.svg': '<svg>\n<text>We&#97;ther</text>\n</svg>\n',
+      'frontend/public/pad.svg': '<svg><text>We&#x00000061;ther</text></svg>\n',
+      'frontend/index.html': '<html>\n<title>S&#x74;ress</title>\n</html>\n',
+      // HTML decodes a numeric reference without its ';'.
+      'frontend/public/b.html': '<p>We&#97ther</p>\n',
+      'frontend/public/c.xml': '<a>S&#116;ress</a>\n',
+      'frontend/src/a.tsx': 'export const A = () => <p>We&#97;ther</p>;\n',
+      'frontend/src/b.jsx': 'export const B = () => <p title="S&#116;ress" />;\n',
+      'docs/features/a.md': 'Calm\n&#87;eather\n',
+      // HTML built in code (an email body).
+      'backend/modules/x/mail.mjs': "export const body = '<b>S&#x74;ress-free</b>';\n",
+    });
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(found(detail)).toEqual([
+      'backend/modules/x/mail.mjs:1',
+      'docs/features/a.md:2',
+      'frontend/index.html:2',
+      'frontend/public/a.svg:2',
+      'frontend/public/b.html:1',
+      'frontend/public/c.xml:1',
+      'frontend/public/pad.svg:1',
+      'frontend/src/a.tsx:1',
+      'frontend/src/b.jsx:1',
     ]);
   });
 });

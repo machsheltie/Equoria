@@ -2,7 +2,8 @@
  * Behaviour of scripts/doctrine-checks/check-no-weather-or-stress.mjs on hostile
  * or unusual content (Equoria-3vx0w fix round 1): zip-bomb and nesting limits,
  * linear tag stripping, media-named files that hold text, the secret env-file
- * names, and Office XML runs and character references. Split from
+ * names, and Office XML runs and character references; and (Equoria-3vx0w.1)
+ * small ZIP64 archives and the text in entry headers. Split from
  * noWeatherOrStressDoctrine.test.mjs to keep each file under the test-size
  * threshold. Plants files in temporary trees outside the repo, removed in
  * afterEach.
@@ -16,7 +17,7 @@ import {
   scanWeatherAndStress,
   scanWeatherAndStressDetailed,
 } from '../../scripts/doctrine-checks/check-no-weather-or-stress.mjs';
-import { makeZip } from './helpers/zipFixture.mjs';
+import { makeZip, makeZip64DescriptorZip, withZip64EndRecord } from './helpers/zipFixture.mjs';
 
 const tempRoots = [];
 
@@ -264,6 +265,73 @@ describe('check-no-weather-or-stress: hostile and unusual content', () => {
       'docs/features/hex.docx!/word/document.xml:1',
       'docs/features/lines.docx!/word/document.xml:1',
       'docs/features/named.docx!/word/document.xml:1',
+    ]);
+  });
+});
+
+describe('check-no-weather-or-stress: small ZIP64 archives and entry headers (Equoria-3vx0w.1)', () => {
+  const found = detail => detail.violations.map(v => `${v.file}:${v.line}`).sort();
+
+  it('reads small ZIP64 archives: streaming ZIP64 data descriptors, and a ZIP64 end record before the end record', () => {
+    const root = makeTree({ 'backend/modules/x/ok.mjs': 'ok\n' });
+    // 24-byte descriptors (signed) and 20-byte ones (unsigned) after each entry.
+    writeBytes(
+      root,
+      'frontend/public/stream64.zip',
+      makeZip64DescriptorZip([
+        { name: 'a.txt', data: 'ok\n' },
+        { name: 'b.txt', data: 'ok\nweather\n' },
+        { name: 'c.txt', data: 'ok\n', signed: false },
+        { name: 'd.txt', data: 'stress\n', signed: false },
+      ]),
+    );
+    const plain = makeZip([
+      { name: 'a.txt', data: 'ok\n' },
+      { name: 'w.txt', data: 'weather\n' },
+    ]);
+    writeBytes(root, 'frontend/public/end64.zip', withZip64EndRecord(plain));
+    writeBytes(root, 'frontend/public/saturated64.zip', withZip64EndRecord(plain, { saturate: true }));
+    // A ZIP64 end record that disagrees with the end record is still reported.
+    writeBytes(root, 'frontend/public/disagree64.zip', withZip64EndRecord(plain, { entriesDelta: 1 }));
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(found(detail)).toEqual([
+      'frontend/public/disagree64.zip:0',
+      'frontend/public/end64.zip!/w.txt:1',
+      'frontend/public/saturated64.zip!/w.txt:1',
+      'frontend/public/stream64.zip!/b.txt:2',
+      'frontend/public/stream64.zip!/d.txt:1',
+    ]);
+    expect(detail.violations.find(v => v.file === 'frontend/public/disagree64.zip').snippet).toContain(
+      'zip64 end record',
+    );
+  });
+
+  it('searches entry names, folder names, per-entry comments, extra fields and local-header names', () => {
+    const root = makeTree({ 'backend/modules/x/ok.mjs': 'ok\n' });
+    // Info-ZIP Unicode Path extra field (0x7075): version, name CRC, UTF-8 name.
+    const unicodePath = name => {
+      const text = Buffer.from(name);
+      const head = Buffer.alloc(9);
+      head.writeUInt16LE(0x7075, 0);
+      head.writeUInt16LE(5 + text.length, 2);
+      head[4] = 1;
+      return Buffer.concat([head, text]);
+    };
+    const zip = (rel, entry) => writeBytes(root, rel, makeZip([{ data: 'ok\n', ...entry }]));
+    zip('frontend/public/name.zip', { name: 'weather/readme.txt' });
+    zip('frontend/public/folder.zip', { name: 'stress/', data: '', stored: true });
+    zip('frontend/public/comment.zip', { name: 'a.txt', comment: 'packed for a stress test' });
+    zip('frontend/public/extra.zip', { name: 'a.txt', extra: unicodePath('weather.txt') });
+    zip('frontend/public/local.zip', { name: 'a.txt', localName: 'stress.txt' });
+    zip('docs/features/part.docx', { name: 'word/weather.xml', data: '<w:t>Show day</w:t>' });
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(found(detail)).toEqual([
+      'docs/features/part.docx!/word/weather.xml (entry name):1',
+      'frontend/public/comment.zip!/a.txt (entry comment):1',
+      'frontend/public/extra.zip!/a.txt (extra field):1',
+      'frontend/public/folder.zip!/stress/ (entry name):1',
+      'frontend/public/local.zip!/a.txt (local header name):1',
+      'frontend/public/name.zip!/weather/readme.txt (entry name):1',
     ]);
   });
 });
