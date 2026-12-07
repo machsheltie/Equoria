@@ -5,9 +5,10 @@
  *     health code never reads them: none of those files names a tendency
  *     module or tendency function (isSooty, isFlaxen and hasPangare stay
  *     exactly as they are).
- *   - Only the creation paths import the tendency modules, and only creation
- *     paths and the response guard name the column, so no age, date, season,
- *     care or other horse update can change a stored value.
+ *   - The exact import and column-reference allowlists include two dark Slice 7
+ *     helpers. appearancePhenotypeNamingNotLive.test.mjs bars production callers
+ *     outside Slice 7, including indirect access through the horses barrel.
+ *     The live persistence paths are limited to horse creation.
  * Static check of the real source tree; no database.
  */
 
@@ -72,18 +73,22 @@ describe('the hidden tendencies are never on a live colour or health path', () =
     expect(offenders).toEqual([]);
   });
 
-  it('only horse creation and the horses barrel import the tendency modules', () => {
+  it('restricts tendency module imports to creation, the barrel and the exact dark helpers', () => {
     expect(matching(tendencyImport)).toEqual([
       'modules/horses/index.mjs',
+      'modules/horses/services/appearanceBayShadeProfile.mjs',
+      'modules/horses/services/appearancePhenotypeNaming.mjs',
       'modules/horses/services/appearanceTendencyRecord.mjs',
       'modules/horses/services/horseCreation.mjs',
     ]);
   });
 
-  it('only the creation paths, the response guard and the tendency modules name the column', () => {
+  it('restricts column references to creation, the response guard and the exact dark helpers', () => {
     expect(matching(/appearanceTendencies/)).toEqual([
       'modules/auth/controllers/onboardingController.mjs',
       'modules/auth/services/onboardingService.mjs',
+      'modules/horses/services/appearanceBayShadeProfile.mjs',
+      'modules/horses/services/appearancePhenotypeNaming.mjs',
       'modules/horses/services/appearanceTendencyRecord.mjs',
       'modules/horses/services/horseCreation.mjs',
       'modules/horses/services/publicGenotypeView.mjs',
