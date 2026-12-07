@@ -1,0 +1,263 @@
+/**
+ * backfill-appearance-pigment.mjs
+ *
+ * Genetics Equoria-8xxnf.9: adds the quantitative pigment block to hidden
+ * appearance-tendency records written before it existed. Run it after
+ * backfill-appearance-tendencies.mjs (a horse needs a current tendency record
+ * first). Dark: nothing in the game reads the block before the cutover.
+ *
+ *   - A current record without a block is an existing horse: a starting horse
+ *     for the pigment model (no replay of past generations). Its block is
+ *     seeded from its own labels (backend/modules/horses/services/
+ *     appearancePigmentRecord.mjs, buildLegacySeedPigmentBlock): a shade name
+ *     bounds only the axis it states (`legacyInferred`); the phenotype shade
+ *     wins, the retired standalone shade column is read only when the
+ *     phenotype has none (Q-3C), and the phenotype is never rewritten.
+ *   - A foal whose block waits for its parents' blocks is finished once both
+ *     have current ones (buildLateInheritedPigmentBlock, relatedness from the
+ *     pedigree). A parent still without one leaves it waiting.
+ *   - The four slice 4 tendencies are copied exactly. Quarantined, missing
+ *     and unreadable records are left alone (unreadable ones are reported).
+ *
+ *   - Dry run by default; `--apply` writes.
+ *   - Deterministic: draws are seeded from the horse id, so the dry run and
+ *     the apply compute the same blocks.
+ *   - Each write is one id-scoped UPDATE guarded by the record, phenotype,
+ *     standalone shade, breed and breed rabicano prevalence it read, so a
+ *     horse changed since it was read is skipped.
+ *
+ * Usage (DATABASE_URL picks the database; without it, backend/.env):
+ *   node backend/scripts/backfill-appearance-pigment.mjs            # dry run
+ *   node backend/scripts/backfill-appearance-pigment.mjs --apply
+ *
+ * Prints counts and horse ids only: never a database address or a value.
+ */
+
+import { fileURLToPath } from 'node:url';
+import prisma from '../../packages/database/prismaClient.mjs';
+import { readAppearanceTendencyRecord } from '../modules/horses/index.mjs';
+import {
+  awaitsParentPigment,
+  buildLateInheritedPigmentBlock,
+  buildLegacySeedPigmentBlock,
+  legacyPigmentEvidence,
+} from '../modules/horses/services/appearancePigmentRecord.mjs';
+import { pedigreeInbreeding } from '../modules/horses/services/appearancePigmentModel.mjs';
+import { fetchPedigreeGraph } from '../modules/horses/services/pedigreeWalker.mjs';
+
+const listedIdLimit = 50;
+const pedigreeGenerations = 6;
+
+function emptySummary(apply) {
+  return {
+    mode: apply ? 'apply' : 'dryRun',
+    scanned: 0,
+    notCurrent: 0,
+    unreadableKept: 0,
+    alreadyHasPigment: 0,
+    seeded: 0,
+    quarantined: 0,
+    labelSources: { colorName: 0, phenotypeShade: 0, standaloneShade: 0, none: 0 },
+    awaitingParents: 0,
+    lateInherited: 0,
+    stillAwaitingParents: 0,
+    written: 0,
+    changedDuringRun: 0,
+    failed: 0,
+    quarantinedIds: [],
+    stillAwaitingParentIds: [],
+    unreadableIds: [],
+    failedIds: [],
+  };
+}
+
+function listId(list, id) {
+  if (list.length < listedIdLimit) {
+    list.push(id);
+  }
+}
+
+const parsed = text => (text === null || text === undefined ? null : JSON.parse(text));
+
+/** The parents' current pigment blocks (read now: a parent may have been written earlier in this run). */
+async function parentPigments(client, horse) {
+  const parentIds = [horse.sireId, horse.damId].filter(Number.isInteger);
+  const rows = parentIds.length
+    ? await client.$queryRaw`
+        SELECT id, "appearanceTendencies"::text AS "tendenciesText"
+        FROM horses WHERE id = ANY(${parentIds}::int[])
+      `
+    : [];
+  const pigmentOf = id => {
+    const row = rows.find(candidate => candidate.id === id);
+    const read = readAppearanceTendencyRecord(parsed(row?.tendenciesText));
+    return read.state === 'current' ? (read.record.pigment ?? null) : null;
+  };
+  return { sire: pigmentOf(horse.sireId), dam: pigmentOf(horse.damId) };
+}
+
+async function planWaitingFoal(client, horse, record, summary) {
+  summary.awaitingParents++;
+  const parents = await parentPigments(client, horse);
+  const graph = await fetchPedigreeGraph(
+    [horse.sireId, horse.damId].filter(Number.isInteger),
+    pedigreeGenerations,
+    {},
+    client,
+  );
+  const pigment = buildLateInheritedPigmentBlock({
+    horseId: horse.id,
+    sirePigment: parents.sire,
+    damPigment: parents.dam,
+    relatedness: {
+      sireInbreeding: pedigreeInbreeding(graph, horse.sireId),
+      damInbreeding: pedigreeInbreeding(graph, horse.damId),
+    },
+  });
+  if (pigment.status !== 'current') {
+    summary.stillAwaitingParents++;
+    listId(summary.stillAwaitingParentIds, horse.id);
+    return null;
+  }
+  summary.lateInherited++;
+  return { ...record, pigment };
+}
+
+/** Plan one horse: the record to write, or null. */
+async function planHorse(client, horse, summary) {
+  const read = readAppearanceTendencyRecord(parsed(horse.tendenciesText));
+  if (read.state === 'unreadable') {
+    summary.unreadableKept++;
+    listId(summary.unreadableIds, horse.id);
+    return null;
+  }
+  if (read.state !== 'current') {
+    summary.notCurrent++;
+    return null;
+  }
+  const { record } = read;
+  if (Object.hasOwn(record, 'pigment')) {
+    if (awaitsParentPigment(record.pigment)) {
+      return planWaitingFoal(client, horse, record, summary);
+    }
+    summary.alreadyHasPigment++;
+    return null;
+  }
+  const phenotype = parsed(horse.phenotypeText);
+  const pigment = buildLegacySeedPigmentBlock({
+    horseId: horse.id,
+    phenotype,
+    standaloneShade: horse.shade,
+    rabicanoPrevalence: parsed(horse.rabicanoText) ?? undefined,
+  });
+  if (pigment.status === 'current') {
+    summary.seeded++;
+    summary.labelSources[
+      legacyPigmentEvidence({ phenotype, standaloneShade: horse.shade }).labelSource
+    ]++;
+  } else {
+    summary.quarantined++;
+    listId(summary.quarantinedIds, horse.id);
+  }
+  return { ...record, pigment };
+}
+
+function writeRecord(client, horse, record) {
+  // jsonb is compared as its canonical text, so a record changed since the read never matches.
+  return client.$executeRaw`
+    UPDATE horses
+    SET "appearanceTendencies" = ${JSON.stringify(record)}::jsonb
+    WHERE id = ${horse.id}
+      AND "appearanceTendencies"::text = ${horse.tendenciesText}::text
+      AND phenotype::text IS NOT DISTINCT FROM ${horse.phenotypeText}::text
+      AND shade IS NOT DISTINCT FROM ${horse.shade}::text
+      AND "breedId" IS NOT DISTINCT FROM ${horse.breedId}::int
+      AND (SELECT (b."breedGeneticProfile" -> 'booleanModifiersPrevalence' -> 'rabicano')::text
+             FROM breeds b WHERE b.id = horses."breedId")
+          IS NOT DISTINCT FROM ${horse.rabicanoText}::text
+  `;
+}
+
+function readBatch(client, afterId, batchSize, horseIds) {
+  return Array.isArray(horseIds)
+    ? client.$queryRaw`
+        SELECT h.id, h."breedId", h."sireId", h."damId", h.shade,
+               h.phenotype::text AS "phenotypeText",
+               h."appearanceTendencies"::text AS "tendenciesText",
+               (b."breedGeneticProfile" -> 'booleanModifiersPrevalence' -> 'rabicano')::text AS "rabicanoText"
+        FROM horses h LEFT JOIN breeds b ON b.id = h."breedId"
+        WHERE h.id > ${afterId} AND h.id = ANY(${horseIds}::int[])
+        ORDER BY h.id LIMIT ${batchSize}
+      `
+    : client.$queryRaw`
+        SELECT h.id, h."breedId", h."sireId", h."damId", h.shade,
+               h.phenotype::text AS "phenotypeText",
+               h."appearanceTendencies"::text AS "tendenciesText",
+               (b."breedGeneticProfile" -> 'booleanModifiersPrevalence' -> 'rabicano')::text AS "rabicanoText"
+        FROM horses h LEFT JOIN breeds b ON b.id = h."breedId"
+        WHERE h.id > ${afterId}
+        ORDER BY h.id LIMIT ${batchSize}
+      `;
+}
+
+/**
+ * @param {{ client?: object, apply?: boolean, batchSize?: number, horseIds?: number[]|null, log?: (msg: string) => void }} [options]
+ * @returns {Promise<object>} the summary
+ */
+export async function backfillAppearancePigment({
+  client = prisma,
+  apply = false,
+  batchSize = 200,
+  horseIds = null,
+  log = console.log,
+} = {}) {
+  const summary = emptySummary(apply);
+  let afterId = 0;
+  for (;;) {
+    const horses = await readBatch(client, afterId, batchSize, horseIds);
+    if (horses.length === 0) {
+      break;
+    }
+    afterId = horses[horses.length - 1].id;
+    for (const horse of horses) {
+      summary.scanned++;
+      const record = await planHorse(client, horse, summary);
+      if (record === null || !apply) {
+        continue;
+      }
+      try {
+        const changed = await writeRecord(client, horse, record);
+        if (changed === 0) {
+          summary.changedDuringRun++;
+        } else {
+          summary.written++;
+        }
+      } catch (error) {
+        summary.failed++;
+        listId(summary.failedIds, horse.id);
+        log(`horse ${horse.id}: write failed (${error.code ?? error.name})`);
+      }
+    }
+  }
+  log(JSON.stringify(summary, null, 2));
+  return summary;
+}
+
+async function main() {
+  const apply = process.argv.includes('--apply');
+  try {
+    const summary = await backfillAppearancePigment({ apply });
+    if (summary.failed > 0) {
+      process.exitCode = 1;
+    }
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  main().catch(error => {
+    console.error(`backfill-appearance-pigment failed: ${error.code ?? error.name}`);
+    process.exit(1);
+  });
+}
