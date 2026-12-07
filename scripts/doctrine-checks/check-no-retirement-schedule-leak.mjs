@@ -84,6 +84,19 @@
 //      a colon separated from the identifier by a line break is invisible to
 //      this scan. Likewise a pattern-2 identifier whose call parenthesis or
 //      assignment sits on another line is classified by the line it appears on.
+//
+// PATTERN 4 — RIDERS (Equoria-mt4f9, owner ruling 2026-10-23, Equoria-or2ua).
+// A rider's retirement age is hidden and random, rolled at hire and never
+// exposed. It lives on the 1:1 `RiderRetirementSchedule` table, reached through
+// the `riderRetirementSchedule` relation, so the name is the single grep that
+// finds every read. Any mention of that name in non-test backend source outside
+// the three rider files in `riderOwnerFiles` is a violation: the relation as an
+// include/select/where key or a `prisma.riderRetirementSchedule` delegate call.
+// Matched as a whole identifier, case-sensitive: `riderRetirementScheduleService.mjs`
+// import paths do not match, and the capitalised model/table name
+// `RiderRetirementSchedule` (time-back classification strings, the backfill
+// script) is not the payload-reaching relation and is not scanned. Tests are not
+// scanned, the same as every other pattern here.
 // This is a cheap static tripwire, not a full data-flow guarantee.
 
 import fs from 'node:fs';
@@ -118,6 +131,16 @@ export const drawTriggerFiles = new Set([
   'backend/modules/grooms/controllers/groomRosterController.mjs',
   'backend/modules/grooms/controllers/groomMarketplaceController.mjs',
 ]);
+
+// Pattern 4's owners: the service that rolls and reads the schedule, the
+// weekly retirement pass, and the one-off backfill. Nothing else may name it.
+export const riderOwnerFiles = new Set([
+  'backend/modules/riders/services/riderRetirementScheduleService.mjs',
+  'backend/modules/riders/services/riderRetirementService.mjs',
+  'backend/modules/riders/services/riderRetirementBackfillService.mjs',
+]);
+
+export const riderScheduleRx = /(?<![A-Za-z0-9_$])riderRetirementSchedule(?![A-Za-z0-9_$])/;
 
 export const keyRx = /\b['"]?retirementSchedule['"]?\s*:/;
 
@@ -203,6 +226,7 @@ export function scanRetirementScheduleLeaks(repoRoot) {
     // apply to it, pattern 3 does.
     const checkReExport = rel !== scheduleModuleFile;
     if (isOwner && !checkReExport) continue;
+    const isRiderOwner = riderOwnerFiles.has(rel);
 
     const source = readScannedFileSyncTolerant(file, 'no-retirement-schedule-leak');
     if (source === null) continue; // vanished mid-scan (ENOENT) — skip, noticed
@@ -223,6 +247,14 @@ export function scanRetirementScheduleLeaks(repoRoot) {
         // Already reported as the more specific defect; do not also report the
         // same line as a bare identifier reference.
         continue;
+      }
+      if (!isRiderOwner && riderScheduleRx.test(code)) {
+        violations.push({
+          kind: 'rider-schedule',
+          file: rel,
+          line: i + 1,
+          snippet: lines[i].trim().slice(0, 120),
+        });
       }
       if (isOwner) continue; // patterns 1 and 2 do not apply inside an owner file
 
@@ -263,7 +295,7 @@ function main() {
 
   if (violations.length === 0) {
     process.stdout.write(
-      `[no-retirement-schedule-leak] OK — retirementSchedule and the schedule-module functions appear only where they are owned (Equoria-sg79g)\n`
+      `[no-retirement-schedule-leak] OK — retirementSchedule, riderRetirementSchedule and the schedule-module functions appear only where they are owned (Equoria-sg79g, Equoria-mt4f9)\n`
     );
     process.exit(0);
   }
@@ -271,6 +303,7 @@ function main() {
   const keyCount = violations.filter((v) => v.kind === 'include-key').length;
   const apiCount = violations.filter((v) => v.kind === 'schedule-api').length;
   const reExportCount = violations.filter((v) => v.kind === 're-export').length;
+  const riderCount = violations.filter((v) => v.kind === 'rider-schedule').length;
 
   process.stderr.write(
     `[no-retirement-schedule-leak] FAIL — ${keyCount} retirementSchedule include/select key(s), ` +

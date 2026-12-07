@@ -10,7 +10,7 @@
  * Real DB, real routes (supertest), scoped fail-loud fixtures. No mocks.
  */
 
-import { describe, it, expect, afterAll } from '@jest/globals';
+import { describe, it, expect, afterAll, jest } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
@@ -33,6 +33,7 @@ import {
 } from '../services/riderRetirementScheduleService.mjs';
 import { generateRiderMarketplace } from '../services/riderMarketplace.mjs';
 import { processRiderRetirement, backfillRiderRetirementSchedules } from '../index.mjs';
+import logger from '../../../utils/logger.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
 const PREFIX = 'TestFixture-or2ua';
@@ -278,6 +279,20 @@ describe('the weekly pass: one-week notice, then retirement (Equoria-or2ua)', ()
 
     const second = await processRiderRetirement();
     expect(second.retiredIds).toContain(rider.id);
+  }, 60000);
+
+  it('an unowned free-agent pool rider retiring is logged as info, never as an error (Equoria-mt4f9)', async () => {
+    const errorSpy = jest.spyOn(logger, 'error');
+    const infoSpy = jest.spyOn(logger, 'info');
+    // No hirer and no assignment: nobody to notify. Age 50 now, retires at 51.
+    const rider = await makeRider({ userId: null, startAge: 20, careerWeeks: 30, retirementAge: 51 });
+
+    const result = await processRiderRetirement();
+
+    expect(result.noticedIds).toContain(rider.id);
+    const mentions = spy => spy.mock.calls.filter(c => String(c[0]).includes(rider.id));
+    expect(mentions(errorSpy)).toHaveLength(0);
+    expect(mentions(infoSpy).length).toBeGreaterThan(0);
   }, 60000);
 
   it('leaves a younger rider, and a rider with no schedule yet, completely alone', async () => {

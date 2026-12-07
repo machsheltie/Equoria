@@ -152,8 +152,9 @@ export async function noticeRidersRetiringNextWeek() {
         }
       }
       if (recipients.size === 0) {
-        logger.error(
-          `[riderRetirementService] Rider ${rider.id} retires next week but no player could be notified.`,
+        // An unowned free-agent pool rider has no player to notify; not an error.
+        logger.info(
+          `[riderRetirementService] Rider ${rider.id} retires next week; no player to notify.`,
         );
       }
       const riderName = `${rider.firstName} ${rider.lastName}`.trim();
