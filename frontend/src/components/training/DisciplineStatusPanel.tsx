@@ -12,7 +12,7 @@ interface DisciplineStatusPanelProps {
 /**
  * A discipline's readiness line (Equoria-6m8zv): the cooldown while it runs,
  * otherwise the server's verdict. A horse the server refuses (too young,
- * retired, injured, no trainer) shows why, never "Ready to train".
+ * retired, Bad health, no trainer) shows why, never "Ready to train".
  */
 function readinessLabel(entry: DisciplineStatus): string {
   if (entry.nextEligibleDate) return `Cooldown until ${formatDateTime(entry.nextEligibleDate)}`;

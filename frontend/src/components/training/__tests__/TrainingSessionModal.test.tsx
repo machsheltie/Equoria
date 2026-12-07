@@ -264,7 +264,7 @@ describe("TrainingSessionModal — the server's verdict", () => {
           data: {
             discipline: params.discipline,
             eligible: false,
-            reason: 'Horse is injured and cannot train',
+            reason: 'A horse in Bad health cannot train - visit the Vet',
             score: 12,
             nextEligibleDate: null,
           },
@@ -275,7 +275,7 @@ describe("TrainingSessionModal — the server's verdict", () => {
     renderModal();
 
     expect(
-      await screen.findByText(/Score 12 - Horse is injured and cannot train/i)
+      await screen.findByText(/Score 12 - A horse in Bad health cannot train - visit the Vet/i)
     ).toBeInTheDocument();
     expect(screen.queryByText(/Score 12 - Ready/i)).not.toBeInTheDocument();
   });

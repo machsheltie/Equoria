@@ -24,7 +24,7 @@ Invoke this skill when:
 - **Global Cooldown:** 7-day cooldown per discipline
 - **Age Restrictions:** Horses must be 3+ years old
 - **Stat Progression:** Discipline-specific stat gains
-- **Health Checks:** Injured horses cannot train
+- **Health Checks:** A horse in Bad health cannot train (Fair or better required)
 - **Ownership Validation:** Only owners can train their horses
 
 ### Key Training Rules
@@ -32,7 +32,7 @@ Invoke this skill when:
 ```javascript
 // Training requirements
 - Horse must be 3+ years old
-- Horse cannot be injured
+- Horse must be in Fair health or better
 - 7-day cooldown per discipline (global across all horses)
 - Valid discipline required
 - Owner-only access

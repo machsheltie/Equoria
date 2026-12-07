@@ -15,7 +15,7 @@ const worldLocations: LocationCardProps[] = [
   {
     id: 'vet',
     name: 'Vet Clinic',
-    description: 'Schedule check-ups, treat injuries, and monitor the health of your horses.',
+    description: 'Schedule check-ups and keep your horses healthy.',
     icon: '🏥',
     href: '/vet',
     paintingGradient: 'var(--world-gradient-vet)',

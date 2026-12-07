@@ -24,7 +24,7 @@ Invoke this skill when:
 - **Genetic Inheritance:** Complex stat inheritance from sire and dam
 - **Breeding Cooldowns:** 30-day cooldown between breedings
 - **Age Requirements:** Minimum breeding age enforcement
-- **Health Checks:** Injured horses cannot breed
+- **Health Checks:** A horse in Bad health cannot breed (Fair or better required)
 - **Self-Breeding Prevention:** Horses cannot breed with themselves
 
 ### Key Validation Rules
@@ -34,7 +34,7 @@ Invoke this skill when:
 - Sire must be male
 - Dam must be female
 - Both must be 3+ years old
-- Neither can be injured
+- Both must be in Fair health or better
 - Both must be owned by user (or dam owned if using sire fee)
 - Must respect 30-day cooldown
 ```

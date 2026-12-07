@@ -79,7 +79,7 @@
   /* ── Semantic Status (game states) ─────────────────────────────────── */
   --status-success: #22c55e; /* training complete, healthy, eligible  */
   --status-warning: #f59e0b; /* cooldown active, needs attention      */
-  --status-danger: #f87171; /* injured, ineligible, error — 6.55:1 on --bg-night-sky (was #ef4444, 4.82:1; small text fell to 3.6:1 on panels, Equoria-oey96.78) */
+  --status-danger: #f87171; /* Bad health, ineligible, error — 6.55:1 on --bg-night-sky (was #ef4444, 4.82:1; small text fell to 3.6:1 on panels, Equoria-oey96.78) */
   --status-error: #f87171; /* alias for --status-danger             */
   --status-info: #3b82f6; /* informational, neutral actions        */
   --status-rare: #a78bfa; /* rare traits, special discoveries      */
