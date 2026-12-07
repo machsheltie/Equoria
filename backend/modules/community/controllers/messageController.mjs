@@ -10,6 +10,13 @@
  *   GET  /api/messages/:id           → single message (marks as read for recipient)
  *   POST /api/messages               → compose + send
  *   PATCH /api/messages/:id/read     → mark as read
+ *   POST /api/messages/:id/report    → report a received message (forumReportController)
+ *
+ * Equoria-10fyr (owner ruling BF-09B-10): a message sent while the recipient had
+ * blocked the sender is saved withheld. The sender sees it in their sent box as
+ * usual; the recipient never receives it (no inbox row, count, read or nudge), even
+ * after an unblock. The withheld mark never leaves the server, so nobody learns
+ * that they were blocked. A player cannot write to someone they blocked.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -26,8 +33,15 @@ import { publishUserEvent } from '../../../services/eventBus.mjs';
 import { runRetryableTransaction } from '../../../utils/retryableTransaction.mjs';
 import { isStaffRole } from '../../staff/index.mjs';
 import { sendHelpMessageTx } from '../services/helpGuardrails.mjs';
+import { blockKindBetween } from '../services/playerBlocks.mjs';
 
 const userSelect = { id: true, username: true };
+
+/** What a recipient can see: everything sent to them that a block did not withhold. */
+const deliveredTo = userId => ({ recipientId: userId, withheldFromRecipient: false });
+
+/** A message as a player sees it: the withheld mark stays on the server. */
+const shown = ({ withheldFromRecipient: _withheld, ...message }) => message;
 
 const pageSize = 50;
 
@@ -58,7 +72,10 @@ async function respondWithMessageBox(req, res, { where, counterpart, label }) {
       prisma.directMessage.count({ where }),
     ]);
     const page = Math.max(1, parseInt(req.query.page ?? '1', 10) || 1);
-    return res.json({ success: true, data: { messages: items, total, page, pageInfo } });
+    return res.json({
+      success: true,
+      data: { messages: items.map(shown), total, page, pageInfo },
+    });
   } catch (error) {
     if (error instanceof InvalidCursorError) {
       return res.status(400).json({ success: false, message: error.message });
@@ -74,7 +91,7 @@ async function respondWithMessageBox(req, res, { where, counterpart, label }) {
 /** GET /api/messages/inbox?page=1 (or ?cursor=...) */
 export function getInbox(req, res) {
   return respondWithMessageBox(req, res, {
-    where: { recipientId: req.user.id },
+    where: deliveredTo(req.user.id),
     counterpart: 'sender',
     label: 'getInbox',
   });
@@ -94,7 +111,7 @@ export async function getUnreadCount(req, res) {
   const userId = req.user.id;
   try {
     const count = await prisma.directMessage.count({
-      where: { recipientId: userId, isRead: false },
+      where: { ...deliveredTo(userId), isRead: false },
     });
     return res.json({ success: true, data: { count } });
   } catch (error) {
@@ -117,7 +134,7 @@ export async function getConversationsCount(req, res) {
   try {
     const [inboundSenders, outboundRecipients] = await Promise.all([
       prisma.directMessage.findMany({
-        where: { recipientId: userId },
+        where: deliveredTo(userId),
         distinct: ['senderId'],
         select: { senderId: true },
       }),
@@ -152,7 +169,7 @@ export async function getMessage(req, res) {
     const message = await prisma.directMessage.findFirst({
       where: {
         id,
-        OR: [{ senderId: userId }, { recipientId: userId }],
+        OR: [{ senderId: userId }, deliveredTo(userId)],
       },
       include: {
         sender: { select: userSelect },
@@ -170,7 +187,14 @@ export async function getMessage(req, res) {
       message.isRead = true;
     }
 
-    return res.json({ success: true, data: { message } });
+    // The recipient's own open report on it, so the message says it was reported.
+    const reportedByMe =
+      message.recipientId === userId &&
+      (await prisma.forumReport.count({
+        where: { messageId: id, reporterId: userId, status: 'open' },
+      })) > 0;
+
+    return res.json({ success: true, data: { message: { ...shown(message), reportedByMe } } });
   } catch (error) {
     logger.error(`[messageController.getMessage] ${error.message}`);
     return res.status(500).json({ success: false, message: 'Failed to fetch message' });
@@ -198,7 +222,10 @@ export async function sendMessage(req, res) {
       where: { id: senderId },
       select: { role: true },
     });
+    // Blocks are between players: a message to or from staff always goes through.
+    const betweenPlayers = !isStaffRole(recipientExists.role) && !isStaffRole(sender?.role);
     let message;
+    let withheld = false;
     if (isStaffRole(recipientExists.role) && !isStaffRole(sender?.role)) {
       const outcome = await runRetryableTransaction(prisma, tx =>
         sendHelpMessageTx(tx, {
@@ -218,15 +245,32 @@ export async function sendMessage(req, res) {
           ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
         });
       }
-      message = outcome.message;
+      message = shown(outcome.message);
     } else {
-      message = await prisma.directMessage.create({
-        data: { senderId, recipientId, subject, content, tag },
-        include: {
-          sender: { select: userSelect },
-          recipient: { select: userSelect },
-        },
+      const outcome = await prisma.$transaction(async tx => {
+        if (betweenPlayers && (await blockKindBetween(tx, senderId, recipientId)) === 'block') {
+          return { refused: true };
+        }
+        const withheldFromRecipient =
+          betweenPlayers && (await blockKindBetween(tx, recipientId, senderId)) === 'block';
+        const created = await tx.directMessage.create({
+          data: { senderId, recipientId, subject, content, tag, withheldFromRecipient },
+          include: {
+            sender: { select: userSelect },
+            recipient: { select: userSelect },
+          },
+        });
+        return { created };
       });
+      if (outcome.refused) {
+        return res.status(403).json({
+          success: false,
+          code: 'messageRecipientBlocked',
+          message: 'You have blocked this player. Unblock them to write to them.',
+        });
+      }
+      withheld = outcome.created.withheldFromRecipient;
+      message = shown(outcome.created);
     }
 
     logger.info(`[messageController.sendMessage] ${senderId} → ${recipientId}`);
@@ -237,14 +281,19 @@ export async function sendMessage(req, res) {
     // catch-all (useEventStream.ts), which invalidates the messages
     // unread-count query live. publishUserEvent never throws, but guard
     // anyway so a future change cannot couple the send to bus delivery.
-    try {
-      publishUserEvent(recipientId, 'message', {
-        messageId: message.id,
-        senderId,
-        subject: message.subject ?? null,
-      });
-    } catch (busError) {
-      logger.error(`[messageController.sendMessage] event bus publish failed: ${busError.message}`);
+    // A withheld message is never announced to its recipient (Equoria-10fyr).
+    if (!withheld) {
+      try {
+        publishUserEvent(recipientId, 'message', {
+          messageId: message.id,
+          senderId,
+          subject: message.subject ?? null,
+        });
+      } catch (busError) {
+        logger.error(
+          `[messageController.sendMessage] event bus publish failed: ${busError.message}`,
+        );
+      }
     }
 
     return res.status(201).json({ success: true, data: { message } });
@@ -269,7 +318,7 @@ export async function markRead(req, res) {
     // CWE-639 (Equoria-a3kp): scope by recipient so non-recipient is
     // indistinguishable from not-found.
     const message = await prisma.directMessage.findFirst({
-      where: { id, recipientId: userId },
+      where: { id, ...deliveredTo(userId) },
     });
     if (!message) {
       return res.status(404).json({ success: false, message: 'Message not found' });

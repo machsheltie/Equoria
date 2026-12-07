@@ -13,6 +13,12 @@
  * or admin never decides one about another steward's post (only the owner can).
  * Then the report row is locked, so two stewards deciding one report serialise and
  * the second is refused. Every decision and its staff log entry commit together.
+ *
+ * Equoria-10fyr (BF-09B-10): the same queue holds reports of direct messages. Such a
+ * report carries `message` (the one reported message and its sender) and `post: null`;
+ * a post report carries `post` and `message: null`. The message's sender is judged
+ * exactly as a post's author is. Only the reported message is shown, never the rest
+ * of the conversation.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -54,6 +60,15 @@ export async function listForumReports(req, res, next) {
             thread: { select: { id: true, title: true } },
           },
         },
+        message: {
+          select: {
+            id: true,
+            subject: true,
+            content: true,
+            createdAt: true,
+            sender: { select: { id: true, username: true } },
+          },
+        },
       },
     });
     const reports = rows.slice(0, reportPage);
@@ -78,15 +93,18 @@ const decideReport = status => (req, res, next) =>
       const seen = id
         ? await tx.forumReport.findUnique({
             where: { id },
-            select: { post: { select: { authorId: true } } },
+            select: {
+              post: { select: { authorId: true } },
+              message: { select: { senderId: true } },
+            },
           })
         : null;
       if (!seen) {
         throw noSuchReport();
       }
-      await lockAndJudgeOwner(tx, actor, seen.post.authorId);
+      await lockAndJudgeOwner(tx, actor, seen.post?.authorId ?? seen.message?.senderId);
       const rows = await tx.$queryRaw`
-        SELECT id, "postId", status FROM "forum_reports" WHERE id = ${id} FOR UPDATE`;
+        SELECT id, "postId", "messageId", status FROM "forum_reports" WHERE id = ${id} FOR UPDATE`;
       const report = rows[0];
       if (!report) {
         throw noSuchReport();
@@ -100,7 +118,10 @@ const decideReport = status => (req, res, next) =>
       });
       return {
         targetId: String(id),
-        before: { status: 'open', postId: report.postId },
+        before:
+          report.messageId === null
+            ? { status: 'open', postId: report.postId }
+            : { status: 'open', messageId: report.messageId },
         after: { status },
         body: { id, status },
       };

@@ -34,6 +34,9 @@ import {
   postingCooldownUntil,
   recordStaffActionTx,
 } from '../../staff/index.mjs';
+// Equoria-10fyr (owner ruling BF-09B-10): a player's blocks and mutes hide those
+// authors' threads and posts from that player only.
+import { blockKindBetween, hiddenAuthorIdsFor } from '../services/playerBlocks.mjs';
 
 /** In-memory dedup map: key = `${userId}:${threadId}`, value = timestamp of last view increment */
 const _viewLog = new Map();
@@ -52,6 +55,9 @@ const visibleTo = viewerId =>
   typeof viewerId === 'string' && viewerId !== ''
     ? { OR: [{ status: 'published' }, { authorId: viewerId }] }
     : { status: 'published' };
+
+/** Leave out the authors this viewer blocked or muted (none: no filter at all). */
+const notBy = hiddenIds => (hiddenIds.length > 0 ? { authorId: { notIn: hiddenIds } } : {});
 
 /** A refusal decided inside a posting transaction: nothing is written, the body is sent. */
 class PostingRefusal extends Error {
@@ -138,9 +144,14 @@ export async function getThreads(req, res) {
       message: `Invalid section. Valid sections: ${validSections.join(', ')}`,
     });
   }
-  const where = { ...(section ? { section } : {}), ...visibleTo(req.user?.id) };
 
   try {
+    const hiddenIds = await hiddenAuthorIdsFor(prisma, req.user);
+    const where = {
+      ...(section ? { section } : {}),
+      ...visibleTo(req.user?.id),
+      ...notBy(hiddenIds),
+    };
     const [{ items: threads, pageInfo }, total] = await Promise.all([
       findKeysetPage(args => prisma.forumThread.findMany(args), {
         where,
@@ -197,12 +208,13 @@ export async function getThread(req, res) {
 
   try {
     const viewerId = req.user?.id;
+    const hiddenIds = await hiddenAuthorIdsFor(prisma, req.user);
     const thread = await prisma.forumThread.findUnique({
       where: { id },
       include: {
         author: { select: { id: true, username: true } },
         posts: {
-          where: visibleTo(viewerId),
+          where: { ...visibleTo(viewerId), ...notBy(hiddenIds) },
           orderBy: { createdAt: 'asc' },
           include: { author: { select: { id: true, username: true } } },
         },
@@ -225,7 +237,18 @@ export async function getThread(req, res) {
         : [];
     const reportedIds = new Set(reported.map(r => r.postId));
     const shaped = posts.map(p => ({ ...p, reportedByMe: reportedIds.has(p.id) }));
-    return res.json({ success: true, data: { thread: threadData, posts: shaped } });
+    // Equoria-10fyr: how many published posts here are by players this viewer blocked
+    // or muted, so the page can say some are hidden (the viewer chose that).
+    const hiddenPostCount =
+      hiddenIds.length > 0
+        ? await prisma.forumPost.count({
+            where: { threadId: id, status: 'published', authorId: { in: hiddenIds } },
+          })
+        : 0;
+    return res.json({
+      success: true,
+      data: { thread: threadData, posts: shaped, hiddenPostCount },
+    });
   } catch (error) {
     logger.error(`[forumController.getThread] ${error.message}`);
     return res.status(500).json({ success: false, message: 'Failed to fetch thread' });
@@ -286,7 +309,7 @@ export async function createPost(req, res) {
   }
 
   try {
-    const { thread, post, status } = await withRetryableTxMapping(
+    const { thread, post, status, silenced } = await withRetryableTxMapping(
       prisma.$transaction(async tx => {
         await lockAuthorOffCooldown(tx, authorId);
         // Read under the author's lock: a steward deciding this author's held opening
@@ -311,7 +334,12 @@ export async function createPost(req, res) {
             data: { lastActivityAt: new Date() },
           });
         }
-        return { thread: found, post: created, status: saved };
+        // Equoria-10fyr: the thread's author hears nothing of a reply by a player they
+        // blocked or muted.
+        const silenced =
+          found.authorId !== authorId &&
+          (await blockKindBetween(tx, found.authorId, authorId)) !== null;
+        return { thread: found, post: created, status: saved, silenced };
       }),
       busyMessage,
     );
@@ -322,7 +350,8 @@ export async function createPost(req, res) {
     // publishUserEvent never throws, but guard anyway so a future change cannot
     // couple the reply write to bus delivery.
     // Nobody else hears of a held reply until a moderator accepts it.
-    if (status === 'published' && thread.authorId && thread.authorId !== authorId) {
+    // Equoria-10fyr: nor of a reply by someone the thread's author blocked or muted.
+    if (status === 'published' && !silenced && thread.authorId && thread.authorId !== authorId) {
       try {
         publishUserEvent(thread.authorId, 'forumReply', {
           threadId,

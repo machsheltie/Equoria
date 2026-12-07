@@ -92,7 +92,13 @@ export async function getWhileYouWereGone(req, res) {
     // 2. Unread messages
     try {
       const messages = await prisma.directMessage.findMany({
-        where: { recipientId: userId, isRead: false, createdAt: { gte: since } },
+        // Equoria-10fyr: a message a block withheld never reaches its recipient.
+        where: {
+          recipientId: userId,
+          withheldFromRecipient: false,
+          isRead: false,
+          createdAt: { gte: since },
+        },
         include: { sender: { select: { username: true } } },
         orderBy: { createdAt: 'desc' },
         take: 2,

@@ -78,6 +78,8 @@ import inventoryRoutes from '../modules/economy/inventory/routes/inventoryRoutes
 import forumRoutes from '../modules/community/routes/forumRoutes.mjs';
 import messageRoutes from '../modules/community/routes/messageRoutes.mjs';
 import helpRoutes from '../modules/community/routes/helpRoutes.mjs';
+// Equoria-10fyr (BF-09B-10): a player's own blocks and mutes.
+import playerBlockRoutes from '../modules/community/routes/playerBlockRoutes.mjs';
 import clubRoutes from '../modules/community/routes/clubRoutes.mjs';
 import hallOfFameRoutes from '../modules/community/routes/hallOfFameRoutes.mjs';
 import marketplaceRoutes from '../modules/marketplace/routes/marketplaceRoutes.mjs';
@@ -240,6 +242,7 @@ export function buildRouters() {
   authRouter.use('/forum', forumRoutes);
   authRouter.use('/messages', messageRoutes);
   authRouter.use('/help', helpRoutes);
+  authRouter.use('/player-blocks', playerBlockRoutes);
   authRouter.use('/clubs', clubRoutes);
   authRouter.use('/hall-of-fame', hallOfFameRoutes);
   authRouter.use('/marketplace', marketplaceRoutes);

@@ -9,6 +9,7 @@
  *   GET   /:id                  → single message detail (auto-marks as read)
  *   POST  /               → compose + send a message
  *   PATCH /:id/read       → explicitly mark message as read
+ *   POST  /:id/report     → report a received message to the moderators (Equoria-10fyr)
  */
 
 import express from 'express';
@@ -23,6 +24,7 @@ import {
   sendMessage,
   markRead,
 } from '../controllers/messageController.mjs';
+import { reportMessage } from '../controllers/forumReportController.mjs';
 // Equoria-jk9oj.2: declare auth at the router that OWNS these mutations rather
 // than inferring it from the authRouter mount comment. Idempotent with the
 // mount-level authenticateToken; the guard travels with the file if re-mounted.
@@ -67,5 +69,10 @@ router.post(
 );
 
 router.patch('/:id/read', markRead);
+
+// Equoria-10fyr (owner ruling BF-09B-10): the q382 report reasons and steward queue,
+// for a message the player received. The controller checks the reason, the note and
+// the message itself.
+router.post('/:id/report', reportMessage);
 
 export default router;

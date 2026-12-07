@@ -73,7 +73,11 @@ model User {
   forumReports            ForumReport[]            @relation("ForumReportsFiled")
   sentMessages            DirectMessage[]          @relation("SentMessages")
   receivedMessages        DirectMessage[]          @relation("ReceivedMessages")
-  clubsLed                Club[]                   @relation("ClubsLed")
+  /// Equoria-10fyr (BF-09B-10): players this player has blocked or muted, and who
+  /// has blocked or muted this player (never shown to them).
+  playerBlocksMade        PlayerBlock[]            @relation("PlayerBlocksMade")
+  playerBlocksReceived    PlayerBlock[]            @relation("PlayerBlocksReceived")
+  clubsLed              Club[]                   @relation("ClubsLed")
   clubMemberships         ClubMembership[]         @relation("ClubMemberships")
   candidacies             ClubCandidate[]          @relation("ElectionCandidacies")
   ballots                 ClubBallot[]             @relation("CastBallots")
@@ -1780,24 +1784,54 @@ model ForumWord {
 /// (Prisma cannot express a partial index; see the kccmt note on Horse). Who decided
 /// a report, and why, is in the staff log; decidedById has no foreign key so the
 /// row outlives a steward's account, as the log does.
+///
+/// Equoria-10fyr (BF-09B-10): the same queue takes reports of direct messages. A
+/// report names exactly one of postId or messageId (a check constraint, and a
+/// second partial unique index for one OPEN report per player per message, in
+/// migration 20261207170000_player_blocks_and_message_reports).
 model ForumReport {
-  id          Int       @id @default(autoincrement())
-  postId      Int
-  post        ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  id          Int            @id @default(autoincrement())
+  postId      Int?
+  post        ForumPost?     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  messageId   Int?
+  message     DirectMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
   reporterId  String
-  reporter    User      @relation("ForumReportsFiled", fields: [reporterId], references: [id], onDelete: Cascade)
+  reporter    User           @relation("ForumReportsFiled", fields: [reporterId], references: [id], onDelete: Cascade)
   reason      String
   note        String?
-  status      String    @default("open")
-  createdAt   DateTime  @default(now())
+  status      String         @default("open")
+  createdAt   DateTime       @default(now())
   decidedAt   DateTime?
   decidedById String?
 
   /// The moderators' list of open reports, oldest first.
   @@index([status, createdAt])
   @@index([postId])
+  @@index([messageId])
   @@index([reporterId])
   @@map("forum_reports")
+}
+
+/// Equoria-10fyr (BF-09B-10): one player's block or mute of another.
+/// kind: block | mute. Mute hides the other player's forum threads and posts from
+/// this player only. Block does that too, and the other player's new direct
+/// messages to this player are withheld (DirectMessage.withheldFromRecipient).
+/// The other player is never told. Staff accounts are never blocked or muted, and
+/// staff never block or mute (they see the forum as it is). One row per pair; the
+/// check constraints (kind, not oneself) are in the migration.
+model PlayerBlock {
+  id        Int      @id @default(autoincrement())
+  blockerId String
+  blocker   User     @relation("PlayerBlocksMade", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedId String
+  blocked   User     @relation("PlayerBlocksReceived", fields: [blockedId], references: [id], onDelete: Cascade)
+  kind      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([blockerId, blockedId], name: "blockerBlocked")
+  @@index([blockedId])
+  @@map("player_blocks")
 }
 
 model DirectMessage {
@@ -1811,6 +1845,12 @@ model DirectMessage {
   tag         String?
   isRead      Boolean  @default(false)
   createdAt   DateTime @default(now())
+  /// Equoria-10fyr: sent while the recipient had blocked the sender. The sender's
+  /// sent box shows it as usual; the recipient never receives it, even after an
+  /// unblock. Set once, at sending.
+  withheldFromRecipient Boolean @default(false)
+  /// Equoria-10fyr: players' reports of this message (the q382 queue).
+  reports     ForumReport[]
 
   /// Equoria-bvddn.23: FK indexes for sent-box and inbox lookups (the foreignKeyIndexes
   /// sentinel pins both as single-column btrees).
