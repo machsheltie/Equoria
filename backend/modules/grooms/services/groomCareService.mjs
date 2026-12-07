@@ -8,7 +8,7 @@
  *  - Bond starts at 0 and each groom adds +5, up to 100 (2026-10-26, q87).
  *  - A foal's groom does one activity a day, which the player picks from the
  *    activities its day band offers (2026-10-14, q67, q70).
- *  - There is no strain measure (owner ruling 2026-10-26). No receipts (2026-10-26): a groom answers
+ *  - No receipts (2026-10-26): a groom answers
  *    with the horse's care status, the same object the Care area always shows.
  *
  * This is the only way to groom a horse. The old door POST /grooms/interact is

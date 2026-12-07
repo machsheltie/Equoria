@@ -9,8 +9,8 @@
  * under the horse's name is gone, carries Color, Breed (provisional, q206),
  * Markings and Temperament directly below Gender — the same values the line
  * showed: color from the visible phenotype, never the hidden genotype. A ledger, not a wall of tiles
- * (PRODUCT.md structural anti-SaaS rules). Bond shows at every age; no
- * strain measure exists (owner ruling 2026-10-26). The age reads in days while a horse is under 3 (Equoria-q4uzh).
+ * (PRODUCT.md structural anti-SaaS rules). Bond shows at every age (owner ruling
+ * 2026-10-26). The age reads in days while a horse is under 3 (Equoria-q4uzh).
  *
  * Owner ruling 2026-10-28 (Equoria-67yn9, supersedes q217): Last Trained and
  * Last Groomed moved out of Horse Details onto the Care Team's trainer and

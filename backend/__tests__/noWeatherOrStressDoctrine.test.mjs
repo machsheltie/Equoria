@@ -3,9 +3,8 @@
  * (Equoria-po2ia): Equoria has no weather and no stress anywhere in the game.
  *
  * Plants mentions in a temporary tree (never in tracked source), proves the check
- * flags them in production paths, ignores test paths and the real words distress
- * and mistress, exits 1 through the real CLI when a mention is present, and passes
- * on the real repository tree. The temp tree is removed in afterEach.
+ * flags them in production paths, ignores test paths and the word seamstress, exits 1 through the real CLI when
+ * a mention is present, and passes on the real repository tree. The temp tree is removed in afterEach.
  */
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -80,11 +79,54 @@ describe('check-no-weather-or-stress', () => {
     expect(scanWeatherAndStress(root)).toEqual([]);
   });
 
-  it('does not flag real words that merely contain the letters', () => {
+  it('flags distress and mistress but allows seamstress', () => {
     const root = makeTree({
-      'backend/modules/x/a.mjs': '// in distress, the mistress and the seamstress arrive\n',
+      'backend/modules/x/a.mjs': 'const distressLevel = 3; // horse distress\n',
+      'backend/modules/x/b.mjs': '// the mistress of the stable\n',
+      'backend/modules/x/c.mjs': '// the seamstress sews rugs\n',
     });
-    expect(scanWeatherAndStress(root)).toEqual([]);
+    expect(
+      scanWeatherAndStress(root)
+        .map(v => v.file)
+        .sort(),
+    ).toEqual(['backend/modules/x/a.mjs', 'backend/modules/x/b.mjs']);
+  });
+
+  it('catches production files in folders named build, logs, tests, test, dist or coverage', () => {
+    const rels = [
+      'backend/modules/horses/tests/weatherHelper.mjs',
+      'backend/modules/horses/test/a.mjs',
+      'frontend/src/components/build/WeatherBadge.tsx',
+      'backend/modules/training/logs/stressLog.mjs',
+      'backend/modules/horses/dist/a.mjs',
+      'backend/modules/horses/coverage/a.mjs',
+      'frontend/src/tests/B.tsx',
+    ];
+    const root = makeTree(Object.fromEntries(rels.map(r => [r, '// weather\n'])));
+    expect(
+      scanWeatherAndStress(root)
+        .map(v => v.file)
+        .sort(),
+    ).toEqual([...rels].sort());
+  });
+
+  it('catches *.spec.* files, marker-named files, and the extra extensions', () => {
+    const rels = [
+      'backend/modules/horses/services/seasonalWeather.spec.mjs',
+      'backend/modules/horses/services/weatherPLANTED.mjs',
+      'backend/modules/horses/services/DO_NOT_COMMIT.mjs',
+      'backend/modules/horses/services/a.mts',
+      'frontend/src/styles/a.scss',
+      'frontend/public/a.htm',
+      'frontend/public/site.webmanifest',
+      'frontend/index.html',
+    ];
+    const root = makeTree(Object.fromEntries(rels.map(r => [r, 'stress\n'])));
+    expect(
+      scanWeatherAndStress(root)
+        .map(v => v.file)
+        .sort(),
+    ).toEqual([...rels].sort());
   });
 
   it('ignores out-of-scope history (migrations, archive, audits)', () => {
