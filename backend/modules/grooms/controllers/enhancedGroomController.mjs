@@ -221,7 +221,7 @@ async function getPairBond(groomId, horseId) {
     where: { groomIdHorseId: { groomId, horseId } },
     select: { synergyScore: true },
   });
-  return pair?.synergyScore ?? 0;
+  return Math.min(bondScoreMax, Math.max(0, pair?.synergyScore ?? 0));
 }
 
 function relationshipSummary(bondingPoints, relationshipLevel) {

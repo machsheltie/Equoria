@@ -195,6 +195,31 @@ describe('groom horse: a grown horse', () => {
     expect(synergy.sessionsTogether).toBe(1);
   }, 60000);
 
+  it('caps legacy pair bond in both enhanced endpoints before grooming', async () => {
+    const horse = await makeHorse(alice, 'legacy-pair', { bondScore: 40 });
+    const groom = await makeGroom(alice, 'legacy-pair-groom');
+    await assign(alice, horse, groom);
+    const pair = await prisma.groomHorseSynergy.create({
+      data: { horseId: horse.id, groomId: groom.id, synergyScore: 205 },
+    });
+
+    const [details, interactions] = await Promise.all([
+      get(alice, `/api/v1/grooms/enhanced/relationship/${groom.id}/${horse.id}`),
+      get(alice, `/api/v1/grooms/enhanced/interactions/${groom.id}/${horse.id}`),
+    ]);
+    expect([details.status, interactions.status]).toEqual([200, 200]);
+    const trusted = { level: 'Trusted', levelNumber: 3, bondingPoints: 100, nextThreshold: null, multiplier: 1.2 };
+    expect([
+      details.body.data.relationship,
+      interactions.body.data.relationship,
+      details.body.data.statistics.totalBonding,
+    ]).toEqual([trusted, trusted, 100]);
+    expect(interactions.body.data.horse.bondScore).toBe(40);
+    expect(await prisma.groomHorseSynergy.findUnique({ where: { id: pair.id } })).toMatchObject({
+      synergyScore: 205,
+    });
+  }, 60000);
+
   it('reads durable groom bond across reassignment in both enhanced endpoints', async () => {
     const horse = await makeHorse(alice, 'pair-read', { ageDays: 35, bondScore: 40 });
     const firstGroom = await makeGroom(alice, 'pair-read-first');
