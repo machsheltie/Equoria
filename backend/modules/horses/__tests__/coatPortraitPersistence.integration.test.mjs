@@ -142,7 +142,7 @@ describe('coat portrait persistence (Equoria-de7ts)', () => {
     const user = await fixtureUser('fallback');
     const noPortrait = await horseFor(user, saddlebred, {
       colorGenotype: bayDunGenotype,
-      phenotype: { colorName: 'Seal Buckskin', shade: 'standard' },
+      phenotype: { colorName: 'Bay Dun', shade: 'standard' },
     });
     expect(noPortrait.imageUrl).toBe(defaultHorseImageUrl);
 
@@ -158,6 +158,26 @@ describe('coat portrait persistence (Equoria-de7ts)', () => {
       imageUrl: '/images/breeds/american_saddlebred.png',
     });
     expect(chosen.imageUrl).toBe('/images/breeds/american_saddlebred.png');
+  }, 60000);
+
+  it('persists portraits for Seal Buckskin, Sable Cream Champagne, and Compound Dominant White', async () => {
+    const user = await fixtureUser('new-saddlebred');
+    for (const [colorName, expectedUrl] of [
+      ['Seal Buckskin', '/images/breeds/american_saddlebred/sealbuckskin1.webp'],
+      ['Sable Cream Champagne', '/images/breeds/american_saddlebred/sablecreamchampagne1.webp'],
+      ['Compound Dominant White', '/images/breeds/american_saddlebred/compounddominantwhite1.webp'],
+    ]) {
+      const horse = await horseFor(user, saddlebred, {
+        colorGenotype: bayDunGenotype,
+        phenotype: { colorName, shade: 'standard' },
+      });
+      expect(horse.imageUrl).toBe(expectedUrl);
+      const reread = await prisma.horse.findUnique({
+        where: { id: horse.id },
+        select: { imageUrl: true },
+      });
+      expect(reread.imageUrl).toBe(expectedUrl);
+    }
   }, 60000);
 
   it('the onboarding breed step gives the starter the chosen breed coat and its portrait', async () => {
