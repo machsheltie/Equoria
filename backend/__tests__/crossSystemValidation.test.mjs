@@ -74,10 +74,8 @@ describe('Cross-System Boundary Validation', () => {
       data: {
         name: 'CSB Test Groom',
         userId: testUser.id,
-        skillLevel: 'novice',
         experience: 0,
         personality: 'gentle',
-        speciality: 'foalCare',
         careerWeeks: 0,
         retired: false,
       },
@@ -125,7 +123,8 @@ describe('Cross-System Boundary Validation', () => {
     const groom = res.body.grooms.find(g => g.id === testGroom.id);
     expect(groom).toBeDefined();
     // Boundary: groom UI + interaction system require these fields
-    expect(groom).toHaveProperty('skillLevel');
+    expect(groom).not.toHaveProperty('skillLevel');
+    expect(groom).not.toHaveProperty('speciality');
     expect(groom).toHaveProperty('personality');
     expect(groom).toHaveProperty('experience');
     // Owner ruling 2026-10-28 (q229): the groom carries a star level, not the old 1-10

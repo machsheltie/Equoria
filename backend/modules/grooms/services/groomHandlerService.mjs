@@ -39,8 +39,7 @@ export async function getAssignedHandler(horseId, userId) {
           select: {
             id: true,
             name: true,
-            skillLevel: true,
-            speciality: true,
+            starLevel: true,
             personality: true,
             experience: true,
           },

@@ -24,9 +24,7 @@ const userId = 1;
 const groom = {
   id: 10,
   name: 'Alice Thornton',
-  skillLevel: 'novice',
   starLevel: 'novice',
-  specialty: 'general',
   personality: 'gentle',
   experience: 3,
   sessionRate: 15,

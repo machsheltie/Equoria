@@ -105,9 +105,7 @@ describe('calculateUserSalaryCost — DB fixture (Equoria-jkht)', () => {
     gssGroom = await prisma.groom.create({
       data: {
         name: `TestFixture-GSS-Groom-${ts}`,
-        speciality: 'showHandling',
         personality: 'gentle',
-        skillLevel: 'expert',
         starLevel: 'advanced',
         userId: gssUser.id,
       },
@@ -145,8 +143,8 @@ describe('calculateUserSalaryCost — DB fixture (Equoria-jkht)', () => {
     expect(result.breakdown).toHaveLength(1);
     expect(result.breakdown[0].groomId).toBe(gssGroom.id);
     expect(result.breakdown[0].groomName).toBe(gssGroom.name);
-    expect(result.breakdown[0].skillLevel).toBe('expert');
-    expect(result.breakdown[0].speciality).toBe('showHandling');
+    expect(result.breakdown[0].starLevel).toBe('advanced');
+    expect(result.breakdown[0]).not.toHaveProperty('speciality');
     expect(result.breakdown[0].assignedHorses).toBe(1);
     expect(result.breakdown[0].weeklyFee).toBe(400);
   });

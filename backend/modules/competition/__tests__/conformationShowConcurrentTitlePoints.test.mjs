@@ -112,7 +112,6 @@ describe('executeConformationShow — concurrent results for the same horse (Equ
     tpGroom = await prisma.groom.create({
       data: {
         name: `TestFixture-CFTP-Groom-${ts}`,
-        speciality: 'general',
         personality: 'gentle',
         userId: tpUser.id,
       },

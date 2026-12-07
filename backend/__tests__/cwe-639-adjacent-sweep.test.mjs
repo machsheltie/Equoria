@@ -153,7 +153,6 @@ describe('CWE-639 adjacent-locations sweep (Equoria-4o39)', () => {
       data: {
         name: `CweGroomA-${randomBytes(8).toString('hex')}`,
         userId: userA.id,
-        speciality: 'TRAINING',
         personality: 'patient',
       },
     });
@@ -161,7 +160,6 @@ describe('CWE-639 adjacent-locations sweep (Equoria-4o39)', () => {
       data: {
         name: `CweGroomB-${randomBytes(8).toString('hex')}`,
         userId: userB.id,
-        speciality: 'CARE',
         personality: 'gentle',
       },
     });

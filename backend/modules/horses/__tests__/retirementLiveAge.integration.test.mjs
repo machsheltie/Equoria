@@ -68,9 +68,7 @@ async function giveGroom(horse) {
   const groom = await prisma.groom.create({
     data: {
       name: `${scope}-groom-${rand()}`,
-      speciality: 'general',
       personality: 'gentle',
-      skillLevel: 'novice',
       startAge: 20,
       userId: user.id,
     },

@@ -111,9 +111,7 @@ async function makeGroom(user, label) {
   const groom = await prisma.groom.create({
     data: {
       name: `${fixturePrefix}-${label}-${tag}`,
-      speciality: 'showHandling',
       personality: 'gentle',
-      skillLevel: 'expert',
       user: { connect: { id: user.id } },
     },
   });
@@ -145,9 +143,7 @@ describe('conformation settlement lock order (Equoria-mwjst.1, Codex #2)', () =>
     const groom = await prisma.groom.create({
       data: {
         name: `${fixturePrefix}-groom-${tag}`,
-        speciality: 'showHandling',
         personality: 'gentle',
-        skillLevel: 'expert',
         user: { connect: { id: creator.id } },
       },
     });

@@ -4,10 +4,8 @@
  * Owner rulings 2026-10-28 q164/q165: the data the game sends carries authored
  * words, not stored codes, and nothing a player could use to find loopholes.
  *
- * - Every staff row and marketplace offer carries `skillLevelLabel`,
- *   `personalityLabel` and `specialityLabel` beside the stored values. The
- *   stored values stay because the screens use them as keys (filters, the
- *   badge look-ups, the hire request), never as text.
+ * - Every staff row and offer carries a personality label. Trainers also carry
+ *   an authored skill label and may carry a speciality label.
  * - Rows and offers are copied through an allow-list, so a column or offer
  *   field the screens never read (a trainer's undiscovered traits, a groom's
  *   hidden influence and perk tables, a rider's start age) and any hidden field
@@ -16,16 +14,15 @@
  * - A trainer's speciality is a secret until the trainer is an Expert (owner
  *   ruling 2026-10-29, q278, Equoria-45u5g): below Expert the row carries no
  *   speciality, no speciality label, and a bio with the speciality taken out.
- * - A rider has no old skill word and no speciality (owner rulings 2026-10-29,
- *   q282/q283): its star level is its only level, so a rider row or offer carries
- *   neither, nor their labels, even an offer stored before the ruling.
+ * - Only the star level is public for riders and grooms. Older offers may
+ *   still carry retired fields in storage, which the allow-list excludes.
  *
  * The words match frontend/src/lib/staffLabels.ts.
  */
 
 import { isValidDiscipline } from '../constants/schema.mjs';
 
-// Trainers' and grooms' old skill words (riders' were retired, q282).
+// Trainers still carry legacy skill words.
 const skillLevelLabels = Object.freeze({
   novice: 'Novice',
   intermediate: 'Intermediate',
@@ -48,13 +45,6 @@ const personalityLabels = Object.freeze({
   focused: 'Focused',
   encouraging: 'Encouraging',
   technical: 'Technical',
-});
-
-const groomSpecialityLabels = Object.freeze({
-  foalCare: 'Foal Care',
-  general: 'Everyday Care',
-  training: 'Training Support',
-  medical: 'Medical Care',
 });
 
 function lookup(map, value, fallback) {
@@ -81,33 +71,27 @@ export function staffPersonalityLabel(personality) {
 }
 
 /**
- * A staff member's speciality as words. A groom's is a kind of care; a rider's
- * or trainer's is a discipline, already stored by its name.
+ * A trainer's speciality as words, stored as a discipline name.
  *
- * @param {'groom'|'rider'|'trainer'} kind
  * @param {string} speciality
  */
-export function staffSpecialityLabel(kind, speciality) {
-  if (kind === 'groom') {
-    return lookup(groomSpecialityLabels, speciality, 'Everyday Care');
-  }
+function trainerSpecialityLabel(speciality) {
   return typeof speciality === 'string' && isValidDiscipline(speciality)
     ? speciality
     : 'Another Discipline';
 }
 
 /**
- * The labels for one row or offer. A groom offer spells it `specialty`. A rider has
- * only its personality label (q282/q283).
+ * Riders and grooms carry a personality label. Trainers also carry tier and specialty labels.
  */
 export function staffLabels(kind, row) {
-  if (kind === 'rider') {
+  if (kind !== 'trainer') {
     return { personalityLabel: staffPersonalityLabel(row?.personality) };
   }
   return {
     skillLevelLabel: staffSkillLevelLabel(row?.skillLevel),
     personalityLabel: staffPersonalityLabel(row?.personality),
-    specialityLabel: staffSpecialityLabel(kind, row?.speciality ?? row?.specialty),
+    specialityLabel: trainerSpecialityLabel(row?.speciality ?? row?.specialty),
   };
 }
 
@@ -116,11 +100,8 @@ const sharedFields = [
   'name',
   'firstName',
   'lastName',
-  'skillLevel',
   'starLevel',
   'personality',
-  'speciality',
-  'specialty',
   'experience',
   'bio',
   'imageUrl',
@@ -142,13 +123,8 @@ const sharedFields = [
 /** Per kind, every field a screen reads from a hired row or an offer. */
 const allowedFields = Object.freeze({
   groom: new Set([...sharedFields, 'sessionRate', 'weeklyFee']),
-  // q282/q283: no skill word and no speciality for a rider.
-  rider: new Set(
-    [...sharedFields, 'weeklyRate', 'totalWins', 'totalCompetitions', 'prestige'].filter(
-      field => !['skillLevel', 'speciality', 'specialty'].includes(field),
-    ),
-  ),
-  trainer: new Set([...sharedFields, 'sessionRate']),
+  rider: new Set([...sharedFields, 'weeklyRate', 'totalWins', 'totalCompetitions', 'prestige']),
+  trainer: new Set([...sharedFields, 'sessionRate', 'skillLevel', 'speciality', 'specialty']),
 });
 
 /**
@@ -160,6 +136,22 @@ const allowedFields = Object.freeze({
  */
 export function trainerSpecialityKnown(row) {
   return row?.starLevel === 'expert';
+}
+
+// The retired generator appended one of these sentences to otherwise usable bios.
+const legacyGroomBioSuffixes = [
+  ' Specializes in the delicate care of young foals and their developmental needs.',
+  ' Expert in training support and exercise routines for competitive horses.',
+  ' Skilled in health monitoring and basic medical care procedures.',
+  ' Provides comprehensive general care for horses of all ages.',
+];
+
+export function groomBioWithoutLegacySpecialty(bio) {
+  if (typeof bio !== 'string') {
+    return bio;
+  }
+  const suffix = legacyGroomBioSuffixes.find(sentence => bio.endsWith(sentence));
+  return suffix ? bio.slice(0, -suffix.length) : bio;
 }
 
 const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -203,6 +195,9 @@ export function publicStaffRow(kind, row) {
     }
   }
   const labels = staffLabels(kind, row);
+  if (kind === 'groom' && Object.hasOwn(out, 'bio')) {
+    out.bio = groomBioWithoutLegacySpecialty(out.bio);
+  }
   if (kind === 'trainer' && !trainerSpecialityKnown(row)) {
     delete out.speciality;
     delete out.specialty;

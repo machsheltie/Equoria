@@ -128,7 +128,6 @@ async function makeGroom(userId, careerWeeks, extra = {}) {
   const row = await prisma.groom.create({
     data: {
       name: `TestFixture-tbw-${uid()}`,
-      speciality: 'foalCare',
       personality: 'gentle',
       userId,
       careerWeeks,

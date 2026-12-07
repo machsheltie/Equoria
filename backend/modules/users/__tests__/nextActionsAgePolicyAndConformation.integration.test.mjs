@@ -75,9 +75,7 @@ async function giveGroom(user, horse, { assignedDaysAgo = 5, groomFields = {} } 
   const groom = await prisma.groom.create({
     data: {
       name: `TestFixture-nxap-groom-${rand()}`,
-      speciality: 'showHandling',
       personality: 'gentle',
-      skillLevel: 'expert',
       user: { connect: { id: user.id } },
       ...groomFields,
     },

@@ -43,13 +43,8 @@ export function ageLabel(ageYears?: number | null): string {
   return typeof ageYears === 'number' ? `${ageYears} yrs old` : 'Age unknown';
 }
 
-/** Specialty display, null-safe (Equoria-j2a51). */
-export function formatSpecialty(specialty: string | undefined): string {
-  return (specialty ?? '').replace(/([A-Z])/g, ' $1').trim();
-}
-
 /**
- * The roster the player sees: filtered by skill and specialty, then ordered by
+ * The roster the player sees: filtered by star level, then ordered by
  * name, by what each groom costs this week, or by how much room they have left.
  */
 export function filterAndSortGrooms(
@@ -57,15 +52,13 @@ export function filterAndSortGrooms(
   {
     assignments,
     salary,
-    skillLevelFilter,
-    specialtyFilter,
+    starLevelFilter,
     sortBy,
     maxHorses,
   }: {
     assignments: GroomAssignment[];
     salary: SalarySummary;
-    skillLevelFilter: string;
-    specialtyFilter: string;
+    starLevelFilter: string;
     sortBy: string;
     maxHorses: number;
   }
@@ -73,8 +66,7 @@ export function filterAndSortGrooms(
   return grooms
     .filter((groom) => {
       // Equoria-nawn5: the level filter is the star level.
-      if (skillLevelFilter !== 'all' && groom.starLevel !== skillLevelFilter) return false;
-      if (specialtyFilter !== 'all' && groom.specialty !== specialtyFilter) return false;
+      if (starLevelFilter !== 'all' && groom.starLevel !== starLevelFilter) return false;
       return true;
     })
     .sort((a, b) => {

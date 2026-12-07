@@ -130,12 +130,10 @@ async function setupTestData() {
         update: {},
         create: {
           name: 'Sarah Johnson',
-          speciality: 'foalCare',
           experience: 8,
-          skillLevel: 'expert',
           personality: 'gentle',
           sessionRate: 25.0,
-          bio: 'Experienced foal care specialist with gentle approach',
+          bio: 'Known for a gentle approach around young horses',
           availability: { weekdays: true, weekends: true },
           userId: testUser.id,
           isActive: true,
@@ -147,12 +145,10 @@ async function setupTestData() {
         update: {},
         create: {
           name: 'Mike Thompson',
-          speciality: 'general',
           experience: 5,
-          skillLevel: 'intermediate',
           personality: 'energetic',
           sessionRate: 18.0,
-          bio: 'General grooming and care specialist',
+          bio: 'Brings energy and a steady routine to the stable',
           availability: { weekdays: true, weekends: false },
           userId: testUser.id,
           isActive: true,
@@ -164,9 +160,7 @@ async function setupTestData() {
         update: {},
         create: {
           name: 'Emma Davis',
-          speciality: 'training',
           experience: 3,
-          skillLevel: 'novice',
           personality: 'patient',
           sessionRate: 15.0,
           bio: 'Training assistant and basic care provider',
@@ -190,7 +184,7 @@ async function setupTestData() {
     });
     console.log('\n👨‍💼 Test Grooms:');
     grooms.forEach(groom => {
-      console.log(`  - ${groom.name} (ID: ${groom.id}, ${groom.speciality}, ${groom.skillLevel})`);
+      console.log(`  - ${groom.name} (ID: ${groom.id}, ${groom.starLevel})`);
     });
     console.log('\n✅ Ready for API testing!');
     console.log('📊 Use these IDs in your Postman/Thunder Client tests');

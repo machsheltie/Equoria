@@ -103,9 +103,7 @@ async function makeGroom(userId, label, extra = {}) {
   const groom = await prisma.groom.create({
     data: {
       name: `${fixturePrefix}-${label}-${tag()}`,
-      speciality: 'general',
       personality: 'gentle',
-      skillLevel: 'novice',
       startAge: 20,
       userId,
       ...extra,
@@ -301,9 +299,7 @@ describe('Equoria-ypb7d.2 — two players cannot hire the same free agent', () =
     groom = await prisma.groom.create({
       data: {
         name: `${fixturePrefix}-race-groom-${tag()}`,
-        speciality: 'general',
         personality: 'gentle',
-        skillLevel: 'novice',
         startAge: 21,
         userId: null,
       },

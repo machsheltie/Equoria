@@ -280,9 +280,7 @@ describe('Conformation entry: Fair or better (owner ruling 2026-10-23)', () => {
     const groom = await prisma.groom.create({
       data: {
         name: `TestFixture-hioc-groom-${uid()}`,
-        speciality: 'foalCare',
         personality: 'gentle',
-        skillLevel: 'expert',
         user: { connect: { id: owner.id } },
       },
     });

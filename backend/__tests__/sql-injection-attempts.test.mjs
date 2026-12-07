@@ -119,7 +119,6 @@ describe('SQL Injection Attempts Integration Tests', () => {
         data: {
           name: `TestGroom-${uid}`,
           userId: user.id,
-          speciality: 'GENERAL',
           personality: 'gentle',
           experience: 50,
         },

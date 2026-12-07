@@ -40,16 +40,11 @@ import {
   horseTemperamentValues,
   DISCIPLINES,
   disciplineValues,
-  groomSpecialties,
-  groomSpecialtyValues,
-  groomSkillLevels,
   horseStats,
   horseStatValues,
   isValidHorseSex,
   isValidTemperament,
   isValidDiscipline,
-  isValidGroomSpecialty,
-  isValidGroomSkillLevel,
   isValidHorseStat,
   isTrainingAge,
   isCompetitionAge,
@@ -138,34 +133,6 @@ describe('🏇 UNIT: Schema Constants Validation', () => {
       expect(disciplineValues).toContain('Racing');
       expect(disciplineValues).toContain('Dressage');
       expect(disciplineValues).toContain('Gaited');
-    });
-  });
-
-  describe('Groom Constants', () => {
-    it('should have all groom specialties', () => {
-      expect(groomSpecialties.foalCare).toBe('foalCare');
-      expect(groomSpecialties.GENERAL).toBe('general');
-      expect(groomSpecialties.TRAINING).toBe('training');
-      expect(groomSpecialties.MEDICAL).toBe('medical');
-    });
-
-    it('should validate groom specialties correctly', () => {
-      expect(isValidGroomSpecialty('foalCare')).toBe(true);
-      expect(isValidGroomSpecialty('general')).toBe(true);
-      expect(isValidGroomSpecialty('invalid')).toBe(false);
-    });
-
-    it('should have all skill levels', () => {
-      expect(groomSkillLevels.NOVICE).toBe('novice');
-      expect(groomSkillLevels.INTERMEDIATE).toBe('intermediate');
-      expect(groomSkillLevels.EXPERT).toBe('expert');
-      expect(groomSkillLevels.MASTER).toBe('master');
-    });
-
-    it('should validate skill levels correctly', () => {
-      expect(isValidGroomSkillLevel('novice')).toBe(true);
-      expect(isValidGroomSkillLevel('master')).toBe(true);
-      expect(isValidGroomSkillLevel('invalid')).toBe(false);
     });
   });
 
@@ -278,14 +245,12 @@ describe('🏇 UNIT: Schema Constants Validation', () => {
 
       checkNoDuplicates(horseSexValues, 'horseSexValues');
       checkNoDuplicates(disciplineValues, 'disciplineValues');
-      checkNoDuplicates(groomSpecialtyValues, 'groomSpecialtyValues');
       checkNoDuplicates(horseStatValues, 'horseStatValues');
     });
 
     it('should have consistent object and array values', () => {
       expect(Object.values(horseSex)).toEqual(horseSexValues);
       expect(Object.values(DISCIPLINES)).toEqual(disciplineValues);
-      expect(Object.values(groomSpecialties)).toEqual(groomSpecialtyValues);
       expect(Object.values(horseStats)).toEqual(horseStatValues);
     });
   });

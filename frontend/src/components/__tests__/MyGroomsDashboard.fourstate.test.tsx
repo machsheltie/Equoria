@@ -35,8 +35,6 @@ const oneGroom = [
   {
     id: 10,
     name: 'Alice Thornton',
-    skillLevel: 'Expert',
-    specialty: 'Dressage',
     personality: 'gentle',
     experience: 8,
     sessionRate: 150,

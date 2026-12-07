@@ -99,7 +99,6 @@ describe('GET /horses/:id/visit shows the whole horse page (q205)', () => {
     staff.groom = await prisma.groom.create({
       data: {
         name: `Maya ${tag}`,
-        speciality: 'foalCare',
         personality: 'gentle',
         starLevel: 'novice',
         userId: owner.user.id,

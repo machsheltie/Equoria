@@ -1,11 +1,4 @@
-/**
- * GroomList's specialty filter offers exactly the backend's groom specialties
- * (Equoria-x7gw6). The filter compared `groom.specialty` against `generalCare`
- * and `showHandling`, values the backend never stores, so those two options
- * could never match a groom and `general` and `medical` grooms had no option.
- */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+/** G4: the groom marketplace filters by the five canonical star levels. */
 import type { ReactNode } from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
@@ -15,13 +8,6 @@ import { BrowserRouter } from '../../test/utils';
 import { AuthProvider } from '../../contexts/AuthContext';
 import GroomList from '../GroomList';
 
-const backendSchema = readFileSync(
-  join(__dirname, '../../../../backend/constants/schema.mjs'),
-  'utf8'
-);
-const block = /export const groomSpecialties = \{([\s\S]*?)\};/.exec(backendSchema);
-const backendSpecialties = [...(block?.[1] ?? '').matchAll(/:\s*'(\w+)'/g)].map((m) => m[1]);
-
 const TestWrapper = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <AuthProvider>
@@ -30,12 +16,13 @@ const TestWrapper = ({ children }: { children: ReactNode }) => (
   </QueryClientProvider>
 );
 
-const groomFor = (specialty: string, index: number) => ({
+const levels = ['rookie', 'novice', 'intermediate', 'advanced', 'expert'];
+
+const groomFor = (starLevel: string, index: number) => ({
   marketplaceId: `groom-${index}`,
   firstName: `Groom${index}`,
   lastName: 'Fixture',
-  specialty,
-  skillLevel: 'expert',
+  starLevel,
   personality: 'gentle',
   experience: 5,
   sessionRate: 100,
@@ -44,36 +31,33 @@ const groomFor = (specialty: string, index: number) => ({
 });
 
 const marketplaceData = {
-  grooms: backendSpecialties.map(groomFor),
+  grooms: levels.map(groomFor),
   lastRefresh: new Date().toISOString(),
   nextFreeRefresh: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
 };
 
-describe('GroomList specialty filter', () => {
-  test('reads the backend specialty list', () => {
-    expect(backendSpecialties.length).toBeGreaterThan(0);
-  });
-
-  test('offers exactly the backend specialties', () => {
+describe('GroomList star filter', () => {
+  test('offers exactly the five star levels', () => {
     render(
       <TestWrapper>
         <GroomList userId={1} marketplaceData={marketplaceData as never} />
       </TestWrapper>
     );
-    const select = screen.getByTestId('specialty-filter') as HTMLSelectElement;
+    const select = screen.getByTestId('star-level-filter') as HTMLSelectElement;
     const offered = [...select.options].map((o) => o.value).filter((v) => v !== 'all');
-    expect(offered.sort()).toEqual([...backendSpecialties].sort());
+    expect(offered).toEqual(levels);
+    expect(screen.queryByLabelText(/specialty/i)).not.toBeInTheDocument();
   });
 
-  test.each(backendSpecialties.map((s, i) => [s, i] as const))(
-    'choosing %s shows only that specialty',
-    async (specialty, index) => {
+  test.each(levels.map((s, i) => [s, i] as const))(
+    'choosing %s shows only that level',
+    async (starLevel, index) => {
       render(
         <TestWrapper>
           <GroomList userId={1} marketplaceData={marketplaceData as never} />
         </TestWrapper>
       );
-      fireEvent.change(screen.getByTestId('specialty-filter'), { target: { value: specialty } });
+      fireEvent.change(screen.getByTestId('star-level-filter'), { target: { value: starLevel } });
       await waitFor(() => {
         expect(screen.getByText(`Groom${index} Fixture`)).toBeInTheDocument();
         expect(screen.getAllByText(/Groom\d+ Fixture/)).toHaveLength(1);

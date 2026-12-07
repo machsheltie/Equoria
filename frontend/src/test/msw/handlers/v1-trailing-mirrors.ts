@@ -61,8 +61,7 @@ export const v1TrailingMirrorHandlers = [
         {
           id: 10,
           name: 'Alice Thornton',
-          skillLevel: 'Expert',
-          specialty: 'Dressage',
+          starLevel: 'expert',
           personality: 'gentle',
           experience: 8,
           sessionRate: 150,

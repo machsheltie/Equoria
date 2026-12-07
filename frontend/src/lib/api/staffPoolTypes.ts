@@ -34,8 +34,6 @@ export interface PoolGroom {
   personality: GroomPersonality;
   personalityLabel: string;
   starLevel: string;
-  speciality: string;
-  specialityLabel: string;
   bio?: string | null;
   /** One week at the groom's current level's price; hiring charges this once. */
   weeklyFee: number;

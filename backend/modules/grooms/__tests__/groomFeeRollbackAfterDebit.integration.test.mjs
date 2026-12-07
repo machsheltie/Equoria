@@ -99,9 +99,7 @@ describe('Equoria-sgkjp — a fee transaction failing after its debit rolls the 
     groom = await prisma.groom.create({
       data: {
         name: `${fixturePrefix}-groom-${suffix}`,
-        speciality: 'general',
         personality: 'gentle',
-        skillLevel: 'novice',
         startAge: 20,
         userId,
       },

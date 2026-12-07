@@ -53,20 +53,16 @@ describe('drawing a new staff member', () => {
   it.each([
     ['trainer', [0.0, 0.9], 'novice', 'novice'],
     ['trainer', [0.9, 0.0], 'expert', 'expert'],
-    ['groom', [0.0, 0.0], 'novice', 'rookie'],
-    ['groom', [0.5, 0.5], 'intermediate', 'intermediate'],
-    ['groom', [0.8, 0.5], 'expert', 'advanced'],
-    ['groom', [0.99, 0.5], 'master', 'expert'],
   ])('%s with rolls %j is %s / %s', (type, rolls, skillLevel, starLevel) => {
     expect(drawStaffLevel(type, seq(rolls))).toEqual({ skillLevel, starLevel });
   });
 
   // Owner ruling 2026-10-29 (q282) retired the riders' old skill word (old contract:
   // riders drew rookie / developing / experienced at 45/40/15).
-  it('keeps the trainer and groom old skill odds; riders have none', () => {
+  it('keeps only the trainer old skill odds', () => {
     expect(() => staffSkillOdds('rider')).toThrow('Unknown staff type');
     expect(staffSkillOdds('trainer')).toEqual({ novice: 45, developing: 40, expert: 15 });
-    expect(staffSkillOdds('groom')).toEqual({ novice: 40, intermediate: 35, expert: 20, master: 5 });
+    expect(() => staffSkillOdds('groom')).toThrow('Unknown staff type');
   });
 });
 
@@ -81,10 +77,10 @@ describe('placing staff from before star levels', () => {
     ['trainer', 'developing', 275, 'advanced'],
     ['trainer', 'expert', 350, 'expert'],
     ['groom', 'novice', 2, 'rookie'],
-    ['groom', 'novice', 3, 'novice'],
-    ['groom', 'intermediate', 5, 'intermediate'],
-    ['groom', 'expert', 10, 'advanced'],
-    ['groom', 'master', 18, 'expert'],
+    ['groom', 'novice', 3, 'rookie'],
+    ['groom', 'intermediate', 5, 'rookie'],
+    ['groom', 'expert', 10, 'rookie'],
+    ['groom', 'master', 18, 'rookie'],
     ['groom', 'mysterious', 9, 'rookie'],
   ])('%s %s at %i is %s', (type, skillLevel, measure, expected) => {
     expect(legacyStaffLevel(type, skillLevel, measure)).toBe(expected);
@@ -102,7 +98,7 @@ describe('placing staff from before star levels', () => {
       starLevel: 'rookie',
       fee: 100,
     });
-    expect(offerLevelAndFee('groom', { skillLevel: 'expert', experience: 9 }, 9)).toEqual({
+    expect(offerLevelAndFee('groom', { starLevel: 'advanced', weeklyFee: 999 })).toEqual({
       starLevel: 'advanced',
       fee: 400,
     });

@@ -30,8 +30,6 @@ const mockAvailableGrooms: Groom[] = [
   {
     id: 1,
     name: 'Sarah Johnson',
-    skillLevel: 'expert',
-    specialty: 'foalCare',
     personality: 'patient',
     experience: 8,
     sessionRate: 100,
@@ -43,8 +41,6 @@ const mockAvailableGrooms: Groom[] = [
   {
     id: 2,
     name: 'Mike Rodriguez',
-    skillLevel: 'intermediate',
-    specialty: 'general',
     personality: 'strict',
     experience: 5,
     sessionRate: 75,

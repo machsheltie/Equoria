@@ -35,7 +35,6 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Button } from '@/components/ui/button';
 import { ErrorState, InlineError, SectionLoading } from '@/components/ui/state';
-import { groomSpecialtyLabel } from '@/lib/groomSpecialtyLabels';
 import StaffLevelStars from '@/components/common/StaffLevelStars';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { actionMessageFor } from '@/lib/http/actionMessage';
@@ -291,12 +290,7 @@ const StaffPage: React.FC = () => {
                       key={groom.id}
                       testId={`staff-groom-${groom.id}`}
                       name={groom.name}
-                      line={
-                        <>
-                          <StaffLevelStars level={groom.starLevel} /> ·{' '}
-                          {groomSpecialtyLabel(groom.specialty)}
-                        </>
-                      }
+                      line={<StaffLevelStars level={groom.starLevel} />}
                       side={
                         pay ? (
                           <PayAction

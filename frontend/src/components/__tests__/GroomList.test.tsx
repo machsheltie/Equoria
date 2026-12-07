@@ -32,8 +32,6 @@ const mockMarketplaceData: MarketplaceData = {
       marketplaceId: 'groom-1',
       firstName: 'Sarah',
       lastName: 'Johnson',
-      specialty: 'foalCare',
-      skillLevel: 'expert',
       starLevel: 'advanced',
       personality: 'gentle',
       experience: 8,
@@ -46,8 +44,6 @@ const mockMarketplaceData: MarketplaceData = {
       marketplaceId: 'groom-2',
       firstName: 'Mike',
       lastName: 'Rodriguez',
-      specialty: 'general',
-      skillLevel: 'intermediate',
       starLevel: 'intermediate',
       personality: 'patient',
       experience: 5,
@@ -60,8 +56,6 @@ const mockMarketplaceData: MarketplaceData = {
       marketplaceId: 'groom-3',
       firstName: 'Emma',
       lastName: 'Thompson',
-      specialty: 'medical',
-      skillLevel: 'master',
       starLevel: 'expert',
       personality: 'energetic',
       experience: 12,
@@ -197,10 +191,6 @@ describe('GroomList Component', () => {
       await waitFor(() => {
         // Check Sarah Johnson's card specifically
         const sarahCard = screen.getByTestId('groom-card-groom-1');
-        // Component converts "foalCare" to "foal Care" (with capital C)
-        // Use more specific selector to avoid matching bio text
-        const specialtyElement = within(sarahCard).getAllByText(/foal\s+care/i)[0];
-        expect(specialtyElement).toBeInTheDocument();
         // OLD CONTRACT: the card showed the skill word. OWNER RULING 2026-10-28 (Equoria-nawn5):
         // staff show their star level (an expert-tier groom is Advanced, 4 stars).
         expect(within(sarahCard).getByText('Advanced')).toBeInTheDocument();
@@ -245,24 +235,6 @@ describe('GroomList Component', () => {
       await waitFor(() => {
         expect(screen.getByText('Sarah Johnson')).toBeInTheDocument();
         expect(screen.queryByText('Mike Rodriguez')).not.toBeInTheDocument();
-      });
-    });
-
-    test('filters grooms by specialty', async () => {
-      render(
-        <TestWrapper>
-          <GroomList userId={1} marketplaceData={mockMarketplaceData} />
-        </TestWrapper>
-      );
-
-      await waitFor(() => {
-        const specialtyFilter = screen.getByTestId('specialty-filter');
-        fireEvent.change(specialtyFilter, { target: { value: 'medical' } });
-      });
-
-      await waitFor(() => {
-        expect(screen.getByText('Emma Thompson')).toBeInTheDocument();
-        expect(screen.queryByText('Sarah Johnson')).not.toBeInTheDocument();
       });
     });
 

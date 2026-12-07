@@ -73,9 +73,7 @@ async function makeGroom(user, label) {
   const groom = await prisma.groom.create({
     data: {
       name: `${fixturePrefix}-${label}-${tag}`,
-      speciality: 'showHandling',
       personality: 'gentle',
-      skillLevel: 'expert',
       user: { connect: { id: user.id } },
     },
   });

@@ -239,9 +239,7 @@ async function makeDueConformationShow() {
   const groom = await prisma.groom.create({
     data: {
       name: `${fixture}-groom`,
-      speciality: 'showHandling',
       personality: 'gentle',
-      skillLevel: 'expert',
       user: { connect: { id: user.id } },
     },
   });

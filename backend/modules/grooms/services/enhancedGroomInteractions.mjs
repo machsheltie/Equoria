@@ -5,7 +5,7 @@
  * Features:
  * - Relationship progression system
  * - Special interaction events
- * - Groom preferences and specializations
+ * - Groom preferences
  * - Dynamic interaction quality
  * - Memorable moments and breakthroughs
  * - Seasonal and contextual interactions
@@ -107,7 +107,7 @@ export const specialEvents = {
     id: 'perfectHarmony',
     name: 'Perfect Harmony',
     probability: 0.03, // 3% chance
-    conditions: ['relationshipLevel >= 4', 'groomSpecialtyMatch'],
+    conditions: ['relationshipLevel >= 4', 'horseAge < 3'],
     effects: { bonding: 20, memory: true },
   },
 
@@ -156,7 +156,7 @@ export function interactionWithVariationKey(interactionType, variation) {
   );
 }
 
-// Groom preferences based on personality and specialty
+// Groom preferences based on personality
 export const groomPreferences = {
   gentle: {
     preferredInteractions: ['bondingTime', 'dailyCare'],
@@ -244,7 +244,7 @@ export function checkForSpecialEvent(context) {
  * @returns {boolean} Whether condition is met
  */
 function evaluateCondition(condition, context) {
-  const { groom, horse, relationshipLevel } = context;
+  const { horse, relationshipLevel } = context;
 
   // Simple condition evaluation (could be expanded)
   if (condition.includes('relationshipLevel >=')) {
@@ -258,27 +258,20 @@ function evaluateCondition(condition, context) {
     return liveHorseAgeYears(horse) < threshold;
   }
 
-  if (condition === 'groomSpecialtyMatch') {
-    // Equoria-yny4: horse.age is game-years (post Equoria-son6). Foal-care
-    // window = 0-3 game-years (was 1095 days pre-migration).
-    return groom.speciality === 'foalCare' && liveHorseAgeYears(horse) < 3;
-  }
-
   return false;
 }
 
 /**
  * Get available interaction variations for a groom and horse
- * @param {Object} groom - Groom object
  * @param {Object} horse - Horse object
  * @returns {Array} Available interactions with variations
  */
-export function getAvailableInteractions(groom, horse) {
+export function getAvailableInteractions(horse) {
   const available = [];
 
   for (const [_key, interaction] of Object.entries(enhancedInteractions)) {
     // Check if groom can perform this interaction type
-    if (canPerformInteraction(groom, horse, interaction)) {
+    if (canPerformInteraction(horse, interaction)) {
       const interactionData = {
         id: interaction.id,
         name: interaction.name,
@@ -299,30 +292,11 @@ export function getAvailableInteractions(groom, horse) {
 
 /**
  * Check if groom can perform specific interaction
- * @param {Object} groom - Groom object
  * @param {Object} horse - Horse object
  * @param {Object} interaction - Interaction object
  * @returns {boolean} Whether interaction is available
  */
-function canPerformInteraction(groom, horse, interaction) {
-  // Basic availability - all grooms can do basic care
-  if (interaction.category === 'care') {
-    return true;
-  }
-
-  // Specialty-based restrictions
-  if (interaction.category === 'medical' && groom.speciality !== 'medical') {
-    return groom.skillLevel === 'expert' || groom.skillLevel === 'master';
-  }
-
-  if (interaction.category === 'training' && groom.speciality !== 'training') {
-    return (
-      groom.skillLevel === 'intermediate' ||
-      groom.skillLevel === 'expert' ||
-      groom.skillLevel === 'master'
-    );
-  }
-
+function canPerformInteraction(horse, interaction) {
   // Age-based restrictions
   // Equoria-yny4: horse.age is game-years (post Equoria-son6). Enrichment
   // is for horses UNDER 3 game-years (owner ruling 2026-10-14; Equoria-fjgzp:

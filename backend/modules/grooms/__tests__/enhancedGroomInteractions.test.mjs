@@ -22,17 +22,7 @@ import {
 const gentleGroom = {
   id: 'g1',
   personality: 'gentle',
-  skillLevel: 'expert',
-  speciality: 'medical',
   sessionRate: 20,
-};
-
-const basicGroom = {
-  id: 'g3',
-  personality: 'patient',
-  skillLevel: 'novice',
-  speciality: 'care',
-  sessionRate: 15,
 };
 
 // Equoria-yny4: horse.age is game-years (post Equoria-son6). Foal = 0-3
@@ -176,12 +166,12 @@ describe('checkForSpecialEvent', () => {
 // ---------------------------------------------------------------------------
 describe('getAvailableInteractions', () => {
   it('returns an array', () => {
-    const result = getAvailableInteractions(gentleGroom, youngHorse);
+    const result = getAvailableInteractions(youngHorse);
     expect(Array.isArray(result)).toBe(true);
   });
 
   it('all grooms can perform care (dailyCare always included)', () => {
-    const result = getAvailableInteractions(basicGroom, youngHorse);
+    const result = getAvailableInteractions(youngHorse);
     const ids = result.map(i => i.id);
     expect(ids).toContain('dailyCare');
   });
@@ -189,40 +179,27 @@ describe('getAvailableInteractions', () => {
   it('enrichment is excluded for horse older than 3 game-years', () => {
     // Equoria-yny4: horse.age is game-years (post Equoria-son6). 4 > 3 → excluded.
     const oldHorse = { ...adultHorse, age: 4 };
-    const result = getAvailableInteractions(gentleGroom, oldHorse);
+    const result = getAvailableInteractions(oldHorse);
     const ids = result.map(i => i.id);
     expect(ids).not.toContain('enrichment');
   });
 
   it('enrichment is available for young horse', () => {
-    const result = getAvailableInteractions(gentleGroom, youngHorse);
+    const result = getAvailableInteractions(youngHorse);
     const ids = result.map(i => i.id);
     expect(ids).toContain('enrichment');
   });
 
-  it('expert groom can perform medical (healthCheck) without medical speciality', () => {
-    const expertGroom = { ...basicGroom, skillLevel: 'expert', speciality: 'care' };
-    const result = getAvailableInteractions(expertGroom, adultHorse);
-    const ids = result.map(i => i.id);
-    expect(ids).toContain('healthCheck');
+  it('the menu includes a health check', () => {
+    expect(getAvailableInteractions(adultHorse).map(interaction => interaction.id)).toContain('healthCheck');
   });
 
-  it('novice non-training groom cannot perform trainingSupport', () => {
-    const noviceGroom = { ...basicGroom, skillLevel: 'novice', speciality: 'care' };
-    const result = getAvailableInteractions(noviceGroom, adultHorse);
-    const ids = result.map(i => i.id);
-    expect(ids).not.toContain('trainingSupport');
-  });
-
-  it('intermediate groom can perform trainingSupport', () => {
-    const interGroom = { ...basicGroom, skillLevel: 'intermediate', speciality: 'care' };
-    const result = getAvailableInteractions(interGroom, adultHorse);
-    const ids = result.map(i => i.id);
-    expect(ids).toContain('trainingSupport');
+  it('the menu includes training support for every groom', () => {
+    expect(getAvailableInteractions(adultHorse).map(interaction => interaction.id)).toContain('trainingSupport');
   });
 
   it('each interaction in result has id, name, category, baseTime, variations', () => {
-    const result = getAvailableInteractions(gentleGroom, youngHorse);
+    const result = getAvailableInteractions(youngHorse);
     for (const interaction of result) {
       expect(interaction).toHaveProperty('id');
       expect(interaction).toHaveProperty('name');
@@ -233,7 +210,7 @@ describe('getAvailableInteractions', () => {
   });
 
   it('each variation is passed through without a price (Equoria-tfo3c)', () => {
-    const result = getAvailableInteractions(gentleGroom, youngHorse);
+    const result = getAvailableInteractions(youngHorse);
     for (const interaction of result) {
       for (const variation of interaction.variations) {
         expect(variation).not.toHaveProperty('estimatedCost');
@@ -265,10 +242,7 @@ describe('Equoria-yny4 — horse.age treated as game-years', () => {
     // service uses game-year thresholds, we use age=4: under legacy 4 < 1095
     // → enrichment available; under game-years 4 > 3 → enrichment excluded.
     const fourYearOld = { id: 'sentinel', age: 4, bondScore: 0 };
-    const result = getAvailableInteractions(
-      { id: 'g', personality: 'gentle', skillLevel: 'expert', speciality: 'foalCare', sessionRate: 20 },
-      fourYearOld,
-    );
+    const result = getAvailableInteractions(fourYearOld);
     const ids = result.map(i => i.id);
     expect(ids).not.toContain('enrichment');
   });
@@ -277,10 +251,7 @@ describe('Equoria-yny4 — horse.age treated as game-years', () => {
     // Old contract: `horse.age > 3` allowed enrichment at exactly 3.
     // Owner ruling 2026-10-14: enrichment is for horses UNDER 3.
     const threeYearOld = { id: 'sentinel', age: 3, bondScore: 0 };
-    const result = getAvailableInteractions(
-      { id: 'g', personality: 'gentle', skillLevel: 'expert', speciality: 'foalCare', sessionRate: 20 },
-      threeYearOld,
-    );
+    const result = getAvailableInteractions(threeYearOld);
     expect(result.map(i => i.id)).not.toContain('enrichment');
   });
 
@@ -290,10 +261,7 @@ describe('Equoria-yny4 — horse.age treated as game-years', () => {
     // Sentinel value: also under legacy semantics age=2 would mean 2-day-old foal;
     // game-year semantics correctly classifies a 2-game-year horse as a foal.
     const twoYearOld = { id: 'sentinel', age: 2, bondScore: 0 };
-    const result = getAvailableInteractions(
-      { id: 'g', personality: 'gentle', skillLevel: 'expert', speciality: 'foalCare', sessionRate: 20 },
-      twoYearOld,
-    );
+    const result = getAvailableInteractions(twoYearOld);
     const ids = result.map(i => i.id);
     expect(ids).toContain('enrichment');
   });
@@ -305,10 +273,7 @@ describe('Equoria-yny4 — horse.age treated as game-years', () => {
     // because a regression would still pass this test — so we PAIR it with the
     // age=4 test above (which a regression would fail).
     const ancientHorse = { id: 'sentinel', age: 1500, bondScore: 0 };
-    const result = getAvailableInteractions(
-      { id: 'g', personality: 'gentle', skillLevel: 'expert', speciality: 'foalCare', sessionRate: 20 },
-      ancientHorse,
-    );
+    const result = getAvailableInteractions(ancientHorse);
     const ids = result.map(i => i.id);
     expect(ids).not.toContain('enrichment');
   });

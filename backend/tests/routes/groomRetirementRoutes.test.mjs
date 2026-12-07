@@ -97,8 +97,6 @@ describe('Groom Retirement Routes', () => {
       data: {
         name: `Test Groom ${ts}`,
         personality: 'gentle',
-        skillLevel: 'intermediate',
-        speciality: 'foalCare',
         userId: testUser.id,
         careerWeeks: 50,
       },
@@ -109,8 +107,6 @@ describe('Groom Retirement Routes', () => {
       data: {
         name: `Retired Groom ${ts}`,
         personality: 'energetic',
-        skillLevel: 'expert',
-        speciality: 'generalGrooming',
         userId: testUser.id,
         careerWeeks: 104,
         retired: true,

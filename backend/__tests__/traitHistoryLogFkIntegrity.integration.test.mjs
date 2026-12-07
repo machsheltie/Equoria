@@ -139,8 +139,6 @@ describe('trait_history_logs FK integrity (Equoria-vllv4)', () => {
     const groom = await prisma.groom.create({
       data: {
         name: `${fixturePrefix}-groom-${randomBytes(4).toString('hex')}`,
-        speciality: 'foalCare',
-        skillLevel: 'intermediate',
         personality: 'gentle',
         experience: 5,
         sessionRate: 20,

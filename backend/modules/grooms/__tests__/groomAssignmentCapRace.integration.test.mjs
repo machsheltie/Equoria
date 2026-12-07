@@ -178,9 +178,7 @@ describe('Equoria-95yrv F1 — two assignments racing one short of the cap seat 
     groom = await prisma.groom.create({
       data: {
         name: `${fixturePrefix}-groom-${suffix}`,
-        speciality: 'general',
         personality: 'gentle',
-        skillLevel: 'novice',
         startAge: 20,
         userId: user.id,
       },

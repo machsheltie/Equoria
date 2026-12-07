@@ -60,8 +60,6 @@ describe('Horse Temperament Analysis', () => {
           data: {
             name: `Calm Groom ${randomBytes(4).toString('hex')}_${randomBytes(4).toString('hex')}`,
             personality: 'gentle',
-            skillLevel: 'expert',
-            speciality: 'foalCare',
             userId: testUser.id,
             sessionRate: 30.0,
           },
@@ -71,8 +69,6 @@ describe('Horse Temperament Analysis', () => {
           data: {
             name: `Energetic Groom ${randomBytes(4).toString('hex')}_${randomBytes(4).toString('hex')}`,
             personality: 'energetic',
-            skillLevel: 'expert',
-            speciality: 'generalGrooming',
             userId: testUser.id,
             sessionRate: 25.0,
           },

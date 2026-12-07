@@ -88,7 +88,6 @@ async function seedFullRetiredHeavyRoster(userId) {
     const g = await prisma.groom.create({
       data: {
         name: `${fixturePrefix}-retired-${i}-${tag()}`,
-        speciality: 'foalCare',
         personality: 'gentle',
         userId,
         retired: true,
@@ -103,7 +102,6 @@ async function seedFullRetiredHeavyRoster(userId) {
     const g = await prisma.groom.create({
       data: {
         name: `${fixturePrefix}-active-${i}-${tag()}`,
-        speciality: 'foalCare',
         personality: 'gentle',
         userId,
       },

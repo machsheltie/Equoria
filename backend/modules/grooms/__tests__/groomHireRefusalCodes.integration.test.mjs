@@ -54,7 +54,6 @@ async function seedGrooms(userId, count) {
     await prisma.groom.create({
       data: {
         name: `${fixturePrefix}-seed-${i}-${randomBytes(3).toString('hex')}`,
-        speciality: 'foalCare',
         personality: 'gentle',
         userId,
       },

@@ -134,14 +134,12 @@ async function makeUser(money) {
   return u;
 }
 
-async function makeGroomAssignment(user, { skillLevel = 'novice', speciality = 'general' } = {}) {
+async function makeGroomAssignment(user) {
   const tag = uniq();
   const groom = await prisma.groom.create({
     data: {
       name: `${fixturePrefix}-Groom-${tag}`,
-      speciality,
       personality: 'gentle',
-      skillLevel,
       userId: user.id,
     },
   });
@@ -243,10 +241,7 @@ describe('processWeeklySalaries — same-pay-week idempotency (Equoria-icqqm)', 
     const window = payWeekWindowOf(now);
 
     const user = await makeUser(1000);
-    const { groom } = await makeGroomAssignment(user, {
-      skillLevel: 'expert',
-      speciality: 'showHandling',
-    });
+    const { groom } = await makeGroomAssignment(user);
 
     const run1 = await processWeeklySalaries(now, { userId: user.id });
     // Exact, not `>= 1`: the pass is scoped to this suite's own user, so one successful
@@ -284,10 +279,7 @@ describe('processWeeklySalaries — same-pay-week idempotency (Equoria-icqqm)', 
     const weekB = payWeekWindowOf(nextWeekNow);
 
     const user = await makeUser(1000);
-    const { groom } = await makeGroomAssignment(user, {
-      skillLevel: 'expert',
-      speciality: 'showHandling',
-    });
+    const { groom } = await makeGroomAssignment(user);
 
     await processWeeklySalaries(now, { userId: user.id });
     expect(await getUserMoney(user.id)).toBe(1000 - feeOneHorse);
@@ -308,14 +300,8 @@ describe('processWeeklySalaries — same-pay-week idempotency (Equoria-icqqm)', 
     const window = payWeekWindowOf(now);
 
     const user = await makeUser(1000);
-    const { groom: groomA } = await makeGroomAssignment(user, {
-      skillLevel: 'novice',
-      speciality: 'general',
-    });
-    const { groom: groomB } = await makeGroomAssignment(user, {
-      skillLevel: 'expert',
-      speciality: 'showHandling',
-    });
+    const { groom: groomA } = await makeGroomAssignment(user);
+    const { groom: groomB } = await makeGroomAssignment(user);
 
     // Simulate a partial prior run: groom A was already paid this week
     // (paid row committed, e.g. before a mid-loop crash of a previous run).
@@ -352,10 +338,7 @@ describe('processWeeklySalaries — same-pay-week idempotency (Equoria-icqqm)', 
     const window = payWeekWindowOf(now);
 
     const user = await makeUser(1000);
-    const { groom } = await makeGroomAssignment(user, {
-      skillLevel: 'novice',
-      speciality: 'general',
-    });
+    const { groom } = await makeGroomAssignment(user);
 
     // Both runs scoped to the same fixture user: the contention this case is about is
     // per-(user, pay week) on the advisory lock, which the scope does not touch.

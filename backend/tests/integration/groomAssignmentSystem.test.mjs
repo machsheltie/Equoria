@@ -97,8 +97,6 @@ describe('Enhanced Groom Assignment System Integration Tests', () => {
       data: {
         name: 'Assignment Test Groom 1',
         userId: testUser.id,
-        speciality: 'foalCare',
-        skillLevel: 'intermediate',
         personality: 'gentle',
         experience: 5,
         sessionRate: 25.0,

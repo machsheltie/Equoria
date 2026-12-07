@@ -146,30 +146,6 @@ export const competitionPlacements = {
 export const competitionPlacementValues = Object.values(competitionPlacements);
 
 /**
- * Groom specialties
- */
-export const groomSpecialties = {
-  foalCare: 'foalCare',
-  GENERAL: 'general',
-  TRAINING: 'training',
-  MEDICAL: 'medical',
-};
-
-export const groomSpecialtyValues = Object.values(groomSpecialties);
-
-/**
- * Groom skill levels
- */
-export const groomSkillLevels = {
-  NOVICE: 'novice',
-  INTERMEDIATE: 'intermediate',
-  EXPERT: 'expert',
-  MASTER: 'master',
-};
-
-export const groomSkillLevelValues = Object.values(groomSkillLevels);
-
-/**
  * Groom personalities
  */
 export const groomPersonalities = {
@@ -298,8 +274,6 @@ export const isValidTemperament = temperament => horseTemperamentValues.includes
 export const isValidHealthStatus = status => horseHealthStatusValues.includes(status);
 export const isValidDiscipline = discipline => disciplineValues.includes(discipline);
 export const isValidPlacement = placement => competitionPlacementValues.includes(placement);
-export const isValidGroomSpecialty = specialty => groomSpecialtyValues.includes(specialty);
-export const isValidGroomSkillLevel = level => groomSkillLevelValues.includes(level);
 export const isValidGroomPersonality = personality => groomPersonalityValues.includes(personality);
 export const isValidInteractionType = type => groomInteractionTypeValues.includes(type);
 export const isValidHorseStat = stat => horseStatValues.includes(stat);
@@ -356,10 +330,6 @@ export default {
   disciplineValues,
   competitionPlacements,
   competitionPlacementValues,
-  groomSpecialties,
-  groomSpecialtyValues,
-  groomSkillLevels,
-  groomSkillLevelValues,
   groomPersonalities,
   groomPersonalityValues,
   groomInteractionTypes,
@@ -377,8 +347,6 @@ export default {
   isValidHealthStatus,
   isValidDiscipline,
   isValidPlacement,
-  isValidGroomSpecialty,
-  isValidGroomSkillLevel,
   isValidGroomPersonality,
   isValidInteractionType,
   isValidHorseStat,

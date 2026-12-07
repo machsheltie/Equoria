@@ -9,7 +9,7 @@
  * Split out of backend/utils/groomSystem.mjs by Equoria-95yrv fix round 1 (F1), which
  * made this door TRANSACTIONAL and pushed that file back over the 600-line cap. The
  * split is also the right seam: everything left in groomSystem is interaction
- * ARITHMETIC (specialty/skill/personality tables, effects, daily-task rules), while
+ * ARITHMETIC (personality tables, effects, daily-task rules), while
  * this is a staffing WRITE with a cap, a lock and a transaction. `groomSystem`
  * re-exports both functions, so every importer — the handlers, foalController and
  * the existing suites — is unchanged.
@@ -57,8 +57,6 @@ export async function assignGroomToFoal(foalId, groomId, userId, options = {}) {
     select: {
       id: true,
       name: true,
-      speciality: true,
-      skillLevel: true,
       isActive: true,
       availability: true,
       userId: true, // Correct field name for groom ownership

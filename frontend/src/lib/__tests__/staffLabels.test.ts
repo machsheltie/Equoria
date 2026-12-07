@@ -4,7 +4,7 @@
  * unknown value reads as a generic phrase, never the stored value.
  */
 import { describe, it, expect } from 'vitest';
-import { groomSpecialtyTitle, personalityLabel, skillLevelLabel } from '../staffLabels';
+import { personalityLabel, skillLevelLabel } from '../staffLabels';
 
 // Mirrors of the backend value sets (groom constants, trainerMarketplace). The
 // frontend does not import backend modules. Riders' rookie / developing /
@@ -25,7 +25,6 @@ const personalities = [
   'encouraging',
   'technical',
 ];
-const specialties = ['foalCare', 'general', 'training', 'medical'];
 
 // A snake_case-shaped value assembled at run time: the test needs one, and the
 // repository's naming gate bans writing one as a literal.
@@ -42,21 +41,9 @@ describe('staff labels', () => {
     expect(personalityLabel(raw)).toMatch(/^[A-Z][a-z]+$/);
   });
 
-  it.each(specialties)('groom specialty %s is title-cased with no code shape', (raw) => {
-    const label = groomSpecialtyTitle(raw);
-    expect(label).toMatch(/^[A-Z][a-z]+( [A-Z][a-z]+)*$/);
-    expect(label).not.toBe(raw);
-  });
-
-  it('foalCare reads Foal Care', () => {
-    expect(groomSpecialtyTitle('foalCare')).toBe('Foal Care');
-  });
-
   it('an unknown or missing value never surfaces raw', () => {
     expect(skillLevelLabel(codeShaped('grand', 'master'))).toBe('Unrated');
     expect(skillLevelLabel(undefined)).toBe('Unrated');
     expect(personalityLabel(codeShaped('trust', 'building'))).toBe('Hard to Read');
-    expect(groomSpecialtyTitle(codeShaped('some', 'new'))).not.toContain('_');
-    expect(groomSpecialtyTitle(null)).toBe('Everyday Care');
   });
 });

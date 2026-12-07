@@ -292,9 +292,8 @@ export async function getHorsePersonalityImpact(req, res) {
       select: {
         id: true,
         name: true,
+        starLevel: true,
         personality: true,
-        speciality: true,
-        skillLevel: true,
         experience: true,
         sessionRate: true,
         isActive: true,
@@ -310,9 +309,8 @@ export async function getHorsePersonalityImpact(req, res) {
         groom: {
           id: groom.id,
           name: groom.name,
+          starLevel: groom.starLevel,
           personality: groom.personality,
-          speciality: groom.speciality,
-          skillLevel: groom.skillLevel,
           experience: groom.experience,
           sessionRate: groom.sessionRate,
           isActive: groom.isActive,

@@ -47,9 +47,7 @@ const groomSelect = {
   id: true,
   name: true,
   userId: true,
-  skillLevel: true,
   starLevel: true,
-  speciality: true,
   feeUnpaidSince: true,
 };
 

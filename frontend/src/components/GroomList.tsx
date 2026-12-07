@@ -38,7 +38,6 @@ import {
   refreshRefused,
 } from '@/lib/http/actionMessage';
 import { userMessageFor } from '@/lib/http/userMessage';
-import { groomSpecialtyTitle } from '@/lib/staffLabels';
 import StaffLevelStars from '@/components/common/StaffLevelStars';
 import ReturningStaffCard from '@/components/common/ReturningStaffCard';
 import { useGroomPool, useHireGroomFromPool } from '@/hooks/api/useStaffPool';
@@ -66,8 +65,6 @@ type GroomEntry =
 const entryName = (e: GroomEntry) =>
   e.kind === 'offer' ? `${e.groom.firstName} ${e.groom.lastName}` : e.groom.name;
 const entryPrice = (e: GroomEntry) => e.groom.weeklyFee;
-const entrySpecialty = (e: GroomEntry) =>
-  e.kind === 'offer' ? e.groom.specialty : e.groom.speciality;
 const entryExperience = (e: GroomEntry) =>
   e.kind === 'offer' ? e.groom.experience : ((e.groom as { experience?: number }).experience ?? 0);
 
@@ -85,7 +82,6 @@ const GroomList: React.FC<GroomListProps> = ({
   // The groom the last Hire click was for: its card shows "Processing..." and any refusal.
   const [selectedGroom, setSelectedGroom] = useState<MarketplaceGroom | null>(null);
   const [filterStarLevel, setFilterStarLevel] = useState<string>('all');
-  const [filterSpecialty, setFilterSpecialty] = useState<string>('all');
   const [sortBy, setSortBy] = useState<string>('name');
   const [layout, setLayout] = useState<'mobile' | 'desktop'>('desktop');
 
@@ -132,9 +128,6 @@ const GroomList: React.FC<GroomListProps> = ({
     if (filterStarLevel !== 'all') {
       filtered = filtered.filter((e) => e.groom.starLevel === filterStarLevel);
     }
-    if (filterSpecialty !== 'all') {
-      filtered = filtered.filter((e) => entrySpecialty(e) === filterSpecialty);
-    }
 
     // Apply sorting
     filtered.sort((a, b) => {
@@ -154,7 +147,7 @@ const GroomList: React.FC<GroomListProps> = ({
     });
 
     return filtered;
-  }, [marketplaceData, pool.data, filterStarLevel, filterSpecialty, sortBy]);
+  }, [marketplaceData, pool.data, filterStarLevel, sortBy]);
 
   // One click hires a groom back for hire, the weekly price on the button (q230).
   const handlePoolHire = (groom: PoolGroom) => {
@@ -294,7 +287,7 @@ const GroomList: React.FC<GroomListProps> = ({
 
       {/* Filters and Sort */}
       <Surface variant="panel" data-testid="groom-filters">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Skill Level Filter */}
           <div>
             <label
@@ -316,29 +309,6 @@ const GroomList: React.FC<GroomListProps> = ({
                   {staffLevelLabel(level)}
                 </option>
               ))}
-            </Select>
-          </div>
-
-          {/* Specialty Filter */}
-          <div>
-            <label
-              htmlFor="specialty-filter"
-              className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-2"
-            >
-              Specialty
-            </label>
-            <Select
-              id="specialty-filter"
-              data-testid="specialty-filter"
-              value={filterSpecialty}
-              onChange={(e) => setFilterSpecialty(e.target.value)}
-              className="w-full"
-            >
-              <option value="all">All Specialties</option>
-              <option value="foalCare">Foal Care</option>
-              <option value="general">General</option>
-              <option value="training">Training</option>
-              <option value="medical">Medical</option>
             </Select>
           </div>
 
@@ -397,7 +367,6 @@ const GroomList: React.FC<GroomListProps> = ({
                     name={returning.name}
                     starLevel={returning.starLevel}
                     personality={<GroomPersonalityBadge personality={returning.personality} />}
-                    detail={groomSpecialtyTitle(returning.speciality)}
                     growth={returning.growth}
                     bio={returning.bio}
                     weeklyPrice={returning.weeklyFee}
@@ -436,9 +405,6 @@ const GroomList: React.FC<GroomListProps> = ({
                       </h3>
                       <div className="flex items-center gap-2 mt-1">
                         <StaffLevelStars level={groom.starLevel} />
-                        <span className="px-2 py-0.5 bg-[var(--role-success-bg)] text-[var(--role-success-text)] text-xs font-bold rounded-[var(--radius-sm)] uppercase border border-[var(--role-success-border)]">
-                          {groomSpecialtyTitle(groom.specialty)}
-                        </span>
                       </div>
                     </div>
                     <Star className="w-6 h-6 text-[var(--gold-400)]" aria-hidden="true" />

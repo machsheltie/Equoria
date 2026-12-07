@@ -90,8 +90,6 @@ export function buildRetirementNotices({
     payloadsByRecipient.set(recipientId, {
       groomId,
       groomName: retiredGroom.name,
-      speciality: retiredGroom.speciality,
-      skillLevel: retiredGroom.skillLevel,
       // Owner ruling 2026-10-28 (q229): the star level, not the old 1-10 level.
       starLevel: retiredGroom.starLevel,
       // Equoria-maeba (owner, 2026-09-14): the notice speaks in YEARS. It used

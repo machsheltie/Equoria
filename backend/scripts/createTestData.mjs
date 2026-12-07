@@ -126,37 +126,33 @@ async function createTestData() {
     const foalCareGroom = await prisma.groom.create({
       data: {
         name: 'Sarah Johnson',
-        speciality: 'foalCare',
         experience: 8,
-        skillLevel: 'expert',
         personality: 'gentle',
         sessionRate: 25.0,
-        bio: 'Experienced foal care specialist with gentle approach',
+        bio: 'Known for a gentle approach around young horses',
         availability: { weekdays: true, weekends: true },
         userId: testUser.id,
         isActive: true,
       },
     });
     console.log(
-      `✅ Created groom: ${foalCareGroom.name} (ID: ${foalCareGroom.id}, ${foalCareGroom.speciality})`,
+      `✅ Created groom: ${foalCareGroom.name} (ID: ${foalCareGroom.id}, ${foalCareGroom.starLevel})`,
     );
 
     const generalGroom = await prisma.groom.create({
       data: {
         name: 'Mike Thompson',
-        speciality: 'general',
         experience: 5,
-        skillLevel: 'intermediate',
         personality: 'energetic',
         sessionRate: 18.0,
-        bio: 'General grooming and care specialist',
+        bio: 'Brings energy and a steady routine to the stable',
         availability: { weekdays: true, weekends: false },
         userId: testUser.id,
         isActive: true,
       },
     });
     console.log(
-      `✅ Created groom: ${generalGroom.name} (ID: ${generalGroom.id}, ${generalGroom.speciality})`,
+      `✅ Created groom: ${generalGroom.name} (ID: ${generalGroom.id}, ${generalGroom.starLevel})`,
     );
 
     // 5. Summary

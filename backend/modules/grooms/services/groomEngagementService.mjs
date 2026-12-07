@@ -310,7 +310,7 @@ export async function releaseGroomTx(tx, params) {
 
   const groom = await tx.groom.findUnique({
     where: { id: groomId },
-    select: { id: true, name: true, speciality: true, skillLevel: true, starLevel: true },
+    select: { id: true, name: true, starLevel: true },
   });
   if (!groom) {
     throw new Error(`Groom with ID ${groomId} not found`);
@@ -367,8 +367,6 @@ export async function releaseGroomTx(tx, params) {
   const notificationPayload = {
     groomId,
     groomName: groom.name,
-    speciality: groom.speciality,
-    skillLevel: groom.skillLevel,
     // Owner ruling 2026-10-28 (q229): the star level, not the old 1-10 level.
     starLevel: groom.starLevel,
     reason,
@@ -436,14 +434,12 @@ export async function enterFeeGraceTx(tx, params) {
 
   const groom = await tx.groom.findUnique({
     where: { id: groomId },
-    select: { name: true, speciality: true, skillLevel: true },
+    select: { name: true },
   });
 
   const notificationPayload = {
     groomId,
     groomName: groom?.name ?? null,
-    speciality: groom?.speciality ?? null,
-    skillLevel: groom?.skillLevel ?? null,
     weeklyFee: fee,
     payWeekStart: payWeekStart.toISOString(),
     // The consequence, stated in the payload rather than left to prose: the groom
@@ -507,8 +503,6 @@ export async function listFreeAgents(client, options = {}) {
       select: {
         id: true,
         name: true,
-        speciality: true,
-        skillLevel: true,
         starLevel: true,
         personality: true,
         experience: true,
@@ -516,7 +510,7 @@ export async function listFreeAgents(client, options = {}) {
         bio: true,
         imageUrl: true,
       },
-      orderBy: [{ skillLevel: 'desc' }, { experience: 'desc' }, { id: 'asc' }],
+      orderBy: [{ experience: 'desc' }, { id: 'asc' }],
       take: limit,
       skip,
     }),

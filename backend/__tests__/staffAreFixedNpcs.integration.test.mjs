@@ -269,9 +269,7 @@ describe('Equoria-dea06 — staff are fixed NPCs (no XP, generated level kept)',
     const groom = await prisma.groom.create({
       data: {
         name: `${PREFIX}-groom-${suffix}`,
-        speciality: 'foalCare',
         personality: 'gentle',
-        skillLevel: 'expert',
         sessionRate: 40,
         startAge: 20,
         experience: staffExperience,

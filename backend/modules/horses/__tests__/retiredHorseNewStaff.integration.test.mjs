@@ -67,9 +67,7 @@ async function makeGroom(key) {
   const groom = await prisma.groom.create({
     data: {
       name: `${scope}-groom-${key}-${run}`,
-      speciality: 'general',
       personality: 'gentle',
-      skillLevel: 'novice',
       startAge: 20,
       userId: user.id,
     },

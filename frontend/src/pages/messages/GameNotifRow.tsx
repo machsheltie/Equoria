@@ -19,7 +19,6 @@ import { Circle, CheckCircle2, Clock } from 'lucide-react';
 import { Surface } from '@/components/ui/Surface';
 import { GameBadge, type GameBadgeProps } from '@/components/ui/game';
 import type { GameNotification } from '@/lib/api-client';
-import { groomSpecialtyLabel } from '@/lib/groomSpecialtyLabels';
 import { formatDate, toValidDate } from '@/lib/formatDate';
 import { relativeTime } from './constants';
 import { StarMark } from '@/pages/horse-detail/stud/StarMark';
@@ -223,22 +222,10 @@ const speakHorseNames = (names: string[], unnamed = 0): string => {
  * The payload deliberately carries no retirement age. The game's hidden
  * retirement schedule is not disclosed before the week it takes effect, and this
  * row is the week it takes effect.
- *
- * The specialty goes through `groomSpecialtyLabel` and never reaches the
- * sentence raw. The first version of this row interpolated `p.speciality`
- * directly, so a player read "a long career in foal_care" — a database enum in
- * the one new sentence this feature added. See lib/groomSpecialtyLabels.ts for
- * why that is a label map rather than a formatter.
  */
 const GroomRetiredRow: React.FC<{ notif: GameNotification }> = ({ notif }) => {
   const p = notif.payload ?? {};
   const groomName = typeof p.groomName === 'string' ? p.groomName : 'One of your grooms';
-  // `null` when the payload carries no specialty, so the sentence drops the
-  // clause entirely rather than reaching for a filler phrase.
-  const speciality =
-    typeof p.speciality === 'string' && p.speciality.trim() !== ''
-      ? groomSpecialtyLabel(p.speciality)
-      : null;
   const horseNames = retiredGroomHorseNames(p);
   const horseCount = typeof p.horsesLeftUnattended === 'number' ? p.horsesLeftUnattended : 0;
 
@@ -266,9 +253,7 @@ const GroomRetiredRow: React.FC<{ notif: GameNotification }> = ({ notif }) => {
       title={groomName}
       body={
         <p>
-          {speciality
-            ? `Has hung up their headcollar after a long career in ${speciality}.`
-            : 'Has hung up their headcollar after a long career.'}
+          Has hung up their headcollar after a long career.
           {uncovered}
         </p>
       }

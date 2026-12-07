@@ -27,10 +27,6 @@
   font-size: var(--text-sm);
 }
 
-.returning-staff__speciality {
-  color: var(--text-secondary);
-}
-
 .returning-staff__reveals {
   display: flex;
   flex-direction: column;

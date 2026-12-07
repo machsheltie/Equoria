@@ -73,9 +73,7 @@ describe('GET /grooms/:id/profile sends no compatibility numbers or tables', () 
     groom = await prisma.groom.create({
       data: {
         name: `${fixturePrefix}-groom-${suffix}`,
-        speciality: 'foalCare',
         personality: gentleGroom,
-        skillLevel: 'novice',
         userId: user.id,
       },
     });

@@ -66,17 +66,15 @@ describe('grooms carry star levels, not the old 1-10 level (Equoria-2xxvd)', () 
 
     const groomData = (label, extra) => ({
       name: `${fixturePrefix}-${label}-${tag()}`,
-      speciality: 'general',
       personality: 'gentle',
       userId: user.id,
       ...extra,
     });
     expertGroom = await prisma.groom.create({
-      data: groomData('expert', { skillLevel: 'master', starLevel: 'expert', experience: 18 }),
+      data: groomData('expert', { starLevel: 'expert', experience: 18 }),
     });
     retiredExpert = await prisma.groom.create({
       data: groomData('retired', {
-        skillLevel: 'master',
         starLevel: 'expert',
         experience: 20,
         retired: true,
@@ -84,7 +82,7 @@ describe('grooms carry star levels, not the old 1-10 level (Equoria-2xxvd)', () 
       }),
     });
     rookieOnStaff = await prisma.groom.create({
-      data: groomData('rookie', { skillLevel: 'novice', starLevel: 'rookie', experience: 1 }),
+      data: groomData('rookie', { starLevel: 'rookie', experience: 1 }),
     });
   });
 
@@ -102,6 +100,8 @@ describe('grooms carry star levels, not the old 1-10 level (Equoria-2xxvd)', () 
     expect(byId.get(rookieOnStaff.id).starLevel).toBe('rookie');
     for (const groom of res.body.grooms) {
       expect(groom).not.toHaveProperty('level');
+      expect(groom).not.toHaveProperty('skillLevel');
+      expect(groom).not.toHaveProperty('speciality');
     }
   });
 
@@ -126,7 +126,8 @@ describe('grooms carry star levels, not the old 1-10 level (Equoria-2xxvd)', () 
       const offer = generateRandomGroom();
       expect(offer.starLevel).toBe('rookie');
       expect(offer.weeklyFee).toBe(100);
-      expect(offer.skillLevel).toBe('novice');
+      expect(offer).not.toHaveProperty('skillLevel');
+      expect(offer).not.toHaveProperty('specialty');
       expect(offer.experience).toBeGreaterThanOrEqual(1);
       expect(offer.experience).toBeLessThanOrEqual(2);
     }

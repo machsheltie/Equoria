@@ -132,9 +132,7 @@ async function makeGroom(ownerId, label, extra = {}) {
   return prisma.groom.create({
     data: {
       name: `${fixturePrefix}-${label}-${tag()}`,
-      speciality: 'foalCare',
       personality: 'gentle',
-      skillLevel: 'intermediate',
       careerWeeks: 12,
       // Equoria-ypb7d.1: a groom's age is `startAge + careerWeeks`, so a fixture
       // that parks a groom on a target age must set both. Fixed at 20 (inside the

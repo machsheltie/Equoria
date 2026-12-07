@@ -23,7 +23,7 @@ import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs'
 // `groomAgeYears` turns the stored `startAge` + `careerWeeks` into the one
 // number a player reads.
 import { groomAgeYears } from '../services/groomAgeService.mjs';
-import { staffLabels } from '../../../utils/staffPublicView.mjs';
+import { groomBioWithoutLegacySpecialty, staffLabels } from '../../../utils/staffPublicView.mjs';
 import {
   ensureGrowthProfileTx,
   revealedGrowthView,
@@ -38,9 +38,7 @@ const groomListSelect = {
   // two counters to add up (Equoria-maeba retired the career-weeks reading).
   startAge: true,
   careerWeeks: true,
-  speciality: true,
   experience: true,
-  skillLevel: true,
   // Owner ruling 2026-10-28 (q229): the roster shows the groom's stars; the old 1-10
   // level is gone.
   starLevel: true,
@@ -93,7 +91,7 @@ export async function getUserGrooms(req, res) {
             },
           },
         },
-        orderBy: [{ isActive: 'desc' }, { skillLevel: 'desc' }, { experience: 'desc' }],
+        orderBy: [{ isActive: 'desc' }, { experience: 'desc' }, { id: 'asc' }],
         take: limit,
         skip,
       }),
@@ -187,16 +185,14 @@ export async function getGroomProfile(req, res) {
     const profile = {
       id: groom.id,
       name: groom.name,
-      speciality: groom.speciality,
       experience: groom.experience,
-      skillLevel: groom.skillLevel,
       personality: groom.personality,
       // Equoria-fby1t: the groom's age, in the same breath as the rest of who they
       // are. Not the hidden retirement age, which is absent from this read by
       // construction — `findUnique` does not `include` the schedule relation.
       ageYears: groomAgeYears(groom),
       sessionRate: groom.sessionRate,
-      bio: groom.bio,
+      bio: groomBioWithoutLegacySpecialty(groom.bio),
       imageUrl: groom.imageUrl,
       isActive: groom.isActive,
       hiredDate: groom.hiredDate,

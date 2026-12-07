@@ -144,9 +144,7 @@ async function makeGroom(ownerId, label, extra = {}) {
   return prisma.groom.create({
     data: {
       name: `${fixturePrefix}-${label}-${tag()}`,
-      speciality: 'foalCare',
       personality: 'gentle',
-      skillLevel: 'intermediate',
       careerWeeks: 5,
       startAge: fixtureStartAge,
       userId: ownerId,

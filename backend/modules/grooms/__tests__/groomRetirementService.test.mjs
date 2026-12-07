@@ -209,7 +209,6 @@ describe('groomRetirementService — DB fixture branch coverage (Equoria-jkht)',
     grsGroomRetired = await prisma.groom.create({
       data: {
         name: `TestFixture-GRS-Retired-${ts}`,
-        speciality: 'general',
         personality: 'gentle',
         retired: true,
         userId: grsUser.id,
@@ -219,7 +218,6 @@ describe('groomRetirementService — DB fixture branch coverage (Equoria-jkht)',
     grsGroomMandatory = await prisma.groom.create({
       data: {
         name: `TestFixture-GRS-Mandatory-${ts}`,
-        speciality: 'general',
         personality: 'gentle',
         // Equoria-ypb7d.1: a groom's age is `startAge + careerWeeks`, so a fixture
         // that wants a groom OF A GIVEN AGE must set both. fixtureStartAge is a
@@ -241,7 +239,6 @@ describe('groomRetirementService — DB fixture branch coverage (Equoria-jkht)',
     grsGroomLevelCap = await prisma.groom.create({
       data: {
         name: `TestFixture-GRS-LevelCap-${ts}`,
-        speciality: 'general',
         personality: 'gentle',
         startAge: fixtureStartAge,
         careerWeeks: 5, // age 25 — far below any retirement age
@@ -255,7 +252,6 @@ describe('groomRetirementService — DB fixture branch coverage (Equoria-jkht)',
     grsGroomExpert = await prisma.groom.create({
       data: {
         name: `TestFixture-GRS-Expert-${ts}`,
-        speciality: 'general',
         personality: 'gentle',
         starLevel: 'expert',
         startAge: fixtureStartAge,
@@ -268,7 +264,6 @@ describe('groomRetirementService — DB fixture branch coverage (Equoria-jkht)',
     grsGroomAssignmentLimit = await prisma.groom.create({
       data: {
         name: `TestFixture-GRS-AssignLimit-${ts}`,
-        speciality: 'general',
         personality: 'gentle',
         startAge: fixtureStartAge,
         careerWeeks: 10, // age 30 — below every drawn retirement age
@@ -292,7 +287,6 @@ describe('groomRetirementService — DB fixture branch coverage (Equoria-jkht)',
     grsGroomNotice = await prisma.groom.create({
       data: {
         name: `TestFixture-GRS-Notice-${ts}`,
-        speciality: 'general',
         personality: 'gentle',
         startAge: fixtureStartAge,
         userId: grsUser.id,
@@ -308,7 +302,6 @@ describe('groomRetirementService — DB fixture branch coverage (Equoria-jkht)',
     grsGroomNormal = await prisma.groom.create({
       data: {
         name: `TestFixture-GRS-Normal-${ts}`,
-        speciality: 'general',
         personality: 'gentle',
         careerWeeks: 0,
         userId: grsUser.id,
@@ -389,7 +382,6 @@ describe('groomRetirementService — DB fixture branch coverage (Equoria-jkht)',
     const tempGroom = await prisma.groom.create({
       data: {
         name: `TestFixture-GRS-VolRetire-${ts}`,
-        speciality: 'general',
         personality: 'gentle',
         careerWeeks: 0,
         userId: grsUser.id,
@@ -411,7 +403,6 @@ describe('groomRetirementService — DB fixture branch coverage (Equoria-jkht)',
     const tempGroom = await prisma.groom.create({
       data: {
         name: `TestFixture-GRS-Increment-${Date.now()}`,
-        speciality: 'general',
         personality: 'gentle',
         careerWeeks: 0,
         userId: grsUser.id,
@@ -431,7 +422,6 @@ describe('groomRetirementService — DB fixture branch coverage (Equoria-jkht)',
     const tempGroom = await prisma.groom.create({
       data: {
         name: `TestFixture-GRS-AgeRetire-${Date.now()}`,
-        speciality: 'general',
         personality: 'gentle',
         startAge: fixtureStartAge,
         userId: grsUser.id,
@@ -542,7 +532,6 @@ describe('groomRetirementService — processWeeklyCareerProgression branch cover
     wcpGroomNormal = await prisma.groom.create({
       data: {
         name: `TestFixture-GRS-WCP-Normal-${ts}`,
-        speciality: 'general',
         personality: 'gentle',
         careerWeeks: 0,
         isActive: true,
@@ -553,7 +542,6 @@ describe('groomRetirementService — processWeeklyCareerProgression branch cover
     wcpGroomMandatory = await prisma.groom.create({
       data: {
         name: `TestFixture-GRS-WCP-Mandatory-${ts}`,
-        speciality: 'general',
         personality: 'gentle',
         isActive: true,
         // Equoria-ypb7d.1: fixed so the arithmetic below is exact. wcpGroomNormal
@@ -579,7 +567,6 @@ describe('groomRetirementService — processWeeklyCareerProgression branch cover
     wcpGroomRetired = await prisma.groom.create({
       data: {
         name: `TestFixture-GRS-WCP-Retired-${ts}`,
-        speciality: 'general',
         personality: 'gentle',
         careerWeeks: 10,
         isActive: true,

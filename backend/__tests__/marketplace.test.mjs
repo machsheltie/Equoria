@@ -35,16 +35,6 @@ describe('marketplaceConfig', () => {
   it('has defaultMarketplaceSize', () => {
     expect(typeof marketplaceConfig.defaultMarketplaceSize).toBe('number');
   });
-
-  it('qualityDistribution values sum to 100', () => {
-    const total = Object.values(marketplaceConfig.qualityDistribution).reduce((s, v) => s + v, 0);
-    expect(total).toBe(100);
-  });
-
-  it('specialtyDistribution values sum to 100', () => {
-    const total = Object.values(marketplaceConfig.specialtyDistribution).reduce((s, v) => s + v, 0);
-    expect(total).toBe(100);
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -55,8 +45,8 @@ describe('generateRandomGroom', () => {
     const groom = generateRandomGroom();
     expect(groom).toHaveProperty('firstName');
     expect(groom).toHaveProperty('lastName');
-    expect(groom).toHaveProperty('specialty');
-    expect(groom).toHaveProperty('skillLevel');
+    expect(groom).not.toHaveProperty('specialty');
+    expect(groom).not.toHaveProperty('skillLevel');
     expect(groom).toHaveProperty('personality');
     expect(groom).toHaveProperty('experience');
     expect(groom).toHaveProperty('sessionRate');
@@ -65,19 +55,19 @@ describe('generateRandomGroom', () => {
     expect(groom).toHaveProperty('marketplaceId');
   });
 
-  it('skillLevel is one of known values', () => {
-    const groom = generateRandomGroom();
-    expect(['novice', 'intermediate', 'expert', 'master']).toContain(groom.skillLevel);
+  it('uses the Rookie star level for new grooms', () => {
+    expect(generateRandomGroom().starLevel).toBe('rookie');
   });
 
-  it('specialty is one of known values', () => {
+  it('omits both spellings of the retired specialty field', () => {
     const groom = generateRandomGroom();
-    expect(['general', 'foalCare', 'training', 'medical']).toContain(groom.specialty);
+    expect(groom).not.toHaveProperty('speciality');
+    expect(groom).not.toHaveProperty('specialty');
   });
 
-  it('experience is within expected range for skill level', () => {
+  it('Rookie experience is within the expected range', () => {
     const groom = generateRandomGroom();
-    const range = marketplaceConfig.experienceRanges[groom.skillLevel];
+    const range = { min: 1, max: 2 };
     expect(groom.experience).toBeGreaterThanOrEqual(range.min);
     expect(groom.experience).toBeLessThanOrEqual(range.max);
   });
@@ -117,8 +107,8 @@ describe('generateMarketplace', () => {
   it('all entries are valid groom objects', () => {
     const marketplace = generateMarketplace(3);
     for (const groom of marketplace) {
-      expect(groom).toHaveProperty('skillLevel');
-      expect(groom).toHaveProperty('specialty');
+      expect(groom).not.toHaveProperty('skillLevel');
+      expect(groom).not.toHaveProperty('specialty');
     }
   });
 });

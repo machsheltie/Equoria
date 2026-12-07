@@ -94,9 +94,7 @@ async function makeGroom(userId, label, extra = {}) {
   return prisma.groom.create({
     data: {
       name: `${fixturePrefix}-${label}-${tag()}`,
-      speciality: 'general',
       personality: 'gentle',
-      skillLevel: 'novice',
       userId,
       ...extra,
     },
@@ -347,9 +345,7 @@ describe('Equoria-ypb7d.1 — retirement compares AGE, and only chance decides w
     pooledGroom = await prisma.groom.create({
       data: {
         name: `${fixturePrefix}-retire-pooled-${tag()}`,
-        speciality: 'general',
         personality: 'gentle',
-        skillLevel: 'novice',
         startAge: fixtureStartAge,
         userId: null,
       },
@@ -414,7 +410,7 @@ describe('Equoria-ypb7d.1 — retirement compares AGE, and only chance decides w
       startAge: fixtureStartAge,
       careerWeeks: 5, // age 25
       experience: 5000,
-      skillLevel: 'master',
+      starLevel: 'expert',
     });
     await ensureRetirementSchedule(prisma, groom.id);
 
@@ -504,7 +500,7 @@ describe('Equoria-ypb7d.1 — retirement compares AGE, and only chance decides w
     // keys below are asserted absent from a payload that provably carries groom fields.
     const mine = returned.find(g => g.id === pooledGroom.id);
     expect(mine.name).toBe(pooledGroom.name);
-    expect(mine.skillLevel).toBe('novice');
+    expect(mine.starLevel).toBe('rookie');
 
     const keys = new Set();
     const walk = value => {

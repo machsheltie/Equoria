@@ -482,14 +482,10 @@ model Groom {
   id                Int                @id @default(autoincrement())
   /// Name of the groom
   name              String
-  /// Speciality area
-  speciality        String
   /// Experience points for progression system
   experience        Int                @default(0)
-  /// Skill level
-  skillLevel        String             @default("novice")
   /// Star level (owner ruling 2026-10-28, Equoria-nawn5): rookie | novice | intermediate |
-  /// advanced | expert (1-5 stars). Drawn once when the game generates the groom; the
+  /// advanced | expert (1-5 stars). New grooms start at Rookie; the
   /// price comes from it (backend/constants/staffLevels.mjs). The allowed words are a CHECK
   /// constraint in migration 20261028120000_staff_star_levels.
   starLevel         String             @default("rookie")

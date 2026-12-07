@@ -101,9 +101,7 @@ async function makeStaffedGroom(userId, label) {
   const groom = await prisma.groom.create({
     data: {
       name: `${fixturePrefix}-${label}-${tag()}`,
-      speciality: 'general',
       personality: 'gentle',
-      skillLevel: 'novice',
       starLevel: 'rookie',
       startAge: 20,
       userId,

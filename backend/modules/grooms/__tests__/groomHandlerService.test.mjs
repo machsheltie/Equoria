@@ -46,9 +46,7 @@ describe('groomHandlerService — DB fixture branch coverage (Equoria-rr7)', () 
     ghsGroom = await prisma.groom.create({
       data: {
         name: `TestFixture-GHS-Groom-${ts}`,
-        speciality: 'showHandling',
         personality: 'gentle',
-        skillLevel: 'novice',
         isActive: true,
         userId: ghsUser.id,
       },

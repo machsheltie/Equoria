@@ -494,9 +494,7 @@ describe('validateConformationEntry (real DB)', () => {
     const dbGroom = await prisma.groom.create({
       data: {
         name: 'ValidGroom',
-        speciality: 'showHandling',
         personality: 'gentle',
-        skillLevel: 'expert',
         user: { connect: { id: user.id } },
       },
     });
@@ -588,9 +586,7 @@ describe('validateConformationEntry (real DB)', () => {
     const g = await prisma.groom.create({
       data: {
         name: 'RecentGroom',
-        speciality: 'showHandling',
         personality: 'gentle',
-        skillLevel: 'expert',
         user: { connect: { id: u.id } },
       },
     });

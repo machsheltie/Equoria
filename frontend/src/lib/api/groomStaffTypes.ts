@@ -17,9 +17,7 @@ export interface GroomProfile {
   name: string;
   /** Equoria-fby1t — the groom's age in game-years; null when not yet known. */
   ageYears?: number | null;
-  speciality: string;
   experience: number;
-  skillLevel: string;
   /** Equoria-nawn5: star level (rookie..expert); shown through StaffLevelStars, never raw. */
   starLevel?: string;
   personality: GroomPersonality;
@@ -46,8 +44,6 @@ export interface MarketplaceGroom {
   marketplaceId: string;
   firstName: string;
   lastName: string;
-  specialty: string;
-  skillLevel: string;
   /** Equoria-nawn5: star level (rookie..expert); shown through StaffLevelStars, never raw. */
   starLevel?: string;
   /** Owner rulings 2026-10-28 (q226/q228): the groom's weekly fee, their star level's
@@ -75,8 +71,7 @@ export interface MarketplaceStats {
   totalGrooms: number;
   lastRefresh: string | 'never';
   refreshCount: number;
-  qualityDistribution: Record<string, number>;
-  specialtyDistribution: Record<string, number>;
+  starLevelDistribution: Record<string, number>;
   config: {
     refreshIntervalHours: number;
     premiumRefreshCost: number;
@@ -96,8 +91,7 @@ export interface SalarySummary {
   breakdown: Array<{
     groomId: number;
     groomName: string;
-    skillLevel: string;
-    speciality: string;
+    starLevel?: string;
     assignedHorses: number;
     weeklyFee: number;
     feeUnpaid: boolean;

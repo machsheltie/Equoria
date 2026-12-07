@@ -14,13 +14,7 @@
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
-import {
-  hasAlreadyCompletedFoalTaskToday,
-  assignGroomToFoal,
-  groomSpecialties,
-  skillLevels,
-  personalityTraits,
-} from '../../../utils/groomSystem.mjs';
+import { hasAlreadyCompletedFoalTaskToday, assignGroomToFoal, personalityTraits } from '../../../utils/groomSystem.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 
 import { eligibleFoalEnrichmentTasks, foalGroomingTasks } from '../../../config/groomConfig.mjs';
@@ -241,7 +235,6 @@ beforeAll(async () => {
   groomForSuccessAssign = await prisma.groom.create({
     data: {
       name: `TestFixture-SuccessAssignGroom-${ts}`,
-      speciality: 'foalCare',
       personality: 'gentle',
       userId: successUser.id,
       isActive: true,
@@ -275,27 +268,6 @@ describe('assignGroomToFoal() — success path (lines 219 false-branch, 228-282)
 // System-constant structural completeness. Pure (no DB).
 describe('groomSystem — constants (merged from legacy backend/tests, Equoria-wvuin)', () => {
   describe('system constants completeness', () => {
-    it('groomSpecialties has foalCare/general/training/medical with required fields', () => {
-      ['foalCare', 'general', 'training', 'medical'].forEach(k => expect(groomSpecialties).toHaveProperty(k));
-      Object.values(groomSpecialties).forEach(specialty => {
-        expect(specialty).toHaveProperty('name');
-        expect(specialty).toHaveProperty('description');
-        expect(specialty).toHaveProperty('bondingModifier');
-        expect(specialty).toHaveProperty('preferredActivities');
-      });
-    });
-
-    it('skillLevels has novice/intermediate/expert/master with required fields', () => {
-      ['novice', 'intermediate', 'expert', 'master'].forEach(k => expect(skillLevels).toHaveProperty(k));
-      Object.values(skillLevels).forEach(level => {
-        expect(level).toHaveProperty('name');
-        expect(level).toHaveProperty('bondingModifier');
-        expect(level).toHaveProperty('costModifier');
-        expect(level).toHaveProperty('errorChance');
-        expect(level).toHaveProperty('description');
-      });
-    });
-
     it('personalityTraits has gentle/energetic/patient/strict with required fields', () => {
       ['gentle', 'energetic', 'patient', 'strict'].forEach(k => expect(personalityTraits).toHaveProperty(k));
       Object.values(personalityTraits).forEach(trait => {

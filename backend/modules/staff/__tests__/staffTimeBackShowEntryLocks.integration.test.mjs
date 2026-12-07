@@ -172,9 +172,7 @@ async function makeEntrant(label, userExtra = {}) {
   const groom = await prisma.groom.create({
     data: {
       name: `${fixture}-${label}`,
-      speciality: 'showHandling',
       personality: 'gentle',
-      skillLevel: 'expert',
       user: { connect: { id: user.id } },
     },
   });

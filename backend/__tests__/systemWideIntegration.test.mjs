@@ -84,10 +84,8 @@ describe('System-Wide Data Integrity', () => {
       data: {
         name: 'SWI Test Groom',
         userId: testUser.id,
-        skillLevel: 'novice',
         experience: 0,
         personality: 'gentle',
-        speciality: 'foalCare',
         careerWeeks: 0,
         retired: false,
       },

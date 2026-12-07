@@ -67,9 +67,7 @@ describe('Groom Salary System', () => {
     testGroom = await prisma.groom.create({
       data: {
         name: groomName,
-        skillLevel: 'expert',
         starLevel: 'rookie',
-        speciality: 'showHandling',
         personality: 'gentle',
         experience: 50,
         userId: testUser.id,

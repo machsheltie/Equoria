@@ -76,8 +76,6 @@ describe('Equoria-c0vo: processRetirement auto-creates GroomLegacyLog for level-
       data: {
         name: `${TAG}-Mentor`,
         userId: user.id,
-        speciality: 'foalCare',
-        skillLevel: 'expert',
         starLevel: 'expert',
         personality: 'gentle',
         experience: 5000,
@@ -90,8 +88,6 @@ describe('Equoria-c0vo: processRetirement auto-creates GroomLegacyLog for level-
       data: {
         name: `${TAG}-Protege`,
         userId: user.id,
-        speciality: 'foalCare',
-        skillLevel: 'novice',
         personality: 'patient',
         experience: 50,
         sessionRate: 10,
@@ -120,8 +116,6 @@ describe('Equoria-c0vo: processRetirement auto-creates GroomLegacyLog for level-
       data: {
         name: `${TAG}-LowMentor`,
         userId: user.id,
-        speciality: 'foalCare',
-        skillLevel: 'intermediate',
         personality: 'gentle',
         experience: 1500,
         sessionRate: 20,
@@ -133,8 +127,6 @@ describe('Equoria-c0vo: processRetirement auto-creates GroomLegacyLog for level-
       data: {
         name: `${TAG}-LowProtege`,
         userId: user.id,
-        speciality: 'foalCare',
-        skillLevel: 'novice',
         personality: 'patient',
         experience: 50,
         sessionRate: 10,
@@ -157,8 +149,6 @@ describe('Equoria-c0vo: processRetirement auto-creates GroomLegacyLog for level-
       data: {
         name: `${TAG}-SoloMentor`,
         userId: user.id,
-        speciality: 'foalCare',
-        skillLevel: 'expert',
         personality: 'energetic',
         experience: 5000,
         sessionRate: 30,
@@ -226,8 +216,6 @@ describe('Equoria-c0vo: processRetirement auto-creates GroomLegacyLog for level-
       data: {
         name: `${TAG}-OwnerlessMentor`,
         userId: null,
-        speciality: 'foalCare',
-        skillLevel: 'expert',
         personality: 'gentle',
         experience: 5000,
         sessionRate: 30,
@@ -239,8 +227,6 @@ describe('Equoria-c0vo: processRetirement auto-creates GroomLegacyLog for level-
       data: {
         name: `${TAG}-OwnerlessStranger`,
         userId: null,
-        speciality: 'foalCare',
-        skillLevel: 'novice',
         personality: 'patient',
         experience: 0,
         sessionRate: 10,

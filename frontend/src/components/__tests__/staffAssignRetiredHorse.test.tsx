@@ -70,8 +70,6 @@ const trainer = {
 const groom: Groom = {
   id: 1,
   name: 'Sarah Johnson',
-  skillLevel: 'expert',
-  specialty: 'foalCare',
   personality: 'gentle',
   experience: 8,
   sessionRate: 100,

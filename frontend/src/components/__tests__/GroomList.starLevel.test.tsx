@@ -25,8 +25,6 @@ const offer = (overrides: Record<string, unknown>) => ({
   marketplaceId: 'groom-x',
   firstName: 'Nell',
   lastName: 'Ashby',
-  specialty: 'general',
-  skillLevel: 'intermediate',
   personality: 'patient',
   experience: 5,
   sessionRate: 30,

@@ -460,7 +460,6 @@ describe('conformationShowService — DB fixture branch coverage (Equoria-rr7)',
     cssFreshGroom = await prisma.groom.create({
       data: {
         name: `TestFixture-CSS-FreshGroom-${ts}`,
-        speciality: 'general',
         personality: 'gentle',
         userId: cssUser.id,
       },
@@ -469,7 +468,6 @@ describe('conformationShowService — DB fixture branch coverage (Equoria-rr7)',
     cssOldGroom = await prisma.groom.create({
       data: {
         name: `TestFixture-CSS-OldGroom-${ts}`,
-        speciality: 'general',
         personality: 'gentle',
         userId: cssUser.id,
       },

@@ -42,7 +42,6 @@ import {
   GameDialogTitle,
 } from '@/components/ui/game';
 import { Checkbox } from '@/components/ui/form';
-import { groomSpecialtyTitle } from '@/lib/staffLabels';
 import StaffLevelStars from '@/components/common/StaffLevelStars';
 import { staffLevelPhrase } from '@/lib/staffLevels';
 
@@ -258,10 +257,6 @@ const AssignGroomModal: React.FC<AssignGroomModalProps> = ({
                           </div>
                         </div>
                         <div className="text-sm text-role-secondary space-y-1">
-                          <p>
-                            <span className="font-medium">Specialty:</span>{' '}
-                            <span>{groomSpecialtyTitle(groom.specialty)}</span>
-                          </p>
                           <p>
                             <span className="font-medium">Experience:</span> {groom.experience}{' '}
                             years

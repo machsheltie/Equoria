@@ -195,8 +195,6 @@ describe('Groom Workflow Integration Tests', () => {
       testGroom = await prisma.groom.create({
         data: {
           name: 'Test Assignment Groom',
-          speciality: 'foalCare',
-          skillLevel: 'intermediate',
           personality: 'gentle',
           sessionRate: 20.0,
           userId: testUser.id,
@@ -251,8 +249,6 @@ describe('Groom Workflow Integration Tests', () => {
       const secondGroom = await prisma.groom.create({
         data: {
           name: 'Second Test Groom',
-          speciality: 'foalCare',
-          skillLevel: 'expert',
           personality: 'patient',
           sessionRate: 25.0,
           userId: testUser.id,

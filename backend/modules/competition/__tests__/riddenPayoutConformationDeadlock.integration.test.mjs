@@ -114,9 +114,7 @@ async function buildConformationShow(hostId, owner, token, horse) {
   const groom = await prisma.groom.create({
     data: {
       name: `${fixturePrefix}-groom-${tag}`,
-      speciality: 'showHandling',
       personality: 'gentle',
-      skillLevel: 'expert',
       user: { connect: { id: owner.id } },
     },
   });

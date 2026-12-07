@@ -52,9 +52,7 @@ async function hireGroom(user) {
   const groom = await prisma.groom.create({
     data: {
       name: `${prefix}-${tag()}`,
-      speciality: 'general',
       personality: 'gentle',
-      skillLevel: 'novice',
       starLevel: 'rookie',
       userId: user.id,
     },

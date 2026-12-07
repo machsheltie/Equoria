@@ -10,7 +10,7 @@
 import { describe, it, expect } from '@jest/globals';
 import { cacheStats, generateCacheKey, getCachedQuery, invalidateCache } from '../../../utils/cacheHelper.mjs';
 import { hashRefreshToken, generateTokenFamily } from '../../../utils/tokenRotationService.mjs';
-import { groomSpecialties, skillLevels, personalityTraits } from '../../../utils/groomSystem.mjs';
+import { personalityTraits } from '../../../utils/groomSystem.mjs';
 
 // ── cacheHelper ───────────────────────────────────────────────────────────────
 
@@ -118,25 +118,6 @@ describe('generateTokenFamily', () => {
 });
 
 // ── groomSystem ───────────────────────────────────────────────────────────────
-
-describe('groomSpecialties', () => {
-  it('contains foalCare specialty with bondingModifier', () => {
-    expect(groomSpecialties.foalCare).toBeDefined();
-    expect(typeof groomSpecialties.foalCare.bondingModifier).toBe('number');
-  });
-
-  it('contains general specialty', () => {
-    expect(groomSpecialties.general).toBeDefined();
-  });
-});
-
-describe('skillLevels', () => {
-  it('has novice, intermediate, expert, master levels', () => {
-    expect(skillLevels.novice).toBeDefined();
-    expect(skillLevels.master).toBeDefined();
-    expect(skillLevels.master.bondingModifier).toBeGreaterThan(skillLevels.novice.bondingModifier);
-  });
-});
 
 describe('personalityTraits', () => {
   it('is a non-empty object', () => {

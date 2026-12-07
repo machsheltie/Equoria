@@ -190,7 +190,6 @@ describe('POST /api/v1/competition/conformation/execute — no early settlement 
     const groom = await prisma.groom.create({
       data: {
         name: `${SUITE}-Groom-${tag}`,
-        speciality: 'showHandling',
         personality: 'gentle',
         showHandlingSkill: 'expert',
         userId: host.id,

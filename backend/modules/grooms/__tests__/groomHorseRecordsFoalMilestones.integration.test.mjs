@@ -92,9 +92,7 @@ describe('Equoria-9rhf6 — groom horse records the foal bond milestone it cross
     groom = await prisma.groom.create({
       data: {
         name: `${fixturePrefix}-groom-${suffix}`,
-        speciality: 'foalCare',
         personality: 'gentle',
-        skillLevel: 'expert',
         sessionRate: 40,
         startAge: 20,
         userId: user.id,

@@ -32,9 +32,7 @@ const mockAvailableGrooms: Groom[] = [
   {
     id: 1,
     name: 'Sarah Johnson',
-    skillLevel: 'expert',
     starLevel: 'advanced',
-    specialty: 'foalCare',
     personality: 'gentle',
     experience: 8,
     sessionRate: 100,
@@ -46,9 +44,7 @@ const mockAvailableGrooms: Groom[] = [
   {
     id: 2,
     name: 'Mike Rodriguez',
-    skillLevel: 'intermediate',
     starLevel: 'intermediate',
-    specialty: 'general',
     personality: 'patient',
     experience: 5,
     sessionRate: 75,
@@ -60,9 +56,7 @@ const mockAvailableGrooms: Groom[] = [
   {
     id: 3,
     name: 'Emma Thompson',
-    skillLevel: 'master',
     starLevel: 'expert',
-    specialty: 'showHandling',
     personality: 'energetic',
     experience: 12,
     sessionRate: 150,
@@ -270,7 +264,7 @@ describe('AssignGroomModal Component', () => {
         // OLD CONTRACT: the card showed the skill word. OWNER RULING 2026-10-28 (Equoria-nawn5):
         // staff show their star level (an expert-tier groom is Advanced, 4 stars).
         expect(screen.getByText('Advanced')).toBeInTheDocument();
-        expect(screen.getByText(/foal care/i)).toBeInTheDocument();
+        expect(screen.getByText('Advanced')).toBeInTheDocument();
       });
     });
   });

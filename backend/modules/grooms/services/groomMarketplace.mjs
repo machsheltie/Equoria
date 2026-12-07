@@ -3,10 +3,9 @@
  * Handles the generation and management of available grooms for hire
  *
  * Features:
- * - Generate random grooms with varying quality and rarity
+ * - Generate Rookie grooms for hire
  * - Marketplace refresh mechanics (daily/weekly)
- * - Quality distribution system
- * - Pricing based on skill level and experience
+ * - Weekly pricing based on star level
  * - Availability tracking
  */
 
@@ -30,88 +29,33 @@ export const marketplaceConfig = {
   // relied on the prior 10-second auto-expiry. Production stays daily.
   refreshIntervalHours: process.env.NODE_ENV === 'test' ? 1 : 24,
   premiumRefreshCost: 100, // Cost for manual refresh
-
-  // Quality distribution (percentages). Owner ruling 2026-10-28 (q177): every groom the
-  // game makes for the hiring list starts as a Rookie (the bottom of the old novice
-  // tier). Better grooms come from growth (Equoria-xlw03) and from grooms that leave a
-  // player's staff and return to the list at their own level.
-  qualityDistribution: {
-    novice: 100,
-    intermediate: 0,
-    expert: 0,
-    master: 0,
-  },
-
-  // Specialty distribution
-  specialtyDistribution: {
-    general: 40, // 40% general grooms
-    foalCare: 25, // 25% foal care specialists
-    training: 20, // 20% training specialists
-    medical: 15, // 15% medical specialists
-  },
-
-  // Experience ranges by skill level
-  experienceRanges: {
-    // 1-2 years: a Rookie (3 years would place an older offer at Novice, staffLevels.mjs).
-    novice: { min: 1, max: 2 },
-    intermediate: { min: 3, max: 8 },
-    expert: { min: 8, max: 15 },
-    master: { min: 15, max: 20 },
-  },
-
-  // Base session rates by skill level (before experience modifier)
-  baseSessionRates: {
-    novice: 15,
-    intermediate: 25,
-    expert: 40,
-    master: 60,
-  },
 };
-
-// Available specialties
-const _SPECIALTIES = ['general', 'foalCare', 'training', 'medical'];
 
 /**
  * Generate a random groom for the marketplace
  * @returns {Object} Generated groom data
  */
 export function generateRandomGroom() {
-  // Select skill level based on distribution
-  const skillLevel = selectByDistribution(marketplaceConfig.qualityDistribution);
-  // Owner rulings 2026-10-28: a new groom is a Rookie (q177); hiring costs one week of
-  // its star level's price (Equoria-nawn5, backend/constants/staffLevels.mjs).
+  // A new groom starts at Rookie (q177).
   const starLevel = 'rookie';
-
-  // Select specialty based on distribution
-  const specialty = selectByDistribution(marketplaceConfig.specialtyDistribution);
-
-  // Generate experience within skill level range
-  const experienceRange = marketplaceConfig.experienceRanges[skillLevel];
-  const experience =
-    Math.floor(Math.random() * (experienceRange.max - experienceRange.min + 1)) +
-    experienceRange.min;
+  const experience = Math.floor(Math.random() * 2) + 1;
 
   // Select random personality
   const personality =
     groomPersonalityValues[Math.floor(Math.random() * groomPersonalityValues.length)];
 
-  // Calculate session rate
-  const baseRate = marketplaceConfig.baseSessionRates[skillLevel];
-  const experienceModifier = 1 + (experience - experienceRange.min) * 0.1; // 10% per year above minimum
-  const sessionRate = Math.round(baseRate * experienceModifier);
+  const sessionRate = experience === 1 ? 15 : 17;
 
   // Generate random name
   const firstName = generateRandomName();
   const lastName = generateRandomLastName();
 
   // Generate bio
-  const bio = generateRandomBio(firstName, skillLevel, specialty, experience);
+  const bio = generateRandomBio(firstName);
 
   return {
     firstName,
     lastName,
-    specialty,
-    skillLevel,
     starLevel,
     weeklyFee: staffLevelFee(starLevel),
     personality,
@@ -121,26 +65,6 @@ export function generateRandomGroom() {
     availability: true,
     marketplaceId: generateMarketplaceId(),
   };
-}
-
-/**
- * Select item based on percentage distribution
- * @param {Object} distribution - Object with items and their percentages
- * @returns {string} Selected item
- */
-function selectByDistribution(distribution) {
-  const random = Math.random() * 100;
-  let cumulative = 0;
-
-  for (const [item, percentage] of Object.entries(distribution)) {
-    cumulative += percentage;
-    if (random <= cumulative) {
-      return item;
-    }
-  }
-
-  // Fallback to first item
-  return Object.keys(distribution)[0];
 }
 
 /**
@@ -240,47 +164,15 @@ function generateRandomLastName() {
 /**
  * Generate random bio for groom
  * @param {string} firstName - Groom's first name
- * @param {string} skillLevel - Groom's skill level
- * @param {string} specialty - Groom's specialty
- * @param {number} experience - Years of experience
  * @returns {string} Generated bio
  */
-function generateRandomBio(firstName, skillLevel, specialty, experience) {
-  const bioTemplates = {
-    novice: [
-      `${firstName} is new to professional horse care but shows great enthusiasm and dedication.`,
-      `Fresh out of training, ${firstName} is eager to learn and grow in the equestrian field.`,
-      `${firstName} brings a fresh perspective and boundless energy to horse care.`,
-    ],
-    intermediate: [
-      `With ${experience} years of experience, ${firstName} has developed solid skills in horse care.`,
-      `${firstName} has been working with horses for ${experience} years and continues to improve.`,
-      `An experienced groom, ${firstName} handles daily care routines with confidence.`,
-    ],
-    expert: [
-      `${firstName} is a highly skilled professional with ${experience} years of specialized experience.`,
-      `With extensive experience spanning ${experience} years, ${firstName} excels in advanced horse care.`,
-      `${firstName} brings expert-level knowledge and ${experience} years of proven results.`,
-    ],
-    master: [
-      `A true master of the craft, ${firstName} has ${experience} years of exceptional experience.`,
-      `${firstName} is a renowned expert with ${experience} years of outstanding achievements.`,
-      `With ${experience} years of mastery, ${firstName} represents the pinnacle of professional horse care.`,
-    ],
-  };
-
-  const specialtyAddons = {
-    foalCare: ' Specializes in the delicate care of young foals and their developmental needs.',
-    training: ' Expert in training support and exercise routines for competitive horses.',
-    medical: ' Skilled in health monitoring and basic medical care procedures.',
-    general: ' Provides comprehensive general care for horses of all ages.',
-  };
-
-  const templates = bioTemplates[skillLevel];
-  const baseTemplate = templates[Math.floor(Math.random() * templates.length)];
-  const specialtyAddon = specialtyAddons[specialty];
-
-  return baseTemplate + specialtyAddon;
+function generateRandomBio(firstName) {
+  const templates = [
+    `${firstName} is new to professional horse care but shows great enthusiasm and dedication.`,
+    `Fresh out of training, ${firstName} is eager to learn and grow in the equestrian field.`,
+    `${firstName} brings a fresh perspective and boundless energy to horse care.`,
+  ];
+  return templates[Math.floor(Math.random() * templates.length)];
 }
 
 /**

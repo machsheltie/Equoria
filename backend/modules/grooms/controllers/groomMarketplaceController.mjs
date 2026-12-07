@@ -105,7 +105,7 @@ export async function getMarketplace(req, res) {
       data: {
         // Owner rulings q226/q228: every offer shows its weekly fee, the price its hire charges.
         grooms: offers.map(o =>
-          publicStaffRow('groom', offerAtLevelPrice('groom', o, 'weeklyFee', o.experience)),
+          publicStaffRow('groom', offerAtLevelPrice('groom', o, 'weeklyFee')),
         ),
         lastRefresh,
         nextFreeRefresh,
@@ -292,13 +292,8 @@ export async function hireFromMarketplace(req, res) {
 
     const groomData = offers[groomIndex];
     // Owner ruling 2026-10-28 (Equoria-nawn5): hiring charges one week at the groom's
-    // star-level price. An offer generated before star levels is placed on a level
-    // from its old skill word and experience, and costs that level's price (q226).
-    const { starLevel, fee: hiringCost } = offerLevelAndFee(
-      'groom',
-      groomData,
-      groomData.experience,
-    );
+    // star-level price. The retirement migration normalizes older cached offers.
+    const { starLevel, fee: hiringCost } = offerLevelAndFee('groom', groomData);
 
     // Equoria-hduc5: fast-path roster-cap reject (mirrors hireGroom). Previously
     // hireFromMarketplace enforced NO cap at all — a user could exceed
@@ -332,8 +327,6 @@ export async function hireFromMarketplace(req, res) {
             data: {
               userId,
               name: `${groomData.firstName} ${groomData.lastName}`,
-              speciality: groomData.specialty,
-              skillLevel: groomData.skillLevel,
               starLevel,
               personality: groomData.personality,
               experience: groomData.experience,
@@ -343,9 +336,8 @@ export async function hireFromMarketplace(req, res) {
               hiredDate: new Date(),
               // Equoria-ypb7d.1: the age this groom entered the game at, drawn
               // uniformly from 18..24 and never recomputed. Note it is INDEPENDENT
-              // of `groomData.experience` (which the generator emits in years by
-              // skill tier): the owner's ruling is a flat 18-24 band, and tying
-              // the draw to the tier would make a master groom systematically
+              // of `groomData.experience`: the owner's ruling is a flat 18-24
+              // band, and tying the draw to experience would make some grooms
               // older and so systematically closer to retiring — a merit-based
               // influence on retirement timing, which the owner's addendum
               // forbids outright.
@@ -524,19 +516,17 @@ export async function getMarketplaceStats(req, res) {
           totalGrooms: 0,
           lastRefresh: 'never',
           refreshCount: 0,
-          qualityDistribution: {},
-          specialtyDistribution: {},
+          starLevelDistribution: {},
         },
       });
     }
 
     const offers = Array.isArray(record.offers) ? record.offers : [];
-    const qualityDistribution = {};
-    const specialtyDistribution = {};
+    const starLevelDistribution = {};
 
     offers.forEach(groom => {
-      qualityDistribution[groom.skillLevel] = (qualityDistribution[groom.skillLevel] || 0) + 1;
-      specialtyDistribution[groom.specialty] = (specialtyDistribution[groom.specialty] || 0) + 1;
+      const { starLevel } = offerLevelAndFee('groom', groom);
+      starLevelDistribution[starLevel] = (starLevelDistribution[starLevel] || 0) + 1;
     });
 
     res.status(200).json({
@@ -546,8 +536,7 @@ export async function getMarketplaceStats(req, res) {
         totalGrooms: offers.length,
         lastRefresh: record.lastRefresh,
         refreshCount: record.refreshCount,
-        qualityDistribution,
-        specialtyDistribution,
+        starLevelDistribution,
         config: {
           refreshIntervalHours: marketplaceConfig.refreshIntervalHours,
           premiumRefreshCost: marketplaceConfig.premiumRefreshCost,

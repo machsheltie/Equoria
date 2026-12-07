@@ -66,9 +66,7 @@ describe('Groom profile and horse personality impact', () => {
     testGroom = await prisma.groom.create({
       data: {
         name: `TestGroom_${randomBytes(4).toString('hex')}_${randomBytes(4).toString('hex')}`,
-        speciality: 'foalCare',
         experience: 5,
-        skillLevel: 'intermediate',
         personality: 'gentle',
         sessionRate: 20.0,
         userId: testUser.id,

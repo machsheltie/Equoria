@@ -226,7 +226,6 @@ describe('horseTemperamentAnalysis — interactions-based paths (Equoria-jkht)',
     interGroom = await prisma.groom.create({
       data: {
         name: `TestFixture-HT-Groom-${ts}`,
-        speciality: 'foalCare',
         personality: 'gentle',
         userId: interUser.id,
         isActive: true,
@@ -369,7 +368,6 @@ describe('horseTemperamentAnalysis — remaining branch coverage (Equoria-rr7)',
     rbrGroom = await prisma.groom.create({
       data: {
         name: `TestFixture-HTA-RBR-Groom-${ts}`,
-        speciality: 'foalCare',
         personality: 'gentle',
         userId: rbrUser.id,
         isActive: true,

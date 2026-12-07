@@ -87,9 +87,7 @@ describe('Equoria-6p398.14 — fee counts only horses the employer owns', () => 
     groom = await prisma.groom.create({
       data: {
         name: `${fixturePrefix}-groom-${tag()}`,
-        speciality: 'general',
         personality: 'gentle',
-        skillLevel: 'novice',
         starLevel: 'rookie',
         startAge: 20,
         userId: employer.id,

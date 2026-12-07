@@ -62,9 +62,7 @@ describe('groom_salary_payments weekKey (Equoria-h7518)', () => {
     groom = await prisma.groom.create({
       data: {
         name: `${fixturePrefix}-Groom-${suffix}`,
-        speciality: 'general',
         personality: 'gentle',
-        skillLevel: 'novice',
         userId: user.id,
       },
     });

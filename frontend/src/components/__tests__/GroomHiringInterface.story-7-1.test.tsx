@@ -11,7 +11,7 @@
  * - Given I am on the groom marketplace
  * - When I browse available grooms
  * - Then I see their stats, personality, and hire cost
- * - And I can filter by specialty and price range
+ * - And I can filter by level and price range
  * - And personality traits are clearly displayed
  * - And hire confirmation shows ongoing costs
  * - And hired grooms appear in my stable
@@ -40,8 +40,7 @@ const marketplaceData: MarketplaceData = {
       marketplaceId: 'groom-budget',
       firstName: 'Tom',
       lastName: 'Fields',
-      specialty: 'foalCare',
-      skillLevel: 'novice',
+      starLevel: 'rookie',
       personality: 'patient',
       experience: 1,
       sessionRate: 30,
@@ -54,8 +53,6 @@ const marketplaceData: MarketplaceData = {
       marketplaceId: 'groom-mid',
       firstName: 'Sarah',
       lastName: 'Johnson',
-      specialty: 'training',
-      skillLevel: 'expert',
       personality: 'energetic',
       experience: 8,
       sessionRate: 100,
@@ -68,8 +65,6 @@ const marketplaceData: MarketplaceData = {
       marketplaceId: 'groom-premium',
       firstName: 'Emma',
       lastName: 'Thompson',
-      specialty: 'showHandling',
-      skillLevel: 'master',
       personality: 'gentle',
       experience: 15,
       sessionRate: 200,
@@ -195,41 +190,41 @@ describe('Story 7-1: Groom Hiring Interface', () => {
   });
 
   // =========================================================================
-  // AC2: I can filter by specialty and price range
+  // AC2: I can filter by level and price range
   // =========================================================================
-  describe('AC2: Filter by specialty and price', () => {
-    it('shows specialty filter control', () => {
+  describe('AC2: Filter by level and price', () => {
+    it('shows the level filter control', () => {
       render(<GroomList userId={1} marketplaceData={marketplaceData} />, {
         wrapper: createWrapper(),
       });
 
-      expect(screen.getByTestId('specialty-filter')).toBeInTheDocument();
+      expect(screen.getByTestId('star-level-filter')).toBeInTheDocument();
     });
 
-    it('filters grooms by specialty correctly', async () => {
+    it('filters grooms by star level', async () => {
       const user = userEvent.setup();
       render(<GroomList userId={1} marketplaceData={marketplaceData} />, {
         wrapper: createWrapper(),
       });
 
-      const specialtyFilter = screen.getByTestId('specialty-filter');
-      await user.selectOptions(specialtyFilter, 'foalCare');
+      const starFilter = screen.getByTestId('star-level-filter');
+      await user.selectOptions(starFilter, 'rookie');
 
-      // Only foal care groom should show
+      // Only the Rookie groom should show
       expect(screen.getByText(/Tom Fields/i)).toBeInTheDocument();
       expect(screen.queryByText(/Sarah Johnson/i)).not.toBeInTheDocument();
       expect(screen.queryByText(/Emma Thompson/i)).not.toBeInTheDocument();
     });
 
-    it('can reset specialty filter to show all grooms', async () => {
+    it('can reset the level filter to show all grooms', async () => {
       const user = userEvent.setup();
       render(<GroomList userId={1} marketplaceData={marketplaceData} />, {
         wrapper: createWrapper(),
       });
 
-      const specialtyFilter = screen.getByTestId('specialty-filter');
-      await user.selectOptions(specialtyFilter, 'foalCare');
-      await user.selectOptions(specialtyFilter, 'all');
+      const starFilter = screen.getByTestId('star-level-filter');
+      await user.selectOptions(starFilter, 'rookie');
+      await user.selectOptions(starFilter, 'all');
 
       // All grooms visible again
       const grid = screen.getByTestId('groom-grid');
@@ -305,13 +300,13 @@ describe('Story 7-1: Groom Hiring Interface', () => {
       expect(within(grid).getByText(/patient/i)).toBeInTheDocument();
     });
 
-    it('shows specialty for each groom', () => {
+    it('shows stars for each groom', () => {
       render(<GroomList userId={1} marketplaceData={marketplaceData} />, {
         wrapper: createWrapper(),
       });
 
-      // Specialties should be visible in the cards
-      expect(screen.getAllByText(/foal.?care|training|show.?handling/i).length).toBeGreaterThan(0);
+      // Each offer shows its current star level.
+      expect(screen.getAllByTestId('staff-level')).toHaveLength(3);
     });
   });
 
@@ -358,8 +353,7 @@ describe('Story 7-1: Groom Hiring Interface', () => {
     const hiredGroomData: Groom = {
       id: 1,
       name: 'Tom Fields',
-      specialty: 'foalCare',
-      skillLevel: 'novice',
+      starLevel: 'rookie',
       personality: 'patient',
       sessionRate: 30,
       experience: 1,
@@ -377,8 +371,6 @@ describe('Story 7-1: Groom Hiring Interface', () => {
         {
           groomId: 1,
           groomName: 'Tom Fields',
-          skillLevel: 'expert',
-          speciality: 'foalCare',
           assignedHorses: 3,
           weeklyFee: 210,
           feeUnpaid: false,
@@ -403,7 +395,7 @@ describe('Story 7-1: Groom Hiring Interface', () => {
       expect(screen.getByText('Tom Fields')).toBeInTheDocument();
     });
 
-    it('shows the hired groom specialty in stable', () => {
+    it('shows the hired groom star level in stable', () => {
       render(
         <MyGroomsDashboard
           userId={1}
@@ -414,9 +406,8 @@ describe('Story 7-1: Groom Hiring Interface', () => {
         { wrapper: createWrapper() }
       );
 
-      // Specialty shown in groom card (formatSpecialty converts 'foalCare' to 'Foal Care')
       const groomCard = screen.getByTestId('groom-card-1');
-      expect(groomCard.textContent).toMatch(/foal.?care/i);
+      expect(within(groomCard).getByTestId('staff-level')).toHaveTextContent('Rookie');
     });
 
     it('shows weekly salary cost in stable dashboard', () => {
@@ -467,29 +458,7 @@ describe('Story 7-1: Groom Hiring Interface', () => {
       });
 
       expect(screen.getByTestId('groom-filters')).toBeInTheDocument();
-      expect(screen.getByLabelText(/specialty/i)).toBeInTheDocument();
-    });
-
-    it('specialty filter has correct options', () => {
-      render(<GroomList userId={1} marketplaceData={marketplaceData} />, {
-        wrapper: createWrapper(),
-      });
-
-      const specialtyFilter = screen.getByTestId('specialty-filter');
-      expect(
-        within(specialtyFilter).getByRole('option', { name: /all specialties/i })
-      ).toBeInTheDocument();
-      expect(
-        within(specialtyFilter).getByRole('option', { name: /foal care/i })
-      ).toBeInTheDocument();
-      // Equoria-x7gw6 / Equoria-lmvlv: the filter offers only the backend's specialties;
-      // "show handling" is not one, so it is not offered.
-      for (const name of [/general/i, /training/i, /medical/i]) {
-        expect(within(specialtyFilter).getByRole('option', { name })).toBeInTheDocument();
-      }
-      expect(
-        within(specialtyFilter).queryByRole('option', { name: /show handling/i })
-      ).not.toBeInTheDocument();
+      expect(screen.getByLabelText(/^level$/i)).toBeInTheDocument();
     });
   });
 });

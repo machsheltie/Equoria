@@ -83,11 +83,7 @@ const poolGroom = {
   name: 'Maeve Corran',
   personality: 'gentle',
   personalityLabel: 'Gentle',
-  skillLevel: 'novice',
-  skillLevelLabel: 'Novice',
   starLevel: 'novice',
-  speciality: 'foalCare',
-  specialityLabel: 'Foal Care',
   bio: 'Knows every foal by name.',
   experience: 3,
   sessionRate: 20,
@@ -127,8 +123,6 @@ const groomMarket: MarketplaceData = {
       marketplaceId: 'mktGroomNew',
       firstName: 'Zed',
       lastName: 'Fisher',
-      specialty: 'general',
-      skillLevel: 'novice',
       starLevel: 'rookie',
       weeklyFee: 100,
       personality: 'gentle',
@@ -362,7 +356,7 @@ describe('riders back for hire, in the rider hire list (Equoria-266h7, q284)', (
 });
 
 describe('grooms back for hire, in the groom hire list (Equoria-266h7, q284)', () => {
-  it('sits in the same list as the new grooms, with stars, personality, care kind and revealed items only', async () => {
+  it('sits in the same list as the new grooms, with stars, personality and revealed items only', async () => {
     server.use(http.get(groomPoolUrl, () => groomPage([poolGroom])));
     renderWith(groomList);
 
@@ -374,7 +368,7 @@ describe('grooms back for hire, in the groom hire list (Equoria-266h7, q284)', (
     expect(within(card).getByRole('heading', { name: 'Maeve Corran' })).toBeInTheDocument();
     expect(within(card).getByTestId('staff-level')).toHaveTextContent('Novice★★');
     expect(card).toHaveTextContent('Gentle');
-    expect(card).toHaveTextContent('Foal Care');
+    expect(card).not.toHaveTextContent('Foal Care');
     // Stored codes never reach the player.
     expect(card).not.toHaveTextContent('foalCare');
     expect(within(card).getByTestId('returning-staff-reveals')).toHaveTextContent('Bold Heart');
@@ -383,13 +377,13 @@ describe('grooms back for hire, in the groom hire list (Equoria-266h7, q284)', (
     ).toBeEnabled();
   });
 
-  it('the specialty filter applies to grooms back for hire too', async () => {
+  it('the star filter applies to grooms back for hire too', async () => {
     server.use(http.get(groomPoolUrl, () => groomPage([poolGroom])));
     const user = userEvent.setup();
     renderWith(groomList);
 
     await screen.findByTestId('returning-groom-77');
-    await user.selectOptions(screen.getByTestId('specialty-filter'), 'general');
+    await user.selectOptions(screen.getByTestId('star-level-filter'), 'rookie');
     expect(screen.queryByTestId('returning-groom-77')).not.toBeInTheDocument();
     expect(screen.getByTestId('groom-card-mktGroomNew')).toBeInTheDocument();
   });

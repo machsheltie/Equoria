@@ -72,9 +72,7 @@ describe('Breeding Prediction System', () => {
     testGroom = await prisma.groom.create({
       data: {
         name: `TestGroom_${randomBytes(4).toString('hex')}_${randomBytes(4).toString('hex')}`,
-        speciality: 'foalCare',
         experience: 10,
-        skillLevel: 'expert',
         personality: 'gentle',
         sessionRate: 25.0,
         userId: testUser.id,

@@ -85,9 +85,7 @@ describe('Equoria-fby1t — the player can see how old their groom is', () => {
     groom = await prisma.groom.create({
       data: {
         name: `${fixturePrefix}-groom-${suffix}`,
-        speciality: 'general',
         personality: 'gentle',
-        skillLevel: 'novice',
         startAge: fixtureStartAge,
         careerWeeks: fixtureCareerWeeks,
         userId: user.id,
@@ -128,9 +126,7 @@ describe('Equoria-fby1t — the player can see how old their groom is', () => {
     const ageless = await prisma.groom.create({
       data: {
         name: `${fixturePrefix}-ageless-${tag()}`,
-        speciality: 'general',
         personality: 'gentle',
-        skillLevel: 'novice',
         careerWeeks: 4,
         userId: user.id,
       },

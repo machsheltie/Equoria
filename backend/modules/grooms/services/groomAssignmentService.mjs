@@ -78,7 +78,7 @@ export async function assertOwnerStillHoldsHorseAndGroomTx(tx, { horseId, groomI
 
 /**
  * Get assignment limits for a groom
- * @param {Object} groom - Groom object with skillLevel
+ * @param {Object} groom - Groom object with an ID
  * @returns {Object} Assignment limits and current status
  */
 export async function getGroomAssignmentLimits(groom) {
@@ -118,7 +118,6 @@ export async function validateAssignmentEligibility(groomId, horseId, userId) {
       select: {
         id: true,
         name: true,
-        skillLevel: true,
         isActive: true,
         userId: true,
       },
@@ -254,8 +253,7 @@ export async function createAssignment(groomId, horseId, userId, options = {}) {
             select: {
               id: true,
               name: true,
-              skillLevel: true,
-              speciality: true,
+              starLevel: true,
               personality: true,
             },
           },
@@ -377,8 +375,7 @@ export async function getUserAssignments(userId, filters = {}) {
         select: {
           id: true,
           name: true,
-          skillLevel: true,
-          speciality: true,
+          starLevel: true,
           personality: true,
           sessionRate: true,
         },

@@ -56,7 +56,6 @@ beforeAll(async () => {
   groom = await prisma.groom.create({
     data: {
       name: `TestFixture-GroomBonusGroom-${Date.now()}`,
-      speciality: 'foalCare',
       personality: 'gentle',
       starLevel: 'rookie',
       userId: user.id,

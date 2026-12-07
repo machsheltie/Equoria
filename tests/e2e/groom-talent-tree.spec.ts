@@ -56,10 +56,8 @@ test.describe.serial('Groom Detail without the retired talent tree (Equoria-car5
     const groom = await prisma.groom.create({
       data: {
         name: `TestFixture-TalentGroom-${crypto.randomBytes(4).toString('hex')}`,
-        speciality: 'foalCare',
         personality: seedPersonality,
         starLevel: seedStarLevel,
-        skillLevel: 'master',
         userId: user.id,
         isActive: true,
       },

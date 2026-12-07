@@ -51,9 +51,7 @@ describe('Trait History Service', () => {
     testGroom = await prisma.groom.create({
       data: {
         name: 'Service Test Groom',
-        speciality: 'foalCare',
         experience: 10,
-        skillLevel: 'intermediate',
         personality: 'patient',
         sessionRate: 20.0,
         userId: testUser.id,

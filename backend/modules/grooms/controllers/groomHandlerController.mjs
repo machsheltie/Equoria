@@ -55,8 +55,7 @@ export async function getHorseHandler(req, res) {
           ? {
               id: handlerData.groom.id,
               name: handlerData.groom.name,
-              skillLevel: handlerData.groom.skillLevel,
-              speciality: handlerData.groom.speciality,
+              starLevel: handlerData.groom.starLevel,
               personality: handlerData.groom.personality,
               experience: handlerData.groom.experience,
             }

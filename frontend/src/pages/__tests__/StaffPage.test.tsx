@@ -40,8 +40,7 @@ function renderPage() {
 const groom = (id: number, name: string) => ({
   id,
   name,
-  skillLevel: 'expert',
-  speciality: 'foalCare',
+  starLevel: 'intermediate',
   personality: 'gentle',
   experience: 3,
   sessionRate: 15,
@@ -129,7 +128,7 @@ describe('StaffPage', () => {
     expect(within(row).getByText('Alice Thornton')).toBeInTheDocument();
     expect(within(row).getByText(/Paid this week/)).toBeInTheDocument();
     expect(within(row).getByText(/300 coins a week/)).toBeInTheDocument();
-    expect(within(row).getByText(/raising foals/)).toBeInTheDocument();
+    expect(within(row).getByTestId('staff-level')).toHaveTextContent('Intermediate');
     const button = within(row).getByTestId('pay-groom-1');
     expect(button).toHaveTextContent('Pay Groom · 300 coins');
     expect(button).toBeDisabled();

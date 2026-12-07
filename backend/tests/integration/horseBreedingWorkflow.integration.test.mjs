@@ -314,7 +314,6 @@ describe('🐎 INTEGRATION: Complete Horse Breeding Workflow', () => {
     const playerGroom = await prisma.groom.create({
       data: {
         name: 'Integration Test Groom',
-        speciality: 'foalCare',
         personality: 'gentle',
         userId: testUser.id,
         isActive: true,
@@ -335,7 +334,7 @@ describe('🐎 INTEGRATION: Complete Horse Breeding Workflow', () => {
     });
 
     expect(dbAssignment).toBeTruthy();
-    expect(dbAssignment.groom.speciality).toBe('foalCare');
+    expect(dbAssignment.groom).not.toHaveProperty('speciality');
 
     const assignedGroom = dbAssignment.groom;
 
@@ -405,7 +404,7 @@ describe('🐎 INTEGRATION: Complete Horse Breeding Workflow', () => {
 
     // Groom care system
     expect(foalWithFamily.groomAssignments).toHaveLength(1);
-    expect(foalWithFamily.groomAssignments[0].groom.speciality).toBe('foalCare');
+    expect(foalWithFamily.groomAssignments[0].groom).not.toHaveProperty('speciality');
     expect(foalWithFamily.groomInteractions).toHaveLength(1);
 
     // Development tracking
@@ -429,7 +428,7 @@ describe('🐎 INTEGRATION: Complete Horse Breeding Workflow', () => {
     expect(Array.isArray(foal.epigeneticModifiers.positive)).toBe(true);
 
     // Groom specialization rules
-    expect(assignedGroom.speciality).toBe('foalCare'); // Correct specialty for foal
+    expect(assignedGroom).not.toHaveProperty('speciality');
 
     // Data integrity
     expect(foal.sireId).toBe(stallion.id);

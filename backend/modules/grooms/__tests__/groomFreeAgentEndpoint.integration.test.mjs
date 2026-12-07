@@ -78,9 +78,7 @@ async function makeFreeGroom(label, { withClosedEngagement, formerEmployerId }) 
   const groom = await prisma.groom.create({
     data: {
       name: `${fixturePrefix}-${label}-${tag()}`,
-      speciality: 'general',
       personality: 'gentle',
-      skillLevel: 'novice',
       starLevel: 'novice',
       startAge: 20,
       sessionRate,
@@ -383,9 +381,7 @@ describe('Equoria-ypb7d.2 — GET/POST /api/v1/groom-marketplace/free-agents ove
     const created = await prisma.groom.createManyAndReturn({
       data: Array.from({ length: 10 }, (_, i) => ({
         name: `${fixturePrefix}-roster-${i}-${tag()}`,
-        speciality: 'general',
         personality: 'gentle',
-        skillLevel: 'novice',
         starLevel: 'novice',
         startAge: 20,
         sessionRate,

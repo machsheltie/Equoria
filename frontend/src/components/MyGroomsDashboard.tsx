@@ -52,7 +52,6 @@ import {
   feeForGroom as feeForGroomIn,
   filterAndSortGrooms,
 } from './groom/myGroomsRoster';
-import { groomSpecialtyTitle } from '@/lib/staffLabels';
 import StaffLevelStars from '@/components/common/StaffLevelStars';
 import { staffLevelLabel, staffLevelOrder } from '@/lib/staffLevels';
 
@@ -79,8 +78,7 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
   const [isHorsePickerOpen, setIsHorsePickerOpen] = useState(false);
   const { data: userHorses = [], isLoading: horsesLoading } = useHorses();
-  const [skillLevelFilter, setSkillLevelFilter] = useState<string>('all');
-  const [specialtyFilter, setSpecialtyFilter] = useState<string>('all');
+  const [starLevelFilter, setStarLevelFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<string>('name');
   const [expandedPersonalityId, setExpandedPersonalityId] = useState<number | null>(null);
   // Equoria-cbkw — which groom's metrics + assignment-history panel is open.
@@ -252,8 +250,7 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
   const filteredAndSortedGrooms = filterAndSortGrooms(finalGrooms, {
     assignments: finalAssignments,
     salary: finalSalaryCosts,
-    skillLevelFilter,
-    specialtyFilter,
+    starLevelFilter,
     sortBy,
     maxHorses,
   });
@@ -334,15 +331,15 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
         <Surface variant="subtle" className="flex flex-wrap gap-6 mb-8 p-4">
           <div className="flex-1 min-w-[200px]">
             <label
-              htmlFor="skill-filter"
+              htmlFor="groom-star-filter"
               className="type-label block text-[var(--text-secondary)] mb-2"
             >
               Filter by Level
             </label>
             <Select
-              id="skill-filter"
-              value={skillLevelFilter}
-              onChange={(e) => setSkillLevelFilter(e.target.value)}
+              id="groom-star-filter"
+              value={starLevelFilter}
+              onChange={(e) => setStarLevelFilter(e.target.value)}
               className="w-full"
             >
               <option value="all">All Levels</option>
@@ -351,27 +348,6 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
                   {staffLevelLabel(level)}
                 </option>
               ))}
-            </Select>
-          </div>
-
-          <div className="flex-1 min-w-[200px]">
-            <label
-              htmlFor="specialty-filter"
-              className="type-label block text-[var(--text-secondary)] mb-2"
-            >
-              Filter by Specialty
-            </label>
-            <Select
-              id="specialty-filter"
-              value={specialtyFilter}
-              onChange={(e) => setSpecialtyFilter(e.target.value)}
-              className="w-full"
-            >
-              <option value="all">All Specialties</option>
-              <option value="foalCare">Foal Care</option>
-              <option value="general">General</option>
-              <option value="training">Training</option>
-              <option value="medical">Medical</option>
             </Select>
           </div>
 
@@ -422,9 +398,6 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
                 <div className="flex items-center gap-2 mt-3">
                   <span className="px-3 py-1 text-xs font-bold uppercase tracking-tighter rounded-[var(--radius-sm)] bg-[var(--role-neutral-bg)] text-[var(--role-neutral-text)] border border-[var(--role-neutral-border)]">
                     <StaffLevelStars level={groom.starLevel} />
-                  </span>
-                  <span className="px-3 py-1 text-xs font-bold uppercase tracking-tighter rounded-[var(--radius-sm)] bg-[var(--role-success-bg)] text-[var(--role-success-text)] border border-[var(--role-success-border)]">
-                    {groomSpecialtyTitle(groom.specialty)}
                   </span>
                   {/* Equoria-fby1t: "Show a groom's age always" — with the other facts
                       a player knows about who this groom IS, in the same chip. */}

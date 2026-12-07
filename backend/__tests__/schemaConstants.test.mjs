@@ -12,10 +12,6 @@ import {
   conformationClassValues,
   competitionPlacements,
   competitionPlacementValues,
-  groomSpecialties,
-  groomSpecialtyValues,
-  groomSkillLevels,
-  groomSkillLevelValues,
   groomPersonalities,
   groomPersonalityValues,
   groomInteractionTypes,
@@ -194,38 +190,6 @@ describe('competitionPlacementValues', () => {
 });
 
 // ─── GROOM constants ──────────────────────────────────────────────────────────
-
-describe('groomSpecialties', () => {
-  it('is an object with string values', () => {
-    expect(typeof groomSpecialties).toBe('object');
-    for (const v of Object.values(groomSpecialties)) {
-      expect(typeof v).toBe('string');
-    }
-  });
-});
-
-describe('groomSpecialtyValues', () => {
-  it('is a non-empty array', () => {
-    expect(Array.isArray(groomSpecialtyValues)).toBe(true);
-    expect(groomSpecialtyValues.length).toBeGreaterThan(0);
-  });
-});
-
-describe('groomSkillLevels', () => {
-  it('is an object with string values', () => {
-    expect(typeof groomSkillLevels).toBe('object');
-    for (const v of Object.values(groomSkillLevels)) {
-      expect(typeof v).toBe('string');
-    }
-  });
-});
-
-describe('groomSkillLevelValues', () => {
-  it('is a non-empty array', () => {
-    expect(Array.isArray(groomSkillLevelValues)).toBe(true);
-    expect(groomSkillLevelValues.length).toBeGreaterThan(0);
-  });
-});
 
 describe('groomPersonalities', () => {
   it('contains exactly the four canonical personalities', () => {

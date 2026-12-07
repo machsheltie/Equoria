@@ -92,8 +92,6 @@ describe('Equoria-5v6g: groom horse auto-updates GroomHorseSynergy', () => {
     groom = await prisma.groom.create({
       data: {
         name: `${TAG}-Groom`,
-        speciality: 'foalCare',
-        skillLevel: 'intermediate',
         personality: 'patient',
         experience: 5,
         sessionRate: 20,

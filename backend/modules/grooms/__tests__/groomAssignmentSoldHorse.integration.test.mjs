@@ -72,7 +72,6 @@ beforeEach(async () => {
   groom = await prisma.groom.create({
     data: {
       name: `TestFixture-9e5ff-groom-${rand()}`,
-      speciality: 'foalCare',
       personality: 'gentle',
       userId: seller.id,
     },

@@ -68,8 +68,6 @@ describe('Equoria-bvddn.7 — the player-built groom hire is retired', () => {
   it('POST /grooms/hire answers 404 to a signed-in player and creates no groom or charge', async () => {
     const res = await authed(request(app).post('/api/v1/grooms/hire')).send({
       name: `${fixturePrefix}-built-${randomBytes(3).toString('hex')}`,
-      speciality: 'foalCare',
-      skillLevel: 'master',
       personality: 'gentle',
       experience: 20,
     });

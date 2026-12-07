@@ -6,14 +6,11 @@
  * the map has not been taught reads as a generic authored phrase, never the
  * stored value.
  *
- * One map per domain. Skill levels and personalities are shared by all three
- * kinds of staff (the sets differ per kind, so one map holds the union). The
- * groom specialty chip title lives here too; the sentence-register phrase for a
- * specialty stays in groomSpecialtyLabels.ts.
+ * Personality labels are shared across staff. Riders and grooms display their
+ * levels with StaffLevelStars.
  */
 
 const skillLevelLabels: Readonly<Record<string, string>> = Object.freeze({
-  // Groom: novice, intermediate, expert, master.
   novice: 'Novice',
   intermediate: 'Intermediate',
   expert: 'Expert',
@@ -64,23 +61,3 @@ export function personalityLabel(personality: string | null | undefined): string
 /** Exported so the test can prove every stored staff value is covered. */
 export const knownSkillLevelLabels = skillLevelLabels;
 export const knownPersonalityLabels = personalityLabels;
-
-/**
- * A groom's specialty as a title-cased chip. An unknown value reads as a generic
- * authored phrase, never the stored value.
- */
-const groomSpecialtyTitles: Readonly<Record<string, string>> = Object.freeze({
-  foalCare: 'Foal Care',
-  general: 'Everyday Care',
-  training: 'Training Support',
-  medical: 'Medical Care',
-  // Legacy strings that appear only in older fixtures.
-  generalGrooming: 'Grooming',
-  specializedDisciplines: 'Specialist Disciplines',
-});
-
-export function groomSpecialtyTitle(specialty: string | null | undefined): string {
-  return lookup(groomSpecialtyTitles, specialty, 'Everyday Care');
-}
-
-export const knownGroomSpecialtyTitles = groomSpecialtyTitles;

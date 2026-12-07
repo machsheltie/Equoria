@@ -47,8 +47,7 @@ export async function getEnhancedInteractions(req, res) {
         select: {
           id: true,
           name: true,
-          speciality: true,
-          skillLevel: true,
+          starLevel: true,
           personality: true,
           sessionRate: true,
         },
@@ -83,7 +82,7 @@ export async function getEnhancedInteractions(req, res) {
     const relationshipLevel = calculateRelationshipLevel(bondingPoints);
 
     // Get available interactions
-    const availableInteractions = getAvailableInteractions(groom, horse);
+    const availableInteractions = getAvailableInteractions(horse);
 
     // Get interaction history for this pair
     const recentInteractions = await prisma.groomInteraction.findMany({
@@ -113,8 +112,7 @@ export async function getEnhancedInteractions(req, res) {
         groom: {
           id: groom.id,
           name: groom.name,
-          speciality: groom.speciality,
-          skillLevel: groom.skillLevel,
+          starLevel: groom.starLevel,
           personality: groom.personality,
           sessionRate: groom.sessionRate,
         },
@@ -131,7 +129,7 @@ export async function getEnhancedInteractions(req, res) {
         relationship: relationshipSummary(bondingPoints, relationshipLevel),
         availableInteractions,
         recentInteractions,
-        recommendations: generateInteractionRecommendations(groom, horse, relationshipLevel),
+        recommendations: generateInteractionRecommendations(horse, relationshipLevel),
       },
     });
   } catch (error) {
@@ -237,7 +235,7 @@ function relationshipSummary(bondingPoints, relationshipLevel) {
   };
 }
 
-export function generateInteractionRecommendations(groom, horse, relationshipLevel) {
+export function generateInteractionRecommendations(horse, relationshipLevel) {
   const recommendations = [];
 
   // Based on relationship level
@@ -249,16 +247,15 @@ export function generateInteractionRecommendations(groom, horse, relationshipLev
     });
   }
 
-  // Based on groom specialty
   // Equoria-9ty8: horse.age is game-years (post Equoria-son6). Previously
   // compared against 1095 (the day-count for 3 years), which after the son6
   // migration was always true (every horse < 1095 years), causing the foalCare
   // recommendation to fire for adult horses too. Foal-care window = 0-3 years.
-  if (groom.speciality === 'foalCare' && liveHorseAgeYears(horse) < 3) {
+  if (liveHorseAgeYears(horse) < 3) {
     recommendations.push({
       type: 'enrichment',
       variation: 'Sensory Exploration',
-      reason: 'Perfect match for foal care specialist',
+      reason: 'Introduce a young horse to new sights and sounds',
     });
   }
 

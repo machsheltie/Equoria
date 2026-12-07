@@ -40,8 +40,7 @@ export async function getSalaryPaymentHistory(userId, limit = 50) {
           select: {
             id: true,
             name: true,
-            skillLevel: true,
-            speciality: true,
+            starLevel: true,
           },
         },
       },
@@ -85,9 +84,7 @@ export async function calculateUserSalaryCost(userId) {
       select: {
         id: true,
         name: true,
-        skillLevel: true,
         starLevel: true,
-        speciality: true,
         feeUnpaidSince: true,
       },
     });
@@ -108,8 +105,7 @@ export async function calculateUserSalaryCost(userId) {
       breakdown.push({
         groomId: groom.id,
         groomName: groom.name,
-        skillLevel: groom.skillLevel,
-        speciality: groom.speciality,
+        starLevel: groom.starLevel,
         assignedHorses,
         weeklyFee,
         feeUnpaid: groom.feeUnpaidSince !== null,

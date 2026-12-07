@@ -147,7 +147,6 @@ describe('CWE-639 wave-3 sweep (Equoria-1i6w)', () => {
       data: {
         name: `CweGroomW3A-${randomBytes(8).toString('hex')}`,
         userId: userA.id,
-        speciality: 'TRAINING',
         personality: 'patient',
       },
     });
@@ -155,7 +154,6 @@ describe('CWE-639 wave-3 sweep (Equoria-1i6w)', () => {
       data: {
         name: `CweGroomW3B-${randomBytes(8).toString('hex')}`,
         userId: userB.id,
-        speciality: 'CARE',
         personality: 'gentle',
       },
     });

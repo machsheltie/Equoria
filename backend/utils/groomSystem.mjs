@@ -11,70 +11,6 @@ import { eligibleFoalEnrichmentTasks, foalGroomingTasks } from '../config/groomC
 export { assignGroomToFoal } from '../modules/grooms/services/groomFoalAssignmentService.mjs';
 
 /**
- * Groom specialties and their bonding modifiers
- */
-export const groomSpecialties = {
-  foalCare: {
-    name: 'Foal Care Specialist',
-    description: 'Specialized in caring for young horses',
-    bondingModifier: 1.5,
-    preferredActivities: ['dailyCare', 'feeding', 'grooming'],
-  },
-  general: {
-    name: 'General Caretaker',
-    description: 'well-rounded horse care experience',
-    bondingModifier: 1.0,
-    preferredActivities: ['dailyCare', 'grooming', 'exercise'],
-  },
-  training: {
-    name: 'Training Assistant',
-    description: 'Focused on training and exercise',
-    bondingModifier: 1.2,
-    preferredActivities: ['exercise', 'training', 'dailyCare'],
-  },
-  medical: {
-    name: 'Veterinary Assistant',
-    description: 'Medical care and health monitoring',
-    bondingModifier: 0.9,
-    preferredActivities: ['medicalCheck', 'dailyCare', 'feeding'],
-  },
-};
-
-/**
- * Skill level modifiers for bonding and cost
- */
-export const skillLevels = {
-  novice: {
-    name: 'Novice',
-    bondingModifier: 0.8,
-    costModifier: 0.7,
-    errorChance: 0.15,
-    description: 'New to horse care',
-  },
-  intermediate: {
-    name: 'Intermediate',
-    bondingModifier: 1.0,
-    costModifier: 1.0,
-    errorChance: 0.08,
-    description: 'Experienced caretaker',
-  },
-  expert: {
-    name: 'Expert',
-    bondingModifier: 1.3,
-    costModifier: 1.5,
-    errorChance: 0.03,
-    description: 'Highly skilled professional',
-  },
-  master: {
-    name: 'Master',
-    bondingModifier: 1.6,
-    costModifier: 2.0,
-    errorChance: 0.01,
-    description: 'Elite horse care specialist',
-  },
-};
-
-/**
  * Personality traits and their effects
  */
 export const personalityTraits = {
@@ -106,12 +42,11 @@ export const personalityTraits = {
 export const defaultGrooms = [
   {
     name: 'Sarah Johnson',
-    speciality: 'foalCare',
     experience: 5,
-    skillLevel: 'intermediate',
+    starLevel: 'rookie',
     personality: 'gentle',
     sessionRate: 18.0,
-    bio: 'Experienced foal care specialist with a gentle touch.',
+    bio: 'Experienced with young horses and known for a gentle touch.',
     availability: {
       monday: true,
       tuesday: true,
@@ -124,9 +59,8 @@ export const defaultGrooms = [
   },
   {
     name: 'Mike Rodriguez',
-    speciality: 'general',
     experience: 8,
-    skillLevel: 'expert',
+    starLevel: 'rookie',
     personality: 'patient',
     sessionRate: 25.0,
     bio: 'Veteran horse caretaker with extensive experience.',
@@ -142,12 +76,11 @@ export const defaultGrooms = [
   },
   {
     name: 'Emma Thompson',
-    speciality: 'training',
     experience: 3,
-    skillLevel: 'intermediate',
+    starLevel: 'rookie',
     personality: 'energetic',
     sessionRate: 20.0,
-    bio: 'Young trainer focused on exercise and development.',
+    bio: 'Brings energy and patience to the stable.',
     availability: {
       monday: true,
       tuesday: true,

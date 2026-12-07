@@ -195,7 +195,6 @@ describe('groomLegacyService — DB fixture branch coverage (Equoria-jkht)', () 
     glsGroomActive = await prisma.groom.create({
       data: {
         name: `TestFixture-GLS-Active-${ts}`,
-        speciality: 'general',
         personality: 'gentle',
         retired: false,
         userId: glsUser.id,
@@ -205,7 +204,6 @@ describe('groomLegacyService — DB fixture branch coverage (Equoria-jkht)', () 
     glsGroomLowLevel = await prisma.groom.create({
       data: {
         name: `TestFixture-GLS-LowLevel-${ts}`,
-        speciality: 'general',
         personality: 'gentle',
         retired: true,
         userId: glsUser.id,
@@ -215,7 +213,6 @@ describe('groomLegacyService — DB fixture branch coverage (Equoria-jkht)', () 
     glsGroomEligible = await prisma.groom.create({
       data: {
         name: `TestFixture-GLS-Eligible-${ts}`,
-        speciality: 'general',
         personality: 'patient',
         retired: true,
         experience: 200,
@@ -227,7 +224,6 @@ describe('groomLegacyService — DB fixture branch coverage (Equoria-jkht)', () 
     glsGroomHasLegacy = await prisma.groom.create({
       data: {
         name: `TestFixture-GLS-HasLegacy-${ts}`,
-        speciality: 'general',
         personality: 'energetic',
         retired: true,
         userId: glsUser.id,
@@ -238,7 +234,6 @@ describe('groomLegacyService — DB fixture branch coverage (Equoria-jkht)', () 
     glsProtegeStub = await prisma.groom.create({
       data: {
         name: `TestFixture-GLS-ProtegeStub-${ts}`,
-        speciality: 'general',
         personality: 'gentle',
         userId: glsUser.id,
       },
@@ -259,7 +254,6 @@ describe('groomLegacyService — DB fixture branch coverage (Equoria-jkht)', () 
     glsExpertMentor = await prisma.groom.create({
       data: {
         name: `TestFixture-GLS-ExpertMentor-${ts}`,
-        speciality: 'general',
         personality: 'gentle',
         retired: true,
         starLevel: 'expert',
@@ -269,7 +263,6 @@ describe('groomLegacyService — DB fixture branch coverage (Equoria-jkht)', () 
     glsExpertProtege = await prisma.groom.create({
       data: {
         name: `TestFixture-GLS-ExpertProtege-${ts}`,
-        speciality: 'general',
         personality: 'patient',
         userId: glsUser.id,
       },

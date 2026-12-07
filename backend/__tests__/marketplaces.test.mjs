@@ -39,28 +39,6 @@ describe('marketplaceConfig', () => {
   it('has premiumRefreshCost of 100', () => {
     expect(marketplaceConfig.premiumRefreshCost).toBe(100);
   });
-
-  it('qualityDistribution sums to 100', () => {
-    const sum = Object.values(marketplaceConfig.qualityDistribution).reduce((a, b) => a + b, 0);
-    expect(sum).toBe(100);
-  });
-
-  it('specialtyDistribution sums to 100', () => {
-    const sum = Object.values(marketplaceConfig.specialtyDistribution).reduce((a, b) => a + b, 0);
-    expect(sum).toBe(100);
-  });
-
-  it('has experienceRanges for all skill levels', () => {
-    for (const level of ['novice', 'intermediate', 'expert', 'master']) {
-      expect(marketplaceConfig.experienceRanges[level]).toBeDefined();
-    }
-  });
-
-  it('has baseSessionRates for all skill levels', () => {
-    for (const level of ['novice', 'intermediate', 'expert', 'master']) {
-      expect(typeof marketplaceConfig.baseSessionRates[level]).toBe('number');
-    }
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -71,8 +49,8 @@ describe('generateRandomGroom', () => {
     const g = generateRandomGroom();
     expect(typeof g.firstName).toBe('string');
     expect(typeof g.lastName).toBe('string');
-    expect(typeof g.specialty).toBe('string');
-    expect(typeof g.skillLevel).toBe('string');
+    expect(g).not.toHaveProperty('specialty');
+    expect(g.starLevel).toBe('rookie');
     expect(typeof g.personality).toBe('string');
     expect(typeof g.experience).toBe('number');
     expect(typeof g.sessionRate).toBe('number');
@@ -86,20 +64,6 @@ describe('generateRandomGroom', () => {
     expect(g.marketplaceId.startsWith('mkt-')).toBe(true);
   });
 
-  it('skillLevel is one of known levels', () => {
-    const valid = new Set(['novice', 'intermediate', 'expert', 'master']);
-    for (let i = 0; i < 20; i++) {
-      expect(valid.has(generateRandomGroom().skillLevel)).toBe(true);
-    }
-  });
-
-  it('specialty is one of known specialties', () => {
-    const valid = new Set(['general', 'foalCare', 'training', 'medical']);
-    for (let i = 0; i < 20; i++) {
-      expect(valid.has(generateRandomGroom().specialty)).toBe(true);
-    }
-  });
-
   it('personality is one of known personalities', () => {
     const valid = new Set(['gentle', 'energetic', 'patient', 'strict']);
     for (let i = 0; i < 20; i++) {
@@ -107,12 +71,11 @@ describe('generateRandomGroom', () => {
     }
   });
 
-  it('experience is within skill level range', () => {
+  it('Rookie starts with one or two years of experience', () => {
     for (let i = 0; i < 30; i++) {
       const g = generateRandomGroom();
-      const range = marketplaceConfig.experienceRanges[g.skillLevel];
-      expect(g.experience).toBeGreaterThanOrEqual(range.min);
-      expect(g.experience).toBeLessThanOrEqual(range.max);
+      expect(g.experience).toBeGreaterThanOrEqual(1);
+      expect(g.experience).toBeLessThanOrEqual(2);
     }
   });
 
@@ -151,7 +114,7 @@ describe('generateMarketplace', () => {
     const m = generateMarketplace(3);
     for (const g of m) {
       expect(typeof g.firstName).toBe('string');
-      expect(typeof g.skillLevel).toBe('string');
+      expect(g.starLevel).toBe('rookie');
       expect(g.availability).toBe(true);
     }
   });
@@ -364,13 +327,6 @@ describe('generateRandomTrainer', () => {
     for (let i = 0; i < 30; i++) {
       const t = generateRandomTrainer();
       expect(t.sessionRate).toBe(staffLevelFee(t.starLevel));
-    }
-  });
-
-  it('skillLevel is one of known levels', () => {
-    const valid = new Set(Object.keys(trainerMarketplaceConfig.skillDistribution));
-    for (let i = 0; i < 20; i++) {
-      expect(valid.has(generateRandomTrainer().skillLevel)).toBe(true);
     }
   });
 });

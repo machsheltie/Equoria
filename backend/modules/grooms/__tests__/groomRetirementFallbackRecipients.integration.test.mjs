@@ -102,9 +102,7 @@ describe('Equoria-ic0vv — processRetirement for a groom on nobody’s staff', 
     groom = await prisma.groom.create({
       data: {
         name: `${fixturePrefix}-groom-${tag()}`,
-        speciality: 'foalCare',
         personality: 'gentle',
-        skillLevel: 'intermediate',
         careerWeeks: 5,
         startAge: fixtureStartAge,
         userId: null,

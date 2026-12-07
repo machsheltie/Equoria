@@ -83,14 +83,12 @@ async function makeUser(money) {
   return u;
 }
 
-async function makeGroomAssignment(user, { skillLevel = 'novice', speciality = 'general' } = {}) {
+async function makeGroomAssignment(user) {
   const tag = uniq();
   const groom = await prisma.groom.create({
     data: {
       name: `${fixturePrefix}-Groom-${tag}`,
-      speciality,
       personality: 'gentle',
-      skillLevel,
       // Owner ruling 2026-10-28 (q228): a Rookie groom costs 100 a week.
       starLevel: 'rookie',
       userId: user.id,
@@ -200,10 +198,7 @@ describe('groomSalaryService.processWeeklySalaries — happy path (Equoria-7r67q
 
   beforeEach(async () => {
     user = await makeUser(500);
-    const made = await makeGroomAssignment(user, {
-      skillLevel: 'expert',
-      speciality: 'showHandling',
-    }); // q228: a Rookie groom = 100/week, whatever the skill or horses.
+    const made = await makeGroomAssignment(user); // q228: a Rookie groom = 100/week, whatever the skill or horses.
     groom = made.groom;
   });
 
@@ -287,7 +282,7 @@ describe('groomSalaryService.processWeeklySalaries — happy path (Equoria-7r67q
 describe('groomSalaryService.processWeeklySalaries — insufficient funds (Equoria-7r67q)', () => {
   it('thin wallet does NOT debit, does NOT credit burn (for this user), and routes to grace-period branch', async () => {
     const user = await makeUser(10); // far less than the 100 Rookie groom fee
-    await makeGroomAssignment(user, { skillLevel: 'novice', speciality: 'general' });
+    await makeGroomAssignment(user);
 
     const userBefore = await getUserMoney(user.id);
 
@@ -348,7 +343,7 @@ describe('groomSalaryService.processWeeklySalaries — TOCTOU sentinel (Equoria-
     // predicate wins; the other throws InsufficientFundsError and routes to the
     // grace-period branch.
     const user = await makeUser(100);
-    await makeGroomAssignment(user, { skillLevel: 'novice', speciality: 'general' });
+    await makeGroomAssignment(user);
 
     const userBefore = await getUserMoney(user.id);
     expect(userBefore).toBe(100);

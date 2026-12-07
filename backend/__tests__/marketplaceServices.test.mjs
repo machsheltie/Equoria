@@ -52,8 +52,8 @@ describe('groomMarketplace — generateRandomGroom', () => {
     const groom = generateRandomGroom();
     expect(groom).toHaveProperty('firstName');
     expect(groom).toHaveProperty('lastName');
-    expect(groom).toHaveProperty('specialty');
-    expect(groom).toHaveProperty('skillLevel');
+    expect(groom).not.toHaveProperty('specialty');
+    expect(groom).not.toHaveProperty('skillLevel');
     expect(groom).toHaveProperty('personality');
     expect(typeof groom.experience).toBe('number');
     expect(typeof groom.sessionRate).toBe('number');
@@ -62,10 +62,8 @@ describe('groomMarketplace — generateRandomGroom', () => {
     expect(groom.marketplaceId).toMatch(/^mkt-/);
   });
 
-  it('skillLevel is one of the defined quality distribution keys', () => {
-    const validSkillLevels = Object.keys(marketplaceConfig.qualityDistribution);
-    const groom = generateRandomGroom();
-    expect(validSkillLevels).toContain(groom.skillLevel);
+  it('generates a Rookie priced at 100', () => {
+    expect(generateRandomGroom()).toMatchObject({ starLevel: 'rookie', weeklyFee: 100 });
   });
 });
 
@@ -122,7 +120,7 @@ describe('groomMarketplace — marketplaceConfig export', () => {
     expect(typeof marketplaceConfig.refreshIntervalHours).toBe('number');
     // Owner ruling 2026-10-28 (q177): every new groom on the hiring list is a Rookie,
     // from the novice tier. Old contract: novice 40%.
-    expect(marketplaceConfig.qualityDistribution.novice).toBe(100);
+    expect(generateRandomGroom().starLevel).toBe('rookie');
   });
 });
 

@@ -215,15 +215,12 @@ describe('Player bodies cannot carry trait fields (Equoria-gu8jk)', () => {
     const PROTEGE = {
       name: 'TestFixture Protege',
       personality: 'calm',
-      skillLevel: 'novice',
-      speciality: 'foalCare',
     };
 
     beforeAll(async () => {
       mentor = await prisma.groom.create({
         data: {
           name: `TestFixture-gu8jk-mentor-${randomBytes(4).toString('hex')}`,
-          speciality: 'foalCare',
           personality: 'gentle',
           userId: player.id,
           experience: 2000,

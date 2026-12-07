@@ -48,8 +48,6 @@ export interface GroomRetiredHorse {
 export interface GroomRetiredNotificationPayload {
   groomId: number;
   groomName: string;
-  speciality: string;
-  skillLevel: string;
   level: number;
   /**
    * The groom's age in game-years at retirement (Equoria-maeba, owner ruling

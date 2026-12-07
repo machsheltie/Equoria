@@ -34,21 +34,12 @@ import type {
 import { staffPoolPageSize, type PoolGroomList } from './staffPoolTypes.js';
 
 export const groomsApi = {
-  // Equoria-j2a51: the real backend returns { success, grooms: [...], ... }
-  // (NO top-level `data` key, so apiClient hands back the whole envelope, not
-  // the array) and each row's specialty field is the British-spelled
-  // `speciality` (Prisma) — the frontend Groom type uses `specialty`. Extract
-  // the array and normalise the field here so the dashboard renders real grooms
-  // instead of crashing (finalGrooms.filter / formatSpecialty(undefined)).
+  // The groom roster comes in an envelope without a top-level data key.
   getUserGrooms: async (userId: string | number): Promise<Groom[]> => {
-    const res = await apiClient.get<unknown>(`/api/v1/grooms/user/${userId}`);
-    const list: unknown[] = Array.isArray(res)
-      ? res
-      : ((res as { grooms?: unknown[] } | null | undefined)?.grooms ?? []);
-    return list.map((g) => {
-      const row = g as Record<string, unknown>;
-      return { ...row, specialty: (row.specialty ?? row.speciality ?? '') as string } as Groom;
-    });
+    const response = await apiClient.get<Groom[] | { grooms: Groom[] }>(
+      `/api/v1/grooms/user/${userId}`
+    );
+    return Array.isArray(response) ? response : response.grooms;
   },
   // Equoria-j2a51: GET /groom-assignments returns { data: { assignments: [...] } };
   // apiClient unwraps .data → { assignments, ... }, so extract the array here.

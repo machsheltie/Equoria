@@ -62,9 +62,7 @@ beforeAll(async () => {
   groom = await prisma.groom.create({
     data: {
       name: `tf-reveal-groom-${RUN}`,
-      speciality: 'general',
       personality: 'gentle',
-      skillLevel: 'novice',
       userId: user.id,
     },
   });

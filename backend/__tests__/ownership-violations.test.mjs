@@ -110,7 +110,6 @@ describe('Ownership Violation Attempts Integration Tests', () => {
       data: {
         name: `GroomA-${randomBytes(8).toString('hex')}`,
         userId: userA.id,
-        speciality: 'TRAINING',
         personality: 'patient',
       },
     });
@@ -119,7 +118,6 @@ describe('Ownership Violation Attempts Integration Tests', () => {
       data: {
         name: `GroomB-${randomBytes(8).toString('hex')}`,
         userId: userB.id,
-        speciality: 'CARE',
         personality: 'gentle',
       },
     });

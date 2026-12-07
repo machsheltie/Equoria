@@ -92,9 +92,7 @@ async function makeGroom(userId, hiredAt = new Date(Date.now() - 30 * dayMs)) {
   const groom = await prisma.groom.create({
     data: {
       name: `${PREFIX}-${tag()}`,
-      speciality: 'general',
       personality: 'gentle',
-      skillLevel: 'novice',
       starLevel: 'rookie',
       startAge: 20,
       userId,

@@ -125,7 +125,7 @@ export async function analyzeHorseTemperament(horseId) {
     },
     include: {
       groom: {
-        select: { personality: true, skillLevel: true },
+        select: { personality: true },
       },
     },
     orderBy: { createdAt: 'asc' },
@@ -232,7 +232,7 @@ export async function analyzeBondingPreferences(horseId) {
     where: { foalId: horseId },
     include: {
       groom: {
-        select: { personality: true, skillLevel: true },
+        select: { personality: true },
       },
     },
   });

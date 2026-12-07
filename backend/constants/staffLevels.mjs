@@ -15,12 +15,8 @@
  * drawn once, when the game generates it, and never changes.
  *
  * The stored value is `starLevel` on riders, trainers and grooms (migration
- * 20261028120000_staff_star_levels). Trainers and grooms keep their older `skillLevel`
- * words: they still feed those types' existing modifiers. New trainers and grooms draw
- * their old tier with the old odds and then a star level inside it (`drawStaffLevel`),
- * so the two never disagree. Riders have no old skill word any more (owner ruling
- * 2026-10-29, q282, migration 20261031140000_riders_retire_skill_level_and_speciality):
- * the star level is a rider's only level, and a rider stored without one is a Rookie.
+ * 20261028120000_staff_star_levels). Trainers still draw their older skill tier,
+ * then a star inside that tier. A rider or groom has only the star level.
  *
  * This file is pure data and arithmetic: no database, no module imports.
  */
@@ -71,13 +67,13 @@ export function staffLevelLabel(level) {
 
 /**
  * The career level the rider, trainer and groom modifiers, the discovery-slot reveal,
- * the groom talent tree and groom mentoring use: the old bottom level, 1, for every
+ * and groom mentoring use: the old bottom level, 1, for every
  * rider, trainer and groom.
  *
  * Owner ruling 2026-10-28 (q244): stars give no bonus for now, so nothing changes from
  * before the old 1-10 level column was dropped (q229), when every game-made rider,
  * trainer and groom sat at level 1. That level term therefore adds no show bonus, no
- * training bonus, no open talent tier and no mentoring. Staff growth (Equoria-xlw03)
+ * training bonus and no mentoring. Staff growth (Equoria-xlw03)
  * raises riders' and grooms' star levels, but q244 still holds, so these modifiers keep
  * reading this constant. The one exception is a rider's own show bonus by star level
  * (owner ruling 2026-10-29, q302: riderStarLevelBonus in the riders module),
@@ -88,7 +84,7 @@ export const staffCareerLevel = 1;
 /**
  * `staffCareerLevel` on the star scale: the old levels sit two to a star (old 1-2
  * Rookie, 3-4 Novice, 5-6 Intermediate, 7-8 Advanced, 9-10 Expert), so old level 1 is
- * a Rookie. Gates that used to read an old level (groom talent tiers, groom mentoring)
+ * a Rookie. Gates that used to read an old level (groom mentoring)
  * are written as the equivalent star level and compared against this.
  */
 export const staffCareerStarLevel = 'rookie';
@@ -115,21 +111,13 @@ export function staffLevelAtLeast(level, minLevel) {
  * lower level, at or above it the higher. Kept in step with the backfill in migration
  * 20261028120000_staff_star_levels.
  *
- * (Riders' old words were retired, q282: `legacyStaffLevel('rider', ...)` is a Rookie.)
  * Trainers (old odds 45/40/15, session rates 100-200 / 200-350 / 350-600)
- * Grooms   (old odds 40/35/20/5; novice grooms split by years of experience, 1-3)
  */
 const legacyTiers = Object.freeze({
   trainer: Object.freeze({
     novice: Object.freeze({ odds: 45, levels: ['rookie', 'novice'], splitAt: 150 }),
     developing: Object.freeze({ odds: 40, levels: ['intermediate', 'advanced'], splitAt: 275 }),
     expert: Object.freeze({ odds: 15, levels: ['expert'] }),
-  }),
-  groom: Object.freeze({
-    novice: Object.freeze({ odds: 40, levels: ['rookie', 'novice'], splitAt: 3 }),
-    intermediate: Object.freeze({ odds: 35, levels: ['intermediate'] }),
-    expert: Object.freeze({ odds: 20, levels: ['advanced'] }),
-    master: Object.freeze({ odds: 5, levels: ['expert'] }),
   }),
 });
 
@@ -143,7 +131,7 @@ function tiersFor(staffType) {
 
 /**
  * A staff type's old skill words and the odds (out of 100) the game draws them with.
- * @param {'rider'|'trainer'|'groom'} staffType
+ * @param {'trainer'} staffType
  * @returns {Readonly<Record<string, number>>}
  */
 export function staffSkillOdds(staffType) {
@@ -158,7 +146,7 @@ export function staffSkillOdds(staffType) {
  * Draw the star level of a new staff member whose old skill word is already drawn:
  * evenly among that tier's levels.
  *
- * @param {'rider'|'trainer'|'groom'} staffType
+ * @param {'trainer'} staffType
  * @param {string} skillLevel
  * @param {() => number} [random] - returns [0, 1)
  * @returns {string}
@@ -176,7 +164,7 @@ export function drawStarLevelInTier(staffType, skillLevel, random = Math.random)
  * Draw a new staff member's old skill tier (with that type's existing odds) and the
  * star level inside it.
  *
- * @param {'rider'|'trainer'|'groom'} staffType
+ * @param {'trainer'} staffType
  * @param {() => number} [random] - returns [0, 1)
  * @returns {{ skillLevel: string, starLevel: string }}
  */
@@ -198,18 +186,17 @@ export function drawStaffLevel(staffType, random = Math.random) {
 
 /**
  * The star level of a staff member written before star levels existed: from its old
- * skill word and, inside a two-level tier, its old price (riders: weekly rate;
- * trainers: session rate; grooms: years of experience). An unknown skill word is a
- * Rookie.
+ * skill word and, inside a two-level trainer tier, its old session price.
+ * A trainer with an unknown skill word starts at Rookie.
  *
  * @param {'rider'|'trainer'|'groom'} staffType
  * @param {string|null|undefined} skillLevel
- * @param {number|null|undefined} measure - the old price (or groom experience)
+ * @param {number|null|undefined} measure - the old trainer session price
  * @returns {string}
  */
 export function legacyStaffLevel(staffType, skillLevel, measure) {
-  if (staffType === 'rider') {
-    // q282: riders have no old skill word to place them by.
+  if (staffType === 'rider' || staffType === 'groom') {
+    // Older groom offers are normalized by the G4 migration.
     return 'rookie';
   }
   const tiers = tiersFor(staffType);

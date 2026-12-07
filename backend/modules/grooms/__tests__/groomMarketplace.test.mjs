@@ -4,7 +4,7 @@
  *
  * Test Coverage:
  * - Random groom generation
- * - Quality distribution
+ * - Rookie-only offers
  * - Marketplace refresh mechanics
  * - Pricing calculations
  * - Bio generation
@@ -27,8 +27,8 @@ describe('🏪 Groom Marketplace System', () => {
       // Check all required properties exist
       expect(groom).toHaveProperty('firstName');
       expect(groom).toHaveProperty('lastName');
-      expect(groom).toHaveProperty('specialty');
-      expect(groom).toHaveProperty('skillLevel');
+      expect(groom).not.toHaveProperty('specialty');
+      expect(groom).not.toHaveProperty('skillLevel');
       expect(groom).toHaveProperty('personality');
       expect(groom).toHaveProperty('experience');
       expect(groom).toHaveProperty('sessionRate');
@@ -39,8 +39,6 @@ describe('🏪 Groom Marketplace System', () => {
       // Check property types
       expect(typeof groom.firstName).toBe('string');
       expect(typeof groom.lastName).toBe('string');
-      expect(typeof groom.specialty).toBe('string');
-      expect(typeof groom.skillLevel).toBe('string');
       expect(typeof groom.personality).toBe('string');
       expect(typeof groom.experience).toBe('number');
       expect(typeof groom.sessionRate).toBe('number');
@@ -49,8 +47,6 @@ describe('🏪 Groom Marketplace System', () => {
       expect(typeof groom.marketplaceId).toBe('string');
 
       // Check valid values
-      expect(['general', 'foalCare', 'training', 'medical']).toContain(groom.specialty);
-      expect(['novice', 'intermediate', 'expert', 'master']).toContain(groom.skillLevel);
       expect(['gentle', 'energetic', 'patient', 'strict']).toContain(groom.personality);
       expect(groom.experience).toBeGreaterThanOrEqual(1);
       expect(groom.experience).toBeLessThanOrEqual(20);
@@ -59,32 +55,18 @@ describe('🏪 Groom Marketplace System', () => {
       expect(groom.marketplaceId).toMatch(/^mkt-[a-f0-9-]+$/);
     });
 
-    it('should generate experience within skill level ranges', () => {
+    it('should generate one or two years of experience', () => {
       // Generate multiple grooms to test ranges
       for (let i = 0; i < 50; i++) {
         const groom = generateRandomGroom();
-        const expectedRange = marketplaceConfig.experienceRanges[groom.skillLevel];
 
-        expect(groom.experience).toBeGreaterThanOrEqual(expectedRange.min);
-        expect(groom.experience).toBeLessThanOrEqual(expectedRange.max);
+        expect(groom.experience).toBeGreaterThanOrEqual(1);
+        expect(groom.experience).toBeLessThanOrEqual(2);
       }
     });
 
-    it('should calculate session rates based on skill level and experience', () => {
-      // Test multiple grooms to verify pricing logic
-      for (let i = 0; i < 20; i++) {
-        const groom = generateRandomGroom();
-        const baseRate = marketplaceConfig.baseSessionRates[groom.skillLevel];
-        const experienceRange = marketplaceConfig.experienceRanges[groom.skillLevel];
-
-        // Session rate should be at least the base rate
-        expect(groom.sessionRate).toBeGreaterThanOrEqual(baseRate);
-
-        // Higher experience should generally mean higher rates within skill level
-        if (groom.experience > experienceRange.min) {
-          expect(groom.sessionRate).toBeGreaterThan(baseRate);
-        }
-      }
+    it('quotes the Rookie weekly fee', () => {
+      expect(generateRandomGroom()).toMatchObject({ starLevel: 'rookie', weeklyFee: 100 });
     });
 
     it('should generate unique marketplace IDs', () => {
@@ -97,24 +79,11 @@ describe('🏪 Groom Marketplace System', () => {
       }
     });
 
-    it('should generate meaningful bios that include name and specialty', () => {
+    it("should generate meaningful bios that include the groom's name", () => {
       const groom = generateRandomGroom();
 
       expect(groom.bio).toContain(groom.firstName);
       expect(groom.bio.length).toBeGreaterThan(50); // Reasonable bio length
-
-      // Bio should mention specialty in some form
-      const specialtyMentions = {
-        foalCare: ['foal', 'young', 'developmental'],
-        training: ['training', 'exercise', 'competitive'],
-        medical: ['health', 'medical', 'care'],
-        general: ['general', 'comprehensive', 'all ages'],
-      };
-
-      const expectedMentions = specialtyMentions[groom.specialty];
-      const bioLower = groom.bio.toLowerCase();
-      const hasMention = expectedMentions.some(mention => bioLower.includes(mention));
-      expect(hasMention).toBe(true);
     });
   });
 
@@ -128,7 +97,7 @@ describe('🏪 Groom Marketplace System', () => {
       // All grooms should be valid
       marketplace.forEach(groom => {
         expect(groom).toHaveProperty('firstName');
-        expect(groom).toHaveProperty('skillLevel');
+        expect(groom).not.toHaveProperty('skillLevel');
         expect(groom).toHaveProperty('sessionRate');
       });
     });
@@ -140,32 +109,8 @@ describe('🏪 Groom Marketplace System', () => {
       expect(marketplace.length).toBe(customSize);
     });
 
-    it('should respect quality distribution over large sample', () => {
-      const largeMarketplace = generateMarketplace(1000);
-
-      // Count skill levels
-      const skillCounts = {
-        novice: 0,
-        intermediate: 0,
-        expert: 0,
-        master: 0,
-      };
-
-      largeMarketplace.forEach(groom => {
-        skillCounts[groom.skillLevel]++;
-      });
-
-      // Check distributions are roughly correct (within 10% tolerance)
-      const expectedDistribution = marketplaceConfig.qualityDistribution;
-
-      Object.keys(skillCounts).forEach(skill => {
-        const actualPercentage = (skillCounts[skill] / 1000) * 100;
-        const expectedPercentage = expectedDistribution[skill];
-        const tolerance = 10; // 10% tolerance
-
-        expect(actualPercentage).toBeGreaterThanOrEqual(expectedPercentage - tolerance);
-        expect(actualPercentage).toBeLessThanOrEqual(expectedPercentage + tolerance);
-      });
+    it('every game-generated offer is Rookie', () => {
+      expect(new Set(generateMarketplace(1000).map(groom => groom.starLevel))).toEqual(new Set(['rookie']));
     });
   });
 
@@ -213,29 +158,6 @@ describe('🏪 Groom Marketplace System', () => {
       expect(marketplaceConfig).toHaveProperty('defaultMarketplaceSize');
       expect(marketplaceConfig).toHaveProperty('refreshIntervalHours');
       expect(marketplaceConfig).toHaveProperty('premiumRefreshCost');
-      expect(marketplaceConfig).toHaveProperty('qualityDistribution');
-      expect(marketplaceConfig).toHaveProperty('specialtyDistribution');
-      expect(marketplaceConfig).toHaveProperty('experienceRanges');
-      expect(marketplaceConfig).toHaveProperty('baseSessionRates');
-
-      // Check distribution percentages add up to 100
-      const qualityTotal = Object.values(marketplaceConfig.qualityDistribution).reduce((a, b) => a + b, 0);
-      const specialtyTotal = Object.values(marketplaceConfig.specialtyDistribution).reduce((a, b) => a + b, 0);
-
-      expect(qualityTotal).toBe(100);
-      expect(specialtyTotal).toBe(100);
-
-      // Check experience ranges are logical
-      Object.values(marketplaceConfig.experienceRanges).forEach(range => {
-        expect(range.min).toBeLessThanOrEqual(range.max);
-        expect(range.min).toBeGreaterThanOrEqual(1);
-        expect(range.max).toBeLessThanOrEqual(20);
-      });
-
-      // Check base session rates are positive
-      Object.values(marketplaceConfig.baseSessionRates).forEach(rate => {
-        expect(rate).toBeGreaterThan(0);
-      });
     });
   });
 });

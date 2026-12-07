@@ -110,7 +110,6 @@ async function createGroom(userId) {
   return prisma.groom.create({
     data: {
       name: `${suitePrefix}-groom-${randomBytes(4).toString('hex')}`,
-      speciality: 'foalCare',
       personality: 'gentle',
       user: { connect: { id: userId } },
     },

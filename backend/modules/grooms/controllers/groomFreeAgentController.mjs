@@ -38,7 +38,11 @@ import { CapExceededError } from '../groomErrors.mjs';
 import { parsePaginationParams } from '../../../utils/paginationHelper.mjs';
 import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
 import { staffHireRefusal } from '../../../errors/staffHireRefusalCodes.mjs';
-import { publicStaffRow, staffLabels } from '../../../utils/staffPublicView.mjs';
+import {
+  groomBioWithoutLegacySpecialty,
+  publicStaffRow,
+  staffLabels,
+} from '../../../utils/staffPublicView.mjs';
 import {
   freeAgentWhere,
   listFreeAgents,
@@ -80,6 +84,7 @@ export async function listFreeAgentGrooms(req, res) {
         // price; it is also what hiring them charges (one week).
         grooms: grooms.map(groom => ({
           ...groom,
+          bio: groomBioWithoutLegacySpecialty(groom.bio),
           sessionRate: Number(groom.sessionRate),
           weeklyFee: hiredStaffFee(groom),
           ...staffLabels('groom', groom),
@@ -276,8 +281,6 @@ export async function hireFreeAgent(req, res) {
             select: {
               id: true,
               name: true,
-              speciality: true,
-              skillLevel: true,
               starLevel: true,
               personality: true,
               experience: true,

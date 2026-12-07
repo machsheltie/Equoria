@@ -75,8 +75,6 @@ describe('groom assignment active-only unique index (Equoria-kccmt)', () => {
     groom = await prisma.groom.create({
       data: {
         name: `${fixturePrefix}-groom-${tag()}`,
-        speciality: 'foalCare',
-        skillLevel: 'intermediate',
         personality: 'gentle',
         sessionRate: 20.0,
         userId: owner.id,

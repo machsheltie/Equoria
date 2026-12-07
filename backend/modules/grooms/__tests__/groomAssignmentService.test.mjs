@@ -104,9 +104,7 @@ describe('groomAssignmentService — DB fixture branch coverage (Equoria-jkht)',
     gasGroom = await prisma.groom.create({
       data: {
         name: `TestFixture-GAS-Groom-${ts}`,
-        speciality: 'general',
         personality: 'gentle',
-        skillLevel: 'novice',
         isActive: true,
         userId: gasUser.id,
       },
@@ -115,9 +113,7 @@ describe('groomAssignmentService — DB fixture branch coverage (Equoria-jkht)',
     gasGroomInactive = await prisma.groom.create({
       data: {
         name: `TestFixture-GAS-GroomInactive-${ts}`,
-        speciality: 'general',
         personality: 'gentle',
-        skillLevel: 'novice',
         isActive: false,
         userId: gasUser.id,
       },
@@ -259,9 +255,7 @@ describe('groomAssignmentService — DB fixture branch coverage (Equoria-jkht)',
     const masterGroom = await prisma.groom.create({
       data: {
         name: `TestFixture-GAS-Master-${ts}`,
-        speciality: 'general',
         personality: 'gentle',
-        skillLevel: 'master',
         isActive: true,
         userId: gasUser.id,
       },
@@ -269,9 +263,7 @@ describe('groomAssignmentService — DB fixture branch coverage (Equoria-jkht)',
     const masterGroom2 = await prisma.groom.create({
       data: {
         name: `TestFixture-GAS-Master2-${ts}`,
-        speciality: 'general',
         personality: 'gentle',
-        skillLevel: 'master',
         isActive: true,
         userId: gasUser.id,
       },
@@ -348,9 +340,7 @@ describe('groomAssignmentService — DB fixture branch coverage (Equoria-jkht)',
     const limitGroom = await prisma.groom.create({
       data: {
         name: `TestFixture-GAS-LimitGroom-${ts}`,
-        speciality: 'general',
         personality: 'gentle',
-        skillLevel: 'novice',
         isActive: true,
         userId: gasUser.id,
       },
@@ -429,9 +419,7 @@ describe('groomAssignmentService — DB fixture branch coverage (Equoria-jkht)',
       const omGroom = await prisma.groom.create({
         data: {
           name: `TestFixture-GAS-OMGroom-${ts}`,
-          speciality: 'general',
           personality: 'gentle',
-          skillLevel: 'novice',
           isActive: true,
           userId: gasUser.id,
         },

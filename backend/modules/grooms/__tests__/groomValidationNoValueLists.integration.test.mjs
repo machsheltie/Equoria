@@ -85,8 +85,6 @@ describe('groom validation refusals carry no value lists (Equoria-bdpvw)', () =>
     const groom = await prisma.groom.create({
       data: {
         name: `bdpvw-groom-${randomBytes(4).toString('hex')}`,
-        speciality: 'foalCare',
-        skillLevel: 'novice',
         personality: 'gentle',
         userId: user.id,
       },

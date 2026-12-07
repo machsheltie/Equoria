@@ -73,8 +73,6 @@ describe('31D-4 (Equoria-ictn): GET /api/grooms/:groomId/horses/:horseId/synergy
     patientGroom = await prisma.groom.create({
       data: {
         name: `${TAG}-Patient`,
-        speciality: 'foalCare',
-        skillLevel: 'intermediate',
         personality: 'patient',
         experience: 5,
         sessionRate: 20,
@@ -86,8 +84,6 @@ describe('31D-4 (Equoria-ictn): GET /api/grooms/:groomId/horses/:horseId/synergy
     strictGroom = await prisma.groom.create({
       data: {
         name: `${TAG}-Strict`,
-        speciality: 'foalCare',
-        skillLevel: 'intermediate',
         personality: 'strict',
         experience: 5,
         sessionRate: 20,

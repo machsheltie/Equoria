@@ -76,9 +76,7 @@ async function staffHorse(key, horse) {
   const groom = await prisma.groom.create({
     data: {
       name: `${SCOPE}-groom-${key}-${RUN}`,
-      speciality: 'general',
       personality: 'gentle',
-      skillLevel: 'novice',
       starLevel: 'rookie',
       startAge: 20,
       userId: user.id,

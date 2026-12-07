@@ -136,8 +136,8 @@ describe('🏪 INTEGRATION: Groom Marketplace API', () => {
       const [firstGroom] = data.grooms;
       expect(firstGroom).toHaveProperty('firstName');
       expect(firstGroom).toHaveProperty('lastName');
-      expect(firstGroom).toHaveProperty('specialty');
-      expect(firstGroom).toHaveProperty('skillLevel');
+      expect(firstGroom).not.toHaveProperty('specialty');
+      expect(firstGroom).not.toHaveProperty('skillLevel');
       expect(firstGroom).toHaveProperty('personality');
       expect(firstGroom).toHaveProperty('experience');
       expect(firstGroom).toHaveProperty('sessionRate');
@@ -291,8 +291,8 @@ describe('🏪 INTEGRATION: Groom Marketplace API', () => {
       // Check hired groom data
       const hiredGroom = data.groom;
       expect(hiredGroom.name).toBe(`${marketplaceGroom.firstName} ${marketplaceGroom.lastName}`);
-      expect(hiredGroom.speciality).toBe(marketplaceGroom.specialty);
-      expect(hiredGroom.skillLevel).toBe(marketplaceGroom.skillLevel);
+      expect(hiredGroom).not.toHaveProperty('speciality');
+      expect(hiredGroom.starLevel).toBe(marketplaceGroom.starLevel);
       expect(Number(hiredGroom.sessionRate)).toBe(marketplaceGroom.sessionRate);
 
       // Hiring charges one week of the groom's star-level price, the weeklyFee the
@@ -437,13 +437,12 @@ describe('🏪 INTEGRATION: Groom Marketplace API', () => {
       expect(data).toHaveProperty('totalGrooms');
       expect(data).toHaveProperty('lastRefresh');
       expect(data).toHaveProperty('refreshCount');
-      expect(data).toHaveProperty('qualityDistribution');
-      expect(data).toHaveProperty('specialtyDistribution');
+      expect(data).toHaveProperty('starLevelDistribution');
+      expect(data).not.toHaveProperty('specialtyDistribution');
       expect(data).toHaveProperty('config');
 
       // Check distributions
-      expect(typeof data.qualityDistribution).toBe('object');
-      expect(typeof data.specialtyDistribution).toBe('object');
+      expect(typeof data.starLevelDistribution).toBe('object');
 
       // Check config
       expect(data.config).toHaveProperty('refreshIntervalHours');

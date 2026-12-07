@@ -193,9 +193,7 @@ describe('Equoria-6ftvc — GET /api/v1/grooms/:id/profile over real HTTP', () =
     const groom = await prisma.groom.create({
       data: {
         name: `${fixturePrefix}-groom-${suffix}`,
-        speciality: 'general',
         personality: 'gentle',
-        skillLevel: 'novice',
         startAge: 20,
         sessionRate,
         userId: user.id,

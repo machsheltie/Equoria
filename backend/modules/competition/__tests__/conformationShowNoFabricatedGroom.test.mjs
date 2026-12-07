@@ -86,7 +86,6 @@ describe('executeConformationShow — no fabricated groom (Equoria-axad9.1)', ()
     groom = await prisma.groom.create({
       data: {
         name: `TestFixture-AXAD-Groom-${ts}-${rand()}`,
-        speciality: 'showHandling',
         personality: 'gentle',
         showHandlingSkill: 'expert',
         userId: user.id,

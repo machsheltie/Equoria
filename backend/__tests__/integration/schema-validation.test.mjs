@@ -135,8 +135,6 @@ describe('Schema Validation', () => {
     const groom = await prisma.groom.create({
       data: {
         name: 'Schema Test Groom',
-        speciality: 'foalCare',
-        skillLevel: 'expert',
         personality: 'gentle',
         sessionRate: 25.0,
         userId: testUser.id,
@@ -145,8 +143,8 @@ describe('Schema Validation', () => {
 
     expect(groom).toBeTruthy();
     expect(groom.name).toBe('Schema Test Groom');
-    expect(groom.speciality).toBe('foalCare');
-    expect(groom.skillLevel).toBe('expert');
+    expect(groom).not.toHaveProperty('speciality');
+    expect(groom).not.toHaveProperty('skillLevel');
     expect(groom.personality).toBe('gentle');
     expect(parseFloat(groom.sessionRate)).toBe(25.0);
   });
@@ -168,8 +166,6 @@ describe('Schema Validation', () => {
     const groom = await prisma.groom.create({
       data: {
         name: 'Schema Test Groom 2',
-        speciality: 'general',
-        skillLevel: 'intermediate',
         personality: 'patient',
         sessionRate: 20.0,
         userId: testUser.id,
@@ -210,8 +206,6 @@ describe('Schema Validation', () => {
     const groom = await prisma.groom.create({
       data: {
         name: 'Schema Test Groom 3',
-        speciality: 'training',
-        skillLevel: 'master',
         personality: 'strict',
         sessionRate: 35.0,
         userId: testUser.id,

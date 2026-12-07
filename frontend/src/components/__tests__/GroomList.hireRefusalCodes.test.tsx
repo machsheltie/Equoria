@@ -29,8 +29,6 @@ const marketplaceData: MarketplaceData = {
       marketplaceId: 'groom-1',
       firstName: 'Sarah',
       lastName: 'Johnson',
-      specialty: 'foalCare',
-      skillLevel: 'expert',
       personality: 'gentle',
       experience: 8,
       sessionRate: 100,

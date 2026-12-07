@@ -59,8 +59,8 @@ describe('useGroomMarketplace', () => {
     expect(first?.marketplaceId).toBe('mp-001');
     expect(first?.firstName).toBe('Alice');
     expect(first?.lastName).toBe('Thornton');
-    expect(first?.specialty).toBe('Dressage');
-    expect(first?.skillLevel).toBe('Expert');
+    expect(first).not.toHaveProperty('specialty');
+    expect(first?.starLevel).toBe('expert');
   });
 
   it('returns marketplace metadata (refreshCost, canRefreshFree, refreshCount)', async () => {
@@ -91,8 +91,8 @@ describe('useUserGrooms', () => {
     const groom = result.current.data?.[0];
     expect(groom?.id).toBe(10);
     expect(groom?.name).toBe('Alice Thornton');
-    expect(groom?.skillLevel).toBe('Expert');
-    expect(groom?.specialty).toBe('Dressage');
+    expect(groom?.starLevel).toBe('expert');
+    expect(groom).not.toHaveProperty('specialty');
   });
 
   it('is disabled when userId is 0 (falsy)', () => {

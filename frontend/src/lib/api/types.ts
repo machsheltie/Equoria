@@ -303,10 +303,8 @@ export type { HorseLevelInfo as HorseXP } from './xp';
 export interface Groom {
   id: number;
   name: string;
-  skillLevel: string;
   /** Equoria-nawn5: star level (rookie..expert); shown through StaffLevelStars, never raw. */
   starLevel?: string;
-  specialty: string;
   personality: GroomPersonality;
   experience: number;
   /**

@@ -96,9 +96,7 @@ describe('Groom Progression System', () => {
       testGroom = await tx.groom.create({
         data: {
           name: 'Test Groom',
-          speciality: 'foalCare',
           experience: 0,
-          skillLevel: 'novice',
           personality: 'gentle',
           sessionRate: 25.0,
           userId: testUser.id,

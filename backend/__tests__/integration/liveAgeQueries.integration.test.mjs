@@ -217,9 +217,7 @@ describe('the groom fee basis does not count a horse that turned 21 today (real 
     const groom = await prisma.groom.create({
       data: {
         name: `${scope}-groom-${rand()}`,
-        speciality: 'general',
         personality: 'gentle',
-        skillLevel: 'novice',
         startAge: 20,
         userId: user.id,
       },
@@ -310,18 +308,17 @@ describe('next-actions follows the live age (real clock)', () => {
 });
 
 describe('in-memory age reads and shown ages follow the live age (real clock)', () => {
-  const groom = { speciality: 'foalCare', skillLevel: 'novice', personality: 'gentle' };
   const twoYearOld = () => ({ age: 2, dateOfBirth: daysAgo(3 * 7 - 1) });
   const turned3Today = () => ({ age: 2, dateOfBirth: daysAgo(3 * 7) });
 
   it('foal enrichment interactions stop on the 3rd birthday, before the nightly job', () => {
-    const categories = horse => getAvailableInteractions(groom, horse).map(i => i.category);
+    const categories = horse => getAvailableInteractions(horse).map(i => i.category);
     expect(categories(twoYearOld())).toContain('enrichment');
     expect(categories(turned3Today())).not.toContain('enrichment');
   });
 
   it('the foal-care recommendation stops on the 3rd birthday', () => {
-    const variations = horse => generateInteractionRecommendations(groom, horse, { level: 5 }).map(r => r.variation);
+    const variations = horse => generateInteractionRecommendations(horse, { level: 5 }).map(r => r.variation);
     expect(variations(twoYearOld())).toContain('Sensory Exploration');
     expect(variations(turned3Today())).not.toContain('Sensory Exploration');
   });

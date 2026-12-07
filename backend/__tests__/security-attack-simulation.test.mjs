@@ -128,7 +128,6 @@ describe('Security Attack Simulation Tests', () => {
       data: {
         name: `TestFixture-GroomB-${randomBytes(8).toString('hex')}`,
         userId: userB.id,
-        speciality: 'foalCare',
         personality: 'gentle',
       },
     });

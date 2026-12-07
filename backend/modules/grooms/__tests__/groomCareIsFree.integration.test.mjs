@@ -39,19 +39,10 @@ const fixturePrefix = 'TestFixture-tfo3c-free';
 const tag = () => randomBytes(6).toString('hex');
 
 describe('Equoria-tfo3c — the care menu quotes no price', () => {
-  const groom = {
-    id: 1,
-    name: 'Fixture Groom',
-    speciality: 'general',
-    skillLevel: 'expert',
-    personality: 'gentle',
-    experience: 10,
-    sessionRate: 40,
-  };
   const horse = { id: 1, name: 'Fixture Horse', bondScore: 50, age: 4 };
 
   it('the available-interactions menu quotes no estimated cost', () => {
-    const available = getAvailableInteractions(groom, horse);
+    const available = getAvailableInteractions(horse);
     expect(available.length).toBeGreaterThan(0);
     for (const interaction of available) {
       for (const variation of interaction.variations) {
@@ -104,9 +95,7 @@ describe('Equoria-tfo3c — a real grooming session writes no price and takes no
     groom = await prisma.groom.create({
       data: {
         name: `${fixturePrefix}-groom-${suffix}`,
-        speciality: 'foalCare',
         personality: 'gentle',
-        skillLevel: 'expert',
         sessionRate: 40,
         startAge: 20,
         userId: user.id,

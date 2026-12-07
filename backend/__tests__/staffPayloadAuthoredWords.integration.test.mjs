@@ -126,9 +126,7 @@ describe('staff reads send authored words, never hidden fields', () => {
     groom = await prisma.groom.create({
       data: {
         name: `${fixturePrefix}-groom-${suffix}`,
-        speciality: 'foalCare',
         personality: 'patient',
-        skillLevel: 'expert',
         userId: user.id,
       },
     });
@@ -152,7 +150,14 @@ describe('staff reads send authored words, never hidden fields', () => {
           userId: user.id,
           staffType: 'groom',
           lastRefresh: fresh,
-          offers: [{ ...offer, specialty: 'medical', marketplaceId: groomOfferId }],
+          offers: [
+            {
+              ...offer,
+              specialty: 'medical',
+              bio: 'A quiet hand with young horses. Skilled in health monitoring and basic medical care procedures.',
+              marketplaceId: groomOfferId,
+            },
+          ],
         },
         {
           userId: user.id,
@@ -228,14 +233,14 @@ describe('staff reads send authored words, never hidden fields', () => {
     expect(row).not.toHaveProperty('speciality');
   });
 
-  it('a groom roster row carries labels', async () => {
+  it('a groom roster row carries stars and the personality label', async () => {
     const res = await call(getUserGrooms, { user: { id: user.id }, params: { userId: user.id }, query: {} });
     expect(res.statusCode).toBe(200);
     const row = res.body.grooms.find(g => g.id === groom.id);
     expect(labelsOf(row)).toEqual({
-      skillLevelLabel: 'Expert',
+      skillLevelLabel: undefined,
       personalityLabel: 'Patient',
-      specialityLabel: 'Foal Care',
+      specialityLabel: undefined,
     });
   });
 
@@ -244,7 +249,7 @@ describe('staff reads send authored words, never hidden fields', () => {
       'groom',
       getMarketplace,
       'grooms',
-      { skillLevelLabel: 'Intermediate', personalityLabel: 'Gentle', specialityLabel: 'Medical Care' },
+      { skillLevelLabel: undefined, personalityLabel: 'Gentle', specialityLabel: undefined },
     ],
     [
       'rider',
@@ -262,13 +267,18 @@ describe('staff reads send authored words, never hidden fields', () => {
     ],
   ])(
     'a %s marketplace offer carries labels and no field the screens do not read',
-    async (_kind, handler, key, labels) => {
+    async (kind, handler, key, labels) => {
       const res = await call(handler, { user: { id: user.id } });
       expect(res.statusCode).toBe(200);
       const [offer] = res.body.data[key];
       expect(offer).not.toHaveProperty(hiddenOfferField);
       expect(offer).not.toHaveProperty('startAge');
       expect(labelsOf(offer)).toEqual(labels);
+      if (kind === 'groom') {
+        expect(offer).not.toHaveProperty('skillLevel');
+        expect(offer).not.toHaveProperty('specialty');
+        expect(offer.bio).toBe('A quiet hand with young horses.');
+      }
       expect(offer.marketplaceId).toMatch(/^mkt-/);
     },
   );
@@ -283,15 +293,17 @@ describe('staff reads send authored words, never hidden fields', () => {
       'bonusTraitMap',
       'rareTraitPerks',
       'showHandlingSkill',
+      'skillLevel',
+      'speciality',
       'startAge',
       hiddenOfferField,
     ]) {
       expect({ hidden, sent: Object.hasOwn(hired, hidden) }).toEqual({ hidden, sent: false });
     }
     expect(labelsOf(hired)).toEqual({
-      skillLevelLabel: 'Intermediate',
+      skillLevelLabel: undefined,
       personalityLabel: 'Gentle',
-      specialityLabel: 'Medical Care',
+      specialityLabel: undefined,
     });
   });
 });

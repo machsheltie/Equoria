@@ -36,8 +36,6 @@ const mockGroomsData: Groom[] = [
   {
     id: 1,
     name: 'Sarah Johnson',
-    specialty: 'foalCare',
-    skillLevel: 'expert',
     starLevel: 'advanced',
     personality: 'gentle',
     experience: 8,
@@ -51,8 +49,6 @@ const mockGroomsData: Groom[] = [
   {
     id: 2,
     name: 'Mike Rodriguez',
-    specialty: 'general',
-    skillLevel: 'intermediate',
     starLevel: 'intermediate',
     personality: 'energetic',
     experience: 5,
@@ -66,8 +62,6 @@ const mockGroomsData: Groom[] = [
   {
     id: 3,
     name: 'Emma Thompson',
-    specialty: 'training',
-    skillLevel: 'master',
     starLevel: 'expert',
     personality: 'patient',
     experience: 12,
@@ -118,8 +112,6 @@ const mockSalaryCostsData = {
     {
       groomId: 1,
       groomName: 'Sarah Johnson',
-      skillLevel: 'expert',
-      speciality: 'foalCare',
       assignedHorses: 2,
       weeklyFee: 140,
       feeUnpaid: false,
@@ -127,8 +119,6 @@ const mockSalaryCostsData = {
     {
       groomId: 2,
       groomName: 'Mike Rodriguez',
-      skillLevel: 'intermediate',
-      speciality: 'general',
       assignedHorses: 0,
       weeklyFee: 0,
       feeUnpaid: false,
@@ -136,8 +126,6 @@ const mockSalaryCostsData = {
     {
       groomId: 3,
       groomName: 'Emma Thompson',
-      skillLevel: 'master',
-      speciality: 'training',
       assignedHorses: 1,
       weeklyFee: 70,
       feeUnpaid: false,
@@ -221,7 +209,7 @@ describe('MyGroomsDashboard Component', () => {
       // OLD CONTRACT: the card showed the skill word. OWNER RULING 2026-10-28 (Equoria-nawn5):
       // staff show their star level (an expert-tier groom is Advanced, 4 stars).
       expect(within(groomCard).getByText('Advanced')).toBeInTheDocument();
-      expect(within(groomCard).getByText(/foal care/i)).toBeInTheDocument();
+      expect(within(groomCard).queryByText(/foal care/i)).not.toBeInTheDocument();
       expect(within(groomCard).getByText(/8 years/i)).toBeInTheDocument();
       // The card shows the fee the server bills for this groom (140 in the fixture).
       expect(within(groomCard).getByText('Weekly fee')).toBeInTheDocument();
@@ -391,29 +379,6 @@ describe('MyGroomsDashboard Component', () => {
       expect(names).toEqual(['Sarah Johnson']);
       expect(screen.queryByTestId('groom-card-2')).not.toBeInTheDocument();
       expect(screen.queryByTestId('groom-card-3')).not.toBeInTheDocument();
-    });
-
-    it('filters grooms by specialty — only matching grooms remain visible', () => {
-      const Wrapper = createTestWrapper();
-      render(
-        <MyGroomsDashboard
-          userId={1}
-          groomsData={mockGroomsData}
-          assignmentsData={mockAssignmentsData}
-          salaryCostsData={mockSalaryCostsData}
-        />,
-        { wrapper: Wrapper }
-      );
-
-      // Select specialty = Training → only Emma (training) should remain.
-      fireEvent.change(screen.getByLabelText(/filter by specialty/i), {
-        target: { value: 'training' },
-      });
-
-      const names = visibleGroomNames();
-      expect(names).toEqual(['Emma Thompson']);
-      expect(screen.queryByTestId('groom-card-1')).not.toBeInTheDocument();
-      expect(screen.queryByTestId('groom-card-2')).not.toBeInTheDocument();
     });
 
     it('sorts grooms by name and by salary — visible order reflects the chosen sort', () => {

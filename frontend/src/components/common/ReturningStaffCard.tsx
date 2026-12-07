@@ -24,8 +24,6 @@ export interface ReturningStaffCardProps {
   starLevel: string | null | undefined;
   /** The personality badge (already an authored label). */
   personality: React.ReactNode;
-  /** An extra identity line, e.g. a groom's kind of care. */
-  detail?: React.ReactNode;
   growth?: StaffGrowthView;
   bio?: string | null;
   weeklyPrice: number;
@@ -79,7 +77,6 @@ const ReturningStaffCard: React.FC<ReturningStaffCardProps> = ({
   name,
   starLevel,
   personality,
-  detail,
   growth,
   bio,
   weeklyPrice,
@@ -95,7 +92,6 @@ const ReturningStaffCard: React.FC<ReturningStaffCardProps> = ({
       <div className="returning-staff__identity">
         <StaffLevelStars level={starLevel} />
         {personality}
-        {detail && <span className="returning-staff__speciality">{detail}</span>}
       </div>
     </div>
 

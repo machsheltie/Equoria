@@ -354,24 +354,16 @@ async function seedPerformanceGrooms() {
     },
   });
 
-  const specialties = ['foalCare', 'generalGrooming', 'competition'];
   const grooms = [];
 
   for (const user of users) {
     for (let i = 1; i <= performanceDataConfig.groomsPerUser; i++) {
       const personality =
         groomPersonalityValues[Math.floor(Math.random() * groomPersonalityValues.length)];
-      const specialty = specialties[Math.floor(Math.random() * specialties.length)];
 
-      // Schema fields (chunk-B fix 2026-04-30): the column is `speciality`
-      // (sic — typo preserved in schema), and `skillLevel` is a String enum
-      // (novice|beginner|...) not a number.
-      const skillLevels = ['novice', 'beginner', 'intermediate', 'expert', 'master'];
       grooms.push({
         name: `PerfGroom${user.id}_${i}`,
         personality,
-        speciality: specialty,
-        skillLevel: skillLevels[Math.floor(Math.random() * skillLevels.length)],
         experience: Math.floor(Math.random() * 1000),
         userId: user.id,
         isActive: true,

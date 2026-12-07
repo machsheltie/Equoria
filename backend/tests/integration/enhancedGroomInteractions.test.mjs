@@ -87,8 +87,6 @@ describe('Enhanced Groom Interactions Integration Tests', () => {
       data: {
         name: 'Enhanced Test Groom',
         userId: testUser.id,
-        speciality: 'foalCare',
-        skillLevel: 'intermediate',
         personality: 'gentle',
         experience: 5,
         sessionRate: 25.0,
@@ -169,7 +167,7 @@ describe('Enhanced Groom Interactions Integration Tests', () => {
       const { groom } = response.body.data;
       expect(groom.id).toBe(testGroom.id);
       expect(groom.name).toBe(testGroom.name);
-      expect(groom.speciality).toBe(testGroom.speciality);
+      expect(groom).not.toHaveProperty('speciality');
 
       // Check horse data
       const { horse } = response.body.data;
