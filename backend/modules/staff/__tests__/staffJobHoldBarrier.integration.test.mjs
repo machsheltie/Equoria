@@ -11,7 +11,10 @@
  * job is genuinely mid-run inside its own lock transaction. The test finds that
  * transaction's backend from pg_locks (the job's own advisory lock) and, on a
  * separate client, one fresh statement per poll, waits until the hold, apply or
- * undo is observed waiting for the barrier (equoria-lock-barrier-tests-three-traps).
+ * undo is observed trying the barrier again while the job runs
+ * (equoria-lock-barrier-tests-three-traps). A waiting hold holds no transaction
+ * open between tries (Codex desk-round-1203b), so the sign of waiting is a new
+ * try, not an open transaction.
  *
  * Owner ruling q398 (2026-11-20, Equoria-puj1e.5.2): a job that starts while
  * the hold is still waiting runs normally, and the hold waits for it too. It
@@ -90,10 +93,11 @@ const runsOf = name =>
 
 /**
  * Start a probe job through a real monitor with its production advisory lock.
- * Its body records 'bodyStart', waits until `finish()` is called, then records
- * 'bodyEnd'. Resolves `started` once the body is running.
+ * Its body records 'bodyStart', waits until `finish()` is called, runs
+ * `afterGate` if given, then records 'bodyEnd'. Resolves `started` once the
+ * body is running.
  */
-function startBlockingJob(name, events) {
+function startBlockingJob(name, events, afterGate = null) {
   let finish;
   let entered;
   const gate = new Promise(r => {
@@ -111,6 +115,9 @@ function startBlockingJob(name, events) {
         events.push(`${name}:bodyStart`);
         entered();
         await gate;
+        if (afterGate) {
+          await afterGate();
+        }
         events.push(`${name}:bodyEnd`);
         return { totalProcessed: 1 };
       },
@@ -148,26 +155,26 @@ async function jobLockHolderPid(lockName) {
 }
 
 /**
- * How many sessions other than the running job's wait for the nightly-job
- * barrier in exclusive mode: inside a transaction whose latest statement takes
- * that lock, either queued on it behind the job or between tries. One fresh
- * statement outside any transaction.
+ * When a session other than the running job's last started a try of the
+ * nightly-job barrier in exclusive mode (the statement hold, release, apply and
+ * undo retry while they wait), in microseconds, or null. In or out of a
+ * transaction: a waiting hold keeps none open between tries. A pooled
+ * connection keeps its last statement, so only a later try than one seen
+ * before proves someone is trying now. One fresh statement outside any
+ * transaction.
  */
-async function barrierWaiters(jobPid) {
-  const [{ n }] = await observer.$queryRaw`
-    SELECT count(*)::int AS n FROM pg_stat_activity
+async function lastBarrierTry(jobPid) {
+  const [{ at }] = await observer.$queryRaw`
+    SELECT (extract(epoch FROM max(query_start)) * 1000000)::bigint AS at FROM pg_stat_activity
     WHERE datname = current_database() AND pid <> pg_backend_pid() AND pid <> ${jobPid}::int
-      AND xact_start IS NOT NULL
-      AND query ~ '^SELECT pg_(try_)?advisory_xact_lock[(]'
-      AND ((state = 'active' AND ${jobPid}::int = ANY (pg_blocking_pids(pid)))
-        OR state = 'idle in transaction')`;
-  return n;
+      AND query ~ '^SELECT pg_try_advisory_xact_lock[(].*AS taken'`;
+  return at === null ? null : BigInt(at);
 }
 
 /**
- * Wait until the hold, apply or undo is seen waiting for the barrier while the
- * job holding `jobPid` runs; throws if `returned` settles first (the request
- * did not wait for the job).
+ * Wait until the hold, apply or undo is seen trying the barrier again while
+ * the job holding `jobPid` runs; throws if `returned` settles first (the
+ * request did not wait for the job).
  */
 async function waitingForJob(jobPid, returned, label) {
   let settled = false;
@@ -175,12 +182,14 @@ async function waitingForJob(jobPid, returned, label) {
     settled = true;
   };
   returned.then(mark, mark);
+  const before = await lastBarrierTry(jobPid);
   const deadline = Date.now() + 15_000;
   for (;;) {
     if (settled) {
       throw new Error(`${label} returned mid-run`);
     }
-    if ((await barrierWaiters(jobPid)) > 0) {
+    const latest = await lastBarrierTry(jobPid);
+    if (latest !== null && (before === null || latest > before)) {
       return 'waiting';
     }
     if (Date.now() > deadline) {
@@ -281,6 +290,71 @@ describe('The hold waits for a running job, and no job body starts once it commi
     expect(k).toBeNull();
     expect(kRan).toBe(0);
     expect(await runsOf(`${probeJob}K`)).toEqual([{ status: 'skipped-held' }]);
+  }, 60_000);
+
+  it("jobs admitted while the hold waits still get connections for their bodies on production's pool of 3", async () => {
+    // Codex desk-round-1203b: job A's lock transaction holds one connection and
+    // job B's another; each body reads through the root client. A waiting hold
+    // that kept its own transaction open took the third, so job A's read
+    // waited for a connection until the hold gave up and refused.
+    const owner = await makeUser('owner');
+    const device = await checkIn(owner);
+    const sendHold = await preparePost(`${staffApi}/jobs/hold`, owner, { reason: 'Outage' }, device);
+    const events = [];
+    const readsRoot = name => async () => {
+      await prisma.cronRunLog.count({ where: { jobName: name } });
+      events.push(`${name}:read`);
+    };
+
+    const jobA = startBlockingJob(`${probeJob}P`, events, readsRoot(`${probeJob}P`));
+    let jobB;
+    let hold;
+    let bStart;
+    let aEnd;
+    let holdWhileB;
+    try {
+      await jobA.started;
+      const pidA = await jobLockHolderPid(`${probeJob}P`);
+      hold = sendTracked(sendHold, events, 'hold');
+      await waitingForJob(pidA, hold, 'hold');
+      jobB = startBlockingJob(`${probeJob}Q`, events, readsRoot(`${probeJob}Q`));
+      bStart = await admittedWhileHoldWaits(jobB.started, hold, pidA);
+      if (bStart === 'admitted while the hold waits') {
+        const pidB = await jobLockHolderPid(`${probeJob}Q`);
+        // Job A's body reads through the root client while B and the hold wait.
+        jobA.finish();
+        aEnd = await Promise.race([
+          jobA.done.then(() => 'job A finished while the hold waits'),
+          hold.then(res => `hold returned ${res.status} first`),
+        ]);
+        holdWhileB = await waitingForJob(pidB, hold, 'hold').catch(error => error.message);
+      }
+    } finally {
+      await endJob(jobA);
+      if (jobB) {
+        await endJob(jobB);
+      }
+    }
+    const [a, b, held] = await Promise.all([jobA.done, jobB.done, hold]);
+
+    expect(bStart).toBe('admitted while the hold waits');
+    expect(aEnd).toBe('job A finished while the hold waits');
+    expect(holdWhileB).toBe('waiting');
+    expect(held.status).toBe(200);
+    expect(held.body.data.held).toBe(true);
+    expect(a).toEqual({ result: { totalProcessed: 1 }, ran: 1 });
+    expect(b).toEqual({ result: { totalProcessed: 1 }, ran: 1 });
+    expect(events).toEqual([
+      `${probeJob}P:bodyStart`,
+      `${probeJob}Q:bodyStart`,
+      `${probeJob}P:read`,
+      `${probeJob}P:bodyEnd`,
+      `${probeJob}Q:read`,
+      `${probeJob}Q:bodyEnd`,
+      'holdReturned',
+    ]);
+    expect(await runsOf(`${probeJob}P`)).toEqual([{ status: 'success' }]);
+    expect(await runsOf(`${probeJob}Q`)).toEqual([{ status: 'success' }]);
   }, 60_000);
 
   it('a show settlement that starts while the hold waits takes the barrier at once', async () => {

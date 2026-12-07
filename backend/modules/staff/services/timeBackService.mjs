@@ -25,7 +25,7 @@ import AppError from '../../../errors/AppError.mjs';
 import { gameDateKey, gameDateParts } from '../../../utils/gameTime.mjs';
 import { recordStaffActionTx } from './staffActionLogService.mjs';
 import { consumeFreshCodeTx } from './staffFreshCodeService.mjs';
-import { lockJobHoldTx } from './jobHoldService.mjs';
+import { inJobHoldTransaction } from './jobHoldService.mjs';
 import { unruledFields } from './timeBackClassification.mjs';
 import {
   countOwedWeeklyClaims,
@@ -263,9 +263,10 @@ export async function previewTimeBack(input, now = new Date()) {
 export async function applyTimeBack({ actor, input, proof }, now = new Date()) {
   const window = parseWindow(input, now);
   const w = windowParams(window);
-  return prisma.$transaction(
-    async tx => {
-      const hold = await lockJobHoldTx(tx);
+  // The nightly-job barrier first, waiting out running jobs without holding a
+  // pooled connection (inJobHoldTransaction; Equoria-puj1e.5.2).
+  return inJobHoldTransaction(
+    async (tx, hold) => {
       if (!hold.held) {
         throw new TimeBackError(
           'Hold the nightly jobs before giving time back.',
@@ -357,11 +358,10 @@ export async function applyTimeBack({ actor, input, proof }, now = new Date()) {
  * @param {{ actor: object, timeBackId: number, proof: object }} params
  */
 export async function undoTimeBack({ actor, timeBackId, proof }) {
-  return prisma.$transaction(
+  // Like apply: wait out any running job body and keep new ones from starting
+  // until the undo commits (the nightly-job barrier, first lock).
+  return inJobHoldTransaction(
     async tx => {
-      // Like apply: wait out any running job body and keep new ones from
-      // starting until the undo commits (the nightly-job barrier, first lock).
-      await lockJobHoldTx(tx);
       const [row] = await tx.$queryRaw`
         SELECT "id", "reversedAt", "applyLogId" FROM "time_backs" WHERE "id" = ${timeBackId} FOR UPDATE`;
       if (!row) {
