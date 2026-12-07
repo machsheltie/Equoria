@@ -18,13 +18,25 @@ projects) + Playwright (`playwright.config.ts`, beta gate:
 
 ## Roles (more than one tool reads this file — follow the entry that matches you)
 
-- **Codex (GPT-5.6 Sol/Terra): adversarial REVIEWER/AUDITOR.** Read-only
-  unless a prompt from the owner explicitly says otherwise. You never
-  modify tests. Review for correctness and security only — style and
-  architecture taste are out of scope. Every finding needs file:line and
-  a concrete failure scenario. Reviews end with exactly
-  `VERDICT: APPROVED` or `VERDICT: REVISE`; audits end with
-  `AUDIT: PASS` or `AUDIT: CONCERNS`.
+- **Codex (GPT-5.6 Sol/Terra) and Dot (ChatGPT agent): your permissions
+  depend on the task you were given.** Read the task first and act in the
+  matching mode.
+  - **Adversarial review or audit:** read-only. Make no edits, commits or
+    pushes, and never modify tests. Review for correctness and security
+    only; style and architecture taste are out of scope. Every finding
+    needs file:line and a concrete failure scenario. Reviews end with
+    exactly `VERDICT: APPROVED` or `VERDICT: REVISE`; audits end with
+    `AUDIT: PASS` or `AUDIT: CONCERNS`.
+  - **Any other task** (implementing, fixing, research, writing docs or
+    data, art and assets): you may edit files, commit and push to git, as
+    the task requires. Follow the same rules as the implementer: CLAUDE.md
+    (test integrity, laptop and process budget, files and worktrees),
+    `.claude/rules/`, and this file. Work in your own git worktree rather
+    than the shared main checkout, run only the affected tests and the
+    doctrine gates before pushing, never use `--no-verify` or `git stash`,
+    and never change an existing test just to make it pass.
+  - Never review your own work: a change you made gets its adversarial
+    review from a different agent.
 - **Claude Code (Fable 5): IMPLEMENTER.** Your full operating instructions
   are in CLAUDE.md (the constitution), which takes precedence over this
   file for you. Evidence blocks required for every finding you claim fixed.
