@@ -28,15 +28,35 @@
 // root, never by folder name). Folders named tests, test, build, logs, dist or
 // coverage elsewhere, *.spec.* files and marker-named files are all scanned.
 //
-// The Jest cache folder (.jest-cache) is skipped: it is a generated copy of paths.
+// The Jest cache folders backend/.jest-cache and backend/.jest-cache-performance
+// are skipped, anchored by full path: they are generated copies of test paths.
+//
+// GITIGNORED PATHS: when the repo root is a git work tree, the candidate files
+// come from `git ls-files --cached --others --exclude-standard` (run with every
+// GIT_* variable stripped, so a pre-push hook's GIT_DIR cannot point it at
+// another repository). Tracked files are always scanned, even when an ignore
+// rule matches them; untracked files are scanned unless gitignored. Ignored
+// local output (coverage reports, caches) cannot ship, so it cannot fail the
+// gate. When the root is not a git work tree (the tests' temp trees), the check
+// falls back to walking the scan roots.
+//
+// BINARY CONTENT: only an extensionless file (Dockerfile, LICENSE, dotfiles) is
+// skipped as binary when it holds a NUL byte in its first 8 KB. A file with a
+// listed code or text extension is never skipped: a NUL byte anywhere in it is
+// reported as a violation (line 0), and its text is still searched with the NUL
+// bytes removed (which also reads ASCII words in UTF-16 files).
+//
 // COMPLETENESS: the check fails (exit 2) when a required scan root or file is
-// missing, or when zero files were scanned, so a moved folder can never turn the
-// gate into a silent pass. Symlinks and junctions inside a scan root are never
-// followed by the file walk, so each one is reported as a violation (line 0)
-// instead of being skipped silently. Files are scanned whatever their size.
+// missing, or when zero files were scanned as text, so a moved folder can never
+// turn the gate into a silent pass. Symlinks and junctions inside a scan root are
+// never followed, so each one is reported as a violation (line 0), whatever its
+// name or target. The one exception is the agent-worktree junction at exactly
+// backend/node_modules that resolves to another checkout's backend/node_modules.
+// Files are scanned whatever their size.
 //
 // Exit 0 clean, 1 on violations, 2 on an incomplete scan.
 
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,9 +76,18 @@ export const scanRoots = [
 ];
 export const scanFiles = ['packages/database/prisma/schema.prisma', 'frontend/index.html'];
 
-const skipDirNames = new Set(['node_modules', '__tests__', '.git', '.jest-cache']);
-// Legacy test roots, anchored by full path from the repo root.
-const skipDirPaths = new Set(['backend/tests', 'frontend/src/test']);
+const skipDirNames = new Set(['node_modules', '__tests__', '.git']);
+// Legacy test roots and generated Jest caches, anchored by full path from the
+// repo root.
+const skipDirPaths = new Set([
+  'backend/tests',
+  'frontend/src/test',
+  'backend/.jest-cache',
+  'backend/.jest-cache-performance',
+]);
+// The only symlink allowed inside a scan root: an agent worktree's junction to
+// the main checkout's dependencies (see worktreeDepsLinkAllowed).
+const worktreeDepsLink = 'backend/node_modules';
 const textExtensions = new Set([
   '.mjs',
   '.cts',
@@ -85,6 +114,14 @@ const textExtensions = new Set([
   '.yaml',
   '.csv',
   '.xml',
+  '.sh',
+  '.ps1',
+  '.ejs',
+  '.hbs',
+  '.mdx',
+  '.json5',
+  '.map',
+  '.env',
 ]);
 // Lock files are generated and huge; matched by exact name, never by suffix.
 const lockFileNames = new Set(['package-lock.json', 'npm-shrinkwrap.json']);
@@ -96,19 +133,94 @@ function isTestFile(name) {
   return /\.test\.[^.]+$/.test(name);
 }
 
+// Real environment files (.env, .env.test, .env.local, ...) hold secrets and are
+// never read. Committed templates ending in .example are scanned.
+function isSecretEnvFile(name) {
+  return /^\.env(\.|$)/.test(name) && !/\.example$/i.test(name);
+}
+
 function isScannedFile(name) {
   if (isTestFile(name)) return false;
   if (lockFileNames.has(name)) return false;
+  if (isSecretEnvFile(name)) return false;
   const ext = path.extname(name).toLowerCase();
-  // Extensionless files (Dockerfile, LICENSE, dotfiles) are scanned, except real
-  // environment files, which hold secrets and are never tracked.
-  if (ext === '') return !/^\.env(\.|$)/.test(name);
+  // Extensionless files (Dockerfile, LICENSE, dotfiles) are scanned.
+  if (ext === '') return true;
   return textExtensions.has(ext);
 }
 
-// Binary content (a NUL byte in the first 8 KB) is not text and is skipped.
+// An extensionless file with a NUL byte in its first 8 KB is binary data and is
+// skipped. Files with a listed extension never take this path.
 function looksBinary(buffer) {
   return buffer.subarray(0, 8192).includes(0);
+}
+
+function toRel(repoRoot, full) {
+  return path.relative(repoRoot, full).split(path.sep).join('/');
+}
+
+function worktreeDepsLinkAllowed(repoRoot, full) {
+  if (toRel(repoRoot, full) !== worktreeDepsLink) return false;
+  let target;
+  try {
+    target = fs.realpathSync(full);
+  } catch {
+    return false; // dangling link: report it
+  }
+  return (
+    path.basename(target) === 'node_modules' && path.basename(path.dirname(target)) === 'backend'
+  );
+}
+
+// git with every GIT_* variable removed, so a hook's GIT_DIR or GIT_WORK_TREE
+// can never redirect it to another repository.
+function runGit(cwd, args) {
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key))
+  );
+  return spawnSync('git', args, {
+    cwd,
+    env,
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
+    windowsHide: true,
+  });
+}
+
+// Candidate files under the scan roots from git (tracked, plus untracked files
+// that are not gitignored), or null when repoRoot is not the top of a git work
+// tree.
+function gitCandidateFiles(repoRoot, roots) {
+  const probe = runGit(repoRoot, ['rev-parse', '--is-inside-work-tree', '--show-prefix']);
+  if (probe.error || probe.status !== 0) return null;
+  const [inside, prefix = ''] = probe.stdout.split(/\r?\n/);
+  if (inside.trim() !== 'true' || prefix.trim() !== '') return null;
+  const listed = runGit(repoRoot, ['ls-files', '--cached', '--others', '--exclude-standard', '-z']);
+  if (listed.error || listed.status !== 0) {
+    throw new Error(`git ls-files failed in ${repoRoot}: ${listed.stderr || listed.error}`);
+  }
+  const rootPrefixes = roots.map((r) => `${r}/`);
+  const files = new Set();
+  for (const rel of listed.stdout.split('\0')) {
+    if (rel === '' || !rootPrefixes.some((p) => rel.startsWith(p))) continue;
+    const parts = rel.split('/');
+    let skipped = false;
+    for (let i = 1; i < parts.length - 1 && !skipped; i++) {
+      skipped = skipDirNames.has(parts[i]) || skipDirPaths.has(parts.slice(0, i + 1).join('/'));
+    }
+    if (skipped || !isScannedFile(parts[parts.length - 1])) continue;
+    const full = path.join(repoRoot, ...parts);
+    let stat;
+    try {
+      stat = fs.lstatSync(full);
+    } catch (err) {
+      if (err.code === 'ENOENT') continue; // tracked but deleted in the work tree
+      throw err;
+    }
+    // A symlink is never followed; findSymlinks reports it, as in the walk.
+    if (stat.isFile()) files.add(full);
+  }
+  return [...files];
 }
 
 function findSymlinks(repoRoot, roots) {
@@ -124,7 +236,7 @@ function findSymlinks(repoRoot, roots) {
     for (const entry of entries) {
       const full = path.join(dir, entry.name);
       if (entry.isSymbolicLink()) {
-        if (!skipDirNames.has(entry.name)) found.push(full);
+        if (!worktreeDepsLinkAllowed(repoRoot, full)) found.push(full);
       } else if (entry.isDirectory() && !isSkippedDir(repoRoot, entry.name, full)) {
         visit(full);
       }
@@ -135,10 +247,7 @@ function findSymlinks(repoRoot, roots) {
 }
 
 function isSkippedDir(repoRoot, name, full) {
-  return (
-    skipDirNames.has(name) ||
-    skipDirPaths.has(path.relative(repoRoot, full).split(path.sep).join('/'))
-  );
+  return skipDirNames.has(name) || skipDirPaths.has(toRel(repoRoot, full));
 }
 
 function scanText(rel, source, violations) {
@@ -156,7 +265,7 @@ function scanText(rel, source, violations) {
  * test can plant a mention in a temporary copy.
  *
  * @param {string} repoRoot
- * @returns {{violations: {file: string, line: number, snippet: string}[], filesScanned: number, missing: string[]}}
+ * @returns {{violations: {file: string, line: number, snippet: string}[], filesScanned: number, missing: string[], mode: 'git' | 'walk'}}
  */
 export function scanWeatherAndStressDetailed(repoRoot) {
   const violations = [];
@@ -166,27 +275,30 @@ export function scanWeatherAndStressDetailed(repoRoot) {
     const full = path.join(repoRoot, rel);
     if (!fs.existsSync(full) || !fs.statSync(full).isDirectory()) missing.push(rel);
   }
-  const files = walkFiles(roots, {
-    skipDir: (name, full) => isSkippedDir(repoRoot, name, full),
-    includeFile: (name) => isScannedFile(name),
-    includePlantArtifacts: true,
-  });
+  const fromGit = gitCandidateFiles(repoRoot, scanRoots);
+  const mode = fromGit ? 'git' : 'walk';
+  const files =
+    fromGit ??
+    walkFiles(roots, {
+      skipDir: (name, full) => isSkippedDir(repoRoot, name, full),
+      includeFile: (name) => isScannedFile(name),
+      includePlantArtifacts: true,
+    });
   for (const rel of scanFiles) {
     const full = path.join(repoRoot, rel);
     if (fs.existsSync(full)) files.push(full);
     else missing.push(rel);
   }
   for (const link of findSymlinks(repoRoot, roots)) {
-    const rel = path.relative(repoRoot, link).split(path.sep).join('/');
     violations.push({
-      file: rel,
+      file: toRel(repoRoot, link),
       line: 0,
       snippet: 'symlink or junction inside a scan root is never scanned',
     });
   }
   let filesScanned = 0;
   for (const file of files) {
-    const rel = path.relative(repoRoot, file).split(path.sep).join('/');
+    const rel = toRel(repoRoot, file);
     let buffer;
     try {
       buffer = fs.readFileSync(file);
@@ -194,11 +306,24 @@ export function scanWeatherAndStressDetailed(repoRoot) {
       if (err.code === 'ENOENT') continue; // a concurrent run removed the file
       throw err;
     }
-    if (looksBinary(buffer)) continue;
+    const extensionless = path.extname(path.basename(file)) === '';
+    if (extensionless) {
+      if (looksBinary(buffer)) continue;
+    } else if (buffer.includes(0)) {
+      // A text-type file is never skipped as binary. It is reported, and its
+      // text is still searched; it does not count as a file scanned as text.
+      violations.push({
+        file: rel,
+        line: 0,
+        snippet: 'binary content (NUL byte) in a text-type file; save it as UTF-8 text',
+      });
+      scanText(rel, buffer.toString('utf8').replaceAll('\u0000', ''), violations);
+      continue;
+    }
     filesScanned++;
     scanText(rel, buffer.toString('utf8'), violations);
   }
-  return { violations, filesScanned, missing };
+  return { violations, filesScanned, missing, mode };
 }
 
 /** Violations only; see scanWeatherAndStressDetailed for completeness data. */

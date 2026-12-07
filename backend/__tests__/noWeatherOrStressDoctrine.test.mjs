@@ -63,7 +63,26 @@ function makeCliTree(extra) {
   return root;
 }
 
+// git for a temp repo, with every GIT_* variable stripped so a pre-push hook's
+// GIT_DIR can never point it at the real repository.
+function tempGit(cwd, args) {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
+  const result = spawnSync('git', args, { cwd, env, encoding: 'utf8' });
+  if (result.status !== 0) {
+    throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
+  }
+  return result.stdout;
+}
+
+const dirLinkType = process.platform === 'win32' ? 'junction' : 'dir';
+const savedGitDir = process.env.GIT_DIR;
+
 afterEach(() => {
+  if (savedGitDir === undefined) {
+    delete process.env.GIT_DIR;
+  } else {
+    process.env.GIT_DIR = savedGitDir;
+  }
   while (tempRoots.length > 0) {
     rmSync(tempRoots.pop(), { recursive: true, force: true });
   }
@@ -309,6 +328,161 @@ describe('check-no-weather-or-stress', () => {
     const result = spawnSync(process.execPath, [script], { encoding: 'utf8' });
     expect(result.status).toBe(2);
     expect(result.stderr).toContain('0 file(s) scanned');
+  });
+
+  it('never skips a text-type file as binary: a NUL byte is reported and the text is still searched', () => {
+    const root = makeTree({ 'backend/modules/x/ok.mjs': 'ok\n' });
+    mkdirSync(path.join(root, 'frontend', 'public'), { recursive: true });
+    writeFileSync(
+      path.join(root, 'backend', 'modules', 'x', 'nul.mjs'),
+      '// \u0000 header\nexport const stressLevel = 1;\n',
+    );
+    writeFileSync(path.join(root, 'backend', 'modules', 'x', 'quiet.mjs'), 'export const ok = 1;\u0000\n');
+    writeFileSync(path.join(root, 'frontend', 'public', 'weather.txt'), 'Rain\u0000\nweather forecast: rain\n');
+    writeFileSync(
+      path.join(root, 'frontend', 'public', 'u16.svg'),
+      Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('<svg><text>weather</text></svg>\n', 'utf16le')]),
+    );
+    // Extensionless binary data is still skipped.
+    writeFileSync(path.join(root, 'backend', 'blob'), Buffer.concat([Buffer.from([0, 1, 2]), Buffer.from('weather')]));
+    const detail = scanWeatherAndStressDetailed(root);
+    const found = detail.violations.map(v => `${v.file}:${v.line}`).sort();
+    expect(found).toEqual([
+      'backend/modules/x/nul.mjs:0',
+      'backend/modules/x/nul.mjs:2',
+      'backend/modules/x/quiet.mjs:0',
+      'frontend/public/u16.svg:0',
+      'frontend/public/u16.svg:1',
+      'frontend/public/weather.txt:0',
+      'frontend/public/weather.txt:2',
+    ]);
+    expect(detail.violations.find(v => v.file === 'frontend/public/weather.txt').snippet).toContain('NUL byte');
+    expect(detail.filesScanned).toBe(1);
+  });
+
+  it('skips the Jest caches only at backend/.jest-cache and backend/.jest-cache-performance', () => {
+    const flagged = [
+      'backend/modules/x/.jest-cache/hidden.mjs',
+      'backend/modules/x/.jest-cache-performance/hidden.mjs',
+      'frontend/src/.jest-cache/a.ts',
+    ];
+    const root = makeTree({
+      ...Object.fromEntries(flagged.map(r => [r, 'export const weather = 1;\n'])),
+      'backend/.jest-cache/perf-cache-abc': 'backend/__tests__/stressTest.mjs\n',
+      'backend/.jest-cache-performance/perf-cache-abc': 'backend/__tests__/stressTest.mjs\n',
+    });
+    expect(
+      scanWeatherAndStress(root)
+        .map(v => v.file)
+        .sort(),
+    ).toEqual(flagged.sort());
+  });
+
+  it('reports symlinks named node_modules, __tests__ or .jest-cache anywhere, allowing only the backend/node_modules worktree junction', () => {
+    const root = makeTree({
+      'backend/modules/x/a.mjs': 'ok\n',
+      'outside/stuff/real.mjs': '// weather\n',
+      'other-checkout/backend/node_modules/pkg/index.js': 'ok\n',
+    });
+    const outside = path.join(root, 'outside', 'stuff');
+    const links = [
+      'backend/modules/x/__tests__',
+      'backend/modules/y/node_modules',
+      'backend/modules/y/.jest-cache',
+      'backend/.jest-cache',
+      'frontend/src/node_modules',
+    ];
+    for (const rel of links) {
+      mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+      symlinkSync(outside, path.join(root, rel), dirLinkType);
+    }
+    // The agent worktree junction: backend/node_modules -> another checkout's backend/node_modules.
+    symlinkSync(
+      path.join(root, 'other-checkout', 'backend', 'node_modules'),
+      path.join(root, 'backend', 'node_modules'),
+      dirLinkType,
+    );
+    expect(
+      scanWeatherAndStress(root)
+        .map(v => `${v.file}:${v.line}`)
+        .sort(),
+    ).toEqual(links.map(rel => `${rel}:0`).sort());
+
+    // backend/node_modules pointing anywhere else is reported too.
+    rmSync(path.join(root, 'backend', 'node_modules'), { recursive: false, force: true });
+    symlinkSync(outside, path.join(root, 'backend', 'node_modules'), dirLinkType);
+    expect(scanWeatherAndStress(root).map(v => v.file)).toContain('backend/node_modules');
+  });
+
+  it('scans .sh, .ps1, .ejs, .hbs, .mdx, .json5, .map and *.env files, never real .env, .env.test or .env.local', () => {
+    const rels = [
+      'backend/scripts/a.sh',
+      'backend/scripts/a.ps1',
+      'backend/views/a.ejs',
+      'backend/views/a.hbs',
+      'docs/features/a.mdx',
+      'backend/config/a.json5',
+      'frontend/public/a.js.map',
+      'backend/prod.env',
+      'backend/env.beta.example',
+    ];
+    const root = makeTree({
+      ...Object.fromEntries(rels.map(r => [r, 'weather\n'])),
+      'backend/.env': 'weather\n',
+      'backend/.env.test': 'weather\n',
+      'backend/.env.local': 'weather\n',
+      'frontend/src/.env.production': 'weather\n',
+    });
+    expect(
+      scanWeatherAndStress(root)
+        .map(v => v.file)
+        .sort(),
+    ).toEqual([...rels].sort());
+  });
+
+  it('in a git work tree, skips gitignored output but flags tracked and untracked unignored files, even under a hook GIT_DIR', () => {
+    const root = makeTree({
+      '.gitignore': 'backend/coverage-security/\n',
+      'backend/modules/x/tracked.mjs': '// weather\n',
+      'backend/modules/x/clean.mjs': 'ok\n',
+      'backend/coverage-security/lcov-report/index.html': '<p>stress</p>\n',
+      'backend/coverage-security/forced.html': '<p>stress</p>\n',
+    });
+    tempGit(root, ['init', '-q']);
+    tempGit(root, ['add', '.gitignore', 'backend/modules/x']);
+    // A tracked file is scanned even when an ignore rule matches it.
+    tempGit(root, ['add', '-f', 'backend/coverage-security/forced.html']);
+    // Untracked and not ignored: scanned.
+    writeFileSync(path.join(root, 'backend', 'modules', 'x', 'untracked.mjs'), '// stress\n');
+
+    const expected = [
+      'backend/coverage-security/forced.html',
+      'backend/modules/x/tracked.mjs',
+      'backend/modules/x/untracked.mjs',
+    ];
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(detail.mode).toBe('git');
+    expect(detail.violations.map(v => v.file).sort()).toEqual(expected);
+
+    // Simulate the pre-push hook: GIT_DIR points at the real repository.
+    process.env.GIT_DIR = path.resolve(repoRoot, tempGit(repoRoot, ['rev-parse', '--git-dir']).trim());
+    const underHook = scanWeatherAndStressDetailed(root);
+    expect(underHook.mode).toBe('git');
+    expect(underHook.violations.map(v => v.file).sort()).toEqual(expected);
+  });
+
+  it('falls back to walking the scan roots when the root is not a git work tree', () => {
+    const root = makeTree({
+      '.gitignore': 'backend/coverage-security/\n',
+      'backend/modules/x/a.mjs': '// weather\n',
+      'backend/coverage-security/index.html': '<p>stress</p>\n',
+    });
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(detail.mode).toBe('walk');
+    expect(detail.violations.map(v => v.file).sort()).toEqual([
+      'backend/coverage-security/index.html',
+      'backend/modules/x/a.mjs',
+    ]);
   });
 
   it('exits 1 through the CLI on a planted mention and 0 on a clean copy', () => {
