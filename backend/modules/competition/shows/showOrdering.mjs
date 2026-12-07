@@ -15,8 +15,9 @@ import { rankScoredEntries, scoreShowEntries } from '../services/competitionScor
  * and, for epic Equoria-k1p62 (owner rulings 2026-10-23), the trained values
  * behind the training points, the tack behind the saddle/bridle points and the
  * health fields behind the health percent term. Of a horse's traits only an
- * active Heart (luck floor) and an active Fragile (-1% in twelve strenuous
- * disciplines) touch its own score; the rest are read only so a rider's hidden
+ * active Heart (luck floor), an active Fragile (-1% in twelve strenuous
+ * disciplines) and an active Biddable (+3% where the matrix marks Willing
+ * Positive) touch its own score; the rest are read only so a rider's hidden
  * trait items can match them (owner ruling q331).
  */
 export const scoringHorseSelect = {

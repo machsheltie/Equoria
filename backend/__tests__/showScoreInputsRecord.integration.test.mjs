@@ -50,6 +50,8 @@ const stats100 = {
 };
 const inputKeys = [
   'base',
+  // Equoria-hvvt5: Biddable's +3% is recorded as its own term (0 when not applied).
+  'biddablePercent',
   // Equoria-t2qhe: Fragile's -1% is recorded as its own term (0 when not applied).
   'fragilePercent',
   'healthPercent',
