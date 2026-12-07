@@ -17,13 +17,15 @@ const gameWideSuiteKey = jobNameToLockKey('gameWideTestSuites');
  * test can prove the two modes on a key no suite uses.
  */
 export function advisorySuiteLock(key, { shared = false } = {}) {
-  const lockFunction = shared ? 'pg_advisory_lock_shared' : 'pg_advisory_lock';
+  const lockSql = shared
+    ? 'SELECT pg_advisory_lock_shared($1::bigint)'
+    : 'SELECT pg_advisory_lock($1::bigint)';
   let client = null;
   return {
     async take() {
       client = new pg.Client({ connectionString: process.env.DATABASE_URL });
       await client.connect();
-      await client.query(`SELECT ${lockFunction}($1::bigint)`, [String(key)]);
+      await client.query(lockSql, [String(key)]);
     },
     release: () => client?.end(),
   };
