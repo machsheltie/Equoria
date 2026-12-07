@@ -16,7 +16,7 @@
  *
  * 🎯 FUNCTIONALITY TESTED:
  * 1. GET /api/v1/users/:id/progress - User progress with XP calculations
- * 2. GET /api/v1/users/:id - User lookup by ID
+ * 2. (GET /api/v1/users/:id — retired, q151, Equoria-s6cd0)
  * 3. POST /api/v1/users - User creation with validation
  * 4. PUT /api/v1/users/:id - User updates with existence checks
  * 5. (DELETE /api/v1/users/:id — closed by Equoria-gfany, tested elsewhere)
@@ -157,24 +157,21 @@ describe('🌐 INTEGRATION: User Routes - HTTP API Endpoints', () => {
       expect(response.body.message).toContain('own user data');
     });
 
-    it('should return validation error for empty user ID', async () => {
+    // Old contract: GET /users//progress reached GET /users/:id (id "progress"), whose
+    // UUID validator answered 400. That route was retired (owner ruling q151,
+    // Equoria-s6cd0), and no live route takes an empty id, so the request is now the
+    // app's route-not-found 404: still refused, with no user data.
+    it('should refuse an empty user ID', async () => {
       const response = await request(app)
         .get('/api/v1/users//progress')
         .set('Authorization', `Bearer ${authToken}`)
         .set('Origin', 'http://localhost:3000')
         .set('Cookie', __csrf__.cookieHeader)
         .set('X-CSRF-Token', __csrf__.csrfToken)
-        .expect(400); // Validation error for empty ID
+        .expect(404);
 
-      expect(response.body).toEqual({
-        success: false,
-        message: 'Validation failed',
-        errors: expect.arrayContaining([
-          expect.objectContaining({
-            msg: 'User ID must be a valid UUID',
-          }),
-        ]),
-      });
+      expect(response.body).toMatchObject({ success: false, message: 'Route not found' });
+      expect(response.body.data).toBeUndefined();
     });
 
     it('should return validation error for invalid user ID format', async () => {
@@ -305,45 +302,9 @@ describe('🌐 INTEGRATION: User Routes - HTTP API Endpoints', () => {
     });
   });
 
-  describe('GET /api/v1/users/:id', () => {
-    it('should return a user by ID', async () => {
-      const response = await request(app)
-        .get(`/api/v1/users/${testUserForCrud.id}`)
-        .set('Origin', 'http://localhost:3000') // Use real test user
-        .set('Authorization', `Bearer ${authTokenForCrud}`)
-        .set('Origin', 'http://localhost:3000')
-        // Equoria-myfc5: CSRF cookie carries accessToken and auth.mjs reads the
-        // cookie before the Bearer header, so the cookie's user must match this
-        // request's Bearer (authTokenForCrud) or the cookie user wins -> 403.
-        .set('Cookie', __csrfCrud__.cookieHeader)
-        .set('X-CSRF-Token', __csrfCrud__.csrfToken)
-        .expect(200);
-
-      expect(response.body.success).toBe(true);
-      expect(response.body.message).toBe('User retrieved successfully');
-      expect(response.body.data).toMatchObject({
-        id: testUserForCrud.id,
-        username: testUserForCrud.username,
-        email: testUserForCrud.email,
-      });
-      // Allow additional fields that the real database might return
-      expect(response.body.data).toHaveProperty('id');
-      expect(response.body.data).toHaveProperty('username');
-      expect(response.body.data).toHaveProperty('email');
-    });
-
-    it('should return 403 if user not authorized (matches different user)', async () => {
-      const nonExistentUuid = '550e8400-e29b-41d4-a716-446655440001';
-      const response = await request(app)
-        .get(`/api/v1/users/${nonExistentUuid}`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .set('Origin', 'http://localhost:3000')
-        .set('Cookie', __csrf__.cookieHeader)
-        .set('X-CSRF-Token', __csrf__.csrfToken)
-        .expect(403);
-      expect(response.body.success).toBe(false);
-    });
-  });
+  // GET /api/v1/users/:id was retired as a duplicate of GET /auth/profile (owner
+  // ruling q151, Equoria-s6cd0); its 404 is pinned in
+  // __tests__/integration/retiredDuplicateRoutes.
 
   // SECURITY (Equoria-sfexv, P2): POST /api/v1/users was a duplicate, weaker
   // account-creation path (6-char password floor, no COPPA age gate) that

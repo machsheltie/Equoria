@@ -2,7 +2,9 @@
  * showController integration tests (Equoria-rr7 coverage sprint).
  *
  * Covers: createShow, getShows, enterShow, executeClosedShows.
- * Routes live under authRouter at /api/v1/shows.
+ * Routes live under authRouter at /api/v1/shows. executeClosedShows is called the
+ * way the nightly show reaper calls it: its admin route, POST /shows/execute, was
+ * retired (owner ruling q158, Equoria-s6cd0).
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -19,6 +21,7 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import { releaseShowEscrow } from '../../../__tests__/helpers/releaseShowEscrow.mjs';
 import * as eligible from '../../../__tests__/helpers/eligibleCompetitor.mjs'; // B9 entry rules
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { executeClosedShows } from '../shows/showExecutionService.mjs';
 async function dropShow(id) {
   if (!id) {
     return;
@@ -729,67 +732,68 @@ describe('POST /api/v1/shows/:id/enter — already-closed show path', () => {
   });
 });
 
-// ─── POST /api/v1/shows/execute — executeClosedShows ─────────────────────────────
+// ─── executeClosedShows ─────────────────────────────────────────────────────────
 
-describe('POST /api/v1/shows/execute — executeClosedShows', () => {
-  // ── Equoria-619ik: admin-or-cron-only access matrix ───────────────────────
-  // The endpoint scores every due show and pays out all prizes — an admin/cron
-  // operation, NOT a per-player action. The matrix below proves the gate:
-  //   anonymous -> 401, authenticated non-admin -> 403, admin -> 200.
-  // The CSRF token is set so the 403 we observe for a non-admin is the
-  // requireRole('admin') rejection, NOT a CSRF rejection (which would also be
-  // 403 but for the wrong reason — that would be a vacuous gate test).
-  it('Equoria-619ik: returns 403 for an authenticated NON-admin user', async () => {
-    const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${execToken}`] });
+/** The executor's (req, res) answer, captured: a plain response sink, not a mock. */
+async function runExecutor(showIds) {
+  const captured = {};
+  const res = {
+    status(code) {
+      captured.status = code;
+      return this;
+    },
+    json(body) {
+      captured.body = body;
+      return this;
+    },
+  };
+  await executeClosedShows({ body: { showIds } }, res);
+  return captured;
+}
+
+// Old contract (Equoria-619ik): POST /api/v1/shows/execute let a checked-in admin
+// run every due show (anonymous 401, player 403, admin 200). Owner ruling
+// 2026-10-28 q158 (Equoria-s6cd0): only the Owner re-runs a show, only one that did
+// not run, through the Steward's Office quarantine flow, so the route was retired.
+// The nightly job (services/jobs/impl/showExecutionReaper.mjs) is the executor's
+// caller; the executor's behaviour is pinned below through that call.
+describe('POST /api/v1/shows/execute is retired (q158)', () => {
+  it.each([
+    ['a checked-in admin', () => [execAdminToken, execAdminDevice]],
+    ['a player', () => [execToken]],
+  ])('answers 404 to %s and settles nothing', async (_who, credentials) => {
+    const [bearer, device] = credentials();
+    const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${bearer}`, ...(device ? [device] : [])] });
     const res = await request(app)
       .post('/api/v1/shows/execute')
       .set('Origin', ORIGIN)
-      .set('Authorization', `Bearer ${execToken}`) // role: 'user'
+      .set('Authorization', `Bearer ${bearer}`)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
       .send({ showIds: [pastShowId, pastShowNoEntriesId] });
 
-    expect(res.status).toBe(403);
-    expect(res.body.success).toBe(false);
-    // requireRole('admin') throws AppError('Insufficient permissions', 403).
-    expect(res.body.message).toBe('Insufficient permissions');
-    // Sentinel: the rejected request produced NO execution payload — the
-    // controller never ran (the gate short-circuited before it). We assert the
-    // response shape rather than show DB-state because, per the existing suite
-    // comment, the nightly settlement job is ALSO a sanctioned concurrent
-    // executor that may legitimately claim a due show under a parallel run —
-    // so "shows still open" would be a racy assertion. "No data.executed from
-    // THIS non-admin call" is the honest, race-free invariant.
+    expect(res.status).toBe(404);
+    expect(res.body).toMatchObject({ success: false, message: 'Route not found' });
+    // No execution payload: no handler ran. (Show state is not asserted: a
+    // sanctioned concurrent executor may claim a due show under a parallel run.)
     expect(res.body.data).toBeUndefined();
   });
+});
 
-  it('Equoria-619ik: returns 200 and executes past-due shows for an ADMIN (lines 278-382)', async () => {
-    const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${execAdminToken}`, execAdminDevice] });
-    const res = await request(app)
-      .post('/api/v1/shows/execute')
-      .set('Origin', ORIGIN)
-      .set('Authorization', `Bearer ${execAdminToken}`) // role: 'admin'
-      .set('Cookie', csrf.cookieHeader)
-      .set('X-CSRF-Token', csrf.csrfToken)
-      // Equoria-rsss0: scope the execute scan to ONLY this suite's two past
-      // shows so this call never claims a parallel competition suite's open
-      // shows. Without this scope the global scan made `executed`
-      // non-deterministic under a parallel run.
-      .send({ showIds: [pastShowId, pastShowNoEntriesId] });
+describe('executeClosedShows (the nightly executor)', () => {
+  it('executes past-due shows (lines 278-382)', async () => {
+    // Equoria-rsss0: scoped to ONLY this suite's two past shows so this call never
+    // claims a parallel competition suite's open shows.
+    const answer = await runExecutor([pastShowId, pastShowNoEntriesId]);
 
-    expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-    expect(typeof res.body.data.executed).toBe('number');
-    expect(typeof res.body.data.message).toBe('string');
+    expect(answer.status).toBe(200);
+    expect(answer.body.success).toBe(true);
+    expect(typeof answer.body.data.executed).toBe('number');
+    expect(typeof answer.body.data.message).toBe('string');
 
-    // The durable, race-free invariant: after this scoped execute BOTH of this
-    // suite's shows are no longer 'open' — they have been claimed/completed by
-    // a sanctioned executor. We assert state rather than the `executed` counter
-    // because in production (and under a parallel test run) the nightly
-    // settlement job is ALSO a sanctioned executor that may legitimately claim a
-    // due show first; in that case THIS call's `executed` is < 2 even though
-    // the work was correctly done exactly once. State is the honest assertion;
-    // the counter is inherently shared across concurrent sanctioned executors.
+    // The durable, race-free invariant: BOTH of this suite's shows are no longer
+    // 'open'. The nightly settlement job is also a sanctioned executor that may
+    // claim a due show first, so state, not the counter, is the honest assertion.
     const shows = await prisma.show.findMany({
       where: { id: { in: [pastShowId, pastShowNoEntriesId] } },
       select: { id: true, status: true },
@@ -801,9 +805,7 @@ describe('POST /api/v1/shows/execute — executeClosedShows', () => {
   });
 
   it('pastShow status is completed after execute', async () => {
-    // The previous test should have run execute; check the DB directly
     const show = await prisma.show.findUnique({ where: { id: pastShowId } });
-    // Status should now be 'completed' (or 'executing' if concurrent, but likely 'completed')
     expect(['completed', 'executing']).toContain(show.status);
   });
 
@@ -819,37 +821,14 @@ describe('POST /api/v1/shows/execute — executeClosedShows', () => {
     expect(results[0].showName).toMatch(/TestFixture-PastShow/);
   });
 
-  it('returns 200 with executed=0 when no shows need execution (all already completed)', async () => {
-    // After the first execute call, both of THIS suite's past shows are now
-    // 'completed'. A second call scoped to those same ids must return
-    // executed=0. Equoria-rsss0: scoping to our ids (rather than a global
-    // scan) is what makes this `toBe(0)` deterministic under a parallel run —
-    // a sibling suite's still-open shows can no longer inflate the count.
-    const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${execAdminToken}`, execAdminDevice] });
-    const res = await request(app)
-      .post('/api/v1/shows/execute')
-      .set('Origin', ORIGIN)
-      .set('Authorization', `Bearer ${execAdminToken}`)
-      .set('Cookie', csrf.cookieHeader)
-      .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ showIds: [pastShowId, pastShowNoEntriesId] });
+  it('executes none when no shows need execution (all already completed)', async () => {
+    // Equoria-rsss0: scoping to our ids makes this toBe(0) deterministic under a
+    // parallel run.
+    const answer = await runExecutor([pastShowId, pastShowNoEntriesId]);
 
-    expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-    // Our two shows already completed, so 0 additional executions.
-    expect(res.body.data.executed).toBe(0);
-  });
-
-  it('returns 401 without auth', async () => {
-    const csrf = await fetchCsrf(app);
-    const res = await request(app)
-      .post('/api/v1/shows/execute')
-      .set('Origin', ORIGIN)
-      .set('Cookie', csrf.cookieHeader)
-      .set('X-CSRF-Token', csrf.csrfToken)
-      .send({});
-
-    expect(res.status).toBe(401);
+    expect(answer.status).toBe(200);
+    expect(answer.body.success).toBe(true);
+    expect(answer.body.data.executed).toBe(0);
   });
 });
 

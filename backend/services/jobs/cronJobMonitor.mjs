@@ -11,7 +11,7 @@ import { admitJobRunTx } from '../../modules/staff/index.mjs';
  * CronJobService (backend/services/cronJobs.mjs): RUN-OBSERVABILITY. The
  * scheduler/lifecycle concern (registry wiring, start()/stop(), per-job
  * delegators) stays on CronJobService; everything that observes a job RUN —
- * heartbeat liveness, CronRunLog persistence, the /api/admin/cron/health
+ * heartbeat liveness, CronRunLog persistence, the /api/v1/staff/server-health/job-health
  * surface, and the stale-alert debounce — lives here. CronJobService COMPOSES
  * one instance (`this.monitor`) and delegates through it, so the orchestrator
  * becomes a thin scheduler (SRP / composition-over-god-class).
@@ -33,7 +33,7 @@ import { admitJobRunTx } from '../../modules/staff/index.mjs';
  * getHealth()/getHealthWithHistory() take the scheduler's job-name list +
  * serviceRunning flag as INPUTS rather than reaching back into a CronJobService
  * reference — the monitor stays decoupled from how jobs are registered, and the
- * /api/admin/cron/health response shape is produced here unchanged.
+ * /api/v1/staff/server-health/job-health response shape is produced here unchanged.
  */
 
 /**
@@ -79,7 +79,7 @@ export const staleAlertThresholdMs = 25 * 60 * 60 * 1000;
  * health endpoint. Derived from the per-job registry (each descriptor carries
  * its own staleAfterMs) so a new job cannot ship a schedule without also
  * declaring its staleness budget. If `now - lastFinishedAt > stalenessMs`, the
- * job is flagged STALE in /api/admin/cron/health responses.
+ * job is flagged STALE in /api/v1/staff/server-health/job-health responses.
  */
 export const jobStalenessMs = Object.freeze(
   Object.fromEntries(cronJobRegistry.map(job => [job.jobName, job.staleAfterMs])),
@@ -99,7 +99,7 @@ export class CronJobMonitor {
 
   /**
    * Equoria-0elk: Record a job heartbeat (success or error path) so
-   * /api/admin/cron/health can surface STALE jobs.
+   * /api/v1/staff/server-health/job-health can surface STALE jobs.
    *
    * @param {string} jobName - Canonical job key.
    * @param {Object} entry   - { startedAt, finishedAt, status, summary?, error? }
@@ -186,7 +186,7 @@ export class CronJobMonitor {
 
       if (!acquired) {
         // Equoria-iot0h: loser-of-the-lock path. Record an explicit
-        // 'skipped-locked' heartbeat so /api/admin/cron/health surfaces the
+        // 'skipped-locked' heartbeat so /api/v1/staff/server-health/job-health surfaces the
         // skip rather than implying success. Persisted so cross-restart history
         // reflects which replicas yielded.
         this.recordHeartbeat(jobName, {
@@ -394,7 +394,7 @@ export class CronJobMonitor {
   }
 
   /**
-   * Equoria-0elk: Heartbeat health snapshot for /api/admin/cron/health.
+   * Equoria-0elk: Heartbeat health snapshot for /api/v1/staff/server-health/job-health.
    *
    * For each scheduled job, returns lastStartedAt / lastFinishedAt (or null if
    * never run in this process — the "cron silently didn't run" signal), status
@@ -507,7 +507,7 @@ export class CronJobMonitor {
           ...r,
           // Equoria-s20o: realm-safe ISO serialization. recentRuns[].startedAt/
           // finishedAt are contractually ISO strings (this feeds the JSON
-          // /api/admin/cron/health response). The prior `instanceof Date` guard
+          // /api/v1/staff/server-health/job-health response). The prior `instanceof Date` guard
           // silently fell through to the raw Date under a cross-realm Prisma
           // client, breaking the string contract.
           startedAt: toIsoStringSafe(r.startedAt),

@@ -1,7 +1,8 @@
 /**
  * groomMarketplaceController integration tests (Equoria-rr7 coverage sprint).
  *
- * Covers: getMarketplace, refreshMarketplace, hireFromMarketplace, getMarketplaceStats.
+ * Covers: getMarketplace, refreshMarketplace, hireFromMarketplace.
+ * (getMarketplaceStats went with GET /groom-marketplace/stats: q151, Equoria-s6cd0.)
  * Routes live under authRouter at /api/groom-marketplace.
  */
 
@@ -71,27 +72,8 @@ describe('GET /api/groom-marketplace', () => {
   });
 });
 
-// ─── GET /api/groom-marketplace/stats ────────────────────────────────────────
-
-describe('GET /api/groom-marketplace/stats', () => {
-  it('returns 200 with marketplace statistics', async () => {
-    const res = await request(app)
-      .get('/api/v1/groom-marketplace/stats')
-      .set('Origin', ORIGIN)
-      .set('Authorization', `Bearer ${token}`);
-
-    expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-    expect(res.body.data).toHaveProperty('totalGrooms');
-    expect(res.body.data).toHaveProperty('refreshCount');
-  });
-
-  it('returns 401 without auth', async () => {
-    const res = await request(app).get('/api/v1/groom-marketplace/stats').set('Origin', ORIGIN);
-
-    expect(res.status).toBe(401);
-  });
-});
+// GET /api/groom-marketplace/stats was retired (owner ruling q151, Equoria-s6cd0);
+// its 404 is pinned in __tests__/integration/retiredDuplicateRoutes.
 
 // ─── POST /api/groom-marketplace/refresh ─────────────────────────────────────
 

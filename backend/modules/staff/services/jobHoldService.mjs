@@ -37,9 +37,9 @@
  *
  * The show settlements that are not nightly jobs take the same barrier in
  * shared mode before any row lock (takeJobBarrierSharedTx, Equoria-puj1e.5.3):
- * the admin's run of every due show (POST /api/v1/shows/execute) for its whole
- * run, as the nightly show job does, and the Owner's Run Show and test run of a
- * quarantined show in their own transaction. So none of them settles a show
+ * the Owner's Run Show and test run of a quarantined show, in their own
+ * transaction. (The admin's run of every due show, POST /api/v1/shows/execute,
+ * took it too until it was retired: owner ruling q158, Equoria-s6cd0.) So none of them settles a show
  * while apply, undo or a hold change holds the barrier (apply moves open shows'
  * dates), and those wait for a settlement already running. They do not read
  * the hold: only the nightly jobs stop while it is on.

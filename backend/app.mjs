@@ -49,12 +49,6 @@ import { enforceNoOriginPolicy, corsOptionsDelegate } from './config/corsPolicy.
 // Security router composition (public / authenticated / admin)
 import { buildRouters, breedRoutes } from './app/routers.mjs';
 
-import performanceMetricsRouter from './utils/performanceMonitor.mjs';
-
-// Equoria-xfqy4 (SECURITY P1): authenticateToken + requireRole gate the
-// detailed performance-metrics mount admin-only (see mount below).
-import { authenticateToken, requireRole, requireStaffCheckin } from './middleware/auth.mjs';
-
 // CSRF protection error handler
 import { csrfErrorHandler } from './middleware/csrf.mjs';
 import {
@@ -340,27 +334,11 @@ app.use('/', publicRouter);
 // Public breed routes (no auth — needed for onboarding before login)
 app.use('/api/v1/breeds', breedRoutes);
 
-// Equoria-xfqy4 (SECURITY P1): GET /api/v1/performance/metrics exposes
-// process uptime, node version, platform, arch, PID, memory usage, and cache
-// stats — operational/reconnaissance data, NOT a player feature and NOT a
-// liveness probe. It was mounted at app level with NO authentication, so any
-// anonymous caller could read process-internal diagnostics. Mirror the
-// Equoria-rvmse fix for /optimization + /memory: gate the WHOLE mount behind
-// authenticateToken + requireRole('admin') so every current and future
-// sub-route is admin-only by construction. The mount is at app level (not on
-// authRouter), so unlike rvmse it needs authenticateToken too. Lightweight
-// PUBLIC health/readiness signals remain on the publicRouter: /health (no DB),
-// /ready (real DB ping) — those are intentionally unauthenticated and are NOT
-// touched here. URL is unchanged (/api/v1/performance/metrics) — admin-only,
-// not moved.
-// Equoria-n256i (owner ruling q289): admin tools need the emailed staff check-in too.
-app.use(
-  '/api/v1/performance',
-  authenticateToken,
-  requireRole('admin'),
-  requireStaffCheckin('admin'),
-  performanceMetricsRouter,
-);
+// GET /api/v1/performance/metrics (an admin-only process and cache snapshot,
+// Equoria-xfqy4) was retired: owner ruling 2026-10-28 q158 puts server memory
+// and speed with the Owner alone, and her Steward's Office Server Health
+// (GET /api/v1/staff/server-health, Equoria-brh8c) already reports them
+// (Equoria-s6cd0). Public /health and /ready stay on the publicRouter.
 
 // Admin routes (requires auth + admin role)
 app.use('/api/v1/admin', adminRouter);

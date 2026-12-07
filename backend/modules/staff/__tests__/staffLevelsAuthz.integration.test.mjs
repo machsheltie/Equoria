@@ -36,7 +36,9 @@ const staffApi = '/api/v1/staff';
 const mePath = `${staffApi}/me`;
 const rolesPath = `${staffApi}/roles`;
 const ticketsPath = `${staffApi}/tickets`;
-const cronStatus = '/api/v1/admin/cron/status';
+// GET /admin/cron/status was this probe until it moved to the Owner's Server Health
+// (q158, Equoria-s6cd0); any admin-router read proves the same gate.
+const adminRead = '/api/v1/admin/foals/development';
 const traitAnalytics = '/api/v1/admin/traits/analytics';
 const horsesPath = '/api/v1/horses';
 
@@ -111,10 +113,10 @@ describe('the owner passes every admin gate', () => {
     const mod = await makeUser('moderator');
     const player = await makeUser('user');
 
-    expect((await bearer(request(app).get(cronStatus), owner)).status).toBe(200);
-    expect((await bearer(request(app).get(cronStatus), admin)).status).toBe(200);
-    expect((await bearer(request(app).get(cronStatus), mod)).status).toBe(403);
-    expect((await bearer(request(app).get(cronStatus), player)).status).toBe(403);
+    expect((await bearer(request(app).get(adminRead), owner)).status).toBe(200);
+    expect((await bearer(request(app).get(adminRead), admin)).status).toBe(200);
+    expect((await bearer(request(app).get(adminRead), mod)).status).toBe(403);
+    expect((await bearer(request(app).get(adminRead), player)).status).toBe(403);
   });
 
   it("an inline admin check: the owner may list another player's horses", async () => {

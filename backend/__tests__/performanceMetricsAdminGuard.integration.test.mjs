@@ -1,36 +1,23 @@
 /**
  * performanceMetricsAdminGuard.integration.test.mjs
  *
- * Equoria-xfqy4 (SECURITY P1): GET /api/v1/performance/metrics exposed process
- * uptime, node version, platform, arch, PID, memory usage, and cache stats —
- * operational/reconnaissance data, NOT a player feature and NOT a liveness
- * probe. It was mounted at app level (backend/app.mjs) with NO authentication,
- * so any anonymous caller could read process-internal diagnostics.
+ * Equoria-xfqy4 (SECURITY P1) gated GET /api/v1/performance/metrics (process
+ * uptime, node version, platform, arch, PID, memory usage and cache stats) to
+ * admins: anonymous 401, non-admin 403, checked-in admin 200 with the payload.
  *
- * The mount-level fix in backend/app.mjs gates the WHOLE /api/v1/performance
- * mount behind authenticateToken + requireRole('admin'), mirroring the
- * Equoria-rvmse fix for /optimization + /memory. Because this mount lives at
- * app level (not on authRouter, which already carries authenticateToken), the
- * fix supplies BOTH middlewares:
- *   app.use('/api/v1/performance', authenticateToken, requireRole('admin'),
- *           performanceMetricsRouter);
+ * Old contract: that admin-only 200. New ruling (owner ruling 2026-10-28 q158,
+ * Equoria-s6cd0): server memory and speed are the Owner's alone, and her
+ * Steward's Office Server Health (GET /api/v1/staff/server-health, Equoria-brh8c,
+ * pinned in payrollDiagnosticsAuthz.integration.test.mjs) already reports them,
+ * so the route and its app-level mount were retired. Every caller, anonymous,
+ * player or checked-in admin, now gets no payload; signed-in callers get the
+ * app's JSON route-not-found 404.
  *
- * This suite proves the gate against the REAL app composition (app.mjs), not
- * the router handler in isolation:
- *   - unauthenticated         → 401 (authenticateToken — closes the public hole)
- *   - authenticated non-admin → 403 (requireRole('admin') — THE fix)
- *   - authenticated admin     → 200 (gate passes, metrics returned)
+ * It still asserts that the lightweight PUBLIC health/readiness signals
+ * (/health, /ready) stay unauthenticated: retiring the metrics mount must not
+ * collaterally gate the liveness probes.
  *
- * It ALSO asserts that the lightweight PUBLIC health/readiness signals
- * (/health, /ready) remain unauthenticated and return 200 without a token —
- * the AC requires "health/readiness endpoints remain lightweight and public".
- * That is the sentinel proving the fix gated the reconnaissance payload WITHOUT
- * collaterally locking the liveness probes.
- *
- * GET reads, so no CSRF token is involved (csrfProtection only gates
- * state-changing verbs). Real-DB integration test — no mocks. The non-admin
- * token carries no embedded role, so requireRole resolves the real DB row; the
- * admin user is a real role=admin row.
+ * Real-DB integration test, no mocks.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -44,7 +31,7 @@ const ORIGIN = 'http://localhost:3000';
 const metricsRoute = '/api/v1/performance/metrics';
 const publicHealthRoutes = ['/health', '/ready'];
 
-describe('INTEGRATION: performance metrics admin guard (Equoria-xfqy4)', () => {
+describe('INTEGRATION: performance metrics route retired (Equoria-xfqy4, Equoria-s6cd0)', () => {
   let regularToken;
   let adminToken;
   let adminDevice; // Equoria-n256i (owner ruling q289): admin tools need the staff check-in
@@ -70,45 +57,32 @@ describe('INTEGRATION: performance metrics admin guard (Equoria-xfqy4)', () => {
     await cleanupTestData();
   }, 120000);
 
-  describe('anonymous → 401 (THE fix: detailed metrics no longer public)', () => {
-    it(`GET ${metricsRoute} returns 401 without a token`, async () => {
+  describe('retired (q158, Equoria-s6cd0): nobody gets the payload', () => {
+    it(`GET ${metricsRoute} gives an anonymous caller no payload`, async () => {
       const res = await request(app).get(metricsRoute).set('Origin', ORIGIN);
       expect(res.status).toBe(401);
       expect(res.body.success).toBe(false);
-      // Sentinel: the reconnaissance payload must NOT leak to an anonymous caller.
       expect(res.body.data).toBeUndefined();
     });
-  });
 
-  describe('authenticated NON-admin → 403 (requireRole admin)', () => {
-    it(`GET ${metricsRoute} returns 403 for a non-admin user`, async () => {
+    it(`GET ${metricsRoute} answers 404 to a signed-in player`, async () => {
       const res = await request(app)
         .get(metricsRoute)
         .set('Origin', ORIGIN)
         .set('Authorization', `Bearer ${regularToken}`);
-      expect(res.status).toBe(403);
-      expect(res.body.success).toBe(false);
-      // requireRole('admin') rejects with "Insufficient permissions" (auth.mjs).
-      expect(String(res.body.message)).toMatch(/insufficient permissions/i);
-      expect(res.body.data).toBeUndefined();
+      expect(res.status).toBe(404);
+      expect(res.body).toMatchObject({ success: false, message: 'Route not found' });
     });
-  });
 
-  describe('authenticated admin → 200 (gate passes, metrics returned)', () => {
-    it(`GET ${metricsRoute} returns 200 with the metrics payload for an admin`, async () => {
+    it(`GET ${metricsRoute} answers 404 to a checked-in admin`, async () => {
       const res = await request(app)
         .get(metricsRoute)
         .set('Origin', ORIGIN)
         .set('Authorization', `Bearer ${adminToken}`)
         .set('Cookie', adminDevice);
-      expect(res.status).toBe(200);
-      expect(res.body.success).toBe(true);
-      // The detailed (admin-only) payload shape is intact behind the gate.
-      expect(res.body.data).toBeDefined();
-      expect(res.body.data.system).toBeDefined();
-      expect(typeof res.body.data.system.nodeVersion).toBe('string');
-      expect(res.body.data.memory).toBeDefined();
-      expect(res.body.data.cache).toBeDefined();
+      expect(res.status).toBe(404);
+      expect(res.body).toMatchObject({ success: false, message: 'Route not found' });
+      expect(res.body.data).toBeUndefined();
     });
   });
 

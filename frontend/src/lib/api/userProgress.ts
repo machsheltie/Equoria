@@ -5,7 +5,7 @@
  *   GET /api/v1/users/:userId/progress       → UserProgress
  *   GET /api/v1/users/:userId/activity         → ActivityFeedItem[]
  *   GET /api/v1/users/community/activity       → ActivityFeedItem[]
- *   GET /api/v1/users/:userId                  → user details
+ * (GET /api/v1/users/:userId went with its route: q151, Equoria-s6cd0.)
  */
 
 import { apiClient } from '../http/apiClient.js';
@@ -19,15 +19,4 @@ export const userProgressApi = {
 
   /** Get global community activity feed */
   getCommunityActivity: () => apiClient.get<ActivityFeedItem[]>('/api/v1/users/community/activity'),
-
-  /** Get user details */
-  getUser: (userId: string | number) =>
-    apiClient.get<{
-      id: string;
-      username: string;
-      money: number;
-      level: number;
-      currentHorses: number;
-      stableLimit: number;
-    }>(`/api/v1/users/${userId}`),
 };

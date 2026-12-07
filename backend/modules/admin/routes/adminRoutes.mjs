@@ -10,11 +10,6 @@
 import express from 'express';
 import { requireRole, requireStaffCheckin } from '../../../middleware/auth.mjs';
 import {
-  getCronStatus,
-  getCronHealth,
-  getSseMetrics,
-  startCron,
-  stopCron,
   evaluateTraits,
   getFoalDevelopment,
   getTraitDefinitions,
@@ -27,14 +22,13 @@ import {
 
 const router = express.Router();
 
-// ── Cron ──────────────────────────────────────────────────────────────────────
-router.get('/cron/status', getCronStatus);
-router.get('/cron/health', getCronHealth); // Equoria-0elk heartbeat/staleness
-router.post('/cron/start', startCron);
-router.post('/cron/stop', stopCron);
-
-// ── SSE observability (Equoria-fsuys) ───────────────────────────────────────────
-router.get('/sse/metrics', getSseMetrics);
+// ── Cron and live connections ─────────────────────────────────────────────────
+// Owner ruling 2026-10-28 q158 (Equoria-s6cd0): the scheduled-job status, the
+// job health and the live-connection count are the Owner's alone, in the
+// Steward's Office (GET /api/v1/staff/server-health/job-status, /job-health and
+// /live-connections, server.health.view). POST /cron/start and POST /cron/stop
+// were retired: holding the nightly jobs is the Owner's durable job hold (q377,
+// POST /api/v1/staff/jobs/hold).
 
 // ── Traits ────────────────────────────────────────────────────────────────────
 router.post('/traits/evaluate', evaluateTraits);

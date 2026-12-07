@@ -11,6 +11,11 @@
  * bonuses by groom skill, personality and specialty for ridden disciplines
  * (GET /config, GET /disciplines). Those contradict the ruling and are gone; the
  * horse's handler is simply its groom, whatever the groom's specialty.
+ *
+ * GET /groom-handlers/horse/:horseId, which named that groom, was retired later
+ * as a duplicate of GET /groom-assignments (owner ruling q151, Equoria-s6cd0), so
+ * the whole /groom-handlers mount is gone; the handler is read from the canonical
+ * assignments route.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -84,11 +89,19 @@ afterAll(() => cleanup.run(), 30000);
 
 describe('the show handler is the horse groom (Equoria-4fa7s)', () => {
   it('names the horse groom as its handler, whatever the groom specialty', async () => {
-    const res = await get(`/horse/${horse.id}`);
+    const res = await request(app)
+      .get(`/api/v1/groom-assignments?horseId=${horse.id}`)
+      .set('Origin', ORIGIN)
+      .set('Authorization', `Bearer ${token}`);
 
     expect(res.status).toBe(200);
-    expect(res.body.data.hasHandler).toBe(true);
-    expect(res.body.data.handler.id).toBe(groom.id);
+    expect(res.body.data.assignments.map(a => [a.foalId, a.groomId])).toEqual([[horse.id, groom.id]]);
+  });
+
+  it('no longer has a separate handler read (q151, Equoria-s6cd0)', async () => {
+    const res = await get(`/horse/${horse.id}`);
+
+    expect(res.status).toBe(404);
   });
 
   it('no longer judges a groom per conformation class', async () => {

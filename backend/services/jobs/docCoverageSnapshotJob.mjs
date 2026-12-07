@@ -10,7 +10,7 @@
  * (nightlyShowExecution 03:00, auditLogRetention 03:30) so the heaviest jobs don't overlap.
  *
  * advisory-locked (so exactly one replica records per day), runWithHeartbeat
- * (so /api/admin/cron/health surfaces staleness + the recorded/purged summary).
+ * (so /api/v1/staff/server-health/job-health surfaces staleness + the recorded/purged summary).
  *
  * Appended at the END of CRON_JOB_REGISTRY so the pre-existing job order — and
  * therefore getStatus()/getHealth() iteration order for the original 10 jobs —

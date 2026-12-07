@@ -461,11 +461,9 @@ function send(method, path, actor, body) {
 }
 
 /** Every groom write route on master, each aimed at the owner's real rows. */
+// POST /api/v1/grooms/assign was here until it was retired (groom consolidation #6,
+// Equoria-s6cd0); POST /api/v1/groom-assignments below is the one assignment door.
 const writeRoutes = [
-  [
-    'POST /api/v1/grooms/assign',
-    w => ['post', '/api/v1/grooms/assign', { foalId: w.owner.horse.id, groomId: w.owner.spareGroom.id }],
-  ],
   [
     'POST /api/v1/grooms/interact',
     w => ['post', '/api/v1/grooms/interact', { foalId: w.owner.horse.id, groomId: w.owner.groom.id }],
@@ -571,24 +569,6 @@ describe("groom write routes refuse another player's groom or horse and change n
   beforeAll(async () => {
     anonymousCsrf ??= await fetchCsrf(app, { origin: ORIGIN });
   }, 30000);
-
-  it("POST /grooms/assign: the owner's groom onto the rival's horse is 404", async () => {
-    const w = await makeWorld();
-    await expectRefusedAndUnchanged(
-      w,
-      ['post', '/api/v1/grooms/assign', { foalId: w.rival.horse.id, groomId: w.owner.spareGroom.id }],
-      404,
-    );
-  }, 60000);
-
-  it("POST /grooms/assign: the rival's groom onto the owner's horse is 404", async () => {
-    const w = await makeWorld();
-    await expectRefusedAndUnchanged(
-      w,
-      ['post', '/api/v1/grooms/assign', { foalId: w.owner.horse.id, groomId: w.rival.groom.id }],
-      404,
-    );
-  }, 60000);
 
   it("POST /groom-assignments: the owner's groom onto the rival's horse is 404", async () => {
     const w = await makeWorld();

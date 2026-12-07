@@ -6,7 +6,6 @@
  * - GET /api/groom-marketplace - Get available grooms
  * - POST /api/groom-marketplace/refresh - Refresh marketplace
  * - POST /api/groom-marketplace/hire - Hire groom from marketplace
- * - GET /api/groom-marketplace/stats - Get marketplace statistics
  */
 
 import express from 'express';
@@ -14,7 +13,6 @@ import {
   getMarketplace,
   refreshMarketplace,
   hireFromMarketplace,
-  getMarketplaceStats,
 } from '../controllers/groomMarketplaceController.mjs';
 // Equoria-ypb7d.2: the grooms-for-hire POOL — real groom rows other players have
 // released, as distinct from the procedural per-player offers the handlers above
@@ -97,14 +95,7 @@ router.post('/refresh', refreshMarketplace);
  */
 router.post('/hire', hireFromMarketplace);
 
-/**
- * GET /api/groom-marketplace/stats
- * Get marketplace statistics and configuration
- *
- * Response:
- * - 200: Marketplace statistics
- * - 500: Server error
- */
-router.get('/stats', getMarketplaceStats);
+// GET /stats (offer count, refresh times and settings) was retired: owner ruling q151,
+// GET /groom-marketplace already returns them (Equoria-s6cd0).
 
 export default router;

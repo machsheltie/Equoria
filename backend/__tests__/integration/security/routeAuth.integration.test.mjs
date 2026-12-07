@@ -125,10 +125,12 @@ const representativeMutations = [
     body: { recipientId: '00000000-0000-0000-0000-000000000000', subject: 'x', content: 'y' },
   },
   // adminRouter — system administration
+  // (POST /api/v1/admin/cron/start was the probe here until it was retired: q158,
+  // Equoria-s6cd0.)
   {
-    label: 'POST /api/v1/admin/cron/start (adminRouter — start cron)',
+    label: 'POST /api/v1/admin/news (admin — publish news)',
     method: 'post',
-    path: '/api/v1/admin/cron/start',
+    path: '/api/v1/admin/news',
     body: {},
   },
 ];

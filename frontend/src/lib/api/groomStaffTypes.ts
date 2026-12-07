@@ -67,18 +67,6 @@ export interface MarketplaceData {
   maxHorsesPerGroom: number;
 }
 
-export interface MarketplaceStats {
-  totalGrooms: number;
-  lastRefresh: string | 'never';
-  refreshCount: number;
-  starLevelDistribution: Record<string, number>;
-  config: {
-    refreshIntervalHours: number;
-    premiumRefreshCost: number;
-    defaultSize: number;
-  };
-}
-
 /**
  * GET /api/v1/groom-salaries/cost. Owner ruling 2026-10-28 (q228): each groom's weekly
  * fee is their star level's price, however many horses (up to `maxHorsesPerGroom`)

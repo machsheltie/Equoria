@@ -140,21 +140,6 @@ export function mapBackendRowToTransaction(row: BackendPrizeHistoryRow): PrizeTr
 }
 
 /**
- * Summary of a horse's prize earnings
- */
-export interface HorsePrizeSummary {
-  horseId: number;
-  horseName: string;
-  totalCompetitions: number;
-  totalPrizeMoney: number;
-  firstPlaces: number;
-  secondPlaces: number;
-  thirdPlaces: number;
-  unclaimedPrizes: number;
-  recentPrizes: PrizeTransaction[];
-}
-
-/**
  * API Error structure for prize operations
  */
 export interface PrizeApiError {
@@ -213,19 +198,5 @@ export async function fetchPrizeHistory(
   return (response?.prizeHistory ?? []).map(mapBackendRowToTransaction);
 }
 
-/**
- * Fetch prize summary for a specific horse
- *
- * Returns aggregated prize statistics for a horse,
- * including total earnings, placements, and recent prizes.
- *
- * @param horseId - Horse ID to fetch summary for
- * @returns Promise<HorsePrizeSummary> - Horse's prize summary
- *
- * @example
- * const summary = await fetchHorsePrizeSummary(123);
- * console.log(`Total prize money: $${summary.totalPrizeMoney}`);
- */
-export async function fetchHorsePrizeSummary(horseId: number): Promise<HorsePrizeSummary> {
-  return apiClient.get<HorsePrizeSummary>(`/api/v1/horses/${horseId}/prize-summary`);
-}
+// fetchHorsePrizeSummary went with GET /horses/:id/prize-summary (owner ruling q151,
+// Equoria-s6cd0): no screen called it; GET /horses/:id/competition-history has the same facts.

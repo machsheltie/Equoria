@@ -29,7 +29,6 @@
  * (Equoria-0fw18) Every path below is VERSIONED /api/v1/... to match the real
  * api-client surface (frontend/src/lib/api/*.ts). Dead unversioned /api/...
  * handlers were deleted/versioned in Equoria-0fw18.
- * GET    /api/v1/users/:id                          get user by id
  * GET    /api/v1/users/:id/progress                 user XP/level progress
  * GET    /api/v1/users/:id/activity                 recent activity feed
  * GET    /api/v1/users/:id/competition-stats        competition statistics
@@ -43,7 +42,6 @@
  * GET    /api/v1/horses/:id/forecast                genetic potential forecast
  * GET    /api/v1/horses/:id/breeding-data           breeding stats
  * GET    /api/v1/horses/:id/competition-history     show results history
- * GET    /api/v1/horses/:horseId/prize-summary      prize earnings summary
  * POST   /api/v1/horses/foals                       create foal / start pregnancy
  * GET    /api/v1/horses/:id/conformation            conformation scores (8 regions)
  * GET    /api/v1/breeds/:id/conformation-averages   breed average conformation scores

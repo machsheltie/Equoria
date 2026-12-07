@@ -194,7 +194,7 @@ describe('re-running a partially settled show (Equoria-cmw85.2)', () => {
     // The run that left it half-settled finished just now: a scan must not
     // collide with a payout that could still be in flight.
     expect(await findPartiallySettledShowIds({ now, showIds: null })).not.toContain(show.showId);
-    // Named explicitly (admin POST /shows/execute, a concurrent executor), the same.
+    // Named explicitly (the show reaper naming released shows), the same.
     expect(await findPartiallySettledShowIds({ now, showIds: [show.showId] })).not.toContain(show.showId);
     // Once the grace has passed, a scan finds it, named or not.
     const later = new Date(now.getTime() + 60 * 60 * 1000);

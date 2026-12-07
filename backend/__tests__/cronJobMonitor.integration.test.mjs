@@ -2,7 +2,7 @@
  * Equoria-urqic.3.5 — CronJobMonitor collaborator integration test.
  *
  * The run-observability concern (heartbeat liveness, CronRunLog persistence,
- * the /api/admin/cron/health snapshot, the stale-alert debounce) was extracted
+ * the /api/v1/staff/server-health/job-health snapshot, the stale-alert debounce) was extracted
  * out of CronJobService into a dedicated CronJobMonitor collaborator. This
  * suite exercises that collaborator IN ISOLATION — a FRESH `new CronJobMonitor()`
  * (NOT the shared singleton), so it proves the unit is independently testable
@@ -201,7 +201,7 @@ describe('Equoria-urqic.3.5: CronJobMonitor (isolated collaborator)', () => {
       // Most recent (totalProcessed=3) first.
       expect(block.recentRuns[0].horsesProcessed).toBe(3);
       expect(block.recentRuns[2].horsesProcessed).toBe(1);
-      // ISO-string contract (the /api/admin/cron/health JSON response).
+      // ISO-string contract (the /api/v1/staff/server-health/job-health JSON response).
       const { startedAt, finishedAt } = block.recentRuns[0];
       expect(typeof startedAt).toBe('string');
       expect(startedAt).toBe(new Date(startedAt).toISOString());

@@ -427,9 +427,10 @@ describe('Authentication Bypass Attempts Integration Tests', () => {
 
       const tokenA = createMockToken(testUser.id);
 
-      // Try to access user B's profile with user A's token
+      // Try to read user B's progress with user A's token (GET /users/:id was this
+      // probe until it was retired: owner ruling q151, Equoria-s6cd0)
       const response = await request(app)
-        .get(`/api/v1/users/${userB.id}`)
+        .get(`/api/v1/users/${userB.id}/progress`)
         .set('Origin', 'http://localhost:3000')
         .set('Authorization', `Bearer ${tokenA}`)
         .expect(403);
@@ -535,8 +536,10 @@ describe('Authentication Bypass Attempts Integration Tests', () => {
     it('should reject token with non-numeric userId', async () => {
       const invalidToken = jwt.sign({ userId: 'not-a-number' }, jwtSecret);
 
+      // Was GET /users/profile, served by the retired GET /users/:id (q151, Equoria-s6cd0);
+      // /users/:id/progress runs the same authenticateToken then validateUserId chain.
       const response = await request(app)
-        .get('/api/v1/users/profile')
+        .get('/api/v1/users/profile/progress')
         .set('Origin', 'http://localhost:3000')
         .set('Authorization', `Bearer ${invalidToken}`)
         .expect(res => expect([400, 401, 403]).toContain(res.status));

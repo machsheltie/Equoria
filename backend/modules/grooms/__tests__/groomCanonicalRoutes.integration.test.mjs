@@ -11,7 +11,9 @@
  *   roster             GET  /grooms/user/:userId
  *   assignments        POST /groom-assignments           GET  /groom-assignments
  *   daily Groom Horse  POST /grooms/care/:horseId/groom  GET  /grooms/care/:horseId
- *   show handling      GET  /groom-handlers/horse/:horseId (conformation and parade handler)
+ *   show handling      GET  /groom-assignments?horseId= (the horse's groom is its
+ *                      conformation and parade handler; GET /groom-handlers/horse/:horseId
+ *                      was retired as a duplicate: owner ruling q151, Equoria-s6cd0)
  *   payday             GET  /groom-salaries/pay-status   POST /groom-salaries/grooms/:groomId/pay
  *   retirement notice  the game's weekly pass, then GET /users/me/game-notifications
  *   legacy             GET  /grooms/:id/legacy/eligibility, GET /grooms/legacy/history
@@ -203,11 +205,13 @@ describe('the groom system through its canonical routes (Equoria-car5d.5)', () =
     expect(await prisma.groomInteraction.count({ where: { foalId: horse.id } })).toBe(1);
   }, 60000);
 
+  // Old contract: read through GET /groom-handlers/horse/:horseId. Owner ruling q151
+  // (Equoria-s6cd0) retired that duplicate; the horse's groom, its handler, is read
+  // from the canonical GET /groom-assignments.
   it('show handling: the horse groom is its handler for conformation shows and parades', async () => {
-    const res = await get(owner, `/api/v1/groom-handlers/horse/${horse.id}`);
+    const res = await get(owner, `/api/v1/groom-assignments?horseId=${horse.id}`);
     expect(res.status).toBe(200);
-    expect(res.body.data.hasHandler).toBe(true);
-    expect(res.body.data.handler.id).toBe(groom.id);
+    expect(res.body.data.assignments.map(a => [a.foalId, a.groomId])).toEqual([[horse.id, groom.id]]);
   }, 60000);
 
   it('payday: the hire fee paid this week, so Pay Groom has nothing more to take', async () => {

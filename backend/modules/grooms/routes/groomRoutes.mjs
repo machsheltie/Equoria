@@ -3,7 +3,7 @@
  * API endpoints for groom assignments, interactions, and management.
  *
  * Equoria-8mdpc god-file split: this parent keeps the foundational endpoints
- * (assign / interact / user / profile / synergy / assignment-logs /
+ * (interact / user / profile / synergy / assignment-logs /
  * bonus-traits (closed PUT)) and mounts
  * two sub-domain sub-routers at the bottom (mirroring the Equoria-y8u2j
  * horseRoutes pattern):
@@ -19,11 +19,10 @@
  */
 
 import express from 'express';
-import { body, param } from 'express-validator';
+import { param } from 'express-validator';
 import { authenticateToken } from '../../../middleware/auth.mjs';
 import { requireOwnership } from '../../../middleware/ownership.mjs';
 import {
-  assignGroom,
   getUserGrooms,
   getGroomProfile,
   getGroomAssignmentLogs,
@@ -45,87 +44,9 @@ const router = express.Router();
  *   description: Groom assignment and management endpoints
  */
 
-/**
- * @swagger
- * /api/grooms/assign:
- *   post:
- *     summary: Assign a groom to a foal
- *     tags: [Grooms]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - foalId
- *               - groomId
- *             properties:
- *               foalId:
- *                 type: integer
- *                 minimum: 1
- *                 description: ID of the foal
- *               groomId:
- *                 type: integer
- *                 minimum: 1
- *                 description: ID of the groom
- *     responses:
- *       200:
- *         description: Groom assigned successfully
- *       400:
- *         description: Invalid request data
- *       500:
- *         description: Internal server error
- */
-router.post(
-  '/assign',
-  authenticateToken,
-  [
-    body('foalId').isInt({ min: 1 }).withMessage('foalId must be a positive integer'),
-    body('groomId').isInt({ min: 1 }).withMessage('groomId must be a positive integer'),
-    handleValidationErrors,
-  ],
-  // Dual ownership validation middleware (IDOR protection)
-  async (req, res, next) => {
-    try {
-      const { foalId, groomId } = req.body;
-      const userId = req.user.id;
-
-      // Import findOwnedResource dynamically to avoid circular dependencies
-      const { findOwnedResource } = await import('../../../middleware/ownership.mjs');
-
-      // Validate foal ownership
-      const foal = await findOwnedResource('foal', foalId, userId);
-      if (!foal) {
-        return res.status(404).json({
-          success: false,
-          message: 'Foal not found',
-        });
-      }
-
-      // Validate groom ownership
-      const groom = await findOwnedResource('groom', groomId, userId);
-      if (!groom) {
-        return res.status(404).json({
-          success: false,
-          message: 'Groom not found',
-        });
-      }
-
-      // Attach validated resources for controller
-      req.foal = foal;
-      req.groom = groom;
-      next();
-    } catch (error) {
-      logger.error('[groomRoutes] Ownership validation error:', error);
-      return res.status(500).json({
-        success: false,
-        message: 'Internal server error',
-      });
-    }
-  },
-  assignGroom,
-);
+// POST /assign (the legacy foal-only assignment door) was retired (owner ruling
+// 2026-12-03, groom consolidation #6; Equoria-s6cd0): a groom is assigned through
+// the canonical POST /api/v1/groom-assignments, which the Staff page already uses.
 
 // GET /assignments/:foalId was removed with the duplicate lookups (owner ruling 2026-10-28,
 // q151, Equoria-a7f1p): the Staff page reads a player's assignments from

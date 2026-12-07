@@ -98,7 +98,7 @@ describe('🏪 INTEGRATION: Groom Marketplace API', () => {
         { method: 'get', path: '/api/v1/groom-marketplace' },
         { method: 'post', path: '/api/v1/groom-marketplace/refresh' },
         { method: 'post', path: '/api/v1/groom-marketplace/hire' },
-        { method: 'get', path: '/api/v1/groom-marketplace/stats' },
+        // GET /stats was retired (owner ruling q151, Equoria-s6cd0).
       ];
 
       for (const endpoint of endpoints) {
@@ -416,60 +416,7 @@ describe('🏪 INTEGRATION: Groom Marketplace API', () => {
     });
   });
 
-  describe('GET /api/v1/groom-marketplace/stats', () => {
-    it('should return marketplace statistics', async () => {
-      // Ensure marketplace exists
-      await request(app)
-        .get('/api/v1/groom-marketplace')
-        .set('Origin', 'http://localhost:3000')
-        .set('Authorization', `Bearer ${authToken}`);
-
-      const response = await request(app)
-        .get('/api/v1/groom-marketplace/stats')
-        .set('Origin', 'http://localhost:3000')
-        .set('Authorization', `Bearer ${authToken}`);
-
-      expect(response.status).toBe(200);
-      expect(response.body.success).toBe(true);
-      expect(response.body.message).toBe('Marketplace statistics retrieved successfully');
-
-      const { data } = response.body;
-      expect(data).toHaveProperty('totalGrooms');
-      expect(data).toHaveProperty('lastRefresh');
-      expect(data).toHaveProperty('refreshCount');
-      expect(data).toHaveProperty('starLevelDistribution');
-      expect(data).not.toHaveProperty('specialtyDistribution');
-      expect(data).toHaveProperty('config');
-
-      // Check distributions
-      expect(typeof data.starLevelDistribution).toBe('object');
-
-      // Check config
-      expect(data.config).toHaveProperty('refreshIntervalHours');
-      expect(data.config).toHaveProperty('premiumRefreshCost');
-      expect(data.config).toHaveProperty('defaultSize');
-    });
-
-    it('should return empty stats for user with no marketplace', async () => {
-      // Create a new user with no marketplace and a randomized identity.
-      const noMarketSuffix = randomBytes(6).toString('hex');
-      const newUserData = await createTestUser({
-        username: `no_marketplace_user_${noMarketSuffix}`,
-        email: `nomarket_${noMarketSuffix}@example.com`,
-      });
-      // Equoria-rnbzn: track for the suite's FK-ordered fail-loud teardown.
-      createdUserIds.push(newUserData.user.id);
-
-      const response = await request(app)
-        .get('/api/v1/groom-marketplace/stats')
-        .set('Origin', 'http://localhost:3000')
-        .set('Authorization', `Bearer ${newUserData.token}`);
-
-      expect(response.status).toBe(200);
-      expect(response.body.success).toBe(true);
-      expect(response.body.data.totalGrooms).toBe(0);
-      expect(response.body.data.lastRefresh).toBe('never');
-      expect(response.body.data.refreshCount).toBe(0);
-    });
-  });
+  // GET /api/v1/groom-marketplace/stats was retired (owner ruling q151, Equoria-s6cd0):
+  // GET /groom-marketplace already returns the offers and refresh times. Its 404 is
+  // pinned in __tests__/integration/retiredDuplicateRoutes.
 });

@@ -62,8 +62,10 @@
  *   - the game's own retirement (`processRetirement`, the function the closed
  *     route used to call) still retires a groom, so the refusal is scoped to the
  *     player surface and is not collateral damage;
- *   - the neighbouring read `GET /:id/retirement/eligibility` still serves the
- *     owner, and its body carries no retirement age and no countdown.
+ *   - the neighbouring read `GET /:id/retirement/eligibility` served the owner
+ *     with no retirement age and no countdown until Equoria-s6cd0 retired it (it
+ *     handed players raw code names; owner ruling 2026-10-23); it now answers the
+ *     route-not-found 404, which carries neither either.
  *
  * Real database, real HTTP, real CSRF. No mocks. Fixtures are uniquely named and
  * cleaned up by id in FK order.
@@ -394,23 +396,26 @@ describe('Equoria-m9lz1 — POST /api/v1/grooms/:id/retirement/process is closed
     await expectNothingRetiredOrDestroyed();
   }, 30000);
 
-  it('leaves GET /:id/retirement/eligibility working, and it discloses no age or countdown', async () => {
+  // Old contract: this read answered the owner 200 with { eligible, reason }. It was
+  // retired (Equoria-s6cd0): no screen called it and its reasons were raw code
+  // names (owner ruling 2026-10-23). It must still disclose no age or countdown.
+  it('GET /:id/retirement/eligibility is retired (404), and it discloses no age or countdown', async () => {
     const res = await request(app)
       .get(`/api/v1/grooms/${groom.id}/retirement/eligibility`)
       .set('Authorization', `Bearer ${owner.token}`)
       .set('Origin', ORIGIN);
 
-    expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-    expect(res.body.data).toHaveProperty('eligible');
+    expect(res.status).toBe(404);
+    expect(res.body).toMatchObject({ success: false, message: 'Route not found' });
+    expect(res.body.data).toBeUndefined();
 
     // The three fields that WERE the disclosure. `weeksUntilRetirement` and
     // `noticeRequired` are `retirementAge - careerWeeks` in disguise: a client
     // knows careerWeeks, so either one hands it the hidden age by subtraction.
-    expect(res.body.data).not.toHaveProperty('weeksUntilRetirement');
-    expect(res.body.data).not.toHaveProperty('noticeRequired');
-    expect(res.body.data).not.toHaveProperty('retirementAge');
-    expect(JSON.stringify(res.body)).not.toMatch(/retirementAge|retirementSchedule/i);
+    // With no data body at all (above), none of them can be sent.
+    expect(JSON.stringify(res.body)).not.toMatch(
+      /weeksUntilRetirement|noticeRequired|retirementAge|retirementSchedule/i,
+    );
   }, 30000);
 
   it("the GAME's retirement path still retires the same groom (the refusal is scoped)", async () => {

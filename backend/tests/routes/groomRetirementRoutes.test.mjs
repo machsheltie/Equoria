@@ -117,35 +117,30 @@ describe('Groom Retirement Routes', () => {
   });
 
   describe('Retirement Endpoints', () => {
-    test('GET /api/v1/grooms/:id/retirement/eligibility should check eligibility', async () => {
+    // Old contract: GET /:id/retirement/eligibility answered the owner 200 with
+    // { eligible, reason } and GET /retirement/statistics answered the caller's
+    // retirement counts. Both were retired (Equoria-s6cd0): no screen called them,
+    // the eligibility reasons and the statistics' retirementReason keys were raw
+    // code names (owner ruling 2026-10-23), and the statistics were a player
+    // report (q152). Like /approaching below, they fall through to the 404.
+    test('GET /api/v1/grooms/:id/retirement/eligibility no longer exists', async () => {
       const response = await request(app)
         .get(`/api/v1/grooms/${testGroom.id}/retirement/eligibility`)
         .set('Origin', 'http://localhost:3000')
-        .set('Authorization', `Bearer ${testToken}`)
-        .expect(200);
+        .set('Authorization', `Bearer ${testToken}`);
 
-      expect(response.body.success).toBe(true);
-      expect(response.body.data).toHaveProperty('eligible');
-      // Equoria-m9lz1: `weeksUntilRetirement` is gone. It was
-      // `retirementAge - careerWeeks`, so a client that knows careerWeeks (it
-      // does) recovered the hidden retirement age by subtraction — exactly what
-      // the owner's ruling forbids until the week retirement happens.
-      expect(response.body.data).not.toHaveProperty('weeksUntilRetirement');
-      expect(response.body.data).not.toHaveProperty('noticeRequired');
-      expect(response.body.data).not.toHaveProperty('retirementAge');
+      expect(response.status).toBe(404);
+      expect(JSON.stringify(response.body)).not.toMatch(/retirementAge|weeksUntilRetirement|noticeRequired/i);
     });
 
-    test('GET /api/v1/grooms/retirement/statistics should return user stats', async () => {
+    test('GET /api/v1/grooms/retirement/statistics no longer exists', async () => {
       const response = await request(app)
         .get('/api/v1/grooms/retirement/statistics')
         .set('Origin', 'http://localhost:3000')
-        .set('Authorization', `Bearer ${testToken}`)
-        .expect(200);
+        .set('Authorization', `Bearer ${testToken}`);
 
-      expect(response.body.success).toBe(true);
-      expect(response.body.data).toHaveProperty('totalGrooms');
-      expect(response.body.data).toHaveProperty('activeGrooms');
-      expect(response.body.data).toHaveProperty('retiredGrooms');
+      expect(response.status).toBe(404);
+      expect(JSON.stringify(response.body)).not.toMatch(/retirementReason|totalGrooms/i);
     });
 
     // Equoria-m9lz1: `GET /api/v1/grooms/retirement/approaching` is DELETED, not
@@ -237,26 +232,23 @@ describe('Groom Retirement Routes', () => {
     });
   });
 
+  // Old contract: these probes used the two retirement reads; they were retired
+  // (Equoria-s6cd0), so the live legacy reads on the same router carry them.
   describe('Authentication', () => {
     test('should require authentication for protected endpoints', async () => {
       await request(app)
-        .get(`/api/v1/grooms/${testGroom.id}/retirement/eligibility`)
+        .get(`/api/v1/grooms/${testGroom.id}/legacy/eligibility`)
         .set('Origin', 'http://localhost:3000')
-
         .expect(401);
 
-      await request(app)
-        .get('/api/v1/grooms/retirement/statistics')
-        .set('Origin', 'http://localhost:3000')
-
-        .expect(401);
+      await request(app).get('/api/v1/grooms/legacy/history').set('Origin', 'http://localhost:3000').expect(401);
     });
   });
 
   describe('Validation', () => {
     test('should validate groom ID parameter', async () => {
       await request(app)
-        .get('/api/v1/grooms/invalid/retirement/eligibility')
+        .get('/api/v1/grooms/invalid/legacy/eligibility')
         .set('Origin', 'http://localhost:3000')
         .set('Authorization', `Bearer ${testToken}`)
         .expect(400);

@@ -184,9 +184,11 @@ describe('email gate: no play until the email is confirmed', () => {
   });
 
   it('holds an unconfirmed admin to the same rule, and lets a confirmed one through', async () => {
+    // Any admin-router read (GET /admin/cron/status until it moved to the Owner's
+    // Server Health: q158, Equoria-s6cd0).
     const unconfirmed = await makeAccount('admin', false);
     const refused = await request(app)
-      .get('/api/v1/admin/cron/status')
+      .get('/api/v1/admin/foals/development')
       .set('Origin', origin)
       .set('Authorization', `Bearer ${unconfirmed.token}`);
     expect(refused.status).toBe(403);
@@ -196,7 +198,7 @@ describe('email gate: no play until the email is confirmed', () => {
     // Equoria-n256i (owner ruling q289): admin tools need the emailed staff check-in.
     const device = await checkedInDeviceCookie(confirmed.user.id);
     const served = await request(app)
-      .get('/api/v1/admin/cron/status')
+      .get('/api/v1/admin/foals/development')
       .set('Origin', origin)
       .set('Authorization', `Bearer ${confirmed.token}`)
       .set('Cookie', device);

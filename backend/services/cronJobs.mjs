@@ -23,7 +23,7 @@ import { runNightlyTraitReveal } from '../modules/traits/index.mjs';
 import { runHallOfFameRounds } from '../modules/community/index.mjs';
 import { accrueAssignedStaffFamiliarity } from '../modules/horses/index.mjs';
 // Equoria-urqic.3.5: the run-observability concern (heartbeat liveness,
-// CronRunLog persistence, the /api/admin/cron/health surface, and the
+// CronRunLog persistence, the /api/v1/staff/server-health/job-health surface, and the
 // stale-alert debounce) is now a dedicated collaborator that this scheduler
 // COMPOSES. CronJobService owns scheduling/lifecycle; CronJobMonitor owns
 // observing each run. staleAlertThresholdMs is re-exported below because a
@@ -115,7 +115,7 @@ class CronJobService {
    * Initialize and start all cron jobs.
    *
    * Equoria-0elk: every scheduled handler is wrapped in runWithHeartbeat so
-   * /api/admin/cron/health can detect "cron silently didn't run" failures.
+   * /api/v1/staff/server-health/job-health can detect "cron silently didn't run" failures.
    * Equoria-iot0h: every PRODUCTION schedule uses `applyLock: true` so with
    * replicas > 1 the side-effect runs EXACTLY ONCE cluster-wide via
    * pg_try_advisory_xact_lock; the loser records status:'skipped-locked'.
@@ -211,7 +211,7 @@ class CronJobService {
    * thing that can ever retire one — the player-facing retirement trigger is
    * closed (403) because this pass is meant to be the whole mechanism. It sits in
    * this registry rather than the function-based cronJobService specifically so
-   * that runWithHeartbeat records it and /api/admin/cron/health can report a pass
+   * that runWithHeartbeat records it and /api/v1/staff/server-health/job-health can report a pass
    * that has stopped running; its failure has no other external symptom.
    *
    * @returns {Promise<Object>} { processed, retired, scheduled, errors, retirements }

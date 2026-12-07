@@ -6,7 +6,6 @@
  *   GET    /api/v1/groom-assignments                          → GroomAssignment[]
  *   GET    /api/v1/groom-salaries/cost                        → SalarySummary
  *   GET    /api/v1/groom-marketplace                          → MarketplaceData
- *   GET    /api/v1/groom-marketplace/stats                    → MarketplaceStats
  *   POST   /api/v1/groom-marketplace/hire                     → hire result
  *   POST   /api/v1/groom-marketplace/refresh                  → MarketplaceData
  *   POST   /api/v1/groom-assignments                          → { success }
@@ -28,7 +27,6 @@ import type {
   GroomAssignmentLogEntry,
   GroomProfile,
   MarketplaceData,
-  MarketplaceStats,
   SalarySummary,
 } from './types.js';
 import { staffPoolPageSize, type PoolGroomList } from './staffPoolTypes.js';
@@ -56,7 +54,6 @@ export const groomsApi = {
   // envelope, was removed with the duplicate lookups, Equoria-a7f1p.)
   getSalaryCost: () => apiClient.get<SalarySummary>('/api/v1/groom-salaries/cost'),
   getMarketplace: () => apiClient.get<MarketplaceData>('/api/v1/groom-marketplace'),
-  getMarketplaceStats: () => apiClient.get<MarketplaceStats>('/api/v1/groom-marketplace/stats'),
   hireGroom: (marketplaceId: string) =>
     apiClient.post<{ groom: Groom; cost: number; remainingMoney: number }>(
       '/api/v1/groom-marketplace/hire',

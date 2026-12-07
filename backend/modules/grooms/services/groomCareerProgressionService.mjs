@@ -16,7 +16,7 @@
  * anywhere in the groom lifecycle.
  *
  * THE SCHEDULER: backend/services/jobs/groomCareerProgressionJob.mjs (registry A —
- * advisory-locked, heartbeat-wrapped, visible at /api/admin/cron/health), Mondays
+ * advisory-locked, heartbeat-wrapped, visible at /api/v1/staff/server-health/job-health), Mondays
  * 09:45 UTC, deliberately AFTER weeklySalaries at 09:00. Read that descriptor's
  * header before relying on it.
  */

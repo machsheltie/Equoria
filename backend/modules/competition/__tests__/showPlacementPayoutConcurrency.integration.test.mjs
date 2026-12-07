@@ -50,7 +50,7 @@ afterAll(async () => {
   await fx.cleanup();
 }, 60000);
 
-/** POST /shows/execute's handler for these shows; resolves to its response. */
+/** The executor's (req, res) answer for these shows (its admin route is retired: q158). */
 async function adminRun(showIds) {
   const res = fakeRes();
   await executeClosedShows({ body: { showIds } }, res);

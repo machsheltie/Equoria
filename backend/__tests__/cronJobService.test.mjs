@@ -113,7 +113,7 @@ describe('Cron Job Service (real node-cron + real DB)', () => {
       // to this list (a deliberate signal), not an opaque count bump.
       // Equoria-m9lz1: `groomCareerProgression` briefly appeared in this list.
       // It moved to registry A (backend/services/jobs/) because this registry has
-      // no heartbeat and is invisible to /api/admin/cron/health, and that pass is
+      // no heartbeat and is invisible to /api/v1/staff/server-health/job-health, and that pass is
       // the one whose silent failure has no external symptom. It is asserted by
       // __tests__/cronJobRegistry.structure.test.mjs instead, so this list is
       // back to four (the rank-snapshot job was removed with the owner's 2026-10-26 q86 ruling).

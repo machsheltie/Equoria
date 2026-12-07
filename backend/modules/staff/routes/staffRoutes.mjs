@@ -90,7 +90,13 @@ import {
   searchPayroll,
   testRunPayroll,
 } from '../controllers/staffPayrollDiagnosticsController.mjs';
-import { fileServerHealth, getServerHealth } from '../controllers/staffServerHealthController.mjs';
+import {
+  fileServerHealth,
+  getServerHealth,
+  getServerJobHealth,
+  getServerJobStatus,
+  getServerLiveConnections,
+} from '../controllers/staffServerHealthController.mjs';
 import {
   applyTimeBackHandler,
   getJobHold,
@@ -284,6 +290,23 @@ router.post(
 );
 router.get('/server-health', requireStaffCapability('server.health.view'), getServerHealth);
 router.post('/server-health/file', requireStaffCapability('server.health.view'), fileServerHealth);
+// Owner only (owner ruling q158, Equoria-s6cd0): moved here from the admin tools
+// GET /admin/cron/status, /admin/cron/health and /admin/sse/metrics.
+router.get(
+  '/server-health/job-status',
+  requireStaffCapability('server.health.view'),
+  getServerJobStatus,
+);
+router.get(
+  '/server-health/job-health',
+  requireStaffCapability('server.health.view'),
+  getServerJobHealth,
+);
+router.get(
+  '/server-health/live-connections',
+  requireStaffCapability('server.health.view'),
+  getServerLiveConnections,
+);
 
 // Owner only (Equoria-puj1e.5, owner rulings q377/q378): hold the nightly jobs, give
 // outage time back and undo it. Apply and undo each need a fresh emailed code

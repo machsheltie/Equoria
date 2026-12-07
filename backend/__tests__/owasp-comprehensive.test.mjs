@@ -378,7 +378,7 @@ describe('?? OWASP Top 10 - Comprehensive Security Tests', () => {
         ).toString('base64')}.`;
 
         const response = await request(app)
-          .get('/api/v1/users/me')
+          .get('/api/v1/auth/me') // was /users/me, served by the retired GET /users/:id (q151)
           .set('Origin', 'http://localhost:3000')
           .set('Authorization', `Bearer ${unsignedToken}`);
 

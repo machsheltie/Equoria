@@ -399,18 +399,21 @@ async function globalSetup(config: FullConfig) {
       }
       console.log(`[conformation-seed] groom hired: id=${groomId}`);
 
-      // (5) Assign the groom to the E2E horse (POST /api/v1/grooms/assign).
-      const assignRes = await page.request.post(`${baseURL}/api/v1/grooms/assign`, {
-        data: { foalId: horseId, groomId },
+      // (5) Assign the groom to the E2E horse through the one assignment door,
+      // POST /api/v1/groom-assignments (POST /grooms/assign was retired: groom
+      // consolidation #6, Equoria-s6cd0).
+      const assignRes = await page.request.post(`${baseURL}/api/v1/groom-assignments`, {
+        // replacePrimary: the retired door always replaced the horse's active groom.
+        data: { groomId, horseId, replacePrimary: true },
         headers: seedHeaders,
       });
       if (!assignRes.ok()) {
         throw new Error(
-          `[conformation-seed] groom assign failed: POST /api/v1/grooms/assign returned ${assignRes.status()} — ${await assignRes.text()}`
+          `[conformation-seed] groom assign failed: POST /api/v1/groom-assignments returned ${assignRes.status()} — ${await assignRes.text()}`
         );
       }
       const assignJson = await assignRes.json();
-      const assignmentId: number | undefined = assignJson?.data?.id;
+      const assignmentId: number | undefined = assignJson?.data?.assignment?.id;
       if (!Number.isInteger(assignmentId)) {
         throw new Error(
           `[conformation-seed] groom assign returned no assignment id: ${JSON.stringify(

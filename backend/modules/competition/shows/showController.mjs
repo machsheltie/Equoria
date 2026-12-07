@@ -6,8 +6,9 @@
  * BA-2: POST /api/v1/shows/create
  * BA-3: GET  /api/v1/shows        — browse open shows (paginated)
  * BA-3: POST /api/v1/shows/:id/enter — enter a horse in a show
- * BA-4: POST /api/v1/shows/execute — handled by executeClosedShows, which lives in
- *       ./showExecutionService.mjs since Equoria-q4uem.4 (WS4 S4, review M2)
+ * BA-4: overnight execution is executeClosedShows in ./showExecutionService.mjs
+ *       (Equoria-q4uem.4); its admin route POST /api/v1/shows/execute was retired
+ *       (owner ruling q158, Equoria-s6cd0).
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';

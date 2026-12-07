@@ -9,7 +9,7 @@
  *   POST   /:id/allocate-stat       — spend an unspent stat point
  *   GET    /:id/xp-history          — REMOVED, unmounted (404; Equoria-fly7a)
  *   POST   /:id/award-xp            — REMOVED, 410 Gone (Equoria-6p398.3)
- *   GET    /:id/personality-impact  — groom-compatibility ranking
+ *   GET    /:id/personality-impact  — REMOVED, unmounted (404; q151, Equoria-s6cd0)
  *   GET    /:id/legacy-score        — REMOVED, unmounted (404; owner ruling q242)
  *
  * Mounting: this router is mounted at the SAME path as the parent
@@ -29,7 +29,6 @@
 import express from 'express';
 import { mutationRateLimiter, queryRateLimiter } from '../../../middleware/rateLimiting.mjs';
 import { requireOwnership } from '../../../middleware/ownership.mjs';
-import { getHorsePersonalityImpact } from '../controllers/horseController.mjs';
 import * as horseXpController from '../controllers/horseXpController.mjs';
 import { validateHorseId } from './_validators.mjs';
 // Equoria-jk9oj.2: declare auth at the router that OWNS these mutations rather
@@ -140,18 +139,10 @@ router.post('/:id/award-xp', mutationRateLimiter, (req, res) => {
   });
 });
 
-/**
- * GET /api/horses/:id/personality-impact
- * Get most compatible grooms for a horse based on temperament.
- *
- * Security: Validates horse ownership before returning personality data.
- */
-router.get(
-  '/:id/personality-impact',
-  queryRateLimiter,
-  validateHorseId,
-  requireOwnership('horse'),
-  getHorsePersonalityImpact,
-);
+// GET /:id/personality-impact (the stable's grooms ranked against this horse's
+// temperament) was retired (owner ruling 2026-10-28 q151, Equoria-s6cd0): the
+// assign-groom screen already shows each groom's suitability from
+// GET /grooms/:groomId/horses/:horseId/synergy. The synergy calculation itself
+// (getTemperamentGroomSynergy) stays (groom consolidation #5).
 
 export default router;

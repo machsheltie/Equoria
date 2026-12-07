@@ -60,7 +60,6 @@ import groomRoutes from '../modules/grooms/routes/groomRoutes.mjs';
 import groomCareRoutes from '../modules/grooms/routes/groomCareRoutes.mjs';
 import groomMarketplaceRoutes from '../modules/grooms/routes/groomMarketplaceRoutes.mjs';
 import groomAssignmentRoutes from '../modules/grooms/routes/groomAssignmentRoutes.mjs';
-import groomHandlerRoutes from '../modules/grooms/routes/groomHandlerRoutes.mjs';
 import groomSalaryRoutes from '../modules/grooms/routes/groomSalaryRoutes.mjs';
 import leaderboardRoutes from '../modules/leaderboards/routes/leaderboardRoutes.mjs';
 // Equoria-q4uem.4 (WS4 S1): the former labs module was dissolved into traits,
@@ -271,7 +270,8 @@ export function buildRouters() {
   authRouter.use('/grooms/care', groomCareRoutes);
   authRouter.use('/grooms', groomRoutes);
   authRouter.use('/groom-assignments', groomAssignmentRoutes);
-  authRouter.use('/groom-handlers', groomHandlerRoutes);
+  // /groom-handlers (GET /horse/:horseId, the horse's groom as show handler) was retired:
+  // owner ruling q151, GET /groom-assignments already names each horse's groom (Equoria-s6cd0).
   authRouter.use('/groom-salaries', groomSalaryRoutes);
   authRouter.use('/groom-marketplace', groomMarketplaceRoutes);
 

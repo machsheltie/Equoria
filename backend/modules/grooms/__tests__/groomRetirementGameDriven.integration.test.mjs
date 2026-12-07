@@ -19,22 +19,20 @@
  *
  *   2. THE AGE IS NOT DISCOVERABLE.
  *
- *      WHAT THIS TEST ACTUALLY DRIVES — seven endpoints, each asserted to answer
+ *      WHAT THIS TEST ACTUALLY DRIVES — five endpoints, each asserted to answer
  *      200 (so a 4xx cannot make the audit vacuous) and then walked for a
  *      `retirementAge` / `retirementSchedule` key at any depth:
  *        GET /api/v1/grooms/user/:userId               (roster list, whole groom rows)
  *        GET /api/v1/grooms/:id/profile
  *        GET /api/v1/grooms/:id/assignment-logs
  *        GET /api/v1/groom-assignments/?includeInactive=true
- *        GET /api/v1/grooms/retirement/statistics
  *        GET /api/v1/groom-marketplace/
- *        GET /api/v1/groom-handlers/horse/:horseId
  *      (GET /api/v1/grooms/assignments/:foalId was an eighth until Equoria-a7f1p (owner ruling 2026-10-28, q151)
- *      removed it as a duplicate lookup.)
- *      The sibling groomRetirementEndpointClosed suite drives another,
- *      GET /:id/retirement/eligibility, and additionally asserts the absence of
- *      the two derived fields — `weeksUntilRetirement` and `noticeRequired` —
- *      that used to hand a client the age by subtraction.
+ *      removed it as a duplicate lookup. GET /api/v1/grooms/retirement/statistics and
+ *      GET /api/v1/groom-handlers/horse/:horseId were the sixth and seventh until
+ *      Equoria-s6cd0 retired them: q152 and the code-names ruling, and q151. The
+ *      sibling groomRetirementEndpointClosed suite drove GET /:id/retirement/eligibility
+ *      until it went with them; it now pins that route's 404.)
  *
  *      WHAT IS REASONED ABOUT, NOT DRIVEN. Other code reads groom rows —
  *      gdprAccountService's export, conformationShowController, the enhanced
@@ -342,10 +340,11 @@ describe('Equoria-m9lz1 — no player-visible groom response discloses the retir
       `/api/v1/grooms/${groom.id}/profile`,
       `/api/v1/grooms/${groom.id}/assignment-logs`,
       '/api/v1/groom-assignments/?includeInactive=true',
-      '/api/v1/grooms/retirement/statistics',
       '/api/v1/groom-marketplace/',
-      `/api/v1/groom-handlers/horse/${horse.id}`,
     ];
+    // GET /grooms/retirement/statistics and GET /groom-handlers/horse/:horseId were
+    // walked here until Equoria-s6cd0 retired them; they answer 404 now
+    // (__tests__/integration/retiredDuplicateRoutes).
 
     const audited = [];
     for (const path of paths) {

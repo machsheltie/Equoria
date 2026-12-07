@@ -150,7 +150,7 @@ export function checkAndAlertMultiInstance(env = process.env) {
 
 /**
  * Observability accessor: the cached startup snapshot, or a fresh evaluation if
- * checkAndAlertMultiInstance has not run yet. Surfaced on GET /api/admin/sse/metrics.
+ * checkAndAlertMultiInstance has not run yet. Surfaced on GET /api/v1/staff/server-health/live-connections.
  *
  * @returns {{ multiInstance: boolean, reasons: string[], details: object }}
  */

@@ -47,11 +47,5 @@ export function useCommunityActivity() {
   });
 }
 
-export function useUser(userId: string | number) {
-  return useQuery({
-    queryKey: ['user', userId],
-    queryFn: () => userProgressApi.getUser(userId),
-    enabled: Boolean(userId),
-    staleTime: 5 * 60 * 1000, // 5 minutes
-  });
-}
+// useUser went with GET /api/v1/users/:id (owner ruling q151, Equoria-s6cd0): no
+// screen called it; the own account is read from GET /auth/profile.

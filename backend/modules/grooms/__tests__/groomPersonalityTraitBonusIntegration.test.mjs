@@ -1,4 +1,7 @@
-/** Real HTTP coverage for the live groom profile and horse personality-impact reads. */
+/**
+ * Real HTTP coverage for the live groom profile read. (The horse personality-impact
+ * read was retired: owner ruling q151, Equoria-s6cd0.)
+ */
 
 import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
@@ -149,33 +152,7 @@ describe('Groom profile and horse personality impact', () => {
         expect(response.body.message).toContain('Invalid groom ID');
       });
     });
-
-    describe('GET /api/horses/:id/personality-impact', () => {
-      it('should return personality compatibility for horse', async () => {
-        const response = await request(app)
-          .get(`/api/v1/horses/${testHorse.id}/personality-impact`)
-          .set('Origin', 'http://localhost:3000')
-          .set('Authorization', authToken)
-          .expect(200);
-
-        expect(response.body.success).toBe(true);
-        expect(response.body.horse).toBeDefined();
-        expect(response.body.horse.temperament).toBe('Spirited');
-        expect(response.body.groomCompatibility).toBeDefined();
-        expect(response.body.generalCompatibility.map(groom => groom.personality)).toEqual(['energetic']);
-        expect(response.body.totalGrooms).toBeGreaterThanOrEqual(1);
-      });
-
-      it('should return 404 for non-existent horse', async () => {
-        const response = await request(app)
-          .get('/api/v1/horses/99999/personality-impact')
-          .set('Origin', 'http://localhost:3000')
-          .set('Authorization', authToken)
-          .expect(404);
-
-        expect(response.body.success).toBe(false);
-        expect(response.body.message).toBe('Horse not found');
-      });
-    });
+    // GET /horses/:id/personality-impact was retired (owner ruling q151, Equoria-s6cd0);
+    // its 404 is pinned in __tests__/integration/retiredDuplicateRoutes.
   });
 });

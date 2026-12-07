@@ -29,7 +29,7 @@ router.get('/cost', getUserSalaryCost);
 // lookups (owner ruling 2026-10-28, q151, Equoria-a7f1p): the Staff page reads GET /groom-salaries/cost.
 // GET /summary went the same way (cost + payments the Staff page reads from /cost and
 // /pay-status), and GET /status, which showed every game cron job to any player, is
-// the Owner's GET /api/v1/admin/cron/status.
+// the Owner's GET /api/v1/staff/server-health/job-status.
 
 /**
  * GET /api/groom-salaries/pay-status

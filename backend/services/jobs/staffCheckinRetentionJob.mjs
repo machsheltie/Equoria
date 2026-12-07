@@ -9,7 +9,7 @@
  * ago or failed more than 90 days ago (ticketEmailOutbox.mjs).
  *
  * Schedule: 03:50 Eastern — a free minute before docCoverageSnapshot (04:00); advisory-locked so the DELETE runs exactly
- * once cluster-wide; runWithHeartbeat so /api/admin/cron/health shows the
+ * once cluster-wide; runWithHeartbeat so /api/v1/staff/server-health/job-health shows the
  * purge summary. The purge is idempotent, so a missed or repeated night is
  * harmless.
  */

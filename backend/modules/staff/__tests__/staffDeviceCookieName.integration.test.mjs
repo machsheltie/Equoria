@@ -39,7 +39,9 @@ import {
 
 const me = '/api/v1/staff/me';
 const ownLog = '/api/v1/staff/log';
-const adminRoute = '/api/v1/admin/sse/metrics';
+// GET /admin/sse/metrics was this probe until it moved to the Owner's Server Health
+// (q158, Equoria-s6cd0); any admin-router read proves the same check-in guard.
+const adminRoute = '/api/v1/admin/foals/development';
 // The old name is the service's own constant, so this suite adds no second
 // snake_case spelling of it.
 const oldName = legacyStaffDeviceCookie;

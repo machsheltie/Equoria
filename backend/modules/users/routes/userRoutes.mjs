@@ -9,7 +9,6 @@ import {
   getUserProgressAPI,
   getUserActivity,
   getCommunityActivity,
-  getUser,
   updateUserController,
   searchUsers,
   getUserCompetitionStats,
@@ -180,15 +179,8 @@ router.get(
   getUserActivity,
 );
 
-// CRUD routes for user management
-router.get(
-  '/:id',
-  queryRateLimiter,
-  authenticateToken,
-  validateUserId,
-  requireSelfAccess(),
-  getUser,
-);
+// GET /:id was retired (owner ruling 2026-10-28 q151, Equoria-s6cd0): it duplicated
+// GET /api/v1/auth/profile and /auth/me, and sent an invented stable limit.
 // SECURITY (Equoria-sfexv, P2): POST /api/v1/users was REMOVED. It exposed a
 // duplicate, weaker user-creation path: a 6-char password floor and no COPPA
 // age gate / starter-account policy, unlike the canonical

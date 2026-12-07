@@ -2,7 +2,7 @@
  * Equoria-cmw85.9 — the four cronJobService-registry jobs (weeklySalaries,
  * tokenCleanup, foaling, riderTrainerRetirement) used to run
  * only under an advisory lock: no heartbeat, no CronRunLog row, and
- * /api/admin/cron/health never listed them, so a silent stall of the salary job
+ * /api/v1/staff/server-health/job-health never listed them, so a silent stall of the salary job
  * raised no signal.
  *
  * Real node-cron tasks, real DB, no mocks. The scheduled callback is invoked

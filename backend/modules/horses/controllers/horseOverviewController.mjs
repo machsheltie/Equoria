@@ -2,20 +2,18 @@
  * Horse Overview Controller
  *
  * Equoria-xod8b (child A of Equoria-mh937): extracted from horseController.mjs.
- * Owns competition-history + overview + personality-impact endpoints.
+ * Owns the competition-history endpoint. (getHorsePersonalityImpact went with
+ * GET /horses/:id/personality-impact: q151, Equoria-s6cd0.)
  * No behavior changes — functions moved verbatim.
  */
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-import { groomPersonalityValues } from '../../../constants/schema.mjs';
 import {
   InvalidCursorError,
   findKeysetPage,
   readKeysetParams,
 } from '../../../utils/paginationHelper.mjs';
-import { staffLabels, staffPersonalityLabel } from '../../../utils/staffPublicView.mjs';
 import { computeHorsePrestige } from '../services/horsePrestige.mjs';
-import { getTemperamentGroomSynergy } from '../services/temperamentService.mjs';
 
 /**
  * GET /api/horses/:horseId/competition-history
@@ -231,149 +229,4 @@ function parseCompetitionPlacement(placement) {
   const str = String(placement).trim();
   const match = str.match(/^(\d+)/);
   return match ? parseInt(match[1], 10) : 0;
-}
-
-/**
- * Get most compatible grooms for a horse based on temperament
- * @param {Object} req - Express request object
- * @param {Object} res - Express response object
- */
-export async function getHorsePersonalityImpact(req, res) {
-  try {
-    const { id } = req.params;
-    const horseId = parseInt(id, 10);
-
-    if (isNaN(horseId) || horseId <= 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid horse ID. Must be a positive integer.',
-      });
-    }
-
-    // Get horse with temperament
-    const horse = await prisma.horse.findUnique({
-      where: { id: horseId },
-      select: {
-        id: true,
-        name: true,
-        temperament: true,
-        bondScore: true,
-        userId: true,
-      },
-    });
-
-    if (!horse) {
-      return res.status(404).json({
-        success: false,
-        message: 'Horse not found',
-      });
-    }
-
-    // Equoria-07ym2: IDOR fix. This endpoint returns the user-scoped groom
-    // roster (names, personalities, skill levels, session rates — user-supplied
-    // PII). Before the fix, ANY authenticated user could enumerate horse IDs
-    // and read every other user's complete groom roster. Reject non-owners
-    // with 404 (same shape as a missing-horse response — NOT 403, which would
-    // be a CWE-639 existence-leak: 403 vs 404 differing by horse existence
-    // tells an attacker the id is real, just owned by someone else).
-    if (horse.userId !== req.user.id) {
-      return res.status(404).json({
-        success: false,
-        message: 'Horse not found',
-      });
-    }
-
-    // Every horse has a temperament (Equoria-576c0.5: NOT NULL). Old contract: a
-    // horse without one got a 400 "Horse temperament not set".
-
-    // Get all grooms for the user
-    const grooms = await prisma.groom.findMany({
-      where: { userId: horse.userId },
-      select: {
-        id: true,
-        name: true,
-        starLevel: true,
-        personality: true,
-        experience: true,
-        sessionRate: true,
-        isActive: true,
-      },
-    });
-
-    // Calculate compatibility for each groom
-    const groomCompatibility = grooms.map(groom => {
-      const rank = getTemperamentGroomSynergy(horse.temperament, groom.personality);
-      const isMatch = rank > 0;
-
-      return {
-        groom: {
-          id: groom.id,
-          name: groom.name,
-          starLevel: groom.starLevel,
-          personality: groom.personality,
-          experience: groom.experience,
-          sessionRate: groom.sessionRate,
-          isActive: groom.isActive,
-          // Equoria-no441: authored words beside the stored values.
-          ...staffLabels('groom', groom),
-        },
-        // Read for the sort below only; never sent (Equoria-2wdp8).
-        rank,
-        compatibility: {
-          isMatch,
-          description: isMatch ? 'Suits this temperament' : 'No positive temperament match',
-          recommendation: isMatch
-            ? "Excellent match for this horse's temperament"
-            : "May not be the best match for this horse's temperament",
-        },
-      };
-    });
-
-    // Sort by compatibility (matches first, then by trait modifier)
-    groomCompatibility.sort((a, b) => {
-      if (a.compatibility.isMatch && !b.compatibility.isMatch) {
-        return -1;
-      }
-      if (!a.compatibility.isMatch && b.compatibility.isMatch) {
-        return 1;
-      }
-      return b.rank - a.rank;
-    });
-
-    // Owner ruling 2026-10-28 (q164, Equoria-2wdp8): the player learns which
-    // grooms suit the horse, never the modifiers, bonuses or bond threshold
-    // behind it. Which personalities suit this temperament, in words only.
-    const generalCompatibility = groomPersonalityValues
-      .filter(personality => getTemperamentGroomSynergy(horse.temperament, personality) > 0)
-      .map(personality => ({
-        personality,
-        personalityLabel: staffPersonalityLabel(personality),
-        description: 'Suits this temperament',
-      }));
-
-    logger.info(
-      `[horseController.getHorsePersonalityImpact] Retrieved personality compatibility for horse ${horseId} (${horse.temperament})`,
-    );
-
-    res.json({
-      success: true,
-      horse: {
-        id: horse.id,
-        name: horse.name,
-        temperament: horse.temperament,
-        bondScore: horse.bondScore,
-      },
-      groomCompatibility: groomCompatibility.map(({ rank: _rank, ...entry }) => entry),
-      generalCompatibility,
-      totalGrooms: grooms.length,
-      compatibleGrooms: groomCompatibility.filter(g => g.compatibility.isMatch).length,
-    });
-  } catch (error) {
-    logger.error(`[horseController.getHorsePersonalityImpact] Error: ${error.message}`);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to calculate personality compatibility',
-      error: process.env.NODE_ENV === 'development' ? error.message : 'Internal server error',
-    });
-  }
 }

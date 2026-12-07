@@ -8,8 +8,9 @@
  * written, and it shares nothing with the mechanic — no transaction, no guard, no
  * schedule, no notification. Retirement decides; this counts.
  *
- * `groomRetirementService.mjs` re-exports it, so every existing importer and the
- * `GET /grooms/retirement/statistics` route are unchanged. This file is
+ * `groomRetirementService.mjs` re-exports it, so every existing importer is
+ * unchanged. (Its route, `GET /grooms/retirement/statistics`, was retired:
+ * Equoria-s6cd0; no production code calls it now.) This file is
  * deliberately NOT in the grooms barrel: adding it there would make
  * `getRetirementStatistics` an ambiguous star export alongside the retirement
  * service's re-export (the Equoria-p7z26 failure mode).

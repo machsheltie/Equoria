@@ -1,7 +1,7 @@
 /**
  * userController integration tests (Equoria-rr7 coverage sprint).
  *
- * Covers: getUser, getUserProgressAPI,
+ * Covers: getUserProgressAPI,
  * getGameNotifications, markGameNotificationsRead, getCommunityActivity.
  * All routes live under authRouter → real auth + real CSRF for PATCH.
  */
@@ -143,51 +143,9 @@ describe('PATCH /api/v1/users/me/game-notifications/read-all', () => {
   });
 });
 
-// ─── GET /api/v1/users/:id ───────────────────────────────────────────────────────
-
-describe('GET /api/v1/users/:id', () => {
-  it('returns 200 with user data for self', async () => {
-    const res = await request(app)
-      .get(`/api/v1/users/${user.id}`)
-      .set('Origin', ORIGIN)
-      .set('Authorization', `Bearer ${token}`);
-
-    expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-    expect(res.body.data.id).toBe(user.id);
-    expect(res.body.data).toHaveProperty('currentHorses');
-    expect(res.body.data).toHaveProperty('stableLimit');
-  });
-
-  it('returns 403 when accessing another user', async () => {
-    const other = await prisma.user.create({
-      data: {
-        emailVerified: true,
-        email: `uc-other-${Date.now()}@test.com`,
-        username: `ucother${Date.now()}`,
-        password: 'hash',
-        firstName: 'Other',
-        lastName: 'User',
-        money: 0,
-      },
-    });
-    // Tracked for scoped, fail-loud cleanup in afterAll (Equoria-cu3t5).
-    transientUserIds.push(other.id);
-
-    const res = await request(app)
-      .get(`/api/v1/users/${other.id}`)
-      .set('Origin', ORIGIN)
-      .set('Authorization', `Bearer ${token}`);
-
-    expect(res.status).toBe(403);
-  });
-
-  it('returns 401 without auth', async () => {
-    const res = await request(app).get(`/api/v1/users/${user.id}`).set('Origin', ORIGIN);
-
-    expect(res.status).toBe(401);
-  });
-});
+// GET /api/v1/users/:id (getUser) was retired as a duplicate of GET /auth/profile
+// (owner ruling q151, Equoria-s6cd0); its 404 is pinned in
+// __tests__/integration/retiredDuplicateRoutes.
 
 // ─── GET /api/v1/users/:id/progress ─────────────────────────────────────────────
 

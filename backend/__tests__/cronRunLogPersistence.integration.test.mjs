@@ -9,7 +9,7 @@
  *      per cycle on error — with status='error' and errorMessage populated.
  *   3. CronJobService.getHealthWithHistory exposes recentRuns[N] per job in
  *      the response, sorted by startedAt DESC — answering the AC literally:
- *      "/api/admin/cron/health snapshot now includes recentRuns[5] per job".
+ *      "/api/v1/staff/server-health/job-health snapshot now includes recentRuns[5] per job".
  *
  * Real DB. No mocks. No bypass headers. Test fixtures are scoped by a unique
  * jobName tag so cleanup never touches real cron rows.
@@ -147,7 +147,7 @@ describe('Equoria-9wby: CronRunLog persistence', () => {
     expect(jobBlock.recentRuns[1].horsesProcessed).toBe(2);
     expect(jobBlock.recentRuns[2].horsesProcessed).toBe(1);
     // Equoria-s20o: recentRuns[].startedAt/finishedAt are contractually ISO
-    // strings (this feeds the JSON /api/admin/cron/health response). Assert
+    // strings (this feeds the JSON /api/v1/staff/server-health/job-health response). Assert
     // both that the type is string AND that it round-trips as a valid ISO
     // timestamp — a sentinel for the realm-safe serialization in
     // getHealthWithHistory (a regression to the `instanceof Date` guard would

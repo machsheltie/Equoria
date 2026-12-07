@@ -11,7 +11,6 @@
  *   horseOverviewController.mjs
  *     - getHorseCompetitionHistory
  *     - getHorseOverview
- *     - getHorsePersonalityImpact
  *
  *   horseConformationController.mjs
  *     - getConformation
@@ -37,10 +36,8 @@
 // Equoria-q4uem.4 (WS4 S3): getHorseOverview composes Competition and Training
 // data, so it moved above the domain into backend/app/queries/horseOverviewQuery.mjs.
 // getHorseHistory went with GET /horses/:id/history (Equoria-a7f1p, q151).
-export {
-  getHorseCompetitionHistory,
-  getHorsePersonalityImpact,
-} from './horseOverviewController.mjs';
+// getHorsePersonalityImpact went with GET /horses/:id/personality-impact (q151, Equoria-s6cd0).
+export { getHorseCompetitionHistory } from './horseOverviewController.mjs';
 
 export { getConformation, getGaits } from './horseConformationController.mjs';
 

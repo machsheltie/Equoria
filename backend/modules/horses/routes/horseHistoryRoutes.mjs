@@ -5,7 +5,6 @@
  * via `app.use`), so the routes below resolve to:
  *   GET  /horses/:id/history
  *   GET  /horses/:id/overview
- *   GET  /horses/:id/prize-summary
  *   GET  /horses/:id/training-history
  *   GET  /horses/:horseId/competition-history
  *
@@ -24,82 +23,11 @@ import { getHorseCompetitionHistory } from '../controllers/horseController.mjs';
 import { authenticateToken } from '../../../middleware/auth.mjs';
 import { requireOwnership } from '../../../middleware/ownership.mjs';
 import { queryRateLimiter } from '../../../middleware/rateLimiting.mjs';
-import { validateHorseId } from './_validators.mjs';
-import { getHorseCompetitionResultsForPrizeSummary } from '../services/horseRouteQueries.mjs';
-import logger from '../../../utils/logger.mjs';
 
 const router = express.Router();
 
-/**
- * GET /horses/:id/prize-summary
- * Return aggregated prize statistics for a horse: totalPrizeMoney, firstPlaces,
- * secondPlaces, thirdPlaces, bestPlacement, totalCompetitions.
- *
- * Security: validates horse ownership before returning data.
- */
-router.get(
-  '/:id/prize-summary',
-  queryRateLimiter,
-  validateHorseId,
-  requireOwnership('horse'),
-  async (req, res) => {
-    try {
-      const horseId = parseInt(req.params.id, 10);
-
-      const results = await getHorseCompetitionResultsForPrizeSummary(horseId);
-
-      let totalPrizeMoney = 0;
-      let firstPlaces = 0;
-      let secondPlaces = 0;
-      let thirdPlaces = 0;
-      let bestPlacement = null;
-
-      for (const result of results) {
-        totalPrizeMoney += Number(result.prizeWon) || 0;
-
-        const placement = parseInt(result.placement);
-        if (!isNaN(placement)) {
-          if (placement === 1) {
-            firstPlaces++;
-          }
-          if (placement === 2) {
-            secondPlaces++;
-          }
-          if (placement === 3) {
-            thirdPlaces++;
-          }
-          if (bestPlacement === null || placement < bestPlacement) {
-            bestPlacement = placement;
-          }
-        }
-      }
-
-      logger.info(
-        `[horseHistoryRoutes.GET /:id/prize-summary] Retrieved prize summary for horse ${horseId}`,
-      );
-
-      return res.json({
-        success: true,
-        data: {
-          horseId,
-          totalPrizeMoney,
-          firstPlaces,
-          secondPlaces,
-          thirdPlaces,
-          bestPlacement,
-          totalCompetitions: results.length,
-        },
-      });
-    } catch (error) {
-      logger.error(`[horseHistoryRoutes.GET /:id/prize-summary] Error: ${error.message}`);
-      return res.status(500).json({
-        success: false,
-        message: 'Internal server error',
-        error: process.env.NODE_ENV === 'development' ? error.message : 'Something went wrong',
-      });
-    }
-  },
-);
+// GET /:id/prize-summary was retired (owner ruling 2026-10-28 q151, Equoria-s6cd0):
+// GET /:horseId/competition-history below already returns the wins and the prize total.
 
 /**
  * GET /api/horses/:horseId/competition-history

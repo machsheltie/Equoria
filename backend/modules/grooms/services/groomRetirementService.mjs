@@ -66,7 +66,7 @@
  *
  * THE SCHEDULER: backend/services/jobs/groomCareerProgressionJob.mjs (registry A,
  * so advisory-locked AND heartbeat-wrapped AND visible at
- * /api/admin/cron/health) — Mondays 09:45 UTC. It runs AFTER weeklySalaries
+ * /api/v1/staff/server-health/job-health) — Mondays 09:45 UTC. It runs AFTER weeklySalaries
  * (09:00) because the weekly fee bills every groom ON STAFF (Equoria-ypb7d.3
  * changed the basis from per-ACTIVE-ASSIGNMENT to per-engagement), and the fee
  * pass's staff read carries `retired: false` — so a groom retired BEFORE payroll

@@ -24,7 +24,7 @@
  *
  * A failed send waits backoffMs before the next try; the maxAttempts-th
  * failure ends the row as `failed`, logged as an error and counted in the
- * job's summary on /api/admin/cron/health. When it comes due, an email whose
+ * job's summary on /api/v1/staff/server-health/job-health. When it comes due, an email whose
  * recipient is no longer a verified admin is `cancelled`, not sent.
  */
 

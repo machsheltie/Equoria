@@ -24,7 +24,7 @@
  * in the reminder. The player's onboarding starter horse (age 3, an adult, so
  * no foal activity picker) gets a groom through the same real routes
  * global-setup.ts uses: POST /api/v1/groom-marketplace/hire, then
- * POST /api/v1/grooms/assign. Grooming itself is only ever done through the
+ * POST /api/v1/groom-assignments. Grooming itself is only ever done through the
  * button: grooms never work on their own and no test route does it for them.
  *
  * No route interception, no bypass headers, no test.skip. Real backend, real DB.
@@ -81,13 +81,14 @@ const test = base.extend<object, { seededPlayer: SeededPlayerSession; careHorse:
       expect(Number.isInteger(groomId), 'hire must return the new groom id').toBe(true);
 
       // ... and assign that groom to the starter horse.
-      const assignRes = await csrfMutate(seededPlayer, 'POST', '/api/v1/grooms/assign', {
-        foalId: horseId,
+      const assignRes = await csrfMutate(seededPlayer, 'POST', '/api/v1/groom-assignments', {
         groomId,
+        horseId,
+        replacePrimary: true, // as the retired POST /grooms/assign always did
       });
       expect(
         assignRes.ok(),
-        `POST /api/v1/grooms/assign returned ${assignRes.status()}: ${await assignRes.text()}`
+        `POST /api/v1/groom-assignments returned ${assignRes.status()}: ${await assignRes.text()}`
       ).toBe(true);
 
       // Tonight's care starts open: groomed nowhere yet, and the server says it can be.

@@ -137,7 +137,7 @@ function recordStranding(show) {
  *   `quarantinedShowIds` is present whenever a stranded show was found.
  * @throws when any released show failed to reach 'completed' on the
  *   re-drive, so runWithHeartbeat records an 'error' heartbeat and
- *   /api/admin/cron/health surfaces the failure instead of reporting a
+ *   /api/v1/staff/server-health/job-health surfaces the failure instead of reporting a
  *   success-shaped summary on a failing cycle.
  */
 export async function reapStaleExecutingShows({ showIds } = {}) {

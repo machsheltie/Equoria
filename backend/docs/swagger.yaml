@@ -865,15 +865,6 @@ paths:
         '401': { description: Unauthorized }
         '409': { description: 'Show name already exists' }
 
-  /shows/execute:
-    post:
-      tags: [Shows]
-      summary: 'Execute overnight show results (admin/cron)'
-      security: [{ bearerAuth: [] }]
-      responses:
-        '200': { description: 'Shows executed' }
-        '401': { description: Unauthorized }
-
   '/shows/{id}/enter':
     post:
       tags: [Shows]
@@ -947,26 +938,6 @@ paths:
         '200': { description: 'Interaction recorded' }
 
   # ── Grooms ───────────────────────────────────────────────────────────────────
-  /grooms/assign:
-    post:
-      tags: [Grooms]
-      summary: 'Assign a groom to a foal'
-      security: [{ bearerAuth: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [groomId, foalId]
-              properties:
-                groomId: { type: integer }
-                foalId: { type: integer }
-                priority: { type: integer }
-                notes: { type: string }
-      responses:
-        '200': { description: 'Groom assigned' }
-
   /grooms/interact:
     post:
       tags: [Grooms]
@@ -1839,34 +1810,6 @@ paths:
         '200': { description: 'Horse traits' }
 
   # ── Admin ────────────────────────────────────────────────────────────────────
-  /admin/cron/status:
-    get:
-      tags: [Admin]
-      summary: 'Get cron job status'
-      security: [{ bearerAuth: [] }]
-      responses:
-        '200': { description: 'Cron job status' }
-        '401': { description: Unauthorized }
-        '403': { description: 'Forbidden — admin role required' }
-
-  /admin/cron/start:
-    post:
-      tags: [Admin]
-      summary: 'Start cron jobs'
-      security: [{ bearerAuth: [] }]
-      responses:
-        '200': { description: 'Cron jobs started' }
-        '403': { description: 'Forbidden' }
-
-  /admin/cron/stop:
-    post:
-      tags: [Admin]
-      summary: 'Stop cron jobs'
-      security: [{ bearerAuth: [] }]
-      responses:
-        '200': { description: 'Cron jobs stopped' }
-        '403': { description: 'Forbidden' }
-
   /admin/traits/evaluate:
     post:
       tags: [Admin]

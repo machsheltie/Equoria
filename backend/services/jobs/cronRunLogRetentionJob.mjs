@@ -8,7 +8,7 @@
  *
  * Schedule: 04:15 Eastern — after docCoverageSnapshot (04:00) so the nightly
  * maintenance jobs don't overlap; advisory-locked so the cluster-wide DELETE runs
- * EXACTLY ONCE; runWithHeartbeat so /api/admin/cron/health surfaces the purge
+ * EXACTLY ONCE; runWithHeartbeat so /api/v1/staff/server-health/job-health surfaces the purge
  * summary + staleness. Mirrors auditLogRetention / docCoverageSnapshot.
  */
 

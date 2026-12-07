@@ -31,12 +31,7 @@
  * - Consistent response format across all endpoints
  */
 
-import {
-  getUserProgress,
-  getUserById,
-  levelProgress,
-  updateUser,
-} from '../services/userModelService.mjs';
+import { getUserProgress, levelProgress, updateUser } from '../services/userModelService.mjs';
 import { getCachedQuery, invalidateCache } from '../../../utils/cacheHelper.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
@@ -280,46 +275,8 @@ function toOwnAccountView(user) {
   return visible;
 }
 
-/**
- * Get user by ID
- * @route GET /api/user/:id
- */
-export const getUser = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-
-    logger.info(`[userController.getUser] Getting user ${id}`);
-
-    const user = await getUserById(id);
-
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: 'User not found',
-      });
-    }
-
-    // Get horse count for stable limit check
-    const totalHorses = await prisma.horse.count({
-      where: { userId: id },
-    });
-
-    const userData = {
-      ...toOwnAccountView(user),
-      currentHorses: totalHorses,
-      stableLimit: 10 + user.level * 2, // Example formula for stable limit
-    };
-
-    res.status(200).json({
-      success: true,
-      message: 'User retrieved successfully',
-      data: userData,
-    });
-  } catch (error) {
-    logger.error(`[userController.getUser] Error: ${error.message}`);
-    next(error);
-  }
-};
+// getUser went with GET /api/v1/users/:id (owner ruling 2026-10-28 q151, Equoria-s6cd0):
+// GET /api/v1/auth/profile and /auth/me already return the player's own account.
 
 // SECURITY (Equoria-sfexv, P2): createUserController + its POST /api/v1/users
 // route were REMOVED. That path duplicated account creation with a WEAKER

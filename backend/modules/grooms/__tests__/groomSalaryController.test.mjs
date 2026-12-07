@@ -70,7 +70,7 @@ describe('GET /api/groom-salaries/cost', () => {
 // Old contract: /summary answered cost, money, weeks affordable and recent payments;
 // /status answered every game cron job, both to any signed-in player. Owner ruling
 // 2026-10-28 (q151, Equoria-a7f1p): duplicate lookups are removed. The Staff page
-// reads /cost and /pay-status; cron status is the Owner's GET /api/v1/admin/cron/status.
+// reads /cost and /pay-status; job status is the Owner's GET /api/v1/staff/server-health/job-status.
 
 describe('GET /api/groom-salaries/summary and /status', () => {
   it.each(['/summary', '/status'])('%s no longer exists for a signed-in player', async path => {

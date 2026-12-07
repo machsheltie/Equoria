@@ -62,6 +62,8 @@ import { randomBytes } from 'node:crypto';
 import { testHorseData } from './helpers/createTestHorse.mjs';
 
 const { default: app } = await import('../app.mjs');
+// The user probes read /progress: GET /users/:id was retired (q151, Equoria-s6cd0).
+const progressOf = user => `/api/v1/users/${user.id}/progress`;
 
 describe('Security Attack Simulation Tests', () => {
   // Real cross-user fixtures. userA is the attacker (authenticated, owns its
@@ -178,15 +180,14 @@ describe('Security Attack Simulation Tests', () => {
      */
 
     describe('User Resource IDOR Attacks', () => {
-      it("should block access to another user's profile (real-UUID 403 from requireSelfAccess)", async () => {
+      it("should block access to another user's activity (real-UUID 403 from requireSelfAccess)", async () => {
         const response = await request(app)
-          .get(`/api/v1/users/${userB.id}`)
+          .get(`/api/v1/users/${userB.id}/activity`)
           .set('Origin', 'http://localhost:3000')
           .set('Authorization', `Bearer ${attackerToken}`);
 
-        // userB.id is a valid UUID, so validateUserId.isUUID passes; the 403
-        // therefore comes from requireSelfAccess (the ownership control),
-        // NOT from a validation-400. This is the assertion that now BITES.
+        // userB.id is a valid UUID, so the 403 comes from requireSelfAccess (the
+        // ownership control), NOT from a validation-400. This assertion BITES.
         expect(response.status).toBe(403);
         expect(response.body.success).toBe(false);
         expect(response.body.message).toMatch(/your own user data/i);
@@ -533,7 +534,7 @@ describe('Security Attack Simulation Tests', () => {
     describe('Rate Limit Header Validation', () => {
       it('should include proper rate limit headers in all responses', async () => {
         const response = await request(app)
-          .get(`/api/v1/users/${userA.id}/progress`)
+          .get(progressOf(userA))
           .set('Origin', 'http://localhost:3000')
           .set('Authorization', `Bearer ${attackerToken}`);
 
@@ -774,7 +775,7 @@ describe('Security Attack Simulation Tests', () => {
 
     describe('Missing Authentication Token', () => {
       it('should block access to protected user endpoints without token', async () => {
-        const response = await request(app).get(`/api/v1/users/${userA.id}`).set('Origin', 'http://localhost:3000');
+        const response = await request(app).get(progressOf(userA)).set('Origin', 'http://localhost:3000');
 
         expect(response.status).toBe(401);
         expect(response.body.success).toBe(false);
@@ -802,7 +803,7 @@ describe('Security Attack Simulation Tests', () => {
     describe('Invalid Authentication Token', () => {
       it('should reject malformed JWT tokens', async () => {
         const response = await request(app)
-          .get(`/api/v1/users/${userA.id}`)
+          .get(progressOf(userA))
           .set('Origin', 'http://localhost:3000')
           .set('Authorization', 'Bearer invalid.jwt.token');
 
@@ -812,7 +813,7 @@ describe('Security Attack Simulation Tests', () => {
 
       it('should reject empty Bearer token', async () => {
         const response = await request(app)
-          .get(`/api/v1/users/${userA.id}`)
+          .get(progressOf(userA))
           .set('Origin', 'http://localhost:3000')
           .set('Authorization', 'Bearer ');
 
@@ -821,7 +822,7 @@ describe('Security Attack Simulation Tests', () => {
 
       it('should reject token without Bearer prefix', async () => {
         const response = await request(app)
-          .get(`/api/v1/users/${userA.id}`)
+          .get(progressOf(userA))
           .set('Origin', 'http://localhost:3000')
           .set('Authorization', attackerToken);
 
@@ -835,7 +836,7 @@ describe('Security Attack Simulation Tests', () => {
         const manipulatedToken = `${attackerToken.slice(0, -5)}XXXXX`;
 
         const response = await request(app)
-          .get(`/api/v1/users/${userA.id}`)
+          .get(progressOf(userA))
           .set('Origin', 'http://localhost:3000')
           .set('Authorization', `Bearer ${manipulatedToken}`);
 
@@ -850,7 +851,7 @@ describe('Security Attack Simulation Tests', () => {
           const tamperedToken = parts.join('.');
 
           const response = await request(app)
-            .get(`/api/v1/users/${userA.id}`)
+            .get(progressOf(userA))
             .set('Origin', 'http://localhost:3000')
             .set('Authorization', `Bearer ${tamperedToken}`);
 
@@ -870,7 +871,7 @@ describe('Security Attack Simulation Tests', () => {
 
         for (const token of predictableTokens) {
           const response = await request(app)
-            .get(`/api/v1/users/${userA.id}`)
+            .get(progressOf(userA))
             .set('Origin', 'http://localhost:3000')
             .set('Authorization', `Bearer ${token}`);
 
@@ -890,7 +891,7 @@ describe('Security Attack Simulation Tests', () => {
 
     it('should not leak database errors in responses', async () => {
       const response = await request(app)
-        .get('/api/v1/users/invalid-uuid-format')
+        .get('/api/v1/users/invalid-uuid-format/progress')
         .set('Origin', 'http://localhost:3000')
         .set('Authorization', `Bearer ${attackerToken}`);
 

@@ -12,7 +12,7 @@
  * so only one replica runs it; the per-row claim (FOR UPDATE SKIP LOCKED)
  * also keeps the kick and the job from sending the same row twice.
  * runWithHeartbeat puts each run's sent/retrying/failed counts on
- * /api/admin/cron/health. staleAfterMs is three periods.
+ * /api/v1/staff/server-health/job-health. staleAfterMs is three periods.
  */
 
 export default Object.freeze({

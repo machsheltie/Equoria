@@ -2,10 +2,17 @@
  * Groom retirement-management sub-router (Equoria-8mdpc god-file split).
  *
  * Mounted under the parent `groomRoutes.mjs` (which is mounted at `/grooms`),
- * so the routes below resolve to:
- *   GET  /grooms/retirement/statistics
- *   GET  /grooms/:id/retirement/eligibility
+ * so the route below resolves to:
  *   POST /grooms/:id/retirement/process   — CLOSED to players (403)
+ *
+ * GET /grooms/retirement/statistics and GET /grooms/:id/retirement/eligibility
+ * were retired (Equoria-s6cd0): no screen called them, and they handed players
+ * raw code names (the eligibility reasons alreadyRetired / notScheduled /
+ * ageUnknown / notEligible and the retirementReason keys), which owner ruling
+ * 2026-10-23 forbids; the statistics were a player report (q152). The game's own
+ * weekly career job still checks eligibility in-process
+ * (groomCareerProgressionService -> checkRetirementEligibility), and a player
+ * hears of a retirement by notification.
  *
  * Route ordering: the two-segment `/retirement/*` collection route and the
  * three-segment `/:id/retirement/*` resource routes differ in segment count
@@ -27,74 +34,18 @@
  *      frontend client called it (`frontend/src/lib/api/grooms.ts` has no
  *      retirement call at all) and no E2E spec referenced it.
  *
- *   `GET /:id/retirement/eligibility` survives, but the service behind it no
+ *   `GET /:id/retirement/eligibility` survived then, but the service behind it no
  *   longer returns `weeksUntilRetirement` or `noticeRequired` — both let a client
  *   that knows `careerWeeks` recover the hidden age by subtraction.
- *   `GET /retirement/statistics` survives without its `approachingRetirement`
- *   count, for the same reason.
+ *   `GET /retirement/statistics` survived then without its `approachingRetirement`
+ *   count, for the same reason. (Both routes were retired later: Equoria-s6cd0.)
  */
 
 import express from 'express';
-import { param } from 'express-validator';
-import { authenticateToken } from '../../../middleware/auth.mjs';
-import { requireOwnership } from '../../../middleware/ownership.mjs';
 import { mutationRateLimiter } from '../../../middleware/rateLimiting.mjs';
-import {
-  checkRetirementEligibility,
-  getRetirementStatistics,
-} from '../services/groomRetirementService.mjs';
 import logger from '../../../utils/logger.mjs';
-import { handleValidationErrors } from './_groomRouteHelpers.mjs';
 
 const router = express.Router();
-
-/**
- * @swagger
- * /api/grooms/{id}/retirement/eligibility:
- *   get:
- *     summary: Check whether the game will retire this groom
- *     tags: [Grooms]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: integer
- *         description: Groom ID
- *     responses:
- *       200:
- *         description: Retirement eligibility status (no retirement age, no countdown)
- *       404:
- *         description: Groom not found
- *       500:
- *         description: Internal server error
- */
-router.get(
-  '/:id/retirement/eligibility',
-  param('id').isInt().withMessage('Groom ID must be an integer'),
-  handleValidationErrors,
-  requireOwnership('groom'),
-  async (req, res) => {
-    try {
-      const groomId = parseInt(req.params.id);
-      const eligibility = await checkRetirementEligibility(groomId);
-
-      res.json({
-        success: true,
-        data: eligibility,
-      });
-    } catch (error) {
-      logger.error('Error checking retirement eligibility:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Failed to check retirement eligibility',
-        error: error.message,
-      });
-    }
-  },
-);
 
 /**
  * POST /grooms/:id/retirement/process — CLOSED to players (owner ruling
@@ -115,8 +66,7 @@ router.get(
  * only one a player could trigger.
  *
  * 403 follows Finding 2 and Equoria-9tque, not Finding 3's 410: `/grooms/:id` is
- * not gone and `/:id/retirement/eligibility` still serves the owner; only the
- * permission to end a career is withdrawn. The rejection sits BEHIND the
+ * not gone; only the permission to end a career is withdrawn. The rejection sits BEHIND the
  * authRouter's `authenticateToken` (so an anonymous POST is still 401) and
  * BEFORE the validators and `requireOwnership`, so it is payload- and
  * id-independent: a groom on your staff, a groom on another player's staff, an id
@@ -158,39 +108,6 @@ router.post('/:id/retirement/process', mutationRateLimiter, (req, res) => {
     message:
       'Grooms cannot be retired. A groom retires on their own when their working years are done, and you will hear about it the week it happens, along with which of your horses are left needing someone.',
   });
-});
-
-/**
- * @swagger
- * /api/grooms/retirement/statistics:
- *   get:
- *     summary: Get retirement statistics for current user
- *     tags: [Grooms]
- *     security:
- *       - bearerAuth: []
- *     responses:
- *       200:
- *         description: Retirement statistics
- *       500:
- *         description: Internal server error
- */
-router.get('/retirement/statistics', authenticateToken, async (req, res) => {
-  try {
-    const userId = req.user.id;
-    const stats = await getRetirementStatistics(userId);
-
-    res.json({
-      success: true,
-      data: stats,
-    });
-  } catch (error) {
-    logger.error('Error getting retirement statistics:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to get retirement statistics',
-      error: error.message,
-    });
-  }
 });
 
 export default router;

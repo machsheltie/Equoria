@@ -497,57 +497,5 @@ export async function forceExpireMarketplace(userId) {
   });
 }
 
-/**
- * Get marketplace statistics
- */
-export async function getMarketplaceStats(req, res) {
-  try {
-    const userId = req.user.id;
-
-    const record = await prisma.staffMarketplaceState.findUnique({
-      where: { userIdStaffType: { userId, staffType } },
-    });
-
-    if (!record) {
-      return res.status(200).json({
-        success: true,
-        message: 'No marketplace data available',
-        data: {
-          totalGrooms: 0,
-          lastRefresh: 'never',
-          refreshCount: 0,
-          starLevelDistribution: {},
-        },
-      });
-    }
-
-    const offers = Array.isArray(record.offers) ? record.offers : [];
-    const starLevelDistribution = {};
-
-    offers.forEach(groom => {
-      const { starLevel } = offerLevelAndFee('groom', groom);
-      starLevelDistribution[starLevel] = (starLevelDistribution[starLevel] || 0) + 1;
-    });
-
-    res.status(200).json({
-      success: true,
-      message: 'Marketplace statistics retrieved successfully',
-      data: {
-        totalGrooms: offers.length,
-        lastRefresh: record.lastRefresh,
-        refreshCount: record.refreshCount,
-        starLevelDistribution,
-        config: {
-          refreshIntervalHours: marketplaceConfig.refreshIntervalHours,
-          premiumRefreshCost: marketplaceConfig.premiumRefreshCost,
-          defaultSize: marketplaceConfig.defaultMarketplaceSize,
-        },
-      },
-    });
-  } catch (error) {
-    logger.error(`[groomMarketplace] Error getting marketplace stats: ${error.message}`);
-    res
-      .status(500)
-      .json({ success: false, message: 'Failed to get marketplace statistics', data: null });
-  }
-}
+// getMarketplaceStats went with GET /groom-marketplace/stats (owner ruling q151,
+// Equoria-s6cd0): GET /groom-marketplace already returns the offers and refresh times.

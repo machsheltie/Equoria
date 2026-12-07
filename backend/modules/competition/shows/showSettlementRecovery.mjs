@@ -36,8 +36,8 @@ export const recoveryGraceMs = 30 * 60 * 1000;
  * Ids of the ridden shows still holding unpaid placements.
  *
  * @param {{ now: Date, showIds: number[] | null }} params
- *   `showIds`, when given, narrows the scan to those shows (an admin POST
- *   /shows/execute, or a test); null scans every show. Either way a show whose
+ *   `showIds`, when given, narrows the scan to those shows (the show reaper
+ *   naming released shows, or a test); null scans every show. Either way a show whose
  *   run began less than recoveryGraceMs ago is not due.
  * @returns {Promise<number[]>}
  */

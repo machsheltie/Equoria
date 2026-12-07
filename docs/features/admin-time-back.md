@@ -262,11 +262,14 @@ minutes. A hold must therefore be durable:
   started meanwhile need for their work (production has 3; Codex
   desk-round-1203b).
 - The show settlements that are not nightly jobs take the same barrier in
-  shared mode before any row lock (Equoria-puj1e.5.3): the admin's run of every
-  due show (`POST /api/v1/shows/execute`) for its whole run, and the Owner's
-  Run Show and test run of a quarantined show. None of them settles a show
-  while apply, undo or a hold change holds the barrier, and those wait for a
-  settlement already running. They do not read the hold.
+  shared mode before any row lock (Equoria-puj1e.5.3): the Owner's Run Show and
+  test run of a quarantined show. Neither settles a show while apply, undo or a
+  hold change holds the barrier, and those wait for a settlement already
+  running. They do not read the hold. (The admin's run of every due show,
+  `POST /api/v1/shows/execute`, took the barrier too until it was retired:
+  owner ruling q158, Equoria-s6cd0. The admin `POST /api/v1/admin/cron/start`
+  and `/cron/stop` were retired with it; the hold is the only way to stop the
+  nightly jobs.)
 - Hold and release are admin actions recorded in the staff action log.
 - Both registries write `CronRunLog` rows. The admin manual triggers ("deliver
   overdue foals now", the owner's "age every horse now" and the trait-evaluation

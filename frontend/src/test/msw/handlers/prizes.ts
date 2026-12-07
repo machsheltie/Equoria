@@ -3,7 +3,8 @@ import { http, HttpResponse } from 'msw';
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 /**
- * Prize history / horse prize-summary / XP history handlers.
+ * Prize history / XP history handlers. (The horse prize-summary handler went with
+ * its route: q151, Equoria-s6cd0.)
  * Registered after the competition-results block, before leaderboards.
  * First-match-wins order preserved.
  *
@@ -111,79 +112,6 @@ export const prizeHandlers = [
           offset: 0,
           hasMore: false,
         },
-      },
-    });
-  }),
-
-  // Prize System - Horse Prize Summary
-  http.get(`${base}/api/v1/horses/:horseId/prize-summary`, ({ params }) => {
-    const horseId = Number(params.horseId);
-
-    // Return 404 for horse ID 999 (error test case)
-    if (horseId === 999) {
-      return HttpResponse.json({ status: 'error', message: 'Horse not found' }, { status: 404 });
-    }
-
-    // Return empty summary for horse ID 888 (new horse)
-    if (horseId === 888) {
-      return HttpResponse.json({
-        success: true,
-        data: {
-          horseId,
-          horseName: 'New Horse',
-          totalCompetitions: 0,
-          totalPrizeMoney: 0,
-          totalXpGained: 0,
-          firstPlaces: 0,
-          secondPlaces: 0,
-          thirdPlaces: 0,
-          unclaimedPrizes: 0,
-          recentPrizes: [],
-        },
-      });
-    }
-
-    return HttpResponse.json({
-      success: true,
-      data: {
-        horseId,
-        horseName: 'Thunder',
-        totalCompetitions: 15,
-        totalPrizeMoney: 12500,
-        totalXpGained: 950,
-        firstPlaces: 5,
-        secondPlaces: 4,
-        thirdPlaces: 3,
-        unclaimedPrizes: 1,
-        recentPrizes: [
-          {
-            transactionId: 'txn-001',
-            date: '2026-03-15T10:00:00Z',
-            competitionId: 1,
-            competitionName: 'Spring Dressage Championship',
-            horseId,
-            horseName: 'Thunder',
-            discipline: 'dressage',
-            placement: 1,
-            prizeMoney: 2500,
-            xpGained: 150,
-            claimed: true,
-            claimedAt: '2026-03-15T12:00:00Z',
-          },
-          {
-            transactionId: 'txn-003',
-            date: '2026-01-25T09:00:00Z',
-            competitionId: 3,
-            competitionName: 'Regional Eventing Finals',
-            horseId,
-            horseName: 'Thunder',
-            discipline: 'eventing',
-            placement: 3,
-            prizeMoney: 1000,
-            xpGained: 75,
-            claimed: false,
-          },
-        ],
       },
     });
   }),

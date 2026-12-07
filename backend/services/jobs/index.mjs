@@ -5,7 +5,7 @@
  * wires in `start()`. Each descriptor is `{ jobName, schedule, applyLock,
  * staleAfterMs, run, lockKey? }`:
  *   - jobName      — canonical key (CronJobService.jobs / heartbeats key,
- *                    /api/admin/cron/health key).
+ *                    /api/v1/staff/server-health/job-health key).
  *   - schedule     — node-cron schedule string (Eastern game clock, GAME_TIME_ZONE).
  *   - applyLock    — true => wrap in pg_try_advisory_xact_lock so the
  *                    side-effect runs EXACTLY ONCE cluster-wide (Equoria-iot0h).
@@ -57,7 +57,7 @@ import dailyStaffFamiliarityJob from './dailyStaffFamiliarityJob.mjs';
  * groomCareerProgression (Equoria-m9lz1) is appended last, after
  * showExecutionReaper, for the same reason — it reorders nothing. It lives in
  * same registry to give its silent failures a heartbeat, CronRunLog row and
- * visibility at /api/admin/cron/health. See its descriptor header.
+ * visibility at /api/v1/staff/server-health/job-health. See its descriptor header.
  *
  * staffCheckinRetention (STAFF-CR-18) is appended after it, reordering nothing.
  * emailOutboxDelivery (STAFF-CR-10) is appended after that, likewise.

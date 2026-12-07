@@ -173,21 +173,33 @@ describe('admin routes are found from the mounted app (Equoria-n256i)', () => {
 
   it('finds the admin mounts and the per-route admin gates', () => {
     for (const known of [
-      'GET /api/v1/admin/cron/status',
+      'GET /api/v1/admin/foals/development',
       'POST /api/v1/admin/horses/:id/set-age',
       'GET /api/v1/admin/news',
       'POST /api/v1/admin/news',
-      'GET /api/v1/performance/metrics',
       'POST /api/v1/breeds',
       'PATCH /api/v1/forum/threads/:id/pin',
-      'POST /api/v1/shows/execute',
     ]) {
       expect(keys).toContain(known);
+    }
+    // Equoria-s6cd0 (q158): GET /admin/cron/status, GET /performance/metrics and POST
+    // /shows/execute were known admin routes here until they were retired or moved to
+    // the Owner's Server Health; the probes below use GET /admin/foals/development.
+    for (const retired of [
+      'GET /api/v1/admin/cron/status',
+      'GET /api/v1/performance/metrics',
+      'POST /api/v1/shows/execute',
+    ]) {
+      expect(keys).not.toContain(retired);
     }
     // Equoria-tt62f.2: /api/v1/optimization/* and /api/v1/memory/* APM mounts were retired.
     expect(keys.some(k => k.includes(' /api/v1/optimization/') || k.includes(' /api/v1/memory/'))).toBe(false);
     expect(keys.some(k => k.includes(' /api/v1/compatibility/'))).toBe(false);
-    expect(routes.length).toBeGreaterThan(20);
+    // Old contract: more than 20 admin routes. Owner ruling q158 (Equoria-s6cd0)
+    // retired or moved seven of them (cron status/health/start/stop, sse/metrics,
+    // performance/metrics, shows/execute); the floor is the 15 that remain, so the
+    // walk losing any one of them still fails here.
+    expect(routes.length).toBeGreaterThanOrEqual(15);
   });
 
   it('every admin route carries the check-in guard', () => {
@@ -225,7 +237,10 @@ describe('an admin who has not checked in reaches no admin route (Equoria-n256i)
 
   it('the owner is held to the same check-in', async () => {
     const owner = await makeUser('owner');
-    expectCheckinRequired(await send('get', '/api/v1/admin/cron/status', owner), 'GET /api/v1/admin/cron/status');
+    expectCheckinRequired(
+      await send('get', '/api/v1/admin/foals/development', owner),
+      'GET /api/v1/admin/foals/development',
+    );
   }, 30_000);
 });
 
@@ -233,7 +248,7 @@ describe('the check-in opens admin tools only for its own live account (Equoria-
   it('a checked-in admin gets through to the tool', async () => {
     const admin = await makeUser('admin');
     const device = await checkIn(admin);
-    const res = await send('get', '/api/v1/admin/cron/status', admin, device);
+    const res = await send('get', '/api/v1/admin/foals/development', admin, device);
     expect(res.status).toBe(200);
     expect(res.body.code).toBeUndefined();
   }, 60_000);
@@ -243,8 +258,8 @@ describe('the check-in opens admin tools only for its own live account (Equoria-
     const other = await makeUser('admin');
     const othersDevice = await checkIn(other);
     expectCheckinRequired(
-      await send('get', '/api/v1/admin/cron/status', admin, othersDevice),
-      "GET /api/v1/admin/cron/status with another account's device",
+      await send('get', '/api/v1/admin/foals/development', admin, othersDevice),
+      "GET /api/v1/admin/foals/development with another account's device",
     );
   }, 60_000);
 
@@ -253,8 +268,8 @@ describe('the check-in opens admin tools only for its own live account (Equoria-
     const device = await checkIn(admin);
     await prisma.$transaction(tx => revokeStaffTrustedDevicesTx(tx, admin.id));
     expectCheckinRequired(
-      await send('get', '/api/v1/admin/cron/status', admin, device),
-      'GET /api/v1/admin/cron/status with a revoked device',
+      await send('get', '/api/v1/admin/foals/development', admin, device),
+      'GET /api/v1/admin/foals/development with a revoked device',
     );
   }, 60_000);
 
@@ -262,7 +277,7 @@ describe('the check-in opens admin tools only for its own live account (Equoria-
     const admin = await makeUser('admin');
     const device = await checkIn(admin);
     await prisma.user.update({ where: { id: admin.id }, data: { role: 'user' } });
-    const res = await send('get', '/api/v1/admin/cron/status', admin, device);
+    const res = await send('get', '/api/v1/admin/foals/development', admin, device);
     expect(res.status).toBe(403);
     expect(res.body.message).toBe('Insufficient permissions');
   }, 60_000);

@@ -2,13 +2,16 @@
  * Show settlements that are not nightly jobs, against the nightly-job barrier
  * that time-back apply, undo and hold take exclusively (Equoria-puj1e.5.3).
  *
- * 1. The admin's run of every due show (POST /api/v1/shows/execute) against a
- *    time-back apply. It never took the barrier: its conformation settlement
- *    claimed a due show and then wanted the entered horse, which the apply held
- *    while it waited to move that show's closing date. Postgres aborted one.
- * 2. The Owner's Run Show of a quarantined show while the barrier is held
- *    exclusively (as apply, undo and hold hold it). It never took the barrier
- *    and settled the show at once.
+ * The Owner's Run Show of a quarantined show while the barrier is held
+ * exclusively (as apply, undo and hold hold it). It never took the barrier and
+ * settled the show at once.
+ *
+ * Old contract: a second case drove the admin's run of every due show (POST
+ * /api/v1/shows/execute) against a time-back apply. That route was retired
+ * (owner ruling 2026-10-28 q158, Equoria-s6cd0): re-running shows is the Owner's
+ * alone, through Run Show, and the nightly jobs are the only other executor, so
+ * the case went with it. The route's 404 is pinned in
+ * __tests__/integration/retiredDuplicateRoutes.integration.test.mjs.
  *
  * Each interleaving is forced, not timed: a second client holds a lock (a
  * training log the apply moves after the horses and before the shows; the
@@ -16,9 +19,8 @@
  * observed queued behind the holder (pg_blocking_pids of the holder only, a
  * fresh statement each poll; equoria-lock-barrier-tests-three-traps).
  *
- * Real app: the Owner's real fresh code, hold and apply over HTTP; the admin's
- * real check-in, CSRF and execute route; the player's real conformation entry;
- * the real show create and entry routes, test run and Run Show; real undo; real DB.
+ * Real app: the Owner's real check-in and job hold over HTTP; the real show
+ * create and entry routes, test run and Run Show; real undo (the safety net); real DB.
  *
  * Game-wide suite lock exclusive (Equoria-g750f.7): runs the time-back apply
  * route, restoreHold, the jobs hold route, undoTimeBack over every player's
@@ -37,7 +39,7 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import { createBarrierClient, holdLock, waitForBlockedSessions } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { competitionDateOfBirth, giveEligibleRider } from '../../../__tests__/helpers/eligibleCompetitor.mjs';
 import { createTestHorse as createCompetitor } from '../../../__tests__/helpers/createTestHorse.mjs';
-import { createTestUser, createTestHorse, createTestShow, cleanupTestData } from '../../../tests/helpers/testAuth.mjs';
+import { createTestUser, cleanupTestData } from '../../../tests/helpers/testAuth.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { runQuarantinedShow, testRunQuarantinedShow } from '../../competition/index.mjs';
 import { checkFreshCode, requestFreshCode } from '../services/staffFreshCodeService.mjs';
@@ -47,31 +49,19 @@ import {
   checkIn,
   createUserFactory,
   post,
-  preparePost,
   staffApi,
   startEmailCapture,
   stopEmailCapture,
   uid,
 } from './helpers/staffFixtures.mjs';
-import {
-  actionCodesFor,
-  easternWall,
-  freshCode,
-  restoreHold,
-  snapshotHold,
-  toMinute,
-} from './helpers/timeBackFixtures.mjs';
+import { actionCodesFor, restoreHold, snapshotHold } from './helpers/timeBackFixtures.mjs';
 
 const cleanup = createCleanupTracker();
 const { makeUser, createdUserIds } = createUserFactory('sttbshow');
 const ORIGIN = 'http://localhost:3000';
-const APPLY = `${staffApi}/time-back/apply`;
-const EXECUTE = '/api/v1/shows/execute';
 const day = 86_400_000;
-const conformationFee = 120;
 const riddenFee = 100;
 const riddenPrize = 10 * riddenFee; // the prize is always 10x the entry fee (owner ruling 2026-10-23)
-const startingMoney = 1000;
 const fixture = `TestFixture-tbshow-${uid()}`;
 const actor = { id: randomUUID(), role: 'owner' };
 const savedCommitSha = process.env.RAILWAY_GIT_COMMIT_SHA;
@@ -79,8 +69,6 @@ const savedCommitSha = process.env.RAILWAY_GIT_COMMIT_SHA;
 let holdBefore;
 let owner;
 let ownerDevice;
-let admin;
-let adminDevice;
 let csrf;
 let barrierClient;
 const made = { grooms: [], assignments: [], logs: [], horses: [], riders: [], shows: [], players: [] };
@@ -135,9 +123,7 @@ beforeAll(async () => {
   startEmailCapture();
   owner = await makeUser('owner');
   ownerDevice = await checkIn(owner);
-  admin = await makeUser('admin');
-  adminDevice = await checkIn(admin);
-  // Apply needs the nightly jobs held.
+  // The time-back routes need the nightly jobs held.
   expect((await post(`${staffApi}/jobs/hold`, owner, {}, ownerDevice)).status).toBe(200);
   stopEmailCapture();
 }, 120_000);
@@ -215,74 +201,6 @@ async function finishedOrQueued(inFlight, barrier, count, timeoutMs = 15000) {
   }
 }
 
-/**
- * A player's horse entered, through the real route and presented by its groom,
- * in a conformation show; the show is then made due (closed a minute ago).
- */
-async function makeDueConformationShow() {
-  const { user, token } = await createTestUser({
-    username: `${fixture}-entrant-${uid()}`,
-    email: `${fixture}-entrant-${uid()}@example.com`,
-    money: startingMoney,
-  });
-  const now = new Date();
-  const horse = await createTestHorse({
-    name: `${fixture}-entrant-${uid()}`,
-    userId: user.id,
-    healthStatus: 'Excellent',
-    lastFedDate: now,
-    lastVettedDate: now,
-  });
-  const groom = await prisma.groom.create({
-    data: {
-      name: `${fixture}-groom`,
-      personality: 'gentle',
-      user: { connect: { id: user.id } },
-    },
-  });
-  made.grooms.push(groom.id);
-  const assignment = await prisma.groomAssignment.create({
-    data: {
-      groom: { connect: { id: groom.id } },
-      foal: { connect: { id: horse.id } },
-      user: { connect: { id: user.id } },
-      isActive: true,
-      createdAt: new Date(Date.now() - 5 * day),
-    },
-  });
-  made.assignments.push(assignment.id);
-  const { user: host } = await createTestUser({
-    username: `${fixture}-host-${uid()}`,
-    email: `${fixture}-host-${uid()}@example.com`,
-    money: startingMoney,
-  });
-  const openDate = new Date(Date.now() - 60 * 60 * 1000);
-  const closeDate = new Date(openDate.getTime() + 7 * day);
-  const show = await createTestShow({
-    name: `${fixture}-conformation`,
-    discipline: 'Conformation',
-    showType: 'conformation',
-    status: 'open',
-    entryFee: conformationFee,
-    prize: 0,
-    levelMin: 1,
-    levelMax: 10,
-    openDate,
-    closeDate,
-    runDate: closeDate,
-    createdByUserId: host.id,
-  });
-  const entry = await playerPost('/api/v1/competition/conformation/enter', token, {
-    horseId: horse.id,
-    groomId: groom.id,
-    showId: show.id,
-  });
-  expect(entry.status).toBe(201);
-  const dueAt = new Date(Date.now() - 60 * 1000);
-  await prisma.show.update({ where: { id: show.id }, data: { closeDate: dueAt, runDate: dueAt } });
-  return { user, horse, show, dueAt };
-}
-
 /** A real POST as a player (Bearer token and CSRF). */
 function playerPost(url, token, body) {
   return request(app)
@@ -347,71 +265,7 @@ async function makeQuarantinedRiddenShow() {
   return showId;
 }
 
-const iso = date => new Date(date).toISOString();
-
 describe('Show settlements outside the nightly jobs take the nightly-job barrier (Equoria-puj1e.5.3)', () => {
-  it("the admin's run of every due show waits for a time-back apply, and both finish", async () => {
-    const now = Date.now();
-    const S = toMinute(now - 6 * day);
-    const E = toMinute(now - 4 * day);
-    const pauseMs = E.getTime() - S.getTime();
-    const due = await makeDueConformationShow();
-    // Another horse's training session inside the window: the apply moves it
-    // after the horses (the entered one among them) and before the shows, so
-    // holding it holds the apply there with the entered horse locked.
-    const other = await createTestHorse({ name: `${fixture}-trained-${uid()}`, userId: due.user.id });
-    const log = await prisma.trainingLog.create({
-      data: { horseId: other.id, discipline: 'Dressage', trainedAt: new Date(S.getTime() + 3_600_000) },
-    });
-    made.logs.push(log.id);
-    const code = await freshCode(owner, ownerDevice, 'timeBackApply');
-    const sendApply = await preparePost(
-      APPLY,
-      owner,
-      { start: easternWall(S), end: easternWall(E), code },
-      ownerDevice,
-    );
-    const sendExecute = await preparePost(EXECUTE, admin, { showIds: [due.show.id] }, adminDevice);
-
-    const barrier = await holdLock(
-      barrierClient,
-      tx => tx.$queryRaw`SELECT "id" FROM "training_logs" WHERE "id" = ${log.id} FOR UPDATE`,
-    );
-    let applying;
-    let executing;
-    try {
-      applying = Promise.resolve(sendApply());
-      // The apply waits on the training log with the entered horse locked.
-      await barrier.waitForQueued(1);
-      executing = Promise.resolve(sendExecute());
-      // The admin's run queues behind the apply: on the barrier now; before the
-      // fix, on the entered horse, with the due show already claimed.
-      await barrier.waitForQueued(2);
-    } finally {
-      await barrier.release();
-    }
-    const [applied, executed] = await Promise.all([applying, executing]);
-
-    expect(applied.status).toBe(200);
-    expect(executed.status).toBe(200);
-    // The run read the due shows after the apply had moved them: this one is
-    // no longer due, so it was not settled.
-    expect(executed.body.data.executed).toBe(0);
-    const timeBackId = applied.body.data.id;
-    const show = await prisma.show.findUnique({ where: { id: due.show.id } });
-    expect(show.status).toBe('open');
-    expect(iso(show.closeDate)).toBe(iso(due.dueAt.getTime() + pauseMs));
-    expect(show.feeEscrow).toBe(conformationFee);
-    expect(await prisma.competitionResult.count({ where: { showId: due.show.id } })).toBe(0);
-    const horse = await prisma.horse.findUnique({ where: { id: due.horse.id } });
-    expect(iso(horse.dateOfBirth)).not.toBe(iso(due.horse.dateOfBirth));
-
-    // Undo puts the show's dates back.
-    await undo(timeBackId);
-    const restored = await prisma.show.findUnique({ where: { id: due.show.id } });
-    expect(iso(restored.closeDate)).toBe(iso(due.dueAt));
-  }, 120_000);
-
   it("the Owner's Run Show waits while the barrier is held exclusively, then settles", async () => {
     const showId = await makeQuarantinedRiddenShow();
     const statGainRng = () => 0.99;

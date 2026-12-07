@@ -38,22 +38,8 @@ export const userHandlers = [
       data: [],
     })
   ),
-  http.get(`${base}/api/v1/users/:id`, ({ params }) => {
-    if (params.id === '999999') {
-      return new HttpResponse(null, { status: 404 });
-    }
-    return HttpResponse.json({
-      success: true,
-      data: {
-        id: params.id,
-        username: 'testuser',
-        money: 1000,
-        level: 1,
-        currentHorses: 2,
-        stableLimit: 10,
-      },
-    });
-  }),
+  // GET /api/v1/users/:id was retired (owner ruling q151, Equoria-s6cd0), so its
+  // handler went with it.
 
   // Game notifications (Equoria-sqyb) — called by useGameNotifications hook
   // used in MainNavigation.tsx and MessagesPage.tsx. Returns empty list by default;
@@ -74,6 +60,5 @@ export const userHandlers = [
     })
   ),
 
-  // (Equoria-0fw18) Deleted dead unversioned /api/users/:id (useUser profile) —
-  // the v1 mirror /api/v1/users/:id above serves the real call.
+  // (Equoria-0fw18) Deleted dead unversioned /api/users/:id (useUser profile).
 ];

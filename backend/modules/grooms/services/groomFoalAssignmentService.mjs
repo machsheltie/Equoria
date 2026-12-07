@@ -1,5 +1,8 @@
 /**
- * The foal-assignment door — `POST /api/grooms/assign`.
+ * The foal-assignment door — formerly `POST /api/grooms/assign`. That route was retired
+ * (groom consolidation #6, Equoria-s6cd0): players assign through the canonical
+ * POST /api/v1/groom-assignments (groomAssignmentService.createAssignment), so this
+ * service has no production caller now; its tests still pin its guards.
  *
  * No foal is ever born with, or given, a groom by the game (owner ruling 2026-10-28,
  * q153): the deprecated default-assignment helper, which created a "Sarah Johnson"

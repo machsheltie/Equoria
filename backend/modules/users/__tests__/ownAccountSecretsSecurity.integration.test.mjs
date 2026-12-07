@@ -59,16 +59,20 @@ function expectNoSecrets(data) {
 }
 
 describe('Equoria-pt9dh — own-account responses carry no credential secrets', () => {
-  it('GET /api/v1/users/:id omits the password hash', async () => {
+  // Old contract: this case read GET /api/v1/users/:id. That duplicate own-account
+  // read was retired (owner ruling q151, Equoria-s6cd0); GET /auth/profile is the
+  // own-account read the game uses, so the same no-secrets rule is pinned there.
+  it('GET /api/v1/auth/profile omits the password hash', async () => {
     const res = await request(app)
-      .get(`/api/v1/users/${user.id}`)
+      .get('/api/v1/auth/profile')
       .set('Origin', ORIGIN)
       .set('Authorization', `Bearer ${token}`);
 
     expect(res.status).toBe(200);
-    expectNoSecrets(res.body.data);
+    expectNoSecrets(res.body.data.user);
+    expect(JSON.stringify(res.body)).not.toContain('fixtureHashThatMustNeverLeaveTheServer');
     // The non-secret account facts the page uses are still there.
-    expect(res.body.data.username).toBe(user.username);
+    expect(res.body.data.user.username).toBe(user.username);
   });
 
   it('PUT /api/v1/users/:id omits the password hash', async () => {

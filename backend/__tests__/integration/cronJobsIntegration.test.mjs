@@ -1,18 +1,21 @@
 /**
  * Integration Test: Admin Cron API Routes — Real Database
  *
- * Tests admin API endpoints for cron job management (status, start/stop,
- * manual trigger, foal listing, trait definitions) using the real database.
+ * Tests admin API endpoints (manual trait trigger, foal listing, trait
+ * definitions) using the real database.
  * No mocks — validates actual HTTP routing, admin auth, response structure,
  * and real database queries for foal listing.
  *
  * Endpoints tested (adminRouter is mounted at /api/v1/admin — backend/app.mjs):
- * - GET  /api/v1/admin/cron/status       — cron job status
- * - POST /api/v1/admin/cron/start        — start cron service
- * - POST /api/v1/admin/cron/stop         — stop cron service
  * - POST /api/v1/admin/traits/evaluate   — manual trait evaluation
  * - GET  /api/v1/admin/foals/development — foals in development period
  * - GET  /api/v1/admin/traits/definitions — trait definitions reference
+ *
+ * Old contract: this suite also read GET /admin/cron/status and started and
+ * stopped the scheduler through POST /admin/cron/start and /stop. Owner ruling
+ * q158 (Equoria-s6cd0): the job status moved to the Owner's Server Health
+ * (modules/staff/__tests__/serverJobsAndConnectionsAuthz) and start/stop were
+ * retired (404, __tests__/integration/retiredDuplicateRoutes).
  *
  * Auth tested:
  * - All endpoints require admin authentication (401 without token)
@@ -123,20 +126,6 @@ describe('INTEGRATION: Admin Cron API Routes — Real Database', () => {
   afterAll(() => cleanup.run(), 120000); // 120s — DB operations can be slow under full-suite --runInBand load
 
   describe('Admin API Endpoints', () => {
-    it('should get cron job status', async () => {
-      const response = await request(app)
-        .get('/api/v1/admin/cron/status')
-        .set('Origin', 'http://localhost:3000')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .set('Cookie', adminDevice)
-        .expect(200);
-
-      expect(response.body.success).toBe(true);
-      expect(response.body).toHaveProperty('data');
-      expect(response.body.data).toHaveProperty('serviceRunning');
-      expect(response.body.data).toHaveProperty('totalJobs');
-    });
-
     it('should manually trigger trait evaluation', async () => {
       const response = await request(app)
         .post('/api/v1/admin/traits/evaluate')
@@ -207,40 +196,14 @@ describe('INTEGRATION: Admin Cron API Routes — Real Database', () => {
       expect(response.body.data.map(trait => trait.name)).not.toContain('legendaryBloodline');
     });
 
-    it('should start and stop cron job service', async () => {
-      const startResponse = await request(app)
-        .post('/api/v1/admin/cron/start')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .set('Origin', 'http://localhost:3000')
-        .set('Cookie', __csrf__.cookieHeader)
-        .set('X-CSRF-Token', __csrf__.csrfToken);
-
-      expect(startResponse.body?.code).not.toBe('invalidCsrfToken');
-      expect(startResponse.status).toBe(200);
-      expect(startResponse.body.success).toBe(true);
-      expect(startResponse.body.message).toContain('started successfully');
-
-      const stopResponse = await request(app)
-        .post('/api/v1/admin/cron/stop')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .set('Origin', 'http://localhost:3000')
-        .set('Cookie', __csrf__.cookieHeader)
-        .set('X-CSRF-Token', __csrf__.csrfToken);
-
-      expect(stopResponse.body?.code).not.toBe('invalidCsrfToken');
-      expect(stopResponse.status).toBe(200);
-      expect(stopResponse.body.success).toBe(true);
-      expect(stopResponse.body.message).toContain('stopped successfully');
-    });
-
     it('requires admin authentication — rejects missing token', async () => {
-      await request(app).get('/api/v1/admin/cron/status').set('Origin', 'http://localhost:3000').expect(401);
+      await request(app).get('/api/v1/admin/foals/development').set('Origin', 'http://localhost:3000').expect(401);
     });
 
     it('requires admin role — rejects non-admin user', async () => {
       const regularToken = generateTestToken({ id: adminUser.id, role: 'user' });
       await request(app)
-        .get('/api/v1/admin/cron/status')
+        .get('/api/v1/admin/foals/development')
         .set('Origin', 'http://localhost:3000')
         .set('Authorization', `Bearer ${regularToken}`)
         .expect(403);

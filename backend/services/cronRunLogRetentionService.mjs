@@ -21,7 +21,7 @@
  *     variable, every-15-min for some jobs) recording cadence.
  *   - Purges by `startedAt` — the domain "when the run happened" timestamp
  *     (CronRunLog also has createdAt @default(now()); startedAt is the
- *     handler-set cycle start and is the field /api/admin/cron/health orders by).
+ *     handler-set cycle start and is the field /api/v1/staff/server-health/job-health orders by).
  *     The two are written within milliseconds of each other, so either bounds the
  *     table; startedAt is the semantically correct retention axis.
  *   - Retention default 90 days — matches the auditLog/docCoverage defaults so the

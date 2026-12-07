@@ -383,7 +383,7 @@ router.delete('/:id', mutationRateLimiter, authenticateToken, (req, res) => {
 });
 
 // GET /:horseId/competition-history, GET /:id/history, GET /:id/overview,
-// GET /:id/prize-summary, GET /:id/training-history extracted to
+// GET /:id/prize-summary (retired since: q151, Equoria-s6cd0), GET /:id/training-history extracted to
 // horseHistoryRoutes.mjs as part of the Equoria-y8u2j god-file split. All
 // extracted routes are /:id/<sub-path> (2 segments) so they don't conflict
 // with this parent's GET /:id (1 segment). Sub-router mounted at the bottom.

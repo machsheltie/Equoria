@@ -26,7 +26,7 @@
  * transaction ends (COMMIT or ROLLBACK). Only ONE caller across the whole
  * DB cluster can hold a given key at a time. Other callers see
  * `pg_try_advisory_xact_lock` return `false` and early-exit (recorded as
- * `status: 'skipped-locked'` so /api/admin/cron/health surfaces the skip
+ * `status: 'skipped-locked'` so /api/v1/staff/server-health/job-health surfaces the skip
  * rather than silently dropping it).
  *
  * WHY xact_lock RATHER THAN SESSION lock

@@ -5,9 +5,6 @@
  * All handlers require admin role (enforced at router level in app.mjs).
  *
  * Routes:
- *   GET  /api/admin/cron/status          — get cron job status
- *   POST /api/admin/cron/start           — start cron job service
- *   POST /api/admin/cron/stop            — stop cron job service
  *   POST /api/admin/traits/evaluate      — manually trigger trait evaluation
  *   GET  /api/admin/foals/development    — get foals in development (ages 0–1)
  *   GET  /api/admin/traits/definitions   — get all trait definitions
@@ -18,8 +15,6 @@
 
 import cronJobService from '../../../services/cronJobs.mjs';
 import nightlyTraitRevealJob from '../../../services/jobs/nightlyTraitRevealJob.mjs';
-import { getActiveConnectionMetrics } from '../../../services/eventBus.mjs';
-import { getMultiInstanceStatus } from '../../../utils/sseMultiInstanceGuard.mjs';
 import { runFoalingJob } from '../../horses/index.mjs';
 import { finishHorseAge, planHorseAge, writeHorseAgeTx } from '../../../utils/horseAgingSystem.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
@@ -35,99 +30,11 @@ import logger from '../../../utils/logger.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { listFoalsInDevelopment } from '../services/foalDevelopmentService.mjs';
 
-/**
- * GET /api/admin/cron/status
- * Get status of all cron jobs
- */
-export async function getCronStatus(req, res) {
-  try {
-    logger.info('[adminController] GET /api/admin/cron/status');
-    const status = cronJobService.getStatus();
-    res.json({ success: true, data: status });
-  } catch (error) {
-    logger.error(`[adminController] GET /api/admin/cron/status error: ${error.message}`);
-    res.status(500).json({ success: false, message: 'Internal server error' });
-  }
-}
-
-/**
- * GET /api/admin/cron/health (Equoria-0elk)
- * Cron heartbeat / staleness snapshot — answers "is the cron firing?".
- *
- * Returns per-job lastStartedAt / lastFinishedAt / status / summary + a
- * stale flag computed against per-job staleness thresholds. Top-level
- * `anyStale` boolean exists so monitoring can alert without walking the
- * per-job map. See `services/cronJobs.mjs:JOB_STALENESS_MS` for thresholds.
- */
-export async function getCronHealth(req, res) {
-  try {
-    logger.info('[adminController] GET /api/admin/cron/health');
-    // Equoria-9wby: include persistent recentRuns[5] per job from CronRunLog
-    // so cross-restart history is visible. If DB read fails, recentRuns[] is
-    // an empty array per job (in-memory heartbeat data is still returned).
-    const health = await cronJobService.getHealthWithHistory({ recentRunsLimit: 5 });
-    res.json({ success: true, data: health });
-  } catch (error) {
-    logger.error(`[adminController] GET /api/admin/cron/health error: ${error.message}`);
-    res.status(500).json({ success: false, message: 'Internal server error' });
-  }
-}
-
-/**
- * GET /api/admin/sse/metrics (Equoria-fsuys)
- * Observability snapshot of currently-open SSE connections.
- *
- * Returns the overall active-connection gauge plus the distinct-user count
- * and the heaviest single-user connection count. Lets an operator detect a
- * connection leak (count climbs and never drops) or a runaway per-user
- * fan-out before it becomes an incident. Pure in-memory read — no DB, no
- * external metrics dependency.
- */
-export async function getSseMetrics(req, res) {
-  try {
-    logger.info('[adminController] GET /api/admin/sse/metrics');
-    const metrics = getActiveConnectionMetrics();
-    // Equoria-o3ync (ADR-011): surface the multi-instance trigger status so an
-    // operator can see at a glance whether the process-local SSE bus assumption
-    // still holds (multiInstance:false) or whether cross-process fan-out
-    // (Equoria-03llw) is now required (multiInstance:true + reasons).
-    const multiInstance = getMultiInstanceStatus();
-    res.json({ success: true, data: { ...metrics, multiInstance } });
-  } catch (error) {
-    logger.error(`[adminController] GET /api/admin/sse/metrics error: ${error.message}`);
-    res.status(500).json({ success: false, message: 'Internal server error' });
-  }
-}
-
-/**
- * POST /api/admin/cron/start
- * Start cron job service
- */
-export async function startCron(req, res) {
-  try {
-    logger.info('[adminController] POST /api/admin/cron/start');
-    cronJobService.start();
-    res.json({ success: true, message: 'Cron job service started successfully' });
-  } catch (error) {
-    logger.error(`[adminController] POST /api/admin/cron/start error: ${error.message}`);
-    res.status(500).json({ success: false, message: 'Failed to start cron job service' });
-  }
-}
-
-/**
- * POST /api/admin/cron/stop
- * Stop cron job service
- */
-export async function stopCron(req, res) {
-  try {
-    logger.info('[adminController] POST /api/admin/cron/stop');
-    cronJobService.stop();
-    res.json({ success: true, message: 'Cron job service stopped successfully' });
-  } catch (error) {
-    logger.error(`[adminController] POST /api/admin/cron/stop error: ${error.message}`);
-    res.status(500).json({ success: false, message: 'Failed to stop cron job service' });
-  }
-}
+// GET /cron/status, GET /cron/health and GET /sse/metrics moved to the Owner's
+// Steward's Office (owner ruling 2026-10-28 q158, Equoria-s6cd0):
+// GET /api/v1/staff/server-health/job-status, /job-health and /live-connections.
+// POST /cron/start and POST /cron/stop were retired (q158; q377: holding the
+// nightly jobs is the Owner's alone, through the durable job hold).
 
 /**
  * Run a scheduled job's pass by hand the way its schedule does (Equoria-puj1e.5,

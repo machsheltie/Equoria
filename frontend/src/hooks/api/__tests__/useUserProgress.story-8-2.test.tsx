@@ -4,7 +4,6 @@
  * Tests that all user-progress hooks fetch real data via MSW:
  * - useUserProgress: level, xp, username from GET /api/users/:id/progress
  * - useActivityFeed: activity items from GET /api/users/:id/activity
- * - useUser: user profile from GET /api/users/:id
  * - staleTime values match AC requirements
  * - Error states and disabled states
  */
@@ -13,7 +12,7 @@ import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useUserProgress, useActivityFeed, useUser, progressKeys } from '../useUserProgress';
+import { useUserProgress, useActivityFeed, progressKeys } from '../useUserProgress';
 
 // ─── Test wrapper ─────────────────────────────────────────────────────────────
 
@@ -102,33 +101,7 @@ describe('useActivityFeed (Story 8.2)', () => {
   });
 });
 
-// ─── useUser ──────────────────────────────────────────────────────────────────
-
-describe('useUser (Story 8.2)', () => {
-  it('fetches user profile from GET /api/users/:id', async () => {
-    const { result } = renderHook(() => useUser(1), { wrapper: createWrapper() });
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data?.username).toBe('testuser');
-    expect(result.current.data?.money).toBe(1000);
-  });
-
-  it('fetches currentHorses from GET /api/users/:id', async () => {
-    const { result } = renderHook(() => useUser(1), { wrapper: createWrapper() });
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data?.currentHorses).toBe(2);
-    expect(result.current.data?.stableLimit).toBe(10);
-  });
-
-  it('is disabled when userId is falsy', () => {
-    const { result } = renderHook(() => useUser(0), { wrapper: createWrapper() });
-    expect(result.current.fetchStatus).toBe('idle');
-  });
-
-  it('returns error state on 404', async () => {
-    const { result } = renderHook(() => useUser(999999), { wrapper: createWrapper() });
-    await waitFor(() => expect(result.current.isError).toBe(true));
-  });
-});
+// useUser went with GET /api/users/:id (owner ruling q151, Equoria-s6cd0).
 
 // ─── Query Key Structure ──────────────────────────────────────────────────────
 

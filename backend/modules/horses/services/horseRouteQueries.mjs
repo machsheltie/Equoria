@@ -6,7 +6,7 @@
  *
  * Coordinated with Equoria-y8u2j (god-file split — sub-router extraction).
  * These helpers cover the inline prisma calls that remain in the parent
- * router (list, latest-event batch, prize-summary). Anything the
+ * router (list, latest-event batch). Anything the
  * y8u2j agent moves into a sub-router takes its prisma calls with it via
  * follow-up commits; this service stays as the canonical place to add
  * future helpers for routes left in the parent.
@@ -142,23 +142,6 @@ export function getRecentResultsForHorses(horseIds) {
       discipline: true,
       placement: true,
       runDate: true,
-    },
-  });
-}
-
-/**
- * Fetch the per-result placement + prize rows for a horse's prize-summary
- * endpoint. Returns the minimal column subset the aggregator needs.
- *
- * @param {number} horseId
- * @returns {Promise<Array<{ placement: number|null, prizeWon: number|null }>>}
- */
-export function getHorseCompetitionResultsForPrizeSummary(horseId) {
-  return prisma.competitionResult.findMany({
-    where: { horseId },
-    select: {
-      placement: true,
-      prizeWon: true,
     },
   });
 }

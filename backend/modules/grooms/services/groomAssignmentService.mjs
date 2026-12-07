@@ -200,7 +200,7 @@ export async function createAssignment(groomId, horseId, userId, options = {}) {
       throw new NotFoundError('Horse');
     }
     // Equoria-g750f.1: the same 404 for a groom that is missing or another
-    // player's (it was a 400 "Groom not found"), matching POST /grooms/assign.
+    // player's (it was a 400 "Groom not found"), as the retired POST /grooms/assign did.
     if (!validation.groom) {
       throw new NotFoundError('Groom');
     }

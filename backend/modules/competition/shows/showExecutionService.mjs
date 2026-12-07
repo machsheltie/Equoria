@@ -6,8 +6,8 @@
  * changed: same (req, res) signature, same body, same log prefix. The barrel
  * (../index.mjs) exports it from this file; the nightly jobs
  * (services/jobs/impl/retentionMaintenance.mjs, showExecutionReaper.mjs) call it with
- * no req/res or a synthetic `{ body: { showIds } }`; POST /api/v1/shows/execute
- * (./showRoutes.mjs) wires it as the admin-triggered handler. HTTP controllers are
+ * no req/res or a synthetic `{ body: { showIds } }`. (POST /api/v1/shows/execute, the
+ * admin-triggered route, was retired: q158, Equoria-s6cd0.) HTTP controllers are
  * not domain capabilities (spec), which is why the executor is a service.
  */
 
@@ -503,7 +503,7 @@ async function settleRiddenShow(show, { now, scoreRng, statGainRng }) {
  * Within the ridden batch each show is attempted even if an earlier one failed
  * (Equoria-wmwbr); every failure is logged and the first is rethrown.
  *
- * Called by the nightly cron (no req/res) or POST /api/v1/shows/execute (admin).
+ * Called by the nightly cron (no req/res); its admin route was retired (q158).
  *
  * Equoria-rsss0 (test-isolation): an OPTIONAL `req.body.showIds` array narrows the scan
  * to those ids (still gated on status 'open' AND closeDate <= now), so a test settles

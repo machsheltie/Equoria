@@ -87,9 +87,11 @@ async function refresh(device) {
   return res;
 }
 
+// GET /auth/profile: the own-account read (GET /users/:id was it until that duplicate
+// was retired: owner ruling q151, Equoria-s6cd0).
 async function readOwnAccount(accessToken) {
   const res = await request(app)
-    .get(`/api/v1/users/${user.id}`)
+    .get('/api/v1/auth/profile')
     .set('Origin', ORIGIN)
     .set('Authorization', `Bearer ${accessToken}`);
   return res.status;

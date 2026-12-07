@@ -10,9 +10,11 @@
  *    yet, so she may also be given new staff.
  *
  * Every assign door is exercised through the real Express app (supertest, real
- * auth + CSRF) against the real database: POST /api/v1/grooms/assign,
- * POST /api/v1/groom-assignments, POST /api/v1/riders/assignments and
- * POST /api/v1/trainers/assignments. A 20-year-old is the control on each door.
+ * auth + CSRF) against the real database: POST /api/v1/groom-assignments,
+ * POST /api/v1/riders/assignments and POST /api/v1/trainers/assignments. A
+ * 20-year-old is the control on each door. (POST /api/v1/grooms/assign was a fourth
+ * door until it was retired: groom consolidation #6, Equoria-s6cd0. Its
+ * 20-year-old control moved to POST /groom-assignments.)
  * The weekly fee pass is the real one, scoped to this suite's own user.
  * No mocks.
  */
@@ -114,9 +116,8 @@ function post(path, body) {
     .send(body);
 }
 
-/** The four doors, each as (staff member, horse) -> response. */
+/** The three doors, each as (staff member, horse) -> response. */
 const doors = {
-  groomAssign: (groom, horse) => post('/api/v1/grooms/assign', { foalId: horse.id, groomId: groom.id }),
   groomAssignments: (groom, horse) => post('/api/v1/groom-assignments', { groomId: groom.id, horseId: horse.id }),
   riderAssignments: (rider, horse) => post('/api/v1/riders/assignments', { riderId: rider.id, horseId: horse.id }),
   trainerAssignments: (trainer, horse) =>
@@ -198,17 +199,12 @@ beforeAll(async () => {
 afterAll(() => cleanup.run(), 60_000);
 
 describe('Equoria-6p398.14 — a retired horse (21+, not in foal) is given no new staff', () => {
-  it('POST /grooms/assign refuses a groom for the retired horse; a 20-year-old gets one', async () => {
-    const groom = await makeGroom('assign');
-    expectRetiredRefusal(await doors.groomAssign(groom, retired22));
-
-    const ok = await doors.groomAssign(groom, active20);
-    expect(ok.status).toBe(201);
-  });
-
-  it('POST /groom-assignments refuses a groom for the retired horse', async () => {
+  it('POST /groom-assignments refuses a groom for the retired horse; a 20-year-old gets one', async () => {
     const groom = await makeGroom('assignments');
     expectRetiredRefusal(await doors.groomAssignments(groom, retired22));
+
+    const ok = await doors.groomAssignments(groom, active20);
+    expect(ok.status).toBe(201);
   });
 
   it('POST /riders/assignments refuses a rider for the retired horse; a 20-year-old gets one', async () => {

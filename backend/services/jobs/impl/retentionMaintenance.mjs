@@ -76,7 +76,7 @@ export async function executeOvernightShows() {
  * Delegates to auditLogRetentionService.purgeExpiredAuditLogs() (modules/admin
  * barrel), a scoped DELETE of audit_logs rows older than the retention window.
  * The returned summary ({ deletedCount, retentionDays, cutoff }) flows into the
- * heartbeat layer so /api/admin/cron/health surfaces what was purged.
+ * heartbeat layer so /api/v1/staff/server-health/job-health surfaces what was purged.
  *
  * @returns {Promise<{ deletedCount: number, retentionDays: number, cutoff: string }>}
  */
@@ -99,7 +99,7 @@ export async function purgeExpiredAuditLogs() {
  * Delegates to cronRunLogRetentionService.purgeExpiredCronRunLogs(), a scoped
  * DELETE of cron_run_logs rows older than the retention window. The returned
  * summary ({ deletedCount, retentionDays, cutoff }) flows into the heartbeat
- * layer so /api/admin/cron/health surfaces what was purged. Without this the
+ * layer so /api/v1/staff/server-health/job-health surfaces what was purged. Without this the
  * runWithHeartbeat() writer grows the table unbounded (one row per cycle,
  * ~11 jobs/day) — the same unbounded-observability-table class already closed
  * for audit_logs (Equoria-54qq8) and doc_coverage_snapshots (Equoria-qr114).
@@ -176,7 +176,7 @@ export async function recordDocCoverageSnapshot() {
  * expired or revoked more than 30 days ago. STAFF-CR-10 adds the staff email
  * outbox (purgeSettledEmails): sent or cancelled emails 30 days after they
  * settled, failed ones after 90. Idempotent; the summary flows into the
- * heartbeat layer so /api/admin/cron/health shows what was purged.
+ * heartbeat layer so /api/v1/staff/server-health/job-health shows what was purged.
  *
  * @returns {Promise<{ codesDeleted: number, devicesDeleted: number,
  *   codeCutoff: string, deviceCutoff: string, emailsDeleted: number,

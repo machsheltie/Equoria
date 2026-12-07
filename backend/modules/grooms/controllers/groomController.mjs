@@ -9,7 +9,7 @@
  * response shapes are preserved exactly — this is a pure split, not a rewrite.
  *
  * Public surface (hireGroom retired by Equoria-bvddn.7):
- *   - assignment:    assignGroom, getGroomAssignmentLogs
+ *   - assignment:    getGroomAssignmentLogs (assignGroom went with POST /grooms/assign, Equoria-s6cd0)
  *                    (ensureDefaultAssignment deleted: no default groom, q153)
  *   - interaction:   getGroomHorseSynergyPreview (grooming itself: groomCareController)
  *   - roster:        getUserGrooms, getGroomProfile, releaseGroom (q285, q299)
@@ -18,7 +18,7 @@
  * their duplicate lookup routes (owner ruling 2026-10-28, q151, Equoria-a7f1p).
  */
 
-export { assignGroom, getGroomAssignmentLogs } from './groomAssignmentHandlers.mjs';
+export { getGroomAssignmentLogs } from './groomAssignmentHandlers.mjs';
 
 export { getGroomHorseSynergyPreview } from './groomInteractionController.mjs';
 
