@@ -38,6 +38,7 @@ import { useEquipFeed, useUnequipFeed } from '@/hooks/api/useEquipFeed';
 import { useEquipItem, useUnequipItem } from '@/hooks/api/useInventory';
 import { useFeedCatalog } from '@/hooks/api/useFeedShop';
 import { FeedItem } from '@/lib/api-client';
+import { tackImages } from '@/lib/tackImages';
 import { tackCategoryLabel } from '@/lib/tackLabels';
 
 const feedImages: Record<FeedItem['id'], string> = {
@@ -46,13 +47,6 @@ const feedImages: Record<FeedItem['id'], string> = {
   performancePlus: '/images/feed/performanceplusfeed.png',
   highPerformance: '/images/feed/highperformancefeed.png',
   elite: '/images/feed/elitefeed.png',
-};
-
-const tackImages: Record<string, string> = {
-  'dressage-saddle': '/images/tack/dressage-saddle.png',
-  'dressage-bridle': '/images/tack/dressage-bridle.png',
-  'all-purpose-saddle': '/images/tack/allpurposesaddle.png',
-  'saddleseat-saddle': '/images/tack/saddleseatsaddle.png',
 };
 
 const equippedStar = (

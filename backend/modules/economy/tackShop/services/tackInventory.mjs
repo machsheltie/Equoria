@@ -108,8 +108,25 @@ const allDisciplines = Object.values(DISCIPLINES);
 export const tackPrice = 500;
 
 const keptImage = Object.freeze({
+  'all-purpose-saddle': '/images/tack/allpurposesaddle.png',
+  'all-purpose-bridle': '/images/tack/all-purpose-bridle.png',
   'dressage-saddle': '/images/tack/dressage-saddle.png',
+  'dressage-bridle': '/images/tack/dressage-bridle.png',
   'saddleseat-saddle': '/images/tack/saddleseatsaddle.png',
+  'saddleseat-bridle': '/images/tack/saddleseat-bridle.png',
+  'hunter-bridle': '/images/tack/hunter-bridle.png',
+  'western-pleasure-saddle': '/images/tack/western-pleasure-saddle.png',
+  'western-pleasure-bridle': '/images/tack/western-pleasure-bridle.png',
+  'reining-saddle': '/images/tack/reining-saddle.png',
+  'cutting-saddle': '/images/tack/cutting-saddle.png',
+  'cutting-bridle': '/images/tack/cutting-bridle.png',
+  'barrel-racing-saddle': '/images/tack/barrel-racing-saddle.png',
+  'roping-saddle': '/images/tack/roping-saddle.png',
+  'roping-bridle': '/images/tack/roping-bridle.png',
+  'team-penning-saddle': '/images/tack/team-penning-saddle.png',
+  'rodeo-saddle': '/images/tack/rodeo-saddle.png',
+  'rodeo-bridle': '/images/tack/rodeo-bridle.png',
+  'show-halter': '/images/tack/show-halter.png',
 });
 
 const slug = discipline => discipline.toLowerCase().replaceAll(' ', '-');
@@ -147,6 +164,7 @@ function disciplineBridle(discipline) {
     bonus: tackBonusLabel([discipline]),
     tier: 'quality',
     disciplines: [discipline],
+    ...(keptImage[id] ? { image: keptImage[id] } : {}),
   };
 }
 
@@ -202,6 +220,7 @@ export const tackInventory = [
     bonus: tackBonusLabel([]),
     tier: 'basic',
     disciplines: [],
+    image: keptImage['all-purpose-bridle'],
   },
 
   // ── One +5 saddle or harness and one +5 bridle per discipline ───────────
@@ -230,6 +249,7 @@ export const tackInventory = [
     cost: tackPrice,
     tier: 'quality',
     disciplines: ['Halter', 'In-Hand'],
+    image: keptImage['show-halter'],
   },
 
   // ── Saddle Pads ──────────────────────────────────────────────────────────

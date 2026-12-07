@@ -121,13 +121,21 @@ describe('tack that does not score is Coming soon with no effect text (q32)', ()
   });
 });
 
-describe('the Saddle Seat saddle shows the owner image (Equoria-wa0xz)', () => {
-  it('points the Saddleseat saddle at saddleseatsaddle.png, and the file is on disk', async () => {
+describe('tack catalog images resolve to real PNGs on disk (Equoria-wa0xz, Equoria-7p4em)', () => {
+  it('points every imaged tack catalog item (including Saddleseat, All Purpose, Western, Hunter, Show Halter) at a real PNG file', async () => {
     const { existsSync } = await import('node:fs');
     const { fileURLToPath } = await import('node:url');
-    const item = tackCatalogItems('saddle').find(i => i.disciplines.join() === 'Saddleseat');
-    expect(item.image).toBe('/images/tack/saddleseatsaddle.png');
     const publicDir = new URL('../../../../../frontend/public/', import.meta.url);
-    expect(existsSync(fileURLToPath(new URL(item.image.slice(1), publicDir)))).toBe(true);
+    const imaged = allTackItems().filter(item => typeof item.image === 'string');
+    expect(imaged.length).toBeGreaterThanOrEqual(19);
+    for (const item of imaged) {
+      expect(item.image.startsWith('/images/tack/')).toBe(true);
+      expect(existsSync(fileURLToPath(new URL(item.image.slice(1), publicDir)))).toBe(true);
+    }
+    const saddleseat = tackCatalogItems('saddle').find(i => i.disciplines.join() === 'Saddleseat');
+    expect(saddleseat.image).toBe('/images/tack/saddleseatsaddle.png');
+    const allPurposeBridle = tackCatalogItems('bridle').find(i => i.id === 'all-purpose-bridle');
+    expect(allPurposeBridle.image).toBe('/images/tack/all-purpose-bridle.png');
+    expect(existsSync(fileURLToPath(new URL('images/tack/show-lead-rope.png', publicDir)))).toBe(true);
   });
 });

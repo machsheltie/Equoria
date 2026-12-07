@@ -38,6 +38,7 @@ import {
   GameDialogTitle,
   GameDialogDescription,
 } from '@/components/ui/game/GameDialog';
+import { tackImages } from '@/lib/tackImages';
 import type { InventoryItem, FeedItem } from '@/lib/api-client';
 
 type InventoryCategory = 'all' | 'saddle' | 'bridle' | 'feed' | 'consumables' | 'special';
@@ -48,13 +49,6 @@ const feedImages: Record<FeedItem['id'], string> = {
   performancePlus: '/images/feed/performanceplusfeed.png',
   highPerformance: '/images/feed/highperformancefeed.png',
   elite: '/images/feed/elitefeed.png',
-};
-
-const tackImages: Record<string, string> = {
-  'dressage-saddle': '/images/tack/dressage-saddle.png',
-  'dressage-bridle': '/images/tack/dressage-bridle.png',
-  'all-purpose-saddle': '/images/tack/allpurposesaddle.png',
-  'saddleseat-saddle': '/images/tack/saddleseatsaddle.png',
 };
 
 function getItemImage(item: InventoryItem): string | null {
