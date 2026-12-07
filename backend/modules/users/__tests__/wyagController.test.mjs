@@ -209,7 +209,6 @@ describe('GET /api/v1/while-you-were-gone — six event-type aggregation (Equori
     await prisma.foalDevelopment.create({
       data: {
         foalId: foalHorse.id,
-        bondScore: 42,
         isActive: true,
         lastInteractionAt: hoursAgo(1),
       },
