@@ -26,7 +26,7 @@
  *     groom's wages for a horse they had sold.
  *
  * (The interactive groom-care endpoint does check `horse.userId !== userId`
- * — `enhancedGroomController.mjs:416` — so the manual path was already safe.
+ * — groomCareController, which refuses a horse the caller does not own — so the manual path was already safe.
  * The automated paths above are what make groom reconciliation necessary.)
  *
  * WHAT IT DOES

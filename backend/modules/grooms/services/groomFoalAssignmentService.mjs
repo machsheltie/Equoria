@@ -39,7 +39,9 @@ export async function assignGroomToFoal(foalId, groomId, userId, options = {}) {
   // Owner ruling 2026-10-28 (Equoria-ekrab): no priority level and no notes.
   const { isDefault = false } = options;
 
-  logger.info(`[groomSystem.assignGroomToFoal] Assigning groom ${groomId} to foal ${foalId}`);
+  logger.info(
+    `[groomFoalAssignment.assignGroomToFoal] Assigning groom ${groomId} to foal ${foalId}`,
+  );
 
   // Validate foal exists
   const foal = await prisma.horse.findUnique({
@@ -148,7 +150,7 @@ export async function assignGroomToFoal(foalId, groomId, userId, options = {}) {
   );
 
   logger.info(
-    `[groomSystem.assignGroomToFoal] Successfully assigned ${groom.name} to foal ${foal.name}`,
+    `[groomFoalAssignment.assignGroomToFoal] Successfully assigned ${groom.name} to foal ${foal.name}`,
   );
 
   return {

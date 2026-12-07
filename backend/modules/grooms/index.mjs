@@ -18,6 +18,8 @@ export { canGroomToday } from './services/groomVerdict.mjs';
 // Equoria-car5d.5: may this groom work now? Conformation entry (competition) and the
 // shared entry rules apply the same rule the care paths do.
 export { checkGroomMayWork } from './rules/groomWorkRules.mjs';
+// Equoria-u5q75: which horses have a groom ready for a conformation entry (next-action suggestions).
+export { loadHorsesWithConformationGroom } from './services/groomConformationReadiness.mjs';
 // Equoria-z4v77.5: the foal-activity backfill script derives and reconciles task counts from FoalActivity rows.
 export {
   deriveTaskCountsFromActivities,

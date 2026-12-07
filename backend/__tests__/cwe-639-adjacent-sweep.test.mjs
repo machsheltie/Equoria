@@ -220,13 +220,13 @@ describe('CWE-639 adjacent-locations sweep (Equoria-4o39)', () => {
   });
 
   // ─── Equoria-a7dy ────────────────────────────────────────────────────────
-  // groomSystem.assignGroomToFoal utility — defense-in-depth dead-code error
+  // groomFoalAssignmentService.assignGroomToFoal utility — defense-in-depth dead-code error
   // string that previously read 'You do not own groom X'. Even though the
   // route-level dual findOwnedResource middleware already 404s before this
   // throw is reachable, a service-level direct call (bypass) must surface the
   // same byte-identical 'Groom with ID X not found' error as the missing-row
   // case so a future caller cannot leak ownership status.
-  describe('groomSystem.assignGroomToFoal direct service call (bypass middleware)', () => {
+  describe('groomFoalAssignmentService.assignGroomToFoal direct service call (bypass middleware)', () => {
     it('cross-user groom yields byte-identical error to missing groom', async () => {
       const { assignGroomToFoal } = await import('../modules/grooms/services/groomFoalAssignmentService.mjs');
 

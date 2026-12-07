@@ -43,34 +43,10 @@ export const groomConfig = {
   bondScoreMax,
   dailyBondGain,
 
-  // Tasks used for foal bonding, epigenetics, and enrichment (ages 0-2)
-  eligibleFoalEnrichmentTasks: [
-    'desensitization',
-    'trustBuilding',
-    'showgroundExposure',
-    'earlyTouch',
-    'gentleTouch',
-    'feedingAssistance',
-    'environmentExploration',
-  ],
-
-  // Tasks used for grooming behavior and presentation prep (ages 1-3)
-  eligibleFoalGroomingTasks: [
-    'hoofHandling',
-    'tyingPractice',
-    'spongeBath',
-    'coatCheck',
-    'maneTailGrooming',
-  ],
-
   // Streak tracking
   // Days a care streak (Horse.daysGroomedInARow) survives without grooming
   // before it resets (Equoria-0gl9o: formerly also BURNOUT_RESET_GRACE_DAYS).
   foalStreakGraceDays: careStreakGraceDays,
 };
-
-// Named exports for foal task categories
-export const { eligibleFoalEnrichmentTasks } = groomConfig;
-export const foalGroomingTasks = groomConfig.eligibleFoalGroomingTasks;
 
 export default groomConfig;

@@ -60,8 +60,8 @@ import {
   evaluateEntryRules,
   loadActiveAssignments,
   loadActiveDisciplineTypes,
-  loadHorsesWithConformationGroom,
 } from '../../../utils/competitionEntryRules.mjs';
+import { loadHorsesWithConformationGroom } from '../../grooms/index.mjs';
 import {
   getHorseAgeDays,
   liveAgeBelowClauses,

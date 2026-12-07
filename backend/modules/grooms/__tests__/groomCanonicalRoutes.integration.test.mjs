@@ -222,6 +222,42 @@ describe('the groom system through its canonical routes (Equoria-car5d.5)', () =
     expect(Number((await prisma.user.findUnique({ where: { id: owner.user.id } })).money)).toBe(moneyBefore);
   }, 60000);
 
+  it('payday: a groom not yet paid this week is paid with one press, once', async () => {
+    const payer = await makeUser('payer');
+    const unpaid = await prisma.groom.create({
+      data: {
+        name: `${runTag}-unpaid`,
+        personality: 'gentle',
+        starLevel: 'rookie',
+        startAge: 20,
+        userId: payer.user.id,
+      },
+    });
+    // Hired a month ago, so this week's fee has not been taken yet.
+    await prisma.groomEngagement.create({
+      data: { groomId: unpaid.id, userId: payer.user.id, startedAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) },
+    });
+
+    const before = await get(payer, '/api/v1/groom-salaries/pay-status');
+    expect(before.status).toBe(200);
+    expect(before.body.data.grooms).toEqual([
+      expect.objectContaining({ groomId: unpaid.id, weeklyFee: 100, paidThisWeek: false, canAfford: true }),
+    ]);
+
+    const paid = await post(payer, `/api/v1/groom-salaries/grooms/${unpaid.id}/pay`);
+    expect(paid.status).toBe(200);
+    expect(paid.body.data.paid).toEqual({ groomId: unpaid.id, amount: 100 });
+    expect(paid.body.data.grooms).toEqual([expect.objectContaining({ groomId: unpaid.id, paidThisWeek: true })]);
+    expect(Number((await prisma.user.findUnique({ where: { id: payer.user.id } })).money)).toBe(4900);
+    const rows = await prisma.groomSalaryPayment.findMany({ where: { userId: payer.user.id, status: 'paid' } });
+    expect(rows.map(r => [r.groomId, r.amount])).toEqual([[unpaid.id, 100]]);
+
+    const again = await post(payer, `/api/v1/groom-salaries/grooms/${unpaid.id}/pay`);
+    expect(again.status).toBe(409);
+    expect(again.body.code).toBe('alreadyPaid');
+    expect(Number((await prisma.user.findUnique({ where: { id: payer.user.id } })).money)).toBe(4900);
+  }, 60000);
+
   it('legacy: a working groom is not yet eligible to mentor', async () => {
     const res = await get(owner, `/api/v1/grooms/${groom.id}/legacy/eligibility`);
     expect(res.status).toBe(200);
@@ -254,9 +290,49 @@ describe('the groom system through its canonical routes (Equoria-car5d.5)', () =
     expect(care.body.data.groom).toBeNull();
   }, 60000);
 
-  it('legacy: the player reads their legacy history', async () => {
-    const res = await get(owner, '/api/v1/grooms/legacy/history');
+  it('legacy: the player reads a real legacy row, and only their own', async () => {
+    const mentorOwner = await makeUser('mentorOwner');
+    const stranger = await makeUser('stranger');
+    const mentor = await prisma.groom.create({
+      data: {
+        name: `${runTag}-mentor`,
+        personality: 'gentle',
+        starLevel: 'expert',
+        startAge: 20,
+        retired: true,
+        isActive: false,
+        userId: mentorOwner.user.id,
+      },
+    });
+    const protege = await prisma.groom.create({
+      data: {
+        name: `${runTag}-protege`,
+        personality: 'gentle',
+        starLevel: 'rookie',
+        startAge: 20,
+        userId: mentorOwner.user.id,
+      },
+    });
+    await prisma.groomLegacyLog.create({
+      data: { retiredGroomId: mentor.id, legacyGroomId: protege.id, inheritedPerk: 'gentleHands' },
+    });
+
+    const res = await get(mentorOwner, '/api/v1/grooms/legacy/history');
     expect(res.status).toBe(200);
-    expect(Array.isArray(res.body.data)).toBe(true);
+    expect(res.body.data).toHaveLength(1);
+    expect(res.body.data[0]).toMatchObject({
+      retiredGroomId: mentor.id,
+      retiredGroomName: mentor.name,
+      retiredGroomStarLevel: 'expert',
+      protegeGroomId: protege.id,
+      protegeGroomName: protege.name,
+      protegeGroomStarLevel: 'rookie',
+      inheritedPerk: 'gentleHands',
+      inheritedPerkDetail: { id: 'gentleHands', name: 'Gentle Hands', description: expect.any(String) },
+    });
+
+    const others = await get(stranger, '/api/v1/grooms/legacy/history');
+    expect(others.status).toBe(200);
+    expect(others.body.data).toEqual([]);
   }, 60000);
 });
