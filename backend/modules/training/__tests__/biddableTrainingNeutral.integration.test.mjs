@@ -45,6 +45,7 @@ const statKeys = [
 describe('INTEGRATION: Biddable leaves training gain, cooldown and stats alone (Equoria-hvvt5)', () => {
   const createdHorseIds = [];
   let testUser;
+  const breedIds = [];
   let breed;
 
   beforeAll(async () => {
@@ -67,6 +68,7 @@ describe('INTEGRATION: Biddable leaves training gain, cooldown and stats alone (
       breed = await prisma.breed.create({
         data: { name: `TestFixture-hvvt5-breed-${SUFFIX}`, description: 'biddable training breed' },
       });
+      breedIds.push(breed.id);
     }
   });
 
@@ -76,6 +78,8 @@ describe('INTEGRATION: Biddable leaves training gain, cooldown and stats alone (
     await cleanupTestHorses(prisma, createdHorseIds);
     await prisma.xpEvent.deleteMany({ where: { userId: testUser.id } });
     await prisma.user.deleteMany({ where: { id: testUser.id } });
+    // Only a breed this file created (by id); a pre-existing breed is never touched.
+    await prisma.breed.deleteMany({ where: { id: { in: breedIds } } });
   });
 
   async function trainOnce(label, positiveTraits) {
