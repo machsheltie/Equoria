@@ -8,6 +8,7 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
 import logger from '../../../utils/logger.mjs';
 import { InvalidCursorError } from '../../../utils/paginationHelper.mjs';
 import { findSaleHistoryPage } from '../services/saleListingPages.mjs';
@@ -359,7 +360,7 @@ export async function buyStoreHorse(req, res) {
 
   // Validate inputs before hitting the DB
   const parsedBreedId = parseInt(breedId, 10);
-  if (!parsedBreedId || parsedBreedId < 1) {
+  if (!parsedBreedId || parsedBreedId < 1 || parsedBreedId > maxPostgresInt) {
     return res.status(400).json({ success: false, message: 'Valid breedId is required' });
   }
   let canonicalSex;

@@ -17,6 +17,7 @@
 import express from 'express';
 import { body, param, query } from 'express-validator';
 import { authenticateToken } from '../../../middleware/auth.mjs';
+import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
 import { handleValidationErrors } from '../../../middleware/validationErrorHandler.mjs';
 import {
   foalRateLimiter,
@@ -37,8 +38,14 @@ const router = express.Router();
 router.use(authenticateToken);
 
 const sireAndMare = [
-  param('sireId').isInt({ min: 1 }).withMessage('sireId must be a positive integer').toInt(),
-  body('damId').isInt({ min: 1 }).withMessage('damId must be a positive integer').toInt(),
+  param('sireId')
+    .isInt({ min: 1, max: maxPostgresInt })
+    .withMessage('sireId must be a positive integer')
+    .toInt(),
+  body('damId')
+    .isInt({ min: 1, max: maxPostgresInt })
+    .withMessage('damId must be a positive integer')
+    .toInt(),
   body('expectedStudFee')
     .exists()
     .withMessage('expectedStudFee is required')
@@ -64,8 +71,14 @@ router.get(
       .isIn(['PENDING', 'COMPLETED', 'DECLINED', 'CANCELLED'])
       .withMessage('status must be PENDING, COMPLETED, DECLINED or CANCELLED'),
     // Owner ruling q105 (2026-10-27): the requests button sits on one horse's page.
-    query('sireId').optional().isInt({ min: 1 }).withMessage('sireId must be a positive integer'),
-    query('damId').optional().isInt({ min: 1 }).withMessage('damId must be a positive integer'),
+    query('sireId')
+      .optional()
+      .isInt({ min: 1, max: maxPostgresInt })
+      .withMessage('sireId must be a positive integer'),
+    query('damId')
+      .optional()
+      .isInt({ min: 1, max: maxPostgresInt })
+      .withMessage('damId must be a positive integer'),
     query('page').optional().isInt({ min: 1 }).withMessage('page must be a positive integer'),
     query('limit').optional().isInt({ min: 1, max: 100 }).withMessage('limit must be 1-100'),
   ],

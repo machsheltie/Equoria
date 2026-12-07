@@ -11,6 +11,7 @@
  */
 
 import { param, body, validationResult } from 'express-validator';
+import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
 import { canonicalizeHorseSex } from '../../../../packages/database/horseSexCanonical.mjs';
 // The horse-name rule itself lives one layer down, in services/, because
 // foalingService needs it too and a service must not import from routes/.
@@ -35,11 +36,8 @@ export const handleValidationErrors = (req, res, next) => {
   next();
 };
 
-/**
- * Largest value a Postgres Int column holds. An id above it would reach Prisma
- * and answer 500, so every id validator caps at this (Equoria-939jg, Equoria-16tb5).
- */
-export const maxPostgresInt = 2147483647;
+// Largest Postgres Int; lives in backend/constants so other modules share it (Equoria-6xoa0).
+export { maxPostgresInt };
 
 /**
  * Validation middleware for horse ID path parameter (:id must be positive int).
