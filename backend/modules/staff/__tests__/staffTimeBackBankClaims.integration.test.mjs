@@ -270,16 +270,27 @@ describe('Owed weekly bank claims (Owner time-back, player bank claim)', () => {
     });
   }, 60_000);
 
+  // Equoria-vkxjv: this case drove PUT /api/v1/users/:id, the duplicate
+  // account-edit door removed by owner ruling Q-DESK-511 A (Equoria-xfzxz). It
+  // now sends the same owed claim to both settings doors the game uses:
+  // PUT /auth/profile (the same `settings` body) and PATCH
+  // /auth/profile/preferences (the claim as a preference key). The assertions
+  // are unchanged: each door refuses with 400, and no owed claim lands.
   it('a player cannot write an owed claim into their own settings', async () => {
-    const url = `/api/v1/users/${players.newcomer.id}`;
-    const csrf = await fetchCsrf(app, { origin: ORIGIN, extraCookies: cookiesFor(players.newcomer) });
-    const res = await request(app)
-      .put(url)
-      .set('Origin', ORIGIN)
-      .set('Cookie', csrf.cookieHeader)
-      .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ settings: { owedWeeklyClaims: [{ timeBackId: 1, weekStart }] } });
-    expect(res.status).toBe(400);
+    const owedClaim = [{ timeBackId: 1, weekStart }];
+    const send = async (method, url, body) => {
+      const csrf = await fetchCsrf(app, { origin: ORIGIN, extraCookies: cookiesFor(players.newcomer) });
+      const agent = request(app);
+      return agent[method](url)
+        .set('Origin', ORIGIN)
+        .set('Cookie', csrf.cookieHeader)
+        .set('X-CSRF-Token', csrf.csrfToken)
+        .send(body);
+    };
+    const profile = await send('put', '/api/v1/auth/profile', { settings: { owedWeeklyClaims: owedClaim } });
+    expect(profile.status).toBe(400);
+    const preferences = await send('patch', '/api/v1/auth/profile/preferences', { owedWeeklyClaims: owedClaim });
+    expect(preferences.status).toBe(400);
     expect(await owedOf(players.newcomer)).toBeUndefined();
     expect((await get(STATUS, players.newcomer)).body.data.owedClaims).toBe(0);
   }, 60_000);
