@@ -9,7 +9,6 @@
  */
 import { describe, it, expect } from '@jest/globals';
 import { minActiveAgeYears, maxActiveAgeYears, retirementAgeYears } from '../../../constants/horseAgePolicy.mjs';
-import { checkAgeRequirements } from '../../../utils/competitionLogic.mjs';
 import { ageRefusal } from '../../../utils/competitionEntryRules.mjs';
 import { minBreedingAgeYears, maxBreedingAgeYears } from '../services/breedingPairRules.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
@@ -29,13 +28,6 @@ describe('the horse age policy (Equoria-2nacc)', () => {
     expect(ageRefusal(birthDateForAge(20))).toBeNull();
     expect(ageRefusal(birthDateForAge(2))).toBe('ageTooYoung');
     expect(ageRefusal(birthDateForAge(21))).toBe('ageTooOld');
-  });
-
-  it('checkAgeRequirements accepts 3 and 20 and refuses 2 and 21 (was 3-21)', () => {
-    expect(checkAgeRequirements({ age: 3 })).toBe(true);
-    expect(checkAgeRequirements({ age: 20 })).toBe(true);
-    expect(checkAgeRequirements({ age: 2 })).toBe(false);
-    expect(checkAgeRequirements({ age: 21 })).toBe(false);
   });
 
   it('the schema age helpers carry the same window, for both sexes (a stallion used to run to 25)', () => {

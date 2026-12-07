@@ -34,7 +34,7 @@ import { gameCalendarDate } from '../../utils/gameTime.mjs';
 import { liveAgeBelowClauses, liveHorseAgeYears } from '../../utils/horseAge.mjs';
 import { countActiveAssignments } from '../../modules/grooms/services/groomFeeBasisService.mjs';
 import { foalCareToday } from '../../modules/grooms/services/foalCareSchedule.mjs';
-import { checkAgeRequirements } from '../../utils/competitionLogic.mjs';
+import { ageRefusal } from '../../utils/competitionEntryRules.mjs';
 import { validateConformationEntry } from '../../modules/competition/services/conformationShowService.mjs';
 
 const scope = 'TestFixture-66qkj-liveAgeQ';
@@ -317,9 +317,9 @@ describe('in-memory age reads and shown ages follow the live age (real clock)', 
     expect(foalCareToday(turned3Today().dateOfBirth)).toBeNull();
   });
 
-  it('checkAgeRequirements refuses a horse whose 21st birthday is today', () => {
-    expect(checkAgeRequirements({ age: 20, dateOfBirth: daysAgo(21 * 7 - 1) })).toBe(true);
-    expect(checkAgeRequirements({ age: 20, dateOfBirth: daysAgo(21 * 7) })).toBe(false);
+  it('competition entry refuses a horse whose 21st birthday is today', () => {
+    expect(ageRefusal(daysAgo(21 * 7 - 1))).toBeNull();
+    expect(ageRefusal(daysAgo(21 * 7))).toBe('ageTooOld');
   });
 
   it('the conformation age class moves on the 1st birthday; a negative stored age is still invalid', async () => {

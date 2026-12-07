@@ -1,5 +1,6 @@
 import { describe, it, expect, jest, afterEach } from '@jest/globals';
-import { calculatePlacements, checkAgeRequirements } from '../../../utils/competitionLogic.mjs';
+import { ageRefusal } from '../../../utils/competitionEntryRules.mjs';
+import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { competitionDisciplines } from '../rules/disciplineRules.mjs';
 import { getDisciplineConfig } from '../rules/disciplineConfig.mjs';
 import { calculateHorseLevel } from '../rules/competitionLevels.mjs';
@@ -36,42 +37,6 @@ describe('calculatePrizeAmount', () => {
   });
 });
 
-describe('calculatePlacements', () => {
-  it('sorts entries by score descending and assigns placement', () => {
-    const entries = [
-      { horseId: 'a', score: 70 },
-      { horseId: 'b', score: 90 },
-      { horseId: 'c', score: 80 },
-    ];
-    const result = calculatePlacements(entries);
-    expect(result[0].horseId).toBe('b');
-    expect(result[0].placement).toBe(1);
-    expect(result[1].horseId).toBe('c');
-    expect(result[1].placement).toBe(2);
-    expect(result[2].horseId).toBe('a');
-    expect(result[2].placement).toBe(3);
-  });
-
-  it('does not mutate original array', () => {
-    const entries = [
-      { horseId: 'x', score: 50 },
-      { horseId: 'y', score: 80 },
-    ];
-    const original = [...entries];
-    calculatePlacements(entries);
-    expect(entries[0].horseId).toBe(original[0].horseId);
-  });
-
-  it('returns empty array for empty input', () => {
-    expect(calculatePlacements([])).toEqual([]);
-  });
-
-  it('handles single entry with placement 1', () => {
-    const result = calculatePlacements([{ horseId: 'solo', score: 55 }]);
-    expect(result[0].placement).toBe(1);
-  });
-});
-
 describe('competitionDisciplines', () => {
   it('returns an array of discipline strings', () => {
     const disciplines = competitionDisciplines;
@@ -103,33 +68,28 @@ describe('getDisciplineConfig', () => {
   });
 });
 
-describe('checkAgeRequirements', () => {
-  // Equoria-8y0v: Horse.age stores GAME-YEARS directly (post Equoria-son6).
-  // Earlier convention treated horse.age as game-days and divided by 7.
-  it('returns true for a horse age 3 (minimum eligible)', () => {
-    const result = checkAgeRequirements({ age: 3 });
-    expect(result).toBe(true);
-  });
-
+describe('competition entry age window', () => {
+  // Equoria-8y0v: Horse.age stores GAME-YEARS; the entry rule reads dateOfBirth.
   // Owner rulings 2026-10-07 / 2026-10-23 (Equoria-2nacc): active ages are 3-20,
-  // retirement at 21. Old contract: 21 was the maximum eligible age.
-  it('returns true for a horse age 20 (maximum eligible)', () => {
-    const result = checkAgeRequirements({ age: 20 });
-    expect(result).toBe(true);
+  // retirement at 21.
+  it('accepts a horse age 3 (minimum eligible)', () => {
+    expect(ageRefusal(birthDateForAge(3))).toBeNull();
   });
 
-  it('returns false for a retired horse age 21', () => {
-    expect(checkAgeRequirements({ age: 21 })).toBe(false);
+  it('accepts a horse age 20 (maximum eligible)', () => {
+    expect(ageRefusal(birthDateForAge(20))).toBeNull();
   });
 
-  it('returns false for a foal under minimum age', () => {
-    const result = checkAgeRequirements({ age: 1 });
-    expect(result).toBe(false);
+  it('refuses a retired horse age 21', () => {
+    expect(ageRefusal(birthDateForAge(21))).toBe('ageTooOld');
   });
 
-  it('returns false for a retired horse (22 years)', () => {
-    const result = checkAgeRequirements({ age: 22 });
-    expect(result).toBe(false);
+  it('refuses a foal under minimum age', () => {
+    expect(ageRefusal(birthDateForAge(1))).toBe('ageTooYoung');
+  });
+
+  it('refuses a retired horse (22 years)', () => {
+    expect(ageRefusal(birthDateForAge(22))).toBe('ageTooOld');
   });
 });
 
@@ -321,12 +281,6 @@ describe('calculatePrizeAmount — catch block (lines 230-231)', () => {
   });
 });
 
-describe('calculatePlacements — catch block (lines 286-287)', () => {
-  it('throws when null entries are passed (catch block fires then re-throws)', () => {
-    expect(() => calculatePlacements(null)).toThrow();
-  });
-});
-
 describe('calculateHorseLevel — catch block (lines 488-489)', () => {
   it('returns 1 when null horse causes property access TypeError', () => {
     const result = calculateHorseLevel(null, 'Racing');
@@ -334,10 +288,9 @@ describe('calculateHorseLevel — catch block (lines 488-489)', () => {
   });
 });
 
-describe('checkAgeRequirements — catch block (lines 504-505)', () => {
-  it('returns false when null horse causes property access TypeError', () => {
-    const result = checkAgeRequirements(null);
-    expect(result).toBe(false);
+describe('competition entry age window — missing birth date', () => {
+  it('refuses a horse with no birth date as too young', () => {
+    expect(ageRefusal(null)).toBe('ageTooYoung');
   });
 });
 
@@ -396,11 +349,11 @@ describe('calculateHorseLevel — exact levels', () => {
   });
 });
 
-describe('checkAgeRequirements — more ages', () => {
+describe('competition entry age window — more ages', () => {
   it('accepts a mid-career horse and refuses a newborn and a two-year-old', () => {
-    expect(checkAgeRequirements({ age: 10 })).toBe(true);
-    expect(checkAgeRequirements({ age: 2 })).toBe(false);
-    expect(checkAgeRequirements({ age: 0 })).toBe(false);
+    expect(ageRefusal(birthDateForAge(10))).toBeNull();
+    expect(ageRefusal(birthDateForAge(2))).toBe('ageTooYoung');
+    expect(ageRefusal(birthDateForAge(0))).toBe('ageTooYoung');
   });
 });
 
@@ -474,7 +427,7 @@ describe('discipline roster and stat triples', () => {
 describe('incomplete data is handled gracefully', () => {
   it('does not throw for a horse with no data or an unknown discipline', () => {
     expect(() => calculateHorseLevel({}, 'Racing')).not.toThrow();
-    expect(() => checkAgeRequirements({})).not.toThrow();
+    expect(() => ageRefusal(undefined)).not.toThrow();
     expect(() => breedAllowsDiscipline(undefined, 'Racing')).not.toThrow();
     expect(() => calculateHorseLevel({ age: 5 }, 'InvalidDiscipline')).not.toThrow();
     expect(() => breedAllowsDiscipline(undefined, 'InvalidDiscipline')).not.toThrow();
