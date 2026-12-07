@@ -15,7 +15,17 @@
  * "Nothing changes" is a snapshot of both players' money, grooms (whole rows,
  * updatedAt included), horses, assignments, engagements, care sessions,
  * assignment logs, pay records, ledger rows, hiring offers and notices, taken
- * before and after the refused request.
+ * before and after the refused request. Where the route can touch them it also
+ * takes the conformation show (whole row, fee escrow included), every entry of
+ * the show or of either horse, the show host's money and ledger, and the owner's
+ * groom payroll failures, owner tool log and filings.
+ *
+ * The conformation entry takes a groom as well as a horse, so it is here too:
+ * the show is open, dated and entry-ready, both horses are healthy and each
+ * player's groom is assigned to their own horse, so the only thing wrong with a
+ * refused request is whose horse or groom it names. Each refusal is followed by
+ * the rightful owner's own entry succeeding on the same show (201), which proves
+ * that.
  *
  * Real app (supertest), real database, id-scoped fail-loud cleanup; no mocks.
  */
@@ -32,24 +42,42 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { giveStaffGrowthProfile } from '../../../__tests__/helpers/staffGrowthFixture.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
-import { systemAccountBurn } from '../../economy/index.mjs';
+import { systemAccountBurn, systemAccountShowEscrow } from '../../economy/index.mjs';
+import { recordPayrollFailure } from '../../staff/index.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 const runTag = `g750f-${randomBytes(4).toString('hex')}`;
 const dayMs = 24 * 60 * 60 * 1000;
 const tag = () => randomBytes(4).toString('hex');
+const conformationEntryFee = 120;
 
 const userIds = [];
 const groomIds = [];
 const horseIds = [];
+const showIds = [];
 const cleanup = createCleanupTracker();
 
 const groomScope = () => ({
   OR: [{ id: { in: groomIds } }, { userId: { in: userIds } }],
 });
 
+/** The payroll failure rows (cron_run_logs) recorded for these grooms. */
+const payrollFailureWhere = ids => ({
+  jobName: 'payrollFailure',
+  OR: ids.map(id => ({
+    AND: [{ summary: { path: ['staffType'], equals: 'groom' } }, { summary: { path: ['staffId'], equals: id } }],
+  })),
+});
+
 beforeAll(async () => {
   // Present for the hire and pay paths; the same upsert the pay and hire suites use.
+  // Not removed in cleanup, on purpose: `burn` is a singleton reference row that
+  // the si69u migration seeds in every database, and the upsert's empty `update`
+  // never changes it when it is already there (it always is on a migrated test
+  // database). It is not this file's fixture. Other suites (groom pay and hire,
+  // show escrow, shops) and the production code they drive credit it while they
+  // run, so deleting it in this file's afterAll would break whichever of them was
+  // running at the same time.
   await prisma.systemAccount.upsert({
     where: { name: systemAccountBurn },
     create: { name: systemAccountBurn, balance: 0 },
@@ -93,6 +121,33 @@ beforeAll(async () => {
       where: { OR: [{ groomId: { in: ids } }, { userId: { in: userIds } }] },
     });
   }, 'groomEngagement');
+  cleanup.add(async () => {
+    const ids = await scopedGroomIds();
+    if (ids.length > 0) {
+      await prisma.cronRunLog.deleteMany({ where: payrollFailureWhere(ids) });
+    }
+  }, 'payrollFailure');
+  // The control entries paid their fee into SystemAccount[showEscrow], and these
+  // shows are never settled: hand back exactly what they still hold as the shows
+  // and their entries go, so the shared escrow account ends where it started.
+  cleanup.add(
+    () =>
+      prisma.$transaction(async tx => {
+        const shows = await tx.show.findMany({ where: { id: { in: showIds } }, select: { feeEscrow: true } });
+        const held = shows.reduce((sum, show) => sum + show.feeEscrow, 0);
+        await tx.showEntry.deleteMany({
+          where: { OR: [{ showId: { in: showIds } }, { horseId: { in: horseIds } }] },
+        });
+        await tx.show.deleteMany({ where: { id: { in: showIds } } });
+        if (held > 0) {
+          await tx.systemAccount.update({
+            where: { name: systemAccountShowEscrow },
+            data: { balance: { decrement: held } },
+          });
+        }
+      }),
+    'conformation shows, entries and escrow',
+  );
   cleanup.add(() => prisma.groom.deleteMany({ where: groomScope() }), 'groom');
   cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horse');
   cleanup.add(
@@ -165,7 +220,9 @@ async function makeGroom(player, label, { rehired = false } = {}) {
   return groom;
 }
 
+/** A healthy six-year-old mare, fed and vetted today, so it may enter a show. */
 function makeHorse(player, label) {
+  const now = new Date();
   return createTestHorse(
     prisma,
     {
@@ -174,10 +231,60 @@ function makeHorse(player, label) {
       age: 6,
       dateOfBirth: birthDateForAge(6),
       bondScore: 20,
+      healthStatus: 'Excellent',
+      lastFedDate: now,
+      lastVettedDate: now,
       userId: player.user.id,
     },
     horseIds,
   );
+}
+
+/**
+ * A conformation show set up the way the game makes one: open since an hour
+ * ago, closing seven days later, with an entry fee, hosted by `host`.
+ */
+async function makeConformationShow(host) {
+  const openDate = new Date(Date.now() - 60 * 60 * 1000);
+  const closeDate = new Date(openDate.getTime() + 7 * dayMs);
+  const show = await prisma.show.create({
+    data: {
+      name: `${runTag}-conformation-${tag()}`,
+      discipline: 'Conformation',
+      showType: 'conformation',
+      status: 'open',
+      entryFee: conformationEntryFee,
+      prize: 0,
+      levelMin: 1,
+      levelMax: 10,
+      openDate,
+      closeDate,
+      runDate: closeDate,
+      createdByUserId: host.user.id,
+    },
+  });
+  showIds.push(show.id);
+  return show;
+}
+
+/** A payroll failure recorded for the player's groom, as the weekly settlement records one. */
+async function givePayrollFailure(player, groom) {
+  await recordPayrollFailure({
+    staffType: 'groom',
+    staffId: groom.id,
+    userId: player.user.id,
+    source: 'weeklySettlement',
+    message: 'ownership fixture failure',
+  });
+  const [row] = await prisma.cronRunLog.findMany({
+    where: payrollFailureWhere([groom.id]),
+    orderBy: { id: 'desc' },
+    take: 1,
+  });
+  if (!row) {
+    throw new Error(`payroll failure fixture was not recorded for groom ${groom.id}`);
+  }
+  return row.id;
 }
 
 async function giveOffer(player) {
@@ -230,6 +337,21 @@ async function makeWorld() {
   return { owner, rival };
 }
 
+/**
+ * makeWorld plus a third player hosting an entry-ready conformation show, and the
+ * rival's groom assigned to the rival's horse, so each player could rightfully
+ * enter their own horse with their own groom.
+ */
+async function makeConformationWorld() {
+  const world = await makeWorld();
+  world.host = await makePlayer('host');
+  world.show = await makeConformationShow(world.host);
+  world.rival.assignment = await prisma.groomAssignment.create({
+    data: { foalId: world.rival.horse.id, groomId: world.rival.groom.id, userId: world.rival.user.id, isActive: true },
+  });
+  return world;
+}
+
 /** Everything either player owns that a groom write could touch, as plain JSON. */
 async function snapshot(players) {
   const users = players.map(p => p.user.id);
@@ -276,6 +398,46 @@ async function snapshot(players) {
     notices: await prisma.notification.findMany({
       where: { userId: { in: users } },
       select: { id: true },
+      ...byId,
+    }),
+  };
+  return JSON.parse(JSON.stringify(rows));
+}
+
+/**
+ * snapshot() of both stables, plus what the conformation entry and the owner's
+ * payroll tools could write: the show row, every entry of the show or of either
+ * horse, the host's money and ledger, and the owner's groom payroll failures,
+ * owner tool log rows and filings.
+ */
+async function worldSnapshot(world) {
+  const horses = [world.owner.horse.id, world.rival.horse.id];
+  const ownerGroomIds = [world.owner.groom.id, world.owner.spareGroom.id];
+  const byId = { orderBy: { id: 'asc' } };
+  const rows = {
+    stables: await snapshot([world.owner, world.rival]),
+    show: world.show ? await prisma.show.findUnique({ where: { id: world.show.id } }) : null,
+    showEntries: await prisma.showEntry.findMany({
+      where: { OR: [...(world.show ? [{ showId: world.show.id }] : []), { horseId: { in: horses } }] },
+      ...byId,
+    }),
+    host: world.host
+      ? {
+          money: await prisma.user.findUnique({ where: { id: world.host.user.id }, select: { money: true } }),
+          ledger: await prisma.userTransaction.findMany({
+            where: { userId: world.host.user.id },
+            select: { id: true },
+            ...byId,
+          }),
+        }
+      : null,
+    payrollFailures: await prisma.cronRunLog.findMany({ where: payrollFailureWhere(ownerGroomIds), ...byId }),
+    ownerToolLog: await prisma.staffActionLog.findMany({
+      where: { targetType: 'groom', targetId: { in: ownerGroomIds.map(String) } },
+      ...byId,
+    }),
+    filings: await prisma.ownerFiling.findMany({
+      where: { OR: ownerGroomIds.map(id => ({ filingKey: { startsWith: `payroll:groom:${id}:` } })) },
       ...byId,
     }),
   };
@@ -340,6 +502,29 @@ const writeRoutes = [
     w => ['post', '/api/v1/groom-marketplace/hire', { marketplaceId: w.owner.offerId }],
   ],
   ['POST /api/v1/staff/payroll/grooms/run', () => ['post', '/api/v1/staff/payroll/grooms/run', {}]],
+  // Owner-only payroll tools that name a groom (staffRoutes.mjs): Test run,
+  // Re-run (replays the groom's payroll, which moves money) and File.
+  [
+    'POST /api/v1/staff/payroll/:staffType/:staffId/failures/:failureId/test-run',
+    w => ['post', `/api/v1/staff/payroll/groom/${w.owner.groom.id}/failures/${w.failureId}/test-run`, {}],
+  ],
+  [
+    'POST /api/v1/staff/payroll/:staffType/:staffId/failures/:failureId/rerun',
+    w => ['post', `/api/v1/staff/payroll/groom/${w.owner.groom.id}/failures/${w.failureId}/rerun`, {}],
+  ],
+  [
+    'POST /api/v1/staff/payroll/:staffType/:staffId/file',
+    w => ['post', `/api/v1/staff/payroll/groom/${w.owner.groom.id}/file`, {}],
+  ],
+  // The conformation entry takes a groom: the owner's own entry-ready request.
+  [
+    'POST /api/v1/competition/conformation/enter',
+    w => [
+      'post',
+      '/api/v1/competition/conformation/enter',
+      { horseId: w.owner.horse.id, groomId: w.owner.groom.id, showId: w.show.id },
+    ],
+  ],
 ];
 
 // ── 1. No login ──────────────────────────────────────────────────────────────
@@ -349,19 +534,20 @@ describe('groom write routes refuse a caller with no login (401) and change noth
 
   beforeAll(async () => {
     anonymousCsrf = await fetchCsrf(app, { origin: ORIGIN });
-    world = await makeWorld();
+    world = await makeConformationWorld();
+    world.failureId = await givePayrollFailure(world.owner, world.owner.groom);
   }, 60000);
 
   it.each(writeRoutes)(
     '%s',
     async (_label, route) => {
       const [method, path, body] = route(world);
-      const before = await snapshot([world.owner, world.rival]);
+      const before = await worldSnapshot(world);
 
       const res = await send(method, path, null, body);
 
       expect(res.status).toBe(401);
-      expect(await snapshot([world.owner, world.rival])).toEqual(before);
+      expect(await worldSnapshot(world)).toEqual(before);
     },
     30000,
   );
@@ -420,6 +606,30 @@ describe("groom write routes refuse another player's groom or horse and change n
       ['post', '/api/v1/groom-assignments', { groomId: w.rival.groom.id, horseId: w.owner.horse.id }],
       404,
     );
+  }, 60000);
+
+  it("POST /groom-assignments: a missing groom and another player's groom get byte-identical 404s", async () => {
+    // No oracle: the answer must not tell a groom that exists on someone else's
+    // staff from one that does not exist at all.
+    const w = await makeWorld();
+    const gone = await prisma.groom.create({
+      data: { name: `${runTag}-gone-${tag()}`, personality: 'patient', starLevel: 'rookie', startAge: 22 },
+    });
+    await prisma.groom.delete({ where: { id: gone.id } });
+
+    const foreign = await expectRefusedAndUnchanged(
+      w,
+      ['post', '/api/v1/groom-assignments', { groomId: w.owner.spareGroom.id, horseId: w.rival.horse.id }],
+      404,
+    );
+    const missing = await expectRefusedAndUnchanged(
+      w,
+      ['post', '/api/v1/groom-assignments', { groomId: gone.id, horseId: w.rival.horse.id }],
+      404,
+    );
+
+    expect(foreign.body).toEqual({ success: false, message: 'Groom not found', data: null });
+    expect(missing.text).toBe(foreign.text);
   }, 60000);
 
   it("DELETE /groom-assignments/:id: ending the owner's assignment is 404 and it stays active", async () => {
@@ -496,5 +706,65 @@ describe("groom write routes refuse another player's groom or horse and change n
       ['put', `/api/v1/grooms/${w.owner.groom.id}/bonus-traits`, { bonusTraits: {} }],
       410,
     );
+  }, 60000);
+});
+
+// ── 3. The conformation entry, which takes a groom and a horse ───────────────
+
+const conformationEnterPath = '/api/v1/competition/conformation/enter';
+
+/**
+ * The control: `player` enters their own horse with their own groom in the same
+ * show and is accepted, paying the fee, so the show, the horse and the groom
+ * all met the live entry rules when the request before it was refused.
+ */
+async function expectRightfulEntry(world, player) {
+  const res = await send('post', conformationEnterPath, player, {
+    horseId: player.horse.id,
+    groomId: player.groom.id,
+    showId: world.show.id,
+  });
+  expect(res.status).toBe(201);
+  const entries = await prisma.showEntry.findMany({ where: { showId: world.show.id } });
+  expect(entries.map(e => ({ horseId: e.horseId, userId: e.userId, groomId: e.groomId, feePaid: e.feePaid }))).toEqual([
+    { horseId: player.horse.id, userId: player.user.id, groomId: player.groom.id, feePaid: conformationEntryFee },
+  ]);
+}
+
+describe("the conformation entry refuses another player's horse or groom and changes nothing", () => {
+  beforeAll(async () => {
+    anonymousCsrf ??= await fetchCsrf(app, { origin: ORIGIN });
+  }, 30000);
+
+  it("the rival's own groom with the owner's horse is 404 'Horse not found'; no entry, fee or ledger row", async () => {
+    const w = await makeConformationWorld();
+    const before = await worldSnapshot(w);
+
+    const res = await send('post', conformationEnterPath, w.rival, {
+      horseId: w.owner.horse.id,
+      groomId: w.rival.groom.id,
+      showId: w.show.id,
+    });
+
+    expect(res.status).toBe(404);
+    expect(res.body).toMatchObject({ success: false, message: 'Horse not found' });
+    expect(await worldSnapshot(w)).toEqual(before);
+    await expectRightfulEntry(w, w.owner);
+  }, 60000);
+
+  it("the owner's groom with the rival's own horse is 400 'Groom not found or not on your staff'; no entry, fee or ledger row", async () => {
+    const w = await makeConformationWorld();
+    const before = await worldSnapshot(w);
+
+    const res = await send('post', conformationEnterPath, w.rival, {
+      horseId: w.rival.horse.id,
+      groomId: w.owner.groom.id,
+      showId: w.show.id,
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ success: false, message: 'Groom not found or not on your staff' });
+    expect(await worldSnapshot(w)).toEqual(before);
+    await expectRightfulEntry(w, w.rival);
   }, 60000);
 });
