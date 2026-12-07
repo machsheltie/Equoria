@@ -18,6 +18,8 @@ import {
   riderOwnerFiles,
   riderRawTableExemptFiles,
   stripLineComment,
+  stripComments,
+  stripCommentsLineByLine,
 } from '../../scripts/doctrine-checks/check-no-retirement-schedule-leak.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -109,14 +111,21 @@ describe('retirement-schedule leak check: rider relation (Equoria-mt4f9)', () =>
 
   it('exempts the time-back undo by full path only, and the rider owners for the raw table', () => {
     const sql = 'export const q = "UPDATE rider_retirement_schedules SET x = NULL";\n';
+    // Equoria-w4ep5 fix round 1: the time-back file is exempt only on its rule's
+    // exact `table:` line, so that is what it plants (the SQL line is now flagged there).
+    const ruleLine = "export const rules = [\n  {\n    table: 'rider_retirement_schedules',\n  },\n];\n";
     expect([...riderRawTableExemptFiles]).toEqual(['backend/modules/staff/services/timeBackRules.mjs']);
     const allowed = makeTempTree({
-      'backend/modules/staff/services/timeBackRules.mjs': sql,
+      'backend/modules/staff/services/timeBackRules.mjs': ruleLine,
       'backend/modules/riders/services/riderRetirementBackfillService.mjs': sql,
     });
     expect(scanRetirementScheduleLeaks(allowed)).toEqual([]);
     const sameBasename = makeTempTree({ 'backend/utils/timeBackRules.mjs': sql });
     expect(scanRetirementScheduleLeaks(sameBasename).map(v => v.kind)).toEqual(['rider-schedule-table']);
+    const sameBasenameRule = makeTempTree({ 'backend/utils/timeBackRules.mjs': ruleLine });
+    expect(scanRetirementScheduleLeaks(sameBasenameRule).map(v => [v.kind, v.line])).toEqual([
+      ['rider-schedule-table', 3],
+    ]);
   });
 
   it('does not let a // inside a string literal hide a leak later on the line', () => {
@@ -145,12 +154,17 @@ describe('retirement-schedule leak check: comment stripping and exemptions (Equo
     });
     expect(scanRetirementScheduleLeaks(root)).toMatchObject([{ kind: 'rider-schedule', file: controller, line: 1 }]);
   });
-  it('does not let a quote inside a regex literal stop a real trailing comment being stripped', () => {
+  it('strips a real trailing comment after a quote inside a regex literal; the scan keeps the old over-report', () => {
+    expect(stripLineComment("const r = /'/; // note")).toBe("const r = /'/; ");
+    expect(stripComments("const r = /'/; // riderRetirementSchedule\nconst s = 1;\n")).toBe(
+      "const r = /'/; \nconst s = 1;\n",
+    );
+    // Fix round 1: a line is checked against the pre-w4ep5 strip too, which reads
+    // the `'` as a string opener, so the comment is still reported, as it was before.
     const root = makeTempTree({
       [controller]: "export const r = /'/; // riderRetirementSchedule is hidden\n",
     });
-    expect(scanRetirementScheduleLeaks(root)).toEqual([]);
-    expect(stripLineComment("const r = /'/; // note")).toBe("const r = /'/; ");
+    expect(scanRetirementScheduleLeaks(root)).toMatchObject([{ kind: 'rider-schedule', file: controller, line: 1 }]);
   });
 
   it('does not let a /* inside a regex character class open a block comment', () => {
@@ -207,7 +221,7 @@ describe('retirement-schedule leak check: comment stripping and exemptions (Equo
     expect(scanRetirementScheduleLeaks(root)).toEqual([]);
   });
 
-  it('checks every other pattern in the time-back file; only the bare table name is exempt', () => {
+  it("checks every other pattern in the time-back file; only its one `table: 'rider_retirement_schedules',` line is exempt", () => {
     const timeBack = 'backend/modules/staff/services/timeBackRules.mjs';
     const root = makeTempTree({
       [timeBack]: [
@@ -217,6 +231,7 @@ describe('retirement-schedule leak check: comment stripping and exemptions (Equo
         'export { drawRetirementAge } from "./y.mjs";',
         'export const c = "UPDATE rider_retirement_schedules SET \\"noticeSentAt\\" = NULL";',
         'export const d = "SELECT \\"retirementAge\\" FROM rider_retirement_schedules";',
+        "    table: 'rider_retirement_schedules',",
         '',
       ].join('\n'),
     });
@@ -225,7 +240,156 @@ describe('retirement-schedule leak check: comment stripping and exemptions (Equo
       ['include-key', 2],
       ['schedule-api', 3],
       ['re-export', 4],
+      ['rider-schedule-table', 5],
       ['rider-schedule-table', 6],
+      ['rider-schedule-age', 6],
+    ]);
+  });
+});
+
+describe('retirement-schedule leak check: time-back exemption is one exact line (Equoria-w4ep5 fix round 1)', () => {
+  const timeBack = 'backend/modules/staff/services/timeBackRules.mjs';
+  const noticeRule = [
+    '  {',
+    "    key: 'RiderRetirementSchedule.noticeSentAt',",
+    "    table: 'rider_retirement_schedules',",
+    "    column: 'noticeSentAt',",
+    "    id: 'riderId',",
+    '  },',
+  ];
+  const plant = extra =>
+    makeTempTree({ [timeBack]: ['export const rules = [', ...noticeRule, '];', ...extra, ''].join('\n') });
+  const kindsAndLines = root => scanRetirementScheduleLeaks(root).map(v => [v.kind, v.line]);
+
+  it('passes the real rule shape, whose table line appears once', () => {
+    expect(kindsAndLines(plant([]))).toEqual([]);
+  });
+
+  it('fails on SELECT * from the table in the time-back file', () => {
+    expect(
+      kindsAndLines(plant(['export const q = p => p.$queryRaw`SELECT * FROM rider_retirement_schedules`;'])),
+    ).toEqual([['rider-schedule-table', 9]]);
+  });
+
+  it('fails on an UPDATE ... RETURNING * of the table in the time-back file', () => {
+    expect(
+      kindsAndLines(
+        plant([
+          'export const q = p => p.$queryRaw`UPDATE rider_retirement_schedules SET "noticeSentAt" = NULL RETURNING *`;',
+        ]),
+      ),
+    ).toEqual([['rider-schedule-table', 9]]);
+  });
+
+  it('fails on multi-line SQL in the time-back file, both on the age line and on the table line', () => {
+    expect(
+      kindsAndLines(
+        plant(['export const q = p => p.$queryRaw`SELECT "retirementAge"', '  FROM rider_retirement_schedules`;']),
+      ),
+    ).toEqual([
+      ['rider-schedule-age', 9],
+      ['rider-schedule-table', 10],
+    ]);
+  });
+
+  it('fails on a new multi-line rule for the table that copies retirementAge', () => {
+    const ageRule = [
+      'export const more = [',
+      '  {',
+      "    key: 'RiderRetirementSchedule.retirementAge',",
+      "    table: 'rider_retirement_schedules',",
+      "    column: 'retirementAge',",
+      "    id: 'riderId',",
+      '  },',
+      '];',
+    ];
+    expect(kindsAndLines(plant(ageRule))).toEqual([
+      ['rider-schedule-age', 11],
+      ['rider-schedule-table', 12],
+      ['rider-schedule-age', 13],
+    ]);
+  });
+
+  it('fails on a second rule line for the table even when it names another column', () => {
+    expect(kindsAndLines(plant(["    table: 'rider_retirement_schedules',"]))).toEqual([['rider-schedule-table', 9]]);
+  });
+});
+
+describe('retirement-schedule leak check: a wrong regex guess never blinds more than the old strip (Equoria-w4ep5 fix round 1)', () => {
+  const controller = 'backend/modules/riders/controllers/riderGuessLeak.mjs';
+  const leakLines = [
+    'export const a = 1;',
+    'export const q = p => p.rider.findMany({ include: { riderRetirementSchedule: true } });',
+    'export const r = p => p.$queryRaw`SELECT * FROM rider_retirement_schedules`;',
+    'export const s = { retirementSchedule: true };',
+  ];
+
+  it('catches leaks after a keyword-named property divided, o.in / 2, followed by a glob template', () => {
+    const root = makeTempTree({
+      [controller]: [
+        'export const ratio = (o, dir) => o.in / 2 + `/${dir}`;',
+        'export const glob = dir => `${dir}/*.mjs`;',
+        ...leakLines,
+        '',
+      ].join('\n'),
+    });
+    expect(scanRetirementScheduleLeaks(root).map(v => [v.kind, v.line])).toEqual([
+      ['rider-schedule', 4],
+      ['rider-schedule-table', 5],
+      ['include-key', 6],
+    ]);
+  });
+
+  it('catches leaks after a regex holding a backtick right after the ) of an if head', () => {
+    const root = makeTempTree({
+      [controller]: [
+        'export const t = (ok, s) => { if (ok) /`/.test(s); };',
+        'export const glob = dir => `${dir}/*.mjs`;',
+        ...leakLines,
+        '',
+      ].join('\n'),
+    });
+    expect(scanRetirementScheduleLeaks(root).map(v => [v.kind, v.line])).toEqual([
+      ['rider-schedule', 4],
+      ['rider-schedule-table', 5],
+      ['include-key', 6],
+    ]);
+  });
+
+  it('catches leaks the whole-file strip alone misses (a++ / 2 read as a regex), through the old per-line strip', () => {
+    const source = [
+      'export const f = (a, d) => a++ / 2 + `/${d}`;',
+      'export const glob = d => `${d}/*.mjs`;',
+      ...leakLines,
+      '',
+    ].join('\n');
+    // The whole-file strip on its own loses lines 3-6 here ...
+    expect(stripComments(source).split('\n').slice(2, 6).join('').trim()).toBe('');
+    // ... and the pre-w4ep5 per-line strip keeps them, so the scan still reports them.
+    expect(stripCommentsLineByLine(source)[3]).toContain('riderRetirementSchedule');
+    const root = makeTempTree({ [controller]: source });
+    expect(scanRetirementScheduleLeaks(root).map(v => [v.kind, v.line])).toEqual([
+      ['rider-schedule', 4],
+      ['rider-schedule-table', 5],
+      ['include-key', 6],
+    ]);
+  });
+
+  it('reads a regex after the ) of an if head when its character class holds // or /*', () => {
+    const root = makeTempTree({
+      [controller]: [
+        'export const u = (ok, s) => { if (ok) /[//]/.test(s) && { riderRetirementSchedule: 1 }; };',
+        'export const v = (ok, s) => { if (ok) /[/*]/.test(s); };',
+        ...leakLines,
+        'export const w = 1; /* end */',
+        '',
+      ].join('\n'),
+    });
+    expect(scanRetirementScheduleLeaks(root).map(v => [v.kind, v.line])).toEqual([
+      ['rider-schedule', 1],
+      ['rider-schedule', 4],
+      ['rider-schedule-table', 5],
+      ['include-key', 6],
     ]);
   });
 });

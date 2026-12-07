@@ -99,13 +99,16 @@
 // cannot reach the age without the relation name. Its one legitimate user
 // outside the owners is the time-back undo,
 // `backend/modules/staff/services/timeBackRules.mjs`, exempted by full path
-// (`riderRawTableExemptFiles`) for the TABLE-NAME pattern only: every other
-// pattern is still checked in that file, and a table-name line that also names
-// the `retirementAge` column is still a violation. It resets only the
-// `noticeSentAt` clock.
+// (`riderRawTableExemptFiles`) for ONE line only: the rule's exact
+// `table: 'rider_retirement_schedules',` line (`riderTimeBackTableLineRx`), once
+// per file. Every other mention of the table name in that file is a violation
+// (`SELECT *`, `RETURNING *`, multi-line SQL, a second rule for the table), any
+// line there that names `retirementAge` is a violation (`rider-schedule-age`),
+// and every other pattern is still checked. It resets only the `noticeSentAt`
+// clock.
 // Raw SQL that builds the table name from pieces is still invisible (see the
-// limits above). Comments are stripped by `stripComments`, a one-pass scan that
-// understands string, template and regex literals (see its docstring).
+// limits above). Each line is checked against two comment strips, and a match in
+// EITHER is a violation (see `scanRetirementScheduleLeaks`).
 // The relation name is matched as a whole identifier, case-sensitive:
 // `riderRetirementScheduleService.mjs`
 // import paths do not match, and the capitalised model/table name
@@ -161,13 +164,16 @@ export const riderOwnerFiles = new Set([
 export const riderRawTableRx = /(?<![A-Za-z0-9_$])rider_retirement_schedules(?![A-Za-z0-9_$])/i;
 
 // The time-back undo resets the notice clock by table name; it never reads the age.
-// The exemption covers ONLY the table-name pattern (every other pattern is still
-// checked in that file) and only on a line that does not also name the
-// `retirementAge` column (`riderAgeColumnRx`), so a read of the age cannot hide
-// behind it (Equoria-w4ep5).
+// The exemption covers exactly one line per file: the rule's
+// `table: 'rider_retirement_schedules',` value (`riderTimeBackTableLineRx`). A
+// second such line (a new rule for the table) and every other mention of the
+// table name in that file are violations, and so is any line there that names
+// the `retirementAge` column (`riderAgeColumnRx`), since the engine copies whole
+// rows into its log (Equoria-w4ep5).
 export const riderRawTableExemptFiles = new Set([
   'backend/modules/staff/services/timeBackRules.mjs',
 ]);
+export const riderTimeBackTableLineRx = /^\s*table:\s*'rider_retirement_schedules',?\s*$/;
 export const riderAgeColumnRx = /retirementAge/i;
 
 // Words after which a `/` begins a regular-expression literal, not a division.
@@ -189,8 +195,11 @@ const regexPrecedingWords = new Set([
 ]);
 
 // Previous significant characters after which a `/` is a division: the end of a
-// value (identifier, number, closing bracket, string, regex).
+// value (identifier, number, closing bracket, string, regex). A `)` is the
+// exception when it closes the head of `if`/`while`/`for`/`with`: a statement
+// follows, so a `/` there starts a regex.
 const valueEndRx = /[A-Za-z0-9_$)\]'"`]/;
+const controlHeadWords = new Set(['if', 'while', 'for', 'with']);
 
 /**
  * Remove every comment from JavaScript source, keeping the line structure so a
@@ -202,17 +211,21 @@ const valueEndRx = /[A-Za-z0-9_$)\]'"`]/;
  *    `${ ... }` code inside them) hide a `//` or a block-comment opener, and a
  *    block comment is never opened by a `'dir/*'` string;
  *  - regular-expression literals are recognised (a `/` after an operator,
- *    opening bracket, comma, statement start or keyword such as `return`), so a
- *    quote or `//` or `/*` inside a regex cannot open a string or comment and
- *    hide the code after it. Regex text is KEPT as code, which can only make the
- *    scan flag more, never less.
+ *    opening bracket, comma, `}`, statement start, the `)` of an
+ *    `if`/`while`/`for`/`with` head, or a keyword such as `return` that is not a
+ *    property name like `o.in`), so a quote, `//` or `/*` inside a regex cannot
+ *    open a string or comment. Regex text is kept as code.
  *
- * Fallback when the guess is wrong: a `/` with no closing `/` on the same line is
- * a division, not a regex. Division misread as a regex keeps its text as code
- * (over-reports). A regex misread as a division is the dangerous direction, so
- * the regex reading wins whenever the preceding token allows it. A `//` or a
- * block-comment opener is always a comment (an empty regex is not valid JS).
- * Unterminated single/double strings end at the line break, as in JS.
+ * The regex-or-division choice is a guess from the previous token. A `/` with no
+ * closing `/` on the same line is read as a division. A WRONG guess is not
+ * harmless: a misread can swallow a quote or backtick, flip the string/template
+ * state for the rest of the file, and hide code up to the end of the file (for
+ * example `a++ / 2 + \`/${d}\`` read as a regex). This function on its own is
+ * therefore NOT guaranteed to be never blinder than a per-line strip; the scan
+ * gets that guarantee by also checking `stripCommentsLineByLine` (see
+ * `scanRetirementScheduleLeaks`). A `//` or a block-comment opener outside a
+ * literal is always a comment (an empty regex is not valid JS). Unterminated
+ * single/double strings end at the line break, as in JS.
  */
 export function stripComments(source) {
   let out = '';
@@ -224,6 +237,12 @@ export function stripComments(source) {
   // Last significant (non-whitespace, non-comment) code character and word.
   let lastSig = '';
   let lastWord = '';
+  // Whether `lastWord` follows a `.` (a property name such as `o.in`, not a keyword).
+  let wordAfterDot = false;
+  // One entry per open `(`: true when it opens an `if`/`while`/`for`/`with` head.
+  const parenIsControlHead = [];
+  // Whether the last `)` closed such a head.
+  let lastParenControlHead = false;
 
   const readTemplate = () => {
     // `i` sits just after the opening backtick or a `}` closing a `${`.
@@ -279,8 +298,11 @@ export function stripComments(source) {
       i++;
       readTemplate();
     } else if (ch === '/') {
+      const keywordBefore = regexPrecedingWords.has(lastWord) && !wordAfterDot;
       const regexAllowed =
-        lastSig === '' || !valueEndRx.test(lastSig) || regexPrecedingWords.has(lastWord);
+        lastSig === '' ||
+        (lastSig === ')' ? lastParenControlHead : !valueEndRx.test(lastSig)) ||
+        keywordBefore;
       let end = -1;
       if (regexAllowed) {
         let j = i + 1;
@@ -306,9 +328,15 @@ export function stripComments(source) {
         out += source.slice(i, end + 1);
         i = end + 1;
         lastSig = ')'; // a regex ends a value: the next `/` is a division
+        lastParenControlHead = false;
         lastWord = '';
       }
     } else {
+      if (ch === '(') {
+        parenIsControlHead.push(controlHeadWords.has(lastWord) && !wordAfterDot);
+      } else if (ch === ')') {
+        lastParenControlHead = parenIsControlHead.pop() === true;
+      }
       if (ch === '{') braceDepth++;
       else if (ch === '}') {
         braceDepth--;
@@ -321,7 +349,9 @@ export function stripComments(source) {
         }
       }
       if (/[A-Za-z0-9_$]/.test(ch)) {
-        lastWord = /[A-Za-z0-9_$]/.test(source[i - 1] || '') ? lastWord + ch : ch;
+        const continuesWord = /[A-Za-z0-9_$]/.test(source[i - 1] || '');
+        if (!continuesWord) wordAfterDot = lastSig === '.';
+        lastWord = continuesWord ? lastWord + ch : ch;
         lastSig = ch;
       } else if (!/\s/.test(ch)) {
         lastSig = ch;
@@ -342,6 +372,38 @@ export function stripComments(source) {
  */
 export function stripLineComment(line) {
   return stripComments(line);
+}
+
+/**
+ * The comment strip this check used before Equoria-w4ep5, kept unchanged as the
+ * second of the two strips every line is checked against: block comments removed
+ * by a whole-file regex (newlines kept), then a trailing `//` cut on each line
+ * where it sits outside a single, double or template quote. It knows nothing of
+ * regex literals and is fooled by a quoted `/*`, but any misread stays inside one
+ * line or one block-comment span; it never depends on a regex-or-division guess.
+ *
+ * @param {string} source
+ * @returns {string[]} one entry per line of `source`
+ */
+export function stripCommentsLineByLine(source) {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
+    .split(/\r?\n/)
+    .map((line) => {
+      let quote = null;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (quote) {
+          if (ch === '\\') i++;
+          else if (ch === quote) quote = null;
+        } else if (ch === "'" || ch === '"' || ch === '`') {
+          quote = ch;
+        } else if (ch === '/' && line[i + 1] === '/') {
+          return line.slice(0, i);
+        }
+      }
+      return line;
+    });
 }
 
 export const riderScheduleRx = /(?<![A-Za-z0-9_$])riderRetirementSchedule(?![A-Za-z0-9_$])/;
@@ -407,6 +469,17 @@ function walkDir(dir, results) {
  * so a test can drive the scan, owner-file paths included, against a temporary
  * copy of the tree instead of mutating tracked source (Equoria-xig8c).
  *
+ * Each line is checked against two comment strips, `stripComments` (whole file,
+ * string/template/regex aware) and `stripCommentsLineByLine` (the strip used
+ * before Equoria-w4ep5, unchanged), and a pattern that matches in EITHER is a
+ * violation. What that guarantees, and only that: every line the pre-w4ep5 scan
+ * reported is still reported, whatever `stripComments` guesses, so the scan is
+ * never blinder than it was; `stripComments` can only add findings (a quoted
+ * `/*`, a quote or `//` inside a regex). It also keeps every over-report of the
+ * old strip (a comment after `/'/` is still read as code). Code that BOTH strips
+ * hide is still missed, and so is anything built at runtime (see WHAT THIS DOES
+ * NOT CATCH).
+ *
  * @param {string} repoRoot
  * @returns {{kind: string, file: string, line: number, snippet: string}[]}
  */
@@ -436,13 +509,19 @@ export function scanRetirementScheduleLeaks(repoRoot) {
     const source = readScannedFileSyncTolerant(file, 'no-retirement-schedule-leak');
     if (source === null) continue; // vanished mid-scan (ENOENT) — skip, noticed
     const lines = source.split(/\r?\n/);
-    // Whole-file, string- and regex-aware comment strip; line numbers preserved.
-    const codeLines = stripComments(source).split(/\r?\n/);
+    // Two comment strips, line numbers preserved; a match in either counts.
+    const wholeFileLines = stripComments(source).split(/\r?\n/);
+    const lineByLineLines = stripCommentsLineByLine(source);
+    const isTimeBack = riderRawTableExemptFiles.has(rel);
+    let timeBackTableLineSeen = false;
 
     for (let i = 0; i < lines.length; i++) {
-      const code = codeLines[i];
+      const a = wholeFileLines[i] ?? '';
+      const b = lineByLineLines[i] ?? '';
+      const variants = a === b ? [a] : [a, b];
+      const matches = (rx) => variants.some((code) => rx.test(code));
 
-      if (checkReExport && (reExportListRx.test(code) || reExportStarRx.test(code))) {
+      if (checkReExport && (matches(reExportListRx) || matches(reExportStarRx))) {
         violations.push({
           kind: 're-export',
           file: rel,
@@ -453,7 +532,7 @@ export function scanRetirementScheduleLeaks(repoRoot) {
         // same line as a bare identifier reference.
         continue;
       }
-      if (!isRiderOwner && riderScheduleRx.test(code)) {
+      if (!isRiderOwner && matches(riderScheduleRx)) {
         violations.push({
           kind: 'rider-schedule',
           file: rel,
@@ -461,13 +540,28 @@ export function scanRetirementScheduleLeaks(repoRoot) {
           snippet: lines[i].trim().slice(0, 120),
         });
       }
-      if (
-        !isRiderOwner &&
-        riderRawTableRx.test(code) &&
-        !(riderRawTableExemptFiles.has(rel) && !riderAgeColumnRx.test(code))
-      ) {
+      if (!isRiderOwner && matches(riderRawTableRx)) {
+        // The time-back rule's own `table:` line, once per file, in every strip.
+        const exemptLine =
+          isTimeBack &&
+          !timeBackTableLineSeen &&
+          variants.every(
+            (code) => !riderRawTableRx.test(code) || riderTimeBackTableLineRx.test(code)
+          );
+        if (exemptLine) {
+          timeBackTableLineSeen = true;
+        } else {
+          violations.push({
+            kind: 'rider-schedule-table',
+            file: rel,
+            line: i + 1,
+            snippet: lines[i].trim().slice(0, 120),
+          });
+        }
+      }
+      if (isTimeBack && !isRiderOwner && matches(riderAgeColumnRx)) {
         violations.push({
-          kind: 'rider-schedule-table',
+          kind: 'rider-schedule-age',
           file: rel,
           line: i + 1,
           snippet: lines[i].trim().slice(0, 120),
@@ -475,7 +569,7 @@ export function scanRetirementScheduleLeaks(repoRoot) {
       }
       if (isOwner) continue; // patterns 1 and 2 do not apply inside an owner file
 
-      if (keyRx.test(code)) {
+      if (matches(keyRx)) {
         violations.push({
           kind: 'include-key',
           file: rel,
@@ -483,10 +577,13 @@ export function scanRetirementScheduleLeaks(repoRoot) {
           snippet: lines[i].trim().slice(0, 120),
         });
       }
-      if (identRx.test(code)) {
+      const identVariants = variants.filter((code) => identRx.test(code));
+      if (identVariants.length > 0) {
         const allowedHere =
           isDrawTrigger &&
-          (drawTriggerImportRx.test(code) || drawTriggerDiscardedCallRx.test(code));
+          identVariants.every(
+            (code) => drawTriggerImportRx.test(code) || drawTriggerDiscardedCallRx.test(code)
+          );
         if (!allowedHere) {
           violations.push({
             kind: 'schedule-api',
@@ -521,7 +618,10 @@ function main() {
   const apiCount = violations.filter((v) => v.kind === 'schedule-api').length;
   const reExportCount = violations.filter((v) => v.kind === 're-export').length;
   const riderCount = violations.filter(
-    (v) => v.kind === 'rider-schedule' || v.kind === 'rider-schedule-table'
+    (v) =>
+      v.kind === 'rider-schedule' ||
+      v.kind === 'rider-schedule-table' ||
+      v.kind === 'rider-schedule-age'
   ).length;
 
   let message = `[no-retirement-schedule-leak] FAIL — ${violations.length} violation(s).\n`;
@@ -545,7 +645,9 @@ function main() {
       `  three rider owner files (Equoria-mt4f9). A rider's retirement age is hidden: only\n` +
       `  riderRetirementScheduleService.mjs, riderRetirementService.mjs and\n` +
       `  riderRetirementBackfillService.mjs may touch that relation or table. Move the read into\n` +
-      `  one of them, or expose a safe accessor that never returns the age.\n`;
+      `  one of them, or expose a safe accessor that never returns the age. timeBackRules.mjs may\n` +
+      `  name the table only on its one \`table: 'rider_retirement_schedules',\` rule line and may\n` +
+      `  never name retirementAge.\n`;
   }
   process.stderr.write(`${message}  See CLAUDE.md.\n\n`);
   for (const v of violations) {
