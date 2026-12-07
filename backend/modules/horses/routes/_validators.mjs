@@ -36,11 +36,19 @@ export const handleValidationErrors = (req, res, next) => {
 };
 
 /**
+ * Largest value a Postgres Int column holds. An id above it would reach Prisma
+ * and answer 500, so every id validator caps at this (Equoria-939jg, Equoria-16tb5).
+ */
+export const maxPostgresInt = 2147483647;
+
+/**
  * Validation middleware for horse ID path parameter (:id must be positive int).
  */
 export const validateHorseId = [
   // Max is the Postgres Int ceiling: a larger id would reach Prisma and 500 (Equoria-939jg).
-  param('id').isInt({ min: 1, max: 2147483647 }).withMessage('Horse ID must be a positive integer'),
+  param('id')
+    .isInt({ min: 1, max: maxPostgresInt })
+    .withMessage('Horse ID must be a positive integer'),
   handleValidationErrors,
 ];
 
@@ -53,7 +61,9 @@ export const validateHorseCreation = [
   // account of what this widened, and the fifth ungated path, are in the block
   // below. `POST /horses` has no frontend caller, so nothing live changed here.
   horseNameBodyRule(),
-  body('breedId').isInt({ min: 1 }).withMessage('Breed ID must be a positive integer'),
+  body('breedId')
+    .isInt({ min: 1, max: maxPostgresInt })
+    .withMessage('Breed ID must be a positive integer'),
   body('age').optional().isInt({ min: 0, max: 50 }).withMessage('Age must be between 0 and 50'),
   // Sex is canonicalized to Title Case at the Prisma client layer
   // (Equoria-duz2). The validator accepts any casing of any canonical
@@ -84,8 +94,14 @@ export const validateHorseCreation = [
     .optional()
     .isLength({ min: 1, max: 50 })
     .withMessage('User ID must be between 1 and 50 characters'),
-  body('sireId').optional().isInt({ min: 1 }).withMessage('Sire ID must be a positive integer'),
-  body('damId').optional().isInt({ min: 1 }).withMessage('Dam ID must be a positive integer'),
+  body('sireId')
+    .optional()
+    .isInt({ min: 1, max: maxPostgresInt })
+    .withMessage('Sire ID must be a positive integer'),
+  body('damId')
+    .optional()
+    .isInt({ min: 1, max: maxPostgresInt })
+    .withMessage('Dam ID must be a positive integer'),
   handleValidationErrors,
 ];
 
