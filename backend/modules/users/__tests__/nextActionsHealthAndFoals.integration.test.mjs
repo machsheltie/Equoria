@@ -34,6 +34,17 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { competitionDateOfBirth, giveEligibleRider } from '../../../__tests__/helpers/eligibleCompetitor.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
+import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
+
+// Time-back suites move Horse.dateOfBirth on every player's rows and recompute
+// Horse.age (modules/staff/services/timeBackRules.mjs). This file builds horses
+// whose birth date lies in the range a time-back moves and asserts their birth
+// date, live age or an age gate, so a time-back in the other CI worker would
+// change them mid-test. It takes the game-wide suite lock in shared mode first
+// and releases it last. It changes nothing game-wide, so other shared holders run
+// alongside it (Equoria-g750f.1.1.1). The assertions are unchanged.
+const suiteLock = gameWideSuiteLock({ shared: true });
+beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const rand = () => randomBytes(6).toString('hex');
 const DAY = 24 * 60 * 60 * 1000;
@@ -280,3 +291,6 @@ describe('groom-foal follows game age, not FoalDevelopment.isActive (Equoria-fr2
     expect(groomFoal.map(a => a.horseId)).toEqual([foal.id]);
   });
 });
+
+// Last: the next game-wide suite may start.
+afterAll(() => suiteLock.release());

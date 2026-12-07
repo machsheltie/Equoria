@@ -11,7 +11,7 @@
  * Real DB, real HTTP, scoped fail-loud fixtures.
  */
 
-import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
+import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 
@@ -22,6 +22,17 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { studStatuses } from '../../../constants/schema.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
+
+// Time-back suites move Horse.dateOfBirth on every player's rows and recompute
+// Horse.age (modules/staff/services/timeBackRules.mjs). This file builds horses
+// whose birth date lies in the range a time-back moves and asserts their birth
+// date, live age or an age gate, so a time-back in the other CI worker would
+// change them mid-test. It takes the game-wide suite lock in shared mode first
+// and releases it last. It changes nothing game-wide, so other shared holders run
+// alongside it (Equoria-g750f.1.1.1). The assertions are unchanged.
+const suiteLock = gameWideSuiteLock({ shared: true });
+beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const PREFIX = 'TestFixture-q4uem91-search';
 const SECRET = 'q4uem91SearchSecretTrait';
@@ -413,3 +424,6 @@ describe('marketplace all-horses search (Equoria-q4uem.9.1)', () => {
     expect(seen).toEqual(created.map(h => h.id).sort((a, b) => a - b));
   });
 });
+
+// Last: the next game-wide suite may start.
+afterAll(() => suiteLock.release());

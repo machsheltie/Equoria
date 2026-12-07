@@ -14,7 +14,10 @@ const gameWideSuiteKey = jobNameToLockKey('gameWideTestSuites');
  * waited for, so a suite that dies never leaves it taken.
  *
  * Suites use gameWideSuiteLock below; this is exported so the helper's own
- * test can prove the two modes on a key no suite uses.
+ * test can prove the two modes on a key no suite uses. `key` and `mode` name
+ * what take() locks; `mode` comes from the same flag that picks the SQL, so
+ * the self-test can check a game-wide lock's key and mode without queueing on
+ * the game-wide key.
  */
 export function advisorySuiteLock(key, { shared = false } = {}) {
   const lockSql = shared
@@ -22,6 +25,8 @@ export function advisorySuiteLock(key, { shared = false } = {}) {
     : 'SELECT pg_advisory_lock($1::bigint)';
   let client = null;
   return {
+    key,
+    mode: shared ? 'shared' : 'exclusive',
     async take() {
       client = new pg.Client({ connectionString: process.env.DATABASE_URL });
       await client.connect();

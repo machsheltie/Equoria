@@ -22,6 +22,17 @@ import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { competitionDateOfBirth } from '../../../__tests__/helpers/eligibleCompetitor.mjs';
+import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
+
+// Time-back suites move Horse.dateOfBirth on every player's rows and recompute
+// Horse.age (modules/staff/services/timeBackRules.mjs). This file builds horses
+// whose birth date lies in the range a time-back moves and asserts their birth
+// date, live age or an age gate, so a time-back in the other CI worker would
+// change them mid-test. It takes the game-wide suite lock in shared mode first
+// and releases it last. It changes nothing game-wide, so other shared holders run
+// alongside it (Equoria-g750f.1.1.1). The assertions are unchanged.
+const suiteLock = gameWideSuiteLock({ shared: true });
+beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const uid = () => randomBytes(5).toString('hex');
 const cleanup = createCleanupTracker();
@@ -121,3 +132,6 @@ describe('an injured horse cannot breed (Equoria-xju2p)', () => {
     expect(await inFoal(last.id)).not.toBeNull();
   });
 });
+
+// Last: the next game-wide suite may start.
+afterAll(() => suiteLock.release());

@@ -11,11 +11,14 @@
  *   1. two shared holders hold it at the same time;
  *   2. a shared holder waits for an exclusive one;
  *   3. an exclusive holder waits for every shared one;
- *   4. gameWideSuiteLock() takes the game-wide key in the mode it is asked for.
+ *   4. gameWideSuiteLock() names the game-wide key, in the mode it is asked for.
  *
  * Cases 1-3 use a key no suite takes, so a suite in the other CI worker can
- * neither hold nor wait on it. Each holder is its own Postgres session; a
- * separate observer reads pg_locks. Real PostgreSQL, no mocks, no sleeps: every
+ * neither hold nor wait on it, and they check that a holder's `mode` is the
+ * lock mode pg_locks shows it holding. Case 4 then checks the game-wide lock's
+ * key and `mode` without taking it, so it never queues behind a suite in the
+ * other CI worker. Each holder is its own Postgres session; a separate observer
+ * reads pg_locks. Real PostgreSQL, no mocks, no sleeps: every
  * wait is a pg_locks poll with a deadline. Every session this file opens is
  * ended in afterEach, even when a case fails.
  */
@@ -24,7 +27,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from '@jest/glob
 import pg from 'pg';
 
 import { jobNameToLockKey } from '../../utils/cronLock.mjs';
-import { advisorySuiteLock, gameWideSuiteLock, gameWideSuiteWaitMs } from './gameWideSuiteLock.mjs';
+import { advisorySuiteLock, gameWideSuiteLock } from './gameWideSuiteLock.mjs';
 
 const testKey = jobNameToLockKey('gameWideSuiteLockHelperTest');
 const gameWideKey = jobNameToLockKey('gameWideTestSuites');
@@ -89,7 +92,6 @@ function lockRowsFor(key) {
 }
 
 const testKeyRows = lockRowsFor(testKey);
-const gameWideKeyRows = lockRowsFor(gameWideKey);
 
 async function pollUntil(read, accept, what) {
   const deadline = Date.now() + pollDeadlineMs;
@@ -128,6 +130,7 @@ describe('gameWideSuiteLock modes (Equoria-g750f.1.1.1)', () => {
   it('two shared holders hold the lock at the same time', async () => {
     const first = holder(testKey, { shared: true });
     const second = holder(testKey, { shared: true });
+    expect([first.mode, second.mode]).toEqual(['shared', 'shared']);
 
     await first.take();
     // The second take must finish while the first is still held.
@@ -149,6 +152,7 @@ describe('gameWideSuiteLock modes (Equoria-g750f.1.1.1)', () => {
   it('a shared holder waits for an exclusive holder', async () => {
     const writer = holder(testKey);
     const reader = holder(testKey, { shared: true });
+    expect([writer.mode, reader.mode]).toEqual(['exclusive', 'shared']);
 
     await writer.take();
     const readerTake = tracked(reader.take());
@@ -203,28 +207,15 @@ describe('gameWideSuiteLock modes (Equoria-g750f.1.1.1)', () => {
     expect(after.map(r => [r.mode, r.granted])).toEqual([['ExclusiveLock', true]]);
   });
 
-  it(
-    'gameWideSuiteLock takes the game-wide key exclusive by default and shared when asked',
-    async () => {
-      // While a holder is granted, nothing of the other mode can be granted on
-      // the key, so the granted rows show this holder's mode even when a suite
-      // in the other CI worker holds or waits on the same key.
-      const exclusive = gameWideSuiteLock();
-      openHolders.add(exclusive);
-      await exclusive.take();
-      const whileExclusive = await gameWideKeyRows();
-      expect(count(whileExclusive, 'ExclusiveLock', true)).toBe(1);
-      expect(count(whileExclusive, 'ShareLock', true)).toBe(0);
-      await release(exclusive);
+  it('gameWideSuiteLock names the game-wide key, exclusive by default and shared when asked', () => {
+    // Cases 1-3 prove a holder's mode is the lock it takes; this proves the
+    // game-wide lock asks for the right key and mode, without queueing on it.
+    const exclusive = gameWideSuiteLock();
+    expect(exclusive.key).toBe(gameWideKey);
+    expect(exclusive.mode).toBe('exclusive');
 
-      const shared = gameWideSuiteLock({ shared: true });
-      openHolders.add(shared);
-      await shared.take();
-      const whileShared = await gameWideKeyRows();
-      expect(count(whileShared, 'ShareLock', true)).toBeGreaterThanOrEqual(1);
-      expect(count(whileShared, 'ExclusiveLock', true)).toBe(0);
-      await release(shared);
-    },
-    gameWideSuiteWaitMs,
-  );
+    const shared = gameWideSuiteLock({ shared: true });
+    expect(shared.key).toBe(gameWideKey);
+    expect(shared.mode).toBe('shared');
+  });
 });
