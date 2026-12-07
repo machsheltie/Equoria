@@ -8,9 +8,11 @@
  *   GET   /api/v1/messages/:id           → { message: DirectMessage }
  *   POST  /api/v1/messages               → { message: DirectMessage }
  *   PATCH /api/v1/messages/:id/read      → { success: boolean }
+ *   POST  /api/v1/messages/:id/report    → { messageId, reportedByMe: true } (Equoria-10fyr)
  */
 
 import { apiClient } from '../http/apiClient.js';
+import type { ForumReportReason } from './forum.js';
 
 export interface DirectMessageUser {
   id: string;
@@ -28,6 +30,8 @@ export interface DirectMessage {
   tag?: string;
   isRead: boolean;
   createdAt: string;
+  /** Equoria-10fyr: on a single received message, the viewer has an open report on it. */
+  reportedByMe?: boolean;
 }
 
 export interface InboxResponse {
@@ -53,4 +57,10 @@ export const messagesApi = {
     apiClient.post<{ message: DirectMessage }>('/api/v1/messages', req),
   markRead: (id: number) =>
     apiClient.patch<{ success: boolean }>(`/api/v1/messages/${id}/read`, {}),
+  /** Equoria-10fyr: the q382 reasons and steward queue, for a message the player received. */
+  reportMessage: (id: number, reason: ForumReportReason, note?: string) =>
+    apiClient.post<{ messageId: number; reportedByMe: true }>(
+      `/api/v1/messages/${id}/report`,
+      note === undefined ? { reason } : { reason, note }
+    ),
 };

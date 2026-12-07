@@ -1,0 +1,42 @@
+/*
+ * Mute and block controls (Equoria-10fyr, owner ruling BF-09B-10).
+ * Quiet text actions beside a post or message, with one plain line once a player
+ * is muted or blocked. Tokens only (DESIGN.md "Action Controls": ghost actions stay
+ * visually subordinate).
+ */
+
+.player-safety {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+}
+
+.player-safety-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.player-safety-actions button {
+  min-height: 44px;
+}
+
+.player-safety-status {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+/* A post or message: Report beside Mute and Block, an open report form full width. */
+.community-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  column-gap: var(--space-4);
+}
+
+.community-actions > .forum-report-form,
+.community-actions > .player-safety:has(.player-safety-status) {
+  flex-basis: 100%;
+}

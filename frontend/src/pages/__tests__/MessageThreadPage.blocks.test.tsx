@@ -1,0 +1,199 @@
+/**
+ * Muting and blocking a post's writer on the thread page (Equoria-10fyr, owner
+ * ruling BF-09B-10).
+ *
+ * Boundary-level: the REAL page, hooks and api-client; only the network is stubbed
+ * (MSW). A player may mute or block the writer of someone else's post, never their
+ * own; stewards get neither (they see everyone). Doing it shows one plain line
+ * (the visible change) and offers the undo. A refusal shows in words beside the
+ * buttons. When the server left posts out for this player, the page says how many.
+ */
+
+import React from 'react';
+import { describe, it, expect } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { server } from '@/test/msw/server';
+import { MockAuthProvider } from '@/test/utils';
+import MessageThreadPage from '../MessageThreadPage';
+
+const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const thread7 = `${base}/api/v1/forum/threads/7`;
+const blocksUrl = `${base}/api/v1/player-blocks`;
+const starterBlock = `${base}/api/v1/player-blocks/p-starter`;
+
+const thread = {
+  id: 7,
+  section: 'general',
+  title: 'Spring foals',
+  author: { id: 'p-starter', username: 'Starter' },
+  tags: [],
+  isPinned: false,
+  status: 'published',
+  viewCount: 3,
+  replyCount: 1,
+  lastActivityAt: '2026-11-18T10:00:00Z',
+  createdAt: '2026-11-18T09:00:00Z',
+};
+const theirs = {
+  id: 71,
+  threadId: 7,
+  author: { id: 'p-starter', username: 'Starter' },
+  content: 'Show me your foals',
+  createdAt: '2026-11-18T09:00:00Z',
+  status: 'published',
+  reportedByMe: false,
+};
+const mine = {
+  id: 72,
+  threadId: 7,
+  author: { id: '1', username: 'TestUser' },
+  content: 'My colt',
+  createdAt: '2026-11-18T09:30:00Z',
+  status: 'published',
+  reportedByMe: false,
+};
+
+function renderThread(role: 'user' | 'moderator' = 'user') {
+  const qc = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={qc}>
+      <MockAuthProvider userOverrides={{ id: 1, role }}>
+        <MemoryRouter initialEntries={['/message-board/7']}>
+          <Routes>
+            <Route path="/message-board/:threadId" element={<MessageThreadPage />} />
+          </Routes>
+        </MemoryRouter>
+      </MockAuthProvider>
+    </QueryClientProvider>
+  );
+}
+
+describe('MessageThreadPage: muting and blocking a writer', () => {
+  it("offers Mute and Block on someone else's post only", async () => {
+    server.use(http.get(thread7, () => HttpResponse.json({ thread, posts: [theirs, mine] })));
+    renderThread();
+    const other = await screen.findByTestId('post-71');
+    expect(await within(other).findByRole('button', { name: 'Mute' })).toBeInTheDocument();
+    expect(within(other).getByRole('button', { name: 'Block' })).toBeInTheDocument();
+    const own = screen.getByTestId('post-72');
+    expect(within(own).queryByRole('button', { name: 'Mute' })).toBeNull();
+    expect(within(own).queryByRole('button', { name: 'Block' })).toBeNull();
+  });
+
+  it('gives a steward neither control', async () => {
+    server.use(http.get(thread7, () => HttpResponse.json({ thread, posts: [theirs] })));
+    renderThread('moderator');
+    const other = await screen.findByTestId('post-71');
+    expect(within(other).queryByRole('button', { name: 'Mute' })).toBeNull();
+    expect(within(other).queryByRole('button', { name: 'Block' })).toBeNull();
+  });
+
+  it('mutes the writer in one click, says so, and offers Unmute', async () => {
+    let sent: unknown = null;
+    let players: Array<Record<string, string>> = [];
+    server.use(
+      http.get(thread7, () => HttpResponse.json({ thread, posts: [theirs] })),
+      http.get(blocksUrl, () => HttpResponse.json({ players })),
+      http.put(starterBlock, async ({ request }) => {
+        sent = await request.json();
+        players = [
+          { userId: 'p-starter', username: 'Starter', kind: 'mute', since: '2026-12-07T10:00:00Z' },
+        ];
+        return HttpResponse.json({ userId: 'p-starter', kind: 'mute' });
+      })
+    );
+    const user = userEvent.setup();
+    renderThread();
+    const post = await screen.findByTestId('post-71');
+    await user.click(await within(post).findByRole('button', { name: 'Mute' }));
+
+    expect(
+      await within(post).findByText('You muted Starter. Their posts are hidden from you.')
+    ).toBeInTheDocument();
+    expect(sent).toEqual({ kind: 'mute' });
+    expect(within(post).getByRole('button', { name: 'Unmute' })).toBeInTheDocument();
+    expect(within(post).getByRole('button', { name: 'Block' })).toBeInTheDocument();
+  });
+
+  it('blocks the writer and offers Unblock, which clears it', async () => {
+    let players: Array<Record<string, string>> = [];
+    let cleared = false;
+    server.use(
+      http.get(thread7, () => HttpResponse.json({ thread, posts: [theirs] })),
+      http.get(blocksUrl, () => HttpResponse.json({ players })),
+      http.put(starterBlock, () => {
+        players = [
+          {
+            userId: 'p-starter',
+            username: 'Starter',
+            kind: 'block',
+            since: '2026-12-07T10:00:00Z',
+          },
+        ];
+        return HttpResponse.json({ userId: 'p-starter', kind: 'block' });
+      }),
+      http.delete(starterBlock, () => {
+        cleared = true;
+        players = [];
+        return HttpResponse.json({ userId: 'p-starter', kind: null });
+      })
+    );
+    const user = userEvent.setup();
+    renderThread();
+    const post = await screen.findByTestId('post-71');
+    await user.click(await within(post).findByRole('button', { name: 'Block' }));
+    expect(
+      await within(post).findByText(
+        'You blocked Starter. Their posts are hidden and their messages will not reach you.'
+      )
+    ).toBeInTheDocument();
+
+    await user.click(within(post).getByRole('button', { name: 'Unblock' }));
+    expect(await within(post).findByRole('button', { name: 'Mute' })).toBeInTheDocument();
+    expect(cleared).toBe(true);
+    expect(within(post).queryByText(/You blocked Starter/)).toBeNull();
+  });
+
+  it('says in words when the writer is a steward, never the server text', async () => {
+    server.use(
+      http.get(thread7, () => HttpResponse.json({ thread, posts: [theirs] })),
+      http.put(starterBlock, () =>
+        HttpResponse.json(
+          { success: false, code: 'playerBlockStaff', message: 'raw server words' },
+          { status: 400 }
+        )
+      )
+    );
+    const user = userEvent.setup();
+    renderThread();
+    const post = await screen.findByTestId('post-71');
+    await user.click(await within(post).findByRole('button', { name: 'Block' }));
+    expect(
+      await within(post).findByText('Stewards cannot be blocked or muted.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText('raw server words')).toBeNull();
+  });
+
+  it('says how many posts are hidden from this player', async () => {
+    server.use(
+      http.get(thread7, () => HttpResponse.json({ thread, posts: [mine], hiddenPostCount: 2 }))
+    );
+    renderThread();
+    expect(await screen.findByTestId('hidden-post-note')).toHaveTextContent(
+      '2 posts are hidden because you muted or blocked their writers.'
+    );
+  });
+
+  it('says nothing about hidden posts when none are hidden', async () => {
+    server.use(http.get(thread7, () => HttpResponse.json({ thread, posts: [theirs] })));
+    renderThread();
+    await screen.findByTestId('post-71');
+    expect(screen.queryByTestId('hidden-post-note')).toBeNull();
+  });
+});

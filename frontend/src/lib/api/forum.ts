@@ -82,6 +82,8 @@ export interface ThreadsResponse {
 export interface ThreadDetailResponse {
   thread: ForumThread;
   posts: ForumPost[];
+  /** Equoria-10fyr: published posts here by players the viewer blocked or muted. */
+  hiddenPostCount?: number;
 }
 
 export interface CreateThreadRequest {

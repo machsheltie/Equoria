@@ -8,6 +8,7 @@
  * 1. Account — username, recovery address, password change
  * 2. Display — accessibility preferences (applied by DisplayPreferencesApplier)
  * 3. Sound — sound-effects master toggle + previews
+ * 4. Muted & Blocked — undo a mute or block (Equoria-10fyr; the section owns its query)
  *
  * Owner ruling 2026-10-28 (q247, Equoria-apfwp): the Display switches work and
  * the Notifications switches are removed — nothing ever read them.
@@ -50,6 +51,7 @@ import {
 } from '@/lib/http/actionMessage';
 import { DisplaySection } from './settings/DisplaySection';
 import { SoundSection } from './settings/SoundSection';
+import { BlockedPlayersSection } from './settings/BlockedPlayersSection';
 
 const SettingsPage: React.FC = () => {
   const [activeSection, setActiveSection] = useState<string>('account');
@@ -327,6 +329,8 @@ const SettingsPage: React.FC = () => {
                 }
               />
             )}
+
+            {activeSection === 'blocked' && <BlockedPlayersSection />}
           </div>
         </div>
       </PageContainer>

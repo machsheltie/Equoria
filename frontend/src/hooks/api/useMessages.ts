@@ -9,10 +9,12 @@
  *   - useMessage(id)     → { data: { message: DirectMessage }, isLoading, error }
  *   - useSendMessage()   → mutation(SendMessageRequest)
  *   - useMarkRead()      → mutation(messageId)
+ *   - useReportMessage() → mutation({ messageId, reason, note? }) (Equoria-10fyr)
  */
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { messagesApi, SendMessageRequest } from '@/lib/api-client';
+import type { ForumReportReason } from '@/lib/api/forum';
 
 const inboxStaleTime = 30_000;
 const unreadStaleTime = 30_000;
@@ -102,6 +104,18 @@ export function useMarkRead() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['messages', 'inbox'] });
       queryClient.invalidateQueries({ queryKey: ['messages', 'unread-count'] });
+    },
+  });
+}
+
+/** Equoria-10fyr: report a received message; it then says it was reported. */
+export function useReportMessage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (args: { messageId: number; reason: ForumReportReason; note?: string }) =>
+      messagesApi.reportMessage(args.messageId, args.reason, args.note),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['messages', 'detail', variables.messageId] });
     },
   });
 }

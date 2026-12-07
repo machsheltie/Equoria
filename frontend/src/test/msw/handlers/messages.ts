@@ -110,4 +110,21 @@ export const messageHandlers = [
   }),
 
   http.patch(`${base}/api/v1/messages/:id/read`, () => HttpResponse.json({ success: true })),
+
+  // ── Reports and player blocks (Equoria-10fyr) ─────────────────────────────
+
+  http.post(`${base}/api/v1/messages/:id/report`, ({ params }) =>
+    HttpResponse.json({ messageId: Number(params.id), reportedByMe: true }, { status: 201 })
+  ),
+
+  http.get(`${base}/api/v1/player-blocks`, () => HttpResponse.json({ players: [] })),
+
+  http.put(`${base}/api/v1/player-blocks/:userId`, async ({ params, request }) => {
+    const body = (await request.json()) as { kind: 'block' | 'mute' };
+    return HttpResponse.json({ userId: String(params.userId), kind: body.kind });
+  }),
+
+  http.delete(`${base}/api/v1/player-blocks/:userId`, ({ params }) =>
+    HttpResponse.json({ userId: String(params.userId), kind: null })
+  ),
 ];

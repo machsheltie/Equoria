@@ -1,6 +1,10 @@
 /**
  * StaffForumReports: posts players have reported (Equoria-puj1e.3, owner ruling
- * q382). Moderators, admins and the owner.
+ * q382), and direct messages players have reported (Equoria-10fyr, BF-09B-10).
+ * Moderators, admins and the owner.
+ *
+ * A message report shows only the message reported, with its sender; the player who
+ * reported it is the one who received it.
  *
  * Oldest first: who reported whose post, why (and their note for Other), the post
  * itself and a link to its thread, where the Moderate tools edit or remove it.
@@ -29,28 +33,42 @@ const decideMessages = {
   409: 'Another steward has already decided this report.',
 };
 
+const decideMessageMessages = {
+  ...decideMessages,
+  403: 'You cannot decide a report about this message.',
+  404: 'This report is gone.',
+};
+
 function ReportRow({ report }: { report: ForumReportView }) {
   const decide = useDecideForumReport();
   const [note, setNote] = useState('');
-  const { post } = report;
+  const { post, message } = report;
   const send = (decision: 'resolve' | 'dismiss') =>
     decide.mutate({ reportId: report.id, decision, reason: note.trim() || undefined });
+  const when = formatDateTime(report.createdAt, staffTimeOptions);
 
   return (
     <li className="py-4" data-testid={`forum-report-${report.id}`}>
-      <p className="text-sm text-role-secondary">
-        {report.reporter.username} reported {post.author.username}&apos;s post in{' '}
-        <Link to={`/message-board/${post.thread.id}`} className="underline">
-          {post.thread.title}
-        </Link>{' '}
-        ({formatDateTime(report.createdAt, staffTimeOptions)})
-      </p>
+      {post ? (
+        <p className="text-sm text-role-secondary">
+          {report.reporter.username} reported {post.author.username}&apos;s post in{' '}
+          <Link to={`/message-board/${post.thread.id}`} className="underline">
+            {post.thread.title}
+          </Link>{' '}
+          ({when})
+        </p>
+      ) : (
+        <p className="text-sm text-role-secondary">
+          {report.reporter.username} reported a message from {message?.sender.username ?? '—'}
+          {message ? <> titled &ldquo;{message.subject}&rdquo;</> : null} ({when})
+        </p>
+      )}
       <p className="mt-2 text-sm text-[var(--text-primary)]">
         <strong>{reportReasonLabels[report.reason] ?? 'Other'}</strong>
         {report.note ? `: ${report.note}` : ''}
       </p>
       <blockquote className="mt-2 whitespace-pre-wrap break-words border-l-2 border-[var(--border-muted)] pl-3 text-role-secondary">
-        {post.content}
+        {post?.content ?? message?.content ?? '—'}
       </blockquote>
       <div className="mt-3 flex flex-col gap-3">
         <FormField label="Note for the ledger (optional)">
@@ -84,7 +102,10 @@ function ReportRow({ report }: { report: ForumReportView }) {
         </div>
       </div>
       {decide.isError && (
-        <InlineError className="mt-2" message={staffErrorMessage(decide.error, decideMessages)} />
+        <InlineError
+          className="mt-2"
+          message={staffErrorMessage(decide.error, post ? decideMessages : decideMessageMessages)}
+        />
       )}
     </li>
   );
@@ -105,7 +126,7 @@ export function StaffForumReports({ onCheckinRequired }: StaffForumReportsProps)
 
   let body: React.ReactNode;
   if (reports.isPending) {
-    body = <SectionLoading label="Loading reported posts" />;
+    body = <SectionLoading label="Loading reported posts and messages" />;
   } else if (reports.isError) {
     const { title, message } = userMessageFor(reports.error);
     body = <ErrorState title={title} message={message} />;
@@ -139,7 +160,7 @@ export function StaffForumReports({ onCheckinRequired }: StaffForumReportsProps)
   return (
     <StaffSection
       title="Reported posts"
-      intro="Posts players have reported. Moderate the post from its thread, then mark the report resolved; dismiss it if nothing needs doing."
+      intro="Posts and messages players have reported. Moderate a post from its thread, or the writer of a message from their account, then mark the report resolved; dismiss it if nothing needs doing."
     >
       {body}
     </StaffSection>

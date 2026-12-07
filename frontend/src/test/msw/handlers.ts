@@ -105,6 +105,10 @@
  * GET    /api/v1/messages/:id                     message detail
  * POST   /api/v1/messages                         send message
  * PATCH  /api/v1/messages/:id/read                mark as read
+ * POST   /api/v1/messages/:id/report              report a received message (Equoria-10fyr)
+ * GET    /api/v1/player-blocks                    my muted/blocked players (Equoria-10fyr)
+ * PUT    /api/v1/player-blocks/:userId            mute or block a player
+ * DELETE /api/v1/player-blocks/:userId            unmute or unblock a player
  *
  * ── Marketplace / Horse Trader (Equoria-m1ck) ────────────────────────────
  * GET    /api/v1/breeds                           breed catalog (combobox)

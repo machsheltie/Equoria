@@ -55,13 +55,25 @@ export interface ForumReportView {
   note: string | null;
   createdAt: string;
   reporter: { id: string; username: string };
+  /** A forum post report; null for a direct-message report. */
   post: {
     id: number;
     content: string;
     status: 'published' | 'held';
     author: { id: string; username: string };
     thread: { id: number; title: string };
-  };
+  } | null;
+  /**
+   * Equoria-10fyr: a direct-message report (the reporter received it); null for a
+   * post report. Only this message, never the rest of the conversation.
+   */
+  message?: {
+    id: number;
+    subject: string;
+    content: string;
+    createdAt: string;
+    sender: { id: string; username: string };
+  } | null;
 }
 
 export interface ForumReportsPage {

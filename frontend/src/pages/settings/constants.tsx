@@ -8,7 +8,7 @@
  */
 
 import React from 'react';
-import { User, Monitor, Volume2 } from 'lucide-react';
+import { User, Monitor, Volume2, UserX } from 'lucide-react';
 import { Switch } from '@/components/ui/form';
 import type { UserPreferences } from '@/lib/api-client';
 
@@ -58,6 +58,8 @@ export const sections: SettingsSection[] = [
   { id: 'account', title: 'Account', icon: <User className="w-4 h-4" /> },
   { id: 'display', title: 'Display', icon: <Monitor className="w-4 h-4" /> },
   { id: 'sound', title: 'Sound', icon: <Volume2 className="w-4 h-4" /> },
+  // Equoria-10fyr (BF-09B-10): undo a mute or block made from a post or message.
+  { id: 'blocked', title: 'Muted & Blocked', icon: <UserX className="w-4 h-4" /> },
 ];
 
 /**

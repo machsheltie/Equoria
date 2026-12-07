@@ -10,6 +10,10 @@
  * PageContainer(content) + PageHeader, Surface panels for posts/reply box,
  * canonical Textarea, Skeleton / ErrorState / EmptyState async states,
  * role-token colors. Long thread titles and post bodies wrap (break-words).
+ *
+ * Equoria-10fyr (owner ruling BF-09B-10): a player may mute or block the writer of
+ * someone else's post from the post itself. Posts by players they muted or blocked
+ * are left out by the server; the page says how many, since the player chose it.
  */
 
 import React, { useState, useEffect } from 'react';
@@ -25,6 +29,7 @@ import { Textarea } from '@/components/ui/form';
 import { Skeleton, ErrorState, InlineError } from '@/components/ui/state';
 import EmptyState from '@/components/ui/EmptyState';
 import { PostReport } from '@/components/forum/PostReport';
+import { PlayerSafetyControls } from '@/components/community/PlayerSafetyControls';
 import { PostStewardTools } from '@/components/forum/PostStewardTools';
 import { forumPostErrorMessage, heldLabel } from '@/components/forum/forumModeration';
 import { useOptionalAuth } from '@/contexts/AuthContext';
@@ -50,8 +55,10 @@ const PostCard: React.FC<{
   canModerate: boolean;
   /** A signed-in player reading someone else's published post may report it (q382). */
   canReport: boolean;
+  /** ...and mute or block its writer (Equoria-10fyr); stewards see everyone. */
+  canBlock: boolean;
   onRemoved: (removed: 'post' | 'thread') => void;
-}> = ({ post, isFirst, canModerate, canReport, onRemoved }) => (
+}> = ({ post, isFirst, canModerate, canReport, canBlock, onRemoved }) => (
   <Surface
     variant="panel"
     className={isFirst ? 'border-[var(--role-accent-border)]' : undefined}
@@ -87,12 +94,19 @@ const PostCard: React.FC<{
         <p className="text-sm text-role-secondary leading-relaxed whitespace-pre-wrap break-words">
           {post.content}
         </p>
-        {canReport && (
-          <PostReport
-            threadId={post.threadId}
-            postId={post.id}
-            reported={post.reportedByMe === true}
-          />
+        {(canReport || canBlock) && (
+          <div className="community-actions">
+            {canReport && (
+              <PostReport
+                threadId={post.threadId}
+                postId={post.id}
+                reported={post.reportedByMe === true}
+              />
+            )}
+            {canBlock && (
+              <PlayerSafetyControls userId={post.author.id} username={post.author.username} />
+            )}
+          </div>
         )}
         {canModerate && (
           <PostStewardTools
@@ -112,7 +126,7 @@ const MessageThreadPage: React.FC = () => {
   const { threadId } = useParams<{ threadId: string }>();
   const id = parseInt(threadId ?? '0', 10);
 
-  const { thread, posts, isLoading, error } = useThread(id || null);
+  const { thread, posts, hiddenPostCount, isLoading, error } = useThread(id || null);
   const createPost = useCreatePost();
   const incrementView = useIncrementView();
   const queryClient = useQueryClient();
@@ -247,10 +261,20 @@ const MessageThreadPage: React.FC = () => {
                 canReport={
                   viewerId !== undefined && post.author.id !== viewerId && post.status !== 'held'
                 }
+                canBlock={!isSteward && viewerId !== undefined && post.author.id !== viewerId}
                 onRemoved={onRemoved}
               />
             ))}
           </div>
+        )}
+
+        {!isLoading && !error && thread && hiddenPostCount > 0 && (
+          <p className="text-sm text-role-muted mb-8" data-testid="hidden-post-note">
+            {hiddenPostCount === 1
+              ? '1 post is hidden because you muted or blocked its writer.'
+              : `${hiddenPostCount} posts are hidden because you muted or blocked their writers.`}{' '}
+            You can change that in Settings.
+          </p>
         )}
 
         {!isLoading && thread && (

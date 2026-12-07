@@ -1,0 +1,92 @@
+/**
+ * BlockedPlayersSection: the players this player muted or blocked, each with a
+ * one-click undo (Equoria-10fyr, owner ruling BF-09B-10).
+ *
+ * The real section, hooks and api-client; MSW stubs the HTTP boundary. Loading,
+ * error (with a working Try Again), empty and the list are four distinct states.
+ */
+
+import React from 'react';
+import { describe, it, expect } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { server } from '@/test/msw/server';
+import { BlockedPlayersSection } from '../BlockedPlayersSection';
+
+const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const blocksUrl = `${base}/api/v1/player-blocks`;
+
+const muted = { userId: 'p-1', username: 'Willow', kind: 'mute', since: '2026-12-07T09:00:00Z' };
+const blocked = {
+  userId: 'p-2',
+  username: 'Bramble',
+  kind: 'block',
+  since: '2026-12-06T09:00:00Z',
+};
+
+function renderSection() {
+  const qc = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={qc}>
+      <BlockedPlayersSection />
+    </QueryClientProvider>
+  );
+}
+
+describe('BlockedPlayersSection', () => {
+  it('lists each muted or blocked player with the matching undo, and undoes one', async () => {
+    let players = [muted, blocked];
+    let clearedId: string | null = null;
+    server.use(
+      http.get(blocksUrl, () => HttpResponse.json({ players })),
+      http.delete(`${blocksUrl}/:userId`, ({ params }) => {
+        clearedId = String(params.userId);
+        players = players.filter((p) => p.userId !== clearedId);
+        return HttpResponse.json({ userId: clearedId, kind: null });
+      })
+    );
+    const user = userEvent.setup();
+    renderSection();
+
+    const willow = await screen.findByTestId('blocked-player-p-1');
+    expect(willow).toHaveTextContent('Willow');
+    expect(willow).toHaveTextContent('Muted');
+    expect(within(willow).getByRole('button', { name: 'Unmute' })).toBeInTheDocument();
+    const bramble = screen.getByTestId('blocked-player-p-2');
+    expect(bramble).toHaveTextContent('Blocked');
+
+    await user.click(within(bramble).getByRole('button', { name: 'Unblock' }));
+    expect(clearedId).toBe('p-2');
+    expect(await screen.findByTestId('blocked-player-p-1')).toBeInTheDocument();
+    await screen.findByText('Willow');
+    expect(screen.queryByTestId('blocked-player-p-2')).toBeNull();
+  });
+
+  it('says plainly when nobody is muted or blocked', async () => {
+    server.use(http.get(blocksUrl, () => HttpResponse.json({ players: [] })));
+    renderSection();
+    expect(await screen.findByText('You have not muted or blocked anyone.')).toBeInTheDocument();
+  });
+
+  it('shows an error with a Try Again that refetches, never an empty list', async () => {
+    let calls = 0;
+    server.use(
+      http.get(blocksUrl, () => {
+        calls += 1;
+        return calls === 1
+          ? HttpResponse.json({ success: false, message: 'boom' }, { status: 500 })
+          : HttpResponse.json({ players: [muted] });
+      })
+    );
+    const user = userEvent.setup();
+    renderSection();
+    expect(await screen.findByText('Could not load your list')).toBeInTheDocument();
+    expect(screen.queryByText('You have not muted or blocked anyone.')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Try Again' }));
+    expect(await screen.findByTestId('blocked-player-p-1')).toBeInTheDocument();
+  });
+});
