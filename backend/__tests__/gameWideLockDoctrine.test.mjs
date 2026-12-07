@@ -424,6 +424,29 @@ describe('game-wide lock doctrine check: catalog, allowlist pins, pragma parity,
     );
   });
 
+  it('fails a none file that loads the database or a process through another loader (review 1 minor 1)', () => {
+    const none = '/**\n * @gameWideLock none\n */\n';
+    const nodeModule = "import { createRequire } from 'node:module';\n";
+    const root = makeTempTree({
+      'backend/__tests__/boundLoader.test.mjs': `${none}${nodeModule}const load = createRequire(import.meta.url);\nconst pg = load('pg');\n`,
+      'backend/__tests__/passedLoader.test.mjs': `${none}${nodeModule}const make = createRequire;\n`,
+      'backend/__tests__/requireActual.test.mjs': `${none}const pg = jest.requireActual('pg');\n`,
+      'backend/__tests__/builtin.test.mjs': `${none}const cp = process.getBuiltinModule('child_process');\n`,
+      'backend/__tests__/crossSpawn.test.mjs': `${none}import spawn from 'cross-spawn';\n`,
+      'backend/__tests__/queryBuilder.test.mjs': `${none}import knex from 'knex';\n`,
+      'backend/__tests__/docblock.test.mjs': `${none}${nodeModule}const load = createRequire(import.meta.url);\nconst docblock = load('jest-docblock');\n`,
+    });
+    const result = scanGameWideLock(root, noAllowlist);
+    expect(result.violations.map(v => `${v.file} ${v.kind} ${v.message.split(', but ')[1]}`)).toEqual([
+      'backend/__tests__/boundLoader.test.mjs noneTouchesDatabase backend/__tests__/boundLoader.test.mjs:6 loads pg, a database client; take the lock (remove the pragma) or drop the load',
+      'backend/__tests__/builtin.test.mjs noneTouchesDatabase backend/__tests__/builtin.test.mjs:4 loads child_process, which starts code the check cannot follow; take the lock (remove the pragma) or drop the load',
+      'backend/__tests__/crossSpawn.test.mjs noneTouchesDatabase backend/__tests__/crossSpawn.test.mjs:4 loads cross-spawn, which starts code the check cannot follow; take the lock (remove the pragma) or drop the load',
+      'backend/__tests__/passedLoader.test.mjs noneTouchesDatabase backend/__tests__/passedLoader.test.mjs:5 loads a module by a computed name the check cannot follow; take the lock (remove the pragma) or drop the load',
+      'backend/__tests__/queryBuilder.test.mjs noneTouchesDatabase backend/__tests__/queryBuilder.test.mjs:4 loads knex, a database client; take the lock (remove the pragma) or drop the load',
+      'backend/__tests__/requireActual.test.mjs noneTouchesDatabase backend/__tests__/requireActual.test.mjs:4 loads pg, a database client; take the lock (remove the pragma) or drop the load',
+    ]);
+  });
+
   /** A minimal cron service: registry, one job, the CronJobService class, an impl module, the lifecycle file. */
   const cronTree = ({ method, implCallee }) => ({
     'backend/services/jobs/index.mjs':
@@ -522,9 +545,219 @@ describe('game-wide lock doctrine check: catalog, allowlist pins, pragma parity,
       }
     }
     expect(reached.size).toBe(jobImports.length);
-    // Underlying functions three steps down are reached, not just the wrappers.
-    for (const name of ['purgeStaleStaffCheckinRecords', 'purgeSettledEmails', 'runEmailOutbox', 'recordShowFailure']) {
+    // The walk follows a run's calls at any depth across backend/ (services/jobs,
+    // modules/, utils/), not just the wrappers: the functions under the wrappers,
+    // and those reached only through modules/ and utils/ (review 1's four).
+    for (const name of [
+      'purgeStaleStaffCheckinRecords',
+      'purgeSettledEmails',
+      'runEmailOutbox',
+      'recordShowFailure',
+      'autoRetireOverdueTrainers',
+      'retireRidersAtTheirAge',
+      'noticeRidersRetiringNextWeek',
+      'tickEveryActiveStaff',
+    ]) {
       expect(result.names.has(name)).toBe(true);
     }
+  });
+});
+
+describe('game-wide lock doctrine check: the cron walk follows every call at any depth (Equoria-umw66 review 1)', () => {
+  /**
+   * A cron service whose one job runs the catalogued purgeExpiredAuditLogs; the
+   * impl module reaches an uncatalogued all-row purgeEverything in the shape
+   * under test. `rows` is backend/modules/rows/index.mjs.
+   */
+  const plantedTree = (impl, rows) => ({
+    'backend/services/jobs/index.mjs':
+      "import sweepJob from './sweepJob.mjs';\n\nexport const cronJobRegistry = Object.freeze([\n  sweepJob,\n]);\n",
+    'backend/services/jobs/sweepJob.mjs':
+      "export default Object.freeze({\n  jobName: 'sweep',\n  schedule: '0 1 * * *',\n  run: service => service.purgeExpiredAuditLogs(),\n});\n",
+    'backend/services/cronJobs.mjs': [
+      "import * as sweepImpl from './jobs/impl/sweep.mjs';",
+      '',
+      'class CronJobService {',
+      '  start() {}',
+      '',
+      '  stop() {}',
+      '',
+      '  async purgeExpiredAuditLogs() {',
+      '    return sweepImpl.purgeExpiredAuditLogs();',
+      '  }',
+      '}',
+      '',
+      'export default new CronJobService();',
+      '',
+    ].join('\n'),
+    'backend/services/cronJobService.mjs': 'export function initializeCronJobs() {}\n',
+    'backend/services/jobs/impl/sweep.mjs': impl,
+    'backend/modules/rows/index.mjs': rows,
+    'packages/database/prismaClient.mjs':
+      "const { PrismaClient } = await import('@prisma/client');\n\nexport default new PrismaClient();\n",
+  });
+  const purgeEverything = [
+    "import prisma from '../../../packages/database/prismaClient.mjs';",
+    '',
+    'export async function purgeEverything() {',
+    '  return prisma.row.deleteMany({});',
+    '}',
+    '',
+  ].join('\n');
+  const stopOnly = { ...noAllowlist, cronNames: [{ name: 'stop', reason: 'stops the schedule' }] };
+  const notCatalogued = result => result.violations.map(v => `${v.kind} ${v.message.split(' ')[0]}`);
+
+  it('follows an arrow function held in a const', () => {
+    const impl = [
+      "import { purgeEverything } from '../../../modules/rows/index.mjs';",
+      '',
+      'const sweep = async () => purgeEverything();',
+      '',
+      'export async function purgeExpiredAuditLogs() {',
+      '  await sweep();',
+      '}',
+      '',
+    ].join('\n');
+    const result = checkCronCatalog(makeTempTree(plantedTree(impl, purgeEverything)), stopOnly);
+    expect(notCatalogued(result)).toEqual(['cronEntryNotCatalogued purgeEverything']);
+    expect(result.violations[0].message).toContain(
+      'registry job sweep -> CronJobService.purgeExpiredAuditLogs -> purgeExpiredAuditLogs -> sweep -> purgeEverything',
+    );
+    expect(result.violations[0].message).toContain('reaches backend/modules/rows/index.mjs:4 deleteMany');
+  });
+
+  it('follows a method of a default-imported object', () => {
+    const impl = [
+      "import rows from '../../../modules/rows/index.mjs';",
+      '',
+      'export async function purgeExpiredAuditLogs() {',
+      '  return rows.purgeEverything();',
+      '}',
+      '',
+    ].join('\n');
+    const rows = `${purgeEverything}export default { purgeEverything };\n`;
+    const result = checkCronCatalog(makeTempTree(plantedTree(impl, rows)), stopOnly);
+    expect(notCatalogued(result)).toEqual(['cronEntryNotCatalogued purgeEverything']);
+  });
+
+  it('follows this.method inside an object literal', () => {
+    const impl = [
+      "import rows from '../../../modules/rows/index.mjs';",
+      '',
+      'export async function purgeExpiredAuditLogs() {',
+      '  return rows.purge();',
+      '}',
+      '',
+    ].join('\n');
+    const rows = `${purgeEverything}export default {\n  purge() {\n    return this.purgeAll();\n  },\n  purgeAll() {\n    return purgeEverything();\n  },\n};\n`;
+    const result = checkCronCatalog(makeTempTree(plantedTree(impl, rows)), stopOnly);
+    expect(notCatalogued(result)).toEqual([
+      'cronEntryNotCatalogued purge',
+      'cronEntryNotCatalogued purgeAll',
+      'cronEntryNotCatalogued purgeEverything',
+    ]);
+  });
+
+  it('follows a function loaded with import()', () => {
+    const impl = [
+      'export async function purgeExpiredAuditLogs() {',
+      "  const { purgeEverything } = await import('../../../modules/rows/index.mjs');",
+      '  return purgeEverything();',
+      '}',
+      '',
+    ].join('\n');
+    const result = checkCronCatalog(makeTempTree(plantedTree(impl, purgeEverything)), stopOnly);
+    expect(notCatalogued(result)).toEqual(['cronEntryNotCatalogued purgeEverything']);
+  });
+
+  it('follows a callee through modules/ into utils/', () => {
+    const impl = [
+      "import { sweepRows } from '../../../modules/rows/index.mjs';",
+      '',
+      'export async function purgeExpiredAuditLogs() {',
+      '  return sweepRows();',
+      '}',
+      '',
+    ].join('\n');
+    const rows = [
+      "import { purgeEverything } from '../../utils/rowSweep.mjs';",
+      '',
+      'export async function sweepRows() {',
+      '  return purgeEverything();',
+      '}',
+      '',
+    ].join('\n');
+    const tree = {
+      ...plantedTree(impl, rows),
+      'backend/utils/rowSweep.mjs': purgeEverything.replace('../../../packages', '../../packages'),
+    };
+    const allowlist = {
+      ...stopOnly,
+      cronNames: [...stopOnly.cronNames, { name: 'sweepRows', reason: 'planted wrapper' }],
+    };
+    const result = checkCronCatalog(makeTempTree(tree), allowlist);
+    expect(notCatalogued(result)).toEqual(['cronEntryNotCatalogued purgeEverything']);
+    expect(result.violations[0].message).toContain('-> sweepRows -> purgeEverything');
+  });
+
+  it('fails closed on a load or a member it cannot resolve statically', () => {
+    const shapes = {
+      computed: '  const mod = await import(rowsPath);\n  return mod.purgeEverything();\n',
+      thenChain: "  return import('../../../modules/rows/index.mjs').then(m => m.purgeEverything());\n",
+      createRequire: '  const load = createRequire(import.meta.url);\n  return load(rowsPath).purgeEverything();\n',
+      missingMember: '  return rows.purgeEverythingElse();\n',
+    };
+    for (const [shape, body] of Object.entries(shapes)) {
+      const impl = [
+        "import { createRequire } from 'node:module';",
+        "import rows from '../../../modules/rows/index.mjs';",
+        '',
+        "const rowsPath = '../../../modules/rows/index.mjs';",
+        '',
+        'export async function purgeExpiredAuditLogs() {',
+        `${body}}`,
+        '',
+      ].join('\n');
+      const rows = `${purgeEverything}export default { purgeEverything };\n`;
+      const result = checkCronCatalog(makeTempTree(plantedTree(impl, rows)), stopOnly);
+      expect([shape, result.violations.map(v => `${v.file} ${v.kind}`)]).toEqual([
+        shape,
+        ['backend/services/jobs/impl/sweep.mjs cronUnreadable'],
+      ]);
+      expect(result.violations[0].message).toContain('the cron walk fails closed');
+    }
+  });
+
+  it('exempts a function that reaches no database operation only in a listed module, and keeps one that does', () => {
+    const impl = [
+      "import { cutoffFor } from '../../../utils/retention.mjs';",
+      "import { purgeEverything } from '../../../modules/rows/index.mjs';",
+      '',
+      'export async function purgeExpiredAuditLogs() {',
+      '  cutoffFor(30);',
+      '  return purgeEverything();',
+      '}',
+      '',
+    ].join('\n');
+    const tree = {
+      ...plantedTree(impl, purgeEverything),
+      'backend/utils/retention.mjs': 'export function cutoffFor(days) {\n  return days * 2;\n}\n',
+    };
+    const root = makeTempTree(tree);
+    expect(notCatalogued(checkCronCatalog(root, stopOnly))).toEqual([
+      'cronEntryNotCatalogued cutoffFor',
+      'cronEntryNotCatalogued purgeEverything',
+    ]);
+    const listed = {
+      ...stopOnly,
+      cronModules: ['backend/utils/retention.mjs', 'backend/modules/rows/index.mjs', 'backend/utils/gone.mjs'],
+    };
+    expect(checkCronCatalog(root, listed).violations.map(v => `${v.kind} ${v.message}`)).toEqual([
+      expect.stringMatching(
+        /^cronEntryNotCatalogued purgeEverything .*reaches backend\/modules\/rows\/index\.mjs:4 deleteMany/,
+      ),
+      'staleAllowlist cronModulesWithoutDatabase entry backend/modules/rows/index.mjs exempts no function the cron walk reaches',
+      'staleAllowlist cronModulesWithoutDatabase entry backend/utils/gone.mjs exempts no function the cron walk reaches',
+    ]);
   });
 });
