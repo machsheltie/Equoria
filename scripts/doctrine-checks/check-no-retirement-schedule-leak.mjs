@@ -95,14 +95,19 @@
 // The groom schedule module is NOT exempt from this pattern: only the three rider
 // owner files are, so it is scanned for the rider name like every other file.
 // The raw table name `rider_retirement_schedules` (the `@@map` of that model) is
-// flagged too, so raw SQL cannot reach the age without the relation name. Its one
-// legitimate user outside the owners is the time-back undo,
+// flagged too (case-insensitively, as Postgres folds unquoted names), so raw SQL
+// cannot reach the age without the relation name. Its one legitimate user
+// outside the owners is the time-back undo,
 // `backend/modules/staff/services/timeBackRules.mjs`, exempted by full path
-// (`riderRawTableExemptFiles`); it resets only the `noticeSentAt` clock.
+// (`riderRawTableExemptFiles`) for the TABLE-NAME pattern only: every other
+// pattern is still checked in that file, and a table-name line that also names
+// the `retirementAge` column is still a violation. It resets only the
+// `noticeSentAt` clock.
 // Raw SQL that builds the table name from pieces is still invisible (see the
-// limits above). Line comments are stripped only where the `//` is outside a
-// string literal.
-// Matched as a whole identifier, case-sensitive: `riderRetirementScheduleService.mjs`
+// limits above). Comments are stripped by `stripComments`, a one-pass scan that
+// understands string, template and regex literals (see its docstring).
+// The relation name is matched as a whole identifier, case-sensitive:
+// `riderRetirementScheduleService.mjs`
 // import paths do not match, and the capitalised model/table name
 // `RiderRetirementSchedule` (time-back classification strings, the backfill
 // script) is not the payload-reaching relation and is not scanned. Tests are not
@@ -151,33 +156,192 @@ export const riderOwnerFiles = new Set([
 ]);
 
 // Raw-SQL spelling of the same table (`@@map("rider_retirement_schedules")`).
-export const riderRawTableRx = /(?<![A-Za-z0-9_$])rider_retirement_schedules(?![A-Za-z0-9_$])/;
+// Case-insensitive: Postgres folds unquoted identifiers, so `RIDER_RETIREMENT_SCHEDULES`
+// reaches the same table (Equoria-w4ep5).
+export const riderRawTableRx = /(?<![A-Za-z0-9_$])rider_retirement_schedules(?![A-Za-z0-9_$])/i;
 
 // The time-back undo resets the notice clock by table name; it never reads the age.
+// The exemption covers ONLY the table-name pattern (every other pattern is still
+// checked in that file) and only on a line that does not also name the
+// `retirementAge` column (`riderAgeColumnRx`), so a read of the age cannot hide
+// behind it (Equoria-w4ep5).
 export const riderRawTableExemptFiles = new Set([
   'backend/modules/staff/services/timeBackRules.mjs',
 ]);
+export const riderAgeColumnRx = /retirementAge/i;
+
+// Words after which a `/` begins a regular-expression literal, not a division.
+const regexPrecedingWords = new Set([
+  'return',
+  'typeof',
+  'case',
+  'do',
+  'else',
+  'in',
+  'of',
+  'void',
+  'delete',
+  'throw',
+  'new',
+  'yield',
+  'await',
+  'instanceof',
+]);
+
+// Previous significant characters after which a `/` is a division: the end of a
+// value (identifier, number, closing bracket, string, regex).
+const valueEndRx = /[A-Za-z0-9_$)\]'"`]/;
 
 /**
- * Remove a trailing `//` comment, but only where the `//` is outside a string
- * literal (single, double or template quote), so `'http://x', include: {...}`
- * keeps its code. Per-line scan: a template literal spanning lines is treated as
- * ending at the line break, which can only make the scan stricter, never blinder.
+ * Remove every comment from JavaScript source, keeping the line structure so a
+ * violation's line number still matches the file. Line comments are cut; block
+ * comments become spaces (newlines kept). One pass over the whole file, so the
+ * state carries across lines:
+ *
+ *  - string literals (single, double) and template literals (including
+ *    `${ ... }` code inside them) hide a `//` or a block-comment opener, and a
+ *    block comment is never opened by a `'dir/*'` string;
+ *  - regular-expression literals are recognised (a `/` after an operator,
+ *    opening bracket, comma, statement start or keyword such as `return`), so a
+ *    quote or `//` or `/*` inside a regex cannot open a string or comment and
+ *    hide the code after it. Regex text is KEPT as code, which can only make the
+ *    scan flag more, never less.
+ *
+ * Fallback when the guess is wrong: a `/` with no closing `/` on the same line is
+ * a division, not a regex. Division misread as a regex keeps its text as code
+ * (over-reports). A regex misread as a division is the dangerous direction, so
+ * the regex reading wins whenever the preceding token allows it. A `//` or a
+ * block-comment opener is always a comment (an empty regex is not valid JS).
+ * Unterminated single/double strings end at the line break, as in JS.
  */
-export function stripLineComment(line) {
-  let quote = null;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (quote) {
-      if (ch === '\\') i++;
-      else if (ch === quote) quote = null;
-    } else if (ch === "'" || ch === '"' || ch === '`') {
-      quote = ch;
-    } else if (ch === '/' && line[i + 1] === '/') {
-      return line.slice(0, i);
+export function stripComments(source) {
+  let out = '';
+  let i = 0;
+  const n = source.length;
+  // Brace depth of the code inside each open `${ ... }`, innermost last.
+  const templateDepths = [];
+  let braceDepth = 0;
+  // Last significant (non-whitespace, non-comment) code character and word.
+  let lastSig = '';
+  let lastWord = '';
+
+  const readTemplate = () => {
+    // `i` sits just after the opening backtick or a `}` closing a `${`.
+    while (i < n) {
+      const ch = source[i];
+      if (ch === '\\') {
+        out += source.slice(i, i + 2);
+        i += 2;
+      } else if (ch === '`') {
+        out += ch;
+        i++;
+        lastSig = '`';
+        lastWord = '';
+        return;
+      } else if (ch === '$' && source[i + 1] === '{') {
+        out += '${';
+        i += 2;
+        templateDepths.push(braceDepth);
+        braceDepth++;
+        lastSig = '{';
+        lastWord = '';
+        return;
+      } else {
+        out += ch;
+        i++;
+      }
+    }
+  };
+
+  while (i < n) {
+    const ch = source[i];
+    const next = source[i + 1];
+
+    if (ch === '/' && next === '/') {
+      while (i < n && source[i] !== '\n') i++;
+    } else if (ch === '/' && next === '*') {
+      const end = source.indexOf('*/', i + 2);
+      const stop = end === -1 ? n : end + 2;
+      out += source.slice(i, stop).replace(/[^\n]/g, ' ');
+      i = stop;
+    } else if (ch === "'" || ch === '"') {
+      let j = i + 1;
+      while (j < n && source[j] !== ch && source[j] !== '\n') {
+        j += source[j] === '\\' ? 2 : 1;
+      }
+      const stop = source[j] === ch ? j + 1 : Math.min(j, n);
+      out += source.slice(i, stop);
+      i = stop;
+      lastSig = ch;
+      lastWord = '';
+    } else if (ch === '`') {
+      out += ch;
+      i++;
+      readTemplate();
+    } else if (ch === '/') {
+      const regexAllowed =
+        lastSig === '' || !valueEndRx.test(lastSig) || regexPrecedingWords.has(lastWord);
+      let end = -1;
+      if (regexAllowed) {
+        let j = i + 1;
+        let inClass = false;
+        while (j < n && source[j] !== '\n') {
+          const c = source[j];
+          if (c === '\\') j++;
+          else if (c === '[') inClass = true;
+          else if (c === ']') inClass = false;
+          else if (c === '/' && !inClass) {
+            end = j;
+            break;
+          }
+          j++;
+        }
+      }
+      if (end === -1) {
+        out += ch; // division
+        i++;
+        lastSig = '/';
+        lastWord = '';
+      } else {
+        out += source.slice(i, end + 1);
+        i = end + 1;
+        lastSig = ')'; // a regex ends a value: the next `/` is a division
+        lastWord = '';
+      }
+    } else {
+      if (ch === '{') braceDepth++;
+      else if (ch === '}') {
+        braceDepth--;
+        if (templateDepths.length > 0 && templateDepths[templateDepths.length - 1] === braceDepth) {
+          templateDepths.pop();
+          out += ch;
+          i++;
+          readTemplate();
+          continue;
+        }
+      }
+      if (/[A-Za-z0-9_$]/.test(ch)) {
+        lastWord = /[A-Za-z0-9_$]/.test(source[i - 1] || '') ? lastWord + ch : ch;
+        lastSig = ch;
+      } else if (!/\s/.test(ch)) {
+        lastSig = ch;
+        lastWord = '';
+      }
+      out += ch;
+      i++;
     }
   }
-  return line;
+  return out;
+}
+
+/**
+ * Remove a trailing `//` comment from one line, using the same string- and
+ * regex-aware scan as `stripComments`, so `'http://x', include: {...}` and
+ * `/\/\//g, include: {...}` both keep their code. A block comment on the line is
+ * blanked too.
+ */
+export function stripLineComment(line) {
+  return stripComments(line);
 }
 
 export const riderScheduleRx = /(?<![A-Za-z0-9_$])riderRetirementSchedule(?![A-Za-z0-9_$])/;
@@ -271,12 +435,12 @@ export function scanRetirementScheduleLeaks(repoRoot) {
 
     const source = readScannedFileSyncTolerant(file, 'no-retirement-schedule-leak');
     if (source === null) continue; // vanished mid-scan (ENOENT) — skip, noticed
-    const lines = source
-      .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' ')) // strip block comments
-      .split(/\r?\n/);
+    const lines = source.split(/\r?\n/);
+    // Whole-file, string- and regex-aware comment strip; line numbers preserved.
+    const codeLines = stripComments(source).split(/\r?\n/);
 
     for (let i = 0; i < lines.length; i++) {
-      const code = stripLineComment(lines[i]); // strip trailing line comment
+      const code = codeLines[i];
 
       if (checkReExport && (reExportListRx.test(code) || reExportStarRx.test(code))) {
         violations.push({
@@ -297,7 +461,11 @@ export function scanRetirementScheduleLeaks(repoRoot) {
           snippet: lines[i].trim().slice(0, 120),
         });
       }
-      if (!isRiderOwner && !riderRawTableExemptFiles.has(rel) && riderRawTableRx.test(code)) {
+      if (
+        !isRiderOwner &&
+        riderRawTableRx.test(code) &&
+        !(riderRawTableExemptFiles.has(rel) && !riderAgeColumnRx.test(code))
+      ) {
         violations.push({
           kind: 'rider-schedule-table',
           file: rel,

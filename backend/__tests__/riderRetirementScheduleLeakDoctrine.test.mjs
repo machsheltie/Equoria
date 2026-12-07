@@ -133,3 +133,99 @@ describe('retirement-schedule leak check: rider relation (Equoria-mt4f9)', () =>
     expect(stripLineComment("const u = 'a\\'//'; // note")).toBe("const u = 'a\\'//'; ");
   });
 });
+
+describe('retirement-schedule leak check: comment stripping and exemptions (Equoria-w4ep5)', () => {
+  const riderLeakLine = 'export const q = { include: { riderRetirementSchedule: true } };';
+  const controller = 'backend/modules/riders/controllers/riderStripLeak.mjs';
+
+  it('does not let a // inside a regex literal hide a leak on the same line', () => {
+    const root = makeTempTree({
+      [controller]:
+        "export const f = s => s.replace(/\\/\\//g, ''), q = { include: { riderRetirementSchedule: true } };\n",
+    });
+    expect(scanRetirementScheduleLeaks(root)).toMatchObject([{ kind: 'rider-schedule', file: controller, line: 1 }]);
+  });
+  it('does not let a quote inside a regex literal stop a real trailing comment being stripped', () => {
+    const root = makeTempTree({
+      [controller]: "export const r = /'/; // riderRetirementSchedule is hidden\n",
+    });
+    expect(scanRetirementScheduleLeaks(root)).toEqual([]);
+    expect(stripLineComment("const r = /'/; // note")).toBe("const r = /'/; ");
+  });
+
+  it('does not let a /* inside a regex character class open a block comment', () => {
+    const root = makeTempTree({
+      [controller]: `export const r = /[/*]/;\n${riderLeakLine}\nexport const z = 1; /* end */\n`,
+    });
+    expect(scanRetirementScheduleLeaks(root)).toMatchObject([{ kind: 'rider-schedule', line: 2 }]);
+  });
+
+  it('still reads division and a following comment correctly', () => {
+    expect(stripLineComment('const h = total / 2; // riderRetirementSchedule')).toBe('const h = total / 2; ');
+    expect(stripLineComment('const h = (a + b) / c / d; // note')).toBe('const h = (a + b) / c / d; ');
+    expect(stripLineComment('const r = x.split(/,/); // note')).toBe('const r = x.split(/,/); ');
+    const root = makeTempTree({
+      [controller]: 'export const h = (a, b) => a / b; // riderRetirementSchedule in a comment\n',
+    });
+    expect(scanRetirementScheduleLeaks(root)).toEqual([]);
+  });
+
+  it('matches the raw table name case-insensitively', () => {
+    const upper = 'backend/modules/riders/controllers/riderUpperTable.mjs';
+    const mixed = 'backend/modules/riders/controllers/riderMixedTable.mjs';
+    const root = makeTempTree({
+      [upper]: 'export const q = p => p.$queryRaw`SELECT 1 FROM RIDER_RETIREMENT_SCHEDULES`;\n',
+      [mixed]: 'export const q = "SELECT 1 FROM Rider_Retirement_Schedules";\n',
+    });
+    expect(scanRetirementScheduleLeaks(root).map(v => [v.kind, v.file])).toEqual(
+      expect.arrayContaining([
+        ['rider-schedule-table', upper],
+        ['rider-schedule-table', mixed],
+      ]),
+    );
+  });
+
+  it('does not let a quoted /* hide the lines after it up to the next */', () => {
+    const root = makeTempTree({
+      [controller]: `export const g = 'dir/*';\n${riderLeakLine}\nexport const h = '*/';\n`,
+    });
+    expect(scanRetirementScheduleLeaks(root)).toMatchObject([{ kind: 'rider-schedule', line: 2 }]);
+  });
+
+  it('does not let a /* in a double-quoted or template string hide later lines', () => {
+    const root = makeTempTree({
+      [controller]: `export const g = ["src/**/*.mjs", \`lib/*\`];\n${riderLeakLine}\nexport const h = "*/";\n`,
+    });
+    expect(scanRetirementScheduleLeaks(root)).toMatchObject([{ kind: 'rider-schedule', line: 2 }]);
+  });
+
+  it('still strips a real block comment, including one that mentions a quote', () => {
+    const root = makeTempTree({
+      [controller]:
+        '/* it\'s riderRetirementSchedule */\n/*\n * "riderRetirementSchedule"\n */\nexport const ok = 1;\n',
+    });
+    expect(scanRetirementScheduleLeaks(root)).toEqual([]);
+  });
+
+  it('checks every other pattern in the time-back file; only the bare table name is exempt', () => {
+    const timeBack = 'backend/modules/staff/services/timeBackRules.mjs';
+    const root = makeTempTree({
+      [timeBack]: [
+        'export const a = { include: { riderRetirementSchedule: true } };',
+        'export const b = { include: { retirementSchedule: true } };',
+        "import { ensureRetirementSchedule } from './x.mjs';",
+        'export { drawRetirementAge } from "./y.mjs";',
+        'export const c = "UPDATE rider_retirement_schedules SET \\"noticeSentAt\\" = NULL";',
+        'export const d = "SELECT \\"retirementAge\\" FROM rider_retirement_schedules";',
+        '',
+      ].join('\n'),
+    });
+    expect(scanRetirementScheduleLeaks(root).map(v => [v.kind, v.line])).toEqual([
+      ['rider-schedule', 1],
+      ['include-key', 2],
+      ['schedule-api', 3],
+      ['re-export', 4],
+      ['rider-schedule-table', 6],
+    ]);
+  });
+});
