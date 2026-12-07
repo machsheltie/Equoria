@@ -1,8 +1,9 @@
 /**
  * Equoria-3i34b and Equoria-z4v77.2: Canonical reveal evaluates only completed
  * Eastern days. Same-day reruns and concurrent passes cannot reevaluate one.
- * The retired development counter is read here to verify that the pass leaves
- * it unchanged. Real database and engine.
+ * The pass leaves the foal's development record unchanged (Equoria-z4v77.4
+ * dropped its retired currentDay counter, so the whole record is compared).
+ * Real database and engine.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -20,8 +21,8 @@ const PREFIX = `TestFixture-3i34b-${randomBytes(4).toString('hex')}`;
 const createdFoalIds = [];
 let owner;
 
-/** A foal born `daysAgo` Eastern game days ago (date-only dob, written as production writes it) with a development record at `currentDay`. */
-async function makeFoal(daysAgo, currentDay = 0) {
+/** A foal born `daysAgo` Eastern game days ago (date-only dob, written as production writes it) with a development record. */
+async function makeFoal(daysAgo) {
   const foal = await prisma.horse.create({
     data: await testHorseData(prisma, {
       ...fixtureColor(),
@@ -34,7 +35,7 @@ async function makeFoal(daysAgo, currentDay = 0) {
     }),
   });
   createdFoalIds.push(foal.id);
-  await prisma.foalDevelopment.create({ data: { foalId: foal.id, currentDay } });
+  await prisma.foalDevelopment.create({ data: { foalId: foal.id } });
   return foal;
 }
 
@@ -85,41 +86,42 @@ describe('no premature foal aging (Equoria-3i34b)', () => {
     }
 
     const after = await loadFoal(foal.id);
-    expect(after.foalDevelopment.currentDay).toBe(0);
+    expect(after.foalDevelopment).toEqual(before.foalDevelopment);
     expect(after.epigeneticModifiers).toEqual(before.epigeneticModifiers);
   });
 
-  it('evaluates a completed day once without advancing the legacy counter', async () => {
+  it('evaluates a completed day once without touching the development record', async () => {
     const foal = await makeFoal(1);
+    const before = await loadFoal(foal.id);
 
     expect(await runPass(foal.id)).toMatchObject({ daysEvaluated: 1 });
     const afterFirst = await loadFoal(foal.id);
     expect(afterFirst.epigeneticModifiers.revealEvaluatedThroughDay).toBe(1);
-    expect(afterFirst.foalDevelopment.currentDay).toBe(0);
+    expect(afterFirst.foalDevelopment).toEqual(before.foalDevelopment);
 
     expect(await runPass(foal.id)).toMatchObject({ daysEvaluated: 0, changes: [] });
     expect(await loadFoal(foal.id)).toEqual(afterFirst);
   });
 
   it('evaluates catch-up days only through the last completed game day', async () => {
-    const foal = await makeFoal(3, 1);
+    const foal = await makeFoal(3);
+    const before = await loadFoal(foal.id);
 
     expect(await runPass(foal.id)).toMatchObject({ daysEvaluated: 3 });
     expect(await runPass(foal.id)).toMatchObject({ daysEvaluated: 0 });
-    expect(await loadFoal(foal.id)).toMatchObject({
-      epigeneticModifiers: { revealEvaluatedThroughDay: 3 },
-      foalDevelopment: { currentDay: 1 },
-    });
+    const after = await loadFoal(foal.id);
+    expect(after).toMatchObject({ epigeneticModifiers: { revealEvaluatedThroughDay: 3 } });
+    expect(after.foalDevelopment).toEqual(before.foalDevelopment);
   });
 
   it('two concurrent passes claim each completed day once', async () => {
     const foal = await makeFoal(2);
+    const before = await loadFoal(foal.id);
     const results = await Promise.all([runPass(foal.id), runPass(foal.id)]);
 
     expect(results.map(({ daysEvaluated }) => daysEvaluated).sort()).toEqual([0, 2]);
-    expect(await loadFoal(foal.id)).toMatchObject({
-      epigeneticModifiers: { revealEvaluatedThroughDay: 2 },
-      foalDevelopment: { currentDay: 0 },
-    });
+    const after = await loadFoal(foal.id);
+    expect(after).toMatchObject({ epigeneticModifiers: { revealEvaluatedThroughDay: 2 } });
+    expect(after.foalDevelopment).toEqual(before.foalDevelopment);
   });
 });

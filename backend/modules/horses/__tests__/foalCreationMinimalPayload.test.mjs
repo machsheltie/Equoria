@@ -82,10 +82,6 @@ describe('POST /horses/foals — minimal breeding-surface payload (Equoria-6w3ur
     // together, so Horse.sireId/damId/pregnancySireId onDelete:Restrict does
     // not fire among them), then the users. The shared breeds are NOT deleted.
     cleanup.add(
-      () => prisma.foalTrainingHistory.deleteMany({ where: { horseId: { in: createdFoalIds } } }),
-      'foalTrainingHistory(foals)',
-    );
-    cleanup.add(
       () => prisma.foalDevelopment.deleteMany({ where: { foalId: { in: createdFoalIds } } }),
       'foalDevelopment(foals)',
     );

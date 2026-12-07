@@ -128,9 +128,11 @@ describe('GET /api/v1/foals/:foalId/development', () => {
 // route is gone; only the nightly trait job advances the day. Full proof,
 // including the unchanged development record, lives in
 // modules/breeding/__tests__/foalDevelopmentServerAuthoritative.integration.test.mjs.
+// Equoria-z4v77.4 dropped FoalDevelopment.currentDay (owner ruling 2026-12-03
+// #3: age is Horse.dateOfBirth), so the whole development record is compared.
 
 describe('POST /api/v1/foals/:foalId/advance-day (retired)', () => {
-  it('returns 404 to the owner and leaves the development day where it was', async () => {
+  it('returns 404 to the owner and leaves the development record unchanged', async () => {
     const before = await prisma.foalDevelopment.findUnique({ where: { foalId: foal.id } });
     const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
     const res = await request(app)
@@ -142,7 +144,7 @@ describe('POST /api/v1/foals/:foalId/advance-day (retired)', () => {
 
     expect(res.status).toBe(404);
     const after = await prisma.foalDevelopment.findUnique({ where: { foalId: foal.id } });
-    expect(after?.currentDay ?? null).toBe(before?.currentDay ?? null);
+    expect(after).toEqual(before);
   });
 });
 
@@ -208,7 +210,6 @@ describe('retired player-run foal routes (Equoria-fr2kg)', () => {
     ).toEqual(before);
     expect(await prisma.foalDevelopment.findUnique({ where: { foalId: foal.id } })).toEqual(devBefore);
     expect(await prisma.foalActivity.count({ where: { foalId: foal.id } })).toBe(0);
-    expect(await prisma.foalTrainingHistory.count({ where: { horseId: foal.id } })).toBe(0);
   });
 });
 

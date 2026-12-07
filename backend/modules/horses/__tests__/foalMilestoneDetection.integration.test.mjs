@@ -97,10 +97,6 @@ beforeAll(async () => {
   token = generateTestToken({ id: user.id, email: user.email, role: 'user' });
 
   // Child rows first, then horses, then user (FK order). All scoped to this run.
-  cleanup.add(
-    () => prisma.foalTrainingHistory.deleteMany({ where: { horseId: { in: createdFoalIds } } }),
-    'foalTrainingHistory',
-  );
   cleanup.add(() => prisma.foalActivity.deleteMany({ where: { foalId: { in: createdFoalIds } } }), 'foalActivity');
   cleanup.add(
     () => prisma.groomAssignment.deleteMany({ where: { foalId: { in: createdFoalIds } } }),

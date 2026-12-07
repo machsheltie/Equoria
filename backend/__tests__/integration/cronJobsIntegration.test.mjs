@@ -62,7 +62,6 @@ describe('INTEGRATION: Admin Cron API Routes — Real Database', () => {
       if (!testFoal) {
         return;
       }
-      await prisma.foalTrainingHistory.deleteMany({ where: { horseId: testFoal.id } });
       await prisma.foalDevelopment.deleteMany({ where: { foalId: testFoal.id } });
       await prisma.foalActivity.deleteMany({ where: { foalId: testFoal.id } });
       await prisma.groomAssignment.deleteMany({ where: { foalId: testFoal.id } });

@@ -30,7 +30,8 @@
  * script covered — `horses.bondScore`, the eight
  * `foal_training_history` columns and the five `foal_training_history` indexes
  * including `foal_training_history_pkey` — is a strict subset of what is
- * compared here.
+ * compared here. (`foal_training_history` itself was dropped by
+ * Equoria-z4v77.4; its absence is compared like any other table's.)
  *
  * WHAT IS **NOT** COMPARED, so nobody reads a passing run as total schema
  * coverage: enum TYPES and their LABELS (columns record only `udt_name`, so

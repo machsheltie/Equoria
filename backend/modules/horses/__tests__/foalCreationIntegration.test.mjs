@@ -71,10 +71,6 @@ describe('INTEGRATION: Foal Creation API — Real Database', () => {
     // createdFoalIds / parent ids at run() time. Fail-loud: any failure reds
     // afterAll so a real leak is fixed at source rather than swallowed.
     cleanup.add(
-      () => prisma.foalTrainingHistory.deleteMany({ where: { horseId: { in: createdFoalIds } } }),
-      'foalTrainingHistory(foals)',
-    );
-    cleanup.add(
       () => prisma.foalDevelopment.deleteMany({ where: { foalId: { in: createdFoalIds } } }),
       'foalDevelopment(foals)',
     );

@@ -89,7 +89,6 @@ describe('sire and dam must be the same breed; the foal is born that breed (Equo
         select: { id: true },
       });
       const foalIds = foals.map(f => f.id);
-      await prisma.foalTrainingHistory.deleteMany({ where: { horseId: { in: foalIds } } });
       await prisma.foalDevelopment.deleteMany({ where: { foalId: { in: foalIds } } });
       await prisma.foalActivity.deleteMany({ where: { foalId: { in: foalIds } } });
       await prisma.groomAssignment.deleteMany({ where: { foalId: { in: foalIds } } });

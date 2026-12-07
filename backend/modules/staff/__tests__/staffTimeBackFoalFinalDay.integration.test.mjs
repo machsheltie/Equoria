@@ -1,7 +1,9 @@
 /**
  * Outage time-back reopens the canonical final trait evaluation (q391, B2).
  * The completion receipt is refreshed without rolling or writing history twice.
- * Historical development markers remain independently auditable on apply/undo.
+ * Equoria-z4v77.4 dropped the legacy development markers (currentDay,
+ * finalDayEvaluatedAt): apply records nothing for foal_development, and undo
+ * still reports an older release's recorded marker changes, as skipped.
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
@@ -74,9 +76,7 @@ async function finishedFoal(daysOld, finishedAt) {
   madeHorses.push(row.id);
   await prisma.$executeRaw`
     UPDATE "horses" SET "traitRevealCompletedAt" = ${finishedAt.toISOString()}::timestamp WHERE "id" = ${row.id}`;
-  await prisma.foalDevelopment.create({
-    data: { foalId: row.id, currentDay: 6, finalDayEvaluatedAt: finishedAt },
-  });
+  await prisma.foalDevelopment.create({ data: { foalId: row.id }, select: { id: true } });
   return row;
 }
 
@@ -137,7 +137,7 @@ beforeEach(() => startEmailCapture());
 
 afterEach(() => stopEmailCapture());
 
-const reloadDev = foalId => prisma.foalDevelopment.findUnique({ where: { foalId } });
+const reloadDev = foalId => prisma.foalDevelopment.findUnique({ where: { foalId }, select: { id: true } });
 const finalDayKey = 'FoalDevelopment.finalDayEvaluatedAt';
 const canonicalKey = 'Horse.traitRevealCompletedAt';
 const reloadHorse = async id => {
@@ -156,15 +156,15 @@ describe('Outage time-back sets back a foal that finished during the outage (q39
     applied = res.body.data;
     expect(applied.summary.fields[finalDayKey]).toBeUndefined();
     expect(applied.summary.fields[canonicalKey]).toBeGreaterThanOrEqual(3);
+    expect(
+      await prisma.timeBackChange.count({ where: { timeBackId: applied.id, tableName: 'foal_development' } }),
+    ).toBe(0);
     expect((await reloadHorse(finishedBefore.id)).traitRevealCompletedAt).toEqual(plus(beforeWindowFinish, pauseMs));
 
     for (const foal of [finishedInWindow, untouchedInWindow]) {
-      const dev = await reloadDev(foal.id);
-      expect(dev.finalDayEvaluatedAt).toEqual(inWindowFinish);
       const horse = await reloadHorse(foal.id);
       expect(horse.traitRevealCompletedAt).toBeNull();
       expect(horse.epigeneticModifiers.revealEvaluatedThroughDay).toBe(21);
-      expect(dev.currentDay).toBe(6);
       // Recorded like every other change, so undo can put it back.
       const changes = await prisma.timeBackChange.findMany({
         where: {
@@ -178,10 +178,9 @@ describe('Outage time-back sets back a foal that finished during the outage (q39
       expect(new Date(`${changes[0].oldValue}Z`)).toEqual(inWindowFinish);
       expect(changes[0].newValue).toBeNull();
     }
-    expect((await reloadDev(finishedBefore.id)).finalDayEvaluatedAt).toEqual(beforeWindowFinish);
   }, 120_000);
 
-  it('reissues the receipt when due without another roll or legacy-counter change', async () => {
+  it('reissues the receipt when due without another roll', async () => {
     expect(applied?.id).toBeDefined();
     expect((await post(`${staffApi}/jobs/release`, owner, {}, device)).status).toBe(200);
 
@@ -216,14 +215,13 @@ describe('Outage time-back sets back a foal that finished during the outage (q39
     expect((await reloadHorse(id)).traitRevealCompletedAt.getTime()).toBe(evaluationTime.getTime());
     expect(rolls).toBe(0);
     expect(await prisma.traitHistoryLog.count({ where: { horseId: id } })).toBe(0);
-    expect(await reloadDev(id)).toMatchObject({ currentDay: 6, finalDayEvaluatedAt: inWindowFinish });
-    expect((await reloadDev(finishedBefore.id)).finalDayEvaluatedAt).toEqual(beforeWindowFinish);
   }, 60_000);
 
-  it('undo restores untouched finish times and reports a marker changed since apply', async () => {
+  it('undo restores untouched finish times and reports older-release marker changes as skipped', async () => {
     expect(applied?.id).toBeDefined();
     // Simulate audit entries written by an older release before the fields
-    // retired. Both new values match the live legacy data.
+    // retired. Equoria-z4v77.4 dropped both columns, so undo can only report
+    // them as skipped.
     const { id: legacyId } = await reloadDev(untouchedInWindow.id);
     const rowId = String(legacyId);
     await prisma.timeBackChange.createMany({
@@ -241,10 +239,6 @@ describe('Outage time-back sets back a foal that finished during the outage (q39
     expect(res.status).toBe(200);
     const summary = res.body.data.reverseSummary;
 
-    const untouched = await reloadDev(untouchedInWindow.id);
-    expect(untouched.finalDayEvaluatedAt).toEqual(inWindowFinish);
-    expect(untouched.currentDay).toBe(6);
-    expect((await reloadDev(finishedBefore.id)).finalDayEvaluatedAt).toEqual(beforeWindowFinish);
     for (const foal of [finishedInWindow, untouchedInWindow, finishedBefore]) {
       expect((await prisma.horse.findUnique({ where: { id: foal.id } })).dateOfBirth).toEqual(foal.dateOfBirth);
     }

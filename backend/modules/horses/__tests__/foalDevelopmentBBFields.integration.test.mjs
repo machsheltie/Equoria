@@ -64,9 +64,6 @@ beforeAll(async () => {
   await prisma.foalDevelopment.create({
     data: {
       foalId: yearlingFoal.id,
-      currentDay: 2,
-      bondingLevel: 45,
-      completedActivities: { 0: ['gentleTouch'] },
       completedMilestones: { 'bond-25': seededMilestoneTs, graduation: seededMilestoneTs },
     },
   });

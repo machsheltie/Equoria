@@ -159,8 +159,8 @@ describe.each(EVENINGS)('the Eastern evening window (%s) — Equoria-4urzd', (_l
   it('the nightly pass evaluates yesterday’s completed Eastern day and leaves today’s foal unevaluated', async () => {
     const yesterday = await makeHorse({ dateOfBirth: gameCalendarDate(now, -1) });
     const today = await makeHorse({ dateOfBirth: gameCalendarDate(now) });
-    await prisma.foalDevelopment.create({ data: { foalId: yesterday.id, currentDay: 0 } });
-    await prisma.foalDevelopment.create({ data: { foalId: today.id, currentDay: 0 } });
+    const yesterdayDev = await prisma.foalDevelopment.create({ data: { foalId: yesterday.id } });
+    const todayDev = await prisma.foalDevelopment.create({ data: { foalId: today.id } });
 
     const resultToday = await evaluateHorseTraitReveal(today.id, {
       settings: traitRevealSettings,
@@ -175,8 +175,9 @@ describe.each(EVENINGS)('the Eastern evening window (%s) — Equoria-4urzd', (_l
 
     expect(resultToday.daysEvaluated).toBe(0);
     expect(resultYesterday.daysEvaluated).toBe(1);
-    expect((await loadHorse(today.id)).foalDevelopment.currentDay).toBe(0);
-    expect((await loadHorse(yesterday.id)).foalDevelopment.currentDay).toBe(0);
+    // Equoria-z4v77.4 dropped the legacy currentDay counter; the records as a whole are untouched.
+    expect((await loadHorse(today.id)).foalDevelopment).toEqual(todayDev);
+    expect((await loadHorse(yesterday.id)).foalDevelopment).toEqual(yesterdayDev);
   });
   // (The groom-availability case tested utils/dailyCareAutomation.mjs, deleted
   // 2026-10-21: grooms never act automatically; the player activates them.)

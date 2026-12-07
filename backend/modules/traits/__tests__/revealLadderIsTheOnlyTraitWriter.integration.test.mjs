@@ -89,7 +89,6 @@ describe('foal milestones claim no traits (Equoria-kqdde)', () => {
     const result = await prisma.$transaction(tx => detectAndRecordFoalMilestonesCore(tx, foal.id));
 
     expect(result.newMilestones).toEqual(['bond-25', 'bond-50']);
-    expect(await prisma.milestoneTraitLog.count({ where: { horseId: foal.id } })).toBe(0);
     expect(result).not.toHaveProperty('ultraRareEvaluation');
     const after = await prisma.horse.findUnique({ where: { id: foal.id } });
     expect(after.epigeneticModifiers).toEqual(modifiers);

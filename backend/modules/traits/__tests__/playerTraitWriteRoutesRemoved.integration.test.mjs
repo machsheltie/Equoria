@@ -5,8 +5,8 @@
  * OWNER RULING: players must NEVER be able to write traits for themselves, by
  * any path. Only scheduled game jobs and game-internal birth/care code may
  * write Horse.epigeneticModifiers / temperament / personality,
- * TraitHistoryLog, MilestoneTraitLog and
- * GroomAssignmentLog.traitsShaped. (Horse.epigeneticFlags /
+ * TraitHistoryLog and GroomAssignmentLog.traitsShaped. (MilestoneTraitLog was
+ * dropped by Equoria-z4v77.4. Horse.epigeneticFlags /
  * temporaryEpigeneticFlags / ultraRareTraits, UltraRareTraitEvent and
  * Groom.rareTraitPerks were dropped by Equoria-efs4j / Equoria-qfho0; the
  * routes that wrote them stay pinned.)
@@ -131,7 +131,6 @@ describe('Player trait-write routes are removed (Equoria-gu8jk)', () => {
       horse,
       groom: g,
       traitHistory: await prisma.traitHistoryLog.count({ where: { horseId: { in: horseIds } } }),
-      milestoneLogs: await prisma.milestoneTraitLog.count({ where: { horseId: { in: horseIds } } }),
     };
   }
 

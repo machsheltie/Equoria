@@ -63,7 +63,7 @@ describe('nightly foal pass invents no traits (Equoria-2d55z)', () => {
       },
       horseIds,
     );
-    await prisma.foalDevelopment.create({ data: { foalId: foal.id, currentDay: 4 } });
+    const devBefore = await prisma.foalDevelopment.create({ data: { foalId: foal.id } });
     const result = await evaluateHorseTraitReveal(foal.id, { settings: traitRevealSettings, rng: () => 0 });
 
     expect(result).toMatchObject({ daysEvaluated: 5, changes: [] });
@@ -77,7 +77,8 @@ describe('nightly foal pass invents no traits (Equoria-2d55z)', () => {
       hidden: ['brave'],
       revealEvaluatedThroughDay: 5,
     });
-    expect(after.foalDevelopment.currentDay).toBe(4);
+    // Equoria-z4v77.4 dropped the legacy currentDay counter; the record as a whole is untouched.
+    expect(after.foalDevelopment).toEqual(devBefore);
     expect(await prisma.traitHistoryLog.count({ where: { horseId: foal.id } })).toBe(0);
   }, 60_000);
 });

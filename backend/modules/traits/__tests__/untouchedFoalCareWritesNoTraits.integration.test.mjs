@@ -91,7 +91,7 @@ describe('care patterns never write traits (Equoria-koxep)', () => {
       },
       horseIds,
     );
-    await prisma.foalDevelopment.create({ data: { foalId: foal.id, currentDay: 0 } });
+    const devBefore = await prisma.foalDevelopment.create({ data: { foalId: foal.id } });
 
     // Every roll wins: if any pass could mint a trait, it would.
     await runNightlyTraitReveal({ horseIds: [foal.id], rng: () => 0 });
@@ -101,7 +101,8 @@ describe('care patterns never write traits (Equoria-koxep)', () => {
     expect(after.epigeneticModifiers.positive).toEqual([]);
     expect(after.epigeneticModifiers.negative).toEqual([]);
     expect(after.epigeneticModifiers.hidden).toEqual([]);
-    expect((await prisma.foalDevelopment.findUnique({ where: { foalId: foal.id } })).currentDay).toBe(0);
+    // Equoria-z4v77.4 dropped the legacy currentDay counter; the record as a whole is untouched.
+    expect(await prisma.foalDevelopment.findUnique({ where: { foalId: foal.id } })).toEqual(devBefore);
     expect(await prisma.traitHistoryLog.count({ where: { horseId: foal.id } })).toBe(0);
   }, 60_000);
 });

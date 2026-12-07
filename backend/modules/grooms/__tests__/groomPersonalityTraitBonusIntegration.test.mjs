@@ -95,12 +95,10 @@ describe('Groom profile and horse personality impact', () => {
     if (testGroom) {
       await prisma.groomInteraction.deleteMany({ where: { groomId: testGroom.id } });
       await prisma.groomAssignment.deleteMany({ where: { groomId: testGroom.id } });
-      await prisma.milestoneTraitLog.deleteMany({ where: { groomId: testGroom.id } });
       await prisma.groom.deleteMany({ where: { id: testGroom.id } });
     }
 
     if (testHorse) {
-      await prisma.milestoneTraitLog.deleteMany({ where: { horseId: testHorse.id } });
       await prisma.horse.deleteMany({ where: { id: testHorse.id } });
     }
 

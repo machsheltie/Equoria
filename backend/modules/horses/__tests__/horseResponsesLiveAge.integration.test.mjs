@@ -190,7 +190,7 @@ describe('GET /admin/foals/development lists foals by their live age (Equoria-6p
     const turningTwo = await makeHorse('foal-two', twoOnBirthday, 1);
     const turningOne = await makeHorse('foal-one', oneOnBirthday, 0, { bondScore: 37 });
     await prisma.foalDevelopment.create({
-      data: { foalId: turningOne.id, currentDay: 2, bondingLevel: 50 },
+      data: { foalId: turningOne.id },
       select: { id: true },
     });
 

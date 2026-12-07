@@ -14,8 +14,8 @@ const { getFoalDevelopment } = foalModel;
  * need no fixtures.
  *
  * All other tests are DB integration tests using TestFixture-FoalModel-*
- * prefixed Horse records. Deleting the horse cascades to foalDevelopment,
- * foalActivities, and foalTrainingHistory, so cleanup is a single horse.delete.
+ * prefixed Horse records. Deleting the horse cascades to foalDevelopment and
+ * foalActivities, so cleanup is a single horse.delete.
  *
  * Equoria-fr2kg. OLD CONTRACT: the model also exported the player-run
  * getAvailableActivities (day 0-6 table), completeActivity,
@@ -40,15 +40,11 @@ async function mkFoal(suffix, opts = {}) {
   });
 }
 
-async function mkDev(foalId, opts = {}) {
-  return prisma.foalDevelopment.create({
-    data: {
-      foalId,
-      currentDay: opts.currentDay ?? 0,
-      bondingLevel: opts.bondingLevel ?? 50,
-      completedActivities: opts.completedActivities ?? {},
-    },
-  });
+// Equoria-z4v77.4 dropped the legacy day-0-6 columns (currentDay,
+// bondingLevel, completedActivities and the rest; owner ruling 2026-12-03 #3),
+// so a development record carries only the foal and its badge store.
+async function mkDev(foalId) {
+  return prisma.foalDevelopment.create({ data: { foalId } });
 }
 
 // Per-test cleanup (called from each test's finally). Fail-loud + idempotent
@@ -57,8 +53,8 @@ async function mkDev(foalId, opts = {}) {
 // a test-body assertion the way a re-throwing `.delete()` would. But a REAL
 // scope/FK failure now reds the test instead of being swallowed by the former
 // silent empty-arm catch. Foals here have no userId (mkFoal omits it); deleting
-// the horse cascades foalDevelopment/foalActivity/foalTrainingHistory, so a
-// single scoped horse delete is sufficient.
+// the horse cascades foalDevelopment/foalActivity, so a single scoped horse
+// delete is sufficient.
 async function rmFoal(foalId) {
   await prisma.horse.deleteMany({ where: { id: foalId } });
 }
@@ -107,7 +103,7 @@ describe('getFoalDevelopment', () => {
   it('accepts a 2-year-old horse (under 3, Equoria-lu6xo)', async () => {
     const foal = await mkFoal('TwoYearOld', { age: 1, dateOfBirth: birthDateForAge(2) });
     try {
-      await mkDev(foal.id, { currentDay: 3 });
+      await mkDev(foal.id);
       const result = await getFoalDevelopment(foal.id);
       expect(result.foal.name).toBe(`${PREFIX}TwoYearOld`);
       expect(result.foal.age).toBe(2);
@@ -120,7 +116,7 @@ describe('getFoalDevelopment', () => {
   it('accepts 1-year-old horse', async () => {
     const foal = await mkFoal('Yearling', { age: 1 });
     try {
-      await mkDev(foal.id, { currentDay: 1, bondingLevel: 55 });
+      await mkDev(foal.id);
       const result = await getFoalDevelopment(foal.id);
       expect(result.foal.name).toBe(`${PREFIX}Yearling`);
       expect(result.ageInDays).toBe(7);
@@ -132,11 +128,11 @@ describe('getFoalDevelopment', () => {
   // Equoria-fr2kg Q16. OLD CONTRACT: development.bondingLevel echoed the legacy
   // FoalDevelopment column, frozen at its 50 default. NEW RULING (owner,
   // 2026-10-22): the foal page shows the horse's real bond (Horse.bondScore,
-  // which grooms write); the legacy column is kept but ignored.
+  // which grooms write). Equoria-z4v77.4 dropped the legacy column.
   it("serves the horse's real bond, not the frozen legacy column (Equoria-fr2kg Q16)", async () => {
     const foal = await mkFoal('RealBond', { age: 1, bondScore: 37 });
     try {
-      await mkDev(foal.id, { bondingLevel: 50 });
+      await mkDev(foal.id);
       const result = await getFoalDevelopment(foal.id);
       expect(result.bondScore).toBe(37);
     } finally {
@@ -147,11 +143,7 @@ describe('getFoalDevelopment', () => {
   it('returns full development data with all expected fields', async () => {
     const foal = await mkFoal('FullData', { age: 0, bondScore: 60 });
     try {
-      await mkDev(foal.id, {
-        currentDay: 2,
-        bondingLevel: 60,
-        completedActivities: { 0: ['gentleTouch'], 1: ['feedingAssistance'] },
-      });
+      await mkDev(foal.id);
       const result = await getFoalDevelopment(foal.id);
       expect(result).toHaveProperty('foal');
       expect(result).not.toHaveProperty('development');
@@ -166,7 +158,7 @@ describe('getFoalDevelopment', () => {
   it('returns no player-run enrichment or activity fields (Equoria-fr2kg)', async () => {
     const foal = await mkFoal('NoPlayerFields', { age: 0, dateOfBirth: new Date() });
     try {
-      await mkDev(foal.id, { completedActivities: { 0: ['gentleTouch'] } });
+      await mkDev(foal.id);
       const result = await getFoalDevelopment(foal.id);
       expect(result).not.toHaveProperty('completedActivities');
       expect(result).not.toHaveProperty('enrichmentDay');

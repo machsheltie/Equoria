@@ -5,7 +5,7 @@
  * Old contract: the item listed foals whose legacy FoalDevelopment.isActive
  * was true and printed FoalDevelopment.bondScore / bondingLevel. Now a horse
  * under game age 3 qualifies whatever that legacy flag says, and the bond
- * shown is Horse.bondScore.
+ * shown is Horse.bondScore (Equoria-z4v77.4 dropped the legacy bond columns).
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
@@ -74,10 +74,10 @@ beforeAll(async () => {
   );
   // The legacy flag disagrees with game age on both rows on purpose.
   await prisma.foalDevelopment.create({
-    data: { foalId: young.id, bondScore: 0, bondingLevel: 50, isActive: false, lastInteractionAt: hoursAgo(1) },
+    data: { foalId: young.id, isActive: false, lastInteractionAt: hoursAgo(1) },
   });
   await prisma.foalDevelopment.create({
-    data: { foalId: grown.id, bondScore: 9, bondingLevel: 50, isActive: true, lastInteractionAt: hoursAgo(1) },
+    data: { foalId: grown.id, isActive: true, lastInteractionAt: hoursAgo(1) },
   });
 }, 30000);
 

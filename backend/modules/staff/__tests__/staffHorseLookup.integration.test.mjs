@@ -86,7 +86,7 @@ beforeAll(async () => {
     age: 0,
     dateOfBirth: birthDateForAge(3 / 7),
   });
-  await prisma.foalDevelopment.create({ data: { foalId: foal.id, currentDay: 1 } });
+  await prisma.foalDevelopment.create({ data: { foalId: foal.id } });
   elder = await horse({ name: `TestFixture-sthlook-${tag}-elder`, sex: 'Mare', age: 22 });
 }, 120_000);
 

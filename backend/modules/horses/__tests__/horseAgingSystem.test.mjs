@@ -390,11 +390,20 @@ describe('checkForMilestones() — Equoria-bvddn.16 age-2/3 dead path removal', 
     expect(result.milestonesTriggered).not.toContain('age3MilestoneChecked');
   });
 
-  it('crossing the former foal windows writes no legacy milestone logs', async () => {
+  // Equoria-z4v77.4. OLD CONTRACT: crossing the former foal windows wrote no
+  // MilestoneTraitLog rows. NEW RULING (owner 2026-12-03 #1): MilestoneTraitLog
+  // is dropped and the reveal ladder is the only trait writer, so crossing them
+  // writes no trait history and leaves the horse's traits as they were.
+  it('crossing the former foal windows writes no trait records', async () => {
+    const traitsOf = async () =>
+      (await prisma.horse.findUnique({ where: { id: bvHorse.id }, select: { epigeneticModifiers: true } }))
+        .epigeneticModifiers;
+    const before = await traitsOf();
     await checkForMilestones(bvHorse.id, 13, 14);
     await checkForMilestones(bvHorse.id, 20, 21);
 
-    expect(await prisma.milestoneTraitLog.count({ where: { horseId: bvHorse.id } })).toBe(0);
+    expect(await prisma.traitHistoryLog.count({ where: { horseId: bvHorse.id } })).toBe(0);
+    expect(await traitsOf()).toEqual(before);
   });
 });
 

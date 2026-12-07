@@ -30,6 +30,10 @@
  * returned 200 and stored day 6 / bond 100, and advance-day returned
  * 200 with day+1.
  *
+ * Equoria-z4v77.4 (owner ruling 2026-12-03 #3) dropped the legacy day-0-6
+ * columns (currentDay, bondingLevel, completedActivities and the rest), so the
+ * attack bodies still send them and the record compared is what remains.
+ *
  * Real app, real JWT, real CSRF, real database.
  */
 
@@ -54,7 +58,7 @@ let token;
 let csrf;
 let seq = 0;
 
-/** A foal owned by the test player, born `bornDaysAgo` days ago, with a day-0 development record. */
+/** A foal owned by the test player, born `bornDaysAgo` days ago, with a development record. */
 async function makeFoal({ bornDaysAgo = 0 } = {}) {
   seq += 1;
   const foal = await createTestHorse({
@@ -64,9 +68,7 @@ async function makeFoal({ bornDaysAgo = 0 } = {}) {
     sex: 'Filly',
     dateOfBirth: gameCalendarDate(new Date(), -bornDaysAgo),
   });
-  await prisma.foalDevelopment.create({
-    data: { foalId: foal.id, currentDay: 0, bondingLevel: 50, completedActivities: {} },
-  });
+  await prisma.foalDevelopment.create({ data: { foalId: foal.id }, select: { id: true } });
   return foal;
 }
 
@@ -83,7 +85,7 @@ function send(method, path, body = {}) {
 async function readDevelopment(foalId) {
   return prisma.foalDevelopment.findUnique({
     where: { foalId },
-    select: { currentDay: true, bondingLevel: true, completedActivities: true, updatedAt: true },
+    select: { completedMilestones: true, isActive: true, lastInteractionAt: true, updatedAt: true },
   });
 }
 
@@ -128,6 +130,7 @@ describe('foal development is server-authoritative (Equoria-mwjst Finding 3)', (
 
   it('GET /:id/development reports the server-owned day and bond after the attempts', async () => {
     const foal = await makeFoal();
+    const before = await readDevelopment(foal.id);
     await send('put', `/api/v1/foals/${foal.id}/develop`, { currentDay: 6, bondingLevel: 100 });
     await send('post', `/api/v1/foals/${foal.id}/advance-day`);
 
@@ -150,7 +153,7 @@ describe('foal development is server-authoritative (Equoria-mwjst Finding 3)', (
       ageInDays: 0,
       bondScore: horse.bondScore,
     });
-    expect(await readDevelopment(foal.id)).toMatchObject({ bondingLevel: 50 });
+    expect(await readDevelopment(foal.id)).toEqual(before);
   });
 
   it('the nightly trait job evaluates elapsed days without changing the legacy development record', async () => {

@@ -181,7 +181,7 @@ describe('Trait evaluation trigger', () => {
       }),
     });
     horses.push(horse.id);
-    await prisma.foalDevelopment.create({ data: { foalId: horse.id, currentDay: 0 } });
+    const devBefore = await prisma.foalDevelopment.create({ data: { foalId: horse.id } });
 
     const before = (await runsOf('nightlyTraitReveal')).length;
     const res = await post(evaluateRoute, owner, {}, device);
@@ -191,12 +191,13 @@ describe('Trait evaluation trigger', () => {
     const readState = () =>
       prisma.horse.findUnique({
         where: { id: horse.id },
-        select: { epigeneticModifiers: true, foalDevelopment: { select: { currentDay: true } } },
+        select: { epigeneticModifiers: true, foalDevelopment: true },
       });
     const evaluated = await readState();
+    // Equoria-z4v77.4 dropped the legacy currentDay counter; the record as a whole is untouched.
     expect(evaluated).toMatchObject({
       epigeneticModifiers: { revealEvaluatedThroughDay: 1 },
-      foalDevelopment: { currentDay: 0 },
+      foalDevelopment: devBefore,
     });
 
     const repeated = await post(evaluateRoute, owner, {}, device);

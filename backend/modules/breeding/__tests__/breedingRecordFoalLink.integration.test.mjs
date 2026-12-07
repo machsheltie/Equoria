@@ -59,7 +59,6 @@ describe('a breeding record is linked to the foal it produced (Equoria-wnlf0)', 
         select: { id: true },
       });
       const foalIds = foals.map(f => f.id);
-      await prisma.foalTrainingHistory.deleteMany({ where: { horseId: { in: foalIds } } });
       await prisma.foalDevelopment.deleteMany({ where: { foalId: { in: foalIds } } });
       await prisma.foalActivity.deleteMany({ where: { foalId: { in: foalIds } } });
       await prisma.groomAssignment.deleteMany({ where: { foalId: { in: foalIds } } });

@@ -272,13 +272,11 @@ model Horse {
   competitionResults      CompetitionResult[]
   foalActivities          FoalActivity[]
   foalDevelopment         FoalDevelopment?      @relation("FoalDevelopmentFoal")
-  foalTrainingHistory     FoalTrainingHistory[]
   groomAssignments        GroomAssignment[]
   groomInteractions       GroomInteraction[]
   horseXpEvents           HorseXpEvent[]
   monthlyTotals           HorseMonthlyTotal[]
   traitHistoryLogs        TraitHistoryLog[]
-  milestoneTraitLogs      MilestoneTraitLog[]
   groomHorseSynergies     GroomHorseSynergy[]
   groomAssignmentLogs     GroomAssignmentLog[]
   riderAssignments        RiderAssignment[]
@@ -574,7 +572,6 @@ model Groom {
   groomInteractions   GroomInteraction[]
   groomSalaryPayments GroomSalaryPayment[]
   traitHistoryLogs    TraitHistoryLog[]
-  milestoneTraitLogs  MilestoneTraitLog[]
   groomHorseSynergies GroomHorseSynergy[]
   groomAssignmentLogs GroomAssignmentLog[]
   /// Equoria-mwjst: conformation entries this groom presents at settlement.
@@ -1033,20 +1030,14 @@ model TrainingLog {
 model FoalDevelopment {
   /// Unique identifier for each foal development record
   id                  Int       @id @default(autoincrement())
-  /// Development progress
-  currentDay          Int       @default(0)
-  bondingLevel        Int       @default(50)
-  bondScore           Int       @default(0)
-  completedActivities Json      @default("{}")
-  /// BB-1: Age-based stage (derived from Horse.dateOfBirth but cached here)
-  ageStage            AgeStage  @default(newborn)
-  /// BB-3: Milestone tracking (firstBondLevel25, firstBondLevel50, etc.)
+  /// F6 display-only badges (bond-25/50/75/100, first-trait), keyed to the
+  /// time each was reached. Equoria-z4v77.4 retired the legacy day-0-6 columns
+  /// (currentDay, bondingLevel, bondScore, completedActivities, ageStage,
+  /// finalDayEvaluatedAt): bond is Horse.bondScore, age is Horse.dateOfBirth,
+  /// activity history is FoalActivity and GroomInteraction.
   completedMilestones Json      @default("{}")
   /// BB-4: Whether the foal window is still open
   isActive            Boolean   @default(true)
-  /// Equoria-mwjst: when day 6, the final development day, was evaluated. Set
-  /// once; the nightly trait job never evaluates the foal again after it.
-  finalDayEvaluatedAt DateTime?
   /// Last interaction timestamp (for WYAG feed)
   lastInteractionAt   DateTime?
   /// Foreign key — foalId maps to horse.id for the foal
@@ -1087,33 +1078,6 @@ model FoalActivity {
 
   @@index([foalId, source])
   @@map("foal_activities")
-}
-
-model FoalTrainingHistory {
-  /// Unique identifier for each training history record
-  id           String   @id @default(uuid())
-  /// Training details
-  day          Int
-  activity     String
-  outcome      String
-  bondChange   Int      @default(0)
-  /// Foreign key
-  horseId      Int
-  /// Timestamps
-  timestamp    DateTime @default(now())
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  horse        Horse    @relation(fields: [horseId], references: [id], onDelete: Cascade)
-
-  /// Anti-farming invariant: one enrichment activity per foal per derived day.
-  /// completeEnrichmentActivity reserves this row first inside its transaction,
-  /// so the database, not a pre-check, rejects a repeated or concurrent award.
-  @@unique([horseId, day, activity], name: "horseIdDayActivity")
-  @@index([horseId])
-  @@index([day])
-  @@index([timestamp])
-  @@index([horseId, day])
-  @@map("foal_training_history")
 }
 
 model XpEvent {
@@ -1375,53 +1339,6 @@ model TraitHistoryLog {
   @@index([groomId])
   @@index([isEpigenetic])
   @@map("trait_history_logs")
-}
-
-model MilestoneTraitLog {
-  /// Unique identifier for each milestone trait evaluation
-  id            Int      @id @default(autoincrement())
-  /// Horse that underwent milestone evaluation
-  horseId       Int
-  /// Type of milestone (imprinting, socialization, curiosityPlay, trustHandling, confidenceReactivity)
-  milestoneType String
-  /// Final score calculated for this milestone
-  score         Int
-  /// Final trait assigned (if any)
-  finalTrait    String?
-  /// Groom involved in milestone evaluation
-  groomId       Int?
-  /// Bond score average during milestone window
-  bondScore     Int?
-  /// Task diversity score during milestone window
-  taskDiversity Int      @default(0)
-  /// Task consistency score during milestone window
-  taskConsistency Int    @default(0)
-  /// Care gaps penalty applied
-  careGapsPenalty Int    @default(0)
-  /// Personality compatibility score between groom and foal (-1 to 2)
-  personalityMatchScore Int @default(0)
-  /// Whether personality compatibility effects were applied
-  personalityEffectApplied Boolean @default(false)
-  /// Modifiers applied during evaluation
-  modifiersApplied Json  @default("{}")
-  /// Reasoning for trait assignment/denial
-  reasoning     String?
-  /// Age in days when milestone was evaluated
-  ageInDays     Int
-  /// Timestamps
-  timestamp     DateTime @default(now())
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-
-  /// Relations
-  horse Horse @relation(fields: [horseId], references: [id], onDelete: Cascade)
-  groom Groom? @relation(fields: [groomId], references: [id], onDelete: SetNull)
-
-  @@index([horseId, milestoneType])
-  @@index([milestoneType])
-  @@index([groomId])
-  @@index([timestamp])
-  @@map("milestone_trait_logs")
 }
 
 model GroomHorseSynergy {
@@ -2108,18 +2025,6 @@ model StaffMarketplaceState {
 
   @@unique([userId, staffType], name: "userIdStaffType")
   @@map("staff_marketplace_state")
-}
-
-// ── BB-1: Foal age stage enum ──────────────────────────────────────────────────
-
-enum AgeStage {
-  // Game-year clock (7 real days = 1 game year; Equoria-oey96.16). Boundaries
-  // in real days — graduation (age 3 game-years / 21 real days) is the stage=null
-  // case, computed live by backend/utils/foalAgeUtils.mjs (not persisted here).
-  newborn       // 0-2 real days   (game-year 0, early)
-  weanling      // 3-6 real days   (game-year 0, late)
-  yearling      // 7-13 real days  (game-year 1)
-  twoYearOld    // 14-20 real days (game-year 2)
 }
 
 // ── Equoria-9wby: Persistent CronRunLog ────────────────────────────────────────

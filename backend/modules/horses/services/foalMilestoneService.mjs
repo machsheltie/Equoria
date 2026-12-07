@@ -29,13 +29,10 @@
  * still hold stage-weanling / stage-yearling / stage-two-year-old keys; they
  * are left in place (deleting stored data needs the owner).
  *
- * BOND SOURCE — `Horse.bondScore` (NOT `FoalDevelopment.bondingLevel`). This is
- * deliberate: the product decision behind Equoria-507mt/g89vy set bond to start
- * at 0 ("unbonded — earned via grooming"), and grooms write `Horse.bondScore`.
- * The legacy `FoalDevelopment.bondingLevel` still carries a @default(50) —
- * counting it would falsely fire bond-25 AND bond-50 on every fresh foal the
- * moment its development row is created. `Horse.bondScore`'s @default(0) makes
- * the empty state honest.
+ * BOND SOURCE — `Horse.bondScore`, the only bond. The product decision behind
+ * Equoria-507mt/g89vy set bond to start at 0 ("unbonded — earned via
+ * grooming"), and grooms write `Horse.bondScore`. The legacy
+ * `FoalDevelopment.bondingLevel` (default 50) was dropped by Equoria-z4v77.4.
  */
 
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';

@@ -239,8 +239,10 @@ export const restorableColumns = Object.freeze([
     counter: true,
   })),
   ...derivedRules.map(r => ({ ...r, id: 'id' })),
-  // Preserve earlier runs' changes in the undo summary without looking up
-  // the retired fields.
+  // Audit labels only. Earlier releases recorded time_back_changes rows under
+  // these two names; Equoria-z4v77.4 dropped both columns, so undo reports
+  // those rows as skipped from time_back_changes alone and never reads or
+  // writes foal_development (restoreColumnTx `retired`).
   {
     key: 'FoalDevelopment.currentDay',
     table: 'foal_development',

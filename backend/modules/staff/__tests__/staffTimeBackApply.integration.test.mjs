@@ -127,9 +127,12 @@ beforeAll(async () => {
     lastShod: new Date(now - 3_600_000),
     hungerSince: plus(S, -2 * day),
   });
-  // Her final development day was evaluated during the outage (q383).
+  // Her development record was last touched during the outage. Its time is a
+  // record (rule 4) and never moves. (Equoria-z4v77.4 dropped the legacy
+  // currentDay and finalDayEvaluatedAt columns this fixture used to carry.)
   await prisma.foalDevelopment.create({
-    data: { foalId: foal.id, currentDay: 5, finalDayEvaluatedAt: plus(S, 3_600_000) },
+    data: { foalId: foal.id, lastInteractionAt: plus(S, 3_600_000) },
+    select: { id: true },
   });
   // Turned 21 during the outage: goes back to 20. Her cooldown passed before it.
   elder = await horse({
@@ -143,7 +146,8 @@ beforeAll(async () => {
   // Already 21 before the outage: never moves.
   ancient = await horse({ sex: 'Mare', age: 24, dateOfBirth: gameCalendarDate(new Date(now), -170) });
   await prisma.foalDevelopment.create({
-    data: { foalId: ancient.id, currentDay: 6, finalDayEvaluatedAt: plus(S, -day) },
+    data: { foalId: ancient.id, lastInteractionAt: plus(S, -day) },
+    select: { id: true },
   });
 
   // On the player's staff (not in the hiring pool), each with a retirement notice.
@@ -236,7 +240,8 @@ beforeEach(() => startEmailCapture());
 afterEach(() => stopEmailCapture());
 
 const reload = id => prisma.horse.findUnique({ where: { id } });
-const reloadDev = foalId => prisma.foalDevelopment.findUnique({ where: { foalId } });
+const reloadDev = foalId =>
+  prisma.foalDevelopment.findUnique({ where: { foalId }, select: { lastInteractionAt: true } });
 const reloadRider = id => prisma.rider.findUnique({ where: { id }, include: { riderRetirementSchedule: true } });
 const reloadRound = id => prisma.hallOfFameRound.findUnique({ where: { id } });
 const newClocks = [
@@ -331,7 +336,9 @@ describe('Outage time-back (Owner, fresh code each time)', () => {
     // Derived and job counters. A logged groom pass alone gives back no career
     // week: only the weeks a pass recorded adding to a groom are given back
     // (Codex r2 #2/#3; staffTimeBackCareerWeeks covers the ones that are).
-    expect((await prisma.foalDevelopment.findUnique({ where: { foalId: foal.id } })).currentDay).toBe(5);
+    expect(
+      await prisma.timeBackChange.count({ where: { timeBackId: applied.id, tableName: 'foal_development' } }),
+    ).toBe(0);
     expect((await prisma.groom.findUnique({ where: { id: made.groomId } })).careerWeeks).toBe(3);
     expect(
       await prisma.timeBackChange.count({
@@ -344,8 +351,8 @@ describe('Outage time-back (Owner, fresh code each time)', () => {
     // q383 clocks. Hunger and free-agent time are past events (rule 1).
     expect(f.hungerSince).toEqual(plus(foal.hungerSince, pauseMs));
     expect(el.hungerSince).toEqual(plus(elder.hungerSince, pauseMs));
-    expect((await reloadDev(foal.id)).finalDayEvaluatedAt).toEqual(plus(S, 3_600_000));
-    expect((await reloadDev(ancient.id)).finalDayEvaluatedAt).toEqual(plus(S, -day));
+    expect((await reloadDev(foal.id)).lastInteractionAt).toEqual(plus(S, 3_600_000));
+    expect((await reloadDev(ancient.id)).lastInteractionAt).toEqual(plus(S, -day));
     const [rk, rr] = await Promise.all([riderKept.id, riderRehired.id].map(reloadRider));
     expect(rk.freeAgentSince).toEqual(plus(riderKept.freeAgentSince, pauseMs));
     expect(rr.freeAgentSince).toEqual(plus(riderRehired.freeAgentSince, pauseMs));
@@ -433,15 +440,14 @@ describe('Outage time-back (Owner, fresh code each time)', () => {
     expect(f.trainingCooldown).toEqual(foal.trainingCooldown);
     expect(el.dateOfBirth).toEqual(elder.dateOfBirth);
     expect(el.age).toBe(21);
-    expect((await prisma.foalDevelopment.findUnique({ where: { foalId: foal.id } })).currentDay).toBe(5);
     expect((await prisma.groom.findUnique({ where: { id: made.groomId } })).careerWeeks).toBe(3);
     expect((await prisma.show.findUnique({ where: { id: made.showId } })).runDate.getTime()).toBe(now + 7 * day);
 
     // q383: untouched values are restored; the ones play changed keep play's value.
     expect(f.hungerSince).toEqual(foal.hungerSince);
     expect(el.hungerSince).toEqual(fedNow);
-    expect((await reloadDev(foal.id)).finalDayEvaluatedAt).toEqual(plus(S, 3_600_000));
-    expect((await reloadDev(ancient.id)).finalDayEvaluatedAt).toEqual(plus(S, -day));
+    expect((await reloadDev(foal.id)).lastInteractionAt).toEqual(plus(S, 3_600_000));
+    expect((await reloadDev(ancient.id)).lastInteractionAt).toEqual(plus(S, -day));
     const [rk, rr] = await Promise.all([riderKept.id, riderRehired.id].map(reloadRider));
     expect(rk.freeAgentSince).toEqual(riderKept.freeAgentSince);
     expect(rk.riderRetirementSchedule.noticeSentAt).toEqual(plus(S, 3_600_000));
