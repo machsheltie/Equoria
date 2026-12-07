@@ -130,7 +130,9 @@ describe("a groom's hidden items at grooming", () => {
     const { horse, groom } = await createPair([item('breed', breedId)], { temperament: 'Spirited' });
     const { groom: replacement } = await createPair([], { temperament: 'Spirited' });
     const where = { groomIdHorseId: { groomId: groom.id, horseId: horse.id } };
-    await prisma.groomHorseSynergy.create({ data: { groomId: groom.id, horseId: horse.id, synergyScore: 96 } });
+    // Equoria-40uae: seeded at 99, not 96, so the day still crosses the top of the scale under
+    // Q-DESK-445's smaller daily gain (OLD 96 + 6, NEW 99 + 2): the cap stays exercised.
+    await prisma.groomHorseSynergy.create({ data: { groomId: groom.id, horseId: horse.id, synergyScore: 99 } });
 
     const day1 = new Date();
     const day2 = gameDayBounds(day1).end;
@@ -141,9 +143,8 @@ describe("a groom's hidden items at grooming", () => {
     ]);
     expect(outcomes.filter(outcome => outcome.status === 'fulfilled')).toHaveLength(1);
     expect(outcomes.find(outcome => outcome.status === 'rejected')?.reason.code).toBe('alreadyGroomedToday');
-    // Equoria-40uae (Q-DESK-445): OLD 96 + 6 capped at 100; NEW 96 + the base 2 = 98.
     expect(await prisma.groomHorseSynergy.findUnique({ where })).toMatchObject({
-      synergyScore: 98,
+      synergyScore: 100,
       sessionsTogether: 1,
     });
 
@@ -159,7 +160,7 @@ describe("a groom's hidden items at grooming", () => {
     await prisma.groomAssignment.updateMany({ where: { foalId: horse.id, isActive: true }, data: { isActive: false } });
     await prisma.groomAssignment.create({ data: { groomId: groom.id, foalId: horse.id, userId: user.id } });
     await groomHorse({ horseId: horse.id, now: day3 });
-    // 98 + 2: the pair resumes its own score and stops at the top of the scale.
+    // 100 + 2: the pair resumes its own score and stays at the top of the scale.
     expect(await prisma.groomHorseSynergy.findUnique({ where })).toMatchObject({
       synergyScore: 100,
       sessionsTogether: 2,
