@@ -19,18 +19,28 @@
  *   - The four slice 4 tendencies are copied exactly. Quarantined, missing
  *     and unreadable records are left alone (unreadable ones are reported).
  *
- *   - Dry run by default; `--apply` writes.
+ *   - A record whose stored pigment block this code cannot read (malformed,
+ *     or from another pigment model version) keeps its four tendencies
+ *     readable; the block is reported and never replaced.
+ *
+ *   - Dry run by default; `--apply` writes, and only together with
+ *     `--confirm-database=<name>` naming the database it would write to. The
+ *     script prints that database's host and name (never credentials) and
+ *     refuses without a matching confirmation.
  *   - Deterministic: draws are seeded from the horse id, so the dry run and
  *     the apply compute the same blocks.
  *   - Each write is one id-scoped UPDATE guarded by the record, phenotype,
  *     standalone shade, breed and breed rabicano prevalence it read, so a
  *     horse changed since it was read is skipped.
  *
- * Usage (DATABASE_URL picks the database; without it, backend/.env):
+ * Usage (DATABASE_URL picks the database; without it, backend/.env, which is
+ * the live game database: do NOT run --apply there or on production without
+ * the owner's go-ahead):
  *   node backend/scripts/backfill-appearance-pigment.mjs            # dry run
- *   node backend/scripts/backfill-appearance-pigment.mjs --apply
+ *   node backend/scripts/backfill-appearance-pigment.mjs --apply --confirm-database=<name>
  *
- * Prints counts and horse ids only: never a database address or a value.
+ * Prints counts and horse ids, and for --apply the target database's host and
+ * name: never credentials or a value.
  */
 
 import { fileURLToPath } from 'node:url';
@@ -54,6 +64,7 @@ function emptySummary(apply) {
     scanned: 0,
     notCurrent: 0,
     unreadableKept: 0,
+    unreadablePigmentKept: 0,
     alreadyHasPigment: 0,
     seeded: 0,
     quarantined: 0,
@@ -67,6 +78,7 @@ function emptySummary(apply) {
     quarantinedIds: [],
     stillAwaitingParentIds: [],
     unreadableIds: [],
+    unreadablePigmentIds: [],
     failedIds: [],
   };
 }
@@ -133,6 +145,12 @@ async function planHorse(client, horse, summary) {
   }
   if (read.state !== 'current') {
     summary.notCurrent++;
+    return null;
+  }
+  if (read.ignoredPigment) {
+    // Never overwrite a block this code cannot read (it may be a newer model's).
+    summary.unreadablePigmentKept++;
+    listId(summary.unreadablePigmentIds, horse.id);
     return null;
   }
   const { record } = read;
@@ -243,8 +261,75 @@ export async function backfillAppearancePigment({
   return summary;
 }
 
+/**
+ * The database a connection string points at: host (with port) and database
+ * name only, never the user or password. Null when it cannot be read.
+ *
+ * @param {unknown} databaseUrl
+ * @returns {{ host: string, database: string }|null}
+ */
+export function databaseTarget(databaseUrl) {
+  if (typeof databaseUrl !== 'string' || databaseUrl.length === 0) {
+    return null;
+  }
+  try {
+    const url = new URL(databaseUrl);
+    const database = decodeURIComponent(url.pathname.replace(/^\//, ''));
+    return url.host && database ? { host: url.host, database } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The --apply guard: a write run must name its target database with
+ * `--confirm-database=<name>`. Dry runs always pass. The message names the
+ * target's host and database, never credentials.
+ *
+ * @param {{ argv: string[], databaseUrl: unknown }} input
+ * @returns {{ apply: boolean, ok: boolean, message: string }}
+ */
+export function applyConfirmation({ argv, databaseUrl }) {
+  const apply = argv.includes('--apply');
+  if (!apply) {
+    return { apply, ok: true, message: 'Dry run: nothing is written.' };
+  }
+  const target = databaseTarget(databaseUrl);
+  if (target === null) {
+    return {
+      apply,
+      ok: false,
+      message: 'Refusing --apply: the target database cannot be read from DATABASE_URL.',
+    };
+  }
+  const named = argv
+    .find(arg => arg.startsWith('--confirm-database='))
+    ?.slice('--confirm-database='.length);
+  const where = `database "${target.database}" on host ${target.host}`;
+  if (named !== target.database) {
+    return {
+      apply,
+      ok: false,
+      message:
+        `Refusing --apply: it would write to ${where}. If that is intended (and, for the game or ` +
+        `production database, the owner has said go ahead), run again with --confirm-database=${target.database}.`,
+    };
+  }
+  return { apply, ok: true, message: `--apply confirmed: writing to ${where}.` };
+}
+
 async function main() {
-  const apply = process.argv.includes('--apply');
+  const confirmation = applyConfirmation({
+    argv: process.argv.slice(2),
+    databaseUrl: process.env.DATABASE_URL,
+  });
+  console.log(confirmation.message);
+  if (!confirmation.ok) {
+    process.exitCode = 1;
+    await prisma.$disconnect();
+    return;
+  }
+  const { apply } = confirmation;
   try {
     const summary = await backfillAppearancePigment({ apply });
     if (summary.failed > 0) {

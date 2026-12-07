@@ -14,11 +14,14 @@ import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { backfillAppearanceTendencies } from './backfill-appearance-tendencies.mjs';
 import {
+  buildBreedSeedTendencyRecord,
   buildInheritedTendencyRecord,
   buildLateInheritedTendencyRecord,
   buildLegacySeedTendencyRecord,
   readAppearanceTendencyRecord,
 } from '../modules/horses/services/appearanceTendencyRecord.mjs';
+import { buildLateInheritedPigmentBlock } from '../modules/horses/services/appearancePigmentRecord.mjs';
+import { seededTendencyRandom } from '../modules/horses/services/appearanceTendencyModel.mjs';
 import { fixtureColor } from '../tests/helpers/fixtureColor.mjs';
 import { gameCalendarDate } from '../utils/gameTime.mjs';
 import { testHorseData } from '../__tests__/helpers/createTestHorse.mjs';
@@ -288,5 +291,96 @@ describe('backfill-appearance-tendencies: waiting foals and changed breed means'
     const retry = await run({ apply: true, horseIds: [late.ownBreedHorse] });
     expect(retry).toMatchObject({ written: 1 });
     expect((await tendenciesOf(late.ownBreedHorse)).values.sooty).toBeGreaterThanOrEqual(0);
+  });
+});
+
+// Equoria-8xxnf.9 review-1 Minor 3: when this backfill finishes a waiting foal
+// whose parents already carry pigment blocks, the foal's pigment follows the
+// pigment backfill's rule: its seeded stream and the parents' inbreeding.
+describe('backfill-appearance-tendencies: a waiting foal’s pigment uses the inbreeding-aware late rule', () => {
+  const kin = {};
+
+  async function kinHorse(label, { sireId = null, damId = null, tendencies = null } = {}) {
+    const horse = await prisma.horse.create({
+      data: await testHorseData(prisma, {
+        ...fixtureColor(),
+        name: `${stamp}_kin_${label}`,
+        sex: 'Mare',
+        age: 4,
+        breedId: breed.id,
+        dateOfBirth: gameCalendarDate(new Date(), 0),
+      }),
+    });
+    const json = value => (value === null ? null : JSON.stringify(value));
+    await prisma.$executeRaw`
+      UPDATE horses
+      SET "appearanceTendencies" = ${json(tendencies)}::jsonb, "sireId" = ${sireId}::int, "damId" = ${damId}::int
+      WHERE id = ${horse.id}
+    `;
+    kin[label] = horse.id;
+    return horse.id;
+  }
+
+  const seeded = label =>
+    buildBreedSeedTendencyRecord({
+      breedMeans: breed.breedGeneticProfile.appearanceTendencyMeans,
+      colorGenotype: null,
+      rng: seededTendencyRandom(`${stamp}${label}`, 'kin'),
+    });
+  const waitingRecord = buildInheritedTendencyRecord({ sireTendencies: null, damTendencies: null });
+  let sireRecord;
+  let damRecord;
+
+  beforeAll(async () => {
+    // The sire is a full-sibling mating (inbreeding 0.25); the dam is unrelated.
+    const grandsire = await kinHorse('grandsire');
+    const granddam = await kinHorse('granddam');
+    const brother = await kinHorse('brother', { sireId: grandsire, damId: granddam });
+    const sister = await kinHorse('sister', { sireId: grandsire, damId: granddam });
+    sireRecord = seeded('sire');
+    damRecord = seeded('dam');
+    expect(readAppearanceTendencyRecord(sireRecord).record.pigment.status).toBe('current');
+    const sire = await kinHorse('sire', { sireId: brother, damId: sister, tendencies: sireRecord });
+    const dam = await kinHorse('dam', { tendencies: damRecord });
+    await kinHorse('foal', { sireId: sire, damId: dam, tendencies: waitingRecord });
+  }, 60000);
+
+  afterAll(async () => {
+    const all = Object.values(kin);
+    const { count } = await prisma.horse.deleteMany({ where: { id: { in: all } } });
+    expect(count).toBe(all.length);
+  });
+
+  it('writes the pigment the pigment backfill would, with the sire’s inbreeding narrowing the sampling', async () => {
+    const summary = await run({ apply: true, horseIds: [kin.foal] });
+    expect(summary).toMatchObject({ awaitingParents: 1, lateInherited: 1, written: 1, failed: 0 });
+
+    const relatedness = { sireInbreeding: 0.25, damInbreeding: 0 };
+    const stored = await prisma.horse.findUnique({ where: { id: kin.foal }, select: { appearanceTendencies: true } });
+    expect(stored.appearanceTendencies).toEqual(
+      buildLateInheritedTendencyRecord({
+        horseId: kin.foal,
+        sireTendencies: sireRecord,
+        damTendencies: damRecord,
+        relatedness,
+      }),
+    );
+    const pigmentBackfillRule = buildLateInheritedPigmentBlock({
+      horseId: kin.foal,
+      sirePigment: sireRecord.pigment,
+      damPigment: damRecord.pigment,
+      relatedness,
+    });
+    expect(stored.appearanceTendencies.pigment).toEqual(pigmentBackfillRule);
+    expect(stored.appearanceTendencies.pigment.status).toBe('current');
+    // Ignoring the inbreeding would have given a different block.
+    expect(stored.appearanceTendencies.pigment).not.toEqual(
+      buildLateInheritedPigmentBlock({
+        horseId: kin.foal,
+        sirePigment: sireRecord.pigment,
+        damPigment: damRecord.pigment,
+        relatedness: { sireInbreeding: 0, damInbreeding: 0 },
+      }),
+    );
   });
 });

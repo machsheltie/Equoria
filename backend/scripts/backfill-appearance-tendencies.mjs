@@ -17,7 +17,10 @@
  *     after slice 4 deployed, before this backfill) is finished once both
  *     parents have current records: parents' average plus the birth variation,
  *     the same rule as at birth (buildLateInheritedTendencyRecord). A parent
- *     still without one leaves the foal waiting for a later run.
+ *     still without one leaves the foal waiting for a later run. When both
+ *     parents already carry pigment blocks (Equoria-8xxnf.9), the foal's
+ *     block is the one backfill-appearance-pigment.mjs would write: the same
+ *     seeded stream, with the parents' inbreeding read from the pedigree.
  *
  *   - Dry run by default: reads everything, writes nothing, prints the summary.
  *     `--apply` writes.
@@ -48,8 +51,11 @@ import {
   legacySeedEvidence,
   readAppearanceTendencyRecord,
 } from '../modules/horses/index.mjs';
+import { pedigreeInbreeding } from '../modules/horses/services/appearancePigmentModel.mjs';
+import { fetchPedigreeGraph } from '../modules/horses/services/pedigreeWalker.mjs';
 
 const listedIdLimit = 50;
+const pedigreeGenerations = 6;
 
 function emptySummary(apply) {
   const evidence = { bayBlackDistribution: { 'A+': 0, A: 0, At: 0, none: 0 } };
@@ -104,10 +110,22 @@ async function readParentRecords(client, horse) {
 async function planWaitingFoal(client, horse, summary) {
   summary.awaitingParents++;
   const parents = await readParentRecords(client, horse);
+  // The pigment block uses the pigment backfill's rule, so it needs the
+  // parents' inbreeding for its Mendelian sampling (Equoria-8xxnf.9).
+  const graph = await fetchPedigreeGraph(
+    [horse.sireId, horse.damId].filter(Number.isInteger),
+    pedigreeGenerations,
+    {},
+    client,
+  );
   const record = buildLateInheritedTendencyRecord({
     horseId: horse.id,
     sireTendencies: parents.sire,
     damTendencies: parents.dam,
+    relatedness: {
+      sireInbreeding: pedigreeInbreeding(graph, horse.sireId),
+      damInbreeding: pedigreeInbreeding(graph, horse.damId),
+    },
   });
   if (record.status !== 'current') {
     summary.stillAwaitingParents++;

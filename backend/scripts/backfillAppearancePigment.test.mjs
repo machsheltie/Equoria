@@ -12,7 +12,7 @@
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import prisma from '../../packages/database/prismaClient.mjs';
-import { backfillAppearancePigment } from './backfill-appearance-pigment.mjs';
+import { applyConfirmation, backfillAppearancePigment, databaseTarget } from './backfill-appearance-pigment.mjs';
 import {
   buildFoundationPigmentBlock,
   buildLateInheritedPigmentBlock,
@@ -41,7 +41,11 @@ const v1 = (values, extra = {}) => ({
 });
 const fourValues = { bayBlackDistribution: 210, sooty: 640, pangare: 120, flaxen: 870 };
 
-async function horseWith(label, { phenotype, shade = null, tendencies = null, sireId = null, damId = null }) {
+async function horseWith(
+  label,
+  { phenotype, shade = null, tendencies = null, sireId = null, damId = null },
+  into = ids,
+) {
   const horse = await prisma.horse.create({
     data: await testHorseData(prisma, {
       ...fixtureColor(),
@@ -62,7 +66,7 @@ async function horseWith(label, { phenotype, shade = null, tendencies = null, si
         "damId" = ${damId}
     WHERE id = ${horse.id}
   `;
-  ids[label] = horse.id;
+  into[label] = horse.id;
 }
 
 const rows = async () =>
@@ -209,5 +213,80 @@ describe('backfill-appearance-pigment', () => {
     const summary = await run({ apply: true });
     expect(summary).toMatchObject({ written: 0, seeded: 0, alreadyHasPigment: 6 });
     expect(await rows()).toEqual(before);
+  });
+});
+
+describe('a stored pigment block this code cannot read', () => {
+  const kept = {};
+  const futureBlock = {
+    ...buildFoundationPigmentBlock({ rng: seededPigmentRandom('future', 'test') }),
+    pigmentModelVersion: 99,
+  };
+
+  beforeAll(async () => {
+    await horseWith(
+      'futurePigment',
+      { phenotype: { colorName: 'Liver Chestnut' }, tendencies: v1(fourValues, { pigment: futureBlock }) },
+      kept,
+    );
+  }, 60000);
+
+  afterAll(async () => {
+    const { count } = await prisma.horse.deleteMany({ where: { id: { in: Object.values(kept) } } });
+    expect(count).toBe(Object.values(kept).length);
+  });
+
+  it('keeps the record’s four tendencies readable, and the block is reported and never replaced', async () => {
+    const before = await prisma.horse.findUnique({ where: { id: kept.futurePigment } });
+    const read = readAppearanceTendencyRecord(before.appearanceTendencies);
+    expect(read.state).toBe('current');
+    expect(read.record.values).toEqual(fourValues);
+    expect(read.ignoredPigment.map(problem => problem.code)).toContain('wrongPigmentModelVersion');
+
+    for (const apply of [false, true]) {
+      const summary = await backfillAppearancePigment({ horseIds: [kept.futurePigment], log: () => {}, apply });
+      expect(summary).toMatchObject({
+        scanned: 1,
+        unreadablePigmentKept: 1,
+        unreadablePigmentIds: [kept.futurePigment],
+        seeded: 0,
+        written: 0,
+      });
+    }
+    const after = await prisma.horse.findUnique({ where: { id: kept.futurePigment } });
+    expect(after.appearanceTendencies).toEqual(before.appearanceTendencies);
+  });
+});
+
+describe('--apply names its target database and needs it confirmed', () => {
+  const url = 'postgresql://someUser:notThePassword@db.example.test:5433/equoriaGame?schema=public';
+
+  it('reads only the host and database name from the connection string', () => {
+    expect(databaseTarget(url)).toEqual({ host: 'db.example.test:5433', database: 'equoriaGame' });
+    for (const bad of [undefined, null, '', 'not a url', 'postgresql://localhost:5432/']) {
+      expect(databaseTarget(bad)).toBeNull();
+    }
+  });
+
+  it('a dry run needs no confirmation', () => {
+    expect(applyConfirmation({ argv: [], databaseUrl: url })).toMatchObject({ apply: false, ok: true });
+  });
+
+  it('refuses --apply without a matching --confirm-database, naming host and database but never credentials', () => {
+    for (const argv of [['--apply'], ['--apply', '--confirm-database=someOtherDatabase']]) {
+      const refused = applyConfirmation({ argv, databaseUrl: url });
+      expect(refused).toMatchObject({ apply: true, ok: false });
+      expect(refused.message).toContain('"equoriaGame"');
+      expect(refused.message).toContain('db.example.test:5433');
+      expect(refused.message).toContain('--confirm-database=equoriaGame');
+      expect(refused.message).not.toMatch(/someUser|notThePassword/);
+    }
+    expect(applyConfirmation({ argv: ['--apply'], databaseUrl: 'garbage' })).toMatchObject({ ok: false });
+  });
+
+  it('accepts --apply when the confirmation names the target database', () => {
+    const confirmed = applyConfirmation({ argv: ['--apply', '--confirm-database=equoriaGame'], databaseUrl: url });
+    expect(confirmed).toMatchObject({ apply: true, ok: true });
+    expect(confirmed.message).not.toMatch(/someUser|notThePassword/);
   });
 });

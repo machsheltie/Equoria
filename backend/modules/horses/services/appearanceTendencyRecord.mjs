@@ -47,9 +47,11 @@ import {
   cryptoRandom,
 } from './appearanceTendencyModel.mjs';
 import { isBaseChestnut } from './markingGenerationService.mjs';
+import logger from '../../../utils/logger.mjs';
 import {
   buildFoundationPigmentBlock,
   buildInheritedPigmentBlock,
+  buildLateInheritedPigmentBlock,
   readPigmentBlock,
 } from './appearancePigmentRecord.mjs';
 
@@ -202,14 +204,20 @@ export function buildInheritedTendencyRecord({
   rng = cryptoRandom,
   relatedness = {},
 }) {
-  return inheritedRecord(sireTendencies, damTendencies, () => rng, relatedness);
+  return inheritedRecord(
+    sireTendencies,
+    damTendencies,
+    () => rng,
+    (sirePigment, damPigment) =>
+      buildInheritedPigmentBlock({ sirePigment, damPigment, rng, relatedness }),
+  );
 }
 
 /**
  * The inheritance rule; `rngFor(trait)` gives the variation source of each
- * tendency, and `rngFor('pigment')` that of the pigment block.
+ * tendency, and `pigmentFor(sirePigment, damPigment)` builds the pigment block.
  */
-function inheritedRecord(sireTendencies, damTendencies, rngFor, relatedness = {}) {
+function inheritedRecord(sireTendencies, damTendencies, rngFor, pigmentFor) {
   try {
     const sire = readAppearanceTendencyRecord(sireTendencies);
     const dam = readAppearanceTendencyRecord(damTendencies);
@@ -227,12 +235,7 @@ function inheritedRecord(sireTendencies, damTendencies, rngFor, relatedness = {}
       const center = parentAverage(sire.record.values[trait], dam.record.values[trait]);
       values[trait] = drawTendencyAround(center, rngFor(trait));
     }
-    const pigment = buildInheritedPigmentBlock({
-      sirePigment: sire.record.pigment,
-      damPigment: dam.record.pigment,
-      rng: rngFor('pigment'),
-      relatedness,
-    });
+    const pigment = pigmentFor(sire.record.pigment, dam.record.pigment);
     return currentRecord('inherited', values, pigment);
   } catch (error) {
     return quarantinedTendencyRecord('inherited', [problemFrom(error)]);
@@ -264,9 +267,12 @@ export function awaitsParentTendencies(stored) {
  * centre is the one the foal would have had at birth. Deterministic: each
  * draw comes from a hash of the foal's id, the trait and the model version, so
  * the dry run and the apply agree. A parent still without a current record
- * leaves the foal quarantined.
+ * leaves the foal quarantined. The pigment block is the pigment backfill's
+ * (buildLateInheritedPigmentBlock: its seeded stream, and `relatedness`, the
+ * parents' inbreeding coefficients, for the Mendelian sampling).
  *
- * @param {{ horseId: number, sireTendencies: unknown, damTendencies: unknown }} input
+ * @param {{ horseId: number, sireTendencies: unknown, damTendencies: unknown,
+ *   relatedness?: { sireInbreeding?: number, damInbreeding?: number } }} input
  * @returns {object} the record; never throws
  */
 export function buildLateInheritedTendencyRecord({
@@ -279,7 +285,11 @@ export function buildLateInheritedTendencyRecord({
     sireTendencies,
     damTendencies,
     trait => seededTendencyRandom(horseId, trait),
-    relatedness,
+    // The same rule, seeded stream and relatedness as the pigment backfill
+    // (buildLateInheritedPigmentBlock), so whichever backfill finishes the
+    // foal, it gets the same pigment block.
+    (sirePigment, damPigment) =>
+      buildLateInheritedPigmentBlock({ horseId, sirePigment, damPigment, relatedness }),
   );
 }
 
@@ -413,22 +423,47 @@ export function appearanceTendencyRecordProblems(stored) {
   if (stored.status === 'current') {
     problems.push(...valuesProblems(stored.values));
   }
-  if (Object.hasOwn(stored, 'pigment')) {
-    // Only a current record carries a pigment block, and it must be well formed.
-    if (stored.status !== 'current') {
-      problems.push({ code: 'pigmentOnQuarantinedRecord' });
-    } else if (!['current', 'quarantined'].includes(readPigmentBlock(stored.pigment).state)) {
-      problems.push({ code: 'invalidPigment' });
-    }
+  // Only a current record carries a pigment block. Whether that block is
+  // readable is judged on its own (pigmentBlockIgnoredProblems): it never
+  // costs the record its four tendencies.
+  if (Object.hasOwn(stored, 'pigment') && stored.status !== 'current') {
+    problems.push({ code: 'pigmentOnQuarantinedRecord' });
   }
   return problems;
 }
 
 /**
+ * Why a current record's pigment block cannot be used (malformed, or written
+ * by another pigment model version); empty when it is usable or absent.
+ *
+ * @param {object} stored - a record with no problems of its own
+ * @returns {object[]}
+ */
+function pigmentBlockIgnoredProblems(stored) {
+  if (stored.status !== 'current' || !Object.hasOwn(stored, 'pigment')) {
+    return [];
+  }
+  const read = readPigmentBlock(stored.pigment);
+  if (read.state === 'current' || read.state === 'quarantined') {
+    return [];
+  }
+  return read.problems.length > 0 ? read.problems : [{ code: 'notAnObject' }];
+}
+
+/**
  * Check a stored record before anyone uses it. Never throws.
  *
+ * The four tendencies and the pigment block are read independently
+ * (Equoria-8xxnf.9 review): a pigment block that fails validation, including
+ * one from an unknown pigment model version, is treated as absent. The
+ * record stays readable without it, `ignoredPigment` lists why, and a
+ * warning is logged (problem codes only, never a value). A caller that
+ * writes the record back must keep the stored block (the pigment backfill
+ * reports such horses and leaves them alone).
+ *
  * @param {unknown} stored - Horse.appearanceTendencies
- * @returns {{ state: 'missing'|'unreadable'|'quarantined'|'current', record: object|null, problems: object[] }}
+ * @returns {{ state: 'missing'|'unreadable'|'quarantined'|'current', record: object|null,
+ *   problems: object[], ignoredPigment?: object[] }}
  */
 export function readAppearanceTendencyRecord(stored) {
   if (stored === null || stored === undefined) {
@@ -437,6 +472,17 @@ export function readAppearanceTendencyRecord(stored) {
   const problems = appearanceTendencyRecordProblems(stored);
   if (problems.length > 0) {
     return { state: 'unreadable', record: null, problems };
+  }
+  const ignoredPigment = pigmentBlockIgnoredProblems(stored);
+  if (ignoredPigment.length > 0) {
+    logger.warn(
+      `[appearanceTendencyRecord] pigment block ignored as absent: ${[
+        ...new Set(ignoredPigment.map(problem => problem.code)),
+      ].join(', ')}`,
+    );
+    const record = { ...stored };
+    delete record.pigment;
+    return { state: stored.status, record, problems: [], ignoredPigment };
   }
   return { state: stored.status, record: stored, problems: [] };
 }

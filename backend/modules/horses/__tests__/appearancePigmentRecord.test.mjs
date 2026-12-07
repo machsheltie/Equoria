@@ -172,12 +172,40 @@ describe('the versioned tendency record keeps the four slice 4 tendencies and ad
     );
   });
 
-  it('a malformed pigment block, or one on a quarantined record, makes the record unreadable', () => {
+  it('a pigment block that fails validation is ignored as absent; the four tendencies stay readable', () => {
     const built = buildBreedSeedTendencyRecord({ breedMeans: means, colorGenotype: null, rng: () => 0.4 });
-    expect(readAppearanceTendencyRecord({ ...built, pigment: null }).state).toBe('unreadable');
-    expect(readAppearanceTendencyRecord({ ...built, pigment: { ...built.pigment, status: 'x' } }).state).toBe(
-      'unreadable',
-    );
+    const { pigment: _valid, ...withoutPigment } = built;
+    for (const [pigment, code] of [
+      [null, 'notAnObject'],
+      [{ ...built.pigment, status: 'x' }, 'unknownStatus'],
+      // A block from a future pigment model this code cannot read.
+      [
+        { ...built.pigment, pigmentModelVersion: pigmentModelVersion + 1, breedingValues: { newAxis: 1 } },
+        'wrongPigmentModelVersion',
+      ],
+    ]) {
+      const read = readAppearanceTendencyRecord({ ...built, pigment });
+      expect(read.state).toBe('current');
+      expect(read.record).toEqual(withoutPigment);
+      expect(read.record.values).toEqual(built.values);
+      expect(read.ignoredPigment.map(problem => problem.code)).toContain(code);
+    }
+    expect(readAppearanceTendencyRecord(built).ignoredPigment).toBeUndefined();
+  });
+
+  it('a foal of a parent with an unreadable pigment block still inherits its four tendencies; its pigment waits', () => {
+    const rng = seededTendencyRandom('unreadablePigmentParents', 'test');
+    const sire = buildBreedSeedTendencyRecord({ breedMeans: means, colorGenotype: null, rng });
+    const dam = buildBreedSeedTendencyRecord({ breedMeans: means, colorGenotype: null, rng });
+    const futureDam = { ...dam, pigment: { ...dam.pigment, pigmentModelVersion: pigmentModelVersion + 1 } };
+    const foal = buildInheritedTendencyRecord({ sireTendencies: sire, damTendencies: futureDam, rng });
+    expect(foal.status).toBe('current');
+    expect(Object.keys(foal.values)).toEqual(Object.keys(dam.values));
+    expect(awaitsParentPigment(foal.pigment)).toBe(true);
+  });
+
+  it('a pigment block on a quarantined record still makes that record unreadable', () => {
+    const built = buildBreedSeedTendencyRecord({ breedMeans: means, colorGenotype: null, rng: () => 0.4 });
     expect(readAppearanceTendencyRecord({ ...built, status: 'quarantined', values: null, problems: [] }).state).toBe(
       'unreadable',
     );
