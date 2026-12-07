@@ -16,6 +16,7 @@
 
 import { DISCIPLINES } from '../../../constants/schema.mjs';
 import { hiddenTraitSet, publicTraitModifiers } from '../../traits/index.mjs';
+import { isRiddenShowType } from './disciplineRules.mjs';
 
 /** The stored trait id of Excitable. */
 export const excitableTraitKey = 'excitable';
@@ -71,7 +72,7 @@ export function hasActiveExcitable(epigeneticModifiers) {
  * @returns {number}
  */
 export function excitablePercent(discipline, excitableActive, showType = 'ridden') {
-  if (!excitableActive || (showType ?? 'ridden') !== 'ridden') {
+  if (!excitableActive || !isRiddenShowType(showType)) {
     return 0;
   }
   return excitableDisciplineNames.has(discipline) ? excitablePenaltyPercent : 0;

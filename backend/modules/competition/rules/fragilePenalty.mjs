@@ -4,7 +4,9 @@
  * Fragile (Uncommon, negative; owner-approved, Stacey 2026-12-02): an active Fragile horse
  * scores -1% in twelve strenuous ridden disciplines, and nowhere else. There is no
  * injury system; the weekly vet rule is the only health system and Fragile does not
- * touch it. Conformation and parade are not ridden disciplines and never reach this rule.
+ * touch it. Conformation and parade never use a horse's normal traits (ruling
+ * 2026-12-07, Q-DESK-450), so a show whose showType is not 'ridden' always gets 0,
+ * whatever discipline name it carries.
  *
  * The twelve are listed by their canonical DISCIPLINES keys and resolved to the names a
  * show row carries; a key that is not a real discipline throws at import, so a typo cannot
@@ -13,6 +15,7 @@
 
 import { DISCIPLINES } from '../../../constants/schema.mjs';
 import { hiddenTraitSet, publicTraitModifiers } from '../../traits/index.mjs';
+import { isRiddenShowType } from './disciplineRules.mjs';
 
 /** The canonical discipline keys Fragile penalises (owner's list, in her order). */
 export const fragileDisciplineKeys = Object.freeze([
@@ -56,12 +59,17 @@ export function hasActiveFragile(epigeneticModifiers) {
 }
 
 /**
- * The Fragile percent term for one entry: -1 for an active Fragile in one of the twelve
- * disciplines, otherwise 0.
+ * The Fragile percent term for one entry: -1 for an active Fragile in a ridden show in
+ * one of the twelve disciplines, otherwise 0.
  * @param {string} discipline - the show's discipline name
  * @param {boolean} fragileActive
+ * @param {string|null} [showType] - the show's type; a stored show is always 'ridden',
+ *   'conformation' or 'parade', and only 'ridden' can carry the term
  * @returns {number}
  */
-export function fragilePercent(discipline, fragileActive) {
-  return fragileActive && fragileDisciplineNames.has(discipline) ? fragilePenaltyPercent : 0;
+export function fragilePercent(discipline, fragileActive, showType = 'ridden') {
+  if (!fragileActive || !isRiddenShowType(showType)) {
+    return 0;
+  }
+  return fragileDisciplineNames.has(discipline) ? fragilePenaltyPercent : 0;
 }

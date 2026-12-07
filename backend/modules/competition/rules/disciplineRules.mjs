@@ -57,6 +57,20 @@ export function isKnownDiscipline(discipline) {
 }
 
 /**
+ * Shared show-type guard for normal trait discipline effects (owner ruling 2026-12-07,
+ * Q-DESK-450; Equoria-tm61p): conformation and parade classes use gaits, conformation
+ * scores and temperament, never a horse's normal traits, even when a parade show row
+ * carries a ridden discipline name. A stored Show row defaults showType to 'ridden';
+ * omitted or null inputs follow that default.
+ *
+ * @param {string|null} [showType] - the show's type ('ridden', 'conformation' or 'parade')
+ * @returns {boolean} true only for ridden shows
+ */
+export function isRiddenShowType(showType = 'ridden') {
+  return (showType ?? 'ridden') === 'ridden';
+}
+
+/**
  * The [primary, secondary, tertiary] stats of a competition discipline.
  *
  * @param {string} discipline

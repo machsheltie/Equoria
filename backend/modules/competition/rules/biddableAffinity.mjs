@@ -5,15 +5,16 @@
  * horse scores +3% in a ridden show whose discipline the owner's temperament matrix marks
  * Willing as Positive (+1), and 0% everywhere else (Willing Neutral or Negative). It does
  * nothing in training (no gain, no cooldown, no percentage) and never changes a stat.
- * Conformation and parade have no matrix row and never use a horse's normal traits (ruling
- * 2026-12-07, Q-DESK-450), so they always get 0.
+ * Conformation and parade never use a horse's normal traits (ruling 2026-12-07,
+ * Q-DESK-450), so a show whose showType is not 'ridden' always gets 0, whatever
+ * discipline name it carries.
  *
  * Eligibility is read from disciplineRules.temperamentMatrix on every call; there is no
  * Biddable discipline list, so a change to the matrix moves Biddable with it.
  */
 
 import { hiddenTraitSet, publicTraitModifiers } from '../../traits/index.mjs';
-import { TEMPERAMENTS, temperamentMatrix } from './disciplineRules.mjs';
+import { isRiddenShowType, TEMPERAMENTS, temperamentMatrix } from './disciplineRules.mjs';
 
 /** The stored trait id of Biddable. */
 export const biddableTraitKey = 'biddable';
@@ -44,17 +45,29 @@ export function hasActiveBiddable(epigeneticModifiers) {
 }
 
 /**
- * The Biddable percent term for one ridden entry: +3 for an active Biddable when the
- * discipline's matrix row marks Willing as +1, otherwise 0.
+ * The Biddable percent term for one entry: +3 for an active Biddable in a ridden show
+ * when the discipline's matrix row marks Willing as +1, otherwise 0.
  * @param {string} discipline - the show's discipline name
  * @param {boolean} biddableActive
  * @param {Readonly<Record<string, Readonly<Record<string, number>>>>} [matrix] - the
  *   temperament matrix; always the live one in play, a parameter so the rule can be
  *   shown to follow a changed matrix
+ * @param {string|null} [showType] - the show's type; a stored show is always 'ridden',
+ *   'conformation' or 'parade', and only 'ridden' can carry the term
  * @returns {number}
  */
-export function biddablePercent(discipline, biddableActive, matrix = temperamentMatrix) {
-  if (!biddableActive || typeof discipline !== 'string' || !Object.hasOwn(matrix, discipline)) {
+export function biddablePercent(
+  discipline,
+  biddableActive,
+  matrix = temperamentMatrix,
+  showType = 'ridden',
+) {
+  if (
+    !biddableActive ||
+    !isRiddenShowType(showType) ||
+    typeof discipline !== 'string' ||
+    !Object.hasOwn(matrix, discipline)
+  ) {
     return 0;
   }
   return matrix[discipline][biddableTemperamentColumn] === 1 ? biddableBonusPercent : 0;

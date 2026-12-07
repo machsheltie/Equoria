@@ -265,18 +265,30 @@ export function scoreShowEntries({
 
     // C2: each modifier as a percent, summed, applied once.
     const riderPercent = (bonusPercent - penaltyPercent) * 100;
-    // Fragile (Equoria-t2qhe): -1% in twelve strenuous disciplines, a separate recorded term.
-    const fragileTerm = fragilePercent(show.discipline, hasActiveFragile(h.epigeneticModifiers));
-    // Biddable (Equoria-hvvt5, Q-DESK-444): +3% where the matrix marks Willing +1, a
-    // separate recorded term; a legacy discipline has no matrix row and gets 0.
-    const biddableTerm = biddablePercent(show.discipline, hasActiveBiddable(h.epigeneticModifiers));
-    // Competitive (Equoria-8fvwf, Q-DESK-444): +3% only when the rider of this entry's active
-    // assignment is Competitive; its own recorded term, never folded into the rider's
-    // discipline affinity above. No trainer or groom is read.
+    // Fragile (Equoria-t2qhe): -1% in twelve strenuous disciplines of a ridden show, a
+    // separate recorded term; conformation and parade never use normal traits (Q-DESK-450).
+    const fragileTerm = fragilePercent(
+      show.discipline,
+      hasActiveFragile(h.epigeneticModifiers),
+      show.showType,
+    );
+    // Biddable (Equoria-hvvt5, Q-DESK-444): +3% in a ridden show where the matrix marks
+    // Willing +1, a separate recorded term; conformation, parade and legacy disciplines get 0.
+    const biddableTerm = biddablePercent(
+      show.discipline,
+      hasActiveBiddable(h.epigeneticModifiers),
+      undefined,
+      show.showType,
+    );
+    // Competitive (Equoria-8fvwf, Q-DESK-444): +3% in a ridden show only when the rider of
+    // this entry's active assignment is Competitive; its own recorded term, never folded into
+    // the rider's discipline affinity above. No trainer or groom is read; conformation and
+    // parade get 0 (Q-DESK-450).
     const competitiveTerm = competitivePercent(
       show.discipline,
       hasActiveCompetitive(h.epigeneticModifiers),
       assignment?.rider ?? null,
+      show.showType,
     );
     // Excitable (Equoria-p0jtz, Q-DESK-444): -3% in eleven calm or precise disciplines, a
     // separate recorded term; only a ridden show carries it, never conformation or parade
