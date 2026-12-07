@@ -28,6 +28,15 @@ import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { assignTestTrainer, cleanupTestTrainers } from '../../../tests/helpers/assignTrainer.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
+
+// Time-back suites move Horse.dateOfBirth (age) on every player's rows
+// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
+// of them. A time-back suite in the other CI worker would shift them mid-test, so
+// this file takes the game-wide suite lock first and releases it last
+// (Equoria-g750f.1.1.1). The assertions are unchanged.
+const suiteLock = gameWideSuiteLock();
+beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 afterAll(() => cleanupTestTrainers(), 60000);
 
@@ -690,3 +699,6 @@ describe('🏋️ UNIT: Training Controller - Horse Training Business Logic', ()
   // NOTE (Equoria-fefh2.10): placeholder-only DB-error stubs that asserted expect(true) were deleted;
   // training-complete.test.mjs and training.test.mjs cover the HTTP and data-integrity behavior.
 });
+
+// Last: the next game-wide suite may start.
+afterAll(() => suiteLock.release());

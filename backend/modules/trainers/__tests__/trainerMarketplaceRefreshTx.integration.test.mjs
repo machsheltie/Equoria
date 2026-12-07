@@ -28,6 +28,15 @@ import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { generateTrainerMarketplace, trainerMarketplaceConfig } from '../services/trainerMarketplace.mjs';
 import { refreshTrainerMarketplace } from '../controllers/trainerMarketplaceController.mjs';
+import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
+
+// Time-back suites move StaffMarketplaceState.lastRefresh on every player's rows
+// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
+// of them. A time-back suite in the other CI worker would shift them mid-test, so
+// this file takes the game-wide suite lock first and releases it last
+// (Equoria-g750f.1.1.1). The assertions are unchanged.
+const suiteLock = gameWideSuiteLock();
+beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const suitePrefix = 'TestFixture-t65fh-trainer';
 
@@ -204,3 +213,6 @@ describe('refreshTrainerMarketplace — $transaction wrap (Equoria-t65fh)', () =
     expect(stateAfter.lastRefresh.getTime()).toBe(seeded.lastRefresh.getTime());
   });
 });
+
+// Last: the next game-wide suite may start.
+afterAll(() => suiteLock.release());

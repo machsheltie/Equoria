@@ -36,6 +36,15 @@ import { countActiveAssignments } from '../../modules/grooms/services/groomFeeBa
 import { foalCareToday } from '../../modules/grooms/services/foalCareSchedule.mjs';
 import { ageRefusal } from '../../utils/competitionEntryRules.mjs';
 import { validateConformationEntry } from '../../modules/competition/services/conformationShowService.mjs';
+import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../helpers/gameWideSuiteLock.mjs';
+
+// Time-back suites move Horse.age on every player's rows
+// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
+// of them. A time-back suite in the other CI worker would shift them mid-test, so
+// this file takes the game-wide suite lock first and releases it last
+// (Equoria-g750f.1.1.1). The assertions are unchanged.
+const suiteLock = gameWideSuiteLock();
+beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const scope = 'TestFixture-66qkj-liveAgeQ';
 const rand = () => randomBytes(5).toString('hex');
@@ -345,3 +354,6 @@ describe('in-memory age reads and shown ages follow the live age (real clock)', 
     expect(traits.body.data.age).toBe(4);
   });
 });
+
+// Last: the next game-wide suite may start.
+afterAll(() => suiteLock.release());

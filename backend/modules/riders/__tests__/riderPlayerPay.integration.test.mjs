@@ -10,7 +10,7 @@
  * Real DB, real routes (supertest), real week-end settlement scoped to this file's users.
  */
 
-import { describe, it, expect, afterAll } from '@jest/globals';
+import { describe, it, expect, afterAll, beforeAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
@@ -25,6 +25,15 @@ import { gameDateKey, gameDayIndex, startOfGameDayIndex } from '../../../utils/g
 import { riderRefusal } from '../../../utils/competitionEntryRules.mjs';
 import { settleEndedRiderPayWeek } from '../index.mjs';
 import { getRiderPayWeekEnd, getRiderPayWeekStart, riderPayWeekKey } from '../services/riderPayWeek.mjs';
+import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
+
+// Time-back suites move Rider.feeUnpaidSince on every player's rows
+// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
+// of them. A time-back suite in the other CI worker would shift them mid-test, so
+// this file takes the game-wide suite lock first and releases it last
+// (Equoria-g750f.1.1.1). The assertions are unchanged.
+const suiteLock = gameWideSuiteLock();
+beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const PREFIX = 'TestFixture-riderPlayerPay';
 const tag = () => randomBytes(4).toString('hex');
@@ -263,3 +272,6 @@ describe('the end of the week: unpaid riders get the unpaid rules, and nothing i
     expect(await moneyOf(user.id)).toBe(1000);
   });
 });
+
+// Last: the next game-wide suite may start.
+afterAll(() => suiteLock.release());

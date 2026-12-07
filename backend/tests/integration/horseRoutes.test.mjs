@@ -19,6 +19,15 @@ import { assignTestTrainer, cleanupTestTrainers } from '../helpers/assignTrainer
 import { fetchCsrf } from '../helpers/csrfHelper.mjs';
 import { birthDateForAge } from '../../utils/horseAge.mjs';
 import { testHorseData } from '../../__tests__/helpers/createTestHorse.mjs';
+import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../__tests__/helpers/gameWideSuiteLock.mjs';
+
+// Time-back suites move Horse.age on every player's rows
+// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
+// of them. A time-back suite in the other CI worker would shift them mid-test, so
+// this file takes the game-wide suite lock first and releases it last
+// (Equoria-g750f.1.1.1). The assertions are unchanged.
+const suiteLock = gameWideSuiteLock();
+beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 describe('Horse Routes Integration Tests', () => {
   let __csrf__;
@@ -195,3 +204,6 @@ describe('Horse Routes Integration Tests', () => {
     });
   });
 });
+
+// Last: the next game-wide suite may start.
+afterAll(() => suiteLock.release());

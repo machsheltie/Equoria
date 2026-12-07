@@ -32,6 +32,15 @@ import { birthDateForAge, getHorseAgeDays, getHorseAgeYears } from '../utils/hor
 import { fixtureColor } from '../tests/helpers/fixtureColor.mjs';
 import { cleanupTestHorses, testHorseData } from './helpers/createTestHorse.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
+import { gameWideSuiteLock, gameWideSuiteWaitMs } from './helpers/gameWideSuiteLock.mjs';
+
+// Time-back suites move Horse.dateOfBirth and lastBredDate on every player's rows
+// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
+// of them. A time-back suite in the other CI worker would shift them mid-test, so
+// this file takes the game-wide suite lock first and releases it last
+// (Equoria-g750f.1.1.1). The assertions are unchanged.
+const suiteLock = gameWideSuiteLock();
+beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const PREFIX = `TestFixture-4urzd-${randomBytes(4).toString('hex')}`;
 const dayMs = 24 * 60 * 60 * 1000;
@@ -182,3 +191,6 @@ describe.each(EVENINGS)('the Eastern evening window (%s) — Equoria-4urzd', (_l
   // (The groom-availability case tested utils/dailyCareAutomation.mjs, deleted
   // 2026-10-21: grooms never act automatically; the player activates them.)
 });
+
+// Last: the next game-wide suite may start.
+afterAll(() => suiteLock.release());

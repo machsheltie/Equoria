@@ -30,6 +30,15 @@ import { fixtureColor } from '../../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../../__tests__/helpers/failLoudCleanup.mjs';
 import { gameCalendarDate } from '../../../../utils/gameTime.mjs';
 import { testHorseData } from '../../../../__tests__/helpers/createTestHorse.mjs';
+import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../../__tests__/helpers/gameWideSuiteLock.mjs';
+
+// Time-back suites move Horse.lastVettedDate on every player's rows
+// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
+// of them. A time-back suite in the other CI worker would shift them mid-test, so
+// this file takes the game-wide suite lock first and releases it last
+// (Equoria-g750f.1.1.1). The assertions are unchanged.
+const suiteLock = gameWideSuiteLock();
+beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const ORIGIN = 'http://localhost:3000';
 const startMoney = 5000;
@@ -198,3 +207,6 @@ describe('the retired services are gone', () => {
     expect((await book(horses.due.id, id)).status).toBe(404);
   });
 });
+
+// Last: the next game-wide suite may start.
+afterAll(() => suiteLock.release());

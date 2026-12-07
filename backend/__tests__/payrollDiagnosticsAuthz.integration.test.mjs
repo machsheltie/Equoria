@@ -40,6 +40,19 @@ import {
   startEmailCapture,
   stopEmailCapture,
 } from '../modules/staff/__tests__/helpers/staffFixtures.mjs';
+import { gameWideSuiteLock, gameWideSuiteWaitMs } from './helpers/gameWideSuiteLock.mjs';
+
+// Time-back moves Groom.feeUnpaidSince on every player's grooms, in whole game
+// weeks, when it is after the window's start (timeBackRules.mjs). The groom
+// snapshot in "every route refuses..." is not exposed: that groom's
+// feeUnpaidSince is null, and time-back never moves a null. The Re-run test is:
+// after the settlement it asserts feeUnpaidSince is this week and compares later
+// snapshots to it, and the bank-claims time-back suite's week-long window
+// (two Sundays back to last Sunday) moves this week's value a week later. So
+// this file takes the game-wide suite lock first and releases it last
+// (Equoria-g750f.1.1.1). The assertions are unchanged.
+const suiteLock = gameWideSuiteLock();
+beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const prefix = 'TestFixture-brh8c';
 const api = '/api/v1/staff/payroll';
@@ -196,6 +209,9 @@ afterAll(async () => {
   }
   await cleanup.run();
 }, 60_000);
+
+// Last: the next game-wide suite may start.
+afterAll(() => suiteLock.release());
 
 beforeEach(async () => {
   process.env.RAILWAY_GIT_COMMIT_SHA = 'beef000000000000000000000000000000000001';

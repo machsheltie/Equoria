@@ -39,6 +39,15 @@ import { incrementWeeklyCareerWeeks } from '../modules/trainers/index.mjs';
 // kept the suite green even if a rider/trainer/user delete failed, leaking
 // fixtures into the canonical DB (CLAUDE.md §2).
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
+import { gameWideSuiteLock, gameWideSuiteWaitMs } from './helpers/gameWideSuiteLock.mjs';
+
+// Time-back suites move Rider.careerWeeks and Trainer.careerWeeks on every player's rows
+// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
+// of them. A time-back suite in the other CI worker would shift them mid-test, so
+// this file takes the game-wide suite lock first and releases it last
+// (Equoria-g750f.1.1.1). The assertions are unchanged.
+const suiteLock = gameWideSuiteLock();
+beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const TAG = `r1nr-${randomBytes(4).toString('hex')}`;
 
@@ -139,3 +148,6 @@ describe('Equoria-r1nr: rider/trainer progression service', () => {
     expect(afterTrainer.careerWeeks).toBe(beforeTrainer.careerWeeks + 1);
   });
 });
+
+// Last: the next game-wide suite may start.
+afterAll(() => suiteLock.release());

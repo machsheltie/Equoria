@@ -169,13 +169,11 @@ beforeAll(async () => {
   cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'user');
 });
 
-afterAll(async () => {
-  try {
-    await cleanup.run();
-  } finally {
-    await suiteLock.release();
-  }
-}, 60000);
+afterAll(() => cleanup.run(), 60000);
+
+// Last, in its own hook: a cleanup that times out still releases the lock, so no
+// game-wide suite in the other worker is left waiting on it.
+afterAll(() => suiteLock.release());
 
 // ── Fixtures ───────────────────────────────────────────────────────────────────
 

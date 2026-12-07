@@ -15,13 +15,22 @@
  * week has passed is one the settlement scan picks up.
  */
 
-import { describe, it, expect, afterAll } from '@jest/globals';
+import { describe, it, expect, afterAll, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
+
+// Time-back suites move Show.closeDate/runDate on every player's rows
+// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
+// of them. A time-back suite in the other CI worker would shift them mid-test, so
+// this file takes the game-wide suite lock first and releases it last
+// (Equoria-g750f.1.1.1). The assertions are unchanged.
+const suiteLock = gameWideSuiteLock();
+beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const migrationSql = readFileSync(
@@ -134,3 +143,6 @@ describe('undated conformation shows get the seven-day schedule (mwjst backfill)
     expect(dueIds).toEqual([stale.id]);
   });
 });
+
+// Last: the next game-wide suite may start.
+afterAll(() => suiteLock.release());

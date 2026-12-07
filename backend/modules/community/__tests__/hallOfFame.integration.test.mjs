@@ -15,7 +15,7 @@
  * Fixtures are scoped and removed fail-loud.
  */
 
-import { describe, it, expect, afterEach } from '@jest/globals';
+import { describe, it, expect, afterEach, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import app from '../../../app.mjs';
@@ -27,6 +27,15 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import { gameCalendarDate, gameDateParts, sameGameClockDaysLater, startOfGameWeek } from '../../../utils/gameTime.mjs';
 import { castHallOfFameVote, nominateHorse, runHallOfFameRounds } from '../services/hallOfFameService.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
+
+// Time-back suites move HallOfFameRound.startsAt/endsAt on every player's rows
+// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
+// of them. A time-back suite in the other CI worker would shift them mid-test, so
+// this file takes the game-wide suite lock first and releases it last
+// (Equoria-g750f.1.1.1). The assertions are unchanged.
+const suiteLock = gameWideSuiteLock();
+beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const PREFIX = 'TestFixture-vb1n0';
 const ORIGIN = 'http://localhost:3000';
@@ -312,3 +321,6 @@ describe('Hall of Fame (Equoria-vb1n0)', () => {
     expect(await prisma.hallOfFameInduction.count({ where: { horseId: { in: [a.id, c.id] } } })).toBe(0);
   }, 90000);
 });
+
+// Last: the next game-wide suite may start.
+afterAll(() => suiteLock.release());

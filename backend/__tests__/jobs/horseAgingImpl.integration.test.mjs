@@ -27,6 +27,15 @@ import { createCleanupTracker } from '../helpers/failLoudCleanup.mjs';
 import * as horseAgingImpl from '../../services/jobs/impl/horseAging.mjs';
 import { gameCalendarDate } from '../../utils/gameTime.mjs';
 import { realDateOrReason } from '../helpers/expectRealDate.mjs';
+import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../helpers/gameWideSuiteLock.mjs';
+
+// Time-back suites move Horse.age on every player's rows
+// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
+// of them. A time-back suite in the other CI worker would shift them mid-test, so
+// this file takes the game-wide suite lock first and releases it last
+// (Equoria-g750f.1.1.1). The assertions are unchanged.
+const suiteLock = gameWideSuiteLock();
+beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const randHex = () => randomBytes(6).toString('hex');
 const daysPerGameYear = 7;
@@ -171,3 +180,6 @@ describe('INTEGRATION: horseAging impl module (Equoria-urqic.3.1) — real DB', 
     });
   });
 });
+
+// Last: the next game-wide suite may start.
+afterAll(() => suiteLock.release());

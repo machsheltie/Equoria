@@ -16,6 +16,15 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 import { horseHealthGrade } from '../../../utils/horseHealth.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { gameWideSuiteLock, gameWideSuiteWaitMs } from '../../../__tests__/helpers/gameWideSuiteLock.mjs';
+
+// Time-back suites move Horse.lastFedDate, lastVettedDate and hungerSince on every player's rows
+// (modules/staff/services/timeBackRules.mjs), and this file asserts exact values
+// of them. A time-back suite in the other CI worker would shift them mid-test, so
+// this file takes the game-wide suite lock first and releases it last
+// (Equoria-g750f.1.1.1). The assertions are unchanged.
+const suiteLock = gameWideSuiteLock();
+beforeAll(() => suiteLock.take(), gameWideSuiteWaitMs);
 
 const dayMs = 24 * 60 * 60 * 1000;
 const fixturePrefix = 'TestFixture-w4ivy';
@@ -190,3 +199,6 @@ describe('the foal is born with the mare health and hunger (Equoria-w4ivy)', () 
     expect(born.hungerSince?.getTime()).toBe(hungerSince.getTime());
   });
 });
+
+// Last: the next game-wide suite may start.
+afterAll(() => suiteLock.release());
