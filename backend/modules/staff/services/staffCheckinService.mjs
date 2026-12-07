@@ -48,27 +48,21 @@ export const checkinPurpose = 'checkin';
 export const staffDeviceCookie = 'staffDevice';
 
 /**
- * The cookie's name before Equoria-pjvp8.7. Orchestrator ruling 2026-10-29: read
- * both names for a while, then retire this one, so no steward has to check in
- * again. A check-in sets only the new name and clears this one. A trusted
- * device lasts trustedDeviceTtlMs (30 days) from its check-in, so once a build
- * that sets the new name has been live for 30 days no valid device can be held
- * under this name, and reading it can stop.
+ * The cookie's name before Equoria-pjvp8.7. It is no longer read (owner ruling
+ * q350, Equoria-ydm3u): a trusted device lasts trustedDeviceTtlMs (30 days) and
+ * the build that sets the new name has been live longer than that, so no valid
+ * device can still sit under this name. It stays only so a check-in can clear a
+ * leftover cookie from the browser; clearing never reads its value.
  */
 export const legacyStaffDeviceCookie = 'staff_device';
 
 /**
- * The raw device token a request carries: the current cookie, else the
- * pre-Equoria-pjvp8.7 one.
+ * The raw device token a request carries: the `staffDevice` cookie only.
  * @param {Record<string, unknown> | undefined} cookies - req.cookies
  * @returns {unknown}
  */
 export function staffDeviceTokenFrom(cookies) {
-  const current = cookies?.[staffDeviceCookie];
-  if (typeof current === 'string' && current.length > 0) {
-    return current;
-  }
-  return cookies?.[legacyStaffDeviceCookie];
+  return cookies?.[staffDeviceCookie];
 }
 
 // bcrypt cost for a 10-minute, 5-guess code: the attempt cap is the real

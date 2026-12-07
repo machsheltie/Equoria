@@ -2,14 +2,16 @@
  * The steward check-in cookie's name (Equoria-pjvp8.7) — real HTTP, real DB.
  *
  * Owner ruling 2026-10-21/22: Equoria names are camelCase, so the cookie is
- * `staffDevice`. Orchestrator ruling 2026-10-29: read both names for a while,
- * then retire the old one, so no steward has to check in again. This suite pins
- * the "read both" step:
- *   - a real check-in sets `staffDevice` and clears the old `staff_device`;
- *   - a browser that still holds only the old `staff_device` stays checked in on
- *     every guard that reads the cookie (/me, the capability guard, the admin
- *     check-in guard);
- *   - the new name is trusted the same way.
+ * `staffDevice`. Owner ruling q350 (2026-11-03, applied Equoria-ydm3u 2026-12-07):
+ * the old `staff_device` was read for 30 days after the camelCase deploy so no
+ * steward had to check in again; that window is over (a trusted device lasts 30
+ * days), so the read is dropped. This suite pins the end state:
+ *   - a real check-in sets `staffDevice` and still clears a leftover
+ *     `staff_device` (hygiene only; the clear never reads it);
+ *   - a browser holding only the old `staff_device`, even with an otherwise
+ *     valid token, is NOT checked in on any guard that reads the cookie (/me,
+ *     the capability guard, the admin check-in guard);
+ *   - `staffDevice` is trusted as before.
  *
  * Nothing is mocked; trusted devices are real rows scoped to this suite's users.
  */
@@ -115,30 +117,46 @@ describe('steward check-in cookie name (Equoria-pjvp8.7)', () => {
     expect(meAfter.body.trusted).toBe(true);
   });
 
-  it.each([
-    ['the old name', oldName],
-    ['the new name', newName],
-  ])('a moderator holding only %s stays checked in', async (_label, cookieName) => {
+  it('a moderator holding only staffDevice stays checked in', async () => {
     const mod = await makeUser('moderator');
     const rawToken = await trustedDevice(mod);
 
-    const meRes = await getWith(me, mod, cookieName, rawToken);
+    const meRes = await getWith(me, mod, newName, rawToken);
     expect(meRes.status).toBe(200);
     expect(meRes.body.trusted).toBe(true);
 
-    const logRes = await getWith(ownLog, mod, cookieName, rawToken);
+    const logRes = await getWith(ownLog, mod, newName, rawToken);
     expect(logRes.status).toBe(200);
   });
 
-  it.each([
-    ['the old name', oldName],
-    ['the new name', newName],
-  ])('an admin holding only %s passes the admin check-in guard', async (_label, cookieName) => {
+  it('a moderator holding only the old staff_device with a valid token is not checked in', async () => {
+    const mod = await makeUser('moderator');
+    const rawToken = await trustedDevice(mod);
+
+    const meRes = await getWith(me, mod, oldName, rawToken);
+    expect(meRes.status).toBe(200);
+    expect(meRes.body.trusted).toBe(false);
+
+    const logRes = await getWith(ownLog, mod, oldName, rawToken);
+    expect(logRes.status).toBe(403);
+    expect(logRes.body.code).toBe('staffCheckinRequired');
+  });
+
+  it('an admin holding only staffDevice passes the admin check-in guard', async () => {
     const admin = await makeUser('admin');
     const rawToken = await trustedDevice(admin);
 
-    const res = await getWith(adminRoute, admin, cookieName, rawToken);
+    const res = await getWith(adminRoute, admin, newName, rawToken);
     expect(res.status).toBe(200);
+  });
+
+  it('an admin holding only the old staff_device with a valid token is refused by the admin check-in guard', async () => {
+    const admin = await makeUser('admin');
+    const rawToken = await trustedDevice(admin);
+
+    const res = await getWith(adminRoute, admin, oldName, rawToken);
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('staffCheckinRequired');
   });
 
   it('a cookie under any other name is not a check-in', async () => {
