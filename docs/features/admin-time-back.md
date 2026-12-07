@@ -252,7 +252,9 @@ minutes. A hold must therefore be durable:
   waiting runs normally, and the hold, apply or undo waits for it too (owner
   q398, 2026-11-20; Equoria-puj1e.5.2). If jobs are still running after 10
   seconds, the hold, apply or undo is refused (409 `jobsRunning`) and nothing
-  changes. Undo takes the same barrier first (it does not need the jobs held),
+  changes. The 10 seconds include any wait for a free database connection:
+  with every connection busy it is refused the same way, never a server error
+  (Equoria-bhl8m). Undo takes the same barrier first (it does not need the jobs held),
   so no job body runs while it restores (Codex r2, 2026-11-19). While it waits,
   the hold, apply or undo keeps no transaction open: it checks the barrier with
   one quick statement at a time and opens its transaction only once no job is

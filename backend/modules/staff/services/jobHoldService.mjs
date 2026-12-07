@@ -30,7 +30,10 @@
  *     for the hold to commit, then reads "held" and records 'skipped-held';
  *   - while apply or undo holds the lock, no job body can be running or start.
  * The wait is bounded (holdLockWaitMs): past it the hold, apply or undo is
- * refused with 'jobsRunning' and nothing changes.
+ * refused with 'jobsRunning' and nothing changes. The bound covers the waits
+ * for a pooled connection too, for the probe and for the transaction, so a
+ * full pool is refused the same way at the same time, never a 500 after the
+ * pool timeout (Equoria-bhl8m).
  *
  * The show settlements that are not nightly jobs take the same barrier in
  * shared mode before any row lock (takeJobBarrierSharedTx, Equoria-puj1e.5.3):
@@ -140,6 +143,48 @@ async function barrierLooksFree() {
 }
 
 /**
+ * Prisma's refusal when no pooled connection came free in time: P2024 for a
+ * query (the pool timeout), P2028 "Unable to start a transaction in the given
+ * time" for a transaction (its maxWait). Any other P2028, such as a
+ * transaction that ran past its timeout, is a real error.
+ */
+function isConnectionWaitTimeout(error) {
+  return (
+    error?.code === 'P2024' ||
+    (error?.code === 'P2028' &&
+      /unable to start a transaction in the given time/i.test(error.message))
+  );
+}
+
+/**
+ * barrierLooksFree, refused with 409 jobsRunning if it has no answer by
+ * `deadline` (all pooled connections busy). A probe still waiting for a
+ * connection then runs when one frees and releases its try at once; nothing
+ * waits for it.
+ */
+async function barrierLooksFreeBy(deadline) {
+  const expired = Symbol('expired');
+  const probe = barrierLooksFree();
+  let timer;
+  const deadlinePassed = new Promise(resolve => {
+    timer = setTimeout(resolve, Math.max(0, deadline - Date.now()), expired);
+  });
+  try {
+    const answer = await Promise.race([probe, deadlinePassed]);
+    if (answer === expired) {
+      throw jobsRunningError();
+    }
+    return answer;
+  } catch (error) {
+    throw isConnectionWaitTimeout(error) ? jobsRunningError() : error;
+  } finally {
+    clearTimeout(timer);
+    // A probe abandoned at the deadline may still fail later (the pool timeout).
+    probe.catch(() => {});
+  }
+}
+
+/**
  * Take the barrier exclusively on `tx`, without waiting: refused with
  * BarrierTakenError (409 jobsRunning) when a job run or settlement holds it.
  * A blocking exclusive request would make every new shared admission queue
@@ -184,6 +229,12 @@ export async function lockJobHoldTx(tx) {
  * back, so it is never open while it waits. The wait therefore takes no
  * connection from admitted work, and once a hold has the barrier no job or
  * settlement is mid-run; the body uses only `tx`.
+ *
+ * The deadline also bounds every wait for a pooled connection (Equoria-bhl8m):
+ * the probe gets no answer past it, and the transaction waits for its
+ * connection at most what is left (maxWait, never more than the caller's).
+ * Either running out is the same 409 jobsRunning, and nothing has changed: the
+ * body has not started. An error once the body has started is never mapped.
  * @template T
  * @param {(tx: object, hold: object) => Promise<T>} body
  * @param {{ timeout?: number, maxWait?: number }} [txOptions]
@@ -192,19 +243,34 @@ export async function lockJobHoldTx(tx) {
 export async function inJobHoldTransaction(body, txOptions) {
   const deadline = Date.now() + holdLockWaitMs;
   for (;;) {
-    if (await barrierLooksFree()) {
+    if (await barrierLooksFreeBy(deadline)) {
+      const left = deadline - Date.now();
+      if (left <= 0) {
+        throw jobsRunningError();
+      }
+      let started = false;
       try {
-        return await prisma.$transaction(async tx => body(tx, await lockJobHoldTx(tx)), txOptions);
+        return await prisma.$transaction(
+          async tx => {
+            started = true;
+            return body(tx, await lockJobHoldTx(tx));
+          },
+          { ...txOptions, maxWait: Math.min(txOptions?.maxWait ?? left, left) },
+        );
       } catch (error) {
+        if (!started && isConnectionWaitTimeout(error)) {
+          throw jobsRunningError();
+        }
         if (!(error instanceof BarrierTakenError)) {
           throw error;
         }
       }
     }
-    if (Date.now() >= deadline) {
+    const left = deadline - Date.now();
+    if (left <= 0) {
       throw jobsRunningError();
     }
-    await new Promise(resolve => setTimeout(resolve, barrierRetryMs));
+    await new Promise(resolve => setTimeout(resolve, Math.min(barrierRetryMs, left)));
   }
 }
 
