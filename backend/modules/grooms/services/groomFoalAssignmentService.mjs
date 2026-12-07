@@ -8,11 +8,11 @@
  *
  * Split out of backend/utils/groomSystem.mjs by Equoria-95yrv fix round 1 (F1), which
  * made this door TRANSACTIONAL and pushed that file back over the 600-line cap. The
- * split is also the right seam: everything left in groomSystem is interaction
+ * split is also the right seam: everything left in groomSystem was interaction
  * ARITHMETIC (personality tables, effects, daily-task rules), while
- * this is a staffing WRITE with a cap, a lock and a transaction. `groomSystem`
- * re-exports both functions, so every importer — the handlers, foalController and
- * the existing suites — is unchanged.
+ * this is a staffing WRITE with a cap, a lock and a transaction. Equoria-car5d.5
+ * deleted backend/utils/groomSystem.mjs (its leftovers had no caller, and its
+ * `defaultGrooms` auto-assignment is retired); importers use this file directly.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';

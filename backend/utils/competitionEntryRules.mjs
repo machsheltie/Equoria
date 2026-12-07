@@ -24,7 +24,7 @@
 
 import { getHorseAgeYears } from './horseAge.mjs';
 import { hasBadHealth } from './horseHealth.mjs';
-import { checkGroomMayWork } from './groomWorkRules.mjs';
+import { checkGroomMayWork } from '../modules/grooms/index.mjs';
 import { breedAllowsDiscipline } from './gaitedBreed.mjs';
 import { maxActiveAgeYears, minActiveAgeYears } from '../constants/horseAgePolicy.mjs';
 

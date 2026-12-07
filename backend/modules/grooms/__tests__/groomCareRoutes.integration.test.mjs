@@ -194,32 +194,12 @@ describe('groom horse: a grown horse', () => {
     expect(synergy.sessionsTogether).toBe(1);
   }, 60000);
 
-  it('caps legacy pair bond in both enhanced endpoints before grooming', async () => {
-    const horse = await makeHorse(alice, 'legacy-pair', { bondScore: 40 });
-    const groom = await makeGroom(alice, 'legacy-pair-groom');
-    await assign(alice, horse, groom);
-    const pair = await prisma.groomHorseSynergy.create({
-      data: { horseId: horse.id, groomId: groom.id, synergyScore: 205 },
-    });
-
-    const [details, interactions] = await Promise.all([
-      get(alice, `/api/v1/grooms/enhanced/relationship/${groom.id}/${horse.id}`),
-      get(alice, `/api/v1/grooms/enhanced/interactions/${groom.id}/${horse.id}`),
-    ]);
-    expect([details.status, interactions.status]).toEqual([200, 200]);
-    const trusted = { level: 'Trusted', levelNumber: 3, bondingPoints: 100, nextThreshold: null, multiplier: 1.2 };
-    expect([
-      details.body.data.relationship,
-      interactions.body.data.relationship,
-      details.body.data.statistics.totalBonding,
-    ]).toEqual([trusted, trusted, 100]);
-    expect(interactions.body.data.horse.bondScore).toBe(40);
-    expect(await prisma.groomHorseSynergy.findUnique({ where: { id: pair.id } })).toMatchObject({
-      synergyScore: 205,
-    });
-  }, 60000);
-
-  it('reads durable groom bond across reassignment in both enhanced endpoints', async () => {
+  // Equoria-car5d.5: these pair-bond checks read GET /grooms/enhanced/relationship and
+  // /interactions, which were unmounted with their controller (owner ruling
+  // 2026-12-03 #6; no screen called them). The read-side cap and the relationship
+  // labels went with them; the durable pair bond the care path writes is checked on
+  // its rows, with the grooming and the reassignment done through canonical routes.
+  it('keeps each groom pair bond across reassignment through the canonical routes', async () => {
     const horse = await makeHorse(alice, 'pair-read', { ageDays: 35, bondScore: 40 });
     const firstGroom = await makeGroom(alice, 'pair-read-first');
     const replacement = await makeGroom(alice, 'pair-read-second');
@@ -234,43 +214,27 @@ describe('groom horse: a grown horse', () => {
 
     const replacePrimary = groom =>
       post(alice, '/api/v1/groom-assignments', { horseId: horse.id, groomId: groom.id, replacePrimary: true });
-    const readBoth = async groom => {
-      const [details, interactions] = await Promise.all([
-        get(alice, `/api/v1/grooms/enhanced/relationship/${groom.id}/${horse.id}`),
-        get(alice, `/api/v1/grooms/enhanced/interactions/${groom.id}/${horse.id}`),
-      ]);
-      expect([details.status, interactions.status]).toEqual([200, 200]);
-      return [details.body.data, interactions.body.data];
-    };
+    const pairOf = groom =>
+      prisma.groomHorseSynergy.findUnique({
+        where: { groomIdHorseId: { groomId: groom.id, horseId: horse.id } },
+        select: { synergyScore: true, sessionsTogether: true },
+      });
 
     expect((await replacePrimary(replacement)).status).toBe(201);
-    const [newDetails, newInteractions] = await readBoth(replacement);
-    expect([newDetails.relationship.bondingPoints, newInteractions.relationship.bondingPoints]).toEqual([0, 0]);
-    const stranger = { level: 'Stranger', levelNumber: 0, bondingPoints: 0, nextThreshold: 20, multiplier: 0.8 };
-    expect(newDetails.relationship).toEqual(stranger);
-    expect(newInteractions.relationship).toEqual(stranger);
-    expect(newDetails.statistics).toMatchObject({ totalInteractions: 0, totalBonding: 0 });
-    expect(newDetails.milestones).toEqual([]);
-    expect(newInteractions.recentInteractions).toEqual([]);
-    expect(newInteractions.recommendations).toEqual(
-      expect.arrayContaining([expect.objectContaining({ type: 'dailyCare' })]),
-    );
-    expect(newInteractions.horse.bondScore).toBe(45);
+    expect(await pairOf(replacement)).toBeNull();
+    const status = await get(alice, statusUrl(horse));
+    expect(status.status).toBe(200);
+    expect(status.body.data.groom.id).toBe(replacement.id);
+    expect(status.body.data.bond).toBe(45);
 
     expect((await replacePrimary(firstGroom)).status).toBe(201);
-    const [returningDetails, returningInteractions] = await readBoth(firstGroom);
-    const trusted = { level: 'Trusted', levelNumber: 3, bondingPoints: 100, nextThreshold: null, multiplier: 1.2 };
-    expect(returningDetails.relationship).toEqual(trusted);
-    expect(returningInteractions.relationship).toEqual(trusted);
-    expect(returningDetails.statistics).toMatchObject({ totalInteractions: 1, totalBonding: 100 });
-    expect(returningDetails.milestones).toEqual(
-      expect.arrayContaining([expect.objectContaining({ name: 'Trusted Companion', achieved: true })]),
-    );
-    expect(returningInteractions.recommendations).not.toEqual(
-      expect.arrayContaining([expect.objectContaining({ type: 'dailyCare' })]),
-    );
-    expect(returningInteractions.recentInteractions).toEqual([expect.objectContaining({ bondingChange: 5 })]);
-    expect(returningInteractions.horse.bondScore).toBe(45);
+    expect(await pairOf(firstGroom)).toEqual({ synergyScore: 100, sessionsTogether: 1 });
+    expect(await pairOf(replacement)).toBeNull();
+    const interactions = await prisma.groomInteraction.findMany({
+      where: { foalId: horse.id },
+      select: { groomId: true, bondingChange: true },
+    });
+    expect(interactions).toEqual([{ groomId: firstGroom.id, bondingChange: 5 }]);
   }, 60000);
 
   it('refuses a second groom the same Eastern day and changes nothing', async () => {
@@ -641,13 +605,12 @@ describe('home reminder: next-actions groom-foal', () => {
   }, 60000);
 });
 
+// Equoria-car5d.5: POST /grooms/enhanced/interact answered 410 here too until owner
+// ruling 2026-12-03 #6 unmounted /grooms/enhanced; it is now a 404 that grooms
+// nothing (groomCanonicalRoutes.integration.test.mjs).
 describe('the old grooming doors are retired', () => {
   it.each([
     ['/api/v1/grooms/interact', h => ({ foalId: h.id, groomId: 1, interactionType: 'brushing', duration: 30 })],
-    [
-      '/api/v1/grooms/enhanced/interact',
-      h => ({ horseId: h.id, groomId: 1, interactionType: 'dailyCare', variation: 'x', duration: 30 }),
-    ],
   ])(
     '%s answers 410 and grooms nothing',
     async (url, bodyFor) => {

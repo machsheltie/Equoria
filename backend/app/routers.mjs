@@ -59,7 +59,6 @@ import traitRoutes from '../modules/traits/routes/traitRoutes.mjs';
 import groomRoutes from '../modules/grooms/routes/groomRoutes.mjs';
 import groomCareRoutes from '../modules/grooms/routes/groomCareRoutes.mjs';
 import groomMarketplaceRoutes from '../modules/grooms/routes/groomMarketplaceRoutes.mjs';
-import enhancedGroomRoutes from '../modules/grooms/routes/enhancedGroomRoutes.mjs';
 import groomAssignmentRoutes from '../modules/grooms/routes/groomAssignmentRoutes.mjs';
 import groomHandlerRoutes from '../modules/grooms/routes/groomHandlerRoutes.mjs';
 import groomSalaryRoutes from '../modules/grooms/routes/groomSalaryRoutes.mjs';
@@ -256,7 +255,6 @@ export function buildRouters() {
   // claimed by a groom-id route.
   authRouter.use('/grooms/care', groomCareRoutes);
   authRouter.use('/grooms', groomRoutes);
-  authRouter.use('/grooms/enhanced', enhancedGroomRoutes);
   authRouter.use('/groom-assignments', groomAssignmentRoutes);
   authRouter.use('/groom-handlers', groomHandlerRoutes);
   authRouter.use('/groom-salaries', groomSalaryRoutes);

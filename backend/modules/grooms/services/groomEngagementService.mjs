@@ -60,7 +60,7 @@
 import logger from '../../../utils/logger.mjs';
 import { jobNameToLockKey } from '../../../utils/cronLock.mjs';
 import { createNotificationTx } from '../../../utils/notificationService.mjs';
-import { checkGroomMayWork } from '../../../utils/groomWorkRules.mjs';
+import { checkGroomMayWork } from '../rules/groomWorkRules.mjs';
 import {
   ensureGrowthProfileTx,
   revealedGrowthViews,
@@ -480,9 +480,9 @@ export function hasFullUnpaidWeek(feeUnpaidSince, payWeekStart) {
   return new Date(feeUnpaidSince).getTime() < payWeekStart.getTime();
 }
 
-// May this groom work right now? The rule lives in utils/groomWorkRules.mjs so
-// the conformation entry transaction can apply it too (Equoria-mwjst); it is
-// re-exported here for every grooms caller.
+// May this groom work right now? The rule lives in rules/groomWorkRules.mjs and
+// the grooms barrel exports it, so the conformation entry transaction applies it
+// too (Equoria-mwjst, Equoria-car5d.5); it is re-exported here for every grooms caller.
 export { checkGroomMayWork };
 
 /**

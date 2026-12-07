@@ -17,7 +17,8 @@
  * Companion cleanup:
  *   horseXpController.mjs (3 branches: getHorseXpStatus, allocateStatPoint, getHorseXpHistory —
  *     the last went with its route, Equoria-fly7a)
- *   enhancedGroomController.mjs (1 branch: getRelationshipDetails)
+ *   enhancedGroomController.mjs (1 branch: getRelationshipDetails — the controller and
+ *     its /grooms/enhanced mount were removed, Equoria-car5d.5)
  *   groomAssignmentService.mjs (1 branch: removeAssignment)
  */
 
@@ -214,36 +215,6 @@ describe('CWE-639 wave-3 sweep (Equoria-1i6w)', () => {
 
       expect(resMissing.status).toBe(404);
       expect(resMissing.body).toEqual(resCrossUser.body);
-    });
-  });
-
-  // ─── enhancedGroomController.getRelationshipDetails (dead-code branch) ───
-  // Mount path: authRouter.use('/grooms/enhanced', enhancedGroomRoutes) (app.mjs:214)
-  describe('GET /api/v1/grooms/enhanced/relationship/:groomId/:horseId', () => {
-    it('returns 404 (not 403) for cross-user groom — middleware fires before controller', async () => {
-      const resCrossUserGroom = await request(app)
-        .get(`/api/v1/grooms/enhanced/relationship/${groomB.id}/${horseA.id}`)
-        .set('Authorization', `Bearer ${tokenA}`)
-        .set('Origin', 'http://localhost:3000')
-        .set('Cookie', __csrf__.cookieHeader)
-        .set('X-CSRF-Token', __csrf__.csrfToken);
-
-      expect(resCrossUserGroom.status).toBe(404);
-      // The controller's collapsed 'Horse not found or not owned by user'
-      // message is dead code — ownership middleware says 'Groom not found'.
-      expect(JSON.stringify(resCrossUserGroom.body)).not.toContain('not owned by user');
-    });
-
-    it('returns 404 (not 403) for cross-user horse — middleware fires before controller', async () => {
-      const resCrossUserHorse = await request(app)
-        .get(`/api/v1/grooms/enhanced/relationship/${groomA.id}/${horseB.id}`)
-        .set('Authorization', `Bearer ${tokenA}`)
-        .set('Origin', 'http://localhost:3000')
-        .set('Cookie', __csrf__.cookieHeader)
-        .set('X-CSRF-Token', __csrf__.csrfToken);
-
-      expect(resCrossUserHorse.status).toBe(404);
-      expect(JSON.stringify(resCrossUserHorse.body)).not.toContain('not owned by user');
     });
   });
 

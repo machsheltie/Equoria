@@ -1,36 +1,19 @@
 /**
- * Foal Task Exclusivity Integration Test
- * Tests the integration between groomConfig task categories and groomSystem daily exclusivity
+ * Foal task categories (groomConfig).
  *
- * 🎯 FEATURES TESTED:
- * - Daily task exclusivity enforcement for foals
- * - Integration between eligibleFoalEnrichmentTasks and foalGroomingTasks
- * - Real task category validation with actual configuration
- * - Edge cases and business rule enforcement
+ * The daily-exclusivity half of this suite tested groomSystem's
+ * hasAlreadyCompletedFoalTaskToday, which read `dailyTaskRecord`, a field the
+ * schema does not have, and had no caller; it went with backend/utils/groomSystem.mjs
+ * (Equoria-car5d.5). The one-groom-a-day rule is groomCareService's, tested through
+ * POST /grooms/care/:horseId/groom (groomCareRoutes.integration.test.mjs).
  *
- * 🔧 DEPENDENCIES:
- * - groomConfig.mjs  (task category definitions)
- * - groomSystem.mjs (daily exclusivity function)
- *
- * 📋 BUSINESS RULES TESTED:
- * - Foals can only complete ONE task per day from either category
- * - Enrichment tasks: desensitization, trustBuilding, showgroundExposure
- * - Grooming tasks: earlyTouch, hoofHandling, tyingPractice, spongeBath, coatCheck, maneTailGrooming
- * - Non-foal tasks don't count toward daily limit
- * - Proper integration between configuration and validation logic
- *
- * 🧪 TESTING APPROACH:
- * - Mock: None (testing real integration)
- * - Real: All configuration values, task arrays, validation logic
+ * Real configuration values, no mocks.
  */
 
 import { describe, it, expect } from '@jest/globals';
 import { eligibleFoalEnrichmentTasks, foalGroomingTasks } from '../../config/groomConfig.mjs';
-import { hasAlreadyCompletedFoalTaskToday } from '../../utils/groomSystem.mjs';
 
 describe('Foal Task Exclusivity Integration', () => {
-  const today = '2024-01-15';
-
   describe('Configuration Integration', () => {
     it('should have correct task categories defined', () => {
       // Verify enrichment tasks (updated to match actual config)
@@ -60,151 +43,6 @@ describe('Foal Task Exclusivity Integration', () => {
 
       const intersection = [...enrichmentSet].filter(task => groomingSet.has(task));
       expect(intersection).toHaveLength(0);
-    });
-  });
-
-  describe('Daily Exclusivity Enforcement', () => {
-    it('should detect all enrichment tasks correctly', () => {
-      eligibleFoalEnrichmentTasks.forEach(task => {
-        const foal = {
-          id: 1,
-          name: 'Test Foal',
-          dailyTaskRecord: {
-            [today]: [task],
-          },
-        };
-
-        const result = hasAlreadyCompletedFoalTaskToday(foal, today);
-        expect(result).toBe(true);
-      });
-    });
-
-    it('should detect all grooming tasks correctly', () => {
-      foalGroomingTasks.forEach(task => {
-        const foal = {
-          id: 1,
-          name: 'Test Foal',
-          dailyTaskRecord: {
-            [today]: [task],
-          },
-        };
-
-        const result = hasAlreadyCompletedFoalTaskToday(foal, today);
-        expect(result).toBe(true);
-      });
-    });
-
-    it('should enforce mutual exclusivity between categories', () => {
-      // Test enrichment task blocks grooming task
-      const foalWithEnrichment = {
-        id: 1,
-        name: 'Test Foal',
-        dailyTaskRecord: {
-          [today]: ['trustBuilding'],
-        },
-      };
-
-      expect(hasAlreadyCompletedFoalTaskToday(foalWithEnrichment, today)).toBe(true);
-
-      // Test grooming task blocks enrichment task
-      const foalWithGrooming = {
-        id: 2,
-        name: 'Test Foal 2',
-        dailyTaskRecord: {
-          [today]: ['hoofHandling'],
-        },
-      };
-
-      expect(hasAlreadyCompletedFoalTaskToday(foalWithGrooming, today)).toBe(true);
-    });
-
-    it('should allow non-foal tasks without blocking', () => {
-      const foalWithGeneralTasks = {
-        id: 1,
-        name: 'Test Foal',
-        dailyTaskRecord: {
-          [today]: ['generalGrooming', 'exercise', 'medicalCheck', 'feeding'],
-        },
-      };
-
-      const result = hasAlreadyCompletedFoalTaskToday(foalWithGeneralTasks, today);
-      expect(result).toBe(false);
-    });
-
-    it('should detect foal tasks mixed with general tasks', () => {
-      const foalWithMixedTasks = {
-        id: 1,
-        name: 'Test Foal',
-        dailyTaskRecord: {
-          [today]: ['generalGrooming', 'trustBuilding', 'exercise'],
-        },
-      };
-
-      const result = hasAlreadyCompletedFoalTaskToday(foalWithMixedTasks, today);
-      expect(result).toBe(true);
-    });
-  });
-
-  describe('Business Rule Validation', () => {
-    it('should prevent double-counting with multiple foal tasks', () => {
-      const foalWithMultipleFoalTasks = {
-        id: 1,
-        name: 'Test Foal',
-        dailyTaskRecord: {
-          [today]: ['trustBuilding', 'hoofHandling', 'desensitization'],
-        },
-      };
-
-      // Should return true (blocked) because foal already has foal tasks today
-      const result = hasAlreadyCompletedFoalTaskToday(foalWithMultipleFoalTasks, today);
-      expect(result).toBe(true);
-    });
-
-    it('should work correctly across different days', () => {
-      const foal = {
-        id: 1,
-        name: 'Test Foal',
-        dailyTaskRecord: {
-          '2024-01-14': ['trustBuilding'],
-          '2024-01-15': [], // Today - empty
-          '2024-01-16': ['hoofHandling'],
-        },
-      };
-
-      // Should allow interaction today since no foal tasks completed today
-      const result = hasAlreadyCompletedFoalTaskToday(foal, '2024-01-15');
-      expect(result).toBe(false);
-
-      // Should block on other days
-      expect(hasAlreadyCompletedFoalTaskToday(foal, '2024-01-14')).toBe(true);
-      expect(hasAlreadyCompletedFoalTaskToday(foal, '2024-01-16')).toBe(true);
-    });
-
-    it('should handle real-world task progression scenario', () => {
-      const foal = {
-        id: 1,
-        name: 'Test Foal',
-        dailyTaskRecord: {
-          '2024-01-10': ['trustBuilding'],
-          '2024-01-11': ['desensitization'],
-          '2024-01-12': ['hoofHandling'],
-          '2024-01-13': ['earlyTouch'],
-          '2024-01-14': ['generalGrooming'], // Non-foal task
-          [today]: [], // Today - ready for new task
-        },
-      };
-
-      // Should allow new foal task today
-      expect(hasAlreadyCompletedFoalTaskToday(foal, today)).toBe(false);
-
-      // Should block on previous days with foal tasks
-      expect(hasAlreadyCompletedFoalTaskToday(foal, '2024-01-10')).toBe(true);
-      expect(hasAlreadyCompletedFoalTaskToday(foal, '2024-01-11')).toBe(true);
-      expect(hasAlreadyCompletedFoalTaskToday(foal, '2024-01-12')).toBe(true);
-      expect(hasAlreadyCompletedFoalTaskToday(foal, '2024-01-13')).toBe(true);
-
-      // Should allow on day with only general tasks
-      expect(hasAlreadyCompletedFoalTaskToday(foal, '2024-01-14')).toBe(false);
     });
   });
 });

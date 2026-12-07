@@ -12,7 +12,7 @@
  * /grooms/assignments/:foalId, owner ruling 2026-10-28, q151, Equoria-a7f1p.)
  */
 
-import { assignGroomToFoal } from '../../../utils/groomSystem.mjs';
+import { assignGroomToFoal } from '../services/groomFoalAssignmentService.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { horseRetiredCode } from '../../../errors/HorseRetiredError.mjs';

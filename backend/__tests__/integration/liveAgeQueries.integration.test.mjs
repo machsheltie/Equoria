@@ -33,8 +33,7 @@ import { giveEligibleRider } from '../helpers/eligibleCompetitor.mjs';
 import { gameCalendarDate } from '../../utils/gameTime.mjs';
 import { liveAgeBelowClauses, liveHorseAgeYears } from '../../utils/horseAge.mjs';
 import { countActiveAssignments } from '../../modules/grooms/services/groomFeeBasisService.mjs';
-import { getAvailableInteractions } from '../../modules/grooms/services/enhancedGroomInteractions.mjs';
-import { generateInteractionRecommendations } from '../../modules/grooms/controllers/enhancedGroomController.mjs';
+import { foalCareToday } from '../../modules/grooms/services/foalCareSchedule.mjs';
 import { checkAgeRequirements } from '../../utils/competitionLogic.mjs';
 import { validateConformationEntry } from '../../modules/competition/services/conformationShowService.mjs';
 
@@ -311,16 +310,11 @@ describe('in-memory age reads and shown ages follow the live age (real clock)', 
   const twoYearOld = () => ({ age: 2, dateOfBirth: daysAgo(3 * 7 - 1) });
   const turned3Today = () => ({ age: 2, dateOfBirth: daysAgo(3 * 7) });
 
-  it('foal enrichment interactions stop on the 3rd birthday, before the nightly job', () => {
-    const categories = horse => getAvailableInteractions(horse).map(i => i.category);
-    expect(categories(twoYearOld())).toContain('enrichment');
-    expect(categories(turned3Today())).not.toContain('enrichment');
-  });
-
-  it('the foal-care recommendation stops on the 3rd birthday', () => {
-    const variations = horse => generateInteractionRecommendations(horse, { level: 5 }).map(r => r.variation);
-    expect(variations(twoYearOld())).toContain('Sensory Exploration');
-    expect(variations(turned3Today())).not.toContain('Sensory Exploration');
+  // Equoria-car5d.5: the enhanced interaction menu and its foal-care recommendation
+  // went with /grooms/enhanced; the foal care "groom horse" offers is foalCareToday's.
+  it('foal care activities stop on the 3rd birthday, before the nightly job', () => {
+    expect(foalCareToday(twoYearOld().dateOfBirth)?.activities.length).toBeGreaterThan(0);
+    expect(foalCareToday(turned3Today().dateOfBirth)).toBeNull();
   });
 
   it('checkAgeRequirements refuses a horse whose 21st birthday is today', () => {

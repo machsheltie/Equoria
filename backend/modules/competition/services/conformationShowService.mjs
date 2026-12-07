@@ -29,7 +29,7 @@ import { recordSettledResultTotals } from '../../../utils/monthlyTotals.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { lockUserRowTx, settleShowFeeEscrowInTx } from '../shows/showEscrowTx.mjs';
 import { badHealthMessage, hasBadHealth } from '../../../utils/horseHealth.mjs';
-import { checkGroomMayWork } from '../../../utils/groomWorkRules.mjs';
+import { checkGroomMayWork } from '../../grooms/index.mjs';
 import { EntryRefusalError } from './entryEligibility.mjs';
 import { recordStaffShowsTx } from '../../../services/staffGrowthService.mjs';
 

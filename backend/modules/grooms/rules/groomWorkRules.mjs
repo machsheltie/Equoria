@@ -1,10 +1,10 @@
 /**
  * groomWorkRules.mjs — may this groom work right now? (Equoria-mwjst)
  *
- * Lives in the shared layer, like utils/competitionEntryRules.mjs, because two
- * modules need it and the grooms module already imports competition: the grooms
- * care paths re-export it from groomEngagementService, and the conformation
- * entry transaction checks the presenting groom with it. One rule, one place.
+ * Owned by the grooms module (Equoria-car5d.5 moved it out of backend/utils): the
+ * grooms care paths re-export it from groomEngagementService, and the conformation
+ * entry transaction and the shared entry rules read it through the grooms barrel
+ * to check the presenting groom. One rule, one place. Pure: no imports.
  */
 
 /**

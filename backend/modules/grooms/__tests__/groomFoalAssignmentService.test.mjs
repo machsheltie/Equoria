@@ -1,23 +1,21 @@
 /**
- * groomSystem — pure-function branch-coverage tests (Equoria-jkht)
+ * assignGroomToFoal — the foal-assignment door (groomFoalAssignmentService).
  *
- * Targets hasAlreadyCompletedFoalTaskToday — a pure predicate with multiple
- * guard conditions and a catch path. No DB calls. No mocks.
- *
- * Branch map (15 branches):
- *   Guard 1: !foal || !today || typeof today !== 'string' || today.trim() === ''
- *   Guard 2: !foal.dailyTaskRecord || typeof foal.dailyTaskRecord !== 'object'
- *   Guard 3: !todayLog || !Array.isArray(todayLog) || todayLog.length === 0
- *   some():  enrichment task found / grooming task found / nothing found
- *   catch:   getter throws
+ * Kept from the former groomSystem suite (Equoria-jkht, Equoria-rr7) when
+ * Equoria-car5d.5 deleted backend/utils/groomSystem.mjs. That file only re-exported
+ * this door; its own leftovers went with it: `defaultGrooms` (auto-assigned starter
+ * grooms, retired by owner ruling 2026-12-03 #6), `personalityTraits` (a second
+ * bonding modifier per personality, retired by the single-compatibility ruling,
+ * grooms.md §5) and `hasAlreadyCompletedFoalTaskToday` (read `dailyTaskRecord`, a
+ * field the schema does not have; nothing called it). The daily one-groom rule is
+ * groomCareService's, tested through POST /grooms/care/:horseId/groom.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
-import { hasAlreadyCompletedFoalTaskToday, assignGroomToFoal, personalityTraits } from '../../../utils/groomSystem.mjs';
+import { assignGroomToFoal } from '../services/groomFoalAssignmentService.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 
-import { eligibleFoalEnrichmentTasks, foalGroomingTasks } from '../../../config/groomConfig.mjs';
 // Equoria-odjt: spread a CI-proven valid colorGenotype+phenotype so fixture
 // horses can never leak as NULL-phenotype rows.
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
@@ -26,95 +24,6 @@ import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 // behind a silent no-op catch arm (which leaks rows into the canonical DB).
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
-
-const TODAY = '2026-05-12';
-
-describe('hasAlreadyCompletedFoalTaskToday()', () => {
-  // ── Guard 1: invalid first-arg or date string ────────────────────────────
-
-  it('returns false when foal is null', () => {
-    expect(hasAlreadyCompletedFoalTaskToday(null, TODAY)).toBe(false);
-  });
-
-  it('returns false when today is null', () => {
-    expect(hasAlreadyCompletedFoalTaskToday({ dailyTaskRecord: {} }, null)).toBe(false);
-  });
-
-  it('returns false when today is not a string (number)', () => {
-    expect(hasAlreadyCompletedFoalTaskToday({ dailyTaskRecord: {} }, 20260512)).toBe(false);
-  });
-
-  it('returns false when today is a blank/whitespace string', () => {
-    expect(hasAlreadyCompletedFoalTaskToday({ dailyTaskRecord: {} }, '   ')).toBe(false);
-  });
-
-  // ── Guard 2: missing or non-object dailyTaskRecord ───────────────────────
-
-  it('returns false when foal has no dailyTaskRecord property', () => {
-    expect(hasAlreadyCompletedFoalTaskToday({}, TODAY)).toBe(false);
-  });
-
-  it('returns false when dailyTaskRecord is null (!record is true)', () => {
-    expect(hasAlreadyCompletedFoalTaskToday({ dailyTaskRecord: null }, TODAY)).toBe(false);
-  });
-
-  it('returns false when dailyTaskRecord is a string (typeof !== object)', () => {
-    expect(hasAlreadyCompletedFoalTaskToday({ dailyTaskRecord: 'invalid' }, TODAY)).toBe(false);
-  });
-
-  // ── Guard 3: no tasks recorded for today ────────────────────────────────
-
-  it('returns false when no entry for today in dailyTaskRecord (!todayLog)', () => {
-    expect(hasAlreadyCompletedFoalTaskToday({ dailyTaskRecord: {} }, TODAY)).toBe(false);
-  });
-
-  it('returns false when todayLog is not an array (!Array.isArray)', () => {
-    const foal = { dailyTaskRecord: { [TODAY]: 'brushing' } };
-    expect(hasAlreadyCompletedFoalTaskToday(foal, TODAY)).toBe(false);
-  });
-
-  it('returns false when todayLog is an empty array (length === 0)', () => {
-    const foal = { dailyTaskRecord: { [TODAY]: [] } };
-    expect(hasAlreadyCompletedFoalTaskToday(foal, TODAY)).toBe(false);
-  });
-
-  // ── some() — no foal-specific task in log ───────────────────────────────
-
-  it('returns false when tasks today are none of the foal-specific lists', () => {
-    const foal = { dailyTaskRecord: { [TODAY]: ['brushing', 'stallCare', 'handWalking'] } };
-    expect(hasAlreadyCompletedFoalTaskToday(foal, TODAY)).toBe(false);
-  });
-
-  // ── some() — enrichment task present ────────────────────────────────────
-
-  it('returns true when todayLog contains an eligibleFoalEnrichmentTasks entry', () => {
-    const foal = { dailyTaskRecord: { [TODAY]: [eligibleFoalEnrichmentTasks[0]] } };
-    expect(hasAlreadyCompletedFoalTaskToday(foal, TODAY)).toBe(true);
-  });
-
-  it('returns true when todayLog mixes non-foal and enrichment tasks', () => {
-    const foal = { dailyTaskRecord: { [TODAY]: ['brushing', eligibleFoalEnrichmentTasks[1]] } };
-    expect(hasAlreadyCompletedFoalTaskToday(foal, TODAY)).toBe(true);
-  });
-
-  // ── some() — grooming task present ──────────────────────────────────────
-
-  it('returns true when todayLog contains a foalGroomingTasks entry', () => {
-    const foal = { dailyTaskRecord: { [TODAY]: [foalGroomingTasks[0]] } };
-    expect(hasAlreadyCompletedFoalTaskToday(foal, TODAY)).toBe(true);
-  });
-
-  // ── catch path ───────────────────────────────────────────────────────────
-
-  it('returns false (fail-safe) when accessing dailyTaskRecord throws', () => {
-    const evil = {
-      get dailyTaskRecord() {
-        throw new Error('getter bomb');
-      },
-    };
-    expect(hasAlreadyCompletedFoalTaskToday(evil, TODAY)).toBe(false);
-  });
-});
 
 // ── assignGroomToFoal — foal-not-found path (lines 177-191) ──────────────────
 
@@ -261,20 +170,5 @@ describe('assignGroomToFoal() — success path (lines 219 false-branch, 228-282)
     expect(result.success).toBe(true);
     expect(result.assignment).toBeDefined();
     expect(typeof result.message).toBe('string');
-  });
-});
-
-// ─── merged from legacy backend/tests, Equoria-wvuin ──────────────────────────
-// System-constant structural completeness. Pure (no DB).
-describe('groomSystem — constants (merged from legacy backend/tests, Equoria-wvuin)', () => {
-  describe('system constants completeness', () => {
-    it('personalityTraits has gentle/energetic/patient/strict with required fields', () => {
-      ['gentle', 'energetic', 'patient', 'strict'].forEach(k => expect(personalityTraits).toHaveProperty(k));
-      Object.values(personalityTraits).forEach(trait => {
-        expect(trait).toHaveProperty('name');
-        expect(trait).toHaveProperty('bondingModifier');
-        expect(trait).toHaveProperty('description');
-      });
-    });
   });
 });

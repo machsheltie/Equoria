@@ -1,16 +1,15 @@
 /**
- * cacheHelper + tokenRotationService + groomSystem unit tests
+ * cacheHelper + tokenRotationService unit tests
  * (Equoria-rr7 coverage sprint).
  *
  * cacheHelper + tokenRotationService: pure or near-pure. (The groomRareTraitPerks
  * arm went with that file, Equoria-tpofm.)
- * groomSystem: constants.
+ * The groomSystem arm (personalityTraits) went with that file, Equoria-car5d.5.
  */
 
 import { describe, it, expect } from '@jest/globals';
 import { cacheStats, generateCacheKey, getCachedQuery, invalidateCache } from '../../../utils/cacheHelper.mjs';
 import { hashRefreshToken, generateTokenFamily } from '../../../utils/tokenRotationService.mjs';
-import { personalityTraits } from '../../../utils/groomSystem.mjs';
 
 // ── cacheHelper ───────────────────────────────────────────────────────────────
 
@@ -114,14 +113,5 @@ describe('generateTokenFamily', () => {
     const a = generateTokenFamily();
     const b = generateTokenFamily();
     expect(a).not.toBe(b);
-  });
-});
-
-// ── groomSystem ───────────────────────────────────────────────────────────────
-
-describe('personalityTraits', () => {
-  it('is a non-empty object', () => {
-    expect(typeof personalityTraits).toBe('object');
-    expect(Object.keys(personalityTraits).length).toBeGreaterThan(0);
   });
 });

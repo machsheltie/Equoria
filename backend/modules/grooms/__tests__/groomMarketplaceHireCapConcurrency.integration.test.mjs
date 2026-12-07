@@ -39,7 +39,7 @@ import { hireFromMarketplace } from '../controllers/groomMarketplaceController.m
 
 const fixturePrefix = 'TestFixture-hduc5-groom';
 
-// Mirrors the shared roster-cap constant (backend/utils/groomSystem.mjs).
+// Mirrors the shared roster-cap constant (backend/config/groomConfig.mjs).
 const maxGroomsPerUser = 10;
 // hireFromMarketplace charges one week at the offer's star-level price (owner
 // rulings q226/q228, Equoria-7hu4d). Old contract: sessionRate x 7.

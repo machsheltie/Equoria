@@ -15,6 +15,9 @@ export { settleEndedGroomPayWeek } from './services/groomPlayerPayService.mjs';
 // Equoria-brh8c: the owner's payroll re-run, reached by the staff routes through a port.
 export { replayGroomPayrollTx } from './services/groomPayrollReplay.mjs';
 export { canGroomToday } from './services/groomVerdict.mjs';
+// Equoria-car5d.5: may this groom work now? Conformation entry (competition) and the
+// shared entry rules apply the same rule the care paths do.
+export { checkGroomMayWork } from './rules/groomWorkRules.mjs';
 // Equoria-z4v77.5: the foal-activity backfill script derives and reconciles task counts from FoalActivity rows.
 export {
   deriveTaskCountsFromActivities,

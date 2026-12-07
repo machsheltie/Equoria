@@ -321,7 +321,7 @@ describe('🐎 INTEGRATION: Complete Horse Breeding Workflow', () => {
     });
     // No hidden growth items (q331): the grooming below is exactly +5 bond.
     await giveStaffGrowthProfile(prisma, 'groom', playerGroom.id);
-    const { assignGroomToFoal } = await import('../../utils/groomSystem.mjs');
+    const { assignGroomToFoal } = await import('../../modules/grooms/services/groomFoalAssignmentService.mjs');
     const assignmentResult = await assignGroomToFoal(foal.id, playerGroom.id, testUser.id);
 
     expect(assignmentResult.success).toBe(true);

@@ -228,7 +228,7 @@ describe('CWE-639 adjacent-locations sweep (Equoria-4o39)', () => {
   // case so a future caller cannot leak ownership status.
   describe('groomSystem.assignGroomToFoal direct service call (bypass middleware)', () => {
     it('cross-user groom yields byte-identical error to missing groom', async () => {
-      const { assignGroomToFoal } = await import('../utils/groomSystem.mjs');
+      const { assignGroomToFoal } = await import('../modules/grooms/services/groomFoalAssignmentService.mjs');
 
       // Caller (userA) tries to assign userB's groom to a foal — bypass the
       // route middleware by calling the utility directly.

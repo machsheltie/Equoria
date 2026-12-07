@@ -29,8 +29,7 @@ function sendFailure(res, error, where) {
 }
 
 /**
- * POST /grooms/interact and POST /grooms/enhanced/interact, retired: "groom
- * horse" is the only way to groom (owner rulings 2026-10-20 and 2026-10-26, q87:
+ * POST /grooms/interact, retired: "groom horse" is the only way to groom (owner rulings 2026-10-20 and 2026-10-26, q87:
  * one daily press, +5 bond). The old doors let any task and their own bond
  * amounts through.
  */

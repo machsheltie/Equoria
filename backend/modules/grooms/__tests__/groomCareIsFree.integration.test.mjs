@@ -13,8 +13,10 @@
  *
  * WHAT IS ASSERTED, AND WHY EACH FAILS ON THE PRE-RULING CODE:
  *   1. Neither effects calculator returns a `cost`     -> both did
- *   2. `getAvailableInteractions` quotes no `estimatedCost` per variation
- *                                                      -> every variation did
+ *   2. The care menu quotes no price per activity      -> every variation of the
+ *      old enhanced menu carried an `estimatedCost`. That menu went with
+ *      /grooms/enhanced (Equoria-car5d.5); the menu a player sees is the foal care
+ *      schedule (foalCareToday), checked here over every day it offers care.
  *   3. A real interaction writes NO cost: the column stays at its 0.0 default,
  *      and the player's wallet is untouched            -> the row carried a price
  *
@@ -31,7 +33,8 @@ import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
-import { getAvailableInteractions } from '../services/enhancedGroomInteractions.mjs';
+import { foalCareToday, lastFoalDay } from '../services/foalCareSchedule.mjs';
+import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 import { groomHorse } from '../services/groomCareService.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
@@ -39,16 +42,19 @@ const fixturePrefix = 'TestFixture-tfo3c-free';
 const tag = () => randomBytes(6).toString('hex');
 
 describe('Equoria-tfo3c — the care menu quotes no price', () => {
-  const horse = { id: 1, name: 'Fixture Horse', bondScore: 50, age: 4 };
-
-  it('the available-interactions menu quotes no estimated cost', () => {
-    const available = getAvailableInteractions(horse);
-    expect(available.length).toBeGreaterThan(0);
-    for (const interaction of available) {
-      for (const variation of interaction.variations) {
-        expect(variation).not.toHaveProperty('estimatedCost');
+  it('no foal care activity on any day of the schedule quotes a price', () => {
+    const priceKey = /cost|price|fee/i;
+    let activitiesSeen = 0;
+    for (let ageDays = 0; ageDays < lastFoalDay; ageDays++) {
+      const care = foalCareToday(gameCalendarDate(new Date(), -ageDays));
+      expect(care).not.toBeNull();
+      for (const activity of care.activities) {
+        activitiesSeen++;
+        expect(Object.keys(activity).filter(k => priceKey.test(k))).toEqual([]);
       }
+      expect(Object.keys(care).filter(k => priceKey.test(k))).toEqual([]);
     }
+    expect(activitiesSeen).toBeGreaterThan(0);
   });
 });
 

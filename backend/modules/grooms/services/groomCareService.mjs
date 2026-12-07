@@ -11,8 +11,8 @@
  *  - There is no stress (2026-10-26). No receipts (2026-10-26): a groom answers
  *    with the horse's care status, the same object the Care area always shows.
  *
- * This is the only way to groom a horse. The old doors (POST /grooms/interact,
- * POST /grooms/enhanced/interact) are retired.
+ * This is the only way to groom a horse. The old door POST /grooms/interact is
+ * retired; /grooms/enhanced was unmounted with its controller (Equoria-car5d.5).
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -22,7 +22,7 @@ import { ensureGrowthProfileTx } from '../../../services/staffGrowthService.mjs'
 import { groomInteractionSource } from './foalActivityStore.mjs';
 import { gameDayBounds, gameDayIndex } from '../../../utils/gameTime.mjs';
 import { getHorseAgeDays } from '../../../utils/horseAge.mjs';
-import { checkGroomMayWork } from '../../../utils/groomWorkRules.mjs';
+import { checkGroomMayWork } from '../rules/groomWorkRules.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import {
   detectAndRecordFoalMilestonesCore,

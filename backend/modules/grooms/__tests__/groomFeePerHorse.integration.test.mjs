@@ -30,7 +30,7 @@ import {
   processWeeklySalaries,
 } from '../services/groomSalaryService.mjs';
 import { createAssignment } from '../services/groomAssignmentService.mjs';
-import { assignGroomToFoal } from '../../../utils/groomSystem.mjs';
+import { assignGroomToFoal } from '../services/groomFoalAssignmentService.mjs';
 import { systemAccountBurn } from '../../economy/index.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
