@@ -23,29 +23,59 @@
  *   3. sets `@gameWideLock` to anything but shared, exclusive or none, sets it
  *      twice, or writes it outside the leading docblock (Jest reads pragmas
  *      only from the comment block that starts the file, so a pragma anywhere
- *      else is silently ignored);
- *   4. names the game-wide key directly (one mechanism: the environment).
+ *      else is silently ignored). The docblock is read with Jest's own parser
+ *      (jest-docblock, resolved the way jest-runner resolves it) and the value
+ *      is validated by the environment's rule, so the check and the run agree
+ *      on every edge case (a prose line run on after the value, a `//` note);
+ *   4. names the game-wide key directly (one mechanism: the environment);
+ *   5. sets `@jest-environment` (a backend test keeps the custom environment:
+ *      it holds the lock and refuses a non-test database);
+ *   6. is `@gameWideLock none` but its static import closure loads the Prisma
+ *      client or a Postgres driver (none is only for a file that never
+ *      touches the database), starts a process or thread, or loads a module
+ *      the scanner cannot name. A `none` file is held to this rule instead of
+ *      rule 1: it cannot load the database or start anything that does, so
+ *      it cannot run a job, and the routes and job names it spells (the
+ *      check's own test plants them as strings) are not calls.
+ *
+ * And, over the cron service itself (checkCronCatalog): every job in the
+ * registry (backend/services/jobs/index.mjs), the functions its run reaches
+ * (through the CronJobService method or the job file's own run function, and
+ * one step into services/jobs/impl/), every exported function of
+ * services/cronJobService.mjs, every CronJobService method and every function a
+ * job file exports must be catalogued here or listed in the allowlist's
+ * cronNamesNotAllRow with its reason. A new job cannot miss the catalog.
  *
  * The allowlist (game-wide-lock-allowlist.json) names calls the scanner cannot
  * see are scoped or refused (an authorization suite that only gets 401/403, a
- * stubbed registry run, a scope passed in a variable), each with its reason,
- * and the few files that are exclusive for a reason that is not a call. An
- * entry that no longer matches anything fails as stale.
+ * stubbed registry run, a scope passed in a variable), each pinned to the exact
+ * text of every call line it covers and its reason, and the few files that are
+ * exclusive for a reason that is not a call. A new call in an allowlisted file,
+ * even one with the same text as a pinned one, is not covered. An entry or a
+ * pinned call that no longer matches anything fails as stale.
  *
  * Text-level, like the other doctrine checks: comments are blanked first, and
- * a call is the entry point's name followed by `(`. A call routed through a
- * helper module the test imports is not seen; keep all-row runs in the test
- * file itself.
+ * a call is the entry point's name followed by `(`. A route held in a constant
+ * (`const RUN = \`${staffApi}/payroll/grooms/run\``) counts at the constant and
+ * at every reference to it. A call routed through a helper module the test
+ * imports is not seen; keep all-row runs in the test file itself.
  *
  * Auto-runs via scripts/doctrine-checks/run-all.sh by file-name pattern.
  */
 import fs from 'node:fs';
+import { builtinModules as nodeBuiltins, createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { walkFiles, readScannedFileSyncTolerant } from '../lib/doctrine-scan-patterns.mjs';
 
 const label = 'game-wide-lock-exclusive';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+// Jest's own docblock parser, resolved from jest-runner the way jest-runner
+// loads it to hand `docblockPragmas` to the test environment.
+const jestDocblock = createRequire(
+  path.join(repoRoot, 'node_modules', 'jest-runner', 'package.json')
+)('jest-docblock');
 export const allowlistPath = path.join(
   repoRoot,
   'scripts',
@@ -93,14 +123,27 @@ export const allRowEntryPoints = [
   'restoreHold',
   'applyTimeBack',
   'undoTimeBack',
-  // Retention purges and other registry jobs over whole tables.
+  // Retention purges and other registry jobs over whole tables, and the
+  // functions under the cron wrappers (Equoria-umw66).
   'cleanupExpiredTokens',
   'runTokenCleanup',
   'purgeExpiredAuditLogs',
   'purgeExpiredCronRunLogs',
   'purgeStaleStaffCheckins',
+  'purgeStaleStaffCheckinRecords',
+  'purgeSettledEmails',
   'recordDocCoverageSnapshot',
+  'purgeExpiredDocCoverageSnapshots',
   'pruneNotificationsForAllUsers',
+  // Rider retirement schedules for every rider that lacks one (a hand-run script).
+  'backfillRiderRetirementSchedules',
+  // Manual triggers of registry jobs (services/cronJobService.mjs).
+  'triggerTokenCleanup',
+  'triggerSalaryProcessing',
+  'triggerRiderTrainerRetirement',
+  // The scheduler: once started, every registry job runs on its real-clock
+  // schedule (the email outbox every five minutes) until it is stopped.
+  'initializeCronJobs',
 ];
 
 /**
@@ -118,12 +161,23 @@ export const scopableEntryPoints = {
   manualHorseAging: /\bhorseIds\b/,
   runNightlyTraitReveal: /\bhorseIds\b/,
   executeClosedShows: /\bshowIds\b/,
+  settleDueConformationShows: /\bshowIds\b/,
   reapStaleExecutingShows: /\bshowIds\b/,
   deliverEmailOutbox: /\bkeys\b/,
+  runEmailOutbox: /\bkeys\b/,
 };
 
 /** Call shapes that are not a plain `name(`: the payroll port returns the run. */
 export const allRowCallPatterns = [['groomPayrollRun()()', /\bgroomPayrollRun\s*\(\s*\)\s*\(/g]];
+
+/**
+ * Starting the scheduler: `<service>.start()` on the CronJobService singleton,
+ * under `cronJobService` or whatever name the file imports services/cronJobs.mjs
+ * as. (`start` alone is too common a name to catalogue.)
+ */
+export const schedulerStartEntryPoint = 'cron scheduler start';
+export const schedulerStartMethod = 'start';
+const cronServiceModule = /(?:^|\/)services\/cronJobs\.mjs$/;
 
 /** Routes whose handler runs an all-row job or switches the hold / time-back. */
 export const allRowRoutes = [
@@ -136,6 +190,7 @@ export const allRowRoutes = [
   ['route trait evaluation', /\/admin\/traits\/evaluate\b/],
   ['route notification backfill prune', /\/notifications\/backfill-prune\b/],
   ['route groom payroll run', /\/payroll\/grooms\/run\b/],
+  ['route cron start', /\/admin\/cron\/start\b/],
 ];
 
 /**
@@ -228,42 +283,55 @@ export function commentsOnly(source) {
 }
 
 /**
- * The leading docblock, the way Jest finds it: a `/*` comment that starts the
- * file (after whitespace). Pragmas are its lines of the form `@name value`.
+ * The file's docblock pragmas exactly as jest-runner hands them to the test
+ * environment: `parse(extract(source))` on the raw source (no shebang
+ * stripping; the comment must come first).
+ */
+export function readDocblockPragmas(source) {
+  const docblock = jestDocblock.extract(source);
+  return { docblock, pragmas: jestDocblock.parse(docblock) };
+}
+
+/**
+ * The `@gameWideLock` mode the test environment will take, and every problem
+ * with how the file sets it. Validation is the environment's own rule
+ * (gameWideLockModeFromPragmas in backend/__tests__/helpers/gameWideSuiteLock.mjs,
+ * not imported: it loads `pg`, and this check is loaded by a `none` file):
+ * one string value whose trimmed text is a mode.
  */
 export function readGameWideLockPragma(source) {
-  // As jest-docblock reads it: no shebang stripping, the comment must come first.
-  const body = source;
-  const leading = /^\s*(\/\*\*?[\s\S]*?\*\/)/.exec(body);
-  const docblock = leading ? leading[1] : '';
-  const pragmaLine = new RegExp(
-    `^[ \\t]*(?:\\/\\*\\*?)?[ \\t]*\\*?[ \\t]*@${gameWideLockPragma}\\b[ \\t]*([^\\r\\n]*?)[ \\t]*$`,
-    'gm'
-  );
-  const values = [...docblock.matchAll(pragmaLine)].map((m) => m[1].replace(/\*\/$/, '').trim());
+  const { docblock, pragmas } = readDocblockPragmas(source);
+  const value = pragmas[gameWideLockPragma];
+  const mention = new RegExp(`@${gameWideLockPragma}\\b`, 'g');
+  const inDocblock = (docblock.match(mention) ?? []).length;
   // Only comments count as a pragma written elsewhere; a string that spells it
   // (a planted fixture in a test) is not one.
-  const everywhere = (commentsOnly(body).match(new RegExp(`@${gameWideLockPragma}\\b`, 'g')) ?? [])
-    .length;
+  const everywhere = (commentsOnly(source).match(mention) ?? []).length;
+  const parsed = value === undefined ? 0 : Array.isArray(value) ? value.length : 1;
   const problems = [];
-  if (values.length > 1) {
-    problems.push(`@${gameWideLockPragma} is set ${values.length} times`);
+  let mode = 'shared';
+  if (Array.isArray(value)) {
+    problems.push(`@${gameWideLockPragma} is set ${value.length} times`);
+  } else if (typeof value === 'string') {
+    if (gameWideLockModes.includes(value.trim())) {
+      mode = value.trim();
+    } else {
+      problems.push(
+        `@${gameWideLockPragma} ${JSON.stringify(value)} is not one of ${gameWideLockModes.join(', ')} (as Jest reads it: a line run on after the value joins it)`
+      );
+    }
   }
-  if (values.length === 1 && !gameWideLockModes.includes(values[0])) {
+  if (inDocblock > parsed) {
     problems.push(
-      `@${gameWideLockPragma} ${JSON.stringify(values[0])} is not one of ${gameWideLockModes.join(', ')}`
+      `@${gameWideLockPragma} is written in a form Jest does not read as the pragma (write \`@${gameWideLockPragma} <mode>\` on its own line)`
     );
   }
-  if (everywhere > values.length) {
+  if (everywhere > inDocblock) {
     problems.push(
       `@${gameWideLockPragma} appears outside the leading docblock (Jest ignores it there; put it in the comment block that starts the file)`
     );
   }
-  return {
-    mode: values.length === 1 ? values[0] : 'shared',
-    explicit: values.length > 0,
-    problems,
-  };
+  return { mode, explicit: value !== undefined, problems };
 }
 
 function lineOf(text, index) {
@@ -287,39 +355,536 @@ function argumentText(text, open) {
   return text.slice(open + 1);
 }
 
-/** Every catalogued all-row call in one test file's source: [{ entryPoint, line }]. */
-export function findAllRowCalls(source) {
+/** The text of a 1-based line of `source`, trimmed. */
+function lineText(source, line) {
+  return (source.split('\n')[line - 1] ?? '').trim();
+}
+
+const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * The names a file binds the CronJobService singleton to: `cronJobService`
+ * always, plus the default (or `default as`) import of services/cronJobs.mjs.
+ */
+function cronServiceBindings(source) {
+  const names = new Set(['cronJobService']);
+  for (const imp of staticImports(source)) {
+    if (cronServiceModule.test(imp.specifier.replace(/^@services\//, 'services/'))) {
+      if (imp.defaultName) names.add(imp.defaultName);
+      for (const [local, imported] of imp.named) {
+        if (imported === 'default') names.add(local);
+      }
+    }
+  }
+  return [...names];
+}
+
+/**
+ * Every catalogued all-row call site in one test file's source:
+ * [{ entryPoint, line, text }], text being the trimmed source line.
+ */
+export function findAllRowCallSites(source) {
   const code = blankComments(source, { strings: true });
   const withStrings = blankComments(source);
   const found = [];
+  const at = (entryPoint, text, index) => {
+    const line = lineOf(text, index);
+    found.push({ entryPoint, line, text: lineText(source, line) });
+  };
   const callRe = (name) => new RegExp(`(?<![\\w$])(?<!function\\s+)${name}\\s*\\(`, 'g');
   for (const name of allRowEntryPoints) {
     for (const m of code.matchAll(callRe(name))) {
-      found.push({ entryPoint: name, line: lineOf(code, m.index) });
+      at(name, code, m.index);
     }
   }
   for (const [name, scope] of Object.entries(scopableEntryPoints)) {
     for (const m of code.matchAll(callRe(name))) {
       const args = argumentText(code, m.index + m[0].length - 1);
       if (!scope.test(args)) {
-        found.push({ entryPoint: `${name} (unscoped)`, line: lineOf(code, m.index) });
+        at(`${name} (unscoped)`, code, m.index);
       }
     }
   }
   for (const [name, pattern] of allRowCallPatterns) {
     for (const m of code.matchAll(pattern)) {
-      found.push({ entryPoint: name, line: lineOf(code, m.index) });
+      at(name, code, m.index);
     }
   }
+  for (const binding of cronServiceBindings(source)) {
+    const start = new RegExp(
+      `(?<![\\w$.])${escapeRe(binding)}\\s*\\.\\s*${schedulerStartMethod}\\s*\\(`,
+      'g'
+    );
+    for (const m of code.matchAll(start)) {
+      at(schedulerStartEntryPoint, code, m.index);
+    }
+  }
+  const lines = withStrings.split('\n');
   for (const [name, route] of allRowRoutes) {
     for (const m of withStrings.matchAll(new RegExp(route.source, 'g'))) {
-      found.push({ entryPoint: name, line: lineOf(withStrings, m.index) });
+      at(name, withStrings, m.index);
+      // A route held in a constant is requested through the constant: every
+      // reference to it is a call site too.
+      const line = lineOf(withStrings, m.index);
+      // Only a constant whose whole initializer is the route string.
+      const literal = /^\s*(['"`]).*\1\s*;?\s*$/;
+      const decl = /^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*([\s\S]*)$/;
+      let declLine = line;
+      let held = decl.exec(lines[line - 1]);
+      if (held && !literal.test(held[2])) held = null;
+      if (!held && literal.test(lines[line - 1])) {
+        const previous = decl.exec(lines[line - 2] ?? '');
+        if (previous && previous[2].trim() === '') {
+          declLine = line - 1;
+          held = previous;
+        }
+      }
+      if (held) {
+        const ref = new RegExp(`(?<![\\w$.])${escapeRe(held[1])}(?![\\w$])`, 'g');
+        for (const r of code.matchAll(ref)) {
+          if (lineOf(code, r.index) !== declLine) {
+            at(name, code, r.index);
+          }
+        }
+      }
     }
   }
   for (const m of code.matchAll(registryRun)) {
-    found.push({ entryPoint: registryRunEntryPoint, line: lineOf(code, m.index) });
+    at(registryRunEntryPoint, code, m.index);
   }
   return found.sort((a, b) => a.line - b.line);
+}
+
+/** Every catalogued all-row call in one test file's source: [{ entryPoint, line }]. */
+export function findAllRowCalls(source) {
+  return findAllRowCallSites(source).map(({ entryPoint, line }) => ({ entryPoint, line }));
+}
+
+/** The index of the bracket closing the one at `open` (`(`/`)` or `{`/`}`). */
+function matchClose(text, open) {
+  const pair = { '(': ')', '{': '}', '[': ']' };
+  const openCh = text[open];
+  const closeCh = pair[openCh];
+  let depth = 0;
+  for (let i = open; i < text.length; i += 1) {
+    if (text[i] === openCh) depth += 1;
+    else if (text[i] === closeCh) {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+  }
+  return text.length - 1;
+}
+
+/** The literal module name passed at the `(` at `open`, or null when it is not a plain string. */
+function literalArgument(code, real, open) {
+  const close = matchClose(code, open);
+  const arg = /^\s*(['"`])([^'"`\n]*?)\1\s*(?:,[\s\S]*)?$/.exec(real.slice(open + 1, close));
+  return arg && !arg[2].includes('${') ? arg[2] : null;
+}
+
+/**
+ * The static `import`s of a source file: [{ specifier, defaultName, namespace,
+ * named: [[local, imported]] }]. Read from code with comments and string
+ * contents blanked (an import spelled inside a string is not one); the
+ * specifier is then read from the same span of the text with strings kept.
+ */
+function staticImports(source) {
+  const code = blankComments(source, { strings: true });
+  const real = blankComments(source);
+  const out = [];
+  for (const m of code.matchAll(/(?<![\w$.])import\s+([\w$*{},\s]+?)\s+from\s*(['"])[^'"\n]*\2/g)) {
+    const specifier = /(['"])([^'"\n]*)\1\s*$/.exec(real.slice(m.index, m.index + m[0].length))[2];
+    const clause = m[1];
+    const defaultName = /^\s*([A-Za-z_$][\w$]*)\s*(?:,|$)/.exec(clause)?.[1] ?? null;
+    const namespace = /\*\s*as\s+([A-Za-z_$][\w$]*)/.exec(clause)?.[1] ?? null;
+    const named = [];
+    for (const part of (/\{([^}]*)\}/.exec(clause)?.[1] ?? '').split(',')) {
+      const pair = /^\s*([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?\s*$/.exec(part);
+      if (pair) named.push([pair[2] ?? pair[1], pair[1]]);
+    }
+    out.push({ specifier, defaultName, namespace, named });
+  }
+  return out;
+}
+
+/**
+ * Every module a source file loads: [{ specifier, line }], specifier null when
+ * the file loads something the scanner cannot name (an import() or require()
+ * of a computed name).
+ */
+export function moduleLoads(source) {
+  const code = blankComments(source, { strings: true });
+  const real = blankComments(source);
+  const loads = [];
+  const add = (specifier, index) => loads.push({ specifier, line: lineOf(code, index) });
+  const literal = [
+    /(?<![\w$.])import\s+[\w$*{},\s]+?\s+from\s*(['"])[^'"\n]*\1/g,
+    /(?<![\w$.])import\s*(['"])[^'"\n]*\1/g,
+    /(?<![\w$.])export\s+(?:\*(?:\s+as\s+[\w$]+)?|\{[^}]*\})\s*from\s*(['"])[^'"\n]*\1/g,
+  ];
+  for (const form of literal) {
+    for (const m of code.matchAll(form)) {
+      add(/(['"])([^'"\n]*)\1\s*$/.exec(real.slice(m.index, m.index + m[0].length))[2], m.index);
+    }
+  }
+  for (const m of code.matchAll(/(?<![\w$.])(?:import|require)\s*\(/g)) {
+    add(literalArgument(code, real, m.index + m[0].length - 1), m.index);
+  }
+  for (const m of code.matchAll(/(?<![\w$.])createRequire\s*\(/g)) {
+    const after = matchClose(code, m.index + m[0].length - 1) + 1;
+    const call = /^\s*\(/.exec(code.slice(after));
+    if (call) add(literalArgument(code, real, after + call[0].length - 1), m.index);
+  }
+  return loads;
+}
+
+/** Module names that are a database client: Prisma and the Postgres drivers. */
+const databasePackages = new Set(['pg', 'pg-pool', 'pg-native', 'postgres', 'prisma', '.prisma']);
+const databaseDir = 'packages/database/';
+/** The backend Jest moduleNameMapper aliases (backend/jest.config.mjs). */
+const moduleAliases = [
+  [/^@prisma-client$/, 'packages/database/prismaClient.mjs'],
+  [/^@logger$/, 'backend/utils/logger.mjs'],
+  [/^@(middleware|utils|models|services|errors)\/(.*)$/, 'backend/$1/$2'],
+];
+
+/** Built-ins that start code the scanner cannot follow. */
+const processModules = new Set(['child_process', 'worker_threads', 'cluster']);
+
+function resolveLoad(fromAbs, specifier, root) {
+  if (specifier === null) return { kind: 'unknown' };
+  if (specifier.startsWith('node:') || isBuiltin(specifier)) {
+    const name = specifier.replace(/^node:/, '').split('/')[0];
+    return { kind: processModules.has(name) ? 'process' : 'builtin', name };
+  }
+  let base;
+  if (specifier.startsWith('.') || path.isAbsolute(specifier)) {
+    base = path.resolve(path.dirname(fromAbs), specifier);
+  } else {
+    const alias = moduleAliases.find(([re]) => re.test(specifier));
+    if (alias) {
+      base = path.join(root, specifier.replace(alias[0], alias[1]));
+    } else {
+      const parts = specifier.split('/');
+      const name = specifier.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
+      const isDatabase = databasePackages.has(name) || name.startsWith('@prisma/');
+      return { kind: isDatabase ? 'database' : 'package', name };
+    }
+  }
+  const candidates = [
+    base,
+    base.replace(/\.js$/, '.mjs'),
+    `${base}.mjs`,
+    `${base}.js`,
+    path.join(base, 'index.mjs'),
+    path.join(base, 'index.js'),
+  ];
+  const abs = candidates.find((c) => fs.existsSync(c) && fs.statSync(c).isFile());
+  if (!abs) return { kind: 'unresolved' };
+  const rel = path.relative(root, abs).split(path.sep).join('/');
+  if (rel.startsWith(databaseDir)) return { kind: 'database', name: rel };
+  if (rel.startsWith('..') || rel.split('/').includes('node_modules'))
+    return { kind: 'package', name: rel };
+  return { kind: 'file', abs, rel };
+}
+
+function isBuiltin(specifier) {
+  return builtinModules.has(specifier.split('/')[0]);
+}
+const builtinModules = new Set(nodeBuiltins);
+
+/**
+ * Walk the static import closure of `fileAbs` (relative files inside the repo;
+ * packages are not entered). Returns null, or the first load that reaches a
+ * database client or that the scanner cannot name, with the import chain.
+ */
+export function findDatabaseLoad(fileAbs, root = repoRoot) {
+  const seen = new Set([fileAbs]);
+  const queue = [[fileAbs, [path.relative(root, fileAbs).split(path.sep).join('/')]]];
+  while (queue.length > 0) {
+    const [abs, chain] = queue.shift();
+    if (!/\.(mjs|js|cjs)$/.test(abs)) continue;
+    const source = fs.readFileSync(abs, 'utf8');
+    for (const load of moduleLoads(source)) {
+      const where = `${chain.join(' -> ')}:${load.line}`;
+      const target = resolveLoad(abs, load.specifier, root);
+      if (target.kind === 'database') {
+        return { chain: where, reason: `loads ${load.specifier}, a database client` };
+      }
+      if (target.kind === 'process') {
+        return {
+          chain: where,
+          reason: `loads ${load.specifier}, which starts code the check cannot follow`,
+        };
+      }
+      if (target.kind === 'unknown') {
+        return {
+          chain: where,
+          reason: 'loads a module by a computed name the check cannot follow',
+        };
+      }
+      if (target.kind === 'unresolved') {
+        return { chain: where, reason: `loads ${load.specifier}, which the check cannot resolve` };
+      }
+      if (target.kind === 'file' && !seen.has(target.abs)) {
+        seen.add(target.abs);
+        queue.push([target.abs, [...chain, target.rel]]);
+      }
+    }
+  }
+  return null;
+}
+
+/** Where the cron service lives (checkCronCatalog). */
+export const cronPaths = Object.freeze({
+  registry: 'backend/services/jobs/index.mjs',
+  service: 'backend/services/cronJobs.mjs',
+  serviceClass: 'CronJobService',
+  lifecycle: 'backend/services/cronJobService.mjs',
+  impl: 'backend/services/jobs/impl/',
+});
+
+/** Text of `code` with everything nested inside the class body's own braces blanked. */
+function classTopLevel(code, className) {
+  const head = new RegExp(`\\bclass\\s+${className}\\b[^{]*\\{`).exec(code);
+  if (!head) return null;
+  const open = head.index + head[0].length - 1;
+  const close = matchClose(code, open);
+  let out = '';
+  let depth = 0;
+  for (let i = open + 1; i < close; i += 1) {
+    const ch = code[i];
+    if (ch === '{') depth += 1;
+    out += depth > 0 && ch !== '\n' ? ' ' : ch;
+    if (ch === '}') depth -= 1;
+  }
+  return { text: out, offset: open + 1 };
+}
+
+/** The methods of `className`: [{ name, paren }], paren the index of its `(` in `code`. */
+function classMethods(code, className) {
+  const top = classTopLevel(code, className);
+  if (!top) return [];
+  const methods = [];
+  const header = /(?:^|[\s;])(?:static\s+)?(?:async\s+)?(?:get\s+|set\s+)?([A-Za-z_$][\w$]*)\s*\(/g;
+  let m;
+  while ((m = header.exec(top.text)) !== null) {
+    const paren = top.offset + m.index + m[0].length - 1;
+    methods.push({ name: m[1], paren });
+    header.lastIndex = matchClose(code, paren) - top.offset + 1;
+  }
+  return methods;
+}
+
+/** The body text of the function or method whose parameter list opens at `paren`. */
+function bodyFrom(code, paren) {
+  const brace = code.indexOf('{', matchClose(code, paren));
+  return brace < 0 ? '' : code.slice(brace, matchClose(code, brace) + 1);
+}
+
+function functionParen(code, name) {
+  const m = new RegExp(`(?<![\\w$.])function\\s*\\*?\\s+${escapeRe(name)}\\s*\\(`).exec(code);
+  return m ? m.index + m[0].length - 1 : -1;
+}
+
+/** Calls in `body` of functions `source` imports: [{ name (as exported), specifier }]. */
+function importedCallees(source, body) {
+  const out = [];
+  for (const imp of staticImports(source)) {
+    for (const [local, imported] of imp.named) {
+      if (new RegExp(`(?<![\\w$.])${escapeRe(local)}\\s*\\(`).test(body)) {
+        out.push({ name: imported, specifier: imp.specifier });
+      }
+    }
+    if (
+      imp.defaultName &&
+      new RegExp(`(?<![\\w$.])${escapeRe(imp.defaultName)}\\s*\\(`).test(body)
+    ) {
+      out.push({ name: imp.defaultName, specifier: imp.specifier });
+    }
+    if (imp.namespace) {
+      const re = new RegExp(
+        `(?<![\\w$.])${escapeRe(imp.namespace)}\\s*\\.\\s*([A-Za-z_$][\\w$]*)\\s*\\(`,
+        'g'
+      );
+      for (const m of body.matchAll(re)) out.push({ name: m[1], specifier: imp.specifier });
+    }
+  }
+  return out;
+}
+
+const exportedFunctions = (code) =>
+  [
+    ...code.matchAll(/\bexport\s+(?:default\s+)?(?:async\s+)?function\s*\*?\s+([A-Za-z_$][\w$]*)/g),
+  ].map((m) => m[1]);
+
+/**
+ * The cron service's catalog tie (Equoria-umw66). Every registry job's run and
+ * the functions it reaches, and every entry point the cron service exposes,
+ * must be a catalogued all-row entry point, a scopable one, the scheduler
+ * start, or listed in allowlist.cronNamesNotAllRow with its reason.
+ * Returns { violations, names: Map(name -> [where]) }.
+ */
+export function checkCronCatalog(root = repoRoot, allowlist = loadAllowlist()) {
+  const violations = [];
+  const names = new Map();
+  const need = (name, where) => {
+    if (!names.has(name)) names.set(name, []);
+    names.get(name).push(where);
+  };
+  const read = (rel) => {
+    const abs = path.join(root, rel);
+    if (!fs.existsSync(abs)) {
+      violations.push({
+        file: rel,
+        line: 0,
+        kind: 'cronUnreadable',
+        message: 'is missing: the cron catalog cannot be checked',
+      });
+      return null;
+    }
+    const source = fs.readFileSync(abs, 'utf8');
+    return { abs, rel, source, code: blankComments(source, { strings: true }) };
+  };
+  const unreadable = (rel, message) =>
+    violations.push({ file: rel, line: 0, kind: 'cronUnreadable', message });
+
+  const service = read(cronPaths.service);
+  const serviceMethods = service ? classMethods(service.code, cronPaths.serviceClass) : [];
+  if (service && serviceMethods.length === 0) {
+    unreadable(cronPaths.service, `has no class ${cronPaths.serviceClass} with methods`);
+  }
+
+  // Follow a function's calls of imported functions, and of the functions its
+  // own file defines; one step further into the services/jobs/impl/ modules
+  // the cron wrappers delegate to.
+  const visited = new Set();
+  const follow = (file, body, chain, depth) => {
+    for (const m of body.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*\(/g)) {
+      const paren = functionParen(file.code, m[1]);
+      const key = `${file.rel}#${m[1]}`;
+      if (paren >= 0 && !visited.has(key)) {
+        visited.add(key);
+        follow(file, bodyFrom(file.code, paren), `${chain} -> ${m[1]}`, depth);
+      }
+    }
+    for (const callee of importedCallees(file.source, body)) {
+      const label = `${chain} -> ${callee.name}`;
+      need(callee.name, label);
+      const target = resolveLoad(file.abs, callee.specifier, root);
+      if (depth > 0 && target.kind === 'file' && target.rel.startsWith(cronPaths.impl)) {
+        const impl = read(target.rel);
+        const paren = impl ? functionParen(impl.code, callee.name) : -1;
+        if (paren < 0) {
+          unreadable(target.rel, `has no function ${callee.name} (reached by ${label})`);
+        } else {
+          follow(impl, bodyFrom(impl.code, paren), label, depth - 1);
+        }
+      }
+    }
+  };
+  const followMethod = (name, chain) => {
+    const method = serviceMethods.find((m) => m.name === name);
+    if (!method) {
+      unreadable(
+        cronPaths.service,
+        `has no ${cronPaths.serviceClass}.${name} (reached by ${chain})`
+      );
+      return;
+    }
+    follow(service, bodyFrom(service.code, method.paren), chain, 1);
+  };
+
+  // 1. The registry: every job's run, and what it reaches.
+  const registry = read(cronPaths.registry);
+  const jobs = [];
+  if (registry) {
+    const list = /\bcronJobRegistry\s*=\s*(?:Object\.freeze\(\s*)?\[([^\]]*)\]/.exec(registry.code);
+    const idents = (list?.[1] ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (idents.length === 0) unreadable(cronPaths.registry, 'lists no jobs in cronJobRegistry');
+    const imports = staticImports(registry.source);
+    for (const ident of idents) {
+      const imp = imports.find((i) => i.defaultName === ident);
+      const target = imp ? resolveLoad(registry.abs, imp.specifier, root) : null;
+      if (target?.kind !== 'file') {
+        unreadable(cronPaths.registry, `cannot find the job file of ${ident}`);
+        continue;
+      }
+      jobs.push(read(target.rel));
+    }
+  }
+  for (const job of jobs.filter(Boolean)) {
+    const jobName =
+      /\bjobName\s*:\s*(['"])([^'"]+)\1/.exec(blankComments(job.source))?.[2] ?? job.rel;
+    const viaService =
+      /\brun\s*:\s*(?:async\s*)?\(?\s*([A-Za-z_$][\w$]*)\s*\)?\s*=>\s*\1\s*\.\s*([A-Za-z_$][\w$]*)\s*\(/.exec(
+        job.code
+      );
+    const direct = /\brun\s*:\s*([A-Za-z_$][\w$]*)\s*[,}\n]/.exec(job.code);
+    if (viaService) {
+      const chain = `registry job ${jobName} -> ${cronPaths.serviceClass}.${viaService[2]}`;
+      need(viaService[2], chain);
+      followMethod(viaService[2], chain);
+    } else if (direct) {
+      const chain = `registry job ${jobName} -> ${direct[1]}`;
+      need(direct[1], chain);
+      const paren = functionParen(job.code, direct[1]);
+      if (paren < 0) unreadable(job.rel, `run ${direct[1]} is not a function of the job file`);
+      else follow(job, bodyFrom(job.code, paren), chain, 1);
+    } else {
+      unreadable(
+        job.rel,
+        'has a run the check cannot read (write `run: service => service.method()` or `run: namedFunction`)'
+      );
+    }
+    for (const name of exportedFunctions(job.code)) {
+      need(name, `${job.rel} export`);
+    }
+  }
+
+  // 2. Every entry point the cron service exposes.
+  for (const { name } of serviceMethods) {
+    if (name !== 'constructor') need(name, `${cronPaths.serviceClass}.${name}`);
+  }
+  const lifecycle = read(cronPaths.lifecycle);
+  if (lifecycle) {
+    const exported = exportedFunctions(lifecycle.code);
+    if (exported.length === 0) unreadable(cronPaths.lifecycle, 'exports no functions');
+    for (const name of exported) need(name, `${cronPaths.lifecycle} export`);
+  }
+
+  // 3. Each name: catalogued, scopable, the scheduler start, or exempt.
+  const exempt = new Map((allowlist.cronNames ?? []).map((e) => [e.name, e]));
+  for (const [name, wheres] of names) {
+    const covered =
+      allRowEntryPoints.includes(name) ||
+      Object.hasOwn(scopableEntryPoints, name) ||
+      name === schedulerStartMethod ||
+      exempt.has(name);
+    if (!covered) {
+      violations.push({
+        file: cronPaths.registry,
+        line: 0,
+        kind: 'cronEntryNotCatalogued',
+        message: `${name} (${wheres.join('; ')}) is neither a catalogued all-row entry point nor listed in cronNamesNotAllRow; catalogue it in check-game-wide-lock-exclusive.mjs, or list it with the reason it changes no rows but its own`,
+      });
+    }
+  }
+  for (const [name] of exempt) {
+    if (!names.has(name)) {
+      violations.push({
+        file: cronPaths.registry,
+        line: 0,
+        kind: 'staleAllowlist',
+        message: `cronNamesNotAllRow entry ${name} names nothing the cron service exposes or runs`,
+      });
+    }
+  }
+  return { violations, names };
 }
 
 /** Files allowed to name the game-wide key: the helper and its own tests. */
@@ -329,16 +894,21 @@ const keyOwnerFiles = new Set([
   'backend/__tests__/helpers/gameWideSuiteLockExclusive.test.mjs',
 ]);
 
+const hasReason = (entry) => typeof entry.reason === 'string' && entry.reason.trim() !== '';
+
+/**
+ * Read and validate the allowlist. Every scopedOrRefusedCalls entry pins the
+ * exact trimmed text of each call line it covers (`calls`, one item per call,
+ * repeated for repeated identical lines), so a new call in the same file is
+ * never covered by an entry written for another.
+ */
 export function loadAllowlist(file = allowlistPath) {
   const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
   const calls = raw.scopedOrRefusedCalls ?? [];
   const exclusive = raw.exclusiveWithoutAllRowJob ?? [];
+  const cronNames = raw.cronNamesNotAllRow ?? [];
   for (const entry of [...calls, ...exclusive]) {
-    if (
-      typeof entry.file !== 'string' ||
-      typeof entry.reason !== 'string' ||
-      entry.reason.trim() === ''
-    ) {
+    if (typeof entry.file !== 'string' || !hasReason(entry)) {
       throw new Error(
         `${label}: every allowlist entry needs a file and a reason: ${JSON.stringify(entry)}`
       );
@@ -350,8 +920,24 @@ export function loadAllowlist(file = allowlistPath) {
         `${label}: a scopedOrRefusedCalls entry needs its entryPoint: ${JSON.stringify(entry)}`
       );
     }
+    if (
+      !Array.isArray(entry.calls) ||
+      entry.calls.length === 0 ||
+      entry.calls.some((text) => typeof text !== 'string' || text.trim() !== text || text === '')
+    ) {
+      throw new Error(
+        `${label}: a scopedOrRefusedCalls entry pins the exact trimmed text of each call line it covers in calls: ${JSON.stringify(entry)}`
+      );
+    }
   }
-  return { calls, exclusive };
+  for (const entry of cronNames) {
+    if (typeof entry.name !== 'string' || !hasReason(entry)) {
+      throw new Error(
+        `${label}: every cronNamesNotAllRow entry needs a name and a reason: ${JSON.stringify(entry)}`
+      );
+    }
+  }
+  return { calls, exclusive, cronNames };
 }
 
 /**
@@ -370,6 +956,10 @@ export function scanGameWideLock(root = repoRoot, allowlist = loadAllowlist()) {
   const files = [];
   const usedCallEntries = new Set();
   const usedExclusiveEntries = new Set();
+  // Pinned call texts not yet matched, per entry (a multiset: one item per call).
+  const unmatchedTexts = new Map(
+    allowlist.calls.filter((e) => Array.isArray(e.calls)).map((e) => [e, [...e.calls]])
+  );
 
   for (const abs of testFiles.sort()) {
     const file = path.relative(root, abs).split(path.sep).join('/');
@@ -378,6 +968,26 @@ export function scanGameWideLock(root = repoRoot, allowlist = loadAllowlist()) {
     const pragma = readGameWideLockPragma(source);
     for (const problem of pragma.problems) {
       violations.push({ file, line: 1, kind: 'pragma', message: problem });
+    }
+    if (readDocblockPragmas(source).pragmas['jest-environment'] !== undefined) {
+      violations.push({
+        file,
+        line: 1,
+        kind: 'environmentOverride',
+        message:
+          'sets @jest-environment: a backend test runs in the backend test environment (backend/tests/config/PrismaCleanupEnvironment.mjs), which holds the game-wide lock and refuses a non-test database',
+      });
+    }
+    if (pragma.mode === 'none') {
+      const reach = findDatabaseLoad(abs, root);
+      if (reach) {
+        violations.push({
+          file,
+          line: 1,
+          kind: 'noneTouchesDatabase',
+          message: `is @gameWideLock none, which is only for a file that never touches the database, but ${reach.chain} ${reach.reason}; take the lock (remove the pragma) or drop the load`,
+        });
+      }
     }
     if (
       !keyOwnerFiles.has(file) &&
@@ -392,16 +1002,30 @@ export function scanGameWideLock(root = repoRoot, allowlist = loadAllowlist()) {
       });
     }
 
-    const calls = findAllRowCalls(source).filter((call) => {
-      const entry = allowlist.calls.find(
-        (e) => e.file === file && e.entryPoint === call.entryPoint
-      );
-      if (entry) usedCallEntries.add(entry);
-      return !entry;
+    // A none file is held to rule 6 instead (see the header).
+    const sites = pragma.mode === 'none' ? [] : findAllRowCallSites(source);
+    const calls = sites.filter((call) => {
+      for (const entry of allowlist.calls) {
+        if (entry.file !== file || entry.entryPoint !== call.entryPoint) continue;
+        const texts = unmatchedTexts.get(entry);
+        if (!texts) {
+          // An entry built in code without pinned calls (the JSON allowlist
+          // always pins them; loadAllowlist refuses an entry without).
+          usedCallEntries.add(entry);
+          return false;
+        }
+        const at = texts.indexOf(call.text);
+        if (at >= 0) {
+          texts.splice(at, 1);
+          usedCallEntries.add(entry);
+          return false;
+        }
+      }
+      return true;
     });
     files.push({ file, mode: pragma.mode, calls });
 
-    if (pragma.mode !== 'exclusive') {
+    if (pragma.mode === 'shared') {
       for (const call of calls) {
         violations.push({
           file,
@@ -410,7 +1034,7 @@ export function scanGameWideLock(root = repoRoot, allowlist = loadAllowlist()) {
           message: `runs ${call.entryPoint} (all rows) but holds the game-wide lock ${pragma.mode}; add \`@gameWideLock exclusive\` to the file's leading docblock, or scope the call to the suite's own rows`,
         });
       }
-    } else if (calls.length === 0) {
+    } else if (pragma.mode === 'exclusive' && calls.length === 0) {
       const entry = allowlist.exclusive.find((e) => e.file === file);
       if (entry) {
         usedExclusiveEntries.add(entry);
@@ -434,6 +1058,16 @@ export function scanGameWideLock(root = repoRoot, allowlist = loadAllowlist()) {
         kind: 'staleAllowlist',
         message: `allowlist entry for ${entry.entryPoint} matches no call`,
       });
+    } else if (unmatchedTexts.get(entry)?.length > 0) {
+      violations.push({
+        file: entry.file,
+        line: 0,
+        kind: 'staleAllowlist',
+        message: `allowlist entry for ${entry.entryPoint} pins call text that matches no ${entry.entryPoint} call: ${unmatchedTexts
+          .get(entry)
+          .map((t) => JSON.stringify(t))
+          .join(', ')}`,
+      });
     }
   }
   for (const entry of allowlist.exclusive) {
@@ -450,7 +1084,9 @@ export function scanGameWideLock(root = repoRoot, allowlist = loadAllowlist()) {
 }
 
 function main() {
-  const { violations, files } = scanGameWideLock();
+  const allowlist = loadAllowlist();
+  const { violations: fileViolations, files } = scanGameWideLock(repoRoot, allowlist);
+  const violations = [...fileViolations, ...checkCronCatalog(repoRoot, allowlist).violations];
   if (process.argv.includes('--list')) {
     for (const f of files.filter((x) => x.mode !== 'shared')) {
       console.log(

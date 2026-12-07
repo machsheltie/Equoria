@@ -9,6 +9,12 @@
  * POST /epigenetic-traits/evaluate-milestone route (owner ruling 2026-10-27:
  * traits reveal only through the daily grooming-day ladder). The nightly
  * milestone job uses enhancedMilestoneEvaluationSystem, which is unchanged.
+ *
+ * Game-wide suite lock exclusive (Equoria-umw66): starts the real scheduler;
+ * while it runs, every registry job fires on its real-clock schedule over every
+ * player's rows (the email outbox every five minutes).
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, afterAll } from '@jest/globals';

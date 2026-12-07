@@ -20,6 +20,13 @@
  * and the in-memory job map produced by start() (which schedules nothing
  * because each cron.schedule is created with { scheduled: false } and the test
  * stops the service immediately).
+ *
+ * Game-wide suite lock exclusive (Equoria-umw66): start() starts every
+ * registry job on its real-clock schedule, and a job whose minute passes
+ * before the service is stopped runs over every player's rows (the email
+ * outbox fires every five minutes).
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, afterEach } from '@jest/globals';

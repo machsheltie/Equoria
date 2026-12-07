@@ -29,7 +29,13 @@
  * with `scheduled: false` (per production config) so they don't fire
  * during tests; afterEach calls stopCronJobs() to release any handles.
  *
+ * Game-wide suite lock exclusive (Equoria-umw66): triggerTokenCleanup()
+ * deletes expired and invalidated refresh tokens of every player, and
+ * initializeCronJobs() starts every registry job on its real-clock schedule.
+ *
  * @module __tests__/services/cronJobService
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterEach, afterAll, beforeEach } from '@jest/globals';

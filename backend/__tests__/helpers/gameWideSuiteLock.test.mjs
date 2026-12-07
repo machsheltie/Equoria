@@ -13,7 +13,10 @@
  *   3. an exclusive holder waits for every shared one;
  *   4. a test file's lock names the game-wide key, shared with no pragma,
  *      exclusive with `exclusive`, and none with `none`;
- *   5. a pragma that is not one of the three modes is an error, not shared;
+ *   5. a pragma that is not one of the three modes is an error, not shared,
+ *      and the doctrine check (scripts/doctrine-checks/check-game-wide-lock-
+ *      exclusive.mjs) accepts exactly the docblocks this rule accepts, with the
+ *      same mode, on the pragma edge cases (Equoria-umw66);
  *   6. a bounded wait fails with Postgres's lock timeout, names the holder,
  *      and leaves no session behind; a session that drops mid-file fails the
  *      release instead of killing the Jest worker;
@@ -35,9 +38,12 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll, afterEach } from '@jest/globals';
+import { createRequire } from 'node:module';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 
+import { readGameWideLockPragma } from '../../../scripts/doctrine-checks/check-game-wide-lock-exclusive.mjs';
 import { jobNameToLockKey } from '../../utils/cronLock.mjs';
 import {
   advisorySuiteLock,
@@ -253,6 +259,38 @@ describe('gameWideSuiteLock modes (Equoria-g750f.1.1.1)', () => {
       expect(() => gameWideLockModeFromPragmas({ gameWideLock: bad })).toThrow(
         /@gameWideLock must be one of shared, exclusive, none/,
       );
+    }
+  });
+
+  it('the doctrine check accepts exactly the pragmas the environment accepts, with the same mode', () => {
+    // As jest-runner builds docblockPragmas for the environment.
+    const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+    const jestDocblock = createRequire(path.join(repoRoot, 'node_modules', 'jest-runner', 'package.json'))(
+      'jest-docblock',
+    );
+    const sources = [
+      "import x from 'y';\n",
+      '/** @gameWideLock exclusive */\n',
+      '/**\n * @gameWideLock exclusive\n * Runs the foaling pass.\n */\n',
+      '/**\n * @gameWideLock exclusive // foals every mare\n */\n',
+      '/**\n * @gameWideLock  shared  \n */\n',
+      '/**\n * @gameWideLock\n */\n',
+      '/**\n * @gameWideLock none\n * @gameWideLock none\n */\n',
+      '/**\n * @gameWideLock exclusiv\n */\n',
+      '/*\n * @gameWideLock none\n */\n',
+    ];
+    for (const source of sources) {
+      let environment;
+      try {
+        environment = gameWideLockModeFromPragmas(jestDocblock.parse(jestDocblock.extract(source)));
+      } catch {
+        environment = 'refused';
+      }
+      const check = readGameWideLockPragma(source);
+      expect({ source, mode: check.problems.length > 0 ? 'refused' : check.mode }).toEqual({
+        source,
+        mode: environment,
+      });
     }
   });
 

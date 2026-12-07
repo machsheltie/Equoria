@@ -3,63 +3,168 @@
     {
       "file": "backend/__tests__/cronJobRegistry.structure.test.mjs",
       "entryPoint": "cron registry job run",
+      "calls": ["job.run(stub);"],
       "reason": "Runs each registry job against a stub service that only records the method name; the four direct-handler jobs (salaries, token cleanup, foaling, retirement) are compared by reference and skipped before job.run, so nothing touches the database."
     },
     {
       "file": "backend/modules/competition/__tests__/showControllerConcurrentExecuteRace.test.mjs",
       "entryPoint": "executeClosedShows (unscoped)",
+      "calls": [
+        "await Promise.all([executeClosedShows(scoped, undefined), executeClosedShows(scoped, undefined)]);",
+        "await Promise.all([executeClosedShows(scoped, undefined), executeClosedShows(scoped, undefined)]);"
+      ],
       "reason": "Both calls pass `scoped`, built on the line above as { body: { showIds: [raceShowId] } }: the suite's own show only."
     },
     {
       "file": "backend/modules/admin/__tests__/adminHorseAgeOwnerOnly.integration.test.mjs",
       "entryPoint": "route age every horse",
+      "calls": [
+        "const res = await postAsCheckedIn(accounts[role], '/api/v1/admin/horses/age', {});"
+      ],
       "reason": "Only non-owner roles post to age-every-horse, and each is asserted refused with 403; the owner's 200 is the single-horse set-age route."
     },
     {
       "file": "backend/modules/admin/__tests__/adminTraitEvaluateAuthz.integration.test.mjs",
       "entryPoint": "route trait evaluation",
-      "reason": "Every request is asserted refused (401 without login, 403 for a player or a bad CSRF token); the evaluation never runs."
+      "calls": [
+        "const route = '/api/v1/admin/traits/evaluate';",
+        ".post(route)",
+        "describe('Equoria-olt5x — POST /admin/traits/evaluate is closed to players', () => {",
+        "const res = await request(app).post(route).set('Origin', origin).send({});",
+        ".post(route)"
+      ],
+      "reason": "The route constant, a describe title and three requests through the constant; every request is asserted refused (401 without login, 403 for a player or a bad CSRF token); the evaluation never runs."
     },
     {
       "file": "backend/modules/staff/__tests__/staffTimeBackAuthz.integration.test.mjs",
       "entryPoint": "route time-back apply",
+      "calls": [
+        "const APPLY = `${staffApi}/time-back/apply`;",
+        "expect((await post(APPLY, player, { start, end, code: '123456' })).status).toBe(404);",
+        "await post(APPLY, steward, { start, end, code: '123456' }, device),",
+        "const res = await post(APPLY, owner, { ...window(), code: '123456' });",
+        "const missing = await post(APPLY, owner, window(), device);",
+        "const wrong = await post(APPLY, owner, { ...window(), code: wrongCodeFor(code) }, device);",
+        "const asApply = await post(APPLY, owner, { ...window(), code: checkinCode }, device);",
+        "const undoForApply = await post(APPLY, owner, { ...window(), code: undoCode }, device);",
+        "const res = await post(APPLY, owner, { ...window(), code }, device);",
+        "const res = await post(APPLY, owner, { ...window(), code }, device);"
+      ],
       "reason": "Every apply is asserted refused (404 for a player, 403 for a steward, a missing check-in or a wrong or wrong-purpose code); no time-back is applied."
     },
     {
       "file": "backend/modules/staff/__tests__/staffTimeBackAuthz.integration.test.mjs",
       "entryPoint": "route time-back undo",
+      "calls": [
+        "expect((await post(`${staffApi}/time-back/1/undo`, player, { code: '123456' })).status).toBe(404);",
+        "await post(`${staffApi}/time-back/1/undo`, steward, { code: '123456' }, device),"
+      ],
       "reason": "Every undo is asserted refused (404 for a player, 403 for a steward or a wrong-purpose code); nothing is undone."
     },
     {
       "file": "backend/modules/staff/__tests__/staffPayrollRunAuthz.integration.test.mjs",
       "entryPoint": "route groom payroll run",
+      "calls": [
+        "const RUN = `${staffApi}/payroll/grooms/run`;",
+        "const res = await post(RUN, owner);",
+        "const res = await post(RUN, admin, {}, device);",
+        "const res = await post(RUN, staleAdmin);"
+      ],
       "reason": "Every request is asserted refused (403 without check-in or capability, 404 for a player); the payday never runs."
     },
     {
       "file": "backend/modules/grooms/__tests__/groomWriteRoutesOwnership.integration.test.mjs",
       "entryPoint": "route groom payroll run",
+      "calls": [
+        "['POST /api/v1/staff/payroll/grooms/run', () => ['post', '/api/v1/staff/payroll/grooms/run', {}]],",
+        "['POST /api/v1/staff/payroll/grooms/run', () => ['post', '/api/v1/staff/payroll/grooms/run', {}]],"
+      ],
       "reason": "Listed in the write-route table, which is only posted without a login (401) or as another player (owner-only staff route, refused); the payday never runs."
     },
     {
-      "file": "backend/__tests__/gameWideLockDoctrine.test.mjs",
-      "entryPoint": "route time-back apply",
-      "reason": "The doctrine check's own test: the route is a planted source string the check is asked to find, never requested."
-    },
-    {
-      "file": "backend/__tests__/gameWideLockDoctrine.test.mjs",
-      "entryPoint": "route time-back undo",
-      "reason": "The doctrine check's own test: the route is a planted source string the check is asked to find, never requested."
-    },
-    {
-      "file": "backend/__tests__/gameWideLockDoctrine.test.mjs",
-      "entryPoint": "route foaling trigger",
-      "reason": "The doctrine check's own test: the route is a planted source string the check is asked to find, never requested."
+      "file": "backend/__tests__/integration/security/routeAuth.integration.test.mjs",
+      "entryPoint": "route cron start",
+      "calls": [
+        "label: 'POST /api/v1/admin/cron/start (adminRouter — start cron)',",
+        "path: '/api/v1/admin/cron/start',"
+      ],
+      "reason": "A row of the route-auth table, posted only without a login and asserted refused (401/403, not 2xx, not 404); the scheduler never starts."
     }
   ],
   "exclusiveWithoutAllRowJob": [
     {
       "file": "backend/__tests__/helpers/gameWideSuiteLockExclusive.test.mjs",
       "reason": "The test environment's own self-test: proves a file with the exclusive pragma holds only the exclusive game-wide lock. It runs no job; it is exclusive to be observed."
+    }
+  ],
+  "cronNamesNotAllRow": [
+    {
+      "name": "stop",
+      "reason": "CronJobService.stop(): stops the scheduled tasks; runs no job."
+    },
+    {
+      "name": "stopCronJobs",
+      "reason": "Calls CronJobService.stop(); runs no job."
+    },
+    {
+      "name": "getCronJobStatus",
+      "reason": "Reads the scheduler's in-memory task map; no database access."
+    },
+    {
+      "name": "getStatus",
+      "reason": "Reads the scheduler's in-memory task map; no database access."
+    },
+    {
+      "name": "heartbeats",
+      "reason": "Getter for the monitor's in-memory heartbeat Map; no database access."
+    },
+    {
+      "name": "staleAlertState",
+      "reason": "Getter for the monitor's in-memory stale-alert Map; no database access."
+    },
+    {
+      "name": "recordHeartbeat",
+      "reason": "Sets one job's entry in the in-memory heartbeat Map; no database access."
+    },
+    {
+      "name": "runWithHeartbeat",
+      "reason": "Runs the handler it is handed (a test's handler is scanned where the test writes it), reads the nightly-job hold and inserts one CronRunLog row for that run; it changes no existing row."
+    },
+    {
+      "name": "persistRunLog",
+      "reason": "Inserts one CronRunLog row for the run it is handed; it changes no existing row."
+    },
+    {
+      "name": "summarizeResult",
+      "reason": "Pure: shapes a job result for the run log."
+    },
+    {
+      "name": "evaluateStaleAlerts",
+      "reason": "Compares an in-memory health snapshot with the clock and logs a warning; no database writes."
+    },
+    {
+      "name": "getHealth",
+      "reason": "Builds the health snapshot from in-memory heartbeats; no database access."
+    },
+    {
+      "name": "getHealthWithHistory",
+      "reason": "getHealth plus a read of recent CronRunLog rows; no writes."
+    },
+    {
+      "name": "logAgingSummary",
+      "reason": "Writes the aging summary to the logger only; no database access."
+    },
+    {
+      "name": "recordCoverageSnapshot",
+      "reason": "Inserts one new documentation-coverage snapshot row; it changes and deletes no existing row (the purge under recordDocCoverageSnapshot is purgeExpiredDocCoverageSnapshots, catalogued)."
+    },
+    {
+      "name": "recordShowFailure",
+      "reason": "Inserts one CronRunLog failure row for the one show id it is handed; it changes no existing row (the reaper's all-show pass is reapStaleExecutingShows, catalogued)."
+    },
+    {
+      "name": "sameGameClockDaysLater",
+      "reason": "Pure date arithmetic on the Eastern game clock."
     }
   ]
 }

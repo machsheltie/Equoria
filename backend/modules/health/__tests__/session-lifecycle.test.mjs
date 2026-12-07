@@ -1,14 +1,14 @@
 ﻿/**
- * Integration Tests: Session Lifecycle Management
+ * Integration Tests: Session Lifecycle Management (Story 6)
  *
  * Tests the complete session lifecycle including:
  * - Token regeneration on login (CWE-384)
  * - Token cleanup on logout (CWE-613)
  * - Force logout on password change
  * - Absolute session expiry (7-day max)
- * - Token cleanup cron job
+ * - Token cleanup cron job (every player's tokens: game-wide lock exclusive, Equoria-umw66)
  *
- * Story 6: Session Lifecycle Management
+ * @gameWideLock exclusive
  */
 
 import request from 'supertest';

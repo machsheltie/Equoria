@@ -22,7 +22,10 @@ import { fileURLToPath } from 'node:url';
 
 import {
   allRowEntryPoints,
+  checkCronCatalog,
+  findAllRowCallSites,
   findAllRowCalls,
+  loadAllowlist,
   readGameWideLockPragma,
   scanGameWideLock,
   scopableEntryPoints,
@@ -206,5 +209,322 @@ describe('game-wide lock doctrine check (Equoria-g750f.7)', () => {
       name => !new RegExp(`(function\\s+${name}\\b|\\b${name}\\s*[(:=])`).test(all),
     );
     expect(missing).toEqual([]);
+  });
+});
+
+describe('game-wide lock doctrine check: catalog, allowlist pins, pragma parity, none (Equoria-umw66)', () => {
+  it('catalogues the purges under the cron wrappers, the manual triggers and the scheduler starters', () => {
+    const source = [
+      'await staff.purgeStaleStaffCheckinRecords(new Date());',
+      'await purgeSettledEmails(now);',
+      'await purgeExpiredDocCoverageSnapshots({ retentionDays: 1, now });',
+      'await backfillRiderRetirementSchedules({});',
+      'await triggerTokenCleanup();',
+      'await triggerSalaryProcessing();',
+      'await triggerRiderTrainerRetirement();',
+      'initializeCronJobs();',
+      'await settleDueConformationShows({ now });',
+      'await settleDueConformationShows({ now, showIds: [show.id] });',
+      'await runEmailOutbox({ clock });',
+      'await runEmailOutbox({ clock, keys });',
+      "await post('/api/v1/admin/cron/start', admin, {});",
+      '',
+    ].join('\n');
+    expect(findAllRowCalls(source)).toEqual([
+      { entryPoint: 'purgeStaleStaffCheckinRecords', line: 1 },
+      { entryPoint: 'purgeSettledEmails', line: 2 },
+      { entryPoint: 'purgeExpiredDocCoverageSnapshots', line: 3 },
+      { entryPoint: 'backfillRiderRetirementSchedules', line: 4 },
+      { entryPoint: 'triggerTokenCleanup', line: 5 },
+      { entryPoint: 'triggerSalaryProcessing', line: 6 },
+      { entryPoint: 'triggerRiderTrainerRetirement', line: 7 },
+      { entryPoint: 'initializeCronJobs', line: 8 },
+      { entryPoint: 'settleDueConformationShows (unscoped)', line: 9 },
+      { entryPoint: 'runEmailOutbox (unscoped)', line: 11 },
+      { entryPoint: 'route cron start', line: 13 },
+    ]);
+  });
+
+  it('counts a scheduler start under whatever name the file imports the cron service as', () => {
+    const source = [
+      "import legacyCron from '../services/cronJobs.mjs';",
+      "import { default as aliasCron } from '@services/cronJobs.mjs';",
+      'legacyCron.start();',
+      'aliasCron.start();',
+      'cronJobService.start();',
+      'server.start();',
+      'legacyCron.stop();',
+      '',
+    ].join('\n');
+    expect(findAllRowCalls(source)).toEqual([
+      { entryPoint: 'cron scheduler start', line: 3 },
+      { entryPoint: 'cron scheduler start', line: 4 },
+      { entryPoint: 'cron scheduler start', line: 5 },
+    ]);
+  });
+
+  it('counts a route held in a constant at every reference, and only a constant whose initializer is the route', () => {
+    const source = [
+      "const RUN = '/api/v1/staff/payroll/grooms/run';",
+      'const res = await post(RUN, owner);',
+      'expect(res.status).toBe(403);',
+      'const AGE =',
+      "  '/api/v1/admin/horses/age';",
+      'await post(AGE, owner);',
+      "const reply = await post('/api/v1/admin/foaling/trigger', admin, {});",
+      'expect(reply.status).toBe(200);',
+      '',
+    ].join('\n');
+    expect(findAllRowCallSites(source)).toEqual([
+      { entryPoint: 'route groom payroll run', line: 1, text: "const RUN = '/api/v1/staff/payroll/grooms/run';" },
+      { entryPoint: 'route groom payroll run', line: 2, text: 'const res = await post(RUN, owner);' },
+      { entryPoint: 'route age every horse', line: 5, text: "'/api/v1/admin/horses/age';" },
+      { entryPoint: 'route age every horse', line: 6, text: 'await post(AGE, owner);' },
+      {
+        entryPoint: 'route foaling trigger',
+        line: 7,
+        text: "const reply = await post('/api/v1/admin/foaling/trigger', admin, {});",
+      },
+    ]);
+  });
+
+  it('covers only the pinned call lines of an allowlisted file, once each', () => {
+    const refused = "await post('/api/v1/admin/horses/age', player, {});";
+    const root = makeTempTree({
+      'backend/__tests__/ageAuthz.test.mjs': [
+        refused,
+        refused,
+        "await post('/api/v1/admin/horses/age', owner, {});",
+        '',
+      ].join('\n'),
+    });
+    const pinnedOnce = {
+      calls: [
+        {
+          file: 'backend/__tests__/ageAuthz.test.mjs',
+          entryPoint: 'route age every horse',
+          calls: [refused],
+          reason: 'refused',
+        },
+      ],
+      exclusive: [],
+    };
+    // The second identical line and the owner's call are not covered.
+    expect(kinds(scanGameWideLock(root, pinnedOnce))).toEqual([
+      'backend/__tests__/ageAuthz.test.mjs:2 allRowWithoutExclusive',
+      'backend/__tests__/ageAuthz.test.mjs:3 allRowWithoutExclusive',
+    ]);
+
+    const pinnedAll = {
+      calls: [
+        {
+          file: 'backend/__tests__/ageAuthz.test.mjs',
+          entryPoint: 'route age every horse',
+          calls: [refused, refused, "await post('/api/v1/admin/horses/age', owner, {});"],
+          reason: 'refused',
+        },
+      ],
+      exclusive: [],
+    };
+    expect(kinds(scanGameWideLock(root, pinnedAll))).toEqual([]);
+
+    const pinnedGone = {
+      calls: [
+        {
+          file: 'backend/__tests__/ageAuthz.test.mjs',
+          entryPoint: 'route age every horse',
+          calls: [refused, refused, "await post('/api/v1/admin/horses/age', owner, {});", 'await post(gone);'],
+          reason: 'refused',
+        },
+      ],
+      exclusive: [],
+    };
+    const stale = scanGameWideLock(root, pinnedGone).violations;
+    expect(stale.map(v => v.kind)).toEqual(['staleAllowlist']);
+    expect(stale[0].message).toContain('"await post(gone);"');
+  });
+
+  it('refuses an allowlist call entry that does not pin its call lines, and a cron name without a reason', () => {
+    const write = content => {
+      const root = makeTempTree({ 'allowlist.json': JSON.stringify(content) });
+      return path.join(root, 'allowlist.json');
+    };
+    const entry = { file: 'backend/__tests__/a.test.mjs', entryPoint: 'runFoalingJob', reason: 'r' };
+    expect(() => loadAllowlist(write({ scopedOrRefusedCalls: [entry] }))).toThrow(/pins the exact trimmed text/);
+    expect(() => loadAllowlist(write({ scopedOrRefusedCalls: [{ ...entry, calls: [] }] }))).toThrow(
+      /pins the exact trimmed text/,
+    );
+    expect(() => loadAllowlist(write({ scopedOrRefusedCalls: [{ ...entry, calls: ['  runFoalingJob();'] }] }))).toThrow(
+      /pins the exact trimmed text/,
+    );
+    expect(
+      loadAllowlist(write({ scopedOrRefusedCalls: [{ ...entry, calls: ['runFoalingJob();'] }] })).calls,
+    ).toHaveLength(1);
+    expect(() => loadAllowlist(write({ cronNamesNotAllRow: [{ name: 'stop', reason: ' ' }] }))).toThrow(
+      /a name and a reason/,
+    );
+  });
+
+  it('reads the two pragma edge cases the way Jest hands them to the test environment', () => {
+    const runOn = '/**\n * @gameWideLock exclusive\n * Runs the foaling pass.\n */\n';
+    const noted = '/**\n * @gameWideLock exclusive // foals every mare\n */\n';
+    const colon = '/**\n * @gameWideLock: exclusive\n */\n';
+    expect(jestDocblock.parse(jestDocblock.extract(runOn)).gameWideLock).toBe('exclusive Runs the foaling pass.');
+    expect(readGameWideLockPragma(runOn).problems).toEqual([expect.stringContaining('is not one of')]);
+    expect(jestDocblock.parse(jestDocblock.extract(noted)).gameWideLock).toBe('exclusive');
+    expect(readGameWideLockPragma(noted)).toEqual({ mode: 'exclusive', explicit: true, problems: [] });
+    expect(jestDocblock.parse(jestDocblock.extract(colon)).gameWideLock).toBeUndefined();
+    expect(readGameWideLockPragma(colon).problems).toEqual([expect.stringContaining('does not read as the pragma')]);
+  });
+
+  it('fails a test file that sets @jest-environment', () => {
+    const root = makeTempTree({
+      'backend/__tests__/own.test.mjs': "/**\n * @jest-environment node\n */\nit('x', () => {});\n",
+      'backend/__tests__/plain.test.mjs': "it('x', () => {});\n",
+    });
+    expect(kinds(scanGameWideLock(root, noAllowlist))).toEqual([
+      'backend/__tests__/own.test.mjs:1 environmentOverride',
+    ]);
+  });
+
+  it('fails a none file whose imports reach the database, and passes one that only reads files', () => {
+    const none = '/**\n * @gameWideLock none\n */\n';
+    const root = makeTempTree({
+      'packages/database/prismaClient.mjs': 'export default {};\n',
+      'backend/__tests__/helpers/readsDb.mjs': "import pg from 'pg';\nexport const client = pg;\n",
+      'backend/__tests__/helpers/pure.mjs': "import fs from 'node:fs';\nexport const read = fs.readFileSync;\n",
+      'backend/__tests__/direct.test.mjs': `${none}import prisma from '../../packages/database/prismaClient.mjs';\n`,
+      'backend/__tests__/alias.test.mjs': `${none}const prisma = await import('@prisma-client');\n`,
+      'backend/__tests__/transitive.test.mjs': `${none}import { client } from './helpers/readsDb.mjs';\n`,
+      'backend/__tests__/computed.test.mjs': `${none}const mod = await import(name);\n`,
+      'backend/__tests__/missing.test.mjs': `${none}import { gone } from './helpers/gone.mjs';\n`,
+      'backend/__tests__/reader.test.mjs': `${none}import { read } from './helpers/pure.mjs';\nimport path from 'node:path';\n`,
+      'backend/__tests__/planted.test.mjs': `${none}const planted = "import prisma from '../../packages/database/prismaClient.mjs';";\n`,
+      'backend/__tests__/sharedDb.test.mjs': "import prisma from '../../packages/database/prismaClient.mjs';\n",
+      'backend/__tests__/spawns.test.mjs': `${none}import { spawnSync } from 'node:child_process';\n`,
+      // A none file that runs a job: caught by the database rule (rule 6),
+      // which is what holds a none file, not by the all-row call rule.
+      'backend/modules/horses/foaling.mjs':
+        "import prisma from '../../../packages/database/prismaClient.mjs';\nexport async function runFoalingJob() {}\n",
+      'backend/__tests__/foals.test.mjs': `${none}import { runFoalingJob } from '../modules/horses/foaling.mjs';\nawait runFoalingJob();\n`,
+    });
+    const result = scanGameWideLock(root, noAllowlist);
+    expect(kinds(result)).toEqual([
+      'backend/__tests__/alias.test.mjs:1 noneTouchesDatabase',
+      'backend/__tests__/computed.test.mjs:1 noneTouchesDatabase',
+      'backend/__tests__/direct.test.mjs:1 noneTouchesDatabase',
+      'backend/__tests__/foals.test.mjs:1 noneTouchesDatabase',
+      'backend/__tests__/missing.test.mjs:1 noneTouchesDatabase',
+      'backend/__tests__/spawns.test.mjs:1 noneTouchesDatabase',
+      'backend/__tests__/transitive.test.mjs:1 noneTouchesDatabase',
+    ]);
+    const transitive = result.violations.find(v => v.file === 'backend/__tests__/transitive.test.mjs');
+    expect(transitive.message).toContain(
+      'backend/__tests__/transitive.test.mjs -> backend/__tests__/helpers/readsDb.mjs:1 loads pg',
+    );
+  });
+
+  /** A minimal cron service: registry, one job, the CronJobService class, an impl module, the lifecycle file. */
+  const cronTree = ({ method, implCallee }) => ({
+    'backend/services/jobs/index.mjs':
+      "import sweepJob from './sweepJob.mjs';\n\nexport const cronJobRegistry = Object.freeze([\n  sweepJob,\n]);\n",
+    'backend/services/jobs/sweepJob.mjs': `export default Object.freeze({\n  jobName: 'sweep',\n  schedule: '0 1 * * *',\n  run: service => service.${method}(),\n});\n`,
+    'backend/services/cronJobs.mjs': [
+      "import * as sweepImpl from './jobs/impl/sweep.mjs';",
+      '',
+      'class CronJobService {',
+      '  start() {}',
+      '',
+      '  stop() {}',
+      '',
+      `  async ${method}(options = {}) {`,
+      `    return sweepImpl.${method}(options);`,
+      '  }',
+      '}',
+      '',
+      'export default new CronJobService();',
+      '',
+    ].join('\n'),
+    'backend/services/jobs/impl/sweep.mjs': [
+      `import { ${implCallee} } from '../../../modules/rows/index.mjs';`,
+      '',
+      `export async function ${method}() {`,
+      '  return sweepAll();',
+      '}',
+      '',
+      'async function sweepAll() {',
+      `  return ${implCallee}();`,
+      '}',
+      '',
+    ].join('\n'),
+    'backend/modules/rows/index.mjs': `export async function ${implCallee}() {}\n`,
+    'backend/services/cronJobService.mjs': 'export function initializeCronJobs() {}\n',
+  });
+
+  it('fails a registry job, a function its run reaches or a cron entry point that is not catalogued', () => {
+    const root = makeTempTree(cronTree({ method: 'sweepEveryRow', implCallee: 'deleteEveryRow' }));
+    const result = checkCronCatalog(root, noAllowlist);
+    expect(result.violations.map(v => `${v.kind} ${v.message.split(' ')[0]}`)).toEqual([
+      'cronEntryNotCatalogued sweepEveryRow',
+      'cronEntryNotCatalogued deleteEveryRow',
+      'cronEntryNotCatalogued stop',
+    ]);
+    expect(result.violations[1].message).toContain(
+      'registry job sweep -> CronJobService.sweepEveryRow -> sweepEveryRow -> sweepAll -> deleteEveryRow',
+    );
+
+    const exempted = {
+      ...noAllowlist,
+      cronNames: [
+        { name: 'stop', reason: 'stops the schedule' },
+        { name: 'deleteEveryRow', reason: 'planted' },
+        { name: 'gone', reason: 'names nothing' },
+      ],
+    };
+    expect(checkCronCatalog(root, exempted).violations.map(v => `${v.kind} ${v.message}`)).toEqual([
+      expect.stringMatching(/^cronEntryNotCatalogued sweepEveryRow /),
+      'staleAllowlist cronNamesNotAllRow entry gone names nothing the cron service exposes or runs',
+    ]);
+  });
+
+  it('passes a cron service whose every job and entry point is catalogued or exempt', () => {
+    const root = makeTempTree(cronTree({ method: 'purgeExpiredAuditLogs', implCallee: 'cleanupExpiredTokens' }));
+    const allowlist = { ...noAllowlist, cronNames: [{ name: 'stop', reason: 'stops the schedule' }] };
+    const result = checkCronCatalog(root, allowlist);
+    expect(result.violations).toEqual([]);
+    expect([...result.names.keys()].sort()).toEqual(
+      ['cleanupExpiredTokens', 'initializeCronJobs', 'purgeExpiredAuditLogs', 'start', 'stop'].sort(),
+    );
+  });
+
+  it('fails closed when the cron registry or service cannot be read', () => {
+    const result = checkCronCatalog(makeTempTree({ 'backend/README.md': 'empty\n' }), noAllowlist);
+    expect(result.violations.map(v => `${v.file} ${v.kind}`)).toEqual([
+      'backend/services/cronJobs.mjs cronUnreadable',
+      'backend/services/jobs/index.mjs cronUnreadable',
+      'backend/services/cronJobService.mjs cronUnreadable',
+    ]);
+  });
+
+  it('ties every job of the real registry to the catalog', () => {
+    const result = checkCronCatalog(repoRoot, loadAllowlist());
+    expect(result.violations).toEqual([]);
+    const registry = fs.readFileSync(path.join(repoRoot, 'backend/services/jobs/index.mjs'), 'utf8');
+    const jobImports = registry.match(/^import \w+ from '\.\/\w+Job\.mjs';$/gm) ?? [];
+    expect(jobImports.length).toBeGreaterThan(0);
+    const reached = new Set();
+    for (const wheres of result.names.values()) {
+      for (const where of wheres) {
+        const job = /^registry job (\S+)/.exec(where);
+        if (job) {
+          reached.add(job[1]);
+        }
+      }
+    }
+    expect(reached.size).toBe(jobImports.length);
+    // Underlying functions three steps down are reached, not just the wrappers.
+    for (const name of ['purgeStaleStaffCheckinRecords', 'purgeSettledEmails', 'runEmailOutbox', 'recordShowFailure']) {
+      expect(result.names.has(name)).toBe(true);
+    }
   });
 });

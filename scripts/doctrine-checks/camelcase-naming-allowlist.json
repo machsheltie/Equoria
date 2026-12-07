@@ -45,6 +45,7 @@
     "__TESTING_ONLY_": "test-only export marker prefix enforced by check-no-test-only-imports.mjs",
     "node_modules": "npm directory name",
     "child_process": "Node.js built-in module name",
+    "worker_threads": "Node.js built-in module name",
     "unstable_mockModule": "Jest API",
     "string_contains": "Prisma JSON filter operator",
     "connection_limit": "Prisma/Postgres connection-string parameter",

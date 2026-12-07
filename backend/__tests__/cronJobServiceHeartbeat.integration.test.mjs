@@ -8,6 +8,12 @@
  * Real node-cron tasks, real DB, no mocks. The scheduled callback is invoked
  * through node-cron's own `execute()`, so this proves the wiring the scheduler
  * uses, not a helper the scheduler might bypass.
+ *
+ * Game-wide suite lock exclusive (Equoria-umw66): initializeCronJobs() starts
+ * every registry job on its real-clock schedule, and the scheduled token
+ * cleanup it executes deletes expired refresh tokens of every player.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll, afterEach } from '@jest/globals';

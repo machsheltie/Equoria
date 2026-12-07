@@ -7,6 +7,14 @@
  * capabilities, rollback with the action, permanence, and cursor paging.
  * Requests pass real authenticateToken, CSRF-protected router, trusted-device
  * check-in (helpers/staffFixtures.mjs) and requireStaffCapability.
+ *
+ * Game-wide suite lock exclusive (Equoria-umw66): the permanence case runs
+ * purgeStaleStaffCheckinRecords and purgeSettledEmails on the real clock, which
+ * delete stale check-in codes, devices, login sightings and settled emails of
+ * every player. The purges take no scope (they are the nightly retention job),
+ * so the file is exclusive rather than scoped.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
