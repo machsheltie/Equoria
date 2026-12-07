@@ -29,14 +29,6 @@ describe('dbPoolConfig', () => {
       const cfg = getPoolConfig({ NODE_ENV: 'test', TEST_DB_POOL_SIZE: '5' });
       expect(cfg.connection_limit).toBe(5);
     });
-
-    it('sentinel-positive: the regressed value of 1 would violate the >= 2 floor', () => {
-      // Proves the floor assertion is meaningful, not vacuous: 1 (the old
-      // pathological value) is exactly what the >= 2 guard rejects.
-      const floor = 2;
-      expect(1).toBeLessThan(floor);
-      expect(getPoolConfig({ NODE_ENV: 'test' }).connection_limit).not.toBe(1);
-    });
   });
 
   it('applies explicit pool settings in production', () => {

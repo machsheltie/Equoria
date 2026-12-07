@@ -11,7 +11,7 @@
  *
  * 🎯 CONSUMERS (each imports THIS module — do NOT duplicate the values):
  * - Training   : trainingController.computeCanTrain (Equoria-oey96.15 — this leg, LIVE)
- * - Competition: enterShow / isHorseEligible / checkAgeRequirements (planned — 2nacc legs)
+ * - Competition: ageRefusal in utils/competitionEntryRules.mjs
  * - Breeding   : shared stud eligibility validator (planned — 2nacc legs; the
  *                breeding leg is expected to add MAX_MARE_BREEDING_AGE_YEARS here)
  *

@@ -194,15 +194,3 @@ describe('XP Logging — Training Workflow', () => {
     expect(userAfter.xp).toBeGreaterThanOrEqual(userBefore.xp);
   });
 });
-
-describe('XP Logging — Placement-Based XP Rules', () => {
-  it('XP constants: 1st place awards more than 2nd, 2nd more than 3rd', () => {
-    // These constants are encoded in the competition controller.
-    // If someone changes them, this test fails and forces a conscious decision.
-    const placementXp = { '1st': 20, '2nd': 15, '3rd': 10 };
-
-    expect(placementXp['1st']).toBeGreaterThan(placementXp['2nd']);
-    expect(placementXp['2nd']).toBeGreaterThan(placementXp['3rd']);
-    expect(placementXp['3rd']).toBeGreaterThan(0);
-  });
-});

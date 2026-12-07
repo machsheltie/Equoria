@@ -28,6 +28,27 @@ const item = (horseId, score) => ({ entry: { horseId }, score });
 const order = ranked => ranked.map(r => r.entry.horseId);
 
 describe('rankScoredEntries (Equoria-bvddn.22)', () => {
+  it('returns an empty list without rolling when there are no entries', () => {
+    expect(rankScoredEntries([], scripted([]))).toEqual([]);
+  });
+
+  it('returns the sole entry first without rolling', () => {
+    const entry = item(1, 70);
+    const ranked = rankScoredEntries([entry], scripted([]));
+
+    expect(ranked).toHaveLength(1);
+    expect(ranked[0]).toBe(entry);
+  });
+
+  it('leaves the input order and scored entries untouched', () => {
+    const first = Object.freeze({ entry: Object.freeze({ horseId: 1 }), score: 70 });
+    const second = Object.freeze({ entry: Object.freeze({ horseId: 2 }), score: 90 });
+    const scored = Object.freeze([first, second]);
+
+    expect(rankScoredEntries(scored, scripted([]))).toEqual([second, first]);
+    expect(scored).toEqual([first, second]);
+  });
+
   it('ranks by score and never rolls when nobody ties', () => {
     const rng = scripted([]);
     expect(order(rankScoredEntries([item(1, 70), item(2, 90), item(3, 80)], rng))).toEqual([2, 3, 1]);

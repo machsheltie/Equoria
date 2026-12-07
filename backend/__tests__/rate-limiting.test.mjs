@@ -568,23 +568,6 @@ describe('Rate Limiting System', () => {
       }
     });
   });
-
-  describe('Test Environment Configuration', () => {
-    it('shouldRespectTestEnvironmentRateLimitConfig', () => {
-      // This test verifies that test environment can bypass or modify rate limits
-      expect(process.env.NODE_ENV).toBe('test');
-
-      // In test environment, rate limits should be configurable
-      // Either disabled or set to very high values
-      const testConfig = {
-        windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
-        max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 10000,
-      };
-
-      // Test environment should have lenient limits
-      expect(testConfig.max).toBeGreaterThan(100);
-    });
-  });
 });
 
 /**
