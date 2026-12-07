@@ -62,12 +62,14 @@ export function getShowEntriesWithHorseStats(showId) {
     select: {
       id: true,
       createdAt: true,
+      // The player who entered the horse: the show settles to them even if the
+      // horse is sold mid-window (owner ruling q256, Equoria-bm9ag).
+      user: { select: { id: true, username: true } },
       horse: {
         select: {
           id: true,
           name: true,
           breed: { select: { name: true } },
-          user: { select: { id: true, username: true } },
           precision: true,
           strength: true,
           speed: true,

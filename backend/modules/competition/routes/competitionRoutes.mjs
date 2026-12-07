@@ -91,7 +91,9 @@ router.get('/show/:showId/results', queryRateLimiter, async (req, res) => {
  *
  * Returns the REAL list of horses currently entered in an open show so
  * players can scout the field during the 7-day entry window. Per entered
- * horse: breed, level, top-3 stats, owner. Plus header data (entry count,
+ * horse: breed, level, top-3 stats, and the player who entered it (the
+ * entrant keeps the result if the horse is sold mid-window, owner ruling
+ * q256; Equoria-bm9ag). Plus header data (entry count,
  * max entries, days remaining, show status).
  *
  * Authenticated (the whole /api/competition router is mounted under the
@@ -159,8 +161,10 @@ router.get(
           name: h?.name ?? 'Unknown',
           breed: h?.breed?.name ?? null,
           level,
-          ownerId: h?.user?.id ?? null,
-          ownerName: h?.user?.username ?? null,
+          // The entrant, not the horse's current owner: a horse sold
+          // mid-window still settles to the player who entered it (q256).
+          ownerId: e.user?.id ?? null,
+          ownerName: e.user?.username ?? null,
           topStats,
         };
       });
