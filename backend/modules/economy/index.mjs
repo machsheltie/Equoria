@@ -38,3 +38,9 @@ export {
   tackEffectFields,
   withCategoryLabel,
 } from './tackShop/services/tackInventory.mjs';
+export { tackCountsIn, tackItemPoints } from './tackShop/services/tackWearRules.mjs';
+// Equoria-szhht: crafted tack's effect text through a port the app layer fills.
+export {
+  registerCraftedTackDefinitions,
+  withCurrentTackEffect,
+} from './tackShop/services/craftedTackPort.mjs';

@@ -51,7 +51,9 @@ export const ShopTab: React.FC = () => {
       ? `Purchase failed. ${userMessageFor(purchaseMutation.error).message}`
       : null;
 
-  // Filter functional items by discipline (excludes decorative category)
+  // Filter functional items by discipline (excludes decorative category). An
+  // item is listed only under the shows where it counts: the server's
+  // `countsIn`, from the show scorer's own rule (Equoria-szhht).
   const filteredCategories = useMemo(() => {
     if (!data?.categories) return {};
     const result: Record<string, TackItem[]> = {};
@@ -61,9 +63,7 @@ export const ShopTab: React.FC = () => {
       const filtered =
         disciplineFilter === 'All'
           ? items
-          : items.filter(
-              (item) => item.disciplines.length === 0 || item.disciplines.includes(disciplineFilter)
-            );
+          : items.filter((item) => (item.countsIn ?? []).includes(disciplineFilter));
       if (filtered.length > 0) {
         result[cat] = filtered;
       }
@@ -109,9 +109,9 @@ export const ShopTab: React.FC = () => {
           aria-label="Filter by discipline"
           className="w-auto"
         >
-          {disciplineOptions.map((d) => (
-            <option key={d} value={d}>
-              {d === 'All' ? 'All Disciplines' : d}
+          {disciplineOptions.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
             </option>
           ))}
         </Select>

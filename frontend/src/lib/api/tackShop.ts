@@ -29,6 +29,12 @@ export interface TackItem {
   comingSoon?: boolean;
   tier: 'basic' | 'quality' | 'premium';
   disciplines: string[];
+  /**
+   * The shows where it adds points (competition disciplines, and
+   * 'Conformation' for Conformation Shows); empty when it counts nowhere yet.
+   * The shop's discipline filter lists it only under these (Equoria-szhht).
+   */
+  countsIn?: string[];
   icon?: string;
   image?: string;
   ageRestriction?: number;

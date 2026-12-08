@@ -18,12 +18,7 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-import {
-  allTackItems,
-  feedCatalog,
-  tackEffectFields,
-  withCategoryLabel,
-} from '../../economy/index.mjs';
+import { feedCatalog, withCategoryLabel, withCurrentTackEffect } from '../../economy/index.mjs';
 import { feedHorse } from '../services/horseFeedService.mjs';
 import { withHealth } from '../../../utils/horseHealth.mjs';
 import { createNotification } from '../../../utils/notificationService.mjs';
@@ -142,16 +137,6 @@ export async function unequipFeedHandler(req, res) {
   }
 }
 
-/** An inventory tack record with the catalogue's current effect fields. */
-function currentTackEffect(record) {
-  const definition = allTackItems().find(item => item.id === record.itemId);
-  if (!definition) {
-    return record;
-  }
-  const { bonus: _bonus, comingSoon: _comingSoon, ...rest } = record;
-  return { ...rest, ...tackEffectFields(definition) };
-}
-
 /**
  * GET /api/v1/horses/:id/equippable
  *
@@ -184,10 +169,11 @@ export async function getEquippableHandler(req, res) {
           i.equippedToHorseId === undefined ||
           i.equippedToHorseId === horse.id,
       )
-      // A catalogue item's effect text comes from the catalogue, as on the
-      // Inventory page, so tack bought before it counted shows what it does now
-      // (Equoria-2ioxx: halters and the Show Lead Rope count since 2026-12-08).
-      .map(currentTackEffect)
+      // An item's effect text comes from its definition, the catalogue or its
+      // crafting recipe, as on the Inventory page, so tack bought or crafted
+      // before it counted shows what it does now (Equoria-2ioxx, Equoria-szhht:
+      // halters and the Show Lead Rope count since 2026-12-08).
+      .map(withCurrentTackEffect)
       // Equoria-no441: the category's word travels beside its code.
       .map(withCategoryLabel);
 

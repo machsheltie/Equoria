@@ -16,12 +16,11 @@ import prisma from '../../../../../packages/database/prismaClient.mjs';
 import logger from '../../../../utils/logger.mjs';
 import { updateUserSettingsPaths } from '../../../../utils/userSettingsPaths.mjs';
 import { withRetryableTxMapping } from '../../../../utils/retryableTransaction.mjs';
+import { liveHorseAgeYears } from '../../../../utils/horseAge.mjs';
 import { tackInventory } from '../../tackShop/controllers/tackShopController.mjs';
-import {
-  allTackItems,
-  tackEffectFields,
-  withCategoryLabel,
-} from '../../tackShop/services/tackInventory.mjs';
+import { tackEffectFields, withCategoryLabel } from '../../tackShop/services/tackInventory.mjs';
+import { withCurrentTackEffect } from '../../tackShop/services/craftedTackPort.mjs';
+import { tackAgeRefusal } from '../../tackShop/services/tackWearRules.mjs';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -81,11 +80,6 @@ function deriveInventoryFromHorseTack(horses) {
   return items;
 }
 
-function withoutEffect(record) {
-  const { bonus: _bonus, comingSoon: _comingSoon, ...rest } = record;
-  return rest;
-}
-
 /**
  * The record for a shop-bought item a replacement pushes off a horse (Equoria-063xk):
  * the shop purchase used to write only `Horse.tack` (until 2026-10-26; older horses still carry it), so overwriting the slot would destroy
@@ -118,13 +112,11 @@ function recordForDisplacedTack(horseId, category, itemId, inventory) {
  */
 function enrichInventory(inventory, horses) {
   return inventory.map(rawItem => {
-    // A catalogue item's effect text always comes from the catalogue, so wording
-    // stored before the owner's tack rulings never reaches the client (q32).
-    const def = allTackItems().find(i => i.id === rawItem.itemId);
+    // An item's effect text always comes from its definition, the catalogue or
+    // (Equoria-szhht) its crafting recipe, so wording stored before the owner's
+    // tack rulings never reaches the client (q32).
     // Equoria-no441: the category's word travels beside its code.
-    const item = withCategoryLabel(
-      def ? { ...withoutEffect(rawItem), ...tackEffectFields(def) } : rawItem,
-    );
+    const item = withCategoryLabel(withCurrentTackEffect(rawItem));
     if (item.equippedToHorseId) {
       const horse = horses.find(h => h.id === item.equippedToHorseId);
       return { ...item, equippedToHorseName: horse ? horse.name : null };
@@ -354,7 +346,10 @@ export async function equipItem(req, res) {
           where: { id: userId },
           select: {
             settings: true,
-            horses: { select: { id: true, name: true, tack: true } },
+            // age and dateOfBirth: the Foal Halter's age limit (Equoria-szhht).
+            horses: {
+              select: { id: true, name: true, tack: true, age: true, dateOfBirth: true },
+            },
           },
         });
 
@@ -375,6 +370,13 @@ export async function equipItem(req, res) {
         }
 
         const item = inventory[itemIndex];
+
+        // Equoria-szhht: an age-limited item (the Foal Halter) is refused on an
+        // older horse before anything is written.
+        const tooOld = tackAgeRefusal(catalogEntry(item.itemId), liveHorseAgeYears(horse));
+        if (tooOld) {
+          throw httpError(400, tooOld);
+        }
 
         // Update inventory record — set new item, clear any other same-category
         // item that was pointing at the same horse (stale after the swap).

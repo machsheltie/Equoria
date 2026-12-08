@@ -754,6 +754,7 @@
       "backend/modules/crafting/data/craftingRecipes.mjs",
       "backend/modules/economy/feedShop/services/feedCatalog.mjs",
       "backend/modules/economy/tackShop/services/tackInventory.mjs",
+      "backend/modules/economy/tackShop/services/tackWearRules.mjs",
       "backend/modules/grooms/services/groomAgeService.mjs",
       "backend/modules/grooms/services/groomEngagementService.mjs",
       "backend/modules/grooms/services/groomFeeBasisService.mjs",

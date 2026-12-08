@@ -119,6 +119,11 @@ import {
   testRunQuarantinedShow,
   runQuarantinedShow,
 } from '../modules/competition/index.mjs';
+// Equoria-szhht: the Inventory and Equip pages read a crafted item's effect text
+// from its recipe through an economy port (crafting imports economy, so not the
+// other way).
+import { registerCraftedTackDefinitions } from '../modules/economy/index.mjs';
+import { craftingRecipes } from '../modules/crafting/index.mjs';
 // Equoria-q4uem.4 (WS4 S3): application-level cross-domain reads. This router
 // holds the /horses routes that compose data from more than one domain
 // (overview, history, trainable horses, training history, breeding data, trait
@@ -161,6 +166,9 @@ export function buildRouters() {
   registerHorseNameRule(horseNameRejectionReason);
   registerHorseTraitView(publicTraitModifiers);
   registerFoalCareSchedule(foalCareToday);
+  registerCraftedTackDefinitions(
+    itemId => craftingRecipes.find(recipe => recipe.result === itemId) ?? null,
+  );
 
   // Public router - No authentication required
   const publicRouter = express.Router();

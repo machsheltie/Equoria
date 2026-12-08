@@ -26,15 +26,19 @@
  *     rope places count instead, as strong as regular tack: Show tack (marked
  *     `conformationTackDiscipline`) +5 each, a Basic Halter (empty list) +2;
  *     flat points, at most +10 (conformationTackPoints).
+ *
+ * One item's points come from economy's tackItemPoints, the same rule the Tack
+ * Shop's discipline filter reads through tackCountsIn (Equoria-szhht), so the
+ * shop lists an item exactly where this file scores it.
  */
 
 import {
   allPurposeTackPoints,
   conformationTackDiscipline,
   disciplineTackPoints,
-  drivingDisciplines,
   tackBonusLabel,
   tackCatalogItems,
+  tackItemPoints,
 } from '../../economy/index.mjs';
 import { craftedItemRecipes } from '../../crafting/index.mjs';
 import { isKnownDiscipline } from './disciplineRules.mjs';
@@ -46,8 +50,6 @@ const scoringTackSlots = Object.freeze(['saddle', 'bridle']);
 
 /** The Horse.tack slots that score in a Conformation Show, one item each. */
 const conformationTackSlots = Object.freeze(['halter', 'leadRope']);
-
-const drivingDisciplineSet = new Set(drivingDisciplines);
 
 const disciplinesOf = definition =>
   Array.isArray(definition.disciplines) ? definition.disciplines : [];
@@ -68,22 +70,6 @@ function slotItemDefinition(slot, itemId) {
     craftedItemRecipes(slot).find(r => r.result === itemId) ??
     null
   );
-}
-
-/**
- * One item's points where its show is judged: an empty list is All Purpose
- * (+2 anywhere); otherwise it counts only in a listed discipline, +2 for an
- * All Purpose item made for those disciplines and +5 for discipline tack.
- */
-function itemPointsIn(definition, discipline) {
-  const own = disciplinesOf(definition);
-  if (own.length === 0) {
-    return allPurposeTackPoints;
-  }
-  if (!own.includes(discipline)) {
-    return 0;
-  }
-  return definition.allPurpose === true ? allPurposeTackPoints : disciplineTackPoints;
 }
 
 /**
@@ -120,15 +106,9 @@ export function tackPoints(tack, discipline) {
   }
   let points = 0;
   for (const slot of scoringTackSlots) {
-    const definition = slotItemDefinition(slot, tack[slot]);
-    if (definition === null) {
-      continue;
-    }
-    // Q-DESK-529 C: a driving discipline counts only a harness in the saddle place.
-    if (slot === 'saddle' && drivingDisciplineSet.has(discipline) && definition.harness !== true) {
-      continue;
-    }
-    points += itemPointsIn(definition, discipline);
+    // The one rule, shared with the Tack Shop's filter (Equoria-szhht); it
+    // also applies Q-DESK-529 C: in driving only a harness counts in the saddle place.
+    points += tackItemPoints(slotItemDefinition(slot, tack[slot]), slot, discipline);
   }
   return points;
 }
@@ -147,10 +127,11 @@ export function conformationTackPoints(tack) {
   }
   let points = 0;
   for (const slot of conformationTackSlots) {
-    const definition = slotItemDefinition(slot, tack[slot]);
-    if (definition !== null) {
-      points += itemPointsIn(definition, conformationTackDiscipline);
-    }
+    points += tackItemPoints(
+      slotItemDefinition(slot, tack[slot]),
+      slot,
+      conformationTackDiscipline,
+    );
   }
   return points;
 }

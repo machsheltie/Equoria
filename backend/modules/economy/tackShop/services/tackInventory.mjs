@@ -256,7 +256,7 @@ export const tackInventory = [
     bonus: `${tackBonusLabel([])} except driving`,
     tier: 'basic',
     allPurpose: true,
-    // An empty list is how the shop filter shows an item under every discipline.
+    // All Purpose; the shop filter lists it where it counts (tackCountsIn).
     disciplines: [],
     image: '/images/tack/allpurposesaddle.png',
   },
@@ -463,12 +463,13 @@ export const tackInventory = [
     category: 'halter',
     name: 'Foal Halter',
     description:
-      'Adjustable halter sized for young horses. Used for early handling and desensitisation.',
+      'Adjustable halter sized for young horses. Used for early handling and desensitization.',
     cost: tackPrice,
     // A Basic Halter: +2 in Conformation Shows (Q-DESK-530).
     bonus: conformationTackBonusLabel([]),
     tier: 'basic',
     disciplines: [],
+    // Oldest age (game years) that may wear it; equip enforces it (tackAgeRefusal).
     ageRestriction: 2,
   },
   {
@@ -484,7 +485,7 @@ export const tackInventory = [
     ageRestriction: 2,
   },
 
-  // ── Decorative & Parade Tack (Coming soon until parades score) ──────────
+  // ── Decorative & Parade Tack (Equoria-dqnz1: Coming soon until parades score)
   {
     id: 'show-ribbon',
     category: 'decorative',

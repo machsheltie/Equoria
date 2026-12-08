@@ -30,6 +30,7 @@ import {
 // ../services/tackInventory.mjs (data/policy, not HTTP). Re-exported here so
 // same-module importers and tests keep their existing specifiers.
 import { tackInventory, tackEffectFields, withCategoryLabel } from '../services/tackInventory.mjs';
+import { tackCountsIn } from '../services/tackWearRules.mjs';
 export { tackInventory } from '../services/tackInventory.mjs';
 
 // ── Category display configuration ──────────────────────────────────────────
@@ -118,9 +119,11 @@ function returnDecorationToInventory(inventory, horseId, itemId) {
  */
 export async function getTackInventory(_req, res) {
   // Equoria-no441: each item carries its category's word beside the code.
+  // Equoria-szhht: and `countsIn`, the shows where it adds points, from the
+  // show scorer's own rule; the shop's discipline filter lists it only there.
   const visibleItems = tackInventory
     .filter(item => !item.isLegacyAlias && !item.monthlyThemeItem)
-    .map(withCategoryLabel);
+    .map(item => ({ ...withCategoryLabel(item), countsIn: tackCountsIn(item) }));
   const categories = {};
   for (const item of visibleItems) {
     const key = item.category;

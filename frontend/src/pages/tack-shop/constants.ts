@@ -34,8 +34,18 @@ export const categoryIcons: Record<string, string> = {
   breastplate: '🛡️',
 };
 
-/** 'All' plus every competition discipline. */
-export const disciplineOptions = ['All', ...disciplineValues];
+/**
+ * The discipline filter's choices: 'All', every competition discipline, then
+ * Conformation Shows, where the halters and the lead rope count (owner rulings
+ * 2026-12-08, Q-DESK-530 and Q-DESK-531 B). A value is matched against the
+ * server's `countsIn` for each item (Equoria-szhht); 'Conformation' is the word
+ * the server uses for Conformation Shows.
+ */
+export const disciplineOptions: ReadonlyArray<{ value: string; label: string }> = [
+  { value: 'All', label: 'All Disciplines' },
+  ...disciplineValues.map((discipline) => ({ value: discipline, label: discipline })),
+  { value: 'Conformation', label: 'Conformation Shows' },
+];
 
 /**
  * Tack tier badge styling — semantic role tokens (DECISIONS.md §7):
