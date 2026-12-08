@@ -39,6 +39,8 @@ export const staffKeys = {
   payrollFailures: (staffType: string, staffId: number) =>
     ['staff', 'payroll', 'failures', staffType, staffId] as const,
   serverHealth: ['staff', 'server-health'] as const,
+  traitRoster: ['staff', 'traits', 'roster'] as const,
+  traitRevealTotals: ['staff', 'traits', 'revealTotals'] as const,
   ticket: (id: number) => ['staff', 'tickets', id] as const,
 };
 
@@ -493,6 +495,29 @@ export function useAgeEveryHorse() {
     mutationKey: [...staffKeys.all, 'age-every-horse'],
     mutationFn: (_vars: void) => staffApi.ageEveryHorse(),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['horses'] });
+    },
+  });
+}
+
+/** Q-DESK-509: the trait list with rarities (Owner only). */
+export function useTraitRoster() {
+  return useQuery({ queryKey: staffKeys.traitRoster, queryFn: staffApi.traitRoster });
+}
+
+/** Q-DESK-509: how many times each trait has been revealed (Owner only). */
+export function useTraitRevealTotals() {
+  return useQuery({ queryKey: staffKeys.traitRevealTotals, queryFn: staffApi.traitRevealTotals });
+}
+
+/** Q-DESK-509: run tonight's trait pass now, as the nightly job does (Owner only). */
+export function useRunTraitPass() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: [...staffKeys.all, 'run-trait-pass'],
+    mutationFn: (_vars: void) => staffApi.runTraitPass(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: staffKeys.traitRevealTotals });
       queryClient.invalidateQueries({ queryKey: ['horses'] });
     },
   });

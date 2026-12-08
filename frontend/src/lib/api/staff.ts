@@ -32,6 +32,9 @@
  *                                                     → { filing }            (owner only)
  *   POST /api/v1/admin/horses/:id/set-age { gameAge } → HorseAgeSet           (owner only, q341)
  *   POST /api/v1/admin/horses/age                     → HorseAgingRun         (owner only, q341)
+ *   GET  /api/v1/admin/traits/definitions             → TraitRosterEntry[]    (owner only, Q-DESK-509)
+ *   GET  /api/v1/admin/traits/analytics               → TraitRevealTotals     (owner only, Q-DESK-509)
+ *   POST /api/v1/admin/traits/evaluate                → TraitPassRun          (owner only, Q-DESK-509)
  */
 
 import { apiClient } from '../http/apiClient.js';
@@ -367,6 +370,33 @@ export interface HorseAgingRun {
   errors: number;
 }
 
+/** Owner ruling 2026-10-27 (q134): the five rarities. Players never see them (q112). */
+export type TraitRarity = 'common' | 'uncommon' | 'rare' | 'legendary' | 'ultraRare';
+
+/** Q-DESK-509: one roster trait as the owner's trait list shows it. */
+export interface TraitRosterEntry {
+  name: string;
+  label: string;
+  type: 'positive' | 'negative';
+  rarity: TraitRarity;
+  description: string | null;
+}
+
+/** Q-DESK-509: how many times traits have been revealed, all time. */
+export interface TraitRevealTotals {
+  total: number;
+  byTraitName: Record<string, number>;
+  byCategory: { positive: number; negative: number; unknown: number };
+}
+
+/** Q-DESK-509: what running tonight's trait pass now did. */
+export interface TraitPassRun {
+  skipped: string | null;
+  horsesEvaluated: number;
+  changes: number;
+  errors: number;
+}
+
 /** Equoria-brh8c: the server's memory and speed, as the owner's panel shows them. */
 export interface ServerHealth {
   commitSha: string | null;
@@ -507,6 +537,10 @@ export const staffApi = {
   setHorseAge: (horseId: number, gameAge: number) =>
     apiClient.post<HorseAgeSet>(`/api/v1/admin/horses/${horseId}/set-age`, { gameAge }),
   ageEveryHorse: () => apiClient.post<HorseAgingRun>('/api/v1/admin/horses/age', {}),
+  // Owner ruling Q-DESK-509 A (2026-12-07): the three trait tools, Owner only.
+  traitRoster: () => apiClient.get<TraitRosterEntry[]>('/api/v1/admin/traits/definitions'),
+  traitRevealTotals: () => apiClient.get<TraitRevealTotals>('/api/v1/admin/traits/analytics'),
+  runTraitPass: () => apiClient.post<TraitPassRun>('/api/v1/admin/traits/evaluate', {}),
   runQuarantinedShow: (showId: number) =>
     apiClient.post<{ result: { showId: number; status: 'completed'; settled: number } }>(
       `${BASE}/shows/quarantined/${showId}/run`,

@@ -51,13 +51,23 @@ request. The panel shows only tools the account holds.
 | `jobs.hold`, `time-back` (owner rulings q377/q378)             | —         | —     | yes   |
 | `news.post` (News, Equoria-wbt8l)                              | —         | yes   | yes   |
 | `shows.quarantine.view` (quarantined shows, Equoria-c7mx0.1)   | —         | yes   | yes   |
-| `traits.hidden.view` (hidden trait names)                      | —         | —     | yes   |
+| `traits.hidden.view` (hidden trait names; Traits area)         | —         | —     | yes   |
 
 Code outside the staff router asks the same policy: `can(req.user, cap)` for an
 inline check. Hidden traits: every JSON response already strips
 `epigeneticModifiers.hidden` for everyone; the admin trait-revelation analytics
 leave out history rows for traits currently hidden on their horse unless the
 caller holds `traits.hidden.view`.
+
+The office's Traits area (owner ruling Q-DESK-509 A, 2026-12-07, Equoria-p7g0n)
+is the Owner's alone and shows with `traits.hidden.view`: every trait with its
+leaning, rarity and times revealed (`GET /api/v1/admin/traits/definitions` and
+`/traits/analytics`), and "Run tonight's trait pass now"
+(`POST /api/v1/admin/traits/evaluate`, the nightly reveal pass under its own
+lock, refused while the nightly jobs are held; it rolls only finished days, so
+it never reveals a day twice). The three routes carry the owner gate
+(`requireRole('owner')` + `requireStaffCheckin('owner')`); admins, moderators
+and players get 403.
 
 Moving a capability between roles is a data change, not a redesign. The exact
 moderator scope of IP and device bans is settled in the player-conduct project.

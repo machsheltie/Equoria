@@ -37,6 +37,7 @@ import StaffRenames from '@/components/staff/StaffRenames';
 import StaffServerHealth from '@/components/staff/StaffServerHealth';
 import StaffRoles from '@/components/staff/StaffRoles';
 import StaffTickets from '@/components/staff/StaffTickets';
+import StaffTraits from '@/components/staff/StaffTraits';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGatedStaffMe } from '@/components/staff/StewardGate';
 import { isCheckinRequired, useStaffRevocationWatch } from '@/hooks/api/useStaff';
@@ -119,6 +120,8 @@ export default function StewardsOfficePage() {
           {can('server.health.view') && <StaffServerHealth onCheckinRequired={onCheckinRequired} />}
           {can('horse.admin') && <StaffHorseLookup onCheckinRequired={onCheckinRequired} />}
           {can('horses.age.set') && <StaffHorseAges onCheckinRequired={onCheckinRequired} />}
+          {/* Q-DESK-509 A: the trait tools are the Owner's alone, like hidden traits. */}
+          {can('traits.hidden.view') && <StaffTraits onCheckinRequired={onCheckinRequired} />}
           {can('time-back') && <StaffOutage onCheckinRequired={onCheckinRequired} />}
           {(can('log.view.own') || can('log.view.all')) && (
             <StaffActionLog
