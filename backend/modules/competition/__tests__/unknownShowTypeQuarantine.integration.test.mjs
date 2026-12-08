@@ -23,6 +23,7 @@ import { executeClosedShows } from '../index.mjs';
 import { runQuarantinedShow, testRunQuarantinedShow } from '../shows/showQuarantineResolution.mjs';
 import { createFundedShowFixtures } from './helpers/fundedShowFixtures.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { releaseShowEscrow } from '../../../__tests__/helpers/releaseShowEscrow.mjs';
 
 const fixtures = createFundedShowFixtures('TestFixture-72jy8');
 const prize = 500;
@@ -109,6 +110,9 @@ afterAll(async () => {
     'show failure rows',
   );
   tracker.add(() => prisma.staffActionLog.deleteMany({ where: { actorId: owner?.id ?? 'none' } }), 'owner tool uses');
+  // Whatever a failed run left in escrow goes back out of the shared singleton
+  // before the rows go (a settled show releases nothing, Equoria-r3mv2).
+  tracker.add(() => releaseShowEscrow(showIds()), 'show escrow');
   tracker.add(() => fixtures.cleanup(), 'funded show fixtures');
   await tracker.run();
 }, 60_000);
@@ -167,21 +171,20 @@ describe('Equoria-72jy8 — a show with an unknown showType is quarantined after
     expect(Number(host.money)).toBe(hostBefore);
   }, 90_000);
 
-  it('cleanup: with the showType corrected the executor settles the entered show and drains its escrow', async () => {
-    // Not a resolution feature (the owner's Run Show is): this hands the suite's
-    // own show back to the executor so the shared escrow account stays balanced
-    // after the suite deletes its rows.
+  it('with the showType corrected and the show handed back, the executor settles the entered show', async () => {
+    // Not a resolution feature (the owner's Run Show is): it shows the hold was
+    // the showType alone, and drains the suite's own escrow the normal way.
     await prisma.show.update({
       where: { id: entered.showId },
       data: { showType: 'ridden', status: 'open', executionAttempts: 0 },
     });
-    await run();
-    for (const showId of showIds()) {
-      expect(await showState(showId)).toMatchObject({
-        status: 'completed',
-        prizeEscrow: 0,
-        feeEscrow: 0,
-      });
-    }
+    await executeClosedShows({ body: { showIds: [entered.showId] } }, undefined);
+    expect(await showState(entered.showId)).toMatchObject({
+      status: 'completed',
+      prizeEscrow: 0,
+      feeEscrow: 0,
+      stagedOrdering: null,
+      _count: { competitionResults: 1 },
+    });
   }, 90_000);
 });
