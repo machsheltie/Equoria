@@ -132,8 +132,8 @@ export const traitRevealSettings = Object.freeze({
   }),
 
   /**
-   * Insecure (owner ruling 2026-12-07, Q-DESK-513 A, approved as written in the bead;
-   * Equoria-r9t0h): "Confident on the same horse can switch it off before 3." Keyed by the
+   * Insecure (the bead's design, Equoria-r9t0h; the owner ruling Q-DESK-513 A names only
+   * Confident switching it off before 3, not the no-roll mechanism). Keyed by the
    * trait switched off. On a day of life up to lastDayOfLife (the last day before age 3) that
    * ends with `byTrait` revealed and active on the horse, an active Insecure becomes dormant
    * (revealed and carried, never hidden or removed), with no roll of its own; a dormant one

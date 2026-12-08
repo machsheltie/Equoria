@@ -17,8 +17,8 @@
  *
  * Insecure's other effects are elsewhere: the first-seven-days +1 familiarity base and the
  * Daring/Competitive rider clash in horses/services/staffFamiliarityRules.mjs (Q-DESK-445), and
- * switching it off before age 3 (Gentle or Patient grooming, or an active Confident) in
- * traits/services/traitRevealEngine.mjs. It has no other effect.
+ * switching it off before age 3 (Gentle or Patient grooming in traits/services/traitRevealEngine.mjs,
+ * or an active Confident in traits/rules/activeTraitSwitchOff.mjs). It has no other effect.
  */
 
 import { dormantTraitKeys, hiddenTraitSet, publicTraitModifiers } from '../../traits/index.mjs';

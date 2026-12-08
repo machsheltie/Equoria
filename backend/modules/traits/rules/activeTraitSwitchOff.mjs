@@ -1,8 +1,9 @@
 /**
  * activeTraitSwitchOff.mjs (Equoria-r9t0h)
  *
- * Insecure (owner ruling 2026-12-07, Q-DESK-513 A, approved as written in the bead):
- * "Confident on the same horse can switch it off before 3." The reveal engine
+ * Insecure: Confident on the same horse can switch it off before 3 (owner ruling 2026-12-07,
+ * Q-DESK-513 A). That Confident switches it off with no roll of its own is the bead's design
+ * (Equoria-r9t0h), not part of the ruling. The reveal engine
  * (services/traitRevealEngine.mjs) calls this at the end of each day of life, after the day's
  * own rolls, with the settings' activeTraitSwitchOff (config/traitRevealSettings.mjs).
  *

@@ -226,7 +226,7 @@ export const guideSectionsStart: readonly GuideSection[] = [
       },
       {
         kind: 'paragraph',
-        text: "**How traits come to light.** A horse's first 21 days, the three years before it turns 3, are when its traits are discovered. Once a foal has had a few days of grooming, each further day it's groomed gives a chance for a good trait to be revealed. Days without grooming give bad traits the same kind of chance, and can switch a good trait off. Grooming can also switch off a bad trait a foal was born with. Nothing is guaranteed, and some traits need grooming on most of those 21 days.",
+        text: "**How traits come to light.** A horse's first 21 days, the three years before it turns 3, are when its traits are discovered. Once a foal has had a few days of grooming, each further day it's groomed gives a chance for a good trait to be revealed. Days without grooming give bad traits the same kind of chance, and can switch a good trait off. Grooming can also switch off a bad trait a foal was born with, but Fearful and Insecure only respond to a Gentle or Patient groom, and a Confident horse can switch off its own Insecure. Nothing is guaranteed, and some traits need grooming on most of those 21 days.",
       },
       {
         kind: 'paragraph',
