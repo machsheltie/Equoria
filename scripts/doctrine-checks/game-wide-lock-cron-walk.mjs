@@ -26,7 +26,13 @@
 //     included, and what the factory returns (an object literal, a class
 //     instance, a local it returns) is reached as well: `s.m` resolves to the
 //     returned member, which reaches whatever the call reaches (its closure);
-//     a member none of the returned values has fails closed;
+//     a member none of the returned values has fails closed; a factory's
+//     parameter is what the call passes for it;
+//   - a member assigned after its object is declared (`obj.m = fn`,
+//     `this.field.m = fn`) is a member of that object;
+//   - `this.emit(...)` in a class that extends EventEmitter walks every
+//     listener the class registers with `this.on(...)`; a listener for one of
+//     its events registered on anything else fails closed;
 //   - `emitter.emit(...)` on a module-level Node EventEmitter (or a class that
 //     extends it) walks every listener registered on that emitter in its
 //     module, and, for a listener a subscribe wrapper takes as a parameter,
@@ -190,6 +196,23 @@ function parentMap(root) {
 }
 
 const eventsModule = /^(node:)?events$/;
+const emitterMethods = new Set([
+  'on',
+  'once',
+  'addListener',
+  'prependListener',
+  'prependOnceListener',
+  'off',
+  'removeListener',
+  'removeAllListeners',
+  'emit',
+  'setMaxListeners',
+  'getMaxListeners',
+  'listenerCount',
+  'listeners',
+  'rawListeners',
+  'eventNames',
+]);
 const listenerMethods = new Set([
   'on',
   'once',
@@ -497,6 +520,18 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
     return found;
   }
 
+  /** Parameter `name` of `fn` as { index, fallback } when it is a plain (or defaulted) one, else null. */
+  function parameterOf(fn, name) {
+    if (!isFunction(fn)) return null;
+    for (const [index, p] of fn.params.entries()) {
+      if (p.type === 'Identifier' && p.name === name) return { index, fallback: null };
+      if (p.type === 'AssignmentPattern' && p.left.type === 'Identifier' && p.left.name === name) {
+        return { index, fallback: p.right };
+      }
+    }
+    return null;
+  }
+
   /**
    * Follow identifiers and Object.freeze to the value node. A reference with a
    * `scope` (a value a factory returns: { mod, node: the factory }) resolves
@@ -507,6 +542,26 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
     for (let i = 0; i < 50 && r?.node; i += 1) {
       const n = unwrap(r.node);
       if (n.type === 'Identifier') {
+        // A parameter of the factory is what the call passes for it (or its default).
+        const param = r.scope ? parameterOf(r.scope.node, n.name) : null;
+        const call = r.scope?.call ? unwrap(r.scope.call.node) : null;
+        const args = (call?.type === 'AwaitExpression' ? unwrap(call.argument) : call)?.arguments;
+        const arg = param && args ? args[param.index] : undefined;
+        if (
+          param &&
+          args &&
+          !args.slice(0, param.index + 1).some((a) => a.type === 'SpreadElement')
+        ) {
+          if (arg) {
+            r = { mod: r.scope.call.mod, node: arg, name: null, scope: r.scope.call.scope };
+            continue;
+          }
+          if (param.fallback) {
+            r = { mod: r.mod, node: param.fallback, name: null, scope: r.scope };
+            continue;
+          }
+          return external;
+        }
         const local = r.scope ? localDeclaration(r.scope.node, n.name) : null;
         r = local
           ? { mod: r.mod, node: local, name: null, scope: r.scope }
@@ -733,6 +788,71 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
       for (const c of children(n)) scan(c);
     };
     scan(mod.ast);
+  }
+
+  /** The classes of `mod` that extend Node's EventEmitter. */
+  function emitterClasses(mod, chain) {
+    mod.emitterClasses ??= mod.classes.filter(
+      (c) => c.superClass && isEmitterClass({ mod }, c.superClass, chain)
+    );
+    return mod.emitterClasses;
+  }
+
+  /**
+   * `this.emit(...)` in an EventEmitter subclass: walk every listener its
+   * classes register on themselves (`this.on(event, fn)`). A listener for one
+   * of the events they emit registered on anything else (an instance, in any
+   * backend module) cannot be tied to the emitter and fails closed, and so
+   * does an event whose name is computed.
+   */
+  function followThisListeners(mod, chain) {
+    const at = `${chain} -> this.emit`;
+    const events = new Set();
+    for (const cls of emitterClasses(mod, chain)) {
+      const scan = (n) => {
+        if (
+          n.type === 'CallExpression' &&
+          n.callee.type === 'MemberExpression' &&
+          !n.callee.computed &&
+          n.callee.object.type === 'ThisExpression'
+        ) {
+          const method = keyName(n.callee.property, false);
+          if (listenerMethods.has(method)) followListener(mod, n.arguments[1], n, at, new Set());
+          if (method === 'emit') {
+            const event = literalSpecifier(n.arguments[0]);
+            if (event === null) {
+              fail(
+                mod.rel,
+                `emits an event whose name is computed (line ${n.loc.start.line}), so the walk cannot find its listeners`,
+                at
+              );
+            } else {
+              events.add(event);
+            }
+          }
+        }
+        for (const c of children(n)) scan(c);
+      };
+      scan(cls);
+    }
+    for (const abs of listBackendSources()) {
+      const text = textOf(abs);
+      for (const event of events) {
+        const quoted = event.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const methods = [...listenerMethods].join('|');
+        const elsewhere = new RegExp(
+          `(?<!\\bthis\\s*)\\.\\s*(?:${methods})\\s*\\(\\s*(['"\`])${quoted}\\1`
+        ).exec(text);
+        if (elsewhere) {
+          const line = text.slice(0, elsewhere.index).split('\n').length;
+          fail(
+            rel(abs),
+            `registers a listener for '${event}', an event ${mod.rel} emits, on a value the walk cannot tie to the emitter (line ${line})`,
+            at
+          );
+        }
+      }
+    }
   }
 
   /** Walk the listener `arg` registered at `site` in `mod` (an inline function, a named one, or a parameter its callers fill). */
@@ -1043,7 +1163,7 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
             mod: factory.mod,
             node: value,
             name: null,
-            scope: { ...factory, call: { mod: r.mod, node } },
+            scope: { ...factory, call: { mod: r.mod, node, scope: r.scope } },
           },
           chain
         );
@@ -1136,7 +1256,7 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
       return covered;
     };
     if (node.type === 'Unresolvable') {
-      fail(r.mod.rel, `${r.name} is ${node.what}`, chain);
+      if (!quiet) fail(r.mod.rel, `${r.name ?? prop} is ${node.what}`, chain);
       return failed;
     }
     if (node.type === 'ObjectExpression') {
@@ -1154,6 +1274,12 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
           );
           if (!inner.failed) return inner;
         }
+      }
+      // A member assigned later (`this.resources.metadata = new Map()`, `obj.extra = fn`).
+      const assigned = r.scope ? [] : memberAssignments(r.mod, r.name, prop);
+      if (assigned.length > 0) {
+        for (const v of assigned.slice(1)) visit(r.mod, v, chain);
+        return { mod: r.mod, node: assigned[0], name: null };
       }
       return cannot(`${r.mod.rel} object ${r.name ?? ''} has no property ${prop}`);
     }
@@ -1221,7 +1347,7 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
               mod: factory.mod,
               node: value,
               name: null,
-              scope: { ...factory, call: { mod: r.mod, node } },
+              scope: { ...factory, call: { mod: r.mod, node, scope: r.scope } },
             },
             chain
           );
@@ -1320,6 +1446,35 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
       for (const cls of mod.classes) scan(cls);
     }
     return mod.fields.get(field) ?? [];
+  }
+
+  /**
+   * The values `mod` assigns to member `prop` of `owner`: a module-level name
+   * (`obj.prop = v`) or a class field (`this.field.prop = v`, owner `this.field`).
+   */
+  function memberAssignments(mod, owner, prop) {
+    if (!owner) return [];
+    const field = owner.startsWith('this.') ? owner.slice(5) : null;
+    const out = [];
+    const scan = (n) => {
+      const left = n.type === 'AssignmentExpression' ? n.left : null;
+      if (
+        left?.type === 'MemberExpression' &&
+        !left.computed &&
+        keyName(left.property, false) === prop &&
+        (field
+          ? left.object.type === 'MemberExpression' &&
+            !left.object.computed &&
+            left.object.object.type === 'ThisExpression' &&
+            keyName(left.object.property, false) === field
+          : left.object.type === 'Identifier' && left.object.name === owner)
+      ) {
+        out.push(n.right);
+      }
+      for (const c of children(n)) scan(c);
+    };
+    scan(mod.ast);
+    return out;
   }
 
   /** Walk a function (or any module-level value) once: follow every module binding it reaches. */
@@ -1486,6 +1641,16 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
           parts.length === 1 &&
           parents.get(n)?.type === 'CallExpression' &&
           parents.get(n).callee === n;
+        // A method an EventEmitter subclass inherits: `this.emit` runs the
+        // listeners; the others (`this.on(...)`, ...) have their arguments walked.
+        if (
+          values.length === 0 &&
+          emitterMethods.has(prop) &&
+          emitterClasses(mod, chain).length > 0
+        ) {
+          if (prop === 'emit') followThisListeners(mod, chain);
+          return true;
+        }
         if (values.length === 0 && (parts.length > 1 || called)) {
           fail(mod.rel, `this.${prop} is no method and never assigned in the file`, chain);
         }
@@ -1595,6 +1760,45 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
       if (!m) return false;
       visit(mod, m.value, chain);
       return true;
+    },
+    /**
+     * Parse `fileAbs` and walk every node `select(node, mod)` picks (not
+     * descending into a picked node), as the root of its own walk. Returns
+     * { mod, picked: [{ node, key }] }, or null when the file cannot be read
+     * (reported through `unreadable`).
+     */
+    visitNodes(fileAbs, select, chain) {
+      const mod = moduleAt(fileAbs, chain);
+      if (!mod) return null;
+      const picked = [];
+      const scan = (n) => {
+        if (select(n, mod)) {
+          visit(mod, n, `${chain}:${n.loc.start.line}`);
+          picked.push({ node: n, key: nodeKey(mod, n) });
+          return;
+        }
+        for (const c of children(n)) scan(c);
+      };
+      scan(mod.ast);
+      return { mod, picked };
+    },
+    /**
+     * Every walked function and value `key` reaches, itself included: a Map
+     * of each to the one it was first reached from (null for `key`).
+     */
+    reachable(key) {
+      const seen = new Map([[key, null]]);
+      const queue = [key];
+      while (queue.length > 0) {
+        const from = queue.shift();
+        for (const next of edges.get(from) ?? []) {
+          if (!seen.has(next)) {
+            seen.set(next, from);
+            queue.push(next);
+          }
+        }
+      }
+      return seen;
     },
   };
 }

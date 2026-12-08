@@ -69,6 +69,14 @@
  * service's own; the same name anywhere else is checked on its own. A new job,
  * or a new function under one, cannot miss the catalog.
  *
+ * And, over the routers (checkRouteCatalog): every catalogued route is still
+ * registered in the router allRowRouteRegistrations names, and its pattern
+ * matches the address the app serves it at; every route registered on an
+ * Express router in backend/ whose handlers reach an all-row or scopable entry
+ * point (the same call walk) is catalogued, or listed in the allowlist's
+ * routesReachingAllRowJob with its reason. A router the catalog cannot read
+ * (`router.route()`, a Router() not bound to a name) fails closed.
+ *
  * The allowlist (game-wide-lock-allowlist.json) names calls the scanner cannot
  * see are scoped or refused (an authorization suite that only gets 401/403, a
  * stubbed registry run, a scope passed in a variable), each pinned to the exact
@@ -232,6 +240,64 @@ export const allRowRoutes = [
   ['route trait evaluation', /\/admin\/traits\/evaluate\b/],
   ['route groom payroll run', /\/payroll\/grooms\/run\b/],
 ];
+
+/**
+ * Where each catalogued route is registered: the router file, the method and
+ * the path it registers, and the address the app serves it at (the router's
+ * mount plus that path). checkRouteCatalog holds the catalog to the routers:
+ * each entry is still registered, its pattern matches the address, and every
+ * registration whose handlers reach an all-row entry point is catalogued.
+ */
+export const allRowRouteRegistrations = {
+  'route time-back apply': {
+    router: 'backend/modules/staff/routes/staffRoutes.mjs',
+    method: 'post',
+    path: '/time-back/apply',
+    address: '/api/v1/staff/time-back/apply',
+  },
+  'route time-back undo': {
+    router: 'backend/modules/staff/routes/staffRoutes.mjs',
+    method: 'post',
+    path: '/time-back/:timeBackId/undo',
+    address: '/api/v1/staff/time-back/:timeBackId/undo',
+  },
+  'route jobs hold': {
+    router: 'backend/modules/staff/routes/staffRoutes.mjs',
+    method: 'post',
+    path: '/jobs/hold',
+    address: '/api/v1/staff/jobs/hold',
+  },
+  'route jobs release': {
+    router: 'backend/modules/staff/routes/staffRoutes.mjs',
+    method: 'post',
+    path: '/jobs/release',
+    address: '/api/v1/staff/jobs/release',
+  },
+  'route foaling trigger': {
+    router: 'backend/modules/admin/routes/adminRoutes.mjs',
+    method: 'post',
+    path: '/foaling/trigger',
+    address: '/api/v1/admin/foaling/trigger',
+  },
+  'route age every horse': {
+    router: 'backend/modules/admin/routes/adminRoutes.mjs',
+    method: 'post',
+    path: '/horses/age',
+    address: '/api/v1/admin/horses/age',
+  },
+  'route trait evaluation': {
+    router: 'backend/modules/admin/routes/adminRoutes.mjs',
+    method: 'post',
+    path: '/traits/evaluate',
+    address: '/api/v1/admin/traits/evaluate',
+  },
+  'route groom payroll run': {
+    router: 'backend/modules/staff/routes/staffRoutes.mjs',
+    method: 'post',
+    path: '/payroll/grooms/run',
+    address: '/api/v1/staff/payroll/grooms/run',
+  },
+};
 
 /**
  * A cron registry job run: `job.run(...)`, `retentionJob.run(cronJobService)`.
@@ -1018,6 +1084,251 @@ export function checkCronCatalog(root = repoRoot, allowlist = loadAllowlist()) {
   return { violations, names, functionsOf, walker };
 }
 
+const routeMethods = new Set(['get', 'post', 'put', 'patch', 'delete', 'all', 'use']);
+
+/** The backend source files (not tests, not packages) that may build an Express router. */
+function routerSourceFiles(root) {
+  const out = [];
+  const skip = new Set([...skipDirNames, '__tests__', 'tests']);
+  const scan = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, e.name);
+      if (e.isDirectory()) {
+        if (!skip.has(e.name)) scan(abs);
+      } else if (/\.(mjs|js)$/.test(e.name) && !isTestFile(e.name)) {
+        if (/\bRouter\s*\(/.test(fs.readFileSync(abs, 'utf8'))) out.push(abs);
+      }
+    }
+  };
+  const backend = path.join(root, 'backend');
+  if (fs.existsSync(backend)) scan(backend);
+  return out;
+}
+
+/**
+ * The names `mod` binds an Express router to (`const router =
+ * express.Router()`, `Router()`), at module level or inside a function, and
+ * the Router() calls it does not bind to a name (which the catalog cannot
+ * follow).
+ */
+function routerBindings(mod) {
+  const names = new Set();
+  const unbound = [];
+  const fromExpress = (name) => /^express$/.test(mod.imports.get(name)?.specifier ?? '');
+  const isRouterCall = (node) => {
+    const callee = node?.type === 'CallExpression' ? node.callee : null;
+    return Boolean(
+      (callee?.type === 'Identifier' && callee.name === 'Router' && fromExpress('Router')) ||
+      (callee?.type === 'MemberExpression' &&
+        !callee.computed &&
+        callee.property.name === 'Router' &&
+        callee.object.type === 'Identifier' &&
+        fromExpress(callee.object.name))
+    );
+  };
+  const bound = new Set();
+  const scan = (n) => {
+    if (!n || typeof n.type !== 'string') return;
+    if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && isRouterCall(n.init)) {
+      names.add(n.id.name);
+      bound.add(n.init);
+    }
+    if (isRouterCall(n) && !bound.has(n)) unbound.push(n);
+    for (const [key, value] of Object.entries(n)) {
+      if (key === 'parent' || key === 'loc' || key === 'range') continue;
+      if (Array.isArray(value)) value.forEach(scan);
+      else if (value && typeof value.type === 'string') scan(value);
+    }
+  };
+  scan(mod.ast);
+  return { names, unbound };
+}
+
+/** The literal path a route registration names, or null. */
+function routePath(arg) {
+  if (arg?.type === 'Literal' && typeof arg.value === 'string') return arg.value;
+  if (arg?.type === 'TemplateLiteral' && arg.expressions.length === 0) {
+    return arg.quasis[0].value.cooked;
+  }
+  return null;
+}
+
+/**
+ * The route catalog's tie to the routers (Equoria-0tbga). Every
+ * allRowRouteRegistrations entry is still registered in its router (a route
+ * the backend no longer serves is not a call), its pattern matches the address
+ * the app serves it at, and every route registered on an Express router in
+ * backend/ whose handlers reach an all-row entry point (the call walk of the
+ * cron catalog, from the registration's handlers) is catalogued, or listed in
+ * the allowlist's routesReachingAllRowJob with the reason it does not run the
+ * job over every player's rows. Returns { violations, routes }.
+ */
+export function checkRouteCatalog(root = repoRoot, allowlist = loadAllowlist()) {
+  const violations = [];
+  const fail = (file, line, kind, message) => violations.push({ file, line, kind, message });
+  const keyNames = new Map();
+  const walker = createCallWalker({
+    root,
+    resolveLoad,
+    need: (name, where, fnKey) => {
+      if (!fnKey) return;
+      if (!keyNames.has(fnKey)) keyNames.set(fnKey, new Set());
+      keyNames.get(fnKey).add(name);
+    },
+    unreadable: (file, message) =>
+      fail(file, 0, 'routeUnreadable', message.replace('the cron walk', 'the route walk')),
+  });
+  // An all-row entry point a walked function is named by (a scopable one
+  // runs over every player's rows unless the call narrows it, which the walk
+  // cannot see).
+  const allRowName = (key) => {
+    for (const name of keyNames.get(key) ?? []) {
+      if (allRowEntryPoints.includes(name) || name === 'groomPayrollRun') return name;
+      if (Object.hasOwn(scopableEntryPoints, name)) return `${name} (scopable)`;
+      if (name === schedulerStartMethod && walker.moduleOf(key) === cronPaths.service) {
+        return schedulerStartEntryPoint;
+      }
+    }
+    return null;
+  };
+
+  const routes = [];
+  for (const abs of routerSourceFiles(root)) {
+    const rel = path.relative(root, abs).split(path.sep).join('/');
+    let routers = null;
+    const walked = walker.visitNodes(
+      abs,
+      (n, mod) => {
+        if (!routers) {
+          const found = routerBindings(mod);
+          routers = found.names;
+          for (const call of found.unbound) {
+            fail(
+              rel,
+              call.loc.start.line,
+              'routeUnreadable',
+              'builds an Express router it does not bind to a name, so the route catalog cannot read its routes'
+            );
+          }
+        }
+        if (
+          n.type !== 'CallExpression' ||
+          n.callee.type !== 'MemberExpression' ||
+          n.callee.computed ||
+          n.callee.object.type !== 'Identifier' ||
+          !routers.has(n.callee.object.name)
+        ) {
+          return false;
+        }
+        const method = n.callee.property.name;
+        if (method === 'route' || method === 'param') {
+          fail(
+            rel,
+            n.loc.start.line,
+            'routeUnreadable',
+            `registers through ${n.callee.object.name}.${method}(), which the route catalog cannot read; register each method with its path`
+          );
+          return false;
+        }
+        return routeMethods.has(method);
+      },
+      rel
+    );
+    for (const { node, key } of walked?.picked ?? []) {
+      const method = node.callee.property.name;
+      const routePathText = routePath(node.arguments[0]);
+      let reaches = null;
+      const reached = walker.reachable(key);
+      for (const k of reached.keys()) {
+        const name = allRowName(k);
+        if (name) {
+          // The walked functions between the handler and the entry point.
+          const via = [];
+          for (let p = reached.get(k); p && p !== key; p = reached.get(p)) {
+            via.unshift([...(keyNames.get(p) ?? [])][0] ?? walker.moduleOf(p));
+          }
+          reaches = via.length > 0 ? `${name} (through ${via.join(' -> ')})` : name;
+          break;
+        }
+      }
+      routes.push({
+        file: rel,
+        line: node.loc.start.line,
+        method,
+        path: routePathText,
+        reaches,
+        key,
+      });
+    }
+  }
+
+  const listed = Object.entries(allRowRouteRegistrations);
+  const exempt = allowlist.routes ?? [];
+  const usedExempt = new Set();
+  for (const route of routes.filter((r) => r.reaches)) {
+    const same = (e) =>
+      e.router === route.file && e.method === route.method && e.path === route.path;
+    if (route.path !== null && listed.some(([, e]) => same(e))) continue;
+    const allowed = exempt.find(
+      (e) => e.file === route.file && e.method === route.method && e.path === route.path
+    );
+    if (allowed) {
+      usedExempt.add(allowed);
+      continue;
+    }
+    fail(
+      route.file,
+      route.line,
+      'routeNotCatalogued',
+      `${route.method.toUpperCase()} ${route.path ?? '(a computed path)'} reaches ${route.reaches}; catalogue the route in allRowRoutes and allRowRouteRegistrations, or list it in routesReachingAllRowJob with the reason it does not run the job over every player's rows`
+    );
+  }
+  for (const [label, e] of listed) {
+    const pattern = allRowRoutes.find(([l]) => l === label)?.[1];
+    const route = routes.find(
+      (r) => r.file === e.router && r.method === e.method && r.path === e.path
+    );
+    if (!pattern) {
+      fail(e.router, 0, 'routeCatalogStale', `${label} is registered but not in allRowRoutes`);
+    } else if (!route) {
+      fail(
+        e.router,
+        0,
+        'routeCatalogStale',
+        `${label}: ${e.router} no longer registers ${e.method.toUpperCase()} ${e.path}, so a request to it starts nothing; drop it from the catalog`
+      );
+    } else if (!new RegExp(pattern.source, pattern.flags.replace('g', '')).test(e.address)) {
+      fail(
+        e.router,
+        route.line,
+        'routeCatalogStale',
+        `${label}'s pattern does not match ${e.address}`
+      );
+    }
+  }
+  for (const [label] of allRowRoutes) {
+    if (!Object.hasOwn(allRowRouteRegistrations, label)) {
+      fail(
+        cronPaths.registry,
+        0,
+        'routeCatalogStale',
+        `${label} has no allRowRouteRegistrations entry`
+      );
+    }
+  }
+  for (const e of exempt) {
+    if (!usedExempt.has(e)) {
+      fail(
+        e.file,
+        0,
+        'staleAllowlist',
+        `routesReachingAllRowJob entry ${e.method.toUpperCase()} ${e.path} matches no route that reaches an all-row entry point`
+      );
+    }
+  }
+  return { violations, routes, walker, keyNames };
+}
+
 /** Files allowed to name the game-wide key: the helper and its own tests. */
 const keyOwnerFiles = new Set([
   'backend/__tests__/helpers/gameWideSuiteLock.mjs',
@@ -1077,6 +1388,19 @@ export function loadAllowlist(file = allowlistPath) {
       );
     }
   }
+  const routes = raw.routesReachingAllRowJob ?? [];
+  for (const entry of routes) {
+    if (
+      typeof entry.file !== 'string' ||
+      !routeMethods.has(entry.method) ||
+      typeof entry.path !== 'string' ||
+      !hasReason(entry)
+    ) {
+      throw new Error(
+        `${label}: a routesReachingAllRowJob entry needs its router file, method, path and reason: ${JSON.stringify(entry)}`
+      );
+    }
+  }
   const pure = raw.cronModulesWithoutDatabase ?? { reason: 'none listed', modules: [] };
   if (
     !hasReason(pure) ||
@@ -1087,7 +1411,7 @@ export function loadAllowlist(file = allowlistPath) {
       `${label}: cronModulesWithoutDatabase needs a reason and a list of module paths: ${JSON.stringify(pure)}`
     );
   }
-  return { calls, exclusive, cronNames, cronModules: pure.modules };
+  return { calls, exclusive, cronNames, cronModules: pure.modules, routes };
 }
 
 /**
@@ -1236,7 +1560,11 @@ export function scanGameWideLock(root = repoRoot, allowlist = loadAllowlist()) {
 function main() {
   const allowlist = loadAllowlist();
   const { violations: fileViolations, files } = scanGameWideLock(repoRoot, allowlist);
-  const violations = [...fileViolations, ...checkCronCatalog(repoRoot, allowlist).violations];
+  const violations = [
+    ...fileViolations,
+    ...checkCronCatalog(repoRoot, allowlist).violations,
+    ...checkRouteCatalog(repoRoot, allowlist).violations,
+  ];
   if (process.argv.includes('--list')) {
     for (const f of files.filter((x) => x.mode !== 'shared')) {
       console.log(

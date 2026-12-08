@@ -22,7 +22,9 @@ import { fileURLToPath } from 'node:url';
 
 import {
   allRowEntryPoints,
+  allRowRouteRegistrations,
   checkCronCatalog,
+  checkRouteCatalog,
   findAllRowCallSites,
   findAllRowCalls,
   loadAllowlist,
@@ -988,6 +990,52 @@ describe('game-wide lock doctrine check: shapes the cron walk passed silently (E
     expect(() => loadAllowlist(path.join(root, 'allowlist.json'))).toThrow(/lists the files it covers/);
   });
 
+  it('resolves an EventEmitter subclass, a factory that returns its argument and a member assigned later', () => {
+    // this.emit in a class that extends EventEmitter runs what this.on registered.
+    const bus = [
+      "import { EventEmitter } from 'node:events';",
+      prismaImport.trim(),
+      '',
+      'class Bus extends EventEmitter {',
+      '  constructor() {',
+      '    super();',
+      "    this.on('wipe', async () => prisma.row.deleteMany({}));",
+      '  }',
+      '',
+      '  announce() {',
+      "    this.emit('wipe');",
+      '  }',
+      '}',
+      '',
+      'export default new Bus();',
+      '',
+    ].join('\n');
+    const emitted = run(impl('return rows.announce();'), bus, rowsPure);
+    expect(outcome(emitted)).toEqual([
+      notCatalogued('announce'),
+      'backend/services/jobs/index.mjs staleAllowlist cronModulesWithoutDatabase',
+    ]);
+    expect(emitted.violations[0].message).toContain('reaches backend/modules/rows/index.mjs:7 deleteMany');
+    // A listener for one of its events registered on anything else cannot be tied to it.
+    const elsewhere = run(impl('return rows.announce();'), bus, rowsPure, {
+      'backend/modules/rows/audit.mjs': "import bus from './index.mjs';\n\nbus.on('wipe', () => {});\n",
+    });
+    expect(outcome(elsewhere)).toEqual([
+      'backend/modules/rows/audit.mjs cronUnreadable registers',
+      notCatalogued('announce'),
+      'backend/services/jobs/index.mjs staleAllowlist cronModulesWithoutDatabase',
+    ]);
+
+    // A member of what a factory returns that is its argument.
+    const imports = "import { sweeper } from '../../../modules/rows/index.mjs';";
+    const guarded = `${prismaImport}const guard = options => options;\n\nexport const sweeper = guard({ wipeAll: async () => prisma.row.deleteMany({}) });\n`;
+    expect(outcome(run(impl('return sweeper.wipeAll();', imports), guarded))).toEqual([notCatalogued('wipeAll')]);
+
+    // A member assigned after the object is declared.
+    const assigned = `${prismaImport}export const sweeper = {};\nsweeper.wipeAll = async () => prisma.row.deleteMany({});\n`;
+    expect(outcome(run(impl('return sweeper.wipeAll();', imports), assigned))).toEqual([notCatalogued('wipeAll')]);
+  });
+
   it('fails a none file that loads the database through createRequire under another name', () => {
     const none = '/**\n * @gameWideLock none\n */\n';
     const root = makeTempTree({
@@ -1000,5 +1048,93 @@ describe('game-wide lock doctrine check: shapes the cron walk passed silently (E
       'backend/__tests__/destructured.test.mjs noneTouchesDatabase backend/__tests__/destructured.test.mjs:6 loads pg, a database client; take the lock (remove the pragma) or drop the load',
       'backend/__tests__/renamed.test.mjs noneTouchesDatabase backend/__tests__/renamed.test.mjs:6 loads pg, a database client; take the lock (remove the pragma) or drop the load',
     ]);
+  });
+});
+
+describe('game-wide lock doctrine check: the route catalog is tied to the routers (Equoria-0tbga)', () => {
+  const routerTree = {
+    'backend/modules/admin/routes/jobRoutes.mjs': [
+      "import express from 'express';",
+      "import { runNow, readStatus } from '../controllers/jobs.mjs';",
+      '',
+      'const router = express.Router();',
+      "router.post('/jobs/run-now', runNow);",
+      "router.get('/jobs/status', readStatus);",
+      '',
+      'export default router;',
+      '',
+    ].join('\n'),
+    'backend/modules/admin/controllers/jobs.mjs': [
+      "import { runFoalingJob } from '../../horses/foaling.mjs';",
+      '',
+      'export async function runNow(req, res) {',
+      '  await runFoalingJob();',
+      '  res.json({});',
+      '}',
+      '',
+      'export function readStatus(req, res) {',
+      '  res.json({});',
+      '}',
+      '',
+    ].join('\n'),
+    'backend/modules/horses/foaling.mjs': 'export async function runFoalingJob() {}\n',
+    'backend/modules/rows/routes/rowRoutes.mjs': [
+      "import { Router } from 'express';",
+      '',
+      'const router = Router();',
+      "router.route('/rows').post(() => {});",
+      '',
+      "export default Router().get('/rows', () => {});",
+      '',
+    ].join('\n'),
+  };
+  const byKind = (result, kind) => result.violations.filter(v => v.kind === kind);
+
+  it('fails a route whose handler reaches an all-row job unless it is catalogued or listed, and a catalogued route no router registers', () => {
+    const root = makeTempTree(routerTree);
+    const result = checkRouteCatalog(root, { routes: [] });
+    expect(byKind(result, 'routeNotCatalogued').map(v => `${v.file}:${v.line} ${v.message.split(';')[0]}`)).toEqual([
+      'backend/modules/admin/routes/jobRoutes.mjs:5 POST /jobs/run-now reaches runFoalingJob (through runNow)',
+    ]);
+    // Neither router shape the catalog cannot read passes.
+    expect(byKind(result, 'routeUnreadable').map(v => `${v.file}:${v.line}`)).toEqual([
+      'backend/modules/rows/routes/rowRoutes.mjs:6',
+      'backend/modules/rows/routes/rowRoutes.mjs:4',
+    ]);
+    // None of the catalogued routes is registered in this tree: each is stale.
+    expect(byKind(result, 'routeCatalogStale').map(v => v.message.split(':')[0])).toEqual(
+      Object.keys(allRowRouteRegistrations),
+    );
+
+    const listed = {
+      routes: [
+        {
+          file: 'backend/modules/admin/routes/jobRoutes.mjs',
+          method: 'post',
+          path: '/jobs/run-now',
+          reason: 'planted',
+        },
+        {
+          file: 'backend/modules/admin/routes/jobRoutes.mjs',
+          method: 'get',
+          path: '/jobs/status',
+          reason: 'reaches nothing',
+        },
+      ],
+    };
+    const allowed = checkRouteCatalog(root, listed);
+    expect(byKind(allowed, 'routeNotCatalogued')).toEqual([]);
+    expect(byKind(allowed, 'staleAllowlist').map(v => v.message)).toEqual([
+      'routesReachingAllRowJob entry GET /jobs/status matches no route that reaches an all-row entry point',
+    ]);
+  });
+
+  it('ties every catalogued route of the real tree to its router, and finds no uncatalogued route that reaches an all-row job', () => {
+    const result = checkRouteCatalog(repoRoot, loadAllowlist());
+    expect(result.violations).toEqual([]);
+    for (const [label, e] of Object.entries(allRowRouteRegistrations)) {
+      const route = result.routes.find(r => r.file === e.router && r.method === e.method && r.path === e.path);
+      expect([label, Boolean(route?.reaches)]).toEqual([label, true]);
+    }
   });
 });

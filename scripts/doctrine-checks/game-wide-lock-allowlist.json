@@ -664,6 +664,20 @@
       "reason": "The run of a cron registry job descriptor (reached through cronJobRegistry). A test that runs one calls job.run(...), which the scanner counts as the cron registry job run entry point; the bare name run is too common to catalogue."
     }
   ],
+  "routesReachingAllRowJob": [
+    {
+      "file": "backend/modules/staff/routes/staffRoutes.mjs",
+      "method": "get",
+      "path": "/server-health/job-health",
+      "reason": "Reads the cron health snapshot (getServerJobHealth -> CronJobService.getHealthWithHistory -> cronJobMonitor.getHealth). cronJobMonitor maps cronJobRegistry to each job's jobName and staleAfterMs, so the walk reaches every job descriptor whole, run included; the route never calls a run."
+    },
+    {
+      "file": "backend/modules/staff/routes/staffRoutes.mjs",
+      "method": "post",
+      "path": "/tickets",
+      "reason": "Filing a ticket kicks delivery of that ticket's own emails: staffTicketService calls kickTicketEmails(emailKeys), which runs runEmailOutbox({ keys }) and returns at once when there are no keys; it never claims another player's emails."
+    }
+  ],
   "cronModulesWithoutDatabase": {
     "reason": "Modules whose functions the cron walk reaches. A function of a listed module that the walk reached and that reaches no database operation (no Prisma model or raw call, no use of the database client) cannot change a row, so it needs no entry of its own; one that does reach a database operation must still be catalogued or listed in cronNamesNotAllRow. The check computes this on every run.",
     "modules": [
