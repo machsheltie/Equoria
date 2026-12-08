@@ -4,7 +4,7 @@
  * scripts/check-principle6-commits.mjs, which must:
  *   - scan only the commits new in the push (before..after), with the
  *     all-zeros and forced-push cases handled;
- *   - name the violating commit SHA, so an SHA with an open issue is skipped;
+ *   - name the violating commit SHA, so an SHA that already has an issue (open or closed) is skipped;
  *   - not match code identifiers such as `requireSelfAccess` followed by the
  *     URL `/auth/profile` (commit 1b3cf5169 raised issues #148-155 that way),
  *     while real authority-claim language still matches.
@@ -26,6 +26,7 @@ import {
   scanCommits,
   issueForViolation,
   violationsToReport,
+  listIssuesForDedupe,
   scanWarning,
 } from '../../scripts/check-principle6-commits.mjs';
 
@@ -412,18 +413,75 @@ describe('issue per commit', () => {
     expect(issue.body).toContain('> Self-approved release.');
   });
 
-  it('tells the reader that a closed issue comes back when the same commit is scanned again', () => {
-    const issue = issueForViolation(violation);
-    expect(issue.body).toMatch(/closed issue is opened again/i);
-    expect(issue.body).toMatch(/re-run|workflow_dispatch/);
+  it('tells the reader that a reviewed and closed commit is not reported again', () => {
+    const body = issueForViolation(violation).body;
+    expect(body).toMatch(/closed issue.*not reported again|not reported again.*closed/i);
+    expect(body).not.toMatch(/opened again|re-run|workflow_dispatch/i);
   });
 
-  it('skips a commit whose SHA already has an open issue, and keeps one that has none', () => {
+  it('skips a commit whose SHA already has an issue, and keeps one that has none', () => {
     const other = { ...violation, sha: 'c'.repeat(40) };
     const openIssues = [issueForViolation(violation), { title: 'unrelated', body: null }];
 
     expect(violationsToReport([violation, other], openIssues)).toEqual([other]);
     expect(violationsToReport([violation], [])).toEqual([violation]);
+  });
+
+  it('skips a commit whose only issue is closed, and still reports a new SHA', () => {
+    const other = { ...violation, sha: 'c'.repeat(40) };
+    const closedIssue = { ...issueForViolation(violation), state: 'closed' };
+
+    expect(violationsToReport([violation, other], [closedIssue])).toEqual([other]);
+  });
+});
+
+describe('listIssuesForDedupe', () => {
+  const makePages = (pageCount, perPage) =>
+    Array.from({ length: pageCount }, (_, pageIndex) =>
+      Array.from({ length: perPage }, (_, i) => ({ title: `issue ${pageIndex}-${i}`, body: '' })),
+    );
+
+  it('asks for open and closed issues carrying the principle-6 label', async () => {
+    const calls = [];
+    await listIssuesForDedupe(async params => {
+      calls.push(params);
+      return [];
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ state: 'all', labels: 'principle-6-violation' });
+  });
+
+  it('keeps reading pages until a short page, so an old closed issue past page one is found', async () => {
+    const pages = makePages(2, 3);
+    pages.push([{ title: 'old closed', body: `commit ${'d'.repeat(40)}`, state: 'closed' }]);
+    const requested = [];
+    const issues = await listIssuesForDedupe(
+      async ({ page }) => {
+        requested.push(page);
+        return pages[page - 1] ?? [];
+      },
+      { perPage: 3 },
+    );
+
+    expect(requested).toEqual([1, 2, 3]);
+    expect(issues).toHaveLength(7);
+    const old = { sha: 'd'.repeat(40), subject: 's', lines: ['x'] };
+    const fresh = { sha: 'e'.repeat(40), subject: 's', lines: ['x'] };
+    expect(violationsToReport([old, fresh], issues)).toEqual([fresh]);
+  });
+
+  it('stops after an exactly full last page when the next page is empty', async () => {
+    const pages = makePages(2, 3);
+    const requested = [];
+    const issues = await listIssuesForDedupe(
+      async ({ page }) => {
+        requested.push(page);
+        return pages[page - 1] ?? [];
+      },
+      { perPage: 3 },
+    );
+    expect(requested).toEqual([1, 2, 3]);
+    expect(issues).toHaveLength(6);
   });
 });
 

@@ -13,8 +13,9 @@
 // names each violating commit by SHA, and flags a sentence whose words claim
 // authority (see sentenceClaimsAuthority) after code identifiers, inline code,
 // quoted spans, file and script names, and paths/URLs are blanked out.
-// The workflow reads the JSON it writes and skips any SHA that already has an
-// open `principle-6-violation` issue (`violationsToReport`).
+// The workflow reads the JSON it writes and skips any SHA that already has a
+// `principle-6-violation` issue, open or closed (`listIssuesForDedupe`,
+// `violationsToReport`).
 //
 // It only reads git; it never writes to the repository. It is alert-only.
 //
@@ -267,15 +268,42 @@ User authority over agent initiative. Agents (including AI) may NOT:
 3. If you do not approve, request a revert of the commit
 4. If the match is a false alarm, close this issue and adjust \`scripts/check-principle6-commits.mjs\`
 
-This check opens one issue per commit and skips a commit that already has an open issue. A closed issue is opened again if the same commit is scanned again: a re-run of the push's workflow, or a workflow_dispatch run while this commit is the head.
+This check opens one issue per commit. A commit that already has an issue, open or closed, is not reported again: a reviewed and closed issue stays closed.
 `,
   };
 }
 
-/** Drops each violation whose SHA is already named by an open issue. */
-export function violationsToReport(violations, openIssues) {
-  const texts = openIssues.map((issue) => `${issue.title ?? ''}\n${issue.body ?? ''}`);
+/**
+ * Drops each violation whose SHA is already named by an issue. The issues are
+ * open and closed ones alike: closing an issue means the commit was reviewed,
+ * so it is not reported again.
+ */
+export function violationsToReport(violations, existingIssues) {
+  const texts = existingIssues.map(
+    (issue) => `${issue.title ?? ''}
+${issue.body ?? ''}`
+  );
   return violations.filter((violation) => !texts.some((text) => text.includes(violation.sha)));
+}
+
+/**
+ * Reads every `principle-6-violation` issue, open and closed, page by page.
+ * `listPage` takes `{ state, labels, perPage, page }` and resolves to an array.
+ */
+export async function listIssuesForDedupe(listPage, { perPage = 100 } = {}) {
+  const issues = [];
+  for (let page = 1; ; page += 1) {
+    const batch = await listPage({
+      state: 'all',
+      labels: 'principle-6-violation',
+      perPage,
+      page,
+    });
+    issues.push(...batch);
+    if (batch.length < perPage) {
+      return issues;
+    }
+  }
 }
 
 function parseArgs(argv) {

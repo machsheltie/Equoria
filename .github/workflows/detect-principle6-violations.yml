@@ -100,7 +100,7 @@ jobs:
           SCAN_OUT: ${{ runner.temp }}/principle6-commits.json
         run: node scripts/check-principle6-commits.mjs --before "$PUSH_BEFORE" --after "$PUSH_AFTER" --out "$SCAN_OUT"
 
-      - name: Open one issue per violating commit (skips a SHA with an open issue)
+      - name: Open one issue per violating commit (skips a SHA that already has an issue, open or closed)
         if: steps.scan_commits.outputs.foundCommitViolations == 'true'
         uses: actions/github-script@v9
         env:
@@ -108,21 +108,26 @@ jobs:
         with:
           script: |
             const fs = require('fs');
-            const { issueForViolation, violationsToReport } = await import(
+            const { issueForViolation, violationsToReport, listIssuesForDedupe } = await import(
               `${process.env.GITHUB_WORKSPACE}/scripts/check-principle6-commits.mjs`
             );
             const { violations } = JSON.parse(fs.readFileSync(process.env.SCAN_OUT, 'utf8'));
-            const openIssues = await github.paginate(github.rest.issues.listForRepo, {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              labels: 'principle-6-violation',
-              per_page: 100,
+            // Open and closed alike: a closed issue means Stacey reviewed it.
+            const existingIssues = await listIssuesForDedupe(async ({ state, labels, perPage, page }) => {
+              const { data } = await github.rest.issues.listForRepo({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                state,
+                labels,
+                per_page: perPage,
+                page,
+              });
+              return data;
             });
-            const toReport = violationsToReport(violations, openIssues);
+            const toReport = violationsToReport(violations, existingIssues);
             for (const violation of violations) {
               if (!toReport.includes(violation)) {
-                console.log(`Commit ${violation.sha} already has an open issue; not reported again`);
+                console.log(`Commit ${violation.sha} already has an issue; not reported again`);
               }
             }
             for (const violation of toReport) {
