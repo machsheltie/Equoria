@@ -172,42 +172,11 @@ describe('Hidden trait names never leave the server (Equoria-6dace)', () => {
     });
   });
 
-  describe('breeding data', () => {
-    it('GET /horses/:id/breeding-data names no hidden trait', async () => {
-      const res = await get(`/api/v1/horses/${foal.id}/breeding-data`);
-      expectNoHiddenNames(res);
-      expect(res.body.data.breedingData.epigeneticFlags.hiddenCount).toBe(2);
-    });
-
-    // Owner ruling 2026-10-19 (fix round 1): the per-category counts must not
-    // come from history rows of traits still hidden on the horse.
-    it('GET /horses/:id/breeding-data counts no history row of a still-hidden trait', async () => {
-      const horse = await makeFoal({
-        epigeneticModifiers: { positive: ['athletic'], negative: [], hidden: ['bold', 'sensitive'] },
-      });
-      await prisma.traitHistoryLog.createMany({
-        data: ['athletic', 'bold', 'sensitive'].map((traitName, i) => ({
-          horseId: horse.id,
-          traitName,
-          sourceType: 'milestone',
-          ageInDays: i,
-        })),
-      });
-      const res = await get(`/api/v1/horses/${horse.id}/breeding-data`);
-      expect(res.status).toBe(200);
-      const { traitSummary } = res.body.data.breedingData;
-      expect(traitSummary.totalTraits).toBe(1);
-      // Old contract: a rare-trait count was sent and had to stay 0 here. Owner
-      // ruling 2026-10-27 (q112): players never see rarity, so no count is sent
-      // at all (Equoria-qw4kp); a hidden trait cannot show in what is absent.
-      expect(traitSummary).not.toHaveProperty('rareTraits');
-      // Old contract: per-category counts (traitsByCategory, flagInheritanceScore)
-      // had to leave the hidden rows out. Owner ruling 2026-10-28 (q169): the
-      // category counts are removed, so none is sent.
-      expect(traitSummary).not.toHaveProperty('traitsByCategory');
-      expect(res.body.data.breedingData).not.toHaveProperty('flagInheritanceScore');
-    });
-  });
+  // Old contract: GET /horses/:id/breeding-data had to name no hidden trait and
+  // count no history row of a still-hidden trait (owner ruling 2026-10-19, fix
+  // round 1). Owner ruling Q-DESK-508 A (2026-12-08): the hidden per-horse
+  // breeding summary is removed, so it sends nothing;
+  // breedingSummaryRouteRemoved pins the 404.
 
   // Old contract: GET /horses/:id/legacy-score had to name no hidden trait from
   // the TraitHistoryLog rows. Owner ruling 2026-10-28 (q242): the route is

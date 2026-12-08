@@ -77,7 +77,7 @@ export { breedingApi } from './api/breeding.js';
 // Extracted to ./api/horses (Equoria-jog8w). Owns HorseGeneticsResponse
 // (31E-4). Re-exported for barrel compat.
 export { horsesApi } from './api/horses.js';
-export type { HorseGeneticsResponse, HorseBreedingData } from './api/horses.js';
+export type { HorseGeneticsResponse } from './api/horses.js';
 
 // Rider types live in ./api/types (Equoria-aodym).
 

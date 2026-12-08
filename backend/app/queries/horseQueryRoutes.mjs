@@ -16,7 +16,6 @@
  * asserts that.
  *
  *   GET /:id/overview             — Horses + Training + Competition composition
- *   GET /:id/breeding-data        — Breeding: breeding data + trait predictions
  *
  * Equoria-0fzdj.3 (owner ruling 2026-12-03 Phase 3e #2): GET /:id/training-history
  * and trainingAnalyticsService.mjs were retired; internal TrainingLog writes stay intact.
@@ -25,7 +24,9 @@
  * ruling 2026-10-28, q151): the Show Results tab reads
  * GET /competition/results/horse/:horseId. GET /trainable/:userId went the same way
  * (q151): the Training Grounds read GET /training/trainable/:userId, which runs the
- * same getTrainableHorses query.
+ * same getTrainableHorses query. GET /:id/breeding-data, the hidden per-horse
+ * breeding summary no screen showed, went with breedingPredictionService.mjs
+ * (owner ruling Q-DESK-508 A, 2026-12-08).
  */
 import express from 'express';
 import { authenticateToken } from '../../middleware/auth.mjs';
@@ -35,8 +36,6 @@ import { queryRateLimiter } from '../../middleware/rateLimiting.mjs';
 // not domain capabilities, so the horses barrel does not export them; the
 // application layer imports the route-local validators file directly.
 import { validateHorseId } from '../../modules/horses/routes/_validators.mjs';
-import { generateBreedingData } from '../../modules/breeding/index.mjs';
-import AppError from '../../errors/AppError.mjs';
 import { getHorseOverview } from './horseOverviewQuery.mjs';
 
 const router = express.Router();
@@ -62,69 +61,6 @@ router.get(
         success: false,
         message: 'Internal server error',
         error: process.env.NODE_ENV === 'development' ? error.message : 'Something went wrong',
-      });
-    }
-  },
-);
-
-/**
- * @swagger
- * /api/horses/{id}/breeding-data:
- *   get:
- *     summary: Get horse breeding data with trait predictions
- *     tags: [Horses]
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: integer
- *         description: Horse ID
- *     responses:
- *       200:
- *         description: Breeding data retrieved successfully
- *       404:
- *         description: Horse not found
- *       500:
- *         description: Internal server error
- *
- * Security: Validates horse ownership before returning breeding data.
- */
-router.get(
-  '/:id/breeding-data',
-  authenticateToken, // base pass-through of horseXpRoutes.mjs:48 (see header)
-  queryRateLimiter,
-  validateHorseId,
-  requireOwnership('horse'),
-  async (req, res) => {
-    try {
-      const horseId = parseInt(req.params.id, 10);
-
-      const breedingData = await generateBreedingData(horseId);
-
-      res.json({
-        success: true,
-        message: 'Breeding data retrieved successfully',
-        data: {
-          breedingData,
-        },
-      });
-    } catch (error) {
-      // Equoria-4xwyi: TYPE-based 404 detection. generateBreedingData throws a
-      // typed NotFoundError (AppError, statusCode 404) for a missing horse.
-      // Fail-closed: any other error surfaces as 500 rather than being string-
-      // matched into a misleading 404 (the Equoria-93lhj antipattern).
-      if (AppError.isAppError(error) && error.statusCode === 404) {
-        return res.status(404).json({
-          success: false,
-          message: error.message,
-        });
-      }
-
-      res.status(500).json({
-        success: false,
-        message: 'Failed to generate breeding data',
-        error: process.env.NODE_ENV === 'development' ? error.message : 'Internal server error',
       });
     }
   },

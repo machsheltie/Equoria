@@ -5,9 +5,8 @@ const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 /**
  * Trailing v1 mirror handlers — registered LAST in the exported `handlers`
  * array (after clubs). Covers: training status/trainable, grooms-by-user,
- * foal detail/development/activities, and breeding
- * prediction (breeding-data, lineage-analysis). First-match-wins order
- * preserved.
+ * and foal detail/development/activities. First-match-wins order preserved.
+ * (The breeding-data mirror went with the route, owner ruling Q-DESK-508 A.)
  */
 export const v1TrailingMirrorHandlers = [
   // ── v1 Training status / trainable mirrors ─────────────────────────────────
@@ -109,21 +108,6 @@ export const v1TrailingMirrorHandlers = [
     HttpResponse.json({
       success: true,
       data: [{ id: 1, activity: 'trustBuilding', duration: 30, createdAt: '2025-12-02T00:00:00Z' }],
-    })
-  ),
-
-  // ── v1 Breeding prediction mirrors ────────────────────────────────────────
-  // useHorseBreedingData calls /api/v1/horses/:id/breeding-data
-  http.get(`${base}/api/v1/horses/:id/breeding-data`, ({ params }) =>
-    HttpResponse.json({
-      success: true,
-      data: {
-        horseId: Number(params.id),
-        breedingHistory: [],
-        offspringCount: 0,
-        lastBreedingDate: null,
-        breedingCooldownEnd: null,
-      },
     })
   ),
 ];

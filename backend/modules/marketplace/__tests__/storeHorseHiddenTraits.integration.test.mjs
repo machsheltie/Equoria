@@ -112,7 +112,9 @@ describe('POST /marketplace/store/buy: the horse carries hidden roster traits (E
   it.each([
     ['GET /horses/:id', id => `/api/v1/horses/${id}`],
     ['GET /traits/horse/:id', id => `/api/v1/traits/horse/${id}`],
-    ['GET /horses/:id/breeding-data', id => `/api/v1/horses/${id}/breeding-data`],
+    // Old contract: GET /horses/:id/breeding-data had to name no hidden trait.
+    // Owner ruling Q-DESK-508 A (2026-12-08): the route is removed, so it sends
+    // nothing; breedingSummaryRouteRemoved pins the 404.
   ])("the owner's %s names no hidden trait", async (_label, path) => {
     for (const [i, id] of createdHorseIds.entries()) {
       const res = await request(app).get(path(id)).set('Origin', ORIGIN).set('Authorization', `Bearer ${token}`);

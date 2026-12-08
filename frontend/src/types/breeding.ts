@@ -92,42 +92,6 @@ export interface TraitProbability {
 }
 
 /**
- * Breeding data for a single horse
- * Response from GET /api/horses/:id/breeding-data
- */
-export interface HorseBreedingData {
-  horseId: number;
-  horseName: string;
-  sex: HorseSex;
-  traitSummary: {
-    totalTraits: number;
-    epigeneticTraits: number;
-    // No rare-trait count: players never see rarity (q112, Equoria-qw4kp).
-    negativeTraits: number;
-    // No trait category counts (owner ruling 2026-10-28, q169).
-    traitsBySource: {
-      milestone: number;
-      groom: number;
-      breeding: number;
-      environmental: number;
-    };
-    averageBondScore: number;
-    averageInfluenceScore: number;
-  };
-  epigeneticFlags: {
-    positive: string[];
-    negative: string[];
-    hidden: string[];
-    totalFlags: number;
-  };
-  // No temperamentInfluence block (owner ruling 2026-12-07, Q-DESK-471) and no
-  // breeding compatibility block (owner ruling 2026-10-28, q167).
-  hasInsufficientData: boolean;
-  breedingQuality: 'exceptional' | 'excellent' | 'good' | 'fair' | 'poor';
-  generatedAt: Date;
-}
-
-/**
  * Story 6-1: Breeding Pair Selection Types
  */
 

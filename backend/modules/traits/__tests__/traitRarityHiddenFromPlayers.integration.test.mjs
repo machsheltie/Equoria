@@ -72,45 +72,11 @@ describe('trait rarity stays off player routes (q112)', () => {
   // Equoria-qw4kp: the breeding summary and the legacy score read trait history.
   // They sent a rare count and rare-trait points to the owner. Polarity now
   // comes from the roster (q135).
-  describe('trait history views', () => {
-    let historyHorse;
-
-    beforeAll(async () => {
-      historyHorse = await prisma.horse.create({
-        data: await testHorseData(prisma, {
-          ...fixtureColor(),
-          name: `HistoryFoal ${tag()}`,
-          sex: 'colt',
-          dateOfBirth: gameCalendarDate(new Date(), -3),
-          breed: { connect: { id: breed.id } },
-          user: { connect: { id: owner.id } },
-          epigeneticModifiers: { positive: ['heart', 'brave'], negative: ['skittish'], hidden: [] },
-        }),
-      });
-      // heart is ruled Legendary (q134); skittish is ruled negative (q135).
-      await prisma.traitHistoryLog.createMany({
-        data: ['heart', 'skittish', 'brave'].map((traitName, i) => ({
-          horseId: historyHorse.id,
-          traitName,
-          sourceType: 'groom',
-          ageInDays: 2 + i,
-          bondScore: 50,
-        })),
-      });
-    });
-
-    // Old contract (q150): the legacy score sent no rare-trait points. Owner
-    // ruling 2026-10-28 (q242): the legacy-score route is removed, so it sends
-    // nothing; legacyScoreRouteRemoved pins the 404.
-
-    it('the breeding summary sends no rare-trait count', async () => {
-      const res = await get(`/api/v1/horses/${historyHorse.id}/breeding-data`);
-      expect(res.status).toBe(200);
-      const { traitSummary } = res.body.data.breedingData;
-      expect(traitSummary.totalTraits).toBe(3);
-      expect(traitSummary).not.toHaveProperty('rareTraits');
-      expect(traitSummary.negativeTraits).toBe(1);
-      expect(JSON.stringify(res.body)).not.toMatch(/isRare|rareTraits|rarity/i);
-    });
-  });
+  // Old contract (q150): the legacy score sent no rare-trait points. Owner
+  // ruling 2026-10-28 (q242): the legacy-score route is removed, so it sends
+  // nothing; legacyScoreRouteRemoved pins the 404.
+  // Old contract (q112): the breeding summary (GET /horses/:id/breeding-data)
+  // sent no rare-trait count. Owner ruling Q-DESK-508 A (2026-12-08): the
+  // route is removed, so it sends nothing; breedingSummaryRouteRemoved pins
+  // the 404.
 });

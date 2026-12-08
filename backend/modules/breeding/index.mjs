@@ -9,7 +9,6 @@
  * boundaries"); add a name here when a consumer genuinely needs it, never `export *`.
  */
 
-export { generateBreedingData } from './services/breedingPredictionService.mjs';
 // Equoria-q4uem.9 slice 5: the marketplace stud search shows other players' stallions through
 // the same projection the breeding predictions use (S-Q9 hidden traits; design §0 competition).
 export { withoutUnrevealedTraits } from './services/predictionHorseView.mjs';

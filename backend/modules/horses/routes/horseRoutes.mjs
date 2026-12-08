@@ -351,7 +351,7 @@ router.delete('/:id', mutationRateLimiter, authenticateToken, (req, res) => {
 // (method, path) tuple.
 
 // Horse XP + personality + trait-card routes extracted to horseXpRoutes.mjs.
-// GET /:id/breeding-data extracted to horseBreedingRoutes.mjs (Equoria-y8u2j).
+// GET /:id/breeding-data was removed (owner ruling Q-DESK-508 A, 2026-12-08).
 
 // ---------------------------------------------------------------------------
 // Sub-router mounts (Equoria-y8u2j god-file split)

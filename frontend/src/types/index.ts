@@ -26,7 +26,6 @@ export type { Foal, FoalDevelopmentStatus } from './foal';
 // Breeding analysis types. We must NOT re-export breeding.ts's local
 // `Horse` and `Foal` — they shadow the canonical ones above.
 export type {
-  HorseBreedingData,
   BreedingRequest,
   BreedingResponse,
   TraitPrediction,

@@ -22,9 +22,10 @@
  *
  * IMPORTANT — honest accounting of WHERE the 404 originates (read before
  * editing): EVERY one of the hardened routes is fronted by a pre-handler
- * ownership gate — either `requireOwnership(...)` middleware (foal routes,
- * horseQueryRoutes (backend/app/queries, Equoria-q4uem.4) `/:id/breeding-data`; the
- * traitDiscoveryRoutes case left with those routes, Equoria-a7f1p) or an in-handler
+ * ownership gate — either `requireOwnership(...)` middleware (foal routes; the
+ * horseQueryRoutes `/:id/breeding-data` case is now a retired-route 404, owner
+ * ruling Q-DESK-508 A; the traitDiscoveryRoutes case left with those routes,
+ * Equoria-a7f1p) or an in-handler
  * `validateBatchHorseOwnership`
  * check. For a genuinely MISSING
  * id, that ownership gate returns the 404 BEFORE the hardened type-based catch
@@ -153,7 +154,7 @@ describe('INTEGRATION: type-based 404 vs 500-unexpected — Equoria-4xwyi routes
       expect(res.body).toMatchObject({ success: false });
     });
 
-    it('GET /horses/:id/breeding-data → 404 (ownership gate; horseQueryRoutes)', async () => {
+    it('GET /horses/:id/breeding-data → 404 (route retired in Equoria-a7f1p, Q-DESK-508)', async () => {
       const res = await request(app)
         .get(`/api/v1/horses/${missingId}/breeding-data`)
         .set('Origin', ORIGIN)

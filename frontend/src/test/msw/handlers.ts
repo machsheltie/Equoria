@@ -40,7 +40,6 @@
  * GET    /api/v1/horses                             list all user horses
  * GET    /api/v1/horses/:id                         horse detail
  * GET    /api/v1/horses/:id/forecast                genetic potential forecast
- * GET    /api/v1/horses/:id/breeding-data           breeding stats
  * GET    /api/v1/horses/:id/competition-history     show results history
  * POST   /api/v1/horses/foals                       create foal / start pregnancy
  * GET    /api/v1/horses/:id/conformation            conformation scores (8 regions)
