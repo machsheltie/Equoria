@@ -336,6 +336,23 @@ describe('a word one seed can show at only one point', () => {
     expect(savedWords(built.development)).toEqual(['star', 'sock', 'none', 'none', 'none']);
   });
 
+  /**
+   * Equoria-8cj34 (review 2, m-2): only a seed whose intervals hold no
+   * probability is a failed attempt. A random source that never gives a usable
+   * draw is a bug: the build fails at once, saying so, and is never recorded
+   * as words no seed can reach.
+   */
+  it('a broken random source (always 0) fails the build; it is never recorded as unreachable words', () => {
+    const built = buildFoundationOrdinaryWhite({
+      markingBias: morganLike,
+      liveMarkings: starOnly,
+      rng: () => 0,
+    });
+    expect(built.ordinaryWhite.status).toBe('quarantined');
+    expect(built.ordinaryWhite.problems).toEqual([{ code: 'buildFailed', message: 'ordinaryWhiteDrawExhausted' }]);
+    expect(built.development).toBeNull();
+  });
+
   it.each([956, 1176, 1627, 2436])('legacy horse %i showing a star and a sock gets current blocks', horseId => {
     const built = buildLegacySeedOrdinaryWhite({ horseId, phenotype: starAndSock });
     expect(built.ordinaryWhite.status).toBe('current');

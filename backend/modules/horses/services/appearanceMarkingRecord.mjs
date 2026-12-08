@@ -153,11 +153,13 @@ function readsAs(masks, words) {
   );
 }
 
-/** The draw failures that mean "these intervals cannot be drawn on", not a bug. */
-const unreachableDrawErrors = new Set([
-  'ordinaryWhiteIntervalUnreachable',
-  'ordinaryWhiteDrawExhausted',
-]);
+/**
+ * The one draw failure that means "these intervals cannot be drawn on", not a
+ * bug. 'ordinaryWhiteDrawExhausted' is not one: it means the random source
+ * never gave a usable draw (a broken source), so it throws and the build
+ * fails (Equoria-8cj34).
+ */
+const unreachableDrawError = 'ordinaryWhiteIntervalUnreachable';
 
 /**
  * A conditioned draw, or null when the intervals hold no probability for it
@@ -168,7 +170,7 @@ function conditionedDrawOrNull(input) {
   try {
     return drawConditionedOrdinaryWhite(input);
   } catch (error) {
-    if (unreachableDrawErrors.has(error?.message)) {
+    if (error?.message === unreachableDrawError) {
       return null;
     }
     throw error;
