@@ -15,6 +15,7 @@
 
 import {
   dominantWhiteAlleles,
+  dominantWhiteName,
   whiteEnhancerAllele,
   whiteEnhancerCopies,
 } from './coatColorNaming.mjs';
@@ -68,25 +69,53 @@ export function whiteEnhancementLevel(colorGenotype) {
 }
 
 /**
- * The same level read from a stored phenotype (a parent's), so an inherited
- * marking is the parent's own marking without the parent's W20 white. Pre-W20
- * phenotypes carry no hasWhiteEnhancer and read 0.
+ * Whether a stored W20 horse still has the phenotype the engine gave it before
+ * the owner's W20 ruling (2026-12-07): every W20 horse was then named white
+ * (W20/w 'Dominant White'; W20/W20 and W20 with another W allele 'Compound
+ * Dominant White') and its markings carry none of W20's white. Today a W20
+ * horse without another W allele is never white, and W20 with one other W
+ * allele is never compound. Read from the stored name, so no genotype flag has
+ * to be kept in the player-visible phenotype (q72, q164: genotypes are seen
+ * only through the vet's Genetic Testing).
  *
- * @param {Object|null} phenotype
+ * @param {Object|null} phenotype - horses.phenotype
+ * @param {Object|null} colorGenotype - horses.colorGenotype
+ * @returns {boolean}
+ */
+export function hasPreW20WhiteName(phenotype, colorGenotype) {
+  if (
+    !phenotype ||
+    typeof phenotype !== 'object' ||
+    !colorGenotype ||
+    typeof colorGenotype !== 'object' ||
+    Array.isArray(colorGenotype)
+  ) {
+    return false;
+  }
+  if (whiteEnhancerCopies(colorGenotype.W_DominantWhite) === 0) {
+    return false;
+  }
+  if (dominantWhiteName(colorGenotype.W_DominantWhite) === null) {
+    return phenotype.isWhite === true;
+  }
+  return phenotype.colorName === 'Compound Dominant White';
+}
+
+/**
+ * A parent's W20 white level, read from the parent's own genotype, so an
+ * inherited marking is the parent's own marking without the parent's W20
+ * white. A parent still stored with its pre-ruling white name has no W20
+ * white in its markings and reads 0.
+ *
+ * @param {Object|null} phenotype - the parent's horses.phenotype
+ * @param {Object|null} colorGenotype - the parent's horses.colorGenotype
  * @returns {number}
  */
-export function whiteEnhancementLevelOfPhenotype(phenotype) {
-  if (!phenotype || phenotype.hasWhiteEnhancer !== true) {
+export function parentWhiteEnhancementLevel(phenotype, colorGenotype) {
+  if (hasPreW20WhiteName(phenotype, colorGenotype)) {
     return 0;
   }
-  const w20 = phenotype.advancedMarkings?.bodyWhitePresent === true ? 2 : 1;
-  const otherWhite =
-    phenotype.hasTobiano === true ||
-    phenotype.hasFrameOvero === true ||
-    phenotype.hasSabino === true ||
-    phenotype.hasSplash === true ||
-    phenotype.isWhite === true;
-  return w20 + (otherWhite ? 1 : 0);
+  return whiteEnhancementLevel(colorGenotype);
 }
 
 /**

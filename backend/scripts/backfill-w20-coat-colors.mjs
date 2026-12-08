@@ -11,13 +11,17 @@
  *     false;
  *   - W20 with another W allele: the other allele's name (Dominant White or
  *     Dominant White Sabino); the shade is kept;
- *   - hasWhiteEnhancer true; the stored face and leg markings get W20's white
- *     steps (markingGenerationService.whiteEnhancementLevel) and two copies the
- *     body white; nothing else in the markings is re-rolled;
+ *   - the stored face and leg markings get W20's white steps
+ *     (markingGenerationService.whiteEnhancementLevel) and two copies the body
+ *     white (advancedMarkings.bodyWhitePresent, created when the horse has no
+ *     advancedMarkings yet); nothing else in the markings is re-rolled;
+ *   - no W20 flag is written: the phenotype goes to the player, and W20 is
+ *     seen only through the vet's test (q72, q164);
  *   - a white portrait that no longer fits the color is re-rolled for the new
  *     color (or cleared to the column default when the color has none).
- * A horse already fixed (hasWhiteEnhancer true) is left alone, so a second run
- * changes nothing. Each UPDATE runs in its own transaction and is guarded on
+ * Only a horse still stored with its pre-ruling white name is changed
+ * (markingWhiteEnhancer.hasPreW20WhiteName); a fixed horse no longer has that
+ * name, so a second run changes nothing. Each UPDATE runs in its own transaction and is guarded on
  * the phenotype and picture it read, so a row changed since it was read is
  * left alone.
  *
@@ -35,6 +39,7 @@ import {
 } from '../modules/horses/services/coatColorNaming.mjs';
 import {
   faceMarkingLadder,
+  hasPreW20WhiteName,
   legMarkingLadder,
   stepMarking,
   whiteEnhancementLevel,
@@ -57,7 +62,6 @@ const colorKeys = Object.freeze([
   'hasFrameOvero',
   'hasSabino',
   'hasSplash',
-  'hasWhiteEnhancer',
   'isBrindle',
   'isFemaleOnly',
 ]);
@@ -80,10 +84,10 @@ export function w20FixedPhenotype(phenotype, colorGenotype, breedGeneticProfile,
   if (!isPlainObject(phenotype) || !isPlainObject(colorGenotype)) {
     return null;
   }
-  const copies = whiteEnhancerCopies(colorGenotype.W_DominantWhite);
-  if (copies === 0 || phenotype.hasWhiteEnhancer === true) {
+  if (!hasPreW20WhiteName(phenotype, colorGenotype)) {
     return null;
   }
+  const copies = whiteEnhancerCopies(colorGenotype.W_DominantWhite);
   const next = { ...phenotype };
   const whiteName = dominantWhiteName(colorGenotype.W_DominantWhite);
   if (whiteName === null) {
@@ -94,7 +98,6 @@ export function w20FixedPhenotype(phenotype, colorGenotype, breedGeneticProfile,
   } else {
     next.colorName = whiteName;
     next.isWhite = true;
-    next.hasWhiteEnhancer = true;
   }
 
   const level = whiteEnhancementLevel(colorGenotype);
@@ -111,6 +114,9 @@ export function w20FixedPhenotype(phenotype, colorGenotype, breedGeneticProfile,
   }
   if (isPlainObject(next.advancedMarkings)) {
     next.advancedMarkings = { ...next.advancedMarkings, bodyWhitePresent: copies === 2 };
+  } else if (copies === 2) {
+    // A W20/W20 horse stored without advancedMarkings still gets its body white.
+    next.advancedMarkings = { bodyWhitePresent: true };
   }
   return next;
 }

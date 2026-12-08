@@ -49,9 +49,10 @@ describe('W20 keeps the horse its own color (Equoria-a5x2w)', () => {
         expect([pair, phenotype.colorName]).toEqual([pair, plain.colorName]);
         expect(phenotype.colorName).not.toMatch(/dominant white/i);
         expect(phenotype.isWhite).toBe(false);
-        expect(phenotype.hasWhiteEnhancer).toBe(true);
+        // No W20 flag: the phenotype goes to the player, W20 only through the vet (q72, q164).
+        expect(phenotype).not.toHaveProperty('hasWhiteEnhancer');
+        expect(Object.keys(phenotype).sort()).toEqual(Object.keys(plain).sort());
       }
-      expect(plain.hasWhiteEnhancer).toBe(false);
     },
   );
 
@@ -59,7 +60,8 @@ describe('W20 keeps the horse its own color (Equoria-a5x2w)', () => {
     for (const pair of ['W20/w', 'W20/W20']) {
       const phenotype = calculatePhenotype({ ...wildType, G_Gray: 'G/g', W_DominantWhite: pair });
       expect(greyColorNames).toContain(phenotype.colorName);
-      expect([phenotype.isGrey, phenotype.isWhite, phenotype.hasWhiteEnhancer]).toEqual([true, false, true]);
+      expect([phenotype.isGrey, phenotype.isWhite]).toEqual([true, false]);
+      expect(phenotype).not.toHaveProperty('hasWhiteEnhancer');
     }
   });
 
@@ -74,7 +76,7 @@ describe('W20 keeps the horse its own color (Equoria-a5x2w)', () => {
     for (const [pair, name] of cases) {
       const phenotype = calculatePhenotype({ ...wildType, W_DominantWhite: pair });
       expect([pair, phenotype.colorName, phenotype.isWhite]).toEqual([pair, name, true]);
-      expect(phenotype.hasWhiteEnhancer).toBe(true);
+      expect(phenotype).not.toHaveProperty('hasWhiteEnhancer');
     }
   });
 

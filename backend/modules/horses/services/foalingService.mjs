@@ -335,7 +335,11 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
   const markingArgs = [breedGeneticProfile, baseColor.colorName, rng, colorGenotype];
   const markings =
     sirePhenotype && damPhenotype
-      ? inheritMarkings(sirePhenotype, damPhenotype, ...markingArgs)
+      ? inheritMarkings(sirePhenotype, damPhenotype, ...markingArgs, {
+          // Equoria-a5x2w: the parents' W20 white is read from their genes.
+          sire: sireColorGenotype,
+          dam: damColorGenotype,
+        })
       : generateMarkings(...markingArgs);
   const phenotype = { ...baseColor, ...markings };
 

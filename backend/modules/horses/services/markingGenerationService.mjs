@@ -38,16 +38,16 @@ import {
   hasW20BodyWhite,
   legMarkingLadder,
   stepMarking,
+  parentWhiteEnhancementLevel,
   whiteEnhancementLevel,
-  whiteEnhancementLevelOfPhenotype,
 } from './markingWhiteEnhancer.mjs';
 
 export {
   faceMarkingLadder,
   legMarkingLadder,
+  parentWhiteEnhancementLevel,
   stepMarking,
   whiteEnhancementLevel,
-  whiteEnhancementLevelOfPhenotype,
 };
 
 // ---------------------------------------------------------------------------
@@ -360,6 +360,9 @@ export function generateMarkings(
  * @param {string|null} colorName
  * @param {Function} [rng=Math.random]
  * @param {Object|null} [colorGenotype=null] - the foal's colour genotype (LP gate, q252)
+ * @param {{ sire?: Object|null, dam?: Object|null }} [parentColorGenotypes={}] - the
+ *   parents' colour genotypes, so the parents' W20 white is read from their genes
+ *   (Equoria-a5x2w); a parent without one reads no W20 white
  * @returns {{ faceMarking, legMarkings, advancedMarkings, modifiers }}
  */
 export function inheritMarkings(
@@ -369,6 +372,7 @@ export function inheritMarkings(
   colorName = null,
   rng = Math.random,
   colorGenotype = null,
+  parentColorGenotypes = {},
 ) {
   // If both parents have no markings, fall back to fresh random generation
   if (!sireMarkings && !damMarkings) {
@@ -379,8 +383,12 @@ export function inheritMarkings(
   // takes the parent's marking moved by the difference in W20 white, so W20
   // white is neither lost nor stacked generation after generation.
   const whiteLevel = whiteEnhancementLevel(colorGenotype);
-  const sireWhiteShift = whiteLevel - whiteEnhancementLevelOfPhenotype(sireMarkings);
-  const damWhiteShift = whiteLevel - whiteEnhancementLevelOfPhenotype(damMarkings);
+  // The parents' W20 white is read from their own genes, never from a flag in
+  // the player-visible phenotype (q72, q164).
+  const sireWhiteShift =
+    whiteLevel - parentWhiteEnhancementLevel(sireMarkings, parentColorGenotypes?.sire ?? null);
+  const damWhiteShift =
+    whiteLevel - parentWhiteEnhancementLevel(damMarkings, parentColorGenotypes?.dam ?? null);
 
   const markingBias = breedGeneticProfile?.markingBias ?? null;
   const advancedBias = breedGeneticProfile?.advancedMarkingsBias ?? null;

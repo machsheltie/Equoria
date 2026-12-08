@@ -7,6 +7,7 @@ import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { backfillW20CoatColors, w20FixedPhenotype } from './backfill-w20-coat-colors.mjs';
 import { calculatePhenotype } from '../modules/horses/services/phenotypeCalculationService.mjs';
+import { inheritMarkings } from '../modules/horses/services/markingGenerationService.mjs';
 import { gameCalendarDate } from '../utils/gameTime.mjs';
 import { testHorseData } from '../__tests__/helpers/createTestHorse.mjs';
 
@@ -55,11 +56,12 @@ describe('w20FixedPhenotype (Equoria-a5x2w)', () => {
     expect(next).toMatchObject({
       colorName: calculatePhenotype(genes({})).colorName,
       isWhite: false,
-      hasWhiteEnhancer: true,
       faceMarking: 'strip',
       legMarkings: { frontLeft: 'pastern', frontRight: 'none', hindLeft: 'stocking', hindRight: 'none' },
       advancedMarkings: { bodyWhitePresent: false },
     });
+    // No W20 flag in the player-visible phenotype (q72, q164: the vet's test only).
+    expect(next).not.toHaveProperty('hasWhiteEnhancer');
   });
 
   it('W20/W20 named Compound Dominant White gets its own color, two steps and body white', () => {
@@ -72,10 +74,39 @@ describe('w20FixedPhenotype (Equoria-a5x2w)', () => {
     expect(next).toMatchObject({
       colorName: 'Standard Chestnut',
       isWhite: false,
-      hasWhiteEnhancer: true,
       faceMarking: 'blaze',
       advancedMarkings: { bodyWhitePresent: true },
     });
+    expect(next).not.toHaveProperty('hasWhiteEnhancer');
+  });
+
+  it('W20/W20 stored without advancedMarkings gets two steps and its body white, and foals read it as two copies', () => {
+    const { advancedMarkings: _none, ...white } = storedWhite('Compound Dominant White', 'snip');
+    const stored = {
+      ...white,
+      legMarkings: { frontLeft: 'coronet', frontRight: 'none', hindLeft: 'pastern', hindRight: 'none' },
+    };
+    expect(stored).not.toHaveProperty('advancedMarkings');
+    const parentGenes = genes({ W_DominantWhite: 'W20/W20' });
+    const next = w20FixedPhenotype(stored, parentGenes, null, () => 0);
+    expect(next).toMatchObject({
+      isWhite: false,
+      faceMarking: 'strip',
+      legMarkings: { frontLeft: 'sock', frontRight: 'none', hindLeft: 'stocking', hindRight: 'none' },
+      advancedMarkings: { bodyWhitePresent: true },
+    });
+    expect(w20FixedPhenotype(next, parentGenes, null, () => 0)).toBeNull();
+
+    // rng 0.1: every slot comes from the sire. A W20/W20 foal keeps the sire's
+    // white as it is; a foal without W20 gets the sire's marking under both copies.
+    const foal = pair =>
+      inheritMarkings(next, null, null, 'Standard Bay', () => 0.1, genes({ W_DominantWhite: pair }), {
+        sire: parentGenes,
+      });
+    expect(foal('W20/W20').faceMarking).toBe('strip');
+    expect(foal('W20/W20').legMarkings).toEqual(next.legMarkings);
+    expect(foal('w/w').faceMarking).toBe('snip');
+    expect(foal('w/w').legMarkings).toEqual(stored.legMarkings);
   });
 
   it('W20 with W22 stored as Compound Dominant White is named by W22', () => {
@@ -85,7 +116,8 @@ describe('w20FixedPhenotype (Equoria-a5x2w)', () => {
       null,
       () => 0,
     );
-    expect(next).toMatchObject({ colorName: 'Dominant White Sabino', isWhite: true, hasWhiteEnhancer: true });
+    expect(next).toMatchObject({ colorName: 'Dominant White Sabino', isWhite: true });
+    expect(next).not.toHaveProperty('hasWhiteEnhancer');
   });
 
   it('leaves horses without W20, already fixed horses and non-objects alone', () => {
@@ -94,11 +126,14 @@ describe('w20FixedPhenotype (Equoria-a5x2w)', () => {
     ).toBeNull();
     expect(
       w20FixedPhenotype(
-        { colorName: 'Standard Bay', hasWhiteEnhancer: true },
+        { colorName: 'Standard Bay', isWhite: false },
         genes({ W_DominantWhite: 'W20/w' }),
         null,
         () => 0,
       ),
+    ).toBeNull();
+    expect(
+      w20FixedPhenotype(storedWhite('Dominant White Sabino'), genes({ W_DominantWhite: 'W5/W20' }), null, () => 0),
     ).toBeNull();
     expect(w20FixedPhenotype(null, genes({ W_DominantWhite: 'W20/w' }), null, () => 0)).toBeNull();
     expect(w20FixedPhenotype(storedWhite('Dominant White'), null, null, () => 0)).toBeNull();
@@ -159,10 +194,12 @@ describe('backfillW20CoatColors on stored horses (Equoria-a5x2w)', () => {
     expect(applied).toMatchObject({ checked: 2, fixed: 2, portraits: 2, unchanged: 0, skippedChanged: 0 });
     const after = await prisma.horse.findMany({ where: { id: { in: ids } }, orderBy: { id: 'asc' } });
     const [one, w22, plain] = after;
-    expect(one.phenotype).toMatchObject({ isWhite: false, hasWhiteEnhancer: true, faceMarking: 'strip' });
+    expect(one.phenotype).toMatchObject({ isWhite: false, faceMarking: 'strip' });
+    expect(one.phenotype).not.toHaveProperty('hasWhiteEnhancer');
     expect(one.phenotype.colorName).not.toMatch(/white/i);
     expect(one.imageUrl).not.toContain('dominantwhite');
-    expect(w22.phenotype).toMatchObject({ colorName: 'Dominant White Sabino', isWhite: true, hasWhiteEnhancer: true });
+    expect(w22.phenotype).toMatchObject({ colorName: 'Dominant White Sabino', isWhite: true });
+    expect(w22.phenotype).not.toHaveProperty('hasWhiteEnhancer');
     expect(w22.imageUrl).toBe('/images/breeds/american_saddlebred/dominantwhite1.webp');
     expect(plain.phenotype).toEqual(before[2].phenotype);
 

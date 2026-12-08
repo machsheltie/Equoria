@@ -9,12 +9,7 @@
  */
 
 import { selectShade } from './coatShade.mjs';
-import {
-  dilutedColorName,
-  dominantWhiteName,
-  familyShadeName,
-  whiteEnhancerCopies,
-} from './coatColorNaming.mjs';
+import { dilutedColorName, dominantWhiteName, familyShadeName } from './coatColorNaming.mjs';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -79,7 +74,7 @@ export const greyColorNames = Object.freeze([
  *
  * @param {Object} genotype
  * @param {number} genotypeHash - deterministic hash for subtype selection
- * @returns {Object} { colorName, isGrey, isRoan, isAppaloosa, isWhite, hasTobiano, hasFrameOvero, hasSabino, hasSplash, hasWhiteEnhancer, isBrindle, isFemaleOnly }
+ * @returns {Object} { colorName, isGrey, isRoan, isAppaloosa, isWhite, hasTobiano, hasFrameOvero, hasSabino, hasSplash, isBrindle, isFemaleOnly }
  */
 function applyPatterns(genotype, genotypeHash) {
   const result = {
@@ -92,14 +87,14 @@ function applyPatterns(genotype, genotypeHash) {
     hasFrameOvero: false,
     hasSabino: false,
     hasSplash: false,
-    // Equoria-a5x2w: W20 is present. It adds white (markingGenerationService)
-    // and never names the color.
-    hasWhiteEnhancer: whiteEnhancerCopies(genotype.W_DominantWhite) > 0,
     isBrindle: false,
     isFemaleOnly: false, // Equoria-er4n: split out of colorName parenthetical
   };
 
   // --- Dominant White (highest priority; q315 names; W20 alone is not white) ---
+  // Equoria-a5x2w: W20 adds white to the markings (markingGenerationService)
+  // and never names the color. No W20 flag is kept here: the phenotype goes to
+  // the player, and W20 is seen only through the vet's test (q72, q164).
   const whiteName = dominantWhiteName(genotype.W_DominantWhite);
   if (whiteName) {
     result.colorName = whiteName;
@@ -206,7 +201,6 @@ export function calculatePhenotype(genotype, shadeBias = null, shadeRng = null) 
       hasFrameOvero: false,
       hasSabino: false,
       hasSplash: false,
-      hasWhiteEnhancer: false,
       isBrindle: false,
       isFemaleOnly: false,
     };
@@ -238,7 +232,6 @@ export function calculatePhenotype(genotype, shadeBias = null, shadeRng = null) 
     hasFrameOvero: patterns.hasFrameOvero,
     hasSabino: patterns.hasSabino,
     hasSplash: patterns.hasSplash,
-    hasWhiteEnhancer: patterns.hasWhiteEnhancer,
     isBrindle: patterns.isBrindle,
     isFemaleOnly: patterns.isFemaleOnly,
   };
