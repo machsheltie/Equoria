@@ -1319,16 +1319,18 @@ const hidesTextRx = /<w:(?:vanish|specVanish|instrText|delText|delInstrText)\b/;
 //   width; a PowerPoint run with no fill or a light, background or mostly
 //   transparent one; an ODF style the part does not define or that hides,
 //   whitens or shrinks its text; a hidden paragraph mark joins the next
-//   paragraph);
+//   paragraph; every attribute is read whole, trimmed, numbers as numbers,
+//   and a size or colour that cannot be read counts as hiding);
 // - strict ODF: the readable reading that also leaves out text an ODF
-//   negative relative size (style:font-size-rel) may shrink, and the text
-//   outside readable spans of an ODF paragraph whose style (defined in the
-//   part) hides it. It is a reading of its own because it leaves out more:
+//   relative size (style:font-size-rel) shrinks by 8 points or more, and
+//   the text outside readable spans of an ODF paragraph whose style
+//   (defined in the part) hides it. It is a reading of its own because it leaves out more:
 //   letters the readable reading joins may sit in such text;
 // - grouped: the text of each paragraph is searched once per run formatting
 //   (Word, PowerPoint and Excel run properties without those that cannot
-//   hide text, attributes in a fixed order; the ODF styles a text lies in),
-//   so letters shown in one formatting are found whatever hides the text
+//   hide text, attributes in a fixed order, interned one property at a
+//   time and at most maxRunFormatProps per run; the ODF styles a text lies
+//   in), so letters shown in one formatting are found whatever hides the text
 //   between them. Hiding turned off (w:vanish w:val="false") counts only in
 //   a paragraph that names a paragraph style (which may hide the runs around
 //   it); elsewhere it shows a run as any run is shown.
@@ -1424,40 +1426,72 @@ const unshownContainerTags = new Set([
 // ODF elements inside a paragraph that may carry a text style.
 const odfInlineTags = new Set(['text:span', 'text:a', 'text:meta', 'text:ruby', 'text:ruby-base']);
 const minReadablePoints = 4;
+// Grouped reading: the most formatting properties counted in one run. Real
+// runs carry a few dozen; a run with more becomes a group of its own and the
+// file is reported, so no run can make the reading's memory grow with it.
+const maxRunFormatProps = 256;
 // Attribute values, quoted either way; linear (a value cannot pass a quote).
 const attrRx = (name) => new RegExp(String.raw`\s${name}\s*=\s*(?:"([^"]*)"|'([^']*)')`);
 const attrValue = (attrs, rx) => {
   const m = rx.exec(attrs);
   return m ? (m[1] ?? m[2]) : null;
 };
-const wValRx = attrRx('w:val');
-const themeColorRx = attrRx('w:themeColor');
-const themeTintRx = /\sw:themeTint\s*=/;
 const styleNameRx = attrRx('[A-Za-z]+:style-name');
 const classNamesRx = /\s[A-Za-z]+:class-names\s*=/;
 const odfStyleNameRx = attrRx('style:name');
 const odfParentRx = attrRx('style:parent-style-name');
-const odfDisplayRx = attrRx('text:display');
-const odfColorRx = attrRx('fo:color');
-const odfFontSizeRx =
-  /\s(?:fo:font-size|style:font-size-asian|style:font-size-complex)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
-const odfFontSizeRelRx = /\sstyle:font-size-rel(?:-asian|-complex)?\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
-const odfTextScaleRx = attrRx('style:text-scale');
-const odfTextPositionRx = attrRx('style:text-position');
+// ODF text properties that may hide, whiten, shrink or squeeze text.
+const odfFontSizeNames = new Set([
+  'fo:font-size',
+  'style:font-size-asian',
+  'style:font-size-complex',
+]);
+const odfFontSizeRelNames = new Set([
+  'style:font-size-rel',
+  'style:font-size-rel-asian',
+  'style:font-size-rel-complex',
+]);
 const lightThemeColors = new Set(['background1', 'background2', 'light1', 'light2']);
 const pointsPerUnit = { pt: 1, px: 0.75, pc: 12, in: 72, cm: 72 / 2.54, mm: 72 / 25.4 };
-// PowerPoint and Excel run properties.
-const valRx = attrRx('val');
-const szRx = attrRx('sz');
-const lastClrRx = attrRx('lastClr');
-const rgbRx = attrRx('rgb');
-const themeRx = attrRx('theme');
-const indexedRx = attrRx('indexed');
-const tintRx = attrRx('tint');
-const scrgbRxs = [attrRx('r'), attrRx('g'), attrRx('b')];
-const lumRx = attrRx('lum');
+// Strict reading: a relative ODF font size at or below this many points (from
+// the usual 12 points down to 4) may make the text unreadable; a smaller
+// reduction leaves it readable.
+const maxReadableShrinkPoints = -8;
 // Fills of PowerPoint text (the colours inside them are the text's colour).
 const textFillTags = new Set(['a:solidFill', 'a:gradFill', 'a:pattFill']);
+// PowerPoint colours and colour changes judged inside a text fill.
+const drawingColorTags = new Set([
+  'a:srgbClr',
+  'a:sysClr',
+  'a:schemeClr',
+  'a:prstClr',
+  'a:scrgbClr',
+  'a:hslClr',
+  'a:alpha',
+  'a:alphaMod',
+  'a:tint',
+  'a:lumOff',
+]);
+// Every scheme colour DrawingML names; any other value cannot be read.
+const schemeColors = new Set([
+  'bg1',
+  'tx1',
+  'bg2',
+  'tx2',
+  'accent1',
+  'accent2',
+  'accent3',
+  'accent4',
+  'accent5',
+  'accent6',
+  'hlink',
+  'folHlink',
+  'phClr',
+  'dk1',
+  'lt1',
+  'dk2',
+  'lt2',
+]);
 const lightSchemeColors = new Set(['bg1', 'bg2', 'lt1', 'lt2']);
 const lightSystemColors = new Set([
   'window',
@@ -1470,9 +1504,43 @@ const lightSystemColors = new Set([
 const lightPresetColorRx =
   /white|ivory|snow|azure|honeydew|linen|lace|cornsilk|beige|chiffon|mintCream|lavenderBlush|seaShell|lightYellow|lightCyan|silver|gainsboro|lightGr[ae]y|ltGr[ae]y/i;
 // Excel's default palette: white, silver and the palest tints.
-const lightIndexedColors = new Set(['1', '9', '22', '26', '27', '41', '42', '65']);
-// Longest size value parsed; a longer one fails closed.
+const lightIndexedColors = new Set([1, 9, 22, 26, 27, 41, 42, 65]);
+// Longest size or number value parsed; a longer one fails closed.
 const maxSizeLength = 64;
+
+// A value with the XML whitespace around it removed (number, colour and
+// enumerated attribute values are read collapsed).
+function trimXml(value) {
+  let from = 0;
+  let to = value.length;
+  while (from < to && isXmlSpace(value.charCodeAt(from))) from++;
+  while (to > from && isXmlSpace(value.charCodeAt(to - 1))) to--;
+  return value.slice(from, to);
+}
+
+// A decimal number (an integer, a decimal or one with an exponent, leading
+// zeros allowed), or NaN when the trimmed value is not one or is longer than
+// any real value. NaN fails closed: it counts as hiding.
+function readNumber(value) {
+  const text = trimXml(value);
+  if (text.length > maxSizeLength) return NaN;
+  return /^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/.test(text)
+    ? Number(text)
+    : NaN;
+}
+
+// A DrawingML percentage in thousandths of a percent ("50000", or "50%" in
+// the strict schema), or NaN.
+function readDrawingPercent(value) {
+  const text = trimXml(value);
+  return text.endsWith('%') ? readNumber(text.slice(0, -1)) * 1000 : readNumber(text);
+}
+
+// A non-negative integer (leading zeros allowed), or NaN.
+function readIndex(value) {
+  const n = readNumber(value);
+  return Number.isInteger(n) && n >= 0 ? n : NaN;
+}
 
 // A colour a reader may not see on a light page: each of red, green and blue
 // at least 0xC0.
@@ -1484,8 +1552,31 @@ function isLightHex(hex) {
   return true;
 }
 
-// A number, or NaN; a value that is not a number fails closed (it hides).
-const isUnder = (value, limit) => !(parseFloat(value) >= limit);
+// A six-digit hex colour (trimmed) that is light, or that cannot be read.
+function hexHides(value) {
+  const hex = trimXml(value);
+  return !/^[0-9A-Fa-f]{6}$/.test(hex) || isLightHex(hex);
+}
+
+// A number under `limit`; a value that is not a number fails closed.
+const isUnder = (n, limit) => !(n >= limit);
+// A number at least `limit`; a value that is not a number fails closed.
+const isAtLeast = (n, limit) => !(n < limit);
+
+// Every value a tag gives attribute `name` (a malformed tag may repeat one;
+// each is judged, so a decoy cannot shadow another).
+function attributeValues(attrs, name) {
+  const values = [];
+  for (const [key, value] of readAttributes(attrs)) if (key === name) values.push(value);
+  return values;
+}
+// Whether any value of attribute `name` hides; a missing one does not.
+const anyValueHides = (attrs, name, hides) => attributeValues(attrs, name).some(hides);
+// Whether any value of attribute `name` hides; a missing one fails closed.
+function requiredValueHides(attrs, name, hides) {
+  const values = attributeValues(attrs, name);
+  return values.length === 0 || values.some(hides);
+}
 
 // Whether a property inside a Word run may make its text unreadable.
 function wordPropHides(tagName, attrs) {
@@ -1497,68 +1588,87 @@ function wordPropHides(tagName, attrs) {
     case 'w:rStyle':
     case 'w:fitText':
       return true;
-    case 'w:color': {
-      const theme = attrValue(attrs, themeColorRx);
-      if (theme !== null && lightThemeColors.has(theme)) return true;
-      if (themeTintRx.test(attrs)) return true;
-      const value = attrValue(attrs, wValRx);
-      return value !== null && isLightHex(value);
-    }
+    case 'w:color':
+      return (
+        anyValueHides(attrs, 'w:themeColor', (v) => lightThemeColors.has(trimXml(v))) ||
+        attributeValues(attrs, 'w:themeTint').length > 0 ||
+        anyValueHides(attrs, 'w:val', (v) => trimXml(v) !== 'auto' && hexHides(v))
+      );
     case 'w:sz':
     case 'w:szCs':
       // Half-points.
-      return isUnder(attrValue(attrs, wValRx), minReadablePoints * 2);
+      return requiredValueHides(attrs, 'w:val', (v) =>
+        isUnder(readNumber(v), minReadablePoints * 2)
+      );
     case 'w:w':
-      return isUnder(attrValue(attrs, wValRx), 50);
+      // A percentage, written "50" (or "50%" in the strict schema).
+      return requiredValueHides(attrs, 'w:val', (v) =>
+        isUnder(readNumber(trimXml(v).replace(/%$/, '')), 50)
+      );
     default:
       return false;
   }
 }
 
-// A number at least `limit`; a value that is not a number fails closed.
-const isAtLeast = (value, limit) => !(parseFloat(value) < limit);
-
 // Whether a PowerPoint colour, or a change to it, inside the text's fill may
 // make the text unreadable: a light or background colour, a pale tint or a
-// mostly transparent one.
+// mostly transparent one. A colour or amount that cannot be read fails
+// closed.
 function drawingColorHides(tagName, attrs) {
+  if (!drawingColorTags.has(tagName)) return false;
   switch (tagName) {
     case 'a:srgbClr':
-      return isLightHex(attrValue(attrs, valRx) ?? '');
-    case 'a:sysClr': {
-      const last = attrValue(attrs, lastClrRx);
-      return lightSystemColors.has(attrValue(attrs, valRx)) || (last !== null && isLightHex(last));
-    }
+      return requiredValueHides(attrs, 'val', hexHides);
+    case 'a:sysClr':
+      return (
+        requiredValueHides(attrs, 'val', (v) => {
+          const name = trimXml(v);
+          return lightSystemColors.has(name) || !/^[0-9A-Za-z]+$/.test(name);
+        }) || anyValueHides(attrs, 'lastClr', hexHides)
+      );
     case 'a:schemeClr':
-      return lightSchemeColors.has(attrValue(attrs, valRx));
+      return requiredValueHides(attrs, 'val', (v) => {
+        const name = trimXml(v);
+        return lightSchemeColors.has(name) || !schemeColors.has(name);
+      });
     case 'a:prstClr':
-      return lightPresetColorRx.test(attrValue(attrs, valRx) ?? '');
+      return requiredValueHides(attrs, 'val', (v) => {
+        const name = trimXml(v);
+        return lightPresetColorRx.test(name) || !/^[A-Za-z]+$/.test(name);
+      });
     case 'a:scrgbClr':
-      return scrgbRxs.every((rx) => isAtLeast(attrValue(attrs, rx), 50000));
+      return ['r', 'g', 'b'].every((channel) =>
+        requiredValueHides(attrs, channel, (v) => isAtLeast(readDrawingPercent(v), 50000))
+      );
     case 'a:hslClr':
-      return isAtLeast(attrValue(attrs, lumRx), 75000);
-    case 'a:alpha':
-    case 'a:alphaMod':
-    case 'a:tint':
-      return isUnder(attrValue(attrs, valRx), 25000);
+      return requiredValueHides(attrs, 'lum', (v) => isAtLeast(readDrawingPercent(v), 75000));
     case 'a:lumOff':
-      return isAtLeast(attrValue(attrs, valRx), 75000);
+      return requiredValueHides(attrs, 'val', (v) => isAtLeast(readDrawingPercent(v), 75000));
     default:
-      return false;
+      // a:alpha, a:alphaMod, a:tint.
+      return requiredValueHides(attrs, 'val', (v) => isUnder(readDrawingPercent(v), 25000));
   }
 }
 
 // Whether an Excel run colour may be unreadable on a light page: a light RGB
 // colour (ARGB), the light theme colours 0 and 2, a light palette colour, or
-// a strong tint towards white.
+// a strong tint towards white. A value that cannot be read fails closed.
 function sheetColorHides(attrs) {
-  const rgb = attrValue(attrs, rgbRx);
-  if (rgb !== null && isLightHex(rgb.length === 8 ? rgb.slice(2) : rgb)) return true;
-  const theme = attrValue(attrs, themeRx);
-  if (theme === '0' || theme === '2') return true;
-  if (lightIndexedColors.has(attrValue(attrs, indexedRx))) return true;
-  const tint = attrValue(attrs, tintRx);
-  return tint !== null && isAtLeast(tint, 0.75);
+  return (
+    anyValueHides(attrs, 'rgb', (v) => {
+      const rgb = trimXml(v);
+      return hexHides(rgb.length === 8 ? rgb.slice(2) : rgb);
+    }) ||
+    anyValueHides(attrs, 'theme', (v) => {
+      const theme = readIndex(v);
+      return !(theme >= 0) || theme === 0 || theme === 2;
+    }) ||
+    anyValueHides(attrs, 'indexed', (v) => {
+      const index = readIndex(v);
+      return !(index >= 0) || lightIndexedColors.has(index);
+    }) ||
+    anyValueHides(attrs, 'tint', (v) => isAtLeast(readNumber(v), 0.75))
+  );
 }
 
 // Whether a PowerPoint or Excel run property may make the run's text
@@ -1571,7 +1681,7 @@ function runPropChildHides(tagName, attrs, level, fill) {
       case 'a:blipFill':
         return true;
       case 'sz':
-        return isUnder(attrValue(attrs, valRx), minReadablePoints);
+        return requiredValueHides(attrs, 'val', (v) => isUnder(readNumber(v), minReadablePoints));
       case 'color':
         return sheetColorHides(attrs);
       default:
@@ -1644,37 +1754,39 @@ function odfSizeUnder(value, points, percent) {
   return per === undefined || !(size.n * per >= points);
 }
 
-// A relative ODF font size (style:font-size-rel) that may shrink the text:
-// any negative size, or a value that is not a length (fails closed).
+// A relative ODF font size (style:font-size-rel) that may shrink the text
+// past reading: a reduction of 8 points or more (the usual 12 points down to
+// 4), or a value that is not a length (fails closed). A smaller reduction
+// leaves the text readable.
 function odfRelativeSizeShrinks(value) {
   const size = parseOdfLength(value.trim().replace(/^\+/, ''));
-  return size === null || pointsPerUnit[size.unit] === undefined || !(size.n >= 0);
+  if (size === null) return true;
+  const per = pointsPerUnit[size.unit];
+  return per === undefined || !(size.n * per > maxReadableShrinkPoints);
 }
 
 // Whether ODF text properties hide, whiten, shrink or squeeze the text;
-// `strict` also judges relative sizes (style:font-size-rel).
+// `strict` also judges relative sizes (style:font-size-rel). Every attribute
+// is read whole (a value inside another attribute is not one), and a colour
+// that cannot be read fails closed.
 function odfTextPropsHide(attrs, strict) {
-  const display = attrValue(attrs, odfDisplayRx);
-  if (display !== null && display !== 'true') return true;
-  const color = attrValue(attrs, odfColorRx);
-  if (color !== null && color.startsWith('#') && isLightHex(color.slice(1))) return true;
-  odfFontSizeRx.lastIndex = 0;
-  for (let m = odfFontSizeRx.exec(attrs); m; m = odfFontSizeRx.exec(attrs)) {
-    if (odfSizeUnder(m[1] ?? m[2], minReadablePoints, 50)) return true;
-  }
-  if (strict) {
-    odfFontSizeRelRx.lastIndex = 0;
-    for (let m = odfFontSizeRelRx.exec(attrs); m; m = odfFontSizeRelRx.exec(attrs)) {
-      if (odfRelativeSizeShrinks(m[1] ?? m[2])) return true;
+  for (const [name, value] of readAttributes(attrs)) {
+    if (name === 'text:display') {
+      if (value !== 'true') return true;
+    } else if (name === 'fo:color') {
+      const color = trimXml(value);
+      if (!color.startsWith('#') || hexHides(color.slice(1))) return true;
+    } else if (odfFontSizeNames.has(name)) {
+      if (odfSizeUnder(value, minReadablePoints, 50)) return true;
+    } else if (odfFontSizeRelNames.has(name)) {
+      if (strict && odfRelativeSizeShrinks(value)) return true;
+    } else if (name === 'style:text-scale') {
+      if (odfSizeUnder(value, 0, 50)) return true;
+    } else if (name === 'style:text-position') {
+      // "super 1%": raised or lowered text at a relative height.
+      const height = value.trim().split(/\s+/)[1];
+      if (height !== undefined && odfSizeUnder(height, 0, 50)) return true;
     }
-  }
-  const scale = attrValue(attrs, odfTextScaleRx);
-  if (scale !== null && odfSizeUnder(scale, 0, 50)) return true;
-  // "super 1%": raised or lowered text at a relative height.
-  const position = attrValue(attrs, odfTextPositionRx);
-  if (position !== null) {
-    const height = position.trim().split(/\s+/)[1];
-    if (height !== undefined && odfSizeUnder(height, 0, 50)) return true;
   }
   return false;
 }
@@ -1698,9 +1810,18 @@ const edgeSpaceRx = /[ \t\r\n]<|>[ \t\r\n]|^[ \t\r\n]|[ \t\r\n]$/;
 // with them is searched too, so this only adds findings. `kept` selects the
 // kept reading (see above); the default is the trimmed one. `readable` and
 // `grouped` select the readable and grouped readings (see above).
+// `onRunLimit` is called once when the grouped reading meets a run with more
+// formatting properties than it counts (see maxRunFormatProps).
 function officeXmlText(
   source,
-  { kept = false, shownOnly = false, readable = false, grouped = false, strictOdf = false } = {}
+  {
+    kept = false,
+    shownOnly = false,
+    readable = false,
+    grouped = false,
+    strictOdf = false,
+    onRunLimit = null,
+  } = {}
 ) {
   // Grouped: one separator per extra formatting group, each after a text gap
   // that ends at a tag, so the text never outgrows the entry (+1 for a gap at
@@ -1754,12 +1875,17 @@ function officeXmlText(
   // whose contents do not count towards the run's formatting (0 when none).
   let propChild = null;
   let harmlessFrom = 0;
-  // Grouped: the current run's formatting (and a counter bumped when it
-  // changes); for each open element, its depth and the id of the formatting
-  // context it sets (0 for a paragraph, the parent's id for an element that
-  // sets none); the ids; and the current paragraph's text segments.
-  let runFormat = '';
+  // Grouped: the current run's formatting as an interned id (0 for none),
+  // advanced one property at a time so every key stays one property long;
+  // the properties counted in the run; a counter bumped when the formatting
+  // changes; the runs that reached the limit (each its own group); for each
+  // open element, its depth and the id of the formatting context it sets (0
+  // for a paragraph, the parent's id for an element that sets none); the ids;
+  // and the current paragraph's text segments.
+  let runFormat = 0;
+  let runFormatCount = 0;
   let runFormatVersion = 0;
+  let runsOverLimit = 0;
   const contextDepths = [];
   const contextIds = [];
   const formatIds = new Map();
@@ -1782,9 +1908,30 @@ function officeXmlText(
     if (context !== cachedContext || runFormatVersion !== cachedVersion) {
       cachedContext = context;
       cachedVersion = runFormatVersion;
-      cachedGroup = runFormat === '' ? context : formatId(`${context}|${runFormat}`);
+      cachedGroup = runFormat === 0 ? context : formatId(`${context}/${runFormat}`);
     }
     return cachedGroup;
+  };
+  // Grouped: a run starts or ends with no formatting.
+  const resetRunFormat = () => {
+    if (runFormat !== 0) runFormatVersion++;
+    runFormat = 0;
+    runFormatCount = 0;
+  };
+  // Grouped: one more property of the run's formatting. Past the limit the
+  // run becomes a group of its own (never joined to another run) and the
+  // file is reported, so the reading fails closed in bounded memory.
+  const addRunFormat = (token) => {
+    runFormatCount++;
+    if (runFormatCount <= maxRunFormatProps) {
+      runFormat = formatId(`${runFormat}|${token}`);
+      runFormatVersion++;
+    } else if (runFormatCount === maxRunFormatProps + 1) {
+      runsOverLimit++;
+      runFormat = formatId(`!${runsOverLimit}`);
+      runFormatVersion++;
+      if (runsOverLimit === 1 && onRunLimit !== null) onRunLimit();
+    }
   };
   // Grouped: text written since `from` belongs to the current group.
   const addSegment = (from) => {
@@ -1936,10 +2083,7 @@ function officeXmlText(
       if (level === runDepth) {
         runDepth = 0;
         unreadableRun = false;
-        if (runFormat !== '') {
-          runFormat = '';
-          runFormatVersion++;
-        }
+        resetRunFormat();
       }
       if (level === propsDepth) propsDepth = 0;
       if (level === harmlessFrom) harmlessFrom = 0;
@@ -1997,8 +2141,7 @@ function officeXmlText(
           if (harmlessRunProps.has(tagName)) {
             if (!empty) harmlessFrom = level;
           } else if (!(shownToggle && !paraStyled)) {
-            runFormat += formatToken(tagName, attrs, below);
-            runFormatVersion++;
+            addRunFormat(formatToken(tagName, attrs, below));
           }
         }
         if (readable && runPropChildHides(tagName, attrs, below, propChild)) {
@@ -2009,14 +2152,12 @@ function officeXmlText(
         // in hundredths of a point.
         if (grouped && tagName !== 'w:rPr') {
           const token = formatToken(tagName, attrs, 0);
-          if (token !== '') {
-            runFormat += token;
-            runFormatVersion++;
-          }
+          if (token !== '') addRunFormat(token);
         }
         if (readable && tagName === 'a:rPr') {
-          const size = attrValue(attrs, szRx);
-          if (size !== null && isUnder(size, minReadablePoints * 100)) unreadableRun = true;
+          if (anyValueHides(attrs, 'sz', (v) => isUnder(readNumber(v), minReadablePoints * 100))) {
+            unreadableRun = true;
+          }
         }
         if (!empty) {
           propsDepth = level;
@@ -2034,10 +2175,7 @@ function officeXmlText(
       runDepth = level;
       propsDepth = 0;
       unreadableRun = false;
-      if (runFormat !== '') {
-        runFormat = '';
-        runFormatVersion++;
-      }
+      resetRunFormat();
     } else if (tagName === 'w:pPr') {
       pPrDepth = level;
     } else if (tagName === 'w:p') {
@@ -2171,6 +2309,18 @@ function scanBuffer(rel, name, buffer, findings, depth, budget = null) {
     // The strict ODF reading applies only where ODF text elements are (ODF
     // is never Office Open XML, so it has no kept form).
     const odfText = source.includes('<text:');
+    // A run with more formatting properties than the grouped reading counts is
+    // reported (once per entry), so the reading fails closed.
+    let runLimitReported = false;
+    const onRunLimit = () => {
+      if (runLimitReported) return;
+      runLimitReported = true;
+      report(
+        findings,
+        rel,
+        `a run carries more than ${maxRunFormatProps} formatting properties; words split across its runs cannot be judged, so simplify its formatting`
+      );
+    };
     passes = [
       [() => source, false],
       [() => decodeXmlReferences(source), true],
@@ -2184,9 +2334,12 @@ function scanBuffer(rel, name, buffer, findings, depth, budget = null) {
         () => (formatted && kept ? officeXmlText(source, { kept: true, readable: true }) : null),
         true,
       ],
-      [() => (formatted ? officeXmlText(source, { grouped: true }) : null), true],
+      [() => (formatted ? officeXmlText(source, { grouped: true, onRunLimit }) : null), true],
       [
-        () => (formatted && kept ? officeXmlText(source, { kept: true, grouped: true }) : null),
+        () =>
+          formatted && kept
+            ? officeXmlText(source, { kept: true, grouped: true, onRunLimit })
+            : null,
         true,
       ],
       [() => (odfText ? officeXmlText(source, { readable: true, strictOdf: true }) : null), true],

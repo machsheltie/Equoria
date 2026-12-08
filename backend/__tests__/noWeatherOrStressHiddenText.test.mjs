@@ -7,14 +7,46 @@
  * reader sees as Weather) is found. Plants files in temporary trees outside
  * the repo, removed in afterEach.
  */
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from '@jest/globals';
 import { scanWeatherAndStressDetailed } from '../../scripts/doctrine-checks/check-no-weather-or-stress.mjs';
 import { makeZip } from './helpers/zipFixture.mjs';
 
+const checkScript = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  '..',
+  'scripts',
+  'doctrine-checks',
+  'check-no-weather-or-stress.mjs',
+);
 const tempRoots = [];
+
+// Scans `root` in a child node process with a `heapMb` heap (spawnSync waits
+// for it to exit). Returns its exit status, the scan's wall time, the child's
+// peak resident memory and the detailed result.
+function scanInChild(root, heapMb) {
+  const code = [
+    'const [scriptUrl, root] = process.argv.slice(1);',
+    'const { scanWeatherAndStressDetailed } = await import(scriptUrl);',
+    'const started = Date.now();',
+    'const detail = scanWeatherAndStressDetailed(root);',
+    'const ms = Date.now() - started;',
+    'const peakBytes = process.resourceUsage().maxRSS * 1024;',
+    'process.stdout.write(JSON.stringify({ ms, peakBytes, detail }));',
+  ].join('\n');
+  const result = spawnSync(
+    process.execPath,
+    [`--max-old-space-size=${heapMb}`, '--input-type=module', '-e', code, pathToFileURL(checkScript).href, root],
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true },
+  );
+  const parsed = result.status === 0 ? JSON.parse(result.stdout) : null;
+  return { status: result.status, stderr: result.stderr.slice(-2000), ...parsed };
+}
 
 function makeTree() {
   const root = mkdtempSync(path.join(tmpdir(), 'equoria-weather-stress-'));
@@ -449,6 +481,155 @@ describe('check-no-weather-or-stress: hidden and unreadable office text (Equoria
       'docs/features/displayNone.odt!/content.xml:1',
       'docs/features/parent.odt!/content.xml:1',
       'docs/features/white.odt!/content.xml:1',
+    ]);
+  });
+
+  // Review-2 findings (Equoria-9bi5e round 3).
+  it('keeps run formatting bounded: two runs of 16k properties each scan fast in a 256 MB heap, are reported, and other files still report', () => {
+    const root = makeTree();
+    const many = (property, count) => `${property}t`.repeat(count);
+    const pptRun = count => `<a:r><a:rPr>${many('<a:latin typeface="A"/>', count)}</a:rPr><a:t>x</a:t></a:r>`;
+    const wordRun = count => `<w:r><w:rPr>${many('<w:shd w:fill="1"/>', count)}</w:rPr><w:t>x</w:t></w:r>`;
+    pptx(root, 'manyProps.pptx', pptRun(16 * 1024) + pptRun(16 * 1024));
+    docx(root, 'manyProps.docx', `<w:p>${wordRun(16 * 1024)}${wordRun(16 * 1024)}</w:p>`);
+    // Runs with ordinary numbers of properties are not reported.
+    pptx(root, 'fewProps.pptx', pptRun(100) + pptRun(100));
+    docx(root, 'fewProps.docx', `<w:p>${wordRun(100)}${wordRun(100)}</w:p>`);
+    writeBytes(root, 'docs/features/z.md', 'weather\n');
+    const child = scanInChild(root, 256);
+    expect(child.stderr).toBe('');
+    expect(child.status).toBe(0);
+    expect(child.ms).toBeLessThan(2000);
+    expect(child.peakBytes).toBeLessThan(512 * 1024 * 1024);
+    expect(found(child.detail)).toEqual([
+      'docs/features/manyProps.docx!/word/document.xml:0',
+      'docs/features/manyProps.pptx!/ppt/slides/slide1.xml:0',
+      'docs/features/z.md:1',
+    ]);
+    for (const v of child.detail.violations.filter(f => f.line === 0)) {
+      expect(v.snippet).toMatch(/more than 256 formatting properties/);
+    }
+  });
+
+  it('reads PowerPoint, Excel, Word and ODF run size and colour from whole attributes, trimmed and as numbers, and fails closed on a value it cannot read', () => {
+    const root = makeTree();
+    // The shown runs differ in size, so they are never one formatting group.
+    const first = '<a:rPr lang="en-US" sz="1200"/>';
+    const last = '<a:rPr lang="en-US" sz="1400"/>';
+    const filled = colour => `<a:rPr lang="en-US" sz="1200"><a:solidFill>${colour}</a:solidFill></a:rPr>`;
+    const pptMiddles = {
+      decoyLang: '<a:rPr lang=\' sz="1200"\' sz="100"/>',
+      decoyAltLang: '<a:rPr altLang=\' sz="1200"\' sz="100"/>',
+      paddedBg1: filled('<a:schemeClr val=" bg1"/>'),
+      bg1Padded: filled('<a:schemeClr val="bg1 "/>'),
+      paddedWhite: filled('<a:srgbClr val=" FFFFFF"/>'),
+      unreadableRgb: filled('<a:srgbClr val="FFFFFZ"/>'),
+      unknownScheme: filled('<a:schemeClr val="nope"/>'),
+      percentWhite: filled('<a:scrgbClr r="100%" g="100%" b="100%"/>'),
+      unreadableSize: '<a:rPr lang="en-US" sz="12pt"/>',
+    };
+    for (const [name, middle] of Object.entries(pptMiddles)) {
+      pptx(root, `${name}.pptx`, aRun('Wea', first) + aRun('zz', middle) + aRun('ther', last));
+    }
+    // Readable colours keep the letters apart.
+    pptx(
+      root,
+      'paddedDark.pptx',
+      aRun('Wea', first) + aRun('zz', filled('<a:schemeClr val=" tx1 "/>')) + aRun('ther', last),
+    );
+    pptx(
+      root,
+      'percentGrey.pptx',
+      aRun('Wea', first) + aRun('zz', filled('<a:scrgbClr r="20%" g="20%" b="20%"/>')) + aRun('ther', last),
+    );
+    const sFirst = '<sz val="11"/>';
+    const sLast = '<sz val="12"/>';
+    const sheetMiddles = {
+      theme00: '<sz val="11"/><color theme="00"/>',
+      paddedTheme: '<sz val="11"/><color theme=" 0"/>',
+      indexed09: '<sz val="11"/><color indexed="09"/>',
+      paddedRgb: '<sz val="11"/><color rgb=" FFFFFFFF"/>',
+      unreadableTheme: '<sz val="11"/><color theme="x"/>',
+      decoySize: '<sz x=\' val="11"\' val="1"/>',
+    };
+    for (const [name, middle] of Object.entries(sheetMiddles)) {
+      xlsx(root, `${name}.xlsx`, sRun('Wea', sFirst) + sRun('zz', middle) + sRun('ther', sLast));
+    }
+    xlsx(
+      root,
+      'theme01.xlsx',
+      sRun('Wea', sFirst) + sRun('zz', '<sz val="11"/><color theme="01"/>') + sRun('ther', sLast),
+    );
+    xlsx(
+      root,
+      'indexed08.xlsx',
+      sRun('Wea', sFirst) + sRun('zz', '<sz val="11"/><color indexed="08"/>') + sRun('ther', sLast),
+    );
+    // Word and ODF colours are read the same way.
+    const wordSplit = middle =>
+      `<w:p>${run('Wea', '<w:sz w:val="24"/>')}${run('zz', middle)}${run('ther', '<w:sz w:val="28"/>')}</w:p>`;
+    docx(root, 'paddedWhite.docx', wordSplit('<w:color w:val=" FFFFFF"/>'));
+    docx(root, 'auto.docx', wordSplit('<w:color w:val="auto"/>'));
+    const odfSplit =
+      '<text:p><text:span text:style-name="T3">Wea</text:span><text:span text:style-name="T1">zz</text:span>' +
+      '<text:span text:style-name="T2">ther</text:span></text:p>';
+    const odfShown =
+      '<style:style style:name="T2" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>' +
+      '<style:style style:name="T3" style:family="text"><style:text-properties fo:font-style="italic"/></style:style>';
+    odt(root, 'paddedWhite.odt', odfStyle('fo:color=" #ffffff"') + odfShown, odfSplit);
+    odt(
+      root,
+      'decoyColour.odt',
+      odfStyle('style:font-name=\' fo:color="#000000"\' fo:color="#ffffff"') + odfShown,
+      odfSplit,
+    );
+    odt(root, 'dark.odt', odfStyle('fo:color="#000000"') + odfShown, odfSplit);
+    const expected = [
+      ...Object.keys(pptMiddles).map(name => `docs/features/${name}.pptx!/ppt/slides/slide1.xml:1`),
+      ...Object.keys(sheetMiddles).map(name => `docs/features/${name}.xlsx!/xl/sharedStrings.xml:1`),
+      'docs/features/paddedWhite.docx!/word/document.xml:1',
+      'docs/features/paddedWhite.odt!/content.xml:1',
+      'docs/features/decoyColour.odt!/content.xml:1',
+    ].sort();
+    expect(found(scanWeatherAndStressDetailed(root))).toEqual(expected);
+  });
+
+  it('counts a slightly smaller ODF relative size as shown, so shown letters around shrunken text still join', () => {
+    const root = makeTree();
+    const style = (name, props) =>
+      `<style:style style:name="${name}" style:family="text"><style:text-properties ${props}/></style:style>`;
+    const split =
+      '<text:p><text:span text:style-name="T3">Wea</text:span><text:span text:style-name="T1">zz</text:span>' +
+      '<text:span text:style-name="T2">ther</text:span></text:p>';
+    const italic = style('T3', 'fo:font-style="italic"');
+    odt(
+      root,
+      'slightlySmaller.odt',
+      style('T1', 'style:font-size-rel="-11pt"') +
+        style('T2', 'style:font-size-rel="-1pt" fo:font-weight="bold"') +
+        italic,
+      split,
+    );
+    odt(
+      root,
+      'atThreshold.odt',
+      style('T1', 'style:font-size-rel="-8pt"') +
+        style('T2', 'style:font-size-rel="-1pt" fo:font-weight="bold"') +
+        italic,
+      split,
+    );
+    // Every span is readable: the letters stay apart.
+    odt(
+      root,
+      'allShown.odt',
+      style('T1', 'style:font-size-rel="-1pt"') +
+        style('T2', 'style:font-size-rel="-1pt" fo:font-weight="bold"') +
+        italic,
+      split,
+    );
+    expect(found(scanWeatherAndStressDetailed(root))).toEqual([
+      'docs/features/atThreshold.odt!/content.xml:1',
+      'docs/features/slightlySmaller.odt!/content.xml:1',
     ]);
   });
 });
