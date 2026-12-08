@@ -58,7 +58,9 @@ function buildCoatColorNames() {
       }
     }
   }
-  for (const white of ['W20/w', 'W22/w', 'W20/W22']) {
+  // Equoria-a5x2w: W20 only adds white, so the three white names come from
+  // one plain W, one spotting W and two non-W20 W alleles.
+  for (const white of ['W3/w', 'W22/w', 'W5/W22']) {
     names.add(calculatePhenotype({ ...bases[1], W_DominantWhite: white }).colorName);
   }
   names.add(calculatePhenotype({ ...bases[1], BR1_Brindle1: 'BR1/n' }).colorName);

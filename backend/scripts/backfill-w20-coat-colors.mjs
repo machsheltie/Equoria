@@ -1,0 +1,224 @@
+/**
+ * backfill-w20-coat-colors.mjs (Equoria-a5x2w)
+ *
+ * One-time data fix: owner ruling 2026-12-07 (Q-DESK-534), W20 adds white, it
+ * does not make a white horse. Horses stored before the fix carry W20's old
+ * names: W20/w was 'Dominant White', W20/W20 and W20 with another W allele were
+ * 'Compound Dominant White'. This gives each stored W20 horse what a new horse
+ * with the same genes gets:
+ *   - W20/w or W20/W20 alone: its own color, named and shaded as a new horse of
+ *     its breed (the shade is rolled by the breed's shade odds, q277), isWhite
+ *     false;
+ *   - W20 with another W allele: the other allele's name (Dominant White or
+ *     Dominant White Sabino); the shade is kept;
+ *   - hasWhiteEnhancer true; the stored face and leg markings get W20's white
+ *     steps (markingGenerationService.whiteEnhancementLevel) and two copies the
+ *     body white; nothing else in the markings is re-rolled;
+ *   - a white portrait that no longer fits the color is re-rolled for the new
+ *     color (or cleared to the column default when the color has none).
+ * A horse already fixed (hasWhiteEnhancer true) is left alone, so a second run
+ * changes nothing. Each UPDATE runs in its own transaction and is guarded on
+ * the phenotype and picture it read, so a row changed since it was read is
+ * left alone.
+ *
+ * Usage (DATABASE_URL in the environment wins over backend/.env):
+ *   Dry run:  node backend/scripts/backfill-w20-coat-colors.mjs
+ *   Apply:    node backend/scripts/backfill-w20-coat-colors.mjs --apply
+ */
+
+import { fileURLToPath } from 'node:url';
+import prisma from '../../packages/database/prismaClient.mjs';
+import { calculateBreedPhenotype } from '../modules/horses/services/phenotypeCalculationService.mjs';
+import {
+  dominantWhiteName,
+  whiteEnhancerCopies,
+} from '../modules/horses/services/coatColorNaming.mjs';
+import {
+  faceMarkingLadder,
+  legMarkingLadder,
+  stepMarking,
+  whiteEnhancementLevel,
+} from '../modules/horses/services/markingWhiteEnhancer.mjs';
+import {
+  coatImageVariants,
+  defaultHorseImageUrl,
+  rollCoatImageUrl,
+} from '../modules/horses/services/coatImageService.mjs';
+
+/** Phenotype keys calculatePhenotype owns (color name, shade and pattern flags). */
+const colorKeys = Object.freeze([
+  'colorName',
+  'shade',
+  'isGrey',
+  'isRoan',
+  'isAppaloosa',
+  'isWhite',
+  'hasTobiano',
+  'hasFrameOvero',
+  'hasSabino',
+  'hasSplash',
+  'hasWhiteEnhancer',
+  'isBrindle',
+  'isFemaleOnly',
+]);
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * The fixed phenotype of one stored horse, or null when nothing changes (no
+ * W20, already fixed, or no stored phenotype).
+ *
+ * @param {unknown} phenotype - horses.phenotype
+ * @param {unknown} colorGenotype - horses.colorGenotype
+ * @param {object|null} breedGeneticProfile - the horse's breed profile
+ * @param {() => number} rng - rolls the shade of a renamed color
+ * @returns {object|null}
+ */
+export function w20FixedPhenotype(phenotype, colorGenotype, breedGeneticProfile, rng) {
+  if (!isPlainObject(phenotype) || !isPlainObject(colorGenotype)) {
+    return null;
+  }
+  const copies = whiteEnhancerCopies(colorGenotype.W_DominantWhite);
+  if (copies === 0 || phenotype.hasWhiteEnhancer === true) {
+    return null;
+  }
+  const next = { ...phenotype };
+  const whiteName = dominantWhiteName(colorGenotype.W_DominantWhite);
+  if (whiteName === null) {
+    const fresh = calculateBreedPhenotype(colorGenotype, breedGeneticProfile, rng);
+    for (const key of colorKeys) {
+      next[key] = fresh[key];
+    }
+  } else {
+    next.colorName = whiteName;
+    next.isWhite = true;
+    next.hasWhiteEnhancer = true;
+  }
+
+  const level = whiteEnhancementLevel(colorGenotype);
+  if (typeof next.faceMarking === 'string') {
+    next.faceMarking = stepMarking(next.faceMarking, faceMarkingLadder, level);
+  }
+  if (isPlainObject(next.legMarkings)) {
+    next.legMarkings = Object.fromEntries(
+      Object.entries(next.legMarkings).map(([leg, marking]) => [
+        leg,
+        typeof marking === 'string' ? stepMarking(marking, legMarkingLadder, level) : marking,
+      ]),
+    );
+  }
+  if (isPlainObject(next.advancedMarkings)) {
+    next.advancedMarkings = { ...next.advancedMarkings, bodyWhitePresent: copies === 2 };
+  }
+  return next;
+}
+
+/**
+ * The picture the fixed horse should have, or null to keep the stored one: a
+ * stored portrait of the old color that does not fit the new one is re-rolled.
+ *
+ * @param {string|null} breedName
+ * @param {string|null} imageUrl
+ * @param {object} oldPhenotype
+ * @param {object} newPhenotype
+ * @param {() => number} rng
+ * @returns {string|null}
+ */
+export function w20FixedPortrait(breedName, imageUrl, oldPhenotype, newPhenotype, rng) {
+  const fitsNew = coatImageVariants(breedName, newPhenotype);
+  if (
+    fitsNew.includes(imageUrl) ||
+    !coatImageVariants(breedName, oldPhenotype).includes(imageUrl)
+  ) {
+    return null;
+  }
+  return rollCoatImageUrl(breedName, newPhenotype, rng) ?? defaultHorseImageUrl;
+}
+
+/**
+ * Fix every stored W20 horse (optionally only the given ids).
+ *
+ * @param {{ apply?: boolean, horseIds?: number[]|null, rng?: () => number, log?: (msg: string) => void }} [options]
+ * @returns {Promise<{ checked: number, fixed: number, portraits: number, unchanged: number, skippedChanged: number, renames: Record<string, number> }>}
+ */
+export async function backfillW20CoatColors({
+  apply = false,
+  horseIds = null,
+  rng = Math.random,
+  log = console.log,
+} = {}) {
+  const scoped = Array.isArray(horseIds);
+  const horses = await prisma.$queryRaw`
+    SELECT h.id, h."imageUrl", h.phenotype, h."colorGenotype",
+           b.name AS "breedName", b."breedGeneticProfile"
+    FROM horses h LEFT JOIN breeds b ON b.id = h."breedId"
+    WHERE h.phenotype IS NOT NULL
+      AND h."colorGenotype"->>'W_DominantWhite' LIKE '%W20%'
+      AND (${!scoped} OR h.id = ANY(${scoped ? horseIds : []}::int[]))
+    ORDER BY h.id`;
+  const result = {
+    checked: horses.length,
+    fixed: 0,
+    portraits: 0,
+    unchanged: 0,
+    skippedChanged: 0,
+    renames: {},
+  };
+  for (const horse of horses) {
+    const next = w20FixedPhenotype(
+      horse.phenotype,
+      horse.colorGenotype,
+      horse.breedGeneticProfile ?? null,
+      rng,
+    );
+    if (!next) {
+      result.unchanged++;
+      continue;
+    }
+    const portrait = w20FixedPortrait(horse.breedName, horse.imageUrl, horse.phenotype, next, rng);
+    const key = `${horse.phenotype.colorName} -> ${next.colorName}`;
+    result.renames[key] = (result.renames[key] ?? 0) + 1;
+    if (!apply) {
+      result.fixed++;
+      result.portraits += portrait ? 1 : 0;
+      continue;
+    }
+    const imageUrl = portrait ?? horse.imageUrl;
+    const updated = await prisma.$transaction(
+      tx => tx.$executeRaw`
+        UPDATE horses SET phenotype = ${JSON.stringify(next)}::jsonb, "imageUrl" = ${imageUrl}
+        WHERE id = ${horse.id}
+          AND phenotype = ${JSON.stringify(horse.phenotype)}::jsonb
+          AND "imageUrl" IS NOT DISTINCT FROM ${horse.imageUrl}`,
+    );
+    if (updated === 1) {
+      result.fixed++;
+      result.portraits += portrait ? 1 : 0;
+    } else {
+      result.skippedChanged++;
+    }
+  }
+  log(
+    `${apply ? 'Fixed' : 'Would fix'} ${result.fixed} of ${result.checked} W20 horses` +
+      ` (${result.portraits} portraits, ${result.unchanged} unchanged,` +
+      ` ${result.skippedChanged} changed since read).`,
+  );
+  return result;
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const apply = process.argv.includes('--apply');
+  backfillW20CoatColors({ apply })
+    .then(result => {
+      for (const [rename, count] of Object.entries(result.renames).sort((a, b) => b[1] - a[1])) {
+        console.log(`  ${count}  ${rename}`);
+      }
+    })
+    .catch(error => {
+      console.error(error);
+      process.exitCode = 1;
+    })
+    .finally(() => prisma.$disconnect());
+}

@@ -90,7 +90,8 @@ describe('coat-color portrait table (Equoria-de7ts)', () => {
     [
       'Compound Dominant White',
       'compounddominantwhite1.webp',
-      { E_Extension: 'E/e', A_Agouti: 'A/a', W_DominantWhite: 'W20/W20' },
+      // Equoria-a5x2w: W20 only adds white, so the compound is two other W alleles.
+      { E_Extension: 'E/e', A_Agouti: 'A/a', W_DominantWhite: 'W5/W22' },
     ],
   ])('chooses the approved %s portrait from the genotype', (colorName, file, genotype) => {
     const phenotype = calculateBreedPhenotype(genotype, null, () => 0.5);
@@ -169,7 +170,8 @@ describe('coat-color portrait table (Equoria-de7ts)', () => {
       }
       // q321 (owner 2026-10-30): the classic shade makes Classic Palomino rollable,
       // so every portrait is reached again (q320 had excused the two Classic Palomino files).
-      // W20/W20 is possible through breeding but not weighted for starter rolls.
+      // Compound Dominant White needs two W alleles other than W20 (Equoria-a5x2w);
+      // the Saddlebred carries only W22 besides W20 (W22/W22 is disallowed), so it never rolls.
       expect([...reached].sort()).toEqual(
         Object.values(entry.images)
           .flat()

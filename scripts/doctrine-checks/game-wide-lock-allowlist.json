@@ -587,6 +587,7 @@
       "backend/modules/horses/services/legacyColorGenotypeConversion.mjs",
       "backend/modules/horses/services/legacyColorPhaseWriteBack.mjs",
       "backend/modules/horses/services/markingGenerationService.mjs",
+      "backend/modules/horses/services/markingWhiteEnhancer.mjs",
       "backend/modules/horses/services/pedigreeWalker.mjs",
       "backend/modules/horses/services/phenotypeCalculationService.mjs",
       "backend/modules/horses/services/pregnancyBonus.mjs",

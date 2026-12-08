@@ -434,8 +434,42 @@ export const spottedDominantWhiteAlleles = Object.freeze([
 ]);
 
 /**
- * The dominant-white name, or null when the horse carries none. Two dominant
- * white alleles (W5/W20, W32/W35...) are compound dominant white; one copy of a
+ * W20 (KIT p.Arg682His) adds white; it does not make a white horse (owner
+ * 2026-12-07, Equoria-a5x2w). Hauswirth et al. 2013 (Anim Genet 44:763) found
+ * it "a very subtle white-increasing effect"; Brooks et al. 2020 (Anim Genet
+ * 51:707) and Negro et al. 2017 (Anim Genet 48:349) tie it to more face, leg
+ * and body white; W20/W20 horses live and are not white (VGL). With another
+ * W allele the horse is white or nearly so (Hauswirth 2013; McFadden et al.
+ * 2024, Animals 14:451): the other allele names it. markingGenerationService
+ * adds W20's white to the markings.
+ */
+export const whiteEnhancerAllele = 'W20';
+
+/**
+ * Every dominant-white (KIT W) allele the pair carries, W20 included.
+ *
+ * @param {string|undefined} wPair
+ * @returns {string[]}
+ */
+export function dominantWhiteAlleles(wPair) {
+  return alleles(wPair ?? 'w/w').filter(allele => allele !== 'w' && allele !== 'n');
+}
+
+/**
+ * How many W20 copies the pair carries (0, 1 or 2).
+ *
+ * @param {string|undefined} wPair
+ * @returns {number}
+ */
+export function whiteEnhancerCopies(wPair) {
+  return copies(wPair ?? 'w/w', whiteEnhancerAllele);
+}
+
+/**
+ * The dominant-white name, or null when the horse carries none. W20 is left
+ * out (it only adds white): W20/w and W20/W20 keep their own color, and W20
+ * with another W allele is named by that allele. Two other dominant white
+ * alleles (W5/W10, W32/W35...) are compound dominant white; one copy of a
  * spotting allele is dominant white sabino; any other one copy is dominant white.
  * Each of the owner's two long entries offers two names; the first is shown.
  *
@@ -443,7 +477,7 @@ export const spottedDominantWhiteAlleles = Object.freeze([
  * @returns {string|null}
  */
 export function dominantWhiteName(wPair) {
-  const whites = alleles(wPair ?? 'w/w').filter(allele => allele !== 'w' && allele !== 'n');
+  const whites = dominantWhiteAlleles(wPair).filter(allele => allele !== whiteEnhancerAllele);
   if (whites.length === 0) {
     return null;
   }

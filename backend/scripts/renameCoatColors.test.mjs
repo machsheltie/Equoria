@@ -63,7 +63,9 @@ const cases = [
   ['Blue Roan', 'cool gray', genes({ A_Agouti: 'a/a', Rn_Roan: 'Rn/rn' }), 'Blue Roan', 'cool grey'],
   ['Grulla', 'silver gray', genes({ A_Agouti: 'a/a', D_Dun: 'D/nd2' }), 'Grulla', 'silver grey'],
   ['Dominant White', 'white', genes({ W_DominantWhite: 'W22/w' }), 'Dominant White Sabino', 'standard'],
-  ['Dominant White', 'white', genes({ W_DominantWhite: 'W20/w' }), 'Dominant White', 'white'],
+  // Equoria-a5x2w (owner 2026-12-07): W20 no longer names a horse white, so the
+  // plain dominant-white case uses W4 (backfill-w20-coat-colors.mjs fixes W20).
+  ['Dominant White', 'white', genes({ W_DominantWhite: 'W4/w' }), 'Dominant White', 'white'],
   [
     'Ivory Champagne',
     'standard',

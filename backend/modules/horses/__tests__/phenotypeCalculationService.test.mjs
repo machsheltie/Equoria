@@ -378,8 +378,9 @@ describe('calculatePhenotype — Appaloosa patterns', () => {
 // ---------------------------------------------------------------------------
 
 describe('calculatePhenotype — Dominant White', () => {
-  it('W20/w → Dominant White, isWhite = true', () => {
-    const result = calculatePhenotype(buildGenotype({ W_DominantWhite: 'W20/w' }));
+  // Equoria-a5x2w (owner 2026-12-07): W20 only adds white; W4 is the plain example.
+  it('W4/w → Dominant White, isWhite = true', () => {
+    const result = calculatePhenotype(buildGenotype({ W_DominantWhite: 'W4/w' }));
     expect(result.colorName).toBe('Dominant White');
     expect(result.isWhite).toBe(true);
   });
@@ -392,7 +393,7 @@ describe('calculatePhenotype — Dominant White', () => {
     // Even with gray + appaloosa + roan — white wins
     const result = calculatePhenotype(
       buildGenotype({
-        W_DominantWhite: 'W20/w',
+        W_DominantWhite: 'W4/w',
         G_Gray: 'G/g',
         LP_LeopardComplex: 'LP/lp',
         Rn_Roan: 'Rn/rn',

@@ -16,7 +16,7 @@
  * portraits, or which pattern shows over another (q409/q411).
  *
  * The live side is read through the live engine's own functions
- * (getBaseColor, readState, dominantWhiteName, calculatePhenotype), never a
+ * (getBaseColor, readState, dominantWhiteAlleles, calculatePhenotype), never a
  * second copy of its rules. calculatePhenotype hides every other pattern under
  * dominant white and hides roan under gray or appaloosa; that is precedence,
  * which q409/q411 leave out, so pattern presence is read from the same
@@ -35,7 +35,7 @@
  * Pure: no database.
  */
 
-import { getBaseColor, dominantWhiteName, readState } from './coatColorNaming.mjs';
+import { getBaseColor, dominantWhiteAlleles, readState } from './coatColorNaming.mjs';
 import { calculatePhenotype } from './phenotypeCalculationService.mjs';
 import { resolveAppearanceGenome } from './appearanceMolecularResolver.mjs';
 
@@ -130,7 +130,9 @@ export function projectLegacyBiology(colorGenotype) {
     // structurally from the same pair it reads (missing = N/N, as live).
     mushroomCopies: legacyTokenCopies(colorGenotype.MFSD12_Mushroom ?? 'N/N', 'M'),
     grayPresent: noWhite.isGrey,
-    dominantWhitePresent: dominantWhiteName(colorGenotype.W_DominantWhite) !== null,
+    // Any KIT W allele, W20 included: W20 is in the dominant-white family even
+    // though it no longer names the color (Equoria-a5x2w).
+    dominantWhitePresent: dominantWhiteAlleles(colorGenotype.W_DominantWhite).length > 0,
     tobianoPresent: noWhite.hasTobiano,
     frameOveroPresent: noWhite.hasFrameOvero,
     sabino1Present: noWhite.hasSabino,

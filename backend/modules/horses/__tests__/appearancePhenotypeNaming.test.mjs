@@ -376,14 +376,18 @@ describe('Molecular dominant white, W17 cis collapse, EDXW chestnut correction (
       'Dominant White Sabino',
     );
 
+    // Owner 2026-12-07 (Equoria-a5x2w): W20 adds white and never names the
+    // color, as in the live engine. W20/W20 keeps its own color; W20 with W22
+    // is named by W22 alone (was Compound Dominant White for both).
     const w20Hom = genomeWithEca3(['KIT_W20'], ['KIT_W20']);
-    expect(resolveMolecularPhenotypeName(w20Hom.storedGenome, w20Hom.source).phenotype.baseColorName).toBe(
-      'Compound Dominant White',
-    );
+    const w20HomName = resolveMolecularPhenotypeName(w20Hom.storedGenome, w20Hom.source).phenotype;
+    expect(w20HomName.patterns.isWhite).toBe(false);
+    expect(w20HomName.patterns.hasWhiteEnhancer).toBe(true);
+    expect(w20HomName.baseColorName).toBe(w20HomName.underlyingColorName);
 
     const w20w22 = genomeWithEca3(['KIT_W20', 'KIT_W22']);
     expect(resolveMolecularPhenotypeName(w20w22.storedGenome, w20w22.source).phenotype.baseColorName).toBe(
-      'Compound Dominant White',
+      'Dominant White Sabino',
     );
   });
 

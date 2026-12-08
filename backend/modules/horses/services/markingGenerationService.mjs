@@ -21,7 +21,34 @@
  * genotype a horse cannot be shown to carry LP, so neither marking appears.
  * The rolls are still drawn, so a seeded generator yields the same later
  * values (sex, other markings) as before.
+ *
+ * Owner ruling 2026-12-07 (Equoria-a5x2w): W20 adds white, it does not make a
+ * white horse. A W20 horse rolls more and bigger face and leg white; two W20
+ * copies also give a sabino-like body white (advancedMarkings.bodyWhitePresent);
+ * W20 with another white gene adds one more step. Only presence and the
+ * existing marking words are recorded (q409: no invented masks; the art is the
+ * owner's overlays). See whiteEnhancementLevel. A horse without W20 rolls
+ * exactly as before, draw for draw.
  */
+
+import {
+  enhancedChance,
+  enhancedFaceWeights,
+  faceMarkingLadder,
+  hasW20BodyWhite,
+  legMarkingLadder,
+  stepMarking,
+  whiteEnhancementLevel,
+  whiteEnhancementLevelOfPhenotype,
+} from './markingWhiteEnhancer.mjs';
+
+export {
+  faceMarkingLadder,
+  legMarkingLadder,
+  stepMarking,
+  whiteEnhancementLevel,
+  whiteEnhancementLevelOfPhenotype,
+};
 
 // ---------------------------------------------------------------------------
 // Exported constants (defaults used when breed profile is absent)
@@ -123,15 +150,18 @@ export function sampleWeightedFromMap(weightMap, rng) {
 // ---------------------------------------------------------------------------
 
 /**
- * Generate a face marking for a horse.
+ * Generate a face marking for a horse. A W20 horse (whiteLevel > 0) is less
+ * often unmarked and its marking is `whiteLevel` steps bigger.
  *
  * @param {Object|null} markingBias - breedGeneticProfile.markingBias
  * @param {Function} rng
+ * @param {number} [whiteLevel=0] - whiteEnhancementLevel of the horse
  * @returns {string} face marking: 'none'|'star'|'strip'|'blaze'|'snip'
  */
-export function generateFaceMarking(markingBias, rng) {
-  const faceWeights = markingBias?.face ?? faceMarkingDefaults;
-  return sampleWeightedFromMap(faceWeights, rng) ?? 'none';
+export function generateFaceMarking(markingBias, rng, whiteLevel = 0) {
+  const faceWeights = enhancedFaceWeights(markingBias?.face ?? faceMarkingDefaults, whiteLevel);
+  const face = sampleWeightedFromMap(faceWeights, rng) ?? 'none';
+  return stepMarking(face, faceMarkingLadder, whiteLevel);
 }
 
 // ---------------------------------------------------------------------------
@@ -154,13 +184,19 @@ function maxMarkedLegs(markingBias) {
  * If a leg is marked, the type is drawn from `legSpecificProbabilities`.
  * The total number of marked legs is capped at `maxLegsMarked`.
  *
+ * A W20 horse (whiteLevel > 0) marks each leg more often (enhancedChance) and
+ * each marking is `whiteLevel` steps bigger.
+ *
  * @param {Object|null} markingBias - breedGeneticProfile.markingBias
  * @param {Function} rng
+ * @param {number} [whiteLevel=0] - whiteEnhancementLevel of the horse
  * @returns {{ frontLeft: string, frontRight: string, hindLeft: string, hindRight: string }}
  */
-export function generateLegMarkings(markingBias, rng) {
-  const generalProb =
-    markingBias?.legsGeneralProbability ?? legMarkingDefaults.legsGeneralProbability;
+export function generateLegMarkings(markingBias, rng, whiteLevel = 0) {
+  const generalProb = enhancedChance(
+    markingBias?.legsGeneralProbability ?? legMarkingDefaults.legsGeneralProbability,
+    whiteLevel,
+  );
   const typeWeights =
     markingBias?.legSpecificProbabilities ?? legMarkingDefaults.legSpecificProbabilities;
   const maxLegs = maxMarkedLegs(markingBias);
@@ -176,7 +212,7 @@ export function generateLegMarkings(markingBias, rng) {
 
     if (rng() < generalProb) {
       const type = sampleWeightedFromMap(typeWeights, rng) ?? 'coronet';
-      result[leg] = type;
+      result[leg] = stepMarking(type, legMarkingLadder, whiteLevel);
       markedCount++;
     } else {
       result[leg] = 'none';
@@ -291,15 +327,15 @@ export function generateMarkings(
   const markingBias = breedGeneticProfile?.markingBias ?? null;
   const advancedBias = breedGeneticProfile?.advancedMarkingsBias ?? null;
   const modifierPrevalence = breedGeneticProfile?.booleanModifiersPrevalence ?? null;
+  const whiteLevel = whiteEnhancementLevel(colorGenotype);
 
   return {
-    faceMarking: generateFaceMarking(markingBias, rng),
-    legMarkings: generateLegMarkings(markingBias, rng),
-    advancedMarkings: generateAdvancedMarkings(
-      advancedBias,
-      rng,
-      carriesAppaloosaGene(colorGenotype),
-    ),
+    faceMarking: generateFaceMarking(markingBias, rng, whiteLevel),
+    legMarkings: generateLegMarkings(markingBias, rng, whiteLevel),
+    advancedMarkings: {
+      ...generateAdvancedMarkings(advancedBias, rng, carriesAppaloosaGene(colorGenotype)),
+      bodyWhitePresent: hasW20BodyWhite(colorGenotype),
+    },
     modifiers: generateBooleanModifiers(modifierPrevalence, colorName, rng),
   };
 }
@@ -339,6 +375,12 @@ export function inheritMarkings(
     return generateMarkings(breedGeneticProfile, colorName, rng, colorGenotype);
   }
   const hasAppaloosaGene = carriesAppaloosaGene(colorGenotype);
+  // Equoria-a5x2w: a parent's marking carries that parent's W20 white. The foal
+  // takes the parent's marking moved by the difference in W20 white, so W20
+  // white is neither lost nor stacked generation after generation.
+  const whiteLevel = whiteEnhancementLevel(colorGenotype);
+  const sireWhiteShift = whiteLevel - whiteEnhancementLevelOfPhenotype(sireMarkings);
+  const damWhiteShift = whiteLevel - whiteEnhancementLevelOfPhenotype(damMarkings);
 
   const markingBias = breedGeneticProfile?.markingBias ?? null;
   const advancedBias = breedGeneticProfile?.advancedMarkingsBias ?? null;
@@ -353,55 +395,84 @@ export function inheritMarkings(
    * @param {Function} randomFn - zero-arg function that returns a fresh random value
    * @returns {*}
    */
-  function pickInherited(sireVal, damVal, randomFn) {
+  function pickInheritedFrom(sireVal, damVal, randomFn) {
     const hasSire = sireVal !== undefined && sireVal !== null;
     const hasDam = damVal !== undefined && damVal !== null;
 
     if (!hasSire && !hasDam) {
-      return randomFn();
+      return { value: randomFn(), from: 'random' };
     }
 
     const roll = rng();
     if (!hasSire) {
       // Only dam available: 80% dam, 20% random
-      return roll < 0.8 ? damVal : randomFn();
+      return roll < 0.8 ? { value: damVal, from: 'dam' } : { value: randomFn(), from: 'random' };
     }
     if (!hasDam) {
       // Only sire available: 80% sire, 20% random
-      return roll < 0.8 ? sireVal : randomFn();
+      return roll < 0.8 ? { value: sireVal, from: 'sire' } : { value: randomFn(), from: 'random' };
     }
     // Both available: 40% sire, 40% dam, 20% random
     if (roll < 0.4) {
-      return sireVal;
+      return { value: sireVal, from: 'sire' };
     }
     if (roll < 0.8) {
-      return damVal;
+      return { value: damVal, from: 'dam' };
     }
-    return randomFn();
+    return { value: randomFn(), from: 'random' };
+  }
+
+  function pickInherited(sireVal, damVal, randomFn) {
+    return pickInheritedFrom(sireVal, damVal, randomFn).value;
+  }
+
+  /**
+   * An inherited face or leg marking with the W20 white difference applied; a
+   * fresh roll already has the foal's own W20 white.
+   */
+  function pickInheritedMarking(sireVal, damVal, randomFn, ladder) {
+    const { value, from } = pickInheritedFrom(sireVal, damVal, randomFn);
+    if (from === 'sire') {
+      return stepMarking(value, ladder, sireWhiteShift);
+    }
+    if (from === 'dam') {
+      return stepMarking(value, ladder, damWhiteShift);
+    }
+    return value;
   }
 
   // Face marking
-  const faceMarking = pickInherited(sireMarkings?.faceMarking, damMarkings?.faceMarking, () =>
-    generateFaceMarking(markingBias, rng),
+  const faceMarking = pickInheritedMarking(
+    sireMarkings?.faceMarking,
+    damMarkings?.faceMarking,
+    () => generateFaceMarking(markingBias, rng, whiteLevel),
+    faceMarkingLadder,
   );
 
   // Leg markings — inherit or reroll each leg independently
   const legMarkings = {};
   for (const leg of legNames) {
-    legMarkings[leg] = pickInherited(
+    legMarkings[leg] = pickInheritedMarking(
       sireMarkings?.legMarkings?.[leg],
       damMarkings?.legMarkings?.[leg],
       () => {
         // Single-leg random: roll general probability once
-        const generalProb =
-          markingBias?.legsGeneralProbability ?? legMarkingDefaults.legsGeneralProbability;
+        const generalProb = enhancedChance(
+          markingBias?.legsGeneralProbability ?? legMarkingDefaults.legsGeneralProbability,
+          whiteLevel,
+        );
         const typeWeights =
           markingBias?.legSpecificProbabilities ?? legMarkingDefaults.legSpecificProbabilities;
         if (rng() < generalProb) {
-          return sampleWeightedFromMap(typeWeights, rng) ?? 'coronet';
+          return stepMarking(
+            sampleWeightedFromMap(typeWeights, rng) ?? 'coronet',
+            legMarkingLadder,
+            whiteLevel,
+          );
         }
         return 'none';
       },
+      legMarkingLadder,
     );
   }
 
@@ -458,6 +529,8 @@ export function inheritMarkings(
         damMarkings?.advancedMarkings?.frostPresent,
         () => rng() < frProb,
       ) === true && hasAppaloosaGene,
+    // Equoria-a5x2w: from the foal's own W20 copies, never from a parent.
+    bodyWhitePresent: hasW20BodyWhite(colorGenotype),
   };
 
   // Boolean modifiers — inherit or reroll each independently

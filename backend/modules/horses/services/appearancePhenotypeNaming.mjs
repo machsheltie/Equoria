@@ -98,6 +98,8 @@ function stableHashUint32(seed) {
 /**
  * Resolve dominant-white coat name from molecular KIT dominant-white variants.
  * Collapses the cis-only KIT_W17_E667D + KIT_W17_L674P haplotype into 1 allele.
+ * KIT_W20 adds white and never names the color (owner 2026-12-07,
+ * Equoria-a5x2w), exactly as the live dominantWhiteName.
  */
 function resolveMolecularDominantWhiteName(dominantWhitePattern) {
   if (!dominantWhitePattern?.present || !Array.isArray(dominantWhitePattern.variants)) {
@@ -112,6 +114,9 @@ function resolveMolecularDominantWhiteName(dominantWhitePattern) {
     }
     if (variantId === 'KIT_W17_E667D' || variantId === 'KIT_W17_L674P') {
       w17Copies = Math.max(w17Copies, copies);
+      continue;
+    }
+    if (variantId === 'KIT_W20') {
       continue;
     }
     const match = /^KIT_(W\d+)$/.exec(variantId);
@@ -438,6 +443,9 @@ export function resolveMolecularPhenotypeName(
           hasFrameOvero: patterns.frameOvero.present === true,
           hasSabino: patterns.sabino1.present === true,
           hasSplash: patterns.splash.present === true,
+          hasWhiteEnhancer: (patterns.dominantWhite.variants ?? []).some(
+            variant => variant.variantId === 'KIT_W20' && variant.copies > 0,
+          ),
           hasEdenWhite: patterns.edenWhite.present === true,
           hasPatternOne: patterns.patternOne.present === true,
         },
