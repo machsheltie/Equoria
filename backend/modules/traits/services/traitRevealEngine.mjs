@@ -36,6 +36,11 @@
  * of 25%. One trait, no extra roll, gates unchanged, never itself, never a
  * negative; hidden or dormant Curious does nothing.
  *
+ * Brave (owner ruling 2026-12-07, Q-DESK-513 A): a groomed day before age 3 on
+ * which the groom did a desensitizing activity counts two groomed days toward
+ * Brave's gate instead of one, once per game day. It only moves a carried Brave,
+ * adds no roll and leaves the gate, the chance and every other trait's count alone.
+ *
  * Every number lives in modules/traits/config/traitRevealSettings.mjs, and each
  * trait's rarity (q134) and polarity (q135) come from the roster. A name off
  * the roster has neither and is never touched. Players can
@@ -132,12 +137,30 @@ function curiousLiftsToday(traits, day, boost) {
 }
 
 /**
+ * Whether a day of life is a desensitizing day for Brave (Q-DESK-513): a groomed
+ * day no later than the rule's last day (before age 3) on which the groom did one
+ * of the rule's activities. A day is one day however many activities it holds.
+ */
+export function braveDesensitizingDay(rule, { groomed, dayOfLife, activities }) {
+  return Boolean(
+    rule &&
+    groomed &&
+    Number.isInteger(dayOfLife) &&
+    dayOfLife <= rule.lastDayOfLife &&
+    Array.isArray(activities) &&
+    activities.some(a => rule.activities.includes(a)),
+  );
+}
+
+/**
  * Apply ONE completed game day to a horse's traits. Pure: no I/O.
  *
  * @param {{positive:string[], negative:string[], hidden:string[], dormant:string[]}} traits
- * @param {{groomed:boolean, groomedDays:number, neglectedDays:number, dayOfLife?:number, activities?:string[]}} day -
+ * @param {{groomed:boolean, groomedDays:number, neglectedDays:number, dayOfLife?:number, activities?:string[], desensitizedDays?:number}} day -
  *   counts INCLUDE this day, so a gate of N rolls first when the count is N (q139);
- *   `activities` are the foal care activity ids the groom did that day
+ *   `activities` are the foal care activity ids the groom did that day;
+ *   `desensitizedDays` is how many of the groomed days counted so far were Brave
+ *   desensitizing days (see braveDesensitizingDay)
  * @param {object} settings - a ready settings object (see revealSettingsReady)
  * @param {() => number} rng - returns [0, 1)
  * @returns {{traits: object, changes: Array<{trait:string, change:'revealed'|'reactivated'|'switchedOff', polarity:string}>}}
@@ -150,6 +173,14 @@ export function applyTraitDay(traits, day, settings, rng) {
   const count = day.groomed ? day.groomedDays : day.neglectedDays;
   // The qualifying day that opens a gate rolls, and so does every one after it (q139).
   const gateOpen = gate => count >= gate;
+  // Brave (Q-DESK-513): each desensitizing day adds the rule's extra units to Brave's own
+  // groomed count. Only a groomed day reveals a positive trait, so only there.
+  const brave = settings.braveDesensitization;
+  const desensitized = Number.isInteger(day.desensitizedDays) ? day.desensitizedDays : 0;
+  const revealCount = trait =>
+    brave && day.groomed && trait === brave.trait
+      ? count + desensitized * (brave.unitsPerDay - 1)
+      : count;
   // A groomed day reveals positives and switches negatives off; a neglected day the reverse.
   const revealPolarity = day.groomed ? 'positive' : 'negative';
   const switchOffPolarity = day.groomed ? 'negative' : 'positive';
@@ -161,7 +192,7 @@ export function applyTraitDay(traits, day, settings, rng) {
     return (
       rule !== undefined &&
       rule.polarity === revealPolarity &&
-      gateOpen(settings.revealDays[revealPolarity][rule.rarity])
+      revealCount(trait) >= settings.revealDays[revealPolarity][rule.rarity]
     );
   };
   // Curious lifts the first trait the ladder would roll anyway, in the same
@@ -324,15 +355,26 @@ export async function evaluateHorseTraitReveal(
       calendarDayOf(1),
       calendarDayOf(throughDay),
     );
+    const brave = settings.braveDesensitization;
+    const dayFacts = d => {
+      const groomed = groomedDays.has(calendarDayOf(d));
+      const activities = groomed ? activitiesOn(groomedDays, calendarDayOf(d)) : [];
+      const desensitizing = braveDesensitizingDay(brave, { groomed, dayOfLife: d, activities });
+      return { groomed, activities, desensitizing };
+    };
     let groomedCount = 0;
+    let desensitizedCount = 0;
     for (let d = 1; d <= evaluatedThrough; d++) {
-      groomedCount += groomedDays.has(calendarDayOf(d)) ? 1 : 0;
+      const facts = dayFacts(d);
+      groomedCount += facts.groomed ? 1 : 0;
+      desensitizedCount += facts.desensitizing ? 1 : 0;
     }
     let traits = traitArrays(stored);
     const changes = [];
     for (let d = evaluatedThrough + 1; d <= throughDay; d++) {
-      const groomed = groomedDays.has(calendarDayOf(d));
+      const { groomed, activities, desensitizing } = dayFacts(d);
       groomedCount += groomed ? 1 : 0;
+      desensitizedCount += desensitizing ? 1 : 0;
       const result = applyTraitDay(
         traits,
         {
@@ -340,7 +382,8 @@ export async function evaluateHorseTraitReveal(
           groomedDays: groomedCount,
           neglectedDays: d - groomedCount,
           dayOfLife: d,
-          activities: groomed ? activitiesOn(groomedDays, calendarDayOf(d)) : [],
+          activities,
+          desensitizedDays: desensitizedCount,
         },
         settings,
         rng,

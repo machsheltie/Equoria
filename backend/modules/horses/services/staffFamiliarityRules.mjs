@@ -14,6 +14,8 @@
  *   3. staff compatibility: positive +1, neutral 0, negative -1; for a groom, an active
  *      Excitable horse also finds an Energetic groom incompatible: -1 more
  *      (Equoria-p0jtz, owner ruling 2026-12-07, Q-DESK-444), on its own breakdown line;
+ *      an active Brave horse finds an Energetic groom or a Daring rider favorable: +1 more
+ *      (Equoria-s5zpx, owner ruling 2026-12-07, Q-DESK-513), on its own breakdown line;
  *   4. Affectionate +2; Playful +1 for a groom on a foal enrichment day (Equoria-rqyh2, owner
  *      ruling 2026-12-07, Q-DESK-444), on its own breakdown line. Both are the horse's own
  *      traits, not staff pairings, so 5-7 never touch them;
@@ -30,8 +32,9 @@
  *     compatibility stays within -1..+1;
  *   - trainer: the sign of trainerCompatibility (constants/trainerCompatibility.mjs).
  *     Familiarity only: ordinary training stays a flat +5 and nothing here touches it;
- *   - rider: no general table. Only the explicit trait rule: an active Fearful or
- *     Insecure horse finds Daring and Competitive riders incompatible.
+ *   - rider: no general table. Only the explicit trait rules: an active Fearful or
+ *     Insecure horse finds Daring and Competitive riders incompatible, and an active
+ *     Brave horse finds a Daring rider favorable.
  *
  * Starting score of a genuinely new pair: 0; 5 with People Trusting; 10 for a new
  * rider with Adaptable when any prior rider pair of the horse reached 80. The larger
@@ -104,6 +107,41 @@ export function excitableGroomPoints({ kind, staffPersonality, activeTraits }) {
     activeTraits.has(excitableFamiliarityRule.trait) &&
     lower(staffPersonality) === excitableFamiliarityRule.groomPersonality
     ? excitableFamiliarityRule.points
+    : 0;
+}
+
+/**
+ * Brave (Equoria-s5zpx; owner ruling 2026-12-07, Q-DESK-513 A): an active Brave horse finds
+ * an Energetic groom and a Daring rider favorable, +1 a day to that pair's familiarity.
+ * Every other groom and rider personality, and every trainer, gets nothing from it. It is a
+ * staff-personality term, so it joins the personality points and an active Aloof cancels it.
+ */
+export const braveFamiliarityRule = Object.freeze({
+  trait: 'brave',
+  personalities: Object.freeze({ groom: 'energetic', rider: 'daring' }),
+  points: 1,
+});
+
+if (!groomPersonalityValues.includes(braveFamiliarityRule.personalities.groom)) {
+  throw new Error(
+    `[staffFamiliarityRules] "${braveFamiliarityRule.personalities.groom}" is not a canonical groom personality`,
+  );
+}
+
+/**
+ * The Brave points for one pair: +1 for an active Brave horse with an Energetic groom or a
+ * Daring rider, otherwise 0.
+ * @param {{kind:string, staffPersonality:string|null, activeTraits:Set<string>}} input
+ * @returns {number}
+ */
+export function braveStaffPoints({ kind, staffPersonality, activeTraits }) {
+  const favored = own(braveFamiliarityRule.personalities, kind)
+    ? braveFamiliarityRule.personalities[kind]
+    : null;
+  return favored !== null &&
+    activeTraits.has(braveFamiliarityRule.trait) &&
+    lower(staffPersonality) === favored
+    ? braveFamiliarityRule.points
     : 0;
 }
 
@@ -241,6 +279,12 @@ export function dailyFamiliarityGain({
   if (excitablePoints !== 0) {
     breakdown.push(line('excitable', playerTraitLabel('excitable'), excitablePoints));
   }
+  // Brave with an Energetic groom or a Daring rider: a favorable pairing on its own line,
+  // part of the personality points, so Aloof takes it back below.
+  const bravePoints = braveStaffPoints({ kind, staffPersonality, activeTraits });
+  if (bravePoints !== 0) {
+    breakdown.push(line('brave', playerTraitLabel('brave'), bravePoints));
+  }
 
   // 4. Affectionate.
   if (activeTraits.has('affectionate')) {
@@ -254,7 +298,7 @@ export function dailyFamiliarityGain({
   }
 
   // 5-7 act on the personality points only.
-  let personalityPoints = compatibility + excitablePoints;
+  let personalityPoints = compatibility + excitablePoints + bravePoints;
   if (personalityPoints < 0 && activeTraits.has('adaptable')) {
     breakdown.push(line('adaptable', playerTraitLabel('adaptable'), 1));
     personalityPoints += 1;

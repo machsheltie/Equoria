@@ -18,8 +18,9 @@ import { rankScoredEntries, scoreShowEntries } from '../services/competitionScor
  * active Heart (luck floor), an active Fragile (-1% in twelve strenuous
  * disciplines), an active Biddable (+3% where the matrix marks Willing
  * Positive), an active Competitive (+3% with a Competitive rider, read from
- * the active assignment below) and an active Excitable (-3% in eleven calm or
- * precise disciplines of a ridden show) touch its own score; the rest are read only so a rider's hidden
+ * the active assignment below), an active Excitable (-3% in eleven calm or
+ * precise disciplines of a ridden show) and an active Brave (+3% where the matrix
+ * marks Bold Positive) touch its own score; the rest are read only so a rider's hidden
  * trait items can match them (owner ruling q331).
  */
 export const scoringHorseSelect = {

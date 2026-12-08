@@ -52,6 +52,8 @@ const inputKeys = [
   'base',
   // Equoria-hvvt5: Biddable's +3% is recorded as its own term (0 when not applied).
   'biddablePercent',
+  // Equoria-s5zpx: Brave's +3% where the matrix marks Bold Positive is its own term (0 when not applied).
+  'bravePercent',
   // Equoria-8fvwf: Competitive's +3% with a Competitive rider is its own term (0 when not applied).
   'competitivePercent',
   // Equoria-p0jtz: Excitable's -3% in its eleven disciplines is its own term (0 when not applied).

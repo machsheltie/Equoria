@@ -21,6 +21,7 @@ import { fragilePercent, hasActiveFragile } from '../rules/fragilePenalty.mjs';
 import { biddablePercent, hasActiveBiddable } from '../rules/biddableAffinity.mjs';
 import { competitivePercent, hasActiveCompetitive } from '../rules/competitiveRiderSynergy.mjs';
 import { excitablePercent, hasActiveExcitable } from '../rules/excitablePenalty.mjs';
+import { bravePercent, hasActiveBrave } from '../rules/braveAffinity.mjs';
 import { stagedRankingProblem } from '../rules/stagedRanking.mjs';
 import { riderGrowthPoints } from '../../../constants/staffGrowth.mjs';
 import { hiddenTraitSet, visibleTraitKeys } from '../../traits/index.mjs';
@@ -141,7 +142,7 @@ export function applyPercentTerms(base, percentTerms) {
  * decision A). The percent terms are luck (+1..+10%; an active Heart floors the
  * luck term at +5%, which the breakdown records as rolledLuckPercent and
  * luckPercent), the rider's bonus minus penalty, temperament (+5 / 0 / -5, B6) and health (+5 / +3 / 0 / -3 / -5,
- * decision C). Traits change the score in only five ways: an active Heart floors
+ * decision C). Traits change the score in only six ways: an active Heart floors
  * the luck term at +5% (above), an active Fragile adds its own -1% term in
  * twelve strenuous disciplines (fragilePercent, rules/fragilePenalty.mjs), an
  * active Biddable adds its own +3% term where the temperament matrix marks Willing
@@ -149,7 +150,9 @@ export function applyPercentTerms(base, percentTerms) {
  * Competitive adds its own +3% term when the entry's assigned rider is Competitive
  * (competitivePercent, rules/competitiveRiderSynergy.mjs), and an active Excitable
  * adds its own -3% term in eleven calm or precise disciplines of a ridden show
- * (excitablePercent, rules/excitablePenalty.mjs); every other trait adds
+ * (excitablePercent, rules/excitablePenalty.mjs), and an active Brave adds its own +3%
+ * term where the temperament matrix marks Bold as Positive (bravePercent,
+ * rules/braveAffinity.mjs); every other trait adds
  * nothing until it is reworked. Before B5, luck was
  * ±9 points added to the base and the rider was a second multiplication.
  *
@@ -243,7 +246,8 @@ export function scoreShowEntries({
         : 0;
     // Owner ruling 2026-10-23 (Equoria-k1p62): traits contribute nothing to a
     // show score until they are reworked (only Heart's luck floor, Fragile's -1%,
-    // Biddable's +3%, Competitive's +3% and Excitable's -3% have been reworked so far),
+    // Biddable's +3%, Competitive's +3%, Excitable's -3% and Brave's +3% have been reworked
+    // so far),
     // and flags are traits (2026-10-19),
     // so the horse's flags no longer adjust the rider percents (the old
     // applyRiderCompatibility, Equoria-grys6, was deleted with the flag store,
@@ -302,6 +306,13 @@ export function scoreShowEntries({
       active: hasActiveExcitable(h.epigeneticModifiers),
       showType: show.showType,
     });
+    // Brave (Equoria-s5zpx, Q-DESK-513): +3% in a ridden show where the matrix marks Bold
+    // +1, a separate recorded term; conformation, parade and legacy disciplines get 0.
+    const braveTerm = bravePercent({
+      discipline: show.discipline,
+      active: hasActiveBrave(h.epigeneticModifiers),
+      showType: show.showType,
+    });
     const percentTerms = [
       luckPercent,
       riderPercent,
@@ -311,6 +322,7 @@ export function scoreShowEntries({
       biddableTerm,
       competitiveTerm,
       excitableTerm,
+      braveTerm,
     ];
     const breakdown = {
       base,
@@ -326,6 +338,7 @@ export function scoreShowEntries({
       biddablePercent: biddableTerm,
       competitivePercent: competitiveTerm,
       excitablePercent: excitableTerm,
+      bravePercent: braveTerm,
     };
 
     return {

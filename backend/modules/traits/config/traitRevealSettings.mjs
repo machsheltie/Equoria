@@ -87,6 +87,24 @@ export const traitRevealSettings = Object.freeze({
     chance: 0.35,
     lastDayOfLife: 21,
   }),
+
+  /**
+   * Brave (owner ruling 2026-12-07, Q-DESK-513 A; Equoria-s5zpx): "a desensitizing
+   * groom activity counts double toward revealing Brave before 3." A groomed day of
+   * life up to lastDayOfLife (the last day before age 3) on which the groom did one
+   * of these activities counts `unitsPerDay` groomed days toward Brave's gate instead
+   * of one, once per game day however many such activities the day holds. It only
+   * moves a Brave the horse carries (hidden, or dormant to turn back on); the gate,
+   * the daily chance and every other trait's count are unchanged. The ids are the
+   * foal care activity ids the "groom horse" press stores
+   * (modules/grooms/services/foalCareSchedule.mjs).
+   */
+  braveDesensitization: Object.freeze({
+    trait: 'brave',
+    activities: Object.freeze(['desensitization', 'noiseDesensitization', 'tackDesensitization']),
+    unitsPerDay: 2,
+    lastDayOfLife: 21,
+  }),
 });
 
 export default traitRevealSettings;

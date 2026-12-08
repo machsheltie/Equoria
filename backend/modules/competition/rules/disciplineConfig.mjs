@@ -1,7 +1,11 @@
 import { getDisciplineStats, isKnownDiscipline } from './disciplineRules.mjs';
+import { braveFavorsDiscipline, braveTraitKey } from './braveAffinity.mjs';
 
 // Discipline metadata returned by GET /competition/disciplines. The scorer
 // reads its own ruled modifiers, and the stat triples come from disciplineRules.
+// Brave is never listed here by hand (Equoria-s5zpx, Q-DESK-513): it is added
+// to `beneficial` exactly where the temperament matrix marks Bold as Positive,
+// the same test the scorer applies, so the two cannot drift.
 const traitsByDiscipline = {
   'Western Pleasure': {
     beneficial: ['peopleTrusting', 'focused'],
@@ -12,11 +16,11 @@ const traitsByDiscipline = {
     detrimental: [],
   },
   Cutting: {
-    beneficial: ['brave', 'focused'],
+    beneficial: ['focused'],
     detrimental: ['fearful'],
   },
   'Barrel Racing': {
-    beneficial: ['focused', 'brave'],
+    beneficial: ['focused'],
     detrimental: [],
   },
   Roping: {
@@ -28,7 +32,7 @@ const traitsByDiscipline = {
     detrimental: [],
   },
   Rodeo: {
-    beneficial: ['brave', 'resilient'],
+    beneficial: ['resilient'],
     detrimental: ['fearful'],
   },
   Hunter: {
@@ -44,7 +48,7 @@ const traitsByDiscipline = {
     detrimental: [],
   },
   Eventing: {
-    beneficial: ['brave', 'resilient', 'focused'],
+    beneficial: ['resilient', 'focused'],
     detrimental: ['fearful'],
   },
   Dressage: {
@@ -52,7 +56,7 @@ const traitsByDiscipline = {
     detrimental: [],
   },
   'Show Jumping': {
-    beneficial: ['brave', 'focused'],
+    beneficial: ['focused'],
     detrimental: ['fearful'],
   },
   Vaulting: {
@@ -60,11 +64,11 @@ const traitsByDiscipline = {
     detrimental: [],
   },
   Polo: {
-    beneficial: ['brave', 'focused'],
+    beneficial: ['focused'],
     detrimental: ['fearful'],
   },
   'Cross Country': {
-    beneficial: ['brave', 'resilient'],
+    beneficial: ['resilient'],
     detrimental: ['fearful'],
   },
   'Combined Driving': {
@@ -86,11 +90,11 @@ const traitsByDiscipline = {
     detrimental: [],
   },
   Steeplechase: {
-    beneficial: ['resilient', 'brave'],
+    beneficial: ['resilient'],
     detrimental: ['fearful'],
   },
   Racing: {
-    beneficial: ['focused', 'brave', 'resilient'],
+    beneficial: ['focused', 'resilient'],
     detrimental: [],
   },
   'Harness Racing': {
@@ -110,7 +114,9 @@ export function getDisciplineConfig(discipline) {
   }
   const { beneficial, detrimental } = traitsByDiscipline[discipline];
   return {
-    beneficial: [...beneficial],
+    beneficial: braveFavorsDiscipline(discipline)
+      ? [...beneficial, braveTraitKey]
+      : [...beneficial],
     detrimental: [...detrimental],
     stats: [...getDisciplineStats(discipline)],
   };

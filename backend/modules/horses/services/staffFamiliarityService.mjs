@@ -460,6 +460,8 @@ const breakdownKeys = new Set([
   'personalityClash',
   // Equoria-p0jtz: an active Excitable horse with an Energetic groom.
   'excitable',
+  // Equoria-s5zpx: an active Brave horse with an Energetic groom or a Daring rider.
+  'brave',
   'affectionate',
   // Equoria-rqyh2: an active Playful foal's enrichment day with its groom.
   'playful',

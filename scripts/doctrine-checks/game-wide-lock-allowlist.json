@@ -738,6 +738,7 @@
       "backend/modules/admin/services/auditLogRetentionService.mjs",
       "backend/modules/community/services/hallOfFameService.mjs",
       "backend/modules/competition/rules/biddableAffinity.mjs",
+      "backend/modules/competition/rules/braveAffinity.mjs",
       "backend/modules/competition/rules/competitionRewards.mjs",
       "backend/modules/competition/rules/competitiveRiderSynergy.mjs",
       "backend/modules/competition/rules/disciplineRules.mjs",

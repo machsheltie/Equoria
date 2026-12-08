@@ -130,7 +130,10 @@ describe('Biddable that is not active is inert in every Willing-positive discipl
       hidden: ['biddable'],
       dormant: [],
     },
-    'another positive trait': { positive: ['brave'], negative: [], hidden: [], dormant: [] },
+    // Old contract: Brave stood in as a positive trait with no show effect. Owner ruling
+    // 2026-12-07 (Q-DESK-513 A, Equoria-s5zpx) gave Brave its own +3% where Bold is +1, so
+    // Affectionate (familiarity only, never a show score) stands in instead.
+    'another positive trait': { positive: ['affectionate'], negative: [], hidden: [], dormant: [] },
     'Biddable in the negative list (wrong polarity)': {
       positive: [],
       negative: ['biddable'],
