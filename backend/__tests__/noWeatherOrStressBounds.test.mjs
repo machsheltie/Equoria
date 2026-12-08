@@ -471,10 +471,13 @@ describe('check-no-weather-or-stress: shown whitespace, split real words and hid
   const wordDoc = body => `<w:document ${wordNs}><w:body>${body}</w:body></w:document>`;
   const slide = body => `<p:sld ${drawingNs}><p:txBody>${body}</p:txBody></p:sld>`;
 
-  it('keeps whitespace PowerPoint shows in a:t and xml:space set on an ancestor, and still joins runs a reader sees joined', () => {
+  // Round 1 kept these apart (clean). Review-1 finding 4 and the fail-closed ruling
+  // (round 2): the trimmed reading is searched too, so every case is a finding.
+  it('searches a:t, an inherited xml:space and document properties trimmed too, so runs a reader may show joined are flagged', () => {
     const root = makeTree({ 'backend/modules/x/ok.mjs': 'ok\n' });
     const doc = (rel, name, xml) => writeBytes(root, rel, makeZip([{ name, data: xml }]));
-    // Shown apart: "Brush his tresses", "Don't sweat her", "his tresses".
+    // Apart in the kept reading, joined in the trimmed one: "Brush his tresses",
+    // "Don't sweat her", "his tresses".
     doc(
       'docs/features/shownSpace.pptx',
       'ppt/slides/slide1.xml',
@@ -490,7 +493,7 @@ describe('check-no-weather-or-stress: shown whitespace, split real words and hid
       'word/document.xml',
       wordDoc('<w:p xml:space="preserve"><w:r><w:t>his </w:t></w:r><w:r><w:t>tresses</w:t></w:r></w:p>'),
     );
-    // Separate document properties are separate texts.
+    // Separate document properties, joined like any other elements.
     doc(
       'docs/features/core.docx',
       'docProps/core.xml',
@@ -517,8 +520,12 @@ describe('check-no-weather-or-stress: shown whitespace, split real words and hid
     );
     const detail = scanWeatherAndStressDetailed(root);
     expect(found(detail)).toEqual([
+      'docs/features/chart.docx!/word/charts/chart1.xml:1',
+      'docs/features/core.docx!/docProps/core.xml:1',
       'docs/features/defaultInside.docx!/word/document.xml:1',
+      'docs/features/inherited.docx!/word/document.xml:1',
       'docs/features/preserveGap.docx!/word/document.xml:1',
+      'docs/features/shownSpace.pptx!/ppt/slides/slide1.xml:1',
       'docs/features/slideGap.pptx!/ppt/slides/slide1.xml:1',
     ]);
   });
@@ -537,7 +544,13 @@ describe('check-no-weather-or-stress: shown whitespace, split real words and hid
 
   it('allows Seamstress split across Word runs, and still flags stress the runs do not join into it', () => {
     const root = makeTree({ 'backend/modules/x/ok.mjs': 'ok\n' });
-    const doc = (rel, body) => writeBytes(root, rel, makeZip([{ name: 'word/document.xml', data: wordDoc(body) }]));
+    // A real Office package: the allowance applies only to its Word parts (round 2).
+    const contentTypes = {
+      name: '[Content_Types].xml',
+      data: '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
+    };
+    const doc = (rel, body) =>
+      writeBytes(root, rel, makeZip([contentTypes, { name: 'word/document.xml', data: wordDoc(body) }]));
     doc('docs/features/seam.docx', '<w:p><w:r><w:t>The Seam</w:t></w:r><w:r><w:t>stress sews</w:t></w:r></w:p>');
     doc(
       'docs/features/seamLines.docx',
@@ -558,8 +571,8 @@ describe('check-no-weather-or-stress: shown whitespace, split real words and hid
       'docs/features/capital.docx!/word/document.xml:1',
       'docs/features/longer.docx!/word/document.xml:1',
       'docs/features/tagWord.docx!/word/document.xml:1',
-      // Found in the joined text, where the paragraph end is a line break.
-      'docs/features/twoParas.docx!/word/document.xml:2',
+      // A paragraph end is not a run boundary, so the source keeps "stress" (round 2).
+      'docs/features/twoParas.docx!/word/document.xml:1',
     ]);
   });
 
@@ -570,7 +583,8 @@ describe('check-no-weather-or-stress: shown whitespace, split real words and hid
       'frontend/public/zwsp.html': '<p>Calm</p>\n<p>Wea&ZeroWidthSpace;ther</p>\n',
       'frontend/src/zw.tsx': 'export const A = () => <p>Wea​ther and S⁠tress</p>;\n',
       'frontend/src/softRef.tsx': 'export const B = () => <p>Str&#xAD;ess</p>;\n',
-      // The allowed word stays allowed with a soft hyphen in it.
+      // Round 1 allowed a soft hyphen inside the allowed word; round 2 (review-1
+      // finding 3) allows no character inside it, so it is a finding.
       'frontend/src/seam.tsx': 'export const C = () => <p>Seam­stress</p>;\n',
     });
     const doc = (rel, body) => writeBytes(root, rel, makeZip([{ name: 'word/document.xml', data: wordDoc(body) }]));
@@ -596,8 +610,169 @@ describe('check-no-weather-or-stress: shown whitespace, split real words and hid
       'frontend/public/shy.html:1',
       'frontend/public/shy.html:2',
       'frontend/public/zwsp.html:2',
+      'frontend/src/seam.tsx:1',
       'frontend/src/softRef.tsx:1',
       'frontend/src/zw.tsx:1',
+    ]);
+  });
+});
+
+describe('check-no-weather-or-stress: the Seamstress allowance and the Office readings fail closed (Equoria-3vx0w.2 review-1)', () => {
+  const wordNs = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  const contentTypes = {
+    name: '[Content_Types].xml',
+    data: '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
+  };
+  const wordDoc = body => `<w:document ${wordNs}><w:body>${body}</w:body></w:document>`;
+  const splitRuns = '<w:p><w:r><w:t>Seam</w:t></w:r>\n<w:r><w:t>stress</w:t></w:r></w:p>';
+  const docx = (root, rel, body) =>
+    writeBytes(root, rel, makeZip([contentTypes, { name: 'word/document.xml', data: wordDoc(body) }]));
+
+  it('allows a split Seamstress only in a Word part of a package, never in HTML or SVG that names the Office namespace', () => {
+    const root = makeTree({ 'backend/modules/x/ok.mjs': 'ok\n' });
+    const zip = (rel, name, data, entries = []) => writeBytes(root, rel, makeZip([...entries, { name, data }]));
+    zip(
+      'docs/features/inline.zip',
+      'index.html',
+      '<html data="schemas.openxmlformats.org"><body><p>Seam <b>stress</b></p></body></html>',
+    );
+    zip(
+      'docs/features/paras.zip',
+      'index.html',
+      '<html data="schemas.openxmlformats.org"><body><p>Seam </p><p>stress</p></body></html>',
+    );
+    zip(
+      'docs/features/art.zip',
+      'art.svg',
+      `<svg xmlns="http://www.w3.org/2000/svg" ${wordNs}><text>${splitRuns}</text></svg>`,
+    );
+    // Word markup in a part that is not .xml, outside a package, or rendered by a stylesheet.
+    zip('docs/features/page.docx', 'word/page.html', wordDoc(splitRuns), [contentTypes]);
+    zip('docs/features/loose.zip', 'word/document.xml', wordDoc(splitRuns));
+    zip(
+      'docs/features/styled.docx',
+      'word/document.xml',
+      `<?xml-stylesheet type="text/css" href="s.css"?>${wordDoc(splitRuns)}`,
+      [contentTypes],
+    );
+    // Still allowed: a real Word part.
+    docx(root, 'docs/features/real.docx', '<w:p><w:r><w:t>The Seam</w:t></w:r><w:r><w:t>stress sews</w:t></w:r></w:p>');
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(found(detail)).toEqual([
+      'docs/features/art.zip!/art.svg:2',
+      'docs/features/inline.zip!/index.html:1',
+      'docs/features/loose.zip!/word/document.xml:2',
+      'docs/features/page.docx!/word/page.html:2',
+      'docs/features/paras.zip!/index.html:1',
+      'docs/features/styled.docx!/word/document.xml:2',
+    ]);
+  });
+
+  it('keeps the finding when anything but a run boundary between runs of the same formatting splits Seamstress', () => {
+    const root = makeTree({ 'backend/modules/x/ok.mjs': 'ok\n' });
+    const between = {
+      hyphen: '<w:r><w:noBreakHyphen/></w:r>',
+      drawing: '<w:r><w:drawing><wp:inline/></w:drawing></w:r>',
+      symbol: '<w:r><w:sym w:font="Symbol" w:char="F02D"/></w:r>',
+      tab: '<w:r><w:ptab w:relativeTo="margin" w:alignment="center" w:leader="none"/></w:r>',
+      footnote: '<w:r><w:footnoteReference w:id="1"/></w:r>',
+      comment: '<!-- note -->',
+    };
+    for (const [key, xml] of Object.entries(between)) {
+      docx(
+        root,
+        `docs/features/${key}.docx`,
+        `<w:p><w:r><w:t>Seam</w:t></w:r>${xml}<w:r><w:t>stress</w:t></w:r></w:p>`,
+      );
+    }
+    docx(
+      root,
+      'docs/features/softHyphen.docx',
+      '<w:p><w:r><w:t>Seam</w:t><w:softHyphen/><w:t>stress</w:t></w:r></w:p>',
+    );
+    // "Seam" hidden by its own formatting leaves "stress" shown.
+    docx(
+      root,
+      'docs/features/hiddenStyle.docx',
+      '<w:p><w:r><w:rPr><w:rStyle w:val="Hidden"/></w:rPr><w:t>Seam</w:t></w:r><w:r><w:t>stress</w:t></w:r></w:p>',
+    );
+    docx(
+      root,
+      'docs/features/white.docx',
+      '<w:p><w:r><w:rPr><w:color w:val="FFFFFF"/></w:rPr><w:t>Seam</w:t></w:r><w:r><w:t>stress</w:t></w:r></w:p>',
+    );
+    // Still allowed: the same formatting on both runs, a proofing mark and a bookmark between them.
+    docx(
+      root,
+      'docs/features/same.docx',
+      '<w:p>\n<w:r><w:rPr><w:i/></w:rPr><w:t>Seam</w:t></w:r>\n<w:proofErr w:type="spellStart"/><w:bookmarkStart w:id="0" w:name="a"/>\n<w:r w:rsidR="00AB12"><w:rPr><w:i/></w:rPr><w:t>stress</w:t></w:r>\n</w:p>',
+    );
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(found(detail)).toEqual(
+      [...Object.keys(between), 'softHyphen', 'hiddenStyle', 'white']
+        .map(key => `docs/features/${key}.docx!/word/document.xml:1`)
+        .sort(),
+    );
+  });
+
+  it('allows no character inside Seamstress, invisible or blank', () => {
+    const root = makeTree({
+      'backend/modules/x/ok.mjs': 'ok\n',
+      'docs/features/filler.md': 'Seam\u3164stress\n',
+      'docs/features/halfwidth.md': 'Seam\uFFA0stress\n',
+      'docs/features/choseong.md': 'Seam\u115Fstress\n',
+      'docs/features/softHyphen.md': 'Seam\u00ADstress\n',
+      'docs/features/zeroWidth.md': 'Seam\u200Bstress\n',
+      'docs/features/plain.md': 'The Seamstress sews.\n',
+    });
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(found(detail)).toEqual([
+      'docs/features/choseong.md:1',
+      'docs/features/filler.md:1',
+      'docs/features/halfwidth.md:1',
+      'docs/features/softHyphen.md:1',
+      'docs/features/zeroWidth.md:1',
+    ]);
+  });
+
+  it('searches Word and PowerPoint text both trimmed and with the whitespace a reader may see', () => {
+    const root = makeTree({ 'backend/modules/x/ok.mjs': 'ok\n' });
+    const zip = (rel, name, data) => writeBytes(root, rel, makeZip([contentTypes, { name, data }]));
+    // Trimmed reading: preserve inherited from w:body, and a:t, may be read as joined.
+    zip(
+      'docs/features/inherited.docx',
+      'word/document.xml',
+      `<w:document ${wordNs}><w:body xml:space="preserve"><w:p><w:r><w:t>Wea </w:t></w:r><w:r><w:t>ther</w:t></w:r></w:p></w:body></w:document>`,
+    );
+    zip(
+      'docs/features/slide.pptx',
+      'ppt/slides/slide1.xml',
+      '<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:p><a:r><a:t>Wea </a:t></a:r><a:r><a:t>ther</a:t></a:r></a:p></p:sld>',
+    );
+    // Shown reading: the space a reader may see keeps "stress" apart from "Seam",
+    // inherited, or after a comment inside the text.
+    docx(
+      root,
+      'docs/features/seamSpace.docx',
+      '<w:p xml:space="preserve"><w:r><w:t>Seam </w:t></w:r><w:r><w:t>s</w:t></w:r><w:r><w:t>tress</w:t></w:r></w:p>',
+    );
+    docx(
+      root,
+      'docs/features/seamComment.docx',
+      '<w:p><w:r><w:t xml:space="preserve">Seam<!-- note --> </w:t></w:r><w:r><w:t>s</w:t></w:r><w:r><w:t>tress</w:t></w:r></w:p>',
+    );
+    // Clean in both readings: a space Word keeps on the w:t itself.
+    docx(
+      root,
+      'docs/features/tresses.docx',
+      '<w:p><w:r><w:t xml:space="preserve">his </w:t></w:r><w:r><w:t>tresses</w:t></w:r></w:p>',
+    );
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(found(detail)).toEqual([
+      'docs/features/inherited.docx!/word/document.xml:1',
+      'docs/features/seamComment.docx!/word/document.xml:1',
+      'docs/features/seamSpace.docx!/word/document.xml:1',
+      'docs/features/slide.pptx!/ppt/slides/slide1.xml:1',
     ]);
   });
 });
