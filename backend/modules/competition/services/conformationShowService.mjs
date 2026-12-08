@@ -24,6 +24,7 @@ import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { badHealthMessage, hasBadHealth } from '../../../utils/horseHealth.mjs';
 import { checkGroomMayWork } from '../../grooms/index.mjs';
+import { invalidateHorseXpCaches } from '../../horses/index.mjs';
 import { EntryRefusalError } from './entryEligibility.mjs';
 import { ensureGrowthProfileTx } from '../../../services/staffGrowthService.mjs';
 
@@ -286,10 +287,34 @@ async function executeConformationShowRun(showId, { now = new Date(), rng = Math
 
   // Equoria-2ksil: a transient P2028 interactive-transaction timeout becomes a
   // retryable 503 (RetryableTransactionError); every other fault is rethrown.
-  return withRetryableTxMapping(
+  const run = await withRetryableTxMapping(
     prisma.$transaction(tx => runConformationShowTx(tx, show, { now, rng }), { timeout: 30000 }),
     { message: 'The server is busy executing the show, please retry in a moment.' },
   );
+  await dropHorsePointsCaches(run.results);
+  return run;
+}
+
+/**
+ * Equoria-k1p62.9 (Codex round-1208d): the Points status and history are cached
+ * for 60s. The settlement has committed, so drop them for every horse awarded
+ * Points and the owner sees the award at once. After commit, never inside the
+ * transaction; fail-soft (the award stands), like the ridden-show executor.
+ * Every settlement path (normal, held-then-published, nightly retry) ends here.
+ */
+async function dropHorsePointsCaches(results) {
+  for (const { horseId, horsePoints } of results) {
+    if (!(horsePoints > 0)) {
+      continue;
+    }
+    try {
+      await invalidateHorseXpCaches(horseId);
+    } catch (cacheErr) {
+      logger.error(
+        `[conformationShowService] Failed to invalidate XP caches for horse ${horseId}: ${cacheErr.message}`,
+      );
+    }
+  }
 }
 
 /**
