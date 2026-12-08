@@ -90,191 +90,243 @@
   ],
   "cronNamesNotAllRow": [
     {
+      "name": "schedule",
+      "files": ["backend/utils/notificationService.mjs"],
+      "reason": "schedule(userId) of the prune scheduler createPruneScheduler returns (notificationService's defaultPruneScheduler, under schedulePrune): queues pruneOldNotifications for the one user it is handed, which keeps that user's newest notifications; never another player's rows."
+    },
+    {
       "name": "stop",
+      "files": ["backend/services/cronJobs.mjs"],
       "reason": "CronJobService.stop(): stops the scheduled tasks; runs no job."
     },
     {
       "name": "stopCronJobs",
+      "files": ["backend/services/cronJobService.mjs"],
       "reason": "Calls CronJobService.stop(); runs no job."
     },
     {
       "name": "getCronJobStatus",
+      "files": ["backend/services/cronJobService.mjs"],
       "reason": "Reads the scheduler's in-memory task map; no database access."
     },
     {
       "name": "getStatus",
+      "files": ["backend/services/cronJobs.mjs"],
       "reason": "Reads the scheduler's in-memory task map; no database access."
     },
     {
       "name": "heartbeats",
+      "files": ["backend/services/cronJobs.mjs"],
       "reason": "Getter for the monitor's in-memory heartbeat Map; no database access."
     },
     {
       "name": "staleAlertState",
+      "files": ["backend/services/cronJobs.mjs"],
       "reason": "Getter for the monitor's in-memory stale-alert Map; no database access."
     },
     {
       "name": "recordHeartbeat",
+      "files": ["backend/services/cronJobs.mjs", "backend/services/jobs/cronJobMonitor.mjs"],
       "reason": "Sets one job's entry in the in-memory heartbeat Map; no database access."
     },
     {
       "name": "runWithHeartbeat",
+      "files": ["backend/services/cronJobs.mjs", "backend/services/jobs/cronJobMonitor.mjs"],
       "reason": "Runs the handler it is handed (a test's handler is scanned where the test writes it), reads the nightly-job hold and inserts one CronRunLog row for that run; it changes no existing row."
     },
     {
       "name": "persistRunLog",
+      "files": ["backend/services/cronJobs.mjs", "backend/services/jobs/cronJobMonitor.mjs"],
       "reason": "Inserts one CronRunLog row for the run it is handed; it changes no existing row."
     },
     {
       "name": "summarizeResult",
+      "files": ["backend/services/cronJobs.mjs", "backend/services/jobs/cronJobMonitor.mjs"],
       "reason": "Pure: shapes a job result for the run log."
     },
     {
       "name": "evaluateStaleAlerts",
+      "files": ["backend/services/cronJobs.mjs", "backend/services/jobs/cronJobMonitor.mjs"],
       "reason": "Compares an in-memory health snapshot with the clock and logs a warning; no database writes."
     },
     {
       "name": "getHealth",
+      "files": ["backend/services/cronJobs.mjs", "backend/services/jobs/cronJobMonitor.mjs"],
       "reason": "Builds the health snapshot from in-memory heartbeats; no database access."
     },
     {
       "name": "getHealthWithHistory",
+      "files": ["backend/services/cronJobs.mjs", "backend/services/jobs/cronJobMonitor.mjs"],
       "reason": "getHealth plus a read of recent CronRunLog rows; no writes."
     },
     {
       "name": "logAgingSummary",
+      "files": ["backend/services/cronJobs.mjs", "backend/services/jobs/impl/horseAging.mjs"],
       "reason": "Writes the aging summary to the logger only; no database access."
     },
     {
       "name": "recordCoverageSnapshot",
+      "files": ["backend/services/apiDocumentationService.mjs"],
       "reason": "Inserts one new documentation-coverage snapshot row; it changes and deletes no existing row (the purge under recordDocCoverageSnapshot is purgeExpiredDocCoverageSnapshots, catalogued)."
     },
     {
       "name": "recordShowFailure",
+      "files": ["backend/modules/competition/shows/showFailureLog.mjs"],
       "reason": "Inserts one CronRunLog failure row for the one show id it is handed; it changes no existing row (the reaper's all-show pass is reapStaleExecutingShows, catalogued)."
     },
     {
       "name": "sameGameClockDaysLater",
+      "files": ["backend/utils/gameTime.mjs"],
       "reason": "Pure date arithmetic on the Eastern game clock."
     },
     {
       "name": "updateHorseAge",
+      "files": ["backend/utils/horseAgingSystem.mjs"],
       "reason": "updateHorseAge(horseId): acts on the one horse it is handed; every query is keyed by that horse."
     },
     {
       "name": "writeHorseAgeTx",
+      "files": ["backend/utils/horseAgingSystem.mjs"],
       "reason": "writeHorseAgeTx(tx, horseId, plan): acts on the one horse it is handed; every query is keyed by that horse."
     },
     {
       "name": "writeBirthdayTx",
+      "files": ["backend/modules/horses/services/horseRetirementStaff.mjs"],
       "reason": "writeBirthdayTx(tx, { horseId, ... }): acts on the one horse it is handed; every query is keyed by that horse."
     },
     {
       "name": "finishHorseAge",
+      "files": ["backend/utils/horseAgingSystem.mjs"],
       "reason": "finishHorseAge(horse, plan): acts on the one horse it is handed; every query is keyed by that horse."
     },
     {
       "name": "checkForMilestones",
+      "files": ["backend/utils/horseAgingSystem.mjs"],
       "reason": "checkForMilestones(horseId, previousAge, newAge): acts on the one horse it is handed; every query is keyed by that horse."
     },
     {
       "name": "releaseStaffIfRetiredTx",
+      "files": ["backend/modules/horses/services/horseRetirementStaff.mjs"],
       "reason": "releaseStaffIfRetiredTx(tx, horseId): acts on the one horse it is handed; every query is keyed by that horse."
     },
     {
       "name": "addXpToHorseCore",
+      "files": ["backend/modules/horses/services/horseXpModelService.mjs"],
       "reason": "addXpToHorseCore(db, horseId, amount, reason): acts on the one horse it is handed; every query is keyed by that horse."
     },
     {
       "name": "addHorseMonthlyTotals",
+      "files": ["backend/utils/monthlyTotals.mjs"],
       "reason": "addHorseMonthlyTotals(db, horseId, increments): acts on the one horse it is handed; every query is keyed by that horse."
     },
     {
       "name": "readGroomedGameDays",
+      "files": ["backend/modules/traits/services/traitRevealEngine.mjs"],
       "reason": "readGroomedGameDays(client, horseId, fromDay, toDay): reads one horse's grooming days; no writes."
     },
     {
       "name": "evaluateHorseTraitReveal",
+      "files": ["backend/modules/traits/services/traitRevealEngine.mjs"],
       "reason": "evaluateHorseTraitReveal(horseId, { ... }): acts on the one horse it is handed; every query is keyed by that horse."
     },
     {
       "name": "logTraitAssignment",
+      "files": ["backend/modules/traits/services/traitHistoryService.mjs"],
       "reason": "logTraitAssignment(traitData): reads the one horse named in traitData and inserts one trait history row for it."
     },
     {
       "name": "foalEnrichmentDoneTx",
+      "files": ["backend/modules/horses/services/foalCarePort.mjs"],
       "reason": "foalEnrichmentDoneTx(tx, { horseId, groomId, ... }): reads one horse's grooming interaction; no writes."
     },
     {
       "name": "getHorseById",
+      "files": ["backend/modules/horses/services/horseRouteQueries.mjs"],
       "reason": "getHorseById(id): reads one horse; no writes."
     },
     {
       "name": "createFoalFromPregnancy",
+      "files": ["backend/modules/horses/services/foalingService.mjs"],
       "reason": "createFoalFromPregnancy({ damId }): foals the one mare it is handed (reads her and her sire, writes her foal and her pregnancy)."
     },
     {
       "name": "createHorse",
+      "files": ["backend/modules/horses/services/horseCreation.mjs"],
       "reason": "createHorse(horseData): inserts the one new horse it is handed; reads breed reference rows."
     },
     {
       "name": "linkBreedingRecordToFoalTx",
+      "files": ["backend/modules/horses/services/foalBirthRecords.mjs"],
       "reason": "linkBreedingRecordToFoalTx(tx, { damId, sireId, foalId }): links the one breeding record of that pair to the foal."
     },
     {
       "name": "gatherLineage",
+      "files": ["backend/modules/horses/services/foalLineage.mjs"],
       "reason": "gatherLineage(sireId, damId, generations): reads the pedigree of the two parents handed; no writes."
     },
     {
       "name": "fetchPedigreeGraph",
+      "files": ["backend/modules/horses/services/pedigreeWalker.mjs"],
       "reason": "fetchPedigreeGraph(rootIds, generations): reads the pedigree of the horses handed; no writes."
     },
     {
       "name": "resolveFoalBirthDiscipline",
+      "files": ["backend/modules/horses/services/birthDiscipline.mjs"],
       "reason": "resolveFoalBirthDiscipline(...): reads the two parents' training logs and horse rows; no writes."
     },
     {
       "name": "resolveFoalBirthStats",
+      "files": ["backend/modules/horses/services/foalBirthStats.mjs"],
       "reason": "resolveFoalBirthStats(...): reads the two parents handed; no writes."
     },
     {
       "name": "resolveFoalLineageStatBonus",
+      "files": ["backend/modules/horses/services/foalLineageStatBonus.mjs"],
       "reason": "resolveFoalLineageStatBonus({ sireId, damId, lineage }): reads the lineage handed; no writes."
     },
     {
       "name": "accrueStaffFamiliarityTx",
+      "files": ["backend/modules/horses/services/staffFamiliarityService.mjs"],
       "reason": "accrueStaffFamiliarityTx(tx, ...): accrues one horse and staff pair's familiarity; the all-pairs pass is the catalogued accrueAssignedStaffFamiliarity."
     },
     {
       "name": "openStaffFamiliarityTx",
+      "files": ["backend/modules/horses/services/staffFamiliarityService.mjs"],
       "reason": "openStaffFamiliarityTx(tx, { kind, horseId, staffId }): opens or touches one horse and staff pair's familiarity row."
     },
     {
       "name": "executeConformationShow",
+      "files": ["backend/modules/competition/services/conformationShowService.mjs"],
       "reason": "executeConformationShow(showId): settles the one show it is handed; the due-show pass is the catalogued settleDueConformationShows."
     },
     {
       "name": "applyConformationRewards",
+      "files": ["backend/modules/competition/services/conformationShowSettlement.mjs"],
       "reason": "applyConformationRewards(tx, placed, ...): rewards the placed entries of one show it is handed."
     },
     {
       "name": "activeGroomsForLegacyEntries",
+      "files": ["backend/modules/competition/services/conformationShowSettlement.mjs"],
       "reason": "activeGroomsForLegacyEntries(tx, entries): reads the grooms of the entries handed; no writes."
     },
     {
       "name": "scoreOrdering",
+      "files": ["backend/modules/competition/shows/showOrdering.mjs"],
       "reason": "scoreOrdering(show, entries, ...): scores the entries of one show; writes only the growth profile of those entries' riders."
     },
     {
       "name": "settleShowFeeEscrow",
+      "files": ["backend/modules/competition/shows/showEscrowTx.mjs"],
       "reason": "settleShowFeeEscrow(showId): settles the one show's fee escrow."
     },
     {
       "name": "settleShowFeeEscrowInTx",
+      "files": ["backend/modules/competition/shows/showEscrowTx.mjs"],
       "reason": "settleShowFeeEscrowInTx(tx, showId): settles the one show's fee escrow."
     },
     {
       "name": "refundUnpaidPrizeShareInTx",
+      "files": ["backend/modules/competition/shows/showEscrowTx.mjs"],
       "reason": "refundUnpaidPrizeShareInTx(tx, { showId, creatorId, amount }): refunds one show's host."
     },
     {
@@ -283,250 +335,332 @@
     },
     {
       "name": "clearStagedOrdering",
+      "files": ["backend/modules/competition/shows/showSettlementRecovery.mjs"],
       "reason": "clearStagedOrdering(showId): clears one show's staged ordering."
     },
     {
       "name": "claimUnsettledPlacementTx",
+      "files": ["backend/modules/competition/shows/showSettlementRecovery.mjs"],
       "reason": "claimUnsettledPlacementTx(tx, show, ...): claims one placement of the one show handed."
     },
     {
       "name": "recordFailedSettlementAttempt",
+      "files": ["backend/modules/competition/shows/showSettlementRecovery.mjs"],
       "reason": "recordFailedSettlementAttempt(showId, { status }): counts a failed attempt on the one show handed."
     },
     {
       "name": "findPartiallySettledShowIds",
+      "files": ["backend/modules/competition/shows/showSettlementRecovery.mjs"],
       "reason": "findPartiallySettledShowIds({ now, showIds }): reads shows (all, or those named); no writes. The repair pass is the catalogued reapStaleExecutingShows / executeClosedShows."
     },
     {
       "name": "settleEntryInTx",
+      "files": ["backend/modules/competition/shows/showExecutionService.mjs"],
       "reason": "settleEntryInTx(tx, ...): settles one entry of one show (its horse, owner and rider)."
     },
     {
       "name": "announceSettledEntry",
+      "files": ["backend/modules/competition/shows/showExecutionService.mjs"],
       "reason": "announceSettledEntry(show, staged, prize): notifies the owner of one settled entry."
     },
     {
       "name": "awardPlacementProgression",
+      "files": ["backend/modules/competition/services/competitionAwards.mjs"],
       "reason": "awardPlacementProgression(db, { horseId, ownerId, ... }): awards one entrant horse and its owner."
     },
     {
       "name": "recordProgressionOnResult",
+      "files": ["backend/modules/competition/services/competitionResultRecord.mjs"],
       "reason": "recordProgressionOnResult(db, { showId, horseId }, ...): updates one competition result."
     },
     {
       "name": "recordSettledResultTotals",
+      "files": ["backend/utils/monthlyTotals.mjs"],
       "reason": "recordSettledResultTotals(db, results, at): adds the monthly totals of the results handed."
     },
     {
       "name": "recordRiddenResultTotals",
+      "files": ["backend/utils/monthlyTotals.mjs"],
       "reason": "recordRiddenResultTotals(db, { show, staged, ... }): adds the monthly totals of one settled entry."
     },
     {
       "name": "addPlayerMonthlyTotals",
+      "files": ["backend/utils/monthlyTotals.mjs"],
       "reason": "addPlayerMonthlyTotals(db, playerId, increments): adds one player's monthly totals."
     },
     {
       "name": "lockUserRowTx",
+      "files": ["backend/modules/competition/shows/showEscrowTx.mjs"],
       "reason": "lockUserRowTx(tx, userId): locks one user row; no writes."
     },
     {
       "name": "lockUserRowsTx",
+      "files": ["backend/modules/competition/shows/showEscrowTx.mjs"],
       "reason": "lockUserRowsTx(tx, userIds): locks the user rows handed; no writes."
     },
     {
       "name": "recordTransaction",
+      "files": ["backend/modules/economy/services/financialLedgerService.mjs"],
       "reason": "recordTransaction(...): inserts one ledger row for the one user it is handed."
     },
     {
       "name": "recordTransactionTx",
+      "files": ["backend/modules/economy/services/financialLedgerService.mjs"],
       "reason": "recordTransactionTx(tx, ...): inserts one ledger row for the one user it is handed."
     },
     {
       "name": "debitMoneyOrThrow",
+      "files": ["backend/modules/economy/services/financialLedgerService.mjs"],
       "reason": "debitMoneyOrThrow(client, userId, ...): debits the one user it is handed."
     },
     {
       "name": "creditSystemAccount",
+      "files": ["backend/modules/economy/services/financialLedgerService.mjs"],
       "reason": "creditSystemAccount(...): credits the one system account it names."
     },
     {
       "name": "debitSystemAccountOrThrow",
+      "files": ["backend/modules/economy/services/financialLedgerService.mjs"],
       "reason": "debitSystemAccountOrThrow(...): debits the one system account it names."
     },
     {
       "name": "addXpToUserCore",
+      "files": ["backend/modules/users/services/userModelService.mjs"],
       "reason": "addXpToUserCore(db, userId, amount, reason): adds XP to the one user it is handed."
     },
     {
       "name": "updateUserSettingsPaths",
+      "files": ["backend/utils/userSettingsPaths.mjs"],
       "reason": "updateUserSettingsPaths(client, userId, ...): updates one user's settings."
     },
     {
       "name": "createNotification",
+      "files": ["backend/utils/notificationService.mjs"],
       "reason": "createNotification(userId, type, payload): notifies the one user handed."
     },
     {
       "name": "createNotificationTx",
+      "files": ["backend/utils/notificationService.mjs"],
       "reason": "createNotificationTx(tx, userId, type, payload): notifies the one user handed."
     },
     {
       "name": "finalizeNotificationAfterCommit",
+      "files": ["backend/utils/notificationService.mjs"],
       "reason": "finalizeNotificationAfterCommit(userId, ...): schedules the one user's notification prune."
     },
     {
       "name": "schedulePrune",
+      "files": ["backend/utils/notificationService.mjs"],
       "reason": "schedulePrune(userId): prunes the one user's old notifications (the every-user backfill prune was removed, Equoria-xfzxz)."
     },
     {
       "name": "createPruneScheduler",
+      "files": ["backend/utils/notificationService.mjs"],
       "reason": "createPruneScheduler(pruneFn): builds a scheduler that prunes one user at a time."
     },
     {
       "name": "pruneOldNotifications",
+      "files": ["backend/utils/notificationService.mjs"],
       "reason": "pruneOldNotifications(userId, ...): prunes the one user's old notifications."
     },
     {
       "name": "postGameNewsEntries",
+      "files": ["backend/modules/news/services/dailyNewsEntries.mjs"],
       "reason": "postGameNewsEntries(postType, entries, now): inserts the news entries it is handed."
     },
     {
       "name": "collectClubNews",
+      "files": ["backend/modules/news/services/dailyNewsEntries.mjs"],
       "reason": "collectClubNews(now): reads club elections; no writes (postDailyNewsEntries, catalogued, posts them)."
     },
     {
       "name": "getApiDocumentationService",
+      "files": ["backend/services/apiDocumentationService.mjs"],
       "reason": "getApiDocumentationService(): returns the documentation service singleton; the walk reaches its class whole, whose recordCoverageSnapshot inserts one new row."
     },
     {
       "name": "ensureStartAge",
+      "files": ["backend/modules/grooms/services/groomAgeService.mjs"],
       "reason": "ensureStartAge(client, groomId): draws one groom's start age."
     },
     {
       "name": "ensureRetirementDrawn",
+      "files": ["backend/modules/grooms/services/groomRetirementService.mjs"],
       "reason": "ensureRetirementDrawn(groomId): draws one groom's retirement age."
     },
     {
       "name": "readRetirementAge",
+      "files": ["backend/modules/grooms/services/groomRetirementScheduleService.mjs"],
       "reason": "readRetirementAge(client, groomId): reads one groom's retirement age; no writes."
     },
     {
       "name": "ensureRetirementSchedule",
+      "files": ["backend/modules/grooms/services/groomRetirementScheduleService.mjs"],
       "reason": "ensureRetirementSchedule(client, groomId): creates one groom's retirement schedule."
     },
     {
       "name": "incrementCareerWeeks",
+      "files": ["backend/modules/grooms/services/groomRetirementService.mjs"],
       "reason": "incrementCareerWeeks(groomId): ticks one groom's career weeks."
     },
     {
       "name": "checkRetirementEligibility",
+      "files": ["backend/modules/grooms/services/groomRetirementService.mjs"],
       "reason": "checkRetirementEligibility(groomId): reads one groom; no writes."
     },
     {
       "name": "processRetirement",
+      "files": ["backend/modules/grooms/services/groomRetirementService.mjs"],
       "reason": "processRetirement(groomId, ...): retires the one groom handed."
     },
     {
       "name": "autoCreateLegacyOnRetirement",
+      "files": ["backend/modules/grooms/services/groomLegacyService.mjs"],
       "reason": "autoCreateLegacyOnRetirement(retiredGroom): writes the one retired groom's legacy row."
     },
     {
       "name": "createLegacyLog",
+      "files": ["backend/modules/grooms/services/groomLegacyService.mjs"],
       "reason": "createLegacyLog(retiredGroomId, legacyGroomId, ...): inserts one legacy row."
     },
     {
       "name": "endEngagementTx",
+      "files": ["backend/modules/grooms/services/groomEngagementService.mjs"],
       "reason": "endEngagementTx(tx, groomId, ...): ends one groom's engagement."
     },
     {
       "name": "releaseGroomTx",
+      "files": ["backend/modules/grooms/services/groomEngagementService.mjs"],
       "reason": "releaseGroomTx(tx, params): releases the one groom named in params."
     },
     {
       "name": "enterFeeGraceTx",
+      "files": ["backend/modules/grooms/services/groomEngagementService.mjs"],
       "reason": "enterFeeGraceTx(tx, params): puts the one groom named in params into fee grace."
     },
     {
       "name": "ensureEngagementsTx",
+      "files": ["backend/modules/grooms/services/groomEngagementService.mjs"],
       "reason": "ensureEngagementsTx(tx, groomIds, userId): opens engagements for the grooms handed."
     },
     {
       "name": "collectGroomFeesTx",
+      "files": ["backend/modules/grooms/services/groomFeeCollection.mjs"],
       "reason": "collectGroomFeesTx(tx, params): collects one player's groom fees (params.userId); the every-player pass is the scopable processWeeklySalaries."
     },
     {
       "name": "handleUnpaidFees",
+      "files": ["backend/modules/grooms/services/groomFeeArrearsService.mjs"],
       "reason": "handleUnpaidFees(userId, unpaid, ...): handles one player's unpaid grooms."
     },
     {
       "name": "recordUncollectedFees",
+      "files": ["backend/modules/grooms/services/groomFeeArrearsService.mjs"],
       "reason": "recordUncollectedFees(userId, unpaid, ...): records one player's uncollected fees."
     },
     {
       "name": "acquirePayWeekLockTx",
+      "files": ["backend/modules/grooms/services/groomEngagementService.mjs"],
       "reason": "acquirePayWeekLockTx(tx, userId, payWeekStart): takes one player's advisory lock; changes no rows."
     },
     {
       "name": "groomPayrollFailureRecorder",
+      "files": ["backend/modules/grooms/services/groomPayrollFailures.mjs"],
       "reason": "groomPayrollFailureRecorder(source, payWeekStart): returns a recorder that inserts one failure row per call."
     },
     {
       "name": "recordPayrollFailure",
+      "files": ["backend/modules/staff/services/payrollFailureLog.mjs"],
       "reason": "recordPayrollFailure({ ... }): inserts one CronRunLog failure row."
     },
     {
       "name": "riderPayrollFailureRecorder",
+      "files": ["backend/modules/riders/services/riderPayrollFailures.mjs"],
       "reason": "riderPayrollFailureRecorder(source, payWeekStart): returns a recorder that inserts one failure row per call."
     },
     {
       "name": "handleUnpaidRiders",
+      "files": ["backend/modules/riders/services/riderUnpaidService.mjs"],
       "reason": "handleUnpaidRiders(userId, unpaid, ...): handles one player's unpaid riders."
     },
     {
       "name": "acquireRiderPayWeekLockTx",
+      "files": ["backend/modules/riders/services/riderPayWeek.mjs"],
       "reason": "acquireRiderPayWeekLockTx(tx, userId, payWeekStart): takes one player's advisory lock; changes no rows."
     },
     {
       "name": "returnRiderToPoolTx",
+      "files": ["backend/modules/riders/services/riderFreeAgentPool.mjs"],
       "reason": "returnRiderToPoolTx(tx, { riderId, userId }): returns one rider to the pool."
     },
     {
       "name": "tickOneStaff",
+      "files": ["backend/utils/staffCareerTicks.mjs"],
       "reason": "tickOneStaff(client, staffKind, staffId): ticks one rider or trainer; the every-staff tick is the catalogued tickEveryActiveStaff."
     },
     {
       "name": "recordStaffShowsTx",
+      "files": ["backend/services/staffGrowthService.mjs"],
       "reason": "recordStaffShowsTx(tx, staffType, staffId, ...): grows one staff member."
     },
     {
       "name": "ensureGrowthProfileTx",
+      "files": ["backend/services/staffGrowthService.mjs"],
       "reason": "ensureGrowthProfileTx(tx, staffType, staffId): creates or reads one staff member's growth profile."
     },
     {
       "name": "admitJobRunTx",
+      "files": ["backend/modules/staff/services/jobHoldService.mjs"],
       "reason": "admitJobRunTx(tx): takes the nightly-job barrier lock shared and reads the hold; changes no rows (setting the hold is the catalogued setJobHold)."
     },
     {
       "name": "takeJobBarrierSharedTx",
+      "files": ["backend/modules/staff/services/jobHoldService.mjs"],
       "reason": "takeJobBarrierSharedTx(tx): takes the nightly-job barrier lock shared; changes no rows."
     },
     {
       "name": "readJobHold",
+      "files": ["backend/modules/staff/services/jobHoldService.mjs"],
       "reason": "readJobHold(client): reads the one game_control row; no writes."
     },
     {
       "name": "withAdvisoryLock",
+      "files": ["backend/utils/cronLock.mjs"],
       "reason": "withAdvisoryLock(jobName, handler): runs only the handler it is handed under a lock (a test's handler is scanned where the test writes it)."
     },
     {
       "name": "withAdmission",
+      "files": ["backend/utils/cronLock.mjs"],
       "reason": "withAdmission(handler): runs only the handler it is handed under the job barrier."
     },
     {
       "name": "getCoverageHistory",
+      "files": ["backend/services/apiDocumentationService.mjs"],
       "reason": "ApiDocumentationService.getCoverageHistory(limit): reads the newest documentation coverage snapshots; no writes."
     },
     {
       "name": "run",
+      "files": [
+        "backend/services/jobs/weeklySalariesJob.mjs",
+        "backend/services/jobs/tokenCleanupJob.mjs",
+        "backend/services/jobs/foalingJob.mjs",
+        "backend/services/jobs/riderTrainerRetirementJob.mjs",
+        "backend/services/jobs/dailyAgingJob.mjs",
+        "backend/services/jobs/weeklyRiderTrainerCareerJob.mjs",
+        "backend/services/jobs/electionTransitionJob.mjs",
+        "backend/services/jobs/nightlyShowExecutionJob.mjs",
+        "backend/services/jobs/auditLogRetentionJob.mjs",
+        "backend/services/jobs/docCoverageSnapshotJob.mjs",
+        "backend/services/jobs/cronRunLogRetentionJob.mjs",
+        "backend/services/jobs/showExecutionReaperJob.mjs",
+        "backend/services/jobs/groomCareerProgressionJob.mjs",
+        "backend/services/jobs/staffCheckinRetentionJob.mjs",
+        "backend/services/jobs/emailOutboxJob.mjs",
+        "backend/services/jobs/dailyNewsPostingJob.mjs",
+        "backend/services/jobs/nightlyTraitRevealJob.mjs",
+        "backend/services/jobs/hallOfFameRoundsJob.mjs",
+        "backend/services/jobs/dailyStaffFamiliarityJob.mjs"
+      ],
       "reason": "The run of a cron registry job descriptor (reached through cronJobRegistry). A test that runs one calls job.run(...), which the scanner counts as the cron registry job run entry point; the bare name run is too common to catalogue."
     }
   ],

@@ -35,8 +35,9 @@
  *      for a file that never touches the database), starts a process or
  *      thread (child_process and the listed packages over it), or loads a
  *      module the scanner cannot name. A load is an import, an import(), a
- *      require, a createRequire loader called in place or through the name it
- *      is bound to (any other use of createRequire cannot be named),
+ *      require, a createRequire loader (imported or destructured under any
+ *      name) called in place or through the name it is bound to (any other
+ *      use of createRequire cannot be named),
  *      jest.requireActual / requireMock, or process.getBuiltinModule. Packages
  *      are not entered. A `none` file is held to this rule instead of
  *      rule 1: it cannot load the database or start anything that does, so
@@ -53,14 +54,20 @@
  * follows every reference, at any depth, through every repository module it
  * reaches (services/jobs, modules/, utils/, ...): plain and arrow-const
  * functions, named, default and namespace imports and re-exports, members of
- * imported objects, classes and instances, `this.method`, and `import()` of a
- * literal path. A shape it cannot resolve statically (a computed `import()`,
- * `require`, `createRequire`, a member it cannot find) fails closed as
- * cronUnreadable. A reached function that reaches no database operation (no
- * Prisma model or raw call, no use of the database client) cannot change a
- * row; it needs no entry of its own when its module is listed in
- * cronModulesWithoutDatabase. A new job, or a new function under one, cannot
- * miss the catalog.
+ * imported objects, classes and instances, members of what a factory or an
+ * IIFE returns, `this.method`, `import()` of a literal path, and the listeners
+ * of an event emitter the run emits on. A function is named by its export,
+ * the key of an object literal that holds it, or (exported only as default)
+ * its own name. A shape it cannot resolve statically (a computed `import()`,
+ * `require`, `createRequire`, a member it cannot find, an anonymous default
+ * function, a listener it cannot follow) fails closed as cronUnreadable. A
+ * reached function that reaches no database operation (no Prisma model or raw
+ * call, no use of the database client) cannot change a row; it needs no entry
+ * of its own when its module is listed in cronModulesWithoutDatabase. A
+ * cronNamesNotAllRow entry lists the files it covers (each file that exposes
+ * the name or defines the function), and `start` is exempt only as the cron
+ * service's own; the same name anywhere else is checked on its own. A new job,
+ * or a new function under one, cannot miss the catalog.
  *
  * The allowlist (game-wide-lock-allowlist.json) names calls the scanner cannot
  * see are scoped or refused (an authorization suite that only gets 401/403, a
@@ -572,12 +579,28 @@ export function moduleLoads(source) {
   // Any other use of it (passed on, aliased, a member call) is a load the
   // scanner cannot name.
   // (Built from a string, which the scan blanks, so this file never spells a use.)
-  const loaderName = new RegExp('(?<![\\w$])createRequire\\b', 'g');
-  for (const m of code.matchAll(loaderName)) {
+  // The loader under any local name: `import { createRequire as cr }`, or
+  // `const { createRequire: cr } = nodeModule` (an object value spelled that
+  // way counts too; an over-read fails closed).
+  const loader = 'createRequire';
+  const loaderNames = new Set([loader]);
+  for (const a of code.matchAll(
+    new RegExp(`(?<![\\w$])${loader}\\s*(?:as\\s+|:\\s*)([A-Za-z_$][\\w$]*)`, 'g')
+  )) {
+    loaderNames.add(a[1]);
+  }
+  const loaderUses = [...loaderNames]
+    .flatMap((name) => [...code.matchAll(new RegExp(`(?<![\\w$])${escapeRe(name)}\\b`, 'g'))])
+    .sort((x, y) => x.index - y.index);
+  for (const m of loaderUses) {
     const before = code.slice(0, m.index);
     if (/(?<![\w$.])import\s*\{[^}]*$/.test(before)) continue;
-    // An object key spelled createRequire is not the loader.
+    // An object key spelled createRequire is not the loader; the name a
+    // destructuring binds it to is its declaration.
     if (/[{,]\s*$/.test(before) && /^\s*:/.test(code.slice(m.index + m[0].length))) continue;
+    if (m[0] !== loader && new RegExp(`(?<![\\w$])${loader}\\s*:\\s*$`).test(before)) continue;
+    // A member named like an alias (`x.cr`) is not the alias.
+    if (m[0] !== loader && /\.\s*$/.test(before)) continue;
     const open = /^\s*\(/.exec(code.slice(m.index + m[0].length));
     if (!open) {
       add(null, m.index);
@@ -787,10 +810,17 @@ export function checkCronCatalog(root = repoRoot, allowlist = loadAllowlist()) {
   const functionsOf = new Map();
   // Names the registry, the service or a job file exposes (never exempt by module).
   const exposedNames = new Set();
-  const need = (name, where, fnKey) => {
+  // name -> the files that expose it (the registry's service, a job file, the
+  // lifecycle file).
+  const exposedFiles = new Map();
+  const need = (name, where, fnKey, file) => {
     if (!names.has(name)) names.set(name, []);
     names.get(name).push(where);
-    if (!fnKey) exposedNames.add(name);
+    if (!fnKey) {
+      exposedNames.add(name);
+      if (!exposedFiles.has(name)) exposedFiles.set(name, new Set());
+      exposedFiles.get(name).add(file);
+    }
     if (fnKey) {
       if (!functionsOf.has(name)) functionsOf.set(name, new Set());
       functionsOf.get(name).add(fnKey);
@@ -863,11 +893,11 @@ export function checkCronCatalog(root = repoRoot, allowlist = loadAllowlist()) {
     const direct = /\brun\s*:\s*([A-Za-z_$][\w$]*)\s*[,}\n]/.exec(job.code);
     if (viaService) {
       const chain = `registry job ${jobName} -> ${cronPaths.serviceClass}.${viaService[2]}`;
-      need(viaService[2], chain);
+      need(viaService[2], chain, null, cronPaths.service);
       followMethod(viaService[2], chain);
     } else if (direct) {
       const chain = `registry job ${jobName} -> ${direct[1]}`;
-      need(direct[1], chain);
+      need(direct[1], chain, null, job.rel);
       if (!walker.visitBinding(job.abs, direct[1], chain)) {
         unreadable(job.rel, `run ${direct[1]} is not a function the job file defines or imports`);
       }
@@ -878,14 +908,14 @@ export function checkCronCatalog(root = repoRoot, allowlist = loadAllowlist()) {
       );
     }
     for (const name of exportedFunctions(job.code)) {
-      need(name, `${job.rel} export`);
+      need(name, `${job.rel} export`, null, job.rel);
     }
   }
 
   // 2. Every entry point the cron service exposes, and what each reaches.
   for (const { name } of serviceMethods) {
     if (name !== 'constructor') {
-      need(name, `${cronPaths.serviceClass}.${name}`);
+      need(name, `${cronPaths.serviceClass}.${name}`, null, cronPaths.service);
       followMethod(name, `${cronPaths.serviceClass}.${name}`);
     }
   }
@@ -894,46 +924,67 @@ export function checkCronCatalog(root = repoRoot, allowlist = loadAllowlist()) {
     const exported = exportedFunctions(lifecycle.code);
     if (exported.length === 0) unreadable(cronPaths.lifecycle, 'exports no functions');
     for (const name of exported) {
-      need(name, `${cronPaths.lifecycle} export`);
+      need(name, `${cronPaths.lifecycle} export`, null, cronPaths.lifecycle);
       walker.visitBinding(lifecycle.abs, name, `${cronPaths.lifecycle} export ${name}`);
     }
   }
 
-  // 3. Each name: catalogued, scopable, the scheduler start, or exempt by name;
-  // or, for a function the walk reached that reaches no database operation (so
-  // it cannot change a row), defined in a module listed in
-  // cronModulesWithoutDatabase. A name the registry, the service or a job file
-  // exposes is never exempt by its module.
+  // 3. Each name: catalogued or scopable; or, file by file, exempt: the
+  // scheduler start in the cron service, a cronNamesNotAllRow entry that lists
+  // the file (a file that exposes the name, or defines a function the walk
+  // reached by it; an entry never covers the same name in another file), or,
+  // for a function the walk reached that reaches no database operation (so it
+  // cannot change a row), a module listed in cronModulesWithoutDatabase. A name
+  // the registry, the service or a job file exposes there is never exempt by
+  // its module.
   const exempt = new Map((allowlist.cronNames ?? []).map((e) => [e.name, e]));
+  const usedExemptFiles = new Map();
   const pureModules = new Set(allowlist.cronModules ?? []);
   const usedModules = new Set();
   for (const [name, wheres] of names) {
-    const covered =
-      allRowEntryPoints.includes(name) ||
-      Object.hasOwn(scopableEntryPoints, name) ||
-      name === schedulerStartMethod ||
-      exempt.has(name);
-    if (covered) continue;
-    const fns = [...(functionsOf.get(name) ?? [])];
+    if (allRowEntryPoints.includes(name) || Object.hasOwn(scopableEntryPoints, name)) continue;
+    const exposedIn = exposedFiles.get(name) ?? new Set();
+    const keysIn = new Map([...exposedIn].map((f) => [f, []]));
+    for (const key of functionsOf.get(name) ?? []) {
+      const m = walker.moduleOf(key);
+      if (!keysIn.has(m)) keysIn.set(m, []);
+      keysIn.get(m).push(key);
+    }
+    const entry = exempt.get(name);
+    const listed = new Set(entry?.files ?? []);
+    const uncovered = [];
+    for (const file of keysIn.keys()) {
+      if (name === schedulerStartMethod && file === cronPaths.service) continue;
+      if (listed.has(file)) {
+        if (!usedExemptFiles.has(name)) usedExemptFiles.set(name, new Set());
+        usedExemptFiles.get(name).add(file);
+        continue;
+      }
+      uncovered.push(file);
+    }
+    if (uncovered.length === 0) continue;
+    const fns = uncovered.flatMap((file) => keysIn.get(file));
     const reaches = fns.map((key) => walker.databaseReach(key)).find(Boolean) ?? null;
-    const modules = [...new Set(fns.map((key) => walker.moduleOf(key)))];
-    const walkedOnly = fns.length > 0 && !exposedNames.has(name);
-    if (walkedOnly && !reaches && modules.every((m) => pureModules.has(m))) {
-      for (const m of modules) usedModules.add(m);
+    const walkedOnly = fns.length > 0 && !uncovered.some((file) => exposedIn.has(file));
+    if (walkedOnly && !reaches && uncovered.every((m) => pureModules.has(m))) {
+      for (const m of uncovered) usedModules.add(m);
       continue;
     }
     const where = wheres.join('; ');
+    const listedElsewhere = entry
+      ? `; cronNamesNotAllRow lists ${name} only for ${entry.files.join(', ')}, not for ${uncovered.join(', ')}`
+      : '';
     violations.push({
       file: cronPaths.registry,
       line: 0,
       kind: 'cronEntryNotCatalogued',
       message:
         walkedOnly && !reaches
-          ? `${name} (${where}) reaches no database operation, but ${modules.filter((m) => !pureModules.has(m)).join(', ')} is not listed in cronModulesWithoutDatabase; list the module there (the check verifies that every function of it the walk reaches either reaches no database operation or is catalogued or listed by name), or catalogue the name`
-          : `${name} (${where}${reaches ? `; reaches ${reaches}` : ''}) is neither a catalogued all-row entry point nor listed in cronNamesNotAllRow; catalogue it in check-game-wide-lock-exclusive.mjs, or list it with the reason it changes no rows but its own`,
+          ? `${name} (${where}${listedElsewhere}) reaches no database operation, but ${uncovered.filter((m) => !pureModules.has(m)).join(', ')} is not listed in cronModulesWithoutDatabase; list the module there (the check verifies that every function of it the walk reaches either reaches no database operation or is catalogued or listed by name), or catalogue the name`
+          : `${name} (${where}${reaches ? `; reaches ${reaches}` : ''}${listedElsewhere}) is neither a catalogued all-row entry point nor listed in cronNamesNotAllRow for ${uncovered.join(', ')}; catalogue it in check-game-wide-lock-exclusive.mjs, or list it with that file and the reason it changes no rows but its own`,
     });
   }
-  for (const [name] of exempt) {
+  for (const [name, entry] of exempt) {
     if (!names.has(name)) {
       violations.push({
         file: cronPaths.registry,
@@ -941,6 +992,17 @@ export function checkCronCatalog(root = repoRoot, allowlist = loadAllowlist()) {
         kind: 'staleAllowlist',
         message: `cronNamesNotAllRow entry ${name} names nothing the cron service exposes or runs`,
       });
+      continue;
+    }
+    for (const file of entry.files ?? []) {
+      if (!usedExemptFiles.get(name)?.has(file)) {
+        violations.push({
+          file: cronPaths.registry,
+          line: 0,
+          kind: 'staleAllowlist',
+          message: `cronNamesNotAllRow entry ${name} lists ${file}, where the cron walk reaches no ${name}`,
+        });
+      }
     }
   }
   for (const m of pureModules) {
@@ -1003,6 +1065,15 @@ export function loadAllowlist(file = allowlistPath) {
     if (typeof entry.name !== 'string' || !hasReason(entry)) {
       throw new Error(
         `${label}: every cronNamesNotAllRow entry needs a name and a reason: ${JSON.stringify(entry)}`
+      );
+    }
+    if (
+      !Array.isArray(entry.files) ||
+      entry.files.length === 0 ||
+      entry.files.some((f) => typeof f !== 'string' || f.trim() !== f || f === '')
+    ) {
+      throw new Error(
+        `${label}: a cronNamesNotAllRow entry lists the files it covers (each file that exposes the name or defines the function): ${JSON.stringify(entry)}`
       );
     }
   }
