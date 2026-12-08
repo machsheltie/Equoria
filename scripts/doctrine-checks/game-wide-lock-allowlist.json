@@ -278,6 +278,10 @@
       "reason": "refundUnpaidPrizeShareInTx(tx, { showId, creatorId, amount }): refunds one show's host."
     },
     {
+      "name": "takeEscrowedPrizeInTx",
+      "reason": "takeEscrowedPrizeInTx(tx, show, prize, staged): takes one placement's prize from the one show's escrow."
+    },
+    {
       "name": "clearStagedOrdering",
       "reason": "clearStagedOrdering(showId): clears one show's staged ordering."
     },
@@ -287,7 +291,7 @@
     },
     {
       "name": "recordFailedSettlementAttempt",
-      "reason": "recordFailedSettlementAttempt(showId): counts a failed attempt on the one show handed."
+      "reason": "recordFailedSettlementAttempt(showId, { status }): counts a failed attempt on the one show handed."
     },
     {
       "name": "findPartiallySettledShowIds",

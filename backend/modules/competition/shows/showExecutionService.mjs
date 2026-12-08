@@ -24,6 +24,7 @@ import {
   lockUserRowsTx,
   refundUnpaidPrizeShareInTx,
   settleShowFeeEscrow,
+  takeEscrowedPrizeInTx,
 } from './showEscrowTx.mjs';
 import { settleDueConformationShows } from '../services/conformationShowService.mjs';
 import {
@@ -61,32 +62,6 @@ import { invalidateHorseXpCaches } from '../../horses/index.mjs';
 import { recordShowFailure } from './showFailureLog.mjs';
 
 // ── BA-4: Overnight show execution ────────────────────────────────────────────
-
-/**
- * Take one placement's prize out of the show's escrow (Equoria-law5w). A
- * guarded conditional decrement: it succeeds only while the live
- * Show.prizeEscrow still holds the whole share, so concurrent settlements can
- * never overdraw it. Returns the coins taken: the share, or 0 when the escrow
- * cannot cover it (logged, because a prize was withheld).
- *
- * @returns {Promise<number>}
- */
-async function takeEscrowedPrizeInTx(tx, show, prize, staged) {
-  if (prize <= 0) {
-    return 0;
-  }
-  const taken = await tx.show.updateMany({
-    where: { id: show.id, prizeEscrow: { gte: prize } },
-    data: { prizeEscrow: { decrement: prize } },
-  });
-  if (taken.count === 1) {
-    return prize;
-  }
-  logger.warn(
-    `[showExecutionService] Show ${show.id}: escrow cannot cover the ${prize}-coin prize for placement ${staged.placement} (horse ${staged.horseId}); no prize paid`,
-  );
-  return 0;
-}
 
 /**
  * Settle one staged placement — a pure REPLAY of the ordering persisted at
@@ -574,6 +549,9 @@ export async function executeClosedShows(req, res, options) {
         );
         failures.push(error);
         await recordShowFailure(show.id, { source: 'nightlyRun', error }); // Equoria-yqi49
+        // Equoria-72jy8: a show still 'open' failed before its claim (it could not be scored,
+        // say an unknown showType): one failed try, like an unpaid placing; the third quarantines.
+        await recordFailedSettlementAttempt(show.id, { status: 'open' });
       }
     }
 

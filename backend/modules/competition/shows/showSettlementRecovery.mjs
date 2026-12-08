@@ -205,20 +205,27 @@ export async function clearStagedOrdering(showId, client = prisma) {
 export const maxSettlementAttempts = 3;
 
 /**
- * Count one failed payout run of a 'completed' show; the third quarantines it.
+ * Count one failed run of a show; the third quarantines it.
  *
  * A show that keeps a placing it can never pay (broken entry data) used to be
  * re-driven at every scan for ever, keeping cron red. Both writes are guarded
- * on the show still being 'completed', so a show the owner has already run, or
- * a concurrent run that counted first, is never touched twice. A quarantined
- * show keeps its staged ordering and its escrow for the owner's Run Show; no
- * scan selects it ('completed' is the half-settled scan's predicate).
+ * on the show still being in the status the failed run found it in, so a show
+ * the owner has already run, or a concurrent run that counted (or claimed)
+ * first, is never touched twice. A quarantined show keeps its staged ordering
+ * and its escrow for the owner's Run Show; no scan selects it.
+ *
+ * `status` is 'completed' for a half-settled payout (Equoria-o1vns) and 'open'
+ * for a due show whose run failed before its claim (Equoria-72jy8: a show that
+ * cannot be scored, such as one with an unknown showType, threw there every
+ * night and was never counted). A show the failed run had already claimed is
+ * not 'open' any more, so it is left to the reaper or the payout count.
  *
  * @param {number} showId
+ * @param {{ status?: 'completed'|'open' }} [options]
  * @returns {Promise<'quarantined'|'counted'|'skipped'>}
  */
-export async function recordFailedSettlementAttempt(showId) {
-  const fence = { id: showId, status: 'completed' };
+export async function recordFailedSettlementAttempt(showId, { status = 'completed' } = {}) {
+  const fence = { id: showId, status };
   const quarantined = await prisma.show.updateMany({
     where: { ...fence, executionAttempts: { gte: maxSettlementAttempts - 1 } },
     data: { status: 'quarantined', executionAttempts: { increment: 1 } },

@@ -9,7 +9,8 @@
  *                             competitionRouteQueries.enterShowDeferredTx).
  *   - settleShowFeeEscrow   — the executeClosedShows fee-settlement tx.
  * plus refundUnpaidPrizeShareInTx, the unpaid-prize-share refund that runs
- * inside the executor's first-place payout tx (Equoria-w7fnz).
+ * inside the executor's first-place payout tx (Equoria-w7fnz), and
+ * takeEscrowedPrizeInTx, the guarded prize decrement of every placement payout.
  *
  * Both are pulled out of showController so a test can call them directly
  * (the entry tx with a stale `show` snapshot; settleShowFeeEscrow with an
@@ -285,6 +286,34 @@ export async function lockUserRowsTx(tx, userIds) {
   for (const userId of [...new Set(userIds.filter(Boolean))].sort()) {
     await lockUserRowTx(tx, userId);
   }
+}
+
+/**
+ * Take one placement's prize out of the show's escrow (Equoria-law5w). A
+ * guarded conditional decrement: it succeeds only while the live
+ * Show.prizeEscrow still holds the whole share, so concurrent settlements can
+ * never overdraw it. Returns the coins taken: the share, or 0 when the escrow
+ * cannot cover it (logged, because a prize was withheld).
+ *
+ * Moved verbatim from showExecutionService.mjs (Equoria-72jy8, file-size gate).
+ *
+ * @returns {Promise<number>}
+ */
+export async function takeEscrowedPrizeInTx(tx, show, prize, staged) {
+  if (prize <= 0) {
+    return 0;
+  }
+  const taken = await tx.show.updateMany({
+    where: { id: show.id, prizeEscrow: { gte: prize } },
+    data: { prizeEscrow: { decrement: prize } },
+  });
+  if (taken.count === 1) {
+    return prize;
+  }
+  logger.warn(
+    `[showExecutionService] Show ${show.id}: escrow cannot cover the ${prize}-coin prize for placement ${staged.placement} (horse ${staged.horseId}); no prize paid`,
+  );
+  return 0;
 }
 
 /**

@@ -3,8 +3,9 @@
  * rulings 2026-10-23 q29, q30, q41).
  *
  * A show is quarantined after three failed executions (the reaper, Equoria-
- * c7mx0.1) or when its half-settled payout cannot be finished after three
- * nightly tries (Equoria-o1vns). Only the Owner sees it. Her tools:
+ * c7mx0.1), when its half-settled payout cannot be finished after three
+ * nightly tries (Equoria-o1vns), or when a due show cannot even be scored for
+ * its claim three times (Equoria-72jy8). Only the Owner sees it. Her tools:
  *
  *   - Diagnose (showQuarantineDiagnosis.mjs): a plain-text report she copies
  *     and hands to Claude Code or Codex.
