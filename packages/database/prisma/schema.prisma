@@ -169,17 +169,16 @@ model Horse {
   stableId                Int?
   /// Coat color genetics (Epic 31E)
   colorGenotype           Json?                 // Allele pairs per locus: { E_Extension: "E/e", ... }
-  phenotype               Json?                 // Calculated phenotype: { colorName, shade, markings, ... }. The one source of a horse's color and markings.
+  phenotype               Json?                 // Calculated phenotype: { colorName, shade, markings, ... }. The one source of a horse's color, shade and markings.
   /// Genetics slice 2 (Equoria-8xxnf, owner q396): the phased genome converted from colorGenotype,
   /// written with it in the same write. colorGenotype stays the live source; never sent to players.
   /// One owner: backend/modules/horses/services/appearanceGenomeRecord.mjs.
   appearanceGenome        Json?
   /// Genetics slice 4 (owner q417-q419, q438-q440): the horse's four hidden inherited appearance
-  /// tendencies (bayBlackDistribution, sooty, pangare, flaxen), fixed for life. Nothing reads them
-  /// yet and no response ever carries them, admins included.
+  /// tendencies (bayBlackDistribution, sooty, pangare, flaxen), fixed for life. The dark molecular
+  /// naming reads them (appearancePhenotypeNaming.mjs); no response ever carries them, admins included.
   /// One owner: backend/modules/horses/services/appearanceTendencyRecord.mjs.
   appearanceTendencies    Json?
-  shade                   String?
   imageUrl                String?               @default("/images/samplehorse.JPG")
   /// Traits and characteristics
   trait                   String?
