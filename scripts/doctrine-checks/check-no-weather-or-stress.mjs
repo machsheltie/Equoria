@@ -102,7 +102,8 @@
 //   style, moved-away text, a text box, ODF hidden text, comments and hidden,
 //   white or tiny ODF styles) can sit between the shown letters of a word,
 //   Word, PowerPoint, Excel and ODF parts are also searched, in both readings,
-//   without any text that may be unreadable (simple rules that fail closed)
+//   without any text that may be unreadable (simple rules that fail closed),
+//   once more with colour never hiding text (light letters on a dark page),
 //   and once per run formatting of each paragraph. The derived
 //   texts are built in one preallocated buffer no larger than the entry, so
 //   their memory is bounded by it. Each entry's name, its
@@ -168,7 +169,14 @@
 // in its size and in what its archives and image metadata inflate to, but no
 // budget covers the whole run, so time grows with the number of files: each
 // crafted 65 KB archive that inflates to 64 MB of hostile references costs
-// about 1.4 s. Such a file has to be made on purpose in a one-person repository,
+// about 1.4 s. The office readings cost more: a crafted archive of four
+// 15.5 MB Word parts, clean but full of hidden, kept-space and light runs, so
+// that every reading runs, costs about 8 s; when every paragraph also holds an
+// mc:AlternateContent with more than 4 Choices (each read Choice and the
+// Fallback is one more set of readings), about 50 s (about 6 s before the
+// alternative readings of Equoria-8gl14, 40 s before the colour-shown
+// readings of Equoria-mdfje; measured 2026-12-08). Memory stays under
+// 0.25 GB. Such a file has to be made on purpose in a one-person repository,
 // and a whole-run time limit would also fail the gate on a large legitimate
 // tree, so none is set (Equoria-3vx0w.1 m8).
 //
@@ -1326,6 +1334,14 @@ const hidesTextRx = /<w:(?:vanish|specVanish|instrText|delText|delInstrText)\b/;
 //   the text outside readable spans of an ODF paragraph whose style
 //   (defined in the part) hides it. It is a reading of its own because it leaves out more:
 //   letters the readable reading joins may sit in such text;
+// - colour shown (Equoria-mdfje): the readable, strict ODF and sized ODF
+//   readings (and the readable reading of each mc:AlternateContent
+//   alternative) once more with every colour rule switched off (light,
+//   background, tinted, faded, picture-filled and unreadable colours show
+//   their text; size, squeezing, hiding, styles and no fill still hide it),
+//   since light text is what a reader sees on a dark page
+//   (<white>Wea</white><tiny>zz</tiny>ther shows as Weather there). They run
+//   after every other reading, only in a part where a colour rule may apply;
 // - grouped: the text of each paragraph is searched once per run formatting
 //   (Word, PowerPoint and Excel run properties without those that cannot
 //   hide text, attributes in a fixed order, interned one property at a
@@ -1587,8 +1603,9 @@ function requiredValueHides(attrs, name, hides) {
   return values.length === 0 || values.some(hides);
 }
 
-// Whether a property inside a Word run may make its text unreadable.
-function wordPropHides(tagName, attrs) {
+// Whether a property inside a Word run may make its text unreadable; with
+// `colorShows` a colour never does.
+function wordPropHides(tagName, attrs, colorShows) {
   switch (tagName) {
     case 'w:vanish':
     case 'w:specVanish':
@@ -1599,9 +1616,10 @@ function wordPropHides(tagName, attrs) {
       return true;
     case 'w:color':
       return (
-        anyValueHides(attrs, 'w:themeColor', (v) => lightThemeColors.has(trimXml(v))) ||
-        attributeValues(attrs, 'w:themeTint').length > 0 ||
-        anyValueHides(attrs, 'w:val', (v) => trimXml(v) !== 'auto' && hexHides(v))
+        !colorShows &&
+        (anyValueHides(attrs, 'w:themeColor', (v) => lightThemeColors.has(trimXml(v))) ||
+          attributeValues(attrs, 'w:themeTint').length > 0 ||
+          anyValueHides(attrs, 'w:val', (v) => trimXml(v) !== 'auto' && hexHides(v)))
       );
     case 'w:sz':
     case 'w:szCs':
@@ -1682,22 +1700,25 @@ function sheetColorHides(attrs) {
 
 // Whether a PowerPoint or Excel run property may make the run's text
 // unreadable. `level` is its depth below the run properties (1 for a child)
-// and `fill` the child it lies in.
-function runPropChildHides(tagName, attrs, level, fill) {
+// and `fill` the child it lies in. With `colorShows` a colour (a fill's
+// colour and its changes, a picture fill, an Excel colour) never does; no
+// fill (a:noFill) still hides, as nothing is drawn on any page.
+function runPropChildHides(tagName, attrs, level, fill, colorShows) {
   if (level === 1) {
     switch (tagName) {
       case 'a:noFill':
-      case 'a:blipFill':
         return true;
+      case 'a:blipFill':
+        return !colorShows;
       case 'sz':
         return requiredValueHides(attrs, 'val', (v) => isUnder(readNumber(v), minReadablePoints));
       case 'color':
-        return sheetColorHides(attrs);
+        return !colorShows && sheetColorHides(attrs);
       default:
         return false;
     }
   }
-  return textFillTags.has(fill) && drawingColorHides(tagName, attrs);
+  return !colorShows && textFillTags.has(fill) && drawingColorHides(tagName, attrs);
 }
 
 // The attributes of a tag as [name, value] pairs, read in one pass (a
@@ -1775,14 +1796,15 @@ function odfRelativeSizeShrinks(value) {
 }
 
 // Whether ODF text properties hide, whiten, shrink or squeeze the text;
-// `strict` also judges relative sizes (style:font-size-rel). Every attribute
-// is read whole (a value inside another attribute is not one), and a colour
-// that cannot be read fails closed.
-function odfTextPropsHide(attrs, strict) {
+// `strict` also judges relative sizes (style:font-size-rel); with
+// `colorShows` a colour never hides. Every attribute is read whole (a value
+// inside another attribute is not one), and a colour that cannot be read
+// fails closed.
+function odfTextPropsHide(attrs, strict, colorShows) {
   for (const [name, value] of readAttributes(attrs)) {
     if (name === 'text:display') {
       if (value !== 'true') return true;
-    } else if (name === 'fo:color') {
+    } else if (name === 'fo:color' && !colorShows) {
       const color = trimXml(value);
       if (!color.startsWith('#') || hexHides(color.slice(1))) return true;
     } else if (odfFontSizeNames.has(name)) {
@@ -1926,6 +1948,13 @@ function mostAlternativeChoices(source) {
 // Parts where the readable or grouped reading may differ from the joined one.
 const formattedRx =
   /<(?:w:r|w:pPr|w:moveFrom|w:del|w:txbxContent|a:r|a:fld|r|office:annotation)[\s/>]|<text:/;
+// Parts where a colour rule of the readable reading may hide text (Word
+// w:color, a PowerPoint fill's colour or colour change or a picture fill, an
+// Excel colour, ODF fo:color): elsewhere the colour-shown reading is the
+// readable one.
+const colorRuleRx = new RegExp(
+  `<(?:w:color|color|a:blipFill|${[...drawingColorTags].join('|')})[\\s/>]|fo:color`
+);
 
 // Office Open XML parts declare a schemas.openxmlformats.org namespace
 // (purl.oclc.org/ooxml in the strict form); Word reads nothing as
@@ -1961,6 +1990,7 @@ function officeXmlText(
     grouped = false,
     strictOdf = false,
     odfSizes = false,
+    colorShows = false,
     onLimit = null,
     alternative = -1,
   } = {}
@@ -2459,7 +2489,7 @@ function officeXmlText(
       } else if (
         tagName === 'style:text-properties' &&
         styleName !== null &&
-        odfTextPropsHide(attrs, strictOdf)
+        odfTextPropsHide(attrs, strictOdf, colorShows)
       ) {
         hidingStyles.add(styleName);
         ownHidingStyles.add(styleName);
@@ -2491,7 +2521,7 @@ function officeXmlText(
             addRunFormat(formatToken(tagName, attrs, below));
           }
         }
-        if (readable && runPropChildHides(tagName, attrs, below, propChild)) {
+        if (readable && runPropChildHides(tagName, attrs, below, propChild, colorShows)) {
           unreadableRun = true;
         }
       } else if (runPropTags.has(tagName)) {
@@ -2512,7 +2542,7 @@ function officeXmlText(
           harmlessFrom = 0;
         }
       }
-      if (readable && wordPropHides(tagName, attrs)) unreadableRun = true;
+      if (readable && wordPropHides(tagName, attrs, colorShows)) unreadableRun = true;
     } else if (pPrDepth > 0 && level > pPrDepth) {
       if (readable && hiddenRunTags.has(tagName) && !offValueRx.test(attrs)) markHidden = true;
       if (tagName === 'w:pStyle') paraStyled = true;
@@ -2755,6 +2785,28 @@ function scanBuffer(rel, name, buffer, findings, depth, budget = null) {
           [() => (formatted && kept ? read({ kept: true, readable: true }) : null), true],
           [() => (formatted ? read({ grouped: true, onLimit }) : null), true],
           [() => (formatted && kept ? read({ kept: true, grouped: true, onLimit }) : null), true]
+        );
+      }
+    }
+    // Colour shown (Equoria-mdfje): every reading above that judges colour,
+    // once more with colour never hiding, after them, where a colour rule
+    // may apply.
+    if (formatted && colorRuleRx.test(source)) {
+      const shown = (options) => officeXmlText(source, { ...options, colorShows: true });
+      passes.push(
+        [() => shown({ readable: true }), true],
+        [() => (kept ? shown({ kept: true, readable: true }) : null), true],
+        [() => (odfText ? shown({ readable: true, strictOdf: true }) : null), true],
+        [() => (odfSized ? shown({ readable: true, strictOdf: true, odfSizes: true }) : null), true]
+      );
+      // The alternatives read above (none when the part has no Choice).
+      const readChoices = Math.min(choices, maxAlternativeChoices);
+      const alternatives =
+        choices > 0 ? [...Array.from({ length: readChoices }, (_, i) => i), Infinity] : [];
+      for (const alternative of alternatives) {
+        passes.push(
+          [() => shown({ readable: true, alternative }), true],
+          [() => (kept ? shown({ kept: true, readable: true, alternative }) : null), true]
         );
       }
     }
