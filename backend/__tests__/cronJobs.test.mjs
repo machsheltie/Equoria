@@ -58,6 +58,25 @@ describe('CronJobService.getStatus()', () => {
     expect(status.jobs).toHaveProperty('dailyHorseAging');
     expect(status.jobs).toHaveProperty('electionStatusTransition');
   });
+
+  // Equoria-s6cd0 (q158): the Owner's Server Health shows each job's state from
+  // this read. node-cron 4 tasks carry no running/scheduled fields, so the read
+  // must ask each task for its state or every job comes back empty.
+  it('says for every job whether it is scheduled and whether it is running, before and after stop', () => {
+    cronJobService.start();
+    const started = cronJobService.getStatus();
+    expect(Object.keys(started.jobs).length).toBe(started.totalJobs);
+    for (const [name, job] of Object.entries(started.jobs)) {
+      expect({ name, scheduled: job.scheduled }).toEqual({ name, scheduled: true });
+      expect(typeof job.running).toBe('boolean');
+    }
+
+    cronJobService.stop();
+    const stopped = cronJobService.getStatus();
+    for (const [name, job] of Object.entries(stopped.jobs)) {
+      expect({ name, ...job }).toEqual({ name, scheduled: false, running: false });
+    }
+  });
 });
 
 // ─── start() ─────────────────────────────────────────────────────────────────

@@ -1,6 +1,7 @@
 /**
  * StaffServerHealth — the server's memory and speed in plain words
- * (Equoria-brh8c, owner ruling 2026-10-28 q158).
+ * (Equoria-brh8c, owner ruling 2026-10-28 q158), then its scheduled jobs and
+ * live connections (Equoria-s6cd0, q158).
  *
  * Owner only (server.health.view). Read from the server's own memory when she
  * opens the office or presses Refresh; nothing is sent anywhere else. Copy
@@ -17,6 +18,7 @@ import { userMessageFor } from '@/lib/http/userMessage';
 import { staffErrorMessage, staffTimeOptions } from './staffMessages';
 import StaffSection from './StaffSection';
 import CopyReportPanel from './CopyReportPanel';
+import { StaffLiveConnections, StaffServerJobs } from './StaffServerJobs';
 
 function growingWords(growing: boolean | null): string {
   if (growing === null) {
@@ -149,12 +151,16 @@ export function StaffServerHealth({ onCheckinRequired }: StaffServerHealthProps)
   }
 
   return (
-    <StaffSection
-      title="Server memory and speed"
-      intro="How much memory the game's server is using and which addresses answer slowest, since it last started."
-    >
-      {body}
-    </StaffSection>
+    <>
+      <StaffSection
+        title="Server memory and speed"
+        intro="How much memory the game's server is using and which addresses answer slowest, since it last started."
+      >
+        {body}
+      </StaffSection>
+      <StaffServerJobs onCheckinRequired={onCheckinRequired} />
+      <StaffLiveConnections onCheckinRequired={onCheckinRequired} />
+    </>
   );
 }
 

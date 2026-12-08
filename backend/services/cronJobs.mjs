@@ -363,9 +363,14 @@ class CronJobService {
   getStatus() {
     const jobStatuses = {};
     this.jobs.forEach((job, name) => {
+      // node-cron 4 tasks keep their state behind getStatus(): 'idle' (waiting
+      // for its next time), 'running', 'stopped' or 'destroyed'. They carry no
+      // running/scheduled fields, so reading those gave the Owner's Server
+      // Health an empty record for every job (Equoria-s6cd0, q158).
+      const state = typeof job.getStatus === 'function' ? job.getStatus() : null;
       jobStatuses[name] = {
-        running: job.running,
-        scheduled: job.scheduled,
+        running: state === 'running',
+        scheduled: state === 'idle' || state === 'running',
       };
     });
 
