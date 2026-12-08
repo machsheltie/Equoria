@@ -1628,12 +1628,11 @@ model Trainer {
   lastName     String
   /// Personality type (focused | encouraging | technical | competitive | patient)
   personality  String
-  /// Skill level (novice | developing | expert)
-  skillLevel   String
   /// Star level (owner ruling 2026-10-28, Equoria-nawn5): rookie | novice | intermediate |
   /// advanced | expert (1-5 stars). Drawn once when the game generates the trainer; the
   /// price comes from it (backend/constants/staffLevels.mjs). The allowed words are a CHECK
-  /// constraint in migration 20261028120000_staff_star_levels.
+  /// constraint in migration 20261028120000_staff_star_levels. The trainer's only level:
+  /// the old skillLevel column was dropped (owner ruling 2026-12-03 #1, Equoria-2yb2b.2).
   starLevel    String              @default("rookie")
   /// Preferred discipline specialty
   speciality   String
