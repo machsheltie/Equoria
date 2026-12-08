@@ -87,6 +87,9 @@
 //   - a gate key tested outside a file that reads the gate by name, unless the receiver is
 //     named like a trait list (a literal tested on traitKeys in a file that never calls the
 //     gate is checked; an unreadable key there is not reported).
+//   - comparisons on the gate's result other than .includes/.has (.some(t => t === 'x'),
+//     indexOf, a loop or switch), nested destructuring in a for...of header or an array
+//     pattern, and a ghost advertised name in a file with no gate token (review-3 minors).
 //
 // Source is read through a small lexer (lexSource): comments are dropped and string,
 // template and regex text is blanked, so a permission string like 'traits.hidden.view' or a

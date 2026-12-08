@@ -162,8 +162,14 @@ to fix the underlying problem. It is not a license to weaken the check.
   split read-then-test inside an allowlisted function (the allowlist is per
   top-level function, so `createFoalFromPregnancy` and `evaluateHorseTraitReveal`
   are allowlisted whole), a const list grown in another file after import or
-  aliased through a ternary, and a table of trait bonuses whose keys are read
-  without going through the gate's API. The integration test
+  aliased through a ternary, a table of trait bonuses whose keys are read
+  without going through the gate's API, a list name reached through an alias of
+  the destructured object (`const mods = h.epigeneticModifiers;
+mods['pos' + 'itive']`), a gate key tested outside a file that reads the gate
+  by name (unless the receiver is named like a trait list), and comparisons on
+  the gate's result other than `.includes`/`.has` (`.some(t => t === 'x')`,
+  `indexOf`, a loop or `switch`), nested destructuring in a `for...of` header
+  or array pattern, and a ghost advertised name in a file with no gate token. The integration test
   `inactiveTraitsInertEverywhere` covers behaviour for the consumers that
   exist today. Its
   behaviour is proven by `backend/__tests__/traitEffectParityDoctrine.test.mjs`.
