@@ -384,18 +384,22 @@ export function validateGenomeAssays(genome, options = {}) {
       }
     }
   };
+  // Stored genomes may be malformed JSON. The genome validator above already
+  // reports a list of the wrong type, so its contents are simply not walked:
+  // this never throws, and the other lists are still linkage-checked.
+  const listAt = value => (Array.isArray(value) ? value : []);
   if (genome.chromosomes && typeof genome.chromosomes === 'object') {
     for (const [chrId, chr] of Object.entries(genome.chromosomes)) {
-      (chr?.copies ?? []).forEach((copy, ci) =>
-        (copy?.phasedVariants ?? []).forEach((call, vi) =>
+      listAt(chr?.copies).forEach((copy, ci) =>
+        listAt(copy?.phasedVariants).forEach((call, vi) =>
           checkCall(call, `chromosomes.${chrId}.copies[${ci}].phasedVariants[${vi}]`),
         ),
       );
-      (chr?.unphasedCalls ?? []).forEach((call, vi) =>
+      listAt(chr?.unphasedCalls).forEach((call, vi) =>
         checkCall(call, `chromosomes.${chrId}.unphasedCalls[${vi}]`),
       );
     }
   }
-  (genome.unplacedCalls ?? []).forEach((call, vi) => checkCall(call, `unplacedCalls[${vi}]`));
+  listAt(genome.unplacedCalls).forEach((call, vi) => checkCall(call, `unplacedCalls[${vi}]`));
   return { valid: errors.length === 0, errors };
 }

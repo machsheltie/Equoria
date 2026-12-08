@@ -21,6 +21,7 @@
 import { describe, it, expect } from '@jest/globals';
 import * as assayModule from '../services/appearanceAssayRegistry.mjs';
 import { getVariant } from '../services/appearanceVariantRegistry.mjs';
+import { validateAppearanceGenome } from '../services/appearanceGenome.mjs';
 
 const { assayRegistry, evaluateAssayForDisclosure, validateAssayCallLinkage, validateGenomeAssays } = assayModule;
 
@@ -397,5 +398,107 @@ describe('the assay gate refuses instead of skipping a check it cannot make', ()
       { asOfDate: '2026-12-07', registry },
     );
     expect(current.errors.filter(e => e.code === 'assayTargetKindMismatch')).toHaveLength(1);
+  });
+});
+
+// Equoria-8xxnf.10 Codex round (REVISE at d222b62bb): stored genomes are JSON
+// that may be malformed. Whole-genome assay validation reports a wrong-typed
+// list as validation errors, exactly as the genome validator does, and never
+// throws while walking it.
+describe('whole-genome assay validation reports malformed stored lists instead of throwing', () => {
+  const sw1Assay = Object.values(assayRegistry).find(entry => entry.targetId === 'MITF_SW1');
+  const sw1Call = { variantId: 'MITF_SW1', assembly: 'EquCab3.0', callKind: 'INDEL', assayId: sw1Assay.assayId };
+  const validShell = () => ({
+    schemaVersion: 2,
+    sexChromosomes: 'XX',
+    chromosomes: {
+      ECA16: {
+        copies: [
+          { copyId: 'A', phasedVariants: [{ ...sw1Call, phaseQuality: 'DIRECT' }] },
+          { copyId: 'B', phasedVariants: [] },
+        ],
+        unphasedCalls: [],
+        phaseResolution: 'RESOLVED',
+      },
+    },
+    unplacedCalls: [],
+    legacyObservations: [],
+    legacyRawValues: [],
+    migrationProvenance: null,
+  });
+  const options = { asOfDate: '2026-12-07' };
+
+  const cases = [
+    ['unplacedCalls is an object', g => (g.unplacedCalls = { 0: sw1Call }), 'unplacedCalls'],
+    ['unplacedCalls is a string', g => (g.unplacedCalls = 'lost'), 'unplacedCalls'],
+    ['unplacedCalls is a number', g => (g.unplacedCalls = 7), 'unplacedCalls'],
+    ['known chromosome copies is an object', g => (g.chromosomes.ECA16.copies = { A: {} }), 'chromosomes.ECA16.copies'],
+    ['known chromosome copies is a string', g => (g.chromosomes.ECA16.copies = 'AB'), 'chromosomes.ECA16.copies'],
+    [
+      'a copy phasedVariants is an object',
+      g => (g.chromosomes.ECA16.copies[1].phasedVariants = { 0: sw1Call }),
+      'chromosomes.ECA16.copies[1].phasedVariants',
+    ],
+    [
+      'a copy phasedVariants is a string',
+      g => (g.chromosomes.ECA16.copies[1].phasedVariants = 'x'),
+      'chromosomes.ECA16.copies[1].phasedVariants',
+    ],
+    [
+      'unphasedCalls is an object',
+      g => (g.chromosomes.ECA16.unphasedCalls = { 0: sw1Call }),
+      'chromosomes.ECA16.unphasedCalls',
+    ],
+    ['unphasedCalls is a string', g => (g.chromosomes.ECA16.unphasedCalls = 'x'), 'chromosomes.ECA16.unphasedCalls'],
+    ['chromosomes is an array', g => (g.chromosomes = [{ copies: {}, unphasedCalls: 'x' }]), 'chromosomes'],
+  ];
+
+  it.each(cases)('returns validation errors when %s', (_label, corrupt, path) => {
+    const genome = validShell();
+    corrupt(genome);
+    let result;
+    expect(() => {
+      result = validateGenomeAssays(genome, options);
+    }).not.toThrow();
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(expect.arrayContaining(validateAppearanceGenome(genome).errors));
+    expect(result.errors).toContainEqual(expect.objectContaining({ code: 'invalidField', path }));
+  });
+
+  it('returns validation errors when an unknown chromosome stores copies as an object', () => {
+    const genome = validShell();
+    genome.chromosomes.ECA99 = { copies: { A: {} }, unphasedCalls: 'x' };
+    let result;
+    expect(() => {
+      result = validateGenomeAssays(genome, options);
+    }).not.toThrow();
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContainEqual({ code: 'unknownChromosome', chromosome: 'ECA99' });
+  });
+
+  it('still checks the assay linkage of well-formed calls beside a malformed list', () => {
+    const genome = validShell();
+    genome.chromosomes.ECA16.copies[0].phasedVariants[0].assembly = 'EquCab2.0';
+    genome.unplacedCalls = { 0: sw1Call };
+    genome.chromosomes.ECA16.unphasedCalls = 'x';
+    let result;
+    expect(() => {
+      result = validateGenomeAssays(genome, options);
+    }).not.toThrow();
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContainEqual(expect.objectContaining({ code: 'invalidField', path: 'unplacedCalls' }));
+    expect(result.errors).toContainEqual(
+      expect.objectContaining({ code: 'invalidField', path: 'chromosomes.ECA16.unphasedCalls' }),
+    );
+    expect(result.errors).toContainEqual(
+      expect.objectContaining({
+        code: 'assayAssemblyMismatch',
+        path: 'chromosomes.ECA16.copies[0].phasedVariants[0]',
+      }),
+    );
+  });
+
+  it('leaves a well-formed genome valid', () => {
+    expect(validateGenomeAssays(validShell(), options)).toEqual({ valid: true, errors: [] });
   });
 });
