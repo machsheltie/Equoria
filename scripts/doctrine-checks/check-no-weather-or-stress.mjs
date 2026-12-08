@@ -1740,7 +1740,7 @@ function officeXmlText(
   let styleDepth = 0;
   const definedStyles = new Set();
   const hidingStyles = new Set();
-  // Readable: ODF styles whose own text properties, or a parent's defined
+  // Strict ODF: styles whose own text properties, or a parent's defined
   // earlier in the part, hide their text (an undefined parent does not
   // count: almost every paragraph style inherits from one in styles.xml);
   // and, for each open paragraph or styled span that changes it, its depth
