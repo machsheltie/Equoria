@@ -16,6 +16,9 @@
  *      (Equoria-p0jtz, owner ruling 2026-12-07, Q-DESK-444), on its own breakdown line;
  *      an active Brave horse finds an Energetic groom or a Daring rider favorable: +1 more
  *      (Equoria-s5zpx, owner ruling 2026-12-07, Q-DESK-513), on its own breakdown line;
+ *      then an active Confident takes one point off a clash: when these personality points
+ *      add up below 0 it moves them one step toward 0 (today's -1 becomes 0), never past it
+ *      (Equoria-dmuf0, owner ruling 2026-12-07, Q-DESK-513), on its own breakdown line;
  *   4. Affectionate +2; Playful +1 for a groom on a foal enrichment day (Equoria-rqyh2, owner
  *      ruling 2026-12-07, Q-DESK-444), on its own breakdown line. Both are the horse's own
  *      traits, not staff pairings, so 5-7 never touch them;
@@ -142,6 +145,31 @@ export function braveStaffPoints({ kind, staffPersonality, activeTraits }) {
     activeTraits.has(braveFamiliarityRule.trait) &&
     lower(staffPersonality) === favored
     ? braveFamiliarityRule.points
+    : 0;
+}
+
+/**
+ * Confident (Equoria-dmuf0; owner ruling 2026-12-07, Q-DESK-513 A): an active Confident horse
+ * "takes 1 point off any staff personality clash". Once the pair's personality points
+ * (compatibility, Excitable and Brave) are known, a negative total moves one step toward 0;
+ * a neutral or positive total is left alone, so it never becomes a bonus. It is itself part of
+ * the personality points, so Adaptable, Resilient and Aloof act on what remains and never
+ * take the same clash back twice.
+ */
+export const confidentFamiliarityRule = Object.freeze({
+  trait: 'confident',
+  points: 1,
+});
+
+/**
+ * The Confident points for one pair's day: +1 when the horse has an active Confident and the
+ * pair's personality points are negative, otherwise 0. Never more than the clash.
+ * @param {{personalityPoints:number, activeTraits:Set<string>}} input
+ * @returns {number}
+ */
+export function confidentClashPoints({ personalityPoints, activeTraits }) {
+  return personalityPoints < 0 && activeTraits.has(confidentFamiliarityRule.trait)
+    ? Math.min(confidentFamiliarityRule.points, -personalityPoints)
     : 0;
 }
 
@@ -285,6 +313,15 @@ export function dailyFamiliarityGain({
   if (bravePoints !== 0) {
     breakdown.push(line('brave', playerTraitLabel('brave'), bravePoints));
   }
+  // Confident: one point off a clash, once the pairing's points are known. Part of the
+  // personality points, so 5-7 below see what is left of the clash.
+  const confidentPoints = confidentClashPoints({
+    personalityPoints: compatibility + excitablePoints + bravePoints,
+    activeTraits,
+  });
+  if (confidentPoints !== 0) {
+    breakdown.push(line('confident', playerTraitLabel('confident'), confidentPoints));
+  }
 
   // 4. Affectionate.
   if (activeTraits.has('affectionate')) {
@@ -298,7 +335,7 @@ export function dailyFamiliarityGain({
   }
 
   // 5-7 act on the personality points only.
-  let personalityPoints = compatibility + excitablePoints + bravePoints;
+  let personalityPoints = compatibility + excitablePoints + bravePoints + confidentPoints;
   if (personalityPoints < 0 && activeTraits.has('adaptable')) {
     breakdown.push(line('adaptable', playerTraitLabel('adaptable'), 1));
     personalityPoints += 1;

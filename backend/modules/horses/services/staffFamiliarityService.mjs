@@ -462,6 +462,8 @@ const breakdownKeys = new Set([
   'excitable',
   // Equoria-s5zpx: an active Brave horse with an Energetic groom or a Daring rider.
   'brave',
+  // Equoria-dmuf0: an active Confident horse takes one point off a staff-personality clash.
+  'confident',
   'affectionate',
   // Equoria-rqyh2: an active Playful foal's enrichment day with its groom.
   'playful',

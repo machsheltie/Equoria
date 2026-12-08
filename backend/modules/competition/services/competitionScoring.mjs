@@ -22,6 +22,7 @@ import { biddablePercent, hasActiveBiddable } from '../rules/biddableAffinity.mj
 import { competitivePercent, hasActiveCompetitive } from '../rules/competitiveRiderSynergy.mjs';
 import { excitablePercent, hasActiveExcitable } from '../rules/excitablePenalty.mjs';
 import { bravePercent, hasActiveBrave } from '../rules/braveAffinity.mjs';
+import { confidentTemperamentPercent, hasActiveConfident } from '../rules/confidentComposure.mjs';
 import { stagedRankingProblem } from '../rules/stagedRanking.mjs';
 import { riderGrowthPoints } from '../../../constants/staffGrowth.mjs';
 import { hiddenTraitSet, visibleTraitKeys } from '../../traits/index.mjs';
@@ -142,7 +143,7 @@ export function applyPercentTerms(base, percentTerms) {
  * decision A). The percent terms are luck (+1..+10%; an active Heart floors the
  * luck term at +5%, which the breakdown records as rolledLuckPercent and
  * luckPercent), the rider's bonus minus penalty, temperament (+5 / 0 / -5, B6) and health (+5 / +3 / 0 / -3 / -5,
- * decision C). Traits change the score in only six ways: an active Heart floors
+ * decision C). Traits change the score in only seven ways: an active Heart floors
  * the luck term at +5% (above), an active Fragile adds its own -1% term in
  * twelve strenuous disciplines (fragilePercent, rules/fragilePenalty.mjs), an
  * active Biddable adds its own +3% term where the temperament matrix marks Willing
@@ -150,9 +151,12 @@ export function applyPercentTerms(base, percentTerms) {
  * Competitive adds its own +3% term when the entry's assigned rider is Competitive
  * (competitivePercent, rules/competitiveRiderSynergy.mjs), and an active Excitable
  * adds its own -3% term in eleven calm or precise disciplines of a ridden show
- * (excitablePercent, rules/excitablePenalty.mjs), and an active Brave adds its own +3%
+ * (excitablePercent, rules/excitablePenalty.mjs), an active Brave adds its own +3%
  * term where the temperament matrix marks Bold as Positive (bravePercent,
- * rules/braveAffinity.mjs); every other trait adds
+ * rules/braveAffinity.mjs), and an active Confident on a Nervous horse turns the
+ * matrix's negative temperament term into 0 in a ridden show (no term of its own; the
+ * breakdown records the matrix figure as matrixTemperamentPercent beside the
+ * temperamentPercent used, rules/confidentComposure.mjs); every other trait adds
  * nothing until it is reworked. Before B5, luck was
  * ±9 points added to the base and the rider was a second multiplication.
  *
@@ -246,8 +250,8 @@ export function scoreShowEntries({
         : 0;
     // Owner ruling 2026-10-23 (Equoria-k1p62): traits contribute nothing to a
     // show score until they are reworked (only Heart's luck floor, Fragile's -1%,
-    // Biddable's +3%, Competitive's +3%, Excitable's -3% and Brave's +3% have been reworked
-    // so far),
+    // Biddable's +3%, Competitive's +3%, Excitable's -3%, Brave's +3% and Confident's
+    // cancelling of the Nervous penalty have been reworked so far),
     // and flags are traits (2026-10-19),
     // so the horse's flags no longer adjust the rider percents (the old
     // applyRiderCompatibility, Equoria-grys6, was deleted with the flag store,
@@ -258,7 +262,7 @@ export function scoreShowEntries({
     // data and fails loudly rather than being scored as 0. (Old contract, O5
     // interim: a null or unknown temperament scored 0 and was logged.) A legacy
     // discipline has no matrix row and was already logged above, so it contributes 0.
-    let temperamentTerm = 0;
+    let matrixTemperamentTerm = 0;
     if (weighted) {
       const percent = temperamentPercent(show.discipline, h.temperament);
       if (percent === null) {
@@ -266,8 +270,18 @@ export function scoreShowEntries({
           `[competitionScoring] show ${show.id ?? 'unknown'}: horse ${h.id ?? entry.horseId} has an unrecognized temperament ${JSON.stringify(h.temperament)}`,
         );
       }
-      temperamentTerm = percent;
+      matrixTemperamentTerm = percent;
     }
+    // Confident (Equoria-dmuf0, Q-DESK-513): an active Confident on a Nervous horse turns the
+    // matrix's negative term into 0 in a ridden show. It replaces the term, adds none, and
+    // leaves the stored temperament and every other temperament alone; conformation and
+    // parade keep the matrix figure (Q-DESK-450).
+    const temperamentTerm = confidentTemperamentPercent({
+      temperament: h.temperament,
+      percent: matrixTemperamentTerm,
+      active: hasActiveConfident(h.epigeneticModifiers),
+      showType: show.showType,
+    });
 
     // Health is a percent term (decision C).
     const healthPercent = weighted ? healthScorePercent(h, now) : 0;
@@ -332,6 +346,8 @@ export function scoreShowEntries({
       rolledLuckPercent,
       luckPercent,
       riderPercent,
+      // The matrix's figure before Confident, beside the term the score used (Equoria-dmuf0).
+      matrixTemperamentPercent: matrixTemperamentTerm,
       temperamentPercent: temperamentTerm,
       healthPercent,
       fragilePercent: fragileTerm,

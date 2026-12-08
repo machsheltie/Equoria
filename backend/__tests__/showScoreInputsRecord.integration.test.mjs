@@ -62,6 +62,9 @@ const inputKeys = [
   'fragilePercent',
   'healthPercent',
   'luckPercent',
+  // Equoria-dmuf0: the matrix's temperament figure is recorded next to the term the score used
+  // (an active Confident turns a Nervous -5 into 0).
+  'matrixTemperamentPercent',
   'riderItemPoints',
   'riderPercent',
   // Equoria-bahlm: the rolled luck is recorded next to the effective luck (Heart floors it).

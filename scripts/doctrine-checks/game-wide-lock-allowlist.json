@@ -741,6 +741,7 @@
       "backend/modules/competition/rules/braveAffinity.mjs",
       "backend/modules/competition/rules/competitionRewards.mjs",
       "backend/modules/competition/rules/competitiveRiderSynergy.mjs",
+      "backend/modules/competition/rules/confidentComposure.mjs",
       "backend/modules/competition/rules/disciplineRules.mjs",
       "backend/modules/competition/rules/excitablePenalty.mjs",
       "backend/modules/competition/rules/fragilePenalty.mjs",
