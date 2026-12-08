@@ -58,6 +58,8 @@ const inputKeys = [
   'competitivePercent',
   // Equoria-p0jtz: Excitable's -3% in its eleven disciplines is its own term (0 when not applied).
   'excitablePercent',
+  // Equoria-04snf: Fearful's -3% with a Daring or Competitive rider is its own term (0 when not applied).
+  'fearfulPercent',
   // Equoria-t2qhe: Fragile's -1% is recorded as its own term (0 when not applied).
   'fragilePercent',
   'healthPercent',

@@ -470,6 +470,8 @@ const breakdownKeys = new Set([
   'adaptable',
   'resilient',
   'aloof',
+  // Equoria-04snf: an active Fearful horse's still-clashing groom day, capped at +1.
+  'fearful',
   'dailyLimit',
 ]);
 

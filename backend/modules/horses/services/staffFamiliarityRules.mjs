@@ -26,7 +26,9 @@
  *   6. Resilient cancels personality penalties from Strict grooms and Competitive
  *      riders/trainers;
  *   7. Aloof forces every staff-personality modifier to 0 (base and Affectionate stay);
- *   8. the day's gain is clamped to 0..5 (the score itself to 0..100 by the service).
+ *   8. Fearful: when a groom pairing still clashes after 3-7, an active Fearful caps the day
+ *      at +1 (Equoria-04snf, owner ruling 2026-12-07, Q-DESK-513), on its own breakdown line;
+ *   9. the day's gain is clamped to 0..5 (the score itself to 0..100 by the service).
  *
  * Compatibility sources (no copies of either matrix):
  *   - groom: the sign of temperamentGroomSynergy (temperamentService.mjs), plus the
@@ -172,6 +174,22 @@ export function confidentClashPoints({ personalityPoints, activeTraits }) {
     ? Math.min(confidentFamiliarityRule.points, -personalityPoints)
     : 0;
 }
+
+/**
+ * Fearful (Equoria-04snf; owner ruling 2026-12-07, Q-DESK-513 A, approved as written in the
+ * bead): "clashing-groom familiarity capped at +1 a day". When an active Fearful horse's day
+ * with its groom still ends as a staff-personality clash (the personality points left after
+ * Confident, Adaptable, Resilient and Aloof are below 0, the same "the day actually ends as a
+ * clash" reading as Q-DESK-506 A), that day's final gain is at most +1. Positive and neutral
+ * grooming is not capped, and riders and trainers are not grooms. It only lowers a day: one
+ * already at +1 or below is left alone. Fearful's rider clash (Daring and Competitive riders,
+ * -1) is the compatibility rule below and is unchanged.
+ */
+export const fearfulFamiliarityRule = Object.freeze({
+  trait: 'fearful',
+  kind: 'groom',
+  maxDailyGain: 1,
+});
 
 /**
  * Playful (Equoria-rqyh2; owner ruling 2026-12-07, Q-DESK-444): an active Playful horse
@@ -350,9 +368,27 @@ export function dailyFamiliarityGain({
   }
   if (personalityPoints !== 0 && activeTraits.has('aloof')) {
     breakdown.push(line('aloof', playerTraitLabel('aloof'), -personalityPoints));
+    personalityPoints = 0;
   }
 
-  // 8. Clamp the day.
+  // 8. Fearful: a groom day that still ends as a clash is capped at +1.
+  const beforeCap = breakdown.reduce((sum, entry) => sum + entry.points, 0);
+  if (
+    kind === fearfulFamiliarityRule.kind &&
+    personalityPoints < 0 &&
+    activeTraits.has(fearfulFamiliarityRule.trait) &&
+    beforeCap > fearfulFamiliarityRule.maxDailyGain
+  ) {
+    breakdown.push(
+      line(
+        fearfulFamiliarityRule.trait,
+        playerTraitLabel(fearfulFamiliarityRule.trait),
+        fearfulFamiliarityRule.maxDailyGain - beforeCap,
+      ),
+    );
+  }
+
+  // 9. Clamp the day.
   const raw = breakdown.reduce((sum, entry) => sum + entry.points, 0);
   const gain = Math.min(rules.dailyGainMax, Math.max(rules.dailyGainMin, raw));
   if (gain !== raw) {

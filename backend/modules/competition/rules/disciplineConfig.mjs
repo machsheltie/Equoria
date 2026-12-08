@@ -8,6 +8,9 @@ import { braveFavorsDiscipline, braveTraitKey } from './braveAffinity.mjs';
 // the same test the scorer applies, so the two cannot drift. Resilient is never
 // listed (Equoria-2014i, Q-DESK-513): its only show effect is cancelling one
 // negative-trait penalty, in any discipline, so no discipline favors it.
+// Fearful is never listed (Equoria-04snf, Q-DESK-513): its only show effect is
+// -3% with a Daring or Competitive rider, in any ridden discipline, so it
+// follows the rider and no discipline is detrimental to it.
 const traitsByDiscipline = {
   'Western Pleasure': {
     beneficial: ['peopleTrusting', 'focused'],
@@ -19,7 +22,7 @@ const traitsByDiscipline = {
   },
   Cutting: {
     beneficial: ['focused'],
-    detrimental: ['fearful'],
+    detrimental: [],
   },
   'Barrel Racing': {
     beneficial: ['focused'],
@@ -35,7 +38,7 @@ const traitsByDiscipline = {
   },
   Rodeo: {
     beneficial: [],
-    detrimental: ['fearful'],
+    detrimental: [],
   },
   Hunter: {
     beneficial: [],
@@ -51,7 +54,7 @@ const traitsByDiscipline = {
   },
   Eventing: {
     beneficial: ['focused'],
-    detrimental: ['fearful'],
+    detrimental: [],
   },
   Dressage: {
     beneficial: ['focused', 'peopleTrusting'],
@@ -59,7 +62,7 @@ const traitsByDiscipline = {
   },
   'Show Jumping': {
     beneficial: ['focused'],
-    detrimental: ['fearful'],
+    detrimental: [],
   },
   Vaulting: {
     beneficial: ['peopleTrusting'],
@@ -67,11 +70,11 @@ const traitsByDiscipline = {
   },
   Polo: {
     beneficial: ['focused'],
-    detrimental: ['fearful'],
+    detrimental: [],
   },
   'Cross Country': {
     beneficial: [],
-    detrimental: ['fearful'],
+    detrimental: [],
   },
   'Combined Driving': {
     beneficial: ['peopleTrusting', 'focused'],
@@ -93,7 +96,7 @@ const traitsByDiscipline = {
   },
   Steeplechase: {
     beneficial: [],
-    detrimental: ['fearful'],
+    detrimental: [],
   },
   Racing: {
     beneficial: ['focused'],

@@ -21,7 +21,8 @@ import { rankScoredEntries, scoreShowEntries } from '../services/competitionScor
  * the active assignment below), an active Excitable (-3% in eleven calm or
  * precise disciplines of a ridden show), an active Brave (+3% where the matrix
  * marks Bold Positive), an active Confident (a Nervous horse's negative
- * temperament term becomes 0 in a ridden show) and an active Resilient (the
+ * temperament term becomes 0 in a ridden show), an active Fearful (-3% with a
+ * Daring or Competitive rider, read from the active assignment below) and an active Resilient (the
  * entry's largest negative-trait penalty becomes 0) touch its own score; the rest are read only so a rider's hidden
  * trait items can match them (owner ruling q331).
  */
