@@ -294,8 +294,15 @@ router.post(
     // numbers. requireOwnership still range-checks horseId.
     body('horseId').isInt({ min: 1 }).withMessage('Horse ID must be a positive integer').toInt(),
     // Bounded at the Postgres Int range: a larger id reached Prisma and
-    // answered 500 (Equoria-mp5su).
+    // answered 500 (Equoria-mp5su). Not an array: isInt checks each element
+    // and toInt maps over it, so [5] or ["5"] passed and reached Prisma as a
+    // list (500). horseId needs no such guard here: requireOwnership refuses
+    // any non-scalar id with 400 "Invalid horse ID" before a query.
     body('showId')
+      .not()
+      .isArray()
+      .withMessage('Show ID must be a positive integer')
+      .bail()
       .isInt({ min: 1, max: maxPostgresInt })
       .withMessage('Show ID must be a positive integer')
       .toInt(),

@@ -442,6 +442,46 @@ describe('POST /api/v1/competition/enter', () => {
     await expectEntered(res, entrant, freeShow);
   });
 
+  // Equoria-mp5su (review G1): express-validator ran isInt on each element of
+  // an array and toInt mapped over it, so showId [5] or ["5"] passed
+  // validation, reached prisma.show.findUnique({ where: { id: [5] } }) and
+  // answered 500. A body id must be one value, never a list.
+  async function expectNotEntered(freeShow) {
+    const rows = await prisma.showEntry.findMany({ where: { showId: freeShow.id } });
+    expect(rows).toEqual([]);
+  }
+
+  it('returns 400 when showId is an array of numbers', async () => {
+    const { entrant, freeShow } = await eligibleEntryFixture();
+    const res = await postEntry({ horseId: entrant.id, showId: [freeShow.id] });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ success: false, message: 'Validation failed' });
+    expect(res.body.errors.map(e => e.path)).toEqual(['showId']);
+    await expectNotEntered(freeShow);
+  });
+
+  it('returns 400 when showId is an array of numeric strings', async () => {
+    const { entrant, freeShow } = await eligibleEntryFixture();
+    const res = await postEntry({ horseId: entrant.id, showId: [String(freeShow.id)] });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ success: false, message: 'Validation failed' });
+    expect(res.body.errors.map(e => e.path)).toEqual(['showId']);
+    await expectNotEntered(freeShow);
+  });
+
+  // horseId is the same shape of input; requireOwnership already refuses a
+  // non-scalar id before any query, so it never reached Prisma.
+  it('returns 400 when horseId is an array', async () => {
+    const { entrant, freeShow } = await eligibleEntryFixture();
+    const res = await postEntry({ horseId: [entrant.id], showId: freeShow.id });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ success: false, message: 'Invalid horse ID' });
+    await expectNotEntered(freeShow);
+  });
+
   it('returns 401 without auth', async () => {
     const csrf = await fetchCsrf(app);
     const res = await request(app)
