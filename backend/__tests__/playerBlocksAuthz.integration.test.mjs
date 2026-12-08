@@ -702,6 +702,28 @@ describe('Staff see everything and reach everyone', () => {
     expect(ear.seen.filter(e => e.type === 'forumReply').map(e => e.payload.replierId)).toEqual([steward.id]);
   });
 
+  // Equoria-z13w4 (10fyr review-2 M-B, the other way round): the thread's author is the
+  // one promoted. A steward sees and hears everyone, so their old block row of the
+  // replier no longer silences the reply's nudge.
+  it("a thread's author promoted to steward hears a reply from a player they blocked before", async () => {
+    const author = await makeUser('user');
+    const player = await makeUser('user');
+    const thread = await threadBy(author);
+    await prisma.playerBlock.create({
+      data: { blockerId: author.id, blockedId: player.id, kind: 'block' },
+    });
+    await prisma.user.update({ where: { id: author.id }, data: { role: 'moderator' } });
+
+    const ear = listenTo(author);
+    try {
+      const reply = await post(`${forum}/threads/${thread.id}/posts`, player, { content: 'Thank you' });
+      expect(reply.status).toBe(201);
+    } finally {
+      ear.stop();
+    }
+    expect(ear.seen.filter(e => e.type === 'forumReply').map(e => e.payload.replierId)).toEqual([player.id]);
+  });
+
   it('a post or message says whether its writer is a steward (so no block is offered), never the role', async () => {
     const player = await makeUser('user');
     const steward = await makeUser('moderator');
