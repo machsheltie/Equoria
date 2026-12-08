@@ -213,9 +213,22 @@ const legacyNameBounds = Object.freeze({
   'Blood Bay': { pheomelaninDepth: band(400, 599), pigmentSaturation: band(700, 1000) },
   'Copper Bay': { pheomelaninDepth: band(600, 799) },
   'Mahogany Bay': { pheomelaninDepth: band(800, 1000) },
+  // Equoria-yi7o2: seven Seal Brown shades; saturation and black-pigment depth
+  // split the red-copper and mahogany bands, as the dark bay classifier does.
   'Light Seal Brown': { pheomelaninDepth: band(0, 399) },
-  'Standard Seal Brown': { pheomelaninDepth: band(400, 799) },
-  'Dark Seal Brown': { pheomelaninDepth: band(800, 1000) },
+  'Standard Seal Brown': { pheomelaninDepth: band(400, 799), pigmentSaturation: band(300, 1000) },
+  'Chocolate Seal Brown': { pheomelaninDepth: band(400, 799), pigmentSaturation: band(0, 299) },
+  'Dark Seal Brown': {
+    pheomelaninDepth: band(800, 1000),
+    pigmentSaturation: band(0, 699),
+    eumelaninDepth: band(0, 699),
+  },
+  'Mahogany Seal Brown': {
+    pheomelaninDepth: band(800, 1000),
+    pigmentSaturation: band(700, 1000),
+    eumelaninDepth: band(0, 699),
+  },
+  'Black Seal Brown': { pheomelaninDepth: band(800, 1000), eumelaninDepth: band(700, 1000) },
   'Fading Black': { sunFadeLiability: band(pigmentExpressionScore, 1000) },
   'Nonfading Black': {
     sunFadeLiability: band(0, pigmentExpressionScore - 1),

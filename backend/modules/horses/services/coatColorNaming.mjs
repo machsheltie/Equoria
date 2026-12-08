@@ -537,11 +537,15 @@ export const familyShadeNames = Object.freeze({
     cream: 'Buttermilk Buckskin',
     copper: 'Copper Buckskin',
   }),
+  // Owner 2026-12-08 (Equoria-yi7o2): three more seal brown shades, game-wide.
   'Seal Brown': Object.freeze({
     standard: 'Standard Seal Brown',
     dark: 'Dark Seal Brown',
     light: 'Light Seal Brown',
     sealskin: 'Sealskin',
+    black: 'Black Seal Brown',
+    mahogany: 'Mahogany Seal Brown',
+    chocolate: 'Chocolate Seal Brown',
   }),
 });
 

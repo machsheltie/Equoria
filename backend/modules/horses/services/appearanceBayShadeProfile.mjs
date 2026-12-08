@@ -19,7 +19,8 @@
 
 import { legacyAgoutiBands, tendencyMax, tendencyMin } from './appearanceTendencyModel.mjs';
 
-export const bayProfileClassifierVersion = 'bay-profile-v1';
+// v2 (Equoria-yi7o2): Seal Brown's Black, Mahogany and Chocolate shades.
+export const bayProfileClassifierVersion = 'bay-profile-v2';
 
 /** Default quantitative expression threshold on the 0-1000 tendency scale (midpoint). */
 export const quantitativeModifierThreshold = 500;
@@ -124,8 +125,22 @@ function intensityBandForScore(score, active) {
   return 'strong';
 }
 
-/** Single source of truth for Bay / Seal Brown composite naming & shade key. */
-function bayCompositeFromClasses(blackDistribution, bodyTone, saturation) {
+/**
+ * Single source of truth for Bay / Seal Brown composite naming & shade key.
+ *
+ * Seal Brown has seven shades (owner 2026-12-08, Equoria-yi7o2). Black
+ * distribution alone decides that a horse is seal brown; within extended
+ * shading, body tone, saturation and black-pigment depth pick the shade:
+ *   - honey/golden body: Light Seal Brown;
+ *   - red/copper body: Chocolate Seal Brown when the color is dull (saturation
+ *     below 300), else Standard Seal Brown;
+ *   - mahogany body: Black Seal Brown when the black pigment is dense
+ *     (eumelanin depth 700+), else Mahogany Seal Brown when the color is rich
+ *     (saturation 700+, the Blood Bay cut), else Dark Seal Brown.
+ * Black-pigment depth is read raw, before sun fade, so sun fade still changes
+ * black quality only, never the name. nearBodyWide stays Sealskin.
+ */
+function bayCompositeFromClasses(blackDistribution, bodyTone, saturation, eumelaninDepth) {
   if (blackDistribution === 'restrictedPoints') {
     return { colorName: 'Wild Bay', shadeKey: 'wild' };
   }
@@ -137,7 +152,16 @@ function bayCompositeFromClasses(blackDistribution, bodyTone, saturation) {
       return { colorName: 'Light Seal Brown', shadeKey: 'light' };
     }
     if (bodyTone === 'mahogany') {
+      if (classifyBlackPigmentQuality(eumelaninDepth) === 'dense') {
+        return { colorName: 'Black Seal Brown', shadeKey: 'black' };
+      }
+      if (saturation >= 700) {
+        return { colorName: 'Mahogany Seal Brown', shadeKey: 'mahogany' };
+      }
       return { colorName: 'Dark Seal Brown', shadeKey: 'dark' };
+    }
+    if (saturation < 300) {
+      return { colorName: 'Chocolate Seal Brown', shadeKey: 'chocolate' };
     }
     return { colorName: 'Standard Seal Brown', shadeKey: 'standard' };
   }
@@ -191,6 +215,7 @@ export function buildBayAppearanceProfile(input = {}) {
     blackDistribution,
     bodyTone,
     saturation,
+    eumelaninDepth,
   );
 
   return {
@@ -214,6 +239,9 @@ const shadeKeyByBayComposite = Object.freeze({
   'Light Seal Brown': 'light',
   'Standard Seal Brown': 'standard',
   'Dark Seal Brown': 'dark',
+  'Chocolate Seal Brown': 'chocolate',
+  'Mahogany Seal Brown': 'mahogany',
+  'Black Seal Brown': 'black',
   Sealskin: 'sealskin',
 });
 
@@ -239,7 +267,12 @@ export function resolveContinuousFamilyShade(familyName, axes = {}) {
       return { colorName, shadeKey: shadeKeyByBayComposite[colorName] };
     }
     const defaultDist = familyName === 'Seal Brown' ? 'extendedShading' : 'standardPoints';
-    return bayCompositeFromClasses(defaultDist, classifyBayBodyTone(depth), saturation);
+    return bayCompositeFromClasses(
+      defaultDist,
+      classifyBayBodyTone(depth),
+      saturation,
+      eumelaninDepth,
+    );
   }
 
   if (familyName === 'Palomino') {

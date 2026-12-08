@@ -67,7 +67,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "shadeBias": {
     "Chestnut": {"light": 0.2, "standard": 0.2, "medium": 0.2, "dark": 0.3, "golden": 0.1},
     "Bay": {"light": 0.1, "standard": 0.2, "dark": 0.2, "blood": 0.2, "copper": 0.1, "honey": 0.1, "wild": 0.1},
-    "Seal Brown": {"standard": 0.3, "dark": 0.3, "light": 0.2, "sealskin": 0.2},
+    "Seal Brown": {"standard": 0.2, "dark": 0.2, "light": 0.2, "sealskin": 0.1, "black": 0.1, "mahogany": 0.1, "chocolate": 0.1},
     "Black": {"standard": 0.5, "faded": 0.5},
     "Palomino": {"pale": 0.2, "golden": 0.2, "classic": 0.2, "copper": 0.2, "chocolate": 0.1, "isabella": 0.1},
     "Buckskin": {"cream": 0.3, "golden": 0.3, "burnished": 0.3, "copper": 0.1},

@@ -1,0 +1,344 @@
+/**
+ * Seal Brown's seven shades (owner ruling 2026-12-08, Equoria-yi7o2).
+ *
+ * Owner, in chat: "Since we have 6 shades of bay (plus wild bay) and six shades
+ * of chestnut, I am adding 3 additional shades of seal brown. We need to update
+ * it game-wide: black seal brown, mahogany seal brown and chocolate seal brown."
+ * The four existing shades (Standard, Dark, Light, Sealskin) stay; Black,
+ * Mahogany and Chocolate Seal Brown join them.
+ *
+ *   1. The live naming table names all seven, and the four old names are unchanged.
+ *   2. Each breed that can be seal brown (American Saddlebred, Morgan USA) rolls
+ *      every one of its shades from its real seed file: the Saddlebred all six of
+ *      its shades equally (q270/q296), the Morgan all seven.
+ *   3. The dark appearance pipeline (Q-GEN-CUTOVER: still dark) names all seven
+ *      consistently with the live table: continuous axes reach each name, a
+ *      legacy name seeds pigment the dark classifier reads back as that name, and
+ *      the equivalence audit matches live for every explicit shade.
+ *   4. Every new shade is in the player-facing color list under its authored
+ *      name, and a Saddlebred of a new shade gets an existing seal brown portrait
+ *      until its own art exists.
+ *
+ * Real engine, real seed files, seeded RNG; no mocks.
+ */
+import { describe, it, expect, beforeAll } from '@jest/globals';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
+import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { calculateBreedPhenotype, calculatePhenotype } from '../services/phenotypeCalculationService.mjs';
+import { familyShadeName, familyShadeNames } from '../services/coatColorNaming.mjs';
+import { canonicalCoatColorName, coatColorNames } from '../services/coatColorNames.mjs';
+import { coatImageVariants, rollCoatImageUrl } from '../services/coatImageService.mjs';
+import {
+  buildBayAppearanceProfile,
+  resolveContinuousFamilyShade,
+  resolveMolecularPhenotypeName,
+} from '../services/appearancePhenotypeNaming.mjs';
+import { auditMolecularPhenotypeNaming } from '../services/appearancePhenotypeNamingAudit.mjs';
+import { buildAppearanceGenomeRecord } from '../services/appearanceGenomeRecord.mjs';
+import { appearanceTendencyRecordVersion } from '../services/appearanceTendencyRecord.mjs';
+import { appearanceTendencyModelVersion } from '../services/appearanceTendencyModel.mjs';
+import {
+  buildLegacySeedPigmentBlock,
+  legacyPigmentEvidence,
+  realizedPigmentScoresOf,
+} from '../services/appearancePigmentRecord.mjs';
+import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const breedsDir = join(here, '..', '..', '..', 'data', 'breeds');
+
+const oldShades = {
+  standard: 'Standard Seal Brown',
+  dark: 'Dark Seal Brown',
+  light: 'Light Seal Brown',
+  sealskin: 'Sealskin',
+};
+const newShades = {
+  black: 'Black Seal Brown',
+  mahogany: 'Mahogany Seal Brown',
+  chocolate: 'Chocolate Seal Brown',
+};
+const newNames = Object.values(newShades);
+const allSevenNames = [...Object.values(oldShades), ...newNames];
+
+const sealGenotype = { E_Extension: 'E/e', A_Agouti: 'At/a' };
+
+function seedProfile(breedName) {
+  const file = join(breedsDir, `${breedName}.txt`);
+  return parseBreedSourceFile(readFileSync(file, 'utf8'), `${breedName}.txt`).profile;
+}
+
+describe('the live naming table names seven Seal Brown shades (Equoria-yi7o2)', () => {
+  it('keeps the four old shades and adds Black, Mahogany and Chocolate Seal Brown', () => {
+    expect(familyShadeNames['Seal Brown']).toEqual({ ...oldShades, ...newShades });
+  });
+
+  it.each(Object.entries(newShades))('a seal brown horse whose shade is %s is named %s', (shade, name) => {
+    expect(familyShadeName('Seal Brown', shade, 0)).toEqual({ colorName: name, shade: 'standard' });
+    const phenotype = calculatePhenotype(sealGenotype, { 'Seal Brown': { [shade]: 1 } });
+    expect(phenotype.colorName).toBe(name);
+    // The shade word is folded into the name; no code word is left for a player to see.
+    expect(phenotype.shade).toBe('standard');
+  });
+
+  it('names the four old shades exactly as before', () => {
+    for (const [shade, name] of Object.entries(oldShades)) {
+      expect(calculatePhenotype(sealGenotype, { 'Seal Brown': { [shade]: 1 } }).colorName).toBe(name);
+    }
+  });
+});
+
+describe('breeds that can be seal brown roll every shade from their seed file', () => {
+  function rollSealBrowns(breedName, seed, rolls) {
+    const profile = seedProfile(breedName);
+    const rng = seededRng(seed);
+    const counts = new Map();
+    for (let i = 0; i < rolls; i++) {
+      // A seal-based genotype each time: the breed's own generator decides the rest.
+      const genotype = { ...generateGenotype(profile, rng), ...sealGenotype, Cr_Cream: 'n/n' };
+      const { colorName } = calculateBreedPhenotype(genotype, profile, rng);
+      counts.set(colorName, (counts.get(colorName) ?? 0) + 1);
+    }
+    return { profile, counts };
+  }
+
+  describe('American Saddlebred (every shade equally likely, q270/q296)', () => {
+    let result;
+    beforeAll(() => {
+      result = rollSealBrowns('American Saddlebred', 20261208, 60000);
+    });
+
+    it('lists its three old shades and the three new ones, each 1/6', () => {
+      expect(result.profile.shadeBias['Seal Brown']).toEqual({
+        dark: 0.167,
+        light: 0.167,
+        sealskin: 0.167,
+        black: 0.167,
+        mahogany: 0.167,
+        chocolate: 0.167,
+      });
+    });
+
+    it('rolls each of the six about equally often', () => {
+      const names = ['Dark Seal Brown', 'Light Seal Brown', 'Sealskin', ...newNames];
+      const sealBrowns = names.reduce((sum, name) => sum + (result.counts.get(name) ?? 0), 0);
+      for (const name of names) {
+        const share = (result.counts.get(name) ?? 0) / sealBrowns;
+        expect([name, share > 0.15 && share < 0.183]).toEqual([name, true]);
+      }
+    });
+  });
+
+  describe('Morgan USA', () => {
+    let result;
+    beforeAll(() => {
+      result = rollSealBrowns('Morgan USA', 20261209, 60000);
+    });
+
+    it('lists all seven shades, each new one a 0.1 share', () => {
+      expect(result.profile.shadeBias['Seal Brown']).toEqual({
+        standard: 0.2,
+        dark: 0.2,
+        light: 0.2,
+        sealskin: 0.1,
+        black: 0.1,
+        mahogany: 0.1,
+        chocolate: 0.1,
+      });
+    });
+
+    it('rolls all seven, each new shade about 1 in 10 Morgan seal browns', () => {
+      const sealBrowns = allSevenNames.reduce((sum, name) => sum + (result.counts.get(name) ?? 0), 0);
+      for (const name of allSevenNames) {
+        expect([name, (result.counts.get(name) ?? 0) > 0]).toEqual([name, true]);
+      }
+      for (const name of newNames) {
+        const share = result.counts.get(name) / sealBrowns;
+        expect([name, share > 0.09 && share < 0.11]).toEqual([name, true]);
+      }
+    });
+  });
+
+  it('these two are the only breeds that can be seal brown, and the only ones with Seal Brown shades', () => {
+    const carriesAt = [];
+    const listsSealBrown = [];
+    for (const file of readdirSync(breedsDir)) {
+      const profile = seedProfile(file.replace(/\.txt$/, ''));
+      if ((profile.allowedAlleles.A_Agouti ?? []).some(pair => pair.split('/').includes('At'))) {
+        carriesAt.push(file);
+      }
+      if (profile.shadeBias && Object.hasOwn(profile.shadeBias, 'Seal Brown')) {
+        listsSealBrown.push(file);
+      }
+    }
+    expect(carriesAt.sort()).toEqual(['American Saddlebred.txt', 'Morgan USA.txt']);
+    expect(listsSealBrown.sort()).toEqual(['American Saddlebred.txt', 'Morgan USA.txt']);
+  });
+});
+
+describe('the dark appearance pipeline names all seven consistently (Q-GEN-CUTOVER: still dark)', () => {
+  function tendencyRecord(values) {
+    return {
+      recordVersion: appearanceTendencyRecordVersion,
+      modelVersion: appearanceTendencyModelVersion,
+      status: 'current',
+      values: { bayBlackDistribution: 500, sooty: 200, pangare: 200, flaxen: 200, ...values },
+      provenance: { kind: 'breedSeed' },
+      problems: [],
+    };
+  }
+
+  const wildType = {
+    E_Extension: 'E/e',
+    A_Agouti: 'A/a',
+    Cr_Cream: 'n/n',
+    D_Dun: 'nd2/nd2',
+    Z_Silver: 'n/n',
+    Ch_Champagne: 'n/n',
+    G_Gray: 'g/g',
+    Rn_Roan: 'rn/rn',
+    W_DominantWhite: 'w/w',
+    LP_LeopardComplex: 'lp/lp',
+    PATN1_Pattern1: 'patn1/patn1',
+    EDXW: 'n/n',
+    MFSD12_Mushroom: 'N/N',
+    Prl_Pearl: 'n/n',
+    BR1_Brindle1: 'n/n',
+  };
+
+  it('continuous axes on extended shading reach every one of the seven names', () => {
+    const cases = [
+      [{ pheomelaninDepth: 300, saturation: 500, eumelaninDepth: 500 }, 'Light Seal Brown'],
+      [{ pheomelaninDepth: 600, saturation: 500, eumelaninDepth: 500 }, 'Standard Seal Brown'],
+      [{ pheomelaninDepth: 600, saturation: 150, eumelaninDepth: 500 }, 'Chocolate Seal Brown'],
+      [{ pheomelaninDepth: 900, saturation: 500, eumelaninDepth: 500 }, 'Dark Seal Brown'],
+      [{ pheomelaninDepth: 900, saturation: 850, eumelaninDepth: 500 }, 'Mahogany Seal Brown'],
+      [{ pheomelaninDepth: 900, saturation: 500, eumelaninDepth: 850 }, 'Black Seal Brown'],
+    ];
+    const reached = new Set();
+    for (const [axes, name] of cases) {
+      const cont = resolveContinuousFamilyShade('Seal Brown', axes);
+      expect([axes, cont.colorName]).toEqual([axes, name]);
+      // The live table names that shade key the same way.
+      expect(familyShadeName('Seal Brown', cont.shadeKey, 0).colorName).toBe(name);
+      const profile = buildBayAppearanceProfile({
+        bayBlackDistribution: 780,
+        bodyToneScore: axes.pheomelaninDepth,
+        saturation: axes.saturation,
+        eumelaninDepth: axes.eumelaninDepth,
+      });
+      expect(profile.compositeName).toBe(name);
+      reached.add(name);
+    }
+    const sealskin = buildBayAppearanceProfile({ bayBlackDistribution: 920, bodyToneScore: 900 });
+    reached.add(sealskin.compositeName);
+    expect([...reached].sort()).toEqual([...allSevenNames].sort());
+  });
+
+  it('a dark mahogany body on standard points is still Mahogany Bay, never a seal brown', () => {
+    for (const eumelaninDepth of [500, 900]) {
+      for (const saturation of [150, 850]) {
+        const profile = buildBayAppearanceProfile({
+          bayBlackDistribution: 600,
+          bodyToneScore: 900,
+          saturation,
+          eumelaninDepth,
+        });
+        expect(profile.compositeName).toBe('Mahogany Bay');
+      }
+    }
+  });
+
+  it('sun fade never changes a seal brown name (black quality only)', () => {
+    for (const sunFaded of [true, false]) {
+      const profile = buildBayAppearanceProfile({
+        bayBlackDistribution: 780,
+        bodyToneScore: 900,
+        eumelaninDepth: 850,
+        sunFaded,
+      });
+      expect(profile.compositeName).toBe('Black Seal Brown');
+    }
+  });
+
+  it.each(newNames)('a horse named %s seeds pigment the dark classifier reads back as that name', name => {
+    const evidence = legacyPigmentEvidence({ phenotype: { colorName: name, shade: 'standard' } });
+    expect(evidence.labelSource).toBe('colorName');
+    for (let horseId = 1; horseId <= 40; horseId++) {
+      const block = buildLegacySeedPigmentBlock({
+        horseId,
+        phenotype: { colorName: name, shade: 'standard' },
+        rabicanoPrevalence: 0.05,
+      });
+      expect(block.status).toBe('current');
+      const scores = realizedPigmentScoresOf(block);
+      const named = resolveContinuousFamilyShade('Seal Brown', {
+        pheomelaninDepth: scores.pheomelaninDepth,
+        saturation: scores.pigmentSaturation,
+        eumelaninDepth: scores.eumelaninDepth,
+        sunFaded: scores.sunFadeLiability >= 500,
+      });
+      expect(named.colorName).toBe(name);
+    }
+  });
+
+  it.each(Object.keys(newShades))('the equivalence audit matches live for explicit shade %s', shade => {
+    const colorGenotype = { ...wildType, A_Agouti: 'At/a' };
+    const result = auditMolecularPhenotypeNaming({
+      storedGenome: buildAppearanceGenomeRecord(colorGenotype, 'Mare'),
+      colorGenotype,
+      family: 'Seal Brown',
+      explicitShade: shade,
+    });
+    expect(result).toMatchObject({ outcome: 'match', liveName: newShades[shade], molecularName: newShades[shade] });
+  });
+
+  it('molecular bay DNA on extended shading resolves each new name from stored-style axes', () => {
+    const storedGenome = buildAppearanceGenomeRecord(wildType, 'Mare');
+    const source = { colorGenotype: wildType, sex: 'Mare' };
+    const cases = [
+      [{ pheomelaninDepth: 600, saturation: 150, eumelaninDepth: 500 }, 'Chocolate Seal Brown'],
+      [{ pheomelaninDepth: 900, saturation: 850, eumelaninDepth: 500 }, 'Mahogany Seal Brown'],
+      [{ pheomelaninDepth: 900, saturation: 500, eumelaninDepth: 850 }, 'Black Seal Brown'],
+    ];
+    for (const [shadeAxes, name] of cases) {
+      const res = resolveMolecularPhenotypeName(storedGenome, source, tendencyRecord({ bayBlackDistribution: 780 }), {
+        shadeAxes,
+        includeModifiersInDisplayName: false,
+      });
+      expect(res.status).toBe('resolved');
+      expect(res.phenotype.baseColorName).toBe(name);
+      expect(res.phenotype.bayAppearanceProfile.compositeName).toBe(name);
+    }
+  });
+});
+
+describe('players see the new shades by name, with a portrait', () => {
+  it.each(newNames)('%s is in the coat color list and its filter spelling', name => {
+    expect(coatColorNames).toContain(name);
+    expect(canonicalCoatColorName(name.toLowerCase())).toBe(name);
+  });
+
+  it('lists no shade code word as a color', () => {
+    for (const word of ['Black', 'Mahogany', 'Chocolate']) {
+      expect(coatColorNames).not.toContain(word);
+    }
+  });
+
+  it('gives each new shade an existing seal brown portrait until its own art exists', () => {
+    const breed = 'American Saddlebred';
+    const folder = '/images/breeds/american_saddlebred';
+    const fallback = {
+      'Black Seal Brown': [`${folder}/sealskin1.webp`, `${folder}/sealskin2.webp`],
+      'Mahogany Seal Brown': [`${folder}/darksealbrown1.webp`, `${folder}/darksealbrown2.webp`],
+      'Chocolate Seal Brown': [`${folder}/darksealbrown1.webp`, `${folder}/darksealbrown2.webp`],
+    };
+    for (const [colorName, urls] of Object.entries(fallback)) {
+      expect(coatImageVariants(breed, { colorName, shade: 'standard' })).toEqual(urls);
+      expect(urls).toContain(rollCoatImageUrl(breed, { colorName, shade: 'standard' }, () => 0.4));
+    }
+  });
+});

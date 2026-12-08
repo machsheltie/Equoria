@@ -114,6 +114,14 @@ const saddlebredColors = {
   'Dark Seal Brown': 'darksealbrown',
   'Light Seal Brown': 'lightsealbrown',
   Sealskin: 'sealskin',
+  // Owner 2026-12-08 (Equoria-yi7o2): three new Seal Brown shades. Until the
+  // owner's own art for them exists they borrow the nearest seal brown portrait:
+  // Black Seal Brown the near-black Sealskin, Mahogany and Chocolate Seal Brown
+  // the Dark Seal Brown. When their art arrives, point these at the new image
+  // names; horses created before then keep the portrait they rolled.
+  'Black Seal Brown': 'sealskin',
+  'Mahogany Seal Brown': 'darksealbrown',
+  'Chocolate Seal Brown': 'darksealbrown',
   'Gold Champagne': 'goldchampagne',
   'Classic Champagne': 'classsicchampagne',
   'Amber Champagne': 'amberchampagne',
