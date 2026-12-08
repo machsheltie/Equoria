@@ -14,7 +14,7 @@
  */
 
 import { DISCIPLINES } from '../../../constants/schema.mjs';
-import { hiddenTraitSet, publicTraitModifiers } from '../../traits/index.mjs';
+import { isTraitActive } from '../../traits/index.mjs';
 import { parseTraitRuleOptions } from './disciplineRules.mjs';
 
 /** The canonical discipline keys Fragile penalises (owner's list, in her order). */
@@ -46,16 +46,13 @@ const fragileDisciplineNames = new Set(
 );
 
 /**
- * Is Fragile active? Only a revealed, switched-on Fragile counts: it must be in the
- * negative list (hidden and dormant are not) and never also hidden.
+ * Is Fragile active? Only when revealed in its own polarity's list and never also hidden or
+ * dormant, as the one active-trait gate (traits isTraitActive, Equoria-suky9) decides.
  * @param {unknown} epigeneticModifiers - the horse's stored column
  * @returns {boolean}
  */
 export function hasActiveFragile(epigeneticModifiers) {
-  return (
-    publicTraitModifiers(epigeneticModifiers).negative.includes('fragile') &&
-    !hiddenTraitSet(epigeneticModifiers).has('fragile')
-  );
+  return isTraitActive(epigeneticModifiers, 'fragile');
 }
 
 const fragileOptionKeys = Object.freeze(['discipline', 'active', 'showType']);

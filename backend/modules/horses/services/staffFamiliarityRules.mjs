@@ -53,10 +53,9 @@
  * dormant trait is inert, so a breakdown never names a hidden trait.
  */
 
-import { asFlagArray, asFlagObject } from '../../../utils/jsonbArrayGuard.mjs';
 import { groomPersonalityValues } from '../../../constants/schema.mjs';
 // Equoria-z4v77.5 moved the authored trait names into the traits module.
-import { playerTraitLabel } from '../../traits/index.mjs';
+import { activeTraitKeys, playerTraitLabel } from '../../traits/index.mjs';
 import { trainerCompatibility } from '../../../constants/trainerCompatibility.mjs';
 import { getTemperamentGroomSynergy } from './temperamentService.mjs';
 
@@ -268,18 +267,12 @@ const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 
 /**
  * The horse's active traits: revealed (positive / negative), minus anything hidden
- * or dormant.
+ * or dormant, as the one active-trait gate (traits activeTraitKeys, Equoria-suky9) decides.
  * @param {unknown} modifiers - Horse.epigeneticModifiers
  * @returns {Set<string>}
  */
 export function activeTraitSet(modifiers) {
-  const source = asFlagObject(modifiers);
-  const inactive = new Set([...asFlagArray(source.hidden), ...asFlagArray(source.dormant)]);
-  return new Set(
-    [...asFlagArray(source.positive), ...asFlagArray(source.negative)].filter(
-      trait => !inactive.has(trait),
-    ),
-  );
+  return new Set(activeTraitKeys(modifiers));
 }
 
 const lower = value => (typeof value === 'string' ? value.trim().toLowerCase() : '');

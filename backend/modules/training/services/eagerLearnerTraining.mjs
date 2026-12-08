@@ -6,11 +6,11 @@
  * adds +1 discipline gain per completed session, so +6 in total. Nothing else:
  * no stat gain, no cooldown change, no percentage modifier, no show effect.
  *
- * Active means Eager Learner is in the revealed `positive` list. A trait still
- * hidden, or revealed but dormant, sits in its own list and is inert (owner
- * ruling 2026-10-19, Equoria-nrto5).
+ * Active means revealed in the `positive` list and never also hidden or dormant, as
+ * the one active-trait gate (traits isTraitActive, Equoria-suky9) decides. A hidden
+ * or dormant trait is inert (owner ruling 2026-10-19, Equoria-nrto5).
  */
-import { asFlagArray, asFlagObject } from '../../../utils/jsonbArrayGuard.mjs';
+import { isTraitActive } from '../../traits/index.mjs';
 
 /** The stored trait id of Eager Learner. */
 export const eagerLearnerTraitKey = 'eagerLearner';
@@ -22,7 +22,7 @@ export const eagerLearnerDisciplineBonus = 1;
  * @returns {boolean} Whether Eager Learner is revealed and active.
  */
 export function hasActiveEagerLearner(epigeneticModifiers) {
-  return asFlagArray(asFlagObject(epigeneticModifiers).positive).includes(eagerLearnerTraitKey);
+  return isTraitActive(epigeneticModifiers, eagerLearnerTraitKey);
 }
 
 /**

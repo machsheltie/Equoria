@@ -18,7 +18,7 @@
  * Patient grooming in traits/services/traitRevealEngine.mjs. It has no other effect.
  */
 
-import { dormantTraitKeys, hiddenTraitSet, publicTraitModifiers } from '../../traits/index.mjs';
+import { isTraitActive } from '../../traits/index.mjs';
 import { isKnownDiscipline, parseTraitRuleOptions } from './disciplineRules.mjs';
 
 /** The stored trait id of Fearful. */
@@ -31,17 +31,13 @@ export const fearfulUnsettlingRiderPersonalities = Object.freeze(['daring', 'com
 export const fearfulPenaltyPercent = -3;
 
 /**
- * Is Fearful active? Only a revealed, switched-on Fearful counts: it must be in the negative
- * list (hidden and dormant are not) and never also hidden or dormant.
+ * Is Fearful active? Only when revealed in its own polarity's list and never also hidden or
+ * dormant, as the one active-trait gate (traits isTraitActive, Equoria-suky9) decides.
  * @param {unknown} epigeneticModifiers - the horse's stored column
  * @returns {boolean}
  */
 export function hasActiveFearful(epigeneticModifiers) {
-  return (
-    publicTraitModifiers(epigeneticModifiers).negative.includes(fearfulTraitKey) &&
-    !hiddenTraitSet(epigeneticModifiers).has(fearfulTraitKey) &&
-    !dormantTraitKeys(epigeneticModifiers).includes(fearfulTraitKey)
-  );
+  return isTraitActive(epigeneticModifiers, fearfulTraitKey);
 }
 
 /**

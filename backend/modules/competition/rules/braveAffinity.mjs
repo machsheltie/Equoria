@@ -15,7 +15,7 @@
  * boldness stat is a different thing and is untouched.
  */
 
-import { hiddenTraitSet, publicTraitModifiers } from '../../traits/index.mjs';
+import { isTraitActive } from '../../traits/index.mjs';
 import { parseTraitRuleOptions, TEMPERAMENTS, temperamentMatrix } from './disciplineRules.mjs';
 
 /** The stored trait id of Brave. */
@@ -47,16 +47,13 @@ export function braveFavorsDiscipline(discipline, matrix = temperamentMatrix) {
 }
 
 /**
- * Is Brave active? Only a revealed, switched-on Brave counts: it must be in the positive
- * list (hidden and dormant are not) and never also hidden.
+ * Is Brave active? Only when revealed in its own polarity's list and never also hidden or
+ * dormant, as the one active-trait gate (traits isTraitActive, Equoria-suky9) decides.
  * @param {unknown} epigeneticModifiers - the horse's stored column
  * @returns {boolean}
  */
 export function hasActiveBrave(epigeneticModifiers) {
-  return (
-    publicTraitModifiers(epigeneticModifiers).positive.includes(braveTraitKey) &&
-    !hiddenTraitSet(epigeneticModifiers).has(braveTraitKey)
-  );
+  return isTraitActive(epigeneticModifiers, braveTraitKey);
 }
 
 const braveOptionKeys = Object.freeze(['discipline', 'active', 'showType', 'matrix']);

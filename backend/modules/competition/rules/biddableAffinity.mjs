@@ -13,7 +13,7 @@
  * Biddable discipline list, so a change to the matrix moves Biddable with it.
  */
 
-import { hiddenTraitSet, publicTraitModifiers } from '../../traits/index.mjs';
+import { isTraitActive } from '../../traits/index.mjs';
 import { parseTraitRuleOptions, TEMPERAMENTS, temperamentMatrix } from './disciplineRules.mjs';
 
 /** The stored trait id of Biddable. */
@@ -32,16 +32,13 @@ if (!TEMPERAMENTS.includes(biddableTemperamentColumn)) {
 }
 
 /**
- * Is Biddable active? Only a revealed, switched-on Biddable counts: it must be in the
- * positive list (hidden and dormant are not) and never also hidden.
+ * Is Biddable active? Only when revealed in its own polarity's list and never also hidden or
+ * dormant, as the one active-trait gate (traits isTraitActive, Equoria-suky9) decides.
  * @param {unknown} epigeneticModifiers - the horse's stored column
  * @returns {boolean}
  */
 export function hasActiveBiddable(epigeneticModifiers) {
-  return (
-    publicTraitModifiers(epigeneticModifiers).positive.includes(biddableTraitKey) &&
-    !hiddenTraitSet(epigeneticModifiers).has(biddableTraitKey)
-  );
+  return isTraitActive(epigeneticModifiers, biddableTraitKey);
 }
 
 const biddableOptionKeys = Object.freeze(['discipline', 'active', 'showType', 'matrix']);

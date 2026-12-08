@@ -34,5 +34,8 @@ export {
   visibleTraitKeys,
   withPublicTraitModifiers,
 } from './services/publicTraitView.mjs';
+// Equoria-suky9: the one active-trait gate every effect consumer asks, and the effect matrix
+// (each approved trait's effects and their live consumers).
+export { activeTraitKeys, isTraitActive } from './rules/activeTraitState.mjs';
 // Equoria-z4v77.5: foaling (horses) calls the traits service at birth.
 export { applyEpigeneticTraitsAtBirth } from './services/applyEpigeneticTraitsAtBirth.mjs';

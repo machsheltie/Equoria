@@ -15,7 +15,7 @@
  */
 
 import { DISCIPLINES } from '../../../constants/schema.mjs';
-import { hiddenTraitSet, publicTraitModifiers } from '../../traits/index.mjs';
+import { isTraitActive } from '../../traits/index.mjs';
 import { parseTraitRuleOptions } from './disciplineRules.mjs';
 
 /** The stored trait id of Excitable. */
@@ -50,16 +50,13 @@ const excitableDisciplineNames = new Set(
 );
 
 /**
- * Is Excitable active? Only a revealed, switched-on Excitable counts: it must be in the
- * negative list (hidden and dormant are not) and never also hidden.
+ * Is Excitable active? Only when revealed in its own polarity's list and never also hidden or
+ * dormant, as the one active-trait gate (traits isTraitActive, Equoria-suky9) decides.
  * @param {unknown} epigeneticModifiers - the horse's stored column
  * @returns {boolean}
  */
 export function hasActiveExcitable(epigeneticModifiers) {
-  return (
-    publicTraitModifiers(epigeneticModifiers).negative.includes(excitableTraitKey) &&
-    !hiddenTraitSet(epigeneticModifiers).has(excitableTraitKey)
-  );
+  return isTraitActive(epigeneticModifiers, excitableTraitKey);
 }
 
 const excitableOptionKeys = Object.freeze(['discipline', 'active', 'showType']);

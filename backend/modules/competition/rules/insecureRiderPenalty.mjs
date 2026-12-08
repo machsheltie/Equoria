@@ -21,7 +21,7 @@
  * or an active Confident in traits/rules/activeTraitSwitchOff.mjs). It has no other effect.
  */
 
-import { dormantTraitKeys, hiddenTraitSet, publicTraitModifiers } from '../../traits/index.mjs';
+import { isTraitActive } from '../../traits/index.mjs';
 import { isKnownDiscipline, parseTraitRuleOptions } from './disciplineRules.mjs';
 import { isUnsettlingRider } from './fearfulRiderPenalty.mjs';
 
@@ -32,17 +32,13 @@ export const insecureTraitKey = 'insecure';
 export const insecurePenaltyPercent = -3;
 
 /**
- * Is Insecure active? Only a revealed, switched-on Insecure counts: it must be in the negative
- * list (hidden and dormant are not) and never also hidden or dormant.
+ * Is Insecure active? Only when revealed in its own polarity's list and never also hidden or
+ * dormant, as the one active-trait gate (traits isTraitActive, Equoria-suky9) decides.
  * @param {unknown} epigeneticModifiers - the horse's stored column
  * @returns {boolean}
  */
 export function hasActiveInsecure(epigeneticModifiers) {
-  return (
-    publicTraitModifiers(epigeneticModifiers).negative.includes(insecureTraitKey) &&
-    !hiddenTraitSet(epigeneticModifiers).has(insecureTraitKey) &&
-    !dormantTraitKeys(epigeneticModifiers).includes(insecureTraitKey)
-  );
+  return isTraitActive(epigeneticModifiers, insecureTraitKey);
 }
 
 const insecureOptionKeys = Object.freeze(['discipline', 'active', 'rider', 'showType']);

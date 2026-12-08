@@ -7,15 +7,15 @@
  * ACTIVE Focused, a completed session also adds +2 to exactly one stat chosen
  * uniformly at random from the trained discipline's three scoring stats.
  *
- * Active means Focused is in the revealed `positive` list. A trait still
- * hidden, or revealed but dormant, sits in its own list and is inert (owner
- * ruling 2026-10-19, Equoria-nrto5). The three stats come from the competition
+ * Active means revealed in the `positive` list and never also hidden or dormant, as
+ * the one active-trait gate (traits isTraitActive, Equoria-suky9) decides. A hidden
+ * or dormant trait is inert (owner ruling 2026-10-19, Equoria-nrto5). The three stats come from the competition
  * module's discipline table, the one source; there is no second map here, and
  * the stat is never capped (owner ruling 2026-10-07).
  *
  * Pure: the caller passes the random source (returns [0, 1)).
  */
-import { asFlagArray, asFlagObject } from '../../../utils/jsonbArrayGuard.mjs';
+import { isTraitActive } from '../../traits/index.mjs';
 import { getDisciplineStats, isKnownDiscipline } from '../../competition/index.mjs';
 
 /** The stored trait id of Focused. */
@@ -28,7 +28,7 @@ export const focusedStatGainAmount = 2;
  * @returns {boolean} Whether Focused is revealed and active.
  */
 export function hasActiveFocused(epigeneticModifiers) {
-  return asFlagArray(asFlagObject(epigeneticModifiers).positive).includes(focusedTraitKey);
+  return isTraitActive(epigeneticModifiers, focusedTraitKey);
 }
 
 /**

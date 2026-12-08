@@ -12,7 +12,7 @@
  * horses/services/staffFamiliarityRules.mjs.
  */
 
-import { dormantTraitKeys, hiddenTraitSet, publicTraitModifiers } from '../../traits/index.mjs';
+import { isTraitActive } from '../../traits/index.mjs';
 import { parseTraitRuleOptions, TEMPERAMENTS } from './disciplineRules.mjs';
 
 /** The stored trait id of Confident. */
@@ -28,18 +28,13 @@ if (!TEMPERAMENTS.includes(confidentSteadiedTemperament)) {
 }
 
 /**
- * Is Confident active? Only a revealed, switched-on Confident counts: it must be in the
- * positive list (hidden and dormant are not) and never also hidden or dormant, the same test
- * the familiarity rules' activeTraitSet applies.
+ * Is Confident active? Only when revealed in its own polarity's list and never also hidden or
+ * dormant, as the one active-trait gate (traits isTraitActive, Equoria-suky9) decides.
  * @param {unknown} epigeneticModifiers - the horse's stored column
  * @returns {boolean}
  */
 export function hasActiveConfident(epigeneticModifiers) {
-  return (
-    publicTraitModifiers(epigeneticModifiers).positive.includes(confidentTraitKey) &&
-    !hiddenTraitSet(epigeneticModifiers).has(confidentTraitKey) &&
-    !dormantTraitKeys(epigeneticModifiers).includes(confidentTraitKey)
-  );
+  return isTraitActive(epigeneticModifiers, confidentTraitKey);
 }
 
 const confidentOptionKeys = Object.freeze(['temperament', 'percent', 'active', 'showType']);

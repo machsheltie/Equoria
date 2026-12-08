@@ -15,11 +15,8 @@
  * unknown day of life is not before age 3. Pure: no I/O.
  */
 
-/** A trait is active when it is revealed (positive / negative) and not hidden or dormant. */
-const isActiveIn = (traits, trait) =>
-  (traits.positive.includes(trait) || traits.negative.includes(trait)) &&
-  !traits.hidden.includes(trait) &&
-  !traits.dormant.includes(trait);
+// A trait is active when revealed and not hidden or dormant: the one gate (Equoria-suky9).
+import { isTraitActive } from './activeTraitState.mjs';
 
 /**
  * Apply the active-trait switch-off rules to one finished day. Mutates `next` and `changes`.
@@ -38,8 +35,8 @@ export function applyActiveTraitSwitchOff(next, changes, day, rules, ruled) {
       !polarity ||
       !Number.isInteger(day.dayOfLife) ||
       day.dayOfLife > rule.lastDayOfLife ||
-      !isActiveIn(next, rule.byTrait) ||
-      !isActiveIn(next, trait)
+      !isTraitActive(next, rule.byTrait) ||
+      !isTraitActive(next, trait)
     ) {
       continue;
     }

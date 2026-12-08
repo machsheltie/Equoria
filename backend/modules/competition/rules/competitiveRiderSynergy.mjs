@@ -15,7 +15,7 @@
  * touched: nothing in training reads this rule.
  */
 
-import { hiddenTraitSet, publicTraitModifiers } from '../../traits/index.mjs';
+import { isTraitActive } from '../../traits/index.mjs';
 import { isKnownDiscipline, parseTraitRuleOptions } from './disciplineRules.mjs';
 
 /** The stored trait id of Competitive. */
@@ -28,16 +28,13 @@ export const competitiveRiderPersonality = 'competitive';
 export const competitiveBonusPercent = 3;
 
 /**
- * Is Competitive active? Only a revealed, switched-on Competitive counts: it must be in
- * the positive list (hidden and dormant are not) and never also hidden.
+ * Is Competitive active? Only when revealed in its own polarity's list and never also hidden or
+ * dormant, as the one active-trait gate (traits isTraitActive, Equoria-suky9) decides.
  * @param {unknown} epigeneticModifiers - the horse's stored column
  * @returns {boolean}
  */
 export function hasActiveCompetitive(epigeneticModifiers) {
-  return (
-    publicTraitModifiers(epigeneticModifiers).positive.includes(competitiveTraitKey) &&
-    !hiddenTraitSet(epigeneticModifiers).has(competitiveTraitKey)
-  );
+  return isTraitActive(epigeneticModifiers, competitiveTraitKey);
 }
 
 /**

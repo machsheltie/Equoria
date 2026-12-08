@@ -33,7 +33,7 @@ import {
 } from '../rules/skittishStartlePenalty.mjs';
 import { stagedRankingProblem } from '../rules/stagedRanking.mjs';
 import { riderGrowthPoints } from '../../../constants/staffGrowth.mjs';
-import { hiddenTraitSet, visibleTraitKeys } from '../../traits/index.mjs';
+import { activeTraitKeys, isTraitActive } from '../../traits/index.mjs';
 
 /**
  * The ridden base: 50% primary + 30% secondary + 20% tertiary of the
@@ -102,16 +102,13 @@ export function rollLuckPercent(rng) {
 export const heartLuckFloorPercent = 5;
 
 /**
- * Is Heart active on this horse? Only a revealed, switched-on Heart counts: it must be
- * in the positive list (a hidden or dormant Heart is not) and never also hidden.
+ * Is Heart active on this horse? Only when revealed and never also hidden or dormant, as the
+ * one active-trait gate (traits isTraitActive, Equoria-suky9) decides.
  * @param {unknown} epigeneticModifiers - the horse's stored column
  * @returns {boolean}
  */
 export function hasActiveHeart(epigeneticModifiers) {
-  return (
-    visibleTraitKeys(epigeneticModifiers).includes('heart') &&
-    !hiddenTraitSet(epigeneticModifiers).has('heart')
-  );
+  return isTraitActive(epigeneticModifiers, 'heart');
 }
 
 /**
@@ -264,17 +261,17 @@ export function scoreShowEntries({
     });
     // Owner ruling q331 (Equoria-xlw03): the rider's hidden discipline, temperament,
     // favorite-breed and trait items add or take flat points, hidden or revealed alike,
-    // like tack. A horse's own hidden traits have no effect, so only the traits it shows
-    // count. Only the discipline items depend on the show: favorite breed, temperament and
-    // trait items apply in a legacy discipline too (it keeps its flat 5-stat base, and a
-    // discipline item cannot match a discipline that is not one of the 24).
+    // like tack. A horse's own hidden or dormant traits have no effect, so only its active
+    // traits count (Equoria-suky9). Only the discipline items depend on the show: favorite
+    // breed, temperament and trait items apply in a legacy discipline too (it keeps its flat
+    // 5-stat base, and a discipline item cannot match a discipline that is not one of the 24).
     const riderItemPoints =
       assignment?.riderId !== undefined
         ? riderGrowthPoints(riderItemsByRiderId.get(assignment.riderId), {
             discipline: show.discipline,
             temperament: h.temperament,
             breedId: h.breedId ?? null,
-            traitKeys: visibleTraitKeys(h.epigeneticModifiers),
+            traitKeys: activeTraitKeys(h.epigeneticModifiers),
           })
         : 0;
     // Owner ruling 2026-10-23 (Equoria-k1p62): traits contribute nothing to a

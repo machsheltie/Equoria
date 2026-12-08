@@ -23,7 +23,7 @@
  * other effect.
  */
 
-import { dormantTraitKeys, hiddenTraitSet, publicTraitModifiers } from '../../traits/index.mjs';
+import { isTraitActive } from '../../traits/index.mjs';
 import { isKnownDiscipline, parseTraitRuleOptions } from './disciplineRules.mjs';
 
 /** The stored trait id of Skittish. */
@@ -36,17 +36,13 @@ export const skittishStartleChance = 0.2;
 export const skittishPenaltyPercent = -5;
 
 /**
- * Is Skittish active? Only a revealed, switched-on Skittish counts: it must be in the negative
- * list (hidden and dormant are not) and never also hidden or dormant.
+ * Is Skittish active? Only when revealed in its own polarity's list and never also hidden or
+ * dormant, as the one active-trait gate (traits isTraitActive, Equoria-suky9) decides.
  * @param {unknown} epigeneticModifiers - the horse's stored column
  * @returns {boolean}
  */
 export function hasActiveSkittish(epigeneticModifiers) {
-  return (
-    publicTraitModifiers(epigeneticModifiers).negative.includes(skittishTraitKey) &&
-    !hiddenTraitSet(epigeneticModifiers).has(skittishTraitKey) &&
-    !dormantTraitKeys(epigeneticModifiers).includes(skittishTraitKey)
-  );
+  return isTraitActive(epigeneticModifiers, skittishTraitKey);
 }
 
 const appliesKeys = Object.freeze(['discipline', 'active', 'showType']);

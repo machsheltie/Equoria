@@ -79,6 +79,7 @@ import {
 import { traitRarities, traitRevealSettings } from '../config/traitRevealSettings.mjs';
 import { logTraitAssignment } from './traitHistoryService.mjs';
 import { applyActiveTraitSwitchOff } from '../rules/activeTraitSwitchOff.mjs';
+import { isTraitActive } from '../rules/activeTraitState.mjs';
 
 const isCount = v => Number.isInteger(v) && v >= 0;
 const isChance = v => typeof v === 'number' && v >= 0 && v <= 1;
@@ -145,7 +146,7 @@ function curiousLiftsToday(traits, day, boost) {
   return Boolean(
     boost &&
     day.groomed &&
-    traits.positive.includes(boost.trait) &&
+    isTraitActive(traits, boost.trait) &&
     Number.isInteger(day.dayOfLife) &&
     day.dayOfLife <= boost.lastDayOfLife &&
     Array.isArray(day.activities) &&
