@@ -88,7 +88,9 @@ jobs:
           node-version: '22.x'
 
       # Only the commits new in this push; scripts/check-principle6-commits.mjs
-      # handles the all-zeros (new ref or dispatch) and forced-push cases.
+      # handles the all-zeros (new ref or dispatch) and forced-push cases, and
+      # prints a ::warning:: when the push is deeper than this clone or the
+      # previous head cannot be fetched, so it never silently scans fewer.
       - name: Scan commit messages new in this push
         id: scan_commits
         env:
@@ -134,8 +136,9 @@ jobs:
               console.log(`Opened an issue for commit ${violation.sha}`);
             }
 
+      # always(): a failed commit scan or issue call must not hide the story alert.
       - name: Create meta-issue for story status violations (if found)
-        if: steps.scan_stories.outputs.FOUND_VIOLATIONS == 'true'
+        if: always() && steps.scan_stories.outputs.FOUND_VIOLATIONS == 'true'
         uses: actions/github-script@v9
         env:
           STORY_VIOLATIONS: ${{ steps.scan_stories.outputs.VIOLATIONS }}

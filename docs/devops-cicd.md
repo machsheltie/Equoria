@@ -287,7 +287,7 @@ layer 2 is not optional.
 
 Workflows that declare `workflow_dispatch:` today: `test.yml`, `ci-cd.yml`,
 `codeql.yml`, `security-scan.yml`, `evidence-verification.yml`,
-`update-visual-baselines.yml`.
+`update-visual-baselines.yml`, `detect-principle6-violations.yml`.
 
 `gh workflow run --ref <branch>` executes **the workflow file as it exists on
 that branch**, not the copy on `master`. So a feature branch is a real

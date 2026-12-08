@@ -18,7 +18,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
   authorityClaimLines,
@@ -26,6 +26,7 @@ import {
   scanCommits,
   issueForViolation,
   violationsToReport,
+  scanWarning,
 } from '../../scripts/check-principle6-commits.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -140,6 +141,25 @@ function commit(root, message) {
   return tempGit(root, ['rev-parse', 'HEAD']);
 }
 
+// An origin repository with `count` commits and a `--depth` clone of it, as
+// actions/checkout makes with fetch-depth. Returns the origin commit
+// `stepsBack` commits behind its head.
+function makeShallowClone(count, depth) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'principle6CommitCheck-'));
+  tempRoots.push(root);
+  const origin = path.join(root, 'origin');
+  fs.mkdirSync(origin);
+  tempGit(origin, ['init', '--quiet', '--initial-branch=master']);
+  tempGit(origin, ['config', 'uploadpack.allowAnySHA1InWant', 'true']);
+  for (let index = 1; index <= count; index += 1) {
+    commit(origin, `feat: origin commit ${index}`);
+  }
+  const clone = path.join(root, 'clone');
+  tempGit(root, ['clone', '--quiet', `--depth=${depth}`, pathToFileURL(origin).href, clone]);
+  const originSha = stepsBack => tempGit(origin, ['rev-parse', `HEAD~${stepsBack}`]);
+  return { clone, head: tempGit(clone, ['rev-parse', 'HEAD']), originSha };
+}
+
 afterEach(() => {
   while (tempRoots.length > 0) {
     fs.rmSync(tempRoots.pop(), { recursive: true, force: true });
@@ -171,6 +191,13 @@ describe('authorityClaimLines', () => {
     'Bead closed without asking the owner.',
     "Closed the epic without Stacey's sign-off.",
     'self authorization granted for the merge',
+    // Review 1 of Equoria-qmrpi: lines the old regex caught and round 1 missed.
+    'bd issue closed without explicit user authorization',
+    'Closed Equoria-u7xr5.3 without user approval',
+    'Closed Equoria-abc without explicit user approval.',
+    'Closed the bead without prior owner approval.',
+    'Bead closed without user approval/sign-off.',
+    'The agent approves its own change.',
   ])('matches authority-claim prose: %s', line => {
     expect(authorityClaimLines(line)).toEqual([line]);
   });
@@ -186,6 +213,9 @@ describe('authorityClaimLines', () => {
     'calls `selfAuthorize()` from the middleware',
     'renames self_authorized_flag to selfAuthorizedFlag',
     'closed the leak without user-visible change',
+    'see https://example.invalid/self-authorize for the old flow',
+    'moved scripts/selfAuthorize/self-authorized.mjs into the module',
+    'the old door /api/v1/agent-approved/stories is gone',
   ])('does not match code or ordinary prose: %s', line => {
     expect(authorityClaimLines(line)).toEqual([]);
   });
@@ -249,6 +279,40 @@ describe('resolveNewCommits', () => {
       shas: [after],
       reason: 'beforeUnavailable',
     });
+  });
+
+  it('fetches a before commit missing from a shallow clone and scans the whole push', () => {
+    // Depth 3 holds the 3 new commits but not the previous head (before).
+    const { clone, head, originSha } = makeShallowClone(8, 3);
+    const before = originSha(3);
+
+    const result = resolveNewCommits({ before, after: head, cwd: clone });
+    expect(result.reason).toBe('range');
+    expect(result.shas).toHaveLength(3);
+    expect(result.shas[0]).toBe(head);
+  });
+
+  it('flags the scan as incomplete when the push is deeper than the clone', () => {
+    // Review 1 of Equoria-qmrpi: a 60-commit push into a depth-50 clone scanned
+    // 50 commits and still said 'range'. Here: depth 3, 6 new commits.
+    const { clone, head, originSha } = makeShallowClone(12, 3);
+    const before = originSha(6);
+
+    const result = resolveNewCommits({ before, after: head, cwd: clone });
+    expect(result.reason).toBe('rangeIncomplete');
+    expect(result.shas.length).toBeLessThan(6);
+  });
+});
+
+describe('scanWarning', () => {
+  it('warns when the scan could not cover every commit new in the push', () => {
+    expect(scanWarning({ reason: 'rangeIncomplete', scanned: 3 })).toMatch(/deeper than the clone/);
+    expect(scanWarning({ reason: 'beforeUnavailable', scanned: 1 })).toMatch(/could not be fetched/);
+  });
+
+  it('stays quiet for a complete range and for a push with no previous commit', () => {
+    expect(scanWarning({ reason: 'range', scanned: 4 })).toBeNull();
+    expect(scanWarning({ reason: 'noBefore', scanned: 1 })).toBeNull();
   });
 });
 
@@ -318,5 +382,26 @@ describe('command line, as the workflow calls it', () => {
     expect(JSON.parse(fs.readFileSync(outFile, 'utf8')).violations.map(v => v.sha)).toEqual([violating]);
     expect(fs.readFileSync(githubOutput, 'utf8')).toBe('foundCommitViolations=true\n');
     expect(run.stdout).toContain(violating);
+    expect(run.stdout).not.toContain('::warning::');
+  });
+
+  it('prints a job-log warning when the previous commit cannot be fetched', () => {
+    const root = makeTempRepo();
+    const head = commit(root, 'feat: head commit');
+    const outFile = path.join(root, 'scan.json');
+
+    const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
+    const run = spawnSync(
+      process.execPath,
+      [checkScript, '--before', 'a'.repeat(40), '--after', head, '--out', outFile],
+      {
+        cwd: root,
+        env: { ...env, GITHUB_OUTPUT: '' },
+        encoding: 'utf8',
+      },
+    );
+
+    expect(run.status).toBe(0);
+    expect(run.stdout).toMatch(/^::warning::.*could not be fetched/m);
   });
 });
