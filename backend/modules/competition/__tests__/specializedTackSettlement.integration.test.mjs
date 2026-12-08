@@ -16,7 +16,8 @@
  *
  * Conformation half: horses identical in everything the judge reads except the
  * halter and lead rope they wear, entered with one groom and settled by
- * executeConformationShow; each score is the bare horse's score plus its tack.
+ * executeConformationShow; each score is the bare horse's judged score plus its
+ * tack, before health and luck (pinned to +1%).
  *
  * Real DB, TestFixture- fixtures, id-scoped fail-loud cleanup.
  */
@@ -28,7 +29,7 @@ import { careForHealth } from '../../../__tests__/helpers/healthFixture.mjs';
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { executeClosedShows } from '../shows/showExecutionService.mjs';
-import { executeConformationShow } from '../services/conformationShowService.mjs';
+import { calculateConformationShowScore, executeConformationShow } from '../services/conformationShowService.mjs';
 
 const uid = () => randomBytes(6).toString('hex');
 const prefix = 'TestFixture-2ioxx';
@@ -224,12 +225,33 @@ describe('conformation shows: halters and lead ropes (Q-DESK-530, Q-DESK-531 B)'
       });
     }
 
-    await executeConformationShow(show.id);
+    // Luck pinned to +1% (the conformation score has a luck roll since
+    // Equoria-k1p62.9, as the ridden half's does).
+    await executeConformationShow(show.id, { rng: () => 0 });
 
+    // Old contract: bare = 60 x 0.65 + 40 x 0.20 + 50 x 0.08 + 86 x 0.07 = 57, and
+    // each horse scored bare + its tack points. New rulings (Stacey: Q-G6, Q-G6-FINAL,
+    // Q-DESK-478..483; Equoria-k1p62.9): the 50/20/15/10/5 score from inputs frozen
+    // at the run, then health and luck. The halter and lead rope points are unchanged
+    // flat points added to the judged score before the percentages, as ridden tack.
+    // This entry snapshot is the old format, so Show Handling falls back to the
+    // groom's live profile (it has none: the neutral 17.5).
+    const rows = await prisma.competitionResult.findMany({ where: { showId: show.id } });
+    const rowOf = horse => rows.find(r => r.horseId === horse.id);
+    const bareInputs = rowOf(horses.find(h => h.label === 'bare').horse).scoreInputs;
+    expect(bareInputs.showHandling).toMatchObject({ points: 17.5, source: 'neutral' });
+    expect(bareInputs.luckPercent).toBe(1);
+    for (const { label, horse, points } of horses) {
+      const row = rowOf(horse);
+      expect([label, row.scoreInputs.tackPoints]).toEqual([label, points]);
+      expect([label, row.scoreInputs.base]).toEqual([label, bareInputs.base]);
+      expect([label, Number(row.score)]).toEqual([
+        label,
+        calculateConformationShowScore({ ...bareInputs, tackPoints: points }).finalScore,
+      ]);
+    }
     const scores = await scoresOf(show.id, horses);
-    const bare = scores.bare;
-    // 60 x 0.65 + 40 x 0.20 + 50 x 0.08 + 86 x 0.07 (Calm + gentle) = 57.02 -> 57.
-    expect(bare).toBe(57);
-    expect(scores).toEqual(Object.fromEntries(horses.map(({ label, points }) => [label, bare + points])));
+    expect(scores['show halter + lead rope']).toBeGreaterThan(scores['show halter']);
+    expect(scores['show halter']).toBeGreaterThan(scores.bare);
   }, 60000);
 });

@@ -364,6 +364,50 @@ export async function refundUnpaidPrizeShareInTx(tx, { showId, creatorId, amount
 }
 
 /**
+ * Refund a withdrawn Conformation entry's fee to the player who entered it
+ * (Equoria-k1p62.9; owner ruling Q-DESK-482: a horse whose broken data no saved
+ * record restores within 7 days is withdrawn, its fee goes back to its owner and
+ * the host never receives it). Runs inside the settlement's transaction, before
+ * the rest of the fee escrow is settled: decrements the show's feeEscrow
+ * (guarded, so it is paid once and never below zero), debits
+ * SystemAccount[showEscrow] and credits the entrant, all with `tx`. The caller
+ * has locked the entrant's User row before the show row (the entry's order).
+ *
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @param {{ showId: number, userId: string|null, amount: number }} refund
+ * @returns {Promise<number>} the coins refunded
+ */
+export async function refundWithdrawnEntryFeeInTx(tx, { showId, userId, amount }) {
+  if (!userId || !(amount > 0)) {
+    return 0;
+  }
+  const taken = await tx.show.updateMany({
+    where: { id: showId, feeEscrow: { gte: amount } },
+    data: { feeEscrow: { decrement: amount } },
+  });
+  if (taken.count !== 1) {
+    logger.warn(
+      `[showEscrowTx] Show ${showId}: fee escrow no longer holds the ${amount}-coin fee of a withdrawn entry; nothing refunded`,
+    );
+    return 0;
+  }
+  await debitSystemAccountOrThrow(tx, systemAccountShowEscrow, amount, {
+    category: 'showWithdrawnEntryRefund',
+    description: `Entry fee refund for a withdrawn horse in show ${showId}`,
+    linkedUserId: userId,
+    metadata: { showId },
+  });
+  await creditCreatorInTx(tx, {
+    userId,
+    amount,
+    category: 'showWithdrawnEntryFeeRefund',
+    description: `Entry fee returned for a withdrawn horse in show ${showId}`,
+    metadata: { showId },
+  });
+  return amount;
+}
+
+/**
  * Credit a show creator's wallet and write their own credit ledger row with the
  * balance the credit produced, on the caller's transaction (Equoria-mwjst).
  * The escrow-side row written by debitSystemAccountOrThrow records the system

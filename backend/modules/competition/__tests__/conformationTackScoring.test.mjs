@@ -6,18 +6,27 @@
 
 import { describe, test, expect } from '@jest/globals';
 import { calculateConformationShowScore } from '../services/conformationShowService.mjs';
-import { conformationClasses } from '../../../constants/schema.mjs';
+import { conformationTackPoints } from '../rules/tackScoring.mjs';
 
-const fullConformationScores = {
-  head: 70,
-  neck: 80,
-  shoulders: 60,
-  back: 75,
-  hindquarters: 65,
-  legs: 85,
-  hooves: 70,
-  topline: 75,
-};
+// Since Equoria-k1p62.9 (owner rulings Q-G6, Q-G6-FINAL, Q-DESK-478..483) the
+// scorer takes one entry's inputs as frozen at the run; the halter and lead rope
+// points are read from the horse's tack then (conformationTackPoints). Old
+// contract: calculateConformationShowScore(horse, groom, className) read the tack
+// itself. The 2ioxx rulings below are unchanged. Health and luck are held at 0%
+// here so the flat points show exactly.
+const entryWith = (tack, overrides = {}) => ({
+  conformation: 72.5,
+  movement: 69.5,
+  temperamentPoints: 10,
+  bond: 50,
+  showHandling: { points: 17.5 },
+  turnout: { points: 20 },
+  readiness: { familiarityPoints: 6, foalPoints: 5 },
+  tackPoints: conformationTackPoints(tack),
+  healthPercent: 0,
+  luckPercent: 0,
+  ...overrides,
+});
 
 // ---------------------------------------------------------------------------
 // Equoria-2ioxx: halters and lead ropes in Conformation Shows
@@ -28,16 +37,7 @@ const fullConformationScores = {
 // ---------------------------------------------------------------------------
 
 describe('calculateConformationShowScore — halter and lead rope points (Equoria-2ioxx)', () => {
-  const groom = { id: 11, name: 'Handler', showHandlingSkill: 'competent', personality: 'gentle' };
-  const horseWith = tack => ({
-    id: 2,
-    name: 'Moonlit',
-    conformationScores: fullConformationScores,
-    bondScore: 50,
-    temperament: 'calm',
-    tack,
-  });
-  const scoreWith = tack => calculateConformationShowScore(horseWith(tack), groom, conformationClasses.MARES);
+  const scoreWith = tack => calculateConformationShowScore(entryWith(tack));
 
   test('adds +5 for the Show Halter, +5 for the Show Lead Rope and +2 for a Basic Halter', () => {
     const bare = scoreWith(undefined).finalScore;
@@ -57,23 +57,28 @@ describe('calculateConformationShowScore — halter and lead rope points (Equori
   });
 
   test('reports the tack points in the breakdown', () => {
-    expect(scoreWith({ halter: 'show-halter' }).breakdown.tackPoints).toBe(5);
-    expect(scoreWith(undefined).breakdown.tackPoints).toBe(0);
+    expect(scoreWith({ halter: 'show-halter' }).tackPoints).toBe(5);
+    expect(scoreWith(undefined).tackPoints).toBe(0);
   });
 
-  test('a horse judged 100 still gains its tack points', () => {
-    const perfect = {
-      id: 3,
-      name: 'Perfect',
-      conformationScores: Object.fromEntries(Object.keys(fullConformationScores).map(region => [region, 100])),
-      bondScore: 100,
-      temperament: 'nervous', // nervous + gentle → synergy 100
-      tack: { halter: 'show-halter', leadRope: 'show-lead-rope' },
-    };
-    const master = { id: 12, name: 'Master', showHandlingSkill: 'master', personality: 'gentle' };
-    expect(calculateConformationShowScore({ ...perfect, tack: {} }, master, conformationClasses.MARES).finalScore).toBe(
-      100,
+  test('a horse judged at the top still gains its tack points', () => {
+    // Every judged part at its maximum (the Items slice pays 0 until it has content).
+    const perfect = tack =>
+      calculateConformationShowScore(
+        entryWith(tack, {
+          conformation: 100,
+          movement: 100,
+          bond: 100,
+          showHandling: { points: 35 },
+          turnout: { points: 35 },
+          readiness: { familiarityPoints: 10, foalPoints: 10 },
+        }),
+      );
+    const judged = perfect({});
+    expect(judged.base).toBeCloseTo(98.5, 10);
+    expect(judged.finalScore).toBe(Math.round(judged.base));
+    expect(perfect({ halter: 'show-halter', leadRope: 'show-lead-rope' }).finalScore).toBe(
+      Math.round(judged.base + 10),
     );
-    expect(calculateConformationShowScore(perfect, master, conformationClasses.MARES).finalScore).toBe(110);
   });
 });

@@ -387,9 +387,29 @@
       "reason": "openStaffFamiliarityTx(tx, { kind, horseId, staffId }): opens or touches one horse and staff pair's familiarity row."
     },
     {
-      "name": "executeConformationShow",
-      "files": ["backend/modules/competition/services/conformationShowService.mjs"],
-      "reason": "executeConformationShow(showId): settles the one show it is handed; the due-show pass is the catalogued settleDueConformationShows."
+      "name": "runConformationShowTx",
+      "files": ["backend/modules/competition/services/conformationShowRun.mjs"],
+      "reason": "runConformationShowTx(tx, show, ...): runs the one show it is handed (claims it, freezes or repairs its entries, holds or settles that class); Equoria-k1p62.9."
+    },
+    {
+      "name": "freezeConformationEntries",
+      "files": ["backend/modules/competition/services/conformationShowInputs.mjs"],
+      "reason": "freezeConformationEntries(tx, show, resolved, ...): reads the inputs of the entries of the one show handed; no writes."
+    },
+    {
+      "name": "repairHeldEntries",
+      "files": ["backend/modules/competition/services/conformationShowInputs.mjs"],
+      "reason": "repairHeldEntries(tx, frozen): re-reads the broken horses of the one held class handed; no writes."
+    },
+    {
+      "name": "creditIncrementedHorsePointsCore",
+      "files": ["backend/modules/horses/services/horseXpModelService.mjs"],
+      "reason": "creditIncrementedHorsePointsCore(db, awards): stat points and audit rows for the horses handed, whose Points its caller has just added."
+    },
+    {
+      "name": "refundWithdrawnEntryFeeInTx",
+      "files": ["backend/modules/competition/shows/showEscrowTx.mjs"],
+      "reason": "refundWithdrawnEntryFeeInTx(tx, { showId, userId, amount }): returns one withdrawn entry's fee from the one show's escrow to its entrant."
     },
     {
       "name": "applyConformationRewards",
@@ -785,6 +805,7 @@
       "backend/modules/competition/rules/competitionRewards.mjs",
       "backend/modules/competition/rules/competitiveRiderSynergy.mjs",
       "backend/modules/competition/rules/confidentComposure.mjs",
+      "backend/modules/competition/rules/conformationShowRules.mjs",
       "backend/modules/competition/rules/disciplineRules.mjs",
       "backend/modules/competition/rules/excitablePenalty.mjs",
       "backend/modules/competition/rules/fearfulRiderPenalty.mjs",
@@ -797,6 +818,8 @@
       "backend/modules/competition/rules/tackScoring.mjs",
       "backend/modules/competition/services/competitionResultRecord.mjs",
       "backend/modules/competition/services/competitionScoring.mjs",
+      "backend/modules/competition/services/conformationShowInputs.mjs",
+      "backend/modules/competition/services/conformationShowRun.mjs",
       "backend/modules/competition/services/conformationShowScoring.mjs",
       "backend/modules/competition/shows/showSettlementRecovery.mjs",
       "backend/modules/crafting/data/craftingRecipes.mjs",

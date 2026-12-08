@@ -474,7 +474,7 @@ const maxTieBreakRounds = 50;
  * which roll (so an injected rng reproduces the same outcome); it favours no
  * one.
  */
-function orderTiedByLuckReroll(tied, rng, round = 0) {
+function orderTiedByLuckReroll(tied, rng, round = 0, onTieRoll = null) {
   if (tied.length < 2) {
     return tied;
   }
@@ -485,9 +485,14 @@ function orderTiedByLuckReroll(tied, rng, round = 0) {
     return tied;
   }
   const rolls = new Map(tied.map(item => [item, rollLuckPercent(rng)]));
+  if (onTieRoll) {
+    for (const item of tied) {
+      onTieRoll({ horseId: item.entry.horseId, round: round + 1, roll: rolls.get(item) });
+    }
+  }
   const byRoll = [...tied].sort((a, b) => rolls.get(b) - rolls.get(a));
   return groupsOfEqual(byRoll, item => rolls.get(item)).flatMap(group =>
-    orderTiedByLuckReroll(group, rng, round + 1),
+    orderTiedByLuckReroll(group, rng, round + 1, onTieRoll),
   );
 }
 
@@ -512,9 +517,12 @@ function groupsOfEqual(sorted, keyOf) {
  * @param {Array<{entry: {horseId: number}, score: number}>} scored - scoreShowEntries output
  * @param {Function} [rng] - the luck RNG (default Math.random); the executor
  *   passes the same seam it scored with
+ * @param {Function} [onTieRoll] - called with `{ horseId, round, roll }` for every
+ *   tie re-roll, so a show can keep each roll in its records (Conformation, owner
+ *   ruling Q-DESK-478)
  * @returns {Array} the same items, ranked
  */
-export function rankScoredEntries(scored, rng = Math.random) {
+export function rankScoredEntries(scored, rng = Math.random, onTieRoll = null) {
   const byScore = [...scored].sort((a, b) => b.score - a.score);
   return groupsOfEqual(byScore, item => item.score).flatMap(group =>
     group.length < 2
@@ -522,6 +530,8 @@ export function rankScoredEntries(scored, rng = Math.random) {
       : orderTiedByLuckReroll(
           [...group].sort((a, b) => a.entry.horseId - b.entry.horseId),
           rng,
+          0,
+          onTieRoll,
         ),
   );
 }

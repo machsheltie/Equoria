@@ -19,8 +19,8 @@
  * of the atomic claim — it is still open and its closeDate has passed. The
  * claim, the entry read, every reward, the results, the completion write and
  * the entry-fee escrow settlement commit or roll back together. Conformation
- * shows are scored as conformation shows (titles, no prize money, no horse XP),
- * never by the ridden executor.
+ * shows are scored as conformation shows (titles and Horse Points, no prize
+ * money; Horse Points since Equoria-k1p62.9), never by the ridden executor.
  *
  * Why these assertions detect the old defect: under the old code the host's
  * POST /execute returned 200 and wrote results, title points and boosts for a
@@ -55,7 +55,6 @@ import {
   executeConformationShow,
   rewardTable,
   calculateConformationShowScore,
-  scoreNeutralConformationClass,
 } from '../services/conformationShowService.mjs';
 
 const fixturePrefix = 'TestFixture-mwjst-confsettle';
@@ -306,8 +305,10 @@ describe('conformation settlement is server-authoritative (Equoria-mwjst Finding
     expect(after.results.every(r => r.discipline === 'conformation' && r.prizeWon === null)).toBe(true);
     expect(after.titlePoints).toEqual(podiumPoints);
     expect(after.boosts.every(b => b > 0)).toBe(true);
-    // Conformation shows award titles, never ridden-show horse XP.
-    expect(after.horseXp).toEqual(before.horseXp);
+    // Old contract: conformation shows awarded titles and no Horse Points. New ruling
+    // (bead Equoria-k1p62.9, owner rulings R8 / HP-09): Horse Points 10 / 5 / 3 and 1
+    // to every other finisher, once, at settlement, beside the ribbons and titles.
+    expect(after.horseXp.map((xp, i) => xp - before.horseXp[i]).sort(byNumber)).toEqual([5, 10]);
     // The entry fees left escrow for the creator, exactly once.
     expect(after.feeEscrow).toBe(0);
     expect(after.hostMoney).toBe(before.hostMoney + 2 * entryFee);
@@ -387,16 +388,30 @@ describe('conformation settlement is server-authoritative (Equoria-mwjst Finding
     const [first] = entrants;
     const asEntered = await prisma.groom.findUnique({ where: { id: first.groom.id } });
 
-    // Meanwhile the horse gets a different groom, so a fallback would be visible.
+    const entry = await prisma.showEntry.findFirst({ where: { showId: show.id, horseId: first.horse.id } });
+
+    // Meanwhile the horse gets a different groom, so a fallback would be visible:
+    // its growth items like this horse's temperament and the pair is fully familiar.
+    // (Old contract: the stand-in was a 'master' showHandlingSkill groom. Since
+    // Equoria-k1p62.9, owner ruling Q-G6-FINAL, the skill scores nothing; Show
+    // Handling is the entry's snapshot and Readiness reads the entry groom's pair.)
     const standIn = await prisma.groom.create({
       data: {
         name: `${fixturePrefix}-standin-groom-${tag}`,
         personality: 'strict',
-        showHandlingSkill: 'master',
         user: { connect: { id: first.user.id } },
       },
     });
     groomIds.push(standIn.id);
+    await prisma.groomGrowthProfile.create({
+      data: {
+        groomId: standIn.id,
+        items: [{ kind: 'temperament', value: first.horse.temperament, sign: 'positive', revealed: true }],
+      },
+    });
+    await prisma.groomHorseSynergy.create({
+      data: { groomId: standIn.id, horseId: first.horse.id, synergyScore: 100 },
+    });
     const standInAssignment = await prisma.groomAssignment.create({
       data: {
         groom: { connect: { id: standIn.id } },
@@ -414,12 +429,6 @@ describe('conformation settlement is server-authoritative (Equoria-mwjst Finding
     });
     await prisma.groom.update({ where: { id: asEntered.id }, data: { userId: other.user.id } });
     await prisma.groom.delete({ where: { id: asEntered.id } });
-
-    const horseRow = await prisma.horse.findUnique({ where: { id: first.horse.id } });
-    const scoreWith = groom =>
-      calculateConformationShowScore(horseRow, groom, scoreNeutralConformationClass).finalScore;
-    // Precondition: the two grooms would score this horse differently.
-    expect(scoreWith(standIn)).not.toBe(scoreWith(asEntered));
     const before = await rewardState(show, entrants);
 
     await executeClosedShows({ body: { showIds: [show.id] } });
@@ -430,7 +439,12 @@ describe('conformation settlement is server-authoritative (Equoria-mwjst Finding
     expect(after.feeEscrow).toBe(0);
     expect(after.hostMoney).toBe(before.hostMoney + 2 * entryFee);
     const firstResult = after.results.find(r => r.horseId === first.horse.id);
-    expect(Number(firstResult.score)).toBe(scoreWith(asEntered));
+    // Presented by the groom as entered: its Show Handling as recorded at entry,
+    // and that pair's familiarity (gone with the groom), never the stand-in's 100.
+    expect(firstResult.scoreInputs.groomId).toBe(asEntered.id);
+    expect(firstResult.scoreInputs.showHandling).toEqual({ ...entry.groomSnapshot.showHandling, source: 'entry' });
+    expect(firstResult.scoreInputs.readiness.familiarity).toBe(0);
+    expect(Number(firstResult.score)).toBe(calculateConformationShowScore(firstResult.scoreInputs).finalScore);
   });
 
   it('a ridden show that fails does not stop a due conformation show from settling', async () => {

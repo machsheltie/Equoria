@@ -84,7 +84,9 @@ export async function addHorseMonthlyTotals(db, horseId, increments, at = new Da
  *
  * @param {object} db - the settlement `$transaction` client.
  * @param {Array<{ horseId: number, ownerId: string|null, placement: number,
- *   prize: number, discipline: string }>} results - one per settled entry.
+ *   prize: number, discipline: string, horsePoints?: number }>} results - one per
+ *   settled entry; `horsePoints` (Equoria-k1p62.9) adds the Horse Points the entry
+ *   won to the horse's Monthly points, for a settlement that awards them in bulk.
  * @param {Date} at - the results' run date (picks the game month).
  */
 export async function recordSettledResultTotals(db, results, at) {
@@ -97,7 +99,7 @@ export async function recordSettledResultTotals(db, results, at) {
     }
     map.set(id, sum);
   };
-  for (const { horseId, ownerId, placement, prize, discipline } of results) {
+  for (const { horseId, ownerId, placement, prize, discipline, horsePoints = 0 } of results) {
     const win = placement === 1 ? 1 : 0;
     const earned = Number(prize) > 0 ? Number(prize) : 0;
     add(horses, horseId, {
@@ -105,6 +107,7 @@ export async function recordSettledResultTotals(db, results, at) {
       wins: win,
       earnings: earned,
       [disciplineWinsCategory(discipline)]: win,
+      points: horsePoints,
     });
     if (ownerId) {
       add(players, ownerId, { shows: 1, wins: win, earnings: earned });

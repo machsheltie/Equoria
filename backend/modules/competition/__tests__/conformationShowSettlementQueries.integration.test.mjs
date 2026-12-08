@@ -64,11 +64,9 @@ const { fixtureColor } = await import('../../../tests/helpers/fixtureColor.mjs')
 // Imported after the client handle is installed: the helper's imports load the shared client.
 const { testHorseData } = await import('../../../__tests__/helpers/createTestHorse.mjs');
 const { createCleanupTracker } = await import('../../../__tests__/helpers/failLoudCleanup.mjs');
+const { seededRng } = await import('../../../__tests__/helpers/seededRng.mjs');
 
 const PREFIX = 'TestFixture-cmw8511';
-// Settlement scores with a class-neutral default; the class never changes a
-// score, so any valid class gives the same golden value.
-const scoringClass = 'Mares';
 const RECORDED = 12;
 const LEGACY = 4;
 const tag = randomBytes(4).toString('hex');
@@ -186,11 +184,12 @@ beforeAll(async () => {
           horseId: horse.id,
           userId: user.id,
           groomId: recordedGroom.id,
+          // The entry-time record since Equoria-k1p62.9 (owner ruling Q-G6-FINAL);
+          // it was { id, name, showHandlingSkill, personality } before.
           groomSnapshot: {
             id: recordedGroom.id,
             name: recordedGroom.name,
-            showHandlingSkill: recordedGroom.showHandlingSkill,
-            personality: recordedGroom.personality,
+            showHandling: { points: 17.5 + (i % 3) * 5, temperament: 0, breed: 0, traits: 0 },
           },
         },
       });
@@ -209,26 +208,41 @@ const onTable = (statements, verb, table) =>
 
 describe('conformation show settlement work (Equoria-cmw85.11)', () => {
   it('scores every entrant with bounded queries and pays exactly the rule rewards', async () => {
-    // Golden values from the pure scorer: ranked by score, reward by placement.
-    // Equal scores keep entry order (the settlement reads entries by createdAt,
-    // then id; fixtures are in creation order and the sort is stable).
-    const ranked = fixtures
-      .map(({ horse, groom }) => ({
-        horse,
-        score: calculateConformationShowScore(horse, groom, scoringClass).finalScore,
-      }))
-      .sort((a, b) => b.score - a.score);
+    // Old contract: the golden scores came from calculateConformationShowScore(horse,
+    // groom, class), the 65/20/8/7 formula. New rulings (Stacey: Q-G6, Q-G6-FINAL,
+    // Q-DESK-478..483; Equoria-k1p62.9): the score is computed from inputs read at the
+    // run and stored with each result, with a luck roll (seeded here). Golden values
+    // are therefore the pure scorer on each row's stored inputs; the placings run
+    // best score first, and horses on one score are ordered by their stored luck
+    // re-rolls (Q-DESK-478); reward and Horse Points follow the placement.
+    const { result, statements } = await recorder.measure(() =>
+      executeConformationShow(showId, { rng: seededRng(8511) }),
+    );
+    const settled = await prisma.competitionResult.findMany({ where: { showId }, orderBy: { placement: 'asc' } });
+    const ranked = settled.map(row => ({
+      horse: fixtures.find(f => f.horse.id === row.horseId).horse,
+      score: calculateConformationShowScore(row.scoreInputs).finalScore,
+      tieRolls: row.scoreInputs.tieRolls,
+    }));
+    for (let i = 1; i < ranked.length; i++) {
+      expect(ranked[i].score).toBeLessThanOrEqual(ranked[i - 1].score);
+      if (ranked[i].score === ranked[i - 1].score) {
+        expect(ranked[i].tieRolls.length).toBeGreaterThan(0);
+        expect(ranked[i - 1].tieRolls.length).toBeGreaterThan(0);
+      }
+    }
 
-    const { result, statements } = await recorder.measure(() => executeConformationShow(showId));
-
-    // Queries: one legacy groom lookup, no unused horse JSONB, one INSERT, and
-    // horse UPDATEs grouped by tier (4 title-point tiers + 3 boost tiers + the
-    // titles newly reached), not one or more per entrant.
-    expect(onTable(statements, 'SELECT', 'groom_assignments')).toHaveLength(1);
+    // Queries: the legacy groom lookup is one query, not one per entry; the
+    // familiarity-launch assignment read (Q-DESK-481, since Equoria-k1p62.9) is one
+    // more for the whole field. No unused horse JSONB (epigeneticModifiers is now
+    // read: the horse's active traits count toward Show Handling, Q-G6-FINAL), one
+    // INSERT, and horse UPDATEs grouped by tier (4 title-point-and-Horse-Point
+    // tiers + 3 boost tiers + the titles newly reached), not one or more per entrant.
+    expect(onTable(statements, 'SELECT', 'groom_assignments')).toHaveLength(2);
     const horseReads = onTable(statements, 'SELECT', 'horses');
     expect(horseReads.length).toBeGreaterThan(0);
     for (const sql of horseReads) {
-      expect(sql).not.toMatch(/"epigeneticModifiers"|"genotype"|"colorGenotype"|"disciplineScores"/);
+      expect(sql).not.toMatch(/"genotype"|"colorGenotype"|"disciplineScores"/);
     }
     expect(onTable(statements, 'INSERT', 'competition_results')).toHaveLength(1);
     const horseUpdates = onTable(statements, 'UPDATE', 'horses');
@@ -240,7 +254,7 @@ describe('conformation show settlement work (Equoria-cmw85.11)', () => {
     const rows = await prisma.competitionResult.findMany({ where: { showId } });
     const horses = await prisma.horse.findMany({
       where: { id: { in: ranked.map(r => r.horse.id) } },
-      select: { id: true, titlePoints: true, currentTitle: true, breedingValueBoost: true },
+      select: { id: true, titlePoints: true, currentTitle: true, breedingValueBoost: true, horseXp: true },
     });
     for (const [index, { horse, score }] of ranked.entries()) {
       const placement = index + 1;
@@ -253,11 +267,13 @@ describe('conformation show settlement work (Equoria-cmw85.11)', () => {
       expect(Number(row.score)).toBe(score);
       expect(row.prizeWon).toBeNull();
       expect(row.statGains).toEqual({ ribbon: reward.ribbon, titlePoints: reward.titlePoints });
+      expect(row.horsePointsAwarded).toBe(placement === 1 ? 10 : placement === 2 ? 5 : placement === 3 ? 3 : 1);
 
       const after = horses.find(h => h.id === horse.id);
       expect(after.titlePoints).toBe(points);
       expect(after.currentTitle).toBe(resolveTitle(points));
       expect(after.breedingValueBoost).toBeCloseTo(boost, 10);
+      expect(after.horseXp).toBe(horse.horseXp + row.horsePointsAwarded);
 
       const returned = result.find(r => r.horseId === horse.id);
       expect(returned).toMatchObject({

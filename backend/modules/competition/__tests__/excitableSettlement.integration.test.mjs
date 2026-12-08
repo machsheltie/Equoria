@@ -260,7 +260,10 @@ describe('conformation and parade never use Excitable (Q-DESK-450)', () => {
         data: { showId: show.id, horseId: horse.id, userId: owner.id, groomId: groom.id },
       });
     }
-    const settled = await executeConformationShow(show.id);
+    // Each horse rolls luck at a conformation show since Equoria-k1p62.9 (owner
+    // ruling Q-DESK-478; before, the score had no luck): pinned to +6% so only
+    // Excitable could separate the two.
+    const settled = await executeConformationShow(show.id, { rng: () => 0.5 });
     expect(settled).toHaveLength(2);
     const conformation = await resultsOf(show.id);
     expect(Number(conformation.get(active.id).score)).toBe(Number(conformation.get(plain.id).score));

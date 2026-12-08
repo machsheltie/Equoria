@@ -2,61 +2,47 @@
  * Conformation Show Scoring & Rewards
  *
  * Pure, DB-free helpers extracted from conformationShowService.mjs
- * (Equoria-urqic.7 file-size split): the scoring formula components, age-class
- * assignment, temperament synergy, and the placement→reward / title-threshold /
- * breeding-boost resolution. These are referentially-transparent functions and
- * frozen config tables with no Prisma I/O and no transaction wrapping — the
- * stateful `executeConformationShow` / `validateConformationEntry` paths (and
- * their Equoria-2ksil retryable-tx wrap) remain in conformationShowService.mjs.
+ * (Equoria-urqic.7 file-size split): the score, age-class assignment and the
+ * placement -> reward / title-threshold / breeding-boost resolution. No Prisma
+ * I/O here; the settlement reads and freezes the inputs
+ * (conformationShowInputs.mjs) and settles them (conformationShowRun.mjs).
  *
- * Scoring formula (65/20/8/7 per PRD-03 §3.6):
- *   finalScore = (conformationScore * 0.65)
- *              + (handlerScore * 0.20)
- *              + (horse.bondScore * 0.08)
- *              + (synergyScore * 0.07)
- *   Clamped to [0, 100], then the halter and lead rope points are added flat
- *   (Equoria-2ioxx) and the total rounded to an integer.
+ * The score (Equoria-k1p62.9; owner rulings Q-G6, Q-G6-FINAL, Q-DESK-463,
+ * Q-DESK-479..483, Q-DESK-530/531; arithmetic in ../rules/conformationShowRules.mjs):
+ *   base  = 0.50 x overall conformation + 0.20 x movement + 0.15 x Presentation
+ *         + temperament (10 / 5 / 0) + 0.05 x bond
+ *   Presentation = Show Handling (0..35) + Turnout (0..35)
+ *                + Handling Readiness (0..20) + Items (0..10, nothing approved yet: 0)
+ *   final = round((base + halter and lead rope points) x (1 + (health% + luck%) / 100))
+ * Fractions are kept until that one rounding (x.5 up). The halter and lead rope
+ * join the base before the percentages, as a saddle and bridle do in a ridden
+ * show ("as strong as regular tack", Q-DESK-531). The groom's old
+ * showHandlingSkill and personality synergy are no longer read (the column's
+ * retirement is Equoria-car5d.6).
  */
 
 import logger from '../../../utils/logger.mjs';
 import { conformationClasses } from '../../../constants/schema.mjs';
 
 import { calculateOverallConformation } from '../../horses/index.mjs';
-import { conformationTackPoints } from '../rules/tackScoring.mjs';
+import {
+  conformationBaseScore,
+  presentationItemsPoints,
+  presentationPoints,
+} from '../rules/conformationShowRules.mjs';
+import { applyPercentTerms } from './competitionScoring.mjs';
 
 // ---------------------------------------------------------------------------
 // Configuration
 // ---------------------------------------------------------------------------
 
-/** Scoring weights per spec (must sum to 1.00) */
 export const conformationShowConfig = Object.freeze({
-  conformationWeight: 0.65,
-  handlerWeight: 0.2,
-  bondWeight: 0.08,
-  temperamentWeight: 0.07,
-
   /**
    * Minimum age for show entry (0 = Weanlings allowed).
    * Reject only age < 0 (negative age is invalid).
    */
   minAge: 0,
 });
-
-// ---------------------------------------------------------------------------
-// showHandlingSkill → handler score (0-100) — AC5
-// ---------------------------------------------------------------------------
-
-/**
- * Maps Prisma enum `groom.showHandlingSkill` to a 0-100 numeric handler score.
- * Unknown values default to the novice score (20).
- */
-export const showHandlingSkillScores = {
-  novice: 20,
-  competent: 40,
-  skilled: 60,
-  expert: 80,
-  master: 100,
-};
 
 // ---------------------------------------------------------------------------
 // Age classes — AC4
@@ -74,62 +60,8 @@ export const conformationAgeClasses = {
   SENIOR: 'Senior',
 };
 
-/**
- * Score-irrelevant class default for execution-time scoring (Equoria-axad9.1).
- *
- * `calculateConformationShowScore` validates `className` against
- * conformationClasses but NEVER uses it in the score math (the formula reads
- * only conformationScores, showHandlingSkill, bondScore, and
- * temperament/personality). `ShowEntry` has no per-entry class column in the
- * schema (packages/database/prisma/schema.prisma model ShowEntry), so there is
- * genuinely no persisted class to read at execution time. This named constant
- * documents that the value passed here is a deliberate, score-neutral default
- * required only to satisfy the class-validity guard — NOT fabricated domain
- * data that influences any outcome. If a future migration adds a per-entry
- * class column, replace this with the persisted value.
- */
-export const scoreNeutralConformationClass = Object.values(conformationClasses)[0];
-
 // ---------------------------------------------------------------------------
-// Temperament synergy table (PRD-03 §3.6) — AC2
-// Returns 0-100+ scale value; the finalScore formula clamps the aggregate to [0, 100].
-// ---------------------------------------------------------------------------
-
-// Synergy scores are on a [0, 100] scale (normalized from PRD-03 §3.6 0.80–1.15 multiplier range).
-// Formula: Math.round((oldMultiplier * 100 - 80) / 35 * 100)
-// neutral (0.80) → 0, nervous+beneficial (1.15) → 100
-// Canonical Set A groom personalities only: gentle, energetic, patient, strict (Equoria-1e1jt).
-const synergyTable = {
-  calm: {
-    beneficial: ['gentle', 'patient'],
-    detrimental: ['energetic', 'strict'],
-    beneficialScore: 86,
-    detrimentalScore: 23,
-  },
-  spirited: {
-    beneficial: ['energetic', 'strict'],
-    detrimental: ['gentle', 'patient'],
-    beneficialScore: 91,
-    detrimentalScore: 23,
-  },
-  nervous: {
-    beneficial: ['gentle', 'patient'],
-    detrimental: ['energetic', 'strict'],
-    beneficialScore: 100,
-    detrimentalScore: 14,
-  },
-  aggressive: {
-    beneficial: ['strict'],
-    detrimental: ['gentle', 'patient'],
-    beneficialScore: 80,
-    detrimentalScore: 34,
-  },
-};
-
-const neutralSynergyScore = 0;
-
-// ---------------------------------------------------------------------------
-// Pure scoring functions
+// Pure helpers
 // ---------------------------------------------------------------------------
 
 /**
@@ -142,9 +74,9 @@ export function isValidConformationClass(className) {
 }
 
 /**
- * Calculate the conformation score component using arithmetic mean of all 8 regions.
- * Delegates to `calculateOverallConformation` from conformationService.mjs.
- * Returns 50 (neutral) when conformationScores is null or invalid.
+ * The overall conformation of 8 regions for display and entry advice. Returns
+ * 50 when the scores are missing. The show score never uses that stand-in: a
+ * horse whose regions are broken is held (overallConformationOrNull, Q-DESK-482).
  *
  * @param {Object|null} conformationScores - Horse's 8-region conformation scores
  * @returns {number} Integer arithmetic mean (0-100)
@@ -162,15 +94,6 @@ export function calculateConformationScore(conformationScores) {
     );
     return 50;
   }
-}
-
-/**
- * Map groom.showHandlingSkill enum to a 0-100 handler score — AC5.
- * @param {string|null|undefined} showHandlingSkill
- * @returns {number} Handler score (0-100); defaults to novice (20) for unknown values
- */
-export function getHandlerScore(showHandlingSkill) {
-  return showHandlingSkillScores[showHandlingSkill] ?? showHandlingSkillScores.novice;
 }
 
 /**
@@ -198,106 +121,54 @@ export function getConformationAgeClass(ageInYears) {
 }
 
 /**
- * Calculate temperament synergy between horse and groom — AC2.
- * Returns a [0, 100] scale value (normalized from PRD-03 §3.6 0.80–1.15 range).
+ * The Conformation Show score of one frozen entry (Equoria-k1p62.9).
  *
- * @param {string} temperament - Horse temperament (calm|spirited|nervous|aggressive, case-insensitive)
- * @param {string} personality - Groom personality
- * @returns {number} Synergy score [0, 100]
+ * @param {{ conformation: number, movement: number, temperamentPoints: number,
+ *   bond: number, showHandling: { points: number }, turnout: { points: number },
+ *   readiness: { familiarityPoints: number, foalPoints: number }, tackPoints: number,
+ *   healthPercent: number, luckPercent: number }} f - every input, read at the run
+ * @returns {{ finalScore: number, base: number, presentation: number, itemsPoints: number }}
+ * @throws {Error} when a core input is missing: broken data is held, never scored
  */
-export function calculateSynergy(temperament, personality) {
-  // Normalize temperament to lowercase — DB stores title-case ('Calm') but table uses lowercase
-  const config = synergyTable[typeof temperament === 'string' ? temperament.toLowerCase() : ''];
-  if (!config) {
-    return neutralSynergyScore;
+export function calculateConformationShowScore(f) {
+  if (f === null || typeof f !== 'object') {
+    throw new Error('Conformation score inputs are required');
   }
-  const p = typeof personality === 'string' ? personality : '';
-  if (config.beneficial.includes(p)) {
-    return config.beneficialScore;
+  for (const key of ['conformation', 'movement', 'temperamentPoints']) {
+    if (typeof f[key] !== 'number' || !Number.isFinite(f[key])) {
+      throw new Error(
+        `Conformation score input ${key} is missing; the entry must be held, not scored`,
+      );
+    }
   }
-  if (config.detrimental.includes(p)) {
-    return config.detrimentalScore;
+  for (const key of ['healthPercent', 'luckPercent']) {
+    if (typeof f[key] !== 'number' || !Number.isFinite(f[key])) {
+      throw new Error(`Conformation score input ${key} is missing`);
+    }
   }
-  return neutralSynergyScore;
-}
-
-/**
- * Calculate final conformation show score — AC1.
- *
- * Formula:
- *   judged     = (conformationScore * 0.65)
- *              + (handlerScore * 0.20)
- *              + (horse.bondScore * 0.08)
- *              + (synergyScore * 0.07), clamped to [0, 100]
- *   finalScore = round(judged + tackPoints). No random factor.
- *
- * tackPoints (Equoria-2ioxx, owner rulings 2026-12-08 Q-DESK-530 and Q-DESK-531
- * B): the Show Halter and the Show Lead Rope +5 each and a Basic Halter +2, "as
- * strong as regular tack", so, like a saddle and bridle in a ridden show, they
- * are flat points on top of the judged score (0..10; the total is 0..110).
- *
- * @param {Object} horse - Horse with conformationScores, bondScore, temperament, tack
- * @param {Object} groom - Groom with showHandlingSkill, personality
- * @param {string} className - Conformation class name (validated against conformationClasses)
- * @returns {Object} Scoring breakdown including finalScore
- */
-export function calculateConformationShowScore(horse, groom, className) {
-  if (!horse || !groom) {
-    throw new Error('horse and groom are required');
-  }
-  if (!isValidConformationClass(className)) {
-    throw new Error(`${className} is not a valid conformation show class`);
-  }
-
-  // 1. Conformation component (65%) — arithmetic mean of 8 regions
-  const conformationScore = calculateConformationScore(horse.conformationScores);
-  const conformationComponent = conformationScore * conformationShowConfig.conformationWeight;
-
-  // 2. Handler component (20%) — showHandlingSkill mapped to 0-100
-  const handlerScore = getHandlerScore(groom.showHandlingSkill);
-  const handlerComponent = handlerScore * conformationShowConfig.handlerWeight;
-
-  // 3. Bond component (8%) — horse.bondScore used directly (0-100), clamped to valid range
-  const bondScore = Math.min(100, Math.max(0, horse.bondScore ?? 0));
-  const bondComponent = bondScore * conformationShowConfig.bondWeight;
-
-  // 4. Temperament synergy component (7%)
-  // Every horse has a temperament (Equoria-576c0.5: NOT NULL). Old contract: a
-  // missing one was scored as 'calm'.
-  const personality = groom.personality ?? 'gentle';
-  const synergyScore = calculateSynergy(horse.temperament, personality);
-  const synergyComponent = synergyScore * conformationShowConfig.temperamentWeight;
-
-  // 5. Halter and lead rope points (Equoria-2ioxx), flat on top of the judged score
-  const tackPoints = conformationTackPoints(horse.tack);
-
-  // 6. Final score — judged part clamped to [0, 100], plus tack, integer, no random factor
-  const rawScore = conformationComponent + handlerComponent + bondComponent + synergyComponent;
-  const finalScore = Math.round(Math.min(100, Math.max(0, rawScore)) + tackPoints);
-
-  logger.info(
-    `[conformationShowService] Score: ${finalScore} for horse ${horse.name ?? horse.id} with handler ${groom.name ?? groom.id}`,
-  );
-
+  const presentation = presentationPoints({
+    showHandling: f.showHandling.points,
+    turnout: f.turnout.points,
+    familiarity: f.readiness.familiarityPoints,
+    foalHandling: f.readiness.foalPoints,
+  });
+  const base = conformationBaseScore({
+    conformation: f.conformation,
+    movement: f.movement,
+    presentation,
+    temperamentPoints: f.temperamentPoints,
+    bond: f.bond,
+  });
+  const finalScore = applyPercentTerms(base + (f.tackPoints ?? 0), [
+    f.healthPercent,
+    f.luckPercent,
+  ]);
   return {
     finalScore,
-    breakdown: {
-      conformationScore,
-      conformationComponent: Math.round(conformationComponent * 10) / 10,
-      handlerScore,
-      handlerComponent: Math.round(handlerComponent * 10) / 10,
-      bondScore,
-      bondComponent: Math.round(bondComponent * 10) / 10,
-      synergyScore,
-      synergyComponent: Math.round(synergyComponent * 10) / 10,
-      tackPoints,
-    },
-    weights: {
-      conformation: conformationShowConfig.conformationWeight,
-      handler: conformationShowConfig.handlerWeight,
-      bond: conformationShowConfig.bondWeight,
-      temperament: conformationShowConfig.temperamentWeight,
-    },
+    base,
+    presentation,
+    itemsPoints: presentationItemsPoints,
+    tackPoints: f.tackPoints ?? 0,
   };
 }
 

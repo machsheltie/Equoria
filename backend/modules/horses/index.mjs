@@ -16,6 +16,10 @@ export { detectAndRecordFoalMilestonesCore } from './services/foalMilestoneServi
 // Production since WS4 S6 (Equoria-q4uem.4): competition's conformationShowScoring.mjs reads the
 // overall conformation score through this barrel.
 export { calculateOverallConformation } from './services/conformationService.mjs';
+// Equoria-k1p62.9: the Conformation Show judges the 8 regions and the basic gaits, and holds a
+// class whose horse is missing any of them (owner ruling Q-DESK-482).
+export { conformationRegions } from './services/conformationService.mjs';
+export { standardGaits } from './services/gaitService.mjs';
 // Equoria-q4uem.9: breeding's stud-booking controller applies the same breeding rules and
 // pregnancy claim as the own-pair route (one set of rules, one set of messages).
 // Equoria-kha18: users' next-actions asks the same mare-only cooldown rule.
@@ -81,7 +85,11 @@ export {
 } from './services/horseNamePolicy.mjs';
 export { generateStoreStats } from './services/horseStarterStats.mjs';
 export { analyzeHorseTemperament } from './services/horseTemperamentAnalysis.mjs';
-export { addXpToHorseCore, invalidateHorseXpCaches } from './services/horseXpModelService.mjs';
+export {
+  addXpToHorseCore,
+  creditIncrementedHorsePointsCore,
+  invalidateHorseXpCaches,
+} from './services/horseXpModelService.mjs';
 export { generateMarkings } from './services/markingGenerationService.mjs';
 export {
   calculateBreedPhenotype,

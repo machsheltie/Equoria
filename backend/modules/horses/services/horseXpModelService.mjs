@@ -156,6 +156,48 @@ export async function addXpToHorseCore(db, horseId, amount, reason) {
 }
 
 /**
+ * The rest of a Horse Points award for a settlement that has already added the
+ * Points to its horses in its own grouped, relative UPDATEs (the Conformation
+ * settlement writes them with the title points, one statement per placing tier;
+ * Equoria-k1p62.9, Equoria-cmw85.11). Same rules as addXpToHorseCore: every
+ * 1,000 Points credits one stat point exactly once (from the post-increment
+ * value the caller's UPDATE returned), and the HorseXpEvent audit rows commit or
+ * roll back with the Points on the same transaction. One UPDATE per stat-point
+ * gain and one INSERT, whatever the number of horses. The Monthly horse points
+ * are the caller's to add with its result totals (recordSettledResultTotals).
+ *
+ * @param {object} db - the settlement `$transaction` client (holding the horse rows).
+ * @param {Array<{ horseId: number, amount: number, reason: string, newXp: number }>} awards
+ *   one per horse; `newXp` is the horse's Points after the caller's increment.
+ * @returns {Promise<Map<number, number>>} stat points gained, by horse id.
+ */
+export async function creditIncrementedHorsePointsCore(db, awards) {
+  const positive = awards.filter(a => Number.isInteger(a.amount) && a.amount > 0);
+  const gainedByHorse = new Map();
+  const idsByGain = new Map();
+  for (const { horseId, amount, newXp } of positive) {
+    const gained =
+      calculateAvailableStatPoints(newXp) - calculateAvailableStatPoints(newXp - amount);
+    gainedByHorse.set(horseId, gained);
+    if (gained > 0) {
+      idsByGain.set(gained, [...(idsByGain.get(gained) ?? []), horseId]);
+    }
+  }
+  for (const [gained, ids] of idsByGain) {
+    await db.horse.updateMany({
+      where: { id: { in: ids } },
+      data: { availableStatPoints: { increment: gained } },
+    });
+  }
+  if (positive.length > 0) {
+    await db.horseXpEvent.createMany({
+      data: positive.map(({ horseId, amount, reason }) => ({ horseId, amount, reason })),
+    });
+  }
+  return gainedByHorse;
+}
+
+/**
  * Award Horse Points and update available stat points.
  *
  * Public wrapper over {@link addXpToHorseCore}: opens its own `$transaction`

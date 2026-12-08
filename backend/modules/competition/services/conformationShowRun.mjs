@@ -1,0 +1,427 @@
+/**
+ * conformationShowRun.mjs (Equoria-k1p62.9)
+ *
+ * One Conformation Show settlement, on executeConformationShow's transaction:
+ * claim the show, freeze every entry's inputs at the run, then either settle
+ * the class or, when a horse's core data is broken, hold it (owner ruling
+ * Q-DESK-482).
+ *
+ * Settling scores each frozen entry (conformationShowScoring.mjs), orders
+ * equal final scores by a fresh 1..10 luck re-roll among the tied horses, again
+ * among any still tied, keeping every roll (Q-DESK-478), and awards ribbons,
+ * title points and the breeding-value boost (live rewardTable) plus Horse
+ * Points 10 / 5 / 3 and 1 to every other finisher, once, at settlement (bead
+ * Equoria-k1p62.9; owner ruling R8). Every input, the luck roll and the tie
+ * rolls are stored in CompetitionResult.scoreInputs (owner and admins only).
+ *
+ * Holding (Q-DESK-482): every entry is recorded exactly as it stands on the run
+ * night (the frozen entries, kept in Show.stagedOrdering while the show waits as
+ * 'closed'). Each nightly run re-reads only the broken parts of the broken
+ * horses: an admin repairs them from a saved record. When every one is whole
+ * the class is published from the recorded state. A horse still broken 7 days
+ * after the run is withdrawn: its fee goes back to the player who entered it
+ * (the host never receives it), it gets no place or award and is not counted
+ * in the field, and its result row records only the withdrawal.
+ */
+
+import logger from '../../../utils/logger.mjs';
+import { recordSettledResultTotals } from '../../../utils/monthlyTotals.mjs';
+import { sameGameClockDaysLater } from '../../../utils/gameTime.mjs';
+import { recordStaffShowsTx } from '../../../services/staffGrowthService.mjs';
+import {
+  lockUserRowTx,
+  lockUserRowsTx,
+  refundWithdrawnEntryFeeInTx,
+  settleShowFeeEscrowInTx,
+} from '../shows/showEscrowTx.mjs';
+import { clearStagedOrdering } from '../shows/showSettlementRecovery.mjs';
+import { computePlacementAwards } from '../rules/competitionRewards.mjs';
+import { rankScoredEntries } from './competitionScoring.mjs';
+import {
+  breedingBoostCap,
+  calculateConformationShowScore,
+  resolveReward,
+} from './conformationShowScoring.mjs';
+import {
+  activeGroomsForLegacyEntries,
+  applyConformationRewards,
+  handlerSelect,
+} from './conformationShowSettlement.mjs';
+import {
+  conformationScoringHorseSelect,
+  freezeConformationEntries,
+  repairHeldEntries,
+} from './conformationShowInputs.mjs';
+
+/** Version of the stored score-input payload. */
+export const conformationScoreInputsVersion = 'conformationShow-k1p62.9-v1';
+
+/** The Show.stagedOrdering kind of a held Conformation class. */
+export const conformationHoldKind = 'conformationHold';
+
+/** Q-DESK-482: days a broken value may be restored before the horse is withdrawn. */
+export const brokenDataRepairDays = 7;
+
+/**
+ * Thrown when the show was already settled, or another settlement claimed it
+ * first (Equoria-08ln idempotency). Message and 400 status are the established
+ * contract; the nightly executor reads this as "another run won", not a fault.
+ */
+export class ConformationShowAlreadySettledError extends Error {
+  constructor(showId) {
+    super('Show already executed');
+    this.name = 'ConformationShowAlreadySettledError';
+    this.statusCode = 400;
+    this.showId = showId;
+  }
+}
+
+/**
+ * Thrown when a conformation show is asked to settle before its closeDate
+ * (Equoria-mwjst). Owner ruling 2026-10-05: conformation shows run exactly 7
+ * days from creation and are settled by the nightly show job, never early.
+ */
+export class ConformationShowNotDueError extends Error {
+  constructor(showId, closeDate) {
+    super(
+      closeDate
+        ? `Conformation show ${showId} is not due for settlement until ${new Date(closeDate).toISOString()}`
+        : `Conformation show ${showId} has no closing date, so it is not due for settlement`,
+    );
+    this.name = 'ConformationShowNotDueError';
+    this.statusCode = 409;
+    this.showId = showId;
+  }
+}
+
+/**
+ * Thrown when an entry has no groom at execution time (Equoria-axad9.1).
+ * Entries record the groom they were entered with (owner ruling 2026-10-12),
+ * so this is reachable only for an entry from before that column existed whose
+ * horse also has no active assignment. Nothing is fabricated; the settlement
+ * rolls back and the affected horses are named.
+ */
+export class ConformationGroomMissingError extends Error {
+  constructor(horseIds) {
+    super(
+      `Conformation show cannot be executed: ${horseIds.length} entr${horseIds.length === 1 ? 'y has' : 'ies have'} no active groom assignment (horse id(s): ${horseIds.join(', ')}). A handler is required for every entry.`,
+    );
+    this.name = 'ConformationGroomMissingError';
+    this.statusCode = 400;
+    this.horseIds = horseIds;
+  }
+}
+
+/** A stored groom snapshot read back as a groom; null unless it names a groom. */
+function groomFromSnapshot(raw) {
+  const value = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
+  return value && Number.isInteger(value.id) ? value : null;
+}
+
+/** The held-class payload in Show.stagedOrdering, or null. */
+export function readConformationHold(stagedOrdering) {
+  const so = stagedOrdering;
+  if (
+    so === null ||
+    typeof so !== 'object' ||
+    so.kind !== conformationHoldKind ||
+    !Array.isArray(so.entries)
+  ) {
+    return null;
+  }
+  return so;
+}
+
+/** Read the show's entries and resolve the groom presenting each one. */
+async function resolvedEntries(tx, showId) {
+  const entries = await tx.showEntry.findMany({
+    where: { showId },
+    select: {
+      userId: true,
+      feePaid: true,
+      groomSnapshot: true,
+      horse: { select: conformationScoringHorseSelect },
+      groom: { select: handlerSelect },
+    },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  });
+  // Owner ruling 2026-10-12: the groom the horse was entered with presents it;
+  // the snapshot stands in for a deleted groom row; only an entry from before
+  // entries recorded their groom falls back to the horse's active groom.
+  const activeGroomByHorseId = await activeGroomsForLegacyEntries(tx, entries);
+  const resolved = entries.map(entry => ({
+    entry,
+    horse: entry.horse,
+    groom:
+      entry.groom ??
+      groomFromSnapshot(entry.groomSnapshot) ??
+      activeGroomByHorseId.get(entry.horse.id) ??
+      null,
+  }));
+  const missing = resolved.filter(r => r.groom === null).map(r => r.horse.id);
+  if (missing.length > 0) {
+    logger.error(
+      `[conformationShowRun] Show ${showId} has ${missing.length} entr(y/ies) with no active groom: ${missing.join(', ')}`,
+    );
+    throw new ConformationGroomMissingError(missing);
+  }
+  return resolved;
+}
+
+/** Store the frozen class and leave the show 'closed' until it can be published. */
+async function holdClass(tx, show, hold) {
+  await tx.show.update({
+    where: { id: show.id },
+    data: { status: 'closed', stagedOrdering: hold },
+  });
+  const broken = hold.entries.filter(f => f.broken.length > 0);
+  logger.error(
+    `[conformationShowRun] Show ${show.id} held: broken core data for horse(s) ${broken
+      .map(f => `${f.horseId} (${f.broken.join(', ')})`)
+      .join(
+        '; ',
+      )}. Restore each from a saved record before ${hold.withdrawAfter}, or the horse is withdrawn.`,
+  );
+  return { status: 'held', results: [] };
+}
+
+/** The stored score inputs of a scored entry (owner and admins only). */
+function scoreInputsOf(f, scored, tieRolls) {
+  const {
+    horseName: _name,
+    entrantUserId: _user,
+    feePaid: _fee,
+    liveGroomId: _live,
+    ...inputs
+  } = f;
+  return {
+    version: conformationScoreInputsVersion,
+    ...inputs,
+    itemsPoints: scored.itemsPoints,
+    presentation: scored.presentation,
+    base: scored.base,
+    finalScore: scored.finalScore,
+    tieRolls,
+  };
+}
+
+/**
+ * Score, rank and pay out a class from its frozen entries.
+ * @returns {Promise<{ status: 'completed', results: Array<object> }>}
+ */
+async function settleClass(tx, show, frozen, withdrawn, { now, rng }) {
+  const showId = show.id;
+  const scored = frozen.map(f => {
+    const score = calculateConformationShowScore(f);
+    return { entry: { horseId: f.horseId }, f, calc: score, score: score.finalScore };
+  });
+  const tieRolls = new Map();
+  const ranked = rankScoredEntries(scored, rng, ({ horseId, round, roll }) => {
+    if (!tieRolls.has(horseId)) {
+      tieRolls.set(horseId, []);
+    }
+    tieRolls.get(horseId).push({ round, roll });
+  });
+  const placed = ranked.map(({ f, calc }, i) => ({
+    horse: { id: f.horseId },
+    f,
+    calc,
+    finalScore: calc.finalScore,
+    entrantUserId: f.entrantUserId,
+    placement: i + 1,
+    reward: resolveReward(i + 1),
+    horsePoints: computePlacementAwards(i + 1).horseXp,
+    horsePointsReason: `Competition: ${computePlacementAwards(i + 1).ordinal} place in conformation`,
+  }));
+
+  const rewarded = placed.length
+    ? await applyConformationRewards(tx, placed, { boostCap: breedingBoostCap })
+    : new Map();
+
+  await tx.competitionResult.createMany({
+    data: [
+      ...placed.map(({ f, calc, finalScore, placement, reward, entrantUserId, horsePoints }) => ({
+        horseId: f.horseId,
+        showId,
+        entrantUserId,
+        score: finalScore,
+        placement,
+        discipline: 'conformation',
+        runDate: now,
+        showName: show.name ?? `Show #${showId}`,
+        prizeWon: null,
+        statGains: { ribbon: reward.ribbon, titlePoints: reward.titlePoints },
+        horsePointsAwarded: horsePoints,
+        scoreInputs: scoreInputsOf(f, calc, tieRolls.get(f.horseId) ?? []),
+      })),
+      ...withdrawn.map(f => ({
+        horseId: f.horseId,
+        showId,
+        entrantUserId: f.entrantUserId,
+        score: 0,
+        placement: null,
+        discipline: 'conformation',
+        runDate: now,
+        showName: show.name ?? `Show #${showId}`,
+        prizeWon: null,
+        horsePointsAwarded: 0,
+        scoreInputs: { version: conformationScoreInputsVersion, withdrawn: true, broken: f.broken },
+      })),
+    ],
+  });
+
+  // Owner rulings 2026-10-28 (q160): each show a groom presents a horse in counts
+  // toward its next star level. Only live groom rows; ascending ids (lock order).
+  const liveIds = [...new Set(placed.map(p => p.f.liveGroomId).filter(Number.isInteger))];
+  const stillThere = liveIds.length
+    ? new Set(
+        (await tx.groom.findMany({ where: { id: { in: liveIds } }, select: { id: true } })).map(
+          g => g.id,
+        ),
+      )
+    : new Set();
+  const showsByGroom = new Map();
+  for (const { f } of placed) {
+    if (stillThere.has(f.liveGroomId)) {
+      showsByGroom.set(f.liveGroomId, (showsByGroom.get(f.liveGroomId) ?? 0) + 1);
+    }
+  }
+  for (const groomId of [...showsByGroom.keys()].sort((a, b) => a - b)) {
+    await tx.$queryRaw`SELECT "id" FROM "grooms" WHERE "id" = ${groomId} FOR UPDATE`;
+    await recordStaffShowsTx(tx, 'groom', groomId, showsByGroom.get(groomId));
+  }
+
+  await tx.show.update({ where: { id: showId }, data: { status: 'completed', executedAt: now } });
+  await clearStagedOrdering(showId, tx);
+
+  // Q-DESK-482: a withdrawn horse's fee goes back to its entrant before the host's settlement.
+  for (const f of withdrawn) {
+    await refundWithdrawnEntryFeeInTx(tx, { showId, userId: f.entrantUserId, amount: f.feePaid });
+  }
+  // Equoria-mwjst: the fees leave escrow on the SAME transaction as the results.
+  await settleShowFeeEscrowInTx(tx, showId);
+
+  // The Monthly boards LAST, after the escrow account (Equoria-mwjst.4 lock
+  // order), with the Horse Points each horse won (added to the horse above).
+  await recordSettledResultTotals(
+    tx,
+    placed.map(({ horse, placement, entrantUserId, horsePoints }) => ({
+      horseId: horse.id,
+      ownerId: entrantUserId,
+      placement,
+      prize: 0,
+      discipline: 'conformation',
+      horsePoints,
+    })),
+    now,
+  );
+
+  const results = placed.map(({ horse, finalScore, placement, reward, horsePoints }) => {
+    const after = rewarded.get(horse.id);
+    return {
+      horseId: horse.id,
+      placement,
+      score: finalScore,
+      ribbon: reward.ribbon,
+      titlePoints: reward.titlePoints,
+      horsePoints,
+      newTitle: after.newTitle,
+      breedingValueBoost: after.breedingValueBoost,
+    };
+  });
+  return { status: 'completed', results };
+}
+
+/** First run of a due, open show. */
+async function runOpenShow(tx, show, { now, rng }) {
+  // Lock order (Equoria-mwjst.1, Equoria-qc7cx): the creator's User row first,
+  // then the show (the claim), then the horses and the grooms, then the escrow.
+  await lockUserRowTx(tx, show.createdByUserId);
+  const claim = await tx.show.updateMany({
+    where: { id: show.id, status: 'open', showType: 'conformation', closeDate: { lte: now } },
+    data: { status: 'executing' },
+  });
+  if (claim.count === 0) {
+    const current = await tx.show.findUnique({
+      where: { id: show.id },
+      select: { status: true, closeDate: true },
+    });
+    if (current?.status === 'open') {
+      throw new ConformationShowNotDueError(show.id, current.closeDate);
+    }
+    throw new ConformationShowAlreadySettledError(show.id);
+  }
+  const resolved = await resolvedEntries(tx, show.id);
+  const frozen = await freezeConformationEntries(tx, show, resolved, { now, rng });
+  if (frozen.some(f => f.broken.length > 0)) {
+    return holdClass(tx, show, {
+      kind: conformationHoldKind,
+      version: conformationScoreInputsVersion,
+      heldAt: now.toISOString(),
+      withdrawAfter: sameGameClockDaysLater(now, brokenDataRepairDays).toISOString(),
+      entries: frozen,
+    });
+  }
+  return settleClass(tx, show, frozen, [], { now, rng });
+}
+
+/** A later nightly run of a held class (Q-DESK-482). */
+async function runHeldShow(tx, show, { now, rng }) {
+  const fastHold = readConformationHold(show.stagedOrdering);
+  if (!fastHold) {
+    throw new ConformationShowAlreadySettledError(show.id);
+  }
+  // Every User row this run may credit (the creator, and an entrant whose fee a
+  // withdrawal returns) before the show row, ascending (Equoria-ifnhc).
+  await lockUserRowsTx(tx, [
+    show.createdByUserId,
+    ...fastHold.entries.filter(f => f.broken.length > 0).map(f => f.entrantUserId),
+  ]);
+  const claim = await tx.show.updateMany({
+    where: { id: show.id, status: 'closed', showType: 'conformation' },
+    data: { status: 'executing' },
+  });
+  if (claim.count === 0) {
+    throw new ConformationShowAlreadySettledError(show.id);
+  }
+  const row = await tx.show.findUnique({
+    where: { id: show.id },
+    select: { stagedOrdering: true },
+  });
+  const hold = readConformationHold(row?.stagedOrdering);
+  if (!hold) {
+    throw new ConformationShowAlreadySettledError(show.id);
+  }
+  const entries = await repairHeldEntries(tx, hold.entries);
+  const stillBroken = entries.filter(f => f.broken.length > 0);
+  if (stillBroken.length > 0 && now < new Date(hold.withdrawAfter)) {
+    return holdClass(tx, show, { ...hold, entries });
+  }
+  const withdrawn = stillBroken;
+  if (withdrawn.length > 0) {
+    logger.warn(
+      `[conformationShowRun] Show ${show.id}: horse(s) ${withdrawn.map(f => f.horseId).join(', ')} withdrawn; no saved record restored their data within ${brokenDataRepairDays} days`,
+    );
+  }
+  return settleClass(
+    tx,
+    show,
+    entries.filter(f => f.broken.length === 0),
+    withdrawn,
+    { now, rng },
+  );
+}
+
+/**
+ * Run one conformation show on the caller's transaction: settle it, or hold it.
+ * @param {object} tx
+ * @param {object} show - the show row as read before the transaction
+ * @param {{ now: Date, rng: () => number }} clock
+ * @returns {Promise<{ status: 'completed'|'held', results: Array<object> }>}
+ */
+export async function runConformationShowTx(tx, show, { now, rng }) {
+  if (show.status === 'closed') {
+    return runHeldShow(tx, show, { now, rng });
+  }
+  return runOpenShow(tx, show, { now, rng });
+}

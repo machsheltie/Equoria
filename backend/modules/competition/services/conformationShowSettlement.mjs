@@ -9,28 +9,21 @@
  * production pool. Here the reads are scoped and the writes are grouped by
  * reward tier, so the statement count depends on the reward table, not on the
  * number of entrants. What is awarded is unchanged: the reward table, the
- * capped boost and the titles live in ./conformationShowScoring.mjs.
+ * capped boost and the titles live in ./conformationShowScoring.mjs. The
+ * horse fields a score reads are in ./conformationShowInputs.mjs.
  */
 
+import { creditIncrementedHorsePointsCore } from '../../horses/index.mjs';
 import { resolveTitle } from './conformationShowScoring.mjs';
 
-/** The horse fields conformation scoring reads (calculateConformationShowScore). */
-export const conformationScoringHorseSelect = {
-  id: true,
-  name: true,
-  conformationScores: true,
-  bondScore: true,
-  temperament: true,
-  // The halter and lead rope places (Equoria-2ioxx, conformationTackPoints).
-  tack: true,
-};
-
-/** The groom fields a handler is scored on — the same fields an entry snapshots. */
+/**
+ * The groom fields settlement reads: who presents the horse. The groom's old
+ * showHandlingSkill and personality are not scored any more (Equoria-k1p62.9,
+ * owner ruling Q-G6-FINAL; the column's retirement is Equoria-car5d.6).
+ */
 export const handlerSelect = {
   id: true,
   name: true,
-  showHandlingSkill: true,
-  personality: true,
 };
 
 /** Group items' ids by a tier key, keeping first-seen order. */
@@ -100,7 +93,12 @@ export async function activeGroomsForLegacyEntries(tx, entries) {
  *   so two settlements sharing a horse cannot clobber each other's points.
  *
  * @param {object} tx - the settlement transaction
- * @param {Array<{ horse: { id: number }, reward: { titlePoints: number, breedingBoostDelta: number } }>} placed
+ * - Equoria-k1p62.9: the Horse Points of the placing are added in the same
+ *   UPDATE as the title points (the Monthly points are the caller's, with its
+ *   result totals, after the escrow: the Equoria-mwjst.4 lock order).
+ *
+ * @param {Array<{ horse: { id: number }, reward: { titlePoints: number, breedingBoostDelta: number },
+ *   horsePoints?: number, horsePointsReason?: string }>} placed
  * @param {{ boostCap: number }} rules - the breeding-value boost cap (owned by
  *   conformationShowScoring.mjs)
  * @returns {Promise<Map<number, { newTitle: string|null, breedingValueBoost: number }>>}
@@ -122,16 +120,34 @@ export async function applyConformationRewards(tx, placed, { boostCap }) {
       WHERE "id" = ANY(${ids})`;
   }
 
-  for (const [points, ids] of idsByTier(
+  // Title points and Horse Points (Equoria-k1p62.9: 10 / 5 / 3, 1 to every other
+  // finisher) both follow the placing, so one relative UPDATE per placing tier
+  // writes both; the Points' stat points and audit rows follow on this transaction.
+  const newXpByHorse = new Map();
+  for (const [tier, ids] of idsByTier(
     placed,
-    p => p.reward.titlePoints,
+    p => `${p.reward.titlePoints}:${p.horsePoints ?? 0}`,
     p => p.horse.id,
   )) {
-    await tx.horse.updateMany({
-      where: { id: { in: ids } },
-      data: { titlePoints: { increment: points } },
-    });
+    const [points, horsePoints] = tier.split(':').map(Number);
+    const rows = await tx.$queryRaw`
+      UPDATE "horses"
+      SET "titlePoints" = "titlePoints" + ${points}, "horseXp" = "horseXp" + ${horsePoints}
+      WHERE "id" = ANY(${ids})
+      RETURNING "id", "horseXp"`;
+    for (const row of rows) {
+      newXpByHorse.set(Number(row.id), Number(row.horseXp));
+    }
   }
+  await creditIncrementedHorsePointsCore(
+    tx,
+    placed.map(p => ({
+      horseId: p.horse.id,
+      amount: p.horsePoints ?? 0,
+      reason: p.horsePointsReason,
+      newXp: newXpByHorse.get(p.horse.id),
+    })),
+  );
 
   const after = await tx.horse.findMany({
     where: { id: { in: horseIds } },

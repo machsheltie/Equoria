@@ -34,7 +34,8 @@ import {
   confidentTemperamentPercent,
   hasActiveConfident,
 } from '../rules/confidentComposure.mjs';
-import { calculateConformationShowScore, scoreNeutralConformationClass } from '../services/conformationShowScoring.mjs';
+import { calculateConformationShowScore } from '../services/conformationShowScoring.mjs';
+import { conformationEntryInputs } from './helpers/conformationEntryInputs.mjs';
 import { getTraitDefinition, playerTraitDefinition } from '../../traits/index.mjs';
 
 const flat = v => ({
@@ -267,9 +268,15 @@ describe('conformation and parade never use Confident (Q-DESK-450)', () => {
       },
       epigeneticModifiers: modifiers,
     });
-    const groom = { id: 1, name: 'TestFixture-groom', showHandlingSkill: 'skilled', personality: 'strict' };
-    const plain = calculateConformationShowScore(horse(none), groom, scoreNeutralConformationClass);
-    const confident = calculateConformationShowScore(horse(active), groom, scoreNeutralConformationClass);
+    // Old contract: scored with a showHandlingSkill / personality groom (65/20/8/7).
+    // Since Equoria-k1p62.9 (owner ruling Q-G6-FINAL) a horse's trait reaches a
+    // conformation score only through a growth item of its groom that names it;
+    // this groom's item names the horse's temperament, never the trait.
+    const items = [{ kind: 'temperament', value: horse(none).temperament, sign: 'positive', revealed: false }];
+    const score = h => calculateConformationShowScore(conformationEntryInputs(h, items));
+    const plain = score(horse(none));
+    const confident = score(horse(active));
+    expect(plain.finalScore).toBeGreaterThan(0);
     expect(confident).toEqual(plain);
   });
 });

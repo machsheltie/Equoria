@@ -25,7 +25,8 @@ import {
   excitablePercent,
   hasActiveExcitable,
 } from '../rules/excitablePenalty.mjs';
-import { calculateConformationShowScore, scoreNeutralConformationClass } from '../services/conformationShowScoring.mjs';
+import { calculateConformationShowScore } from '../services/conformationShowScoring.mjs';
+import { conformationEntryInputs } from './helpers/conformationEntryInputs.mjs';
 import { DISCIPLINES, disciplineValues } from '../../../constants/schema.mjs';
 import { getTraitDefinition, playerTraitDefinition } from '../../traits/index.mjs';
 
@@ -240,9 +241,15 @@ describe('conformation and parade never use Excitable (ruling 2026-12-07, Q-DESK
       },
       epigeneticModifiers: modifiers,
     });
-    const groom = { id: 1, name: 'TestFixture-groom', showHandlingSkill: 'skilled', personality: 'energetic' };
-    const plain = calculateConformationShowScore(horse(none), groom, scoreNeutralConformationClass);
-    const excitable = calculateConformationShowScore(horse(active), groom, scoreNeutralConformationClass);
+    // Old contract: scored with a showHandlingSkill / personality groom (65/20/8/7).
+    // Since Equoria-k1p62.9 (owner ruling Q-G6-FINAL) a horse's trait reaches a
+    // conformation score only through a growth item of its groom that names it;
+    // this groom's item names the horse's temperament, never the trait.
+    const items = [{ kind: 'temperament', value: horse(none).temperament, sign: 'positive', revealed: false }];
+    const score = h => calculateConformationShowScore(conformationEntryInputs(h, items));
+    const plain = score(horse(none));
+    const excitable = score(horse(active));
+    expect(plain.finalScore).toBeGreaterThan(0);
     expect(excitable).toEqual(plain);
   });
 });

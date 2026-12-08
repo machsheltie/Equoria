@@ -9,14 +9,10 @@
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import {
-  conformationShowConfig,
-  showHandlingSkillScores,
   conformationAgeClasses,
   isValidConformationClass,
   calculateConformationScore,
-  getHandlerScore,
   getConformationAgeClass,
-  calculateSynergy,
   calculateConformationShowScore,
   resolveReward,
   resolveTitle,
@@ -83,28 +79,6 @@ describe('calculateConformationScore', () => {
   });
 });
 
-// ── getHandlerScore ───────────────────────────────────────────────────────────
-
-describe('getHandlerScore', () => {
-  it('returns 20 for novice', () => {
-    expect(getHandlerScore('novice')).toBe(showHandlingSkillScores.novice);
-    expect(getHandlerScore('novice')).toBe(20);
-  });
-
-  it('returns 100 for master', () => {
-    expect(getHandlerScore('master')).toBe(100);
-  });
-
-  it('returns 80 for expert', () => {
-    expect(getHandlerScore('expert')).toBe(80);
-  });
-
-  it('defaults to novice score (20) for unknown value', () => {
-    expect(getHandlerScore(null)).toBe(20);
-    expect(getHandlerScore('unknownLevel')).toBe(20);
-  });
-});
-
 // ── getConformationAgeClass ───────────────────────────────────────────────────
 
 describe('getConformationAgeClass', () => {
@@ -125,72 +99,14 @@ describe('getConformationAgeClass', () => {
   });
 });
 
-// ── calculateSynergy ──────────────────────────────────────────────────────────
-
-describe('calculateSynergy', () => {
-  it('returns a number between 0 and 100', () => {
-    const result = calculateSynergy('calm', 'gentle');
-    expect(typeof result).toBe('number');
-    expect(result).toBeGreaterThanOrEqual(0);
-    expect(result).toBeLessThanOrEqual(100);
-  });
-
-  it('gentle is beneficial for calm temperament', () => {
-    const beneficial = calculateSynergy('calm', 'gentle');
-    const detrimental = calculateSynergy('calm', 'energetic');
-    expect(beneficial).toBeGreaterThan(detrimental);
-  });
-
-  it('returns a number for unknown combinations', () => {
-    expect(typeof calculateSynergy('unknown', 'unknown')).toBe('number');
-  });
-});
-
 // ── calculateConformationShowScore ────────────────────────────────────────────
-
-describe('calculateConformationShowScore', () => {
-  const mockHorse = {
-    id: 1,
-    name: 'TestHorse',
-    bondScore: 50,
-    temperament: 'calm',
-    conformationScores: null,
-  };
-  const mockGroom = {
-    id: 1,
-    name: 'TestGroom',
-    showHandlingSkill: 'novice',
-    personality: 'gentle',
-  };
-
-  it('throws for invalid class name — error is distinguishable from a legitimate zero score', () => {
-    expect(() => calculateConformationShowScore(mockHorse, mockGroom, 'InvalidClass')).toThrow(
-      /not a valid conformation show class/i,
-    );
-  });
-
-  it('returns score shape for valid class', () => {
-    const result = calculateConformationShowScore(mockHorse, mockGroom, 'Foals/Youngstock');
-    expect(typeof result.finalScore).toBe('number');
-    expect(result.finalScore).toBeGreaterThanOrEqual(0);
-    expect(result.finalScore).toBeLessThanOrEqual(100);
-    expect(typeof result.breakdown).toBe('object');
-    expect(typeof result.weights).toBe('object');
-  });
-
-  it('weights sum to 1.0', () => {
-    const cfg = conformationShowConfig;
-    const sum = cfg.conformationWeight + cfg.handlerWeight + cfg.bondWeight + cfg.temperamentWeight;
-    expect(Math.abs(sum - 1.0)).toBeLessThan(0.001);
-  });
-
-  it('master handler scores higher than novice handler (all else equal)', () => {
-    const masterGroom = { ...mockGroom, showHandlingSkill: 'master' };
-    const noviceResult = calculateConformationShowScore(mockHorse, mockGroom, 'Mares');
-    const masterResult = calculateConformationShowScore(mockHorse, masterGroom, 'Mares');
-    expect(masterResult.finalScore).toBeGreaterThan(noviceResult.finalScore);
-  });
-});
+// Old contract (Equoria-rr7): calculateConformationShowScore(horse, groom, className)
+// validated the class, scored 65/20/8/7 with the groom's showHandlingSkill and a
+// personality synergy table, and a master handler always outscored a novice. New
+// rulings (Stacey): Q-G6 / Q-G6-FINAL, Q-DESK-463, Q-DESK-478..483 (Equoria-k1p62.9):
+// the score is computed from the entry's frozen inputs, groom stars and skill give
+// nothing, and the class plays no part. The new formula is pinned in
+// conformationScoreRules.test.mjs.
 
 // ── resolveReward ─────────────────────────────────────────────────────────────
 
@@ -241,22 +157,6 @@ describe('getConformationAgeClass — all age-class branches (Equoria-jkht)', ()
 
   it('returns Weanling for NaN (!Number.isFinite branch)', () => {
     expect(getConformationAgeClass(NaN)).toBe(conformationAgeClasses.WEANLING);
-  });
-});
-
-// ── calculateSynergy — neutral return when config exists but no personality match (Equoria-jkht) ──
-
-describe('calculateSynergy — neutral personality branch (Equoria-jkht)', () => {
-  it('returns NEUTRAL_SYNERGY_SCORE (0) when personality is neither beneficial nor detrimental for calm temperament', () => {
-    expect(calculateSynergy('calm', 'confident')).toBe(0);
-  });
-
-  it('returns detrimental score for calm+energetic', () => {
-    expect(calculateSynergy('calm', 'energetic')).toBe(23);
-  });
-
-  it('returns beneficial score for nervous+gentle (100)', () => {
-    expect(calculateSynergy('nervous', 'gentle')).toBe(100);
   });
 });
 
@@ -317,14 +217,15 @@ describe('applyBreedingValueBoost (Equoria-jkht)', () => {
   });
 });
 
-// ── calculateConformationShowScore — null horse path (Equoria-vc7v) ──────────
-// Null horse throws directly — error propagates so callers can distinguish it
-// from a legitimate zero score (see Equoria-vc7v fix, 2026-05-13).
+// ── calculateConformationShowScore — no inputs (Equoria-vc7v) ──────────────────
+// A missing entry throws, so callers can tell it from a legitimate zero score
+// (Equoria-vc7v fix, 2026-05-13). Old contract: called with (horse, groom, className)
+// and threw "horse and groom are required"; since Equoria-k1p62.9 (owner rulings
+// Q-G6-FINAL, Q-DESK-482) it takes one entry's frozen inputs.
 
-describe('calculateConformationShowScore — null horse (Equoria-vc7v)', () => {
-  it('throws when horse is null — error is distinguishable from a legitimate zero score', () => {
-    const groom = { showHandlingSkill: 'novice', personality: 'gentle' };
-    expect(() => calculateConformationShowScore(null, groom, 'Mares')).toThrow(/horse and groom are required/i);
+describe('calculateConformationShowScore — no inputs (Equoria-vc7v)', () => {
+  it('throws when the entry is missing — distinguishable from a legitimate zero score', () => {
+    expect(() => calculateConformationShowScore(null)).toThrow(/inputs are required/i);
   });
 });
 

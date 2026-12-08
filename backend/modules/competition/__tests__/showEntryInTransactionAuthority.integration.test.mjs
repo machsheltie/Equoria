@@ -408,34 +408,47 @@ describe('conformation settlement (Equoria-mwjst)', () => {
     expect(after.titlePoints).toBe(2 * rewardTable[1].titlePoints);
   });
 
-  it('equal scores entered at the same moment place by entry id', async () => {
+  // Old contract (Equoria-mwjst): equal scores entered at the same moment placed by
+  // entry id. New ruling Q-DESK-478 (Stacey; Equoria-k1p62.9): horses on one score
+  // are ordered by a fresh luck re-roll among them, and every roll is kept. Neither
+  // entry nor table order decides: here the re-roll favours the SECOND entry.
+  it('equal scores entered at the same moment place by a luck re-roll, not entry or table order', async () => {
     const { user } = await makePlayer('ties');
     const scores = { head: 70, neck: 70, shoulders: 70, back: 70, legs: 70, hooves: 70, topline: 70, hindquarters: 70 };
     // Every input the score reads is stated, so the two scores are genuinely
-    // equal: a horse otherwise gets a temperament rolled from its breed
-    // (Equoria-576c0.5), and temperament feeds the handler-synergy component.
-    const scoreInputs = { conformationScores: scores, temperament: 'Calm', bondScore: 50, age: 5 };
+    // equal: a horse otherwise gets a temperament and gaits rolled from its breed
+    // (Equoria-576c0.5), and each groom's growth items are stated (none).
+    const gaitScores = { walk: 70, trot: 70, canter: 70, gallop: 70, gaiting: null };
+    const scoreInputs = { conformationScores: scores, gaitScores, temperament: 'Calm', bondScore: 50, age: 5 };
     const a = await addHorse(user, 'tie-a', scoreInputs);
     const b = await addHorse(user, 'tie-b', scoreInputs);
+    for (const { groom } of [a, b]) {
+      await prisma.groomGrowthProfile.create({ data: { groomId: groom.id, items: [] } });
+    }
     const show = await makeShow();
     await enterInTx({ userId: user.id, ...a, show });
     await enterInTx({ userId: user.id, ...b, show });
     const entries = await prisma.showEntry.findMany({ where: { showId: show.id }, orderBy: { id: 'asc' } });
     // Same instant for both; then rewrite the FIRST entry's row so Postgres
-    // stores it after the second, and table order no longer follows id. Only an
-    // explicit id tie-break can still put the first entry first.
+    // stores it after the second, and table order no longer follows id.
     const sameMoment = new Date(Date.now() - 60 * 60 * 1000);
     await prisma.showEntry.updateMany({ where: { showId: show.id }, data: { createdAt: sameMoment } });
     await prisma.showEntry.update({ where: { id: entries[0].id }, data: { createdAt: sameMoment } });
     await makeDue(show);
 
-    const results = await executeConformationShow(show.id);
+    // Both luck rolls +6%; the tie re-roll gives the first entry 2, the second 9.
+    const rolls = [0.5, 0.5, 0.15, 0.85];
+    const results = await executeConformationShow(show.id, { rng: () => rolls.shift() ?? 0.5 });
 
     const byHorse = new Map(results.map(r => [r.horseId, r]));
     const first = byHorse.get(entries[0].horseId);
     const second = byHorse.get(entries[1].horseId);
     expect(first.score).toBe(second.score);
-    expect(first.placement).toBe(1);
-    expect(second.placement).toBe(2);
+    expect(second.placement).toBe(1);
+    expect(first.placement).toBe(2);
+    const stored = await prisma.competitionResult.findMany({ where: { showId: show.id } });
+    const rollsOf = horseId => stored.find(r => r.horseId === horseId).scoreInputs.tieRolls;
+    expect(rollsOf(entries[0].horseId)).toEqual([{ round: 1, roll: 2 }]);
+    expect(rollsOf(entries[1].horseId)).toEqual([{ round: 1, roll: 9 }]);
   });
 });

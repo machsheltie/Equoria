@@ -42,6 +42,7 @@ import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createTestUser, createTestHorse, createTestShow, cleanupTestData } from '../../../tests/helpers/testAuth.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
+import { showHandlingFor } from '../services/conformationShowInputs.mjs';
 
 const fixturePrefix = 'TestFixture-mwjst-confentry';
 const ORIGIN = 'http://localhost:3000';
@@ -181,11 +182,16 @@ describe('conformation entry is server-authoritative (Equoria-mwjst Finding 2)',
     expect(after.entries[0].userId).toBe(entrant.user.id);
     // The entry keeps the groom it was entered with (owner ruling 2026-10-12).
     expect(after.entries[0].groomId).toBe(entrant.groom.id);
+    // Old contract: the snapshot held { id, name, showHandlingSkill, personality }.
+    // New ruling Q-G6-FINAL (Equoria-k1p62.9): it records the groom and the Show
+    // Handling (0..35) it gives this horse, from its growth items, fixed at entry.
+    const { items } = await prisma.groomGrowthProfile.findUnique({ where: { groomId: entrant.groom.id } });
+    const horseRow = await prisma.horse.findUnique({ where: { id: entrant.horse.id } });
+    const { points, temperament, breed, traits } = showHandlingFor(items, horseRow);
     expect(after.entries[0].groomSnapshot).toEqual({
       id: entrant.groom.id,
       name: entrant.groom.name,
-      showHandlingSkill: entrant.groom.showHandlingSkill,
-      personality: entrant.groom.personality,
+      showHandling: { points, temperament, breed, traits },
     });
     expect(after.escrowCredits.map(row => Number(row.amount))).toEqual([entryFee]);
     expect(after.entrantDebits.map(row => Number(row.amount))).toEqual([entryFee]);

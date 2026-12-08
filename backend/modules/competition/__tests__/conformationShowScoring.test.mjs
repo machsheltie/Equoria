@@ -1,8 +1,9 @@
 // Unit tests for conformation show scoring engine.
 // Co-located per CONTRIBUTING.md convention (Epic 21-1):
 //   backend/modules/competition/__tests__/conformationShowScoring.test.mjs
-// Covers Story 31F-1 ACs: scoring formula (AC1), synergy table (AC2),
-// entry validation (AC3), age class (AC4), handler mapping (AC5), and edge cases (AC6).
+// Covers Story 31F-1 ACs: entry validation (AC3), age class (AC4) and the overall
+// conformation helper. The score itself (old AC1/AC2/AC5) was replaced by the
+// Equoria-k1p62.9 rulings; see the RETIRED notes below.
 //
 // Strategy: Pure scoring functions (no Prisma) are tested directly without mocks.
 // Only validateConformationEntry requires Prisma mock (calls groomAssignment.findFirst).
@@ -18,16 +19,11 @@ import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import {
   calculateConformationScore,
-  getHandlerScore,
   getConformationAgeClass,
-  calculateSynergy,
-  calculateConformationShowScore,
   validateConformationEntry,
   conformationShowConfig,
-  showHandlingSkillScores,
   conformationAgeClasses,
 } from '../services/conformationShowService.mjs';
-import { conformationClasses } from '../../../constants/schema.mjs';
 // Equoria-odjt: spread a CI-proven valid colorGenotype+phenotype so fixture
 // horses can never leak as NULL-phenotype rows.
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
@@ -109,43 +105,13 @@ describe('calculateConformationScore', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Task 4.3: getHandlerScore — showHandlingSkill → 0-100 map
+// getHandlerScore / showHandlingSkillScores — RETIRED (Equoria-k1p62.9)
+// Old contract: the groom's showHandlingSkill mapped to a 0-100 handler score
+// (novice 20 .. master 100) weighted 20%. New ruling (Stacey, Q-G6 and Q-G6-FINAL,
+// 2026-12-04): groom stars and that skill give nothing; the 35-point Show Handling
+// part of Presentation comes from the groom's growth items. Pinned in
+// conformationScoreRules.test.mjs.
 // ---------------------------------------------------------------------------
-
-describe('getHandlerScore', () => {
-  test('novice maps to 20', () => {
-    expect(getHandlerScore('novice')).toBe(20);
-  });
-
-  test('competent maps to 40', () => {
-    expect(getHandlerScore('competent')).toBe(40);
-  });
-
-  test('skilled maps to 60', () => {
-    expect(getHandlerScore('skilled')).toBe(60);
-  });
-
-  test('expert maps to 80', () => {
-    expect(getHandlerScore('expert')).toBe(80);
-  });
-
-  test('master maps to 100', () => {
-    expect(getHandlerScore('master')).toBe(100);
-  });
-
-  test('unknown value defaults to novice (20)', () => {
-    expect(getHandlerScore('legendary')).toBe(20);
-    expect(getHandlerScore(null)).toBe(20);
-    expect(getHandlerScore(undefined)).toBe(20);
-    expect(getHandlerScore('')).toBe(20);
-  });
-
-  test('showHandlingSkillScores exported constant has all 5 skills', () => {
-    expect(Object.keys(showHandlingSkillScores)).toEqual(
-      expect.arrayContaining(['novice', 'competent', 'skilled', 'expert', 'master']),
-    );
-  });
-});
 
 // ---------------------------------------------------------------------------
 // Task 4.4: getConformationAgeClass — all 5 bands + boundary values
@@ -214,239 +180,16 @@ describe('getConformationAgeClass', () => {
 });
 
 // ---------------------------------------------------------------------------
-// calculateSynergy — PRD-03 §3.6 table values (AC2)
+// calculateSynergy and the 65/20/8/7 calculateConformationShowScore — RETIRED
+// (Equoria-k1p62.9). Old contract: 65% conformation, 20% handler skill, 8% bond,
+// 7% groom-personality x temperament synergy, no luck, a neutral 50 for missing
+// conformation. New rulings (Stacey): Q-G6 / Q-G6-FINAL (50 conformation / 20
+// movement / 15 Presentation / 10 temperament / 5 bond), Q-DESK-463 (the
+// Conformation temperament row replaces the personality synergy), Q-DESK-478..483
+// (luck, ties, Turnout, Readiness, broken data held, gaited fifth gait). The new
+// score is pinned in conformationScoreRules.test.mjs and, at settlement, in
+// conformationShowScoreSettlement.integration.test.mjs.
 // ---------------------------------------------------------------------------
-
-describe('calculateSynergy', () => {
-  // Calm temperament
-  // Synergy values are on a [0, 100] scale (normalized from PRD-03 §3.6 0.80–1.15 range).
-  // Formula: Math.round((oldMultiplier * 100 - 80) / 35 * 100)
-
-  test('calm + gentle → 86 (beneficial)', () => {
-    expect(calculateSynergy('calm', 'gentle')).toBe(86);
-  });
-
-  test('calm + patient → 86 (beneficial)', () => {
-    expect(calculateSynergy('calm', 'patient')).toBe(86);
-  });
-
-  test('calm + energetic → 23 (detrimental)', () => {
-    expect(calculateSynergy('calm', 'energetic')).toBe(23);
-  });
-
-  test('calm + strict → 23 (detrimental)', () => {
-    expect(calculateSynergy('calm', 'strict')).toBe(23);
-  });
-
-  // Title-case temperament (as stored in DB) should match lowercase table
-  test('Calm (title-case from DB) + gentle → 86 (beneficial)', () => {
-    expect(calculateSynergy('Calm', 'gentle')).toBe(86);
-  });
-
-  // Spirited temperament
-  test('spirited + energetic → 91 (beneficial)', () => {
-    expect(calculateSynergy('spirited', 'energetic')).toBe(91);
-  });
-
-  test('spirited + strict → 91 (beneficial)', () => {
-    expect(calculateSynergy('spirited', 'strict')).toBe(91);
-  });
-
-  test('spirited + gentle → 23 (detrimental)', () => {
-    expect(calculateSynergy('spirited', 'gentle')).toBe(23);
-  });
-
-  test('spirited + patient → 23 (detrimental)', () => {
-    expect(calculateSynergy('spirited', 'patient')).toBe(23);
-  });
-
-  // Nervous temperament
-  test('nervous + gentle → 100 (beneficial)', () => {
-    expect(calculateSynergy('nervous', 'gentle')).toBe(100);
-  });
-
-  test('nervous + patient → 100 (beneficial)', () => {
-    expect(calculateSynergy('nervous', 'patient')).toBe(100);
-  });
-
-  test('nervous + energetic → 14 (detrimental)', () => {
-    expect(calculateSynergy('nervous', 'energetic')).toBe(14);
-  });
-
-  test('nervous + strict → 14 (detrimental)', () => {
-    expect(calculateSynergy('nervous', 'strict')).toBe(14);
-  });
-
-  // Aggressive temperament
-  test('aggressive + strict → 80 (beneficial)', () => {
-    expect(calculateSynergy('aggressive', 'strict')).toBe(80);
-  });
-
-  test('aggressive + gentle → 34 (detrimental)', () => {
-    expect(calculateSynergy('aggressive', 'gentle')).toBe(34);
-  });
-
-  test('aggressive + patient → 34 (detrimental)', () => {
-    expect(calculateSynergy('aggressive', 'patient')).toBe(34);
-  });
-
-  // Retired groom personalities (Equoria-1e1jt / Set A canonicalization)
-  test.each(['calm', 'confident', 'firm', 'methodical'])(
-    'retired groom personality "%s" returns 0 (neutral) across all mapped temperaments',
-    retiredPersonality => {
-      for (const temperament of ['calm', 'spirited', 'nervous', 'aggressive']) {
-        expect(calculateSynergy(temperament, retiredPersonality)).toBe(0);
-      }
-    },
-  );
-
-  // Neutral
-  test('calm + unknown personality → 0 (neutral)', () => {
-    expect(calculateSynergy('calm', 'mysterious')).toBe(0);
-  });
-
-  test('unknown temperament → 0 (neutral)', () => {
-    expect(calculateSynergy('stoic', 'gentle')).toBe(0);
-  });
-
-  test('null/undefined temperament → 0 (neutral)', () => {
-    expect(calculateSynergy(null, 'gentle')).toBe(0);
-    expect(calculateSynergy(undefined, 'patient')).toBe(0);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Task 4.5: calculateConformationShowScore — end-to-end with known inputs
-// ---------------------------------------------------------------------------
-
-describe('calculateConformationShowScore', () => {
-  const horse = {
-    id: 1,
-    name: 'Stardust',
-    conformationScores: fullConformationScores, // mean = EXPECTED_CONFORMATION_MEAN = 73
-    bondScore: 60,
-    temperament: 'calm',
-  };
-
-  const groom = {
-    id: 10,
-    name: 'Alice',
-    showHandlingSkill: 'expert', // → 80
-    personality: 'gentle', // calm + gentle → 110
-  };
-
-  // Use the schema constant instead of a string literal — immune to schema renames
-  const validClass = conformationClasses.MARES;
-
-  test('produces an integer finalScore in [0, 100]', () => {
-    const result = calculateConformationShowScore(horse, groom, validClass);
-    expect(Number.isInteger(result.finalScore)).toBe(true);
-    expect(result.finalScore).toBeGreaterThanOrEqual(0);
-    expect(result.finalScore).toBeLessThanOrEqual(100);
-  });
-
-  test('finalScore matches expected arithmetic with known inputs', () => {
-    /**
-     * conformationScore = 73 (mean of fullConformationScores)
-     * handlerScore      = 80 (expert)
-     * bondScore         = 60
-     * synergyScore      = 86 (calm + gentle, normalized [0,100])
-     *
-     * rawScore = 73*0.65 + 80*0.20 + 60*0.08 + 86*0.07
-     *          = 47.45   + 16.00   + 4.80    + 6.02
-     *          = 74.27
-     * finalScore = Math.round(74.27) = 74
-     */
-    const result = calculateConformationShowScore(horse, groom, validClass);
-    expect(result.finalScore).toBe(74);
-  });
-
-  test('breakdown contains all expected fields', () => {
-    const result = calculateConformationShowScore(horse, groom, validClass);
-    expect(result.breakdown).toMatchObject({
-      conformationScore: expect.any(Number),
-      handlerScore: expect.any(Number),
-      bondScore: expect.any(Number),
-      synergyScore: expect.any(Number),
-    });
-  });
-
-  test('zero bond score is correctly applied (not a multiplier)', () => {
-    const horseNoBond = { ...horse, bondScore: 0 };
-    const result = calculateConformationShowScore(horseNoBond, groom, validClass);
-    /**
-     * rawScore = 73*0.65 + 80*0.20 + 0*0.08 + 86*0.07
-     *          = 47.45   + 16.00   + 0.00   + 6.02
-     *          = 69.47 → 69
-     */
-    expect(result.finalScore).toBe(69);
-    expect(result.breakdown.bondScore).toBe(0);
-  });
-
-  test('maximum possible score (all 100, master handler, nervous+gentle → 100)', () => {
-    const perfectHorse = {
-      id: 2,
-      name: 'Perfect',
-      conformationScores: {
-        head: 100,
-        neck: 100,
-        shoulders: 100,
-        back: 100,
-        hindquarters: 100,
-        legs: 100,
-        hooves: 100,
-        topline: 100,
-      },
-      bondScore: 100,
-      temperament: 'nervous',
-    };
-    const perfectGroom = { id: 11, name: 'Bob', showHandlingSkill: 'master', personality: 'gentle' };
-    /**
-     * rawScore = 100*0.65 + 100*0.20 + 100*0.08 + 100*0.07
-     *          = 65 + 20 + 8 + 7 = 100
-     */
-    const result = calculateConformationShowScore(perfectHorse, perfectGroom, validClass);
-    expect(result.finalScore).toBe(100);
-  });
-
-  test('null conformationScores defaults gracefully (returns 50 neutral)', () => {
-    const horseNoScores = { ...horse, conformationScores: null };
-    const result = calculateConformationShowScore(horseNoScores, groom, validClass);
-    // conformationScore = 50, handler = 80, bond = 60, synergy = 86 (calm+gentle)
-    // 50*0.65 + 80*0.20 + 60*0.08 + 86*0.07 = 32.5+16+4.8+6.02 = 59.32 → 59
-    expect(result.finalScore).toBe(59);
-  });
-
-  // SENTINEL: error paths must throw — distinguishable from a legitimate zero score (Equoria-vc7v).
-  // A horse that genuinely scored 0 returns { finalScore: 0 } with no error property.
-  // A programming error (null inputs, invalid class) must throw, not silently return 0.
-  test('throws for invalid class — error is distinguishable from a legitimate zero score', () => {
-    expect(() => calculateConformationShowScore(horse, groom, 'InvalidClass')).toThrow(
-      /not a valid conformation show class/i,
-    );
-  });
-
-  test('throws for null horse — error is distinguishable from a legitimate zero score', () => {
-    expect(() => calculateConformationShowScore(null, groom, validClass)).toThrow(/horse and groom are required/i);
-  });
-
-  test('throws for null groom — error is distinguishable from a legitimate zero score', () => {
-    expect(() => calculateConformationShowScore(horse, null, validClass)).toThrow(/horse and groom are required/i);
-  });
-
-  test('success path has no error field', () => {
-    const result = calculateConformationShowScore(horse, groom, validClass);
-    expect(result.error).toBeUndefined();
-  });
-
-  test('no random factor — same inputs always produce same score', () => {
-    const r1 = calculateConformationShowScore(horse, groom, validClass);
-    const r2 = calculateConformationShowScore(horse, groom, validClass);
-    const r3 = calculateConformationShowScore(horse, groom, validClass);
-    expect(r1.finalScore).toBe(r2.finalScore);
-    expect(r2.finalScore).toBe(r3.finalScore);
-  });
-});
 
 // ---------------------------------------------------------------------------
 // Task 4.6: validateConformationEntry — missing groom, bad health, age < 1
@@ -711,30 +454,10 @@ async function cleanupValidationFixtures() {
 // ---------------------------------------------------------------------------
 
 describe('conformationShowConfig', () => {
-  test('weights sum to 1.00', () => {
-    const total =
-      conformationShowConfig.conformationWeight +
-      conformationShowConfig.handlerWeight +
-      conformationShowConfig.bondWeight +
-      conformationShowConfig.temperamentWeight;
-    expect(total).toBeCloseTo(1.0, 10);
-  });
-
-  test('conformationWeight is 0.65', () => {
-    expect(conformationShowConfig.conformationWeight).toBe(0.65);
-  });
-
-  test('handlerWeight is 0.20', () => {
-    expect(conformationShowConfig.handlerWeight).toBe(0.2);
-  });
-
-  test('bondWeight is 0.08', () => {
-    expect(conformationShowConfig.bondWeight).toBe(0.08);
-  });
-
-  test('temperamentWeight is 0.07', () => {
-    expect(conformationShowConfig.temperamentWeight).toBe(0.07);
-  });
+  // Old contract: the config also held the 65/20/8/7 weights (conformation,
+  // handler, bond, temperament synergy). New ruling Q-G6 (Stacey, 2026-12-04):
+  // 50/20/15/10/5, which live in rules/conformationShowRules.mjs
+  // (conformationScoreWeights, pinned in conformationScoreRules.test.mjs).
 
   test('minAge is 0 (Weanlings allowed)', () => {
     expect(conformationShowConfig.minAge).toBe(0);
