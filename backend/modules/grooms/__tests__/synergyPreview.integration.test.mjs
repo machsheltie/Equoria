@@ -234,6 +234,54 @@ describe('31D-4 (Equoria-ictn): GET /api/grooms/:groomId/horses/:horseId/synergy
     expect(JSON.stringify(res.body)).not.toMatch(fitWords);
   }, 15000);
 
+  it('names a horse trait only while it is active: a listed trait that is also hidden or dormant is not matched (Equoria-suky9)', async () => {
+    // A malformed row: Heart is listed and dormant, Affectionate listed and hidden.
+    // Only Brave is active, the same set the show scorer reads (activeTraitKeys).
+    await prisma.horse.update({
+      where: { id: nervousHorse.id },
+      data: {
+        epigeneticModifiers: {
+          positive: ['brave', 'heart', 'affectionate'],
+          negative: [],
+          hidden: ['affectionate'],
+          dormant: ['heart'],
+        },
+      },
+    });
+    const activeOnlyGroom = await prisma.groom.create({
+      data: {
+        name: `${TAG}-ActiveOnly`,
+        personality: 'patient',
+        starLevel: 'novice',
+        experience: 5,
+        sessionRate: 20,
+        userId: user.id,
+        isActive: true,
+      },
+    });
+    await prisma.groomGrowthProfile.create({
+      data: {
+        groomId: activeOnlyGroom.id,
+        items: [
+          { kind: 'trait', value: 'brave', sign: 'positive', revealed: true },
+          { kind: 'trait', value: 'heart', sign: 'positive', revealed: true },
+          { kind: 'trait', value: 'affectionate', sign: 'negative', revealed: true },
+        ],
+      },
+    });
+
+    const res = await request(app)
+      .get(`/api/v1/grooms/${activeOnlyGroom.id}/horses/${nervousHorse.id}/synergy`)
+      .set('Origin', ORIGIN)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({
+      known: [{ heading: 'Horse traits', label: 'Brave', note: 'Strength' }],
+    });
+    expect(JSON.stringify(res.body)).not.toMatch(/heart|affectionate/i);
+  }, 15000);
+
   it('returns 404 when groom does not exist', async () => {
     const res = await request(app)
       .get(`/api/v1/grooms/999999999/horses/${nervousHorse.id}/synergy`)

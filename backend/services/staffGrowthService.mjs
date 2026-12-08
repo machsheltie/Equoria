@@ -25,7 +25,7 @@ import {
   revealAllGrowthItems,
   revealRandomGrowthItems,
 } from '../constants/staffGrowth.mjs';
-import { getTraitDefinition, traitRosterIds, visibleTraitKeys } from '../modules/traits/index.mjs';
+import { activeTraitKeys, getTraitDefinition, traitRosterIds } from '../modules/traits/index.mjs';
 import { staffPersonalityLabel } from '../utils/staffPublicView.mjs';
 
 const staffTables = Object.freeze({
@@ -247,9 +247,11 @@ export async function revealedGrowthView(client, staffType, staffRow) {
  * The staff member's REVEALED growth items that bear on one horse (owner rulings
  * Q-DESK-505 2026-12-07 and Q-DESK-517 B 2026-12-08: nothing about fit shows until the
  * stars reveal it): a temperament item for the horse's temperament, a favorite breed
- * that is the horse's breed, and a horse-trait item for a trait the horse SHOWS.
- * Hidden items never appear, and a trait still hidden on the horse is never matched, so
- * the answer names neither an unrevealed like or dislike nor a hidden horse trait.
+ * that is the horse's breed, and a horse-trait item for a trait ACTIVE on the horse
+ * (activeTraitKeys, the same set the show scorer reads: revealed, not hidden, not
+ * dormant; Equoria-suky9). Hidden items never appear, and a trait hidden or dormant on
+ * the horse is never matched, even on a malformed row that also lists it, so the
+ * answer names neither an unrevealed like or dislike nor a trait that does nothing.
  * Disciplines are about shows, not horses, and are left out. Authored words only, in
  * the same words as the staff member's profile; no numbers, no stored codes. Read-only:
  * a staff member without a profile yet has nothing revealed.
@@ -264,7 +266,7 @@ export async function revealedGrowthMatchesForHorse(client, staffType, staffId, 
   const t = tablesFor(staffType);
   const profile = await client[t.profile].findUnique({ where: { [t.key]: staffId } });
   const items = Array.isArray(profile?.items) ? profile.items : [];
-  const shownTraits = new Set(visibleTraitKeys(horse.epigeneticModifiers));
+  const shownTraits = new Set(activeTraitKeys(horse.epigeneticModifiers));
   const bearsOnHorse = item =>
     (item.kind === 'temperament' && item.value === horse.temperament) ||
     (item.kind === 'breed' && Number.isInteger(horse.breedId) && item.value === horse.breedId) ||

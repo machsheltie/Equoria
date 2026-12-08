@@ -129,14 +129,29 @@ to fix the underlying problem. It is not a license to weaken the check.
   trait's effect with a live production consumer, applied in one place
   (Equoria-suky9). It holds `backend/modules/traits/rules/traitEffectMatrix.mjs`
   to the code: one row per roster trait, each effect's consumer function
-  defined and named in its file, the consumer reached through the one
-  active-trait gate (`isTraitActive` / `activeTraitKeys`), its declared
-  boundary files the only production callers (no modifier applied twice), its
-  tests present with at least one integration test, every reveal setting's
-  trait on the roster, and no production file gating, advertising (a
-  `beneficial` / `detrimental` list) or registering an effect for a trait the
-  matrix does not list there or for a name off the roster. Its behaviour is
-  proven by `backend/__tests__/traitEffectParityDoctrine.test.mjs`.
+  defined and named in its file, the consumer's file containing the one
+  active-trait gate (`isTraitActive` / `activeTraitKeys`; a per-file presence
+  check), its declared boundary files the only production callers (no modifier
+  applied twice), its tests present with at least one integration test, every
+  reveal setting's trait on the roster, and no production file gating,
+  advertising or registering an effect for a trait the matrix does not list
+  there or for a name off the roster. Advertising is any `beneficial` /
+  `detrimental` list (property, shorthand, assignment or push), resolved
+  through ternaries, `||` / `??` / `&&`, spreads, quoted names and `const`
+  identifiers (in the file, or one exported elsewhere); a list it cannot
+  resolve fails unless `unresolvedAdvertisementAllowlist` names it with a
+  reason. Per decision (T10): no production function reads a horse's raw
+  `positive` / `negative` / `hidden` / `dormant` lists (property access,
+  optional chaining, a quoted key, destructuring, a list name passed or looped
+  over, or the `visibleTraitKeys` / `dormantTraitKeys` / `hiddenTraitSet`
+  helpers) unless `rawTraitListAllowlist` names that file and top-level
+  function with a reason (the gate, the roster, the reveal ladder and its
+  writers, inheritance, display, a backfill); a raw-read line that names a
+  roster trait fails even there, and a stale allowlist entry fails. Not seen: a
+  single list name held in a variable as a computed key, `Object.values` over
+  the column, and a split read-then-test inside an allowlisted function (the
+  integration test `inactiveTraitsInertEverywhere` covers behaviour). Its
+  behaviour is proven by `backend/__tests__/traitEffectParityDoctrine.test.mjs`.
 - `check-railway-migrate-failfast.mjs` — the Railway start command in
   `.railway/railway.ts` (`start:` / `startCommand:`; plus a legacy
   `railway.toml` `startCommand =` while that file exists) must NOT swallow a

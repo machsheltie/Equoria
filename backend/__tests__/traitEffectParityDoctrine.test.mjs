@@ -6,6 +6,8 @@
  * The inputs are loaded from the real repository (the real matrix, roster, reveal settings
  * and backend source); each case plants one violation in an in-memory copy (never in tracked
  * source) and proves the check reports it. The real tree, and the CLI on it, pass.
+ * Plants into live files (competitionScoring.mjs, braveAffinity.mjs, disciplineConfig.mjs)
+ * use the exact live shape, so a check that only knows a simpler shape fails here.
  */
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
@@ -176,6 +178,93 @@ describe('a planted violation is reported', () => {
     expectProblem(problems, /^T9 reveal setting curiousBoost names "legendaryBloodline"/);
   });
 
+  it("T8: 'focused' re-planted into the live discipline list's ternary", () => {
+    const rel = 'backend/modules/competition/rules/disciplineConfig.mjs';
+    const problems = planted(input => {
+      const text = input.files.get(rel);
+      const live = 'braveFavorsDiscipline(discipline) ? [braveTraitKey] : []';
+      expect(text).toContain(live);
+      input.files.set(rel, text.replace(live, "braveFavorsDiscipline(discipline) ? [braveTraitKey, 'focused'] : []"));
+    });
+    expectProblem(
+      problems,
+      /^T8 backend\/modules\/competition\/rules\/disciplineConfig\.mjs gives "focused" an effect/,
+    );
+  });
+
+  it('T8: a ghost or unregistered trait advertised through a variable, a spread or a conditional array', () => {
+    const rel = 'backend/modules/competition/rules/disciplineConfig.mjs';
+    const problems = planted(input => {
+      const text = input.files.get(rel);
+      input.files.set(
+        rel,
+        text
+          .replace(
+            'beneficial: braveFavorsDiscipline(discipline) ? [braveTraitKey] : []',
+            'beneficial: braveFavorsDiscipline(discipline) ? [braveTraitKey, extraTrait] : []',
+          )
+          .replace('detrimental: []', "detrimental: [...showNerves, ...(discipline === 'Racing' && ['excitable'])]")
+          .concat("\nconst extraTrait = 'showCalm';\nconst showNerves = ['skittish'];\n"),
+      );
+    });
+    expectProblem(
+      problems,
+      /^T8 backend\/modules\/competition\/rules\/disciplineConfig\.mjs gives an effect to "showCalm"/,
+    );
+    expectProblem(
+      problems,
+      /^T8 backend\/modules\/competition\/rules\/disciplineConfig\.mjs gives "skittish" an effect/,
+    );
+    expectProblem(
+      problems,
+      /^T8 backend\/modules\/competition\/rules\/disciplineConfig\.mjs gives "excitable" an effect/,
+    );
+  });
+
+  it('T8: a list const resolves through every same-named const in the file, not just the first', () => {
+    const problems = planted(input => {
+      input.files.set(
+        'backend/modules/planted/shadowedAdvert.mjs',
+        [
+          'export function groomCalm() {',
+          "  const picks = ['gentle'];",
+          '  return picks;',
+          '}',
+          'export function racing() {',
+          "  const picks = ['heart'];",
+          '  return { beneficial: picks, detrimental: [] };',
+          '}',
+          '',
+        ].join('\n'),
+      );
+    });
+    expectProblem(problems, /^T8 backend\/modules\/planted\/shadowedAdvert\.mjs gives "heart" an effect/);
+  });
+
+  it('T8: an advertised list set by assignment or push is resolved too', () => {
+    const problems = planted(input => {
+      input.files.set(
+        'backend/modules/planted/pushedAdvert.mjs',
+        "export function advertise(config) {\n  config.beneficial = ['heart'];\n  config.detrimental.push('fragile');\n  return config;\n}\n",
+      );
+    });
+    expectProblem(problems, /^T8 backend\/modules\/planted\/pushedAdvert\.mjs gives "heart" an effect/);
+    expectProblem(problems, /^T8 backend\/modules\/planted\/pushedAdvert\.mjs gives "fragile" an effect/);
+  });
+
+  it('T8: an advertised list the check cannot resolve fails closed', () => {
+    const problems = planted(input => {
+      input.files.set(
+        'backend/modules/planted/opaqueAdvert.mjs',
+        "import { favoredTraits } from './elsewhere.mjs';\nexport const racing = d => ({ beneficial: favoredTraits(d), detrimental: [] });\n",
+      );
+    });
+    expectProblem(
+      problems,
+      /^T8 backend\/modules\/planted\/opaqueAdvert\.mjs: a beneficial list cannot be resolved to trait names/,
+    );
+  });
+
   it('ignores words that are not traits outside trait-effect files', () => {
     const problems = planted(input => {
       input.files.set(
@@ -184,5 +273,132 @@ describe('a planted violation is reported', () => {
       );
     });
     expect(problems).toEqual([]);
+  });
+});
+
+describe('a raw trait list read outside the gate is reported (T10)', () => {
+  const scoring = 'backend/modules/competition/services/competitionScoring.mjs';
+
+  it("Heart's check re-pointed at the raw list, in a file that uses the gate elsewhere", () => {
+    const problems = planted(input => {
+      const text = input.files.get(scoring);
+      const live = "return isTraitActive(epigeneticModifiers, 'heart');";
+      expect(text).toContain(live);
+      expect(text).toContain('activeTraitKeys(');
+      input.files.set(scoring, text.replace(live, "return epigeneticModifiers.positive.includes('heart');"));
+    });
+    expectProblem(
+      problems,
+      /^T10 backend\/modules\/competition\/services\/competitionScoring\.mjs:\d+ hasActiveHeart reads/,
+    );
+  });
+
+  it('a Brave consumer reading the raw list while the file still calls the gate', () => {
+    const rel = 'backend/modules/competition/rules/braveAffinity.mjs';
+    const problems = planted(input => {
+      const text = input.files.get(rel);
+      const live = 'return isTraitActive(epigeneticModifiers, braveTraitKey);';
+      expect(text).toContain(live);
+      input.files.set(
+        rel,
+        text.replace(
+          live,
+          'return (epigeneticModifiers?.positive ?? []).includes(braveTraitKey) || isTraitActive(epigeneticModifiers, braveTraitKey);',
+        ),
+      );
+    });
+    expectProblem(problems, /^T10 backend\/modules\/competition\/rules\/braveAffinity\.mjs:\d+ hasActiveBrave reads/);
+  });
+
+  it('a new consumer file that gives a trait an effect by reading the raw list', () => {
+    const problems = planted(input => {
+      input.files.set(
+        'backend/modules/planted/rawHeart.mjs',
+        "export const lucky = mods => (mods.positive.includes('heart') ? 2 : 0);\n",
+      );
+    });
+    expectProblem(problems, /^T10 backend\/modules\/planted\/rawHeart\.mjs:1 lucky reads/);
+  });
+
+  it('every raw read form: optional chaining, a quoted key, destructuring, a list-name argument and a display helper', () => {
+    const problems = planted(input => {
+      input.files.set(
+        'backend/modules/planted/rawForms.mjs',
+        [
+          'export const a = m => m?.dormant?.length ?? 0;',
+          "export const b = m => m['hidden'];",
+          'export function c(m) {',
+          '  const { negative } = m;',
+          '  return negative;',
+          '}',
+          "export const d = (m, read) => read(m, 'positive');",
+          'export const e = ({ positive }) => positive;',
+          'export const f = m => visibleTraitKeys(m);',
+          '',
+        ].join('\n'),
+      );
+    });
+    for (const [line, fn] of [
+      [1, 'a'],
+      [2, 'b'],
+      [4, 'c'],
+      [7, 'd'],
+      [8, 'e'],
+      [9, 'f'],
+    ]) {
+      expectProblem(problems, new RegExp(`^T10 backend/modules/planted/rawForms\\.mjs:${line} ${fn} reads`));
+    }
+  });
+
+  it('a raw read that names a trait fails even inside an allowlisted function', () => {
+    const rel = 'backend/modules/traits/services/traitRevealEngine.mjs';
+    const problems = planted(input => {
+      const text = input.files.get(rel);
+      const live = 'const active = [...new Set([...next.positive, ...next.negative])].sort();';
+      expect(text).toContain(live);
+      input.files.set(
+        rel,
+        text.replace(live, `${live}\n  const heartBoost = next.positive.includes('heart') ? 1 : 0;`),
+      );
+    });
+    expectProblem(
+      problems,
+      /^T10 backend\/modules\/traits\/services\/traitRevealEngine\.mjs:\d+ \w+ decides "heart" on the raw list/,
+    );
+  });
+
+  it('an allowlist entry that no longer matches a raw read is stale', () => {
+    const rel = 'backend/modules/breeding/services/predictionHorseView.mjs';
+    const problems = planted(input => {
+      const text = input.files.get(rel);
+      expect(text).toMatch(/asFlagArray\(modifiers\.positive\)/);
+      input.files.set(
+        rel,
+        text
+          .split('\n')
+          .filter(line => !/asFlagArray\(modifiers\.(?:positive|negative)\)/.test(line))
+          .join('\n'),
+      );
+    });
+    expectProblem(
+      problems,
+      /^T10 raw-read allowlist entry .*predictionHorseView\.mjs withoutHidden matches no raw read/,
+    );
+  });
+
+  it('ignores strings, comments and spread identifiers named like the lists', () => {
+    const problems = planted(input => {
+      input.files.set(
+        'backend/modules/planted/notRaw.mjs',
+        [
+          '// m.positive is mentioned in a comment',
+          "export const perm = 'traits.hidden.view';",
+          'export const ids = hidden => [...hidden];',
+          'export const sql = hidden => `WHERE NOT (id = ANY(${hidden}))`;',
+          '',
+        ].join('\n'),
+      );
+    });
+    expect(problems.filter(p => p.includes('planted/notRaw'))).toEqual([]);
   });
 });

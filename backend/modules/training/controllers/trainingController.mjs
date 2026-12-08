@@ -12,7 +12,7 @@ import { msPerWeek } from '../../../constants/time.mjs';
 import { breedAllowsDiscipline } from '../../../utils/gaitedBreed.mjs';
 import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
 import { asFlagObject } from '../../../utils/jsonbArrayGuard.mjs';
-import { playerTraitLabels } from '../../traits/index.mjs';
+import { activeTraitKeys, playerTraitLabels } from '../../traits/index.mjs';
 import logger from '../../../utils/logger.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { invalidateCache, invalidateCachePattern } from '../../../utils/cacheHelper.mjs';
@@ -204,9 +204,8 @@ async function trainHorse(
       throw new Error('Horse not found');
     }
 
-    // Get horse traits and calculate combined effects
-    const traits = horse.epigeneticModifiers || { positive: [], negative: [], hidden: [] };
-    const allTraits = [...(traits.positive || []), ...(traits.negative || [])];
+    // The horse's active traits (the gate every trait effect reads), for the log only.
+    const allTraits = activeTraitKeys(horse.epigeneticModifiers);
 
     logger.info(
       `[trainingController.trainHorse] Horse ${horseId} has traits: ${allTraits.length > 0 ? allTraits.join(', ') : 'none'}`,
@@ -546,7 +545,8 @@ async function trainRouteHandler(req, res) {
         // player-facing value. (Old contract: both were sent here.)
         nextEligibleDate: result.nextEligible,
         traitEffects: {
-          // The horse's revealed traits, as authored labels, never stored ids.
+          // Only the traits that changed this session (trainHorse's applied results),
+          // as authored labels, never stored ids (Equoria-suky9).
           appliedTraits: Object.values(playerTraitLabels(result.traitEffects?.appliedTraits)),
           xpModifier: result.traitEffects?.xpModifier ?? 0,
         },

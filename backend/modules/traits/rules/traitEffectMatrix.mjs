@@ -26,6 +26,8 @@
  *              the traitRevealSettings entry when the numbers live there
  *   appliedBy  the one production file whose calls change game state through `fn`
  *   previewBy  production files that call `fn` only to show what would happen
+ *   advertisedBy  production files that tell the player the effect exists (a discipline's
+ *              beneficial / detrimental list); optional, registered for the trait in T8
  *   tests      integration tests on the real database that prove it
  *   summary    the effect in plain words, for people reading the matrix (never sent to players)
  *
@@ -41,7 +43,7 @@ const revealEngine = 'backend/modules/traits/services/traitRevealEngine.mjs';
 const trainingTx = 'backend/modules/training/services/trainingSessionTx.mjs';
 
 /** A ridden-show percent term: one per entry, summed once with every other term. */
-const showTerm = (id, { fn, file, formula, authority, test, summary, cap }) => ({
+const showTerm = (id, { fn, file, formula, authority, test, summary, cap, advertisedBy }) => ({
   id,
   loop: 'riddenShowScoring',
   stateGate: 'active',
@@ -54,6 +56,7 @@ const showTerm = (id, { fn, file, formula, authority, test, summary, cap }) => (
   consumer: { file: `${comp}/rules/${file}`, fn },
   appliedBy: [scoring],
   previewBy: [],
+  advertisedBy: advertisedBy ?? [],
   tests: [`${comp}/__tests__/${test}`],
   summary,
 });
@@ -105,6 +108,9 @@ const rows = {
       authority: ['Q-DESK-513'],
       test: 'braveSettlement.integration.test.mjs',
       summary: 'Ridden shows: +3% in disciplines where a Bold temperament is good.',
+      // GET /competition/disciplines lists Brave as beneficial exactly where
+      // braveFavorsDiscipline holds, the scorer's own test.
+      advertisedBy: [`${comp}/rules/disciplineConfig.mjs`],
     }),
     familiarityTerm('braveStaffFamiliarity', {
       fn: 'braveStaffPoints',
@@ -152,7 +158,7 @@ const rows = {
   outgoing: Object.freeze({
     status: 'informational',
     reason:
-      'Owner-approved effect (+3.0 points in Conformation and Parade) has no live scorer yet; nothing may advertise it until it is built.',
+      "No live effect. Equoria-wmriz's wording (+3.0 points in Conformation and Parade) conflicts with Q-DESK-450 and Q-DESK-463 (2026-12-07: Conformation and Parade classes never use a horse's traits), so it needs an owner ruling before anything is built; nothing may advertise an effect meanwhile.",
     pendingBead: 'Equoria-wmriz',
     effects: Object.freeze([]),
   }),
