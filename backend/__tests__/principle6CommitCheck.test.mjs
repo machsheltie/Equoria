@@ -198,6 +198,24 @@ describe('authorityClaimLines', () => {
     'Closed the bead without prior owner approval.',
     'Bead closed without user approval/sign-off.',
     'The agent approves its own change.',
+    // Review 2 of Equoria-qmrpi: natural rewordings round 2 missed. Round 3
+    // matches by co-occurrence in one sentence instead of fixed phrases.
+    "Closed Equoria-abc without the user's explicit approval.",
+    'Closed the bead without approval from the user.',
+    'Agents approve their own changes',
+    'Closed without the explicit, prior user approval',
+    "Closed Equoria-xxxxx.2 without the owner's explicit sign-off",
+    'Closed the bead without first asking the user',
+    'Closed Equoria-abc e.g. without user approval',
+    'Closed without user OK',
+    'No user approval was sought before the merge.',
+    'Merged to master without permission from Stacey.',
+    'Shipped with no consent from the owner; tests are green.',
+    'The agent authorized itself to close the epic.',
+    'The agents approved the change themselves.',
+    'Agents decide the trait roster now.',
+    'The release was self-approved.',
+    'Self-authorizing the doctrine change.',
   ])('matches authority-claim prose: %s', line => {
     expect(authorityClaimLines(line)).toEqual([line]);
   });
@@ -216,8 +234,48 @@ describe('authorityClaimLines', () => {
     'see https://example.invalid/self-authorize for the old flow',
     'moved scripts/selfAuthorize/self-authorized.mjs into the module',
     'the old door /api/v1/agent-approved/stories is gone',
+    // Review 2 of Equoria-qmrpi: file names, script names and quoted mentions.
+    'test: agent-decided.test.mjs',
+    'rename self-approval.mjs helper',
+    'npm run agent-approves',
+    'The detector now flags "closed without user approval"',
+    'The detector now flags “closed without the user’s approval” too',
+    'the matcher skips `closed without user approval` in backticks',
+    'see closedWithoutUserApproval.test.mjs for the cases',
+    // The three words must share one sentence.
+    'Stacey approved the ruling. No further sign-off is needed for the tests.',
+    'The user approved it on 12-07; no change to scoring.',
+    // Real lines from the 5000-commit history probe (round 3): a colon or a
+    // parenthesis ends the clause.
+    'Owner ruling 2026-10-23 approved the migration: there is no burnout, so the',
+    'Authorization: Bearer HEADER and called fetchCsrf(app) with NO user context,',
+    'Findings: 4 stories ready for user approval (no technical gaps); 1 story (21-9)',
   ])('does not match code or ordinary prose: %s', line => {
     expect(authorityClaimLines(line)).toEqual([]);
+  });
+
+  it('matches a claim inside a parenthesis or after a colon', () => {
+    expect(authorityClaimLines('Closed Equoria-abc (no user approval needed)')).toHaveLength(1);
+    expect(authorityClaimLines('Closed: without the owner’s sign-off')).toHaveLength(1);
+  });
+
+  it('skips a double-quoted phrase that wraps onto the next line (f40a73ee3)', () => {
+    const message = [
+      "grepped as a regex, so './docs/x' never matched and the \"status changed",
+      'to done without user approval" violation could never be reported.',
+      'Closed the bead without user approval.',
+    ].join('\n');
+    expect(authorityClaimLines(message)).toEqual(['Closed the bead without user approval.']);
+  });
+
+  it('pairs quotes left to right, so a closing quote never opens a span onto the next line (000ce00e1)', () => {
+    const message = [
+      '- "closed without user approval/sign-off" (only real paths and URLs are',
+      '  blanked: "://", a leading "/", two or more slashes, or a file extension);',
+      '- "The agent approves its own change" (present tense: approves, decides,',
+      '  authorizes).',
+    ].join('\n');
+    expect(authorityClaimLines(message)).toEqual([]);
   });
 });
 
@@ -352,6 +410,12 @@ describe('issue per commit', () => {
     expect(issue.title).toContain(sha.slice(0, 9));
     expect(issue.body).toContain(`**Commit:** ${sha}`);
     expect(issue.body).toContain('> Self-approved release.');
+  });
+
+  it('tells the reader that a closed issue comes back when the same commit is scanned again', () => {
+    const issue = issueForViolation(violation);
+    expect(issue.body).toMatch(/closed issue is opened again/i);
+    expect(issue.body).toMatch(/re-run|workflow_dispatch/);
   });
 
   it('skips a commit whose SHA already has an open issue, and keeps one that has none', () => {

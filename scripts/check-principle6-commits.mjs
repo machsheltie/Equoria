@@ -10,8 +10,9 @@
 //      by the URL `/auth/profile`.
 //
 // This script scans only the commits new in the push (`before..after`),
-// names each violating commit by SHA, and matches whole authority-claim
-// phrases after code identifiers, inline code and paths/URLs are blanked out.
+// names each violating commit by SHA, and flags a sentence whose words claim
+// authority (see sentenceClaimsAuthority) after code identifiers, inline code,
+// quoted spans, file and script names, and paths/URLs are blanked out.
 // The workflow reads the JSON it writes and skips any SHA that already has an
 // open `principle-6-violation` issue (`violationsToReport`).
 //
@@ -23,35 +24,63 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-// A gap that stays inside one sentence, so words from unrelated clauses cannot
-// pair up. A '.', '!' or '?' ends the sentence only when whitespace or the end
-// of the line follows, so a child bead id such as Equoria-u7xr5.3 does not.
-const inSentence = String.raw`(?:[^.!?\n]|[.!?](?=\S)){0,60}?`;
-// Up to two qualifier words before the actor: "without explicit user approval".
-const actorQualifiers = String.raw`(?:(?:the|any|explicit|express|prior|written|documented)\s+){0,2}`;
-const actor = String.raw`(?:user|owner|stacey)(?:'s)?`;
+// The matcher works on one sentence of prose at a time and asks which kinds of
+// word occur in it, in any order, rather than looking for fixed phrases. Fixed
+// phrases kept missing natural rewordings ("without the user's explicit
+// approval", "without approval from the user") that the old broad regex caught.
 
-// Whole phrases that claim authority an agent does not hold.
-const authorityClaimPatterns = [
-  // "self-authorized", "self authorization", "self-approved"
+// "without" or "no".
+const negationWord = /\b(?:without|no)\b/i;
+// An approval or authorization word, in any form. "OK" counts only in capitals.
+const approvalWord =
+  /\b(?:approv(?:e|es|ed|ing|al|als)|authori[sz](?:e|es|ed|ing|ation|ations)|sign(?:ed)?[- ]?offs?|consent(?:s|ed|ing)?|permissions?)\b/i;
+const okWord = /\bOK\b/;
+// The authority an agent answers to: user, owner, Stacey, and their 's forms.
+// A hyphen compound such as "user-visible" is a different word.
+const authorityWord = /\b(?:user|owner|stacey)(?:['’]s)?\b(?!-)/i;
+// "without asking the user", "without first consulting Stacey".
+const withoutAsking =
+  /\bwithout\s+(?:first\s+)?(?:asking|consulting|checking\s+with)\s+(?:the\s+)?(?:user|owner|stacey)\b/i;
+// An approval or authorization verb (not the noun), for self-approval.
+const approvalVerb = /\b(?:approv(?:e|es|ed|ing)|authori[sz](?:e|es|ed|ing))\b/i;
+const selfObject = /\b(?:own|itself|themselves)\b/i;
+
+// Phrases that claim self-approval outright, in any tense.
+const selfApprovalPatterns = [
+  // "self-authorized", "self authorization", "self-approved", "self-approving"
   /\bself[- ]?(?:authori[sz](?:e|ed|es|ing|ation)|approv(?:e|ed|es|ing|al))\b/i,
-  // "agent decided", "agent decides", "agent's decision", "agent approves",
+  // "agent decided", "agents decide", "agent's decision", "agent approves",
   // "agent approved", "agent-authorized"
-  /\bagents?(?:'s)?[- ](?:(?:has|had|have)\s+)?(?:decide[sd]|decision|approve[sd]|approval|authori[sz](?:ed|es|ation))\b/i,
+  /\bagents?(?:'s)?[- ](?:(?:has|had|have)\s+)?(?:decid(?:e|es|ed|ing)|decision|approv(?:e|es|ed|ing|al)|authori[sz](?:e|ed|es|ing|ation))\b/i,
   // "approved by the agent", "closed by agent"
   /\b(?:approved|authori[sz]ed|decided|closed)\s+by\s+(?:the\s+|an\s+)?agents?\b/i,
-  // "closed without user approval", "closed ... without explicit user authorization",
-  // "closed ... without the owner's sign-off"
-  new RegExp(
-    String.raw`\bclosed\b${inSentence}\bwithout\s+${actorQualifiers}${actor}\s+(?:approval|sign[- ]?off|consent|authori[sz]ation|confirmation|ruling)\b`,
-    'i'
-  ),
-  // "closed without asking the user"
-  new RegExp(
-    String.raw`\bclosed\b${inSentence}\bwithout\s+(?:asking|consulting|checking\s+with)\s+(?:the\s+)?${actor}`,
-    'i'
-  ),
 ];
+
+/** True when one sentence of prose claims authority an agent does not hold. */
+function sentenceClaimsAuthority(sentence) {
+  const hasApproval = approvalWord.test(sentence) || okWord.test(sentence);
+  if (negationWord.test(sentence) && hasApproval && authorityWord.test(sentence)) {
+    return true;
+  }
+  if (withoutAsking.test(sentence)) {
+    return true;
+  }
+  if (approvalVerb.test(sentence) && selfObject.test(sentence)) {
+    return true;
+  }
+  return selfApprovalPatterns.some((pattern) => pattern.test(sentence));
+}
+
+/**
+ * Splits prose into sentences and stand-alone clauses. A '.', '!', '?' or ':'
+ * ends one only when whitespace or the end of the line follows, so a child
+ * bead id such as Equoria-u7xr5.3 does not. A ';' and a parenthesis also end
+ * one: "Owner ruling approved the migration: there is no burnout" and
+ * "ready for user approval (no technical gaps)" are two clauses each.
+ */
+function sentences(prose) {
+  return prose.split(/[.!?:](?=\s|$)|[;()]/);
+}
 
 /**
  * A token holding a slash is a path or URL when it has "://", starts with "/"
@@ -68,26 +97,46 @@ function isPathOrUrl(token) {
 }
 
 /**
- * Blanks the parts of a line that are code rather than prose: `inline code`,
+ * A whitespace-delimited token that ends in a file extension, such as
+ * agent-decided.test.mjs or self-approval.mjs:12, hyphens and dots included.
+ * "e.g." and "i.e." count too, which keeps them from ending a sentence. A
+ * child bead id such as Equoria-u7xr5.3 does not: its extension is a digit.
+ */
+const fileNameToken =
+  /(?<!\S)[("'[{<]*[\w@.-]*\w\.[A-Za-z][A-Za-z0-9]{0,5}(?::\d+)*[)\]}>"'.,;:!?]*(?!\S)/g;
+
+/**
+ * Blanks the parts of a line that are code or quotation rather than the
+ * author's own prose: `inline code`, "double-quoted" and “curly-quoted” spans
+ * (a commit that quotes a target phrase is talking about it, not claiming it),
+ * the script name after `npm run` or `npx`, file names (see fileNameToken),
  * paths and URLs (see isPathOrUrl), camelCase/PascalCase identifiers and
  * snake_case identifiers.
  */
 export function proseOnly(line) {
   return line
     .replace(/`[^`\n]*`/g, ' ')
+    .replace(/"[^"\n]*"/g, ' ')
+    .replace(/“[^”\n]*”/g, ' ')
+    .replace(/\b(?:(?:npm|pnpm|yarn)\s+run|npx)\s+\S+/gi, ' ')
     .replace(/\S*\/\S*/g, (token) => (isPathOrUrl(token) ? ' ' : token))
+    .replace(fileNameToken, ' ')
     .replace(/\b\w*[a-z]\w*[A-Z]\w*\b/g, ' ')
     .replace(/\b\w+_\w+\b/g, ' ');
 }
 
 /** The lines of a commit message that carry authority-claim language. */
 export function authorityClaimLines(message) {
-  return String(message ?? '')
-    .split(/\r?\n/)
-    .filter((line) => {
-      const prose = proseOnly(line);
-      return authorityClaimPatterns.some((pattern) => pattern.test(prose));
-    })
+  const lines = String(message ?? '').split(/\r?\n/);
+  // Double-quoted spans are paired left to right over the whole message, and
+  // one may wrap onto the next line. Blank them first, keeping the line breaks
+  // so each line is still reported as written.
+  const unquoted = lines
+    .join('\n')
+    .replace(/"[^"\n]*(?:\n[^"\n]*)?"/g, (span) => span.replace(/[^\n]/g, ' '))
+    .split('\n');
+  return lines
+    .filter((line, index) => sentences(proseOnly(unquoted[index])).some(sentenceClaimsAuthority))
     .map((line) => line.trim());
 }
 
@@ -218,7 +267,7 @@ User authority over agent initiative. Agents (including AI) may NOT:
 3. If you do not approve, request a revert of the commit
 4. If the match is a false alarm, close this issue and adjust \`scripts/check-principle6-commits.mjs\`
 
-This check opens one issue per commit and skips a commit that already has an open issue.
+This check opens one issue per commit and skips a commit that already has an open issue. A closed issue is opened again if the same commit is scanned again: a re-run of the push's workflow, or a workflow_dispatch run while this commit is the head.
 `,
   };
 }
