@@ -151,9 +151,10 @@ export const genericStarterWeights = Object.freeze({
   EDXW: { 'n/n': 1.0 },
   // Equoria-rolqn (owner ruling Q-DESK-497, option A): Mushroom chance is zero
   // here. Only the breeds named in q324 may carry Mushroom, and they get it from
-  // their own breed profile, never from this fallback. Keep 'M/N' out entirely:
-  // a zero-weight last entry would still be picked by sampleWeightedAllele's
-  // floating-point fallback.
+  // their own breed profile, never from this fallback. Keep 'M/N' out entirely
+  // rather than at weight 0: sampleWeightedAllele can still return a zero-weight
+  // entry, the last one when the weights before it add up (in floating point)
+  // to less than the roll, or the first one when the roll is exactly 0.
   MFSD12_Mushroom: { 'N/N': 1.0 },
   // Equoria-26qjf.1: starter-population frequencies for the two new loci.
   // Lowercase 'n/n' wild-type (see genericDefaults note). Pearl is a rare

@@ -72,20 +72,70 @@ describe('no-breed fallback never mints Mushroom (Q-DESK-497 option A)', () => {
     }
   });
 
-  it.each([['Caspian horse.txt'], ['Pony Of The Americas.txt']])(
-    '%s with a failed profile lookup (null or unusable profile) gets no Mushroom',
-    async fileName => {
-      // The breed data exists; the lookup failing is what sends it to the fallback.
-      const profile = await loadBreedProfile(fileName);
-      expect(profile.alleleWeights).toBeDefined();
+  // q324: Mushroom is never a Caspian horse or Pony Of The Americas allele.
+  const neverMushroomBreeds = [['Caspian horse.txt'], ['Pony Of The Americas.txt']];
 
-      for (const failedLookup of [null, undefined, []]) {
-        for (const roll of rollSweep) {
-          expect(generateGenotype(failedLookup, () => roll)[mushroomLocus]).toBe('N/N');
-        }
+  it.each(neverMushroomBreeds)(
+    '%s: its loaded breed profile gives Mushroom no chance and mints N/N at every roll',
+    async fileName => {
+      const profile = await loadBreedProfile(fileName);
+      const profileWeights = profile.alleleWeights[mushroomLocus];
+
+      // The real profile carries Mushroom data, and none of it can carry Mushroom.
+      expect(profileWeights).toBeDefined();
+      expect(Object.keys(profileWeights).filter(carriesMushroom)).toEqual([]);
+      expect(profile.allowedAlleles[mushroomLocus].filter(carriesMushroom)).toEqual([]);
+
+      for (const roll of rollSweep) {
+        expect(generateGenotype(profile, () => roll)[mushroomLocus]).toBe('N/N');
       }
     },
   );
+
+  it.each(neverMushroomBreeds)(
+    '%s: a loaded profile with no Mushroom data still mints N/N while its other loci follow the profile',
+    async fileName => {
+      const profile = await loadBreedProfile(fileName);
+      const { [mushroomLocus]: _droppedWeights, ...weightsWithoutMushroom } = profile.alleleWeights;
+      const { [mushroomLocus]: _droppedAllowed, ...allowedWithoutMushroom } = profile.allowedAlleles;
+      const profileWithoutMushroom = {
+        ...profile,
+        alleleWeights: weightsWithoutMushroom,
+        allowedAlleles: allowedWithoutMushroom,
+      };
+      expect(profileWithoutMushroom.alleleWeights[mushroomLocus]).toBeUndefined();
+      expect(profileWithoutMushroom.allowedAlleles[mushroomLocus]).toBeUndefined();
+
+      const withoutLocus = genotype => {
+        const { [mushroomLocus]: _mushroomPair, ...otherLoci } = genotype;
+        return otherLoci;
+      };
+      let differsFromFallback = false;
+      for (const roll of rollSweep) {
+        const withoutMushroom = generateGenotype(profileWithoutMushroom, () => roll);
+        expect(withoutMushroom[mushroomLocus]).toBe('N/N');
+        // Still the breed's profile, not the no-breed fallback: every other
+        // locus draws exactly what the full loaded profile draws.
+        expect(withoutLocus(withoutMushroom)).toEqual(withoutLocus(generateGenotype(profile, () => roll)));
+        // Compare pair values locus by locus (not key sets) against the fallback.
+        const fromFallback = withoutLocus(generateGenotype(null, () => roll));
+        if (Object.entries(fromFallback).some(([locus, pair]) => withoutMushroom[locus] !== pair)) {
+          differsFromFallback = true;
+        }
+      }
+      // The comparison above can tell the profile from the fallback.
+      expect(differsFromFallback).toBe(true);
+    },
+  );
+
+  it('a Caspian horse or Pony Of The Americas whose profile lookup fails (null or unusable profile) gets no Mushroom', () => {
+    // onboardingController turns a failed or non-object lookup into null.
+    for (const failedLookup of [null, undefined, []]) {
+      for (const roll of rollSweep) {
+        expect(generateGenotype(failedLookup, () => roll)[mushroomLocus]).toBe('N/N');
+      }
+    }
+  });
 
   it('a seeded run of starters never draws Mushroom', () => {
     const rng = seededRng(4970);
@@ -96,9 +146,14 @@ describe('no-breed fallback never mints Mushroom (Q-DESK-497 option A)', () => {
 });
 
 describe('breed profiles keep their own Mushroom odds (fix is fallback-only)', () => {
-  it('Falabella (the q324 gameplay-only breed) draws Mushroom from its own profile odds, unchanged', async () => {
+  it('Falabella (the q324 gameplay-only breed) takes its Mushroom pair from its own profile odds, which give Mushroom no chance yet', async () => {
     const falabella = await loadBreedProfile('Falabella.txt');
     const profileWeights = falabella.alleleWeights[mushroomLocus];
+
+    // Falabella's data has no Mushroom chance today. The q324 founder rate
+    // (Q-DESK-496: 4% start N/Mu) is Equoria-8xxnf.21's work; when it lands in
+    // Falabella.txt this line changes with it.
+    expect(Object.keys(profileWeights).filter(carriesMushroom)).toEqual([]);
 
     for (const roll of rollSweep) {
       expect(generateGenotype(falabella, () => roll)[mushroomLocus]).toBe(
