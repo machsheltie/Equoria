@@ -921,17 +921,36 @@ export function findDatabaseLoad(fileAbs, root = repoRoot) {
  * comments; a statement spelled in pieces (`'ALTER ' + 'TABLE'`) is not seen.
  * CLUSTER, and TRUNCATE without the word TABLE, count in upper case only, so
  * the words in prose (a test title that says "does not truncate") never do.
+ *
+ * LOCK counts in every PostgreSQL form, `LOCK [ TABLE ] [ ONLY ] name [ * ]
+ * [, ...] [ IN lockmode MODE ] [ NOWAIT ]`, in any case: with neither TABLE
+ * nor a mode it takes ACCESS EXCLUSIVE. Without the word TABLE it counts only
+ * where a statement starts (a line start, a quote or backtick, an escaped
+ * newline, `;`, `$$`, or PL/pgSQL BEGIN / THEN / ELSE / LOOP) and only when the
+ * table list is followed by the statement's end (`;`, a quote, a line end, `)`,
+ * `$$`) or by IN ... MODE / NOWAIT, so `lockHorse`, `pg_advisory_xact_lock`,
+ * `SKIP LOCKED` and prose such as 'lock shows the row' never do.
  */
+const lockName = String.raw`(?:\\?"[^"\n]+?\\?"|[A-Za-z_][\w$]*|\$\{[^}\n]*\})`;
+const lockTable = String.raw`(?:ONLY\s+)?${lockName}(?:\s*\.\s*${lockName})*(?:\s*\*)?`;
+const lockStatementPattern = new RegExp(
+  String.raw`(?<=(?:^|[;'"\x60]|\\[nrt]|\$\$)[ \t\r\n]*|\b(?:BEGIN|THEN|ELSE|LOOP)[ \t\r\n]+)` +
+    String.raw`LOCK\s+(?:TABLE\s+)?${lockTable}(?:\s*,\s*${lockTable})*` +
+    String.raw`(?:\s+IN\s+[A-Za-z]+(?:\s+[A-Za-z]+)*?\s+MODE)?(?:\s+NOWAIT)?` +
+    String.raw`(?=[ \t]*(?:[;'"\x60)\r\n]|\\[nrt]|\$\$|$))`,
+  'gim'
+);
+
 export const tableLockStatementPatterns = [
   /\b(?:CREATE\s+(?:OR\s+REPLACE\s+)?(?:CONSTRAINT\s+)?|DROP\s+)(?:TRIGGER|RULE)\b/gi,
   /\bALTER\s+(?:TABLE|INDEX|MATERIALIZED\s+VIEW)\b/gi,
   /\bLOCK\s+TABLE\b/gi,
-  /\bLOCK\s+(?:ONLY\s+)?["A-Za-z_][\w".]*(?:\s*,\s*["A-Za-z_][\w".]*)*\s+IN\s+[A-Za-z ]*?MODE\b/gi,
+  lockStatementPattern,
   /\bTRUNCATE\s+TABLE\b/gi,
-  /\bTRUNCATE\s+(?:ONLY\s+)?["A-Za-z_]/g,
+  /\bTRUNCATE\s+(?=(?:ONLY\s+)?["A-Za-z_])/g,
   /\b(?:CREATE\s+(?:UNIQUE\s+)?|DROP\s+)INDEX\b/gi,
   /\bREINDEX\b/gi,
-  /\bCLUSTER(?:\s+VERBOSE)?(?:\s+["A-Za-z_][\w".]*(?:\s+USING\s+["A-Za-z_][\w".]*)?)?\s*(?:;|$|['"`])/gm,
+  /\bCLUSTER(?:\s+VERBOSE)?(?:\s+["A-Za-z_][\w".]*(?:\s+USING\s+["A-Za-z_][\w".]*)?)?(?=\s*(?:;|$|['"`]))/gm,
   /\bVACUUM\s*(?:\(\s*)?FULL\b/gi,
   /\bREFRESH\s+MATERIALIZED\s+VIEW\b/gi,
   /\b(?:CREATE\s+(?:UNLOGGED\s+)?|DROP\s+)TABLE\b/gi,
@@ -948,7 +967,7 @@ export function findTableLockStatements(source) {
   for (const pattern of tableLockStatementPatterns) {
     for (const m of code.matchAll(pattern)) {
       const line = lineOf(code, m.index);
-      const statement = m[0].replace(/\s+/g, ' ').replace(/[;'"`\s]+$/, '');
+      const statement = m[0].replace(/\s+/g, ' ').replace(/[;\s]+$/, '');
       const prior = byLine.get(line);
       if (!prior || m.index < prior.index) byLine.set(line, { index: m.index, statement });
     }

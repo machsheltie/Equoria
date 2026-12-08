@@ -163,6 +163,78 @@ describe('game-wide lock doctrine check, rule 7: table-lock statements (Equoria-
     }
   });
 
+  // Codex REVISE at 34eb28032: PostgreSQL's LOCK takes neither TABLE nor an IN
+  // ... MODE clause (`LOCK [ TABLE ] [ ONLY ] name [ * ] [, ...] [ IN lockmode
+  // MODE ] [ NOWAIT ]`) and then defaults to ACCESS EXCLUSIVE, so the bare
+  // forms lock the table too.
+  it('reads every PostgreSQL LOCK form where a statement starts, in every raw-SQL wrapper', () => {
+    const locking = [
+      ['bare name, $executeRawUnsafe template', 'await prisma.$executeRawUnsafe(`LOCK shows`);', 'LOCK shows'],
+      ['bare name, $executeRaw tagged', 'await tx.$executeRaw`LOCK shows`;', 'LOCK shows'],
+      ['ONLY, lower case, $queryRaw tagged', 'await tx.$queryRaw`lock only shows`;', 'lock only shows'],
+      ['descendants star, single-quoted', "await tx.$executeRawUnsafe('LOCK shows *');", 'LOCK shows *'],
+      ['two tables, double-quoted', 'await tx.$executeRawUnsafe("LOCK shows, horses");', 'LOCK shows, horses'],
+      [
+        'schema-qualified quoted name',
+        'await tx.$executeRaw`LOCK public."competition_results"`;',
+        'LOCK public."competition_results"',
+      ],
+      ['quoted name with NOWAIT', 'await tx.$executeRawUnsafe(\'LOCK "shows" NOWAIT\');', 'LOCK "shows" NOWAIT'],
+      ['escaped quotes in a JS string', 'await tx.$executeRawUnsafe("LOCK \\"shows\\"");', 'LOCK \\"shows\\"'],
+      [
+        'spread over lines, mixed case, ONLY and star in a list',
+        'await tx.$executeRaw`\n  Lock\n    ONLY shows *,\n    horses\n`;',
+        'Lock ONLY shows *, horses',
+      ],
+      ['after another statement', 'await tx.$executeRawUnsafe(`BEGIN; LOCK shows; COMMIT`);', 'LOCK shows'],
+      [
+        'inside a DO block, with a mode',
+        'await tx.$executeRawUnsafe(`DO $$ BEGIN LOCK shows IN ACCESS EXCLUSIVE MODE; END $$`);',
+        'LOCK shows IN ACCESS EXCLUSIVE MODE',
+      ],
+      ['interpolated name', 'await tx.$executeRaw`LOCK ${Prisma.raw(tableName)}`;', 'LOCK ${Prisma.raw(tableName)}'],
+      ['after an escaped newline', "await tx.$executeRawUnsafe('SELECT 1;\\nLOCK shows');", 'LOCK shows'],
+      [
+        'mode and NOWAIT, tab separated',
+        'await tx.$executeRawUnsafe(`LOCK\tshows in share row exclusive mode nowait`);',
+        'LOCK shows in share row exclusive mode nowait',
+      ],
+      ['a SQL string held in a constant', "const lockSql = 'LOCK horses';", 'LOCK horses'],
+    ];
+    for (const [form, source, statement] of locking) {
+      const found = findTableLockStatements(`${source}\n`).map(s => s.statement);
+      expect({ form, found }).toEqual({ form, found: [statement] });
+    }
+
+    const notLocking = [
+      ['an identifier', 'const lockHorse = async id => lockRow(id);'],
+      ['an advisory lock call', 'await tx.$queryRaw`SELECT pg_advisory_xact_lock(${key})`;'],
+      ['a snake_case word', "const advisory_lock = 'advisory_lock';"],
+      ['a row lock', 'await tx.$queryRaw`SELECT * FROM shows WHERE id = 1 FOR UPDATE`;'],
+      ['SKIP LOCKED', 'await tx.$queryRaw`SELECT id FROM shows FOR UPDATE SKIP LOCKED`;'],
+      ['prose mid-title', "it('takes the lock shows hold during settlement', () => {});"],
+      ['prose at the start of a title', "it('lock shows the horse row', () => {});"],
+      ['prose in a message', "throw new Error('Could not lock the row');"],
+      ['a block comment', '/* LOCK shows; */'],
+      ['a lock helper call', "await gameWideLock.acquire('shows');"],
+    ];
+    for (const [form, source] of notLocking) {
+      const found = findTableLockStatements(`${source}\n`);
+      expect({ form, found }).toEqual({ form, found: [] });
+    }
+  });
+
+  it('fails a shared file that takes a bare LOCK, and passes it once it is exclusive', () => {
+    const body = "it('waits', async () => {\n  await tx.$executeRaw`LOCK shows`;\n});\n";
+    const shared = makeTempTree({ 'backend/__tests__/bareLock.test.mjs': body });
+    const result = scanGameWideLock(shared, noAllowlist);
+    expect(kinds(result)).toEqual(['backend/__tests__/bareLock.test.mjs:2 tableLockWithoutExclusive']);
+    expect(result.violations[0].message).toContain('issues LOCK shows');
+
+    const exclusive = makeTempTree({ 'backend/__tests__/bareLock.test.mjs': `${exclusiveHeader}${body}` });
+    expect(kinds(scanGameWideLock(exclusive, noAllowlist))).toEqual([]);
+  });
+
   it('does not count a statement in a comment, and holds a none file to rule 6 instead', () => {
     const root = makeTempTree({
       'backend/__tests__/commented.test.mjs':
