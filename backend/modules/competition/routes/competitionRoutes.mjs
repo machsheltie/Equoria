@@ -63,7 +63,9 @@ router.get('/show/:showId/results', queryRateLimiter, async (req, res) => {
   try {
     const showId = parseInt(req.params.showId, 10);
 
-    if (isNaN(showId) || showId <= 0) {
+    // Bounded at the Postgres Int range: a larger id reached Prisma and
+    // answered 500 (Equoria-mp5su).
+    if (isNaN(showId) || showId <= 0 || showId > maxPostgresInt) {
       return res.status(400).json({
         success: false,
         message: 'Invalid show ID',
@@ -103,7 +105,13 @@ router.get('/show/:showId/results', queryRateLimiter, async (req, res) => {
 router.get(
   '/show/:showId/entries',
   queryRateLimiter,
-  [param('showId').isInt({ min: 1 }).withMessage('Show ID must be a positive integer')],
+  [
+    // Bounded at the Postgres Int range: a larger id reached Prisma and
+    // answered 500 (Equoria-mp5su).
+    param('showId')
+      .isInt({ min: 1, max: maxPostgresInt })
+      .withMessage('Show ID must be a positive integer'),
+  ],
   async (req, res) => {
     try {
       const validationErrors = validationResult(req);
@@ -280,12 +288,17 @@ router.post(
   mutationRateLimiter,
   auth,
   [
-    body('horseId').isInt({ min: 1 }).withMessage('Horse ID must be a positive integer'),
+    // toInt(): a JSON body may carry an id as a numeric string ("5"); isInt
+    // accepts it but does not convert it, and the string reached Prisma and
+    // answered 500 (Equoria-mp5su). The handler and the entry transaction get
+    // numbers. requireOwnership still range-checks horseId.
+    body('horseId').isInt({ min: 1 }).withMessage('Horse ID must be a positive integer').toInt(),
     // Bounded at the Postgres Int range: a larger id reached Prisma and
     // answered 500 (Equoria-mp5su).
     body('showId')
       .isInt({ min: 1, max: maxPostgresInt })
-      .withMessage('Show ID must be a positive integer'),
+      .withMessage('Show ID must be a positive integer')
+      .toInt(),
   ],
   // Express-validator only attaches results to the request; it doesn't
   // short-circuit. We need this in a dedicated middleware BEFORE

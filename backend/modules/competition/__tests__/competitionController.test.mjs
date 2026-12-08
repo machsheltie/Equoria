@@ -16,7 +16,12 @@ import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 // horses can never leak as NULL-phenotype rows.
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
-import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { testHorseData, createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
+import {
+  competitionDateOfBirth,
+  giveEligibleRider,
+  healthyAndFed,
+} from '../../../__tests__/helpers/eligibleCompetitor.mjs';
 import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
 
 const ORIGIN = 'http://localhost:3000';
@@ -26,6 +31,8 @@ let token;
 let horse;
 let show;
 const extraShowIds = [];
+const extraHorseIds = [];
+const riderIds = [];
 const cleanup = createCleanupTracker();
 
 beforeAll(async () => {
@@ -49,6 +56,14 @@ beforeAll(async () => {
   );
   cleanup.add(() => prisma.show.delete({ where: { id: show.id } }), 'show');
   cleanup.add(() => prisma.horse.delete({ where: { id: horse.id } }), 'horse');
+  cleanup.add(
+    () => (extraHorseIds.length ? prisma.horse.deleteMany({ where: { id: { in: extraHorseIds } } }) : undefined),
+    'extraHorses',
+  );
+  cleanup.add(
+    () => (riderIds.length ? prisma.rider.deleteMany({ where: { id: { in: riderIds } } }) : undefined),
+    'riders',
+  );
   cleanup.add(() => prisma.user.delete({ where: { id: user.id } }), 'user');
 
   user = await prisma.user.create({
@@ -183,6 +198,55 @@ describe('GET /api/v1/competition/show/:showId/results', () => {
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
   });
+
+  // Equoria-mp5su (review F1): a show id above the Postgres Int range reached
+  // Prisma and answered 500.
+  it('returns 400 when showId is above the Postgres Int range', async () => {
+    const res = await request(app)
+      .get(`/api/v1/competition/show/${maxPostgresInt + 1}/results`)
+      .set('Origin', ORIGIN)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ success: false, message: 'Invalid show ID' });
+  });
+
+  it('accepts the top of the Int range as a show id (no such show, no results)', async () => {
+    const res = await request(app)
+      .get(`/api/v1/competition/show/${maxPostgresInt}/results`)
+      .set('Origin', ORIGIN)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ success: true, showId: maxPostgresInt, results: [], show: null });
+  });
+});
+
+// ─── GET /api/v1/competition/show/:showId/entries ───────────────────────────────
+
+describe('GET /api/v1/competition/show/:showId/entries', () => {
+  // Equoria-mp5su (review F2): the validator had no upper bound, so a show id
+  // above the Postgres Int range reached Prisma and answered 500.
+  it('returns 400 when showId is above the Postgres Int range', async () => {
+    const res = await request(app)
+      .get(`/api/v1/competition/show/${maxPostgresInt + 1}/entries`)
+      .set('Origin', ORIGIN)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ success: false, message: 'Invalid show ID' });
+    expect(res.body.errors.map(e => e.path)).toEqual(['showId']);
+  });
+
+  it('accepts the top of the Int range as a show id (404 when no such show)', async () => {
+    const res = await request(app)
+      .get(`/api/v1/competition/show/${maxPostgresInt}/entries`)
+      .set('Origin', ORIGIN)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ success: false, message: 'Show not found' });
+  });
 });
 
 // ─── GET /api/v1/competition/eligibility/:horseId/:discipline ───────────────────
@@ -300,6 +364,82 @@ describe('POST /api/v1/competition/enter', () => {
 
     expect(res.status).toBe(404);
     expect(res.body).toMatchObject({ success: false, code: 'showNotFound' });
+  });
+
+  // Equoria-mp5su (review F3): express-validator accepted a numeric string id
+  // without coercing it, so the string reached Prisma ("Expected Int, provided
+  // String") and answered 500. A body that carries the ids as text must enter
+  // exactly as the numbers do.
+  async function eligibleEntryFixture() {
+    const entrant = await createTestHorse(
+      prisma,
+      {
+        name: `TestFixture-CompetitionTextId-${randomBytes(4).toString('hex')}`,
+        sex: 'Mare',
+        dateOfBirth: competitionDateOfBirth(),
+        age: 7,
+        userId: user.id,
+        ...healthyAndFed(),
+      },
+      extraHorseIds,
+    );
+    await giveEligibleRider(prisma, { horseId: entrant.id, userId: user.id }, riderIds);
+    const future = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const freeShow = await prisma.show.create({
+      data: {
+        name: `TestFixture-CompetitionTextIdShow-${randomBytes(4).toString('hex')}`,
+        discipline: 'Dressage',
+        entryFee: 0,
+        prize: 0,
+        levelMin: 1,
+        levelMax: 999,
+        runDate: future,
+        closeDate: future,
+        openDate: new Date(Date.now() - 60 * 1000),
+        status: 'open',
+      },
+    });
+    extraShowIds.push(freeShow.id);
+    return { entrant, freeShow };
+  }
+
+  async function postEntry(body) {
+    const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
+    return request(app)
+      .post('/api/v1/competition/enter')
+      .set('Origin', ORIGIN)
+      .set('Authorization', `Bearer ${token}`)
+      .set('Cookie', csrf.cookieHeader)
+      .set('X-CSRF-Token', csrf.csrfToken)
+      .send(body);
+  }
+
+  async function expectEntered(res, entrant, freeShow) {
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({ horseId: entrant.id, showId: freeShow.id, entryFee: 0 });
+    const rows = await prisma.showEntry.findMany({
+      where: { showId: freeShow.id },
+      select: { horseId: true, userId: true },
+    });
+    expect(rows).toEqual([{ horseId: entrant.id, userId: user.id }]);
+  }
+
+  it('enters a horse when the body carries showId as a numeric string', async () => {
+    const { entrant, freeShow } = await eligibleEntryFixture();
+    const res = await postEntry({ horseId: entrant.id, showId: String(freeShow.id) });
+    await expectEntered(res, entrant, freeShow);
+  });
+
+  it('enters a horse when the body carries horseId as a numeric string', async () => {
+    const { entrant, freeShow } = await eligibleEntryFixture();
+    const res = await postEntry({ horseId: String(entrant.id), showId: freeShow.id });
+    await expectEntered(res, entrant, freeShow);
+  });
+
+  it('enters a horse when the body carries both ids as numbers (control)', async () => {
+    const { entrant, freeShow } = await eligibleEntryFixture();
+    const res = await postEntry({ horseId: entrant.id, showId: freeShow.id });
+    await expectEntered(res, entrant, freeShow);
   });
 
   it('returns 401 without auth', async () => {

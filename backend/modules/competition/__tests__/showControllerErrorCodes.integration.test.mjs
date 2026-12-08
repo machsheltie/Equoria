@@ -139,4 +139,25 @@ describe('showController server errors carry stable codes', () => {
       message: 'Internal server error',
     });
   });
+
+  // Control for the case above (Equoria-mp5su review): the same request with no
+  // trigger enters the horse, so the 500 above came from the refused insert and
+  // not from an ineligible fixture. Runs after it: the refused transaction
+  // rolled back, so the horse is not yet entered in this show.
+  it('POST /api/v1/competition/enter enters the same horse once the database accepts the insert', async () => {
+    const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
+    const res = await request(app)
+      .post('/api/v1/competition/enter')
+      .set('Origin', 'http://localhost:3000')
+      .set('Authorization', `Bearer ${token}`)
+      .set('Cookie', csrf.cookieHeader)
+      .set('X-CSRF-Token', csrf.csrfToken)
+      .send({ horseId: horse.id, showId: show.id });
+    expect(res.status).toBe(201);
+    const rows = await prisma.showEntry.findMany({
+      where: { showId: show.id },
+      select: { horseId: true },
+    });
+    expect(rows).toEqual([{ horseId: horse.id }]);
+  });
 });
