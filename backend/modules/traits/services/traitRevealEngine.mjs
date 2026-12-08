@@ -48,6 +48,14 @@
  * daily chance are unchanged; grooming by any other groom no longer switches it
  * off. It goes dormant like any switched-off trait, never hidden or removed.
  *
+ * Insecure (owner ruling 2026-12-07, Q-DESK-513 A; Equoria-r9t0h): "Gentle or
+ * Patient grooms can deactivate it before 3; Confident on the same horse can
+ * switch it off before 3." Gentle or Patient care uses Fearful's groom-care rule
+ * above. And on a day of life before age 3 that ends with Confident active, an
+ * active Insecure becomes dormant with no roll of its own, and a dormant one
+ * cannot turn back on that day (the settings' activeTraitSwitchOff). Hidden or
+ * dormant Confident does nothing; from age 3 nothing changes.
+ *
  * Every number lives in modules/traits/config/traitRevealSettings.mjs, and each
  * trait's rarity (q134) and polarity (q135) come from the roster. A name off
  * the roster has neither and is never touched. Players can
@@ -284,7 +292,45 @@ export function applyTraitDay(traits, day, settings, rng) {
     }
   }
 
+  applyActiveTraitSwitchOff(next, changes, day, settings, ruled);
   return { traits: next, changes };
+}
+
+/** A trait is active when it is revealed (positive / negative) and not hidden or dormant. */
+const isActiveIn = (traits, trait) =>
+  (traits.positive.includes(trait) || traits.negative.includes(trait)) &&
+  !traits.hidden.includes(trait) &&
+  !traits.dormant.includes(trait);
+
+/**
+ * Insecure (Q-DESK-513; settings.activeTraitSwitchOff): at the end of a day of life up to the
+ * rule's last day (before age 3), when the rule's `byTrait` is active, an active listed trait
+ * becomes dormant with no roll. A trait reactivated earlier the same day is put back as it was
+ * (no change reported); one revealed from hidden the same day is reported revealed, then
+ * switched off. Mutates `next` and `changes`.
+ */
+function applyActiveTraitSwitchOff(next, changes, day, settings, ruled) {
+  for (const [trait, rule] of Object.entries(settings.activeTraitSwitchOff ?? {})) {
+    const polarity = ruled.get(trait)?.polarity;
+    if (
+      !polarity ||
+      !Number.isInteger(day.dayOfLife) ||
+      day.dayOfLife > rule.lastDayOfLife ||
+      !isActiveIn(next, rule.byTrait) ||
+      !isActiveIn(next, trait)
+    ) {
+      continue;
+    }
+    next.positive = next.positive.filter(t => t !== trait);
+    next.negative = next.negative.filter(t => t !== trait);
+    next.dormant.push(trait);
+    const reactivated = changes.findIndex(c => c.trait === trait && c.change === 'reactivated');
+    if (reactivated >= 0) {
+      changes.splice(reactivated, 1);
+    } else {
+      changes.push({ trait, change: 'switchedOff', polarity });
+    }
+  }
 }
 
 /**

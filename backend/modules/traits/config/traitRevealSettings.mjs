@@ -123,6 +123,26 @@ export const traitRevealSettings = Object.freeze({
       groomPersonalities: Object.freeze(['gentle', 'patient']),
       lastDayOfLife: 21,
     }),
+    // Insecure (owner ruling 2026-12-07, Q-DESK-513 A; Equoria-r9t0h): "Gentle or Patient
+    // grooms can deactivate it before 3." The same rule as Fearful's; Insecure is Common too.
+    insecure: Object.freeze({
+      groomPersonalities: Object.freeze(['gentle', 'patient']),
+      lastDayOfLife: 21,
+    }),
+  }),
+
+  /**
+   * Insecure (owner ruling 2026-12-07, Q-DESK-513 A, approved as written in the bead;
+   * Equoria-r9t0h): "Confident on the same horse can switch it off before 3." Keyed by the
+   * trait switched off. On a day of life up to lastDayOfLife (the last day before age 3) that
+   * ends with `byTrait` revealed and active on the horse, an active Insecure becomes dormant
+   * (revealed and carried, never hidden or removed), with no roll of its own; a dormant one
+   * cannot turn back on that day. A hidden or dormant Confident does nothing, a hidden Insecure
+   * stays hidden, and from age 3 nothing changes. No trait excludes another (q334): the
+   * horse keeps carrying both.
+   */
+  activeTraitSwitchOff: Object.freeze({
+    insecure: Object.freeze({ byTrait: 'confident', lastDayOfLife: 21 }),
   }),
 });
 

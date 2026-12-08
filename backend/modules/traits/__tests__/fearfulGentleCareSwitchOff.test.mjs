@@ -47,7 +47,10 @@ const fixed = value => {
 
 describe('the shipped setting', () => {
   it('Fearful switches off only with Gentle or Patient grooms, before age 3', () => {
-    expect(Object.keys(settings.groomCareSwitchOff)).toEqual(['fearful']);
+    // Equoria-r9t0h. OLD CONTRACT: Fearful was the only trait with a groom-care rule.
+    // NEW RULING (Q-DESK-513 A, 2026-12-07): Insecure has the same Gentle/Patient rule
+    // (insecureSwitchOff.test.mjs); Fearful's own rule is unchanged.
+    expect(Object.keys(settings.groomCareSwitchOff)).toEqual(['fearful', 'insecure']);
     expect([...rule.groomPersonalities].sort()).toEqual(['gentle', 'patient']);
     for (const personality of rule.groomPersonalities) {
       expect(groomPersonalityValues).toContain(personality);
@@ -151,7 +154,10 @@ describe('only Gentle or Patient grooming counts', () => {
   });
 
   it('the general rule is unchanged for the other negative traits: any grooming switches them off', () => {
-    for (const trait of ['insecure', 'skittish', 'excitable']) {
+    // Equoria-r9t0h. OLD CONTRACT: Insecure was one of these, switched off by any grooming.
+    // NEW RULING (Q-DESK-513 A, 2026-12-07): only Gentle or Patient grooming switches Insecure
+    // off (insecureSwitchOff.test.mjs), so it leaves this list of general-rule traits.
+    for (const trait of ['skittish', 'excitable']) {
       const traits = { ...empty(), negative: [trait, 'fearful'] };
       const result = applyTraitDay(traits, careDay('strict', 0, { groomedDays: 3 }), settings, fixed(0));
       expect(result.changes).toEqual([{ trait, change: 'switchedOff', polarity: 'negative' }]);
