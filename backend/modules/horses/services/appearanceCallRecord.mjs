@@ -47,6 +47,38 @@ export function checkCallRecord(call, callPath, errors) {
   ) {
     invalid(errors, `${callPath}.assayId`, 'must be a non-blank string when present');
   }
+  checkProvenanceLabel(call, callPath, errors);
+}
+
+const labelBases = new Set(['documented', 'xGameplayOnly', 'broad']);
+
+/**
+ * A founder carrier label (Equoria-8xxnf.11 / 8xxnf.21): the evidence basis a
+ * new founder's copy was drawn with by drawFounderVariantCopies, e.g. the q324
+ * Falabella Mushroom `xGameplayOnly` / `gameplayOnlyRareFounder`. Optional.
+ */
+function checkProvenanceLabel(call, callPath, errors) {
+  if (!Object.hasOwn(call, 'provenanceLabel')) {
+    return;
+  }
+  const label = call.provenanceLabel;
+  const ok =
+    label !== null &&
+    typeof label === 'object' &&
+    !Array.isArray(label) &&
+    typeof label.unitId === 'string' &&
+    label.unitId.length > 0 &&
+    labelBases.has(label.evidenceBasis) &&
+    (label.reason === null || typeof label.reason === 'string') &&
+    (label.rulingRef === null || typeof label.rulingRef === 'string') &&
+    Object.keys(label).length === 4;
+  if (!ok) {
+    invalid(
+      errors,
+      `${callPath}.provenanceLabel`,
+      'needs exactly unitId, evidenceBasis, reason and rulingRef',
+    );
+  }
 }
 
 function invalid(errors, path, detail) {

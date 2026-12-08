@@ -18,6 +18,12 @@
  *     sex), `quarantined`, or `current`.
  *   - `appearanceGenomeWriteFields` is what every write of `colorGenotype`
  *     spreads into the same Prisma write, so both columns change together.
+ *   - `buildGenomeNativeRecord` (Equoria-8xxnf.11) stores a genome that is
+ *     its own source: a generated founder or a bred foal. Its legacy
+ *     `colorGenotype` is a projection, verified by converting it forward again
+ *     (only phase, which legacy cannot spell, may be dropped). The record's
+ *     fingerprint is the projection's, so it reads `current` only beside that
+ *     exact colorGenotype. Dark until the cutover (Q-GEN-CUTOVER).
  *
  * Pure: no database access.
  */
@@ -32,7 +38,10 @@ import {
 
 export const appearanceGenomeRecordVersion = 1;
 
-const statuses = new Set(['converted', 'quarantined']);
+const statuses = new Set(['converted', 'quarantined', 'genomeNative']);
+const nativeProvenance = new Set(['founderGenerated', 'inherited']);
+/** Statuses whose record holds a genome that readers may use. */
+const genomeStatuses = new Set(['converted', 'genomeNative']);
 const sexValues = new Set(['XX', 'XY', 'UNKNOWN']);
 const xxSexes = new Set(['Mare', 'Filly']);
 const xySexes = new Set(['Stallion', 'Colt']);
@@ -191,12 +200,17 @@ function shapeProblems(stored) {
   if (stored.status === 'quarantined' && stored.genome !== null) {
     problems.push({ code: 'quarantinedWithGenome' });
   }
-  if (stored.status === 'converted') {
+  if (genomeStatuses.has(stored.status)) {
     const { valid, errors } = validateAppearanceGenome(stored.genome);
     if (!valid) {
       problems.push({ code: 'invalidGenome', errors });
     } else if (stored.genome.sexChromosomes !== stored.sexChromosomes) {
       problems.push({ code: 'sexChromosomesDisagree' });
+    } else if (
+      stored.status === 'genomeNative' &&
+      !nativeProvenance.has(stored.genome.migrationProvenance)
+    ) {
+      problems.push({ code: 'notGenomeNative' });
     }
   }
   return problems;
@@ -226,8 +240,87 @@ export function readAppearanceGenomeRecord(stored, { colorGenotype, sex }) {
     return { state: 'stale', record: stored, problems: [] };
   }
   return {
-    state: stored.status === 'converted' ? 'current' : 'quarantined',
+    state: genomeStatuses.has(stored.status) ? 'current' : 'quarantined',
     record: stored,
     problems: [],
   };
+}
+
+/** Every call as chromosome:variant:dosage, order-free. */
+function dosageSummary(genome) {
+  const dosage = new Map();
+  const add = (key, n) => dosage.set(key, (dosage.get(key) ?? 0) + n);
+  for (const [chromosomeId, chromosome] of Object.entries(genome.chromosomes)) {
+    chromosome.copies.forEach(copy =>
+      copy.phasedVariants.forEach(c => add(`${chromosomeId}:${c.variantId}`, 1)),
+    );
+    chromosome.unphasedCalls.forEach(c => add(`${chromosomeId}:${c.variantId}`, c.dosage));
+  }
+  genome.unplacedCalls.forEach(c => add(`unplaced:${c.variantId}`, c.dosage));
+  return orderFreeJson({
+    calls: [...dosage].map(([key, n]) => `${key}:${n}`),
+    observations: genome.legacyObservations,
+    raw: genome.legacyRawValues,
+  });
+}
+
+/**
+ * The legacy colorGenotype a genome projects to, and whether the projection
+ * is verified: nothing but phase is lost, and converting the projection
+ * forward again gives back the same calls, dosages and legacy records.
+ *
+ * @param {object} genome - a valid appearance genome
+ * @returns {{ colorGenotype: object, problems: object[] }}
+ */
+export function projectLegacyColorGenotype(genome) {
+  const { genotype, loss } = toLegacyColorGenotype(genome);
+  const lost = loss.filter(l => l.code !== 'phaseDropped');
+  if (lost.length > 0) {
+    return { colorGenotype: genotype, problems: [{ code: 'projectionLoss', loss: lost }] };
+  }
+  const again = fromLegacyColorGenotype(genotype, { sexChromosomes: genome.sexChromosomes }).genome;
+  return dosageSummary(again) === dosageSummary(genome)
+    ? { colorGenotype: genotype, problems: [] }
+    : { colorGenotype: genotype, problems: [{ code: 'projectionMismatch' }] };
+}
+
+/**
+ * A storable record for a genome that is its own source (a generated founder
+ * or a bred foal), with the verified legacy projection to store beside it.
+ * Never throws.
+ *
+ * @param {object} genome
+ * @returns {{ status: 'built', record: object, colorGenotype: object }
+ *   | { status: 'refused', problems: object[] }}
+ */
+export function buildGenomeNativeRecord(genome) {
+  try {
+    const { valid, errors } = validateAppearanceGenome(genome);
+    if (!valid) {
+      return { status: 'refused', problems: [{ code: 'invalidGenome', errors }] };
+    }
+    if (!nativeProvenance.has(genome.migrationProvenance)) {
+      return { status: 'refused', problems: [{ code: 'notGenomeNative' }] };
+    }
+    const { colorGenotype, problems } = projectLegacyColorGenotype(genome);
+    if (problems.length > 0) {
+      return { status: 'refused', problems };
+    }
+    const record = {
+      recordVersion: appearanceGenomeRecordVersion,
+      sourceFingerprint: legacyGenotypeFingerprint(colorGenotype),
+      sexChromosomes: genome.sexChromosomes,
+      status: 'genomeNative',
+      genome,
+      unresolved: [],
+      reconciliations: [],
+      problems: [],
+    };
+    return { status: 'built', record, colorGenotype };
+  } catch (error) {
+    return {
+      status: 'refused',
+      problems: [{ code: 'projectionFailed', message: String(error?.message ?? error) }],
+    };
+  }
 }

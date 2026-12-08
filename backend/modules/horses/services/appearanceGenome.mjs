@@ -20,8 +20,14 @@
  *     unplacedCalls: [{ variantId, assembly, callKind, dosage }],  // no known chromosome
  *     legacyObservations: [{ legacyLocus, token, count, reason }],
  *     legacyRawValues: [{ legacyLocus, value, reason }],  // legacy input kept verbatim
- *     migrationProvenance: 'legacyInferred' | null,
+ *     migrationProvenance: 'legacyInferred' | 'founderGenerated' | 'inherited' | null,
  *   }
+ *
+ * migrationProvenance says where the genome came from: converted from a legacy
+ * colorGenotype, generated for a new founder, or inherited through meiosis
+ * (Equoria-8xxnf.11). A phased call may carry the founder carrier label its
+ * copy was drawn with (provenanceLabel, appearanceCallRecord.mjs); the label
+ * travels with the copy.
  *
  * A chromosome absent from `chromosomes` is two wild-type copies. Wild type is
  * the absence of a call, never a literal `n` variant. Unphased calls never enter
@@ -58,7 +64,7 @@ export const preservePhaseNoCrossover = 'preservePhaseNoCrossover';
 
 const sexValues = new Set(['XX', 'XY', 'UNKNOWN']);
 const phaseQualities = new Set(['DIRECT', 'pedigreeInferred', 'STATISTICAL', 'UNKNOWN']);
-const provenanceValues = new Set([null, 'legacyInferred']);
+const provenanceValues = new Set([null, 'legacyInferred', 'founderGenerated', 'inherited']);
 /** A legacy allele pair holds two tokens, so no locus can have observed more. */
 const legacyPairTokens = 2;
 /** One token of a legacy `x/y` pair: not empty, no slash, no whitespace. */
@@ -441,7 +447,11 @@ export function validateAppearanceGenome(genome, { registry = variantRegistry } 
     errors.push({ code: 'invalidSexChromosomes' });
   }
   if (!provenanceValues.has(genome.migrationProvenance)) {
-    invalid(errors, 'migrationProvenance', 'must be null or legacyInferred');
+    invalid(
+      errors,
+      'migrationProvenance',
+      'must be null, legacyInferred, founderGenerated or inherited',
+    );
   }
   if (isPlainObject(genome.chromosomes)) {
     for (const [chromosomeId, chromosome] of Object.entries(genome.chromosomes)) {
@@ -483,7 +493,7 @@ export function validateAppearanceGenome(genome, { registry = variantRegistry } 
  * was tested, so the assay key stays with the parent, and a directly tested
  * phase becomes a pedigree inference; weaker phase is never upgraded.
  */
-function inheritedCall({ assayId: _parentAssay, ...call }) {
+export function inheritedCall({ assayId: _parentAssay, ...call }) {
   return {
     ...call,
     phaseQuality: call.phaseQuality === 'DIRECT' ? 'pedigreeInferred' : call.phaseQuality,

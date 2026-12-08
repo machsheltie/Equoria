@@ -1,0 +1,234 @@
+/**
+ * appearanceFounderGeneration.test.mjs
+ *
+ * Equoria-8xxnf.11: genome-native founders. A new founder is drawn from its
+ * breed's approved colour odds, gated by breed provenance (q322-q327, q408),
+ * given the owner-approved labeled carrier draws (q324 / Q-DESK-496, via
+ * drawFounderVariantCopies), phased once and persisted, and re-rolled silently
+ * when a combination would be fatal or unproven (q394 / q430). Its legacy
+ * colorGenotype is a verified projection that matches what the live generator
+ * draws from the same random sequence (counterfactual equivalence).
+ *
+ * Real seed data from backend/data/breeds, real code, seeded RNG, no mocks.
+ */
+
+import { describe, it, expect } from '@jest/globals';
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join, resolve } from 'node:path';
+import { generateFounderAppearanceGenome } from '../services/appearanceFounderGeneration.mjs';
+import { buildGenomeNativeRecord, readAppearanceGenomeRecord } from '../services/appearanceGenomeRecord.mjs';
+import { validateAppearanceGenome } from '../services/appearanceGenome.mjs';
+import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { legacyLocusKeys, normalizeLegacyPair } from '../services/legacyColorGenotypeConversion.mjs';
+import { compareAppearanceEquivalence } from '../services/appearanceLegacyEquivalence.mjs';
+import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+
+const breedsDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../data/breeds');
+const seedProfiles = {};
+for (const file of readdirSync(breedsDir)) {
+  const body = readFileSync(join(breedsDir, file), 'utf8');
+  const name = body.match(/^\('((?:[^']|'')+)', /m)[1].replace(/''/g, "'");
+  seedProfiles[name] = JSON.parse(body.match(/\$json\$([\s\S]*)\$json\$/)[1]);
+}
+
+const clone = value => JSON.parse(JSON.stringify(value));
+
+/** A real profile with some loci forced to one weighted set of pairs. */
+function planted(breedName, weightsByLocus) {
+  const profile = clone(seedProfiles[breedName] ?? seedProfiles.Arabian);
+  for (const [locus, weights] of Object.entries(weightsByLocus)) {
+    profile.alleleWeights[locus] = weights;
+    profile.allowedAlleles[locus] = Object.keys(weights);
+  }
+  return profile;
+}
+
+function founder(breedName, profile, seed, sex = 'Mare') {
+  return generateFounderAppearanceGenome({
+    breedName,
+    breedGeneticProfile: profile,
+    sex,
+    rng: seededRng(seed),
+  });
+}
+
+function copyIds(genome, chromosomeId) {
+  return (genome.chromosomes[chromosomeId]?.copies ?? []).map(c => c.phasedVariants.map(v => v.variantId));
+}
+
+function dosage(genome, variantId) {
+  return Object.values(genome.chromosomes)
+    .flatMap(c => c.copies.flatMap(copy => copy.phasedVariants))
+    .filter(v => v.variantId === variantId).length;
+}
+
+describe('genome-native founders', () => {
+  it('are valid, fully phased once, and say how they were made', () => {
+    for (const [i, breed] of Object.keys(seedProfiles).slice(0, 60).entries()) {
+      const result = founder(breed, seedProfiles[breed], 1000 + i, i % 2 ? 'Stallion' : 'Mare');
+      expect(result.status).toBe('generated');
+      const { genome } = result;
+      expect(validateAppearanceGenome(genome)).toEqual({ valid: true, errors: [] });
+      expect(genome.migrationProvenance).toBe('founderGenerated');
+      expect(genome.sexChromosomes).toBe(i % 2 ? 'XY' : 'XX');
+      for (const chromosome of Object.values(genome.chromosomes)) {
+        expect(chromosome.phaseResolution).toBe('RESOLVED');
+        expect(chromosome.unphasedCalls).toEqual([]);
+        chromosome.copies.forEach(copy => copy.phasedVariants.forEach(v => expect(v.phaseQuality).toBe('STATISTICAL')));
+      }
+    }
+  });
+
+  it('project to the same legacy colours the live generator draws from the same sequence', () => {
+    let compared = 0;
+    for (const [i, breed] of Object.keys(seedProfiles).entries()) {
+      const seed = 5000 + i;
+      const result = founder(breed, seedProfiles[breed], seed);
+      expect(result.status).toBe('generated');
+      if (result.provenanceAdjustments.length > 0 || result.carrierDraws.length > 0 || result.attempts > 1) {
+        continue;
+      }
+      const live = generateGenotype(seedProfiles[breed], seededRng(seed));
+      const built = buildGenomeNativeRecord(result.genome);
+      expect(built.status).toBe('built');
+      for (const locus of legacyLocusKeys) {
+        expect([locus, normalizeLegacyPair(locus, built.colorGenotype[locus])]).toEqual([
+          locus,
+          normalizeLegacyPair(locus, live[locus]),
+        ]);
+      }
+      compared++;
+    }
+    expect(compared).toBeGreaterThan(250);
+  });
+
+  it('read back as current records whose biology matches their projection', () => {
+    for (const [i, breed] of ['American Paint Horse', 'Arabian', 'Thoroughbred', 'Falabella'].entries()) {
+      for (let k = 0; k < 25; k++) {
+        const sex = k % 2 ? 'Colt' : 'Filly';
+        const { genome } = founder(breed, seedProfiles[breed], 7000 + i * 100 + k, sex);
+        const { record, colorGenotype } = buildGenomeNativeRecord(genome);
+        expect(readAppearanceGenomeRecord(record, { colorGenotype, sex }).state).toBe('current');
+        const compared = compareAppearanceEquivalence({ colorGenotype, sex, appearanceGenome: record });
+        expect(compared.status).toBe('compared');
+        expect(compared.channels.filter(c => c.outcome === 'unexpectedMismatch')).toEqual([]);
+      }
+    }
+  });
+
+  it('follow breed provenance: a variant the breed may not seed is not generated (q327)', () => {
+    const forced = { W_DominantWhite: { 'W3/w': 1 } };
+    const tb = founder('Thoroughbred', planted('Thoroughbred', forced), 1);
+    expect(dosage(tb.genome, 'KIT_W3')).toBe(0);
+    expect(tb.provenanceAdjustments).toEqual([
+      { variantId: 'KIT_W3', unitId: 'KIT_W3', reason: 'outsideDocumentedProvenance', rulingRef: 'q327' },
+    ]);
+    const arabian = founder('Arabian', planted('Arabian', forced), 1);
+    expect(dosage(arabian.genome, 'KIT_W3')).toBe(1);
+    expect(arabian.provenanceAdjustments).toEqual([]);
+  });
+
+  it('draw the labeled gameplay-only Falabella Mushroom carrier at about 4% (q324, Q-DESK-496)', () => {
+    const rng = seededRng(324);
+    const n = 3000;
+    let carriers = 0;
+    for (let i = 0; i < n; i++) {
+      const result = generateFounderAppearanceGenome({
+        breedName: 'Falabella',
+        breedGeneticProfile: seedProfiles.Falabella,
+        sex: 'Mare',
+        rng,
+      });
+      const mu = copyIds(result.genome, 'ECA7')
+        .flat()
+        .filter(id => id === 'MFSD12_Mu');
+      expect(mu.length).toBeLessThan(2);
+      if (mu.length === 1) {
+        carriers++;
+        const call = result.genome.chromosomes.ECA7.copies
+          .flatMap(c => c.phasedVariants)
+          .find(v => v.variantId === 'MFSD12_Mu');
+        expect(call.provenanceLabel).toEqual({
+          unitId: 'MFSD12_Mu',
+          evidenceBasis: 'xGameplayOnly',
+          reason: 'gameplayOnlyRareFounder',
+          rulingRef: 'q324',
+        });
+        const built = buildGenomeNativeRecord(result.genome);
+        expect(built.colorGenotype.MFSD12_Mushroom).toBe('M/N');
+        expect(JSON.stringify(built.record)).toContain('gameplayOnlyRareFounder');
+      }
+    }
+    expect(carriers / n).toBeGreaterThan(0.03);
+    expect(carriers / n).toBeLessThan(0.05);
+  });
+
+  it('match the breed odds they were drawn from (seeded frequency check)', () => {
+    const rng = seededRng(99);
+    const profile = seedProfiles['American Paint Horse'];
+    const n = 3000;
+    const counts = { to: { 0: 0, 1: 0, 2: 0 }, e: { 0: 0, 1: 0, 2: 0 } };
+    for (let i = 0; i < n; i++) {
+      const { genome } = generateFounderAppearanceGenome({
+        breedName: 'American Paint Horse',
+        breedGeneticProfile: profile,
+        sex: 'Mare',
+        rng,
+      });
+      counts.to[dosage(genome, 'KIT_TO')]++;
+      counts.e[dosage(genome, 'MC1R_e')]++;
+    }
+    const near = (got, want) => expect(Math.abs(got / n - want)).toBeLessThan(0.03);
+    near(counts.to[0], profile.alleleWeights.TO_Tobiano['to/to']);
+    near(counts.to[1], profile.alleleWeights.TO_Tobiano['TO/to']);
+    near(counts.e[2], profile.alleleWeights.E_Extension['e/e']);
+    near(counts.e[0], profile.alleleWeights.E_Extension['E/E']);
+  });
+
+  it('arrange different genes at random but never invent a same-gene cis haplotype', () => {
+    const profile = planted('American Paint Horse', {
+      E_Extension: { 'E/e': 1 },
+      TO_Tobiano: { 'TO/to': 1 },
+      SB1_Sabino1: { 'SB1/n': 1 },
+      Rn_Roan: { 'rn/rn': 1 },
+      W_DominantWhite: { 'w/w': 1 },
+    });
+    const arrangements = new Set();
+    for (let seed = 0; seed < 200; seed++) {
+      const copies = copyIds(founder('American Paint Horse', profile, seed).genome, 'ECA3');
+      expect(copies.some(ids => ids.includes('KIT_TO') && ids.includes('KIT_SB1'))).toBe(false);
+      arrangements.add(copies.some(ids => ids.includes('MC1R_e') && ids.includes('KIT_TO')));
+    }
+    expect([...arrangements].sort()).toEqual([false, true]);
+  });
+
+  it('re-roll silently: an unproven compound is phased in cis, an unproven homozygote never forms', () => {
+    const cis = planted('Arabian', { TO_Tobiano: { 'TO/to': 1 }, W_DominantWhite: { 'W3/w': 1 } });
+    for (let seed = 0; seed < 50; seed++) {
+      const copies = copyIds(founder('Arabian', cis, seed).genome, 'ECA3');
+      expect(copies.some(ids => ids.includes('KIT_TO') && ids.includes('KIT_W3'))).toBe(true);
+    }
+    const mixed = planted('Camarillo White', { W_DominantWhite: { 'W4/W4': 0.5, 'W4/w': 0.5 } });
+    let rerolled = 0;
+    for (let seed = 0; seed < 100; seed++) {
+      const result = founder('Camarillo White', mixed, seed);
+      expect(result.status).toBe('generated');
+      expect(dosage(result.genome, 'KIT_W4')).toBe(1);
+      rerolled += result.attempts > 1 ? 1 : 0;
+    }
+    expect(rerolled).toBeGreaterThan(0);
+  });
+
+  it('refuse deterministically, with no horse, when the odds allow no viable founder', () => {
+    const only = planted('Camarillo White', { W_DominantWhite: { 'W4/W4': 1 } });
+    const result = founder('Camarillo White', only, 3);
+    expect(result).toEqual({ status: 'refused', reason: 'noViableFounder', attempts: 100 });
+  });
+
+  it('give a stallion one X: brindle sits on his single X copy', () => {
+    const profile = planted('American Quarter Horse', { BR1_Brindle1: { 'br1/n': 1 } });
+    const { genome } = founder('American Quarter Horse', profile, 8, 'Stallion');
+    expect(copyIds(genome, 'ECAX')).toEqual([['MBTPS2_BR1']]);
+  });
+});
