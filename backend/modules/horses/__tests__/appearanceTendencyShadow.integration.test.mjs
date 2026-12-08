@@ -185,10 +185,19 @@ describe('a horse with parents inherits', () => {
       { name: `Foal ${tag}`, sex: 'Colt', age: 0, sireId: sire.id, damId: dam.id },
       { tendencyRng: seededTendencyRandom('foal', 'test') },
     );
+    // Equoria-8xxnf.13: the builder also reads the foal's own genotype and live
+    // markings (its dark ordinary-white blocks are conditioned on them), so it
+    // gets the same inputs createHorse gave it.
+    const foalRow = await prisma.horse.findUnique({
+      where: { id: foal.id },
+      select: { colorGenotype: true, phenotype: true },
+    });
     const expected = buildInheritedTendencyRecord({
       sireTendencies: await tendenciesOf(sire.id),
       damTendencies: await tendenciesOf(dam.id),
       rng: seededTendencyRandom('foal', 'test'),
+      colorGenotype: foalRow.colorGenotype,
+      phenotype: foalRow.phenotype,
     });
     expect(await tendenciesOf(foal.id)).toEqual(expected);
     expectCurrent(expected, 'inherited');

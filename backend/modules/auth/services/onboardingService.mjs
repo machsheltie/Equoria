@@ -239,6 +239,9 @@ export async function createStarterHorseForNewUser(
         breedMeans: starterBreedProfile?.appearanceTendencyMeans,
         colorGenotype: starterGenotype,
         rabicanoPrevalence: starterBreedProfile?.booleanModifiersPrevalence?.rabicano,
+        // Equoria-8xxnf.13: dark ordinary white, conditioned on the starter's own markings.
+        markingBias: starterBreedProfile?.markingBias,
+        phenotype: starterPhenotype,
       });
       await prisma.$executeRaw`
         UPDATE horses

@@ -77,6 +77,8 @@ describe('the hidden tendencies are never on a live colour or health path', () =
     expect(matching(tendencyImport)).toEqual([
       'modules/horses/index.mjs',
       'modules/horses/services/appearanceBayShadeProfile.mjs',
+      // Equoria-8xxnf.13: the dark ordinary-white model reuses the inverse normal.
+      'modules/horses/services/appearanceMarkingModel.mjs',
       'modules/horses/services/appearancePhenotypeNaming.mjs',
       // Equoria-8xxnf.9: the dark pigment model and its conditioned legacy-seed
       // draw reuse the tendency model's inverse normal.

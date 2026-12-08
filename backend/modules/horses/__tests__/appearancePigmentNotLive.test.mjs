@@ -43,6 +43,10 @@ describe('the pigment model is never on a live path', () => {
       .map(relativePath)
       .sort();
     expect(importers).toEqual([
+      // Equoria-8xxnf.13: the dark ordinary-white model and record reuse the
+      // covariance and Mendelian-sampling arithmetic.
+      'modules/horses/services/appearanceMarkingModel.mjs',
+      'modules/horses/services/appearanceMarkingRecord.mjs',
       'modules/horses/services/appearancePhenotypeNaming.mjs',
       'modules/horses/services/appearancePigmentConditionedDraw.mjs',
       'modules/horses/services/appearancePigmentModel.mjs',

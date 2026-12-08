@@ -468,6 +468,9 @@ export const advanceOnboarding = async (req, res, next) => {
               breedMeans: breed.breedGeneticProfile?.appearanceTendencyMeans,
               colorGenotype: starterColorGenotype,
               rabicanoPrevalence: breed.breedGeneticProfile?.booleanModifiersPrevalence?.rabicano,
+              // Equoria-8xxnf.13: dark ordinary white, conditioned on the starter's own markings.
+              markingBias: breed.breedGeneticProfile?.markingBias,
+              phenotype: starterPhenotype,
             }),
             phenotype: starterPhenotype,
             imageUrl: rollCoatImageUrl(breed.name, starterPhenotype) ?? defaultHorseImageUrl,

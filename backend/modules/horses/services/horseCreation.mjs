@@ -104,8 +104,15 @@ async function parentInbreeding(client, sireId, damId) {
  * so no existing roll changes. Equoria-8xxnf.9 adds the pigment block: a foal
  * inherits it with relatedness-adjusted sampling, a founder draws it around
  * its breed's priors (rabicano from the breed's legacy prevalence).
+ * Equoria-8xxnf.13 adds the dark ordinary-white and development blocks: a foal
+ * inherits from its parents' breeding values, a founder draws around its
+ * breed's marking data, and both are conditioned on the marking words the
+ * horse is created with (`phenotype`), so the cutover changes none of them.
  */
-async function appearanceTendencyRecordFor(client, { breedId, sireId, damId, colorGenotype, rng }) {
+async function appearanceTendencyRecordFor(
+  client,
+  { breedId, sireId, damId, colorGenotype, phenotype, rng },
+) {
   const inherited = Boolean(sireId || damId);
   try {
     if (inherited) {
@@ -120,6 +127,8 @@ async function appearanceTendencyRecordFor(client, { breedId, sireId, damId, col
         damTendencies: tendenciesOf(damId),
         rng,
         relatedness: await parentInbreeding(client, sireId, damId),
+        colorGenotype,
+        phenotype,
       });
     }
     const rows =
@@ -127,7 +136,8 @@ async function appearanceTendencyRecordFor(client, { breedId, sireId, damId, col
         ? []
         : await client.$queryRaw`
             SELECT "breedGeneticProfile" -> 'appearanceTendencyMeans' AS means,
-                   "breedGeneticProfile" -> 'booleanModifiersPrevalence' -> 'rabicano' AS rabicano
+                   "breedGeneticProfile" -> 'booleanModifiersPrevalence' -> 'rabicano' AS rabicano,
+                   "breedGeneticProfile" -> 'markingBias' AS "markingBias"
             FROM breeds
             WHERE id = ${breedId}
           `;
@@ -135,6 +145,8 @@ async function appearanceTendencyRecordFor(client, { breedId, sireId, damId, col
       breedMeans: rows?.[0]?.means ?? null,
       colorGenotype,
       rabicanoPrevalence: rows?.[0]?.rabicano ?? undefined,
+      markingBias: rows?.[0]?.markingBias ?? null,
+      phenotype,
       rng,
     });
   } catch (error) {
@@ -334,6 +346,7 @@ async function createHorse(horseData, client = prisma, { tendencyRng } = {}) {
       sireId,
       damId,
       colorGenotype: resolvedColorGenotype,
+      phenotype: resolvedPhenotype ?? null,
       rng: tendencyRng,
     });
 

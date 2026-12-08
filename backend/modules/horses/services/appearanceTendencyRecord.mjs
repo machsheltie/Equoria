@@ -16,6 +16,7 @@
  *     provenance: { kind: 'legacySeed' | 'breedSeed' | 'inherited' },
  *     problems: [ { code, ... } ],
  *     pigment?: { ... }   // Equoria-8xxnf.9, current records only
+ *     ordinaryWhite?: { ... }, development?: { ... }   // Equoria-8xxnf.13, current records only
  *   }
  *
  * Versioned storage (Equoria-8xxnf.9): the optional `pigment` block carries
@@ -23,6 +24,14 @@
  * (appearancePigmentRecord.mjs owns its shape). A record without it (every
  * record written before that slice) stays readable with its four values
  * exactly as they were; the pigment backfill adds the block.
+ *
+ * Equoria-8xxnf.13 adds, the same way, the optional `ordinaryWhite` block (five
+ * regional face and leg white breeding values) and the horse's permanent
+ * `development` block (its developmental seed and saved face and leg masks);
+ * appearanceMarkingRecord.mjs owns both shapes. Before the cutover they are
+ * conditioned on the marking words the horse already shows (`phenotype`), so
+ * the cutover changes no visible marking. The markings backfill adds them to
+ * older records.
  *
  * This file is the one owner of that JSON value. Every builder here never
  * throws: a failure becomes a `quarantined` record with no values and the
@@ -54,6 +63,11 @@ import {
   buildLateInheritedPigmentBlock,
   readPigmentBlock,
 } from './appearancePigmentRecord.mjs';
+import {
+  buildFoundationOrdinaryWhite,
+  buildInheritedOrdinaryWhite,
+  ordinaryWhitePairProblems,
+} from './appearanceMarkingRecord.mjs';
 
 export const appearanceTendencyRecordVersion = 1;
 
@@ -67,6 +81,8 @@ const recordKeys = [
   'provenance',
   'problems',
   'pigment',
+  'ordinaryWhite',
+  'development',
 ];
 
 /** The legacy phenotype flag that is evidence for each boolean-modifier tendency. */
@@ -79,7 +95,7 @@ function isPlainObject(value) {
 const isTendencyValue = value =>
   Number.isInteger(value) && value >= tendencyMin && value <= tendencyMax;
 
-function currentRecord(kind, values, pigment) {
+function currentRecord(kind, values, pigment, white) {
   return {
     recordVersion: appearanceTendencyRecordVersion,
     modelVersion: appearanceTendencyModelVersion,
@@ -88,6 +104,8 @@ function currentRecord(kind, values, pigment) {
     provenance: { kind },
     problems: [],
     ...(pigment && { pigment }),
+    ...(white && { ordinaryWhite: white.ordinaryWhite }),
+    ...(white?.development && { development: white.development }),
   };
 }
 
@@ -150,15 +168,20 @@ export function readBreedTendencyMeans(means) {
  * A foundation horse (no parents): each tendency is its breed mean plus the
  * birth variation; a legacy A+/A/At allele anchors bayBlackDistribution inside
  * its band instead. The pigment block is drawn after the four tendencies from
- * the same source (Equoria-8xxnf.9).
+ * the same source (Equoria-8xxnf.9), then the ordinary-white and development
+ * blocks (Equoria-8xxnf.13): breed priors from `markingBias`, conditioned on
+ * the live words of `phenotype` when it is given (a free draw when it is not).
  *
- * @param {{ breedMeans: unknown, colorGenotype: unknown, rabicanoPrevalence?: unknown, rng?: () => number }} input
+ * @param {{ breedMeans: unknown, colorGenotype: unknown, rabicanoPrevalence?: unknown,
+ *   markingBias?: unknown, phenotype?: unknown, rng?: () => number }} input
  * @returns {object} the record; never throws
  */
 export function buildBreedSeedTendencyRecord({
   breedMeans,
   colorGenotype,
   rabicanoPrevalence,
+  markingBias,
+  phenotype,
   rng = cryptoRandom,
 }) {
   try {
@@ -177,11 +200,14 @@ export function buildBreedSeedTendencyRecord({
         values[trait] = drawTendencyAround(means.values[trait], rng);
       }
     }
-    return currentRecord(
-      'breedSeed',
-      values,
-      buildFoundationPigmentBlock({ rabicanoPrevalence, rng }),
-    );
+    const pigment = buildFoundationPigmentBlock({ rabicanoPrevalence, rng });
+    const white = buildFoundationOrdinaryWhite({
+      markingBias,
+      colorGenotype,
+      liveMarkings: phenotype,
+      rng,
+    });
+    return currentRecord('breedSeed', values, pigment, white);
   } catch (error) {
     return quarantinedTendencyRecord('breedSeed', [problemFrom(error)]);
   }
@@ -192,10 +218,15 @@ export function buildBreedSeedTendencyRecord({
  * plus the birth variation. A parent without a current record quarantines the
  * foal's record (never a guess, never the breed mean). The pigment block
  * follows from the parents' pigment blocks (Equoria-8xxnf.9); `relatedness`
- * carries the parents' inbreeding coefficients for Mendelian sampling.
+ * carries the parents' inbreeding coefficients for Mendelian sampling. The
+ * ordinary-white and development blocks follow from the parents' ordinary-
+ * white breeding values only (Equoria-8xxnf.13), with the foal's own
+ * white-pattern genes (`colorGenotype`) and, when given, its own live words
+ * (`phenotype`).
  *
  * @param {{ sireTendencies: unknown, damTendencies: unknown, rng?: () => number,
- *   relatedness?: { sireInbreeding?: number, damInbreeding?: number } }} input
+ *   relatedness?: { sireInbreeding?: number, damInbreeding?: number },
+ *   colorGenotype?: unknown, phenotype?: unknown }} input
  * @returns {object} the record; never throws
  */
 export function buildInheritedTendencyRecord({
@@ -203,6 +234,8 @@ export function buildInheritedTendencyRecord({
   damTendencies,
   rng = cryptoRandom,
   relatedness = {},
+  colorGenotype,
+  phenotype,
 }) {
   return inheritedRecord(
     sireTendencies,
@@ -210,14 +243,24 @@ export function buildInheritedTendencyRecord({
     () => rng,
     (sirePigment, damPigment) =>
       buildInheritedPigmentBlock({ sirePigment, damPigment, rng, relatedness }),
+    (sireWhite, damWhite) =>
+      buildInheritedOrdinaryWhite({
+        sireBlock: sireWhite,
+        damBlock: damWhite,
+        colorGenotype,
+        liveMarkings: phenotype,
+        rng,
+        relatedness,
+      }),
   );
 }
 
 /**
  * The inheritance rule; `rngFor(trait)` gives the variation source of each
- * tendency, and `pigmentFor(sirePigment, damPigment)` builds the pigment block.
+ * tendency, `pigmentFor(sirePigment, damPigment)` builds the pigment block and
+ * `whiteFor(sireWhite, damWhite)`, when given, the ordinary-white blocks.
  */
-function inheritedRecord(sireTendencies, damTendencies, rngFor, pigmentFor) {
+function inheritedRecord(sireTendencies, damTendencies, rngFor, pigmentFor, whiteFor) {
   try {
     const sire = readAppearanceTendencyRecord(sireTendencies);
     const dam = readAppearanceTendencyRecord(damTendencies);
@@ -236,7 +279,8 @@ function inheritedRecord(sireTendencies, damTendencies, rngFor, pigmentFor) {
       values[trait] = drawTendencyAround(center, rngFor(trait));
     }
     const pigment = pigmentFor(sire.record.pigment, dam.record.pigment);
-    return currentRecord('inherited', values, pigment);
+    const white = whiteFor?.(sire.record.ordinaryWhite, dam.record.ordinaryWhite);
+    return currentRecord('inherited', values, pigment, white);
   } catch (error) {
     return quarantinedTendencyRecord('inherited', [problemFrom(error)]);
   }
@@ -269,7 +313,9 @@ export function awaitsParentTendencies(stored) {
  * the dry run and the apply agree. A parent still without a current record
  * leaves the foal quarantined. The pigment block is the pigment backfill's
  * (buildLateInheritedPigmentBlock: its seeded stream, and `relatedness`, the
- * parents' inbreeding coefficients, for the Mendelian sampling).
+ * parents' inbreeding coefficients, for the Mendelian sampling). It carries
+ * no ordinary-white block: the markings backfill adds that block from the
+ * horse's own words (Equoria-8xxnf.13).
  *
  * @param {{ horseId: number, sireTendencies: unknown, damTendencies: unknown,
  *   relatedness?: { sireInbreeding?: number, damInbreeding?: number } }} input
@@ -429,6 +475,13 @@ export function appearanceTendencyRecordProblems(stored) {
   if (Object.hasOwn(stored, 'pigment') && stored.status !== 'current') {
     problems.push({ code: 'pigmentOnQuarantinedRecord' });
   }
+  // The same for the ordinary-white and development blocks (Equoria-8xxnf.13).
+  if (
+    (Object.hasOwn(stored, 'ordinaryWhite') || Object.hasOwn(stored, 'development')) &&
+    stored.status !== 'current'
+  ) {
+    problems.push({ code: 'ordinaryWhiteOnQuarantinedRecord' });
+  }
   return problems;
 }
 
@@ -461,9 +514,13 @@ function pigmentBlockIgnoredProblems(stored) {
  * writes the record back must keep the stored block (the pigment backfill
  * reports such horses and leaves them alone).
  *
+ * The ordinary-white and development blocks (Equoria-8xxnf.13) are read the
+ * same way, as a pair: when either fails validation, or they do not belong
+ * together, both are treated as absent and `ignoredOrdinaryWhite` lists why.
+ *
  * @param {unknown} stored - Horse.appearanceTendencies
  * @returns {{ state: 'missing'|'unreadable'|'quarantined'|'current', record: object|null,
- *   problems: object[], ignoredPigment?: object[] }}
+ *   problems: object[], ignoredPigment?: object[], ignoredOrdinaryWhite?: object[] }}
  */
 export function readAppearanceTendencyRecord(stored) {
   if (stored === null || stored === undefined) {
@@ -474,15 +531,33 @@ export function readAppearanceTendencyRecord(stored) {
     return { state: 'unreadable', record: null, problems };
   }
   const ignoredPigment = pigmentBlockIgnoredProblems(stored);
-  if (ignoredPigment.length > 0) {
+  const ignoredOrdinaryWhite = stored.status === 'current' ? ordinaryWhitePairProblems(stored) : [];
+  if (ignoredPigment.length === 0 && ignoredOrdinaryWhite.length === 0) {
+    return { state: stored.status, record: stored, problems: [] };
+  }
+  const record = { ...stored };
+  const read = { state: stored.status, record, problems: [] };
+  for (const [label, ignored, keys, field] of [
+    ['pigment block', ignoredPigment, ['pigment'], 'ignoredPigment'],
+    [
+      'ordinary-white blocks',
+      ignoredOrdinaryWhite,
+      ['ordinaryWhite', 'development'],
+      'ignoredOrdinaryWhite',
+    ],
+  ]) {
+    if (ignored.length === 0) {
+      continue;
+    }
     logger.warn(
-      `[appearanceTendencyRecord] pigment block ignored as absent: ${[
-        ...new Set(ignoredPigment.map(problem => problem.code)),
+      `[appearanceTendencyRecord] ${label} ignored as absent: ${[
+        ...new Set(ignored.map(problem => problem.code)),
       ].join(', ')}`,
     );
-    const record = { ...stored };
-    delete record.pigment;
-    return { state: stored.status, record, problems: [], ignoredPigment };
+    for (const key of keys) {
+      delete record[key];
+    }
+    read[field] = ignored;
   }
-  return { state: stored.status, record: stored, problems: [] };
+  return read;
 }

@@ -116,11 +116,20 @@ describe('the pigment block is written at birth', () => {
       { tendencyRng: seededTendencyRandom('pigmentFoal', 'test') },
     );
 
+    // Equoria-8xxnf.13: the builder also reads the foal's own genotype and live
+    // markings (its dark ordinary-white blocks are conditioned on them), so it
+    // gets the same inputs createHorse gave it.
+    const foalRow = await prisma.horse.findUnique({
+      where: { id: foal.id },
+      select: { colorGenotype: true, phenotype: true },
+    });
     const expected = buildInheritedTendencyRecord({
       sireTendencies: await tendenciesOf(inbred.id),
       damTendencies: await tendenciesOf(outcross.id),
       rng: seededTendencyRandom('pigmentFoal', 'test'),
       relatedness: { sireInbreeding: 0.25, damInbreeding: 0 },
+      colorGenotype: foalRow.colorGenotype,
+      phenotype: foalRow.phenotype,
     });
     const stored = await tendenciesOf(foal.id);
     expect(stored).toEqual(expected);
