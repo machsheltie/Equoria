@@ -23,6 +23,7 @@ import { competitivePercent, hasActiveCompetitive } from '../rules/competitiveRi
 import { excitablePercent, hasActiveExcitable } from '../rules/excitablePenalty.mjs';
 import { bravePercent, hasActiveBrave } from '../rules/braveAffinity.mjs';
 import { confidentTemperamentPercent, hasActiveConfident } from '../rules/confidentComposure.mjs';
+import { hasActiveResilient, resilientCancellation } from '../rules/resilientCancellation.mjs';
 import { stagedRankingProblem } from '../rules/stagedRanking.mjs';
 import { riderGrowthPoints } from '../../../constants/staffGrowth.mjs';
 import { hiddenTraitSet, visibleTraitKeys } from '../../traits/index.mjs';
@@ -143,7 +144,7 @@ export function applyPercentTerms(base, percentTerms) {
  * decision A). The percent terms are luck (+1..+10%; an active Heart floors the
  * luck term at +5%, which the breakdown records as rolledLuckPercent and
  * luckPercent), the rider's bonus minus penalty, temperament (+5 / 0 / -5, B6) and health (+5 / +3 / 0 / -3 / -5,
- * decision C). Traits change the score in only seven ways: an active Heart floors
+ * decision C). Traits change the score in only eight ways: an active Heart floors
  * the luck term at +5% (above), an active Fragile adds its own -1% term in
  * twelve strenuous disciplines (fragilePercent, rules/fragilePenalty.mjs), an
  * active Biddable adds its own +3% term where the temperament matrix marks Willing
@@ -156,7 +157,9 @@ export function applyPercentTerms(base, percentTerms) {
  * rules/braveAffinity.mjs), and an active Confident on a Nervous horse turns the
  * matrix's negative temperament term into 0 in a ridden show (no term of its own; the
  * breakdown records the matrix figure as matrixTemperamentPercent beside the
- * temperamentPercent used, rules/confidentComposure.mjs); every other trait adds
+ * temperamentPercent used, rules/confidentComposure.mjs), and an active Resilient cancels the
+ * largest negative-trait penalty of the entry (ties to the lowest trait id), recorded as
+ * resilientCancelled (rules/resilientCancellation.mjs); every other trait adds
  * nothing until it is reworked. Before B5, luck was
  * ±9 points added to the base and the rider was a second multiplication.
  *
@@ -250,8 +253,9 @@ export function scoreShowEntries({
         : 0;
     // Owner ruling 2026-10-23 (Equoria-k1p62): traits contribute nothing to a
     // show score until they are reworked (only Heart's luck floor, Fragile's -1%,
-    // Biddable's +3%, Competitive's +3%, Excitable's -3%, Brave's +3% and Confident's
-    // cancelling of the Nervous penalty have been reworked so far),
+    // Biddable's +3%, Competitive's +3%, Excitable's -3%, Brave's +3%, Confident's
+    // cancelling of the Nervous penalty and Resilient's cancelling of one negative-trait
+    // penalty have been reworked so far),
     // and flags are traits (2026-10-19),
     // so the horse's flags no longer adjust the rider percents (the old
     // applyRiderCompatibility, Equoria-grys6, was deleted with the flag store,
@@ -290,7 +294,7 @@ export function scoreShowEntries({
     const riderPercent = (bonusPercent - penaltyPercent) * 100;
     // Fragile (Equoria-t2qhe): -1% in twelve strenuous disciplines of a ridden show, a
     // separate recorded term; conformation and parade never use normal traits (Q-DESK-450).
-    const fragileTerm = fragilePercent({
+    const fragileRuleTerm = fragilePercent({
       discipline: show.discipline,
       active: hasActiveFragile(h.epigeneticModifiers),
       showType: show.showType,
@@ -315,7 +319,7 @@ export function scoreShowEntries({
     // Excitable (Equoria-p0jtz, Q-DESK-444): -3% in eleven calm or precise disciplines, a
     // separate recorded term; only a ridden show carries it, never conformation or parade
     // (Q-DESK-450), and the temperament term above is left exactly as the matrix gives it.
-    const excitableTerm = excitablePercent({
+    const excitableRuleTerm = excitablePercent({
       discipline: show.discipline,
       active: hasActiveExcitable(h.epigeneticModifiers),
       showType: show.showType,
@@ -327,6 +331,17 @@ export function scoreShowEntries({
       active: hasActiveBrave(h.epigeneticModifiers),
       showType: show.showType,
     });
+    // Resilient (Equoria-2014i, Q-DESK-513): an active Resilient cancels one of this entry's
+    // negative-trait penalties, the largest (ties to the lowest trait id); the rest stay. It
+    // adds no term of its own and never touches the temperament term or the trait column;
+    // conformation and parade carry no trait penalty (Q-DESK-450).
+    const resilience = resilientCancellation({
+      active: hasActiveResilient(h.epigeneticModifiers),
+      penalties: { fragile: fragileRuleTerm, excitable: excitableRuleTerm },
+      showType: show.showType,
+    });
+    const fragileTerm = resilience.terms.fragile;
+    const excitableTerm = resilience.terms.excitable;
     const percentTerms = [
       luckPercent,
       riderPercent,
@@ -355,6 +370,9 @@ export function scoreShowEntries({
       competitivePercent: competitiveTerm,
       excitablePercent: excitableTerm,
       bravePercent: braveTerm,
+      // The one negative-trait penalty Resilient cancelled ({ trait, percent }), or null
+      // (Equoria-2014i); the trait's own term above records the 0 the score used.
+      resilientCancelled: resilience.cancelled,
     };
 
     return {

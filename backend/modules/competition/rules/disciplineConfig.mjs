@@ -5,7 +5,9 @@ import { braveFavorsDiscipline, braveTraitKey } from './braveAffinity.mjs';
 // reads its own ruled modifiers, and the stat triples come from disciplineRules.
 // Brave is never listed here by hand (Equoria-s5zpx, Q-DESK-513): it is added
 // to `beneficial` exactly where the temperament matrix marks Bold as Positive,
-// the same test the scorer applies, so the two cannot drift.
+// the same test the scorer applies, so the two cannot drift. Resilient is never
+// listed (Equoria-2014i, Q-DESK-513): its only show effect is cancelling one
+// negative-trait penalty, in any discipline, so no discipline favors it.
 const traitsByDiscipline = {
   'Western Pleasure': {
     beneficial: ['peopleTrusting', 'focused'],
@@ -28,11 +30,11 @@ const traitsByDiscipline = {
     detrimental: [],
   },
   'Team Penning': {
-    beneficial: ['resilient', 'focused'],
+    beneficial: ['focused'],
     detrimental: [],
   },
   Rodeo: {
-    beneficial: ['resilient'],
+    beneficial: [],
     detrimental: ['fearful'],
   },
   Hunter: {
@@ -44,11 +46,11 @@ const traitsByDiscipline = {
     detrimental: [],
   },
   Endurance: {
-    beneficial: ['resilient', 'focused'],
+    beneficial: ['focused'],
     detrimental: [],
   },
   Eventing: {
-    beneficial: ['resilient', 'focused'],
+    beneficial: ['focused'],
     detrimental: ['fearful'],
   },
   Dressage: {
@@ -68,11 +70,11 @@ const traitsByDiscipline = {
     detrimental: ['fearful'],
   },
   'Cross Country': {
-    beneficial: ['resilient'],
+    beneficial: [],
     detrimental: ['fearful'],
   },
   'Combined Driving': {
-    beneficial: ['peopleTrusting', 'resilient', 'focused'],
+    beneficial: ['peopleTrusting', 'focused'],
     detrimental: [],
   },
   'Fine Harness': {
@@ -90,15 +92,15 @@ const traitsByDiscipline = {
     detrimental: [],
   },
   Steeplechase: {
-    beneficial: ['resilient'],
+    beneficial: [],
     detrimental: ['fearful'],
   },
   Racing: {
-    beneficial: ['focused', 'resilient'],
+    beneficial: ['focused'],
     detrimental: [],
   },
   'Harness Racing': {
-    beneficial: ['resilient', 'focused'],
+    beneficial: ['focused'],
     detrimental: [],
   },
   'Pleasure Driving': {

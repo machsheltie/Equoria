@@ -65,6 +65,9 @@ const inputKeys = [
   // Equoria-dmuf0: the matrix's temperament figure is recorded next to the term the score used
   // (an active Confident turns a Nervous -5 into 0).
   'matrixTemperamentPercent',
+  // Equoria-2014i: the one negative-trait penalty an active Resilient cancelled ({ trait, percent }),
+  // or null when it cancelled none.
+  'resilientCancelled',
   'riderItemPoints',
   'riderPercent',
   // Equoria-bahlm: the rolled luck is recorded next to the effective luck (Heart floors it).
