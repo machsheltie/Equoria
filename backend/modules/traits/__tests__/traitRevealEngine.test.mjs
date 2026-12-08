@@ -214,11 +214,14 @@ describe('applyTraitDay — a switched-off trait stays revealed and dormant (Equ
     expect(third.changes).toEqual([{ trait: 'brave', change: 'reactivated', polarity: 'positive' }]);
   });
 
+  // Old contract: Fearful stood in as a Common negative that any groomed day switches off.
+  // Owner ruling 2026-12-07 (Q-DESK-513 A, Equoria-04snf): only Gentle or Patient grooming
+  // switches Fearful off, so Excitable (Common, negative, general rule) stands in instead.
   it('switching off and back on keeps the one carried copy', () => {
-    const off = applyTraitDay({ ...empty(), negative: ['fearful'] }, groomedDay(3), settings, always).traits;
-    expect(off).toEqual({ ...empty(), dormant: ['fearful'] });
+    const off = applyTraitDay({ ...empty(), negative: ['excitable'] }, groomedDay(3), settings, always).traits;
+    expect(off).toEqual({ ...empty(), dormant: ['excitable'] });
     const on = applyTraitDay(off, neglectedDay(3), settings, always).traits;
-    expect(on).toEqual({ ...empty(), negative: ['fearful'] });
+    expect(on).toEqual({ ...empty(), negative: ['excitable'] });
   });
 });
 

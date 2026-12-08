@@ -236,6 +236,14 @@ describe('ridden shows only (Q-DESK-450)', () => {
     expect(() => fearfulPercent({ discipline: 'Show Jumping', active: 'yes' })).toThrow(TypeError);
     expect(() => fearfulPercent({ discipline: 'Show Jumping', active: true, groom: {} })).toThrow(TypeError);
   });
+
+  it('an unknown show type fails loudly instead of being scored', () => {
+    for (const unknown of ['', 'Ridden', 'exhibition']) {
+      expect(() =>
+        fearfulPercent({ discipline: 'Show Jumping', active: true, rider: rider('daring'), showType: unknown }),
+      ).toThrow(/Unknown showType/);
+    }
+  });
 });
 
 describe('the term is -3 once, in the percent sum', () => {

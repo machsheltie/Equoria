@@ -105,6 +105,25 @@ export const traitRevealSettings = Object.freeze({
     unitsPerDay: 2,
     lastDayOfLife: 21,
   }),
+
+  /**
+   * Fearful (owner ruling 2026-12-07, Q-DESK-513 A, approved as written in the
+   * bead; Equoria-04snf): "Gentle or Patient grooms can deactivate it before 3."
+   * Keyed by trait. For a trait listed here, switching it off on groomed days
+   * counts only the groomed days of life up to lastDayOfLife (the last day before
+   * age 3) on which the groom who did the care has one of these personalities,
+   * and only such a day rolls. Its gate (switchOffDays, by rarity: Fearful is
+   * Common, three days) and the daily chance are unchanged; it adds no roll. A
+   * day by any other groom is no evidence. Revealing, reactivation by neglect and
+   * every trait not listed keep the general rule. The personalities are the
+   * canonical stored groom personalities (constants/schema.mjs).
+   */
+  groomCareSwitchOff: Object.freeze({
+    fearful: Object.freeze({
+      groomPersonalities: Object.freeze(['gentle', 'patient']),
+      lastDayOfLife: 21,
+    }),
+  }),
 });
 
 export default traitRevealSettings;

@@ -141,10 +141,13 @@ describe('Curious — what it can never do', () => {
     expect(result.traits).toEqual(traits);
   });
 
+  // Old contract: Fearful stood in as a Common negative that any groomed day switches off.
+  // Owner ruling 2026-12-07 (Q-DESK-513 A, Equoria-04snf): only Gentle or Patient grooming
+  // switches Fearful off, so Excitable (Common, negative, general rule) stands in instead.
   it('gives negative traits nothing: an active negative still switches off only at 25%', () => {
-    const traits = { ...empty(), positive: ['curious'], negative: ['fearful'] };
+    const traits = { ...empty(), positive: ['curious'], negative: ['excitable'] };
     expect(revealed(traits, day(exploration), fixed(0.3))).toEqual([]);
-    expect(revealed(traits, day(exploration), fixed(0.2))).toEqual(['fearful']);
+    expect(revealed(traits, day(exploration), fixed(0.2))).toEqual(['excitable']);
   });
 
   it('a hidden negative is never lifted, and only positives are chosen', () => {
