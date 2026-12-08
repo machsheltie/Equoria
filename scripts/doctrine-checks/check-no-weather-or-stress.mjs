@@ -2009,40 +2009,67 @@ function stressVerdict(w, i, started, final) {
   if (n + 2 === w.length) return final ? 0 : -1;
   return isWordCode(w.charCodeAt(n + 2)) ? 1 : 0;
 }
-// The first word of w that scanText would report, or null. w is a group's
-// text from its start, or (`started`) from some character after it: then a
-// word starting in w's first five characters was judged before, with the
-// characters before it. A stress whose judgement waits on later characters is
-// judged again with them, or, when `final` (the group's text ends with w), now.
-function groupWordIn(w, started, final) {
-  for (let i = started ? 5 : 0; i + 6 <= w.length; i++) {
-    if (hasWordAt(w, i, 'weather')) return w.slice(i, i + 7);
-    if (hasWordAt(w, i, 'stress') && stressVerdict(w, i, started, final) === 1) {
-      return w.slice(i, i + 6);
+// Records in `found` each line of w that has a word scanText would report, as
+// line * 2, + 1 for a stress (0 for a weather), once per line: `line` is the
+// line w starts on, and each line break in w starts the next. The lines only
+// grow, so a line already recorded (a word judged again, or a second word on
+// it) is left out. w is a group's text from its start, or (`started`) from
+// some character after it: then a word starting in w's first five characters
+// was judged before, with the characters before it. A stress whose judgement
+// waits on later characters is judged again with them, or, when `final` (the
+// group's text ends with w), now.
+function groupWordsIn(w, started, final, line, found) {
+  const from = started ? 5 : 0;
+  for (let i = 0; i + 6 <= w.length; i++) {
+    if (w.charCodeAt(i) === 10) {
+      line++;
+      continue;
+    }
+    if (i < from) continue;
+    let stress;
+    if (hasWordAt(w, i, 'weather')) stress = 0;
+    else if (hasWordAt(w, i, 'stress') && stressVerdict(w, i, started, final) === 1) stress = 1;
+    else continue;
+    if (found.length === 0 || Math.floor(found[found.length - 1] / 2) < line) {
+      found.push(line * 2 + stress);
     }
   }
-  return null;
+}
+// The line breaks in w[from, to).
+function lineBreaksIn(w, from, to) {
+  let breaks = 0;
+  for (let i = from; i < to; i++) if (w.charCodeAt(i) === 10) breaks++;
+  return breaks;
 }
 // One group's text past the cap, followed as it comes: its last characters,
 // and the same without invisible characters (invisibleRx), as the grouped
-// text is also searched. An '&' that may begin an invisible reference
-// (&shy;) waits, unread, until the characters after it settle it.
+// text is also searched, each with the lines that show a word (see
+// groupWordsIn). Invisible characters are removed from each piece's text as
+// it comes, so text that may still become one with the characters after it
+// waits, unread, until they settle it: an '&' that may begin an invisible
+// reference (&shy;), and a high surrogate, the first half of a character
+// above U+FFFF (U+E0001), whose second half may begin the next piece.
 class GroupWords {
   constructor() {
     this.text = '';
     this.textStarted = false;
+    // The line breaks in the group's text before this.text (and before
+    // this.shown below: no line break is invisible, or ever waits).
+    this.textLine = 0;
     this.shown = '';
     this.shownStarted = false;
+    this.shownLine = 0;
     this.pending = '';
+    this.found = [];
+    this.shownFound = [];
   }
 
-  // Adds a piece of the group's text (`final`: none follows). Returns the
-  // first word found, with whether only the text without invisible
-  // characters shows it, or null.
+  // Adds a piece of the group's text (`final`: none follows).
   add(piece, final) {
     const text = this.text + piece;
-    const word = groupWordIn(text, this.textStarted, final);
+    groupWordsIn(text, this.textStarted, final, this.textLine, this.found);
     if (text.length > wordTail) {
+      this.textLine += lineBreaksIn(text, 0, text.length - wordTail);
       this.text = text.slice(-wordTail);
       this.textStarted = true;
     } else {
@@ -2050,21 +2077,33 @@ class GroupWords {
     }
     let rest = this.pending + piece;
     this.pending = '';
-    const amp = final ? -1 : rest.lastIndexOf('&');
-    if (amp >= 0 && rest.length - amp <= 24 && /^&[A-Za-z]*$/.test(rest.slice(amp))) {
-      this.pending = rest.slice(amp);
-      rest = rest.slice(0, amp);
+    if (!final) {
+      const last = rest.charCodeAt(rest.length - 1);
+      if (last >= 0xd800 && last <= 0xdbff) {
+        this.pending = rest.slice(-1);
+        rest = rest.slice(0, -1);
+      } else {
+        const amp = rest.lastIndexOf('&');
+        if (amp >= 0 && rest.length - amp <= 24 && /^&[A-Za-z]*$/.test(rest.slice(amp))) {
+          this.pending = rest.slice(amp);
+          rest = rest.slice(0, amp);
+        }
+      }
     }
     const shown = this.shown + rest.replace(invisibleRx, '');
-    const shownWord = word === null ? groupWordIn(shown, this.shownStarted, final) : null;
+    groupWordsIn(shown, this.shownStarted, final, this.shownLine, this.shownFound);
     if (shown.length > wordTail) {
+      this.shownLine += lineBreaksIn(shown, 0, shown.length - wordTail);
       this.shown = shown.slice(-wordTail);
       this.shownStarted = true;
     } else {
       this.shown = shown;
     }
-    if (word !== null) return { word, shownOnly: false };
-    return shownWord === null ? null : { word: shownWord, shownOnly: true };
+  }
+
+  // The line breaks in the group's text (all of it once it has ended).
+  get lineBreaks() {
+    return this.textLine + lineBreaksIn(this.text, 0, this.text.length);
   }
 }
 
@@ -2328,16 +2367,15 @@ function officeXmlText(
     }
   };
   // Grouped, past the cap: the current paragraph's groups (by id, at most
-  // maxParagraphSegments of them) and their text so far (see GroupWords), and
-  // the first word found in them (null while none).
+  // maxParagraphSegments of them, in order of first appearance) and their
+  // text so far (see GroupWords), and where the paragraph's text starts.
   let groupWords = null;
-  let capWord = null;
+  let cappedFrom = 0;
   const pieceText = (from, to) =>
     Buffer.from(out.units.buffer, from * 2, (to - from) * 2).toString('utf16le');
   // Past the cap: a piece of a group's text, judged with the group's text
-  // before it. Once a word is found in the text itself, nothing more is.
+  // before it.
   const judgePiece = (group, from, to) => {
-    if (capWord !== null && !capWord.shownOnly) return;
     let words = groupWords.get(group);
     if (words === undefined) {
       // A group past the most followed is not judged (the cap is reported).
@@ -2345,15 +2383,13 @@ function officeXmlText(
       words = new GroupWords();
       groupWords.set(group, words);
     }
-    const found = words.add(pieceText(from, to), false);
-    if (found !== null && (capWord === null || !found.shownOnly)) capWord = found;
+    words.add(pieceText(from, to), false);
   };
   // Grouped: text written since `from` belongs to the current group. A
   // paragraph with more pieces than maxParagraphSegments is reported (once),
-  // and no more of its pieces are kept: they stay in document order, as the
-  // joined reading (searched before this one) has them, and each group's text
-  // is judged as it comes instead (see GroupWords), the pieces kept so far
-  // first.
+  // and no more of its pieces are kept: they stay in document order until
+  // the paragraph ends (see endCapped), and each group's text is judged as it
+  // comes instead (see GroupWords), the pieces kept so far first.
   const addSegment = (from) => {
     if (!grouped || out.length === from) return;
     const group = currentGroup();
@@ -2373,6 +2409,7 @@ function officeXmlText(
         );
       }
       groupWords = new Map();
+      cappedFrom = segmentStarts[0];
       for (let i = 0; i < segmentCount; i++) {
         judgePiece(segmentGroups[i], segmentStarts[i], segmentEnds[i]);
       }
@@ -2387,25 +2424,59 @@ function officeXmlText(
     segmentCount++;
   };
   // Grouped, past the cap, at the paragraph's end: each group's text ends, so
-  // a word waiting on what follows it is judged. The first word found is
-  // written after the paragraph's text, a space before it, so the line is
-  // reported as the grouped text's would be; a word only the text without
-  // invisible characters shows is written with a soft hyphen after its first
-  // letter, so only that search reports it.
+  // a word waiting on what follows it is judged. The paragraph's text is then
+  // rewritten as the lines its grouped text has (its line breaks, the same
+  // number in any order), each holding only the word the grouped text shows
+  // on it, if any: a group's lines follow the line breaks of the groups
+  // before it. A word only the text without invisible characters shows is
+  // written with a soft hyphen after its first letter, so only that search
+  // reports it (the text with them is searched first, and then only while it
+  // shows no word anywhere). So every line the grouped text is reported on is
+  // reported. What is written is never longer than the text it replaces: a
+  // line holds the letters of its word, and, when only the text without
+  // invisible characters shows it, an invisible character more.
   const endCapped = () => {
+    const textLines = [];
+    const shownLines = [];
+    const take = (lines, found, first) => {
+      for (const code of found) {
+        const line = first + Math.floor(code / 2);
+        if (lines.length === 0 || Math.floor(lines[lines.length - 1] / 2) < line) {
+          lines.push(line * 2 + (code % 2));
+        }
+      }
+    };
+    let first = 0;
     for (const words of groupWords.values()) {
-      if (capWord !== null && !capWord.shownOnly) break;
-      const found = words.add('', true);
-      if (found !== null && (capWord === null || !found.shownOnly)) capWord = found;
+      words.add('', true);
+      take(textLines, words.found, first);
+      take(shownLines, words.shownFound, first);
+      first += words.lineBreaks;
     }
-    if (capWord !== null) {
-      const { word, shownOnly } = capWord;
-      const written = shownOnly ? `${word[0]}\u00ad${word.slice(1)}` : word;
-      out.unit(32);
-      out.copy(written, 0, written.length);
+    const units = out.units;
+    let breaks = 0;
+    for (let i = cappedFrom; i < out.length; i++) if (units[i] === 10) breaks++;
+    let at = cappedFrom;
+    const write = (code, hidden) => {
+      const word = code % 2 === 1 ? 'stress' : 'weather';
+      units[at++] = word.charCodeAt(0);
+      if (hidden) units[at++] = 0xad;
+      for (let k = 1; k < word.length; k++) units[at++] = word.charCodeAt(k);
+    };
+    let t = 0;
+    let s = 0;
+    for (let line = 0; ; line++) {
+      const textWord = t < textLines.length && Math.floor(textLines[t] / 2) === line;
+      const shownWord = s < shownLines.length && Math.floor(shownLines[s] / 2) === line;
+      if (textWord) write(textLines[t], false);
+      else if (shownWord) write(shownLines[s], true);
+      if (textWord) t++;
+      if (shownWord) s++;
+      if (line === breaks) break;
+      units[at++] = 10;
     }
+    out.length = at;
     groupWords = null;
-    capWord = null;
   };
   // Grouped: rewrites the paragraph's text one group after another (in the
   // order each first appears), a space between groups. The pieces are put in

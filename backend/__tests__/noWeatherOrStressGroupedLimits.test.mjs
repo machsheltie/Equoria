@@ -178,6 +178,110 @@ describe('check-no-weather-or-stress: grouped reading limits keep every word fin
     ]);
   }, 120000);
 
+  it('past the paragraph cap still strips an astral invisible character split across two pieces of a group, for every one the check strips', () => {
+    const root = makeTree();
+    const filler = count => Array.from({ length: count }, (_, i) => aRun('x', size(2000 + (i % 3) * 100))).join('');
+    // Review-3's reproduction: "wea", the high half of U+E0001, a decoy group,
+    // the low half, more pieces than the cap, then "ther", all but the decoy
+    // at one size. The whole grouped text joins the halves into one invisible
+    // character and shows "weather".
+    pptx(
+      root,
+      'splitTag.pptx',
+      `<a:p>${aRun('wea', size(1300))}${aRun('&#xDB40;', size(1300))}${aRun('x', size(1500))}${aRun('&#xDC01;', size(1300))}${filler(65600)}${aRun('ther', size(1300))}</a:p>`,
+    );
+    // Every astral character the check strips as invisible (Unicode's
+    // default ignorable code points above U+FFFF), each split between two
+    // pieces of one group with a decoy group between them, one per line:
+    // before the cap is reached (the kept pieces, judged at the cap) and
+    // after it (judged as they come).
+    const invisible = /\p{Default_Ignorable_Code_Point}/u;
+    const astral = [];
+    for (let code = 0x10000; code <= 0x10ffff; code++) {
+      if (invisible.test(String.fromCodePoint(code))) {
+        astral.push(code);
+      }
+    }
+    expect(astral.length).toBeGreaterThan(4000);
+    const split = astral
+      .map(code => {
+        const high = 0xd800 + ((code - 0x10000) >> 10);
+        const low = 0xdc00 + ((code - 0x10000) & 0x3ff);
+        const hex = unit => `&#x${unit.toString(16)};`;
+        return `${aRun(`wea${hex(high)}`, size(1300))}${aRun('x', size(1500))}${aRun(`${hex(low)}ther&#10;`, size(1300))}`;
+      })
+      .join('');
+    pptx(root, 'splitBeforeCap.pptx', `<a:p>${split}${filler(65600)}</a:p>`);
+    pptx(root, 'splitAfterCap.pptx', `<a:p>${filler(65600)}${split}</a:p>`);
+    const child = scanInChild(root, 256);
+    expect(child.stderr).toBe('');
+    expect(child.status).toBe(0);
+    const cap = /paragraph has more than 65536 differently formatted text pieces/;
+    // A file's findings: the line of each listed one, the cap as 0, and the
+    // count of those not listed.
+    const lines = file =>
+      child.detail.violations
+        .filter(v => v.file.startsWith(`docs/features/${file}`))
+        .map(v => (v.line === 0 && !cap.test(v.snippet) ? v.snippet.replace(/ more finding.*/, '') : v.line));
+    expect(lines('splitTag.pptx')).toEqual([0, 1]);
+    // One word per line, lines 1 to 4,108, and the cap: at most 50 findings
+    // are listed per file (the cap, then lines 1 to 49), the rest counted.
+    const listed = [0, ...Array.from({ length: 49 }, (_, i) => i + 1), String(astral.length + 1 - 50)];
+    expect(lines('splitBeforeCap.pptx')).toEqual(listed);
+    expect(lines('splitAfterCap.pptx')).toEqual(listed);
+  }, 180000);
+
+  it('past the paragraph cap reports each word on the line the whole grouped text has it, when the paragraph holds line breaks', () => {
+    const root = makeTree();
+    const filler = count => Array.from({ length: count }, (_, i) => aRun('x', size(2000 + (i % 3) * 100))).join('');
+    const over = filler(70000);
+    // Each split word's halves at one size with another size between them,
+    // so only the grouped text joins them. A line break (&#10;) in a later
+    // group: the whole grouped text has the word on the paragraph's first
+    // line.
+    pptx(
+      root,
+      'breakAfter.pptx',
+      `<a:p>${aRun('Wea', size(1300))}${aRun('x', size(1500))}${aRun('ther', size(1300))}${over}${aRun('&#10;y', size(1600))}</a:p>`,
+    );
+    // Two words on two lines: both lines are reported.
+    pptx(
+      root,
+      'twoLines.pptx',
+      `<a:p>${aRun('Wea', size(1300))}${aRun('&#10;', size(1500))}${aRun('ther', size(1300))}${over}${aRun('st', size(1600))}${aRun('x', size(1700))}${aRun('ress', size(1600))}</a:p>`,
+    );
+    // A word on line 1, and on line 2 one only the text without invisible
+    // characters shows: the text with them is searched first and shows a
+    // word, so only line 1 is reported.
+    pptx(
+      root,
+      'shownSecond.pptx',
+      `<a:p>${aRun('Wea', size(1300))}${aRun('&#10;', size(1500))}${aRun('ther', size(1300))}${over}${aRun(`st${softHyphen}`, size(1600))}${aRun('x', size(1700))}${aRun('ress', size(1600))}</a:p>`,
+    );
+    // Two words only the text without invisible characters shows, on two
+    // lines: both are reported.
+    pptx(
+      root,
+      'shownTwo.pptx',
+      `<a:p>${aRun(`Wea${softHyphen}`, size(1300))}${aRun('&#10;', size(1500))}${aRun('ther', size(1300))}${over}${aRun(`st${softHyphen}`, size(1600))}${aRun('x', size(1700))}${aRun('ress', size(1600))}</a:p>`,
+    );
+    const child = scanInChild(root, 256);
+    expect(child.stderr).toBe('');
+    expect(child.status).toBe(0);
+    expect(found(child.detail)).toEqual([
+      'docs/features/breakAfter.pptx!/ppt/slides/slide1.xml:0',
+      'docs/features/breakAfter.pptx!/ppt/slides/slide1.xml:1',
+      'docs/features/shownSecond.pptx!/ppt/slides/slide1.xml:0',
+      'docs/features/shownSecond.pptx!/ppt/slides/slide1.xml:1',
+      'docs/features/shownTwo.pptx!/ppt/slides/slide1.xml:0',
+      'docs/features/shownTwo.pptx!/ppt/slides/slide1.xml:1',
+      'docs/features/shownTwo.pptx!/ppt/slides/slide1.xml:2',
+      'docs/features/twoLines.pptx!/ppt/slides/slide1.xml:0',
+      'docs/features/twoLines.pptx!/ppt/slides/slide1.xml:1',
+      'docs/features/twoLines.pptx!/ppt/slides/slide1.xml:2',
+    ]);
+  }, 180000);
+
   it('still finds a word split by other formatting after the part passes the formatting cap, and reports the cap too', () => {
     const root = makeTree();
     // 270,000 one-run paragraphs, one a line, each at its own size: more
