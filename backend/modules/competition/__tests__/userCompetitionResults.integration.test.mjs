@@ -231,3 +231,59 @@ describe('GET /api/v1/competition/user-results (Equoria-oey96.5)', () => {
     expect(res.status).toBe(401);
   });
 });
+
+// Q-DESK-482 (Equoria-oufct): a withdrawn horse has no place and is not in the
+// field. Its stored score must never be turned into a rank by score order.
+describe('GET /api/v1/competition/user-results: a withdrawn horse has no rank (Equoria-oufct)', () => {
+  it('shows no rank for the withdrawn horse, leaves placed ranks alone, and counts only placed horses', async () => {
+    const withdrawnShow = await createTestShow({
+      name: `TestFixture-withdrawnRank-${randomBytes(4).toString('hex')}`,
+      discipline: 'Dressage',
+      prize: 400,
+    });
+    const runDate = new Date('2026-07-01T10:00:00Z');
+    // The withdrawn horse carries the highest stored score of the show.
+    await seedResult({
+      horseId: horse1a.id,
+      showId: withdrawnShow.id,
+      score: 99,
+      placement: null,
+      discipline: 'Dressage',
+      runDate,
+      showName: withdrawnShow.name,
+      prizeWon: 0,
+    });
+    await seedResult({
+      horseId: horse1b.id,
+      showId: withdrawnShow.id,
+      score: 80,
+      placement: 1,
+      discipline: 'Dressage',
+      runDate,
+      showName: withdrawnShow.name,
+      prizeWon: 400,
+    });
+    await seedResult({
+      horseId: horse2a.id,
+      showId: withdrawnShow.id,
+      score: 70,
+      placement: 2,
+      discipline: 'Dressage',
+      runDate,
+      showName: withdrawnShow.name,
+      prizeWon: 0,
+    });
+
+    const res = await request(app)
+      .get('/api/v1/competition/user-results')
+      .set('Authorization', `Bearer ${user1Token}`)
+      .set('Origin', 'http://localhost:3000');
+
+    expect(res.status).toBe(200);
+    const summary = res.body.results.find(r => r.competitionId === withdrawnShow.id);
+    expect(summary.totalParticipants).toBe(2);
+    const byHorse = new Map(summary.userResults.map(u => [u.horseId, u]));
+    expect(byHorse.get(horse1a.id).rank).toBeNull();
+    expect(byHorse.get(horse1b.id).rank).toBe(1);
+  });
+});

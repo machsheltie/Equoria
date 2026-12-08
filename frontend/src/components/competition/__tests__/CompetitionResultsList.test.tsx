@@ -660,4 +660,32 @@ describe('CompetitionResultsList', () => {
       expect(within(card).queryByText(/Invalid Date/i)).not.toBeInTheDocument();
     });
   });
+
+  describe('withdrawn horse (Q-DESK-482, Equoria-oufct)', () => {
+    it('shows a withdrawn horse without a place and does not crash', () => {
+      const withdrawn: CompetitionResultSummary[] = [
+        {
+          competitionId: 9,
+          competitionName: 'Autumn Conformation Show',
+          discipline: 'conformation',
+          date: '2026-01-15',
+          totalParticipants: 2,
+          prizePool: 400,
+          userResults: [
+            {
+              horseId: 301,
+              horseName: 'Stayed Home',
+              rank: null,
+              score: 99,
+              prizeWon: 0,
+              horsePointsAwarded: null,
+            },
+          ],
+        },
+      ];
+      render(<CompetitionResultsList {...defaultProps} results={withdrawn} isLoading={false} />);
+      expect(screen.getByTestId('withdrawn-badge')).toHaveTextContent('Withdrawn');
+      expect(screen.queryByTestId(/placement-badge-/)).not.toBeInTheDocument();
+    });
+  });
 });

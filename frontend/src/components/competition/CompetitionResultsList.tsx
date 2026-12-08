@@ -247,7 +247,16 @@ const ResultCard = memo(
               <span className="text-sm font-medium text-role-primary truncate">
                 {userResult.horseName}
               </span>
-              <PlacementBadge rank={userResult.rank} />
+              {userResult.rank === null ? (
+                <span
+                  className="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-[var(--alpha-bg-midnight-50)] text-[var(--text-muted)]"
+                  data-testid="withdrawn-badge"
+                >
+                  Withdrawn
+                </span>
+              ) : (
+                <PlacementBadge rank={userResult.rank} />
+              )}
             </div>
           ))}
         </div>
@@ -450,7 +459,9 @@ const CompetitionResultsList = ({
     if (statusFilter === 'wins') {
       filtered = filtered.filter((r) => r.userResults.some((ur) => ur.rank === 1));
     } else if (statusFilter === 'top3') {
-      filtered = filtered.filter((r) => r.userResults.some((ur) => ur.rank <= 3));
+      filtered = filtered.filter((r) =>
+        r.userResults.some((ur) => ur.rank !== null && ur.rank <= 3)
+      );
     }
     // 'participated' and 'all' show everything
 
@@ -479,9 +490,10 @@ const CompetitionResultsList = ({
         });
       case 'placement':
         return sorted.sort((a, b) => {
-          const aBestRank = Math.min(...a.userResults.map((r) => r.rank));
-          const bBestRank = Math.min(...b.userResults.map((r) => r.rank));
-          return aBestRank - bBestRank;
+          const aBestRank = Math.min(...a.userResults.map((r) => r.rank ?? Infinity));
+          const bBestRank = Math.min(...b.userResults.map((r) => r.rank ?? Infinity));
+          // Infinity - Infinity is NaN, which corrupts Array.sort; compare instead.
+          return aBestRank === bBestRank ? 0 : aBestRank < bBestRank ? -1 : 1;
         });
       default:
         return sorted;

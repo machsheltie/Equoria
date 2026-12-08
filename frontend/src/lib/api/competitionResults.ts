@@ -285,7 +285,8 @@ export async function fetchUserCompetitionStats(userId: string): Promise<UserCom
 export interface CompetitionResultUserRow {
   horseId: number;
   horseName: string;
-  rank: number;
+  /** Null for a withdrawn horse: it has no place (Q-DESK-482). */
+  rank: number | null;
   score: number;
   prizeWon: number;
   /**

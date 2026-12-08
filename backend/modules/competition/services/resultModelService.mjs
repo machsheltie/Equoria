@@ -82,10 +82,9 @@ async function getFirstWinResultIds(horseIds) {
  * Design notes:
  *   - Ownership scoping delegated to getResultsByUser (the entrant, Equoria-r9q06;
  *     resultsOfPlayer, Equoria-jea5a).
- *   - Rank resolution: prefer the persisted placement string (1st/2nd/3rd)
- *     as the authoritative game-generated rank; fall back to position
- *     within the show ordered by score DESC when placement is null
- *     (below top 3). Score is Decimal(10,2) so exact ties are rare.
+ *   - Rank is the persisted placement. A null placement is a withdrawn horse
+ *     (Q-DESK-482): rank is null, never derived from its stored score, and the
+ *     horse is not counted in totalParticipants.
  *   - Runs one extra findMany to fetch peer results for the distinct set
  *     of shows the user touched. Cheap even with hundreds of shows
  *     because we only select { id, showId, horseId, score, placement }.
@@ -125,11 +124,6 @@ async function getUserResultsSummary(userId) {
     const m = String(placement).match(/^(\d+)/);
     return m ? parseInt(m[1], 10) : null;
   };
-  const rankFromPosition = (showId, horseId) => {
-    const list = resultsByShow.get(showId) || [];
-    const idx = list.findIndex(r => r.horseId === horseId);
-    return idx >= 0 ? idx + 1 : 0;
-  };
 
   const summariesByShow = new Map();
   for (const r of rawResults) {
@@ -150,7 +144,9 @@ async function getUserResultsSummary(userId) {
     summariesByShow.get(showId).userResults.push({
       horseId: r.horseId,
       horseName: r.horse?.name ?? 'Unknown',
-      rank: placementToRank(r.placement) ?? rankFromPosition(showId, r.horseId),
+      // Q-DESK-482: a withdrawn horse (null placement) has no place, so no rank
+      // is ever derived from its stored score.
+      rank: placementToRank(r.placement),
       score: Number(r.score),
       prizeWon: Number(r.prizeWon ?? 0),
       // Horse Points recorded at settlement; null on legacy rows, never a fake 0
