@@ -547,8 +547,8 @@ describe("the start is part of the rider-assign route's transaction", () => {
 
     // The database refuses this one pair's row. The route has by then ended the
     // prior rider's assignment and written the new one, in its own transaction.
-    const fn = `e40uae2_refuse_pair_${rider.id}`;
-    const trg = `e40uae2_refuse_pair_trg_${rider.id}`;
+    const fn = `"e40uae2RefusePair${rider.id}"`;
+    const trg = `"e40uae2RefusePairTrigger${rider.id}"`;
     await prisma.$executeRawUnsafe(`
       CREATE FUNCTION ${fn}() RETURNS trigger AS $$
       BEGIN
