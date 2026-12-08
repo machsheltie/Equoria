@@ -263,9 +263,10 @@ describe('gameWideSuiteLock modes (Equoria-g750f.1.1.1)', () => {
   });
 
   it('the doctrine check accepts exactly the pragmas the environment accepts, with the same mode', () => {
-    // As jest-runner builds docblockPragmas for the environment.
+    // As jest-runner builds docblockPragmas for the environment: the backend's
+    // jest-runner, which runs the backend tests (the check resolves the same copy).
     const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-    const jestDocblock = createRequire(path.join(repoRoot, 'node_modules', 'jest-runner', 'package.json'))(
+    const jestDocblock = createRequire(path.join(repoRoot, 'backend', 'node_modules', 'jest-runner', 'package.json'))(
       'jest-docblock',
     );
     const sources = [

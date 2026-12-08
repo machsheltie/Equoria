@@ -15,7 +15,8 @@
  * is mocked.
  *
  * Game-wide suite lock exclusive (Equoria-g750f.7): runs
- * purgeStaleStaffCheckins over every player's rows.
+ * purgeStaleStaffCheckins over every player's rows, and the nightly claim
+ * (claimDueEmails with no keys) over every player's due emails.
  *
  * @gameWideLock exclusive
  */
@@ -226,6 +227,34 @@ describe('one claim takes one row (Equoria-7ykaq)', () => {
     const rows = await prisma.emailOutbox.findMany({ where: { idempotencyKey: { in: keys } }, orderBy: { id: 'asc' } });
     expect(rows.map(row => row.status)).toEqual(['sending', 'pending', 'pending', 'pending', 'pending', 'pending']);
     expect(rows.slice(1).every(row => row.attempts === 0 && row.claimedAt === null)).toBe(true);
+  });
+});
+
+describe("the scheduled worker claims any player's due email (Equoria-0tbga)", () => {
+  it('claims, with no keys, the due rows of every recipient, one row per claim, and then nothing', async () => {
+    const first = await makeUser('admin');
+    const second = await makeUser('admin');
+    const ticketId = -(Date.now() % 1_000_000_000) - 2;
+    const keys = await prisma.$transaction(tx =>
+      enqueueTicketEmailsTx(tx, [first, second], { ticketId, category: 'Claim', filedBy: 'Test' }),
+    );
+    // Due long ago: at a clock just after that, no other row in the outbox is
+    // due (a pending row comes due at enqueue time, a lapsed claim a lease
+    // after its claim), so the unscoped claim can only take these two.
+    const longAgo = new Date('2001-02-03T04:05:06.000Z');
+    await prisma.emailOutbox.updateMany({ where: { idempotencyKey: { in: keys } }, data: { nextAttemptAt: longAgo } });
+    const now = justAfter(longAgo);
+
+    const claims = [await claimDueEmails({ now }), await claimDueEmails({ now }), await claimDueEmails({ now })];
+
+    expect(claims.map(claim => claim.length)).toEqual([1, 1, 0]);
+    expect(claims[0][0].id).toBeLessThan(claims[1][0].id);
+    expect(new Set([claims[0][0].recipientId, claims[1][0].recipientId])).toEqual(new Set([first.id, second.id]));
+    const rows = await prisma.emailOutbox.findMany({ where: { idempotencyKey: { in: keys } } });
+    expect(rows.map(row => [row.status, row.attempts, row.claimedAt?.getTime()])).toEqual([
+      ['sending', 1, now.getTime()],
+      ['sending', 1, now.getTime()],
+    ]);
   });
 });
 
