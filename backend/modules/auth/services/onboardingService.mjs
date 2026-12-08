@@ -106,11 +106,14 @@ export function starterHorseName(username) {
  *   genuinely not in the `breeds` table, and CLAUDE.md forbids mocking an
  *   Equoria-owned Prisma path to fake that. See
  *   modules/auth/__tests__/starterHorseBreedFailClosed.integration.test.mjs.
+ * @param {() => number} [options.tendencyRng]  Test seam for the hidden
+ *   tendency draws only (default the OS source), as createHorse has
+ *   (Equoria-8cj34): a test makes the same horse with and without them.
  * @returns {Promise<void>}
  */
 export async function createStarterHorseForNewUser(
   user,
-  { breedName = defaultTemperamentBreed } = {},
+  { breedName = defaultTemperamentBreed, tendencyRng } = {},
 ) {
   try {
     // Equoria game-year convention: 1 game-year = 7 real days. A 3-game-year
@@ -242,6 +245,7 @@ export async function createStarterHorseForNewUser(
         // Equoria-8xxnf.13: dark ordinary white, conditioned on the starter's own markings.
         markingBias: starterBreedProfile?.markingBias,
         phenotype: starterPhenotype,
+        rng: tendencyRng,
       });
       await prisma.$executeRaw`
         UPDATE horses

@@ -247,8 +247,24 @@ export const markWelcomeSeen = async (req, res, next) => {
  * Increments the authenticated user's onboarding step.
  * When the user reaches step 10, also sets completedOnboarding: true.
  * Used by the OnboardingSpotlight component to drive the 10-step guided tour.
+ *
+ * The route mounts `advanceOnboarding`, which always draws the hidden
+ * tendencies from the OS source; no request can choose the source.
+ * advanceOnboardingHandler's `tendencyRng` is a test seam for those draws
+ * only, as createHorse has (Equoria-8cj34): a test makes the same starter
+ * horse with and without them.
+ *
+ * @param {{ tendencyRng?: () => number }} [options]
+ * @returns {(req: object, res: object, next: Function) => Promise<void>}
  */
-export const advanceOnboarding = async (req, res, next) => {
+export const advanceOnboardingHandler =
+  ({ tendencyRng } = {}) =>
+  (req, res, next) =>
+    advanceOnboardingDrawing(tendencyRng, req, res, next);
+
+export const advanceOnboarding = advanceOnboardingHandler();
+
+async function advanceOnboardingDrawing(tendencyRng, req, res, next) {
   try {
     const userId = req.user.id;
     const { horseName, breedId, gender } = req.body || {};
@@ -471,6 +487,7 @@ export const advanceOnboarding = async (req, res, next) => {
               // Equoria-8xxnf.13: dark ordinary white, conditioned on the starter's own markings.
               markingBias: breed.breedGeneticProfile?.markingBias,
               phenotype: starterPhenotype,
+              rng: tendencyRng,
             }),
             phenotype: starterPhenotype,
             imageUrl: rollCoatImageUrl(breed.name, starterPhenotype) ?? defaultHorseImageUrl,
@@ -569,4 +586,4 @@ export const advanceOnboarding = async (req, res, next) => {
     }
     next(new AppError('Failed to advance onboarding.', 500));
   }
-};
+}
