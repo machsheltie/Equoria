@@ -37,7 +37,10 @@
  *      module the scanner cannot name. A load is an import, an import(), a
  *      require, a createRequire loader (imported or destructured under any
  *      name) called in place or through the name it is bound to (any other
- *      use of createRequire cannot be named),
+ *      use of createRequire cannot be named, nor can a string key spelling
+ *      createRequire or require at a computed access, a quoted key or a
+ *      Reflect call, nor a use of node:module held under a name other than a
+ *      dotted member or a plain destructuring),
  *      jest.requireActual / requireMock, or process.getBuiltinModule. Packages
  *      are not entered. A `none` file is held to this rule instead of
  *      rule 1: it cannot load the database or start anything that does, so
@@ -60,7 +63,11 @@
  * the key of an object literal that holds it, or (exported only as default)
  * its own name. A shape it cannot resolve statically (a computed `import()`,
  * `require`, `createRequire`, a member it cannot find, an anonymous default
- * function, a listener it cannot follow) fails closed as cronUnreadable. A
+ * function, a listener it cannot follow, an emit on a receiver it cannot tie
+ * to its listeners) fails closed as cronUnreadable, and so does any value a
+ * test can reach by a name (an export, an object member, a factory's result,
+ * a member a constructor assigns) that the walk cannot resolve to a function
+ * or to a value that is no function. A
  * reached function that reaches no database operation (no Prisma model or raw
  * call, no use of the database client) cannot change a row; it needs no entry
  * of its own when its module is listed in cronModulesWithoutDatabase. A
@@ -70,12 +77,18 @@
  * or a new function under one, cannot miss the catalog.
  *
  * And, over the routers (checkRouteCatalog): every catalogued route is still
- * registered in the router allRowRouteRegistrations names, and its pattern
- * matches the address the app serves it at; every route registered on an
- * Express router in backend/ whose handlers reach an all-row or scopable entry
- * point (the same call walk) is catalogued, or listed in the allowlist's
- * routesReachingAllRowJob with its reason. A router the catalog cannot read
- * (`router.route()`, a Router() not bound to a name) fails closed.
+ * registered in the router allRowRouteRegistrations names, its pattern
+ * matches its address, and the address is where backend/app.mjs and the
+ * router registry (backend/app/routers.mjs) mount that router; every route
+ * registered on an Express router (express.Router(), Router() under any
+ * imported name, an express() app) in backend/ whose handlers reach an
+ * all-row or scopable entry point (the same call walk) is catalogued, or
+ * listed in the allowlist's routesReachingAllRowJob with its reason. An entry
+ * covers the first registration of its method and path only. A router the
+ * catalog cannot read (`router.route()`, `.param()`, a computed method, a
+ * Router() not bound to a name) fails closed, and so, in any file the
+ * registry reaches, does a registration on anything else (an imported
+ * router, a parameter, a chained registration).
  *
  * The allowlist (game-wide-lock-allowlist.json) names calls the scanner cannot
  * see are scoped or refused (an authorization suite that only gets 401/403, a
@@ -644,11 +657,12 @@ export function moduleLoads(source) {
   // name whose every call is a load (`const load = createRequire(url); load('x')`).
   // Any other use of it (passed on, aliased, a member call) is a load the
   // scanner cannot name.
-  // (Built from a string, which the scan blanks, so this file never spells a use.)
+  // (Built from two strings, which the scan blanks and which neither spells
+  // the name, so this file never spells a use.)
   // The loader under any local name: `import { createRequire as cr }`, or
   // `const { createRequire: cr } = nodeModule` (an object value spelled that
   // way counts too; an over-read fails closed).
-  const loader = 'createRequire';
+  const loader = ['create', 'Require'].join('');
   const loaderNames = new Set([loader]);
   for (const a of code.matchAll(
     new RegExp(`(?<![\\w$])${loader}\\s*(?:as\\s+|:\\s*)([A-Za-z_$][\\w$]*)`, 'g')
@@ -689,6 +703,42 @@ export function moduleLoads(source) {
       }
     } else {
       add(null, m.index);
+    }
+  }
+  // The loader's name or require's as a string key: a computed access or key
+  // (`m['createRequire']`, `{ ['createRequire']: cr } = m`, `globalThis['require']`),
+  // a quoted key (`{ 'createRequire': cr } = m`), or an argument of Reflect
+  // (`Reflect.get(m, 'createRequire')`). Read from the text with strings kept,
+  // since the scan above blanks them; the quotes must be code (not inside
+  // another string). Whatever it reaches is a load the scanner cannot name.
+  for (const s of real.matchAll(/(['"`])(?:createRequire|require)\1/g)) {
+    const end = s.index + s[0].length - 1;
+    const literal =
+      code[s.index] === s[1] && code[end] === s[1] && /^\s*$/.test(code.slice(s.index + 1, end));
+    const before = code.slice(Math.max(0, s.index - 400), s.index);
+    const keyed =
+      /\[\s*$/.test(before) ||
+      /^\s*:/.test(code.slice(end + 1)) ||
+      /(?<![\w$.])Reflect\s*\.\s*[A-Za-z]+\s*\([^()]*$/.test(before);
+    if (literal && keyed) add(null, s.index);
+  }
+  // node:module itself held under a name (`import m from 'node:module'`,
+  // `import * as m from 'module'`): a use of it other than a dotted member
+  // (`m.createRequire`, read above) or a plain destructuring is a computed
+  // access (`m['create' + 'Require']`, `Object.values(m)`, `Reflect.get(m, k)`)
+  // the scanner cannot name.
+  for (const imp of staticImports(source)) {
+    if (!/^(node:)?module$/.test(imp.specifier)) continue;
+    for (const name of [imp.defaultName, imp.namespace].filter(Boolean)) {
+      for (const u of code.matchAll(new RegExp(`(?<![\\w$.])${escapeRe(name)}(?![\\w$])`, 'g'))) {
+        const before = code.slice(0, u.index);
+        const after = code.slice(u.index + u[0].length);
+        if (/(?<![\w$.])import\s+[^;]*$/.test(before) && /^[\w$*{},\s]*from\b/.test(after))
+          continue;
+        if (/^\s*\.\s*[A-Za-z_$]/.test(after)) continue;
+        if (/\{[^{}[\]]*\}\s*=\s*$/.test(before)) continue;
+        add(null, u.index);
+      }
     }
   }
   return loads;
@@ -917,7 +967,7 @@ export function checkCronCatalog(root = repoRoot, allowlist = loadAllowlist()) {
 
   // Follow everything a run reaches, at any depth, across the repository
   // (game-wide-lock-cron-walk.mjs).
-  const walker = createCallWalker({ root, resolveLoad, need, unreadable });
+  const walker = createCallWalker({ root, resolveLoad, need, unreadable, strict: true });
   const followMethod = (name, chain) => {
     if (!service) return;
     if (!walker.visitClassMethod(service.abs, cronPaths.serviceClass, name, chain)) {
@@ -1105,25 +1155,63 @@ function routerSourceFiles(root) {
   return out;
 }
 
+/** The router registry: the one file that mounts every route module (backend/app/routers.mjs). */
+export const routerRegistry = 'backend/app/routers.mjs';
+/** The composition root that mounts the registry's routers on the app. */
+export const appRoot = 'backend/app.mjs';
+
+/**
+ * The backend source files the router registry reaches through static
+ * imports and re-exports (the files whose routes the app can serve), or an
+ * empty set when there is no registry.
+ */
+function registryClosure(root) {
+  const start = path.join(root, routerRegistry);
+  const out = new Set();
+  if (!fs.existsSync(start)) return out;
+  const queue = [start];
+  out.add(start);
+  while (queue.length > 0) {
+    const abs = queue.shift();
+    for (const load of moduleLoads(fs.readFileSync(abs, 'utf8'))) {
+      const target = resolveLoad(abs, load.specifier, root);
+      if (
+        target.kind === 'file' &&
+        target.rel.startsWith('backend/') &&
+        !out.has(target.abs) &&
+        !target.rel.split('/').some((part) => part === '__tests__' || part === 'tests')
+      ) {
+        out.add(target.abs);
+        queue.push(target.abs);
+      }
+    }
+  }
+  return out;
+}
+
 /**
  * The names `mod` binds an Express router to (`const router =
- * express.Router()`, `Router()`), at module level or inside a function, and
- * the Router() calls it does not bind to a name (which the catalog cannot
- * follow).
+ * express.Router()`, `Router()` under whatever name it is imported as, an app
+ * `express()`), at module level or inside a function, and the Router() calls
+ * it does not bind to a name (which the catalog cannot follow).
  */
 function routerBindings(mod) {
   const names = new Set();
   const unbound = [];
-  const fromExpress = (name) => /^express$/.test(mod.imports.get(name)?.specifier ?? '');
+  const expressImport = (name) => {
+    const imp = mod.imports.get(name);
+    return /^express$/.test(imp?.specifier ?? '') ? imp : null;
+  };
   const isRouterCall = (node) => {
     const callee = node?.type === 'CallExpression' ? node.callee : null;
+    const imp = callee?.type === 'Identifier' ? expressImport(callee.name) : null;
     return Boolean(
-      (callee?.type === 'Identifier' && callee.name === 'Router' && fromExpress('Router')) ||
+      (imp && (imp.kind === 'named' ? ['Router', 'default'].includes(imp.imported) : false)) ||
       (callee?.type === 'MemberExpression' &&
         !callee.computed &&
         callee.property.name === 'Router' &&
         callee.object.type === 'Identifier' &&
-        fromExpress(callee.object.name))
+        expressImport(callee.object.name))
     );
   };
   const bound = new Set();
@@ -1142,6 +1230,142 @@ function routerBindings(mod) {
   };
   scan(mod.ast);
   return { names, unbound };
+}
+
+/** The name a member expression's property spells (`a.b`, `a['b']`), or null when it is computed. */
+const memberName = (property, computed) =>
+  !computed && property.type === 'Identifier'
+    ? property.name
+    : property.type === 'Literal' && typeof property.value === 'string'
+      ? property.value
+      : null;
+
+/**
+ * Does `arg` read as a route path: a string or template that starts with `/`,
+ * a regular expression, or an array holding one?
+ */
+function routePathLike(arg) {
+  if (arg?.type === 'Literal') {
+    return Boolean(arg.regex) || (typeof arg.value === 'string' && arg.value.startsWith('/'));
+  }
+  if (arg?.type === 'TemplateLiteral') return arg.quasis[0].value.cooked.startsWith('/');
+  if (arg?.type === 'ArrayExpression') return arg.elements.some(routePathLike);
+  return false;
+}
+
+/** `prefix` and a route path joined as Express serves them (`/api/v1/admin` + `/` + `/x`). */
+export function joinRoute(prefix, routePathText) {
+  const joined = `${prefix}/${routePathText}`.replace(/\/+/g, '/');
+  return joined.length > 1 ? joined.replace(/\/$/, '') : joined;
+}
+
+/** Every node of an espree tree, depth first. */
+function* astNodes(node) {
+  if (!node || typeof node.type !== 'string') return;
+  yield node;
+  for (const [key, value] of Object.entries(node)) {
+    if (key === 'loc' || key === 'range') continue;
+    if (Array.isArray(value)) for (const v of value) yield* astNodes(v);
+    else if (value && typeof value.type === 'string') yield* astNodes(value);
+  }
+}
+
+/**
+ * Where the app mounts each router file: repository path -> the prefixes the
+ * app serves it under. Read from every `<x>.use('<path>', ..., <router>)` in
+ * backend/app.mjs (on the app its express() builds) and in
+ * backend/app/routers.mjs (on the routers it builds), following a name a file
+ * imports to the router file it loads (through the registry's re-exports),
+ * and a name app.mjs destructures from the registry's buildRouters() to the
+ * router the registry builds under that key.
+ */
+function routerMounts(root, walker) {
+  const out = new Map();
+  const files = [appRoot, routerRegistry].filter((f) => fs.existsSync(path.join(root, f)));
+  const registryAbs = path.join(root, routerRegistry);
+  const mods = new Map();
+  for (const rel of files) {
+    const mod = walker.visitNodes(path.join(root, rel), () => false, `${rel} mounts`)?.mod;
+    if (mod) mods.set(rel, mod);
+  }
+  const registry = mods.get(routerRegistry);
+  const fileNode = (mod, imp) => {
+    const target = resolveLoad(mod.abs, imp.specifier, root);
+    if (target.kind !== 'file') return null;
+    if (target.abs === registryAbs && registry && imp.kind === 'named') {
+      const local = registry.exports.get(imp.imported)?.local;
+      const inner = local ? registry.imports.get(local) : null;
+      return inner ? fileNode(registry, inner) : null;
+    }
+    return `file:${target.rel}`;
+  };
+  const edges = [];
+  for (const [rel, mod] of mods) {
+    const routers = routerBindings(mod).names;
+    const appNames = new Set();
+    for (const n of astNodes(mod.ast)) {
+      if (
+        n.type === 'VariableDeclarator' &&
+        n.id.type === 'Identifier' &&
+        routers.has(n.id.name) &&
+        n.init?.callee?.type === 'Identifier' &&
+        mod.imports.get(n.init.callee.name)?.imported === 'default'
+      ) {
+        appNames.add(n.id.name);
+      }
+    }
+    const nodeOf = (name) => {
+      if (appNames.has(name) && rel === appRoot) return 'app';
+      if (routers.has(name)) return `${rel}#${name}`;
+      const imp = mod.imports.get(name);
+      if (imp) return fileNode(mod, imp);
+      const def = mod.defs.get(name);
+      const callee = def?.type === 'Destructured' ? def.init?.callee : null;
+      const from = callee?.type === 'Identifier' ? mod.imports.get(callee.name) : null;
+      if (from && def.path?.length === 1) {
+        const target = resolveLoad(mod.abs, from.specifier, root);
+        if (target.kind === 'file' && target.abs === registryAbs)
+          return `${routerRegistry}#${def.path[0]}`;
+      }
+      return null;
+    };
+    for (const n of astNodes(mod.ast)) {
+      if (
+        n.type !== 'CallExpression' ||
+        n.callee.type !== 'MemberExpression' ||
+        n.callee.computed ||
+        n.callee.property.name !== 'use' ||
+        n.callee.object.type !== 'Identifier'
+      ) {
+        continue;
+      }
+      const prefix = routePath(n.arguments[0]);
+      const from = nodeOf(n.callee.object.name);
+      if (prefix === null || !from) continue;
+      for (const a of n.arguments.slice(1)) {
+        const to = a.type === 'Identifier' ? nodeOf(a.name) : null;
+        if (to) edges.push([from, prefix, to]);
+      }
+    }
+  }
+  const seen = new Set();
+  const walkMounts = (node, prefix) => {
+    if (seen.has(`${node} ${prefix}`)) return;
+    seen.add(`${node} ${prefix}`);
+    for (const [from, p, to] of edges) {
+      if (from !== node) continue;
+      const at = joinRoute(prefix, p);
+      if (to.startsWith('file:')) {
+        const rel = to.slice(5);
+        if (!out.has(rel)) out.set(rel, []);
+        if (!out.get(rel).includes(at)) out.get(rel).push(at);
+      } else {
+        walkMounts(to, at);
+      }
+    }
+  };
+  walkMounts('app', '');
+  return out;
 }
 
 /** The literal path a route registration names, or null. */
@@ -1193,8 +1417,20 @@ export function checkRouteCatalog(root = repoRoot, allowlist = loadAllowlist()) 
   };
 
   const routes = [];
-  for (const abs of routerSourceFiles(root)) {
+  // Files the registry reaches (served), and any other backend file that
+  // builds a Router (a stale catalogued route there is still seen).
+  const served = registryClosure(root);
+  const scanned = [...new Set([...served, ...routerSourceFiles(root)])].sort();
+  const unreadableRoute = (rel, n, message) =>
+    fail(rel, n.loc.start.line, 'routeUnreadable', message);
+  for (const abs of scanned) {
     const rel = path.relative(root, abs).split(path.sep).join('/');
+    const strictFile = served.has(abs);
+    const text = fs.readFileSync(abs, 'utf8');
+    const snippet = (node) => {
+      const t = text.slice(node.range[0], node.range[1]).replace(/s+/g, ' ');
+      return t.length > 60 ? `${t.slice(0, 57)}...` : t;
+    };
     let routers = null;
     const walked = walker.visitNodes(
       abs,
@@ -1203,34 +1439,56 @@ export function checkRouteCatalog(root = repoRoot, allowlist = loadAllowlist()) 
           const found = routerBindings(mod);
           routers = found.names;
           for (const call of found.unbound) {
-            fail(
+            unreadableRoute(
               rel,
-              call.loc.start.line,
-              'routeUnreadable',
+              call,
               'builds an Express router it does not bind to a name, so the route catalog cannot read its routes'
             );
           }
         }
-        if (
-          n.type !== 'CallExpression' ||
-          n.callee.type !== 'MemberExpression' ||
-          n.callee.computed ||
-          n.callee.object.type !== 'Identifier' ||
-          !routers.has(n.callee.object.name)
-        ) {
-          return false;
-        }
-        const method = n.callee.property.name;
-        if (method === 'route' || method === 'param') {
-          fail(
+        if (n.type !== 'CallExpression' || n.callee.type !== 'MemberExpression') return false;
+        const callee = n.callee;
+        const method = memberName(callee.property, callee.computed);
+        const onRouter = callee.object.type === 'Identifier' && routers.has(callee.object.name);
+        const receiver = snippet(callee.object);
+        if (onRouter && callee.computed) {
+          unreadableRoute(
             rel,
-            n.loc.start.line,
-            'routeUnreadable',
-            `registers through ${n.callee.object.name}.${method}(), which the route catalog cannot read; register each method with its path`
+            n,
+            `registers through a computed method ${receiver}[...](), which the route catalog cannot read; call the method by name`
           );
           return false;
         }
-        return routeMethods.has(method);
+        if (onRouter && (method === 'route' || method === 'param')) {
+          unreadableRoute(
+            rel,
+            n,
+            `registers through ${receiver}.${method}(), which the route catalog cannot read; register each method with its path`
+          );
+          return false;
+        }
+        if (onRouter) return routeMethods.has(method);
+        // In a file the registry reaches, a registration on anything the
+        // catalog does not recognise as a router (an imported router, a
+        // parameter, a chain of registrations, a computed method) fails closed.
+        const registers =
+          (callee.computed ||
+            routeMethods.has(method) ||
+            method === 'route' ||
+            method === 'param') &&
+          n.arguments.length >= 2 &&
+          routePathLike(n.arguments[0]);
+        if (strictFile && registers) {
+          const chained = callee.object.type === 'CallExpression';
+          unreadableRoute(
+            rel,
+            n,
+            chained
+              ? `chains a route registration onto another (${receiver}.${method ?? '[...]'}()), which the route catalog cannot read; register each on the router by name`
+              : `registers a route on ${receiver}, which the route catalog cannot tie to an Express router this file builds (an imported router, a parameter, a computed method); build the router in this file with express.Router() and register on it by name`
+          );
+        }
+        return false;
       },
       rel
     );
@@ -1265,24 +1523,48 @@ export function checkRouteCatalog(root = repoRoot, allowlist = loadAllowlist()) 
   const listed = Object.entries(allRowRouteRegistrations);
   const exempt = allowlist.routes ?? [];
   const usedExempt = new Set();
+  // A catalog or allowlist entry covers the first registration of its method
+  // and path in its router; a later registration of the same path (Express
+  // runs both) is checked on its own.
+  const registrations = new Map();
+  for (const r of routes) {
+    if (r.path === null) continue;
+    const k = `${r.file} ${r.method} ${r.path}`;
+    if (!registrations.has(k)) registrations.set(k, []);
+    registrations.get(k).push(r);
+  }
   for (const route of routes.filter((r) => r.reaches)) {
-    const same = (e) =>
-      e.router === route.file && e.method === route.method && e.path === route.path;
-    if (route.path !== null && listed.some(([, e]) => same(e))) continue;
-    const allowed = exempt.find(
-      (e) => e.file === route.file && e.method === route.method && e.path === route.path
-    );
+    const same = registrations.get(`${route.file} ${route.method} ${route.path}`) ?? [];
+    const first = same[0] === route;
+    if (
+      first &&
+      listed.some(
+        ([, e]) => e.router === route.file && e.method === route.method && e.path === route.path
+      )
+    ) {
+      continue;
+    }
+    const allowed = first
+      ? exempt.find(
+          (e) => e.file === route.file && e.method === route.method && e.path === route.path
+        )
+      : null;
     if (allowed) {
       usedExempt.add(allowed);
       continue;
     }
+    const again =
+      route.path !== null && !first
+        ? ` (registered ${same.length} times in this router; an entry covers the first registration, at line ${same[0].line}, only)`
+        : '';
     fail(
       route.file,
       route.line,
       'routeNotCatalogued',
-      `${route.method.toUpperCase()} ${route.path ?? '(a computed path)'} reaches ${route.reaches}; catalogue the route in allRowRoutes and allRowRouteRegistrations, or list it in routesReachingAllRowJob with the reason it does not run the job over every player's rows`
+      `${route.method.toUpperCase()} ${route.path ?? '(a computed path)'}${again} reaches ${route.reaches}; catalogue the route in allRowRoutes and allRowRouteRegistrations, or list it in routesReachingAllRowJob with the reason it does not run the job over every player's rows`
     );
   }
+  const mounts = routerMounts(root, walker);
   for (const [label, e] of listed) {
     const pattern = allRowRoutes.find(([l]) => l === label)?.[1];
     const route = routes.find(
@@ -1304,6 +1586,24 @@ export function checkRouteCatalog(root = repoRoot, allowlist = loadAllowlist()) 
         'routeCatalogStale',
         `${label}'s pattern does not match ${e.address}`
       );
+    } else {
+      // The address is where the app's mounts serve the router's path.
+      const served = (mounts.get(e.router) ?? []).map((prefix) => joinRoute(prefix, e.path));
+      if (served.length === 0) {
+        fail(
+          e.router,
+          route.line,
+          'routeCatalogStale',
+          `${label}: the check cannot find where ${appRoot} and ${routerRegistry} mount ${e.router} (a mount is \`<router>.use('<path>', <router>)\`), so it cannot tie ${e.address} to the route`
+        );
+      } else if (!served.includes(e.address)) {
+        fail(
+          e.router,
+          route.line,
+          'routeCatalogStale',
+          `${label}: the app serves ${e.method.toUpperCase()} ${e.path} of ${e.router} at ${served.join(', ')}, not ${e.address}`
+        );
+      }
     }
   }
   for (const [label] of allRowRoutes) {

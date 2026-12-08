@@ -29,14 +29,24 @@
 //     a member none of the returned values has fails closed; a factory's
 //     parameter is what the call passes for it;
 //   - a member assigned after its object is declared (`obj.m = fn`,
-//     `this.field.m = fn`) is a member of that object;
+//     `this.field.m = fn`) is a member of that object, and a member a class's
+//     constructor or method assigns (`this.m = fn`) is a member of its
+//     instances;
+//   - a member of a value (`make().m`, `o.api`) and a name an object pattern
+//     reads (`const { m } = make()`) resolve to that member;
 //   - `this.emit(...)` in a class that extends EventEmitter walks every
 //     listener the class registers with `this.on(...)`; a listener for one of
 //     its events registered on anything else fails closed;
 //   - `emitter.emit(...)` on a module-level Node EventEmitter (or a class that
-//     extends it) walks every listener registered on that emitter in its
-//     module, and, for a listener a subscribe wrapper takes as a parameter,
-//     the argument every backend caller of the wrapper passes.
+//     extends it), or on one a class holds in a field (`this.bus.emit`), walks
+//     every listener registered on that emitter in its module, and, for a
+//     listener a subscribe wrapper takes as a parameter, the argument every
+//     backend caller of the wrapper passes; `process.emit('event')` walks
+//     every `process.on('event', ...)` listener in the backend. An emit on
+//     any other receiver (a parameter, a local, another global, a package's
+//     value, a call's result), through a computed member, or of a computed
+//     process event fails closed. (A listener registered in walked code,
+//     `res.on('finish', fn)`, is walked there with the rest of the body.)
 //
 // Every function reached by a name a test can call is reported through
 // `need`, with the key of the function: an export, the key of an exported
@@ -61,7 +71,21 @@
 // cannot resolve, a subscribe wrapper used other than by calling it (passed
 // on, re-exported, loaded through import()). Members of values from packages, Node
 // built-ins and globals (`new Map()`, the logger's winston instance) are not
-// repository code and are not followed. A name a function binds itself (a
+// repository code and are not followed.
+//
+// With `strict` (the cron walk, where the names are what the catalog checks),
+// the default is to fail closed: a value a test can reach by a name (an
+// export, an object member, a factory's result, a member a constructor
+// assigns) that the walk cannot resolve to a function (named) or to a value
+// that is no function (a literal, an object or a class whose members are
+// named, an instance, a package's value built from no repository function)
+// fails, naming the file, the value's line and its shape: one of several
+// values (`a || b`, `c ? a : b`) when one may be a function, an array holding
+// a function, a package's or a global's value built from repository functions
+// (`new Map([[k, fn]])`, `Object.assign({}, { fn })`, `new Proxy(o, h)`), a
+// call or member the walk cannot resolve, a destructuring it cannot read, an
+// instance whose class neither defines nor assigns a member reached on it. A
+// callback passed straight to a call (`list.map(fn)`) is run, not held. A name a function binds itself (a
 // parameter, a local) is not a module binding: what it is assigned from is
 // part of the walked body, and a function passed in is walked where the
 // caller names it.
@@ -127,6 +151,23 @@ function patternNames(pattern, into) {
       patternNames(pattern.left, into);
       break;
     default:
+  }
+}
+
+/**
+ * The member path each name of an object pattern reads (`const { a, b: { c } } = v`
+ * reads a as ['a'] and c as ['b', 'c']). A name bound under a computed key, a
+ * rest element or an array pattern has no path.
+ */
+function destructuredPaths(pattern, prefix, into) {
+  if (pattern?.type !== 'ObjectPattern') return;
+  for (const p of pattern.properties) {
+    if (p.type !== 'Property') continue;
+    const key = keyName(p.key, p.computed);
+    if (!key) continue;
+    const value = p.value.type === 'AssignmentPattern' ? p.value.left : p.value;
+    if (value.type === 'Identifier') into.set(value.name, [...prefix, key]);
+    else destructuredPaths(value, [...prefix, key], into);
   }
 }
 
@@ -243,7 +284,7 @@ function unwrap(node) {
  * resolveLoad(fromAbs, specifier, root) is the check's resolver ({ kind: 'file', abs, rel } |
  * { kind: 'builtin' | 'process' | 'package' | 'database' } | { kind: 'unresolved' }).
  */
-export function createCallWalker({ root, resolveLoad, need, unreadable }) {
+export function createCallWalker({ root, resolveLoad, need, unreadable, strict = false }) {
   const modules = new Map();
   const visited = new Set();
   // The call graph the walk saw: function key -> keys it reaches, and the
@@ -321,8 +362,10 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
           } else {
             const bound = new Set();
             patternNames(d.id, bound);
+            const paths = new Map();
+            destructuredPaths(d.id, [], paths);
             for (const n of bound) {
-              mod.defs.set(n, { type: 'Destructured', init: d.init });
+              mod.defs.set(n, { type: 'Destructured', init: d.init, path: paths.get(n) ?? null });
               names.push(n);
             }
           }
@@ -410,6 +453,8 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
   const failed = { failed: true };
   const covered = { covered: true };
   const databaseClient = { external: true, database: true };
+  // `emit` on a Node EventEmitter whose listeners the walk followed.
+  const emitterHandled = { external: true, emitter: true };
 
   function resolveSpecifier(mod, specifier, chain) {
     const target = resolveLoad(mod.abs, specifier, root);
@@ -568,12 +613,45 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
           : binding(r.mod, n.name, chain);
       } else if (n.type === 'AwaitExpression' && r.scope) {
         r = { ...r, node: n.argument };
+      } else if (
+        n.type === 'MemberExpression' &&
+        !n.computed &&
+        n.object.type !== 'ThisExpression' &&
+        derefDepth < 30
+      ) {
+        // `make().wipe`, `o.api`, `config.limit`: the member of what the object is.
+        derefDepth += 1;
+        try {
+          r = member(
+            { mod: r.mod, node: n.object, name: null, scope: r.scope },
+            keyName(n.property, false),
+            chain,
+            r.mod.rel,
+            { quiet: true }
+          );
+        } finally {
+          derefDepth -= 1;
+        }
+      } else if (n.type === 'Destructured' && n.path && n.init && derefDepth < 30) {
+        // `const { wipe } = make()`: the member the pattern reads.
+        derefDepth += 1;
+        try {
+          let cur = { mod: r.mod, node: n.init, name: null, scope: r.scope };
+          for (const key of n.path) {
+            cur = member(cur, key, chain, r.mod.rel, { quiet: true });
+            if (!cur?.node && !cur?.namespace) break;
+          }
+          r = cur;
+        } finally {
+          derefDepth -= 1;
+        }
       } else {
         return n === r.node ? r : { ...r, node: n };
       }
     }
     return r;
   }
+  let derefDepth = 0;
 
   const exportNames = (mod, local) =>
     [...mod.exports].filter(([, e]) => e.local === local).map(([name]) => name);
@@ -744,6 +822,14 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
    */
   function followListeners(r, chain) {
     const at = `${chain} -> ${r.name ?? 'an event emitter'}.emit`;
+    if (r.name?.startsWith('this.') && !r.scope) {
+      followFieldListeners(r.mod, r.name.slice(5), at);
+      return;
+    }
+    if ([...r.mod.exports.values()].some((e) => e.value === r.node)) {
+      fail(r.mod.rel, 'exports an event emitter, so a listener can be registered anywhere', at);
+      return;
+    }
     if (!r.name || r.scope) {
       fail(
         r.mod.rel,
@@ -788,6 +874,99 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
       for (const c of children(n)) scan(c);
     };
     scan(mod.ast);
+  }
+
+  /**
+   * An emitter a class holds in a field (`bus = new EventEmitter()`,
+   * `this.bus = ...`): every `this.bus.on(...)` (and the other listener
+   * methods) in the module is followed; any other use of `this.bus` than a
+   * call of one of its emitter methods (it is passed on or returned) fails
+   * closed.
+   */
+  function followFieldListeners(mod, field, at) {
+    const parents = parentsOf(mod);
+    const scan = (n) => {
+      if (
+        n.type === 'MemberExpression' &&
+        n.object.type === 'ThisExpression' &&
+        !n.computed &&
+        keyName(n.property, false) === field
+      ) {
+        const parent = parents.get(n);
+        const assigned = parent?.type === 'AssignmentExpression' && parent.left === n;
+        const method =
+          parent?.type === 'MemberExpression' && parent.object === n && !parent.computed
+            ? keyName(parent.property, false)
+            : null;
+        const call = method ? parents.get(parent) : null;
+        if (
+          method &&
+          listenerMethods.has(method) &&
+          call?.type === 'CallExpression' &&
+          call.callee === parent
+        ) {
+          followListener(mod, call.arguments[1], call, at, new Set());
+        } else if (!assigned && !(method && emitterMethods.has(method))) {
+          fail(
+            mod.rel,
+            `passes the event emitter this.${field} on (line ${n.loc.start.line}), so the walk cannot find its listeners`,
+            at
+          );
+        }
+      }
+      for (const c of children(n)) scan(c);
+    };
+    scan(mod.ast);
+  }
+
+  /**
+   * `process.emit(event)`: every listener registered for that event on the
+   * global process (`process.on('event', fn)`, ...) in a backend module is
+   * followed. A computed event, emitted or registered, fails closed.
+   */
+  function followProcessListeners(mod, site, chain) {
+    const at = `${chain} -> process.emit`;
+    const event = literalSpecifier(site.arguments[0]);
+    if (event === null) {
+      fail(
+        mod.rel,
+        `emits a process event whose name is computed (line ${site.loc.start.line}), so the walk cannot find its listeners`,
+        at
+      );
+      return;
+    }
+    const registers = new RegExp(
+      `\\bprocess\\s*\\.\\s*(?:${[...listenerMethods].join('|')})\\s*\\(`
+    );
+    for (const abs of listBackendSources()) {
+      if (!registers.test(textOf(abs))) continue;
+      const m = moduleAt(abs, at);
+      if (!m || m.defs.has('process')) continue;
+      const scan = (n) => {
+        if (
+          n.type === 'CallExpression' &&
+          n.callee.type === 'MemberExpression' &&
+          !n.callee.computed &&
+          n.callee.object.type === 'Identifier' &&
+          n.callee.object.name === 'process' &&
+          listenerMethods.has(keyName(n.callee.property, false)) &&
+          !localShadows(m, n.callee.object)
+        ) {
+          const registered = literalSpecifier(n.arguments[0]);
+          if (registered === null) {
+            fail(
+              m.rel,
+              `registers a process listener for a computed event (line ${n.loc.start.line}), so the walk cannot tell whether ${mod.rel}'s process.emit('${event}') runs it`,
+              at
+            );
+          } else if (registered === event) {
+            followListener(m, n.arguments[1], n, at, new Set());
+          }
+        }
+        for (const c of children(n)) scan(c);
+      };
+      scan(m.ast);
+    }
   }
 
   /** The classes of `mod` that extend Node's EventEmitter. */
@@ -1049,10 +1228,48 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
     return false;
   }
 
-  /** Reach a value: walk it, and report the name a test can call it by. */
-  function reach(ref, chain, { callable } = {}) {
+  /**
+   * Reach a value: walk it, and report the names a test can call it by. With
+   * `strict` (the cron walk, where names are what is checked), a value a test
+   * can reach by a name (an export, an object member, a factory's result, a
+   * member a constructor assigns) that the walk cannot resolve to a function
+   * or to a value that is no function fails closed.
+   */
+  function reach(ref, chain, { callable, alsoNames = [] } = {}) {
+    // The names the reference itself carries (`export const wipe = make().wipe`
+    // is called as wipe whatever its value resolves to).
+    const outer =
+      ref?.mod && ref.name && !ref.scope && !ref.namespace
+        ? [...exportNames(ref.mod, ref.name), ...memberAliases(ref.mod, ref.name)]
+        : [];
+    // `export default <expression>` is called under whatever name a test imports it as.
+    const exportedValue =
+      ref?.mod && ref.name && ref.node && ref.mod.exports?.get(ref.name)?.value === ref.node;
+    const carried = [
+      ...(callable ? [callable] : []),
+      ...alsoNames,
+      ...outer,
+      ...(exportedValue ? [ref.name] : []),
+    ];
     const r = deref(ref, chain);
-    if (!r || r.external || r.failed || r.covered) return;
+    if (!r || r.external || r.covered) return;
+    const own =
+      r.name && !r.scope && r.mod && !r.namespace
+        ? [...exportNames(r.mod, r.name), ...memberAliases(r.mod, r.name)]
+        : [];
+    const named = carried.length > 0 || own.length > 0;
+    const label = carried.find((n) => n !== 'default') ?? own[0] ?? r.name ?? 'a value';
+    const opaque = (why, mod = r.mod) =>
+      fail(
+        mod.rel,
+        `${label} ${why}, so a test can call a function under that name the walk cannot follow`,
+        chain
+      );
+    if (r.failed) {
+      if (strict && named && r.unreported && !r.missing)
+        opaque(`is a value the walk cannot resolve: ${r.unreported}`, ref.mod ?? r.mod);
+      return;
+    }
     if (r.namespace) {
       for (const name of r.mod.exports.keys()) {
         reach(resolveExport(r.mod, name, chain), `${chain} -> ${name}`, { callable: name });
@@ -1074,17 +1291,14 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
       // function exported only as default is called under whatever name the
       // test imports it as; it is reported by its own name, and an anonymous
       // one fails closed.
-      const names = new Set(callable ? [callable] : []);
-      let isDefault = callable === 'default' || r.name === 'default';
-      if (r.name && !r.scope) {
-        for (const n of exportNames(r.mod, r.name)) names.add(n);
-        for (const n of memberAliases(r.mod, r.name)) names.add(n);
-      }
+      const names = new Set(carried);
+      let isDefault = r.name === 'default';
+      for (const n of own) names.add(n);
       if (names.delete('default')) isDefault = true;
       if (names.size === 0 && isDefault) {
-        const own = node.id?.name ?? (r.name && r.name !== 'default' ? r.name : null);
-        if (own) {
-          names.add(own);
+        const ownName = node.id?.name ?? (r.name && r.name !== 'default' ? r.name : null);
+        if (ownName) {
+          names.add(ownName);
         } else {
           fail(
             r.mod.rel,
@@ -1102,15 +1316,25 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
     }
     if (node.type === 'Destructured') {
       if (node.init) visit(r.mod, node.init, chain);
+      if (strict && named && node.init && !producedOutside(r.mod, node.init, chain)) {
+        opaque(
+          'is destructured in a form the walk cannot read (a computed key, a rest element or an array pattern)'
+        );
+      }
       return;
     }
     if (node.type === 'Uninitialized') {
-      for (const v of assignmentsTo(r.mod, r.name)) visit(r.mod, v, chain);
+      for (const v of assignmentsTo(r.mod, r.name)) {
+        if (strict && named)
+          reach({ mod: r.mod, node: v, name: null }, chain, { alsoNames: [...carried, ...own] });
+        else visit(r.mod, v, chain);
+      }
       return;
     }
     // A class or an object literal reached whole: each method is reached by
     // its own name (a test can call it as `x.method()`), everything else is
-    // walked.
+    // walked. A member a class's constructor or method assigns
+    // (`this.wipe = wipeAll`) is reached by its key too.
     if (isClass(node) || node.type === 'ObjectExpression') {
       const parts = isClass(node) ? node.body.body : node.properties;
       if (isClass(node) && node.superClass)
@@ -1118,26 +1342,48 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
       for (const m of parts) {
         const name = m.key ? keyName(m.key, m.computed) : null;
         if (m.computed && m.key) visit(r.mod, m.key, chain);
-        const named = name && name !== 'constructor';
-        if (m.value && isFunction(m.value) && named) {
+        const memberNamed = name && name !== 'constructor';
+        if (m.value && isFunction(m.value) && memberNamed) {
           reach({ mod: r.mod, node: m.value, name: null, scope: r.scope }, `${chain} -> ${name}`, {
             callable: name,
           });
-        } else if (m.value && named && unwrap(m.value).type === 'Identifier') {
+        } else if (m.value && memberNamed && unwrap(m.value).type === 'Identifier') {
           // A member that names a function (`{ wipe: wipeAll }`, `{ wipeAll }`)
           // is reached by its key, whether or not the function is exported.
           const target = deref({ mod: r.mod, node: m.value, name: null, scope: r.scope }, chain);
           if (target?.node && isFunction(target.node)) {
             reach(target, `${chain} -> ${name}`, { callable: name });
+          } else if (strict) {
+            reach(
+              { mod: r.mod, node: m.value, name: null, scope: r.scope },
+              `${chain} -> ${name}`,
+              {
+                callable: name,
+              }
+            );
           } else if (!r.scope) {
             visit(r.mod, m.value, chain);
           }
+        } else if (m.value && memberNamed && strict && !m.static) {
+          // Any other value under a key (a wrapper call, an array, ...).
+          reach({ mod: r.mod, node: m.value, name: null, scope: r.scope }, `${chain} -> ${name}`, {
+            callable: name,
+          });
         } else if (m.value) {
           if (!r.scope) visit(r.mod, m.value, chain);
         } else if (m.type === 'SpreadElement') {
           reach({ mod: r.mod, node: m.argument, name: null, scope: r.scope }, chain);
         } else if (!r.scope) {
           visit(r.mod, m, chain);
+        }
+      }
+      if (isClass(node) && strict) {
+        for (const [key, values] of thisAssignments(node)) {
+          for (const v of values) {
+            reach({ mod: r.mod, node: v, name: null, scope: r.scope }, `${chain} -> ${key}`, {
+              callable: key,
+            });
+          }
         }
       }
       return;
@@ -1180,16 +1426,31 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
         ) {
           reach(v, chain);
         }
+        if (strict && named && !(v?.node && isFunction(v.node))) {
+          const why = opaqueValue(v, chain);
+          if (why) opaque(`is what a factory returns, and it ${why}`, factory.mod);
+        }
       }
       resolvingFactories.delete(fKey);
       // A value that is itself a function the factory returns (a wrapper:
       // `export const purge = withRetry(purgeAll)`) is called by its own name.
-      if (returnsCallable && r.name && !r.scope) {
-        for (const n of [...exportNames(r.mod, r.name), ...memberAliases(r.mod, r.name)]) {
-          if (n !== 'default') need(n, chain, nodeKey(r.mod, node));
+      if (returnsCallable) {
+        const names = new Set([...carried, ...own]);
+        const isDefault = names.delete('default');
+        for (const n of names) need(n, chain, nodeKey(r.mod, node));
+        if (names.size === 0 && isDefault) {
+          fail(
+            r.mod.rel,
+            'exports what a factory returns, a function, only as an anonymous default, which a test can call under any name (export it by name)',
+            chain
+          );
         }
       }
       return;
+    }
+    if (strict && named) {
+      const why = opaqueValue(r, chain);
+      if (why) opaque(why);
     }
     visit(r.mod, node, chain);
   }
@@ -1215,6 +1476,256 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
     if (!id) return false;
     const origin = binding(mod, id.name, chain);
     return origin === null || Boolean(origin?.external);
+  }
+
+  /**
+   * A repository function held in `args` (a package's or a global's
+   * arguments: `new Map([[k, fn]])`, `Object.assign({}, { fn })`,
+   * `new Proxy(obj, ...)`), looking into object and array literals and into
+   * an object or array a name holds: a description of the first, or null. A
+   * function passed directly (a callback: `list.map(fn)`, `Array.from(x, () => ...)`)
+   * is not held: the call runs it, it does not hand it back.
+   */
+  function heldFunction(mod, args, scope, chain) {
+    const seen = new Set();
+    const look = (n, depth) => {
+      const a = unwrap(n);
+      if (!a || depth > 6 || seen.has(a)) return null;
+      seen.add(a);
+      if (isFunction(a)) return depth === 0 ? null : `a function (line ${a.loc.start.line})`;
+      if (a.type === 'SpreadElement') return look(a.argument, depth + 1);
+      if (a.type === 'ArrayExpression') {
+        for (const e of a.elements) {
+          const found = e ? look(e, depth + 1) : null;
+          if (found) return found;
+        }
+        return null;
+      }
+      if (a.type === 'ObjectExpression') {
+        for (const p of a.properties) {
+          const found = look(p.type === 'Property' ? p.value : p, depth + 1);
+          if (found) return found;
+        }
+        return null;
+      }
+      if (a.type === 'Identifier') {
+        const t = deref({ mod, node: a, name: null, scope }, chain);
+        if (t?.node && isFunction(t.node)) return depth === 0 ? null : `${a.name} (a function)`;
+        if (t?.node && ['ObjectExpression', 'ArrayExpression'].includes(t.node.type)) {
+          return look(t.node, depth + 1) ? `${a.name} (which holds a function)` : null;
+        }
+      }
+      return null;
+    };
+    for (const a of args) {
+      const found = look(a, 0);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  /**
+   * Is the call `n` (in `r`'s module and scope) a built-in method of a
+   * repository value that is no function (`list.map(...)`, `rows.filter(...)`,
+   * `Object.values(x).reduce(...)`)? It builds its result from its receiver
+   * and its arguments, like a package's or a global's call.
+   */
+  function builtinCall(r, n, chain) {
+    const callee = n.callee;
+    if (callee?.type !== 'MemberExpression' || callee.computed) return false;
+    const m = member(
+      { mod: r.mod, node: callee.object, name: null, scope: r.scope },
+      keyName(callee.property, false),
+      chain,
+      r.mod.rel,
+      { quiet: true }
+    );
+    if (m?.failed) return false;
+    const v = m?.node ? deref(m, chain) : m;
+    return !(v?.node && isFunction(v.node)) && !v?.failed;
+  }
+
+  /** Does the value `r` hold a function (as a member, an element, or in what a package builds from it)? */
+  function holdsFunction(r, chain) {
+    if (!r || r.external || r.covered) return false;
+    if (r.failed || r.namespace) return true;
+    const n = unwrap(r.node);
+    if (isFunction(n) || isClass(n)) return true;
+    if (['Literal', 'TemplateLiteral', 'BinaryExpression', 'UnaryExpression'].includes(n.type)) {
+      return false;
+    }
+    if (n.type === 'ObjectExpression' || n.type === 'ArrayExpression') {
+      return Boolean(
+        heldFunction(r.mod, [{ type: 'ArrayExpression', elements: [n] }], r.scope, chain)
+      );
+    }
+    if (
+      (n.type === 'CallExpression' || n.type === 'NewExpression') &&
+      !factoryOf({ ...r, node: n }, chain) &&
+      (producedOutside(r.mod, n, chain) || builtinCall(r, n, chain))
+    ) {
+      return (
+        Boolean(heldFunction(r.mod, n.arguments, r.scope, chain)) ||
+        (n.callee.type === 'MemberExpression' &&
+          holdsFunction(deref({ ...r, node: n.callee.object, name: null }, chain), chain))
+      );
+    }
+    return true;
+  }
+
+  /**
+   * Why the value `r` may hold a function a test can call that the walk
+   * cannot name, or null when it is a function, an object, a class or an
+   * instance (whose members are named), a factory's result, or no function.
+   */
+  function opaqueValue(r, chain, depth = 0, seen = new Set()) {
+    if (!r || r.external || r.covered || r.namespace) return null;
+    // A literal object's missing member is undefined, no function.
+    if (r.failed) return r.missing ? null : (r.unreported ?? null);
+    const n = unwrap(r.node);
+    // A value already being classified (a field that reads itself) is
+    // classified by its other values.
+    if (seen.has(n)) return null;
+    if (depth > 12) return `is nested deeper than the walk reads`;
+    seen.add(n);
+    const line = n.loc ? ` (line ${n.loc.start.line})` : '';
+    const sub = (node) =>
+      opaqueValue(deref({ ...r, node, name: null }, chain), chain, depth + 1, seen);
+    switch (n.type) {
+      case 'Literal':
+      case 'TemplateLiteral':
+      case 'BinaryExpression':
+      case 'UnaryExpression':
+      case 'UpdateExpression':
+      case 'ThisExpression':
+      case 'MetaProperty':
+      case 'Identifier':
+      case 'ObjectExpression':
+      case 'ClassExpression':
+      case 'ClassDeclaration':
+      case 'FunctionDeclaration':
+      case 'FunctionExpression':
+      case 'ArrowFunctionExpression':
+        return null;
+      case 'Unresolvable':
+        return n.what === 'a parameter of a factory' ? null : `is ${n.what}`;
+      case 'Uninitialized':
+        return null;
+      case 'ArrayExpression':
+        for (const e of n.elements) {
+          if (!e) continue;
+          const v = deref(
+            { ...r, node: e.type === 'SpreadElement' ? e.argument : e, name: null },
+            chain
+          );
+          if (v?.node && isFunction(v.node)) {
+            return `holds a function in an array${line}, which a test can call by its index`;
+          }
+          const why = opaqueValue(v, chain, depth + 1, seen);
+          if (why) return why;
+        }
+        return null;
+      case 'ConditionalExpression':
+      case 'LogicalExpression': {
+        const branches =
+          n.type === 'ConditionalExpression' ? [n.consequent, n.alternate] : [n.left, n.right];
+        for (const b of branches) {
+          const v = deref({ ...r, node: b, name: null }, chain);
+          if ((v?.node && isFunction(v.node)) || opaqueValue(v, chain, depth + 1, seen)) {
+            return `is one of several values${line}, and the walk cannot tell which`;
+          }
+        }
+        return null;
+      }
+      case 'SequenceExpression':
+        return sub(n.expressions[n.expressions.length - 1]);
+      case 'ChainExpression':
+        return sub(n.expression);
+      case 'AwaitExpression':
+        return sub(n.argument);
+      case 'NewExpression':
+      case 'CallExpression': {
+        if (n.type === 'NewExpression') {
+          const cls = deref({ ...r, node: n.callee, name: null }, chain);
+          if (cls?.node && isClass(cls.node)) return null;
+        }
+        if (factoryOf({ ...r, node: n }, chain)) return null;
+        if (producedOutside(r.mod, n, chain) || builtinCall(r, n, chain)) {
+          const held = heldFunction(r.mod, n.arguments, r.scope, chain);
+          return held ? `is built by a package or a global from ${held}${line}` : null;
+        }
+        return `is what a call the walk cannot resolve returns${line}`;
+      }
+      case 'MemberExpression': {
+        // `this.field.x`: what the class assigns to this.field, then its members.
+        const props = [];
+        let obj = n;
+        while (obj.type === 'MemberExpression' && !obj.computed) {
+          props.unshift(keyName(obj.property, false));
+          obj = obj.object;
+        }
+        if (obj.type === 'ThisExpression') {
+          const values = fieldValues(r.mod, props[0]);
+          if (values.length === 0) return `is a member of this the walk cannot find${line}`;
+          for (const value of values) {
+            let cur = { mod: r.mod, node: value, name: null };
+            for (const p of props.slice(1)) {
+              if (!cur?.node) break;
+              cur = member(cur, p, chain, r.mod.rel, { quiet: true });
+            }
+            const why = opaqueValue(cur?.node ? deref(cur, chain) : cur, chain, depth + 1, seen);
+            if (why) return why;
+          }
+          return null;
+        }
+        // `list[i]`, `Object.values(x)[0]`: an element of a value that holds no function is none.
+        if (n.computed) {
+          const holder = deref({ ...r, node: n.object, name: null }, chain);
+          return holdsFunction(holder, chain)
+            ? `is an element of a value that holds a function${line}`
+            : null;
+        }
+        return `is a member the walk cannot resolve${line}`;
+      }
+      case 'TaggedTemplateExpression': {
+        const id = rootIdentifier(n.tag);
+        const origin = id ? binding(r.mod, id.name, chain) : undefined;
+        return origin === null || origin?.external
+          ? null
+          : `is a tagged template the walk cannot resolve${line}`;
+      }
+      case 'Destructured':
+        return n.init && producedOutside(r.mod, n.init, chain)
+          ? null
+          : 'is destructured in a form the walk cannot read';
+      default:
+        return `is a ${n.type} the walk cannot resolve${line}`;
+    }
+  }
+
+  /** Member name -> the values a class's own code assigns to `this.<name>` (its constructor included). */
+  const thisAssigned = new Map();
+  function thisAssignments(cls) {
+    if (!thisAssigned.has(cls)) {
+      const out = new Map();
+      const scan = (n) => {
+        if (n !== cls && isClass(n)) return;
+        const left = n.type === 'AssignmentExpression' ? n.left : null;
+        if (
+          left?.type === 'MemberExpression' &&
+          left.object.type === 'ThisExpression' &&
+          !left.computed
+        ) {
+          const key = keyName(left.property, false);
+          if (!out.has(key)) out.set(key, []);
+          out.get(key).push(n.right);
+        }
+        for (const c of children(n)) scan(c);
+      };
+      scan(cls);
+      thisAssigned.set(cls, out);
+    }
+    return thisAssigned.get(cls);
   }
 
   /** The right-hand sides assigned to module-level `name` anywhere in `mod`. */
@@ -1247,9 +1758,11 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
       return resolveExport(r.mod, prop, chain) ?? notExported(r.mod, prop, chain);
     }
     const node = r.node;
-    const cannot = (what) => {
+    const cannot = (what, { missing = false } = {}) => {
       if (!quiet) fail(where, `${what}, so ${prop} cannot be resolved`, chain);
-      return failed;
+      return quiet
+        ? { failed: true, missing, unreported: `${what}, so ${prop} cannot be resolved` }
+        : failed;
     };
     const walkWhole = (n) => {
       visit(r.mod, n, chain);
@@ -1281,37 +1794,67 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
         for (const v of assigned.slice(1)) visit(r.mod, v, chain);
         return { mod: r.mod, node: assigned[0], name: null };
       }
-      return cannot(`${r.mod.rel} object ${r.name ?? ''} has no property ${prop}`);
+      return cannot(`${r.mod.rel} object ${r.name ?? ''} has no property ${prop}`, {
+        missing: true,
+      });
     }
     if (node.type === 'NewExpression' && isEmitterClass(r, node.callee, chain)) {
-      // An event emitter: emitting runs every listener registered on it.
+      // An event emitter: emitting runs every listener registered on it (and,
+      // for a repository subclass, every listener the class registers itself).
       visit(r.mod, node, chain);
-      if (prop === 'emit') followListeners(r, chain);
-      return external;
+      if (prop === 'emit') {
+        followListeners(r, chain);
+        const cls = deref({ mod: r.mod, node: node.callee, name: null, scope: r.scope }, chain);
+        if (cls?.node && isClass(cls.node)) followThisListeners(cls.mod, chain);
+      }
+      return emitterHandled;
     }
     if (isClass(node) || node.type === 'NewExpression') {
       const instance = node.type === 'NewExpression';
       if (instance && !r.scope && producedOutside(r.mod, node, chain)) {
         visit(r.mod, node, chain);
+        const held = strict ? heldFunction(r.mod, node.arguments, r.scope, chain) : null;
+        if (held) {
+          return cannot(
+            `${r.mod.rel} ${r.name ?? 'a value'} is built by a package or a global from ${held}, a value the walk cannot see into`
+          );
+        }
         return external;
       }
       let cls = instance
         ? deref({ mod: r.mod, node: node.callee, name: null, scope: r.scope }, chain)
         : r;
+      let outsideSuper = instance && !(cls?.node && isClass(cls.node)) && !cls?.failed;
       for (let i = 0; i < 20 && cls?.node && isClass(cls.node); i += 1) {
         for (const m of cls.node.body.body) {
           if (keyName(m.key, m.computed) === prop && (m.static ?? false) === !instance) {
             return { mod: cls.mod, node: m.value, name: null, scope: cls.scope };
           }
         }
-        cls = cls.node.superClass
-          ? deref({ mod: cls.mod, node: cls.node.superClass, name: null }, chain)
-          : null;
+        // A member a method or the constructor assigns (`this.wipe = wipeAll`).
+        if (instance) {
+          const assigned = thisAssignments(cls.node).get(prop) ?? [];
+          if (assigned.length > 0) {
+            for (const v of assigned.slice(1)) {
+              reach({ mod: cls.mod, node: v, name: null, scope: cls.scope }, chain, {
+                callable: prop,
+              });
+            }
+            return { mod: cls.mod, node: assigned[0], name: null, scope: cls.scope };
+          }
+        }
+        const superClass = cls.node.superClass;
+        cls = superClass ? deref({ mod: cls.mod, node: superClass, name: null }, chain) : null;
+        if (superClass && !(cls?.node && isClass(cls.node)) && !cls?.failed) outsideSuper = true;
       }
       if (cls?.failed) return failed;
-      // A field the constructor sets, or a method a package superclass has:
-      // the instance's whole class is walked.
-      if (instance) return walkWhole(node);
+      // A method a package's or a global's superclass has: the instance's whole class is walked.
+      if (instance && (outsideSuper || !strict)) return walkWhole(node);
+      if (instance) {
+        return cannot(
+          `${r.mod.rel} ${r.name ?? 'an instance'} is an instance of a class that neither defines nor assigns ${prop}`
+        );
+      }
       return cannot(`${r.mod.rel} class ${r.name ?? ''} has no static method ${prop}`);
     }
     if (isFunction(node)) {
@@ -1326,8 +1869,14 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
       return covered;
     }
     if (node.type === 'Destructured') {
-      if (node.init && !producedOutside(r.mod, node.init, chain)) visit(r.mod, node.init, chain);
-      return node.init && producedOutside(r.mod, node.init, chain) ? external : covered;
+      if (node.init && producedOutside(r.mod, node.init, chain)) return external;
+      if (node.init) visit(r.mod, node.init, chain);
+      if (strict) {
+        return cannot(
+          `${r.mod.rel} ${r.name ?? 'a value'} is destructured in a form the walk cannot read (a computed key, a rest element or an array pattern)`
+        );
+      }
+      return covered;
     }
     // A value a repository factory or an IIFE produced: the member is looked
     // up in what the factory returns (an object literal, a class instance, a
@@ -1371,7 +1920,34 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
     }
     if (producedOutside(r.mod, node, chain)) {
       visit(r.mod, node, chain);
+      const held = strict ? heldFunction(r.mod, node.arguments ?? [], r.scope, chain) : null;
+      if (held) {
+        return cannot(
+          `${r.mod.rel} ${r.name ?? 'a value'} is built by a package or a global from ${held}, a value the walk cannot see into`
+        );
+      }
       return external;
+    }
+    if (strict && ['ConditionalExpression', 'LogicalExpression'].includes(node.type)) {
+      // One of several values: the walk cannot tell which one a member comes from.
+      const branches =
+        node.type === 'ConditionalExpression'
+          ? [node.consequent, node.alternate]
+          : [node.left, node.right];
+      if (node.type === 'ConditionalExpression') visit(r.mod, node.test, chain);
+      const found = branches.map((b) =>
+        member({ mod: r.mod, node: b, name: null, scope: r.scope }, prop, chain, where, {
+          quiet: true,
+        })
+      );
+      if (found.every((f) => f.external || f.covered)) return covered;
+      return cannot(
+        `${r.mod.rel} ${r.name ?? 'a value'} is one of several values (line ${node.loc.start.line})`
+      );
+    }
+    if (strict) {
+      const why = opaqueValue({ ...r, node }, chain);
+      if (why) return cannot(`${r.mod.rel} ${r.name ?? 'a value'} ${why}`);
     }
     // An array, a literal, a repository call's result, any other expression.
     return walkWhole(node);
@@ -1586,24 +2162,38 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
     const followChain = (ref, parts, i, label) => {
       let current = ref;
       let path = label;
+      let lastProp;
       for (let k = i; k < parts.length; k += 1) {
         const p = parts[k];
         if (p.computed) {
           walk(p.property, p);
-          reach(current, `${chain} -> ${path}[...]`, {});
+          reach(current, `${chain} -> ${path}[...]`, lastProp ? { callable: lastProp } : {});
           return;
         }
         const prop = keyName(p.property, false);
         path = `${path}.${prop}`;
         current = member(current, prop, `${chain} -> ${path}`, mod.rel);
+        if (
+          prop === 'emit' &&
+          ((current?.external && !current.emitter) || current?.covered) &&
+          parents.get(p)?.type === 'CallExpression' &&
+          parents.get(p).callee === p
+        ) {
+          fail(
+            mod.rel,
+            `emits on ${path.slice(0, -'.emit'.length)}, ${current.covered ? 'a value the walk cannot tie to an emitter' : 'a value from a package or a global'}, so the walk cannot find its listeners (line ${p.loc.start.line})`,
+            chain
+          );
+        }
         if (!current || current.external || current.failed || current.covered) return;
+        lastProp = prop;
         const value = deref(current, chain);
         if (value?.node && isFunction(value.node)) {
           reach(value, `${chain} -> ${prop}`, { callable: prop });
           return;
         }
       }
-      reach(current, `${chain} -> ${path}`, {});
+      reach(current, `${chain} -> ${path}`, lastProp ? { callable: lastProp } : {});
     };
 
     // `a.b.c` on a module binding, `this.m` / `this.field.m`, or `(await import('x')).m`.
@@ -1670,9 +2260,51 @@ export function createCallWalker({ root, resolveLoad, need, unreadable }) {
     const noteDatabase = (n, name) =>
       dbOps.get(key).push(`${mod.rel}:${n.loc.start.line} ${name} (database client)`);
 
+    // `x.emit(...)` runs the listeners registered on x. On a module-level
+    // value, memberChain follows them (an emitter's listeners; a package's or
+    // a global's value fails closed there); on `this`, the class's; on the
+    // global `process`, every process listener in the backend. A receiver the
+    // walk cannot resolve (a parameter, a local, another global, a call's
+    // result) or a computed `emit` fails closed.
+    const emitCall = (n) => {
+      const callee = n.callee;
+      const where = `(line ${n.loc.start.line})`;
+      if (callee.computed) {
+        fail(
+          mod.rel,
+          `emits through a computed member ${where}, so the walk cannot find the listeners`,
+          chain
+        );
+        return;
+      }
+      let obj = callee.object;
+      while (obj.type === 'MemberExpression') obj = obj.object;
+      if (obj.type === 'ThisExpression') return;
+      if (obj.type === 'Identifier') {
+        const ref = lookup(obj, obj.name);
+        if (ref) return;
+        if (ref === null && obj.name === 'process' && callee.object === obj) {
+          followProcessListeners(mod, n, chain);
+          return;
+        }
+      }
+      fail(
+        mod.rel,
+        `emits on a value the walk cannot resolve ${where}, so it cannot find the listeners`,
+        chain
+      );
+    };
+
     function walk(n, parent) {
       // Every import() was read by the pre-scan below.
       if (n.type === 'ImportExpression') return;
+      if (
+        n.type === 'CallExpression' &&
+        n.callee.type === 'MemberExpression' &&
+        keyName(n.callee.property, n.callee.computed) === 'emit'
+      ) {
+        emitCall(n);
+      }
       if (n.type === 'Identifier' && isReference(n, parent) && loadsByName(n)) {
         fail(mod.rel, `loads modules through ${n.name}, which the walk cannot follow`, chain);
       }

@@ -95,6 +95,11 @@
       "reason": "schedule(userId) of the prune scheduler createPruneScheduler returns (notificationService's defaultPruneScheduler, under schedulePrune): queues pruneOldNotifications for the one user it is handed, which keeps that user's newest notifications; never another player's rows."
     },
     {
+      "name": "claimStamp",
+      "files": ["backend/modules/horses/services/staffFamiliarityService.mjs"],
+      "reason": "claimStamp(now) of each staff kind in the module's private tables (groom, rider, trainer) returns the extra columns a pair's daily accrual writes ({ lastAssignedAt: now } for a groom pair, {} otherwise); it builds an object and touches no rows. The accrual that spreads it into its updateMany (accrueStaffFamiliarityTx) is scoped to one pair's row id."
+    },
+    {
       "name": "stop",
       "files": ["backend/services/cronJobs.mjs"],
       "reason": "CronJobService.stop(): stops the scheduled tasks; runs no job."
