@@ -23,6 +23,16 @@
  * press, rider and trainer days with the per-pair accrual the nightly pass runs,
  * training over POST /api/v1/training/train, shows through the live scorer.
  * Nothing is mocked. Game days used are in the past.
+ *
+ * Every prior rider's familiarity (the 79, the 80 and above) is earned, never
+ * written: before the tests, each prior rider is assigned over the real route and
+ * gains its days, one game day at a time, through the real nightly pass
+ * (Equoria-40uae.2). A horse is sold through the real marketplace routes.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs
+ * accrueAssignedStaffFamiliarity over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -41,8 +51,8 @@ import { gameDayIndex, startOfGameDayIndex } from '../utils/gameTime.mjs';
 import { createAssignment } from '../modules/grooms/services/groomAssignmentService.mjs';
 import { groomHorse } from '../modules/grooms/services/groomCareService.mjs';
 import {
+  accrueAssignedStaffFamiliarity,
   accrueStaffFamiliarityTx,
-  openStaffFamiliarityTx,
 } from '../modules/horses/services/staffFamiliarityService.mjs';
 import { getTraitDefinition, playerTraitDefinition, traitRosterIds } from '../modules/traits/index.mjs';
 import { traitRevealSettings } from '../modules/traits/config/traitRevealSettings.mjs';
@@ -65,6 +75,9 @@ const horseIds = [];
 const fixtureTrainerIds = [];
 let user;
 let token;
+/** The player who buys a horse in the sale test. */
+let buyer;
+let buyerToken;
 
 /** Horse.epigeneticModifiers with the given active, hidden and dormant traits. */
 const traitsOf = ({ positive = [], negative = [], hidden = [], dormant = [] } = {}) => ({
@@ -75,8 +88,10 @@ const traitsOf = ({ positive = [], negative = [], hidden = [], dormant = [] } = 
 });
 const activeAdaptable = traitsOf({ positive: ['adaptable'] });
 const hiddenAdaptable = traitsOf({ hidden: ['adaptable'] });
-// Revealed once, switched off since: dormant is inert, like hidden.
-const dormantAdaptable = traitsOf({ positive: ['adaptable'], dormant: ['adaptable'] });
+// Revealed once, switched off since: dormant is inert, like hidden. The reveal
+// engine's switch-off moves the trait out of positive into dormant, so it is in
+// dormant only (traitRevealEngine.mjs).
+const dormantAdaptable = traitsOf({ dormant: ['adaptable'] });
 
 function makeHorse(label, { temperament = 'Independent', modifiers = traitsOf(), extra = {} } = {}) {
   return createTestHorse(
@@ -108,14 +123,14 @@ const makeGroom = (label, personality) =>
     },
   });
 
-const makeRider = (label, personality = 'methodical') =>
+const makeRider = (label, personality = 'methodical', owner = user) =>
   prisma.rider.create({
     data: {
       firstName: 'TestFixture',
       lastName: `e65c6-${label}-${RUN}`,
       personality,
       weeklyRate: 200,
-      userId: user.id,
+      userId: owner.id,
     },
   });
 
@@ -131,19 +146,19 @@ const makeTrainer = (label, personality) =>
     },
   });
 
-async function send(method, path, body) {
+async function send(method, path, body, as = token) {
   const csrf = await fetchCsrf(app);
   const agent = request(app);
   return agent[method](path)
-    .set('Authorization', `Bearer ${token}`)
+    .set('Authorization', `Bearer ${as}`)
     .set('Origin', ORIGIN)
     .set('Cookie', csrf.cookieHeader)
     .set('X-CSRF-Token', csrf.csrfToken)
     .send(body);
 }
 
-async function assignRider(riderId, horseId) {
-  const res = await send('post', '/api/v1/riders/assignments', { riderId, horseId });
+async function assignRider(riderId, horseId, as = token) {
+  const res = await send('post', '/api/v1/riders/assignments', { riderId, horseId }, as);
   expect(res.status).toBe(201);
   return res.body.data;
 }
@@ -163,21 +178,75 @@ const trainerPair = (horseId, trainerId) =>
 const groomPair = (horseId, groomId) =>
   prisma.groomHorseSynergy.findUnique({ where: { groomIdHorseId: { groomId, horseId } } });
 
-/** A rider pair of `horse` whose score is already `score` (a long shared history). */
-async function priorRider(horse, label, score) {
-  const rider = await makeRider(label);
-  await assignRider(rider.id, horse.id);
-  await prisma.horseRiderRelationship.update({
-    where: { horseRiderPair: { horseId: horse.id, riderId: rider.id } },
-    data: { score },
-  });
-  return rider;
+/**
+ * The horses whose prior rider has a long shared history, and how it is earned.
+ * Each prior rider is a Methodical rider (no clash with any of these horses),
+ * assigned over the real route, and gains `days` game days through the real
+ * nightly pass, so its score is whatever the game's own days add up to:
+ *   - base +2 a day, from a start of 0;
+ *   - a People Trusting horse's first rider starts at 5 (so 5 + 2 a day);
+ *   - an Insecure horse's first seven days give +1 each (7 + 2 a day after), so a
+ *     pair that starts at 0 can reach an odd score such as 79.
+ */
+const priorPlans = [
+  { key: 'start79', modifiers: traitsOf({ positive: ['adaptable'], negative: ['insecure'] }), days: 43, score: 79 },
+  { key: 'start80', modifiers: activeAdaptable, days: 40, score: 80 },
+  { key: 'start100', modifiers: activeAdaptable, days: 50, score: 100 },
+  { key: 'inertHidden', modifiers: hiddenAdaptable, days: 48, score: 96 },
+  { key: 'inertDormant', modifiers: dormantAdaptable, days: 48, score: 96 },
+  { key: 'inertAbsent', modifiers: traitsOf(), days: 48, score: 96 },
+  { key: 'stackBoth', modifiers: traitsOf({ positive: ['peopleTrusting', 'adaptable'] }), days: 38, score: 81 },
+  {
+    key: 'stackHidden',
+    modifiers: traitsOf({ positive: ['peopleTrusting'], hidden: ['adaptable'] }),
+    days: 45,
+    score: 95,
+  },
+  { key: 'ridersOnly', modifiers: activeAdaptable, days: 48, score: 96 },
+  { key: 'swap', modifiers: activeAdaptable, days: 45, score: 90 },
+  { key: 'lateReveal', modifiers: hiddenAdaptable, days: 43, score: 86 },
+  { key: 'rollback', modifiers: activeAdaptable, days: 44, score: 88 },
+  { key: 'sold', modifiers: activeAdaptable, days: 40, score: 80 },
+];
+
+/** key -> { horse, prior }: each horse with its prior rider, still assigned, at the plan's score. */
+const earned = {};
+
+/**
+ * Earn every plan's prior rider through the real nightly pass. All of them end
+ * on the same game day: a plan of `days` days has its rider assigned just before
+ * the pass for day (lastDay - days + 1), and the pass then runs once for each game
+ * day up to lastDay. No pass runs after this, so each prior rider stays at its
+ * score until a test assigns the horse a new rider.
+ */
+async function earnPriorRiders() {
+  const lastDay = Math.max(...priorPlans.map(plan => plan.days));
+  for (const plan of priorPlans) {
+    earned[plan.key] = {
+      horse: await makeHorse(plan.key, { modifiers: plan.modifiers }),
+      prior: await makeRider(`${plan.key}Prior`),
+    };
+  }
+  for (let n = 1; n <= lastDay; n += 1) {
+    for (const plan of priorPlans.filter(p => lastDay - p.days + 1 === n)) {
+      await assignRider(earned[plan.key].prior.id, earned[plan.key].horse.id);
+    }
+    await accrueAssignedStaffFamiliarity({ now: day(n) });
+  }
+  for (const plan of priorPlans) {
+    const { horse, prior } = earned[plan.key];
+    expect({ key: plan.key, ...(await riderPair(horse.id, prior.id)) }).toMatchObject({
+      key: plan.key,
+      score: plan.score,
+      activeAssignmentDays: plan.days,
+      lastAccruedGameDay: gameDayIndex(day(lastDay)),
+    });
+  }
 }
 
-/** A new rider for `horse` after a prior rider at `priorScore`; returns the new pair. */
-async function newRiderAfter(horse, label, priorScore) {
-  await priorRider(horse, `${label}Prior`, priorScore);
-  const rider = await makeRider(`${label}New`);
+/** Assign `horse` a new rider; returns the new pair. */
+async function newRider(horse, label) {
+  const rider = await makeRider(label);
   await assignRider(rider.id, horse.id);
   return riderPair(horse.id, rider.id);
 }
@@ -203,6 +272,7 @@ beforeAll(async () => {
   });
   token = generateTestToken({ id: user.id, email: user.email, role: 'user' });
   const ids = () => [...horseIds];
+  const userIds = () => [user, buyer].filter(Boolean).map(player => player.id);
   cleanup.add(() => prisma.groomInteraction.deleteMany({ where: { foalId: { in: ids() } } }), 'groomInteractions');
   cleanup.add(() => prisma.foalActivity.deleteMany({ where: { foalId: { in: ids() } } }), 'foalActivities');
   cleanup.add(() => prisma.groomHorseSynergy.deleteMany({ where: { horseId: { in: ids() } } }), 'groomSynergies');
@@ -211,13 +281,33 @@ beforeAll(async () => {
   cleanup.add(() => prisma.trainerAssignment.deleteMany({ where: { horseId: { in: ids() } } }), 'trainerAssignments');
   cleanup.add(() => prisma.trainingLog.deleteMany({ where: { horseId: { in: ids() } } }), 'trainingLogs');
   cleanup.add(() => prisma.xpEvent.deleteMany({ where: { userId: user.id } }), 'xpEvents');
+  // The sale: its notices, both ledger rows and the sale record.
+  cleanup.add(() => prisma.notification.deleteMany({ where: { userId: { in: userIds() } } }), 'notifications');
+  cleanup.add(() => prisma.userTransaction.deleteMany({ where: { userId: { in: userIds() } } }), 'userTransactions');
+  cleanup.add(() => prisma.horseSale.deleteMany({ where: { horseId: { in: ids() } } }), 'horseSales');
   // The pair rows go with their horse and their person (ON DELETE CASCADE).
   cleanup.add(() => cleanupTestHorses(prisma, horseIds), 'horses');
   cleanup.add(() => prisma.groom.deleteMany({ where: { userId: user.id } }), 'grooms');
-  cleanup.add(() => prisma.rider.deleteMany({ where: { userId: user.id } }), 'riders');
+  cleanup.add(() => prisma.rider.deleteMany({ where: { userId: { in: userIds() } } }), 'riders');
   cleanup.add(() => prisma.trainer.deleteMany({ where: { userId: user.id } }), 'trainers');
   cleanup.add(() => prisma.trainer.deleteMany({ where: { id: { in: [...fixtureTrainerIds] } } }), 'fixtureTrainers');
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: user.id } }), 'user');
+  cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds() } } }), 'users');
+
+  const buyerSuffix = randomBytes(5).toString('hex');
+  buyer = await prisma.user.create({
+    data: {
+      emailVerified: true,
+      username: `tfe65c6b-${buyerSuffix}`,
+      email: `tfe65c6b-${buyerSuffix}@example.com`,
+      password: 'irrelevant-not-a-login-test',
+      firstName: 'Adaptable',
+      lastName: 'Buyer',
+      money: 100000,
+    },
+  });
+  buyerToken = generateTestToken({ id: buyer.id, email: buyer.email, role: 'user' });
+
+  await earnPriorRiders();
 }, 60_000);
 
 afterAll(() => cleanup.run(), 60_000);
@@ -246,18 +336,17 @@ describe("a new rider's starting familiarity after a high prior rider", () => {
     [80, 10],
     [100, 10],
   ])('active Adaptable, prior rider at %i: the new rider starts at %i', async (prior, start) => {
-    const horse = await makeHorse(`start${prior}`, { modifiers: activeAdaptable });
-    const pair = await newRiderAfter(horse, `start${prior}`, prior);
+    const { horse } = earned[`start${prior}`];
+    const pair = await newRider(horse, `start${prior}New`);
     expect(pair).toMatchObject({ score: start, startingScore: start, activeAssignmentDays: 0 });
   });
 
   it.each([
-    ['hidden', hiddenAdaptable],
-    ['dormant', dormantAdaptable],
-    ['absent', traitsOf()],
-  ])('a %s Adaptable gives a new rider nothing, even after a prior rider at 95', async (label, modifiers) => {
-    const horse = await makeHorse(`inertStart-${label}`, { modifiers });
-    const pair = await newRiderAfter(horse, `inertStart-${label}`, 95);
+    ['hidden', 'inertHidden'],
+    ['dormant', 'inertDormant'],
+    ['absent', 'inertAbsent'],
+  ])('a %s Adaptable gives a new rider nothing, even after a prior rider at 96', async (label, key) => {
+    const pair = await newRider(earned[key].horse, `${key}New`);
     expect(pair).toMatchObject({ score: 0, startingScore: 0 });
   });
 
@@ -269,23 +358,20 @@ describe("a new rider's starting familiarity after a high prior rider", () => {
   });
 
   it('People Trusting with Adaptable starts at 10, not 15; with a hidden Adaptable, at 5', async () => {
-    const both = await makeHorse('stackBoth', {
-      modifiers: traitsOf({ positive: ['peopleTrusting', 'adaptable'] }),
+    // Prior riders at 81 (5 + 2 a day) and 95.
+    expect(await newRider(earned.stackBoth.horse, 'stackBothNew')).toMatchObject({
+      score: 10,
+      startingScore: 10,
     });
-    expect(await newRiderAfter(both, 'stackBoth', 80)).toMatchObject({ score: 10, startingScore: 10 });
-
-    const trustingOnly = await makeHorse('stackHidden', {
-      modifiers: traitsOf({ positive: ['peopleTrusting'], hidden: ['adaptable'] }),
-    });
-    expect(await newRiderAfter(trustingOnly, 'stackHidden', 95)).toMatchObject({
+    expect(await newRider(earned.stackHidden.horse, 'stackHiddenNew')).toMatchObject({
       score: 5,
       startingScore: 5,
     });
   });
 
   it('the start is a rider rule only: a new trainer and a new groom begin as usual', async () => {
-    const horse = await makeHorse('ridersOnly', { modifiers: activeAdaptable });
-    await priorRider(horse, 'ridersOnlyPrior', 95);
+    // Its prior rider is at 96.
+    const { horse } = earned.ridersOnly;
     const trainer = await makeTrainer('ridersOnly', 'focused');
     await assignTrainer(trainer.id, horse.id);
     expect(await trainerPair(horse.id, trainer.id)).toMatchObject({ score: 0, startingScore: 0 });
@@ -301,8 +387,8 @@ describe("a new rider's starting familiarity after a high prior rider", () => {
 
 describe('a returning rider resumes its pair and never gets the start again', () => {
   it('riders swap back and forth: each resumes its own score, and the +10 is given once', async () => {
-    const horse = await makeHorse('swap', { modifiers: activeAdaptable });
-    const loved = await priorRider(horse, 'swapLoved', 90);
+    // The loved rider is the earned prior rider, at 90.
+    const { horse, prior: loved } = earned.swap;
     const lovedRow = await riderPair(horse.id, loved.id);
 
     const fresh = await makeRider('swapFresh');
@@ -329,8 +415,8 @@ describe('a returning rider resumes its pair and never gets the start again', ()
   });
 
   it('a rider paired before Adaptable was revealed resumes at its own score; only a new rider gets 10', async () => {
-    const horse = await makeHorse('lateReveal', { modifiers: hiddenAdaptable });
-    await priorRider(horse, 'lateRevealPrior', 85);
+    // A hidden Adaptable, and a prior rider at 86.
+    const { horse } = earned.lateReveal;
     const early = await makeRider('lateRevealEarly');
     await assignRider(early.id, horse.id);
     expect(await riderPair(horse.id, early.id)).toMatchObject({ score: 0, startingScore: 0 });
@@ -449,32 +535,78 @@ describe('Adaptable cancels one point of a personality clash, for every kind of 
   });
 });
 
-describe('the start is part of the assigning transaction', () => {
-  it('a failed assignment leaves no pair; the real assignment then starts at 10', async () => {
-    const horse = await makeHorse('rollback', { modifiers: activeAdaptable });
-    await priorRider(horse, 'rollbackPrior', 88);
+describe("the start is part of the rider-assign route's transaction", () => {
+  it('when the pair cannot be written, the route undoes the whole assignment; the retry starts at 10', async () => {
+    // A prior rider at 88, still the horse's active rider.
+    const { horse, prior } = earned.rollback;
     const rider = await makeRider('rollback');
+    const priorAssignment = await prisma.riderAssignment.findFirst({
+      where: { horseId: horse.id, riderId: prior.id, isActive: true },
+    });
+    expect(priorAssignment).not.toBeNull();
 
-    await expect(
-      prisma.$transaction(async tx => {
-        await tx.riderAssignment.updateMany({
-          where: { horseId: horse.id, isActive: true },
-          data: { isActive: false },
-        });
-        await tx.riderAssignment.create({
-          data: { riderId: rider.id, horseId: horse.id, userId: user.id, isActive: true },
-        });
-        const opened = await openStaffFamiliarityTx(tx, { kind: 'rider', horseId: horse.id, staffId: rider.id });
-        expect(opened).toMatchObject({ score: 10, startingScore: 10 });
-        throw new Error('the rest of the assignment failed');
-      }),
-    ).rejects.toThrow('the rest of the assignment failed');
+    // The database refuses this one pair's row. The route has by then ended the
+    // prior rider's assignment and written the new one, in its own transaction.
+    const fn = `e40uae2_refuse_pair_${rider.id}`;
+    const trg = `e40uae2_refuse_pair_trg_${rider.id}`;
+    await prisma.$executeRawUnsafe(`
+      CREATE FUNCTION ${fn}() RETURNS trigger AS $$
+      BEGIN
+        IF NEW."riderId" = ${Number(rider.id)} THEN
+          RAISE EXCEPTION 'injected pair write failure (TestFixture-40uae2)';
+        END IF;
+        RETURN NEW;
+      END $$ LANGUAGE plpgsql`);
+    let refused;
+    try {
+      await prisma.$executeRawUnsafe(
+        `CREATE TRIGGER ${trg} BEFORE INSERT ON horse_rider_relationships FOR EACH ROW EXECUTE FUNCTION ${fn}()`,
+      );
+      refused = await send('post', '/api/v1/riders/assignments', { riderId: rider.id, horseId: horse.id });
+    } finally {
+      await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS ${trg} ON horse_rider_relationships`);
+      await prisma.$executeRawUnsafe(`DROP FUNCTION IF EXISTS ${fn}()`);
+    }
 
+    expect(refused.status).toBe(500);
+    // Nothing of the assignment stayed: no pair, no new assignment row, and the
+    // prior rider is still the horse's one active rider.
     expect(await riderPair(horse.id, rider.id)).toBeNull();
     expect(await prisma.riderAssignment.count({ where: { horseId: horse.id, riderId: rider.id } })).toBe(0);
+    expect(
+      await prisma.riderAssignment.findMany({
+        where: { horseId: horse.id, isActive: true },
+        select: { id: true, riderId: true },
+      }),
+    ).toEqual([{ id: priorAssignment.id, riderId: prior.id }]);
 
     await assignRider(rider.id, horse.id);
     expect(await riderPair(horse.id, rider.id)).toMatchObject({ score: 10, startingScore: 10 });
+  });
+});
+
+describe('a sold horse keeps its riding history', () => {
+  it("the new owner's first rider starts at 10 after the seller's rider reached 80", async () => {
+    // The seller's prior rider earned 80 with the horse.
+    const { horse, prior } = earned.sold;
+    const listed = await send('post', '/api/v1/marketplace/list', { horseId: horse.id, price: 400 });
+    expect(listed.status).toBe(200);
+    const bought = await send('post', `/api/v1/marketplace/buy/${horse.id}`, {}, buyerToken);
+    expect(bought.status).toBe(200);
+    expect(await prisma.horse.findUnique({ where: { id: horse.id }, select: { userId: true } })).toEqual({
+      userId: buyer.id,
+    });
+    // The seller's rider stays with the seller; the pair it built stays with the horse.
+    expect(await prisma.riderAssignment.count({ where: { horseId: horse.id, isActive: true } })).toBe(0);
+    expect(await riderPair(horse.id, prior.id)).toMatchObject({ score: 80 });
+
+    const firstRider = await makeRider('soldFirst', 'methodical', buyer);
+    await assignRider(firstRider.id, horse.id, buyerToken);
+    expect(await riderPair(horse.id, firstRider.id)).toMatchObject({
+      score: 10,
+      startingScore: 10,
+      activeAssignmentDays: 0,
+    });
   });
 });
 
