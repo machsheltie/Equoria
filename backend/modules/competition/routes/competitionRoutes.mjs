@@ -36,8 +36,8 @@ router.get('/', queryRateLimiter, auth, listOpenShows);
  * Nothing beta-facing called this — the frontend `competitionsApi` never
  * referenced `/enter-show`; only test mocks/backend tests did. There is no
  * UI to keep working, so the instant path is removed outright rather than
- * delegated. Players use `POST /api/shows/create` then
- * `POST /api/competition/enter`; the nightly cron scores shows at day 7.
+ * delegated. Players use `POST /api/v1/shows/create` then
+ * `POST /api/v1/competition/enter`; the nightly cron scores shows at day 7.
  *
  * `mutationRateLimiter` is kept so the deprecation response still carries
  * standard rate-limit headers (locked by competition-rate-limiting.test).
@@ -49,7 +49,7 @@ router.post('/enter-show', mutationRateLimiter, auth, (req, res) => {
   return res.status(410).json({
     success: false,
     message:
-      'The instant enter-and-run competition path has been removed. Shows now use a 7-day deferred window: create a show with POST /api/shows/create, enter horses with POST /api/competition/enter, and the nightly cron scores it 7 days after creation.',
+      'The instant enter-and-run competition path has been removed. Shows now use a 7-day deferred window: create a show with POST /api/v1/shows/create, enter horses with POST /api/v1/competition/enter, and the nightly cron scores it 7 days after creation.',
   });
 });
 
@@ -354,7 +354,7 @@ router.post('/execute', mutationRateLimiter, auth, (req, res) => {
   return res.status(410).json({
     success: false,
     message:
-      'On-demand competition execution has been removed. Shows are scored automatically by the nightly cron 7 days after creation (the 7-day deferred-window model). Use POST /api/shows/create and POST /api/competition/enter.',
+      'On-demand competition execution has been removed. Shows are scored automatically by the nightly cron 7 days after creation (the 7-day deferred-window model). Use POST /api/v1/shows/create and POST /api/v1/competition/enter.',
   });
 });
 
