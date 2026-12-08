@@ -502,3 +502,127 @@ describe('whole-genome assay validation reports malformed stored lists instead o
     expect(validateGenomeAssays(validShell(), options)).toEqual({ valid: true, errors: [] });
   });
 });
+
+// Equoria-8xxnf.10 Codex round (REVISE at 3ade76079): a stored call is JSON
+// that may hold any value in any field. Assay linkage diagnostics describe a
+// stored value without coercing it, so a value that cannot become a string
+// (toString null, a throwing toString or Symbol.toPrimitive, a Symbol, a
+// null-prototype object, an array holding one) comes back as a validation
+// error, never a TypeError.
+describe('assay linkage reports malformed stored call fields instead of throwing', () => {
+  const sw1Assay = Object.values(assayRegistry).find(entry => entry.targetId === 'MITF_SW1');
+  const sw1Call = { variantId: 'MITF_SW1', assembly: 'EquCab3.0', callKind: 'INDEL', assayId: sw1Assay.assayId };
+  const options = { asOfDate: '2026-12-07' };
+  const throwingToString = {
+    toString() {
+      throw new Error('toStringCalled');
+    },
+  };
+  const throwingToPrimitive = {
+    [Symbol.toPrimitive]() {
+      throw new Error('toPrimitiveCalled');
+    },
+  };
+  const cyclic = {};
+  cyclic.self = cyclic;
+  const malformedValues = [
+    ['an object with toString null', () => ({ toString: null })],
+    ['a JSON-parsed object with toString null', () => JSON.parse('{"toString":null,"valueOf":null}')],
+    ['an object whose toString throws', () => throwingToString],
+    ['an object whose Symbol.toPrimitive throws', () => throwingToPrimitive],
+    ['a Symbol', () => Symbol('storedSymbol')],
+    ['a BigInt', () => 10n],
+    ['a nested array holding a toString-null object', () => [[{ toString: null }], [1, [2]]]],
+    ['a nested array holding a BigInt', () => [[10n]]],
+    ['a null-prototype object', () => Object.create(null)],
+    ['a cyclic object', () => cyclic],
+  ];
+  const expectedCodeByField = {
+    variantId: 'assayTargetMismatch',
+    assembly: 'assayAssemblyMismatch',
+    callKind: 'assayCallKindMismatch',
+    assayId: 'missingAssayId',
+  };
+  const cases = Object.entries(expectedCodeByField).flatMap(([field, code]) =>
+    malformedValues.map(([label, make]) => [field, label, make, code]),
+  );
+
+  it.each(cases)('validateAssayCallLinkage returns errors when %s is %s', (field, _label, make, code) => {
+    for (const linkageOptions of [options, { allowHistorical: true }]) {
+      const call = { ...sw1Call, [field]: make() };
+      let result;
+      expect(() => {
+        result = validateAssayCallLinkage(call, linkageOptions);
+      }).not.toThrow();
+      expect(result.valid).toBe(false);
+      expect(result.errors.map(error => error.code)).toContain(code);
+      for (const error of result.errors) {
+        expect(typeof error.detail).toBe('string');
+      }
+    }
+  });
+
+  const placements = [
+    [
+      'a phased call',
+      (genome, call) => (genome.chromosomes.ECA16.copies[0].phasedVariants[0] = { ...call, phaseQuality: 'DIRECT' }),
+    ],
+    [
+      'an unphased call',
+      (genome, call) => {
+        genome.chromosomes.ECA16.copies[0].phasedVariants = [];
+        genome.chromosomes.ECA16.phaseResolution = 'UNRESOLVED';
+        genome.chromosomes.ECA16.unphasedCalls = [{ ...call, dosage: 1 }];
+      },
+    ],
+    ['an unplaced call', (genome, call) => (genome.unplacedCalls = [{ ...call, dosage: 1 }])],
+  ];
+  const validShell = () => ({
+    schemaVersion: 2,
+    sexChromosomes: 'XX',
+    chromosomes: {
+      ECA16: {
+        copies: [
+          { copyId: 'A', phasedVariants: [{ ...sw1Call, phaseQuality: 'DIRECT' }] },
+          { copyId: 'B', phasedVariants: [] },
+        ],
+        unphasedCalls: [],
+        phaseResolution: 'RESOLVED',
+      },
+    },
+    unplacedCalls: [],
+    legacyObservations: [],
+    legacyRawValues: [],
+    migrationProvenance: null,
+  });
+  const genomeCases = placements.flatMap(([where, place]) =>
+    cases.map(([field, label, make]) => [where, field, label, place, make]),
+  );
+
+  it.each(genomeCases)(
+    'validateGenomeAssays returns errors when %s stores %s as %s',
+    (_where, field, _label, place, make) => {
+      const genome = validShell();
+      place(genome, { ...sw1Call, [field]: make() });
+      let result;
+      expect(() => {
+        result = validateGenomeAssays(genome, options);
+      }).not.toThrow();
+      expect(result.valid).toBe(false);
+    },
+  );
+
+  it('leaves well-formed phased and unphased calls valid and adds no linkage error to a well-formed unplaced call', () => {
+    for (const [where, place] of placements.slice(0, 2)) {
+      const genome = validShell();
+      place(genome, sw1Call);
+      expect([where, validateGenomeAssays(genome, options)]).toEqual([where, { valid: true, errors: [] }]);
+    }
+    // SW1 has a chromosome, so the genome validator alone refuses it as unplaced.
+    const genome = validShell();
+    placements[2][1](genome, sw1Call);
+    expect(validateGenomeAssays(genome, options).errors).toEqual([
+      { code: 'placedVariantUnplaced', variantId: 'MITF_SW1' },
+    ]);
+  });
+});

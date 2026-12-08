@@ -117,6 +117,37 @@ export function canPreserveArchivedAssay(assayId, { registry = assayRegistry } =
   return getAssay(assayId, { registry }) !== null;
 }
 
+/**
+ * A diagnostic label for a value read from a stored call or a registry entry.
+ * Never coerces the value: a string, number, boolean, bigint, null or
+ * undefined is printed, anything else is named by its kind only, so a value
+ * that cannot become a string (toString null, a throwing toString or
+ * Symbol.toPrimitive, a Symbol, a null-prototype object) never throws.
+ *
+ * @param {unknown} value
+ * @returns {string}
+ */
+function describeValue(value) {
+  switch (typeof value) {
+    case 'string':
+      return value;
+    case 'number':
+    case 'boolean':
+    case 'bigint':
+    case 'undefined':
+      return String(value);
+    case 'symbol':
+      return 'a symbol';
+    case 'function':
+      return 'a function';
+    default:
+      if (value === null) {
+        return 'null';
+      }
+      return Array.isArray(value) ? 'an array' : 'an object';
+  }
+}
+
 function normalizeName(value) {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
 }
@@ -309,13 +340,13 @@ export function validateAssayCallLinkage(
   if (!assay) {
     return {
       valid: false,
-      errors: [{ code: 'unknownAssay', detail: `Unknown assayId ${call.assayId}` }],
+      errors: [{ code: 'unknownAssay', detail: `Unknown assayId ${describeValue(call.assayId)}` }],
     };
   }
   if (call.variantId !== assay.targetId) {
     errors.push({
       code: 'assayTargetMismatch',
-      detail: `Assay ${assay.assayId} targets ${assay.targetId}, got ${call.variantId}`,
+      detail: `Assay ${describeValue(assay.assayId)} targets ${describeValue(assay.targetId)}, got ${describeValue(call.variantId)}`,
     });
   }
   // A missing provider build never skips the check: it falls back to the
@@ -324,25 +355,25 @@ export function validateAssayCallLinkage(
   if (assemblies.size === 0) {
     errors.push({
       code: 'assayAssemblyUnknown',
-      detail: `Assay ${assay.assayId} records no assembly and ${assay.targetId} has no mapped build`,
+      detail: `Assay ${describeValue(assay.assayId)} records no assembly and ${describeValue(assay.targetId)} has no mapped build`,
     });
   } else if (!assemblies.has(call.assembly)) {
     errors.push({
       code: 'assayAssemblyMismatch',
-      detail: `Assay ${assay.assayId} accepts ${[...assemblies].join(' or ')}, got ${call.assembly}`,
+      detail: `Assay ${describeValue(assay.assayId)} accepts ${[...assemblies].map(describeValue).join(' or ')}, got ${describeValue(call.assembly)}`,
     });
   }
   if (targetKindConflicts(assay, getVariant(assay.targetId))) {
     errors.push({
       code: 'assayTargetKindMismatch',
-      detail: `Assay ${assay.assayId} lists ${assay.targetKind}, but the variant registry disagrees for ${assay.targetId}`,
+      detail: `Assay ${describeValue(assay.assayId)} lists ${describeValue(assay.targetKind)}, but the variant registry disagrees for ${describeValue(assay.targetId)}`,
     });
   }
   const allowedKinds = allowedCallKindsByTargetKind[assay.targetKind];
   if (allowedKinds && !allowedKinds.has(call.callKind)) {
     errors.push({
       code: 'assayCallKindMismatch',
-      detail: `Assay ${assay.assayId} (${assay.targetKind}) does not match callKind ${call.callKind}`,
+      detail: `Assay ${describeValue(assay.assayId)} (${describeValue(assay.targetKind)}) does not match callKind ${describeValue(call.callKind)}`,
     });
   }
   if (!allowHistorical) {
@@ -354,7 +385,7 @@ export function validateAssayCallLinkage(
     if (!disclosure.eligible && !errors.some(error => error.code === disclosure.reason)) {
       errors.push({
         code: disclosure.reason,
-        detail: `Assay ${assay.assayId} not eligible: ${disclosure.reason}`,
+        detail: `Assay ${describeValue(assay.assayId)} not eligible: ${disclosure.reason}`,
       });
     }
   }
