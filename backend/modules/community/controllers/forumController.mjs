@@ -38,6 +38,7 @@ import {
 // Equoria-10fyr (owner ruling BF-09B-10): a player's mutes hide those authors' threads
 // and posts from that player only; a block hides them both ways (Q-DESK-490 B).
 import { forumHidingFor, hiddenAuthorIdsFor } from '../services/playerBlocks.mjs';
+import { findThreadPageHidingWriters } from '../services/forumThreadActivity.mjs';
 
 /** In-memory dedup map: key = `${userId}:${threadId}`, value = timestamp of last view increment */
 const _viewLog = new Map();
@@ -129,7 +130,8 @@ const threadSort = [
  * GET /api/forum/threads?section=&page= (or ?cursor=&limit=)
  * Returns threads for a section, pinned first, then by lastActivityAt desc.
  * A numbered-page request (?page, no cursor) also gets the section's `total`;
- * a cursor request does not pay for the count.
+ * a cursor request does not pay for the count. For a viewer who hides some writers,
+ * reply counts and activity leave those writers' posts out (Equoria-qvwlv).
  */
 export async function getThreads(req, res) {
   const { section } = req.query;
@@ -153,20 +155,33 @@ export async function getThreads(req, res) {
       ...visibleTo(req.user?.id),
       ...notBy(hiddenIds),
     };
+    // Equoria-qvwlv: a reply by a writer hidden from this viewer is neither counted
+    // nor allowed to bump the thread for them, as the thread page leaves it out.
+    const include = {
+      author: { select: { id: true, username: true } },
+      _count: { select: { posts: { where: { status: 'published', ...notBy(hiddenIds) } } } },
+    };
+    const page =
+      hiddenIds.length > 0
+        ? findThreadPageHidingWriters(prisma, {
+            section,
+            viewerId: req.user.id,
+            hiddenIds,
+            limit,
+            cursor,
+            skip,
+            include,
+          })
+        : findKeysetPage(args => prisma.forumThread.findMany(args), {
+            where,
+            sort: threadSort,
+            limit,
+            cursor,
+            skip,
+            extra: { include },
+          });
     const [{ items: threads, pageInfo }, total] = await Promise.all([
-      findKeysetPage(args => prisma.forumThread.findMany(args), {
-        where,
-        sort: threadSort,
-        limit,
-        cursor,
-        skip,
-        extra: {
-          include: {
-            author: { select: { id: true, username: true } },
-            _count: { select: { posts: { where: { status: 'published' } } } },
-          },
-        },
-      }),
+      page,
       cursor ? Promise.resolve(undefined) : prisma.forumThread.count({ where }),
     ]);
 
