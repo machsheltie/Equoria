@@ -34,7 +34,17 @@ describe('NavPanel — full exposure', () => {
     expect(screen.getByRole('link', { name: 'Conformation Shows' })).toBeInTheDocument();
     // Owner ruling 2026-10-26 (q89, Equoria-q4uem.9): the Breeding Hall is gone; breeding
     // happens on a stallion's page. Old contract: Breeding was a nav link.
-    expect(screen.queryByRole('link', { name: /breeding/i })).not.toBeInTheDocument();
+    // Owner ruling 2026-12-07 (BF-02-WORLD-DESTINATIONS, Equoria-rouwz) adds the Breeding
+    // Specialist World page, so the retired Hall is matched by its own name and route
+    // ("Breeding"/"Breed" -> /breeding) instead of any link containing "breeding".
+    expect(screen.queryByRole('link', { name: /^breed(ing)?$/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryAllByRole('link').filter((a) => a.getAttribute('href') === '/breeding')
+    ).toHaveLength(0);
+    expect(screen.getByRole('link', { name: 'Breeding Specialist' })).toHaveAttribute(
+      'href',
+      '/breeding-specialist'
+    );
     // q249 adds Horse Marketplace beside Marketplace, so the name is matched exactly.
     expect(screen.getByRole('link', { name: 'Marketplace' })).toBeInTheDocument();
     // Owner ruling 2026-12-04 (Equoria-h3b6u / BF-02): Messages stays in the top HUD bar;
