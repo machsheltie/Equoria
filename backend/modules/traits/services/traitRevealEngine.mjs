@@ -53,7 +53,8 @@
  * switch it off before 3." Gentle or Patient care uses Fearful's groom-care rule
  * above. And on a day of life before age 3 that ends with Confident active, an
  * active Insecure becomes dormant with no roll of its own, and a dormant one
- * cannot turn back on that day (the settings' activeTraitSwitchOff). Hidden or
+ * cannot turn back on that day (the settings' activeTraitSwitchOff, applied by
+ * rules/activeTraitSwitchOff.mjs). Hidden or
  * dormant Confident does nothing; from age 3 nothing changes.
  *
  * Every number lives in modules/traits/config/traitRevealSettings.mjs, and each
@@ -77,6 +78,7 @@ import {
 } from '../../../utils/gameTime.mjs';
 import { traitRarities, traitRevealSettings } from '../config/traitRevealSettings.mjs';
 import { logTraitAssignment } from './traitHistoryService.mjs';
+import { applyActiveTraitSwitchOff } from '../rules/activeTraitSwitchOff.mjs';
 
 const isCount = v => Number.isInteger(v) && v >= 0;
 const isChance = v => typeof v === 'number' && v >= 0 && v <= 1;
@@ -292,45 +294,9 @@ export function applyTraitDay(traits, day, settings, rng) {
     }
   }
 
-  applyActiveTraitSwitchOff(next, changes, day, settings, ruled);
+  // Insecure (Q-DESK-513): an active Confident switches it off before age 3.
+  applyActiveTraitSwitchOff(next, changes, day, settings.activeTraitSwitchOff, ruled);
   return { traits: next, changes };
-}
-
-/** A trait is active when it is revealed (positive / negative) and not hidden or dormant. */
-const isActiveIn = (traits, trait) =>
-  (traits.positive.includes(trait) || traits.negative.includes(trait)) &&
-  !traits.hidden.includes(trait) &&
-  !traits.dormant.includes(trait);
-
-/**
- * Insecure (Q-DESK-513; settings.activeTraitSwitchOff): at the end of a day of life up to the
- * rule's last day (before age 3), when the rule's `byTrait` is active, an active listed trait
- * becomes dormant with no roll. A trait reactivated earlier the same day is put back as it was
- * (no change reported); one revealed from hidden the same day is reported revealed, then
- * switched off. Mutates `next` and `changes`.
- */
-function applyActiveTraitSwitchOff(next, changes, day, settings, ruled) {
-  for (const [trait, rule] of Object.entries(settings.activeTraitSwitchOff ?? {})) {
-    const polarity = ruled.get(trait)?.polarity;
-    if (
-      !polarity ||
-      !Number.isInteger(day.dayOfLife) ||
-      day.dayOfLife > rule.lastDayOfLife ||
-      !isActiveIn(next, rule.byTrait) ||
-      !isActiveIn(next, trait)
-    ) {
-      continue;
-    }
-    next.positive = next.positive.filter(t => t !== trait);
-    next.negative = next.negative.filter(t => t !== trait);
-    next.dormant.push(trait);
-    const reactivated = changes.findIndex(c => c.trait === trait && c.change === 'reactivated');
-    if (reactivated >= 0) {
-      changes.splice(reactivated, 1);
-    } else {
-      changes.push({ trait, change: 'switchedOff', polarity });
-    }
-  }
 }
 
 /**
