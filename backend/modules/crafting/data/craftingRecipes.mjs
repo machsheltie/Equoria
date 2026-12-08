@@ -18,13 +18,14 @@
  *   - comingSoon: true for crafted items that do not score yet (owner ruling q32,
  *     2026-10-23); the client says "Coming soon" and no effect.
  *   - isCosmetic: true if no stat bonus
- *   - disciplines (saddles and bridles only): the disciplines the item is made
- *     for, as in the tack shop catalogue; empty = All Purpose. Ridden show
+ *   - disciplines (saddles, bridles and halters only): the disciplines the item
+ *     is made for, as in the tack shop catalogue; empty = All Purpose. Ridden show
  *     scoring reads it (owner decision A, Equoria-k1p62): discipline tack +5 in
- *     its own discipline, All Purpose +2 anywhere.
+ *     its own discipline, All Purpose +2 anywhere. Conformation Shows read a
+ *     halter's (owner ruling 2026-12-08, Q-DESK-530): empty = a Basic Halter, +2.
  */
 
-import { tackBonusLabel } from '../../economy/index.mjs';
+import { conformationTackBonusLabel, tackBonusLabel } from '../../economy/index.mjs';
 
 const recipes = [
   // ── Tier 0 — Basic cosmetic tack ─────────────────────────────────────────
@@ -39,7 +40,9 @@ const recipes = [
     resultName: 'Handcrafted Halter',
     resultCategory: 'halter',
     isCosmetic: true,
-    comingSoon: true,
+    // A Basic Halter: +2 in Conformation Shows (owner ruling 2026-12-08, Q-DESK-530).
+    disciplines: [],
+    bonus: conformationTackBonusLabel([]),
   },
   {
     id: 'cloth-blanket',

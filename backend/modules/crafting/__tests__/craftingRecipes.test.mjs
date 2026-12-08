@@ -27,11 +27,13 @@ describe('craftingRecipes', () => {
     expect(craftingRecipes.length).toBeGreaterThanOrEqual(4);
   });
 
-  // Owner ruling q32 (2026-10-23): only a saddle or bridle has effect text; any
-  // other crafted item is marked comingSoon.
-  it('only saddles and bridles carry a bonus; everything else is comingSoon', () => {
+  // Owner ruling q32 (2026-10-23): only a scoring item has effect text; any
+  // other crafted item is marked comingSoon. Old contract: only saddles and
+  // bridles scored. Owner ruling 2026-12-08 (Q-DESK-530): a Basic Halter, the
+  // Handcrafted Halter included, gives +2 in Conformation Shows, so halters score.
+  it('only saddles, bridles and halters carry a bonus; everything else is comingSoon', () => {
     for (const recipe of craftingRecipes) {
-      if (['saddle', 'bridle'].includes(recipe.resultCategory)) {
+      if (['saddle', 'bridle', 'halter'].includes(recipe.resultCategory)) {
         expect(typeof recipe.bonus).toBe('string');
         expect(recipe.comingSoon).toBeUndefined();
       } else {

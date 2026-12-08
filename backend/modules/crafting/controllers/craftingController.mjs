@@ -242,7 +242,7 @@ export async function craftItem(req, res) {
       itemId: recipe.result,
       category: recipe.resultCategory,
       name: recipe.resultName,
-      // Only a saddle or bridle has effect text; the rest is marked comingSoon (q32).
+      // Only scoring items (saddles, bridles, halters) have effect text; the rest is marked comingSoon (q32).
       ...(recipe.bonus ? { bonus: recipe.bonus } : {}),
       ...(recipe.comingSoon ? { comingSoon: true } : {}),
       isCosmetic: recipe.isCosmetic,

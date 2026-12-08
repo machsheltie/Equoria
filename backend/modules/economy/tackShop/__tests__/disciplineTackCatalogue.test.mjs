@@ -23,7 +23,9 @@ const disciplineNames = Object.values(DISCIPLINES);
 const allRecipes = ['saddle', 'bridle', 'halter', 'blanket', 'cosmetic'].flatMap(craftedItemRecipes);
 const drivingDisciplines = ['Combined Driving', 'Fine Harness', 'Harness Racing', 'Pleasure Driving'];
 const visible = items => items.filter(item => !item.isLegacyAlias);
-const discipline5 = items => visible(items).filter(item => item.disciplines.length > 0);
+// Owner ruling 2026-12-08 (Q-DESK-529 C): the All Purpose Harness lists the
+// four driving disciplines but is All Purpose (+2), not a +5 discipline item.
+const discipline5 = items => visible(items).filter(item => item.disciplines.length > 0 && !item.allPurpose);
 
 describe('one +5 saddle or harness and one +5 bridle per discipline (q02, q03)', () => {
   it('has exactly one discipline saddle or harness per discipline, each for that discipline alone', () => {
@@ -56,11 +58,17 @@ describe('one +5 saddle or harness and one +5 bridle per discipline (q02, q03)',
     expect(allPurpose.map(item => item.id).sort()).toEqual(['all-purpose-bridle', 'all-purpose-saddle']);
   });
 
+  // Old contract: every All Purpose item read '+2 all disciplines'. Owner ruling
+  // 2026-12-08 (Q-DESK-529 C): the All Purpose Saddle adds nothing in driving,
+  // and the All Purpose Harness adds +2 in the four driving disciplines only.
   it('labels every scoring item with what it scores', () => {
+    const allPurposeLabels = {
+      'all-purpose-saddle': '+2 all disciplines except driving',
+      'all-purpose-bridle': '+2 all disciplines',
+      'all-purpose-harness': '+2 in Combined Driving, Fine Harness, Harness Racing and Pleasure Driving shows',
+    };
     for (const item of [...tackCatalogItems('saddle'), ...tackCatalogItems('bridle')]) {
-      expect(item.bonus).toBe(
-        item.disciplines.length === 0 ? '+2 all disciplines' : `+5 in ${item.disciplines[0]} shows`,
-      );
+      expect(item.bonus).toBe(allPurposeLabels[item.id] ?? `+5 in ${item.disciplines[0]} shows`);
     }
   });
 
@@ -92,7 +100,9 @@ describe('the four hallucinated crafted items are gone (q05)', () => {
 describe('tack that does not score is Coming soon with no effect text (q32)', () => {
   // Decorations were exempt until Equoria-dqnz1 (owner q32/q23): they score
   // only in parades, which are Coming soon, so they are non-scoring too.
-  const scoring = ['saddle', 'bridle'];
+  // Old contract: only saddles and bridles scored. Owner rulings 2026-12-08
+  // (Q-DESK-530, Q-DESK-531): halters and lead ropes score in Conformation Shows.
+  const scoring = ['saddle', 'bridle', 'halter', 'leadRope'];
 
   it('marks every non-scoring shop item comingSoon and strips effect fields', () => {
     const items = allTackItems().filter(item => !scoring.includes(item.category));
@@ -106,7 +116,7 @@ describe('tack that does not score is Coming soon with no effect text (q32)', ()
   });
 
   it('marks non-scoring crafted recipes comingSoon and strips effect text', () => {
-    const recipes = allRecipes.filter(r => !['saddle', 'bridle'].includes(r.resultCategory));
+    const recipes = allRecipes.filter(r => !scoring.includes(r.resultCategory));
     expect(recipes.length).toBeGreaterThan(0);
     for (const recipe of recipes) {
       expect(recipe.comingSoon).toBe(true);
@@ -137,5 +147,72 @@ describe('tack catalog images resolve to real PNGs on disk (Equoria-wa0xz, Equor
     const allPurposeBridle = tackCatalogItems('bridle').find(i => i.id === 'all-purpose-bridle');
     expect(allPurposeBridle.image).toBe('/images/tack/all-purpose-bridle.png');
     expect(existsSync(fileURLToPath(new URL('images/tack/show-lead-rope.png', publicDir)))).toBe(true);
+  });
+});
+
+/**
+ * Owner rulings 2026-12-08 for Equoria-2ioxx: Q-DESK-529 C (an All Purpose
+ * Harness, 500 coins, +2 in the four driving disciplines), Q-DESK-530 (Basic
+ * Halters +2 in Conformation Shows), Q-DESK-531 B (the Show Halter and Show Lead
+ * Rope as strong as regular tack, "+5 presentation in Conformation Shows").
+ */
+describe('specialized tack (Equoria-2ioxx)', () => {
+  const byId = Object.fromEntries(allTackItems().map(item => [item.id, item]));
+
+  it('sells an All Purpose Harness in the saddle place for the four driving disciplines at 500', () => {
+    expect(byId['all-purpose-harness']).toMatchObject({
+      category: 'saddle',
+      name: 'All Purpose Harness',
+      cost: 500,
+      allPurpose: true,
+      harness: true,
+      disciplines: drivingDisciplines,
+    });
+    expect(byId['all-purpose-harness'].comingSoon).toBeUndefined();
+  });
+
+  it('marks the four discipline harnesses and no saddle as a harness', () => {
+    const harnesses = tackCatalogItems('saddle').filter(item => item.harness === true && !item.isLegacyAlias);
+    expect(harnesses.map(item => item.id).sort()).toEqual([
+      'all-purpose-harness',
+      'combined-driving-harness',
+      'fine-harness',
+      'harness-racing-harness',
+      'pleasure-driving-harness',
+    ]);
+  });
+
+  it('sells a Show Lead Rope at 500 with its drawn art, in its own lead rope place', () => {
+    expect(byId['show-lead-rope']).toMatchObject({
+      category: 'leadRope',
+      name: 'Show Lead Rope',
+      cost: 500,
+      disciplines: ['Conformation'],
+      image: '/images/tack/show-lead-rope.png',
+      bonus: '+5 presentation in Conformation Shows',
+    });
+    expect(byId['show-lead-rope'].comingSoon).toBeUndefined();
+  });
+
+  it('the Show Halter is for Conformation Shows and no longer Coming soon', () => {
+    expect(byId['show-halter']).toMatchObject({
+      category: 'halter',
+      disciplines: ['Conformation'],
+      bonus: '+5 presentation in Conformation Shows',
+    });
+    expect(byId['show-halter'].comingSoon).toBeUndefined();
+  });
+
+  it('every Basic Halter counts +2 in Conformation Shows and is no longer Coming soon', () => {
+    const basic = [
+      byId['leather-halter'],
+      byId['foal-halter'],
+      craftedItemRecipes('halter').find(recipe => recipe.result === 'crafted-basic-halter'),
+    ];
+    for (const item of basic) {
+      expect(item.disciplines).toEqual([]);
+      expect(item.bonus).toBe('+2 presentation in Conformation Shows');
+      expect(item.comingSoon).toBeUndefined();
+    }
   });
 });

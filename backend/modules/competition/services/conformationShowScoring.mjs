@@ -14,13 +14,15 @@
  *              + (handlerScore * 0.20)
  *              + (horse.bondScore * 0.08)
  *              + (synergyScore * 0.07)
- *   Clamped to integer [0, 100].
+ *   Clamped to [0, 100], then the halter and lead rope points are added flat
+ *   (Equoria-2ioxx) and the total rounded to an integer.
  */
 
 import logger from '../../../utils/logger.mjs';
 import { conformationClasses } from '../../../constants/schema.mjs';
 
 import { calculateOverallConformation } from '../../horses/index.mjs';
+import { conformationTackPoints } from '../rules/tackScoring.mjs';
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -223,13 +225,18 @@ export function calculateSynergy(temperament, personality) {
  * Calculate final conformation show score — AC1.
  *
  * Formula:
- *   finalScore = (conformationScore * 0.65)
+ *   judged     = (conformationScore * 0.65)
  *              + (handlerScore * 0.20)
  *              + (horse.bondScore * 0.08)
- *              + (synergyScore * 0.07)
- *   Result is clamped to integer [0, 100]. No random factor.
+ *              + (synergyScore * 0.07), clamped to [0, 100]
+ *   finalScore = round(judged + tackPoints). No random factor.
  *
- * @param {Object} horse - Horse with conformationScores, bondScore, temperament
+ * tackPoints (Equoria-2ioxx, owner rulings 2026-12-08 Q-DESK-530 and Q-DESK-531
+ * B): the Show Halter and the Show Lead Rope +5 each and a Basic Halter +2, "as
+ * strong as regular tack", so, like a saddle and bridle in a ridden show, they
+ * are flat points on top of the judged score (0..10; the total is 0..110).
+ *
+ * @param {Object} horse - Horse with conformationScores, bondScore, temperament, tack
  * @param {Object} groom - Groom with showHandlingSkill, personality
  * @param {string} className - Conformation class name (validated against conformationClasses)
  * @returns {Object} Scoring breakdown including finalScore
@@ -261,9 +268,12 @@ export function calculateConformationShowScore(horse, groom, className) {
   const synergyScore = calculateSynergy(horse.temperament, personality);
   const synergyComponent = synergyScore * conformationShowConfig.temperamentWeight;
 
-  // 5. Final score — integer clamped to [0, 100], no random factor
+  // 5. Halter and lead rope points (Equoria-2ioxx), flat on top of the judged score
+  const tackPoints = conformationTackPoints(horse.tack);
+
+  // 6. Final score — judged part clamped to [0, 100], plus tack, integer, no random factor
   const rawScore = conformationComponent + handlerComponent + bondComponent + synergyComponent;
-  const finalScore = Math.round(Math.min(100, Math.max(0, rawScore)));
+  const finalScore = Math.round(Math.min(100, Math.max(0, rawScore)) + tackPoints);
 
   logger.info(
     `[conformationShowService] Score: ${finalScore} for horse ${horse.name ?? horse.id} with handler ${groom.name ?? groom.id}`,
@@ -280,6 +290,7 @@ export function calculateConformationShowScore(horse, groom, className) {
       bondComponent: Math.round(bondComponent * 10) / 10,
       synergyScore,
       synergyComponent: Math.round(synergyComponent * 10) / 10,
+      tackPoints,
     },
     weights: {
       conformation: conformationShowConfig.conformationWeight,

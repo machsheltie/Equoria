@@ -31,6 +31,13 @@ describe('tackCategoryLabel', () => {
     }
   });
 
+  // Equoria-2ioxx (owner ruling 2026-12-08, Q-DESK-531): the Show Lead Rope is
+  // stored in its own lead rope place.
+  it('reads the lead rope category as words', () => {
+    expect(tackCategoryLabel('leadRope')).toBe('Lead Rope');
+    expect(knownTackCategoryLabels.leadRope).toBe('Lead Rope');
+  });
+
   it('an unknown or missing category never surfaces raw', () => {
     expect(tackCategoryLabel(['hoof', 'boots'].join('_'))).toBe('Tack');
     expect(tackCategoryLabel(undefined)).toBe('Tack');

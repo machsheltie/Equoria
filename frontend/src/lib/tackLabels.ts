@@ -12,6 +12,7 @@ const tackCategoryLabels: Readonly<Record<string, string>> = Object.freeze({
   saddle: 'Saddle',
   bridle: 'Bridle',
   halter: 'Halter',
+  leadRope: 'Lead Rope',
   saddlePad: 'Saddle Pad',
   legWraps: 'Leg Wraps',
   reins: 'Reins',

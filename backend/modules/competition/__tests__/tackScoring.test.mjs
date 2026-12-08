@@ -17,7 +17,13 @@ import { describe, it, expect } from '@jest/globals';
 import { tackCatalogItems } from '../../economy/index.mjs';
 import { craftedItemRecipes } from '../../crafting/index.mjs';
 import { isKnownDiscipline } from '../rules/disciplineRules.mjs';
-import { allPurposeTackPoints, disciplineTackPoints, tackItemDisciplines, tackPoints } from '../rules/tackScoring.mjs';
+import {
+  allPurposeTackPoints,
+  conformationTackPoints,
+  disciplineTackPoints,
+  tackItemDisciplines,
+  tackPoints,
+} from '../rules/tackScoring.mjs';
 
 const allPurpose = 'All Purpose';
 
@@ -72,6 +78,9 @@ for (const discipline of disciplines) {
 }
 Object.assign(expectedClassification.saddle, {
   'all-purpose-saddle': allPurpose,
+  // Owner ruling 2026-12-08 (Q-DESK-529 C): the All Purpose Harness is made for
+  // the four driving disciplines (+2 there; see the driving tests below).
+  'all-purpose-harness': drivingDisciplines,
   // Sold as multi-discipline saddles; now the first discipline they listed.
   'jumping-saddle': ['Show Jumping'],
   'western-saddle': ['Western Pleasure'],
@@ -145,9 +154,14 @@ describe('tackPoints (decision A, flat points)', () => {
     }
   });
 
-  it('All Purpose tack scores +2 each in every discipline', () => {
+  // Old contract (2026-10-23): the All Purpose pair scored +4 in every discipline.
+  // Owner ruling 2026-12-08 (Q-DESK-529 C): in the four driving disciplines the
+  // All Purpose Saddle adds nothing (a harness takes the saddle's place); the All
+  // Purpose Bridle keeps its +2 everywhere.
+  it('All Purpose tack scores +2 each in every discipline, except the saddle in driving', () => {
     for (const discipline of disciplines) {
-      expect(tackPoints({ saddle: 'all-purpose-saddle', bridle: 'all-purpose-bridle' }, discipline)).toBe(4);
+      const saddle = drivingDisciplines.includes(discipline) ? 0 : 2;
+      expect(tackPoints({ saddle: 'all-purpose-saddle', bridle: 'all-purpose-bridle' }, discipline)).toBe(saddle + 2);
     }
   });
 
@@ -204,5 +218,100 @@ describe('tackPoints (decision A, flat points)', () => {
     }
     expect(tackPoints({ saddle: 'no-such-saddle', bridle: 7 }, 'Dressage')).toBe(0);
     expect(tackPoints({ saddle: 'all-purpose-saddle' }, 'Obedience Training')).toBe(0);
+  });
+});
+
+/**
+ * Owner ruling 2026-12-08 (Q-DESK-529 C): in the four driving disciplines the
+ * saddle place counts only a harness. The All Purpose Saddle adds nothing
+ * there; the All Purpose Bridle keeps its +2; the new All Purpose Harness adds
+ * +2 in all four driving disciplines (and, being a harness, nothing elsewhere).
+ */
+describe('driving disciplines: a harness in the saddle place (Q-DESK-529 C)', () => {
+  const ridden = disciplines.filter(discipline => !drivingDisciplines.includes(discipline));
+
+  it('the All Purpose Saddle adds nothing in the four driving disciplines and +2 everywhere else', () => {
+    for (const discipline of drivingDisciplines) {
+      expect(tackPoints({ saddle: 'all-purpose-saddle' }, discipline)).toBe(0);
+    }
+    for (const discipline of ridden) {
+      expect(tackPoints({ saddle: 'all-purpose-saddle' }, discipline)).toBe(allPurposeTackPoints);
+    }
+  });
+
+  it('the All Purpose Bridle keeps +2 in every discipline, driving included', () => {
+    for (const discipline of disciplines) {
+      expect(tackPoints({ bridle: 'all-purpose-bridle' }, discipline)).toBe(allPurposeTackPoints);
+    }
+  });
+
+  it('the All Purpose Harness adds +2 in all four driving disciplines and nothing in the others', () => {
+    for (const discipline of drivingDisciplines) {
+      expect(tackPoints({ saddle: 'all-purpose-harness' }, discipline)).toBe(allPurposeTackPoints);
+      expect(tackPoints({ saddle: 'all-purpose-harness', bridle: 'all-purpose-bridle' }, discipline)).toBe(4);
+    }
+    for (const discipline of ridden) {
+      expect(tackPoints({ saddle: 'all-purpose-harness' }, discipline)).toBe(0);
+    }
+  });
+
+  it("each driving discipline's own harness still adds +5 there, +10 with its own bridle", () => {
+    for (const discipline of drivingDisciplines) {
+      const harness = saddleIdFor(discipline);
+      expect(tackPoints({ saddle: harness }, discipline)).toBe(disciplineTackPoints);
+      expect(tackPoints({ saddle: harness, bridle: `${slugOf(discipline)}-bridle` }, discipline)).toBe(10);
+      expect(tackPoints({ saddle: harness, bridle: 'all-purpose-bridle' }, discipline)).toBe(7);
+    }
+  });
+
+  it('a discipline saddle still adds nothing in a driving discipline', () => {
+    expect(tackPoints({ saddle: 'dressage-saddle', bridle: 'all-purpose-bridle' }, 'Combined Driving')).toBe(2);
+  });
+});
+
+/**
+ * Owner rulings 2026-12-08: the Show Halter and the Show Lead Rope count in
+ * Conformation Shows as strong as regular tack, +5 each (Q-DESK-531 B; the 5
+ * each from BF-04-FINAL, 2026-12-04); a Basic Halter (the Leather Halter, the
+ * Foal Halter and the Leathersmith's Handcrafted Halter) gives +2 there
+ * (Q-DESK-530). A horse wears one halter and one lead rope, so at most +10.
+ */
+describe('conformationTackPoints (Q-DESK-530, Q-DESK-531)', () => {
+  it('nothing worn scores 0', () => {
+    for (const tack of [null, undefined, {}, 'show-halter', ['show-halter'], 42]) {
+      expect(conformationTackPoints(tack)).toBe(0);
+    }
+  });
+
+  it('the Show Halter and the Show Lead Rope give +5 each, +10 together', () => {
+    expect(conformationTackPoints({ halter: 'show-halter' })).toBe(5);
+    expect(conformationTackPoints({ leadRope: 'show-lead-rope' })).toBe(5);
+    expect(conformationTackPoints({ halter: 'show-halter', leadRope: 'show-lead-rope' })).toBe(10);
+  });
+
+  it('every Basic Halter gives +2, +7 with the Show Lead Rope', () => {
+    for (const halter of ['leather-halter', 'foal-halter', 'crafted-basic-halter']) {
+      expect(conformationTackPoints({ halter })).toBe(2);
+      expect(conformationTackPoints({ halter, leadRope: 'show-lead-rope' })).toBe(7);
+    }
+  });
+
+  it('ridden tack, decorations, unknown ids and items in the wrong slot count nothing', () => {
+    expect(
+      conformationTackPoints({
+        saddle: 'dressage-saddle',
+        bridle: 'all-purpose-bridle',
+        decorations: ['parade-blanket', 'show-ribbon'],
+      }),
+    ).toBe(0);
+    expect(conformationTackPoints({ halter: 'dressage-saddle', leadRope: 'show-halter' })).toBe(0);
+    expect(conformationTackPoints({ halter: 'no-such-halter', leadRope: 7 })).toBe(0);
+  });
+
+  it('halters and lead ropes still add nothing in a ridden or driving show', () => {
+    for (const discipline of disciplines) {
+      expect(tackPoints({ halter: 'show-halter', leadRope: 'show-lead-rope' }, discipline)).toBe(0);
+      expect(tackPoints({ halter: 'leather-halter' }, discipline)).toBe(0);
+    }
   });
 });

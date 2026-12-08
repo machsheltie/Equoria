@@ -38,6 +38,7 @@ const categoryDisplay = {
   saddle: 'Saddles & Harnesses',
   bridle: 'Bridles',
   halter: 'Halters',
+  leadRope: 'Lead Ropes',
   saddlePad: 'Saddle Pads',
   legWraps: 'Leg Wraps & Boots',
   reins: 'Reins',

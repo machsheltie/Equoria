@@ -78,6 +78,7 @@ export const guideSectionsShows: readonly GuideSection[] = [
         items: [
           '**Training:** +5 for every week the horse has trained in that discipline.',
           '**Tack:** a horse wears one saddle and one bridle. A **discipline saddle** or **discipline bridle** (a Hunter Saddle, for example) adds **+5 each, but only in its own discipline**. **All Purpose** tack adds **+2 each** in any discipline.',
+          "**Driving:** in Combined Driving, Fine Harness, Harness Racing and Pleasure Driving a **harness** takes the saddle's place, so a saddle adds nothing there. Each driving discipline's own harness adds **+5** in it; the **All Purpose Harness** adds **+2** in all four.",
         ],
       },
       {
@@ -150,6 +151,7 @@ export const guideSectionsShows: readonly GuideSection[] = [
           "The horse needs an assigned groom to enter, and you pay the show's entry fee when you enter.",
           "Shows run 7 days after they're created, in the nightly run.",
           "Rewards are ribbons, title points and a boost to the horse's breeding value. There's no prize money.",
+          'A **Show Halter** and a **Show Lead Rope** add **+5 each** to a conformation score; a basic halter (Leather, Foal or Handcrafted) adds **+2**. Saddles and bridles add nothing here.',
         ],
       },
       {

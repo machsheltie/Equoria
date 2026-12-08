@@ -24,24 +24,60 @@
  *     bonus label and no presentation number until parade scoring is built.
  *   - A new discipline item has no art yet: it carries no `image`, so the client
  *     shows its image fallback. Do not invent art.
+ *
+ * Owner rulings 2026-12-08 (Equoria-2ioxx):
+ *   - Q-DESK-529 C: in the four driving disciplines a harness takes the saddle
+ *     place, so the All Purpose Saddle adds nothing there; the All Purpose
+ *     Bridle keeps its +2 everywhere; an All Purpose Harness (500 coins) adds
+ *     +2 in all four driving disciplines.
+ *   - Q-DESK-530: Basic Halters (the Leather Halter, the Foal Halter and the
+ *     Leathersmith's Handcrafted Halter) give +2 in Conformation Shows.
+ *   - Q-DESK-531 B: the Show Halter and the Show Lead Rope count in
+ *     Conformation Shows as strong as regular tack, +5 each (the 5 from
+ *     BF-04-FINAL, 2026-12-04), and the shop says "+5 presentation in
+ *     Conformation Shows". A horse wears one halter and one lead rope.
+ *   Conformation tack is marked by `conformationTackDiscipline` in its
+ *   `disciplines` list (+5), or by an empty list (a Basic Halter, +2): the same
+ *   rule as saddles and bridles, read by competition/rules/tackScoring.mjs.
  */
 
 import { DISCIPLINES } from '../../../../constants/schema.mjs';
 
 /** Points for each discipline saddle, harness or bridle in its own discipline. */
 export const disciplineTackPoints = 5;
-/** Points for each All Purpose saddle or bridle, in any discipline. */
+/** Points for each All Purpose saddle, harness or bridle where it counts. */
 export const allPurposeTackPoints = 2;
 
 /**
- * The player-facing bonus label for a saddle or bridle, derived from the same
- * disciplines list the score reads, so the shop, the crafted item and the
- * inventory say what the score really does with it.
+ * The four driving disciplines: they wear a harness in the saddle place, and
+ * only a harness counts there (owner ruling 2026-12-08, Q-DESK-529 C).
+ */
+export const drivingDisciplines = Object.freeze([
+  'Combined Driving',
+  'Fine Harness',
+  'Harness Racing',
+  'Pleasure Driving',
+]);
+
+/**
+ * The word in a halter's or lead rope's `disciplines` list that makes it Show
+ * tack for Conformation Shows (+5). It is not one of the 24 ridden disciplines,
+ * so the ridden score never matches it.
+ */
+export const conformationTackDiscipline = 'Conformation';
+
+/**
+ * The player-facing bonus label for a saddle, harness or bridle, derived from
+ * the same disciplines list the score reads, so the shop, the crafted item and
+ * the inventory say what the score really does with it.
  *
  * @param {string[]} disciplines - The item's disciplines ([] = All Purpose).
- * @returns {string} '+2 all disciplines' or '+5 in A, B and C shows'.
+ * @param {{ allPurpose?: boolean }} [options] - allPurpose: an All Purpose item
+ *   made for the listed disciplines only (the All Purpose Harness).
+ * @returns {string} '+2 all disciplines', '+5 in A, B and C shows' or
+ *   '+2 in A and B shows'.
  */
-export function tackBonusLabel(disciplines) {
+export function tackBonusLabel(disciplines, { allPurpose = false } = {}) {
   if (disciplines.length === 0) {
     return `+${allPurposeTackPoints} all disciplines`;
   }
@@ -49,7 +85,20 @@ export function tackBonusLabel(disciplines) {
     disciplines.length === 1
       ? disciplines[0]
       : `${disciplines.slice(0, -1).join(', ')} and ${disciplines[disciplines.length - 1]}`;
-  return `+${disciplineTackPoints} in ${names} shows`;
+  return `+${allPurpose ? allPurposeTackPoints : disciplineTackPoints} in ${names} shows`;
+}
+
+/**
+ * The bonus label for a halter or lead rope (owner ruling 2026-12-08,
+ * Q-DESK-531 B: "+5 presentation in Conformation Shows"; a Basic Halter's +2
+ * in the same words).
+ *
+ * @param {string[]} disciplines - [conformationTackDiscipline] for Show tack, [] for basic.
+ * @returns {string}
+ */
+export function conformationTackBonusLabel(disciplines) {
+  const points = disciplines.length === 0 ? allPurposeTackPoints : disciplineTackPoints;
+  return `+${points} presentation in Conformation Shows`;
 }
 
 /**
@@ -64,6 +113,7 @@ const tackCategoryWords = Object.freeze({
   saddle: 'Saddle',
   bridle: 'Bridle',
   halter: 'Halter',
+  leadRope: 'Lead Rope',
   saddlePad: 'Saddle Pad',
   legWraps: 'Leg Wraps',
   reins: 'Reins',
@@ -89,12 +139,7 @@ export function withCategoryLabel(item) {
 // ── Discipline saddles, harnesses and bridles ───────────────────────────────
 
 /** The driving disciplines wear a harness in the saddle slot. */
-const harnessDisciplines = new Set([
-  'Combined Driving',
-  'Fine Harness',
-  'Harness Racing',
-  'Pleasure Driving',
-]);
+const harnessDisciplines = new Set(drivingDisciplines);
 
 /** Every discipline, from the one discipline list in constants/schema.mjs. */
 const allDisciplines = Object.values(DISCIPLINES);
@@ -127,6 +172,7 @@ const keptImage = Object.freeze({
   'rodeo-saddle': '/images/tack/rodeo-saddle.png',
   'rodeo-bridle': '/images/tack/rodeo-bridle.png',
   'show-halter': '/images/tack/show-halter.png',
+  'show-lead-rope': '/images/tack/show-lead-rope.png',
 });
 
 const slug = discipline => discipline.toLowerCase().replaceAll(' ', '-');
@@ -149,6 +195,8 @@ function disciplineSaddleOrHarness(discipline) {
     bonus: tackBonusLabel([discipline]),
     tier: 'quality',
     disciplines: [discipline],
+    // Only a harness counts in the saddle place in a driving discipline (Q-DESK-529 C).
+    ...(harness ? { harness: true } : {}),
     ...(keptImage[id] ? { image: keptImage[id] } : {}),
   };
 }
@@ -196,7 +244,7 @@ const retiredSharedAliases = retiredSharedTack.map(({ id, target }) => {
 // ── Tack inventory catalog ──────────────────────────────────────────────────
 
 export const tackInventory = [
-  // ── All Purpose saddle and bridle (+2 in every discipline) ──────────────
+  // ── All Purpose saddle, harness and bridle (+2 each where they count) ───
   {
     id: 'all-purpose-saddle',
     category: 'saddle',
@@ -204,11 +252,27 @@ export const tackInventory = [
     description:
       'Versatile saddle suitable for general riding across multiple disciplines. A great starter saddle.',
     cost: tackPrice,
-    // An empty list is how the shop filter shows an item under every discipline.
-    bonus: tackBonusLabel([]),
+    // A saddle adds nothing in the four driving disciplines (Q-DESK-529 C).
+    bonus: `${tackBonusLabel([])} except driving`,
     tier: 'basic',
+    allPurpose: true,
+    // An empty list is how the shop filter shows an item under every discipline.
     disciplines: [],
     image: '/images/tack/allpurposesaddle.png',
+  },
+  {
+    id: 'all-purpose-harness',
+    category: 'saddle',
+    name: 'All Purpose Harness',
+    description:
+      'A sturdy everyday harness for every driving class, worn where other disciplines use a saddle.',
+    cost: tackPrice,
+    bonus: tackBonusLabel(drivingDisciplines, { allPurpose: true }),
+    tier: 'basic',
+    allPurpose: true,
+    harness: true,
+    disciplines: [...drivingDisciplines],
+    addedOn: '2026-12-08',
   },
   {
     id: 'all-purpose-bridle',
@@ -219,6 +283,7 @@ export const tackInventory = [
     cost: tackPrice,
     bonus: tackBonusLabel([]),
     tier: 'basic',
+    allPurpose: true,
     disciplines: [],
     image: keptImage['all-purpose-bridle'],
   },
@@ -228,28 +293,42 @@ export const tackInventory = [
   ...disciplineBridles,
   ...retiredSharedAliases,
 
-  // ── Halters ──────────────────────────────────────────────────────────────
+  // ── Halters and lead ropes (count in Conformation Shows) ─────────────────
   {
     id: 'leather-halter',
     category: 'halter',
-    comingSoon: true,
     name: 'Leather Halter',
     description: 'Durable leather halter for daily handling and turnout. A stable essential.',
     cost: tackPrice,
+    // A Basic Halter: +2 in Conformation Shows (Q-DESK-530).
+    bonus: conformationTackBonusLabel([]),
     tier: 'basic',
     disciplines: [],
   },
   {
     id: 'show-halter',
     category: 'halter',
-    comingSoon: true,
     name: 'Show Halter',
     description:
       'Polished halter with silver fittings for in-hand showing. Presents your horse at its best.',
     cost: tackPrice,
+    bonus: conformationTackBonusLabel([conformationTackDiscipline]),
     tier: 'quality',
-    disciplines: ['Halter', 'In-Hand'],
+    disciplines: [conformationTackDiscipline],
     image: keptImage['show-halter'],
+  },
+  {
+    id: 'show-lead-rope',
+    category: 'leadRope',
+    name: 'Show Lead Rope',
+    description:
+      'A polished lead rope with a brass snap, made for leading a horse in the conformation ring.',
+    cost: tackPrice,
+    bonus: conformationTackBonusLabel([conformationTackDiscipline]),
+    tier: 'quality',
+    disciplines: [conformationTackDiscipline],
+    image: keptImage['show-lead-rope'],
+    addedOn: '2026-12-08',
   },
 
   // ── Saddle Pads ──────────────────────────────────────────────────────────
@@ -382,11 +461,12 @@ export const tackInventory = [
   {
     id: 'foal-halter',
     category: 'halter',
-    comingSoon: true,
     name: 'Foal Halter',
     description:
       'Adjustable halter sized for young horses. Used for early handling and desensitisation.',
     cost: tackPrice,
+    // A Basic Halter: +2 in Conformation Shows (Q-DESK-530).
+    bonus: conformationTackBonusLabel([]),
     tier: 'basic',
     disciplines: [],
     ageRestriction: 2,
@@ -497,9 +577,9 @@ export function tackEffectFields(definition) {
 }
 
 /**
- * The catalogue items of one category, legacy aliases included. Ridden show
- * scoring reads a saddle's or bridle's `disciplines` through this
- * (competition/rules/tackScoring.mjs, Equoria-k1p62.2).
+ * The catalogue items of one category, legacy aliases included. Show scoring
+ * reads a saddle's, bridle's, halter's or lead rope's `disciplines` through this
+ * (competition/rules/tackScoring.mjs, Equoria-k1p62.2, Equoria-2ioxx).
  *
  * @param {string} category - e.g. 'saddle', 'bridle', 'decorative'.
  * @returns {Array<object>}

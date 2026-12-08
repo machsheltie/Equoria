@@ -60,7 +60,15 @@ const TackShopPage: React.FC = () => {
         <Surface variant="panel" as="aside" className="mt-10 text-sm text-[var(--text-muted)]">
           <h3 className="font-semibold text-[var(--text-primary)] mb-2">About the Tack Shop</h3>
           <ul className="space-y-1 list-disc list-inside">
-            <li>Saddles and bridles provide direct numeric bonuses to competition scoring</li>
+            <li>Saddles, harnesses and bridles add points to ridden and driving show scores</li>
+            <li>
+              Halters and lead ropes add points in Conformation Shows: the Show Halter and Show Lead
+              Rope +5 each, a basic halter +2
+            </li>
+            <li>
+              In the four driving disciplines a harness takes the saddle&apos;s place, so a saddle
+              adds nothing there
+            </li>
             <li>
               Tack you buy goes to your inventory; equip it to a horse from the{' '}
               <Link to="/inventory" className="text-role-link underline">
@@ -69,7 +77,7 @@ const TackShopPage: React.FC = () => {
             </li>
             <li>Only one item per category can be equipped on a horse at a time</li>
             <li>Items with discipline tags give their full bonus in matching competitions</li>
-            <li>General items (no discipline tag) work across all events</li>
+            <li>All Purpose tack gives a smaller bonus wherever it counts</li>
           </ul>
         </Surface>
       </PageContainer>

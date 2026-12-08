@@ -23,7 +23,8 @@ export const starterKitInventory = [
     itemId: 'all-purpose-saddle',
     category: 'saddle',
     name: 'All Purpose Saddle',
-    bonus: '+2 all disciplines',
+    // Owner ruling 2026-12-08 (Q-DESK-529 C): no +2 in the four driving disciplines.
+    bonus: '+2 all disciplines except driving',
     quantity: 1,
   },
   {

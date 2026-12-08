@@ -45,13 +45,15 @@ const staleInventory = () => [
     quantity: 1,
     equippedToHorseId: null,
   },
-  // Non-scoring shop tack with stale effect text.
+  // Non-scoring shop tack with stale effect text. (The Show Halter stood here
+  // until owner ruling 2026-12-08, Q-DESK-531, made it score in Conformation
+  // Shows; a girth, still unruled, keeps this case non-scoring.)
   {
     id: 'inv-2',
-    itemId: 'show-halter',
-    category: 'halter',
-    name: 'Show Halter',
-    bonus: '+3 conformation score',
+    itemId: 'anatomic-girth',
+    category: 'girth',
+    name: 'Anatomic Girth',
+    bonus: '+3 comfort score',
     quantity: 1,
   },
   // Non-scoring crafted blanket with stale effect text.
@@ -74,12 +76,13 @@ const staleInventory = () => [
     quantity: 1,
   })),
   // A starter saddle already in the right wording, and a record the backfill does not know.
+  // (Its wording follows owner ruling 2026-12-08, Q-DESK-529 C: no +2 in driving.)
   {
     id: 'inv-starter',
     itemId: 'all-purpose-saddle',
     category: 'saddle',
     name: 'All Purpose Saddle',
-    bonus: '+2 all disciplines',
+    bonus: '+2 all disciplines except driving',
     quantity: 1,
   },
   // The legacy All Purpose bridle id (Equoria-8apf).
@@ -140,7 +143,7 @@ describe('rewriteInventory and rewriteHorseTack (pure)', () => {
     expect(byId['inv-2'].comingSoon).toBe(true);
     expect(byId['inv-3']).not.toHaveProperty('bonus');
     expect(byId['inv-3'].comingSoon).toBe(true);
-    expect(byId['inv-starter'].bonus).toBe('+2 all disciplines');
+    expect(byId['inv-starter'].bonus).toBe('+2 all disciplines except driving');
     expect(byId['inv-legacy'].itemId).toBe('all-purpose-bridle');
     expect(byId['inv-feed']).toEqual({
       id: 'inv-feed',

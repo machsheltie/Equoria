@@ -14,6 +14,7 @@ const tackDisplayCategories = [
   { key: 'saddle', label: 'Saddle' },
   { key: 'bridle', label: 'Bridle' },
   { key: 'halter', label: 'Halter' },
+  { key: 'leadRope', label: 'Lead Rope' },
   { key: 'saddlePad', label: 'Saddle Pad' },
   { key: 'legWraps', label: 'Leg Wraps' },
   { key: 'reins', label: 'Reins' },

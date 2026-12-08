@@ -21,6 +21,8 @@ export const conformationScoringHorseSelect = {
   conformationScores: true,
   bondScore: true,
   temperament: true,
+  // The halter and lead rope places (Equoria-2ioxx, conformationTackPoints).
+  tack: true,
 };
 
 /** The groom fields a handler is scored on — the same fields an entry snapshots. */

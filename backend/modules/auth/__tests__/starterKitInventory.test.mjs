@@ -26,7 +26,9 @@ describe('starterKitInventory value lock (Equoria-oroi)', () => {
     expect(saddle).toBeDefined();
     expect(saddle.itemId).toBe('all-purpose-saddle');
     expect(saddle.name).toBe('All Purpose Saddle');
-    expect(saddle.bonus).toBe('+2 all disciplines'); // Owner ruling 2026-10-21: all-purpose tack is +2 in every discipline. Old contract: +5.
+    // Owner ruling 2026-12-08 (Q-DESK-529 C): the All Purpose Saddle adds nothing in the four driving
+    // disciplines. Old contract: '+2 all disciplines' (2026-10-21; +5 before that).
+    expect(saddle.bonus).toBe('+2 all disciplines except driving');
     expect(saddle.quantity).toBe(1);
   });
 
