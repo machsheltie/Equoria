@@ -12,10 +12,13 @@
 // stressed, weathered). "distress" is the same concept and is blocked. The only
 // real word allowed is "seamstress" (a profession in the game), matched
 // CASE-SENSITIVELY as a whole word (lowercase, or capitalised at a sentence
-// start; plural "seamstresses"); it is removed from the line before matching.
-// seamStress, SeamStress, SEAMSTRESS, seamstressRate and seamstresstress are all
-// still flagged. No per-line allowlist exists, by design: a line is clean or it
-// is reworded.
+// start; plural "seamstresses"), also with invisible characters inside it
+// (Seam<soft hyphen>stress); it is removed from the line before matching. In
+// the XML of an archive entry it may also be split by tags and whitespace (a
+// word Word splits across runs); the joined text then decides whether the
+// reader sees it joined. seamStress, SeamStress, SEAMSTRESS, seamstressRate and
+// seamstresstress are all still flagged. No per-line allowlist exists, by
+// design: a line is clean or it is reworded.
 //
 // SCOPE (production game code and content): backend (minus tests), frontend/src
 // (minus tests), frontend/index.html, frontend/public, packages/database (the
@@ -83,19 +86,27 @@
 //   memory one entry at a time, and every entry is classified the same way.
 //   XML entries (named .xml/.rels, or any text entry that starts with '<',
 //   since a package part may have any name) are also searched with character
-//   references decoded, and with their tags removed, CDATA text kept and the
-//   runs of each paragraph joined, so a word split across Word runs (on one
+//   references decoded (as in HTML, a numeric one needs no ';', since the
+//   entry may be HTML or SVG), and with their tags removed, CDATA text kept and
+//   the runs of each paragraph joined, so a word split across Word runs (on one
 //   line or several, or with whitespace Word does not show between them) is
-//   found. Paragraph, heading, cell, row, tab and break elements separate
-//   words. Both derived texts are built in one preallocated buffer no larger
-//   than the entry, so their memory is bounded by it. Each entry's name, its
+//   found. Paragraph, heading, cell, row, tab and break elements, and document
+//   properties (dc:, dcterms:, cp:, meta:), separate words. Whitespace inside
+//   an element's own text is kept where the reader sees it: always in
+//   PowerPoint's a:t, and under xml:space="preserve" set on the element or an
+//   ancestor. A Word part with hidden runs (w:vanish), field codes or deleted
+//   text is also searched joined without them, as Word shows it. The derived
+//   texts are built in one preallocated buffer no larger than the entry, so
+//   their memory is bounded by it. Each entry's name, its
 //   comment and extra field (which holds Unicode names), and its local
 //   header's name and extra field are searched, as is the archive comment.
 //   Small ZIP64 archives are read: data descriptors with 8-byte sizes (an
 //   entry whose local header has a ZIP64 extra field), and a ZIP64 end record
 //   and locator before the end record. Limits, each reported (fail closed) and
 //   never skipped: 16 MB inflated per entry, 64 MB inflated and 4096 entries
-//   per top-level file (nested archives included), 3 levels of nesting,
+//   per top-level file (nested archives included; every directory record
+//   counts, folders too, and the end record's count, or its ZIP64 end
+//   record's, is checked before the directory is listed), 3 levels of nesting,
 //   entries whose compressed data overlap (the zip-bomb pattern), a directory
 //   whose entry count, size or position disagrees with its end record (or its
 //   ZIP64 end record), that leaves bytes outside every entry (an entry no
@@ -115,6 +126,10 @@
 //   of leading zeros, and the five named XML entities), because browsers (svg,
 //   html), JSX, Markdown and HTML built in code show them as the character.
 //   As in HTML, a numeric reference needs no ';' there (We&#97ther).
+// - Every text, and every derived text above, is also searched without the
+//   characters a reader never sees (Unicode's default ignorable code points:
+//   soft hyphen, zero-width space and joiners, word joiner) and the HTML named
+//   references to them (&shy;, &ZeroWidthSpace;, ...), so Wea&shy;ther is found.
 // A NEW BINARY ASSET TYPE (.bmp, .flac, .mov, .pdf, .glb, .svgz, ...) fails the
 // gate as "binary content" until its extension and signature are added to the
 // media list below. That is intended: the check fails closed on content it
@@ -372,7 +387,45 @@ const maxArchiveBytes = 64 * 1024 * 1024;
 const maxArchiveEntries = 4096;
 
 export const bannedRx = /stress|weather/i;
-const realWordRx = /\b[Ss]eamstress(?:es)?\b/g;
+
+// Characters a reader never sees (soft hyphen, zero-width space and joiners,
+// word joiner, byte-order mark, variation selectors: Unicode's default
+// ignorable code points).
+const ignorable = String.raw`\p{Default_Ignorable_Code_Point}`;
+
+// The allowed real word, with `gap` allowed between its letters.
+function realWordPattern(gap) {
+  const letters = [...'eamstress'].map((c) => `${gap}${c}`).join('');
+  return new RegExp(String.raw`\b[Ss]${letters}(?:${gap}e${gap}s)?\b`, 'gu');
+}
+
+// In any text, with invisible characters inside it (Seam&shy;stress as shown).
+const realWordRx = realWordPattern(`${ignorable}*`);
+// In XML source, also split by tags and whitespace (Word runs:
+// <w:t>Seam</w:t></w:r><w:r><w:t>stress</w:t>). Whether the reader sees the
+// letters joined is decided by the joined text (officeXmlText), which is
+// searched after the source.
+const splitRealWordRx = realWordPattern(String.raw`(?:<[^<>]*>|\s|${ignorable})*`);
+const tagRx = /<[^<>]*>/g;
+
+// XML source with each split real word blanked to spaces (line breaks kept,
+// so line numbers stay). A split whose tags hold a banned word (an attribute
+// value) is kept, so that word is still found.
+function blankSplitRealWords(source) {
+  if (!/[Ss]eam/.test(source)) return source;
+  return source.replace(splitRealWordRx, (word) => {
+    const tags = word.match(tagRx);
+    if (tags && tags.some((tag) => bannedRx.test(tag))) return word;
+    return word.replace(/[^\r\n]/g, ' ');
+  });
+}
+
+// Text as shown: invisible characters removed, and in HTML the named
+// references to them (&shy; also without its ';', as HTML reads it).
+const invisibleRx = new RegExp(
+  String.raw`${ignorable}|&(?:shy;?|zwn?j;|lrm;|rlm;|ZeroWidthSpace;|Negative(?:VeryThin|Thin|Medium|Thick)Space;|NoBreak;|af;|ApplyFunction;|it;|InvisibleTimes;|ic;|InvisibleComma;)`,
+  'gu'
+);
 
 function isTestFile(name) {
   return /\.test\.[^.]+$/.test(name);
@@ -674,8 +727,10 @@ function readZip64End(buffer, end) {
 // when bytes before the directory lie outside every listed entry (a local entry
 // no directory record lists, which would never be searched). Each entry keeps
 // the text of its headers: its name, its comment and extra field, and its
-// local header's name and extra field when they differ.
-function listZipEntries(buffer) {
+// local header's name and extra field when they differ. The directory's record
+// count is added to the top-level file's `budget` before the records are read;
+// past the limit an ArchiveLimitError is thrown (`rel` names the archive).
+function listZipEntries(buffer, rel, budget) {
   let end = -1;
   for (let i = buffer.length - 22; i >= Math.max(0, buffer.length - 65557); i--) {
     if (buffer.readUInt32LE(i) === 0x06054b50) {
@@ -714,6 +769,15 @@ function listZipEntries(buffer) {
   }
   if (directoryStart + directorySize !== directoryEnd) {
     throw new Error('central directory does not end at the end record');
+  }
+  // Every directory record, folders included, counts toward the entry limit,
+  // and the count is checked before any record is listed, so a directory of
+  // millions of records is never held in memory.
+  budget.entries += count;
+  if (budget.entries > maxArchiveEntries) {
+    throw new ArchiveLimitError(
+      `archive passes the ${maxArchiveEntries}-entry limit at ${rel}; its contents are never searched`
+    );
   }
   let at = directoryStart;
   const entries = [];
@@ -833,8 +897,9 @@ function scanArchive(rel, buffer, findings, depth, budget) {
   let entries;
   let comment;
   try {
-    ({ entries, comment } = listZipEntries(buffer));
+    ({ entries, comment } = listZipEntries(buffer, rel, budget));
   } catch (err) {
+    if (err instanceof ArchiveLimitError) throw err;
     report(
       findings,
       rel,
@@ -843,12 +908,6 @@ function scanArchive(rel, buffer, findings, depth, budget) {
     return false;
   }
   scanText(`${rel}!/(archive comment)`, comment, findings);
-  budget.entries += entries.filter((entry) => !entry.folder).length;
-  if (budget.entries > maxArchiveEntries) {
-    throw new ArchiveLimitError(
-      `archive passes the ${maxArchiveEntries}-entry limit at ${rel}; its contents are never searched`
-    );
-  }
   for (const entry of entries) {
     const label = `${rel}!/${entry.name}`;
     // A player who opens the archive sees its entry names; tools show the
@@ -1197,15 +1256,17 @@ function decodeXmlReferences(text, lenient = false) {
 // one word again. One pass, linear in the input (a '<' that never closes cannot
 // make it backtrack). Whitespace is dropped where the reader never sees it, so
 // a word Word shows joined is never split: in Office Open XML (Word, Excel,
-// PowerPoint), text outside a text element is not content, and a text
-// element's leading and trailing whitespace is not shown unless it sets
-// xml:space="preserve", so every text gap is trimmed except right after an
-// opening tag that preserves it. In ODF and other XML, whitespace between
-// elements is real text (ODF shows it as a space), so only a gap that is
-// whitespace with a line break (pretty-printing) is dropped. Line breaks
-// inside text are removed. The end of a paragraph, heading, shared string,
-// row or cell, and a tab, break or space element, become a new line, so
-// separate blocks are never joined into a false word.
+// PowerPoint), text outside a text element is not content, and the leading
+// and trailing whitespace of Word's w:t and Excel's t is not shown unless
+// xml:space="preserve" applies (set on the element or inherited from an
+// ancestor), so every text gap is trimmed except an element's own text under
+// preserve, or in DrawingML's a:t, whose whitespace PowerPoint always shows.
+// In ODF and other XML, whitespace between elements is real text (ODF shows
+// it as a space), so only a gap that is whitespace with a line break
+// (pretty-printing) is dropped. Line breaks inside text are removed. The end
+// of a paragraph, heading, shared string, row, cell or document property, and
+// a tab, break or space element, become a new line, so separate blocks are
+// never joined into a false word.
 const blockEndTags = new Set([
   'w:p',
   'a:p',
@@ -1241,7 +1302,15 @@ function isFormattingGap(source, from, to) {
 }
 
 const isXmlSpace = (c) => c === 32 || c === 9 || c === 10 || c === 13;
-const preserveSpaceRx = /\sxml:space\s*=\s*(["'])preserve\1/;
+const xmlSpaceRx = /\sxml:space\s*=\s*(["'])(preserve|default)\1/;
+// Document properties (core.xml, ODF meta.xml): each element is its own text.
+const propertyTagRx = /^(?:dc|dcterms|cp|meta):/;
+// Text Word never shows as the document's text: field codes and deleted text.
+const unshownTextTags = new Set(['w:instrText', 'w:delText', 'w:delInstrText']);
+const hiddenRunTags = new Set(['w:vanish', 'w:specVanish']);
+const offValueRx = /\sw:val\s*=\s*(["'])(?:false|0|off)\1/;
+// Parts where shownText differs from the joined text.
+const hidesTextRx = /<w:(?:vanish|specVanish|instrText|delText|delInstrText)\b/;
 
 // Office Open XML parts declare a schemas.openxmlformats.org namespace
 // (purl.oclc.org/ooxml in the strict form); Word reads nothing as
@@ -1249,20 +1318,45 @@ const preserveSpaceRx = /\sxml:space\s*=\s*(["'])preserve\1/;
 const isOfficeOpenXml = (source) =>
   source.includes('schemas.openxmlformats.org') || source.includes('purl.oclc.org/ooxml');
 
-function officeXmlText(source) {
+// `shownOnly` leaves out the text of runs Word hides (w:vanish, w:specVanish)
+// and of field codes and deleted text, which Word does not show between the
+// runs around them (Wea<hidden>zz</hidden>ther shows as Weather). The text
+// with them is searched too, so this only adds findings.
+function officeXmlText(source, { shownOnly = false } = {}) {
   const out = new TextWriter(source.length);
   const asText = { decode: true, dropLineBreaks: true };
   const openXml = isOfficeOpenXml(source);
-  // Office Open XML: the last tag opened an element with xml:space="preserve".
-  let preserve = false;
+  // The element the next text gap lies in, when the last tag opened it (null
+  // after a closing or empty tag, a comment or a processing instruction; a
+  // CDATA section leaves it as it was).
+  let enclosing = null;
+  // Office Open XML: element depth, and the xml:space values set by open
+  // elements (depth * 2 + 1 for preserve, + 0 for default), which their
+  // descendants inherit.
+  let depth = 0;
+  const spaces = [];
+  // shownOnly: the current run is hidden.
+  let hiddenRun = false;
   let at = 0;
   while (at < source.length) {
     const open = source.indexOf('<', at);
     const textEnd = open < 0 ? source.length : open;
-    if (openXml) {
+    if (shownOnly && (hiddenRun || unshownTextTags.has(enclosing))) {
+      // Not shown: left out.
+    } else if (openXml) {
+      // Whitespace is kept only in an element's own text (the gap ends at a
+      // closing tag or CDATA) when it is shown: in DrawingML a:t always, in
+      // other elements under xml:space="preserve" (set on the element or an
+      // ancestor). Whitespace between elements is never content.
+      const ownText =
+        enclosing !== null &&
+        (open < 0 || source.charCodeAt(open + 1) === 47 || source.startsWith('<![CDATA[', open));
+      const keep =
+        ownText &&
+        (enclosing === 'a:t' || (spaces.length > 0 && (spaces[spaces.length - 1] & 1) === 1));
       let from = at;
       let to = textEnd;
-      if (!preserve) {
+      if (!keep) {
         while (from < to && isXmlSpace(source.charCodeAt(from))) from++;
         while (to > from && isXmlSpace(source.charCodeAt(to - 1))) to--;
       }
@@ -1276,7 +1370,9 @@ function officeXmlText(source) {
       // CDATA text is literal: kept without decoding. An unclosed CDATA
       // section runs to the end.
       const textStop = cdataEnd < 0 ? source.length : cdataEnd;
-      out.copy(source, open + 9, textStop, { dropLineBreaks: true });
+      if (!(shownOnly && (hiddenRun || unshownTextTags.has(enclosing)))) {
+        out.copy(source, open + 9, textStop, { dropLineBreaks: true });
+      }
       if (cdataEnd < 0) break;
       at = cdataEnd + 3;
       continue;
@@ -1287,18 +1383,46 @@ function officeXmlText(source) {
       out.copy(source, open, source.length, asText);
       break;
     }
-    const closing = source.charCodeAt(open + 1) === 47;
+    at = close + 1;
+    const marker = source.charCodeAt(open + 1);
+    // A comment, declaration or processing instruction opens no element; the
+    // whitespace after it is trimmed (it is not an element's own text).
+    if (marker === 33 || marker === 63) {
+      enclosing = null;
+      continue;
+    }
+    const closing = marker === 47;
     let nameEnd = open + (closing ? 2 : 1);
     const nameStart = nameEnd;
     while (nameEnd < close && !isTagNameEnd(source.charCodeAt(nameEnd))) nameEnd++;
     const tagName = source.slice(nameStart, nameEnd);
     const empty = !closing && source.charCodeAt(close - 1) === 47;
-    if ((closing && blockEndTags.has(tagName)) || (empty && breakTags.has(tagName))) {
+    if (
+      (closing && (blockEndTags.has(tagName) || propertyTagRx.test(tagName))) ||
+      (empty && breakTags.has(tagName))
+    ) {
       out.unit(10);
     }
-    // A CDATA section leaves `preserve` as it was; every tag sets it.
-    preserve = openXml && !closing && !empty && preserveSpaceRx.test(source.slice(nameEnd, close));
-    at = close + 1;
+    if (shownOnly) {
+      if (tagName === 'w:r' && !empty) hiddenRun = false;
+      else if (!closing && hiddenRunTags.has(tagName)) {
+        hiddenRun = !offValueRx.test(source.slice(nameEnd, close));
+      }
+    }
+    if (closing) {
+      if (spaces.length > 0 && spaces[spaces.length - 1] >> 1 === depth) spaces.pop();
+      depth--;
+      enclosing = null;
+    } else if (empty) {
+      enclosing = null;
+    } else {
+      depth++;
+      enclosing = tagName;
+      if (openXml) {
+        const space = xmlSpaceRx.exec(source.slice(nameEnd, close));
+        if (space) spaces.push(depth * 2 + (space[2] === 'preserve' ? 1 : 0));
+      }
+    }
   }
   return out.toString();
 }
@@ -1353,20 +1477,48 @@ function scanBuffer(rel, name, buffer, findings, depth, budget = null) {
   }
   const source = buffer.toString('utf8');
   const before = findings.count;
-  scanText(rel, source, findings);
+  // The texts searched, in order; each derived text is searched only while
+  // nothing was found, so one mention is reported once.
+  let passes;
   if (depth > 0 && (ext === '.xml' || ext === '.rels' || /^\s*</.test(source.slice(0, 1024)))) {
     // Office XML hides words behind character references (We&#97;ther, also in
-    // attributes such as alt text) and splits them across runs
-    // (<w:t>Wea</w:t>...<w:t>ther</w:t>). A package part may have any name, so
-    // any entry that starts with '<' counts. Each derived text is searched only
-    // while nothing was found, so one mention is reported once.
-    if (findings.count === before) scanText(rel, decodeXmlReferences(source), findings);
-    if (findings.count === before) scanText(rel, officeXmlText(source), findings);
-  } else if (findings.count === before && source.includes('&')) {
+    // attributes such as alt text), splits them across runs
+    // (<w:t>Wea</w:t>...<w:t>ther</w:t>) and hides runs between their halves.
+    // A package part may have any name, so any entry that starts with '<'
+    // counts; it may be HTML or SVG, so a numeric reference needs no ';'. In
+    // the source, a real word split across runs is blanked; the joined text
+    // decides whether it is shown joined.
+    // Each pass is [text, whether it is also searched without invisible
+    // characters]; the decoded text keeps every invisible character of the
+    // source, so the source itself is not stripped.
+    passes = [
+      [() => blankSplitRealWords(source), false],
+      [() => blankSplitRealWords(decodeXmlReferences(source, true)), true],
+      [() => officeXmlText(source), true],
+      [() => (hidesTextRx.test(source) ? officeXmlText(source, { shownOnly: true }) : null), true],
+    ];
+  } else {
     // Browsers (svg, html), JSX, Markdown and HTML built in code show a
     // character reference as its character (We&#97;ther), and HTML needs no
     // ';' after a numeric one, so every other text is also searched decoded.
-    scanText(rel, decodeXmlReferences(source, true), findings);
+    const references = source.includes('&');
+    passes = [
+      [() => source, !references],
+      [() => (references ? decodeXmlReferences(source, true) : null), true],
+    ];
+  }
+  for (const [pass, strip] of passes) {
+    if (findings.count !== before) break;
+    const text = pass();
+    if (text === null) continue;
+    scanText(rel, text, findings);
+    // Invisible characters (a soft hyphen, a zero-width space) hide a word
+    // from the search but not from the reader: the text is also searched
+    // without them.
+    if (strip && findings.count === before) {
+      const shown = text.replace(invisibleRx, '');
+      if (shown.length !== text.length) scanText(rel, shown, findings);
+    }
   }
   return true;
 }

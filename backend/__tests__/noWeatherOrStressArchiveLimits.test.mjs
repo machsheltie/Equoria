@@ -3,7 +3,8 @@
  * or unusual content (Equoria-3vx0w fix round 1): zip-bomb and nesting limits,
  * linear tag stripping, media-named files that hold text, the secret env-file
  * names, and Office XML runs and character references; and (Equoria-3vx0w.1)
- * small ZIP64 archives and the text in entry headers. Split from
+ * small ZIP64 archives and the text in entry headers; and (Equoria-3vx0w.2) an
+ * entry limit that counts every directory record before listing. Split from
  * noWeatherOrStressDoctrine.test.mjs to keep each file under the test-size
  * threshold. Plants files in temporary trees outside the repo, removed in
  * afterEach.
@@ -333,5 +334,63 @@ describe('check-no-weather-or-stress: small ZIP64 archives and entry headers (Eq
       'frontend/public/local.zip!/a.txt (local header name):1',
       'frontend/public/name.zip!/weather/readme.txt (entry name):1',
     ]);
+  });
+});
+
+describe('check-no-weather-or-stress: the entry limit counts every directory record (Equoria-3vx0w.2)', () => {
+  const found = detail => detail.violations.map(v => `${v.file}:${v.line}`).sort();
+  const folders = (count, prefix = 'd') =>
+    Array.from({ length: count }, (_, n) => ({ name: `${prefix}${n}/`, data: '', stored: true }));
+
+  it('counts folder entries toward the 4096-entry limit, nested archives included', () => {
+    const root = makeTree({ 'backend/modules/x/ok.mjs': 'ok\n' });
+    writeBytes(root, 'frontend/public/folders.zip', makeZip(folders(4097)));
+    // Two folders in the outer archive and 4095 files in the inner one: 4098 records.
+    const inner = makeZip(Array.from({ length: 4095 }, (_, n) => ({ name: `e${n}.txt`, data: 'ok\n', stored: true })));
+    writeBytes(
+      root,
+      'frontend/public/nested.zip',
+      makeZip([...folders(2), { name: 'inner.zip', data: inner, stored: true }]),
+    );
+    // Exactly 4096 records, folders included, are still searched.
+    writeBytes(
+      root,
+      'frontend/public/full.zip',
+      makeZip([...folders(4095), { name: 'last.txt', data: 'weather\n', stored: true }]),
+    );
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(found(detail)).toEqual([
+      'frontend/public/folders.zip:0',
+      'frontend/public/full.zip!/last.txt:1',
+      'frontend/public/nested.zip:0',
+    ]);
+    for (const file of ['frontend/public/folders.zip', 'frontend/public/nested.zip']) {
+      expect(detail.violations.find(v => v.file === file).snippet).toContain('4096-entry limit');
+    }
+  });
+
+  it('checks the entry count of the end record or ZIP64 end record before listing the directory', () => {
+    const root = makeTree({ 'backend/modules/x/ok.mjs': 'ok\n' });
+    const plain = makeZip([
+      { name: 'a.txt', data: 'ok\n' },
+      { name: 'w.txt', data: 'weather\n' },
+    ]);
+    // The ZIP64 end record claims far more entries than the directory holds; the
+    // limit is reported from the count alone, before any record is listed.
+    writeBytes(
+      root,
+      'frontend/public/claims5000.zip',
+      withZip64EndRecord(plain, { saturate: true, entriesDelta: 4998 }),
+    );
+    writeBytes(
+      root,
+      'frontend/public/claimsHuge.zip',
+      withZip64EndRecord(plain, { saturate: true, entriesDelta: 2 ** 40 }),
+    );
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(found(detail)).toEqual(['frontend/public/claims5000.zip:0', 'frontend/public/claimsHuge.zip:0']);
+    for (const v of detail.violations) {
+      expect(v.snippet).toContain('4096-entry limit');
+    }
   });
 });
