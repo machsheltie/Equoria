@@ -38,7 +38,7 @@ import {
 // Equoria-10fyr (owner ruling BF-09B-10): a player's mutes hide those authors' threads
 // and posts from that player only; a block hides them both ways (Q-DESK-490 B).
 import { forumHidingFor, hiddenAuthorIdsFor } from '../services/playerBlocks.mjs';
-import { findThreadPageHidingWriters } from '../services/forumThreadActivity.mjs';
+import { activityAsSeen, findThreadPageHidingWriters } from '../services/forumThreadActivity.mjs';
 
 /** In-memory dedup map: key = `${userId}:${threadId}`, value = timestamp of last view increment */
 const _viewLog = new Map();
@@ -277,9 +277,15 @@ export async function getThread(req, res) {
             where: { threadId: id, status: 'published', authorId: { in: chosenIds } },
           })
         : 0;
+    // Equoria-qvwlv (review-1 F3): the stored time carries hidden writers' replies, so a
+    // viewer who hides someone gets the list's rule, worked out from the posts shown.
+    const threadShown =
+      hiddenIds.length > 0
+        ? { ...threadData, lastActivityAt: activityAsSeen(threadData.createdAt, posts) }
+        : threadData;
     return res.json({
       success: true,
-      data: { thread: threadData, posts: shaped, hiddenPostCount },
+      data: { thread: threadShown, posts: shaped, hiddenPostCount },
     });
   } catch (error) {
     logger.error(`[forumController.getThread] ${error.message}`);

@@ -170,19 +170,23 @@ describe.each([
 });
 
 describe('A viewer who hides someone, in a thread that writer never posted in', () => {
-  it("keeps the thread's own last activity, such as a moderator's later acceptance", async () => {
+  // Review-1 F1 changed this contract: the stored time (here a later acceptance) was
+  // shown only while the thread held no hidden post, so it jumped back the moment a
+  // hidden writer replied. Every thread this viewer sees now follows one rule: the
+  // newest published post they can see, by when it was written.
+  it('uses the same rule as every other thread: the newest visible post, by when it was written', async () => {
     const viewer = await makeUser('user');
     const hiddenWriter = await makeUser('user');
     const host = await makeUser('user');
     await viewerMutes({ viewer, hiddenWriter });
-    // Accepting a held reply bumps the thread at acceptance, after the reply was written.
+    // Accepting a held reply bumps the stored time at acceptance, after it was written.
     const accepted = await threadBy(host, acceptedAt);
     await prisma.forumPost.create({
       data: { threadId: accepted.id, authorId: host.id, content: 'Held, then accepted', createdAt: visibleReplyAt },
     });
 
     const [row] = onlyThese((await listFor(viewer)).threads, accepted);
-    expect(row.lastActivityAt).toBe(acceptedAt.toISOString());
+    expect(row.lastActivityAt).toBe(visibleReplyAt.toISOString());
     expect(row.replyCount).toBe(2);
   });
 });

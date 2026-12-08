@@ -1,18 +1,24 @@
 /**
- * A page of forum threads as a player who hides some writers sees it (Equoria-qvwlv).
+ * Forum activity as a player who hides some writers sees it (Equoria-qvwlv).
  *
  * The thread page leaves out the posts of everyone the viewer muted or blocked and of
- * everyone who blocked them (Equoria-10fyr, Q-DESK-490 B). The list agrees: a hidden
- * writer's reply in someone else's thread must not bump that thread up this viewer's
- * list or move its "last active" time. The stored `lastActivityAt` is bumped by every
- * published reply, so for a thread holding a published post by a hidden writer this
- * viewer's activity time is worked out from what they can see: the thread's opening
- * time or the newest published post by a writer they see, whichever is later. Any
- * other thread keeps its stored time (which also carries a moderator's acceptance of
- * a held reply).
+ * everyone who blocked them (Equoria-10fyr, Q-DESK-490 B). The list and the thread's
+ * own "last active" time agree: nothing a hidden writer does may move them.
  *
- * Order and cursors match the plain list (pinned first, then activity, then id, all
- * newest first), so a page boundary never shows a thread twice.
+ * The stored `lastActivityAt` cannot serve such a viewer. Every published reply bumps
+ * it (a hidden writer's too), it is set a moment after the post is written, an
+ * acceptance sets it later still, and a removal never lowers it. So for this viewer
+ * every thread follows ONE rule, whatever it holds (review-1 F1): the later of the
+ * thread's opening time and the writing time of the newest published post by a writer
+ * they can see. A hidden writer's reply, its acceptance and its removal change none of
+ * those inputs. The cost: for this viewer an accepted held reply counts from when it
+ * was written, not when it was accepted (ForumPost keeps no publish time).
+ *
+ * The list's order and cursors match the plain list (pinned first, then activity, then
+ * id, all newest first). Unlike the stored time, this one can fall: when a moderator
+ * removes a visible post, or when the viewer starts or stops hiding someone (a cursor
+ * from the plain list is then read against this order). Mid-paging, a thread can then
+ * be shown twice or missed once; nothing a hidden writer does can cause that.
  */
 
 import { Prisma } from '../../../../packages/database/prismaClient.mjs';
@@ -24,10 +30,24 @@ const cursorTypes = ['bool', 'date', 'int'];
 const utc = date => Prisma.sql`(${date.toISOString()}::timestamptz AT TIME ZONE 'UTC')`;
 
 /**
+ * The same rule for one thread whose posts are already loaded (the thread page).
+ * @param {Date} createdAt the thread's opening time
+ * @param {{ status: string, createdAt: Date }[]} posts the posts this viewer is shown
+ *   (hidden writers already left out; the viewer's own held posts may be among them)
+ * @returns {Date}
+ */
+export function activityAsSeen(createdAt, posts) {
+  return posts.reduce(
+    (latest, p) => (p.status === 'published' && p.createdAt > latest ? p.createdAt : latest),
+    createdAt,
+  );
+}
+
+/**
  * @param {object} client prisma
  * @param {{ section?: string, viewerId: string, hiddenIds: string[], limit: number,
  *   cursor?: string|null, skip?: number, include: object }} spec
- *   `hiddenIds` must not be empty (with none, the stored order is already right).
+ *   `hiddenIds` must not be empty (with none, the stored time is right).
  * @returns {Promise<{ items: object[], pageInfo: { nextCursor: string|null, hasMore: boolean } }>}
  *   Thread rows with `include`, each `lastActivityAt` as this viewer sees it.
  * @throws {InvalidCursorError}
@@ -41,13 +61,10 @@ export async function findThreadPageHidingWriters(
   const rows = await client.$queryRaw`
     SELECT id, "isPinned", "activityAt" FROM (
       SELECT t.id, t."isPinned",
-        CASE WHEN EXISTS (
-          SELECT 1 FROM "ForumPost" h
-          WHERE h."threadId" = t.id AND h.status = 'published' AND h."authorId" = ANY(${hidden})
-        ) THEN GREATEST(t."createdAt", (
+        GREATEST(t."createdAt", (
           SELECT MAX(v."createdAt") FROM "ForumPost" v
           WHERE v."threadId" = t.id AND v.status = 'published' AND NOT (v."authorId" = ANY(${hidden}))
-        )) ELSE t."lastActivityAt" END AS "activityAt"
+        )) AS "activityAt"
       FROM "ForumThread" t
       WHERE (t.status = 'published' OR t."authorId" = ${viewerId})
         AND NOT (t."authorId" = ANY(${hidden}))
