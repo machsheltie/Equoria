@@ -109,6 +109,75 @@ describe('check-no-weather-or-stress: grouped reading limits keep every word fin
     }
   });
 
+  it('stops collecting the pieces of a paragraph at the cap, and reports the cap', () => {
+    // One paragraph of 400,000 one-letter pieces cycling three sizes, with
+    // "Wea" and "ther" at a fourth size at its two ends: six times the cap.
+    const middle = Array.from({ length: 400000 }, (_, i) => aRun('x', size(1400 + (i % 3) * 100))).join('');
+    const slide = `<p:sld ${pptNs}><p:cSld><p:spTree><p:sp><p:txBody><a:p>${aRun('Wea', size(1300))}${middle}${aRun('ther', size(1300))}</a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`;
+    const root = makeTree();
+    const xmlFile = path.join(root, 'slide1.xml');
+    writeFileSync(xmlFile, slide);
+    // The grouped reading of the part, through the check's test seam, in a
+    // child process: the most pieces it held at once, and its limits.
+    const code = [
+      'const [scriptUrl, file] = process.argv.slice(1);',
+      'const { readFileSync } = await import("node:fs");',
+      'const { groupedReadingProbe } = await import(scriptUrl);',
+      'const probe = groupedReadingProbe(readFileSync(file, "utf8"));',
+      'process.stdout.write(JSON.stringify({ pieceSlots: probe.pieceSlots, limits: probe.limits }));',
+    ].join('\n');
+    const result = spawnSync(
+      process.execPath,
+      ['--max-old-space-size=256', '--input-type=module', '-e', code, pathToFileURL(checkScript).href, xmlFile],
+      { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, windowsHide: true },
+    );
+    expect(result.stderr.slice(-2000)).toBe('');
+    expect(result.status).toBe(0);
+    const probe = JSON.parse(result.stdout);
+    // Collection stops at the cap: never room for more than 65,536 pieces.
+    expect(probe.pieceSlots).toBeGreaterThan(0);
+    expect(probe.pieceSlots).toBeLessThanOrEqual(65536);
+    // And the file is reported (fails closed).
+    expect(probe.limits).toEqual([
+      'a paragraph has more than 65536 differently formatted text pieces; words split across them cannot be judged, so simplify its formatting',
+    ]);
+  }, 120000);
+
+  it('past the paragraph cap still judges every word of a group as the whole grouped text does', () => {
+    const root = makeTree();
+    const filler = (count, first) =>
+      Array.from({ length: count }, (_, i) => aRun('x', size(first + (i % 3) * 100))).join('');
+    // Line 1: "Wea" ... "ther" at one size across twice the cap: a word.
+    // Line 2: "Seam" ... "st" ... "ress" at one size past the cap: the real
+    // word seamstress, never a finding. Line 3: "seam" ... "st" ... "ress"
+    // ... "y" at one size past the cap: seamstressy is no real word, so a
+    // finding.
+    const paragraphs = [
+      `<a:p>${aRun('Wea', size(1300))}${filler(140000, 1400)}${aRun('ther', size(1300))}</a:p>`,
+      `<a:p>${aRun('Seam', size(1700))}${filler(70000, 1400)}${aRun('st', size(1700))}${filler(5, 1400)}${aRun('ress', size(1700))}</a:p>`,
+      `<a:p>${aRun('seam', size(1700))}${filler(70000, 1400)}${aRun('st', size(1700))}${filler(5, 1400)}${aRun('ress', size(1700))}${filler(5, 1400)}${aRun('y', size(1700))}</a:p>`,
+    ];
+    pptx(root, 'pastCap.pptx', paragraphs.join(''));
+    // Only the grouped text without invisible characters shows the word:
+    // "st", "&shy" and "y;ress" at one size past the cap read as st&shy;ress,
+    // and the &shy; reference is invisible.
+    pptx(
+      root,
+      'pastCapHidden.pptx',
+      `<a:p>${aRun('st', size(1300))}${filler(70000, 1400)}${aRun('&amp;sh', size(1300))}${filler(5, 1400)}${aRun('y;ress', size(1300))}</a:p>`,
+    );
+    const child = scanInChild(root, 256);
+    expect(child.stderr).toBe('');
+    expect(child.status).toBe(0);
+    expect(found(child.detail)).toEqual([
+      'docs/features/pastCap.pptx!/ppt/slides/slide1.xml:0',
+      'docs/features/pastCap.pptx!/ppt/slides/slide1.xml:1',
+      'docs/features/pastCap.pptx!/ppt/slides/slide1.xml:3',
+      'docs/features/pastCapHidden.pptx!/ppt/slides/slide1.xml:0',
+      'docs/features/pastCapHidden.pptx!/ppt/slides/slide1.xml:1',
+    ]);
+  }, 120000);
+
   it('still finds a word split by other formatting after the part passes the formatting cap, and reports the cap too', () => {
     const root = makeTree();
     // 270,000 one-run paragraphs, one a line, each at its own size: more

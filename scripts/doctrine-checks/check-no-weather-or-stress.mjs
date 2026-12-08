@@ -1449,10 +1449,13 @@ const maxRunFormatProps = 256;
 // Grouped reading: the most differently formatted text pieces (a change of
 // formatting starts a new piece) in one paragraph, and the most distinct
 // formattings in one part, that a real document has any need for (real
-// documents stay far below both). Past either the file is reported, and the
-// reading still goes on exactly as below it, so every word it finds is still
-// found: its memory stays a small multiple of the part's size (typed arrays,
-// no string or object per piece or formatting).
+// documents stay far below both). Past either the file is reported. Past the
+// paragraph cap no more of its pieces are kept: each of its groups' text is
+// judged as it comes (see GroupWords), so the memory a paragraph needs stops
+// growing at the cap, and every word the whole grouped text shows is still
+// found in up to maxParagraphSegments of its groups. Past the part cap the
+// reading goes on exactly as below it (typed arrays, no string or object per
+// formatting).
 const maxParagraphSegments = 65536;
 const maxFormatIds = 262144;
 // Attribute values, quoted either way; linear (a value cannot pass a quote).
@@ -1965,6 +1968,106 @@ const isOfficeOpenXml = (source) =>
 // end), the only place the trimmed and kept readings can differ.
 const edgeSpaceRx = /[ \t\r\n]<|>[ \t\r\n]|^[ \t\r\n]|[ \t\r\n]$/;
 
+// Grouped reading past a paragraph's piece cap (Equoria-wg8tu). A line of the
+// grouped text is a paragraph's groups, each group's pieces joined, a space
+// between groups; scanText reports it when, without the real words of
+// realWordRx, it shows a word of bannedRx. A word never crosses the space
+// between groups, so past the cap each group's text is followed on its own,
+// in its last wordTail characters, and judged as it comes the way scanText
+// would judge it: a stress or weather (any case) is a finding unless it is
+// the stress of a whole seamstress or seamstresses. The judgement needs at
+// most five characters before a stress and three after it, so 13 suffice.
+const wordTail = 13;
+const isWordCode = (c) =>
+  (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95;
+// Whether w has `word` (lower case ASCII letters) at i in any case, as the
+// non-Unicode /i of bannedRx matches it: c | 32 is a lower case letter only
+// for that letter and its capital.
+function hasWordAt(w, i, word) {
+  if (i + word.length > w.length) return false;
+  for (let k = 0; k < word.length; k++) {
+    if ((w.charCodeAt(i + k) | 32) !== word.charCodeAt(k)) return false;
+  }
+  return true;
+}
+// The stress at w[i]: 1 when it is a finding, 0 when it is the stress of a
+// whole seamstress or seamstresses (\b[Ss]eamstress(?:es)?\b), -1 when that
+// waits on characters after w. `started`: characters of the group's text come
+// before w (then i >= 5, so the character before the seamstress is in w).
+function stressVerdict(w, i, started, final) {
+  if (!w.startsWith('stress', i) || i < 4 || !w.startsWith('eam', i - 3)) return 1;
+  const s = w.charCodeAt(i - 4);
+  if (s !== 83 && s !== 115) return 1;
+  if (i > 4 ? isWordCode(w.charCodeAt(i - 5)) : started) return 1;
+  const n = i + 6;
+  if (n === w.length) return final ? 0 : -1;
+  const c = w.charCodeAt(n);
+  if (!isWordCode(c)) return 0;
+  if (c !== 101) return 1;
+  if (n + 1 === w.length) return final ? 1 : -1;
+  if (w.charCodeAt(n + 1) !== 115) return 1;
+  if (n + 2 === w.length) return final ? 0 : -1;
+  return isWordCode(w.charCodeAt(n + 2)) ? 1 : 0;
+}
+// The first word of w that scanText would report, or null. w is a group's
+// text from its start, or (`started`) from some character after it: then a
+// word starting in w's first five characters was judged before, with the
+// characters before it. A stress whose judgement waits on later characters is
+// judged again with them, or, when `final` (the group's text ends with w), now.
+function groupWordIn(w, started, final) {
+  for (let i = started ? 5 : 0; i + 6 <= w.length; i++) {
+    if (hasWordAt(w, i, 'weather')) return w.slice(i, i + 7);
+    if (hasWordAt(w, i, 'stress') && stressVerdict(w, i, started, final) === 1) {
+      return w.slice(i, i + 6);
+    }
+  }
+  return null;
+}
+// One group's text past the cap, followed as it comes: its last characters,
+// and the same without invisible characters (invisibleRx), as the grouped
+// text is also searched. An '&' that may begin an invisible reference
+// (&shy;) waits, unread, until the characters after it settle it.
+class GroupWords {
+  constructor() {
+    this.text = '';
+    this.textStarted = false;
+    this.shown = '';
+    this.shownStarted = false;
+    this.pending = '';
+  }
+
+  // Adds a piece of the group's text (`final`: none follows). Returns the
+  // first word found, with whether only the text without invisible
+  // characters shows it, or null.
+  add(piece, final) {
+    const text = this.text + piece;
+    const word = groupWordIn(text, this.textStarted, final);
+    if (text.length > wordTail) {
+      this.text = text.slice(-wordTail);
+      this.textStarted = true;
+    } else {
+      this.text = text;
+    }
+    let rest = this.pending + piece;
+    this.pending = '';
+    const amp = final ? -1 : rest.lastIndexOf('&');
+    if (amp >= 0 && rest.length - amp <= 24 && /^&[A-Za-z]*$/.test(rest.slice(amp))) {
+      this.pending = rest.slice(amp);
+      rest = rest.slice(0, amp);
+    }
+    const shown = this.shown + rest.replace(invisibleRx, '');
+    const shownWord = word === null ? groupWordIn(shown, this.shownStarted, final) : null;
+    if (shown.length > wordTail) {
+      this.shown = shown.slice(-wordTail);
+      this.shownStarted = true;
+    } else {
+      this.shown = shown;
+    }
+    if (word !== null) return { word, shownOnly: false };
+    return shownWord === null ? null : { word: shownWord, shownOnly: true };
+  }
+}
+
 // `shownOnly` leaves out the text of runs Word hides (w:vanish, w:specVanish)
 // and of field codes and deleted text, which Word does not show between the
 // runs around them (Wea<hidden>zz</hidden>ther shows as Weather). The text
@@ -1993,6 +2096,7 @@ function officeXmlText(
     colorShows = false,
     onLimit = null,
     alternative = -1,
+    stats = null,
   } = {}
 ) {
   // Grouped: one separator per extra formatting group, each after a text gap
@@ -2107,6 +2211,7 @@ function officeXmlText(
     sortedSegments = new Int32Array(slots);
     groupFirsts = new Int32Array(slots + 1);
     segmentSlots = slots;
+    if (stats !== null && slots > stats.pieceSlots) stats.pieceSlots = slots;
   };
   // Grouped: formattings interned as ids, counted from 1 in the order first
   // met. Each id stands for a pair: a run's formatting so far and its next
@@ -2222,15 +2327,57 @@ function officeXmlText(
       }
     }
   };
+  // Grouped, past the cap: the current paragraph's groups (by id, at most
+  // maxParagraphSegments of them) and their text so far (see GroupWords), and
+  // the first word found in them (null while none).
+  let groupWords = null;
+  let capWord = null;
+  const pieceText = (from, to) =>
+    Buffer.from(out.units.buffer, from * 2, (to - from) * 2).toString('utf16le');
+  // Past the cap: a piece of a group's text, judged with the group's text
+  // before it. Once a word is found in the text itself, nothing more is.
+  const judgePiece = (group, from, to) => {
+    if (capWord !== null && !capWord.shownOnly) return;
+    let words = groupWords.get(group);
+    if (words === undefined) {
+      // A group past the most followed is not judged (the cap is reported).
+      if (groupWords.size >= maxParagraphSegments) return;
+      words = new GroupWords();
+      groupWords.set(group, words);
+    }
+    const found = words.add(pieceText(from, to), false);
+    if (found !== null && (capWord === null || !found.shownOnly)) capWord = found;
+  };
   // Grouped: text written since `from` belongs to the current group. A
   // paragraph with more pieces than maxParagraphSegments is reported (once),
-  // and its pieces are still all kept and rewritten together.
+  // and no more of its pieces are kept: they stay in document order, as the
+  // joined reading (searched before this one) has them, and each group's text
+  // is judged as it comes instead (see GroupWords), the pieces kept so far
+  // first.
   const addSegment = (from) => {
     if (!grouped || out.length === from) return;
     const group = currentGroup();
+    if (groupWords !== null) {
+      judgePiece(group, from, out.length);
+      return;
+    }
     const last = segmentCount - 1;
     if (last >= 0 && segmentGroups[last] === group && segmentEnds[last] === from) {
       segmentEnds[last] = out.length;
+      return;
+    }
+    if (segmentCount === maxParagraphSegments) {
+      if (onLimit !== null) {
+        onLimit(
+          `a paragraph has more than ${maxParagraphSegments} differently formatted text pieces; words split across them cannot be judged, so simplify its formatting`
+        );
+      }
+      groupWords = new Map();
+      for (let i = 0; i < segmentCount; i++) {
+        judgePiece(segmentGroups[i], segmentStarts[i], segmentEnds[i]);
+      }
+      segmentCount = 0;
+      judgePiece(group, from, out.length);
       return;
     }
     if (segmentCount === segmentSlots) growSegments();
@@ -2238,16 +2385,36 @@ function officeXmlText(
     segmentEnds[segmentCount] = out.length;
     segmentGroups[segmentCount] = group;
     segmentCount++;
-    if (segmentCount === maxParagraphSegments + 1 && onLimit !== null) {
-      onLimit(
-        `a paragraph has more than ${maxParagraphSegments} differently formatted text pieces; words split across them cannot be judged, so simplify its formatting`
-      );
+  };
+  // Grouped, past the cap, at the paragraph's end: each group's text ends, so
+  // a word waiting on what follows it is judged. The first word found is
+  // written after the paragraph's text, a space before it, so the line is
+  // reported as the grouped text's would be; a word only the text without
+  // invisible characters shows is written with a soft hyphen after its first
+  // letter, so only that search reports it.
+  const endCapped = () => {
+    for (const words of groupWords.values()) {
+      if (capWord !== null && !capWord.shownOnly) break;
+      const found = words.add('', true);
+      if (found !== null && (capWord === null || !found.shownOnly)) capWord = found;
     }
+    if (capWord !== null) {
+      const { word, shownOnly } = capWord;
+      const written = shownOnly ? `${word[0]}\u00ad${word.slice(1)}` : word;
+      out.unit(32);
+      out.copy(written, 0, written.length);
+    }
+    groupWords = null;
+    capWord = null;
   };
   // Grouped: rewrites the paragraph's text one group after another (in the
   // order each first appears), a space between groups. The pieces are put in
   // order by counting, and the text is copied once.
   const flushGroups = () => {
+    if (groupWords !== null) {
+      endCapped();
+      return;
+    }
     const count = segmentCount;
     segmentCount = 0;
     if (count === 0) return;
@@ -2873,6 +3040,21 @@ function scanFile(file, rel) {
     report(findings, rel, `could not be searched (${err.message}); fix or remove the file`);
     return { text: false, findings };
   }
+}
+
+// Test seam (Equoria-wg8tu): the grouped reading of one XML part, the most
+// pieces of one paragraph it made room for at once, and the limits it
+// reported.
+export function groupedReadingProbe(source, { kept = false } = {}) {
+  const limits = [];
+  const stats = { pieceSlots: 0 };
+  const text = officeXmlText(source, {
+    kept,
+    grouped: true,
+    onLimit: (message) => limits.push(message),
+    stats,
+  });
+  return { text, pieceSlots: stats.pieceSlots, limits };
 }
 
 /**
