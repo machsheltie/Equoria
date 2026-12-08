@@ -1,6 +1,7 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
+import { resultsOfPlayer } from '../../users/index.mjs';
 
 // A player cannot meaningfully open more shows' results than this in one visit,
 // and the bound keeps an `IN (...)` list from growing without limit. The route's
@@ -18,8 +19,9 @@ async function getResultsByUser(userId, options = {}) {
   const { limit = 50, offset = 0, discipline = null } = options;
 
   // Equoria-r9q06 (owner ruling q256): the results this player entered, whoever
-  // owns the horse now.
-  const whereClause = { entrantUserId: userId };
+  // owns the horse now; a row with no recorded entrant is the horse owner's
+  // (Equoria-jea5a: the same rule the check-results nudge and mark-viewed use).
+  const whereClause = resultsOfPlayer(userId);
 
   if (discipline) {
     whereClause.discipline = discipline;
@@ -78,7 +80,8 @@ async function getFirstWinResultIds(horseIds) {
  * group with totalParticipants + a per-horse rank (Equoria-oey96.5).
  *
  * Design notes:
- *   - Ownership scoping delegated to getResultsByUser (the entrant, Equoria-r9q06).
+ *   - Ownership scoping delegated to getResultsByUser (the entrant, Equoria-r9q06;
+ *     resultsOfPlayer, Equoria-jea5a).
  *   - Rank resolution: prefer the persisted placement string (1st/2nd/3rd)
  *     as the authoritative game-generated rank; fall back to position
  *     within the show ordered by score DESC when placement is null
@@ -172,9 +175,10 @@ async function getUserResultsSummary(userId) {
  *
  * OWNERSHIP. A caller can only ever stamp results they entered (owner ruling
  * q256 / Equoria-r9q06), whoever owns the horse now; a row with no recorded
- * entrant falls back to the horse's owner. These are exactly the rows the
- * `check-results` count reads (Equoria-snjio: this matched the horse's current
- * owner, so a buyer could clear a seller's notice and the seller never could).
+ * entrant falls back to the horse's owner (resultsOfPlayer, Equoria-jea5a).
+ * These are exactly the rows the `check-results` count and My Results read
+ * (Equoria-snjio: this matched the horse's current owner, so a buyer could
+ * clear a seller's notice and the seller never could).
  * A show id naming somebody else's result is simply not matched — there is no
  * id-guessing surface here, and no row is read back.
  *
@@ -213,7 +217,7 @@ async function markUserResultsViewed(userId, showIds) {
         where: {
           showId: { in: uniqueShowIds },
           viewedAt: null,
-          OR: [{ entrantUserId: userId }, { entrantUserId: null, horse: { userId } }],
+          ...resultsOfPlayer(userId),
         },
         data: { viewedAt: new Date() },
       });

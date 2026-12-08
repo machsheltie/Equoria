@@ -316,6 +316,9 @@ async function seedPerformanceCompetitionResults() {
         // direct userId — reach the user via horse.user. placement is the
         // Int? rank (Equoria-f46tb). Required: showName + runDate (was
         // 'competitionDate' field name).
+        // Equoria-jea5a (owner ruling q256): the player who entered the show,
+        // as live settlement records it; never a row with no entrant.
+        entrantUserId: horse.userId,
         placement,
         score,
         prizeWon,

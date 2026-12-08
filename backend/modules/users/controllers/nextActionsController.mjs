@@ -77,6 +77,7 @@ import {
   hungerFeedingPlan,
 } from '../../../utils/horseHealth.mjs';
 import { damBreedingCooldownEndsAt } from '../../horses/index.mjs';
+import { resultsOfPlayer } from '../rules/playerResults.mjs';
 
 // Story 23.4 priority table. 1 = highest.
 const specPriority = Object.freeze({
@@ -219,8 +220,10 @@ export async function getNextActions(req, res) {
     // (owner ruling q256 / Equoria-r9q06; Equoria-snjio: this read used the
     // horse's current owner, so a buyer was told to check the seller's results).
     // A row with no recorded entrant falls back to the horse's owner, the
-    // COALESCE(entrantUserId, horse.userId) the leaderboards use; the write that
-    // clears the notice (markUserResultsViewed) matches the same rows. The array
+    // COALESCE(entrantUserId, horse.userId) the leaderboards use. One rule
+    // (resultsOfPlayer, Equoria-jea5a) also scopes My Results and the write that
+    // clears the notice (markUserResultsViewed), so this counts only results My
+    // Results lists, and opening them clears it. The array
     // form of `$transaction` is a single
     // read-only round trip (the same posture the retryable-transaction sentinel
     // records for read-only array-form sites — a 503-vs-500 on a hub read is not
@@ -231,7 +234,7 @@ export async function getNextActions(req, res) {
     try {
       const unviewedOfPlayer = {
         viewedAt: null,
-        OR: [{ entrantUserId: userId }, { entrantUserId: null, horse: { userId } }],
+        ...resultsOfPlayer(userId),
       };
       const [count, mostRecent] = await prisma.$transaction([
         prisma.competitionResult.count({ where: unviewedOfPlayer }),
