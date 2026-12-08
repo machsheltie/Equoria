@@ -747,6 +747,7 @@
       "backend/modules/competition/rules/fearfulRiderPenalty.mjs",
       "backend/modules/competition/rules/fragilePenalty.mjs",
       "backend/modules/competition/rules/healthScoring.mjs",
+      "backend/modules/competition/rules/insecureRiderPenalty.mjs",
       "backend/modules/competition/rules/resilientCancellation.mjs",
       "backend/modules/competition/rules/stagedRanking.mjs",
       "backend/modules/competition/rules/tackScoring.mjs",

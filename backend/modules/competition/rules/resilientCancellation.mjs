@@ -10,7 +10,9 @@
  * according to its state and inheritable, and nothing here writes the horse's trait column.
  *
  * The penalties it chooses among are the negative traits' own show terms (today Fragile's -1%,
- * Excitable's -3% and Fearful's -3% with a Daring or Competitive rider, Equoria-04snf). The temperament term is not a trait and is never one of them. A
+ * Excitable's -3%, Fearful's -3% with a Daring or Competitive rider, Equoria-04snf, and
+ * Insecure's -3% with a Daring or Competitive rider, Equoria-r9t0h). The temperament term is
+ * not a trait and is never one of them. A
  * future negative-trait show penalty joins by being passed in `penalties` beside these.
  * Conformation and parade never use a horse's normal traits (Q-DESK-450), so a show whose
  * showType is not 'ridden' is left exactly as given.

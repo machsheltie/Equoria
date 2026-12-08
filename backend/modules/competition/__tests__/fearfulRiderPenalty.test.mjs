@@ -195,7 +195,7 @@ describe('Fearful that is not active is inert, even with a Daring rider', () => 
       hidden: [],
       dormant: [],
     },
-    // Insecure shares the rider rule's wording but has its own bead (Equoria-mm0p1): this
+    // Insecure shares the rider rule's wording but has its own bead (Equoria-r9t0h): this
     // rule never reads it.
     'another negative trait': { positive: [], negative: ['insecure'], hidden: [], dormant: [] },
   };
@@ -204,7 +204,11 @@ describe('Fearful that is not active is inert, even with a Daring rider', () => 
       const plain = scoreOne(discipline, none, rider('daring'));
       const { score, breakdown } = scoreOne(discipline, modifiers, rider('daring'));
       expect(breakdown.fearfulPercent).toBe(0);
-      expect(score).toBe(plain.score);
+      // Equoria-r9t0h. OLD CONTRACT: an active Insecure scored exactly like a plain horse.
+      // NEW RULING (Q-DESK-513 A, 2026-12-07): Insecure carries its own -3% with a Daring
+      // rider, on its own insecurePercent term. Fearful's term is still 0 here, and the score
+      // differs from the plain horse by Insecure's own term only.
+      expect(score).toBe(expectedScore(discipline, plain.breakdown.riderPercent, breakdown.insecurePercent));
     });
   }
   it('hasActiveFearful is false for each, and true for an active one', () => {

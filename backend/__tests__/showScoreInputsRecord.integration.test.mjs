@@ -63,6 +63,8 @@ const inputKeys = [
   // Equoria-t2qhe: Fragile's -1% is recorded as its own term (0 when not applied).
   'fragilePercent',
   'healthPercent',
+  // Equoria-r9t0h: Insecure's -3% with a Daring or Competitive rider is its own term (0 when not applied).
+  'insecurePercent',
   'luckPercent',
   // Equoria-dmuf0: the matrix's temperament figure is recorded next to the term the score used
   // (an active Confident turns a Nervous -5 into 0).
