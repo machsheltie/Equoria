@@ -5,17 +5,21 @@
  * refusal: 500 -> internalError, 503 (retryable transaction) -> serviceBusy.
  * Old contract: { success: false, message } with no code.
  *
- * The 500 paths are reached through real HTTP with inputs the database itself
- * rejects (an unknown show status in the browse filter; a show id outside the
- * Int range at entry). The 503 path needs a forced retryable transaction error
- * and is covered by the same response shape in the source.
+ * The 500 paths are reached through real HTTP with failures the database itself
+ * raises (an unknown show status in the browse filter; at entry, a row-scoped
+ * trigger that refuses this suite's ShowEntry insert). The 503 path needs a
+ * forced retryable transaction error and is covered by the same response shape
+ * in the source.
  *
  * The entry case ran on POST /api/v1/shows/:id/enter (500 internalError,
  * 'Failed to enter show') until owner ruling Q-DESK-511 A removed that duplicate
  * door (Equoria-xfzxz). It now runs on the game's door, POST
  * /api/v1/competition/enter, which carries the same stable code with its own
- * message. There the horse id is checked for ownership first, so the
- * out-of-range id is the show id, entered with the user's own horse.
+ * message. Until Equoria-mp5su the entry case sent a show id outside the Int
+ * column range; that input is now refused at validation with 400 (tested in
+ * competitionController.test.mjs), so the entry case enters an eligible horse
+ * (age, rider, health) in this suite's open show and the database refuses the
+ * ShowEntry insert, the transaction's last required write before the commit.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -27,7 +31,11 @@ import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
-import { competitionDateOfBirth } from '../../../__tests__/helpers/eligibleCompetitor.mjs';
+import {
+  competitionDateOfBirth,
+  giveEligibleRider,
+  healthyAndFed,
+} from '../../../__tests__/helpers/eligibleCompetitor.mjs';
 
 const rand = () => randomBytes(6).toString('hex');
 const cleanup = createCleanupTracker();
@@ -35,10 +43,12 @@ let user;
 let token;
 let show;
 let horse;
+const riderIds = [];
 
 beforeAll(async () => {
   cleanup.add(() => prisma.show.deleteMany({ where: { id: show.id } }), 'show');
   cleanup.add(() => prisma.horse.deleteMany({ where: { id: horse?.id ?? -1 } }), 'horse');
+  cleanup.add(() => prisma.rider.deleteMany({ where: { id: { in: riderIds } } }), 'riders');
   cleanup.add(() => prisma.user.deleteMany({ where: { id: user.id } }), 'user');
   user = await prisma.user.create({
     data: {
@@ -58,8 +68,9 @@ beforeAll(async () => {
     dateOfBirth: competitionDateOfBirth(),
     age: 7,
     userId: user.id,
-    healthStatus: 'Excellent',
+    ...healthyAndFed(),
   });
+  await giveEligibleRider(prisma, { horseId: horse.id, userId: user.id }, riderIds);
   const future = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
   show = await prisma.show.create({
     data: {
@@ -94,14 +105,34 @@ describe('showController server errors carry stable codes', () => {
   });
 
   it('POST /api/v1/competition/enter answers a database failure with 500 internalError', async () => {
-    const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
-    const res = await request(app)
-      .post('/api/v1/competition/enter')
-      .set('Origin', 'http://localhost:3000')
-      .set('Authorization', `Bearer ${token}`)
-      .set('Cookie', csrf.cookieHeader)
-      .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ horseId: horse.id, showId: 2 ** 40 }); // show id outside the Int column range
+    const suffix = randomBytes(4).toString('hex');
+    const fn = `mp5suFailEntry${suffix}`;
+    const trg = `mp5suFailEntryTrg${suffix}`;
+    await prisma.$executeRawUnsafe(`
+      CREATE FUNCTION ${fn}() RETURNS trigger AS $$
+      BEGIN
+        IF NEW."showId" = ${Number(show.id)} THEN
+          RAISE EXCEPTION 'injected test failure (TestFixture-mp5su)';
+        END IF;
+        RETURN NEW;
+      END $$ LANGUAGE plpgsql`);
+    let res;
+    try {
+      await prisma.$executeRawUnsafe(
+        `CREATE TRIGGER ${trg} BEFORE INSERT ON show_entries FOR EACH ROW EXECUTE FUNCTION ${fn}()`,
+      );
+      const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
+      res = await request(app)
+        .post('/api/v1/competition/enter')
+        .set('Origin', 'http://localhost:3000')
+        .set('Authorization', `Bearer ${token}`)
+        .set('Cookie', csrf.cookieHeader)
+        .set('X-CSRF-Token', csrf.csrfToken)
+        .send({ horseId: horse.id, showId: show.id });
+    } finally {
+      await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS ${trg} ON show_entries`);
+      await prisma.$executeRawUnsafe(`DROP FUNCTION IF EXISTS ${fn}()`);
+    }
     expect({ status: res.status, code: res.body.code, message: res.body.message }).toEqual({
       status: 500,
       code: 'internalError',

@@ -17,6 +17,7 @@ import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 
@@ -268,6 +269,37 @@ describe('POST /api/v1/competition/enter', () => {
 
     expect(res.status).toBe(404);
     expect(res.body.success).toBe(false);
+  });
+
+  // Equoria-mp5su: a show id above the Postgres Int range reached Prisma and
+  // answered 500; validation now refuses it as it refuses any bad show id.
+  it('returns 400 when showId is above the Postgres Int range', async () => {
+    const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
+    const res = await request(app)
+      .post('/api/v1/competition/enter')
+      .set('Origin', ORIGIN)
+      .set('Authorization', `Bearer ${token}`)
+      .set('Cookie', csrf.cookieHeader)
+      .set('X-CSRF-Token', csrf.csrfToken)
+      .send({ horseId: horse.id, showId: maxPostgresInt + 1 });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ success: false, message: 'Validation failed' });
+    expect(res.body.errors.map(e => e.path)).toEqual(['showId']);
+  });
+
+  it('accepts the top of the Int range as a show id (404 when no such show)', async () => {
+    const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
+    const res = await request(app)
+      .post('/api/v1/competition/enter')
+      .set('Origin', ORIGIN)
+      .set('Authorization', `Bearer ${token}`)
+      .set('Cookie', csrf.cookieHeader)
+      .set('X-CSRF-Token', csrf.csrfToken)
+      .send({ horseId: horse.id, showId: maxPostgresInt });
+
+    expect(res.status).toBe(404);
+    expect(res.body).toMatchObject({ success: false, code: 'showNotFound' });
   });
 
   it('returns 401 without auth', async () => {

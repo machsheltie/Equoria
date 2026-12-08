@@ -11,6 +11,7 @@ import { competitionDisciplines, isKnownDiscipline } from '../rules/disciplineRu
 import auth from '../../../middleware/auth.mjs';
 import { queryRateLimiter, mutationRateLimiter } from '../../../middleware/rateLimiting.mjs';
 import logger from '../../../utils/logger.mjs';
+import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
 import {
   getShowMetadata,
   getShowEntriesWithHorseStats,
@@ -280,7 +281,11 @@ router.post(
   auth,
   [
     body('horseId').isInt({ min: 1 }).withMessage('Horse ID must be a positive integer'),
-    body('showId').isInt({ min: 1 }).withMessage('Show ID must be a positive integer'),
+    // Bounded at the Postgres Int range: a larger id reached Prisma and
+    // answered 500 (Equoria-mp5su).
+    body('showId')
+      .isInt({ min: 1, max: maxPostgresInt })
+      .withMessage('Show ID must be a positive integer'),
   ],
   // Express-validator only attaches results to the request; it doesn't
   // short-circuit. We need this in a dedicated middleware BEFORE
