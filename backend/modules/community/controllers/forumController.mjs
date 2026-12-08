@@ -435,23 +435,26 @@ export async function incrementView(req, res) {
     return res.status(400).json({ success: false, message: 'Invalid thread ID' });
   }
 
-  // Only a counted view is remembered, so a hit here means this viewer saw the thread.
   const key = `${userId}:${id}`;
   const now = Date.now();
   const last = _viewLog.get(key);
-  if (last && now - last < viewCooldownMs) {
-    return res.json({ success: true });
-  }
+  const remembered = last !== undefined && now - last < viewCooldownMs;
 
   try {
     // Equoria-sj8f3: a thread hidden from the viewer by a mute or block is not counted.
     const hiddenIds = await hiddenAuthorIdsFor(prisma, req.user);
-    const { count } = await prisma.forumThread.updateMany({
-      where: { id, ...visibleTo(userId), ...notBy(hiddenIds) },
-      data: { viewCount: { increment: 1 } },
-    });
+    const where = { id, ...visibleTo(userId), ...notBy(hiddenIds) };
+    // Equoria-hs30i: a view remembered from the last hour is not counted again, but it
+    // answers only after the same check, so a thread whose writer has since blocked
+    // the viewer answers like a missing one (Q-DESK-533 A).
+    const { count } = remembered
+      ? { count: await prisma.forumThread.count({ where }) }
+      : await prisma.forumThread.updateMany({ where, data: { viewCount: { increment: 1 } } });
     if (count === 0) {
       return res.status(404).json({ success: false, message: 'Thread not found' });
+    }
+    if (remembered) {
+      return res.json({ success: true });
     }
     _viewLog.set(key, now);
     // Prune entries older than the cooldown window to prevent unbounded growth

@@ -12,6 +12,8 @@
  *  - Q-DESK-488 B: a blocked player who writes is told "This player isn't taking your
  *    messages." When both players blocked each other, unblocking would not let the
  *    sender through, so that is what they are told, never to unblock.
+ *  - Equoria-hs30i: the view counter's hour-long memory of a counted view never
+ *    answers before the block check, so the 533 A answer holds there too.
  *
  * The rest of block and mute (one side only, stewards, unblock, reports) is pinned in
  * playerBlocksAuthz.integration.test.mjs.
@@ -172,5 +174,56 @@ describe("The writer's block wins over the viewer's own mute or block of them", 
       message: "This player isn't taking your messages.",
     });
     expect(await prisma.directMessage.count({ where: { senderId: first.id } })).toBe(0);
+  });
+});
+
+describe('The view counter answers after the block check (Equoria-hs30i)', () => {
+  // Equoria-hs30i: the view counter remembers a counted view for an hour. That memory
+  // must not answer before the block does, or a thread the viewer opened just before
+  // its writer blocked them would answer differently from a missing one (Q-DESK-533 A).
+  it('a thread the viewer opened answers like a missing one once its writer blocks them, within the remembered hour', async () => {
+    const viewer = await makeUser('user');
+    const writer = await makeUser('user');
+    const writerThread = await threadBy(writer);
+    const viewCountOf = async () =>
+      (await prisma.forumThread.findUnique({ where: { id: writerThread.id }, select: { viewCount: true } })).viewCount;
+
+    const firstView = await post(`${forum}/threads/${writerThread.id}/view`, viewer, {});
+    expect(firstView.status).toBe(200);
+    expect(await viewCountOf()).toBe(1);
+
+    expect((await setBlock(writer, viewer, 'block')).status).toBe(200);
+
+    const missing = await post(`${forum}/threads/${noSuchThread}/view`, viewer, {});
+    const again = await post(`${forum}/threads/${writerThread.id}/view`, viewer, {});
+    expect(missing.status).toBe(404);
+    expect(again.status).toBe(404);
+    expect(again.body).toEqual(missing.body);
+    expect(await viewCountOf()).toBe(1);
+  });
+
+  it('a viewer nobody blocked is counted once an hour, as before', async () => {
+    const viewer = await makeUser('user');
+    const otherViewer = await makeUser('user');
+    const writer = await makeUser('user');
+    const writerThread = await threadBy(writer);
+    const viewCountOf = async () =>
+      (await prisma.forumThread.findUnique({ where: { id: writerThread.id }, select: { viewCount: true } })).viewCount;
+
+    const first = await post(`${forum}/threads/${writerThread.id}/view`, viewer, {});
+    expect(first.status).toBe(200);
+    expect(first.body).toEqual({ success: true });
+    expect(await viewCountOf()).toBe(1);
+
+    // The same viewer again within the hour: answered the same, not counted again.
+    const again = await post(`${forum}/threads/${writerThread.id}/view`, viewer, {});
+    expect(again.status).toBe(200);
+    expect(again.body).toEqual({ success: true });
+    expect(await viewCountOf()).toBe(1);
+
+    // Another viewer is counted.
+    const other = await post(`${forum}/threads/${writerThread.id}/view`, otherViewer, {});
+    expect(other.status).toBe(200);
+    expect(await viewCountOf()).toBe(2);
   });
 });
