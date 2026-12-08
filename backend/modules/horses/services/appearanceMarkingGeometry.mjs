@@ -442,3 +442,82 @@ export function liabilityIntervalsForLiveWord({ seed, region, liveWord }) {
 function round6(value) {
   return Math.round(value * 1e6) / 1e6;
 }
+
+// --- the stored development block ----------------------------------------
+
+const developmentKeys = ['developmentModelVersion', 'seed', 'ordinaryWhiteMasks'];
+const faceMaskKeys = ['maskId', ...faceGeometryKeys];
+const legMaskKeys = ['maskId', ...legGeometryKeys];
+const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isPermille = value => Number.isInteger(value) && value >= 0 && value <= 1000;
+const isUnit = value => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 1;
+
+function maskProblems(seed, region, mask) {
+  if (mask === null) {
+    return [];
+  }
+  const keys = region === 'face' ? faceMaskKeys : legMaskKeys;
+  if (
+    !isPlainObject(mask) ||
+    Object.keys(mask).length !== keys.length ||
+    keys.some(key => !Object.hasOwn(mask, key))
+  ) {
+    return [{ code: 'invalidMask', region }];
+  }
+  const { maskId, ...geometry } = mask;
+  const shapeOk =
+    region === 'face'
+      ? ['forehead', 'nasalBridge', 'muzzle', 'bridgeWidth', 'edgeIrregularity'].every(key =>
+          isPermille(geometry[key]),
+        ) &&
+        typeof geometry.connectedForeheadBridge === 'boolean' &&
+        typeof geometry.connectedBridgeMuzzle === 'boolean' &&
+        isUnit(geometry.sideBias) &&
+        geometry.forehead + geometry.nasalBridge + geometry.muzzle > 0
+      : isPermille(geometry.height) &&
+        geometry.height > 0 &&
+        isPermille(geometry.boundaryIrregularity) &&
+        isUnit(geometry.medialLateralSkew) &&
+        Number.isInteger(geometry.ermineSpots) &&
+        geometry.ermineSpots >= 0;
+  if (!shapeOk) {
+    return [{ code: 'invalidMask', region }];
+  }
+  return maskId === maskIdFor(seed, region, geometry) ? [] : [{ code: 'maskIdMismatch', region }];
+}
+
+/** Every problem with a stored development block's shape. */
+export function developmentBlockProblems(development) {
+  if (!isPlainObject(development)) {
+    return [{ code: 'notAnObject' }];
+  }
+  const problems = [];
+  if (
+    Object.keys(development).length !== developmentKeys.length ||
+    developmentKeys.some(key => !Object.hasOwn(development, key))
+  ) {
+    problems.push({ code: 'unexpectedKey' });
+  }
+  if (development.developmentModelVersion !== developmentModelVersion) {
+    problems.push({ code: 'wrongDevelopmentModelVersion' });
+  }
+  if (!isDevelopmentSeed(development.seed)) {
+    return [...problems, { code: 'invalidSeed' }];
+  }
+  const masks = development.ordinaryWhiteMasks;
+  if (
+    !isPlainObject(masks) ||
+    Object.keys(masks).length !== 2 ||
+    !Object.hasOwn(masks, 'faceMarkingMask') ||
+    !isPlainObject(masks.legMarkingMasks) ||
+    Object.keys(masks.legMarkingMasks).length !== legRegions.length ||
+    legRegions.some(leg => !Object.hasOwn(masks.legMarkingMasks, leg))
+  ) {
+    return [...problems, { code: 'invalidMasks' }];
+  }
+  problems.push(...maskProblems(development.seed, 'face', masks.faceMarkingMask));
+  for (const leg of legRegions) {
+    problems.push(...maskProblems(development.seed, leg, masks.legMarkingMasks[leg]));
+  }
+  return problems;
+}
