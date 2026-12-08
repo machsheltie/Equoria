@@ -18,7 +18,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import config from '../../../config/config.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
-import { horsePrestigeRules, scoreHorsePrestige } from '../services/horsePrestige.mjs';
+import { computeHorsePrestige, horsePrestigeRules, scoreHorsePrestige } from '../services/horsePrestige.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
 const prefix = 'TestFixture-jyf8c';
@@ -141,5 +141,56 @@ describe('Horse Prestige (Equoria-jyf8c)', () => {
     expect(res.body.statistics.prestige).toBe(
       p[1] + rules.bigField.bonusPoints + p[1] + rules.repeatWin.bonusPoints + p[3],
     );
+  });
+
+  it('a withdrawn horse (null placement) is not counted in the field, so it cannot tip the big-field bonus (Equoria-oufct)', async () => {
+    const runDate = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000);
+    const show = await prisma.show.create({
+      data: {
+        name: `${prefix}-withdrawn-${tag()}`,
+        discipline: 'Dressage',
+        entryFee: 0,
+        levelMin: 1,
+        levelMax: 20,
+        prize: 0,
+        runDate,
+        status: 'completed',
+      },
+    });
+    showIds.push(show.id);
+    const winner = await makeHorse(owner.id);
+    const placedRivals = [];
+    for (let i = 0; i < bigField - 2; i++) {
+      placedRivals.push(await makeHorse(owner.id));
+    }
+    const withdrawnHorse = await makeHorse(owner.id);
+    // Real field: winner + (bigField - 2) rivals = bigField - 1. The withdrawn row makes it bigField.
+    const placed = [winner, ...placedRivals];
+    await prisma.competitionResult.createMany({
+      data: [
+        ...placed.map((horse, i) => ({
+          showId: show.id,
+          horseId: horse.id,
+          score: 100 - i,
+          placement: i + 1,
+          discipline: 'Dressage',
+          runDate,
+          showName: show.name,
+          prizeWon: 0,
+        })),
+        {
+          showId: show.id,
+          horseId: withdrawnHorse.id,
+          score: 0,
+          placement: null,
+          discipline: 'Dressage',
+          runDate,
+          showName: show.name,
+          prizeWon: 0,
+        },
+      ],
+    });
+    expect(await computeHorsePrestige(winner.id)).toBe(rules.placementPoints[1]);
+    expect(await computeHorsePrestige(withdrawnHorse.id)).toBe(0);
   });
 });

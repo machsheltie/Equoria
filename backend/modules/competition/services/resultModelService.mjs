@@ -140,7 +140,9 @@ async function getUserResultsSummary(userId) {
         competitionName: r.show?.name ?? r.showName,
         discipline: r.discipline,
         date: (r.runDate instanceof Date ? r.runDate : new Date(r.runDate)).toISOString(),
-        totalParticipants: (resultsByShow.get(showId) || []).length,
+        // Q-DESK-482: a withdrawn horse (null placement) is not in the field.
+        totalParticipants: (resultsByShow.get(showId) || []).filter(r => r.placement !== null)
+          .length,
         prizePool: Number(r.show?.prize ?? 0),
         userResults: [],
       });

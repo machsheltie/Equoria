@@ -56,7 +56,8 @@ export async function computeUserCompetitionStats(userId) {
         select: {
           id: true,
           name: true,
-          _count: { select: { competitionResults: true } },
+          // Q-DESK-482: a withdrawn horse (null placement) is not in the field.
+          _count: { select: { competitionResults: { where: { placement: { not: null } } } } },
         },
       },
     },

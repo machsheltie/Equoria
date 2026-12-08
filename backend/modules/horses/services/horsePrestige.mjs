@@ -74,7 +74,8 @@ export async function computeHorsePrestige(horseId, client = prisma) {
   }
   const fields = await client.competitionResult.groupBy({
     by: ['showId'],
-    where: { showId: { in: [...new Set(results.map(r => r.showId))] } },
+    // Q-DESK-482: a withdrawn horse (null placement) is not in the field.
+    where: { showId: { in: [...new Set(results.map(r => r.showId))] }, placement: { not: null } },
     _count: { _all: true },
   });
   const fieldSizeByShow = new Map(fields.map(f => [f.showId, f._count._all]));
