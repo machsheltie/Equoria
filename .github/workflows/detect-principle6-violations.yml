@@ -5,17 +5,18 @@ name: Detect Principle 6 Violations
 # initiative" — agents may NOT close stories, mark them done, or make
 # user-level decisions without explicit user approval.
 #
-# This workflow runs on every push to master and scans for suspicious patterns:
+# This workflow runs on every push to master and looks for two things:
 #
-# 1. Story status changed to 'done' without a user comment approving closure
-# 2. bd issue closed without explicit user authorization
-# 3. Agent-level claims of completion without documented user approval
+# 1. A story status file marked done whose last commit names no user approval.
+# 2. A commit message that claims authority an agent does not hold: a
+#    sentence that pairs "without"/"no" with an approval word and the user,
+#    the owner or Stacey, or one that claims self-approval.
 #
 # The commit-message scan (Equoria-qmrpi) runs scripts/check-principle6-commits.mjs
 # over only the commits new in the push (github.event.before..after), opens one
 # issue per violating commit naming its SHA, and skips a commit that already has
-# an open principle-6-violation issue. It matches whole authority-claim phrases,
-# not code identifiers or URLs.
+# an open principle-6-violation issue. Inline code, quoted spans, file and
+# script names, paths and URLs are blanked before matching.
 #
 # If violations are detected, the workflow creates a meta-issue that alerts
 # the user for review and decision-making. The user decides whether to approve
