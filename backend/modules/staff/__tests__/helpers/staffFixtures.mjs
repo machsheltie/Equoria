@@ -216,15 +216,28 @@ export async function settledTicketEmails(ticketId, timeoutMs = null) {
  * whoever they were addressed to (an admin left by another suite included).
  * Waits first for each ticket's post-commit delivery to finish, so nothing of
  * it runs after the suite. Run it before those tickets are deleted.
+ *
+ * One row per statement (Equoria-h72ge). Rows addressed to another suite's
+ * staff are deleted by that suite's teardown at the same time, through the
+ * cascade from its user rows, one user at a time in its own order. A single
+ * statement over every row holds the rows it has deleted while it waits for
+ * the next, so the two orders cross and deadlock (40P01, CI run 47939940885).
+ * A one-row statement holds nothing while it waits, so no cycle can form.
  */
 export async function removeTicketEmails(ticketWhere) {
   const tickets = await prisma.staffTicket.findMany({ where: ticketWhere, select: { id: true } });
   for (const ticket of tickets) {
     await settledTicketEmails(ticket.id);
   }
-  await prisma.emailOutbox.deleteMany({
+  const rows = await prisma.emailOutbox.findMany({
     where: { OR: tickets.map(t => ({ idempotencyKey: { startsWith: `staffTicket:${t.id}:` } })) },
+    select: { id: true },
+    orderBy: { id: 'asc' },
   });
+  for (const row of rows) {
+    // deleteMany, not delete: a row the other teardown already removed is not an error.
+    await prisma.emailOutbox.deleteMany({ where: { id: row.id } });
+  }
 }
 
 export function latestCode(email) {
