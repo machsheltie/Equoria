@@ -13,8 +13,13 @@ import { describe, it, expect } from '@jest/globals';
 // calls. Per doctrine, observing logger calls cross-module is dropped
 // in favor of behavioural assertions on the function return values.
 
-import { getTemperamentGroomSynergy, temperamentGroomSynergy } from '../services/temperamentService.mjs';
+import {
+  getTemperamentGroomFit,
+  getTemperamentGroomSynergy,
+  temperamentGroomSynergy,
+} from '../services/temperamentService.mjs';
 import { temperamentTypes } from '../data/temperamentTypes.mjs';
+import { groomPersonalityValues } from '../../../constants/schema.mjs';
 
 describe('Story 31D.4: Groom Temperament Synergy', () => {
   // ─── Unit tests: getTemperamentGroomSynergy() ────────────────────────────
@@ -196,6 +201,68 @@ describe('Story 31D.4: Groom Temperament Synergy', () => {
       const synergyKeys = Object.keys(temperamentGroomSynergy).sort();
       const temperamentTypesKeys = [...temperamentTypes].sort();
       expect(synergyKeys).toEqual(temperamentTypesKeys);
+    });
+  });
+
+  // ─── Q-DESK-505 (owner ruling 2026-12-07, Equoria-tj2j9) ─────────────────
+  // Each groom personality is positive, neutral or negative for each horse
+  // temperament. A pair the table does not name is neutral (the lookup's own
+  // rule: no entry is no synergy). This pins the whole 12 x 4 table as words.
+  describe('Q-DESK-505: every personality x temperament pair is positive, neutral or negative', () => {
+    const expectedFit = {
+      Spirited: { gentle: 'neutral', energetic: 'positive', patient: 'neutral', strict: 'neutral' },
+      Nervous: { gentle: 'positive', energetic: 'neutral', patient: 'positive', strict: 'negative' },
+      Calm: { gentle: 'positive', energetic: 'positive', patient: 'positive', strict: 'positive' },
+      Bold: { gentle: 'neutral', energetic: 'positive', patient: 'neutral', strict: 'positive' },
+      Steady: { gentle: 'positive', energetic: 'positive', patient: 'positive', strict: 'positive' },
+      Willing: { gentle: 'positive', energetic: 'neutral', patient: 'positive', strict: 'neutral' },
+      Independent: { gentle: 'neutral', energetic: 'neutral', patient: 'positive', strict: 'neutral' },
+      Reactive: { gentle: 'positive', energetic: 'neutral', patient: 'positive', strict: 'neutral' },
+      Stubborn: { gentle: 'neutral', energetic: 'neutral', patient: 'neutral', strict: 'positive' },
+      Driven: { gentle: 'neutral', energetic: 'positive', patient: 'neutral', strict: 'neutral' },
+      Lazy: { gentle: 'neutral', energetic: 'positive', patient: 'neutral', strict: 'positive' },
+      Aggressive: { gentle: 'neutral', energetic: 'neutral', patient: 'positive', strict: 'positive' },
+    };
+
+    it('covers exactly the 12 temperaments and the 4 groom personalities', () => {
+      expect(Object.keys(expectedFit).sort()).toEqual([...temperamentTypes].sort());
+      for (const row of Object.values(expectedFit)) {
+        expect(Object.keys(row).sort()).toEqual([...groomPersonalityValues].sort());
+      }
+    });
+
+    it('the table names only canonical personalities (or the all-personality key)', () => {
+      for (const row of Object.values(temperamentGroomSynergy)) {
+        for (const key of Object.keys(row)) {
+          expect([...groomPersonalityValues, '_any']).toContain(key);
+        }
+      }
+    });
+
+    it('gives every one of the 48 pairs a fit word that follows the sign of the table', () => {
+      let pairs = 0;
+      for (const temperament of temperamentTypes) {
+        for (const personality of groomPersonalityValues) {
+          const fit = getTemperamentGroomFit(temperament, personality);
+          expect(['positive', 'neutral', 'negative']).toContain(fit);
+          const sign = Math.sign(getTemperamentGroomSynergy(temperament, personality));
+          expect(fit).toBe(sign > 0 ? 'positive' : sign < 0 ? 'negative' : 'neutral');
+          expect([temperament, personality, fit]).toEqual([
+            temperament,
+            personality,
+            expectedFit[temperament][personality],
+          ]);
+          pairs += 1;
+        }
+      }
+      expect(pairs).toBe(48);
+    });
+
+    it('an unknown or missing temperament or personality is neutral', () => {
+      expect(getTemperamentGroomFit(null, 'patient')).toBe('neutral');
+      expect(getTemperamentGroomFit('Nervous', null)).toBe('neutral');
+      expect(getTemperamentGroomFit('Playful', 'energetic')).toBe('neutral');
+      expect(getTemperamentGroomFit('Calm', 'methodical')).toBe('neutral');
     });
   });
 });

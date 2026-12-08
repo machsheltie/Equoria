@@ -5,6 +5,13 @@
  * for the UI BEFORE the player assigns the groom or starts an interaction.
  *
  * Real DB, real auth — no mocks, no bypass headers.
+ *
+ * Owner ruling Q-DESK-505 (2026-12-07, Equoria-tj2j9) with q164 (words, not
+ * numbers): the preview names the pairing's fit as a word — positive, neutral or
+ * negative — and never the bond modifier behind it, nor anything about the
+ * groom's hidden likes and dislikes (those are revealed only as the groom's
+ * stars rise). Old contract: data.synergyModifier (0.25 / -0.15) and a message
+ * such as '+25% bonding (Nervous x patient)'.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -31,6 +38,7 @@ describe('31D-4 (Equoria-ictn): GET /api/grooms/:groomId/horses/:horseId/synergy
   let nervousHorse;
   let patientGroom;
   let strictGroom;
+  let hiddenLikesGroom;
   const cleanup = createCleanupTracker();
 
   beforeAll(async () => {
@@ -91,11 +99,22 @@ describe('31D-4 (Equoria-ictn): GET /api/grooms/:groomId/horses/:horseId/synergy
         isActive: true,
       },
     });
+
+    hiddenLikesGroom = await prisma.groom.create({
+      data: {
+        name: `${TAG}-Energetic`,
+        personality: 'energetic',
+        experience: 5,
+        sessionRate: 20,
+        userId: user.id,
+        isActive: true,
+      },
+    });
   }, 60000);
 
   afterAll(() => cleanup.run(), 60000);
 
-  it('returns +0.25 modifier for Nervous + patient', async () => {
+  it('names a suiting pair positive, with no number (Nervous + patient)', async () => {
     const res = await request(app)
       .get(`/api/v1/grooms/${patientGroom.id}/horses/${nervousHorse.id}/synergy`)
       .set('Origin', ORIGIN)
@@ -103,21 +122,43 @@ describe('31D-4 (Equoria-ictn): GET /api/grooms/:groomId/horses/:horseId/synergy
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
-    expect(res.body.data.synergyModifier).toBe(0.25);
-    expect(res.body.data.temperament).toBe('Nervous');
-    expect(res.body.data.personality).toBe('patient');
-    expect(res.body.data.message).toContain('+25%');
+    expect(res.body.data).toEqual({ fit: 'positive', temperament: 'Nervous', personality: 'patient' });
+    expect(JSON.stringify(res.body.data)).not.toMatch(/\d|%/);
   }, 15000);
 
-  it('returns -0.15 modifier for Nervous + strict', async () => {
+  it('names a clashing pair negative, with no number (Nervous + strict)', async () => {
     const res = await request(app)
       .get(`/api/v1/grooms/${strictGroom.id}/horses/${nervousHorse.id}/synergy`)
       .set('Origin', ORIGIN)
       .set('Authorization', `Bearer ${token}`);
 
     expect(res.status).toBe(200);
-    expect(res.body.data.synergyModifier).toBe(-0.15);
-    expect(res.body.data.message).toContain('-15%');
+    expect(res.body.data).toEqual({ fit: 'negative', temperament: 'Nervous', personality: 'strict' });
+    expect(JSON.stringify(res.body.data)).not.toMatch(/\d|%/);
+  }, 15000);
+
+  it("keeps the groom's hidden likes and dislikes out: a neutral pair stays neutral and nothing else is sent", async () => {
+    // An energetic groom is neutral for a Nervous horse. This groom's hidden items
+    // include a liking for Nervous horses and a dislike of a horse trait, none
+    // revealed (a Rookie): the preview must neither name them nor let them move the fit.
+    await prisma.groomGrowthProfile.create({
+      data: {
+        groomId: hiddenLikesGroom.id,
+        items: [
+          { kind: 'temperament', value: 'Nervous', sign: 'positive', revealed: false },
+          { kind: 'trait', value: 'affectionate', sign: 'negative', revealed: false },
+        ],
+      },
+    });
+
+    const res = await request(app)
+      .get(`/api/v1/grooms/${hiddenLikesGroom.id}/horses/${nervousHorse.id}/synergy`)
+      .set('Origin', ORIGIN)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({ fit: 'neutral', temperament: 'Nervous', personality: 'energetic' });
+    expect(JSON.stringify(res.body)).not.toMatch(/affectionate|growth|items|revealed|\d|%/i);
   }, 15000);
 
   it('returns 404 when groom does not exist', async () => {

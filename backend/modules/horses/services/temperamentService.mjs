@@ -95,6 +95,24 @@ export function getTemperamentGroomSynergy(temperament, groomPersonality) {
 }
 
 /**
+ * The fit of a groom personality with a horse temperament, as a word (Q-DESK-505,
+ * owner ruling 2026-12-07; Equoria-tj2j9): 'positive', 'neutral' or 'negative', from
+ * the sign of getTemperamentGroomSynergy. This is what a player response may carry;
+ * the modifier itself stays on the server (q164: words, not numbers).
+ *
+ * @param {string|null} temperament
+ * @param {string|null} groomPersonality
+ * @returns {'positive'|'neutral'|'negative'}
+ */
+export function getTemperamentGroomFit(temperament, groomPersonality) {
+  const sign = Math.sign(getTemperamentGroomSynergy(temperament, groomPersonality));
+  if (sign > 0) {
+    return 'positive';
+  }
+  return sign < 0 ? 'negative' : 'neutral';
+}
+
+/**
  * Select a value from a weighted distribution.
  * @param {Object} weights - Object mapping names to integer weights (must sum > 0)
  * @returns {string} The selected key

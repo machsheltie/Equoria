@@ -382,10 +382,12 @@ describe("GET /api/v1/horses/:id/staff-familiarity (the owner's read)", () => {
       activeAssignmentDays: 1,
       today: { accrued: true, gain: 2 },
     });
+    // Q-DESK-505 + q164 (Equoria-tj2j9): the owner's read carries each line's words, never its points
+    // (old contract: the same lines with points 2, -1 and 1).
     expect(groomView.today.breakdown).toEqual([
-      { key: 'timeTogether', label: 'Time together', points: 2 },
-      { key: 'insecureFirstDays', label: 'Insecure', points: -1 },
-      { key: 'personalityMatch', label: 'Personalities suit each other', points: 1 },
+      { key: 'timeTogether', label: 'Time together' },
+      { key: 'insecureFirstDays', label: 'Insecure' },
+      { key: 'personalityMatch', label: 'Personalities suit each other' },
     ]);
 
     // The rider's day is still to come tonight: Insecure day 1 and a Daring clash.
@@ -409,6 +411,9 @@ describe("GET /api/v1/horses/:id/staff-familiarity (the owner's read)", () => {
     for (const view of [groomView, riderView]) {
       for (const line of view.today.breakdown) {
         expect(line.label).not.toMatch(/^[a-z]+[A-Z]/);
+        // Q-DESK-505 + q164 (Equoria-tj2j9): words only, no fit or bonding numbers.
+        expect(Object.keys(line).sort()).toEqual(['key', 'label']);
+        expect(line.label).not.toMatch(/\d|%/);
       }
     }
   });
@@ -476,10 +481,12 @@ describe("GET /api/v1/horses/:id/staff-familiarity (the owner's read)", () => {
     await accrueAssignedStaffFamiliarity({ now: new Date() });
     const res = await readFamiliarity(horse.id);
     const view = res.body.data.relationships.find(r => r.staff.id === rider.id);
+    // Q-DESK-505 + q164 (Equoria-tj2j9): the owner's read carries each line's words, never its points
+    // (old contract: the line carried points 2).
     expect(view.today).toEqual({
       accrued: true,
       gain: 2,
-      breakdown: [{ key: 'timeTogether', label: 'Time together', points: 2 }],
+      breakdown: [{ key: 'timeTogether', label: 'Time together' }],
     });
     expect((await riderPair(horse.id, rider.id)).lastAccruedGameDay).toBe(gameDayIndex(new Date()));
   });

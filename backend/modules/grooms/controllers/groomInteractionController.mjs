@@ -12,13 +12,19 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-import { getTemperamentGroomSynergy } from '../../horses/index.mjs';
+import { getTemperamentGroomFit } from '../../horses/index.mjs';
 
 /**
  * GET /api/grooms/:groomId/horses/:horseId/synergy
- * 31D-4 (Equoria-ictn): preview temperament-groom synergy for a groom/horse pair.
- * Returns the synergyModifier (e.g. 0.25 = +25%) along with the underlying
- * temperament + personality so the UI can render a chip BEFORE assigning.
+ * 31D-4 (Equoria-ictn): preview temperament-groom synergy for a groom/horse pair,
+ * so the UI can render a chip BEFORE assigning.
+ *
+ * Owner ruling Q-DESK-505 (2026-12-07, Equoria-tj2j9) with q164 (words, not
+ * numbers): the answer is the pairing's fit as a word ('positive', 'neutral' or
+ * 'negative') with the horse's temperament and the groom's personality. The bond
+ * modifier stays on the server, and the groom's hidden likes and dislikes (its
+ * staff growth items, revealed only as its stars rise) are not read here at all.
+ * Old contract: data.synergyModifier (0.25) and a '+25% bonding (...)' message.
  */
 export async function getGroomHorseSynergyPreview(req, res) {
   try {
@@ -63,20 +69,12 @@ export async function getGroomHorseSynergyPreview(req, res) {
       return res.status(404).json({ success: false, message: 'Horse not found' });
     }
 
-    const synergyModifier = getTemperamentGroomSynergy(horse.temperament, groom.personality);
-    const percent = `${synergyModifier >= 0 ? '+' : ''}${Math.round(synergyModifier * 100)}%`;
-    const message =
-      synergyModifier === 0
-        ? 'No synergy'
-        : `${percent} bonding (${horse.temperament || 'Unknown'} x ${groom.personality || 'Unknown'})`;
-
     return res.status(200).json({
       success: true,
       data: {
-        synergyModifier,
+        fit: getTemperamentGroomFit(horse.temperament, groom.personality),
         temperament: horse.temperament || null,
         personality: groom.personality || null,
-        message,
       },
     });
   } catch (error) {

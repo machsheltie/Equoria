@@ -198,7 +198,9 @@ describe('Excitable and an Energetic groom (Equoria-p0jtz)', () => {
     const [groomRow] = active.body.data.relationships.filter(r => r.staffType === 'groom');
     expect(groomRow).toMatchObject({ score: 1, activeAssignmentDays: 1 });
     expect(groomRow.today).toMatchObject({ accrued: false, gain: 1 });
-    expect(groomRow.today.breakdown).toContainEqual({ key: 'excitable', label: 'Excitable', points: -1 });
+    // Q-DESK-505 + q164 (Equoria-tj2j9): the owner's read carries each line's words, never its points
+    // (old contract: the Excitable line carried points -1).
+    expect(groomRow.today.breakdown).toContainEqual({ key: 'excitable', label: 'Excitable' });
 
     const inert = await readFamiliarity(hidden.horse.id);
     expect(inert.status).toBe(200);

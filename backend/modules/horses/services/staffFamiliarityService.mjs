@@ -469,6 +469,13 @@ const breakdownKeys = new Set([
   'dailyLimit',
 ]);
 
+/**
+ * What a player reads of a day's breakdown: each line's authored label (and its key,
+ * for the code), never its points. Owner ruling Q-DESK-505 (2026-12-07, Equoria-tj2j9)
+ * with q164: words, not numbers. The points stay in the stored row and the rules.
+ */
+const playerLines = breakdown => breakdown.map(({ key, label }) => ({ key, label }));
+
 /** A stored breakdown, reduced to the known lines and their three fields. */
 function storedBreakdown(value) {
   if (!Array.isArray(value)) {
@@ -489,6 +496,7 @@ function storedBreakdown(value) {
 /**
  * The horse's familiarity with every person it has been assigned, for its owner.
  * `today` is the day's accrual once it happened ({ accrued: true, gain, breakdown }),
+ * where each breakdown line is { key, label } with no points (Q-DESK-505, q164),
  * what today will bring while the person is assigned and the day has not accrued
  * yet ({ accrued: false, ... }), or null for a person no longer assigned. Only
  * active (revealed, not dormant) traits ever appear, by their authored name.
@@ -553,26 +561,24 @@ export async function getHorseStaffFamiliarity(
         todayView = {
           accrued: true,
           gain: row.lastDailyGain,
-          breakdown: storedBreakdown(row.lastDailyBreakdown),
+          breakdown: playerLines(storedBreakdown(row.lastDailyBreakdown)),
         };
       } else if (accruesToday) {
-        todayView = {
-          accrued: false,
-          ...boundedDay(
-            row.score,
-            dailyFamiliarityGain({
-              kind,
-              staffPersonality: staff?.personality ?? null,
-              horseTemperament: horse.temperament,
-              activeTraits,
-              dayNumber: row.days + 1,
-              // A foal's "groom horse" is always one of the day's scheduled activities
-              // (the care service refuses a foal's press without one), so the groom's
-              // day for a foal is an enrichment day.
-              foalEnrichment: kind === 'groom' && isFoalByBirthDate(horse.dateOfBirth, now),
-            }),
-          ),
-        };
+        const coming = boundedDay(
+          row.score,
+          dailyFamiliarityGain({
+            kind,
+            staffPersonality: staff?.personality ?? null,
+            horseTemperament: horse.temperament,
+            activeTraits,
+            dayNumber: row.days + 1,
+            // A foal's "groom horse" is always one of the day's scheduled activities
+            // (the care service refuses a foal's press without one), so the groom's
+            // day for a foal is an enrichment day.
+            foalEnrichment: kind === 'groom' && isFoalByBirthDate(horse.dateOfBirth, now),
+          }),
+        );
+        todayView = { accrued: false, gain: coming.gain, breakdown: playerLines(coming.breakdown) };
       }
       relationships.push({
         staffType: kind,

@@ -117,7 +117,7 @@ router.get(
  * @swagger
  * /api/grooms/{groomId}/horses/{horseId}/synergy:
  *   get:
- *     summary: Preview the temperament-groom synergy modifier for a groom/horse pair (31D-4, Equoria-ictn).
+ *     summary: Preview how a groom's personality suits a horse's temperament, as a word (positive, neutral or negative; 31D-4, Q-DESK-505).
  *     tags: [Grooms]
  *     security:
  *       - bearerAuth: []

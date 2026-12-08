@@ -447,7 +447,9 @@ describe('Playful foal enrichment with its assigned groom (Equoria-rqyh2)', () =
     const [doneRow] = done.body.data.relationships.filter(r => r.staffType === 'groom');
     expect(doneRow).toMatchObject({ score: 3, activeAssignmentDays: 1 });
     expect(doneRow.today).toMatchObject({ accrued: true, gain: 3 });
-    expect(doneRow.today.breakdown).toContainEqual({ key: 'playful', label: 'Playful', points: 1 });
+    // Q-DESK-505 + q164 (Equoria-tj2j9): the owner's read carries each line's words, never its points
+    // (old contract: the Playful line carried points 1, here and in the preview below).
+    expect(doneRow.today.breakdown).toContainEqual({ key: 'playful', label: 'Playful' });
 
     // Groomed the day before, not yet today: the preview promises what today's press will bring.
     await groomFoal(waiting.horse, new Date(startOfGameDayIndex(todayIndex - 2).getTime() + 12 * hourMs));
@@ -456,7 +458,7 @@ describe('Playful foal enrichment with its assigned groom (Equoria-rqyh2)', () =
     const [previewRow] = preview.body.data.relationships.filter(r => r.staffType === 'groom');
     expect(previewRow).toMatchObject({ score: 3, activeAssignmentDays: 1 });
     expect(previewRow.today).toMatchObject({ accrued: false, gain: 3 });
-    expect(previewRow.today.breakdown).toContainEqual({ key: 'playful', label: 'Playful', points: 1 });
+    expect(previewRow.today.breakdown).toContainEqual({ key: 'playful', label: 'Playful' });
 
     await groomFoal(hidden.horse, now);
     const inert = await readFamiliarity(hidden.horse.id);

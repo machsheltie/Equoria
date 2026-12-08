@@ -95,6 +95,7 @@ export {
   defaultTemperamentBreed,
   generateTemperament,
   generateTemperamentWithDefault,
+  getTemperamentGroomFit,
   getTemperamentGroomSynergy,
 } from './services/temperamentService.mjs';
 

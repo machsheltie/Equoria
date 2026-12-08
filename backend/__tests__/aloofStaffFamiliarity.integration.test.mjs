@@ -372,10 +372,12 @@ describe("the owner's read of an Aloof horse", () => {
     expect(groomRow).toMatchObject({ score: 2, activeAssignmentDays: 1 });
     // The day was in the past, so `today` previews the next press: the same 2.
     expect(groomRow.today).toMatchObject({ accrued: false, gain: 2 });
+    // Q-DESK-505 + q164 (Equoria-tj2j9): the owner's read carries each line's words, never its points
+    // (old contract: the same lines with points 2, 1 and -1).
     expect(groomRow.today.breakdown).toEqual([
-      { key: 'timeTogether', label: 'Time together', points: 2 },
-      { key: 'personalityMatch', label: 'Personalities suit each other', points: 1 },
-      { key: 'aloof', label: 'Aloof', points: -1 },
+      { key: 'timeTogether', label: 'Time together' },
+      { key: 'personalityMatch', label: 'Personalities suit each other' },
+      { key: 'aloof', label: 'Aloof' },
     ]);
     expect(JSON.stringify(res.body)).not.toMatch(/stress|weather/i);
   });
