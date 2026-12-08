@@ -341,6 +341,7 @@
     },
     {
       "name": "takeEscrowedPrizeInTx",
+      "files": ["backend/modules/competition/shows/showEscrowTx.mjs"],
       "reason": "takeEscrowedPrizeInTx(tx, show, prize, staged): takes one placement's prize from the one show's escrow."
     },
     {
