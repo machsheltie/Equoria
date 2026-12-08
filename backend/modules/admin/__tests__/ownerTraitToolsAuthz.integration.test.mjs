@@ -22,6 +22,11 @@
  * admin cases fail (the admin reaches the handler and gets 200 / the CSRF 403).
  *
  * Real Express app, real JWT, real CSRF, real staff check-in, real DB. No mocks.
+ *
+ * Game-wide suite lock exclusive: should the owner gate ever regress, the
+ * admin's request reaches the trait pass, which runs over every player's rows.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
