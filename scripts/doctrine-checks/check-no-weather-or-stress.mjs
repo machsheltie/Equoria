@@ -1430,6 +1430,12 @@ const minReadablePoints = 4;
 // runs carry a few dozen; a run with more becomes a group of its own and the
 // file is reported, so no run can make the reading's memory grow with it.
 const maxRunFormatProps = 256;
+// Grouped reading: the most differently formatted text pieces (a change of
+// formatting starts a new piece) one paragraph holds, and the most distinct
+// formattings one part holds. Real documents stay far below both; past
+// either, the reading keeps going in bounded memory and the file is reported.
+const maxParagraphSegments = 65536;
+const maxFormatIds = 262144;
 // Attribute values, quoted either way; linear (a value cannot pass a quote).
 const attrRx = (name) => new RegExp(String.raw`\s${name}\s*=\s*(?:"([^"]*)"|'([^']*)')`);
 const attrValue = (attrs, rx) => {
@@ -1791,6 +1797,62 @@ function odfTextPropsHide(attrs, strict) {
   return false;
 }
 
+// Sized ODF reading: a style's font size, for western, Asian and complex
+// text, as `base * m + b` points (m, b pairs; m = 0 when the size is
+// absolute), where `base` is the size the style starts from: its parent's,
+// when the parent is defined earlier in the part, otherwise the size around
+// the text (identity). A size that cannot be read is NaN (unknown); the
+// readable rules already hide such text.
+const odfSizeScripts = new Map([
+  ['fo:font-size', [0, false]],
+  ['style:font-size-asian', [1, false]],
+  ['style:font-size-complex', [2, false]],
+  ['style:font-size-rel', [0, true]],
+  ['style:font-size-rel-asian', [1, true]],
+  ['style:font-size-rel-complex', [2, true]],
+]);
+const identityOdfSize = Float64Array.of(1, 0, 1, 0, 1, 0);
+const unknownOdfSize = Float64Array.of(NaN, NaN, NaN);
+
+// Applies ODF text properties' sizes, in attribute order, to `size`: an
+// absolute size replaces it, a percentage scales it and a relative size adds
+// to it.
+function applyOdfSizes(size, attrs) {
+  for (const [name, value] of readAttributes(attrs)) {
+    const script = odfSizeScripts.get(name);
+    if (script === undefined) continue;
+    const at = script[0] * 2;
+    const length = parseOdfLength(script[1] ? value.trim().replace(/^\+/, '') : value);
+    const per = length === null ? undefined : pointsPerUnit[length.unit];
+    if (length !== null && !script[1] && length.unit === '%') {
+      size[at] *= length.n / 100;
+      size[at + 1] *= length.n / 100;
+    } else if (per === undefined) {
+      size[at] = NaN;
+      size[at + 1] = NaN;
+    } else if (script[1]) {
+      size[at + 1] += length.n * per;
+    } else {
+      size[at] = 0;
+      size[at + 1] = length.n * per;
+    }
+  }
+}
+
+// A style's sizes in points on `base` (sizes, NaN where unknown).
+function odfSizesOn(size, base) {
+  const sizes = new Float64Array(3);
+  for (let s = 0; s < 3; s++) {
+    const m = size[s * 2];
+    sizes[s] = m === 0 ? size[s * 2 + 1] : m * base[s] + size[s * 2 + 1];
+  }
+  return sizes;
+}
+
+// Whether a known size is too small to read.
+const odfSizesTooSmall = (sizes) =>
+  sizes[0] < minReadablePoints || sizes[1] < minReadablePoints || sizes[2] < minReadablePoints;
+
 // Parts where the readable or grouped reading may differ from the joined one.
 const formattedRx =
   /<(?:w:r|w:pPr|w:moveFrom|w:del|w:txbxContent|a:r|a:fld|r|office:annotation)[\s/>]|<text:/;
@@ -1810,8 +1872,12 @@ const edgeSpaceRx = /[ \t\r\n]<|>[ \t\r\n]|^[ \t\r\n]|[ \t\r\n]$/;
 // with them is searched too, so this only adds findings. `kept` selects the
 // kept reading (see above); the default is the trimmed one. `readable` and
 // `grouped` select the readable and grouped readings (see above).
-// `onRunLimit` is called once when the grouped reading meets a run with more
-// formatting properties than it counts (see maxRunFormatProps).
+// `onLimit` is called with the reason when the grouped reading meets a run
+// with more formatting properties than it counts (see maxRunFormatProps), a
+// paragraph with more pieces (maxParagraphSegments) or a part with more
+// formattings (maxFormatIds) than it keeps. `odfSizes` (with `readable`)
+// selects the sized ODF reading, which also leaves out text whose size,
+// worked out from a base size defined in the part, is too small to read.
 function officeXmlText(
   source,
   {
@@ -1820,7 +1886,8 @@ function officeXmlText(
     readable = false,
     grouped = false,
     strictOdf = false,
-    onRunLimit = null,
+    odfSizes = false,
+    onLimit = null,
   } = {}
 ) {
   // Grouped: one separator per extra formatting group, each after a text gap
@@ -1870,6 +1937,13 @@ function officeXmlText(
   const paraHideDepths = [];
   const paraHides = [];
   const paraHidden = () => paraHides.length > 0 && paraHides[paraHides.length - 1];
+  // Sized ODF: each defined style's size (see odfSizeScripts), and, for each
+  // open paragraph or shown styled span, its depth and its text's sizes.
+  const styleSizes = new Map();
+  const sizeDepths = [];
+  const sizeValues = [];
+  const sizeAround = () =>
+    sizeValues.length > 0 ? sizeValues[sizeValues.length - 1] : unknownOdfSize;
   // Readable: the child of the run properties the current property lies in
   // (PowerPoint text fills); grouped: the depth of an open harmless property,
   // whose contents do not count towards the run's formatting (0 when none).
@@ -1892,14 +1966,54 @@ function officeXmlText(
   let cachedContext = -1;
   let cachedVersion = -1;
   let cachedGroup = 0;
-  const segmentStarts = [];
-  const segmentEnds = [];
-  const segmentGroups = [];
+  // Grouped: the paragraph's pieces of text (start and end in `out`, and
+  // group), at most maxParagraphSegments + 1 (a piece that follows another
+  // of its group extends it); while they are rewritten, each piece's group
+  // in order of first appearance, the pieces in that order, and where each
+  // group's pieces begin in it. The arrays grow as pieces come.
+  let segmentSlots = 0;
+  let segmentStarts = null;
+  let segmentEnds = null;
+  let segmentGroups = null;
+  let segmentOrder = null;
+  let sortedSegments = null;
+  let groupFirsts = null;
+  const groupOrder = new Map();
+  let segmentCount = 0;
+  const growSegments = () => {
+    const slots = Math.min(Math.max(64, segmentSlots * 2), maxParagraphSegments + 1);
+    const grow = (old) => {
+      const next = new Int32Array(slots);
+      if (old !== null) next.set(old);
+      return next;
+    };
+    segmentStarts = grow(segmentStarts);
+    segmentEnds = grow(segmentEnds);
+    segmentGroups = grow(segmentGroups);
+    segmentOrder = new Int32Array(slots);
+    sortedSegments = new Int32Array(slots);
+    groupFirsts = new Int32Array(slots + 1);
+    segmentSlots = slots;
+  };
+  // Grouped: the last id given, and whether the id table is full.
+  let lastFormatId = 0;
+  let formatIdsFull = false;
+  // Past maxFormatIds a new formatting gets a fresh id that is not kept, so
+  // the table stops growing (a later run with the same formatting gets
+  // another id and is kept apart, never joined in error).
   const formatId = (key) => {
     let id = formatIds.get(key);
     if (id === undefined) {
-      id = formatIds.size + 1;
-      formatIds.set(key, id);
+      id = ++lastFormatId;
+      if (formatIds.size < maxFormatIds) formatIds.set(key, id);
+      else if (!formatIdsFull) {
+        formatIdsFull = true;
+        if (onLimit !== null) {
+          onLimit(
+            `the part has more than ${maxFormatIds} distinct run formattings; words split across its runs cannot be judged, so simplify its formatting`
+          );
+        }
+      }
     }
     return id;
   };
@@ -1930,45 +2044,73 @@ function officeXmlText(
       runsOverLimit++;
       runFormat = formatId(`!${runsOverLimit}`);
       runFormatVersion++;
-      if (runsOverLimit === 1 && onRunLimit !== null) onRunLimit();
+      if (runsOverLimit === 1 && onLimit !== null) {
+        onLimit(
+          `a run carries more than ${maxRunFormatProps} formatting properties; words split across its runs cannot be judged, so simplify its formatting`
+        );
+      }
     }
   };
-  // Grouped: text written since `from` belongs to the current group.
+  // Grouped: text written since `from` belongs to the current group. A
+  // paragraph with more pieces than the reading keeps is rewritten in parts
+  // of maxParagraphSegments + 1 pieces, and the file is reported, so the
+  // reading fails closed in bounded memory.
   const addSegment = (from) => {
     if (!grouped || out.length === from) return;
-    segmentStarts.push(from);
-    segmentEnds.push(out.length);
-    segmentGroups.push(currentGroup());
+    const group = currentGroup();
+    const last = segmentCount - 1;
+    if (last >= 0 && segmentGroups[last] === group && segmentEnds[last] === from) {
+      segmentEnds[last] = out.length;
+      return;
+    }
+    if (segmentCount === segmentSlots) growSegments();
+    segmentStarts[segmentCount] = from;
+    segmentEnds[segmentCount] = out.length;
+    segmentGroups[segmentCount] = group;
+    segmentCount++;
+    if (segmentCount > maxParagraphSegments) {
+      if (onLimit !== null) {
+        onLimit(
+          `a paragraph has more than ${maxParagraphSegments} differently formatted text pieces; words split across them cannot be judged, so simplify its formatting`
+        );
+      }
+      flushGroups();
+    }
   };
   // Grouped: rewrites the paragraph's text one group after another (in the
-  // order each first appears), a space between groups.
+  // order each first appears), a space between groups. The pieces are put in
+  // order by counting, and the text is copied once.
   const flushGroups = () => {
-    const count = segmentGroups.length;
+    const count = segmentCount;
+    segmentCount = 0;
     if (count === 0) return;
-    let mixed = false;
-    for (let i = 1; i < count && !mixed; i++) mixed = segmentGroups[i] !== segmentGroups[0];
-    if (mixed) {
-      const start = segmentStarts[0];
-      const copy = out.units.slice(start, out.length);
-      const groups = new Map();
-      for (let i = 0; i < count; i++) {
-        const list = groups.get(segmentGroups[i]);
-        if (list) list.push(i);
-        else groups.set(segmentGroups[i], [i]);
+    let groups = 0;
+    for (let i = 0; i < count; i++) {
+      let order = groupOrder.get(segmentGroups[i]);
+      if (order === undefined) {
+        order = groups++;
+        groupOrder.set(segmentGroups[i], order);
       }
-      let at = start;
-      for (const list of groups.values()) {
-        if (at !== start) out.units[at++] = 32;
-        for (const i of list) {
-          out.units.set(copy.subarray(segmentStarts[i] - start, segmentEnds[i] - start), at);
-          at += segmentEnds[i] - segmentStarts[i];
-        }
-      }
-      out.length = at;
+      segmentOrder[i] = order;
     }
-    segmentStarts.length = 0;
-    segmentEnds.length = 0;
-    segmentGroups.length = 0;
+    groupOrder.clear();
+    if (groups === 1) return;
+    groupFirsts.fill(0, 0, groups + 1);
+    for (let i = 0; i < count; i++) groupFirsts[segmentOrder[i] + 1]++;
+    for (let g = 0; g < groups; g++) groupFirsts[g + 1] += groupFirsts[g];
+    for (let i = 0; i < count; i++) sortedSegments[groupFirsts[segmentOrder[i]]++] = i;
+    const start = segmentStarts[0];
+    const copy = out.units.slice(start, out.length);
+    const units = out.units;
+    let at = start;
+    for (let j = 0; j < count; j++) {
+      const i = sortedSegments[j];
+      if (j > 0 && segmentOrder[i] !== segmentOrder[sortedSegments[j - 1]]) units[at++] = 32;
+      for (let k = segmentStarts[i] - start, end = segmentEnds[i] - start; k < end; k++) {
+        units[at++] = copy[k];
+      }
+    }
+    out.length = at;
   };
   const omitted = () =>
     (shownOnly && (hiddenRun || unshownTextTags.has(enclosing))) ||
@@ -2097,6 +2239,10 @@ function officeXmlText(
         styleName = null;
       }
       if (level === unshownFrom) unshownFrom = 0;
+      if (sizeDepths.length > 0 && sizeDepths[sizeDepths.length - 1] === level) {
+        sizeDepths.pop();
+        sizeValues.pop();
+      }
       if (contextDepths.length > 0 && contextDepths[contextDepths.length - 1] === level) {
         contextDepths.pop();
         contextIds.pop();
@@ -2116,6 +2262,10 @@ function officeXmlText(
             hidingStyles.add(name);
           }
           if (parent !== null && ownHidingStyles.has(parent)) ownHidingStyles.add(name);
+          if (odfSizes) {
+            const inherited = parent !== null ? styleSizes.get(parent) : undefined;
+            styleSizes.set(name, (inherited ?? identityOdfSize).slice());
+          }
           if (!empty) {
             styleName = name;
             styleDepth = level;
@@ -2128,6 +2278,18 @@ function officeXmlText(
       ) {
         hidingStyles.add(styleName);
         ownHidingStyles.add(styleName);
+      }
+      if (odfSizes && tagName === 'style:text-properties' && styleName !== null) {
+        // Sized: a style whose size, worked out from its parents in the
+        // part, is too small to read hides its text like a tiny size does.
+        const size = styleSizes.get(styleName);
+        if (size !== undefined) {
+          applyOdfSizes(size, attrs);
+          if (odfSizesTooSmall(odfSizesOn(size, unknownOdfSize))) {
+            hidingStyles.add(styleName);
+            ownHidingStyles.add(styleName);
+          }
+        }
       }
     }
     if (runDepth > 0 && level > runDepth) {
@@ -2198,13 +2360,35 @@ function officeXmlText(
           !definedStyles.has(name)
         ) {
           unshownFrom = level;
-        } else if (paraHidden()) {
-          // A readable span in a hidden paragraph shows its text (its style
-          // may turn display back on).
-          paraHideDepths.push(level);
-          paraHides.push(false);
+        } else {
+          // Sized: the span's text size, on the size around it.
+          const sizes = odfSizes
+            ? odfSizesOn(styleSizes.get(name) ?? identityOdfSize, sizeAround())
+            : null;
+          if (sizes !== null && odfSizesTooSmall(sizes)) {
+            unshownFrom = level;
+          } else {
+            if (paraHidden()) {
+              // A readable span in a hidden paragraph shows its text (its
+              // style may turn display back on).
+              paraHideDepths.push(level);
+              paraHides.push(false);
+            }
+            if (sizes !== null) {
+              sizeDepths.push(level);
+              sizeValues.push(sizes);
+            }
+          }
         }
       }
+    }
+    if (odfSizes && (tagName === 'text:p' || tagName === 'text:h')) {
+      // Sized: a paragraph's text starts at its style's size when that is
+      // known in the part (a paragraph does not take the size around it).
+      const name = attrValue(attrs, styleNameRx);
+      const size = name !== null ? styleSizes.get(name) : undefined;
+      sizeDepths.push(level);
+      sizeValues.push(size !== undefined ? odfSizesOn(size, unknownOdfSize) : unknownOdfSize);
     }
     if (strictOdf && (tagName === 'text:p' || tagName === 'text:h') && !paraHidden()) {
       // An ODF paragraph whose style hides its text: text outside a readable
@@ -2309,17 +2493,17 @@ function scanBuffer(rel, name, buffer, findings, depth, budget = null) {
     // The strict ODF reading applies only where ODF text elements are (ODF
     // is never Office Open XML, so it has no kept form).
     const odfText = source.includes('<text:');
-    // A run with more formatting properties than the grouped reading counts is
-    // reported (once per entry), so the reading fails closed.
-    let runLimitReported = false;
-    const onRunLimit = () => {
-      if (runLimitReported) return;
-      runLimitReported = true;
-      report(
-        findings,
-        rel,
-        `a run carries more than ${maxRunFormatProps} formatting properties; words split across its runs cannot be judged, so simplify its formatting`
-      );
+    // The sized ODF reading differs from the strict one only where a size is
+    // set.
+    const odfSized = odfText && source.includes('font-size');
+    // A run, paragraph or part with more formatting than the grouped reading
+    // keeps is reported (once per entry, the first reason), so the reading
+    // fails closed.
+    let limitReported = false;
+    const onLimit = (message) => {
+      if (limitReported) return;
+      limitReported = true;
+      report(findings, rel, message);
     };
     passes = [
       [() => source, false],
@@ -2334,15 +2518,20 @@ function scanBuffer(rel, name, buffer, findings, depth, budget = null) {
         () => (formatted && kept ? officeXmlText(source, { kept: true, readable: true }) : null),
         true,
       ],
-      [() => (formatted ? officeXmlText(source, { grouped: true, onRunLimit }) : null), true],
+      [() => (formatted ? officeXmlText(source, { grouped: true, onLimit }) : null), true],
       [
         () =>
-          formatted && kept
-            ? officeXmlText(source, { kept: true, grouped: true, onRunLimit })
-            : null,
+          formatted && kept ? officeXmlText(source, { kept: true, grouped: true, onLimit }) : null,
         true,
       ],
       [() => (odfText ? officeXmlText(source, { readable: true, strictOdf: true }) : null), true],
+      [
+        () =>
+          odfSized
+            ? officeXmlText(source, { readable: true, strictOdf: true, odfSizes: true })
+            : null,
+        true,
+      ],
     ];
   } else {
     // Browsers (svg, html), JSX, Markdown and HTML built in code show a

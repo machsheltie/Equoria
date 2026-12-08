@@ -632,4 +632,166 @@ describe('check-no-weather-or-stress: hidden and unreadable office text (Equoria
       'docs/features/slightlySmaller.odt!/content.xml:1',
     ]);
   });
+
+  // Equoria-wg8tu: memory per paragraph in the grouped reading, and ODF
+  // relative sizes judged against a base size defined in the part.
+  it('keeps the grouped reading small when every text piece of a paragraph, or every run of a part, is formatted differently, and reports such a file', () => {
+    const root = makeTree();
+    // 4,000 runs of 255 properties, each followed by a letter; every run
+    // starts with its own size, so every letter is formatted differently.
+    const run = i => `<a:r><a:rPr sz="${1200 + i}">${'<x/>t'.repeat(255)}</a:rPr><a:t>x</a:t></a:r>`;
+    const runs = Array.from({ length: 4000 }, (_, i) => run(i));
+    // All in one paragraph, then each in its own paragraph.
+    pptx(root, 'onePara.pptx', runs.join(''));
+    const slide = `<p:sld ${pptNs}><p:cSld><p:spTree><p:sp><p:txBody>${runs.map(r => `<a:p>${r}</a:p>`).join('')}</p:txBody></p:sp></p:spTree></p:cSld></p:sld>`;
+    writeBytes(
+      root,
+      'docs/features/manyParas.pptx',
+      makeZip([contentTypes, { name: 'ppt/slides/slide1.xml', data: slide }]),
+    );
+    // Ordinary formatting changes are not reported: 2,000 runs alternating
+    // bold and italic in one paragraph, and 2,000 paragraphs whose runs each
+    // carry their own size.
+    const twoFormats = Array.from({ length: 2000 }, (_, i) => aRun('ab', i % 2 ? '<a:rPr b="1"/>' : '<a:rPr i="1"/>'));
+    pptx(root, 'alternating.pptx', twoFormats.join(''));
+    const sizes = Array.from({ length: 2000 }, (_, i) => `<a:p>${aRun('ab', `<a:rPr sz="${1200 + i}"/>`)}</a:p>`);
+    writeBytes(
+      root,
+      'docs/features/manySizes.pptx',
+      makeZip([
+        contentTypes,
+        {
+          name: 'ppt/slides/slide1.xml',
+          data: `<p:sld ${pptNs}><p:cSld><p:spTree><p:sp><p:txBody>${sizes.join('')}</p:txBody></p:sp></p:spTree></p:cSld></p:sld>`,
+        },
+      ]),
+    );
+    writeBytes(root, 'docs/features/z.md', 'weather\n');
+    const child = scanInChild(root, 192);
+    expect(child.stderr).toBe('');
+    expect(child.status).toBe(0);
+    expect(child.peakBytes).toBeLessThan(384 * 1024 * 1024);
+    expect(found(child.detail)).toEqual([
+      'docs/features/manyParas.pptx!/ppt/slides/slide1.xml:0',
+      'docs/features/onePara.pptx!/ppt/slides/slide1.xml:0',
+      'docs/features/z.md:1',
+    ]);
+    const snippet = file => child.detail.violations.find(v => v.file.startsWith(file)).snippet;
+    expect(snippet('docs/features/onePara.pptx')).toMatch(
+      /paragraph has more than 65536 differently formatted text pieces/,
+    );
+    expect(snippet('docs/features/manyParas.pptx')).toMatch(/more than 262144 distinct run formattings/);
+  });
+
+  it('judges an ODF relative or percentage size against a base size defined in the part, and keeps the -8 pt rule where the base is unknown', () => {
+    const root = makeTree();
+    const style = (name, props, family = 'text', parent = null) =>
+      `<style:style style:name="${name}" style:family="${family}"${parent ? ` style:parent-style-name="${parent}"` : ''}>` +
+      `<style:text-properties ${props}/></style:style>`;
+    const para = (name, props, parent = 'Standard') => style(name, props, 'paragraph', parent);
+    // Shown spans that differ in formatting (and set no size), so the grouped
+    // reading cannot join them.
+    const outer = style('T3', 'fo:font-style="italic"') + style('T2', 'fo:font-weight="bold"');
+    const split = (paraStyle, middle = '<text:span text:style-name="T1">zz</text:span>') =>
+      `<text:p text:style-name="${paraStyle}"><text:span text:style-name="T3">Wea</text:span>${middle}` +
+      '<text:span text:style-name="T2">ther</text:span></text:p>';
+    // A 6 pt paragraph style: 3 pt and 3.6 pt text in it.
+    odt(
+      root,
+      'relOnSix.odt',
+      para('P1', 'fo:font-size="6pt"') + style('T1', 'style:font-size-rel="-3pt"') + outer,
+      split('P1'),
+    );
+    odt(
+      root,
+      'percentOnSix.odt',
+      para('P1', 'fo:font-size="6pt"') + style('T1', 'fo:font-size="60%"') + outer,
+      split('P1'),
+    );
+    odt(
+      root,
+      'asianOnSix.odt',
+      para('P1', 'style:font-size-asian="6pt"') + style('T1', 'style:font-size-rel-asian="-3pt"') + outer,
+      split('P1'),
+    );
+    // The base comes from a parent style defined in the part.
+    odt(
+      root,
+      'textParent.odt',
+      para('P1', 'fo:font-weight="normal"') +
+        style('T0', 'fo:font-size="6pt"') +
+        style('T1', 'style:font-size-rel="-3pt"', 'text', 'T0') +
+        outer,
+      split('P1'),
+    );
+    // A paragraph style at 60% of a 6 pt parent: its own text (zz) is 3.6 pt;
+    // the spans around it set a readable size.
+    const bigOuter =
+      style('T3', 'fo:font-style="italic" fo:font-size="12pt"') +
+      style('T2', 'fo:font-weight="bold" fo:font-size="12pt"');
+    odt(
+      root,
+      'paraParent.odt',
+      para('P0', 'fo:font-size="6pt"') + para('P1', 'fo:font-size="60%"', 'P0') + bigOuter,
+      split('P1', 'zz'),
+    );
+    // A 6 pt span around a 3 pt one.
+    odt(
+      root,
+      'nested.odt',
+      para('P1', 'fo:font-weight="normal"') +
+        style('T5', 'fo:font-size="6pt"') +
+        style('T1', 'style:font-size-rel="-3pt"') +
+        outer,
+      split('P1', '<text:span text:style-name="T5"><text:span text:style-name="T1">zz</text:span></text:span>'),
+    );
+    // Readable results stay apart: 9 pt, 5 pt and 4.2 pt.
+    odt(
+      root,
+      'relOnTwelve.odt',
+      para('P1', 'fo:font-size="12pt"') + style('T1', 'style:font-size-rel="-3pt"') + outer,
+      split('P1'),
+    );
+    odt(
+      root,
+      'slightlyOnSix.odt',
+      para('P1', 'fo:font-size="6pt"') + style('T1', 'style:font-size-rel="-1pt"') + outer,
+      split('P1'),
+    );
+    odt(
+      root,
+      'seventyOnSix.odt',
+      para('P1', 'fo:font-size="6pt"') + style('T1', 'fo:font-size="70%"') + outer,
+      split('P1'),
+    );
+    // Unknown base (the paragraph style's size lives in styles.xml): today's
+    // rule, so -3 pt and 60% are readable and -8 pt is not.
+    odt(
+      root,
+      'relUnknown.odt',
+      para('P1', 'fo:font-weight="normal"') + style('T1', 'style:font-size-rel="-3pt"') + outer,
+      split('P1'),
+    );
+    odt(
+      root,
+      'percentUnknown.odt',
+      para('P1', 'fo:font-weight="normal"') + style('T1', 'fo:font-size="60%"') + outer,
+      split('P1'),
+    );
+    odt(
+      root,
+      'eightUnknown.odt',
+      para('P1', 'fo:font-weight="normal"') + style('T1', 'style:font-size-rel="-8pt"') + outer,
+      split('P1'),
+    );
+    expect(found(scanWeatherAndStressDetailed(root))).toEqual([
+      'docs/features/asianOnSix.odt!/content.xml:1',
+      'docs/features/eightUnknown.odt!/content.xml:1',
+      'docs/features/nested.odt!/content.xml:1',
+      'docs/features/paraParent.odt!/content.xml:1',
+      'docs/features/percentOnSix.odt!/content.xml:1',
+      'docs/features/relOnSix.odt!/content.xml:1',
+      'docs/features/textParent.odt!/content.xml:1',
+    ]);
+  });
 });
