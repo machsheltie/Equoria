@@ -54,6 +54,13 @@
  * Real DB only (CLAUDE.md Principle 3). Fixtures are name-scoped `TestFixture-*`
  * and cleaned up via the helper's tracked-id scoped delete (FK order: horses &
  * grooms removed before their user via cleanupTestData()).
+ *
+ * Game-wide suite lock exclusive (Equoria-ngxha): the file creates and drops
+ * triggers on foal_development. A table-level lock beside another file queues
+ * behind that file's held row lock and holds up its next write to the table,
+ * which that file's row-lock barrier would count as queued.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';

@@ -20,6 +20,13 @@
  * competitionController.test.mjs), so the entry case enters an eligible horse
  * (age, rider, health) in this suite's open show and the database refuses the
  * ShowEntry insert, the transaction's last required write before the commit.
+ *
+ * Game-wide suite lock exclusive (Equoria-ngxha): the file creates and drops a
+ * trigger on show_entries. A table-level lock beside another file queues behind
+ * that file's held row lock and holds up its next write to the table, which
+ * that file's row-lock barrier would count as queued.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';

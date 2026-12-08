@@ -16,6 +16,14 @@
  *
  * Real DB, real settlement services, real HTTP routes, scoped fixtures. The
  * sale is the ownership change itself (Horse.userId), as in Equoria-r9q06.
+ *
+ * Game-wide suite lock exclusive (Equoria-ngxha): the file runs
+ * backfillLeaderboardMonthlyTotals, which takes LOCK TABLE on the
+ * monthly-totals tables it rebuilds. A table-level lock beside another file
+ * queues behind that file's held row lock and holds up its next write to the
+ * table, which that file's row-lock barrier would count as queued.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';

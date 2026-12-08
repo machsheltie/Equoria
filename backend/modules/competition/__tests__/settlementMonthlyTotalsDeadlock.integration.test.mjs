@@ -27,16 +27,17 @@
  * conformation entry route enters the horses, the real Run Show, nightly
  * executor and settlement run. Real DB.
  *
- * The file runs alone (Equoria-kly8b). Its verdict is who waits on whom while
- * a side is held, and another suite's statement can join that queue. Counting
- * only this file's sessions leaves out another suite's row waiters, but not a
- * table lock: a CREATE TRIGGER on shows from a suite in CI's other worker
- * (conformationShowSettlementServerAuthoritative injects failures that way)
- * queued behind the held Run Show, the settlement's next write to shows queued
- * behind that request, and the settlement was counted queued though it wanted
- * nothing Run Show held (CI run 48014763289).
- *
- * @gameWideLock exclusive
+ * Its verdict is who waits on whom while a side is held, and another suite's
+ * statement can join that queue. Counting only this file's sessions leaves out
+ * another suite's row waiters, but not a table lock: a CREATE TRIGGER on shows
+ * from a suite in CI's other worker (conformationShowSettlementServerAuthoritative
+ * injects failures that way) queued behind the held Run Show, the settlement's
+ * next write to shows queued behind that request, and the settlement was
+ * counted queued though it wanted nothing Run Show held (CI run 48014763289,
+ * Equoria-kly8b). Every file that issues a table-level lock statement now holds
+ * the game-wide lock exclusive and runs alone (required by
+ * scripts/doctrine-checks/check-game-wide-lock-exclusive.mjs, Equoria-ngxha),
+ * so none runs beside this one and it runs shared.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';

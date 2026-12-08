@@ -9,6 +9,13 @@
  * is settled or queued on a lock (pg_stat_activity), then releases them
  * together.
  * Nothing is mocked; the failed-log case uses a real Postgres trigger.
+ *
+ * Game-wide suite lock exclusive (Equoria-ngxha): the file creates and drops a
+ * trigger on staff_action_log. A table-level lock beside another file queues
+ * behind that file's held row lock and holds up its next write to the table,
+ * which that file's row-lock barrier would count as queued.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';

@@ -4,6 +4,13 @@
  *
  * Real DB, real trainHorse, no mocks. The rollback case uses a real Postgres
  * CHECK constraint scoped to the fixture horse.
+ *
+ * Game-wide suite lock exclusive (Equoria-ngxha): the file adds and drops a
+ * CHECK constraint with ALTER TABLE horses. A table-level lock beside another
+ * file queues behind that file's held row lock and holds up its next write to
+ * the table, which that file's row-lock barrier would count as queued.
+ *
+ * @gameWideLock exclusive
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';

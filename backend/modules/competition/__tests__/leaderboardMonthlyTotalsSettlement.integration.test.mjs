@@ -6,6 +6,14 @@
  * once; the backfill fills history idempotently.
  *
  * Real DB, real settlement service, scoped fixtures.
+ *
+ * Game-wide suite lock exclusive (Equoria-ngxha): the file runs
+ * backfillLeaderboardMonthlyTotals, which takes LOCK TABLE on the
+ * monthly-totals tables it rebuilds. A table-level lock beside another file
+ * queues behind that file's held row lock and holds up its next write to the
+ * table, which that file's row-lock barrier would count as queued.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, afterAll } from '@jest/globals';

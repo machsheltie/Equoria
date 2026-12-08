@@ -86,10 +86,45 @@
     {
       "file": "backend/__tests__/helpers/gameWideSuiteLockExclusive.test.mjs",
       "reason": "The test environment's own self-test: proves a file with the exclusive pragma holds only the exclusive game-wide lock. It runs no job; it is exclusive to be observed."
+    }
+  ],
+  "tableLockTextNotExecuted": [
+    {
+      "file": "backend/__tests__/security-attack-simulation.test.mjs",
+      "texts": ["\"'; DROP TABLE users; --\","],
+      "reason": "An SQL-injection payload the suite sends as a registration email and expects refused; the test never runs it."
     },
     {
-      "file": "backend/modules/competition/__tests__/settlementMonthlyTotalsDeadlock.integration.test.mjs",
-      "reason": "Its verdict is whether one settlement waits while another is held behind a row lock. Another suite's table lock (a CREATE TRIGGER on shows in CI's other worker) queued behind the held settlement and the second settlement queued behind that request, so it was counted waiting on nothing the first held (Equoria-kly8b, CI run 48014763289). It runs no job; it is exclusive so no other suite's statement joins the queue it observes."
+      "file": "backend/__tests__/sql-injection-attempts.test.mjs",
+      "texts": [
+        ".get('/api/v1/horses/1; DROP TABLE horses; --')",
+        ".get(\"/api/v1/horses?name=Test'; DROP TABLE horses; --\")",
+        ".get(\"/api/v1/horses?traits.strength=50'; DROP TABLE horses; --\")",
+        "const maliciousName = \"Horse'; DROP TABLE users; --\";",
+        "contains: 'DROP TABLE',",
+        "'1; DROP TABLE horses',"
+      ],
+      "reason": "SQL-injection payloads sent in request paths, queries and bodies, and the text searched for afterwards; the suite asserts the API treats them as data and never runs them."
+    },
+    {
+      "file": "backend/__tests__/validationErrorHandler.test.mjs",
+      "texts": [
+        "malicious2: 'DROP TABLE users;',",
+        "expect(h.req.body.malicious2).toBe('DROP TABLE users;');"
+      ],
+      "reason": "A request-body value the sanitize middleware (a unit test, no database) must leave unchanged, and the assertion that it did; nothing runs it."
+    },
+    {
+      "file": "backend/modules/auth/__tests__/email-verification.integration.test.mjs",
+      "texts": ["\"'; DROP TABLE users; --\","],
+      "reason": "An SQL-injection payload sent as a verification token; the suite asserts it is refused (400 or 500) and never runs it."
+    },
+    {
+      "file": "backend/modules/auth/__tests__/passwordResetParameterizedQueries.integration.test.mjs",
+      "texts": [
+        "const maliciousUserAgent = \"Mozilla/5.0'); DROP TABLE password_reset_tokens; --\";"
+      ],
+      "reason": "An SQL-injection payload sent as a user agent; the suite asserts the parameterized insert stores it as text and never runs it."
     }
   ],
   "cronNamesNotAllRow": [

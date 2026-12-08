@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Doctrine check: a backend test file that runs a job over every player's rows
- * holds the game-wide suite lock EXCLUSIVE (Equoria-g750f.1.1.1, Equoria-g750f.7).
+ * Doctrine check: a backend test file that runs a job over every player's rows,
+ * or issues a table-level lock statement, holds the game-wide suite lock
+ * EXCLUSIVE (Equoria-g750f.1.1.1, Equoria-g750f.7, Equoria-ngxha).
  *
  * Every backend test file holds the game-wide suite lock while it runs; the
  * test environment (backend/tests/config/PrismaCleanupEnvironment.mjs) takes it
@@ -18,8 +19,9 @@
  *      pragma. For an entry point that can be narrowed to the suite's own rows,
  *      a call whose argument text names the scope key (`{ userId }`,
  *      `{ horseIds }`, `{ body: { showIds } }`, ...) is scoped and allowed;
- *   2. is exclusive but calls no catalogued entry point (it would block every
- *      other file for nothing; the exclusive list stays exactly the writers);
+ *   2. is exclusive but calls no catalogued entry point and issues no
+ *      table-lock statement (rule 7) (it would block every other file for
+ *      nothing; the exclusive list stays exactly the writers and lockers);
  *   3. sets `@gameWideLock` to anything but shared, exclusive or none, sets it
  *      twice, or writes it outside the leading docblock (Jest reads pragmas
  *      only from the comment block that starts the file, so a pragma anywhere
@@ -47,7 +49,21 @@
  *      are not entered. A `none` file is held to this rule instead of
  *      rule 1: it cannot load the database or start anything that does, so
  *      it cannot run a job, and the routes and job names it spells (the
- *      check's own test plants them as strings) are not calls.
+ *      check's own test plants them as strings) are not calls;
+ *   7. is shared but issues a table-level lock statement (trigger or rule
+ *      DDL, ALTER TABLE, LOCK TABLE, TRUNCATE, index DDL, CREATE / DROP TABLE,
+ *      ...; tableLockStatementPatterns), in its own text or in any module its
+ *      static import closure reaches (a helper, a service, a backfill script it
+ *      runs; packages are not entered). Such a statement queues behind any
+ *      transaction that has written the table, and every later write to the
+ *      table queues behind it; on CI's other worker that write belongs to
+ *      another file, whose row-lock barrier then counts its own session as
+ *      queued behind a lock it does not hold (Equoria-kly8b, Equoria-ngxha).
+ *      Exclusive, the file runs alone, so no barrier file ever runs beside a
+ *      table lock and no barrier file needs a pragma of its own. A line that
+ *      only sends such text as data (an SQL-injection payload) is pinned, with
+ *      its exact text and reason, in the allowlist's tableLockTextNotExecuted.
+ *      A none file is held to rule 6 instead (it cannot load the database).
  *
  * And, over the cron service itself (checkCronCatalog): every job's run in the
  * registry (backend/services/jobs/index.mjs), every CronJobService method, every
@@ -889,6 +905,151 @@ export function findDatabaseLoad(fileAbs, root = repoRoot) {
     }
   }
   return null;
+}
+
+/**
+ * SQL that takes a table-level lock which conflicts with an ordinary write's
+ * (RowExclusive): trigger and rule DDL, ALTER TABLE / INDEX / MATERIALIZED
+ * VIEW, LOCK [TABLE], TRUNCATE, CREATE / DROP INDEX, REINDEX, CLUSTER, VACUUM
+ * FULL, REFRESH MATERIALIZED VIEW, and CREATE / DROP TABLE (a new table's
+ * foreign key locks the table it references; CREATE TEMP TABLE cannot
+ * reference a shared table and is not counted). Such a statement queues behind
+ * any transaction that has written the table, and every later write to the
+ * table queues behind it, so another file's row-lock barrier sees its own
+ * session queued behind a lock it does not hold (Equoria-kly8b, Equoria-ngxha).
+ * Matched in code and in string and template text (where SQL lives), never in
+ * comments; a statement spelled in pieces (`'ALTER ' + 'TABLE'`) is not seen.
+ * CLUSTER, and TRUNCATE without the word TABLE, count in upper case only, so
+ * the words in prose (a test title that says "does not truncate") never do.
+ */
+export const tableLockStatementPatterns = [
+  /\b(?:CREATE\s+(?:OR\s+REPLACE\s+)?(?:CONSTRAINT\s+)?|DROP\s+)(?:TRIGGER|RULE)\b/gi,
+  /\bALTER\s+(?:TABLE|INDEX|MATERIALIZED\s+VIEW)\b/gi,
+  /\bLOCK\s+TABLE\b/gi,
+  /\bLOCK\s+(?:ONLY\s+)?["A-Za-z_][\w".]*(?:\s*,\s*["A-Za-z_][\w".]*)*\s+IN\s+[A-Za-z ]*?MODE\b/gi,
+  /\bTRUNCATE\s+TABLE\b/gi,
+  /\bTRUNCATE\s+(?:ONLY\s+)?["A-Za-z_]/g,
+  /\b(?:CREATE\s+(?:UNIQUE\s+)?|DROP\s+)INDEX\b/gi,
+  /\bREINDEX\b/gi,
+  /\bCLUSTER(?:\s+VERBOSE)?(?:\s+["A-Za-z_][\w".]*(?:\s+USING\s+["A-Za-z_][\w".]*)?)?\s*(?:;|$|['"`])/gm,
+  /\bVACUUM\s*(?:\(\s*)?FULL\b/gi,
+  /\bREFRESH\s+MATERIALIZED\s+VIEW\b/gi,
+  /\b(?:CREATE\s+(?:UNLOGGED\s+)?|DROP\s+)TABLE\b/gi,
+];
+
+/**
+ * Every table-lock statement in one source file: [{ line, statement, text }],
+ * one item per line (`statement` the first match on it, `text` the trimmed
+ * line). Comments are blanked first; string and template text is kept.
+ */
+export function findTableLockStatements(source) {
+  const code = blankComments(source);
+  const byLine = new Map();
+  for (const pattern of tableLockStatementPatterns) {
+    for (const m of code.matchAll(pattern)) {
+      const line = lineOf(code, m.index);
+      const statement = m[0].replace(/\s+/g, ' ').replace(/[;'"`\s]+$/, '');
+      const prior = byLine.get(line);
+      if (!prior || m.index < prior.index) byLine.set(line, { index: m.index, statement });
+    }
+  }
+  return [...byLine.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([line, { statement }]) => ({ line, statement, text: lineText(source, line) }));
+}
+
+/**
+ * The table-lock reach of the test files under `root`: which files issue a
+ * table-lock statement themselves or through any module their static import
+ * closure reaches (helpers, services, scripts; packages are not entered).
+ * Lines pinned in the allowlist's tableLockTextNotExecuted (text a test sends
+ * as data, never runs) do not count. Returns { reachOf(abs) -> null |
+ * { chain, line, statement }, unusedPins: [{ entry, texts }] }; call
+ * reachOf for every file before reading unusedPins.
+ */
+export function tableLockReach(root = repoRoot, pins = []) {
+  const unmatched = new Map(pins.map((entry) => [entry, [...entry.texts]]));
+  const relOf = (abs) => path.relative(root, abs).split(path.sep).join('/');
+  const statementsCache = new Map();
+  const statementsOf = (abs) => {
+    if (!statementsCache.has(abs)) {
+      const rel = relOf(abs);
+      const found = findTableLockStatements(fs.readFileSync(abs, 'utf8')).filter((s) => {
+        for (const entry of pins) {
+          if (entry.file !== rel) continue;
+          const texts = unmatched.get(entry);
+          const at = texts.indexOf(s.text);
+          if (at >= 0) {
+            texts.splice(at, 1);
+            return false;
+          }
+        }
+        return true;
+      });
+      statementsCache.set(abs, found);
+    }
+    return statementsCache.get(abs);
+  };
+  const edgesCache = new Map();
+  const edgesOf = (abs) => {
+    if (!edgesCache.has(abs)) {
+      const out = [];
+      if (/\.(mjs|js|cjs)$/.test(abs)) {
+        for (const load of moduleLoads(fs.readFileSync(abs, 'utf8'))) {
+          const target = resolveLoad(abs, load.specifier, root);
+          const next =
+            target.kind === 'file'
+              ? target.abs
+              : target.kind === 'database' && target.name.startsWith(databaseDir)
+                ? path.join(root, target.name)
+                : null;
+          if (next && !out.includes(next)) out.push(next);
+        }
+      }
+      edgesCache.set(abs, out);
+    }
+    return edgesCache.get(abs);
+  };
+  // Every module of a closure walked to the end without a statement reaches
+  // none, so later walks stop there (most test files share the app's closure).
+  const clean = new Set();
+  const reachCache = new Map();
+  const reachOf = (start) => {
+    if (reachCache.has(start)) return reachCache.get(start);
+    const seen = new Set([start]);
+    const queue = [[start, [relOf(start)]]];
+    let found = null;
+    while (queue.length > 0) {
+      const [abs, chain] = queue.shift();
+      if (clean.has(abs)) continue;
+      const [first] = /\.(mjs|js|cjs)$/.test(abs) ? statementsOf(abs) : [];
+      if (first) {
+        found = { chain: chain.join(' -> '), line: first.line, statement: first.statement };
+        break;
+      }
+      for (const next of edgesOf(abs)) {
+        if (!seen.has(next)) {
+          seen.add(next);
+          queue.push([next, [...chain, relOf(next)]]);
+        }
+      }
+    }
+    if (!found) for (const abs of seen) clean.add(abs);
+    reachCache.set(start, found);
+    return found;
+  };
+  return {
+    reachOf,
+    get unusedPins() {
+      for (const entry of pins) {
+        const abs = path.join(root, entry.file);
+        if (fs.existsSync(abs)) statementsOf(abs);
+      }
+      return [...unmatched.entries()]
+        .filter(([, texts]) => texts.length > 0)
+        .map(([entry, texts]) => ({ entry, texts }));
+    },
+  };
 }
 
 /** The names the registry module exports its job list under. */
@@ -1799,6 +1960,20 @@ export function loadAllowlist(file = allowlistPath) {
       );
     }
   }
+  const tableLockText = raw.tableLockTextNotExecuted ?? [];
+  for (const entry of tableLockText) {
+    if (
+      typeof entry.file !== 'string' ||
+      !hasReason(entry) ||
+      !Array.isArray(entry.texts) ||
+      entry.texts.length === 0 ||
+      entry.texts.some((text) => typeof text !== 'string' || text.trim() !== text || text === '')
+    ) {
+      throw new Error(
+        `${label}: a tableLockTextNotExecuted entry needs its file, a reason and the exact trimmed text of each line it covers in texts: ${JSON.stringify(entry)}`
+      );
+    }
+  }
   const pure = raw.cronModulesWithoutDatabase ?? { reason: 'none listed', modules: [] };
   if (
     !hasReason(pure) ||
@@ -1809,7 +1984,7 @@ export function loadAllowlist(file = allowlistPath) {
       `${label}: cronModulesWithoutDatabase needs a reason and a list of module paths: ${JSON.stringify(pure)}`
     );
   }
-  return { calls, exclusive, cronNames, cronModules: pure.modules, routes };
+  return { calls, exclusive, cronNames, cronModules: pure.modules, routes, tableLockText };
 }
 
 /**
@@ -1832,6 +2007,7 @@ export function scanGameWideLock(root = repoRoot, allowlist = loadAllowlist()) {
   const unmatchedTexts = new Map(
     allowlist.calls.filter((e) => Array.isArray(e.calls)).map((e) => [e, [...e.calls]])
   );
+  const tableLocks = tableLockReach(root, allowlist.tableLockText ?? []);
 
   for (const abs of testFiles.sort()) {
     const file = path.relative(root, abs).split(path.sep).join('/');
@@ -1895,7 +2071,10 @@ export function scanGameWideLock(root = repoRoot, allowlist = loadAllowlist()) {
       }
       return true;
     });
-    files.push({ file, mode: pragma.mode, calls });
+    // Rule 7. A none file is held to rule 6 instead: it cannot load the
+    // database, so it cannot run the statement it spells.
+    const tableLock = pragma.mode === 'none' ? null : tableLocks.reachOf(abs);
+    files.push({ file, mode: pragma.mode, calls, tableLock });
 
     if (pragma.mode === 'shared') {
       for (const call of calls) {
@@ -1906,7 +2085,15 @@ export function scanGameWideLock(root = repoRoot, allowlist = loadAllowlist()) {
           message: `runs ${call.entryPoint} (all rows) but holds the game-wide lock ${pragma.mode}; add \`@gameWideLock exclusive\` to the file's leading docblock, or scope the call to the suite's own rows`,
         });
       }
-    } else if (pragma.mode === 'exclusive' && calls.length === 0) {
+      if (tableLock) {
+        violations.push({
+          file,
+          line: tableLock.chain.includes(' -> ') ? 1 : tableLock.line,
+          kind: 'tableLockWithoutExclusive',
+          message: `issues ${tableLock.statement} (a table-level lock) at ${tableLock.chain}:${tableLock.line} but holds the game-wide lock shared; the statement queues behind any held row lock on that table and every later write to the table queues behind it, so another file's row-lock barrier counts a session that waits on nothing it holds (Equoria-kly8b, Equoria-ngxha); add \`@gameWideLock exclusive\` to the file's leading docblock`,
+        });
+      }
+    } else if (pragma.mode === 'exclusive' && calls.length === 0 && !tableLock) {
       const entry = allowlist.exclusive.find((e) => e.file === file);
       if (entry) {
         usedExclusiveEntries.add(entry);
@@ -1916,7 +2103,7 @@ export function scanGameWideLock(root = repoRoot, allowlist = loadAllowlist()) {
           line: 1,
           kind: 'exclusiveWithoutAllRowJob',
           message:
-            'is @gameWideLock exclusive but runs no catalogued all-row job: it would block every other test file for nothing',
+            'is @gameWideLock exclusive but runs no catalogued all-row job and issues no table-lock statement: it would block every other test file for nothing',
         });
       }
     }
@@ -1952,6 +2139,16 @@ export function scanGameWideLock(root = repoRoot, allowlist = loadAllowlist()) {
       });
     }
   }
+  for (const { entry, texts } of tableLocks.unusedPins) {
+    violations.push({
+      file: entry.file,
+      line: 0,
+      kind: 'staleAllowlist',
+      message: `tableLockTextNotExecuted entry pins text that matches no table-lock statement line: ${texts
+        .map((t) => JSON.stringify(t))
+        .join(', ')}`,
+    });
+  }
   return { violations, files };
 }
 
@@ -1965,9 +2162,9 @@ function main() {
   ];
   if (process.argv.includes('--list')) {
     for (const f of files.filter((x) => x.mode !== 'shared')) {
-      console.log(
-        `${f.mode.padEnd(9)} ${f.file}  [${[...new Set(f.calls.map((c) => c.entryPoint))].join(', ')}]`
-      );
+      const reasons = [...new Set(f.calls.map((c) => c.entryPoint))];
+      if (f.tableLock) reasons.push(`table lock: ${f.tableLock.statement}`);
+      console.log(`${f.mode.padEnd(9)} ${f.file}  [${reasons.join(', ')}]`);
     }
     console.log(
       `${files.filter((x) => x.mode === 'exclusive').length} exclusive of ${files.length} test files`
@@ -1981,7 +2178,7 @@ function main() {
     console.error(`  ${v.file}:${v.line} [${v.kind}] ${v.message}`);
   }
   console.error(
-    "\nEvery backend test file holds the game-wide suite lock shared; a file that runs a job over every player's rows must say `@gameWideLock exclusive` in its leading docblock (backend/__tests__/helpers/gameWideSuiteLock.mjs)."
+    "\nEvery backend test file holds the game-wide suite lock shared; a file that runs a job over every player's rows or issues a table-level lock statement must say `@gameWideLock exclusive` in its leading docblock (backend/__tests__/helpers/gameWideSuiteLock.mjs)."
   );
   return 1;
 }

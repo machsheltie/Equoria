@@ -16,6 +16,15 @@
  * cores inside a transaction it holds open, the backfill is started and observed
  * queued behind that transaction (pg_blocking_pids of the holder only), then the
  * holder finishes. Real DB, real award cores, real backfill.
+ *
+ * Game-wide suite lock exclusive (Equoria-ngxha): the file holds LOCK TABLE on
+ * competition_results and runs backfillLeaderboardMonthlyTotals, which takes
+ * LOCK TABLE on the monthly-totals tables it rebuilds. A table-level lock
+ * beside another file queues behind that file's held row lock and holds up its
+ * next write to the table, which that file's row-lock barrier would count as
+ * queued.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';

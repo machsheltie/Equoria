@@ -12,6 +12,13 @@
  * The counter write is made to fail for real: a temporary Postgres trigger
  * rejects any change to executionAttempts on the one stuck show, and is dropped
  * in `finally`. Real controllers fund and enter both shows; the real executor runs.
+ *
+ * Game-wide suite lock exclusive (Equoria-ngxha): the file creates and drops a
+ * trigger on shows. A table-level lock beside another file queues behind that
+ * file's held row lock and holds up its next write to the table, which that
+ * file's row-lock barrier would count as queued.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';

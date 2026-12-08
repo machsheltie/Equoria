@@ -15,8 +15,12 @@
  *     every player), or runs a job over every player's rows (foaling,
  *     retirement, career weeks, hall of fame, news, the nightly show pass,
  *     election transitions, the familiarity pass, retention purges, manual job
- *     triggers). It runs alone: it waits for every shared file to finish, and
- *     every other file waits for it. It takes ONLY the exclusive mode, never
+ *     triggers). So is a file that issues a table-level lock statement (trigger
+ *     DDL, ALTER TABLE, LOCK TABLE, ...): beside another file it would queue
+ *     behind that file's held row lock and hold up its next write, which that
+ *     file's row-lock barrier would count as queued (Equoria-ngxha). It runs
+ *     alone: it waits for every shared file to finish, and every other file
+ *     waits for it. It takes ONLY the exclusive mode, never
  *     the shared one as well, so it cannot wait on itself.
  *   none: the file opts out. Only for a file that never touches the database.
  *

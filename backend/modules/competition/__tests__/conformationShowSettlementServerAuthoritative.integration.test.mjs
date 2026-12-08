@@ -33,6 +33,13 @@
  * back seven days to stand in for the week passing.
  *
  * Real app, real JWT, real CSRF, real database. No mocks.
+ *
+ * Game-wide suite lock exclusive (Equoria-ngxha): the file creates and drops
+ * triggers on shows. A table-level lock beside another file queues behind that
+ * file's held row lock and holds up its next write to the table, which that
+ * file's row-lock barrier would count as queued.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
