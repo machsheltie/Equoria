@@ -163,6 +163,9 @@ export async function getFoalActivitiesHandler(req, res) {
 
     // The player-run stage-activity list and the named age stage that used to
     // ride along here were removed (Equoria-fr2kg, Equoria-fr2kg Q5).
+    // Owner ruling Q-DESK-540 A (2026-12-08, Equoria-tj2j9): each grooming's bond
+    // change is not sent; it would show a groom's hidden like or dislike before the
+    // stars reveal it. Old contract: data[].bondingChange.
     res.json({
       success: true,
       data: activities.map(a => ({
@@ -171,7 +174,6 @@ export async function getFoalActivitiesHandler(req, res) {
         activityType: a.activityType,
         activity: a.activityType, // alias for frontend FoalActivity.activity
         outcome: a.outcome,
-        bondingChange: a.bondingChange,
         description: a.description,
         createdAt: a.createdAt,
       })),

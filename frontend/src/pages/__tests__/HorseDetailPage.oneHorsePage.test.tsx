@@ -60,7 +60,6 @@ const development = {
       day: 8,
       activityType: 'hoofHandling',
       outcome: 'good',
-      bondingChange: 5,
       description: 'Hoof Handling with the groom',
       timestamp: birthDateDaysAgo(0),
     },

@@ -374,9 +374,13 @@ describe('🐎 INTEGRATION: Complete Horse Breeding Workflow', () => {
     expect(developmentData.foal.id).toBe(foal.id);
     expect(developmentData.ageInDays).toBeGreaterThanOrEqual(0);
     expect(developmentData.bondScore).toBe(5);
-    expect(developmentData.activityHistory).toContainEqual(
-      expect.objectContaining({ activityType: chosenActivity, bondingChange: 5 }),
-    );
+    // Old contract: the activity also carried bondingChange 5. Owner ruling Q-DESK-540 A
+    // (2026-12-08, Equoria-tj2j9): the per-grooming bond change is no longer sent; the
+    // bond number (above) is, and the stored change is checked on dbInteraction above.
+    expect(developmentData.activityHistory).toContainEqual(expect.objectContaining({ activityType: chosenActivity }));
+    for (const activity of developmentData.activityHistory) {
+      expect(activity).not.toHaveProperty('bondingChange');
+    }
 
     // VERIFY: Development record exists in database
     const dbDevelopment = await prisma.foalDevelopment.findUnique({

@@ -106,12 +106,15 @@ async function getFoalDevelopment(foalId, ownerId) {
         ageInWeeks,
         birthDate: foal.dateOfBirth.toISOString(),
         bondScore: foal.bondScore,
+        // Owner ruling Q-DESK-540 A (2026-12-08, Equoria-tj2j9): the bond number
+        // stays, but each grooming's bond change is not sent; it would show a
+        // groom's hidden like or dislike (6 or 4 instead of 5) before the stars
+        // reveal it. The stored row keeps it. Old contract: activityHistory[].bondingChange.
         activityHistory: activityHistory.map(activity => ({
           id: activity.id,
           day: activity.day,
           activityType: activity.activityType,
           outcome: activity.outcome,
-          bondingChange: activity.bondingChange,
           description: activity.description,
           timestamp: activity.createdAt,
         })),

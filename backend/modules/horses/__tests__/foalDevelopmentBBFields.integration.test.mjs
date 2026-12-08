@@ -107,9 +107,11 @@ describe('GET /api/v1/foals/:foalId/development', () => {
     expect(data).not.toHaveProperty('development');
     expect(data.bondScore).toBe(30);
     expect(data.foal).toMatchObject({ id: yearlingFoal.id, age: 1 });
-    expect(data.activityHistory).toEqual([
-      expect.objectContaining({ day: 9, activityType: 'gentleTouch', bondingChange: 5 }),
-    ]);
+    // Old contract: the activity also carried bondingChange 5. Owner ruling Q-DESK-540 A
+    // (2026-12-08, Equoria-tj2j9): the per-grooming bond change is no longer sent; the
+    // bond number (above) is.
+    expect(data.activityHistory).toEqual([expect.objectContaining({ day: 9, activityType: 'gentleTouch' })]);
+    expect(data.activityHistory[0]).not.toHaveProperty('bondingChange');
   });
 
   it('carries no player-run enrichment or activity fields (Equoria-fr2kg)', () => {

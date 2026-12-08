@@ -487,11 +487,15 @@ describe('groom horse: foals follow the band schedule', () => {
     expect((await grooming).status).toBe(200);
     const response = await development;
     expect(response.status).toBe(200);
+    // Old contract: the activity also carried bondingChange 5. Owner ruling Q-DESK-540 A
+    // (2026-12-08, Equoria-tj2j9): the per-grooming bond change is no longer sent; the
+    // bond number is. Other tests in this file check the stored change on the rows.
     expect(response.body.data).toMatchObject({
       bondScore: 27,
-      activityHistory: [expect.objectContaining({ activityType: 'leading', bondingChange: 5 })],
+      activityHistory: [expect.objectContaining({ activityType: 'leading' })],
       completedMilestones: [{ id: 'bond-25', timestamp: expect.any(String) }],
     });
+    expect(response.body.data.activityHistory[0]).not.toHaveProperty('bondingChange');
     const retry = await get(alice, developmentUrl);
     expect(retry.status).toBe(200);
     expect(retry.body.data).toEqual(response.body.data);

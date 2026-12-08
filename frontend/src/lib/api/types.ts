@@ -119,7 +119,7 @@ export interface FoalDevelopment {
     day: number;
     activityType: string;
     outcome: string;
-    bondingChange: number;
+    // No per-grooming bond change (owner ruling Q-DESK-540 A, Equoria-tj2j9).
     description: string;
     timestamp: string;
   }>;
