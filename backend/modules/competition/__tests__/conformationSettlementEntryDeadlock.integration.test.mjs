@@ -29,6 +29,7 @@ import { createTestUser, createTestHorse, createTestShow, cleanupTestData } from
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { executeConformationShow } from '../services/conformationShowService.mjs';
 import {
+  appPoolSessionPids,
   createBarrierClient,
   holdLock,
   horseRowLock,
@@ -139,7 +140,7 @@ async function money(userId) {
  * (The Monthly totals row this used to hold is written after the grooms and the
  * escrow account since Equoria-mwjst.4.)
  */
-async function holdResultRow(show, horse) {
+async function holdResultRow(show, horse, ownPids) {
   const rollback = new Error('barrier rollback');
   let release;
   let armed;
@@ -184,7 +185,8 @@ async function holdResultRow(show, horse) {
   await Promise.race([ready, held.then(() => Promise.reject(new Error('barrier ended before it was armed')))]);
   return {
     pid,
-    waitForQueued: (count, timeoutMs) => waitForBlockedSessions(barrierClient, pid, count, timeoutMs),
+    waitForQueued: (count, timeoutMs) =>
+      waitForBlockedSessions(barrierClient, pid, count, timeoutMs, { among: ownPids }),
     release: async () => {
       release();
       await held;
@@ -201,12 +203,16 @@ function settle(showId, now) {
 }
 
 /**
- * Wait until `inFlight` has finished, or until `count` sessions are queued
- * behind the barrier, whichever comes first. Every poll is a fresh statement
- * outside any transaction, so pg_stat_activity is never a stale snapshot.
+ * Wait until `inFlight` has finished, or until `count` of this file's own
+ * sessions (`ownPids`, the app pool's) are queued behind the barrier, whichever
+ * comes first. Every poll is a fresh statement outside any transaction, so
+ * pg_stat_activity is never a stale snapshot. Only this file's sessions count:
+ * a session of another test file (CI runs two workers on one database) queued
+ * behind a row a held racer has in hand is transitively blocked by the barrier
+ * too (Equoria-9f20h, Equoria-gk5lo).
  * @returns {Promise<'finished'|'queued'>}
  */
-async function finishedOrQueued(inFlight, barrier, count, timeoutMs = 15000) {
+async function finishedOrQueued(inFlight, barrier, count, ownPids, timeoutMs = 15000) {
   let finished = false;
   inFlight.then(
     () => {
@@ -221,7 +227,9 @@ async function finishedOrQueued(inFlight, barrier, count, timeoutMs = 15000) {
     if (finished) {
       return 'finished';
     }
-    const queued = await waitForBlockedSessions(barrierClient, barrier.pid, count, 0).then(
+    const queued = await waitForBlockedSessions(barrierClient, barrier.pid, count, 0, {
+      among: ownPids,
+    }).then(
       () => true,
       () => false,
     );
@@ -229,7 +237,7 @@ async function finishedOrQueued(inFlight, barrier, count, timeoutMs = 15000) {
       return 'queued';
     }
     if (Date.now() > deadline) {
-      throw new Error(`Neither finished nor ${count} session(s) queued behind pid ${barrier.pid}`);
+      throw new Error(`Neither finished nor ${count} of this file's session(s) queued behind pid ${barrier.pid}`);
     }
     await new Promise(r => setTimeout(r, 20));
   }
@@ -271,7 +279,8 @@ describe('conformation settlement vs entry deadlocks (Equoria-qc7cx)', () => {
     // on the rival's result row (its unique key), or, under the old FOR UPDATE,
     // on the rival's horse, which the barrier's row references and which the
     // settlement locks after the shared horse.
-    const barrier = await holdResultRow(settlingShow, rivalHorse);
+    const ownPids = await appPoolSessionPids(prisma);
+    const barrier = await holdResultRow(settlingShow, rivalHorse, ownPids);
     let settling;
     let entering;
     let entryWhileHeld;
@@ -282,7 +291,7 @@ describe('conformation settlement vs entry deadlocks (Equoria-qc7cx)', () => {
       // insert needs a key-share lock on the horse: the old FOR UPDATE queued
       // it behind the held settlement, which then wanted the groom.
       entering = Promise.resolve(enterHttp(token, horse, groom, nextShow));
-      entryWhileHeld = await finishedOrQueued(entering, barrier, 2);
+      entryWhileHeld = await finishedOrQueued(entering, barrier, 2, ownPids);
     } finally {
       await barrier.release();
     }
@@ -318,14 +327,15 @@ describe('conformation settlement vs entry deadlocks (Equoria-qc7cx)', () => {
 
     // Hold the shown horse: the settlement has claimed the show when it
     // queues here, and locks the groom after it.
+    const ownPids = await appPoolSessionPids(prisma);
     const barrier = await holdLock(barrierClient, horseRowLock(shownHorse.id));
     let settling;
     let entering;
     try {
       settling = settle(show.id, settleAt);
-      await barrier.waitForQueued(1);
+      await waitForBlockedSessions(barrierClient, barrier.pid, 1, 15000, { among: ownPids });
       entering = Promise.resolve(enterHttp(token, lateHorse, groom, show));
-      await barrier.waitForQueued(2);
+      await waitForBlockedSessions(barrierClient, barrier.pid, 2, 15000, { among: ownPids });
     } finally {
       await barrier.release();
     }

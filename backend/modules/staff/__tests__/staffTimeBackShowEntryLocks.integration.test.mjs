@@ -36,7 +36,12 @@ import request from 'supertest';
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
-import { createBarrierClient, holdLock, waitForBlockedSessions } from '../../../__tests__/helpers/rowLockBarrier.mjs';
+import {
+  appPoolSessionPids,
+  createBarrierClient,
+  holdLock,
+  waitForBlockedSessions,
+} from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { createTestUser, createTestHorse, createTestShow, cleanupTestData } from '../../../tests/helpers/testAuth.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { gameDayIndex, startOfGameDayIndex, startOfGameWeek } from '../../../utils/gameTime.mjs';
@@ -217,12 +222,16 @@ async function makeEntrant(label, userExtra = {}) {
 }
 
 /**
- * Wait until `inFlight` has finished, or until `count` sessions are queued
- * behind the holder, whichever comes first. Every poll is a fresh statement
- * outside any transaction, so pg_stat_activity is never a stale snapshot.
+ * Wait until `inFlight` has finished, or until `count` of this file's own
+ * sessions (`ownPids`, the app pool's) are queued behind the holder, whichever
+ * comes first. Every poll is a fresh statement outside any transaction, so
+ * pg_stat_activity is never a stale snapshot. Only this file's sessions count:
+ * a session of another test file (CI runs two workers on one database) queued
+ * behind a row a held racer has in hand is transitively blocked by the holder
+ * too (Equoria-9f20h, Equoria-gk5lo).
  * @returns {Promise<'finished'|'queued'>}
  */
-async function finishedOrQueued(inFlight, barrier, count, timeoutMs = 15000) {
+async function finishedOrQueued(inFlight, barrier, count, ownPids, timeoutMs = 15000) {
   let finished = false;
   inFlight.then(
     () => {
@@ -237,7 +246,9 @@ async function finishedOrQueued(inFlight, barrier, count, timeoutMs = 15000) {
     if (finished) {
       return 'finished';
     }
-    const queued = await waitForBlockedSessions(barrierClient, barrier.pid, count, 0).then(
+    const queued = await waitForBlockedSessions(barrierClient, barrier.pid, count, 0, {
+      among: ownPids,
+    }).then(
       () => true,
       () => false,
     );
@@ -245,7 +256,7 @@ async function finishedOrQueued(inFlight, barrier, count, timeoutMs = 15000) {
       return 'queued';
     }
     if (Date.now() > deadline) {
-      throw new Error(`Neither finished nor ${count} session(s) queued behind pid ${barrier.pid}`);
+      throw new Error(`Neither finished nor ${count} of this file's session(s) queued behind pid ${barrier.pid}`);
     }
     await new Promise(r => setTimeout(r, 20));
   }
@@ -279,6 +290,7 @@ describe('Owner time-back apply vs a player show entry (Equoria-puj1e.5.2)', () 
     const code = await freshCode(owner, device, 'timeBackApply');
     const sendApply = await preparePost(APPLY, owner, { start: easternWall(S), end: easternWall(E), code }, device);
 
+    const ownPids = await appPoolSessionPids(prisma);
     const barrier = await holdLock(
       barrierClient,
       tx => tx.$queryRaw`SELECT "id" FROM "training_logs" WHERE "id" = ${log.id} FOR UPDATE`,
@@ -289,9 +301,9 @@ describe('Owner time-back apply vs a player show entry (Equoria-puj1e.5.2)', () 
     try {
       applying = Promise.resolve(sendApply());
       // The apply waits on the training log with every young horse locked.
-      await barrier.waitForQueued(1);
+      await waitForBlockedSessions(barrierClient, barrier.pid, 1, 15000, { among: ownPids });
       entering = Promise.resolve(entrant.enter());
-      entryWhileHeld = await finishedOrQueued(entering, barrier, 2);
+      entryWhileHeld = await finishedOrQueued(entering, barrier, 2, ownPids);
     } finally {
       await barrier.release();
     }
@@ -342,6 +354,7 @@ describe('Owner time-back apply vs a player show entry (Equoria-puj1e.5.2)', () 
     const code = await freshCode(owner, device, 'timeBackApply');
     const sendApply = await preparePost(APPLY, owner, { start: easternWall(S), end: easternWall(E), code }, device);
 
+    const ownPids = await appPoolSessionPids(prisma);
     const barrier = await holdLock(
       barrierClient,
       tx => tx.$queryRaw`SELECT "id" FROM "HallOfFameRound" WHERE "id" = ${round.id} FOR UPDATE`,
@@ -350,10 +363,10 @@ describe('Owner time-back apply vs a player show entry (Equoria-puj1e.5.2)', () 
     let entering;
     try {
       applying = Promise.resolve(sendApply());
-      await barrier.waitForQueued(1);
+      await waitForBlockedSessions(barrierClient, barrier.pid, 1, 15000, { among: ownPids });
       entering = Promise.resolve(entrant.enter());
       // The entry needs the player's account and the show; the held apply has one of them.
-      await barrier.waitForQueued(2);
+      await waitForBlockedSessions(barrierClient, barrier.pid, 2, 15000, { among: ownPids });
     } finally {
       await barrier.release();
     }

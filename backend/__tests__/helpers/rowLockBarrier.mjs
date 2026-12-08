@@ -161,6 +161,10 @@ export async function blockedSessionPids(client, barrierPid) {
  * Take it right before the race. A connection the pool opens later is not in
  * the set, so a racer on it is never counted as queued and the wait times out:
  * a loud failure, never a false "finished".
+ *
+ * A failed acquire releases the others at once and the call settles them all
+ * before it rethrows, so no connection is left waiting out its own timeout
+ * holding the pool the next case needs (Equoria-gk5lo).
  * @returns {Promise<number[]>}
  */
 export async function appPoolSessionPids(client) {
@@ -177,21 +181,30 @@ export async function appPoolSessionPids(client) {
   const everyoneArrived = new Promise(r => {
     arrive = r;
   });
-  await Promise.all(
+  const settled = await Promise.allSettled(
     Array.from({ length: size }, () =>
-      client.$transaction(
-        async tx => {
-          const rows = await tx.$queryRaw`SELECT pg_backend_pid()::int AS pid`;
-          pids.push(Number(rows[0].pid));
-          if (pids.length === size) {
-            arrive();
-          }
-          await everyoneArrived;
-        },
-        { maxWait: 10000, timeout: 20000 },
-      ),
+      client
+        .$transaction(
+          async tx => {
+            const rows = await tx.$queryRaw`SELECT pg_backend_pid()::int AS pid`;
+            pids.push(Number(rows[0].pid));
+            if (pids.length === size) {
+              arrive();
+            }
+            await everyoneArrived;
+          },
+          { maxWait: 10000, timeout: 20000 },
+        )
+        .catch(error => {
+          arrive();
+          throw error;
+        }),
     ),
   );
+  const failed = settled.find(outcome => outcome.status === 'rejected');
+  if (failed) {
+    throw failed.reason;
+  }
   const distinct = [...new Set(pids)];
   if (distinct.length !== size) {
     throw new Error(

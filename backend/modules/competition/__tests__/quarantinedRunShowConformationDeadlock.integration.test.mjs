@@ -31,7 +31,12 @@ import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { competitionDateOfBirth, giveEligibleRider } from '../../../__tests__/helpers/eligibleCompetitor.mjs';
-import { createBarrierClient, holdLock, waitForBlockedSessions } from '../../../__tests__/helpers/rowLockBarrier.mjs';
+import {
+  appPoolSessionPids,
+  createBarrierClient,
+  holdLock,
+  waitForBlockedSessions,
+} from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { createShow } from '../shows/showController.mjs';
 import { enterCompetitionShow } from '../controllers/competitionEntryController.mjs';
 import { runQuarantinedShow, testRunQuarantinedShow } from '../shows/showQuarantineResolution.mjs';
@@ -182,12 +187,16 @@ function outcomeOf(promise) {
 }
 
 /**
- * Wait until `inFlight` has finished, or until `count` sessions are queued
- * behind the barrier, whichever comes first. Every poll is a fresh statement
- * outside any transaction, so pg_stat_activity is never a stale snapshot.
+ * Wait until `inFlight` has finished, or until `count` of this file's own
+ * sessions (`ownPids`, the app pool's) are queued behind the barrier, whichever
+ * comes first. Every poll is a fresh statement outside any transaction, so
+ * pg_stat_activity is never a stale snapshot. Only this file's sessions count:
+ * a session of another test file (CI runs two workers on one database) queued
+ * behind a row a held racer has in hand is transitively blocked by the barrier
+ * too (Equoria-9f20h, Equoria-gk5lo).
  * @returns {Promise<'finished'|'queued'>}
  */
-async function finishedOrQueued(inFlight, barrier, count, timeoutMs = 15000) {
+async function finishedOrQueued(inFlight, barrier, count, ownPids, timeoutMs = 15000) {
   let finished = false;
   inFlight.then(() => {
     finished = true;
@@ -197,7 +206,9 @@ async function finishedOrQueued(inFlight, barrier, count, timeoutMs = 15000) {
     if (finished) {
       return 'finished';
     }
-    const queued = await waitForBlockedSessions(barrierClient, barrier.pid, count, 0).then(
+    const queued = await waitForBlockedSessions(barrierClient, barrier.pid, count, 0, {
+      among: ownPids,
+    }).then(
       () => true,
       () => false,
     );
@@ -205,7 +216,7 @@ async function finishedOrQueued(inFlight, barrier, count, timeoutMs = 15000) {
       return 'queued';
     }
     if (Date.now() > deadline) {
-      throw new Error(`Neither finished nor ${count} session(s) queued behind pid ${barrier.pid}`);
+      throw new Error(`Neither finished nor ${count} of this file's session(s) queued behind pid ${barrier.pid}`);
     }
     await new Promise(r => setTimeout(r, 20));
   }
@@ -277,6 +288,7 @@ describe('Run Show vs conformation settlement (Equoria-mwjst.2)', () => {
     const testRun = await testRunQuarantinedShow(riddenShowId, { actor, statGainRng });
     expect(testRun.passed).toBe(true);
 
+    const ownPids = await appPoolSessionPids(prisma);
     const barrier = await holdLock(
       barrierClient,
       tx => tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${riddenHost.id} FOR UPDATE`,
@@ -286,12 +298,12 @@ describe('Run Show vs conformation settlement (Equoria-mwjst.2)', () => {
     let settlementWhileHeld;
     try {
       running = outcomeOf(runQuarantinedShow(riddenShowId, { actor, statGainRng }));
-      await barrier.waitForQueued(1);
+      await waitForBlockedSessions(barrierClient, barrier.pid, 1, 15000, { among: ownPids });
       // Run Show holds the horse owner's row. The settlement locks the horse,
       // then its results need a key-share lock on that owner: the old FOR UPDATE
       // queued it behind the held Run Show, which then wanted the horse.
       settling = outcomeOf(executeConformationShow(conformationShow.id, { now: settleAt }));
-      settlementWhileHeld = await finishedOrQueued(settling, barrier, 2);
+      settlementWhileHeld = await finishedOrQueued(settling, barrier, 2, ownPids);
     } finally {
       await barrier.release();
     }

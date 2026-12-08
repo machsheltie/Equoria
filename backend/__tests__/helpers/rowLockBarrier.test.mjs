@@ -20,7 +20,10 @@
  * own side effects: no barrier from this file is left holding a lock or a
  * waiter. Case 5 pins the `among` filter: a session of another file, queued
  * behind a row one of our racers holds, is transitively blocked by the holder
- * but is not counted as ours (Equoria-9f20h).
+ * but is not counted as ours (Equoria-9f20h). Case 6 pins appPoolSessionPids
+ * failing cleanly: when the pool cannot give every connection at once, the
+ * ones it did get are back out of their transactions when it rejects, not held
+ * until their own timeout (Equoria-gk5lo).
  *
  * Real PostgreSQL, no mocks, no sleeps. The only rows touched are this file's
  * own two fixture users, deleted fail-loud in afterAll.
@@ -221,12 +224,54 @@ describe('rowLockBarrier proves itself (Equoria-sgkjp)', () => {
         /saw 1/,
       );
     } finally {
-      await barrier.release();
+      // Settle both even when an assertion above failed, so neither session
+      // outlives the case; their own errors are rethrown just below.
+      await barrier.release().finally(() => Promise.allSettled([racer, foreign]));
     }
     await racer;
     await foreign;
     expect(await readMoney(bystander.id)).toBe(bystanderMoney + 1);
     expect(await rowIsLocked(user.id)).toBe(false);
     expect(await rowIsLocked(bystander.id)).toBe(false);
+  }, 60000);
+
+  it('appPoolSessionPids, when the pool cannot give every connection, fails holding none of them (Equoria-gk5lo)', async () => {
+    const ownPids = await appPoolSessionPids(prisma);
+    // One pooled connection taken away, so the pool can give only the rest at once.
+    let armHolder;
+    let releaseHolder;
+    const holderArmed = new Promise(r => {
+      armHolder = r;
+    });
+    const holderReleased = new Promise(r => {
+      releaseHolder = r;
+    });
+    let holderPid;
+    const holder = prisma.$transaction(
+      async tx => {
+        holderPid = Number((await tx.$queryRaw`SELECT pg_backend_pid()::int AS pid`)[0].pid);
+        armHolder();
+        await holderReleased;
+      },
+      { timeout: 60000 },
+    );
+    try {
+      await holderArmed;
+      // Prisma's error comes from another realm, so match its message, not toThrow.
+      const failure = await appPoolSessionPids(prisma).then(
+        () => null,
+        error => error,
+      );
+      expect(failure?.message).toMatch(/Unable to start a transaction/);
+      // The connections it did get have left their transactions, not waited
+      // out their own timeout still holding the pool.
+      const stillHeld = await barrierClient.$queryRaw`
+        SELECT count(*)::int AS n FROM pg_stat_activity
+        WHERE pid = ANY(${ownPids}::int[]) AND pid <> ${holderPid} AND state LIKE 'idle in transaction%'`;
+      expect(stillHeld[0].n).toBe(0);
+    } finally {
+      releaseHolder();
+      await holder;
+    }
   }, 60000);
 });
