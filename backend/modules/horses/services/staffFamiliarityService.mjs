@@ -458,10 +458,8 @@ const breakdownKeys = new Set([
   'insecureFirstDays',
   'personalityMatch',
   'personalityClash',
-  // Equoria-p0jtz: an active Excitable horse with an Energetic groom.
-  'excitable',
-  // Equoria-s5zpx: an active Brave horse with an Energetic groom or a Daring rider.
-  'brave',
+  'excitable', // Equoria-p0jtz: an active Excitable horse with an Energetic groom.
+  'brave', // Equoria-s5zpx: an active Brave horse with an Energetic groom or a Daring rider.
   // Equoria-dmuf0: an active Confident horse takes one point off a staff-personality clash.
   'confident',
   'affectionate',
@@ -470,8 +468,7 @@ const breakdownKeys = new Set([
   'adaptable',
   'resilient',
   'aloof',
-  // Equoria-04snf: an active Fearful horse's still-clashing groom day, capped at +1.
-  'fearful',
+  'fearful', // Equoria-04snf: an active Fearful horse's still-clashing groom day, capped at +1.
   'dailyLimit',
 ]);
 
