@@ -118,6 +118,54 @@ describe('two-deploys check: what counts as destructive', () => {
     expect(destructiveStatements(`-- header\n${sql}\n`).map(s => s.kind)).toEqual([kind]);
   });
 
+  it.each([
+    ['dropColumn', 'ALTER TABLE "horses" DROP "shade";'],
+    ['dropColumn', 'ALTER TABLE "horses" DROP IF EXISTS "shade";'],
+    ['dropColumn', 'ALTER TABLE "horses" DROP shade CASCADE;'],
+    ['alterColumnType', 'ALTER TABLE "horses" ALTER "age" TYPE TEXT;'],
+    ['alterColumnType', 'ALTER TABLE "horses" ALTER age SET DATA TYPE BIGINT;'],
+  ])('detects %s written without the COLUMN keyword in %j', (kind, sql) => {
+    expect(destructiveStatements(`-- header\n${sql}\n`).map(s => s.kind)).toEqual([kind]);
+  });
+
+  it.each([
+    'ALTER TABLE "horses" DROP CONSTRAINT "horses_a_fkey";',
+    'ALTER TABLE "horses" DROP CONSTRAINT IF EXISTS "horses_a_fkey";',
+    'ALTER TABLE "horses" ALTER COLUMN "age" DROP DEFAULT;',
+    'ALTER TABLE "horses" ALTER COLUMN "age" DROP NOT NULL;',
+    'ALTER TABLE "horses" ALTER "age" DROP NOT NULL;',
+    'DROP INDEX "horses_a_idx";',
+  ])('leaves %j out of scope', sql => {
+    expect(destructiveStatements(`${sql}\n`)).toEqual([]);
+  });
+
+  it.each([
+    ['dropColumn', 'DO $$ BEGIN ALTER TABLE "horses" DROP COLUMN "shade"; END $$;'],
+    ['dropTable', 'DO $b$ BEGIN DROP TABLE "stables"; END $b$;'],
+    ['dropColumn', 'DO LANGUAGE plpgsql $$ BEGIN\n  ALTER TABLE "horses" DROP "shade";\nEND $$;'],
+    ['dropColumn', "DO $$ BEGIN EXECUTE 'ALTER TABLE horses DROP COLUMN shade'; END $$;"],
+    ['dropColumn', "EXECUTE 'ALTER TABLE horses DROP COLUMN shade';"],
+    ['dropTable', "EXECUTE format('DROP TABLE %I', 'stables');\n-- EXECUTE 'DROP COLUMN x';"],
+    ['dropColumn', "EXECUTE 'ALTER TABLE horses DROP COLUMN ''shade''';"],
+  ])('finds %s inside a DO block or EXECUTE string in %j', (kind, sql) => {
+    expect(destructiveStatements(`-- header\n${sql}\n`).map(s => s.kind)).toEqual([kind]);
+  });
+
+  it('still ignores comments inside a DO block and ordinary strings next to it', () => {
+    const sql = [
+      'DO $$ BEGIN',
+      '  -- ALTER TABLE "horses" DROP COLUMN "shade";',
+      "  RAISE NOTICE 'we DROP COLUMN nothing';",
+      'END $$;',
+    ].join('\n');
+    expect(destructiveStatements(sql)).toEqual([]);
+  });
+
+  it('reads past a backslash-escaped quote in an E string', () => {
+    const sql = 'UPDATE "x" SET "a" = E\'it\\\'s fine\';\nDROP TABLE "stables";\n';
+    expect(destructiveStatements(sql).map(s => s.kind)).toEqual(['dropTable']);
+  });
+
   it('ignores destructive words inside comments, string literals and additive statements', () => {
     const sql = [
       '-- ALTER TABLE "shows" DROP COLUMN "hostPlayer";',

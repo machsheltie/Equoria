@@ -27,8 +27,9 @@
 //      migration; and
 //   3. when the migration file is committed, be a strict ancestor of the commit
 //      that added it.
-// SQL comments and string-literal contents are ignored when looking for
-// destructive statements, so a header that explains a drop does not count as one.
+// SQL comments and data string literals are ignored when looking for destructive
+// statements, so a header that explains a drop does not count as one. The body of a
+// DO block and the string given to EXECUTE are code and are scanned.
 //
 // LIMITS (read before trusting this as a guarantee):
 //   - Condition 2 is decisive where origin/master is the remote state before the
@@ -39,6 +40,8 @@
 //     the rule holds.
 //   - The marker is a claim by the author. The check proves the order of the two
 //     commits, not that the named commit really removed every reader.
+//   - DROP INDEX and DROP CONSTRAINT are not detected, though dropping a unique index
+//     that an upsert or ON CONFLICT relies on has the same overlap hazard.
 //   - Other breaking changes (SET NOT NULL on a column old code leaves empty, an
 //     enum value removed, a new CHECK constraint) are not detected.
 //
@@ -61,8 +64,18 @@ export const migrationsRelDir = 'packages/database/prisma/migrations';
 export const baselineFile = path.join(scriptDir, 'destructive-migration-baseline.json');
 export const defaultUpstreamRef = 'origin/master';
 
+// Column names may be bare or double-quoted; COLUMN is optional in PostgreSQL
+// (`ALTER TABLE t DROP "c"`, `ALTER TABLE t ALTER "c" TYPE ...`). DROP CONSTRAINT,
+// DROP DEFAULT, DROP NOT NULL, DROP IDENTITY and DROP EXPRESSION are not column drops.
+const identifier = String.raw`(?:"[^"]+"|\w+)`;
 const destructivePatterns = [
-  { kind: 'dropColumn', regex: /\bDROP\s+COLUMN\b/i },
+  {
+    kind: 'dropColumn',
+    regex: new RegExp(
+      String.raw`\bDROP\s+COLUMN\b|\bALTER\s+TABLE\b[^;]*?\bDROP\s+(?:IF\s+EXISTS\s+)?(?!(?:CONSTRAINT|DEFAULT|NOT|IDENTITY|EXPRESSION)\b)${identifier}`,
+      'i'
+    ),
+  },
   { kind: 'dropTable', regex: /\bDROP\s+TABLE\b/i },
   { kind: 'renameColumn', regex: /\bRENAME\s+COLUMN\b/i },
   {
@@ -72,32 +85,52 @@ const destructivePatterns = [
   },
   {
     kind: 'alterColumnType',
-    regex: /\bALTER\s+COLUMN\s+(?:"[^"]+"|\w+)\s+(?:SET\s+DATA\s+)?TYPE\b/i,
+    regex: new RegExp(
+      String.raw`\bALTER\s+COLUMN\s+${identifier}\s+(?:SET\s+DATA\s+)?TYPE\b|\bALTER\s+TABLE\b[^;]*?\bALTER\s+${identifier}\s+(?:SET\s+DATA\s+)?TYPE\b`,
+      'i'
+    ),
   },
 ];
 
 const markerRegex = /^--\s*readersRemovedIn:\s*([0-9a-fA-F]{7,40})\s*$/;
 
 /**
- * The SQL with comments removed and the contents of string literals (single-quoted
- * and dollar-quoted) blanked, newlines kept so line numbers hold. Double-quoted
- * identifiers stay, so a statement still reads `DROP COLUMN "shade"`.
+ * The SQL with comments removed and the contents of data string literals blanked,
+ * newlines kept so line numbers hold. Code is kept: double-quoted identifiers
+ * (`DROP COLUMN "shade"`), the body of a `DO $$ ... $$` block (or an `AS $$` body),
+ * and a single-quoted string passed to `EXECUTE` (or `EXECUTE format(`), because
+ * those run as SQL. Any other single-quoted or dollar-quoted string is data.
  */
 export function codeOnlySql(sql) {
   let out = '';
   let i = 0;
   let quote = null;
+  let keep = false;
+  let escapes = false;
   const blank = (ch) => (ch === '\n' ? '\n' : ' ');
+  const runsAsSql = {
+    dollar: /\b(?:DO|AS)\s*(?:LANGUAGE\s+\w+\s*)?$/i,
+    single: /\bEXECUTE\s*(?:format\s*\(\s*)?$/i,
+  };
   while (i < sql.length) {
     const ch = sql[i];
     const next = sql[i + 1];
     if (quote) {
-      if (sql.startsWith(quote, i)) {
-        out += quote;
-        i += quote.length;
-        quote = null;
+      if (escapes && ch === '\\' && quote === "'") {
+        out += keep ? ch + (next ?? '') : blank(ch) + blank(next ?? '');
+        i += 2;
+      } else if (sql.startsWith(quote, i)) {
+        if (quote === "'" && next === "'") {
+          // A doubled quote is an escaped quote inside the string.
+          out += keep ? "''" : '  ';
+          i += 2;
+        } else {
+          out += quote;
+          i += quote.length;
+          quote = null;
+        }
       } else {
-        out += quote === '"' ? ch : blank(ch);
+        out += quote === '"' || keep ? ch : blank(ch);
         i += 1;
       }
       continue;
@@ -105,11 +138,26 @@ export function codeOnlySql(sql) {
     const dollarTag = ch === '$' ? /^\$[A-Za-z_]*\$/.exec(sql.slice(i)) : null;
     if (dollarTag) {
       quote = dollarTag[0];
+      keep = runsAsSql.dollar.test(out);
+      escapes = false;
       out += quote;
       i += quote.length;
+      if (keep) {
+        // The body is code: scan it with the same rules, up to the closing tag.
+        const end = sql.indexOf(quote, i);
+        const body = end === -1 ? sql.slice(i) : sql.slice(i, end);
+        out += codeOnlySql(body);
+        i += body.length;
+        if (end !== -1) {
+          out += quote;
+          i += quote.length;
+        }
+        quote = null;
+      }
     } else if (ch === "'" || ch === '"') {
-      // A doubled quote ('it''s') closes and reopens; the blanking is the same.
       quote = ch;
+      keep = ch === "'" && runsAsSql.single.test(out);
+      escapes = ch === "'" && /(?:^|[^\w])[eE]$/.test(out);
       out += ch;
       i += 1;
     } else if (ch === '-' && next === '-') {
@@ -176,6 +224,7 @@ function git(root, args) {
   const result = spawnSync('git', ['-C', root, ...args], {
     encoding: 'utf8',
     env: cleanGitEnv(),
+    timeout: 120000,
     windowsHide: true,
   });
   return {
@@ -309,7 +358,7 @@ export function scanDestructiveMigrations(
         line: 1,
         detail:
           pushed.status === 1
-            ? `commit ${marker} is not on ${upstreamRef}; push and deploy the reader removal first, then the migration`
+            ? `commit ${marker} is not on ${upstreamRef}; push and deploy the reader removal first, then the migration (after a fresh push, run git fetch origin first)`
             : `git merge-base failed: ${pushed.stderr}`,
       });
       continue;

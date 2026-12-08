@@ -64,7 +64,12 @@ Any migration the old code cannot run against fails its requests for that long.
   (expand/contract). Deploy 1 stops every read and write of the column or table
   and is pushed to `master` on its own. Deploy 2 is the migration alone.
 - This covers `DROP COLUMN`, `DROP TABLE`, `RENAME COLUMN`, a table
-  `RENAME TO`, and `ALTER COLUMN ... TYPE`. A rename is add-copy-switch-drop
+  `RENAME TO`, and `ALTER COLUMN ... TYPE`, also inside a `DO` block or an
+  `EXECUTE` string, and with the `COLUMN` keyword left out. `DROP INDEX` and
+  `DROP CONSTRAINT` are not detected; dropping a unique index an upsert or
+  `ON CONFLICT` relies on is the same hazard, so treat it the same. On the
+  push-to-master Doctrine Gate `origin/master` is the pushed head, so only the
+  pre-push run and pull requests enforce the order. A rename is add-copy-switch-drop
   over the same two steps, never one statement.
 - The deploy-2 migration's leading comment block carries
   `-- readersRemovedIn: <sha>`, the pushed deploy-1 commit.
