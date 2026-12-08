@@ -20,6 +20,11 @@
  * Auth tested:
  * - All endpoints require admin authentication (401 without token)
  *
+ * Old contract: the admin ran the trait evaluation and read the trait
+ * definitions. Owner ruling Q-DESK-509 A (2026-12-07, Equoria-p7g0n): both are
+ * the Owner's alone, so those two cases run as the owner; the admin's refusal
+ * is pinned in modules/admin/__tests__/ownerTraitToolsAuthz.
+ *
  * Game-wide suite lock exclusive (Equoria-g750f.7): runs the trait evaluation
  * route over every player's rows.
  *
@@ -51,11 +56,14 @@ const app = (await import('../../app.mjs')).default;
 
 describe('INTEGRATION: Admin Cron API Routes — Real Database', () => {
   const cleanup = createCleanupTracker();
-  let __csrf__;
 
   let adminUser;
   let adminToken;
   let adminDevice; // Equoria-n256i (owner ruling q289): admin tools need the staff check-in
+  let ownerUser;
+  let ownerToken;
+  let ownerDevice;
+  let ownerCsrf;
   let testFoal;
   const ts = `${randomBytes(4).toString('hex')}_${randomBytes(4).toString('hex')}_${randomBytes(4).toString('hex')}`;
 
@@ -82,6 +90,12 @@ describe('INTEGRATION: Admin Cron API Routes — Real Database', () => {
       await prisma.groom.deleteMany({ where: { userId: adminUser.id } });
       await prisma.user.deleteMany({ where: { id: adminUser.id } });
     }, 'admin groom + user');
+    cleanup.add(async () => {
+      if (!ownerUser) {
+        return;
+      }
+      await prisma.user.deleteMany({ where: { id: ownerUser.id } });
+    }, 'owner user');
 
     adminUser = await prisma.user.create({
       data: {
@@ -99,14 +113,28 @@ describe('INTEGRATION: Admin Cron API Routes — Real Database', () => {
     adminToken = generateTestToken({ id: adminUser.id, role: 'admin' });
     adminDevice = await checkedInDeviceCookie(adminUser.id);
 
+    // Q-DESK-509 A: the trait tools are the Owner's alone.
+    ownerUser = await prisma.user.create({
+      data: {
+        emailVerified: true,
+        username: `cron_owner_${ts}`,
+        email: `cron_owner_${ts}@example.com`,
+        password: hashedPassword,
+        firstName: 'CronOwner',
+        lastName: 'Tester',
+        role: 'owner',
+      },
+    });
+    ownerToken = generateTestToken({ id: ownerUser.id, role: 'owner' });
+    ownerDevice = await checkedInDeviceCookie(ownerUser.id);
     // Equoria-plw0h: per-user CSRF binding. The adminRouter mounts
     // authenticateToken BEFORE csrfProtection (backend/app/routers.mjs), so
     // on every admin mutation the CSRF sessionIdentifier resolves to
     // req.user.id. The token must therefore be ISSUED under that same
-    // identity — fetched AFTER the admin token exists, forwarding it as an
+    // identity — fetched AFTER the owner's token exists, forwarding it as an
     // accessToken cookie so tryPopulateUserFromAccessCookie binds issuance
-    // to adminUser.id. An anonymous (salt-bound) token correctly 403s.
-    __csrf__ = await fetchCsrf(app, { extraCookies: [`accessToken=${adminToken}`, adminDevice] });
+    // to ownerUser.id. An anonymous (salt-bound) token correctly 403s.
+    ownerCsrf = await fetchCsrf(app, { extraCookies: [`accessToken=${ownerToken}`, ownerDevice] });
 
     // Create a real foal (age 0) so the foals/development endpoint has data
     testFoal = await prisma.horse.create({
@@ -129,10 +157,10 @@ describe('INTEGRATION: Admin Cron API Routes — Real Database', () => {
     it('should manually trigger trait evaluation', async () => {
       const response = await request(app)
         .post('/api/v1/admin/traits/evaluate')
-        .set('Authorization', `Bearer ${adminToken}`)
+        .set('Authorization', `Bearer ${ownerToken}`)
         .set('Origin', 'http://localhost:3000')
-        .set('Cookie', __csrf__.cookieHeader)
-        .set('X-CSRF-Token', __csrf__.csrfToken);
+        .set('Cookie', ownerCsrf.cookieHeader)
+        .set('X-CSRF-Token', ownerCsrf.csrfToken);
 
       // Distinguish the rejecting middleware: a CSRF-binding regression must
       // surface as a CSRF defect, not fold into the generic status assertion.
@@ -180,8 +208,8 @@ describe('INTEGRATION: Admin Cron API Routes — Real Database', () => {
       const response = await request(app)
         .get('/api/v1/admin/traits/definitions')
         .set('Origin', 'http://localhost:3000')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .set('Cookie', adminDevice)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .set('Cookie', ownerDevice)
         .expect(200);
 
       expect(response.body.success).toBe(true);

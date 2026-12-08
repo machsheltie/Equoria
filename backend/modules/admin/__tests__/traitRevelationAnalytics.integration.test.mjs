@@ -101,10 +101,13 @@ describe('Admin trait-revelation analytics (Equoria-yznve)', () => {
 
   beforeAll(async () => {
     const adminUser = await makeUser('admin');
+    // Old contract: the reader was an admin. Owner ruling Q-DESK-509 A
+    // (2026-12-07, Equoria-p7g0n): the trait-reveal totals are the Owner's alone,
+    // so the reader is the owner; ownerTraitToolsAuthz pins the admin's 403.
     // Equoria-n256i (owner ruling q289): admin tools need the emailed staff check-in.
-    await prisma.user.update({ where: { id: adminUser.id }, data: { role: 'admin' } });
+    await prisma.user.update({ where: { id: adminUser.id }, data: { role: 'owner' } });
     adminDevice = await checkedInDeviceCookie(adminUser.id);
-    adminToken = generateTestToken({ id: adminUser.id, role: 'admin' });
+    adminToken = generateTestToken({ id: adminUser.id, role: 'owner' });
 
     const plainUser = await makeUser('user');
     nonAdminToken = generateTestToken({ id: plainUser.id, role: 'user' });

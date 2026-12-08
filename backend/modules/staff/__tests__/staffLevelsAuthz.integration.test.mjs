@@ -215,11 +215,13 @@ describe('hidden traits: the owner only (trait analytics)', () => {
     expect(res.body.data.byTraitName).toEqual({ bold: 1, nervous: 1 });
   });
 
-  it('an admin sees only the revealed trait', async () => {
+  // Old contract: an admin read the totals with the hidden trait left out.
+  // Owner ruling Q-DESK-509 A (2026-12-07, Equoria-p7g0n): the trait-reveal
+  // totals are the Owner's alone, so an admin is refused outright.
+  it('an admin is refused, and the hidden trait is never named', async () => {
     const res = await analytics(await makeUser('admin'));
-    expect(res.status).toBe(200);
-    expect(res.body.data.total).toBe(1);
-    expect(res.body.data.byTraitName).toEqual({ bold: 1 });
+    expect(res.status).toBe(403);
+    expect(res.body).not.toHaveProperty('data');
     expect(JSON.stringify(res.body)).not.toContain('nervous');
   });
 

@@ -5,9 +5,10 @@
  * All handlers require admin role (enforced at router level in app.mjs).
  *
  * Routes:
- *   POST /api/admin/traits/evaluate      — manually trigger trait evaluation
+ *   POST /api/admin/traits/evaluate      — run tonight's trait pass now (Owner only, Q-DESK-509)
  *   GET  /api/admin/foals/development    — get foals in development (ages 0–1)
- *   GET  /api/admin/traits/definitions   — get all trait definitions
+ *   GET  /api/admin/traits/definitions   — the trait list with rarities (Owner only, Q-DESK-509)
+ *   GET  /api/admin/traits/analytics     — the trait-reveal totals (Owner only, Q-DESK-509)
  *   POST /api/admin/horses/age           — manually trigger horse aging for all horses (Owner only, q341)
  *   POST /api/admin/horses/:id/set-age   — set a specific horse's game age (Owner only, q341)
  *   POST /api/admin/foaling/trigger      — deliver overdue foals now (real time; no fast-forward)
@@ -109,8 +110,8 @@ export async function getFoalDevelopment(req, res) {
 export async function getTraitDefinitions(req, res) {
   try {
     logger.info('[adminController] GET /api/admin/traits/definitions');
-    // The 20-trait roster (owner ruling 2026-10-27, q117). Admin tooling may see
-    // the owner's ruled rarity (q134); player routes never do (q112).
+    // The 20-trait roster (owner ruling 2026-10-27, q117) with the owner's ruled
+    // rarity (q134). Owner only (Q-DESK-509); player routes never send it (q112).
     const definitions = traitRosterIds.map(getTraitMetadata);
     res.json({ success: true, data: definitions });
   } catch (error) {
@@ -128,8 +129,9 @@ export async function getTraitDefinitions(req, res) {
  *   ?endDate=ISO     inclusive upper bound on timestamp
  *   ?sourceType=str  scope to one sourceType (e.g. 'dailyEvaluation')
  *
- * Admin and owner only (adminRouter's requireRole('admin')). Rows for a trait
- * still hidden on its horse count for the owner alone (Equoria-4tleh).
+ * Owner only (owner ruling Q-DESK-509 A, Equoria-p7g0n; the route's owner gate).
+ * Rows for a trait still hidden on its horse count for the owner alone
+ * (Equoria-4tleh), so the capability check stays as the second lock.
  */
 export async function getTraitRevelationAnalyticsHandler(req, res) {
   try {

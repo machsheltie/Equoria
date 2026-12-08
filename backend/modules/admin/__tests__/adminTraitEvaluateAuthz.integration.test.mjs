@@ -8,15 +8,19 @@
  * player and the admin alike. This file pins the one that remains.
  *
  * POST /api/v1/admin/traits/evaluate runs the foal trait evaluation for EVERY
- * foal in the game. Its only guard is the admin router's
- * authenticateToken + requireRole('admin') (app/routers.mjs), so:
+ * foal in the game. It sits behind the admin router's authenticateToken +
+ * requireRole('admin') (app/routers.mjs) and, since owner ruling Q-DESK-509 A
+ * (2026-12-07, Equoria-p7g0n: "run tonight's trait pass now" is the Owner's
+ * alone), its own owner gate, so:
  *   - no token            -> 401, never the handler;
  *   - a player            -> 403 'Insufficient permissions', even with a valid
  *                            CSRF pair (the role gate, not CSRF, refuses it);
- *   - a moderator         -> 403 likewise (only admins and the owner);
- *   - the admin           -> passes the role gate: with no CSRF pair it is the
+ *   - a moderator         -> 403 likewise;
+ *   - the owner           -> passes the role gates: with no CSRF pair it is the
  *                            CSRF layer, AFTER the role gate, that answers.
- * The admin's full 200 is pinned by cronJobsIntegration ("should manually
+ * Old contract: the admin passed the role gate here. Q-DESK-509 A refuses the
+ * admin; ownerTraitToolsAuthz pins that refusal with a valid CSRF pair.
+ * The owner's full 200 is pinned by cronJobsIntegration ("should manually
  * trigger trait evaluation"); it is not repeated here because it runs the
  * game-wide evaluation against the shared database.
  *
@@ -75,7 +79,7 @@ describe('Equoria-olt5x — POST /admin/traits/evaluate is closed to players', (
   const accounts = {};
 
   beforeAll(async () => {
-    for (const role of ['user', 'moderator', 'admin']) {
+    for (const role of ['user', 'moderator', 'owner']) {
       accounts[role] = await makeAccount(role);
       const userId = accounts[role].user.id;
       cleanup.add(() => prisma.user.deleteMany({ where: { id: userId } }), `${role} account`);
@@ -102,12 +106,12 @@ describe('Equoria-olt5x — POST /admin/traits/evaluate is closed to players', (
     expect(res.body.message).not.toMatch(/trait evaluation/i);
   });
 
-  it('lets the admin past the role gate (the CSRF layer behind it answers a request without a pair)', async () => {
+  it('lets the owner past the role gate (the CSRF layer behind it answers a request without a pair)', async () => {
     // Equoria-n256i (owner ruling q289): admin tools need the emailed staff check-in.
-    const device = await checkedInDeviceCookie(accounts.admin.user.id);
+    const device = await checkedInDeviceCookie(accounts.owner.user.id);
     const res = await request(app)
       .post(route)
-      .set('Authorization', `Bearer ${accounts.admin.token}`)
+      .set('Authorization', `Bearer ${accounts.owner.token}`)
       .set('Cookie', device)
       .set('Origin', origin)
       .send({});

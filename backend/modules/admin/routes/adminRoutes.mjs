@@ -21,6 +21,9 @@ import {
 
 const router = express.Router();
 
+// Owner only: an admin passes the router's admin gate but not this one.
+const ownerOnly = [requireRole('owner'), requireStaffCheckin('owner')];
+
 // ── Cron and live connections ─────────────────────────────────────────────────
 // Owner ruling 2026-10-28 q158 (Equoria-s6cd0): the scheduled-job status, the
 // job health and the live-connection count are the Owner's alone, in the
@@ -30,20 +33,23 @@ const router = express.Router();
 // POST /api/v1/staff/jobs/hold).
 
 // ── Traits ────────────────────────────────────────────────────────────────────
-router.post('/traits/evaluate', evaluateTraits);
-router.get('/traits/definitions', getTraitDefinitions);
+// Owner only (owner ruling Q-DESK-509 A, 2026-12-07, Equoria-p7g0n): the trait
+// list with rarities, the trait-reveal totals and "run tonight's trait pass
+// now" are Stacey's alone, in the Steward's Office (traits.hidden.view). Admins,
+// moderators and players are refused.
+router.post('/traits/evaluate', ...ownerOnly, evaluateTraits);
+router.get('/traits/definitions', ...ownerOnly, getTraitDefinitions);
 // Equoria-yznve: aggregate trait-revelation analytics from TraitHistoryLog.
 // Specific route — no /:id catch-all in this router, but kept grouped with the
 // other /traits/* specifics per CONTRIBUTING.md route-ordering convention.
-router.get('/traits/analytics', getTraitRevelationAnalyticsHandler);
+router.get('/traits/analytics', ...ownerOnly, getTraitRevelationAnalyticsHandler);
 
 // ── Foals ─────────────────────────────────────────────────────────────────────
 router.get('/foals/development', getFoalDevelopment);
 
 // ── Horses ────────────────────────────────────────────────────────────────────
-// Owner only (owner ruling q341, 2026-11-03): an admin passes the router's admin
-// gate but not this one. The Steward's Office shows them under horses.age.set.
-const ownerOnly = [requireRole('owner'), requireStaffCheckin('owner')];
+// Owner only (owner ruling q341, 2026-11-03). The Steward's Office shows them
+// under horses.age.set.
 router.post('/horses/age', ...ownerOnly, manualHorseAging);
 router.post('/horses/:id/set-age', ...ownerOnly, setHorseAge);
 
