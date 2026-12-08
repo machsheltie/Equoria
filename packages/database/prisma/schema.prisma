@@ -570,7 +570,7 @@ model Groom {
   /// Retirement deliberately does NOT clear it — a retired groom is excluded
   /// from work and from the hire pool by `retired`, and keeping the pointer is
   /// what lets a player still read their retired grooms
-  /// (`getRetirementStatistics`, `getUserGrooms`).
+  /// (`getUserGrooms`).
   userId            String?
   /// Timestamps
   createdAt         DateTime           @default(now())
@@ -1355,7 +1355,8 @@ model GroomHorseSynergy {
   groomId          Int
   /// Horse in the relationship
   horseId          Int
-  /// Synergy score (0+)
+  /// Synergy score, the pair's familiarity: 0..100 (a CHECK in
+  /// 20261208090000_groom_pair_score_range, Equoria-zchsq)
   synergyScore     Int      @default(0)
   /// Number of sessions worked together
   sessionsTogether Int      @default(0)
@@ -2113,14 +2114,17 @@ model StaffMarketplaceState {
 
 // ── Equoria-9wby: Persistent CronRunLog ────────────────────────────────────────
 // Cross-restart history of cron job executions. Complements the in-memory
-// heartbeat (CronJobService.heartbeats) added in Equoria-0elk by giving
-// /api/admin/cron/health a queryable last-N runs view per job that survives
-// process restarts.
+// heartbeat (CronJobService.heartbeats) added in Equoria-0elk by giving the
+// owner-only Steward's Office job health read, GET
+// /api/v1/staff/server-health/job-health (owner ruling q158, Equoria-s6cd0;
+// it replaced the retired /api/admin/cron/health), a queryable last-N runs view
+// per job that survives process restarts.
 //
 // Written by CronJobService.runWithHeartbeat() on every cycle (success + error)
 // — one row per cycle, status = 'success' | 'error'. Aggregated summary
 // counters (horsesProcessed, birthdaysFound, etc.) come from each job
-// handler's return payload via summarizeResult() — see backend/services/cronJobs.mjs.
+// handler's return payload via summarizeResult() — see backend/services/cronJobs.mjs,
+// which delegates both to CronJobMonitor (backend/services/jobs/cronJobMonitor.mjs).
 
 model CronRunLog {
   id                    Int      @id @default(autoincrement())
