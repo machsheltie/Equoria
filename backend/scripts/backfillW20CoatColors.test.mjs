@@ -30,6 +30,19 @@ const wildType = {
 };
 const genes = overrides => ({ ...wildType, ...overrides });
 
+/** Every key path of a phenotype, at any depth. */
+function keyPaths(value, prefix = '') {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return [];
+  }
+  return Object.entries(value)
+    .flatMap(([key, inner]) => {
+      const path = prefix ? `${prefix}.${key}` : key;
+      return [path, ...keyPaths(inner, path)];
+    })
+    .sort();
+}
+
 /** A phenotype as the engine stored it before Equoria-a5x2w. */
 const storedWhite = (colorName, faceMarking = 'star') => ({
   colorName,
@@ -58,13 +71,15 @@ describe('w20FixedPhenotype (Equoria-a5x2w)', () => {
       isWhite: false,
       faceMarking: 'strip',
       legMarkings: { frontLeft: 'pastern', frontRight: 'none', hindLeft: 'stocking', hindRight: 'none' },
-      advancedMarkings: { bodyWhitePresent: false },
     });
-    // No W20 flag in the player-visible phenotype (q72, q164: the vet's test only).
+    // No W20 flag in the player-visible phenotype (q72, q164: the vet's test only):
+    // the stored keys, no more, and the advanced markings untouched.
     expect(next).not.toHaveProperty('hasWhiteEnhancer');
+    expect(keyPaths(next)).toEqual(keyPaths(storedWhite('Dominant White')));
+    expect(next.advancedMarkings).toEqual(storedWhite('Dominant White').advancedMarkings);
   });
 
-  it('W20/W20 named Compound Dominant White gets its own color, two steps and body white', () => {
+  it('W20/W20 named Compound Dominant White gets its own color and two steps, and no body-white flag', () => {
     const next = w20FixedPhenotype(
       storedWhite('Compound Dominant White'),
       genes({ E_Extension: 'e/e', W_DominantWhite: 'W20/W20' }),
@@ -75,12 +90,26 @@ describe('w20FixedPhenotype (Equoria-a5x2w)', () => {
       colorName: 'Standard Chestnut',
       isWhite: false,
       faceMarking: 'blaze',
-      advancedMarkings: { bodyWhitePresent: true },
     });
+    // Review 2 F1: a stored body-white flag was true only for W20/W20 and is
+    // not drawn, so it told the genotype. The fixed horse has the stored keys.
     expect(next).not.toHaveProperty('hasWhiteEnhancer');
+    expect(keyPaths(next)).toEqual(keyPaths(storedWhite('Compound Dominant White')));
+    expect(next.advancedMarkings).toEqual(storedWhite('Compound Dominant White').advancedMarkings);
   });
 
-  it('W20/W20 stored without advancedMarkings gets two steps and its body white, and foals read it as two copies', () => {
+  it('a horse stored before later phenotype keys existed keeps its own keys, W20/w and W20/W20 alike', () => {
+    // An older white horse: no isBrindle or isFemaleOnly keys yet (Equoria-er4n).
+    const { isBrindle: _b, isFemaleOnly: _f, ...older } = storedWhite('Dominant White');
+    const plainOlder = { ...older, colorName: 'Standard Bay', isWhite: false };
+    for (const pair of ['W20/w', 'W20/W20']) {
+      const next = w20FixedPhenotype(older, genes({ W_DominantWhite: pair }), null, () => 0);
+      expect(next).toMatchObject({ isWhite: false });
+      expect([pair, keyPaths(next)]).toEqual([pair, keyPaths(plainOlder)]);
+    }
+  });
+
+  it('W20/W20 stored without advancedMarkings gets two steps and no advancedMarkings, and foals read it as two copies', () => {
     const { advancedMarkings: _none, ...white } = storedWhite('Compound Dominant White', 'snip');
     const stored = {
       ...white,
@@ -93,8 +122,8 @@ describe('w20FixedPhenotype (Equoria-a5x2w)', () => {
       isWhite: false,
       faceMarking: 'strip',
       legMarkings: { frontLeft: 'sock', frontRight: 'none', hindLeft: 'stocking', hindRight: 'none' },
-      advancedMarkings: { bodyWhitePresent: true },
     });
+    expect(next).not.toHaveProperty('advancedMarkings');
     expect(w20FixedPhenotype(next, parentGenes, null, () => 0)).toBeNull();
 
     // rng 0.1: every slot comes from the sire. A W20/W20 foal keeps the sire's
@@ -120,6 +149,38 @@ describe('w20FixedPhenotype (Equoria-a5x2w)', () => {
     expect(next).not.toHaveProperty('hasWhiteEnhancer');
   });
 
+  it('W20 with another W allele under the oldest name, Dominant White, or a name rename-coat-colors gives it, is fixed once (review 2 N1)', () => {
+    // The first engine named every W horse Dominant White; rename-coat-colors.mjs
+    // run after this ruling renames it to Dominant White or Dominant White Sabino.
+    // Its markings carry no W20 white: star and coronet are below W20's two steps.
+    const cases = [
+      ['Dominant White', 'W3/W20', 'Dominant White'],
+      ['Dominant White', 'W22/W20', 'Dominant White Sabino'],
+      ['Dominant White Sabino', 'W22/W20', 'Dominant White Sabino'],
+    ];
+    for (const [storedName, pair, fixedName] of cases) {
+      const stored = storedWhite(storedName);
+      const colorGenotype = genes({ W_DominantWhite: pair });
+      const next = w20FixedPhenotype(stored, colorGenotype, null, () => 0);
+      expect([storedName, pair, next]).toEqual([
+        storedName,
+        pair,
+        {
+          ...stored,
+          colorName: fixedName,
+          isWhite: true,
+          faceMarking: 'blaze',
+          legMarkings: { frontLeft: 'sock', frontRight: 'none', hindLeft: 'stocking', hindRight: 'none' },
+        },
+      ]);
+      expect([storedName, pair, w20FixedPhenotype(next, colorGenotype, null, () => 0)]).toEqual([
+        storedName,
+        pair,
+        null,
+      ]);
+    }
+  });
+
   it('leaves horses without W20, already fixed horses and non-objects alone', () => {
     expect(
       w20FixedPhenotype(storedWhite('Dominant White'), genes({ W_DominantWhite: 'W4/w' }), null, () => 0),
@@ -132,8 +193,21 @@ describe('w20FixedPhenotype (Equoria-a5x2w)', () => {
         () => 0,
       ),
     ).toBeNull();
+    // A W5/W20 horse made after the ruling: its markings already carry W20's
+    // two steps (never below strip or sock), so its name alone does not make it
+    // pre-ruling.
+    const postRuling = {
+      ...storedWhite('Dominant White Sabino', 'strip'),
+      legMarkings: { frontLeft: 'sock', frontRight: 'none', hindLeft: 'stocking', hindRight: 'none' },
+    };
+    expect(w20FixedPhenotype(postRuling, genes({ W_DominantWhite: 'W5/W20' }), null, () => 0)).toBeNull();
     expect(
-      w20FixedPhenotype(storedWhite('Dominant White Sabino'), genes({ W_DominantWhite: 'W5/W20' }), null, () => 0),
+      w20FixedPhenotype(
+        { ...postRuling, colorName: 'Dominant White' },
+        genes({ W_DominantWhite: 'W3/W20' }),
+        null,
+        () => 0,
+      ),
     ).toBeNull();
     expect(w20FixedPhenotype(null, genes({ W_DominantWhite: 'W20/w' }), null, () => 0)).toBeNull();
     expect(w20FixedPhenotype(storedWhite('Dominant White'), null, null, () => 0)).toBeNull();

@@ -7,8 +7,11 @@
  * genetics are revealed; q164: hide anything a player could use to find
  * loopholes. The horse page, the stable list and the training list send the
  * whole stored phenotype, so the phenotype must carry no W20 flag: an untested
- * W20 horse's response has the same phenotype keys as a horse without W20.
- * The vet's test still reports the KIT genotype.
+ * W20 horse's response has the same keys, at every depth, as a horse without
+ * W20, and every value the horse page does not draw is the same for w/w,
+ * W20/w and W20/W20 (review 2 F1: a body-white flag, true only for W20/W20 and
+ * never drawn, told a player the genotype). The vet's test still reports the
+ * KIT genotype.
  *
  * Real app, real database, real auth; phenotypes are built by the live
  * engine (calculatePhenotype + generateMarkings); fixtures are this file's own.
@@ -60,6 +63,7 @@ let owner;
 let token;
 let plain;
 let untestedW20;
+let untestedW20W20;
 let untestedW5W20;
 let testedW20;
 
@@ -75,6 +79,7 @@ beforeAll(async () => {
     createTestHorse({ name: `${fixturePrefix}-${label}-${tag}`, userId: owner.id, ...color, ...extra });
   plain = await horse('plain', liveColor('w/w', 41));
   untestedW20 = await horse('carrierOne', liveColor('W20/w', 41));
+  untestedW20W20 = await horse('carrierTwo', liveColor('W20/W20', 41));
   untestedW5W20 = await horse('carrierWhite', liveColor('W5/W20', 41));
   testedW20 = await horse('testedCarrier', liveColor('W20/w', 41), { colorGeneticsTested: true });
 }, 120000);
@@ -105,50 +110,118 @@ function phenotypeShape(phenotype) {
     .sort();
 }
 
+/** Every key path of a whole response row, at any depth (array items as []). */
+function keyPaths(value, prefix = '') {
+  if (Array.isArray(value)) {
+    return [...new Set(value.flatMap(item => keyPaths(item, `${prefix}[]`)))].sort();
+  }
+  if (value && typeof value === 'object') {
+    return Object.entries(value)
+      .flatMap(([key, inner]) => {
+        const path = prefix ? `${prefix}.${key}` : key;
+        return [path, ...keyPaths(inner, path)];
+      })
+      .sort();
+  }
+  return [];
+}
+
+/**
+ * The advanced markings the horse page draws
+ * (frontend/src/pages/horse-detail/normalizeHorseDetail.ts advancedMarkingsFrom),
+ * which are also the only ones every horse made before Equoria-a5x2w has.
+ */
+const drawnAdvancedMarkings = ['bloodyShoulderPresent', 'frostPresent', 'snowflakePresent'];
+
+/** Phenotype parts the horse page draws (name, shade, face, legs, advanced markings, modifiers). */
+const drawnPhenotypeKeys = ['advancedMarkings', 'colorName', 'faceMarking', 'legMarkings', 'modifiers', 'shade'];
+
+/** What a player gets in the phenotype but cannot see on the horse. */
+function unseenPhenotype(phenotype) {
+  const unseen = Object.fromEntries(Object.entries(phenotype).filter(([key]) => !drawnPhenotypeKeys.includes(key)));
+  const advanced = phenotype.advancedMarkings ?? {};
+  unseen.advancedMarkings = Object.fromEntries(
+    Object.entries(advanced).filter(([key]) => !drawnAdvancedMarkings.includes(key)),
+  );
+  return unseen;
+}
+
+/** A w/w, a W20/w and a W20/W20 horse look alike in everything a player cannot see. */
+function expectSameUnseen(rows) {
+  const [plainRow, ...w20Rows] = rows;
+  expect(Object.keys(plainRow.phenotype.advancedMarkings).sort()).toEqual(drawnAdvancedMarkings);
+  for (const row of w20Rows) {
+    expect(keyPaths(row)).toEqual(keyPaths(plainRow));
+    expect(Object.keys(row.phenotype.advancedMarkings).sort()).toEqual(drawnAdvancedMarkings);
+    expect(unseenPhenotype(row.phenotype)).toEqual(unseenPhenotype(plainRow.phenotype));
+  }
+}
+
 describe('player-facing horse responses never reveal an untested horse W20', () => {
   it('the stored phenotype of a W20 horse has the shape of one without W20', () => {
     expect(phenotypeShape(untestedW20.phenotype)).toEqual(phenotypeShape(plain.phenotype));
+    expect(phenotypeShape(untestedW20W20.phenotype)).toEqual(phenotypeShape(plain.phenotype));
     expect(phenotypeShape(untestedW5W20.phenotype)).toEqual(phenotypeShape(plain.phenotype));
+    expectSameUnseen([plain, untestedW20, untestedW20W20]);
   });
 
   it('GET /horses/:id', async () => {
-    for (const horse of [untestedW20, untestedW5W20]) {
+    const rows = [];
+    for (const horse of [plain, untestedW20, untestedW20W20, untestedW5W20]) {
       const res = await get(`/api/v1/horses/${horse.id}`);
       expect(res.status).toBe(200);
       expect(res.body.data.id).toBe(horse.id);
       expect(res.body.data.phenotype).toBeTruthy();
       expectNoW20(res.body.data);
       expect(phenotypeShape(res.body.data.phenotype)).toEqual(phenotypeShape(plain.phenotype));
+      rows.push(res.body.data);
     }
+    // The whole row: same keys at every depth, and the same unseen values.
+    expectSameUnseen(rows.slice(0, 3));
+    expect(keyPaths(rows[3])).toEqual(keyPaths(rows[0]));
   });
 
   it('GET /horses (the stable list)', async () => {
     const res = await get(`/api/v1/horses?userId=${owner.id}&limit=200`);
     expect(res.status).toBe(200);
-    for (const horse of [untestedW20, untestedW5W20]) {
+    const rows = [];
+    for (const horse of [plain, untestedW20, untestedW20W20, untestedW5W20]) {
       const row = res.body.data.find(h => h.id === horse.id);
       expect(row).toBeTruthy();
       expect(row.phenotype).toBeTruthy();
       expectNoW20(row);
+      rows.push(row);
     }
+    expectSameUnseen(rows.slice(0, 3));
+    expect(keyPaths(rows[3])).toEqual(keyPaths(rows[0]));
   });
 
   it('GET /training/trainable/:userId (the training list)', async () => {
     const res = await get(`/api/v1/training/trainable/${owner.id}`);
     expect(res.status).toBe(200);
-    for (const horse of [untestedW20, untestedW5W20]) {
+    const rows = [];
+    for (const horse of [plain, untestedW20, untestedW20W20, untestedW5W20]) {
       const row = res.body.data.find(h => h.id === horse.id);
       expect(row).toBeTruthy();
       expect(row.phenotype).toBeTruthy();
       expectNoW20(row);
+      rows.push(row);
     }
+    expectSameUnseen(rows.slice(0, 3));
+    expect(keyPaths(rows[3])).toEqual(keyPaths(rows[0]));
   });
 
   it('GET /horses/:id/genetics withholds the genotype of an untested horse', async () => {
-    const res = await get(`/api/v1/horses/${untestedW20.id}/genetics`);
-    expect(res.status).toBe(200);
-    expect(res.body.data.colorGeneticsTested).toBe(false);
-    expectNoW20(res.body.data);
+    const rows = [];
+    for (const horse of [plain, untestedW20, untestedW20W20]) {
+      const res = await get(`/api/v1/horses/${horse.id}/genetics`);
+      expect(res.status).toBe(200);
+      expect(res.body.data.colorGeneticsTested).toBe(false);
+      expectNoW20(res.body.data);
+      rows.push(res.body.data);
+    }
+    expect(keyPaths(rows[1])).toEqual(keyPaths(rows[0]));
+    expect(keyPaths(rows[2])).toEqual(keyPaths(rows[0]));
   });
 
   it('the vet-tested horse still shows its W20 through GET /horses/:id/genetics', async () => {

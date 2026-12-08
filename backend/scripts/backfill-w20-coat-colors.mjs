@@ -4,24 +4,29 @@
  * One-time data fix: owner ruling 2026-12-07 (Q-DESK-534), W20 adds white, it
  * does not make a white horse. Horses stored before the fix carry W20's old
  * names: W20/w was 'Dominant White', W20/W20 and W20 with another W allele were
- * 'Compound Dominant White'. This gives each stored W20 horse what a new horse
- * with the same genes gets:
+ * 'Compound Dominant White' (the first engine named every W horse 'Dominant
+ * White', and rename-coat-colors.mjs may have renamed that since). This gives
+ * each stored W20 horse what a new horse with the same genes gets:
  *   - W20/w or W20/W20 alone: its own color, named and shaded as a new horse of
  *     its breed (the shade is rolled by the breed's shade odds, q277), isWhite
- *     false;
+ *     false; only the keys the stored phenotype already has are written (a
+ *     false flag the stored phenotype lacks stays absent), so a fixed horse has
+ *     the keys of a horse of its time without W20;
  *   - W20 with another W allele: the other allele's name (Dominant White or
  *     Dominant White Sabino); the shade is kept;
  *   - the stored face and leg markings get W20's white steps
- *     (markingGenerationService.whiteEnhancementLevel) and two copies the body
- *     white (advancedMarkings.bodyWhitePresent, created when the horse has no
- *     advancedMarkings yet); nothing else in the markings is re-rolled;
- *   - no W20 flag is written: the phenotype goes to the player, and W20 is
- *     seen only through the vet's test (q72, q164);
+ *     (markingGenerationService.whiteEnhancementLevel); nothing else in the
+ *     markings is re-rolled;
+ *   - no W20 flag is written, body white included (it is read from the genes,
+ *     markingWhiteEnhancer.hasW20BodyWhite, and not drawn yet): the phenotype
+ *     goes to the player, and W20 is seen only through the vet's test (q72,
+ *     q164);
  *   - a white portrait that no longer fits the color is re-rolled for the new
  *     color (or cleared to the column default when the color has none).
- * Only a horse still stored with its pre-ruling white name is changed
- * (markingWhiteEnhancer.hasPreW20WhiteName); a fixed horse no longer has that
- * name, so a second run changes nothing. Each UPDATE runs in its own transaction and is guarded on
+ * Only a horse still stored with its pre-ruling white name and markings is
+ * changed (markingWhiteEnhancer.hasPreW20WhiteName); a fixed horse no longer
+ * has that name, or its markings now carry W20's white, so a second run
+ * changes nothing. Each UPDATE runs in its own transaction and is guarded on
  * the phenotype and picture it read, so a row changed since it was read is
  * left alone.
  *
@@ -33,10 +38,7 @@
 import { fileURLToPath } from 'node:url';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { calculateBreedPhenotype } from '../modules/horses/services/phenotypeCalculationService.mjs';
-import {
-  dominantWhiteName,
-  whiteEnhancerCopies,
-} from '../modules/horses/services/coatColorNaming.mjs';
+import { dominantWhiteName } from '../modules/horses/services/coatColorNaming.mjs';
 import {
   faceMarkingLadder,
   hasPreW20WhiteName,
@@ -87,13 +89,14 @@ export function w20FixedPhenotype(phenotype, colorGenotype, breedGeneticProfile,
   if (!hasPreW20WhiteName(phenotype, colorGenotype)) {
     return null;
   }
-  const copies = whiteEnhancerCopies(colorGenotype.W_DominantWhite);
   const next = { ...phenotype };
   const whiteName = dominantWhiteName(colorGenotype.W_DominantWhite);
   if (whiteName === null) {
     const fresh = calculateBreedPhenotype(colorGenotype, breedGeneticProfile, rng);
     for (const key of colorKeys) {
-      next[key] = fresh[key];
+      if (Object.hasOwn(phenotype, key) || (fresh[key] !== false && fresh[key] !== undefined)) {
+        next[key] = fresh[key];
+      }
     }
   } else {
     next.colorName = whiteName;
@@ -111,12 +114,6 @@ export function w20FixedPhenotype(phenotype, colorGenotype, breedGeneticProfile,
         typeof marking === 'string' ? stepMarking(marking, legMarkingLadder, level) : marking,
       ]),
     );
-  }
-  if (isPlainObject(next.advancedMarkings)) {
-    next.advancedMarkings = { ...next.advancedMarkings, bodyWhitePresent: copies === 2 };
-  } else if (copies === 2) {
-    // A W20/W20 horse stored without advancedMarkings still gets its body white.
-    next.advancedMarkings = { bodyWhitePresent: true };
   }
   return next;
 }

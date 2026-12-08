@@ -8,7 +8,9 @@
  * Anim Genet 48:349; Brooks et al. 2020, Anim Genet 51:707), and white-spotting
  * loci act additively (Haase et al. 2013, PLoS ONE 8:e75071; Brooks 2020).
  * markingGenerationService.mjs applies these steps; only the existing marking
- * words and a body-white presence flag are recorded (q409: no invented masks).
+ * words are recorded (q409: no invented masks). W20/W20 body white is read from
+ * the genes (hasW20BodyWhite) and never stored: it is not drawn yet, so a stored
+ * flag would tell a player the genotype (q72, q164).
  * The step sizes are a game approximation of that research, not measured
  * per-copy effects.
  */
@@ -69,14 +71,48 @@ export function whiteEnhancementLevel(colorGenotype) {
 }
 
 /**
+ * Whether any ladder face or leg marking sits below `level` steps. A horse the
+ * engine makes after the W20 ruling never has one: a fresh roll is stepped by
+ * its own level, and an inherited marking is the parent's (never below the
+ * parent's level) moved by the difference in level.
+ *
+ * @param {Object} phenotype
+ * @param {number} level
+ * @returns {boolean}
+ */
+function hasMarkingBelowLevel(phenotype, level) {
+  const below = (marking, ladder) => {
+    const index = ladder.indexOf(marking);
+    return index !== -1 && index < level;
+  };
+  if (below(phenotype.faceMarking, faceMarkingLadder)) {
+    return true;
+  }
+  const legs = phenotype.legMarkings;
+  return (
+    !!legs &&
+    typeof legs === 'object' &&
+    !Array.isArray(legs) &&
+    Object.values(legs).some(marking => below(marking, legMarkingLadder))
+  );
+}
+
+/**
  * Whether a stored W20 horse still has the phenotype the engine gave it before
- * the owner's W20 ruling (2026-12-07): every W20 horse was then named white
- * (W20/w 'Dominant White'; W20/W20 and W20 with another W allele 'Compound
- * Dominant White') and its markings carry none of W20's white. Today a W20
- * horse without another W allele is never white, and W20 with one other W
- * allele is never compound. Read from the stored name, so no genotype flag has
- * to be kept in the player-visible phenotype (q72, q164: genotypes are seen
- * only through the vet's Genetic Testing).
+ * the owner's W20 ruling (2026-12-07): its markings carry none of W20's white.
+ * Read from the stored name and markings, so no genotype flag has to be kept in
+ * the player-visible phenotype (q72, q164: genotypes are seen only through the
+ * vet's Genetic Testing).
+ *   - W20/w and W20/W20: every engine before the ruling named them white
+ *     (isWhite); today they are never white.
+ *   - W20 with another W allele: q315 named it 'Compound Dominant White', which
+ *     today needs two other W alleles. The first engine named every W horse
+ *     'Dominant White', and rename-coat-colors.mjs run after the ruling renames
+ *     that to today's name ('Dominant White' or 'Dominant White Sabino'), the
+ *     same name a horse made after the ruling has (review 2 N1). Those two are
+ *     told apart by the markings: after the ruling a face or leg marking is
+ *     never below the horse's W20 level. A pre-ruling horse whose markings all
+ *     happen to sit at or above that level reads as made after the ruling.
  *
  * @param {Object|null} phenotype - horses.phenotype
  * @param {Object|null} colorGenotype - horses.colorGenotype
@@ -95,10 +131,17 @@ export function hasPreW20WhiteName(phenotype, colorGenotype) {
   if (whiteEnhancerCopies(colorGenotype.W_DominantWhite) === 0) {
     return false;
   }
-  if (dominantWhiteName(colorGenotype.W_DominantWhite) === null) {
+  const currentName = dominantWhiteName(colorGenotype.W_DominantWhite);
+  if (currentName === null) {
     return phenotype.isWhite === true;
   }
-  return phenotype.colorName === 'Compound Dominant White';
+  if (phenotype.colorName === 'Compound Dominant White') {
+    return true;
+  }
+  return (
+    (phenotype.colorName === 'Dominant White' || phenotype.colorName === currentName) &&
+    hasMarkingBelowLevel(phenotype, whiteEnhancementLevel(colorGenotype))
+  );
 }
 
 /**

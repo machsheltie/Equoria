@@ -24,6 +24,7 @@ import {
   parentWhiteEnhancementLevel,
   whiteEnhancementLevel,
 } from '../services/markingGenerationService.mjs';
+import { hasPreW20WhiteName, hasW20BodyWhite } from '../services/markingWhiteEnhancer.mjs';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
@@ -87,31 +88,33 @@ describe('W20 adds white to the markings (Equoria-a5x2w)', () => {
     expect(Object.values(two.legMarkings)).toEqual(['sock', 'sock', 'sock', 'sock']);
   });
 
-  it('only two W20 copies give the sabino-like body white; it is never inherited', () => {
-    const roll = pair =>
-      generateMarkings(morganProfile, 'Standard Bay', seededRng(3), {
-        ...wildType,
-        W_DominantWhite: pair,
-      }).advancedMarkings.bodyWhitePresent;
-    expect(roll('w/w')).toBe(false);
-    expect(roll('W20/w')).toBe(false);
-    expect(roll('W20/W20')).toBe(true);
+  it('only two W20 copies give the sabino-like body white, read from the genes and never stored', () => {
+    const genes = pair => ({ ...wildType, W_DominantWhite: pair });
+    expect(hasW20BodyWhite(genes('w/w'))).toBe(false);
+    expect(hasW20BodyWhite(genes('W20/w'))).toBe(false);
+    expect(hasW20BodyWhite(genes('W20/W20'))).toBe(true);
+    expect(hasW20BodyWhite(null)).toBe(false);
 
-    const bodyWhiteParent = {
+    // Review 2 F1: body white is not drawn yet, so a stored flag (true only for
+    // W20/W20) would tell the genotype. The stored advanced markings are the
+    // ones every horse has always had, whatever the W20 copies.
+    const drawn = ['bloodyShoulderPresent', 'frostPresent', 'snowflakePresent'];
+    for (const pair of ['w/w', 'W20/w', 'W20/W20']) {
+      const rolled = generateMarkings(morganProfile, 'Standard Bay', seededRng(3), genes(pair));
+      expect([pair, Object.keys(rolled.advancedMarkings).sort()]).toEqual([pair, drawn]);
+    }
+
+    const parent = {
       faceMarking: 'blaze',
-      advancedMarkings: { bloodyShoulderPresent: false, bodyWhitePresent: true },
+      advancedMarkings: { bloodyShoulderPresent: false, snowflakePresent: false, frostPresent: false },
     };
-    const bodyWhiteGenes = { ...wildType, W_DominantWhite: 'W20/W20' };
-    const foal = inheritMarkings(
-      bodyWhiteParent,
-      bodyWhiteParent,
-      morganProfile,
-      'Standard Bay',
-      () => 0.1,
-      { ...wildType, W_DominantWhite: 'W20/w' },
-      { sire: bodyWhiteGenes, dam: bodyWhiteGenes },
-    );
-    expect(foal.advancedMarkings.bodyWhitePresent).toBe(false);
+    for (const pair of ['W20/w', 'W20/W20']) {
+      const foal = inheritMarkings(parent, parent, morganProfile, 'Standard Bay', () => 0.1, genes(pair), {
+        sire: genes('W20/W20'),
+        dam: genes('W20/W20'),
+      });
+      expect([pair, Object.keys(foal.advancedMarkings).sort()]).toEqual([pair, drawn]);
+    }
   });
 
   it('over many Morgans, W20 means fewer bare faces and legs and more big white', () => {
@@ -161,7 +164,7 @@ describe('W20 adds white to the markings (Equoria-a5x2w)', () => {
       isWhite: false,
       faceMarking: 'strip',
       legMarkings: { frontLeft: 'pastern', frontRight: 'none', hindLeft: 'sock', hindRight: 'coronet' },
-      advancedMarkings: { bodyWhitePresent: false },
+      advancedMarkings: { bloodyShoulderPresent: false },
     };
     const plainParent = {
       faceMarking: 'star',
@@ -225,6 +228,43 @@ describe('W20 adds white to the markings (Equoria-a5x2w)', () => {
     expect(parentWhiteEnhancementLevel({ colorName: 'Compound Dominant White', isWhite: true }, w20w20)).toBe(0);
     expect(parentWhiteEnhancementLevel({ colorName: 'Compound Dominant White', isWhite: true }, w5w20)).toBe(0);
 
+    // Review 2 N1: W20 with another W allele under the oldest name, Dominant
+    // White, or the name rename-coat-colors.mjs gives it after the ruling. The
+    // markings tell it from a horse made after the ruling, whose face and legs
+    // are never below W20's two steps (strip, sock).
+    const w3w20 = { ...wildType, W_DominantWhite: 'W3/W20' };
+    const w22w20 = { ...wildType, W_DominantWhite: 'W22/W20' };
+    const oldMarkings = {
+      faceMarking: 'star',
+      legMarkings: { frontLeft: 'coronet', frontRight: 'none', hindLeft: 'none', hindRight: 'none' },
+    };
+    const newMarkings = {
+      faceMarking: 'strip',
+      legMarkings: { frontLeft: 'sock', frontRight: 'none', hindLeft: 'stocking', hindRight: 'none' },
+    };
+    const named = (colorName, markings) => ({ colorName, isWhite: true, ...markings });
+    expect(hasPreW20WhiteName(named('Dominant White', oldMarkings), w3w20)).toBe(true);
+    expect(hasPreW20WhiteName(named('Dominant White', oldMarkings), w22w20)).toBe(true);
+    expect(hasPreW20WhiteName(named('Dominant White Sabino', oldMarkings), w22w20)).toBe(true);
+    expect(parentWhiteEnhancementLevel(named('Dominant White', oldMarkings), w3w20)).toBe(0);
+    expect(parentWhiteEnhancementLevel(named('Dominant White Sabino', oldMarkings), w22w20)).toBe(0);
+    // One low leg is enough.
+    const oneLowLeg = { ...newMarkings, legMarkings: { ...newMarkings.legMarkings, hindRight: 'pastern' } };
+    expect(hasPreW20WhiteName(named('Dominant White', oneLowLeg), w3w20)).toBe(true);
+    // Made after the ruling: read from the genes.
+    expect(hasPreW20WhiteName(named('Dominant White', newMarkings), w3w20)).toBe(false);
+    expect(hasPreW20WhiteName(named('Dominant White Sabino', newMarkings), w22w20)).toBe(false);
+    expect(parentWhiteEnhancementLevel(named('Dominant White', newMarkings), w3w20)).toBe(2);
+    // A W horse without W20 is never pre-ruling W20, whatever its markings.
+    expect(hasPreW20WhiteName(named('Dominant White', oldMarkings), { ...wildType, W_DominantWhite: 'W3/w' })).toBe(
+      false,
+    );
+    // The pre-ruling W3/W20 parent's star passes to a W20/w foal one step bigger.
+    const oldFoal = inheritMarkings(named('Dominant White', oldMarkings), null, null, 'Standard Bay', () => 0.1, w20, {
+      sire: w3w20,
+    });
+    expect(oldFoal.faceMarking).toBe('strip');
+
     // A pre-ruling W20/w parent's strip passes to a W20/w foal one step bigger.
     const preRuling = { colorName: 'Dominant White', isWhite: true, faceMarking: 'strip' };
     const foal = inheritMarkings(preRuling, null, null, 'Standard Bay', () => 0.1, w20, { sire: w20 });
@@ -250,7 +290,11 @@ describe('W20 adds white to the markings (Equoria-a5x2w)', () => {
         ...Object.values(markings.legMarkings),
         markings.advancedMarkings.bloodyShoulderPresent,
       ]);
-      expect(markings.advancedMarkings.bodyWhitePresent).toBe(false);
+      expect(Object.keys(markings.advancedMarkings).sort()).toEqual([
+        'bloodyShoulderPresent',
+        'frostPresent',
+        'snowflakePresent',
+      ]);
     }
     expect(now).toEqual(before);
   });
