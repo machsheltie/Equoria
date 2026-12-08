@@ -17,16 +17,21 @@
  *   - the stored face and leg markings get W20's white steps
  *     (markingGenerationService.whiteEnhancementLevel); nothing else in the
  *     markings is re-rolled;
- *   - no W20 flag is written, body white included (it is read from the genes,
- *     markingWhiteEnhancer.hasW20BodyWhite, and not drawn yet): the phenotype
- *     goes to the player, and W20 is seen only through the vet's test (q72,
- *     q164);
+ *   - no W20 flag is written: the phenotype goes to the player, and W20 is
+ *     seen only through the vet's test (q72, q164);
+ *   - a W20/W20 horse gets the sabino-like body white the horse page shows
+ *     (advancedMarkings.bodyWhitePresent true, owner Q-DESK-534 A 2026-12-08;
+ *     markingWhiteEnhancer.hasW20BodyWhite), also when it already has its own
+ *     color name (made after the ruling, before body white was recorded); no
+ *     other horse gets the key, a false flag the stored phenotype lacks stays
+ *     absent;
  *   - a white portrait that no longer fits the color is re-rolled for the new
  *     color (or cleared to the column default when the color has none).
- * Only a horse still stored with its pre-ruling white name and markings is
- * changed (markingWhiteEnhancer.hasPreW20WhiteName); a fixed horse no longer
- * has that name, or its markings now carry W20's white, so a second run
- * changes nothing. Each UPDATE runs in its own transaction and is guarded on
+ * Only a horse still stored with its pre-ruling white name and markings
+ * (markingWhiteEnhancer.hasPreW20WhiteName), or a W20/W20 horse without body
+ * white, is changed; a fixed horse no longer has that name, or its markings
+ * now carry W20's white, and a W20/W20 horse has its body white, so a second
+ * run changes nothing. Each UPDATE runs in its own transaction and is guarded on
  * the phenotype and picture it read, so a row changed since it was read is
  * left alone.
  *
@@ -42,6 +47,7 @@ import { dominantWhiteName } from '../modules/horses/services/coatColorNaming.mj
 import {
   faceMarkingLadder,
   hasPreW20WhiteName,
+  hasW20BodyWhite,
   legMarkingLadder,
   stepMarking,
   whiteEnhancementLevel,
@@ -86,10 +92,22 @@ export function w20FixedPhenotype(phenotype, colorGenotype, breedGeneticProfile,
   if (!isPlainObject(phenotype) || !isPlainObject(colorGenotype)) {
     return null;
   }
-  if (!hasPreW20WhiteName(phenotype, colorGenotype)) {
+  const rename = hasPreW20WhiteName(phenotype, colorGenotype);
+  const addBodyWhite =
+    hasW20BodyWhite(colorGenotype) && phenotype.advancedMarkings?.bodyWhitePresent !== true;
+  if (!rename && !addBodyWhite) {
     return null;
   }
   const next = { ...phenotype };
+  if (addBodyWhite) {
+    next.advancedMarkings = {
+      ...(isPlainObject(phenotype.advancedMarkings) ? phenotype.advancedMarkings : {}),
+      bodyWhitePresent: true,
+    };
+  }
+  if (!rename) {
+    return next;
+  }
   const whiteName = dominantWhiteName(colorGenotype.W_DominantWhite);
   if (whiteName === null) {
     const fresh = calculateBreedPhenotype(colorGenotype, breedGeneticProfile, rng);

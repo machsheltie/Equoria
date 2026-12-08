@@ -85,6 +85,32 @@ describe('MarkingsPanel', () => {
     expect(screen.queryByTestId('markings-advanced-snowflakePresent')).toBeNull();
   });
 
+  // Equoria-a5x2w, owner Q-DESK-534 A (2026-12-08): a horse with two W20 copies
+  // shows a sabino-like body white, even with a bare face and legs.
+  it('shows body white on a horse with a bare face and legs', () => {
+    const markings: HorseMarkings = {
+      faceMarking: 'none',
+      legMarkings: { frontLeft: 'none', frontRight: 'none', hindLeft: 'none', hindRight: 'none' },
+      advancedMarkings: {
+        bloodyShoulderPresent: false,
+        snowflakePresent: false,
+        frostPresent: false,
+        bodyWhitePresent: true,
+      },
+    };
+    render(<MarkingsPanel markings={markings} inline />);
+    expect(screen.getByTestId('markings-advanced-bodyWhitePresent').textContent).toBe('Body White');
+  });
+
+  it('shows no body white when the flag is false', () => {
+    const markings: HorseMarkings = {
+      faceMarking: 'star',
+      advancedMarkings: { bodyWhitePresent: false },
+    };
+    render(<MarkingsPanel markings={markings} />);
+    expect(screen.queryByTestId('markings-advanced-bodyWhitePresent')).toBeNull();
+  });
+
   it('AC3: renders nothing for advanced markings when all flags are false', () => {
     const markings: HorseMarkings = {
       advancedMarkings: {

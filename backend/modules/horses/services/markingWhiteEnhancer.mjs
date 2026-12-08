@@ -9,8 +9,10 @@
  * loci act additively (Haase et al. 2013, PLoS ONE 8:e75071; Brooks 2020).
  * markingGenerationService.mjs applies these steps; only the existing marking
  * words are recorded (q409: no invented masks). W20/W20 body white is read from
- * the genes (hasW20BodyWhite) and never stored: it is not drawn yet, so a stored
- * flag would tell a player the genotype (q72, q164).
+ * the genes (hasW20BodyWhite) and recorded as advancedMarkings.bodyWhitePresent,
+ * which the horse page shows with the other markings (owner Q-DESK-534 A,
+ * 2026-12-08: a sabino-like look). Every new horse has the key, so its presence
+ * tells nothing (q72, q164); its value is the white a player sees.
  * The step sizes are a game approximation of that research, not measured
  * per-copy effects.
  */
@@ -220,7 +222,9 @@ export function enhancedFaceWeights(faceWeights, level) {
  * Two W20 copies give a sabino-like body white (belly, flanks, chin) on top of
  * the face and leg white (owner 2026-12-07; VGL and Brooks et al. 2020: W20/W20
  * horses carry more white, some with white spotting). Read from the horse's
- * own genes, never inherited from a parent's markings.
+ * own genes, never inherited from a parent's markings. markingGenerationService
+ * records it as advancedMarkings.bodyWhitePresent, so a W20/W20 horse always
+ * shows white, even with a bare face and legs (Codex review of 352b6e560).
  *
  * @param {Object|null} colorGenotype
  * @returns {boolean}

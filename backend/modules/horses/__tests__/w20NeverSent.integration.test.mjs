@@ -10,8 +10,10 @@
  * W20 horse's response has the same keys, at every depth, as a horse without
  * W20, and every value the horse page does not draw is the same for w/w,
  * W20/w and W20/W20 (review 2 F1: a body-white flag, true only for W20/W20 and
- * never drawn, told a player the genotype). The vet's test still reports the
- * KIT genotype.
+ * never drawn, told a player the genotype). Owner Q-DESK-534 A (2026-12-08) and
+ * the Codex review of 352b6e560: W20/W20 shows a sabino-like body white, which
+ * the horse page now draws, so it is a seen value; every horse has its key. The
+ * vet's test still reports the KIT genotype.
  *
  * Real app, real database, real auth; phenotypes are built by the live
  * engine (calculatePhenotype + generateMarkings); fixtures are this file's own.
@@ -129,9 +131,9 @@ function keyPaths(value, prefix = '') {
 /**
  * The advanced markings the horse page draws
  * (frontend/src/pages/horse-detail/normalizeHorseDetail.ts advancedMarkingsFrom),
- * which are also the only ones every horse made before Equoria-a5x2w has.
+ * which are also the only ones every horse made by the engine has.
  */
-const drawnAdvancedMarkings = ['bloodyShoulderPresent', 'frostPresent', 'snowflakePresent'];
+const drawnAdvancedMarkings = ['bloodyShoulderPresent', 'bodyWhitePresent', 'frostPresent', 'snowflakePresent'];
 
 /** Phenotype parts the horse page draws (name, shade, face, legs, advanced markings, modifiers). */
 const drawnPhenotypeKeys = ['advancedMarkings', 'colorName', 'faceMarking', 'legMarkings', 'modifiers', 'shade'];
@@ -209,6 +211,18 @@ describe('player-facing horse responses never reveal an untested horse W20', () 
     }
     expectSameUnseen(rows.slice(0, 3));
     expect(keyPaths(rows[3])).toEqual(keyPaths(rows[0]));
+  });
+
+  it('GET /horses/:id shows the W20/W20 horse its body white, and no other horse any (Q-DESK-534 A)', async () => {
+    const shown = [];
+    for (const horse of [plain, untestedW20, untestedW20W20, untestedW5W20]) {
+      const res = await get(`/api/v1/horses/${horse.id}`);
+      expect(res.status).toBe(200);
+      shown.push(res.body.data.phenotype.advancedMarkings.bodyWhitePresent);
+    }
+    expect(shown).toEqual([false, false, true, false]);
+    // Its own color stays: W20/W20 is named like the plain horse.
+    expect(untestedW20W20.phenotype.colorName).toBe(plain.phenotype.colorName);
   });
 
   it('GET /horses/:id/genetics withholds the genotype of an untested horse', async () => {

@@ -4,7 +4,7 @@
  * Renders the markings stored on Horse.phenotype JSONB:
  *   - Face marking (none / star / strip / blaze / snip)
  *   - Per-leg markings (FL / FR / HL / HR — coronet / pastern / sock / stocking / none)
- *   - Advanced markings (bloody shoulder / snowflake / frost) — only when present
+ *   - Advanced markings (bloody shoulder / snowflake / frost / body white) — only when present
  *   - Boolean modifiers (sooty / flaxen / pangare / rabicano) — only when true
  *
  * Modifier / advanced chips are intentionally hidden when their flag is false
@@ -44,6 +44,8 @@ const advancedLabels: Record<keyof NonNullable<HorseMarkings['advancedMarkings']
   bloodyShoulderPresent: 'Bloody Shoulder',
   snowflakePresent: 'Snowflake',
   frostPresent: 'Frost',
+  // Equoria-a5x2w (owner Q-DESK-534 A): two W20 copies add a sabino-like body white.
+  bodyWhitePresent: 'Body White',
 };
 
 const modifierLabels: Record<keyof NonNullable<HorseMarkings['modifiers']>, string> = {

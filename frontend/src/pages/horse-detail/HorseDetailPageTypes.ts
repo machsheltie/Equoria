@@ -103,6 +103,8 @@ export interface HorseAdvancedMarkings {
   bloodyShoulderPresent?: boolean;
   snowflakePresent?: boolean;
   frostPresent?: boolean;
+  /** Equoria-a5x2w: sabino-like body white of a horse with two W20 copies. */
+  bodyWhitePresent?: boolean;
 }
 
 export interface HorseModifiers {

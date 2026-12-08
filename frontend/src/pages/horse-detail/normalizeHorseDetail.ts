@@ -49,6 +49,8 @@ function advancedMarkingsFrom(value: unknown): HorseAdvancedMarkings | undefined
     bloodyShoulderPresent: booleanOrUndefined(value.bloodyShoulderPresent),
     snowflakePresent: booleanOrUndefined(value.snowflakePresent),
     frostPresent: booleanOrUndefined(value.frostPresent),
+    // Equoria-a5x2w: W20/W20 body white (owner Q-DESK-534 A).
+    bodyWhitePresent: booleanOrUndefined(value.bodyWhitePresent),
   };
 }
 

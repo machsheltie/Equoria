@@ -26,17 +26,23 @@
  * white horse. A W20 horse rolls more and bigger face and leg white; W20 with
  * another white gene adds one more step. Only the existing marking words are
  * recorded (q409: no invented masks; the art is the owner's overlays). Two W20
- * copies also give a sabino-like body white, which is read from the genes
- * (markingWhiteEnhancer.hasW20BodyWhite) and never stored: it is not drawn yet,
- * so a stored flag would tell a player the genotype (q72, q164). See
- * whiteEnhancementLevel. A horse without W20 rolls exactly as before, draw for
- * draw.
+ * copies also give a sabino-like body white (owner Q-DESK-534 A, 2026-12-08:
+ * W20 keeps the horse's own color and only adds white, a sabino-like look),
+ * recorded as advancedMarkings.bodyWhitePresent and shown on the horse page
+ * with the other markings, so a W20/W20 horse always shows white even when its
+ * face and legs are bare. It is read from the horse's own genes
+ * (markingWhiteEnhancer.hasW20BodyWhite), never inherited from a parent's
+ * markings, and needs no roll. Every new horse has the key (false without two
+ * W20 copies), so the stored keys never tell a player the genotype (q72, q164).
+ * See whiteEnhancementLevel. A horse without W20 rolls exactly as before, draw
+ * for draw.
  */
 
 import {
   enhancedChance,
   enhancedFaceWeights,
   faceMarkingLadder,
+  hasW20BodyWhite,
   legMarkingLadder,
   stepMarking,
   parentWhiteEnhancementLevel,
@@ -333,11 +339,11 @@ export function generateMarkings(
   return {
     faceMarking: generateFaceMarking(markingBias, rng, whiteLevel),
     legMarkings: generateLegMarkings(markingBias, rng, whiteLevel),
-    advancedMarkings: generateAdvancedMarkings(
-      advancedBias,
-      rng,
-      carriesAppaloosaGene(colorGenotype),
-    ),
+    advancedMarkings: {
+      ...generateAdvancedMarkings(advancedBias, rng, carriesAppaloosaGene(colorGenotype)),
+      // Equoria-a5x2w: W20/W20 body white, from the genes; no roll is drawn.
+      bodyWhitePresent: hasW20BodyWhite(colorGenotype),
+    },
     modifiers: generateBooleanModifiers(modifierPrevalence, colorName, rng),
   };
 }
@@ -539,6 +545,9 @@ export function inheritMarkings(
         damMarkings?.advancedMarkings?.frostPresent,
         () => rng() < frProb,
       ) === true && hasAppaloosaGene,
+    // Equoria-a5x2w: the foal's own W20/W20 body white, read from its genes and
+    // never from a parent's markings; no roll is drawn.
+    bodyWhitePresent: hasW20BodyWhite(colorGenotype),
   };
 
   // Boolean modifiers — inherit or reroll each independently

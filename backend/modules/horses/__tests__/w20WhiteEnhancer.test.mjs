@@ -88,20 +88,23 @@ describe('W20 adds white to the markings (Equoria-a5x2w)', () => {
     expect(Object.values(two.legMarkings)).toEqual(['sock', 'sock', 'sock', 'sock']);
   });
 
-  it('only two W20 copies give the sabino-like body white, read from the genes and never stored', () => {
+  it('only two W20 copies give the sabino-like body white, read from the genes and stored as a drawn marking', () => {
     const genes = pair => ({ ...wildType, W_DominantWhite: pair });
     expect(hasW20BodyWhite(genes('w/w'))).toBe(false);
     expect(hasW20BodyWhite(genes('W20/w'))).toBe(false);
     expect(hasW20BodyWhite(genes('W20/W20'))).toBe(true);
     expect(hasW20BodyWhite(null)).toBe(false);
 
-    // Review 2 F1: body white is not drawn yet, so a stored flag (true only for
-    // W20/W20) would tell the genotype. The stored advanced markings are the
-    // ones every horse has always had, whatever the W20 copies.
-    const drawn = ['bloodyShoulderPresent', 'frostPresent', 'snowflakePresent'];
+    // Review 2 F1: a stored body-white flag that the horse page did not draw
+    // told the genotype. Owner Q-DESK-534 A (2026-12-08) and the Codex review of
+    // 352b6e560: W20/W20 shows a sabino-like body white, so the horse page now
+    // draws it (MarkingsPanel 'Body White'). Every horse has the same advanced
+    // marking keys, whatever the W20 copies; only the drawn value differs.
+    const drawn = ['bloodyShoulderPresent', 'bodyWhitePresent', 'frostPresent', 'snowflakePresent'];
     for (const pair of ['w/w', 'W20/w', 'W20/W20']) {
       const rolled = generateMarkings(morganProfile, 'Standard Bay', seededRng(3), genes(pair));
       expect([pair, Object.keys(rolled.advancedMarkings).sort()]).toEqual([pair, drawn]);
+      expect([pair, rolled.advancedMarkings.bodyWhitePresent]).toEqual([pair, pair === 'W20/W20']);
     }
 
     const parent = {
@@ -114,6 +117,70 @@ describe('W20 adds white to the markings (Equoria-a5x2w)', () => {
         dam: genes('W20/W20'),
       });
       expect([pair, Object.keys(foal.advancedMarkings).sort()]).toEqual([pair, drawn]);
+      expect([pair, foal.advancedMarkings.bodyWhitePresent]).toEqual([pair, pair === 'W20/W20']);
+    }
+  });
+
+  it('a two-copy W20 foal of unmarked parents still shows white: the sabino-like body white (Codex review of 352b6e560)', () => {
+    // Owner Q-DESK-534 A (2026-12-08): W20 keeps the horse's own color and only
+    // adds white, a sabino-like look; the bead specifies a body-white overlay
+    // for W20/W20. A 'none' face or leg is never stepped, so before this fix a
+    // W20/W20 foal that took its parents' bare face and legs showed no white.
+    const genes = pair => ({ ...wildType, W_DominantWhite: pair });
+    const unmarked = {
+      colorName: 'Standard Bay',
+      faceMarking: 'none',
+      legMarkings: { frontLeft: 'none', frontRight: 'none', hindLeft: 'none', hindRight: 'none' },
+      advancedMarkings: { bloodyShoulderPresent: false, snowflakePresent: false, frostPresent: false },
+      modifiers: { isSooty: false, isFlaxen: false, hasPangare: false, isRabicano: false },
+    };
+    /** Any white a player sees on the horse page: face, legs or body white. */
+    const showsWhite = markings =>
+      markings.faceMarking !== 'none' ||
+      Object.values(markings.legMarkings).some(leg => leg !== 'none') ||
+      markings.advancedMarkings.bodyWhitePresent === true;
+    // rng 0.1: every slot comes from the sire, so face and legs are bare.
+    const foal = pair =>
+      inheritMarkings(unmarked, unmarked, morganProfile, 'Standard Bay', () => 0.1, genes(pair), {
+        sire: genes('W20/w'),
+        dam: genes('W20/w'),
+      });
+    const double = foal('W20/W20');
+    expect(double.faceMarking).toBe('none');
+    expect(Object.values(double.legMarkings)).toEqual(['none', 'none', 'none', 'none']);
+    expect(double.advancedMarkings.bodyWhitePresent).toBe(true);
+    expect(showsWhite(double)).toBe(true);
+    // The body white is the foal's own (from its genes), never a parent's.
+    expect(foal('W20/w').advancedMarkings.bodyWhitePresent).toBe(false);
+    expect(foal('w/w').advancedMarkings.bodyWhitePresent).toBe(false);
+    const bodyWhiteParent = {
+      ...unmarked,
+      advancedMarkings: { ...unmarked.advancedMarkings, bodyWhitePresent: true },
+    };
+    const fromDouble = inheritMarkings(
+      bodyWhiteParent,
+      bodyWhiteParent,
+      morganProfile,
+      'Standard Bay',
+      () => 0.1,
+      genes('W20/w'),
+      {
+        sire: genes('W20/W20'),
+        dam: genes('W20/W20'),
+      },
+    );
+    expect(fromDouble.advancedMarkings.bodyWhitePresent).toBe(false);
+
+    // A fresh roll: every W20/W20 horse has body white, no other horse has it,
+    // and its base color stays.
+    const rng = seededRng(23);
+    for (let i = 0; i < 200; i++) {
+      for (const pair of ['w/w', 'W20/w', 'W20/W20']) {
+        const colorName = calculatePhenotype(genes(pair)).colorName;
+        expect([pair, colorName]).toEqual([pair, 'Standard Bay']);
+        const rolled = generateMarkings(morganProfile, colorName, rng, genes(pair));
+        expect([pair, rolled.advancedMarkings.bodyWhitePresent]).toEqual([pair, pair === 'W20/W20']);
+      }
     }
   });
 
@@ -290,11 +357,14 @@ describe('W20 adds white to the markings (Equoria-a5x2w)', () => {
         ...Object.values(markings.legMarkings),
         markings.advancedMarkings.bloodyShoulderPresent,
       ]);
+      // Every new horse records body white (Q-DESK-534 A); without W20 it is false.
       expect(Object.keys(markings.advancedMarkings).sort()).toEqual([
         'bloodyShoulderPresent',
+        'bodyWhitePresent',
         'frostPresent',
         'snowflakePresent',
       ]);
+      expect(markings.advancedMarkings.bodyWhitePresent).toBe(false);
     }
     expect(now).toEqual(before);
   });

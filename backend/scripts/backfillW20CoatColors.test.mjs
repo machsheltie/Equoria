@@ -79,7 +79,7 @@ describe('w20FixedPhenotype (Equoria-a5x2w)', () => {
     expect(next.advancedMarkings).toEqual(storedWhite('Dominant White').advancedMarkings);
   });
 
-  it('W20/W20 named Compound Dominant White gets its own color and two steps, and no body-white flag', () => {
+  it('W20/W20 named Compound Dominant White gets its own color, two steps and the drawn body white', () => {
     const next = w20FixedPhenotype(
       storedWhite('Compound Dominant White'),
       genes({ E_Extension: 'e/e', W_DominantWhite: 'W20/W20' }),
@@ -91,25 +91,37 @@ describe('w20FixedPhenotype (Equoria-a5x2w)', () => {
       isWhite: false,
       faceMarking: 'blaze',
     });
-    // Review 2 F1: a stored body-white flag was true only for W20/W20 and is
-    // not drawn, so it told the genotype. The fixed horse has the stored keys.
+    // Review 2 F1: a body-white flag the horse page did not draw told the
+    // genotype. Owner Q-DESK-534 A (2026-12-08) and the Codex review of
+    // 352b6e560: W20/W20 shows a sabino-like body white, now drawn on the horse
+    // page, so the fixed horse gets it; no other key is added.
     expect(next).not.toHaveProperty('hasWhiteEnhancer');
-    expect(keyPaths(next)).toEqual(keyPaths(storedWhite('Compound Dominant White')));
-    expect(next.advancedMarkings).toEqual(storedWhite('Compound Dominant White').advancedMarkings);
+    expect(keyPaths(next)).toEqual(
+      [...keyPaths(storedWhite('Compound Dominant White')), 'advancedMarkings.bodyWhitePresent'].sort(),
+    );
+    expect(next.advancedMarkings).toEqual({
+      ...storedWhite('Compound Dominant White').advancedMarkings,
+      bodyWhitePresent: true,
+    });
   });
 
-  it('a horse stored before later phenotype keys existed keeps its own keys, W20/w and W20/W20 alike', () => {
+  it('a horse stored before later phenotype keys existed keeps its own keys; W20/W20 adds only its drawn body white', () => {
     // An older white horse: no isBrindle or isFemaleOnly keys yet (Equoria-er4n).
     const { isBrindle: _b, isFemaleOnly: _f, ...older } = storedWhite('Dominant White');
     const plainOlder = { ...older, colorName: 'Standard Bay', isWhite: false };
     for (const pair of ['W20/w', 'W20/W20']) {
       const next = w20FixedPhenotype(older, genes({ W_DominantWhite: pair }), null, () => 0);
       expect(next).toMatchObject({ isWhite: false });
-      expect([pair, keyPaths(next)]).toEqual([pair, keyPaths(plainOlder)]);
+      const expected = keyPaths(plainOlder);
+      if (pair === 'W20/W20') {
+        expected.push('advancedMarkings.bodyWhitePresent');
+        expected.sort();
+      }
+      expect([pair, keyPaths(next)]).toEqual([pair, expected]);
     }
   });
 
-  it('W20/W20 stored without advancedMarkings gets two steps and no advancedMarkings, and foals read it as two copies', () => {
+  it('W20/W20 stored without advancedMarkings gets two steps and only its body white, and foals read it as two copies', () => {
     const { advancedMarkings: _none, ...white } = storedWhite('Compound Dominant White', 'snip');
     const stored = {
       ...white,
@@ -123,7 +135,7 @@ describe('w20FixedPhenotype (Equoria-a5x2w)', () => {
       faceMarking: 'strip',
       legMarkings: { frontLeft: 'sock', frontRight: 'none', hindLeft: 'stocking', hindRight: 'none' },
     });
-    expect(next).not.toHaveProperty('advancedMarkings');
+    expect(next.advancedMarkings).toEqual({ bodyWhitePresent: true });
     expect(w20FixedPhenotype(next, parentGenes, null, () => 0)).toBeNull();
 
     // rng 0.1: every slot comes from the sire. A W20/W20 foal keeps the sire's
@@ -136,6 +148,25 @@ describe('w20FixedPhenotype (Equoria-a5x2w)', () => {
     expect(foal('W20/W20').legMarkings).toEqual(next.legMarkings);
     expect(foal('w/w').faceMarking).toBe('snip');
     expect(foal('w/w').legMarkings).toEqual(stored.legMarkings);
+  });
+
+  it('a W20/W20 horse made after the ruling keeps its name and markings and gets only its body white, once', () => {
+    // Made by the engine between the ruling and body white being recorded:
+    // its own color, face and legs already carry W20's two steps.
+    const postRuling = {
+      ...storedWhite('Standard Bay', 'blaze'),
+      isWhite: false,
+      legMarkings: { frontLeft: 'none', frontRight: 'none', hindLeft: 'none', hindRight: 'none' },
+    };
+    const double = genes({ W_DominantWhite: 'W20/W20' });
+    const next = w20FixedPhenotype(postRuling, double, null, () => 0);
+    expect(next).toEqual({
+      ...postRuling,
+      advancedMarkings: { ...postRuling.advancedMarkings, bodyWhitePresent: true },
+    });
+    expect(w20FixedPhenotype(next, double, null, () => 0)).toBeNull();
+    // One W20 copy has no body white: nothing to add.
+    expect(w20FixedPhenotype(postRuling, genes({ W_DominantWhite: 'W20/w' }), null, () => 0)).toBeNull();
   });
 
   it('W20 with W22 stored as Compound Dominant White is named by W22', () => {
@@ -279,5 +310,25 @@ describe('backfillW20CoatColors on stored horses (Equoria-a5x2w)', () => {
 
     const again = await backfillW20CoatColors({ apply: true, horseIds: ids, log: () => {} });
     expect(again).toMatchObject({ checked: 2, fixed: 0, unchanged: 2 });
+  });
+
+  it('apply gives a stored W20/W20 horse of its own color the drawn body white, once', async () => {
+    const stored = {
+      ...storedWhite('Standard Bay', 'blaze'),
+      isWhite: false,
+      legMarkings: { frontLeft: 'none', frontRight: 'none', hindLeft: 'none', hindRight: 'none' },
+    };
+    const id = await createHorse(`${stamp}_double`, genes({ W_DominantWhite: 'W20/W20' }), stored, {
+      breedId: saddlebredId,
+    });
+    const applied = await backfillW20CoatColors({ apply: true, horseIds: [id], rng: () => 0, log: () => {} });
+    expect(applied).toMatchObject({ checked: 1, fixed: 1, unchanged: 0, skippedChanged: 0 });
+    const after = await prisma.horse.findUnique({ where: { id } });
+    expect(after.phenotype).toEqual({
+      ...stored,
+      advancedMarkings: { ...stored.advancedMarkings, bodyWhitePresent: true },
+    });
+    const again = await backfillW20CoatColors({ apply: true, horseIds: [id], log: () => {} });
+    expect(again).toMatchObject({ checked: 1, fixed: 0, unchanged: 1 });
   });
 });

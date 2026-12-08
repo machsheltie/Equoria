@@ -113,6 +113,30 @@ describe('normalizeHorseDetail', () => {
     });
   });
 
+  // Equoria-a5x2w (owner Q-DESK-534 A): W20/W20 body white reaches the page.
+  it('keeps the body-white marking with the other advanced markings', () => {
+    const horse = normalizeHorseDetail(
+      detail({
+        phenotype: {
+          colorName: 'Standard Bay',
+          faceMarking: 'none',
+          advancedMarkings: {
+            bloodyShoulderPresent: false,
+            snowflakePresent: false,
+            frostPresent: false,
+            bodyWhitePresent: true,
+          },
+        },
+      })
+    );
+    expect(horse.markings?.advancedMarkings).toEqual({
+      bloodyShoulderPresent: false,
+      snowflakePresent: false,
+      frostPresent: false,
+      bodyWhitePresent: true,
+    });
+  });
+
   it('returns no markings for a phenotype without marking fields', () => {
     expect(normalizeHorseDetail(detail({ phenotype: { colorName: 'Bay' } })).markings).toBeNull();
   });
