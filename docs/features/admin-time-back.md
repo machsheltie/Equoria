@@ -47,11 +47,22 @@ the 8-day world-wide foaling fast-forward does not.
 6. A window that overlaps an applied, un-reversed time-back is refused (no
    double compensation). `E` may not be in the future; windows over 30 days are
    refused.
-7. Every schema `DateTime` field and every known JSON clock is classified in
-   one rulebook registry. An unclassified field, a listed field the schema no
-   longer has, or a field in two lists fails
+7. Every schema `DateTime` field is classified in one rulebook registry,
+   `backend/modules/staff/services/timeBackClassification.mjs`, and every field
+   it classifies as a past event or a pending deadline has exactly one moving
+   rule in `timeBackRules.mjs` (the list apply and preview walk), aimed at that
+   field's own table, column and primary key and moved in whole days exactly
+   when the column is an `@db.Date`. An unclassified field, a listed field the
+   schema no longer has, a field in two lists, or a moved field with no rule,
+   two rules or a misaimed rule fails
    `backend/modules/staff/__tests__/staffTimeBackClassificationParity.test.mjs`,
-   which reads `schema.prisma` through Prisma's own parser (Equoria-89c8x).
+   which reads `schema.prisma` through Prisma's own parser (Equoria-89c8x,
+   Equoria-t6d58). A field deliberately left alone goes in `neverMovedFields`
+   with its reason. JSON clocks have no registry and no automated check (the
+   schema does not say which JSON keys hold a time): the known ones are
+   classified in the Rulebook text below (`User.settings.lastWeeklyClaimDate`
+   through owed weekly claims; `User.settings` milestones and crafted
+   timestamps never moved), and a new one is added there by hand.
 
 ## Rulebook
 
@@ -358,4 +369,6 @@ Real database and real admin HTTP path (role, CSRF, MFA); no mocks.
 - A held job skips after a simulated restart, including `showScheduler` and
   Registry B jobs.
 - Overdue foaling foals only past-due mares; the fast-forward endpoint is gone.
-- The classification sentinel fails on a planted unclassified `DateTime` field.
+- The classification sentinel fails on a planted unclassified `DateTime` field,
+  and on a moved field whose rule is missing, aimed at the wrong table, column
+  or key, or moves an `@db.Date` column as an instant (Equoria-t6d58).

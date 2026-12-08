@@ -5,7 +5,9 @@
  * Generated from the 2026-10-06 owner-approved code survey and re-checked
  * against the schema on 2026-11-18. Every DateTime field in the schema belongs
  * in exactly one of these lists: when a new DateTime column ships, decide
- * whether an outage gives its time back and add it here.
+ * whether an outage gives its time back and add it here. A pastEvent or
+ * pendingDeadline field also needs its moving rule in timeBackRules.mjs
+ * (Equoria-t6d58); staffTimeBackClassificationParity.test.mjs checks both.
  *
  * - pastEvent (rule 1): an anchor whose elapsed time drives play. Moved by the
  *   pause; a value inside the window lands on the window's end.
