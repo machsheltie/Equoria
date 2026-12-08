@@ -51,6 +51,26 @@ export function tackItemDefinition(itemId) {
 }
 
 /**
+ * The authored name of a tack item id (Equoria-67wi8, Equoria-6b1gi): its
+ * catalogue name (legacy aliases and monthly-theme items included), else the
+ * name its crafting recipe gives what it makes, else undefined. Players never
+ * see a stored id (owner ruling 2026-10-23); a caller with no name shows its
+ * own authored fallback. The horse page Tack tab and the inventory record for
+ * displaced tack both read this.
+ *
+ * @param {unknown} itemId
+ * @returns {string|undefined}
+ */
+export function authoredTackName(itemId) {
+  const definition = tackItemDefinition(itemId);
+  if (!definition) {
+    return undefined;
+  }
+  // A recipe's own `name` is the recipe ("Basic Halter"); what it makes is `resultName`.
+  return definition.resultName ?? definition.name;
+}
+
+/**
  * An inventory record with its definition's current effect fields in place of
  * the stored ones (tackEffectFields: `bonus` when it scores, `comingSoon` when it
  * does not yet). A record with no definition is returned unchanged.

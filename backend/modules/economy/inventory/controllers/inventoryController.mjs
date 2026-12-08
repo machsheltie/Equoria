@@ -18,8 +18,15 @@ import { updateUserSettingsPaths } from '../../../../utils/userSettingsPaths.mjs
 import { withRetryableTxMapping } from '../../../../utils/retryableTransaction.mjs';
 import { liveHorseAgeYears } from '../../../../utils/horseAge.mjs';
 import { tackInventory } from '../../tackShop/controllers/tackShopController.mjs';
-import { tackEffectFields, withCategoryLabel } from '../../tackShop/services/tackInventory.mjs';
-import { withCurrentTackEffect } from '../../tackShop/services/craftedTackPort.mjs';
+import {
+  tackCategoryLabel,
+  tackEffectFields,
+  withCategoryLabel,
+} from '../../tackShop/services/tackInventory.mjs';
+import {
+  authoredTackName,
+  withCurrentTackEffect,
+} from '../../tackShop/services/craftedTackPort.mjs';
 import { tackAgeRefusal } from '../../tackShop/services/tackWearRules.mjs';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -85,6 +92,10 @@ function deriveInventoryFromHorseTack(horses) {
  * the shop purchase used to write only `Horse.tack` (until 2026-10-26; older horses still carry it), so overwriting the slot would destroy
  * a paid-for item. Same shape and `<horseId>-<itemId>` id scheme as the sale path
  * (marketplace `deriveReturnedItem`); ids stay unique because equip addresses by id.
+ * Equoria-6b1gi: the record is named as the horse page Tack tab names the item
+ * (authoredTackName: catalogue, legacy alias, monthly theme or crafting recipe),
+ * and an id the game no longer knows reads "Unnamed <slot>", never the id
+ * (owner ruling 2026-10-23: players never see code names).
  */
 function recordForDisplacedTack(horseId, category, itemId, inventory) {
   const taken = new Set(inventory.map(record => record.id).filter(Boolean));
@@ -97,7 +108,7 @@ function recordForDisplacedTack(horseId, category, itemId, inventory) {
     id,
     itemId,
     category: definition?.category ?? category,
-    name: definition?.name ?? itemId,
+    name: authoredTackName(itemId) ?? `Unnamed ${tackCategoryLabel(category).toLowerCase()}`,
     bonus: definition?.bonus ?? null,
     quantity: 1,
     equippedToHorseId: null,

@@ -4,24 +4,13 @@
  * Horse.tack stores item ids ("show-halter"); players never see a code name
  * (owner ruling 2026-10-23). A worn item is either a tack catalogue item
  * (economy, legacy aliases included) or a Leathersmith item, named by the
- * recipe that made it (crafting): the same two sources show scoring reads
- * (competition/rules/tackScoring.mjs). An id neither knows is left out, so
- * the client shows its own authored fallback rather than the id.
+ * recipe that made it: economy's authoredTackName reads both, and the
+ * inventory record for displaced tack reads the same lookup (Equoria-6b1gi).
+ * An id neither knows is left out, so the client shows its own authored
+ * fallback rather than the id.
  */
 
-import { allTackItems } from '../../economy/index.mjs';
-import { craftingRecipes } from '../../crafting/index.mjs';
-
-/**
- * @param {string} itemId
- * @returns {string|undefined}
- */
-function authoredTackName(itemId) {
-  return (
-    allTackItems().find(item => item.id === itemId)?.name ??
-    craftingRecipes.find(recipe => recipe.result === itemId)?.resultName
-  );
-}
+import { authoredTackName } from '../../economy/index.mjs';
 
 /**
  * Slot -> authored name for every slot holding a known item id. The

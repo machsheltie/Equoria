@@ -41,6 +41,7 @@ export {
 export { tackCountsIn, tackItemPoints } from './tackShop/services/tackWearRules.mjs';
 // Equoria-szhht: crafted tack's effect text through a port the app layer fills.
 export {
+  authoredTackName,
   registerCraftedTackDefinitions,
   withCurrentTackEffect,
 } from './tackShop/services/craftedTackPort.mjs';
