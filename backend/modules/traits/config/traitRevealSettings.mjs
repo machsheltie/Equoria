@@ -129,6 +129,12 @@ export const traitRevealSettings = Object.freeze({
       groomPersonalities: Object.freeze(['gentle', 'patient']),
       lastDayOfLife: 21,
     }),
+    // Skittish (owner ruling 2026-12-07, Q-DESK-513 A; Equoria-y1tql): "Patient grooms can
+    // deactivate it before 3." The same rule, Patient only; Skittish is Common too.
+    skittish: Object.freeze({
+      groomPersonalities: Object.freeze(['patient']),
+      lastDayOfLife: 21,
+    }),
   }),
 
   /**

@@ -130,16 +130,19 @@ describe('applyTraitDay — the ladder on groomed days', () => {
     expect(applyTraitDay(traits, groomedDay(15), settings, never).changes).toEqual([]);
   });
 
+  // Equoria-y1tql. OLD CONTRACT: Skittish stood in as a Common negative that any groomed day
+  // switches off. NEW RULING (Q-DESK-513 A, 2026-12-07): only Patient grooming switches Skittish
+  // off, so Excitable (Common, negative, general rule) stands in instead.
   it('switches an active negative trait off from its gate day, by its own rarity', () => {
     // fragile is uncommon (q134): its switch-off gate is 6 groomed days.
-    const traits = { ...empty(), negative: ['fragile', 'skittish'] };
+    const traits = { ...empty(), negative: ['fragile', 'excitable'] };
     expect(applyTraitDay(traits, groomedDay(2), settings, always).changes).toEqual([]);
     const third = applyTraitDay(traits, groomedDay(3), settings, always);
-    expect(third.traits).toEqual({ positive: [], negative: ['fragile'], hidden: [], dormant: ['skittish'] });
-    expect(third.changes).toEqual([{ trait: 'skittish', change: 'switchedOff', polarity: 'negative' }]);
+    expect(third.traits).toEqual({ positive: [], negative: ['fragile'], hidden: [], dormant: ['excitable'] });
+    expect(third.changes).toEqual([{ trait: 'excitable', change: 'switchedOff', polarity: 'negative' }]);
     expect(applyTraitDay(traits, groomedDay(5), settings, always).traits.negative).toEqual(['fragile']);
     const sixth = applyTraitDay(traits, groomedDay(6), settings, always);
-    expect(sixth.traits).toEqual({ positive: [], negative: [], hidden: [], dormant: ['fragile', 'skittish'] });
+    expect(sixth.traits).toEqual({ positive: [], negative: [], hidden: [], dormant: ['excitable', 'fragile'] });
   });
 
   it('a groomed day never reveals a negative or switches off a positive', () => {
