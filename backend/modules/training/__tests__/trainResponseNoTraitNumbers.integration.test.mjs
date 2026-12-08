@@ -10,6 +10,13 @@
  * suite reads from the database. The approved total (`disciplineScoreIncrease`,
  * "+6 added") stays in the response.
  *
+ * Equoria-suky9 (bead acceptance: API effect explanations come from the applied result, and
+ * no revealed trait may be presented as mattering when it changed nothing): old contract,
+ * `traitEffects.appliedTraits` listed every revealed trait of the horse (a revealed Brave
+ * was "applied" to training though Brave has no training effect). New contract: it lists,
+ * as authored labels, only the traits whose training effect changed this session (Eager
+ * Learner's +1, Focused's stat gain).
+ *
  * Real DB, real Express app (auth, CSRF, the POST /api/v1/training/train route),
  * no mocks, id-scoped cleanup.
  */
@@ -187,8 +194,25 @@ describe('POST /api/v1/training/train hides trait numbers and code names (Equori
     expect(res.status).toBe(200);
     expect(res.body.disciplineScoreIncrease).toBe(5);
     expectNoTraitInternals(res.body);
-    expect(res.body.traitEffects.appliedTraits).toEqual(['Brave']);
+    // Brave is revealed but has no training effect, so nothing was applied (Equoria-suky9;
+    // the old contract listed it here).
+    expect(res.body.traitEffects.appliedTraits).toEqual([]);
     expect(JSON.stringify(res.body)).not.toContain('Focused');
     expect(JSON.stringify(res.body)).not.toContain('Eager Learner');
+  });
+
+  it('lists only the traits that changed the session, never a revealed trait with no training effect', async () => {
+    const horse = await makeHorse({
+      positive: ['brave', 'eagerLearner'],
+      negative: ['fragile'],
+      hidden: [],
+      dormant: [],
+    });
+
+    const res = await train(horse.id);
+
+    expect(res.status).toBe(200);
+    expect(res.body.disciplineScoreIncrease).toBe(6);
+    expect(res.body.traitEffects.appliedTraits).toEqual(['Eager Learner']);
   });
 });

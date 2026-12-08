@@ -125,6 +125,18 @@ to fix the underlying problem. It is not a license to weaken the check.
 - `check-horse-name-gated.mjs` reads the import braces with comments stripped and
   matches the EXACT policy identifiers on the `horses/index.mjs` and
   `routes/_validators.mjs` paths (WS4 S5 review M5).
+- `check-trait-effect-parity.mjs` — every trait effect is an approved roster
+  trait's effect with a live production consumer, applied in one place
+  (Equoria-suky9). It holds `backend/modules/traits/rules/traitEffectMatrix.mjs`
+  to the code: one row per roster trait, each effect's consumer function
+  defined and named in its file, the consumer reached through the one
+  active-trait gate (`isTraitActive` / `activeTraitKeys`), its declared
+  boundary files the only production callers (no modifier applied twice), its
+  tests present with at least one integration test, every reveal setting's
+  trait on the roster, and no production file gating, advertising (a
+  `beneficial` / `detrimental` list) or registering an effect for a trait the
+  matrix does not list there or for a name off the roster. Its behaviour is
+  proven by `backend/__tests__/traitEffectParityDoctrine.test.mjs`.
 - `check-railway-migrate-failfast.mjs` — the Railway start command in
   `.railway/railway.ts` (`start:` / `startCommand:`; plus a legacy
   `railway.toml` `startCommand =` while that file exists) must NOT swallow a

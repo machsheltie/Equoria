@@ -36,7 +36,8 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { horseTemperamentValues } from '../../../constants/schema.mjs';
-import { isRosterTrait } from '../../traits/index.mjs';
+// Equoria-suky9: the horse's active roster traits come from the one active-trait gate.
+import { activeTraitKeys } from '../../traits/index.mjs';
 
 /**
  * Horse.temperament when it is one of the twelve, else null (an unmigrated
@@ -48,24 +49,6 @@ function canonicalTemperament(temperament) {
   return typeof temperament === 'string' && horseTemperamentValues.includes(temperament)
     ? temperament
     : null;
-}
-
-/**
- * The horse's revealed, active roster traits: positive then negative, each
- * once. A trait also listed as hidden or dormant (a malformed row) is inert.
- * @param {unknown} modifiers - Horse.epigeneticModifiers
- * @returns {string[]}
- */
-function activeRosterTraits(modifiers) {
-  const source =
-    modifiers !== null && typeof modifiers === 'object' && !Array.isArray(modifiers)
-      ? modifiers
-      : {};
-  const list = key => (Array.isArray(source[key]) ? source[key] : []);
-  const inert = new Set([...list('hidden'), ...list('dormant')]);
-  return [...new Set([...list('positive'), ...list('negative')])].filter(
-    trait => isRosterTrait(trait) && !inert.has(trait),
-  );
 }
 
 /**
@@ -128,7 +111,7 @@ export async function analyzeHorseTemperament(horseId) {
     horseName: horse.name,
     primaryTemperament: temperamentAnalysis.primaryTemperament,
     temperament: canonicalTemperament(horse.temperament),
-    temperamentTraits: activeRosterTraits(horse.epigeneticModifiers),
+    temperamentTraits: activeTraitKeys(horse.epigeneticModifiers),
     confidenceLevel: temperamentAnalysis.confidenceLevel,
     socialTendency: temperamentAnalysis.socialTendency,
     adaptability: temperamentAnalysis.adaptability,

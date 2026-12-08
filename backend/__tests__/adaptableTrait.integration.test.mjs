@@ -645,7 +645,9 @@ describe('training and shows do not read Adaptable', () => {
     const adaptable = await trainingHorse('trainAdaptable', activeAdaptable);
     for (const [horse, labels] of [
       [plain, []],
-      [adaptable, ['Adaptable']],
+      // Adaptable has no training effect, so the reply lists no applied trait (Equoria-suky9:
+      // appliedTraits names only traits that changed the session; it used to list ['Adaptable']).
+      [adaptable, []],
     ]) {
       const res = await send('post', '/api/v1/training/train', { horseId: horse.id, discipline: 'Dressage' });
       expect(res.status).toBe(200);

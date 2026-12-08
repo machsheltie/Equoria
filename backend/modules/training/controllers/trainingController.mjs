@@ -352,7 +352,13 @@ async function trainHorse(
       message: `Horse trained successfully in ${discipline}. +${disciplineScoreIncrease} added.`,
       nextEligible: nextEligible.toISOString(),
       traitEffects: {
-        appliedTraits: allTraits,
+        // Equoria-suky9: only the traits whose training effect changed this session (Eager
+        // Learner's +1, Focused's stat raise), read from the committed result. It used to list
+        // every revealed trait, so a revealed Brave read as "applied" to training.
+        appliedTraits: [
+          ...(disciplineGain.eagerLearner > 0 ? ['eagerLearner'] : []),
+          ...(focusedGain ? ['focused'] : []),
+        ],
         xpModifier: 0, // player XP is flat (q31); kept so the response shape is stable
       },
     };
