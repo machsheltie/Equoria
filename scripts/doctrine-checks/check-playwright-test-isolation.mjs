@@ -172,7 +172,7 @@ export async function resolve(specifier, context, nextResolve) {
       } catch {}
     }
     throw error;
-}
+  }
 }
 export function load(url, context, nextLoad) {
   if (!url.startsWith('file:') || !/\\.m?ts$/.test(new URL(url).pathname)) return nextLoad(url, context);
