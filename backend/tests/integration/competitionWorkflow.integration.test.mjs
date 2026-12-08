@@ -289,8 +289,12 @@ describe('🏆 INTEGRATION: Complete Competition Workflow', () => {
             'Show Jumping': 82,
             'Cross Country': 70,
           },
+          // No Brave (Equoria-d7ymp): an active Brave adds +3% in Racing, where the matrix
+          // marks Bold good (owner ruling 2026-12-07, Q-DESK-513), which the score band
+          // below leaves out; with it the score ran 151..163 and failed on luck 8..10.
+          // (Old fixture: positive also held 'brave'.)
           epigeneticModifiers: {
-            positive: ['fast', 'athletic', 'focused', 'brave', 'resilient', 'peopleTrusting'],
+            positive: ['fast', 'athletic', 'focused', 'resilient', 'peopleTrusting'],
             negative: [],
             hidden: ['championHeart'],
           },
@@ -643,7 +647,8 @@ describe('🏆 INTEGRATION: Complete Competition Workflow', () => {
     // percent (decision C); stats are never capped, so scores are not bounded at
     // 100 (old assertion: score <= 100). Racing base 0.5*80 + 0.3*78 + 0.2*0 =
     // 63.4, + Racing training 75 = 138.4; Excellent health +5%, a Calm temperament (0% in Racing),
-    // a developing rider with no affinity 0, luck +1..+10% (unpinned here):
+    // a developing rider with no affinity 0, no trait term (the fixture has no Brave,
+    // Equoria-d7ymp), luck +1..+10% (unpinned here):
     // 138.4 x 1.06 = 146.7 -> 147 up to 138.4 x 1.15 = 159.16 -> 159.
     expect(Number(competitionResult.score)).toBeGreaterThanOrEqual(147);
     expect(Number(competitionResult.score)).toBeLessThanOrEqual(159);
