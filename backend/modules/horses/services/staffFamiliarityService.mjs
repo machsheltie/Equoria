@@ -460,6 +460,7 @@ const breakdownKeys = new Set([
   'personalityClash',
   'excitable', // Equoria-p0jtz: an active Excitable horse with an Energetic groom.
   'brave', // Equoria-s5zpx: an active Brave horse with an Energetic groom or a Daring rider.
+  'skittish', // Equoria-y1tql: Skittish with an Energetic or Patient groom or a Daring rider.
   // Equoria-dmuf0: an active Confident horse takes one point off a staff-personality clash.
   'confident',
   'affectionate',

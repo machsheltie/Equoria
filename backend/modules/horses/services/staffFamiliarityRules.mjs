@@ -16,6 +16,9 @@
  *      (Equoria-p0jtz, owner ruling 2026-12-07, Q-DESK-444), on its own breakdown line;
  *      an active Brave horse finds an Energetic groom or a Daring rider favorable: +1 more
  *      (Equoria-s5zpx, owner ruling 2026-12-07, Q-DESK-513), on its own breakdown line;
+ *      an active Skittish horse finds an Energetic groom or a Daring rider incompatible (-1)
+ *      and a Patient groom favorable (+1) (Equoria-y1tql, owner ruling 2026-12-07,
+ *      Q-DESK-513), on its own breakdown line;
  *      then an active Confident takes one point off a clash: when these personality points
  *      add up below 0 it moves them one step toward 0 (today's -1 becomes 0), never past it
  *      (Equoria-dmuf0, owner ruling 2026-12-07, Q-DESK-513), on its own breakdown line;
@@ -38,8 +41,9 @@
  *   - trainer: the sign of trainerCompatibility (constants/trainerCompatibility.mjs).
  *     Familiarity only: ordinary training stays a flat +5 and nothing here touches it;
  *   - rider: no general table. Only the explicit trait rules: an active Fearful or
- *     Insecure horse finds Daring and Competitive riders incompatible, and an active
- *     Brave horse finds a Daring rider favorable.
+ *     Insecure horse finds Daring and Competitive riders incompatible, an active
+ *     Brave horse finds a Daring rider favorable, and an active Skittish horse finds a
+ *     Daring rider incompatible.
  *
  * Starting score of a genuinely new pair: 0; 5 with People Trusting; 10 for a new
  * rider with Adaptable when any prior rider pair of the horse reached 80. The larger
@@ -148,6 +152,47 @@ export function braveStaffPoints({ kind, staffPersonality, activeTraits }) {
     lower(staffPersonality) === favored
     ? braveFamiliarityRule.points
     : 0;
+}
+
+/**
+ * Skittish (Equoria-y1tql; owner ruling 2026-12-07, Q-DESK-513 A, approved as written in the
+ * bead): an active Skittish horse finds an Energetic groom and a Daring rider incompatible, -1
+ * a day to that pair's familiarity, and Patient handling (a Patient groom) favorable, +1. No
+ * trainer modifier, and every other personality gets nothing from it. It is a staff-personality
+ * term, so it joins the personality points: Confident, Adaptable and Aloof act on it.
+ */
+export const skittishFamiliarityRule = Object.freeze({
+  trait: 'skittish',
+  points: Object.freeze({
+    groom: Object.freeze({ energetic: -1, patient: 1 }),
+    rider: Object.freeze({ daring: -1 }),
+  }),
+});
+
+for (const personality of Object.keys(skittishFamiliarityRule.points.groom)) {
+  if (!groomPersonalityValues.includes(personality)) {
+    throw new Error(
+      `[staffFamiliarityRules] "${personality}" is not a canonical groom personality`,
+    );
+  }
+}
+
+/**
+ * The Skittish points for one pair: -1 for an active Skittish horse with an Energetic groom or
+ * a Daring rider, +1 with a Patient groom, otherwise 0.
+ * @param {{kind:string, staffPersonality:string|null, activeTraits:Set<string>}} input
+ * @returns {number}
+ */
+export function skittishStaffPoints({ kind, staffPersonality, activeTraits }) {
+  if (
+    !activeTraits.has(skittishFamiliarityRule.trait) ||
+    !own(skittishFamiliarityRule.points, kind)
+  ) {
+    return 0;
+  }
+  const byPersonality = skittishFamiliarityRule.points[kind];
+  const personality = lower(staffPersonality);
+  return own(byPersonality, personality) ? byPersonality[personality] : 0;
 }
 
 /**
@@ -331,10 +376,16 @@ export function dailyFamiliarityGain({
   if (bravePoints !== 0) {
     breakdown.push(line('brave', playerTraitLabel('brave'), bravePoints));
   }
+  // Skittish: Energetic groom or Daring rider -1, Patient groom +1, on its own line; part of
+  // the personality points, so Confident, Adaptable and Aloof act on it below.
+  const skittishPoints = skittishStaffPoints({ kind, staffPersonality, activeTraits });
+  if (skittishPoints !== 0) {
+    breakdown.push(line('skittish', playerTraitLabel('skittish'), skittishPoints));
+  }
   // Confident: one point off a clash, once the pairing's points are known. Part of the
   // personality points, so 5-7 below see what is left of the clash.
   const confidentPoints = confidentClashPoints({
-    personalityPoints: compatibility + excitablePoints + bravePoints,
+    personalityPoints: compatibility + excitablePoints + bravePoints + skittishPoints,
     activeTraits,
   });
   if (confidentPoints !== 0) {
@@ -353,7 +404,8 @@ export function dailyFamiliarityGain({
   }
 
   // 5-7 act on the personality points only.
-  let personalityPoints = compatibility + excitablePoints + bravePoints + confidentPoints;
+  let personalityPoints =
+    compatibility + excitablePoints + bravePoints + skittishPoints + confidentPoints;
   if (personalityPoints < 0 && activeTraits.has('adaptable')) {
     breakdown.push(line('adaptable', playerTraitLabel('adaptable'), 1));
     personalityPoints += 1;
