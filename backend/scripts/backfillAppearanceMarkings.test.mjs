@@ -285,3 +285,67 @@ describe('stored blocks this code cannot read', () => {
     expect(after.appearanceTendencies).toEqual(before.appearanceTendencies);
   });
 });
+
+/**
+ * Review round 1, I-1 (general case): a parent whose block is quarantined for
+ * a reason that never clears must not keep its line waiting forever. The
+ * waiting foal is finished with that parent stood in for.
+ */
+describe('a foal waiting on a parent whose block can never become current', () => {
+  const line = {};
+
+  beforeAll(async () => {
+    await horseWith(
+      'stuckSire',
+      {
+        phenotype: { colorName: 'Bay' },
+        tendencies: v1({
+          ordinaryWhite: quarantinedOrdinaryWhiteBlock('legacySeed', [{ code: 'liveMarkingsMissing' }]),
+        }),
+      },
+      line,
+    );
+    await horseWith(
+      'currentDam',
+      { phenotype: showing('star', ['none', 'none', 'coronet', 'none']), tendencies: v1(withBlocks) },
+      line,
+    );
+    await horseWith(
+      'waitingFoal',
+      {
+        phenotype: showing('snip', ['pastern', 'none', 'none', 'none']),
+        tendencies: v1({ provenance: { kind: 'inherited' }, ordinaryWhite: waitingBlock }),
+        sireId: line.stuckSire,
+        damId: line.currentDam,
+      },
+      line,
+    );
+  }, 60000);
+
+  afterAll(async () => {
+    const { count } = await prisma.horse.deleteMany({ where: { id: { in: Object.values(line) } } });
+    expect(count).toBe(Object.values(line).length);
+  });
+
+  it('is finished with the stuck parent stood in for, and the stuck parent is left as it is', async () => {
+    const before = await rows(line);
+    const summary = await backfillAppearanceMarkings({ horseIds: Object.values(line), log: () => {}, apply: true });
+    expect(summary).toMatchObject({
+      scanned: 3,
+      alreadyHasBlocks: 2,
+      awaitingParents: 1,
+      lateInherited: 1,
+      stillAwaitingParents: 0,
+      written: 1,
+    });
+    const after = await rows(line);
+    expect(after.stuckSire.appearanceTendencies).toEqual(before.stuckSire.appearanceTendencies);
+    expect(after.currentDam.appearanceTendencies).toEqual(before.currentDam.appearanceTendencies);
+    const foal = readAppearanceTendencyRecord(after.waitingFoal.appearanceTendencies);
+    expect(foal.record.ordinaryWhite.status).toBe('current');
+    expect(foal.record.ordinaryWhite.problems).toEqual([
+      { code: 'parentOrdinaryWhiteStoodIn', parent: 'sire', reasons: ['liveMarkingsMissing'] },
+    ]);
+    expect(savedWords(foal.record.development)).toEqual(['snip', 'pastern', 'none', 'none', 'none']);
+  });
+});

@@ -11,7 +11,12 @@
 
 import { describe, it, expect } from '@jest/globals';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { developOrdinaryWhiteMasks, legRegions, ordinaryWhiteRegions } from '../services/appearanceMarkingGeometry.mjs';
+import {
+  developOrdinaryWhiteMasks,
+  legRegions,
+  liabilityIntervalsForLiveWord,
+  ordinaryWhiteRegions,
+} from '../services/appearanceMarkingGeometry.mjs';
 import { realizedOrdinaryWhiteLiabilities } from '../services/appearanceMarkingModel.mjs';
 import {
   awaitsParentOrdinaryWhite,
@@ -22,6 +27,7 @@ import {
   developmentBlockProblems,
   liveMarkingWords,
   ordinaryWhiteLabelsOf,
+  quarantinedOrdinaryWhiteBlock,
   readOrdinaryWhiteBlock,
 } from '../services/appearanceMarkingRecord.mjs';
 import {
@@ -186,6 +192,60 @@ describe('a foal', () => {
     ]);
   });
 
+  /**
+   * Review round 1, I-1 (general case): a parent whose block is quarantined
+   * for a reason that never clears (no readable words, a failed build) would
+   * keep every descendant waiting forever. The foal stands that parent in
+   * with a draw from the population prior, as for an unknown parent, and
+   * says so in its problems.
+   */
+  it('a parent whose block can never become current is stood in for; the foal does not wait', () => {
+    const noWords = buildFoundationOrdinaryWhite({
+      markingBias: morganLike,
+      liveMarkings: { colorName: 'Bay' },
+      rng: seededRng(7),
+    });
+    const unreachable = quarantinedOrdinaryWhiteBlock('breedSeed', [{ code: 'liveMarkingsUnreachable' }]);
+    expect(noWords.ordinaryWhite.status).toBe('quarantined');
+    const words = phenotypeShowing('snip', ['coronet', 'none', 'none', 'stocking']);
+    for (const [sireBlock, damBlock, stoodIn] of [
+      [parent(1).ordinaryWhite, noWords.ordinaryWhite, [{ parent: 'dam', reasons: ['liveMarkingsMissing'] }]],
+      [unreachable, parent(2).ordinaryWhite, [{ parent: 'sire', reasons: ['liveMarkingsUnreachable'] }]],
+      [
+        unreachable,
+        noWords.ordinaryWhite,
+        [
+          { parent: 'sire', reasons: ['liveMarkingsUnreachable'] },
+          { parent: 'dam', reasons: ['liveMarkingsMissing'] },
+        ],
+      ],
+    ]) {
+      const foal = buildInheritedOrdinaryWhite({ sireBlock, damBlock, liveMarkings: words, rng: seededRng(8) });
+      expect(foal.ordinaryWhite.status).toBe('current');
+      expect(awaitsParentOrdinaryWhite(foal.ordinaryWhite)).toBe(false);
+      expect(foal.ordinaryWhite.provenance.kind).toBe('inherited');
+      expect(foal.ordinaryWhite.problems).toEqual(
+        stoodIn.map(entry => ({ code: 'parentOrdinaryWhiteStoodIn', ...entry })),
+      );
+      expect(readOrdinaryWhiteBlock(foal.ordinaryWhite).state).toBe('current');
+      expect(savedWords(foal.development)).toEqual(['snip', 'coronet', 'none', 'none', 'stocking']);
+    }
+  });
+
+  it('a parent that is itself waiting for its parents still makes the foal wait (its line resolves first)', () => {
+    const waitingParent = buildInheritedOrdinaryWhite({ sireBlock: undefined, damBlock: undefined, rng: seededRng(9) });
+    expect(awaitsParentOrdinaryWhite(waitingParent.ordinaryWhite)).toBe(true);
+    const foal = buildInheritedOrdinaryWhite({
+      sireBlock: parent(3).ordinaryWhite,
+      damBlock: waitingParent.ordinaryWhite,
+      rng: seededRng(10),
+    });
+    expect(awaitsParentOrdinaryWhite(foal.ordinaryWhite)).toBe(true);
+    expect(foal.ordinaryWhite.problems).toEqual([
+      { code: 'parentOrdinaryWhiteNotCurrent', parent: 'dam', state: 'quarantined' },
+    ]);
+  });
+
   it('the late (backfill) build is deterministic per horse id and honours its words', () => {
     const input = {
       sireBlock: parent(21).ordinaryWhite,
@@ -225,6 +285,62 @@ describe('a legacy horse (the markings backfill)', () => {
     const built = buildLegacySeedOrdinaryWhite({ horseId: 1, phenotype: { colorName: 'Bay' } });
     expect(built.ordinaryWhite.problems).toEqual([{ code: 'liveMarkingsMissing' }]);
     expect(built.development).toBeNull();
+  });
+});
+
+/**
+ * Review round 1, I-1: a seed for which a live word holds at only one scan
+ * point gives a zero-width liability interval. Drawing on it used to throw
+ * past the seed loop and quarantine the block for good, so every descendant
+ * waited forever. Such a seed is a failed attempt: the next seed is tried.
+ */
+describe('a word one seed can show at only one point', () => {
+  const pointSeed = 'd6017a00edcd52003b684a004df3e280';
+  /** A source whose first four draws make the developmental seed `seedHex`, then `rest`. */
+  const startingWithSeed = (seedHex, rest) => {
+    const firsts = seedHex.match(/.{8}/g).map(hex => (parseInt(hex, 16) + 0.5) / 4294967296);
+    let i = 0;
+    return () => (i < firsts.length ? firsts[i++] : rest());
+  };
+  const starOnly = phenotypeShowing('star', ['none', 'none', 'none', 'none']);
+  const starAndSock = phenotypeShowing('star', ['sock', 'none', 'none', 'none']);
+
+  it('the seed really does reach "star" at one point only', () => {
+    expect(liabilityIntervalsForLiveWord({ seed: pointSeed, region: 'face', liveWord: 'star' })).toEqual([
+      [0.044, 0.044],
+    ]);
+  });
+
+  it('a foundation horse moves on to the next seed and keeps its star', () => {
+    const built = buildFoundationOrdinaryWhite({
+      markingBias: morganLike,
+      liveMarkings: starOnly,
+      rng: startingWithSeed(pointSeed, seededRng(956)),
+    });
+    expect(built.ordinaryWhite.status).toBe('current');
+    expect(built.ordinaryWhite.problems).toEqual([]);
+    expect(built.development.seed).not.toBe(pointSeed);
+    expect(savedWords(built.development)).toEqual(['star', 'none', 'none', 'none', 'none']);
+  });
+
+  it('a foal does too', () => {
+    const parent = seed =>
+      buildFoundationOrdinaryWhite({ markingBias: morganLike, colorGenotype: {}, rng: seededRng(seed) }).ordinaryWhite;
+    const built = buildInheritedOrdinaryWhite({
+      sireBlock: parent(61),
+      damBlock: parent(62),
+      liveMarkings: starAndSock,
+      rng: startingWithSeed(pointSeed, seededRng(63)),
+    });
+    expect(built.ordinaryWhite.status).toBe('current');
+    expect(savedWords(built.development)).toEqual(['star', 'sock', 'none', 'none', 'none']);
+  });
+
+  it.each([956, 1176, 1627, 2436])('legacy horse %i showing a star and a sock gets current blocks', horseId => {
+    const built = buildLegacySeedOrdinaryWhite({ horseId, phenotype: starAndSock });
+    expect(built.ordinaryWhite.status).toBe('current');
+    expect(built.ordinaryWhite.problems).toEqual([]);
+    expect(savedWords(built.development)).toEqual(['star', 'sock', 'none', 'none', 'none']);
   });
 });
 

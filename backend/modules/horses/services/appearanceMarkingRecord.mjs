@@ -38,8 +38,16 @@
  * stored development block, and words are always read from it.
  *
  * Every builder never throws: a failure becomes a quarantined block with no
- * development block. A foal whose parent has no current block waits
- * (quarantined) and is finished by the markings backfill.
+ * development block. A foal whose parent has no block yet, or one still
+ * waiting for its own parents, waits (quarantined) and is finished by the
+ * markings backfill. A parent whose block is quarantined for good (no
+ * readable words, a failed build) is stood in for by a draw from the
+ * population prior, as for an unknown parent, and the foal's block lists it
+ * ('parentOrdinaryWhiteStoodIn'), so no line waits forever.
+ *
+ * With words, a seed whose intervals hold no probability (a word reached at a
+ * single scan point) is a failed attempt and the next seed is tried; up to
+ * 64 seeds are tried before 'liveMarkingsUnreachable'.
  *
  * Pure: no database access.
  */
@@ -148,6 +156,28 @@ function readsAs(masks, words) {
   );
 }
 
+/** The draw failures that mean "these intervals cannot be drawn on", not a bug. */
+const unreachableDrawErrors = new Set([
+  'ordinaryWhiteIntervalUnreachable',
+  'ordinaryWhiteDrawExhausted',
+]);
+
+/**
+ * A conditioned draw, or null when the intervals hold no probability for it
+ * (for example a word that holds at a single scan point: a zero-width
+ * interval). Any other error is a bug and still throws.
+ */
+function conditionedDrawOrNull(input) {
+  try {
+    return drawConditionedOrdinaryWhite(input);
+  } catch (error) {
+    if (unreachableDrawErrors.has(error?.message)) {
+      return null;
+    }
+    throw error;
+  }
+}
+
 /**
  * The block and development for a prior. With words, each seed is tried until
  * every word is reachable, and the draw is conditioned on the words; without,
@@ -174,12 +204,17 @@ function realize({ prior, words, facts, nextSeed, rng, provenance }) {
       continue;
     }
     for (let draw = 0; draw < maxConditionedAttempts; draw++) {
-      const drawn = drawConditionedOrdinaryWhite({
+      const drawn = conditionedDrawOrNull({
         centre: prior.centre,
         scale: prior.scale,
         intervals,
         rng,
       });
+      if (drawn === null) {
+        // This seed's intervals hold no probability (a word reached at a
+        // single scan point): a failed attempt, so the next seed is tried.
+        break;
+      }
       const result = finish(seed, { ...drawn, patternShifts }, provenance);
       if (readsAs(result.development.ordinaryWhiteMasks, words)) {
         return result;
@@ -259,17 +294,16 @@ function inherited({
   nextSeed,
 }) {
   try {
-    const sire = readOrdinaryWhiteBlock(sireBlock);
-    const dam = readOrdinaryWhiteBlock(damBlock);
-    const parentProblems = [
-      ['sire', sire],
-      ['dam', dam],
-    ]
-      .filter(([, read]) => read.state !== 'current')
-      .map(([parent, read]) => ({
+    const parents = [
+      ['sire', readOrdinaryWhiteBlock(sireBlock)],
+      ['dam', readOrdinaryWhiteBlock(damBlock)],
+    ];
+    const parentProblems = parents
+      .filter(([, parentRead]) => parentRead.state !== 'current' && !neverCurrent(parentRead))
+      .map(([parent, parentRead]) => ({
         code: 'parentOrdinaryWhiteNotCurrent',
         parent,
-        state: read.state,
+        state: parentRead.state,
       }));
     if (parentProblems.length > 0) {
       return quarantined('inherited', parentProblems);
@@ -278,9 +312,25 @@ function inherited({
     if (read.problems.length > 0) {
       return quarantined('inherited', read.problems);
     }
-    const sireValues = sire.block.breedingValues;
-    const damValues = dam.block.breedingValues;
-    return realize({
+    // A parent whose block can never become current is stood in for by a
+    // draw from the population prior, as for an unknown parent, so its line
+    // is never left waiting. The foal's block says so.
+    const standInMeans = ordinaryWhitePriorMeans().means;
+    const stoodIn = [];
+    const valuesOf = (parent, parentRead) => {
+      if (parentRead.state === 'current') {
+        return parentRead.block.breedingValues;
+      }
+      stoodIn.push({
+        code: 'parentOrdinaryWhiteStoodIn',
+        parent,
+        reasons: parentRead.block.problems.map(problem => problem?.code),
+      });
+      return drawFoundationOrdinaryWhite(standInMeans, rng).breedingValues;
+    };
+    const sireValues = valuesOf(...parents[0]);
+    const damValues = valuesOf(...parents[1]);
+    const built = realize({
       prior: {
         centre: parentAverageOrdinaryWhite(sireValues, damValues),
         scale: mendelianSamplingScale(relatedness.sireInbreeding, relatedness.damInbreeding),
@@ -296,9 +346,23 @@ function inherited({
         conditionedOn: read.words ? 'liveMarkings' : 'nothing',
       },
     });
+    if (stoodIn.length > 0 && built.ordinaryWhite.status === 'current') {
+      built.ordinaryWhite.problems = stoodIn;
+    }
+    return built;
   } catch (error) {
     return quarantined('inherited', [problemFrom(error)]);
   }
+}
+
+/**
+ * Whether a parent's block is quarantined for good: quarantined for any
+ * reason other than waiting for its own parents (no readable words, words no
+ * seed could reach, a failed build). Nothing would ever finish it, so its
+ * foals must not wait for it.
+ */
+function neverCurrent(parentRead) {
+  return parentRead.state === 'quarantined' && !awaitsParentOrdinaryWhite(parentRead.block);
 }
 
 /**

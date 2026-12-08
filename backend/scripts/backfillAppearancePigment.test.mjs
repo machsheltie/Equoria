@@ -22,6 +22,8 @@ import {
   realizedPigmentScoresOf,
 } from '../modules/horses/services/appearancePigmentRecord.mjs';
 import { seededPigmentRandom } from '../modules/horses/services/appearancePigmentModel.mjs';
+import { buildFoundationOrdinaryWhite } from '../modules/horses/services/appearanceMarkingRecord.mjs';
+import { seededRng } from '../__tests__/helpers/seededRng.mjs';
 import { readAppearanceTendencyRecord } from '../modules/horses/services/appearanceTendencyRecord.mjs';
 import { fixtureColor } from '../tests/helpers/fixtureColor.mjs';
 import { gameCalendarDate } from '../utils/gameTime.mjs';
@@ -249,6 +251,69 @@ describe('a stored pigment block this code cannot read', () => {
     }
     const after = await prisma.horse.findUnique({ where: { id: kept.futurePigment } });
     expect(after.appearanceTendencies).toEqual(before.appearanceTendencies);
+  });
+});
+
+/**
+ * Review round 1, M-1: ordinary-white and development blocks (Equoria-8xxnf.13)
+ * this code cannot read are read as absent, but they are not this backfill's
+ * to delete. Adding a pigment block keeps them exactly as stored.
+ */
+describe('ordinary-white blocks this code cannot read', () => {
+  const kept = {};
+  const white = buildFoundationOrdinaryWhite({
+    liveMarkings: {
+      faceMarking: 'star',
+      legMarkings: { frontLeft: 'none', frontRight: 'sock', hindLeft: 'none', hindRight: 'none' },
+    },
+    rng: seededRng(0x51),
+  });
+  const futureWhite = {
+    ordinaryWhite: { ...white.ordinaryWhite, ordinaryWhiteModelVersion: 99 },
+    development: white.development,
+  };
+
+  beforeAll(async () => {
+    await horseWith('futureWhite', { phenotype: { colorName: 'Bay' }, tendencies: v1(fourValues, futureWhite) }, kept);
+    await horseWith('futureWhiteSire', { phenotype: { colorName: 'Bay' }, tendencies: withPigment }, kept);
+    await horseWith('futureWhiteDam', { phenotype: { colorName: 'Bay' }, tendencies: withPigment }, kept);
+    await horseWith(
+      'futureWhiteFoal',
+      {
+        phenotype: { colorName: 'Bay' },
+        tendencies: v1(fourValues, { provenance: { kind: 'inherited' }, pigment: waitingPigment, ...futureWhite }),
+        sireId: kept.futureWhiteSire,
+        damId: kept.futureWhiteDam,
+      },
+      kept,
+    );
+  }, 60000);
+
+  afterAll(async () => {
+    const { count } = await prisma.horse.deleteMany({ where: { id: { in: Object.values(kept) } } });
+    expect(count).toBe(Object.values(kept).length);
+  });
+
+  it('are kept exactly when the pigment block is added, for a seeded horse and a waiting foal', async () => {
+    for (const label of ['futureWhite', 'futureWhiteFoal']) {
+      const stored = (await prisma.horse.findUnique({ where: { id: kept[label] } })).appearanceTendencies;
+      expect(readAppearanceTendencyRecord(stored).ignoredOrdinaryWhite.map(problem => problem.code)).toContain(
+        'wrongOrdinaryWhiteModelVersion',
+      );
+    }
+    const summary = await backfillAppearancePigment({
+      horseIds: [kept.futureWhite, kept.futureWhiteFoal],
+      log: () => {},
+      apply: true,
+    });
+    expect(summary).toMatchObject({ seeded: 1, lateInherited: 1, written: 2, failed: 0 });
+    for (const label of ['futureWhite', 'futureWhiteFoal']) {
+      const after = (await prisma.horse.findUnique({ where: { id: kept[label] } })).appearanceTendencies;
+      expect(readPigmentBlock(after.pigment).state).toBe('current');
+      expect(after.ordinaryWhite).toEqual(futureWhite.ordinaryWhite);
+      expect(after.development).toEqual(futureWhite.development);
+      expect(after.values).toEqual(fourValues);
+    }
   });
 });
 

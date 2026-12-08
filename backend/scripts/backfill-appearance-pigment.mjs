@@ -16,8 +16,11 @@
  *   - A foal whose block waits for its parents' blocks is finished once both
  *     have current ones (buildLateInheritedPigmentBlock, relatedness from the
  *     pedigree). A parent still without one leaves it waiting.
- *   - The four slice 4 tendencies are copied exactly. Quarantined, missing
- *     and unreadable records are left alone (unreadable ones are reported).
+ *   - The four slice 4 tendencies are copied exactly, and so is everything
+ *     else stored in the record (the ordinary-white and development blocks
+ *     of Equoria-8xxnf.13 included, even ones this code cannot read).
+ *     Quarantined, missing and unreadable records are left alone (unreadable
+ *     ones are reported).
  *
  *   - A record whose stored pigment block this code cannot read (malformed,
  *     or from another pigment model version) keeps its four tendencies
@@ -153,9 +156,12 @@ async function planHorse(client, horse, summary) {
     listId(summary.unreadablePigmentIds, horse.id);
     return null;
   }
-  const { record } = read;
-  if (Object.hasOwn(record, 'pigment')) {
-    if (awaitsParentPigment(record.pigment)) {
+  // Written back from the record exactly as stored: ordinary-white and
+  // development blocks the reader ignored (Equoria-8xxnf.13; they may be a
+  // newer model's) are kept, never dropped.
+  const record = parsed(horse.tendenciesText);
+  if (Object.hasOwn(read.record, 'pigment')) {
+    if (awaitsParentPigment(read.record.pigment)) {
       return planWaitingFoal(client, horse, record, summary);
     }
     summary.alreadyHasPigment++;
