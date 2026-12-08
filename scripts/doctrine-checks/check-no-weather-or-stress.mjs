@@ -1856,6 +1856,73 @@ function odfSizesOn(size, base) {
 const odfSizesTooSmall = (sizes) =>
   sizes[0] < minReadablePoints || sizes[1] < minReadablePoints || sizes[2] < minReadablePoints;
 
+// Alternative content (Equoria-8gl14). Office Open XML offers alternatives in
+// an mc:AlternateContent: mc:Choice elements and an mc:Fallback. A reader
+// shows only one of them: Word the first Choice whose namespaces it
+// understands, an older reader the Fallback (nothing when there is none). The
+// alternatives it does not show can sit between the shown letters of a word
+// (Wea<fallback>zz</fallback>ther shows as Weather in Word). Every reading
+// above searches all the alternatives' text; each is also searched once per
+// alternative: showing only the first Choice of every mc:AlternateContent,
+// then only the second, and so on, and last only the Fallback. These
+// readings only add findings. Elements are matched by local name, whatever
+// prefix the markup-compatibility namespace is bound to.
+// The most Choices in one mc:AlternateContent read one by one (real parts
+// have one); past it the file is reported, and the first ones and the
+// Fallback are still read.
+const maxAlternativeChoices = 4;
+const localNameOf = (tagName) => tagName.slice(tagName.indexOf(':') + 1);
+
+// The most Choices directly inside one mc:AlternateContent of the part,
+// found by walking its tags as officeXmlText does.
+function mostAlternativeChoices(source) {
+  const alternateDepths = [];
+  const choiceCounts = [];
+  let most = 0;
+  let depth = 0;
+  let at = 0;
+  while (at < source.length) {
+    const open = source.indexOf('<', at);
+    if (open < 0) break;
+    if (source.startsWith('<![CDATA[', open)) {
+      const cdataEnd = source.indexOf(']]>', open + 9);
+      if (cdataEnd < 0) break;
+      at = cdataEnd + 3;
+      continue;
+    }
+    const close = source.indexOf('>', open + 1);
+    if (close < 0) break;
+    at = close + 1;
+    const marker = source.charCodeAt(open + 1);
+    if (marker === 33 || marker === 63) continue;
+    const closing = marker === 47;
+    let nameEnd = open + (closing ? 2 : 1);
+    const nameStart = nameEnd;
+    while (nameEnd < close && !isTagNameEnd(source.charCodeAt(nameEnd))) nameEnd++;
+    const local = localNameOf(source.slice(nameStart, nameEnd));
+    const empty = !closing && source.charCodeAt(close - 1) === 47;
+    if (closing) {
+      if (alternateDepths.length > 0 && alternateDepths[alternateDepths.length - 1] === depth) {
+        alternateDepths.pop();
+        choiceCounts.pop();
+      }
+      depth--;
+      continue;
+    }
+    const level = empty ? depth + 1 : ++depth;
+    const top = alternateDepths.length - 1;
+    if (local === 'Choice' && top >= 0 && level === alternateDepths[top] + 1) {
+      choiceCounts[top]++;
+      if (choiceCounts[top] > most) most = choiceCounts[top];
+    }
+    if (!empty && local === 'AlternateContent') {
+      alternateDepths.push(level);
+      choiceCounts.push(0);
+    }
+  }
+  return most;
+}
+
 // Parts where the readable or grouped reading may differ from the joined one.
 const formattedRx =
   /<(?:w:r|w:pPr|w:moveFrom|w:del|w:txbxContent|a:r|a:fld|r|office:annotation)[\s/>]|<text:/;
@@ -1882,6 +1949,9 @@ const edgeSpaceRx = /[ \t\r\n]<|>[ \t\r\n]|^[ \t\r\n]|[ \t\r\n]$/;
 // the reading is unchanged. `odfSizes` (with `readable`)
 // selects the sized ODF reading, which also leaves out text whose size,
 // worked out from a base size defined in the part, is too small to read.
+// `alternative` (with any of the above) shows only one alternative of every
+// mc:AlternateContent: the Choice with that index (from 0), or, past its
+// Choices, the Fallback (see maxAlternativeChoices); -1 shows them all.
 function officeXmlText(
   source,
   {
@@ -1892,6 +1962,7 @@ function officeXmlText(
     strictOdf = false,
     odfSizes = false,
     onLimit = null,
+    alternative = -1,
   } = {}
 ) {
   // Grouped: one separator per extra formatting group, each after a text gap
@@ -1953,6 +2024,17 @@ function officeXmlText(
   // whose contents do not count towards the run's formatting (0 when none).
   let propChild = null;
   let harmlessFrom = 0;
+  // Alternative: for each open mc:AlternateContent, its depth, the Choices
+  // met in it so far and the depth of its open shown alternative (0 when
+  // none: its own text, between alternatives, is not shown); and the depth of
+  // the outermost open alternative left out (0 when none).
+  const alternateDepths = [];
+  const alternateChoices = [];
+  const alternateShown = [];
+  let alternateHiddenFrom = 0;
+  const alternateOmitted = () =>
+    alternateHiddenFrom > 0 ||
+    (alternateShown.length > 0 && alternateShown[alternateShown.length - 1] === 0);
   // Grouped: the current run's formatting as an interned id (0 for none),
   // advanced one property at a time so every key stays one property long;
   // the properties counted in the run; a counter bumped when the formatting
@@ -2180,7 +2262,8 @@ function officeXmlText(
   const omitted = () =>
     (shownOnly && (hiddenRun || unshownTextTags.has(enclosing))) ||
     (readable &&
-      (unreadableRun || unshownFrom > 0 || unshownTextTags.has(enclosing) || paraHidden()));
+      (unreadableRun || unshownFrom > 0 || unshownTextTags.has(enclosing) || paraHidden())) ||
+    (alternative >= 0 && alternateOmitted());
   let at = 0;
   while (at < source.length) {
     const open = source.indexOf('<', at);
@@ -2247,12 +2330,15 @@ function officeXmlText(
     if ((closing && blockEndTags.has(tagName)) || (empty && breakTags.has(tagName))) {
       // Readable: a break in unshown text, and the end of a paragraph whose
       // mark is hidden, join the text around them, as Word shows it.
+      // Alternative: so do a break and a block end in an alternative left
+      // out.
       const joined =
-        readable &&
-        (unreadableRun ||
-          unshownFrom > 0 ||
-          (closing && tagName === 'w:p' && markHidden) ||
-          (empty && paraHidden()));
+        (readable &&
+          (unreadableRun ||
+            unshownFrom > 0 ||
+            (closing && tagName === 'w:p' && markHidden) ||
+            (empty && paraHidden()))) ||
+        (alternative >= 0 && alternateOmitted());
       if (!joined) {
         flushGroups();
         out.unit(10);
@@ -2283,9 +2369,43 @@ function officeXmlText(
         if (space) spaces.push(depth * 2 + (space[2] === 'preserve' ? 1 : 0));
       }
     }
-    if (!readable && !grouped) continue;
     // The depth of the element this tag opens, closes or is.
     const level = closing || empty ? depth + 1 : depth;
+    if (alternative >= 0) {
+      const top = alternateDepths.length - 1;
+      if (closing) {
+        if (level === alternateHiddenFrom) alternateHiddenFrom = 0;
+        if (top >= 0 && alternateShown[top] === level) alternateShown[top] = 0;
+        if (top >= 0 && alternateDepths[top] === level) {
+          alternateDepths.pop();
+          alternateChoices.pop();
+          alternateShown.pop();
+        }
+      } else {
+        const local = localNameOf(tagName);
+        if (top >= 0 && level === alternateDepths[top] + 1) {
+          // A child of the open mc:AlternateContent: the alternative this
+          // reading shows, or one it leaves out (any other child too).
+          let shown = false;
+          if (local === 'Choice') {
+            shown = alternateChoices[top] === alternative;
+            alternateChoices[top]++;
+          } else if (local === 'Fallback') {
+            shown = alternative >= alternateChoices[top];
+          }
+          if (!empty) {
+            if (shown) alternateShown[top] = level;
+            else if (alternateHiddenFrom === 0) alternateHiddenFrom = level;
+          }
+        }
+        if (!empty && local === 'AlternateContent') {
+          alternateDepths.push(level);
+          alternateChoices.push(0);
+          alternateShown.push(0);
+        }
+      }
+    }
+    if (!readable && !grouped) continue;
     if (closing) {
       if (level === runDepth) {
         runDepth = 0;
@@ -2606,6 +2726,38 @@ function scanBuffer(rel, name, buffer, findings, depth, budget = null) {
         true,
       ],
     ];
+    // Alternative content: the Office Open XML readings above once per
+    // alternative a reader may show (see maxAlternativeChoices), after them.
+    const choices = source.includes('AlternateContent') ? mostAlternativeChoices(source) : 0;
+    if (choices > 0) {
+      if (choices > maxAlternativeChoices) {
+        // Reported once the readings above have run (as the grouped
+        // reading's limits are), and it never ends the search.
+        passes.push([
+          () => {
+            onLimit(
+              `an mc:AlternateContent has more than ${maxAlternativeChoices} Choices; words split across the alternatives past them cannot be judged, so simplify it`
+            );
+            return null;
+          },
+          false,
+        ]);
+      }
+      const shown = Array.from({ length: Math.min(choices, maxAlternativeChoices) }, (_, i) => i);
+      for (const alternative of [...shown, Infinity]) {
+        const read = (options) => officeXmlText(source, { ...options, alternative });
+        passes.push(
+          [() => read({}), true],
+          [() => (kept ? read({ kept: true }) : null), true],
+          [() => (hides ? read({ shownOnly: true }) : null), true],
+          [() => (hides && kept ? read({ kept: true, shownOnly: true }) : null), true],
+          [() => (formatted ? read({ readable: true }) : null), true],
+          [() => (formatted && kept ? read({ kept: true, readable: true }) : null), true],
+          [() => (formatted ? read({ grouped: true, onLimit }) : null), true],
+          [() => (formatted && kept ? read({ kept: true, grouped: true, onLimit }) : null), true]
+        );
+      }
+    }
   } else {
     // Browsers (svg, html), JSX, Markdown and HTML built in code show a
     // character reference as its character (We&#97;ther), and HTML needs no
