@@ -24,6 +24,9 @@ import {
 } from '../services/apiResponseOptimizationService.mjs';
 import logger from '../utils/logger.mjs';
 import { recordRouteTiming, routeKeyFor } from '../utils/answerTimings.mjs';
+// Equoria-tt62f.6: the health panel's cache counter, by path (a narrow entry that is
+// not on the staff barrel; see the file's header).
+import { recordCacheAnswer } from '../modules/staff/services/responsePerformanceMetrics.mjs';
 
 /**
  * Response optimization middleware
@@ -276,6 +279,9 @@ export function performanceMonitoring(options = {}) {
         const duration = endTime - startTime;
         // Equoria-brh8c: per-route answer times for the owner's server speed panel.
         recordRouteTiming(routeKeyFor(req), duration, slowRequestThreshold);
+        // Equoria-tt62f.6: the same finished requests, counted for "answered from the
+        // cache": a 304 means the player's browser already held the answer.
+        recordCacheAnswer(res.statusCode === 304);
 
         if (logSlowRequests && duration > slowRequestThreshold) {
           logger.warn(

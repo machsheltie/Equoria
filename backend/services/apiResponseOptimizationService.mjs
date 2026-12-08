@@ -23,7 +23,13 @@ import logger from '../utils/logger.mjs';
 // samples, Equoria-cmw85.30) lives in the staff module, whose server health panel
 // is its reader; the staff health path no longer imports this file. Re-exported
 // below so existing callers keep importing getPerformanceMetrics from here.
-import { getPerformanceMetrics, recordSerializationTime } from '../modules/staff/index.mjs';
+// Equoria-tt62f.6: imported by path (a narrow entry that imports nothing), not through
+// the staff barrel, so loading this service does not load the whole staff module and
+// the writer stays off the barrel's public surface.
+import {
+  getPerformanceMetrics,
+  recordSerializationTime,
+} from '../modules/staff/services/responsePerformanceMetrics.mjs';
 
 export { getPerformanceMetrics };
 

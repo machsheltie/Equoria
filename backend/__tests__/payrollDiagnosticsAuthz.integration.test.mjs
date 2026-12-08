@@ -584,4 +584,39 @@ describe("the server's memory and speed", () => {
     expect(res.status).toBe(200);
     expect(res.body.health.speed.averagePackingMs).toEqual(expect.any(Number));
   }, 60_000);
+
+  // Equoria-tt62f.6: nothing counted cache answers, so the percent above was always 0
+  // and its assertion could not fail. An answer the player's browser already held
+  // (304 Not Modified) is answered from the cache; every other answer is not.
+  it('counts answers the browser already held as answered from the cache', async () => {
+    const counts = () => {
+      const metrics = getPerformanceMetrics();
+      return {
+        answers: metrics.totalRequests,
+        fromCache: Math.round(metrics.cacheHitRate * metrics.totalRequests),
+      };
+    };
+    const breeds = '/api/v1/breeds';
+    const first = await get(breeds, owner, ownerDevice);
+    expect(first.status).toBe(200);
+    expect(first.headers.etag).toEqual(expect.any(String));
+
+    const before = counts();
+    const repeats = 3;
+    for (let i = 0; i < repeats; i++) {
+      const again = await get(breeds, owner, ownerDevice).set('If-None-Match', first.headers.etag);
+      expect(again.status).toBe(304);
+    }
+    const fresh = await get(breeds, owner, ownerDevice);
+    expect(fresh.status).toBe(200);
+    const after = counts();
+
+    expect(after.fromCache - before.fromCache).toBe(repeats);
+    expect(after.answers - before.answers).toBe(repeats + 1);
+
+    const read = readServerHealth();
+    expect(read.speed.cachedAnswersPercent).toBeGreaterThan(0);
+    expect(read.speed.cachedAnswersPercent).toBe(Math.round((after.fromCache / after.answers) * 100));
+    expect(read.report).toContain(`Answers served from the cache: ${read.speed.cachedAnswersPercent}%.`);
+  }, 60_000);
 });

@@ -11,7 +11,8 @@
  *    the early signal for a leaked SSE subscription.
  *
  * Real modules, no mocks. Date.now is stepped for the metrics test only because
- * the metric is keyed by millisecond timestamp.
+ * the metric was keyed by millisecond timestamp (Equoria-tt62f.6 keys it by
+ * sample number; the second metrics test holds the clock still to prove it).
  */
 
 import { describe, it, expect, afterEach, jest } from '@jest/globals';
@@ -35,6 +36,21 @@ describe('serializationTime metric (Equoria-cmw85.30)', () => {
     const samples = Object.keys(getPerformanceMetrics().serializationTime);
     expect(samples.length).toBeGreaterThan(0);
     expect(samples.length).toBeLessThanOrEqual(1000);
+  });
+
+  // Equoria-tt62f.6: samples were keyed by the millisecond, so answers packed in the
+  // same millisecond overwrote one another and the health panel's average counted
+  // only one of them. Holds whether or not the window above is already full.
+  it('keeps every sample, even when several answers are packed in the same millisecond', () => {
+    jest.spyOn(Date, 'now').mockReturnValue(1_900_000_000_000);
+    const before = Object.keys(getPerformanceMetrics().serializationTime).length;
+
+    for (let i = 0; i < 3; i++) {
+      SerializationService.optimizeResponse({ n: i }, { compress: false });
+    }
+
+    const after = Object.keys(getPerformanceMetrics().serializationTime).length;
+    expect(after).toBe(Math.min(before + 3, 1000));
   });
 });
 

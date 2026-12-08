@@ -38,12 +38,9 @@ export { blockedWordRefusal, forumWordVerdict } from './services/forumWordServic
 // Equoria-brh8c: payroll failures are recorded by the grooms and riders modules and
 // re-run through a port the app layer fills (staff cannot import either module).
 export { recordPayrollFailure } from './services/payrollFailureLog.mjs';
-// Equoria-tt62f.5: the response serializer (services/apiResponseOptimizationService.mjs)
-// records each packing time here; the server health panel reads the same store.
-export {
-  getPerformanceMetrics,
-  recordSerializationTime,
-} from './services/responsePerformanceMetrics.mjs';
+// Equoria-tt62f.6: the response metrics store (services/responsePerformanceMetrics.mjs)
+// is deliberately NOT exported here. Its writers are response-layer files that import
+// it by path; no module may write the owner's health numbers.
 export { registerPayrollReplays } from './services/payrollReplayPort.mjs';
 export {
   retireStaffCheckinCodesTx,
