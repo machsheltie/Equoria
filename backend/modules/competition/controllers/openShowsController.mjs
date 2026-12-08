@@ -271,6 +271,10 @@ export async function listOpenShows(req, res) {
       if (!userId) {
         return res.status(401).json({ success: false, message: 'Authentication required' });
       }
+      // Hide shows the player entered and shows any horse the player now
+      // owns is already in, whoever entered it: the search follows the
+      // horse after a mid-window sale (owner ruling Q-DESK-512 B,
+      // Equoria-62nke). The seller keeps the entry and its result (q256).
       andConditions.push({
         entries: {
           none: {

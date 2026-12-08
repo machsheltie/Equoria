@@ -246,8 +246,10 @@ export const competitionsApi = {
   /**
    * Scouting (Equoria-lfkw1, UX-spec 11.3.5 / Journey 4). Returns the REAL
    * entered field for an open show: per entered horse breed / level /
-   * top-3 stats / owner, plus header (entry count, max, days remaining,
-   * status). Used by CompetitionFieldPreview.
+   * top-3 stats / entrant (`ownerId` and `ownerName` name the player who
+   * entered the horse, not its current owner after a sale; q256), plus
+   * header (entry count, max, days remaining, status). Used by
+   * CompetitionFieldPreview.
    */
   getShowField: (showId: number) =>
     apiClient.get<ShowFieldResponse>(`/api/v1/competition/show/${showId}/entries`),

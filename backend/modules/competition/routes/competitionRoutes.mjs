@@ -95,8 +95,9 @@ router.get('/show/:showId/results', queryRateLimiter, async (req, res) => {
  *
  * Authenticated (the whole /api/competition router is mounted under the
  * app's authRouter, which applies authenticateToken). Scouting is a
- * logged-in player action during the 7-day entry window. No ownership data
- * beyond the owner's display name is exposed.
+ * logged-in player action during the 7-day entry window. No player data
+ * beyond the entrant's user id (`ownerId`) and display name (`ownerName`)
+ * is exposed.
  */
 router.get(
   '/show/:showId/entries',
