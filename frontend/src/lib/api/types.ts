@@ -249,6 +249,9 @@ export interface HorseSummary extends SimpleHorseStats {
   titlePoints?: number;
   // Equipped tack (JSON field) — includes item IDs and <category>_condition values
   tack?: Record<string, unknown>;
+  // Equoria-67wi8: slot -> the worn item's authored name (horse page read only);
+  // a slot whose id the server could not name is absent.
+  tackNames?: Record<string, string>;
   // Feed-system redesign 2026-04-29 (A11): equipped feed tier (per-horse)
   // and the three derived health bands injected by the backend serializer
   // (backend/utils/horseHealth.mjs withHealth()).

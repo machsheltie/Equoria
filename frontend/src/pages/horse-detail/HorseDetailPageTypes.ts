@@ -55,6 +55,8 @@ export interface Horse {
   };
   // Equipped tack — JSON field from Prisma; includes item IDs + <category>_condition values
   tack?: Record<string, unknown>;
+  // Equoria-67wi8: slot -> the worn item's authored name, from the tack catalogue.
+  tackNames?: Record<string, string>;
   // Phenotype JSONB — colorName is the player-visible color (Equoria-lsi5),
   // the one source of a horse's color; the UI shows 'not recorded' when it is
   // absent (Equoria-iwy3).

@@ -151,6 +151,7 @@ export function normalizeHorseDetail(raw: HorseSummary): Horse {
       damId: raw.damId ?? undefined,
     },
     tack: raw.tack,
+    tackNames: isRecord(raw.tackNames) ? raw.tackNames : {},
     // Equoria-lsi5 + Equoria-iwy3: the render layer shows phenotype.colorName,
     // else 'not recorded'.
     phenotype: phenotypeRecord

@@ -2,6 +2,11 @@
  * TackTab — lists equipped tack items. Tack does not degrade with use,
  * so no condition / repair UI here.
  * Equoria-kdduk: extracted from HorseDetailPage.tsx.
+ *
+ * Equoria-67wi8: each item reads by its authored name, which the horse page
+ * read sends in `tackNames` from the tack catalogue. Players never see a stored
+ * id (owner ruling 2026-10-23): an item the server could not name reads
+ * "Unnamed <slot>".
  */
 
 import React from 'react';
@@ -21,6 +26,12 @@ const tackDisplayCategories = [
   { key: 'girth', label: 'Girth' },
   { key: 'breastplate', label: 'Breastplate' },
 ];
+
+/** The worn item's authored name, or an unnamed piece of its slot. */
+function wornItemName(horse: Horse, key: string, label: string): string {
+  const name = horse.tackNames?.[key];
+  return typeof name === 'string' && name.trim() !== '' ? name : `Unnamed ${label.toLowerCase()}`;
+}
 
 const TackTab: React.FC<{ horse: Horse }> = ({ horse }) => {
   const tack = horse.tack;
@@ -52,7 +63,7 @@ const TackTab: React.FC<{ horse: Horse }> = ({ horse }) => {
       <h3 className="type-section-heading mb-4">Equipped Tack</h3>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {equippedItems.map(({ key, label }) => {
-          const itemId = tack[key] as string;
+          const itemName = wornItemName(horse, key, label);
           return (
             <Surface
               key={key}
@@ -63,7 +74,7 @@ const TackTab: React.FC<{ horse: Horse }> = ({ horse }) => {
               <span className="fantasy-caption text-[var(--text-secondary)] capitalize block mb-1">
                 {label}
               </span>
-              <p className="fantasy-body text-[var(--text-primary)] text-sm truncate">{itemId}</p>
+              <p className="fantasy-body text-[var(--text-primary)] text-sm truncate">{itemName}</p>
             </Surface>
           );
         })}

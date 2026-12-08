@@ -17,6 +17,7 @@ import {
   getPendingStudRequestsForDams,
 } from '../services/horseRouteQueries.mjs';
 import { breedingStateFields } from '../services/breedingPairRules.mjs';
+import { equippedTackNames } from '../services/equippedTackNames.mjs';
 import logger from '../../../utils/logger.mjs';
 import { hasStaffCheckin, satisfiesRole } from '../../staff/index.mjs';
 import { withHealth } from '../../../utils/horseHealth.mjs';
@@ -233,6 +234,8 @@ router.get(
         data: {
           ...horse,
           ...breedingStateFields(req.horse, pendingByDam.get(req.horse.id) ?? null),
+          // Equoria-67wi8: the Tack tab names worn items, never their stored ids.
+          tackNames: equippedTackNames(req.horse.tack),
         },
       });
     } catch (error) {
