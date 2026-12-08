@@ -263,3 +263,139 @@ describe('a population-scoped assay fails closed when no breed is given', () => 
     ).toEqual({ valid: true, errors: [] });
   });
 });
+
+// Equoria-8xxnf.25 (8xxnf.10 blind review 2, Minors 3-5): every gate check fails
+// closed. No judgment date, no known build and a catalog that contradicts the
+// variant registry each refuse instead of skipping the check.
+describe('the assay gate refuses instead of skipping a check it cannot make', () => {
+  const sw1Assay = Object.values(assayRegistry).find(entry => entry.targetId === 'MITF_SW1');
+  const sw1Call = { variantId: 'MITF_SW1', assembly: 'EquCab3.0', callKind: 'INDEL', assayId: sw1Assay.assayId };
+  const genomeWith = call => ({
+    schemaVersion: 2,
+    sexChromosomes: 'XX',
+    chromosomes: {
+      ECA16: {
+        copies: [
+          { copyId: 'A', phasedVariants: [{ ...call, phaseQuality: 'DIRECT' }] },
+          { copyId: 'B', phasedVariants: [] },
+        ],
+        unphasedCalls: [],
+        phaseResolution: 'RESOLVED',
+      },
+    },
+    unplacedCalls: [],
+    legacyObservations: [],
+    legacyRawValues: [],
+    migrationProvenance: null,
+  });
+
+  it('refuses a new disclosure judged with no asOfDate instead of judging it as of the audit cutoff', () => {
+    expect(sw1Assay.reportedAssembly).toBeNull();
+    for (const options of [undefined, {}, { asOfDate: undefined }, { asOfDate: null }]) {
+      expect(evaluateAssayForDisclosure(sw1Assay.assayId, options)).toMatchObject({
+        eligible: false,
+        reason: 'asOfDateRequired',
+        disclosureClass: 'none',
+        claimsCausalMutation: false,
+      });
+    }
+    const linkage = validateAssayCallLinkage(sw1Call);
+    expect(linkage.valid).toBe(false);
+    expect(linkage.errors.map(e => e.code)).toContain('asOfDateRequired');
+
+    const genomeCheck = validateGenomeAssays(genomeWith(sw1Call));
+    expect(genomeCheck.valid).toBe(false);
+    expect(genomeCheck.errors.map(e => e.code)).toContain('asOfDateRequired');
+
+    // The same call is accepted once a date is given, and an archived result needs no date.
+    expect(validateAssayCallLinkage(sw1Call, { asOfDate: '2026-12-07' })).toEqual({ valid: true, errors: [] });
+    expect(validateAssayCallLinkage(sw1Call, { allowHistorical: true })).toEqual({ valid: true, errors: [] });
+  });
+
+  it('checks the build against the target registry mappings when the assay records no assembly', () => {
+    // SW1 is mapped on EquCab3.0 only; the VGL entry records no assembly.
+    for (const assembly of ['EquCab2.0', 'UNMAPPED', undefined, null, '']) {
+      const call = { ...sw1Call, assembly };
+      for (const options of [{ asOfDate: '2026-12-07' }, { allowHistorical: true }]) {
+        const linkage = validateAssayCallLinkage(call, options);
+        expect([assembly, linkage.valid]).toEqual([assembly, false]);
+        expect(linkage.errors.map(e => e.code)).toContain('assayAssemblyMismatch');
+      }
+    }
+    const genomeCheck = validateGenomeAssays(genomeWith({ ...sw1Call, assembly: 'EquCab2.0' }), {
+      asOfDate: '2026-12-07',
+    });
+    expect(genomeCheck.valid).toBe(false);
+    expect(genomeCheck.errors.map(e => e.code)).toContain('assayAssemblyMismatch');
+
+    // A target mapped on both builds accepts either when the assay names none.
+    const registry = assayModule.createAssayRegistry([
+      fixtureEntry({
+        assayId: 'fixturePatn1NoBuildV1',
+        targetId: 'RFWD3_PATN1',
+        targetKind: 'linkedMarker',
+        availability: 'available',
+      }),
+    ]);
+    for (const assembly of ['EquCab3.0', 'EquCab2.0']) {
+      expect(
+        validateAssayCallLinkage(
+          { variantId: 'RFWD3_PATN1', assembly, callKind: 'SNV', assayId: 'fixturePatn1NoBuildV1' },
+          { asOfDate: '2026-12-07', registry },
+        ),
+      ).toEqual({ valid: true, errors: [] });
+    }
+  });
+
+  it('refuses with assayAssemblyUnknown when neither the assay nor the target names a real build', () => {
+    // nd1 is recorded UNMAPPED, and its catalog entry records no assembly.
+    const nd1Assay = Object.values(assayRegistry).find(entry => entry.targetId === 'TBX3_nd1');
+    expect(nd1Assay.reportedAssembly).toBeNull();
+    for (const assembly of ['EquCab3.0', 'EquCab2.0', 'UNMAPPED']) {
+      const linkage = validateAssayCallLinkage(
+        { variantId: 'TBX3_nd1', assembly, callKind: 'INSERTION', assayId: nd1Assay.assayId },
+        { allowHistorical: true },
+      );
+      expect([assembly, linkage.valid]).toEqual([assembly, false]);
+      expect(linkage.errors.map(e => e.code)).toContain('assayAssemblyUnknown');
+    }
+  });
+
+  it('refuses an assay whose catalog marker status contradicts the variant registry', () => {
+    const registry = assayModule.createAssayRegistry([
+      fixtureEntry({
+        assayId: 'fixturePatn1AsDirectV1',
+        targetId: 'RFWD3_PATN1',
+        targetKind: 'directVariant',
+        availability: 'available',
+      }),
+      fixtureEntry({
+        assayId: 'fixtureSw1AsMarkerV1',
+        targetId: 'MITF_SW1',
+        targetKind: 'linkedMarker',
+        availability: 'available',
+      }),
+    ]);
+    for (const assayId of ['fixturePatn1AsDirectV1', 'fixtureSw1AsMarkerV1']) {
+      expect(evaluateAssayForDisclosure(assayId, { asOfDate: '2026-12-07', registry })).toMatchObject({
+        eligible: false,
+        reason: 'assayTargetKindMismatch',
+        disclosureClass: 'none',
+        resultLabelKind: null,
+        claimsCausalMutation: false,
+      });
+    }
+    // Archived calls are checked too: a wrong catalog entry never validates a marker as a direct call.
+    const archived = validateAssayCallLinkage(
+      { variantId: 'RFWD3_PATN1', assembly: 'EquCab3.0', callKind: 'SNV', assayId: 'fixturePatn1AsDirectV1' },
+      { allowHistorical: true, registry },
+    );
+    expect(archived.valid).toBe(false);
+    expect(archived.errors.map(e => e.code)).toContain('assayTargetKindMismatch');
+    const current = validateAssayCallLinkage(
+      { variantId: 'RFWD3_PATN1', assembly: 'EquCab3.0', callKind: 'SNV', assayId: 'fixturePatn1AsDirectV1' },
+      { asOfDate: '2026-12-07', registry },
+    );
+    expect(current.errors.filter(e => e.code === 'assayTargetKindMismatch')).toHaveLength(1);
+  });
+});

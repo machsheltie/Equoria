@@ -17,6 +17,12 @@
  *   - Linked-marker assays (KIT_RN1/RN2/RN3, RFWD3_PATN1) always carry
  *     disclosureClass 'linkedMarker' and claimsCausalMutation false.
  *   - A population-scoped assay fails closed: no population, no disclosure.
+ *   - Every check fails closed (Equoria-8xxnf.25): no asOfDate, no disclosure
+ *     (never judged as of an assumed date); an assay with no recorded build is
+ *     checked against its target's mapped builds, and refused when there is
+ *     none; a catalog targetKind that contradicts the variant registry's
+ *     marker status is refused. The verification-age window waits on an owner
+ *     ruling, so lastVerified age is not yet bounded.
  *   - Archived historical results retain their original assayId/assayVersion
  *     even after an assay is discontinued or superseded.
  *   - Appearance-only (q410): zero health genetics, disease risk, or vet hooks.
@@ -29,7 +35,7 @@
 
 import { getVariant } from './appearanceVariantRegistry.mjs';
 import { validateAppearanceGenome } from './appearanceGenome.mjs';
-import { assayCutoffDate, buildAssayEntry, rawAssayEntries } from './appearanceAssayData.mjs';
+import { buildAssayEntry, rawAssayEntries } from './appearanceAssayData.mjs';
 
 export { buildAssayEntry };
 
@@ -122,17 +128,73 @@ function isIsoDate(value) {
 /** Tiers whose records may never be offered as an established commercial result (§18.4). */
 const nonCommercialTiers = new Set(['cCandidate', 'qQuantitativeOrUnresolved', 'xGameplayOnly']);
 
+const linkedAssociationKinds = new Set(['linkedMarker', 'linkedHaplotypeMarker']);
+
+/**
+ * Whether the variant registry records a target as a linked marker rather
+ * than a direct variant. Any marker signal on the record counts.
+ *
+ * @param {object} target
+ * @returns {boolean}
+ */
+function isRegistryMarker(target) {
+  return (
+    linkedAssociationKinds.has(target.associationKind) ||
+    target.evidence?.detectionBasis === 'linkedMarkerAssayPossible' ||
+    target.callKind === 'haplotypeMarker'
+  );
+}
+
+/**
+ * Whether the catalog's direct-vs-marker status for an assay contradicts the
+ * variant registry's record of its target (Equoria-8xxnf.25). An unknown
+ * target is left to the target checks.
+ *
+ * @param {object} assay
+ * @param {object|null} target
+ * @returns {boolean}
+ */
+function targetKindConflicts(assay, target) {
+  if (!target) {
+    return false;
+  }
+  return (assay.targetKind === 'linkedMarker') !== isRegistryMarker(target);
+}
+
+/**
+ * The builds a call for this assay may be reported on: the assay's recorded
+ * assembly, or when the provider's build is unknown, every real build the
+ * target is mapped on (Equoria-8xxnf.25). Empty when neither names a build.
+ *
+ * @param {object} assay
+ * @returns {Set<string>}
+ */
+function acceptedAssemblies(assay) {
+  if (assay.reportedAssembly) {
+    return new Set([assay.reportedAssembly]);
+  }
+  const target = getVariant(assay.targetId);
+  return new Set(
+    (target?.mappings ?? [])
+      .map(mapping => mapping.assembly)
+      .filter(
+        assembly => typeof assembly === 'string' && assembly !== '' && assembly !== 'UNMAPPED',
+      ),
+  );
+}
+
 /**
  * Evaluate whether an assay may be used for a new commercial disclosure on a
  * given date and population (§18.2). Never throws. A population-scoped assay
- * with no population given is refused (fails closed).
+ * with no population given is refused (fails closed), and so is a call with
+ * no asOfDate: the gate never judges as of an assumed date.
  *
  * @param {string} assayId
- * @param {{ asOfDate?: string, population?: string, registry?: Record<string, object> }} [options]
+ * @param {{ asOfDate: string, population?: string, registry?: Record<string, object> }} [options]
  */
 export function evaluateAssayForDisclosure(
   assayId,
-  { asOfDate = assayCutoffDate, population, registry = assayRegistry } = {},
+  { asOfDate, population, registry = assayRegistry } = {},
 ) {
   const assay = getAssay(assayId, { registry });
   const deny = reason => ({
@@ -145,6 +207,9 @@ export function evaluateAssayForDisclosure(
 
   if (!assay) {
     return deny('unknownAssay');
+  }
+  if (asOfDate === undefined || asOfDate === null) {
+    return deny('asOfDateRequired');
   }
   if (!isIsoDate(asOfDate)) {
     return deny('invalidAsOfDate');
@@ -180,6 +245,11 @@ export function evaluateAssayForDisclosure(
   ) {
     return deny('targetNotEligibleForCommercialDisclosure');
   }
+  // The catalog's marker status must agree with the variant registry, so a
+  // mistyped catalog entry never shows a marker as a direct call or the reverse.
+  if (targetKindConflicts(assay, target)) {
+    return deny('assayTargetKindMismatch');
+  }
 
   const isLinked = assay.targetKind === 'linkedMarker';
   // A linked marker is disclosed as an associated haplotype (spec §16 class 2),
@@ -209,8 +279,10 @@ export function evaluateAssayForDisclosure(
 
 /**
  * Validate a MolecularVariantCall against its linked AssayRegistryEntry,
- * checking target match, reported assembly, callKind compatibility, and
- * effective-date eligibility (with allowHistorical for archived results).
+ * checking target match, reported assembly (or the target's mapped builds
+ * when the assay records none), catalog-vs-registry marker status, callKind
+ * compatibility, and effective-date eligibility (with allowHistorical for
+ * archived results). A new call needs asOfDate; an archived one does not.
  *
  * @param {object} call
  * @param {{ asOfDate?: string, population?: string, allowHistorical?: boolean,
@@ -219,12 +291,7 @@ export function evaluateAssayForDisclosure(
  */
 export function validateAssayCallLinkage(
   call,
-  {
-    asOfDate = assayCutoffDate,
-    population,
-    allowHistorical = false,
-    registry = assayRegistry,
-  } = {},
+  { asOfDate, population, allowHistorical = false, registry = assayRegistry } = {},
 ) {
   const errors = [];
   if (
@@ -251,10 +318,24 @@ export function validateAssayCallLinkage(
       detail: `Assay ${assay.assayId} targets ${assay.targetId}, got ${call.variantId}`,
     });
   }
-  if (assay.reportedAssembly && call.assembly !== assay.reportedAssembly) {
+  // A missing provider build never skips the check: it falls back to the
+  // target's mapped builds, and refuses when neither names one.
+  const assemblies = acceptedAssemblies(assay);
+  if (assemblies.size === 0) {
+    errors.push({
+      code: 'assayAssemblyUnknown',
+      detail: `Assay ${assay.assayId} records no assembly and ${assay.targetId} has no mapped build`,
+    });
+  } else if (!assemblies.has(call.assembly)) {
     errors.push({
       code: 'assayAssemblyMismatch',
-      detail: `Assay ${assay.assayId} reports ${assay.reportedAssembly}, got ${call.assembly}`,
+      detail: `Assay ${assay.assayId} accepts ${[...assemblies].join(' or ')}, got ${call.assembly}`,
+    });
+  }
+  if (targetKindConflicts(assay, getVariant(assay.targetId))) {
+    errors.push({
+      code: 'assayTargetKindMismatch',
+      detail: `Assay ${assay.assayId} lists ${assay.targetKind}, but the variant registry disagrees for ${assay.targetId}`,
     });
   }
   const allowedKinds = allowedCallKindsByTargetKind[assay.targetKind];
@@ -270,7 +351,7 @@ export function validateAssayCallLinkage(
       population,
       registry,
     });
-    if (!disclosure.eligible) {
+    if (!disclosure.eligible && !errors.some(error => error.code === disclosure.reason)) {
       errors.push({
         code: disclosure.reason,
         detail: `Assay ${assay.assayId} not eligible: ${disclosure.reason}`,
