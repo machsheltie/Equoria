@@ -117,7 +117,7 @@ router.get(
  * @swagger
  * /api/grooms/{groomId}/horses/{horseId}/synergy:
  *   get:
- *     summary: Preview how a groom's personality suits a horse's temperament, as a word (positive, neutral or negative; 31D-4, Q-DESK-505).
+ *     summary: The groom's revealed likes and dislikes that bear on this horse, in words; nothing about fit or personality before the groom's stars reveal it (31D-4, Q-DESK-505, Q-DESK-517 B).
  *     tags: [Grooms]
  *     security:
  *       - bearerAuth: []

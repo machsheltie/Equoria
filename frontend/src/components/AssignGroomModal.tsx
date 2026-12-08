@@ -24,11 +24,19 @@
  * place. If the assignment is refused, the dialog comes back with the reason
  * beside the button and the player's choice kept. Old contract: a 1-5
  * priority select, a notes box, and a success banner held for 1.5 seconds.
+ *
+ * Owner rulings Q-DESK-505 (2026-12-07) and Q-DESK-517 B (2026-12-08,
+ * Equoria-t8i6m): the screen shows nothing about fit, the groom's personality
+ * included, until the groom's stars reveal it. How a revealed like or dislike
+ * should appear here has no ruling yet, so the screen shows none and does not
+ * ask the synergy route. Old contract: a per-row synergy badge for a horse with
+ * a temperament ('+25% bonding', later 'Personalities suit each other' /
+ * 'Personalities clash'), fed by a `horseTemperament` prop.
  */
 
 import React, { useState, useEffect } from 'react';
-import { User, AlertCircle, Sparkles } from 'lucide-react';
-import { useAssignGroom, useGroomHorseSynergy } from '../hooks/api/useGrooms';
+import { User, AlertCircle } from 'lucide-react';
+import { useAssignGroom } from '../hooks/api/useGrooms';
 import type { Groom } from '@/lib/api-client';
 import { actionMessageFor, assignStaffRefusalCodes } from '@/lib/http/actionMessage';
 import { Button } from '@/components/ui/button';
@@ -52,57 +60,7 @@ interface AssignGroomModalProps {
   horseName: string;
   onAssignmentComplete?: (_assignment: unknown) => void;
   availableGrooms?: Groom[];
-  /**
-   * Equoria-atb6 (31D-FE-2) — horse temperament. When non-null, each groom
-   * row renders a synergy-preview badge fetched from
-   * GET /api/v1/grooms/:groomId/horses/:horseId/synergy. When null (legacy
-   * horse with no temperament), badges are hidden entirely — no fetches
-   * fire, so there is no N+1 storm.
-   */
-  horseTemperament?: string | null;
 }
-
-/**
- * Equoria-atb6 (31D-FE-2) — Synergy preview badge for a single groom row.
- *
- * Renders the pairing's fit in words when it is positive or negative. Hides
- * when the fit is neutral (silence-is-golden — no clutter for non-matching pairs)
- * or when the synergy preview hasn't loaded yet.
- *
- * Owner ruling Q-DESK-505 (2026-12-07, Equoria-tj2j9) with q164 (words, not
- * numbers): no percentage and no tooltip. Old contract: '+25% bonding' with the
- * route's '+25% bonding (Nervous x patient)' message as the title. The words are
- * the familiarity panel's existing phrases until Stacey answers Equoria-qwuos.
- *
- * The hook is per-pair which means N grooms = N HTTP requests on first
- * paint, but each is cached separately (5 min staleTime in the hook), and
- * the badge is only mounted when horseTemperament is non-null. Bulk-fetch
- * is not justified at typical groom-list sizes (≤10) and would require a
- * new endpoint.
- */
-const SynergyBadge: React.FC<{ groomId: number; horseId: number }> = ({ groomId, horseId }) => {
-  const { data } = useGroomHorseSynergy(groomId, horseId);
-  if (!data || (data.fit !== 'positive' && data.fit !== 'negative')) return null;
-
-  const sign = data.fit;
-  // Role tokens replace the raw emerald/rose palette (D-11/D-12)
-  const colorClass =
-    sign === 'positive'
-      ? 'bg-[var(--badge-success-bg)] border-[var(--role-success-border)] text-[var(--status-success)]'
-      : 'bg-[var(--badge-danger-bg)] border-[var(--role-danger-border)] text-[var(--status-danger)]';
-  const label = sign === 'positive' ? 'Personalities suit each other' : 'Personalities clash';
-
-  return (
-    <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[var(--radius-sm)] border text-xs font-medium ${colorClass}`}
-      data-testid="groom-row-synergy-badge"
-      data-synergy-sign={sign}
-    >
-      <Sparkles size={10} aria-hidden="true" />
-      {label}
-    </span>
-  );
-};
 
 const AssignGroomModal: React.FC<AssignGroomModalProps> = ({
   isOpen,
@@ -111,7 +69,6 @@ const AssignGroomModal: React.FC<AssignGroomModalProps> = ({
   horseName,
   onAssignmentComplete,
   availableGrooms = [],
-  horseTemperament = null,
 }) => {
   // State management
   const [selectedGroomId, setSelectedGroomId] = useState<number | null>(null);
@@ -248,12 +205,6 @@ const AssignGroomModal: React.FC<AssignGroomModalProps> = ({
                         <div className="flex items-center justify-between mb-2">
                           <h4 className="font-semibold text-role-primary">{groom.name}</h4>
                           <div className="flex items-center gap-2">
-                            {/* Equoria-atb6 (31D-FE-2) — synergy badge.
-                                Only mounted when horseTemperament is non-null
-                                so legacy horses fire zero synergy requests. */}
-                            {horseTemperament ? (
-                              <SynergyBadge groomId={groom.id} horseId={horseId} />
-                            ) : null}
                             <span className="text-sm text-role-secondary">
                               <StaffLevelStars level={groom.starLevel} />
                             </span>

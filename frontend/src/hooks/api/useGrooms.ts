@@ -140,7 +140,7 @@ export function useAssignGroom() {
   });
 }
 
-// Equoria-w1vq — temperament x personality synergy preview
+// Equoria-w1vq — the groom's revealed likes and dislikes for one horse (Q-DESK-517 B)
 export type SynergyPreview = Awaited<ReturnType<typeof groomsApi.getSynergy>>;
 
 export function useGroomHorseSynergy(groomId: number | null, horseId: number | null) {
@@ -148,7 +148,7 @@ export function useGroomHorseSynergy(groomId: number | null, horseId: number | n
     queryKey: ['groom-horse-synergy', groomId, horseId],
     queryFn: () => groomsApi.getSynergy(groomId as number, horseId as number),
     enabled: Boolean(groomId) && Boolean(horseId),
-    staleTime: 5 * 60 * 1000, // 5 minutes — temperament + personality rarely change
+    staleTime: 5 * 60 * 1000, // 5 minutes — reveals come only with a star level-up
     gcTime: 30 * 60 * 1000,
   });
 }

@@ -157,13 +157,16 @@ describe("synergy preview refuses another player's groom or horse (Equoria-qkm70
     expect(missing.text).toBe(foreign.text);
   }, 15000);
 
+  // Q-DESK-517 B (2026-12-08, Equoria-t8i6m): a Rookie with nothing revealed has
+  // no known likes or dislikes to send, and the personality fit is never sent.
+  // Old contract: the 200 carried { temperament, personality } (and the fit word).
   it('each player still reads the preview for their own groom and horse (200)', async () => {
     const ownerRes = await synergy(owner, owner.groom.id, owner.horse.id);
     expect(ownerRes.status).toBe(200);
-    expect(ownerRes.body.data).toMatchObject({ temperament: 'Nervous', personality: 'patient' });
+    expect(ownerRes.body.data).toEqual({ known: [] });
 
     const rivalRes = await synergy(rival, rival.groom.id, rival.horse.id);
     expect(rivalRes.status).toBe(200);
-    expect(rivalRes.body.data).toMatchObject({ temperament: 'Nervous', personality: 'strict' });
+    expect(rivalRes.body.data).toEqual({ known: [] });
   }, 15000);
 });

@@ -102,7 +102,6 @@ const GroomsPage: React.FC = () => {
           horseName={String(forHorse.name ?? '')}
           onAssignmentComplete={() => setAssignForHorseDone(true)}
           availableGrooms={grooms}
-          horseTemperament={(forHorse as { temperament?: string | null }).temperament ?? null}
         />
       )}
 

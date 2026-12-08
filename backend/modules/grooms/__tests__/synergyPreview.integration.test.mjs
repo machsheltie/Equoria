@@ -6,12 +6,17 @@
  *
  * Real DB, real auth — no mocks, no bypass headers.
  *
- * Owner ruling Q-DESK-505 (2026-12-07, Equoria-tj2j9) with q164 (words, not
- * numbers): the preview names the pairing's fit as a word — positive, neutral or
- * negative — and never the bond modifier behind it, nor anything about the
- * groom's hidden likes and dislikes (those are revealed only as the groom's
- * stars rise). Old contract: data.synergyModifier (0.25 / -0.15) and a message
- * such as '+25% bonding (Nervous x patient)'.
+ * Owner rulings Q-DESK-505 (2026-12-07) and Q-DESK-517 B (2026-12-08,
+ * Equoria-t8i6m): nothing about fit, the groom's personality included, is shown
+ * until the groom's stars reveal it. The preview therefore sends only `known`:
+ * the groom's REVEALED likes and dislikes that bear on this horse, in the same
+ * authored words as the groom's profile, and never a number (q164). Hidden items
+ * never appear, and a like or dislike for a horse trait is named only for a trait
+ * the horse shows, so the answer cannot leak a hidden horse trait either.
+ * Old contracts: data.synergyModifier (0.25 / -0.15) with a '+25% bonding
+ * (Nervous x patient)' message (until Equoria-tj2j9), then data.fit ('positive' |
+ * 'neutral' | 'negative') with the horse's temperament and the groom's personality
+ * (Equoria-tj2j9, before Q-DESK-517 B).
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -114,7 +119,12 @@ describe('31D-4 (Equoria-ictn): GET /api/grooms/:groomId/horses/:horseId/synergy
 
   afterAll(() => cleanup.run(), 60000);
 
-  it('names a suiting pair positive, with no number (Nervous + patient)', async () => {
+  // Nothing about the personality fit, the groom's personality or the horse's
+  // temperament, in any form.
+  const fitWords =
+    /fit|positive|neutral|negative|suit|clash|personalit|temperament|patient|strict|energetic|nervous|\d|%/i;
+
+  it('sends nothing about a suiting pair before the stars reveal it (Nervous + patient)', async () => {
     const res = await request(app)
       .get(`/api/v1/grooms/${patientGroom.id}/horses/${nervousHorse.id}/synergy`)
       .set('Origin', ORIGIN)
@@ -122,25 +132,87 @@ describe('31D-4 (Equoria-ictn): GET /api/grooms/:groomId/horses/:horseId/synergy
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
-    expect(res.body.data).toEqual({ fit: 'positive', temperament: 'Nervous', personality: 'patient' });
-    expect(JSON.stringify(res.body.data)).not.toMatch(/\d|%/);
+    expect(res.body.data).toEqual({ known: [] });
+    expect(JSON.stringify(res.body)).not.toMatch(fitWords);
   }, 15000);
 
-  it('names a clashing pair negative, with no number (Nervous + strict)', async () => {
+  it('sends nothing about a clashing pair before the stars reveal it (Nervous + strict)', async () => {
     const res = await request(app)
       .get(`/api/v1/grooms/${strictGroom.id}/horses/${nervousHorse.id}/synergy`)
       .set('Origin', ORIGIN)
       .set('Authorization', `Bearer ${token}`);
 
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual({ fit: 'negative', temperament: 'Nervous', personality: 'strict' });
-    expect(JSON.stringify(res.body.data)).not.toMatch(/\d|%/);
+    expect(res.body.data).toEqual({ known: [] });
+    expect(JSON.stringify(res.body)).not.toMatch(fitWords);
   }, 15000);
 
-  it("keeps the groom's hidden likes and dislikes out: a neutral pair stays neutral and nothing else is sent", async () => {
-    // An energetic groom is neutral for a Nervous horse. This groom's hidden items
-    // include a liking for Nervous horses and a dislike of a horse trait, none
-    // revealed (a Rookie): the preview must neither name them nor let them move the fit.
+  it("names only the groom's revealed likes and dislikes that bear on this horse, in words", async () => {
+    // The horse shows Brave and Curious; Affectionate is still hidden on it.
+    await prisma.horse.update({
+      where: { id: nervousHorse.id },
+      data: {
+        epigeneticModifiers: { positive: ['brave', 'curious'], negative: [], hidden: ['affectionate'] },
+      },
+    });
+    const breed = await prisma.breed.findUnique({
+      where: { id: nervousHorse.breedId },
+      select: { name: true },
+    });
+    const revealedGroom = await prisma.groom.create({
+      data: {
+        name: `${TAG}-Revealed`,
+        personality: 'patient',
+        starLevel: 'novice',
+        experience: 5,
+        sessionRate: 20,
+        userId: user.id,
+        isActive: true,
+      },
+    });
+    await prisma.groomGrowthProfile.create({
+      data: {
+        groomId: revealedGroom.id,
+        items: [
+          // Shown: revealed, and each bears on this horse.
+          { kind: 'trait', value: 'brave', sign: 'negative', revealed: true },
+          { kind: 'temperament', value: 'Nervous', sign: 'positive', revealed: true },
+          { kind: 'breed', value: nervousHorse.breedId, sign: 'positive', revealed: true },
+          // Not shown: a like for a trait still hidden on the horse.
+          { kind: 'trait', value: 'affectionate', sign: 'positive', revealed: true },
+          // Not shown: a like for a trait the horse shows, but not yet revealed on the groom.
+          { kind: 'trait', value: 'curious', sign: 'positive', revealed: false },
+          // Not shown: revealed, but nothing to do with this horse.
+          { kind: 'trait', value: 'fearful', sign: 'negative', revealed: true },
+          { kind: 'temperament', value: 'Calm', sign: 'negative', revealed: true },
+          { kind: 'discipline', value: 'Dressage', sign: 'positive', revealed: true },
+        ],
+      },
+    });
+
+    const res = await request(app)
+      .get(`/api/v1/grooms/${revealedGroom.id}/horses/${nervousHorse.id}/synergy`)
+      .set('Origin', ORIGIN)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({
+      known: [
+        { heading: 'Horse traits', label: 'Brave', note: 'Weakness' },
+        { heading: 'Temperaments', label: 'Nervous', note: 'Strength' },
+        { heading: 'Favorite breeds', label: breed.name, note: 'Favorite' },
+      ],
+    });
+    // The personality fit stays unsaid even for a groom past Rookie, and no number
+    // or stored code name goes out.
+    expect(JSON.stringify(res.body)).not.toMatch(
+      /affectionate|curious|fearful|calm|dressage|fit|suit|clash|personalit|patient|\d|%/i,
+    );
+  }, 15000);
+
+  it("keeps the groom's hidden likes and dislikes out: nothing is sent while none is revealed", async () => {
+    // This groom's hidden items include a liking for Nervous horses and a dislike
+    // of a horse trait, none revealed (a Rookie): the preview must not name them.
     await prisma.groomGrowthProfile.create({
       data: {
         groomId: hiddenLikesGroom.id,
@@ -157,8 +229,9 @@ describe('31D-4 (Equoria-ictn): GET /api/grooms/:groomId/horses/:horseId/synergy
       .set('Authorization', `Bearer ${token}`);
 
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual({ fit: 'neutral', temperament: 'Nervous', personality: 'energetic' });
+    expect(res.body.data).toEqual({ known: [] });
     expect(JSON.stringify(res.body)).not.toMatch(/affectionate|growth|items|revealed|\d|%/i);
+    expect(JSON.stringify(res.body)).not.toMatch(fitWords);
   }, 15000);
 
   it('returns 404 when groom does not exist', async () => {

@@ -25,7 +25,7 @@ import {
   revealAllGrowthItems,
   revealRandomGrowthItems,
 } from '../constants/staffGrowth.mjs';
-import { getTraitDefinition, traitRosterIds } from '../modules/traits/index.mjs';
+import { getTraitDefinition, traitRosterIds, visibleTraitKeys } from '../modules/traits/index.mjs';
 import { staffPersonalityLabel } from '../utils/staffPublicView.mjs';
 
 const staffTables = Object.freeze({
@@ -56,6 +56,22 @@ const kindLabels = Object.freeze({
   temperament: 'Temperaments',
   breed: 'Favorite breeds',
 });
+
+/** The authored name of one growth item, or null when it has none (never a stored code). */
+function growthItemLabel(item, breedNames) {
+  if (item.kind === 'trait') {
+    return getTraitDefinition(item.value)?.label ?? null;
+  }
+  if (item.kind === 'breed') {
+    return breedNames.get(item.value) ?? null;
+  }
+  return typeof item.value === 'string' ? item.value : null;
+}
+
+/** The authored word for what an item is to the staff member. */
+function growthItemNote(item) {
+  return item.kind === 'breed' ? 'Favorite' : item.sign === 'negative' ? 'Weakness' : 'Strength';
+}
 
 /**
  * Draw a full set of hidden items for a staff member at `starLevel`, with as many
@@ -190,26 +206,17 @@ export async function revealedGrowthViews(client, staffType, staffRows) {
       : [];
   const breedNames = new Map(breeds.map(b => [b.id, b.name]));
 
-  const labelFor = item => {
-    if (item.kind === 'trait') {
-      return getTraitDefinition(item.value)?.label ?? null;
-    }
-    if (item.kind === 'breed') {
-      return breedNames.get(item.value) ?? null;
-    }
-    return typeof item.value === 'string' ? item.value : null;
-  };
-
-  const noteFor = item =>
-    item.kind === 'breed' ? 'Favorite' : item.sign === 'negative' ? 'Weakness' : 'Strength';
-
   const views = new Map();
   for (const staff of staffRows) {
     const items = Array.isArray(byId.get(staff.id)?.items) ? byId.get(staff.id).items : [];
     const categories = growthItemKinds.map(kind => {
       const revealed = items
         .filter(item => item.kind === kind && item.revealed)
-        .map(item => ({ label: labelFor(item), sign: item.sign, note: noteFor(item) }))
+        .map(item => ({
+          label: growthItemLabel(item, breedNames),
+          sign: item.sign,
+          note: growthItemNote(item),
+        }))
         .filter(item => item.label !== null);
       // Only authored words reach the player: no stored kind or value codes.
       return { label: kindLabels[kind], total: growthItemCounts[kind], revealed };
@@ -234,4 +241,52 @@ export async function revealedGrowthViews(client, staffType, staffRows) {
 export async function revealedGrowthView(client, staffType, staffRow) {
   const views = await revealedGrowthViews(client, staffType, [staffRow]);
   return views.get(staffRow.id);
+}
+
+/**
+ * The staff member's REVEALED growth items that bear on one horse (owner rulings
+ * Q-DESK-505 2026-12-07 and Q-DESK-517 B 2026-12-08: nothing about fit shows until the
+ * stars reveal it): a temperament item for the horse's temperament, a favorite breed
+ * that is the horse's breed, and a horse-trait item for a trait the horse SHOWS.
+ * Hidden items never appear, and a trait still hidden on the horse is never matched, so
+ * the answer names neither an unrevealed like or dislike nor a hidden horse trait.
+ * Disciplines are about shows, not horses, and are left out. Authored words only, in
+ * the same words as the staff member's profile; no numbers, no stored codes. Read-only:
+ * a staff member without a profile yet has nothing revealed.
+ *
+ * @param {Object} client - Prisma client or transaction
+ * @param {'rider'|'groom'} staffType
+ * @param {number} staffId
+ * @param {{ temperament: string|null, breedId: number|null, epigeneticModifiers: unknown }} horse
+ * @returns {Promise<Array<{ heading: string, label: string, note: string }>>}
+ */
+export async function revealedGrowthMatchesForHorse(client, staffType, staffId, horse) {
+  const t = tablesFor(staffType);
+  const profile = await client[t.profile].findUnique({ where: { [t.key]: staffId } });
+  const items = Array.isArray(profile?.items) ? profile.items : [];
+  const shownTraits = new Set(visibleTraitKeys(horse.epigeneticModifiers));
+  const bearsOnHorse = item =>
+    (item.kind === 'temperament' && item.value === horse.temperament) ||
+    (item.kind === 'breed' && Number.isInteger(horse.breedId) && item.value === horse.breedId) ||
+    (item.kind === 'trait' && shownTraits.has(item.value));
+  const matches = items.filter(item => item.revealed === true && bearsOnHorse(item));
+
+  const breed = matches.some(item => item.kind === 'breed')
+    ? await client.breed.findUnique({
+        where: { id: horse.breedId },
+        select: { id: true, name: true },
+      })
+    : null;
+  const breedNames = new Map(breed ? [[breed.id, breed.name]] : []);
+
+  return growthItemKinds.flatMap(kind =>
+    matches
+      .filter(item => item.kind === kind)
+      .map(item => ({
+        heading: kindLabels[kind],
+        label: growthItemLabel(item, breedNames),
+        note: growthItemNote(item),
+      }))
+      .filter(item => item.label !== null),
+  );
 }

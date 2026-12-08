@@ -12,19 +12,22 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-import { getTemperamentGroomFit } from '../../horses/index.mjs';
+import { revealedGrowthMatchesForHorse } from '../../../services/staffGrowthService.mjs';
 
 /**
  * GET /api/grooms/:groomId/horses/:horseId/synergy
- * 31D-4 (Equoria-ictn): preview temperament-groom synergy for a groom/horse pair,
- * so the UI can render a chip BEFORE assigning.
+ * 31D-4 (Equoria-ictn): what the player knows about how a groom gets on with a
+ * horse, before assigning.
  *
- * Owner ruling Q-DESK-505 (2026-12-07, Equoria-tj2j9) with q164 (words, not
- * numbers): the answer is the pairing's fit as a word ('positive', 'neutral' or
- * 'negative') with the horse's temperament and the groom's personality. The bond
- * modifier stays on the server, and the groom's hidden likes and dislikes (its
- * staff growth items, revealed only as its stars rise) are not read here at all.
- * Old contract: data.synergyModifier (0.25) and a '+25% bonding (...)' message.
+ * Owner rulings Q-DESK-505 (2026-12-07) and Q-DESK-517 B (2026-12-08,
+ * Equoria-t8i6m): a groom's personality is positive, neutral or negative for each
+ * horse temperament, and each groom has hidden likes and dislikes; nothing about
+ * fit, the personality included, shows until the groom's stars reveal it. So the
+ * answer is only `known`: the groom's revealed likes and dislikes that bear on this
+ * horse, in words (q164: never a number). The personality fit and the bond it gives
+ * stay on the server; groom care is unchanged.
+ * Old contracts: data.synergyModifier (0.25) and a '+25% bonding (...)' message;
+ * then data.fit with the horse's temperament and the groom's personality.
  */
 export async function getGroomHorseSynergyPreview(req, res) {
   try {
@@ -54,11 +57,11 @@ export async function getGroomHorseSynergyPreview(req, res) {
     const [groom, horse] = await Promise.all([
       prisma.groom.findFirst({
         where: { id: groomId, userId },
-        select: { id: true, name: true, personality: true },
+        select: { id: true },
       }),
       prisma.horse.findFirst({
         where: { id: horseId, userId },
-        select: { id: true, name: true, temperament: true },
+        select: { id: true, temperament: true, breedId: true, epigeneticModifiers: true },
       }),
     ]);
 
@@ -69,14 +72,8 @@ export async function getGroomHorseSynergyPreview(req, res) {
       return res.status(404).json({ success: false, message: 'Horse not found' });
     }
 
-    return res.status(200).json({
-      success: true,
-      data: {
-        fit: getTemperamentGroomFit(horse.temperament, groom.personality),
-        temperament: horse.temperament || null,
-        personality: groom.personality || null,
-      },
-    });
+    const known = await revealedGrowthMatchesForHorse(prisma, 'groom', groom.id, horse);
+    return res.status(200).json({ success: true, data: { known } });
   } catch (error) {
     logger.error(`[groomController.getGroomHorseSynergyPreview] Error: ${error.message}`);
     return res.status(500).json({
