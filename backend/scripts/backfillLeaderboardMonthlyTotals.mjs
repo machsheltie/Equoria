@@ -16,6 +16,11 @@
  * owner ruling q256, Equoria-r9q06, Equoria-ltzro), as live settlements credit
  * it, so a horse sold since keeps its results off the buyer's totals. Only a
  * legacy row that never recorded its entrant falls back to the horse's owner.
+ * A row in a category it rebuilds that the history has no key for is deleted
+ * (Equoria-ltzro, Codex): the old conformation settlement credited the horse's
+ * owner on settlement day, so a horse entered, sold, then settled left its win on
+ * the buyer, and the history holds only the seller's key. Rows in any other
+ * category are left alone.
  *
  * Live totals keep moving while it runs (every settlement and XP award adds to
  * them), so --apply rebuilds each table in its own transaction that first takes
@@ -105,22 +110,56 @@ const summed = (kind, userIds) => {
 };
 
 const tables = {
-  player: { table: Prisma.sql`"player_monthly_totals"`, subject: Prisma.sql`"playerId"` },
-  horse: { table: Prisma.sql`"horse_monthly_totals"`, subject: Prisma.sql`"horseId"` },
+  player: {
+    table: Prisma.sql`"player_monthly_totals"`,
+    subject: Prisma.sql`"playerId"`,
+    // The categories historicalRows.player rebuilds.
+    rebuilt: Prisma.sql`t."category" IN ('shows', 'wins', 'earnings', 'xp')`,
+  },
+  horse: {
+    table: Prisma.sql`"horse_monthly_totals"`,
+    subject: Prisma.sql`"horseId"`,
+    // The categories historicalRows.horse rebuilds.
+    rebuilt: Prisma.sql`(t."category" IN ('shows', 'wins', 'earnings', 'points') OR t."category" LIKE 'disciplineWins:%')`,
+  },
 };
 
-/** How many rows of one table the history would add or change. */
+/**
+ * The existing rows of one table (alias t) that the history should account for,
+ * yet has no key for: in the run's scope, in a category the backfill rebuilds.
+ * Such a row is stale (Equoria-ltzro, Codex): the old conformation settlement,
+ * for one, credited a sold horse's win to the buyer, while the history credits
+ * only the seller. Setting the history's keys alone would leave it standing.
+ */
+const staleRows = (kind, userIds) => {
+  const { subject, rebuilt } = tables[kind];
+  const scope =
+    userIds === undefined
+      ? Prisma.empty
+      : kind === 'player'
+        ? Prisma.sql`AND t."playerId" = ANY(${userIds})`
+        : Prisma.sql`AND t."horseId" IN (SELECT "id" FROM "horses" WHERE "userId" = ANY(${userIds}))`;
+  return Prisma.sql`${rebuilt} ${scope}
+    AND NOT EXISTS (
+      SELECT 1 FROM (${summed(kind, userIds)}) h
+      WHERE h."month" = t."month" AND h."category" = t."category" AND h."subjectId" = t.${subject}
+    )`;
+};
+
+/** How many rows of one table the history would add, change or remove. */
 async function countPendingOf(db, kind, userIds) {
   const { table, subject } = tables[kind];
   const rows = await db.$queryRaw(Prisma.sql`
-    SELECT COUNT(*)::int AS "pending" FROM (${summed(kind, userIds)}) h
-    LEFT JOIN ${table} t
-      ON t."month" = h."month" AND t."category" = h."category" AND t.${subject} = h."subjectId"
-    WHERE t."value" IS DISTINCT FROM h."value"`);
+    SELECT
+      (SELECT COUNT(*) FROM (${summed(kind, userIds)}) h
+        LEFT JOIN ${table} t
+          ON t."month" = h."month" AND t."category" = h."category" AND t.${subject} = h."subjectId"
+        WHERE t."value" IS DISTINCT FROM h."value")::int
+      + (SELECT COUNT(*) FROM ${table} t WHERE ${staleRows(kind, userIds)})::int AS "pending"`);
   return Number(rows[0].pending);
 }
 
-/** How many rows of each table the history would add or change. */
+/** How many rows of each table the history would add, change or remove. */
 async function countPending(db, userIds) {
   return {
     players: await countPendingOf(db, 'player', userIds),
@@ -132,6 +171,7 @@ async function countPending(db, userIds) {
  * Rebuild one table from history in its own transaction, holding the table in
  * SHARE ROW EXCLUSIVE mode from its first statement (see the header: no live
  * increment can land between the history read and the write, and none is lost).
+ * It sets every key the history has and deletes every stale row (staleRows).
  */
 function rebuildTable(db, kind, userIds) {
   const { table, subject } = tables[kind];
@@ -145,7 +185,9 @@ function rebuildTable(db, kind, userIds) {
         ORDER BY "month", "category", "subjectId"
         ON CONFLICT ("month", "category", ${subject}) DO UPDATE SET "value" = EXCLUDED."value"
         WHERE ${table}."value" IS DISTINCT FROM EXCLUDED."value"`);
-      return { pending, written };
+      const removed = await tx.$executeRaw(Prisma.sql`
+        DELETE FROM ${table} t WHERE ${staleRows(kind, userIds)}`);
+      return { pending, written: written + removed };
     },
     { maxWait: 20_000, timeout: 300_000 },
   );
@@ -159,7 +201,7 @@ function rebuildTable(db, kind, userIds) {
  *   tests use it to touch only rows they own; the command line runs on everyone).
  * @returns {Promise<{ dryRun: boolean, pending: { players: number, horses: number },
  *   written: { players: number, horses: number } }>} pending is what the history
- *   would add or change before the run; written is what the run wrote.
+ *   would add, change or remove before the run; written is what the run wrote.
  */
 export async function backfillLeaderboardMonthlyTotals({
   dryRun = true,
@@ -187,7 +229,7 @@ async function main() {
   const result = await backfillLeaderboardMonthlyTotals({ dryRun });
   process.stdout.write(
     `backfillLeaderboardMonthlyTotals (${dryRun ? 'dry run, nothing written' : 'applied'}): ` +
-      `player rows to add or change ${result.pending.players}, horse rows ${result.pending.horses}; ` +
+      `player rows to add, change or remove ${result.pending.players}, horse rows ${result.pending.horses}; ` +
       `written ${result.written.players} + ${result.written.horses}\n`,
   );
 }
