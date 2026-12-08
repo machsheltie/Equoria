@@ -551,7 +551,13 @@ export async function executeClosedShows(req, res, options) {
         await recordShowFailure(show.id, { source: 'nightlyRun', error }); // Equoria-yqi49
         // Equoria-72jy8: a show still 'open' failed before its claim (it could not be scored,
         // say an unknown showType): one failed try, like an unpaid placing; the third quarantines.
-        await recordFailedSettlementAttempt(show.id, { status: 'open' });
+        // Fail-soft like recordShowFailure: a counter write error is logged, the batch goes on,
+        // and the run still rethrows this show's own error.
+        await recordFailedSettlementAttempt(show.id, { status: 'open' }).catch(counterError =>
+          logger.error(
+            `[showExecutionService] Show ${show.id} failed try not counted: ${counterError.message}`,
+          ),
+        );
       }
     }
 
