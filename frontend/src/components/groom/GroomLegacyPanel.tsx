@@ -265,14 +265,19 @@ function InheritedPerkSection({ mentorInfo }: { mentorInfo: MentorInfo }) {
   );
 }
 
-/** Shows the legacy bonuses a protégé receives */
+/**
+ * Shows what a protégé inherits. Not called a bonus: no perk changes anything in the
+ * game (Equoria-wgv3i).
+ */
 function LegacyBonusesSection() {
   return (
     <div
       className="bg-[rgba(37,99,235,0.1)] border border-blue-500/30 rounded-lg p-3"
       data-testid="legacy-bonuses-section"
     >
-      <h4 className="text-xs font-semibold text-[rgb(220,235,255)] mb-2">Legacy Protégé Bonuses</h4>
+      <h4 className="text-xs font-semibold text-[rgb(220,235,255)] mb-2">
+        Legacy Protégé Inheritance
+      </h4>
       <ul className="space-y-1 text-xs text-slate-400">
         <li data-testid="bonus-perk">1 inherited perk from mentor's personality type</li>
       </ul>

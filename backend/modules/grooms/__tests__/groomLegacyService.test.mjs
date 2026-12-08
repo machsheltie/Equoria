@@ -31,6 +31,13 @@
  * and Memory Builder's bond promise is gone; its description is empty until the owner
  * decides what, if anything, it says.
  *
+ * Equoria-wgv3i (bead: a perk description may say only what the game does). Old
+ * contract: the nine descriptions read like skills ("Specialized in building horse
+ * confidence", "Systematic approach to trait development", "Meticulous attention to
+ * training details", ...) and Memory Builder's was empty. Nothing in the game reads a
+ * perk beyond its name and description, so every description now says plainly that
+ * the perk changes nothing. Authored flavor text, if any, is the owner's call.
+ *
  * getUserLegacyHistory:
  *   non-existent userId → []
  *   with a game-made legacy log → returns entry
@@ -45,6 +52,7 @@ import {
   getUserLegacyHistory,
   getPlayerLegacyPerks,
   findPlayerLegacyPerk,
+  perkNoEffectDescription,
 } from '../services/groomLegacyService.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
@@ -118,13 +126,23 @@ describe('player-facing legacy perks (Equoria-gghoi)', () => {
       expect(Object.keys(perk).sort()).toEqual(['description', 'id', 'name']);
       expect(perk.name).toBeTruthy();
     });
-    // Equoria-car5d.7: Memory Builder's bond promise is removed and nothing replaces it
-    // (owner's call). Old contract: every patient perk had a non-empty description.
+    // Equoria-wgv3i (old contract: 'Systematic approach to trait development', '' and
+    // 'Meticulous attention to training details', see header).
     expect(perks.map(p => p.description)).toEqual([
-      'Systematic approach to trait development',
-      '',
-      'Meticulous attention to training details',
+      perkNoEffectDescription,
+      perkNoEffectDescription,
+      perkNoEffectDescription,
     ]);
+  });
+
+  it('every one of the nine perks says it changes nothing, since nothing in the game applies a perk (Equoria-wgv3i)', () => {
+    const allPerks = Object.values(legacyPerks).flat();
+    expect(allPerks).toHaveLength(9);
+    expect(perkNoEffectDescription).toBe('This perk does not change anything in the game.');
+    allPerks.forEach(perk => {
+      expect(perk.description).toBe(perkNoEffectDescription);
+      expect(findPlayerLegacyPerk(perk.id).description).toBe(perkNoEffectDescription);
+    });
   });
 
   it('getPlayerLegacyPerks gives nothing for personalities the backend does not define', () => {
@@ -136,8 +154,9 @@ describe('player-facing legacy perks (Equoria-gghoi)', () => {
     expect(findPlayerLegacyPerk('memoryBuilder')).toEqual({
       id: 'memoryBuilder',
       name: 'Memory Builder',
-      // Equoria-car5d.7 (old contract: 'Exceptional at building horse-groom synergy').
-      description: '',
+      // Equoria-car5d.7 (old contract: 'Exceptional at building horse-groom synergy'),
+      // then empty; Equoria-wgv3i says plainly that it changes nothing.
+      description: perkNoEffectDescription,
     });
     expect(findPlayerLegacyPerk('routineMastery')).toBeNull();
   });
@@ -355,7 +374,8 @@ describe('groomLegacyService — DB fixture branch coverage (Equoria-jkht)', () 
     expect(entry.inheritedPerkDetail).toEqual({
       id: 'playtimePro',
       name: 'Playtime Pro',
-      description: 'Expert at engaging horses through play',
+      // Equoria-wgv3i (old contract: 'Expert at engaging horses through play').
+      description: perkNoEffectDescription,
     });
   });
 

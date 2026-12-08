@@ -45,6 +45,14 @@ function meetsMentorLevel() {
 }
 
 /**
+ * Equoria-wgv3i: the description every perk shows. The old descriptions read like
+ * skills ("Specialized in building horse confidence", "Systematic approach to trait
+ * development", ...) that nothing in the game applies, so each perk now says plainly
+ * that it changes nothing. Authored flavor text, if any, is the owner's call.
+ */
+export const perkNoEffectDescription = 'This perk does not change anything in the game.';
+
+/**
  * Legacy perks by personality type: the perk a protégé inherits is recorded in its
  * legacy log and shown by name and description.
  *
@@ -53,58 +61,59 @@ function meetsMentorLevel() {
  * so those dead values are gone. Bond grows only through the daily Groom Horse action
  * (owner ruling 2026-12-03). Memory Builder's description promised a bond effect
  * ("Exceptional at building horse-groom synergy") and is removed; what, if anything,
- * replaces it is the owner's call, so it is empty, not rewritten.
+ * replaces it is the owner's call. Equoria-wgv3i: every description, Memory Builder's
+ * included, is perkNoEffectDescription until the owner authors one.
  */
 export const legacyPerks = {
   gentle: [
     {
       id: 'gentleHands',
       name: 'Gentle Hands',
-      description: 'Inherited gentle touch technique',
+      description: perkNoEffectDescription,
     },
     {
       id: 'empathicSync',
       name: 'Empathic Sync',
-      description: 'Natural ability to read horse emotions',
+      description: perkNoEffectDescription,
     },
     {
       id: 'patienceMastery',
       name: 'Patience Mastery',
-      description: 'Exceptional patience with difficult horses',
+      description: perkNoEffectDescription,
     },
   ],
   energetic: [
     {
       id: 'playtimePro',
       name: 'Playtime Pro',
-      description: 'Expert at engaging horses through play',
+      description: perkNoEffectDescription,
     },
     {
       id: 'fearBuster',
       name: 'Fear Buster',
-      description: 'Specialized in building horse confidence',
+      description: perkNoEffectDescription,
     },
     {
       id: 'energyChanneling',
       name: 'Energy Channeling',
-      description: 'Ability to direct horse energy positively',
+      description: perkNoEffectDescription,
     },
   ],
   patient: [
     {
       id: 'dataDriven',
       name: 'Data Driven',
-      description: 'Systematic approach to trait development',
+      description: perkNoEffectDescription,
     },
     {
       id: 'memoryBuilder',
       name: 'Memory Builder',
-      description: '',
+      description: perkNoEffectDescription,
     },
     {
       id: 'precisionTraining',
       name: 'Precision Training',
-      description: 'Meticulous attention to training details',
+      description: perkNoEffectDescription,
     },
   ],
 };

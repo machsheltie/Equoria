@@ -499,6 +499,11 @@ describe('AC5: Bonus effectiveness for legacy grooms', () => {
     expect(screen.getByTestId('bonus-perk')).toHaveTextContent('1 inherited perk');
   });
 
+  it('does not call the inherited perk a bonus: no perk changes anything in the game (Equoria-wgv3i)', () => {
+    render(<GroomLegacyPanel groom={activeGroom} mentorInfo={sampleMentorInfo} />);
+    expect(screen.getByTestId('legacy-bonuses-section')).not.toHaveTextContent(/bonus/i);
+  });
+
   it('does NOT show legacy bonuses for non-protégé groom', () => {
     render(<GroomLegacyPanel groom={activeGroom} />);
     expect(screen.queryByTestId('legacy-bonuses-section')).not.toBeInTheDocument();
