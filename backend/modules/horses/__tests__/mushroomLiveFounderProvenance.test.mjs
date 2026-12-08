@@ -17,6 +17,11 @@
  * founder belongs to the dark genome-native generator (Equoria-8xxnf.11),
  * which stays dark until the complete cutover (Q-GEN-CUTOVER).
  *
+ * Owner ruling Q-DESK-496 (2026-12-07) set the rate from the real breed:
+ * research Equoria-8xxnf.26 found 4% of new Falabellas start with one hidden
+ * Mushroom copy (N/Mu), 96% with none, and none with two. The dark provenance
+ * policy holds that rate and draws the labeled founder copy for .11 to call.
+ *
  * Pure functions, real seed data, real generator, seeded RNG. No mocks.
  */
 
@@ -25,7 +30,12 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { evaluateBreedProvenance } from '../services/appearanceBreedProvenance.mjs';
+import {
+  drawFounderVariantCopies,
+  evaluateBreedProvenance,
+  getApprovedFounderCarrierRate,
+} from '../services/appearanceBreedProvenance.mjs';
+import { fromLegacyColorGenotype } from '../services/legacyColorGenotypeConversion.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -130,5 +140,128 @@ describe('q324 Mushroom in the live founder path (Equoria-8xxnf.21)', () => {
       expect(canMintMushroomLive(planted)).toBe(true);
       expect(drawMushroomPairs(planted, 0x324).has('M/N')).toBe(true);
     }
+  });
+});
+
+/** A random source that returns `value` and counts how often it was asked. */
+function fixedRandom(value) {
+  const random = () => {
+    random.calls += 1;
+    return value;
+  };
+  random.calls = 0;
+  return random;
+}
+
+describe('q324 Falabella founder carrier rate in the dark provenance policy (Q-DESK-496)', () => {
+  it('holds the owner-approved Falabella rate: 4% start with one Mushroom copy', () => {
+    expect(getApprovedFounderCarrierRate('MFSD12_Mu', 'Falabella')).toBe(0.04);
+    expect(getApprovedFounderCarrierRate('MFSD12_Mu', '  falabella ')).toBe(0.04);
+  });
+
+  it('gives every approved rate to a real seed breed that is eligible for the variant', () => {
+    const seedBreeds = Object.keys(seedProfiles);
+    const withRate = seedBreeds.filter(breed => getApprovedFounderCarrierRate('MFSD12_Mu', breed) !== null);
+    expect(withRate).toEqual(['Falabella']);
+    for (const breed of withRate) {
+      const rate = getApprovedFounderCarrierRate('MFSD12_Mu', breed);
+      expect(rate).toBeGreaterThan(0);
+      expect(rate).toBeLessThan(1);
+      expect(evaluateBreedProvenance('MFSD12_Mu', breed).eligible).toBe(true);
+    }
+  });
+
+  it('draws one Mushroom copy for a Falabella founder below the rate, labeled gameplay-only', () => {
+    expect(drawFounderVariantCopies('MFSD12_Mu', 'Falabella', fixedRandom(0.0399))).toEqual({
+      unitId: 'MFSD12_Mu',
+      copies: 1,
+      evidenceBasis: 'xGameplayOnly',
+      reason: 'gameplayOnlyRareFounder',
+      rulingRef: 'q324',
+    });
+  });
+
+  it('draws no copy for a Falabella founder at or above the rate, and never two copies', () => {
+    expect(drawFounderVariantCopies('MFSD12_Mu', 'Falabella', fixedRandom(0.04))).toEqual({
+      unitId: 'MFSD12_Mu',
+      copies: 0,
+      evidenceBasis: 'none',
+      reason: 'notDrawn',
+      rulingRef: 'q324',
+    });
+    expect(drawFounderVariantCopies('MFSD12_Mu', 'Falabella', fixedRandom(0)).copies).toBe(1);
+  });
+
+  it('seeds about 4 in 100 Falabella founders over a seeded run', () => {
+    const random = seededRng(0x496);
+    const founders = 100000;
+    let carriers = 0;
+    for (let i = 0; i < founders; i++) {
+      const draw = drawFounderVariantCopies('MFSD12_Mu', 'Falabella', random);
+      expect(draw.copies === 0 || draw.copies === 1).toBe(true);
+      carriers += draw.copies;
+    }
+    // Binomial sd at 4% of 100,000 is about 62; the bound is about 4.8 sd.
+    expect(carriers).toBeGreaterThan(3700);
+    expect(carriers).toBeLessThan(4300);
+  });
+
+  it.each(['Caspian horse', 'Pony Of The Americas'])(
+    '%s founders never receive Mushroom, even on the lowest roll',
+    breed => {
+      const random = fixedRandom(0);
+      expect(drawFounderVariantCopies('MFSD12_Mu', breed, random)).toEqual({
+        unitId: 'MFSD12_Mu',
+        copies: 0,
+        evidenceBasis: 'none',
+        reason: 'explicitlyExcludedByRuling',
+        rulingRef: 'q324',
+      });
+      expect(random.calls).toBe(0);
+    },
+  );
+
+  it('no other seed breed founder receives Mushroom, even on the lowest roll', () => {
+    const seeded = Object.keys(seedProfiles)
+      .filter(breed => breed !== 'Falabella')
+      .filter(breed => drawFounderVariantCopies('MFSD12_Mu', breed, fixedRandom(0)).copies !== 0);
+    expect(seeded).toEqual([]);
+    expect(drawFounderVariantCopies('MFSD12_Mu', 'Thoroughbred', fixedRandom(0))).toMatchObject({
+      copies: 0,
+      reason: 'outsideDocumentedProvenance',
+    });
+  });
+
+  it('an eligible breed with no owner-approved rate seeds nothing', () => {
+    const random = fixedRandom(0);
+    expect(drawFounderVariantCopies('MFSD12_Mu', 'Shetland Pony', random)).toEqual({
+      unitId: 'MFSD12_Mu',
+      copies: 0,
+      evidenceBasis: 'none',
+      reason: 'noApprovedFounderRate',
+      rulingRef: 'q324',
+    });
+    expect(random.calls).toBe(0);
+  });
+
+  it.each([1, -0.01, Number.NaN, undefined])('refuses a random source that returns %p', value => {
+    expect(() => drawFounderVariantCopies('MFSD12_Mu', 'Falabella', () => value)).toThrow(RangeError);
+  });
+
+  it('leaves existing horses alone: a legacy genome converts with legacy provenance, not the founder label', () => {
+    const notCarrier = fromLegacyColorGenotype({ MFSD12_Mushroom: 'N/N' }).genome;
+    expect(notCarrier.migrationProvenance).toBe('legacyInferred');
+    expect(JSON.stringify(notCarrier)).not.toContain('MFSD12_Mu');
+
+    const legacyCarrier = fromLegacyColorGenotype({ MFSD12_Mushroom: 'M/N' }).genome;
+    expect(legacyCarrier.migrationProvenance).toBe('legacyInferred');
+    expect(JSON.stringify(legacyCarrier)).toContain('MFSD12_Mu');
+    expect(JSON.stringify(legacyCarrier)).not.toContain('xGameplayOnly');
+  });
+
+  it('stays dark: the horses barrel exports neither founder-rate function', async () => {
+    const barrel = await import('../index.mjs');
+    expect(Object.hasOwn(barrel, 'drawFounderVariantCopies')).toBe(false);
+    expect(Object.hasOwn(barrel, 'getApprovedFounderCarrierRate')).toBe(false);
   });
 });
