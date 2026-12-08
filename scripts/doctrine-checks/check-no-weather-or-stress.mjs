@@ -1431,9 +1431,12 @@ const minReadablePoints = 4;
 // file is reported, so no run can make the reading's memory grow with it.
 const maxRunFormatProps = 256;
 // Grouped reading: the most differently formatted text pieces (a change of
-// formatting starts a new piece) one paragraph holds, and the most distinct
-// formattings one part holds. Real documents stay far below both; past
-// either, the reading keeps going in bounded memory and the file is reported.
+// formatting starts a new piece) in one paragraph, and the most distinct
+// formattings in one part, that a real document has any need for (real
+// documents stay far below both). Past either the file is reported, and the
+// reading still goes on exactly as below it, so every word it finds is still
+// found: its memory stays a small multiple of the part's size (typed arrays,
+// no string or object per piece or formatting).
 const maxParagraphSegments = 65536;
 const maxFormatIds = 262144;
 // Attribute values, quoted either way; linear (a value cannot pass a quote).
@@ -1875,7 +1878,8 @@ const edgeSpaceRx = /[ \t\r\n]<|>[ \t\r\n]|^[ \t\r\n]|[ \t\r\n]$/;
 // `onLimit` is called with the reason when the grouped reading meets a run
 // with more formatting properties than it counts (see maxRunFormatProps), a
 // paragraph with more pieces (maxParagraphSegments) or a part with more
-// formattings (maxFormatIds) than it keeps. `odfSizes` (with `readable`)
+// formattings (maxFormatIds) than a real document needs; past the last two
+// the reading is unchanged. `odfSizes` (with `readable`)
 // selects the sized ODF reading, which also leaves out text whose size,
 // worked out from a base size defined in the part, is too small to read.
 function officeXmlText(
@@ -1954,34 +1958,32 @@ function officeXmlText(
   // the properties counted in the run; a counter bumped when the formatting
   // changes; the runs that reached the limit (each its own group); for each
   // open element, its depth and the id of the formatting context it sets (0
-  // for a paragraph, the parent's id for an element that sets none); the ids;
-  // and the current paragraph's text segments.
+  // for a paragraph, the parent's id for an element that sets none); and the
+  // current paragraph's text segments.
   let runFormat = 0;
   let runFormatCount = 0;
   let runFormatVersion = 0;
   let runsOverLimit = 0;
   const contextDepths = [];
   const contextIds = [];
-  const formatIds = new Map();
   let cachedContext = -1;
   let cachedVersion = -1;
   let cachedGroup = 0;
   // Grouped: the paragraph's pieces of text (start and end in `out`, and
-  // group), at most maxParagraphSegments + 1 (a piece that follows another
-  // of its group extends it); while they are rewritten, each piece's group
-  // in order of first appearance, the pieces in that order, and where each
-  // group's pieces begin in it. The arrays grow as pieces come.
+  // group; a piece that follows another of its group extends it); while they
+  // are rewritten, the pieces in group order and where each group's pieces
+  // begin in it. The arrays grow as pieces come. And, for each id, its
+  // group's place (from 1) in the paragraph being rewritten (0 otherwise).
   let segmentSlots = 0;
   let segmentStarts = null;
   let segmentEnds = null;
   let segmentGroups = null;
-  let segmentOrder = null;
   let sortedSegments = null;
   let groupFirsts = null;
-  const groupOrder = new Map();
+  let groupPlaces = new Int32Array(1024);
   let segmentCount = 0;
   const growSegments = () => {
-    const slots = Math.min(Math.max(64, segmentSlots * 2), maxParagraphSegments + 1);
+    const slots = Math.max(64, segmentSlots * 2);
     const grow = (old) => {
       const next = new Int32Array(slots);
       if (old !== null) next.set(old);
@@ -1990,39 +1992,95 @@ function officeXmlText(
     segmentStarts = grow(segmentStarts);
     segmentEnds = grow(segmentEnds);
     segmentGroups = grow(segmentGroups);
-    segmentOrder = new Int32Array(slots);
     sortedSegments = new Int32Array(slots);
     groupFirsts = new Int32Array(slots + 1);
     segmentSlots = slots;
   };
-  // Grouped: the last id given, and whether the id table is full.
+  // Grouped: formattings interned as ids, counted from 1 in the order first
+  // met. Each id stands for a pair: a run's formatting so far and its next
+  // property, a context and a run's formatting (a group), or a parent context
+  // and an element's tag, style and classes; equal pairs of a kind get the
+  // same id. Properties and element keys are interned as token numbers; the
+  // pairs live in an open-addressing table of typed arrays (a, kind and b
+  // packed as b * 3 + kind, then the id; an id of 0 marks a free slot), about
+  // 16 bytes a pair rather than a string key each. A part has fewer ids than
+  // characters, so b * 3 + 2 stays well inside an Int32.
+  const pairOfRun = 0;
+  const pairOfGroup = 1;
+  const pairOfContext = 2;
+  const tokenIds = new Map();
   let lastFormatId = 0;
-  let formatIdsFull = false;
-  // Past maxFormatIds a new formatting gets a fresh id that is not kept, so
-  // the table stops growing (a later run with the same formatting gets
-  // another id and is kept apart, never joined in error).
-  const formatId = (key) => {
-    let id = formatIds.get(key);
+  let pairMask = -1;
+  let pairKeys = null;
+  let pairIds = null;
+  const tokenId = (token) => {
+    let id = tokenIds.get(token);
     if (id === undefined) {
-      id = ++lastFormatId;
-      if (formatIds.size < maxFormatIds) formatIds.set(key, id);
-      else if (!formatIdsFull) {
-        formatIdsFull = true;
-        if (onLimit !== null) {
-          onLimit(
-            `the part has more than ${maxFormatIds} distinct run formattings; words split across its runs cannot be judged, so simplify its formatting`
-          );
-        }
-      }
+      id = tokenIds.size + 1;
+      tokenIds.set(token, id);
     }
     return id;
+  };
+  // A fresh id. Past maxFormatIds the file is reported (once); ids still
+  // come exactly as below it.
+  const newFormatId = () => {
+    lastFormatId++;
+    if (lastFormatId === maxFormatIds + 1 && onLimit !== null) {
+      onLimit(
+        `the part has more than ${maxFormatIds} distinct run formattings; words split across its runs cannot be judged, so simplify its formatting`
+      );
+    }
+    return lastFormatId;
+  };
+  // The slot of pair (a, key), or the free slot where it belongs.
+  const pairSlot = (a, key) => {
+    let h = Math.imul(a, 0x9e3779b1) ^ key;
+    h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+    h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+    let slot = (h ^ (h >>> 16)) & pairMask;
+    while (pairIds[slot] !== 0 && (pairKeys[slot * 2] !== a || pairKeys[slot * 2 + 1] !== key)) {
+      slot = (slot + 1) & pairMask;
+    }
+    return slot;
+  };
+  // Doubles the table (kept at most three quarters full).
+  const growPairs = () => {
+    const oldKeys = pairKeys;
+    const oldIds = pairIds;
+    const slots = oldIds === null ? 1024 : oldIds.length * 2;
+    pairMask = slots - 1;
+    pairKeys = new Int32Array(slots * 2);
+    pairIds = new Int32Array(slots);
+    if (oldIds === null) return;
+    for (let i = 0; i < oldIds.length; i++) {
+      if (oldIds[i] === 0) continue;
+      const slot = pairSlot(oldKeys[i * 2], oldKeys[i * 2 + 1]);
+      pairKeys[slot * 2] = oldKeys[i * 2];
+      pairKeys[slot * 2 + 1] = oldKeys[i * 2 + 1];
+      pairIds[slot] = oldIds[i];
+    }
+  };
+  const formatId = (a, kind, b) => {
+    if (pairIds === null || (lastFormatId + 1) * 4 > pairIds.length * 3) growPairs();
+    const key = b * 3 + kind;
+    const slot = pairSlot(a, key);
+    if (pairIds[slot] === 0) {
+      pairKeys[slot * 2] = a;
+      pairKeys[slot * 2 + 1] = key;
+      pairIds[slot] = newFormatId();
+    }
+    return pairIds[slot];
   };
   const currentGroup = () => {
     const context = contextIds.length > 0 ? contextIds[contextIds.length - 1] : 0;
     if (context !== cachedContext || runFormatVersion !== cachedVersion) {
       cachedContext = context;
       cachedVersion = runFormatVersion;
-      cachedGroup = runFormat === 0 ? context : formatId(`${context}/${runFormat}`);
+      // Outside any context the run's own id is its group: no other group
+      // has that id (each id stands for one pair).
+      if (runFormat === 0) cachedGroup = context;
+      else if (context === 0) cachedGroup = runFormat;
+      else cachedGroup = formatId(context, pairOfGroup, runFormat);
     }
     return cachedGroup;
   };
@@ -2038,11 +2096,12 @@ function officeXmlText(
   const addRunFormat = (token) => {
     runFormatCount++;
     if (runFormatCount <= maxRunFormatProps) {
-      runFormat = formatId(`${runFormat}|${token}`);
+      runFormat = formatId(runFormat, pairOfRun, tokenId(token));
       runFormatVersion++;
     } else if (runFormatCount === maxRunFormatProps + 1) {
+      // A formatting no other run has.
       runsOverLimit++;
-      runFormat = formatId(`!${runsOverLimit}`);
+      runFormat = newFormatId();
       runFormatVersion++;
       if (runsOverLimit === 1 && onLimit !== null) {
         onLimit(
@@ -2052,9 +2111,8 @@ function officeXmlText(
     }
   };
   // Grouped: text written since `from` belongs to the current group. A
-  // paragraph with more pieces than the reading keeps is rewritten in parts
-  // of maxParagraphSegments + 1 pieces, and the file is reported, so the
-  // reading fails closed in bounded memory.
+  // paragraph with more pieces than maxParagraphSegments is reported (once),
+  // and its pieces are still all kept and rewritten together.
   const addSegment = (from) => {
     if (!grouped || out.length === from) return;
     const group = currentGroup();
@@ -2068,13 +2126,10 @@ function officeXmlText(
     segmentEnds[segmentCount] = out.length;
     segmentGroups[segmentCount] = group;
     segmentCount++;
-    if (segmentCount > maxParagraphSegments) {
-      if (onLimit !== null) {
-        onLimit(
-          `a paragraph has more than ${maxParagraphSegments} differently formatted text pieces; words split across them cannot be judged, so simplify its formatting`
-        );
-      }
-      flushGroups();
+    if (segmentCount === maxParagraphSegments + 1 && onLimit !== null) {
+      onLimit(
+        `a paragraph has more than ${maxParagraphSegments} differently formatted text pieces; words split across them cannot be judged, so simplify its formatting`
+      );
     }
   };
   // Grouped: rewrites the paragraph's text one group after another (in the
@@ -2084,17 +2139,27 @@ function officeXmlText(
     const count = segmentCount;
     segmentCount = 0;
     if (count === 0) return;
+    // groupPlaces is all 0 between rewrites, so a larger one needs no copy.
+    if (groupPlaces.length <= lastFormatId) {
+      groupPlaces = new Int32Array(Math.max(groupPlaces.length * 2, lastFormatId + 1));
+    }
+    // Each piece's group becomes its group's place (from 0), in order of
+    // first appearance; sortedSegments lists each group's id meanwhile, so
+    // the places can be cleared.
     let groups = 0;
     for (let i = 0; i < count; i++) {
-      let order = groupOrder.get(segmentGroups[i]);
-      if (order === undefined) {
-        order = groups++;
-        groupOrder.set(segmentGroups[i], order);
+      const group = segmentGroups[i];
+      let place = groupPlaces[group];
+      if (place === 0) {
+        place = ++groups;
+        groupPlaces[group] = place;
+        sortedSegments[place - 1] = group;
       }
-      segmentOrder[i] = order;
+      segmentGroups[i] = place - 1;
     }
-    groupOrder.clear();
+    for (let g = 0; g < groups; g++) groupPlaces[sortedSegments[g]] = 0;
     if (groups === 1) return;
+    const segmentOrder = segmentGroups;
     groupFirsts.fill(0, 0, groups + 1);
     for (let i = 0; i < count; i++) groupFirsts[segmentOrder[i] + 1]++;
     for (let g = 0; g < groups; g++) groupFirsts[g + 1] += groupFirsts[g];
@@ -2384,7 +2449,9 @@ function officeXmlText(
     }
     if (odfSizes && (tagName === 'text:p' || tagName === 'text:h')) {
       // Sized: a paragraph's text starts at its style's size when that is
-      // known in the part (a paragraph does not take the size around it).
+      // known in the part (a paragraph does not take the size around it). A
+      // self-closing paragraph never gets here (empty tags stop above), so
+      // every entry pushed is popped at its closing tag.
       const name = attrValue(attrs, styleNameRx);
       const size = name !== null ? styleSizes.get(name) : undefined;
       sizeDepths.push(level);
@@ -2403,10 +2470,11 @@ function officeXmlText(
       const parent = contextIds.length > 0 ? contextIds[contextIds.length - 1] : 0;
       let id = parent;
       if (blockEndTags.has(tagName)) id = 0;
-      else if (unshownTag) id = formatId(`${parent} ${tagName}`);
+      else if (unshownTag) id = formatId(parent, pairOfContext, tokenId(tagName));
       else if (styled) {
         const name = attrValue(attrs, styleNameRx) ?? '';
-        id = formatId(`${parent} ${tagName} ${name} ${classNamesRx.test(attrs) ? attrs : ''}`);
+        const key = `${tagName} ${name} ${classNamesRx.test(attrs) ? attrs : ''}`;
+        id = formatId(parent, pairOfContext, tokenId(key));
       }
       contextDepths.push(level);
       contextIds.push(id);
@@ -2469,6 +2537,12 @@ function scanBuffer(rel, name, buffer, findings, depth, budget = null) {
   // The texts searched, in order; each derived text is searched only while
   // nothing was found, so one mention is reported once.
   let passes;
+  // Whether a reading's limit was reported (see onLimit below). A limit is
+  // not a word: it never ends the passes, so it never stands in for a word a
+  // later search (the same reading without invisible characters, or a later
+  // reading) finds.
+  let limitReported = false;
+  const wordFound = () => findings.count - (limitReported ? 1 : 0) !== before;
   if (depth > 0 && (ext === '.xml' || ext === '.rels' || /^\s*</.test(source.slice(0, 1024)))) {
     // Office XML hides words behind character references (We&#97;ther, also in
     // attributes such as alt text), splits them across runs
@@ -2497,9 +2571,8 @@ function scanBuffer(rel, name, buffer, findings, depth, budget = null) {
     // set.
     const odfSized = odfText && source.includes('font-size');
     // A run, paragraph or part with more formatting than the grouped reading
-    // keeps is reported (once per entry, the first reason), so the reading
+    // allows is reported (once per entry, the first reason), so the reading
     // fails closed.
-    let limitReported = false;
     const onLimit = (message) => {
       if (limitReported) return;
       limitReported = true;
@@ -2544,14 +2617,14 @@ function scanBuffer(rel, name, buffer, findings, depth, budget = null) {
     ];
   }
   for (const [pass, strip] of passes) {
-    if (findings.count !== before) break;
+    if (wordFound()) break;
     const text = pass();
     if (text === null) continue;
     scanText(rel, text, findings);
     // Invisible characters (a soft hyphen, a zero-width space) hide a word
     // from the search but not from the reader: the text is also searched
     // without them.
-    if (strip && findings.count === before) {
+    if (strip && !wordFound()) {
       const shown = text.replace(invisibleRx, '');
       if (shown.length !== text.length) scanText(rel, shown, findings);
     }
