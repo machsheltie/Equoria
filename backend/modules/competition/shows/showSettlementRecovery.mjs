@@ -17,7 +17,9 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import logger from '../../../utils/logger.mjs';
 import { calculatePlacedPrize, paidPlaceCount } from '../rules/competitionRewards.mjs';
+import { stagedRankingProblem } from '../rules/stagedRanking.mjs';
 import { lockUserRowsTx } from './showEscrowTx.mjs';
 
 /**
@@ -155,11 +157,14 @@ export async function claimUnsettledPlacementTx(tx, show, staged, unpaidPrizeSha
 
 /**
  * The ordering a half-settled show replays, or null when it cannot be trusted.
- * Same shape guard as readStagedOrdering, but the roster is allowed to have
- * shrunk (an entrant erased since the run): the staged placing of an entrant
- * that is gone is simply skipped by the caller, and the others still settle.
+ * Same whole-ranking rule as readStagedOrdering (stagedRankingProblem,
+ * Equoria-wsopa), but the roster is allowed to have shrunk (an entrant erased
+ * since the run): the rule reads the original ranking as saved, the staged
+ * placing of an entrant that is gone is simply skipped by the caller, and the
+ * others still settle. A refused ranking is never re-scored: the caller counts
+ * a failed settlement try (the third quarantines the show).
  *
- * @param {{ stagedOrdering: unknown }} show
+ * @param {{ id?: number, stagedOrdering: unknown }} show
  * @returns {Array<{ horseId: number, userId: string, horseName: string|null, score: number, placement: number, riderId: number|null }>|null}
  */
 export function readRecoverableOrdering(show) {
@@ -167,18 +172,12 @@ export function readRecoverableOrdering(show) {
   if (!Array.isArray(so) || so.length === 0) {
     return null;
   }
-  const valid = so.every(
-    m =>
-      m !== null &&
-      typeof m === 'object' &&
-      !Array.isArray(m) &&
-      Number.isInteger(m.horseId) &&
-      typeof m.userId === 'string' &&
-      typeof m.score === 'number' &&
-      Number.isInteger(m.placement) &&
-      m.placement >= 1,
-  );
-  return valid ? so : null;
+  const problem = stagedRankingProblem(so);
+  if (problem) {
+    logger.warn(`[showSettlementRecovery] Show ${show.id}: staged ordering refused: ${problem}`);
+    return null;
+  }
+  return so;
 }
 
 /**

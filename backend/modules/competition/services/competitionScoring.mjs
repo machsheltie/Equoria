@@ -21,6 +21,7 @@ import { fragilePercent, hasActiveFragile } from '../rules/fragilePenalty.mjs';
 import { biddablePercent, hasActiveBiddable } from '../rules/biddableAffinity.mjs';
 import { competitivePercent, hasActiveCompetitive } from '../rules/competitiveRiderSynergy.mjs';
 import { excitablePercent, hasActiveExcitable } from '../rules/excitablePenalty.mjs';
+import { stagedRankingProblem } from '../rules/stagedRanking.mjs';
 import { riderGrowthPoints } from '../../../constants/staffGrowth.mjs';
 import { hiddenTraitSet, visibleTraitKeys } from '../../traits/index.mjs';
 
@@ -416,7 +417,8 @@ export function rankScoredEntries(scored, rng = Math.random) {
  *
  * Returns the validated array, or null when the column is NULL (fresh claim,
  * or a stranding that predates the staging migration) or structurally invalid
- * (full JSONB shape guard per CONTRIBUTING.md; a member-count mismatch with
+ * (full JSONB shape guard per CONTRIBUTING.md; a ranking the scorer could not
+ * have written, stagedRankingProblem, Equoria-wsopa; a member-count mismatch with
  * the current entries — e.g. an entrant GDPR-deleted between claim and
  * re-drive — also invalidates, falling back to fresh scoring of the surviving
  * roster rather than paying a stale one).
@@ -442,20 +444,13 @@ export function readStagedOrdering(show, entries) {
   if (so.length !== entries.length) {
     return invalid(`member count ${so.length} != current entry count ${entries.length}`);
   }
+  // Equoria-wsopa: the ranking as a whole must be one the scorer could write.
+  const problem = stagedRankingProblem(so);
+  if (problem) {
+    return invalid(problem);
+  }
   const entryHorseIds = new Set(entries.map(e => e.horseId));
   for (const m of so) {
-    if (m === null || typeof m !== 'object' || Array.isArray(m)) {
-      return invalid('a member is not an object');
-    }
-    if (
-      !Number.isInteger(m.horseId) ||
-      typeof m.userId !== 'string' ||
-      typeof m.score !== 'number' ||
-      !Number.isInteger(m.placement) ||
-      m.placement < 1
-    ) {
-      return invalid('a member is missing horseId/userId/score/placement');
-    }
     if (!entryHorseIds.has(m.horseId)) {
       return invalid(`staged horseId ${m.horseId} is not among the current entries`);
     }
