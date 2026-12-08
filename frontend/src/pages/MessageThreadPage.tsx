@@ -32,7 +32,10 @@ import { Textarea } from '@/components/ui/form';
 import { Skeleton, ErrorState, InlineError } from '@/components/ui/state';
 import EmptyState from '@/components/ui/EmptyState';
 import { PostReport } from '@/components/forum/PostReport';
-import { PlayerSafetyControls } from '@/components/community/PlayerSafetyControls';
+import {
+  PlayerSafetyControls,
+  PlayerSafetyUnavailableNotice,
+} from '@/components/community/PlayerSafetyControls';
 import { PostStewardTools } from '@/components/forum/PostStewardTools';
 import { forumPostErrorMessage, heldLabel } from '@/components/forum/forumModeration';
 import { useOptionalAuth } from '@/contexts/AuthContext';
@@ -138,6 +141,12 @@ const MessageThreadPage: React.FC = () => {
   const auth = useOptionalAuth();
   const isSteward = stewardRoles.includes(auth?.userRole ?? 'user');
   const viewerId = auth?.user?.id === undefined ? undefined : String(auth.user.id);
+  // Stewards see everyone and are never muted or blocked (Equoria-10fyr).
+  const canBlock = (post: ForumPost) =>
+    !isSteward &&
+    viewerId !== undefined &&
+    post.author.id !== viewerId &&
+    post.author.isSteward !== true;
   const onRemoved = (removed: 'post' | 'thread') => {
     if (removed === 'thread') navigate('/message-board');
   };
@@ -284,15 +293,12 @@ const MessageThreadPage: React.FC = () => {
                 canReport={
                   viewerId !== undefined && post.author.id !== viewerId && post.status !== 'held'
                 }
-                canBlock={
-                  !isSteward &&
-                  viewerId !== undefined &&
-                  post.author.id !== viewerId &&
-                  post.author.isSteward !== true
-                }
+                canBlock={canBlock(post)}
                 onRemoved={onRemoved}
               />
             ))}
+            {/* Said once for the page, not on every post (Equoria-z13w4). */}
+            <PlayerSafetyUnavailableNotice active={posts.some(canBlock)} />
           </div>
         )}
 

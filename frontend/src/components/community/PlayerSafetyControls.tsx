@@ -11,7 +11,9 @@
  * accessible name carries the player's name ("Block Moonrider"), so a list of
  * buttons on a long thread still says whose. If the list of muted and blocked
  * players can't load, the controls say so and offer Try Again instead of vanishing;
- * quietly, since every post on a thread repeats it (10fyr review-2 M-C).
+ * quietly, since every post on a thread repeats it (10fyr review-2 M-C). The page
+ * carries one PlayerSafetyUnavailableNotice, so a screen reader hears it once
+ * (Equoria-z13w4).
  */
 
 import { Button } from '@/components/ui/button';
@@ -41,6 +43,22 @@ function safetyErrorMessage(error: unknown): string {
   if (apiError.code === 'playerBlockStaff') return 'Stewards cannot be blocked or muted.';
   if (apiError.statusCode === 404) return 'That player could not be found.';
   return userMessageFor(error).message;
+}
+
+/**
+ * The page's one spoken notice that Mute and Block are unavailable (Equoria-z13w4).
+ * Place it once on a page that shows PlayerSafetyControls; `active` is whether any
+ * are shown, so a page without them never asks for the list. The live region stays
+ * mounted and is filled only while the list has failed, so the change is announced.
+ */
+export function PlayerSafetyUnavailableNotice({ active }: { active: boolean }) {
+  const blocks = usePlayerBlocks(active);
+  const unavailable = active && blocks.data === undefined && blocks.isError;
+  return (
+    <p className="sr-only" role="status">
+      {unavailable ? playerSafetyUnavailable : ''}
+    </p>
+  );
 }
 
 export interface PlayerSafetyControlsProps {

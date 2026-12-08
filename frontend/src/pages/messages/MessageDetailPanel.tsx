@@ -22,7 +22,10 @@ import { Surface } from '@/components/ui/Surface';
 import { Button } from '@/components/ui/button';
 import { Skeleton, InlineError } from '@/components/ui/state';
 import { MessageReport } from '@/components/community/MessageReport';
-import { PlayerSafetyControls } from '@/components/community/PlayerSafetyControls';
+import {
+  PlayerSafetyControls,
+  PlayerSafetyUnavailableNotice,
+} from '@/components/community/PlayerSafetyControls';
 import { useOptionalAuth } from '@/contexts/AuthContext';
 import { useMessage } from '@/hooks/api/useMessages';
 import { relativeTime } from './constants';
@@ -119,6 +122,8 @@ export const MessageDetailPanel: React.FC<{ messageId: number; onClose: () => vo
               )}
             </div>
           )}
+          {/* The panel's one spoken notice if Mute and Block can't load (Equoria-z13w4). */}
+          <PlayerSafetyUnavailableNotice active={canBlock} />
         </div>
       )}
     </Surface>

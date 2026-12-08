@@ -181,6 +181,34 @@ describe('MessageThreadPage: muting and blocking a writer', () => {
     expect(screen.queryAllByRole('alert')).toEqual([]);
   });
 
+  it('tells a screen reader once for the whole page, then nothing once Try Again works (Equoria-z13w4)', async () => {
+    const second = { ...theirs, id: 74, content: 'And another thing' };
+    let calls = 0;
+    server.use(
+      http.get(thread7, () => HttpResponse.json({ thread, posts: [theirs, second] })),
+      http.get(blocksUrl, () => {
+        calls += 1;
+        return calls === 1
+          ? HttpResponse.json({ success: false, message: 'raw server words' }, { status: 500 })
+          : HttpResponse.json({ players: [] });
+      })
+    );
+    const user = userEvent.setup();
+    renderThread();
+    const post = await screen.findByTestId('post-74');
+    await within(post).findByText('Mute and Block are unavailable right now.');
+    const said = () =>
+      screen
+        .queryAllByRole('status')
+        .filter((el) => el.textContent === 'Mute and Block are unavailable right now.');
+    expect(said()).toHaveLength(1);
+    expect(screen.queryAllByRole('alert')).toEqual([]);
+
+    await user.click(within(post).getByRole('button', { name: 'Try Again' }));
+    expect(await within(post).findByRole('button', { name: 'Block Starter' })).toBeInTheDocument();
+    expect(said()).toEqual([]);
+  });
+
   it('mutes the writer in one click, says so, and offers Unmute', async () => {
     let sent: unknown = null;
     let players: Array<Record<string, string>> = [];

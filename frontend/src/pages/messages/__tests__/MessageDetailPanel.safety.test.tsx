@@ -168,6 +168,27 @@ describe('MessageDetailPanel: report, mute and block', () => {
     ).toBeInTheDocument();
   });
 
+  it('tells a screen reader once, without an alert, when Mute and Block cannot load (Equoria-z13w4)', async () => {
+    server.use(
+      http.get(message40, () => HttpResponse.json({ message: received })),
+      http.get(`${base}/api/v1/player-blocks`, () =>
+        HttpResponse.json({ success: false, message: 'raw server words' }, { status: 500 })
+      )
+    );
+    renderPanel();
+    const controls = await screen.findByTestId('player-safety-p-rider');
+    expect(
+      await within(controls).findByText('Mute and Block are unavailable right now.')
+    ).toBeInTheDocument();
+    expect(within(controls).getByRole('button', { name: 'Try Again' })).toBeInTheDocument();
+    const said = screen
+      .queryAllByRole('status')
+      .filter((el) => el.textContent === 'Mute and Block are unavailable right now.');
+    expect(said).toHaveLength(1);
+    expect(screen.queryAllByRole('alert')).toEqual([]);
+    expect(screen.queryByText('raw server words')).toBeNull();
+  });
+
   it('gives a steward Report on a received message but no Mute or Block', async () => {
     server.use(http.get(message40, () => HttpResponse.json({ message: received })));
     // Equoria-sj8f3 (10fyr review-2 M-A): an already-loaded list, so the absence
