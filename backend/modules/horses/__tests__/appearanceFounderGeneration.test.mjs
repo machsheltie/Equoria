@@ -231,4 +231,25 @@ describe('genome-native founders', () => {
     const { genome } = founder('American Quarter Horse', profile, 8, 'Stallion');
     expect(copyIds(genome, 'ECAX')).toEqual([['MBTPS2_BR1']]);
   });
+
+  it('validate the carrier label: a malformed label makes the genome invalid', () => {
+    const rng = seededRng(4);
+    let carrier = null;
+    while (carrier === null) {
+      const { genome } = generateFounderAppearanceGenome({
+        breedName: 'Falabella',
+        breedGeneticProfile: seedProfiles.Falabella,
+        sex: 'Mare',
+        rng,
+      });
+      carrier = copyIds(genome, 'ECA7').flat().includes('MFSD12_Mu') ? genome : null;
+    }
+    const call = carrier.chromosomes.ECA7.copies.flatMap(c => c.phasedVariants).find(v => v.variantId === 'MFSD12_Mu');
+    call.provenanceLabel = { ...call.provenanceLabel, evidenceBasis: 'guessed' };
+    const { valid, errors } = validateAppearanceGenome(carrier);
+    expect(valid).toBe(false);
+    expect(errors).toEqual([
+      expect.objectContaining({ code: 'invalidField', path: expect.stringMatching(/provenanceLabel$/) }),
+    ]);
+  });
 });

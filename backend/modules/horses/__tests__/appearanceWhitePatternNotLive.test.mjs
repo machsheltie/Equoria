@@ -36,8 +36,12 @@ describe('Genetics slice 5 stays dark until cutover (q404 / q440)', () => {
       .filter(file => darkSlice5Modules.some(name => readFileSync(file, 'utf8').includes(name)))
       .map(relativePath)
       .sort();
+    // Equoria-8xxnf.11's genome-native founder and viability modules use the
+    // provenance policy; they are dark themselves (appearanceGenomeNativeNotLive).
     expect(importers).toEqual([
       'modules/horses/services/appearanceBreedProvenance.mjs',
+      'modules/horses/services/appearanceFoalViability.mjs',
+      'modules/horses/services/appearanceFounderGeneration.mjs',
       'modules/horses/services/appearanceWhitePatternResolver.mjs',
     ]);
   });
