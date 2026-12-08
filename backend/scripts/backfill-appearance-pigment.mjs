@@ -11,8 +11,8 @@
  *     seeded from its own labels (backend/modules/horses/services/
  *     appearancePigmentRecord.mjs, buildLegacySeedPigmentBlock): a shade name
  *     bounds only the axis it states (`legacyInferred`); the phenotype shade
- *     wins, the retired standalone shade column is read only when the
- *     phenotype has none (Q-3C), and the phenotype is never rewritten.
+ *     is the only shade (Q-3C; Equoria-u7xr5.3 retired the standalone
+ *     column), and the phenotype is never rewritten.
  *   - A foal whose block waits for its parents' blocks is finished once both
  *     have current ones (buildLateInheritedPigmentBlock, relatedness from the
  *     pedigree). A parent still without one leaves it waiting.
@@ -30,7 +30,7 @@
  *   - Deterministic: draws are seeded from the horse id, so the dry run and
  *     the apply compute the same blocks.
  *   - Each write is one id-scoped UPDATE guarded by the record, phenotype,
- *     standalone shade, breed and breed rabicano prevalence it read, so a
+ *     breed and breed rabicano prevalence it read, so a
  *     horse changed since it was read is skipped.
  *
  * Usage (DATABASE_URL picks the database; without it, backend/.env, which is
@@ -68,7 +68,7 @@ function emptySummary(apply) {
     alreadyHasPigment: 0,
     seeded: 0,
     quarantined: 0,
-    labelSources: { colorName: 0, phenotypeShade: 0, standaloneShade: 0, none: 0 },
+    labelSources: { colorName: 0, phenotypeShade: 0, none: 0 },
     awaitingParents: 0,
     lateInherited: 0,
     stillAwaitingParents: 0,
@@ -165,14 +165,11 @@ async function planHorse(client, horse, summary) {
   const pigment = buildLegacySeedPigmentBlock({
     horseId: horse.id,
     phenotype,
-    standaloneShade: horse.shade,
     rabicanoPrevalence: parsed(horse.rabicanoText) ?? undefined,
   });
   if (pigment.status === 'current') {
     summary.seeded++;
-    summary.labelSources[
-      legacyPigmentEvidence({ phenotype, standaloneShade: horse.shade }).labelSource
-    ]++;
+    summary.labelSources[legacyPigmentEvidence({ phenotype }).labelSource]++;
   } else {
     summary.quarantined++;
     listId(summary.quarantinedIds, horse.id);
@@ -188,7 +185,6 @@ function writeRecord(client, horse, record) {
     WHERE id = ${horse.id}
       AND "appearanceTendencies"::text = ${horse.tendenciesText}::text
       AND phenotype::text IS NOT DISTINCT FROM ${horse.phenotypeText}::text
-      AND shade IS NOT DISTINCT FROM ${horse.shade}::text
       AND "breedId" IS NOT DISTINCT FROM ${horse.breedId}::int
       AND (SELECT (b."breedGeneticProfile" -> 'booleanModifiersPrevalence' -> 'rabicano')::text
              FROM breeds b WHERE b.id = horses."breedId")
@@ -199,7 +195,7 @@ function writeRecord(client, horse, record) {
 function readBatch(client, afterId, batchSize, horseIds) {
   return Array.isArray(horseIds)
     ? client.$queryRaw`
-        SELECT h.id, h."breedId", h."sireId", h."damId", h.shade,
+        SELECT h.id, h."breedId", h."sireId", h."damId",
                h.phenotype::text AS "phenotypeText",
                h."appearanceTendencies"::text AS "tendenciesText",
                (b."breedGeneticProfile" -> 'booleanModifiersPrevalence' -> 'rabicano')::text AS "rabicanoText"
@@ -208,7 +204,7 @@ function readBatch(client, afterId, batchSize, horseIds) {
         ORDER BY h.id LIMIT ${batchSize}
       `
     : client.$queryRaw`
-        SELECT h.id, h."breedId", h."sireId", h."damId", h.shade,
+        SELECT h.id, h."breedId", h."sireId", h."damId",
                h.phenotype::text AS "phenotypeText",
                h."appearanceTendencies"::text AS "tendenciesText",
                (b."breedGeneticProfile" -> 'booleanModifiersPrevalence' -> 'rabicano')::text AS "rabicanoText"

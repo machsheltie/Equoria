@@ -53,6 +53,8 @@ const axisSources = new Set([
   'inherited',
   'legacyInferred',
 ]);
+// 'standaloneShade' is no longer written (Equoria-u7xr5.3 retired that column), but a
+// block stored before then keeps it as its provenance and stays readable.
 const labelSources = new Set(['colorName', 'phenotypeShade', 'standaloneShade', 'none']);
 const blockKeys = [
   'pigmentModelVersion',
@@ -259,15 +261,15 @@ const usableShade = shade => typeof shade === 'string' && shade.length > 0 && sh
 const noEvidence = () => ({ bounds: {}, labelSource: 'none', label: null });
 
 /**
- * The pigment evidence in an existing horse's labels. `Horse.phenotype` is
- * the shade authority (Q-3C); the retired standalone shade column is read only
- * when the phenotype has no shade word. A bare 'standard' (the engine's
- * default) states nothing.
+ * The pigment evidence in an existing horse's labels. `Horse.phenotype.shade`
+ * is the only stored shade (Q-3C; Equoria-u7xr5.3 dropped the standalone
+ * column after moving any shade found only there into the phenotype). A bare
+ * 'standard' (the engine's default) states nothing.
  *
- * @param {{ phenotype: unknown, standaloneShade?: unknown }} input
+ * @param {{ phenotype: unknown }} input
  * @returns {{ bounds: Object<string, number[]>, labelSource: string, label: string|null }}
  */
-export function legacyPigmentEvidence({ phenotype, standaloneShade = null }) {
+export function legacyPigmentEvidence({ phenotype }) {
   if (!isPlainObject(phenotype) || typeof phenotype.colorName !== 'string') {
     return noEvidence();
   }
@@ -279,12 +281,8 @@ export function legacyPigmentEvidence({ phenotype, standaloneShade = null }) {
       label: colorName,
     };
   }
-  const phenotypeShade =
-    typeof phenotype.shade === 'string' && phenotype.shade.length > 0 ? phenotype.shade : null;
-  const [shade, labelSource] =
-    phenotypeShade !== null
-      ? [phenotypeShade, 'phenotypeShade']
-      : [typeof standaloneShade === 'string' ? standaloneShade : null, 'standaloneShade'];
+  const shade = typeof phenotype.shade === 'string' ? phenotype.shade : null;
+  const labelSource = 'phenotypeShade';
   if (!usableShade(shade)) {
     return noEvidence();
   }
@@ -339,17 +337,12 @@ function withinBounds(scores, bounds) {
  * splits each bounded phenotype into a breeding value and a residual by its
  * heritability; a draw that rounds onto a band edge is drawn again.
  *
- * @param {{ horseId: number, phenotype: unknown, standaloneShade?: unknown, rabicanoPrevalence?: unknown }} input
+ * @param {{ horseId: number, phenotype: unknown, rabicanoPrevalence?: unknown }} input
  * @returns {object} the block; never throws
  */
-export function buildLegacySeedPigmentBlock({
-  horseId,
-  phenotype,
-  standaloneShade = null,
-  rabicanoPrevalence,
-}) {
+export function buildLegacySeedPigmentBlock({ horseId, phenotype, rabicanoPrevalence }) {
   try {
-    const evidence = legacyPigmentEvidence({ phenotype, standaloneShade });
+    const evidence = legacyPigmentEvidence({ phenotype });
     const bounds = { ...evidence.bounds, ...rabicanoBounds(phenotype) };
     const { means, sources } = pigmentPriorMeans({ rabicanoPrevalence });
     const axes = { ...sources };

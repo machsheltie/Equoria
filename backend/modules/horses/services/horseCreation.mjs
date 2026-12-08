@@ -163,7 +163,6 @@ async function createHorse(horseData, client = prisma, { tendencyRng } = {}) {
       dateOfBirth,
       colorGenotype,
       phenotype,
-      shade,
       imageUrl,
       temperament,
       precision,
@@ -353,8 +352,8 @@ async function createHorse(horseData, client = prisma, { tendencyRng } = {}) {
         ...(resolvedColorGenotype && appearanceGenomeWriteFields(resolvedColorGenotype, sex)),
         // Genetics slice 4: the hidden tendencies, fixed at birth, in this same insert.
         appearanceTendencies,
+        // The phenotype carries the horse's only stored shade (Equoria-u7xr5.3, ruling 2026-12-03 #2).
         ...(resolvedPhenotype && { phenotype: resolvedPhenotype }),
-        ...(shade && { shade }),
         ...(resolvedImageUrl && { imageUrl: resolvedImageUrl }),
         temperament: rolled.temperament,
         ...(precision !== undefined && { precision }),

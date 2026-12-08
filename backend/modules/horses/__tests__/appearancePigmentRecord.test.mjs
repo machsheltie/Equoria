@@ -44,8 +44,8 @@ const v1Record = values => ({
 });
 const fourValues = { bayBlackDistribution: 300, sooty: 600, pangare: 200, flaxen: 700 };
 const average = list => list.reduce((sum, x) => sum + x, 0) / list.length;
-const legacy = (horseId, phenotype, standaloneShade = null, rabicanoPrevalence = 0.05) =>
-  buildLegacySeedPigmentBlock({ horseId, phenotype, standaloneShade, rabicanoPrevalence });
+const legacy = (horseId, phenotype, rabicanoPrevalence = 0.05) =>
+  buildLegacySeedPigmentBlock({ horseId, phenotype, rabicanoPrevalence });
 
 describe('foundation and foal pigment blocks', () => {
   it('a foundation block is current, versioned and names the source of every axis', () => {
@@ -316,12 +316,12 @@ describe('legacy shade labels seed bounded legacyInferred evidence (spec §17)',
   });
 });
 
-describe('shade source precedence (Q-3C: phenotype shade wins, standalone shade is only a fallback)', () => {
-  it('a conflicting standalone shade loses to the phenotype shade', () => {
-    const evidence = legacyPigmentEvidence({
-      phenotype: { colorName: 'Bay', shade: 'light' },
-      standaloneShade: 'dark',
-    });
+// Q-3C and Equoria-u7xr5.3 (owner ruling 2026-12-03 #2): Horse.phenotype.shade is the
+// only stored shade. The standalone column is retired; its migration moved a shade found
+// only there into the phenotype, so the same evidence now comes from the phenotype shade.
+describe('shade source (Q-3C: the phenotype shade is the only shade)', () => {
+  it('the phenotype shade is the statement', () => {
+    const evidence = legacyPigmentEvidence({ phenotype: { colorName: 'Bay', shade: 'light' } });
     expect(evidence).toEqual({
       bounds: { pheomelaninDepth: [200, 399] },
       labelSource: 'phenotypeShade',
@@ -329,21 +329,21 @@ describe('shade source precedence (Q-3C: phenotype shade wins, standalone shade 
     });
   });
 
-  it('a standalone shade is used only when the phenotype has none', () => {
-    expect(legacyPigmentEvidence({ phenotype: { colorName: 'Bay' }, standaloneShade: 'dark' })).toEqual({
+  it('a shade the migration moved into the phenotype gives the evidence the column gave', () => {
+    expect(legacyPigmentEvidence({ phenotype: { colorName: 'Bay', shade: 'dark' } })).toEqual({
       bounds: { pheomelaninDepth: [800, 1000] },
-      labelSource: 'standaloneShade',
+      labelSource: 'phenotypeShade',
       label: 'Mahogany Bay',
     });
     // Chestnut 'dark' named Dark or Liver Chestnut: the evidence is the union of both bands.
-    expect(legacyPigmentEvidence({ phenotype: { colorName: 'Chestnut' }, standaloneShade: 'dark' }).bounds).toEqual({
+    expect(legacyPigmentEvidence({ phenotype: { colorName: 'Chestnut', shade: 'dark' } }).bounds).toEqual({
       pheomelaninDepth: [750, 1000],
     });
   });
 
-  it('a horse with neither shade stays unknown', () => {
+  it('a horse with no phenotype shade stays unknown', () => {
     for (const phenotype of [{ colorName: 'Bay' }, { colorName: 'Bay', shade: 'standard' }, null, 'corrupt']) {
-      expect(legacyPigmentEvidence({ phenotype, standaloneShade: null })).toEqual({
+      expect(legacyPigmentEvidence({ phenotype })).toEqual({
         bounds: {},
         labelSource: 'none',
         label: null,
@@ -351,11 +351,10 @@ describe('shade source precedence (Q-3C: phenotype shade wins, standalone shade 
     }
   });
 
-  it('a full shade name is the statement, whatever the shade fields say', () => {
+  it('a full shade name is the statement, whatever the shade field says', () => {
     expect(
       legacyPigmentEvidence({
-        phenotype: { colorName: 'Copper Buckskin', shade: 'standard' },
-        standaloneShade: 'cream',
+        phenotype: { colorName: 'Copper Buckskin', shade: 'cream' },
       }),
     ).toEqual({ bounds: { pheomelaninDepth: [750, 1000] }, labelSource: 'colorName', label: 'Copper Buckskin' });
   });

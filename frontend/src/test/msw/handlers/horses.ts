@@ -164,7 +164,6 @@ export const horseHandlers = [
         breedId: 1,
         stableId: null,
         phenotype: null,
-        shade: null,
         imageUrl: null,
         temperament: 'Calm',
         personality: null,

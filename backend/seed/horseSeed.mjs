@@ -39,11 +39,12 @@ const sampleHorses = [
     stableId: 1,
     sex: 'Stallion',
     dateOfBirth: new Date('2020-05-10'),
+    // The shade lives in the phenotype, the only stored shade (Equoria-u7xr5.3).
     phenotype: {
       colorName: 'Smoky Black Tobiano',
+      shade: 'Dark',
       markings: { face: 'Blaze', legs: ['Sock', 'Stocking'] },
     },
-    shade: 'Dark',
     imageUrl: '/images/midnight_comet.jpg',
     temperament: 'Spirited',
     precision: 75,
@@ -69,8 +70,11 @@ const sampleHorses = [
     stableId: 1,
     sex: 'Mare',
     dateOfBirth: new Date('2019-03-15'),
-    phenotype: { colorName: 'Champagne Sabino', markings: { face: 'Star', legs: ['Coronet'] } },
-    shade: 'Golden',
+    phenotype: {
+      colorName: 'Champagne Sabino',
+      shade: 'Golden',
+      markings: { face: 'Star', legs: ['Coronet'] },
+    },
     imageUrl: '/images/golden_dawn.jpg',
     temperament: 'Calm',
     precision: 80,
@@ -96,8 +100,7 @@ const sampleHorses = [
     stableId: 2,
     sex: 'Colt',
     dateOfBirth: new Date('2023-07-22'),
-    phenotype: { colorName: 'Silver Bay', markings: { face: 'None', legs: [] } },
-    shade: 'Light',
+    phenotype: { colorName: 'Silver Bay', shade: 'Light', markings: { face: 'None', legs: [] } },
     imageUrl: '/images/shadowfax_spirit.jpg',
     // Equoria-hlnik: 'Curious' is NOT a canonical temperament type. Was mapped
     // to 'Playful'; owner ruling 2026-10-21 renamed Playful to Driven. sampleHorses

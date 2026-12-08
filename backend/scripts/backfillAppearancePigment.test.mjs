@@ -3,8 +3,9 @@
  * the hidden tendency records written before it existed.
  *
  * The four slice 4 tendencies are copied exactly; existing shade labels seed
- * bounded `legacyInferred` evidence (never an allele); the phenotype shade
- * wins over the retired standalone shade column, which is only a fallback; a
+ * bounded `legacyInferred` evidence (never an allele); the phenotype shade is
+ * the only shade (Equoria-u7xr5.3 retired the standalone column, and its
+ * migration moved a shade found only there into the phenotype); a
  * foal waiting for its parents' pigment is finished once they have it. Dry run
  * first, deterministic, idempotent, writes only that column. Real database;
  * every run is scoped to the horses this file creates.
@@ -41,11 +42,7 @@ const v1 = (values, extra = {}) => ({
 });
 const fourValues = { bayBlackDistribution: 210, sooty: 640, pangare: 120, flaxen: 870 };
 
-async function horseWith(
-  label,
-  { phenotype, shade = null, tendencies = null, sireId = null, damId = null },
-  into = ids,
-) {
+async function horseWith(label, { phenotype, tendencies = null, sireId = null, damId = null }, into = ids) {
   const horse = await prisma.horse.create({
     data: await testHorseData(prisma, {
       ...fixtureColor(),
@@ -60,7 +57,6 @@ async function horseWith(
   await prisma.$executeRaw`
     UPDATE horses
     SET phenotype = ${json(phenotype)}::jsonb,
-        shade = ${shade},
         "appearanceTendencies" = ${json(tendencies)}::jsonb,
         "sireId" = ${sireId},
         "damId" = ${damId}
@@ -97,12 +93,9 @@ beforeAll(async () => {
     phenotype: { colorName: 'Liver Chestnut', shade: 'standard' },
     tendencies: v1(fourValues),
   });
-  await horseWith('conflict', {
-    phenotype: { colorName: 'Bay', shade: 'light' },
-    shade: 'dark',
-    tendencies: v1(fourValues),
-  });
-  await horseWith('standaloneOnly', { phenotype: { colorName: 'Bay' }, shade: 'dark', tendencies: v1(fourValues) });
+  await horseWith('light', { phenotype: { colorName: 'Bay', shade: 'light' }, tendencies: v1(fourValues) });
+  // A shade the standalone column held alone, as its retirement migration left it.
+  await horseWith('movedShade', { phenotype: { colorName: 'Bay', shade: 'dark' }, tendencies: v1(fourValues) });
   await horseWith('neither', { phenotype: { colorName: 'Bay' }, tendencies: v1(fourValues) });
   await horseWith('hasPigment', { phenotype: { colorName: 'Bay' }, tendencies: withPigment });
   await horseWith('quarantined', {
@@ -142,7 +135,7 @@ describe('backfill-appearance-pigment', () => {
       stillAwaitingParents: 1,
       written: 0,
     });
-    expect(summary.labelSources).toEqual({ colorName: 1, phenotypeShade: 1, standaloneShade: 1, none: 1 });
+    expect(summary.labelSources).toEqual({ colorName: 1, phenotypeShade: 2, none: 1 });
     expect(await rows()).toEqual(before);
   });
 
@@ -157,7 +150,7 @@ describe('backfill-appearance-pigment', () => {
       const { appearanceTendencies: _b, updatedAt: _v, ...restBefore } = before[label];
       expect(rest).toEqual(restBefore);
     }
-    for (const label of ['liver', 'conflict', 'standaloneOnly', 'neither', 'foal']) {
+    for (const label of ['liver', 'light', 'movedShade', 'neither', 'foal']) {
       const stored = after[label].appearanceTendencies;
       const { pigment, ...slice4 } = stored;
       const { pigment: _old, ...slice4Before } = before[label].appearanceTendencies;
@@ -170,7 +163,7 @@ describe('backfill-appearance-pigment', () => {
     }
   });
 
-  it('existing labels seed bounded legacyInferred evidence, phenotype shade first', async () => {
+  it('existing labels seed bounded legacyInferred evidence from the phenotype shade', async () => {
     const after = await rows();
     const pigmentOf = label => after[label].appearanceTendencies.pigment;
     const depthOf = label => realizedPigmentScoresOf(pigmentOf(label)).pheomelaninDepth;
@@ -179,21 +172,22 @@ describe('backfill-appearance-pigment', () => {
     expect(pigmentOf('liver').provenance.axes.pheomelaninDepth).toBe('legacyInferred');
     expect(depthOf('liver')).toBeGreaterThanOrEqual(900);
 
-    // Phenotype says light (Golden Bay); the conflicting standalone 'dark' loses.
-    expect(pigmentOf('conflict').provenance.labelSource).toBe('phenotypeShade');
-    expect(depthOf('conflict')).toBeGreaterThanOrEqual(200);
-    expect(depthOf('conflict')).toBeLessThanOrEqual(399);
+    // Phenotype says light (Golden Bay).
+    expect(pigmentOf('light').provenance.labelSource).toBe('phenotypeShade');
+    expect(depthOf('light')).toBeGreaterThanOrEqual(200);
+    expect(depthOf('light')).toBeLessThanOrEqual(399);
 
-    // No phenotype shade: the standalone column is the fallback (Mahogany Bay).
-    expect(pigmentOf('standaloneOnly').provenance.labelSource).toBe('standaloneShade');
-    expect(depthOf('standaloneOnly')).toBeGreaterThanOrEqual(800);
+    // The moved shade gives what the column gave (Mahogany Bay).
+    expect(pigmentOf('movedShade').provenance.labelSource).toBe('phenotypeShade');
+    expect(depthOf('movedShade')).toBeGreaterThanOrEqual(800);
 
     // Neither: nothing is inferred; every axis keeps its prior source.
     expect(pigmentOf('neither').provenance.labelSource).toBe('none');
     expect(Object.values(pigmentOf('neither').provenance.axes)).not.toContain('legacyInferred');
 
     // The phenotype itself is never rewritten.
-    expect(after.standaloneOnly.phenotype).toEqual({ colorName: 'Bay' });
+    expect(after.neither.phenotype).toEqual({ colorName: 'Bay' });
+    expect(after.movedShade.phenotype).toEqual({ colorName: 'Bay', shade: 'dark' });
   });
 
   it('a waiting foal inherits from its parents’ new blocks with the late, seeded rule', async () => {
