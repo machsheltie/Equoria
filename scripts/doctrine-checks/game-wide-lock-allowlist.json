@@ -125,6 +125,30 @@
         "const maliciousUserAgent = \"Mozilla/5.0'); DROP TABLE password_reset_tokens; --\";"
       ],
       "reason": "An SQL-injection payload sent as a user agent; the suite asserts the parameterized insert stores it as text and never runs it."
+    },
+    {
+      "file": "backend/__tests__/destructiveMigrationTwoDeploysDoctrine.test.mjs",
+      "texts": [
+        "const dropColumnSql = 'ALTER TABLE \"trainers\" DROP COLUMN \"oldLevel\";\\n';",
+        "writeMigration(root, '20250101000000_init', 'CREATE TABLE \"trainers\" (\"id\" SERIAL PRIMARY KEY);\\n');",
+        "['dropColumn', 'ALTER TABLE \"horses\" DROP COLUMN \"shade\";'],",
+        "['dropColumn', 'ALTER TABLE \"horses\"\\n  DROP COLUMN IF EXISTS \"shade\";'],",
+        "['dropTable', 'DROP TABLE \"stables\";'],",
+        "['renameColumn', 'ALTER TABLE \"riders\" RENAME COLUMN \"skill\" TO \"starLevel\";'],",
+        "['renameTable', 'ALTER TABLE \"stables\" RENAME TO \"barns\";'],",
+        "['alterColumnType', 'ALTER TABLE \"horses\" ALTER COLUMN \"age\" TYPE TEXT;'],",
+        "['alterColumnType', 'ALTER TABLE \"horses\" ALTER COLUMN \"age\" SET DATA TYPE BIGINT;'],",
+        "'-- ALTER TABLE \"shows\" DROP COLUMN \"hostPlayer\";',",
+        "'/* DROP TABLE \"stables\"; */',",
+        "'ALTER TABLE \"horses\" ADD COLUMN \"starLevel\" TEXT;',",
+        "'ALTER INDEX \"horses_a_idx\" RENAME TO \"horses_b_idx\";',",
+        "'ALTER TABLE \"horses\" ALTER COLUMN \"age\" SET DEFAULT 3;',",
+        "'INSERT INTO \"breeds\" (\"profile\") VALUES ($json${\"note\": \"DROP TABLE x; it\\'s fine\"}$json$);',",
+        "expect(readersRemovedMarker('DROP TABLE \"x\";\\n-- readersRemovedIn: abc1234\\n')).toBeNull();",
+        "writeMigration(root, freshName, 'ALTER TABLE \"trainers\" ADD COLUMN \"starLevel\" TEXT;\\n');",
+        "writeMigration(root, freshName, 'ALTER TABLE \"trainers\" ADD COLUMN \"starLevel\" TEXT;\\n');"
+      ],
+      "reason": "Migration SQL written as text for the two-deploys doctrine scanner (planted migration.sql files in OS temp directories and strings passed to destructiveStatements); the suite never connects to a database and never runs it."
     }
   ],
   "cronNamesNotAllRow": [

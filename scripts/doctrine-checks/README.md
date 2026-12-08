@@ -134,6 +134,19 @@ to fix the underlying problem. It is not a license to weaken the check.
   `node server.mjs` despite a non-zero migrate exit. Only `&&` (fail-fast) is
   allowed. The `${DIRECT_URL:-$DATABASE_URL}` parameter-substitution fallback is
   not a swallow and is unaffected.
+- `check-destructive-migration-two-deploys.mjs` — a new migration under
+  `packages/database/prisma/migrations/` that contains `DROP COLUMN`,
+  `DROP TABLE`, `RENAME COLUMN`, a table `RENAME TO` or `ALTER COLUMN ... TYPE`
+  (comments and string literals ignored) must carry
+  `-- readersRemovedIn: <sha>` in its leading comment block (Equoria-2yb2b.2).
+  The commit must exist, be an ancestor of `origin/master` (already pushed, so
+  already deployed), and be strictly before the commit that added the
+  migration. Railway migrates while the old deployment still serves, so a drop
+  in the same deploy as its reader removal breaks the old server until it
+  stops. `destructive-migration-baseline.json` grandfathers the 36 migrations
+  that existed when the check was added. On a shallow checkout (the Doctrine
+  Gate) it fetches history only when a new marked migration exists; a failed
+  fetch fails the check. Rule and limits: `docs/migration-deploy-checklist.md`.
 - `check-camelcase-naming.mjs` — shrink-only ratchet for the owner's strict
   camelCase rule (Equoria-pjvp8). It counts snake_case and UPPER_SNAKE
   identifiers, whole string values, JSON data keys and values, breed-seed

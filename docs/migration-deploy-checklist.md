@@ -2,7 +2,7 @@
 
 **Status:** Active runbook
 **Owner:** Database and deployment configuration
-**Last reviewed:** 2026-08-19
+**Last reviewed:** 2026-12-08
 **Load only when:** planning or reviewing a dependency-major, Prisma/schema, data, or authentication/authorization migration
 **Do not load for:** ordinary package use, patch/minor updates, routine Prisma queries, or unrelated implementation
 **Live sources:** manifests/lockfiles, Prisma schema and migration history, `.railway/railway.ts`, affected readers/writers/tests, target platform configuration, and current official vendor guidance
@@ -51,6 +51,37 @@ Before creating or applying Prisma/SQL:
 Production execution requires current backup/recovery, ordering, observation,
 success, abort, and failure-handling criteria. A development migration file is
 not a production runbook.
+
+## Two deploys for anything the server reads
+
+Railway runs `prisma migrate deploy` inside the new deployment's start command
+while the old deployment is still serving; the old one stops only after the new
+one passes `/health`. On 2026-12-08 that overlap was about 19 seconds
+(Equoria-2yb2b.2: migration applied 15:31:06Z, old container stopped 15:31:25Z).
+Any migration the old code cannot run against fails its requests for that long.
+
+- Removing or reshaping something the server reads is two deploys
+  (expand/contract). Deploy 1 stops every read and write of the column or table
+  and is pushed to `master` on its own. Deploy 2 is the migration alone.
+- This covers `DROP COLUMN`, `DROP TABLE`, `RENAME COLUMN`, a table
+  `RENAME TO`, and `ALTER COLUMN ... TYPE`. A rename is add-copy-switch-drop
+  over the same two steps, never one statement.
+- The deploy-2 migration's leading comment block carries
+  `-- readersRemovedIn: <sha>`, the pushed deploy-1 commit.
+  `scripts/doctrine-checks/check-destructive-migration-two-deploys.mjs` fails a
+  new destructive migration without it, or whose commit is not yet on
+  `origin/master`, or is not before the commit that adds the migration. The
+  migrations in `destructive-migration-baseline.json` predate the rule; never
+  add a name there.
+- Additive changes (a new nullable column, a new table, a new index) need no
+  second deploy: old code ignores them.
+- The check proves commit order, not that the named commit removed every
+  reader. Search backend, scripts and raw SQL for the name before writing the
+  marker. Other breaking changes (a new `NOT NULL` or `CHECK` the old code
+  violates, a removed enum value) still need the Preflight compatibility review
+  below.
+- Once a column is gone, do not add it back to undo a missed overlap; that is
+  two more risky deploys. Record the evidence in the issue instead.
 
 ## Authentication-sensitive rationale
 
