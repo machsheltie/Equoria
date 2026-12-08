@@ -14,8 +14,9 @@
  */
 
 import { memo, useCallback, useMemo, useState } from 'react';
-import { Trophy, Medal, Star, Calendar, Coins, Filter, X } from 'lucide-react';
+import { Trophy, Star, Calendar, Coins, Filter, X } from 'lucide-react';
 import Currency from '@/components/ui/Currency';
+import PlacementBadge from './PlacementBadge';
 import { Surface } from '@/components/ui/Surface';
 import { DISCIPLINES, competitionDisciplineLabel } from '@/lib/utils/training-utils';
 import { Select } from '@/components/ui/form';
@@ -75,55 +76,6 @@ export interface CompetitionResultsListProps {
 // Equoria-2dnd2: date formatting + the f19cz invalid-date guard consolidated
 // into the shared util; dateSortKey gives NaN-safe date sorting below.
 import { formatDate, dateSortKey } from '@/lib/formatDate';
-
-/**
- * Get placement badge styling based on rank
- */
-const getPlacementBadgeClasses = (rank: number): string => {
-  // o5hub.44: podium colors migrated to first-class --tier-* tokens.
-  switch (rank) {
-    case 1:
-      return 'bg-[var(--tier-gold)] text-[var(--bg-deep-space)]'; // Gold
-    case 2:
-      return 'bg-[var(--tier-silver-bg)] text-[var(--tier-silver)]'; // Silver
-    case 3:
-      return 'bg-[var(--tier-bronze)] text-[var(--bg-deep-space)]'; // Bronze
-    default:
-      return 'bg-[var(--alpha-bg-midnight-50)] text-[var(--text-muted)]'; // Other
-  }
-};
-
-/**
- * Get placement icon based on rank
- */
-const PlacementIcon = memo(({ rank }: { rank: number }) => {
-  if (rank === 1) return <Trophy className="h-3 w-3" aria-hidden="true" />;
-  if (rank <= 3) return <Medal className="h-3 w-3" aria-hidden="true" />;
-  return <Star className="h-3 w-3" aria-hidden="true" />;
-});
-
-PlacementIcon.displayName = 'PlacementIcon';
-
-/**
- * Placement badge component
- */
-const PlacementBadge = memo(({ rank }: { rank: number }) => {
-  const badgeClasses = getPlacementBadgeClasses(rank);
-  const suffix = rank === 1 ? 'st' : rank === 2 ? 'nd' : rank === 3 ? 'rd' : 'th';
-
-  return (
-    <span
-      className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold ${badgeClasses}`}
-      data-testid={`placement-badge-${rank}`}
-    >
-      <PlacementIcon rank={rank} />
-      {rank}
-      {suffix}
-    </span>
-  );
-});
-
-PlacementBadge.displayName = 'PlacementBadge';
 
 /**
  * Loading skeletons — canonical Skeleton primitives (D-15 / §15).
@@ -247,16 +199,7 @@ const ResultCard = memo(
               <span className="text-sm font-medium text-role-primary truncate">
                 {userResult.horseName}
               </span>
-              {userResult.rank === null ? (
-                <span
-                  className="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-[var(--alpha-bg-midnight-50)] text-[var(--text-muted)]"
-                  data-testid="withdrawn-badge"
-                >
-                  Withdrawn
-                </span>
-              ) : (
-                <PlacementBadge rank={userResult.rank} />
-              )}
+              <PlacementBadge rank={userResult.rank} />
             </div>
           ))}
         </div>
