@@ -282,4 +282,173 @@ describe('check-no-weather-or-stress: hidden and unreadable office text (Equoria
     pptx('same.pptx', '');
     expect(found(scanWeatherAndStressDetailed(root))).toEqual(['docs/features/tiny.pptx!/ppt/slides/slide1.xml:1']);
   });
+
+  // Review-1 findings (Equoria-9bi5e round 2).
+  const pptNs =
+    'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" ' +
+    'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"';
+  function pptx(root, rel, runs) {
+    const slide = `<p:sld ${pptNs}><p:cSld><p:spTree><p:sp><p:txBody><a:p>${runs}</a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`;
+    writeBytes(root, `docs/features/${rel}`, makeZip([contentTypes, { name: 'ppt/slides/slide1.xml', data: slide }]));
+  }
+  const aRun = (text, rPr) => `<a:r>${rPr}<a:t>${text}</a:t></a:r>`;
+  const sheetNs = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+  function xlsx(root, rel, runs) {
+    const strings = `<sst ${sheetNs} count="1" uniqueCount="1"><si>${runs}</si></sst>`;
+    writeBytes(root, `docs/features/${rel}`, makeZip([contentTypes, { name: 'xl/sharedStrings.xml', data: strings }]));
+  }
+  const sRun = (text, props) => `<r><rPr>${props}</rPr><t>${text}</t></r>`;
+
+  it('searches a size, scale or run property value with a long run of whitespace in linear time', () => {
+    const root = makeTree();
+    const spaces = ' '.repeat(256 * 1024);
+    // An ODF size with whitespace inside it is unreadable: it may hide its text.
+    odt(
+      root,
+      'longSize.odt',
+      odfStyle(
+        `fo:font-size="1${spaces}!" style:font-size-rel="1${spaces}!" style:text-scale="1${spaces}!" style:text-position="super 1${spaces}!"`,
+      ),
+      '<text:p>Wea<text:span text:style-name="T1">zz</text:span>ther</text:p>',
+    );
+    pptx(
+      root,
+      'longProps.pptx',
+      aRun('Wea', `<a:rPr lang="en-US"${spaces}dirty="0"/>`) +
+        aRun('zz', `<a:rPr${spaces}sz="100"${spaces}/>`) +
+        aRun('ther', `<a:rPr ${spaces}x${spaces}lang="en-US"/>`),
+    );
+    xlsx(
+      root,
+      'longProps.xlsx',
+      sRun('Str', `<sz val="11"${spaces}/>`) +
+        sRun('zz', `<sz${spaces}val="1"/>`) +
+        sRun('ess', `<sz val="11"/><family${spaces}val="2"/>`),
+    );
+    const started = process.hrtime.bigint();
+    const detail = scanWeatherAndStressDetailed(root);
+    const elapsedMs = Number(process.hrtime.bigint() - started) / 1e6;
+    expect(elapsedMs).toBeLessThan(1000);
+    expect(found(detail)).toEqual([
+      'docs/features/longProps.pptx!/ppt/slides/slide1.xml:1',
+      'docs/features/longProps.xlsx!/xl/sharedStrings.xml:1',
+      'docs/features/longSize.odt!/content.xml:1',
+    ]);
+  });
+
+  it('finds a PowerPoint word split by tiny, unfilled, white or transparent text when the shown runs differ only in ways a reader cannot see', () => {
+    const root = makeTree();
+    // The shown runs differ in dirty, err, lang, attribute order and spacing.
+    const first = '<a:rPr lang="en-US"/>';
+    const last = [
+      '<a:rPr lang="en-US" dirty="0"/>',
+      '<a:rPr  lang="en-GB" err="1"/>',
+      '<a:rPr dirty="0" lang="en-US"/>',
+    ];
+    const middles = {
+      tiny: '<a:rPr lang="en-US" sz="100"/>',
+      noFill: '<a:rPr lang="en-US"><a:noFill/></a:rPr>',
+      white: '<a:rPr lang="en-US"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:rPr>',
+      background: '<a:rPr lang="en-US"><a:solidFill><a:schemeClr val="bg1"/></a:solidFill></a:rPr>',
+      transparent:
+        '<a:rPr lang="en-US"><a:solidFill><a:srgbClr val="000000"><a:alpha val="0"/></a:srgbClr></a:solidFill></a:rPr>',
+    };
+    for (const [name, middle] of Object.entries(middles)) {
+      last.forEach((end, i) =>
+        pptx(root, `${name}${i}.pptx`, aRun('Wea', first) + aRun('zz', middle) + aRun('ther', end)),
+      );
+    }
+    // A slide number field in 1-point text.
+    pptx(
+      root,
+      'tinyField.pptx',
+      `${aRun('Wea', first)}<a:fld id="{00000000-0000-0000-0000-000000000001}" type="slidenum">` +
+        `<a:rPr lang="en-US" sz="100"/><a:t>zz</a:t></a:fld>${aRun('ther', last[0])}`,
+    );
+    // Shown text keeps the letters apart: a bold middle, and a dark one.
+    pptx(root, 'bold.pptx', aRun('Wea', first) + aRun('zz', '<a:rPr lang="en-GB" b="1"/>') + aRun('ther', last[0]));
+    pptx(
+      root,
+      'dark.pptx',
+      aRun('Wea', first) +
+        aRun('zz', '<a:rPr lang="en-US"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:rPr>') +
+        aRun('ther', '<a:rPr lang="en-US"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:rPr>'),
+    );
+    const expected = Object.keys(middles)
+      .flatMap(name => last.map((_, i) => `docs/features/${name}${i}.pptx!/ppt/slides/slide1.xml:1`))
+      .concat('docs/features/tinyField.pptx!/ppt/slides/slide1.xml:1')
+      .sort();
+    expect(found(scanWeatherAndStressDetailed(root))).toEqual(expected);
+  });
+
+  it('finds an Excel word split by tiny or white text when the shown runs carry different font details', () => {
+    const root = makeTree();
+    const first = '<sz val="11"/>';
+    const last = '<sz val="11"/><family val="2"/>';
+    xlsx(root, 'tiny.xlsx', sRun('Wea', first) + sRun('zz', '<sz val="1"/>') + sRun('ther', last));
+    xlsx(
+      root,
+      'white.xlsx',
+      sRun('Str', first) + sRun('zz', '<sz val="11"/><color rgb="FFFFFFFF"/>') + sRun('ess', last),
+    );
+    xlsx(root, 'theme.xlsx', sRun('Wea', first) + sRun('zz', '<sz val="11"/><color theme="0"/>') + sRun('ther', last));
+    // Shown text keeps the letters apart.
+    xlsx(
+      root,
+      'bold.xlsx',
+      sRun('Wea', first) + sRun('zz', '<b/><i/><sz val="11"/><scheme val="minor"/>') + sRun('ther', last),
+    );
+    expect(found(scanWeatherAndStressDetailed(root))).toEqual([
+      'docs/features/theme.xlsx!/xl/sharedStrings.xml:1',
+      'docs/features/tiny.xlsx!/xl/sharedStrings.xml:1',
+      'docs/features/white.xlsx!/xl/sharedStrings.xml:1',
+    ]);
+  });
+
+  it('finds an ODF word split by text a relative font size shrinks', () => {
+    const root = makeTree();
+    const bold =
+      '<style:style style:name="T2" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>';
+    const split =
+      '<text:p>Wea<text:span text:style-name="T1">zz</text:span><text:span text:style-name="T2">ther</text:span></text:p>';
+    odt(root, 'smaller.odt', odfStyle('style:font-size-rel="-11pt"') + bold, split);
+    odt(root, 'smallerAsian.odt', odfStyle('style:font-size-rel-asian="-11pt"') + bold, split);
+    odt(root, 'unreadable.odt', odfStyle('style:font-size-rel="small"') + bold, split);
+    // A larger relative size is readable.
+    odt(root, 'larger.odt', odfStyle('style:font-size-rel="2pt"') + bold, split);
+    expect(found(scanWeatherAndStressDetailed(root))).toEqual([
+      'docs/features/smaller.odt!/content.xml:1',
+      'docs/features/smallerAsian.odt!/content.xml:1',
+      'docs/features/unreadable.odt!/content.xml:1',
+    ]);
+  });
+
+  it('finds an ODF word whose shown spans sit in a paragraph whose style hides its own text', () => {
+    const root = makeTree();
+    // The spans show their text again (and colour it black).
+    const spans =
+      '<style:style style:name="T1" style:family="text"><style:text-properties text:display="true" fo:color="#000000"/></style:style>' +
+      '<style:style style:name="T2" style:family="text"><style:text-properties text:display="true" fo:color="#000000" fo:font-weight="bold"/></style:style>';
+    const split =
+      '<text:p text:style-name="P1"><text:span text:style-name="T1">Wea</text:span>zz<text:span text:style-name="T2">ther</text:span></text:p>';
+    const paragraph = props =>
+      `<style:style style:name="P1" style:family="paragraph" style:parent-style-name="Standard"><style:text-properties ${props}/></style:style>`;
+    odt(root, 'displayNone.odt', paragraph('text:display="none"') + spans, split);
+    odt(root, 'white.odt', paragraph('fo:color="#ffffff"') + spans, split);
+    // The hiding comes from a parent paragraph style in the same part.
+    odt(
+      root,
+      'parent.odt',
+      '<style:style style:name="P0" style:family="paragraph"><style:text-properties text:display="none"/></style:style>' +
+        `<style:style style:name="P1" style:family="paragraph" style:parent-style-name="P0"/>${spans}`,
+      split,
+    );
+    // A paragraph style that shows its text keeps the letters apart.
+    odt(root, 'shown.odt', paragraph('fo:font-weight="bold"') + spans, split);
+    expect(found(scanWeatherAndStressDetailed(root))).toEqual([
+      'docs/features/displayNone.odt!/content.xml:1',
+      'docs/features/parent.odt!/content.xml:1',
+      'docs/features/white.odt!/content.xml:1',
+    ]);
+  });
 });

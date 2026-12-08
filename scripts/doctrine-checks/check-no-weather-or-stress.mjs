@@ -1311,31 +1311,43 @@ const hidesTextRx = /<w:(?:vanish|specVanish|instrText|delText|delInstrText)\b/;
 // (hidden, white, 1-point or squeezed text, a character style, moved-away
 // text, a text box, an ODF comment or hidden-text field) can sit between the
 // shown letters of a word (Wea<white>zz</white>ther shows as Weather). The
-// check does not work out what a reader sees; it searches two more readings,
-// each in addition to the others, so they only add findings:
+// check does not work out what a reader sees; it searches three more
+// readings, each in addition to the others, so they only add findings:
 // - readable: text that may be unreadable is left out, judged by simple
 //   rules that fail closed (any character style, since styles.xml is not
 //   read; a light colour; text under 4 points; text squeezed under half its
-//   width; an ODF style the part does not define or that hides, whitens or
-//   shrinks its text; a hidden paragraph mark joins the next paragraph);
+//   width; a PowerPoint run with no fill or a light, background or mostly
+//   transparent one; an ODF style the part does not define or that hides,
+//   whitens or shrinks its text; a hidden paragraph mark joins the next
+//   paragraph);
+// - strict ODF: the readable reading that also leaves out text an ODF
+//   negative relative size (style:font-size-rel) may shrink, and the text
+//   outside readable spans of an ODF paragraph whose style (defined in the
+//   part) hides it. It is a reading of its own because it leaves out more:
+//   letters the readable reading joins may sit in such text;
 // - grouped: the text of each paragraph is searched once per run formatting
-//   (Word w:rPr without the properties that cannot hide text, PowerPoint and
-//   Excel run properties, the ODF styles a text lies in), so letters shown in
-//   one formatting are found whatever hides the text between them. Hiding
-//   turned off (w:vanish w:val="false") counts only in a paragraph that names
-//   a paragraph style (which may hide the runs around it); elsewhere it shows
-//   a run as any run is shown.
-// Not covered (styles are not resolved): shown letters in two different
-// character styles or ODF styles the part does not define, text hidden by
-// shading behind it when the shown letters are formatted two ways, a
-// paragraph mark a paragraph style hides, and runs hidden by the default
-// style around runs that turn hiding off.
-// Runs and the property elements that hold their formatting.
-const runTags = new Set(['w:r', 'a:r', 'r']);
+//   (Word, PowerPoint and Excel run properties without those that cannot
+//   hide text, attributes in a fixed order; the ODF styles a text lies in),
+//   so letters shown in one formatting are found whatever hides the text
+//   between them. Hiding turned off (w:vanish w:val="false") counts only in
+//   a paragraph that names a paragraph style (which may hide the runs around
+//   it); elsewhere it shows a run as any run is shown.
+// Not covered (styles and themes are not resolved): shown letters in two
+// different character styles or ODF styles the part does not define, text
+// hidden by shading behind it when the shown letters are formatted two
+// ways, a paragraph mark a paragraph style hides, runs hidden by the default
+// style around runs that turn hiding off, an ODF paragraph hidden by a style
+// the part does not define, and theme colours a custom theme makes light.
+// Runs (a PowerPoint field such as a slide number is one too) and the
+// property elements that hold their formatting.
+const runTags = new Set(['w:r', 'a:r', 'a:fld', 'r']);
 const runPropTags = new Set(['w:rPr', 'a:rPr', 'rPr']);
 const hidingToggleTags = new Set(['w:vanish', 'w:specVanish', 'w:webHidden']);
-// Word run properties that change how text looks but never hide it: left out
-// of a run's formatting in the grouped reading.
+// Run properties that change how text looks but never hide it: left out of a
+// run's formatting in the grouped reading, with everything inside them. Word,
+// then PowerPoint (links, underline, effects, extensions), then Excel (font
+// family, character set and theme font scheme). A font name counts: a font
+// may draw nothing.
 const harmlessRunProps = new Set([
   'w:b',
   'w:bCs',
@@ -1351,6 +1363,52 @@ const harmlessRunProps = new Set([
   'w:rtl',
   'w:cs',
   'w:kern',
+  'a:hlinkClick',
+  'a:hlinkMouseOver',
+  'a:rtl',
+  'a:extLst',
+  'a:uLnTx',
+  'a:uLn',
+  'a:uFillTx',
+  'a:uFill',
+  'a:effectLst',
+  'b',
+  'i',
+  'strike',
+  'condense',
+  'extend',
+  'outline',
+  'shadow',
+  'u',
+  'vertAlign',
+  'family',
+  'charset',
+  'scheme',
+]);
+// Attributes of run properties that never hide text (PowerPoint writes
+// lang, dirty and err differently from run to run): left out of a run's
+// formatting in the grouped reading.
+const harmlessFormatAttributes = new Set([
+  'lang',
+  'altLang',
+  'dirty',
+  'err',
+  'noProof',
+  'smtClean',
+  'smtId',
+  'bmk',
+  'kumimoji',
+  'normalizeH',
+  'b',
+  'i',
+  'u',
+  'strike',
+  'kern',
+  'cap',
+  'w:hint',
+  'pitchFamily',
+  'charset',
+  'panose',
 ]);
 // Elements whose text a reader does not see inline: moved-away and deleted
 // text, text boxes, ODF comments, notes and hidden-text fields.
@@ -1383,10 +1441,38 @@ const odfDisplayRx = attrRx('text:display');
 const odfColorRx = attrRx('fo:color');
 const odfFontSizeRx =
   /\s(?:fo:font-size|style:font-size-asian|style:font-size-complex)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+const odfFontSizeRelRx = /\sstyle:font-size-rel(?:-asian|-complex)?\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 const odfTextScaleRx = attrRx('style:text-scale');
 const odfTextPositionRx = attrRx('style:text-position');
 const lightThemeColors = new Set(['background1', 'background2', 'light1', 'light2']);
 const pointsPerUnit = { pt: 1, px: 0.75, pc: 12, in: 72, cm: 72 / 2.54, mm: 72 / 25.4 };
+// PowerPoint and Excel run properties.
+const valRx = attrRx('val');
+const szRx = attrRx('sz');
+const lastClrRx = attrRx('lastClr');
+const rgbRx = attrRx('rgb');
+const themeRx = attrRx('theme');
+const indexedRx = attrRx('indexed');
+const tintRx = attrRx('tint');
+const scrgbRxs = [attrRx('r'), attrRx('g'), attrRx('b')];
+const lumRx = attrRx('lum');
+// Fills of PowerPoint text (the colours inside them are the text's colour).
+const textFillTags = new Set(['a:solidFill', 'a:gradFill', 'a:pattFill']);
+const lightSchemeColors = new Set(['bg1', 'bg2', 'lt1', 'lt2']);
+const lightSystemColors = new Set([
+  'window',
+  'btnHighlight',
+  '3dLight',
+  'highlightText',
+  'menu',
+  'infoBk',
+]);
+const lightPresetColorRx =
+  /white|ivory|snow|azure|honeydew|linen|lace|cornsilk|beige|chiffon|mintCream|lavenderBlush|seaShell|lightYellow|lightCyan|silver|gainsboro|lightGr[ae]y|ltGr[ae]y/i;
+// Excel's default palette: white, silver and the palest tints.
+const lightIndexedColors = new Set(['1', '9', '22', '26', '27', '41', '42', '65']);
+// Longest size value parsed; a longer one fails closed.
+const maxSizeLength = 64;
 
 // A colour a reader may not see on a light page: each of red, green and blue
 // at least 0xC0.
@@ -1429,19 +1515,145 @@ function wordPropHides(tagName, attrs) {
   }
 }
 
-// An ODF length or percentage under `points` (or `percent`); a value with no
-// known unit fails closed.
-function odfSizeUnder(value, points, percent) {
-  const m = /^\s*(-?[0-9.]+)\s*([a-z%]*)\s*$/i.exec(value);
-  if (!m) return true;
-  const n = parseFloat(m[1]);
-  if (m[2] === '%') return !(n >= percent);
-  const per = pointsPerUnit[m[2].toLowerCase()];
-  return per === undefined || !(n * per >= points);
+// A number at least `limit`; a value that is not a number fails closed.
+const isAtLeast = (value, limit) => !(parseFloat(value) < limit);
+
+// Whether a PowerPoint colour, or a change to it, inside the text's fill may
+// make the text unreadable: a light or background colour, a pale tint or a
+// mostly transparent one.
+function drawingColorHides(tagName, attrs) {
+  switch (tagName) {
+    case 'a:srgbClr':
+      return isLightHex(attrValue(attrs, valRx) ?? '');
+    case 'a:sysClr': {
+      const last = attrValue(attrs, lastClrRx);
+      return lightSystemColors.has(attrValue(attrs, valRx)) || (last !== null && isLightHex(last));
+    }
+    case 'a:schemeClr':
+      return lightSchemeColors.has(attrValue(attrs, valRx));
+    case 'a:prstClr':
+      return lightPresetColorRx.test(attrValue(attrs, valRx) ?? '');
+    case 'a:scrgbClr':
+      return scrgbRxs.every((rx) => isAtLeast(attrValue(attrs, rx), 50000));
+    case 'a:hslClr':
+      return isAtLeast(attrValue(attrs, lumRx), 75000);
+    case 'a:alpha':
+    case 'a:alphaMod':
+    case 'a:tint':
+      return isUnder(attrValue(attrs, valRx), 25000);
+    case 'a:lumOff':
+      return isAtLeast(attrValue(attrs, valRx), 75000);
+    default:
+      return false;
+  }
 }
 
-// Whether ODF text properties hide, whiten, shrink or squeeze the text.
-function odfTextPropsHide(attrs) {
+// Whether an Excel run colour may be unreadable on a light page: a light RGB
+// colour (ARGB), the light theme colours 0 and 2, a light palette colour, or
+// a strong tint towards white.
+function sheetColorHides(attrs) {
+  const rgb = attrValue(attrs, rgbRx);
+  if (rgb !== null && isLightHex(rgb.length === 8 ? rgb.slice(2) : rgb)) return true;
+  const theme = attrValue(attrs, themeRx);
+  if (theme === '0' || theme === '2') return true;
+  if (lightIndexedColors.has(attrValue(attrs, indexedRx))) return true;
+  const tint = attrValue(attrs, tintRx);
+  return tint !== null && isAtLeast(tint, 0.75);
+}
+
+// Whether a PowerPoint or Excel run property may make the run's text
+// unreadable. `level` is its depth below the run properties (1 for a child)
+// and `fill` the child it lies in.
+function runPropChildHides(tagName, attrs, level, fill) {
+  if (level === 1) {
+    switch (tagName) {
+      case 'a:noFill':
+      case 'a:blipFill':
+        return true;
+      case 'sz':
+        return isUnder(attrValue(attrs, valRx), minReadablePoints);
+      case 'color':
+        return sheetColorHides(attrs);
+      default:
+        return false;
+    }
+  }
+  return textFillTags.has(fill) && drawingColorHides(tagName, attrs);
+}
+
+// The attributes of a tag as [name, value] pairs, read in one pass (a
+// malformed attribute is skipped), so no input can make it backtrack.
+function readAttributes(attrs) {
+  const pairs = [];
+  const n = attrs.length;
+  let i = 0;
+  while (i < n) {
+    while (i < n && (isXmlSpace(attrs.charCodeAt(i)) || attrs.charCodeAt(i) === 47)) i++;
+    const nameStart = i;
+    while (i < n) {
+      const c = attrs.charCodeAt(i);
+      if (isXmlSpace(c) || c === 61 || c === 47) break;
+      i++;
+    }
+    const name = attrs.slice(nameStart, i);
+    while (i < n && isXmlSpace(attrs.charCodeAt(i))) i++;
+    if (i >= n || attrs.charCodeAt(i) !== 61) continue;
+    i++;
+    while (i < n && isXmlSpace(attrs.charCodeAt(i))) i++;
+    const quote = attrs.charCodeAt(i);
+    if (quote !== 34 && quote !== 39) continue;
+    const end = attrs.indexOf(quote === 34 ? '"' : "'", i + 1);
+    if (end < 0) break;
+    if (name !== '') pairs.push([name, attrs.slice(i + 1, end)]);
+    i = end + 1;
+  }
+  return pairs;
+}
+
+// Grouped: a run property as it counts towards the run's formatting: its
+// depth below the run properties, its name and the attributes that may
+// matter, in a fixed order, so differences a reader cannot see (attribute
+// order, spacing, quotes, lang, dirty) do not split one formatting in two.
+// The property element itself (level 0) counts only through its attributes.
+function formatToken(tagName, attrs, level) {
+  const pairs = readAttributes(attrs)
+    .filter(([name]) => !harmlessFormatAttributes.has(name))
+    .map(([name, value]) => `${name}=${value}`)
+    .sort();
+  if (level === 0 && pairs.length === 0) return '';
+  return `<${level}${tagName}${pairs.length > 0 ? ` ${pairs.join(' ')}` : ''}>`;
+}
+
+// An ODF length or percentage: a number and a unit, or null when the value is
+// not one (or is longer than any real size). The value is trimmed first and
+// the pattern's parts match disjoint characters, so it cannot backtrack.
+function parseOdfLength(value) {
+  const text = value.trim();
+  if (text.length > maxSizeLength) return null;
+  const m = /^(-?[0-9.]+)\s*([a-z%]*)$/i.exec(text);
+  return m ? { n: parseFloat(m[1]), unit: m[2].toLowerCase() } : null;
+}
+
+// An ODF length or percentage under `points` (or `percent`); a value that is
+// not one, or has no known unit, fails closed.
+function odfSizeUnder(value, points, percent) {
+  const size = parseOdfLength(value);
+  if (size === null) return true;
+  if (size.unit === '%') return !(size.n >= percent);
+  const per = pointsPerUnit[size.unit];
+  return per === undefined || !(size.n * per >= points);
+}
+
+// A relative ODF font size (style:font-size-rel) that may shrink the text:
+// any negative size, or a value that is not a length (fails closed).
+function odfRelativeSizeShrinks(value) {
+  const size = parseOdfLength(value.trim().replace(/^\+/, ''));
+  return size === null || pointsPerUnit[size.unit] === undefined || !(size.n >= 0);
+}
+
+// Whether ODF text properties hide, whiten, shrink or squeeze the text;
+// `strict` also judges relative sizes (style:font-size-rel).
+function odfTextPropsHide(attrs, strict) {
   const display = attrValue(attrs, odfDisplayRx);
   if (display !== null && display !== 'true') return true;
   const color = attrValue(attrs, odfColorRx);
@@ -1449,6 +1661,12 @@ function odfTextPropsHide(attrs) {
   odfFontSizeRx.lastIndex = 0;
   for (let m = odfFontSizeRx.exec(attrs); m; m = odfFontSizeRx.exec(attrs)) {
     if (odfSizeUnder(m[1] ?? m[2], minReadablePoints, 50)) return true;
+  }
+  if (strict) {
+    odfFontSizeRelRx.lastIndex = 0;
+    for (let m = odfFontSizeRelRx.exec(attrs); m; m = odfFontSizeRelRx.exec(attrs)) {
+      if (odfRelativeSizeShrinks(m[1] ?? m[2])) return true;
+    }
   }
   const scale = attrValue(attrs, odfTextScaleRx);
   if (scale !== null && odfSizeUnder(scale, 0, 50)) return true;
@@ -1463,7 +1681,7 @@ function odfTextPropsHide(attrs) {
 
 // Parts where the readable or grouped reading may differ from the joined one.
 const formattedRx =
-  /<(?:w:r|w:pPr|w:moveFrom|w:del|w:txbxContent|a:r|r|office:annotation)[\s/>]|<text:/;
+  /<(?:w:r|w:pPr|w:moveFrom|w:del|w:txbxContent|a:r|a:fld|r|office:annotation)[\s/>]|<text:/;
 
 // Office Open XML parts declare a schemas.openxmlformats.org namespace
 // (purl.oclc.org/ooxml in the strict form); Word reads nothing as
@@ -1482,7 +1700,7 @@ const edgeSpaceRx = /[ \t\r\n]<|>[ \t\r\n]|^[ \t\r\n]|[ \t\r\n]$/;
 // `grouped` select the readable and grouped readings (see above).
 function officeXmlText(
   source,
-  { kept = false, shownOnly = false, readable = false, grouped = false } = {}
+  { kept = false, shownOnly = false, readable = false, grouped = false, strictOdf = false } = {}
 ) {
   // Grouped: one separator per extra formatting group, each after a text gap
   // that ends at a tag, so the text never outgrows the entry (+1 for a gap at
@@ -1522,6 +1740,20 @@ function officeXmlText(
   let styleDepth = 0;
   const definedStyles = new Set();
   const hidingStyles = new Set();
+  // Readable: ODF styles whose own text properties, or a parent's defined
+  // earlier in the part, hide their text (an undefined parent does not
+  // count: almost every paragraph style inherits from one in styles.xml);
+  // and, for each open paragraph or styled span that changes it, its depth
+  // and whether its unstyled text is hidden by its paragraph's style.
+  const ownHidingStyles = new Set();
+  const paraHideDepths = [];
+  const paraHides = [];
+  const paraHidden = () => paraHides.length > 0 && paraHides[paraHides.length - 1];
+  // Readable: the child of the run properties the current property lies in
+  // (PowerPoint text fills); grouped: the depth of an open harmless property,
+  // whose contents do not count towards the run's formatting (0 when none).
+  let propChild = null;
+  let harmlessFrom = 0;
   // Grouped: the current run's formatting (and a counter bumped when it
   // changes); for each open element, its depth and the id of the formatting
   // context it sets (0 for a paragraph, the parent's id for an element that
@@ -1593,7 +1825,8 @@ function officeXmlText(
   };
   const omitted = () =>
     (shownOnly && (hiddenRun || unshownTextTags.has(enclosing))) ||
-    (readable && (unreadableRun || unshownFrom > 0 || unshownTextTags.has(enclosing)));
+    (readable &&
+      (unreadableRun || unshownFrom > 0 || unshownTextTags.has(enclosing) || paraHidden()));
   let at = 0;
   while (at < source.length) {
     const open = source.indexOf('<', at);
@@ -1662,7 +1895,10 @@ function officeXmlText(
       // mark is hidden, join the text around them, as Word shows it.
       const joined =
         readable &&
-        (unreadableRun || unshownFrom > 0 || (closing && tagName === 'w:p' && markHidden));
+        (unreadableRun ||
+          unshownFrom > 0 ||
+          (closing && tagName === 'w:p' && markHidden) ||
+          (empty && paraHidden()));
       if (!joined) {
         flushGroups();
         out.unit(10);
@@ -1706,7 +1942,12 @@ function officeXmlText(
         }
       }
       if (level === propsDepth) propsDepth = 0;
+      if (level === harmlessFrom) harmlessFrom = 0;
       if (level === pPrDepth) pPrDepth = 0;
+      if (paraHideDepths.length > 0 && paraHideDepths[paraHideDepths.length - 1] === level) {
+        paraHideDepths.pop();
+        paraHides.pop();
+      }
       if (level === styleDepth) {
         styleDepth = 0;
         styleName = null;
@@ -1730,6 +1971,7 @@ function officeXmlText(
           if (parent !== null && (hidingStyles.has(parent) || !definedStyles.has(parent))) {
             hidingStyles.add(name);
           }
+          if (parent !== null && ownHidingStyles.has(parent)) ownHidingStyles.add(name);
           if (!empty) {
             styleName = name;
             styleDepth = level;
@@ -1738,27 +1980,49 @@ function officeXmlText(
       } else if (
         tagName === 'style:text-properties' &&
         styleName !== null &&
-        odfTextPropsHide(attrs)
+        odfTextPropsHide(attrs, strictOdf)
       ) {
         hidingStyles.add(styleName);
+        ownHidingStyles.add(styleName);
       }
     }
     if (runDepth > 0 && level > runDepth) {
       if (propsDepth > 0 && level > propsDepth) {
+        const below = level - propsDepth;
+        if (below === 1) propChild = tagName;
         // Hiding turned off (w:vanish w:val="false") shows the run; it
         // matters only where a paragraph style may hide the other runs.
         const shownToggle = hidingToggleTags.has(tagName) && offValueRx.test(attrs);
-        if (grouped && !harmlessRunProps.has(tagName) && !(shownToggle && !paraStyled)) {
-          runFormat += source.slice(open, close + 1);
-          runFormatVersion++;
+        if (grouped && harmlessFrom === 0) {
+          if (harmlessRunProps.has(tagName)) {
+            if (!empty) harmlessFrom = level;
+          } else if (!(shownToggle && !paraStyled)) {
+            runFormat += formatToken(tagName, attrs, below);
+            runFormatVersion++;
+          }
+        }
+        if (readable && runPropChildHides(tagName, attrs, below, propChild)) {
+          unreadableRun = true;
         }
       } else if (runPropTags.has(tagName)) {
-        // PowerPoint and Excel keep run formatting in attributes of a:rPr.
+        // PowerPoint keeps run formatting in attributes of a:rPr, the size
+        // in hundredths of a point.
         if (grouped && tagName !== 'w:rPr') {
-          runFormat += source.slice(open, close + 1);
-          runFormatVersion++;
+          const token = formatToken(tagName, attrs, 0);
+          if (token !== '') {
+            runFormat += token;
+            runFormatVersion++;
+          }
         }
-        if (!empty) propsDepth = level;
+        if (readable && tagName === 'a:rPr') {
+          const size = attrValue(attrs, szRx);
+          if (size !== null && isUnder(size, minReadablePoints * 100)) unreadableRun = true;
+        }
+        if (!empty) {
+          propsDepth = level;
+          propChild = null;
+          harmlessFrom = 0;
+        }
       }
       if (readable && wordPropHides(tagName, attrs)) unreadableRun = true;
     } else if (pPrDepth > 0 && level > pPrDepth) {
@@ -1796,7 +2060,21 @@ function officeXmlText(
           !definedStyles.has(name)
         ) {
           unshownFrom = level;
+        } else if (paraHidden()) {
+          // A readable span in a hidden paragraph shows its text (its style
+          // may turn display back on).
+          paraHideDepths.push(level);
+          paraHides.push(false);
         }
+      }
+    }
+    if (strictOdf && (tagName === 'text:p' || tagName === 'text:h') && !paraHidden()) {
+      // An ODF paragraph whose style hides its text: text outside a readable
+      // span is left out (a paragraph inside it stays hidden).
+      const name = attrValue(attrs, styleNameRx);
+      if (name !== null && ownHidingStyles.has(name)) {
+        paraHideDepths.push(level);
+        paraHides.push(true);
       }
     }
     if (grouped) {
@@ -1890,6 +2168,9 @@ function scanBuffer(rel, name, buffer, findings, depth, budget = null) {
     // where runs, paragraph properties, unshown containers or ODF text
     // elements are.
     const formatted = formattedRx.test(source);
+    // The strict ODF reading applies only where ODF text elements are (ODF
+    // is never Office Open XML, so it has no kept form).
+    const odfText = source.includes('<text:');
     passes = [
       [() => source, false],
       [() => decodeXmlReferences(source), true],
@@ -1908,6 +2189,7 @@ function scanBuffer(rel, name, buffer, findings, depth, budget = null) {
         () => (formatted && kept ? officeXmlText(source, { kept: true, grouped: true }) : null),
         true,
       ],
+      [() => (odfText ? officeXmlText(source, { readable: true, strictOdf: true }) : null), true],
     ];
   } else {
     // Browsers (svg, html), JSX, Markdown and HTML built in code show a
