@@ -224,7 +224,7 @@ export async function getThread(req, res) {
 
   try {
     const viewerId = req.user?.id;
-    const { hiddenIds, chosenIds } = await forumHidingFor(prisma, req.user);
+    const { hiddenIds, blockedByIds, chosenIds } = await forumHidingFor(prisma, req.user);
     const thread = await prisma.forumThread.findUnique({
       where: { id },
       include: {
@@ -241,14 +241,16 @@ export async function getThread(req, res) {
     if (!thread || (thread.status === 'held' && thread.authorId !== viewerId)) {
       return res.status(404).json({ success: false, message: 'Thread not found' });
     }
-    // Equoria-sj8f3 (Q-DESK-495 B): a thread whose writer this viewer muted or blocked
-    // answers only that it is hidden, nothing of what it holds. A thread whose writer
-    // blocked the viewer answers like a missing one (Q-DESK-490 B: block is two-way).
+    // Equoria-sj8f3: a thread whose writer blocked the viewer answers like a missing
+    // one (Q-DESK-490 B, Q-DESK-533 A), and that comes first: the viewer's own mute or
+    // block of the same writer must not reveal that the thread exists (Codex REVISE).
+    // Otherwise a thread whose writer this viewer muted or blocked answers only that it
+    // is hidden, nothing of what it holds (Q-DESK-495 B).
+    if (blockedByIds.includes(thread.authorId)) {
+      return res.status(404).json({ success: false, message: 'Thread not found' });
+    }
     if (chosenIds.includes(thread.authorId)) {
       return res.json({ success: true, data: { threadHidden: true } });
-    }
-    if (hiddenIds.includes(thread.authorId)) {
-      return res.status(404).json({ success: false, message: 'Thread not found' });
     }
 
     const { posts, ...threadData } = thread;

@@ -28,17 +28,21 @@ const isPlayerId = id => typeof id === 'string' && id !== '';
 /**
  * Whose forum threads and posts this viewer does not see.
  *  - `hiddenIds`: everyone they blocked or muted, and everyone who blocked them;
- *  - `chosenIds`: only those they blocked or muted themself, so the page can say
- *    "because you muted or blocked" truthfully.
- * Both are empty for a signed-out viewer and for staff, and a player who has since
+ *  - `blockedByIds`: everyone who blocked them. The viewer is never told of these:
+ *    their threads answer like missing ones (Q-DESK-533 A);
+ *  - `chosenIds`: those they blocked or muted themself and who have not blocked them,
+ *    so the page can say "because you muted or blocked" truthfully. The other
+ *    player's block wins over the viewer's own choice (Codex REVISE on Equoria-sj8f3):
+ *    the viewer's mute or block must not reveal that a blocker's thread exists.
+ * All are empty for a signed-out viewer and for staff, and a player who has since
  * become staff is never hidden.
  * @param {object} client prisma or a transaction
  * @param {{ id?: string, role?: string } | undefined} viewer req.user
- * @returns {Promise<{ hiddenIds: string[], chosenIds: string[] }>}
+ * @returns {Promise<{ hiddenIds: string[], blockedByIds: string[], chosenIds: string[] }>}
  */
 export async function forumHidingFor(client, viewer) {
   if (!isPlayerId(viewer?.id) || isStaffRole(viewer.role)) {
-    return { hiddenIds: [], chosenIds: [] };
+    return { hiddenIds: [], blockedByIds: [], chosenIds: [] };
   }
   const rows = await client.playerBlock.findMany({
     where: { OR: [{ blockerId: viewer.id }, { blockedId: viewer.id, kind: 'block' }] },
@@ -50,6 +54,7 @@ export async function forumHidingFor(client, viewer) {
     },
   });
   const hidden = new Set();
+  const blockedBy = new Set();
   const chosen = new Set();
   for (const row of rows) {
     const mine = row.blockerId === viewer.id;
@@ -59,11 +64,12 @@ export async function forumHidingFor(client, viewer) {
     }
     const otherId = mine ? row.blockedId : row.blockerId;
     hidden.add(otherId);
-    if (mine) {
-      chosen.add(otherId);
-    }
+    (mine ? chosen : blockedBy).add(otherId);
   }
-  return { hiddenIds: [...hidden], chosenIds: [...chosen] };
+  for (const id of blockedBy) {
+    chosen.delete(id);
+  }
+  return { hiddenIds: [...hidden], blockedByIds: [...blockedBy], chosenIds: [...chosen] };
 }
 
 /**

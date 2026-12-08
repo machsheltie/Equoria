@@ -277,11 +277,14 @@ export async function sendMessage(req, res) {
       message = shown(outcome.message);
     } else {
       const outcome = await prisma.$transaction(async tx => {
-        if (betweenPlayers && (await blockKindBetween(tx, senderId, recipientId)) === 'block') {
-          return { refused: blockRefusals.senderBlocked };
-        }
+        // The recipient's block wins when both blocked each other (Q-DESK-533 A, Codex
+        // REVISE): unblocking would not let the sender through, so they are told the
+        // recipient isn't taking their messages, never to unblock.
         if (betweenPlayers && (await blockKindBetween(tx, recipientId, senderId)) === 'block') {
           return { refused: blockRefusals.recipientBlocked };
+        }
+        if (betweenPlayers && (await blockKindBetween(tx, senderId, recipientId)) === 'block') {
+          return { refused: blockRefusals.senderBlocked };
         }
         const created = await tx.directMessage.create({
           data: { senderId, recipientId, subject, content, tag },
