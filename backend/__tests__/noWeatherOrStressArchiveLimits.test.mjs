@@ -4,7 +4,9 @@
  * linear tag stripping, media-named files that hold text, the secret env-file
  * names, and Office XML runs and character references; and (Equoria-3vx0w.1)
  * small ZIP64 archives and the text in entry headers; and (Equoria-3vx0w.2) an
- * entry limit that counts every directory record before listing. Split from
+ * entry limit that counts every directory record before listing, no allowance
+ * for a split Seamstress, strict and HTML reference decoding in archived HTML,
+ * and a file that cannot be searched reported as a finding. Split from
  * noWeatherOrStressDoctrine.test.mjs to keep each file under the test-size
  * threshold. Plants files in temporary trees outside the repo, removed in
  * afterEach.
@@ -392,5 +394,82 @@ describe('check-no-weather-or-stress: the entry limit counts every directory rec
     for (const v of detail.violations) {
       expect(v.snippet).toContain('4096-entry limit');
     }
+  });
+});
+
+describe('check-no-weather-or-stress: no split Seamstress allowance, and a file that cannot be searched is reported (Equoria-3vx0w.2 review-2)', () => {
+  const found = detail => detail.violations.map(v => `${v.file}:${v.line}`).sort();
+  const contentTypes = {
+    name: '[Content_Types].xml',
+    data: '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
+  };
+  const wordDoc = body =>
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ' +
+    `xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>\n${body}</w:body></w:document>`;
+
+  it('flags stress that a comment, a processing instruction or escaped tags in an attribute pair with a Seam the reader never sees', () => {
+    const root = makeTree({ 'backend/modules/x/ok.mjs': 'ok\n' });
+    const docx = (rel, body) =>
+      writeBytes(root, rel, makeZip([contentTypes, { name: 'word/document.xml', data: wordDoc(body) }]));
+    // Word ignores the comment and the instruction and shows "stress" alone.
+    docx('docs/features/comment.docx', '<w:p><w:r><!--<w:r><w:t>Seam</w:t></w:r><w:r --><w:t>stress</w:t></w:r></w:p>');
+    docx(
+      'docs/features/instruction.docx',
+      '<w:p><w:r><?x <w:r><w:t>Seam</w:t></w:r><w:r ?><w:t>stress</w:t></w:r></w:p>',
+    );
+    // Alt text reads <w:r><w:t>Seam</w:t></w:r><w:r><w:t>stress: "stress" stands apart.
+    docx(
+      'docs/features/altText.docx',
+      '<w:p><w:r><w:drawing><wp:inline><wp:docPr id="1" name="p" descr="&lt;w:r&gt;&lt;w:t&gt;Seam&lt;/w:t&gt;&lt;/w:r&gt;&lt;w:r&gt;&lt;w:t&gt;s&#116;ress"/></wp:inline></w:drawing></w:r></w:p>',
+    );
+    // A real Seamstress split across runs is flagged, as base always did.
+    docx('docs/features/split.docx', '<w:p><w:r><w:t>The Seam</w:t></w:r><w:r><w:t>stress sews</w:t></w:r></w:p>');
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(found(detail)).toEqual([
+      'docs/features/altText.docx!/word/document.xml:2',
+      'docs/features/comment.docx!/word/document.xml:2',
+      'docs/features/instruction.docx!/word/document.xml:2',
+      'docs/features/split.docx!/word/document.xml:2',
+    ]);
+  });
+
+  it('searches a Word part with one huge w:rPr, and reports a file it cannot read while the rest of the scan still reports', () => {
+    const root = makeTree({
+      'backend/modules/x/ok.mjs': 'ok\n',
+      'backend/modules/x/bad.mjs': '// weather\n',
+      // A required file that is a folder cannot be read.
+      'frontend/index.html/inner.txt': 'ok\n',
+    });
+    // One 16 MB entry: a single run whose w:rPr holds 2.7 million w:b children.
+    writeBytes(
+      root,
+      'docs/features/bold.docx',
+      makeZip([
+        contentTypes,
+        {
+          name: 'word/document.xml',
+          data: wordDoc(`<w:p><w:r><w:rPr>${'<w:b/>'.repeat(2700000)}</w:rPr><w:t>calm</w:t></w:r></w:p>`),
+        },
+      ]),
+    );
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(found(detail)).toEqual(['backend/modules/x/bad.mjs:1', 'frontend/index.html:0']);
+    expect(detail.violations.find(v => v.file === 'frontend/index.html').snippet).toMatch(
+      /could not be searched.*EISDIR/,
+    );
+  });
+
+  it('decodes references in archived HTML both strictly, as the base check did, and as HTML does', () => {
+    const root = makeTree({ 'backend/modules/x/ok.mjs': 'ok\n' });
+    // Strictly, &#83eam is no reference, so "stress" follows a digit, not "Seam".
+    writeBytes(
+      root,
+      'frontend/public/alt.zip',
+      makeZip([{ name: 'index.html', data: '<p><img alt="&#83eam&#115;tress"></p>\n' }]),
+    );
+    // As HTML reads it: We&#97ther is Weather.
+    writeBytes(root, 'frontend/public/loose.zip', makeZip([{ name: 'index.html', data: '<p>We&#97ther</p>\n' }]));
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(found(detail)).toEqual(['frontend/public/alt.zip!/index.html:1', 'frontend/public/loose.zip!/index.html:1']);
   });
 });

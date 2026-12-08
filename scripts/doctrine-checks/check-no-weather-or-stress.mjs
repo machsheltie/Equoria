@@ -13,13 +13,12 @@
 // real word allowed is "seamstress" (a profession in the game), matched
 // CASE-SENSITIVELY as a whole word (lowercase, or capitalised at a sentence
 // start; plural "seamstresses"), letters only, with no character inside it,
-// not even an invisible one; it is removed from the line before matching. In
-// a WordprocessingML part of an Office package it may also be split across
-// runs of the same formatting at plain run boundaries (see splitRealWordRx);
-// anything else between its letters keeps the finding. seamStress,
-// SeamStress, SEAMSTRESS, seamstressRate, seamstresstress and Seam<soft
-// hyphen>stress are all still flagged. No per-line allowlist exists, by
-// design: a line is clean or it is reworded.
+// not even an invisible one, and never split across tags (a Seamstress split
+// across Word runs is flagged: a false alarm costs a reword, a missed banned
+// word is not acceptable); it is removed from the line before matching.
+// seamStress, SeamStress, SEAMSTRESS, seamstressRate, seamstresstress and
+// Seam<soft hyphen>stress are all still flagged. No per-line allowlist
+// exists, by design: a line is clean or it is reworded.
 //
 // SCOPE (production game code and content): backend (minus tests), frontend/src
 // (minus tests), frontend/index.html, frontend/public, packages/database (the
@@ -87,8 +86,9 @@
 //   memory one entry at a time, and every entry is classified the same way.
 //   XML entries (named .xml/.rels, or any text entry that starts with '<',
 //   since a package part may have any name) are also searched with character
-//   references decoded (as in HTML, a numeric one needs no ';', since the
-//   entry may be HTML or SVG), and with their tags removed, CDATA text kept and
+//   references decoded (strictly, and also as in HTML, where a numeric one
+//   needs no ';', since the entry may be HTML or SVG), and with their tags
+//   removed, CDATA text kept and
 //   the runs of each paragraph joined, so a word split across Word runs (on one
 //   line or several, or with whitespace Word does not show between them) is
 //   found. Paragraph, heading, cell, row, tab and break elements separate
@@ -393,58 +393,6 @@ export const bannedRx = /stress|weather/i;
 // The allowed real word, letters only: no character of any kind inside it,
 // visible or not (Seam<soft hyphen>stress and Seam<U+3164>stress are flagged).
 const realWordRx = /\b[Ss]eamstress(?:es)?\b/g;
-
-// Word splits a word across runs (<w:t>Seam</w:t></w:r><w:r><w:t>stress</w:t>).
-// In a WordprocessingML part (isWordPart) the real word split that way is
-// allowed only when every split is a plain run boundary: the end of a w:t
-// and its w:r, at most proofing marks and bookmarks, then a w:r whose w:rPr is
-// the same text as the first run's (the same formatting, so both halves are
-// shown or hidden alike) and its w:t, with whitespace only between tags. The
-// first run's w:t must start the run. Anything else between the halves (a
-// hyphen, symbol, tab, drawing, field, comment or other run content) keeps the
-// finding. The joined readings (officeXmlText) still decide what touches the
-// word on either side.
-const wordRunStart = String.raw`<w:r(?:\s[^<>]*)?(?<!/)>\s*`;
-// The w:rPr body never runs past a w:r, w:t or w:rPr tag, so each stretch of
-// tags is read from one place only and the search stays linear (a nested
-// w:rPr, as in w:rPrChange, keeps the finding).
-const wordRunProps = String.raw`((?:<w:rPr>(?:\s*<(?!/?w:(?:rPr|r|t)[\s/>])/?w:[^<>]*>)*\s*</w:rPr>\s*)?)`;
-const wordTextStart = String.raw`<w:t(?:\s[^<>]*)?(?<!/)>`;
-const wordRunGap = String.raw`(?:</w:t>\s*</w:r>\s*(?:<w:(?:proofErr|bookmarkStart|bookmarkEnd)(?:\s[^<>]*)?/>\s*)*${wordRunStart}\1${wordTextStart})?`;
-const splitRealWordRx = new RegExp(
-  String.raw`${wordRunStart}${wordRunProps}${wordTextStart}[^<]*?(\b[Ss]${[...'eamstress']
-    .map((c) => `${wordRunGap}${c}`)
-    .join('')}(?:${wordRunGap}e${wordRunGap}s)?\b)`,
-  'g'
-);
-const tagRx = /<[^<>]*>/g;
-
-// A WordprocessingML part of an Office package: the archive holds
-// [Content_Types].xml, the entry is named .xml, no stylesheet renders it, and
-// its root element binds w to the WordprocessingML namespace (only XML
-// declarations and comments before it, so no DOCTYPE).
-const wordRootRx =
-  /^\uFEFF?\s*(?:<\?xml\s[^<>]*\?>\s*)?(?:<!--(?:[^-]|-(?!->))*-->\s*)*<w:[A-Za-z]+(?:\s+[\w:.-]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*?\s+xmlns:w\s*=\s*(["'])(?:http:\/\/schemas\.openxmlformats\.org\/wordprocessingml\/2006\/main|http:\/\/purl\.oclc\.org\/ooxml\/wordprocessingml\/main)\1/;
-function isWordPart(name, source, inPackage) {
-  return (
-    inPackage &&
-    /\.xml$/i.test(name) &&
-    !/<\?xml-stylesheet/i.test(source) &&
-    wordRootRx.test(source.slice(0, 65536))
-  );
-}
-
-// XML source with each allowed split real word blanked to spaces from its
-// first letter (line breaks kept, so line numbers stay). A split is kept when
-// its tags hold a banned word (an attribute value), so that word is still
-// found, or when any of its tags declares a namespace (rebinding w).
-function blankSplitRealWords(source) {
-  return source.replace(splitRealWordRx, (match, props, word) => {
-    if (match.includes('xmlns')) return match;
-    if ((word.match(tagRx) ?? []).some((tag) => bannedRx.test(tag))) return match;
-    return match.slice(0, match.length - word.length) + word.replace(/[^\r\n]/g, ' ');
-  });
-}
 
 // Characters a reader never sees (soft hyphen, zero-width space and joiners,
 // word joiner, byte-order mark, variation selectors: Unicode's default
@@ -939,7 +887,6 @@ function scanArchive(rel, buffer, findings, depth, budget) {
     return false;
   }
   scanText(`${rel}!/(archive comment)`, comment, findings);
-  const inPackage = entries.some((entry) => !entry.folder && entry.name === '[Content_Types].xml');
   for (const entry of entries) {
     const label = `${rel}!/${entry.name}`;
     // A player who opens the archive sees its entry names; tools show the
@@ -964,7 +911,7 @@ function scanArchive(rel, buffer, findings, depth, budget) {
       report(findings, label, `archive entry could not be read (${err.message})`);
       continue;
     }
-    scanBuffer(label, entry.name, data, findings, depth + 1, budget, inPackage);
+    scanBuffer(label, entry.name, data, findings, depth + 1, budget);
   }
   return true;
 }
@@ -1276,6 +1223,12 @@ function parseXmlReference(source, at, to, lenient = false) {
   return p;
 }
 
+// A numeric reference whose digits are not followed by ';' (or another digit):
+// the only place the lenient (HTML) decoding differs from the strict one. It
+// may match where neither decodes (a code point past U+10FFFF); that only
+// costs a second search.
+const looseReferenceRx = /&#(?:[xX][0-9A-Fa-f]+(?![0-9A-Fa-f;])|[0-9]+(?![0-9;]))/;
+
 function decodeXmlReferences(text, lenient = false) {
   if (!text.includes('&')) return text;
   const out = new TextWriter(text.length);
@@ -1471,9 +1424,8 @@ function officeXmlText(source, { kept = false, shownOnly = false } = {}) {
 
 // Classifies one file's (or archive entry's) bytes and searches them. Returns
 // true when the content was read as text. `budget` carries the archive limits
-// of the top-level file being searched; `inPackage` is true for an entry of an
-// archive that holds [Content_Types].xml (an Office package).
-function scanBuffer(rel, name, buffer, findings, depth, budget = null, inPackage = false) {
+// of the top-level file being searched.
+function scanBuffer(rel, name, buffer, findings, depth, budget = null) {
   const ext = extOf(name);
   if (mediaExtensions.has(ext) && isMedia(buffer)) {
     scanImageMetadata(rel, buffer, findings, budget);
@@ -1528,22 +1480,22 @@ function scanBuffer(rel, name, buffer, findings, depth, budget = null, inPackage
     // attributes such as alt text), splits them across runs
     // (<w:t>Wea</w:t>...<w:t>ther</w:t>) and hides runs between their halves.
     // A package part may have any name, so any entry that starts with '<'
-    // counts; it may be HTML or SVG, so a numeric reference needs no ';'. Only
-    // in a Word part of a package (isWordPart) is a real word split at plain
-    // run boundaries blanked in the source; the joined readings, trimmed and
-    // kept, decide what touches it. Words hidden in hidden runs, field codes
-    // or deleted text are searched in both readings without them.
+    // counts. References are decoded strictly, as XML reads them, and, since
+    // the entry may be HTML or SVG, also as HTML reads them (a numeric
+    // reference needs no ';'); each reading can show a word the other does
+    // not. Words hidden in hidden runs, field codes or deleted text are
+    // searched in both joined readings without them.
     // Each pass is [text, whether it is also searched without invisible
     // characters]; the decoded text keeps every invisible character of the
     // source, so the source itself is not stripped.
-    const blank = isWordPart(name, source, inPackage) ? blankSplitRealWords : (text) => text;
     const hides = hidesTextRx.test(source);
     // The readings differ only in Office Open XML, and only where whitespace
     // touches a tag or the ends of the entry (the edges of a text gap).
     const kept = isOfficeOpenXml(source) && edgeSpaceRx.test(source);
     passes = [
-      [() => blank(source), false],
-      [() => blank(decodeXmlReferences(source, true)), true],
+      [() => source, false],
+      [() => decodeXmlReferences(source), true],
+      [() => (looseReferenceRx.test(source) ? decodeXmlReferences(source, true) : null), true],
       [() => officeXmlText(source), true],
       [() => (kept ? officeXmlText(source, { kept: true }) : null), true],
       [() => (hides ? officeXmlText(source, { shownOnly: true }) : null), true],
@@ -1606,7 +1558,11 @@ function scanFile(file, rel) {
     return { text, findings };
   } catch (err) {
     if (err.code === 'ENOENT') return { text: false, findings }; // a concurrent run removed it
-    throw err;
+    // Any other failure (a file that cannot be read, content that exhausts a
+    // search) is reported for this file, so the gate fails closed and the
+    // rest of the scan still reports.
+    report(findings, rel, `could not be searched (${err.message}); fix or remove the file`);
+    return { text: false, findings };
   }
 }
 

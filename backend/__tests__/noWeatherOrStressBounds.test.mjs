@@ -6,8 +6,8 @@
  * (CDATA, parts with any name, block and break elements); and (Equoria-3vx0w.1)
  * zero-padded references, whitespace between Office runs, and references in
  * top-level files; and (Equoria-3vx0w.2) whitespace PowerPoint shows, HTML
- * entries in archives, Seamstress split across runs, and words hidden by
- * invisible characters or hidden Word text. Split from
+ * entries in archives, Seamstress split across runs (flagged), and words hidden
+ * by invisible characters or hidden Word text. Split from
  * noWeatherOrStressArchiveLimits.test.mjs to keep each file under the
  * test-size threshold.
  *
@@ -542,9 +542,11 @@ describe('check-no-weather-or-stress: shown whitespace, split real words and hid
     expect(found(detail)).toEqual(['frontend/public/art.zip!/a.svg:1', 'frontend/public/site.zip!/index.html:1']);
   });
 
-  it('allows Seamstress split across Word runs, and still flags stress the runs do not join into it', () => {
+  // Rounds 1-2 allowed seam, seamLines and seamRef (clean). Round 3 (review-2,
+  // orchestrator ruling): the split-Seamstress allowance (bead item 4) is
+  // withdrawn, so every split Seamstress is a finding, as on base.
+  it('flags Seamstress split across Word runs, as well as stress the runs do not join into it', () => {
     const root = makeTree({ 'backend/modules/x/ok.mjs': 'ok\n' });
-    // A real Office package: the allowance applies only to its Word parts (round 2).
     const contentTypes = {
       name: '[Content_Types].xml',
       data: '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
@@ -570,8 +572,10 @@ describe('check-no-weather-or-stress: shown whitespace, split real words and hid
     expect(found(detail)).toEqual([
       'docs/features/capital.docx!/word/document.xml:1',
       'docs/features/longer.docx!/word/document.xml:1',
+      'docs/features/seam.docx!/word/document.xml:1',
+      'docs/features/seamLines.docx!/word/document.xml:6',
+      'docs/features/seamRef.docx!/word/document.xml:1',
       'docs/features/tagWord.docx!/word/document.xml:1',
-      // A paragraph end is not a run boundary, so the source keeps "stress" (round 2).
       'docs/features/twoParas.docx!/word/document.xml:1',
     ]);
   });
@@ -628,7 +632,8 @@ describe('check-no-weather-or-stress: the Seamstress allowance and the Office re
   const docx = (root, rel, body) =>
     writeBytes(root, rel, makeZip([contentTypes, { name: 'word/document.xml', data: wordDoc(body) }]));
 
-  it('allows a split Seamstress only in a Word part of a package, never in HTML or SVG that names the Office namespace', () => {
+  // Round 2 allowed real.docx (clean); round 3 withdraws the allowance, so it is a finding.
+  it('flags a split Seamstress in HTML or SVG that names the Office namespace, and in a Word part of a package', () => {
     const root = makeTree({ 'backend/modules/x/ok.mjs': 'ok\n' });
     const zip = (rel, name, data, entries = []) => writeBytes(root, rel, makeZip([...entries, { name, data }]));
     zip(
@@ -655,7 +660,7 @@ describe('check-no-weather-or-stress: the Seamstress allowance and the Office re
       `<?xml-stylesheet type="text/css" href="s.css"?>${wordDoc(splitRuns)}`,
       [contentTypes],
     );
-    // Still allowed: a real Word part.
+    // A real Word part: flagged too (round 3).
     docx(root, 'docs/features/real.docx', '<w:p><w:r><w:t>The Seam</w:t></w:r><w:r><w:t>stress sews</w:t></w:r></w:p>');
     const detail = scanWeatherAndStressDetailed(root);
     expect(found(detail)).toEqual([
@@ -664,11 +669,13 @@ describe('check-no-weather-or-stress: the Seamstress allowance and the Office re
       'docs/features/loose.zip!/word/document.xml:2',
       'docs/features/page.docx!/word/page.html:2',
       'docs/features/paras.zip!/index.html:1',
+      'docs/features/real.docx!/word/document.xml:1',
       'docs/features/styled.docx!/word/document.xml:2',
     ]);
   });
 
-  it('keeps the finding when anything but a run boundary between runs of the same formatting splits Seamstress', () => {
+  // Round 2 allowed same.docx (clean); round 3 withdraws the allowance, so it is a finding.
+  it('flags Seamstress split by anything between its runs, and split at a plain run boundary too', () => {
     const root = makeTree({ 'backend/modules/x/ok.mjs': 'ok\n' });
     const between = {
       hyphen: '<w:r><w:noBreakHyphen/></w:r>',
@@ -701,7 +708,7 @@ describe('check-no-weather-or-stress: the Seamstress allowance and the Office re
       'docs/features/white.docx',
       '<w:p><w:r><w:rPr><w:color w:val="FFFFFF"/></w:rPr><w:t>Seam</w:t></w:r><w:r><w:t>stress</w:t></w:r></w:p>',
     );
-    // Still allowed: the same formatting on both runs, a proofing mark and a bookmark between them.
+    // The same formatting on both runs, a proofing mark and a bookmark between them: flagged too (round 3).
     docx(
       root,
       'docs/features/same.docx',
@@ -709,9 +716,12 @@ describe('check-no-weather-or-stress: the Seamstress allowance and the Office re
     );
     const detail = scanWeatherAndStressDetailed(root);
     expect(found(detail)).toEqual(
-      [...Object.keys(between), 'softHyphen', 'hiddenStyle', 'white']
-        .map(key => `docs/features/${key}.docx!/word/document.xml:1`)
-        .sort(),
+      [
+        ...[...Object.keys(between), 'softHyphen', 'hiddenStyle', 'white'].map(
+          key => `docs/features/${key}.docx!/word/document.xml:1`,
+        ),
+        'docs/features/same.docx!/word/document.xml:4',
+      ].sort(),
     );
   });
 
