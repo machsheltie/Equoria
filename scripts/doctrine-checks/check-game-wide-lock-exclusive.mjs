@@ -41,7 +41,9 @@
  *      createRequire or require at a computed access, a quoted key or a
  *      Reflect call, nor a use of node:module held under a name other than a
  *      dotted member or a plain destructuring),
- *      jest.requireActual / requireMock, or process.getBuiltinModule. Packages
+ *      jest.requireActual / requireMock, or process.getBuiltinModule; nor can
+ *      eval, the Function constructor, or require reached through a global
+ *      (`globalThis.require`, `process.mainModule`, `module.require`). Packages
  *      are not entered. A `none` file is held to this rule instead of
  *      rule 1: it cannot load the database or start anything that does, so
  *      it cannot run a job, and the routes and job names it spells (the
@@ -67,7 +69,13 @@
  * to its listeners) fails closed as cronUnreadable, and so does any value a
  * test can reach by a name (an export, an object member, a factory's result,
  * a member a constructor assigns) that the walk cannot resolve to a function
- * or to a value that is no function. A
+ * or to a value that is no function. A function held as a value (stored in a
+ * container, handed to a constructor, assigned to an exported `let` later, a
+ * comma expression's value) is reached by the value that holds it, and the
+ * value's name is checked when what it holds reaches a database operation
+ * (game-wide-lock-cron-walk.mjs, held values); the registry itself
+ * (cronJobRegistry) is exempt, since a test runs its jobs through `.run(...)`,
+ * which rule 1 catalogues as a cron registry job run. A
  * reached function that reaches no database operation (no Prisma model or raw
  * call, no use of the database client) cannot change a row; it needs no entry
  * of its own when its module is listed in cronModulesWithoutDatabase. A
@@ -87,8 +95,12 @@
  * covers the first registration of its method and path only. A router the
  * catalog cannot read (`router.route()`, `.param()`, a computed method, a
  * Router() not bound to a name) fails closed, and so, in any file the
- * registry reaches, does a registration on anything else (an imported
- * router, a parameter, a chained registration).
+ * registry reaches and in backend/app.mjs, does a registration on anything
+ * else (an imported router, a parameter, a chained registration); in the
+ * other files app.mjs loads, such a registration fails when its handlers
+ * reach an all-row or scopable entry point. app.mjs mounting the registry's
+ * routers (names it destructures from buildRouters()) is not walked again:
+ * their routes are read where they are registered.
  *
  * The allowlist (game-wide-lock-allowlist.json) names calls the scanner cannot
  * see are scoped or refused (an authorization suite that only gets 401/403, a
@@ -313,11 +325,14 @@ export const allRowRouteRegistrations = {
 };
 
 /**
- * A cron registry job run: `job.run(...)`, `retentionJob.run(cronJobService)`.
+ * A cron registry job run: `job.run(...)`, `retentionJob.run(cronJobService)`,
+ * and a run on an element or a lookup of the registry
+ * (`cronJobRegistry[0].run(...)`, `cronJobRegistry.find(...).run(...)`).
  * Four registry jobs ignore the service they are handed and run for real, so a
  * stub service does not make the run safe.
  */
-const registryRun = /\b(?:job|[A-Za-z]\w*Job)\.run\s*\(/g;
+const registryRun =
+  /\b(?:job|[A-Za-z]\w*Job)\.run\s*\(|\bcronJobRegistry\b[^;\n]*[\])]\s*\.\s*run\s*\(/g;
 export const registryRunEntryPoint = 'cron registry job run';
 
 const scannedRoots = ['backend', 'tests'];
@@ -653,6 +668,16 @@ export function moduleLoads(source) {
   for (const m of code.matchAll(loaders)) {
     add(literalArgument(code, real, m.index + m[0].length - 1), m.index);
   }
+  // Code run from a string (eval, called or passed on as indirect eval; the
+  // Function constructor, with or without new) and require reached through a
+  // global (`globalThis.require`, `global.require`, `process.mainModule`,
+  // `module.require`) load what the scanner cannot name (Equoria-0tbga).
+  // (A string, which the scan blanks, so this file never spells a use.)
+  const evaluated = new RegExp(
+    String.raw`(?<![\w$.])eval(?![\w$])|(?<![\w$.])Function\s*\(|(?<![\w$.])(?:globalThis|global|self|window)\s*\.\s*require(?![\w$])|(?<![\w$.])process\s*\.\s*mainModule(?![\w$])|(?<![\w$.])module\s*\.\s*require(?![\w$])`,
+    'g'
+  );
+  for (const m of code.matchAll(evaluated)) add(null, m.index);
   // createRequire: called in place (`createRequire(url)('x')`), or bound to a
   // name whose every call is a load (`const load = createRequire(url); load('x')`).
   // Any other use of it (passed on, aliased, a member call) is a load the
@@ -866,6 +891,9 @@ export function findDatabaseLoad(fileAbs, root = repoRoot) {
   return null;
 }
 
+/** The names the registry module exports its job list under. */
+const registryHolderNames = ['cronJobRegistry', 'default'];
+
 /** Where the cron service lives (checkCronCatalog). */
 export const cronPaths = Object.freeze({
   registry: 'backend/services/jobs/index.mjs',
@@ -1062,6 +1090,9 @@ export function checkCronCatalog(root = repoRoot, allowlist = loadAllowlist()) {
     const exposedIn = exposedFiles.get(name) ?? new Set();
     const keysIn = new Map([...exposedIn].map((f) => [f, []]));
     for (const key of functionsOf.get(name) ?? []) {
+      // A value's name counts only when what it holds reaches a function that
+      // reaches a database operation (Equoria-0tbga).
+      if (walker.isHolderKey(key) && !walker.holderReach(key)) continue;
       const m = walker.moduleOf(key);
       if (!keysIn.has(m)) keysIn.set(m, []);
       keysIn.get(m).push(key);
@@ -1071,6 +1102,10 @@ export function checkCronCatalog(root = repoRoot, allowlist = loadAllowlist()) {
     const uncovered = [];
     for (const file of keysIn.keys()) {
       if (name === schedulerStartMethod && file === cronPaths.service) continue;
+      // The registry itself (cronJobRegistry, its default export) holds every
+      // job: a test runs one through `.run(...)`, which the text rule
+      // catalogues as a cron registry job run (Equoria-0tbga).
+      if (registryHolderNames.includes(name) && file === cronPaths.registry) continue;
       if (listed.has(file)) {
         if (!usedExemptFiles.has(name)) usedExemptFiles.set(name, new Set());
         usedExemptFiles.get(name).add(file);
@@ -1080,7 +1115,12 @@ export function checkCronCatalog(root = repoRoot, allowlist = loadAllowlist()) {
     }
     if (uncovered.length === 0) continue;
     const fns = uncovered.flatMap((file) => keysIn.get(file));
-    const reaches = fns.map((key) => walker.databaseReach(key)).find(Boolean) ?? null;
+    const reaches =
+      fns
+        .map((key) =>
+          walker.isHolderKey(key) ? walker.holderReach(key) : walker.databaseReach(key)
+        )
+        .find(Boolean) ?? null;
     const walkedOnly = fns.length > 0 && !uncovered.some((file) => exposedIn.has(file));
     if (walkedOnly && !reaches && uncovered.every((m) => pureModules.has(m))) {
       for (const m of uncovered) usedModules.add(m);
@@ -1161,16 +1201,12 @@ export const routerRegistry = 'backend/app/routers.mjs';
 export const appRoot = 'backend/app.mjs';
 
 /**
- * The backend source files the router registry reaches through static
- * imports and re-exports (the files whose routes the app can serve), or an
- * empty set when there is no registry.
+ * The backend source files `starts` (repository paths) reach through static
+ * imports and re-exports, the existing starts included.
  */
-function registryClosure(root) {
-  const start = path.join(root, routerRegistry);
-  const out = new Set();
-  if (!fs.existsSync(start)) return out;
-  const queue = [start];
-  out.add(start);
+function importClosure(root, starts) {
+  const queue = starts.map((f) => path.join(root, f)).filter((f) => fs.existsSync(f));
+  const out = new Set(queue);
   while (queue.length > 0) {
     const abs = queue.shift();
     for (const load of moduleLoads(fs.readFileSync(abs, 'utf8'))) {
@@ -1186,6 +1222,20 @@ function registryClosure(root) {
       }
     }
   }
+  return out;
+}
+
+/**
+ * The files whose routes the app serves, read strictly: the router registry,
+ * the files it reaches through static imports and re-exports, and
+ * backend/app.mjs itself (Equoria-0tbga: the app registers routes too). Empty
+ * when there is no registry.
+ */
+function registryClosure(root) {
+  if (!fs.existsSync(path.join(root, routerRegistry))) return new Set();
+  const out = importClosure(root, [routerRegistry]);
+  const app = path.join(root, appRoot);
+  if (fs.existsSync(app)) out.add(app);
   return out;
 }
 
@@ -1268,6 +1318,19 @@ function* astNodes(node) {
     if (Array.isArray(value)) for (const v of value) yield* astNodes(v);
     else if (value && typeof value.type === 'string') yield* astNodes(value);
   }
+}
+
+/**
+ * Is module-level `name` of `mod` (a walker module) a router the registry's
+ * buildRouters() returns (`const { adminRouter } = buildRouters()`)?
+ */
+function registryRouterName(mod, name, root) {
+  const def = mod.defs.get(name);
+  const callee = def?.type === 'Destructured' ? def.init?.callee : null;
+  const from = callee?.type === 'Identifier' ? mod.imports.get(callee.name) : null;
+  if (!from || def.path?.length !== 1) return false;
+  const target = resolveLoad(mod.abs, from.specifier, root);
+  return target.kind === 'file' && target.rel === routerRegistry;
 }
 
 /**
@@ -1420,7 +1483,13 @@ export function checkRouteCatalog(root = repoRoot, allowlist = loadAllowlist()) 
   // Files the registry reaches (served), and any other backend file that
   // builds a Router (a stale catalogued route there is still seen).
   const served = registryClosure(root);
-  const scanned = [...new Set([...served, ...routerSourceFiles(root)])].sort();
+  // The other files backend/app.mjs loads (setup modules handed the app): a
+  // registration there on a receiver the catalog does not recognise fails
+  // when its handlers reach an all-row or scopable entry point.
+  const appLoaded = served.size > 0 ? importClosure(root, [appRoot]) : new Set();
+  for (const f of served) appLoaded.delete(f);
+  const scanned = [...new Set([...served, ...appLoaded, ...routerSourceFiles(root)])].sort();
+  const unrecognised = new Set();
   const unreadableRoute = (rel, n, message) =>
     fail(rel, n.loc.start.line, 'routeUnreadable', message);
   for (const abs of scanned) {
@@ -1467,7 +1536,22 @@ export function checkRouteCatalog(root = repoRoot, allowlist = loadAllowlist()) 
           );
           return false;
         }
-        if (onRouter) return routeMethods.has(method);
+        if (onRouter) {
+          // backend/app.mjs mounting the registry's routers (`app.use('/api/v1/admin',
+          // adminRouter)` with adminRouter from buildRouters()): their routes
+          // are read where the registry and its files register them, so the
+          // mount does not walk buildRouters() again.
+          const mountsRegistry =
+            rel === appRoot &&
+            method === 'use' &&
+            n.arguments.length > 1 &&
+            n.arguments.every(
+              (a, i) =>
+                (i === 0 && routePathLike(a)) ||
+                (a.type === 'Identifier' && registryRouterName(mod, a.name, root))
+            );
+          return routeMethods.has(method) && !mountsRegistry;
+        }
         // In a file the registry reaches, a registration on anything the
         // catalog does not recognise as a router (an imported router, a
         // parameter, a chain of registrations, a computed method) fails closed.
@@ -1487,6 +1571,10 @@ export function checkRouteCatalog(root = repoRoot, allowlist = loadAllowlist()) 
               ? `chains a route registration onto another (${receiver}.${method ?? '[...]'}()), which the route catalog cannot read; register each on the router by name`
               : `registers a route on ${receiver}, which the route catalog cannot tie to an Express router this file builds (an imported router, a parameter, a computed method); build the router in this file with express.Router() and register on it by name`
           );
+        } else if (registers && appLoaded.has(abs)) {
+          // Walked: it fails below when its handlers reach an all-row job.
+          unrecognised.add(n);
+          return true;
         }
         return false;
       },
@@ -1508,6 +1596,16 @@ export function checkRouteCatalog(root = repoRoot, allowlist = loadAllowlist()) 
           reaches = via.length > 0 ? `${name} (through ${via.join(' -> ')})` : name;
           break;
         }
+      }
+      if (unrecognised.has(node)) {
+        if (reaches) {
+          unreadableRoute(
+            rel,
+            node,
+            `registers a route on ${snippet(node.callee.object)} whose handlers reach ${reaches}, and the route catalog cannot tie it to an Express router this file builds (a router or app it is handed); build the router with express.Router() and register on it by name`
+          );
+        }
+        continue;
       }
       routes.push({
         file: rel,

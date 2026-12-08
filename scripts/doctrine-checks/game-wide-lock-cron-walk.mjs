@@ -89,6 +89,31 @@
 // parameter, a local) is not a module binding: what it is assigned from is
 // part of the walked body, and a function passed in is walked where the
 // caller names it.
+//
+// Held values (Equoria-0tbga, review 2): a function referenced as a value
+// (stored, passed, returned, spread, put in an array, a Map or an object, a
+// comma expression, a default parameter, `new X(fn)`) is reached by the value
+// that holds it. Each module-level binding the walk reaches (and each value
+// a member chain passes through) gets a holder key that reaches what the
+// value holds beyond the members its keys name (heldParts: a whole array,
+// comma, conditional or call expression; an instance's `new` arguments and
+// constructor defaults; a factory's whole call unless what it returns is
+// closed) and what code changing the binding stores into it: at the top
+// level of its module or of a module importing it, an assignment to it or a
+// member, a store (`push`, `set`, `add`, a listener registration,
+// Object.assign), or a method call on repository code (a registration);
+// inside a function, an assignment or a store, which fails closed when it
+// stores a value the function was handed and the binding has a name a test
+// can call. A name a test can reach the value by is reported under the
+// holder key, and the check counts it only when the key reaches a database
+// operation (a client the value merely holds, outside any function, does not
+// count). Narrowed, each because the reference provably cannot be called or
+// is named elsewhere: a built-in read-only method (`list.includes(v)`,
+// `pattern.test(s)`) and an arithmetic compound assignment store no function;
+// an object literal or class with static keys and a top-level `obj.k = v` on
+// an object literal are named by key; a closed factory's arguments are
+// reached through the members it returns; an Express router's registrations
+// are read by the route catalog itself.
 import fs from 'node:fs';
 import path from 'node:path';
 import * as espree from 'espree';
@@ -1258,6 +1283,8 @@ export function createCallWalker({ root, resolveLoad, need, unreadable, strict =
         ? [...exportNames(r.mod, r.name), ...memberAliases(r.mod, r.name)]
         : [];
     const named = carried.length > 0 || own.length > 0;
+    // What the value holds, and the code that changes it (Equoria-0tbga).
+    reachHeld(ref, chain, [...new Set([...carried, ...own])]);
     const label = carried.find((n) => n !== 'default') ?? own[0] ?? r.name ?? 'a value';
     const opaque = (why, mod = r.mod) =>
       fail(
@@ -1375,6 +1402,26 @@ export function createCallWalker({ root, resolveLoad, need, unreadable, strict =
           reach({ mod: r.mod, node: m.argument, name: null, scope: r.scope }, chain);
         } else if (!r.scope) {
           visit(r.mod, m, chain);
+        }
+      }
+      // A member the module assigns at the top level (`obj.k = v`) is reached
+      // by its key too.
+      if (
+        node.type === 'ObjectExpression' &&
+        !r.scope &&
+        r.name &&
+        unwrap(r.mod.defs.get(r.name)) === node
+      ) {
+        for (const site of changeSites(r.mod).get(r.name) ?? []) {
+          if (site.memberKey && !site.inFunction) {
+            reach(
+              { mod: r.mod, node: site.stored[0], name: null },
+              `${chain} -> ${site.memberKey}`,
+              {
+                callable: site.memberKey,
+              }
+            );
+          }
         }
       }
       if (isClass(node) && strict) {
@@ -2053,6 +2100,603 @@ export function createCallWalker({ root, resolveLoad, need, unreadable, strict =
     return out;
   }
 
+  // Held values (Equoria-0tbga, review 2). A function referenced as a value
+  // (stored, passed, returned, spread, put in an array, a Map or an object, a
+  // comma expression, a default parameter, `new X(fn)`) is reached by the
+  // value that holds it: each module-level binding the walk reaches carries a
+  // holder key that reaches everything its value and the code that changes it
+  // reference, and a binding a test can name is reported under that key. The
+  // check counts a holder name only when it reaches a function that reaches a
+  // database operation (a value that holds no such function cannot change a
+  // row through anything it holds).
+  const holderKeys = new Set();
+  const functionKeys = new Set();
+  const assignmentStores = new Set(['=', '||=', '&&=', '??=']);
+  const readOnlyMethods = new Set([
+    'map',
+    'forEach',
+    'filter',
+    'reduce',
+    'reduceRight',
+    'some',
+    'every',
+    'find',
+    'findIndex',
+    'findLast',
+    'findLastIndex',
+    'includes',
+    'indexOf',
+    'lastIndexOf',
+    'join',
+    'slice',
+    'at',
+    'flat',
+    'flatMap',
+    'keys',
+    'values',
+    'entries',
+    'get',
+    'has',
+    'test',
+    'exec',
+    'toString',
+    'concat',
+    'match',
+    'matchAll',
+    'replace',
+    'replaceAll',
+    'split',
+    'startsWith',
+    'endsWith',
+    'toSorted',
+    'toReversed',
+    'hasOwnProperty',
+  ]);
+  const objectMutators = new Set([
+    'Object.assign',
+    'Object.defineProperty',
+    'Object.defineProperties',
+    'Object.setPrototypeOf',
+    'Reflect.set',
+    'Reflect.defineProperty',
+    'Reflect.setPrototypeOf',
+  ]);
+
+  /**
+   * Is identifier `n` where code may change what its binding holds? Returns
+   * the expressions it is given (what may be stored), with `kind`: 'assign'
+   * for the root of an assignment target (`x = v`, `x.k = v`, `x[k] = v`),
+   * 'store' for a method that stores its arguments in a built-in container
+   * or an emitter (`x.push(v)`, `x.set(k, v)`, `x.on(e, f)`, a computed
+   * method) or for Object.assign / defineProperty / setPrototypeOf or
+   * Reflect.set on it, 'call' for any other method call on it; or null.
+   */
+  function storedInto(n, parents, holdsOwnMethod = () => true) {
+    const as = (kind, stored) => Object.assign(stored, { kind });
+    let top = n;
+    while (parents.get(top)?.type === 'MemberExpression' && parents.get(top).object === top) {
+      top = parents.get(top);
+    }
+    const p = parents.get(top);
+    if (p?.type === 'AssignmentExpression' && p.left === top) {
+      // An arithmetic, bitwise or string compound assignment (`x.n += k`)
+      // stores a number, a string or a bigint, never a function.
+      return assignmentStores.has(p.operator) ? as('assign', [p.right]) : null;
+    }
+    if (top !== n && p?.type === 'CallExpression' && p.callee === top) {
+      // A built-in method that reads its receiver (`list.includes(v)`,
+      // `pattern.test(s)`, `map.get(k)`) stores nothing into it, unless the
+      // value defines a method of that name itself.
+      const method = top.computed ? null : keyName(top.property, false);
+      if (top.object === n && readOnlyMethods.has(method) && !holdsOwnMethod(method)) return null;
+      return as(method === null || storeMethods.has(method) ? 'store' : 'call', [...p.arguments]);
+    }
+    if (
+      top === n &&
+      p?.type === 'CallExpression' &&
+      p.arguments[0] === n &&
+      p.callee.type === 'MemberExpression' &&
+      !p.callee.computed &&
+      p.callee.object.type === 'Identifier' &&
+      objectMutators.has(`${p.callee.object.name}.${keyName(p.callee.property, false)}`)
+    ) {
+      return as('store', p.arguments.slice(1));
+    }
+    return null;
+  }
+  const storeMethods = new Set([
+    'push',
+    'unshift',
+    'splice',
+    'fill',
+    'set',
+    'add',
+    ...listenerMethods,
+  ]);
+
+  /**
+   * Is module-level `name` of `mod` repository code a method call can store
+   * into (an object literal, a class, a function, an instance or a factory's
+   * result), not an array, a literal or a value a package or a global builds?
+   */
+  function repositoryValue(mod, name) {
+    const v = unwrap(mod.defs.get(name));
+    if (!v) return true;
+    if (['ArrayExpression', 'Literal', 'TemplateLiteral'].includes(v.type)) return false;
+    if (builtInArray(mod, v)) return false;
+    if (v.type === 'CallExpression' || v.type === 'NewExpression') {
+      return !producedOutside(mod, v, `${mod.rel} ${name}`);
+    }
+    return true;
+  }
+
+  /**
+   * Module-level name of `mod` -> where `mod` changes what it holds: { node,
+   * stored, inFunction, at }. `node` is the top-level statement (or
+   * declarator of another name) the change is in, `stored` the expressions
+   * it may store, `inFunction` whether it runs inside a function (then only
+   * when called), `at` the identifier.
+   */
+  function changeSites(mod) {
+    if (mod.changeSites) return mod.changeSites;
+    mod.changeSites = new Map();
+    const parents = parentsOf(mod);
+    const scanTop = (top) => {
+      const scan = (n) => {
+        if (n.type === 'Identifier' && (mod.defs.has(n.name) || mod.imports.has(n.name))) {
+          const p = parents.get(n);
+          const declares =
+            [
+              'FunctionDeclaration',
+              'FunctionExpression',
+              'VariableDeclarator',
+              'ClassDeclaration',
+            ].includes(p?.type) && p.id === n;
+          const stored =
+            isReference(n, p) && !isImportLocal(p) && !declares
+              ? storedInto(n, parents, (method) => {
+                  if (mod.defs.has(n.name)) return definesMethod(mod, n.name, method);
+                  // An imported name: what its module binds it to.
+                  const b = binding(mod, n.name, `${mod.rel} read-only method check`);
+                  if (!b || b.external) return false;
+                  return (
+                    !(b.mod && b.name && b.mod.defs.get(b.name) === b.node) ||
+                    definesMethod(b.mod, b.name, method)
+                  );
+                })
+              : null;
+          if (stored && !localShadows(mod, n)) {
+            let inFunction = isFunction(top) || isClass(top);
+            for (let q = parents.get(n); q && q !== top; q = parents.get(q)) {
+              if (isFunction(q) || isClass(q)) inFunction = true;
+            }
+            // `x.k = v` directly on the name: the member the key names.
+            const p2 = parents.get(p);
+            const memberKey =
+              p?.type === 'MemberExpression' &&
+              p.object === n &&
+              !p.computed &&
+              p2?.type === 'AssignmentExpression' &&
+              p2.left === p &&
+              p2.operator === '='
+                ? keyName(p.property, false)
+                : null;
+            if (!mod.changeSites.has(n.name)) mod.changeSites.set(n.name, []);
+            mod.changeSites
+              .get(n.name)
+              .push({ node: top, stored, kind: stored.kind, inFunction, at: n, memberKey });
+          }
+        }
+        for (const c of children(n)) scan(c);
+      };
+      scan(top);
+    };
+    for (const statement of mod.ast.body) {
+      let s = statement;
+      if (s.type === 'ImportDeclaration' || s.type === 'ExportAllDeclaration') continue;
+      if (s.type === 'ExportNamedDeclaration' || s.type === 'ExportDefaultDeclaration') {
+        if (!s.declaration) continue;
+        s = s.declaration;
+      }
+      if (s.type === 'VariableDeclaration') {
+        for (const d of s.declarations)
+          scanTop(d.init && (isFunction(d.init) || isClass(d.init)) ? d.init : d);
+      } else {
+        scanTop(s);
+      }
+    }
+    return mod.changeSites;
+  }
+
+  /**
+   * May module-level `name` of `mod` hold repository code with a method
+   * `method` (an object literal or a class with that member, or an instance
+   * or a value the walk cannot classify)? Its own method may store what it
+   * is handed. An array, a regular expression, a literal, or a value a
+   * package or a global builds holds only built-in methods.
+   */
+  function definesMethod(mod, name, method) {
+    const v = unwrap(mod.defs.get(name));
+    if (!v) return true;
+    if (['ArrayExpression', 'Literal', 'TemplateLiteral'].includes(v.type)) return false;
+    if (builtInArray(mod, v)) return false;
+    if (v.type === 'ObjectExpression') {
+      return v.properties.some(
+        (p) => p.type !== 'Property' || p.computed || keyName(p.key, false) === method
+      );
+    }
+    if (v.type === 'CallExpression' || v.type === 'NewExpression') {
+      return !producedOutside(mod, v, 'a read-only method check');
+    }
+    return true;
+  }
+
+  /**
+   * Is `node` of `mod` a built-in array: an array literal, `Object.keys /
+   * values / entries(...)`, `Array.from / of(...)`, or an array method that
+   * returns a new array (`map`, `filter`, ...) on one?
+   */
+  function builtInArray(mod, node, depth = 0) {
+    const v = unwrap(node);
+    if (!v || depth > 8) return false;
+    if (v.type === 'ArrayExpression') return true;
+    if (v.type === 'Identifier') {
+      return mod.defs.has(v.name) && builtInArray(mod, mod.defs.get(v.name), depth + 1);
+    }
+    if (v.type !== 'CallExpression' || v.callee.type !== 'MemberExpression' || v.callee.computed) {
+      return false;
+    }
+    const method = keyName(v.callee.property, false);
+    const object = v.callee.object;
+    if (
+      object.type === 'Identifier' &&
+      !mod.defs.has(object.name) &&
+      !mod.imports.has(object.name)
+    ) {
+      return (
+        (object.name === 'Object' && ['keys', 'values', 'entries'].includes(method)) ||
+        (object.name === 'Array' && ['from', 'of'].includes(method))
+      );
+    }
+    return arrayResults.has(method) && builtInArray(mod, object, depth + 1);
+  }
+  const arrayResults = new Set([
+    'map',
+    'filter',
+    'slice',
+    'concat',
+    'flat',
+    'flatMap',
+    'toSorted',
+    'toReversed',
+  ]);
+
+  /**
+   * Where other backend modules change exported module-level `name` of
+   * `mod` (a value that is no function or class): each site of a module that
+   * imports it by name, as a default or through a namespace
+   * (`import { jobs } from './registry.mjs'; jobs.push(fn)`). A module that
+   * loads it through a barrel's re-export is not read.
+   */
+  const importerCache = new Map();
+  function importerSites(mod, name) {
+    const value = unwrap(mod.defs.get(name));
+    if (!value || isFunction(value) || isClass(value)) return [];
+    const exported = exportNames(mod, name);
+    if (exported.length === 0) return [];
+    const cacheKey = `${mod.abs}#${name}`;
+    if (importerCache.has(cacheKey)) return importerCache.get(cacheKey);
+    const out = [];
+    importerCache.set(cacheKey, out);
+    const base = path.basename(mod.abs).replace(/\.(mjs|js|cjs)$/, '');
+    const dir = path.basename(path.dirname(mod.abs));
+    for (const abs of listBackendSources()) {
+      if (abs === mod.abs) continue;
+      const text = textOf(abs);
+      if (!text.includes(base) && !(base === 'index' && text.includes(dir))) continue;
+      const other = moduleAt(abs, `${mod.rel} importers`);
+      if (!other) continue;
+      for (const [local, imp] of other.imports) {
+        const t = resolveLoad(other.abs, imp.specifier, root);
+        if (t.kind !== 'file' || t.abs !== mod.abs) continue;
+        const sites = changeSites(other).get(local) ?? [];
+        if (imp.kind === 'namespace') {
+          // `ns.jobs.push(fn)`: only the sites on this name.
+          const ps = parentsOf(other);
+          for (const site of sites) {
+            const up = ps.get(site.at);
+            if (up?.type === 'MemberExpression' && up.object === site.at && !up.computed) {
+              if (exported.includes(keyName(up.property, false))) out.push({ ...site, mod: other });
+            }
+          }
+        } else if (exported.includes(imp.imported)) {
+          for (const site of sites) out.push({ ...site, mod: other });
+        }
+      }
+    }
+    return out;
+  }
+
+  /** Is `r` an Express router or app (`express.Router()`, `Router()`, `express()`)? */
+  function isExpressRouter(r) {
+    let n = unwrap(r.node);
+    if (n?.type === 'NewExpression' || n?.type === 'CallExpression') n = n.callee;
+    else return false;
+    const id = rootIdentifier(n);
+    const imp = id ? r.mod.imports.get(id.name) : null;
+    return Boolean(imp && imp.specifier === 'express' && !r.mod.defs.has(id.name));
+  }
+
+  /**
+   * An object literal or class whose every member has a static key: each
+   * member is reached by its key (a function is named by it), so the value
+   * itself holds nothing a test can call that the walk does not name.
+   */
+  function staticallyKeyed(r, chain, depth = 0) {
+    const n = unwrap(r.node);
+    if (depth > 6) return false;
+    if (isClass(n)) return n.body.body.every((m) => !m.computed);
+    if (n?.type !== 'ObjectExpression') return false;
+    return n.properties.every((p) => {
+      if (p.type === 'Property') return !p.computed;
+      const inner = deref({ ...r, node: p.argument, name: null }, chain);
+      return Boolean(inner?.node) && staticallyKeyed(inner, chain, depth + 1);
+    });
+  }
+
+  /** The constructor default values a `new` of repository class `cls` may use. */
+  function constructorDefaults(cls, chain) {
+    for (let c = cls, i = 0; i < 20 && c?.node && isClass(c.node); i += 1) {
+      const ctor = c.node.body.body.find((m) => m.kind === 'constructor');
+      if (ctor) {
+        return ctor.value.params
+          .flatMap((p) => {
+            const out = [];
+            const scan = (q) => {
+              if (q?.type === 'AssignmentPattern') out.push(q.right);
+              for (const x of q ? children(q) : []) scan(x);
+            };
+            scan(p);
+            return out;
+          })
+          .map((node) => ({ mod: c.mod, node }));
+      }
+      c = c.node.superClass
+        ? deref({ mod: c.mod, node: c.node.superClass, name: null }, chain)
+        : null;
+    }
+    return [];
+  }
+
+  /**
+   * What a value holds beyond the members its key names: the code that is
+   * walked under its holder key. An object literal or a class with static
+   * keys holds nothing more (each member is named by its key); an instance of
+   * a repository class holds what its `new` hands it (the arguments and the
+   * constructor's default values; its methods are named by key); a factory's
+   * result holds the whole call unless every value the factory returns is a
+   * function, a literal, or an object literal or class with static keys that
+   * its body does not change (each member is then named by its key, and
+   * reaches what the call passes for a parameter); any other value
+   * (an array, a package's value, a comma or conditional expression, a call's
+   * result) holds its whole expression.
+   */
+  function heldParts(r, chain) {
+    const node = unwrap(r.node);
+    if (!node || r.scope) return [];
+    if (
+      isFunction(node) ||
+      [
+        'Literal',
+        'TemplateLiteral',
+        'BinaryExpression',
+        'UnaryExpression',
+        'UpdateExpression',
+        'Identifier',
+        'ThisExpression',
+        'MetaProperty',
+        'Unresolvable',
+        'Uninitialized',
+      ].includes(node.type)
+    ) {
+      return [];
+    }
+    if (isClass(node) || node.type === 'ObjectExpression') {
+      return staticallyKeyed(r, chain) ? [] : [{ mod: r.mod, node }];
+    }
+    if (node.type === 'Destructured') return node.init ? [{ mod: r.mod, node: node.init }] : [];
+    if (node.type === 'NewExpression') {
+      const cls = deref({ mod: r.mod, node: node.callee, name: null }, chain);
+      if (cls?.node && isClass(cls.node)) {
+        return [
+          ...node.arguments.map((a) => ({ mod: r.mod, node: a })),
+          ...constructorDefaults(cls, chain),
+        ];
+      }
+      return [{ mod: r.mod, node }];
+    }
+    const factory = factoryOf(r, chain);
+    if (factory) {
+      const closed = returnsOf(factory).every((value) => {
+        const v = deref(
+          {
+            mod: factory.mod,
+            node: value,
+            name: null,
+            scope: { ...factory, call: { mod: r.mod, node } },
+          },
+          chain
+        );
+        if (!v?.node || v.external) return Boolean(v?.external);
+        if (isFunction(v.node)) return true;
+        if (['Literal', 'TemplateLiteral'].includes(v.node.type)) return true;
+        if (!staticallyKeyed({ ...v, scope: undefined }, chain)) return false;
+        // A returned local the factory changes after building it is not closed.
+        const local = unwrap(value).type === 'Identifier' ? unwrap(value).name : null;
+        if (!local) return true;
+        const parents = parentsOf(factory.mod);
+        let changed = false;
+        const scan = (n) => {
+          if (changed) return;
+          if (n.type === 'Identifier' && n.name === local && storedInto(n, parents)) changed = true;
+          for (const c of children(n)) scan(c);
+        };
+        scan(factory.node.body);
+        return !changed;
+      });
+      // A closed factory's arguments are reached through the members it
+      // returns: a parameter is what the call passes for it, and each
+      // returned function reaches the call (linkToFactory).
+      return closed ? [] : [{ mod: r.mod, node }];
+    }
+    return [{ mod: r.mod, node }];
+  }
+
+  /**
+   * Reach what the value `ref` holds under its holder key, and report the
+   * key under `names` (the names a test can reach the value by). The holder
+   * key reaches the value's held parts and the code that changes the
+   * binding: at the top level, the whole statement; inside a function, what
+   * it stores, which fails closed when it is a value the function was handed
+   * (a parameter, a local, `this`) and the binding has a name a test can call.
+   * An Express router's or app's registrations are not held: the route
+   * catalog checks each registration itself.
+   */
+  function reachHeld(ref, chain, names = null) {
+    if (!ref || ref.external || ref.failed || ref.covered || ref.namespace) return;
+    const r = deref(ref, chain);
+    const bindings = [];
+    for (const b of [ref, r]) {
+      if (b?.mod && b.name && !b.scope && !b.namespace && b.mod.defs.get(b.name) === b.node) {
+        if (!bindings.some(([m, n]) => m === b.mod && n === b.name)) bindings.push([b.mod, b.name]);
+      }
+    }
+    const all = new Set(names ?? []);
+    if (names === null) {
+      for (const [m, n] of bindings) {
+        for (const x of [...exportNames(m, n), ...memberAliases(m, n)]) all.add(x);
+      }
+    }
+    const parts = [];
+    const router = r?.node && !r.failed && !r.external && isExpressRouter(r);
+    if (!router) {
+      for (const [m, n] of bindings) {
+        const objectLiteral = unwrap(m.defs.get(n))?.type === 'ObjectExpression';
+        const repository = repositoryValue(m, n);
+        const own = (changeSites(m).get(n) ?? []).map((site) => ({ ...site, mod: m }));
+        for (const site of [...own, ...importerSites(m, n)]) {
+          // A top-level `obj.k = v` on an object literal is a member reached
+          // by its key (member() and the whole-object reach name it).
+          if (!site.inFunction && site.memberKey && objectLiteral && site.mod === m) continue;
+          // Another method call: at the top level, on repository code, a
+          // registration (`registry.register(fn)`) that holds what it is
+          // handed. Inside a function, it is that method's own code (walked
+          // where it is defined, its own stores are sites there); on a
+          // package's or a global's value (`logger.info(...)`) it is not
+          // repository code.
+          if (site.kind === 'call' && (site.inFunction || !repository)) continue;
+          if (!site.inFunction) {
+            for (const v of site.stored) parts.push({ mod: site.mod, node: v });
+            continue;
+          }
+          const handed = handedValue(site.mod, site);
+          if (handed && strict && all.size > 0) {
+            fail(
+              site.mod.rel,
+              `${[...all][0]} is changed inside a function with ${handed} (line ${site.at.loc.start.line}), so a test can call through ${n} a value the walk cannot follow`,
+              chain
+            );
+          }
+          for (const s of site.stored) parts.push({ mod: site.mod, node: s });
+        }
+      }
+    }
+    if (r?.node && !r.failed && !r.external) parts.push(...heldParts(r, chain));
+    if (parts.length === 0) return;
+    const key = `holder:${parts.map((p) => nodeKey(p.mod, p.node)).join('|')}`;
+    if (stack.length > 0) edges.get(stack[stack.length - 1]).add(key);
+    for (const n of all) need(n, chain, key);
+    if (edges.has(key)) return;
+    holderKeys.add(key);
+    edges.set(key, new Set());
+    dbOps.set(key, []);
+    moduleOfKey.set(key, (r?.mod ?? ref.mod)?.rel);
+    stack.push(key);
+    try {
+      for (const p of parts) visit(p.mod, p.node, chain);
+    } finally {
+      stack.pop();
+    }
+  }
+
+  /**
+   * A value a change site inside a function stores that the function was
+   * handed (a name an enclosing function binds, `this`, `arguments`): a
+   * description, or null when it stores only module-level names and
+   * literals.
+   */
+  function handedValue(mod, site) {
+    const parents = parentsOf(mod);
+    const bound = new Set();
+    for (let q = parents.get(site.at); q; q = parents.get(q)) {
+      if (isFunction(q)) for (const x of ownNames(q)) bound.add(x);
+    }
+    let found = null;
+    const scan = (n, inner) => {
+      if (found) return;
+      if (n.type === 'ThisExpression') found = 'this';
+      if (n.type === 'Identifier' && isReference(n, parents.get(n))) {
+        if (n.name === 'arguments' || (bound.has(n.name) && !inner.has(n.name))) found = n.name;
+      }
+      const next = isFunction(n) ? new Set([...inner, ...ownNames(n)]) : inner;
+      for (const c of children(n)) scan(c, next);
+    };
+    for (const s of site.stored) {
+      // A literal, arithmetic or a template is never a function.
+      if (
+        [
+          'Literal',
+          'TemplateLiteral',
+          'BinaryExpression',
+          'UnaryExpression',
+          'UpdateExpression',
+        ].includes(s.type)
+      ) {
+        continue;
+      }
+      scan(s, new Set());
+    }
+    return found ? `${found}, a value it was handed` : null;
+  }
+
+  /**
+   * The first database operation a holder key reaches through a function it
+   * holds (`file:line operation`), or null. A database client a value merely
+   * holds is not counted: a test cannot call the value to use it.
+   */
+  function holderReach(key) {
+    const seen = new Set([key]);
+    const queue = [key];
+    while (queue.length > 0) {
+      const k = queue.shift();
+      if (functionKeys.has(k)) {
+        const op = databaseReach(k);
+        if (op) return op;
+        continue;
+      }
+      const own = (dbOps.get(k) ?? []).find((op) => !op.endsWith(heldClient));
+      if (own) return own;
+      for (const next of edges.get(k) ?? []) {
+        if (!seen.has(next)) {
+          seen.add(next);
+          queue.push(next);
+        }
+      }
+    }
+    return null;
+  }
+  const heldClient = ' held by a value';
+
   /** Walk a function (or any module-level value) once: follow every module binding it reaches. */
   function visit(mod, node, chain) {
     const key = nodeKey(mod, node);
@@ -2062,6 +2706,7 @@ export function createCallWalker({ root, resolveLoad, need, unreadable, strict =
     edges.set(key, new Set());
     dbOps.set(key, []);
     moduleOfKey.set(key, mod.rel);
+    if (isFunction(node)) functionKeys.add(key);
     stack.push(key);
 
     const parents = new Map();
@@ -2165,6 +2810,8 @@ export function createCallWalker({ root, resolveLoad, need, unreadable, strict =
       let lastProp;
       for (let k = i; k < parts.length; k += 1) {
         const p = parts[k];
+        // Calling a member reaches what its holder holds (`jobs.get('w')()`).
+        if (!p.computed) reachHeld(current, chain, k === i ? null : [lastProp]);
         if (p.computed) {
           walk(p.property, p);
           reach(current, `${chain} -> ${path}[...]`, lastProp ? { callable: lastProp } : {});
@@ -2257,8 +2904,18 @@ export function createCallWalker({ root, resolveLoad, need, unreadable, strict =
       return false;
     };
 
+    // A client a value only holds, outside any function, is marked: a test
+    // cannot call the value to use it (holderReach skips it).
+    const insideFunction = (n) => {
+      for (let p = n; p; p = parents.get(p)) if (isFunction(p)) return true;
+      return false;
+    };
     const noteDatabase = (n, name) =>
-      dbOps.get(key).push(`${mod.rel}:${n.loc.start.line} ${name} (database client)`);
+      dbOps
+        .get(key)
+        .push(
+          `${mod.rel}:${n.loc.start.line} ${name} (database client)${insideFunction(n) ? '' : heldClient}`
+        );
 
     // `x.emit(...)` runs the listeners registered on x. On a module-level
     // value, memberChain follows them (an emitter's listeners; a package's or
@@ -2371,6 +3028,9 @@ export function createCallWalker({ root, resolveLoad, need, unreadable, strict =
 
   return {
     databaseReach,
+    /** Is `key` a holder key (what a value holds), not a function's? */
+    isHolderKey: (key) => holderKeys.has(key),
+    holderReach,
     /** The repository path of the module a walked function is defined in. */
     moduleOf: (key) => moduleOfKey.get(key),
     visitBinding(fileAbs, name, chain) {
