@@ -102,6 +102,56 @@ async function send(method, path, body) {
 const putProfile = body => send('put', '/api/v1/auth/profile', body);
 const patchPreferences = body => send('patch', '/api/v1/auth/profile/preferences', body);
 
+/** A further fixture account with empty settings, cleaned up with the others. */
+async function createExtraUser(label, settings = {}) {
+  const suffix = `${uid()}${uid()}`;
+  const extra = await prisma.user.create({
+    data: {
+      emailVerified: true,
+      email: `testfixture-${label}-${suffix}@test.com`,
+      username: `TestFixture_${label}_${suffix}`,
+      password: '$2b$12$originalHashThatShouldNeverChange.XXXXXXXXXXXXXXXXXXXXX',
+      firstName: 'Extra',
+      lastName: 'User',
+      money: 0,
+      role: 'user',
+      settings,
+    },
+  });
+  extraUserIds.push(extra.id);
+  return {
+    account: extra,
+    accessToken: generateTestToken({ id: extra.id, email: extra.email, role: 'user' }),
+  };
+}
+
+/** Build a PUT /auth/profile request for `fixture`, CSRF fetched up front. */
+async function preparePutProfileAs(fixture, body) {
+  const csrf = await fetchCsrf(app, {
+    origin: ORIGIN,
+    extraCookies: [`accessToken=${fixture.accessToken}`],
+  });
+  return () =>
+    request(app)
+      .put('/api/v1/auth/profile')
+      .set('Origin', ORIGIN)
+      .set('Authorization', `Bearer ${fixture.accessToken}`)
+      .set('Cookie', csrf.cookieHeader)
+      .set('X-CSRF-Token', csrf.csrfToken)
+      .send(body);
+}
+
+async function putProfileAs(fixture, body) {
+  const send = await preparePutProfileAs(fixture, body);
+  const res = await send();
+  const fresh = await prisma.user.findUnique({ where: { id: fixture.account.id } });
+  return { res, fresh };
+}
+
+/** The serialized size the 4 KB cap measures, for the stored settings. */
+const storedSettingsBytes = settings =>
+  Buffer.byteLength(JSON.stringify({ notifications: settings.notifications, display: settings.display }), 'utf8');
+
 describe('PUT /api/v1/auth/profile — settings write atomicity (Equoria-6p398.1)', () => {
   it('leaves settings untouched when the identity update fails on a taken username', async () => {
     // A second account owns the username this request will try to claim.
@@ -143,6 +193,129 @@ describe('PUT /api/v1/auth/profile — settings write atomicity (Equoria-6p398.1
     expect(fresh.email).toBe(before.email);
     expect(fresh.emailVerified).toBe(before.emailVerified);
   });
+
+  // Equoria-7ffwn (review Minor 3): the case above is refused by the door's
+  // username probe before the transaction opens, so no rollback happens in it.
+  // Here a second account claims the username in a transaction that has not
+  // committed yet, so the probe cannot see it. The request's transaction writes
+  // the display and notification settings, then queues on the unique username
+  // index behind the claim. When the claim commits, the username write fails
+  // inside the transaction, and the settings already written must roll back.
+  it('rolls back written settings when the username write fails inside the transaction', async () => {
+    const fixture = await createExtraUser('settingsRollback', {
+      display: { reducedMotion: false },
+      notifications: { emailSystem: true },
+    });
+    const before = await prisma.user.findUnique({ where: { id: fixture.account.id } });
+    const claimedName = `Raced_${uid()}`;
+    const send = await preparePutProfileAs(fixture, {
+      display: { reducedMotion: true },
+      notifications: { emailSystem: false },
+      username: claimedName,
+    });
+
+    let pending;
+    let settled = false;
+    await prisma.$transaction(
+      async tx => {
+        const claimSuffix = `${uid()}${uid()}`;
+        const claimant = await tx.user.create({
+          data: {
+            emailVerified: true,
+            email: `testfixture-settingsclaim-${claimSuffix}@test.com`,
+            username: claimedName,
+            password: '$2b$12$originalHashThatShouldNeverChange.XXXXXXXXXXXXXXXXXXXXX',
+            firstName: 'Claim',
+            lastName: 'User',
+            money: 0,
+            role: 'user',
+            settings: {},
+          },
+        });
+        extraUserIds.push(claimant.id);
+        // A supertest request is thenable but not a Promise.
+        pending = Promise.resolve(send()).finally(() => {
+          settled = true;
+        });
+        // Commit only once the request is queued behind this claim. Polling runs
+        // on this transaction's own connection (the test pool has three), with
+        // a fresh pg_stat snapshot, counting only sessions this holder blocks.
+        const deadline = Date.now() + 20_000;
+        for (;;) {
+          await tx.$executeRaw`SELECT pg_stat_clear_snapshot()`;
+          const [{ n }] = await tx.$queryRaw`
+            SELECT count(*)::int AS n FROM pg_stat_activity
+            WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))`;
+          if (n >= 1) {
+            return;
+          }
+          if (settled) {
+            throw new Error('the request finished without queuing on the claimed username');
+          }
+          if (Date.now() > deadline) {
+            throw new Error('the request never queued on the claimed username');
+          }
+          await new Promise(resolve => setTimeout(resolve, 25));
+        }
+      },
+      { timeout: 30_000 },
+    );
+
+    const res = await pending;
+    const fresh = await prisma.user.findUnique({ where: { id: fixture.account.id } });
+
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(res.status).toBeLessThan(500);
+    // The settings written earlier in the same transaction did not survive.
+    expect(fresh.settings).toEqual(before.settings);
+    expect(fresh.username).toBe(before.username);
+  }, 40_000);
+});
+
+describe('PUT /api/v1/auth/profile — stored display and notification settings stay bounded (Equoria-7ffwn)', () => {
+  // Review Minor 2: the 4 KB cap measured one request, and each request MERGES
+  // into the stored objects, so many small requests could grow them without
+  // limit. The cap now holds for the stored, merged settings.
+  it('refuses a merge that would grow the stored settings past 4 KB, and keeps nothing from it', async () => {
+    const fixture = await createExtraUser('settingsGrowth');
+    const chunk = 'x'.repeat(1200); // each request is well under the 4 KB request cap
+    const bodies = [
+      { display: { growA: chunk } },
+      { notifications: { growB: chunk } },
+      { display: { growC: chunk } },
+      { notifications: { growD: chunk } },
+      { display: { growE: chunk } },
+    ];
+
+    const statuses = [];
+    let fresh;
+    for (const body of bodies) {
+      const result = await putProfileAs(fixture, body);
+      statuses.push(result.res.status);
+      fresh = result.fresh;
+      expect(storedSettingsBytes(fresh.settings)).toBeLessThanOrEqual(4096);
+    }
+
+    expect(statuses).toEqual([200, 200, 200, 400, 400]);
+    expect(fresh.settings.display).toEqual({ growA: chunk, growC: chunk });
+    expect(fresh.settings.notifications).toEqual({ growB: chunk });
+  });
+
+  it('still lets a player at the limit replace a stored setting with a smaller value and edit her bio', async () => {
+    const chunk = 'x'.repeat(1300);
+    const fixture = await createExtraUser('settingsAtLimit', {
+      display: { growA: chunk, growB: chunk },
+      notifications: { growC: chunk },
+    });
+
+    const smaller = await putProfileAs(fixture, { display: { growA: 'compact' } });
+    expect(smaller.res.status).toBe(200);
+    expect(smaller.fresh.settings.display).toEqual({ growA: 'compact', growB: chunk });
+
+    const bio = await putProfileAs(fixture, { bio: 'Quiet barn by the river' });
+    expect(bio.res.status).toBe(200);
+    expect(bio.fresh.settings.bio).toBe('Quiet barn by the river');
+  });
 });
 
 describe('account-edit doors — settings shape validation (Equoria-bddjw)', () => {
@@ -155,6 +328,23 @@ describe('account-edit doors — settings shape validation (Equoria-bddjw)', () 
     // Nothing arbitrary persisted.
     expect(fresh.settings.isAdmin).toBeUndefined();
     expect(fresh.settings.evil).toBeUndefined();
+  });
+
+  // Equoria-7ffwn (review Minor 1): the case above is refused only because its
+  // body names no field this door reads ("At least one field is required").
+  // Sent beside a field the door does read, the unknown `settings` key is
+  // dropped: the bio saves and nothing from `settings` reaches the stored row.
+  it('MUST NOT persist an unknown top-level settings key sent beside a field the door reads (PUT /auth/profile)', async () => {
+    const { res, fresh } = await putProfile({
+      bio: 'Quiet barn',
+      settings: { isAdmin: true, evil: 'payload' },
+    });
+
+    expect(res.status).toBe(200);
+    expect(fresh.settings.bio).toBe('Quiet barn');
+    expect(fresh.settings.isAdmin).toBeUndefined();
+    expect(fresh.settings.evil).toBeUndefined();
+    expect(fresh.role).toBe('user');
   });
 
   it('MUST reject an unknown preference key (PATCH /auth/profile/preferences)', async () => {

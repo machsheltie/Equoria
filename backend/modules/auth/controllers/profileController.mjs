@@ -70,12 +70,23 @@ const stableNameMinLength = 3;
 const stableNameMaxLength = 40;
 
 /**
- * Hard cap on the serialized size of the display and notification settings one
- * PUT /auth/profile may write (Equoria-bddjw unbounded-blob guard). The real
- * surface is a handful of toggles, well under 1 KB. The cap moved here from the
- * removed duplicate door PUT /users/:id (Equoria-xfzxz) with its test.
+ * Hard cap on the serialized size of the display and notification settings
+ * (Equoria-bddjw unbounded-blob guard). The real surface is a handful of
+ * toggles, well under 1 KB. The cap moved here from the removed duplicate door
+ * PUT /users/:id (Equoria-xfzxz) with its test.
+ *
+ * It holds twice: for what one request sends, and (Equoria-7ffwn) for the
+ * STORED settings after the request merges into them. Each request merges new
+ * keys into the stored objects, so a cap on the request alone let repeated
+ * small requests grow the stored settings without limit.
  */
 const maxProfileSettingsBytes = 4096;
+
+const settingsTooLargeMessage = `Display and notification settings are too large (max ${maxProfileSettingsBytes} bytes)`;
+
+/** Serialized size of the display and notification settings, as the cap measures it. */
+const profileSettingsBytes = (notifications, display) =>
+  Buffer.byteLength(JSON.stringify({ notifications, display }), 'utf8');
 
 /**
  * The stable's own name (Equoria-kgush, owner ruling 2026-10-28 q250): stored in
@@ -292,12 +303,9 @@ export const updateProfile = async (req, res, next) => {
     }
     if (
       hasPreferenceUpdate &&
-      Buffer.byteLength(JSON.stringify({ notifications, display }), 'utf8') >
-        maxProfileSettingsBytes
+      profileSettingsBytes(notifications, display) > maxProfileSettingsBytes
     ) {
-      throw new ValidationError(
-        `Display and notification settings are too large (max ${maxProfileSettingsBytes} bytes)`,
-      );
+      throw new ValidationError(settingsTooLargeMessage);
     }
 
     // Merge preferences + bio into existing settings JSON without clobbering
@@ -344,6 +352,23 @@ export const updateProfile = async (req, res, next) => {
           });
           if (affected !== 1) {
             throw new AppError('User not found', 404);
+          }
+        }
+        // Equoria-7ffwn: the merge above added this request's keys to the stored
+        // display and notification settings. Measure the merged result while
+        // this transaction still holds the row's write lock, so a concurrent
+        // merge is counted too; an oversized result rolls the whole write back.
+        if (Object.keys(settingsMerge).length > 0) {
+          const merged = await tx.user.findUnique({
+            where: { id: req.user.id },
+            select: { settings: true },
+          });
+          const stored =
+            typeof merged?.settings === 'object' && merged.settings !== null ? merged.settings : {};
+          if (
+            profileSettingsBytes(stored.notifications, stored.display) > maxProfileSettingsBytes
+          ) {
+            throw new ValidationError(settingsTooLargeMessage);
           }
         }
         return tx.user.update({
