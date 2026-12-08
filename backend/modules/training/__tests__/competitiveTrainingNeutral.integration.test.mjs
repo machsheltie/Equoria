@@ -100,7 +100,6 @@ describe('INTEGRATION: Competitive leaves training gain, cooldown and stats alon
         firstName: 'TestFixture',
         lastName: `8fvwf-${label}-${suffix}`,
         personality: 'competitive',
-        skillLevel: 'novice',
         speciality: 'Show Jumping',
         sessionRate: 0,
         bio: 'fixture trainer',

@@ -78,7 +78,6 @@ async function stable({ trainer }) {
         firstName: 'Avery',
         lastName: `Req${seq}`,
         personality: 'focused',
-        skillLevel: 'novice',
         starLevel: 'rookie',
         speciality: 'Dressage',
         sessionRate: FEE,

@@ -75,7 +75,6 @@ describe('GET /api/v1/trainers/assignments — fee and personality (Equoria-r8a6
         firstName: 'Fee',
         lastName: `Trainer${randomBytes(3).toString('hex')}`,
         personality: 'patient',
-        skillLevel: 'developing',
         starLevel: 'intermediate',
         speciality: 'Dressage',
         // A rate from before star levels: the list shows the level price, not this.

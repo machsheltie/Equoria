@@ -4,8 +4,8 @@
  * Owner rulings 2026-10-28 q164/q165: the data the game sends carries authored
  * words, not stored codes, and nothing a player could use to find loopholes.
  *
- * - Every staff row and offer carries a personality label. Trainers also carry
- *   an authored skill label and may carry a speciality label.
+ * - Every staff row and offer carries a personality label. An Expert trainer also
+ *   carries a speciality label.
  * - Rows and offers are copied through an allow-list, so a column or offer
  *   field the screens never read (a trainer's undiscovered traits, a groom's
  *   hidden influence and perk tables, a rider's start age) and any hidden field
@@ -14,22 +14,14 @@
  * - A trainer's speciality is a secret until the trainer is an Expert (owner
  *   ruling 2026-10-29, q278, Equoria-45u5g): below Expert the row carries no
  *   speciality, no speciality label, and a bio with the speciality taken out.
- * - Only the star level is public for riders and grooms. Older offers may
- *   still carry retired fields in storage, which the allow-list excludes.
+ * - The star level is the only level of riders, grooms and trainers (trainers:
+ *   owner ruling 2026-12-03 #1, Equoria-2yb2b.2). Older offers may still carry
+ *   retired fields in storage (a skill word), which the allow-list excludes.
  *
  * The words match frontend/src/lib/staffLabels.ts.
  */
 
 import { isValidDiscipline } from '../constants/schema.mjs';
-
-// Trainers still carry legacy skill words.
-const skillLevelLabels = Object.freeze({
-  novice: 'Novice',
-  intermediate: 'Intermediate',
-  expert: 'Expert',
-  master: 'Master',
-  developing: 'Developing',
-});
 
 const personalityLabels = Object.freeze({
   gentle: 'Gentle',
@@ -60,11 +52,6 @@ function lookup(map, value, fallback) {
   return Object.hasOwn(map, lower) ? map[lower] : fallback;
 }
 
-/** A staff member's skill level as a word; an unknown value reads "Unrated". */
-export function staffSkillLevelLabel(skillLevel) {
-  return lookup(skillLevelLabels, skillLevel, 'Unrated');
-}
-
 /** A staff member's personality as a word; an unknown value reads "Hard to Read". */
 export function staffPersonalityLabel(personality) {
   return lookup(personalityLabels, personality, 'Hard to Read');
@@ -82,14 +69,14 @@ function trainerSpecialityLabel(speciality) {
 }
 
 /**
- * Riders and grooms carry a personality label. Trainers also carry tier and specialty labels.
+ * Every staff row carries a personality label. Trainers also carry a speciality label,
+ * which publicStaffRow sends only for an Expert (q278).
  */
 export function staffLabels(kind, row) {
   if (kind !== 'trainer') {
     return { personalityLabel: staffPersonalityLabel(row?.personality) };
   }
   return {
-    skillLevelLabel: staffSkillLevelLabel(row?.skillLevel),
     personalityLabel: staffPersonalityLabel(row?.personality),
     specialityLabel: trainerSpecialityLabel(row?.speciality ?? row?.specialty),
   };
@@ -124,7 +111,7 @@ const sharedFields = [
 const allowedFields = Object.freeze({
   groom: new Set([...sharedFields, 'sessionRate', 'weeklyFee']),
   rider: new Set([...sharedFields, 'weeklyRate', 'totalWins', 'totalCompetitions', 'prestige']),
-  trainer: new Set([...sharedFields, 'sessionRate', 'skillLevel', 'speciality', 'specialty']),
+  trainer: new Set([...sharedFields, 'sessionRate', 'speciality', 'specialty']),
 });
 
 /**

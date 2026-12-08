@@ -88,7 +88,6 @@ describe('Equoria-r1nr: rider/trainer progression service', () => {
         firstName: `TestFixture-${id}-First`,
         lastName: 'Trainer',
         personality: 'focused',
-        skillLevel: 'novice',
         speciality: 'Show Jumping',
         sessionRate: 150,
         userId: user.id,

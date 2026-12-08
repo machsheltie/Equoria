@@ -73,7 +73,6 @@ export async function makeHorseReadyToTrain(horseId: number): Promise<number> {
       firstName: 'E2EFixture',
       lastName: `Trainer${horseId}`,
       personality: 'focused',
-      skillLevel: 'novice',
       speciality: 'Dressage',
       bio: 'E2E fixture trainer',
     },

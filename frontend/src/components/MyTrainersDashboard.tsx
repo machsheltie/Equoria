@@ -50,9 +50,14 @@ import { disciplineLabel } from '@/lib/utils/training-utils';
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
 
-const skillLevelVisibility: Record<string, string> = {
+// Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2): the star level is a trainer's only level.
+// Each level keeps the line its retired skill tier showed (novice tier: Rookie and Novice;
+// developing tier: Intermediate and Advanced; expert tier: Expert).
+const starLevelVisibility: Record<string, string> = {
+  rookie: 'Unknown potential',
   novice: 'Unknown potential',
-  developing: 'Partial reveal',
+  intermediate: 'Partial reveal',
+  advanced: 'Partial reveal',
   expert: 'Full reveal',
 };
 
@@ -292,7 +297,7 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId }) => 
                       </span>
                       <span className="text-role-disabled text-xs">·</span>
                       <span className="text-xs text-role-muted">
-                        {skillLevelVisibility[trainer.skillLevel]}
+                        {starLevelVisibility[trainer.starLevel]}
                       </span>
                     </div>
                   </div>
@@ -319,7 +324,7 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId }) => 
                     Specialty
                   </dt>
                   <dd className="text-role-primary">
-                    {trainer.skillLevel === 'expert' && (trainer.speciality ?? '').trim().length > 0
+                    {trainer.starLevel === 'expert' && (trainer.speciality ?? '').trim().length > 0
                       ? disciplineLabel(trainer.speciality ?? '')
                       : 'Not yet known'}
                   </dd>

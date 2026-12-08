@@ -81,7 +81,6 @@ describe('trainer assign: two trainers, one horse (Equoria-j8s5c)', () => {
             firstName: 'TestFixture',
             lastName: `J8s5c-${label}-${tag()}`,
             personality: 'focused',
-            skillLevel: 'expert',
             speciality: 'Dressage',
             sessionRate: 150,
             userId: owner.id,

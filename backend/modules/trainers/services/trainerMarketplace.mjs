@@ -2,24 +2,30 @@
  * Trainer Marketplace Service
  * Handles generation of available trainers for hire.
  *
- * Trainers: 5 personalities (focused/encouraging/technical/competitive/patient),
- * 3 skill levels (novice/developing/expert) and a star level; the session rate is the
- * star level's price (owner ruling 2026-10-28, Equoria-nawn5; backend/constants/staffLevels.mjs).
+ * Trainers: 5 personalities (focused/encouraging/technical/competitive/patient) and a
+ * star level, their only level (owner ruling 2026-12-03 #1, Equoria-2yb2b.2); the session
+ * rate is the star level's price (owner ruling 2026-10-28, Equoria-nawn5;
+ * backend/constants/staffLevels.mjs).
  */
 
 import crypto from 'crypto';
 import { disciplineValues } from '../../../constants/schema.mjs';
-import { drawStaffLevel, staffLevelFee, staffSkillOdds } from '../../../constants/staffLevels.mjs';
+import {
+  drawTrainerStarLevel,
+  staffLevelFee,
+  trainerStarLevelOdds,
+} from '../../../constants/staffLevels.mjs';
 
 export const trainerMarketplaceConfig = {
   defaultMarketplaceSize: 6,
   refreshIntervalHours: 24,
   premiumRefreshCost: 50,
 
-  // Skill level distribution. Owner ruling 2026-10-28 (Equoria-nawn5): these odds, and
-  // the session price (the star level's), live with the star levels in
+  // Star level odds (out of 100). Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2): the star
+  // level is drawn directly, at the odds the retired skill-tier draw gave each level.
+  // These odds, and the session price (the star level's), live with the star levels in
   // backend/constants/staffLevels.mjs.
-  skillDistribution: staffSkillOdds('trainer'),
+  starLevelDistribution: trainerStarLevelOdds,
 
   // Discipline specialties: an even pick across every competition discipline
   // (owner ruling 2026-10-21), so a new discipline appears without an edit here.
@@ -98,16 +104,25 @@ function generateLastName() {
   return lastNames[Math.floor(Math.random() * lastNames.length)];
 }
 
+// Which bios each star level reads from: the same pairs of levels the retired skill
+// tiers grouped (Equoria-2yb2b.2), so every level keeps the bios it had.
+const bioGroupByStarLevel = Object.freeze({
+  rookie: 'newer',
+  novice: 'newer',
+  intermediate: 'seasoned',
+  advanced: 'seasoned',
+  expert: 'expert',
+});
+
 // Owner ruling 2026-10-29 (q278, Equoria-45u5g): a trainer's speciality is a secret
-// until Expert, so only the expert bios name it. (Every expert-tier trainer is an
-// Expert on the star scale; the old tiers below it never are.)
-function generateBio(firstName, skillLevel, specialty) {
+// until Expert, so only the Expert bios name it.
+function generateBio(firstName, starLevel, specialty) {
   const bios = {
-    novice: [
+    newer: [
       `${firstName} is a newer trainer building their reputation.`,
       `Enthusiastic and dedicated, ${firstName} brings fresh training methods.`,
     ],
-    developing: [
+    seasoned: [
       `${firstName} has several years of training experience.`,
       `A reliable trainer, ${firstName} has helped many horses improve.`,
     ],
@@ -116,7 +131,7 @@ function generateBio(firstName, skillLevel, specialty) {
       `Renowned in the ${specialty} community, ${firstName} has produced multiple champions.`,
     ],
   };
-  const options = bios[skillLevel];
+  const options = bios[bioGroupByStarLevel[starLevel]];
   return options[Math.floor(Math.random() * options.length)];
 }
 
@@ -125,7 +140,7 @@ function generateBio(firstName, skillLevel, specialty) {
  * @returns {Object}
  */
 export function generateRandomTrainer() {
-  const { skillLevel, starLevel } = drawStaffLevel('trainer');
+  const starLevel = drawTrainerStarLevel();
   const { SPECIALTIES } = trainerMarketplaceConfig;
   const specialty = SPECIALTIES[Math.floor(Math.random() * SPECIALTIES.length)];
   const personality = PERSONALITIES[Math.floor(Math.random() * PERSONALITIES.length)];
@@ -137,12 +152,11 @@ export function generateRandomTrainer() {
     marketplaceId: `mkt-trainer-${crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`}`,
     firstName,
     lastName,
-    skillLevel,
     starLevel,
     personality,
     speciality: specialty,
     sessionRate,
-    bio: generateBio(firstName, skillLevel, specialty),
+    bio: generateBio(firstName, starLevel, specialty),
     availability: true,
   };
 }
@@ -155,12 +169,11 @@ function generateStarterTrainer() {
     marketplaceId: `mkt-trainer-${crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`}`,
     firstName,
     lastName: generateLastName(),
-    skillLevel: 'novice',
     starLevel: 'rookie',
     personality: 'patient',
     speciality: specialty,
     sessionRate: staffLevelFee('rookie'),
-    bio: generateBio(firstName, 'novice', specialty),
+    bio: generateBio(firstName, 'rookie', specialty),
     availability: true,
   };
 }

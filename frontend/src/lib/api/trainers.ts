@@ -19,9 +19,9 @@ export interface TrainerEntry {
   firstName: string;
   lastName: string;
   name: string;
-  skillLevel: string; // novice | developing | expert
   /** Equoria-nawn5: star level (rookie..expert); shown through StaffLevelStars, never raw.
-   *  Owner ruling 2026-10-28 (q229): the only level a trainer has. */
+   *  Owner ruling 2026-10-28 (q229): the only level a trainer has (the old skill word
+   *  is retired, owner ruling 2026-12-03 #1, Equoria-2yb2b.2). */
   starLevel: string;
   personality: string; // focused | encouraging | technical | competitive | patient
   /** Sent only for an Expert: below Expert the speciality is a secret (owner ruling
@@ -39,7 +39,6 @@ export interface MarketplaceTrainer {
   marketplaceId: string;
   firstName: string;
   lastName: string;
-  skillLevel: string;
   /** Equoria-nawn5: star level (rookie..expert); shown through StaffLevelStars, never raw. */
   starLevel?: string;
   personality: string;

@@ -60,7 +60,6 @@ async function seedTrainers(userId, active) {
         firstName: 'Seed',
         lastName: `Trainer${randomBytes(3).toString('hex')}`,
         personality: 'patient',
-        skillLevel: 'expert',
         speciality: 'Dressage',
         sessionRate: offerRate,
       },

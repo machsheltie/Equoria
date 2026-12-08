@@ -24,7 +24,6 @@ export async function assignTestTrainer(horse, client = prisma) {
       firstName: 'TestFixture',
       lastName: `Trainer${horseId}`,
       personality: 'focused',
-      skillLevel: 'novice',
       speciality: 'Dressage',
       sessionRate: 0,
       bio: 'fixture trainer',

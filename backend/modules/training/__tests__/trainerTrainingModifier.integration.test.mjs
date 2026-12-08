@@ -138,16 +138,12 @@ describe('🏋️ INTEGRATION: trainer training modifier — real DB (Equoria-oe
   /**
    * Create a trainer + an ACTIVE assignment to `horseId`.
    */
-  async function assignTrainer(
-    horseId,
-    { skillLevel, starLevel = 'rookie', speciality, personality, retired = false },
-  ) {
+  async function assignTrainer(horseId, { starLevel = 'rookie', speciality, personality, retired = false }) {
     const trainer = await prisma.trainer.create({
       data: {
         firstName: 'TestFixture',
         lastName: `Trainer-${SUFFIX}`,
         personality,
-        skillLevel,
         speciality,
         starLevel,
         retired,
@@ -167,13 +163,11 @@ describe('🏋️ INTEGRATION: trainer training modifier — real DB (Equoria-oe
     const expertHorse = await makeHorse('t1-expert', { temperament: 'Calm', fixtureTrainer: false });
     const badHireHorse = await makeHorse('t1-badhire', { temperament: 'Nervous', fixtureTrainer: false });
     await assignTrainer(expertHorse.id, {
-      skillLevel: 'expert',
       starLevel: 'expert',
       speciality: 'Dressage',
       personality: 'technical',
     });
     await assignTrainer(badHireHorse.id, {
-      skillLevel: 'novice',
       speciality: 'Racing',
       personality: 'competitive',
     });
@@ -200,7 +194,6 @@ describe('🏋️ INTEGRATION: trainer training modifier — real DB (Equoria-oe
       positiveTraits: ['intelligent'],
     });
     await assignTrainer(horse.id, {
-      skillLevel: 'expert',
       starLevel: 'expert',
       speciality: 'Dressage',
       personality: 'technical',
@@ -241,7 +234,6 @@ describe('🏋️ INTEGRATION: trainer training modifier — real DB (Equoria-oe
   it('T4: the POST /train response is +5 with no trainerModifier, even with an expert trainer', async () => {
     const horse = await makeHorse('t4-route', { temperament: 'Calm', positiveTraits: ['intelligent'] });
     await assignTrainer(horse.id, {
-      skillLevel: 'expert',
       starLevel: 'expert',
       speciality: 'Show Jumping',
       personality: 'technical',

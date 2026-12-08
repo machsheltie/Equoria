@@ -89,7 +89,7 @@ const trainer = {
   name: 'Tomas Reed',
   firstName: 'Tomas',
   lastName: 'Reed',
-  skillLevel: 'novice',
+  starLevel: 'novice',
   speciality: 'dressage',
   sessionRate: 150,
 };

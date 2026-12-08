@@ -72,13 +72,12 @@ describe('a trainer speciality is secret until Expert (Equoria-45u5g, q278)', ()
         money: 1000,
       },
     });
-    const make = (starLevel, skillLevel, speciality, bio) =>
+    const make = (starLevel, speciality, bio) =>
       prisma.trainer.create({
         data: {
           firstName: 'Tam',
           lastName: `${fixturePrefix}-${starLevel}-${suffix}`,
           personality: 'patient',
-          skillLevel,
           starLevel,
           speciality,
           bio,
@@ -86,24 +85,9 @@ describe('a trainer speciality is secret until Expert (Equoria-45u5g, q278)', ()
         },
       });
     for (const t of [
-      await make(
-        'rookie',
-        'novice',
-        'Show Jumping',
-        'Tam is a newer trainer building their reputation in Show Jumping.',
-      ),
-      await make(
-        'advanced',
-        'developing',
-        'Reining',
-        'Tam has several years of training experience focusing on Reining.',
-      ),
-      await make(
-        'expert',
-        'expert',
-        'Dressage',
-        'Tam is a highly sought-after Dressage trainer with a proven track record.',
-      ),
+      await make('rookie', 'Show Jumping', 'Tam is a newer trainer building their reputation in Show Jumping.'),
+      await make('advanced', 'Reining', 'Tam has several years of training experience focusing on Reining.'),
+      await make('expert', 'Dressage', 'Tam is a highly sought-after Dressage trainer with a proven track record.'),
     ]) {
       trainerIds.push(t.id);
     }

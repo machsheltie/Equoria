@@ -34,7 +34,7 @@ const marketplace = {
       marketplaceId: 'mk-fee',
       firstName: 'Ada',
       lastName: 'Vane',
-      skillLevel: 'expert',
+      starLevel: 'expert',
       personality: 'focused',
       speciality: 'Dressage',
       sessionRate: FEE,

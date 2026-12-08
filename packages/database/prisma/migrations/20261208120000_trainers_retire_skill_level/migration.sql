@@ -1,0 +1,26 @@
+-- Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2): the trainers' old skill word
+-- (novice | developing | expert) is retired; the star level ("starLevel") is a
+-- trainer's only level, as it already is for riders (q282) and grooms (G4).
+--
+-- Every trainer keeps its star level: "starLevel" has been NOT NULL and CHECKed to the
+-- five levels since 20261028120000_staff_star_levels, which placed every older trainer
+-- from its skill word and session rate; every trainer hired since was written with its
+-- level. This migration does not read or rewrite "starLevel".
+--
+-- New trainers draw "starLevel" directly at the odds the retired two-step draw gave
+-- each level (rookie 22.5, novice 22.5, intermediate 20, advanced 20, expert 15;
+-- backend/constants/staffLevels.mjs trainerStarLevelOdds).
+--
+-- Cached marketplace offers (staff_marketplace_state.offers) are left as they are:
+--   * an offer cached before this change carries both "skillLevel" and "starLevel"; it
+--     is listed, priced and hired by "starLevel", and the old word is never stored on
+--     the hired trainer nor sent to the browser (the public allow-list drops it);
+--   * an offer cached before star levels (2026-10-28) carries only "skillLevel" and its
+--     old "sessionRate"; it is listed, priced and hired at the level legacyStaffLevel()
+--     gives, the same placement the 20261028120000 backfill used.
+-- Either kind leaves the cache at the player's next marketplace refresh (free every
+-- 24 hours), and the list shows the same session fee the hire stores and training charges.
+--
+-- Nothing else references this column (no index, constraint or view).
+
+ALTER TABLE "trainers" DROP COLUMN "skillLevel";

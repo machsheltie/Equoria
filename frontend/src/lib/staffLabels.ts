@@ -6,19 +6,11 @@
  * the map has not been taught reads as a generic authored phrase, never the
  * stored value.
  *
- * Personality labels are shared across staff. Riders and grooms display their
- * levels with StaffLevelStars.
+ * Personality labels are shared across staff. Riders, grooms and trainers display
+ * their levels with StaffLevelStars: the star level is the only level each has (riders
+ * q282, grooms G4, trainers owner ruling 2026-12-03 #1, Equoria-2yb2b.2), so no staff
+ * skill word is left to label.
  */
-
-const skillLevelLabels: Readonly<Record<string, string>> = Object.freeze({
-  novice: 'Novice',
-  intermediate: 'Intermediate',
-  expert: 'Expert',
-  master: 'Master',
-  // Trainer: novice, developing, expert. (Riders have no skill word: owner ruling
-  // 2026-10-29, q282, the star level is a rider's only level.)
-  developing: 'Developing',
-});
 
 const personalityLabels: Readonly<Record<string, string>> = Object.freeze({
   // Groom.
@@ -48,16 +40,10 @@ function lookup(
   return map[value.trim()] ?? fallback;
 }
 
-/** A staff member's skill level as a title-cased word. */
-export function skillLevelLabel(skillLevel: string | null | undefined): string {
-  return lookup(skillLevelLabels, skillLevel, 'Unrated');
-}
-
 /** A staff member's personality as a title-cased word. */
 export function personalityLabel(personality: string | null | undefined): string {
   return lookup(personalityLabels, personality, 'Hard to Read');
 }
 
 /** Exported so the test can prove every stored staff value is covered. */
-export const knownSkillLevelLabels = skillLevelLabels;
 export const knownPersonalityLabels = personalityLabels;

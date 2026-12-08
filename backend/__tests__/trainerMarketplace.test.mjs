@@ -40,7 +40,8 @@ describe('trainerMarketplaceConfig', () => {
 
   // OLD CONTRACT: a random session rate inside a per-skill range.
   // OWNER RULING 2026-10-28 (Equoria-nawn5): the price is the star level's (Rookie 100 ...
-  // Expert 500), drawn inside the old skill tier.
+  // Expert 500). Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2): the star level is drawn
+  // directly; there is no skill tier.
   it('prices every trainer session from its star level', () => {
     for (let i = 0; i < 20; i++) {
       const trainer = generateRandomTrainer();
@@ -49,8 +50,19 @@ describe('trainerMarketplaceConfig', () => {
     }
   });
 
-  it('skillDistribution percentages sum to 100', () => {
-    const total = Object.values(trainerMarketplaceConfig.skillDistribution).reduce((s, v) => s + v, 0);
+  // Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2). Old contract: skillDistribution held
+  // the three skill-word odds (novice 45 / developing 40 / expert 15). New contract: the
+  // star-level odds, which are the per-level odds that two-step draw gave.
+  it('starLevelDistribution is the preserved per-level odds and sums to 100', () => {
+    expect(trainerMarketplaceConfig).not.toHaveProperty('skillDistribution');
+    expect(trainerMarketplaceConfig.starLevelDistribution).toEqual({
+      rookie: 22.5,
+      novice: 22.5,
+      intermediate: 20,
+      advanced: 20,
+      expert: 15,
+    });
+    const total = Object.values(trainerMarketplaceConfig.starLevelDistribution).reduce((s, v) => s + v, 0);
     expect(total).toBe(100);
   });
 
@@ -69,7 +81,7 @@ describe('generateRandomTrainer', () => {
     expect(trainer).toHaveProperty('marketplaceId');
     expect(trainer).toHaveProperty('firstName');
     expect(trainer).toHaveProperty('lastName');
-    expect(trainer).toHaveProperty('skillLevel');
+    expect(trainer).toHaveProperty('starLevel');
     expect(trainer).toHaveProperty('personality');
     expect(trainer).toHaveProperty('speciality');
     expect(trainer).toHaveProperty('sessionRate');
@@ -82,11 +94,13 @@ describe('generateRandomTrainer', () => {
     expect(trainer.marketplaceId).toMatch(/^mkt-trainer-/);
   });
 
-  it('skillLevel is one of the defined levels', () => {
-    const validLevels = Object.keys(trainerMarketplaceConfig.skillDistribution);
+  // Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2). Old contract: every offer carried a
+  // skill word (novice / developing / expert). New contract: the star level is its only level.
+  it('starLevel is one of the five levels and no offer carries a skill word', () => {
     for (let i = 0; i < 20; i++) {
       const trainer = generateRandomTrainer();
-      expect(validLevels).toContain(trainer.skillLevel);
+      expect(staffLevels).toContain(trainer.starLevel);
+      expect(trainer).not.toHaveProperty('skillLevel');
     }
   });
 
@@ -106,15 +120,12 @@ describe('generateRandomTrainer', () => {
     }
   });
 
-  it('the star level sits inside the trainer skill tier', () => {
-    const tierLevels = {
-      novice: ['rookie', 'novice'],
-      developing: ['intermediate', 'advanced'],
-      expert: ['expert'],
-    };
+  // Old contract: the star level sat inside the drawn skill tier. New contract (owner
+  // ruling 2026-12-03 #1): there is no tier; only an Expert's bio names the speciality (q278).
+  it('only an Expert bio names the speciality', () => {
     for (let i = 0; i < 50; i++) {
       const trainer = generateRandomTrainer();
-      expect(tierLevels[trainer.skillLevel]).toContain(trainer.starLevel);
+      expect(trainer.bio.includes(trainer.speciality)).toBe(trainer.starLevel === 'expert');
     }
   });
 
@@ -158,12 +169,14 @@ describe('generateTrainerMarketplace', () => {
     expect(generateTrainerMarketplace(1)).toHaveLength(1);
   });
 
-  it('first trainer is always a starter trainer (novice/patient)', () => {
-    // The internal generateStarterTrainer always sets skillLevel='novice',
-    // personality='patient', speciality='Dressage'
+  it('first trainer is always a starter trainer (rookie/patient)', () => {
+    // The internal generateStarterTrainer always sets starLevel='rookie',
+    // personality='patient', speciality='Dressage'. Old contract: it also carried
+    // skillLevel='novice' (retired by owner ruling 2026-12-03 #1, Equoria-2yb2b.2).
     const marketplace = generateTrainerMarketplace(6);
     const starter = marketplace[0];
-    expect(starter.skillLevel).toBe('novice');
+    expect(starter.starLevel).toBe('rookie');
+    expect(starter).not.toHaveProperty('skillLevel');
     expect(starter.personality).toBe('patient');
     expect(starter.speciality).toBe('Dressage');
   });
@@ -180,7 +193,8 @@ describe('generateTrainerMarketplace', () => {
     marketplace.forEach(trainer => {
       expect(trainer).toHaveProperty('marketplaceId');
       expect(trainer).toHaveProperty('firstName');
-      expect(trainer).toHaveProperty('skillLevel');
+      expect(trainer).toHaveProperty('starLevel');
+      expect(trainer).not.toHaveProperty('skillLevel');
       expect(trainer).toHaveProperty('sessionRate');
       expect(trainer).toHaveProperty('availability');
     });
@@ -189,7 +203,7 @@ describe('generateTrainerMarketplace', () => {
   it('returns array of length 1 for size=1 (only starter)', () => {
     const marketplace = generateTrainerMarketplace(1);
     expect(marketplace).toHaveLength(1);
-    expect(marketplace[0].skillLevel).toBe('novice');
+    expect(marketplace[0].starLevel).toBe('rookie');
   });
 });
 
@@ -275,17 +289,19 @@ describe('trainerMarketplace — distribution, bio & config invariants (merged f
     }
   });
 
-  it('respects skill-level distribution over a large (1000) sample within ±10%', () => {
+  // Old contract: counted the three skill words against skillDistribution. New contract
+  // (owner ruling 2026-12-03 #1): counts the five star levels against their odds.
+  it('respects star-level distribution over a large (1000) sample within ±10%', () => {
     const sample = generateTrainerMarketplace(1000);
-    const counts = { novice: 0, developing: 0, expert: 0 };
+    const counts = { rookie: 0, novice: 0, intermediate: 0, advanced: 0, expert: 0 };
     sample.forEach(t => {
-      counts[t.skillLevel]++;
+      counts[t.starLevel]++;
     });
-    const expected = trainerMarketplaceConfig.skillDistribution;
-    Object.keys(counts).forEach(skill => {
-      const actual = (counts[skill] / 1000) * 100;
-      expect(actual).toBeGreaterThanOrEqual(expected[skill] - 10);
-      expect(actual).toBeLessThanOrEqual(expected[skill] + 10);
+    const expected = trainerMarketplaceConfig.starLevelDistribution;
+    Object.keys(counts).forEach(level => {
+      const actual = (counts[level] / 1000) * 100;
+      expect(actual).toBeGreaterThanOrEqual(expected[level] - 10);
+      expect(actual).toBeLessThanOrEqual(expected[level] + 10);
     });
   });
 

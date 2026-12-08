@@ -86,7 +86,6 @@ describe('GET /horses/:id/visit shows the whole horse page (q205)', () => {
         firstName: 'Alice',
         lastName: `Thornton${tag}`,
         personality: 'focused',
-        skillLevel: 'novice',
         starLevel: 'advanced',
         speciality: 'Dressage',
         userId: owner.user.id,

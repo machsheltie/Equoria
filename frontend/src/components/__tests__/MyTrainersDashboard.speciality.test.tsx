@@ -3,7 +3,10 @@
  *
  * Owner rulings: players never see a stored code name (2026-10-23), and a trainer's
  * speciality is known only once the trainer is an expert (q100, as on TrainerList and
- * TrainerPage). Real providers and the real API client against MSW handlers.
+ * TrainerPage). Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2): the star level is a
+ * trainer's only level, so Expert means starLevel 'expert'. Old contract: the stored
+ * skill word 'expert' (the fixtures sat at starLevel 'advanced').
+ * Real providers and the real API client against MSW handlers.
  */
 
 import React from 'react';
@@ -20,17 +23,16 @@ const userId = 'test-user-1';
 const trainersPath = `${base}/api/v1/trainers/user/${userId}`;
 const assignmentsPath = `${base}/api/v1/trainers/assignments`;
 
-const trainer = (id: number, skillLevel: string, speciality: string) => ({
+const trainer = (id: number, starLevel: string, speciality: string) => ({
   id,
   firstName: 'Alice',
   lastName: `Thornton${id}`,
   name: `Alice Thornton${id}`,
-  skillLevel,
   personality: 'focused',
   speciality,
   sessionRate: 150,
   experience: 8,
-  starLevel: 'advanced',
+  starLevel,
   careerWeeks: 12,
   retired: false,
 });

@@ -15,8 +15,9 @@
  * drawn once, when the game generates it, and never changes.
  *
  * The stored value is `starLevel` on riders, trainers and grooms (migration
- * 20261028120000_staff_star_levels). Trainers still draw their older skill tier,
- * then a star inside that tier. A rider or groom has only the star level.
+ * 20261028120000_staff_star_levels), and it is their only level: riders lost their old
+ * skill word with q282, grooms with G4, and trainers with owner ruling 2026-12-03 #1
+ * (Equoria-2yb2b.2). A new trainer draws its star level directly (trainerStarLevelOdds).
  *
  * This file is pure data and arithmetic: no database, no module imports.
  */
@@ -105,89 +106,60 @@ export function staffLevelAtLeast(level, minLevel) {
 }
 
 /**
- * How each staff type's older skill words sit on the five levels. A tier with two
- * levels is split: new staff draw one of the two evenly, and existing staff are placed
- * by where their old price sat in that tier's old price range (`splitAt`): below it the
- * lower level, at or above it the higher. Kept in step with the backfill in migration
- * 20261028120000_staff_star_levels.
+ * The odds (out of 100) the game draws a new trainer's star level with. Owner ruling
+ * 2026-12-03 #1 (Equoria-2yb2b.2): the star level is a trainer's only level, and these are
+ * exactly the odds each level had under the retired two-step draw (a skill tier first,
+ * novice 45 / developing 40 / expert 15, then an even pick among that tier's levels).
+ * Keys run lowest level first, in `staffLevels` order.
+ */
+export const trainerStarLevelOdds = Object.freeze({
+  rookie: 22.5,
+  novice: 22.5,
+  intermediate: 20,
+  advanced: 20,
+  expert: 15,
+});
+
+/**
+ * Draw a new trainer's star level with `trainerStarLevelOdds`, from one random number.
  *
- * Trainers (old odds 45/40/15, session rates 100-200 / 200-350 / 350-600)
+ * @param {() => number} [random] - returns [0, 1)
+ * @returns {string} one of `staffLevels`
+ */
+export function drawTrainerStarLevel(random = Math.random) {
+  const roll = random() * 100;
+  let ceiling = 0;
+  for (const level of staffLevels) {
+    ceiling += trainerStarLevelOdds[level];
+    if (roll < ceiling) {
+      return level;
+    }
+  }
+  return staffLevels[staffLevels.length - 1];
+}
+
+/**
+ * Where a trainer's retired skill word sat on the five levels, for the one thing that
+ * still carries the word without a star level: a marketplace offer cached before star
+ * levels existed (2026-10-28). A tier with two levels is split by where the offer's old
+ * session price sat in that tier's old range (`splitAt`): below it the lower level, at
+ * or above it the higher. The same split the backfill in migration
+ * 20261028120000_staff_star_levels used for hired trainers (old session rates
+ * 100-200 / 200-350 / 350-600). No stored trainer carries the word: the column is dropped
+ * (Equoria-2yb2b.2).
  */
 const legacyTiers = Object.freeze({
   trainer: Object.freeze({
-    novice: Object.freeze({ odds: 45, levels: ['rookie', 'novice'], splitAt: 150 }),
-    developing: Object.freeze({ odds: 40, levels: ['intermediate', 'advanced'], splitAt: 275 }),
-    expert: Object.freeze({ odds: 15, levels: ['expert'] }),
+    novice: Object.freeze({ levels: ['rookie', 'novice'], splitAt: 150 }),
+    developing: Object.freeze({ levels: ['intermediate', 'advanced'], splitAt: 275 }),
+    expert: Object.freeze({ levels: ['expert'] }),
   }),
 });
 
-function tiersFor(staffType) {
-  const tiers = legacyTiers[staffType];
-  if (!tiers) {
-    throw new Error(`Unknown staff type: ${String(staffType)}`);
-  }
-  return tiers;
-}
-
 /**
- * A staff type's old skill words and the odds (out of 100) the game draws them with.
- * @param {'trainer'} staffType
- * @returns {Readonly<Record<string, number>>}
- */
-export function staffSkillOdds(staffType) {
-  return Object.freeze(
-    Object.fromEntries(
-      Object.entries(tiersFor(staffType)).map(([name, tier]) => [name, tier.odds]),
-    ),
-  );
-}
-
-/**
- * Draw the star level of a new staff member whose old skill word is already drawn:
- * evenly among that tier's levels.
- *
- * @param {'trainer'} staffType
- * @param {string} skillLevel
- * @param {() => number} [random] - returns [0, 1)
- * @returns {string}
- */
-export function drawStarLevelInTier(staffType, skillLevel, random = Math.random) {
-  const tiers = tiersFor(staffType);
-  if (!Object.hasOwn(tiers, skillLevel)) {
-    return 'rookie';
-  }
-  const { levels } = tiers[skillLevel];
-  return levels[Math.min(levels.length - 1, Math.floor(random() * levels.length))];
-}
-
-/**
- * Draw a new staff member's old skill tier (with that type's existing odds) and the
- * star level inside it.
- *
- * @param {'trainer'} staffType
- * @param {() => number} [random] - returns [0, 1)
- * @returns {{ skillLevel: string, starLevel: string }}
- */
-export function drawStaffLevel(staffType, random = Math.random) {
-  const tiers = tiersFor(staffType);
-  const entries = Object.entries(tiers);
-  const total = entries.reduce((sum, [, tier]) => sum + tier.odds, 0);
-  let roll = random() * total;
-  let skillLevel = entries[entries.length - 1][0];
-  for (const [name, tier] of entries) {
-    if (roll < tier.odds) {
-      skillLevel = name;
-      break;
-    }
-    roll -= tier.odds;
-  }
-  return { skillLevel, starLevel: drawStarLevelInTier(staffType, skillLevel, random) };
-}
-
-/**
- * The star level of a staff member written before star levels existed: from its old
- * skill word and, inside a two-level trainer tier, its old session price.
- * A trainer with an unknown skill word starts at Rookie.
+ * The star level of a marketplace offer cached before star levels existed: from its old
+ * skill word and, inside a two-level trainer tier, its old session price. A rider or
+ * groom offer, or a trainer offer with an unknown skill word, is a Rookie.
  *
  * @param {'rider'|'trainer'|'groom'} staffType
  * @param {string|null|undefined} skillLevel
@@ -199,7 +171,10 @@ export function legacyStaffLevel(staffType, skillLevel, measure) {
     // Older groom offers are normalized by the G4 migration.
     return 'rookie';
   }
-  const tiers = tiersFor(staffType);
+  const tiers = legacyTiers[staffType];
+  if (!tiers) {
+    throw new Error(`Unknown staff type: ${String(staffType)}`);
+  }
   const tier =
     typeof skillLevel === 'string' && Object.hasOwn(tiers, skillLevel) ? tiers[skillLevel] : null;
   if (!tier) {
@@ -215,10 +190,11 @@ export function legacyStaffLevel(staffType, skillLevel, measure) {
  * The level of a marketplace offer and what hiring it costs: always the level's price
  * (owner ruling 2026-10-28, q226: "change it now").
  *
- * An offer generated since star levels carries `starLevel`. An offer still sitting in a
- * player's marketplace from before carries only its old skill word (and its old price,
- * or for grooms years of experience), which places it on a level the same way the
- * backfill placed hired staff.
+ * An offer generated since star levels carries `starLevel`, which decides; a trainer
+ * offer cached before Equoria-2yb2b.2 also still carries its retired skill word, which
+ * is ignored. An offer still sitting in a player's marketplace from before star levels
+ * carries only its old skill word (and, for a trainer, its old session price), which
+ * places it on a level the same way the backfill placed hired staff (legacyStaffLevel).
  *
  * @param {'rider'|'trainer'|'groom'} staffType
  * @param {{ starLevel?: string, skillLevel?: string }} offer

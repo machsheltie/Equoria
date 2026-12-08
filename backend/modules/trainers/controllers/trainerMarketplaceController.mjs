@@ -264,8 +264,11 @@ export async function hireTrainerFromMarketplace(req, res) {
 
     const trainerData = offers[trainerIndex];
     // Owner ruling 2026-10-28 (Equoria-nawn5): the trainer's per-session fee is its
-    // star level's price. An offer generated before star levels is placed on a level
-    // from its old skill word and rate, and costs that level's price (owner ruling q226).
+    // star level's price, the same price the marketplace list showed (offerAtLevelPrice).
+    // An offer generated before star levels is placed on a level from its old skill word
+    // and rate, and costs that level's price (owner ruling q226). The skill word itself is
+    // retired (owner ruling 2026-12-03 #1, Equoria-2yb2b.2): an offer cached with it is
+    // hired by its star level and the word is never stored.
     const { starLevel, fee: sessionFee } = offerLevelAndFee(
       'trainer',
       trainerData,
@@ -322,7 +325,6 @@ export async function hireTrainerFromMarketplace(req, res) {
             firstName: trainerData.firstName,
             lastName: trainerData.lastName,
             personality: trainerData.personality,
-            skillLevel: trainerData.skillLevel,
             starLevel,
             speciality: trainerData.speciality,
             sessionRate: sessionFee,

@@ -26,7 +26,6 @@ const oneTrainer = [
     firstName: 'Alice',
     lastName: 'Thornton',
     name: 'Alice Thornton',
-    skillLevel: 'expert',
     starLevel: 'advanced',
     personality: 'focused',
     speciality: 'Dressage',

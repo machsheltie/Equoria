@@ -119,7 +119,6 @@ describe('weekly rider + trainer retirement re-run (Equoria-g8fhu)', () => {
         firstName: 'TestFixture',
         lastName: `G8fhu-trainer-${suffix}`,
         personality: 'focused',
-        skillLevel: 'expert',
         speciality: 'Dressage',
         careerWeeks: overdueCareerWeeks,
         retired: false,

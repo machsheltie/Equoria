@@ -106,7 +106,6 @@ beforeAll(async () => {
       firstName: 'Seated',
       lastName: `Trainer-${randomBytes(3).toString('hex')}`,
       personality: 'patient',
-      skillLevel: 'novice',
       speciality: 'Dressage',
     },
   });

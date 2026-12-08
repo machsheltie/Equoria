@@ -98,7 +98,10 @@ describe('🎓 INTEGRATION: Trainer API', () => {
       const [trainer] = res.body.data.trainers;
       expect(trainer).toHaveProperty('marketplaceId');
       expect(trainer).toHaveProperty('firstName');
-      expect(trainer).toHaveProperty('skillLevel');
+      // Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2): the star level is a trainer's only
+      // level (old contract: skillLevel).
+      expect(trainer).toHaveProperty('starLevel');
+      expect(trainer).not.toHaveProperty('skillLevel');
       expect(trainer).toHaveProperty('sessionRate');
       expect(trainer).toHaveProperty('personality');
     });
@@ -297,7 +300,10 @@ describe('🎓 INTEGRATION: Trainer API', () => {
       if (res.body.data.length > 0) {
         const trainer = res.body.data[0];
         expect(trainer).toHaveProperty('name');
-        expect(trainer).toHaveProperty('skillLevel');
+        // Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2): the star level is a trainer's only
+        // level (old contract: skillLevel).
+        expect(trainer).toHaveProperty('starLevel');
+        expect(trainer).not.toHaveProperty('skillLevel');
         expect(trainer).toHaveProperty('sessionRate');
       }
     });

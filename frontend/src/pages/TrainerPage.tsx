@@ -54,7 +54,6 @@ import { disciplineLabel } from '@/lib/utils/training-utils';
 /** What the page shows of one trainer, whether hired or on offer. */
 interface TrainerView {
   name: string;
-  skillLevel: string;
   starLevel?: string;
   personality: string;
   /** Sent only for an Expert (q278). */
@@ -95,7 +94,6 @@ const TrainerPage: React.FC = () => {
   const trainer: TrainerView | null = hiredTrainer
     ? {
         name: hiredTrainer.name ?? `${hiredTrainer.firstName} ${hiredTrainer.lastName}`,
-        skillLevel: hiredTrainer.skillLevel,
         starLevel: hiredTrainer.starLevel,
         personality: hiredTrainer.personality,
         speciality: hiredTrainer.speciality,
@@ -107,7 +105,6 @@ const TrainerPage: React.FC = () => {
     : offer
       ? {
           name: `${offer.firstName} ${offer.lastName}`,
-          skillLevel: offer.skillLevel,
           starLevel: offer.starLevel,
           personality: offer.personality,
           speciality: offer.speciality,
@@ -195,7 +192,7 @@ const TrainerPage: React.FC = () => {
   const personality = trainer ? getTrainerPersonalityInfo(trainer.personality) : null;
   const specialityKnown =
     trainer !== null &&
-    trainer.skillLevel === 'expert' &&
+    trainer.starLevel === 'expert' &&
     (trainer.speciality ?? '').trim().length > 0;
 
   return (

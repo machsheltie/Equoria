@@ -89,7 +89,6 @@ async function createTrainer(userId, overrides = {}) {
       firstName: overrides.firstName ?? 'Alice',
       lastName: overrides.lastName ?? 'Smith',
       personality: overrides.personality ?? 'patient',
-      skillLevel: 'expert',
       speciality: overrides.speciality ?? 'Dressage',
       starLevel: overrides.starLevel ?? 'rookie',
       retired: overrides.retired ?? false,

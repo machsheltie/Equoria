@@ -98,7 +98,6 @@ async function makeTrainer(ownerId) {
       firstName: 'TestFixture',
       lastName: `StaffTrainer-${tag()}`,
       personality: 'focused',
-      skillLevel: 'expert',
       speciality: 'Jumping',
       sessionRate: 150,
       userId: ownerId,

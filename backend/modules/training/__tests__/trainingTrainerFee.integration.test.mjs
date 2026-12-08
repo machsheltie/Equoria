@@ -87,7 +87,6 @@ async function stable({ money, trainer = true }) {
         firstName: 'Avery',
         lastName: `Fee${seq}`,
         personality: 'focused',
-        skillLevel: 'novice',
         starLevel: 'novice',
         speciality: 'Dressage',
         sessionRate: FEE,

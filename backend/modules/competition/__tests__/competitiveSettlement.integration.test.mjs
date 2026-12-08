@@ -165,7 +165,6 @@ beforeAll(async () => {
       firstName: 'Competitive',
       lastName: `TestFixture-8fvwf-${uid()}`,
       personality: 'competitive',
-      skillLevel: 'novice',
       speciality: discipline,
       sessionRate: 0,
     },

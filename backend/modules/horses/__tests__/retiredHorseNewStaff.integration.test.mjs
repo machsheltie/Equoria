@@ -97,7 +97,6 @@ async function makeTrainer(key) {
       firstName: `${scope}-trainer-${key}`,
       lastName: run,
       personality: 'calm',
-      skillLevel: 'novice',
       speciality: 'Dressage',
       userId: user.id,
     },

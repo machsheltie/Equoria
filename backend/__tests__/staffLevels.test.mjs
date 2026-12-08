@@ -1,13 +1,14 @@
 /**
  * The shared staff star-level table (owner ruling 2026-10-28, Equoria-nawn5): five levels,
- * stars 1-5, prices 100-500, drawn inside each staff type's old skill tier with the old
- * odds; older rows and offers placed from their old skill word and price. Owner ruling
- * q226 (2026-10-28): every hire, old or new, pays its star level's price.
+ * stars 1-5, prices 100-500; offers cached from before star levels placed from their old
+ * skill word and price. Owner ruling q226 (2026-10-28): every hire, old or new, pays its
+ * star level's price. Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2): a new trainer draws
+ * its star level directly, at the odds the retired two-step draw gave each level.
  */
 
 import { describe, it, expect } from '@jest/globals';
 import {
-  drawStaffLevel,
+  drawTrainerStarLevel,
   hiredStaffFee,
   isStaffLevel,
   legacyStaffLevel,
@@ -16,7 +17,7 @@ import {
   staffLevelLabel,
   staffLevelStars,
   staffLevels,
-  staffSkillOdds,
+  trainerStarLevelOdds,
 } from '../constants/staffLevels.mjs';
 
 describe('the five levels', () => {
@@ -43,29 +44,56 @@ describe('the five levels', () => {
 // Riders draw no old skill tier any more (owner ruling 2026-10-29, q282): every new
 // rider is a Rookie (riderMarketplace). Old contract: riders drew rookie/developing/
 // experienced here too.
-describe('drawing a new staff member', () => {
-  // A deterministic sequence: the first value picks the tier, the second the level in it.
-  const seq = values => {
-    let i = 0;
-    return () => values[i++];
-  };
-
-  it.each([
-    ['trainer', [0.0, 0.9], 'novice', 'novice'],
-    ['trainer', [0.9, 0.0], 'expert', 'expert'],
-  ])('%s with rolls %j is %s / %s', (type, rolls, skillLevel, starLevel) => {
-    expect(drawStaffLevel(type, seq(rolls))).toEqual({ skillLevel, starLevel });
+//
+// Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2) retired the trainers' old skill word.
+// Old contract: drawStaffLevel('trainer') drew a skill tier (novice 45 / developing 40 /
+// expert 15) and then a level evenly inside it, returning { skillLevel, starLevel }.
+// New contract: a trainer draws only its star level, at the same per-level odds that
+// two-step draw gave (rookie 22.5, novice 22.5, intermediate 20, advanced 20, expert 15).
+describe('drawing a new trainer', () => {
+  it('keeps the odds the old two-step draw gave each level', () => {
+    expect(trainerStarLevelOdds).toEqual({
+      rookie: 22.5,
+      novice: 22.5,
+      intermediate: 20,
+      advanced: 20,
+      expert: 15,
+    });
+    expect(Object.keys(trainerStarLevelOdds)).toEqual([...staffLevels]);
+    expect(Object.values(trainerStarLevelOdds).reduce((a, b) => a + b, 0)).toBe(100);
+    expect(Object.isFrozen(trainerStarLevelOdds)).toBe(true);
   });
 
-  // Owner ruling 2026-10-29 (q282) retired the riders' old skill word (old contract:
-  // riders drew rookie / developing / experienced at 45/40/15).
-  it('keeps only the trainer old skill odds', () => {
-    expect(() => staffSkillOdds('rider')).toThrow('Unknown staff type');
-    expect(staffSkillOdds('trainer')).toEqual({ novice: 45, developing: 40, expert: 15 });
-    expect(() => staffSkillOdds('groom')).toThrow('Unknown staff type');
+  it.each([
+    [0, 'rookie'],
+    [0.2249, 'rookie'],
+    [0.2251, 'novice'],
+    [0.4499, 'novice'],
+    [0.4501, 'intermediate'],
+    [0.6499, 'intermediate'],
+    [0.6501, 'advanced'],
+    [0.8499, 'advanced'],
+    [0.8501, 'expert'],
+    [0.9999999, 'expert'],
+  ])('a roll of %d draws %s, from one random number', (roll, starLevel) => {
+    let calls = 0;
+    const random = () => {
+      calls += 1;
+      return roll;
+    };
+    expect(drawTrainerStarLevel(random)).toBe(starLevel);
+    expect(calls).toBe(1);
+  });
+
+  it('returns only a star level, never a skill word', () => {
+    for (let i = 0; i < 50; i++) {
+      expect(staffLevels).toContain(drawTrainerStarLevel());
+    }
   });
 });
 
+// Only marketplace offers cached before star levels (2026-10-28) still carry an old skill
+// word without a star level; no stored trainer does (Equoria-2yb2b.2 drops the column).
 describe('placing staff from before star levels', () => {
   it.each([
     // q282: a rider has no old skill word; one stored without a star level is a Rookie.
@@ -101,6 +129,27 @@ describe('placing staff from before star levels', () => {
     expect(offerLevelAndFee('groom', { starLevel: 'advanced', weeklyFee: 999 })).toEqual({
       starLevel: 'advanced',
       fee: 400,
+    });
+  });
+
+  // Equoria-2yb2b.2: trainer offers cached before the skill word was retired carry both
+  // words; the star level decides. Offers cached before star levels carry only the old
+  // word and rate, which place them as the 20261028120000 backfill placed hired trainers.
+  it('a cached trainer offer is placed by its star level, else by its old word and rate', () => {
+    expect(
+      offerLevelAndFee('trainer', { skillLevel: 'developing', starLevel: 'advanced', sessionRate: 400 }, 400),
+    ).toEqual({ starLevel: 'advanced', fee: 400 });
+    expect(offerLevelAndFee('trainer', { skillLevel: 'developing', sessionRate: 250 }, 250)).toEqual({
+      starLevel: 'intermediate',
+      fee: 300,
+    });
+    expect(offerLevelAndFee('trainer', { skillLevel: 'expert', sessionRate: 450 }, 450)).toEqual({
+      starLevel: 'expert',
+      fee: 500,
+    });
+    expect(offerLevelAndFee('trainer', { sessionRate: 450 }, 450)).toEqual({
+      starLevel: 'rookie',
+      fee: 100,
     });
   });
 });

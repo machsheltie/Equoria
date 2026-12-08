@@ -57,7 +57,7 @@ const trainer = {
   firstName: 'Alice',
   lastName: 'Thornton',
   name: 'Alice Thornton',
-  skillLevel: 'expert',
+  starLevel: 'expert',
   personality: 'focused',
   speciality: 'Dressage',
   sessionRate: 150,

@@ -60,9 +60,14 @@ import { disciplineLabel } from '@/lib/utils/training-utils';
 
 // How much of a trainer's specialization the card reveals still follows the
 // trainer's skill tier. The level the player sees is the star level (Equoria-nawn5).
+// Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2): the star level is a trainer's only level.
+// Each level keeps the line its retired skill tier showed (novice tier: Rookie and Novice;
+// developing tier: Intermediate and Advanced; expert tier: Expert).
 const specializationVisibility: Record<string, string> = {
+  rookie: 'Stats hidden — unknown potential',
   novice: 'Stats hidden — unknown potential',
-  developing: 'Some specializations revealed',
+  intermediate: 'Some specializations revealed',
+  advanced: 'Some specializations revealed',
   expert: 'All specializations visible',
 };
 
@@ -306,7 +311,7 @@ const TrainerList: React.FC<TrainerListProps> = ({ horseId }) => {
           >
             {filteredAndSortedTrainers.map((trainer) => {
               const showSpeciality =
-                trainer.skillLevel === 'expert' && (trainer.speciality ?? '').trim().length > 0;
+                trainer.starLevel === 'expert' && (trainer.speciality ?? '').trim().length > 0;
 
               return (
                 <Surface
@@ -352,8 +357,8 @@ const TrainerList: React.FC<TrainerListProps> = ({ horseId }) => {
                     <div className="flex justify-between items-center">
                       <span className="text-[var(--text-muted)]">Specializations:</span>
                       <span className="text-[10px] text-[var(--text-muted)] italic">
-                        {specializationVisibility[trainer.skillLevel] ??
-                          specializationVisibility.novice}
+                        {specializationVisibility[trainer.starLevel ?? 'rookie'] ??
+                          specializationVisibility.rookie}
                       </span>
                     </div>
                   </div>

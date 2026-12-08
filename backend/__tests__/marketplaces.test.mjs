@@ -286,8 +286,12 @@ describe('trainerMarketplaceConfig', () => {
     expect(typeof trainerMarketplaceConfig.defaultMarketplaceSize).toBe('number');
   });
 
-  it('skillDistribution sums to 100', () => {
-    const sum = Object.values(trainerMarketplaceConfig.skillDistribution).reduce((a, b) => a + b, 0);
+  // Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2) retired the trainers' skill word.
+  // Old contract: skillDistribution (novice/developing/expert) summed to 100. New contract:
+  // the star-level odds do.
+  it('starLevelDistribution sums to 100', () => {
+    expect(trainerMarketplaceConfig).not.toHaveProperty('skillDistribution');
+    const sum = Object.values(trainerMarketplaceConfig.starLevelDistribution).reduce((a, b) => a + b, 0);
     expect(sum).toBe(100);
   });
 
@@ -308,7 +312,9 @@ describe('generateRandomTrainer', () => {
     const t = generateRandomTrainer();
     expect(typeof t.firstName).toBe('string');
     expect(typeof t.lastName).toBe('string');
-    expect(typeof t.skillLevel).toBe('string');
+    // Old contract: a skill word; Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2) retired the trainers' skill word.
+    expect(t).not.toHaveProperty('skillLevel');
+    expect(typeof t.starLevel).toBe('string');
     expect(typeof t.personality).toBe('string');
     expect(typeof t.speciality).toBe('string');
     expect(typeof t.sessionRate).toBe('number');
@@ -330,10 +336,12 @@ describe('generateRandomTrainer', () => {
     }
   });
 
-  it('skillLevel is one of known levels', () => {
-    const valid = new Set(Object.keys(trainerMarketplaceConfig.skillDistribution));
+  // Old contract: skillLevel was one of the skill-distribution words. New contract
+  // (Equoria-2yb2b.2): starLevel is one of the star-level distribution's levels.
+  it('starLevel is one of known levels', () => {
+    const valid = new Set(Object.keys(trainerMarketplaceConfig.starLevelDistribution));
     for (let i = 0; i < 20; i++) {
-      expect(valid.has(generateRandomTrainer().skillLevel)).toBe(true);
+      expect(valid.has(generateRandomTrainer().starLevel)).toBe(true);
     }
   });
 });
@@ -352,9 +360,12 @@ describe('generateTrainerMarketplace', () => {
     expect(generateTrainerMarketplace(4)).toHaveLength(4);
   });
 
-  it('first entry is a starter trainer (novice)', () => {
+  // Old contract: the starter carried skillLevel 'novice' (and starLevel 'rookie').
+  // Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2) retired the trainers' skill word; the starter is a Rookie.
+  it('first entry is a starter trainer (rookie)', () => {
     const m = generateTrainerMarketplace(3);
-    expect(m[0].skillLevel).toBe('novice');
+    expect(m[0].starLevel).toBe('rookie');
+    expect(m[0]).not.toHaveProperty('skillLevel');
   });
 
   it('all marketplaceIds are unique', () => {

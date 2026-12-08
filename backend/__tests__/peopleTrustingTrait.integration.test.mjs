@@ -118,7 +118,6 @@ const makeTrainer = label =>
       firstName: 'TestFixture',
       lastName: `wnxpi-${label}-${RUN}`,
       personality: 'focused',
-      skillLevel: 'expert',
       speciality: 'Dressage',
       userId: user.id,
     },

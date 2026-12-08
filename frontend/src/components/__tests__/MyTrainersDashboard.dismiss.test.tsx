@@ -31,7 +31,6 @@ const trainer = (id: number, firstName: string) => ({
   firstName,
   lastName: 'Thornton',
   name: `${firstName} Thornton`,
-  skillLevel: 'expert',
   personality: 'focused',
   speciality: 'Dressage',
   sessionRate: 150,

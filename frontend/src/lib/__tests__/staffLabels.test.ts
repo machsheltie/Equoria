@@ -4,12 +4,14 @@
  * unknown value reads as a generic phrase, never the stored value.
  */
 import { describe, it, expect } from 'vitest';
-import { personalityLabel, skillLevelLabel } from '../staffLabels';
+import { personalityLabel } from '../staffLabels';
 
 // Mirrors of the backend value sets (groom constants, trainerMarketplace). The
-// frontend does not import backend modules. Riders' rookie / developing /
-// experienced words were retired (owner ruling 2026-10-29, q282).
-const skillLevels = ['novice', 'intermediate', 'expert', 'master', 'developing'];
+// frontend does not import backend modules. No staff skill word is left: riders'
+// were retired by q282, grooms' by G4, and trainers' (novice / developing / expert)
+// by owner ruling 2026-12-03 #1 (Equoria-2yb2b.2). Old contract: skillLevelLabel
+// title-cased novice, intermediate, expert, master and developing, and read
+// 'Unrated' for an unknown word; the function is gone with the words.
 const personalities = [
   'gentle',
   'energetic',
@@ -31,19 +33,11 @@ const personalities = [
 const codeShaped = (...parts: string[]) => parts.join('_');
 
 describe('staff labels', () => {
-  it.each(skillLevels)('skill level %s is a capitalised word', (raw) => {
-    const label = skillLevelLabel(raw);
-    expect(label).toMatch(/^[A-Z][a-z]+$/);
-    expect(label.toLowerCase()).toBe(raw);
-  });
-
   it.each(personalities)('personality %s is a capitalised word', (raw) => {
     expect(personalityLabel(raw)).toMatch(/^[A-Z][a-z]+$/);
   });
 
   it('an unknown or missing value never surfaces raw', () => {
-    expect(skillLevelLabel(codeShaped('grand', 'master'))).toBe('Unrated');
-    expect(skillLevelLabel(undefined)).toBe('Unrated');
     expect(personalityLabel(codeShaped('trust', 'building'))).toBe('Hard to Read');
   });
 });

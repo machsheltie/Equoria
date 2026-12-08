@@ -4,9 +4,12 @@
  * Owner rulings 2026-10-28 q164/q165: the data a player receives carries names,
  * not stored codes, and nothing a player could use to find loopholes.
  *
- * - Every groom, rider and trainer row and marketplace offer carries
- *   skillLevelLabel, personalityLabel and specialityLabel beside the stored
- *   values (which stay: the screens filter and hire by them).
+ * - Every groom, rider and trainer row and marketplace offer carries a
+ *   personalityLabel (and an Expert trainer a specialityLabel) beside the stored
+ *   values (which stay: the screens filter and hire by them). No staff row or
+ *   offer carries a skill word or skillLevelLabel any more: riders lost theirs
+ *   with q282, grooms with G4, trainers with owner ruling 2026-12-03 #1
+ *   (Equoria-2yb2b.2).
  * - GET /trainers/user/:id sent the whole trainer row, including discoverySlots:
  *   every hidden trait a trainer has, before the player discovers any of them.
  *   (The slots themselves were retired with the trainer discovery panel, owner
@@ -109,7 +112,6 @@ describe('staff reads send authored words, never hidden fields', () => {
         firstName: 'Tess',
         lastName: `${fixturePrefix}-${suffix}`,
         personality: 'encouraging',
-        skillLevel: 'developing',
         speciality: 'Dressage',
         userId: user.id,
       },
@@ -206,12 +208,15 @@ describe('staff reads send authored words, never hidden fields', () => {
     expect(JSON.stringify(res.body)).not.toContain('Hidden knack');
     // Owner ruling 2026-10-29 (q278, Equoria-45u5g): this trainer is below Expert (the
     // starLevel default, Rookie), so its speciality is not sent. Old contract: every
-    // trainer row carried specialityLabel.
+    // trainer row carried specialityLabel. Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2):
+    // the star level is a trainer's only level, so no skill word or its label is sent.
+    // Old contract: skillLevelLabel 'Developing' beside row.skillLevel 'developing'.
     expect(labelsOf(row)).toEqual({
-      skillLevelLabel: 'Developing',
+      skillLevelLabel: undefined,
       personalityLabel: 'Encouraging',
       specialityLabel: undefined,
     });
+    expect(row).not.toHaveProperty('skillLevel');
     expect(row).not.toHaveProperty('speciality');
     expect(row.personality).toBe('encouraging');
   });
@@ -263,7 +268,9 @@ describe('staff reads send authored words, never hidden fields', () => {
       'trainer',
       getTrainerMarketplace,
       'trainers',
-      { skillLevelLabel: 'Expert', personalityLabel: 'Technical', specialityLabel: 'Eventing' },
+      // Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2): an offer cached with the retired
+      // skill word sends neither the word nor its label (old contract: 'Expert' label).
+      { skillLevelLabel: undefined, personalityLabel: 'Technical', specialityLabel: 'Eventing' },
     ],
   ])(
     'a %s marketplace offer carries labels and no field the screens do not read',
@@ -274,8 +281,8 @@ describe('staff reads send authored words, never hidden fields', () => {
       expect(offer).not.toHaveProperty(hiddenOfferField);
       expect(offer).not.toHaveProperty('startAge');
       expect(labelsOf(offer)).toEqual(labels);
+      expect(offer).not.toHaveProperty('skillLevel');
       if (kind === 'groom') {
-        expect(offer).not.toHaveProperty('skillLevel');
         expect(offer).not.toHaveProperty('specialty');
         expect(offer.bio).toBe('A quiet hand with young horses.');
       }

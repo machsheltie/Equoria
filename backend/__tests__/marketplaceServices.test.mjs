@@ -197,7 +197,9 @@ describe('trainerMarketplace — generateRandomTrainer', () => {
     const trainer = generateRandomTrainer();
     expect(trainer).toHaveProperty('firstName');
     expect(trainer).toHaveProperty('lastName');
-    expect(trainer).toHaveProperty('skillLevel');
+    // Old contract: a skill word; Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2) retired the trainers' skill word.
+    expect(trainer).not.toHaveProperty('skillLevel');
+    expect(trainer).toHaveProperty('starLevel');
     expect(trainer).toHaveProperty('personality');
     expect(trainer).toHaveProperty('speciality');
     expect(typeof trainer.sessionRate).toBe('number');
@@ -212,10 +214,13 @@ describe('trainerMarketplace — generateTrainerMarketplace', () => {
     expect(marketplace).toHaveLength(trainerMarketplaceConfig.defaultMarketplaceSize);
   });
 
-  it('index 0 is always the starter trainer (novice/patient/Dressage)', () => {
+  // Old contract: the starter carried skillLevel 'novice'. Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2) retired the trainers' skill word;
+  // the starter is a Rookie.
+  it('index 0 is always the starter trainer (rookie/patient/Dressage)', () => {
     const marketplace = generateTrainerMarketplace();
     const starter = marketplace[0];
-    expect(starter.skillLevel).toBe('novice');
+    expect(starter.starLevel).toBe('rookie');
+    expect(starter).not.toHaveProperty('skillLevel');
     expect(starter.personality).toBe('patient');
     expect(starter.speciality).toBe('Dressage');
   });
@@ -258,6 +263,10 @@ describe('trainerMarketplace — trainerMarketplaceConfig export', () => {
     expect(trainerMarketplaceConfig.defaultMarketplaceSize).toBe(6);
     expect(trainerMarketplaceConfig.premiumRefreshCost).toBe(50);
     // Equoria-nawn5: session rates are now the star level's price (constants/staffLevels.mjs).
-    expect(trainerMarketplaceConfig.skillDistribution.novice).toBe(45);
+    // Old contract: skillDistribution.novice 45. Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2) retired the trainers' skill word;
+    // the Rookie and Novice levels keep 22.5 each (the old novice tier's 45, split evenly).
+    expect(trainerMarketplaceConfig).not.toHaveProperty('skillDistribution');
+    expect(trainerMarketplaceConfig.starLevelDistribution.rookie).toBe(22.5);
+    expect(trainerMarketplaceConfig.starLevelDistribution.novice).toBe(22.5);
   });
 });

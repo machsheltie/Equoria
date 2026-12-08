@@ -162,7 +162,6 @@ async function makeTrainer(userId, careerWeeks) {
       firstName: 'TestFixture',
       lastName: `tbw-${uid()}`,
       personality: 'focused',
-      skillLevel: 'novice',
       speciality: 'Dressage',
       userId,
       careerWeeks,

@@ -101,7 +101,6 @@ const makeTrainer = (label, personality) =>
       firstName: 'TestFixture',
       lastName: `s5zpx-${uniqueLabel(label)}-${RUN}`,
       personality,
-      skillLevel: 'expert',
       speciality: 'Dressage',
       userId: user.id,
     },

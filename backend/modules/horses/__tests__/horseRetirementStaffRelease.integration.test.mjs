@@ -97,7 +97,6 @@ async function staffHorse(key, horse) {
       firstName: `${SCOPE}-trainer-${key}`,
       lastName: RUN,
       personality: 'calm',
-      skillLevel: 'novice',
       speciality: 'Dressage',
       userId: user.id,
     },
