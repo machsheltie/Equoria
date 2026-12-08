@@ -1,0 +1,322 @@
+/**
+ * The Principle 6 commit-message scan (Equoria-qmrpi, from the Equoria-u16l2
+ * triage). The GitHub workflow detect-principle6-violations.yml calls
+ * scripts/check-principle6-commits.mjs, which must:
+ *   - scan only the commits new in the push (before..after), with the
+ *     all-zeros and forced-push cases handled;
+ *   - name the violating commit SHA, so an SHA with an open issue is skipped;
+ *   - not match code identifiers such as `requireSelfAccess` followed by the
+ *     URL `/auth/profile` (commit 1b3cf5169 raised issues #148-155 that way),
+ *     while real authority-claim language still matches.
+ *
+ * Range cases run real git in throwaway repositories under the OS temp
+ * directory (never inside this repository), removed after each test.
+ */
+
+import { describe, it, expect, afterEach } from '@jest/globals';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  authorityClaimLines,
+  resolveNewCommits,
+  scanCommits,
+  issueForViolation,
+  violationsToReport,
+} from '../../scripts/check-principle6-commits.mjs';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const checkScript = path.join(repoRoot, 'scripts', 'check-principle6-commits.mjs');
+const tempRoots = [];
+
+// The full message of commit 1b3cf5169 (Equoria-xfzxz), verbatim. The old
+// workflow regex matched its "requireSelfAccess ... /auth/profile" line.
+const falseAlarmMessage = `refactor(api): remove the five documentation report pages and four duplicate doors; their tests now run on the doors the game uses (Equoria-xfzxz)
+
+Owner rulings Q-DESK-510 A and Q-DESK-511 A (2026-12-07).
+
+Removed (each now answers the app's 404 "Route not found"):
+- GET /docs/{health,metrics,validation,coverage,analytics} and the same under
+  /api/docs: modules/docs/routes/documentationRoutes.mjs and both mounts.
+  apiDocumentationService and /api-docs/swagger.json stay (2026-12-03 ruling).
+- POST /api/v1/shows/:id/enter: showController.enterShow and
+  showEscrowTx.enterShowAtomicTx. POST /api/v1/competition/enter is the door;
+  its handler moved verbatim into
+  modules/competition/controllers/competitionEntryController.mjs
+  (enterCompetitionShow) so the funded-show fixtures call the live handler.
+- PUT /api/v1/users/:id: updateUserController and users/services/settingsValidation.mjs.
+  PUT /api/v1/auth/profile and PATCH /auth/profile/preferences are the doors.
+  userModelService.updateUser stays (general model function with its own tests).
+- POST /api/v1/horses/batch-update (always-refusing placeholder).
+- POST /api/v1/admin/notifications/backfill-prune: adminController
+  backfillPruneNotifications, notificationService.pruneNotificationsForAllUsers;
+  stale game-wide-lock doctrine entries cleared.
+
+Guards moved with their tests (live-door production changes):
+- PUT /auth/profile caps display+notification settings at 4 KB, as the removed
+  door did (profileSettingsShapeValidation oversized case).
+- PUT /auth/profile names email, display and notifications in its validator
+  chain. sanitizeRequestData kept only named fields whenever one was sent, so a
+  changed email bundled with a bio answered 200 (silently dropped) instead of
+  the 403 recovery-address refusal, and display sent with a bio never saved.
+  Fail-before: emailChangeRecoveryIdentity bundle case 200 != 403, display case
+  theme undefined; security-attack-simulation IDOR case 200 != 403.
+- POST /competition/enter 500/503 now carry code internalError/serviceBusy
+  (Equoria-576c0 B9), as the removed door did.
+
+Tests moved to the live door (assertions kept):
+- Docs: route-read assertions now read getDocumentationMetrics /
+  getDocumentationHealth / getDocumentationCoverageTrend (the pages returned
+  those calls). documentationRoutes.test.mjs deleted; its POST 404s are in
+  retiredDuplicateRoutes. The coverage-by-tag page computed its report inside
+  the removed route file, so that case went with it. health-monitoring now
+  uses its own authenticated endpoint; userDocsRetired's neighbour pin is
+  /api-docs/swagger.json; docsMutationsAdminAuth's health pins flip to 404
+  (old contract stated in the test).
+- Show entry: showController.test, cwe-639-wave4, legacyInstantPathDeprecation,
+  showControllerErrorCodes, disciplineTypeLimit, sevenDayShowModel, staff
+  time-back barrier, E2E route-families and ten direct-call fixtures now use
+  POST /competition/enter. Rows for the removed door in the
+  healthIsTheOnlyConsequence, entryEligibility and showEntryLevelBracket tables,
+  the duplicate conformation-refusal case, and the enterShowAtomicTx cases in
+  enterShowClaimRaceGuard and the books-parity test went: each ran the same
+  assertions as the live-door row that stays.
+- Account edit: userUpdateMassAssignment and userSettingsShapeValidation moved
+  to modules/auth/__tests__ as profile* suites on PUT /auth/profile;
+  userUpdateEmailChangePolicy merged into emailChangeRecoveryIdentity;
+  ownAccountSecrets, userController, userRoutes, user-rate-limiting,
+  security-attack-simulation, settingsSameKeyMergeRace and inventorySettingsRace
+  repointed. userRoutes' cross-user 403 and the removed door's
+  requireSelfAccess message were that door's own wiring (PUT /auth/profile has
+  no id in its path); the IDOR case now names the victim in the body.
+- Batch update: parameter-pollution and sql-injection cases run on
+  PATCH /horses/:id/name, plus one nesting-depth case.
+- Backfill: over-cap and under-cap outcome assertions run on the prune that
+  runs when a notification lands (notificationService.test). The admin-only
+  gate and resumable cursor (notificationBackfillPrune*, chunked) were the
+  removed door's own wiring and went with it. adminRoutesCheckinRequired's
+  route floor is 14 (old contract 15) and lists the route as retired.
+
+swagger.yaml drops /shows/{id}/enter.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Rk2Rhzzme5tYwNmAQRToTo
+`;
+
+// A crafted message that claims authority an agent does not hold.
+const violatingMessage = `chore(beads): close Equoria-zz999 and mark its story done
+
+Self-authorized closure: the agent decided the story was finished,
+so the bead was closed without user approval.
+`;
+
+// git for a temp repo, with every GIT_* variable stripped so a pre-push hook's
+// GIT_DIR can never point it at the real repository.
+function tempGit(cwd, args) {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
+  const result = spawnSync(
+    'git',
+    ['-c', 'user.name=principleSixTest', '-c', 'user.email=principleSixTest@example.invalid', ...args],
+    { cwd, env, encoding: 'utf8' },
+  );
+  if (result.status !== 0) {
+    throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
+  }
+  return result.stdout.trim();
+}
+
+function makeTempRepo() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'principle6CommitCheck-'));
+  tempRoots.push(root);
+  tempGit(root, ['init', '--quiet', '--initial-branch=master']);
+  return root;
+}
+
+function commit(root, message) {
+  tempGit(root, ['commit', '--quiet', '--allow-empty', '--no-gpg-sign', '-m', message]);
+  return tempGit(root, ['rev-parse', 'HEAD']);
+}
+
+afterEach(() => {
+  while (tempRoots.length > 0) {
+    fs.rmSync(tempRoots.pop(), { recursive: true, force: true });
+  }
+  expect(tempRoots).toHaveLength(0);
+});
+
+describe('authorityClaimLines', () => {
+  it('does not match commit 1b3cf5169, which the old regex reported eight times', () => {
+    const oldPattern = /closed.*without.*user|self.*auth|agent.*decid|agent.*approv/i;
+    const oldMatches = falseAlarmMessage.split('\n').filter(line => oldPattern.test(line));
+    expect(oldMatches).toEqual(["  requireSelfAccess message were that door's own wiring (PUT /auth/profile has"]);
+
+    expect(authorityClaimLines(falseAlarmMessage)).toEqual([]);
+  });
+
+  it('matches a crafted message that claims self-authorized closure', () => {
+    expect(authorityClaimLines(violatingMessage)).toEqual([
+      'Self-authorized closure: the agent decided the story was finished,',
+      'so the bead was closed without user approval.',
+    ]);
+  });
+
+  it.each([
+    'Self-approved: no owner review needed.',
+    'Agent decision: the trait roster is final.',
+    "The agent's approval covers this release.",
+    'Story marked done, approved by the agent.',
+    'Bead closed without asking the owner.',
+    "Closed the epic without Stacey's sign-off.",
+    'self authorization granted for the merge',
+  ])('matches authority-claim prose: %s', line => {
+    expect(authorityClaimLines(line)).toEqual([line]);
+  });
+
+  it.each([
+    'requireSelfAccess guards PUT /auth/profile',
+    'Add authentication and self-access validation to XP routes',
+    'fonts are self-hosted today; design-authority bullet adds',
+    'router self-mounts authenticateToken per jk9oj.2',
+    'the helper itself owns authentication now',
+    'Codex approved the round (VERDICT: APPROVED)',
+    'Owner rulings Q-DESK-510 A and Q-DESK-511 A approved the removal',
+    'calls `selfAuthorize()` from the middleware',
+    'renames self_authorized_flag to selfAuthorizedFlag',
+    'closed the leak without user-visible change',
+  ])('does not match code or ordinary prose: %s', line => {
+    expect(authorityClaimLines(line)).toEqual([]);
+  });
+});
+
+describe('resolveNewCommits', () => {
+  it('returns only the commits new in an ordinary push, newest first', () => {
+    const root = makeTempRepo();
+    const before = commit(root, 'feat: already on master');
+    const first = commit(root, 'feat: first new commit');
+    const second = commit(root, 'feat: second new commit');
+
+    expect(resolveNewCommits({ before, after: second, cwd: root })).toEqual({
+      shas: [second, first],
+      reason: 'range',
+    });
+  });
+
+  it('returns only the rewritten commits of a forced push', () => {
+    const root = makeTempRepo();
+    const base = commit(root, 'feat: shared base');
+    const before = commit(root, 'feat: commit that the force push drops');
+    tempGit(root, ['reset', '--quiet', '--hard', base]);
+    const after = commit(root, 'feat: replacement commit');
+
+    expect(resolveNewCommits({ before, after, cwd: root })).toEqual({
+      shas: [after],
+      reason: 'range',
+    });
+  });
+
+  it('returns nothing when a forced push moves the branch back to an older commit', () => {
+    const root = makeTempRepo();
+    const after = commit(root, 'feat: older commit');
+    const before = commit(root, 'feat: newer commit that is dropped');
+
+    expect(resolveNewCommits({ before, after, cwd: root })).toEqual({ shas: [], reason: 'range' });
+  });
+
+  it('scans only the head commit when before is all zeros or empty', () => {
+    const root = makeTempRepo();
+    commit(root, 'feat: older commit');
+    const after = commit(root, 'feat: head commit');
+
+    expect(resolveNewCommits({ before: '0'.repeat(40), after, cwd: root })).toEqual({
+      shas: [after],
+      reason: 'noBefore',
+    });
+    expect(resolveNewCommits({ before: '', after: '', cwd: root })).toEqual({
+      shas: [after],
+      reason: 'noBefore',
+    });
+  });
+
+  it('scans only the head commit when before cannot be found or fetched', () => {
+    const root = makeTempRepo();
+    commit(root, 'feat: older commit');
+    const after = commit(root, 'feat: head commit');
+
+    expect(resolveNewCommits({ before: 'a'.repeat(40), after, cwd: root })).toEqual({
+      shas: [after],
+      reason: 'beforeUnavailable',
+    });
+  });
+});
+
+describe('scanCommits', () => {
+  it('reports the violating commit by SHA once, and the next push does not report it again', () => {
+    const root = makeTempRepo();
+    const before = commit(root, 'feat: already on master');
+    const falseAlarm = commit(root, falseAlarmMessage);
+    const violating = commit(root, violatingMessage);
+
+    const firstPush = scanCommits({ before, after: violating, cwd: root });
+    expect(firstPush.scanned).toBe(2);
+    expect(firstPush.violations).toEqual([
+      {
+        sha: violating,
+        subject: 'chore(beads): close Equoria-zz999 and mark its story done',
+        lines: [
+          'Self-authorized closure: the agent decided the story was finished,',
+          'so the bead was closed without user approval.',
+        ],
+      },
+    ]);
+    expect(firstPush.violations.map(violation => violation.sha)).not.toContain(falseAlarm);
+
+    const nextHead = commit(root, 'fix: an ordinary follow-up');
+    const secondPush = scanCommits({ before: violating, after: nextHead, cwd: root });
+    expect(secondPush).toEqual({ scanned: 1, reason: 'range', violations: [] });
+  });
+});
+
+describe('issue per commit', () => {
+  const sha = 'b'.repeat(40);
+  const violation = { sha, subject: 'chore: subject', lines: ['Self-approved release.'] };
+
+  it('names the full commit SHA in the body and its short form in the title', () => {
+    const issue = issueForViolation(violation);
+    expect(issue.title).toContain(sha.slice(0, 9));
+    expect(issue.body).toContain(`**Commit:** ${sha}`);
+    expect(issue.body).toContain('> Self-approved release.');
+  });
+
+  it('skips a commit whose SHA already has an open issue, and keeps one that has none', () => {
+    const other = { ...violation, sha: 'c'.repeat(40) };
+    const openIssues = [issueForViolation(violation), { title: 'unrelated', body: null }];
+
+    expect(violationsToReport([violation, other], openIssues)).toEqual([other]);
+    expect(violationsToReport([violation], [])).toEqual([violation]);
+  });
+});
+
+describe('command line, as the workflow calls it', () => {
+  it('writes the scan to --out and foundCommitViolations to GITHUB_OUTPUT', () => {
+    const root = makeTempRepo();
+    const before = commit(root, 'feat: already on master');
+    const violating = commit(root, violatingMessage);
+    const outFile = path.join(root, 'scan.json');
+    const githubOutput = path.join(root, 'githubOutput.txt');
+
+    const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
+    const run = spawnSync(process.execPath, [checkScript, '--before', before, '--after', violating, '--out', outFile], {
+      cwd: root,
+      env: { ...env, GITHUB_OUTPUT: githubOutput },
+      encoding: 'utf8',
+    });
+
+    expect(run.status).toBe(0);
+    expect(JSON.parse(fs.readFileSync(outFile, 'utf8')).violations.map(v => v.sha)).toEqual([violating]);
+    expect(fs.readFileSync(githubOutput, 'utf8')).toBe('foundCommitViolations=true\n');
+    expect(run.stdout).toContain(violating);
+  });
+});
