@@ -11,6 +11,12 @@ name: Detect Principle 6 Violations
 # 2. bd issue closed without explicit user authorization
 # 3. Agent-level claims of completion without documented user approval
 #
+# The commit-message scan (Equoria-qmrpi) runs scripts/check-principle6-commits.mjs
+# over only the commits new in the push (github.event.before..after), opens one
+# issue per violating commit naming its SHA, and skips a commit that already has
+# an open principle-6-violation issue. It matches whole authority-claim phrases,
+# not code identifiers or URLs.
+#
 # If violations are detected, the workflow creates a meta-issue that alerts
 # the user for review and decision-making. The user decides whether to approve
 # the changes after-the-fact or require a revert.
@@ -22,6 +28,7 @@ on:
   push:
     branches:
       - master
+  workflow_dispatch: # verification off master (docs/devops-cicd.md); scans the head commit only
 
 jobs:
   detect-principle6-violations:
@@ -66,15 +73,6 @@ jobs:
             fi
           done < <(find . -name "*sprint*status*" -o -name "*status*.yaml" -o -name "*status*.yml" 2>/dev/null)
 
-          # Check commit messages for agent-level closure claims
-          RECENT_COMMITS=$(git log -n 10 --format="%B" 2>/dev/null)
-
-          # Pattern: "Closed without user approval" / "Self-authorized closure" / "Agent decision"
-          if echo "$RECENT_COMMITS" | grep -qiE "closed.*without.*user|self.*auth|agent.*decid|agent.*approv"; then
-            VIOLATIONS="$VIOLATIONS\n  - Commit messages contain agent authorization language (should be user-only)"
-            VIOLATION_COUNT=$((VIOLATION_COUNT + 1))
-          fi
-
           if [ "$VIOLATION_COUNT" -gt 0 ]; then
             {
               echo "VIOLATIONS=$VIOLATIONS"
@@ -85,13 +83,68 @@ jobs:
             echo "FOUND_VIOLATIONS=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Create meta-issue for violations (if found)
-        if: steps.scan_stories.outputs.FOUND_VIOLATIONS == 'true'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.x'
+
+      # Only the commits new in this push; scripts/check-principle6-commits.mjs
+      # handles the all-zeros (new ref or dispatch) and forced-push cases.
+      - name: Scan commit messages new in this push
+        id: scan_commits
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+          SCAN_OUT: ${{ runner.temp }}/principle6-commits.json
+        run: node scripts/check-principle6-commits.mjs --before "$PUSH_BEFORE" --after "$PUSH_AFTER" --out "$SCAN_OUT"
+
+      - name: Open one issue per violating commit (skips a SHA with an open issue)
+        if: steps.scan_commits.outputs.foundCommitViolations == 'true'
         uses: actions/github-script@v9
+        env:
+          SCAN_OUT: ${{ runner.temp }}/principle6-commits.json
         with:
           script: |
-            const violations = `${{ steps.scan_stories.outputs.VIOLATIONS }}`;
-            const count = parseInt('${{ steps.scan_stories.outputs.VIOLATION_COUNT }}');
+            const fs = require('fs');
+            const { issueForViolation, violationsToReport } = await import(
+              `${process.env.GITHUB_WORKSPACE}/scripts/check-principle6-commits.mjs`
+            );
+            const { violations } = JSON.parse(fs.readFileSync(process.env.SCAN_OUT, 'utf8'));
+            const openIssues = await github.paginate(github.rest.issues.listForRepo, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'principle-6-violation',
+              per_page: 100,
+            });
+            const toReport = violationsToReport(violations, openIssues);
+            for (const violation of violations) {
+              if (!toReport.includes(violation)) {
+                console.log(`Commit ${violation.sha} already has an open issue; not reported again`);
+              }
+            }
+            for (const violation of toReport) {
+              const { title, body } = issueForViolation(violation);
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+                labels: ['principle-6-violation', 'governance', 'auto-detected'],
+              });
+              console.log(`Opened an issue for commit ${violation.sha}`);
+            }
+
+      - name: Create meta-issue for story status violations (if found)
+        if: steps.scan_stories.outputs.FOUND_VIOLATIONS == 'true'
+        uses: actions/github-script@v9
+        env:
+          STORY_VIOLATIONS: ${{ steps.scan_stories.outputs.VIOLATIONS }}
+          STORY_VIOLATION_COUNT: ${{ steps.scan_stories.outputs.VIOLATION_COUNT }}
+        with:
+          script: |
+            // The scan step joins entries with a literal backslash-n.
+            const violations = process.env.STORY_VIOLATIONS.split('\\n').join('\n');
+            const count = parseInt(process.env.STORY_VIOLATION_COUNT, 10);
 
             const body = `## Principle 6 Violations Detected
 
@@ -131,8 +184,8 @@ jobs:
       - name: Principle 6 validation summary
         if: always()
         run: |
-          if [ "${{ steps.scan_stories.outputs.FOUND_VIOLATIONS }}" = "true" ]; then
-            echo "⚠ Principle 6 violations detected: meta-issue created for user review"
+          if [ "${{ steps.scan_stories.outputs.FOUND_VIOLATIONS }}" = "true" ] || [ "${{ steps.scan_commits.outputs.foundCommitViolations }}" = "true" ]; then
+            echo "⚠ Principle 6 violations detected: issue(s) opened for user review (a commit with an open issue is not reported again)"
             echo "User must review and approve or request rollback"
           else
             echo "✓ Principle 6 validation passed: no agent self-authorization detected"
