@@ -187,13 +187,16 @@ const unsold = {};
 const shortSold = {};
 const normalSold = {};
 
-/** A settled result row of `horse`, entered by `entrantUserId`, that paid `prizeWon`. */
-async function settledResult(horse, entrantUserId, prizeWon, placement = 1) {
+/**
+ * A settled result row of `horse`, entered by `entrantUserId`, that paid `prizeWon`,
+ * settled at `settledAt` (now unless given).
+ */
+async function settledResult(horse, entrantUserId, prizeWon, placement = 1, settledAt = new Date()) {
   const show = await createTestShow({
     name: 'TestFixture-ltzro-earningsShow',
     discipline: 'Dressage',
     status: 'completed',
-    runDate: new Date(),
+    runDate: settledAt,
   });
   await prisma.competitionResult.create({
     data: {
@@ -203,11 +206,61 @@ async function settledResult(horse, entrantUserId, prizeWon, placement = 1) {
       score: 90,
       placement,
       discipline: 'Dressage',
-      runDate: new Date(),
+      runDate: settledAt,
       showName: show.name,
       prizeWon,
+      createdAt: settledAt,
     },
   });
+}
+
+// Equoria-x0xlt fixtures. A settlement before Equoria-xal4m went live (2026-10-23)
+// paid prizeWon but never added it to Horse.totalEarnings; one after it adds both.
+const beforeEarningsTracked = new Date('2026-10-20T07:00:00Z');
+const preTrackingSold = {};
+const threeOwners = {};
+
+async function recordSaleHistories() {
+  // The seller entered a 500 prize before Equoria-xal4m (never added to the stored
+  // figure) and a 200 prize after it (added): 100 earned before any result + 200 =
+  // 300 stored. The sale, then a 400 prize the buyer entered: 700 stored.
+  preTrackingSold.seller = (await createTestUser()).user;
+  preTrackingSold.buyer = (await createTestUser()).user;
+  preTrackingSold.horse = await createTestHorse({
+    name: 'TestFixture-x0xlt-preTrackingHorse',
+    userId: preTrackingSold.seller.id,
+    totalEarnings: 300,
+  });
+  await settledResult(preTrackingSold.horse, preTrackingSold.seller.id, 500, 1, beforeEarningsTracked);
+  await settledResult(preTrackingSold.horse, preTrackingSold.seller.id, 200);
+  await prisma.horse.update({
+    where: { id: preTrackingSold.horse.id },
+    data: { userId: preTrackingSold.buyer.id, totalEarnings: 700 },
+  });
+  await settledResult(preTrackingSold.horse, preTrackingSold.buyer.id, 400);
+
+  // Three owners in a row: 100 earned before any result; the first owner enters a
+  // 500 prize (600 stored) and sells; the second enters 300 (900) and sells; the
+  // third enters 200 (1100).
+  threeOwners.first = (await createTestUser()).user;
+  threeOwners.second = (await createTestUser()).user;
+  threeOwners.third = (await createTestUser()).user;
+  threeOwners.horse = await createTestHorse({
+    name: 'TestFixture-x0xlt-threeOwnersHorse',
+    userId: threeOwners.first.id,
+    totalEarnings: 600,
+  });
+  await settledResult(threeOwners.horse, threeOwners.first.id, 500);
+  await prisma.horse.update({
+    where: { id: threeOwners.horse.id },
+    data: { userId: threeOwners.second.id, totalEarnings: 900 },
+  });
+  await settledResult(threeOwners.horse, threeOwners.second.id, 300);
+  await prisma.horse.update({
+    where: { id: threeOwners.horse.id },
+    data: { userId: threeOwners.third.id, totalEarnings: 1100 },
+  });
+  await settledResult(threeOwners.horse, threeOwners.third.id, 200);
 }
 
 async function recordEarningsHistories() {
@@ -263,6 +316,7 @@ beforeAll(async () => {
   await enterConformationThenSellThenSettle();
   await recordLegacyResult();
   await recordEarningsHistories();
+  await recordSaleHistories();
 }, 180000);
 
 afterAll(async () => {
@@ -325,6 +379,31 @@ describe('Overall Earnings moves only what a sale moves (Equoria-ltzro review-1)
     expect(await earnings(normalSold.buyer.id)).toBe(500);
     const seller = await rankSummary(normalSold.seller.id);
     expect(seller.playerEarnings).toBe(500);
+  });
+});
+
+describe('Overall Earnings after a sale takes from the buyer only prizes the stored figure holds (Equoria-x0xlt)', () => {
+  const earnings = async userId => (await loadPlayerStanding('playerEarnings', userId))?.primaryStat ?? null;
+
+  it('a prize the seller entered before Equoria-xal4m is credited to the seller and not taken from the buyer', async () => {
+    // The seller: both prizes they entered, 500 + 200.
+    expect(await earnings(preTrackingSold.seller.id)).toBe(700);
+    // The buyer: 700 stored minus only the 200 the stored figure holds = the 100
+    // earned before any result plus the 400 they entered. The 500 was never in it.
+    expect(await earnings(preTrackingSold.buyer.id)).toBe(500);
+    const buyer = await rankSummary(preTrackingSold.buyer.id);
+    expect(buyer.playerEarnings).toBe(500);
+  });
+
+  it('three owners in a row: each earlier owner keeps exactly their prizes, the current owner the rest', async () => {
+    expect(await earnings(threeOwners.first.id)).toBe(500);
+    expect(await earnings(threeOwners.second.id)).toBe(300);
+    // 1100 stored - 500 - 300 = the 100 earned before any result + the 200 entered.
+    expect(await earnings(threeOwners.third.id)).toBe(300);
+    const summaries = await Promise.all(
+      [threeOwners.first, threeOwners.second, threeOwners.third].map(u => rankSummary(u.id)),
+    );
+    expect(summaries.map(s => s.playerEarnings)).toEqual([500, 300, 300]);
   });
 });
 

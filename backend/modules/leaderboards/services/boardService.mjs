@@ -23,6 +23,15 @@ export const boardPeriods = ['overall', 'monthly'];
 
 const noRecord = Prisma.sql`0 AS "wins", 0 AS "shows"`;
 
+// When Equoria-xal4m (show settlement adds each prize to Horse.totalEarnings) went
+// live: its commit on master, 2026-10-23 05:11:30 Eastern, as the UTC wall time the
+// timestamp-without-time-zone columns hold. Shows settle nightly at 03:00 Eastern,
+// so it falls between the 2026-10-23 and 2026-10-24 runs. A result settled
+// (createdAt) before this instant is taken as never having reached the stored
+// figure. (The legacy instant path, retired 2026-07-08, did add its prizes, but its
+// rows cannot be told apart from the nightly executor's rows of that time.)
+const earningsTrackedSince = '2026-10-23 09:11:30';
+
 // The player a result belongs to (owner ruling q256, Equoria-r9q06, Equoria-ltzro):
 // the player who entered the show, so selling a horse never moves its past results
 // onto the buyer. Only a legacy row that never recorded its entrant falls back to
@@ -44,19 +53,26 @@ const playerRecords = Prisma.sql`
 //   - a player who entered a horse that is not theirs today is credited with
 //     exactly the prizes of the results they entered;
 //   - the horse's current owner keeps the horse's stored totalEarnings minus those
-//     prizes. Results the owner entered, and legacy results with no recorded
-//     entrant, stay inside that stored figure as they always did, so a horse that
-//     was never sold counts exactly its totalEarnings, as before.
+//     of the prizes the stored figure holds. Results the owner entered, and legacy
+//     results with no recorded entrant, stay inside that stored figure as they
+//     always did, so a horse that was never sold counts exactly its totalEarnings,
+//     as before.
 // Horse.totalEarnings is NOT the sum of its results' prizes: results settled
-// before Equoria-xal4m (2026-10-22, no backfill of old rows) paid prizeWon without
-// adding it to the horse, and seeded or pre-result earnings have no result at all.
-// So the stored figure can be smaller than the prizes other players entered. The
-// owner's share is then clamped at 0, never negative; each entrant still gets
-// exactly their own prizes, so no prize is counted twice. The per-horse sums are
-// computed once (enteredByOthers) and read twice.
+// before Equoria-xal4m went live (earningsTrackedSince, no backfill of old rows)
+// paid prizeWon without adding it to the horse, and seeded or pre-result earnings
+// have no result at all. So a prize another player entered before then was never
+// in the stored figure and is not taken from it (Equoria-x0xlt); it is still
+// credited to its entrant. Even so the stored figure can be smaller than the
+// tracked prizes others entered; the owner's share is then clamped at 0, never
+// negative, and each entrant still gets exactly their own prizes, so no prize is
+// counted twice. The per-horse sums are computed once (enteredByOthers) and read
+// twice.
 const playerLifetimeEarnings = Prisma.sql`
   WITH "enteredByOthers" AS (
-    SELECT r."horseId", r."entrantUserId" AS "subjectId", SUM(r."prizeWon")::float8 AS "amount"
+    SELECT r."horseId", r."entrantUserId" AS "subjectId", SUM(r."prizeWon")::float8 AS "amount",
+           COALESCE(SUM(r."prizeWon") FILTER (
+             WHERE r."createdAt" >= ${earningsTrackedSince}::timestamp
+           ), 0)::float8 AS "inStoredFigure"
     FROM "competition_results" r
     JOIN "horses" h ON h."id" = r."horseId"
     WHERE r."prizeWon" > 0
@@ -69,11 +85,11 @@ const playerLifetimeEarnings = Prisma.sql`
     SELECT "subjectId", "amount" FROM "enteredByOthers"
     UNION ALL
     SELECT h."userId",
-           CASE WHEN o."amount" IS NULL THEN h."totalEarnings"::float8
-                ELSE GREATEST(h."totalEarnings"::float8 - o."amount", 0) END
+           CASE WHEN o."inStoredFigure" IS NULL THEN h."totalEarnings"::float8
+                ELSE GREATEST(h."totalEarnings"::float8 - o."inStoredFigure", 0) END
     FROM "horses" h
     LEFT JOIN (
-      SELECT "horseId", SUM("amount") AS "amount" FROM "enteredByOthers" GROUP BY "horseId"
+      SELECT "horseId", SUM("inStoredFigure") AS "inStoredFigure" FROM "enteredByOthers" GROUP BY "horseId"
     ) o ON o."horseId" = h."id"
     WHERE h."userId" IS NOT NULL
   ) AS "earned"

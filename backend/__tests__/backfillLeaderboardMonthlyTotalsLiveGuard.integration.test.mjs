@@ -45,6 +45,36 @@ async function horsePoints(horseId) {
   return row?.value ?? 0;
 }
 
+/** Polls `check` (a fresh statement each time) until it is true; throws after 15 s. */
+async function pollUntil(what, check) {
+  const deadline = Date.now() + 15000;
+  while (!(await check())) {
+    if (Date.now() > deadline) {
+      throw new Error(`Timed out waiting for ${what}`);
+    }
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+}
+
+/**
+ * The session holding `table` in SHARE ROW EXCLUSIVE mode (the backfill's rebuild
+ * lock) while it is itself queued behind `barrierPid`.
+ */
+async function tableHolderBlockedBy(table, barrierPid) {
+  let holder;
+  await pollUntil(`the backfill holding ${table}, queued behind the barrier`, async () => {
+    const rows = await barrierClient.$queryRaw`
+      SELECT l.pid::int AS pid FROM pg_locks l
+      JOIN pg_class c ON c.oid = l.relation
+      WHERE l.database = (SELECT oid FROM pg_database WHERE datname = current_database())
+        AND c.relname = ${table} AND l.mode = 'ShareRowExclusiveLock' AND l.granted
+        AND ${barrierPid}::int = ANY (pg_blocking_pids(l.pid))`;
+    holder = rows[0]?.pid;
+    return holder !== undefined;
+  });
+  return Number(holder);
+}
+
 /** Settles a promise into { value } or { error }, so neither side's failure is unhandled. */
 const outcome = promise =>
   promise.then(
@@ -140,5 +170,54 @@ describe('backfillLeaderboardMonthlyTotals --apply against live awards (Equoria-
       _sum: { amount: true },
     });
     expect(points._sum.amount).toBe(5);
+  });
+
+  it('an XP award that reaches the player totals while the backfill holds them waits, then adds on top (Equoria-x0xlt)', async () => {
+    const { user } = await createTestUser();
+    await prisma.$transaction(tx => addXpToUserCore(tx, user.id, 5, reason));
+
+    // Pause the backfill while it holds the player totals: it takes that table as its
+    // first statement, then reads the results history, which the barrier holds.
+    const history = await holdLock(
+      barrierClient,
+      tx => tx.$executeRaw`LOCK TABLE "competition_results" IN ACCESS EXCLUSIVE MODE`,
+    );
+    let backfill;
+    let writer;
+    try {
+      backfill = outcome(backfillLeaderboardMonthlyTotals({ dryRun: false, userIds: [user.id] }));
+      const backfillPid = await tableHolderBlockedBy('player_monthly_totals', history.pid);
+
+      // The award: it adds 7 and then queues on the table the backfill holds.
+      let writerPid;
+      writer = outcome(
+        prisma.$transaction(
+          async tx => {
+            const rows = await tx.$queryRaw`SELECT pg_backend_pid()::int AS pid`;
+            writerPid = Number(rows[0].pid);
+            return addXpToUserCore(tx, user.id, 7, reason);
+          },
+          { maxWait: 20000, timeout: 120000 },
+        ),
+      );
+      await pollUntil('the award queued behind the backfill', async () => {
+        if (writerPid === undefined) {
+          return false;
+        }
+        const rows = await barrierClient.$queryRaw`
+          SELECT ${backfillPid}::int = ANY (pg_blocking_pids(${writerPid}::int)) AS "queued"`;
+        return rows[0].queued === true;
+      });
+    } finally {
+      await history.release();
+    }
+    const [backfillResult, writerResult] = await Promise.all([backfill, writer]);
+
+    expect(backfillResult.error).toBeUndefined();
+    expect(writerResult.error).toBeUndefined();
+    // The rebuild set the committed history (5); the award then added its 7 on top.
+    expect(await playerXp(user.id)).toBe(12);
+    const events = await prisma.xpEvent.aggregate({ where: { userId: user.id }, _sum: { amount: true } });
+    expect(events._sum.amount).toBe(12);
   });
 });

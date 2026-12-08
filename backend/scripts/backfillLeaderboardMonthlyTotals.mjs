@@ -28,6 +28,10 @@
  *     commits, then adds its award on top of the rebuilt figure.
  * Without it, an award committing between the rebuild's read and its write was
  * overwritten with the older history, and lost for good.
+ * The cost (Equoria-x0xlt): a live writer waits for as long as the rebuild of a
+ * table takes. On a large history that can pass Prisma's default 5 s interactive
+ * transaction timeout; the waiting transaction is then refused and rolled back
+ * whole, never half-applied. Run --apply when the game is quiet.
  * One table per transaction, because live writers do not take the two tables in
  * one order: a settlement's totals write players then horses
  * (recordSettledResultTotals), but its progression awards horse Points before the
