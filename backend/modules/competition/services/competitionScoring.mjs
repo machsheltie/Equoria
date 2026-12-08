@@ -26,6 +26,11 @@ import { confidentTemperamentPercent, hasActiveConfident } from '../rules/confid
 import { hasActiveResilient, resilientCancellation } from '../rules/resilientCancellation.mjs';
 import { fearfulPercent, hasActiveFearful } from '../rules/fearfulRiderPenalty.mjs';
 import { hasActiveInsecure, insecurePercent } from '../rules/insecureRiderPenalty.mjs';
+import {
+  hasActiveSkittish,
+  skittishPercent,
+  skittishStartleApplies,
+} from '../rules/skittishStartlePenalty.mjs';
 import { stagedRankingProblem } from '../rules/stagedRanking.mjs';
 import { riderGrowthPoints } from '../../../constants/staffGrowth.mjs';
 import { hiddenTraitSet, visibleTraitKeys } from '../../traits/index.mjs';
@@ -146,7 +151,7 @@ export function applyPercentTerms(base, percentTerms) {
  * decision A). The percent terms are luck (+1..+10%; an active Heart floors the
  * luck term at +5%, which the breakdown records as rolledLuckPercent and
  * luckPercent), the rider's bonus minus penalty, temperament (+5 / 0 / -5, B6) and health (+5 / +3 / 0 / -3 / -5,
- * decision C). Traits change the score in only ten ways: an active Heart floors
+ * decision C). Traits change the score in only eleven ways: an active Heart floors
  * the luck term at +5% (above), an active Fragile adds its own -1% term in
  * twelve strenuous disciplines (fragilePercent, rules/fragilePenalty.mjs), an
  * active Biddable adds its own +3% term where the temperament matrix marks Willing
@@ -163,7 +168,9 @@ export function applyPercentTerms(base, percentTerms) {
  * term when the entry's assigned rider is Daring or Competitive (fearfulPercent,
  * rules/fearfulRiderPenalty.mjs), an active Insecure adds its own -3% term when the
  * entry's assigned rider is Daring or Competitive (insecurePercent,
- * rules/insecureRiderPenalty.mjs), and an active Resilient cancels the
+ * rules/insecureRiderPenalty.mjs), an active Skittish draws one startle roll per entry after
+ * every luck roll and adds -5% below 0.20 (skittishPercent, rules/skittishStartlePenalty.mjs),
+ * and an active Resilient cancels the
  * largest negative-trait penalty of the entry (ties to the lowest trait id), recorded as
  * resilientCancelled (rules/resilientCancellation.mjs); every other trait adds
  * nothing until it is reworked. Before B5, luck was
@@ -203,7 +210,20 @@ export function scoreShowEntries({
       `[competitionScoring] show ${show.id ?? 'unknown'}: discipline "${show.discipline}" is not a competition discipline; scored on the flat 5-stat average`,
     );
   }
-  const scored = entries.map(entry => {
+  // One luck roll per entry in entry order (C1), then one Skittish startle roll per entry it
+  // applies to (Equoria-y1tql), so a Skittish horse never moves another horse's luck. The
+  // staged ordering keeps what these rolls gave, and a retry or re-drive replays it.
+  const rolledLuck = entries.map(() => rollLuckPercent(rng));
+  const startleRolls = entries.map(({ horse }) =>
+    skittishStartleApplies({
+      discipline: show.discipline,
+      active: hasActiveSkittish(horse.epigeneticModifiers),
+      showType: show.showType,
+    })
+      ? rng()
+      : null,
+  );
+  const scored = entries.map((entry, entryIndex) => {
     const h = entry.horse;
     // Equoria-507mt: stat columns are NOT NULL at the schema layer
     // (migration 20260530130000_507mt_horse_stats_nonnull). The prior
@@ -227,7 +247,7 @@ export function scoreShowEntries({
           trainingPoints: 0,
           tackPoints: 0,
         };
-    const rolledLuckPercent = rollLuckPercent(rng); // one roll per horse per competition (C1)
+    const rolledLuckPercent = rolledLuck[entryIndex]; // one roll per horse per competition (C1)
     // Heart (Equoria-bahlm): an active Heart floors the roll at 5%, here and nowhere else.
     const luckPercent = effectiveLuckPercent(
       rolledLuckPercent,
@@ -261,7 +281,7 @@ export function scoreShowEntries({
     // show score until they are reworked (only Heart's luck floor, Fragile's -1%,
     // Biddable's +3%, Competitive's +3%, Excitable's -3%, Brave's +3%, Confident's
     // cancelling of the Nervous penalty, Fearful's and Insecure's -3% with a Daring or
-    // Competitive rider and Resilient's cancelling of one negative-trait penalty have been reworked so far),
+    // Competitive rider, Skittish's startle and Resilient's cancelling of one negative-trait penalty have been reworked so far),
     // and flags are traits (2026-10-19),
     // so the horse's flags no longer adjust the rider percents (the old
     // applyRiderCompatibility, Equoria-grys6, was deleted with the flag store,
@@ -357,6 +377,13 @@ export function scoreShowEntries({
       rider: assignment?.rider ?? null,
       showType: show.showType,
     });
+    // Skittish (Equoria-y1tql, Q-DESK-513): -5% when this entry's startle roll is below 0.20.
+    const skittishRuleTerm = skittishPercent({
+      discipline: show.discipline,
+      active: hasActiveSkittish(h.epigeneticModifiers),
+      showType: show.showType,
+      roll: startleRolls[entryIndex],
+    });
     // Resilient (Equoria-2014i, Q-DESK-513): an active Resilient cancels one of this entry's
     // negative-trait penalties, the largest (ties to the lowest trait id); the rest stay. It
     // adds no term of its own and never touches the temperament term or the trait column;
@@ -368,6 +395,7 @@ export function scoreShowEntries({
         excitable: excitableRuleTerm,
         fearful: fearfulRuleTerm,
         insecure: insecureRuleTerm,
+        skittish: skittishRuleTerm,
       },
       showType: show.showType,
     });
@@ -375,6 +403,7 @@ export function scoreShowEntries({
     const excitableTerm = resilience.terms.excitable;
     const fearfulTerm = resilience.terms.fearful;
     const insecureTerm = resilience.terms.insecure;
+    const skittishTerm = resilience.terms.skittish;
     const percentTerms = [
       luckPercent,
       riderPercent,
@@ -387,6 +416,7 @@ export function scoreShowEntries({
       braveTerm,
       fearfulTerm,
       insecureTerm,
+      skittishTerm,
     ];
     const breakdown = {
       base,
@@ -411,6 +441,9 @@ export function scoreShowEntries({
       // Equoria-r9t0h: an active Insecure's -3% with a Daring or Competitive rider (0 when
       // Resilient cancelled it).
       insecurePercent: insecureTerm,
+      // Equoria-y1tql: an active Skittish's -5% startle (0 when it did not startle or
+      // Resilient cancelled it).
+      skittishPercent: skittishTerm,
       // The one negative-trait penalty Resilient cancelled ({ trait, percent }), or null
       // (Equoria-2014i); the trait's own term above records the 0 the score used.
       resilientCancelled: resilience.cancelled,

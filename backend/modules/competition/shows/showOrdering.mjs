@@ -23,7 +23,8 @@ import { rankScoredEntries, scoreShowEntries } from '../services/competitionScor
  * marks Bold Positive), an active Confident (a Nervous horse's negative
  * temperament term becomes 0 in a ridden show), an active Fearful (-3% with a
  * Daring or Competitive rider, read from the active assignment below), an active
- * Insecure (-3% with a Daring or Competitive rider, the same assignment) and an active Resilient (the
+ * Insecure (-3% with a Daring or Competitive rider, the same assignment), an active
+ * Skittish (a 20% chance of -5%, one startle roll per entry) and an active Resilient (the
  * entry's largest negative-trait penalty becomes 0) touch its own score; the rest are read only so a rider's hidden
  * trait items can match them (owner ruling q331).
  */

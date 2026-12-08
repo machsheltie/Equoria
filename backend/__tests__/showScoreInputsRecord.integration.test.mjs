@@ -76,6 +76,8 @@ const inputKeys = [
   'riderPercent',
   // Equoria-bahlm: the rolled luck is recorded next to the effective luck (Heart floors it).
   'rolledLuckPercent',
+  // Equoria-y1tql: Skittish's -5% startle (a 20% roll per entry) is its own term (0 when not applied).
+  'skittishPercent',
   'tackPoints',
   'temperamentPercent',
   'trainingPoints',
