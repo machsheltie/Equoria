@@ -14,7 +14,7 @@
  * @gameWideLock exclusive
  */
 
-import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 
@@ -40,6 +40,8 @@ const pastDay = n => new Date(startOfGameDayIndex(todayIndex - 50 + n).getTime()
 const cleanup = createCleanupTracker();
 const horseIds = [];
 const runLogIds = [];
+/** When the current test began; afterEach collects this job's run logs from here on. */
+let testStartedAt;
 let user;
 let token;
 
@@ -135,6 +137,26 @@ beforeAll(async () => {
   cleanup.add(() => prisma.rider.deleteMany({ where: { userId: user.id } }), 'riders');
   cleanup.add(() => prisma.trainer.deleteMany({ where: { userId: user.id } }), 'trainers');
   cleanup.add(() => prisma.user.deleteMany({ where: { id: user.id } }), 'user');
+}, 60_000);
+
+beforeEach(() => {
+  testStartedAt = new Date(Date.now() - 1000);
+});
+
+// A run that throws before the test body records its CronRunLog id would
+// otherwise leave the row behind. Collect every row this job wrote since the
+// test began, by job name and start time; the file holds the game-wide lock
+// exclusive, so no other suite writes this job's rows meanwhile.
+afterEach(async () => {
+  const logs = await prisma.cronRunLog.findMany({
+    where: {
+      jobName: dailyStaffFamiliarityJob.jobName,
+      startedAt: { gte: testStartedAt },
+      id: { notIn: [...runLogIds] },
+    },
+    select: { id: true },
+  });
+  runLogIds.push(...logs.map(row => row.id));
 }, 60_000);
 
 afterAll(() => cleanup.run(), 60_000);

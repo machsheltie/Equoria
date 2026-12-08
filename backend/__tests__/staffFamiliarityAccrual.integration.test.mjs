@@ -362,6 +362,9 @@ describe('one groom pair store: a real Groom Horse action (Equoria-40uae after E
     // no pair opened for the groom never pressed, and the pressed pair untouched.
     expect(summary).not.toHaveProperty('groom');
     expect(summary.errors).toBe(0);
+    // The pass reports exactly its game day, the errors count and the two
+    // accruing kinds; no other key (a groom count included) slips in.
+    expect(Object.keys(summary).sort()).toEqual(['errors', 'gameDay', 'rider', 'trainer']);
     expect(
       await prisma.groomHorseSynergy.findMany({
         where: { horseId: { in: [pressed.horse.id, unpressed.horse.id] } },
@@ -546,11 +549,15 @@ describe('a kind whose pairs cannot be read fails the nightly run', () => {
  * The pid of the nightly pass's rider-pair read, queued behind the barrier on
  * the rider assignment table. Only `assignedPairs('rider')` inside
  * `accrueAssignedStaffFamiliarity` filters active rider assignments by the
- * rider's `retired` flag (`"j0"."retired" = $2` in the SQL Prisma sends);
- * `staffFamiliarityAssignPaths.integration.test.mjs` calls the same pass and
- * runs the same query, so the exclusive game-wide lock (leading docblock) on
- * both files is what guarantees no other test file queues a matching read
- * behind this barrier.
+ * rider's `retired` flag (`"j0"."retired" = $2` in the SQL Prisma sends).
+ * Other test files call the same pass and run the same query (among them
+ * staffFamiliarityAssignPaths, staffFamiliarityNightlyErrors and
+ * affectionateTrait). The doctrine check
+ * `scripts/doctrine-checks/check-game-wide-lock-exclusive.mjs` catalogues
+ * `accrueAssignedStaffFamiliarity`, so every file that calls it, this one
+ * included, holds the game-wide lock exclusive (leading docblock); that is
+ * what guarantees no other test file queues a matching read behind this
+ * barrier.
  */
 async function queuedRiderRead(barrierClient, barrierPid, timeoutMs = 15_000) {
   const deadline = Date.now() + timeoutMs;
