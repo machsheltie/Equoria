@@ -39,6 +39,13 @@ to fix the underlying problem. It is not a license to weaken the check.
   uses `--audit-level=moderate` or stricter (`low`).
 - `check-gates-run-on-prs.sh` — every job named `*-gate` (except those in
   `gates-allowlist.txt`) must run on PRs, not just master.
+- `check-workflows-lint.mjs` — every file in `.github/workflows/` parses as
+  YAML and is a well-formed workflow: known top-level, job, strategy and step
+  keys; `runs-on` and non-empty `steps` (or a reusable-workflow `uses`); one of
+  `run`/`uses` per step; `needs` names real jobs with no cycle; `${{ }}` and
+  `if:` expressions parse with known functions and contexts (Equoria-axyem.6,
+  owner ruling Q-DESK-532 A: replaced actionlint). Fails closed on a missing or
+  empty workflow directory. Optional argv[2] is an alternate repository root.
 - `check-critical-jobs-mirrors.mjs` — the `critical-jobs-ran` skip sentinel in
   `.github/workflows/test.yml` (Equoria-axyem.7) decides whether a `skipped`
   job is a defect or a legitimate exclusion by comparing against `EXPECT_*`

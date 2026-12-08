@@ -251,80 +251,37 @@ edit carries the same exposure. Do both layers below.
 
 ### 1. Static — `check-workflows-lint`
 
-`scripts/doctrine-checks/check-workflows-lint.sh` runs
-[actionlint](https://github.com/rhysd/actionlint) over `.github/workflows/`. It
-is auto-discovered by `run-all.sh`, so the pre-push hook and the Doctrine Gate
-job already run it.
+`scripts/doctrine-checks/check-workflows-lint.mjs` is a small Node check (owner
+ruling Q-DESK-532 A, 2026-12-08: it replaced actionlint, so no external tool is
+installed on the laptop or in CI). It parses every `*.yml` / `*.yaml` file in
+`.github/workflows/` with `js-yaml`, already a root dependency. It is
+auto-discovered by `run-all.sh`, so the pre-push hook and the Doctrine Gate job
+already run it. It fails on:
 
-**actionlint must be installed. The check fails loudly when it is not** — a
-doctrine check that passes because its tool is absent is the silent-skip class
-this epic exists to remove. Pinned floor: **v1.7.12** (newer is accepted).
+- YAML errors: syntax, duplicate keys, more than one document, a file that is
+  not a mapping;
+- unknown top-level keys, a missing `on` or `jobs`, an invalid job id;
+- unknown keys at job, `strategy` and step level; a job without `runs-on` or
+  without a non-empty `steps` list (a job that calls a reusable workflow with
+  `uses` may declare neither);
+- a step without exactly one of `run` / `uses`, a repeated step id;
+- `needs` naming a missing job or the job itself, a `needs` cycle, and a
+  `needs.<job>` expression in a job that does not need `<job>`;
+- `${{ }}` expression syntax: an unterminated `${{`, an empty expression,
+  double-quoted strings, a lone `=`, unbalanced parentheses or brackets,
+  dangling operators, unknown functions and unknown contexts. Job and step
+  `if:` values are checked as expressions even without `${{ }}`.
 
-| Environment          | Install                                                                                                       |
-| -------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Windows (Git Bash)   | `winget install rhysd.actionlint` or `scoop install actionlint`                                               |
-| macOS                | `brew install actionlint`                                                                                     |
-| Any platform with Go | `go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12`                                               |
-| No package manager   | Release binary into the per-user cache below, from <https://github.com/rhysd/actionlint/releases/tag/v1.7.12> |
-| CI                   | The `Install actionlint` step in `.github/workflows/doctrine-gate.yml` (tag-pinned **and** sha256-verified)   |
+It has no allowlist or baseline. A missing `.github/workflows/`, or one with no
+workflow files, fails the check (exit 2) rather than passing it vacuously. The
+planted-violation tests are `backend/__tests__/workflowFilesDoctrine.test.mjs`;
+an alternate repository root can be passed as the first argument to prove a
+planted defect without editing the tree.
 
-**Resolution order: `$ACTIONLINT` -> `actionlint` on `PATH` -> the per-user
-cache.** The cache lives outside the repository, because the repository root is
-a closed enumeration in `docs/REPOSITORY_MAP.md` and a doctrine check is not
-entitled to add a root directory to it:
-
-| Platform | Per-user cache path                                                       |
-| -------- | ------------------------------------------------------------------------- |
-| Windows  | `%LOCALAPPDATA%\equoria\actionlint\<version>\actionlint.exe`              |
-| POSIX    | `${XDG_CACHE_HOME:-$HOME/.cache}/equoria/actionlint/<version>/actionlint` |
-
-```bash
-# Windows Git Bash example
-DEST="$LOCALAPPDATA/equoria/actionlint/1.7.12"
-mkdir -p "$DEST" && cd "$DEST"
-curl -sSL -o al.zip \
-  https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_windows_amd64.zip
-unzip -oj al.zip actionlint.exe && rm al.zip
-```
-
-Several `<version>` directories may coexist; the check picks the highest that
-contains an executable. The version string is parsed as the first `X.Y.Z` in
-`actionlint --version`, and anything unparseable (`(devel)`, empty) is
-**rejected**, never assumed current.
-
-#### Shell inside `run:` blocks (shellcheck)
-
-The check runs actionlint's `shellcheck` integration over every `run:` body
-(Equoria-wwjwc). The 69 findings that once kept it disabled were triaged and
-fixed in the workflows: unquoted `$GITHUB_OUTPUT`/`$GITHUB_STEP_SUMMARY`
-targets quoted (and consecutive appends grouped), `for ... in $(find ...)`
-replaced by a `while read` loop, `kill $(cat ...)` quoted, a variable
-`printf` format replaced by `printf '%b\n'`. The SC1083 hits were never
-`${{ }}` (actionlint substitutes expressions before shellcheck sees them);
-they were git's `@{N}` reflog syntax, now quoted. The only suppressions are
-three line-scoped `# shellcheck disable=SC2034` directives in
-`session-close-validation.yml`, each with its reason.
-
-Hosts differ, and the check says so rather than hiding it:
-
-- **CI** (`GITHUB_ACTIONS=true` or `CI=true`): shellcheck is required. The
-  `ubuntu-latest` image ships it, `doctrine-gate.yml` prints its version, and
-  the check fails if it is missing. This is where the class is gated.
-- **A laptop without shellcheck** (Windows Git Bash has none): the shell lint
-  is skipped with a `NOTICE` on stderr; every other actionlint check runs.
-  Installing shellcheck locally is optional and makes the local run match CI.
-
-`pyflakes` lints only `shell: python` steps, and there are none. It is used
-when on PATH; otherwise the check fails if any workflow declares
-`shell: python`, so a Python step cannot land unlinted.
-
-actionlint's own workflow, expression, and action checks run at full strength,
-with no allowlist, baseline, or `-ignore` regex. A missing or empty
-`.github/workflows/` fails the check rather than passing it vacuously.
-
-Static lint also cannot see a step that references a file which no longer
-exists. That is precisely the `verify_migration.js` defect — which is why layer
-2 is not optional.
+It does not lint shell inside `run:` blocks and does not resolve action
+versions or inputs. It also cannot see a step that references a file which no
+longer exists. That is precisely the `verify_migration.js` defect — which is why
+layer 2 is not optional.
 
 ### 2. Dynamic — run the changed workflow off `master` via `workflow_dispatch`
 
