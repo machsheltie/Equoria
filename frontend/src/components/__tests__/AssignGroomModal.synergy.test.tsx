@@ -3,9 +3,16 @@
  *
  * Verifies:
  *   1. Synergy badge renders per groom row when horseTemperament is non-null
- *      AND the synergy preview is non-zero (positive +X% or negative -X%).
- *   2. Synergy badge is hidden when synergy === 0 (silence-is-golden — no
+ *      AND the pairing's fit is positive or negative, in words only.
+ *   2. Synergy badge is hidden when the fit is neutral (silence-is-golden — no
  *      clutter for non-matching pairs).
+ *
+ * Owner ruling Q-DESK-505 (2026-12-07, Equoria-tj2j9) with q164 (words, not
+ * numbers): the route sends the fit as a word and the chip shows no number.
+ * Old contract: the route sent synergyModifier (0.25 / -0.15) and the chip read
+ * '+25% bonding' / '-15% bonding'. The chip's words are the existing familiarity
+ * phrases ('Personalities suit each other' / 'Personalities clash') until Stacey
+ * answers Equoria-qwuos.
  *   3. Synergy badges are NOT rendered for any groom when horseTemperament is
  *      null (legacy horse) — no fetches fire, no N+1 storm.
  *
@@ -55,19 +62,20 @@ type SynergyResponse = Awaited<ReturnType<typeof groomsApi.getSynergy>>;
 
 const originalFetch = global.fetch;
 
+type Fit = SynergyResponse['fit'];
+
 /**
  * Stub the synergy endpoint. Returns per-pair shapes keyed by groomId:
- *   groomId 1 (patient) — Nervous horse → +25% bonding
- *   groomId 2 (strict)  — Nervous horse → -15% bonding (negative)
+ *   groomId 1 (patient) — Nervous horse → positive
+ *   groomId 2 (strict)  — Nervous horse → negative
  */
-function makeSynergyFetch(synergyByGroomId: Record<number, number>) {
+function makeSynergyFetch(fitByGroomId: Record<number, Fit>) {
   return vi.fn(((url: RequestInfo | URL) => {
     const urlStr = typeof url === 'string' ? url : url.toString();
     const match = urlStr.match(/\/api\/v1\/grooms\/(\d+)\/horses\/(\d+)\/synergy/);
     if (match) {
       const groomId = Number(match[1]);
-      const modifier = synergyByGroomId[groomId] ?? 0;
-      const pct = Math.round(modifier * 100);
+      const fit = fitByGroomId[groomId] ?? 'neutral';
       return Promise.resolve({
         ok: true,
         status: 200,
@@ -75,15 +83,9 @@ function makeSynergyFetch(synergyByGroomId: Record<number, number>) {
           Promise.resolve({
             success: true,
             data: {
-              synergyModifier: modifier,
+              fit,
               temperament: 'Nervous',
               personality: groomId === 1 ? 'patient' : 'strict',
-              message:
-                modifier > 0
-                  ? `+${pct}% bonding: ${groomId === 1 ? 'Patient' : 'Strict'} groom × Nervous horse`
-                  : modifier < 0
-                    ? `${pct}% bonding: ${groomId === 1 ? 'Patient' : 'Strict'} groom × Nervous horse`
-                    : 'No synergy',
             } satisfies SynergyResponse,
           }),
       } as Response);
@@ -149,35 +151,40 @@ describe('AssignGroomModal — Synergy Preview (Equoria-atb6)', () => {
     vi.restoreAllMocks();
   });
 
-  test('renders positive synergy badge when temperament present + matching personality', async () => {
+  test('renders positive synergy badge in words when temperament present + matching personality', async () => {
     renderModal({
       horseTemperament: 'Nervous',
-      fetchImpl: makeSynergyFetch({ 1: 0.25, 2: 0 }), // patient=+25%, strict=0 for test
+      fetchImpl: makeSynergyFetch({ 1: 'positive', 2: 'neutral' }),
     });
 
     // Wait for the patient groom's badge to render
     const badges = await screen.findAllByTestId('groom-row-synergy-badge');
     expect(badges.length).toBe(1);
     expect(badges[0]).toHaveAttribute('data-synergy-sign', 'positive');
-    expect(badges[0]).toHaveTextContent('+25% bonding');
+    expect(badges[0]).toHaveTextContent('Personalities suit each other');
+    // Q-DESK-505 + q164: no number, percentage or tooltip behind the words.
+    expect(badges[0].textContent).not.toMatch(/\d|%/);
+    expect(badges[0]).not.toHaveAttribute('title');
   });
 
-  test('renders negative synergy badge when modifier < 0', async () => {
+  test('renders negative synergy badge in words when the fit is negative', async () => {
     renderModal({
       horseTemperament: 'Nervous',
-      fetchImpl: makeSynergyFetch({ 1: 0, 2: -0.15 }), // strict=-15% for Nervous
+      fetchImpl: makeSynergyFetch({ 1: 'neutral', 2: 'negative' }),
     });
 
     const badges = await screen.findAllByTestId('groom-row-synergy-badge');
     expect(badges.length).toBe(1);
     expect(badges[0]).toHaveAttribute('data-synergy-sign', 'negative');
-    expect(badges[0]).toHaveTextContent('-15% bonding');
+    expect(badges[0]).toHaveTextContent('Personalities clash');
+    expect(badges[0].textContent).not.toMatch(/\d|%/);
+    expect(badges[0]).not.toHaveAttribute('title');
   });
 
-  test('hides synergy badge entirely when modifier === 0 (silence-is-golden)', async () => {
+  test('hides synergy badge entirely when the fit is neutral (silence-is-golden)', async () => {
     renderModal({
       horseTemperament: 'Nervous',
-      fetchImpl: makeSynergyFetch({ 1: 0, 2: 0 }),
+      fetchImpl: makeSynergyFetch({ 1: 'neutral', 2: 'neutral' }),
     });
 
     // Wait for the modal + grooms to render
@@ -189,7 +196,7 @@ describe('AssignGroomModal — Synergy Preview (Equoria-atb6)', () => {
   });
 
   test('does NOT fire synergy fetches when horseTemperament is null', async () => {
-    const fetchSpy = makeSynergyFetch({ 1: 0.25, 2: 0.25 });
+    const fetchSpy = makeSynergyFetch({ 1: 'positive', 2: 'positive' });
     renderModal({ horseTemperament: null, fetchImpl: fetchSpy });
 
     await screen.findByText('Sarah Johnson');

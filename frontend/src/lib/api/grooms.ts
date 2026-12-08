@@ -79,13 +79,13 @@ export const groomsApi = {
     apiClient.post<{ success: boolean }>('/api/v1/groom-assignments', data),
   deleteAssignment: (assignmentId: number) =>
     apiClient.delete<{ success: boolean }>(`/api/v1/groom-assignments/${assignmentId}`),
-  // Equoria-w1vq — temperament x personality synergy preview for a groom/horse pair
+  // Equoria-w1vq — temperament x personality synergy preview for a groom/horse pair.
+  // Q-DESK-505 + q164 (Equoria-tj2j9): the fit arrives as a word, never a number.
   getSynergy: (groomId: number, horseId: number) =>
     apiClient.get<{
-      synergyModifier: number;
+      fit: 'positive' | 'neutral' | 'negative';
       temperament: string | null;
       personality: GroomPersonality | null;
-      message: string;
     }>(`/api/v1/grooms/${groomId}/horses/${horseId}/synergy`),
   // Equoria-cbkw — backend returns { success, groom: profile }; no .data key
   // so apiClient.get returns the whole body. Caller reads `.groom`.

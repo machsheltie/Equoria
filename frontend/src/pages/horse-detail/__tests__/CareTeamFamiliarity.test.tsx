@@ -18,6 +18,11 @@ const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
  * the days assigned together, the day's gain and how it adds up (authored
  * labels only). Driven through the real hooks against HTTP-level MSW overrides
  * of the real endpoints.
+ *
+ * Owner ruling Q-DESK-505 (2026-12-07, Equoria-tj2j9) with q164 (words, not
+ * numbers): the read's breakdown lines carry words only and the list shows them
+ * without points. Old contract: each line carried points and the list read
+ * 'Time together +2', 'Personalities suit each other +1' and so on.
  */
 
 const HORSE: Horse = {
@@ -81,11 +86,11 @@ const relationships = [
       accrued: true,
       gain: 3,
       breakdown: [
-        { key: 'timeTogether', label: 'Time together', points: 2 },
-        { key: 'insecureFirstDays', label: 'Insecure', points: -1 },
-        { key: 'personalityMatch', label: 'Personalities suit each other', points: 1 },
-        { key: 'affectionate', label: 'Affectionate', points: 2 },
-        { key: 'dailyLimit', label: 'Daily limit', points: -1 },
+        { key: 'timeTogether', label: 'Time together' },
+        { key: 'insecureFirstDays', label: 'Insecure' },
+        { key: 'personalityMatch', label: 'Personalities suit each other' },
+        { key: 'affectionate', label: 'Affectionate' },
+        { key: 'dailyLimit', label: 'Daily limit' },
       ],
     },
   },
@@ -100,7 +105,7 @@ const relationships = [
     today: {
       accrued: false,
       gain: 2,
-      breakdown: [{ key: 'timeTogether', label: 'Time together', points: 2 }],
+      breakdown: [{ key: 'timeTogether', label: 'Time together' }],
     },
   },
   {
@@ -168,12 +173,16 @@ describe('Care Team familiarity (Equoria-40uae)', () => {
       .getAllByRole('listitem')
       .map((li) => li.textContent);
     expect(lines).toEqual([
-      'Time together +2',
-      'Insecure -1',
-      'Personalities suit each other +1',
-      'Affectionate +2',
-      'Daily limit -1',
+      'Time together',
+      'Insecure',
+      'Personalities suit each other',
+      'Affectionate',
+      'Daily limit',
     ]);
+    // Q-DESK-505 + q164: no fit or bonding number beside any reason.
+    for (const line of lines) {
+      expect(line).not.toMatch(/\d/);
+    }
     // Never a stored code name.
     expect(note.textContent).not.toMatch(/timeTogether|insecureFirstDays|personalityMatch/);
   });

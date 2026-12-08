@@ -65,9 +65,14 @@ interface AssignGroomModalProps {
 /**
  * Equoria-atb6 (31D-FE-2) — Synergy preview badge for a single groom row.
  *
- * Renders +X% bonding / −X% bonding chip when synergy is non-zero. Hides
- * when synergy is 0 (silence-is-golden — no clutter for non-matching pairs)
+ * Renders the pairing's fit in words when it is positive or negative. Hides
+ * when the fit is neutral (silence-is-golden — no clutter for non-matching pairs)
  * or when the synergy preview hasn't loaded yet.
+ *
+ * Owner ruling Q-DESK-505 (2026-12-07, Equoria-tj2j9) with q164 (words, not
+ * numbers): no percentage and no tooltip. Old contract: '+25% bonding' with the
+ * route's '+25% bonding (Nervous x patient)' message as the title. The words are
+ * the familiarity panel's existing phrases until Stacey answers Equoria-qwuos.
  *
  * The hook is per-pair which means N grooms = N HTTP requests on first
  * paint, but each is cached separately (5 min staleTime in the hook), and
@@ -77,23 +82,21 @@ interface AssignGroomModalProps {
  */
 const SynergyBadge: React.FC<{ groomId: number; horseId: number }> = ({ groomId, horseId }) => {
   const { data } = useGroomHorseSynergy(groomId, horseId);
-  if (!data || data.synergyModifier === 0) return null;
+  if (!data || (data.fit !== 'positive' && data.fit !== 'negative')) return null;
 
-  const pct = Math.round(data.synergyModifier * 100);
-  const sign = data.synergyModifier > 0 ? 'positive' : 'negative';
+  const sign = data.fit;
   // Role tokens replace the raw emerald/rose palette (D-11/D-12)
   const colorClass =
     sign === 'positive'
       ? 'bg-[var(--badge-success-bg)] border-[var(--role-success-border)] text-[var(--status-success)]'
       : 'bg-[var(--badge-danger-bg)] border-[var(--role-danger-border)] text-[var(--status-danger)]';
-  const label = `${pct > 0 ? '+' : ''}${pct}% bonding`;
+  const label = sign === 'positive' ? 'Personalities suit each other' : 'Personalities clash';
 
   return (
     <span
       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[var(--radius-sm)] border text-xs font-medium ${colorClass}`}
       data-testid="groom-row-synergy-badge"
       data-synergy-sign={sign}
-      title={data.message}
     >
       <Sparkles size={10} aria-hidden="true" />
       {label}

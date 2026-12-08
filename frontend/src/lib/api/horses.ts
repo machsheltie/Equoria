@@ -94,13 +94,12 @@ export interface HorseDisciplineScore {
 
 /**
  * One line of a familiarity day's breakdown (Equoria-40uae): an authored label
- * ('Time together', 'Affectionate') and the points it adds or takes away.
- * `key` is for the code only; players read `label`.
+ * ('Time together', 'Affectionate'). `key` is for the code only; players read
+ * `label`. No points (Q-DESK-505 + q164, Equoria-tj2j9: words, not numbers).
  */
 export interface StaffFamiliarityLine {
   key: string;
   label: string;
-  points: number;
 }
 
 /**

@@ -22,6 +22,8 @@
  * the horse knows them: the pair's familiarity out of 100, the days they have
  * spent assigned together, and the day's gain with how it adds up. Read from
  * the horse's own familiarity read; its failure leaves the staff lines alone.
+ * The reasons are listed in words only, with no points beside them (Q-DESK-505
+ * with q164, Equoria-tj2j9; old contract: 'Personalities suit each other +1').
  */
 
 import React from 'react';
@@ -65,8 +67,8 @@ const comingWhen = (staffType: StaffFamiliarity['staffType']) =>
   staffType === 'groom' ? "with today's grooming" : 'overnight';
 
 /**
- * "Familiarity 12 of 100 · 6 days together · +3 today", and how today's gain
- * adds up. Shows nothing while loading or before the pair has a record; says so
+ * "Familiarity 12 of 100 · 6 days together · +3 today", and the reasons behind
+ * today's gain, in words. Shows nothing while loading or before the pair has a record; says so
  * plainly when the read failed.
  */
 const FamiliarityNote: React.FC<{
@@ -105,9 +107,7 @@ const FamiliarityNote: React.FC<{
             <summary>How today adds up</summary>
             <ul>
               {today.breakdown.map((line) => (
-                <li key={line.key}>
-                  {line.label} {signed(line.points)}
-                </li>
+                <li key={line.key}>{line.label}</li>
               ))}
             </ul>
           </details>
