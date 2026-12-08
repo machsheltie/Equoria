@@ -27,17 +27,30 @@
 //       trait.
 //   T8  Reverse scan of backend production code: every trait named in an effect gate
 //       (isTraitActive(x, 'name'), activeTraits.has('name'), a ...TraitKey = 'name'
-//       constant, a rule's trait: / byTrait: 'name', or a name a beneficial / detrimental
-//       list can hold) must be a roster trait, and the file must be registered for that
-//       trait in the matrix (consumer, appliedBy or advertisedBy). A ghost name or an
-//       unregistered consumer fails. A beneficial / detrimental list is found as a property
-//       value, a shorthand property, an assignment (x.beneficial = …) or a push / unshift /
-//       concat / splice, and resolved through ternaries (both branches), || and ?? (both
-//       sides), && (the right side), parentheses, array literals and spreads, quoted names,
-//       Object.freeze(…), .filter(…) / .slice(…), and identifiers bound by a const in the
-//       same file or by one exported const elsewhere (a braveTraitKey resolves to 'brave').
-//       Anything else (a call result, a let, a parameter, a ['beneficial'] key) cannot be
-//       resolved and FAILS unless unresolvedAdvertisementAllowlist names it with a reason.
+//       constant, a rule's trait: / byTrait: 'name', a name a beneficial / detrimental list
+//       can hold, or a name tested through the gate's own list API) must be a roster trait,
+//       and the file must be registered for that trait in the matrix (consumer, appliedBy or
+//       advertisedBy). A ghost name or an unregistered consumer fails.
+//       - A beneficial / detrimental list is found as a property value, a shorthand
+//         property, an assignment (x.beneficial = …) or a push / unshift / concat / splice,
+//         and resolved through ternaries (both branches), || and ?? (both sides), && (the
+//         right side), parentheses, array literals and spreads, quoted names,
+//         Object.freeze(…), .filter(…) / .slice(…), and identifiers bound by a const in the
+//         same file or by one exported const elsewhere (a braveTraitKey resolves to 'brave').
+//         A const list is also followed through what grows it in that file: .push, .unshift,
+//         .splice, .concat and an index assignment. A const list handed to a call or aliased
+//         to another name (const other = list) could be grown unseen, so it FAILS. Anything
+//         else (a call result, a let, a parameter, a ['beneficial'] key) cannot be resolved
+//         and FAILS unless unresolvedAdvertisementAllowlist names it with a reason.
+//       - In a file that reads the gate, a key tested through the gate's API is read too:
+//         the second argument of isTraitActive(…), and the argument of .includes( / .has( on
+//         an activeTraitKeys(…) / activeTraitSet(…) result, on a variable bound from one,
+//         or on a variable named like a trait list (activeTraits, traitKeys, shownTraits).
+//         A quoted name, a const bound to a quoted name, a ...TraitKey constant and a
+//         <rule>.trait read from a frozen rule constant are held to the matrix like any
+//         other; a key it cannot resolve (a parameter, a loop variable, a member of another
+//         object, a table looped through isTraitActive) FAILS unless gateKeyAllowlist names
+//         it with a reason.
 //   T9  Every trait the reveal settings give a rule (curiousBoost, braveDesensitization,
 //       groomCareSwitchOff, activeTraitSwitchOff) is on the roster and has a matrix effect
 //       that names that setting.
@@ -45,19 +58,35 @@
 //       dormant trait lists except the functions rawTraitListAllowlist names, each with a
 //       reason (the gate itself, the roster, the reveal ladder and its writers, inheritance,
 //       display of revealed names, a maintenance backfill). A read is a property access
-//       (m.positive, m?.dormant), a quoted key (m['hidden']), a destructured key
-//       (const { negative } = m, ({ positive }) => …), a list name passed as an argument or
-//       looped over (read(m, 'positive'), ['positive', 'negative']), or a call to a display
-//       helper that hands back a raw list (visibleTraitKeys, dormantTraitKeys,
-//       hiddenTraitSet). Each read is attributed to its top-level function (or class
+//       (m.positive, m?.dormant), a quoted key (m['hidden']), a destructured key at any
+//       nesting depth, in a declaration or a parameter (const { negative } = m,
+//       ({ epigeneticModifiers: { positive } }) => …), a list name passed as an argument or
+//       looped over (read(m, 'positive'), ['positive', 'negative']), or a call to a helper
+//       that hands back a raw list (visibleTraitKeys, dormantTraitKeys, hiddenTraitSet,
+//       collectActiveTraits). Each read is attributed to its top-level function (or class
 //       method); a read in any other function fails, in any file, gate user or not. A read
 //       line that also names a roster trait (a quoted name or a ...TraitKey) fails even
 //       inside an allowlisted function: a trait decision made on the raw list. An allowlist
-//       entry that matches no read is stale and fails. Not seen: a single list name held in
-//       a variable and used as a computed key (const key = 'dormant'; m[key]),
-//       Object.values / Object.entries over the whole column, and, inside an allowlisted
-//       function, a raw list read on one line and tested for a trait on a later line; the
-//       integration test inactiveTraitsInertEverywhere is the behavioural backstop there.
+//       entry that matches no read is stale and fails.
+//
+// STATED LIMITS (shapes the check does not see; each is backed only by the integration test
+// inactiveTraitsInertEverywhere, and only for the consumers that exist today):
+//   - a single list name held in a variable and used as a computed key
+//     (const key = 'dormant'; m[key]), a template-literal key (m[`positive`]), and a list
+//     name inside raw SQL or a JSON path (epigenetic_modifiers->'positive');
+//   - Object.values / Object.entries over the whole column;
+//   - inside an allowlisted function, a raw list read on one line and tested for a trait on
+//     a later line; the allowlist is per top-level function, so createFoalFromPregnancy
+//     (361 lines) and evaluateHorseTraitReveal (155) are allowlisted whole;
+//   - a list name reached through an alias of the destructured object
+//     (const { epigeneticModifiers: mods } = h; const { positive } = mods is seen, but
+//     const mods = h.epigeneticModifiers; mods['pos' + 'itive'] is not);
+//   - a const list grown in another file after import, a const list aliased through a
+//     ternary (const other = c ? list : []), and a table of trait bonuses whose keys are
+//     read without going through the gate's API;
+//   - a gate key tested outside a file that reads the gate by name, unless the receiver is
+//     named like a trait list (a literal tested on traitKeys in a file that never calls the
+//     gate is checked; an unreadable key there is not reported).
 //
 // Source is read through a small lexer (lexSource): comments are dropped and string,
 // template and regex text is blanked, so a permission string like 'traits.hidden.view' or a
@@ -373,8 +402,32 @@ export function lineOwners(blank) {
 }
 
 const listNames = 'positive|negative|hidden|dormant';
-const listKey = new RegExp(`(?:^|,)\\s*(?:${listNames})\\s*(?=[,:=]|$)`);
+const listKey = new RegExp(`(?:^|[{,])\\s*(?:${listNames})\\s*(?=[,:=}]|$)`);
 const quotedList = `(['"])(?:${listNames})\\1`;
+
+/**
+ * Each `{ … }` that is a destructuring pattern in blanked text (after const / let / var and
+ * followed by `=`, or a parameter list's last parameter followed by `) =>` / `) {`), with the
+ * pattern text (nested braces included) when a list name is a key anywhere inside it.
+ */
+function destructuringPatterns(blank) {
+  const found = [];
+  for (let open = blank.indexOf('{'); open !== -1; open = blank.indexOf('{', open + 1)) {
+    const close = matchingBracket(blank, open);
+    if (close === -1) {
+      continue;
+    }
+    const before = blank.slice(Math.max(0, open - 12), open);
+    const after = blank.slice(close + 1, close + 40);
+    const declared = /\b(?:const|let|var)\s*$/.test(before) && /^\s*=(?!=)/.test(after);
+    const parameter = /^\s*(?:=\s*\{\s*\}\s*)?\)\s*(?:=>|\{)/.test(after);
+    const pattern = blank.slice(open + 1, close);
+    if ((declared || parameter) && listKey.test(pattern)) {
+      found.push({ index: open, pattern });
+    }
+  }
+  return found;
+}
 
 /** Each way a line can read a horse's raw trait lists, on lexSource views. */
 const rawReadForms = [
@@ -386,20 +439,10 @@ const rawReadForms = [
   },
   // m['hidden']
   { form: 'quoted key', view: 'code', re: new RegExp(`\\[\\s*${quotedList}\\s*\\]`, 'g') },
-  // const { negative } = m
-  {
-    form: 'destructuring',
-    view: 'blank',
-    re: /\b(?:const|let|var)\s*\{([^{}]*)\}\s*=/g,
-    keys: true,
-  },
-  // ({ positive }) => …, function f({ positive }) { … }
-  {
-    form: 'destructuring',
-    view: 'blank',
-    re: /\{([^{}]*)\}\s*(?:=\s*\{\s*\}\s*)?\)\s*(?:=>|\{)/g,
-    keys: true,
-  },
+  // const { negative } = m, const { epigeneticModifiers: { positive = [] } = {} } = h,
+  // ({ positive }) => …, function f({ epigeneticModifiers: { positive } }) { … }; a list
+  // name as a key at any nesting depth inside the pattern
+  { form: 'destructuring', view: 'blank', find: destructuringPatterns },
   // read(m, 'positive'), or a list of list names to loop over: ['positive', 'negative']
   {
     form: 'list-name argument',
@@ -415,7 +458,7 @@ const rawReadForms = [
   {
     form: 'display list helper',
     view: 'blank',
-    re: /(?<!function\s+)\b(?:visibleTraitKeys|dormantTraitKeys|hiddenTraitSet)\s*\(/g,
+    re: /(?<!function\s+)\b(?:visibleTraitKeys|dormantTraitKeys|hiddenTraitSet|collectActiveTraits)\s*\(/g,
   },
 ];
 
@@ -446,16 +489,21 @@ export function rawTraitListReads(text) {
     return lo + 1;
   };
   const byLine = new Map();
-  for (const { form, view, re, keys } of rawReadForms) {
+  const note = (line, form) => {
+    if (!byLine.has(line)) {
+      byLine.set(line, new Set());
+    }
+    byLine.get(line).add(form);
+  };
+  for (const { form, view, re, find } of rawReadForms) {
+    if (find) {
+      for (const { index } of find(views[view])) {
+        note(lineOf(index), form);
+      }
+      continue;
+    }
     for (const match of views[view].matchAll(re)) {
-      if (keys && !match[1].split(/(?=,)/).some((part) => listKey.test(part))) {
-        continue;
-      }
-      const line = lineOf(match.index + (match[0].length - match[0].trimStart().length));
-      if (!byLine.has(line)) {
-        byLine.set(line, new Set());
-      }
-      byLine.get(line).add(form);
+      note(lineOf(match.index + (match[0].length - match[0].trimStart().length)), form);
     }
   }
   return [...byLine.entries()]
@@ -559,7 +607,168 @@ export const rawTraitListAllowlist = Object.freeze([
  */
 export const unresolvedAdvertisementAllowlist = Object.freeze([]);
 
+/**
+ * Trait keys handed to the active-trait gate (isTraitActive(m, key), activeTraitKeys(m)
+ * .includes(key), activeTraitSet(m).has(key)) that the check cannot resolve to a quoted
+ * name, by file and the exact key text (whitespace collapsed), each with its reason. A key
+ * the check can read is held to the matrix; an unreadable one needs a reason here.
+ */
+export const gateKeyAllowlist = Object.freeze([
+  {
+    file: `${traitsDir}/rules/activeTraitState.mjs`,
+    expression: 'trait',
+    reason: "the active-trait gate itself: isTraitActive(modifiers, trait) takes the caller's key",
+  },
+  {
+    file: `${traitsDir}/rules/activeTraitSwitchOff.mjs`,
+    expression: 'rule.byTrait',
+    reason:
+      'the switch-off rule names its trigger trait in traitRevealSettings; T9 holds every rule trait to the roster and a matrix effect',
+  },
+  {
+    file: `${traitsDir}/rules/activeTraitSwitchOff.mjs`,
+    expression: 'trait',
+    reason:
+      'the switch-off rule loops the traitRevealSettings entries; T9 holds each key to the roster and a matrix effect',
+  },
+  {
+    file: `${traitsDir}/services/traitRevealEngine.mjs`,
+    expression: 'boost.trait',
+    reason:
+      'the curiousBoost rule names its trait in traitRevealSettings; T9 holds it to the roster and a matrix effect',
+  },
+  {
+    file: 'backend/services/staffGrowthService.mjs',
+    expression: 'item.value',
+    reason:
+      "display only: a staff growth item's trait value is profile data, matched to name the item; it applies no effect (the shared riderGrowthPoints consumer does)",
+  },
+]);
+
 const collapse = (s) => s.replace(/\s+/g, ' ').trim();
+
+const growMethods = new Set(['push', 'unshift', 'concat', 'splice']);
+const notACall = new Set([
+  'if',
+  'for',
+  'while',
+  'switch',
+  'catch',
+  'return',
+  'typeof',
+  'await',
+  'in',
+  'of',
+]);
+const harmlessCallee = new Set([
+  'Object.freeze',
+  'Array.isArray',
+  'Boolean',
+  'String',
+  'JSON.stringify',
+]);
+
+/** Top-level argument ranges [from, to) of the call whose `(` is at `open`. */
+function argumentRanges(blank, open, close) {
+  const ranges = [];
+  let from = open + 1;
+  while (from < close) {
+    const end = Math.min(expressionEnd(blank, from), close);
+    ranges.push([from, end]);
+    from = end + 1;
+  }
+  return ranges;
+}
+
+/**
+ * What a const list binding grows by after its initializer, across `views`: the values
+ * added by .push / .unshift / .splice / .concat and by an index assignment, and whether the
+ * binding is used in a way that could grow it unseen (passed to a call, or aliased to another
+ * name), which the caller fails closed on.
+ * @returns {{expressions: {code:string, blank:string}[], opaque: boolean}}
+ */
+function bindingGrowth(name, views) {
+  const { code, blank } = views;
+  const expressions = [];
+  let opaque = false;
+  const slice = (from, to) => ({ code: code.slice(from, to), blank: blank.slice(from, to) });
+  for (const m of blank.matchAll(new RegExp(`(?<![\\w$.])${escape(name)}(?![\\w$])`, 'g'))) {
+    const end = m.index + name.length;
+    const before = blank.slice(0, m.index).trimEnd();
+    const after = blank.slice(end);
+    if (/\b(?:const|let|var)$/.test(before) && /^\s*=(?!=)/.test(after)) {
+      continue; // a declaration of the binding
+    }
+    const member = /^\s*(?:\?\.|\.)\s*([A-Za-z_$][\w$]*)\s*(\()?/.exec(after);
+    if (member) {
+      if (member[2] && growMethods.has(member[1])) {
+        const open = end + member[0].length - 1;
+        const close = matchingBracket(blank, open);
+        if (close === -1) {
+          opaque = true;
+          continue;
+        }
+        let ranges = argumentRanges(blank, open, close);
+        if (member[1] === 'splice') {
+          ranges = ranges.slice(2);
+        }
+        if (ranges.length > 0) {
+          const [from] = ranges[0];
+          const [, to] = ranges.at(-1);
+          expressions.push({
+            code: `[${code.slice(from, to)}]`,
+            blank: `[${blank.slice(from, to)}]`,
+          });
+        }
+      }
+      continue; // any other member read (.length, .filter, .map, .includes) cannot grow it
+    }
+    const index = /^\s*\[/.exec(after);
+    if (index) {
+      const open = end + index[0].length - 1;
+      const close = matchingBracket(blank, open);
+      const assign = close === -1 ? null : /^\s*=(?![=>])/.exec(blank.slice(close + 1));
+      if (assign) {
+        const start = close + 1 + assign[0].length;
+        expressions.push(slice(start, expressionEnd(blank, start)));
+      }
+      continue;
+    }
+    if (before.endsWith('=') && !/[=!<>]=$/.test(before)) {
+      opaque = true; // aliased: const other = name
+      continue;
+    }
+    // Enclosing opener: a call's argument list hands the binding to code that may grow it.
+    let depth = 0;
+    let opener = -1;
+    for (let i = m.index - 1; i >= 0; i--) {
+      if (')]}'.includes(blank[i])) {
+        depth++;
+      } else if ('([{'.includes(blank[i])) {
+        if (depth === 0) {
+          opener = i;
+          break;
+        }
+        depth--;
+      }
+    }
+    if (opener !== -1 && blank[opener] === '(') {
+      const callee = /([\w$.]+)\s*$/.exec(blank.slice(0, opener));
+      if (!callee) {
+        continue; // a grouping parenthesis
+      }
+      const head = blank.slice(0, callee.index).trimEnd();
+      const close = matchingBracket(blank, opener);
+      const afterClose = close === -1 ? '' : blank.slice(close + 1).trimStart();
+      const definition =
+        /\bfunction\*?$/.test(head) || afterClose.startsWith('=>') || afterClose.startsWith('{');
+      if (!notACall.has(callee[1]) && !harmlessCallee.has(callee[1]) && !definition) {
+        opaque = true;
+      }
+    }
+  }
+  return { expressions, opaque };
+}
 
 /**
  * The names a beneficial / detrimental value expression can hold.
@@ -722,12 +931,23 @@ function resolveListExpression(expr, ctx) {
     for (const home of homes) {
       const start = home.at.index + home.at[0].length;
       const end = expressionEnd(home.views.blank, start);
+      const homeCtx = { ...deeper, file: home.file, seen };
       add(
         resolveListExpression(
           { code: home.views.code.slice(start, end), blank: home.views.blank.slice(start, end) },
-          { ...deeper, file: home.file, seen }
+          homeCtx
         )
       );
+      // A string or a frozen list cannot grow; only a mutable list needs the growth scan.
+      const initializer = home.views.blank.slice(start, end).trim();
+      const fixed = /^(['"`]) *\1$/.test(initializer) || /^Object\.freeze\s*\(/.test(initializer);
+      const grown = fixed ? { expressions: [], opaque: false } : bindingGrowth(blank, home.views);
+      if (grown.opaque) {
+        add(fail());
+      }
+      for (const expression of grown.expressions) {
+        add(resolveListExpression(expression, homeCtx));
+      }
     }
     return out;
   }
@@ -841,6 +1061,117 @@ function settingTraits(settings) {
   return named;
 }
 
+const traitListName = /^(?:\w*[tT]raits|traitKeys|traitSet)$/;
+
+/**
+ * The trait keys a trait-effect file hands to the active-trait gate's own API: the second
+ * argument of isTraitActive(…), and the argument of .includes( / .has( on an
+ * activeTraitKeys(…) / activeTraitSet(…) result, a variable bound from one, or a variable
+ * whose name says it holds traits (activeTraits, traitKeys, shownTraits). A quoted name, or a
+ * name a const (in the file, or a ...TraitKey constant anywhere) binds to a quoted name,
+ * is `names`; anything else is `unresolved`, with its source text.
+ * @param {string} text
+ * @param {Map<string,string>} keyConstants - ...TraitKey constant name to its trait name
+ * @returns {{strict:Set<string>, loose:Set<string>, unresolved:Set<string>}}
+ */
+export function gateKeyUses(text, keyConstants = new Map()) {
+  const strict = new Set();
+  const loose = new Set();
+  const unresolved = new Set();
+  const { code, blank } = lexSource(text);
+  const bound = new Set();
+  for (const m of blank.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/g)) {
+    const start = m.index + m[0].length;
+    if (
+      /\b(?:activeTraitKeys|activeTraitSet)\s*\(/.test(
+        blank.slice(start, expressionEnd(blank, start))
+      )
+    ) {
+      bound.add(m[1]);
+    }
+  }
+  const resolveKey = (from, to, into) => {
+    const expression = collapse(code.slice(from, to));
+    const quoted = /^(['"])([A-Za-z]+)\1$/.exec(expression);
+    if (quoted) {
+      into.add(quoted[2]);
+      return;
+    }
+    const ruleTrait = /^([A-Za-z_$][\w$]*)\.trait$/.exec(expression);
+    if (ruleTrait) {
+      const rule = new RegExp(
+        `\\bconst\\s+${escape(ruleTrait[1])}\\s*=\\s*(?:Object\\.freeze\\(\\s*)?\\{\\s*trait:\\s*(['"])([A-Za-z]+)\\1`
+      ).exec(code);
+      if (rule) {
+        into.add(rule[2]);
+        return;
+      }
+    }
+    if (/^[A-Za-z_$][\w$]*$/.test(expression)) {
+      const name = escape(expression);
+      const declared = [...blank.matchAll(new RegExp(`\\b(?:const|let|var)\\s+${name}\\s*=`, 'g'))];
+      const literals = [
+        ...code.matchAll(
+          new RegExp(`\\bconst\\s+${name}\\s*=\\s*(['"])([A-Za-z]+)\\1\\s*[;,\\n]`, 'g')
+        ),
+      ];
+      if (declared.length > 0 && literals.length === declared.length) {
+        literals.forEach((l) => into.add(l[2]));
+        return;
+      }
+      if (declared.length === 0 && keyConstants.has(expression)) {
+        into.add(keyConstants.get(expression));
+        return;
+      }
+    }
+    unresolved.add(expression);
+  };
+  const firstArgument = (open) => {
+    const close = matchingBracket(blank, open);
+    return close === -1 ? null : (argumentRanges(blank, open, close)[0] ?? null);
+  };
+  for (const m of blank.matchAll(/(?<![\w$.])(?<!function\s+)isTraitActive\s*\(/g)) {
+    const open = m.index + m[0].length - 1;
+    const close = matchingBracket(blank, open);
+    const second = close === -1 ? undefined : argumentRanges(blank, open, close)[1];
+    if (second) {
+      resolveKey(second[0], second[1], strict);
+    }
+  }
+  for (const m of blank.matchAll(/\.\s*(?:includes|has)\s*\(/g)) {
+    const open = m.index + m[0].length - 1;
+    // the receiver: a call result `gate(…)`, `new Set(gate(…))`, or a dotted name
+    let receiver = '';
+    let at = m.index;
+    if (blank[at - 1] === ')') {
+      let depth = 0;
+      for (let i = at - 1; i >= 0; i--) {
+        if (blank[i] === ')') {
+          depth++;
+        } else if (blank[i] === '(' && --depth === 0) {
+          receiver = blank.slice(i, at);
+          const callee = /([\w$.]+)\s*$/.exec(blank.slice(0, i));
+          receiver = `${callee ? callee[1] : ''}${receiver}`;
+          break;
+        }
+      }
+      if (!/\b(?:activeTraitKeys|activeTraitSet)\s*\(/.test(receiver)) {
+        continue;
+      }
+    } else {
+      const name = /([\w$]+)$/.exec(blank.slice(0, at));
+      if (!name || !(bound.has(name[1]) || traitListName.test(name[1]))) {
+        continue;
+      }
+    }
+    const argument = firstArgument(open);
+    if (argument) {
+      resolveKey(argument[0], argument[1], loose);
+    }
+  }
+  return { strict, loose, unresolved };
+}
+
 /**
  * Trait names an effect gate in `text` refers to.
  *
@@ -851,10 +1182,14 @@ function settingTraits(settings) {
  * same rule and list shapes in other files, where the words may be something else (a groom
  * personality list, a coat-genetics "trait"): only roster names among them are checked.
  * @param {string} text
+ * Keys handed to the gate's own API (gateKeyUses) are added too: an isTraitActive key is strict,
+ * a .includes / .has key on an active-trait list is loose, and a key that cannot be resolved
+ * is returned in `unresolvedKeys`.
  * @param {{names:string[]}[]} [advertised] - advertisedLists for the same file
- * @returns {{strict:Set<string>, loose:Set<string>}}
+ * @param {Map<string,string>} [keyConstants] - ...TraitKey constants across the backend
+ * @returns {{strict:Set<string>, loose:Set<string>, unresolvedKeys:Set<string>}}
  */
-export function gatedTraitNames(text, advertised = []) {
+export function gatedTraitNames(text, advertised = [], keyConstants = new Map()) {
   const strict = new Set();
   const loose = new Set();
   const code = codeLines(text).join('\n');
@@ -868,6 +1203,13 @@ export function gatedTraitNames(text, advertised = []) {
       strict.add(match[1]);
     }
   }
+  let unresolvedKeys = new Set();
+  const uses = gateKeyUses(text, keyConstants);
+  uses.loose.forEach((name) => loose.add(name));
+  if (traitEffectFile) {
+    uses.strict.forEach((name) => strict.add(name));
+    unresolvedKeys = uses.unresolved;
+  }
   const contextual = traitEffectFile ? strict : loose;
   for (const match of code.matchAll(/\b(?:trait|byTrait):\s*'([A-Za-z]+)'/g)) {
     contextual.add(match[1]);
@@ -875,7 +1217,7 @@ export function gatedTraitNames(text, advertised = []) {
   for (const list of advertised) {
     list.names.forEach((name) => contextual.add(name));
   }
-  return { strict, loose };
+  return { strict, loose, unresolvedKeys };
 }
 
 /**
@@ -894,6 +1236,7 @@ export function traitEffectParityProblems({
   readTest,
   rawReadAllowlist = rawTraitListAllowlist,
   advertisementAllowlist = unresolvedAdvertisementAllowlist,
+  gateKeys = gateKeyAllowlist,
 }) {
   const problems = [];
   const roster = new Set(rosterIds);
@@ -1094,6 +1437,17 @@ export function traitEffectParityProblems({
       .filter((entry) => typeof entry?.reason === 'string' && entry.reason.trim())
       .map((entry) => `${entry.file}#${collapse(entry.expression ?? '')}`)
   );
+  const allowedKeys = new Set(
+    gateKeys
+      .filter((entry) => typeof entry?.reason === 'string' && entry.reason.trim())
+      .map((entry) => `${entry.file}#${collapse(entry.expression ?? '')}`)
+  );
+  const traitKeyConstants = new Map();
+  for (const rel of files.keys()) {
+    for (const m of views(rel).code.matchAll(/\b([a-zA-Z]*TraitKey)\s*=\s*'([A-Za-z]+)'/g)) {
+      traitKeyConstants.set(m[1], m[2]);
+    }
+  }
   for (const [rel, text] of files) {
     const advertised = /\b(?:beneficial|detrimental)\b/.test(text)
       ? advertisedLists(rel, files, views)
@@ -1107,7 +1461,14 @@ export function traitEffectParityProblems({
         }
       }
     }
-    const { strict, loose } = gatedTraitNames(text, advertised);
+    const { strict, loose, unresolvedKeys } = gatedTraitNames(text, advertised, traitKeyConstants);
+    for (const expression of unresolvedKeys) {
+      if (!allowedKeys.has(`${rel}#${expression}`)) {
+        problems.push(
+          `T8 ${rel}: a trait key given to the active-trait gate cannot be resolved (${expression}); use a quoted name or a ...TraitKey constant, or add it to gateKeyAllowlist with a reason`
+        );
+      }
+    }
     for (const name of new Set([...strict, ...[...loose].filter((n) => roster.has(n))])) {
       if (!roster.has(name)) {
         problems.push(`T8 ${rel} gives an effect to "${name}", which is not a roster trait`);
@@ -1118,12 +1479,6 @@ export function traitEffectParityProblems({
   }
 
   // T10
-  const traitKeyConstants = new Map();
-  for (const rel of files.keys()) {
-    for (const m of views(rel).code.matchAll(/\b([a-zA-Z]*TraitKey)\s*=\s*'([A-Za-z]+)'/g)) {
-      traitKeyConstants.set(m[1], m[2]);
-    }
-  }
   const allowed = new Map();
   for (const entry of rawReadAllowlist) {
     const label = `${entry?.file} ${JSON.stringify(entry?.functions)}`;
@@ -1137,7 +1492,7 @@ export function traitEffectParityProblems({
   }
   for (const [rel, text] of files) {
     if (
-      !/\b(?:positive|negative|hidden|dormant|visibleTraitKeys|dormantTraitKeys|hiddenTraitSet)\b/.test(
+      !/\b(?:positive|negative|hidden|dormant|visibleTraitKeys|dormantTraitKeys|hiddenTraitSet|collectActiveTraits)\b/.test(
         text
       )
     ) {

@@ -138,19 +138,34 @@ to fix the underlying problem. It is not a license to weaken the check.
   there or for a name off the roster. Advertising is any `beneficial` /
   `detrimental` list (property, shorthand, assignment or push), resolved
   through ternaries, `||` / `??` / `&&`, spreads, quoted names and `const`
-  identifiers (in the file, or one exported elsewhere); a list it cannot
-  resolve fails unless `unresolvedAdvertisementAllowlist` names it with a
-  reason. Per decision (T10): no production function reads a horse's raw
-  `positive` / `negative` / `hidden` / `dormant` lists (property access,
-  optional chaining, a quoted key, destructuring, a list name passed or looped
-  over, or the `visibleTraitKeys` / `dormantTraitKeys` / `hiddenTraitSet`
-  helpers) unless `rawTraitListAllowlist` names that file and top-level
-  function with a reason (the gate, the roster, the reveal ladder and its
-  writers, inheritance, display, a backfill); a raw-read line that names a
-  roster trait fails even there, and a stale allowlist entry fails. Not seen: a
-  single list name held in a variable as a computed key, `Object.values` over
-  the column, and a split read-then-test inside an allowlisted function (the
-  integration test `inactiveTraitsInertEverywhere` covers behaviour). Its
+  identifiers (in the file, or one exported elsewhere), and through what grows
+  a const list (`.push`, `.unshift`, `.splice`, `.concat`, an index
+  assignment); a list it cannot resolve, or a const list handed to a call or
+  aliased, fails unless `unresolvedAdvertisementAllowlist` names it with a
+  reason. In a file that reads the gate, a key tested through the gate's own
+  API (`isTraitActive(m, key)`, `.includes(key)` / `.has(key)` on an
+  `activeTraitKeys(…)` / `activeTraitSet(…)` result, a variable bound from one,
+  or a variable named like a trait list) is held to the matrix; a key it cannot
+  resolve (a parameter, a loop variable, a table looped through
+  `isTraitActive`) fails unless `gateKeyAllowlist` names it with a reason. Per
+  decision (T10): no production function reads a horse's raw `positive` /
+  `negative` / `hidden` / `dormant` lists (property access, optional chaining,
+  a quoted key, destructuring at any nesting depth in a declaration or a
+  parameter, a list name passed or looped over, or the `visibleTraitKeys` /
+  `dormantTraitKeys` / `hiddenTraitSet` / `collectActiveTraits` helpers) unless
+  `rawTraitListAllowlist` names that file and top-level function with a reason
+  (the gate, the roster, the reveal ladder and its writers, inheritance,
+  display, a backfill); a raw-read line that names a roster trait fails even
+  there, and a stale allowlist entry fails. Not seen (stated limits): a single
+  list name held in a variable or a template literal used as a computed key, a
+  list name inside raw SQL or a JSON path, `Object.values` over the column, a
+  split read-then-test inside an allowlisted function (the allowlist is per
+  top-level function, so `createFoalFromPregnancy` and `evaluateHorseTraitReveal`
+  are allowlisted whole), a const list grown in another file after import or
+  aliased through a ternary, and a table of trait bonuses whose keys are read
+  without going through the gate's API. The integration test
+  `inactiveTraitsInertEverywhere` covers behaviour for the consumers that
+  exist today. Its
   behaviour is proven by `backend/__tests__/traitEffectParityDoctrine.test.mjs`.
 - `check-railway-migrate-failfast.mjs` — the Railway start command in
   `.railway/railway.ts` (`start:` / `startCommand:`; plus a legacy

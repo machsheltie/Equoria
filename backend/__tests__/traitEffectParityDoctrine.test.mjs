@@ -402,3 +402,171 @@ describe('a raw trait list read outside the gate is reported (T10)', () => {
     expect(problems.filter(p => p.includes('planted/notRaw'))).toEqual([]);
   });
 });
+
+describe('round 2: lists grown after their initializer, nested destructuring, and gate-API effects', () => {
+  const disc = 'backend/modules/competition/rules/disciplineConfig.mjs';
+  const liveReturn = ['  return {', '    beneficial: braveFavorsDiscipline(discipline) ? [braveTraitKey] : [],'].join(
+    '\n',
+  );
+
+  const replantDiscipline = body =>
+    planted(input => {
+      const text = input.files.get(disc);
+      expect(text).toContain(liveReturn);
+      input.files.set(disc, text.replace(liveReturn, body));
+    });
+
+  it("T8: 'focused' pushed onto a const list after its initializer is advertised", () => {
+    const problems = replantDiscipline(
+      [
+        '  const favored = [];',
+        '  if (braveFavorsDiscipline(discipline)) favored.push(braveTraitKey);',
+        "  favored.push('focused');",
+        '  return {',
+        '    beneficial: favored,',
+      ].join('\n'),
+    );
+    expectProblem(
+      problems,
+      /^T8 backend\/modules\/competition\/rules\/disciplineConfig\.mjs gives "focused" an effect/,
+    );
+  });
+
+  it("T8: 'focused' added by shorthand property, unshift, splice, concat or an index assignment", () => {
+    for (const grow of [
+      "beneficial.unshift('focused');",
+      "beneficial.splice(0, 0, 'focused');",
+      "beneficial.concat(['focused']);",
+      "beneficial[1] = 'focused';",
+      "beneficial.push(...['focused']);",
+    ]) {
+      const problems = replantDiscipline(
+        [
+          '  const beneficial = braveFavorsDiscipline(discipline) ? [braveTraitKey] : [];',
+          `  ${grow}`,
+          '  return {',
+          '    beneficial,',
+        ].join('\n'),
+      );
+      expectProblem(
+        problems,
+        /^T8 backend\/modules\/competition\/rules\/disciplineConfig\.mjs gives "focused" an effect/,
+      );
+    }
+  });
+
+  it('T8: a const list handed to another function or aliased fails closed', () => {
+    for (const hand of ['addExtras(favored);', 'const alias = favored;\n  alias.push(extra());']) {
+      const problems = replantDiscipline(
+        ['  const favored = [];', `  ${hand}`, '  return {', '    beneficial: favored,'].join('\n'),
+      );
+      expectProblem(
+        problems,
+        /^T8 backend\/modules\/competition\/rules\/disciplineConfig\.mjs: a beneficial list cannot be resolved/,
+      );
+    }
+  });
+
+  it('T8: a const list that is only read and returned still resolves', () => {
+    const problems = replantDiscipline(
+      [
+        '  const favored = [];',
+        '  if (braveFavorsDiscipline(discipline)) favored.push(braveTraitKey);',
+        '  return {',
+        '    beneficial: favored,',
+      ].join('\n'),
+    );
+    expect(problems.filter(p => p.startsWith('T8'))).toEqual([]);
+  });
+
+  it('T10: nested destructuring of epigeneticModifiers, with or without defaults, in declarations and parameters', () => {
+    const problems = planted(input => {
+      input.files.set(
+        'backend/modules/planted/nestedRaw.mjs',
+        [
+          'export function a(horse) {',
+          '  const { epigeneticModifiers: { positive = [] } = {} } = horse;',
+          "  return positive.includes('heart') ? 3 : 0;",
+          '}',
+          'export const b = horses => horses.map(({ epigeneticModifiers: { positive } }) => positive);',
+          'export function c(horse) {',
+          '  const { epigeneticModifiers: { negative } } = horse;',
+          '  return negative;',
+          '}',
+          'export function d({ epigeneticModifiers: { dormant } = {} } = {}) {',
+          '  return dormant;',
+          '}',
+          '',
+        ].join('\n'),
+      );
+    });
+    for (const [line, fn] of [
+      [2, 'a'],
+      [5, 'b'],
+      [7, 'c'],
+      [10, 'd'],
+    ]) {
+      expectProblem(problems, new RegExp(`^T10 backend/modules/planted/nestedRaw\\.mjs:${line} ${fn} reads`));
+    }
+  });
+
+  it('T10: a call to collectActiveTraits is a raw read', () => {
+    const problems = planted(input => {
+      input.files.set(
+        'backend/modules/planted/listedAsActive.mjs',
+        "export const f = m => collectActiveTraits(m).includes('heart');\n",
+      );
+    });
+    expectProblem(problems, /^T10 backend\/modules\/planted\/listedAsActive\.mjs:1 f reads/);
+  });
+
+  it('T8: an effect gated through the gate list API must be registered for that trait', () => {
+    const shapes = {
+      keysIncludes: "const bonus = m => (activeTraitKeys(m).includes('focused') ? 3 : 0);",
+      setHas: "const bonus = m => (activeTraitSet(m).has('focused') ? 3 : 0);",
+      constantKey: "const focused = 'focused';\nconst bonus = m => (isTraitActive(m, focused) ? 3 : 0);",
+      derivedSet: "const keys = activeTraitKeys(m0);\nconst bonus = () => (keys.includes('focused') ? 3 : 0);",
+      newSet: "const set = new Set(activeTraitKeys(m0));\nconst bonus = () => (set.has('focused') ? 3 : 0);",
+    };
+    for (const [name, body] of Object.entries(shapes)) {
+      const problems = planted(input => {
+        input.files.set(
+          'backend/modules/planted/gateApi.mjs',
+          `import { activeTraitKeys, activeTraitSet, isTraitActive } from '../traits/index.mjs';\nconst m0 = {};\n${body}\n`,
+        );
+      });
+      expect([
+        name,
+        problems.filter(p => /^T8 backend\/modules\/planted\/gateApi\.mjs gives "focused"/.test(p)).length > 0,
+      ]).toEqual([name, true]);
+    }
+  });
+
+  it('T8: a table of trait bonuses looped through the gate fails unless allowlisted', () => {
+    const problems = planted(input => {
+      input.files.set(
+        'backend/modules/planted/gateTable.mjs',
+        [
+          "import { isTraitActive } from '../traits/index.mjs';",
+          'const bonuses = { focused: 3, curious: 2 };',
+          'export const total = m => Object.entries(bonuses).reduce((sum, [trait, points]) => sum + (isTraitActive(m, trait) ? points : 0), 0);',
+          '',
+        ].join('\n'),
+      );
+    });
+    expectProblem(
+      problems,
+      /^T8 backend\/modules\/planted\/gateTable\.mjs: a trait key given to the active-trait gate cannot be resolved/,
+    );
+  });
+
+  it('T8: a gate key registered for the trait in the matrix passes', () => {
+    const problems = planted(input => {
+      input.files.set(
+        'backend/modules/training/services/focusedTraining.mjs',
+        `${input.files.get('backend/modules/training/services/focusedTraining.mjs')}\nexport const again = m => activeTraitKeys(m).includes('focused');\n`,
+      );
+    });
+    expect(problems.filter(p => /focusedTraining\.mjs gives "focused"/.test(p))).toEqual([]);
+  });
+});
