@@ -725,10 +725,16 @@ describe('bounds and transactions', () => {
     expect((await pair.groom(horse.id, groom.id)).score).toBe(100);
   });
 
-  it('a groom pair stored above the scale (before familiarity) counts as 100 and gains nothing', async () => {
+  // Equoria-zchsq. OLD CONTRACT: a groom pair stored at 110 (from before the 0..100
+  // scale) was read as 100. NEW RULING (the bead's database check, migration
+  // 20261208090000_groom_pair_score_range): the database refuses any score above
+  // 100 and the migration capped stored ones, so 110 can no longer be planted
+  // (refusal proved in grooms/__tests__/groomPairScoreRange). The same outcome is
+  // kept for a full pair carrying many sessions.
+  it('a groom pair already at the 100 ceiling with many sessions gains nothing', async () => {
     const { horse, groom } = await groomedHorse('overScale', 'patient', { temperament: 'Nervous' });
     await prisma.groomHorseSynergy.create({
-      data: { groomId: groom.id, horseId: horse.id, synergyScore: 110, sessionsTogether: 20 },
+      data: { groomId: groom.id, horseId: horse.id, synergyScore: 100, sessionsTogether: 20 },
     });
     await groomHorse({ horseId: horse.id, now: day(61) });
     expect(await pair.groom(horse.id, groom.id)).toMatchObject({
