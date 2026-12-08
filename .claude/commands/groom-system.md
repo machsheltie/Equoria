@@ -33,26 +33,31 @@ The groom system manages professional caretakers for foals with:
 
 ### Endpoints
 
-- `POST /api/grooms/hire` - Hire new groom
-- `POST /api/grooms/assign` - Assign groom to foal
-- `POST /api/grooms/interact` - Record interaction
-- `GET /api/grooms/user/:userid` - Get user's grooms
-- `GET /api/grooms/definitions` - System configurations
+All groom routes are mounted under `/api/v1` and need a signed-in player
+(see `backend/app/routers.mjs`).
 
-### Test Coverage
+- `GET /api/v1/groom-marketplace` - Grooms for hire (`POST /api/v1/groom-marketplace/hire` hires one)
+- `POST /api/v1/groom-assignments` - Assign a groom to a horse (`groomId`, `horseId`, optional `replacePrimary`)
+- `GET /api/v1/groom-assignments` - The player's assignments; `DELETE /api/v1/groom-assignments/:assignmentId` ends one
+- `POST /api/v1/grooms/care/:horseId/groom` - "Groom horse", the daily care press
+- `GET /api/v1/grooms/user/:userId` - Get user's grooms
 
-- 22 API tests (100% pass rate)
-- Complete business logic validation
-- Comprehensive edge case coverage
+Retired, do not use: `POST /api/grooms/hire` (404), `POST /api/grooms/assign` (404,
+replaced by `POST /api/v1/groom-assignments`), `POST /api/grooms/interact` (410,
+replaced by "Groom horse"), `GET /api/grooms/definitions` (404).
+
+### Tests
+
+- `backend/modules/grooms/__tests__/`
 
 ---
 
-**Load full documentation:**
+**Load the live implementation:**
 
 ```bash
-# API test plan
-cat .claude/docs/api/GROOM_API_TEST_PLAN.md
+# Routes (each route file lists its endpoints)
+ls backend/modules/grooms/routes/
 
-# System implementation
-cat backend/.claude/docs/systems/groom-system.md
+# Services
+ls backend/modules/grooms/services/
 ```

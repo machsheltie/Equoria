@@ -126,8 +126,9 @@ export async function countActiveAssignments(client, groomIds) {
  * Serialize every writer that is about to seat a horse with THIS groom.
  *
  * Equoria-95yrv fix round 1 (F1). The cap was a count followed by a create, with
- * nothing between them: two `POST /api/grooms/assign` requests for a groom at nine
- * horses both counted nine, both passed, and both created — eleven active
+ * nothing between them: two assignment requests (then `POST /api/grooms/assign`,
+ * retired by Equoria-s6cd0; the one door now is `POST /api/v1/groom-assignments`)
+ * for a groom at nine horses both counted nine, both passed, and both created — eleven active
  * assignments past the cap, with nothing ever bringing it back. The guard and the
  * write it guards must be one atomic act.
  *
@@ -191,7 +192,10 @@ export async function assertGroomHasRoomForAnotherHorse(client, groomId, groomNa
   }
 }
 
-/** The player-facing refusal, in one place so both doors say the same thing. */
+/**
+ * The player-facing refusal, in one place so the assignment pre-check
+ * (groomAssignmentService) and the in-transaction refusal above say the same thing.
+ */
 export function atCapacityMessage(groomName) {
   return (
     `${groomName} is already caring for ${maxHorsesPerGroom} horses, which is as many as ` +

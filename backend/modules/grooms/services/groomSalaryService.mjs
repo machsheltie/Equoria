@@ -106,8 +106,8 @@ import {
   countActiveAssignments,
 } from './groomFeeBasisService.mjs';
 
-// Equoria-95yrv: the two reads over the rows this pass writes live next door, for
-// the same reason the retirement statistics do. Re-exported so nothing moves.
+// Equoria-95yrv: the two reads over the rows this pass writes live next door, in
+// groomSalaryReadService. Re-exported so nothing moves.
 export { getSalaryPaymentHistory, calculateUserSalaryCost } from './groomSalaryReadService.mjs';
 
 export {
