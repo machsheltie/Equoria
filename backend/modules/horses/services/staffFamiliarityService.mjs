@@ -49,7 +49,7 @@ import {
 /**
  * Where each kind's pair lives. `fields` names the store's columns for the
  * familiarity score, the days gained, and when the pair began; `startingScore`
- * is null where the store keeps no starting score (the groom pair predates it).
+ * is null where the store keeps no starting score (the groom pair keeps none).
  */
 const tables = Object.freeze({
   groom: Object.freeze({
@@ -111,7 +111,7 @@ function pairWhere(table, horseId, staffId) {
   return { [table.pairKey]: { horseId, [table.staffKey]: staffId } };
 }
 
-/** A stored score inside 0..100 (a groom pair from before the scale can sit above it). */
+/** A stored score inside 0..100 (the database check keeps every pair there; the clamp guards the arithmetic). */
 const boundedScore = value =>
   Math.min(familiarityRules.scoreMax, Math.max(familiarityRules.scoreMin, Number(value) || 0));
 

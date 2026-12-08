@@ -140,12 +140,16 @@ describe('getGroomProfile synergy records carry no promised effects (Equoria-car
       }),
     });
 
-    // Score 110: above every old effect threshold (25, 50, 100).
+    // Equoria-zchsq. OLD CONTRACT: the pair was planted at 110 and read back as 110
+    // (above every old effect threshold 25, 50, 100). NEW RULING (the bead's database
+    // check, migration 20261208090000_groom_pair_score_range): a stored score is 0..100
+    // and the database refuses 110, so the pair is planted at the ceiling, 100. What
+    // the test is about is unchanged: the stored value is returned as is, no effects.
     await prisma.groomHorseSynergy.create({
       data: {
         groomId: seGroom.id,
         horseId: seHorse.id,
-        synergyScore: 110,
+        synergyScore: 100,
         sessionsTogether: 20,
         lastAssignedAt: new Date(),
       },
@@ -161,12 +165,12 @@ describe('getGroomProfile synergy records carry no promised effects (Equoria-car
     return cleanup.run();
   }, 30000);
 
-  it('reads the stored synergy at score 110 and attaches no bond, trait or nameplate effect', async () => {
+  it('reads the stored synergy at the score 100 ceiling and attaches no bond, trait or nameplate effect', async () => {
     const result = await getGroomProfile(seGroom.id);
     expect(result.success).toBe(true);
     const synergy = result.groom.synergyRecords.find(s => s.horseId === seHorse.id);
     expect(synergy).toBeDefined();
-    expect(synergy.synergyScore).toBe(110);
+    expect(synergy.synergyScore).toBe(100);
     expect(synergy.sessionsTogether).toBe(20);
     expect(synergy.horse).toEqual({ id: seHorse.id, name: seHorse.name });
     expect(synergy).not.toHaveProperty('effects');
