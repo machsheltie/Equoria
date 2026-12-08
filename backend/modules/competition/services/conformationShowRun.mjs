@@ -26,7 +26,7 @@
 
 import logger from '../../../utils/logger.mjs';
 import { recordSettledResultTotals } from '../../../utils/monthlyTotals.mjs';
-import { sameGameClockDaysLater } from '../../../utils/gameTime.mjs';
+import { gameDayIndex, sameGameClockDaysLater } from '../../../utils/gameTime.mjs';
 import { recordStaffShowsTx } from '../../../services/staffGrowthService.mjs';
 import {
   lockUserRowTx,
@@ -394,7 +394,7 @@ async function runHeldShow(tx, show, { now, rng }) {
   }
   const entries = await repairHeldEntries(tx, hold.entries);
   const stillBroken = entries.filter(f => f.broken.length > 0);
-  if (stillBroken.length > 0 && now < new Date(hold.withdrawAfter)) {
+  if (stillBroken.length > 0 && gameDayIndex(now) < gameDayIndex(new Date(hold.withdrawAfter))) {
     return holdClass(tx, show, { ...hold, entries });
   }
   const withdrawn = stillBroken;

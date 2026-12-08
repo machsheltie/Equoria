@@ -312,7 +312,11 @@ describe('conformation shows never apply normal traits (Q-DESK-450)', () => {
         data: { showId: show.id, horseId: horse.id, userId: owner.id, groomId: groom.id },
       });
     }
-    const settled = await executeConformationShow(show.id);
+    // Luck of 1-10% is ruled for Conformation (owner, Q-DESK-478 and the score
+    // design), so each horse rolls its own luck. Pin the roll to one value so the
+    // two horses get equal luck and any score difference could only come from a
+    // trait. The assertion is unchanged: normal traits change nothing.
+    const settled = await executeConformationShow(show.id, { rng: () => 0.5 });
     expect(settled).toHaveLength(2);
     const results = await resultsOf(show.id);
     expect(Number(results.get(horses.allFour.id).score)).toBe(Number(results.get(horses.plain.id).score));

@@ -16,7 +16,7 @@
  * The arithmetic is in ../rules/conformationShowRules.mjs.
  */
 
-import { visibleTraitKeys } from '../../traits/index.mjs';
+import { activeTraitSet } from '../../horses/index.mjs';
 import {
   calendarDateDayIndex,
   gameDayIndex,
@@ -96,7 +96,7 @@ export function showHandlingFor(items, horse) {
   return showHandlingPoints(items, {
     temperament: horse.temperament,
     breedId: horse.breedId ?? null,
-    activeTraitKeys: visibleTraitKeys(horse.epigeneticModifiers),
+    activeTraitKeys: [...activeTraitSet(horse.epigeneticModifiers)],
   });
 }
 

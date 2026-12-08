@@ -173,6 +173,15 @@ describe('Show Handling (Q-G6-FINAL)', () => {
     expect(shown.points).toBe(19.5);
     expect(hidden.points).toBe(17.5);
   });
+
+  it('R counts only active traits: a trait listed revealed and also dormant or hidden matches nothing', () => {
+    const items = [{ kind: 'trait', value: 'brave', sign: 'positive' }];
+    const withFlags = epigeneticModifiers =>
+      showHandlingFor(items, { temperament: 'Calm', breedId: 5, epigeneticModifiers }).points;
+    expect(withFlags({ positive: ['brave'], negative: [], hidden: [], dormant: [] })).toBe(19.5);
+    expect(withFlags({ positive: ['brave'], negative: [], hidden: [], dormant: ['brave'] })).toBe(17.5);
+    expect(withFlags({ positive: ['brave'], negative: [], hidden: ['brave'], dormant: [] })).toBe(17.5);
+  });
 });
 
 describe('Turnout (Q-DESK-479) and Readiness (Q-DESK-480/481)', () => {

@@ -126,6 +126,8 @@ export {
   getHorseStaffFamiliarity,
   openStaffFamiliarityTx,
 } from './services/staffFamiliarityService.mjs';
+// The repo's one active-trait gate (revealed, and not hidden or dormant), for scorers elsewhere.
+export { activeTraitSet } from './services/staffFamiliarityRules.mjs';
 // Equoria-40uae.4: the familiarity accrual checks a claimed foal enrichment against the
 // grooms module's foal care schedule, which the app layer registers at start-up.
 export { registerFoalCareSchedule } from './services/foalCarePort.mjs';
