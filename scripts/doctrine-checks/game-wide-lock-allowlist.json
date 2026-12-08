@@ -86,6 +86,10 @@
     {
       "file": "backend/__tests__/helpers/gameWideSuiteLockExclusive.test.mjs",
       "reason": "The test environment's own self-test: proves a file with the exclusive pragma holds only the exclusive game-wide lock. It runs no job; it is exclusive to be observed."
+    },
+    {
+      "file": "backend/modules/competition/__tests__/settlementMonthlyTotalsDeadlock.integration.test.mjs",
+      "reason": "Its verdict is whether one settlement waits while another is held behind a row lock. Another suite's table lock (a CREATE TRIGGER on shows in CI's other worker) queued behind the held settlement and the second settlement queued behind that request, so it was counted waiting on nothing the first held (Equoria-kly8b, CI run 48014763289). It runs no job; it is exclusive so no other suite's statement joins the queue it observes."
     }
   ],
   "cronNamesNotAllRow": [
