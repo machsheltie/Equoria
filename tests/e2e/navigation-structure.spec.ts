@@ -53,8 +53,6 @@ test.describe('Persistent 5-Realm Shell — desktop (1440px)', () => {
     await expect(
       submenu.getByRole('link', { name: 'Bridleway Clothiers', exact: true })
     ).toBeVisible();
-    await expect(submenu.getByRole('link', { name: 'Breeding Specialist', exact: true })).toBeVisible();
-    await expect(submenu.getByRole('link', { name: 'Bridleway Clothiers', exact: true })).toBeVisible();
 
     await page.keyboard.press('Escape');
     await expect(submenu).not.toBeVisible();

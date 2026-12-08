@@ -2,11 +2,15 @@
  * BreedingSpecialistPage & BridlewayClothiersPage — World destinations
  * (owner ruling 2026-12-07, BF-02-WORLD-DESTINATIONS; Equoria-rouwz).
  *
- * Breeding Specialist mirrors VeterinarianPage (PageHero + World breadcrumb +
- * service panel + About aside linking to /vet and /stable). Bridleway Clothiers
- * mirrors TackShopPage & PremiumShopPage (golden PageHero + World breadcrumb +
- * Coming soon panel + About aside linking to /tack-shop). Zero invented fees,
- * fake items, or placeholder checkout buttons.
+ * Both places are on the World menu but not open yet. Their pages must say so
+ * truthfully and promise only what the owner has ruled:
+ * - Breeding Specialist (Q-DESK-472..476): a job premium players will offer,
+ *   giving a report on a chosen mare and stallion; services, prices and design
+ *   are still pending (Equoria-omqzc / Equoria-7w8nw). No game-run consultation,
+ *   no fees, no odds.
+ * - Bridleway Clothiers (BF-01-11, Q-DESK-467): rider attire shop that opens
+ *   after the avatar creator; single pieces (show jacket, shirt, breeches,
+ *   boots, helmet, gloves). No items for sale yet, so no buy buttons.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -17,9 +21,14 @@ import BreedingSpecialistPage from '../BreedingSpecialistPage';
 import BridlewayClothiersPage from '../BridlewayClothiersPage';
 import WorldHubPage from '../WorldHubPage';
 
+// Words that would claim a mechanic, price or system the owner has not ruled for these
+// places, plus the game-wide banned weather/stress vocabulary.
+const unruledClaims =
+  /consultation|readiness|lineage care|odds|foal preview|price|fee|coins|seasonal|seamstress|harness|weather|stress/i;
+
 describe('BreedingSpecialistPage', () => {
-  it('renders the Vet-style hero, World breadcrumb, honest Coming soon panel, and Stable/Vet guidance', () => {
-    render(
+  it('says truthfully that the office is not open yet and points to breeding in the Stable', () => {
+    const { container } = render(
       <MemoryRouter>
         <BreedingSpecialistPage />
       </MemoryRouter>
@@ -29,16 +38,17 @@ describe('BreedingSpecialistPage', () => {
       screen.getByRole('heading', { level: 1, name: 'Breeding Specialist' })
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'World' })).toHaveAttribute('href', '/world');
-    expect(screen.getByTestId('breeding-specialist-services')).toHaveTextContent(/coming soon/i);
+    expect(screen.getByTestId('breeding-specialist-services')).toHaveTextContent(/not open yet/i);
     expect(screen.getByRole('link', { name: 'Vet Clinic' })).toHaveAttribute('href', '/vet');
     expect(screen.getByRole('link', { name: 'Stable' })).toHaveAttribute('href', '/stable');
     expect(screen.getByRole('button', { name: 'Go to Stable' })).toBeInTheDocument();
+    expect(container).not.toHaveTextContent(unruledClaims);
   });
 });
 
 describe('BridlewayClothiersPage', () => {
-  it('renders the Tack-Shop-style hero, World breadcrumb, Coming soon panel, and Tack Shop cross-link', () => {
-    render(
+  it('says truthfully that the shop is coming soon, names only ruled pieces, and sells nothing yet', () => {
+    const { container } = render(
       <MemoryRouter>
         <BridlewayClothiersPage />
       </MemoryRouter>
@@ -49,27 +59,27 @@ describe('BridlewayClothiersPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'World' })).toHaveAttribute('href', '/world');
     expect(screen.getByTestId('bridleway-clothiers-coming-soon')).toHaveTextContent('Coming soon');
+    expect(screen.getByTestId('bridleway-clothiers-coming-soon')).toHaveTextContent(/avatar/i);
     expect(screen.getByRole('link', { name: 'Tack Shop' })).toHaveAttribute('href', '/tack-shop');
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByText(/buy|purchase|checkout|subscribe/i)).not.toBeInTheDocument();
+    expect(container).not.toHaveTextContent(unruledClaims);
   });
 });
 
 describe('WorldHubPage — Breeding Specialist & Bridleway Clothiers destinations', () => {
-  it('lists both new World locations and links to their live routes', () => {
+  it('lists both new World locations, links to their routes, and describes them without unruled claims', () => {
     render(
       <MemoryRouter>
         <WorldHubPage />
       </MemoryRouter>
     );
 
-    expect(screen.getByTestId('location-card-breeding-specialist')).toHaveAttribute(
-      'href',
-      '/breeding-specialist'
-    );
-    expect(screen.getByTestId('location-card-bridleway-clothiers')).toHaveAttribute(
-      'href',
-      '/bridleway-clothiers'
-    );
+    const specialist = screen.getByTestId('location-card-breeding-specialist');
+    const clothiers = screen.getByTestId('location-card-bridleway-clothiers');
+    expect(specialist).toHaveAttribute('href', '/breeding-specialist');
+    expect(clothiers).toHaveAttribute('href', '/bridleway-clothiers');
+    expect(specialist).not.toHaveTextContent(unruledClaims);
+    expect(clothiers).not.toHaveTextContent(unruledClaims);
   });
 });

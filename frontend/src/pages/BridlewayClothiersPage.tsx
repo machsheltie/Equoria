@@ -1,12 +1,12 @@
 /**
- * BridlewayClothiersPage — World > Bridleway Clothiers (owner ruling 2026-12-07,
- * BF-02-WORLD-DESTINATIONS; Equoria-rouwz, Equoria-e31ko.3).
+ * BridlewayClothiersPage — World > Bridleway Clothiers (owner rulings BF-01-11
+ * and BF-02-WORLD-DESTINATIONS 2026-12-07; Equoria-rouwz, Equoria-e31ko.3).
  *
- * Modeled on TackShopPage & PremiumShopPage: PageHero (golden mood) with World
- * breadcrumb, an honest "Coming soon" shop panel (no fake items or invented
- * prices while player avatars and the clothier catalog are built under
- * Equoria-e31ko), and an "About Bridleway Clothiers" aside explaining its
- * separation from the Tack Shop.
+ * Laid out like TackShopPage and PremiumShopPage: PageHero (golden mood) with a
+ * World breadcrumb, an honest "Coming soon" panel and a short aside. The owner
+ * ruled (Q-DESK-467) that the shop opens after the avatar creator
+ * (Equoria-e31ko.1) and sells single rider pieces; until then there are no
+ * items, prices or buy buttons here.
  */
 
 import React from 'react';
@@ -21,7 +21,7 @@ const BridlewayClothiersPage: React.FC = () => (
   <div className="min-h-screen" data-testid="bridleway-clothiers-page">
     <PageHero
       title="Bridleway Clothiers"
-      subtitle="Rider outfits, show apparel, and seasonal attire tailored for your avatar"
+      subtitle="Show attire for riders"
       mood="golden"
       icon={<Shirt className="w-7 h-7 text-[var(--gold-400)]" />}
     >
@@ -43,21 +43,20 @@ const BridlewayClothiersPage: React.FC = () => (
           variant="unavailable"
           icon={<Shirt className="w-8 h-8" aria-hidden="true" />}
           title="Coming soon"
-          description="Bridleway Clothiers is stocking its rider outfits and seasonal avatar attire. Check back soon."
+          description="Bridleway Clothiers opens once rider avatars arrive. It will dress your avatar in show jackets, shirts, breeches, boots, helmets and gloves."
         />
       </Surface>
 
       <Surface variant="panel" as="aside" className="mt-10 text-sm text-[var(--text-muted)]">
         <h3 className="font-semibold text-[var(--text-primary)] mb-2">About Bridleway Clothiers</h3>
         <ul className="space-y-1 list-disc list-inside">
-          <li>Dedicated to rider clothing, show attire, and seasonal outfits for player avatars</li>
+          <li>Clothing for riders only</li>
           <li>
-            Looking for horse saddles, bridles, or harnesses? Visit the{' '}
+            Looking for saddles or bridles? Visit the{' '}
             <Link to="/tack-shop" className="text-role-link underline">
               Tack Shop
             </Link>
           </li>
-          <li>Future Seamstress-crafted rider apparel will connect right here</li>
         </ul>
       </Surface>
     </PageContainer>

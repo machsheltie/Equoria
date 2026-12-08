@@ -46,7 +46,7 @@ const worldLocations: LocationCardProps[] = [
   {
     id: 'bridleway-clothiers',
     name: 'Bridleway Clothiers',
-    description: 'Rider outfits, show apparel, and seasonal attire tailored for your avatar.',
+    description: 'Show attire for riders. Opens once rider avatars arrive.',
     icon: '🧥',
     href: '/bridleway-clothiers',
     paintingGradient: 'var(--world-gradient-clothiers)',
@@ -65,8 +65,7 @@ const worldLocations: LocationCardProps[] = [
   {
     id: 'breeding-specialist',
     name: 'Breeding Specialist',
-    description:
-      'Breeding consultations, mare readiness guidance, and lineage care for your stable.',
+    description: 'Reports on the mare and stallion you have in mind. Not open yet.',
     icon: '🧬',
     href: '/breeding-specialist',
     paintingGradient: 'var(--world-gradient-breeding)',

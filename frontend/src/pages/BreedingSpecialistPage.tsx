@@ -1,13 +1,19 @@
 /**
  * BreedingSpecialistPage — World > Breeding Specialist (owner ruling 2026-12-07,
- * BF-02-WORLD-DESTINATIONS; Equoria-rouwz, Equoria-em7s3).
+ * BF-02-WORLD-DESTINATIONS; Equoria-rouwz).
  *
- * Modeled on VeterinarianPage: PageHero with World breadcrumb, a centered
- * service panel (honest "Coming soon" until specialist consultation services
- * are designed and priced by the owner — no invented fees or fake bookings),
- * and an "About the Breeding Specialist" aside panel linking to the Stable
- * (where breeding takes place) and the Vet Clinic (where color genetics panels
- * are run).
+ * Laid out like VeterinarianPage: PageHero with World breadcrumb, a centered
+ * service panel and an aside. The office is not open yet. The owner ruled
+ * (Q-DESK-472..476) that the Breeding Specialist is a job premium players offer,
+ * that it returns a report on a chosen mare and stallion and never creates a
+ * breeding, and that its services, prices and screens are designed later with
+ * that player job (Equoria-omqzc, World page Equoria-7w8nw). So this page
+ * promises only the report and sends players to where breeding happens today:
+ * no game-run services, no fees, no odds.
+ *
+ * The aside's breeding rules mirror backend/modules/horses/services/
+ * breedingPairRules.mjs (ages 3-20, dam rests 7 days after foaling, neither
+ * horse in Bad health).
  */
 
 import React from 'react';
@@ -25,7 +31,7 @@ const BreedingSpecialistPage: React.FC = () => {
     <div className="min-h-screen" data-testid="breeding-specialist-page">
       <PageHero
         title="Breeding Specialist"
-        subtitle="Breeding consultations, mare readiness guidance, and lineage care for your stable"
+        subtitle="Reports on the mare and stallion you have in mind"
         icon={<HeartHandshake className="w-7 h-7 text-[var(--gold-400)]" />}
       >
         <nav
@@ -45,19 +51,17 @@ const BreedingSpecialistPage: React.FC = () => {
           <EmptyState
             variant="unavailable"
             icon={<HeartHandshake className="w-8 h-8" aria-hidden="true" />}
-            title="Specialist services coming soon"
-            description="In-clinic breeding consultations are opening soon. You can breed eligible mares and stallions right now from your Stable."
+            title="Not open yet"
+            description="The Breeding Specialist's office has not opened its doors. Until it does, you can pair your mares and stallions from your Stable."
             primaryAction={{ label: 'Go to Stable', onClick: () => navigate('/stable') }}
           />
         </Surface>
 
         <Surface variant="panel" as="aside" className="mt-10 text-sm text-[var(--text-muted)]">
-          <h3 className="font-semibold text-[var(--text-primary)] mb-2">
-            About the Breeding Specialist
-          </h3>
+          <h3 className="font-semibold text-[var(--text-primary)] mb-2">Breeding in your Stable</h3>
           <ul className="space-y-1 list-disc list-inside">
             <li>Mares and stallions may breed between ages 3 and 20</li>
-            <li>A mare observes a 7-day rest cooldown after foaling before she can breed again</li>
+            <li>A mare rests for 7 days after foaling before she can breed again</li>
             <li>Both horses must be in Fair health or better to breed</li>
             <li>
               Color genetics testing is handled at the{' '}
@@ -66,7 +70,7 @@ const BreedingSpecialistPage: React.FC = () => {
               </Link>
             </li>
             <li>
-              Manage mare pairings and stud listings directly from your{' '}
+              Choose your pairings from your{' '}
               <Link to="/stable" className="text-role-link underline">
                 Stable
               </Link>
