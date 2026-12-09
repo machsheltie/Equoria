@@ -272,6 +272,46 @@ describe('StaffServerHealth', () => {
             report: '# Equoria: server memory and speed',
           },
         })
+      ),
+      http.get(`${STAFF}/server-health/job-status`, () =>
+        HttpResponse.json({
+          jobStatus: {
+            serviceRunning: true,
+            totalJobs: 2,
+            jobs: {
+              nightlyShowExecution: { running: false, scheduled: true },
+              emailOutboxDelivery: { running: false, scheduled: false },
+            },
+          },
+        })
+      ),
+      http.get(`${STAFF}/server-health/job-health`, () =>
+        HttpResponse.json({
+          jobHealth: {
+            serviceRunning: true,
+            now: '2026-10-29T12:00:00.000Z',
+            anyStale: false,
+            jobs: {
+              nightlyShowExecution: {
+                lastStartedAt: '2026-10-29T08:00:00.000Z',
+                lastFinishedAt: '2026-10-29T08:00:30.000Z',
+                status: 'success',
+                stale: false,
+                recentRuns: [],
+              },
+            },
+          },
+        })
+      ),
+      http.get(`${STAFF}/server-health/live-connections`, () =>
+        HttpResponse.json({
+          liveConnections: {
+            total: 2,
+            userCount: 1,
+            maxPerUser: 2,
+            multiInstance: { multiInstance: false },
+          },
+        })
       )
     );
     const user = userEvent.setup();
