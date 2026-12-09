@@ -64,7 +64,7 @@ function withAgeYears(groom) {
 }
 
 /**
- * GET /api/grooms/user/:userId
+ * GET /api/v1/grooms/user/:userId
  * Get all grooms for a user
  */
 export async function getUserGrooms(req, res) {

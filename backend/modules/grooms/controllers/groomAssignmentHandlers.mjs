@@ -17,7 +17,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 
 /**
- * GET /api/grooms/:id/assignment-logs
+ * GET /api/v1/grooms/:id/assignment-logs
  * Equoria-wb7z — Surface GroomAssignmentLog rows for a single groom so the
  * frontend can render assignment history (milestonesCompleted, xpGained per
  * past assignment). Ownership is enforced by route middleware.

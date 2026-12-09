@@ -15,7 +15,7 @@ import logger from '../../../utils/logger.mjs';
 import { revealedGrowthMatchesForHorse } from '../../../services/staffGrowthService.mjs';
 
 /**
- * GET /api/grooms/:groomId/horses/:horseId/synergy
+ * GET /api/v1/grooms/:groomId/horses/:horseId/synergy
  * 31D-4 (Equoria-ictn): what the player knows about how a groom gets on with a
  * horse, before assigning.
  *

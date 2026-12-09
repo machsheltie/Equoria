@@ -54,15 +54,15 @@ const router = express.Router();
 // is given a default groom, owner ruling q153.)
 
 /**
- * POST /api/grooms/interact — retired. "Groom horse" (POST /api/grooms/care/:horseId/groom)
+ * POST /api/v1/grooms/interact — retired. "Groom horse" (POST /api/v1/grooms/care/:horseId/groom)
  * is the only way to groom; this answers 410 (owner rulings 2026-10-20, 2026-10-26).
  */
 router.post('/interact', retiredGroomDoor);
 
 /**
  * @swagger
- * /api/grooms/user/{userId}:
- * /api/grooms/user/{userId}:
+ * /api/v1/grooms/user/{userId}:
+ * /api/v1/grooms/user/{userId}:
  *   get:
  *     summary: Get all grooms for a user
  *     summary: Get all grooms for a user
@@ -115,7 +115,7 @@ router.get(
 
 /**
  * @swagger
- * /api/grooms/{groomId}/horses/{horseId}/synergy:
+ * /api/v1/grooms/{groomId}/horses/{horseId}/synergy:
  *   get:
  *     summary: The groom's revealed likes and dislikes that bear on this horse, in words; nothing about fit or personality before the groom's stars reveal it (31D-4, Q-DESK-505, Q-DESK-517 B).
  *     tags: [Grooms]
@@ -157,7 +157,7 @@ router.get(
 
 /**
  * @swagger
- * /api/grooms/{id}/profile:
+ * /api/v1/grooms/{id}/profile:
  *   get:
  *     summary: Get groom profile including personality
  *     tags: [Grooms]
@@ -184,7 +184,7 @@ router.get(
 );
 
 /**
- * GET /api/grooms/:id/assignment-logs
+ * GET /api/v1/grooms/:id/assignment-logs
  * Equoria-wb7z — Past-assignment history for a single groom.
  * Returns up to 50 GroomAssignmentLog rows ordered by assignedAt desc,
  * including the horse name + id for display.
@@ -209,7 +209,7 @@ router.put('/:id/bonus-traits', authenticateToken, (req, res) => {
 });
 
 /**
- * POST /api/grooms/:id/release
+ * POST /api/v1/grooms/:id/release
  * Owner ruling 2026-10-29 (q285, Equoria-hwboq): one click releases one of the
  * player's own grooms to the grooms-for-hire pool; no confirmation, no receipt.
  * 404 for a groom that is not the caller's working groom.

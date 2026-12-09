@@ -31,7 +31,7 @@ const router = express.Router();
 
 /**
  * @swagger
- * /api/grooms/{id}/legacy/eligibility:
+ * /api/v1/grooms/{id}/legacy/eligibility:
  *   get:
  *     summary: Check legacy creation eligibility for a retired groom
  *     tags: [Grooms]
@@ -79,7 +79,7 @@ router.get(
 
 /**
  * @swagger
- * /api/grooms/legacy/history:
+ * /api/v1/grooms/legacy/history:
  *   get:
  *     summary: Get legacy history for current user
  *     tags: [Grooms]

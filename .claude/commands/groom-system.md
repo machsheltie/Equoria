@@ -43,8 +43,8 @@ All groom routes are mounted under `/api/v1` and need a signed-in player
 - `GET /api/v1/grooms/user/:userId` - Get user's grooms
 
 Retired, do not use: `POST /api/grooms/hire` (404), `POST /api/grooms/assign` (404,
-replaced by `POST /api/v1/groom-assignments`), `POST /api/grooms/interact` (410,
-replaced by "Groom horse"), `GET /api/grooms/definitions` (404).
+replaced by `POST /api/v1/groom-assignments`), `POST /api/v1/grooms/interact` (410,
+replaced by "Groom horse"; the unversioned /api/grooms/* paths are unmounted and 404), `GET /api/grooms/definitions` (404).
 
 ### Tests
 
