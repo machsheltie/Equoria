@@ -114,7 +114,9 @@ describe('Trait Metadata Validation', () => {
     it('should have proper description format for confident trait', () => {
       const metadata = getTraitMetadata('confident');
 
-      expect(metadata.description).toBe('This horse is brave in new situations.');
+      expect(metadata.description).toBe(
+        'This horse keeps its composure under pressure and shrugs off a poor match with its handlers.',
+      );
       expect(metadata.type).toBe('positive');
       expect(metadata.category).toBe('epigenetic');
     });

@@ -43,7 +43,8 @@ const rosterTrait = (label, type, rarity, known = {}) =>
 const traitDefinitions = Object.freeze({
   brave: rosterTrait('Brave', 'positive', 'common'),
   confident: rosterTrait('Confident', 'positive', 'common', {
-    description: 'This horse is brave in new situations.',
+    description:
+      'This horse keeps its composure under pressure and shrugs off a poor match with its handlers.',
   }),
   outgoing: rosterTrait('Outgoing', 'positive', 'uncommon'),
   affectionate: rosterTrait('Affectionate', 'positive', 'common'),
