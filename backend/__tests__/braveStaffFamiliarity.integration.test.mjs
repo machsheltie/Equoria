@@ -277,6 +277,7 @@ describe('a hidden or dormant Brave is inert', () => {
     ['hidden', traits({ hidden: ['brave'] })],
     ['dormant', traits({ dormant: ['brave'] })],
     ['listed positive but still hidden', traits({ positive: ['brave'], hidden: ['brave'] })],
+    ['listed positive but still dormant', traits({ positive: ['brave'], dormant: ['brave'] })],
   ])('%s: an Energetic groom and a Daring rider each give the base 2 alone', async (_state, modifiers) => {
     const groomRow = await oneDay('groom', 'energetic', { modifiers }, 7);
     const riderRow = await oneDay('rider', 'daring', { modifiers }, 7);

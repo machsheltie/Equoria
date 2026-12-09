@@ -215,6 +215,17 @@ describe('a desensitizing day counts two units toward Brave', () => {
       { trait: 'brave', change: 'reactivated', polarity: 'positive', dayOfLife: 4, groomed: true },
     ]);
   });
+
+  it('a corrupt Brave listed as both positive and dormant gets no double count', async () => {
+    const modifiers = traits({ positive: ['brave'], dormant: ['brave'] });
+    const horse = await makeFoal({
+      livedDays: 4,
+      modifiers,
+      care: { 3: 'desensitization', 4: 'desensitization' },
+    });
+    expect((await evaluate(horse.id)).changes).toEqual([]);
+    expect(await stored(horse.id)).toMatchObject(modifiers);
+  });
 });
 
 describe('the double count is narrow', () => {

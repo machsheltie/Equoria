@@ -219,8 +219,9 @@ export function applyTraitDay(traits, day, settings, rng) {
   // groomed count. Only a groomed day reveals a positive trait, so only there.
   const brave = settings.braveDesensitization;
   const desensitized = Number.isInteger(day.desensitizedDays) ? day.desensitizedDays : 0;
+  const braveListedAsRevealed = brave ? next.positive.includes(brave.trait) : false;
   const revealCount = trait =>
-    brave && day.groomed && trait === brave.trait
+    brave && day.groomed && trait === brave.trait && !braveListedAsRevealed
       ? count + desensitized * (brave.unitsPerDay - 1)
       : count;
   // A groomed day reveals positives and switches negatives off; a neglected day the reverse.

@@ -163,6 +163,12 @@ describe('Brave that is not active is inert in every Bold-positive discipline', 
       hidden: ['brave'],
       dormant: [],
     },
+    'Brave listed both dormant and positive (corrupt row)': {
+      positive: ['brave'],
+      negative: [],
+      hidden: [],
+      dormant: ['brave'],
+    },
     'Brave in the negative list (wrong polarity)': { positive: [], negative: ['brave'], hidden: [], dormant: [] },
     'the retired bold key': { positive: ['bold'], negative: [], hidden: [], dormant: [] },
   };
