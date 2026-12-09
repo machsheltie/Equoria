@@ -151,6 +151,31 @@ describe('two-deploys check: what counts as destructive', () => {
     expect(destructiveStatements(`-- header\n${sql}\n`).map(s => s.kind)).toEqual([kind]);
   });
 
+  it.each([
+    ['dropColumn', 'EXECUTE $q$ALTER TABLE horses DROP COLUMN shade$q$;'],
+    ['dropTable', 'DO $$ BEGIN EXECUTE $sql$\n  DROP TABLE stables;\n$sql$; END $$;'],
+    ['dropColumn', "EXECUTE format($f$ALTER TABLE %I DROP COLUMN shade$f$, 'horses');"],
+    ['dropColumn', 'EXECUTE $q$ALTER TABLE horses DROP COLUMN shade; SELECT $$x$$$q$;'],
+    ['dropTable', "EXECUTE E'DROP TABLE stables';"],
+    ['dropColumn', "EXECUTE E'ALTER TABLE horses DROP COLUMN \\'shade\\'';"],
+    ['dropColumn', "EXECUTE E'SELECT \\'x\\'; ALTER TABLE horses DROP COLUMN shade';"],
+    ['dropTable', "EXECUTE format(E'DROP TABLE %I', 'stables');"],
+    ['dropColumn', "EXECUTE E'SELECT 1 -- it''s\\n; ALTER TABLE horses DROP COLUMN shade';"],
+  ])('finds %s inside an EXECUTE dollar-quoted or E string in %j', (kind, sql) => {
+    expect(destructiveStatements(`-- header\n${sql}\n`).map(s => s.kind)).toEqual([kind]);
+  });
+
+  it('does not flag an innocent EXECUTE body or the data strings around one', () => {
+    const sql = [
+      "EXECUTE $q$SELECT 'DROP COLUMN is only text' FROM horses$q$;",
+      "EXECUTE E'UPDATE horses SET note = \\'DROP TABLE x\\' WHERE id = 1';",
+      "EXECUTE format($f$UPDATE %I SET age = age + 1$f$, 'horses');",
+      'SELECT $d$DROP TABLE stables$d$;',
+      "SELECT E'DROP TABLE stables';",
+    ].join('\n');
+    expect(destructiveStatements(sql)).toEqual([]);
+  });
+
   it('still ignores comments inside a DO block and ordinary strings next to it', () => {
     const sql = [
       'DO $$ BEGIN',

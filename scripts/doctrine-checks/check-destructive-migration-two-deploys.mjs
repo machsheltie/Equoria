@@ -29,7 +29,8 @@
 //      that added it.
 // SQL comments and data string literals are ignored when looking for destructive
 // statements, so a header that explains a drop does not count as one. The body of a
-// DO block and the string given to EXECUTE are code and are scanned.
+// DO block and the first string given to EXECUTE (or EXECUTE format(), whether
+// '...', E'...' or $tag$...$tag$) are code and are scanned.
 //
 // LIMITS (read before trusting this as a guarantee):
 //   - Condition 2 is decisive where origin/master is the remote state before the
@@ -40,6 +41,10 @@
 //     the rule holds.
 //   - The marker is a claim by the author. The check proves the order of the two
 //     commits, not that the named commit really removed every reader.
+//   - Dynamic SQL is scanned only where the statement text is a literal right after
+//     EXECUTE (or EXECUTE format(). SQL built by concatenation (EXECUTE 'DROP ' || x),
+//     a variable, or a format() argument other than the first is not seen. Review such
+//     a migration by hand.
 //   - DROP INDEX and DROP CONSTRAINT are not detected, though dropping a unique index
 //     that an upsert or ON CONFLICT relies on has the same overlap hazard.
 //   - Other breaking changes (SET NOT NULL on a column old code leaves empty, an
@@ -98,8 +103,9 @@ const markerRegex = /^--\s*readersRemovedIn:\s*([0-9a-fA-F]{7,40})\s*$/;
  * The SQL with comments removed and the contents of data string literals blanked,
  * newlines kept so line numbers hold. Code is kept: double-quoted identifiers
  * (`DROP COLUMN "shade"`), the body of a `DO $$ ... $$` block (or an `AS $$` body),
- * and a single-quoted string passed to `EXECUTE` (or `EXECUTE format(`), because
- * those run as SQL. Any other single-quoted or dollar-quoted string is data.
+ * and the first string passed to `EXECUTE` (or `EXECUTE format(`) in any of its forms:
+ * single-quoted, escape-string `E'...'` (backslash escapes and doubled quotes), or
+ * dollar-quoted with any tag, because those run as SQL. Any other single-quoted or dollar-quoted string is data.
  */
 export function codeOnlySql(sql) {
   let out = '';
@@ -109,8 +115,9 @@ export function codeOnlySql(sql) {
   let escapes = false;
   const blank = (ch) => (ch === '\n' ? '\n' : ' ');
   const runsAsSql = {
-    dollar: /\b(?:DO|AS)\s*(?:LANGUAGE\s+\w+\s*)?$/i,
-    single: /\bEXECUTE\s*(?:format\s*\(\s*)?$/i,
+    dollar: /\b(?:DO|AS)\s*(?:LANGUAGE\s+\w+\s*)?$|\bEXECUTE\s*(?:format\s*\(\s*)?$/i,
+    // `EXECUTE E'...'` and `EXECUTE format(E'...'` too; the E prefix is already in `out`.
+    single: /\bEXECUTE\s*(?:format\s*\(\s*)?[eE]?$/i,
   };
   while (i < sql.length) {
     const ch = sql[i];
@@ -155,9 +162,36 @@ export function codeOnlySql(sql) {
         quote = null;
       }
     } else if (ch === "'" || ch === '"') {
-      quote = ch;
       keep = ch === "'" && runsAsSql.single.test(out);
       escapes = ch === "'" && /(?:^|[^\w])[eE]$/.test(out);
+      if (keep) {
+        // The string is SQL text: undo its quoting (doubled quotes; backslash
+        // escapes in an E string), then scan it with the same rules as plain SQL so
+        // comments and data literals inside it are ignored too.
+        let body = '';
+        let j = i + 1;
+        while (j < sql.length) {
+          if (escapes && sql[j] === '\\') {
+            const escaped = sql[j + 1] ?? '';
+            body += escaped === 'n' ? '\n' : /[tr]/.test(escaped) ? ' ' : escaped;
+            j += 2;
+          } else if (sql[j] === "'" && sql[j + 1] === "'") {
+            body += "'";
+            j += 2;
+          } else if (sql[j] === "'") {
+            break;
+          } else {
+            body += sql[j];
+            j += 1;
+          }
+        }
+        out += "'" + codeOnlySql(body) + "'";
+        i = j + 1;
+        keep = false;
+        escapes = false;
+        continue;
+      }
+      quote = ch;
       out += ch;
       i += 1;
     } else if (ch === '-' && next === '-') {

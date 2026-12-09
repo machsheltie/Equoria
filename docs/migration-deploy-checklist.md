@@ -65,7 +65,11 @@ Any migration the old code cannot run against fails its requests for that long.
   and is pushed to `master` on its own. Deploy 2 is the migration alone.
 - This covers `DROP COLUMN`, `DROP TABLE`, `RENAME COLUMN`, a table
   `RENAME TO`, and `ALTER COLUMN ... TYPE`, also inside a `DO` block or an
-  `EXECUTE` string, and with the `COLUMN` keyword left out. `DROP INDEX` and
+  `EXECUTE` string (`'...'`, `E'...'` or `$tag$...$tag$`), and with the `COLUMN`
+  keyword left out. The check reads only a literal right after `EXECUTE` or
+  `EXECUTE format(`; SQL built by concatenation, held in a variable, or passed as
+  a `format()` argument other than the first is not seen, so review such a
+  migration by hand. `DROP INDEX` and
   `DROP CONSTRAINT` are not detected; dropping a unique index an upsert or
   `ON CONFLICT` relies on is the same hazard, so treat it the same. On the
   push-to-master Doctrine Gate `origin/master` is the pushed head, so only the
