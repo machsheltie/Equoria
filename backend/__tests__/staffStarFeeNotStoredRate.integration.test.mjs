@@ -266,3 +266,45 @@ describe('a trainer session charges the star fee once, retried or not', () => {
     expect(pastAfter).toBe(pastBefore);
   });
 });
+
+describe('the shared client never returns a retired staff column (Codex round-1209c)', () => {
+  it('a rider or trainer row, however it is read, carries no weeklyRate, sessionRate or experience', async () => {
+    const { user } = await makeUser(5000);
+    const rider = await prisma.rider.create({
+      data: {
+        userId: user.id,
+        firstName: PREFIX,
+        lastName: `Shared-${seq}`,
+        personality: 'daring',
+        starLevel: 'rookie',
+      },
+    });
+    const trainer = await prisma.trainer.create({
+      data: {
+        userId: user.id,
+        firstName: PREFIX,
+        lastName: `Shared-${seq}`,
+        personality: 'focused',
+        starLevel: 'rookie',
+        speciality: 'Dressage',
+        bio: 'fixture',
+      },
+    });
+    // A create answers with every column Prisma was not told to omit; so does a find, an
+    // update and a relation read. This is the client every production module imports.
+    const updatedRider = await prisma.rider.update({ where: { id: rider.id }, data: { bio: 'updated' } });
+    const foundTrainer = await prisma.trainer.findUnique({ where: { id: trainer.id } });
+    const viaUser = await prisma.user.findUnique({
+      where: { id: user.id },
+      include: { riders: true, trainers: true },
+    });
+    const rows = [rider, trainer, updatedRider, foundTrainer, viaUser.riders[0], viaUser.trainers[0]];
+    for (const row of rows) {
+      expect(row).toBeDefined();
+      for (const name of ['weeklyRate', 'sessionRate', 'experience']) {
+        expect(Object.keys(row)).not.toContain(name);
+      }
+    }
+    expect(Object.keys(rider)).toContain('starLevel');
+  });
+});

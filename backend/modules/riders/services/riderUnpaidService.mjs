@@ -32,6 +32,7 @@ import {
 } from '../../../utils/notificationService.mjs';
 import { acquireRiderPayWeekLockTx, getRiderPayWeekEnd, riderPayWeekKey } from './riderPayWeek.mjs';
 import { returnRiderToPoolTx } from './riderFreeAgentPool.mjs';
+import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
 
 /** The player is told this rider cannot ride until the week's pay is taken. */
 export const riderFeeUnpaidNotificationType = 'riderFeeUnpaid';
@@ -77,6 +78,8 @@ async function paidForWeekTx(tx, riderId, userId, payWeekStart) {
 const riderName = rider => `${rider.firstName} ${rider.lastName}`.trim();
 
 async function leaveTx(tx, { rider, userId, payWeekStart }) {
+  // The star level's price, read off the row's starLevel: the row never carries a stored rate.
+  const weeklyRate = hiredStaffFee(rider);
   const active = await tx.riderAssignment.findMany({
     where: { riderId: rider.id, isActive: true },
     select: { horse: { select: { id: true, name: true } } },
@@ -101,7 +104,7 @@ async function leaveTx(tx, { rider, userId, payWeekStart }) {
     data: {
       riderId: rider.id,
       userId,
-      amount: rider.weeklyRate,
+      amount: weeklyRate,
       weekKey: riderPayWeekKey(payWeekStart),
       paymentDate: payWeekStart,
       status: 'releasedNonPayment',
@@ -114,7 +117,7 @@ async function leaveTx(tx, { rider, userId, payWeekStart }) {
   const payload = {
     riderId: rider.id,
     riderName: riderName(rider),
-    weeklyRate: rider.weeklyRate,
+    weeklyRate,
     horses: horses.map(h => ({ id: h.id, name: h.name })),
   };
   await createNotificationTx(tx, userId, riderReleasedNotificationType, payload);
@@ -122,6 +125,7 @@ async function leaveTx(tx, { rider, userId, payWeekStart }) {
 }
 
 async function graceTx(tx, { rider, userId, payWeekStart, allowLeave }) {
+  const weeklyRate = hiredStaffFee(rider);
   const marked = await tx.rider.updateMany({
     where: { id: rider.id, userId, retired: false, feeUnpaidSince: null },
     data: { feeUnpaidSince: payWeekStart },
@@ -141,7 +145,7 @@ async function graceTx(tx, { rider, userId, payWeekStart, allowLeave }) {
           data: {
             riderId: rider.id,
             userId,
-            amount: rider.weeklyRate,
+            amount: weeklyRate,
             weekKey,
             paymentDate: payWeekStart,
             status: riderArrearsOwedStatus,
@@ -155,7 +159,7 @@ async function graceTx(tx, { rider, userId, payWeekStart, allowLeave }) {
     data: {
       riderId: rider.id,
       userId,
-      amount: rider.weeklyRate,
+      amount: weeklyRate,
       weekKey: riderPayWeekKey(payWeekStart),
       paymentDate: payWeekStart,
       status: riderArrearsOwedStatus,
@@ -164,7 +168,7 @@ async function graceTx(tx, { rider, userId, payWeekStart, allowLeave }) {
   const payload = {
     riderId: rider.id,
     riderName: riderName(rider),
-    weeklyRate: rider.weeklyRate,
+    weeklyRate,
     payWeekStart: payWeekStart.toISOString(),
     canRide: false,
     graceWeeks: 1,
@@ -178,7 +182,7 @@ async function graceTx(tx, { rider, userId, payWeekStart, allowLeave }) {
  * so one failure cannot stop the rest. Never throws.
  *
  * @param {string} userId
- * @param {Array<{id:number,firstName:string,lastName:string,weeklyRate:number,feeUnpaidSince:Date|null}>} unpaid
+ * @param {Array<{id:number,firstName:string,lastName:string,starLevel:string,feeUnpaidSince:Date|null}>} unpaid
  * @param {Date} payWeekStart
  * @param {{allowLeave?: boolean, onFailure?: (rider: Object, error: Error) => Promise<void>}} [options]
  *   `onFailure` records a rider whose consequence could not be applied, for the
