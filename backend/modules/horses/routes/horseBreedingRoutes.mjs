@@ -25,6 +25,7 @@
 
 import express from 'express';
 import { body } from 'express-validator';
+import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
 import { mutationRateLimiter, queryRateLimiter } from '../../../middleware/rateLimiting.mjs';
 import { authenticateToken } from '../../../middleware/auth.mjs';
 import { requireOwnership } from '../../../middleware/ownership.mjs';
@@ -108,7 +109,7 @@ router.post(
       .exists()
       .withMessage('studFee is required')
       .bail()
-      .isInt({ min: 0 })
+      .isInt({ min: 0, max: maxPostgresInt })
       .withMessage('studFee must be a non-negative integer'),
     // Equoria-q4uem.9 (owner ruling 2026-10-15): Public Stud or Private Stud.
     body('mode')

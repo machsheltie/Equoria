@@ -19,6 +19,7 @@
 
 import express from 'express';
 import { param, validationResult } from 'express-validator';
+import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
 import { getHorseCompetitionHistory } from '../controllers/horseController.mjs';
 import { authenticateToken } from '../../../middleware/auth.mjs';
 import { requireOwnership } from '../../../middleware/ownership.mjs';
@@ -44,7 +45,9 @@ router.get(
   queryRateLimiter,
   authenticateToken,
   [
-    param('horseId').isInt({ min: 1 }).withMessage('Horse ID must be a positive integer'),
+    param('horseId')
+      .isInt({ min: 1, max: maxPostgresInt })
+      .withMessage('Horse ID must be a positive integer'),
     (req, res, next) => {
       const errors = validationResult(req);
       if (!errors.isEmpty()) {
