@@ -78,10 +78,13 @@ describe('BridlewayClothiersPage', () => {
     expect(screen.getByTestId('bridleway-clothiers-coming-soon')).toHaveTextContent('Coming soon');
     expect(screen.getByTestId('bridleway-clothiers-coming-soon')).toHaveTextContent(/avatar/i);
     expect(screen.getByRole('link', { name: 'Tack Shop' })).toHaveAttribute('href', '/tack-shop');
-    // The held Clothiers interior painting is not on the page yet.
-    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    // Q-DESK-601 (2026-12-09): the approved Clothiers interior painting is on the page.
+    expect(screen.getByRole('img', { name: /bridleway clothiers/i })).toHaveAttribute(
+      'src',
+      '/images/bridlewayclothiersclerk.webp'
+    );
     expect(existsSync(path.join(process.cwd(), 'public/images/bridlewayclothiersclerk.webp'))).toBe(
-      false
+      true
     );
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByText(/buy|purchase|checkout|subscribe/i)).not.toBeInTheDocument();

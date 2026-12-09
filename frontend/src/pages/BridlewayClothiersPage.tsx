@@ -37,7 +37,17 @@ const BridlewayClothiersPage: React.FC = () => (
       </nav>
     </PageHero>
 
-    <PageContainer variant="wide" padded={false} className="pt-1 pb-8">
+    <PageContainer variant="content" padded={false} className="pt-1 pb-4">
+      <Surface variant="panel">
+        <img
+          src="/images/bridlewayclothiersclerk.webp"
+          alt="Bridleway Clothiers shop, with the clerk at work behind the counter"
+          className="w-full h-auto rounded-[var(--radius-md)]"
+        />
+      </Surface>
+    </PageContainer>
+
+    <PageContainer variant="wide" padded={false} className="pb-8">
       <Surface variant="panel" data-testid="bridleway-clothiers-coming-soon">
         <EmptyState
           variant="unavailable"
