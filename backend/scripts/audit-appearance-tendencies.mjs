@@ -4,7 +4,13 @@
  * Genetics slice 4 (owner rulings q417-q419, q438-q440): a READ-ONLY report on
  * every horse's hidden appearance-tendency record. It never writes.
  *
- *   - states: current / missing / quarantined / unreadable, with horse ids
+ *   - states: current / ignoredPigment / missing / quarantined / unreadable,
+ *     with horse ids. A record whose four tendencies read but whose stored
+ *     pigment block the reader ignores (invalid, or a model version this code
+ *     does not know) is counted as ignoredPigment, never as current: the
+ *     pigment backfill leaves it untouched and its dry run lists the same
+ *     horses (Equoria-8xxnf.24). Its four values still feed the provenance,
+ *     breed distribution and outlier checks below.
  *   - provenance kinds of the readable records (legacySeed, breedSeed, inherited)
  *   - per-breed distributions of the current values (count, mean, min, max)
  *   - outliers: a current value more than 300 (three birth-variation standard
@@ -37,9 +43,9 @@ function listId(list, id) {
 function emptyReport() {
   return {
     scanned: 0,
-    states: { current: 0, missing: 0, quarantined: 0, unreadable: 0 },
+    states: { current: 0, ignoredPigment: 0, missing: 0, quarantined: 0, unreadable: 0 },
     provenance: { legacySeed: 0, breedSeed: 0, inherited: 0 },
-    ids: { missing: [], quarantined: [], unreadable: [] },
+    ids: { ignoredPigment: [], missing: [], quarantined: [], unreadable: [] },
     breeds: {},
     outliers: 0,
     outlierIds: [],
@@ -74,7 +80,11 @@ function finishBreeds(report) {
 function auditHorse(report, horse) {
   report.scanned++;
   const read = readAppearanceTendencyRecord(horse.appearanceTendencies);
-  report.states[read.state]++;
+  const ignoredPigment = read.state === 'current' && Boolean(read.ignoredPigment);
+  report.states[ignoredPigment ? 'ignoredPigment' : read.state]++;
+  if (ignoredPigment) {
+    listId(report.ids.ignoredPigment, horse.id);
+  }
   if (read.state !== 'current') {
     listId(report.ids[read.state], horse.id);
     if (read.state === 'quarantined') {
@@ -97,12 +107,14 @@ function auditHorse(report, horse) {
 }
 
 /**
- * @param {{ client?: object, batchSize?: number, log?: (msg: string) => void }} [options]
+ * @param {{ client?: object, batchSize?: number, horseIds?: number[]|null, log?: (msg: string) => void }} [options]
+ *   horseIds scopes the scan to those horses (null scans every horse).
  * @returns {Promise<object>} the report
  */
 export async function auditAppearanceTendencies({
   client = prisma,
   batchSize = 500,
+  horseIds = null,
   log = console.log,
 } = {}) {
   const report = emptyReport();
@@ -113,6 +125,7 @@ export async function auditAppearanceTendencies({
              b."breedGeneticProfile" -> 'appearanceTendencyMeans' AS "breedMeans"
       FROM horses h LEFT JOIN breeds b ON b.id = h."breedId"
       WHERE h.id > ${afterId}
+        AND (${horseIds}::int[] IS NULL OR h.id = ANY(${horseIds}::int[]))
       ORDER BY h.id LIMIT ${batchSize}
     `;
     if (horses.length === 0) {

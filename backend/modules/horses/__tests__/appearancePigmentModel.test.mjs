@@ -10,6 +10,7 @@ import {
   choleskyLower,
   drawFoundationPigment,
   drawInheritedPigment,
+  gulastraPlumeScore,
   genotypeConditionedPigmentShift,
   mendelianSamplingScale,
   pedigreeInbreeding,
@@ -441,6 +442,38 @@ describe('pigment observations', () => {
       pigmentObservations({ ...scores, maneTailContrast: 600 }, { baseFamily: 'red', gulastraPlumeEnabled: true })
         .gulastraPlume,
     ).toBe(false);
+  });
+
+  // Equoria-8xxnf.24 derivation of gulastraPlumeScore. A neutral founder's
+  // mane-tail contrast phenotype is N(0, 1) (breeding value h2 = 0.3 plus
+  // residual 1 - h2), so the top 10% starts at latent 1.2816 (90th normal
+  // percentile) = 500 + 1.2816 x 108.465 = 639.0 on the q439 naming scale.
+  // The old 900 was that quantile under the first model's 1000 x normal-CDF
+  // mapping. Measured on this code's founders (seededPigmentRandom(1..20000,
+  // 'plumeCalibration')): 90th percentile 637, 9.84% at or above 639.
+  it('an enabled plume shows on about the top 10% of founders on the q439 scale (Equoria-8xxnf.24)', () => {
+    const founders = 20000;
+    let shown = 0;
+    for (let horseId = 1; horseId <= founders; horseId++) {
+      const founder = drawFoundationPigment(neutral, seededPigmentRandom(horseId, 'plumeCalibration'));
+      const observed = pigmentObservations(realizedPigmentScores(founder), {
+        baseFamily: 'bay',
+        gulastraPlumeEnabled: true,
+      });
+      shown += observed.gulastraPlume ? 1 : 0;
+    }
+    // 10% +/- 1 point; the sample is fixed, so this is exact, not flaky. The
+    // old threshold (900) shows on 0.015% of these founders.
+    expect(shown / founders).toBeGreaterThan(0.09);
+    expect(shown / founders).toBeLessThan(0.11);
+  });
+
+  it('the plume threshold is the 90th percentile of a neutral founder on the q439 scale, and plume stays off by default', () => {
+    const ninetiethPercentileLatent = 1.2815515655446004;
+    const analytic = 500 + pigmentScorePerLatent('maneTailContrast') * ninetiethPercentileLatent;
+    expect(Math.abs(gulastraPlumeScore - analytic)).toBeLessThan(1);
+    expect(pigmentObservations(uniformValues(1000), { baseFamily: 'bay' }).gulastraPlume).toBeNull();
+    expect(pigmentObservationTraits.find(e => e.trait === 'gulastraPlume').enabledByDefault).toBe(false);
   });
 });
 

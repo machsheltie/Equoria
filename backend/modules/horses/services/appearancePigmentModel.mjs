@@ -61,8 +61,12 @@ export const pigmentModelVersion = 1;
 /** Naming-scale score at and above which a liability is expressed (sun fade, rabicano). */
 export const pigmentExpressionScore = 500;
 
-/** Naming-scale mane-tail contrast at and above which an enabled Gulastra plume shows. */
-export const gulastraPlumeScore = 900;
+/**
+ * Mane-tail contrast at and above which an enabled Gulastra plume shows: the top
+ * 10% of founders (was 900, 0.015% on the q439 scale): 500 + 1.2816 x
+ * pigmentScorePerLatent('maneTailContrast') = 639.0 (derivation: the test).
+ */
+export const gulastraPlumeScore = 639;
 
 /** The legacy engine's rabicano prevalence when a breed has none. */
 export const defaultRabicanoPrevalence = modifierDefaults.rabicano;
