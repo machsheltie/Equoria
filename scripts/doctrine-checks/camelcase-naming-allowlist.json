@@ -39,6 +39,8 @@
     }
   ],
   "tokens": {
+    "tool_name": "Claude Code hook-input JSON field (external contract read by .claude/hooks/warn-noisy-command; tests/unit/claudeHooks/warnNoisyCommand.test.mjs feeds it)",
+    "tool_input": "Claude Code hook-input JSON field (external contract read by .claude/hooks/warn-noisy-command; tests/unit/claudeHooks/warnNoisyCommand.test.mjs feeds it)",
     "get_dmmf": "export of Prisma's schema WebAssembly module that parses a schema into its DMMF (time-back schema parity test, Equoria-89c8x)",
     "pg_dump": "Postgres command-line tool",
     "query_engine": "Prisma query-engine library file name",
