@@ -271,7 +271,6 @@ export const horsesApi = {
       definitions: {
         name: string;
         description: string;
-        bestGroomPersonalities: string[];
       }[];
     }>(`/api/v1/horses/temperament-definitions`),
   // Equoria-lsdb — 31E-4 coat-color genetics endpoint.

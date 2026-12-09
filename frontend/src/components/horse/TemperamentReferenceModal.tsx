@@ -2,8 +2,11 @@
  * TemperamentReferenceModal
  *
  * Equoria-876o — frontend consumer for GET /api/v1/horses/temperament-definitions.
- * Renders all 12 temperaments with their descriptions and best-matched groom
- * personalities so players can learn what each temperament means. Owner ruling
+ * Renders all 12 temperaments with their descriptions so players can learn what
+ * each temperament means. Owner rulings Q-DESK-505 and Q-DESK-546 A (2026-12-09,
+ * Equoria-07ymp): a groom's fit shows only once the groom's stars reveal it, and
+ * this guide has no groom, so it names no groom personality. Old contract: a
+ * 'Best with grooms: gentle, patient' line under each description. Owner ruling
  * 2026-10-21: temperaments have no training or ridden/conformation modifiers,
  * so those rows were removed. Owner ruling 2026-10-29 (q291, Equoria-9kakx):
  * each temperament is described on its own, with no breed hints.
@@ -103,14 +106,6 @@ const TemperamentReferenceModal = ({
                       )}
                     </div>
                     <p className="text-sm text-role-secondary mb-2">{def.description}</p>
-                    {def.bestGroomPersonalities.length > 0 && (
-                      <p className="text-xs text-role-secondary mt-2">
-                        Best with grooms:{' '}
-                        <span className="text-role-primary">
-                          {def.bestGroomPersonalities.join(', ')}
-                        </span>
-                      </p>
-                    )}
                   </Surface>
                 );
               })}

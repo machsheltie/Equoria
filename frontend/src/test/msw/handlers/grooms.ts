@@ -8,6 +8,11 @@ const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
  * preserved. The other groom routes live in the v1-mirror block (groomsV1Handlers).
  */
 export const groomHandlers = [
+  // What a groom has revealed that bears on a horse (Equoria-07ymp). Default: nothing
+  // revealed. Tests override per case.
+  http.get(`${base}/api/v1/grooms/:groomId/horses/:horseId/synergy`, () =>
+    HttpResponse.json({ success: true, data: { known: [] } })
+  ),
   // Daily groom care (care agent contract v1; Equoria-j765w.2). Defaults: no
   // horse waiting tonight, and a horse with no groom yet. Tests override per case.
   // ungroomed-today is registered before :horseId so it is not read as an id.

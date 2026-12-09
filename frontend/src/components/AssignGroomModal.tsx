@@ -27,16 +27,18 @@
  *
  * Owner rulings Q-DESK-505 (2026-12-07) and Q-DESK-517 B (2026-12-08,
  * Equoria-t8i6m): the screen shows nothing about fit, the groom's personality
- * included, until the groom's stars reveal it. How a revealed like or dislike
- * should appear here has no ruling yet, so the screen shows none and does not
- * ask the synergy route. Old contract: a per-row synergy badge for a horse with
+ * included, until the groom's stars reveal it. Owner ruling Q-DESK-547 A
+ * (2026-12-09, Equoria-07ymp): under the groom's name, one short line lists only
+ * the revealed likes and dislikes that apply to this horse, in the profile's words
+ * ("Willing (Strength)"); personality fit is never shown here, and a groom with
+ * nothing revealed that applies shows no line. Old contract: a per-row synergy badge for a horse with
  * a temperament ('+25% bonding', later 'Personalities suit each other' /
  * 'Personalities clash'), fed by a `horseTemperament` prop.
  */
 
 import React, { useState, useEffect } from 'react';
 import { User, AlertCircle } from 'lucide-react';
-import { useAssignGroom } from '../hooks/api/useGrooms';
+import { useAssignGroom, useGroomHorseSynergy } from '../hooks/api/useGrooms';
 import type { Groom } from '@/lib/api-client';
 import { actionMessageFor, assignStaffRefusalCodes } from '@/lib/http/actionMessage';
 import { Button } from '@/components/ui/button';
@@ -61,6 +63,22 @@ interface AssignGroomModalProps {
   onAssignmentComplete?: (_assignment: unknown) => void;
   availableGrooms?: Groom[];
 }
+
+/**
+ * Q-DESK-547 A (Equoria-07ymp): the groom's revealed likes and dislikes that apply to
+ * this horse, as one short line in the profile's words. Nothing while loading, when
+ * the read fails, or when nothing revealed applies. Never the personality fit.
+ */
+const RevealedForHorse: React.FC<{ groomId: number; horseId: number }> = ({ groomId, horseId }) => {
+  const { data } = useGroomHorseSynergy(groomId, horseId);
+  const known = data?.known ?? [];
+  if (known.length === 0) return null;
+  return (
+    <p className="text-sm text-role-secondary mb-2" data-testid="groom-row-revealed">
+      {known.map((item) => `${item.label} (${item.note})`).join(', ')}
+    </p>
+  );
+};
 
 const AssignGroomModal: React.FC<AssignGroomModalProps> = ({
   isOpen,
@@ -210,6 +228,7 @@ const AssignGroomModal: React.FC<AssignGroomModalProps> = ({
                             </span>
                           </div>
                         </div>
+                        <RevealedForHorse groomId={groom.id} horseId={horseId} />
                         <div className="text-sm text-role-secondary space-y-1">
                           <p>
                             <span className="font-medium">Experience:</span> {groom.experience}{' '}
