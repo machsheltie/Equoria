@@ -15,6 +15,7 @@
  *
  * Do NOT add a write route to this file.
  */
+import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
 import express from 'express';
 import { param } from 'express-validator';
 import * as breedController from '../controllers/breedController.mjs';
@@ -61,7 +62,11 @@ router.get('/', breedController.getAllBreeds);
  */
 router.get(
   '/:id',
-  [param('id').isInt({ min: 1 }).withMessage('Breed ID must be a positive integer.')],
+  [
+    param('id')
+      .isInt({ min: 1, max: maxPostgresInt })
+      .withMessage('Breed ID must be a positive integer.'),
+  ],
   handleValidationErrors,
   breedController.getBreedById,
 );
@@ -72,7 +77,11 @@ router.get(
  */
 router.get(
   '/:id/conformation-averages',
-  [param('id').isInt({ min: 1 }).withMessage('Breed ID must be a positive integer.')],
+  [
+    param('id')
+      .isInt({ min: 1, max: maxPostgresInt })
+      .withMessage('Breed ID must be a positive integer.'),
+  ],
   handleValidationErrors,
   breedController.getConformationAverages,
 );
