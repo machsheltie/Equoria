@@ -222,6 +222,23 @@ describe('two-deploys check: what counts as destructive', () => {
   });
 });
 
+describe('two-deploys check: a dollar tag glued to an identifier is not a quote', () => {
+  it('still finds a DROP after an identifier like x$a$ (no quote opens)', () => {
+    const sql = 'SELECT 1 AS x$a$;\nDROP TABLE stables;\n';
+    expect(destructiveStatements(`-- header\n${sql}`).map(s => s.kind)).toEqual(['dropTable']);
+  });
+
+  it('does not flag data text that a glued x$a$ would have mis-closed', () => {
+    const sql = 'SELECT x$a$;\nSELECT $a$DROP COLUMN shade$a$;\n';
+    expect(destructiveStatements(`-- header\n${sql}`)).toEqual([]);
+  });
+
+  it('still opens a quote for a tag right after a closed quote', () => {
+    const sql = 'SELECT $a$x$a$$b$DROP COLUMN y$b$;\n';
+    expect(destructiveStatements(`-- header\n${sql}`)).toEqual([]);
+  });
+});
+
 describe('two-deploys check: grandfathering and unmarked migrations', () => {
   it('passes a destructive migration named in the baseline, without any git history', () => {
     const root = makeTempDir();

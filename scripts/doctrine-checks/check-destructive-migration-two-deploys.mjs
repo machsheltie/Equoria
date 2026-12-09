@@ -113,6 +113,8 @@ export function codeOnlySql(sql) {
   let quote = null;
   let keep = false;
   let escapes = false;
+  // Index just past the last closed quote: a `$` there starts a new token.
+  let closedAt = -1;
   const blank = (ch) => (ch === '\n' ? '\n' : ' ');
   const runsAsSql = {
     dollar: /\b(?:DO|AS)\s*(?:LANGUAGE\s+\w+\s*)?$|\bEXECUTE\s*(?:format\s*\(\s*)?$/i,
@@ -135,6 +137,7 @@ export function codeOnlySql(sql) {
           out += quote;
           i += quote.length;
           quote = null;
+          closedAt = i;
         }
       } else {
         out += quote === '"' || keep ? ch : blank(ch);
@@ -143,8 +146,12 @@ export function codeOnlySql(sql) {
       continue;
     }
     // PostgreSQL tag grammar: empty, or an identifier (letter or underscore first, then digits allowed).
+    // PostgreSQL's lexer reads `$` after an identifier character as part of that identifier
+    // (`x$a$` is one identifier), so a tag only opens a quote when the previous character
+    // cannot continue an identifier.
+    const glued = i > 0 && i !== closedAt && /[A-Za-z0-9_$\u0080-\uFFFF]/.test(sql[i - 1]);
     const dollarTag =
-      ch === '$'
+      ch === '$' && !glued
         ? /^\$(?:[A-Za-z_\u0080-\uFFFF][A-Za-z0-9_\u0080-\uFFFF]*)?\$/.exec(sql.slice(i))
         : null;
     if (dollarTag) {
@@ -164,6 +171,7 @@ export function codeOnlySql(sql) {
           i += quote.length;
         }
         quote = null;
+        closedAt = i;
       }
     } else if (ch === "'" || ch === '"') {
       keep = ch === "'" && runsAsSql.single.test(out);
