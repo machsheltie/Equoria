@@ -7,7 +7,6 @@
 
 import { beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
-import prisma from '../../packages/database/prismaClient.mjs';
 import { applyTestRateLimitProfile } from '../tests/config/testRateLimitProfile.mjs';
 import { installBreedProfileCache } from '../tests/config/installBreedProfileCache.mjs';
 // Test Memory Budget (2026-12-02): fail a test once this process passes 1.5 GB RSS.
@@ -15,6 +14,17 @@ import '../tests/config/memoryGuard.mjs';
 
 // The DB breed cache, as in tests/setup.mjs (Equoria-fbnw8: no JSON fallback).
 await installBreedProfileCache();
+
+// Equoria-2yb2b.3: this file must not import packages/database/prismaClient.mjs at the top
+// level (tests/setup.mjs says the same, Equoria-ctop1). A setup file is evaluated BEFORE the
+// test file, so a static import made the shared client module load first with the default
+// client; a suite that puts its own client on globalThis.__prisma before importing the module
+// (staffRetiredColumnsNeverInSql, the query-event suites) then silently got the default one.
+// Under this config's Security Gate the SQL observer saw zero statements. The helpers below
+// import the client when they are CALLED, by which time the test file has run its top level.
+async function sharedPrisma() {
+  return (await import('../../packages/database/prismaClient.mjs')).default;
+}
 
 // Set test environment
 process.env.NODE_ENV = 'test';
@@ -98,6 +108,7 @@ async function cleanupDatabase() {
   }
 
   try {
+    const prisma = await sharedPrisma();
     // Even on a confirmed test DB, deletes are SCOPED to fixture rows only
     // (test email) — never a bare deleteMany({}). Children before parents
     // (RefreshToken FK -> User).
@@ -159,6 +170,7 @@ export async function createTestUser(overrides = {}) {
     emailVerified: true, // Fixed: schema uses emailVerified, not isEmailVerified
   };
 
+  const prisma = await sharedPrisma();
   return prisma.user.create({
     data: { emailVerified: true, ...defaultUser, ...overrides },
   });
@@ -202,6 +214,7 @@ export async function createTestRefreshToken(userId, overrides = {}) {
   // Strip helper-only fields AND the legacy `token` field from overrides
   // so we never leak the removed column name into Prisma.create.
   const { rawToken: _raw, tokenHash: _hash, token: _tok, ...rest } = overrides;
+  const prisma = await sharedPrisma();
   const record = await prisma.refreshToken.create({
     data: { ...defaultToken, ...rest, tokenHash },
   });
