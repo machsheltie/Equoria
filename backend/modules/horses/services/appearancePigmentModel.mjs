@@ -387,19 +387,63 @@ export function rabicanoPriorMean(prevalence) {
 }
 
 /**
- * Founder means and their sources. No breed has documented quantitative
- * evidence for the pigment axes, so they use the neutral population default;
- * rabicano uses the breed's legacy rabicano prevalence where it has one.
+ * The axes a breed may carry a sourced score prior for. Rabicano is not one:
+ * it keeps its own prevalence path (breedPrevalence), because case counts in
+ * the literature cannot be turned into a breed score.
+ */
+export const pigmentBreedPriorAxes = Object.freeze(
+  pigmentTraits.filter(trait => trait !== 'rabicanoLiability'),
+);
+
+/**
+ * The latent founder mean for a breed's sourced naming-scale score on an axis:
+ * the inverse of pigmentScore at the latent mean (500 + perLatent x latent).
+ * Null for anything but a finite score inside 0-1000 on a breed-prior axis.
  *
- * @param {{ rabicanoPrevalence?: unknown }} [input]
+ * @param {string} trait
+ * @param {unknown} score
+ * @returns {number|null}
+ */
+export function breedPriorLatentMean(trait, score) {
+  const perLatent = pigmentScorePerLatent(trait);
+  if (
+    !pigmentBreedPriorAxes.includes(trait) ||
+    typeof score !== 'number' ||
+    !Number.isFinite(score) ||
+    score < 0 ||
+    score > 1000
+  ) {
+    return null;
+  }
+  return (score - pigmentExpressionScore) / perLatent;
+}
+
+/**
+ * Founder means and their sources. Axes without breed evidence use the neutral
+ * population default; rabicano uses the breed's legacy rabicano prevalence
+ * where it has one. A breed whose profile carries `pigmentPriorScores`
+ * (Equoria-8xxnf.23, owner q438: only where a published source supports it)
+ * starts that axis at the sourced gameplay score, recorded as `breedEvidence`.
+ * The scores are hidden breed data, never shown to a player.
+ *
+ * @param {{ rabicanoPrevalence?: unknown, pigmentPriorScores?: unknown }} [input]
  * @returns {{ means: Object<string, number>, sources: Object<string, string> }}
  */
-export function pigmentPriorMeans({ rabicanoPrevalence } = {}) {
+export function pigmentPriorMeans({ rabicanoPrevalence, pigmentPriorScores } = {}) {
   const means = {};
   const sources = {};
+  const scores =
+    pigmentPriorScores !== null &&
+    typeof pigmentPriorScores === 'object' &&
+    !Array.isArray(pigmentPriorScores)
+      ? pigmentPriorScores
+      : {};
   for (const trait of pigmentTraits) {
-    means[trait] = 0;
-    sources[trait] = 'populationDefault';
+    const evidence = Object.hasOwn(scores, trait)
+      ? breedPriorLatentMean(trait, scores[trait]?.value)
+      : null;
+    means[trait] = evidence ?? 0;
+    sources[trait] = evidence === null ? 'populationDefault' : 'breedEvidence';
   }
   const breedMean = rabicanoPriorMean(rabicanoPrevalence);
   means.rabicanoLiability = breedMean ?? rabicanoPriorMean(defaultRabicanoPrevalence);

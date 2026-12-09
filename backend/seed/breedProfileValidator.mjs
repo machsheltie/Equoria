@@ -35,6 +35,58 @@ const tendencyMeanMin = 0;
 const tendencyMeanMax = 1000;
 
 /**
+ * Equoria-8xxnf.23 (owner q438: breed starting averages only where sourced):
+ * the optional `pigmentPriorScores` of a profile, a naming-scale score (0-1000,
+ * 500 neutral) per pigment axis with its status and published source. Mirrors
+ * the breed-prior axes of the horses pigment model
+ * (appearancePigmentBreedPriors.test.mjs holds the two equal). Rabicano is not
+ * an axis here: it has its own prevalence.
+ */
+export const pigmentPriorScoreAxes = Object.freeze([
+  'pheomelaninDepth',
+  'pheomelaninHue',
+  'eumelaninDepth',
+  'pigmentSaturation',
+  'maneTailContrast',
+  'sunFadeLiability',
+]);
+export const pigmentPriorScoreStatus = 'gameplayEstimate';
+
+/**
+ * @param {unknown} scores - profile.pigmentPriorScores (absent is valid)
+ * @returns {string[]} empty when absent or well formed
+ */
+export function pigmentPriorScoreErrors(scores) {
+  if (scores === undefined) {
+    return [];
+  }
+  if (scores === null || typeof scores !== 'object' || Array.isArray(scores)) {
+    return ['pigmentPriorScores is not an object'];
+  }
+  const errors = [];
+  for (const [axis, entry] of Object.entries(scores)) {
+    if (!pigmentPriorScoreAxes.includes(axis)) {
+      errors.push(`pigmentPriorScores.${axis} is not a breed-prior axis`);
+      continue;
+    }
+    if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
+      errors.push(`pigmentPriorScores.${axis} is not an object`);
+      continue;
+    }
+    if (!Number.isFinite(entry.value) || entry.value < 0 || entry.value > 1000) {
+      errors.push(`pigmentPriorScores.${axis}.value is not a score from 0 to 1000`);
+    }
+    if (entry.status !== pigmentPriorScoreStatus) {
+      errors.push(`pigmentPriorScores.${axis}.status is not ${pigmentPriorScoreStatus}`);
+    }
+    if (typeof entry.source !== 'string' || entry.source.trim() === '') {
+      errors.push(`pigmentPriorScores.${axis}.source is missing`);
+    }
+  }
+  return errors;
+}
+
+/**
  * Canonical conformation regions every breed profile must carry.
  *
  * Equoria-f8qew (2026-06-02) added `topline` as the 8th region across all
@@ -284,5 +336,8 @@ export function validateSeedProfile(breedName, profile) {
   if (errors.length > 0 || profile === null || typeof profile !== 'object') {
     return errors;
   }
-  return appearanceTendencyMeansErrors(profile.appearanceTendencyMeans);
+  return [
+    ...appearanceTendencyMeansErrors(profile.appearanceTendencyMeans),
+    ...pigmentPriorScoreErrors(profile.pigmentPriorScores),
+  ];
 }

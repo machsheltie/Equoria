@@ -165,6 +165,13 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "pangare": {"value": 336, "status": "derived"},
     "flaxen": {"value": 345, "status": "derived"}
   },
+  "pigmentPriorScores": {
+    "pheomelaninDepth": {
+      "value": 300,
+      "status": "gameplayEstimate",
+      "source": "Grilz-Seger et al. 2021, Slovenian Veterinary Research 58(2) 77-84, doi 10.26873/SVR-1091-2020. Gameplay estimate: bay Shagya Arabians had the lightest measurements in the direct comparison."
+    }
+  },
   "shadeBias": {
     "Chestnut": {
       "light": 0.3,

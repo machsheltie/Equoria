@@ -13,7 +13,7 @@
  *     residuals: { <seven axes>: latent number } | null,        // stable, never transmitted
  *     provenance: {
  *       kind: 'breedSeed' | 'inherited' | 'legacySeed',
- *       axes: { <axis>: 'populationDefault' | 'breedPrevalence' | 'inherited' | 'legacyInferred' },
+ *       axes: { <axis>: 'populationDefault' | 'breedPrevalence' | 'breedEvidence' | 'inherited' | 'legacyInferred' },
  *       labelSource?: 'colorName' | 'phenotypeShade' | 'standaloneShade' | 'none'   // legacySeed only
  *     },
  *     problems: [ { code, ... } ]
@@ -50,6 +50,7 @@ const kinds = new Set(['breedSeed', 'inherited', 'legacySeed']);
 const axisSources = new Set([
   'populationDefault',
   'breedPrevalence',
+  'breedEvidence',
   'inherited',
   'legacyInferred',
 ]);
@@ -105,12 +106,12 @@ function currentBlock(provenance, { breedingValues, residuals }) {
 /**
  * A foundation horse (no parents): correlated draws around the founder means.
  *
- * @param {{ rabicanoPrevalence?: unknown, rng: () => number }} input
+ * @param {{ rabicanoPrevalence?: unknown, pigmentPriorScores?: unknown, rng: () => number }} input
  * @returns {object} the block; never throws
  */
-export function buildFoundationPigmentBlock({ rabicanoPrevalence, rng }) {
+export function buildFoundationPigmentBlock({ rabicanoPrevalence, pigmentPriorScores, rng }) {
   try {
-    const { means, sources } = pigmentPriorMeans({ rabicanoPrevalence });
+    const { means, sources } = pigmentPriorMeans({ rabicanoPrevalence, pigmentPriorScores });
     return currentBlock({ kind: 'breedSeed', axes: sources }, drawFoundationPigment(means, rng));
   } catch (error) {
     return quarantinedPigmentBlock('breedSeed', [problemFrom(error)]);

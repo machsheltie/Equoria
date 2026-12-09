@@ -137,6 +137,7 @@ async function appearanceTendencyRecordFor(
         : await client.$queryRaw`
             SELECT "breedGeneticProfile" -> 'appearanceTendencyMeans' AS means,
                    "breedGeneticProfile" -> 'booleanModifiersPrevalence' -> 'rabicano' AS rabicano,
+                   "breedGeneticProfile" -> 'pigmentPriorScores' AS "pigmentPriorScores",
                    "breedGeneticProfile" -> 'markingBias' AS "markingBias"
             FROM breeds
             WHERE id = ${breedId}
@@ -145,6 +146,7 @@ async function appearanceTendencyRecordFor(
       breedMeans: rows?.[0]?.means ?? null,
       colorGenotype,
       rabicanoPrevalence: rows?.[0]?.rabicano ?? undefined,
+      pigmentPriorScores: rows?.[0]?.pigmentPriorScores ?? undefined,
       markingBias: rows?.[0]?.markingBias ?? null,
       phenotype,
       rng,

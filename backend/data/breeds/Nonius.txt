@@ -161,6 +161,18 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "pangare": {"value": 336, "status": "derived"},
     "flaxen": {"value": 325, "status": "derived"}
   },
+  "pigmentPriorScores": {
+    "pheomelaninDepth": {
+      "value": 700,
+      "status": "gameplayEstimate",
+      "source": "Toth et al. 2006, Journal of Animal Science 84(10) 2623-2628, doi 10.2527/jas.2005-704; Grilz-Seger et al. 2021, Slovenian Veterinary Research 58(2) 77-84, doi 10.26873/SVR-1091-2020. Gameplay estimate: dark bay and black only are selected; pooled second-hand mean, kept at or below Noriker."
+    },
+    "eumelaninDepth": {
+      "value": 700,
+      "status": "gameplayEstimate",
+      "source": "Toth et al. 2006, Journal of Animal Science 84(10) 2623-2628, doi 10.2527/jas.2005-704; Grilz-Seger et al. 2021, Slovenian Veterinary Research 58(2) 77-84, doi 10.26873/SVR-1091-2020. Gameplay estimate: same dark black/bay direction; kept at or below Noriker."
+    }
+  },
   "shadeBias": {
     "Black": {
       "standard": 0.5,

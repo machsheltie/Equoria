@@ -175,6 +175,18 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "pangare": {"value": 345, "status": "derived"},
     "flaxen": {"value": 359, "status": "derived"}
   },
+  "pigmentPriorScores": {
+    "pheomelaninDepth": {
+      "value": 700,
+      "status": "gameplayEstimate",
+      "source": "Grilz-Seger et al. 2021, Slovenian Veterinary Research 58(2) 77-84, doi 10.26873/SVR-1091-2020. Gameplay estimate from a bay-only comparative sample (darkest bays); the darkest bays track ASIP/MC1R dosage, which the game models as a separate disabled genotype prior, so enabling that prior would double-count this depth."
+    },
+    "eumelaninDepth": {
+      "value": 700,
+      "status": "gameplayEstimate",
+      "source": "Druml et al. 2018, Czech Journal of Animal Science 63(9) 347-355, doi 10.17221/105/2017-CJAS; Grilz-Seger et al. 2021, Slovenian Veterinary Research 58(2) 77-84, doi 10.26873/SVR-1091-2020. Gameplay estimate: Noriker black sample darkest among compared breeds."
+    }
+  },
   "shadeBias": {
     "Chestnut": {
       "light": 0.3,

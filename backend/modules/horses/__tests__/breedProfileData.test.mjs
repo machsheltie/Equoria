@@ -211,6 +211,11 @@ describe('appearance-tendency means (owner q438)', () => {
     expect(getBreedProfile(name).appearanceTendencyMeans).toEqual(seedProfiles[name].appearanceTendencyMeans);
   });
 
+  // Equoria-8xxnf.23: the sourced pigment-axis priors live in the same profile.
+  it.each(Object.keys(seedProfiles))('%s: the DB profile has the same pigment priors as the seed file', name => {
+    expect(getBreedProfile(name).pigmentPriorScores).toEqual(seedProfiles[name].pigmentPriorScores);
+  });
+
   it('the validator and the model agree on traits, statuses and model version', () => {
     expect(expectedAppearanceTendencyTraits).toEqual(appearanceTendencyTraits);
     expect(appearanceTendencyMeanStatuses).toEqual(breedTendencyMeanStatuses);

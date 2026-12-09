@@ -173,6 +173,7 @@ export function readBreedTendencyMeans(means) {
  * the live words of `phenotype` when it is given (a free draw when it is not).
  *
  * @param {{ breedMeans: unknown, colorGenotype: unknown, rabicanoPrevalence?: unknown,
+ *   pigmentPriorScores?: unknown,
  *   markingBias?: unknown, phenotype?: unknown, rng?: () => number }} input
  * @returns {object} the record; never throws
  */
@@ -180,6 +181,7 @@ export function buildBreedSeedTendencyRecord({
   breedMeans,
   colorGenotype,
   rabicanoPrevalence,
+  pigmentPriorScores,
   markingBias,
   phenotype,
   rng = cryptoRandom,
@@ -200,7 +202,7 @@ export function buildBreedSeedTendencyRecord({
         values[trait] = drawTendencyAround(means.values[trait], rng);
       }
     }
-    const pigment = buildFoundationPigmentBlock({ rabicanoPrevalence, rng });
+    const pigment = buildFoundationPigmentBlock({ rabicanoPrevalence, pigmentPriorScores, rng });
     const white = buildFoundationOrdinaryWhite({
       markingBias,
       colorGenotype,

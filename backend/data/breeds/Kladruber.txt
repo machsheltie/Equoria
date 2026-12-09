@@ -64,6 +64,13 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "pangare": {"value": 312, "status": "derived"},
     "flaxen": {"value": 0, "status": "derived"}
   },
+  "pigmentPriorScores": {
+    "sunFadeLiability": {
+      "value": 600,
+      "status": "gameplayEstimate",
+      "source": "Hofmanova et al. 2015, Poljoprivreda 21(1 Suppl.) 224-227, doi 10.18047/poljo.21.1.sup.53. Gameplay estimate: fading black occurred in a high proportion of 145 Old Kladruber blacks (no count given) and pasture horses were lighter and redder; heritability 0.14-0.37."
+    }
+  },
   "shadeBias": {
     "Black": {"standard": 0.6, "faded": 0.4}
   },
