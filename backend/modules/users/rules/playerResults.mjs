@@ -25,3 +25,34 @@ export function resultsOfPlayer(userId) {
   }
   return { OR: [{ entrantUserId: userId }, { entrantUserId: null, horse: { userId } }] };
 }
+
+/**
+ * How many of a player's results My Results lists (newest first). The check-
+ * results nudge counts only this same set, so it never offers a result that
+ * the page cannot show and so cannot clear (Equoria-jea5a, Codex REVISE).
+ */
+export const myResultsListLimit = 100;
+
+/**
+ * The newest-first order My Results lists and the nudge counts in. The id
+ * tiebreak makes the bounded set the same on every read.
+ */
+export const myResultsOrder = [{ runDate: 'desc' }, { id: 'desc' }];
+
+/**
+ * The ids of the results My Results lists for this player: their newest
+ * `myResultsListLimit` results. Pass a Prisma client or transaction.
+ *
+ * @param {object} db - Prisma client or transaction client.
+ * @param {string} userId - The player's id, always from req.user.id.
+ * @returns {Promise<number[]>}
+ */
+export async function listedResultIdsOfPlayer(db, userId) {
+  const rows = await db.competitionResult.findMany({
+    where: resultsOfPlayer(userId),
+    orderBy: myResultsOrder,
+    take: myResultsListLimit,
+    select: { id: true },
+  });
+  return rows.map(row => row.id);
+}

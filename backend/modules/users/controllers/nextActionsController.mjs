@@ -77,7 +77,11 @@ import {
   hungerFeedingPlan,
 } from '../../../utils/horseHealth.mjs';
 import { damBreedingCooldownEndsAt } from '../../horses/index.mjs';
-import { resultsOfPlayer } from '../rules/playerResults.mjs';
+import {
+  resultsOfPlayer,
+  listedResultIdsOfPlayer,
+  myResultsOrder,
+} from '../rules/playerResults.mjs';
 
 // Story 23.4 priority table. 1 = highest.
 const specPriority = Object.freeze({
@@ -232,15 +236,21 @@ export async function getNextActions(req, res) {
     let unviewedResultCount = 0;
     let mostRecentUnviewed = null;
     try {
+      // Only the results My Results lists (the player's newest
+      // myResultsListLimit) count: the results page marks viewed just the shows
+      // it lists, so an older unviewed result past that bound could never be
+      // cleared and the card would never go away (Codex REVISE on jea5a).
+      const listedIds = await listedResultIdsOfPlayer(prisma, userId);
       const unviewedOfPlayer = {
         viewedAt: null,
+        id: { in: listedIds },
         ...resultsOfPlayer(userId),
       };
       const [count, mostRecent] = await prisma.$transaction([
         prisma.competitionResult.count({ where: unviewedOfPlayer }),
         prisma.competitionResult.findFirst({
           where: unviewedOfPlayer,
-          orderBy: [{ runDate: 'desc' }, { id: 'desc' }],
+          orderBy: myResultsOrder,
           select: { showId: true, showName: true, runDate: true },
         }),
       ]);

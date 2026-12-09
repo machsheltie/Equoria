@@ -1,7 +1,7 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
-import { resultsOfPlayer } from '../../users/index.mjs';
+import { resultsOfPlayer, myResultsListLimit, myResultsOrder } from '../../users/index.mjs';
 
 // A player cannot meaningfully open more shows' results than this in one visit,
 // and the bound keeps an `IN (...)` list from growing without limit. The route's
@@ -38,10 +38,8 @@ async function getResultsByUser(userId, options = {}) {
       },
       show: true,
     },
-    orderBy: {
-      runDate: 'desc',
-    },
-    take: Math.min(limit, 100),
+    orderBy: myResultsOrder,
+    take: Math.min(limit, myResultsListLimit),
     skip: Math.max(offset, 0),
   });
 
@@ -94,7 +92,7 @@ async function getFirstWinResultIds(horseIds) {
  *   already sorted newest-first (via getResultsByUser).
  */
 async function getUserResultsSummary(userId) {
-  const rawResults = await getResultsByUser(userId, { limit: 100, offset: 0 });
+  const rawResults = await getResultsByUser(userId, { limit: myResultsListLimit, offset: 0 });
   if (rawResults.length === 0) {
     return [];
   }

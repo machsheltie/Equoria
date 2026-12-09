@@ -22,7 +22,12 @@ export {
 
 // Equoria-jea5a: which competition results are a player's (the entrant; a row with
 // no recorded entrant falls back to the horse's owner). My Results reads it.
-export { resultsOfPlayer } from './rules/playerResults.mjs';
+export {
+  resultsOfPlayer,
+  listedResultIdsOfPlayer,
+  myResultsListLimit,
+  myResultsOrder,
+} from './rules/playerResults.mjs';
 
 // Equoria-81uop: account erasure is gone (owner rulings 2026-09-22/25: no account is
 // ever deleted — not self-service, not on request, not by an operator).
