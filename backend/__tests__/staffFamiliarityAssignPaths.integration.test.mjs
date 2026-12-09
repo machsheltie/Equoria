@@ -382,10 +382,11 @@ describe("GET /api/v1/horses/:id/staff-familiarity (the owner's read)", () => {
     });
     // Q-DESK-505 + q164 (Equoria-tj2j9): the owner's read carries each line's words, never its points
     // (old contract: the same lines with points 2, -1 and 1).
+    // Q-DESK-546 A (Equoria-07ymp): the owner's read never names a groom's personality fit,
+    // so a groom row carries no personalityMatch line. Old contract: it carried { key: 'personalityMatch', label: 'Personalities suit each other' }.
     expect(groomView.today.breakdown).toEqual([
       { key: 'timeTogether', label: 'Time together' },
       { key: 'insecureFirstDays', label: 'Insecure' },
-      { key: 'personalityMatch', label: 'Personalities suit each other' },
     ]);
 
     // The rider's day is still to come tonight: Insecure day 1 and a Daring clash.
@@ -413,6 +414,45 @@ describe("GET /api/v1/horses/:id/staff-familiarity (the owner's read)", () => {
         expect(Object.keys(line).sort()).toEqual(['key', 'label']);
         expect(line.label).not.toMatch(/\d|%/);
       }
+    }
+  });
+
+  // Owner rulings Q-DESK-505 and Q-DESK-546 A (Equoria-07ymp): a groom's personality fit shows only
+  // once the groom's stars reveal it; none of it is shown on this panel. Old contract: a groom row
+  // carried a 'Personalities suit each other' or 'Personalities clash' line.
+  it("never names a groom's personality fit, for a suiting or a clashing groom, done day or coming day", async () => {
+    // Nervous suits a patient groom and clashes with a strict one.
+    for (const [label, personality] of [
+      ['fitSuits', 'patient'],
+      ['fitClashes', 'strict'],
+    ]) {
+      // Insecure, so a Daring rider clashes and the rider's row has a fit line to keep.
+      const horse = await makeHorse(label, {
+        temperament: 'Nervous',
+        modifiers: traitsOf([], ['insecure'], []),
+      });
+      const groom = await makeGroom(label, personality);
+      await createAssignment(groom.id, horse.id, user.id);
+      const rider = await makeRider(label, 'daring');
+      await assignRider(rider.id, horse.id);
+
+      // Groomed together on an earlier day, so the pair has its record: today is a coming day,
+      // then a done day.
+      await groomHorse({ horseId: horse.id, now: new Date(Date.now() - 36 * 60 * 60 * 1000) });
+      const coming = await readFamiliarity(horse.id);
+      expect(coming.status).toBe(200);
+      await groomHorse({ horseId: horse.id });
+      const done = await readFamiliarity(horse.id);
+      expect(done.status).toBe(200);
+
+      for (const res of [coming, done]) {
+        const groomRow = res.body.data.relationships.find(r => r.staffType === 'groom');
+        expect(groomRow.today.breakdown.map(line => line.key)).toEqual(['timeTogether', 'insecureFirstDays']);
+        expect(JSON.stringify(groomRow.today)).not.toMatch(/personalit|suit|clash/i);
+      }
+      // The rider's row is not a groom's: its fit line stays.
+      const riderRow = coming.body.data.relationships.find(r => r.staffType === 'rider');
+      expect(riderRow.today.breakdown.map(line => line.key)).toContain('personalityClash');
     }
   });
 

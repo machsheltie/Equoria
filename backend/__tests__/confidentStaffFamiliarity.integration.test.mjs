@@ -375,9 +375,10 @@ describe("the owner's read", () => {
     // The day was in the past, so `today` previews the next press: the same 2.
     expect(groomRow.today).toMatchObject({ accrued: false, gain: 2 });
     // Q-DESK-505 + q164: words, never points.
+    // Q-DESK-546 A (Equoria-07ymp): the owner's read never names a groom's personality fit,
+    // so a groom row carries no personalityClash line. Old contract: it carried { key: 'personalityClash', label: 'Personalities clash' }.
     expect(groomRow.today.breakdown).toEqual([
       { key: 'timeTogether', label: 'Time together' },
-      { key: 'personalityClash', label: 'Personalities clash' },
       { key: 'confident', label: 'Confident' },
     ]);
     expect(JSON.stringify(res.body)).not.toMatch(/stress|weather|refus/i);

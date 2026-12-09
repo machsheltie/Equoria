@@ -372,9 +372,10 @@ describe("the owner's read of an Aloof horse", () => {
     expect(groomRow.today).toMatchObject({ accrued: false, gain: 2 });
     // Q-DESK-505 + q164 (Equoria-tj2j9): the owner's read carries each line's words, never its points
     // (old contract: the same lines with points 2, 1 and -1).
+    // Q-DESK-546 A (Equoria-07ymp): the owner's read never names a groom's personality fit,
+    // so a groom row carries no personalityMatch line. Old contract: it carried { key: 'personalityMatch', label: 'Personalities suit each other' }.
     expect(groomRow.today.breakdown).toEqual([
       { key: 'timeTogether', label: 'Time together' },
-      { key: 'personalityMatch', label: 'Personalities suit each other' },
       { key: 'aloof', label: 'Aloof' },
     ]);
     expect(JSON.stringify(res.body)).not.toMatch(/stress|weather/i);

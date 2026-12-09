@@ -7,14 +7,8 @@
  * No behavior changes — functions moved verbatim.
  */
 import { temperamentTypes } from '../data/temperamentTypes.mjs';
-import { temperamentGroomSynergy } from '../services/temperamentService.mjs';
 import logger from '../../../utils/logger.mjs';
 import { satisfiesRole } from '../../staff/index.mjs';
-
-/**
- * Canonical groom personalities — defined once at module scope (not per-request).
- */
-const canonicalPersonalities = Object.freeze(['gentle', 'energetic', 'patient', 'strict']);
 
 /**
  * Static descriptions for all 12 temperament types.
@@ -79,7 +73,11 @@ const temperamentDescriptions = Object.freeze({
 });
 
 /**
- * Get all temperament type definitions with groom synergy. Owner ruling
+ * Get all temperament type definitions. Owner rulings Q-DESK-505 (2026-12-07) and
+ * Q-DESK-546 A (2026-12-09, Equoria-07ymp): a groom's fit shows only once the groom's
+ * stars reveal it, and this guide has no groom, so it carries no groom personalities
+ * (old contract: `bestGroomPersonalities`, the personalities with positive synergy).
+ * Owner ruling
  * 2026-10-21: temperaments have no training or ridden/conformation modifiers,
  * so the definitions no longer carry them.
  * Returns static game data — no DB query, no auth required.
@@ -99,21 +97,9 @@ export async function getTemperamentDefinitions(req, res) {
       }
       const description = desc?.description ?? name;
 
-      const synergyMap = temperamentGroomSynergy[name] ?? {};
-
-      let bestGroomPersonalities;
-      if ('_any' in synergyMap) {
-        bestGroomPersonalities = [...canonicalPersonalities];
-      } else {
-        bestGroomPersonalities = Object.entries(synergyMap)
-          .filter(([, v]) => v > 0)
-          .map(([k]) => k);
-      }
-
       return {
         name,
         description,
-        bestGroomPersonalities,
       };
     });
 

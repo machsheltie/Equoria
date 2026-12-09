@@ -353,7 +353,7 @@ paths:
                         type: array
                         items:
                           type: object
-                          required: [name, description, bestGroomPersonalities]
+                          required: [name, description]
                           properties:
                             name:
                               type: string
@@ -361,10 +361,6 @@ paths:
                             description:
                               type: string
                               description: 'Player-facing personality summary, ending with what temperament touches (shows, groom bond, trainer fit); no numbers'
-                            bestGroomPersonalities:
-                              type: array
-                              description: 'Groom personalities that pair positively with this temperament (synergy > 0). Empty when no personality has a positive synergy.'
-                              items: { type: string }
         '429': { description: 'Too many requests' }
         '500': { description: 'Internal server error' }
 

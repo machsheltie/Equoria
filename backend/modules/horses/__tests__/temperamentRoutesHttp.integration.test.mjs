@@ -78,7 +78,7 @@ describe('GET /api/v1/horses/temperament-definitions (HTTP chain)', () => {
   // competitionModifiers objects of numbers.
   // Owner ruling 2026-10-29 (q291, Equoria-9kakx): no breed hints. Old contract:
   // each definition also carried a prevalenceNote string naming breeds.
-  it('each definition has the full typed shape (name, description, bestGroomPersonalities) and no breed hint', async () => {
+  it('each definition has the full typed shape (name, description) and no groom fit and no breed hint', async () => {
     const res = await request(app)
       .get(ENDPOINT)
       .set('Authorization', `Bearer ${userToken}`)
@@ -97,7 +97,9 @@ describe('GET /api/v1/horses/temperament-definitions (HTTP chain)', () => {
       expect(def).not.toHaveProperty('trainingModifiers');
       expect(def).not.toHaveProperty('competitionModifiers');
 
-      expect(Array.isArray(def.bestGroomPersonalities)).toBe(true);
+      // Q-DESK-546 A (Equoria-07ymp): fit shows only once a groom's stars reveal it.
+      // Old contract: bestGroomPersonalities, an array of personalities per temperament.
+      expect(Object.keys(def).sort()).toEqual(['description', 'name']);
     }
   });
 

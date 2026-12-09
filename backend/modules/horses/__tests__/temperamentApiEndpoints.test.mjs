@@ -73,8 +73,8 @@ describe('getTemperamentDefinitions', () => {
       expect(def).toHaveProperty('name');
       expect(def).toHaveProperty('description');
       expect(def).not.toHaveProperty('prevalenceNote');
-      expect(def).toHaveProperty('bestGroomPersonalities');
-      expect(Array.isArray(def.bestGroomPersonalities)).toBe(true);
+      // Owner rulings Q-DESK-505 and Q-DESK-546 A (Equoria-07ymp): no groom fit here.
+      expect(def).not.toHaveProperty('bestGroomPersonalities');
     }
   });
 
@@ -107,63 +107,29 @@ describe('getTemperamentDefinitions', () => {
     const driven = definitions.find(d => d.name === 'Driven');
     const willing = definitions.find(d => d.name === 'Willing');
     expect(driven.description).toMatch(/^Determined and hard-working\./);
-    expect(driven.bestGroomPersonalities).toEqual(['energetic']);
     expect(willing.description).toMatch(/^Cooperative and eager to please\./);
-    expect(willing.bestGroomPersonalities).toEqual(['gentle', 'patient']);
     expect(definitions.find(d => d.name === 'Playful')).toBeUndefined();
   });
 
-  // === Task 3.8: Spirited best groom personalities ===
+  // === Owner rulings Q-DESK-505 (2026-12-07) and Q-DESK-546 A (2026-12-09, Equoria-07ymp) ===
+  // Old contract (Tasks 3.8-3.11, F7): each definition carried bestGroomPersonalities,
+  // the groom personalities with positive synergy for that temperament (Spirited
+  // ['energetic'], Nervous ['patient', 'gentle'], Calm and Steady all four, Stubborn
+  // ['strict']). A groom's fit shows only once the groom's stars reveal it, and this
+  // guide has no groom, so it says nothing about fit at all.
 
-  it('returns bestGroomPersonalities ["energetic"] for Spirited', async () => {
+  it('names no groom personality or fit for any temperament', async () => {
     const req = {};
     const res = createMockRes();
 
     await getTemperamentDefinitions(req, res);
 
     const { definitions } = res.body.data;
-    const spirited = definitions.find(d => d.name === 'Spirited');
-    expect(spirited.bestGroomPersonalities).toEqual(['energetic']);
-  });
-
-  // === Task 3.9: Nervous best groom personalities (strict excluded — negative synergy) ===
-
-  it('returns bestGroomPersonalities ["patient", "gentle"] for Nervous (strict excluded)', async () => {
-    const req = {};
-    const res = createMockRes();
-
-    await getTemperamentDefinitions(req, res);
-
-    const { definitions } = res.body.data;
-    const nervous = definitions.find(d => d.name === 'Nervous');
-    expect(nervous.bestGroomPersonalities).toEqual(['patient', 'gentle']);
-    expect(nervous.bestGroomPersonalities).not.toContain('strict');
-  });
-
-  // === Task 3.10: Calm best groom personalities (universal _any → all 4) ===
-
-  it('returns all 4 personalities for Calm (universal _any synergy)', async () => {
-    const req = {};
-    const res = createMockRes();
-
-    await getTemperamentDefinitions(req, res);
-
-    const { definitions } = res.body.data;
-    const calm = definitions.find(d => d.name === 'Calm');
-    expect(calm.bestGroomPersonalities).toEqual(['gentle', 'energetic', 'patient', 'strict']);
-  });
-
-  // === Task 3.11: Steady best groom personalities (universal _any → all 4) ===
-
-  it('returns all 4 personalities for Steady (universal _any synergy)', async () => {
-    const req = {};
-    const res = createMockRes();
-
-    await getTemperamentDefinitions(req, res);
-
-    const { definitions } = res.body.data;
-    const steady = definitions.find(d => d.name === 'Steady');
-    expect(steady.bestGroomPersonalities).toEqual(['gentle', 'energetic', 'patient', 'strict']);
+    expect(definitions.length).toBeGreaterThan(0);
+    for (const def of definitions) {
+      expect(Object.keys(def).sort()).toEqual(['description', 'name']);
+      expect(JSON.stringify(def)).not.toMatch(/gentle|energetic|patient|strict|synergy|bestGroom/i);
+    }
   });
 
   // === Task 3.12: Definitions order matches TEMPERAMENT_TYPES array order ===
@@ -191,27 +157,6 @@ describe('getTemperamentDefinitions', () => {
     ];
     const actualOrder = definitions.map(d => d.name);
     expect(actualOrder).toEqual(expectedOrder);
-  });
-
-  // === F7: negative synergy values are excluded from bestGroomPersonalities ===
-
-  it('excludes negative-synergy personalities and keeps only positive entries', async () => {
-    const req = {};
-    const res = createMockRes();
-
-    await getTemperamentDefinitions(req, res);
-
-    const { definitions } = res.body.data;
-    // All definitions must have bestGroomPersonalities as an array (including empty)
-    for (const def of definitions) {
-      expect(Array.isArray(def.bestGroomPersonalities)).toBe(true);
-    }
-    // Nervous strict is -0.15 — must be excluded
-    const nervous = definitions.find(d => d.name === 'Nervous');
-    expect(nervous.bestGroomPersonalities).not.toContain('strict');
-    // Stubborn only has strict: 0.15 — confirm single positive entry returned
-    const stubborn = definitions.find(d => d.name === 'Stubborn');
-    expect(stubborn.bestGroomPersonalities).toEqual(['strict']);
   });
 
   // === F8: description is a non-empty string that names no breed (q291) ===

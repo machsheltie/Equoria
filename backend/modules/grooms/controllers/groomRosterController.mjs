@@ -16,7 +16,6 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-import { getTemperamentGroomSynergy } from '../../horses/index.mjs';
 import { parsePaginationParams } from '../../../utils/paginationHelper.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 // Equoria-fby1t (owner, 2026-09-14): the player may SEE a groom's age —
@@ -26,6 +25,7 @@ import { groomAgeYears } from '../services/groomAgeService.mjs';
 import { groomBioWithoutLegacySpecialty, staffLabels } from '../../../utils/staffPublicView.mjs';
 import {
   ensureGrowthProfileTx,
+  revealedGrowthMatchesForHorse,
   revealedGrowthView,
 } from '../../../services/staffGrowthService.mjs';
 import { engagementEndReasons, releaseGroomTx } from '../services/groomEngagementService.mjs';
@@ -149,6 +149,8 @@ export async function getGroomProfile(req, res) {
                 name: true,
                 temperament: true,
                 bondScore: true,
+                breedId: true,
+                epigeneticModifiers: true,
               },
             },
           },
@@ -163,24 +165,28 @@ export async function getGroomProfile(req, res) {
       });
     }
 
-    // Calculate personality compatibility with current assignments
-    const personalityCompatibility = groom.groomAssignments
-      .map(assignment => {
-        if (assignment.foal.temperament) {
-          // Owner ruling 2026-10-28 (q164, Equoria-2wdp8): the player learns
-          // whether the pairing suits, never the table, modifiers or bond
-          // threshold behind it.
-          return {
-            foalId: assignment.foal.id,
-            foalName: assignment.foal.name,
-            foalTemperament: assignment.foal.temperament,
-            suitsFoal:
-              getTemperamentGroomSynergy(assignment.foal.temperament, groom.personality) > 0,
-          };
-        }
-        return null;
-      })
-      .filter(Boolean);
+    // Owner rulings 2026-10-28 (q164, Equoria-2wdp8) and 2026-12-09 (Q-DESK-505, Q-DESK-546 A,
+    // Equoria-07ymp): the player never learns whether the personalities suit, and never the
+    // table, modifiers or bond threshold behind it. A pairing shows only what the groom's stars
+    // have revealed that bears on the foal (its likes and dislikes), in the profile's own
+    // words. Old contract: `suitsFoal`, a yes/no on the personality fit at any level.
+    const assignedFoals = groom.groomAssignments
+      .map(assignment => assignment.foal)
+      .filter(foal => foal.temperament);
+    // A groom made before growth existed gets its profile now, so the reads below see it.
+    await withRetryableTxMapping(
+      prisma.$transaction(tx => ensureGrowthProfileTx(tx, 'groom', groom.id)),
+      { message: 'Grooms are busy right now, please retry in a moment.' },
+    );
+    const personalityCompatibility = [];
+    for (const foal of assignedFoals) {
+      personalityCompatibility.push({
+        foalId: foal.id,
+        foalName: foal.name,
+        foalTemperament: foal.temperament,
+        known: await revealedGrowthMatchesForHorse(prisma, 'groom', groom.id, foal),
+      });
+    }
 
     const profile = {
       id: groom.id,
@@ -204,13 +210,7 @@ export async function getGroomProfile(req, res) {
       // Owner rulings 2026-10-28 (q160, Equoria-xlw03): the groom's level, personality
       // and only the hidden items its level has revealed. A groom made before growth
       // existed gets its profile now, revealed to match its level.
-      growth: await (async () => {
-        await withRetryableTxMapping(
-          prisma.$transaction(tx => ensureGrowthProfileTx(tx, 'groom', groom.id)),
-          { message: 'Grooms are busy right now, please retry in a moment.' },
-        );
-        return revealedGrowthView(prisma, 'groom', groom);
-      })(),
+      growth: await revealedGrowthView(prisma, 'groom', groom),
     };
 
     logger.info(`[groomController.getGroomProfile] Retrieved profile for groom ${groomId}`);
