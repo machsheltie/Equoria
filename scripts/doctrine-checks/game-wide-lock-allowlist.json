@@ -863,6 +863,7 @@
       "backend/modules/horses/services/appearanceMarkingModel.mjs",
       "backend/modules/horses/services/appearanceMarkingRecord.mjs",
       "backend/modules/horses/services/appearancePigmentModel.mjs",
+      "backend/modules/horses/services/appearancePigmentPedigree.mjs",
       "backend/modules/horses/services/appearancePigmentRecord.mjs",
       "backend/modules/horses/services/appearanceTendencyModel.mjs",
       "backend/modules/horses/services/appearanceTendencyRecord.mjs",
