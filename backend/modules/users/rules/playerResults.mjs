@@ -27,6 +27,26 @@ export function resultsOfPlayer(userId) {
 }
 
 /**
+ * The same rule as `resultsOfPlayer`, asked of one row already read: is this
+ * result the player's? Used where a result is marked for the viewer (the show
+ * results page's highlight and prize card, Equoria-rzuz7, owner ruling
+ * Q-DESK-537 A). Keep the two in step. A signed-out viewer owns nothing.
+ *
+ * @param {{ entrantUserId?: string|null, horse?: { userId?: string|null }|null }} row
+ * @param {string|undefined} userId - The viewer's id, from req.user.id.
+ * @returns {boolean}
+ */
+export function isResultOfPlayer(row, userId) {
+  if (typeof userId !== 'string' || userId.length === 0) {
+    return false;
+  }
+  if (row.entrantUserId) {
+    return row.entrantUserId === userId;
+  }
+  return row.horse?.userId === userId;
+}
+
+/**
  * How many of a player's results My Results lists (newest first). The check-
  * results nudge counts only this same set, so it never offers a result that
  * the page cannot show and so cannot clear (Equoria-jea5a, Codex REVISE).

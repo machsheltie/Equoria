@@ -24,6 +24,7 @@ export {
 // no recorded entrant falls back to the horse's owner). My Results reads it.
 export {
   resultsOfPlayer,
+  isResultOfPlayer,
   listedResultIdsOfPlayer,
   myResultsListLimit,
   myResultsOrder,

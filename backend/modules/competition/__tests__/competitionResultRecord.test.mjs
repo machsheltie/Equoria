@@ -135,9 +135,10 @@ describe('toResultView', () => {
     });
   });
 
-  it('reads a null entrant as nobody’s entry, never the current owner’s', () => {
-    const view = toResultView({ ...soldRow, entrantUserId: null }, 'buyer-id');
-    expect(view).toMatchObject({ isViewerEntry: false, isViewerHorse: true });
+  it('reads a null entrant as the horse owner’s entry, and no one else’s (Q-DESK-537 A)', () => {
+    const noEntrant = { ...soldRow, entrantUserId: null };
+    expect(toResultView(noEntrant, 'buyer-id')).toMatchObject({ isViewerEntry: true, isViewerHorse: true });
+    expect(toResultView(noEntrant, 'seller-id')).toMatchObject({ isViewerEntry: false, isViewerHorse: false });
   });
 
   it('gives a signed-out viewer neither flag', () => {

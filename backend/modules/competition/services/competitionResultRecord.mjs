@@ -13,6 +13,7 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { isResultOfPlayer } from '../../users/index.mjs';
 
 const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -100,15 +101,16 @@ function toPlacement(raw) {
  * (Equoria-j52zs): `isViewerEntry` says the viewer entered the horse, so the
  * result and its prize are hers (owner ruling q256; the row highlight and the
  * prize card follow it), and `isViewerHorse` says she owns the horse now, so
- * she sees its stat gain (R7). A result with no recorded entrant is nobody's
- * entry, never the current owner's, as with `ownerName`.
+ * she sees its stat gain (R7). A result with no recorded entrant is the horse
+ * owner's entry (owner ruling Q-DESK-537 A, Equoria-rzuz7; the shared rule
+ * `isResultOfPlayer`), though `ownerName` still names no one.
  *
  * @param {object} row - CompetitionResult with `entrantUserId`, `horse: { name, userId }` and `entrant: { username } | null`.
  * @param {string} viewerId - The authenticated player's id.
  * @returns {object} The player-facing result.
  */
 export function toResultView(row, viewerId) {
-  const isViewerEntry = Boolean(viewerId) && row.entrantUserId === viewerId;
+  const isViewerEntry = isResultOfPlayer(row, viewerId);
   const isViewerHorse = Boolean(viewerId) && row.horse?.userId === viewerId;
   const { statGain, conformationAward } = readRecordedAwards(row.discipline, row.statGains);
   return {

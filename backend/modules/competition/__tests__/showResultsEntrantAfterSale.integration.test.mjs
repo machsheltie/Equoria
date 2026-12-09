@@ -16,7 +16,8 @@
  * Equoria-j52zs splits the one viewer flag in two:
  *   - `isViewerEntry` (the viewer entered the horse, q256) drives the row
  *     highlight and the prize card, so after a sale the seller keeps them and
- *     the buyer gets neither. A null entrant reads false, like `ownerName`.
+ *     the buyer gets neither. A null entrant reads as the horse owner's entry
+ *     (Q-DESK-537 A, Equoria-rzuz7); `ownerName` stays null.
  *   - `isViewerHorse` (the viewer owns the horse now) gates `statGain` (R7),
  *     so the buyer sees the gain and the seller does not.
  *
@@ -244,5 +245,28 @@ describe('GET /api/v1/competition/show/:showId/results — entrant attribution a
       statGain: null,
       conformationAward: null,
     });
+  });
+
+  // Equoria-rzuz7 (owner ruling Q-DESK-537 A, 2026-12-08): a result with no recorded
+  // entrant is the horse owner's on this page, as on My Results and the leaderboards.
+  it("gives the horse's owner the highlight and prize card for a result with no recorded entrant", async () => {
+    const res = await getShowResults(legacyShow.id, legacyOwner);
+
+    expect(res.status).toBe(200);
+    const [row] = res.body.results;
+    expect(row).toMatchObject({
+      horseId: legacyHorse.id,
+      prizeWon: 250,
+      isViewerEntry: true,
+      isViewerHorse: true,
+      ownerName: null,
+    });
+  });
+
+  it('gives another player no highlight or prize card for a result with no recorded entrant', async () => {
+    const res = await getShowResults(legacyShow.id, buyer);
+
+    const [row] = res.body.results;
+    expect(row).toMatchObject({ isViewerEntry: false, isViewerHorse: false });
   });
 });
