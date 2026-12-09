@@ -10,6 +10,7 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { resultsOfPlayer } from '../rules/playerResults.mjs';
 
 /**
  * Parse a placement string like "1st", "3rd", "5th", or "4" into its numeric
@@ -40,8 +41,9 @@ export function placementToNumber(placement) {
 export async function computeUserCompetitionStats(userId) {
   const results = await prisma.competitionResult.findMany({
     // Equoria-r9q06 (owner ruling q256): the results this player entered, so a
-    // sold horse's past wins stay with the seller and never reach the buyer.
-    where: { entrantUserId: userId },
+    // sold horse's past wins stay with the seller and never reach the buyer;
+    // a result with no recorded entrant is the horse owner's (Q-DESK-537 A).
+    where: resultsOfPlayer(userId),
     select: {
       id: true,
       score: true,

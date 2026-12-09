@@ -21,6 +21,7 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
+import { resultsOfPlayer } from '../rules/playerResults.mjs';
 
 const maxItems = 8;
 // A foal is a horse under game age 3.
@@ -52,7 +53,7 @@ export async function getWhileYouWereGone(req, res) {
     try {
       const competitionResults = await prisma.competitionResult.findMany({
         where: {
-          entrantUserId: userId, // Equoria-r9q06: what this player entered
+          ...resultsOfPlayer(userId), // Equoria-r9q06 + Q-DESK-537 A: entered, or no entrant and the horse is theirs
           createdAt: { gte: since },
         },
         omit: { scoreInputs: true }, // Equoria-4q02c: staff only, never a player surface
