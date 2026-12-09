@@ -90,10 +90,12 @@ describe('processHorseBirthdays() (Equoria-cmw85.27)', () => {
     const counts = { findUnique: 0, update: 0, updateMany: 0 };
     const originals = {};
     for (const op of Object.keys(counts)) {
-      originals[op] = prisma.horse[op].bind(prisma.horse);
+      // Keep the exact original (not a .bind() copy) so the finally block puts
+      // the shared client back as it was (Equoria-yz5t1).
+      originals[op] = prisma.horse[op];
       prisma.horse[op] = (...args) => {
         counts[op] += 1;
-        return originals[op](...args);
+        return Reflect.apply(originals[op], prisma.horse, args);
       };
     }
 

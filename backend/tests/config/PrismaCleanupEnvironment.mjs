@@ -25,6 +25,7 @@
  * global and are not tracked. The measured retainers use the globals.
  */
 import v8 from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { TestEnvironment as NodeEnvironment } from 'jest-environment-node';
 import { cleanupPrismaInstances } from '../../../packages/database/prismaTestLifecycle.mjs';
 import { guardTestDatabase } from './testDatabaseGuard.mjs';
@@ -43,6 +44,32 @@ import { gameWideSuiteLockForFile } from '../../__tests__/helpers/gameWideSuiteL
 // Set here, in the host realm, so every backend Jest process — in-band or
 // worker — gets it through the one module they all load.
 v8.setFlagsFromString('--no-compilation-cache');
+
+// Collect the finished files before the next one starts (Equoria-yz5t1, measured
+// 2026-12-09). Once released, a finished file's context is garbage, but under
+// the CI heap flag (--max-old-space-size=4096) V8 defers the major collection
+// until the heap is about 1 GB, so a worker's RSS climbs to 1.3-1.5 GB of dead
+// file contexts plus its ~400 MB base and swings with the GC phase. Whether a
+// file's 1.5 GB RSS guard trips then depends on where the sweep happens to be,
+// not on what is alive. Measured on 70 shard-2 files in CI order (worker mode,
+// --coverage): live heap after a full collection stayed at 90 MB from the
+// third file to the seventieth (no retention) while RSS without one reached
+// 1.49 GB; with one at each setup RSS stayed at 0.41-0.46 GB, memcap peak
+// 1.75 -> 0.75 GB, wall time +3%. Collecting here keeps RSS a measure of what
+// is alive, so a real leak still grows past the guard and fails loudly.
+// gc is exposed only long enough to take the host function, so sandboxes
+// created later do not gain a `gc` global.
+const collectFinishedFiles = (() => {
+  if (typeof globalThis.gc === 'function') {
+    return globalThis.gc;
+  }
+  v8.setFlagsFromString('--expose-gc');
+  try {
+    return runInNewContext('gc');
+  } finally {
+    v8.setFlagsFromString('--no-expose-gc');
+  }
+})();
 
 // Breed profiles for every test file (Equoria-ctop1). The game serves breed
 // profiles from the DB cache server.mjs preloads at boot; tests get the same
@@ -219,8 +246,13 @@ export function restoreSharedPrismaClient(snapshot) {
   for (const { owner, key, label, original } of snapshot.entries) {
     const current = readProperty(owner, key);
     if (!current.ok || current.value !== original) {
-      replaced.push(label);
-      owner[key] = original;
+      // One entry that cannot be put back must not stop the rest.
+      try {
+        owner[key] = original;
+        replaced.push(label);
+      } catch (error) {
+        replaced.push(`${label} (could not be restored: ${error?.message ?? error})`);
+      }
     }
   }
   return replaced;
@@ -306,6 +338,9 @@ export default class PrismaCleanupEnvironment extends NodeEnvironment {
   }
 
   async setup() {
+    // Jest has released the previous file by now (it still holds it during
+    // that file's teardown), so this sweep can reclaim it. See the header note.
+    collectFinishedFiles();
     await super.setup();
     // Equoria-8w3ax: every backend config, worker and lane passes here before a
     // test file runs; refuse any database that is not a local test database.
