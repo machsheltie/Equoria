@@ -50,6 +50,9 @@ const worldLocations: LocationCardProps[] = [
     icon: '🧥',
     href: '/bridleway-clothiers',
     paintingGradient: 'var(--world-gradient-clothiers)',
+    backgroundImage: '/images/bridlewayclothiers.webp',
+    // Keep the window lettering and the jacket display in the card crop.
+    backgroundPosition: '25% 50%',
   },
   {
     id: 'training-center',
@@ -69,6 +72,9 @@ const worldLocations: LocationCardProps[] = [
     icon: '🧬',
     href: '/breeding-specialist',
     paintingGradient: 'var(--world-gradient-breeding)',
+    backgroundImage: '/images/breedingspecialist.webp',
+    // Keep the window lettering and the door in the card crop.
+    backgroundPosition: '15% 50%',
   },
   {
     id: 'farrier',

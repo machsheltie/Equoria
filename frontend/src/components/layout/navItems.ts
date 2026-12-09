@@ -131,7 +131,7 @@ export const navRealms: NavRealm[] = [
         name: 'Bridleway Clothiers',
         href: '/bridleway-clothiers',
         Icon: Shirt,
-        artworkGradient: 'var(--world-gradient-clothiers)',
+        artwork: '/images/bridlewayclothiers.webp',
       },
       {
         name: 'Training Center',
@@ -143,7 +143,7 @@ export const navRealms: NavRealm[] = [
         name: 'Breeding Specialist',
         href: '/breeding-specialist',
         Icon: HeartHandshake,
-        artworkGradient: 'var(--world-gradient-breeding)',
+        artwork: '/images/breedingspecialist.webp',
       },
       {
         name: 'Premium Shop',

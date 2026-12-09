@@ -16,10 +16,13 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import BreedingSpecialistPage from '../BreedingSpecialistPage';
 import BridlewayClothiersPage from '../BridlewayClothiersPage';
 import WorldHubPage from '../WorldHubPage';
+import { navRealms } from '../../components/layout/navItems';
 
 // Words that would claim a mechanic, price or system the owner has not ruled for these
 // places, plus the game-wide banned weather/stress vocabulary.
@@ -44,6 +47,20 @@ describe('BreedingSpecialistPage', () => {
     expect(screen.getByRole('button', { name: 'Go to Stable' })).toBeInTheDocument();
     expect(container).not.toHaveTextContent(unruledClaims);
   });
+
+  it('shows the approved Breeding Specialist interior painting, which exists on disk', () => {
+    render(
+      <MemoryRouter>
+        <BreedingSpecialistPage />
+      </MemoryRouter>
+    );
+
+    const interior = screen.getByRole('img', { name: /breeding specialist/i });
+    expect(interior).toHaveAttribute('src', '/images/breedingspecialiststaff.webp');
+    expect(existsSync(path.join(process.cwd(), 'public/images/breedingspecialiststaff.webp'))).toBe(
+      true
+    );
+  });
 });
 
 describe('BridlewayClothiersPage', () => {
@@ -61,6 +78,11 @@ describe('BridlewayClothiersPage', () => {
     expect(screen.getByTestId('bridleway-clothiers-coming-soon')).toHaveTextContent('Coming soon');
     expect(screen.getByTestId('bridleway-clothiers-coming-soon')).toHaveTextContent(/avatar/i);
     expect(screen.getByRole('link', { name: 'Tack Shop' })).toHaveAttribute('href', '/tack-shop');
+    // The held Clothiers interior painting is not on the page yet.
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(existsSync(path.join(process.cwd(), 'public/images/bridlewayclothiersclerk.webp'))).toBe(
+      false
+    );
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByText(/buy|purchase|checkout|subscribe/i)).not.toBeInTheDocument();
     expect(container).not.toHaveTextContent(unruledClaims);
@@ -81,5 +103,30 @@ describe('WorldHubPage — Breeding Specialist & Bridleway Clothiers destination
     expect(clothiers).toHaveAttribute('href', '/bridleway-clothiers');
     expect(specialist).not.toHaveTextContent(unruledClaims);
     expect(clothiers).not.toHaveTextContent(unruledClaims);
+  });
+
+  it('uses the approved storefront paintings on both cards, and the files exist on disk', () => {
+    render(
+      <MemoryRouter>
+        <WorldHubPage />
+      </MemoryRouter>
+    );
+
+    const cases = [
+      ['location-card-breeding-specialist', '/images/breedingspecialist.webp'],
+      ['location-card-bridleway-clothiers', '/images/bridlewayclothiers.webp'],
+    ];
+    for (const [testId, image] of cases) {
+      const card = screen.getByTestId(testId);
+      expect(card.querySelector(`[style*="${image}"]`)).not.toBeNull();
+      expect(existsSync(path.join(process.cwd(), 'public', image))).toBe(true);
+    }
+  });
+
+  it('uses the same storefronts as the World submenu thumbnails', () => {
+    const world = navRealms.find((realm) => realm.id === 'world');
+    const item = (href: string) => world?.items.find((entry) => entry.href === href);
+    expect(item('/breeding-specialist')?.artwork).toBe('/images/breedingspecialist.webp');
+    expect(item('/bridleway-clothiers')?.artwork).toBe('/images/bridlewayclothiers.webp');
   });
 });
