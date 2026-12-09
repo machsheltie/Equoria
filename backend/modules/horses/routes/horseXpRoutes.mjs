@@ -140,9 +140,9 @@ router.post('/:id/award-xp', mutationRateLimiter, (req, res) => {
 });
 
 // GET /:id/personality-impact (the stable's grooms ranked against this horse's
-// temperament) was retired (owner ruling 2026-10-28 q151, Equoria-s6cd0): the
-// assign-groom screen already shows each groom's suitability from
-// GET /grooms/:groomId/horses/:horseId/synergy. The synergy calculation itself
-// (getTemperamentGroomSynergy) stays (groom consolidation #5).
+// temperament) was retired (owner ruling 2026-10-28 q151, Equoria-s6cd0). The
+// assign-groom screen shows only the groom's revealed likes and dislikes that
+// apply to this horse, never personality fit (Q-DESK-546 A, 547 A). The synergy
+// calculation itself (getTemperamentGroomSynergy) stays (groom consolidation #5).
 
 export default router;

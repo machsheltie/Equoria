@@ -185,7 +185,8 @@ router.get('/', queryRateLimiter, authenticateToken, rejectPollutedRequest, asyn
 
 /**
  * GET /horses/temperament-definitions
- * Get all temperament type definitions with modifiers and groom synergy
+ * Get all temperament type definitions (descriptions only). Groom personality fit
+ * is not included: it stays hidden until the groom star level reveals it (Q-DESK-546 A).
  * Public endpoint — no auth required (static game data)
  */
 router.get('/temperament-definitions', queryRateLimiter, getTemperamentDefinitions);

@@ -37,8 +37,9 @@ router.get(
   async (req, res) => {
     try {
       const horseId = Number.parseInt(req.params.id, 10);
-      // The groom's "+N with today's grooming" is shown only when "groom horse"
-      // would be accepted: the care service's own verdict, not a copy of its rules.
+      // A groom row says "counts with today's grooming" (no amount: Q-DESK-546 A)
+      // only when "groom horse" would be accepted: the care service's own verdict,
+      // not a copy of its rules.
       const familiarity = await getHorseStaffFamiliarity(horseId, new Date(), undefined, {
         groomMayBeGroomedToday: await canGroomToday(horseId),
       });
