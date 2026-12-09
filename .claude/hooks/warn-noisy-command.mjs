@@ -33,7 +33,10 @@ const FILTER_STAGE =
 const FILE_REDIRECT = /(^|[^<=>-])[*\d]?>>?\s*(?!&)\S/;
 const QUIET_FLAG =
   /(^|\s)(--silent|--quiet|-q|--reporter[= ]dot|--loglevel[= ](error|silent|warn)|--log-level[= ](error|silent|warn))(?=\s|$)/i;
-const TEST_FILE_ARG = /\.(test|spec)\.[cm]?[jt]sx?\b|__tests__|(^|\s)tests?[\\/]/i;
+const TEST_FILE_ARG =
+  /\.(test|spec)\.[cm]?[jt]sx?\b|__tests__|(^|\s)tests?[\\/]|--(testPathPatterns?|findRelatedTests|testNamePattern)\b|(^|\s)-t[\s=]\S/i;
+// A revision range (a..b, a...b) or a count limit bounds git log output.
+const GIT_LOG_LIMIT = /\s-\d+|\s-n\s*\d*|--max-count|\s-\d|--oneline\s+-|(^|\s)[^\s-][^\s]*\.{2,3}[^\s]*|(^|\s)\.{2,3}[^\s.]/;
 
 const REMINDER_FIX =
   'Add a quiet flag (--silent, --quiet, --reporter=dot, --loglevel=error) or redirect the full output to a ' +
@@ -56,7 +59,7 @@ function noisyKind(stage) {
     return 'a build';
   if (/(^|[\s&])(cat|type|get-content|gc)\s+\S*\.log\b/i.test(stage) && !/\s-(tail|totalcount|first|last)\b/i.test(stage))
     return 'reading a whole .log file';
-  if (/(^|[\s&])git(\s+-[Cc]\s+\S+)*\s+log(\s|$)/.test(stage) && !/(\s-\d+|\s-n\s*\d*|--max-count|\s-\d|--oneline\s+-)/.test(stage))
+  if (/(^|[\s&])git(\s+-[Cc]\s+\S+)*\s+log(\s|$)/.test(stage) && !GIT_LOG_LIMIT.test(stage))
     return 'git log with no limit';
   return null;
 }
