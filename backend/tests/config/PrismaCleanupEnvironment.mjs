@@ -130,38 +130,97 @@ const timerGlobals = [
 ];
 const pruneThreshold = 4096;
 
-// Equoria-qe0b0: the shared-client methods a test must never leave replaced.
-const guardedPrismaMethods = ['$queryRaw', '$executeRaw', '$transaction'];
+// Equoria-qe0b0, widened by Equoria-yz5t1 (Codex round 1209h): every file shares
+// one Prisma client (in-band through the forwarded global, in a worker through
+// shareHostPrismaClient), so anything a file leaves replaced on it is inherited
+// by every later file. The guard therefore covers every property of the client
+// itself ($connect, $disconnect, $transaction, $queryRaw, $executeRaw, the
+// *Unsafe variants, $extends, $on/$use where present, internals) and every
+// property of every model delegate (prisma.horse.findMany and the rest).
+
+/** Read one property, or report that it cannot be read (it is then not guarded). */
+function readProperty(owner, key) {
+  try {
+    return { ok: true, value: owner[key] };
+  } catch {
+    return { ok: false };
+  }
+}
 
 /**
- * Record the guarded method references of the shared Prisma client, if one is
- * already on the sandbox global when the file starts (in-band runs forward the
- * one client every file shares; a client first created by this file dies with
- * its sandbox and cannot leak). Property reads on the extended client return a
- * stable reference, so `===` is a sound comparison; a `.bind(prisma)` copy or a
- * spy left behind is a different function.
+ * Snapshot one object's string-keyed properties. Prisma 6's delegate proxy
+ * builds a NEW function on every read of an untouched method
+ * (prisma.horse.findMany !== prisma.horse.findMany), so identity cannot be
+ * compared until the method is pinned: such a property is assigned the value
+ * just read, which is the very function Prisma would hand out for this client.
+ * After that, reads are stable, a test's `const real = prisma.horse.findMany`
+ * captures the pinned function, and restoring it by assignment is detectably
+ * exact. Pins live on the shared client only; transaction and $extends clients
+ * build their own delegates and do not inherit them.
  */
-export function snapshotGuardedPrismaMethods(sandboxGlobal) {
+function snapshotProperties(owner, label, entries) {
+  for (const key of Reflect.ownKeys(owner)) {
+    if (typeof key !== 'string') {
+      continue;
+    }
+    const first = readProperty(owner, key);
+    if (!first.ok) {
+      continue;
+    }
+    const original = first.value;
+    if (typeof original === 'function' && readProperty(owner, key).value !== original) {
+      owner[key] = original;
+      if (readProperty(owner, key).value !== original) {
+        continue; // not pinnable, so not replaceable by a test either
+      }
+    }
+    entries.push({ owner, key, label: `${label}.${key}`, original });
+  }
+}
+
+function isModelDelegate(value) {
+  return value !== null && typeof value === 'object' && typeof value.$name === 'string';
+}
+
+/**
+ * Record every property of the shared Prisma client and of each model
+ * delegate, if a client is already on the sandbox global when the file starts
+ * (a client first created by this file dies with its sandbox and cannot leak).
+ * A `.bind()` copy, wrapper or spy left behind is a different function.
+ */
+export function snapshotSharedPrismaClient(sandboxGlobal) {
   const client = sandboxGlobal.__prisma;
   if (!client) {
     return null;
   }
-  return { client, originals: guardedPrismaMethods.map(name => [name, client[name]]) };
+  const entries = [];
+  snapshotProperties(client, 'prisma', entries);
+  for (const { key, original } of [...entries]) {
+    if (isModelDelegate(original)) {
+      snapshotProperties(original, `prisma.${key}`, entries);
+    }
+  }
+  return { client, entries };
 }
 
 /**
- * Compare against the snapshot, put every original back (so one leaking file
- * cannot poison the files after it) and return the names that had changed.
+ * Compare against the snapshot, put every original back by assignment (so one
+ * leaking file cannot poison the files after it, and a replaced $disconnect
+ * cannot stop the cleanup below from closing the engine) and return the
+ * labels of the properties that had changed.
  */
-export function restoreGuardedPrismaMethods(snapshot) {
+export function restoreSharedPrismaClient(snapshot) {
   if (!snapshot) {
     return [];
   }
   const replaced = [];
-  for (const [name, original] of snapshot.originals) {
-    if (snapshot.client[name] !== original) {
-      replaced.push(name);
-      snapshot.client[name] = original;
+  // Client properties first: a replaced delegate must be back before its
+  // methods are compared (they are compared on the real delegate object).
+  for (const { owner, key, label, original } of snapshot.entries) {
+    const current = readProperty(owner, key);
+    if (!current.ok || current.value !== original) {
+      replaced.push(label);
+      owner[key] = original;
     }
   }
   return replaced;
@@ -238,7 +297,8 @@ export default class PrismaCleanupEnvironment extends NodeEnvironment {
   constructor(config, context) {
     super(config, context);
     this._sandboxTimers = trackSandboxTimers(this.global);
-    this._prismaMethodSnapshot = snapshotGuardedPrismaMethods(this.global);
+    this._testPath = context?.testPath ?? '(unknown test file)';
+    this._prismaMethodSnapshot = snapshotSharedPrismaClient(this.global);
     // Equoria-g750f.7: every file holds the game-wide suite lock while it runs,
     // shared unless its docblock says `@gameWideLock exclusive` (or `none`). A
     // bad pragma value throws here, before any connection is opened.
@@ -252,7 +312,7 @@ export default class PrismaCleanupEnvironment extends NodeEnvironment {
     guardTestDatabase();
     this.global[breedProfileRowsGlobal] = await readBreedProfileRowsJson();
     shareHostPrismaClient(this.global);
-    this._prismaMethodSnapshot ??= snapshotGuardedPrismaMethods(this.global);
+    this._prismaMethodSnapshot ??= snapshotSharedPrismaClient(this.global);
     // Last, so nothing above can fail while the lock is held; a failed or
     // timed-out take ends its own session, and teardown runs either way.
     await this._gameWideLock?.take();
@@ -261,16 +321,18 @@ export default class PrismaCleanupEnvironment extends NodeEnvironment {
   async teardown() {
     const failures = [];
 
-    // Equoria-qe0b0: fail the file that leaves a shared Prisma method replaced.
+    // Equoria-qe0b0 / Equoria-yz5t1: fail the file that leaves any property of
+    // the shared Prisma client or one of its model delegates replaced. Runs
+    // before the Prisma drain so a faked $disconnect is real again by then.
     try {
-      const replaced = restoreGuardedPrismaMethods(this._prismaMethodSnapshot);
+      const replaced = restoreSharedPrismaClient(this._prismaMethodSnapshot);
       this._prismaMethodSnapshot = null;
       if (replaced.length > 0) {
         failures.push(
           new Error(
-            `Test file left shared Prisma client method(s) replaced: ${replaced.join(', ')}. ` +
-              'Restore the ORIGINAL unbound function by assignment (const real = prisma.$queryRaw ... ' +
-              'prisma.$queryRaw = real), never a .bind(prisma) copy. The originals were put back.',
+            `Test file ${this._testPath} left the shared Prisma client changed: ${replaced.join(', ')}. ` +
+              'Restore the ORIGINAL function by assignment (const real = prisma.horse.findMany ... ' +
+              'prisma.horse.findMany = real), never a .bind() copy or a wrapper. The originals were put back.',
           ),
         );
       }

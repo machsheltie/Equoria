@@ -82,8 +82,10 @@ afterAll(() => cleanup.run(), 60_000);
 describe('gatherLineage (Equoria-cmw85.13)', () => {
   it('returns the same lineage in at most one findMany per generation', async () => {
     const ops = { findUnique: 0, findMany: 0 };
-    const realFindUnique = prisma.horse.findUnique.bind(prisma.horse);
-    const realFindMany = prisma.horse.findMany.bind(prisma.horse);
+    // The original functions, restored by assignment below: a .bind() copy would
+    // leave the shared client changed for every later file (Equoria-yz5t1).
+    const realFindUnique = prisma.horse.findUnique;
+    const realFindMany = prisma.horse.findMany;
     prisma.horse.findUnique = (...args) => {
       ops.findUnique += 1;
       return realFindUnique(...args);
