@@ -156,6 +156,14 @@ describe('two-deploys check: what counts as destructive', () => {
     ['dropTable', 'DO $$ BEGIN EXECUTE $sql$\n  DROP TABLE stables;\n$sql$; END $$;'],
     ['dropColumn', "EXECUTE format($f$ALTER TABLE %I DROP COLUMN shade$f$, 'horses');"],
     ['dropColumn', 'EXECUTE $q$ALTER TABLE horses DROP COLUMN shade; SELECT $$x$$$q$;'],
+    // A dollar tag may contain digits after its first character (PostgreSQL identifier rule).
+    ['dropTable', 'EXECUTE $q1$DROP TABLE x$q1$;'],
+    ['dropTable', 'DO $b1$ BEGIN DROP TABLE "stables"; END $b1$;'],
+    ['dropColumn', 'EXECUTE $q1$ALTER TABLE horses DROP COLUMN shade; SELECT $a2$x$a2$$q1$;'],
+    ['dropTable', 'EXECUTE $q_1$SELECT $d2$ok$d2$; DROP TABLE x$q_1$;'],
+    // A digit tag must not be misread as code, or its neighbours swallow the real DROP.
+    ['dropTable', 'SELECT $n1$ok$n1$ || $$a$$;\nDROP TABLE x;'],
+    ['dropTable', 'SELECT $a1$ $$ $a1$;\nDROP TABLE x;'],
     ['dropTable', "EXECUTE E'DROP TABLE stables';"],
     ['dropColumn', "EXECUTE E'ALTER TABLE horses DROP COLUMN \\'shade\\'';"],
     ['dropColumn', "EXECUTE E'SELECT \\'x\\'; ALTER TABLE horses DROP COLUMN shade';"],
@@ -171,6 +179,9 @@ describe('two-deploys check: what counts as destructive', () => {
       "EXECUTE E'UPDATE horses SET note = \\'DROP TABLE x\\' WHERE id = 1';",
       "EXECUTE format($f$UPDATE %I SET age = age + 1$f$, 'horses');",
       'SELECT $d$DROP TABLE stables$d$;',
+      'SELECT $note1$DROP TABLE x$note1$;',
+      'EXECUTE $q1$SELECT $d2$DROP TABLE x$d2$ FROM horses$q1$;',
+      'INSERT INTO "breeds" ("profile") VALUES ($j9$DROP COLUMN y$j9$);',
       "SELECT E'DROP TABLE stables';",
     ].join('\n');
     expect(destructiveStatements(sql)).toEqual([]);

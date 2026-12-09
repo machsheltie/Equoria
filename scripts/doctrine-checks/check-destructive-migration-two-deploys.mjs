@@ -142,7 +142,11 @@ export function codeOnlySql(sql) {
       }
       continue;
     }
-    const dollarTag = ch === '$' ? /^\$[A-Za-z_]*\$/.exec(sql.slice(i)) : null;
+    // PostgreSQL tag grammar: empty, or an identifier (letter or underscore first, then digits allowed).
+    const dollarTag =
+      ch === '$'
+        ? /^\$(?:[A-Za-z_\u0080-\uFFFF][A-Za-z0-9_\u0080-\uFFFF]*)?\$/.exec(sql.slice(i))
+        : null;
     if (dollarTag) {
       quote = dollarTag[0];
       keep = runsAsSql.dollar.test(out);

@@ -177,6 +177,12 @@
         "\"EXECUTE E'UPDATE horses SET note = \\\\'DROP TABLE x\\\\' WHERE id = 1';\",",
         "'SELECT $d$DROP TABLE stables$d$;',",
         "\"SELECT E'DROP TABLE stables';\",",
+        "['dropColumn', 'EXECUTE $q1$ALTER TABLE horses DROP COLUMN shade; SELECT $a2$x$a2$$q1$;'],",
+        "['dropTable', 'EXECUTE $q1$DROP TABLE x$q1$;'],",
+        "['dropTable', 'DO $b1$ BEGIN DROP TABLE \"stables\"; END $b1$;'],",
+        "['dropTable', 'EXECUTE $q_1$SELECT $d2$ok$d2$; DROP TABLE x$q_1$;'],",
+        "'SELECT $note1$DROP TABLE x$note1$;',",
+        "'EXECUTE $q1$SELECT $d2$DROP TABLE x$d2$ FROM horses$q1$;',",
         "writeMigration(root, freshName, 'ALTER TABLE \"trainers\" ADD COLUMN \"starLevel\" TEXT;\\n');"
       ],
       "reason": "Migration SQL written as text for the two-deploys doctrine scanner (planted migration.sql files in OS temp directories and strings passed to destructiveStatements); the suite never connects to a database and never runs it."
