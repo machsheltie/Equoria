@@ -1,14 +1,12 @@
 /**
  * Tack inventory catalog (economy / tackShop).
  *
- * Equoria-q4uem.4 (WS4 S4, controller ruling 1b): moved verbatim out of
- * controllers/tackShopController.mjs so the economy barrel can export data and
- * policy without exporting an HTTP controller file. Consumers: horses (via the
- * barrel), competition scoring, marketplace reconciliation, inventory controller.
+ * Equoria-q4uem.4: moved out of controllers/tackShopController.mjs so the economy
+ * barrel exports data and policy, not an HTTP controller. Consumers: horses (via
+ * the barrel), competition scoring, marketplace reconciliation, inventory.
  *
- * News (Equoria-wbt8l): an item added after launch carries
- * `addedOn: 'YYYY-MM-DD'` (its Eastern game date); the nightly News pass
- * announces it under New Items that day. Launch items carry none.
+ * News (Equoria-wbt8l): an item added after launch carries `addedOn: 'YYYY-MM-DD'`
+ * (Eastern game date); the nightly News pass announces it that day. Launch items carry none.
  *
  * Owner rulings 2026-10-23 (Stacey, epic Equoria-k1p62, Equoria-cv3if):
  *   - Only saddles and bridles score. Each one is for ONE discipline and gives
@@ -22,8 +20,7 @@
  *   - Decorations count only in parade presentation, and parades are Coming
  *     soon (q32/q23, Equoria-dqnz1): they are sold marked `comingSoon` with no
  *     bonus label and no presentation number until parade scoring is built.
- *   - A new discipline item has no art yet: it carries no `image`, so the client
- *     shows its image fallback. Do not invent art.
+ *   - An item with no art yet carries no `image` (client fallback); no invented art.
  *
  * Owner rulings 2026-12-08 (Equoria-2ioxx):
  *   - Q-DESK-529 C: in the four driving disciplines a harness takes the saddle
@@ -152,7 +149,10 @@ const allDisciplines = Object.values(DISCIPLINES);
  */
 export const tackPrice = 500;
 
+const newArtIds =
+  'hunter-saddle cross-country-saddle racing-saddle reining-bridle barrel-racing-bridle team-penning-bridle';
 const keptImage = Object.freeze({
+  ...Object.fromEntries(newArtIds.split(' ').map(id => [id, `/images/tack/${id}.png`])),
   'all-purpose-saddle': '/images/tack/allpurposesaddle.png',
   'all-purpose-bridle': '/images/tack/all-purpose-bridle.png',
   'dressage-saddle': '/images/tack/dressage-saddle.png',

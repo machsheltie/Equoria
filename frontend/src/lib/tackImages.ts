@@ -21,6 +21,14 @@ export const tackImages: Record<string, string> = {
   'team-penning-saddle': '/images/tack/team-penning-saddle.png',
   'rodeo-saddle': '/images/tack/rodeo-saddle.png',
   'rodeo-bridle': '/images/tack/rodeo-bridle.png',
+  'hunter-saddle': '/images/tack/hunter-saddle.png',
+  'cross-country-saddle': '/images/tack/cross-country-saddle.png',
+  'racing-saddle': '/images/tack/racing-saddle.png',
+  'reining-bridle': '/images/tack/reining-bridle.png',
+  'barrel-racing-bridle': '/images/tack/barrel-racing-bridle.png',
+  'team-penning-bridle': '/images/tack/team-penning-bridle.png',
+  // Hidden legacy alias of racing-saddle: same approved image, no second PNG.
+  'racing-exercise-saddle': '/images/tack/racing-saddle.png',
   'show-halter': '/images/tack/show-halter.png',
   'show-lead-rope': '/images/tack/show-lead-rope.png',
 };

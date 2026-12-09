@@ -148,6 +148,28 @@ describe('tack catalog images resolve to real PNGs on disk (Equoria-wa0xz, Equor
     expect(allPurposeBridle.image).toBe('/images/tack/all-purpose-bridle.png');
     expect(existsSync(fileURLToPath(new URL('images/tack/show-lead-rope.png', publicDir)))).toBe(true);
   });
+
+  it('maps the approved Hunter, Cross Country, Racing saddles and Reining, Barrel Racing, Team Penning bridles, and the hidden Racing alias, to real PNGs', async () => {
+    const { existsSync } = await import('node:fs');
+    const { fileURLToPath } = await import('node:url');
+    const publicDir = new URL('../../../../../frontend/public/', import.meta.url);
+    const approved = [
+      'hunter-saddle',
+      'cross-country-saddle',
+      'racing-saddle',
+      'reining-bridle',
+      'barrel-racing-bridle',
+      'team-penning-bridle',
+    ];
+    for (const id of approved) {
+      const item = allTackItems().find(i => i.id === id);
+      expect(item.image).toBe(`/images/tack/${id}.png`);
+      expect(existsSync(fileURLToPath(new URL(item.image.slice(1), publicDir)))).toBe(true);
+    }
+    const legacy = allTackItems().find(i => i.id === 'racing-exercise-saddle');
+    expect(legacy.isLegacyAlias).toBe(true);
+    expect(legacy.image).toBe('/images/tack/racing-saddle.png');
+  });
 });
 
 /**
