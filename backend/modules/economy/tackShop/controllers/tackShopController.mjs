@@ -29,7 +29,13 @@ import {
 // Equoria-q4uem.4 (WS4 S4): the tack catalog and the tack-bonus policy live in
 // ../services/tackInventory.mjs (data/policy, not HTTP). Re-exported here so
 // same-module importers and tests keep their existing specifiers.
-import { tackInventory, tackEffectFields, withCategoryLabel } from '../services/tackInventory.mjs';
+import {
+  tackInventory,
+  tackCategoryLabel,
+  tackEffectFields,
+  withCategoryLabel,
+} from '../services/tackInventory.mjs';
+import { authoredTackName } from '../services/craftedTackPort.mjs';
 import { tackCountsIn } from '../services/tackWearRules.mjs';
 export { tackInventory } from '../services/tackInventory.mjs';
 
@@ -102,7 +108,7 @@ function returnDecorationToInventory(inventory, horseId, itemId) {
       id,
       itemId,
       category: 'decorative',
-      name: definition?.name ?? itemId,
+      name: authoredTackName(itemId) ?? `Unnamed ${tackCategoryLabel('decorative').toLowerCase()}`,
       ...tackEffectFields(definition),
       quantity: 1,
       equippedToHorseId: null,

@@ -61,7 +61,12 @@
  * @module modules/marketplace/services/horseTransferReconciliation
  */
 
-import { tackInventory, tackEffectFields } from '../../economy/index.mjs';
+import {
+  tackInventory,
+  tackEffectFields,
+  tackCategoryLabel,
+  authoredTackName,
+} from '../../economy/index.mjs';
 import { declinePendingRequestsForSire, cancelPendingRequestForMare } from '../../horses/index.mjs';
 import { finalizeNotificationAfterCommit } from '../../../utils/notificationService.mjs';
 import { studStatuses } from '../../../constants/schema.mjs';
@@ -199,7 +204,8 @@ function stripReturnedTack(tack, entries) {
  * deliberate differences, both because this is the item's last chance rather
  * than a display seed:
  *
- *   - an itemId absent from the catalogue is still returned (named by its id)
+ *   - an itemId absent from the catalogue is still returned (named by its
+ *     authored name, else "Unnamed <slot>"; never the id, Equoria-g5mya)
  *     instead of skipped, because skipping would destroy the item; and
  *   - `equippedToHorseId` is null — the item came OFF the horse.
  *
@@ -222,7 +228,9 @@ function deriveReturnedItem(horseId, entry, takenIds) {
     id,
     itemId: entry.itemId,
     category: definition?.category ?? entry.category,
-    name: definition?.name ?? entry.itemId,
+    name:
+      authoredTackName(entry.itemId) ??
+      `Unnamed ${tackCategoryLabel(entry.category).toLowerCase()}`,
     ...tackEffectFields(
       definition ?? craftedItemRecipes(entry.category).find(r => r.result === entry.itemId),
     ),

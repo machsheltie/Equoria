@@ -34,6 +34,7 @@ export {
   disciplineTackPoints,
   drivingDisciplines,
   tackBonusLabel,
+  tackCategoryLabel,
   tackCatalogItems,
   tackEffectFields,
   withCategoryLabel,
