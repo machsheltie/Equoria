@@ -19,7 +19,6 @@ import TrainerCareerPanel, { type TrainerCareerData } from '../TrainerCareerPane
 const trainer: TrainerCareerData = {
   id: 1,
   name: 'Fixture Trainer',
-  experience: 37,
   starLevel: 'novice',
   careerWeeks: 10,
   hiredDate: '2026-09-01T00:00:00.000Z',

@@ -19,7 +19,6 @@ import type { RiderCareerData } from '@/types/riderCareer';
 const veteran: RiderCareerData = {
   id: 7,
   name: 'Veteran Rider',
-  experience: 0,
   starLevel: 'intermediate',
   // 101 weeks was the old "warnings start" point (104 - 3); 80 the server's.
   careerWeeks: 101,

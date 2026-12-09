@@ -19,7 +19,6 @@ import type { RiderCareerData } from '@/types/riderCareer';
 const rider: RiderCareerData = {
   id: 1,
   name: 'Fixture Rider',
-  experience: 37,
   starLevel: 'expert',
   careerWeeks: 10,
   hiredDate: '2026-09-01T00:00:00.000Z',
