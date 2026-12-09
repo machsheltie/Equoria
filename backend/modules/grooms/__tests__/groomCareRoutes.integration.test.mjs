@@ -402,6 +402,41 @@ describe('groom horse: refusals before any change', () => {
 });
 
 describe('groom horse: foals follow the band schedule', () => {
+  it.each([
+    { age: 0, ageDays: 0, expectedDay: 1 },
+    { age: 1, ageDays: 7, expectedDay: 8 },
+    { age: 2, ageDays: 14, expectedDay: 15 },
+    { age: 3, ageDays: 21, expectedDay: null },
+  ])(
+    'game age $age uses the under-3 enrichment boundary',
+    async ({ age, ageDays, expectedDay }) => {
+      const horse = await makeHorse(alice, `age-${age}`, { ageDays });
+      await assign(alice, horse, await makeGroom(alice, `age-${age}-groom`));
+
+      const before = await get(alice, statusUrl(horse));
+      expect(before.status).toBe(200);
+      expect(before.body.data.foal?.day ?? null).toBe(expectedDay);
+
+      const activity = before.body.data.foal?.activities[0]?.id;
+      const groomed = await post(alice, groomUrl(horse), activity === undefined ? {} : { activity });
+      expect(groomed.status).toBe(200);
+
+      const interaction = await prisma.groomInteraction.findFirstOrThrow({
+        where: { foalId: horse.id },
+        select: { interactionType: true, milestoneWindowId: true },
+      });
+      if (expectedDay === null) {
+        expect(interaction).toEqual({ interactionType: 'groomHorse', milestoneWindowId: null });
+      } else {
+        expect(interaction).toEqual({
+          interactionType: activity,
+          milestoneWindowId: expect.any(String),
+        });
+      }
+    },
+    60000,
+  );
+
   it('a day-4 foal offers the Socialization and Environment activities', async () => {
     const foal = await makeHorse(alice, 'day4', { ageDays: 3 });
     await assign(alice, foal, await makeGroom(alice, 'day4-groom'));

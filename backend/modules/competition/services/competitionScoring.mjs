@@ -197,7 +197,7 @@ export function scoreShowEntries({
 }) {
   // Validate showType up front so an unknown value fails loudly even for an
   // empty entry list (Equoria-nt94k).
-  isRiddenShowType(show.showType);
+  const riddenShow = isRiddenShowType(show.showType);
   // A show row whose discipline is outside the 24 (a legacy name) keeps the
   // pre-B4a flat 5-stat average, so the show still settles instead of failing
   // the nightly run.
@@ -214,7 +214,7 @@ export function scoreShowEntries({
   const startleRolls = entries.map(({ horse }) =>
     skittishStartleApplies({
       discipline: show.discipline,
-      active: hasActiveSkittish(horse.epigeneticModifiers),
+      active: riddenShow && hasActiveSkittish(horse.epigeneticModifiers),
       showType: show.showType,
     })
       ? rng()
@@ -222,6 +222,10 @@ export function scoreShowEntries({
   );
   const scored = entries.map((entry, entryIndex) => {
     const h = entry.horse;
+    // Q-DESK-450: the Parade settlement path still calls this scorer, but a
+    // horse's normal traits must reach only ridden scores. Conformation uses
+    // its separately ruled groom-handling scorer.
+    const traitModifiers = riddenShow ? h.epigeneticModifiers : null;
     // Equoria-507mt: stat columns are NOT NULL at the schema layer
     // (migration 20260530130000_507mt_horse_stats_nonnull). The prior
     // `?? 50` defaults silently scored a NULL-stat horse at mid-pack —
@@ -246,10 +250,7 @@ export function scoreShowEntries({
         };
     const rolledLuckPercent = rolledLuck[entryIndex]; // one roll per horse per competition (C1)
     // Heart (Equoria-bahlm): an active Heart floors the roll at 5%, here and nowhere else.
-    const luckPercent = effectiveLuckPercent(
-      rolledLuckPercent,
-      hasActiveHeart(h.epigeneticModifiers),
-    );
+    const luckPercent = effectiveLuckPercent(rolledLuckPercent, hasActiveHeart(traitModifiers));
 
     // Apply rider modifiers if an active rider is assigned to this horse.
     // computeRiderModifiers returns 0/0 for missing/null/malformed input —
@@ -271,7 +272,7 @@ export function scoreShowEntries({
             discipline: show.discipline,
             temperament: h.temperament,
             breedId: h.breedId ?? null,
-            traitKeys: activeTraitKeys(h.epigeneticModifiers),
+            traitKeys: activeTraitKeys(traitModifiers),
           })
         : 0;
     // Owner ruling 2026-10-23 (Equoria-k1p62): traits contribute nothing to a
@@ -306,7 +307,7 @@ export function scoreShowEntries({
     const temperamentTerm = confidentTemperamentPercent({
       temperament: h.temperament,
       percent: matrixTemperamentTerm,
-      active: hasActiveConfident(h.epigeneticModifiers),
+      active: hasActiveConfident(traitModifiers),
       showType: show.showType,
     });
 
@@ -319,14 +320,14 @@ export function scoreShowEntries({
     // separate recorded term; conformation and parade never use normal traits (Q-DESK-450).
     const fragileRuleTerm = fragilePercent({
       discipline: show.discipline,
-      active: hasActiveFragile(h.epigeneticModifiers),
+      active: hasActiveFragile(traitModifiers),
       showType: show.showType,
     });
     // Biddable (Equoria-hvvt5, Q-DESK-444): +3% in a ridden show where the matrix marks
     // Willing +1, a separate recorded term; conformation, parade and legacy disciplines get 0.
     const biddableTerm = biddablePercent({
       discipline: show.discipline,
-      active: hasActiveBiddable(h.epigeneticModifiers),
+      active: hasActiveBiddable(traitModifiers),
       showType: show.showType,
     });
     // Competitive (Equoria-8fvwf, Q-DESK-444): +3% in a ridden show only when the rider of
@@ -335,7 +336,7 @@ export function scoreShowEntries({
     // parade get 0 (Q-DESK-450).
     const competitiveTerm = competitivePercent({
       discipline: show.discipline,
-      active: hasActiveCompetitive(h.epigeneticModifiers),
+      active: hasActiveCompetitive(traitModifiers),
       rider: assignment?.rider ?? null,
       showType: show.showType,
     });
@@ -344,14 +345,14 @@ export function scoreShowEntries({
     // (Q-DESK-450), and the temperament term above is left exactly as the matrix gives it.
     const excitableRuleTerm = excitablePercent({
       discipline: show.discipline,
-      active: hasActiveExcitable(h.epigeneticModifiers),
+      active: hasActiveExcitable(traitModifiers),
       showType: show.showType,
     });
     // Brave (Equoria-s5zpx, Q-DESK-513): +3% in a ridden show where the matrix marks Bold
     // +1, a separate recorded term; conformation, parade and legacy disciplines get 0.
     const braveTerm = bravePercent({
       discipline: show.discipline,
-      active: hasActiveBrave(h.epigeneticModifiers),
+      active: hasActiveBrave(traitModifiers),
       showType: show.showType,
     });
     // Fearful (Equoria-04snf, Q-DESK-513): -3% in a ridden show when the rider of this entry's
@@ -360,7 +361,7 @@ export function scoreShowEntries({
     // trainer or groom is read, and conformation and parade get 0 (Q-DESK-450).
     const fearfulRuleTerm = fearfulPercent({
       discipline: show.discipline,
-      active: hasActiveFearful(h.epigeneticModifiers),
+      active: hasActiveFearful(traitModifiers),
       rider: assignment?.rider ?? null,
       showType: show.showType,
     });
@@ -370,14 +371,14 @@ export function scoreShowEntries({
     // cancel below; conformation and parade get 0 (Q-DESK-450).
     const insecureRuleTerm = insecurePercent({
       discipline: show.discipline,
-      active: hasActiveInsecure(h.epigeneticModifiers),
+      active: hasActiveInsecure(traitModifiers),
       rider: assignment?.rider ?? null,
       showType: show.showType,
     });
     // Skittish (Equoria-y1tql, Q-DESK-513): -5% when this entry's startle roll is below 0.20.
     const skittishRuleTerm = skittishPercent({
       discipline: show.discipline,
-      active: hasActiveSkittish(h.epigeneticModifiers),
+      active: hasActiveSkittish(traitModifiers),
       showType: show.showType,
       roll: startleRolls[entryIndex],
     });
@@ -386,7 +387,7 @@ export function scoreShowEntries({
     // adds no term of its own and never touches the temperament term or the trait column;
     // conformation and parade carry no trait penalty (Q-DESK-450).
     const resilience = resilientCancellation({
-      active: hasActiveResilient(h.epigeneticModifiers),
+      active: hasActiveResilient(traitModifiers),
       penalties: {
         fragile: fragileRuleTerm,
         excitable: excitableRuleTerm,

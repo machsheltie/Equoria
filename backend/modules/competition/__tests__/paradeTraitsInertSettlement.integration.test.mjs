@@ -99,7 +99,7 @@ async function makeHorse(label, epigeneticModifiers) {
   return horse;
 }
 
-async function assignCompetitiveRider(horse) {
+async function assignCompetitiveRider(horse, items = []) {
   const rider = await prisma.rider.create({
     data: {
       userId: owner.id,
@@ -111,7 +111,7 @@ async function assignCompetitiveRider(horse) {
     },
   });
   riderIds.push(rider.id);
-  await prisma.riderGrowthProfile.create({ data: { riderId: rider.id, items: [] } });
+  await prisma.riderGrowthProfile.create({ data: { riderId: rider.id, items } });
   await prisma.riderAssignment.create({
     data: { riderId: rider.id, horseId: horse.id, userId: owner.id, isActive: true },
   });
@@ -192,10 +192,16 @@ beforeAll(async () => {
     await makeHorse('plainCompRider', traits()),
     await makeHorse('competitive', traits({ positive: ['competitive'] })),
     await makeHorse('allFour', traits({ positive: ['biddable', 'competitive'], negative: ['fragile', 'excitable'] })),
+    await makeHorse('heart', traits({ positive: ['heart'] })),
+    await makeHorse('plainTraitRider', traits()),
+    await makeHorse('braveTraitRider', traits({ positive: ['brave'] })),
   ];
   await assignCompetitiveRider(horses.plainCompRider);
   await assignCompetitiveRider(horses.competitive);
   await assignCompetitiveRider(horses.allFour);
+  const braveRiderItem = [{ kind: 'trait', value: 'brave', sign: 'positive', revealed: false }];
+  await assignCompetitiveRider(horses.plainTraitRider, braveRiderItem);
+  await assignCompetitiveRider(horses.braveTraitRider, braveRiderItem);
 
   parade = await runShow(discipline, entrants, 'parade');
   ridden = await runShow(discipline, entrants, 'ridden');
@@ -250,6 +256,22 @@ describe('parade shows carrying a ridden discipline name never apply trait effec
     expect(Number(allFour.score)).toBe(Number(plainComp.score));
     expect(allFour.scoreInputs).toEqual(plainComp.scoreInputs);
   });
+
+  it("Heart does not floor a parade's luck roll", () => {
+    const plain = parade.get(horses.plain.id);
+    const heart = parade.get(horses.heart.id);
+    expect(heart.scoreInputs).toMatchObject({ rolledLuckPercent: 1, luckPercent: 1 });
+    expect(Number(heart.score)).toBe(Number(plain.score));
+    expect(heart.scoreInputs).toEqual(plain.scoreInputs);
+  });
+
+  it("a rider's trait item does not match a horse trait in a parade", () => {
+    const plain = parade.get(horses.plainTraitRider.id);
+    const brave = parade.get(horses.braveTraitRider.id);
+    expect(brave.scoreInputs).toMatchObject({ bravePercent: 0, riderItemPoints: 0 });
+    expect(Number(brave.score)).toBe(Number(plain.score));
+    expect(brave.scoreInputs).toEqual(plain.scoreInputs);
+  });
 });
 
 describe('ridden shows still score every trait effect identically (Equoria-tm61p)', () => {
@@ -289,6 +311,18 @@ describe('ridden shows still score every trait effect identically (Equoria-tm61p
       excitablePercent: -3,
     });
     expect(Number(allFour.score)).toBe(Number(plainComp.score) + 2);
+  });
+
+  it("the ridden controls still apply Heart and a rider's trait item", () => {
+    const plain = ridden.get(horses.plain.id);
+    const heart = ridden.get(horses.heart.id);
+    expect(heart.scoreInputs).toMatchObject({ rolledLuckPercent: 1, luckPercent: 5 });
+    expect(Number(heart.score)).toBe(Number(plain.score) + 4);
+
+    const plainTraitRider = ridden.get(horses.plainTraitRider.id);
+    const braveTraitRider = ridden.get(horses.braveTraitRider.id);
+    expect(braveTraitRider.scoreInputs).toMatchObject({ bravePercent: 3, riderItemPoints: 1 });
+    expect(Number(braveTraitRider.score)).toBe(Number(plainTraitRider.score) + 4);
   });
 });
 
