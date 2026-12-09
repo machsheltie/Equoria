@@ -87,6 +87,42 @@ function readBreedProfileRowsJson() {
   return breedProfileRowsJson;
 }
 
+/**
+ * Give a worker's test files the host's one Prisma client, as an in-band run
+ * already does (Equoria-yz5t1, heap-snapshot retainer path 2026-12-09).
+ *
+ * jest-environment-node forwards only the host globals that existed when it was
+ * loaded. In an in-band run globalSetup has made `globalThis.__prisma` by then,
+ * so every file shares that host-realm client and runtime. In a worker the host
+ * client is first made by readBreedProfileRowsJson, after that point, so each
+ * file evaluated its own copy of @prisma/client inside its sandbox. Prisma's
+ * library engine hands the native QueryEngine a log callback that the native
+ * side holds as a strong global handle; made in the sandbox, that closure kept
+ * the file's whole VM context (module graph, app) reachable from a GC root
+ * after teardown. Measured on shard 2 files: the previous file's global alive
+ * at every next setup, heap +25 MB per file (+35-50 MB under --coverage) until
+ * the CI worker passed 1.5 GB RSS. Sharing the host client puts that callback
+ * in the host realm, where it holds nothing of a finished file.
+ *
+ * A file that installs its own client on globalThis.__prisma before importing
+ * prismaClient.mjs still can: this is a plain writable property. The sandbox
+ * registry still disconnects the client after the file, as in-band.
+ */
+export function shareHostPrismaClient(sandboxGlobal) {
+  if (sandboxGlobal.__prisma !== undefined || !globalThis.__prisma || !globalThis.__prismaRuntime) {
+    return false;
+  }
+  for (const key of ['__prisma', '__prismaRuntime']) {
+    Object.defineProperty(sandboxGlobal, key, {
+      configurable: true,
+      enumerable: false,
+      value: globalThis[key],
+      writable: true,
+    });
+  }
+  return true;
+}
+
 const timerGlobals = [
   ['setTimeout', 'clearTimeout'],
   ['setInterval', 'clearInterval'],
@@ -215,6 +251,8 @@ export default class PrismaCleanupEnvironment extends NodeEnvironment {
     // test file runs; refuse any database that is not a local test database.
     guardTestDatabase();
     this.global[breedProfileRowsGlobal] = await readBreedProfileRowsJson();
+    shareHostPrismaClient(this.global);
+    this._prismaMethodSnapshot ??= snapshotGuardedPrismaMethods(this.global);
     // Last, so nothing above can fail while the lock is held; a failed or
     // timed-out take ends its own session, and teardown runs either way.
     await this._gameWideLock?.take();
