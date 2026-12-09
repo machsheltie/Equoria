@@ -23,7 +23,8 @@ const allDisciplines = Object.values(DISCIPLINES);
 export const tackPrice = 500;
 
 const newArtIds =
-  'hunter-saddle cross-country-saddle racing-saddle reining-bridle barrel-racing-bridle team-penning-bridle';
+  'hunter-saddle cross-country-saddle racing-saddle reining-bridle barrel-racing-bridle team-penning-bridle ' +
+  'eventing-saddle show-jumping-saddle endurance-saddle gaited-saddle gymkhana-saddle polo-saddle steeplechase-saddle vaulting-saddle';
 export const keptImage = Object.freeze({
   ...Object.fromEntries(newArtIds.split(' ').map(id => [id, `/images/tack/${id}.png`])),
   'all-purpose-saddle': '/images/tack/allpurposesaddle.png',

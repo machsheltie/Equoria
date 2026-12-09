@@ -170,6 +170,30 @@ describe('tack catalog images resolve to real PNGs on disk (Equoria-wa0xz, Equor
     expect(legacy.isLegacyAlias).toBe(true);
     expect(legacy.image).toBe('/images/tack/racing-saddle.png');
   });
+
+  it('maps the approved batch 2 and 3 saddles (and the vaulting surcingle) to real PNGs, and the hidden jumping-saddle alias to Show Jumping', async () => {
+    const { existsSync } = await import('node:fs');
+    const { fileURLToPath } = await import('node:url');
+    const publicDir = new URL('../../../../../frontend/public/', import.meta.url);
+    const approved = [
+      'eventing-saddle',
+      'show-jumping-saddle',
+      'endurance-saddle',
+      'gaited-saddle',
+      'gymkhana-saddle',
+      'polo-saddle',
+      'steeplechase-saddle',
+      'vaulting-saddle',
+    ];
+    for (const id of approved) {
+      const item = allTackItems().find(i => i.id === id);
+      expect(item.image).toBe(`/images/tack/${id}.png`);
+      expect(existsSync(fileURLToPath(new URL(item.image.slice(1), publicDir)))).toBe(true);
+    }
+    const legacy = allTackItems().find(i => i.id === 'jumping-saddle');
+    expect(legacy.isLegacyAlias).toBe(true);
+    expect(legacy.image).toBe('/images/tack/show-jumping-saddle.png');
+  });
 });
 
 /**

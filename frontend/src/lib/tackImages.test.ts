@@ -24,4 +24,20 @@ describe('tackImages (Equoria-7p4em)', () => {
     }
     expect(tackImages['racing-exercise-saddle']).toBe(tackImages['racing-saddle']);
   });
+
+  it('maps the approved batch 2 and 3 saddles and resolves the hidden jumping alias to Show Jumping', () => {
+    for (const id of [
+      'eventing-saddle',
+      'show-jumping-saddle',
+      'endurance-saddle',
+      'gaited-saddle',
+      'gymkhana-saddle',
+      'polo-saddle',
+      'steeplechase-saddle',
+      'vaulting-saddle',
+    ]) {
+      expect(tackImages[id]).toBe(`/images/tack/${id}.png`);
+    }
+    expect(tackImages['jumping-saddle']).toBe(tackImages['show-jumping-saddle']);
+  });
 });
