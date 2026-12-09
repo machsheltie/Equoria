@@ -442,6 +442,26 @@ export function dailyFamiliarityGain({
   return { gain, breakdown };
 }
 
+const groomFitLineKeys = new Set(['personalityMatch', 'personalityClash']);
+const noLineKeys = new Set();
+
+/**
+ * What a player reads of a day's breakdown: each line's authored label (and its key,
+ * for the code), never its points. Owner ruling Q-DESK-505 (2026-12-07, Equoria-tj2j9)
+ * with q164: words, not numbers. The points stay in the stored row and the rules.
+ *
+ * Owner rulings Q-DESK-505 and Q-DESK-546 A (2026-12-09, Equoria-07ymp): a groom's fit
+ * shows only once the groom's stars reveal it, and no star level reveals the personality
+ * fit itself, so a groom's row never carries the match or clash line. A rider or trainer
+ * row keeps them (the ruling is about grooms).
+ * @param {string} kind
+ * @param {{key:string,label:string}[]} breakdown
+ * @returns {{key:string,label:string}[]}
+ */
+export function playerBreakdownLines(kind, breakdown) {
+  const hidden = kind === 'groom' ? groomFitLineKeys : noLineKeys;
+  return breakdown.filter(({ key }) => !hidden.has(key)).map(({ key, label }) => ({ key, label }));
+}
 /**
  * The score a genuinely new pair starts at.
  * @param {{kind:string, activeTraits:Set<string>, bestPriorRiderScore?:number|null}} input

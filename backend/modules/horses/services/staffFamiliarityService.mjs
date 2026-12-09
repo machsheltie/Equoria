@@ -42,6 +42,7 @@ import {
   activeTraitSet,
   dailyFamiliarityGain,
   familiarityRules,
+  playerBreakdownLines,
   staffFamiliarityKinds,
   startingFamiliarityScore,
 } from './staffFamiliarityRules.mjs';
@@ -473,27 +474,6 @@ const breakdownKeys = new Set([
   'dailyLimit',
 ]);
 
-/**
- * What a player reads of a day's breakdown: each line's authored label (and its key,
- * for the code), never its points. Owner ruling Q-DESK-505 (2026-12-07, Equoria-tj2j9)
- * with q164: words, not numbers. The points stay in the stored row and the rules.
- */
-const playerLines = breakdown => breakdown.map(({ key, label }) => ({ key, label }));
-
-/**
- * The lines that say whether a groom's personality suits the horse. Owner rulings
- * Q-DESK-505 (2026-12-07) and Q-DESK-546 A (2026-12-09, Equoria-07ymp): a groom's
- * fit shows only once the groom's stars reveal it, and no star level reveals the
- * personality fit itself, so a groom's row never carries these two lines. A rider or
- * trainer row keeps them (the ruling is about grooms). The stored breakdown and the
- * day's points are untouched.
- */
-const groomFitLineKeys = new Set(['personalityMatch', 'personalityClash']);
-const playerLinesFor = (kind, breakdown) =>
-  playerLines(
-    kind === 'groom' ? breakdown.filter(({ key }) => !groomFitLineKeys.has(key)) : breakdown,
-  );
-
 /** A stored breakdown, reduced to the known lines and their three fields. */
 function storedBreakdown(value) {
   if (!Array.isArray(value)) {
@@ -579,7 +559,7 @@ export async function getHorseStaffFamiliarity(
         todayView = {
           accrued: true,
           gain: row.lastDailyGain,
-          breakdown: playerLinesFor(kind, storedBreakdown(row.lastDailyBreakdown)),
+          breakdown: playerBreakdownLines(kind, storedBreakdown(row.lastDailyBreakdown)),
         };
       } else if (accruesToday) {
         const coming = boundedDay(
@@ -599,7 +579,7 @@ export async function getHorseStaffFamiliarity(
         todayView = {
           accrued: false,
           gain: coming.gain,
-          breakdown: playerLinesFor(kind, coming.breakdown),
+          breakdown: playerBreakdownLines(kind, coming.breakdown),
         };
       }
       relationships.push({
