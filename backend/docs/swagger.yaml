@@ -331,7 +331,7 @@ paths:
     get:
       tags: [Horses]
       summary: 'Get all temperament type definitions'
-      description: 'Returns all 12 temperament types, each with a personality description and the groom personalities it bonds best with. Temperaments carry no training or scoring modifiers; outside the show temperament matrix they touch only groom bond and trainer fit. Public: no authentication required.'
+      description: 'Returns all 12 temperament types, each with a personality description. Groom personality fit is not included: it stays hidden until the groom star level reveals it (owner ruling Q-DESK-546 A). Temperaments carry no training or scoring modifiers; outside the show temperament matrix they touch only groom bond and trainer fit. Public: no authentication required.'
       security: []
       responses:
         '200':
