@@ -97,11 +97,11 @@ const dilutionTransforms = Object.freeze({
     iris: 0.5,
   },
   trueDun: { redHair: { body: 0.7 }, blackHair: { body: 0.7 } },
-  // Silver dilutes black (eumelanin) hair and acts most strongly on mane and
-  // tail ("points"); the black lower legs are diluted only to a dark grey, so
-  // the legs stay at least as dark as the body (a silver bay keeps dark legs).
-  // Sources: Brunberg et al. 2006, BMC Genetics 7:46 (PMEL17 missense, silver);
-  // UC Davis Veterinary Genetics Laboratory silver test summary.
+  // Silver dilutes black (eumelanin) hair. Brunberg et al. 2006, BMC Genetics
+  // 7:46 (PMEL17): the effect is most visible in the mane and tail. UC Davis
+  // VGL silver test summary: a silver bay shows lightened black pigment on the
+  // lower legs. The 0.8 leg factor is an uncalibrated gameplay estimate (legs
+  // lightened less than the body), not a sourced measurement.
   silver: { blackHair: { body: 0.55, points: 0.25, legs: 0.8 } },
   mushroom: { redHair: { body: 0.6, points: 0.6 } },
 });

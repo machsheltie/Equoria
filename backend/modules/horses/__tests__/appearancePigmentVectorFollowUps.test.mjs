@@ -7,7 +7,6 @@ import { buildAppearanceGenomeRecord } from '../services/appearanceGenomeRecord.
 import { resolveAppearanceGenome } from '../services/appearanceMolecularResolver.mjs';
 import { resolvePigmentVector } from '../services/appearancePigmentVector.mjs';
 import * as vectorModule from '../services/appearancePigmentVector.mjs';
-import { resolveMolecularPhenotypeName } from '../services/appearancePhenotypeNaming.mjs';
 
 const base = {
   E_Extension: 'E/e',
@@ -77,18 +76,6 @@ describe('F1: silver never lightens the legs more than the body', () => {
     const vector = vectorOf({ ...chestnut, Z_Silver: 'Z/n' });
     expect(vector.crypticDilutions).toContain('silver');
     expect(vector.birth.redHair.legIntensity).toBe(1);
-  });
-});
-
-describe('F2: a rejected vector is handled explicitly by naming', () => {
-  it('naming reports a rejected vector as a rejection, never a thrown TypeError', () => {
-    const { record } = resolved({});
-    const result = resolveMolecularPhenotypeName(record, { colorGenotype: base, sex: 'Mare' }, null, {
-      pigmentVectorResolver: () => ({ status: 'rejected', reason: 'vectorFailed' }),
-    });
-    expect(result.status).toBe('rejected');
-    expect(result.reason).toBe('pigmentVectorRejected');
-    expect(JSON.stringify(result.problems)).not.toMatch(/TypeError|Cannot read/);
   });
 });
 

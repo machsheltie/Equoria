@@ -306,11 +306,7 @@ export function resolveMolecularPhenotypeName(
     const bayDistributionClass = isBayFamily ? classifyBayBlackDistribution(bayDist.score) : null;
 
     // Equoria-8xxnf.12: the shade names read the vector's birth channels.
-    const vectorResolver =
-      typeof safeOptions.pigmentVectorResolver === 'function'
-        ? safeOptions.pigmentVectorResolver
-        : resolvePigmentVector;
-    const pigmentVector = vectorResolver(interpretation, {
+    const pigmentVector = resolvePigmentVector(interpretation, {
       scores: {
         pheomelaninDepth,
         pheomelaninHue: storedAxis('pheomelaninHue'),
@@ -320,6 +316,7 @@ export function resolveMolecularPhenotypeName(
       },
       bayBlackDistribution: bayDist.score,
     });
+    // Defensive: unreachable with the current resolver, which always resolves a read interpretation.
     if (pigmentVector?.status !== 'resolved') {
       return {
         status: 'rejected',
