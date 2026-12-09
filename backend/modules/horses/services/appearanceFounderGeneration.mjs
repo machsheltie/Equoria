@@ -22,8 +22,10 @@
  *      Falabella Mushroom at 4%). A drawn copy keeps its label
  *      (provenanceLabel: xGameplayOnly / gameplayOnlyRareFounder / q324).
  *   4. Phase is sampled once and persisted (appearancePhaseAssignment.mjs):
- *      genes at random, no undocumented same-gene cis haplotype, and only
- *      arrangements that are viable (appearanceFoalViability.mjs).
+ *      genes at random, same-gene variants kept apart unless a known cis
+ *      haplotype joins them or no accepted arrangement can keep them apart
+ *      (then the fewest undocumented same-gene cis pairs; see that file), and
+ *      only arrangements that are viable (appearanceFoalViability.mjs).
  *   5. A founder with no viable arrangement is silently re-rolled from step 1
  *      (q394 / q430). After `maxAttempts` the result is a deterministic
  *      refusal: no horse, never a dead one.

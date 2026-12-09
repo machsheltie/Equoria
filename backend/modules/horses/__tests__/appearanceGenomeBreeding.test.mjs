@@ -13,7 +13,8 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { breedFoalAppearanceGenome } from '../services/appearanceGenomeBreeding.mjs';
+import { breedFoalAppearanceGenome, inheritChromosome } from '../services/appearanceGenomeBreeding.mjs';
+import { gameteDistribution, produceGameteCopy } from '../services/appearanceMeiosis.mjs';
 import { generateFounderAppearanceGenome } from '../services/appearanceFounderGeneration.mjs';
 import { buildGenomeNativeRecord, readAppearanceGenomeRecord } from '../services/appearanceGenomeRecord.mjs';
 import { createEmptyAppearanceGenome, validateAppearanceGenome } from '../services/appearanceGenome.mjs';
@@ -21,8 +22,12 @@ import { registryCallRepresentation } from '../services/appearanceCallRecord.mjs
 import { fromLegacyColorGenotype } from '../services/legacyColorGenotypeConversion.mjs';
 import { compareAppearanceEquivalence } from '../services/appearanceLegacyEquivalence.mjs';
 import { haldaneRecombinationFraction, linkageModes } from '../services/appearanceRecombinationMap.mjs';
-import { getVariant } from '../services/appearanceVariantRegistry.mjs';
-import { isViableChromosome } from '../services/appearanceFoalViability.mjs';
+import { getVariant, variantRegistry } from '../services/appearanceVariantRegistry.mjs';
+import {
+  chromosomeViabilityProblems,
+  isInviablePair,
+  isViableChromosome,
+} from '../services/appearanceFoalViability.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const mode = linkageModes.phasedMap;
@@ -160,6 +165,40 @@ describe('breedFoalAppearanceGenome: inheritance', () => {
         expect(has('KIT_W32')).toBe(has('KIT_W35'));
       }
     }
+  });
+
+  it('keeps the cis haplotypes whole when every crossover the map allows is forced', () => {
+    // Partners sit 0.0005 to 0.03 cM apart, so ordinary draws almost never
+    // cross over between them. A generator that always rolls under the
+    // recombination fraction crosses over at every site, so the first loose
+    // partner shows at once. The haplotype is tried on either copy because
+    // the forced generator starts on the first copy and leaves it at each site.
+    const forcedCrossover = () => 0;
+    const haplotypes = [
+      [['KIT_W20', 'KIT_W22'], ['KIT_TO']],
+      [['KIT_W32', 'KIT_W35'], ['MC1R_e']],
+      [['KIT_W37', 'KIT_W32', 'KIT_W35'], ['MC1R_e']],
+    ];
+    let carriedWhole = 0;
+    for (const [haplotype, other] of haplotypes) {
+      for (const layout of [
+        [haplotype, other],
+        [other, haplotype],
+      ]) {
+        const s = sire({ ECA3: layout });
+        const d = dam({ ECA3: layout });
+        for (const rng of [forcedCrossover, seededRng(7)]) {
+          const { genome } = breed(s, d, rng);
+          for (const copy of genome.chromosomes.ECA3?.copies ?? []) {
+            const carried = haplotype.filter(id => copy.phasedVariants.some(v => v.variantId === id)).length;
+            expect([0, haplotype.length]).toContain(carried);
+            carriedWhole += carried === haplotype.length ? 1 : 0;
+          }
+        }
+      }
+    }
+    // The forced generator really does hand the haplotype on in some orientation.
+    expect(carriedWhole).toBeGreaterThanOrEqual(haplotypes.length);
   });
 
   it('follows the X for brindle: a brindle stallion gives it to every daughter and no son', () => {
@@ -352,5 +391,225 @@ describe('the foal’s legacy colorGenotype is a verified projection', () => {
     expect(built.problems).toEqual([
       { code: 'projectionLoss', loss: [{ code: 'noLegacyRepresentation', variantId: 'KIT_W2' }] },
     ]);
+  });
+});
+
+/**
+ * The pair-by-pair enumeration breeding used before Equoria-j7de4, kept here as
+ * the reference the factored version must equal: it lists every viable
+ * (sire gamete, dam gamete) pair with its weight, then re-draws, then draws
+ * from the exact viable-pair distribution.
+ */
+function referenceInheritChromosome(sireSource, damSource, rng, maxRerolls) {
+  const viableCalls = (s, d) =>
+    isViableChromosome((s === null ? [d] : [s, d]).map(calls => calls.map(c => c.variantId)));
+  const sireDist = sireSource ? sireSource.distribution() : [{ calls: null, probability: 1 }];
+  const damDist = damSource.distribution();
+  const viablePairs = [];
+  for (const s of sireDist) {
+    for (const d of damDist) {
+      if (viableCalls(s.calls, d.calls)) {
+        viablePairs.push({ sireCalls: s.calls, damCalls: d.calls, weight: s.probability * d.probability });
+      }
+    }
+  }
+  if (viablePairs.length === 0) {
+    return null;
+  }
+  for (let attempt = 0; attempt <= maxRerolls; attempt++) {
+    const sireCalls = sireSource ? sireSource.draw(rng) : null;
+    const damCalls = damSource.draw(rng);
+    if (viableCalls(sireCalls, damCalls)) {
+      return { sireCalls, damCalls, rerolls: attempt };
+    }
+  }
+  const total = viablePairs.reduce((sum, p) => sum + p.weight, 0);
+  let roll = rng() * total;
+  for (const pair of viablePairs) {
+    roll -= pair.weight;
+    if (roll < 0) {
+      return { sireCalls: pair.sireCalls, damCalls: pair.damCalls, rerolls: maxRerolls + 1 };
+    }
+  }
+  const last = viablePairs[viablePairs.length - 1];
+  return { sireCalls: last.sireCalls, damCalls: last.damCalls, rerolls: maxRerolls + 1 };
+}
+
+function gameteSource(layout, chromosomeId) {
+  const parentCopies = layout.map(idList => idList.map(call));
+  return {
+    draw: rng => produceGameteCopy(parentCopies, chromosomeId, rng, { mode }),
+    distribution: () => gameteDistribution(parentCopies, chromosomeId, { mode }),
+  };
+}
+
+const idsOf = calls => (calls === null ? null : calls.map(c => c.variantId));
+const summarize = result =>
+  result === null
+    ? null
+    : { sireCalls: idsOf(result.sireCalls), damCalls: idsOf(result.damCalls), rerolls: result.rerolls };
+
+describe('inheritChromosome: factored viability equals the pair-by-pair enumeration (Equoria-j7de4)', () => {
+  // Small cases (at most 5 sites a side): every gamete pair can still be listed.
+  const cases = [
+    ['frame overo carriers', 'ECA17', [['EDNRB_O'], []], [['EDNRB_O'], []]],
+    ['unproven W3 x W10 in trans', 'ECA3', [['KIT_W3'], []], [['KIT_W10'], []]],
+    [
+      'W3 and W10 cis-free, every outcome but the recombinant re-rolls',
+      'ECA3',
+      [['KIT_W3'], ['KIT_W10']],
+      [['KIT_W3'], ['KIT_W10']],
+    ],
+    [
+      'no viable outcome at all',
+      'ECA3',
+      [['KIT_W30'], ['KIT_W17_E667D', 'KIT_W17_L674P']],
+      [['KIT_W30'], ['KIT_W17_E667D', 'KIT_W17_L674P']],
+    ],
+    ['confirmed W20/W22 pair', 'ECA3', [['KIT_W20'], []], [['KIT_W22'], []]],
+    [
+      'mixed: marker, tobiano, unproven whites',
+      'ECA3',
+      [
+        ['MC1R_e', 'KIT_W3', 'KIT_W5'],
+        ['KIT_TO', 'KIT_W10'],
+      ],
+      [
+        ['KIT_W13', 'KIT_SB1'],
+        ['KIT_W3', 'MC1R_e'],
+      ],
+    ],
+    [
+      'five mixed sites a side',
+      'ECA3',
+      [
+        ['MC1R_e', 'KIT_W1', 'KIT_W3'],
+        ['KIT_W2', 'KIT_W6'],
+      ],
+      [
+        ['KIT_W11', 'KIT_W12'],
+        ['KIT_W14', 'KIT_W16', 'KIT_W18'],
+      ],
+    ],
+  ];
+
+  it.each(cases)(
+    '%s: same pair, same re-roll count, same rng use, for every seed',
+    (_name, chromosomeId, sireLayout, damLayout) => {
+      for (const maxRerolls of [0, 3, 100]) {
+        for (let seed = 1; seed <= 60; seed++) {
+          const a = seededRng(seed);
+          const b = seededRng(seed);
+          const want = summarize(
+            referenceInheritChromosome(
+              gameteSource(sireLayout, chromosomeId),
+              gameteSource(damLayout, chromosomeId),
+              a,
+              maxRerolls,
+            ),
+          );
+          const got = summarize(
+            inheritChromosome(
+              gameteSource(sireLayout, chromosomeId),
+              gameteSource(damLayout, chromosomeId),
+              b,
+              maxRerolls,
+            ),
+          );
+          expect(got).toEqual(want);
+          expect(b()).toBe(a());
+        }
+      }
+    },
+  );
+
+  it("gives a colt his dam's copy alone: the same answer with no sire copy", () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const want = referenceInheritChromosome(
+        null,
+        gameteSource([['KIT_W3'], ['KIT_W10']], 'ECA3'),
+        seededRng(seed),
+        0,
+      );
+      const got = inheritChromosome(null, gameteSource([['KIT_W3'], ['KIT_W10']], 'ECA3'), seededRng(seed), 0);
+      expect(summarize(got)).toEqual(summarize(want));
+    }
+  });
+
+  it('draws the viable pair with the exact conditional probabilities once the re-roll budget is spent', () => {
+    // Frame overo carriers: of the four pairings only the homozygote re-rolls,
+    // so the viable pairs weigh 1/3 each (clear, carrier from sire, carrier from dam
+    // are 2:1 carrier : clear overall).
+    const n = 6000;
+    const rng = seededRng(77);
+    let carriers = 0;
+    for (let i = 0; i < n; i++) {
+      const got = inheritChromosome(
+        gameteSource([['EDNRB_O'], []], 'ECA17'),
+        gameteSource([['EDNRB_O'], []], 'ECA17'),
+        rng,
+        0,
+      );
+      const count = [got.sireCalls, got.damCalls].filter(calls => calls.length > 0).length;
+      expect(count).toBeLessThan(2);
+      carriers += count;
+    }
+    expect(Math.abs(carriers / n - 2 / 3)).toBeLessThan(0.02);
+  });
+});
+
+describe('breedFoalAppearanceGenome: cost does not grow with the square of the sites (Equoria-j7de4)', () => {
+  // 12 mixed sites on ECA3 on each parent: 4,096 gametes a side, 16.8 million
+  // gamete pairs. Listed pair by pair this took 19.5 s at 11 sites.
+  const sireLayout = {
+    ECA3: [
+      ['MC1R_e', 'KIT_W1', 'KIT_W3', 'KIT_W5', 'KIT_W7', 'KIT_W10'],
+      ['KIT_W2', 'KIT_W6', 'KIT_W11', 'KIT_W12', 'KIT_W13', 'KIT_W14'],
+    ],
+  };
+  const damLayout = {
+    ECA3: [
+      ['KIT_W16', 'KIT_W18', 'KIT_W21', 'KIT_W23', 'KIT_W24', 'KIT_W25'],
+      ['KIT_W26', 'KIT_W27', 'KIT_W28', 'KIT_W31', 'KIT_W33', 'KIT_W34'],
+    ],
+  };
+  const elapsedMs = run => {
+    const start = process.hrtime.bigint();
+    const result = run();
+    return { result, ms: Number(process.hrtime.bigint() - start) / 1e6 };
+  };
+
+  it('breeds 12 heterozygous sites a side in well under a second, deterministically, never with a dead foal', () => {
+    const s = sire(sireLayout);
+    const d = dam(damLayout);
+    const first = elapsedMs(() => breed(s, d, seededRng(5), 'Filly', { maxRerolls: 0 }));
+    expect(first.result.status).toBe('bred');
+    expect(
+      isViableChromosome(first.result.genome.chromosomes.ECA3.copies.map(c => c.phasedVariants.map(v => v.variantId))),
+    ).toBe(true);
+    expect(first.ms).toBeLessThan(1000);
+    const again = elapsedMs(() => breed(s, d, seededRng(5), 'Filly', { maxRerolls: 0 }));
+    expect(again.result).toEqual(first.result);
+    expect(again.ms).toBeLessThan(1000);
+  });
+});
+
+describe('viability pair rule: the grouping and the full check agree (Equoria-j7de4)', () => {
+  it('isInviablePair is exactly what chromosomeViabilityProblems reports for one variant against another', () => {
+    const relevant = Object.keys(variantRegistry).filter(
+      id =>
+        chromosomeViabilityProblems([[id], [id]]).length > 0 ||
+        ['KIT_W3', 'KIT_W20', 'KIT_W22', 'MITF_SW1', 'MITF_SW2', 'KIT_TO', 'KIT_SB1'].includes(id),
+    );
+    expect(relevant.length).toBeGreaterThan(5);
+    let inviable = 0;
+    for (const a of relevant) {
+      for (const b of relevant) {
+        const expected = chromosomeViabilityProblems([[a], [b]]).length > 0;
+        expect(isInviablePair(a, b)).toBe(expected);
+        inviable += expected ? 1 : 0;
+      }
+    }
+    expect(inviable).toBeGreaterThan(0);
   });
 });

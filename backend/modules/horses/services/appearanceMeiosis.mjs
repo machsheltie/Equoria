@@ -14,7 +14,8 @@
  *      fraction; a heterozygous inversion (tobiano) adds no map length inside
  *      the inverted interval;
  *   3. build one gamete copy, keeping known cis haplotypes (W17, W20+W22,
- *      W32+W35, W35+W37) whole: partners sitting on one copy share one site.
+ *      W32+W35, W35+W37) whole: partners sitting on one copy share one site,
+ *      and the partnership is transitive (W32+W35+W37 is one site).
  *
  * A single-copy chromosome (a stallion's X) is passed whole. Pure functions,
  * no Prisma. Dark until the genetics cutover (Q-GEN-CUTOVER).
@@ -115,6 +116,37 @@ function positionOf(chromosomeId, variantId) {
 }
 
 /**
+ * Heterozygous variants joined into groups by known cis partnership: two
+ * variants are joined when the registry lists them as cis partners and they
+ * sit on one copy; partnership chains, so a group can hold three or more.
+ */
+function cisGroups(heterozygousIds, onCopy) {
+  const parent = new Map(heterozygousIds.map(id => [id, id]));
+  const find = id => {
+    let root = id;
+    while (parent.get(root) !== root) {
+      root = parent.get(root);
+    }
+    parent.set(id, root);
+    return root;
+  };
+  for (const id of heterozygousIds) {
+    for (const partner of getVariant(id).knownCisWith) {
+      const together = onCopy.some(set => set.has(id) && set.has(partner));
+      if (together && parent.has(partner)) {
+        parent.set(find(id), find(partner));
+      }
+    }
+  }
+  const groups = new Map();
+  for (const id of heterozygousIds) {
+    const root = find(id);
+    groups.set(root, [...(groups.get(root) ?? []), id]);
+  }
+  return [...groups.values()].filter(group => group.length > 1);
+}
+
+/**
  * The heterozygous sites of a parent's two copies in map order. Each site
  * holds, per copy, the calls that travel together there.
  */
@@ -131,13 +163,15 @@ function heterozygousSites(copies, chromosomeId) {
     }
     position.set(id, pos);
   }
-  // Known cis partners on the same copy share the lowest site among them.
-  for (const id of het) {
-    for (const partner of getVariant(id).knownCisWith) {
-      const together = onCopy.some(set => set.has(id) && set.has(partner));
-      if (together && position.has(partner) && position.get(partner) !== null) {
-        position.set(id, Math.min(position.get(id) ?? Infinity, position.get(partner)));
-      }
+  // Known cis partners on the same copy travel as one site, at the lowest
+  // position among them. The merge is transitive (W32+W35 and W35+W37 put
+  // W32, W35 and W37 on one site), so partners are grouped first and the
+  // result never depends on the order the calls are listed in.
+  for (const group of cisGroups(het, onCopy)) {
+    const known = group.map(id => position.get(id)).filter(p => p !== null);
+    if (known.length > 0) {
+      const lowest = Math.min(...known);
+      group.forEach(id => position.set(id, lowest));
     }
   }
   const distinct = new Set([...position.values()].filter(p => p !== null));

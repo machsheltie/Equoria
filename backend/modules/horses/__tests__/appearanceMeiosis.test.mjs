@@ -149,17 +149,67 @@ describe('produceGameteCopy (phasedMap)', () => {
     expect(Math.abs(share - expected)).toBeLessThan(0.015);
   });
 
+  // These partners sit only 0.0005 to 0.03 cM apart, so a crossover between them
+  // is a one-in-thousands event that a few thousand ordinary draws would almost
+  // never show. Two checks make a split impossible to miss: the exact gamete
+  // distribution (every gamete of positive probability must carry the haplotype
+  // whole) and a generator that forces a crossover wherever the map allows one.
+  const forcedCrossover = () => 0;
+
   it.each([
     [['KIT_W20', 'KIT_W22'], ['KIT_SB1']],
     [['KIT_W17_E667D', 'KIT_W17_L674P'], ['MC1R_e']],
     [['KIT_W32', 'KIT_W35'], ['KIT_TO']],
+    [['KIT_W35', 'KIT_W37'], ['KIT_TO']],
   ])('never splits the known cis haplotype %p', (haplotype, other) => {
-    const rng = seededRng(31);
-    for (let i = 0; i < 3000; i++) {
-      const got = ids(produceGameteCopy(copies(haplotype, other), 'ECA3', rng, { mode }));
-      const carried = haplotype.filter(id => got.includes(id)).length;
+    const parent = copies(haplotype, other);
+    const exact = gameteDistribution(parent, 'ECA3', { mode });
+    expect(exact.length).toBeGreaterThan(1);
+    for (const gamete of exact) {
+      const carried = haplotype.filter(id => gamete.variantIds.includes(id)).length;
       expect([0, haplotype.length]).toContain(carried);
     }
+    const forced = ids(produceGameteCopy(parent, 'ECA3', forcedCrossover, { mode }));
+    expect([0, haplotype.length]).toContain(haplotype.filter(id => forced.includes(id)).length);
+    const rng = seededRng(31);
+    for (let i = 0; i < 3000; i++) {
+      const got = ids(produceGameteCopy(parent, 'ECA3', rng, { mode }));
+      expect([0, haplotype.length]).toContain(haplotype.filter(id => got.includes(id)).length);
+    }
+  });
+
+  it('crosses over between partners that are not a known cis haplotype (the checks above can fail)', () => {
+    // W32 and W37 are both cis partners of W35 but not of each other; apart on
+    // two copies they are two sites, and the forced crossover separates them.
+    const parent = copies(['KIT_W32'], ['KIT_W37']);
+    const forced = ids(produceGameteCopy(parent, 'ECA3', forcedCrossover, { mode }));
+    expect(forced).toEqual(['KIT_W32', 'KIT_W37']);
+    const exact = gameteDistribution(parent, 'ECA3', { mode });
+    expect(exact.length).toBe(4);
+    expect(exact.some(g => g.variantIds.length === 2)).toBe(true);
+    expect(exact.some(g => g.variantIds.length === 0)).toBe(true);
+  });
+
+  it.each([
+    ['KIT_W32', 'KIT_W35', 'KIT_W37'],
+    ['KIT_W32', 'KIT_W37', 'KIT_W35'],
+    ['KIT_W35', 'KIT_W32', 'KIT_W37'],
+    ['KIT_W35', 'KIT_W37', 'KIT_W32'],
+    ['KIT_W37', 'KIT_W32', 'KIT_W35'],
+    ['KIT_W37', 'KIT_W35', 'KIT_W32'],
+  ])('keeps W32+W35+W37 together on one copy whatever the call order (%s, %s, %s)', (...order) => {
+    // W32 and W35 are known cis partners, and so are W35 and W37: the merge is
+    // transitive, so the three travel as one site even though W32 and W37 are
+    // not partners of each other.
+    const parent = copies(order, ['MC1R_e']);
+    const exact = gameteDistribution(parent, 'ECA3', { mode });
+    for (const gamete of exact) {
+      const carried = order.filter(id => gamete.variantIds.includes(id)).length;
+      expect([0, 3]).toContain(carried);
+    }
+    const forced = ids(produceGameteCopy(parent, 'ECA3', forcedCrossover, { mode }));
+    expect([0, 3]).toContain(order.filter(id => forced.includes(id)).length);
+    expect(exact.reduce((s, g) => s + g.probability, 0)).toBeCloseTo(1, 12);
   });
 
   it('keeps a homozygous site on every gamete and keeps call fields', () => {

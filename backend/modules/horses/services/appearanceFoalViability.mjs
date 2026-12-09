@@ -39,6 +39,34 @@ function viabilityRelevant(variantId) {
   );
 }
 
+/** The variants among `variantIds` that a viability rule can ever look at. */
+export function viabilityRelevantIds(variantIds) {
+  return variantIds.filter(viabilityRelevant);
+}
+
+/**
+ * The policy verdict for variant `a` on one copy meeting variant `b` on the
+ * other (a === b is the homozygote), or null when the pair is born. Only two
+ * variants of one gene ever form a pair.
+ */
+function inviablePairVerdict(a, b) {
+  if (getVariant(a).gene !== getVariant(b).gene) {
+    return null;
+  }
+  const verdict = evaluateWhitePatternPairViability(a, b);
+  return verdict.rerollRequired ? verdict : null;
+}
+
+/**
+ * True when viability-relevant variant `a` on one copy and `b` on the other
+ * would re-roll. The one rule every viability answer below is built from, so a
+ * caller that groups gametes by their conflicts agrees with
+ * chromosomeViabilityProblems exactly.
+ */
+export function isInviablePair(a, b) {
+  return inviablePairVerdict(a, b) !== null;
+}
+
 /**
  * Why these copies would re-roll, or an empty list when they are born.
  *
@@ -49,23 +77,20 @@ export function chromosomeViabilityProblems(copies) {
   if (copies.length < 2) {
     return [];
   }
-  const [first, second] = copies.map(ids => ids.filter(viabilityRelevant));
+  const [first, second] = copies.map(viabilityRelevantIds);
   const problems = [];
   for (const id of new Set(first)) {
     if (second.includes(id)) {
-      const verdict = evaluateWhitePatternPairViability(id, id);
-      if (verdict.rerollRequired) {
+      const verdict = inviablePairVerdict(id, id);
+      if (verdict) {
         problems.push({ code: 'homozygousReroll', variantIds: [id], reason: verdict.reason });
       }
     }
   }
   for (const a of new Set(first)) {
     for (const b of new Set(second)) {
-      if (a === b || getVariant(a).gene !== getVariant(b).gene) {
-        continue;
-      }
-      const verdict = evaluateWhitePatternPairViability(a, b);
-      if (verdict.rerollRequired) {
+      const verdict = a === b ? null : inviablePairVerdict(a, b);
+      if (verdict) {
         problems.push({
           code: 'compoundReroll',
           variantIds: [a, b].sort(),

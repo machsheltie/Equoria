@@ -16,8 +16,10 @@
  *     construction; DNA results stay with the tested parent (inheritedCall).
  *   - Viability (q394 / q416 / q422 / q428 / q430): a chromosome whose
  *     combination is fatal or unproven is silently re-rolled. First a
- *     deterministic check enumerates every gamete pair: a pairing with no
- *     viable outcome is refused, so no foal ever dies. Then the gametes are
+ *     deterministic check finds the viable gamete pairs (grouped by the
+ *     variants each sire gamete rules out, so the cost does not square with
+ *     the number of sites): a pairing with no viable outcome is refused, so no
+ *     foal ever dies. Then the gametes are
  *     re-drawn up to `maxRerolls` times; if the budget runs out, the pair is
  *     drawn from the exact distribution of viable pairs, which is what
  *     re-rolling forever would give. Chromosomes assort independently and
@@ -39,7 +41,11 @@ import {
   RecombinationMapGapError,
 } from './appearanceMeiosis.mjs';
 import { linkageModes } from './appearanceRecombinationMap.mjs';
-import { isViableChromosome } from './appearanceFoalViability.mjs';
+import {
+  isInviablePair,
+  isViableChromosome,
+  viabilityRelevantIds,
+} from './appearanceFoalViability.mjs';
 import { sexChromosomesFor } from './appearanceGenomeRecord.mjs';
 
 const defaultMaxRerolls = 100;
@@ -84,22 +90,50 @@ function viable(sireCalls, damCalls) {
   return isViableChromosome(foalCopies(sireCalls, damCalls).map(ids));
 }
 
-/** One viable gamete pair for a chromosome, or null when none exists. */
-function inheritChromosome(sire, dam, rng, maxRerolls) {
+/**
+ * The exact viable gamete pairs, without visiting every pair. A pair is viable
+ * when no viability-relevant variant of the sire's gamete forms a re-roll pair
+ * with one of the dam's (appearanceFoalViability.mjs), so a sire gamete is
+ * summed up by the set of dam variants it rules out. Sire gametes with the same
+ * set share one list of viable dam gametes, so the work is the number of
+ * gametes plus (distinct sets x dam gametes) instead of their product: 11
+ * mixed sites on one chromosome are 2,048 x 2,048 pairs the old way.
+ */
+function viablePairIndex(sireDist, damDist) {
+  const damRelevant = damDist.map(g => new Set(viabilityRelevantIds(ids(g.calls))));
+  const damUniverse = [...new Set(damRelevant.flatMap(set => [...set]))];
+  const classes = new Map();
+  const entries = sireDist.map(s => {
+    // A stallion's Y passes no copy of this chromosome: every dam gamete is viable.
+    const sireRelevant = s.calls === null ? [] : viabilityRelevantIds(ids(s.calls));
+    const ruledOut = damUniverse.filter(b => sireRelevant.some(a => isInviablePair(a, b)));
+    const key = ruledOut.join('|');
+    if (!classes.has(key)) {
+      const blocked = new Set(ruledOut);
+      const viableDam = damDist.filter((_, i) => ![...damRelevant[i]].some(v => blocked.has(v)));
+      classes.set(key, {
+        viableDam,
+        damWeight: viableDam.reduce((sum, d) => sum + d.probability, 0),
+      });
+    }
+    return { sire: s, viableClass: classes.get(key) };
+  });
+  return entries.filter(e => e.viableClass.viableDam.length > 0);
+}
+
+/**
+ * One viable gamete pair for a chromosome, or null when none exists.
+ *
+ * Exported for its equality test against the old pair-by-pair enumeration;
+ * the genome path stays dark until the cutover.
+ *
+ * @param {{ draw: Function, distribution: Function }|null} sire - null: no copy from the sire (a colt's X)
+ * @param {{ draw: Function, distribution: Function }} dam
+ */
+export function inheritChromosome(sire, dam, rng, maxRerolls) {
   const sireDist = sire ? sire.distribution() : [{ calls: null, probability: 1 }];
   const damDist = dam.distribution();
-  const viablePairs = [];
-  for (const s of sireDist) {
-    for (const d of damDist) {
-      if (viable(s.calls, d.calls)) {
-        viablePairs.push({
-          sireCalls: s.calls,
-          damCalls: d.calls,
-          weight: s.probability * d.probability,
-        });
-      }
-    }
-  }
+  const viablePairs = viablePairIndex(sireDist, damDist);
   if (viablePairs.length === 0) {
     return null;
   }
@@ -110,15 +144,31 @@ function inheritChromosome(sire, dam, rng, maxRerolls) {
       return { sireCalls, damCalls, rerolls: attempt };
     }
   }
-  const total = viablePairs.reduce((sum, p) => sum + p.weight, 0);
+  // The budget ran out: draw from the exact distribution of viable pairs, which
+  // is what re-rolling forever would give. Sire gametes in order, then dam
+  // gametes in order, the way the pairs were once listed one by one.
+  const rerolls = maxRerolls + 1;
+  const total = viablePairs.reduce(
+    (sum, e) => sum + e.sire.probability * e.viableClass.damWeight,
+    0,
+  );
   let roll = draw(rng) * total;
-  for (const pair of viablePairs) {
-    roll -= pair.weight;
-    if (roll < 0) {
-      return { ...pair, rerolls: maxRerolls + 1 };
+  for (const { sire: s, viableClass } of viablePairs) {
+    const weight = s.probability * viableClass.damWeight;
+    if (roll - weight >= 0) {
+      roll -= weight;
+      continue;
     }
+    for (const d of viableClass.viableDam) {
+      roll -= s.probability * d.probability;
+      if (roll < 0) {
+        return { sireCalls: s.calls, damCalls: d.calls, rerolls };
+      }
+    }
+    return { sireCalls: s.calls, damCalls: viableClass.viableDam.at(-1).calls, rerolls };
   }
-  return { ...viablePairs[viablePairs.length - 1], rerolls: maxRerolls + 1 };
+  const last = viablePairs.at(-1);
+  return { sireCalls: last.sire.calls, damCalls: last.viableClass.viableDam.at(-1).calls, rerolls };
 }
 
 function droppedLegacy(sireGenome, damGenome) {

@@ -11,9 +11,15 @@
  *     and persisted (spec: phase is inferred, tested, or sampled once and
  *     persisted). No breed has phased haplotype frequencies yet (spec §18.1,
  *     gap recorded on the bead), so different genes are arranged at random
- *     (linkage equilibrium) while two variants of one gene share a copy only
- *     when a known cis haplotype says so, or when nothing else is possible:
- *     no undocumented cis haplotype is ever synthesized.
+ *     (linkage equilibrium). Two variants of one gene are kept on separate
+ *     copies unless a known cis haplotype joins them. That is a preference,
+ *     not a guarantee: when every accepted arrangement puts two variants of
+ *     one gene together (the trans pair would re-roll, for example tobiano
+ *     with sabino-1), the fallback takes the arrangement with the fewest such
+ *     pairs and so DOES create a same-gene cis pair the registry does not list
+ *     (6 of 93,300 real founders in the Equoria-j7de4 review). Whether such a
+ *     founder should instead be re-rolled is an owner question, queued by
+ *     Equoria-j7de4; the behavior is unchanged until it is answered.
  *
  * Pure functions, no Prisma.
  */
@@ -141,7 +147,8 @@ function undocumentedCisPairs(arrangement, heterozygous) {
 
 /**
  * Sample a new founder's phase once: uniformly among the accepted valid
- * arrangements that synthesize the fewest undocumented same-gene cis pairs.
+ * arrangements that create the fewest undocumented same-gene cis pairs (zero
+ * when any accepted arrangement avoids them, otherwise the smallest number).
  * Reads `rng` once when there is a choice. Null when nothing is accepted.
  *
  * @param {Array<{ variantId: string, dosage: number }>} calls
