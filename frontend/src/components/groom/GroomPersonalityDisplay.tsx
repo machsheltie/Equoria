@@ -4,7 +4,6 @@
  * Full personality panel displaying:
  * - Personality type icon and description
  * - Trait influences (which horse traits are boosted)
- * - Compatibility ratings with different horse temperaments
  * - Overall effectiveness rating
  * - Career development note
  *
@@ -14,10 +13,7 @@
 import React from 'react';
 import {
   getPersonalityInfo,
-  compatibilityLabel,
-  compatibilityColorClass,
   magnitudeColorClass,
-  type CompatibilityRating,
   type TraitInfluence,
 } from '../../types/groomPersonality';
 
@@ -25,21 +21,7 @@ interface GroomPersonalityDisplayProps {
   personality: string;
   /** Groom's years of experience (affects development note context) */
   experience?: number;
-  /** Whether to show the full compatibility matrix or compact view */
-  compact?: boolean;
 }
-
-const CompatibilityRow: React.FC<{ rating: CompatibilityRating }> = ({ rating }) => (
-  <div className="flex items-center justify-between py-1.5 border-b border-[rgba(37,99,235,0.3)] last:border-0">
-    <span className="text-sm text-[rgb(220,235,255)]">{rating.horseType}</span>
-    <span
-      className={`text-sm font-semibold ${compatibilityColorClass(rating.rating)}`}
-      data-testid={`compatibility-${rating.horseType.toLowerCase().replace(/[^a-z0-9]/g, '-')}`}
-    >
-      {compatibilityLabel(rating.rating)}
-    </span>
-  </div>
-);
 
 const TraitInfluenceRow: React.FC<{ influence: TraitInfluence }> = ({ influence }) => (
   <div className="flex items-center justify-between py-1.5 border-b border-[rgba(37,99,235,0.3)] last:border-0">
@@ -60,7 +42,6 @@ const TraitInfluenceRow: React.FC<{ influence: TraitInfluence }> = ({ influence 
 const GroomPersonalityDisplay: React.FC<GroomPersonalityDisplayProps> = ({
   personality,
   experience = 0,
-  compact = false,
 }) => {
   const info = getPersonalityInfo(personality);
 
@@ -124,20 +105,6 @@ const GroomPersonalityDisplay: React.FC<GroomPersonalityDisplayProps> = ({
             ))}
           </div>
         </div>
-
-        {/* Compatibility Ratings (hidden in compact mode) */}
-        {!compact && (
-          <div>
-            <h5 className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-2">
-              Horse Compatibility
-            </h5>
-            <div data-testid="compatibility-ratings">
-              {info.compatibilityRatings.map((rating) => (
-                <CompatibilityRow key={rating.horseType} rating={rating} />
-              ))}
-            </div>
-          </div>
-        )}
 
         {/* Career Development Note */}
         <div

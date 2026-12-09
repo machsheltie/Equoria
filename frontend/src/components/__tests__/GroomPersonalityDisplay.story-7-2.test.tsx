@@ -3,11 +3,16 @@
  * Acceptance Criteria Tests
  *
  * FR-G2: Players understand their groom's personality and its effects
- * so they can assign grooms to compatible horses.
+ * so they can tell their grooms apart.
  *
  * AC1: Personality type and trait influences visible
  * AC2: Personality affects specific horse traits
- * AC3: Compatibility with horse personalities shown
+ * AC3: No horse or temperament fit shown (Q-DESK-546 A, Q-DESK-559 A, 2026-12-09,
+ *      Equoria-ppll8). Old contract: AC3 'Compatibility with horse personalities
+ *      shown' (a compatibility-ratings list per personality, and descriptions such as
+ *      'Excels with sensitive or nervous horses'). New ruling: a groom's fit shows only
+ *      once the groom's stars reveal it, so the personality panel and tooltip say
+ *      nothing about which horses or temperaments a personality suits.
  * AC4: Effectiveness ratings displayed
  * AC5: Personality develops over career
  */
@@ -19,8 +24,6 @@ import GroomPersonalityBadge from '../groom/GroomPersonalityBadge';
 import GroomPersonalityDisplay from '../groom/GroomPersonalityDisplay';
 import {
   getPersonalityInfo,
-  compatibilityLabel,
-  compatibilityColorClass,
   magnitudeColorClass,
   personalityData,
 } from '../../types/groomPersonality';
@@ -65,34 +68,6 @@ describe('groomPersonality helpers', () => {
     });
   });
 
-  describe('compatibilityLabel', () => {
-    it('returns High Compatibility for high rating', () => {
-      expect(compatibilityLabel('high')).toBe('High Compatibility');
-    });
-
-    it('returns Moderate Compatibility for medium rating', () => {
-      expect(compatibilityLabel('medium')).toBe('Moderate Compatibility');
-    });
-
-    it('returns Low Compatibility for low rating', () => {
-      expect(compatibilityLabel('low')).toBe('Low Compatibility');
-    });
-  });
-
-  describe('compatibilityColorClass', () => {
-    it('returns green for high compatibility', () => {
-      expect(compatibilityColorClass('high')).toContain('green');
-    });
-
-    it('returns amber for medium compatibility', () => {
-      expect(compatibilityColorClass('medium')).toContain('amber');
-    });
-
-    it('returns red for low compatibility', () => {
-      expect(compatibilityColorClass('low')).toContain('red');
-    });
-  });
-
   describe('magnitudeColorClass', () => {
     it('returns green bold for high magnitude', () => {
       const cls = magnitudeColorClass('high');
@@ -117,10 +92,10 @@ describe('groomPersonality helpers', () => {
       }
     });
 
-    it('all personalities have compatibilityRatings', () => {
+    it('no personality carries a horse-fit field (Q-DESK-559 A)', () => {
       for (const personality of Object.keys(personalityData)) {
         const info = personalityData[personality as keyof typeof personalityData];
-        expect(info.compatibilityRatings.length).toBeGreaterThan(0);
+        expect(info).not.toHaveProperty('compatibilityRatings');
       }
     });
 
@@ -228,43 +203,43 @@ describe('AC2: Personality affects specific horse traits', () => {
 });
 
 // ──────────────────────────────────────────────────────────────────────────────
-// AC3: Compatibility with horse personalities shown
+// AC3: No horse or temperament fit shown (Q-DESK-546 A, Q-DESK-559 A)
 // ──────────────────────────────────────────────────────────────────────────────
 
-describe('AC3: Compatibility with horse personalities shown', () => {
-  it('shows compatibility ratings section', () => {
-    render(<GroomPersonalityDisplay personality="gentle" />);
-    expect(screen.getByTestId('compatibility-ratings')).toBeInTheDocument();
-  });
+const fitWording =
+  /compatib|suits?\b|suited|excels with|works well with|best for|best with|maximizes performance for|nervous|sensitive|shy|foals?\b|competition horses|any horse|any temperament|athletic/i;
 
-  it('gentle personality shows high compatibility with Nervous/Shy horses', () => {
-    render(<GroomPersonalityDisplay personality="gentle" />);
-    const nervousCell = screen.getByTestId('compatibility-nervous-shy');
-    expect(nervousCell.textContent).toBe('High Compatibility');
-  });
+describe('AC3: No horse or temperament fit shown', () => {
+  const personalities = ['gentle', 'energetic', 'patient', 'strict'] as const;
 
-  it('energetic personality shows low compatibility with Nervous/Shy horses', () => {
-    render(<GroomPersonalityDisplay personality="energetic" />);
-    const nervousCell = screen.getByTestId('compatibility-nervous-shy');
-    expect(nervousCell.textContent).toBe('Low Compatibility');
-  });
-
-  it('patient personality shows high compatibility with Any Temperament', () => {
-    render(<GroomPersonalityDisplay personality="patient" />);
-    const anyCell = screen.getByTestId('compatibility-any-temperament');
-    expect(anyCell.textContent).toBe('High Compatibility');
-  });
-
-  it('strict personality shows high compatibility with Competition Horses', () => {
-    render(<GroomPersonalityDisplay personality="strict" />);
-    const compCell = screen.getByTestId('compatibility-competition-horses');
-    expect(compCell.textContent).toBe('High Compatibility');
-  });
-
-  it('compatibility section is hidden in compact mode', () => {
-    render(<GroomPersonalityDisplay personality="gentle" compact />);
+  it.each(personalities)('%s panel has no compatibility section', (personality) => {
+    render(<GroomPersonalityDisplay personality={personality} />);
     expect(screen.queryByTestId('compatibility-ratings')).not.toBeInTheDocument();
+    expect(screen.queryByText(/horse compatibility/i)).not.toBeInTheDocument();
   });
+
+  it.each(personalities)('%s panel text names no horse type or temperament fit', (personality) => {
+    render(<GroomPersonalityDisplay personality={personality} />);
+    const panel = screen.getByTestId('personality-display');
+    expect(panel.textContent).not.toMatch(fitWording);
+  });
+
+  it.each(personalities)(
+    '%s badge tooltip names no horse type or temperament fit',
+    (personality) => {
+      render(<GroomPersonalityBadge personality={personality} showTooltip />);
+      const title = screen.getByTestId('personality-badge').getAttribute('title') ?? '';
+      expect(title).not.toMatch(fitWording);
+    }
+  );
+
+  it.each(personalities)(
+    '%s description is kept as a neutral description of the groom',
+    (personality) => {
+      expect(personalityData[personality].description.length).toBeGreaterThan(10);
+      expect(personalityData[personality].description).not.toMatch(fitWording);
+    }
+  );
 });
 
 // ──────────────────────────────────────────────────────────────────────────────

@@ -474,7 +474,6 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
                     <GroomPersonalityDisplay
                       personality={groom.personality}
                       experience={groom.experience}
-                      compact
                     />
                   </div>
                 )}

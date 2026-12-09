@@ -2,8 +2,13 @@
  * Groom Personality Type System
  *
  * Defines personality types for grooms and their effects on horse care.
- * Each personality influences different horse traits and has compatibility
- * ratings with different horse temperaments.
+ * Each personality influences different horse traits.
+ *
+ * Owner rulings Q-DESK-546 A and Q-DESK-559 A (2026-12-09, Equoria-ppll8): a groom's
+ * fit with a horse shows only once the groom's stars reveal it, so nothing here says
+ * which horses or temperaments a personality suits. Old contract: descriptions with
+ * 'Excels with sensitive or nervous horses', 'Works well with any horse temperament'
+ * and similar, and a compatibilityRatings list of horse types per personality.
  */
 
 export type GroomPersonality = 'gentle' | 'energetic' | 'patient' | 'strict';
@@ -13,17 +18,11 @@ export interface TraitInfluence {
   magnitude: 'high' | 'medium' | 'low';
 }
 
-export interface CompatibilityRating {
-  horseType: string;
-  rating: 'high' | 'medium' | 'low';
-}
-
 export interface PersonalityInfo {
   label: string;
   icon: string;
   description: string;
   traitInfluences: TraitInfluence[];
-  compatibilityRatings: CompatibilityRating[];
   effectivenessRating: 'high' | 'medium' | 'low';
   developmentNote: string;
   colorClass: string;
@@ -34,16 +33,10 @@ export const personalityData: Record<GroomPersonality, PersonalityInfo> = {
   gentle: {
     label: 'Gentle',
     icon: '🌿',
-    description:
-      'Creates a calm, trusting environment for horses. Excels with sensitive or nervous horses.',
+    description: 'Creates a calm, trusting environment for horses.',
     traitInfluences: [
       { trait: 'Bonding', magnitude: 'high' },
       { trait: 'Obedience', magnitude: 'medium' },
-    ],
-    compatibilityRatings: [
-      { horseType: 'Nervous/Shy', rating: 'high' },
-      { horseType: 'Young Foals', rating: 'high' },
-      { horseType: 'Bold/Confident', rating: 'medium' },
     ],
     effectivenessRating: 'high',
     developmentNote:
@@ -54,17 +47,11 @@ export const personalityData: Record<GroomPersonality, PersonalityInfo> = {
   energetic: {
     label: 'Energetic',
     icon: '⚡',
-    description:
-      'Keeps horses active and engaged. Best for athletic training and competition preparation.',
+    description: 'Keeps horses active and engaged.',
     traitInfluences: [
       { trait: 'Agility', magnitude: 'high' },
       { trait: 'Speed', magnitude: 'medium' },
       { trait: 'Training Focus', magnitude: 'medium' },
-    ],
-    compatibilityRatings: [
-      { horseType: 'Bold/Confident', rating: 'high' },
-      { horseType: 'Athletic Breeds', rating: 'high' },
-      { horseType: 'Nervous/Shy', rating: 'low' },
     ],
     effectivenessRating: 'high',
     developmentNote:
@@ -75,16 +62,11 @@ export const personalityData: Record<GroomPersonality, PersonalityInfo> = {
   patient: {
     label: 'Patient',
     icon: '⏳',
-    description: 'Methodical and consistent approach. Works well with any horse temperament.',
+    description: 'Methodical and consistent approach.',
     traitInfluences: [
       { trait: 'Intelligence', magnitude: 'high' },
       { trait: 'Precision', magnitude: 'high' },
       { trait: 'Calm Demeanor', magnitude: 'medium' },
-    ],
-    compatibilityRatings: [
-      { horseType: 'Any Temperament', rating: 'high' },
-      { horseType: 'Complex/Difficult', rating: 'high' },
-      { horseType: 'Young Foals', rating: 'medium' },
     ],
     effectivenessRating: 'high',
     developmentNote:
@@ -96,16 +78,11 @@ export const personalityData: Record<GroomPersonality, PersonalityInfo> = {
   strict: {
     label: 'Strict',
     icon: '📋',
-    description: 'Disciplined, high-standard care. Maximizes performance for competition horses.',
+    description: 'Disciplined, high-standard care.',
     traitInfluences: [
       { trait: 'Discipline', magnitude: 'high' },
       { trait: 'Performance', magnitude: 'high' },
       { trait: 'Obedience', magnitude: 'medium' },
-    ],
-    compatibilityRatings: [
-      { horseType: 'Bold/Experienced', rating: 'high' },
-      { horseType: 'Competition Horses', rating: 'high' },
-      { horseType: 'Young Foals', rating: 'low' },
     ],
     effectivenessRating: 'high',
     developmentNote:
@@ -119,26 +96,6 @@ export const personalityData: Record<GroomPersonality, PersonalityInfo> = {
 export function getPersonalityInfo(personality: string): PersonalityInfo {
   const key = personality.toLowerCase() as GroomPersonality;
   return personalityData[key] ?? personalityData.patient;
-}
-
-/** Return a human-readable compatibility label. */
-export function compatibilityLabel(rating: 'high' | 'medium' | 'low'): string {
-  const labels: Record<'high' | 'medium' | 'low', string> = {
-    high: 'High Compatibility',
-    medium: 'Moderate Compatibility',
-    low: 'Low Compatibility',
-  };
-  return labels[rating];
-}
-
-/** Return a CSS color class for a compatibility rating. */
-export function compatibilityColorClass(rating: 'high' | 'medium' | 'low'): string {
-  const classes: Record<'high' | 'medium' | 'low', string> = {
-    high: 'text-green-600',
-    medium: 'text-amber-600',
-    low: 'text-red-500',
-  };
-  return classes[rating];
 }
 
 /** Return a CSS color class for a trait influence magnitude. */
