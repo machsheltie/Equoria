@@ -24,6 +24,9 @@
  *     current block they are neutral. The individual seed only breaks ties
  *     (gray, appaloosa and two-name shade picks). Sun fade changes black
  *     quality, never black distribution.
+ *   - Equoria-8xxnf.12: the continuous pigment vector (birth channels plus
+ *     dilution channel transforms) is reported as `pigmentVector`, and the
+ *     family shade names read their axes from its birth channels.
  *
  * Pure: no database access, never throws.
  */
@@ -33,6 +36,7 @@ import { resolveAppearanceGenome } from './appearanceMolecularResolver.mjs';
 import { readAppearanceTendencyRecord } from './appearanceTendencyRecord.mjs';
 import { pigmentExpressionScore, pigmentObservations } from './appearancePigmentModel.mjs';
 import { realizedPigmentScoresOf } from './appearancePigmentRecord.mjs';
+import { resolvePigmentVector } from './appearancePigmentVector.mjs';
 import {
   dilutedColorName,
   familyShadeName,
@@ -301,6 +305,23 @@ export function resolveMolecularPhenotypeName(
       : { score: null, source: null };
     const bayDistributionClass = isBayFamily ? classifyBayBlackDistribution(bayDist.score) : null;
 
+    // Equoria-8xxnf.12: the shade names read the vector's birth channels.
+    const pigmentVector = resolvePigmentVector(interpretation, {
+      scores: {
+        pheomelaninDepth,
+        pheomelaninHue: storedAxis('pheomelaninHue'),
+        pigmentSaturation: saturation,
+        eumelaninDepth,
+        maneTailContrast: storedAxis('maneTailContrast'),
+      },
+      bayBlackDistribution: bayDist.score,
+    });
+    const vectorAxes = {
+      pheomelaninDepth: pigmentVector.birth.redHair.depth,
+      saturation: pigmentVector.birth.redHair.saturation,
+      eumelaninDepth: pigmentVector.birth.blackHair.depth,
+    };
+
     const { patterns, gray, dilutions, limitedCalls } = interpretation;
     const dominantWhiteName = resolveMolecularDominantWhiteName(patterns.dominantWhite);
     const isWhite = dominantWhiteName !== null;
@@ -334,9 +355,9 @@ export function resolveMolecularPhenotypeName(
     const bayAppearanceProfile = isBayFamily
       ? buildBayAppearanceProfile({
           bayBlackDistribution: bayDist.score,
-          bodyToneScore: pheomelaninDepth,
-          saturation,
-          eumelaninDepth,
+          bodyToneScore: vectorAxes.pheomelaninDepth,
+          saturation: vectorAxes.saturation,
+          eumelaninDepth: vectorAxes.eumelaninDepth,
           sootyActive: modifiers.isSooty,
           pangareActive: modifiers.hasPangare,
           sunFaded,
@@ -362,9 +383,7 @@ export function resolveMolecularPhenotypeName(
         resolvedShadeKey = mapped.shadeKey;
       } else {
         const cont = resolveContinuousFamilyShade(familyOrDilutedName, {
-          pheomelaninDepth,
-          saturation,
-          eumelaninDepth,
+          ...vectorAxes,
           sunFaded,
           bayProfile: bayAppearanceProfile,
         });
@@ -449,7 +468,8 @@ export function resolveMolecularPhenotypeName(
           hasEdenWhite: patterns.edenWhite.present === true,
           hasPatternOne: patterns.patternOne.present === true,
         },
-        continuousAxes: { pheomelaninDepth, saturation, eumelaninDepth },
+        continuousAxes: vectorAxes,
+        pigmentVector,
         pigmentAxesSource: pigmentScores ? 'storedPigment' : 'neutralFallback',
         pigmentObservations: pigmentObservations(pigmentScores, {
           baseFamily: interpretation.basePigment.family,
