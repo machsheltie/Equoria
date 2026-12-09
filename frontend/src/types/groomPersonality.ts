@@ -69,8 +69,7 @@ export const personalityData: Record<GroomPersonality, PersonalityInfo> = {
       { trait: 'Calm Demeanor', magnitude: 'medium' },
     ],
     effectivenessRating: 'high',
-    developmentNote:
-      'Patient grooms develop refined techniques over years, making them universally effective.',
+    developmentNote: 'Patient grooms develop refined techniques over years.',
     colorClass: 'bg-[rgba(37,99,235,0.15)] text-[var(--gold-primary)]',
     badgeClass:
       'bg-[rgba(37,99,235,0.15)] text-[var(--gold-primary)] border border-[rgba(37,99,235,0.3)]',

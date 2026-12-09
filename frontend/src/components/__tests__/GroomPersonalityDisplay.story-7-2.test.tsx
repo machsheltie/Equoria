@@ -207,7 +207,7 @@ describe('AC2: Personality affects specific horse traits', () => {
 // ──────────────────────────────────────────────────────────────────────────────
 
 const fitWording =
-  /compatib|suits?\b|suited|excels with|works well with|best for|best with|maximizes performance for|nervous|sensitive|shy|foals?\b|competition horses|any horse|any temperament|athletic/i;
+  /compatib|suits?\b|suited|excels with|works well with|best for|best with|maximizes performance for|nervous|sensitive|shy|foals?\b|competition horses|any horse|any temperament|athletic|universal/i;
 
 describe('AC3: No horse or temperament fit shown', () => {
   const personalities = ['gentle', 'energetic', 'patient', 'strict'] as const;
