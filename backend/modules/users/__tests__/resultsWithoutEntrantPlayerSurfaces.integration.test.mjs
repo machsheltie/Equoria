@@ -159,4 +159,116 @@ describe('Results with no recorded entrant on stats, prize history and While You
       expect(resultItems(res)).toHaveLength(0);
     });
   });
+
+  describe('a horse sold after a show with a recorded entrant', () => {
+    // The seller entered the show (entrantUserId = seller); the horse then
+    // passed to the buyer. The result is the entrant's on every surface and
+    // never reaches the horse's current owner (resultsOfPlayer).
+    let seller;
+    let buyer;
+    let sellerToken;
+    let buyerToken;
+    let soldResult;
+
+    beforeAll(async () => {
+      seller = await makeUser('seller');
+      buyer = await makeUser('buyer');
+      sellerToken = generateTestToken({ id: seller.id, email: seller.email, role: 'user' });
+      buyerToken = generateTestToken({ id: buyer.id, email: buyer.email, role: 'user' });
+
+      const soldHorse = await createTestHorse(
+        prisma,
+        {
+          name: `TestFixture-wkcia-sold-${rand()}`,
+          sex: 'Mare',
+          age: 6,
+          dateOfBirth: gameCalendarDate(new Date(), -6 * 365),
+          healthStatus: 'Excellent',
+          userId: seller.id,
+        },
+        horseIds,
+      );
+
+      const show = await prisma.show.create({
+        data: {
+          name: `TestFixture-wkcia-sold-show-${rand()}`,
+          discipline: 'Dressage',
+          levelMin: 1,
+          levelMax: 999,
+          entryFee: 100,
+          prize: 1000,
+          runDate: new Date(Date.now() - 60 * 60 * 1000),
+          status: 'completed',
+          openDate: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000),
+          closeDate: new Date(Date.now() - 60 * 60 * 1000),
+        },
+      });
+      showIds.push(show.id);
+
+      soldResult = await prisma.competitionResult.create({
+        data: {
+          horseId: soldHorse.id,
+          showId: show.id,
+          entrantUserId: seller.id,
+          score: 91.0,
+          placement: 1,
+          discipline: show.discipline,
+          runDate: show.runDate,
+          showName: show.name,
+          prizeWon: 500,
+        },
+      });
+      resultIds.push(soldResult.id);
+
+      // The sale: the horse now belongs to the buyer; the entrant does not change.
+      await prisma.horse.update({ where: { id: soldHorse.id }, data: { userId: buyer.id } });
+    }, 60000);
+
+    describe('profile stats', () => {
+      it('keeps the result on the entrant stats', async () => {
+        const res = await get(`/api/v1/users/${seller.id}/competition-stats`, sellerToken);
+        expect(res.status).toBe(200);
+        expect(res.body).toMatchObject({ totalCompetitions: 1, totalWins: 1, totalPrizeMoney: 500 });
+      });
+
+      it('does not count it for the new owner', async () => {
+        const res = await get(`/api/v1/users/${buyer.id}/competition-stats`, buyerToken);
+        expect(res.status).toBe(200);
+        expect(res.body.totalCompetitions).toBe(0);
+      });
+    });
+
+    describe('prize history', () => {
+      it('keeps the result in the entrant prize history', async () => {
+        const res = await get(`/api/v1/users/${seller.id}/prize-history`, sellerToken);
+        expect(res.status).toBe(200);
+        expect(res.body.data.pagination.total).toBe(1);
+        expect(res.body.data.prizeHistory.map(r => r.competitionResultId)).toEqual([soldResult.id]);
+      });
+
+      it('does not list it for the new owner', async () => {
+        const res = await get(`/api/v1/users/${buyer.id}/prize-history`, buyerToken);
+        expect(res.status).toBe(200);
+        expect(res.body.data.pagination.total).toBe(0);
+        expect(res.body.data.prizeHistory).toEqual([]);
+      });
+    });
+
+    describe('While You Were Away', () => {
+      const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      const resultItems = res => res.body.data.items.filter(item => item.type === 'competition-result');
+
+      it('reports the result to the entrant', async () => {
+        const res = await get(`/api/v1/while-you-were-gone?since=${encodeURIComponent(since)}`, sellerToken);
+        expect(res.status).toBe(200);
+        expect(resultItems(res)).toHaveLength(1);
+      });
+
+      it('does not report it to the new owner', async () => {
+        const res = await get(`/api/v1/while-you-were-gone?since=${encodeURIComponent(since)}`, buyerToken);
+        expect(res.status).toBe(200);
+        expect(resultItems(res)).toHaveLength(0);
+      });
+    });
+  });
 });
