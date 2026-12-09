@@ -16,7 +16,7 @@ import {
   conformationTackDiscipline,
   disciplineTackPoints,
   drivingDisciplines,
-} from './tackInventory.mjs';
+} from './tackBonusLabels.mjs';
 
 const allDisciplines = Object.values(DISCIPLINES);
 

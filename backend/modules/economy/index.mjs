@@ -27,18 +27,20 @@ export {
 } from './services/userMoneyTransfer.mjs';
 export {
   tackInventory,
-  allPurposeTackPoints,
   allTackItems,
+  tackCatalogItems,
+  tackEffectFields,
+} from './tackShop/services/tackInventory.mjs';
+export {
+  allPurposeTackPoints,
   conformationTackBonusLabel,
   conformationTackDiscipline,
   disciplineTackPoints,
   drivingDisciplines,
   tackBonusLabel,
   tackCategoryLabel,
-  tackCatalogItems,
-  tackEffectFields,
   withCategoryLabel,
-} from './tackShop/services/tackInventory.mjs';
+} from './tackShop/services/tackBonusLabels.mjs';
 export { tackCountsIn, tackItemPoints } from './tackShop/services/tackWearRules.mjs';
 // Equoria-szhht: crafted tack's effect text through a port the app layer fills.
 export {

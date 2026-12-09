@@ -18,11 +18,8 @@ import { updateUserSettingsPaths } from '../../../../utils/userSettingsPaths.mjs
 import { withRetryableTxMapping } from '../../../../utils/retryableTransaction.mjs';
 import { liveHorseAgeYears } from '../../../../utils/horseAge.mjs';
 import { tackInventory } from '../../tackShop/controllers/tackShopController.mjs';
-import {
-  tackCategoryLabel,
-  tackEffectFields,
-  withCategoryLabel,
-} from '../../tackShop/services/tackInventory.mjs';
+import { tackEffectFields } from '../../tackShop/services/tackInventory.mjs';
+import { tackCategoryLabel, withCategoryLabel } from '../../tackShop/services/tackBonusLabels.mjs';
 import {
   authoredTackName,
   withCurrentTackEffect,
