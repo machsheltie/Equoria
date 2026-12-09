@@ -306,7 +306,11 @@ export function resolveMolecularPhenotypeName(
     const bayDistributionClass = isBayFamily ? classifyBayBlackDistribution(bayDist.score) : null;
 
     // Equoria-8xxnf.12: the shade names read the vector's birth channels.
-    const pigmentVector = resolvePigmentVector(interpretation, {
+    const vectorResolver =
+      typeof safeOptions.pigmentVectorResolver === 'function'
+        ? safeOptions.pigmentVectorResolver
+        : resolvePigmentVector;
+    const pigmentVector = vectorResolver(interpretation, {
       scores: {
         pheomelaninDepth,
         pheomelaninHue: storedAxis('pheomelaninHue'),
@@ -316,6 +320,13 @@ export function resolveMolecularPhenotypeName(
       },
       bayBlackDistribution: bayDist.score,
     });
+    if (pigmentVector?.status !== 'resolved') {
+      return {
+        status: 'rejected',
+        reason: 'pigmentVectorRejected',
+        problems: [{ code: 'pigmentVectorRejected', vectorReason: pigmentVector?.reason ?? null }],
+      };
+    }
     const vectorAxes = {
       pheomelaninDepth: pigmentVector.birth.redHair.depth,
       saturation: pigmentVector.birth.redHair.saturation,

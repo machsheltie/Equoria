@@ -49,8 +49,8 @@ export const pigmentVectorChannels = Object.freeze([
 const neutralScore = 500;
 
 /**
- * Channel factors per dilution state. Hair parts: body and points (mane, tail
- * and legs). A factor of 1 is omitted.
+ * Channel factors per dilution state. Hair parts: body, points (mane and tail)
+ * and legs; legs follow points unless a transform names them. A factor of 1 is omitted.
  */
 const dilutionTransforms = Object.freeze({
   cream: { redHair: { body: 0.45, points: 0.45 } },
@@ -97,12 +97,17 @@ const dilutionTransforms = Object.freeze({
     iris: 0.5,
   },
   trueDun: { redHair: { body: 0.7 }, blackHair: { body: 0.7 } },
-  silver: { blackHair: { body: 0.55, points: 0.25 } },
+  // Silver dilutes black (eumelanin) hair and acts most strongly on mane and
+  // tail ("points"); the black lower legs are diluted only to a dark grey, so
+  // the legs stay at least as dark as the body (a silver bay keeps dark legs).
+  // Sources: Brunberg et al. 2006, BMC Genetics 7:46 (PMEL17 missense, silver);
+  // UC Davis Veterinary Genetics Laboratory silver test summary.
+  silver: { blackHair: { body: 0.55, points: 0.25, legs: 0.8 } },
   mushroom: { redHair: { body: 0.6, points: 0.6 } },
 });
 
 /** Dilutions whose evidence is research-only (q408: Sunshine). */
-const researchOnlyDilutions = new Set(['sunshine']);
+const researchOnlyDilutions = new Set(['sunshine', 'snowdropSunshine']);
 
 /** White-pattern channels, in the resolver's order; with gray, roan and LP they overlay. */
 const whiteOverlayChannels = [
@@ -142,6 +147,7 @@ function birthVector(family, scores, bayBlackDistribution) {
       saturation: score(scores.pigmentSaturation),
       bodyIntensity: 1,
       pointIntensity: 1,
+      legIntensity: 1,
     },
     blackHair: {
       present: hasBlack,
@@ -149,6 +155,7 @@ function birthVector(family, scores, bayBlackDistribution) {
       distribution,
       bodyIntensity: 1,
       pointIntensity: 1,
+      legIntensity: 1,
     },
     skin: { pigmentation: 1, mottled: false },
     iris: { pigmentation: 1, amber: false },
@@ -240,9 +247,25 @@ function applyDilution(vector, dilution) {
       continue;
     }
     for (const [part, factor] of Object.entries(effect)) {
+      if (part === 'legs') {
+        continue;
+      }
       const key = part === 'body' ? 'bodyIntensity' : 'pointIntensity';
       vector[channel][key] *= factor;
       visibleTransforms.push({ dilution, channel, part, factor, researchOnly });
+      if (part === 'points' && effect.legs === undefined) {
+        vector[channel].legIntensity *= factor;
+      }
+    }
+    if (effect.legs !== undefined) {
+      vector[channel].legIntensity *= effect.legs;
+      visibleTransforms.push({
+        dilution,
+        channel,
+        part: 'legs',
+        factor: effect.legs,
+        researchOnly,
+      });
     }
   }
   if (dilution === 'champagne') {
@@ -264,7 +287,7 @@ function overlaysOf(interpretation) {
   if (interpretation.gray?.present === true) {
     overlays.push('gray');
   }
-  for (const channel of ['classicRoan', 'leopardComplex', ...whiteOverlayChannels]) {
+  for (const channel of ['classicRoan', 'leopardComplex', 'brindle', ...whiteOverlayChannels]) {
     if (patterns[channel]?.present === true) {
       overlays.push(channel);
     }
@@ -326,6 +349,9 @@ export function resolvePigmentVector(interpretation, inputs = {}) {
       phaseDependentDilutions: states.phaseDependent,
       unresolvedDilutions: states.unresolved,
       dilutionClass: [family, ...expressedDilutions].join('+'),
+      // q408/q411: Sunshine evidence is research-only; a name must not read this class as settled.
+      researchOnlyDilutions: expressedDilutions.filter(name => researchOnlyDilutions.has(name)),
+      dilutionClassResearchOnly: transforms.some(entry => entry.researchOnly),
       overlays: overlaysOf(interpretation),
     };
   } catch (error) {
