@@ -18,8 +18,9 @@ import { satisfiesRole } from '../../staff/index.mjs';
  * Owner rulings 2026-10-29 q303/q307 (Equoria-gbyzs): personality first, then a
  * general line on what temperament really touches — shows, groom bond, trainer
  * fit (ruling 2026-10-21) — with no numbers, no training or performance claims,
- * no "potential", and no groom/trainer personality names (the "Best with grooms"
- * line shows those).
+ * no "potential", and no groom/trainer personality names (groom fit stays hidden
+ * until the groom star level reveals it, Q-DESK-546 A; the old "Best with grooms"
+ * line is gone).
  */
 const temperamentDescriptions = Object.freeze({
   Spirited: {

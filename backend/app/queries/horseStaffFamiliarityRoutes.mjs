@@ -2,8 +2,10 @@
  * GET /horses/:id/staff-familiarity — the owner's view of how well the horse
  * knows each groom, rider and trainer it has been assigned (Equoria-40uae,
  * owner ruling 2026-12-02): the person, the pair's score, its active assignment
- * days, today's gain and that gain's modifier breakdown. Hidden traits are inert
- * and never named; trait lines carry their authored names only.
+ * days, and for riders and trainers today's gain and its modifier breakdown. A
+ * groom row sends no gain and only lines that cannot depend on personality fit,
+ * which stays hidden until the groom star level reveals it (Q-DESK-546 A). Hidden
+ * traits are inert and never named; trait lines carry their authored names only.
  *
  * Mounted by backend/app/routers.mjs at /horses on the authRouter, beside the
  * Discipline Scores router and before the horses module router. Its one
