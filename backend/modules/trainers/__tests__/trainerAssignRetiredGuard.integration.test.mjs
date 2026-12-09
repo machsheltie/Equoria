@@ -64,7 +64,6 @@ async function seedTrainer(userId, { retired }) {
       lastName: `Trainer${randomBytes(3).toString('hex')}`,
       personality: 'focused',
       speciality: 'Dressage',
-      sessionRate: 150,
       retired,
     },
   });

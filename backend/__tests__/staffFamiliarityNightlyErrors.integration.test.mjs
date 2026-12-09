@@ -68,7 +68,6 @@ const makeRider = (label, personality = 'methodical') =>
       firstName: 'TestFixture',
       lastName: `40uae1-${label}-${RUN}`,
       personality,
-      weeklyRate: 200,
       userId: user.id,
     },
   });

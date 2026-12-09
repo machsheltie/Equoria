@@ -262,7 +262,6 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId }) => 
           const careerData: TrainerCareerData = {
             id: trainer.id,
             name: trainer.name ?? `${trainer.firstName} ${trainer.lastName}`,
-            experience: trainer.experience,
             starLevel: trainer.starLevel,
             careerWeeks: trainer.careerWeeks,
             hiredDate: new Date().toISOString(),

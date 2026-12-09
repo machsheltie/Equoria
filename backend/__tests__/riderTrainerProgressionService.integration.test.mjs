@@ -68,7 +68,6 @@ describe('Equoria-r1nr: rider/trainer progression service', () => {
         firstName: `TestFixture-${id}-First`,
         lastName: 'Rider',
         personality: 'competitive',
-        weeklyRate: 200,
         userId: user.id,
       },
     });
@@ -89,7 +88,6 @@ describe('Equoria-r1nr: rider/trainer progression service', () => {
         lastName: 'Trainer',
         personality: 'focused',
         speciality: 'Show Jumping',
-        sessionRate: 150,
         userId: user.id,
       },
     });

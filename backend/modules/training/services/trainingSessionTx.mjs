@@ -18,7 +18,7 @@
  *
  * Trainer fee (owner ruling 2026-10-22, Equoria-3kegj): when the horse trains
  * with an assigned trainer, the owner pays that trainer's advertised
- * per-training fee (Trainer.sessionRate) once, inside this transaction. The
+ * per-training fee (the star level's price) once, inside this transaction. The
  * debit is taken before the cooldown claim, so a second click or a retry that
  * loses the claim rolls its debit back: one charge, one training per week.
  */

@@ -173,7 +173,6 @@ describe('🏇 INTEGRATION: Horse Overview API - Real Database Integration', () 
           lastName: `TestFixture-97se-${randomBytes(4).toString('hex')}`,
           personality: 'daring',
           starLevel: 'advanced',
-          weeklyRate: 400,
           userId: testUser.id,
         },
       });

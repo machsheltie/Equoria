@@ -36,7 +36,6 @@ const riderSelect = {
   id: true,
   firstName: true,
   lastName: true,
-  weeklyRate: true,
   starLevel: true,
   userId: true,
   feeUnpaidSince: true,

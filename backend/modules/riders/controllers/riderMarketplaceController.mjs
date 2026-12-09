@@ -323,8 +323,6 @@ export async function hireRiderFromMarketplace(req, res) {
               lastName: riderData.lastName,
               personality: riderData.personality,
               starLevel,
-              weeklyRate: hiringCost,
-              experience: riderData.experience,
               bio: riderData.bio,
               // Owner ruling 2026-10-23 (Equoria-or2ua): the age rolled at
               // generation; an older stored offer without one draws here.
@@ -452,6 +450,8 @@ export async function hireRiderFromMarketplace(req, res) {
       data: {
         rider: publicStaffRow('rider', {
           ...newRider,
+          // The star level's price, never a stored rate (owner ruling 2026-12-03 #3).
+          weeklyRate: hiringCost,
           name: `${newRider.firstName} ${newRider.lastName}`,
         }),
         cost: hiringCost,

@@ -82,7 +82,6 @@ describe('trainer assign: two trainers, one horse (Equoria-j8s5c)', () => {
             lastName: `J8s5c-${label}-${tag()}`,
             personality: 'focused',
             speciality: 'Dressage',
-            sessionRate: 150,
             userId: owner.id,
           },
         }),

@@ -19,7 +19,6 @@
 export interface RiderCareerData {
   id: number;
   name: string;
-  experience: number; // generated at hire; never earned (Equoria-dea06)
   starLevel: string; // rookie..expert, generated at hire and fixed (q229)
   careerWeeks: number;
   hiredDate: string; // ISO timestamp

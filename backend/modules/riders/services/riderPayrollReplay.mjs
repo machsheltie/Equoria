@@ -28,7 +28,6 @@ export async function replayRiderPayrollTx(tx, { staffId, userId, source, weekSt
       id: true,
       firstName: true,
       lastName: true,
-      weeklyRate: true,
       starLevel: true,
       userId: true,
       feeUnpaidSince: true,

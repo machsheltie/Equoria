@@ -107,7 +107,6 @@ const makeRider = label =>
       firstName: 'TestFixture',
       lastName: `wnxpi-${label}-${RUN}`,
       personality: 'methodical',
-      weeklyRate: 200,
       userId: user.id,
     },
   });

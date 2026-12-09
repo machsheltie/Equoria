@@ -112,7 +112,6 @@ export async function getTrainerAssignments(req, res) {
             firstName: true,
             lastName: true,
             personality: true,
-            sessionRate: true,
             starLevel: true,
           },
         },

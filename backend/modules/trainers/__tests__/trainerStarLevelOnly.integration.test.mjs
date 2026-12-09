@@ -157,7 +157,9 @@ describe('Trainer.starLevel is the only trainer level (Equoria-2yb2b.2)', () => 
     expect(hired.sessionRate).toBe(shown.sessionRate);
     expectNoSkillWord(hired);
     const row = await storedTrainer(user.id, shown.starLevel);
-    expect(row.sessionRate).toBe(shown.sessionRate);
+    // Old contract: the hire stored the fee in Trainer.sessionRate. Owner ruling 2026-12-03
+    // #3 (Equoria-2yb2b.3): the fee is derived from the star level, never stored.
+    expect(staffLevelFee(row.starLevel)).toBe(shown.sessionRate);
     expect(row).not.toHaveProperty('skillLevel');
   });
 
@@ -211,8 +213,8 @@ describe('Trainer.starLevel is the only trainer level (Equoria-2yb2b.2)', () => 
       expectNoSkillWord(row);
       expectSpecialityOnlyAtExpert(row, speciality);
     }
-    expect(await storedTrainer(user.id, 'advanced')).toMatchObject({ sessionRate: 400, speciality: 'Reining' });
-    expect(await storedTrainer(user.id, 'expert')).toMatchObject({ sessionRate: 500, speciality: 'Eventing' });
+    expect(await storedTrainer(user.id, 'advanced')).toMatchObject({ speciality: 'Reining' });
+    expect(await storedTrainer(user.id, 'expert')).toMatchObject({ speciality: 'Eventing' });
     expect((await storedTrainer(user.id, 'expert')).skillLevel).toBeUndefined();
   });
 
@@ -256,7 +258,7 @@ describe('Trainer.starLevel is the only trainer level (Equoria-2yb2b.2)', () => 
     expect(developingHired).toMatchObject({ starLevel: 'intermediate', sessionRate: 300 });
     expectSpecialityOnlyAtExpert(noviceHired, 'Dressage');
     expectSpecialityOnlyAtExpert(developingHired, 'Endurance');
-    expect(await storedTrainer(user.id, 'novice')).toMatchObject({ sessionRate: 200 });
-    expect(await storedTrainer(user.id, 'intermediate')).toMatchObject({ sessionRate: 300 });
+    expect(staffLevelFee((await storedTrainer(user.id, 'novice')).starLevel)).toBe(200);
+    expect(staffLevelFee((await storedTrainer(user.id, 'intermediate')).starLevel)).toBe(300);
   });
 });

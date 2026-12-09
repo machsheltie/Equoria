@@ -18,7 +18,6 @@ import { Trophy, Clock, AlertTriangle, Star, CheckCircle, Circle } from 'lucide-
 export interface TrainerCareerData {
   id: number;
   name: string;
-  experience: number;
   /** rookie..expert (owner ruling 2026-10-28, q229: the only level a trainer has). */
   starLevel: string;
   careerWeeks: number;

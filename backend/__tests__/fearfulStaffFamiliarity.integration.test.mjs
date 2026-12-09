@@ -89,7 +89,6 @@ const makeStaff = {
         firstName: 'TestFixture',
         lastName: `04snf-${uniqueLabel(label)}-${RUN}`,
         personality,
-        weeklyRate: 200,
         userId: user.id,
       },
     }),

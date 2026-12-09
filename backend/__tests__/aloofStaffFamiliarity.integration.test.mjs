@@ -103,7 +103,6 @@ const makeRider = (label, personality) =>
       firstName: 'TestFixture',
       lastName: `g3vpt-${uniqueLabel(label)}-${RUN}`,
       personality,
-      weeklyRate: 200,
       userId: user.id,
     },
   });

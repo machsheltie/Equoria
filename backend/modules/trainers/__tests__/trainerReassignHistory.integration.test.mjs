@@ -75,7 +75,6 @@ async function makeTrainer(ownerId, label) {
       lastName: `${label}-${tag()}`,
       personality: 'focused',
       speciality: 'Dressage',
-      sessionRate: 150,
       userId: ownerId,
     },
   });

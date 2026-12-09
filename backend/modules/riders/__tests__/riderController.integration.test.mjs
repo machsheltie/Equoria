@@ -84,7 +84,6 @@ beforeAll(async () => {
       firstName: 'TestFixture',
       lastName: `Rider-${Date.now()}`,
       personality: 'daring',
-      weeklyRate: 200,
       userId: user.id,
     },
   });

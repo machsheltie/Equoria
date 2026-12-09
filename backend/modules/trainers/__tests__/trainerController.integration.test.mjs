@@ -77,7 +77,6 @@ beforeAll(async () => {
       lastName: `Trainer-${Date.now()}`,
       personality: 'focused',
       speciality: 'Dressage',
-      sessionRate: 150,
       userId: user.id,
     },
   });

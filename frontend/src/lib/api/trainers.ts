@@ -28,7 +28,6 @@ export interface TrainerEntry {
    *  2026-10-29, q278); the server leaves it out. */
   speciality?: string;
   sessionRate: number;
-  experience: number;
   careerWeeks: number;
   retired: boolean;
   bio?: string;

@@ -419,7 +419,6 @@ export interface Rider {
    *  a rider has no skill word and no visible speciality (q283). */
   starLevel: string;
   personality: string; // daring | methodical | intuitive | competitive
-  experience: number; // total XP
   weeklyRate: number;
   careerWeeks: number;
   totalWins: number;

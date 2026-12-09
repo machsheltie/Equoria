@@ -142,8 +142,11 @@ describe('hiring charges the star level price', () => {
     expect(res.status).toBe(201);
     expect(res.body.data.cost).toBe(400);
     expect(await moneyOf(user.id)).toBe(600);
+    // Old contract: the hire also stored the price in Rider.weeklyRate. Owner ruling
+    // 2026-12-03 #3 (Equoria-2yb2b.3): no price is stored; the level's price is derived.
     const rider = await prisma.rider.findFirst({ where: { userId: user.id } });
-    expect(rider).toMatchObject({ starLevel: 'advanced', weeklyRate: 400 });
+    expect(rider).toMatchObject({ starLevel: 'advanced' });
+    expect(res.body.data.rider.weeklyRate).toBe(staffLevelFee(rider.starLevel));
   });
 
   it("a trainer: free to hire, its session fee is the level's price", async () => {
@@ -163,8 +166,11 @@ describe('hiring charges the star level price', () => {
 
     expect(res.status).toBe(201);
     expect(await moneyOf(user.id)).toBe(1000);
+    // Old contract: the hire also stored the price in Trainer.sessionRate. Owner ruling
+    // 2026-12-03 #3 (Equoria-2yb2b.3): no price is stored; the level's price is derived.
     const trainer = await prisma.trainer.findFirst({ where: { userId: user.id } });
-    expect(trainer).toMatchObject({ starLevel: 'expert', sessionRate: 500 });
+    expect(trainer).toMatchObject({ starLevel: 'expert' });
+    expect(res.body.data.trainer.sessionRate).toBe(staffLevelFee(trainer.starLevel));
   });
 
   it("a groom: one week at the level's price, stored with the level", async () => {
@@ -211,8 +217,11 @@ describe('hiring charges the star level price', () => {
     // offer with no star level is a Rookie at the Rookie price. Old contract: a
     // rookie-tier rider at 250 a week was placed as a Novice (200).
     expect(await moneyOf(user.id)).toBe(900);
+    // Old contract: the hire also stored the price in Rider.weeklyRate. Owner ruling
+    // 2026-12-03 #3 (Equoria-2yb2b.3): no price is stored; the level's price is derived.
     const rider = await prisma.rider.findFirst({ where: { userId: user.id } });
-    expect(rider).toMatchObject({ starLevel: 'rookie', weeklyRate: 100 });
+    expect(rider).toMatchObject({ starLevel: 'rookie' });
+    expect(res.body.data.rider.weeklyRate).toBe(staffLevelFee(rider.starLevel));
   });
 });
 

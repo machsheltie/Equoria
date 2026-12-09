@@ -77,7 +77,6 @@ async function makeTrainer(ownerId) {
       lastName: `Bvddn8-${tag()}`,
       personality: 'focused',
       speciality: 'Dressage',
-      sessionRate: 150,
       userId: ownerId,
     },
   });

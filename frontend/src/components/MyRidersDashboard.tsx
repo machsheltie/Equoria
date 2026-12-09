@@ -376,7 +376,6 @@ const MyRidersDashboard: React.FC<MyRidersDashboardProps> = ({
                       rider={{
                         id: rider.id,
                         name: `${rider.firstName} ${rider.lastName}`,
-                        experience: rider.experience,
                         starLevel: rider.starLevel,
                         careerWeeks: rider.careerWeeks,
                         hiredDate: rider.hiredDate,

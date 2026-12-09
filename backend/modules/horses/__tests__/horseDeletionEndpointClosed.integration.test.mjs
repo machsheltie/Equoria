@@ -122,7 +122,6 @@ async function makeRider(ownerId) {
       firstName: 'TestFixture',
       lastName: `Task18-${tag()}`,
       personality: 'daring',
-      weeklyRate: 200,
       userId: ownerId,
     },
   });

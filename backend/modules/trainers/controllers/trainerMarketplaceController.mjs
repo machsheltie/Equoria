@@ -327,7 +327,6 @@ export async function hireTrainerFromMarketplace(req, res) {
             personality: trainerData.personality,
             starLevel,
             speciality: trainerData.speciality,
-            sessionRate: sessionFee,
             bio: trainerData.bio,
           },
         });
@@ -393,6 +392,8 @@ export async function hireTrainerFromMarketplace(req, res) {
       data: {
         trainer: publicStaffRow('trainer', {
           ...newTrainer,
+          // The star level's price, never a stored rate (owner ruling 2026-12-03 #3).
+          sessionRate: sessionFee,
           name: `${newTrainer.firstName} ${newTrainer.lastName}`,
         }),
         // Hiring is free (owner ruling 2026-10-22, Equoria-3kegj).

@@ -86,7 +86,6 @@ async function makeRider(ownerId) {
       firstName: 'TestFixture',
       lastName: `StaffRider-${tag()}`,
       personality: 'daring',
-      weeklyRate: 200,
       userId: ownerId,
     },
   });
@@ -99,7 +98,6 @@ async function makeTrainer(ownerId) {
       lastName: `StaffTrainer-${tag()}`,
       personality: 'focused',
       speciality: 'Jumping',
-      sessionRate: 150,
       userId: ownerId,
     },
   });

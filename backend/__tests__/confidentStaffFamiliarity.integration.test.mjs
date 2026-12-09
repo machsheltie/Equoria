@@ -98,7 +98,6 @@ const makeRider = (label, personality) =>
       firstName: 'TestFixture',
       lastName: `dmuf0-${uniqueLabel(label)}-${RUN}`,
       personality,
-      weeklyRate: 200,
       userId: user.id,
     },
   });
