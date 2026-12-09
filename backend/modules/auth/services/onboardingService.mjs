@@ -242,6 +242,7 @@ export async function createStarterHorseForNewUser(
         breedMeans: starterBreedProfile?.appearanceTendencyMeans,
         colorGenotype: starterGenotype,
         rabicanoPrevalence: starterBreedProfile?.booleanModifiersPrevalence?.rabicano,
+        pigmentPriorScores: starterBreedProfile?.pigmentPriorScores,
         // Equoria-8xxnf.13: dark ordinary white, conditioned on the starter's own markings.
         markingBias: starterBreedProfile?.markingBias,
         phenotype: starterPhenotype,

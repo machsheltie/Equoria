@@ -484,6 +484,7 @@ async function advanceOnboardingDrawing(tendencyRng, req, res, next) {
               breedMeans: breed.breedGeneticProfile?.appearanceTendencyMeans,
               colorGenotype: starterColorGenotype,
               rabicanoPrevalence: breed.breedGeneticProfile?.booleanModifiersPrevalence?.rabicano,
+              pigmentPriorScores: breed.breedGeneticProfile?.pigmentPriorScores,
               // Equoria-8xxnf.13: dark ordinary white, conditioned on the starter's own markings.
               markingBias: breed.breedGeneticProfile?.markingBias,
               phenotype: starterPhenotype,
