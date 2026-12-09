@@ -34,7 +34,7 @@ const FILE_REDIRECT = /(^|[^<=>-])[*\d]?>>?\s*(?!&)\S/;
 const QUIET_FLAG =
   /(^|\s)(--silent|--quiet|-q|--reporter[= ]dot|--loglevel[= ](error|silent|warn)|--log-level[= ](error|silent|warn))(?=\s|$)/i;
 const TEST_FILE_ARG =
-  /\.(test|spec)\.[cm]?[jt]sx?\b|__tests__|(^|\s)tests?[\\/]|--(testPathPatterns?|findRelatedTests|testNamePattern)\b|(^|\s)-t[\s=]\S/i;
+  /\.(test|spec)\.[cm]?[jt]sx?\b|__tests__|(^|\s)tests?[\\/]|--(testPathPatterns?|findRelatedTests)\b/i;
 // A revision range (a..b, a...b) or a count limit bounds git log output.
 const GIT_LOG_LIMIT = /\s-\d+|\s-n\s*\d*|--max-count|\s-\d|--oneline\s+-|(^|\s)[^\s-][^\s]*\.{2,3}[^\s]*|(^|\s)\.{2,3}[^\s.]/;
 
