@@ -89,7 +89,6 @@ const makeRider = (userId, weeklyRate) =>
       firstName: PREFIX,
       lastName: `Rider-${tag()}`,
       personality: 'calm',
-      weeklyRate,
       starLevel: starLevelForRate(weeklyRate),
     },
   });

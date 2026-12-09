@@ -628,7 +628,6 @@ describe('training and shows do not read Adaptable', () => {
         lastName: `e65c6-${label}-${RUN}`,
         personality: 'competitive',
         speciality: 'Dressage',
-        sessionRate: 0,
       },
     });
     fixtureTrainerIds.push(trainer.id);

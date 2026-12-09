@@ -101,7 +101,6 @@ describe('INTEGRATION: Competitive leaves training gain, cooldown and stats alon
         lastName: `8fvwf-${label}-${suffix}`,
         personality: 'competitive',
         speciality: 'Show Jumping',
-        sessionRate: 0,
         bio: 'fixture trainer',
       },
     });

@@ -61,7 +61,6 @@ async function seedTrainers(userId, active) {
         lastName: `Trainer${randomBytes(3).toString('hex')}`,
         personality: 'patient',
         speciality: 'Dressage',
-        sessionRate: offerRate,
       },
     });
   }

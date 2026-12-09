@@ -436,7 +436,6 @@ describe('DELETE /api/v1/riders/:id/dismiss', () => {
         firstName: 'TestFixture',
         lastName: `DisposableRider-${Date.now()}`,
         personality: 'methodical',
-        weeklyRate: 150,
         userId: user.id,
       },
     });

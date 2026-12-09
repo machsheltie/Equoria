@@ -89,7 +89,6 @@ async function stable({ money, trainer = true }) {
         personality: 'focused',
         starLevel: 'novice',
         speciality: 'Dressage',
-        sessionRate: FEE,
         bio: 'fixture',
       },
     });

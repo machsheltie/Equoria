@@ -112,26 +112,14 @@ function applyHorseSexExtension(client) {
 // 2026-10-19, 2026-10-23). Many routes send whole horse rows (GET /horses/:id spreads the
 // ownership middleware's row), so the omit sits here, once, instead of in each of them.
 //
-// Equoria-2yb2b.3 (owner ruling 2026-12-03 #3): the retired Rider.weeklyRate, Rider.experience,
-// Trainer.sessionRate and Trainer.experience. The price of a rider's week and a trainer's
-// session is staffLevelFee(starLevel); NPC staff earn no XP. Prisma lists EVERY scalar column
-// in the RETURNING of a create or update and in a find without `select`, so a phase-1 server
-// still running when the columns are dropped (Equoria-f96c0) would fail with "column does not
-// exist" on a hire it never meant to read them in. (The groom keeps its own experience and
-// sessionRate columns.) There is no raw SQL on riders or trainers in production code, so
-// reads, returns, updates and relation includes are all covered here. Not covered: the column
-// list of an INSERT, where the query engine writes each field's schema `@default` itself; only
-// removing the field from schema.prisma stops that (see Equoria-2yb2b.3 report-2).
-//
-// Each column stays until a schema bead drops it; that migration must delete its entries here
-// in the same change. The names go through omittedColumns so the source scan in
-// staffRetiredColumnsUnread.test.mjs, which hunts for a select asking for these columns, does
-// not mistake the opposite instruction for one.
-const omittedColumns = (...names) => Object.fromEntries(names.map((name) => [name, true]));
+// The retired Rider.weeklyRate, Rider.experience, Trainer.sessionRate and Trainer.experience
+// (owner ruling 2026-12-03 #3, Equoria-2yb2b.3) are not listed here: they are no longer fields of
+// the Rider and Trainer models (Equoria-onszr), so Prisma names them in no SELECT, RETURNING or
+// INSERT column list. Their database columns stay, each NOT NULL DEFAULT, until Equoria-f96c0
+// drops them in its own later deploy, so a server still running at that moment reads and writes
+// nothing the drop removes. (The groom keeps its own experience and sessionRate columns.)
 export const sharedClientOmit = {
   horse: { trait: true },
-  rider: omittedColumns('weeklyRate', 'experience'),
-  trainer: omittedColumns('sessionRate', 'experience'),
 };
 
 // Connection pool configuration for Prisma

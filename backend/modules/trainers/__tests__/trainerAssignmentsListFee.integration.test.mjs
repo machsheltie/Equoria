@@ -77,10 +77,11 @@ describe('GET /api/v1/trainers/assignments — fee and personality (Equoria-r8a6
         personality: 'patient',
         starLevel: 'intermediate',
         speciality: 'Dressage',
-        // A rate from before star levels: the list shows the level price, not this.
-        sessionRate: 275,
       },
     });
+    // A rate from before star levels: the list shows the level price, not this. The column is no
+    // longer a Prisma field (Equoria-onszr) but still holds the old number until Equoria-f96c0.
+    await prisma.$executeRaw`UPDATE "trainers" SET "sessionRate" = 275 WHERE "id" = ${trainer.id}`;
     const horse = await createTestHorse(
       prisma,
       {

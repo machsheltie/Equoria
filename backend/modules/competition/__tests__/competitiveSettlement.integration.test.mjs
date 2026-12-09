@@ -166,7 +166,6 @@ beforeAll(async () => {
       lastName: `TestFixture-8fvwf-${uid()}`,
       personality: 'competitive',
       speciality: discipline,
-      sessionRate: 0,
     },
   });
   trainerIds.push(trainer.id);

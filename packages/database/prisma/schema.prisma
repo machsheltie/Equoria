@@ -1452,11 +1452,12 @@ model Rider {
   /// dropped (owner rulings 2026-10-29, q282/q283; migration
   /// 20261031140000_riders_retire_skill_level_and_speciality).
   starLevel    String            @default("rookie")
-  /// Weekly rate in game currency: always the star level's price (owner ruling
-  /// 2026-10-28, q226; migration 20261028180000_staff_level_is_stars).
-  weeklyRate   Int               @default(200)
-  /// Total XP accumulated
-  experience   Int               @default(0)
+  // Retired (owner ruling 2026-12-03 #3, Equoria-2yb2b.3, Equoria-onszr): the "weeklyRate" and
+  // "experience" columns are no longer modeled. They stay in the table, each NOT NULL DEFAULT
+  // (200 and 0, migration 20260224113755_add_rider_trainer_system), until Equoria-f96c0 drops them
+  // in its own later deploy; the DB default fills them on an INSERT, so Prisma never names them.
+  // A rider's week costs staffLevelFee(starLevel) (backend/constants/staffLevels.mjs); NPC staff
+  // earn no XP.
   /// Career weeks accumulated
   careerWeeks  Int               @default(0)
   /// Age in game-years when the rider was generated (18-25, owner ruling
@@ -1636,11 +1637,12 @@ model Trainer {
   starLevel    String              @default("rookie")
   /// Preferred discipline specialty
   speciality   String
-  /// Session rate in game currency: always the star level's price (owner ruling
-  /// 2026-10-28, q226; migration 20261028180000_staff_level_is_stars).
-  sessionRate  Int                 @default(150)
-  /// Total XP accumulated
-  experience   Int                 @default(0)
+  // Retired (owner ruling 2026-12-03 #3, Equoria-2yb2b.3, Equoria-onszr): the "sessionRate" and
+  // "experience" columns are no longer modeled. They stay in the table, each NOT NULL DEFAULT
+  // (150 and 0, migration 20260224113755_add_rider_trainer_system), until Equoria-f96c0 drops them
+  // in its own later deploy; the DB default fills them on an INSERT, so Prisma never names them.
+  // A training session costs staffLevelFee(starLevel) (backend/constants/staffLevels.mjs); NPC
+  // staff earn no XP.
   /// Career weeks accumulated
   careerWeeks  Int                 @default(0)
   /// Retirement status

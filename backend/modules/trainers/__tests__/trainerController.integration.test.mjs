@@ -396,7 +396,6 @@ describe('DELETE /api/v1/trainers/:id/dismiss', () => {
         lastName: `Disposable-${Date.now()}`,
         personality: 'patient',
         speciality: 'Jumping',
-        sessionRate: 100,
         userId: user.id,
       },
     });

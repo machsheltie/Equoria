@@ -98,7 +98,6 @@ async function makeRider(userId, weeklyRate, extra = {}) {
       firstName: PREFIX,
       lastName: `Rider-${tag()}`,
       personality: 'calm',
-      weeklyRate,
       starLevel: starLevelForRate(weeklyRate),
       ...extra,
     },

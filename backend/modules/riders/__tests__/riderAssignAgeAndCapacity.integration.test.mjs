@@ -59,7 +59,6 @@ async function makeRider() {
       firstName: 'Seed',
       lastName: `Rider${rand()}`,
       personality: 'calm',
-      weeklyRate: 100,
     },
   });
 }

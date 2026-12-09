@@ -235,7 +235,6 @@ describe("a rider's weekly payday charges the level price", () => {
         lastName: `Rider-${tag()}`,
         personality: 'calm',
         starLevel: 'intermediate',
-        weeklyRate: staffLevelFee('intermediate'),
       },
     });
 
@@ -255,9 +254,11 @@ describe("a rider's weekly payday charges the level price", () => {
         lastName: `Rider-${tag()}`,
         personality: 'calm',
         starLevel: 'novice',
-        weeklyRate: 250,
       },
     });
+    // The rate this rider was hired at before star levels. The column is no longer a Prisma
+    // field (Equoria-onszr) but still holds the old number until Equoria-f96c0 drops it.
+    await prisma.$executeRaw`UPDATE "riders" SET "weeklyRate" = 250 WHERE "id" = ${rider.id}`;
 
     const res = await send('post', `/api/v1/riders/${rider.id}/pay`, token);
 
@@ -342,7 +343,8 @@ describe("a trainer's session charges the level price", () => {
     });
     expect(hired.status).toBe(201);
     // The rate a trainer was hired at before star levels.
-    await prisma.trainer.updateMany({ where: { userId: user.id }, data: { sessionRate: 175 } });
+    // (No longer a Prisma field, Equoria-onszr; the column still holds the old number.)
+    await prisma.$executeRaw`UPDATE "trainers" SET "sessionRate" = 175 WHERE "userId" = ${user.id}`;
 
     const res = await send('post', '/api/v1/training/train', token, {
       horseId: horse.id,

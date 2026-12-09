@@ -2,9 +2,9 @@
  * Fixture helper: give a test horse an assigned trainer (owner ruling 2026-10-26,
  * Equoria-r8a6h q81: a trainer is required to train).
  *
- * The fixture trainer belongs to no user and charges no per-training fee
- * (sessionRate 0), so a test about something else (XP, cooldown, scores) sees the
- * same money and writes it saw before. A test about the fee creates its own trainer.
+ * The fixture trainer belongs to no user and keeps the schema's default star level (a
+ * session's price is the star level's, never a stored rate). A test about the fee creates
+ * its own trainer.
  * Deleting the horse cascades the assignment; call cleanupTestTrainers() in the
  * suite's cleanup to remove the trainer rows this helper created.
  */
@@ -25,7 +25,6 @@ export async function assignTestTrainer(horse, client = prisma) {
       lastName: `Trainer${horseId}`,
       personality: 'focused',
       speciality: 'Dressage',
-      sessionRate: 0,
       bio: 'fixture trainer',
     },
   });

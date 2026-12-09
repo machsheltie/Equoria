@@ -80,7 +80,6 @@ async function stable({ trainer }) {
         personality: 'focused',
         starLevel: 'rookie',
         speciality: 'Dressage',
-        sessionRate: FEE,
         retired: trainer === 'retired',
         bio: 'fixture',
       },

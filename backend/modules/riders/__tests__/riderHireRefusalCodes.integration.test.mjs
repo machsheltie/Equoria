@@ -55,7 +55,6 @@ async function seedRiders(userId, active) {
         firstName: 'Seed',
         lastName: `Rider${randomBytes(3).toString('hex')}`,
         personality: 'calm',
-        weeklyRate: offerRate,
       },
     });
   }
