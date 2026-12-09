@@ -220,4 +220,68 @@ describe('check-no-weather-or-stress: mc:AlternateContent alternatives a reader 
       expect(v.snippet).toMatch(/mc:AlternateContent has more than 4 Choices/);
     }
   });
+
+  it('shows each mc:AlternateContent its own alternative, so letters split across groups shown differently are found', () => {
+    const root = makeTree();
+    // Two groups in one paragraph, one shown as its Fallback and the other as
+    // its first Choice (a reader that shows the first group's Fallback but
+    // the second's Choice): only that mix reads Weather. No reading that
+    // shows every group the same way, nor the one that shows every
+    // alternative, contains the word.
+    docx(
+      root,
+      'fallbackThenChoice.docx',
+      `<w:p>${run('We')}${alternate([['wps', run('xx')]], run('a'))}${alternate([['wps', run('ther')]], run('yy'))}</w:p>`,
+    );
+    // The other way round: the first group's Choice, the second's Fallback.
+    docx(
+      root,
+      'choiceThenFallback.docx',
+      `<w:p>${run('Wea')}${alternate([['wps', run('th')]], run('xx'))}${alternate([['wps', run('xx')]], run('er'))}</w:p>`,
+    );
+    // After an earlier paragraph with a group of its own, so the pair does
+    // not start at the first group of the part.
+    docx(
+      root,
+      'afterAnotherGroup.docx',
+      `<w:p>${run('ok')}${alternate([['wps', drawing]], run('qq'))}</w:p><w:p>${run('Stre')}${alternate([['wps', run('xx')]], run('s'))}${alternate([['wps', run('s')]], run('yy'))}</w:p>`,
+    );
+    // Three groups shown Fallback, Choice, Fallback.
+    docx(
+      root,
+      'threeGroups.docx',
+      `<w:p>${run('W')}${alternate([['wps', run('xx')]], run('ea'))}${alternate([['wps', run('th')]], run('yy'))}${alternate([['wps', run('xx')]], run('er'))}</w:p>`,
+    );
+    // A second Choice of one group and the Fallback of the next.
+    docx(
+      root,
+      'secondChoiceThenFallback.docx',
+      `<w:p>${run('Wea')}${alternate(
+        [
+          ['x99', run('xx')],
+          ['wps', run('th')],
+        ],
+        run('yy'),
+      )}${alternate([['wps', run('xx')]], run('er'))}</w:p>`,
+    );
+    // Controls: the same groups where no mix reads the word.
+    docx(
+      root,
+      'noMix.docx',
+      `<w:p>${run('We')}${alternate([['wps', run('xx')]], run('xx'))}${alternate([['wps', run('ther')]], run('yy'))}</w:p>`,
+    );
+    docx(
+      root,
+      'separateParagraphs.docx',
+      `<w:p>${run('We')}${alternate([['wps', run('xx')]], run('a'))}</w:p><w:p>${alternate([['wps', run('ther')]], run('yy'))}</w:p>`,
+    );
+    const detail = scanWeatherAndStressDetailed(root);
+    expect(found(detail)).toEqual([
+      `${docEntry('afterAnotherGroup.docx')}:2`,
+      `${docEntry('choiceThenFallback.docx')}:1`,
+      `${docEntry('fallbackThenChoice.docx')}:1`,
+      `${docEntry('secondChoiceThenFallback.docx')}:1`,
+      `${docEntry('threeGroups.docx')}:1`,
+    ]);
+  });
 });

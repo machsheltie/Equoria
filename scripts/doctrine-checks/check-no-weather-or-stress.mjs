@@ -175,7 +175,9 @@
 // mc:AlternateContent with more than 4 Choices (each read Choice and the
 // Fallback is one more set of readings), about 50 s (about 6 s before the
 // alternative readings of Equoria-8gl14, 40 s before the colour-shown
-// readings of Equoria-mdfje; measured 2026-12-08). Memory stays under
+// readings of Equoria-mdfje; measured 2026-12-08); when its paragraphs hold
+// several of them, up to 25 sets of alternatives are read instead of 5, see
+// alternativeSets (measured in the report of Equoria-8gl14). Memory stays under
 // 0.25 GB. Such a file has to be made on purpose in a one-person repository,
 // and a whole-run time limit would also fail the gate on a large legitimate
 // tree, so none is set (Equoria-3vx0w.1 m8).
@@ -1887,10 +1889,11 @@ const odfSizesTooSmall = (sizes) =>
 // understands, an older reader the Fallback (nothing when there is none). The
 // alternatives it does not show can sit between the shown letters of a word
 // (Wea<fallback>zz</fallback>ther shows as Weather in Word). Every reading
-// above searches all the alternatives' text; each is also searched once per
-// alternative: showing only the first Choice of every mc:AlternateContent,
-// then only the second, and so on, and last only the Fallback. These
-// readings only add findings. Elements are matched by local name, whatever
+// above searches all the alternatives' text; each is also searched with every
+// mc:AlternateContent shown its own alternative (the first Choice, the second,
+// and so on, or the Fallback), including groups of one paragraph shown
+// differently: see alternativeSets for which combinations are read and how
+// their number is bounded. These readings only add findings. Elements are matched by local name, whatever
 // prefix the markup-compatibility namespace is bound to.
 // The most Choices in one mc:AlternateContent read one by one (real parts
 // have one); past it the file is reported, and the first ones and the
@@ -1898,12 +1901,14 @@ const odfSizesTooSmall = (sizes) =>
 const maxAlternativeChoices = 4;
 const localNameOf = (tagName) => tagName.slice(tagName.indexOf(':') + 1);
 
-// The most Choices directly inside one mc:AlternateContent of the part,
-// found by walking its tags as officeXmlText does.
-function mostAlternativeChoices(source) {
+// The most Choices directly inside one mc:AlternateContent of the part, and
+// how many mc:AlternateContent it holds, found by walking its tags as
+// officeXmlText does.
+function countAlternatives(source) {
   const alternateDepths = [];
   const choiceCounts = [];
   let most = 0;
+  let groups = 0;
   let depth = 0;
   let at = 0;
   while (at < source.length) {
@@ -1943,9 +1948,47 @@ function mostAlternativeChoices(source) {
     if (!empty && local === 'AlternateContent') {
       alternateDepths.push(level);
       choiceCounts.push(0);
+      groups++;
     }
   }
-  return most;
+  return { most, groups };
+}
+
+// The alternatives to show, one set per reading, for a part whose
+// mc:AlternateContent have at most `choices` Choices (the most read one by one
+// is maxAlternativeChoices) and of which there are `groups`. A reader shows
+// each group one alternative of its own, so a word can be split across groups
+// shown differently, and showing every group the same way is not enough. Each
+// set holds one alternative per position of a window of consecutive groups,
+// repeating along the part (see officeXmlText), and the sets together hold
+// every combination of the window's alternatives, so any run of that many
+// consecutive groups shown Choice or Fallback in any way is read once. The
+// window is 3 groups when the groups have a Choice and a Fallback (8 sets),
+// otherwise 2 groups (the alternatives squared, at most 25 sets), and no more
+// than the part has groups; a part with
+// one group, or whose groups have no Choice, needs only one alternative at a
+// time, as before. The number of readings is a constant, so the work stays
+// linear in the size of the part; a run of more consecutive groups, shown in
+// a way no window holds, is not read (cost, not coverage, bounds it).
+function alternativeSets(choices, groups) {
+  const read = Math.min(choices, maxAlternativeChoices);
+  const options = [...Array.from({ length: read }, (_, i) => i), Infinity];
+  if (groups < 2) return options;
+  const window = Math.min(groups, options.length === 2 ? 3 : 2);
+  // The groups all shown the same way come first, as one number each, and
+  // the caller reads the mixed ones after every other reading, so a word the
+  // readings that existed before is reported where it always was (a search
+  // stops at the first reading that finds a word, and the line a finding gets
+  // depends on the reading).
+  const sets = [...options];
+  for (let n = 0; n < options.length ** window; n++) {
+    const set = Array.from(
+      { length: window },
+      (_, k) => options[Math.floor(n / options.length ** k) % options.length]
+    );
+    if (set.some((option) => option !== set[0])) sets.push(set);
+  }
+  return sets;
 }
 
 // Parts where the readable or grouped reading may differ from the joined one.
@@ -2122,7 +2165,10 @@ class GroupWords {
 // worked out from a base size defined in the part, is too small to read.
 // `alternative` (with any of the above) shows only one alternative of every
 // mc:AlternateContent: the Choice with that index (from 0), or, past its
-// Choices, the Fallback (see maxAlternativeChoices); -1 shows them all.
+// Choices, the Fallback (see maxAlternativeChoices); -1 shows them all. An
+// array shows each mc:AlternateContent its own alternative: the n-th one
+// shown (in document order, not counting those inside an alternative left
+// out) takes the alternative at index n modulo the array's length.
 function officeXmlText(
   source,
   {
@@ -2204,6 +2250,9 @@ function officeXmlText(
   const alternateDepths = [];
   const alternateChoices = [];
   const alternateShown = [];
+  const alternateOwn = [];
+  let alternateOrdinal = 0;
+  const alternativeOn = Array.isArray(alternative) || alternative >= 0;
   let alternateHiddenFrom = 0;
   const alternateOmitted = () =>
     alternateHiddenFrom > 0 ||
@@ -2531,7 +2580,7 @@ function officeXmlText(
     (shownOnly && (hiddenRun || unshownTextTags.has(enclosing))) ||
     (readable &&
       (unreadableRun || unshownFrom > 0 || unshownTextTags.has(enclosing) || paraHidden())) ||
-    (alternative >= 0 && alternateOmitted());
+    (alternativeOn && alternateOmitted());
   let at = 0;
   while (at < source.length) {
     const open = source.indexOf('<', at);
@@ -2606,7 +2655,7 @@ function officeXmlText(
             unshownFrom > 0 ||
             (closing && tagName === 'w:p' && markHidden) ||
             (empty && paraHidden()))) ||
-        (alternative >= 0 && alternateOmitted());
+        (alternativeOn && alternateOmitted());
       if (!joined) {
         flushGroups();
         out.unit(10);
@@ -2639,7 +2688,7 @@ function officeXmlText(
     }
     // The depth of the element this tag opens, closes or is.
     const level = closing || empty ? depth + 1 : depth;
-    if (alternative >= 0) {
+    if (alternativeOn) {
       const top = alternateDepths.length - 1;
       if (closing) {
         if (level === alternateHiddenFrom) alternateHiddenFrom = 0;
@@ -2648,6 +2697,7 @@ function officeXmlText(
           alternateDepths.pop();
           alternateChoices.pop();
           alternateShown.pop();
+          alternateOwn.pop();
         }
       } else {
         const local = localNameOf(tagName);
@@ -2656,10 +2706,10 @@ function officeXmlText(
           // reading shows, or one it leaves out (any other child too).
           let shown = false;
           if (local === 'Choice') {
-            shown = alternateChoices[top] === alternative;
+            shown = alternateChoices[top] === alternateOwn[top];
             alternateChoices[top]++;
           } else if (local === 'Fallback') {
-            shown = alternative >= alternateChoices[top];
+            shown = alternateOwn[top] >= alternateChoices[top];
           }
           if (!empty) {
             if (shown) alternateShown[top] = level;
@@ -2667,6 +2717,13 @@ function officeXmlText(
           }
         }
         if (!empty && local === 'AlternateContent') {
+          // The alternative this group shows: its own when each shows one
+          // of its own, counting only the groups a reader shows.
+          alternateOwn.push(
+            Array.isArray(alternative)
+              ? alternative[(alternateOmitted() ? 0 : alternateOrdinal++) % alternative.length]
+              : alternative
+          );
           alternateDepths.push(level);
           alternateChoices.push(0);
           alternateShown.push(0);
@@ -2996,7 +3053,30 @@ function scanBuffer(rel, name, buffer, findings, depth, budget = null) {
     ];
     // Alternative content: the Office Open XML readings above once per
     // alternative a reader may show (see maxAlternativeChoices), after them.
-    const choices = source.includes('AlternateContent') ? mostAlternativeChoices(source) : 0;
+    const { most: choices, groups } = source.includes('AlternateContent')
+      ? countAlternatives(source)
+      : { most: 0, groups: 0 };
+    const sets = choices > 0 ? alternativeSets(choices, groups) : [];
+    const pushAlternativeReadings = (alternative) => {
+      const read = (options) => officeXmlText(source, { ...options, alternative });
+      passes.push(
+        [() => read({}), true],
+        [() => (kept ? read({ kept: true }) : null), true],
+        [() => (hides ? read({ shownOnly: true }) : null), true],
+        [() => (hides && kept ? read({ kept: true, shownOnly: true }) : null), true],
+        [() => (formatted ? read({ readable: true }) : null), true],
+        [() => (formatted && kept ? read({ kept: true, readable: true }) : null), true],
+        [() => (formatted ? read({ grouped: true, onLimit }) : null), true],
+        [() => (formatted && kept ? read({ kept: true, grouped: true, onLimit }) : null), true]
+      );
+    };
+    const pushAlternativeColorReadings = (alternative) => {
+      const shown = (options) => officeXmlText(source, { ...options, colorShows: true });
+      passes.push(
+        [() => shown({ readable: true, alternative }), true],
+        [() => (kept ? shown({ kept: true, readable: true, alternative }) : null), true]
+      );
+    };
     if (choices > 0) {
       if (choices > maxAlternativeChoices) {
         // Reported once the readings above have run (as the grouped
@@ -3011,19 +3091,9 @@ function scanBuffer(rel, name, buffer, findings, depth, budget = null) {
           false,
         ]);
       }
-      const shown = Array.from({ length: Math.min(choices, maxAlternativeChoices) }, (_, i) => i);
-      for (const alternative of [...shown, Infinity]) {
-        const read = (options) => officeXmlText(source, { ...options, alternative });
-        passes.push(
-          [() => read({}), true],
-          [() => (kept ? read({ kept: true }) : null), true],
-          [() => (hides ? read({ shownOnly: true }) : null), true],
-          [() => (hides && kept ? read({ kept: true, shownOnly: true }) : null), true],
-          [() => (formatted ? read({ readable: true }) : null), true],
-          [() => (formatted && kept ? read({ kept: true, readable: true }) : null), true],
-          [() => (formatted ? read({ grouped: true, onLimit }) : null), true],
-          [() => (formatted && kept ? read({ kept: true, grouped: true, onLimit }) : null), true]
-        );
+      for (const alternative of sets) {
+        if (Array.isArray(alternative)) continue;
+        pushAlternativeReadings(alternative);
       }
     }
     // Colour shown (Equoria-mdfje): every reading above that judges colour,
@@ -3038,15 +3108,16 @@ function scanBuffer(rel, name, buffer, findings, depth, budget = null) {
         [() => (odfSized ? shown({ readable: true, strictOdf: true, odfSizes: true }) : null), true]
       );
       // The alternatives read above (none when the part has no Choice).
-      const readChoices = Math.min(choices, maxAlternativeChoices);
-      const alternatives =
-        choices > 0 ? [...Array.from({ length: readChoices }, (_, i) => i), Infinity] : [];
-      for (const alternative of alternatives) {
-        passes.push(
-          [() => shown({ readable: true, alternative }), true],
-          [() => (kept ? shown({ kept: true, readable: true, alternative }) : null), true]
-        );
+      for (const alternative of sets) {
+        if (!Array.isArray(alternative)) pushAlternativeColorReadings(alternative);
       }
+    }
+    // Groups shown differently (see alternativeSets), last, so every finding
+    // of the readings above is reported as it was, on the same line.
+    for (const alternative of sets) {
+      if (!Array.isArray(alternative)) continue;
+      pushAlternativeReadings(alternative);
+      if (formatted && colorRuleRx.test(source)) pushAlternativeColorReadings(alternative);
     }
   } else {
     // Browsers (svg, html), JSX, Markdown and HTML built in code show a
