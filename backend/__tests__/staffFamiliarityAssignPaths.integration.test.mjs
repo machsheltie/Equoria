@@ -378,8 +378,12 @@ describe("GET /api/v1/horses/:id/staff-familiarity (the owner's read)", () => {
       isAssigned: true,
       score: 2,
       activeAssignmentDays: 1,
-      today: { accrued: true, gain: 2 },
+      today: { accrued: true },
     });
+    // Q-DESK-546 A (Equoria-07ymp fix round 1): a groom row carries no day's gain, which differs
+    // by personality fit. Old contract: today: { accrued: true, gain: 2 }. The stored day keeps it.
+    expect(groomView.today).not.toHaveProperty('gain');
+    expect((await groomPair(horse.id, groom.id)).lastDailyGain).toBe(2);
     // Q-DESK-505 + q164 (Equoria-tj2j9): the owner's read carries each line's words, never its points
     // (old contract: the same lines with points 2, -1 and 1).
     // Q-DESK-546 A (Equoria-07ymp): the owner's read never names a groom's personality fit,
@@ -456,6 +460,60 @@ describe("GET /api/v1/horses/:id/staff-familiarity (the owner's read)", () => {
     }
   });
 
+  // Q-DESK-546 A (Equoria-07ymp fix round 1): the groom row must not give the fit away by any
+  // other field either. A Nervous, Insecure horse earns +2 a day with a suiting (Patient) groom
+  // and +0 with a clashing (Strict) one; the two rows must read the same.
+  it('a suiting and a clashing groom on the same kind of horse read identically, gain included', async () => {
+    const readsFor = async (label, personality, modifiers = traitsOf([], ['insecure'], [])) => {
+      const horse = await makeHorse(label, { temperament: 'Nervous', modifiers });
+      const groom = await makeGroom(label, personality);
+      await createAssignment(groom.id, horse.id, user.id);
+      await groomHorse({ horseId: horse.id, now: new Date(Date.now() - 36 * 60 * 60 * 1000) });
+      const coming = await readFamiliarity(horse.id);
+      await groomHorse({ horseId: horse.id });
+      const done = await readFamiliarity(horse.id);
+      const groomToday = res => {
+        expect(res.status).toBe(200);
+        return res.body.data.relationships.find(r => r.staffType === 'groom').today;
+      };
+      // The stored day still holds the real gain: rules and points are unchanged.
+      const pair = await groomPair(horse.id, groom.id);
+      return { coming: groomToday(coming), done: groomToday(done), storedGain: pair.lastDailyGain };
+    };
+    const suits = await readsFor('fitIdenticalSuits', 'patient');
+    const clashes = await readsFor('fitIdenticalClashes', 'strict');
+
+    // The mechanics still differ (so this test can tell a leak apart)...
+    expect(suits.storedGain).toBe(2);
+    expect(clashes.storedGain).toBe(0);
+    // ...but what the owner reads does not.
+    expect(suits.coming).toEqual(clashes.coming);
+    expect(suits.done).toEqual(clashes.done);
+    for (const today of [suits.coming, suits.done]) {
+      expect(today).not.toHaveProperty('gain');
+    }
+    expect(suits.coming).toEqual({
+      accrued: false,
+      breakdown: [
+        { key: 'timeTogether', label: 'Time together' },
+        { key: 'insecureFirstDays', label: 'Insecure' },
+      ],
+    });
+
+    // A line that exists only because of the pairing: Confident softens a clash, so it shows
+    // only with the clashing groom. Withheld for both, with the gain (3 vs 2 stored).
+    const confident = traitsOf(['confident'], [], []);
+    const suitsConfident = await readsFor('fitIdenticalConfSuits', 'patient', confident);
+    const clashesConfident = await readsFor('fitIdenticalConfClashes', 'strict', confident);
+    expect(suitsConfident.storedGain).not.toBe(clashesConfident.storedGain);
+    expect(suitsConfident.coming).toEqual(clashesConfident.coming);
+    expect(suitsConfident.done).toEqual(clashesConfident.done);
+    expect(clashesConfident.done).toEqual({
+      accrued: true,
+      breakdown: [{ key: 'timeTogether', label: 'Time together' }],
+    });
+  });
+
   it("shows the groom's preview only on a day the groom press would be accepted (Equoria-40uae)", async () => {
     const horse = await makeHorse('previewGate', { temperament: 'Nervous' });
     const groom = await makeGroom('previewGate', 'patient');
@@ -467,7 +525,11 @@ describe("GET /api/v1/horses/:id/staff-familiarity (the owner's read)", () => {
     await groomHorse({ horseId: horse.id, now: new Date(Date.now() - 36 * 60 * 60 * 1000) });
 
     // Ungroomed today and the groom can work: the press would be accepted, so the preview shows.
-    expect(await groomToday()).toMatchObject({ accrued: false, gain: 3 });
+    // Q-DESK-546 A (Equoria-07ymp fix round 1): a groom row carries no day's gain (it differs by
+    // personality fit). Old contract: { accrued: false, gain: 3 }.
+    const preview = await groomToday();
+    expect(preview).toMatchObject({ accrued: false });
+    expect(preview).not.toHaveProperty('gain');
 
     // The groom's fee is unpaid: the press would be refused, so there is no promise.
     await prisma.groom.update({ where: { id: groom.id }, data: { feeUnpaidSince: new Date() } });

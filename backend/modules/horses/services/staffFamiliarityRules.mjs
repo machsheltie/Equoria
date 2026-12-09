@@ -442,25 +442,49 @@ export function dailyFamiliarityGain({
   return { gain, breakdown };
 }
 
-const groomFitLineKeys = new Set(['personalityMatch', 'personalityClash']);
-const noLineKeys = new Set();
+/**
+ * The lines a groom row may show while the groom's personality fit is unrevealed: the
+ * ones whose presence and words never depend on the groom's personality. Owner rulings
+ * Q-DESK-505 and Q-DESK-546 A (2026-12-09, Equoria-07ymp): a groom's fit shows only once
+ * the groom's stars reveal it, and no star level reveals the personality fit itself.
+ * - timeTogether: every day has it.
+ * - insecureFirstDays: the horse's own trait and the pair's day count only.
+ * - affectionate: the horse's own trait only.
+ * - playful: the horse's own trait and a foal enrichment day only.
+ * Every other line is withheld for a groom: personalityMatch/Clash (the fit itself);
+ * excitable, brave, skittish (each appears only with a given groom personality);
+ * confident, adaptable, resilient, aloof and the fearful cap (each appears only from
+ * the pairing's personality points); dailyLimit (it appears only when the total,
+ * personality points included, passes a bound). A line added later is withheld until
+ * it is placed here on purpose.
+ */
+const groomLinesBeforeFitReveal = new Set([
+  'timeTogether',
+  'insecureFirstDays',
+  'affectionate',
+  'playful',
+]);
 
 /**
- * What a player reads of a day's breakdown: each line's authored label (and its key,
- * for the code), never its points. Owner ruling Q-DESK-505 (2026-12-07, Equoria-tj2j9)
- * with q164: words, not numbers. The points stay in the stored row and the rules.
+ * What a player reads of one day of a pair (the horse familiarity panel). Each line is
+ * its authored label (and its key, for the code), never its points (Q-DESK-505 with
+ * q164: words, not numbers); the points stay in the stored row and the rules.
  *
- * Owner rulings Q-DESK-505 and Q-DESK-546 A (2026-12-09, Equoria-07ymp): a groom's fit
- * shows only once the groom's stars reveal it, and no star level reveals the personality
- * fit itself, so a groom's row never carries the match or clash line. A rider or trainer
- * row keeps them (the ruling is about grooms).
+ * A groom row (Q-DESK-546 A, see groomLinesBeforeFitReveal) carries neither the day's
+ * gain, which differs by personality fit (a suiting groom +2 where a clashing one +0
+ * beside the same reasons), nor any line whose presence depends on the pairing: the
+ * fields are left out of the response, not blanked. A rider or trainer row keeps the
+ * gain and every line (the ruling is about grooms).
  * @param {string} kind
- * @param {{key:string,label:string}[]} breakdown
- * @returns {{key:string,label:string}[]}
+ * @param {{accrued:boolean, gain:number, breakdown:{key:string,label:string}[]}} day
+ * @returns {{accrued:boolean, gain?:number, breakdown:{key:string,label:string}[]}}
  */
-export function playerBreakdownLines(kind, breakdown) {
-  const hidden = kind === 'groom' ? groomFitLineKeys : noLineKeys;
-  return breakdown.filter(({ key }) => !hidden.has(key)).map(({ key, label }) => ({ key, label }));
+export function playerDayView(kind, { accrued, gain, breakdown }) {
+  const lines = breakdown.map(({ key, label }) => ({ key, label }));
+  if (kind === 'groom') {
+    return { accrued, breakdown: lines.filter(({ key }) => groomLinesBeforeFitReveal.has(key)) };
+  }
+  return { accrued, gain, breakdown: lines };
 }
 /**
  * The score a genuinely new pair starts at.

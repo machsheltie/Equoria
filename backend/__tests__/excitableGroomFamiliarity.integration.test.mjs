@@ -197,10 +197,17 @@ describe('Excitable and an Energetic groom (Equoria-p0jtz)', () => {
     // The pressed day was a past game day, so `today` previews the next press: -1 again.
     const [groomRow] = active.body.data.relationships.filter(r => r.staffType === 'groom');
     expect(groomRow).toMatchObject({ score: 1, activeAssignmentDays: 1 });
-    expect(groomRow.today).toMatchObject({ accrued: false, gain: 1 });
+    // Q-DESK-546 A (Equoria-07ymp fix round 1): a groom row carries no day's gain, which differs
+    // by personality fit. Old contract: today: { accrued: false, gain: 1 }; the stored day keeps it.
+    expect(groomRow.today).toMatchObject({ accrued: false });
+    expect(groomRow.today).not.toHaveProperty('gain');
     // Q-DESK-505 + q164 (Equoria-tj2j9): the owner's read carries each line's words, never its points
     // (old contract: the Excitable line carried points -1).
-    expect(groomRow.today.breakdown).toContainEqual({ key: 'excitable', label: 'Excitable' });
+    // Q-DESK-546 A (Equoria-07ymp fix round 1): the Excitable line shows on a groom row only with an
+    // Energetic groom (a pairing line), so it is withheld until the stars reveal fit. Old contract:
+    // the breakdown contained { key: 'excitable', label: 'Excitable' }.
+    expect(groomRow.today.breakdown).toEqual([{ key: 'timeTogether', label: 'Time together' }]);
+    expect(JSON.stringify(groomRow)).not.toMatch(/excitable/i);
 
     const inert = await readFamiliarity(hidden.horse.id);
     expect(inert.status).toBe(200);

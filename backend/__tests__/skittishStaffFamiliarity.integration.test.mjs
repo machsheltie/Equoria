@@ -269,11 +269,15 @@ describe("the owner's read", () => {
     expect(res.status).toBe(200);
     const [groomRow] = res.body.data.relationships.filter(r => r.staffType === 'groom');
     expect(groomRow).toMatchObject({ score: 1 });
-    expect(groomRow.today).toMatchObject({ accrued: false, gain: 1 });
-    expect(groomRow.today.breakdown).toEqual([
-      { key: 'timeTogether', label: 'Time together' },
-      { key: 'skittish', label: 'Skittish' },
-    ]);
+    // Q-DESK-546 A (Equoria-07ymp fix round 1): a groom row carries no day's gain, which differs
+    // by personality fit. Old contract: today: { accrued: false, gain: 1 }; the stored day keeps it.
+    expect(groomRow.today).toMatchObject({ accrued: false });
+    expect(groomRow.today).not.toHaveProperty('gain');
+    // Q-DESK-546 A (Equoria-07ymp fix round 1): the Skittish line shows on a groom row only because of
+    // the groom's personality pairing, so it is withheld until the stars reveal fit. Old contract:
+    // the breakdown also carried { key: 'skittish', label: 'Skittish' }.
+    expect(groomRow.today.breakdown).toEqual([{ key: 'timeTogether', label: 'Time together' }]);
+    expect(JSON.stringify(groomRow)).not.toMatch(/skittish/i);
     expect(JSON.stringify(res.body)).not.toMatch(/stress|weather/i);
 
     const inert = await read(hidden.horse.id);

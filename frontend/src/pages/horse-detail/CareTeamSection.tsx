@@ -24,6 +24,8 @@
  * the horse's own familiarity read; its failure leaves the staff lines alone.
  * The reasons are listed in words only, with no points beside them (Q-DESK-505
  * with q164, Equoria-tj2j9; old contract: 'Personalities suit each other +1').
+ * A groom's day carries no gain (it would give away the groom's personality fit,
+ * Q-DESK-546 A, Equoria-07ymp), so its line names the day without a number.
  */
 
 import React from 'react';
@@ -66,6 +68,16 @@ const signed = (points: number) => (points > 0 ? `+${points}` : `${points}`);
 const comingWhen = (staffType: StaffFamiliarity['staffType']) =>
   staffType === 'groom' ? "with today's grooming" : 'overnight';
 
+/** The day's part of the line: "+3 today", or for a day without a gain (a groom's) its words only. */
+const dayText = (entry: StaffFamiliarity, today: NonNullable<StaffFamiliarity['today']>) => {
+  if (typeof today.gain !== 'number') {
+    return today.accrued ? 'groomed today' : `counts ${comingWhen(entry.staffType)}`;
+  }
+  return today.accrued
+    ? `${signed(today.gain)} today`
+    : `${signed(today.gain)} ${comingWhen(entry.staffType)}`;
+};
+
 /**
  * "Familiarity 12 of 100 · 6 days together · +3 today", and the reasons behind
  * today's gain, in words. Shows nothing while loading or before the pair has a record; says so
@@ -100,9 +112,7 @@ const FamiliarityNote: React.FC<{
       {today && (
         <>
           {' · '}
-          {today.accrued
-            ? `${signed(today.gain)} today`
-            : `${signed(today.gain)} ${comingWhen(entry.staffType)}`}
+          {dayText(entry, today)}
           <details className="horse-status__familiarity-why">
             <summary>How today adds up</summary>
             <ul>

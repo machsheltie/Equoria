@@ -42,7 +42,7 @@ import {
   activeTraitSet,
   dailyFamiliarityGain,
   familiarityRules,
-  playerBreakdownLines,
+  playerDayView,
   staffFamiliarityKinds,
   startingFamiliarityScore,
 } from './staffFamiliarityRules.mjs';
@@ -497,7 +497,9 @@ function storedBreakdown(value) {
  * where each breakdown line is { key, label } with no points (Q-DESK-505, q164),
  * what today will bring while the person is assigned and the day has not accrued
  * yet ({ accrued: false, ... }), or null for a person no longer assigned. Only
- * active (revealed, not dormant) traits ever appear, by their authored name.
+ * active (revealed, not dormant) traits ever appear, by their authored name. A groom
+ * row carries no gain and only the lines that cannot reveal the groom's personality
+ * fit (Q-DESK-546 A; playerDayView in staffFamiliarityRules.mjs).
  *
  * @param {number} horseId
  * @param {Date} [now]
@@ -556,11 +558,11 @@ export async function getHorseStaffFamiliarity(
       const accruesToday = accruing.has(staffId);
       let todayView = null;
       if (row.lastAccruedGameDay === today) {
-        todayView = {
+        todayView = playerDayView(kind, {
           accrued: true,
           gain: row.lastDailyGain,
-          breakdown: playerBreakdownLines(kind, storedBreakdown(row.lastDailyBreakdown)),
-        };
+          breakdown: storedBreakdown(row.lastDailyBreakdown),
+        });
       } else if (accruesToday) {
         const coming = boundedDay(
           row.score,
@@ -576,11 +578,7 @@ export async function getHorseStaffFamiliarity(
             foalEnrichment: kind === 'groom' && isFoalByBirthDate(horse.dateOfBirth, now),
           }),
         );
-        todayView = {
-          accrued: false,
-          gain: coming.gain,
-          breakdown: playerBreakdownLines(kind, coming.breakdown),
-        };
+        todayView = playerDayView(kind, { accrued: false, ...coming });
       }
       relationships.push({
         staffType: kind,

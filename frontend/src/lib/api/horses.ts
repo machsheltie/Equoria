@@ -92,7 +92,9 @@ export interface StaffFamiliarityLine {
  * /api/v1/horses/:id/staff-familiarity, Equoria-40uae). `today` is the day's gain
  * once it happened (`accrued: true`), the gain still to come while the person is
  * assigned (`accrued: false`: a groom's comes with today's grooming, a rider's or
- * trainer's overnight), or null for someone no longer assigned.
+ * trainer's overnight), or null for someone no longer assigned. A groom's `today`
+ * carries no `gain` and only the lines that cannot reveal the groom's personality
+ * fit (owner ruling Q-DESK-546 A, Equoria-07ymp).
  */
 export interface StaffFamiliarity {
   staffType: 'groom' | 'rider' | 'trainer';
@@ -102,7 +104,7 @@ export interface StaffFamiliarity {
   activeAssignmentDays: number;
   firstAssignedAt: string;
   lastAssignedAt: string;
-  today: { accrued: boolean; gain: number; breakdown: StaffFamiliarityLine[] } | null;
+  today: { accrued: boolean; gain?: number; breakdown: StaffFamiliarityLine[] } | null;
 }
 
 /** POST /api/v1/horses/:id/allocate-stat answer. */

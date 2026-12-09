@@ -137,20 +137,24 @@ describe('AssignGroomModal — revealed likes and dislikes only, never fit (Q-DE
 
     expect(within(dialog).queryByTestId('groom-row-revealed')).not.toBeInTheDocument();
     expect(dialog.textContent).not.toMatch(
-      /suit|clash|personalit|gentle|bonding|strength|weakness|%/i
+      /suit|clash|personalit|gentle|bonding|strength|weakness|favorite|%/i
     );
   });
 
   it('keeps the screen working and says nothing when the read fails', async () => {
+    let synergyRequests = 0;
     server.use(
-      http.get(`${base}/api/v1/grooms/:groomId/horses/:horseId/synergy`, () =>
-        HttpResponse.json({ success: false, message: 'busy' }, { status: 500 })
-      )
+      http.get(`${base}/api/v1/grooms/:groomId/horses/:horseId/synergy`, () => {
+        synergyRequests += 1;
+        return HttpResponse.json({ success: false, message: 'busy' }, { status: 500 });
+      })
     );
 
     renderAt('/grooms?horseId=2');
     const dialog = await screen.findByTestId('assign-groom-modal');
     expect(within(dialog).getByText('Alice Thornton')).toBeInTheDocument();
+    // The screen did ask, and the failure is what it is showing nothing for.
+    await waitFor(() => expect(synergyRequests).toBeGreaterThanOrEqual(1));
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 100));
     });

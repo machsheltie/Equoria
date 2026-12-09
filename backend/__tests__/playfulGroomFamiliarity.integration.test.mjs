@@ -446,7 +446,10 @@ describe('Playful foal enrichment with its assigned groom (Equoria-rqyh2)', () =
     expect(done.status).toBe(200);
     const [doneRow] = done.body.data.relationships.filter(r => r.staffType === 'groom');
     expect(doneRow).toMatchObject({ score: 3, activeAssignmentDays: 1 });
-    expect(doneRow.today).toMatchObject({ accrued: true, gain: 3 });
+    // Q-DESK-546 A (Equoria-07ymp fix round 1): a groom row carries no day's gain, which differs
+    // by personality fit. Old contract: today: { accrued: true, gain: 3 }; the stored day keeps it.
+    expect(doneRow.today).toMatchObject({ accrued: true });
+    expect(doneRow.today).not.toHaveProperty('gain');
     // Q-DESK-505 + q164 (Equoria-tj2j9): the owner's read carries each line's words, never its points
     // (old contract: the Playful line carried points 1, here and in the preview below).
     expect(doneRow.today.breakdown).toContainEqual({ key: 'playful', label: 'Playful' });
@@ -457,7 +460,10 @@ describe('Playful foal enrichment with its assigned groom (Equoria-rqyh2)', () =
     expect(preview.status).toBe(200);
     const [previewRow] = preview.body.data.relationships.filter(r => r.staffType === 'groom');
     expect(previewRow).toMatchObject({ score: 3, activeAssignmentDays: 1 });
-    expect(previewRow.today).toMatchObject({ accrued: false, gain: 3 });
+    // Q-DESK-546 A (Equoria-07ymp fix round 1): a groom row carries no day's gain, which differs
+    // by personality fit. Old contract: today: { accrued: false, gain: 3 }; the stored day keeps it.
+    expect(previewRow.today).toMatchObject({ accrued: false });
+    expect(previewRow.today).not.toHaveProperty('gain');
     expect(previewRow.today.breakdown).toContainEqual({ key: 'playful', label: 'Playful' });
 
     await groomFoal(hidden.horse, now);

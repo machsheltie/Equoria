@@ -23,6 +23,12 @@ const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
  * numbers): the read's breakdown lines carry words only and the list shows them
  * without points. Old contract: each line carried points and the list read
  * 'Time together +2', 'Personalities suit each other +1' and so on.
+ *
+ * Owner ruling Q-DESK-546 A (2026-12-09, Equoria-07ymp): a groom's personality fit
+ * shows only once the groom's stars reveal it, so the server sends a groom row with
+ * no gain and only the lines that cannot reveal fit. Old contract: the groom row
+ * carried gain 3 ('+3 today') and the 'Personalities suit each other' and 'Daily
+ * limit' lines.
  */
 
 const HORSE: Horse = {
@@ -84,13 +90,10 @@ const relationships = [
     lastAssignedAt: '2026-11-01T12:00:00.000Z',
     today: {
       accrued: true,
-      gain: 3,
       breakdown: [
         { key: 'timeTogether', label: 'Time together' },
         { key: 'insecureFirstDays', label: 'Insecure' },
-        { key: 'personalityMatch', label: 'Personalities suit each other' },
         { key: 'affectionate', label: 'Affectionate' },
-        { key: 'dailyLimit', label: 'Daily limit' },
       ],
     },
   },
@@ -158,12 +161,14 @@ describe('Care Team familiarity (Equoria-40uae)', () => {
     );
   });
 
-  it("shows the groom's familiarity, days together and today's gain with how it adds up", async () => {
+  it("shows the groom's familiarity, days together and today's reasons, with no gain (Q-DESK-546 A)", async () => {
     serve(() => HttpResponse.json({ success: true, data: { horseId: 7, relationships } }));
     renderTab();
 
     const note = await screen.findByTestId('care-team-groom-familiarity');
-    expect(note).toHaveTextContent('Familiarity 12 of 100 · 6 days together · +3 today');
+    expect(note).toHaveTextContent('Familiarity 12 of 100 · 6 days together · groomed today');
+    // Q-DESK-546 A: no day's number for a groom (it differs by personality fit).
+    expect(note.textContent).not.toMatch(/[+-]\d/);
     expect(
       within(screen.getByTestId('care-team-groom')).getByTestId('care-team-groom-familiarity')
     ).toBe(note);
@@ -172,13 +177,7 @@ describe('Care Team familiarity (Equoria-40uae)', () => {
     const lines = within(note)
       .getAllByRole('listitem')
       .map((li) => li.textContent);
-    expect(lines).toEqual([
-      'Time together',
-      'Insecure',
-      'Personalities suit each other',
-      'Affectionate',
-      'Daily limit',
-    ]);
+    expect(lines).toEqual(['Time together', 'Insecure', 'Affectionate']);
     // Q-DESK-505 + q164: no fit or bonding number beside any reason.
     for (const line of lines) {
       expect(line).not.toMatch(/\d/);
@@ -192,6 +191,19 @@ describe('Care Team familiarity (Equoria-40uae)', () => {
     renderTab();
     const note = await screen.findByTestId('care-team-rider-familiarity');
     expect(note).toHaveTextContent('Familiarity 40 of 100 · 1 day together · +2 overnight');
+  });
+
+  it("names a groom's day still to come without a number (Q-DESK-546 A)", async () => {
+    const coming = relationships.map((r) =>
+      r.staffType === 'groom' ? { ...r, today: { ...r.today!, accrued: false } } : r
+    );
+    serve(() => HttpResponse.json({ success: true, data: { horseId: 7, relationships: coming } }));
+    renderTab();
+    const note = await screen.findByTestId('care-team-groom-familiarity');
+    expect(note).toHaveTextContent(
+      "Familiarity 12 of 100 · 6 days together · counts with today's grooming"
+    );
+    expect(note.textContent).not.toMatch(/[+-]\d|undefined|NaN/);
   });
 
   it('shows nothing for a person with no record yet, and leaves a remembered past trainer off', async () => {

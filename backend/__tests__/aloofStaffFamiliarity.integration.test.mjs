@@ -369,15 +369,19 @@ describe("the owner's read of an Aloof horse", () => {
     const [groomRow] = res.body.data.relationships.filter(r => r.staffType === 'groom');
     expect(groomRow).toMatchObject({ score: 2, activeAssignmentDays: 1 });
     // The day was in the past, so `today` previews the next press: the same 2.
-    expect(groomRow.today).toMatchObject({ accrued: false, gain: 2 });
+    // Q-DESK-546 A (Equoria-07ymp fix round 1): a groom row carries no day's gain, which differs
+    // by personality fit. Old contract: today: { accrued: false, gain: 2 }; the stored day keeps it.
+    expect(groomRow.today).toMatchObject({ accrued: false });
+    expect(groomRow.today).not.toHaveProperty('gain');
     // Q-DESK-505 + q164 (Equoria-tj2j9): the owner's read carries each line's words, never its points
     // (old contract: the same lines with points 2, 1 and -1).
     // Q-DESK-546 A (Equoria-07ymp): the owner's read never names a groom's personality fit,
     // so a groom row carries no personalityMatch line. Old contract: it carried { key: 'personalityMatch', label: 'Personalities suit each other' }.
-    expect(groomRow.today.breakdown).toEqual([
-      { key: 'timeTogether', label: 'Time together' },
-      { key: 'aloof', label: 'Aloof' },
-    ]);
+    // Q-DESK-546 A (Equoria-07ymp fix round 1): the Aloof line shows on a groom row only because of
+    // the groom's personality pairing, so it is withheld until the stars reveal fit. Old contract:
+    // the breakdown also carried { key: 'aloof', label: 'Aloof' }.
+    expect(groomRow.today.breakdown).toEqual([{ key: 'timeTogether', label: 'Time together' }]);
+    expect(JSON.stringify(groomRow)).not.toMatch(/aloof/i);
     expect(JSON.stringify(res.body)).not.toMatch(/stress|weather/i);
   });
 });
