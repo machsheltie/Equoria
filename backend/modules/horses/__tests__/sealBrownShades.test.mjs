@@ -165,7 +165,10 @@ describe('breeds that can be seal brown roll every shade from their seed file', 
     });
   });
 
-  it('these two are the only breeds that can be seal brown, and the only ones with Seal Brown shades', () => {
+  // Owner ruling 2026-12-10 (chat, Equoria-5okvg): Abaga is seal brown 2.6% of
+  // the time, in all seven shades. Old contract: only the Saddlebred and the
+  // Morgan could be seal brown.
+  it('these three are the only breeds that can be seal brown, and the only ones with Seal Brown shades', () => {
     const carriesAt = [];
     const listsSealBrown = [];
     for (const file of readdirSync(breedsDir)) {
@@ -177,8 +180,8 @@ describe('breeds that can be seal brown roll every shade from their seed file', 
         listsSealBrown.push(file);
       }
     }
-    expect(carriesAt.sort()).toEqual(['American Saddlebred.txt', 'Morgan USA.txt']);
-    expect(listsSealBrown.sort()).toEqual(['American Saddlebred.txt', 'Morgan USA.txt']);
+    expect(carriesAt.sort()).toEqual(['Abaga.txt', 'American Saddlebred.txt', 'Morgan USA.txt']);
+    expect(listsSealBrown.sort()).toEqual(['Abaga.txt', 'American Saddlebred.txt', 'Morgan USA.txt']);
   });
 });
 
