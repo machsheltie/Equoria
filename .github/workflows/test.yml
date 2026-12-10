@@ -627,7 +627,8 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────────
   frontend-tests:
     name: 'Frontend Tests (Vitest)'
-    runs-on: ubuntu-latest
+    # Pinned: playwright install --with-deps has no apt package list for Ubuntu 26.04 (ubuntu-latest since 2026-12). Equoria-7w069
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     # Equoria-zstml: no needs. A lint failure must not skip the suite.
 
@@ -703,7 +704,8 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────────
   e2e-tests:
     name: 'E2E Tests (Playwright)'
-    runs-on: ubuntu-latest
+    # Pinned: playwright install --with-deps has no apt package list for Ubuntu 26.04 (ubuntu-latest since 2026-12). Equoria-7w069
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     needs: [backend-tests, frontend-tests]
     if: github.ref == 'refs/heads/master' || github.event_name == 'pull_request'
@@ -1206,7 +1208,8 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────────
   beta-readiness-gate:
     name: 'Beta Readiness Gate'
-    runs-on: ubuntu-latest
+    # Pinned: playwright install --with-deps has no apt package list for Ubuntu 26.04 (ubuntu-latest since 2026-12). Equoria-7w069
+    runs-on: ubuntu-24.04
     # Owner ruling q364 (Equoria-rhet): skipped only when the `changes` job
     # proved every changed path is Markdown or under docs/. Mirrored verbatim
     # by EXPECT_BETA_READINESS in the `critical-jobs-ran` sentinel.
@@ -1396,7 +1399,8 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────────
   burn-in:
     name: 'Burn-In (Flaky Detection)'
-    runs-on: ubuntu-latest
+    # Pinned: playwright install --with-deps has no apt package list for Ubuntu 26.04 (ubuntu-latest since 2026-12). Equoria-7w069
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     if: github.event_name == 'schedule'
 

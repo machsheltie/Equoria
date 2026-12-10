@@ -43,7 +43,8 @@ env:
 jobs:
   update-baselines:
     name: 'Generate Linux/chromium Baselines'
-    runs-on: ubuntu-latest
+    # Pinned: playwright install --with-deps has no apt package list for Ubuntu 26.04 (ubuntu-latest since 2026-12). Equoria-7w069
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
 
     services:
