@@ -122,6 +122,9 @@ const saddlebredColors = {
   'Black Seal Brown': 'sealskin',
   'Mahogany Seal Brown': 'darksealbrown',
   'Chocolate Seal Brown': 'darksealbrown',
+  // Owner 2026-12-10 (Equoria-ra3gs): Saddlebreds now roll Standard Seal Brown
+  // too. It has no art of its own yet, so it borrows the Dark Seal Brown portrait.
+  'Standard Seal Brown': 'darksealbrown',
   'Gold Champagne': 'goldchampagne',
   'Classic Champagne': 'classsicchampagne',
   'Amber Champagne': 'amberchampagne',

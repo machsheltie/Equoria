@@ -105,29 +105,32 @@ describe('breeds that can be seal brown roll every shade from their seed file', 
     return { profile, counts };
   }
 
-  describe('American Saddlebred (every shade equally likely, q270/q296)', () => {
+  // Owner ruling 2026-12-10 (chat, Equoria-ra3gs): "Saddlebreds should roll
+  // every shade of seal brown." The breed had six shades without Standard; it
+  // now rolls all seven, each equally likely (q270/q296).
+  describe('American Saddlebred (all seven shades, each equally likely, q270/q296, Equoria-ra3gs)', () => {
     let result;
     beforeAll(() => {
-      result = rollSealBrowns('American Saddlebred', 20261208, 60000);
+      result = rollSealBrowns('American Saddlebred', 20261208, 70000);
     });
 
-    it('lists its three old shades and the three new ones, each 1/6', () => {
+    it('lists all seven shades, each 1/7', () => {
       expect(result.profile.shadeBias['Seal Brown']).toEqual({
-        dark: 0.167,
-        light: 0.167,
-        sealskin: 0.167,
-        black: 0.167,
-        mahogany: 0.167,
-        chocolate: 0.167,
+        standard: 0.143,
+        dark: 0.143,
+        light: 0.143,
+        sealskin: 0.143,
+        black: 0.143,
+        mahogany: 0.143,
+        chocolate: 0.143,
       });
     });
 
-    it('rolls each of the six about equally often', () => {
-      const names = ['Dark Seal Brown', 'Light Seal Brown', 'Sealskin', ...newNames];
-      const sealBrowns = names.reduce((sum, name) => sum + (result.counts.get(name) ?? 0), 0);
-      for (const name of names) {
+    it('rolls each of the seven about equally often, Standard Seal Brown included', () => {
+      const sealBrowns = allSevenNames.reduce((sum, name) => sum + (result.counts.get(name) ?? 0), 0);
+      for (const name of allSevenNames) {
         const share = (result.counts.get(name) ?? 0) / sealBrowns;
-        expect([name, share > 0.15 && share < 0.183]).toEqual([name, true]);
+        expect([name, share > 0.129 && share < 0.157]).toEqual([name, true]);
       }
     });
   });
@@ -340,5 +343,13 @@ describe('players see the new shades by name, with a portrait', () => {
       expect(coatImageVariants(breed, { colorName, shade: 'standard' })).toEqual(urls);
       expect(urls).toContain(rollCoatImageUrl(breed, { colorName, shade: 'standard' }, () => 0.4));
     }
+  });
+
+  it('gives a Standard Seal Brown Saddlebred the Dark Seal Brown portrait until its own art exists (Equoria-ra3gs)', () => {
+    const folder = '/images/breeds/american_saddlebred';
+    const urls = [`${folder}/darksealbrown1.webp`, `${folder}/darksealbrown2.webp`];
+    const phenotype = { colorName: 'Standard Seal Brown', shade: 'standard' };
+    expect(coatImageVariants('American Saddlebred', phenotype)).toEqual(urls);
+    expect(urls).toContain(rollCoatImageUrl('American Saddlebred', phenotype, () => 0.4));
   });
 });

@@ -88,7 +88,16 @@ describe('American Saddlebred coat colors (Equoria-de7ts)', () => {
       ['Dark Palomino'],
       ['Chocolate Palomino'],
     ],
-    'Seal Brown': [['Dark Seal Brown'], ['Light Seal Brown'], ['Sealskin']],
+    // Owner 2026-12-10 (Equoria-ra3gs): every seal brown shade, Standard included.
+    'Seal Brown': [
+      ['Standard Seal Brown'],
+      ['Dark Seal Brown'],
+      ['Light Seal Brown'],
+      ['Sealskin'],
+      ['Black Seal Brown'],
+      ['Mahogany Seal Brown'],
+      ['Chocolate Seal Brown'],
+    ],
   };
 
   it.each(Object.entries(newShades))('rolls every %s shade, each about equally often', (family, shades) => {
