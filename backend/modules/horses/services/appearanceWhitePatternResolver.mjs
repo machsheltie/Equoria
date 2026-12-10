@@ -13,6 +13,10 @@
  *   - q410: appearance-only. Zero health genetics, deafness, MCOA, or risk tags.
  *   - q408 / q322–q327: registry evidence tiers and optional breed-provenance
  *     audit flags ride along as internal metadata without hiding any call.
+ *   - Equoria-8xxnf.14: resolveWhitePatternExpression adds the family-specific
+ *     expression vectors and permanent component masks. Masks are derived from
+ *     the horse's existing developmental seed and never stored (Q-DESK-592 is
+ *     open) or inherited.
  *
  * Pure: no database access, never throws.
  */
@@ -24,6 +28,12 @@ import {
   evaluateHomozygousViability,
   getBreedProvenanceRule,
 } from './appearanceBreedProvenance.mjs';
+import { isDevelopmentSeed } from './appearanceMarkingGeometry.mjs';
+import {
+  patternMolecularInput,
+  realizePatternExpression,
+} from './appearancePatternExpressionModel.mjs';
+import { developPatternMasks } from './appearancePatternFamilyFields.mjs';
 
 export const whitePatternResolverVersion = 1;
 
@@ -344,6 +354,54 @@ export function resolveWhitePatternPresence(stored, source, options = {}) {
       status: 'rejected',
       reason: 'whitePatternResolverFailed',
       problems: [{ code: 'whitePatternResolverFailed', message: String(error?.message ?? error) }],
+    };
+  }
+}
+
+/**
+ * Resolve the dark family-specific expression vectors, permanent component
+ * masks, combined masks and local anatomy of a stored Horse.appearanceGenome
+ * (Equoria-8xxnf.14, master spec §§8.1-8.7, 9). Needs the horse's permanent
+ * developmental seed; reads but never writes the record. Never throws.
+ *
+ * @param {unknown} stored - Horse.appearanceGenome
+ * @param {{ colorGenotype: unknown, sex: unknown }} source
+ * @param {{ developmentSeed?: string, expressionGenome?: object|null,
+ *   ordinaryWhiteMasks?: object|null, breedName?: string } | null} [options]
+ */
+export function resolveWhitePatternExpression(stored, source, options = {}) {
+  try {
+    const seed = options?.developmentSeed;
+    if (!isDevelopmentSeed(seed)) {
+      return {
+        status: 'rejected',
+        reason: 'developmentSeedMissing',
+        problems: [{ code: 'developmentSeedMissing' }],
+      };
+    }
+    const presence = resolveWhitePatternPresence(stored, source, options);
+    if (presence.status !== 'resolved') {
+      return presence;
+    }
+    const molecular = patternMolecularInput(presence.record.genome);
+    const expression = realizePatternExpression({
+      molecular,
+      expressionGenome: options.expressionGenome ?? null,
+      seed,
+    });
+    const masks = developPatternMasks({
+      seed,
+      expression,
+      ordinaryWhiteMasks: options.ordinaryWhiteMasks ?? null,
+    });
+    return { status: 'resolved', maskPresence: presence.maskPresence, expression, ...masks };
+  } catch (error) {
+    return {
+      status: 'rejected',
+      reason: 'whitePatternExpressionFailed',
+      problems: [
+        { code: 'whitePatternExpressionFailed', message: String(error?.message ?? error) },
+      ],
     };
   }
 }

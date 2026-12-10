@@ -52,7 +52,12 @@ describe('the ordinary-white model is never on a live path', () => {
       'modules/horses/services/appearanceMarkingGeometry.mjs',
       'modules/horses/services/appearanceMarkingModel.mjs',
       'modules/horses/services/appearanceMarkingRecord.mjs',
+      // Equoria-8xxnf.14: the dark white-pattern expression and mask modules
+      // reuse the developmental seed (appearancePatternExpressionNotLive).
+      'modules/horses/services/appearancePatternExpressionModel.mjs',
+      'modules/horses/services/appearancePatternFamilyFields.mjs',
       'modules/horses/services/appearanceTendencyRecord.mjs',
+      'modules/horses/services/appearanceWhitePatternResolver.mjs',
     ]);
   });
 

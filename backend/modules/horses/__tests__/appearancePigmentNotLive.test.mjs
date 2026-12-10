@@ -47,6 +47,9 @@ describe('the pigment model is never on a live path', () => {
       // covariance and Mendelian-sampling arithmetic.
       'modules/horses/services/appearanceMarkingModel.mjs',
       'modules/horses/services/appearanceMarkingRecord.mjs',
+      // Equoria-8xxnf.14: the dark white-pattern expression model reuses the
+      // Mendelian-sampling scale (appearancePatternExpressionNotLive).
+      'modules/horses/services/appearancePatternExpressionModel.mjs',
       'modules/horses/services/appearancePhenotypeNaming.mjs',
       'modules/horses/services/appearancePigmentConditionedDraw.mjs',
       'modules/horses/services/appearancePigmentModel.mjs',

@@ -1,0 +1,439 @@
+/**
+ * appearancePatternVariantPriors.mjs
+ *
+ * Genetics Equoria-8xxnf.14 (master spec §§8.1, 8.3, §19): the
+ * variant-specific white-pattern priors. Dark until the cutover (q404, q440);
+ * appearance only (q410).
+ *
+ * Every carried variant selects a prior: a mean shift and a spread on its
+ * family's axes. W variants without a published regional distribution use
+ * the documented family prior named by their registry phenotype range;
+ * SW1-SW10, EDXW1-3, SB1 and W20 each have their own; known cis haplotypes
+ * have a joint prior. Every value is a gameplay approximation.
+ *
+ * Pure data; no database access.
+ */
+
+import { deepFreeze } from './appearancePatternExpressionPriors.mjs';
+
+/**
+ * Documented KIT-white family priors, named by the registry phenotype range
+ * of the variants that use them. nearWhiteLiability above 0 realizes as a
+ * near-white horse with retained pigment islands.
+ */
+export const kitWhiteProfiles = deepFreeze({
+  allOrNearWhite: {
+    facialWhite: 2.5,
+    legWhite: 2.5,
+    bellySpotting: 2.5,
+    bodyPatchExtent: 2.5,
+    nearWhiteLiability: 2.5,
+  },
+  extensiveToAllWhite: {
+    facialWhite: 2.2,
+    legWhite: 2.2,
+    bellySpotting: 2.2,
+    bodyPatchExtent: 2,
+    nearWhiteLiability: 0.8,
+  },
+  sabinoToAllWhite: {
+    facialWhite: 2,
+    legWhite: 2,
+    bellySpotting: 1.8,
+    bodyPatchExtent: 1.5,
+    roaningTicking: 0.4,
+    boundaryIrregularity: 0.8,
+    nearWhiteLiability: 0,
+  },
+  sabinoToExtensive: {
+    facialWhite: 1.8,
+    legWhite: 1.8,
+    bellySpotting: 1.6,
+    bodyPatchExtent: 1.2,
+    roaningTicking: 0.5,
+    boundaryIrregularity: 0.8,
+    nearWhiteLiability: -1,
+  },
+  sabinoLike: {
+    facialWhite: 1.4,
+    legWhite: 1.4,
+    bellySpotting: 1,
+    bodyPatchExtent: 0.4,
+    roaningTicking: 0.6,
+    boundaryIrregularity: 0.9,
+    nearWhiteLiability: -2,
+  },
+  variableWhite: {
+    facialWhite: 1.2,
+    legWhite: 1.2,
+    bellySpotting: 0.8,
+    bodyPatchExtent: 0.6,
+    boundaryIrregularity: 0.6,
+    nearWhiteLiability: -1.5,
+  },
+  subtleVariable: {
+    facialWhite: 0.5,
+    legWhite: 0.5,
+    bellySpotting: 0.2,
+    bodyPatchExtent: -1,
+    roaningTicking: -1,
+    nearWhiteLiability: -3,
+  },
+  increasedMeanWhite: {
+    facialWhite: 0.8,
+    legWhite: 0.8,
+    bellySpotting: 0.4,
+    bodyPatchExtent: 0.2,
+    nearWhiteLiability: -2.5,
+  },
+  compoundDependent: {
+    facialWhite: 1.4,
+    legWhite: 1.4,
+    bellySpotting: 1,
+    bodyPatchExtent: 0.6,
+    nearWhiteLiability: -1.5,
+  },
+  roanSabino: {
+    facialWhite: 1,
+    legWhite: 1,
+    bellySpotting: 0.6,
+    roaningTicking: 1.8,
+    nearWhiteLiability: -2,
+  },
+});
+
+const kitWhiteProfileMembers = {
+  allOrNearWhite: [
+    'KIT_W1',
+    'KIT_W2',
+    'KIT_W3',
+    'KIT_W4',
+    'KIT_W7',
+    'KIT_W9',
+    'KIT_W11',
+    'KIT_W14',
+    'KIT_W16',
+    'KIT_W17_E667D',
+    'KIT_W17_L674P',
+    'KIT_W23',
+    'KIT_W24',
+    'KIT_W25',
+    'KIT_W27',
+  ],
+  extensiveToAllWhite: ['KIT_W13', 'KIT_W30', 'KIT_W38'],
+  sabinoToAllWhite: ['KIT_W6', 'KIT_W15'],
+  sabinoToExtensive: ['KIT_W5', 'KIT_W10', 'KIT_W22'],
+  sabinoLike: [
+    'KIT_W8',
+    'KIT_W12',
+    'KIT_W18',
+    'KIT_W21',
+    'KIT_W26',
+    'KIT_W28',
+    'KIT_W31',
+    'KIT_W33',
+  ],
+  variableWhite: ['KIT_W19'],
+  subtleVariable: ['KIT_W32', 'KIT_W34'],
+  increasedMeanWhite: ['KIT_W35'],
+  compoundDependent: ['KIT_W37'],
+  roanSabino: ['KIT_W39'],
+};
+
+/**
+ * prior(family, meanShift, options): one variant-specific prior.
+ *   sdScale    multiplies the family residual spread for carriers.
+ *   secondCopy what a second copy of the same unit does: 'added' (its own
+ *              shift), or 'unknown' (half the first copy's shift; the
+ *              registry has no homozygous record, spec §19 evidence rule).
+ */
+const prior = (
+  family,
+  meanShift,
+  { basis, profileId = null, sdScale = 1, secondCopy = null, role = 'pattern' },
+) => ({
+  family,
+  profileId,
+  role,
+  meanShift,
+  sdScale,
+  secondCopy: secondCopy ?? { kind: 'unknown' },
+  basis,
+  calibrationStatus: 'gameplayApproximation',
+});
+
+const kitWhitePriors = Object.fromEntries(
+  Object.entries(kitWhiteProfileMembers).flatMap(([profileId, ids]) =>
+    ids.map(id => [
+      id,
+      prior('kitWhite', kitWhiteProfiles[profileId], {
+        profileId,
+        basis: `registry phenotype range (${profileId}); documented family prior`,
+      }),
+    ]),
+  ),
+);
+
+const sw = (reach, face, legs, belly, crisp, eye, ear, extra = {}) => ({
+  ventralDorsalReach: reach,
+  facialExtent: face,
+  distalLegExtent: legs,
+  bellySpread: belly,
+  boundaryCrispness: crisp,
+  eyeIntersectionLiability: eye,
+  earDepigmentationLiability: ear,
+  ...extra,
+});
+
+const swPrior = (meanShift, basis, options = {}) =>
+  prior('splash', meanShift, { basis, ...options });
+
+const edxw = (face, legs, belly, eye) => ({
+  facialWhite: face,
+  legWhite: legs,
+  bellyBodySpotting: belly,
+  eyeIntersectionLiability: eye,
+});
+
+const roan = (density, head, legs, maneTail, cornSpot) => ({
+  interspersedWhiteDensity: density,
+  headPigmentRetention: head,
+  lowerLegPigmentRetention: legs,
+  maneTailPigmentRetention: maneTail,
+  cornSpotResponseLiability: cornSpot,
+});
+
+export const patternVariantPriors = deepFreeze({
+  KIT_TO: prior(
+    'tobiano',
+    {
+      totalWhiteLiability: 1,
+      dorsalCrossingSpan: 1.2,
+      headPigmentRetention: 1.5,
+      distalLegWhite: 1.5,
+      boundaryRegularity: 1,
+      inkSpotLiability: -1.5,
+    },
+    {
+      basis: 'TO: dorsal-crossing white, white legs, dark head; extent quantitative',
+      secondCopy: { kind: 'added', meanShift: { totalWhiteLiability: 0.3, inkSpotLiability: 2 } },
+    },
+  ),
+  EDNRB_O: prior(
+    'frameOvero',
+    {
+      lateralBodyExtent: 1,
+      dorsalAvoidanceStrength: 2,
+      neckChestSpread: 0.6,
+      facialExtent: 1.3,
+      legPigmentRetention: 2,
+      boundaryIrregularity: 1,
+    },
+    { basis: 'EDNRB O heterozygote: variable lateral frame; O/O re-rolls before birth (q394)' },
+  ),
+  KIT_SB1: prior(
+    'kitWhite',
+    {
+      facialWhite: 1.3,
+      legWhite: 1.5,
+      bellySpotting: 1.2,
+      bodyPatchExtent: 0.4,
+      roaningTicking: 1.2,
+      boundaryIrregularity: 1,
+      nearWhiteLiability: -2.5,
+    },
+    {
+      basis:
+        'SB1: irregular face, leg and belly white with roaning; two copies commonly extensive or sabino-white',
+      secondCopy: {
+        kind: 'added',
+        meanShift: { facialWhite: 1, legWhite: 1, bellySpotting: 1, nearWhiteLiability: 4 },
+      },
+    },
+  ),
+  ...kitWhitePriors,
+  KIT_W20: prior(
+    'kitWhite',
+    {
+      facialWhite: 0.4,
+      legWhite: 0.4,
+      bellySpotting: 0.15,
+      bodyPatchExtent: -1.5,
+      roaningTicking: -1.5,
+      nearWhiteLiability: -3.5,
+    },
+    {
+      profileId: 'whiteEnhancer',
+      role: 'enhancer',
+      sdScale: 1.3,
+      basis:
+        'W20: none or minimal to sabino-like, broad subtle distribution; enhances other KIT and HPS5 white; never generic dominant white',
+      secondCopy: { kind: 'added', meanShift: { facialWhite: 0.3, legWhite: 0.3 } },
+    },
+  ),
+  kitWhiteUnknownLegacy: prior(
+    'kitWhite',
+    {
+      facialWhite: 1.2,
+      legWhite: 1.2,
+      bellySpotting: 0.8,
+      bodyPatchExtent: 0.5,
+      nearWhiteLiability: -1,
+    },
+    { sdScale: 1.5, basis: 'unresolved legacy W call; wide family prior' },
+  ),
+  MITF_SW1: swPrior(
+    sw(1.2, 1.8, 1.4, 1.2, 1.2, 1.6, 0.5),
+    'SW1: classic splash, eye-intersecting white common',
+    {
+      secondCopy: { kind: 'added', meanShift: sw(0.8, 0.6, 0.6, 0.8, 0, 0.6, 0.4) },
+    },
+  ),
+  PAX3_SW2: swPrior(sw(1.8, 2.2, 1.8, 1.6, 1, 1.8, 1), 'SW2: extensive splash'),
+  MITF_SW3: swPrior(sw(1.9, 2.3, 1.9, 1.8, 1, 1.9, 1.1), 'SW3: extensive splash'),
+  PAX3_SW4: swPrior(sw(1.6, 2, 1.6, 1.4, 0.8, 1.4, 0.8), 'SW4: single-family extensive white', {
+    sdScale: 1.3,
+  }),
+  MITF_SW5: swPrior(sw(1, 1.5, 1.1, 0.9, 1.1, 1.7, 0.4), 'SW5: blue eyes reported'),
+  MITF_SW6: swPrior(sw(1.1, 1.6, 1.2, 1, 1, 1.4, 0.5), 'SW6: splash; near-white with SW1'),
+  MITF_SW7: swPrior(sw(1, 1.5, 1.2, 1, 1, 1.3, 0.5), 'SW7: splash; near-white with SW1'),
+  MITF_SW8: swPrior(sw(2.2, 2.4, 2, 2, 0.9, 1.8, 1.2), 'SW8: nearly all-white carrier documented', {
+    sdScale: 1.3,
+  }),
+  MITF_SW9: swPrior(sw(1, 1.4, 1, 0.9, 1.1, 1.5, 0.4), 'SW9: blue eyes and splash'),
+  PAX3_SW10: swPrior(sw(1.3, 1.7, 1.3, 1.1, 1, 1.6, 0.6), 'SW10: blue eyes and splash'),
+  MITF_Mac: swPrior(
+    sw(1.5, 1.5, 1.5, 1.5, 0.6, 1, 0.6),
+    'Macchiato: single de novo case; white spotting only',
+    { sdScale: 1.5 },
+  ),
+  splashUnknownLegacy: swPrior(sw(1.1, 1.6, 1.2, 1, 1, 1.4, 0.5), 'unresolved legacy splash call', {
+    sdScale: 1.4,
+  }),
+  HPS5_EDXW1: prior('edenWhite', edxw(1, 0.9, 0.6, 0.3), {
+    basis: 'EDXW1: variable regional white (McFadden 2024 cohort)',
+    secondCopy: { kind: 'added', meanShift: edxw(0.6, 0.6, 0.6, 0.2) },
+  }),
+  HPS5_EDXW2: prior('edenWhite', edxw(1.3, 1.2, 1, 0.5), {
+    basis: 'EDXW2: variable regional white; two copies re-roll before birth (q416)',
+  }),
+  HPS5_EDXW3: prior('edenWhite', edxw(0.8, 1.1, 0.5, 0.2), {
+    basis: 'EDXW3: variable regional white, legs over face',
+    secondCopy: { kind: 'added', meanShift: edxw(0.5, 0.6, 0.5, 0.2) },
+  }),
+  TRPM1_LP: prior(
+    'leopardComplex',
+    {
+      whiteExtent: 0.5,
+      blanketExtent: 1,
+      spotDensity: 1,
+      spotContrast: 1,
+      varnishRate: 1,
+      mottledSkinExpression: 1.5,
+      scleraExpression: 1.5,
+      hoofStripingExpression: 1.2,
+    },
+    {
+      basis: 'LP: incomplete dominant leopard-complex switch; LP/LP has few or no spots',
+      secondCopy: {
+        kind: 'added',
+        meanShift: { spotDensity: -3, mottledSkinExpression: 0.5, scleraExpression: 0.5 },
+      },
+    },
+  ),
+  RFWD3_PATN1: prior(
+    'leopardComplex',
+    { whiteExtent: 1.8, blanketExtent: 1.5 },
+    {
+      role: 'modifier',
+      basis: 'PATN1: raises leopard white extent only with LP',
+      secondCopy: { kind: 'added', meanShift: { whiteExtent: 0.5, blanketExtent: 0.3 } },
+    },
+  ),
+  KIT_RN1: prior('classicRoan', roan(1.5, 1.5, 1.5, 1.2, 0.5), {
+    basis: 'RN1 marker haplotype; multi-breed',
+  }),
+  KIT_RN2: prior('classicRoan', roan(1.4, 1.6, 1.4, 1.3, 0.5), {
+    basis: 'RN2 marker haplotype; North American stock',
+  }),
+  KIT_RN3: prior('classicRoan', roan(1.6, 1.4, 1.5, 1.1, 0.5), {
+    basis: 'RN3 marker haplotype; Quarter/Paint samples',
+  }),
+  roanUnknownKit: prior('classicRoan', roan(1.5, 1.5, 1.5, 1.2, 0.5), {
+    sdScale: 1.4,
+    basis: 'unexplained classic roan; wide family prior',
+  }),
+});
+
+/** Cis haplotypes with their own joint prior (spec §8.3 step 3). */
+export const patternHaplotypePriors = deepFreeze({
+  KIT_W17: prior('kitWhite', kitWhiteProfiles.allOrNearWhite, {
+    profileId: 'allOrNearWhite',
+    basis: 'W17 is one two-missense haplotype: all or near-white',
+  }),
+  KIT_W20_W22: prior(
+    'kitWhite',
+    {
+      facialWhite: 2.2,
+      legWhite: 2.2,
+      bellySpotting: 2,
+      bodyPatchExtent: 1.5,
+      roaningTicking: 0.5,
+      boundaryIrregularity: 0.8,
+      nearWhiteLiability: -0.3,
+    },
+    { basis: 'W22 documented with W20 in cis: W22 extent, W20 enhancing on the same chromosome' },
+  ),
+  KIT_W32_W35: prior(
+    'kitWhite',
+    {
+      facialWhite: 1,
+      legWhite: 1,
+      bellySpotting: 0.6,
+      bodyPatchExtent: 0.3,
+      nearWhiteLiability: -2,
+    },
+    { basis: 'W35 may be cis with W32: increased mean white' },
+  ),
+  KIT_W35_W37: prior(
+    'kitWhite',
+    {
+      facialWhite: 2,
+      legWhite: 2,
+      bellySpotting: 1.8,
+      bodyPatchExtent: 1.4,
+      nearWhiteLiability: 0.5,
+    },
+    { basis: 'W35+W37 founder chromosome: W37 near or all white in this compound background' },
+  ),
+});
+
+/** Interaction rules between units (spec §8.3 step 3). Factors scale means. */
+export const patternInteractionRules = deepFreeze({
+  w20Enhancer: {
+    family: 'kitWhite',
+    meanFactor: 1.2,
+    calibrationStatus: 'gameplayApproximation',
+    basis:
+      'W20 with SB1 or another W variant (either phase) scales the partner white up; its own subtle shift is not added',
+  },
+  w20EdenEnhancer: {
+    family: 'edenWhite',
+    meanFactor: 1.25,
+    calibrationStatus: 'gameplayApproximation',
+    basis: 'W20 with an HPS5 Eden White variant raises regional white',
+  },
+  splashSw1Compound: {
+    family: 'splash',
+    partners: ['MITF_SW6', 'MITF_SW7'],
+    meanShift: sw(1.5, 1, 1, 1.5, 0, 0.5, 0.5),
+    calibrationStatus: 'gameplayApproximation',
+    basis: 'SW1 with SW6 or SW7: nearly or all-white offspring documented',
+  },
+  secondUnitShare: {
+    share: 0.25,
+    calibrationStatus: 'gameplayApproximation',
+    basis:
+      'several units in one family: the strongest shift per axis plus a quarter of the next; never a plain sum',
+  },
+});
