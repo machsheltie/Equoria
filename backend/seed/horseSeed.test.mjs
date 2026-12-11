@@ -26,14 +26,12 @@ describe('Horse Seed Integration Tests', () => {
   beforeAll(async () => {
     await prisma.horse.deleteMany({ where: { name: { startsWith: 'TestSeed_' } } });
     await prisma.breed.deleteMany({ where: { name: { startsWith: 'TestSeed_' } } });
-    await prisma.stable.deleteMany({ where: { name: { startsWith: 'TestSeed_' } } });
     await prisma.user.deleteMany({ where: { username: { startsWith: 'TestSeed_' } } });
   }, 120000);
 
   afterAll(async () => {
     await prisma.horse.deleteMany({ where: { name: { startsWith: 'TestSeed_' } } });
     await prisma.breed.deleteMany({ where: { name: { startsWith: 'TestSeed_' } } });
-    await prisma.stable.deleteMany({ where: { name: { startsWith: 'TestSeed_' } } });
     await prisma.user.deleteMany({ where: { username: { startsWith: 'TestSeed_' } } });
   }, 120000);
 
@@ -126,9 +124,8 @@ describe('Horse Seed Integration Tests', () => {
   });
 
   describe('ensureReferencedRecordsExist - Real Database Operations', () => {
-    it('should create users and stables if they do not exist in database', async () => {
+    it('should create users if they do not exist in database', async () => {
       await prisma.user.deleteMany({ where: { email: { in: ['owner1@example.com', 'owner2@example.com'] } } });
-      await prisma.stable.deleteMany({ where: { id: { in: [1, 2] } } });
 
       await ensureReferencedRecordsExist();
 
@@ -140,16 +137,9 @@ describe('Horse Seed Integration Tests', () => {
       expect(user2).toBeTruthy();
       expect(user2.username).toBe('Second Owner');
       expect(user2.email).toBe('owner2@example.com');
-
-      const stable1 = await prisma.stable.findUnique({ where: { id: 1 } });
-      const stable2 = await prisma.stable.findUnique({ where: { id: 2 } });
-      expect(stable1).toBeTruthy();
-      expect(stable1.name).toBe('Main Stable');
-      expect(stable2).toBeTruthy();
-      expect(stable2.name).toBe('Second Stable');
     });
 
-    it('should update existing users and stables if they already exist', async () => {
+    it('should update existing users if they already exist', async () => {
       await ensureReferencedRecordsExist();
       await ensureReferencedRecordsExist();
 
@@ -277,10 +267,8 @@ describe('Horse Seed Integration Tests', () => {
       const users = await prisma.user.findMany({
         where: { email: { in: ['owner1@example.com', 'owner2@example.com'] } },
       });
-      const stables = await prisma.stable.findMany({ where: { id: { in: [1, 2] } } });
 
       expect(users.length).toBeGreaterThan(0);
-      expect(stables.length).toBeGreaterThan(0);
 
       const result = await seedHorses(prisma, users);
 

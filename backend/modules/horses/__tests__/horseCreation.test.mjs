@@ -3,7 +3,7 @@
  *
  * createHorse is the one horse-insert command; getHorseById the one by-id read.
  * Pinned here:
- *   - every accepted breed / owner / stable input shape persists the same
+ *   - every accepted breed / owner input shape persists the same
  *     relations, whatever the horse is called (the production code once had
  *     'Test Horse' and 'Full Horse' name branches that wrote scalar FKs beside
  *     relation connects, which Prisma rejects);
@@ -25,7 +25,7 @@ const TOKEN = randomBytes(6).toString('hex');
 const cleanup = createCleanupTracker();
 let owner;
 let breed;
-let stable;
+const ownerlessHorseIds = [];
 
 function base(name) {
   return { ...fixtureColor(), name, age: 4, sex: 'Mare', dateOfBirth: '2020-04-01T00:00:00.000Z' };
@@ -34,16 +34,15 @@ function base(name) {
 async function persisted(id) {
   return prisma.horse.findUnique({
     where: { id },
-    select: { breedId: true, userId: true, stableId: true },
+    select: { breedId: true, userId: true },
   });
 }
 
 beforeAll(async () => {
-  // Horses before user and stable for the FK ordering.
+  // Horses before the user for the FK ordering.
   cleanup.add(() => prisma.horse.deleteMany({ where: { userId: owner.id } }), 'horses');
-  // Ownerless horses are found through the test's own stable.
-  cleanup.add(() => prisma.horse.deleteMany({ where: { stableId: stable.id } }), 'ownerless horses');
-  cleanup.add(() => prisma.stable.delete({ where: { id: stable.id } }), 'stable');
+  // Ownerless horses have no owner to find them by: delete the ids this file created.
+  cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: ownerlessHorseIds } } }), 'ownerless horses');
   cleanup.add(() => prisma.user.delete({ where: { id: owner.id } }), 'user');
   owner = await prisma.user.create({
     data: {
@@ -61,24 +60,16 @@ beforeAll(async () => {
     update: {},
     create: { name: 'Thoroughbred', description: 'Shared test breed' },
   });
-  stable = await prisma.stable.create({ data: { name: `HC Stable ${TOKEN}` } });
 }, 30000);
 
 afterAll(() => cleanup.run(), 30000);
 
 describe('createHorse input shapes persist the same relations for any name', () => {
   const shapes = [
-    ['breedId + ownerId + stableId', () => ({ breedId: breed.id, ownerId: owner.id, stableId: stable.id })],
-    [
-      'breed.connect + userId + stableId',
-      () => ({ breed: { connect: { id: breed.id } }, userId: owner.id, stableId: stable.id }),
-    ],
-    ['breed as a number + ownerId + stableId', () => ({ breed: breed.id, ownerId: owner.id, stableId: stable.id })],
-    [
-      'breed.connect + stableId, no owner',
-      () => ({ breed: { connect: { id: breed.id } }, stableId: stable.id }),
-      () => null,
-    ],
+    ['breedId + ownerId', () => ({ breedId: breed.id, ownerId: owner.id })],
+    ['breed.connect + userId', () => ({ breed: { connect: { id: breed.id } }, userId: owner.id })],
+    ['breed as a number + ownerId', () => ({ breed: breed.id, ownerId: owner.id })],
+    ['breed.connect, no owner', () => ({ breed: { connect: { id: breed.id } } }), () => null],
   ];
   const names = ['Ordinary', 'Test Horse', 'Full Horse'];
 
@@ -86,10 +77,12 @@ describe('createHorse input shapes persist the same relations for any name', () 
     for (const name of names) {
       it(`${label}, named '${name}'`, async () => {
         const horse = await createHorse({ ...base(name), ...shape() });
+        if (expectedOwner() === null) {
+          ownerlessHorseIds.push(horse.id);
+        }
         expect(await persisted(horse.id)).toEqual({
           breedId: breed.id,
           userId: expectedOwner(),
-          stableId: stable.id,
         });
       });
     }
@@ -116,30 +109,28 @@ describe('createHorse on a transaction client', () => {
 });
 
 describe('the owner user row is never loaded', () => {
-  it('createHorse returns breed and stable but no user', async () => {
+  it('createHorse returns the breed but no user', async () => {
     const horse = await createHorse({
       ...base(`NoUser ${TOKEN}`),
       breedId: breed.id,
       ownerId: owner.id,
-      stableId: stable.id,
     });
     expect(horse.breed.id).toBe(breed.id);
-    expect(horse.stable.id).toBe(stable.id);
+    expect(horse).not.toHaveProperty('stable');
     expect(horse.userId).toBe(owner.id);
     expect(horse).not.toHaveProperty('user');
   });
 
-  it('getHorseById returns breed and stable but no user', async () => {
+  it('getHorseById returns the breed but no user', async () => {
     const created = await createHorse({
       ...base(`ById ${TOKEN}`),
       breedId: breed.id,
       ownerId: owner.id,
-      stableId: stable.id,
     });
     const horse = await getHorseById(created.id);
     expect(horse.id).toBe(created.id);
     expect(horse.breed.id).toBe(breed.id);
-    expect(horse.stable.id).toBe(stable.id);
+    expect(horse).not.toHaveProperty('stable');
     expect(horse.userId).toBe(owner.id);
     expect(horse).not.toHaveProperty('user');
   });

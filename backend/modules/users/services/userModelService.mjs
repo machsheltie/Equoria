@@ -151,7 +151,7 @@ async function getUserWithHorses(id) {
     return await prisma.user.findUnique({
       where: { id },
       include: {
-        horses: { include: { breed: true, stable: true } },
+        horses: { include: { breed: true } },
       },
     });
   } catch (error) {

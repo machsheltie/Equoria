@@ -228,7 +228,7 @@ export async function commitTrainingSession({
 
         const updatedHorse = await tx.horse.findUnique({
           where: { id: horseId },
-          include: { breed: true, user: true, stable: true },
+          include: { breed: true, user: true },
         });
 
         return { trainingLog, updatedHorse, xpCore, trainingFee, focusedGain, disciplineGain };

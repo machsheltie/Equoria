@@ -172,7 +172,6 @@ async function createHorse(horseData, client = prisma, { tendencyRng } = {}) {
       breed,
       userId,
       ownerId,
-      stableId,
       sex,
       dateOfBirth,
       colorGenotype,
@@ -241,12 +240,6 @@ async function createHorse(horseData, client = prisma, { tendencyRng } = {}) {
       userRelation = {
         user: { connect: { id: ownerIdToUse } },
       };
-    }
-
-    // Prepare stable relationship if provided
-    let stableRelation = {};
-    if (stableId) {
-      stableRelation = { stable: { connect: { id: stableId } } };
     }
 
     // Set default conformation scores (1-100 scale, default 20 for store/legacy horses)
@@ -359,7 +352,6 @@ async function createHorse(horseData, client = prisma, { tendencyRng } = {}) {
         age,
         ...breedRelation,
         ...userRelation,
-        ...stableRelation,
         ...(sex && { sex }),
         ...(dateOfBirth && { dateOfBirth: new Date(dateOfBirth) }),
         ...(resolvedColorGenotype && { colorGenotype: resolvedColorGenotype }),
@@ -410,7 +402,6 @@ async function createHorse(horseData, client = prisma, { tendencyRng } = {}) {
       // never loaded; no caller reads it.
       include: {
         breed: true,
-        stable: true,
       },
     });
 

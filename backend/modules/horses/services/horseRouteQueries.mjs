@@ -236,7 +236,6 @@ export async function getHorseById(id) {
       where: { id: numericId },
       include: {
         breed: true,
-        stable: true,
       },
     });
 

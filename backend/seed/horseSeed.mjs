@@ -36,7 +36,6 @@ const sampleHorses = [
     age: 4,
     breedName: 'Thoroughbred',
     userId: 1,
-    stableId: 1,
     sex: 'Stallion',
     dateOfBirth: new Date('2020-05-10'),
     // The shade lives in the phenotype, the only stored shade (Equoria-u7xr5.3).
@@ -67,7 +66,6 @@ const sampleHorses = [
     age: 5,
     breedName: 'Arabian',
     userId: 1,
-    stableId: 1,
     sex: 'Mare',
     dateOfBirth: new Date('2019-03-15'),
     phenotype: {
@@ -97,7 +95,6 @@ const sampleHorses = [
     age: 1,
     breedName: 'Thoroughbred',
     userId: 2,
-    stableId: 2,
     sex: 'Colt',
     dateOfBirth: new Date('2023-07-22'),
     phenotype: { colorName: 'Silver Bay', shade: 'Light', markings: { face: 'None', legs: [] } },
@@ -195,38 +192,6 @@ async function ensureReferencedRecordsExist() {
   } catch (e) {
     logger.warn(`[seed] Could not ensure User owner2@example.com. Error: ${e.message}`);
   }
-  try {
-    await prisma.stable.upsert({
-      where: { id: 1 },
-      update: { name: 'Main Stable' },
-      create: { id: 1, name: 'Main Stable' },
-    });
-    logger.info('[seed] Ensured Stable ID 1 exists.');
-  } catch (e) {
-    logger.warn(`[seed] Could not ensure Stable ID 1. Error: ${e.message}`);
-  }
-  try {
-    await prisma.stable.upsert({
-      where: { id: 2 },
-      update: { name: 'Second Stable' },
-      create: { id: 2, name: 'Second Stable' },
-    });
-    logger.info('[seed] Ensured Stable ID 2 exists.');
-  } catch (e) {
-    logger.warn(`[seed] Could not ensure Stable ID 2. Error: ${e.message}`);
-  }
-  // Equoria-bu9c4.1: the two upserts above insert explicit ids, which does not
-  // advance stables_id_seq. On a fresh database the next autoincrement
-  // stable.create() would then collide on id 1 (renameHorseEndpoint saw
-  // exactly that inside a test lane; the live database hides it because its
-  // sequence is far ahead). Move the sequence past the highest explicit id.
-  try {
-    await prisma.$executeRawUnsafe(
-      "SELECT setval(pg_get_serial_sequence('stables', 'id'), GREATEST((SELECT COALESCE(MAX(id), 1) FROM stables), 1))",
-    );
-  } catch (e) {
-    logger.warn(`[seed] Could not advance stables_id_seq. Error: ${e.message}`);
-  }
 }
 
 // Seed horses function
@@ -276,7 +241,6 @@ const seedHorses = async (prisma, users) => {
       dateOfBirth: birthDateForAge(3),
       breedId: createdBreeds.find(b => b.name === 'Thoroughbred')?.id,
       userId: user.id,
-      stableId: 1, // Default stable
       speed: 82,
       stamina: 72,
       strength: 62,
@@ -297,7 +261,6 @@ const seedHorses = async (prisma, users) => {
       dateOfBirth: birthDateForAge(5),
       breedId: createdBreeds.find(b => b.name === 'Arabian')?.id,
       userId: user.id,
-      stableId: 1, // Default stable
       speed: 78,
       stamina: 83,
       strength: 52,

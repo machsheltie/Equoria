@@ -143,17 +143,11 @@ model Breed {
   @@map("breeds")
 }
 
-model Stable {
-  /// Unique identifier for each stable
-  id       Int     @id @default(autoincrement())
-  /// Name of the stable
-  name     String
-  /// Location of the stable
-  location String?
-  horses   Horse[]
-
-  @@map("stables")
-}
+// Retired (owner ruling 2026-12-04, Q-3H-2 "drop it cleanly", Equoria-2o4x): the standalone
+// Stable record and Horse.stableId are no longer modeled. A player's stable is the set of horses
+// whose userId is theirs. The "stables" table and the nullable "horses"."stableId" column (with its
+// foreign key and the two stableId indexes) stay in the database until the follow-up deploy
+// drops them (two-deploy rule, docs/migration-deploy-checklist.md); Prisma names none of them.
 
 model Horse {
   /// Unique identifier for each horse
@@ -166,7 +160,6 @@ model Horse {
   dateOfBirth             DateTime              @db.Date
   /// Foreign keys
   breedId                 Int?
-  stableId                Int?
   /// Coat color genetics (Epic 31E)
   colorGenotype           Json?                 // Allele pairs per locus: { E_Extension: "E/e", ... }
   phenotype               Json?                 // Calculated phenotype: { colorName, shade, markings, ... }. The one source of a horse's color, shade and markings.
@@ -298,7 +291,6 @@ model Horse {
   damOffspring            Horse[]               @relation("DamLineage")
   sire                    Horse?                @relation("SireLineage", fields: [sireId], references: [id], onDelete: Restrict)
   sireOffspring           Horse[]               @relation("SireLineage")
-  stable                  Stable?               @relation(fields: [stableId], references: [id])
   user                    User?                 @relation(fields: [userId], references: [id], onDelete: Restrict)
   trainingLogs            TrainingLog[]
   horseSales              HorseSale[]
@@ -311,7 +303,6 @@ model Horse {
 
   @@index([userId])
   @@index([breedId])
-  @@index([stableId])
   /// Equoria-y3nia: the Overall horse points and earnings boards.
   @@index([horseXp])
   @@index([totalEarnings])
@@ -354,6 +345,8 @@ model Horse {
   /// adopts the existing index rather than proposing to drop it or to create a
   /// differently-named one. The counts in this block are stated as of that
   /// migration; the raw list above is the qh6jk history, which is not rewritten.
+  /// Equoria-2o4x: idx_horses_ownerid_stableid is no longer declared (Horse.stableId is retired);
+  /// it stays in the database, undeclared, until the follow-up deploy drops the column.
   ///
   /// DECLARATION IS THE REMEDY, AND IT REPLACES THE OLD ONE. Until 2026-09-09
   /// this block told the reader to delete the generated `DROP INDEX` statements
@@ -473,7 +466,6 @@ model Horse {
   /// over identical columns under different names.
   @@index([age, trainingCooldown], map: "idx_horses_age_and_training_status")
   @@index([breedId, age], map: "idx_horses_breedid_age")
-  @@index([userId, stableId], map: "idx_horses_ownerid_stableid")
   @@index([userId, age, trainingCooldown], map: "idx_horses_userid_age_trainingcooldown")
   @@index([userId, breedId], map: "idx_horses_userid_breedid")
   @@index([userId, createdAt], map: "idx_horses_userid_createdat")

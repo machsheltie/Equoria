@@ -115,10 +115,6 @@ const validateFoalCreation = [
   // authenticated session, and any client-supplied `userId` is discarded by
   // `stripClientOwnerFields` below before validation runs (Equoria-6w3ur;
   // same shape the audit closed in Findings 2 and 3).
-  body('stableId')
-    .optional()
-    .isInt({ min: 1, max: maxPostgresInt })
-    .withMessage('Stable ID must be a positive integer'),
   // The five health words (owner ruling 2026-10-23, Equoria-u0jop).
   body('healthStatus')
     .optional()

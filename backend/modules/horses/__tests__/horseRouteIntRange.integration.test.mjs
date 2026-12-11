@@ -1,9 +1,10 @@
 /**
  * Horse id path and body parameters stay inside the Postgres Int range (Equoria-yqii4).
  *
- * GET /api/v1/horses/:horseId/competition-history, POST /api/v1/horses/:id/stud-listing
- * (studFee) and POST /api/v1/horses/foals (stableId) accepted any positive integer,
- * so a value above 2147483647 reached Prisma and the route answered 500.
+ * GET /api/v1/horses/:horseId/competition-history and POST /api/v1/horses/:id/stud-listing
+ * (studFee) accepted any positive integer, so a value above 2147483647 reached
+ * Prisma and the route answered 500. (POST /horses/foals once had a stableId case
+ * here; the Stable record and Horse.stableId were retired, Equoria-2o4x.)
  * Real Express app, real DB.
  */
 
@@ -67,12 +68,5 @@ describe('horse id Int range (Equoria-yqii4)', () => {
     const res = await postWithCsrf(`/api/v1/horses/${stallion.id}/stud-listing`, { studFee: Number(overMax) }, token);
     expect(res.status).toBe(400);
     expect(JSON.stringify(res.body)).toContain('studFee must be a non-negative integer');
-  });
-
-  it('POST /horses/foals answers 400 for a stableId above the Int max', async () => {
-    const { token } = await createTestUser({});
-    const res = await postWithCsrf('/api/v1/horses/foals', { stableId: Number(overMax) }, token);
-    expect(res.status).toBe(400);
-    expect(JSON.stringify(res.body)).toContain('Stable ID must be a positive integer');
   });
 });

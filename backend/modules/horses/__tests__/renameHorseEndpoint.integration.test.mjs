@@ -70,7 +70,6 @@ let intruderToken;
 let intruderCsrf;
 
 /** Fixtures. */
-let stable;
 let breed;
 let horseA; // owner's horse, the general rename subject
 let horseB; // owner's second horse, same stable — duplicate-name proof
@@ -136,8 +135,8 @@ async function storedName(id) {
 
 beforeAll(async () => {
   // Scoped, fail-loud cleanup registered in dependency order: child rows that
-  // reference a horse, then the foal, then the parents/horses, then the stable
-  // and the users. Every delete is scoped by id or by this suite's prefix.
+  // reference a horse, then the foal, then the parents/horses, then
+  // the users. Every delete is scoped by id or by this suite's prefix.
   cleanup.add(() => prisma.notification.deleteMany({ where: { userId: { in: createdUserIds } } }), 'notifications');
   cleanup.add(() => prisma.horseXpEvent.deleteMany({ where: { horseId: { in: createdHorseIds } } }), 'horseXpEvents');
   cleanup.add(
@@ -158,7 +157,6 @@ beforeAll(async () => {
   // Scoped to this suite's own two users, so it can only ever remove fixtures
   // this suite is responsible for.
   cleanup.add(() => prisma.horse.deleteMany({ where: { userId: { in: createdUserIds } } }), 'horsesByFixtureOwner');
-  cleanup.add(() => prisma.stable.deleteMany({ where: { id: stable.id } }), 'stable');
   cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: createdUserIds } } }), 'users');
 
   breed = await prisma.breed.upsert({
@@ -167,15 +165,11 @@ beforeAll(async () => {
     create: { name: 'Thoroughbred', description: 'rename-suite breed' },
   });
 
-  stable = await prisma.stable.create({
-    data: { name: `${fixturePrefix}-Stable-${randomBytes(4).toString('hex')}` },
-  });
-
   owner = await makeUser('owner');
   intruder = await makeUser('intruder');
 
-  horseA = await makeHorse(owner, `${fixturePrefix}-HorseA`, { stableId: stable.id });
-  horseB = await makeHorse(owner, `${fixturePrefix}-HorseB`, { stableId: stable.id });
+  horseA = await makeHorse(owner, `${fixturePrefix}-HorseA`);
+  horseB = await makeHorse(owner, `${fixturePrefix}-HorseB`);
   intruderHorse = await makeHorse(intruder, `${fixturePrefix}-IntruderHorse`);
 
   // Real pregnancy → real foaling, so the foal's name is derived by the actual
@@ -442,11 +436,11 @@ describe('PATCH /api/v1/horses/:id/name — duplicate names are legal (owner rul
 
     const rows = await prisma.horse.findMany({
       where: { id: { in: [horseA.id, horseB.id] } },
-      select: { id: true, name: true, stableId: true },
+      select: { id: true, name: true, userId: true },
       orderBy: { id: 'asc' },
     });
     expect(rows.every(r => r.name === shared)).toBe(true);
-    expect(rows.every(r => r.stableId === stable.id)).toBe(true);
+    expect(rows.every(r => r.userId === owner.id)).toBe(true);
   }, 60000);
 
   it('lets horses in DIFFERENT stables (different owners) hold the same name', async () => {

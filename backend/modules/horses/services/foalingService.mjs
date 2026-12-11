@@ -103,7 +103,7 @@ export const pregnancyNotClaimable = 'pregnancyNotClaimable';
  * @param {object} params
  * @param {number} params.damId - id of the in-foal mare
  * @param {object} [params.options] - { name?, sex?, ownerId?,
- *   userId?, playerId?, stableId?, healthStatus?, positiveTraitChance?,
+ *   userId?, playerId?, healthStatus?, positiveTraitChance?,
  *   rng?, statRng?, traitRng?, damSnapshot?, sireSnapshot?, dueBy?, now? }.
  *   When `positiveTraitChance` is omitted, pregnancy nutrition is computed from
  *   `dam.pregnancyFeedingsByTier` via `calculatePregnancyEpigeneticChances()`:
@@ -377,7 +377,6 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
     sex: resolvedSex,
     ownerId: options.ownerId,
     playerId: options.playerId,
-    stableId: options.stableId,
     healthStatus: options.healthStatus || 'Excellent',
     lastVettedDate: dam.lastVettedDate ?? undefined,
     lastFedDate: dam.lastFedDate ?? undefined,

@@ -162,7 +162,6 @@ export const horseHandlers = [
         sex: 'Stallion',
         dateOfBirth: '2020-01-01T00:00:00.000Z',
         breedId: 1,
-        stableId: null,
         phenotype: null,
         imageUrl: null,
         temperament: 'Calm',
