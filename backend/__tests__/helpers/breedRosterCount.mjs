@@ -42,6 +42,7 @@
  * 'Corlay horse' -> 343; Equoria-i48p6 (2026-12-11) added
  * 'Amourski' -> 344; Equoria-kbasf (2026-12-11) added
  * 'Dutch Miniature' -> 345; Equoria-l3kbo (2026-12-11) added
- * 'Connemara pony' -> 346. Each further 'Add <breed>' bead adds one here.
+ * 'Connemara pony' -> 346; Equoria-oodgh (2026-12-11) added
+ * 'Abaco Barb' -> 347. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 346;
+export const breedRosterCount = 347;
