@@ -1,3 +1,9 @@
+-- Equoria-ewu0q (Dot's color audit, 2026-12-11): progressive Grey added. Dot found Grey described in the
+-- Bashkir sources separately from Grulla/mouse and classic Roan, but gives no rate. Documented default
+-- (game estimate, never shown to players): G/g 0.05 (5% of horses are grey), g/g 0.95. Every other weight
+-- is unchanged, so Roan, Dun and the base colors keep their odds among the non-grey horses; grey hides
+-- roan and dun, so those families read 95% of their former shares. Breeding keeps any non-lethal genotype
+-- whose alleles belong to the breed, so a foal of two grey parents can be G/G (ordinary, non-lethal grey).
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Bashkir horse', 'Endurance', $json${
   "allowedAlleles": {
@@ -7,7 +13,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "D_Dun": ["D/nd1", "D/nd2", "nd1/nd1", "nd1/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
     "Ch_Champagne": ["n/n"],
-    "G_Gray": ["g/g"],
+    "G_Gray": ["g/g", "G/g"],
     "Rn_Roan": ["rn/rn", "Rn/rn"],
     "W_DominantWhite": ["w/w"],
     "TO_Tobiano": ["to/to"],
@@ -29,7 +35,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "D_Dun": {"D/nd1": 0.05, "D/nd2": 0.05, "nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.65},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
-    "G_Gray": {"g/g": 1.0},
+    "G_Gray": {"g/g": 0.95, "G/g": 0.05},
     "Rn_Roan": {"rn/rn": 0.85, "Rn/rn": 0.15},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
