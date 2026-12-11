@@ -1,13 +1,23 @@
+-- Equoria-6q7fq (Dot's color audit, 2026-12-11): Grey removed and the true-Dun route restored.
+-- Grey: both breed standards contradict the old 26% progressive Grey, so G_Gray is fixed at g/g (no founder is grey).
+-- True Dun: in the random 80-horse subset of Table 1 about 15% carried true Dun, about 13% paired with the non-dun
+-- allele lacking primitive markings (D/nd2) and about 2% with the primitive-marking non-dun (D/nd1). The seed had only
+-- D/nd1 (3%), so D/nd2 is added at 0.13 and D/nd1 set to 0.02 (the two sampling denominators are kept distinct: the
+-- broader 313-horse set had 29 one-copy Dun horses and no two-copy animals, so D/D stays out). The non-dun pairs keep roughly
+-- their relative odds and share the remaining 0.85 (nd1/nd1 0.09, nd1/nd2 0.13, nd2/nd2 0.63).
+-- Chestnut, markings and the dark-base reweight are untouched: Chestnut/markings wait on an owner ruling (strict
+-- international program or Austrian filial program) and the dark-base reweight on Q-DESK-682. Breeding keeps any
+-- non-lethal genotype whose alleles belong to the breed; this note covers starting horses only.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Bosnian Mountain Horse', 'Combined Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
     "Cr_Cream": ["n/n"],
-    "D_Dun": ["D/nd1", "nd1/nd1", "nd1/nd2", "nd2/nd2"],
+    "D_Dun": ["D/nd1", "D/nd2", "nd1/nd1", "nd1/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
     "Ch_Champagne": ["n/n"],
-    "G_Gray": ["g/g", "G/g", "G/G"],
+    "G_Gray": ["g/g"],
     "Rn_Roan": ["rn/rn"],
     "W_DominantWhite": ["w/w"],
     "TO_Tobiano": ["to/to"],
@@ -26,10 +36,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "E_Extension": {"e/e": 0.20, "E/e": 0.45, "E/E": 0.35},
     "A_Agouti": {"a/a": 0.30, "A/a": 0.36, "A/A": 0.16, "A/At": 0.08, "At/At": 0.01, "At/a": 0.09},
     "Cr_Cream": {"n/n": 1.0},
-    "D_Dun": {"D/nd1": 0.03, "nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.72},
+    "D_Dun": {"D/nd1": 0.02, "D/nd2": 0.13, "nd1/nd1": 0.09, "nd1/nd2": 0.13, "nd2/nd2": 0.63},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
-    "G_Gray": {"g/g": 0.740, "G/g": 0.220, "G/G": 0.040},
+    "G_Gray": {"g/g": 1.0},
     "Rn_Roan": {"rn/rn": 1.0},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
