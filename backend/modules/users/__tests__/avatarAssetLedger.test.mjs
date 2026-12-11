@@ -330,6 +330,53 @@ describe('ledger bootstrap against real temporary git repositories', () => {
     });
   });
 
+  it('bootstrap: a branch commit that published other bytes than the final ones fails (Codex round-1211b M3)', () => {
+    const base = commit(repo, { 'README.md': 'x' }, 'base');
+    const key = 'portrait/l1.png';
+    commit(
+      repo,
+      { [ledgerRelPath]: ledgerText({ [key]: { tier: 'portrait', sha256: sha('A') } }), [asset]: 'A' },
+      'publish A',
+    );
+    commit(
+      repo,
+      { [ledgerRelPath]: ledgerText({ [key]: { tier: 'portrait', sha256: sha('B') } }), [asset]: 'B' },
+      'swap to B',
+    );
+    const result = readLedgerBase({ repoRoot: repo, baseRef: base });
+    expect(result.state).toBe('bootstrap');
+    const published = new Map([[key, { tier: 'portrait', sha256: sha('B') }]]);
+    const violations = checkLedger({
+      text: ledgerText({ [key]: { tier: 'portrait', sha256: sha('B') } }),
+      published,
+      base: result,
+    });
+    expect(violations.some(v => /held different content in an earlier commit/.test(v))).toBe(true);
+  });
+
+  it('bootstrap: a branch whose commits all agree with the final content passes', () => {
+    const base = commit(repo, { 'README.md': 'x' }, 'base');
+    const key = 'portrait/l1.png';
+    const files = { [key]: { tier: 'portrait', sha256: sha('A') } };
+    commit(repo, { [asset]: 'A' }, 'assets first');
+    commit(repo, { [ledgerRelPath]: ledgerText(files) }, 'then the ledger');
+    const result = readLedgerBase({ repoRoot: repo, baseRef: base });
+    const violations = checkLedger({
+      text: ledgerText(files),
+      published: new Map([[key, files[key]]]),
+      base: result,
+    });
+    expect(violations).toEqual([]);
+  });
+
+  it('bootstrap: fails closed when the branch history cannot be listed', () => {
+    const base = commit(repo, { 'README.md': 'x' }, 'base');
+    expect(readLedgerBase({ repoRoot: repo, baseRef: base, headRef: 'noSuchBranch' })).toMatchObject({
+      state: 'fail',
+      why: expect.stringMatching(/cannot be listed/),
+    });
+  });
+
   it('fails closed in a shallow clone, and for a base it cannot read', () => {
     commit(repo, { 'README.md': 'x' }, 'one');
     const base = commit(repo, { 'README.md': 'y' }, 'two');

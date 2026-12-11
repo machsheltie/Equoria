@@ -9,7 +9,9 @@
 //
 // Base revision: AVATAR_LEDGER_BASE when set (the doctrine workflow passes the push's
 // previous head, or the pull request's base), else `git merge-base HEAD origin/master`.
-// A base that cannot be read fails closed.
+// A base that cannot be read fails closed. When the base has no ledger yet (the bootstrap),
+// every commit in base..HEAD is read too: a file or entry that held other bytes in any of them
+// fails, so the bootstrap cannot publish one content and swap in another.
 
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -33,6 +35,15 @@ function git(cwd, args) {
     stderr: res.stderr ?? '',
     error: res.error,
   };
+}
+
+/** Raw git output as a Buffer (a blob's bytes must not pass through a text decoding). */
+function gitBytes(cwd, args) {
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_'))
+  );
+  const res = spawnSync('git', args, { cwd, env, maxBuffer: 256 * 1024 * 1024 });
+  return { status: res.status, stdout: res.stdout };
 }
 
 /** Every file under the tier folders, keyed `tier/name` -> { tier, sha256 }. */
@@ -103,7 +114,7 @@ export function appendMissingEntries(files, published) {
  * The base revision's view of the ledger.
  * @returns {{state: 'ledger', files: object}|{state: 'bootstrap'}|{state: 'fail', why: string}}
  */
-export function readLedgerBase({ repoRoot, baseRef }) {
+export function readLedgerBase({ repoRoot, baseRef, headRef = 'HEAD' }) {
   const resolved = baseRef ? git(repoRoot, ['rev-parse', '--verify', `${baseRef}^{commit}`]) : null;
   if (!resolved || resolved.status !== 0) {
     return {
@@ -157,7 +168,74 @@ export function readLedgerBase({ repoRoot, baseRef }) {
       why: 'the ledger or asset folder existed in an earlier commit and is gone at the base; the bootstrap does not reopen',
     };
   }
-  return { state: 'bootstrap' };
+  const branch = readBranchHistory({ repoRoot, base, headRef });
+  if (branch.state === 'fail') {
+    return branch;
+  }
+  return branch.seen.size === 0
+    ? { state: 'bootstrap' }
+    : { state: 'bootstrap', seen: branch.seen };
+}
+
+/**
+ * The bytes and ledger entries every commit in base..head published, so a bootstrap pull
+ * request cannot publish content A in one commit and swap in B in a later one (neither is
+ * reachable from the base). Fails closed when a commit's tree or blob cannot be read.
+ * @returns {{state: 'fail', why: string}|{state: 'ok', seen: Map<string, {tier: string, sha256: string}[]>}}
+ */
+function readBranchHistory({ repoRoot, base, headRef }) {
+  const seen = new Map();
+  const note = (key, entry) => {
+    seen.set(key, [...(seen.get(key) ?? []), entry]);
+  };
+  const commits = git(repoRoot, [
+    'rev-list',
+    '--reverse',
+    `${base}..${headRef}`,
+    '--',
+    ledgerRelPath,
+    assetFamilyRelPath,
+  ]);
+  if (commits.status !== 0) {
+    return { state: 'fail', why: `the commits between ${base} and ${headRef} cannot be listed` };
+  }
+  for (const commit of commits.stdout.split('\n').filter(Boolean)) {
+    const unreadable = (what) => ({
+      state: 'fail',
+      why: `${what} at branch commit ${commit} cannot be read; fetch full history and blobs`,
+    });
+    const tree = git(repoRoot, ['ls-tree', '-r', commit, '--', assetFamilyRelPath]);
+    if (tree.status !== 0) {
+      return unreadable('the asset folder');
+    }
+    for (const line of tree.stdout.split('\n').filter(Boolean)) {
+      const match = /^\d+ blob ([0-9a-f]+)\t(.+)$/.exec(line);
+      const key = match ? match[2].slice(assetFamilyRelPath.length) : null;
+      if (!match || !/^[^/]+\/[^/]+$/.test(key)) {
+        continue;
+      }
+      const blob = gitBytes(repoRoot, ['cat-file', 'blob', match[1]]);
+      if (blob.status !== 0 || !blob.stdout) {
+        return unreadable(`the asset ${key}`);
+      }
+      note(key, { tier: key.split('/')[0], sha256: sha256(blob.stdout) });
+    }
+    const ledgerHere = git(repoRoot, ['ls-tree', commit, '--', ledgerRelPath]);
+    if (ledgerHere.status !== 0) {
+      return unreadable('the ledger tree');
+    }
+    if (ledgerHere.stdout.trim() !== '') {
+      const shown = git(repoRoot, ['show', `${commit}:${ledgerRelPath}`]);
+      const parsed = shown.status === 0 ? parseLedger(shown.stdout) : null;
+      if (!parsed?.ok) {
+        return unreadable('the ledger');
+      }
+      for (const [key, entry] of Object.entries(parsed.files)) {
+        note(key, { tier: entry.tier, sha256: entry.sha256 });
+      }
+    }
+  }
+  return { state: 'ok', seen };
 }
 
 /** The base revision to compare with, or null when none can be named. */
@@ -205,6 +283,15 @@ export function checkLedger({ text, published, base }) {
   }
   if (base.state === 'fail') {
     violations.push(`ledger: ${base.why}`);
+  } else if (base.state === 'bootstrap' && base.seen) {
+    for (const [key, entries] of base.seen) {
+      const final = files[key];
+      if (!final || entries.some((e) => e.sha256 !== final.sha256 || e.tier !== final.tier)) {
+        violations.push(
+          `ledger: ${key} held different content in an earlier commit of this branch (published bytes never change)`
+        );
+      }
+    }
   } else if (base.state === 'ledger') {
     for (const [key, entry] of Object.entries(base.files)) {
       if (!Object.hasOwn(files, key)) {

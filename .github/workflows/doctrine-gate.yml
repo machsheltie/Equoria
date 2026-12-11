@@ -31,7 +31,8 @@ jobs:
       - uses: actions/checkout@v6
         with:
           # Equoria-e31ko.1 (avatar asset ledger, design A-15a): the check compares the ledger
-          # with the base revision's and must prove no earlier commit ever held it, so it
+          # with the base revision's, proves the base never held it, and (in a bootstrap)
+          # reads every commit in base..HEAD so no branch commit published different bytes, so it
           # needs every commit and tree. The blob filter only makes the fetch cheaper.
           fetch-depth: 0
           filter: blob:none
