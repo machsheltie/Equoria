@@ -25,6 +25,7 @@
  * actions' transactions could deadlock with their row-lock order (user, horse, show).
  */
 import logger from '../../../utils/logger.mjs';
+import { createNotificationTx } from '../../../utils/notificationService.mjs';
 import { isWeeklyTaskKind } from '../rules/weeklyTaskCatalog.mjs';
 import { weeklyTaskWeekKey } from '../rules/weeklyTaskWeek.mjs';
 import { evaluateWeeklyProgress, weeklyTaskSubjectKey } from '../rules/weeklyTaskProgress.mjs';
@@ -100,6 +101,12 @@ function evaluateSet(set, userId, events) {
   });
 }
 
+/** The notification type of the once-a-week "tasks are done" notice. */
+export const weeklyTasksDoneNoticeType = 'weeklyTasksDone';
+
+/** First key of the advisory lock on one player's list for one week. */
+const weeklyTaskLockClass = 7421;
+
 const setWithTasks = { tasks: { orderBy: { position: 'asc' } } };
 
 /**
@@ -136,7 +143,7 @@ export async function recordWeeklyTaskProgressTx(tx, event) {
   const weekKey = weeklyTaskWeekKey(described.occurredAt);
   const set = await tx.weeklyTaskSet.findUnique({
     where: { weekKey },
-    include: setWithTasks,
+    include: { ...setWithTasks, theme: { select: { name: true, status: true } } },
   });
   if (!set) {
     return { recorded: false, reason: 'noWeek', weekKey };
@@ -145,6 +152,12 @@ export async function recordWeeklyTaskProgressTx(tx, event) {
   if (!task) {
     return { recorded: false, reason: 'noTask', weekKey };
   }
+
+  // Serialise this player's writes to this week's list, so of two actions committing
+  // together the second counts after the first is visible and exactly one of them meets the
+  // unlock count (the completion notice below is sent by that one). Taken after the set read
+  // and before the progress insert; nothing else takes it, so it cannot form a cycle by itself.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(${weeklyTaskLockClass}::int, hashtext(${`${set.id}:${described.userId}`}))`;
 
   const { count } = await tx.weeklyTaskProgress.createMany({
     data: [
@@ -164,10 +177,19 @@ export async function recordWeeklyTaskProgressTx(tx, event) {
   const events = await loadPlayerEvents(tx, { setId: set.id, userId: described.userId });
   const progress = evaluateSet(set, described.userId, events);
   if (progress.unlocked) {
-    await tx.weeklyTaskCompletion.createMany({
+    const { count: completed } = await tx.weeklyTaskCompletion.createMany({
       data: [{ setId: set.id, userId: described.userId, completedAt: progress.unlockedAt }],
       skipDuplicates: true,
     });
+    // Only the insert that wrote the completion row tells the player, so a retry, a fifth
+    // task, or a claim that wrote the row first never sends a second notice. A week whose
+    // theme is not published has nothing to claim yet and says nothing.
+    if (completed === 1 && set.theme.status === 'published') {
+      await createNotificationTx(tx, described.userId, weeklyTasksDoneNoticeType, {
+        themeName: set.theme.name,
+        message: `This week’s tasks are done: your ${set.theme.name} reward is waiting.`,
+      });
+    }
   }
   return { recorded: true, weekKey, unlocked: progress.unlocked };
 }

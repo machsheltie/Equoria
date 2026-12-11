@@ -119,6 +119,30 @@ export async function getWeeklyRewardView({ userId, weekKey, now = new Date() })
 }
 
 /**
+ * The weeks an outage owes this player and they have not claimed, oldest first. Only a
+ * released week is listed (its theme published, its piece in the catalogue), the same
+ * rule the claim applies. Authored words only; the week key is what the claim route needs.
+ * @param {{ userId: string }} input
+ * @returns {Promise<Array<{ weekKey: string, themeName: string,
+ *   reward: { name: string, description: string|null }, claimable: boolean }>>}
+ */
+export async function listOwedWeeklyRewards({ userId }) {
+  const rows = await prisma.weeklyRewardOwed.findMany({
+    where: { userId, claim: null, set: { theme: { status: 'published' } } },
+    select: {
+      set: { select: { weekKey: true, rewardItemId: true, theme: { select: { name: true } } } },
+    },
+    orderBy: { set: { weekKey: 'asc' } },
+  });
+  return rows.flatMap(({ set }) => {
+    const reward = rewardPiece(set.rewardItemId);
+    return reward
+      ? [{ weekKey: set.weekKey, themeName: set.theme.name, reward, claimable: true }]
+      : [];
+  });
+}
+
+/**
  * Claim one week's reward.
  * @param {{ userId: string, weekKey: string, now?: Date }} input
  * @returns {Promise<{ alreadyClaimed: boolean, claimId: string, week: object }>}

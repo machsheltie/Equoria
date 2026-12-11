@@ -1,7 +1,9 @@
 /**
  * Weekly tasks and reward: the player's own week and claim (Equoria-m1wpx, slice 3).
  *
- * GET  /api/v1/weekly-tasks[?weekKey=YYYY-MM-DD] -> this week's tasks, progress and reward
+ * GET  /api/v1/weekly-tasks[?weekKey=YYYY-MM-DD] -> this week's tasks, progress and reward,
+ *                                                    and the weeks the player is owed (claim each
+ *                                                    by its weekKey through the claim route)
  * POST /api/v1/weekly-tasks/claim { weekKey }    -> claim that week's reward
  *
  * The acting player is always the verified token subject, never a body or query value.
@@ -12,6 +14,7 @@ import { currentWeeklyTaskWeek, weeklyTaskWeekBounds } from '../../../events/ind
 import {
   claimWeeklyReward,
   getWeeklyRewardView,
+  listOwedWeeklyRewards,
   WeeklyRewardRefusedError,
 } from '../services/weeklyRewardClaim.mjs';
 
@@ -34,6 +37,7 @@ export async function getWeeklyTasks(req, res, next) {
     const now = new Date();
     const weekKey = req.query.weekKey ?? currentWeeklyTaskWeek(now).weekKey;
     const view = await getWeeklyRewardView({ userId: req.user.id, weekKey, now });
+    const owedWeeks = await listOwedWeeklyRewards({ userId: req.user.id });
     return res.status(200).json({
       success: true,
       message: view ? 'Weekly tasks retrieved' : 'No tasks are set for that week',
@@ -42,6 +46,7 @@ export async function getWeeklyTasks(req, res, next) {
         weekKey,
         previousWeekKey: previousWeekKeyOf(weekKey),
         week: view,
+        owedWeeks,
       },
     });
   } catch (error) {

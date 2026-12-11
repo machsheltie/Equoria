@@ -1,0 +1,189 @@
+/**
+ * Weekly task completion notice (Equoria-m1wpx, slice 6): when a player's progress first
+ * reaches the week's unlock count, the recorder writes the completion row and, only if
+ * that insert succeeded, one in-game notification, in the same transaction. Real recorder,
+ * real equoria_test database, no mocks. Suite-owned far-future week (Monday 2099-09-07).
+ */
+import { describe, it, expect, beforeAll, afterAll, afterEach } from '@jest/globals';
+import { randomBytes } from 'node:crypto';
+
+import prisma from '../../../../packages/database/prismaClient.mjs';
+import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import {
+  makeWeeklySet,
+  removeWeeklyFixtures,
+  removeLeftoverWeeklyFixtures,
+} from '../../../__tests__/helpers/weeklyTaskFixtures.mjs';
+import { recordWeeklyTaskProgressTx } from '../index.mjs';
+
+const themeMonthKey = '2099-09';
+const weekKey = '2099-09-07';
+const themeName = 'Harbor Lights';
+const noticeType = 'weeklyTasksDone';
+const memoryCeilingBytes = 1.5 * 1024 * 1024 * 1024;
+const at = day => new Date(`2099-09-${String(day).padStart(2, '0')}T12:00:00-04:00`);
+
+const cleanup = createCleanupTracker();
+const setIds = [];
+const userIds = [];
+
+afterEach(() => {
+  const { rss } = process.memoryUsage();
+  if (rss > memoryCeilingBytes) {
+    throw new Error(`test process RSS ${Math.round(rss / 1048576)} MB passed the 1.5 GB guard`);
+  }
+});
+
+async function makePlayer(label) {
+  const suffix = randomBytes(6).toString('hex');
+  const user = await prisma.user.create({
+    data: {
+      email: `testfixture-m1wpx-notice-${label}-${suffix}@test.com`,
+      username: `TestFixture-m1wpx-notice-${label}-${suffix}`.slice(0, 30),
+      password: '$2b$12$fixtureHashXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX',
+      firstName: 'Notice',
+      lastName: label,
+      emailVerified: true,
+      settings: {},
+    },
+  });
+  userIds.push(user.id);
+  return user.id;
+}
+
+const doTask = (userId, event) => prisma.$transaction(tx => recordWeeklyTaskProgressTx(tx, { userId, ...event }));
+
+const notices = userId => prisma.notification.findMany({ where: { userId, type: noticeType } });
+
+const steps = [
+  { kind: 'trainHorse', horseId: 9501, at: at(8) },
+  { kind: 'shoeHorse', horseId: 9501, at: at(8) },
+  { kind: 'groomDays', at: at(9) },
+  { kind: 'enterShows', showId: 9501, horseId: 9501, at: at(9) },
+  { kind: 'breedMare', damId: 9501, at: at(10) },
+];
+
+beforeAll(async () => {
+  await removeLeftoverWeeklyFixtures(prisma, themeMonthKey);
+  const theme = await prisma.seasonalTheme.create({
+    data: { monthKey: themeMonthKey, name: themeName, status: 'published', publishedAt: new Date() },
+  });
+  cleanup.add(() => removeWeeklyFixtures(prisma, { setIds, themeMonthKey }), 'weeklyFixtures');
+  const set = await makeWeeklySet(prisma, {
+    weekKey,
+    themeId: theme.id,
+    unlockCount: 4,
+    rewardItemId: 'snowflake-parade-tack',
+    entries: steps.map(step => [step.kind, 1]),
+  });
+  setIds.push(set.id);
+  cleanup.add(async () => {
+    await prisma.notification.deleteMany({ where: { userId: { in: userIds } } });
+    await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+  }, 'users');
+}, 60000);
+
+afterAll(async () => {
+  try {
+    await cleanup.run();
+  } finally {
+    await prisma.$disconnect();
+  }
+}, 60000);
+
+describe('weekly task completion notice', () => {
+  it('is sent once at the fourth task, not at the third, and not again at the fifth', async () => {
+    const userId = await makePlayer('once');
+    for (const step of steps.slice(0, 3)) {
+      await doTask(userId, step);
+    }
+    expect(await notices(userId)).toHaveLength(0);
+
+    const fourth = await doTask(userId, steps[3]);
+    expect(fourth.unlocked).toBe(true);
+    const afterFourth = await notices(userId);
+    expect(afterFourth).toHaveLength(1);
+    expect(afterFourth[0].isRead).toBe(false);
+
+    await doTask(userId, steps[4]);
+    expect(await notices(userId)).toHaveLength(1);
+    // Doing the same thing again changes nothing.
+    await doTask(userId, steps[4]);
+    expect(await notices(userId)).toHaveLength(1);
+  });
+
+  it('says it in plain words: the theme name, and no code names or ids', async () => {
+    const userId = await makePlayer('words');
+    for (const step of steps.slice(0, 4)) {
+      await doTask(userId, step);
+    }
+    const [notice] = await notices(userId);
+    expect(notice.payload.themeName).toBe(themeName);
+    expect(notice.payload.message).toBe(`This week’s tasks are done: your ${themeName} reward is waiting.`);
+    const text = JSON.stringify(notice.payload);
+    expect(text).not.toMatch(/snowflake|trainHorse|shoeHorse|groomDays|enterShows|breedMare/);
+    expect(text).not.toContain(weekKey);
+    expect(Object.keys(notice.payload).sort()).toEqual(['message', 'themeName']);
+  });
+
+  it('is sent once when two actions that complete the week commit together', async () => {
+    const userId = await makePlayer('race');
+    for (const step of steps.slice(0, 2)) {
+      await doTask(userId, step);
+    }
+    // Each of these two alone would be the moment of completion for the other's snapshot.
+    const results = await Promise.all([doTask(userId, steps[2]), doTask(userId, steps[3])]);
+    expect(results.every(result => result.recorded)).toBe(true);
+    expect(await notices(userId)).toHaveLength(1);
+    expect(await prisma.weeklyTaskCompletion.count({ where: { userId } })).toBe(1);
+  });
+
+  it('is sent once when the first completing action is still open as the second one runs', async () => {
+    const userId = await makePlayer('held');
+    for (const step of steps.slice(0, 2)) {
+      await doTask(userId, step);
+    }
+    let release;
+    const hold = new Promise(resolve => {
+      release = resolve;
+    });
+    let firstRecorded;
+    const recorded = new Promise(resolve => {
+      firstRecorded = resolve;
+    });
+    // The first action has written its row and is not yet committed; the second starts now.
+    const first = prisma.$transaction(
+      async tx => {
+        const result = await recordWeeklyTaskProgressTx(tx, { userId, ...steps[2] });
+        firstRecorded();
+        await hold;
+        return result;
+      },
+      { timeout: 20000 },
+    );
+    await recorded;
+    const second = doTask(userId, steps[3]);
+    await new Promise(resolve => setTimeout(resolve, 400));
+    release();
+    await Promise.all([first, second]);
+    expect(await notices(userId)).toHaveLength(1);
+    expect(await prisma.weeklyTaskCompletion.count({ where: { userId } })).toBe(1);
+  });
+
+  it('is sent once when every completing action races at once', async () => {
+    const userId = await makePlayer('racefive');
+    await Promise.all(steps.map(step => doTask(userId, step)));
+    expect(await notices(userId)).toHaveLength(1);
+  });
+
+  it('goes only to the player who finished', async () => {
+    const finisher = await makePlayer('finisher');
+    const bystander = await makePlayer('bystander');
+    await doTask(bystander, steps[0]);
+    for (const step of steps.slice(0, 4)) {
+      await doTask(finisher, step);
+    }
+    expect(await notices(finisher)).toHaveLength(1);
+    expect(await notices(bystander)).toHaveLength(0);
+  });
+});
