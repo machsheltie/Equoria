@@ -1,0 +1,141 @@
+-- Equoria-g1wmd. Lac La Croix Pony (Ojibwe Horse, also Lac La Croix Indigenous Pony): the Ojibwe
+-- Horse Society emphasizes Bay Dun, Black Dun (Grulla) and Red Dun, permits other solids except
+-- white and cream variants, and excludes patterned colors. The bead's odds are game estimates,
+-- never observations and never shown to players: Dun 70, Bay 13, Black 9, Chestnut 6, Gray 2, with
+-- an illustrative within-dun split of 55 Bay Dun : 30 Grulla : 15 Red Dun (the standard gives
+-- phenotypes, not genotype incidence). Solved in order: gray 2 of the whole breed (G/g 0.02, gray
+-- hides dun and the base coat); dun 70 of the whole breed = 70 / 98 = 0.7143 of the non-gray horses
+-- (D/nd2 0.7143, nd2/nd2 0.2857); then the E and A loci on the base mix.
+-- KNOWN COST: the loci roll independently, so the dun and the non-dun horses share ONE bay : black :
+-- chestnut mix, while the bead's two splits differ a little (dun 55 : 30 : 15, plain 46 : 32 : 21).
+-- A least-squares fit over the six coats (e/e 0.159, a/a 0.36 of the E/- horses) puts Bay Dun near
+-- 37.7 (target 38.5), Grulla 21.2 (21), Red Dun 11.1 (10.5), plain Bay 15.1 (13), Black 8.5 (9) and
+-- Chestnut 4.5 (6); the dun total stays 70. The bay, black and chestnut shade weights are each the
+-- bead's shade target / its family total, so the shade shares scale with the family measured above.
+-- Only g/g and G/g, D/nd2 and nd2/nd2, rn/rn and to/to are in the starting list; breeding keeps any
+-- non-lethal genotype whose alleles both belong to the breed, so two gray parents can foal a G/G gray
+-- and two dun parents a D/D dun (ordinary coats; this seed file does not rule any out). No cream,
+-- silver, champagne, roan, tobiano, splash or leopard (patterned colors and cream variants are
+-- excluded). Wild Bay has no shade weight (the research gives no low black-point evidence); each
+-- dun coat has one shade (no dun shade split in the research). Dark Chestnut never rolls on its
+-- own: the engine names the dark chestnut shade Dark or Liver by genotype, so the bead's 0.9 + 0.36
+-- is one 0.21 weight. Not gaited (a flowing trot is a standard trait, not an extra gait).
+-- appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('Lac La Croix Pony', 'Endurance', $json${
+  "allowedAlleles": {
+    "E_Extension": ["e/e", "E/e", "E/E"],
+    "A_Agouti": ["a/a", "A/a", "A/A"],
+    "Cr_Cream": ["n/n"],
+    "D_Dun": ["D/nd2", "nd2/nd2"],
+    "Z_Silver": ["n/n"],
+    "Ch_Champagne": ["n/n"],
+    "G_Gray": ["g/g", "G/g"],
+    "Rn_Roan": ["rn/rn"],
+    "W_DominantWhite": ["w/w"],
+    "TO_Tobiano": ["to/to"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
+    "SW_SplashWhite": ["n/n"],
+    "LP_LeopardComplex": ["lp/lp"],
+    "PATN1_Pattern1": ["patn1/patn1"],
+    "EDXW": ["n/n"],
+    "MFSD12_Mushroom": ["N/N"],
+    "Prl_Pearl": ["n/n"],
+    "BR1_Brindle1": ["n/n"]
+  },
+  "disallowedCombinations": {},
+  "alleleWeights": {
+    "E_Extension": {"e/e": 0.159, "E/e": 0.4, "E/E": 0.441},
+    "A_Agouti": {"a/a": 0.36, "A/a": 0.3, "A/A": 0.34},
+    "Cr_Cream": {"n/n": 1.0},
+    "D_Dun": {"D/nd2": 0.7143, "nd2/nd2": 0.2857},
+    "Z_Silver": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 1.0},
+    "G_Gray": {"g/g": 0.98, "G/g": 0.02},
+    "Rn_Roan": {"rn/rn": 1.0},
+    "W_DominantWhite": {"w/w": 1.0},
+    "TO_Tobiano": {"to/to": 1.0},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 1.0},
+    "PATN1_Pattern1": {"patn1/patn1": 1.0},
+    "EDXW": {"n/n": 1.0},
+    "MFSD12_Mushroom": {"N/N": 1.0},
+    "Prl_Pearl": {"n/n": 1.0},
+    "BR1_Brindle1": {"n/n": 1.0}
+  },
+  "markingBias": {
+    "face": {"none": 0.55, "star": 0.20, "strip": 0.12, "blaze": 0.05, "snip": 0.08},
+    "legsGeneralProbability": 0.25,
+    "legSpecificProbabilities": {
+      "coronet": 0.40, "pastern": 0.30, "sock": 0.18, "stocking": 0.12
+    },
+    "maxLegsMarked": 4
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.25,
+    "flaxen": 0.08,
+    "pangare": 0.15,
+    "rabicano": 0.05
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 500, "status": "derived"},
+    "sooty": {"value": 433, "status": "derived"},
+    "pangare": {"value": 396, "status": "derived"},
+    "flaxen": {"value": 359, "status": "derived"}
+  },
+  "shadeBias": {
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
+    "Black": {"standard": 0.77, "faded": 0.23},
+    "Bay Dun": {"standard": 1.0},
+    "Red Dun": {"standard": 1.0},
+    "Grulla": {"standard": 1.0}
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 1.0,
+    "snowflakeProbabilityMultiplier": 0.0,
+    "frostProbabilityMultiplier": 0.0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": { "mean": 72, "stdDev": 7 },
+      "neck": { "mean": 67, "stdDev": 7 },
+      "shoulders": { "mean": 68, "stdDev": 7 },
+      "back": { "mean": 78, "stdDev": 6 },
+      "hindquarters": { "mean": 72, "stdDev": 6 },
+      "legs": { "mean": 81, "stdDev": 6 },
+      "hooves": { "mean": 89, "stdDev": 5 },
+      "topline": { "mean": 76, "stdDev": 7 }
+    },
+    "gaits": {
+      "walk": { "mean": 81, "stdDev": 7 },
+      "trot": { "mean": 78, "stdDev": 8 },
+      "canter": { "mean": 68, "stdDev": 8 },
+      "gallop": { "mean": 63, "stdDev": 8 },
+      "gaiting": null
+    },
+    "isGaitedBreed": false
+  },
+  "temperamentWeights": {
+    "Spirited": 6,
+    "Nervous": 3,
+    "Calm": 15,
+    "Bold": 12,
+    "Steady": 21,
+    "Willing": 19,
+    "Independent": 12,
+    "Reactive": 4,
+    "Stubborn": 4,
+    "Driven": 3,
+    "Lazy": 1,
+    "Aggressive": 0
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();
