@@ -60,6 +60,26 @@ function owedCondition(week) {
 }
 
 /**
+ * The accounts (alias u) an apply would owe a weekly task reward: a SQL condition for the
+ * apply's one ascending-id lock pass (lockApplyAccountsTx), or null when no published week
+ * lies wholly inside the window. Locking them there, before any write, is what keeps the
+ * owed rows below consistent with a player's own claim, which takes its account lock first
+ * (Equoria-m1wpx slice 5 review note). The owed set can only shrink while the apply waits.
+ * @param {object} client prisma or a transaction
+ * @param {{ start: Date, end: Date, startDate: string, endDate: string }} window
+ */
+export async function owedWeeklyRewardPlayers(client, window) {
+  const weeks = await coveredWeeks(client, window);
+  if (weeks.length === 0) {
+    return null;
+  }
+  return Prisma.join(
+    weeks.map(week => Prisma.sql`(${owedCondition(week)})`),
+    ' OR ',
+  );
+}
+
+/**
  * How many owed rewards an apply would write now (preview; reads only).
  * @param {object} client prisma or a transaction
  * @param {{ start: Date, end: Date, startDate: string, endDate: string }} window
@@ -75,7 +95,8 @@ export async function countOwedWeeklyRewards(client, window) {
 }
 
 /**
- * Write the owed rewards inside the apply transaction. Returns how many were written.
+ * Write the owed rewards inside the apply transaction. Returns how many were written. The
+ * caller has already locked every account written here (owedWeeklyRewardPlayers).
  * @param {object} tx
  * @param {number} timeBackId
  * @param {{ start: Date, end: Date, startDate: string, endDate: string }} window

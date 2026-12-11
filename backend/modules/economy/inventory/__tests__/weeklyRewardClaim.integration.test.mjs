@@ -112,7 +112,7 @@ async function expectRefused(promise, code) {
 beforeAll(async () => {
   await removeLeftoverWeeklyFixtures(prisma, themeMonthKey);
   const theme = await prisma.seasonalTheme.create({
-    data: { monthKey: themeMonthKey, name: 'Midsummer Parade' },
+    data: { monthKey: themeMonthKey, name: 'Midsummer Parade', status: 'published', publishedAt: new Date() },
   });
   themeId = theme.id;
   cleanup.add(() => removeWeeklyFixtures(prisma, { setIds, themeMonthKey }), 'weeklyFixtures');

@@ -94,7 +94,9 @@ beforeAll(async () => {
 
   await prisma.gameControl.deleteMany({ where: { id: 1 } });
   await removeLeftoverWeeklyFixtures(prisma, themeMonthKey);
-  const theme = await prisma.seasonalTheme.create({ data: { monthKey: themeMonthKey, name: 'TestFixture-tb-owed' } });
+  const theme = await prisma.seasonalTheme.create({
+    data: { monthKey: themeMonthKey, name: 'TestFixture-tb-owed', status: 'published', publishedAt: new Date() },
+  });
   const entries = [['trainHorse', 1]];
   // Claim deadlines long past: an owed reward has none.
   const claimClosesAt = {

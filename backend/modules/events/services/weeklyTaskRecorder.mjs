@@ -183,7 +183,7 @@ export async function recordWeeklyTaskProgressTx(tx, event) {
 export async function readWeeklyTaskProgress(db, { userId, weekKey }) {
   const set = await db.weeklyTaskSet.findUnique({
     where: { weekKey },
-    include: { ...setWithTasks, theme: { select: { name: true } } },
+    include: { ...setWithTasks, theme: { select: { name: true, status: true } } },
   });
   if (!set) {
     return null;
@@ -199,6 +199,7 @@ export async function readWeeklyTaskProgress(db, { userId, weekKey }) {
     setId: set.id,
     weekKey: set.weekKey,
     themeName: set.theme.name,
+    themePublished: set.theme.status === 'published',
     rewardItemId: set.rewardItemId,
     claimClosesAt: set.claimClosesAt,
     progress: evaluateSet(set, userId, events),

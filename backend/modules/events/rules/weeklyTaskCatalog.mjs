@@ -25,6 +25,9 @@ export const weeklyUnlockCount = 4;
 /** The population the unlock count is validated against (Q-DESK-578). Stored with each set. */
 export const weeklyBaselineRule = 'oneHorseGroomRiderTrainerCoins';
 
+/** The version of the allowed-kind list a published week was validated against (Q-DESK-575). */
+export const weeklyTaskPoolVersion = 'allowedKinds-2026-12-11';
+
 const plural = (count, one, many) => (count === 1 ? one : many);
 
 const catalogEntries = [

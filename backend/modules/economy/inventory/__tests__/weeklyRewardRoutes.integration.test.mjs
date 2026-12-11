@@ -74,7 +74,7 @@ const inventoryOf = async userId =>
 beforeAll(async () => {
   await removeLeftoverWeeklyFixtures(prisma, themeMonthKey);
   const theme = await prisma.seasonalTheme.create({
-    data: { monthKey: themeMonthKey, name: 'Harvest Fair' },
+    data: { monthKey: themeMonthKey, name: 'Harvest Fair', status: 'published', publishedAt: new Date() },
   });
   cleanup.add(() => removeWeeklyFixtures(prisma, { setIds, themeMonthKey }), 'weeklyFixtures');
   const set = await makeWeeklySet(prisma, {

@@ -42,6 +42,7 @@ const refusalMessages = Object.freeze({
   noWeek: 'There are no tasks for that week.',
   notUnlocked: 'Finish more of this week’s tasks to claim the reward.',
   closed: 'The time to claim this week’s reward has passed.',
+  notPublished: 'This week’s reward is not available yet.',
 });
 
 /** A claim that cannot be made. `code` is one of noWeek, notUnlocked, closed. */
@@ -57,6 +58,10 @@ const rewardPiece = itemId => {
   const item = allTackItems().find(candidate => candidate.id === itemId);
   return item ? { name: item.name, description: item.description ?? null } : null;
 };
+
+/** The theme is published and the reward piece still resolves in the tack catalogue. */
+const isReleased = snapshot =>
+  snapshot.themePublished && rewardPiece(snapshot.rewardItemId) !== null;
 
 /** The player-facing view of one week: authored labels only, never kinds or ids. */
 function describeWeek(snapshot, claim, now, owed = null) {
@@ -93,7 +98,9 @@ export async function getWeeklyRewardView({ userId, weekKey, now = new Date() })
     return null;
   }
   const snapshot = await readWeeklyTaskProgress(prisma, { userId, weekKey });
-  if (!snapshot) {
+  // A week whose theme is not published, or whose piece is not in the catalogue, is not
+  // shown: the Head Admin has not released it (Equoria-m1wpx slice 5).
+  if (!snapshot || !isReleased(snapshot)) {
     return null;
   }
   const claim = await prisma.weeklyRewardClaim.findFirst({
@@ -111,7 +118,7 @@ export async function getWeeklyRewardView({ userId, weekKey, now = new Date() })
  * Claim one week's reward.
  * @param {{ userId: string, weekKey: string, now?: Date }} input
  * @returns {Promise<{ alreadyClaimed: boolean, claimId: string, week: object }>}
- * @throws {WeeklyRewardRefusedError} noWeek, notUnlocked or closed.
+ * @throws {WeeklyRewardRefusedError} noWeek, notPublished, notUnlocked or closed.
  */
 export async function claimWeeklyReward({ userId, weekKey, now = new Date() }) {
   if (typeof userId !== 'string' || userId === '' || !isWeeklyTaskWeekKey(weekKey)) {
@@ -125,6 +132,9 @@ export async function claimWeeklyReward({ userId, weekKey, now = new Date() }) {
       const snapshot = await readWeeklyTaskProgress(tx, { userId, weekKey });
       if (!snapshot) {
         throw new WeeklyRewardRefusedError('noWeek');
+      }
+      if (!isReleased(snapshot)) {
+        throw new WeeklyRewardRefusedError('notPublished');
       }
 
       const existing = await tx.weeklyRewardClaim.findFirst({

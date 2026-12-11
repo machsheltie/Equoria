@@ -39,6 +39,7 @@ import {
 import {
   countOwedWeeklyRewards,
   grantOwedWeeklyRewardsTx,
+  owedWeeklyRewardPlayers,
   owedRewardsSummaryKey,
   removeOwedWeeklyRewardsTx,
 } from './timeBackWeeklyRewards.mjs';
@@ -291,7 +292,7 @@ export async function applyTimeBack({ actor, input, proof }, now = new Date()) {
       }
       // Every account it writes, the Owner's (code check) included, in one
       // ascending-id pass before any other row (Equoria-puj1e.5.4).
-      await lockApplyAccountsTx(tx, actor.id, window);
+      await lockApplyAccountsTx(tx, actor.id, window, await owedWeeklyRewardPlayers(tx, window));
       const owner = await consumeFreshCodeTx(tx, actor, proof);
       const horsesUnretired = await countHorsesUnretired(tx, w);
       const runs = await jobRunsInWindow(tx, window);

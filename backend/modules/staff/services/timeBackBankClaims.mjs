@@ -113,16 +113,19 @@ async function lockAccountsInIdOrderTx(tx, ownerId, players) {
   await tx.$queryRaw(side('>'));
 }
 
-/** Apply: the Owner and every player owed a claim for a week inside `window`. */
-export function lockApplyAccountsTx(tx, ownerId, window) {
-  const weeks = bankWeeksInside(window.start, window.end);
-  const players =
-    weeks.length === 0
-      ? Prisma.sql`FALSE`
-      : Prisma.join(
-          weeks.map(week => Prisma.sql`(${owedCondition(week)})`),
-          ' OR ',
-        );
+/**
+ * Apply: the Owner, every player owed a claim for a week inside `window`, and every
+ * player owed a weekly task reward (`weeklyRewardPlayers`, a condition on alias u from
+ * timeBackWeeklyRewards, or null): one ascending-id pass for all of them.
+ */
+export function lockApplyAccountsTx(tx, ownerId, window, weeklyRewardPlayers = null) {
+  const conditions = bankWeeksInside(window.start, window.end).map(
+    week => Prisma.sql`(${owedCondition(week)})`,
+  );
+  if (weeklyRewardPlayers) {
+    conditions.push(Prisma.sql`(${weeklyRewardPlayers})`);
+  }
+  const players = conditions.length === 0 ? Prisma.sql`FALSE` : Prisma.join(conditions, ' OR ');
   return lockAccountsInIdOrderTx(tx, ownerId, players);
 }
 

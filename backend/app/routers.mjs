@@ -78,6 +78,7 @@ import tackShopRoutes from '../modules/economy/tackShop/routes/tackShopRoutes.mj
 import farrierRoutes from '../modules/economy/farrier/routes/farrierRoutes.mjs';
 // Equoria-m1wpx: the player's weekly tasks and reward claim.
 import weeklyRewardRoutes from '../modules/economy/inventory/routes/weeklyRewardRoutes.mjs';
+import weeklyTaskAdminRoutes from '../modules/economy/inventory/routes/weeklyTaskAdminRoutes.mjs';
 import feedShopRoutes from '../modules/economy/feedShop/routes/feedShopRoutes.mjs';
 import inventoryRoutes from '../modules/economy/inventory/routes/inventoryRoutes.mjs';
 import forumRoutes from '../modules/community/routes/forumRoutes.mjs';
@@ -322,6 +323,8 @@ export function buildRouters() {
   // Equoria-wbt8l: the News Desk; per-type rules live in the news module.
   adminRouter.use('/news', newsDeskRoutes);
   adminRouter.use('/custom-barns', adminCustomBarnRouter);
+  // Equoria-m1wpx: the Head Admin's weekly task and theme publishing (owner only).
+  adminRouter.use('/weekly-tasks', weeklyTaskAdminRoutes);
   adminRouter.use('/', adminRoutes);
 
   // STAFF ROUTES (Equoria-puj1e.1) — the Steward's Office API. Deliberately

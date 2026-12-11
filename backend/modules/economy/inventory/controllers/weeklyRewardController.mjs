@@ -15,7 +15,12 @@ import {
   WeeklyRewardRefusedError,
 } from '../services/weeklyRewardClaim.mjs';
 
-const refusalStatus = Object.freeze({ noWeek: 404, notUnlocked: 409, closed: 409 });
+const refusalStatus = Object.freeze({
+  noWeek: 404,
+  notPublished: 404,
+  notUnlocked: 409,
+  closed: 409,
+});
 
 /** The Monday key of the week before `weekKey` (the week whose reward may still be open). */
 const previousWeekKeyOf = weekKey => {

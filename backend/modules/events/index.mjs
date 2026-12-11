@@ -16,6 +16,7 @@ export {
   weeklyTaskCount,
   weeklyUnlockCount,
   weeklyBaselineRule,
+  weeklyTaskPoolVersion,
   weeklyTaskCatalog,
   weeklyTaskKinds,
   isWeeklyTaskKind,
