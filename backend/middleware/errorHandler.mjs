@@ -101,7 +101,7 @@ const errorHandler = (err, req, res, next) => {
   }
 
   // Equoria-e31ko.1: a body over a parser's limit (the route-scoped 2 KB avatar cap, or the global
-  // 10 MB one) is a 413 the player can act on, not a 500.
+  // 10 MB one) already carries status 413; this gives it a plain message the player can act on.
   if (err.type === 'entity.too.large') {
     error = new AppError('That request is too large', 413);
   }
