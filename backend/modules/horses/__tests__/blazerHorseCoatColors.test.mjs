@@ -37,9 +37,12 @@ describe('Blazer horse coat colors (Equoria-3hsla)', () => {
 
   beforeAll(() => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Blazer horse.txt'));
+    // Genotypes and phenotype shade rolls draw from separate seeded streams, so a change in how many
+    // draws a coat's shade roll takes (seal brown, Q-DESK-672) cannot reshuffle the genotype sample.
     const rng = seededRng(20261211);
+    const shadeRng = seededRng(20261212);
     for (let i = 0; i < rolls; i++) {
-      const phenotype = calculateBreedPhenotype(generateGenotype(profile, rng), profile, rng);
+      const phenotype = calculateBreedPhenotype(generateGenotype(profile, rng), profile, shadeRng);
       for (const flag of [
         'isAppaloosa',
         'isWhite',
@@ -66,7 +69,7 @@ describe('Blazer horse coat colors (Equoria-3hsla)', () => {
     const roans = names(name => name.endsWith('Roan'));
     expect(roans).toEqual(expect.arrayContaining(['Bay Roan', 'Blue Roan', 'Red Roan']));
     near(roans, 3, 0.15);
-    near(['Bay Roan', 'Seal Brown Roan'], 1.12, 0.15);
+    near(['Bay Roan', 'Seal Brown Roan'], 1.12, 0.12);
     near(['Red Roan'], 0.82, 0.12);
     near(['Blue Roan'], 0.55, 0.1);
   });
@@ -75,7 +78,7 @@ describe('Blazer horse coat colors (Equoria-3hsla)', () => {
     const silvers = names(name => name.includes('Silver'));
     expect(silvers).toEqual(expect.arrayContaining(['Silver Bay', 'Silver Seal', 'Silver Black']));
     near(silvers, 2.7, 0.15);
-    near(['Silver Bay', 'Silver Seal'], 1.52, 0.15);
+    near(['Silver Bay', 'Silver Seal'], 1.52, 0.12);
     near(['Silver Black'], 0.68, 0.1);
   });
 
