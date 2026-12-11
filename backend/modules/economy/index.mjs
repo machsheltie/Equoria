@@ -42,6 +42,14 @@ export {
   withCategoryLabel,
 } from './tackShop/services/tackBonusLabels.mjs';
 export { tackCountsIn, tackItemPoints } from './tackShop/services/tackWearRules.mjs';
+// Equoria-s6ctz: the one theme-item release gate (Premium T-13, Seasonal T-12). Every writer
+// that publishes or awards a theme piece calls it; the show-prize writer, when built, must too.
+export {
+  assertThemeItemReleasable,
+  isThemeItemReleasable,
+  themeItemReleaseProblem,
+  ThemeItemNotReleasableError,
+} from './tackShop/services/themeItemReleaseGate.mjs';
 // Equoria-szhht: crafted tack's effect text through a port the app layer fills.
 export {
   authoredTackName,

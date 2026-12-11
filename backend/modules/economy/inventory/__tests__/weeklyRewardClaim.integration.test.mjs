@@ -27,7 +27,7 @@ const tag = () => randomBytes(5).toString('hex');
 const themeMonthKey = '2099-06';
 const weekOne = '2099-06-01';
 const weekTwo = '2099-06-08';
-const rewardItemId = 'snowflake-parade-tack';
+const rewardItemId = 'dressage-saddle';
 const memoryCeilingBytes = 1.5 * 1024 * 1024 * 1024;
 
 // An Eastern wall-clock instant in June 2099 (EDT is UTC-4).
@@ -162,7 +162,7 @@ describe('weekly reward claim (Equoria-m1wpx slice 3)', () => {
     expect(inventory[0]).toMatchObject({
       id: claims[0].inventoryRecordId,
       itemId: rewardItemId,
-      name: 'Snowflake Parade Tack',
+      name: 'Dressage Saddle',
       quantity: 1,
       origin: 'weeklyReward',
       originRef: claims[0].id,
@@ -177,11 +177,11 @@ describe('weekly reward claim (Equoria-m1wpx slice 3)', () => {
 
     // The player-facing answer carries authored labels and the piece's name, no code names.
     expect(result.week.claimed).toBe(true);
-    expect(result.week.reward.name).toBe('Snowflake Parade Tack');
+    expect(result.week.reward.name).toBe('Dressage Saddle');
     expect(result.week.tasks.map(task => task.label)).toEqual(
       expect.arrayContaining(['Groom your horses on 2 different days']),
     );
-    expect(JSON.stringify(result.week)).not.toMatch(/groomDays|trainHorse|snowflake-parade-tack/);
+    expect(JSON.stringify(result.week)).not.toMatch(/groomDays|trainHorse|dressage-saddle/);
   });
 
   it('refuses at three of five and grants nothing', async () => {
@@ -376,11 +376,11 @@ describe('weekly reward claim (Equoria-m1wpx slice 3)', () => {
       unlocked: false,
       claimed: false,
       claimOpen: true,
-      reward: { name: 'Snowflake Parade Tack' },
+      reward: { name: 'Dressage Saddle' },
     });
     expect(before.tasks).toHaveLength(5);
     expect(before.tasks.every(task => typeof task.label === 'string' && task.label.length > 0)).toBe(true);
-    expect(JSON.stringify(before)).not.toMatch(/groomDays|trainHorse|enterShows|snowflake-parade-tack/);
+    expect(JSON.stringify(before)).not.toMatch(/groomDays|trainHorse|enterShows|dressage-saddle/);
     expect(await getWeeklyRewardView({ userId: player.id, weekKey: '2099-06-22' })).toBeNull();
   });
 

@@ -34,6 +34,7 @@ import {
   weeklyTaskLabel,
 } from '../../../events/index.mjs';
 import { allTackItems } from '../../tackShop/services/tackInventory.mjs';
+import { isThemeItemReleasable } from '../../tackShop/services/themeItemReleaseGate.mjs';
 import { grantInventoryItemTx } from './inventoryGrant.mjs';
 
 export const weeklyRewardOrigin = 'weeklyReward';
@@ -59,9 +60,13 @@ const rewardPiece = itemId => {
   return item ? { name: item.name, description: item.description ?? null } : null;
 };
 
-/** The theme is published and the reward piece still resolves in the tack catalogue. */
+/**
+ * The theme is published and the reward piece passes the shared theme-item release gate
+ * (design R-05, T-12; Equoria-s6ctz): a piece whose scorer is not built is never granted,
+ * even from a set written before the gate reached every writer.
+ */
 const isReleased = snapshot =>
-  snapshot.themePublished && rewardPiece(snapshot.rewardItemId) !== null;
+  snapshot.themePublished && isThemeItemReleasable(snapshot.rewardItemId);
 
 /** The player-facing view of one week: authored labels only, never kinds or ids. */
 function describeWeek(snapshot, claim, now, owed = null) {
@@ -120,7 +125,7 @@ export async function getWeeklyRewardView({ userId, weekKey, now = new Date() })
 
 /**
  * The weeks an outage owes this player and they have not claimed, oldest first. Only a
- * released week is listed (its theme published, its piece in the catalogue), the same
+ * released week is listed (its theme published, its piece through the release gate), the same
  * rule the claim applies. Authored words only; the week key is what the claim route needs.
  * @param {{ userId: string }} input
  * @returns {Promise<Array<{ weekKey: string, themeName: string,
@@ -135,7 +140,8 @@ export async function listOwedWeeklyRewards({ userId }) {
     orderBy: { set: { weekKey: 'asc' } },
   });
   return rows.flatMap(({ set }) => {
-    const reward = rewardPiece(set.rewardItemId);
+    // Listed only when the claim would grant it: the same gate the claim applies.
+    const reward = isThemeItemReleasable(set.rewardItemId) ? rewardPiece(set.rewardItemId) : null;
     return reward
       ? [{ weekKey: set.weekKey, themeName: set.theme.name, reward, claimable: true }]
       : [];

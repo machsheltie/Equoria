@@ -44,7 +44,7 @@ const { makeUser, createdUserIds } = createUserFactory('sttbowed');
 const themeMonthKey = '2026-02';
 const window = { start: '2026-02-01T12:00', end: '2026-02-18T12:00' };
 const owedKey = 'WeeklyRewardOwed.rows';
-const rewardItemId = 'snowflake-parade-tack';
+const rewardItemId = 'dressage-saddle';
 const [startedWeek, firstWeek, secondWeek, endingWeek] = ['2026-01-26', '2026-02-02', '2026-02-09', '2026-02-16'];
 const memoryCeilingBytes = 1.5 * 1024 * 1024 * 1024;
 
@@ -227,7 +227,7 @@ describe('An outage and the weekly reward owed', () => {
     expect(first.status).toBe(200);
     expect(first.body.data).toMatchObject({
       alreadyClaimed: false,
-      week: { reward: { name: 'Snowflake Parade Tack' } },
+      week: { reward: { name: 'Dressage Saddle' } },
     });
 
     const claims = await prisma.weeklyRewardClaim.findMany({ where: { userId: players.lost.id } });

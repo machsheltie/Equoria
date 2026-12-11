@@ -81,7 +81,7 @@ beforeAll(async () => {
     weekKey,
     themeId: theme.id,
     unlockCount: 2,
-    rewardItemId: 'snowflake-parade-tack',
+    rewardItemId: 'dressage-saddle',
     entries: [
       ['trainHorse', 1],
       ['shoeHorse', 1],
@@ -164,7 +164,7 @@ describe('GET /weekly-tasks', () => {
       unlocked: false,
       claimed: false,
       claimOpen: true,
-      reward: { name: 'Snowflake Parade Tack' },
+      reward: { name: 'Dressage Saddle' },
     });
     expect(week.tasks.map(task => task.label)).toEqual([
       'Train a horse this week',
@@ -173,7 +173,7 @@ describe('GET /weekly-tasks', () => {
     ]);
     expect(week.tasks.map(task => task.done)).toEqual([true, false, false]);
     expect(JSON.stringify(res.body)).not.toMatch(
-      /trainHorse|shoeHorse|enterShows|snowflake-parade-tack|"kind"|rewardItemId|userId|claimId/,
+      /trainHorse|shoeHorse|enterShows|dressage-saddle|"kind"|rewardItemId|userId|claimId/,
     );
   });
 
@@ -215,8 +215,8 @@ describe('POST /weekly-tasks/claim', () => {
     const first = await send('post', '/api/v1/weekly-tasks/claim', players.done).send({ weekKey });
     expect(first.status).toBe(200);
     expect(first.body.data).toMatchObject({ alreadyClaimed: false });
-    expect(first.body.data.week).toMatchObject({ claimed: true, reward: { name: 'Snowflake Parade Tack' } });
-    expect(JSON.stringify(first.body)).not.toMatch(/snowflake-parade-tack|claimId|originRef/);
+    expect(first.body.data.week).toMatchObject({ claimed: true, reward: { name: 'Dressage Saddle' } });
+    expect(JSON.stringify(first.body)).not.toMatch(/dressage-saddle|claimId|originRef/);
 
     const second = await send('post', '/api/v1/weekly-tasks/claim', players.done).send({ weekKey });
     expect(second.status).toBe(200);

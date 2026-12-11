@@ -25,10 +25,10 @@
  *    be fixed; its items, draft or published, change only before its month starts (and no
  *    theme is created once its month has started), and never drop a piece a week uses.
  *
- * Release gate (design T-12, the shared gate is not built yet): the reward and every theme
- * item must be a tack catalogue piece that scores today (not `comingSoon`, not cosmetic),
- * because a piece scores exactly like its ordinary twin (Q-DESK-579). Parade decorations
- * wait for the parade scorer (design T-07). Attire is not tack and is refused.
+ * Release gate (design T-12, Equoria-s6ctz): the reward and every theme item pass the shared
+ * theme-item release gate (tackShop/services/themeItemReleaseGate.mjs), because a piece
+ * scores exactly like its ordinary twin (Q-DESK-579). Parade decorations wait for the
+ * parade scorer (design T-07). Attire is not tack and is refused.
  *
  * Every write is one Prisma transaction that locks the theme row first (serialising theme
  * edits and set writes), and records the staff log entry in the same transaction.
@@ -52,6 +52,11 @@ import {
 } from '../../../events/index.mjs';
 import { recordStaffActionTx } from '../../../staff/index.mjs';
 import { allTackItems } from '../../tackShop/services/tackInventory.mjs';
+import {
+  assertThemeItemReleasable,
+  ThemeItemNotReleasableError,
+  themeItemReleaseProblem,
+} from '../../tackShop/services/themeItemReleaseGate.mjs';
 
 export const weeklyTaskScheduleCapability = 'seasonal.schedule';
 
@@ -84,16 +89,19 @@ function monthBounds(monthKey) {
   return { startsAt: startOfGameDayIndex(first), endsAt: startOfGameDayIndex(next) };
 }
 
-/** Why a catalogue id may not be a theme piece or a weekly reward, or null when it may. */
-export function releaseGateProblem(itemId) {
-  const item = allTackItems().find(candidate => candidate.id === itemId);
-  if (!item) {
-    return 'That piece is not in the tack catalogue.';
+/** The shared release gate's verdict (Equoria-s6ctz) as a message, or null; kept for readers of the contract. */
+export const releaseGateProblem = themeItemReleaseProblem;
+
+/** Run the shared release gate; a refusal becomes a 422 under `code` that names the piece. */
+export function requireReleasable(itemId, code) {
+  try {
+    assertThemeItemReleasable(itemId);
+  } catch (error) {
+    if (error instanceof ThemeItemNotReleasableError) {
+      throw refuse(422, code, error.message);
+    }
+    throw error;
   }
-  if (item.comingSoon || item.isCosmetic) {
-    return `${item.name} does not score yet, so it cannot be a theme piece or a weekly reward.`;
-  }
-  return null;
 }
 
 const itemName = itemId => allTackItems().find(item => item.id === itemId)?.name ?? null;
@@ -159,10 +167,7 @@ function validateThemeItems(itemIds) {
     throw refuse(400, 'themeItems', 'Theme pieces are a list of distinct tack piece ids.');
   }
   for (const id of itemIds) {
-    const problem = releaseGateProblem(id);
-    if (problem) {
-      throw refuse(422, 'themeItemRefused', problem);
-    }
+    requireReleasable(id, 'themeItemRefused');
   }
 }
 
@@ -304,10 +309,7 @@ async function publishThemeTx(tx, { actor, monthKey, now }) {
     );
   }
   for (const item of theme.items) {
-    const problem = releaseGateProblem(item.itemId);
-    if (problem) {
-      throw refuse(422, 'themeItemRefused', problem);
-    }
+    requireReleasable(item.itemId, 'themeItemRefused');
   }
   const before = describeTheme(theme);
   const updated = await tx.seasonalTheme.update({
@@ -338,6 +340,9 @@ export async function publishTheme({ actor, monthKey, now: givenNow }) {
 /** Validate one week's tasks and reward before any transaction; returns what the write needs. */
 function prepareWeekSet({ weekKey, rewardItemId, tasks }) {
   const bounds = weeklyTaskWeekBounds(weekKey);
+  if (tasks !== undefined && tasks !== null && !Array.isArray(tasks)) {
+    throw refuse(400, 'tasks', 'A week’s tasks are a list of five tasks.');
+  }
   const list = (tasks ?? suggestWeeklyTasks(weekKey).tasks).map(task => ({
     kind: task?.kind,
     target: task?.target,
@@ -353,10 +358,7 @@ function prepareWeekSet({ weekKey, rewardItemId, tasks }) {
   if (typeof rewardItemId !== 'string' || rewardItemId === '') {
     throw refuse(400, 'rewardItem', 'Choose the theme piece that is this week’s reward.');
   }
-  const gate = releaseGateProblem(rewardItemId);
-  if (gate) {
-    throw refuse(422, 'rewardRefused', gate);
-  }
+  requireReleasable(rewardItemId, 'rewardRefused');
   const { weekKey: followingWeekKey } = currentWeeklyTaskWeek(
     new Date(bounds.endsAt.getTime() + 12 * 3_600_000),
   );

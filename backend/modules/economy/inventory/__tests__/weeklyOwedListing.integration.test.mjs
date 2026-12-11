@@ -116,7 +116,7 @@ beforeAll(async () => {
       weekKey: key,
       themeId,
       unlockCount: 2,
-      rewardItemId: 'snowflake-parade-tack',
+      rewardItemId: 'dressage-saddle',
       entries,
     });
     setIds.push(set.id);
@@ -162,7 +162,7 @@ describe('owed weeks listing', () => {
       expect(typeof week.reward.name).toBe('string');
       expect(week.reward.name.length).toBeGreaterThan(0);
       expect(Object.keys(week).sort()).toEqual(['claimable', 'reward', 'themeName', 'weekKey']);
-      expect(JSON.stringify(week)).not.toMatch(/snowflake-parade-tack|trainHorse|shoeHorse/);
+      expect(JSON.stringify(week)).not.toMatch(/dressage-saddle|trainHorse|shoeHorse/);
     }
   });
 

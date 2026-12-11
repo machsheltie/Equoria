@@ -14,12 +14,12 @@ import {
   weeklyTaskWeekKeysForMonth,
 } from '../../../events/index.mjs';
 import { allTackItems } from '../../tackShop/services/tackInventory.mjs';
+import { isThemeItemReleasable } from '../../tackShop/services/themeItemReleaseGate.mjs';
 import {
   describeSet,
   describeTheme,
   isThemeMonthKey,
   refuse,
-  releaseGateProblem,
   setInclude,
   themeInclude,
 } from './weeklyTaskPublishing.mjs';
@@ -95,7 +95,7 @@ export function readOptions() {
       };
     }),
     pieces: allTackItems()
-      .filter(item => releaseGateProblem(item.id) === null)
+      .filter(item => isThemeItemReleasable(item.id))
       .map(item => ({ itemId: item.id, name: item.name, category: item.category })),
   };
 }
