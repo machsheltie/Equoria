@@ -78,6 +78,42 @@ describe('American Cream Draft coat colors (Equoria-2nchm)', () => {
     near(['Amber Cream Champagne', 'Classic Cream Champagne', 'Sable Cream Champagne'], 0.22, 0.06);
   });
 
+  // Plain Seal Brown (Codex 1214a, finding 7): a horse with no Cream and no Champagne whose base is
+  // seal brown. The two expected shares below are hand-computed from the breed's seed weights
+  // (never read from the table under test), so a phenotype regression that drops plain Seal Brown
+  // while the cream and champagne assertions stay green fails here.
+  //   Seal Brown needs E_ (not e/e), an At genotype that shows (At/At or At/a; A/At shows Bay), no
+  //   Champagne copy and no Cream copy. Each locus rolls on its own, so the shares multiply:
+  //     E_Extension  E/e 0.10 + E/E 0.02                        = 0.12
+  //     A_Agouti     At/At 0.006 + At/a 0.06                    = 0.066
+  //     Ch_Champagne n/n                                        = 0.08
+  //     Cr_Cream     n/n                                        = 0.98
+  //     0.12 x 0.066 x 0.08 x 0.98 = 0.000620928, i.e. 0.0621 percent of the whole breed.
+  //   The Bay family is the same horses with any showing Agouti genotype: the Bay A genotypes
+  //   A/A 0.096 + A/a 0.24 + A/At 0.048 = 0.384 plus the seal genotypes 0.066 = 0.45, so Seal Brown
+  //   is 0.066 / 0.45 = 14.67 percent of the Bay family (the E, Champagne and Cream factors cancel).
+  //   Tolerances are about three standard deviations of the seeded sample (100000 rolls): about 62
+  //   Seal Browns, sd 7.9 horses = 0.024 percentage points; about 423 Bay-family horses, sd 0.017 of
+  //   the share, tolerance 0.053. A breed that lost its plain Seal Brown (0 percent) or half of it
+  //   misses both.
+  const sealBrownNames = [
+    'Light Seal Brown',
+    'Standard Seal Brown',
+    'Dark Seal Brown',
+    'Chocolate Seal Brown',
+    'Mahogany Seal Brown',
+    'Black Seal Brown',
+    'Sealskin',
+  ];
+  const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay'];
+
+  it('rolls plain Seal Brown inside the Bay family, at 0.0621 of the breed and 14.67 percent of Bay', () => {
+    near(sealBrownNames, 0.0621, 0.024);
+    const bayFamily = share([...bayNames, ...sealBrownNames]);
+    expect(bayFamily).toBeGreaterThan(0);
+    expect(Math.abs(share(sealBrownNames) / bayFamily - 0.066 / 0.45)).toBeLessThan(0.053);
+  });
+
   it('lets Cream land on the horses without Champagne at about 0.2 (palomino, buckskin, smoky black)', () => {
     near(creamWithoutChampagneNames, 0.16, 0.06);
   });
