@@ -224,6 +224,33 @@ the lock in `backend/scripts/gate-lock.mjs`, whose scope limits are documented
 in that file; the hook does not take that lock, because a changed sentinel that
 starts the sharded runner would then deadlock against it.
 
+## Backend memory records (Equoria-8yra7)
+
+Backend Tests shard 2 once failed a 1.5 GB RSS check that the Windows laptop
+(Node 24) cannot reproduce, so every CI backend run records its own memory.
+When `CI` is set, `PrismaCleanupEnvironment` calls
+`backend/__tests__/helpers/ciMemoryRecorder.mjs`, which appends one JSON line at
+each test file's setup (after the per-file garbage collection) and at its
+teardown to `backend/test-results/memory-<pid>.jsonl`, one file per Jest
+process. It never throws into the run and does nothing outside CI.
+`test.yml` uploads the files on every shard run, green or red, as the artifact
+`backend-memory-shard-<n>` (7 days).
+
+Each line: `time`, `pid`, `phase` (`setup` or `teardown`), `testPath`, and bytes
+for `rss`, `heapUsed`, `heapTotal`, `external`, `arrayBuffers`, plus on Linux
+`VmRSS`, `VmHWM`, `RssAnon`, `RssFile` from `/proc/self/status`.
+
+To read it, download the artifact from the failed run and look at one pid's
+file in time order. `RssAnon` rising while `heapUsed` stays flat is native or
+malloc memory (Prisma engine, glibc arenas), not a JS leak. `heapUsed` rising
+is retained JavaScript. A `teardown` line minus the same file's `setup` line is
+what that file itself grew by; a `setup` line minus the previous file's `setup`
+line is what it left behind. To list the lines in order:
+
+```bash
+cat memory-*.jsonl | jq -s 'sort_by(.pid,.time) | map({testPath,phase,rss,heapUsed,RssAnon})' | less
+```
+
 ## Railway invariant
 
 `.railway/railway.ts` (Railway Infrastructure as Code) owns the production build, start, healthcheck and restart policy. The builder is Railpack (native Node build, no repository Dockerfile since 2026-09-30, Equoria-6q7cf); its `buildCommand` is `npm run build:production`, the same fail-fast command the CI `production-build` job runs, and the start command uses repository-relative paths because Railpack runs it from the app directory. The backend serves `frontend/dist` directly; nothing is copied into `backend/public`. Known CLI quirk (5.58.0): the plan renders `builder: 'RAILPACK'` as `null` and the apply treats null as no change, so the file keeps the plan clean but cannot move a service off `DOCKERFILE`; that switch is an `environmentPatchCommit` through `railway api` (the exact command is in the file's comment), verified by reading `environment { config }`. Railway does not read it at deploy time: a change takes effect only after `railway config plan` is reviewed and `railway config apply` is run against the linked project, so an edit without an apply is drift, not a deployment change. Prisma migration deployment must succeed before the backend starts; a non-zero migration exit must abort deployment. Preserve the direct/pooler URL behavior already encoded there and verify changes against the doctrine check that enforces fail-fast migration startup. The former `railway.toml` (Config as Code) is deprecated by Railway and was migrated on 2026-09-22; do not recreate it.

@@ -30,6 +30,7 @@ import { TestEnvironment as NodeEnvironment } from 'jest-environment-node';
 import { cleanupPrismaInstances } from '../../../packages/database/prismaTestLifecycle.mjs';
 import { guardTestDatabase } from './testDatabaseGuard.mjs';
 import { gameWideSuiteLockForFile } from '../../__tests__/helpers/gameWideSuiteLock.mjs';
+import { recordFileMemory } from '../../__tests__/helpers/ciMemoryRecorder.mjs';
 
 // Second, independent retainer (Equoria-k09r9, heap-snapshot retainer path
 // 2026-09-14): V8's compilation cache keeps each compiled script together with
@@ -341,6 +342,9 @@ export default class PrismaCleanupEnvironment extends NodeEnvironment {
     // Jest has released the previous file by now (it still holds it during
     // that file's teardown), so this sweep can reclaim it. See the header note.
     collectFinishedFiles();
+    // Equoria-8yra7: in CI only, one line per file of what is resident after the
+    // sweep above (see ciMemoryRecorder.mjs). Never throws.
+    recordFileMemory(this._testPath, 'setup');
     await super.setup();
     // Equoria-8w3ax: every backend config, worker and lane passes here before a
     // test file runs; refuse any database that is not a local test database.
@@ -355,6 +359,10 @@ export default class PrismaCleanupEnvironment extends NodeEnvironment {
 
   async teardown() {
     const failures = [];
+
+    // Equoria-8yra7: the file has finished; what it grew by is this line minus
+    // its setup line (CI only, never throws).
+    recordFileMemory(this._testPath, 'teardown');
 
     // Equoria-qe0b0 / Equoria-yz5t1: fail the file that leaves any property of
     // the shared Prisma client or one of its model delegates replaced. Runs

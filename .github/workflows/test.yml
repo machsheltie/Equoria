@@ -543,6 +543,20 @@ jobs:
           path: ./backend/test-results/
           retention-days: 7
 
+      # Equoria-8yra7: per-test-file memory records (backend/__tests__/helpers/
+      # ciMemoryRecorder.mjs, written only when CI is set), uploaded on every
+      # run, green or red, so the next memory-guard failure on this runner
+      # names the file and the memory kind (RssAnon native vs heapUsed).
+      # Read it with docs/devops-cicd.md "Backend memory records".
+      - name: Upload backend memory records — shard ${{ matrix.shard }}
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-memory-shard-${{ matrix.shard }}
+          path: ./backend/test-results/memory-*.jsonl
+          if-no-files-found: ignore
+          retention-days: 7
+
   # ──────────────────────────────────────────────────────────────────────────────
   # JOB 4 — Coverage Gate (CI-03: enforce threshold)
   #
