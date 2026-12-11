@@ -17848,5 +17848,55 @@
       "mean": 16,
       "std": 3
     }
+  },
+  "Old English Black": {
+    "speed": {
+      "mean": 13,
+      "std": 3
+    },
+    "stamina": {
+      "mean": 19,
+      "std": 3
+    },
+    "agility": {
+      "mean": 12,
+      "std": 3
+    },
+    "balance": {
+      "mean": 16,
+      "std": 3
+    },
+    "precision": {
+      "mean": 12,
+      "std": 3
+    },
+    "intelligence": {
+      "mean": 18,
+      "std": 3
+    },
+    "boldness": {
+      "mean": 18,
+      "std": 3
+    },
+    "flexibility": {
+      "mean": 12,
+      "std": 3
+    },
+    "obedience": {
+      "mean": 19,
+      "std": 3
+    },
+    "focus": {
+      "mean": 18,
+      "std": 3
+    },
+    "endurance": {
+      "mean": 18,
+      "std": 3
+    },
+    "strength": {
+      "mean": 20,
+      "std": 3
+    }
   }
 }

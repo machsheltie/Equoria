@@ -53,6 +53,7 @@
  * 'Kerry Bog Pony' -> 354; Equoria-yxq8n (2026-12-11) added
  * 'Coffin Bay pony' -> 355; Equoria-zkg3e (2026-12-11) added
  * 'Colonial Spanish horse' -> 356; Equoria-zymh3 (2026-12-11) added
- * 'Indian half-bred' -> 357. Each further 'Add <breed>' bead adds one here.
+ * 'Indian half-bred' -> 357; Equoria-0cvv9 (2026-12-14) added
+ * 'Old English Black' -> 358. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 357;
+export const breedRosterCount = 358;
