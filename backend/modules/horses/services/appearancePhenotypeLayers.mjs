@@ -128,6 +128,25 @@ export function buildPhenotypeLayerRecord({
   };
 }
 
+const isFiniteNumber = value => typeof value === 'number' && Number.isFinite(value);
+
+/** True when the saved trajectories have the shapes the age overlays read. */
+function trajectoriesWellFormed(trajectories) {
+  const { leopardVarnish: varnish, classicRoan: roan, gray } = trajectories;
+  return (
+    isPlainObject(varnish) &&
+    typeof varnish.eligible === 'boolean' &&
+    isFiniteNumber(varnish.rate) &&
+    isFiniteNumber(varnish.endState) &&
+    isPlainObject(roan) &&
+    typeof roan.present === 'boolean' &&
+    typeof roan.expressionBasis === 'string' &&
+    Array.isArray(roan.markerEvidence) &&
+    typeof roan.unexplainedExpression === 'boolean' &&
+    isPlainObject(gray)
+  );
+}
+
 function recordProblems(stored) {
   const problems = [];
   if (!isPlainObject(stored)) {
@@ -148,7 +167,7 @@ function recordProblems(stored) {
   if (!isPlainObject(stored.birth) || !isPlainObject(stored.birth?.components)) {
     problems.push({ code: 'birthPhenotypeInvalid' });
   }
-  if (!isPlainObject(stored.trajectories)) {
+  if (!isPlainObject(stored.trajectories) || !trajectoriesWellFormed(stored.trajectories)) {
     problems.push({ code: 'trajectoriesInvalid' });
   }
   if (!isPlainObject(stored.descriptiveWhite)) {

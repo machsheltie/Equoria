@@ -12,6 +12,16 @@ import {
   resolvePhenotypeAtAge,
 } from '../services/appearancePhenotypeLayers.mjs';
 import { resolveLocalPigmentAnatomy } from '../services/appearanceLocalPigmentAnatomy.mjs';
+import { resolveAppearanceGenome } from '../services/appearanceMolecularResolver.mjs';
+import { patternMolecularInput } from '../services/appearancePatternExpressionModel.mjs';
+import {
+  appearanceGenomeRecordVersion,
+  legacyGenotypeFingerprint,
+  sexChromosomesFor,
+} from '../services/appearanceGenomeRecord.mjs';
+import { createEmptyAppearanceGenome } from '../services/appearanceGenome.mjs';
+import { registryCallRepresentation } from '../services/appearanceCallRecord.mjs';
+import { variantRegistry } from '../services/appearanceVariantRegistry.mjs';
 
 const deepCopy = value => JSON.parse(JSON.stringify(value));
 
@@ -183,6 +193,36 @@ describe('saved birth phenotype and independent age layers', () => {
       ).state,
     ).toBe('invalid');
   });
+
+  it('rejects a record whose trajectories are empty or malformed instead of throwing on resolve', () => {
+    const identity = {
+      sourceFingerprint: 'trajectoryShape',
+      developmentalSeed: '6123456789abcdef0123456789abcdef',
+    };
+    const record = buildPhenotypeLayerRecord({
+      ...identity,
+      molecular: molecular({ TRPM1_LP: 1, KIT_RN1: 1 }),
+      patternResult,
+    });
+    const malformed = [
+      {},
+      { leopardVarnish: {}, classicRoan: {}, gray: {} },
+      { ...deepCopy(record.trajectories), classicRoan: 'present' },
+      { ...deepCopy(record.trajectories), leopardVarnish: null },
+      {
+        ...deepCopy(record.trajectories),
+        classicRoan: { ...record.trajectories.classicRoan, markerEvidence: 'KIT_RN1' },
+      },
+    ];
+    for (const trajectories of malformed) {
+      const read = readPhenotypeLayerRecord({ ...deepCopy(record), trajectories }, identity);
+      expect(read.state).toBe('invalid');
+      expect(read.problems.map(problem => problem.code)).toContain('trajectoriesInvalid');
+    }
+    const valid = readPhenotypeLayerRecord(deepCopy(record), identity);
+    expect(valid.state).toBe('current');
+    expect(() => resolvePhenotypeAtAge(valid.record, { ageDays: 70 })).not.toThrow();
+  });
 });
 
 const savedMaskAnatomy = Object.freeze({
@@ -204,13 +244,93 @@ const savedMaskAnatomy = Object.freeze({
   }),
 });
 
+/**
+ * A real genome run through the real molecular resolver. `phased` is
+ * { chromosomeId: [copyAVariantIds, copyBVariantIds] } with resolved phase;
+ * `unphased` is [[variantId, dosage], ...] with phase left unknown.
+ */
+function resolvedGenome({ phased = {}, unphased = [] }) {
+  const genome = createEmptyAppearanceGenome({ sexChromosomes: 'XX' });
+  for (const [chromosomeId, [copyA, copyB]] of Object.entries(phased)) {
+    const call = variantId => ({
+      variantId,
+      ...registryCallRepresentation(variantId),
+      phaseQuality: 'DIRECT',
+    });
+    genome.chromosomes[chromosomeId] = {
+      copies: [
+        { copyId: 'A', phasedVariants: copyA.map(call) },
+        { copyId: 'B', phasedVariants: copyB.map(call) },
+      ],
+      unphasedCalls: [],
+      phaseResolution: 'RESOLVED',
+    };
+  }
+  for (const [variantId, dosage] of unphased) {
+    const chromosomeId = variantRegistry[variantId].chromosome;
+    genome.chromosomes[chromosomeId] ??= {
+      copies: [
+        { copyId: 'A', phasedVariants: [] },
+        { copyId: 'B', phasedVariants: [] },
+      ],
+      unphasedCalls: [],
+      phaseResolution: 'UNRESOLVED',
+    };
+    genome.chromosomes[chromosomeId].unphasedCalls.push({
+      variantId,
+      dosage,
+      ...registryCallRepresentation(variantId),
+    });
+  }
+  const colorGenotype = { probe: JSON.stringify(genome) };
+  const stored = {
+    recordVersion: appearanceGenomeRecordVersion,
+    status: 'converted',
+    sourceFingerprint: legacyGenotypeFingerprint(colorGenotype),
+    sexChromosomes: sexChromosomesFor('Mare'),
+    genome,
+    unresolved: [],
+    reconciliations: [],
+    problems: [],
+  };
+  const result = resolveAppearanceGenome(stored, { colorGenotype, sex: 'Mare' });
+  expect(result.status).toBe('resolved');
+  return { molecular: patternMolecularInput(genome), interpretation: result.interpretation };
+}
+
+const eyeCases = {
+  teTrans: { phased: { ECA1: [['SLC24A5_TE1'], ['SLC24A5_TE2']] } },
+  teCis: { phased: { ECA1: [['SLC24A5_TE1', 'SLC24A5_TE2'], []] } },
+  teUnknown: {
+    unphased: [
+      ['SLC24A5_TE1', 1],
+      ['SLC24A5_TE2', 1],
+    ],
+  },
+  teHomozygous: { phased: { ECA1: [['SLC24A5_TE1'], ['SLC24A5_TE1']] } },
+  creamPearlTrans: { phased: { ECA21: [['SLC45A2_Cr'], ['SLC45A2_Prl']] } },
+  creamPearlCis: { phased: { ECA21: [['SLC45A2_Cr', 'SLC45A2_Prl'], []] } },
+  creamPearlUnknown: {
+    unphased: [
+      ['SLC45A2_Cr', 1],
+      ['SLC45A2_Prl', 1],
+    ],
+  },
+  doubleCream: { phased: { ECA21: [['SLC45A2_Cr'], ['SLC45A2_Cr']] } },
+};
+const anatomyFor = (name, ageDays = 70) => {
+  const { molecular: dosageInput, interpretation } = resolvedGenome(eyeCases[name]);
+  return resolveLocalPigmentAnatomy({
+    molecular: dosageInput,
+    interpretation,
+    savedMaskAnatomy,
+    ageDays,
+  });
+};
+
 describe('molecular state plus saved local masks resolve eyes, skin, and each hoof', () => {
   it('stores each eye independently and layers a white sector over a tiger-eye iris', () => {
-    const anatomy = resolveLocalPigmentAnatomy({
-      molecular: molecular({ SLC24A5_TE1: 1, SLC24A5_TE2: 1, TRPM1_LP: 1 }),
-      savedMaskAnatomy,
-      ageDays: 14,
-    });
+    const anatomy = anatomyFor('teTrans', 14);
 
     expect(anatomy.eyes.left).toEqual({
       baseIris: 'tigerEye',
@@ -248,15 +368,32 @@ describe('molecular state plus saved local masks resolve eyes, skin, and each ho
     expect(champagneBirth.eyes.left.baseIris).toBe('blueGreen');
     expect(champagneMature.eyes.left.baseIris).toBe('amber');
 
-    for (const dosages of [{ SLC45A2_Cr: 2 }, { SLC45A2_Cr: 1, SLC45A2_Prl: 1 }]) {
-      const result = resolveLocalPigmentAnatomy({
-        molecular: molecular(dosages),
-        savedMaskAnatomy: champagneBirth.savedMasks,
-        ageDays: 70,
-      });
+    for (const name of ['doubleCream', 'creamPearlTrans']) {
+      const result = anatomyFor(name);
       expect(result.eyes.left.baseIris).toBe('paleBlueGreen');
       expect(result.eyes.right.baseIris).toBe('paleBlueGreen');
     }
+  });
+
+  it('expresses tiger eye only for a homozygous or trans TE1/TE2 pair, never a cis pair', () => {
+    expect(anatomyFor('teTrans').eyes.left.baseIris).toBe('tigerEye');
+    expect(anatomyFor('teHomozygous').eyes.left.baseIris).toBe('tigerEye');
+    expect(anatomyFor('teCis').eyes.left.baseIris).toBe('brown');
+    expect(anatomyFor('teCis').eyes.right.baseIris).toBe('brown');
+    expect(anatomyFor('teUnknown').eyes.left.baseIris).toBe('brown');
+  });
+
+  it('gives cream plus pearl pale eyes only in trans, never in cis or with phase unknown', () => {
+    expect(anatomyFor('creamPearlTrans').eyes.left.baseIris).toBe('paleBlueGreen');
+    expect(anatomyFor('creamPearlCis').eyes.left.baseIris).toBe('brown');
+    expect(anatomyFor('creamPearlCis').eyes.right.baseIris).toBe('brown');
+    expect(anatomyFor('creamPearlUnknown').eyes.left.baseIris).toBe('brown');
+  });
+
+  it('applies no compound iris effect when no resolver interpretation is supplied', () => {
+    const { molecular: dosageInput } = resolvedGenome(eyeCases.creamPearlTrans);
+    const result = resolveLocalPigmentAnatomy({ molecular: dosageInput, savedMaskAnatomy, ageDays: 70 });
+    expect(result.eyes.left.baseIris).toBe('brown');
   });
 
   it('keeps local pink skin, LP mottling, champagne freckles, and gray skin pigment separate', () => {

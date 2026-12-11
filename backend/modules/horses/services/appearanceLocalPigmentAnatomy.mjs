@@ -17,14 +17,29 @@ const dosageOf = (molecular, variantId) => {
 const sanitizeAgeDays = value =>
   typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
 
-function molecularIris(molecular, ageDays) {
-  const tigerEyeCopies = dosageOf(molecular, 'SLC24A5_TE1') + dosageOf(molecular, 'SLC24A5_TE2');
-  if (tigerEyeCopies >= 2) {
+/**
+ * Base iris from the molecular resolver's own interpretation, so phase is read
+ * in one place. A TE1/TE2 pair shows tiger eye only when homozygous or in trans;
+ * cream plus pearl shows pale eyes only in trans (the resolver calls a cis pair
+ * a carrier). With no interpretation, or with phase unknown, no compound effect
+ * is applied: an unknown phase is never guessed into an eye colour.
+ */
+function molecularIris(molecular, interpretation, ageDays) {
+  const iris = interpretation?.iris;
+  const dilutions = interpretation?.dilutions;
+  const tigerEye =
+    (iris?.tigerEye1?.copies ?? 0) >= 2 ||
+    (iris?.tigerEye2?.copies ?? 0) >= 2 ||
+    iris?.compoundPhase === 'trans';
+  if (tigerEye) {
     return 'tigerEye';
   }
-  const cream = dosageOf(molecular, 'SLC45A2_Cr');
-  const pearl = dosageOf(molecular, 'SLC45A2_Prl');
-  if (cream >= 2 || (cream >= 1 && pearl >= 1)) {
+  const doubleCream = (dilutions?.cream?.copies ?? 0) >= 2;
+  const creamPearlTrans =
+    (dilutions?.cream?.copies ?? 0) >= 1 &&
+    dilutions?.pearl?.expression === 'expressed' &&
+    dilutions?.pearl?.compoundWithCream === 'trans';
+  if (doubleCream || creamPearlTrans) {
     return 'paleBlueGreen';
   }
   if (dosageOf(molecular, 'SLC36A1_Ch') > 0) {
@@ -69,11 +84,19 @@ function skinFromMasks(savedSkin, molecular) {
   );
 }
 
-/** Resolve anatomy from molecular state and the already-saved local masks. */
-export function resolveLocalPigmentAnatomy({ molecular, savedMaskAnatomy, ageDays } = {}) {
+/**
+ * Resolve anatomy from the saved local masks, the molecular resolver's
+ * interpretation (phase-aware iris), and the dosage input (champagne).
+ */
+export function resolveLocalPigmentAnatomy({
+  molecular,
+  interpretation,
+  savedMaskAnatomy,
+  ageDays,
+} = {}) {
   const savedMasks = cloneJson(savedMaskAnatomy ?? { eyes: {}, skin: {}, hooves: {} });
   const safeAgeDays = sanitizeAgeDays(ageDays);
-  const baseIris = molecularIris(molecular, safeAgeDays);
+  const baseIris = molecularIris(molecular, interpretation, safeAgeDays);
   return {
     anatomyVersion: localPigmentAnatomyVersion,
     ageDays: safeAgeDays,
