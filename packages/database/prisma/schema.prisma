@@ -103,6 +103,10 @@ model User {
   /// Equoria-w47x7: this player's conduct record and where they have signed in from.
   conductRecords                 ConductRecord[]
   loginSightings                 LoginSighting[]
+  /// Equoria-e31ko.1: the starter avatar document (opaque catalog ids, at most 1 KB), or null for none.
+  avatar                         Json?
+  /// Equoria-e31ko.1: attire this player owns. Cosmetic files in the users module only name this relation.
+  attireEntries                  AttireEntry[]
 
   @@index([email])
   @@index([emailVerified])
@@ -112,6 +116,27 @@ model User {
   /// the plain unique index above cannot serve. A trigram index can (needs the
   /// pg_trgm extension, created by the migration).
   @@index([username(ops: raw("gin_trgm_ops"))], type: Gin, map: "User_username_trgm_idx")
+}
+
+/// Equoria-e31ko.1: one owned piece of avatar attire (cosmetic only, never tack or inventory).
+/// Starter pieces have no row. Only the users module's cosmetic files name this model.
+model AttireEntry {
+  /// `attire` followed by ten random lowercase letters or digits
+  id        String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  /// Avatar catalog item id
+  itemId    String
+  /// Avatar catalog garment color id
+  color     String
+  /// How it was acquired: shop, crafted, premiumShop, eventPrize, weeklyReward, ownerGrant
+  origin    String
+  /// Id of the record that granted it (ledger entry, prize award, weekly claim), when there is one
+  originRef String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("attire_entries")
 }
 
 model Notification {

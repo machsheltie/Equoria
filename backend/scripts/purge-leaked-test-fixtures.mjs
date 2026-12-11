@@ -59,6 +59,7 @@
 
 import { fileURLToPath } from 'node:url';
 import prisma from '../../packages/database/prismaClient.mjs';
+import { purgeFixtureWardrobeTx } from '../modules/users/index.mjs';
 
 /**
  * TEST-ONLY user matcher. This is the ONLY heuristic used to decide what is a
@@ -322,6 +323,8 @@ async function executeScopedPurge(userIds, horseIds) {
     await tx.groomSalaryPayment.deleteMany({ where: { userId: { in: userIds } } });
 
     // ── Finally the matched user rows ─────────────────────────────────────────
+    // Equoria-e31ko.1: attire entries are onDelete Restrict; remove the fixtures' wardrobes first.
+    await purgeFixtureWardrobeTx(tx, { userIds, anchorRefs: [] });
     await tx.user.deleteMany({ where: { id: { in: userIds } } });
   });
 

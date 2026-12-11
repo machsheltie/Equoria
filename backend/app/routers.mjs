@@ -47,6 +47,7 @@ import userRoutes from '../modules/users/routes/userRoutes.mjs';
 import gdprAccountRoutes from '../modules/users/routes/gdprAccountRoutes.mjs';
 import nextActionsRoutes from '../modules/users/routes/nextActionsRoutes.mjs';
 import wyagRoutes from '../modules/users/routes/wyagRoutes.mjs';
+import avatarRoutes from '../modules/users/routes/avatarRoutes.mjs';
 // Equoria-rgyv (ADR-011): authenticated SSE real-time event stream.
 import eventRoutes from '../modules/events/routes/eventRoutes.mjs';
 import trainingRoutes from '../modules/training/routes/trainingRoutes.mjs';
@@ -237,6 +238,7 @@ export function buildRouters() {
   authRouter.use('/horses', horseRoutes);
   authRouter.use('/users', bankUserTransactionsRoutes);
   authRouter.use('/users', userRoutes);
+  authRouter.use('/avatar', avatarRoutes);
   // Equoria-rgyv (ADR-011): GET /api/v1/events/stream — per-user SSE stream.
   authRouter.use('/events', eventRoutes);
   authRouter.use('/account', gdprAccountRoutes);

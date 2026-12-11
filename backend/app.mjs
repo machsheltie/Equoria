@@ -58,6 +58,7 @@ import {
   rejectPollutedRequestQuery,
   requestBodySecurityErrorHandler,
 } from './middleware/requestBodySecurity.mjs';
+import { createRouteJsonBodyLimit } from './middleware/routeJsonBodyLimit.mjs';
 
 // Redis rate limiting (createRateLimiter for the global API limiter).
 // mutationRateLimitMaxByEnv is imported only for the boot-log below.
@@ -239,6 +240,10 @@ logger.info('[rateLimit] effective ceilings at boot', {
     'rl:query': applyE2eRateLimitOverride(100), // queryRateLimiter base
   },
 });
+
+// Equoria-e31ko.1 (avatar R-11): the avatar routes take at most 2 KB of JSON. Mounted ahead of the
+// global parser, which then skips a body this one already read (body-parser sets req._body).
+app.use('/api/v1/avatar', createRouteJsonBodyLimit({ limit: '2kb' }));
 
 // Body parsing middleware
 // Equoria-rit5r: inflate:false refuses compressed request bodies. body-parser 1.20.8 lets a gzip body

@@ -32,3 +32,10 @@ export {
 
 // Equoria-81uop: account erasure is gone (owner rulings 2026-09-22/25: no account is
 // ever deleted — not self-service, not on request, not by an operator).
+
+// Equoria-e31ko.1: starter avatar. The attire write seam every channel that gives a
+// player a piece calls inside its own transaction, the removal seam the fixture purge
+// calls, and the public projection that drops attire entry ids.
+export { grantAttireEntryTx, newAttireEntryId } from './services/attireEntryService.mjs';
+export { purgeFixtureWardrobeTx } from './services/attireFixturePurge.mjs';
+export { toPublicAvatar } from './rules/avatarPublicView.mjs';

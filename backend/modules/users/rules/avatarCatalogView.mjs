@@ -1,0 +1,54 @@
+/**
+ * What `GET /avatar/catalog` tells the browser (Equoria-e31ko.1; design draft R-01,
+ * D-13).
+ *
+ * While the catalog is not ready nothing is offered: only the revision and
+ * `ready: false`. Once ready, released and not-retired options only, with authored
+ * labels, swatches, slot data, compatibility rules and exact asset paths per tier.
+ * Built from named keys, so a field added to the catalog stays private until named here.
+ */
+
+import { avatarCatalog, avatarSlots } from './avatarCatalog.mjs';
+import { avatarAssetManifest, avatarTierFormats } from './avatarAssetManifest.mjs';
+
+const offered = list => list.filter(entry => entry.released === true && entry.retired !== true);
+const plain = entry => ({
+  id: entry.id,
+  label: entry.label,
+  ...(entry.swatch ? { swatch: entry.swatch } : {}),
+});
+
+export function toClientCatalog(catalog = avatarCatalog) {
+  if (catalog.ready !== true) {
+    return { assetRevision: catalog.assetRevision, ready: false };
+  }
+  return {
+    assetRevision: catalog.assetRevision,
+    ready: true,
+    documentVersion: catalog.documentVersion,
+    tierFormats: { ...avatarTierFormats },
+    slots: avatarSlots.map(({ slot, required, tiers }) => ({ slot, required, tiers: [...tiers] })),
+    bases: offered(catalog.bases).map(plain),
+    skinTones: offered(catalog.skinTones).map(plain),
+    eyeColors: offered(catalog.eyeColors).map(plain),
+    hairStyles: offered(catalog.hairStyles).map(plain),
+    hairLengths: offered(catalog.hairLengths).map(entry => ({
+      ...plain(entry),
+      parts: [...entry.parts],
+    })),
+    hairColors: offered(catalog.hairColors).map(plain),
+    garmentColors: offered(catalog.garmentColors).map(plain),
+    items: offered(catalog.items).map(entry => ({
+      ...plain(entry),
+      slot: entry.slot,
+      colors: [...entry.colors],
+      parts: [...entry.parts],
+      starter: catalog.starterItems.includes(entry.id),
+    })),
+    incompatiblePairs: catalog.incompatiblePairs.map(pair => [...pair]),
+    defaultLook: catalog.defaultLook,
+    assets: avatarAssetManifest(catalog)
+      .filter(row => row.released)
+      .map(({ fileId, layer, paths }) => ({ fileId, layer, paths })),
+  };
+}
