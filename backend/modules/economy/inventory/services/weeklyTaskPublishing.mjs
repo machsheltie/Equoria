@@ -22,8 +22,8 @@
  *    one of that theme's items.
  *  - A set is frozen once its week has started (design E-09) or once any player progress,
  *    completion, claim or owed reward exists for it. A theme's name and story can always
- *    be fixed; its items change only before its month starts, and never drop a piece a
- *    week uses.
+ *    be fixed; its items, draft or published, change only before its month starts (and no
+ *    theme is created once its month has started), and never drop a piece a week uses.
  *
  * Release gate (design T-12, the shared gate is not built yet): the reward and every theme
  * item must be a tack catalogue piece that scores today (not `comingSoon`, not cosmetic),
@@ -191,21 +191,30 @@ function mapUnique(error, code, message) {
  * Create a month's theme as a draft, or change an existing one.
  * @param {{ actor: {id: string, role: string}, monthKey: string, name: string, story?: string|null, itemIds: string[], now?: Date }} input
  */
-export async function saveTheme({ actor, monthKey, name, story, itemIds, now = new Date() }) {
+export async function saveTheme({ actor, monthKey, name, story, itemIds, now }) {
   if (!isThemeMonthKey(monthKey)) {
     throw refuse(400, 'monthKey', 'A theme month is written YYYY-MM.');
   }
   validateThemeText({ name, story });
   validateThemeItems(itemIds);
   const { startsAt, endsAt } = monthBounds(monthKey);
-  if (now.getTime() >= endsAt.getTime()) {
+  // The clock is read again inside the transaction, once the theme lock is held: a save
+  // queued behind another across the first of the month is judged on the month it runs in.
+  const clock = () => now ?? new Date();
+  if (clock().getTime() >= endsAt.getTime()) {
     throw refuse(409, 'monthOver', 'That month is over.');
   }
+  const frozenMessage =
+    'This month has started, so its pieces can no longer be set or changed. The name and story still can.';
 
   try {
     return await mapWrite(
       prisma.$transaction(async tx => {
         await lockTheme(tx, monthKey);
+        // Pieces are fixed once the month starts, whatever the theme's status: a draft's pieces
+        // are what a later publish makes the month's, so they are no more open than a published
+        // theme's (design E-09).
+        const monthStarted = clock().getTime() >= startsAt.getTime();
         const existing = await tx.seasonalTheme.findUnique({
           where: { monthKey },
           include: themeInclude,
@@ -213,6 +222,9 @@ export async function saveTheme({ actor, monthKey, name, story, itemIds, now = n
         const before = existing ? describeTheme(existing) : null;
         let themeId;
         if (!existing) {
+          if (monthStarted) {
+            throw refuse(409, 'themeItemsFrozen', frozenMessage);
+          }
           themeId = (
             await tx.seasonalTheme.create({
               data: { monthKey, name: name.trim(), story: story ?? null },
@@ -225,14 +237,10 @@ export async function saveTheme({ actor, monthKey, name, story, itemIds, now = n
           const current = new Set(existing.items.map(item => item.itemId));
           const itemsChange =
             wanted.size !== current.size || [...wanted].some(id => !current.has(id));
+          if (itemsChange && monthStarted) {
+            throw refuse(409, 'themeItemsFrozen', frozenMessage);
+          }
           if (existing.status === 'published' && itemsChange) {
-            if (now.getTime() >= startsAt.getTime()) {
-              throw refuse(
-                409,
-                'themeItemsFrozen',
-                'This month has started, so its pieces can no longer change. The name and story still can.',
-              );
-            }
             const used = await tx.weeklyTaskSet.findMany({
               where: { themeId, rewardItemId: { notIn: [...wanted] } },
               select: { weekKey: true },

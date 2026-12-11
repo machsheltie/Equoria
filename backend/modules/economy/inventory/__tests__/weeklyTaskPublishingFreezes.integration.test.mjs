@@ -2,7 +2,8 @@
  * Weekly task publishing, the rules a request cannot reach over HTTP (Equoria-m1wpx slice 5
  * fix round): the service is called with the clock the rule needs.
  *
- *  - theme pieces are immutable once the month starts (themeItemsFrozen);
+ *  - theme pieces are immutable once the month starts (themeItemsFrozen), a draft theme's
+ *    pieces as much as a published one's, and no theme is created for a month that has started;
  *  - a week's set is fixed once any player row exists for it: progress, a completion, a
  *    claim or an owed reward each freeze it on their own (weekInUse);
  *  - a replace that waited on the theme lock across Monday 00:00 Eastern refuses cleanly;
@@ -10,7 +11,7 @@
  *  - a player who already claimed is never told the reward is not published.
  *
  * Real service code and the equoria_test database; no mocks. The only fake is the system
- * clock (Date) in the boundary case. Suite-owned far-future months 2099-08, 2099-11 and 2099-12,
+ * clock (Date) in the boundary cases. Suite-owned far-future months 2099-08, 2099-09, 2099-11 and 2099-12,
  * removed by id.
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach, jest } from '@jest/globals';
@@ -26,10 +27,12 @@ import {
 import { recordWeeklyTaskProgressTx } from '../../../events/index.mjs';
 import { allTackItems } from '../../tackShop/services/tackInventory.mjs';
 import { claimWeeklyReward, getWeeklyRewardView } from '../services/weeklyRewardClaim.mjs';
-import { saveTheme, saveWeekSet } from '../services/weeklyTaskPublishing.mjs';
+import { publishTheme, saveTheme, saveWeekSet } from '../services/weeklyTaskPublishing.mjs';
 
 const themeMonth = '2099-11';
 const storyMonth = '2099-08';
+const draftMonth = '2099-09';
+const lateMonth = '2099-10';
 const monthStart = new Date('2099-11-01T12:00:00Z');
 const memoryCeilingBytes = 1.5 * 1024 * 1024 * 1024;
 const before = new Date('2099-10-01T12:00:00Z');
@@ -107,6 +110,8 @@ beforeAll(async () => {
   expect(pieceOne && pieceTwo).toBeTruthy();
   await removeLeftoverWeeklyFixtures(prisma, themeMonth);
   await removeLeftoverWeeklyFixtures(prisma, storyMonth);
+  await removeLeftoverWeeklyFixtures(prisma, draftMonth);
+  await removeLeftoverWeeklyFixtures(prisma, lateMonth);
   await removeLeftoverWeeklyFixtures(prisma, claimedMonth);
   owner = await makeAccount('owner');
   player = await makeAccount('user');
@@ -115,6 +120,8 @@ beforeAll(async () => {
   cleanup.add(async () => {
     await removeWeeklyFixtures(prisma, { setIds, themeMonthKey: themeMonth });
     await removeWeeklyFixtures(prisma, { setIds, themeMonthKey: storyMonth });
+    await removeWeeklyFixtures(prisma, { setIds, themeMonthKey: draftMonth });
+    await removeWeeklyFixtures(prisma, { setIds, themeMonthKey: lateMonth });
     await removeWeeklyFixtures(prisma, { setIds, themeMonthKey: claimedMonth });
     await prisma.timeBack.deleteMany({ where: { id: { in: timeBackIds } } });
     await prisma.staffActionLog.deleteMany({ where: { actorId: owner.id } });
@@ -319,5 +326,98 @@ describe('a player who already claimed is never told the reward is not published
     } finally {
       await prisma.user.delete({ where: { id: other.id } });
     }
+  });
+});
+
+describe('a draft theme is fixed once its month starts, as a published one is (round-1211c)', () => {
+  const draftStart = new Date('2099-09-01T12:00:00Z');
+  const draftBefore = new Date('2099-08-15T12:00:00Z');
+
+  it('refuses to replace a draft theme’s pieces after the month starts, and keeps its name and story editable', async () => {
+    const draft = { actor: owner, monthKey: draftMonth, name: 'Draft Fair', itemIds: [pieceOne.id] };
+    const early = await saveTheme({ ...draft, now: draftBefore });
+    expect(early.status).toBe('draft');
+    // Before the month starts the pieces still change, draft or not.
+    const swapped = await saveTheme({ ...draft, itemIds: [pieceTwo.id], now: draftBefore });
+    expect(swapped.items.map(item => item.itemId)).toEqual([pieceTwo.id]);
+
+    const logs = await prisma.staffActionLog.count({ where: { actorId: owner.id } });
+    await expect(saveTheme({ ...draft, itemIds: [pieceOne.id], now: draftStart })).rejects.toMatchObject({
+      status: 409,
+      code: 'themeItemsFrozen',
+    });
+    const row = await prisma.seasonalTheme.findUnique({ where: { monthKey: draftMonth }, include: { items: true } });
+    expect(row.items.map(item => item.itemId)).toEqual([pieceTwo.id]);
+    expect(await prisma.staffActionLog.count({ where: { actorId: owner.id } })).toBe(logs);
+
+    const renamed = await saveTheme({ ...draft, itemIds: [pieceTwo.id], name: 'Draft Fair Again', now: draftStart });
+    expect(renamed.name).toBe('Draft Fair Again');
+    // Publishing later publishes the pieces the draft had when the month started.
+    const published = await publishTheme({ actor: owner, monthKey: draftMonth, now: draftStart });
+    expect(published.items.map(item => item.itemId)).toEqual([pieceTwo.id]);
+  });
+
+  it('refuses to create a theme for a month that has started, and creates nothing', async () => {
+    const logs = await prisma.staffActionLog.count({ where: { actorId: owner.id } });
+    await expect(
+      saveTheme({
+        actor: owner,
+        monthKey: lateMonth,
+        name: 'Late Fair',
+        itemIds: [pieceOne.id],
+        now: new Date('2099-10-01T12:00:00Z'),
+      }),
+    ).rejects.toMatchObject({ status: 409, code: 'themeItemsFrozen' });
+    expect(await prisma.seasonalTheme.count({ where: { monthKey: lateMonth } })).toBe(0);
+    expect(await prisma.staffActionLog.count({ where: { actorId: owner.id } })).toBe(logs);
+  });
+
+  it('judges the month start again once a save holds the theme lock', async () => {
+    await prisma.seasonalTheme.create({
+      data: { monthKey: lateMonth, name: 'Queued Fair', items: { create: [{ itemId: pieceOne.id }] } },
+    });
+    const startsAt = new Date('2099-10-01T04:00:00Z');
+    const barrier = await holdLock(
+      barrierClient,
+      tx => tx.$queryRaw`SELECT "id" FROM "SeasonalTheme" WHERE "monthKey" = ${lateMonth} FOR UPDATE`,
+    );
+    // Only Date is faked: the real timers and the database keep running.
+    jest.useFakeTimers({
+      now: new Date(startsAt.getTime() - 1000),
+      doNotFake: [
+        'hrtime',
+        'nextTick',
+        'performance',
+        'queueMicrotask',
+        'requestAnimationFrame',
+        'cancelAnimationFrame',
+        'requestIdleCallback',
+        'cancelIdleCallback',
+        'setImmediate',
+        'clearImmediate',
+        'setInterval',
+        'clearInterval',
+        'setTimeout',
+        'clearTimeout',
+      ],
+    });
+    let saving;
+    try {
+      saving = saveTheme({ actor: owner, monthKey: lateMonth, name: 'Queued Fair', itemIds: [pieceTwo.id] }).then(
+        result => ({ result }),
+        error => ({ error }),
+      );
+      await barrier.waitForQueued(1);
+      // The first of the month, 00:00 Eastern, passes while it waits.
+      jest.setSystemTime(new Date(startsAt.getTime() + 1000));
+    } finally {
+      await barrier.release();
+    }
+    const outcome = await saving;
+    jest.useRealTimers();
+
+    expect(outcome.error).toMatchObject({ status: 409, code: 'themeItemsFrozen' });
+    const row = await prisma.seasonalTheme.findUnique({ where: { monthKey: lateMonth }, include: { items: true } });
+    expect(row.items.map(item => item.itemId)).toEqual([pieceOne.id]);
   });
 });
