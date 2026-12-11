@@ -6,7 +6,7 @@
  * whole breed. Old contract: no roan could roll (Rn_Roan allowed only rn/rn). New contract: Bay,
  * Red and Blue Roan roll at about 5 percent. The base mix and shades are unchanged, so each of
  * them is now a share of the 75 percent that is neither gray nor roan:
- *   Bay 54.6 * 0.75 = 40.95      Standard 16.38, Golden 12.285, Mahogany 12.285
+ *   Bay family 54.6 * 0.75 = 40.95 (seal brown counted inside)   Standard 16.38, Golden 12.285, Mahogany 12.285
  *   Chestnut 22 * 0.75 = 16.5    Red 6.6 (the "medium" shade), Light 4.95, Dark + Liver 4.95
  *   Black 23.4 * 0.75 = 17.55    Nonfading 8.775, Fading 8.775
  *   Gray 20       Roan 5
@@ -32,6 +32,19 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Andravida.txt'
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. Of the
+// researched bay share, 14.3% (the At/At and At/a horses: 0.10 of the 0.70 with an A copy) now
+// rolls as seal brown and the bay coats keep the rest (bayKept 0.857).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.857;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -77,10 +90,10 @@ describe('Andravida coat colors (Equoria-sf6xb)', () => {
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
 
   it('rolls Red Roan (and Bay and Blue Roan on the other bases) as well as the grays and ordinary coats', () => {
-    expect(roanNames().sort()).toEqual(['Bay Roan', 'Blue Roan', 'Red Roan']);
+    expect(roanNames().sort()).toEqual(['Bay Roan', 'Blue Roan', 'Red Roan', 'Seal Brown Roan']);
     expect(share(['Red Roan'])).toBeGreaterThan(0);
     expect(grayNames().length).toBeGreaterThan(0);
-    const known = new Set([...bayNames, ...chestnutNames, ...blackNames]);
+    const known = new Set([...bayNames, ...sealBrownNames, ...chestnutNames, ...blackNames]);
     expect(
       [...counts.keys()].filter(name => !known.has(name) && !name.endsWith('Grey') && !name.endsWith('Roan')),
     ).toEqual([]);
@@ -88,7 +101,7 @@ describe('Andravida coat colors (Equoria-sf6xb)', () => {
   });
 
   it('rolls the families at the targets: bay 40.95, chestnut 16.5, black 17.55, gray 20, roan 5', () => {
-    near(bayNames, 40.95, 0.3);
+    near([...bayNames, ...sealBrownNames], 40.95, 0.3);
     near(chestnutNames, 16.5, 0.25);
     near(blackNames, 17.55, 0.4);
     near(grayNames(), 20, 0.25);
@@ -96,9 +109,13 @@ describe('Andravida coat colors (Equoria-sf6xb)', () => {
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    near(['Standard Bay'], 16.38, 0.25);
-    near(['Golden Bay'], 12.285, 0.25);
-    near(['Mahogany Bay'], 12.285, 0.25);
+    near(['Standard Bay'], 16.38 * bayKept, 0.25);
+    near(['Golden Bay'], 12.285 * bayKept, 0.25);
+    near(['Mahogany Bay'], 12.285 * bayKept, 0.25);
+  });
+
+  it('rolls seal brown at its 14.3 percent share of the bay family', () => {
+    near(sealBrownNames, 40.95 * (1 - bayKept), 0.25);
   });
 
   it('rolls the black and chestnut shades at their share of the whole breed', () => {
