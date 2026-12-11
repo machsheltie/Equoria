@@ -20,6 +20,7 @@ const BreedingPage = lazy(() => import('./pages/BreedingPage'));
 const StableViewNav = lazy(() => import('./pages/StableView'));
 const ProfilePageNav = lazy(() => import('./pages/ProfilePage'));
 const AvatarPage = lazy(() => import('./pages/AvatarPage'));
+const CrestWorkshopPage = lazy(() => import('./pages/CrestWorkshopPage'));
 const CompetitionBrowserPage = lazy(() => import('./pages/CompetitionBrowserPage'));
 const CompetitionResultsPage = lazy(() => import('./pages/CompetitionResultsPage'));
 // Equoria-e0cn / Equoria-8g4n — conformation shows are now a tab inside
@@ -161,6 +162,13 @@ export const navItems = [
     to: '/avatar',
     icon: null,
     Page: AvatarPage,
+  },
+  // The crest workshop (Equoria-e31ko.2): reached from the Profile page once it is open.
+  {
+    title: 'Crest workshop',
+    to: '/profile/crest',
+    icon: null,
+    Page: CrestWorkshopPage,
   },
   // World sub-locations — routes only, not shown in main nav bar
   {

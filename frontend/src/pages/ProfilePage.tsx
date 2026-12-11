@@ -32,6 +32,7 @@ import React, { useState, useEffect } from 'react';
 import { User, FileText, Save, X, Home } from 'lucide-react';
 import PageHeader from '@/components/layout/PageHeader';
 import { AvatarEntryLink } from '@/components/avatar/AvatarEntryLink';
+import { CrestEntryLink } from '@/components/crest/CrestEntryLink';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { Surface } from '@/components/ui/Surface';
 import { PageLoading, ErrorState, InlineError } from '@/components/ui/state';
@@ -210,6 +211,7 @@ const ProfilePage: React.FC = () => {
               </div>
               <p className="text-xs text-role-secondary">{uiText.profile.subtitle}</p>
               <AvatarEntryLink />
+              <CrestEntryLink />
             </div>
 
             {/* Owner ruling q173: success is the page showing the saved values; a

@@ -1,0 +1,200 @@
+/*
+ * The crest workshop (Equoria-e31ko.2). Plain authored layout: her banner on top, the
+ * choices below, one button. The painted worktable scene is commissioned art and is not
+ * here. Phone first: 44px targets, and no motion to reduce.
+ */
+
+.crest-page {
+  min-height: 100vh;
+}
+
+.crest-page__container {
+  padding-bottom: 2rem;
+}
+
+.crest-page__header {
+  margin-bottom: 1.5rem;
+}
+
+.crest-page__closed {
+  margin: 2rem 0;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.crest-entry-link {
+  display: inline-block;
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  min-height: 44px;
+  line-height: 28px;
+  color: var(--gold-light);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.crest-entry-link:hover,
+.crest-entry-link:focus-visible {
+  color: var(--gold-bright);
+}
+
+/* ── The room ─────────────────────────────────────────────────────────────── */
+
+.crest-room {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.crest-room__banner {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-4);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  background: var(--bg-midnight);
+}
+
+.crest-room__rail {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.crest-room__save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.crest-room__saved {
+  margin: 0;
+  color: var(--gold-light);
+}
+
+@media (min-width: 900px) {
+  .crest-room {
+    grid-template-columns: minmax(240px, 2fr) 3fr;
+    align-items: start;
+  }
+
+  .crest-room__banner {
+    position: sticky;
+    top: var(--space-4);
+  }
+}
+
+/* ── The crest and banner ─────────────────────────────────────────────────── */
+
+.stable-crest {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.stable-crest--badge {
+  width: 32px;
+}
+
+.stable-crest__plain {
+  position: absolute;
+  inset: 12%;
+  border-radius: 12px;
+  background: var(--bg-twilight);
+}
+
+.stable-banner {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 220px);
+  aspect-ratio: 2 / 3;
+  container-type: inline-size;
+}
+
+.stable-banner__cloth {
+  position: absolute;
+  inset: 0;
+}
+
+.stable-banner__crest {
+  position: absolute;
+  left: 20%;
+  right: 20%;
+  top: 14%;
+}
+
+.stable-banner__name {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 8%;
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-entity);
+  font-size: clamp(0.75rem, 4.5cqw, 1.125rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  unicode-bidi: isolate;
+}
+
+/* ── Choices ──────────────────────────────────────────────────────────────── */
+
+.crest-group__title {
+  margin: 0 0 var(--space-2);
+  font-size: 0.875rem;
+  letter-spacing: 0.04em;
+  color: var(--text-gold);
+}
+
+.crest-group__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.crest-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--btn-secondary-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.crest-option:hover {
+  border-color: var(--btn-secondary-border-hover);
+  background: var(--btn-secondary-bg-hover);
+}
+
+.crest-option:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.crest-option[data-checked='true'] {
+  border-color: var(--gold-primary);
+  background: var(--btn-gold-bg);
+  color: var(--gold-bright);
+}
+
+.crest-option[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.crest-option__reason {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.crest-option__swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--glass-border);
+  flex: none;
+}

@@ -1,0 +1,30 @@
+/*
+ * Painted identity layers (Equoria-e31ko.2): the tint primitive for crest layers. The
+ * wrapper isolates, so the multiply blend only reaches the layers of its own figure.
+ */
+
+.identity-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.identity-layer img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.identity-layer--tinted::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: var(--identity-tint);
+  mix-blend-mode: multiply;
+  -webkit-mask-image: var(--identity-mask);
+  mask-image: var(--identity-mask);
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}

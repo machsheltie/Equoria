@@ -114,6 +114,9 @@
  * ── Avatar (Equoria-e31ko.1) ─────────────────────────────────────────────
  * GET    /api/v1/avatar/catalog                   dressing-room catalog (closed by default)
  *
+ * ── Crest (Equoria-e31ko.2) ──────────────────────────────────────────────
+ * GET    /api/v1/crest/catalog                    crest workshop catalog (closed by default)
+ *
  * ── Clubs (19B-3) ────────────────────────────────────────────────────────
  * GET    /api/v1/clubs                            club list (filterable)
  * GET    /api/v1/clubs/mine                       my memberships
@@ -151,6 +154,7 @@ import { messageHandlers } from './handlers/messages';
 import { clubHandlers } from './handlers/clubs';
 import { v1TrailingMirrorHandlers } from './handlers/v1-trailing-mirrors';
 import { avatarHandlers } from './handlers/avatar';
+import { crestHandlers } from './handlers/crest';
 
 /**
  * v1-migration mirror — Epic 20 moved api-client to /api/v1/... while these
@@ -179,4 +183,5 @@ export const handlers = [
   ...clubHandlers,
   ...v1TrailingMirrorHandlers,
   ...avatarHandlers,
+  ...crestHandlers,
 ];
