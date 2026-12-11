@@ -1,10 +1,10 @@
 /**
- * No SQL statement names the retired Stable record or Horse.stableId (Equoria-2o4x, deploy 1).
+ * No SQL statement names the retired Stable record or Horse.stableId (Equoria-2o4x, deploy 1; the table and column dropped in deploy 2, Equoria-qey6y).
  *
  * Owner ruling 2026-12-04 (Q-3H-2, "drop it cleanly"): the standalone Stable record and
  * Horse.stableId are retired; a player's stable is the set of horses whose userId is theirs. The
- * table and the nullable column stay in the database until the follow-up deploy drops them, so
- * a server still running while they go must never name them: not in a SELECT or RETURNING list,
+ * table and the nullable column stayed in the database until the follow-up deploy dropped them, so
+ * a server still running while they went never named them: not in a SELECT or RETURNING list,
  * not in an INSERT column list, not in a JOIN.
  *
  * This file observes the SQL Prisma actually sends (a source scan cannot see a column Prisma
@@ -88,25 +88,31 @@ const retiredName = /"stableId"|"stables"/;
 const leaks = statements => statements.filter(sql => retiredName.test(sql));
 
 describe('the detector can fail', () => {
-  it('a raw statement that names the column or the table is flagged', async () => {
-    const { statements } = await recorder.measure(async () => {
-      await observedClient.$queryRawUnsafe('SELECT "horses"."stableId" FROM "horses" WHERE "horses"."name" = $1', TAG);
-      await observedClient.$queryRawUnsafe('SELECT "stables"."id" FROM "stables" WHERE "stables"."name" = $1', TAG);
-    });
-    expect(leaks(statements)).toHaveLength(2);
+  it('a statement that names the column or the table is flagged', () => {
+    // The column and the table no longer exist, so a raw statement naming them would error before
+    // it could be observed; the detector is proven on the statement text itself.
+    const flagged = leaks([
+      'SELECT "horses"."stableId" FROM "horses" WHERE "horses"."name" = $1',
+      'SELECT "stables"."id" FROM "stables" WHERE "stables"."name" = $1',
+      'SELECT "horses"."name" FROM "horses" WHERE "horses"."id" = $1',
+    ]);
+    expect(flagged).toHaveLength(2);
   });
 
-  it('the column and the table are still in the database, so the follow-up deploy has something to drop', async () => {
+  it('the column and the table are gone from the database (Equoria-qey6y, deploy 2)', async () => {
     const rows = await observedClient.$queryRawUnsafe(
-      `SELECT table_name AS "tableName", column_name AS "columnName", is_nullable AS "isNullable"
+      `SELECT table_name AS "tableName", column_name AS "columnName"
        FROM information_schema.columns
        WHERE table_schema = 'public' AND ((table_name = 'horses' AND column_name = 'stableId') OR table_name = 'stables')`,
     );
-    const stableId = rows.find(r => r.tableName === 'horses' && r.columnName === 'stableId');
-    expect(stableId).toBeDefined();
-    // Nullable: an INSERT that leaves it out succeeds, which is what lets deploy 1 stop writing it.
-    expect(stableId.isNullable).toBe('YES');
-    expect(rows.some(r => r.tableName === 'stables')).toBe(true);
+    expect(rows).toEqual([]);
+    const objects = await observedClient.$queryRawUnsafe(
+      `SELECT indexname AS "name" FROM pg_indexes
+       WHERE schemaname = 'public' AND indexname IN ('idx_horses_ownerid_stableid', 'horses_stableId_idx')
+       UNION ALL
+       SELECT conname AS "name" FROM pg_constraint WHERE conname = 'horses_stableId_fkey'`,
+    );
+    expect(objects).toEqual([]);
   });
 });
 
