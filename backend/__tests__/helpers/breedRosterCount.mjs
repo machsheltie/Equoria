@@ -16,6 +16,7 @@
  * 'Ujumqin Horse' -> 317; Equoria-hsh5n (2026-12-11) added
  * 'Tibetan Pony' -> 318; Equoria-phbfq (2026-12-11) added
  * 'Yushu Horse' -> 319; Equoria-0e27w (2026-12-11) added
- * 'Charentais' -> 320. Each further 'Add <breed>' bead adds one here.
+ * 'Charentais' -> 320; Equoria-0r52j (2026-12-11) added
+ * 'Highland pony' -> 321. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 320;
+export const breedRosterCount = 321;
