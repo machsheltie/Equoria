@@ -32,6 +32,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Misaki horse.t
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies are At; At/a and At/At horses (0.07 + 0.0203 of all genotypes) are seal brown, the
+// brown end of the researched bay share. A bay-based horse (E/- with an A copy) is 0.7684 of the
+// 0.8587 that are not a/a, so the bay coats keep that fraction (bayKept) of each bay target.
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = (0.28 + 0.3256 + 0.1628) / 0.8587;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -45,12 +59,54 @@ const blackNames = ['Nonfading Black', 'Fading Black'];
 // Each shade check: the names counted, the target percent of the whole breed, the tolerance, the
 // family and the shadeBias key whose weight sets it (the dark chestnut shade is one weight).
 const shadeChecks = [
-  { names: ['Standard Bay'], percent: 38.71, tolerance: 0.5, family: 'Bay', key: 'standard', familyPercent: 79 },
-  { names: ['Golden Bay'], percent: 7.11, tolerance: 0.35, family: 'Bay', key: 'light', familyPercent: 79 },
-  { names: ['Blood Bay'], percent: 9.48, tolerance: 0.35, family: 'Bay', key: 'blood', familyPercent: 79 },
-  { names: ['Copper Bay'], percent: 7.11, tolerance: 0.35, family: 'Bay', key: 'copper', familyPercent: 79 },
-  { names: ['Mahogany Bay'], percent: 12.64, tolerance: 0.35, family: 'Bay', key: 'dark', familyPercent: 79 },
-  { names: ['Honey Bay'], percent: 3.95, tolerance: 0.25, family: 'Bay', key: 'honey', familyPercent: 79 },
+  {
+    names: ['Standard Bay'],
+    percent: 38.71 * bayKept,
+    tolerance: 0.5,
+    family: 'Bay',
+    key: 'standard',
+    familyPercent: 79 * bayKept,
+  },
+  {
+    names: ['Golden Bay'],
+    percent: 7.11 * bayKept,
+    tolerance: 0.35,
+    family: 'Bay',
+    key: 'light',
+    familyPercent: 79 * bayKept,
+  },
+  {
+    names: ['Blood Bay'],
+    percent: 9.48 * bayKept,
+    tolerance: 0.35,
+    family: 'Bay',
+    key: 'blood',
+    familyPercent: 79 * bayKept,
+  },
+  {
+    names: ['Copper Bay'],
+    percent: 7.11 * bayKept,
+    tolerance: 0.35,
+    family: 'Bay',
+    key: 'copper',
+    familyPercent: 79 * bayKept,
+  },
+  {
+    names: ['Mahogany Bay'],
+    percent: 12.64 * bayKept,
+    tolerance: 0.35,
+    family: 'Bay',
+    key: 'dark',
+    familyPercent: 79 * bayKept,
+  },
+  {
+    names: ['Honey Bay'],
+    percent: 3.95 * bayKept,
+    tolerance: 0.25,
+    family: 'Bay',
+    key: 'honey',
+    familyPercent: 79 * bayKept,
+  },
   {
     names: ['Standard Chestnut'],
     percent: 2.32,
@@ -107,13 +163,14 @@ describe('Misaki horse coat colors (Equoria-0lhhk)', () => {
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
 
   it('rolls only the named bay, chestnut and black coats, with no pattern or overlay flags', () => {
-    const known = new Set([...bayNames, ...chestnutNames, ...blackNames]);
+    const known = new Set([...bayNames, ...sealBrownNames, ...chestnutNames, ...blackNames]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...flags]).toEqual([]);
   });
 
   it('rolls bay 79, chestnut 8 and black 13 at the targets', () => {
-    near(bayNames, 79, 0.3);
+    near([...bayNames, ...sealBrownNames], 79, 0.3);
+    near(sealBrownNames, 79 * (1 - bayKept), 0.3);
     near(chestnutNames, 8, 0.15);
     near(blackNames, 13, 0.3);
   });
@@ -166,6 +223,6 @@ describe('Misaki horse coat colors (Equoria-0lhhk)', () => {
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut']);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
   });
 });

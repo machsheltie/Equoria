@@ -28,6 +28,19 @@ const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
 const blackNames = ['Nonfading Black', 'Fading Black'];
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies are At; At/a (0.02) and At/At (0.004) horses are seal brown, the brown end of
+// the bay 20, so the bay coats keep 0.88 of each bay target (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.88;
 
 describe('Old English Black coat colors (Equoria-0cvv9)', () => {
   let profile;
@@ -62,22 +75,25 @@ describe('Old English Black coat colors (Equoria-0cvv9)', () => {
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
 
   it('rolls only bay and black coats, and no pattern or overlay flags', () => {
-    expect([...counts.keys()].filter(name => ![...bayNames, ...blackNames].includes(name))).toEqual([]);
+    expect([...counts.keys()].filter(name => ![...bayNames, ...sealBrownNames, ...blackNames].includes(name))).toEqual(
+      [],
+    );
     expect([...flags]).toEqual([]);
   });
 
   it('rolls the headline families at the targets: black 80, bay 20', () => {
     near(blackNames, 80, 0.5);
-    near(bayNames, 20, 0.4);
+    near([...bayNames, ...sealBrownNames], 20, 0.4);
+    near(sealBrownNames, 20 * (1 - bayKept), 0.3);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    near(['Standard Bay'], 9.8, 0.35);
-    near(['Golden Bay'], 1.8, 0.2);
-    near(['Blood Bay'], 2.4, 0.2);
-    near(['Copper Bay'], 1.8, 0.2);
-    near(['Mahogany Bay'], 3.2, 0.25);
-    near(['Honey Bay'], 1, 0.15);
+    near(['Standard Bay'], 9.8 * bayKept, 0.35);
+    near(['Golden Bay'], 1.8 * bayKept, 0.2);
+    near(['Blood Bay'], 2.4 * bayKept, 0.2);
+    near(['Copper Bay'], 1.8 * bayKept, 0.2);
+    near(['Mahogany Bay'], 3.2 * bayKept, 0.25);
+    near(['Honey Bay'], 1 * bayKept, 0.15);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -97,6 +113,6 @@ describe('Old English Black coat colors (Equoria-0cvv9)', () => {
       }
     }
     expect(profile.allowedAlleles.E_Extension).toEqual(['E/E']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black']);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Seal Brown']);
   });
 });
