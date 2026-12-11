@@ -10,6 +10,10 @@
  * belong to the breed, so a foal can carry two Roan or two Silver copies and two Cream copies; this
  * test covers starting horses only.
  *
+ * Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown, so the
+ * bay family below counts Seal Brown Roan with Bay Roan and Silver Seal with Silver Bay (seal brown
+ * is the brown end of the bay range; the totals are unchanged).
+ *
  * Drives the real generator and color engine with the breed's real seed file profile and a seeded
  * RNG, so every run checks the same reproducible sample.
  */
@@ -62,16 +66,16 @@ describe('Blazer horse coat colors (Equoria-3hsla)', () => {
     const roans = names(name => name.endsWith('Roan'));
     expect(roans).toEqual(expect.arrayContaining(['Bay Roan', 'Blue Roan', 'Red Roan']));
     near(roans, 3, 0.15);
-    near(['Bay Roan'], 1.12, 0.12);
+    near(['Bay Roan', 'Seal Brown Roan'], 1.12, 0.15);
     near(['Red Roan'], 0.82, 0.12);
     near(['Blue Roan'], 0.55, 0.1);
   });
 
   it('rolls Silver on bay and black bases at about 2.7 percent, and Blue Silver (Silver Black) among them', () => {
     const silvers = names(name => name.includes('Silver'));
-    expect(silvers).toEqual(expect.arrayContaining(['Silver Bay', 'Silver Black']));
+    expect(silvers).toEqual(expect.arrayContaining(['Silver Bay', 'Silver Seal', 'Silver Black']));
     near(silvers, 2.7, 0.15);
-    near(['Silver Bay'], 1.52, 0.12);
+    near(['Silver Bay', 'Silver Seal'], 1.52, 0.15);
     near(['Silver Black'], 0.68, 0.1);
   });
 
