@@ -6,6 +6,7 @@
 import logger from '../../../../utils/logger.mjs';
 import {
   publishTheme,
+  readOptions,
   readTheme,
   readWeek,
   saveTheme,
@@ -34,6 +35,10 @@ function handle(work) {
     }
   };
 }
+
+export const getOptions = handle(async (req, res) =>
+  answer(res, 'Options retrieved', readOptions()),
+);
 
 export const getTheme = handle(async (req, res) =>
   answer(res, 'Theme retrieved', await readTheme(req.params.monthKey)),

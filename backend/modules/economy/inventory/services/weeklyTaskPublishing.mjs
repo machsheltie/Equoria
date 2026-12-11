@@ -43,6 +43,7 @@ import {
   validateWeeklyTaskList,
   weeklyBaselineRule,
   weeklyTaskCatalog,
+  weeklyTaskKinds,
   weeklyTaskLabel,
   weeklyTaskPoolVersion,
   weeklyTaskThemeMonthKey,
@@ -513,5 +514,30 @@ export async function readWeek(weekKey, now = new Date()) {
         label,
       })),
     },
+  };
+}
+
+/**
+ * What the admin screen may choose from: every allowed task kind with its authored wording
+ * for each size, and every tack piece that passes the release gate (so the screen never
+ * offers a piece the server would refuse).
+ */
+export function readOptions() {
+  return {
+    taskKinds: weeklyTaskKinds.map(kind => {
+      const entry = weeklyTaskCatalog[kind];
+      return {
+        kind,
+        taskClass: entry.taskClass,
+        defaultTarget: entry.defaultTarget,
+        maxTarget: entry.maxTarget,
+        labels: Array.from({ length: entry.maxTarget }, (_, index) =>
+          weeklyTaskLabel(kind, index + 1),
+        ),
+      };
+    }),
+    pieces: allTackItems()
+      .filter(item => releaseGateProblem(item.id) === null)
+      .map(item => ({ itemId: item.id, name: item.name, category: item.category })),
   };
 }

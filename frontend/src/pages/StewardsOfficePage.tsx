@@ -34,6 +34,7 @@ import { StaffFlaggedAddresses } from '@/components/staff/StaffLinkedAccounts';
 import StaffPayrollDiagnostics from '@/components/staff/StaffPayrollDiagnostics';
 import StaffQuarantinedShows from '@/components/staff/StaffQuarantinedShows';
 import StaffRenames from '@/components/staff/StaffRenames';
+import StaffSeasonal from '@/components/staff/StaffSeasonal';
 import StaffServerHealth from '@/components/staff/StaffServerHealth';
 import StaffRoles from '@/components/staff/StaffRoles';
 import StaffTickets from '@/components/staff/StaffTickets';
@@ -122,6 +123,7 @@ export default function StewardsOfficePage() {
           {can('horses.age.set') && <StaffHorseAges onCheckinRequired={onCheckinRequired} />}
           {/* Q-DESK-509 A: the trait tools are the Owner's alone, like hidden traits. */}
           {can('traits.hidden.view') && <StaffTraits onCheckinRequired={onCheckinRequired} />}
+          {can('seasonal.schedule') && <StaffSeasonal onCheckinRequired={onCheckinRequired} />}
           {can('time-back') && <StaffOutage onCheckinRequired={onCheckinRequired} />}
           {(can('log.view.own') || can('log.view.all')) && (
             <StaffActionLog

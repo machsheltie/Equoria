@@ -396,6 +396,24 @@ describe('weekly task publishing: a week', () => {
   });
 });
 
+describe('weekly task publishing: the choices the admin screen offers', () => {
+  it('lists every allowed task kind with wording and only the pieces a theme may use', async () => {
+    const res = await asOwner('get', `${base}/options`);
+    expect(res.status).toBe(200);
+    const { taskKinds, pieces } = res.body.data;
+    expect(taskKinds.length).toBeGreaterThanOrEqual(8);
+    for (const kind of taskKinds) {
+      expect(kind.labels).toHaveLength(kind.maxTarget);
+      expect(kind.labels.every(label => typeof label === 'string' && label.length > 0)).toBe(true);
+    }
+    const ids = pieces.map(piece => piece.itemId);
+    expect(ids).toContain(pieceOne.id);
+    expect(ids).not.toContain(parade.id);
+    const refused = await send('get', `${base}/options`, accounts.admin);
+    expect([401, 403, 404]).toContain(refused.status);
+  });
+});
+
 describe('weekly reward claim: only a published reward', () => {
   it('a week under an unpublished theme is not shown and cannot be claimed, then can once published', async () => {
     const set = await makeWeeklySet(prisma, {

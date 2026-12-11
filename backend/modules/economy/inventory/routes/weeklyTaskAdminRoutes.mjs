@@ -4,6 +4,7 @@
  * staff check-in and CSRF already apply. Only the Head Admin schedules seasonal content
  * (design E-07), so the owner gate is added here, as the other owner-only admin tools do.
  *
+ *   GET  /options                   -> allowed task kinds (with wording) and usable tack pieces
  *   GET  /themes/:monthKey          -> a theme, its pieces and each week's stored set
  *   PUT  /themes/:monthKey          -> create or change a draft theme { name, story?, itemIds }
  *   POST /themes/:monthKey/publish  -> publish a draft theme
@@ -16,6 +17,7 @@ import { requireRole, requireStaffCheckin } from '../../../../middleware/auth.mj
 import { allowOnlyBodyFields } from '../../../../middleware/bodyFieldAllowList.mjs';
 import { isWeeklyTaskWeekKey } from '../../../events/index.mjs';
 import {
+  getOptions,
   getTheme,
   getWeek,
   postPublishTheme,
@@ -38,6 +40,7 @@ const invalid = (req, res, next) => {
 const monthParam = param('monthKey').custom(isThemeMonthKey);
 const weekParam = param('weekKey').custom(isWeeklyTaskWeekKey);
 
+router.get('/options', getOptions);
 router.get('/themes/:monthKey', [monthParam, invalid], getTheme);
 router.put(
   '/themes/:monthKey',
