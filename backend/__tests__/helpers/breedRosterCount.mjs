@@ -50,6 +50,7 @@
  * 'Dülmener' -> 351; Equoria-rfoye (2026-12-11) added
  * 'Deliboz' -> 352; Equoria-rnx83 (2026-12-11) added
  * 'American Walking Pony' -> 353; Equoria-sl5we (2026-12-11) added
- * 'Kerry Bog Pony' -> 354. Each further 'Add <breed>' bead adds one here.
+ * 'Kerry Bog Pony' -> 354; Equoria-yxq8n (2026-12-11) added
+ * 'Coffin Bay pony' -> 355. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 354;
+export const breedRosterCount = 355;
