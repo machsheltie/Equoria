@@ -1,7 +1,8 @@
-interface ActiveBarnMembership {
-  isActive: boolean;
-  horses: Array<{ id: number }>;
-}
+import type { CustomBarn } from '@/lib/api/customBarns';
+
+// Only what the filter reads; a real roster barn (CustomBarn) carries more and still fits.
+type ActiveBarnMembership = Pick<CustomBarn, 'isActive'> &
+  Partial<Pick<CustomBarn, 'id' | 'name'>> & { horses: Array<{ id: number }> };
 
 export function horsesForActiveBarn<T extends { id: number }>(
   horses: readonly T[],
