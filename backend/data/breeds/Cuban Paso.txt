@@ -1,0 +1,143 @@
+-- Equoria-ag5lr. Cuban Paso (Cubano de Paso): the Cuban gaited saddle horse, distinct from the
+-- Cubano de Trote and the Cuban Criollo. The research (Cuba biodiversity strategy, a secondary
+-- profile) reports bay or brown as common with broader colour occurrence and gives no counts, so the
+-- odds below are the bead's game estimates, never observations.
+--
+-- Coat targets (share of ALL horses): Bay 64 / Black 10 / Chestnut 12 / Gray 7 / Palomino 4 /
+-- Buckskin 3 (sums to 100, no unknown share). Gray is the only hiding overlay (G/g 0.07 = 7% of all
+-- horses; the breed carries no G/G in its starting list). Dun, roan, pinto, silver and champagne have
+-- one allele pair (nd2/nd2, rn/rn, to/to ...), so none of them shows in a starting horse; breeding
+-- keeps any non-lethal genotype whose alleles both belong to the breed, and nothing here is lethal.
+--
+-- COST (documented deviation): the loci roll independently, so cream (n/Cr, no Cr/Cr) lands on every
+-- base colour in the same proportion: palomino : buckskin is fixed near chestnut : bay (about 1 : 5),
+-- and the bead's 4 : 3 cannot be expressed (disallowedCombinations works per locus, so it cannot tie
+-- cream to base colour). Cream also turns black into Smoky Black. A grid fit over base mix and cream
+-- (least squares on bay, black, chestnut, palomino, buckskin) gave cream n/Cr 0.062, e/e 13.6 / 93,
+-- a/a 10.6 / 79.4: expected bay 64.5, chestnut 12.8, black 10.6 (incl. Smoky Black 0.66), palomino
+-- 0.84 (target 4), buckskin 4.3 (target 3), gray 7. Palomino and buckskin together are 5.1 against 7.
+-- Shade weights are the bead's shares over each family total (bay /64, chestnut /12, black /10,
+-- palomino /4, buckskin /3); Dark and Liver Chestnut share the dark key; Wild Bay is 0 (no sourced
+-- low black-point evidence), so it has no shade weight.
+-- Gaited: isGaitedBreed true, the paso is registered as "Amble" (closest canonical registry gait for
+-- the Cuban four-beat lateral saddle gait), gaiting 89 +/- 8. The owner's 2026-10-22 gaited ruling
+-- lists only Mangalarga, NSH and Standardbred; the bead says gaited, so the bead is followed.
+-- Default discipline Gaited.
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('Cuban Paso', 'Gaited', $json${
+  "allowedAlleles": {
+    "E_Extension": ["E/E", "E/e", "e/e"],
+    "A_Agouti": ["a/a", "A/a", "A/A"],
+    "Cr_Cream": ["n/n", "n/Cr"],
+    "D_Dun": ["nd2/nd2"],
+    "Z_Silver": ["n/n"],
+    "Ch_Champagne": ["n/n"],
+    "G_Gray": ["g/g", "G/g"],
+    "Rn_Roan": ["rn/rn"],
+    "W_DominantWhite": ["w/w"],
+    "TO_Tobiano": ["to/to"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
+    "SW_SplashWhite": ["n/n"],
+    "LP_LeopardComplex": ["lp/lp"],
+    "PATN1_Pattern1": ["patn1/patn1"],
+    "EDXW": ["n/n"],
+    "MFSD12_Mushroom": ["N/N"],
+    "Prl_Pearl": ["n/n"],
+    "BR1_Brindle1": ["n/n"]
+  },
+  "disallowedCombinations": {},
+  "alleleWeights": {
+    "E_Extension": {"E/E": 0.4038, "E/e": 0.45, "e/e": 0.1462},
+    "A_Agouti": {"a/a": 0.1335, "A/a": 0.45, "A/A": 0.4165},
+    "Cr_Cream": {"n/n": 0.938, "n/Cr": 0.062},
+    "D_Dun": {"nd2/nd2": 1.0},
+    "Z_Silver": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 1.0},
+    "G_Gray": {"g/g": 0.93, "G/g": 0.07},
+    "Rn_Roan": {"rn/rn": 1.0},
+    "W_DominantWhite": {"w/w": 1.0},
+    "TO_Tobiano": {"to/to": 1.0},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 1.0},
+    "PATN1_Pattern1": {"patn1/patn1": 1.0},
+    "EDXW": {"n/n": 1.0},
+    "MFSD12_Mushroom": {"N/N": 1.0},
+    "Prl_Pearl": {"n/n": 1.0},
+    "BR1_Brindle1": {"n/n": 1.0}
+  },
+  "markingBias": {
+    "face": {"none": 0.50, "star": 0.22, "strip": 0.13, "blaze": 0.08, "snip": 0.07},
+    "legsGeneralProbability": 0.30,
+    "legSpecificProbabilities": {
+      "coronet": 0.35, "pastern": 0.30, "sock": 0.20, "stocking": 0.15
+    },
+    "maxLegsMarked": 4
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.25,
+    "flaxen": 0.08,
+    "pangare": 0.15,
+    "rabicano": 0.05
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 500, "status": "derived"},
+    "sooty": {"value": 433, "status": "derived"},
+    "pangare": {"value": 396, "status": "derived"},
+    "flaxen": {"value": 359, "status": "derived"}
+  },
+  "shadeBias": {
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
+    "Black": {"standard": 0.77, "faded": 0.23},
+    "Palomino": {"standard": 0.35, "golden": 0.25, "light": 0.15, "dark": 0.12, "chocolate": 0.08, "isabella": 0.05},
+    "Buckskin": {"standard": 0.45, "golden": 0.28, "cream": 0.17, "copper": 0.10}
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 1.0,
+    "snowflakeProbabilityMultiplier": 0.0,
+    "frostProbabilityMultiplier": 0.0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": { "mean": 76, "stdDev": 7 },
+      "neck": { "mean": 79, "stdDev": 7 },
+      "shoulders": { "mean": 74, "stdDev": 7 },
+      "back": { "mean": 76, "stdDev": 6 },
+      "hindquarters": { "mean": 78, "stdDev": 6 },
+      "legs": { "mean": 78, "stdDev": 6 },
+      "hooves": { "mean": 79, "stdDev": 5 },
+      "topline": { "mean": 77, "stdDev": 7 }
+    },
+    "gaits": {
+      "walk": { "mean": 80, "stdDev": 7 },
+      "trot": { "mean": 61, "stdDev": 8 },
+      "canter": { "mean": 68, "stdDev": 8 },
+      "gallop": { "mean": 68, "stdDev": 8 },
+      "gaiting": { "mean": 89, "stdDev": 8 }
+    },
+    "isGaitedBreed": true,
+    "gaitedGaitRegistry": ["Amble"]
+  },
+  "temperamentWeights": {
+    "Spirited": 13,
+    "Nervous": 4,
+    "Calm": 8,
+    "Bold": 12,
+    "Steady": 12,
+    "Willing": 20,
+    "Independent": 8,
+    "Reactive": 7,
+    "Stubborn": 4,
+    "Driven": 10,
+    "Lazy": 1,
+    "Aggressive": 1
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();

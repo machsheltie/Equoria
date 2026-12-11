@@ -28,6 +28,7 @@
  * 'Anglo-Norman horse' -> 329; Equoria-7g5xb (2026-12-11) added
  * 'Landais pony' -> 330; Equoria-7uwnz (2026-12-11) added
  * 'Indonesian Racing Horse' -> 331; Equoria-9hn92 (2026-12-11) added
- * 'Java Pony' -> 332. Each further 'Add <breed>' bead adds one here.
+ * 'Java Pony' -> 332; Equoria-ag5lr (2026-12-11) added
+ * 'Cuban Paso' -> 333. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 332;
+export const breedRosterCount = 333;
