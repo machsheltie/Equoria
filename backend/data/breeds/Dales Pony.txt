@@ -2,7 +2,7 @@
 -- the bead's game estimates: black 72 / bay 19 / gray 5 / roan 4 (near-black counts as Black; the
 -- society's brown range counts as Bay). Gray (G/g 4 + G/G 1 of all horses) hides everything under it.
 -- Classic roan (Rn/rn, 4% of all horses) is solved after gray (4 / 95 of the non-gray horses), looks
--- only; Rn/Rn is not allowed, so no foal can be lost. Roan horses take the breed's base mix underneath
+-- only; Rn/Rn never starts a horse; a foal of two roans can be Rn/Rn, an ordinary roan (not lethal). Roan horses take the breed's base mix underneath
 -- (shown as Bay or Blue Roan). Base colour: E/E only (no chestnut); a/a = black 79.12% of the horses
 -- that are neither gray nor roan, the rest bay. No dun, cream, silver or pinto. Wild Bay is 0 (no
 -- sourced low black-point evidence). Not gaited. Default discipline Combined Driving.

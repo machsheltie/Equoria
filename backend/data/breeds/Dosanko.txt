@@ -1,6 +1,6 @@
 -- Equoria-0wgq1. Dosanko (Hokkaido Washu): native Japanese horse. Coat odds are the bead's game
 -- estimates: bay 41 / chestnut 25 / black 12 / roan 22 (near-black counts as Black). Roan is classic
--- roan (Rn/rn, 22% of all horses, looks only; Rn/Rn is not allowed, so no foal can be lost) and is
+-- roan (Rn/rn, 22% of all horses, looks only; Rn/Rn never starts a horse; a foal of two roans can be Rn/Rn, an ordinary roan (not lethal)) and is
 -- rolled apart from the coat: roan horses count as roan only, the other families are read on the
 -- other 78% of the breed, and a roan horse takes the breed's base mix underneath (shown as Bay,
 -- Red or Blue Roan). No gray, dun, cream, silver or pinto. Pace is a documented tendency of the

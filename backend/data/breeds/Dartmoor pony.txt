@@ -2,7 +2,7 @@
 -- Coat odds are the bead's game estimates: bay 49 / black 37 / gray 7 / chestnut 5 / roan 2 (the
 -- standard's brown goes under dark bay; near-black counts as Black). Gray (G/g 6 + G/G 1 of all
 -- horses) hides everything under it. Classic roan (Rn/rn, 2% of all horses) is solved after gray
--- (2 / 93 of the non-gray horses), looks only; Rn/Rn is not allowed, so no foal can be lost. Roan
+-- (2 / 93 of the non-gray horses), looks only; Rn/Rn never starts a horse; a foal of two roans can be Rn/Rn, an ordinary roan (not lethal). Roan
 -- horses take the breed's base mix underneath (shown as Bay, Blue or Red Roan). Base colour: E/e
 -- (E/E 0.7451, E/e 0.2, e/e 0.0549 = 5 / 91 chestnut); a/a = black 37 / (37 + 49) of the non-chestnut
 -- horses, the rest bay. No dun, cream, silver or pinto. Wild Bay is 0 (no sourced low black-point

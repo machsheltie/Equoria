@@ -8,7 +8,7 @@
  * Representation: classic roan (Rn/rn, 22% of all horses) is rolled apart from the coat, so roan
  * horses count as roan only and the other families are read on the other 78% of the breed; the
  * research gives no bases for the roan forms, so they take the breed's base mix underneath. Rn/Rn is
- * not allowed (no lethal pair, no foal can be lost). The E and A loci give bay : chestnut : black
+ * never a starting genotype; a foal of two roans can be Rn/Rn, an ordinary roan (not lethal). The E and A loci give bay : chestnut : black
  * 41 : 25 : 12 of the non-roan horses. Dark Chestnut never rolls on its own; the engine names it
  * Liver Chestnut, so the two are tested together. Wild Bay has no shade weight. No gray, dun, cream
  * or pinto. Pace is a population tendency, so the breed is not gaited.

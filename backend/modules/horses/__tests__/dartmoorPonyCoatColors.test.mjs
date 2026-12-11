@@ -10,7 +10,7 @@
  * Representation: loci are solved in order. Gray (G/g 6 + G/G 1 of all horses) hides everything under
  * it and is counted apart. Classic roan (Rn/rn) is 2 / 93 of the non-gray horses, so 2% of all
  * horses; roan horses are counted apart (roan only) and take the breed's base mix underneath. Rn/Rn
- * is not allowed (no lethal pair, no foal can be lost). Base colour: e/e = 5 / 91 chestnut; of the
+ * is never a starting genotype; a foal of two roans can be Rn/Rn, an ordinary roan (not lethal). Base colour: e/e = 5 / 91 chestnut; of the
  * rest a/a = 37 / 86 black, so bay : black : chestnut is 49 : 37 : 5. The standard's brown counts as
  * Bay. Dark Chestnut never rolls on its own (the engine names it Liver Chestnut), so Dark and Liver
  * are tested together. Wild Bay has no shade weight. No dun, cream, silver or pinto.

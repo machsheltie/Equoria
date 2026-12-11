@@ -8,7 +8,7 @@
  * Representation: loci are solved in order. Gray (G/g 4 + G/G 1 of all horses) hides everything under
  * it and is counted apart. Classic roan (Rn/rn) is 4 / 95 of the non-gray horses, so 4% of all
  * horses; roan horses are counted apart (roan only) and take the breed's base mix underneath. Rn/Rn
- * is not allowed (no lethal pair, no foal can be lost). Base colour is E/E only (no chestnut) with
+ * is never a starting genotype; a foal of two roans can be Rn/Rn, an ordinary roan (not lethal). Base colour is E/E only (no chestnut) with
  * a/a = 72 / 91 of the horses that are neither gray nor roan, so black : bay is 72 : 19. The society's
  * brown range counts as Bay. Wild Bay has no shade weight. No dun, cream, silver or pinto.
  *
