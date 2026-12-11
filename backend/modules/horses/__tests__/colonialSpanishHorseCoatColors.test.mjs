@@ -177,7 +177,7 @@ describe('Colonial Spanish horse coat colors (Equoria-zkg3e)', () => {
     const palomino = share(palominoNames);
     const buckskin = share(buckskinNames);
     const within = (names, family, target) =>
-      expect([names, Math.abs(share(names) / family - target) < 0.06]).toEqual([names, true]);
+      expect([names, Math.abs(share(names) / family - target) < 0.02]).toEqual([names, true]);
     within(['Classic Palomino'], palomino, 0.35);
     within(['Golden Palomino'], palomino, 0.25);
     within(['Light Palomino'], palomino, 0.15);
