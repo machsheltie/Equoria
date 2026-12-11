@@ -1,3 +1,9 @@
+-- Blazer horse. Coat odds are game estimates from Dot's color audit (Equoria-3hsla), never
+-- observations and never shown to players. Roan (Rn/rn 3 percent of starting horses, shown as
+-- Bay, Blue or Red Roan) and Silver (Z/n 4 percent, shown on non-chestnut bases only, so a
+-- genetically chestnut horse never shows Silver) are added. Gray stays out. Breeding keeps any
+-- non-lethal genotype whose alleles both belong to the breed, so a foal can carry two Roan or two
+-- Silver copies, and two Cream copies; starting horses carry at most one of each.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Blazer horse', 'Western Pleasure', $json${
   "allowedAlleles": {
@@ -5,10 +11,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
     "Cr_Cream": ["n/n", "n/Cr"],
     "D_Dun": ["D/nd1", "D/nd2", "nd1/nd1", "nd1/nd2", "nd2/nd2"],
-    "Z_Silver": ["n/n"],
+    "Z_Silver": ["n/n", "Z/n"],
     "Ch_Champagne": ["n/n"],
     "G_Gray": ["g/g"],
-    "Rn_Roan": ["rn/rn"],
+    "Rn_Roan": ["rn/rn", "Rn/rn"],
     "W_DominantWhite": ["w/w"],
     "TO_Tobiano": ["to/to"],
     "O_FrameOvero": ["n/n"],
@@ -27,10 +33,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "A_Agouti": {"a/a": 0.32, "A/a": 0.336, "A/A": 0.1664, "A/At": 0.0832, "At/At": 0.0104, "At/a": 0.084},
     "Cr_Cream": {"n/n": 0.92, "n/Cr": 0.08},
     "D_Dun": {"D/nd1": 0.04, "D/nd2": 0.04, "nd1/nd1": 0.10, "nd1/nd2": 0.14, "nd2/nd2": 0.68},
-    "Z_Silver": {"n/n": 1.0},
+    "Z_Silver": {"n/n": 0.96, "Z/n": 0.04},
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 1.0},
-    "Rn_Roan": {"rn/rn": 1.0},
+    "Rn_Roan": {"rn/rn": 0.97, "Rn/rn": 0.03},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
@@ -74,7 +80,13 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Smoky Black": {"faded": 0.5, "rich chocolate": 0.5},
     "Grulla": {"silver grey": 0.3, "standard": 0.4, "burnished": 0.3},
     "Red Dun": {"strawberry": 0.4, "medium": 0.3, "dark red": 0.3},
-    "Bay Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3}
+    "Bay Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Grulla": {"icy": 0.3, "gunmetal": 0.4, "shadow": 0.3},
+    "Silver Buckskin": {"frosted": 0.3, "golden": 0.4, "burnished": 0.3},
+    "Silver Bay": {"light": 0.3, "brushed bronze": 0.4, "burnished": 0.3},
+    "Silver Black": {"steel": 0.5, "rich black": 0.5},
+    "Blue Roan": {"steel": 0.4, "cool grey": 0.4, "charcoal": 0.2},
+    "Red Roan": {"rose": 0.25, "cherry": 0.15, "rust": 0.1, "pinkish": 0.2, "amber": 0.2, "wine": 0.1}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1.0,
