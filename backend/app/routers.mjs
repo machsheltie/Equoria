@@ -48,6 +48,7 @@ import gdprAccountRoutes from '../modules/users/routes/gdprAccountRoutes.mjs';
 import nextActionsRoutes from '../modules/users/routes/nextActionsRoutes.mjs';
 import wyagRoutes from '../modules/users/routes/wyagRoutes.mjs';
 import avatarRoutes from '../modules/users/routes/avatarRoutes.mjs';
+import crestRoutes from '../modules/users/routes/crestRoutes.mjs';
 // Equoria-rgyv (ADR-011): authenticated SSE real-time event stream.
 import eventRoutes from '../modules/events/routes/eventRoutes.mjs';
 import trainingRoutes from '../modules/training/routes/trainingRoutes.mjs';
@@ -138,6 +139,7 @@ import horseQueryRoutes from './queries/horseQueryRoutes.mjs';
 // visitor (public facts and revealed traits only). Its one two-segment path has
 // no competing pattern in horseQueryRoutes or horseRoutes.
 import horseVisitRoutes from './queries/horseVisitRoutes.mjs';
+import crestBadgeRoutes from './queries/crestBadgeRoutes.mjs';
 // Equoria-a0fim: GET /horses/:id/discipline-scores, the owner's Discipline Scores
 // (the show scorer's flat score and its level). Its one two-segment path has no
 // competing pattern in the routers around it.
@@ -239,6 +241,9 @@ export function buildRouters() {
   authRouter.use('/users', bankUserTransactionsRoutes);
   authRouter.use('/users', userRoutes);
   authRouter.use('/avatar', avatarRoutes);
+  authRouter.use('/crest', crestRoutes);
+  // Equoria-e31ko.2 (Q-DESK-566): crests beside names on other players' screens.
+  authRouter.use('/crest-badges', crestBadgeRoutes);
   // Equoria-rgyv (ADR-011): GET /api/v1/events/stream — per-user SSE stream.
   authRouter.use('/events', eventRoutes);
   authRouter.use('/account', gdprAccountRoutes);

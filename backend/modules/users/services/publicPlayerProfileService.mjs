@@ -11,6 +11,7 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
+import { toPublicCrest } from '../rules/crestPublicView.mjs';
 
 function readOptionalText(settings, key) {
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
@@ -39,6 +40,8 @@ export async function getPublicPlayerProfileByUsername(username) {
       level: true,
       createdAt: true,
       settings: true,
+      // Equoria-e31ko.2 (CR-08): selected by name; only toPublicCrest's allow-list leaves this file.
+      stableCrest: true,
       _count: { select: { horses: true } },
       horses: {
         take: 50,
@@ -64,6 +67,7 @@ export async function getPublicPlayerProfileByUsername(username) {
   return {
     username: user.username,
     stableName: readOptionalText(user.settings, 'stableName'),
+    crest: toPublicCrest(user.stableCrest),
     bio: readOptionalText(user.settings, 'bio'),
     level: user.level,
     joinedAt: user.createdAt,

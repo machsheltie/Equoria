@@ -244,6 +244,8 @@ logger.info('[rateLimit] effective ceilings at boot', {
 // Equoria-e31ko.1 (avatar R-11): the avatar routes take at most 2 KB of JSON. Mounted ahead of the
 // global parser, which then skips a body this one already read (body-parser sets req._body).
 app.use('/api/v1/avatar', createRouteJsonBodyLimit({ limit: '2kb' }));
+// Equoria-e31ko.2 (crest CR-11): the crest routes take at most 2 KB of JSON, the same way.
+app.use('/api/v1/crest', createRouteJsonBodyLimit({ limit: '2kb' }));
 
 // Body parsing middleware
 // Equoria-rit5r: inflate:false refuses compressed request bodies. body-parser 1.20.8 lets a gzip body

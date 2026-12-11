@@ -107,6 +107,8 @@ model User {
   avatar                         Json?
   /// Equoria-e31ko.1: attire this player owns. Cosmetic files in the users module only name this relation.
   attireEntries                  AttireEntry[]
+  /// Equoria-e31ko.2: the stable crest document (opaque catalog ids, at most 1 KB), or null for none.
+  stableCrest                    Json?
 
   @@index([email])
   @@index([emailVerified])
