@@ -39,6 +39,7 @@
  * 'Cuban Trotter' -> 340; Equoria-fpsmw (2026-12-11) added
  * 'American Shetland Pony' -> 341; Equoria-g1wmd (2026-12-11) added
  * 'Lac La Croix Pony' -> 342; Equoria-ht42d (2026-12-11) added
- * 'Corlay horse' -> 343. Each further 'Add <breed>' bead adds one here.
+ * 'Corlay horse' -> 343; Equoria-i48p6 (2026-12-11) added
+ * 'Amourski' -> 344. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 343;
+export const breedRosterCount = 344;
