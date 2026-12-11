@@ -1,0 +1,128 @@
+-- Equoria-0lhhk. Misaki horse: the managed free-ranging Japanese native horse of Cape Toi, Miyazaki. The
+-- research (Kakoi et al., 99 Misaki horses) models expected bay 79.2, black 12.9 and chestnut 8.0 from the
+-- E and A loci; these are model estimates, so the bead rounds them to Bay 79, Black 13, Chestnut 8 (the same
+-- rank), game values never shown to players. They sum to 100, so there is no unknown share and nothing is
+-- spread. Only base color rolls: no gray, dun, roan, cream, silver, champagne, pinto, splash or leopard
+-- (each of those loci has one allowed pair). The E and A loci give the mix directly: e/e = 0.08 (chestnut)
+-- and a/a = 13 / 92 = 0.1413 of the E/- horses (black), the rest bay. Wild Bay is 0 (no sourced low
+-- black-point evidence), so it has no shade weight. Shade weights are each target / family total (Bay /79,
+-- Chestnut /8, Black /13); the within-base splits are game estimates (the source has no shade
+-- frequencies). Dark Chestnut never rolls on its own: the engine names the dark chestnut shade Dark or
+-- Liver by genotype, so the 1.2 + 0.48 in the bead is one 0.21 weight. Looks only: genetics carry no health
+-- effect (owner ruling) and no foal dies. Not gaited: default discipline Endurance, no extra gait.
+-- appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('Misaki horse', 'Endurance', $json${
+  "allowedAlleles": {
+    "E_Extension": ["e/e", "E/e", "E/E"],
+    "A_Agouti": ["a/a", "A/a", "A/A"],
+    "Cr_Cream": ["n/n"],
+    "D_Dun": ["nd2/nd2"],
+    "Z_Silver": ["n/n"],
+    "Ch_Champagne": ["n/n"],
+    "G_Gray": ["g/g"],
+    "Rn_Roan": ["rn/rn"],
+    "W_DominantWhite": ["w/w"],
+    "TO_Tobiano": ["to/to"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
+    "SW_SplashWhite": ["n/n"],
+    "LP_LeopardComplex": ["lp/lp"],
+    "PATN1_Pattern1": ["patn1/patn1"],
+    "EDXW": ["n/n"],
+    "MFSD12_Mushroom": ["N/N"],
+    "Prl_Pearl": ["n/n"],
+    "BR1_Brindle1": ["n/n"]
+  },
+  "disallowedCombinations": {},
+  "alleleWeights": {
+    "E_Extension": {"e/e": 0.08, "E/e": 0.3, "E/E": 0.62},
+    "A_Agouti": {"a/a": 0.1413, "A/a": 0.35, "A/A": 0.5087},
+    "Cr_Cream": {"n/n": 1.0},
+    "D_Dun": {"nd2/nd2": 1.0},
+    "Z_Silver": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 1.0},
+    "G_Gray": {"g/g": 1.0},
+    "Rn_Roan": {"rn/rn": 1.0},
+    "W_DominantWhite": {"w/w": 1.0},
+    "TO_Tobiano": {"to/to": 1.0},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 1.0},
+    "PATN1_Pattern1": {"patn1/patn1": 1.0},
+    "EDXW": {"n/n": 1.0},
+    "MFSD12_Mushroom": {"N/N": 1.0},
+    "Prl_Pearl": {"n/n": 1.0},
+    "BR1_Brindle1": {"n/n": 1.0}
+  },
+  "markingBias": {
+    "face": {"none": 0.55, "star": 0.20, "strip": 0.12, "blaze": 0.05, "snip": 0.08},
+    "legsGeneralProbability": 0.25,
+    "legSpecificProbabilities": {
+      "coronet": 0.40, "pastern": 0.30, "sock": 0.18, "stocking": 0.12
+    },
+    "maxLegsMarked": 4
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.25,
+    "flaxen": 0.08,
+    "pangare": 0.15,
+    "rabicano": 0.05
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 500, "status": "derived"},
+    "sooty": {"value": 433, "status": "derived"},
+    "pangare": {"value": 396, "status": "derived"},
+    "flaxen": {"value": 359, "status": "derived"}
+  },
+  "shadeBias": {
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
+    "Black": {"standard": 0.77, "faded": 0.23}
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 1.0,
+    "snowflakeProbabilityMultiplier": 0.0,
+    "frostProbabilityMultiplier": 0.0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": { "mean": 69, "stdDev": 7 },
+      "neck": { "mean": 65, "stdDev": 7 },
+      "shoulders": { "mean": 67, "stdDev": 7 },
+      "back": { "mean": 73, "stdDev": 6 },
+      "hindquarters": { "mean": 72, "stdDev": 6 },
+      "legs": { "mean": 78, "stdDev": 6 },
+      "hooves": { "mean": 84, "stdDev": 5 },
+      "topline": { "mean": 69, "stdDev": 7 }
+    },
+    "gaits": {
+      "walk": { "mean": 81, "stdDev": 7 },
+      "trot": { "mean": 70, "stdDev": 8 },
+      "canter": { "mean": 65, "stdDev": 8 },
+      "gallop": { "mean": 65, "stdDev": 8 },
+      "gaiting": null
+    },
+    "isGaitedBreed": false
+  },
+  "temperamentWeights": {
+    "Spirited": 7,
+    "Nervous": 5,
+    "Calm": 8,
+    "Bold": 15,
+    "Steady": 15,
+    "Willing": 9,
+    "Independent": 24,
+    "Reactive": 9,
+    "Stubborn": 5,
+    "Driven": 2,
+    "Lazy": 0,
+    "Aggressive": 1
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();
