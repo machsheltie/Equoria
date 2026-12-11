@@ -137,7 +137,7 @@ export function AvatarFigure({
               tint
                 ? ({
                     '--avatar-tint': tint,
-                    '--avatar-mask': `url(${path})`,
+                    '--avatar-mask': `url(${JSON.stringify(path)})`,
                   } as React.CSSProperties)
                 : undefined
             }

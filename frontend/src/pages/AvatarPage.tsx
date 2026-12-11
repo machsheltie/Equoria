@@ -48,9 +48,13 @@ const AvatarPage = () => {
   }
 
   return (
-    <div className="min-h-screen">
-      <PageContainer variant="narrow" padded={false} className="pb-8">
-        <PageHeader title="Dressing room" subtitle="Who rides into Equoria?" className="mb-6" />
+    <div className="avatar-page">
+      <PageContainer variant="narrow" padded={false} className="avatar-page__container">
+        <PageHeader
+          title="Dressing room"
+          subtitle="Who rides into Equoria?"
+          className="avatar-page__header"
+        />
         {body}
       </PageContainer>
     </div>

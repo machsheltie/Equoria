@@ -5,6 +5,18 @@
  * motion to reduce.
  */
 
+.avatar-page {
+  min-height: 100vh;
+}
+
+.avatar-page__container {
+  padding-bottom: 2rem;
+}
+
+.avatar-page__header {
+  margin-bottom: 1.5rem;
+}
+
 .avatar-page__closed {
   margin: 2rem 0;
   text-align: center;
