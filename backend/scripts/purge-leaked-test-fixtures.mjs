@@ -61,6 +61,7 @@ import { fileURLToPath } from 'node:url';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { purgeFixtureWardrobeTx } from '../modules/users/index.mjs';
 import { purgeFixtureBarnsTx } from '../modules/horses/index.mjs';
+import { purgeFixtureWeeklyTasksTx } from '../modules/events/index.mjs';
 
 /**
  * TEST-ONLY user matcher. This is the ONLY heuristic used to decide what is a
@@ -329,6 +330,10 @@ async function executeScopedPurge(userIds, horseIds) {
     // ── Finally the matched user rows ─────────────────────────────────────────
     // Equoria-e31ko.1: attire entries are onDelete Restrict; remove the fixtures' wardrobes first.
     await purgeFixtureWardrobeTx(tx, { userIds, anchorRefs: [] });
+    // Equoria-zdd61: weekly task progress, completions and claims are onDelete Restrict. The
+    // wardrobe seam above has locked every matched User row; this refuses if an outside
+    // holder's record names one of the claims.
+    await purgeFixtureWeeklyTasksTx(tx, { userIds });
     await tx.user.deleteMany({ where: { id: { in: userIds } } });
   });
 

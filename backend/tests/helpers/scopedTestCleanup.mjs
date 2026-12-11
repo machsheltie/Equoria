@@ -12,6 +12,7 @@
  */
 
 import { purgeFixtureBarnsTx } from '../../modules/horses/index.mjs';
+import { purgeFixtureWeeklyTasksTx } from '../../modules/events/index.mjs';
 
 /** Fixed string PKs created by modules/users/__tests__/progression.integration.test.mjs. */
 export const progressionTestUserIds = ['test-user-1', 'test-user-2', 'test-user-3'];
@@ -26,6 +27,8 @@ export const progressionTestUserIds = ['test-user-1', 'test-user-2', 'test-user-
 export async function cleanupProgressionFixtures(prisma, userIds = progressionTestUserIds) {
   // CustomBarn.userId is Restrict (Equoria-zo8qx).
   await purgeFixtureBarnsTx(prisma, userIds);
+  // Weekly task rows are Restrict on user (Equoria-zdd61).
+  await purgeFixtureWeeklyTasksTx(prisma, { userIds });
   await prisma.xpEvent.deleteMany({ where: { userId: { in: userIds } } });
   await prisma.user.deleteMany({ where: { id: { in: userIds } } });
 }

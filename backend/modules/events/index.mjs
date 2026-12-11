@@ -40,3 +40,7 @@ export {
   recordWeeklyTaskProgressTx,
   readWeeklyTaskProgress,
 } from './services/weeklyTaskRecorder.mjs';
+
+// Fixture-purge removal seam (Equoria-zdd61): the leaked-fixture purge script and the test
+// user-delete helpers clear a fixture user's weekly task rows (Restrict FKs to User).
+export { purgeFixtureWeeklyTasksTx } from './services/weeklyTaskPurge.mjs';

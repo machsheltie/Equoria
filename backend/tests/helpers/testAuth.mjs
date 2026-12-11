@@ -11,6 +11,7 @@ import { releaseShowEscrow } from '../../__tests__/helpers/releaseShowEscrow.mjs
 import { withBreedTemperamentAndGaits } from '../../__tests__/helpers/createTestHorse.mjs';
 import { birthDateForAge } from '../../utils/horseAge.mjs';
 import { purgeFixtureBarnsTx } from '../../modules/horses/index.mjs';
+import { purgeFixtureWeeklyTasksTx } from '../../modules/events/index.mjs';
 
 const defaultOrigin = 'http://localhost:3000';
 
@@ -325,6 +326,8 @@ export async function cleanupTestData() {
       await prisma.horse.deleteMany({ where: { userId: { in: userIds } } });
       // CustomBarn.userId is Restrict (Equoria-zo8qx).
       await purgeFixtureBarnsTx(prisma, userIds);
+      // Weekly task rows are Restrict on user (Equoria-zdd61).
+      await purgeFixtureWeeklyTasksTx(prisma, { userIds });
       await prisma.user.deleteMany({ where: { id: { in: userIds } } });
       _createdUserIds.clear();
     }

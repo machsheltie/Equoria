@@ -96,6 +96,7 @@ async function cleanupDatabase() {
     if (process.env.CLEANUP_TEST_DB === 'true') {
       const prisma = (await import('../../../packages/database/prismaClient.mjs')).default;
       const { purgeFixtureBarnsTx } = await import('../../modules/horses/index.mjs');
+      const { purgeFixtureWeeklyTasksTx } = await import('../../modules/events/index.mjs');
 
       // Identify matched TEST users by reserved-pattern scope.
       const users = await prisma.user.findMany({
@@ -130,6 +131,8 @@ async function cleanupDatabase() {
 
         // CustomBarn.userId is Restrict (Equoria-zo8qx).
         await purgeFixtureBarnsTx(prisma, userIds);
+        // Weekly task rows are Restrict on user (Equoria-zdd61).
+        await purgeFixtureWeeklyTasksTx(prisma, { userIds });
 
         // refreshTokens are Cascade on user, but clearing explicitly keeps the
         // user delete unambiguous. Scoped to the matched user ids.
