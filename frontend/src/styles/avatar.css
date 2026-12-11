@@ -1,0 +1,176 @@
+/*
+ * The dressing room (Equoria-e31ko.1). Plain authored layout: her rider on top, the
+ * choices below, one button. How the room itself is painted waits on the owner's
+ * answer (design S6), so nothing here is scenery. Phone first: 44px targets, and no
+ * motion to reduce.
+ */
+
+.avatar-page__closed {
+  margin: 2rem 0;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.avatar-entry-link {
+  display: inline-block;
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  min-height: 44px;
+  line-height: 28px;
+  color: var(--gold-light);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.avatar-entry-link:hover,
+.avatar-entry-link:focus-visible {
+  color: var(--gold-bright);
+}
+
+/* ── The room ─────────────────────────────────────────────────────────────── */
+
+.avatar-room {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.avatar-room__mirror {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-4);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  background: var(--bg-midnight);
+}
+
+.avatar-room__rail {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.avatar-room__save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.avatar-room__saved {
+  margin: 0;
+  color: var(--gold-light);
+}
+
+@media (min-width: 900px) {
+  .avatar-room:not(.avatar-room--compact) {
+    grid-template-columns: minmax(240px, 2fr) 3fr;
+    align-items: start;
+  }
+
+  .avatar-room:not(.avatar-room--compact) .avatar-room__mirror {
+    position: sticky;
+    top: var(--space-4);
+  }
+}
+
+/* ── The figure ───────────────────────────────────────────────────────────── */
+
+.avatar-figure {
+  position: relative;
+  width: min(100%, 256px);
+  aspect-ratio: 2 / 3;
+}
+
+.avatar-figure--portrait {
+  width: 96px;
+  aspect-ratio: 1;
+}
+
+.avatar-figure--full {
+  width: min(100%, 512px);
+}
+
+.avatar-figure__layer {
+  position: absolute;
+  inset: 0;
+}
+
+.avatar-figure__layer img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* A neutral gray layer takes its colour from the swatch it is tinted with. */
+.avatar-figure__layer--tinted::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: var(--avatar-tint);
+  mix-blend-mode: multiply;
+  -webkit-mask-image: var(--avatar-mask);
+  mask-image: var(--avatar-mask);
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+.avatar-figure__silhouette {
+  position: absolute;
+  inset: 8% 28%;
+  border-radius: 50% 50% 20% 20% / 30% 30% 10% 10%;
+  background: var(--bg-twilight);
+}
+
+/* ── Choices ──────────────────────────────────────────────────────────────── */
+
+.avatar-group__title {
+  margin: 0 0 var(--space-2);
+  font-size: 0.875rem;
+  letter-spacing: 0.04em;
+  color: var(--text-gold);
+}
+
+.avatar-group__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.avatar-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--btn-secondary-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.avatar-option:hover {
+  border-color: var(--btn-secondary-border-hover);
+  background: var(--btn-secondary-bg-hover);
+}
+
+.avatar-option:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.avatar-option[data-checked='true'] {
+  border-color: var(--gold-primary);
+  background: var(--btn-gold-bg);
+  color: var(--gold-bright);
+}
+
+.avatar-option__swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--glass-border);
+  flex: none;
+}

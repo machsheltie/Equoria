@@ -19,6 +19,7 @@ const TrainingPage = lazy(() => import('./pages/TrainingPage'));
 const BreedingPage = lazy(() => import('./pages/BreedingPage'));
 const StableViewNav = lazy(() => import('./pages/StableView'));
 const ProfilePageNav = lazy(() => import('./pages/ProfilePage'));
+const AvatarPage = lazy(() => import('./pages/AvatarPage'));
 const CompetitionBrowserPage = lazy(() => import('./pages/CompetitionBrowserPage'));
 const CompetitionResultsPage = lazy(() => import('./pages/CompetitionResultsPage'));
 // Equoria-e0cn / Equoria-8g4n — conformation shows are now a tab inside
@@ -153,6 +154,13 @@ export const navItems = [
     to: '/profile',
     icon: <User className="h-4 w-4" />,
     Page: ProfilePageNav,
+  },
+  // The dressing room (Equoria-e31ko.1): reached from the Profile page once it is open.
+  {
+    title: 'Avatar',
+    to: '/avatar',
+    icon: null,
+    Page: AvatarPage,
   },
   // World sub-locations — routes only, not shown in main nav bar
   {
