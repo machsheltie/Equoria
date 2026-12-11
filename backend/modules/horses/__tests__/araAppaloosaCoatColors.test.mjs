@@ -10,14 +10,14 @@
  * independently on the rest. Dark Chestnut never rolls on its own (the engine names it Liver
  * Chestnut), so Dark and Liver are tested together (1.05). Wild Bay has no shade weight.
  *
- * KNOWN LIMIT: the pattern name inside the leopard family (Blanket, Leopard, snowflake, frost
+ * PATTERN NAMES: the pattern name inside the leopard family (Blanket, Leopard, snowflake, frost
  * varnish; or Varnish Roan, Fewspot, Snowcap without PATN1) is chosen by a hash of the genotype
- * string shared by every Appaloosa-coat breed. Measured over these 100,000 rolls, every patterned
- * horse gets Moderate Snowflake Leopard (the hash mod 8 does not change between upper- and lower-case
- * alleles), so Blanket never rolls today. The bead's "favor the spotted blanket" is therefore
- * expressed only as data that is ready for when the shared naming varies: the Blanket shade map
+ * string shared by every Appaloosa-coat breed. Before Equoria-mgw17 that hash ignored allele case,
+ * so every patterned horse got Moderate Snowflake Leopard and Blanket never rolled; since the fix all
+ * names occur, weighted by how many distinct genotypes land on each. The bead's "favor the spotted
+ * blanket" is expressed as data: the Blanket shade map
  * (spotted blanket 0.55) and a PATN1 weight that keeps 85 of 100 leopards in the patterned family.
- * Fixing the shared hash would rename existing horses of other breeds, so it is left to the owner.
+ * Existing horses keep the names stored when they were created (Q-DESK-670 default).
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
