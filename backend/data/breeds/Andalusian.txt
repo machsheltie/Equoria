@@ -1,3 +1,9 @@
+-- Equoria-bdfp3: Andalusian (Pure Spanish Horse) colors corrected per Dot's color audit (owner-requested).
+-- Changes: rare double cream (Cr/Cr 0.004: Cremello, Perlino, Smoky Cream; single cream n/Cr unchanged at
+-- 0.015); gray lowered from 70 to 48 per cent (G/g 0.31, G/G 0.17, the PRE birth tally of about 108,500 of
+-- 224,213); any white face mark lowered from 55 to 34 per cent (42,080 PRE examined before greying).
+-- Breeding keeps any non-lethal genotype whose alleles belong to the breed, so a Cr/Cr foal can also come
+-- from two cream carriers. Deferred to owner policy (Q-DESK-680..684): true Dun, Pearl weight.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Andalusian', 'Dressage', $json${
   "allowedAlleles": {
@@ -16,7 +22,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     ],
     "Cr_Cream": [
       "n/n",
-      "n/Cr"
+      "n/Cr",
+      "Cr/Cr"
     ],
     "D_Dun": [
       "nd1/nd1",
@@ -89,8 +96,9 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "At/a": 0.09
     },
     "Cr_Cream": {
-      "n/n": 0.985,
-      "n/Cr": 0.015
+      "n/n": 0.981,
+      "n/Cr": 0.015,
+      "Cr/Cr": 0.004
     },
     "D_Dun": {
       "nd1/nd1": 0.05,
@@ -104,9 +112,9 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n": 1
     },
     "G_Gray": {
-      "g/g": 0.3,
-      "G/g": 0.45,
-      "G/G": 0.25
+      "g/g": 0.52,
+      "G/g": 0.31,
+      "G/G": 0.17
     },
     "Rn_Roan": {
       "rn/rn": 1
@@ -149,11 +157,11 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "markingBias": {
     "face": {
-      "none": 0.45,
-      "star": 0.25,
-      "strip": 0.13,
-      "blaze": 0.07,
-      "snip": 0.1
+      "none": 0.66,
+      "star": 0.155,
+      "strip": 0.08,
+      "blaze": 0.043,
+      "snip": 0.062
     },
     "legsGeneralProbability": 0.3,
     "legSpecificProbabilities": {
@@ -214,6 +222,18 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Smoky Black": {
       "faded": 0.5,
       "rich chocolate": 0.5
+    },
+    "Cremello": {
+      "ice": 0.5,
+      "peachy": 0.5
+    },
+    "Perlino": {
+      "cream": 0.5,
+      "peachy": 0.5
+    },
+    "Smoky Cream": {
+      "light cream": 0.5,
+      "dark cream": 0.5
     },
     "Bay Pearl": {
       "apricot": 0.4,
