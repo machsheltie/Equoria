@@ -64,6 +64,7 @@
  * 'Piquira' -> 365; Equoria-40pc8 (2026-12-14) added.
  * 'Navarrin horse' -> 366; Equoria-8gmej (2026-12-14) added.
  * 'Lombok horse' -> 367; Equoria-5t0y3 (2026-12-14) added.
- * 'German Classic Pony' -> 368; Equoria-3wzc2 (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'German Classic Pony' -> 368; Equoria-3wzc2 (2026-12-14) added.
+ * 'Limousin horse' -> 369; Equoria-8i6z5 (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 368;
+export const breedRosterCount = 369;
