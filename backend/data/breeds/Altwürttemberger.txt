@@ -1,0 +1,130 @@
+-- Equoria-c8m9t. Altwürttemberger: the heritage Württemberg cob-type warmblood of Baden-Württemberg,
+-- kept by the Altwürttemberger preservation society; a separate studbook and population from the
+-- modern Württemberger entry. The society describes bay, black and chestnut as usual and gray as rare
+-- but gives relative descriptions only: the bead's odds (Bay 39, Black 29, Chestnut 29, Gray 3) are
+-- game estimates, never observations, and are never shown to players. The bead has no Unknown share.
+-- Solved in order: gray 3 (G/g 0.03; gray hides the base coat), then the E and A loci give the
+-- bay : black : chestnut mix 39 : 29 : 29 of the other 97 (e/e = 29/97 = 0.299; a/a = 0.299 /
+-- (1 - 0.299) = 0.4265 of the E/- horses). The seeded 100,000-roll sample then ran 0.3 points
+-- chestnut-heavy, so e/e is trimmed to 0.2955 and the dark chestnut weight to 0.205 (shades renormalised). No dun, cream, roan, pinto or leopard, so among starting
+-- horses only base color and gray roll. Breeding keeps any non-lethal genotype whose alleles both
+-- belong to the breed, so two gray parents can foal a G/G gray (an ordinary, non-lethal gray).
+-- Wild Bay has no shade weight. Shade weights are each target / family total. Dark Chestnut never
+-- rolls on its own: the engine names the dark chestnut shade Dark or Liver by genotype, so the
+-- bead's 4.35 + 1.74 is one 0.21 weight. Not gaited. appearanceTendencyMeans are ruleComputedMeans
+-- on this profile, status derived.
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('Altwürttemberger', 'Combined Driving', $json${
+  "allowedAlleles": {
+    "E_Extension": ["e/e", "E/e", "E/E"],
+    "A_Agouti": ["a/a", "A/a", "A/A"],
+    "Cr_Cream": ["n/n"],
+    "D_Dun": ["nd2/nd2"],
+    "Z_Silver": ["n/n"],
+    "Ch_Champagne": ["n/n"],
+    "G_Gray": ["g/g", "G/g"],
+    "Rn_Roan": ["rn/rn"],
+    "W_DominantWhite": ["w/w"],
+    "TO_Tobiano": ["to/to"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
+    "SW_SplashWhite": ["n/n"],
+    "LP_LeopardComplex": ["lp/lp"],
+    "PATN1_Pattern1": ["patn1/patn1"],
+    "EDXW": ["n/n"],
+    "MFSD12_Mushroom": ["N/N"],
+    "Prl_Pearl": ["n/n"],
+    "BR1_Brindle1": ["n/n"]
+  },
+  "disallowedCombinations": {},
+  "alleleWeights": {
+    "E_Extension": {"e/e": 0.2955, "E/e": 0.3, "E/E": 0.4045},
+    "A_Agouti": {"a/a": 0.4265, "A/a": 0.3, "A/A": 0.2735},
+    "Cr_Cream": {"n/n": 1.0},
+    "D_Dun": {"nd2/nd2": 1.0},
+    "Z_Silver": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 1.0},
+    "G_Gray": {"g/g": 0.97, "G/g": 0.03},
+    "Rn_Roan": {"rn/rn": 1.0},
+    "W_DominantWhite": {"w/w": 1.0},
+    "TO_Tobiano": {"to/to": 1.0},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 1.0},
+    "PATN1_Pattern1": {"patn1/patn1": 1.0},
+    "EDXW": {"n/n": 1.0},
+    "MFSD12_Mushroom": {"N/N": 1.0},
+    "Prl_Pearl": {"n/n": 1.0},
+    "BR1_Brindle1": {"n/n": 1.0}
+  },
+  "markingBias": {
+    "face": {"none": 0.55, "star": 0.20, "strip": 0.12, "blaze": 0.05, "snip": 0.08},
+    "legsGeneralProbability": 0.25,
+    "legSpecificProbabilities": {
+      "coronet": 0.40, "pastern": 0.30, "sock": 0.18, "stocking": 0.12
+    },
+    "maxLegsMarked": 4
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.25,
+    "flaxen": 0.08,
+    "pangare": 0.15,
+    "rabicano": 0.05
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 500, "status": "derived"},
+    "sooty": {"value": 433, "status": "derived"},
+    "pangare": {"value": 396, "status": "derived"},
+    "flaxen": {"value": 359, "status": "derived"}
+  },
+  "shadeBias": {
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Chestnut": {"standard": 0.2965, "medium": 0.3225, "light": 0.1085, "golden": 0.0675, "dark": 0.2050},
+    "Black": {"standard": 0.77, "faded": 0.23}
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 1.0,
+    "snowflakeProbabilityMultiplier": 0.0,
+    "frostProbabilityMultiplier": 0.0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": { "mean": 70, "stdDev": 7 },
+      "neck": { "mean": 72, "stdDev": 7 },
+      "shoulders": { "mean": 78, "stdDev": 7 },
+      "back": { "mean": 74, "stdDev": 6 },
+      "hindquarters": { "mean": 77, "stdDev": 6 },
+      "legs": { "mean": 78, "stdDev": 6 },
+      "hooves": { "mean": 82, "stdDev": 5 },
+      "topline": { "mean": 74, "stdDev": 7 }
+    },
+    "gaits": {
+      "walk": { "mean": 78, "stdDev": 7 },
+      "trot": { "mean": 81, "stdDev": 8 },
+      "canter": { "mean": 70, "stdDev": 8 },
+      "gallop": { "mean": 62, "stdDev": 8 },
+      "gaiting": null
+    },
+    "isGaitedBreed": false
+  },
+  "temperamentWeights": {
+    "Spirited": 8,
+    "Nervous": 3,
+    "Calm": 13,
+    "Bold": 8,
+    "Steady": 20,
+    "Willing": 21,
+    "Independent": 6,
+    "Reactive": 4,
+    "Stubborn": 6,
+    "Driven": 8,
+    "Lazy": 2,
+    "Aggressive": 1
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();
