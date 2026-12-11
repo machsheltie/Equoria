@@ -22,6 +22,7 @@
  * 'Hucul pony' -> 323; Equoria-0wgq1 (2026-12-11) added
  * 'Dosanko' -> 324; Equoria-1okro (2026-12-11) added
  * 'Dales Pony' -> 325; Equoria-20bk8 (2026-12-11) added
- * 'Dartmoor pony' -> 326. Each further 'Add <breed>' bead adds one here.
+ * 'Dartmoor pony' -> 326; Equoria-23paf (2026-12-11) added
+ * 'Arabo-Friesian' -> 327. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 326;
+export const breedRosterCount = 327;
