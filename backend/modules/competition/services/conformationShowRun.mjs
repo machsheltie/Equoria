@@ -114,7 +114,7 @@ export class ConformationGroomMissingError extends Error {
 }
 
 /** A stored groom snapshot read back as a groom; null unless it names a groom. */
-function groomFromSnapshot(raw) {
+export function groomFromSnapshot(raw) {
   const value = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
   return value && Number.isInteger(value.id) ? value : null;
 }

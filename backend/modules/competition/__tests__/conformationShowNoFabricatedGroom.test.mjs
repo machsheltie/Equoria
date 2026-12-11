@@ -87,7 +87,6 @@ describe('executeConformationShow — no fabricated groom (Equoria-axad9.1)', ()
       data: {
         name: `TestFixture-AXAD-Groom-${ts}-${rand()}`,
         personality: 'gentle',
-        showHandlingSkill: 'expert',
         userId: user.id,
       },
     });

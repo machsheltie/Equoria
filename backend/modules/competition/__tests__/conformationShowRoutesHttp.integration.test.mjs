@@ -191,7 +191,6 @@ describe('POST /api/v1/competition/conformation/execute — no early settlement 
       data: {
         name: `${SUITE}-Groom-${tag}`,
         personality: 'gentle',
-        showHandlingSkill: 'expert',
         userId: host.id,
       },
     });

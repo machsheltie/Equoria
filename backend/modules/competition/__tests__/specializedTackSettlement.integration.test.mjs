@@ -166,7 +166,6 @@ describe('conformation shows: halters and lead ropes (Q-DESK-530, Q-DESK-531 B)'
       data: {
         name: `${prefix}-groom-${uid()}`,
         personality: 'gentle',
-        showHandlingSkill: 'competent',
         userId: owner.id,
       },
     });
@@ -216,7 +215,9 @@ describe('conformation shows: halters and lead ropes (Q-DESK-530, Q-DESK-531 B)'
     const groomSnapshot = {
       id: groom.id,
       name: groom.name,
-      showHandlingSkill: groom.showHandlingSkill,
+      // An entry queued before Equoria-k1p62.9 recorded the groom's old skill
+      // (Groom.showHandlingSkill, retired by Equoria-car5d.6) in this shape.
+      showHandlingSkill: 'competent',
       personality: groom.personality,
     };
     for (const { horse } of horses) {

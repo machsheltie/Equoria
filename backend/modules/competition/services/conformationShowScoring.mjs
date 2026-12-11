@@ -17,8 +17,8 @@
  * Fractions are kept until that one rounding (x.5 up). The halter and lead rope
  * join the base before the percentages, as a saddle and bridle do in a ridden
  * show ("as strong as regular tack", Q-DESK-531). The groom's old
- * showHandlingSkill and personality synergy are no longer read (the column's
- * retirement is Equoria-car5d.6).
+ * showHandlingSkill and personality synergy are not read: the field left the
+ * Groom model in Equoria-car5d.6 and its column is dropped by Equoria-car5d.8.
  */
 
 import logger from '../../../utils/logger.mjs';

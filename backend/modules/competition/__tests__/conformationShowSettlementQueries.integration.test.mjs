@@ -117,20 +117,19 @@ beforeAll(async () => {
     },
   });
   userIds.push(user.id);
-  const makeGroom = async (label, skill, personality) => {
+  const makeGroom = async (label, personality) => {
     const groom = await prisma.groom.create({
       data: {
         name: `${PREFIX}-${label}-${tag}`,
         personality,
-        showHandlingSkill: skill,
         userId: user.id,
       },
     });
     groomIds.push(groom.id);
     return groom;
   };
-  const recordedGroom = await makeGroom('recorded', 'expert', 'gentle');
-  const legacyGroom = await makeGroom('legacy', 'novice', 'energetic');
+  const recordedGroom = await makeGroom('recorded', 'gentle');
+  const legacyGroom = await makeGroom('legacy', 'energetic');
 
   const show = await prisma.show.create({
     data: {

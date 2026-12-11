@@ -100,6 +100,26 @@ export function showHandlingFor(items, horse) {
   });
 }
 
+/**
+ * The Show Handling of an entry that did not record one (Q-G6-FINAL transition):
+ * its groom's live growth items, or the neutral 17.5 when the groom has no
+ * profile. One rule for the settlement fallback and the queue backfill
+ * (Equoria-car5d.6). Nothing is drawn for a groom without a profile.
+ * @param {unknown} items - the groom's live GroomGrowthProfile.items, or undefined
+ * @param {{ temperament: string, breedId: number|null, epigeneticModifiers: unknown }} horse
+ * @returns {{ showHandling: { points: number, temperament: number, breed: number, traits: number },
+ *   source: 'liveProfile'|'neutral' }}
+ */
+export function liveShowHandling(items, horse) {
+  if (items) {
+    return { showHandling: showHandlingFor(items, horse), source: 'liveProfile' };
+  }
+  return {
+    showHandling: { points: showHandlingRule.neutral, temperament: 0, breed: 0, traits: 0 },
+    source: 'neutral',
+  };
+}
+
 function distinctDaysByHorse(rows, keep) {
   const days = new Map();
   for (const { foalId, timestamp } of rows) {
@@ -229,11 +249,10 @@ export async function freezeConformationEntries(tx, show, resolved, { now, rng }
     if (!showHandling) {
       // Q-G6-FINAL transition: an entry from before entries recorded their
       // Show Handling uses its groom's live profile, or the neutral 17.5.
-      const items = itemsByGroomId.get(groom.id);
-      showHandling = items
-        ? showHandlingFor(items, horse)
-        : { points: showHandlingRule.neutral, temperament: 0, breed: 0, traits: 0 };
-      showHandlingSource = items ? 'liveProfile' : 'neutral';
+      ({ showHandling, source: showHandlingSource } = liveShowHandling(
+        itemsByGroomId.get(groom.id),
+        horse,
+      ));
     }
     const days = turnoutDays.get(horse.id)?.size ?? 0;
     const familiarity = familiarityByPair.get(pairKey(groom.id, horse.id)) ?? 0;

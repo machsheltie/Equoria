@@ -19,7 +19,8 @@ import { resolveTitle } from './conformationShowScoring.mjs';
 /**
  * The groom fields settlement reads: who presents the horse. The groom's old
  * showHandlingSkill and personality are not scored any more (Equoria-k1p62.9,
- * owner ruling Q-G6-FINAL; the column's retirement is Equoria-car5d.6).
+ * owner ruling Q-G6-FINAL; the field left the Groom model in Equoria-car5d.6,
+ * its column is dropped by Equoria-car5d.8).
  */
 export const handlerSelect = {
   id: true,

@@ -547,13 +547,6 @@ model Groom {
   imageUrl          String?
   /// Active status
   isActive          Boolean            @default(true)
-  /// Show-handling skill rating used by Epic 31F conformation show scoring
-  /// (handler weight: 20%). Values: novice | competent | skilled | expert | master.
-  /// Mapped to a 0-100 score in conformationShowService.SHOW_HANDLING_SKILL_SCORES.
-  /// Backed by migration 20260403000000_add_groom_show_handling_skill. The DB
-  /// column name is the camelCase string "showHandlingSkill" (matching the
-  /// migration SQL), so no @map is required.
-  showHandlingSkill String             @default("novice")
   /// Hire date
   hiredDate         DateTime           @default(now())
   /// Career progression tracking
@@ -2122,8 +2115,11 @@ model ShowEntry {
   /// then. Null for ridden entries.
   groomId   Int?
   groom     Groom?   @relation(fields: [groomId], references: [id], onDelete: SetNull)
-  /// The groom's scoring fields as entered ({ id, name, showHandlingSkill,
-  /// personality }); settlement scores with it only if the groom row was deleted.
+  /// The groom as entered and the Show Handling it gives this horse
+  /// ({ id, name, showHandling: { points, temperament, breed, traits } }, owner
+  /// ruling Q-G6-FINAL); settlement scores with that Show Handling, and the id
+  /// and name stand in if the groom row was deleted. Entries queued before
+  /// Equoria-k1p62.9 were backfilled to this shape (Equoria-car5d.6).
   groomSnapshot Json?
   createdAt DateTime @default(now())
 
