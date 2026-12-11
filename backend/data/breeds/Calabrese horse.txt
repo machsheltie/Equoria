@@ -4,10 +4,10 @@
 -- regional crossbreeding terms. Agraria names bay, dark bay, black, grey and chestnut. The bead's
 -- odds (Bay 48, Chestnut 22, Black 17, Grey 13) are game estimates, never observations, and are
 -- never shown to players. The bead has no Unknown share and no sourced allele frequencies.
--- Solved in order: gray 13 (G/g about 0.13; gray hides the base coat), then of the other 87: chestnut
+-- Solved in order: gray 13 (G/g 0.13; gray hides the base coat), then of the other 87: chestnut
 -- e/e = 22/87 = 0.2529; black a/a = 17/65 of the non-chestnut pool = 0.2615 (E/e 0.3 and the
--- E/E remainder are a documented default). The stored e/e 0.2545, G/g 0.1315 and a/a 0.2625 are
--- those fractions nudged by under 0.2 points so the seeded 100k sample lands on the targets.
+-- E/E remainder 0.4471 are a documented default). The stored weights are those exact fractions
+-- to four decimals; none is tuned to a sampled run.
 -- Owner ruling 2026-12-11 (Q-DESK-672): every bay breed
 -- carries seal brown, by a 20% split of A (A/A 0.64p, A/At 0.32p, At/At 0.04p; A/a 0.8q,
 -- At/a 0.2q); the A/A : A/a split of the non-black share is a documented default (half each), so
@@ -47,13 +47,13 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"e/e": 0.2545, "E/e": 0.3, "E/E": 0.4455},
-    "A_Agouti": {"a/a": 0.2625, "A/a": 0.295, "At/a": 0.0737, "A/A": 0.236, "A/At": 0.118, "At/At": 0.0148},
+    "E_Extension": {"e/e": 0.2529, "E/e": 0.3, "E/E": 0.4471},
+    "A_Agouti": {"a/a": 0.2615, "A/a": 0.2954, "At/a": 0.0738, "A/A": 0.2363, "A/At": 0.1182, "At/At": 0.0148},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd2/nd2": 1.0},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
-    "G_Gray": {"g/g": 0.8685, "G/g": 0.1315},
+    "G_Gray": {"g/g": 0.87, "G/g": 0.13},
     "Rn_Roan": {"rn/rn": 1.0},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},

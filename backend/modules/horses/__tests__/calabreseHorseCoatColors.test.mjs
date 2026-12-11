@@ -29,7 +29,11 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Calabrese horse.txt');
-const rolls = 100000;
+const rolls = 400000;
+// Standard Chestnut and the black shades are measured on their own seeded stream, as shares of
+// the chestnut and black horses, so a tolerance of 0.15 whole-breed points or less is still
+// many standard errors wide.
+const familyRolls = 400000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
 
@@ -60,6 +64,10 @@ describe('Calabrese horse coat colors (Equoria-cxhw3)', () => {
   let profile;
   const counts = new Map();
   const flags = new Set();
+  const chestnutCounts = new Map();
+  const blackCounts = new Map();
+  let chestnutHorses = 0;
+  let blackHorses = 0;
 
   beforeAll(() => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Calabrese horse.txt'));
@@ -81,7 +89,27 @@ describe('Calabrese horse coat colors (Equoria-cxhw3)', () => {
       }
       counts.set(phenotype.colorName, (counts.get(phenotype.colorName) ?? 0) + 1);
     }
-  });
+    // Chestnut and black shades: their own seeded stream (gray horses are left out).
+    const familyRng = seededRng(20261212);
+    for (let i = 0; i < familyRolls; i++) {
+      const genotype = generateGenotype(profile, familyRng);
+      if (genotype.G_Gray !== 'g/g') {
+        continue;
+      }
+      const isChestnut = genotype.E_Extension === 'e/e';
+      const isBlack = !isChestnut && genotype.A_Agouti === 'a/a';
+      if (isChestnut || isBlack) {
+        const name = calculateBreedPhenotype(genotype, profile, familyRng).colorName;
+        const tally = isChestnut ? chestnutCounts : blackCounts;
+        tally.set(name, (tally.get(name) ?? 0) + 1);
+        if (isChestnut) {
+          chestnutHorses++;
+        } else {
+          blackHorses++;
+        }
+      }
+    }
+  }, 120000);
 
   const share = names => names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls;
   const grayNames = () => [...counts.keys()].filter(name => name.endsWith('Grey'));
@@ -118,16 +146,42 @@ describe('Calabrese horse coat colors (Equoria-cxhw3)', () => {
   });
 
   it('rolls the chestnut shades at their target share of the whole breed (Dark and Liver together 4.62)', () => {
-    near(['Standard Chestnut'], 6.38, 0.25);
     near(['Red Chestnut'], 7.04, 0.15);
     near(['Light Chestnut'], 2.42, 0.12);
     near(['Golden Chestnut'], 1.54, 0.1);
     near(['Dark Chestnut', 'Liver Chestnut'], 4.62, 0.12);
   });
 
+  // Share of the family's own horses, so the tolerance reads as a fraction of the family.
+  const familyShare = (tally, horses, names) => names.reduce((sum, name) => sum + (tally.get(name) ?? 0), 0) / horses;
+  const weightShare = (weights, key) => weights[key] / Object.values(weights).reduce((sum, value) => sum + value, 0);
+  // Standard Chestnut 6.38 of the whole breed is 0.29 of the chestnut horses (0.15 points = 0.0068).
+  const familyChecks = [
+    { names: ['Standard Chestnut'], family: 'Chestnut', key: 'standard', familyPercent: 22, tolerance: 0.005 },
+    { names: ['Nonfading Black'], family: 'Black', key: 'standard', familyPercent: 17, tolerance: 0.006 },
+    { names: ['Fading Black'], family: 'Black', key: 'faded', familyPercent: 17, tolerance: 0.006 },
+  ];
+
+  it('rolls Standard Chestnut at 6.38 of the whole breed (0.29 of the chestnut horses)', () => {
+    expect(chestnutHorses).toBeGreaterThan(50000);
+    const { names, family, key, tolerance } = familyChecks[0];
+    const observed = familyShare(chestnutCounts, chestnutHorses, names);
+    expect([names, Math.abs(observed - weightShare(profile.shadeBias[family], key)) < tolerance]).toEqual([
+      names,
+      true,
+    ]);
+  });
+
   it('rolls the black shades at their target share of the whole breed: nonfading 13.09, fading 3.91', () => {
-    near(['Nonfading Black'], 13.09, 0.18);
-    near(['Fading Black'], 3.91, 0.18);
+    expect(blackHorses).toBeGreaterThan(50000);
+    expect([...blackCounts.keys()].sort()).toEqual([...blackNames].sort());
+    for (const { names, family, key, tolerance } of familyChecks.slice(1)) {
+      const observed = familyShare(blackCounts, blackHorses, names);
+      expect([names, Math.abs(observed - weightShare(profile.shadeBias[family], key)) < tolerance]).toEqual([
+        names,
+        true,
+      ]);
+    }
   });
 
   it('keeps every shade tolerance smaller than the shift a 0.05 change in its own weight causes', () => {
@@ -139,14 +193,15 @@ describe('Calabrese horse coat colors (Equoria-cxhw3)', () => {
       ['Bay', 'copper', 0.15, bayPercent],
       ['Bay', 'dark', 0.2, bayPercent],
       ['Bay', 'honey', 0.12, bayPercent],
-      ['Chestnut', 'standard', 0.25, 22],
       ['Chestnut', 'medium', 0.15, 22],
       ['Chestnut', 'light', 0.12, 22],
       ['Chestnut', 'golden', 0.1, 22],
       ['Chestnut', 'dark', 0.12, 22],
-      ['Black', 'standard', 0.18, 17],
-      ['Black', 'faded', 0.18, 17],
     ];
+    // Family-stream checks: the tolerance is a fraction of the family, so its scale is 1.
+    for (const { family, key, tolerance } of familyChecks) {
+      checks.push([family, key, tolerance, 1]);
+    }
     for (const [family, key, tolerance, familyPercent] of checks) {
       const weights = profile.shadeBias[family];
       const total = Object.values(weights).reduce((sum, value) => sum + value, 0);
