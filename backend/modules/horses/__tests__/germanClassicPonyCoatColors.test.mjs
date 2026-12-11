@@ -1,0 +1,308 @@
+/**
+ * German Classic Pony coat colors (Equoria-3wzc2). The bead's targets (game estimates, never
+ * observations, never shown to players), as shares of the whole generated breed:
+ *   Chestnut 56%   Standard 16.24, Red 17.92, Light 6.16, Golden 3.92, Dark 8.4 + Liver 3.36
+ *   Palomino 16%   Classic 5.6, Golden 4, Light 2.4, Dark 1.92, Chocolate 1.28, Isabella 0.8
+ *   Bay 10%        Standard 4.9, Golden 0.9, Blood 1.2, Copper 0.9, Mahogany 1.6, Honey 0.5, Wild 0
+ *   Black 8%       Nonfading 6.16, Fading 1.84
+ *   Tobiano 5%     (a pattern on top of any coat; tobiano horses are counted apart here)
+ *   Grey 3%        every gray coat together
+ *   Leopard 2%     every leopard-complex coat (isAppaloosa), apart from the grays
+ * Solved in order: tobiano (TO/to 0.05), gray (G/g 0.0316 of the rest), leopard (LP/lp 0.0217 of
+ * the rest), then E, A and cream on the remaining 90 percent. No dun, roan or splash among
+ * starting horses. Breeding keeps any non-lethal genotype whose alleles both belong to the breed,
+ * so two tobiano parents can foal a TO/TO, two gray parents a G/G, two leopard parents an LP/LP
+ * and two cream carriers a Cr/Cr; this test covers starting horses only.
+ *
+ * KNOWN COST (queued as owner question Q-DESK-698): cream rolls independently of base colour, so palomino
+ * 16 also makes Buckskin (about 2.2) and Smoky Black (about 1.8). The bay family count here
+ * includes Buckskin and the black family count includes Smoky Black, so family totals hit the
+ * bead; the plain Bay, Standard Bay and plain Black shades are therefore measured as shares of
+ * their own plain-coat family, on the conditional streams below.
+ *
+ * Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): the breed carries seal brown, counted
+ * inside bay. Wild Bay has no shade weight, so it never rolls. Dark Chestnut never rolls on its
+ * own: the engine names it Liver Chestnut by genotype, so the two are tested together.
+ *
+ * Phenotype rolls use a seeded stream of their own, never the genotype stream. Whole-breed shares
+ * are measured on 100k rolls. Shade splits are measured as shares of each family on a second
+ * stream (600k genotypes; the genotypes of one family go through the real color engine until each
+ * family has 6000 horses), and a test proves every shade tolerance is smaller than the shift a
+ * 0.05 change in that shade's own weight would cause.
+ *
+ * Drives the real generator and color engine with the breed's real seed file profile.
+ */
+import { describe, it, expect, beforeAll } from '@jest/globals';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
+import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'German Classic Pony.txt');
+const rolls = 100000;
+const shadeRolls = 600000;
+const shadeSample = 6000;
+
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const buckskinNames = [
+  'Classic Buckskin',
+  'Golden Buckskin',
+  'Buttermilk Buckskin',
+  'Copper Buckskin',
+  'Seal Buckskin',
+];
+const chestnutNames = [
+  'Standard Chestnut',
+  'Red Chestnut',
+  'Light Chestnut',
+  'Golden Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+];
+const palominoNames = [
+  'Classic Palomino',
+  'Golden Palomino',
+  'Light Palomino',
+  'Dark Palomino',
+  'Chocolate Palomino',
+  'Isabella Palomino',
+];
+const plainBlackNames = ['Nonfading Black', 'Fading Black'];
+const blackNames = [...plainBlackNames, 'Smoky Black'];
+const leopardNames = [
+  'Snowcap',
+  'Fewspot Leopard',
+  'Varnish Roan',
+  'Leopard',
+  'Blanket',
+  'Light Snowflake Leopard',
+  'Moderate Snowflake Leopard',
+  'Heavy Snowflake Leopard',
+  'Light Frost Roan Varnish',
+  'Moderate Frost Roan Varnish',
+  'Heavy Frost Roan Varnish',
+];
+
+// Shade splits measured as shares of their own family on the conditional streams.
+// family: the shadeBias key; filter: which genotypes belong to the family; names: the coats counted.
+const shadeChecks = [
+  { family: 'Chestnut', key: 'standard', names: ['Standard Chestnut'], tolerance: 0.02 },
+  { family: 'Chestnut', key: 'medium', names: ['Red Chestnut'], tolerance: 0.02 },
+  { family: 'Chestnut', key: 'light', names: ['Light Chestnut'], tolerance: 0.02 },
+  { family: 'Chestnut', key: 'golden', names: ['Golden Chestnut'], tolerance: 0.02 },
+  { family: 'Chestnut', key: 'dark', names: ['Dark Chestnut', 'Liver Chestnut'], tolerance: 0.02 },
+  { family: 'Palomino', key: 'standard', names: ['Classic Palomino'], tolerance: 0.02 },
+  { family: 'Palomino', key: 'golden', names: ['Golden Palomino'], tolerance: 0.02 },
+  { family: 'Palomino', key: 'light', names: ['Light Palomino'], tolerance: 0.02 },
+  { family: 'Palomino', key: 'dark', names: ['Dark Palomino'], tolerance: 0.02 },
+  { family: 'Palomino', key: 'chocolate', names: ['Chocolate Palomino'], tolerance: 0.02 },
+  { family: 'Palomino', key: 'isabella', names: ['Isabella Palomino'], tolerance: 0.02 },
+  { family: 'Bay', key: 'standard', names: ['Standard Bay'], tolerance: 0.02 },
+  { family: 'Bay', key: 'light', names: ['Golden Bay'], tolerance: 0.02 },
+  { family: 'Bay', key: 'blood', names: ['Blood Bay'], tolerance: 0.02 },
+  { family: 'Bay', key: 'copper', names: ['Copper Bay'], tolerance: 0.02 },
+  { family: 'Bay', key: 'dark', names: ['Mahogany Bay'], tolerance: 0.02 },
+  { family: 'Bay', key: 'honey', names: ['Honey Bay'], tolerance: 0.02 },
+  { family: 'Black', key: 'standard', names: ['Nonfading Black'], tolerance: 0.01 },
+  { family: 'Black', key: 'faded', names: ['Fading Black'], tolerance: 0.02 },
+];
+
+const weightShare = (weights, key) => weights[key] / Object.values(weights).reduce((sum, value) => sum + value, 0);
+const hasAt = genotype => genotype.A_Agouti.includes('At');
+
+// The genotype filters. Every family is a non-tobiano, non-gray, non-leopard horse. A/At horses
+// are bay (At is recessive to A); only At/At and At/a are seal brown.
+const plainOverlays = genotype =>
+  genotype.TO_Tobiano === 'to/to' && genotype.G_Gray === 'g/g' && genotype.LP_LeopardComplex === 'lp/lp';
+const hasBlackPigment = genotype => genotype.E_Extension.includes('E');
+const familyFilters = {
+  Chestnut: g => plainOverlays(g) && g.E_Extension === 'e/e' && g.Cr_Cream === 'n/n',
+  Palomino: g => plainOverlays(g) && g.E_Extension === 'e/e' && g.Cr_Cream === 'n/Cr',
+  Bay: g => plainOverlays(g) && hasBlackPigment(g) && g.A_Agouti !== 'a/a' && !hasAt(g) && g.Cr_Cream === 'n/n',
+  Black: g => plainOverlays(g) && hasBlackPigment(g) && g.A_Agouti === 'a/a' && g.Cr_Cream === 'n/n',
+  'Seal Brown': g =>
+    plainOverlays(g) && hasBlackPigment(g) && ['At/At', 'At/a'].includes(g.A_Agouti) && g.Cr_Cream === 'n/n',
+};
+
+describe('German Classic Pony coat colors (Equoria-3wzc2)', () => {
+  let profile;
+  const counts = new Map();
+  const flags = new Set();
+  let tobiano = 0;
+  const familyCounts = {};
+  const familySizes = {};
+
+  beforeAll(() => {
+    ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'German Classic Pony.txt'));
+    const rng = seededRng(20261211);
+    const phenotypeRng = seededRng(20261212);
+    for (let i = 0; i < rolls; i++) {
+      const phenotype = calculateBreedPhenotype(generateGenotype(profile, rng), profile, phenotypeRng);
+      for (const flag of ['isWhite', 'hasFrameOvero', 'hasSabino', 'hasSplash', 'isBrindle']) {
+        if (phenotype[flag]) {
+          flags.add(flag);
+        }
+      }
+      if (phenotype.hasTobiano) {
+        tobiano++;
+        continue;
+      }
+      const name =
+        phenotype.isAppaloosa && !phenotype.colorName.endsWith('Grey')
+          ? `LP:${phenotype.colorName}`
+          : phenotype.colorName;
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+
+    // Shade streams: their own genotype and phenotype seeds.
+    const shadeGenotypeRng = seededRng(20261213);
+    const shadePhenotypeRng = seededRng(20261214);
+    for (const family of Object.keys(familyFilters)) {
+      familyCounts[family] = new Map();
+      familySizes[family] = 0;
+    }
+    for (let i = 0; i < shadeRolls; i++) {
+      const genotype = generateGenotype(profile, shadeGenotypeRng);
+      for (const [family, filter] of Object.entries(familyFilters)) {
+        if (familySizes[family] < shadeSample && filter(genotype)) {
+          familySizes[family]++;
+          const name = calculateBreedPhenotype(genotype, profile, shadePhenotypeRng).colorName;
+          familyCounts[family].set(name, (familyCounts[family].get(name) ?? 0) + 1);
+        }
+      }
+      if (Object.values(familySizes).every(size => size >= shadeSample)) {
+        break;
+      }
+    }
+  }, 240000);
+
+  const share = names => names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls;
+  const grayNames = () => [...counts.keys()].filter(name => name.endsWith('Grey'));
+  const leopardKeys = () => [...counts.keys()].filter(name => name.startsWith('LP:'));
+  // The sample is fixed by the seed, so a tolerance is a statement about the fit, not about luck.
+  const near = (names, percent, tolerance) =>
+    expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
+
+  it('rolls only the named coats, the grays, leopard coats and tobiano, with no other pattern flags', () => {
+    const known = new Set([
+      ...bayNames,
+      ...sealBrownNames,
+      ...buckskinNames,
+      ...chestnutNames,
+      ...palominoNames,
+      ...blackNames,
+    ]);
+    const unknown = [...counts.keys()].filter(
+      name => !known.has(name) && !name.endsWith('Grey') && !leopardNames.includes(name.replace('LP:', '')),
+    );
+    expect(unknown).toEqual([]);
+    expect([...flags]).toEqual([]);
+  });
+
+  it('rolls tobiano 5, gray 3 and leopard 2 of the whole breed', () => {
+    expect(Math.abs((tobiano / rolls) * 100 - 5) < 0.15).toBe(true);
+    near(grayNames(), 3, 0.15);
+    near(leopardKeys(), 2, 0.15);
+  });
+
+  it('rolls chestnut 56, palomino 16, bay 10 and black 8 of the whole breed', () => {
+    near(chestnutNames, 56, 0.25);
+    near(palominoNames, 16, 0.2);
+    // The bay family holds its buckskin and seal brown coats, the black family its Smoky Black.
+    near([...bayNames, ...sealBrownNames, ...buckskinNames], 10, 0.25);
+    near(blackNames, 8, 0.2);
+  });
+
+  it('rolls the cream leak: Buckskin about 2.2 and Smoky Black about 1.8 of the whole breed', () => {
+    near(buckskinNames, 2.2, 0.15);
+    near(['Smoky Black'], 1.8, 0.15);
+  });
+
+  it('rolls seal brown inside bay: about 0.65 of the whole breed, plain bay shares of the rest', () => {
+    near(sealBrownNames, 0.65, 0.1);
+  });
+
+  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
+    expect(counts.has('Wild Bay')).toBe(false);
+    expect(profile.shadeBias.Bay.wild).toBeUndefined();
+  });
+
+  it('rolls every shade at its weight inside its own family (conditional streams)', () => {
+    for (const family of ['Chestnut', 'Palomino', 'Bay', 'Black']) {
+      expect([family, familySizes[family]]).toEqual([family, shadeSample]);
+    }
+    for (const { family, key, names, tolerance } of shadeChecks) {
+      const observed =
+        names.reduce((sum, name) => sum + (familyCounts[family].get(name) ?? 0), 0) / familySizes[family];
+      const expected = weightShare(profile.shadeBias[family], key);
+      expect([family, key, Math.abs(observed - expected) < tolerance]).toEqual([family, key, true]);
+    }
+  });
+
+  it('rolls the seven seal brown shades at one seventh each', () => {
+    expect(familySizes['Seal Brown']).toBeGreaterThan(1500);
+    expect([...familyCounts['Seal Brown'].keys()].sort()).toEqual([...sealBrownNames].sort());
+    for (const name of sealBrownNames) {
+      const observed = (familyCounts['Seal Brown'].get(name) ?? 0) / familySizes['Seal Brown'];
+      expect([name, Math.abs(observed - 1 / 7) < 0.03]).toEqual([name, true]);
+    }
+  });
+
+  it('keeps every shade tolerance smaller than the shift a 0.05 change in its own weight causes', () => {
+    const shift = (weights, key) => {
+      const total = Object.values(weights).reduce((sum, value) => sum + value, 0);
+      const base = weights[key] / total;
+      return [0.05, -0.05].map(delta => {
+        const changed = Math.max(0, weights[key] + delta);
+        return Math.abs(changed / (total - weights[key] + changed) - base);
+      });
+    };
+    for (const { family, key, names, tolerance } of shadeChecks) {
+      expect([names, tolerance < Math.min(...shift(profile.shadeBias[family], key))]).toEqual([names, true]);
+    }
+    expect(0.03 < Math.min(...shift(profile.shadeBias['Seal Brown'], 'standard'))).toBe(true);
+  });
+
+  it('keeps the seed file to base color, cream, gray, tobiano and leopard: every other locus has one pair', () => {
+    for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
+      if (
+        ![
+          'E_Extension',
+          'A_Agouti',
+          'Cr_Cream',
+          'G_Gray',
+          'TO_Tobiano',
+          'LP_LeopardComplex',
+          'PATN1_Pattern1',
+        ].includes(locus)
+      ) {
+        expect([locus, pairs.length]).toEqual([locus, 1]);
+      }
+    }
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
+    expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to', 'TO/to']);
+    expect(profile.allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp', 'LP/lp']);
+    expect(profile.allowedAlleles.PATN1_Pattern1).toEqual(['patn1/patn1', 'PATN1/patn1']);
+    expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
+    expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
+    expect(profile.advancedMarkingsBias.snowflakeProbabilityMultiplier).toBe(1);
+    expect(profile.advancedMarkingsBias.frostProbabilityMultiplier).toBe(1);
+    expect(Object.keys(profile.shadeBias)).toEqual(
+      expect.arrayContaining(['Bay', 'Black', 'Buckskin', 'Chestnut', 'Palomino', 'Seal Brown']),
+    );
+  });
+});
