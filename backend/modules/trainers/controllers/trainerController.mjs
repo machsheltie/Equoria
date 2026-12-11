@@ -271,10 +271,20 @@ export async function deleteTrainerAssignment(req, res) {
       return res.status(404).json({ success: false, message: 'Assignment not found' });
     }
 
-    await prisma.trainerAssignment.update({
-      where: { id: assignmentId },
+    // Only an active assignment is ever ended. An ended row's updatedAt is the day it ended (the
+    // trait care-day reader relies on it), so a repeat must write nothing. The guarded
+    // updateMany is the authority and is safe against a concurrent end (Equoria-kst75).
+    const ended = await prisma.trainerAssignment.updateMany({
+      where: { id: assignmentId, userId, isActive: true },
       data: { isActive: false },
     });
+    if (ended.count !== 1) {
+      return res.status(409).json({
+        success: false,
+        message: 'That trainer assignment is no longer active. Please reload your stable.',
+        data: null,
+      });
+    }
 
     res.status(200).json({ success: true, message: 'Trainer unassigned successfully', data: null });
   } catch (error) {
