@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { generateMarkings } from '../services/markingGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -82,5 +83,58 @@ describe('Arabo-Friesian coat colors (Equoria-23paf)', () => {
     expect(profile.allowedAlleles.E_Extension).toEqual(['E/E']);
     expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a']);
     expect(Object.keys(profile.shadeBias)).toEqual(['Black']);
+  });
+});
+
+/**
+ * White markings (Equoria-7j4v4, owner-requested breed color audit). Old contract: face none 70 /
+ * star 24 / strip 3 / snip 3 and marked legs coronet 55 / pastern 30 / sock 10 / stocking 5.
+ * New contract: the studbook admits head white only above the eye line and leg white no higher than
+ * 10 cm above the fetlock, so the face is none 76 / star 24 and a marked leg is coronet 65 /
+ * pastern 35. A leg is marked 5% of the time and at most one leg is marked.
+ */
+describe('Arabo-Friesian white markings (Equoria-7j4v4)', () => {
+  const faceCounts = new Map();
+  const legCounts = new Map();
+  let markedLegHorses = 0;
+  let markedLegs = 0;
+  let maxMarked = 0;
+
+  beforeAll(() => {
+    const { profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Arabo-Friesian.txt');
+    const rng = seededRng(20261212);
+    for (let i = 0; i < rolls; i++) {
+      const { faceMarking, legMarkings } = generateMarkings(profile, 'Nonfading Black', rng, null);
+      faceCounts.set(faceMarking, (faceCounts.get(faceMarking) ?? 0) + 1);
+      const marked = Object.values(legMarkings).filter(word => word !== 'none');
+      markedLegs += marked.length;
+      maxMarked = Math.max(maxMarked, marked.length);
+      if (marked.length > 0) {
+        markedLegHorses++;
+      }
+      for (const word of marked) {
+        legCounts.set(word, (legCounts.get(word) ?? 0) + 1);
+      }
+    }
+  });
+
+  const faceShare = word => ((faceCounts.get(word) ?? 0) / rolls) * 100;
+  const legShare = word => ((legCounts.get(word) ?? 0) / markedLegs) * 100;
+
+  it('rolls only no face white or a star, never a strip, blaze or snip', () => {
+    expect([...faceCounts.keys()].sort()).toEqual(['none', 'star']);
+    expect(Math.abs(faceShare('none') - 76)).toBeLessThan(0.5);
+    expect(Math.abs(faceShare('star') - 24)).toBeLessThan(0.5);
+  });
+
+  it('rolls only a coronet or pastern on a marked leg, never a sock or stocking', () => {
+    expect([...legCounts.keys()].sort()).toEqual(['coronet', 'pastern']);
+    expect(Math.abs(legShare('coronet') - 65)).toBeLessThan(1);
+    expect(Math.abs(legShare('pastern') - 35)).toBeLessThan(1);
+  });
+
+  it('keeps one marked leg at most, on about 5% of horses', () => {
+    expect(maxMarked).toBe(1);
+    expect(Math.abs((markedLegHorses / rolls) * 100 - (1 - 0.95 ** 4) * 100)).toBeLessThan(0.5);
   });
 });

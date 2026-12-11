@@ -9,6 +9,12 @@
 -- second allele. Black is split Nonfading 77 / Fading 23; Wild Bay has no shade and never rolls.
 -- bayBlackDistribution is 500 (the median prior): no horse of the breed can be bay, so the axis is
 -- moot; it is marked derived so the seed-data audit keeps its fixed list of unknown means.
+-- White markings (Equoria-7j4v4, from the breed color audit): the studbook admits head white only
+-- above the eye line, and leg white no higher than 10 cm above the fetlock. So the face is none or
+-- a forehead star (76 / 24), with no strip, blaze or snip, and a marked leg shows only a coronet or
+-- pastern (65 / 35), never a sock or stocking. The studbook gives no frequency, so the 5% chance of
+-- a marked leg and the star share are kept. Shared marking code decides the exact shape of a star
+-- or coronet, and is not changed here.
 -- Not gaited. Default discipline Combined Driving.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Arabo-Friesian', 'Combined Driving', $json${
@@ -56,10 +62,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.70, "star": 0.24, "strip": 0.03, "blaze": 0.00, "snip": 0.03},
+    "face": {"none": 0.76, "star": 0.24, "strip": 0.00, "blaze": 0.00, "snip": 0.00},
     "legsGeneralProbability": 0.05,
     "legSpecificProbabilities": {
-      "coronet": 0.55, "pastern": 0.30, "sock": 0.10, "stocking": 0.05
+      "coronet": 0.65, "pastern": 0.35, "sock": 0.00, "stocking": 0.00
     },
     "maxLegsMarked": 1
   },
