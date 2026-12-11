@@ -58,11 +58,10 @@ export function CustomBarnRail({ roster, selectedBarnId, onSelectBarn, onBarnDel
     await renameBarn.mutateAsync({ barnId: selectedBarn.id, name: renameValue });
   };
 
-  const submitDelete = async () => {
+  const submitDelete = () => {
     if (!selectedBarn) return;
     const barnId = selectedBarn.id;
-    await deleteBarn.mutateAsync(barnId);
-    onBarnDeleted?.(barnId);
+    deleteBarn.mutate(barnId, { onSuccess: () => onBarnDeleted?.(barnId) });
   };
 
   const submitMove = async (event: FormEvent) => {
@@ -140,7 +139,7 @@ export function CustomBarnRail({ roster, selectedBarnId, onSelectBarn, onBarnDel
                 type="button"
                 className="custom-barn-rail__danger"
                 aria-label={`Delete barn ${selectedBarn.name}`}
-                onClick={() => void submitDelete().catch(() => undefined)}
+                onClick={submitDelete}
                 disabled={deleteBarn.isPending}
               >
                 Delete barn
