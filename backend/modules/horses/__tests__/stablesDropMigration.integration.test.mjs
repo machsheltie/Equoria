@@ -10,6 +10,8 @@
  * touched by this test. Afterwards the indexes, the foreign key, the column and the stables table
  * are gone, while every horse keeps its id, its owner and every other column, the owners still
  * exist, and the child rows still reference their horses.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, afterAll } from '@jest/globals';
