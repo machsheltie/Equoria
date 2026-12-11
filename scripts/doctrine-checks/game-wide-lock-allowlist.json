@@ -190,6 +190,11 @@
   ],
   "cronNamesNotAllRow": [
     {
+      "name": "recordWeeklyTaskProgressTx",
+      "files": ["backend/modules/events/services/weeklyTaskRecorder.mjs"],
+      "reason": "Called by the player actions the nightly show settlement runs (a top-three finish): reads the one week set for the instant, then writes at most one WeeklyTaskProgress row for the one entrant and event it is handed, plus that player's own completion row; it never visits another player's rows."
+    },
+    {
       "name": "schedule",
       "files": ["backend/utils/notificationService.mjs"],
       "reason": "schedule(userId) of the prune scheduler createPruneScheduler returns (notificationService's defaultPruneScheduler, under schedulePrune): queues pruneOldNotifications for the one user it is handed, which keeps that user's newest notifications; never another player's rows."
@@ -855,6 +860,9 @@
       "backend/modules/economy/tackShop/services/tackBonusLabels.mjs",
       "backend/modules/economy/tackShop/services/tackInventory.mjs",
       "backend/modules/economy/tackShop/services/tackWearRules.mjs",
+      "backend/modules/events/rules/weeklyTaskCatalog.mjs",
+      "backend/modules/events/rules/weeklyTaskProgress.mjs",
+      "backend/modules/events/rules/weeklyTaskWeek.mjs",
       "backend/modules/grooms/services/groomAgeService.mjs",
       "backend/modules/grooms/services/groomEngagementService.mjs",
       "backend/modules/grooms/services/groomFeeBasisService.mjs",
