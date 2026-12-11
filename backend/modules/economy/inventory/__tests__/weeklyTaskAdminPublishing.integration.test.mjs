@@ -223,6 +223,17 @@ describe('weekly task publishing: a theme', () => {
     const row = await prisma.seasonalTheme.findUnique({ where: { monthKey: publishedMonth } });
     expect(row.publishedById).toBe(accounts.owner.user.id);
   });
+
+  it('a name-only edit keeps the story; sending null clears it', async () => {
+    const edit = body => asOwner('put', `${base}/themes/${draftMonth}`, { itemIds: [pieceOne.id], ...body });
+    expect((await edit({ name: 'Draft Fair', story: 'Lanterns on the green.' })).status).toBe(200);
+    const renamed = await edit({ name: 'Draft Fair Revised' });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body.data.name).toBe('Draft Fair Revised');
+    expect(renamed.body.data.story).toBe('Lanterns on the green.');
+    const cleared = await edit({ name: 'Draft Fair Revised', story: null });
+    expect(cleared.body.data.story).toBeNull();
+  });
 });
 
 describe('weekly task publishing: a week', () => {

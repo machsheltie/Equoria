@@ -191,14 +191,7 @@ function mapUnique(error, code, message) {
  * Create a month's theme as a draft, or change an existing one.
  * @param {{ actor: {id: string, role: string}, monthKey: string, name: string, story?: string|null, itemIds: string[], now?: Date }} input
  */
-export async function saveTheme({
-  actor,
-  monthKey,
-  name,
-  story = null,
-  itemIds,
-  now = new Date(),
-}) {
+export async function saveTheme({ actor, monthKey, name, story, itemIds, now = new Date() }) {
   if (!isThemeMonthKey(monthKey)) {
     throw refuse(400, 'monthKey', 'A theme month is written YYYY-MM.');
   }
@@ -222,7 +215,7 @@ export async function saveTheme({
         if (!existing) {
           themeId = (
             await tx.seasonalTheme.create({
-              data: { monthKey, name: name.trim(), story },
+              data: { monthKey, name: name.trim(), story: story ?? null },
               select: { id: true },
             })
           ).id;
@@ -254,7 +247,8 @@ export async function saveTheme({
           }
           await tx.seasonalTheme.update({
             where: { id: themeId },
-            data: { name: name.trim(), story },
+            // An omitted story stays as it is; an explicit null clears it.
+            data: story === undefined ? { name: name.trim() } : { name: name.trim(), story },
           });
           await tx.seasonalThemeItem.deleteMany({ where: { themeId } });
         }
@@ -327,13 +321,16 @@ export async function publishTheme({ actor, monthKey, now = new Date() }) {
  * the week. Creating the set under a published theme publishes the week to players.
  * @param {{ actor: {id: string, role: string}, weekKey: string, rewardItemId: string, tasks?: Array<{kind: string, target: number}>, now?: Date }} input
  */
-export async function saveWeekSet({ actor, weekKey, rewardItemId, tasks, now = new Date() }) {
+export async function saveWeekSet({ actor, weekKey, rewardItemId, tasks, now }) {
   if (!isWeeklyTaskWeekKey(weekKey)) {
     throw refuse(400, 'weekKey', 'A week is named by its Monday, written YYYY-MM-DD.');
   }
   const bounds = weeklyTaskWeekBounds(weekKey);
-  if (now.getTime() >= bounds.startsAt.getTime()) {
-    throw refuse(409, 'weekStarted', 'That week has started, so its tasks and reward are fixed.');
+  const weekStarted = () => (now ?? new Date()).getTime() >= bounds.startsAt.getTime();
+  const refuseStarted = () =>
+    refuse(409, 'weekStarted', 'That week has started, so its tasks and reward are fixed.');
+  if (weekStarted()) {
+    throw refuseStarted();
   }
   const list = (tasks ?? suggestWeeklyTasks(weekKey).tasks).map(task => ({
     kind: task?.kind,
@@ -365,6 +362,11 @@ export async function saveWeekSet({ actor, weekKey, rewardItemId, tasks, now = n
     return await mapWrite(
       prisma.$transaction(async tx => {
         await lockTheme(tx, monthKey);
+        // Judged again under the lock: a replace queued across Monday 00:00 Eastern must
+        // refuse here, before it deletes tasks the recorder may already be writing to.
+        if (weekStarted()) {
+          throw refuseStarted();
+        }
         const theme = await tx.seasonalTheme.findUnique({
           where: { monthKey },
           include: themeInclude,

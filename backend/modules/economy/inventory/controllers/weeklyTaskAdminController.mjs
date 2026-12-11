@@ -47,7 +47,7 @@ export const putTheme = handle(async (req, res) =>
       actor: actorOf(req),
       monthKey: req.params.monthKey,
       name: req.body.name,
-      story: req.body.story ?? null,
+      story: req.body.story,
       itemIds: req.body.itemIds,
     }),
   ),

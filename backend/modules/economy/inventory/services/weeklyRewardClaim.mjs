@@ -98,15 +98,19 @@ export async function getWeeklyRewardView({ userId, weekKey, now = new Date() })
     return null;
   }
   const snapshot = await readWeeklyTaskProgress(prisma, { userId, weekKey });
-  // A week whose theme is not published, or whose piece is not in the catalogue, is not
-  // shown: the Head Admin has not released it (Equoria-m1wpx slice 5).
-  if (!snapshot || !isReleased(snapshot)) {
+  if (!snapshot) {
     return null;
   }
   const claim = await prisma.weeklyRewardClaim.findFirst({
     where: { setId: snapshot.setId, userId },
     select: { id: true },
   });
+  // A week whose theme is not published, or whose piece is not in the catalogue, is not
+  // shown: the Head Admin has not released it (Equoria-m1wpx slice 5). A week the player
+  // already claimed stays in their view whatever happened to the piece since.
+  if (!claim && !isReleased(snapshot)) {
+    return null;
+  }
   const owed = await prisma.weeklyRewardOwed.findFirst({
     where: { setId: snapshot.setId, userId },
     select: { id: true },
@@ -133,16 +137,17 @@ export async function claimWeeklyReward({ userId, weekKey, now = new Date() }) {
       if (!snapshot) {
         throw new WeeklyRewardRefusedError('noWeek');
       }
-      if (!isReleased(snapshot)) {
-        throw new WeeklyRewardRefusedError('notPublished');
-      }
 
+      // A player who already claimed is told so, never that the reward is not published.
       const existing = await tx.weeklyRewardClaim.findFirst({
         where: { setId: snapshot.setId, userId },
         select: { id: true },
       });
       if (existing) {
         return { alreadyClaimed: true, claimId: existing.id, snapshot, claimed: existing };
+      }
+      if (!isReleased(snapshot)) {
+        throw new WeeklyRewardRefusedError('notPublished');
       }
 
       // Read after the player's lock: an undo of the time-back that owes it takes the same
