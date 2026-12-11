@@ -107,6 +107,8 @@ export const neverMovedFields = Object.freeze([
   'PasswordResetToken.usedAt',
   'PasswordResetToken.createdAt',
   'UserTransaction.createdAt',
+  // Equoria-e31ko.1: when a wardrobe piece was granted is a record, never a game clock.
+  'AttireEntry.createdAt',
   'HorseXpEvent.timestamp',
   'GroomSalaryPayment.paymentDate',
   'GroomSalaryPayment.createdAt',
