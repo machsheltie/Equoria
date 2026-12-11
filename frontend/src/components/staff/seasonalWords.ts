@@ -10,7 +10,7 @@ const byCode: Record<string, string> = {
   monthKey: 'That month is not one the game can schedule.',
   themeName: 'Give the theme a name of up to 120 characters.',
   themeStory: 'The story is too long. Keep it under about 4,000 characters.',
-  themeItems: 'Pick each tack piece only once.',
+  themeItems: 'Pick each tack piece only once, and no more than 50 pieces.',
   themeItemRefused:
     'One of those pieces does not score in shows yet, so it cannot be a theme piece or a reward.',
   themeExists: 'Someone saved this theme a moment ago. Reload it and look again.',

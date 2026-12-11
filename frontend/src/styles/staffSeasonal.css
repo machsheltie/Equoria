@@ -1,0 +1,122 @@
+/**
+ * Seasonal themes in the Steward's Office (Equoria-m1wpx, slice 8) — authored CSS
+ * over Celestial Night tokens. Stacks, quiet notes, a ruled line between weeks.
+ */
+
+.staff-seasonal__stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.staff-seasonal__stack--snug {
+  gap: var(--space-1);
+}
+
+.staff-seasonal__stack--tight {
+  gap: var(--space-2);
+}
+
+.staff-seasonal__stack--roomy {
+  gap: var(--space-3);
+}
+
+.staff-seasonal__stack--wide {
+  gap: var(--space-4);
+}
+
+.staff-seasonal__stack--section {
+  gap: var(--space-6);
+}
+
+.staff-seasonal__picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.staff-seasonal__months {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.staff-seasonal__month-field {
+  width: 11rem;
+}
+
+.staff-seasonal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.staff-seasonal__note {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.staff-seasonal__note--spaced {
+  margin-top: var(--space-1);
+}
+
+.staff-seasonal__text {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+}
+
+.staff-seasonal__list {
+  margin: 0;
+  padding: 0 0 0 var(--space-5);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+}
+
+.staff-seasonal__list--bullets {
+  list-style: disc;
+}
+
+.staff-seasonal__list--numbers {
+  list-style: decimal;
+}
+
+.staff-seasonal__check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+}
+
+.staff-seasonal__weeks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.staff-seasonal__week {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-muted);
+}
+
+.staff-seasonal__week-title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}

@@ -36,6 +36,7 @@ import type {
 import { gameDateKey } from '@/lib/gameTime';
 import { monthWords, nextMonthKey, seasonalError, weekWords } from './seasonalWords';
 import StaffSection from './StaffSection';
+import '@/styles/staffSeasonal.css';
 
 const taskCount = 5;
 
@@ -74,9 +75,9 @@ function MonthChoice({
 }
 
 function PieceList({ names }: { names: string[] }) {
-  if (names.length === 0) return <p className="text-sm text-role-secondary">No pieces chosen.</p>;
+  if (names.length === 0) return <p className="staff-seasonal__note">No pieces chosen.</p>;
   return (
-    <ul aria-label="Theme pieces" className="ml-5 list-disc text-sm text-[var(--text-primary)]">
+    <ul aria-label="Theme pieces" className="staff-seasonal__list staff-seasonal__list--bullets">
       {names.map((name) => (
         <li key={name}>{name}</li>
       ))}
@@ -113,11 +114,11 @@ function ThemeForm({
 
   if (month.over) {
     return (
-      <div className="flex flex-col gap-2">
-        <p className="text-sm text-role-secondary">
+      <div className="staff-seasonal__stack staff-seasonal__stack--tight">
+        <p className="staff-seasonal__note">
           This month is over, so its theme can no longer be changed.
         </p>
-        <p className="text-sm text-[var(--text-primary)]">
+        <p className="staff-seasonal__text">
           {theme?.name}
           {theme?.story ? `: ${theme.story}` : ''}
         </p>
@@ -127,7 +128,7 @@ function ThemeForm({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="staff-seasonal__stack staff-seasonal__stack--wide">
       <FormField label="Theme name">
         {(field) => <Input {...field} value={name} onChange={(e) => setName(e.target.value)} />}
       </FormField>
@@ -137,21 +138,18 @@ function ThemeForm({
         )}
       </FormField>
       {piecesFrozen ? (
-        <div className="flex flex-col gap-1">
-          <p className="text-sm text-role-secondary">
+        <div className="staff-seasonal__stack staff-seasonal__stack--snug">
+          <p className="staff-seasonal__note">
             This month has started, so its pieces can no longer be set or changed. The name and
             story still can.
           </p>
           <PieceList names={names} />
         </div>
       ) : (
-        <fieldset className="flex flex-col gap-2">
-          <legend className="text-sm text-[var(--text-primary)]">Themed tack pieces</legend>
+        <fieldset className="staff-seasonal__stack staff-seasonal__stack--tight">
+          <legend className="staff-seasonal__text">Themed tack pieces</legend>
           {options.pieces.map((piece) => (
-            <label
-              key={piece.itemId}
-              className="flex items-center gap-2 text-sm text-[var(--text-primary)]"
-            >
+            <label key={piece.itemId} className="staff-seasonal__check">
               <input
                 type="checkbox"
                 checked={itemIds.includes(piece.itemId)}
@@ -162,7 +160,7 @@ function ThemeForm({
           ))}
         </fieldset>
       )}
-      <div className="flex flex-wrap gap-3">
+      <div className="staff-seasonal__actions">
         <Button
           pending={save.isPending}
           disabled={name.trim() === ''}
@@ -183,12 +181,12 @@ function ThemeForm({
         )}
       </div>
       {theme?.status === 'published' && (
-        <p role="status" className="text-sm text-role-secondary">
+        <p role="status" className="staff-seasonal__note">
           This theme is published.
         </p>
       )}
       {theme?.status === 'draft' && (
-        <p className="text-sm text-role-secondary">
+        <p className="staff-seasonal__note">
           A draft is not shown to players. Publish it before setting the month’s weeks.
         </p>
       )}
@@ -202,7 +200,7 @@ const choiceOf = (task: { kind: string; target: number }) => `${task.kind}:${tas
 
 function TaskList({ tasks }: { tasks: WeeklyTaskEntry[] }) {
   return (
-    <ol aria-label="Tasks" className="ml-5 list-decimal text-sm text-[var(--text-primary)]">
+    <ol aria-label="Tasks" className="staff-seasonal__list staff-seasonal__list--numbers">
       {tasks.map((task) => (
         <li key={task.position}>{task.label}</li>
       ))}
@@ -244,7 +242,7 @@ function WeekForm({
   }));
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="staff-seasonal__stack staff-seasonal__stack--roomy">
       {choices.map((choice, index) => (
         <FormField key={index} label={`Task ${index + 1}`}>
           {(field) => (
@@ -318,14 +316,14 @@ function Week({
   if (started) {
     body = set ? (
       <>
-        <p className="text-sm text-role-secondary">
+        <p className="staff-seasonal__note">
           This week has started, so its tasks and reward are fixed.
         </p>
         <TaskList tasks={set.tasks} />
-        <p className="text-sm text-[var(--text-primary)]">Reward: {set.reward.name}</p>
+        <p className="staff-seasonal__text">Reward: {set.reward.name}</p>
       </>
     ) : (
-      <p className="text-sm text-role-secondary">
+      <p className="staff-seasonal__note">
         This week has started and no tasks were published for it, so it stays without tasks.
       </p>
     );
@@ -347,7 +345,7 @@ function Week({
   } else if (week.data) {
     body = (
       <>
-        <p className="text-sm text-role-secondary">
+        <p className="staff-seasonal__note">
           Not published yet. These are the game’s suggested tasks; change any you like.
         </p>
         <WeekForm
@@ -362,12 +360,12 @@ function Week({
       </>
     );
   } else {
-    body = <p className="text-sm text-role-secondary">Loading the week…</p>;
+    body = <p className="staff-seasonal__note">Loading the week…</p>;
   }
 
   return (
-    <li className="flex flex-col gap-2 border-t border-[var(--border-muted)] pt-3">
-      <h4 className="text-sm font-semibold text-[var(--text-primary)]">
+    <li className="staff-seasonal__week">
+      <h4 className="staff-seasonal__week-title">
         {weekWords(weekKey)}
         {set ? ' (published)' : ''}
       </h4>
@@ -394,11 +392,11 @@ function MonthPanel({
   if (options.isError) return <InlineError message={seasonalError(options.error)} />;
   if (theme.isError && !missing) return <InlineError message={seasonalError(theme.error)} />;
   if (!options.data || (!theme.data && !missing)) {
-    return <p className="text-sm text-role-secondary">Loading…</p>;
+    return <p className="staff-seasonal__note">Loading…</p>;
   }
   if (missing && month.started) {
     return (
-      <p className="text-sm text-role-secondary">
+      <p className="staff-seasonal__note">
         {monthWords(monthKey)} {month.over ? 'is over' : 'has already started'} and has no theme, so
         one can no longer be made for it.
       </p>
@@ -406,9 +404,9 @@ function MonthPanel({
   }
   const today = gameDateKey(new Date());
   return (
-    <div className="flex flex-col gap-6">
+    <div className="staff-seasonal__stack staff-seasonal__stack--section">
       <ThemeForm
-        key={`${monthKey}-${theme.data?.name ?? ''}-${theme.data?.status ?? 'none'}-${theme.data?.items.length ?? 0}`}
+        key={`${monthKey}-${theme.data?.name ?? ''}-${theme.data?.status ?? 'none'}-${theme.data?.story ?? ''}-${theme.data?.items.map((item) => item.itemId).join(',') ?? ''}`}
         monthKey={monthKey}
         theme={theme.data ?? null}
         options={options.data}
@@ -418,11 +416,11 @@ function MonthPanel({
       {theme.data?.status === 'published' && (
         <div>
           <h3 className="type-section-heading">The weeks of {monthWords(monthKey)}</h3>
-          <p className="mt-1 text-sm text-role-secondary">
+          <p className="staff-seasonal__note staff-seasonal__note--spaced">
             Each week has five tasks, and any four earn the reward. A week is fixed from 00:00
             Eastern on its Monday, or sooner once players have made progress in it.
           </p>
-          <ul className="mt-3 flex flex-col gap-3">
+          <ul className="staff-seasonal__weeks">
             {theme.data.weeks.map((week) => (
               <Week
                 key={week.weekKey}
@@ -454,9 +452,9 @@ export function StaffSeasonal({ onCheckinRequired }: StaffSeasonalProps) {
       title="Seasonal themes"
       intro="Each month has a theme and themed tack. Each week of it has five tasks and one reward piece."
     >
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-end gap-3">
-          <ul aria-label="Months" className="flex flex-wrap gap-2">
+      <div className="staff-seasonal__stack staff-seasonal__stack--section">
+        <div className="staff-seasonal__picker">
+          <ul aria-label="Months" className="staff-seasonal__months">
             {quick.map((key) => (
               <MonthChoice
                 key={key}
@@ -466,7 +464,7 @@ export function StaffSeasonal({ onCheckinRequired }: StaffSeasonalProps) {
               />
             ))}
           </ul>
-          <FormField label="Another month" className="w-44">
+          <FormField label="Another month" className="staff-seasonal__month-field">
             {(field) => (
               <Input
                 {...field}
