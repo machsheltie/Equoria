@@ -31,6 +31,7 @@
  * 'Java Pony' -> 332; Equoria-ag5lr (2026-12-11) added
  * 'Cuban Paso' -> 333; Equoria-aylkq (2026-12-11) added
  * 'Argentine Polo Pony' -> 334; Equoria-bbobt (2026-12-11) added
- * 'Angevin horse' -> 335. Each further 'Add <breed>' bead adds one here.
+ * 'Angevin horse' -> 335; Equoria-bgzgl (2026-12-11) added
+ * 'American Miniature Horse' -> 336. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 335;
+export const breedRosterCount = 336;
