@@ -7,6 +7,7 @@
  * screen never keeps a claim the server did not make.
  */
 
+import { useEffect, useId, useRef } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/state';
@@ -26,6 +27,8 @@ export interface WeeklyRewardClaimProps {
   tasksToGo: number;
   /** ISO time the window closes; omitted for an owed week, which never closes. */
   claimClosesAt?: string | null;
+  /** Called once the server has taken this week's claim, so the page can keep the confirmation. */
+  onClaimed?: (weekKey: string) => void;
 }
 
 const refusalWords: Record<string, string> = {
@@ -57,8 +60,16 @@ export function WeeklyRewardClaim({
   earned,
   tasksToGo,
   claimClosesAt = null,
+  onClaimed,
 }: WeeklyRewardClaimProps) {
   const claim = useClaimWeeklyReward();
+  const statusId = useId();
+  const linkRef = useRef<HTMLAnchorElement>(null);
+  const claimedHere = claim.isSuccess;
+  // The button the player pressed is replaced by a link; hand focus to it so it is not lost.
+  useEffect(() => {
+    if (claimedHere) linkRef.current?.focus();
+  }, [claimedHere]);
   const isClaimed = claimed || claim.isSuccess;
   const pieceName = reward?.name ?? 'the reward';
   const lastDay = claimClosesAt ? lastClaimDay(claimClosesAt) : null;
@@ -89,12 +100,12 @@ export function WeeklyRewardClaim({
         {reward?.description ? (
           <p className="weekly-board__reward-description">{reward.description}</p>
         ) : null}
-        <p className="weekly-board__reward-status" id={`weekly-reward-status-${weekKey}`}>
+        <p className="weekly-board__reward-status" id={statusId} role="status">
           {status}
         </p>
       </div>
       {isClaimed ? (
-        <Link className="weekly-board__reward-link" to="/inventory">
+        <Link ref={linkRef} className="weekly-board__reward-link" to="/inventory">
           See it in your inventory
         </Link>
       ) : claimOpen ? (
@@ -102,14 +113,14 @@ export function WeeklyRewardClaim({
           type="button"
           disabled={!canClaim}
           pending={claim.isPending}
-          onClick={() => claim.mutate(weekKey)}
-          aria-describedby={`weekly-reward-status-${weekKey}`}
+          onClick={() => claim.mutate(weekKey, { onSuccess: () => onClaimed?.(weekKey) })}
+          aria-describedby={statusId}
           data-testid={`weekly-claim-${weekKey}`}
         >
           Claim {pieceName}
         </Button>
       ) : null}
-      {errorWords ? (
+      {errorWords && errorWords !== status ? (
         <div className="weekly-board__reward-error">
           <InlineError message={errorWords} />
         </div>

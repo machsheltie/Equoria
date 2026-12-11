@@ -22,7 +22,13 @@ function weekOf(weekKey: string): string {
     : `the week of ${dayFormat.format(monday)}`;
 }
 
-export function OwedWeeklyRewards({ owed }: { owed: OwedWeeklyReward[] }) {
+export function OwedWeeklyRewards({
+  owed,
+  onClaimed,
+}: {
+  owed: OwedWeeklyReward[];
+  onClaimed?: (weekKey: string) => void;
+}) {
   if (owed.length === 0) return null;
   return (
     <section className="weekly-board__section" aria-labelledby="weekly-owed-heading">
@@ -51,6 +57,7 @@ export function OwedWeeklyRewards({ owed }: { owed: OwedWeeklyReward[] }) {
               claimOpen={week.claimable}
               earned
               tasksToGo={0}
+              onClaimed={onClaimed}
             />
           </li>
         ))}

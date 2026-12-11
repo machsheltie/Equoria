@@ -188,3 +188,16 @@
   color: var(--text-primary);
   font-size: var(--text-base);
 }
+
+/* The "tasks are done" notice row in Messages (GameNotifRow) points here. */
+.weekly-notice__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--link-gold);
+  font-weight: 500;
+}
+
+.weekly-notice__link:hover {
+  text-decoration: underline;
+}

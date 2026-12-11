@@ -21,6 +21,7 @@ import { GameBadge, type GameBadgeProps } from '@/components/ui/game';
 import type { GameNotification } from '@/lib/api-client';
 import { formatDate, toValidDate } from '@/lib/formatDate';
 import { relativeTime } from './constants';
+import '@/styles/seasonalEvents.css';
 import { StarMark } from '@/pages/horse-detail/stud/StarMark';
 
 // Row shell shared across notification renderers — keeps unread dot, layout,
@@ -530,10 +531,7 @@ const WeeklyTasksDoneRow: React.FC<{ notif: GameNotification }> = ({ notif }) =>
       body={
         <>
           <p>{themeName ? `Your ${themeName} reward is waiting.` : 'Your reward is waiting.'}</p>
-          <Link
-            to="/seasonal-events"
-            className="inline-flex min-h-[44px] items-center font-medium text-[var(--link-gold)] hover:underline"
-          >
+          <Link to="/seasonal-events" className="weekly-notice__link">
             Claim it in Seasonal Events
           </Link>
         </>

@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse, delay } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -344,5 +344,220 @@ describe('SeasonalEventsPage', () => {
     await user.click(within(owedRow).getByRole('button', { name: 'Claim Snowflake Saddle Pad' }));
     expect(await within(owedRow).findByText(/Claimed\./)).toBeInTheDocument();
     expect(claimBody).toEqual({ weekKey: '2026-11-30' });
+  });
+
+  describe('fix round (slice 7 review 1)', () => {
+    const owedLast = {
+      weekKey: lastWeek,
+      themeName: 'Autumn Harvest',
+      reward,
+      claimable: true,
+    };
+
+    /** A server that behaves as the real one: a claimed week is served as claimed afterwards. */
+    function serveStateful(opts: { lastWeekIsOwed: boolean }) {
+      const state = { claimed: false, claimBodies: [] as unknown[] };
+      server.use(
+        http.get(tasksPath, ({ request }) => {
+          const asked = new URL(request.url).searchParams.get('weekKey');
+          if (asked === lastWeek) {
+            return HttpResponse.json(
+              view(
+                unlocked({
+                  weekKey: lastWeek,
+                  owed: opts.lastWeekIsOwed,
+                  claimed: state.claimed,
+                })
+              )
+            );
+          }
+          return HttpResponse.json(
+            view(week(), {
+              owedWeeks: opts.lastWeekIsOwed && !state.claimed ? [owedLast] : [],
+            })
+          );
+        }),
+        http.post(claimPath, async ({ request }) => {
+          state.claimBodies.push(await request.json());
+          state.claimed = true;
+          return HttpResponse.json({
+            success: true,
+            message: 'Reward claimed',
+            data: {
+              alreadyClaimed: false,
+              week: unlocked({ weekKey: lastWeek, claimed: true }),
+            },
+          });
+        })
+      );
+      return state;
+    }
+
+    it('shows an owed last week once, under Owed to you, with one claim button and unique ids', async () => {
+      serveStateful({ lastWeekIsOwed: true });
+      renderPage();
+
+      await screen.findByTestId(`weekly-owed-${lastWeek}`);
+      await screen.findByText('Groom on 5 days');
+      await waitFor(() =>
+        expect(screen.queryByText('Last week’s reward is still open')).not.toBeInTheDocument()
+      );
+      expect(screen.getAllByTestId(`weekly-reward-${lastWeek}`)).toHaveLength(1);
+      // This week's (disabled) button and the one owed week's button: no second one for last week.
+      expect(screen.getAllByRole('button', { name: 'Claim Snowflake Saddle Pad' })).toHaveLength(2);
+      expect(
+        within(screen.getByTestId(`weekly-owed-${lastWeek}`)).getAllByRole('button')
+      ).toHaveLength(1);
+      const ids = Array.from(document.querySelectorAll('[id]')).map((el) => el.id);
+      expect(new Set(ids).size).toBe(ids.length);
+    });
+
+    it('keeps the Claimed line and inventory link on last week after the re-read says it is claimed', async () => {
+      const state = serveStateful({ lastWeekIsOwed: false });
+      const user = userEvent.setup();
+      renderPage();
+
+      const earlier = await screen.findByTestId(`weekly-reward-${lastWeek}`);
+      await user.click(within(earlier).getByRole('button', { name: 'Claim Snowflake Saddle Pad' }));
+      await waitFor(() => expect(state.claimBodies).toHaveLength(1));
+      // Let the invalidation re-read land.
+      await waitFor(() => expect(state.claimed).toBe(true));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
+      const after = screen.getByTestId(`weekly-reward-${lastWeek}`);
+      expect(within(after).getByText(/Claimed\./)).toBeInTheDocument();
+      expect(
+        within(after).getByRole('link', { name: /see it in your inventory/i })
+      ).toHaveAttribute('href', '/inventory');
+    });
+
+    it('keeps the Claimed line on an owed week after the re-read drops it from the owed list', async () => {
+      const state = serveStateful({ lastWeekIsOwed: true });
+      const user = userEvent.setup();
+      renderPage();
+
+      const owedRow = await screen.findByTestId(`weekly-owed-${lastWeek}`);
+      await user.click(within(owedRow).getByRole('button', { name: 'Claim Snowflake Saddle Pad' }));
+      await waitFor(() => expect(state.claimBodies).toHaveLength(1));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
+      const after = screen.getByTestId(`weekly-owed-${lastWeek}`);
+      expect(within(after).getByText(/Claimed\./)).toBeInTheDocument();
+      expect(
+        within(after).getByRole('link', { name: /see it in your inventory/i })
+      ).toBeInTheDocument();
+      // No second copy of the reward ever appears as an open "last week" board.
+      expect(screen.queryByText('Last week’s reward is still open')).not.toBeInTheDocument();
+      expect(screen.getAllByTestId(`weekly-reward-${lastWeek}`)).toHaveLength(1);
+    });
+
+    it('announces the status politely and moves focus to the inventory link after a claim', async () => {
+      server.use(
+        http.get(tasksPath, ({ request }) => {
+          const asked = new URL(request.url).searchParams.get('weekKey');
+          return HttpResponse.json(asked === lastWeek ? view(null) : view(unlocked()));
+        }),
+        http.post(claimPath, () =>
+          HttpResponse.json({
+            success: true,
+            message: 'Reward claimed',
+            data: { alreadyClaimed: false, week: unlocked({ claimed: true }) },
+          })
+        )
+      );
+      const user = userEvent.setup();
+      renderPage();
+
+      const claim = await screen.findByRole('button', { name: 'Claim Snowflake Saddle Pad' });
+      const status = screen
+        .getByTestId(`weekly-reward-${thisWeek}`)
+        .querySelector('[role="status"]');
+      expect(status).not.toBeNull();
+      await user.click(claim);
+
+      const link = await screen.findByRole('link', { name: /see it in your inventory/i });
+      await waitFor(() => expect(link).toHaveFocus());
+      expect(status).toHaveTextContent('Claimed. It is waiting in your inventory.');
+    });
+
+    it('says a closed refusal once, not twice', async () => {
+      let closed = false;
+      server.use(
+        http.get(tasksPath, ({ request }) => {
+          const asked = new URL(request.url).searchParams.get('weekKey');
+          return HttpResponse.json(
+            asked === lastWeek ? view(null) : view(unlocked({ claimOpen: !closed }))
+          );
+        }),
+        http.post(claimPath, () => {
+          closed = true;
+          return HttpResponse.json(
+            { success: false, message: 'Too late.', data: { code: 'closed' } },
+            { status: 409 }
+          );
+        })
+      );
+      const user = userEvent.setup();
+      renderPage();
+      await user.click(await screen.findByRole('button', { name: 'Claim Snowflake Saddle Pad' }));
+
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: /claim snowflake/i })).not.toBeInTheDocument()
+      );
+      expect(screen.getAllByText('The time to claim this reward has passed.')).toHaveLength(1);
+    });
+
+    it('says a notPublished refusal in plain words', async () => {
+      server.use(
+        http.get(tasksPath, ({ request }) => {
+          const asked = new URL(request.url).searchParams.get('weekKey');
+          return HttpResponse.json(asked === lastWeek ? view(null) : view(unlocked()));
+        }),
+        http.post(claimPath, () =>
+          HttpResponse.json(
+            { success: false, message: 'nope', data: { code: 'notPublished' } },
+            { status: 409 }
+          )
+        )
+      );
+      const user = userEvent.setup();
+      renderPage();
+      await user.click(await screen.findByRole('button', { name: 'Claim Snowflake Saddle Pad' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('This reward is not ready yet.');
+      expect(screen.queryByText('notPublished')).not.toBeInTheDocument();
+    });
+
+    it('treats an alreadyClaimed answer as claimed', async () => {
+      server.use(
+        http.get(tasksPath, ({ request }) => {
+          const asked = new URL(request.url).searchParams.get('weekKey');
+          return HttpResponse.json(asked === lastWeek ? view(null) : view(unlocked()));
+        }),
+        http.post(claimPath, () =>
+          HttpResponse.json({
+            success: true,
+            message: 'Reward already claimed',
+            data: { alreadyClaimed: true, week: unlocked({ claimed: true }) },
+          })
+        )
+      );
+      const user = userEvent.setup();
+      renderPage();
+      await user.click(await screen.findByRole('button', { name: 'Claim Snowflake Saddle Pad' }));
+      expect(
+        await screen.findByText('Claimed. It is waiting in your inventory.')
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('writes an authored line when a task label is empty', async () => {
+      const w = week();
+      serve(week({ tasks: [{ ...w.tasks[0], label: '' }, ...w.tasks.slice(1)] }));
+      renderPage();
+      const list = await screen.findByRole('list', { name: /this week.s tasks/i });
+      const first = within(list).getAllByRole('listitem')[0];
+      expect(first.textContent).toMatch(/A task the week has not named yet/);
+      expect(within(first).getByText('2 of 5')).toBeInTheDocument();
+    });
   });
 });

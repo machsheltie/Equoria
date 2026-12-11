@@ -29,7 +29,9 @@ export function WeeklyTaskList({ tasks }: { tasks: WeeklyTask[] }) {
           <span className="weekly-board__task-mark" aria-hidden="true">
             {task.done ? <Check size={16} /> : null}
           </span>
-          <span className="weekly-board__task-label">{task.label}</span>
+          <span className="weekly-board__task-label">
+            {task.label?.trim() || 'A task the week has not named yet'}
+          </span>
           <span className="weekly-board__task-progress">{taskProgressWords(task)}</span>
         </li>
       ))}
