@@ -26,7 +26,7 @@ import { randomBytes } from 'node:crypto';
 import prisma from '../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../helpers/failLoudCleanup.mjs';
 import { makeWeeklySet, removeWeeklyFixtures, removeLeftoverWeeklyFixtures } from '../helpers/weeklyTaskFixtures.mjs';
-import { createBarrierClient, holdLock, waitForBlockedSessions } from '../helpers/rowLockBarrier.mjs';
+import { createBarrierClient, holdLock, horseRowLock, waitForBlockedSessions } from '../helpers/rowLockBarrier.mjs';
 import { testHorseData } from '../helpers/createTestHorse.mjs';
 import { fixtureColor } from '../../tests/helpers/fixtureColor.mjs';
 import { birthDateForAge } from '../../utils/horseAge.mjs';
@@ -113,7 +113,7 @@ async function makeUser(role) {
   const user = await prisma.user.create({
     data: {
       emailVerified: true,
-      username: `${prefix}-${role}-${suffix}`.slice(0, 30),
+      username: `TestFixture-lo-${suffix}`,
       email: `${prefix}-${role}-${suffix}@example.com`,
       password: 'irrelevant-not-a-login-test',
       firstName: 'Weekly',
@@ -159,8 +159,8 @@ async function makeGroomedHorse(owner) {
   return { horse, groom };
 }
 
-/** A conformation show whose close time has passed, with the player's horse and groom entered. */
-async function makeDueConformationShow(owner, { horse, groom }) {
+/** A conformation show whose close time has passed, with each player's horse and groom entered. */
+async function makeDueConformationShow(entrants) {
   const show = await prisma.show.create({
     data: {
       name: `${prefix}-cshow-${tag()}`,
@@ -175,9 +175,11 @@ async function makeDueConformationShow(owner, { horse, groom }) {
     },
   });
   showIds.push(show.id);
-  await prisma.showEntry.create({
-    data: { showId: show.id, horseId: horse.id, userId: owner.id, groomId: groom.id },
-  });
+  for (const { owner, horse, groom } of entrants) {
+    await prisma.showEntry.create({
+      data: { showId: show.id, horseId: horse.id, userId: owner.id, groomId: groom.id },
+    });
+  }
   return show;
 }
 
@@ -291,17 +293,22 @@ describe('the recorder takes its lock in the order the actions take theirs (Equo
   }, 60000);
 
   it('a conformation settlement holding a player horse and a groom press by that player do not deadlock', async () => {
+    // Two entrants; the first horse has the lower id, and a settlement locks its horses in id order.
     const player = await makeUser('settleAndGroom');
-    const fixtures = await makeGroomedHorse(player);
-    const show = await makeDueConformationShow(player, fixtures);
+    const rival = await makeUser('settleRival');
+    const first = await makeGroomedHorse(player);
+    const second = await makeGroomedHorse(rival);
+    expect(first.horse.id).toBeLessThan(second.horse.id);
+    const show = await makeDueConformationShow([
+      { owner: player, ...first },
+      { owner: rival, ...second },
+    ]);
 
-    // Hold the groom's growth-profile row, which the settlement updates right after it locks the
-    // groom: the settlement is in flight holding the horse (and the player's User row).
-    const barrier = await holdLock(
-      barrierClient,
-      tx =>
-        tx.$queryRaw`SELECT "groomId" FROM "groom_growth_profiles" WHERE "groomId" = ${fixtures.groom.id} FOR UPDATE`,
-    );
+    // Hold the rival's horse: the settlement locks the player's horse, then waits for this one,
+    // before it records anything. Without the player's User row locked first, the groom press
+    // would take that row and then wait for the horse the settlement holds, and the settlement
+    // would wait for the row at its first record.
+    const barrier = await holdLock(barrierClient, horseRowLock(second.horse.id));
     let settling;
     let grooming;
     try {
@@ -310,7 +317,7 @@ describe('the recorder takes its lock in the order the actions take theirs (Equo
         error => ({ error }),
       );
       await barrier.waitForQueued(1);
-      grooming = groomHorse({ horseId: fixtures.horse.id, now: new Date() }).then(
+      grooming = groomHorse({ horseId: first.horse.id, now: new Date() }).then(
         () => 'groomed',
         error => error,
       );
@@ -326,5 +333,6 @@ describe('the recorder takes its lock in the order the actions take theirs (Equo
     const done = await prisma.show.findUnique({ where: { id: show.id } });
     expect(done.status).toBe('completed');
     expect(await kindsFor(player.id)).toEqual(['groomDays', 'topThreeFinish']);
+    expect(await kindsFor(rival.id)).toEqual(['topThreeFinish']);
   }, 90000);
 });
