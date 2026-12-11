@@ -1,8 +1,8 @@
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Auvergne', 'Combined Driving', $json${
   "allowedAlleles": {
-    "E_Extension": ["e/e", "E/e", "E/E"],
-    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
+    "E_Extension": ["E/e", "E/E"],
+    "A_Agouti": ["A/a", "A/A", "A/At", "At/At", "At/a"],
     "Cr_Cream": ["n/n"],
     "D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
@@ -23,8 +23,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"e/e": 0.03, "E/e": 0.37, "E/E": 0.60},
-    "A_Agouti": {"a/a": 0.06, "A/a": 0.352, "A/A": 0.32, "A/At": 0.16, "At/At": 0.02, "At/a": 0.088},
+    "E_Extension": {"E/e": 0.38, "E/E": 0.62},
+    "A_Agouti": {"A/a": 0.376, "A/A": 0.3392, "A/At": 0.1696, "At/At": 0.0212, "At/a": 0.094},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
     "Z_Silver": {"n/n": 1.0},
