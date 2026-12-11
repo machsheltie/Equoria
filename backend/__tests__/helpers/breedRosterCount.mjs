@@ -74,6 +74,7 @@
  * 'Baixadeiro' -> 375; Equoria-blj1u (2026-12-14) added.
  * 'Monchino' -> 376; Equoria-cujwf (2026-12-14) added.
  * 'Garrano' -> 377; Equoria-9hu3k (2026-12-14) added.
- * 'Miyako horse' -> 378; Equoria-eb5ja (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Miyako horse' -> 378; Equoria-eb5ja (2026-12-14) added.
+ * 'Calabrese horse' -> 379; Equoria-cxhw3 (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 378;
+export const breedRosterCount = 379;
