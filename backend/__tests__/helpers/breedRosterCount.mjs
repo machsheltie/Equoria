@@ -69,6 +69,7 @@
  * 'Eriskay Pony' -> 370; Equoria-9crtv (2026-12-14) added.
  * 'Neapolitan horse' -> 371; Equoria-azbku (2026-12-14) added.
  * 'Pozan' -> 372; Equoria-bmg4i (2026-12-14) added.
- * 'Canadian Warmblood' -> 373; Equoria-bvi6j (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Canadian Warmblood' -> 373; Equoria-bvi6j (2026-12-14) added.
+ * 'Part-Arabian' -> 374; Equoria-ch5x8 (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 373;
+export const breedRosterCount = 374;
