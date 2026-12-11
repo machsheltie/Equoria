@@ -29,7 +29,6 @@ import { recordSettledResultTotals } from '../../../utils/monthlyTotals.mjs';
 import { gameDayIndex, sameGameClockDaysLater } from '../../../utils/gameTime.mjs';
 import { recordStaffShowsTx } from '../../../services/staffGrowthService.mjs';
 import {
-  lockUserRowTx,
   lockUserRowsTx,
   refundWithdrawnEntryFeeInTx,
   settleShowFeeEscrowInTx,
@@ -357,9 +356,14 @@ async function settleClass(tx, show, frozen, withdrawn, { now, rng }) {
 
 /** First run of a due, open show. */
 async function runOpenShow(tx, show, { now, rng }) {
-  // Lock order (Equoria-mwjst.1, Equoria-qc7cx): the creator's User row first,
-  // then the show (the claim), then the horses and the grooms, then the escrow.
-  await lockUserRowTx(tx, show.createdByUserId);
+  // Lock order (Equoria-mwjst.1, Equoria-qc7cx): the User rows first (the creator, and the
+  // entrants, whose top-three finish the weekly task recorder counts below; Equoria-m1wpx),
+  // ascending, then the show (the claim), then the horses and the grooms, then the escrow.
+  const entrants = await tx.showEntry.findMany({
+    where: { showId: show.id },
+    select: { userId: true },
+  });
+  await lockUserRowsTx(tx, [show.createdByUserId, ...entrants.map(entry => entry.userId)]);
   const claim = await tx.show.updateMany({
     where: { id: show.id, status: 'open', showType: 'conformation', closeDate: { lte: now } },
     data: { status: 'executing' },
@@ -395,11 +399,9 @@ async function runHeldShow(tx, show, { now, rng }) {
     throw new ConformationShowAlreadySettledError(show.id);
   }
   // Every User row this run may credit (the creator, and an entrant whose fee a
-  // withdrawal returns) before the show row, ascending (Equoria-ifnhc).
-  await lockUserRowsTx(tx, [
-    show.createdByUserId,
-    ...fastHold.entries.filter(f => f.broken.length > 0).map(f => f.entrantUserId),
-  ]);
+  // withdrawal returns) or count a top-three finish for (Equoria-m1wpx) before the show row,
+  // ascending (Equoria-ifnhc).
+  await lockUserRowsTx(tx, [show.createdByUserId, ...fastHold.entries.map(f => f.entrantUserId)]);
   const claim = await tx.show.updateMany({
     where: { id: show.id, status: 'closed', showType: 'conformation' },
     data: { status: 'executing' },

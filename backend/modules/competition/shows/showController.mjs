@@ -109,7 +109,10 @@ export async function createShow(req, res) {
           // Equoria-whfj4: the weekly hosting limit. The host's row lock is taken
           // first (lock order: User before anything else), so two parallel
           // creates by one host queue here and the second one counts the first.
-          await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+          // FOR NO KEY UPDATE, as every other action takes it (Equoria-m1wpx): FOR UPDATE
+          // also holds up the key-share a referencing insert takes (a progress row, a
+          // notification), which deadlocked with the weekly task recorder.
+          await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
           const hosted = await tx.show.count({
             where: { createdByUserId: userId, createdAt: { gte: startOfShowWeek(openDate) } },
           });

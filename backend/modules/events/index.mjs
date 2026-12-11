@@ -39,6 +39,7 @@ export { weeklyTaskSubjectKey, evaluateWeeklyProgress } from './rules/weeklyTask
 // recorder inside their own transaction; the reader serves the claim flow and screens.
 export {
   recordWeeklyTaskProgressTx,
+  lockWeeklyTaskPlayerTx,
   readWeeklyTaskProgress,
 } from './services/weeklyTaskRecorder.mjs';
 

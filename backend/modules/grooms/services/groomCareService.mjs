@@ -26,7 +26,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { bondScoreMax, careStreakGraceDays, dailyBondGain } from '../../../config/groomConfig.mjs';
 import { groomGrowthBondPoints } from '../../../constants/staffGrowth.mjs';
 import { ensureGrowthProfileTx } from '../../../services/staffGrowthService.mjs';
-import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
+import { lockWeeklyTaskPlayerTx, recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 import { groomInteractionSource } from './foalActivityStore.mjs';
 import { gameDayBounds, gameDayIndex } from '../../../utils/gameTime.mjs';
 import { getHorseAgeDays } from '../../../utils/horseAge.mjs';
@@ -237,8 +237,9 @@ function chooseInteractionType(horse, foalCare, activity) {
 /**
  * Groom a horse: the player's daily "groom horse" press.
  *
- * One transaction. The horse row is locked first (lock order User -> Horse ->
- * staff rows; no User row is written because care is free), and today's
+ * One transaction. The owner's User row is locked first and then the horse row (lock
+ * order User -> Horse -> staff rows; care is free, so the User row is only locked, for
+ * the weekly task count that this press makes), and today's
  * interaction is re-read under that lock, so two presses in flight groom the
  * horse once. The GroomInteraction row, the horse's bond / last groomed /
  * streak / task log, a foal's newly reached bond milestones, the FoalActivity
@@ -251,6 +252,10 @@ function chooseInteractionType(horse, foalCare, activity) {
 export async function groomHorse({ horseId, activity, now = new Date() }) {
   await withRetryableTxMapping(
     prisma.$transaction(async tx => {
+      // Equoria-m1wpx: the owner's row before the horse (the weekly task recorder takes it
+      // below, and a settlement or a purchase that holds the owner waits for the horse).
+      const owner = await tx.horse.findUnique({ where: { id: horseId }, select: { userId: true } });
+      await lockWeeklyTaskPlayerTx(tx, owner?.userId);
       await tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horseId} FOR UPDATE`;
       const horse = await tx.horse.findUnique({
         where: { id: horseId },

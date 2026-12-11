@@ -22,7 +22,7 @@ import {
 } from '../services/breedingPairRules.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
+import { lockWeeklyTaskPlayerTx, recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { pinHorseOwnerTx } from '../services/horseOwnershipService.mjs';
@@ -124,6 +124,10 @@ export async function createFoal(req, res) {
     await withRetryableTxMapping(
       prisma.$transaction(
         async tx => {
+          // Equoria-m1wpx: the owner's row before the horses (lock order User -> Horse); the
+          // weekly task recorder below takes it, and a purchase that holds the owner waits
+          // for the horse.
+          await lockWeeklyTaskPlayerTx(tx, ownerId);
           const pinSire = async () => {
             const pinned = await pinHorseOwnerTx(tx, {
               horseId: sire.id,

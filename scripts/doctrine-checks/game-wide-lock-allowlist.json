@@ -190,6 +190,11 @@
   ],
   "cronNamesNotAllRow": [
     {
+      "name": "lockWeeklyTaskPlayerTx",
+      "files": ["backend/modules/events/services/weeklyTaskRecorder.mjs"],
+      "reason": "Locks the one player's User row (FOR NO KEY UPDATE) that the weekly task recorder is about to write for, as the settlement's top-three finish does for one entrant; it never visits another player's rows."
+    },
+    {
       "name": "recordWeeklyTaskProgressTx",
       "files": ["backend/modules/events/services/weeklyTaskRecorder.mjs"],
       "reason": "Called by the player actions the nightly show settlement runs (a top-three finish): reads the one week set for the instant, then writes at most one WeeklyTaskProgress row for the one entrant and event it is handed, plus that player's own completion row; it never visits another player's rows."

@@ -30,7 +30,7 @@ import { gestationDays } from '../../../constants/time.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { validateBreedingPair, pregnancyClaimData, pinHorseOwnerTx } from '../../horses/index.mjs';
-import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
+import { lockWeeklyTaskPlayerTx, recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 import {
   InsufficientFundsError,
   TransferPayeeNotFoundError,
@@ -341,7 +341,11 @@ export async function approveStudRequest(req, res) {
 
           // ── Money: User rows first (the helper locks them in ascending id);
           //    the PINNED fee, S6 ──
-          if (fee > 0) {
+          if (!(fee > 0)) {
+            // A free request moves no money: the mare's owner is still locked before the horses,
+            // as the weekly task recorder below takes the row (Equoria-m1wpx).
+            await lockWeeklyTaskPlayerTx(tx, mareOwnerId);
+          } else {
             try {
               await transferUserMoneyOrThrow(tx, {
                 fromUserId: mareOwnerId,

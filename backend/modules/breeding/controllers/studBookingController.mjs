@@ -33,7 +33,7 @@
  */
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
+import { lockWeeklyTaskPlayerTx, recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 import { gestationDays } from '../../../constants/time.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import {
@@ -117,7 +117,11 @@ export async function bookPublicStud(req, res) {
           ]);
 
           // ── Money: User rows first (the helper locks them in ascending id) ──
-          if (fee > 0) {
+          if (!(fee > 0)) {
+            // A free booking moves no money: the mare's owner is still locked before the horses,
+            // as the weekly task recorder below takes the row (Equoria-m1wpx).
+            await lockWeeklyTaskPlayerTx(tx, requesterId);
+          } else {
             try {
               await transferUserMoneyOrThrow(tx, {
                 fromUserId: requesterId,

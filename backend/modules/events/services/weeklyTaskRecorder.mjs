@@ -17,12 +17,16 @@
  * or when the event is malformed or not a top-three placing: the evaluator throws on
  * a malformed row, so only valid rows are ever stored.
  *
- * The completion row is a cache of what the progress rows already say. Two of one
- * player's actions that commit together may each miss the other's uncommitted row, so
- * neither writes it; the progress rows stay the truth and the claim service writes the
- * missing completion when it evaluates (readWeeklyTaskProgress reports `unlocked` from
- * the rows, never from the completion row). No lock is taken here: a lock between
- * actions' transactions could deadlock with their row-lock order (user, horse, show).
+ * The completion row is a cache of what the progress rows already say (readWeeklyTaskProgress
+ * reports `unlocked` from the rows, never from the completion row), and the claim service
+ * writes a missing one when it evaluates. The recorder takes the player's User row lock
+ * (lockWeeklyTaskPlayerTx) before it writes, so two of one player's actions that commit
+ * together run one after the other: the second counts after the first is visible and exactly
+ * one of them meets the unlock count and sends the completion notice. That lock is the first
+ * thing a game action takes (lock order User -> Horse -> staff rows -> show escrow, the same
+ * FOR NO KEY UPDATE the debits, the show settlements and the entry take), so a caller that
+ * records takes it before any horse, groom or show row, or already holds it; the recorder
+ * takes no lock of its own that could be reached in another order.
  */
 import logger from '../../../utils/logger.mjs';
 import { createNotificationTx } from '../../../utils/notificationService.mjs';
@@ -104,8 +108,21 @@ function evaluateSet(set, userId, events) {
 /** The notification type of the once-a-week "tasks are done" notice. */
 export const weeklyTasksDoneNoticeType = 'weeklyTasksDone';
 
-/** First key of the advisory lock on one player's list for one week. */
-const weeklyTaskLockClass = 7421;
+/**
+ * Lock the player's User row for the rest of the transaction (FOR NO KEY UPDATE, the mode
+ * every User write takes; it does not hold up rows that only reference the player). The
+ * recorder calls it before it writes, so a caller that holds the lock already loses nothing.
+ * A caller whose first write is not a User write (a free action that locks a horse) calls it
+ * itself, before that horse, to keep the order User -> Horse.
+ *
+ * @param {object} tx - The action's Prisma transaction client.
+ * @param {string|null|undefined} userId
+ */
+export async function lockWeeklyTaskPlayerTx(tx, userId) {
+  if (userId) {
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+  }
+}
 
 const setWithTasks = { tasks: { orderBy: { position: 'asc' } } };
 
@@ -153,11 +170,10 @@ export async function recordWeeklyTaskProgressTx(tx, event) {
     return { recorded: false, reason: 'noTask', weekKey };
   }
 
-  // Serialise this player's writes to this week's list, so of two actions committing
-  // together the second counts after the first is visible and exactly one of them meets the
-  // unlock count (the completion notice below is sent by that one). Taken after the set read
-  // and before the progress insert; nothing else takes it, so it cannot form a cycle by itself.
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(${weeklyTaskLockClass}::int, hashtext(${`${set.id}:${described.userId}`}))`;
+  // Serialise this player's writes, so of two actions committing together the second counts
+  // after the first is visible and exactly one of them meets the unlock count (the completion
+  // notice below is sent by that one). The User row, in the order every action takes it.
+  await lockWeeklyTaskPlayerTx(tx, described.userId);
 
   const { count } = await tx.weeklyTaskProgress.createMany({
     data: [
