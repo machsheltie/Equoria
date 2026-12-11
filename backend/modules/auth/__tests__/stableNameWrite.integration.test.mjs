@@ -109,4 +109,21 @@ describe('stable name write path (CR-16)', () => {
     expect(saved.status).toBe(200);
     expect(await storedName(user.id)).toBe('Moonlight');
   }, 60000);
+  it('refuses oversize raw input instead of truncating it into a different name', async () => {
+    const { user, token } = await makePlayer();
+    const padded = await putProfile(token, { stableName: `abc${' '.repeat(1500)}def` });
+    expect(padded.status).toBe(400);
+    const huge = await putProfile(token, { stableName: '\u{1F40E}'.repeat(10000) });
+    expect(huge.status).toBe(400);
+    expect(await storedName(user.id)).toBeUndefined();
+  }, 60000);
+
+  it('refuses a lone surrogate with the plain refusal, never a 500', async () => {
+    const { user, token } = await makePlayer();
+    for (const stableName of ['ab\ud83d', '\ude00abc', 'Moon\ud83dlight']) {
+      const res = await putProfile(token, { stableName });
+      expect(res.status).toBe(400);
+    }
+    expect(await storedName(user.id)).toBeUndefined();
+  }, 60000);
 });

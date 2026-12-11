@@ -26,6 +26,15 @@ import { sanitizeInput } from '../../../utils/securityValidation.mjs';
 export const stableNameMinLength = 3;
 export const stableNameMaxLength = 40;
 
+/**
+ * Cheap refusal bound on the RAW submitted text, in UTF-16 units, checked before any cleaning.
+ * A legitimate name is at most 40 code points (80 units) plus a few removable characters, so
+ * 200 is comfortably above it; anything longer is refused outright, never truncated (the
+ * shared `sanitizeInput` cuts at 1,000 units and would silently save a different name) and
+ * never walked code point by code point (a 10 MB body would cost CPU and memory first).
+ */
+export const stableNameRawMaxLength = 200;
+
 const isRemovable = code =>
   (code >= 0x00 && code <= 0x08) || // C0 controls except tab, line feed, carriage return
   code === 0x0b ||
@@ -42,12 +51,18 @@ const isRemovable = code =>
 
 /**
  * @param {unknown} raw the submitted stable name; anything that is not text is refused
- * @returns {string} the cleaned name (it may be empty; the caller's length check refuses it)
+ * @returns {string} the cleaned name (it may be empty, also for ill-formed text; the caller's
+ *   length check refuses it)
  * @throws {TypeError} when `raw` is not a string
  */
 export function normalizeStableName(raw) {
   if (typeof raw !== 'string') {
     throw new TypeError('A stable name must be text');
+  }
+  // A lone surrogate cannot be written to Postgres JSON (it would 500); refuse it as an
+  // empty name so the caller's length check gives the same plain refusal as any bad name.
+  if (!raw.isWellFormed()) {
+    return '';
   }
   const removed = Array.from(raw)
     .filter(character => !isRemovable(character.codePointAt(0)))

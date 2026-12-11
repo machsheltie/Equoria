@@ -247,9 +247,44 @@ describe('GET /crest-badges/show/:showId', () => {
     expect(res.body.code).toBe('badgeQueryShape');
   });
 
-  it('runs two crest statements, the same for 1 result and for 3', async () => {
+  it('runs two crest statements, the same for 1, 30 and 100 results, and for the 101-row cut', async () => {
+    const entrants = [entrantA, entrantB, noCrestEntrant];
+    // One horse can have one result per show, so a 101-entrant show needs 101 horses.
+    const bulkHorses = [];
+    for (let index = 0; index < 101; index += 1) {
+      bulkHorses.push(await makeHorse(currentOwner, `bulk${index}`));
+    }
+    const measureShow = async rows => {
+      const show = await makeShow(`bulk${rows}`);
+      await prisma.competitionResult.createMany({
+        data: Array.from({ length: rows }, (_unused, index) => ({
+          horseId: bulkHorses[index].id,
+          showId: show.id,
+          score: 90 - index / 100,
+          placement: index + 1,
+          discipline: show.discipline,
+          runDate: show.runDate,
+          showName: show.name,
+          prizeWon: 0,
+          entrantUserId: entrants[index % entrants.length].id,
+        })),
+      });
+      return recorder.measure(() => getShowResultCrests(show.id, viewer.user.id, { client: observed }));
+    };
+    const counts = [];
+    for (const [rows, expected] of [
+      [1, 1],
+      [30, 30],
+      [100, 100],
+      [101, 100],
+    ]) {
+      const measured = await measureShow(rows);
+      expect(Object.keys(measured.result)).toHaveLength(expected);
+      counts.push(crestStatements(measured.statements, ['competition_results', 'User']).length);
+    }
+    // The statement count is fixed: two crest statements whatever the number of rows.
+    expect(counts).toEqual([2, 2, 2, 2]);
     const one = await recorder.measure(() => getShowResultCrests(settledShow.id, viewer.user.id, { client: observed }));
-    // Three results in the settled show; crests and user reads stay at two statements.
     expect(Object.keys(one.result)).toHaveLength(3);
     expect(crestStatements(one.statements, ['competition_results', 'User'])).toHaveLength(2);
     const unsettled = await recorder.measure(() =>

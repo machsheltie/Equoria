@@ -36,6 +36,7 @@ import {
   stableNameLength,
   stableNameMaxLength,
   stableNameMinLength,
+  stableNameRawMaxLength,
 } from '../validators/stableName.mjs';
 import { assertNoDirectEmailWrite } from '../../../utils/emailIdentityPolicy.mjs';
 
@@ -229,6 +230,12 @@ export const updateProfile = async (req, res, next) => {
     if (hasStableNameUpdate) {
       if (typeof stableName !== 'string') {
         throw new ValidationError('stableName must be a string');
+      }
+      // Refuse oversize raw input before any cleaning (see stableNameRawMaxLength).
+      if (stableName.length > stableNameRawMaxLength) {
+        throw new ValidationError(
+          `Stable name must be between ${stableNameMinLength} and ${stableNameMaxLength} characters`,
+        );
       }
       // Equoria-e31ko.2 (CR-16): one normalizer, then one code-point length check.
       cleanStableName = normalizeStableName(stableName);

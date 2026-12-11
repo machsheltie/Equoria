@@ -17,6 +17,13 @@ describe('normalizeStableName', () => {
     expect(normalizeStableName('Écurie des Étoiles')).toBe('Écurie des Étoiles');
   });
 
+  it('returns an empty name (so the length check refuses it) for a lone surrogate', () => {
+    for (const raw of ['ab\ud83d', '\ude00abc', 'Moon\ud83dlight']) {
+      expect(normalizeStableName(raw)).toBe('');
+    }
+    expect(normalizeStableName('Moon \u{1F40E} light')).toBe('Moon \u{1F40E} light');
+  });
+
   it('removes bidirectional formatting controls', () => {
     const controls = '؜‎‏‪‫‬‭‮⁦⁧⁨⁩';
     expect(normalizeStableName(`Sun${controls}rise`)).toBe('Sunrise');

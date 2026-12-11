@@ -221,4 +221,33 @@ describe('GET /crest-badges/hall-of-fame', () => {
     expect(statements.filter(sql => /"User"/.test(sql))).toHaveLength(1);
     expect(statements).toHaveLength(2);
   });
+  it('keeps the same two statements for 1 horse as for 100 more horses on the page', async () => {
+    const measure = () => recorder.measure(() => getHallOfFameCrests(viewer.user.id, { client: observed }));
+    const small = await measure();
+    // 100 more nominees, each a horse with its own owner row, in the open round.
+    const round = await prisma.hallOfFameRound.findFirst({
+      where: { candidates: { some: { nomination: { horseId: nominee.id } } } },
+      select: { id: true },
+    });
+    const extraHorses = [];
+    for (let index = 0; index < 100; index += 1) {
+      extraHorses.push(await makeHorse(index % 2 === 0 ? crestOwner : plainOwner, new Date()));
+    }
+    const nominations = await Promise.all(
+      extraHorses.map(horse =>
+        prisma.hallOfFameNomination.create({
+          data: { horseId: horse.id, nominatedById: horse.userId, weekStart: syntheticWeek() },
+        }),
+      ),
+    );
+    await Promise.all(
+      nominations.map(nomination =>
+        prisma.hallOfFameCandidate.create({ data: { roundId: round.id, nominationId: nomination.id } }),
+      ),
+    );
+    const large = await measure();
+    expect(Object.keys(large.result).length).toBeGreaterThanOrEqual(Object.keys(small.result).length + 100);
+    expect(small.statements).toHaveLength(2);
+    expect(large.statements).toHaveLength(2);
+  }, 120000);
 });
