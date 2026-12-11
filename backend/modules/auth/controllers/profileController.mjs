@@ -38,6 +38,7 @@ import {
   stableNameMinLength,
   stableNameRawMaxLength,
 } from '../validators/stableName.mjs';
+import { toPublicCrest } from '../../users/index.mjs';
 import { assertNoDirectEmailWrite } from '../../../utils/emailIdentityPolicy.mjs';
 
 /**
@@ -127,6 +128,7 @@ export const getProfile = async (req, res, next) => {
         updatedAt: true,
         settings: true,
         avatar: true,
+        stableCrest: true,
       },
     });
 
@@ -199,6 +201,10 @@ export const getProfile = async (req, res, next) => {
           // the signed-in player about herself; another player's view uses the
           // public projection, never this. null until she has saved one.
           avatar: user.avatar ?? null,
+          // Equoria-e31ko.2 (CR-02): her own crest, the same public projection as
+          // GET /crest (allow-listed keys, retired-part render data, no ids); null until
+          // she has one or when the stored version is not one this server knows.
+          crest: toPublicCrest(user.stableCrest),
         },
       },
     });
