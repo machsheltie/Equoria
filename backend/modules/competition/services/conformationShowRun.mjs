@@ -95,6 +95,21 @@ export class ConformationShowNotDueError extends Error {
 }
 
 /**
+ * Thrown inside the settlement transaction when the show's entrants, read after the claim, are
+ * not all among the players the run locked before it (Equoria-m1wpx). The transaction rolls
+ * back, claim included, and the executor runs it again with the entrants it can now see.
+ * Never reaches a caller unless every attempt met a new entrant.
+ */
+export class ConformationEntrantsChangedError extends Error {
+  constructor(showId) {
+    super(`Conformation show ${showId} gained entrants while its settlement was starting`);
+    this.name = 'ConformationEntrantsChangedError';
+    this.statusCode = 409;
+    this.showId = showId;
+  }
+}
+
+/**
  * Thrown when an entry has no groom at execution time (Equoria-axad9.1).
  * Entries record the groom they were entered with (owner ruling 2026-10-12),
  * so this is reachable only for an entry from before that column existed whose
@@ -354,6 +369,22 @@ async function settleClass(tx, show, frozen, withdrawn, { now, rng }) {
   return { status: 'completed', results };
 }
 
+/**
+ * Refuse to go on when the weekly task recorder would lock a User row this run did not lock
+ * before the claim. The recorder locks each top-three entrant, and a User row taken after the
+ * show is claimed is the wrong order (Equoria-m1wpx): an entry holds the entrant's row while
+ * it waits for the claimed show, and the settlement waits for that row. Only a week with a
+ * top-three task records, so only then does it matter who is locked.
+ */
+async function assertRecordedEntrantsLocked(tx, showId, entrantUserIds, lockedUserIds, now) {
+  if (!(await weeklyTaskCountsTx(tx, 'topThreeFinish', now))) {
+    return;
+  }
+  if (entrantUserIds.some(userId => userId && !lockedUserIds.has(userId))) {
+    throw new ConformationEntrantsChangedError(showId);
+  }
+}
+
 /** First run of a due, open show. */
 async function runOpenShow(tx, show, { now, rng }) {
   // Lock order (Equoria-mwjst.1, Equoria-qc7cx): the User rows first (the creator, and, when the
@@ -361,10 +392,16 @@ async function runOpenShow(tx, show, { now, rng }) {
   // and locks them for; Equoria-m1wpx), ascending, then the show (the claim), then the horses
   // and the grooms, then the escrow. With no such task the entrants' rows are not locked: the
   // settlement only references them, and an action holding one does not hold it up.
+  // The entrants are read before the claim, so an entry committing between that read and the
+  // claim is not among the rows locked. The entrants are read again once the claim is held (no
+  // entry can commit after it), and a week that records top-three finishes where the claim
+  // covers an unlocked entrant rolls the run back to start over: every entrant it records is
+  // locked before the show is claimed, or the run does not go on.
   const entrants = (await weeklyTaskCountsTx(tx, 'topThreeFinish', now))
     ? await tx.showEntry.findMany({ where: { showId: show.id }, select: { userId: true } })
     : [];
-  await lockUserRowsTx(tx, [show.createdByUserId, ...entrants.map(entry => entry.userId)]);
+  const lockedUserIds = new Set([show.createdByUserId, ...entrants.map(entry => entry.userId)]);
+  await lockUserRowsTx(tx, [...lockedUserIds]);
   const claim = await tx.show.updateMany({
     where: { id: show.id, status: 'open', showType: 'conformation', closeDate: { lte: now } },
     data: { status: 'executing' },
@@ -379,6 +416,17 @@ async function runOpenShow(tx, show, { now, rng }) {
     }
     throw new ConformationShowAlreadySettledError(show.id);
   }
+  const claimedEntrants = await tx.showEntry.findMany({
+    where: { showId: show.id },
+    select: { userId: true },
+  });
+  await assertRecordedEntrantsLocked(
+    tx,
+    show.id,
+    claimedEntrants.map(entry => entry.userId),
+    lockedUserIds,
+    now,
+  );
   const resolved = await resolvedEntries(tx, show.id);
   const frozen = await freezeConformationEntries(tx, show, resolved, { now, rng });
   if (frozen.some(f => f.broken.length > 0)) {
@@ -403,12 +451,13 @@ async function runHeldShow(tx, show, { now, rng }) {
   // returns) before the show row, ascending (Equoria-ifnhc); with a top-three task in the week,
   // every entrant too, for the weekly task count (Equoria-m1wpx).
   const countsTopThree = await weeklyTaskCountsTx(tx, 'topThreeFinish', now);
-  await lockUserRowsTx(tx, [
+  const lockedUserIds = new Set([
     show.createdByUserId,
     ...fastHold.entries
       .filter(f => countsTopThree || f.broken.length > 0)
       .map(f => f.entrantUserId),
   ]);
+  await lockUserRowsTx(tx, [...lockedUserIds]);
   const claim = await tx.show.updateMany({
     where: { id: show.id, status: 'closed', showType: 'conformation' },
     data: { status: 'executing' },
@@ -424,6 +473,14 @@ async function runHeldShow(tx, show, { now, rng }) {
   if (!hold) {
     throw new ConformationShowAlreadySettledError(show.id);
   }
+  // The hold read after the claim is the one the run settles: the players it records are locked.
+  await assertRecordedEntrantsLocked(
+    tx,
+    show.id,
+    hold.entries.map(f => f.entrantUserId),
+    lockedUserIds,
+    now,
+  );
   const entries = await repairHeldEntries(tx, hold.entries);
   const stillBroken = entries.filter(f => f.broken.length > 0);
   if (stillBroken.length > 0 && gameDayIndex(now) < gameDayIndex(new Date(hold.withdrawAfter))) {

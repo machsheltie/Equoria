@@ -51,6 +51,12 @@ export class GroomCareRefusal extends Error {
   }
 }
 
+/** The horse changed hands between the press reading its owner and locking it. */
+class HorseChangedOwnerSignal extends Error {}
+
+/** Starts a press makes when its horse keeps changing hands under it. */
+const maxOwnerRestarts = 3;
+
 const groomSelect = {
   id: true,
   name: true,
@@ -239,7 +245,10 @@ function chooseInteractionType(horse, foalCare, activity) {
  *
  * One transaction. The owner's User row is locked first and then the horse row (lock
  * order User -> Horse -> staff rows; care is free, so the User row is only locked, for
- * the weekly task count that this press makes), and today's
+ * the weekly task count that this press makes). The owner is read before any lock, so a sale
+ * can land before the horse is locked: the horse is then read again under its lock, and one
+ * that is no longer the locked owner's ends the transaction (no User row is ever taken after
+ * the horse) and the press starts over with the new owner. Today's
  * interaction is re-read under that lock, so two presses in flight groom the
  * horse once. The GroomInteraction row, the horse's bond / last groomed /
  * streak / task log, a foal's newly reached bond milestones, the FoalActivity
@@ -250,7 +259,29 @@ function chooseInteractionType(horse, foalCare, activity) {
  * @throws {GroomCareRefusal}
  */
 export async function groomHorse({ horseId, activity, now = new Date() }) {
-  await withRetryableTxMapping(
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await groomHorseOnce({ horseId, activity, now });
+      break;
+    } catch (error) {
+      if (!(error instanceof HorseChangedOwnerSignal)) {
+        throw error;
+      }
+      if (attempt >= maxOwnerRestarts) {
+        throw new GroomCareRefusal(
+          409,
+          'horseChangedHands',
+          'This horse changed hands while it was being groomed. Try again.',
+        );
+      }
+    }
+  }
+  return getCareStatus(horseId, now);
+}
+
+/** One attempt at the press: one transaction. @throws {HorseChangedOwnerSignal} */
+function groomHorseOnce({ horseId, activity, now }) {
+  return withRetryableTxMapping(
     prisma.$transaction(async tx => {
       // Equoria-m1wpx: the owner's row before the horse (the weekly task recorder takes it
       // below, and a settlement or a purchase that holds the owner waits for the horse).
@@ -263,6 +294,11 @@ export async function groomHorse({ horseId, activity, now = new Date() }) {
       });
       if (!horse) {
         throw new GroomCareRefusal(404, 'horseNotFound', 'Horse not found');
+      }
+      if (horse.userId !== (owner?.userId ?? null)) {
+        // Sold since the owner was read: the player locked above is not the owner now. Taking
+        // the new owner's row here would be a User row after the Horse; start over instead.
+        throw new HorseChangedOwnerSignal();
       }
       const [assignment, todaysInteraction] = await Promise.all([
         findPrimaryAssignment(tx, horseId, horse.userId),
@@ -357,7 +393,6 @@ export async function groomHorse({ horseId, activity, now = new Date() }) {
       });
     }),
   );
-  return getCareStatus(horseId, now);
 }
 
 /**

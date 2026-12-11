@@ -31,6 +31,7 @@ import { ensureGrowthProfileTx } from '../../../services/staffGrowthService.mjs'
 import { conformationShowConfig, getConformationAgeClass } from './conformationShowScoring.mjs';
 import { showHandlingFor } from './conformationShowInputs.mjs';
 import {
+  ConformationEntrantsChangedError,
   ConformationShowAlreadySettledError,
   ConformationShowNotDueError,
   readConformationHold,
@@ -56,6 +57,7 @@ export {
   applyBreedingValueBoost,
 } from './conformationShowScoring.mjs';
 export {
+  ConformationEntrantsChangedError,
   ConformationGroomMissingError,
   ConformationShowAlreadySettledError,
   ConformationShowNotDueError,
@@ -264,6 +266,9 @@ export async function checkConformationEntryInTx(tx, { horseId, groomId, userId 
 // executeConformationShow — nightly settlement of one due show (AC1)
 // ---------------------------------------------------------------------------
 
+/** Starts a settlement may make when entries keep arriving at the close (Equoria-m1wpx). */
+const maxEntrantRestarts = 5;
+
 async function executeConformationShowRun(showId, { now = new Date(), rng = Math.random } = {}) {
   // Fast-path reads only; the claim inside the transaction is the authority.
   const show = await prisma.show.findUnique({ where: { id: showId } });
@@ -287,10 +292,25 @@ async function executeConformationShowRun(showId, { now = new Date(), rng = Math
 
   // Equoria-2ksil: a transient P2028 interactive-transaction timeout becomes a
   // retryable 503 (RetryableTransactionError); every other fault is rethrown.
-  const run = await withRetryableTxMapping(
-    prisma.$transaction(tx => runConformationShowTx(tx, show, { now, rng }), { timeout: 30000 }),
-    { message: 'The server is busy executing the show, please retry in a moment.' },
-  );
+  // Equoria-m1wpx: a run that met an entrant it had not locked before its claim rolled back
+  // whole (claim included); it starts over, now seeing that entry. Entries stop at the claim,
+  // so each start sees more entrants than the last and a few starts are enough.
+  let run;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      run = await withRetryableTxMapping(
+        prisma.$transaction(tx => runConformationShowTx(tx, show, { now, rng }), {
+          timeout: 30000,
+        }),
+        { message: 'The server is busy executing the show, please retry in a moment.' },
+      );
+      break;
+    } catch (error) {
+      if (!(error instanceof ConformationEntrantsChangedError) || attempt >= maxEntrantRestarts) {
+        throw error;
+      }
+    }
+  }
   await dropHorsePointsCaches(run.results);
   return run;
 }

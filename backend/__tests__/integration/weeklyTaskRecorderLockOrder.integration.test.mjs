@@ -33,8 +33,14 @@ import { birthDateForAge } from '../../utils/horseAge.mjs';
 import { ensureGrowthProfileTx } from '../../services/staffGrowthService.mjs';
 import { weeklyTaskWeekKey } from '../../modules/events/index.mjs';
 import { groomHorse } from '../../modules/grooms/services/groomCareService.mjs';
+import { unassignHorseFromCustomBarn } from '../../modules/horses/services/customBarnService.mjs';
 import { createShow } from '../../modules/competition/shows/showController.mjs';
-import { settleDueConformationShows } from '../../modules/competition/services/conformationShowService.mjs';
+import {
+  checkConformationEntryInTx,
+  executeConformationShow,
+  settleDueConformationShows,
+} from '../../modules/competition/services/conformationShowService.mjs';
+import { enterShowDeferredTx } from '../../modules/competition/services/competitionRouteQueries.mjs';
 import { fakeRes } from '../../modules/competition/__tests__/helpers/fundedShowFixtures.mjs';
 import { registerCleanup } from '../../modules/breeding/__tests__/helpers/studBookingFixtures.mjs';
 
@@ -335,4 +341,136 @@ describe('the recorder takes its lock in the order the actions take theirs (Equo
     expect(await kindsFor(player.id)).toEqual(['groomDays', 'topThreeFinish']);
     expect(await kindsFor(rival.id)).toEqual(['topThreeFinish']);
   }, 90000);
+
+  it('a settlement that meets an entrant the last-moment entry added after its read starts over, and a second entry attempt by that player does not deadlock with it (review round-1211c)', async () => {
+    const host = await makeUser('lateHost');
+    const first = await makeUser('lateFirst');
+    const late = await makeUser('lateEntrant');
+    const firstEntry = await makeGroomedHorse(first);
+    const lateEntry = await makeGroomedHorse(late);
+    const lateSecond = await makeGroomedHorse(late);
+    // The show closes soon, so the settlement's week is the week of the task set; the late
+    // entries are made before it closes, and the settlement runs a second after it.
+    const closeDate = new Date(Date.now() + 90 * 1000);
+    const show = await prisma.show.create({
+      data: {
+        name: `${prefix}-lateshow-${tag()}`,
+        discipline: 'conformation',
+        levelMin: 0,
+        levelMax: 10,
+        entryFee: 0,
+        prize: 0,
+        status: 'open',
+        openDate: new Date(Date.now() - 60 * 60 * 1000),
+        runDate: closeDate,
+        closeDate,
+        showType: 'conformation',
+        createdByUserId: host.id,
+      },
+    });
+    showIds.push(show.id);
+    await prisma.showEntry.create({
+      data: {
+        showId: show.id,
+        horseId: firstEntry.horse.id,
+        userId: first.id,
+        groomId: firstEntry.groom.id,
+      },
+    });
+    const enter = (owner, { horse, groom }) =>
+      enterShowDeferredTx({
+        show,
+        showId: show.id,
+        horseId: horse.id,
+        userId: owner.id,
+        prepareEntry: tx => checkConformationEntryInTx(tx, { horseId: horse.id, groomId: groom.id, userId: owner.id }),
+      }).then(
+        entry => ({ entry }),
+        error => ({ error }),
+      );
+
+    // Hold the host's User row: the settlement has read its entrants (the first player) and
+    // waits here, before the show claim. The late player's entry commits meanwhile.
+    const hostHold = await holdLock(
+      barrierClient,
+      tx => tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${host.id} FOR NO KEY UPDATE`,
+    );
+    // Then hold the first player's horse: the settlement that has claimed the show waits here,
+    // before it records anyone.
+    const horseHold = await holdLock(barrierClient, horseRowLock(firstEntry.horse.id));
+    let settling;
+    let secondAttempt;
+    let lateFirstAttempt;
+    try {
+      settling = executeConformationShow(show.id, { now: new Date(closeDate.getTime() + 1000) }).then(
+        results => ({ results }),
+        error => ({ error }),
+      );
+      await hostHold.waitForQueued(1);
+      lateFirstAttempt = await enter(late, lateEntry);
+    } finally {
+      await hostHold.release();
+    }
+    try {
+      await horseHold.waitForQueued(1);
+      // A second, stale attempt by the late player: it takes that player's User row, then
+      // wants the show the settlement has claimed.
+      secondAttempt = enter(late, lateSecond);
+      await horseHold.waitForQueued(2);
+    } finally {
+      await horseHold.release();
+    }
+    const [settled, second] = await Promise.all([settling, secondAttempt]);
+
+    expect(lateFirstAttempt.error).toBeUndefined();
+    expect(settled.error).toBeUndefined();
+    expect(settled.results.map(r => r.horseId).sort((a, b) => a - b)).toEqual(
+      [firstEntry.horse.id, lateEntry.horse.id].sort((a, b) => a - b),
+    );
+    expect(second.error?.message).toBe('entryClosed');
+    expect((await prisma.show.findUnique({ where: { id: show.id } })).status).toBe('completed');
+    // Both players' top-three finish counted, the late player's too.
+    expect(await kindsFor(first.id)).toEqual(['topThreeFinish']);
+    expect(await kindsFor(late.id)).toEqual(['topThreeFinish']);
+  }, 90000);
+
+  it('a groom press that reads the owner before the horse is sold does not take the buyer after the horse, and does not deadlock with a buyer action (review round-1211c)', async () => {
+    const seller = await makeUser('pressSeller');
+    const buyer = await makeUser('pressBuyer');
+    const { horse } = await makeGroomedHorse(seller);
+    const { groom: buyerGroom } = await makeGroomedHorse(buyer);
+
+    // The sale: it holds the horse and, on commit, moves it to the buyer, whose groom is
+    // assigned to it. The press has read the seller and locked the seller's row by then.
+    const sale = await holdLock(barrierClient, async tx => {
+      await tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horse.id} FOR UPDATE`;
+      await tx.horse.update({ where: { id: horse.id }, data: { userId: buyer.id } });
+      await tx.groomAssignment.create({
+        data: { groomId: buyerGroom.id, foalId: horse.id, userId: buyer.id, isActive: true },
+      });
+    });
+    let pressing;
+    let buyerAction;
+    try {
+      pressing = groomHorse({ horseId: horse.id, now: new Date() }).then(
+        () => 'groomed',
+        error => error,
+      );
+      await sale.waitForQueued(1);
+      // The buyer's own action takes the buyer's User row, then wants the horse.
+      buyerAction = unassignHorseFromCustomBarn({ userId: buyer.id, horseId: horse.id }).then(
+        () => 'done',
+        error => error,
+      );
+      await sale.waitForQueued(2);
+    } finally {
+      await sale.release();
+    }
+
+    expect(await pressing).toBe('groomed');
+    expect(await buyerAction).toBe('done');
+    expect(await kindsFor(buyer.id)).toEqual(['groomDays']);
+    expect(await kindsFor(seller.id)).toEqual([]);
+    expect(await prisma.groomInteraction.count({ where: { foalId: horse.id } })).toBe(1);
+  }, 60000);
 });
