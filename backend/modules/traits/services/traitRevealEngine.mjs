@@ -71,13 +71,10 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-import {
-  calendarDateDayIndex,
-  gameDayIndex,
-  startOfGameDayIndex,
-} from '../../../utils/gameTime.mjs';
+import { calendarDateDayIndex, gameDayIndex } from '../../../utils/gameTime.mjs';
 import { traitRarities, traitRevealSettings } from '../config/traitRevealSettings.mjs';
 import { logTraitAssignment } from './traitHistoryService.mjs';
+import { careOn, readGroomedGameDays, readTrainerGameDays } from './careDayReaders.mjs';
 import { applyActiveTraitSwitchOff } from '../rules/activeTraitSwitchOff.mjs';
 import { isTraitActive } from '../rules/activeTraitState.mjs';
 
@@ -172,19 +169,29 @@ export function braveDesensitizingDay(rule, { groomed, dayOfLife, activities }) 
 
 /**
  * Whether a day of life is switch-off evidence for a trait with a groom-care rule
- * (settings.groomCareSwitchOff, Q-DESK-513): a groomed day no later than the
- * rule's last day (before age 3) on which a groom with one of the rule's
- * personalities did the care. A day is one day however many groom rows it holds.
+ * (settings.groomCareSwitchOff, Q-DESK-513): a day no later than the rule's last day
+ * (before age 3) that is either a groomed day on which a groom with one of the rule's
+ * groomPersonalities did the care, or (Q-DESK-594, rule.trainerPersonalities) a day on
+ * which a trainer with one of its trainerPersonalities was assigned, groomed or not.
+ * A day is one day however many groom rows or trainers it holds, and a day that is both
+ * counts once: this is the one counting path for both kinds of care.
  */
-export function groomCareSwitchOffDay(rule, { groomed, dayOfLife, groomPersonalities }) {
-  return Boolean(
-    rule &&
-    groomed &&
-    Number.isInteger(dayOfLife) &&
-    dayOfLife <= rule.lastDayOfLife &&
+export function groomCareSwitchOffDay(
+  rule,
+  { groomed, dayOfLife, groomPersonalities, trainerPersonalities },
+) {
+  if (!rule || !Number.isInteger(dayOfLife) || dayOfLife > rule.lastDayOfLife) {
+    return false;
+  }
+  const groomEvidence =
+    Boolean(groomed) &&
     Array.isArray(groomPersonalities) &&
-    groomPersonalities.some(p => rule.groomPersonalities.includes(p)),
-  );
+    groomPersonalities.some(p => rule.groomPersonalities.includes(p));
+  const trainerEvidence =
+    Array.isArray(rule.trainerPersonalities) &&
+    Array.isArray(trainerPersonalities) &&
+    trainerPersonalities.some(p => rule.trainerPersonalities.includes(p));
+  return groomEvidence || trainerEvidence;
 }
 
 /** The groom-care switch-off rule of one trait, if it has one. */
@@ -197,12 +204,13 @@ const groomCareRuleOf = (settings, trait) =>
  * Apply ONE completed game day to a horse's traits. Pure: no I/O.
  *
  * @param {{positive:string[], negative:string[], hidden:string[], dormant:string[]}} traits
- * @param {{groomed:boolean, groomedDays:number, neglectedDays:number, dayOfLife?:number, activities?:string[], desensitizedDays?:number, groomPersonalities?:string[], careDays?:Record<string, number>}} day -
+ * @param {{groomed:boolean, groomedDays:number, neglectedDays:number, dayOfLife?:number, activities?:string[], desensitizedDays?:number, groomPersonalities?:string[], trainerPersonalities?:string[], careDays?:Record<string, number>}} day -
  *   counts INCLUDE this day, so a gate of N rolls first when the count is N (q139);
  *   `activities` are the foal care activity ids the groom did that day;
  *   `desensitizedDays` is how many of the groomed days counted so far were Brave
  *   desensitizing days (see braveDesensitizingDay);
  *   `groomPersonalities` are the personalities of the grooms who did that day's care;
+ *   `trainerPersonalities` are those of the trainers assigned that day (Q-DESK-594);
  *   `careDays`, per trait with a groom-care switch-off rule, is how many days so far
  *   were that rule's evidence (see groomCareSwitchOffDay)
  * @param {object} settings - a ready settings object (see revealSettingsReady)
@@ -266,15 +274,21 @@ export function applyTraitDay(traits, day, settings, rng) {
   const active = [...new Set([...next.positive, ...next.negative])].sort();
   for (const trait of active) {
     const rule = ruled.get(trait);
-    if (!rule || rule.polarity !== switchOffPolarity) {
+    if (
+      !rule ||
+      (rule.polarity !== switchOffPolarity &&
+        !(rule.polarity === 'negative' && groomCareRuleOf(settings, trait)))
+    ) {
       continue;
     }
     if (changes.some(c => c.trait === trait)) {
       continue;
     }
-    // Fearful (Q-DESK-513): a trait with a groom-care rule switches off on a groomed day
-    // only when that day is the rule's evidence, counted in such days, never in groomed days.
-    const careRule = day.groomed ? groomCareRuleOf(settings, trait) : null;
+    // Fearful (Q-DESK-513): a negative trait with a groom-care rule switches off only on a day
+    // that is the rule's evidence, counted in such days, never in groomed days. A rule with
+    // trainerPersonalities (Insecure, Q-DESK-594) also has trainer days as evidence, groomed
+    // or not; any other day is no evidence.
+    const careRule = rule.polarity === 'negative' ? groomCareRuleOf(settings, trait) : null;
     if (careRule && !groomCareSwitchOffDay(careRule, day)) {
       continue;
     }
@@ -284,7 +298,7 @@ export function applyTraitDay(traits, day, settings, rng) {
         : 0
       : count;
     if (
-      switchOffCount >= settings.switchOffDays[switchOffPolarity][rule.rarity] &&
+      switchOffCount >= settings.switchOffDays[rule.polarity][rule.rarity] &&
       roll(settings.dailyChance[rule.rarity])
     ) {
       next.positive = next.positive.filter(t => t !== trait);
@@ -292,66 +306,13 @@ export function applyTraitDay(traits, day, settings, rng) {
       if (!next.dormant.includes(trait)) {
         next.dormant.push(trait);
       }
-      changes.push({ trait, change: 'switchedOff', polarity: switchOffPolarity });
+      changes.push({ trait, change: 'switchedOff', polarity: rule.polarity });
     }
   }
 
   // Insecure (Q-DESK-513): an active Confident switches it off before age 3.
   applyActiveTraitSwitchOff(next, changes, day, settings.activeTraitSwitchOff, ruled);
   return { traits: next, changes };
-}
-
-/**
- * Default grooming reader: the Eastern game-day indexes in [fromDay, toDay] on
- * which the horse has a GroomInteraction row, each with the activity ids the
- * groom did that day and the personalities of the grooms who did it. "Groom
- * horse" stores the chosen foal care activity in taskType and the horse's
- * active assigned groom in groomId, in the same transaction as the rest of the
- * groom, so a refused or rolled-back press leaves neither a groomed day nor an
- * activity.
- * @returns {Promise<Map<number, {activities: string[], groomPersonalities: string[]}>>}
- */
-export async function readGroomedGameDays(client, horseId, fromDay, toDay) {
-  const rows = await client.groomInteraction.findMany({
-    where: {
-      foalId: horseId,
-      timestamp: { gte: startOfGameDayIndex(fromDay), lt: startOfGameDayIndex(toDay + 1) },
-    },
-    select: { timestamp: true, taskType: true, groom: { select: { personality: true } } },
-  });
-  const days = new Map();
-  for (const row of rows) {
-    const dayIndex = gameDayIndex(row.timestamp);
-    const day = days.get(dayIndex) ?? { activities: [], groomPersonalities: [] };
-    if (typeof row.taskType === 'string' && !day.activities.includes(row.taskType)) {
-      day.activities.push(row.taskType);
-    }
-    const personality = row.groom?.personality;
-    if (typeof personality === 'string' && !day.groomPersonalities.includes(personality)) {
-      day.groomPersonalities.push(personality);
-    }
-    days.set(dayIndex, day);
-  }
-  return days;
-}
-
-/**
- * What a reader recorded for a game day: its activity ids and its grooms'
- * personalities. A reader may return a plain Set of groomed days, or a Map of
- * activity-id arrays; it then knows no groom, so no groom-care rule counts it.
- */
-function careOn(groomedDays, dayIndex) {
-  const value = groomedDays instanceof Map ? groomedDays.get(dayIndex) : undefined;
-  if (Array.isArray(value)) {
-    return { activities: value, groomPersonalities: [] };
-  }
-  if (value !== null && typeof value === 'object') {
-    return {
-      activities: Array.isArray(value.activities) ? value.activities : [],
-      groomPersonalities: Array.isArray(value.groomPersonalities) ? value.groomPersonalities : [],
-    };
-  }
-  return { activities: [], groomPersonalities: [] };
 }
 
 /** epigeneticModifiers key holding the last day of life this engine evaluated. */
@@ -366,6 +327,8 @@ export const revealProgressKey = 'revealEvaluatedThroughDay';
  * @param {object} opts.settings - ready settings
  * @param {() => number} opts.rng
  * @param {Date} [opts.now]
+ * @param {Function} [opts.readTrainerDays] - (client, horseId, fromDay, toDay) =>
+ *   Map<dayIndex, trainerPersonality[]> of the days a trainer was assigned (Q-DESK-594)
  * @param {Function} [opts.readGroomedDays] - (client, horseId, fromDay, toDay) =>
  *   Map<dayIndex, {activities, groomPersonalities}> (or Map<dayIndex, activityIds[]>,
  *   or a Set<dayIndex>, which record no groom and, for a Set, no activities)
@@ -373,7 +336,14 @@ export const revealProgressKey = 'revealEvaluatedThroughDay';
  */
 export async function evaluateHorseTraitReveal(
   horseId,
-  { settings, rng, now = new Date(), readGroomedDays = readGroomedGameDays, client = prisma },
+  {
+    settings,
+    rng,
+    now = new Date(),
+    readGroomedDays = readGroomedGameDays,
+    readTrainerDays = readTrainerGameDays,
+    client = prisma,
+  },
 ) {
   if (!revealSettingsReady(settings)) {
     throw new Error('evaluateHorseTraitReveal: trait reveal settings are not ruled yet');
@@ -428,6 +398,12 @@ export async function evaluateHorseTraitReveal(
       calendarDayOf(1),
       calendarDayOf(throughDay),
     );
+    const trainerDays = await readTrainerDays(
+      tx,
+      horseId,
+      calendarDayOf(1),
+      calendarDayOf(throughDay),
+    );
     const brave = settings.braveDesensitization;
     const careRules = Object.entries(settings.groomCareSwitchOff ?? {});
     const dayFacts = d => {
@@ -436,12 +412,25 @@ export async function evaluateHorseTraitReveal(
         ? careOn(groomedDays, calendarDayOf(d))
         : { activities: [], groomPersonalities: [] };
       const desensitizing = braveDesensitizingDay(brave, { groomed, dayOfLife: d, activities });
+      const trainerPersonalities = trainerDays.get(calendarDayOf(d)) ?? [];
       const careTraits = careRules
         .filter(([, rule]) =>
-          groomCareSwitchOffDay(rule, { groomed, dayOfLife: d, groomPersonalities }),
+          groomCareSwitchOffDay(rule, {
+            groomed,
+            dayOfLife: d,
+            groomPersonalities,
+            trainerPersonalities,
+          }),
         )
         .map(([trait]) => trait);
-      return { groomed, activities, groomPersonalities, desensitizing, careTraits };
+      return {
+        groomed,
+        activities,
+        groomPersonalities,
+        trainerPersonalities,
+        desensitizing,
+        careTraits,
+      };
     };
     let groomedCount = 0;
     let desensitizedCount = 0;
@@ -460,7 +449,14 @@ export async function evaluateHorseTraitReveal(
     let traits = traitArrays(stored);
     const changes = [];
     for (let d = evaluatedThrough + 1; d <= throughDay; d++) {
-      const { groomed, activities, groomPersonalities, desensitizing, careTraits } = dayFacts(d);
+      const {
+        groomed,
+        activities,
+        groomPersonalities,
+        trainerPersonalities,
+        desensitizing,
+        careTraits,
+      } = dayFacts(d);
       groomedCount += groomed ? 1 : 0;
       desensitizedCount += desensitizing ? 1 : 0;
       countCare(careTraits);
@@ -474,6 +470,7 @@ export async function evaluateHorseTraitReveal(
           activities,
           desensitizedDays: desensitizedCount,
           groomPersonalities,
+          trainerPersonalities,
           careDays: { ...careCount },
         },
         settings,
@@ -525,6 +522,7 @@ export async function evaluateHorseTraitReveal(
  * @param {Date} [opts.now]
  * @param {number[]} [opts.horseIds] - restrict the pass (tests)
  * @param {Function} [opts.readGroomedDays]
+ * @param {Function} [opts.readTrainerDays]
  */
 export async function runNightlyTraitReveal({
   settings = traitRevealSettings,
@@ -532,6 +530,7 @@ export async function runNightlyTraitReveal({
   now = new Date(),
   horseIds,
   readGroomedDays = readGroomedGameDays,
+  readTrainerDays = readTrainerGameDays,
 } = {}) {
   if (!revealSettingsReady(settings)) {
     logger.info('[traitRevealEngine] Skipped: trait reveal settings are waiting on the owner');
@@ -582,7 +581,13 @@ export async function runNightlyTraitReveal({
   let errors = 0;
   for (const { id } of horses) {
     try {
-      const result = await evaluateHorseTraitReveal(id, { settings, rng, now, readGroomedDays });
+      const result = await evaluateHorseTraitReveal(id, {
+        settings,
+        rng,
+        now,
+        readGroomedDays,
+        readTrainerDays,
+      });
       changes += result.changes.length;
     } catch (error) {
       errors++;

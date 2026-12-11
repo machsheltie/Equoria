@@ -248,10 +248,12 @@ const rows = {
     revealTerm('insecureGroomCareSwitchOff', {
       fn: 'groomCareSwitchOffDay',
       setting: 'groomCareSwitchOff',
-      formula: 'only Gentle or Patient groom days count toward switching it off',
-      authority: ['Q-DESK-513', 'BF-07-PART1'],
+      formula:
+        'only Gentle or Patient groom days and Encouraging or Patient trainer days count toward switching it off; a day with both counts once',
+      authority: ['Q-DESK-513', 'BF-07-PART1', 'Q-DESK-594'],
       test: 'insecureSwitchOff.integration.test.mjs',
-      summary: 'Before age 3, Gentle or Patient grooms can switch it off.',
+      summary:
+        'Before age 3, Gentle or Patient grooms and Encouraging or Patient trainers can switch it off.',
     }),
   ),
   aloof: active(

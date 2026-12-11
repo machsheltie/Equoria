@@ -331,8 +331,18 @@
     },
     {
       "name": "readGroomedGameDays",
-      "files": ["backend/modules/traits/services/traitRevealEngine.mjs"],
+      "files": ["backend/modules/traits/services/careDayReaders.mjs"],
       "reason": "readGroomedGameDays(client, horseId, fromDay, toDay): reads one horse's grooming days; no writes."
+    },
+    {
+      "name": "careOn",
+      "files": ["backend/modules/traits/services/careDayReaders.mjs"],
+      "reason": "careOn(groomedDays, dayIndex): pure lookup in the map a reader returned; no database operation."
+    },
+    {
+      "name": "readTrainerGameDays",
+      "files": ["backend/modules/traits/services/careDayReaders.mjs"],
+      "reason": "readTrainerGameDays(client, horseId, fromDay, toDay): reads one horse's trainer assignment days; no writes."
     },
     {
       "name": "evaluateHorseTraitReveal",

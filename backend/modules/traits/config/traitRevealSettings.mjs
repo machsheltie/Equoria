@@ -125,8 +125,13 @@ export const traitRevealSettings = Object.freeze({
     }),
     // Insecure (owner ruling 2026-12-07, Q-DESK-513 A; Equoria-r9t0h): "Gentle or Patient
     // grooms can deactivate it before 3." The same rule as Fearful's; Insecure is Common too.
+    // Owner ruling 2026-12-11 (Q-DESK-594 A; Equoria-kst75): a day with an Encouraging or
+    // Patient trainer assigned counts exactly like such a grooming day, groomed or not. A day
+    // that is both counts once. `trainerPersonalities` is optional: a rule without it counts
+    // grooming days only.
     insecure: Object.freeze({
       groomPersonalities: Object.freeze(['gentle', 'patient']),
+      trainerPersonalities: Object.freeze(['encouraging', 'patient']),
       lastDayOfLife: 21,
     }),
     // Skittish (owner ruling 2026-12-07, Q-DESK-513 A; Equoria-y1tql): "Patient grooms can
