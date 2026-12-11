@@ -1,0 +1,140 @@
+-- Equoria-r2uhu. Dülmener: the German pony with registered ponies and the managed free-running herd in
+-- the Merfelder Bruch (FN breed profile, Westfälisches Pferdestammbuch breeding principles, PROVIEH).
+-- Breeding material emphasizes dun forms with primitive markings; grey-dun and brown-dun predominate.
+-- The bead's odds are game estimates, never observations, and never shown to players.
+--
+-- Coat targets (share of ALL horses, exclusive categories): Dun 93 / Bay 5 / Black 2 (sums to 100, so
+-- no unknown share). Dun is the true dun allele D only (nd1/nd2 is not dun); D/nd2 rolls 0.93 and
+-- nd2/nd2 0.07, so 93 of 100 horses show dun on whatever base they carry. The base mix is rolled
+-- independently on every horse: bay 5/7 and black 2/7 (a/a 0.2857), with E/E only (the research names
+-- no chestnut, so no Red Dun and no chestnut shade map). A dun horse is named Bay Dun on a bay base and
+-- Grulla on a black base; the bead gives no split inside the dun share, so it is a documented game
+-- default (spread in proportion): the dun share splits as the plain base mix does, about 66.4 Bay Dun
+-- and 26.6 Grulla. The bead gives no dun shade targets, so each dun coat has one standard shade.
+-- Breeding keeps any non-lethal genotype whose alleles both belong to the breed even when it is not in
+-- the starting list, so two dun parents can foal a D/D horse (an ordinary dun; this file rules none out).
+--
+-- Non-dun shades: weights are each the bead's shade target / family total (Bay /5 (keys light = Golden, dark = Mahogany): standard 0.49,
+-- golden 0.09, blood 0.12, copper 0.09, mahogany 0.16, honey 0.05; Black /2: nonfading 0.77, fading
+-- 0.23). Wild Bay is 0 (no sourced low black-point evidence), so it has no shade weight.
+-- Only n/n for cream, silver and champagne, g/g, rn/rn and no pinto or white genes are in the starting
+-- list, so no other family rolls. Splash white is not carried.
+-- Looks only: genetics carry no health effect here (owner ruling). Not gaited.
+-- Default discipline Endurance. appearanceTendencyMeans are ruleComputedMeans on this profile,
+-- status derived.
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('Dülmener', 'Endurance', $json${
+  "allowedAlleles": {
+    "E_Extension": ["E/E"],
+    "A_Agouti": ["a/a", "A/a", "A/A"],
+    "Cr_Cream": ["n/n"],
+    "D_Dun": ["D/nd2", "nd2/nd2"],
+    "Z_Silver": ["n/n"],
+    "Ch_Champagne": ["n/n"],
+    "G_Gray": ["g/g"],
+    "Rn_Roan": ["rn/rn"],
+    "W_DominantWhite": ["w/w"],
+    "TO_Tobiano": ["to/to"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
+    "SW_SplashWhite": ["n/n"],
+    "LP_LeopardComplex": ["lp/lp"],
+    "PATN1_Pattern1": ["patn1/patn1"],
+    "EDXW": ["n/n"],
+    "MFSD12_Mushroom": ["N/N"],
+    "Prl_Pearl": ["n/n"],
+    "BR1_Brindle1": ["n/n"]
+  },
+  "disallowedCombinations": {},
+  "alleleWeights": {
+    "E_Extension": {"E/E": 1.0},
+    "A_Agouti": {"a/a": 0.2857, "A/a": 0.45, "A/A": 0.2643},
+    "Cr_Cream": {"n/n": 1.0},
+    "D_Dun": {"D/nd2": 0.93, "nd2/nd2": 0.07},
+    "Z_Silver": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 1.0},
+    "G_Gray": {"g/g": 1.0},
+    "Rn_Roan": {"rn/rn": 1.0},
+    "W_DominantWhite": {"w/w": 1.0},
+    "TO_Tobiano": {"to/to": 1.0},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 1.0},
+    "PATN1_Pattern1": {"patn1/patn1": 1.0},
+    "EDXW": {"n/n": 1.0},
+    "MFSD12_Mushroom": {"N/N": 1.0},
+    "Prl_Pearl": {"n/n": 1.0},
+    "BR1_Brindle1": {"n/n": 1.0}
+  },
+  "markingBias": {
+    "face": {"none": 0.60, "star": 0.18, "strip": 0.10, "blaze": 0.04, "snip": 0.08},
+    "legsGeneralProbability": 0.20,
+    "legSpecificProbabilities": {
+      "coronet": 0.40, "pastern": 0.30, "sock": 0.18, "stocking": 0.12
+    },
+    "maxLegsMarked": 4
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.25,
+    "flaxen": 0.08,
+    "pangare": 0.15,
+    "rabicano": 0.05
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 500, "status": "derived"},
+    "sooty": {"value": 433, "status": "derived"},
+    "pangare": {"value": 396, "status": "derived"},
+    "flaxen": {"value": 359, "status": "derived"}
+  },
+  "shadeBias": {
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Black": {"standard": 0.77, "faded": 0.23},
+    "Bay Dun": {"standard": 1.0},
+    "Grulla": {"standard": 1.0}
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 1.0,
+    "snowflakeProbabilityMultiplier": 0.0,
+    "frostProbabilityMultiplier": 0.0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": { "mean": 63, "stdDev": 7 },
+      "neck": { "mean": 65, "stdDev": 7 },
+      "shoulders": { "mean": 66, "stdDev": 7 },
+      "back": { "mean": 74, "stdDev": 6 },
+      "hindquarters": { "mean": 73, "stdDev": 6 },
+      "legs": { "mean": 83, "stdDev": 6 },
+      "hooves": { "mean": 86, "stdDev": 5 },
+      "topline": { "mean": 70, "stdDev": 7 }
+    },
+    "gaits": {
+      "walk": { "mean": 80, "stdDev": 7 },
+      "trot": { "mean": 75, "stdDev": 8 },
+      "canter": { "mean": 70, "stdDev": 8 },
+      "gallop": { "mean": 67, "stdDev": 8 },
+      "gaiting": null
+    },
+    "isGaitedBreed": false
+  },
+  "temperamentWeights": {
+    "Spirited": 6,
+    "Nervous": 5,
+    "Calm": 9,
+    "Bold": 10,
+    "Steady": 20,
+    "Willing": 12,
+    "Independent": 22,
+    "Reactive": 6,
+    "Stubborn": 7,
+    "Driven": 2,
+    "Lazy": 0,
+    "Aggressive": 1
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();

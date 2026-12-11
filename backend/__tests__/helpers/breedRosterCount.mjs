@@ -46,6 +46,7 @@
  * 'Abaco Barb' -> 347; Equoria-lv37e (2026-12-11) added
  * 'Haguard horse' -> 348; Equoria-owk1n (2026-12-11) added
  * 'Chincoteague pony' -> 349; Equoria-plm6c (2026-12-11) added
- * 'AraAppaloosa' -> 350. Each further 'Add <breed>' bead adds one here.
+ * 'AraAppaloosa' -> 350; Equoria-r2uhu (2026-12-11) added
+ * 'Dülmener' -> 351. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 350;
+export const breedRosterCount = 351;
