@@ -9,12 +9,13 @@
 -- PATN1 locus, which picks the pattern family (with PATN1 the coat is named Blanket, Leopard, a
 -- snowflake leopard or a frost roan varnish; without it Varnish Roan, Fewspot Leopard or Snowcap). LP
 -- rolls LP/lp 0.70 and LP/LP 0.16 (carriers 0.86). PATN1 is weighted toward carriers (0.85) so the
--- breed rolls the patterned family rather than the minimal family. KNOWN LIMIT: the pattern name inside
--- a family is chosen by a hash of the genotype shared by every Appaloosa-coat breed, and today it gives
--- every patterned horse Moderate Snowflake Leopard (measured over 100,000 rolls), so Blanket does not
--- roll yet. "Favor spotted blanket" is stored as data for when the shared naming varies: the Blanket
--- shade map (spotted blanket 0.55) and the PATN1 weight. The shared coat code is not changed here (it
--- would rename horses of other breeds). The research flags LP buckets that develop
+-- breed rolls the patterned family rather than the minimal family. PATTERN NAMES: the pattern name inside
+-- a family is chosen by a hash of the genotype shared by every Appaloosa-coat breed. Before Equoria-mgw17
+-- that hash ignored allele case and gave every patterned horse Moderate Snowflake Leopard; since the fix
+-- every name occurs for new horses, weighted by how many distinct genotypes land on each. "Favor spotted
+-- blanket" is stored as data: the Blanket
+-- shade map (spotted blanket 0.55) and the PATN1 weight. Existing horses keep the names stored
+-- when they were created (Q-DESK-670 default). The research flags LP buckets that develop
 -- with age; the game rolls them at birth.
 --
 -- The other 14 percent is the plain base mix, solved on that pool: chestnut 5/14 (e/e 0.3571), black
