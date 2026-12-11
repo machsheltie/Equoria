@@ -109,6 +109,36 @@
   font-weight: 600 !important;
 }
 
+.custom-barn-rail__residents {
+  flex: 1 1 100%;
+}
+
+.custom-barn-rail__residents h3 {
+  margin: 0 0 var(--space-1);
+  color: var(--text-secondary);
+  font: 600 var(--text-sm) var(--font-body);
+}
+
+.custom-barn-rail__residents ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.custom-barn-rail__residents li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.custom-barn-rail .custom-barn-rail__danger {
+  color: var(--role-danger-text);
+  border-color: var(--role-danger-text);
+}
+
 .custom-barn-rail__error {
   color: var(--role-danger-text) !important;
 }

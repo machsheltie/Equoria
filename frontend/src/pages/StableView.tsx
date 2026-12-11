@@ -504,6 +504,7 @@ const StableView = () => {
             roster={customBarnRoster}
             selectedBarnId={selectedCustomBarnId}
             onSelectBarn={(barnId) => handleCategoryChange(`custom:${barnId}`)}
+            onBarnDeleted={() => handleCategoryChange('all')}
           />
         )}
         <p className="sr-only" role="status">

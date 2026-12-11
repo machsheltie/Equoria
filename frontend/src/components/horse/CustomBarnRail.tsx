@@ -3,8 +3,10 @@ import { useEffect, useState, type FormEvent } from 'react';
 import {
   useAssignCustomBarnHorse,
   useCreateCustomBarn,
+  useDeleteCustomBarn,
   useRenameCustomBarn,
   useSetActiveCustomBarn,
+  useUnassignCustomBarnHorse,
 } from '@/hooks/api/useCustomBarns';
 import type { CustomBarnRoster } from '@/lib/api/customBarns';
 import { userMessageFor } from '@/lib/http/userMessage';
@@ -14,9 +16,11 @@ interface Props {
   roster: CustomBarnRoster;
   selectedBarnId: number | null;
   onSelectBarn: (barnId: number) => void;
+  /** Called after a barn is deleted so the page can leave the barn's now-empty tab. */
+  onBarnDeleted?: (barnId: number) => void;
 }
 
-export function CustomBarnRail({ roster, selectedBarnId, onSelectBarn }: Props) {
+export function CustomBarnRail({ roster, selectedBarnId, onSelectBarn, onBarnDeleted }: Props) {
   const [newName, setNewName] = useState('');
   const [renameValue, setRenameValue] = useState('');
   const [horseId, setHorseId] = useState<number | ''>('');
@@ -25,9 +29,17 @@ export function CustomBarnRail({ roster, selectedBarnId, onSelectBarn }: Props) 
   const renameBarn = useRenameCustomBarn();
   const setActive = useSetActiveCustomBarn();
   const assignHorse = useAssignCustomBarnHorse();
+  const deleteBarn = useDeleteCustomBarn();
+  const unassignHorse = useUnassignCustomBarnHorse();
   const selectedBarn = roster.barns.find((barn) => barn.id === selectedBarnId) ?? null;
   const freeSlots = roster.slots - roster.barns.length;
-  const error = createBarn.error ?? renameBarn.error ?? setActive.error ?? assignHorse.error;
+  const error =
+    createBarn.error ??
+    renameBarn.error ??
+    setActive.error ??
+    assignHorse.error ??
+    deleteBarn.error ??
+    unassignHorse.error;
 
   useEffect(() => {
     setRenameValue(selectedBarn?.name ?? '');
@@ -44,6 +56,13 @@ export function CustomBarnRail({ roster, selectedBarnId, onSelectBarn }: Props) 
     event.preventDefault();
     if (!selectedBarn || !renameValue.trim()) return;
     await renameBarn.mutateAsync({ barnId: selectedBarn.id, name: renameValue });
+  };
+
+  const submitDelete = async () => {
+    if (!selectedBarn) return;
+    const barnId = selectedBarn.id;
+    await deleteBarn.mutateAsync(barnId);
+    onBarnDeleted?.(barnId);
   };
 
   const submitMove = async (event: FormEvent) => {
@@ -117,8 +136,37 @@ export function CustomBarnRail({ roster, selectedBarnId, onSelectBarn }: Props) 
               >
                 {selectedBarn.isActive ? 'Clear Active barn' : 'Make Active for shows'}
               </button>
+              <button
+                type="button"
+                className="custom-barn-rail__danger"
+                aria-label={`Delete barn ${selectedBarn.name}`}
+                onClick={() => void submitDelete().catch(() => undefined)}
+                disabled={deleteBarn.isPending}
+              >
+                Delete barn
+              </button>
             </div>
           </form>
+        )}
+
+        {selectedBarn && selectedBarn.horses.length > 0 && (
+          <div className="custom-barn-rail__residents">
+            <h3>Horses in {selectedBarn.name}</h3>
+            <ul>
+              {selectedBarn.horses.map((horse) => (
+                <li key={horse.id}>
+                  <button
+                    type="button"
+                    aria-label={`Take ${horse.name} out of ${selectedBarn.name}`}
+                    onClick={() => unassignHorse.mutate(horse.id)}
+                    disabled={unassignHorse.isPending}
+                  >
+                    Take {horse.name} out
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
 
         {roster.barns.length > 0 && roster.horses.length > 0 && (

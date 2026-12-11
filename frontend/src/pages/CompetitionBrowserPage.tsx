@@ -286,6 +286,16 @@ const CompetitionBrowserPage = (): JSX.Element => {
     [data, entryHorses]
   );
 
+  // Equoria-zo8qx: barns may finish loading (or fail) after the entry form opened with an
+  // empty picker. Settle the default once the list is known, keeping a still-valid choice.
+  const entryFormOpen = selectedCompetition !== null;
+  useEffect(() => {
+    if (!entryFormOpen || entryHorses.length === 0) return;
+    setSelectedHorseId((current) =>
+      current !== '' && entryHorses.some((h) => h.id === current) ? current : entryHorses[0].id
+    );
+  }, [entryFormOpen, entryHorses]);
+
   const handleEnterCompetition = useCallback(
     (competitionId: number) => {
       if (!selectedHorseId) {
