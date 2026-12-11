@@ -8,7 +8,7 @@
  * Rarity (Claude's decision, recorded on the bead): 20% of each breed's A allele
  * copies moved to At, genotype by genotype (A/A p -> A/A 0.64p, A/At 0.32p,
  * At/At 0.04p; A/a q -> A/a 0.8q, At/a 0.2q; a/a unchanged). The Saddlebred and
- * the Morgan keep their own researched weights.
+ * the Morgan (and the Abaga, which has no weighted A) keep their own researched weights.
  *
  * Reads every real seed file and drives the real genotype generator and color
  * engine with a seeded RNG; nothing is mocked.
@@ -26,23 +26,23 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedsDir = join(here, '..', '..', '..', 'data', 'breeds');
 
 const sealShades = ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'];
-// Bred before the ruling with their own sourced agouti weights.
-const ownResearch = new Set(['American Saddlebred', 'Morgan USA']);
+// The ruling's fixed seal brown shade weight: seven shades, 1/7 each as the Saddlebred.
+const sealShadeWeight = 0.143;
+// Exempt: owner-approved At odds of their own (Saddlebred, Morgan, Abaga). The Abaga
+// has no weighted A at all (a/a, At/a, At/At), so it is also outside bayBreeds.
+const ownResearch = new Set(['American Saddlebred', 'Morgan USA', 'Abaga']);
+// The seeds round each weight to 4 decimals (error e <= 0.00005 per term). The test recovers
+// each breed's original A/A and A/a weight from the rounded new ones, so for A/A the
+// deviation is 0.36*e1 - 0.64*e2 - 0.64*e3, at most 0.000082; the largest seed deviation
+// is 0.00006. 0.0001 admits the rounding and nothing else: a split off by 0.0002 on a
+// breed with a 2% A/A share, or by 0.02 on any breed, fails.
+const splitTolerance = 0.0001;
 const maxRolls = 20000;
 
 const alleles = pair => pair.split('/');
 const agoutiWeights = profile => profile.alleleWeights?.A_Agouti ?? {};
 const carriesWeighted = (profile, allele) =>
   Object.entries(agoutiWeights(profile)).some(([pair, weight]) => alleles(pair).includes(allele) && weight > 0);
-
-/** Share of allele copies in the breed's A_Agouti genotype weights. */
-function alleleShare(profile, allele) {
-  let share = 0;
-  for (const [pair, weight] of Object.entries(agoutiWeights(profile))) {
-    share += (alleles(pair).filter(a => a === allele).length / 2) * weight;
-  }
-  return share;
-}
 
 const isSealBased = colorName => /Seal/.test(colorName);
 
@@ -86,16 +86,55 @@ describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672
     expect(odd).toEqual([]);
   });
 
-  it('moves 20% of the A copies to At in every bay breed without its own seal brown research', () => {
-    const off = bayBreeds
-      .filter(name => !ownResearch.has(name))
-      .map(name => {
-        const profile = profiles.get(name);
-        const at = alleleShare(profile, 'At');
-        return [name, at / (at + alleleShare(profile, 'A'))];
-      })
-      .filter(([, ratio]) => Math.abs(ratio - 0.2) > 0.001);
+  it('splits every A genotype by the ruled fractions in every bay breed without its own seal brown research', () => {
+    // Recover the pre-ruling weights: original A/A p = A/A + A/At + At/At and
+    // original A/a q = A/a + At/a. The ruling then fixes each new pair:
+    //   A/A 0.64p, A/At 0.32p, At/At 0.04p; A/a 0.8q, At/a 0.2q.
+    const off = [];
+    const covered = bayBreeds.filter(name => !ownResearch.has(name));
+    expect(covered.length).toBeGreaterThan(340);
+    for (const name of covered) {
+      const weights = agoutiWeights(profiles.get(name));
+      const w = pair => weights[pair] ?? 0;
+      const originalAA = w('A/A') + w('A/At') + w('At/At');
+      const originalAa = w('A/a') + w('At/a');
+      const ruled = {
+        'A/A': 0.64 * originalAA,
+        'A/At': 0.32 * originalAA,
+        'At/At': 0.04 * originalAA,
+        'A/a': 0.8 * originalAa,
+        'At/a': 0.2 * originalAa,
+      };
+      for (const [pair, expected] of Object.entries(ruled)) {
+        if (Math.abs(w(pair) - expected) > splitTolerance) {
+          off.push(`${name} ${pair}: ${w(pair)} (ruled ${expected.toFixed(5)})`);
+        }
+      }
+    }
     expect(off).toEqual([]);
+  });
+
+  it('keeps the exempt breeds out of the split: Saddlebred, Morgan and Abaga hold their own At odds', () => {
+    expect(profiles.get('American Saddlebred').alleleWeights.A_Agouti).toEqual({
+      'a/a': 0.268,
+      'A/a': 0.37,
+      'A/A': 0.22,
+      'A/At': 0.036,
+      'At/At': 0.01,
+      'At/a': 0.096,
+    });
+    expect(profiles.get('Morgan USA').alleleWeights.A_Agouti).toEqual({
+      'a/a': 0.293,
+      'A/a': 0.41,
+      'A/A': 0.143,
+      'A/At': 0.061,
+      'At/At': 0.006,
+      'At/a': 0.087,
+    });
+    expect(profiles.get('Abaga').alleleWeights.A_Agouti).toEqual({ 'a/a': 0.974, 'At/a': 0.0258, 'At/At': 0.0002 });
+    expect(bayBreeds).toContain('American Saddlebred');
+    expect(bayBreeds).toContain('Morgan USA');
+    expect(bayBreeds).not.toContain('Abaga');
   });
 
   it('keeps every A_Agouti weight map summing to 1', () => {
@@ -111,6 +150,23 @@ describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672
       return !shades || !sealShades.every(shade => shades[shade] > 0);
     });
     expect(missing).toEqual([]);
+  });
+
+  it('weights each of the seven Seal Brown shades 0.143 in every breed the ruling covers', () => {
+    const off = [];
+    for (const name of bayBreeds.filter(n => !ownResearch.has(n))) {
+      const shades = profiles.get(name).shadeBias['Seal Brown'];
+      if (Object.keys(shades).sort().join() !== [...sealShades].sort().join()) {
+        off.push(`${name}: shades ${Object.keys(shades).join(',')}`);
+        continue;
+      }
+      for (const shade of sealShades) {
+        if (shades[shade] !== sealShadeWeight) {
+          off.push(`${name} ${shade}: ${shades[shade]}`);
+        }
+      }
+    }
+    expect(off).toEqual([]);
   });
 
   it('leaves the black-only Arabo-Friesian without bay or seal brown', () => {
