@@ -15,9 +15,9 @@
 // empty). Every history read fails closed: an unreadable base, tree, blob or log is a
 // violation, never an empty answer.
 //
-// Base revision: CREST_LEDGER_BASE (or the avatar's AVATAR_LEDGER_BASE, which the doctrine
-// workflow already sets to the push's previous head or the pull request's base) when set,
-// else `git merge-base HEAD origin/master`.
+// Base revision: the avatar's AVATAR_LEDGER_BASE (the doctrine workflow already sets it to
+// the push's previous head or the pull request's base; both ledgers share one base) when
+// set, else `git merge-base HEAD origin/master`.
 
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -190,11 +190,9 @@ function readBranchHistory({ repoRoot, base, headRef }) {
 
 /** The base revision to compare with, or null when none can be named. */
 export function resolveBaseRef({ repoRoot, env = process.env }) {
-  for (const name of ['CREST_LEDGER_BASE', 'AVATAR_LEDGER_BASE']) {
-    const given = (env[name] ?? '').trim();
-    if (given !== '' && !/^0+$/.test(given)) {
-      return given;
-    }
+  const given = (env.AVATAR_LEDGER_BASE ?? '').trim();
+  if (given !== '' && !/^0+$/.test(given)) {
+    return given;
   }
   const mergeBase = git(repoRoot, ['merge-base', 'HEAD', 'origin/master']);
   return mergeBase.status === 0 ? mergeBase.stdout.trim() : null;

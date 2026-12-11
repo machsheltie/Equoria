@@ -478,12 +478,9 @@ describe('crest ledger base revision (real git repositories)', () => {
     expect(new Set(entries.map(e => e.sha256)).size).toBe(2);
   });
 
-  it('prefers CREST_LEDGER_BASE, then AVATAR_LEDGER_BASE, ignoring an all-zero sha', () => {
+  it('uses the workflow base variable, ignoring an all-zero sha', () => {
     commit('base');
-    expect(resolveBaseRef({ repoRoot: repo, env: { CREST_LEDGER_BASE: 'abc', AVATAR_LEDGER_BASE: 'def' } })).toBe(
-      'abc',
-    );
     expect(resolveBaseRef({ repoRoot: repo, env: { AVATAR_LEDGER_BASE: 'def' } })).toBe('def');
-    expect(resolveBaseRef({ repoRoot: repo, env: { CREST_LEDGER_BASE: '0'.repeat(40) } })).toBeNull();
+    expect(resolveBaseRef({ repoRoot: repo, env: { AVATAR_LEDGER_BASE: '0'.repeat(40) } })).toBeNull();
   });
 });
