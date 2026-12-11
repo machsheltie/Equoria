@@ -1,0 +1,175 @@
+/**
+ * AraAppaloosa coat colors (Equoria-plm6c). The bead's targets (game estimates, never shown to
+ * players), as shares of the whole generated breed, in four exclusive categories that sum to 100:
+ *   Leopard Complex 86%   every horse that carries LP (the game's Appaloosa mechanism)
+ *   Bay 6%        Standard 2.94, Golden 0.54, Blood 0.72, Copper 0.54, Mahogany 0.96, Honey 0.3, Wild 0
+ *   Chestnut 5%   Standard 1.45, Red 1.6, Light 0.55, Golden 0.35, Dark 0.75, Liver 0.3
+ *   Black 3%      Nonfading 2.31, Fading 0.69
+ * No other coat is in the starting list (no cream, dun, gray, roan, pinto or white genes), so no
+ * unknown share is spread. LP/lp is 0.70 and LP/LP 0.16 (carriers 0.86); the plain base coats roll
+ * independently on the rest. Dark Chestnut never rolls on its own (the engine names it Liver
+ * Chestnut), so Dark and Liver are tested together (1.05). Wild Bay has no shade weight.
+ *
+ * KNOWN LIMIT: the pattern name inside the leopard family (Blanket, Leopard, snowflake, frost
+ * varnish; or Varnish Roan, Fewspot, Snowcap without PATN1) is chosen by a hash of the genotype
+ * string shared by every Appaloosa-coat breed. Measured over these 100,000 rolls, every patterned
+ * horse gets Moderate Snowflake Leopard (the hash mod 8 does not change between upper- and lower-case
+ * alleles), so Blanket never rolls today. The bead's "favor the spotted blanket" is therefore
+ * expressed only as data that is ready for when the shared naming varies: the Blanket shade map
+ * (spotted blanket 0.55) and a PATN1 weight that keeps 85 of 100 leopards in the patterned family.
+ * Fixing the shared hash would rename existing horses of other breeds, so it is left to the owner.
+ *
+ * Drives the real generator and color engine with the breed's real seed file profile and a
+ * seeded RNG, so every run checks the same reproducible sample.
+ */
+import { describe, it, expect, beforeAll } from '@jest/globals';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
+import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'AraAppaloosa.txt');
+const rolls = 100000;
+
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const chestnutNames = [
+  'Standard Chestnut',
+  'Red Chestnut',
+  'Light Chestnut',
+  'Golden Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+];
+const blackNames = ['Nonfading Black', 'Fading Black'];
+
+describe('AraAppaloosa coat colors (Equoria-plm6c)', () => {
+  let profile;
+  const counts = new Map(); // plain base coats by colour name
+  const leopardNames = new Map(); // leopard-complex coat names
+  let leopard = 0;
+  let lpHomozygous = 0;
+  const unexpected = new Set();
+  let offList = 0;
+
+  beforeAll(() => {
+    ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'AraAppaloosa.txt'));
+    const rng = seededRng(20261213);
+    const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
+    for (let i = 0; i < rolls; i++) {
+      const genotype = generateGenotype(profile, rng);
+      const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+      for (const [locus, pair] of Object.entries(genotype)) {
+        if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
+          offList++;
+        }
+      }
+      if (
+        phenotype.isWhite ||
+        phenotype.isBrindle ||
+        phenotype.isGrey ||
+        phenotype.isRoan ||
+        phenotype.hasTobiano ||
+        phenotype.hasFrameOvero ||
+        phenotype.hasSabino ||
+        phenotype.hasSplash
+      ) {
+        unexpected.add(phenotype.colorName);
+      }
+      if (phenotype.isAppaloosa) {
+        leopard++;
+        if (genotype.LP_LeopardComplex === 'LP/LP') {
+          lpHomozygous++;
+        }
+        bump(leopardNames, phenotype.colorName);
+      } else {
+        bump(counts, phenotype.colorName);
+      }
+    }
+  });
+
+  const share = names => names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls;
+  const nearTarget = (names, target, tolerance) =>
+    expect([names, Math.abs(share(names) * 100 - target) < tolerance]).toEqual([names, true]);
+
+  it('rolls the four coat families near the bead targets: leopard 86, bay 6, chestnut 5, black 3', () => {
+    // 100,000 seeded rolls: one standard deviation of an 86% share is about 0.11 points; the sample
+    // is fixed by the seed, so a tolerance is a statement about the fit, not about luck.
+    expect(Math.abs((leopard / rolls) * 100 - 86)).toBeLessThan(0.4);
+    nearTarget(bayNames, 6, 0.25);
+    nearTarget(chestnutNames, 5, 0.25);
+    nearTarget(blackNames, 3, 0.2);
+  });
+
+  it('carries LP/LP on about 16 of every 100 horses and LP/lp on about 70', () => {
+    expect(Math.abs((lpHomozygous / rolls) * 100 - 16)).toBeLessThan(0.5);
+  });
+
+  it('rolls each bay shade at its share of the whole breed', () => {
+    nearTarget(['Standard Bay'], 2.94, 0.2);
+    nearTarget(['Golden Bay'], 0.54, 0.12);
+    nearTarget(['Blood Bay'], 0.72, 0.14);
+    nearTarget(['Copper Bay'], 0.54, 0.12);
+    nearTarget(['Mahogany Bay'], 0.96, 0.15);
+    nearTarget(['Honey Bay'], 0.3, 0.1);
+  });
+
+  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
+    expect(counts.has('Wild Bay')).toBe(false);
+    expect(profile.shadeBias.Bay.wild).toBeUndefined();
+  });
+
+  it('rolls each chestnut shade at its share of the whole breed (Dark and Liver together 1.05)', () => {
+    nearTarget(['Standard Chestnut'], 1.45, 0.15);
+    nearTarget(['Red Chestnut'], 1.6, 0.15);
+    nearTarget(['Light Chestnut'], 0.55, 0.12);
+    nearTarget(['Golden Chestnut'], 0.35, 0.1);
+    nearTarget(['Dark Chestnut', 'Liver Chestnut'], 1.05, 0.15);
+  });
+
+  it('rolls the black shades: nonfading 2.31, fading 0.69', () => {
+    nearTarget(['Nonfading Black'], 2.31, 0.18);
+    nearTarget(['Fading Black'], 0.69, 0.12);
+  });
+
+  it('rolls leopard-complex coats 85 percent in the patterned family and 15 in the minimal family', () => {
+    const patterned = [
+      'Blanket',
+      'Leopard',
+      'Heavy Snowflake Leopard',
+      'Light Snowflake Leopard',
+      'Moderate Snowflake Leopard',
+      'Heavy Frost Roan Varnish',
+      'Light Frost Roan Varnish',
+      'Moderate Frost Roan Varnish',
+    ];
+    const minimal = ['Varnish Roan', 'Fewspot Leopard', 'Snowcap'];
+    const patternedCount = patterned.reduce((sum, name) => sum + (leopardNames.get(name) ?? 0), 0);
+    // PATN1 carriers are 0.85 of the breed, so the patterned family is about 85 of every 100 leopards
+    expect(Math.abs(patternedCount / leopard - 0.85)).toBeLessThan(0.02);
+    // every leopard coat is a real Appaloosa name from the shared lists
+    expect([...leopardNames.keys()].filter(name => !patterned.includes(name) && !minimal.includes(name))).toEqual([]);
+  });
+
+  it('rolls only the named plain coats, never white, brindle, gray, roan or pinto, and no genotype outside the list', () => {
+    const known = new Set([...bayNames, ...blackNames, ...chestnutNames]);
+    expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
+    expect([...unexpected]).toEqual([]);
+    expect(offList).toBe(0);
+  });
+
+  it('keeps the seed file honest: the starting list holds only the loci the breed rolls', () => {
+    expect(profile.allowedAlleles.LP_LeopardComplex.sort()).toEqual(['LP/LP', 'LP/lp', 'lp/lp']);
+    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
+    expect(profile.allowedAlleles.G_Gray).toEqual(['g/g']);
+    expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
+    expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
+    expect(profile.disallowedCombinations).toEqual({});
+    expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
+  });
+});

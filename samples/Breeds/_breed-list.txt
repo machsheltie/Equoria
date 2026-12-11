@@ -27,6 +27,7 @@ Anglo-Arabian
 Anglo-Kabarda
 Anglo-Norman horse
 Appaloosa
+AraAppaloosa
 Arabian
 Arabo-Friesian
 Ardennais
