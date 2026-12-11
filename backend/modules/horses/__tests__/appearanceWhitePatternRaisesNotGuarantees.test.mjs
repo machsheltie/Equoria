@@ -9,7 +9,7 @@
  * for the live W20 marking roll. Real code, seeded random sources, no database.
  */
 
-import { describe, it, expect, afterEach } from '@jest/globals';
+import { describe, it, expect } from '@jest/globals';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { buildFoundationOrdinaryWhite } from '../services/appearanceMarkingRecord.mjs';
 import { generateMarkings } from '../services/markingGenerationService.mjs';
@@ -17,11 +17,8 @@ import { generateMarkings } from '../services/markingGenerationService.mjs';
 const draws = 2000;
 // W20 on two copies plus another gene leaves a bare horse about 1 in 1000.
 const liveDraws = 8000;
-const rssLimitBytes = 1.5 * 1024 ** 3;
-
-afterEach(() => {
-  expect(process.memoryUsage().rss).toBeLessThan(rssLimitBytes);
-});
+// The 1.5 GB resident-memory guard is the shared one (tests/config/memoryGuard.mjs, loaded by
+// tests/setup.mjs); it skips on CI, where coverage-instrumented workers sit above 1.5 GB (Equoria-8eloy).
 
 const mean = values => values.reduce((sum, v) => sum + v, 0) / values.length;
 

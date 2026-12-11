@@ -234,6 +234,26 @@ describe('R6 protected family is .mjs only', () => {
   });
 });
 
+describe('R6 never reads generated directories (Equoria-8eloy)', () => {
+  // CI keeps Jest's transform cache inside backend/ (backend/.jest-cache/jest-transform-cache-*/..),
+  // where a cached avatarSaveService.mjs becomes an extensionless `avatarSaveService_<hash>` file
+  // and its source map. Those are build output, not the repository's files.
+  it.each([
+    'backend/.jest-cache/jest-transform-cache-abc/d1/avatarSaveService_0123abcd',
+    'backend/.jest-cache/jest-transform-cache-abc/d1/avatarSaveService_0123abcd.map',
+    'backend/coverage/lcov-report/avatarSaveService.mjs.html',
+    'backend/test-results/attireRules.json',
+    'backend/node_modules/some-package/avatarHelper.js',
+  ])('ignores %s', file => {
+    expect(plant({ [file]: '{}\n' })).toEqual([]);
+  });
+
+  it('still fails a protected file in an ordinary backend folder', () => {
+    const file = 'backend/data/avatarEffects.json';
+    expect(plant({ [file]: '{}\n' }).some(l => l.includes(file) && /must be a \.mjs module/.test(l))).toBe(true);
+  });
+});
+
 describe('R6 schema rule', () => {
   it('passes the one relation and fails every other field of that type', () => {
     expect(run()).toEqual([]);

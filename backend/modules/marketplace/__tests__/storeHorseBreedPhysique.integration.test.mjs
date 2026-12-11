@@ -16,7 +16,7 @@
  * Real app, real DB, no mocks. Cleanup is scoped to the rows this file creates.
  */
 
-import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { describe, it, expect, beforeAll, beforeEach, afterAll, jest } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import app from '../../../app.mjs';
@@ -25,8 +25,18 @@ import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { expectBreedPhysique } from '../../../__tests__/helpers/expectBreedPhysique.mjs';
+import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const ORIGIN = 'http://localhost:3000';
+
+// The rolls are normal draws, which are unbounded: about 1 roll in 5,400 lands past the
+// mean +/- 4 standard deviations that expectBreedPhysique accepts, so an unseeded run fails at
+// random (Equoria-8eloy). A fixed seed makes every run check the same reproducible rolls; the
+// production roll and the range check are unchanged.
+const physiqueRollSeed = 20261212;
+beforeEach(() => {
+  jest.spyOn(Math, 'random').mockImplementation(seededRng(physiqueRollSeed));
+});
 
 describe('POST /marketplace/store/buy: conformation and gaits from the breed (Equoria-vqz4b, Equoria-17zgu)', () => {
   const cleanup = createCleanupTracker();

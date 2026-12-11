@@ -91,6 +91,13 @@ const isTestPath = (p) =>
 const toPosix = (p) => p.split(path.sep).join('/');
 const isProtectedName = (p) => /^(avatar|attire)/i.test(path.basename(p));
 
+// Generated or foreign directories the walk never enters (Equoria-8eloy). CI keeps Jest's transform
+// cache in backend/.jest-cache, where a cached avatarSaveService.mjs is an extensionless
+// `avatarSaveService_<hash>` file plus its `.map`; coverage and test-results are reporter output.
+// Every dot-directory (.git, .jest-cache, .claude, ...) is skipped the same way.
+const generatedDirNames = new Set(['node_modules', 'coverage', 'test-results']);
+const isGeneratedDir = (name) => name.startsWith('.') || generatedDirNames.has(name);
+
 function listFiles(dir, out = []) {
   let entries;
   try {
@@ -102,12 +109,11 @@ function listFiles(dir, out = []) {
     throw error;
   }
   for (const entry of entries) {
-    if (entry.name === 'node_modules' || entry.name === '.git') {
-      continue;
-    }
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      listFiles(full, out);
+      if (!isGeneratedDir(entry.name)) {
+        listFiles(full, out);
+      }
     } else if (entry.isFile()) {
       out.push(full);
     }

@@ -8,7 +8,7 @@
  * Real Express app, real DB.
  */
 
-import { describe, it, expect, afterAll, afterEach } from '@jest/globals';
+import { describe, it, expect, afterAll } from '@jest/globals';
 import request from 'supertest';
 
 import app from '../../../app.mjs';
@@ -30,14 +30,9 @@ async function postWithCsrf(path, body, token) {
 
 const overMax = '2147483648';
 const maxInt = 2147483647;
-const rssLimitBytes = 1.5 * 1024 * 1024 * 1024;
-
-afterEach(() => {
-  const { rss } = process.memoryUsage();
-  if (rss > rssLimitBytes) {
-    throw new Error(`Memory guard: test process RSS ${rss} bytes exceeds 1.5 GB`);
-  }
-});
+// The 1.5 GB resident-memory guard is the shared one (tests/config/memoryGuard.mjs, loaded by
+// tests/setup.mjs). It guards the laptop and skips on CI, where a coverage-instrumented worker
+// legitimately sits above 1.5 GB (Equoria-8eloy); a private copy here failed these cases on CI.
 
 afterAll(async () => {
   await cleanupTestData();
