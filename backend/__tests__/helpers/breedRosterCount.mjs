@@ -9,6 +9,7 @@
  * 'Tennessee Walking' -> 311; q441 (2026-12-02) merged 'Paint Horse' -> 310;
  * q443 (2026-12-03) added 'Exmoor pony' -> 311; Equoria-n67nc (2026-12-11) added
  * 'Guizhou Pony' -> 312; Equoria-tgwpb (2026-12-11) added
- * 'Guoxia' -> 313. Each further 'Add <breed>' bead adds one here.
+ * 'Guoxia' -> 313; Equoria-jdw47 (2026-12-11) added
+ * 'Lijiang Pony' -> 314. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 313;
+export const breedRosterCount = 314;
