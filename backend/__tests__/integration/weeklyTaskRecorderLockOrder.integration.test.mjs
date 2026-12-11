@@ -434,11 +434,15 @@ describe('the recorder takes its lock in the order the actions take theirs (Equo
     expect(await kindsFor(late.id)).toEqual(['topThreeFinish']);
   }, 90000);
 
-  it('a groom press that reads the owner before the horse is sold does not take the buyer after the horse, and does not deadlock with a buyer action (review round-1211c)', async () => {
+  it('a groom press from a player whose horse was just sold is refused, grooms nothing for the buyer, and does not deadlock with a buyer action (review round-1211c)', async () => {
     const seller = await makeUser('pressSeller');
     const buyer = await makeUser('pressBuyer');
     const { horse } = await makeGroomedHorse(seller);
     const { groom: buyerGroom } = await makeGroomedHorse(buyer);
+    const horseBefore = await prisma.horse.findUnique({
+      where: { id: horse.id },
+      select: { bondScore: true, lastGroomed: true },
+    });
 
     // The sale: it holds the horse and, on commit, moves it to the buyer, whose groom is
     // assigned to it. The press has read the seller and locked the seller's row by then.
@@ -452,7 +456,7 @@ describe('the recorder takes its lock in the order the actions take theirs (Equo
     let pressing;
     let buyerAction;
     try {
-      pressing = groomHorse({ horseId: horse.id, now: new Date() }).then(
+      pressing = groomHorse({ horseId: horse.id, now: new Date(), actorUserId: seller.id }).then(
         () => 'groomed',
         error => error,
       );
@@ -467,10 +471,17 @@ describe('the recorder takes its lock in the order the actions take theirs (Equo
       await sale.release();
     }
 
-    expect(await pressing).toBe('groomed');
+    // The seller's stale press is refused; nothing is groomed, bonded or counted for the buyer.
+    expect(await pressing).toMatchObject({ status: 409, code: 'horseChangedHands' });
     expect(await buyerAction).toBe('done');
-    expect(await kindsFor(buyer.id)).toEqual(['groomDays']);
+    expect(await kindsFor(buyer.id)).toEqual([]);
     expect(await kindsFor(seller.id)).toEqual([]);
-    expect(await prisma.groomInteraction.count({ where: { foalId: horse.id } })).toBe(1);
+    expect(await prisma.groomInteraction.count({ where: { foalId: horse.id } })).toBe(0);
+    const after = await prisma.horse.findUnique({
+      where: { id: horse.id },
+      select: { bondScore: true, lastGroomed: true },
+    });
+    expect(after.bondScore).toBe(horseBefore.bondScore);
+    expect(after.lastGroomed).toEqual(horseBefore.lastGroomed);
   }, 60000);
 });

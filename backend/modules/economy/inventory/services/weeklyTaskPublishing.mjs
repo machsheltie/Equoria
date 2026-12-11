@@ -278,13 +278,15 @@ export async function saveTheme({ actor, monthKey, name, story, itemIds, now }) 
 }
 
 /** Publish a draft theme: its weeks may then be scheduled. */
-export async function publishTheme({ actor, monthKey, now = new Date() }) {
+export async function publishTheme({ actor, monthKey, now: givenNow }) {
   if (!isThemeMonthKey(monthKey)) {
     throw refuse(400, 'monthKey', 'A theme month is written YYYY-MM.');
   }
   return mapWrite(
     prisma.$transaction(async tx => {
       await lockTheme(tx, monthKey);
+      // The clock is read once the theme lock is held, as saveWeekSet does.
+      const now = givenNow ?? new Date();
       const theme = await tx.seasonalTheme.findUnique({
         where: { monthKey },
         include: themeInclude,

@@ -51,11 +51,7 @@ export class GroomCareRefusal extends Error {
   }
 }
 
-/** The horse changed hands between the press reading its owner and locking it. */
-class HorseChangedOwnerSignal extends Error {}
-
 /** Starts a press makes when its horse keeps changing hands under it. */
-const maxOwnerRestarts = 3;
 
 const groomSelect = {
   id: true,
@@ -247,40 +243,26 @@ function chooseInteractionType(horse, foalCare, activity) {
  * order User -> Horse -> staff rows; care is free, so the User row is only locked, for
  * the weekly task count that this press makes). The owner is read before any lock, so a sale
  * can land before the horse is locked: the horse is then read again under its lock, and one
- * that is no longer the locked owner's ends the transaction (no User row is ever taken after
- * the horse) and the press starts over with the new owner. Today's
+ * that is no longer the pressing player's ends the transaction with a 409 and records
+ * nothing: the daily groom is a player action, so a sold horse is never groomed for its
+ * new owner by the old owner's press (no User row is ever taken after the horse). Today's
  * interaction is re-read under that lock, so two presses in flight groom the
  * horse once. The GroomInteraction row, the horse's bond / last groomed /
  * streak / task log, a foal's newly reached bond milestones, the FoalActivity
  * row and the groom-horse synergy row all commit together or not at all.
  *
- * @param {{horseId:number, activity?:string|null, now?:Date}} input
+ * @param {{horseId:number, activity?:string|null, now?:Date, actorUserId?:number|string}} input
+ *   actorUserId is the player who pressed; left out, it is the owner read at the start.
  * @returns {Promise<object>} the horse's care status after grooming
  * @throws {GroomCareRefusal}
  */
-export async function groomHorse({ horseId, activity, now = new Date() }) {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      await groomHorseOnce({ horseId, activity, now });
-      break;
-    } catch (error) {
-      if (!(error instanceof HorseChangedOwnerSignal)) {
-        throw error;
-      }
-      if (attempt >= maxOwnerRestarts) {
-        throw new GroomCareRefusal(
-          409,
-          'horseChangedHands',
-          'This horse changed hands while it was being groomed. Try again.',
-        );
-      }
-    }
-  }
+export async function groomHorse({ horseId, activity, now = new Date(), actorUserId }) {
+  await groomHorseOnce({ horseId, activity, now, actorUserId });
   return getCareStatus(horseId, now);
 }
 
-/** One attempt at the press: one transaction. @throws {HorseChangedOwnerSignal} */
-function groomHorseOnce({ horseId, activity, now }) {
+/** The press: one transaction. */
+function groomHorseOnce({ horseId, activity, now, actorUserId }) {
   return withRetryableTxMapping(
     prisma.$transaction(async tx => {
       // Equoria-m1wpx: the owner's row before the horse (the weekly task recorder takes it
@@ -295,10 +277,14 @@ function groomHorseOnce({ horseId, activity, now }) {
       if (!horse) {
         throw new GroomCareRefusal(404, 'horseNotFound', 'Horse not found');
       }
-      if (horse.userId !== (owner?.userId ?? null)) {
-        // Sold since the owner was read: the player locked above is not the owner now. Taking
-        // the new owner's row here would be a User row after the Horse; start over instead.
-        throw new HorseChangedOwnerSignal();
+      if (horse.userId !== (actorUserId ?? owner?.userId ?? null)) {
+        // Sold since the player pressed: the press was theirs, not the new owner's. The
+        // daily groom is the new owner's own action, so nothing is recorded for them.
+        throw new GroomCareRefusal(
+          409,
+          'horseChangedHands',
+          'This horse has a new owner, so it was not groomed. Refresh to see your stable.',
+        );
       }
       const [assignment, todaysInteraction] = await Promise.all([
         findPrimaryAssignment(tx, horseId, horse.userId),

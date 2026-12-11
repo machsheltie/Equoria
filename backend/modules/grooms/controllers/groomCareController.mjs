@@ -67,7 +67,11 @@ export async function getHorseCareStatus(req, res) {
 /** POST /grooms/care/:horseId/groom  body: { activity? } */
 export async function postGroomHorse(req, res) {
   try {
-    const status = await groomHorse({ horseId: req.horse.id, activity: req.body?.activity });
+    const status = await groomHorse({
+      horseId: req.horse.id,
+      activity: req.body?.activity,
+      actorUserId: req.user.id,
+    });
     return res.status(200).json({ success: true, data: status });
   } catch (error) {
     return sendFailure(res, error, 'postGroomHorse');

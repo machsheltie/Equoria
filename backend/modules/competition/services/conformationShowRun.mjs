@@ -102,7 +102,9 @@ export class ConformationShowNotDueError extends Error {
  */
 export class ConformationEntrantsChangedError extends Error {
   constructor(showId) {
-    super(`Conformation show ${showId} gained entrants while its settlement was starting`);
+    super(
+      'A late entry came in just as this show was being settled. Please try settling it again.',
+    );
     this.name = 'ConformationEntrantsChangedError';
     this.statusCode = 409;
     this.showId = showId;
