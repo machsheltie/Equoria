@@ -1,9 +1,18 @@
+-- Equoria-2nchm: American Cream Draft, single Cream (n/Cr) added per Dot's color audit (2026-12-11).
+-- The ACDHA stallion listings (FGF American Freedom #850, BLC Joker's White Russian #704) report one
+-- Cream copy with Champagne; ASHDA's main book confirms White Russian's ACDHA parentage. Cr_Cream now
+-- allows n/n and n/Cr only (no Cr/Cr: two-Cream frequency is not established). The audit gives no rate,
+-- so n/Cr is a small documented default of 0.02 (owner question queued). Cream rolls per locus, so
+-- about 8 percent of those horses also lack Champagne and read as palomino or buckskin, and cream on a
+-- black base reads Classic Cream Champagne. Breeding keeps any non-lethal genotype whose alleles both
+-- belong to the breed. Deferred: the Champagne starter mix (waits on Q-DESK-680) and the Sabino 1 flag
+-- (waits on Q-DESK-683); both are left as they were.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('American Cream Draft', 'Combined Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
-    "Cr_Cream": ["n/n"],
+    "Cr_Cream": ["n/n", "n/Cr"],
     "D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
     "Ch_Champagne": ["n/n", "Ch/n", "Ch/Ch"],
@@ -25,7 +34,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "alleleWeights": {
     "E_Extension": {"e/e": 0.88, "E/e": 0.10, "E/E": 0.02},
     "A_Agouti": {"a/a": 0.55, "A/a": 0.24, "A/A": 0.096, "A/At": 0.048, "At/At": 0.006, "At/a": 0.06},
-    "Cr_Cream": {"n/n": 1.0},
+    "Cr_Cream": {"n/n": 0.98, "n/Cr": 0.02},
     "D_Dun": {"nd1/nd1": 0.05, "nd1/nd2": 0.10, "nd2/nd2": 0.85},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 0.08, "Ch/n": 0.55, "Ch/Ch": 0.37},
