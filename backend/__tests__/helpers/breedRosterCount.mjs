@@ -66,6 +66,7 @@
  * 'Lombok horse' -> 367; Equoria-5t0y3 (2026-12-14) added.
  * 'German Classic Pony' -> 368; Equoria-3wzc2 (2026-12-14) added.
  * 'Limousin horse' -> 369; Equoria-8i6z5 (2026-12-14) added.
- * 'Eriskay Pony' -> 370; Equoria-9crtv (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Eriskay Pony' -> 370; Equoria-9crtv (2026-12-14) added.
+ * 'Neapolitan horse' -> 371; Equoria-azbku (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 370;
+export const breedRosterCount = 371;
