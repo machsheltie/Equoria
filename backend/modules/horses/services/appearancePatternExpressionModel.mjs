@@ -196,8 +196,10 @@ const dependsOnCompound = id => patternVariantPriors[id]?.profileId === 'compoun
  * haplotype ids and the variants left standalone.
  *
  * Candidates are ranked, never taken in table order: a haplotype holding a
- * compound-dependent variant (W37, which only has a prior inside its W35+W37
- * compound) claims first, then the larger haplotype, then the id. So a copy
+ * compound-dependent variant (W37: its standalone profile, still used when
+ * phase is unresolved, is marked compoundDependent because its documented
+ * expression requires the W35+W37 compound) claims first, then the larger
+ * haplotype, then the id. So a copy
  * carrying W32+W35+W37 resolves as W35+W37 plus a standalone W32 whatever
  * order the registry lists its haplotypes in.
  */
