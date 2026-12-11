@@ -40,6 +40,7 @@
  * 'American Shetland Pony' -> 341; Equoria-g1wmd (2026-12-11) added
  * 'Lac La Croix Pony' -> 342; Equoria-ht42d (2026-12-11) added
  * 'Corlay horse' -> 343; Equoria-i48p6 (2026-12-11) added
- * 'Amourski' -> 344. Each further 'Add <breed>' bead adds one here.
+ * 'Amourski' -> 344; Equoria-kbasf (2026-12-11) added
+ * 'Dutch Miniature' -> 345. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 344;
+export const breedRosterCount = 345;
