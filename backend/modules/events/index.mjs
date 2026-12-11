@@ -9,5 +9,27 @@
  * boundaries"); add a name here when a consumer genuinely needs it, never `export *`.
  */
 
-// No production consumer imports this module through the barrel today.
-export {};
+// Weekly tasks (Equoria-m1wpx): pure rules for the weekly task catalog, the Eastern
+// Monday week and its theme month, the suggested list, and progress evaluation. The
+// recorder, the stored tables and the claim flow are separate beads and import these.
+export {
+  weeklyTaskCount,
+  weeklyUnlockCount,
+  weeklyBaselineRule,
+  weeklyTaskCatalog,
+  weeklyTaskKinds,
+  isWeeklyTaskKind,
+  isBaselineControllable,
+  weeklyTaskLabel,
+} from './rules/weeklyTaskCatalog.mjs';
+export {
+  weeklyTaskWeekStartDay,
+  weeklyTaskWeekKey,
+  isWeeklyTaskWeekKey,
+  weeklyTaskWeekBounds,
+  currentWeeklyTaskWeek,
+  weeklyTaskThemeMonthKey,
+  weeklyTaskWeekKeysForMonth,
+} from './rules/weeklyTaskWeek.mjs';
+export { suggestWeeklyTasks, validateWeeklyTaskList } from './rules/weeklyTaskSuggestion.mjs';
+export { weeklyTaskSubjectKey, evaluateWeeklyProgress } from './rules/weeklyTaskProgress.mjs';
