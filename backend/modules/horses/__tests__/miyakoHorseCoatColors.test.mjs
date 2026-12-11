@@ -17,7 +17,8 @@
  *
  * Black is 4 percent of the breed, too rare for 100k whole-breed rolls to meet that rule, so the black
  * shades are measured on their own stream: 400k real genotypes are rolled and the black ones (a/a, E
- * present) go through the real color engine. Phenotype rolls use a stream of their own.
+ * present) go through the real color engine. The chestnut shades (e/e) are measured the same way on
+ * a third stream, as shares of the chestnut horses scaled to the 22 percent chestnut share. Phenotype rolls use a stream of their own.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
@@ -35,6 +36,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Miyako horse.txt');
 const rolls = 100000;
 const blackRolls = 400000;
+const chestnutRolls = 400000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
 // Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
@@ -125,8 +127,7 @@ const shadeChecks = [
     key: 'standard',
     familyPercent: 22,
   },
-  // Red Chestnut is 7 percent of 100k rolls (sampling sigma 0.08), so it keeps 0.3, still under the 0.7 shift a 0.05 weight error causes.
-  { names: ['Red Chestnut'], percent: 7.04, tolerance: 0.3, family: 'Chestnut', key: 'medium', familyPercent: 22 },
+  { names: ['Red Chestnut'], percent: 7.04, tolerance: 0.12, family: 'Chestnut', key: 'medium', familyPercent: 22 },
   { names: ['Light Chestnut'], percent: 2.42, tolerance: 0.12, family: 'Chestnut', key: 'light', familyPercent: 22 },
   { names: ['Golden Chestnut'], percent: 1.54, tolerance: 0.12, family: 'Chestnut', key: 'golden', familyPercent: 22 },
   {
@@ -143,6 +144,8 @@ describe('Miyako horse coat colors (Equoria-eb5ja)', () => {
   let profile;
   const counts = new Map();
   const blackCounts = new Map();
+  const chestnutCounts = new Map();
+  let chestnutHorses = 0;
   const flags = new Set();
   let blackHorses = 0;
 
@@ -176,7 +179,17 @@ describe('Miyako horse coat colors (Equoria-eb5ja)', () => {
         blackCounts.set(name, (blackCounts.get(name) ?? 0) + 1);
       }
     }
-  }, 120000);
+    // Chestnut shades: their own seeded stream, so each shade has enough rolls for a tight tolerance.
+    const chestnutRng = seededRng(20261216);
+    for (let i = 0; i < chestnutRolls; i++) {
+      const genotype = generateGenotype(profile, chestnutRng);
+      if (genotype.E_Extension === 'e/e') {
+        chestnutHorses++;
+        const name = calculateBreedPhenotype(genotype, profile, chestnutRng).colorName;
+        chestnutCounts.set(name, (chestnutCounts.get(name) ?? 0) + 1);
+      }
+    }
+  }, 180000);
 
   const share = names => names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls;
   // The sample is fixed by the seed, so a tolerance is a statement about the fit, not about luck.
@@ -208,8 +221,11 @@ describe('Miyako horse coat colors (Equoria-eb5ja)', () => {
   });
 
   it('rolls the chestnut shades at their shares of the whole breed', () => {
+    expect(chestnutHorses).toBeGreaterThan(50000);
     for (const { names, percent, tolerance } of shadeChecks.filter(check => check.family === 'Chestnut')) {
-      near(names, percent, tolerance);
+      // Share of the chestnut horses on the chestnut stream, scaled to the 22 percent chestnut share of the breed.
+      const observed = (names.reduce((sum, name) => sum + (chestnutCounts.get(name) ?? 0), 0) / chestnutHorses) * 22;
+      expect([names, Math.abs(observed - percent) < tolerance]).toEqual([names, true]);
     }
   });
 
