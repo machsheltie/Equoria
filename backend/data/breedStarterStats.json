@@ -16998,5 +16998,55 @@
       "mean": 17,
       "std": 3
     }
+  },
+  "American Shetland Pony": {
+    "speed": {
+      "mean": 13,
+      "std": 3
+    },
+    "stamina": {
+      "mean": 15,
+      "std": 3
+    },
+    "agility": {
+      "mean": 18,
+      "std": 3
+    },
+    "balance": {
+      "mean": 17,
+      "std": 3
+    },
+    "precision": {
+      "mean": 16,
+      "std": 3
+    },
+    "intelligence": {
+      "mean": 18,
+      "std": 3
+    },
+    "boldness": {
+      "mean": 17,
+      "std": 3
+    },
+    "flexibility": {
+      "mean": 17,
+      "std": 3
+    },
+    "obedience": {
+      "mean": 17,
+      "std": 3
+    },
+    "focus": {
+      "mean": 15,
+      "std": 3
+    },
+    "endurance": {
+      "mean": 17,
+      "std": 3
+    },
+    "strength": {
+      "mean": 18,
+      "std": 3
+    }
   }
 }
