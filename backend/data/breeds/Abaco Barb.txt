@@ -5,20 +5,25 @@
 -- every odd below is the bead's game estimate of a reconstructed founder mix, never an observation
 -- and never shown to players.
 --
--- Coat targets (share of ALL horses, exclusive categories): Bay 57 / Roan 11 / Pinto 32 (sums to 100,
--- no unknown share, so nothing is spread). The bead calls the pinto group "Splash White" with splashed
--- white as the emphasized example; splash white is not added to any breed yet (the splash-carrier
--- census test pins the count, pending Q-DESK-665), so the whole white-pattern group is carried by one
--- supported pattern, sabino (SB1/n 0.32), a flag shown over any coat and counted apart. The loci roll
--- independently and are solved in this order: pinto (SB1/n 0.32), then roan over the 68 the pinto flag
--- leaves (Rn/rn 11 / 68 = 0.1618), then the base. The base is bay only: E/E and A/A, with no
--- chestnut, black or cream allele, so every plain coat is a bay.
+-- Coat targets (share of ALL horses, exclusive categories): Bay 53.58 / Chestnut 3.42 / Roan 11 /
+-- Pinto 32 (sums to 100, no unknown share). The bead calls the pinto group "Splash White" with
+-- splashed white as the emphasized example; splash white is not added to any breed yet (the
+-- splash-carrier census test pins the count, pending Q-DESK-665), so the whole white-pattern group is
+-- carried by one supported pattern, sabino (SB1/n 0.32), a flag shown over any coat and counted
+-- apart; Dot's audit (Equoria-7r4v7) records that Sabino 1 is a game stand-in, not the demonstrated
+-- Abaco mechanism, and that stays unchanged until the owner's test-lab policy (P4) and Q-DESK-665
+-- are answered. The loci roll independently and are solved in this order: pinto (SB1/n 0.32), then
+-- roan over the 68 the pinto flag leaves (Rn/rn 11 / 68 = 0.1618), then the base. The base is bay
+-- or chestnut (E/E 0.64, E/e 0.30, e/e 0.06; A/A, A/At, At/At), with no black, cream or other
+-- allele, so a plain coat is a bay or a chestnut and a roan is a Bay Roan or a Red Roan.
 --
--- COST (documented deviation): the research names strawberry roan (a red roan, chestnut base) as the
--- documented roan shade, but the loci roll independently, so any chestnut allele would also create
--- plain chestnut horses the targets do not allow. Roans therefore roll as Bay Roan, and a pinto horse
--- keeps whatever coat it has; the roan shade map is the engine's own. Bay shade weights are the
--- bead's shares over the bay total (/57), off the 0.05 grid. Wild Bay has 0 (no sourced low
+-- Equoria-7r4v7 (Dot's audit, owner-requested): the Arkwild herd records name Hadar as a Chestnut and
+-- Acamar and Alnitak as Strawberry Roans, so a chestnut base and the Red Roan it makes now start
+-- alongside Bay and Bay Roan. The records give no frequencies, so the chestnut share (e/e 0.06, about
+-- 6 percent of horses, 3.42 of the plain coats) and the Chestnut shade table (light 0.3, medium 0.4,
+-- dark 0.3) are the bead's small game defaults, queued as an owner question; they are estimates,
+-- never observations and never shown to players. Bay and Bay Roan stay; the bay shade weights are
+-- the bead's shares over the bay total, off the 0.05 grid. Wild Bay has 0 (no sourced low
 -- black-point evidence), so it has no shade weight.
 --
 -- Looks only: genetics carry no health effect here (owner ruling) and no foal dies. Only n/n and
@@ -30,7 +35,7 @@
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Abaco Barb', 'Endurance', $json${
   "allowedAlleles": {
-    "E_Extension": ["E/E"],
+    "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["A/A", "A/At", "At/At"],
     "Cr_Cream": ["n/n"],
     "D_Dun": ["nd2/nd2"],
@@ -52,7 +57,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"E/E": 1.0},
+    "E_Extension": {"e/e": 0.06, "E/e": 0.30, "E/E": 0.64},
     "A_Agouti": {"A/A": 0.64, "A/At": 0.32, "At/At": 0.04},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd2/nd2": 1.0},
@@ -95,6 +100,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "shadeBias": {
     "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Chestnut": {"light": 0.3, "medium": 0.4, "dark": 0.3},
     "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
     "Blue Roan": {"steel": 0.4, "cool grey": 0.4, "charcoal": 0.2},
     "Red Roan": {"rose": 0.25, "cherry": 0.15, "rust": 0.1, "pinkish": 0.2, "amber": 0.2, "wine": 0.1}
