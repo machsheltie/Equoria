@@ -16,8 +16,12 @@ import { dilutedColorName, dominantWhiteName, familyShadeName } from './coatColo
 // ---------------------------------------------------------------------------
 
 /**
- * djb2 hash for deterministic shade selection derived from genotype.
- * Returns a non-negative 32-bit integer.
+ * djb2 hash for deterministic name and shade selection derived from genotype, mixed
+ * by the murmur3 32-bit finalizer. Equoria-mgw17: raw djb2 never changes its low three
+ * bits when only the case of a letter changes (a letter's upper and lower case differ
+ * by 32, and 32 * 33^k is a multiple of 8), so every pick by `hash % n` collapsed to one
+ * name for genotypes that differ only by allele case (E/e, LP/lp, G/g ...). The finalizer
+ * spreads every input bit over every output bit. Returns a non-negative 32-bit integer.
  *
  * @param {string} str
  * @returns {number}
@@ -28,7 +32,12 @@ function djb2Hash(str) {
     hash = (hash << 5) + hash + str.charCodeAt(i);
     hash = hash & 0xffffffff; // keep 32-bit
   }
-  return Math.abs(hash);
+  hash ^= hash >>> 16;
+  hash = Math.imul(hash, 0x85ebca6b);
+  hash ^= hash >>> 13;
+  hash = Math.imul(hash, 0xc2b2ae35);
+  hash ^= hash >>> 16;
+  return hash >>> 0;
 }
 
 // ---------------------------------------------------------------------------
