@@ -15,7 +15,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { server } from '@/test/msw/server';
 import { MemoryRouter } from 'react-router';
 import { MockAuthProvider } from '@/test/utils';
-import TrainerList from '../TrainerList';
+import TrainerList from '../trainer/TrainerList';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const MARKETPLACE = `${base}/api/v1/trainers/marketplace`;

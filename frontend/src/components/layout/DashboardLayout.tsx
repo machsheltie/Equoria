@@ -13,7 +13,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
-import MainNavigation from '../MainNavigation';
+import MainNavigation from './MainNavigation';
 import { AsidePanel } from './AsidePanel';
 import { usePageBackground } from './PageBackground';
 import { BottomNav } from './BottomNav';

@@ -7,8 +7,8 @@ import { lazy, Suspense } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import ErrorBoundary from '../ErrorBoundary';
-import AppCrashFallback from '../AppCrashFallback';
+import ErrorBoundary from '../layout/ErrorBoundary';
+import AppCrashFallback from '../layout/AppCrashFallback';
 
 const STALE = 'Failed to fetch dynamically imported module: https://x/assets/HorsePage-abc.js';
 

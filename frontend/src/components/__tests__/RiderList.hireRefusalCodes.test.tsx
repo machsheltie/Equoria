@@ -15,7 +15,7 @@ import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { server } from '@/test/msw/server';
 import { MockAuthProvider } from '@/test/utils';
-import RiderList from '../RiderList';
+import RiderList from '../rider/RiderList';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const MARKETPLACE = `${base}/api/v1/riders/marketplace`;

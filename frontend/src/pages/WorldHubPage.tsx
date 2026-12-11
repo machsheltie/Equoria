@@ -8,7 +8,7 @@
 
 import React from 'react';
 import { Globe } from 'lucide-react';
-import LocationCard, { type LocationCardProps } from '@/components/LocationCard';
+import LocationCard, { type LocationCardProps } from '@/components/common/LocationCard';
 import PageHero from '@/components/layout/PageHero';
 
 const worldLocations: LocationCardProps[] = [

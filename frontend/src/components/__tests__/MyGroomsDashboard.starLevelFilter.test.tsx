@@ -5,7 +5,7 @@ import '@testing-library/jest-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, test, expect } from 'vitest';
 import { BrowserRouter } from '../../test/utils';
-import MyGroomsDashboard from '../MyGroomsDashboard';
+import MyGroomsDashboard from '../groom/MyGroomsDashboard';
 
 const Wrapper = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

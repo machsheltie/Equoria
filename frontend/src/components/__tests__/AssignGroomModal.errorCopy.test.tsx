@@ -15,7 +15,7 @@ import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Groom } from '@/lib/api-client';
 import { server } from '@/test/msw/server';
-import AssignGroomModal from '../AssignGroomModal';
+import AssignGroomModal from '../groom/AssignGroomModal';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const ASSIGN = `${base}/api/v1/groom-assignments`;

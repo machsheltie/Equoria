@@ -8,12 +8,12 @@ import { AuthProvider } from './contexts/AuthContext';
 import { ProtectedRoute } from '@/components/auth';
 import OnboardingGuard from '@/components/auth/OnboardingGuard';
 import EmailVerificationGuard from '@/components/auth/EmailVerificationGuard';
-import ErrorBoundary from '@/components/ErrorBoundary';
-import AppCrashFallback from '@/components/AppCrashFallback';
+import ErrorBoundary from '@/components/layout/ErrorBoundary';
+import AppCrashFallback from '@/components/layout/AppCrashFallback';
 import GallopingLoader from '@/components/ui/GallopingLoader';
 import { RewardToastProvider } from '@/components/feedback';
 import { CelestialThemeProvider } from '@/components/theme/CelestialThemeProvider';
-import { DisplayPreferencesApplier } from '@/components/DisplayPreferencesApplier';
+import { DisplayPreferencesApplier } from '@/components/layout/DisplayPreferencesApplier';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 // Eager, not lazy: a Suspense fallback here would tell /steward apart from an
 // unknown address (STAFF-CR-17).

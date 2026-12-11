@@ -36,7 +36,7 @@ import { useUnreadCount, useConversationsCount } from '@/hooks/api/useMessages';
 import { useClubs, useOpenElectionsCount } from '@/hooks/api/useClubs';
 import { useCommunityActivity } from '@/hooks/api/useUserProgress';
 import { useHallOfFame } from '@/hooks/api/useHallOfFame';
-import ActivityFeed from '../components/ActivityFeed';
+import ActivityFeed from '../components/common/ActivityFeed';
 import { ActivityType, type Activity } from '../lib/activity-utils';
 
 type CardRole = 'info' | 'accent' | 'success' | 'warning';

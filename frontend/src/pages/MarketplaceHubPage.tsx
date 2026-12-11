@@ -19,7 +19,7 @@
 
 import React from 'react';
 import { ShoppingCart } from 'lucide-react';
-import LocationCard, { type LocationCardProps } from '@/components/LocationCard';
+import LocationCard, { type LocationCardProps } from '@/components/common/LocationCard';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useBreeds } from '@/hooks/api/useHorseTrader';

@@ -39,7 +39,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, MockAuthProvider } from '../../test/utils';
 import { server } from '@/test/msw/server';
 
-import MainNavigation from '../MainNavigation';
+import MainNavigation from '../layout/MainNavigation';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const unreadCountPath = `${base}/api/v1/messages/unread-count`;

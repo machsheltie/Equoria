@@ -16,8 +16,8 @@
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { GraduationCap, ShoppingBag } from 'lucide-react';
-import TrainerList from '@/components/TrainerList';
-import MyTrainersDashboard from '@/components/MyTrainersDashboard';
+import TrainerList from '@/components/trainer/TrainerList';
+import MyTrainersDashboard from '@/components/trainer/MyTrainersDashboard';
 import { useAuth } from '@/contexts/AuthContext';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';

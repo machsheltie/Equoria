@@ -9,8 +9,8 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest';
-import ErrorBoundary from '../ErrorBoundary';
-import AppCrashFallback from '../AppCrashFallback';
+import ErrorBoundary from '../layout/ErrorBoundary';
+import AppCrashFallback from '../layout/AppCrashFallback';
 
 let shouldThrow = true;
 

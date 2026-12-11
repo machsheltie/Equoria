@@ -23,7 +23,7 @@ import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from '../../test/utils';
 import { server } from '@/test/msw/server';
-import MyGroomsDashboard from '../MyGroomsDashboard';
+import MyGroomsDashboard from '../groom/MyGroomsDashboard';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const userId = 1;

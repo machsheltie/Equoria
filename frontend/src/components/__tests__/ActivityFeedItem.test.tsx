@@ -12,7 +12,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import ActivityFeedItem from '../ActivityFeedItem';
+import ActivityFeedItem from '../common/ActivityFeedItem';
 import { ActivityType, type Activity } from '../../lib/activity-utils';
 
 describe('ActivityFeedItem', () => {

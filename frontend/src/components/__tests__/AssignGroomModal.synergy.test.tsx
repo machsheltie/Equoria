@@ -35,7 +35,7 @@ import type { PoolGroom, PoolRider } from '../../lib/api/staffPoolTypes';
 import type { GroomPersonality } from '../../types/groomPersonality';
 import { MockAuthProvider } from '@/test/utils';
 import GroomsPage from '../../pages/GroomsPage';
-import type AssignGroomModal from '../AssignGroomModal';
+import type AssignGroomModal from '../groom/AssignGroomModal';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 

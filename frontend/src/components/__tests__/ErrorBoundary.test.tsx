@@ -11,7 +11,7 @@
 import type { ReactElement } from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest';
-import ErrorBoundary from '../ErrorBoundary';
+import ErrorBoundary from '../layout/ErrorBoundary';
 
 function Boom(): ReactElement {
   throw new Error('render exploded');

@@ -19,9 +19,9 @@ import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { BrowserRouter } from '../../test/utils';
 import { server } from '@/test/msw/server';
-import MyRidersDashboard from '../MyRidersDashboard';
-import MyTrainersDashboard from '../MyTrainersDashboard';
-import MyGroomsDashboard from '../MyGroomsDashboard';
+import MyRidersDashboard from '../rider/MyRidersDashboard';
+import MyTrainersDashboard from '../trainer/MyTrainersDashboard';
+import MyGroomsDashboard from '../groom/MyGroomsDashboard';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const userId = 'user-i2xxj';

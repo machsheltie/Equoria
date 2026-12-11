@@ -18,7 +18,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { MarketplaceData } from '@/lib/api-client';
 import { server } from '@/test/msw/server';
 import { MockAuthProvider } from '@/test/utils';
-import GroomList from '../GroomList';
+import GroomList from '../groom/GroomList';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const HIRE = `${base}/api/v1/groom-marketplace/hire`;

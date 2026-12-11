@@ -18,8 +18,8 @@ import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from '../../test/utils';
 import { server } from '@/test/msw/server';
-import MyTrainersDashboard from '../MyTrainersDashboard';
-import MyRidersDashboard from '../MyRidersDashboard';
+import MyTrainersDashboard from '../trainer/MyTrainersDashboard';
+import MyRidersDashboard from '../rider/MyRidersDashboard';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const testUserId = 'user-gpnck';

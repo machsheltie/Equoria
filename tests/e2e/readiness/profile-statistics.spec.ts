@@ -128,7 +128,7 @@ test('profile Game-Statistics cards render real non-zero values with no bypass h
   await progressSettled;
 
   // The StatisticsCard exposes an aria-label of the form "<label>: <value>"
-  // (frontend/src/components/StatisticsCard.tsx). Assert the two data-backed
+  // (frontend/src/components/common/StatisticsCard.tsx). Assert the two data-backed
   // cards are non-zero.
   const horsesOwnedCard = page.locator('[aria-label^="Horses Owned:"]').first();
   await horsesOwnedCard.waitFor({ state: 'visible' });

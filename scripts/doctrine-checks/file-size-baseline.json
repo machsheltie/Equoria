@@ -14,7 +14,7 @@
   "backend/services/apiDocumentationService.mjs": 676,
   "backend/services/memoryResourceManagementService.mjs": 633,
   "backend/utils/cacheHelper.mjs": 696,
-  "frontend/src/components/MyGroomsDashboard.tsx": 711,
+  "frontend/src/components/groom/MyGroomsDashboard.tsx": 711,
   "frontend/src/components/competition/PrizeTransactionHistory.tsx": 824,
   "frontend/src/pages/__tests__/RegisterPage.test.tsx": 1226
 }

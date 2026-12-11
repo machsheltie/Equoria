@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, test, expect } from 'vitest';
 import { BrowserRouter } from '../../test/utils';
 import { AuthProvider } from '../../contexts/AuthContext';
-import GroomList from '../GroomList';
+import GroomList from '../groom/GroomList';
 
 const TestWrapper = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

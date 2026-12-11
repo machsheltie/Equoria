@@ -12,7 +12,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import XPLevelDisplay from '../XPLevelDisplay';
+import XPLevelDisplay from '../common/XPLevelDisplay';
 
 describe('XPLevelDisplay', () => {
   describe('Level Badge (AC-1)', () => {

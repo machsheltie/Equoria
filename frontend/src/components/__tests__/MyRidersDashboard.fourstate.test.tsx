@@ -24,7 +24,7 @@ import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from '../../test/utils';
 import { server } from '@/test/msw/server';
-import MyRidersDashboard from '../MyRidersDashboard';
+import MyRidersDashboard from '../rider/MyRidersDashboard';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const userId = 'user-5urmo';

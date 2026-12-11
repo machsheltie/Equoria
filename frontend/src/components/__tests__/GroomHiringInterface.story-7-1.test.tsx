@@ -30,8 +30,8 @@ import { http, HttpResponse } from 'msw';
 import { AuthProvider } from '../../contexts/AuthContext';
 import { authApi, type Groom, type MarketplaceData } from '../../lib/api-client';
 import { server } from '../../test/msw/server';
-import GroomList from '../GroomList';
-import MyGroomsDashboard from '../MyGroomsDashboard';
+import GroomList from '../groom/GroomList';
+import MyGroomsDashboard from '../groom/MyGroomsDashboard';
 
 // Sample marketplace data covering all price ranges and specialties
 const marketplaceData: MarketplaceData = {

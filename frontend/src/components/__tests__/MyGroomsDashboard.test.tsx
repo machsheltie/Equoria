@@ -11,7 +11,7 @@ import { BrowserRouter } from '../../test/utils';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom';
 import type { Groom } from '../../lib/api-client';
-import MyGroomsDashboard from '../MyGroomsDashboard';
+import MyGroomsDashboard from '../groom/MyGroomsDashboard';
 
 // Test wrapper with React Query and Router
 const createTestWrapper = () => {

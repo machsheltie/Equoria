@@ -17,7 +17,7 @@ import { BrowserRouter } from '../../test/utils';
 import { AuthProvider } from '../../contexts/AuthContext';
 import { authApi, type MarketplaceData } from '../../lib/api-client';
 import { server } from '../../test/msw/server';
-import GroomList from '../GroomList';
+import GroomList from '../groom/GroomList';
 
 const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 

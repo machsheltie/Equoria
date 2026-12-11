@@ -23,7 +23,7 @@ import { http, HttpResponse } from 'msw';
 import { AuthProvider } from '../../contexts/AuthContext';
 import { authApi, type MarketplaceData } from '../../lib/api-client';
 import { server } from '../../test/msw/server';
-import GroomList from '../GroomList';
+import GroomList from '../groom/GroomList';
 
 // Mock data for testing (NO MOCKING - real data passed as props)
 const mockMarketplaceData: MarketplaceData = {

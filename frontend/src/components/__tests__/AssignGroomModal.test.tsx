@@ -23,7 +23,7 @@ import { BrowserRouter } from '../../test/utils';
 import { http, HttpResponse } from 'msw';
 import type { Groom } from '@/lib/api-client';
 import { server } from '@/test/msw/server';
-import AssignGroomModal from '../AssignGroomModal';
+import AssignGroomModal from '../groom/AssignGroomModal';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 

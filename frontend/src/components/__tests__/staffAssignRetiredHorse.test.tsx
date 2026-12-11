@@ -17,9 +17,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from '../../test/utils';
 import type { Groom } from '@/lib/api-client';
 import { server } from '@/test/msw/server';
-import MyRidersDashboard from '../MyRidersDashboard';
-import MyTrainersDashboard from '../MyTrainersDashboard';
-import AssignGroomModal from '../AssignGroomModal';
+import MyRidersDashboard from '../rider/MyRidersDashboard';
+import MyTrainersDashboard from '../trainer/MyTrainersDashboard';
+import AssignGroomModal from '../groom/AssignGroomModal';
 import RiderPickerModal from '@/pages/horse-detail/RiderPickerModal';
 import type { Rider } from '@/hooks/api/useRiders';
 

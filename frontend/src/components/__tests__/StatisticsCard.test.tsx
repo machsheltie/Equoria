@@ -13,7 +13,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import StatisticsCard from '../StatisticsCard';
+import StatisticsCard from '../common/StatisticsCard';
 import { StatisticType } from '../../lib/statistics-utils';
 
 describe('StatisticsCard', () => {

@@ -12,7 +12,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import ActivityFeed from '../ActivityFeed';
+import ActivityFeed from '../common/ActivityFeed';
 import { ActivityType, type Activity } from '../../lib/activity-utils';
 
 describe('ActivityFeed', () => {

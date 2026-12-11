@@ -10,7 +10,7 @@ import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from '../../test/utils';
 import { server } from '@/test/msw/server';
-import MyTrainersDashboard from '../MyTrainersDashboard';
+import MyTrainersDashboard from '../trainer/MyTrainersDashboard';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const userId = 'test-user-1';

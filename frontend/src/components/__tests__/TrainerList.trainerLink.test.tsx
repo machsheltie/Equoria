@@ -13,8 +13,8 @@ import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { server } from '@/test/msw/server';
 import { MockAuthProvider } from '@/test/utils';
-import TrainerList from '../TrainerList';
-import MyTrainersDashboard from '../MyTrainersDashboard';
+import TrainerList from '../trainer/TrainerList';
+import MyTrainersDashboard from '../trainer/MyTrainersDashboard';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 

@@ -45,12 +45,10 @@ prompt: |
 
 ## Available Agents
 
-Currently, this project uses system-wide agents from installed plugins:
-- **documentation-generator** - Generate comprehensive documentation
-- **devops-automation** - CI/CD and deployment automation
-- **testing-suite** - Advanced testing tools and workflows
-- **project-management-suite** - Project tracking and management
-- **security-pro** - Security scanning and best practices
+Equoria agents in this directory:
+- **playwright-e2e-tester** - Create and maintain Playwright end-to-end tests
+- **qa-code-auditor** - Code quality assessment and improvement recommendations
+- **vitest-component-tester** - Vitest component and logic tests
 
 ## Adding New Agents
 

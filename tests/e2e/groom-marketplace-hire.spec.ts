@@ -7,8 +7,8 @@
  * NODE_ENV=beta. No bypass headers, no test.skip, no mocked primary paths.
  *
  * The live route for groom hiring is /grooms → GroomsPage, whose "Hire Grooms"
- * tab renders frontend/src/components/GroomList.tsx and whose "Manage Grooms"
- * tab renders frontend/src/components/MyGroomsDashboard.tsx. (Equoria-149ty
+ * tab renders frontend/src/components/groom/GroomList.tsx and whose "Manage Grooms"
+ * tab renders frontend/src/components/groom/MyGroomsDashboard.tsx. (Equoria-149ty
  * deleted the unrouted frontend/src/pages/MarketplacePage.tsx; this spec drives
  * the live GroomList surface a beta tester can actually reach. Owner rulings
  * 2026-10-26 "no receipts" and q230 one-click, Equoria-1qf9n: the paid-refresh

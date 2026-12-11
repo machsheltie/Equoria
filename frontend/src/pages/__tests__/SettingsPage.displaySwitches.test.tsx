@@ -21,7 +21,7 @@ import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { server } from '@/test/msw/server';
 import { AuthProvider } from '@/contexts/AuthContext';
-import { DisplayPreferencesApplier } from '@/components/DisplayPreferencesApplier';
+import { DisplayPreferencesApplier } from '@/components/layout/DisplayPreferencesApplier';
 import SettingsPage from '../SettingsPage';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
