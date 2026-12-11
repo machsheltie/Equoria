@@ -1,0 +1,150 @@
+/**
+ * Seasonal Events (Equoria-m1wpx, slice 7; owner ruling Q-DESK-589: under COMPETE).
+ *
+ * The month's theme and this week's tasks. Every player gets the same five; any four earn
+ * one piece of the theme tack. The week starts Monday at midnight Eastern (Q-DESK-570), so a
+ * week finished late on Sunday can still be claimed after Monday; that earlier week appears
+ * above this one while it is open. Weeks an outage took are owed and listed last.
+ *
+ * Composition: an open page in a register's voice, not a dashboard. The theme leads, the
+ * tasks are written lines with progress in words, and the reward closes the page as a plaque
+ * with the claim button. States are separate: loading, error with a real retry, and empty
+ * ("No theme this month") only after a successful read. Authored CSS: styles/seasonalEvents.css.
+ */
+
+import { Button } from '@/components/ui/button';
+import { ErrorState, InlineError, SectionLoading } from '@/components/ui/state';
+import { OwedWeeklyRewards } from '@/components/competition/OwedWeeklyRewards';
+import { WeeklyRewardClaim } from '@/components/competition/WeeklyRewardClaim';
+import { WeeklyTaskList } from '@/components/competition/WeeklyTaskList';
+import { useWeeklyTasks } from '@/hooks/api/useWeeklyTasks';
+import type { WeeklyTaskWeek } from '@/lib/api/weeklyTasks';
+import { userMessageFor } from '@/lib/http/userMessage';
+import '@/styles/seasonalEvents.css';
+
+const dayFormat = new Intl.DateTimeFormat('en-US', {
+  weekday: 'long',
+  month: 'long',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** "Monday, December 7 to Sunday, December 13" from the Monday key (a calendar date). */
+function weekRange(weekKey: string): string | null {
+  const monday = new Date(`${weekKey}T12:00:00Z`);
+  if (Number.isNaN(monday.getTime())) return null;
+  const sunday = new Date(monday.getTime() + 6 * 24 * 60 * 60 * 1000);
+  return `${dayFormat.format(monday)} to ${dayFormat.format(sunday)}`;
+}
+
+function tasksToGo(week: WeeklyTaskWeek): number {
+  return Math.max(0, week.unlockCount - week.doneCount);
+}
+
+/** How the week stands, in a sentence: "Any 4 of these 5 earn it. 2 are done." */
+function standing(week: WeeklyTaskWeek): string {
+  const total = week.tasks.length;
+  return `Any ${week.unlockCount} of these ${total} earn the reward. ${week.doneCount} ${
+    week.doneCount === 1 ? 'is' : 'are'
+  } done.`;
+}
+
+function WeekBoard({ week, previous = false }: { week: WeeklyTaskWeek; previous?: boolean }) {
+  const range = weekRange(week.weekKey);
+  const headingId = `weekly-heading-${week.weekKey}`;
+  return (
+    <section className="weekly-board__section" aria-labelledby={headingId}>
+      <h2 id={headingId} className="weekly-board__heading">
+        {previous ? 'Last week’s reward is still open' : 'This week’s tasks'}
+      </h2>
+      {range ? <p className="weekly-board__note">{range}</p> : null}
+      {previous ? (
+        <p className="weekly-board__note">{week.themeName}</p>
+      ) : (
+        <p className="weekly-board__standing">{standing(week)}</p>
+      )}
+      <WeeklyTaskList tasks={week.tasks} />
+      <WeeklyRewardClaim
+        weekKey={week.weekKey}
+        reward={week.reward}
+        claimed={week.claimed}
+        claimOpen={week.claimOpen}
+        earned={week.unlocked || week.owed}
+        tasksToGo={tasksToGo(week)}
+        claimClosesAt={week.owed ? null : week.claimClosesAt}
+      />
+    </section>
+  );
+}
+
+const SeasonalEventsPage = () => {
+  const current = useWeeklyTasks();
+  const previousKey = current.data?.previousWeekKey ?? null;
+  const previous = useWeeklyTasks(previousKey, previousKey !== null);
+
+  // The earlier week matters only while its reward can still be claimed (earned, unclaimed, open).
+  const earlier = previous.data?.week;
+  const showEarlier =
+    earlier != null && !earlier.claimed && earlier.claimOpen && (earlier.unlocked || earlier.owed);
+  const week = current.data?.week ?? null;
+  const owed = current.data?.owedWeeks ?? [];
+
+  return (
+    <div className="weekly-board" data-testid="seasonal-events-page">
+      <header className="weekly-board__hero">
+        <h1 className="weekly-board__title">Seasonal Events</h1>
+        <p className="weekly-board__lede">
+          {week
+            ? `${week.themeName} is in season. Finish four of the week’s five tasks and a piece of the theme tack is yours.`
+            : 'Each month has a theme, and each week brings five small tasks that earn a piece of its tack.'}
+        </p>
+      </header>
+
+      {current.isPending ? (
+        <SectionLoading label="Reading the week’s board" />
+      ) : current.isError ? (
+        <ErrorState
+          title="This week’s board could not be read"
+          message={userMessageFor(current.error).message}
+          retry={
+            userMessageFor(current.error).retryable
+              ? { label: 'Try Again', onClick: () => void current.refetch() }
+              : undefined
+          }
+        />
+      ) : (
+        <>
+          {previous.isError && previousKey ? (
+            <div className="weekly-board__aside" data-testid="weekly-earlier-error">
+              <InlineError message="Last week’s reward could not be checked." />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                pending={previous.isFetching}
+                onClick={() => void previous.refetch()}
+              >
+                Try Again
+              </Button>
+            </div>
+          ) : null}
+          {showEarlier && earlier ? <WeekBoard week={earlier} previous /> : null}
+          {week ? (
+            <WeekBoard week={week} />
+          ) : (
+            <section className="weekly-board__section" data-testid="weekly-empty">
+              <h2 className="weekly-board__heading">No theme this month</h2>
+              <p className="weekly-board__note">
+                There are no seasonal tasks this week. When the next theme opens, its tasks will be
+                posted here.
+              </p>
+            </section>
+          )}
+          <OwedWeeklyRewards owed={owed} />
+        </>
+      )}
+    </div>
+  );
+};
+
+export default SeasonalEventsPage;

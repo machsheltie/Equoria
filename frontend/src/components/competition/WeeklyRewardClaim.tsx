@@ -1,0 +1,119 @@
+/**
+ * WeeklyRewardClaim (Equoria-m1wpx, slice 7): one week's reward and its claim button.
+ *
+ * One click claims; there is no confirm page and no receipt. The reward's name is on the
+ * button itself. A refusal is said in plain words (the server's `code` is read for wording
+ * only and is never shown), and the page re-reads the server's rows afterwards, so the
+ * screen never keeps a claim the server did not make.
+ */
+
+import { Link } from 'react-router';
+import { Button } from '@/components/ui/button';
+import { InlineError } from '@/components/ui/state';
+import { useClaimWeeklyReward } from '@/hooks/api/useWeeklyTasks';
+import type { WeeklyReward } from '@/lib/api/weeklyTasks';
+import { userMessageFor } from '@/lib/http/userMessage';
+
+export interface WeeklyRewardClaimProps {
+  weekKey: string;
+  reward: WeeklyReward | null;
+  claimed: boolean;
+  /** The week's claim window is open (an owed week always is). */
+  claimOpen: boolean;
+  /** The player has earned it: enough tasks are done, or the game owes the week. */
+  earned: boolean;
+  /** How many more tasks earn it, when it is not earned yet. */
+  tasksToGo: number;
+  /** ISO time the window closes; omitted for an owed week, which never closes. */
+  claimClosesAt?: string | null;
+}
+
+const refusalWords: Record<string, string> = {
+  notUnlocked: 'This week’s tasks are not finished yet.',
+  closed: 'The time to claim this reward has passed.',
+  notPublished: 'This reward is not ready yet.',
+  noWeek: 'This reward is not ready yet.',
+};
+
+const closingFormat = new Intl.DateTimeFormat('en-US', {
+  weekday: 'long',
+  month: 'long',
+  day: 'numeric',
+  timeZone: 'America/New_York',
+});
+
+/** The window closes at a midnight; say the last day it can still be claimed. */
+function lastClaimDay(claimClosesAt: string): string | null {
+  const closes = new Date(claimClosesAt);
+  if (Number.isNaN(closes.getTime())) return null;
+  return closingFormat.format(new Date(closes.getTime() - 60_000));
+}
+
+export function WeeklyRewardClaim({
+  weekKey,
+  reward,
+  claimed,
+  claimOpen,
+  earned,
+  tasksToGo,
+  claimClosesAt = null,
+}: WeeklyRewardClaimProps) {
+  const claim = useClaimWeeklyReward();
+  const isClaimed = claimed || claim.isSuccess;
+  const pieceName = reward?.name ?? 'the reward';
+  const lastDay = claimClosesAt ? lastClaimDay(claimClosesAt) : null;
+  const canClaim = earned && claimOpen && !isClaimed && reward !== null;
+  const errorWords = claim.isError
+    ? ((claim.error.code && refusalWords[claim.error.code]) ?? userMessageFor(claim.error).message)
+    : null;
+
+  let status: string;
+  if (isClaimed) {
+    status = 'Claimed. It is waiting in your inventory.';
+  } else if (!claimOpen) {
+    status = 'The time to claim this reward has passed.';
+  } else if (earned) {
+    status = lastDay ? `Yours to claim until the end of ${lastDay}.` : 'Yours to claim.';
+  } else {
+    status = `Finish ${tasksToGo} more ${tasksToGo === 1 ? 'task' : 'tasks'} to earn it.`;
+  }
+
+  return (
+    <div
+      className="weekly-board__reward"
+      data-claimable={canClaim ? 'true' : 'false'}
+      data-testid={`weekly-reward-${weekKey}`}
+    >
+      <div className="weekly-board__reward-text">
+        <p className="weekly-board__reward-name">{pieceName}</p>
+        {reward?.description ? (
+          <p className="weekly-board__reward-description">{reward.description}</p>
+        ) : null}
+        <p className="weekly-board__reward-status" id={`weekly-reward-status-${weekKey}`}>
+          {status}
+        </p>
+      </div>
+      {isClaimed ? (
+        <Link className="weekly-board__reward-link" to="/inventory">
+          See it in your inventory
+        </Link>
+      ) : claimOpen ? (
+        <Button
+          type="button"
+          disabled={!canClaim}
+          pending={claim.isPending}
+          onClick={() => claim.mutate(weekKey)}
+          aria-describedby={`weekly-reward-status-${weekKey}`}
+          data-testid={`weekly-claim-${weekKey}`}
+        >
+          Claim {pieceName}
+        </Button>
+      ) : null}
+      {errorWords ? (
+        <div className="weekly-board__reward-error">
+          <InlineError message={errorWords} />
+        </div>
+      ) : null}
+    </div>
+  );
+}

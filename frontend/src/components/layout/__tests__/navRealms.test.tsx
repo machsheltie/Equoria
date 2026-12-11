@@ -43,7 +43,7 @@ const ruling: Record<string, string[]> = {
     'Guide',
   ],
   Marketplace: ['Horse Trader', 'Horse Marketplace', 'Grooms', 'Riders', 'Trainers'],
-  Compete: ['Ridden Shows', 'Conformation Shows'],
+  Compete: ['Ridden Shows', 'Conformation Shows', 'Seasonal Events'],
 };
 
 /** Does the app's route table have a page at this path? */
@@ -90,6 +90,7 @@ describe('main menu realms (owner rulings q249 & BF-02-FINAL)', () => {
     expect(compete.items.map((item) => item.href)).toEqual([
       '/competitions',
       '/competitions?tab=conformation',
+      '/seasonal-events',
     ]);
   });
 

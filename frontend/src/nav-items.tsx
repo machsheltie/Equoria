@@ -45,6 +45,7 @@ const InventoryPage = lazy(() => import('./pages/InventoryPage'));
 // Equoria-rdg0d — Staff: the grooms, riders and trainers a player has hired
 const StaffPage = lazy(() => import('./pages/StaffPage'));
 const HallOfFamePage = lazy(() => import('./pages/HallOfFamePage'));
+const SeasonalEventsPage = lazy(() => import('./pages/SeasonalEventsPage'));
 // Epic 13 — Trainer System (World sub-location, route-only)
 const TrainersPage = lazy(() => import('./pages/TrainersPage'));
 const TrainerPage = lazy(() => import('./pages/TrainerPage'));
@@ -232,6 +233,14 @@ export const navItems = [
     to: '/hall-of-fame',
     icon: null,
     Page: HallOfFamePage,
+  },
+  {
+    // Equoria-m1wpx (owner ruling Q-DESK-589): the month's theme and this week's tasks,
+    // under COMPETE.
+    title: 'Seasonal Events',
+    to: '/seasonal-events',
+    icon: null,
+    Page: SeasonalEventsPage,
   },
   // Epic 13 — Trainer System (World sub-location, accessible via World Hub card)
   {

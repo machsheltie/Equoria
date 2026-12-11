@@ -509,6 +509,39 @@ const StudNotifRow: React.FC<{ notif: GameNotification }> = ({ notif }) => (
   />
 );
 
+/**
+ * Equoria-m1wpx (slice 7): the once-a-week "tasks are done" notice. The payload carries the
+ * theme's name; the row says it in the game's voice and points at the page where the reward
+ * is claimed. No task kind, week key or claim id is shown.
+ */
+const WeeklyTasksDoneRow: React.FC<{ notif: GameNotification }> = ({ notif }) => {
+  const themeName =
+    typeof notif.payload?.themeName === 'string' && notif.payload.themeName.trim() !== ''
+      ? notif.payload.themeName.trim()
+      : null;
+  return (
+    <GameNotifShell
+      notif={notif}
+      iconBg="bg-[var(--role-success-bg)]"
+      emoji="🎀"
+      badgeLabel="Weekly Tasks"
+      badgeVariant="success"
+      title="This week’s tasks are done"
+      body={
+        <>
+          <p>{themeName ? `Your ${themeName} reward is waiting.` : 'Your reward is waiting.'}</p>
+          <Link
+            to="/seasonal-events"
+            className="inline-flex min-h-[44px] items-center font-medium text-[var(--link-gold)] hover:underline"
+          >
+            Claim it in Seasonal Events
+          </Link>
+        </>
+      }
+    />
+  );
+};
+
 const UnknownNotifRow: React.FC<{ notif: GameNotification }> = ({ notif }) => (
   <GameNotifShell
     notif={notif}
@@ -553,6 +586,8 @@ export const GameNotifRow: React.FC<{ notif: GameNotification }> = ({ notif }) =
       return <ConductWarningRow notif={notif} />;
     case 'forumPostRejected':
       return <ForumPostRejectedRow notif={notif} />;
+    case 'weeklyTasksDone':
+      return <WeeklyTasksDoneRow notif={notif} />;
     default:
       return <UnknownNotifRow notif={notif} />;
   }

@@ -1,0 +1,190 @@
+/**
+ * Seasonal Events (Equoria-m1wpx, slice 7) — authored CSS over Celestial Night tokens.
+ *
+ * An open page that reads like a stable-door notice: the theme leads, the tasks are written
+ * lines divided by hairlines (no tiles, no bars), and the week's reward is one plaque at the
+ * foot with the claim button. The plaque holds the page's only resting glow, and only while
+ * the reward can actually be claimed (Featured Glow Rule).
+ */
+
+.weekly-board {
+  padding: var(--space-6) 0 var(--space-8);
+  max-width: 44rem;
+  margin: 0 auto;
+}
+
+.weekly-board__hero {
+  margin-bottom: var(--space-6);
+  text-align: center;
+}
+
+.weekly-board__title {
+  margin: 0;
+  color: var(--gold-primary);
+  font-family: var(--font-entity);
+  font-size: var(--text-h1);
+  line-height: 1.18;
+}
+
+.weekly-board__lede {
+  margin: var(--space-3) auto 0;
+  max-width: 34rem;
+  color: var(--text-secondary);
+}
+
+.weekly-board__section {
+  margin-top: var(--space-8);
+}
+
+.weekly-board__heading {
+  margin: 0 0 var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--glass-border);
+  color: var(--gold-light);
+  font-family: var(--font-entity);
+  font-size: var(--text-h3);
+}
+
+.weekly-board__note {
+  margin: var(--space-2) 0;
+  color: var(--text-secondary);
+}
+
+.weekly-board__standing {
+  margin: var(--space-3) 0;
+  color: var(--text-primary);
+}
+
+.weekly-board__aside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+.weekly-board__tasks {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.weekly-board__task {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.weekly-board__task-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--gold-dim);
+  border-radius: var(--radius-full);
+  color: var(--bg-deep-space);
+}
+
+.weekly-board__task[data-done='true'] .weekly-board__task-mark {
+  border-color: var(--gold-primary);
+  background: var(--gold-primary);
+}
+
+.weekly-board__task-label {
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.weekly-board__task[data-done='true'] .weekly-board__task-label {
+  color: var(--text-secondary);
+}
+
+.weekly-board__task-progress {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.weekly-board__task[data-done='true'] .weekly-board__task-progress {
+  color: var(--gold-light);
+}
+
+.weekly-board__reward {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--gold-dim);
+  border-radius: var(--radius-lg);
+  background: var(--bg-midnight);
+}
+
+.weekly-board__reward[data-claimable='true'] {
+  border-color: var(--gold-primary);
+  box-shadow: var(--glow-gold);
+}
+
+.weekly-board__reward-text {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.weekly-board__reward-name {
+  margin: 0;
+  color: var(--text-primary);
+  font-family: var(--font-entity);
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.weekly-board__reward-description,
+.weekly-board__reward-status {
+  margin: var(--space-1) 0 0;
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+}
+
+.weekly-board__reward-error {
+  flex-basis: 100%;
+}
+
+.weekly-board__reward-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--link-gold);
+}
+
+.weekly-board__reward-link:hover {
+  text-decoration: underline;
+}
+
+.weekly-board__reward-link:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.weekly-board__owed-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.weekly-board__owed + .weekly-board__owed {
+  margin-top: var(--space-5);
+}
+
+.weekly-board__owed-title {
+  margin: var(--space-4) 0 0;
+  color: var(--text-primary);
+  font-size: var(--text-base);
+}
