@@ -70,6 +70,49 @@ export async function findPartiallySettledShowIds({ now, showIds }) {
   return settled.map(s => s.id);
 }
 
+/** Most show ids one settled read accepts: every caller passes at most one page. */
+export const settledShowIdsLimit = 100;
+
+/**
+ * Which of the given shows are settled (Equoria-e31ko.2; the crest badge reads).
+ *
+ * A show is settled when its status is `completed` AND it holds no `stagedOrdering`.
+ * A ridden show is written `completed` before any placement is paid, so `completed`
+ * alone can describe a show whose placements are still being paid; staging is cleared
+ * only when every placement has settled. A conformation show writes every result and
+ * its status in one transaction and never stages, so for it the read equals
+ * `completed`.
+ *
+ * Unlike findPartiallySettledShowIds, this read has no "no filter" branch: its one
+ * statement always carries the id list, an empty list returns `[]` before any SQL, and
+ * a member that is not an integer, or more than settledShowIdsLimit ids, throws before
+ * any SQL. No call can turn it into a scan of every show.
+ *
+ * @param {number[]} showIds
+ * @param {{ client?: object }} [options] a Prisma client; tests pass one that records statements
+ * @returns {Promise<number[]>} the settled subset, in ascending id order
+ */
+export async function getSettledShowIds(showIds, { client = prisma } = {}) {
+  if (!Array.isArray(showIds)) {
+    throw new TypeError('getSettledShowIds needs an array of show ids');
+  }
+  const ids = [...new Set(showIds)];
+  if (ids.some(id => !Number.isSafeInteger(id) || id < 1 || id > 2147483647)) {
+    throw new TypeError('getSettledShowIds needs positive integer show ids');
+  }
+  if (ids.length > settledShowIdsLimit) {
+    throw new RangeError(`getSettledShowIds takes at most ${settledShowIdsLimit} show ids`);
+  }
+  if (ids.length === 0) {
+    return [];
+  }
+  const rows = await client.$queryRaw`
+    SELECT "id" FROM "shows"
+    WHERE "status" = 'completed' AND "stagedOrdering" IS NULL AND "id" = ANY(${ids})
+    ORDER BY "id"`;
+  return rows.map(row => row.id);
+}
+
 /**
  * Which staged placements still need paying, and what each is paid.
  *

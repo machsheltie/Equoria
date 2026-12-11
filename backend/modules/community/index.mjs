@@ -13,6 +13,10 @@
 
 // Equoria-vb1n0: the Hall of Fame rounds step, run by the hourly cron job.
 export { runHallOfFameRounds } from './services/hallOfFameService.mjs';
+// Equoria-e31ko.2: the Hall of Fame page's own read, for the application layer's crest
+// badge read (app/queries/crestHallOfFameBadgesQuery.mjs), which takes its horse ids so a
+// badge can only sit beside a row the page itself shows.
+export { getHallOfFame } from './services/hallOfFameService.mjs';
 
 // Equoria-10fyr: whose forum threads a viewer does not see (they blocked or muted them),
 // read by the users module's Community hub activity feed.

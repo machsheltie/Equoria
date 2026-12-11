@@ -27,6 +27,11 @@ export {
 // A horse's show ledger, paged: the visitor horse page reads it through
 // app/queries/horseVisitRoutes.mjs (q205: visitors see everything, read-only).
 export { getHorseShowResults } from './services/competitionResultRecord.mjs';
+// Equoria-e31ko.2: the crest badges beside show results are scoped by the results screen's
+// own read (app/queries/crestResultBadgesQuery.mjs), so that read, its row cut and the
+// settled-show check are named here; the competition module never sees a crest.
+export { getShowResultsView, showResultsLimit } from './services/competitionResultRecord.mjs';
+export { getSettledShowIds, settledShowIdsLimit } from './shows/showSettlementRecovery.mjs';
 export { checkEntryEligibility } from './services/entryEligibility.mjs';
 export {
   fragileDisciplineKeys,

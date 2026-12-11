@@ -43,4 +43,4 @@ export { toPublicAvatar } from './rules/avatarPublicView.mjs';
 // Equoria-e31ko.2: stable crest. The public projection every response that shows another
 // player's crest uses (builds a new object from an allow-list; never carries an id).
 export { toPublicCrest } from './rules/crestPublicView.mjs';
-export { getPublicCrests } from './services/crestPublicReads.mjs';
+export { getPublicCrests, getPublicCrestsWithNames } from './services/crestPublicReads.mjs';

@@ -61,13 +61,9 @@ router.put(
     // Equoria-kgush (owner ruling 2026-10-28, q250): the stable's own name,
     // separate from the username. Not escaped: an apostrophe ("Stacey's Barn")
     // is a legitimate character; the controller strips markup instead.
-    body('stableName')
-      .optional()
-      .isString()
-      .withMessage('Stable name must be text')
-      .trim()
-      .isLength({ min: 3, max: 40 })
-      .withMessage('Stable name must be between 3 and 40 characters'),
+    // Equoria-e31ko.2 (CR-16): no trim and no length rule here. The controller normalizes
+    // (normalizeStableName) and then checks 3 to 40 Unicode code points once.
+    body('stableName').optional().isString().withMessage('Stable name must be text'),
     // Equoria-xfzxz: sanitizeRequestData keeps only the fields named in this
     // chain whenever any named field is sent. email, display and notifications
     // were unnamed, so a request that also carried a bio or username dropped

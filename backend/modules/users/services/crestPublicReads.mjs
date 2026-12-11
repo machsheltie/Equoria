@@ -32,3 +32,30 @@ export async function getPublicCrests(userIds, { client = prisma, catalog } = {}
   }
   return crests;
 }
+
+/**
+ * The same one-statement read for a badge that sits beside a name: each unique id
+ * answers `{ name, crest }`, where `name` is the player's `username` (already public on
+ * the leaderboard, results and Hall of Fame pages that call this) and `crest` is
+ * `toPublicCrest` output. A player who has no crest and an id that names no player both
+ * answer `null`, so nothing here says whether an id exists.
+ *
+ * @param {string[]} userIds player ids the calling page already derived
+ * @param {object} [options] see getPublicCrests
+ * @returns {Promise<Record<string, {name: string, crest: object|null}|null>>}
+ */
+export async function getPublicCrestsWithNames(userIds, { client = prisma, catalog } = {}) {
+  const unique = [...new Set(userIds)];
+  const entries = Object.fromEntries(unique.map(id => [id, null]));
+  if (unique.length === 0) {
+    return entries;
+  }
+  const rows = await client.user.findMany({
+    where: { id: { in: unique } },
+    select: { id: true, username: true, stableCrest: true },
+  });
+  for (const row of rows) {
+    entries[row.id] = { name: row.username, crest: toPublicCrest(row.stableCrest, catalog) };
+  }
+  return entries;
+}

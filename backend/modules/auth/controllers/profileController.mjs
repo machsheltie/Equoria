@@ -31,6 +31,12 @@ import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs'
 import { updateUserSettingsPaths } from '../../../utils/userSettingsPaths.mjs';
 import { allowedPreferenceKeys } from '../constants/authConstants.mjs';
 import { sanitizeInput } from '../../../utils/securityValidation.mjs';
+import {
+  normalizeStableName,
+  stableNameLength,
+  stableNameMaxLength,
+  stableNameMinLength,
+} from '../validators/stableName.mjs';
 import { assertNoDirectEmailWrite } from '../../../utils/emailIdentityPolicy.mjs';
 
 /**
@@ -64,10 +70,6 @@ const stripControlChars = raw =>
     })
     .join('');
 const sanitizeBio = raw => sanitizeInput(stripControlChars(raw));
-
-/** Stable-name length bounds (Equoria-kgush), checked after sanitizing. */
-const stableNameMinLength = 3;
-const stableNameMaxLength = 40;
 
 /**
  * Hard cap on the serialized size of the display and notification settings
@@ -228,11 +230,10 @@ export const updateProfile = async (req, res, next) => {
       if (typeof stableName !== 'string') {
         throw new ValidationError('stableName must be a string');
       }
-      cleanStableName = sanitizeBio(stableName);
-      if (
-        cleanStableName.length < stableNameMinLength ||
-        cleanStableName.length > stableNameMaxLength
-      ) {
+      // Equoria-e31ko.2 (CR-16): one normalizer, then one code-point length check.
+      cleanStableName = normalizeStableName(stableName);
+      const stableNameCount = stableNameLength(cleanStableName);
+      if (stableNameCount < stableNameMinLength || stableNameCount > stableNameMaxLength) {
         throw new ValidationError(
           `Stable name must be between ${stableNameMinLength} and ${stableNameMaxLength} characters`,
         );
