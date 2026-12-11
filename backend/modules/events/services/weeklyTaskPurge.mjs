@@ -1,7 +1,7 @@
 /**
  * Fixture-purge removal seam for weekly task rows (Equoria-zdd61; Equoria-m1wpx).
  *
- * WeeklyTaskProgress, WeeklyTaskCompletion and WeeklyRewardClaim all point at User with
+ * WeeklyTaskProgress, WeeklyTaskCompletion, WeeklyRewardClaim and WeeklyRewardOwed all point at User with
  * onDelete Restrict, so a fixture user who acted in a weekly task week cannot be deleted
  * until those rows are gone. The leaked-test-fixture purge and the test cleanup helpers
  * call this before their user delete. It is for test fixtures only: the rows are
@@ -28,7 +28,8 @@ const isDistinctStrings = list =>
  * @param {import('@prisma/client').Prisma.TransactionClient | import('@prisma/client').PrismaClient} db
  * @param {{ userIds: string[] }} args fixture user ids only.
  * @returns {Promise<{ claimIds: string[], progressDeleted: number, completionsDeleted: number }>}
- *   claimIds are the deleted claims, for the caller's provenance anchor set.
+ *   claimIds are the deleted claims, for the caller's provenance anchor set. Claims go first: a
+ *   claim of an owed reward references its owed row (Restrict), so the owed rows follow them.
  */
 export async function purgeFixtureWeeklyTasksTx(db, { userIds } = {}) {
   if (!isDistinctStrings(userIds)) {
@@ -57,6 +58,7 @@ export async function purgeFixtureWeeklyTasksTx(db, { userIds } = {}) {
   }
 
   await db.weeklyRewardClaim.deleteMany({ where: { userId: { in: userIds } } });
+  await db.weeklyRewardOwed.deleteMany({ where: { userId: { in: userIds } } });
   const completions = await db.weeklyTaskCompletion.deleteMany({
     where: { userId: { in: userIds } },
   });

@@ -242,6 +242,8 @@ export const neverMovedFields = Object.freeze([
   'WeeklyTaskProgress.createdAt',
   'WeeklyTaskCompletion.completedAt',
   'WeeklyRewardClaim.claimedAt',
+  // Q-DESK-581: when an owed reward was written; the time-back that wrote it is the row's timeBackId.
+  'WeeklyRewardOwed.createdAt',
 ]);
 
 /** 'Model.field' -> 'pastEvent' | 'pendingDeadline' | 'neverMoved' | 'unruled'. */

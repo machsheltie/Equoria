@@ -126,14 +126,19 @@ export function lockApplyAccountsTx(tx, ownerId, window) {
   return lockAccountsInIdOrderTx(tx, ownerId, players);
 }
 
-/** Undo: the Owner and every player this time-back granted an owed claim. */
+/**
+ * Undo: the Owner and every player this time-back granted an owed claim or an owed weekly task
+ * reward (Equoria-m1wpx). Locking the second group is what makes undo and a player's
+ * own claim of an owed reward serialise: the claim takes the same account lock first.
+ */
 export function lockUndoAccountsTx(tx, ownerId, timeBackId) {
   return lockAccountsInIdOrderTx(
     tx,
     ownerId,
     Prisma.sql`u."id" IN (
       SELECT "rowId" FROM "time_back_changes"
-      WHERE "timeBackId" = ${timeBackId} AND "tableName" = 'User' AND "field" = ${owedWeeklyClaimsKey})`,
+      WHERE "timeBackId" = ${timeBackId} AND "tableName" = 'User' AND "field" = ${owedWeeklyClaimsKey})
+    OR u."id" IN (SELECT "userId" FROM "WeeklyRewardOwed" WHERE "timeBackId" = ${timeBackId})`,
   );
 }
 

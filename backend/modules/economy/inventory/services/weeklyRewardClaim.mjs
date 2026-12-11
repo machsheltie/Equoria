@@ -12,7 +12,10 @@
  *  2. progress is read from committed rows after the lock (the recorder's rows are the
  *     truth; the completion row is only a cache and is written here when it is missing);
  *  3. a claim that already exists is returned as it was (a retry grants nothing twice);
- *  4. the unlock count and the deadline are checked;
+ *  4. the unlock count and the deadline are checked, unless the week is owed to the player
+ *     (Q-DESK-581: an outage covered the whole week; the time-back wrote a WeeklyRewardOwed
+ *     row). An owed reward has no progress to show and no deadline; it is paid once, and the
+ *     claim row names the owed row, so the owed row can no longer be deleted;
  *  5. the claim id is generated before the grant, the claim row (unique per player and
  *     week) is inserted, and the tack is granted with `originRef` = the claim id, so
  *     the granted record always names a row that exists (and the fixture-purge seam's
@@ -56,7 +59,7 @@ const rewardPiece = itemId => {
 };
 
 /** The player-facing view of one week: authored labels only, never kinds or ids. */
-function describeWeek(snapshot, claim, now) {
+function describeWeek(snapshot, claim, now, owed = null) {
   const { progress } = snapshot;
   return {
     weekKey: snapshot.weekKey,
@@ -74,7 +77,9 @@ function describeWeek(snapshot, claim, now) {
     reward: rewardPiece(snapshot.rewardItemId),
     claimed: Boolean(claim),
     claimClosesAt: snapshot.claimClosesAt,
-    claimOpen: now.getTime() < snapshot.claimClosesAt.getTime(),
+    // A week the outage took is owed once and stays open until it is claimed.
+    owed: Boolean(owed) && !claim,
+    claimOpen: (Boolean(owed) && !claim) || now.getTime() < snapshot.claimClosesAt.getTime(),
   };
 }
 
@@ -95,7 +100,11 @@ export async function getWeeklyRewardView({ userId, weekKey, now = new Date() })
     where: { setId: snapshot.setId, userId },
     select: { id: true },
   });
-  return describeWeek(snapshot, claim, now);
+  const owed = await prisma.weeklyRewardOwed.findFirst({
+    where: { setId: snapshot.setId, userId },
+    select: { id: true },
+  });
+  return describeWeek(snapshot, claim, now, owed);
 }
 
 /**
@@ -126,19 +135,27 @@ export async function claimWeeklyReward({ userId, weekKey, now = new Date() }) {
         return { alreadyClaimed: true, claimId: existing.id, snapshot, claimed: existing };
       }
 
-      if (!snapshot.progress.unlocked) {
-        throw new WeeklyRewardRefusedError('notUnlocked');
-      }
-      if (now.getTime() >= snapshot.claimClosesAt.getTime()) {
-        throw new WeeklyRewardRefusedError('closed');
-      }
-
-      // The recorder may have missed the moment of completion for two actions that
-      // committed together; the rows say the week is done, so record it once.
-      await tx.weeklyTaskCompletion.createMany({
-        data: [{ setId: snapshot.setId, userId, completedAt: snapshot.progress.unlockedAt }],
-        skipDuplicates: true,
+      // Read after the player's lock: an undo of the time-back that owes it takes the same
+      // lock first, so the row is either linked below or already gone.
+      const owed = await tx.weeklyRewardOwed.findFirst({
+        where: { setId: snapshot.setId, userId },
+        select: { id: true },
       });
+      if (!owed) {
+        if (!snapshot.progress.unlocked) {
+          throw new WeeklyRewardRefusedError('notUnlocked');
+        }
+        if (now.getTime() >= snapshot.claimClosesAt.getTime()) {
+          throw new WeeklyRewardRefusedError('closed');
+        }
+
+        // The recorder may have missed the moment of completion for two actions that
+        // committed together; the rows say the week is done, so record it once.
+        await tx.weeklyTaskCompletion.createMany({
+          data: [{ setId: snapshot.setId, userId, completedAt: snapshot.progress.unlockedAt }],
+          skipDuplicates: true,
+        });
+      }
 
       const claimId = randomUUID();
       const inventoryRecordId = `weekly-${claimId}-${snapshot.rewardItemId}`;
@@ -150,6 +167,7 @@ export async function claimWeeklyReward({ userId, weekKey, now = new Date() }) {
           rewardItemId: snapshot.rewardItemId,
           inventoryRecordId,
           claimedAt: now,
+          owedRewardId: owed?.id ?? null,
         },
         select: { id: true },
       });

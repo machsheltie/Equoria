@@ -13,6 +13,12 @@ describe('movedLines', () => {
     ]);
   });
 
+  it('names owed weekly task rewards in words (owner ruling Q-DESK-581)', () => {
+    expect(movedLines({ 'WeeklyRewardOwed.rows': 3 })).toEqual([
+      '3 weekly task rewards owed to players',
+    ]);
+  });
+
   it('never shows a field name, even for one it does not know', () => {
     const lines = movedLines({ 'Horse.lastGroomed': 3, 'Mystery.field': 1 });
     expect(lines).toEqual(['3 groomings', '1 other dates']);

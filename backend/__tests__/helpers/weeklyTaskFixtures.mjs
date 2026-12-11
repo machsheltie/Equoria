@@ -2,7 +2,7 @@
  * Weekly task fixtures for real-DB suites (Equoria-m1wpx).
  *
  * A suite makes one theme (its own month marker), then sets under it, and removes
- * everything it made, children first: claims, progress, completions, tasks, sets, theme. The
+ * everything it made, children first: claims, owed rewards, progress, completions, tasks, sets, theme. The
  * progress rows of every player under the suite's sets are removed too, so a fixture
  * player who acted while the suite's set existed can still be deleted afterwards
  * (WeeklyTaskProgress.user is Restrict).
@@ -51,6 +51,7 @@ export async function makeWeeklySet(
 export async function removeWeeklyFixtures(prisma, { setIds, themeMonthKey }) {
   const sets = { setId: { in: setIds } };
   await prisma.weeklyRewardClaim.deleteMany({ where: sets });
+  await prisma.weeklyRewardOwed.deleteMany({ where: sets });
   await prisma.weeklyTaskProgress.deleteMany({ where: { task: sets } });
   await prisma.weeklyTaskCompletion.deleteMany({ where: sets });
   await prisma.weeklyTask.deleteMany({ where: sets });

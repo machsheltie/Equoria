@@ -40,6 +40,7 @@ const fieldWords: Record<string, string> = {
   'Horse.age': 'horse ages',
   'FoalDevelopment.currentDay': 'foal development days',
   'User.owedWeeklyClaims': 'weekly bank claims owed to players',
+  'WeeklyRewardOwed.rows': 'weekly task rewards owed to players',
 };
 
 /** "3 groomings" lines for every field with a non-zero count, in a stable order. */

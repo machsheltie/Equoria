@@ -17,7 +17,8 @@
  * names them (unprovableCounters).
  *
  * Bank weeks fully inside the outage are given back as owed weekly claims
- * (owner ruling 2026-10-12, timeBackBankClaims.mjs); undo removes the unpaid ones.
+ * (owner ruling 2026-10-12, timeBackBankClaims.mjs); undo removes the unpaid ones. Weekly task weeks
+ * fully inside it are owed rewards the same way (Q-DESK-581, timeBackWeeklyRewards.mjs).
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -35,6 +36,12 @@ import {
   owedClaimsSummaryKey,
   removeOwedWeeklyClaimsTx,
 } from './timeBackBankClaims.mjs';
+import {
+  countOwedWeeklyRewards,
+  grantOwedWeeklyRewardsTx,
+  owedRewardsSummaryKey,
+  removeOwedWeeklyRewardsTx,
+} from './timeBackWeeklyRewards.mjs';
 import {
   applyCounterRuleTx,
   applyDerivedRulesTx,
@@ -240,6 +247,7 @@ export async function previewTimeBack(input, now = new Date()) {
     fields[rule.key] = unprovable.includes(rule.key) ? 0 : await countCounterRule(prisma, rule, w);
   }
   fields[owedClaimsSummaryKey] = await countOwedWeeklyClaims(prisma, window);
+  fields[owedRewardsSummaryKey] = await countOwedWeeklyRewards(prisma, window);
   const overlap = await findOverlap(prisma, window);
   return {
     windowStart: window.start,
@@ -302,6 +310,7 @@ export async function applyTimeBack({ actor, input, proof }, now = new Date()) {
       // then its groom. Granting the owed claims last held the shows while it
       // waited for an account that an entry held while waiting for its show.
       const owedClaims = await grantOwedWeeklyClaimsTx(tx, record.id, window);
+      const owedRewards = await grantOwedWeeklyRewardsTx(tx, record.id, window);
       const fields = {};
       for (const rule of movedFieldRules) {
         fields[rule.key] = ruleIsIdle(rule, w)
@@ -317,6 +326,7 @@ export async function applyTimeBack({ actor, input, proof }, now = new Date()) {
         fields[derived.key] = derived.changed;
       }
       fields[owedClaimsSummaryKey] = owedClaims;
+      fields[owedRewardsSummaryKey] = owedRewards;
       const summary = {
         pauseDays: w.days,
         fields,
@@ -379,6 +389,7 @@ export async function undoTimeBack({ actor, timeBackId, proof }) {
       await lockUndoAccountsTx(tx, actor.id, timeBackId);
       const owner = await consumeFreshCodeTx(tx, actor, proof);
       const owed = await removeOwedWeeklyClaimsTx(tx, timeBackId);
+      const owedRewards = await removeOwedWeeklyRewardsTx(tx, timeBackId);
       const restored = {};
       const skipped = {};
       const skippedRows = {};
@@ -392,6 +403,8 @@ export async function undoTimeBack({ actor, timeBackId, proof }) {
       }
       restored[owedClaimsSummaryKey] = owed.restored;
       skipped[owedClaimsSummaryKey] = owed.skipped;
+      restored[owedRewardsSummaryKey] = owedRewards.restored;
+      skipped[owedRewardsSummaryKey] = owedRewards.skipped;
       const log = await recordStaffActionTx(tx, {
         actorId: owner.id,
         actorRole: owner.role,

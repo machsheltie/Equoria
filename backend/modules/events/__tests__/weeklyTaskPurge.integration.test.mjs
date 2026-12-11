@@ -29,6 +29,7 @@ const memoryCeilingBytes = 1.5 * 1024 * 1024 * 1024;
 const cleanup = createCleanupTracker();
 const userIds = [];
 const attireIds = [];
+const timeBackIds = [];
 let setRow = null;
 let tasks = [];
 
@@ -77,6 +78,45 @@ async function giveWeeklyHistory(userId) {
   return claim.id;
 }
 
+/**
+ * An owed reward for the user (Q-DESK-581), written under a fixture time-back that is already
+ * undone so it never overlaps another suite's outage. A claimed one is paid through a claim
+ * that names it, exactly as the claim path links it.
+ */
+async function giveOwedReward(userId, { claimed }) {
+  if (timeBackIds.length === 0) {
+    const timeBack = await prisma.timeBack.create({
+      data: {
+        windowStart: new Date('2099-01-05T00:00:00Z'),
+        windowEnd: new Date('2099-01-06T00:00:00Z'),
+        pauseSeconds: 86400,
+        appliedById: userId,
+        summary: {},
+        reversedAt: new Date(),
+      },
+    });
+    timeBackIds.push(timeBack.id);
+  }
+  const owed = await prisma.weeklyRewardOwed.create({
+    data: { setId: setRow.id, userId, timeBackId: timeBackIds[0] },
+  });
+  if (claimed) {
+    await prisma.weeklyRewardClaim.create({
+      data: {
+        id: `claim-${tag()}`,
+        setId: setRow.id,
+        userId,
+        rewardItemId: 'testFixtureItem',
+        inventoryRecordId: `inv-${tag()}`,
+        owedRewardId: owed.id,
+      },
+    });
+  }
+  return owed.id;
+}
+
+const owedCount = userId => prisma.weeklyRewardOwed.count({ where: { userId } });
+
 const countRows = userId =>
   Promise.all([
     prisma.weeklyTaskProgress.count({ where: { userId } }),
@@ -106,6 +146,11 @@ beforeAll(async () => {
     await removeWeeklyFixtures(prisma, { setIds: [setRow.id], themeMonthKey });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
   }, 'weeklyPurgeFixtures');
+  // Owed rows name a time-back (Restrict), so the fixture time-backs go after the sets' owed rows.
+  cleanup.add(async () => {
+    await prisma.weeklyRewardOwed.deleteMany({ where: { timeBackId: { in: timeBackIds } } });
+    await prisma.timeBack.deleteMany({ where: { id: { in: timeBackIds } } });
+  }, 'weeklyPurgeTimeBacks');
 }, 60000);
 
 afterAll(async () => {
@@ -203,6 +248,35 @@ describe('purgeFixtureWeeklyTasksTx (removal seam)', () => {
     expect(await countRows(fixture.id)).toEqual([0, 0, 0]);
   });
 
+  it('purges owed rewards, claimed and unclaimed, so a fixture user with one can be deleted', async () => {
+    const claimedOwner = await makeUser('owedclaimed');
+    const waiting = await makeUser('owedwaiting');
+    const bystander = await makeUser('owedkeep');
+    await giveOwedReward(claimedOwner.id, { claimed: true });
+    await giveOwedReward(waiting.id, { claimed: false });
+    await giveOwedReward(bystander.id, { claimed: false });
+
+    // The Restrict FKs block the user delete until the seam has run.
+    let blocked = false;
+    try {
+      await prisma.user.delete({ where: { id: waiting.id } });
+    } catch {
+      blocked = true;
+    }
+    expect(blocked).toBe(true);
+
+    const result = await prisma.$transaction(tx =>
+      purgeFixtureWeeklyTasksTx(tx, { userIds: [claimedOwner.id, waiting.id] }),
+    );
+    expect(result.claimIds).toHaveLength(1);
+    expect(await owedCount(claimedOwner.id)).toBe(0);
+    expect(await owedCount(waiting.id)).toBe(0);
+    expect(await owedCount(bystander.id)).toBe(1);
+
+    await prisma.user.deleteMany({ where: { id: { in: [claimedOwner.id, waiting.id] } } });
+    expect(await prisma.user.count({ where: { id: { in: [claimedOwner.id, waiting.id] } } })).toBe(0);
+  });
+
   it('refuses bad input before touching anything', async () => {
     const user = await makeUser('badinput');
     await giveWeeklyHistory(user.id);
@@ -234,6 +308,17 @@ describe('leaked-fixture purge script and weekly task rows', () => {
     expect(await countRows(target.id)).toEqual([0, 0, 0]);
     expect(await prisma.user.findUnique({ where: { id: bystander.id } })).not.toBeNull();
     expect(await countRows(bystander.id)).toEqual([1, 1, 1]);
+  });
+
+  it('purges a fixture user who holds an owed reward', async () => {
+    const target = await makeUser('scriptowed');
+    await giveOwedReward(target.id, { claimed: true });
+
+    const result = await executeScopedPurge([target.id], []);
+
+    expect(result.deletedUsers).toBe(1);
+    expect(await prisma.user.findUnique({ where: { id: target.id } })).toBeNull();
+    expect(await owedCount(target.id)).toBe(0);
   });
 
   it('refuses and deletes nothing when an outside holder keeps a record that names a claim', async () => {

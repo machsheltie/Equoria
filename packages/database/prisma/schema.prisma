@@ -92,6 +92,7 @@ model User {
   weeklyProgress          WeeklyTaskProgress[]
   weeklyCompletions       WeeklyTaskCompletion[]
   weeklyClaims            WeeklyRewardClaim[]
+  weeklyRewardsOwed       WeeklyRewardOwed[]
   showEntries             ShowEntry[]              @relation("ShowEntries")
   /// Equoria-r9q06: the results this player entered, whoever owns the horse now.
   competitionResultsEntered CompetitionResult[]   @relation("CompetitionResultEntrant")
@@ -2307,6 +2308,7 @@ model TimeBack {
   reverseLogId  Int?
   reverseSummary Json?
   changes       TimeBackChange[]
+  owedWeeklyRewards WeeklyRewardOwed[]
 
   @@index([windowStart, windowEnd])
   @@map("time_backs")
@@ -2838,6 +2840,7 @@ model WeeklyTaskSet {
   tasks         WeeklyTask[]
   completions   WeeklyTaskCompletion[]
   claims        WeeklyRewardClaim[]
+  owedRewards   WeeklyRewardOwed[]
 }
 
 /// One of a week's tasks. `kind` is a weekly task catalog kind, `taskClass` 'baseline' or 'extra'.
@@ -2896,6 +2899,29 @@ model WeeklyRewardClaim {
   rewardItemId      String
   inventoryRecordId String
   claimedAt         DateTime      @default(now())
+  /// Set when the claim paid an outage-owed reward (Q-DESK-581); one claim per owed row.
+  owedRewardId      Int?          @unique
+  owedReward        WeeklyRewardOwed? @relation(fields: [owedRewardId], references: [id], onDelete: Restrict)
 
   @@unique([setId, userId])
+}
+
+/// A weekly reward owed to a player for a week an outage covered completely (Q-DESK-581 A),
+/// written by the time-back apply and removed by its undo while unclaimed. No progress is
+/// invented: the claim pays the set's stored reward without the unlock count or the deadline.
+/// A claimed row is referenced by its claim (Restrict), so the database refuses to delete it.
+model WeeklyRewardOwed {
+  id         Int                @id @default(autoincrement())
+  setId      Int
+  set        WeeklyTaskSet      @relation(fields: [setId], references: [id], onDelete: Restrict)
+  userId     String
+  user       User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  timeBackId Int
+  timeBack   TimeBack           @relation(fields: [timeBackId], references: [id], onDelete: Restrict)
+  createdAt  DateTime           @default(now())
+  claim      WeeklyRewardClaim?
+
+  @@unique([setId, userId])
+  @@index([timeBackId])
+  @@index([userId])
 }
