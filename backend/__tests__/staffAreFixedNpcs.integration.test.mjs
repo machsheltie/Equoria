@@ -47,16 +47,10 @@ const baseCleanup = createCleanupTracker();
 // leave them looking unchanged by coincidence.
 const staffExperience = 37;
 
-// A rider's and a trainer's old `experience` column is no longer a field of the Prisma models
-// (Equoria-onszr; the column itself stays until Equoria-f96c0 drops it), so the fixture writes
-// and reads it with SQL: still proof that nothing the game does moves the stored value.
-async function storeLegacyExperience(table, id) {
-  await prisma.$executeRawUnsafe(`UPDATE "${table}" SET "experience" = ${staffExperience} WHERE "id" = ${id}`);
-}
-async function legacyExperience(table, id) {
-  const rows = await prisma.$queryRawUnsafe(`SELECT "experience" FROM "${table}" WHERE "id" = ${id}`);
-  return rows[0].experience;
-}
+// Old contract: a rider's and a trainer's `experience` column was set to this number through raw
+// SQL (Equoria-onszr took it out of the Prisma models) and read back to show no XP moved it. The
+// column is dropped (Equoria-f96c0, owner ruling 2026-12-03 #3), so riders and trainers have no
+// XP to move; their star level stays asserted below. Grooms still have `experience`.
 // Riders, trainers and grooms keep a star level (owner ruling 2026-10-28, q229 replaced
 // their 1-10 level with it).
 const staffStarLevel = 'advanced';
@@ -148,7 +142,6 @@ describe('Equoria-dea06 — staff are fixed NPCs (no XP, generated level kept)',
         userId: user.id,
       },
     });
-    await storeLegacyExperience('trainers', trainer.id);
     await prisma.trainerAssignment.create({
       data: { trainerId: trainer.id, horseId: horse.id, userId: user.id, isActive: true },
     });
@@ -161,7 +154,6 @@ describe('Equoria-dea06 — staff are fixed NPCs (no XP, generated level kept)',
 
     const trainerAfter = await prisma.trainer.findUnique({ where: { id: trainer.id }, select: { starLevel: true } });
     expect(trainerAfter).toEqual({ starLevel: staffStarLevel });
-    expect(await legacyExperience('trainers', trainer.id)).toBe(staffExperience);
 
     const horseAfter = await prisma.horse.findUnique({
       where: { id: horse.id },
@@ -210,7 +202,6 @@ describe('Equoria-dea06 — staff are fixed NPCs (no XP, generated level kept)',
         userId: user.id,
       },
     });
-    await storeLegacyExperience('riders', rider.id);
     const pastClose = new Date(Date.now() - 60 * 60 * 1000);
     const show = await prisma.show.create({
       data: {
@@ -246,7 +237,6 @@ describe('Equoria-dea06 — staff are fixed NPCs (no XP, generated level kept)',
     });
     expect(results[0].placement).toBe(1);
     expect(riderAfter.prestige).toBe(40);
-    expect(await legacyExperience('riders', rider.id)).toBe(staffExperience);
     expect(riderAfter.starLevel).toBe(staffStarLevel);
     // The ride itself is still on the rider's record.
     expect(riderAfter.totalCompetitions).toBe(1);

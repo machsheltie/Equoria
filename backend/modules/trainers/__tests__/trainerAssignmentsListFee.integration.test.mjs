@@ -79,9 +79,10 @@ describe('GET /api/v1/trainers/assignments — fee and personality (Equoria-r8a6
         speciality: 'Dressage',
       },
     });
-    // A rate from before star levels: the list shows the level price, not this. The column is no
-    // longer a Prisma field (Equoria-onszr) but still holds the old number until Equoria-f96c0.
-    await prisma.$executeRaw`UPDATE "trainers" SET "sessionRate" = 275 WHERE "id" = ${trainer.id}`;
+    // Old contract: the row first got a stored rate from before star levels (275) through raw SQL,
+    // to show the list prices the level and not that number. The stored column is dropped
+    // (Equoria-f96c0, owner ruling 2026-12-03 #3), so no stored rate can exist; the list still
+    // shows the level price below.
     const horse = await createTestHorse(
       prisma,
       {

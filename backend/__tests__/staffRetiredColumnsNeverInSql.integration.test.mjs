@@ -1,28 +1,28 @@
 /**
- * No SQL statement reads or returns the four retired staff columns (Equoria-2yb2b.3, phase 1,
- * Codex round-1209c).
+ * No SQL statement names the four retired staff columns, and the columns are gone
+ * (Equoria-2yb2b.3 phase 1, Codex round-1209c; the column drop is Equoria-f96c0).
  *
  * Owner ruling 2026-12-03 #3 (.claude/rules/riders-trainers.md): Rider.weeklyRate,
- * Rider.experience, Trainer.sessionRate and Trainer.experience are retired. The column-drop
- * migration is its own later deploy, so a phase-1 server still running while the columns go
- * must never name them. The four fields are no longer fields of the Rider and Trainer Prisma
- * models (Equoria-onszr), so Prisma names them in no SELECT list, RETURNING list, UPDATE SET or
- * INSERT column list; the database columns stay, each NOT NULL DEFAULT, and fill themselves on
- * an insert. (Before that, the shared client could only omit them from reads and returns: the
- * query engine wrote each modeled field's schema `@default` into the INSERT column list, which
- * a server running during the column drop would have sent to a table without the column.)
+ * Rider.experience, Trainer.sessionRate and Trainer.experience are retired. The four fields
+ * stopped being fields of the Rider and Trainer Prisma models in deploy 1 (Equoria-onszr,
+ * 933d9f131), so Prisma names them in no SELECT list, RETURNING list, UPDATE SET or INSERT column
+ * list. Deploy 2 (Equoria-f96c0, migration 20261211120000_staff_drop_retired_experience_and_rates)
+ * drops the columns themselves; the rider and trainer routes below run against the table without
+ * them, and the SQL they send is scanned to show no statement names a column that no longer exists.
  *
  * This file observes the SQL Prisma actually sends, because a source scan for the four words
  * cannot see a column Prisma adds on its own. The routes run against the real app and the real
  * test database; the shared client handle is pointed (before the app loads, as in
- * showSettlementTransactionBudget) at a REAL PrismaClient with query-event logging, built with
- * the same `sharedClientOmit` the shared client uses. No mock, no spy.
+ * showSettlementTransactionBudget) at a REAL PrismaClient with query-event logging. No mock,
+ * no spy.
  *
- * It also proves the detector can fail: a raw statement that names a retired column, in a
- * SELECT list or an INSERT column list, is flagged. (The old control, a client built without
- * the omit, cannot show this any more: with the fields gone from the models no Prisma client
- * names them. This file's first version, run on the models that still had the fields, failed on
- * the INSERT column lists of the rider and trainer hires.)
+ * It also proves the detector can fail: a statement that names a retired column, in a SELECT
+ * list, an UPDATE SET or an INSERT column list, is flagged; and the database refuses such a
+ * statement now that the columns are gone.
+ *
+ * Old contract (Equoria-onszr): the four columns were still in the database, each NOT NULL
+ * DEFAULT, and the detector was shown to fail by running raw statements that named them. They
+ * are gone, so those statements cannot run; the detector is shown on statement text instead.
  */
 
 import { describe, it, expect, afterAll } from '@jest/globals';
@@ -43,7 +43,7 @@ const appClientHandle = new Proxy(
 );
 globalThis.__prisma = appClientHandle;
 
-const { default: prisma, PrismaClient, sharedClientOmit } = await import('../../packages/database/prismaClient.mjs');
+const { default: prisma, PrismaClient } = await import('../../packages/database/prismaClient.mjs');
 const { buildDatabaseUrl } = await import('../../packages/database/dbPoolConfig.mjs');
 
 const clientOptions = {
@@ -51,12 +51,10 @@ const clientOptions = {
   log: [{ emit: 'event', level: 'query' }],
   errorFormat: 'minimal',
 };
-observedClient = new PrismaClient({ ...clientOptions, omit: sharedClientOmit });
-const controlClient = new PrismaClient(clientOptions);
+observedClient = new PrismaClient(clientOptions);
 
 const { createQueryEventRecorder } = await import('./helpers/queryEventRecorder.mjs');
 const recorder = createQueryEventRecorder(observedClient);
-const controlRecorder = createQueryEventRecorder(controlClient);
 
 const { default: request } = await import('supertest');
 const { default: app } = await import('../app.mjs');
@@ -85,7 +83,6 @@ cleanup.add(() => prisma.rider.deleteMany({ where: { userId: { in: userIds } } }
 cleanup.add(() => prisma.trainer.deleteMany({ where: { userId: { in: userIds } } }), 'trainers');
 cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'users');
 cleanup.add(async () => {
-  await controlClient.$disconnect();
   await observedClient.$disconnect();
 }, 'clients');
 afterAll(() => cleanup.run(), 60000);
@@ -141,10 +138,10 @@ async function makeHorse(userId) {
 // statement that touches the riders table must name neither retired Rider column in any of those;
 // the same for trainers.
 //
-// The INSERT column list is the part the shared client's omit cannot reach: the query engine
-// writes each modeled field's schema `@default` there. It stays clean only because the four
-// fields are gone from the Rider and Trainer models (the column-drop deploy, Equoria-f96c0,
-// follows once this is live), so the database's own NOT NULL DEFAULT fills them.
+// The INSERT column list is the part a read-side omit could never reach: the query engine writes
+// each modeled field's schema `@default` there. It stays clean because the four fields are gone
+// from the Rider and Trainer models (Equoria-onszr); the columns themselves are now gone too
+// (Equoria-f96c0), so a statement that names one would be rejected by the database.
 const touchesRider = sql => /"riders"/.test(sql);
 const touchesTrainer = sql => /"trainers"/.test(sql);
 const riderLeak = /"weeklyRate"|"experience"/;
@@ -157,46 +154,52 @@ function leaks(statements) {
 }
 
 describe('the detector can fail', () => {
-  it('a statement that names a retired column, in a SELECT list or an INSERT column list, is flagged', async () => {
-    // The columns still exist in the database, so a raw statement can name them; the Prisma
-    // models no longer do, so no model query can. The detector must catch the raw one.
-    const { statements } = await controlRecorder.measure(async () => {
-      await controlClient.$queryRawUnsafe(
-        'SELECT "riders"."weeklyRate", "riders"."experience" FROM "riders" WHERE "riders"."firstName" = $1',
-        PREFIX,
-      );
-      await controlClient.$queryRawUnsafe(
-        'SELECT "trainers"."sessionRate", "trainers"."experience" FROM "trainers" WHERE "trainers"."firstName" = $1',
-        PREFIX,
-      );
-      await controlClient.$queryRawUnsafe(
-        'INSERT INTO "public"."riders" ("firstName","lastName","personality","weeklyRate","experience","updatedAt") ' +
-          'SELECT $1::text,$1::text,$2::text,200,0,now() WHERE false',
-        PREFIX,
-        'daring',
-      );
-    });
-    const found = leaks(statements);
-    expect(found.length).toBe(3);
+  it('a statement that names a retired column, in a SELECT list, an UPDATE SET or an INSERT column list, is flagged', () => {
+    const found = leaks([
+      'SELECT "riders"."weeklyRate", "riders"."experience" FROM "riders" WHERE "riders"."firstName" = $1',
+      'SELECT "trainers"."sessionRate", "trainers"."experience" FROM "trainers" WHERE "trainers"."firstName" = $1',
+      'INSERT INTO "public"."riders" ("firstName","lastName","personality","weeklyRate","experience","updatedAt") VALUES ($1,$2,$3,200,0,now())',
+      'UPDATE "public"."trainers" SET "sessionRate" = $1 WHERE ("trainers"."id" = $2)',
+      'SELECT "riders"."id", "riders"."starLevel" FROM "riders" WHERE "riders"."userId" = $1',
+      'SELECT "horses"."id" FROM "horses" WHERE "horses"."userId" = $1',
+    ]);
+    expect(found.length).toBe(4);
     expect(found.some(sql => /"riders"\."weeklyRate"/.test(sql))).toBe(true);
     expect(found.some(sql => /"riders"\."experience"/.test(sql))).toBe(true);
     expect(found.some(sql => /"trainers"\."sessionRate"/.test(sql))).toBe(true);
     expect(found.some(sql => /"trainers"\."experience"/.test(sql))).toBe(true);
     expect(found.some(sql => /INSERT INTO "public"\."riders" \([^)]*"weeklyRate"/.test(sql))).toBe(true);
+    expect(found.some(sql => /UPDATE "public"\."trainers" SET "sessionRate"/.test(sql))).toBe(true);
   });
 
-  it('the four columns are still in the database, each with a default, so an INSERT that leaves them out succeeds', async () => {
-    const columns = await controlClient.$queryRawUnsafe(
-      `SELECT is_nullable AS "isNullable", column_default AS "columnDefault" FROM information_schema.columns
+  it('the four columns are gone from the database, and the database refuses a statement that names one', async () => {
+    const columns = await prisma.$queryRawUnsafe(
+      `SELECT table_name AS "tableName", column_name AS "columnName" FROM information_schema.columns
        WHERE table_schema = 'public' AND (
          (table_name = 'riders' AND column_name IN ('weeklyRate', 'experience')) OR
          (table_name = 'trainers' AND column_name IN ('sessionRate', 'experience')))`,
     );
-    expect(columns.length).toBe(4);
-    for (const column of columns) {
-      expect(column.isNullable).toBe('NO');
-      expect(column.columnDefault).not.toBeNull();
-    }
+    expect(columns).toEqual([]);
+
+    // The columns the game still uses are there, so the empty result above is not an empty schema.
+    const kept = await prisma.$queryRawUnsafe(
+      `SELECT table_name AS "tableName", column_name AS "columnName" FROM information_schema.columns
+       WHERE table_schema = 'public' AND column_name = 'starLevel' AND table_name IN ('riders', 'trainers')`,
+    );
+    expect(kept.length).toBe(2);
+
+    const refusal = async statement => {
+      try {
+        await prisma.$queryRawUnsafe(statement);
+      } catch (error) {
+        return String(error.message);
+      }
+      return null;
+    };
+    expect(await refusal('SELECT "weeklyRate" FROM "riders" LIMIT 1')).toMatch(/weeklyRate/);
+    expect(await refusal('SELECT "experience" FROM "riders" LIMIT 1')).toMatch(/experience/);
+    expect(await refusal('SELECT "sessionRate" FROM "trainers" LIMIT 1')).toMatch(/sessionRate/);
+    expect(await refusal('SELECT "experience" FROM "trainers" LIMIT 1')).toMatch(/experience/);
   });
 });
 
@@ -249,7 +252,12 @@ describe('rider paths send no retired column', () => {
       expect(status.status).toBe(200);
       const paid = await post(`/api/v1/riders/${unpaid.id}/pay`);
       expect(paid.status).toBe(200);
+      expect(paid.body.data.paid).toEqual({ riderId: unpaid.id, amount: 400 });
     });
+
+    // Payment history keeps the level price the rider was paid (an Advanced rider's week is 400).
+    const payments = await prisma.riderSalaryPayment.findMany({ where: { riderId: unpaid.id } });
+    expect(payments.map(payment => payment.amount)).toEqual([400]);
 
     // Not vacuous: the paths really queried and wrote the Rider table.
     expect(statements.filter(touchesRider).length).toBeGreaterThan(5);

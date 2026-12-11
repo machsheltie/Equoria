@@ -256,9 +256,10 @@ describe("a rider's weekly payday charges the level price", () => {
         starLevel: 'novice',
       },
     });
-    // The rate this rider was hired at before star levels. The column is no longer a Prisma
-    // field (Equoria-onszr) but still holds the old number until Equoria-f96c0 drops it.
-    await prisma.$executeRaw`UPDATE "riders" SET "weeklyRate" = 250 WHERE "id" = ${rider.id}`;
+    // Old contract: this rider first got the rate it was hired at before star levels (250)
+    // through raw SQL, to show payday charges the level price and not that number. The stored
+    // column is dropped (Equoria-f96c0, owner ruling 2026-12-03 #3), so no stored rate can exist;
+    // payday still charges the level price below.
 
     const res = await send('post', `/api/v1/riders/${rider.id}/pay`, token);
 
@@ -342,9 +343,10 @@ describe("a trainer's session charges the level price", () => {
       horseId: horse.id,
     });
     expect(hired.status).toBe(201);
-    // The rate a trainer was hired at before star levels.
-    // (No longer a Prisma field, Equoria-onszr; the column still holds the old number.)
-    await prisma.$executeRaw`UPDATE "trainers" SET "sessionRate" = 175 WHERE "userId" = ${user.id}`;
+    // Old contract: this trainer first got the rate it was hired at before star levels (175)
+    // through raw SQL, to show training charges the level price and not that number. The stored
+    // column is dropped (Equoria-f96c0, owner ruling 2026-12-03 #3), so no stored rate can exist;
+    // training still charges the level price below.
 
     const res = await send('post', '/api/v1/training/train', token, {
       horseId: horse.id,

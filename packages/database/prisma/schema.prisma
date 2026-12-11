@@ -1444,10 +1444,9 @@ model Rider {
   /// dropped (owner rulings 2026-10-29, q282/q283; migration
   /// 20261031140000_riders_retire_skill_level_and_speciality).
   starLevel    String            @default("rookie")
-  // Retired (owner ruling 2026-12-03 #3, Equoria-2yb2b.3, Equoria-onszr): the "weeklyRate" and
-  // "experience" columns are no longer modeled. They stay in the table, each NOT NULL DEFAULT
-  // (200 and 0, migration 20260224113755_add_rider_trainer_system), until Equoria-f96c0 drops them
-  // in its own later deploy; the DB default fills them on an INSERT, so Prisma never names them.
+  // Retired (owner ruling 2026-12-03 #3, Equoria-2yb2b.3): the "weeklyRate" and "experience"
+  // columns were taken out of this model by Equoria-onszr and dropped from the table by
+  // migration 20261211120000_staff_drop_retired_experience_and_rates (Equoria-f96c0).
   // A rider's week costs staffLevelFee(starLevel) (backend/constants/staffLevels.mjs); NPC staff
   // earn no XP.
   /// Career weeks accumulated
@@ -1629,10 +1628,9 @@ model Trainer {
   starLevel    String              @default("rookie")
   /// Preferred discipline specialty
   speciality   String
-  // Retired (owner ruling 2026-12-03 #3, Equoria-2yb2b.3, Equoria-onszr): the "sessionRate" and
-  // "experience" columns are no longer modeled. They stay in the table, each NOT NULL DEFAULT
-  // (150 and 0, migration 20260224113755_add_rider_trainer_system), until Equoria-f96c0 drops them
-  // in its own later deploy; the DB default fills them on an INSERT, so Prisma never names them.
+  // Retired (owner ruling 2026-12-03 #3, Equoria-2yb2b.3): the "sessionRate" and "experience"
+  // columns were taken out of this model by Equoria-onszr and dropped from the table by
+  // migration 20261211120000_staff_drop_retired_experience_and_rates (Equoria-f96c0).
   // A training session costs staffLevelFee(starLevel) (backend/constants/staffLevels.mjs); NPC
   // staff earn no XP.
   /// Career weeks accumulated

@@ -115,9 +115,9 @@ function applyHorseSexExtension(client) {
 // The retired Rider.weeklyRate, Rider.experience, Trainer.sessionRate and Trainer.experience
 // (owner ruling 2026-12-03 #3, Equoria-2yb2b.3) are not listed here: they are no longer fields of
 // the Rider and Trainer models (Equoria-onszr), so Prisma names them in no SELECT, RETURNING or
-// INSERT column list. Their database columns stay, each NOT NULL DEFAULT, until Equoria-f96c0
-// drops them in its own later deploy, so a server still running at that moment reads and writes
-// nothing the drop removes. (The groom keeps its own experience and sessionRate columns.)
+// INSERT column list. The database columns are dropped too (Equoria-f96c0, migration
+// 20261211120000_staff_drop_retired_experience_and_rates). (The groom keeps its own experience
+// and sessionRate columns.)
 export const sharedClientOmit = {
   horse: { trait: true },
 };
