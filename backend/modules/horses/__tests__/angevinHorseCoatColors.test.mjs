@@ -1,0 +1,99 @@
+/**
+ * Angevin horse coat colors (Equoria-bbobt). The bead's targets, as shares of the whole
+ * generated breed:
+ *   Bay 95%    Standard 46.55, Golden 8.55, Blood 11.4, Copper 8.55, Mahogany 15.2, Honey 4.75, Wild 0
+ *   Unknown 5% (no named colour)
+ * The 5% unknown is spread over the only named base colour, so every starting horse is bay and each
+ * shade is its target divided by 0.95 (49 / 9 / 12 / 9 / 16 / 5 of the bay family): the documented
+ * default pending Q-DESK-663. The historical Angevin population has no period frequency table or
+ * genotype evidence: these odds are an Equoria reconstruction (game estimates), never observations,
+ * and are never shown to players.
+ * Representation: E/E with A/a or A/A, no chestnut, black, cream, dun, gray, roan or pinto among
+ * starting horses. Breeding keeps any non-lethal genotype whose alleles both belong to the breed, so
+ * a foal of two A/a parents can be a/a (black); this test covers starting horses only. Wild Bay has
+ * no shade weight, so it never rolls.
+ *
+ * Drives the real generator and color engine with the breed's real seed file profile and a
+ * seeded RNG, so every run checks the same reproducible sample.
+ */
+import { describe, it, expect, beforeAll } from '@jest/globals';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
+import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Angevin horse.txt');
+const rolls = 100000;
+
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+describe('Angevin horse coat colors (Equoria-bbobt)', () => {
+  let profile;
+  const counts = new Map();
+  const flags = new Set();
+
+  beforeAll(() => {
+    ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Angevin horse.txt'));
+    const rng = seededRng(20261211);
+    for (let i = 0; i < rolls; i++) {
+      const phenotype = calculateBreedPhenotype(generateGenotype(profile, rng), profile, rng);
+      for (const flag of [
+        'isAppaloosa',
+        'isWhite',
+        'hasFrameOvero',
+        'hasSabino',
+        'hasSplash',
+        'isBrindle',
+        'hasTobiano',
+      ]) {
+        if (phenotype[flag]) {
+          flags.add(flag);
+        }
+      }
+      counts.set(phenotype.colorName, (counts.get(phenotype.colorName) ?? 0) + 1);
+    }
+  });
+
+  const share = names => names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls;
+  // The sample is fixed by the seed, so a tolerance is a statement about the fit, not about luck.
+  const near = (names, percent, tolerance) =>
+    expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
+
+  it('rolls only bay coats, and no pattern or overlay flags', () => {
+    expect([...counts.keys()].filter(name => !bayNames.includes(name))).toEqual([]);
+    expect([...flags]).toEqual([]);
+  });
+
+  it('rolls the headline family: all bay (95 plus the unknown 5 spread over it)', () => {
+    near(bayNames, 100, 0.01);
+  });
+
+  it('rolls each bay shade at its share of the whole breed (target / 0.95)', () => {
+    near(['Standard Bay'], 49, 0.5);
+    near(['Golden Bay'], 9, 0.3);
+    near(['Blood Bay'], 12, 0.3);
+    near(['Copper Bay'], 9, 0.3);
+    near(['Mahogany Bay'], 16, 0.4);
+    near(['Honey Bay'], 5, 0.3);
+  });
+
+  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
+    expect(counts.has('Wild Bay')).toBe(false);
+    expect(profile.shadeBias.Bay.wild).toBeUndefined();
+  });
+
+  it('keeps the seed file to base color: every other locus has exactly one allowed pair', () => {
+    for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
+      if (locus !== 'A_Agouti') {
+        expect([locus, pairs.length]).toEqual([locus, 1]);
+      }
+    }
+    expect(profile.allowedAlleles.E_Extension).toEqual(['E/E']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/a', 'A/A']);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay']);
+  });
+});
