@@ -14,6 +14,7 @@
  * 'Mongolian Horse' -> 315; Equoria-rx96z (2026-12-11) added
  * 'Shandan Horse' -> 316; Equoria-gawd4 (2026-12-11) added
  * 'Ujumqin Horse' -> 317; Equoria-hsh5n (2026-12-11) added
- * 'Tibetan Pony' -> 318. Each further 'Add <breed>' bead adds one here.
+ * 'Tibetan Pony' -> 318; Equoria-phbfq (2026-12-11) added
+ * 'Yushu Horse' -> 319. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 318;
+export const breedRosterCount = 319;
