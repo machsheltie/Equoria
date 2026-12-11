@@ -16048,5 +16048,55 @@
       "mean": 19,
       "std": 3
     }
+  },
+  "Anadolu Pony": {
+    "speed": {
+      "mean": 15,
+      "std": 3
+    },
+    "stamina": {
+      "mean": 20,
+      "std": 3
+    },
+    "agility": {
+      "mean": 16,
+      "std": 3
+    },
+    "balance": {
+      "mean": 17,
+      "std": 3
+    },
+    "precision": {
+      "mean": 14,
+      "std": 3
+    },
+    "intelligence": {
+      "mean": 16,
+      "std": 3
+    },
+    "boldness": {
+      "mean": 17,
+      "std": 3
+    },
+    "flexibility": {
+      "mean": 14,
+      "std": 3
+    },
+    "obedience": {
+      "mean": 15,
+      "std": 3
+    },
+    "focus": {
+      "mean": 16,
+      "std": 3
+    },
+    "endurance": {
+      "mean": 20,
+      "std": 3
+    },
+    "strength": {
+      "mean": 16,
+      "std": 3
+    }
   }
 }
