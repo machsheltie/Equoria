@@ -22,6 +22,8 @@ import Currency from '@/components/ui/Currency';
 import { Button } from '@/components/ui/button';
 import { InlineError, SectionLoading } from '@/components/ui/state';
 import { userMessageFor } from '@/lib/http/userMessage';
+import { useCustomBarns } from '@/hooks/api/useCustomBarns';
+import { horsesForActiveBarn } from './activeBarnHorseFilter';
 
 interface SelectedEntry {
   show: { id: number; name: string; entryFee: number };
@@ -37,6 +39,11 @@ const ConformationShowsPanel = (): JSX.Element => {
     isFetching,
   } = useCompetitions();
   const { data: horses = [] } = useHorses();
+  const { data: customBarnRoster } = useCustomBarns();
+  const entryHorses = useMemo(
+    () => horsesForActiveBarn(horses, customBarnRoster),
+    [horses, customBarnRoster]
+  );
   const [selectedShowId, setSelectedShowId] = useState<number | ''>('');
   const [selectedHorseId, setSelectedHorseId] = useState<number | ''>('');
   const [entry, setEntry] = useState<SelectedEntry | null>(null);
@@ -49,7 +56,7 @@ const ConformationShowsPanel = (): JSX.Element => {
   const openEntryModal = () => {
     if (typeof selectedShowId !== 'number' || typeof selectedHorseId !== 'number') return;
     const show = conformationShows.find((s) => s.id === selectedShowId);
-    const horse = horses.find((h) => h.id === selectedHorseId);
+    const horse = entryHorses.find((h) => h.id === selectedHorseId);
     if (!show || !horse) return;
     setEntry({
       show: { id: show.id, name: show.name, entryFee: show.entryFee },
@@ -77,7 +84,7 @@ const ConformationShowsPanel = (): JSX.Element => {
             data-testid="conformation-horse-select"
           >
             <option value="">Select a horse…</option>
-            {horses.map((h) => (
+            {entryHorses.map((h) => (
               <option key={h.id} value={h.id}>
                 {h.name}
               </option>

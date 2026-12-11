@@ -27,6 +27,7 @@ import { Surface } from '@/components/ui/Surface';
 import Currency from '@/components/ui/Currency';
 import EmptyState from '@/components/ui/EmptyState';
 import { HorseCard } from '@/components/horse/HorseCard';
+import { CustomBarnRail } from '@/components/horse/CustomBarnRail';
 import { CareChip } from '@/components/common/CareChip';
 import { careChipStatus, trainingCooldownChip } from '@/lib/utils/care-status-utils';
 import { getHorseImage } from '@/lib/breed-images';
@@ -38,6 +39,7 @@ import { isFemaleHorseSex, isMaleHorseSex } from '@/lib/utils';
 import { retirementAgeYears } from '@/lib/horseAgePolicy';
 import type { HorseCardData } from '@/lib/api-client';
 import type { SimpleHorseStats } from '@/lib/api/types';
+import { useCustomBarns } from '@/hooks/api/useCustomBarns';
 
 /** Resolve a stat from the horse's flat stat columns — used by list view's top-stat reducer. */
 function getStat(horse: HorseCardData, stat: keyof SimpleHorseStats): number {
@@ -111,6 +113,7 @@ const horsesPerPage = 12;
 const StableView = () => {
   const navigate = useNavigate();
   const { data: horsesData, isLoading, isError, error, refetch } = useHorses();
+  const { data: customBarnRoster } = useCustomBarns();
   const { data: profileData } = useProfile();
   const [viewMode, setViewMode] = useState<'grid' | 'list'>(() => {
     const stored = localStorage.getItem('stableViewMode');
@@ -135,6 +138,9 @@ const StableView = () => {
   // The page number belongs to one category: switching category starts at its
   // first page (Equoria-t1vz2), so Next never steps from another tab's page.
   const [activeCategory, setActiveCategory] = useState('all');
+  const selectedCustomBarnId = activeCategory.startsWith('custom:')
+    ? Number(activeCategory.slice('custom:'.length))
+    : null;
   const handleCategoryChange = (category: string) => {
     setActiveCategory(category);
     setCurrentPage(1);
@@ -166,7 +172,12 @@ const StableView = () => {
   const filtered = sortHorses(
     (horsesData ?? []).filter(
       (horse) =>
-        (activeCategory === 'all' || getHorseCategory(horse) === activeCategory) &&
+        (activeCategory === 'all' ||
+          (selectedCustomBarnId !== null
+            ? customBarnRoster?.barns
+                .find((barn) => barn.id === selectedCustomBarnId)
+                ?.horses.some((barnHorse) => barnHorse.id === horse.id) === true
+            : getHorseCategory(horse) === activeCategory)) &&
         (!foldedSearch || foldHorseSearchText(horse.name).includes(foldedSearch))
     ),
     sortOrder
@@ -488,6 +499,13 @@ const StableView = () => {
 
       {/* Main content — tabbed horse grid */}
       <div className="mt-2">
+        {customBarnRoster && customBarnRoster.slots > 0 && (
+          <CustomBarnRail
+            roster={customBarnRoster}
+            selectedBarnId={selectedCustomBarnId}
+            onSelectBarn={(barnId) => handleCategoryChange(`custom:${barnId}`)}
+          />
+        )}
         <p className="sr-only" role="status">
           {showRosterControls &&
             `${filtered.length} horse${filtered.length !== 1 ? 's' : ''} found`}
@@ -514,6 +532,7 @@ const StableView = () => {
           </div>
         )}
         <CanonicalTabs tabs={tabs} value={activeCategory} onValueChange={handleCategoryChange} />
+        {selectedCustomBarnId !== null && renderHorseList()}
       </div>
     </PageContainer>
   );

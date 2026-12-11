@@ -1,0 +1,132 @@
+.custom-barn-rail {
+  margin: var(--space-3) var(--space-4) var(--space-4);
+  padding: var(--space-4);
+  color: var(--text-primary);
+  background: linear-gradient(90deg, var(--alpha-gold-primary-8), transparent), var(--bg-midnight);
+  border-block: 1px solid var(--alpha-gold-primary-30);
+  box-shadow: var(--shadow-subtle);
+}
+
+.custom-barn-rail__heading,
+.custom-barn-rail__tools,
+.custom-barn-rail__tabs,
+.custom-barn-rail form > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.custom-barn-rail__heading {
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.custom-barn-rail h2 {
+  margin: 0;
+  color: var(--gold-light);
+  font: 600 var(--text-lg) var(--font-body);
+}
+
+.custom-barn-rail p {
+  margin: var(--space-1) 0 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.custom-barn-rail button,
+.custom-barn-rail input,
+.custom-barn-rail select {
+  min-height: 44px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-muted);
+  font: inherit;
+}
+
+.custom-barn-rail button {
+  padding: var(--space-2) var(--space-3);
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  cursor: pointer;
+}
+
+.custom-barn-rail button:hover,
+.custom-barn-rail button:focus-visible,
+.custom-barn-rail button.is-selected {
+  border-color: var(--gold-primary);
+  outline: none;
+}
+
+.custom-barn-rail button:focus-visible,
+.custom-barn-rail input:focus-visible,
+.custom-barn-rail select:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--gold-bright),
+    0 0 0 4px var(--bg-deep-space);
+}
+
+.custom-barn-rail button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.custom-barn-rail__tabs button {
+  display: grid;
+  text-align: left;
+}
+
+.custom-barn-rail__tabs small {
+  color: var(--gold-light);
+}
+
+.custom-barn-rail__tools {
+  align-items: end;
+  margin-top: var(--space-4);
+}
+
+.custom-barn-rail form {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.custom-barn-rail label {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.custom-barn-rail input,
+.custom-barn-rail select {
+  padding: var(--space-2) var(--space-3);
+  color: var(--text-primary);
+  background: var(--bg-deep-space);
+}
+
+.custom-barn-rail__primary {
+  color: var(--bg-deep-space) !important;
+  background: linear-gradient(135deg, var(--gold-primary), var(--gold-light)) !important;
+  border-color: var(--gold-light) !important;
+  box-shadow: var(--shadow-button);
+  font-weight: 600 !important;
+}
+
+.custom-barn-rail__error {
+  color: var(--role-danger-text) !important;
+}
+
+@media (max-width: 640px) {
+  .custom-barn-rail {
+    margin-inline: 0;
+  }
+
+  .custom-barn-rail__tools,
+  .custom-barn-rail form,
+  .custom-barn-rail form > div {
+    width: 100%;
+  }
+
+  .custom-barn-rail input,
+  .custom-barn-rail select,
+  .custom-barn-rail button {
+    flex: 1 1 100%;
+  }
+}

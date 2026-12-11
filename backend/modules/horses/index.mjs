@@ -44,6 +44,7 @@ export { genericDefaults, generateGenotype } from './services/genotypeGeneration
 export { isDefaultSignature } from './services/defaultGenotypeSignature.mjs';
 export { withoutHiddenGenotype } from './services/publicGenotypeView.mjs';
 export { createHorse } from './services/horseCreation.mjs';
+export { claimHorseOwnershipTx, pinHorseOwnerTx } from './services/horseOwnershipService.mjs';
 // Genetics slice 2 (Equoria-8xxnf): every write of colorGenotype outside this module spreads these fields.
 export {
   appearanceGenomeWriteFields,

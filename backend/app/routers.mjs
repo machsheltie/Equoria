@@ -38,6 +38,9 @@ import pingRoute from '../modules/health/routes/ping.mjs';
 import authRoutes from '../modules/auth/routes/authRoutes.mjs';
 import authenticatedAuthRoutes from '../modules/auth/routes/authenticatedAuthRoutes.mjs';
 import horseRoutes from '../modules/horses/routes/horseRoutes.mjs';
+import customBarnRoutes, {
+  adminCustomBarnRouter,
+} from '../modules/horses/routes/customBarnRoutes.mjs';
 import breedRoutes from '../modules/horses/routes/breedRoutes.mjs';
 // Equoria-7p4xe: GET-only public breed router for the unauthenticated
 // onboarding mount. The full breedRoutes (which contains the admin-gated
@@ -238,6 +241,7 @@ export function buildRouters() {
   authRouter.use('/horses', horseDisciplineScoresRoutes);
   authRouter.use('/horses', horseStaffFamiliarityRoutes);
   authRouter.use('/horses', horseRoutes);
+  authRouter.use('/custom-barns', customBarnRoutes);
   authRouter.use('/users', bankUserTransactionsRoutes);
   authRouter.use('/users', userRoutes);
   authRouter.use('/avatar', avatarRoutes);
@@ -314,6 +318,7 @@ export function buildRouters() {
   // ADMIN ROUTES (Admin role required)
   // Equoria-wbt8l: the News Desk; per-type rules live in the news module.
   adminRouter.use('/news', newsDeskRoutes);
+  adminRouter.use('/custom-barns', adminCustomBarnRouter);
   adminRouter.use('/', adminRoutes);
 
   // STAFF ROUTES (Equoria-puj1e.1) — the Steward's Office API. Deliberately

@@ -29,7 +29,7 @@ import logger from '../../../utils/logger.mjs';
 import { gestationDays } from '../../../constants/time.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
-import { validateBreedingPair, pregnancyClaimData } from '../../horses/index.mjs';
+import { validateBreedingPair, pregnancyClaimData, pinHorseOwnerTx } from '../../horses/index.mjs';
 import {
   InsufficientFundsError,
   TransferPayeeNotFoundError,
@@ -152,11 +152,12 @@ export async function requestPrivateStud(req, res) {
             }
           };
           const pinDam = async () => {
-            const pinned = await tx.horse.updateMany({
-              where: { id: damId, userId: requesterId, inFoalSinceDate: null },
-              data: { userId: requesterId },
+            const pinned = await pinHorseOwnerTx(tx, {
+              horseId: damId,
+              ownerId: requesterId,
+              guard: { inFoalSinceDate: null },
             });
-            if (pinned.count !== 1) {
+            if (pinned !== 1) {
               throw new ClaimLost('DAM');
             }
           };
@@ -374,11 +375,12 @@ export async function approveStudRequest(req, res) {
 
           // ── Horses second, ascending id ──
           const pinSire = async () => {
-            const pinned = await tx.horse.updateMany({
-              where: { id: sire.id, userId: approverId, studStatus: privateStud },
-              data: { userId: approverId },
+            const pinned = await pinHorseOwnerTx(tx, {
+              horseId: sire.id,
+              ownerId: approverId,
+              guard: { studStatus: privateStud },
             });
-            if (pinned.count !== 1) {
+            if (pinned !== 1) {
               throw new Decline(
                 'stallionUnavailable',
                 'The stallion is no longer at private stud.',

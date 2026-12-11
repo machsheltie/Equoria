@@ -24,6 +24,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
+import { pinHorseOwnerTx } from '../services/horseOwnershipService.mjs';
 
 /** Failures thrown out of the claim transaction; mapped to a response after rollback. */
 function claimFailure(code, details = {}) {
@@ -123,11 +124,12 @@ export async function createFoal(req, res) {
       prisma.$transaction(
         async tx => {
           const pinSire = async () => {
-            const pinned = await tx.horse.updateMany({
-              where: { id: sire.id, userId: ownerId, sex: 'Stallion' },
-              data: { userId: ownerId },
+            const pinned = await pinHorseOwnerTx(tx, {
+              horseId: sire.id,
+              ownerId,
+              guard: { sex: 'Stallion' },
             });
-            if (pinned.count !== 1) {
+            if (pinned !== 1) {
               throw claimFailure('sireNotOwned');
             }
           };

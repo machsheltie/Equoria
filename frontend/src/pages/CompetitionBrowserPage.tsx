@@ -34,6 +34,8 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { SectionLoading, ErrorState } from '@/components/ui/state';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/game';
 import { useShowField } from '@/hooks/api/useShowField';
+import { useCustomBarns } from '@/hooks/api/useCustomBarns';
+import { horsesForActiveBarn } from '@/components/competition/activeBarnHorseFilter';
 
 // Equoria-8g4n (31F-FE-3): the unified browser exposes ridden and
 // conformation shows as tabs so testers reach both from one surface. Tab
@@ -105,6 +107,11 @@ const CompetitionBrowserPage = (): JSX.Element => {
     [data]
   );
   const { data: horses = [] } = useHorses();
+  const { data: customBarnRoster } = useCustomBarns();
+  const entryHorses = useMemo(
+    () => horsesForActiveBarn(horses, customBarnRoster),
+    [horses, customBarnRoster]
+  );
   const { refetchProfile } = useAuth();
   const queryClient = useQueryClient();
 
@@ -271,12 +278,12 @@ const CompetitionBrowserPage = (): JSX.Element => {
       // or a previous modal session) when it's still in the user's roster.
       // Otherwise fall back to the first owned horse.
       setSelectedHorseId((current) => {
-        if (current !== '' && horses.some((h) => h.id === current)) return current;
-        return horses[0]?.id ?? '';
+        if (current !== '' && entryHorses.some((h) => h.id === current)) return current;
+        return entryHorses[0]?.id ?? '';
       });
       setEntryError(undefined);
     },
-    [data, horses]
+    [data, entryHorses]
   );
 
   const handleEnterCompetition = useCallback(
@@ -464,7 +471,7 @@ const CompetitionBrowserPage = (): JSX.Element => {
         onClose={() => setSelectedCompetition(null)}
         competition={selectedCompetition}
         onEnter={handleEnterCompetition}
-        entryHorses={horses.map((horse) => ({ id: horse.id, name: horse.name }))}
+        entryHorses={entryHorses.map((horse) => ({ id: horse.id, name: horse.name }))}
         selectedHorseId={selectedHorseId}
         onSelectedHorseIdChange={setSelectedHorseId}
         isSubmitting={enterCompetition.isPending}

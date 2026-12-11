@@ -50,6 +50,7 @@ import {
   generateMarkings,
   generateTemperamentWithDefault,
   breedBirthDisciplineScores,
+  claimHorseOwnershipTx,
 } from '../../horses/index.mjs';
 
 // ── Horse Trader store constants ──────────────────────────────────────────────
@@ -240,17 +241,17 @@ export async function buyHorse(req, res) {
           }
 
           // ── Guarded claim on the LISTING (the commit point) ────────
-          // Equoria-6p398.4: the predicate pins the exact seller, price and
-          // sale state read above. An intervening purchase, relist or reprice
-          // changes one of them, transferResult.count !== 1, and the whole
-          // transaction rolls back as a 409 — never re-aimed at a different
-          // seller, never charged a newly raised price.
-          const transferResult = await tx.horse.updateMany({
-            where: { id: horseId, forSale: true, userId: sellerId, salePrice },
-            data: { userId: buyerId, forSale: false, salePrice: 0 },
+          // Equoria-6p398.4: pin the seller, price and sale state so an intervening
+          // listing change rolls back as a 409 instead of re-aiming the purchase.
+          const transferCount = await claimHorseOwnershipTx(tx, {
+            horseId,
+            fromUserId: sellerId,
+            toUserId: buyerId,
+            guard: { forSale: true, salePrice },
+            data: { forSale: false, salePrice: 0 },
           });
 
-          if (transferResult.count !== 1) {
+          if (transferCount !== 1) {
             throw Object.assign(new Error('This listing changed before your purchase completed'), {
               statusCode: 409,
             });

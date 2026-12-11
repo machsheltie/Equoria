@@ -36,6 +36,8 @@ model User {
   level            Int               @default(1)
   /// Experience points toward next level
   xp               Int               @default(0)
+  /// Permanent Premium Shop entitlement: each slot may hold one reusable custom barn.
+  customBarnSlots  Int               @default(0)
   /// User role for access control
   role             String            @default("user")
   /// JSON object for customizable settings (theme, preferences, etc.)
@@ -55,6 +57,7 @@ model User {
   /// above is the LIVE staff (Groom.userId); this is the history.
   groomEngagements        GroomEngagement[]
   horses                  Horse[]
+  customBarns             CustomBarn[]
   riders                  Rider[]
   riderSalaryPayments     RiderSalaryPayment[]
   riderAssignments        RiderAssignment[]
@@ -254,6 +257,7 @@ model Horse {
   tack                    Json?                 @default("{}")
   age                     Int?
   userId                  String?
+  customBarnId            Int?
   trainingCooldown        DateTime?
   // Equoria-8nmxm: Horse.earnings (Decimal) removed by migration
   // 20260529150000_8nmxm_drop_horse_earnings_column. The Int column
@@ -319,6 +323,7 @@ model Horse {
   sire                    Horse?                @relation("SireLineage", fields: [sireId], references: [id], onDelete: Restrict)
   sireOffspring           Horse[]               @relation("SireLineage")
   user                    User?                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  customBarn              CustomBarn?           @relation(fields: [customBarnId, userId], references: [id, userId], onDelete: Restrict, onUpdate: Restrict)
   trainingLogs            TrainingLog[]
   horseSales              HorseSale[]
   showEntries             ShowEntry[]
@@ -329,6 +334,7 @@ model Horse {
   hallOfFameInduction     HallOfFameInduction?
 
   @@index([userId])
+  @@index([customBarnId])
   @@index([breedId])
   /// Equoria-y3nia: the Overall horse points and earnings boards.
   @@index([horseXp])
@@ -498,6 +504,19 @@ model Horse {
   @@index([userId, createdAt], map: "idx_horses_userid_createdat")
   @@index([disciplineScores], map: "idx_horses_discipline_scores_filter", type: Gin)
   @@map("horses")
+}
+
+model CustomBarn {
+  id        Int      @id @default(autoincrement())
+  userId    String
+  name      String
+  isActive  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  horses    Horse[]
+
+  @@unique([id, userId])
+  @@index([userId, createdAt, id])
 }
 
 model Groom {

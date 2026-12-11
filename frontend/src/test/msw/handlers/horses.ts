@@ -7,6 +7,10 @@ const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
  * Registered after auth, before breeding. First-match-wins order preserved.
  */
 export const horseHandlers = [
+  // Premium custom-barn entitlement defaults to none; feature tests override this.
+  http.get(`${base}/api/v1/custom-barns`, () =>
+    HttpResponse.json({ success: true, data: { slots: 0, barns: [], horses: [] } })
+  ),
   // (Equoria-0fw18) Deleted dead unversioned training handlers
   // (/api/training/check-eligibility, /train, /status/:horseId[/:discipline],
   // /trainable/:userId). The real client calls /api/v1/training/... which the

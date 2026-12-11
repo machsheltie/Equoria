@@ -27,6 +27,7 @@ export {
 // A horse's show ledger, paged: the visitor horse page reads it through
 // app/queries/horseVisitRoutes.mjs (q205: visitors see everything, read-only).
 export { getHorseShowResults } from './services/competitionResultRecord.mjs';
+export { checkEntryEligibility } from './services/entryEligibility.mjs';
 export {
   fragileDisciplineKeys,
   fragilePercent,

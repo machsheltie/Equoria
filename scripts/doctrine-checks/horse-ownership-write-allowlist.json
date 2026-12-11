@@ -1,0 +1,33 @@
+{
+  "_doc": "Shrink-only list of production Horse writes whose data payload cannot be resolved statically. Each entry needs a reason and bead id.",
+  "allowlist": {
+    "backend/modules/auth/controllers/onboardingController.mjs": {
+      "reason": "The payload contains starter appearance fields and temperament; ownership is fixed by the surrounding starter-horse lookup.",
+      "issue": "Equoria-zo8qx"
+    },
+    "backend/modules/breeding/controllers/studBookingController.mjs": {
+      "reason": "pregnancyClaimData contains pregnancy state only and is guarded by the mare owner's userId in the where clause.",
+      "issue": "Equoria-zo8qx"
+    },
+    "backend/modules/breeding/controllers/studRequestController.mjs": {
+      "reason": "pregnancyClaimData contains pregnancy state only; all same-owner userId pins in this controller use pinHorseOwnerTx.",
+      "issue": "Equoria-zo8qx"
+    },
+    "backend/modules/economy/vet/controllers/vetController.mjs": {
+      "reason": "The selected veterinary update payload contains test and health fields only and is owner-guarded in the where clause.",
+      "issue": "Equoria-zo8qx"
+    },
+    "backend/modules/horses/controllers/horseFoalingController.mjs": {
+      "reason": "pregnancyClaimData contains pregnancy state only; the same-owner sire pin uses pinHorseOwnerTx.",
+      "issue": "Equoria-zo8qx"
+    },
+    "backend/scripts/fix-purchased-horse-stats.mjs": {
+      "reason": "The maintenance payload is generated exclusively from the fixed discipline-stat key list.",
+      "issue": "Equoria-zo8qx"
+    },
+    "backend/scripts/fix-store-horse-stats.mjs": {
+      "reason": "The maintenance payload is generated exclusively from existing numeric stat fields.",
+      "issue": "Equoria-zo8qx"
+    }
+  }
+}
