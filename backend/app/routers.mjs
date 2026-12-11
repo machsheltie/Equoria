@@ -76,6 +76,8 @@ import trainerRoutes from '../modules/trainers/routes/trainerRoutes.mjs';
 import vetRoutes from '../modules/economy/vet/routes/vetRoutes.mjs';
 import tackShopRoutes from '../modules/economy/tackShop/routes/tackShopRoutes.mjs';
 import farrierRoutes from '../modules/economy/farrier/routes/farrierRoutes.mjs';
+// Equoria-m1wpx: the player's weekly tasks and reward claim.
+import weeklyRewardRoutes from '../modules/economy/inventory/routes/weeklyRewardRoutes.mjs';
 import feedShopRoutes from '../modules/economy/feedShop/routes/feedShopRoutes.mjs';
 import inventoryRoutes from '../modules/economy/inventory/routes/inventoryRoutes.mjs';
 import forumRoutes from '../modules/community/routes/forumRoutes.mjs';
@@ -269,6 +271,7 @@ export function buildRouters() {
   authRouter.use('/vet', vetRoutes);
   authRouter.use('/tack-shop', tackShopRoutes);
   authRouter.use('/farrier', farrierRoutes);
+  authRouter.use('/weekly-tasks', weeklyRewardRoutes);
   authRouter.use('/feed-shop', feedShopRoutes);
   authRouter.use('/inventory', inventoryRoutes);
   authRouter.use('/forum', forumRoutes);

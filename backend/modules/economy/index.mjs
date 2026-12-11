@@ -48,3 +48,10 @@ export {
   registerCraftedTackDefinitions,
   withCurrentTackEffect,
 } from './tackShop/services/craftedTackPort.mjs';
+
+// Equoria-m1wpx: items a player is given rather than buys (the weekly reward claim calls
+// it; the show-prize writer and the Premium Shop are meant to).
+export {
+  grantInventoryItemTx,
+  InventoryGrantRefusedError,
+} from './inventory/services/inventoryGrant.mjs';

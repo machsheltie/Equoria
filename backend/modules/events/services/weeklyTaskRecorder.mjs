@@ -176,12 +176,15 @@ export async function recordWeeklyTaskProgressTx(tx, event) {
  * Read one player's progress on a week's list.
  * @param {object} db - A Prisma client or transaction client.
  * @param {{ userId: string, weekKey: string }} input
- * @returns {Promise<null | { setId: number, weekKey: string, rewardItemId: string,
- *   claimClosesAt: Date, progress: object, completedAt: Date|null }>} null when the week
+ * @returns {Promise<null | { setId: number, weekKey: string, themeName: string,
+ *   rewardItemId: string, claimClosesAt: Date, progress: object, completedAt: Date|null }>} null when the week
  *   has no published set.
  */
 export async function readWeeklyTaskProgress(db, { userId, weekKey }) {
-  const set = await db.weeklyTaskSet.findUnique({ where: { weekKey }, include: setWithTasks });
+  const set = await db.weeklyTaskSet.findUnique({
+    where: { weekKey },
+    include: { ...setWithTasks, theme: { select: { name: true } } },
+  });
   if (!set) {
     return null;
   }
@@ -195,6 +198,7 @@ export async function readWeeklyTaskProgress(db, { userId, weekKey }) {
   return {
     setId: set.id,
     weekKey: set.weekKey,
+    themeName: set.theme.name,
     rewardItemId: set.rewardItemId,
     claimClosesAt: set.claimClosesAt,
     progress: evaluateSet(set, userId, events),

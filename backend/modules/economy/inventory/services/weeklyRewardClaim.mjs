@@ -1,0 +1,176 @@
+/**
+ * Weekly reward claim (Equoria-m1wpx, slice 3; owner rulings Q-DESK-573, 579, 580).
+ *
+ * A player claims one week's reward once, with one click: any four of the week's five
+ * tasks done (the set's stored unlock count), claimed no later than the set's stored
+ * `claimClosesAt` (the end of the following week). The reward is one piece of that
+ * month's theme tack, fixed by the week's set and shown before the claim.
+ *
+ * One transaction, in this order:
+ *  1. the player's User row lock (the same first lock the shop debit and the show actions
+ *     take), so two claims, or a claim and a purchase, serialise;
+ *  2. progress is read from committed rows after the lock (the recorder's rows are the
+ *     truth; the completion row is only a cache and is written here when it is missing);
+ *  3. a claim that already exists is returned as it was (a retry grants nothing twice);
+ *  4. the unlock count and the deadline are checked;
+ *  5. the claim id is generated before the grant, the claim row (unique per player and
+ *     week) is inserted, and the tack is granted with `originRef` = the claim id, so
+ *     the granted record always names a row that exists (and the fixture-purge seam's
+ *     assumption holds). A failed grant rolls the claim row back with it.
+ *
+ * Nothing here shows odds, genetics or a receipt: the answer names the piece and says
+ * whether it was just granted or had been claimed before.
+ */
+import { randomUUID } from 'node:crypto';
+import prisma from '../../../../../packages/database/prismaClient.mjs';
+import logger from '../../../../utils/logger.mjs';
+import { withRetryableTxMapping } from '../../../../utils/retryableTransaction.mjs';
+import {
+  readWeeklyTaskProgress,
+  isWeeklyTaskWeekKey,
+  weeklyTaskLabel,
+} from '../../../events/index.mjs';
+import { allTackItems } from '../../tackShop/services/tackInventory.mjs';
+import { grantInventoryItemTx } from './inventoryGrant.mjs';
+
+export const weeklyRewardOrigin = 'weeklyReward';
+
+const refusalMessages = Object.freeze({
+  noWeek: 'There are no tasks for that week.',
+  notUnlocked: 'Finish more of this week’s tasks to claim the reward.',
+  closed: 'The time to claim this week’s reward has passed.',
+});
+
+/** A claim that cannot be made. `code` is one of noWeek, notUnlocked, closed. */
+export class WeeklyRewardRefusedError extends Error {
+  constructor(code) {
+    super(refusalMessages[code] ?? 'The weekly reward could not be claimed.');
+    this.name = 'WeeklyRewardRefusedError';
+    this.code = code;
+  }
+}
+
+const rewardPiece = itemId => {
+  const item = allTackItems().find(candidate => candidate.id === itemId);
+  return item ? { name: item.name, description: item.description ?? null } : null;
+};
+
+/** The player-facing view of one week: authored labels only, never kinds or ids. */
+function describeWeek(snapshot, claim, now) {
+  const { progress } = snapshot;
+  return {
+    weekKey: snapshot.weekKey,
+    themeName: snapshot.themeName,
+    tasks: progress.tasks.map(task => ({
+      position: task.position,
+      label: weeklyTaskLabel(task.kind, task.target),
+      count: task.count,
+      target: task.target,
+      done: task.done,
+    })),
+    doneCount: progress.doneCount,
+    unlockCount: progress.unlockCount,
+    unlocked: progress.unlocked,
+    reward: rewardPiece(snapshot.rewardItemId),
+    claimed: Boolean(claim),
+    claimClosesAt: snapshot.claimClosesAt,
+    claimOpen: now.getTime() < snapshot.claimClosesAt.getTime(),
+  };
+}
+
+/**
+ * Read one player's week without changing anything.
+ * @param {{ userId: string, weekKey: string, now?: Date }} input
+ * @returns {Promise<null | object>} null when the week has no published tasks.
+ */
+export async function getWeeklyRewardView({ userId, weekKey, now = new Date() }) {
+  if (!isWeeklyTaskWeekKey(weekKey)) {
+    return null;
+  }
+  const snapshot = await readWeeklyTaskProgress(prisma, { userId, weekKey });
+  if (!snapshot) {
+    return null;
+  }
+  const claim = await prisma.weeklyRewardClaim.findFirst({
+    where: { setId: snapshot.setId, userId },
+    select: { id: true },
+  });
+  return describeWeek(snapshot, claim, now);
+}
+
+/**
+ * Claim one week's reward.
+ * @param {{ userId: string, weekKey: string, now?: Date }} input
+ * @returns {Promise<{ alreadyClaimed: boolean, claimId: string, week: object }>}
+ * @throws {WeeklyRewardRefusedError} noWeek, notUnlocked or closed.
+ */
+export async function claimWeeklyReward({ userId, weekKey, now = new Date() }) {
+  if (typeof userId !== 'string' || userId === '' || !isWeeklyTaskWeekKey(weekKey)) {
+    throw new WeeklyRewardRefusedError('noWeek');
+  }
+
+  const result = await withRetryableTxMapping(
+    prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+
+      const snapshot = await readWeeklyTaskProgress(tx, { userId, weekKey });
+      if (!snapshot) {
+        throw new WeeklyRewardRefusedError('noWeek');
+      }
+
+      const existing = await tx.weeklyRewardClaim.findFirst({
+        where: { setId: snapshot.setId, userId },
+        select: { id: true },
+      });
+      if (existing) {
+        return { alreadyClaimed: true, claimId: existing.id, snapshot, claimed: existing };
+      }
+
+      if (!snapshot.progress.unlocked) {
+        throw new WeeklyRewardRefusedError('notUnlocked');
+      }
+      if (now.getTime() >= snapshot.claimClosesAt.getTime()) {
+        throw new WeeklyRewardRefusedError('closed');
+      }
+
+      // The recorder may have missed the moment of completion for two actions that
+      // committed together; the rows say the week is done, so record it once.
+      await tx.weeklyTaskCompletion.createMany({
+        data: [{ setId: snapshot.setId, userId, completedAt: snapshot.progress.unlockedAt }],
+        skipDuplicates: true,
+      });
+
+      const claimId = randomUUID();
+      const inventoryRecordId = `weekly-${claimId}-${snapshot.rewardItemId}`;
+      const claim = await tx.weeklyRewardClaim.create({
+        data: {
+          id: claimId,
+          setId: snapshot.setId,
+          userId,
+          rewardItemId: snapshot.rewardItemId,
+          inventoryRecordId,
+          claimedAt: now,
+        },
+        select: { id: true },
+      });
+      await grantInventoryItemTx(tx, {
+        userId,
+        itemId: snapshot.rewardItemId,
+        origin: weeklyRewardOrigin,
+        originRef: claimId,
+        recordId: inventoryRecordId,
+      });
+      return { alreadyClaimed: false, claimId, snapshot, claimed: claim };
+    }),
+    { message: 'Claiming is busy right now, please retry in a moment.' },
+  );
+
+  logger.info(
+    `[weeklyReward] user ${userId} ${result.alreadyClaimed ? 're-asked for' : 'claimed'} week ${weekKey}`,
+  );
+  return {
+    alreadyClaimed: result.alreadyClaimed,
+    claimId: result.claimId,
+    week: describeWeek(result.snapshot, result.claimed, now),
+  };
+}
