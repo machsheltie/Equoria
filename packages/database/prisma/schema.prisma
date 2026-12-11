@@ -145,9 +145,9 @@ model Breed {
 
 // Retired (owner ruling 2026-12-04, Q-3H-2 "drop it cleanly", Equoria-2o4x): the standalone
 // Stable record and Horse.stableId are no longer modeled. A player's stable is the set of horses
-// whose userId is theirs. The "stables" table and the nullable "horses"."stableId" column (with its
-// foreign key and the two stableId indexes) stay in the database until the follow-up deploy
-// drops them (two-deploy rule, docs/migration-deploy-checklist.md); Prisma names none of them.
+// whose userId is theirs. The "stables" table and the "horses"."stableId" column (with its foreign
+// key and the two stableId indexes) were dropped by migration
+// 20261211140000_drop_retired_stables_table_and_horse_stableid (Equoria-qey6y, second deploy).
 
 model Horse {
   /// Unique identifier for each horse
