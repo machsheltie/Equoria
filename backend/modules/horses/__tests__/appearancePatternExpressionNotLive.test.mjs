@@ -1,10 +1,11 @@
 /**
  * appearancePatternExpressionNotLive.test.mjs
  *
- * Genetics Equoria-8xxnf.14: the white-pattern expression vectors and
- * permanent masks stay dark until the cutover (q404, q440). No live route,
- * controller, creation or foaling service, job, or the horses barrel imports
- * them; only the dark white-pattern resolver and the modules themselves do.
+ * Genetics Equoria-8xxnf.14/.15: the white-pattern expression vectors,
+ * permanent masks, phenotype age layers, and local pigment anatomy stay dark
+ * until the cutover (q404, q440). No live route, controller, creation or
+ * foaling service, job, or the horses barrel imports them; only their exact
+ * dark consumers do.
  */
 
 import { describe, it, expect } from '@jest/globals';
@@ -14,7 +15,8 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 
 const backendDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const skippedDirs = new Set(['node_modules', '__tests__', 'tests', 'coverage', 'coverage-security', 'scripts']);
-const patternModule = /appearancePattern(ExpressionPriors|VariantPriors|ExpressionModel|BodyMap|FamilyFields)/;
+const patternModule =
+  /appearance(?:Pattern(ExpressionPriors|VariantPriors|ExpressionModel|BodyMap|FamilyFields)|PhenotypeLayers|LocalPigmentAnatomy)/;
 
 function productionFiles(dir = backendDir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
@@ -48,11 +50,13 @@ describe('the white-pattern expression and masks are never on a live path', () =
       .map(relativePath)
       .sort();
     expect(importers).toEqual([
+      'modules/horses/services/appearanceLocalPigmentAnatomy.mjs',
       'modules/horses/services/appearancePatternBodyMap.mjs',
       'modules/horses/services/appearancePatternExpressionModel.mjs',
       'modules/horses/services/appearancePatternExpressionPriors.mjs',
       'modules/horses/services/appearancePatternFamilyFields.mjs',
       'modules/horses/services/appearancePatternVariantPriors.mjs',
+      'modules/horses/services/appearancePhenotypeLayers.mjs',
       'modules/horses/services/appearanceWhitePatternResolver.mjs',
     ]);
   });
@@ -68,6 +72,10 @@ describe('the white-pattern expression and masks are never on a live path', () =
       'combinePatternMasks',
       'localAnatomyFromMasks',
       'patternVariantPriors',
+      'buildPhenotypeLayerRecord',
+      'readPhenotypeLayerRecord',
+      'resolvePhenotypeAtAge',
+      'resolveLocalPigmentAnatomy',
     ]) {
       expect(Object.hasOwn(barrel, name)).toBe(false);
     }

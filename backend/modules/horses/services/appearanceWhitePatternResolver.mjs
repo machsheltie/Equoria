@@ -15,8 +15,8 @@
  *     audit flags ride along as internal metadata without hiding any call.
  *   - Equoria-8xxnf.14: resolveWhitePatternExpression adds the family-specific
  *     expression vectors and permanent component masks. Masks are derived from
- *     the horse's existing developmental seed and never stored (Q-DESK-592 is
- *     open) or inherited.
+ *     the horse's existing developmental seed. Equoria-8xxnf.15 snapshots that
+ *     birth realization (Q-DESK-592); exact masks are never inherited.
  *
  * Pure: no database access, never throws.
  */

@@ -1,9 +1,10 @@
 /**
  * appearanceGrayProgressionNotLive.test.mjs
  *
- * Genetics slice 6 (Equoria-8xxnf.2): proves dark gray progression stays 100%
- * dark until explicit cutover (q404 / q440). No live route, controller,
- * creation/foaling service, job, or horses barrel imports or re-exports it.
+ * Genetics slice 6 / Equoria-8xxnf.15: proves dark gray progression and the
+ * dark phenotype-layer consumer stay 100% dark until explicit cutover
+ * (q404 / q440). No live route, controller, creation/foaling service, job, or
+ * horses barrel imports or re-exports either module.
  */
 
 import { describe, it, expect } from '@jest/globals';
@@ -48,7 +49,10 @@ describe('Genetics slice 6 gray progression stays dark until cutover (q404 / q44
       .filter(file => darkSlice6Modules.some(name => readFileSync(file, 'utf8').includes(name)))
       .map(relativePath)
       .sort();
-    expect(importers).toEqual(['modules/horses/services/appearanceGrayProgression.mjs']);
+    expect(importers).toEqual([
+      'modules/horses/services/appearanceGrayProgression.mjs',
+      'modules/horses/services/appearancePhenotypeLayers.mjs',
+    ]);
   });
 
   it('the horses barrel exports none of slice 6', async () => {
@@ -60,6 +64,8 @@ describe('Genetics slice 6 gray progression stays dark until cutover (q404 / q44
       'computeGrayTrajectory',
       'classifyStx17GrayGenotype',
       'grayStageForAmount',
+      'buildPhenotypeLayerRecord',
+      'resolvePhenotypeAtAge',
     ]) {
       expect(Object.hasOwn(barrel, name)).toBe(false);
     }

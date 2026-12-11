@@ -16,9 +16,9 @@
  * the hip forward, or whole body) with spots, sclera, mottled skin and hoof
  * stripes; classic roan keeps head, lower legs, mane and tail darker.
  *
- * The field noise is drawn per family from the developmental seed in a fixed
- * order whatever the genotype, so a horse's masks never change for its seed.
- * Masks are derived, never stored (Q-DESK-592 is open) and never inherited.
+ * The field noise is drawn in a fixed order, so a horse's masks never change.
+ * Equoria-8xxnf.15 snapshots them in the birth phenotype (Q-DESK-592); exact
+ * masks remain individual state and are never inherited.
  *
  * Pure: no database access.
  */
