@@ -34,6 +34,7 @@
  * 'Angevin horse' -> 335; Equoria-bgzgl (2026-12-11) added
  * 'American Miniature Horse' -> 336; Equoria-c8m9t (2026-12-11) added
  * 'Altwürttemberger' -> 337; Equoria-emfyc (2026-12-11) added
- * 'Karacabey horse' -> 338. Each further 'Add <breed>' bead adds one here.
+ * 'Karacabey horse' -> 338; Equoria-etro2 (2026-12-11) added
+ * 'Danish Sport Pony' -> 339. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 338;
+export const breedRosterCount = 339;
