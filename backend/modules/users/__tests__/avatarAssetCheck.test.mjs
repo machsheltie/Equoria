@@ -32,6 +32,20 @@ function png({ width, height, depth = 8, colorType = 6 }) {
   return buffer;
 }
 
+// An APNG is a PNG with an acTL chunk before its first IDAT (crc bytes are not read).
+function apng(base) {
+  const chunk = (type, data) => {
+    const out = Buffer.alloc(12 + data.length);
+    out.writeUInt32BE(data.length, 0);
+    out.write(type, 4, 'ascii');
+    data.copy(out, 8);
+    return out;
+  };
+  const control = Buffer.alloc(8);
+  control.writeUInt32BE(2, 0);
+  return Buffer.concat([base.subarray(0, 33), chunk('acTL', control), chunk('IDAT', Buffer.alloc(0))]);
+}
+
 function webpExtended({ width, height, flags }) {
   const buffer = Buffer.alloc(40);
   buffer.write('RIFF', 0, 'ascii');
@@ -156,6 +170,16 @@ describe('check-avatar-assets', () => {
     expect(run({ formats, manifest })).toEqual([]);
     land(rows[0], rows[0].tiers[0], webpExtended({ ...sizes[rows[0].tiers[0]], flags: 0x12 }), 'webp');
     expect(run({ formats, manifest }).join('\n')).toContain('is animated');
+  });
+
+  it('fails an animated PNG (acTL before IDAT) and accepts the same PNG without it', () => {
+    landEverythingReleased();
+    const row = avatarAssetManifest(closedCatalog).find(entry => entry.released);
+    const still = png({ ...sizes.mid });
+    land(row, 'mid', still);
+    expect(run().join('\n')).not.toContain('is animated');
+    land(row, 'mid', apng(still));
+    expect(run().join('\n')).toContain('is animated');
   });
 
   it('fails when two layers share a file id', () => {

@@ -58,6 +58,20 @@ function png(width, height, { alpha = true } = {}) {
   return buffer;
 }
 
+// An APNG is a PNG with an acTL chunk before its first IDAT (crc bytes are not read).
+function apng(base) {
+  const chunk = (type, data) => {
+    const out = Buffer.alloc(12 + data.length);
+    out.writeUInt32BE(data.length, 0);
+    out.write(type, 4, 'ascii');
+    data.copy(out, 8);
+    return out;
+  };
+  const control = Buffer.alloc(8);
+  control.writeUInt32BE(2, 0);
+  return Buffer.concat([base.subarray(0, 33), chunk('acTL', control), chunk('IDAT', Buffer.alloc(0))]);
+}
+
 const manifest = (which = catalog) => crestAssetManifest(which, formats);
 const filePath = (row, tier) => path.join(assetRoot, tier, `${row.fileId}.${formats[tier]}`);
 const sizeOf = (row, tier) => sizes[row.kind][tier];
@@ -218,6 +232,14 @@ describe('check-crest-assets', () => {
     expect(run().some(v => /magic bytes disagree/.test(v))).toBe(true);
     fs.writeFileSync(filePath(row, 'full'), png(512, 512, { alpha: false }));
     expect(run().some(v => /has no alpha/.test(v))).toBe(true);
+  });
+
+  it('fails an animated PNG (acTL before IDAT)', () => {
+    writeAll();
+    const row = manifest().find(r => r.layer.name === 'shade' && r.layer.shape === 'tshap1');
+    const { width, height } = sizeOf(row, 'full');
+    fs.writeFileSync(filePath(row, 'full'), apng(png(width, height)));
+    expect(run().some(v => /is animated/.test(v))).toBe(true);
   });
 
   it('fails a file with the wrong extension for its tier format', () => {

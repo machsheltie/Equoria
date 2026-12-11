@@ -13,6 +13,17 @@
 //     and its catch is the HTTP shape or the structurally terminal log shape; the same
 //     holds up the same-file callers, and every chain function ends with the bare await.
 //   Not followed: callers in other files (the reviewed list is empty today).
+//
+//   What counts as Prisma (round 1211b addendum H2): a transaction call is `<client>.$transaction`
+//   where `<client>` is the default import of packages/database/prismaClient.mjs (or the bare
+//   free identifier `prisma`, which a real module could not run without importing it), the
+//   `tx` of an enclosing real transaction callback, or `runRetryableTransaction(<client>, fn)`
+//   imported from retryableTransaction.mjs. A name declared more than once in the file, or
+//   bound to anything else, is not the client: a local object whose `$transaction` just calls
+//   its callback would let a refusal skip the rollback.
+//   What counts as the seam (H3): the name, every `import { grantAttireEntryTx as x }` alias,
+//   and `ns.grantAttireEntryTx` on a relative namespace import all go through the exact-shape
+//   rule. A re-export, a computed key, a destructure, or a namespace used as a value fails closed.
 
 import {
   parseModule,
@@ -20,8 +31,10 @@ import {
   ancestors,
   propertyName,
   constBindings,
+  foldString,
   lineOfNode,
 } from './avatarFirewallAst.mjs';
+import { createClientResolver } from './avatarFirewallClient.mjs';
 
 export const seamName = 'grantAttireEntryTx';
 
@@ -49,10 +62,26 @@ export function checkSeamCallShape({
   }
   const { ast, parents, nodes } = parsed;
   const bindings = constBindings(nodes);
+  const { retryLocal, isTransactionCall } = createClientResolver({ ast, nodes, parents, bindings });
   const importedNames = new Set();
+  const aliasNames = new Set([seamName]); // every local name the seam can be called by
+  const namespaceNames = new Set(); // `import * as x from './...'`
   for (const n of ast.body) {
-    if (n.type === 'ImportDeclaration') {
-      n.specifiers.forEach((s) => importedNames.add(s.local.name));
+    if (n.type !== 'ImportDeclaration') {
+      continue;
+    }
+    const from = String(n.source.value);
+    for (const s of n.specifiers) {
+      importedNames.add(s.local.name);
+      if (s.type === 'ImportSpecifier') {
+        const imported = s.imported.type === 'Identifier' ? s.imported.name : s.imported.value;
+        if (imported === seamName) {
+          aliasNames.add(s.local.name);
+        }
+      }
+      if (s.type === 'ImportNamespaceSpecifier' && from.startsWith('.')) {
+        namespaceNames.add(s.local.name);
+      }
     }
   }
   const functionNames = new Set();
@@ -74,19 +103,69 @@ export function checkSeamCallShape({
     n?.type === 'MemberExpression' &&
     isName(n.object, objName) &&
     propertyName(n, parents, bindings) === prop;
-  const isTransactionCall = (call) =>
-    call?.type === 'CallExpression' &&
-    ((call.callee.type === 'MemberExpression' &&
-      propertyName(call.callee, parents, bindings) === '$transaction') ||
-      isName(call.callee, 'runRetryableTransaction'));
-
-  const refs = nodes.filter((n) => {
-    if (n.type !== 'Identifier' || n.name !== seamName) {
-      return false;
-    }
+  // Every reference to the seam, by name, alias or namespace member.
+  const forcedFailures = new Map(); // node -> message
+  const isNamespaceMember = (n) =>
+    n.type === 'MemberExpression' &&
+    n.object.type === 'Identifier' &&
+    namespaceNames.has(n.object.name);
+  const refs = [];
+  for (const n of nodes) {
     const p = parents.get(n);
-    return p.type !== 'ImportSpecifier' && p.type !== 'ExportSpecifier';
-  });
+    if (n.type === 'Identifier') {
+      if (namespaceNames.has(n.name)) {
+        const isMemberObject = p.type === 'MemberExpression' && p.object === n;
+        if (!isMemberObject && p.type !== 'ImportNamespaceSpecifier') {
+          forcedFailures.set(
+            n,
+            `the namespace "${n.name}" may only be used as \`${n.name}.${seamName}(...)\`; used as a value it could hide the seam`
+          );
+        }
+      }
+      if (!aliasNames.has(n.name) || p.type === 'ImportSpecifier') {
+        continue;
+      }
+      const inKeyPosition =
+        (p.type === 'MemberExpression' && p.property === n && !p.computed) ||
+        (p.type === 'Property' && p.key === n && !p.computed && !p.shorthand);
+      if (n.name !== seamName && inKeyPosition) {
+        continue; // a property that merely shares an alias's name
+      }
+      if (
+        p.type === 'MemberExpression' &&
+        p.property === n &&
+        !p.computed &&
+        isNamespaceMember(p)
+      ) {
+        continue; // counted once, as the member
+      }
+      refs.push(n);
+    } else if (n.type === 'MemberExpression') {
+      const key = propertyName(n, parents, bindings);
+      if (isNamespaceMember(n)) {
+        if (key === seamName) {
+          refs.push(n);
+        } else if (key === undefined) {
+          forcedFailures.set(
+            n,
+            `a namespace member that cannot be read statically could be ${seamName}`
+          );
+        }
+      } else if (n.computed && key === seamName) {
+        forcedFailures.set(n, `${seamName} may not be reached through a computed key`);
+      }
+    } else if (n.type === 'Property' && n.computed && p.type === 'ObjectPattern') {
+      if (foldString(n.key, parents, bindings) === seamName) {
+        forcedFailures.set(n, `${seamName} may not be destructured through a computed key`);
+      }
+    } else if (n.type === 'ExportAllDeclaration') {
+      forcedFailures.set(n, '`export *` in a seam file could re-export the seam; name each export');
+    }
+  }
+  for (const [node, text] of forcedFailures) {
+    fail(node, text);
+  }
+  const seamRefs = new Set(refs);
 
   const callbacks = new Map(); // callback node -> { txName, seamStatements: [] }
   for (const ref of refs) {
@@ -128,7 +207,7 @@ export function checkSeamCallShape({
         } else {
           fail(
             stmt,
-            `${seamName} sits in a nested function; it must be directly in the transaction callback`
+            `${seamName} sits in a nested function, or in a transaction call that is not prisma.$transaction on the imported client; it must be directly in the transaction callback`
           );
         }
         break;
@@ -192,7 +271,7 @@ export function checkSeamCallShape({
       if (call.optional) {
         return false;
       }
-      if (isName(call.callee, seamName)) {
+      if (seamRefs.has(call.callee)) {
         return true;
       }
       if (isTxOp(call.callee)) {
@@ -417,7 +496,7 @@ export function checkSeamCallShape({
       const wrapper = ancestors(txCall, parents).find(
         (a) =>
           a.type === 'CallExpression' &&
-          isName(a.callee, 'withRetryableTxMapping') &&
+          retryLocal('withRetryableTxMapping', a.callee) &&
           a.arguments.some(
             (arg) => arg.range[0] <= txCall.range[0] && txCall.range[1] <= arg.range[1]
           )

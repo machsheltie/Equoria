@@ -18,6 +18,7 @@
 //   3. `Prisma.validator` anywhere; `Prisma.sql`, `join` or `raw` outside a raw call argument.
 //   4. A JSDoc tag naming a Prisma argument type.
 
+import { createClientResolver } from './avatarFirewallClient.mjs';
 import {
   parseModule,
   constBindings,
@@ -95,8 +96,32 @@ const isCallee = (node, parents) => {
   return p?.type === 'CallExpression' && p.callee === node;
 };
 
+/**
+ * Is `callee` a Prisma delegate operation on the real client or a real transaction:
+ * `<root>.<model>.<op>` or `<root>.$queryRaw`-style, where `<root>` passes `isRoot`? A relay
+ * object with a `findMany` method is not one (Codex round 1211b addendum M4).
+ */
+function isDelegateCallee(callee, parents, bindings, isRoot) {
+  if (callee.type !== 'MemberExpression') {
+    return false;
+  }
+  const op = propertyName(callee, parents, bindings);
+  if (op === undefined || !delegateOps.has(op)) {
+    return false;
+  }
+  const receiver = callee.object;
+  if (op.startsWith('$')) {
+    return isRoot(receiver);
+  }
+  return (
+    receiver.type === 'MemberExpression' &&
+    propertyName(receiver, parents, bindings) !== undefined &&
+    isRoot(receiver.object)
+  );
+}
+
 /** Is `node` (an object literal) inside the argument list of a delegate call? */
-function standsInDelegateCall(node, parents, bindings) {
+function standsInDelegateCall(node, parents, bindings, isRoot) {
   let child = node;
   for (let n = parents.get(node); n; child = n, n = parents.get(n)) {
     if (
@@ -113,11 +138,7 @@ function standsInDelegateCall(node, parents, bindings) {
       continue;
     }
     if (n.type === 'CallExpression' && n.arguments.includes(child)) {
-      const op =
-        n.callee.type === 'MemberExpression'
-          ? propertyName(n.callee, parents, bindings)
-          : undefined;
-      return op !== undefined && delegateOps.has(op);
+      return isDelegateCallee(n.callee, parents, bindings, isRoot);
     }
     return false;
   }
@@ -141,6 +162,8 @@ export function checkProtectedStructure({
   const { ast, parents, nodes, comments } = parsed;
   const bindings = constBindings(nodes);
   const fragmentRelationKeys = new Set(['avatar', ...relationFields]);
+  const { isRealClient, isRealTx } = createClientResolver({ ast, nodes, parents, bindings });
+  const isRoot = (n) => isRealClient(n) || isRealTx(n);
 
   const isObjectValue = (valueNode) => {
     if (!valueNode) {
@@ -268,7 +291,7 @@ export function checkProtectedStructure({
     const holds = node.properties.some(
       (p) => p.type === 'Property' && keyIsFragment(propKey(p, parents, bindings), p.value)
     );
-    if (holds && !standsInDelegateCall(node, parents, bindings)) {
+    if (holds && !standsInDelegateCall(node, parents, bindings, isRoot)) {
       fail(
         node,
         'a query fragment (a Prisma argument key or an avatar or relation field) may only stand inside a Prisma delegate call'

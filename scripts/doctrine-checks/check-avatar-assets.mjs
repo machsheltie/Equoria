@@ -39,6 +39,27 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 
 const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
+/**
+ * An APNG carries an `acTL` chunk before its first `IDAT`. Walks the chunk list from the
+ * signature (length, type, data, crc) and stops at the first `IDAT` or `IEND`, or where the
+ * buffer ends or a length runs past it.
+ */
+function pngHasAnimationControl(buffer) {
+  let pos = 8;
+  while (pos + 8 <= buffer.length) {
+    const length = buffer.readUInt32BE(pos);
+    const type = buffer.toString('latin1', pos + 4, pos + 8);
+    if (type === 'acTL') {
+      return true;
+    }
+    if (type === 'IDAT' || type === 'IEND') {
+      return false;
+    }
+    pos += 12 + length;
+  }
+  return false;
+}
+
 /** @returns {{width: number, height: number, alpha: boolean, animated: boolean, lossySimple: boolean}|null} */
 export function readImageHeader(buffer, format) {
   if (format === 'png') {
@@ -49,7 +70,7 @@ export function readImageHeader(buffer, format) {
       width: buffer.readUInt32BE(16),
       height: buffer.readUInt32BE(20),
       alpha: buffer[24] === 8 && buffer[25] === 6,
-      animated: false,
+      animated: pngHasAnimationControl(buffer),
       lossySimple: false,
     };
   }
