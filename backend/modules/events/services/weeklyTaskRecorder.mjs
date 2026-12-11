@@ -124,6 +124,24 @@ export async function lockWeeklyTaskPlayerTx(tx, userId) {
   }
 }
 
+/**
+ * Whether the week `at` falls in has a task list with a task of this kind, so a recorder call
+ * for it would write (and lock the player). A caller that locks many players before its other
+ * rows asks first, so a week with no such task adds no waiting between players to its run.
+ *
+ * @param {object} tx - The action's Prisma transaction client.
+ * @param {string} kind - A weekly task kind.
+ * @param {Date} at - The time the recorder call would carry.
+ * @returns {Promise<boolean>}
+ */
+export async function weeklyTaskCountsTx(tx, kind, at) {
+  const set = await tx.weeklyTaskSet.findUnique({
+    where: { weekKey: weeklyTaskWeekKey(at) },
+    select: { tasks: { where: { kind }, select: { id: true } } },
+  });
+  return Boolean(set && set.tasks.length > 0);
+}
+
 const setWithTasks = { tasks: { orderBy: { position: 'asc' } } };
 
 /**

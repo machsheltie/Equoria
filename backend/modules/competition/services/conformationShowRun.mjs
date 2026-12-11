@@ -33,7 +33,7 @@ import {
   refundWithdrawnEntryFeeInTx,
   settleShowFeeEscrowInTx,
 } from '../shows/showEscrowTx.mjs';
-import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
+import { recordWeeklyTaskProgressTx, weeklyTaskCountsTx } from '../../events/index.mjs';
 import { clearStagedOrdering } from '../shows/showSettlementRecovery.mjs';
 import { computePlacementAwards } from '../rules/competitionRewards.mjs';
 import { rankScoredEntries } from './competitionScoring.mjs';
@@ -356,13 +356,14 @@ async function settleClass(tx, show, frozen, withdrawn, { now, rng }) {
 
 /** First run of a due, open show. */
 async function runOpenShow(tx, show, { now, rng }) {
-  // Lock order (Equoria-mwjst.1, Equoria-qc7cx): the User rows first (the creator, and the
-  // entrants, whose top-three finish the weekly task recorder counts below; Equoria-m1wpx),
-  // ascending, then the show (the claim), then the horses and the grooms, then the escrow.
-  const entrants = await tx.showEntry.findMany({
-    where: { showId: show.id },
-    select: { userId: true },
-  });
+  // Lock order (Equoria-mwjst.1, Equoria-qc7cx): the User rows first (the creator, and, when the
+  // week has a top-three task, the entrants, whose finish the weekly task recorder counts below
+  // and locks them for; Equoria-m1wpx), ascending, then the show (the claim), then the horses
+  // and the grooms, then the escrow. With no such task the entrants' rows are not locked: the
+  // settlement only references them, and an action holding one does not hold it up.
+  const entrants = (await weeklyTaskCountsTx(tx, 'topThreeFinish', now))
+    ? await tx.showEntry.findMany({ where: { showId: show.id }, select: { userId: true } })
+    : [];
   await lockUserRowsTx(tx, [show.createdByUserId, ...entrants.map(entry => entry.userId)]);
   const claim = await tx.show.updateMany({
     where: { id: show.id, status: 'open', showType: 'conformation', closeDate: { lte: now } },
@@ -398,10 +399,16 @@ async function runHeldShow(tx, show, { now, rng }) {
   if (!fastHold) {
     throw new ConformationShowAlreadySettledError(show.id);
   }
-  // Every User row this run may credit (the creator, and an entrant whose fee a
-  // withdrawal returns) or count a top-three finish for (Equoria-m1wpx) before the show row,
-  // ascending (Equoria-ifnhc).
-  await lockUserRowsTx(tx, [show.createdByUserId, ...fastHold.entries.map(f => f.entrantUserId)]);
+  // Every User row this run may credit (the creator, and an entrant whose fee a withdrawal
+  // returns) before the show row, ascending (Equoria-ifnhc); with a top-three task in the week,
+  // every entrant too, for the weekly task count (Equoria-m1wpx).
+  const countsTopThree = await weeklyTaskCountsTx(tx, 'topThreeFinish', now);
+  await lockUserRowsTx(tx, [
+    show.createdByUserId,
+    ...fastHold.entries
+      .filter(f => countsTopThree || f.broken.length > 0)
+      .map(f => f.entrantUserId),
+  ]);
   const claim = await tx.show.updateMany({
     where: { id: show.id, status: 'closed', showType: 'conformation' },
     data: { status: 'executing' },

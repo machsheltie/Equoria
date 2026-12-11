@@ -40,6 +40,7 @@ export { weeklyTaskSubjectKey, evaluateWeeklyProgress } from './rules/weeklyTask
 export {
   recordWeeklyTaskProgressTx,
   lockWeeklyTaskPlayerTx,
+  weeklyTaskCountsTx,
   readWeeklyTaskProgress,
 } from './services/weeklyTaskRecorder.mjs';
 
