@@ -39,6 +39,10 @@ export const pastEventFields = Object.freeze([
   'GroomAssignment.startDate',
   'GroomInteraction.timestamp',
   'GroomInteraction.createdAt',
+  // Equoria-kst75 (q383): a trainer care day is read from the assignment's start and, once ended, its
+  // updatedAt (the day it ended), so both anchors move with an outage like a groomed day does.
+  'TrainerAssignment.startDate',
+  'TrainerAssignment.updatedAt',
   'StaffMarketplaceState.lastRefresh',
   // Owner ruling q383 (2026-11-18).
   'Horse.hungerSince',
@@ -150,9 +154,7 @@ export const neverMovedFields = Object.freeze([
   'RiderAssignment.updatedAt',
   'Trainer.createdAt',
   'Trainer.updatedAt',
-  'TrainerAssignment.startDate',
   'TrainerAssignment.createdAt',
-  'TrainerAssignment.updatedAt',
   'ForumThread.lastActivityAt',
   'ForumThread.createdAt',
   'ForumPost.createdAt',

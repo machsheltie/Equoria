@@ -29,6 +29,7 @@ import { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { gameDateParts, gameTimeZone, sameGameClockDaysLater } from '../../../utils/gameTime.mjs';
 import { careerTickTables } from '../../../utils/staffCareerTicks.mjs';
 import { pastEventFields, pendingDeadlineFields } from './timeBackClassification.mjs';
+import { trainerCareRules } from './timeBackTrainerRules.mjs';
 
 const daysUntilRetirement = 21 * 7; // a horse retires at 21 game-years; 7 days each
 const msPerDay = 86_400_000;
@@ -100,6 +101,7 @@ const fieldRules = Object.freeze([
     column: 'createdAt',
     extra: w => Prisma.sql`t."timestamp" > ${w.careWindowStart}`,
   },
+  ...trainerCareRules,
   {
     key: 'StaffMarketplaceState.lastRefresh',
     table: 'staff_marketplace_state',

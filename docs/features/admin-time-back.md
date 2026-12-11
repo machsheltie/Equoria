@@ -109,7 +109,10 @@ horse that turned 21 inside the window returns to 20), `Horse.lastBredDate`,
 `Horse.inFoalSinceDate`, `Horse.lastVettedDate`, `Horse.lastGroomed`,
 `Horse.lastShod`, `Horse.lastFedDate`, `TrainingLog.trainedAt` (the
 7-day `canTrain` gate — moves together with `Horse.trainingCooldown`),
-`GroomAssignment.createdAt` and `startDate` (tenure gates), `GroomInteraction`
+`GroomAssignment.createdAt` and `startDate` (tenure gates),
+`TrainerAssignment.startDate` and, on an ended assignment only, its `updatedAt`
+(the day it ended; the trainer care days the Insecure switch-off counts),
+`GroomInteraction`
 `timestamp` and `createdAt` for interactions inside the trailing care windows
 (daily gates, 7/14/30/60-day windows, and DOB-relative developmental windows —
 interactions must move with the birth date or a foal's care history shifts
