@@ -27,8 +27,12 @@ import { gameCalendarDate } from '../utils/gameTime.mjs';
 import { saveAvatar } from '../modules/users/services/avatarSaveService.mjs';
 import { grantAttireEntryTx } from '../modules/users/services/attireEntryService.mjs';
 import { avatarTestCatalog, testLook } from '../modules/users/__tests__/fixtures/avatarTestCatalog.mjs';
-import { scoreShowEntries } from '../modules/competition/services/competitionScoring.mjs';
-import { calculateConformationShowScore } from '../modules/competition/services/conformationShowScoring.mjs';
+import { scoreOrdering } from '../modules/competition/shows/showOrdering.mjs';
+import {
+  checkConformationEntryInTx,
+  executeConformationShow,
+} from '../modules/competition/services/conformationShowService.mjs';
+import { careForHealth } from './helpers/healthFixture.mjs';
 import { getHorseHallOfFameStatus, nominateHorse } from '../modules/community/services/hallOfFameService.mjs';
 import { getHorseXpStatus } from '../modules/horses/services/horseXpModelService.mjs';
 
@@ -38,6 +42,8 @@ const fixedNow = new Date('2091-03-04T15:00:00.000Z');
 let cleanup;
 let userIds;
 let horseIds;
+let showIds;
+let groomIds;
 
 afterEach(async () => {
   await cleanup.run();
@@ -47,7 +53,13 @@ function startFixtures() {
   cleanup = createCleanupTracker();
   userIds = [];
   horseIds = [];
+  showIds = [];
+  groomIds = [];
   cleanup.add(async () => {
+    await prisma.competitionResult.deleteMany({ where: { showId: { in: showIds } } });
+    await prisma.showEntry.deleteMany({ where: { showId: { in: showIds } } });
+    await prisma.show.deleteMany({ where: { id: { in: showIds } } });
+    await prisma.groom.deleteMany({ where: { id: { in: groomIds } } });
     await prisma.hallOfFameNomination.deleteMany({ where: { horseId: { in: horseIds } } });
     await prisma.horse.deleteMany({ where: { id: { in: horseIds } } });
     await prisma.attireEntry.deleteMany({ where: { userId: { in: userIds } } });
@@ -74,7 +86,7 @@ async function makeUser(label) {
 
 const sameColor = fixtureColor();
 
-async function makeHorse(owner, ageYears) {
+async function makeHorse(owner, ageYears, extra = {}) {
   const row = await prisma.horse.create({
     data: await testHorseData(prisma, {
       ...sameColor,
@@ -89,6 +101,7 @@ async function makeHorse(owner, ageYears) {
       precision: 59,
       boldness: 55,
       bondScore: 40,
+      ...extra,
     }),
   });
   horseIds.push(row.id);
@@ -134,47 +147,98 @@ describe('attire and avatar have no game effect (X-02c twin test)', () => {
     const { dressed, plain } = await makeTwins();
     const horses = [await makeHorse(dressed, 8), await makeHorse(plain, 8)];
     const results = [];
-    for (const horse of horses) {
+    for (const [index, horse] of horses.entries()) {
       const row = await prisma.horse.findUnique({ where: { id: horse.id } });
-      const scored = scoreShowEntries({
-        show: { id: 'twinShow', discipline: 'Dressage', showType: 'ridden' },
-        entries: [{ horseId: row.id, horse: row }],
-        assignmentByHorseId: new Map(),
-        rng: sequence([0.25, 0.75, 0.5]),
-        now: fixedNow,
-      });
-      results.push(scored.map(({ score, breakdown }) => ({ score, breakdown })));
+      // The owner goes in whole, her avatar and wardrobe fields included, through the
+      // real settlement scoring entry point, so an owner-avatar effect would show here.
+      const owner = await prisma.user.findUnique({ where: { id: horse.userId } });
+      expect(owner.avatar === null).toBe(index === 1);
+      const ordered = await scoreOrdering(
+        { id: 'twinShow', discipline: 'Dressage', showType: 'ridden' },
+        [{ horseId: row.id, userId: owner.id, horse: row, user: owner, owner }],
+        sequence([0.25, 0.75, 0.5]),
+        fixedNow,
+      );
+      results.push(
+        ordered.map(({ score, placement, riderId, scoreInputs }) => ({ score, placement, riderId, scoreInputs })),
+      );
     }
     expect(results[0]).toHaveLength(1);
-    expect(results[0][0].breakdown).toBeDefined();
+    expect(results[0][0].scoreInputs).toBeDefined();
     expect(results[0]).toEqual(results[1]);
   });
 
-  it('conformation scoring: finalScore and the full result match', async () => {
+  it('conformation settlement: the stored score inputs and the result match for the twins', async () => {
     startFixtures();
     const { dressed, plain } = await makeTwins();
-    const horses = [await makeHorse(dressed, 8), await makeHorse(plain, 8)];
-    const results = [];
-    for (const horse of horses) {
-      const row = await prisma.horse.findUnique({ where: { id: horse.id } });
-      results.push(
-        calculateConformationShowScore({
-          conformation: row.speed,
-          movement: row.agility,
-          temperamentPoints: 2,
-          bond: row.bondScore ?? 0,
-          showHandling: { points: 3 },
-          turnout: { points: 2 },
-          readiness: { familiarityPoints: 1, foalPoints: 0 },
-          tackPoints: 0,
-          healthPercent: 0,
-          luckPercent: 3,
-        }),
+    const stored = [];
+    for (const owner of [dressed, plain]) {
+      const horse = await makeHorse(owner, 8, {
+        conformationScores: Object.fromEntries(
+          ['head', 'neck', 'shoulders', 'back', 'hindquarters', 'legs', 'hooves', 'topline'].map(r => [r, 70]),
+        ),
+        gaitScores: { walk: 70, trot: 68, canter: 74, gallop: 66, gaiting: null },
+        temperament: 'Calm',
+        ...careForHealth('Good'),
+      });
+      const groom = await prisma.groom.create({
+        data: { name: `${PREFIX}-g-${randomBytes(4).toString('hex')}`, personality: 'gentle', userId: owner.id },
+      });
+      groomIds.push(groom.id);
+      // A groom with no profile draws random hidden items at entry; pin them so only the owner differs.
+      await prisma.groomGrowthProfile.create({ data: { groomId: groom.id, items: [] } });
+      await prisma.groomAssignment.create({
+        data: { groomId: groom.id, foalId: horse.id, userId: owner.id, isActive: true, startDate: new Date() },
+      });
+      const closeDate = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const show = await prisma.show.create({
+        data: {
+          name: `${PREFIX}-show-${randomBytes(4).toString('hex')}`,
+          discipline: 'Conformation',
+          showType: 'conformation',
+          status: 'open',
+          entryFee: 0,
+          prize: 0,
+          levelMin: 1,
+          levelMax: 10,
+          openDate: new Date(closeDate.getTime() - 8 * 24 * 60 * 60 * 1000),
+          closeDate,
+          runDate: closeDate,
+          hostUserId: owner.id,
+          createdByUserId: owner.id,
+        },
+      });
+      showIds.push(show.id);
+      const decided = await prisma.$transaction(tx =>
+        checkConformationEntryInTx(tx, { horseId: horse.id, groomId: groom.id, userId: owner.id }),
       );
+      await prisma.showEntry.create({
+        data: {
+          showId: show.id,
+          horseId: horse.id,
+          userId: owner.id,
+          groomId: decided.groomId,
+          groomSnapshot: decided.groomSnapshot,
+        },
+      });
+      await executeConformationShow(show.id, { rng: () => 0.5 });
+      const result = await prisma.competitionResult.findFirst({ where: { showId: show.id } });
+      const after = await prisma.horse.findUnique({
+        where: { id: horse.id },
+        select: { horseXp: true, titlePoints: true, bondScore: true },
+      });
+      stored.push({
+        score: String(result.score),
+        placement: result.placement,
+        // The twins' own horse and groom ids are the only legitimate difference.
+        scoreInputs: { ...result.scoreInputs, horseId: null, groomId: null },
+        after,
+      });
     }
-    expect(typeof results[0].finalScore).toBe('number');
-    expect(results[0]).toEqual(results[1]);
-  });
+    expect(Number(stored[0].score)).toBeGreaterThan(0);
+    expect(stored[0].scoreInputs).toBeDefined();
+    expect(stored[0]).toEqual(stored[1]);
+  }, 60000);
 
   it('Hall of Fame: status and nomination match for a retired and a young twin horse', async () => {
     startFixtures();

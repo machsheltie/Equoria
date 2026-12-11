@@ -369,6 +369,34 @@ describe('ledger bootstrap against real temporary git repositories', () => {
     expect(violations).toEqual([]);
   });
 
+  it('bootstrap: a side-branch commit hidden by a merge that keeps the other side still counts', () => {
+    const base = commit(repo, { 'README.md': 'x' }, 'base');
+    const key = 'portrait/l1.png';
+    const mainBranch = run(repo, 'rev-parse', '--abbrev-ref', 'HEAD');
+    run(repo, 'checkout', '-q', '-b', 'side');
+    commit(
+      repo,
+      { [ledgerRelPath]: ledgerText({ [key]: { tier: 'portrait', sha256: sha('B') } }), [asset]: 'B' },
+      'side publishes B',
+    );
+    run(repo, 'checkout', '-q', mainBranch);
+    commit(
+      repo,
+      { [ledgerRelPath]: ledgerText({ [key]: { tier: 'portrait', sha256: sha('A') } }), [asset]: 'A' },
+      'main publishes A',
+    );
+    // The merge keeps main's tree, so plain path-limited history drops the side commit.
+    run(repo, 'merge', '-q', '-s', 'ours', 'side', '-m', 'merge keeping A');
+    const result = readLedgerBase({ repoRoot: repo, baseRef: base });
+    expect(result.state).toBe('bootstrap');
+    const violations = checkLedger({
+      text: ledgerText({ [key]: { tier: 'portrait', sha256: sha('A') } }),
+      published: new Map([[key, { tier: 'portrait', sha256: sha('A') }]]),
+      base: result,
+    });
+    expect(violations.some(v => /held different content in an earlier commit/.test(v))).toBe(true);
+  });
+
   it('bootstrap: fails closed when the branch history cannot be listed', () => {
     const base = commit(repo, { 'README.md': 'x' }, 'base');
     expect(readLedgerBase({ repoRoot: repo, baseRef: base, headRef: 'noSuchBranch' })).toMatchObject({

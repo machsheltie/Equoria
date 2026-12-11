@@ -158,7 +158,15 @@ export function readLedgerBase({ repoRoot, baseRef, headRef = 'HEAD' }) {
       why: 'the repository is shallow, so it cannot prove the ledger never existed; fetch full history',
     };
   }
-  const history = git(repoRoot, ['rev-list', '-1', base, '--', ledgerRelPath, assetFamilyRelPath]);
+  const history = git(repoRoot, [
+    'rev-list',
+    '--full-history',
+    '-1',
+    base,
+    '--',
+    ledgerRelPath,
+    assetFamilyRelPath,
+  ]);
   if (history.status !== 0) {
     return { state: 'fail', why: 'history of the ledger and asset folder cannot be read' };
   }
@@ -190,6 +198,7 @@ function readBranchHistory({ repoRoot, base, headRef }) {
   };
   const commits = git(repoRoot, [
     'rev-list',
+    '--full-history',
     '--reverse',
     `${base}..${headRef}`,
     '--',

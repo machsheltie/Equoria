@@ -126,6 +126,7 @@ export const getProfile = async (req, res, next) => {
         createdAt: true,
         updatedAt: true,
         settings: true,
+        avatar: true,
       },
     });
 
@@ -193,6 +194,11 @@ export const getProfile = async (req, res, next) => {
           notifications,
           display,
           preferences,
+          // Equoria-e31ko.1 (R-02): her own saved avatar, stored document as-is (the
+          // same read as GET /avatar), so the medallion needs no second call. Only
+          // the signed-in player about herself; another player's view uses the
+          // public projection, never this. null until she has saved one.
+          avatar: user.avatar ?? null,
         },
       },
     });
