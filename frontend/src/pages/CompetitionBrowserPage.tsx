@@ -107,10 +107,10 @@ const CompetitionBrowserPage = (): JSX.Element => {
     [data]
   );
   const { data: horses = [] } = useHorses();
-  const { data: customBarnRoster } = useCustomBarns();
+  const { data: customBarnRoster, isError: customBarnRosterFailed } = useCustomBarns();
   const entryHorses = useMemo(
-    () => horsesForActiveBarn(horses, customBarnRoster),
-    [horses, customBarnRoster]
+    () => horsesForActiveBarn(horses, customBarnRoster, customBarnRosterFailed),
+    [horses, customBarnRoster, customBarnRosterFailed]
   );
   const { refetchProfile } = useAuth();
   const queryClient = useQueryClient();

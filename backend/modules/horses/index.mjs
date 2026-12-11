@@ -132,3 +132,5 @@ export { activeTraitSet } from './services/staffFamiliarityRules.mjs';
 // Equoria-40uae.4: the familiarity accrual checks a claimed foal enrichment against the
 // grooms module's foal care schedule, which the app layer registers at start-up.
 export { registerFoalCareSchedule } from './services/foalCarePort.mjs';
+// Equoria-zo8qx: fixture purge and test cleanup clear a fixture user's barns before the user delete.
+export { purgeFixtureBarnsTx } from './services/customBarnPurge.mjs';

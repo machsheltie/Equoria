@@ -60,6 +60,7 @@
 import { fileURLToPath } from 'node:url';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { purgeFixtureWardrobeTx } from '../modules/users/index.mjs';
+import { purgeFixtureBarnsTx } from '../modules/horses/index.mjs';
 
 /**
  * TEST-ONLY user matcher. This is the ONLY heuristic used to decide what is a
@@ -309,6 +310,9 @@ async function executeScopedPurge(userIds, horseIds) {
       // horseXpEvents, trait logs, groom*) are onDelete: Cascade.
       await tx.horse.deleteMany({ where: { id: { in: horseIds } } });
     }
+
+    // ── Custom barns (userId is Restrict; Equoria-zo8qx) ─────────────────────
+    await purgeFixtureBarnsTx(tx, userIds);
 
     // ── Grooms on the matched users' staff (groom children cascade) ──────────
     await tx.groom.deleteMany({ where: { userId: { in: userIds } } });

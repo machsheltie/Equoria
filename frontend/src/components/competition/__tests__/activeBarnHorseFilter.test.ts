@@ -13,6 +13,11 @@ describe('Active show-barn picker filter', () => {
     expect(horsesForActiveBarn(horses)).toEqual([]);
   });
 
+  it('falls back to every horse when the barn request failed, so players without barns are not locked out', () => {
+    expect(horsesForActiveBarn(horses, undefined, true)).toEqual(horses);
+    expect(horsesForActiveBarn(horses, null, true)).toEqual(horses);
+  });
+
   it('keeps every horse when no custom barn is Active', () => {
     expect(horsesForActiveBarn(horses, { barns: [] })).toEqual(horses);
   });

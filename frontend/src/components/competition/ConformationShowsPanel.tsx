@@ -39,10 +39,10 @@ const ConformationShowsPanel = (): JSX.Element => {
     isFetching,
   } = useCompetitions();
   const { data: horses = [] } = useHorses();
-  const { data: customBarnRoster } = useCustomBarns();
+  const { data: customBarnRoster, isError: customBarnRosterFailed } = useCustomBarns();
   const entryHorses = useMemo(
-    () => horsesForActiveBarn(horses, customBarnRoster),
-    [horses, customBarnRoster]
+    () => horsesForActiveBarn(horses, customBarnRoster, customBarnRosterFailed),
+    [horses, customBarnRoster, customBarnRosterFailed]
   );
   const [selectedShowId, setSelectedShowId] = useState<number | ''>('');
   const [selectedHorseId, setSelectedHorseId] = useState<number | ''>('');

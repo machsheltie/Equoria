@@ -63,6 +63,8 @@ export const pendingDeadlineFields = Object.freeze([
 export const unruledFields = Object.freeze([]);
 
 export const neverMovedFields = Object.freeze([
+  // Equoria-zo8qx: a barn's creation time is a record, never a game clock.
+  'CustomBarn.createdAt',
   'User.passwordChangedAt',
   'User.dateOfBirth',
   'User.groomSalaryGracePeriod',
