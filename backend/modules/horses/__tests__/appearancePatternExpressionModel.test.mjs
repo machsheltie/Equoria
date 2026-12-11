@@ -9,7 +9,7 @@
 import { describe, it, expect } from '@jest/globals';
 import { createEmptyAppearanceGenome } from '../services/appearanceGenome.mjs';
 import { registryCallRepresentation } from '../services/appearanceCallRecord.mjs';
-import { variantRegistry } from '../services/appearanceVariantRegistry.mjs';
+import { knownCisHaplotypes, variantRegistry } from '../services/appearanceVariantRegistry.mjs';
 import { whitePatternFamilyForVariant } from '../services/appearanceWhitePatternResolver.mjs';
 import { newDevelopmentSeed } from '../services/appearanceMarkingGeometry.mjs';
 import {
@@ -21,6 +21,7 @@ import { patternVariantPriors } from '../services/appearancePatternVariantPriors
 import {
   foundationPatternExpressionGenome,
   inheritedPatternExpressionGenome,
+  matchKitCisHaplotypes,
   patternMolecularInput,
   patternVariantMeans,
   realizePatternExpression,
@@ -176,6 +177,65 @@ describe('variant means, KIT phase and W20 (spec §8.3 steps 1-3)', () => {
     expect(w32w35.units.map(u => u.unitId)).toEqual(['KIT_W32_W35']);
     expect(w35w37.units.map(u => u.unitId)).toEqual(['KIT_W35_W37']);
     expect(w35w37.meanShift.nearWhiteLiability).toBeGreaterThan(w32w35.meanShift.nearWhiteLiability);
+  });
+
+  it('a phased W32+W35+W37 copy takes the W35+W37 compound prior, not W32+W35 plus loose W37', () => {
+    const triple = meansOf({ copyA: ['KIT_W32', 'KIT_W35', 'KIT_W37'] }).byFamily.kitWhite;
+    const w35w37 = meansOf({ copyA: ['KIT_W35', 'KIT_W37'] }).byFamily.kitWhite;
+    const w32w35 = meansOf({ copyA: ['KIT_W32', 'KIT_W35'] }).byFamily.kitWhite;
+    expect(triple.units.map(u => `${u.kind}:${u.unitId}`).sort()).toEqual(['haplotype:KIT_W35_W37', 'variant:KIT_W32']);
+    expect(triple.meanShift.nearWhiteLiability).toBeGreaterThan(w32w35.meanShift.nearWhiteLiability);
+    expect(triple.meanShift.nearWhiteLiability).toBeGreaterThanOrEqual(w35w37.meanShift.nearWhiteLiability);
+    expect(triple.meanShift.facialWhite).toBeGreaterThanOrEqual(w35w37.meanShift.facialWhite);
+    expect(triple.meanShift.bellySpotting).toBeGreaterThanOrEqual(w35w37.meanShift.bellySpotting);
+  });
+
+  it('W32/W35/W37 split across copies keeps each cis haplotype to its own copy', () => {
+    // W35+W37 on one copy, W32 alone on the other: the compound plus loose W32.
+    const compoundAndW32 = meansOf({ copyA: ['KIT_W35', 'KIT_W37'], copyB: ['KIT_W32'] }).byFamily.kitWhite;
+    expect(compoundAndW32.units.map(u => u.unitId)).toEqual(['KIT_W32', 'KIT_W35_W37']);
+    // W32+W35 on one copy, W37 alone on the other: W37 is not in cis with W35 there.
+    const w32w35AndW37 = meansOf({ copyA: ['KIT_W32', 'KIT_W35'], copyB: ['KIT_W37'] }).byFamily.kitWhite;
+    expect(w32w35AndW37.units.map(u => u.unitId)).toEqual(['KIT_W32_W35', 'KIT_W37']);
+    // Triple on one copy, W32+W35 on the other: one of each cis haplotype and one loose W32.
+    const tripleAndW32W35 = meansOf({
+      copyA: ['KIT_W32', 'KIT_W35', 'KIT_W37'],
+      copyB: ['KIT_W32', 'KIT_W35'],
+    }).byFamily.kitWhite;
+    expect(tripleAndW32W35.units.map(u => `${u.unitId}x${u.copies}`)).toEqual([
+      'KIT_W32x1',
+      'KIT_W32_W35x1',
+      'KIT_W35_W37x1',
+    ]);
+  });
+
+  it('unphased W32, W35 and W37 never assert a cis haplotype', () => {
+    const kit = meansOf({
+      unphased: [
+        ['KIT_W32', 1],
+        ['KIT_W35', 1],
+        ['KIT_W37', 1],
+      ],
+    }).byFamily.kitWhite;
+    expect(kit.units.map(u => u.unitId)).toEqual(['KIT_W32', 'KIT_W35', 'KIT_W37']);
+    expect(kit.interactions.map(i => i.ruleId)).not.toContain('kitCisHaplotype');
+  });
+
+  it('cis haplotype matching does not depend on the order of the haplotype table', () => {
+    const entries = Object.entries(knownCisHaplotypes);
+    const copy = ['KIT_W32', 'KIT_W35', 'KIT_W37'];
+    const claimed = table => matchKitCisHaplotypes(copy, table).haplotypeIds;
+    const forward = claimed(Object.fromEntries(entries));
+    const reversed = claimed(Object.fromEntries([...entries].reverse()));
+    expect(forward).toEqual(['KIT_W35_W37']);
+    expect(reversed).toEqual(forward);
+    expect(matchKitCisHaplotypes(copy, Object.fromEntries(entries)).remaining).toEqual(['KIT_W32']);
+    // W32+W35 alone still resolves to its own haplotype in either order.
+    for (const table of [entries, [...entries].reverse()]) {
+      expect(matchKitCisHaplotypes(['KIT_W32', 'KIT_W35'], Object.fromEntries(table)).haplotypeIds).toEqual([
+        'KIT_W32_W35',
+      ]);
+    }
   });
 
   it('unphased KIT co-occurrence never asserts a cis haplotype', () => {

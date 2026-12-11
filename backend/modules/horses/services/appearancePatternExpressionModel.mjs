@@ -189,6 +189,44 @@ function combineUnits(shifts, axes) {
 
 const isKitWhite = id => patternVariantPriors[id]?.family === 'kitWhite';
 
+const dependsOnCompound = id => patternVariantPriors[id]?.profileId === 'compoundDependent';
+
+/**
+ * Claim the known cis haplotypes on one phased KIT copy. Returns the claimed
+ * haplotype ids and the variants left standalone.
+ *
+ * Candidates are ranked, never taken in table order: a haplotype holding a
+ * compound-dependent variant (W37, which only has a prior inside its W35+W37
+ * compound) claims first, then the larger haplotype, then the id. So a copy
+ * carrying W32+W35+W37 resolves as W35+W37 plus a standalone W32 whatever
+ * order the registry lists its haplotypes in.
+ */
+export function matchKitCisHaplotypes(variantIds, table = knownCisHaplotypes) {
+  const candidates = Object.entries(table)
+    .filter(
+      ([haplotypeId, hap]) =>
+        hap.chromosome === kitChromosome &&
+        Object.hasOwn(patternHaplotypePriors, haplotypeId) &&
+        hap.variantIds.every(id => variantIds.includes(id)),
+    )
+    .sort(
+      ([idA, a], [idB, b]) =>
+        b.variantIds.filter(dependsOnCompound).length -
+          a.variantIds.filter(dependsOnCompound).length ||
+        b.variantIds.length - a.variantIds.length ||
+        idA.localeCompare(idB, 'en'),
+    );
+  const haplotypeIds = [];
+  let remaining = [...variantIds];
+  for (const [haplotypeId, hap] of candidates) {
+    if (hap.variantIds.every(id => remaining.includes(id))) {
+      haplotypeIds.push(haplotypeId);
+      remaining = remaining.filter(id => !hap.variantIds.includes(id));
+    }
+  }
+  return { haplotypeIds, remaining };
+}
+
 /** KIT-white units: phased copies keep cis haplotypes; unresolved phase never asserts one. */
 function kitWhiteUnits(molecular, interactions) {
   const counted = new Map();
@@ -200,17 +238,10 @@ function kitWhiteUnits(molecular, interactions) {
   };
   if (molecular.kitPhase === 'resolved') {
     for (const copy of molecular.kitCopies) {
-      let remaining = copy.filter(isKitWhite);
-      for (const [haplotypeId, hap] of Object.entries(knownCisHaplotypes)) {
-        if (
-          hap.chromosome === kitChromosome &&
-          Object.hasOwn(patternHaplotypePriors, haplotypeId) &&
-          hap.variantIds.every(id => remaining.includes(id))
-        ) {
-          count(haplotypeId, 'haplotype');
-          interactions.push({ ruleId: 'kitCisHaplotype', haplotypeId });
-          remaining = remaining.filter(id => !hap.variantIds.includes(id));
-        }
+      const { haplotypeIds, remaining } = matchKitCisHaplotypes(copy.filter(isKitWhite));
+      for (const haplotypeId of haplotypeIds) {
+        count(haplotypeId, 'haplotype');
+        interactions.push({ ruleId: 'kitCisHaplotype', haplotypeId });
       }
       remaining.forEach(id => count(id, 'variant'));
     }
