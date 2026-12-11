@@ -1,3 +1,9 @@
+-- Ardennais (French Trait Ardennais; Equoria-xcqmw, Dot color audit 2026-12-11).
+-- Cream: Dot found no routine single-cream share; the historical SIRE extract lists about 0.14% Isabelle, Palomino or Creme
+-- records. n/Cr is therefore a rare documented exception (0.2%, game default; Dot gave no exact rate), down from 3%.
+-- Roan stays Bay/Red/Blue Roan, distinct from progressive Grey (gris fer is Blue Roan). Solid Black stays a small allowance.
+-- Grey and Roan reweighting is held for an owner ruling (Q-DESK-682). Breeding keeps any non-lethal genotype whose
+-- alleles belong to the breed; this note covers starting horses only.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Ardennais', 'Combined Driving', $json${
   "allowedAlleles": {
@@ -88,8 +94,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "At/a": 0.084
     },
     "Cr_Cream": {
-      "n/n": 0.97,
-      "n/Cr": 0.03
+      "n/n": 0.998,
+      "n/Cr": 0.002
     },
     "D_Dun": {
       "nd1/nd1": 0.1,
