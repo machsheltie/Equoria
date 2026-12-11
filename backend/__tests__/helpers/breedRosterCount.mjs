@@ -77,6 +77,7 @@
  * 'Miyako horse' -> 378; Equoria-eb5ja (2026-12-14) added.
  * 'Calabrese horse' -> 379; Equoria-cxhw3 (2026-12-14) added.
  * 'Polish Coldblood' -> 380; Equoria-dkjto (2026-12-14) added.
- * 'Petiso Argentino' -> 381; Equoria-dkjwv (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Petiso Argentino' -> 381; Equoria-dkjwv (2026-12-14) added.
+ * 'Mezen horse' -> 382; Equoria-er1mq (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 381;
+export const breedRosterCount = 382;
