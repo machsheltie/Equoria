@@ -62,6 +62,7 @@
  * 'Basuto Pony' -> 363; Equoria-4z5jn (2026-12-14) added.
  * 'Pirinenc Català' -> 364; Equoria-2f3rr (2026-12-14) added.
  * 'Piquira' -> 365; Equoria-40pc8 (2026-12-14) added.
- * 'Navarrin horse' -> 366; Equoria-8gmej (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Navarrin horse' -> 366; Equoria-8gmej (2026-12-14) added.
+ * 'Lombok horse' -> 367; Equoria-5t0y3 (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 366;
+export const breedRosterCount = 367;
