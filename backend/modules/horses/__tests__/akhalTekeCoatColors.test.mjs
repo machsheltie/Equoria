@@ -5,11 +5,12 @@
  * medium (Red) 0.32 and dark 0.24 (Dark and Liver, picked by genotype). Old contract: light 0.3,
  * medium 0.4, dark 0.3, no golden. Nothing else in the profile changed, so the family shares are
  * the breed's existing ones. Measured shares of the whole generated breed (game estimates, never
- * shown to players), in exclusive categories that sum to 100:
+ * shown to players), in exclusive categories that sum to 100. Bay and Buckskin below are the bay
+ * plus seal brown totals; the targets split them by bayKept (owner ruling Q-DESK-672, see below):
  *   Gray 6.05      every gray coat (the engine's own age progressions)
  *   Bay 49.07      Standard 19.66, Golden 14.58, Mahogany 14.83
  *   Black 16.29    Nonfading 6.96, Fading 7.04, Smoky Black 2.29
- *   Chestnut 15.84 Red 5.09, Light 3.74, Golden 3.18, Dark + Liver 3.83
+ *   Chestnut 15.84 Red 5.09, Light 3.82, Golden 3.18, Dark + Liver 3.83
  *   Buckskin 8.27  Classic 2.55, Golden 4.10, Buttermilk 1.62
  *   Palomino 2.62  Golden 1.29, Dark 0.80, Light 0.53
  *   Double cream 1.85 (Perlino 1.14, Cremello 0.38, Smoky Cream 0.33)
@@ -41,6 +42,21 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Akhal-Teke.txt
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. The
+// breed's A_Agouti weights now put 20 per cent of the A copies on At, so the researched bay share
+// (and the bay-based Buckskin share) splits into bay coats and seal brown coats. A is dominant over
+// At, so only At/At 0.0132 and At/a 0.09 of the 0.78 weight on A roll seal brown; the rest is bayKept.
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 1 - (0.0132 + 0.09) / 0.78;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -52,7 +68,8 @@ const chestnutNames = [
 const blackNames = ['Nonfading Black', 'Fading Black', 'Smoky Black'];
 const palominoNames = ['Light Palomino', 'Golden Palomino', 'Dark Palomino'];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin'];
-const doubleCreamNames = ['Perlino', 'Cremello', 'Smoky Cream'];
+const sealBuckskinNames = ['Seal Buckskin'];
+const doubleCreamNames = ['Perlino', 'Seal Perlino', 'Cremello', 'Smoky Cream'];
 
 describe('Akhal-Teke coat colors (Equoria-e1x06)', () => {
   let profile;
@@ -64,9 +81,12 @@ describe('Akhal-Teke coat colors (Equoria-e1x06)', () => {
   beforeAll(() => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Akhal-Teke.txt'));
     const rng = seededRng(20261211);
+    // Seal brown's extra shade draw would reshuffle one shared stream, so the phenotype rolls use
+    // their own seeded stream and the genotype sample stays the one the targets were measured on.
+    const shadeRng = seededRng(20261212);
     for (let i = 0; i < rolls; i++) {
       const genotype = generateGenotype(profile, rng);
-      const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+      const phenotype = calculateBreedPhenotype(genotype, profile, shadeRng);
       for (const [locus, pair] of Object.entries(genotype)) {
         if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
           offList++;
@@ -103,10 +123,12 @@ describe('Akhal-Teke coat colors (Equoria-e1x06)', () => {
   });
 
   it('rolls each color family at its share of the whole breed', () => {
-    nearTarget(bayNames, 49.07, 0.4);
+    nearTarget([...bayNames, ...sealBrownNames], 49.07, 0.4);
+    nearTarget(sealBrownNames, 49.07 * (1 - bayKept), 0.4);
     nearTarget(blackNames, 16.29, 0.4);
     nearTarget(chestnutNames, 15.84, 0.4);
-    nearTarget(buckskinNames, 8.27, 0.3);
+    nearTarget([...buckskinNames, ...sealBuckskinNames], 8.27, 0.3);
+    nearTarget(sealBuckskinNames, 8.27 * (1 - bayKept), 0.3);
     nearTarget(palominoNames, 2.62, 0.2);
     nearTarget(doubleCreamNames, 1.85, 0.2);
     nearTarget(['Smoky Black'], 2.29, 0.2);
@@ -119,33 +141,36 @@ describe('Akhal-Teke coat colors (Equoria-e1x06)', () => {
 
   it('rolls every chestnut shade at its share of the whole breed', () => {
     nearTarget(['Red Chestnut'], 5.09, 0.2);
-    nearTarget(['Light Chestnut'], 3.74, 0.15);
+    nearTarget(['Light Chestnut'], 3.82, 0.15);
     nearTarget(['Dark Chestnut', 'Liver Chestnut'], 3.83, 0.15);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    nearTarget(['Standard Bay'], 19.66, 0.4);
-    nearTarget(['Golden Bay'], 14.58, 0.4);
-    nearTarget(['Mahogany Bay'], 14.83, 0.4);
+    nearTarget(['Standard Bay'], 19.66 * bayKept, 0.4);
+    nearTarget(['Golden Bay'], 14.58 * bayKept, 0.4);
+    nearTarget(['Mahogany Bay'], 14.83 * bayKept, 0.4);
   });
 
   it('rolls the black shades and each cream coat at its share', () => {
     nearTarget(['Nonfading Black'], 6.96, 0.25);
     nearTarget(['Fading Black'], 7.04, 0.25);
-    nearTarget(['Classic Buckskin'], 2.55, 0.15);
-    nearTarget(['Golden Buckskin'], 4.1, 0.2);
-    nearTarget(['Buttermilk Buckskin'], 1.62, 0.12);
+    nearTarget(['Classic Buckskin'], 2.55 * bayKept, 0.15);
+    nearTarget(['Golden Buckskin'], 4.1 * bayKept, 0.2);
+    nearTarget(['Buttermilk Buckskin'], 1.62 * bayKept, 0.12);
     nearTarget(['Golden Palomino'], 1.29, 0.12);
     nearTarget(['Dark Palomino'], 0.8, 0.1);
     nearTarget(['Light Palomino'], 0.53, 0.1);
-    nearTarget(['Perlino'], 1.14, 0.1);
+    nearTarget(['Perlino', 'Seal Perlino'], 1.14, 0.1);
+    nearTarget(['Seal Perlino'], 1.14 * (1 - bayKept), 0.1);
     nearTarget(['Cremello'], 0.38, 0.08);
     nearTarget(['Smoky Cream'], 0.33, 0.08);
   });
 
-  it('rolls only the named coats: no true dun, roan, seal brown, white, pinto or leopard, and no genotype outside the starting list', () => {
+  it('rolls only the named coats: no true dun, roan, white, pinto or leopard, and no genotype outside the starting list', () => {
     const known = new Set([
       ...bayNames,
+      ...sealBrownNames,
+      ...sealBuckskinNames,
       ...blackNames,
       ...chestnutNames,
       ...palominoNames,
