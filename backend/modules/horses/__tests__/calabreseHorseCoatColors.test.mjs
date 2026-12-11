@@ -154,33 +154,50 @@ describe('Calabrese horse coat colors (Equoria-cxhw3)', () => {
 
   // Share of the family's own horses, so the tolerance reads as a fraction of the family.
   const familyShare = (tally, horses, names) => names.reduce((sum, name) => sum + (tally.get(name) ?? 0), 0) / horses;
-  const weightShare = (weights, key) => weights[key] / Object.values(weights).reduce((sum, value) => sum + value, 0);
+  // targetPercent is the bead (Equoria-cxhw3) named shade target (percent of all horses); familyPercent is the
+  // bead coat odds (Chestnut 22, Black 17). Expected share = targetPercent / familyPercent, hard-coded, never
+  // read from the shadeBias table under test.
   // Standard Chestnut 6.38 of the whole breed is 0.29 of the chestnut horses (0.15 points = 0.0068).
   const familyChecks = [
-    { names: ['Standard Chestnut'], family: 'Chestnut', key: 'standard', familyPercent: 22, tolerance: 0.005 },
-    { names: ['Nonfading Black'], family: 'Black', key: 'standard', familyPercent: 17, tolerance: 0.006 },
-    { names: ['Fading Black'], family: 'Black', key: 'faded', familyPercent: 17, tolerance: 0.006 },
+    {
+      names: ['Standard Chestnut'],
+      family: 'Chestnut',
+      key: 'standard',
+      familyPercent: 22,
+      targetPercent: 6.38,
+      tolerance: 0.005,
+    },
+    {
+      names: ['Nonfading Black'],
+      family: 'Black',
+      key: 'standard',
+      familyPercent: 17,
+      targetPercent: 13.09,
+      tolerance: 0.006,
+    },
+    {
+      names: ['Fading Black'],
+      family: 'Black',
+      key: 'faded',
+      familyPercent: 17,
+      targetPercent: 3.91,
+      tolerance: 0.006,
+    },
   ];
 
   it('rolls Standard Chestnut at 6.38 of the whole breed (0.29 of the chestnut horses)', () => {
     expect(chestnutHorses).toBeGreaterThan(50000);
-    const { names, family, key, tolerance } = familyChecks[0];
+    const { names, familyPercent, targetPercent, tolerance } = familyChecks[0];
     const observed = familyShare(chestnutCounts, chestnutHorses, names);
-    expect([names, Math.abs(observed - weightShare(profile.shadeBias[family], key)) < tolerance]).toEqual([
-      names,
-      true,
-    ]);
+    expect([names, Math.abs(observed - targetPercent / familyPercent) < tolerance]).toEqual([names, true]);
   });
 
   it('rolls the black shades at their target share of the whole breed: nonfading 13.09, fading 3.91', () => {
     expect(blackHorses).toBeGreaterThan(50000);
     expect([...blackCounts.keys()].sort()).toEqual([...blackNames].sort());
-    for (const { names, family, key, tolerance } of familyChecks.slice(1)) {
+    for (const { names, familyPercent, targetPercent, tolerance } of familyChecks.slice(1)) {
       const observed = familyShare(blackCounts, blackHorses, names);
-      expect([names, Math.abs(observed - weightShare(profile.shadeBias[family], key)) < tolerance]).toEqual([
-        names,
-        true,
-      ]);
+      expect([names, Math.abs(observed - targetPercent / familyPercent) < tolerance]).toEqual([names, true]);
     }
   });
 

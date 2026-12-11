@@ -66,6 +66,29 @@ const bayKept = 1 - sealShare;
 const bayFamily = 43 * bayKept;
 const chestnutFamily = 46;
 
+// Hard-coded targets from bead Equoria-4z5jn ("Equoria profile targets": named shade targets are percentages
+// of all generated horses). Family totals are the bead coat odds (Chestnut 46, Bay 43, Black 3).
+// Expected shares are built from these numbers, never read from the shadeBias table under test, so a
+// wrong weight copied into the seed and migration fails here.
+const beadShade = {
+  'Standard Chestnut': 13.34,
+  'Red Chestnut': 14.72,
+  'Light Chestnut': 5.06,
+  'Golden Chestnut': 3.22,
+  'Dark Chestnut': 6.9,
+  'Liver Chestnut': 2.76,
+  'Standard Bay': 21.07,
+  'Golden Bay': 3.87,
+  'Blood Bay': 5.16,
+  'Copper Bay': 3.87,
+  'Mahogany Bay': 6.88,
+  'Honey Bay': 2.15,
+  'Nonfading Black': 2.31,
+  'Fading Black': 0.69,
+};
+const beadFamilyTotal = { Chestnut: 46, Bay: 43, Black: 3 };
+const beadShare = (names, family) => names.reduce((sum, name) => sum + beadShade[name], 0) / beadFamilyTotal[family];
+
 // Each shade check: the names counted, the shadeBias family and key whose weight sets it, and the
 // family's share of the whole breed. The share is family * weight (weights sum to 1); the
 // tolerance is the allowed distance from it. Black is checked on its own stream below.
@@ -93,8 +116,6 @@ const blackShadeChecks = [
   { names: ['Nonfading Black'], key: 'standard', tolerance: 0.008 },
   { names: ['Fading Black'], key: 'faded', tolerance: 0.008 },
 ];
-
-const weightShare = (weights, key) => weights[key] / Object.values(weights).reduce((sum, value) => sum + value, 0);
 
 describe('Basuto Pony coat colors (Equoria-4z5jn)', () => {
   let profile;
@@ -164,17 +185,17 @@ describe('Basuto Pony coat colors (Equoria-4z5jn)', () => {
   });
 
   it('rolls every chestnut and bay shade at its weight times its family share of the whole breed', () => {
-    for (const { names, family, key, familyPercent, tolerance } of shadeChecks) {
-      near(names, weightShare(profile.shadeBias[family], key) * familyPercent, tolerance);
+    for (const { names, family, familyPercent, tolerance } of shadeChecks) {
+      near(names, beadShare(names, family) * familyPercent, tolerance);
     }
   });
 
   it('rolls Nonfading and Fading Black at 77 and 23 percent of the black horses', () => {
     expect(blackHorses).toBeGreaterThan(10000);
     expect([...blackCounts.keys()].sort()).toEqual([...blackNames].sort());
-    for (const { names, key, tolerance } of blackShadeChecks) {
+    for (const { names, tolerance } of blackShadeChecks) {
       const observed = names.reduce((sum, name) => sum + (blackCounts.get(name) ?? 0), 0) / blackHorses;
-      const expected = weightShare(profile.shadeBias.Black, key);
+      const expected = beadShare(names, 'Black');
       expect([names, Math.abs(observed - expected) < tolerance]).toEqual([names, true]);
     }
   });

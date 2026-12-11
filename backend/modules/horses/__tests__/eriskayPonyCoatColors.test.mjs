@@ -53,6 +53,23 @@ const blackNames = ['Nonfading Black', 'Fading Black'];
 // (At/At 0.004 + At/a 0.0467) / A/- 0.3333 of the bay horses are seal brown.
 const sealShare = 0.0507 / 0.3333;
 
+// Hard-coded targets from bead Equoria-9crtv ("Equoria profile targets": named shade targets are percentages
+// of all generated horses). Family totals are the bead coat odds (Bay 2, Black 4).
+// Expected shares are built from these numbers, never read from the shadeBias table under test, so a
+// wrong weight copied into the seed and migration fails here.
+const beadShade = {
+  'Standard Bay': 0.98,
+  'Golden Bay': 0.18,
+  'Blood Bay': 0.24,
+  'Copper Bay': 0.18,
+  'Mahogany Bay': 0.32,
+  'Honey Bay': 0.1,
+  'Nonfading Black': 3.08,
+  'Fading Black': 0.92,
+};
+const beadFamilyTotal = { Bay: 2, Black: 4 };
+const beadShare = (names, family) => names.reduce((sum, name) => sum + beadShade[name], 0) / beadFamilyTotal[family];
+
 // Shade checks on the non-gray stream, as shares of the bay coats that are not seal brown (Bay)
 // or of the black horses (Black). The expected share is the shadeBias weight over the family total.
 const bayShadeChecks = [
@@ -67,8 +84,6 @@ const blackShadeChecks = [
   { names: ['Nonfading Black'], key: 'standard', family: 'Black', tolerance: 0.01 },
   { names: ['Fading Black'], key: 'faded', family: 'Black', tolerance: 0.01 },
 ];
-
-const weightShare = (weights, key) => weights[key] / Object.values(weights).reduce((sum, value) => sum + value, 0);
 
 describe('Eriskay Pony coat colors (Equoria-9crtv)', () => {
   let profile;
@@ -149,9 +164,9 @@ describe('Eriskay Pony coat colors (Equoria-9crtv)', () => {
   it('rolls each bay shade at its weight over the family total (non-seal bay coats)', () => {
     const family = shadeTotal(bayNames);
     expect(family).toBeGreaterThan(8000);
-    for (const { names, key, family: familyName, tolerance } of bayShadeChecks) {
+    for (const { names, family: familyName, tolerance } of bayShadeChecks) {
       const observed = shadeTotal(names) / family;
-      const expected = weightShare(profile.shadeBias[familyName], key);
+      const expected = beadShare(names, familyName);
       expect([names, Math.abs(observed - expected) < tolerance]).toEqual([names, true]);
     }
   });
@@ -159,9 +174,9 @@ describe('Eriskay Pony coat colors (Equoria-9crtv)', () => {
   it('rolls Nonfading and Fading Black at 77 and 23 percent of the black horses', () => {
     const family = shadeTotal(blackNames);
     expect(family).toBeGreaterThan(12000);
-    for (const { names, key, family: familyName, tolerance } of blackShadeChecks) {
+    for (const { names, family: familyName, tolerance } of blackShadeChecks) {
       const observed = shadeTotal(names) / family;
-      const expected = weightShare(profile.shadeBias[familyName], key);
+      const expected = beadShare(names, familyName);
       expect([names, Math.abs(observed - expected) < tolerance]).toEqual([names, true]);
     }
   });

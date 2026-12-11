@@ -62,6 +62,29 @@ const blackNames = ['Nonfading Black', 'Fading Black'];
 // (At/At 0.012 + At/a 0.0956) / A/- 0.7778 of the bay horses are seal brown; bay is 49 of the whole.
 const sealShare = (0.012 + 0.0956) / 0.7778;
 
+// Hard-coded targets from bead Equoria-bvi6j ("Equoria profile targets": named shade targets are percentages
+// of all generated horses). Family totals are the bead coat odds (Bay 49, Chestnut 24, Black 14).
+// Expected shares are built from these numbers, never read from the shadeBias table under test, so a
+// wrong weight copied into the seed and migration fails here.
+const beadShade = {
+  'Standard Bay': 24.01,
+  'Golden Bay': 4.41,
+  'Blood Bay': 5.88,
+  'Copper Bay': 4.41,
+  'Mahogany Bay': 7.84,
+  'Honey Bay': 2.45,
+  'Standard Chestnut': 6.96,
+  'Red Chestnut': 7.68,
+  'Light Chestnut': 2.64,
+  'Golden Chestnut': 1.68,
+  'Dark Chestnut': 3.6,
+  'Liver Chestnut': 1.44,
+  'Nonfading Black': 10.78,
+  'Fading Black': 3.22,
+};
+const beadFamilyTotal = { Bay: 49, Chestnut: 24, Black: 14 };
+const beadShare = (names, family) => names.reduce((sum, name) => sum + beadShade[name], 0) / beadFamilyTotal[family];
+
 // Shade checks on the non-gray streams, as shares of their own family. The expected share is the
 // shadeBias weight over the family total (bay: the non-seal bay coats).
 const bayShadeChecks = [
@@ -83,8 +106,6 @@ const blackShadeChecks = [
   { names: ['Nonfading Black'], key: 'standard', family: 'Black', tolerance: 0.01 },
   { names: ['Fading Black'], key: 'faded', family: 'Black', tolerance: 0.01 },
 ];
-
-const weightShare = (weights, key) => weights[key] / Object.values(weights).reduce((sum, value) => sum + value, 0);
 
 describe('Canadian Warmblood coat colors (Equoria-bvi6j)', () => {
   let profile;
@@ -167,9 +188,9 @@ describe('Canadian Warmblood coat colors (Equoria-bvi6j)', () => {
   it('rolls each bay shade at its weight over the family total (non-seal bay coats)', () => {
     const family = shadeTotal(bayNames);
     expect(family).toBeGreaterThan(100000);
-    for (const { names, key, family: familyName, tolerance } of bayShadeChecks) {
+    for (const { names, family: familyName, tolerance } of bayShadeChecks) {
       const observed = shadeTotal(names) / family;
-      const expected = weightShare(profile.shadeBias[familyName], key);
+      const expected = beadShare(names, familyName);
       expect([names, Math.abs(observed - expected) < tolerance]).toEqual([names, true]);
     }
   });
@@ -177,9 +198,9 @@ describe('Canadian Warmblood coat colors (Equoria-bvi6j)', () => {
   it('rolls each chestnut shade at its weight over the family total (Dark and Liver together)', () => {
     const family = shadeTotal(chestnutNames);
     expect(family).toBeGreaterThan(60000);
-    for (const { names, key, family: familyName, tolerance } of chestnutShadeChecks) {
+    for (const { names, family: familyName, tolerance } of chestnutShadeChecks) {
       const observed = shadeTotal(names) / family;
-      const expected = weightShare(profile.shadeBias[familyName], key);
+      const expected = beadShare(names, familyName);
       expect([names, Math.abs(observed - expected) < tolerance]).toEqual([names, true]);
     }
   });
@@ -187,9 +208,9 @@ describe('Canadian Warmblood coat colors (Equoria-bvi6j)', () => {
   it('rolls Nonfading and Fading Black at 77 and 23 percent of the black horses', () => {
     const family = shadeTotal(blackNames);
     expect(family).toBeGreaterThan(30000);
-    for (const { names, key, family: familyName, tolerance } of blackShadeChecks) {
+    for (const { names, family: familyName, tolerance } of blackShadeChecks) {
       const observed = shadeTotal(names) / family;
-      const expected = weightShare(profile.shadeBias[familyName], key);
+      const expected = beadShare(names, familyName);
       expect([names, Math.abs(observed - expected) < tolerance]).toEqual([names, true]);
     }
   });

@@ -96,6 +96,35 @@ const leopardNames = [
   'Heavy Frost Roan Varnish',
 ];
 
+// Hard-coded targets from bead Equoria-3wzc2 ("Equoria profile targets": named shade targets are percentages
+// of all generated horses). Family totals are the bead coat odds (Chestnut 56, Palomino 16, Bay 10, Black 8).
+// Expected shares are built from these numbers, never read from the shadeBias table under test, so a
+// wrong weight copied into the seed and migration fails here.
+const beadShade = {
+  'Standard Chestnut': 16.24,
+  'Red Chestnut': 17.92,
+  'Light Chestnut': 6.16,
+  'Golden Chestnut': 3.92,
+  'Dark Chestnut': 8.4,
+  'Liver Chestnut': 3.36,
+  'Classic Palomino': 5.6,
+  'Golden Palomino': 4,
+  'Light Palomino': 2.4,
+  'Dark Palomino': 1.92,
+  'Chocolate Palomino': 1.28,
+  'Isabella Palomino': 0.8,
+  'Standard Bay': 4.9,
+  'Golden Bay': 0.9,
+  'Blood Bay': 1.2,
+  'Copper Bay': 0.9,
+  'Mahogany Bay': 1.6,
+  'Honey Bay': 0.5,
+  'Nonfading Black': 6.16,
+  'Fading Black': 1.84,
+};
+const beadFamilyTotal = { Chestnut: 56, Palomino: 16, Bay: 10, Black: 8 };
+const beadShare = (names, family) => names.reduce((sum, name) => sum + beadShade[name], 0) / beadFamilyTotal[family];
+
 // Shade splits measured as shares of their own family on the conditional streams.
 // family: the shadeBias key; filter: which genotypes belong to the family; names: the coats counted.
 const shadeChecks = [
@@ -120,7 +149,6 @@ const shadeChecks = [
   { family: 'Black', key: 'faded', names: ['Fading Black'], tolerance: 0.02 },
 ];
 
-const weightShare = (weights, key) => weights[key] / Object.values(weights).reduce((sum, value) => sum + value, 0);
 const hasAt = genotype => genotype.A_Agouti.includes('At');
 
 // The genotype filters. Every family is a non-tobiano, non-gray, non-leopard horse. A/At horses
@@ -247,7 +275,7 @@ describe('German Classic Pony coat colors (Equoria-3wzc2)', () => {
     for (const { family, key, names, tolerance } of shadeChecks) {
       const observed =
         names.reduce((sum, name) => sum + (familyCounts[family].get(name) ?? 0), 0) / familySizes[family];
-      const expected = weightShare(profile.shadeBias[family], key);
+      const expected = beadShare(names, family);
       expect([family, key, Math.abs(observed - expected) < tolerance]).toEqual([family, key, true]);
     }
   });

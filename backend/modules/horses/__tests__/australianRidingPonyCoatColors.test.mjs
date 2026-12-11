@@ -85,6 +85,39 @@ const plainBlackFamily = 16 * (1 - 0.124);
 const palominoFamily = 3.72;
 const buckskinFamily = 5.08 * bayKept;
 
+// Hard-coded targets from bead Equoria-44y94 ("Equoria profile targets": named shade targets are percentages
+// of all generated horses). Family totals are the bead coat odds (Bay 36, Chestnut 26, Black 16, Palomino 5, Buckskin 4).
+// Expected shares are built from these numbers, never read from the shadeBias table under test, so a
+// wrong weight copied into the seed and migration fails here.
+const beadShade = {
+  'Standard Bay': 17.64,
+  'Golden Bay': 3.24,
+  'Blood Bay': 4.32,
+  'Copper Bay': 3.24,
+  'Mahogany Bay': 5.76,
+  'Honey Bay': 1.8,
+  'Standard Chestnut': 7.54,
+  'Red Chestnut': 8.32,
+  'Light Chestnut': 2.86,
+  'Golden Chestnut': 1.82,
+  'Dark Chestnut': 3.9,
+  'Liver Chestnut': 1.56,
+  'Nonfading Black': 12.32,
+  'Fading Black': 3.68,
+  'Classic Palomino': 1.75,
+  'Golden Palomino': 1.25,
+  'Light Palomino': 0.75,
+  'Dark Palomino': 0.6,
+  'Chocolate Palomino': 0.4,
+  'Isabella Palomino': 0.25,
+  'Classic Buckskin': 1.8,
+  'Golden Buckskin': 1.12,
+  'Buttermilk Buckskin': 0.68,
+  'Copper Buckskin': 0.4,
+};
+const beadFamilyTotal = { Bay: 36, Chestnut: 26, Black: 16, Palomino: 5, Buckskin: 4 };
+const beadShare = (names, family) => names.reduce((sum, name) => sum + beadShade[name], 0) / beadFamilyTotal[family];
+
 // Each shade check: the names counted, the shadeBias family and key whose weight sets it, and the
 // family's share of the whole breed. The share is family * weight (weights sum to 1); the
 // tolerance is the allowed distance from it.
@@ -195,10 +228,8 @@ describe('Australian Riding Pony coat colors (Equoria-44y94)', () => {
   });
 
   it('rolls every named shade at its weight times its family share of the whole breed', () => {
-    for (const { names, family, key, familyPercent, tolerance } of shadeChecks) {
-      const weights = profile.shadeBias[family];
-      const total = Object.values(weights).reduce((sum, value) => sum + value, 0);
-      near(names, (weights[key] / total) * familyPercent, tolerance);
+    for (const { names, family, familyPercent, tolerance } of shadeChecks) {
+      near(names, beadShare(names, family) * familyPercent, tolerance);
     }
   });
 

@@ -62,11 +62,12 @@ const chestnutNames = [
   'Liver Chestnut',
 ];
 const blackNames = ['Nonfading Black', 'Fading Black'];
+// Bead Equoria-eb5ja: Black is 4 percent of the breed, Nonfading Black 3.08 and Fading Black 0.92, so the
+// black horses split 3.08/4 and 0.92/4. Hard-coded from the bead, never read from the shadeBias table.
 const blackShadeChecks = [
-  { names: ['Nonfading Black'], key: 'standard', tolerance: 0.008 },
-  { names: ['Fading Black'], key: 'faded', tolerance: 0.008 },
+  { names: ['Nonfading Black'], key: 'standard', targetPercent: 3.08, tolerance: 0.008 },
+  { names: ['Fading Black'], key: 'faded', targetPercent: 0.92, tolerance: 0.008 },
 ];
-const weightShare = (weights, key) => weights[key] / Object.values(weights).reduce((sum, value) => sum + value, 0);
 
 // Each shade check: the names counted, the target percent of the whole breed, the tolerance, the
 // family and the shadeBias key whose weight sets it (the dark chestnut shade is one weight).
@@ -232,9 +233,9 @@ describe('Miyako horse coat colors (Equoria-eb5ja)', () => {
   it('rolls Nonfading and Fading Black at 77 and 23 percent of the black horses', () => {
     expect(blackHorses).toBeGreaterThan(10000);
     expect([...blackCounts.keys()].sort()).toEqual([...blackNames].sort());
-    for (const { names, key, tolerance } of blackShadeChecks) {
+    for (const { names, targetPercent, tolerance } of blackShadeChecks) {
       const observed = names.reduce((sum, name) => sum + (blackCounts.get(name) ?? 0), 0) / blackHorses;
-      const expected = weightShare(profile.shadeBias.Black, key);
+      const expected = targetPercent / 4;
       expect([names, Math.abs(observed - expected) < tolerance]).toEqual([names, true]);
     }
   });

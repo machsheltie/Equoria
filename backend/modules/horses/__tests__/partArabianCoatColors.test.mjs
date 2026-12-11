@@ -87,6 +87,39 @@ const plainBlackFamily = 9.05;
 const palominoFamily = 2.4;
 const buckskinFamily = 3.5;
 
+// Hard-coded targets from bead Equoria-ch5x8 ("Equoria profile targets": named shade targets are percentages
+// of all generated horses). Family totals are the bead coat odds (Bay 34, Chestnut 23, Black 10, Palomino 3, Buckskin 3).
+// Expected shares are built from these numbers, never read from the shadeBias table under test, so a
+// wrong weight copied into the seed and migration fails here.
+const beadShade = {
+  'Standard Bay': 16.66,
+  'Golden Bay': 3.06,
+  'Blood Bay': 4.08,
+  'Copper Bay': 3.06,
+  'Mahogany Bay': 5.44,
+  'Honey Bay': 1.7,
+  'Standard Chestnut': 6.67,
+  'Red Chestnut': 7.36,
+  'Light Chestnut': 2.53,
+  'Golden Chestnut': 1.61,
+  'Dark Chestnut': 3.45,
+  'Liver Chestnut': 1.38,
+  'Nonfading Black': 7.7,
+  'Fading Black': 2.3,
+  'Classic Palomino': 1.05,
+  'Golden Palomino': 0.75,
+  'Light Palomino': 0.45,
+  'Dark Palomino': 0.36,
+  'Chocolate Palomino': 0.24,
+  'Isabella Palomino': 0.15,
+  'Classic Buckskin': 1.35,
+  'Golden Buckskin': 0.84,
+  'Buttermilk Buckskin': 0.51,
+  'Copper Buckskin': 0.3,
+};
+const beadFamilyTotal = { Bay: 34, Chestnut: 23, Black: 10, Palomino: 3, Buckskin: 3 };
+const beadShare = (names, family) => names.reduce((sum, name) => sum + beadShade[name], 0) / beadFamilyTotal[family];
+
 // Each shade check: the names counted, the target percent of the whole breed, the tolerance, the
 // family and the shadeBias key whose weight sets it, and the family's percent of the whole breed.
 const shadeChecks = [
@@ -205,11 +238,7 @@ describe('Part-Arabian coat colors (Equoria-ch5x8)', () => {
   // The sample is fixed by the seed, so a tolerance is a statement about the fit, not about luck.
   const near = (names, percent, tolerance) =>
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
-  const shadePercent = ({ family, key, familyPercent }) => {
-    const weights = profile.shadeBias[family];
-    const total = Object.values(weights).reduce((sum, value) => sum + value, 0);
-    return (weights[key] / total) * familyPercent;
-  };
+  const shadePercent = ({ names, family, familyPercent }) => beadShare(names, family) * familyPercent;
 
   it('rolls only the named coats, the grays, the roans and tobiano, with no other pattern or overlay flags', () => {
     const known = new Set([

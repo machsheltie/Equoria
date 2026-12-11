@@ -88,6 +88,39 @@ const fit = {
   buckskinPlain: 8.4,
 };
 
+// Hard-coded targets from bead Equoria-3x5fh ("Equoria profile targets": named shade targets are percentages
+// of all generated horses). Family totals are the bead coat odds (Bay 28, Chestnut 26, Black 10, Buckskin 10, Palomino 8).
+// Expected shares are built from these numbers, never read from the shadeBias table under test, so a
+// wrong weight copied into the seed and migration fails here.
+const beadShade = {
+  'Standard Bay': 13.72,
+  'Golden Bay': 2.52,
+  'Blood Bay': 3.36,
+  'Copper Bay': 2.52,
+  'Mahogany Bay': 4.48,
+  'Honey Bay': 1.4,
+  'Standard Chestnut': 7.54,
+  'Red Chestnut': 8.32,
+  'Light Chestnut': 2.86,
+  'Golden Chestnut': 1.82,
+  'Dark Chestnut': 3.9,
+  'Liver Chestnut': 1.56,
+  'Nonfading Black': 7.7,
+  'Fading Black': 2.3,
+  'Classic Buckskin': 4.5,
+  'Golden Buckskin': 2.8,
+  'Buttermilk Buckskin': 1.7,
+  'Copper Buckskin': 1,
+  'Classic Palomino': 2.8,
+  'Golden Palomino': 2,
+  'Light Palomino': 1.2,
+  'Dark Palomino': 0.96,
+  'Chocolate Palomino': 0.64,
+  'Isabella Palomino': 0.4,
+};
+const beadFamilyTotal = { Bay: 28, Chestnut: 26, Black: 10, Buckskin: 10, Palomino: 8 };
+const beadShare = (names, family) => names.reduce((sum, name) => sum + beadShade[name], 0) / beadFamilyTotal[family];
+
 // Each shade check: the names counted, the weight's family and key, the family's fitted share of the
 // whole breed, and the tolerance. The shade's predicted percent is its weight / family total x family.
 const shadeChecks = [
@@ -122,11 +155,7 @@ const shadeChecks = [
   { names: ['Copper Buckskin'], family: 'Buckskin', key: 'copper', share: fit.buckskinPlain, tolerance: 0.2 },
 ];
 
-const predicted = ({ family, key, share }, profile) => {
-  const weights = profile.shadeBias[family];
-  const total = Object.values(weights).reduce((sum, value) => sum + value, 0);
-  return (weights[key] / total) * share;
-};
+const predicted = ({ names, family, share }) => beadShare(names, family) * share;
 
 describe('Quarter Pony coat colors (Equoria-3x5fh)', () => {
   let profile;
@@ -213,7 +242,7 @@ describe('Quarter Pony coat colors (Equoria-3x5fh)', () => {
 
   it('rolls every bay, chestnut, black, palomino and buckskin shade at its weight of the family fit', () => {
     for (const check of shadeChecks) {
-      nearTarget(check.names, predicted(check, profile), check.tolerance);
+      nearTarget(check.names, predicted(check), check.tolerance);
     }
   });
 
@@ -248,7 +277,7 @@ describe('Quarter Pony coat colors (Equoria-3x5fh)', () => {
     for (const check of shadeChecks) {
       const weights = profile.shadeBias[check.family];
       const total = Object.values(weights).reduce((sum, value) => sum + value, 0);
-      const base = predicted(check, profile);
+      const base = (weights[check.key] / total) * check.share;
       const shifts = [0.05, -0.05].map(delta => {
         const changed = Math.max(0, weights[check.key] + delta);
         const changedTotal = total - weights[check.key] + changed;
