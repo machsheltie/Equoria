@@ -43,7 +43,6 @@ import {
   validateWeeklyTaskList,
   weeklyBaselineRule,
   weeklyTaskCatalog,
-  weeklyTaskKinds,
   weeklyTaskLabel,
   weeklyTaskPoolVersion,
   weeklyTaskThemeMonthKey,
@@ -72,7 +71,8 @@ export class WeeklyTaskPublishingError extends Error {
   }
 }
 
-const refuse = (status, code, message) => new WeeklyTaskPublishingError(status, code, message);
+export const refuse = (status, code, message) =>
+  new WeeklyTaskPublishingError(status, code, message);
 
 export const isThemeMonthKey = value => typeof value === 'string' && monthKeyPattern.test(value);
 
@@ -101,7 +101,7 @@ const itemName = itemId => allTackItems().find(item => item.id === itemId)?.name
 const lockTheme = (tx, monthKey) =>
   tx.$queryRaw`SELECT "id" FROM "SeasonalTheme" WHERE "monthKey" = ${monthKey} FOR UPDATE`;
 
-function describeTheme(theme) {
+export function describeTheme(theme) {
   return {
     monthKey: theme.monthKey,
     name: theme.name,
@@ -114,7 +114,7 @@ function describeTheme(theme) {
   };
 }
 
-function describeSet(set) {
+export function describeSet(set) {
   return {
     weekKey: set.weekKey,
     themeMonthKey: set.theme?.monthKey ?? null,
@@ -133,8 +133,8 @@ function describeSet(set) {
   };
 }
 
-const themeInclude = { items: true };
-const setInclude = { tasks: true, theme: { select: { monthKey: true } } };
+export const themeInclude = { items: true };
+export const setInclude = { tasks: true, theme: { select: { monthKey: true } } };
 
 function validateThemeText({ name, story }) {
   if (typeof name !== 'string' || name.trim() === '' || name.trim().length > maxNameLength) {
@@ -278,6 +278,48 @@ export async function saveTheme({ actor, monthKey, name, story, itemIds, now }) 
   }
 }
 
+/**
+ * Validate and publish a draft theme inside a transaction that already holds the theme
+ * lock. Returns the updated theme row (with its pieces) and its described form.
+ */
+async function publishThemeTx(tx, { actor, monthKey, now }) {
+  const theme = await tx.seasonalTheme.findUnique({
+    where: { monthKey },
+    include: themeInclude,
+  });
+  if (!theme) {
+    throw refuse(404, 'noTheme', 'There is no theme for that month.');
+  }
+  if (theme.status === 'published') {
+    throw refuse(409, 'alreadyPublished', 'That theme is already published.');
+  }
+  if (now.getTime() >= monthBounds(monthKey).endsAt.getTime()) {
+    throw refuse(409, 'monthOver', 'That month is over.');
+  }
+  if (theme.items.length === 0) {
+    throw refuse(
+      422,
+      'themeNoItems',
+      'A theme needs at least one tack piece before it is published.',
+    );
+  }
+  for (const item of theme.items) {
+    const problem = releaseGateProblem(item.itemId);
+    if (problem) {
+      throw refuse(422, 'themeItemRefused', problem);
+    }
+  }
+  const before = describeTheme(theme);
+  const updated = await tx.seasonalTheme.update({
+    where: { id: theme.id },
+    data: { status: 'published', publishedAt: now, publishedById: actor.id },
+    include: themeInclude,
+  });
+  const after = describeTheme(updated);
+  await audit(tx, actor, { targetType: 'seasonalTheme', targetId: monthKey, before, after });
+  return { updated, after };
+}
+
 /** Publish a draft theme: its weeks may then be scheduled. */
 export async function publishTheme({ actor, monthKey, now: givenNow }) {
   if (!isThemeMonthKey(monthKey)) {
@@ -288,61 +330,14 @@ export async function publishTheme({ actor, monthKey, now: givenNow }) {
       await lockTheme(tx, monthKey);
       // The clock is read once the theme lock is held, as saveWeekSet does.
       const now = givenNow ?? new Date();
-      const theme = await tx.seasonalTheme.findUnique({
-        where: { monthKey },
-        include: themeInclude,
-      });
-      if (!theme) {
-        throw refuse(404, 'noTheme', 'There is no theme for that month.');
-      }
-      if (theme.status === 'published') {
-        throw refuse(409, 'alreadyPublished', 'That theme is already published.');
-      }
-      if (now.getTime() >= monthBounds(monthKey).endsAt.getTime()) {
-        throw refuse(409, 'monthOver', 'That month is over.');
-      }
-      if (theme.items.length === 0) {
-        throw refuse(
-          422,
-          'themeNoItems',
-          'A theme needs at least one tack piece before it is published.',
-        );
-      }
-      for (const item of theme.items) {
-        const problem = releaseGateProblem(item.itemId);
-        if (problem) {
-          throw refuse(422, 'themeItemRefused', problem);
-        }
-      }
-      const before = describeTheme(theme);
-      const updated = await tx.seasonalTheme.update({
-        where: { id: theme.id },
-        data: { status: 'published', publishedAt: now, publishedById: actor.id },
-        include: themeInclude,
-      });
-      const after = describeTheme(updated);
-      await audit(tx, actor, { targetType: 'seasonalTheme', targetId: monthKey, before, after });
-      return after;
+      return (await publishThemeTx(tx, { actor, monthKey, now })).after;
     }),
   );
 }
 
-/**
- * Create or replace one week's task set. Omitted `tasks` take the game's suggestion for
- * the week. Creating the set under a published theme publishes the week to players.
- * @param {{ actor: {id: string, role: string}, weekKey: string, rewardItemId: string, tasks?: Array<{kind: string, target: number}>, now?: Date }} input
- */
-export async function saveWeekSet({ actor, weekKey, rewardItemId, tasks, now }) {
-  if (!isWeeklyTaskWeekKey(weekKey)) {
-    throw refuse(400, 'weekKey', 'A week is named by its Monday, written YYYY-MM-DD.');
-  }
+/** Validate one week's tasks and reward before any transaction; returns what the write needs. */
+function prepareWeekSet({ weekKey, rewardItemId, tasks }) {
   const bounds = weeklyTaskWeekBounds(weekKey);
-  const weekStarted = () => (now ?? new Date()).getTime() >= bounds.startsAt.getTime();
-  const refuseStarted = () =>
-    refuse(409, 'weekStarted', 'That week has started, so its tasks and reward are fixed.');
-  if (weekStarted()) {
-    throw refuseStarted();
-  }
   const list = (tasks ?? suggestWeeklyTasks(weekKey).tasks).map(task => ({
     kind: task?.kind,
     target: task?.target,
@@ -367,6 +362,101 @@ export async function saveWeekSet({ actor, weekKey, rewardItemId, tasks, now }) 
   );
   // The claim stays open until the end of the following week (Q-DESK-580).
   const claimClosesAt = weeklyTaskWeekBounds(followingWeekKey).endsAt;
+  return { list, claimClosesAt };
+}
+
+/** Write one week's set inside a transaction that holds the theme lock; the theme is published. */
+async function writeWeekSetTx(tx, { actor, weekKey, theme, rewardItemId, list, claimClosesAt }) {
+  if (!theme.items.some(item => item.itemId === rewardItemId)) {
+    throw refuse(422, 'rewardNotInTheme', 'The reward must be one of the theme’s pieces.');
+  }
+
+  const existing = await tx.weeklyTaskSet.findUnique({
+    where: { weekKey },
+    include: setInclude,
+  });
+  let before = null;
+  let setId;
+  if (existing) {
+    await tx.$queryRaw`SELECT "id" FROM "WeeklyTaskSet" WHERE "id" = ${existing.id} FOR UPDATE`;
+    const [progress, completions, claims, owed] = await Promise.all([
+      tx.weeklyTaskProgress.count({ where: { task: { setId: existing.id } } }),
+      tx.weeklyTaskCompletion.count({ where: { setId: existing.id } }),
+      tx.weeklyRewardClaim.count({ where: { setId: existing.id } }),
+      tx.weeklyRewardOwed.count({ where: { setId: existing.id } }),
+    ]);
+    if (progress + completions + claims + owed > 0) {
+      throw refuse(
+        409,
+        'weekInUse',
+        'Players already have progress or rewards for this week, so it is fixed.',
+      );
+    }
+    before = describeSet(existing);
+    await tx.weeklyTask.deleteMany({ where: { setId: existing.id } });
+    await tx.weeklyTaskSet.update({
+      where: { id: existing.id },
+      data: {
+        themeId: theme.id,
+        unlockCount: weeklyUnlockCount,
+        baselineRule: weeklyBaselineRule,
+        rewardItemId,
+        claimClosesAt,
+        poolVersion: weeklyTaskPoolVersion,
+      },
+    });
+    setId = existing.id;
+  } else {
+    setId = (
+      await tx.weeklyTaskSet.create({
+        data: {
+          weekKey,
+          themeId: theme.id,
+          unlockCount: weeklyUnlockCount,
+          baselineRule: weeklyBaselineRule,
+          rewardItemId,
+          claimClosesAt,
+          poolVersion: weeklyTaskPoolVersion,
+        },
+        select: { id: true },
+      })
+    ).id;
+  }
+  await tx.weeklyTask.createMany({
+    data: list.map((task, index) => ({
+      setId,
+      position: index + 1,
+      kind: task.kind,
+      target: task.target,
+      taskClass: weeklyTaskCatalog[task.kind].taskClass,
+    })),
+  });
+  const saved = await tx.weeklyTaskSet.findUnique({
+    where: { id: setId },
+    include: setInclude,
+  });
+  const after = describeSet(saved);
+  await audit(tx, actor, { targetType: 'weeklyTaskSet', targetId: weekKey, before, after });
+  return after;
+}
+
+/**
+ * Create or replace one week's task set. Omitted `tasks` take the game's suggestion for
+ * the week. Creating the set under a published theme publishes the week to players.
+ * @param {{ actor: {id: string, role: string}, weekKey: string, rewardItemId: string, tasks?: Array<{kind: string, target: number}>, now?: Date }} input
+ */
+export async function saveWeekSet({ actor, weekKey, rewardItemId, tasks, now }) {
+  if (!isWeeklyTaskWeekKey(weekKey)) {
+    throw refuse(400, 'weekKey', 'A week is named by its Monday, written YYYY-MM-DD.');
+  }
+  const bounds = weeklyTaskWeekBounds(weekKey);
+  const weekStarted = () => (now ?? new Date()).getTime() >= bounds.startsAt.getTime();
+  const refuseStarted = () =>
+    refuse(409, 'weekStarted', 'That week has started, so its tasks and reward are fixed.');
+  if (weekStarted()) {
+    throw refuseStarted();
+  }
+  const { list, claimClosesAt } = prepareWeekSet({ weekKey, rewardItemId, tasks });
   const monthKey = weeklyTaskThemeMonthKey(weekKey);
 
   try {
@@ -388,77 +478,7 @@ export async function saveWeekSet({ actor, weekKey, rewardItemId, tasks, now }) 
         if (theme.status !== 'published') {
           throw refuse(409, 'themeNotPublished', `The ${monthKey} theme is not published yet.`);
         }
-        if (!theme.items.some(item => item.itemId === rewardItemId)) {
-          throw refuse(422, 'rewardNotInTheme', 'The reward must be one of the theme’s pieces.');
-        }
-
-        const existing = await tx.weeklyTaskSet.findUnique({
-          where: { weekKey },
-          include: setInclude,
-        });
-        let before = null;
-        let setId;
-        if (existing) {
-          await tx.$queryRaw`SELECT "id" FROM "WeeklyTaskSet" WHERE "id" = ${existing.id} FOR UPDATE`;
-          const [progress, completions, claims, owed] = await Promise.all([
-            tx.weeklyTaskProgress.count({ where: { task: { setId: existing.id } } }),
-            tx.weeklyTaskCompletion.count({ where: { setId: existing.id } }),
-            tx.weeklyRewardClaim.count({ where: { setId: existing.id } }),
-            tx.weeklyRewardOwed.count({ where: { setId: existing.id } }),
-          ]);
-          if (progress + completions + claims + owed > 0) {
-            throw refuse(
-              409,
-              'weekInUse',
-              'Players already have progress or rewards for this week, so it is fixed.',
-            );
-          }
-          before = describeSet(existing);
-          await tx.weeklyTask.deleteMany({ where: { setId: existing.id } });
-          await tx.weeklyTaskSet.update({
-            where: { id: existing.id },
-            data: {
-              themeId: theme.id,
-              unlockCount: weeklyUnlockCount,
-              baselineRule: weeklyBaselineRule,
-              rewardItemId,
-              claimClosesAt,
-              poolVersion: weeklyTaskPoolVersion,
-            },
-          });
-          setId = existing.id;
-        } else {
-          setId = (
-            await tx.weeklyTaskSet.create({
-              data: {
-                weekKey,
-                themeId: theme.id,
-                unlockCount: weeklyUnlockCount,
-                baselineRule: weeklyBaselineRule,
-                rewardItemId,
-                claimClosesAt,
-                poolVersion: weeklyTaskPoolVersion,
-              },
-              select: { id: true },
-            })
-          ).id;
-        }
-        await tx.weeklyTask.createMany({
-          data: list.map((task, index) => ({
-            setId,
-            position: index + 1,
-            kind: task.kind,
-            target: task.target,
-            taskClass: weeklyTaskCatalog[task.kind].taskClass,
-          })),
-        });
-        const saved = await tx.weeklyTaskSet.findUnique({
-          where: { id: setId },
-          include: setInclude,
-        });
-        const after = describeSet(saved);
-        await audit(tx, actor, { targetType: 'weeklyTaskSet', targetId: weekKey, before, after });
-        return after;
+        return writeWeekSetTx(tx, { actor, weekKey, theme, rewardItemId, list, claimClosesAt });
       }),
     );
   } catch (error) {
@@ -466,78 +486,70 @@ export async function saveWeekSet({ actor, weekKey, rewardItemId, tasks, now }) 
   }
 }
 
-/** One theme with the state of each week that starts in its month. */
-export async function readTheme(monthKey) {
+/**
+ * Publish a draft theme and create every week's set in ONE transaction (design K-08, E-14):
+ * the theme and all its weeks are judged together under the theme lock, so a refusal on any
+ * piece, reward or week leaves the theme a draft and writes no set. A week that has already
+ * started is never created (design I3): it is left out and named in `omittedWeeks`. Every
+ * other week of the month must be given, with its reward and (optionally) its tasks.
+ * @param {{ actor: {id: string, role: string}, monthKey: string, weeks: Array<{weekKey: string, rewardItemId: string, tasks?: Array<{kind: string, target: number}>}>, now?: Date }} input
+ */
+export async function publishThemeWithWeeks({ actor, monthKey, weeks, now: givenNow }) {
   if (!isThemeMonthKey(monthKey)) {
     throw refuse(400, 'monthKey', 'A theme month is written YYYY-MM.');
   }
-  const theme = await prisma.seasonalTheme.findUnique({
-    where: { monthKey },
-    include: themeInclude,
-  });
-  if (!theme) {
-    throw refuse(404, 'noTheme', 'There is no theme for that month.');
+  const monthWeekKeys = weeklyTaskWeekKeysForMonth(monthKey);
+  if (
+    !Array.isArray(weeks) ||
+    weeks.some(week => !week || typeof week !== 'object' || !isWeeklyTaskWeekKey(week.weekKey)) ||
+    new Set(weeks.map(week => week.weekKey)).size !== weeks.length ||
+    weeks.some(week => !monthWeekKeys.includes(week.weekKey))
+  ) {
+    throw refuse(
+      400,
+      'weeks',
+      `Weeks are a list of distinct Mondays that start in ${monthKey}, each with its reward.`,
+    );
   }
-  const sets = await prisma.weeklyTaskSet.findMany({
-    where: { themeId: theme.id },
-    include: setInclude,
-  });
-  const byWeek = new Map(sets.map(set => [set.weekKey, set]));
-  return {
-    ...describeTheme(theme),
-    weeks: weeklyTaskWeekKeysForMonth(monthKey).map(weekKey => ({
-      weekKey,
-      set: byWeek.has(weekKey) ? describeSet(byWeek.get(weekKey)) : null,
-    })),
-  };
-}
+  // Everything that needs no database is judged before the transaction opens.
+  const prepared = new Map(weeks.map(week => [week.weekKey, { week, ...prepareWeekSet(week) }]));
 
-/** One week: its stored set (if any) and the game's suggested list. */
-export async function readWeek(weekKey, now = new Date()) {
-  if (!isWeeklyTaskWeekKey(weekKey)) {
-    throw refuse(400, 'weekKey', 'A week is named by its Monday, written YYYY-MM-DD.');
+  try {
+    return await mapWrite(
+      prisma.$transaction(async tx => {
+        await lockTheme(tx, monthKey);
+        const now = givenNow ?? new Date();
+        const { updated, after: themeAfter } = await publishThemeTx(tx, { actor, monthKey, now });
+        const omittedWeeks = [];
+        const written = [];
+        for (const weekKey of monthWeekKeys) {
+          if (now.getTime() >= weeklyTaskWeekBounds(weekKey).startsAt.getTime()) {
+            omittedWeeks.push(weekKey);
+            continue;
+          }
+          const entry = prepared.get(weekKey);
+          if (!entry) {
+            throw refuse(
+              422,
+              'weekMissing',
+              `The week of ${weekKey} has no reward yet; give every week before publishing.`,
+            );
+          }
+          written.push(
+            await writeWeekSetTx(tx, {
+              actor,
+              weekKey,
+              theme: updated,
+              rewardItemId: entry.week.rewardItemId,
+              list: entry.list,
+              claimClosesAt: entry.claimClosesAt,
+            }),
+          );
+        }
+        return { ...themeAfter, weeks: written, omittedWeeks };
+      }),
+    );
+  } catch (error) {
+    throw mapUnique(error, 'weekExists', 'A week was just saved by another request.');
   }
-  const set = await prisma.weeklyTaskSet.findUnique({ where: { weekKey }, include: setInclude });
-  const suggestion = suggestWeeklyTasks(weekKey);
-  return {
-    weekKey,
-    themeMonthKey: suggestion.themeMonthKey,
-    started: now.getTime() >= weeklyTaskWeekBounds(weekKey).startsAt.getTime(),
-    set: set ? describeSet(set) : null,
-    suggestion: {
-      unlockCount: suggestion.unlockCount,
-      tasks: suggestion.tasks.map(({ position, kind, target, taskClass, label }) => ({
-        position,
-        kind,
-        target,
-        taskClass,
-        label,
-      })),
-    },
-  };
-}
-
-/**
- * What the admin screen may choose from: every allowed task kind with its authored wording
- * for each size, and every tack piece that passes the release gate (so the screen never
- * offers a piece the server would refuse).
- */
-export function readOptions() {
-  return {
-    taskKinds: weeklyTaskKinds.map(kind => {
-      const entry = weeklyTaskCatalog[kind];
-      return {
-        kind,
-        taskClass: entry.taskClass,
-        defaultTarget: entry.defaultTarget,
-        maxTarget: entry.maxTarget,
-        labels: Array.from({ length: entry.maxTarget }, (_, index) =>
-          weeklyTaskLabel(kind, index + 1),
-        ),
-      };
-    }),
-    pieces: allTackItems()
-      .filter(item => releaseGateProblem(item.id) === null)
-      .map(item => ({ itemId: item.id, name: item.name, category: item.category })),
-  };
 }

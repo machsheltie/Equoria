@@ -6,13 +6,12 @@
 import logger from '../../../../utils/logger.mjs';
 import {
   publishTheme,
-  readOptions,
-  readTheme,
-  readWeek,
+  publishThemeWithWeeks,
   saveTheme,
   saveWeekSet,
   WeeklyTaskPublishingError,
 } from '../services/weeklyTaskPublishing.mjs';
+import { readOptions, readTheme, readWeek } from '../services/weeklyTaskPublishingReads.mjs';
 
 const actorOf = req => ({ id: req.user.id, role: req.user.role });
 
@@ -63,6 +62,18 @@ export const postPublishTheme = handle(async (req, res) =>
     res,
     'Theme published',
     await publishTheme({ actor: actorOf(req), monthKey: req.params.monthKey }),
+  ),
+);
+
+export const postPublishThemeWithWeeks = handle(async (req, res) =>
+  answer(
+    res,
+    'Theme published with its weeks',
+    await publishThemeWithWeeks({
+      actor: actorOf(req),
+      monthKey: req.params.monthKey,
+      weeks: req.body.weeks,
+    }),
   ),
 );
 

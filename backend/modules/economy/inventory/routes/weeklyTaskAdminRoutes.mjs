@@ -8,6 +8,8 @@
  *   GET  /themes/:monthKey          -> a theme, its pieces and each week's stored set
  *   PUT  /themes/:monthKey          -> create or change a draft theme { name, story?, itemIds }
  *   POST /themes/:monthKey/publish  -> publish a draft theme
+ *   POST /themes/:monthKey/publish-with-weeks -> publish a draft theme and create every week
+ *                                   in one step { weeks: [{ weekKey, rewardItemId, tasks? }] }
  *   GET  /weeks/:weekKey            -> a week's stored set and the game's suggested tasks
  *   PUT  /weeks/:weekKey            -> create or replace a week's set { rewardItemId, tasks? }
  */
@@ -21,6 +23,7 @@ import {
   getTheme,
   getWeek,
   postPublishTheme,
+  postPublishThemeWithWeeks,
   putTheme,
   putWeek,
 } from '../controllers/weeklyTaskAdminController.mjs';
@@ -55,6 +58,12 @@ router.put(
   putTheme,
 );
 router.post('/themes/:monthKey/publish', [monthParam, invalid], postPublishTheme);
+router.post(
+  '/themes/:monthKey/publish-with-weeks',
+  allowOnlyBodyFields(['weeks']),
+  [monthParam, body('weeks').isArray(), invalid],
+  postPublishThemeWithWeeks,
+);
 
 router.get('/weeks/:weekKey', [weekParam, invalid], getWeek);
 router.put(
