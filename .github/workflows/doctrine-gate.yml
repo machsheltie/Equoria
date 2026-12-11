@@ -30,7 +30,11 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 1
+          # Equoria-e31ko.1 (avatar asset ledger, design A-15a): the check compares the ledger
+          # with the base revision's and must prove no earlier commit ever held it, so it
+          # needs every commit and tree. The blob filter only makes the fetch cheaper.
+          fetch-depth: 0
+          filter: blob:none
 
       - uses: actions/setup-node@v6
         with:
@@ -62,4 +66,7 @@ jobs:
         working-directory: frontend
 
       - name: Run doctrine-checks suite
+        env:
+          # The avatar ledger's base: the push's previous head, or the pull request's base.
+          AVATAR_LEDGER_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: bash scripts/doctrine-checks/run-all.sh

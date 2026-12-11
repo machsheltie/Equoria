@@ -24,7 +24,7 @@ import {
   authoredTackName,
   withCurrentTackEffect,
 } from '../../tackShop/services/craftedTackPort.mjs';
-import { tackAgeRefusal } from '../../tackShop/services/tackWearRules.mjs';
+import { tackAgeRefusal, tackEquipRefusal } from '../../tackShop/services/tackWearRules.mjs';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -379,11 +379,14 @@ export async function equipItem(req, res) {
 
         const item = inventory[itemIndex];
 
-        // Equoria-szhht: an age-limited item (the Foal Halter) is refused on an
-        // older horse before anything is written.
-        const tooOld = tackAgeRefusal(catalogEntry(item.itemId), liveHorseAgeYears(horse));
-        if (tooOld) {
-          throw httpError(400, tooOld);
+        // Equoria-szhht: an age-limited item (the Foal Halter) is refused on an older horse,
+        // and (Equoria-e31ko.1, X-02a) anything that is not tack is refused, before anything
+        // is written.
+        const refused =
+          tackEquipRefusal(item.category) ??
+          tackAgeRefusal(catalogEntry(item.itemId), liveHorseAgeYears(horse));
+        if (refused) {
+          throw httpError(400, refused);
         }
 
         // Update inventory record — set new item, clear any other same-category

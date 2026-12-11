@@ -48,6 +48,9 @@
  *       every shared-layer file (backend/utils, backend/services, …) that a barrel
  *       closure walks through gets the non-literal import() and CommonJS checks (M2).
  *   R5  No upward import: a module file may not import backend/app/**.
+ *   R6  Avatar firewall (Equoria-e31ko.1): cosmetic avatar and wardrobe files never reach, and are
+ *       never named by, the 17 gameplay domains, the shared layer they walk, or the wardrobe
+ *       table; see scripts/lib/avatarFirewall.mjs.
  *   WARN (no exit-code effect, no baseline; controller ruling Q9a): shared-layer round
  *       trips — a backend/{utils,services,…} file that modules import and that itself
  *       imports a module — are listed so the grooms self-loops stay visible; so is a
@@ -87,6 +90,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkAvatarFirewall } from '../lib/avatarFirewall.mjs';
 import {
   isReservedScratchPlantPathSegment,
   readScannedFileSyncTolerant,
@@ -1191,6 +1195,12 @@ for (const tracked of trackedReservedPlantNames(skippedForeign)) {
   violations.push(`R2 tracked file carries a reserved scratch-plant name: ${tracked}`);
 }
 
+// R6 (Equoria-e31ko.1): the avatar firewall. Cosmetic data never reaches gameplay code (see
+// scripts/lib/avatarFirewall.mjs for the rule text and the planted tests in
+// backend/__tests__/avatarFirewallDoctrine.test.mjs).
+const r6Violations = checkAvatarFirewall({ repoRoot });
+violations.push(...r6Violations);
+
 const summary =
   // Each counter counts only its own violations (round 4 cosmetic 2): deep-imports is the
   // unmarked cross-module deep imports; cjs-files, commonjs, nonliteral-dynamic, backslash and
@@ -1199,7 +1209,7 @@ const summary =
   `modules=${modules.length} files=${files.length} edges=${crossEdges} (dynamic ${dynamicEdges}) nonliteral-dynamic=${nonliteralCount} commonjs=${commonjsCount} cjs-files=${cjsFiles} backslash=${backslashCount} lexer-failsafe=${lexerCount} shared-files=${sharedFiles.length} shared-violations=${sharedViolationCount} ` +
   `cycles=${cycleCount} deep-imports=${deepImportCount} (marked ${markerLines} listed ${Object.keys(deepImportsListed).length}, both must be 0) ` +
   `star-exports=${starExports} http-in-barrel=${httpInBarrel} closure-checked=${closureChecked} closure-hits=${closureHits} (testBlockControllers listed ${Object.keys(testBlockListed).length}, must be 0) ` +
-  `upward=${violations.filter((v) => v.startsWith('R5 ')).length} vanished=${vanished.length} foreign-skipped=${skippedForeign.length} warn=${warns.length}`;
+  `upward=${violations.filter((v) => v.startsWith('R5 ')).length} r6=${r6Violations.length} vanished=${vanished.length} foreign-skipped=${skippedForeign.length} warn=${warns.length}`;
 
 for (const w of warns) console.log(`${TAG} ${w}`);
 if (violations.length) {

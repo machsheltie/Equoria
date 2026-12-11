@@ -24,6 +24,17 @@ export const avatarTierSizes = Object.freeze({
   portrait: Object.freeze({ width: 192, height: 192 }),
 });
 
+/**
+ * What the last art measurement recorded (design A-17c (b) and (f)). Written by the
+ * bead that runs the measurement (B2 for the pilot, B7 for the complete catalog), never
+ * guessed: the weight gate fails a ready catalog while these are null.
+ * `measuredSwitchFigure` is { <baseId>: { mid: bytes, full: bytes } } of decoded size.
+ */
+export const avatarMeasurements = Object.freeze({
+  measuredListLayers: null,
+  measuredSwitchFigure: null,
+});
+
 export const avatarAssetUrlRoot = '/images/avatar';
 
 const headTiers = Object.freeze(['full', 'mid', 'portrait']);

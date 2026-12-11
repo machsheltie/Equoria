@@ -86,6 +86,20 @@ const tackCategoryWords = Object.freeze({
   feed: 'Feed',
 });
 
+/**
+ * Whether a category is horse tack: the words above plus the crafted blanket. Either
+ * spelling of a two-word category counts, as for the label.
+ * @param {unknown} category
+ * @returns {boolean}
+ */
+export function isTackCategory(category) {
+  if (typeof category !== 'string') {
+    return false;
+  }
+  const key = category.trim().replace(/_([a-z])/g, (_match, letter) => letter.toUpperCase());
+  return key === 'blanket' || Object.hasOwn(tackCategoryWords, key);
+}
+
 export function tackCategoryLabel(category) {
   if (typeof category !== 'string') {
     return 'Tack';

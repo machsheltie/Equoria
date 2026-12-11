@@ -16,6 +16,7 @@ import {
   conformationTackDiscipline,
   disciplineTackPoints,
   drivingDisciplines,
+  isTackCategory,
 } from './tackBonusLabels.mjs';
 
 const allDisciplines = Object.values(DISCIPLINES);
@@ -106,4 +107,16 @@ export function tackAgeRefusal(definition, horseAgeYears) {
     return null;
   }
   return `The ${definition.name} only fits horses aged ${limit} or under.`;
+}
+
+/**
+ * The refusal for putting something that is not horse tack on a horse, or null when it is
+ * tack. Only tack goes into `Horse.tack`, which the show scorer reads (Equoria-e31ko.1,
+ * design X-02a): a rider's clothing piece or any unknown category is refused.
+ *
+ * @param {unknown} category - The inventory record's category.
+ * @returns {string|null}
+ */
+export function tackEquipRefusal(category) {
+  return isTackCategory(category) ? null : 'That item is not tack and cannot be put on a horse.';
 }

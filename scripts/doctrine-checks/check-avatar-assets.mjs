@@ -14,12 +14,26 @@
 //   - the catalog is `ready` while a starter-collection layer is not released;
 //   - a production backend file imports the test catalog fixture.
 //
-// Not yet covered (the draft's later parts): the append-only content ledger (A-15a)
-// and the whole-catalog weight rules (A-17c).
+//   - the append-only content ledger fails (A-15a, scripts/lib/avatarAssetLedger.mjs);
+//   - the whole-catalog weight rules fail (A-17c, scripts/lib/avatarWeightGate.mjs);
+//   - the catalog is `ready` without its recorded measurements.
+//
+// `--append-ledger` adds ledger entries for new files (it never edits or removes one).
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import {
+  appendMissingEntries,
+  checkLedger,
+  ledgerRelPath,
+  ledgerText,
+  listPublishedFiles,
+  parseLedger,
+  readLedgerBase,
+  resolveBaseRef,
+} from '../lib/avatarAssetLedger.mjs';
+import { checkAvatarWeights } from '../lib/avatarWeightGate.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -95,7 +109,16 @@ function walkProduction(dir, out) {
 /**
  * @returns {string[]} one message per violation; empty when the check passes
  */
-export function checkAvatarAssets({ catalog, manifest, formats, sizes, assetRoot, backendRoot }) {
+export function checkAvatarAssets({
+  catalog,
+  manifest,
+  formats,
+  sizes,
+  assetRoot,
+  backendRoot,
+  ledger,
+  weights,
+}) {
   const violations = [];
   const seenIds = new Set();
   const expectedByTier = { full: new Map(), mid: new Map(), portrait: new Map() };
@@ -189,6 +212,31 @@ export function checkAvatarAssets({ catalog, manifest, formats, sizes, assetRoot
     }
   }
 
+  if (ledger) {
+    violations.push(
+      ...checkLedger({
+        text: ledger.text,
+        published: listPublishedFiles(assetRoot),
+        base: ledger.base,
+      })
+    );
+  }
+
+  if (weights) {
+    violations.push(
+      ...checkAvatarWeights({ catalog, manifest, formats, sizes, assetRoot, ...weights })
+    );
+    if (
+      catalog.ready === true &&
+      (!Number.isInteger(weights.measurements?.measuredListLayers) ||
+        !weights.measurements?.measuredSwitchFigure)
+    ) {
+      violations.push(
+        'catalog is ready but its measurements (list layers, switch figure) are not recorded'
+      );
+    }
+  }
+
   if (backendRoot) {
     for (const file of walkProduction(backendRoot, [])) {
       if (fs.readFileSync(file, 'utf8').includes('avatarTestCatalog')) {
@@ -204,16 +252,36 @@ export function checkAvatarAssets({ catalog, manifest, formats, sizes, assetRoot
 async function main() {
   const rules = path.join(repoRoot, 'backend', 'modules', 'users', 'rules');
   const { avatarCatalog } = await import(pathToFileURL(path.join(rules, 'avatarCatalog.mjs')));
-  const { avatarAssetManifest, avatarTierFormats, avatarTierSizes } = await import(
-    pathToFileURL(path.join(rules, 'avatarAssetManifest.mjs'))
-  );
+  const { avatarAssetManifest, avatarTierFormats, avatarTierSizes, avatarMeasurements } =
+    await import(pathToFileURL(path.join(rules, 'avatarAssetManifest.mjs')));
+  const assetRoot = path.join(repoRoot, 'frontend', 'public', 'images', 'avatar');
+  const ledgerPath = path.join(repoRoot, ledgerRelPath);
+  const ledgerCurrent = fs.existsSync(ledgerPath) ? fs.readFileSync(ledgerPath, 'utf8') : null;
+
+  if (process.argv.includes('--append-ledger')) {
+    const parsed = ledgerCurrent === null ? { ok: true, files: {} } : parseLedger(ledgerCurrent);
+    if (!parsed.ok) {
+      console.error(`check-avatar-assets: the ledger ${parsed.why}; not touched`);
+      process.exit(1);
+    }
+    const next = appendMissingEntries(parsed.files, listPublishedFiles(assetRoot));
+    fs.writeFileSync(ledgerPath, ledgerText(next));
+    console.log(`check-avatar-assets: ledger has ${Object.keys(next).length} entries`);
+    return;
+  }
+
   const violations = checkAvatarAssets({
     catalog: avatarCatalog,
     manifest: avatarAssetManifest(avatarCatalog, avatarTierFormats),
     formats: avatarTierFormats,
     sizes: avatarTierSizes,
-    assetRoot: path.join(repoRoot, 'frontend', 'public', 'images', 'avatar'),
+    assetRoot,
     backendRoot: path.join(repoRoot, 'backend'),
+    ledger: {
+      text: ledgerCurrent,
+      base: readLedgerBase({ repoRoot, baseRef: resolveBaseRef({ repoRoot }) }),
+    },
+    weights: { measurements: avatarMeasurements },
   });
   if (violations.length > 0) {
     console.error('check-avatar-assets: FAIL');
