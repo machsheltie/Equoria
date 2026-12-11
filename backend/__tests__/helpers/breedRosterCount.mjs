@@ -12,6 +12,7 @@
  * 'Guoxia' -> 313; Equoria-jdw47 (2026-12-11) added
  * 'Lijiang Pony' -> 314; Equoria-7jp1f (2026-12-11) added
  * 'Mongolian Horse' -> 315; Equoria-rx96z (2026-12-11) added
- * 'Shandan Horse' -> 316. Each further 'Add <breed>' bead adds one here.
+ * 'Shandan Horse' -> 316; Equoria-gawd4 (2026-12-11) added
+ * 'Ujumqin Horse' -> 317. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 316;
+export const breedRosterCount = 317;
