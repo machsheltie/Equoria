@@ -162,7 +162,13 @@ export function checkProtectedStructure({
   const { ast, parents, nodes, comments } = parsed;
   const bindings = constBindings(nodes);
   const fragmentRelationKeys = new Set(['avatar', ...relationFields]);
-  const { isRealClient, isRealTx } = createClientResolver({ ast, nodes, parents, bindings });
+  const { isRealClient, isRealTx } = createClientResolver({
+    ast,
+    nodes,
+    parents,
+    bindings,
+    relPath,
+  });
   const isRoot = (n) => isRealClient(n) || isRealTx(n);
 
   const isObjectValue = (valueNode) => {
@@ -413,6 +419,7 @@ export function checkProtectedStructure({
           a.type === 'CallExpression' &&
           a.callee.type === 'MemberExpression' &&
           rawOps.has(propertyName(a.callee, parents, bindings)) &&
+          isRoot(a.callee.object) &&
           a.arguments.some((arg) => arg.range[0] <= node.range[0] && node.range[1] <= arg.range[1])
       );
       if (!inside) {

@@ -179,3 +179,112 @@ describe('R6 structure: a delegate must root at the real client or a real transa
     expect(structure(local)).not.toEqual([]);
   });
 });
+
+describe('R6: a client import counts only when it resolves to the real repo file (Codex final H1)', () => {
+  const retryReal = "import { runRetryableTransaction } from '../../../utils/retryableTransaction.mjs';\n";
+  const payWith = (clientImport, retryImport = '', call = 'prisma.$transaction(async tx => {') =>
+    `${importSeam}${clientImport}${retryImport}export async function pay() { await ${call} ${grantBody} }); }\n`;
+
+  it('fails a local shim named like the client path (the import ends in the right words)', () => {
+    const shim = "import prisma from './packages/database/prismaClient.mjs';\n";
+    expect(seam(payWith(shim)).join('\n')).toMatch(/not prisma\.\$transaction on the imported client/);
+    expect(
+      structure(`${shim}export function a() { return prisma.user.findMany({ select: { avatar: true } }); }\n`),
+    ).not.toEqual([]);
+  });
+
+  it('fails a client import that climbs to the wrong folder or is a bare package name', () => {
+    const tooShallow = "import prisma from '../../../packages/database/prismaClient.mjs';\n";
+    expect(seam(payWith(tooShallow)).length).toBeGreaterThan(0);
+    const tooDeep = "import prisma from '../../../../../packages/database/prismaClient.mjs';\n";
+    expect(seam(payWith(tooDeep)).length).toBeGreaterThan(0);
+    const bare = "import prisma from 'shim/packages/database/prismaClient.mjs';\n";
+    expect(seam(payWith(bare)).length).toBeGreaterThan(0);
+    const url = "import prisma from 'file:///x/packages/database/prismaClient.mjs';\n";
+    expect(seam(payWith(url)).length).toBeGreaterThan(0);
+  });
+
+  it('fails a retryable-transaction shim, and passes the real file by a roundabout relative path', () => {
+    const shimRetry = "import { runRetryableTransaction } from './utils/retryableTransaction.mjs';\n";
+    expect(
+      seam(payWith(realClient, shimRetry, 'runRetryableTransaction(prisma, async tx => {')).length,
+    ).toBeGreaterThan(0);
+    expect(seam(payWith(realClient, retryReal, 'runRetryableTransaction(prisma, async tx => {'))).toEqual([]);
+    const roundabout = "import prisma from '../services/../../../../packages/database/prismaClient.mjs';\n";
+    expect(seam(payWith(roundabout))).toEqual([]);
+  });
+});
+
+describe('R6 seam: the callback transaction binding is never reassigned or shadowed (Codex final H2)', () => {
+  const inTx = body =>
+    `${importSeam}${realClient}export async function pay() { await prisma.$transaction(async tx => { ${body} }); }\n`;
+  const op = 'await tx.user.update({ where: { id: 1 }, data: {} });';
+  const grant = 'await grantAttireEntryTx(tx, { userId: 1 });';
+
+  it('passes the unmodified callback', () => {
+    expect(seam(inTx(`${op} ${grant}`))).toEqual([]);
+  });
+
+  it('fails an assignment to the binding before the seam', () => {
+    expect(seam(inTx(`tx = prisma; ${op} ${grant}`)).join('\n')).toMatch(
+      /transaction parameter .* reassigned or shadowed/,
+    );
+  });
+
+  it('fails a destructuring or update re-bind and a shadowing declaration', () => {
+    expect(seam(inTx(`({ tx } = { tx: prisma }); ${op} ${grant}`)).length).toBeGreaterThan(0);
+    expect(seam(inTx(`[tx] = [prisma]; ${op} ${grant}`)).length).toBeGreaterThan(0);
+    expect(seam(inTx(`{ const tx = prisma; ${op} } ${grant}`)).length).toBeGreaterThan(0);
+    expect(seam(inTx(`const pick = tx => tx; ${op} ${grant}`)).length).toBeGreaterThan(0);
+  });
+
+  it('fails a re-bind that comes after the seam', () => {
+    expect(seam(inTx(`${op} ${grant} tx = prisma;`)).length).toBeGreaterThan(0);
+  });
+
+  it('fails the same re-bind in a runRetryableTransaction callback', () => {
+    const retry = "import { runRetryableTransaction } from '../../../utils/retryableTransaction.mjs';\n";
+    const source = `${importSeam}${realClient}${retry}export async function pay() { await runRetryableTransaction(prisma, async tx => { tx = prisma; ${op} ${grant} }); }\n`;
+    expect(seam(source).length).toBeGreaterThan(0);
+  });
+});
+
+describe('R6 structure: a tx parameter that is re-bound anywhere in its function is not a root (Codex final H2, N1)', () => {
+  const fragment = '{ select: { avatar: true } }';
+
+  it('fails destructuring, array and for-of re-binds of tx', () => {
+    expect(structure(`export function a(tx, s) { ({ tx } = s); return tx.user.findMany(${fragment}); }\n`)).not.toEqual(
+      [],
+    );
+    expect(structure(`export function b(tx, s) { [tx] = s; return tx.user.findMany(${fragment}); }\n`)).not.toEqual([]);
+    expect(
+      structure(`export function c(tx, s) { for (tx of s) { break; } return tx.user.findMany(${fragment}); }\n`),
+    ).not.toEqual([]);
+  });
+
+  it('fails a real callback parameter that is re-bound', () => {
+    const source = `${realClient}export function d(src) { return prisma.$transaction(async db => { db = src; return db.user.findMany(${fragment}); }); }\n`;
+    expect(structure(source)).not.toEqual([]);
+  });
+});
+
+describe('R6 structure: Prisma.sql, join and raw need a rooted $queryRaw or $executeRaw receiver (Codex final H3)', () => {
+  const sql = 'Prisma.sql`SELECT "avatar" FROM "User"`';
+
+  it('passes the real client and a transaction as the receiver', () => {
+    expect(structure(`export function a(tx) { return tx.$queryRaw(${sql}); }\n`)).toEqual([]);
+    expect(structure(`${realClient}export function b() { return prisma.$executeRaw(${sql}); }\n`)).toEqual([]);
+  });
+
+  it('fails an arbitrary receiver that only carries the method name', () => {
+    expect(structure(`export function a(relay) { return relay.$queryRaw(${sql}); }\n`).join('\n')).toMatch(
+      /Prisma\.sql/,
+    );
+    expect(
+      structure('export function b(relay) { return relay.$executeRaw(Prisma.join([1, 2])); }\n').join('\n'),
+    ).toMatch(/Prisma\.join/);
+    expect(
+      structure("export function c(relay) { return relay.$queryRaw(Prisma.raw('SELECT 1')); }\n").join('\n'),
+    ).toMatch(/Prisma\.raw/);
+  });
+});

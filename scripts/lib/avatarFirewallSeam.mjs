@@ -15,10 +15,12 @@
 //   Not followed: callers in other files (the reviewed list is empty today).
 //
 //   What counts as Prisma (round 1211b addendum H2): a transaction call is `<client>.$transaction`
-//   where `<client>` is the default import of packages/database/prismaClient.mjs (or the bare
-//   free identifier `prisma`, which a real module could not run without importing it), the
-//   `tx` of an enclosing real transaction callback, or `runRetryableTransaction(<client>, fn)`
-//   imported from retryableTransaction.mjs. A name declared more than once in the file, or
+//   where `<client>` is the default import of the repo file packages/database/prismaClient.mjs
+//   (the specifier is resolved against the importing file, so a local shim does not count; or
+//   the bare free identifier `prisma`, which a real module could not run without importing
+//   it), the `tx` of an enclosing real transaction callback that is never reassigned or
+//   shadowed inside it, or `runRetryableTransaction(<client>, fn)` imported from the repo
+//   file backend/utils/retryableTransaction.mjs. A name declared more than once in the file, or
 //   bound to anything else, is not the client: a local object whose `$transaction` just calls
 //   its callback would let a refusal skip the rollback.
 //   What counts as the seam (H3): the name, every `import { grantAttireEntryTx as x }` alias,
@@ -62,7 +64,13 @@ export function checkSeamCallShape({
   }
   const { ast, parents, nodes } = parsed;
   const bindings = constBindings(nodes);
-  const { retryLocal, isTransactionCall } = createClientResolver({ ast, nodes, parents, bindings });
+  const { retryLocal, isTransactionCall, rebindsInside } = createClientResolver({
+    ast,
+    nodes,
+    parents,
+    bindings,
+    relPath,
+  });
   const importedNames = new Set();
   const aliasNames = new Set([seamName]); // every local name the seam can be called by
   const namespaceNames = new Set(); // `import * as x from './...'`
@@ -237,6 +245,12 @@ export function checkSeamCallShape({
   // After the seam: only what a refusal provably rolls back.
   for (const [callback, { txName, seamStatements }] of callbacks) {
     const first = seamStatements.reduce((a, b) => (a.range[0] <= b.range[0] ? a : b));
+    if (rebindsInside(callback, txName)) {
+      fail(
+        first,
+        `the transaction parameter \`${txName}\` is reassigned or shadowed inside the callback; it must stay the callback's own client`
+      );
+    }
     const loops = ancestors(first, parents).filter(
       (a) =>
         a.type === 'ForOfStatement' &&

@@ -10,7 +10,7 @@
  * catalog, because the real catalog stays `ready: false` until the art lands). Every row
  * is removed fail-loud in afterEach; the per-test memory guard comes from the suite setup.
  *
- * Covered here: ridden scoring (complete breakdown, same injected rng), conformation
+ * Covered here: ridden scoring (settled by the nightly show executor, same injected rng), conformation
  * scoring, Hall of Fame status and nomination, and horse XP status. Left to later slices:
  * the shop quotes, training outcome, stud fee, bond gain, show settlement, the event-bus
  * and notification channel checks, and the request-level extra `avatar` field.
@@ -27,12 +27,13 @@ import { gameCalendarDate } from '../utils/gameTime.mjs';
 import { saveAvatar } from '../modules/users/services/avatarSaveService.mjs';
 import { grantAttireEntryTx } from '../modules/users/services/attireEntryService.mjs';
 import { avatarTestCatalog, testLook } from '../modules/users/__tests__/fixtures/avatarTestCatalog.mjs';
-import { scoreOrdering } from '../modules/competition/shows/showOrdering.mjs';
+import { executeClosedShows } from '../modules/competition/index.mjs';
 import {
   checkConformationEntryInTx,
   executeConformationShow,
 } from '../modules/competition/services/conformationShowService.mjs';
 import { careForHealth } from './helpers/healthFixture.mjs';
+import { giveEligibleRider } from './helpers/eligibleCompetitor.mjs';
 import { getHorseHallOfFameStatus, nominateHorse } from '../modules/community/services/hallOfFameService.mjs';
 import { getHorseXpStatus } from '../modules/horses/services/horseXpModelService.mjs';
 
@@ -44,6 +45,7 @@ let userIds;
 let horseIds;
 let showIds;
 let groomIds;
+let riderIds;
 
 afterEach(async () => {
   await cleanup.run();
@@ -55,11 +57,13 @@ function startFixtures() {
   horseIds = [];
   showIds = [];
   groomIds = [];
+  riderIds = [];
   cleanup.add(async () => {
     await prisma.competitionResult.deleteMany({ where: { showId: { in: showIds } } });
     await prisma.showEntry.deleteMany({ where: { showId: { in: showIds } } });
     await prisma.show.deleteMany({ where: { id: { in: showIds } } });
     await prisma.groom.deleteMany({ where: { id: { in: groomIds } } });
+    await prisma.rider.deleteMany({ where: { id: { in: riderIds } } });
     await prisma.hallOfFameNomination.deleteMany({ where: { horseId: { in: horseIds } } });
     await prisma.horse.deleteMany({ where: { id: { in: horseIds } } });
     await prisma.attireEntry.deleteMany({ where: { userId: { in: userIds } } });
@@ -145,28 +149,76 @@ describe('attire and avatar have no game effect (X-02c twin test)', () => {
   it('ridden scoring: the complete breakdown and score match at the same rng', async () => {
     startFixtures();
     const { dressed, plain } = await makeTwins();
-    const horses = [await makeHorse(dressed, 8), await makeHorse(plain, 8)];
-    const results = [];
-    for (const [index, horse] of horses.entries()) {
-      const row = await prisma.horse.findUnique({ where: { id: horse.id } });
-      // The owner goes in whole, her avatar and wardrobe fields included, through the
-      // real settlement scoring entry point, so an owner-avatar effect would show here.
-      const owner = await prisma.user.findUnique({ where: { id: horse.userId } });
-      expect(owner.avatar === null).toBe(index === 1);
-      const ordered = await scoreOrdering(
-        { id: 'twinShow', discipline: 'Dressage', showType: 'ridden' },
-        [{ horseId: row.id, userId: owner.id, horse: row, user: owner, owner }],
-        sequence([0.25, 0.75, 0.5]),
-        fixedNow,
+    // Production path: one open ridden show per twin, a real rider and entry each, settled by
+    // the nightly executor, which loads only entry.horse (scoringHorseSelect) and scores through
+    // scoreOrdering. Nothing about the owner or her wardrobe is handed to the scorer by the test.
+    const runIds = [];
+    const horseOf = new Map();
+    for (const [index, owner] of [dressed, plain].entries()) {
+      const stored = await prisma.user.findUnique({ where: { id: owner.id }, select: { avatar: true } });
+      expect(stored.avatar === null).toBe(index === 1);
+      const horse = await makeHorse(owner, 8, { ...careForHealth('Good'), lastFedDate: new Date() });
+      await giveEligibleRider(
+        prisma,
+        { horseId: horse.id, userId: owner.id, rider: { prestige: 75, personality: 'competitive' } },
+        riderIds,
       );
-      results.push(
-        ordered.map(({ score, placement, riderId, scoreInputs }) => ({ score, placement, riderId, scoreInputs })),
-      );
+      const closeDate = new Date(Date.now() - 60 * 60 * 1000);
+      const show = await prisma.show.create({
+        data: {
+          name: `${PREFIX}-ridden-${randomBytes(4).toString('hex')}`,
+          discipline: 'Dressage',
+          showType: 'ridden',
+          status: 'open',
+          entryFee: 0,
+          prize: 0,
+          levelMin: 1,
+          levelMax: 999,
+          openDate: new Date(closeDate.getTime() - 8 * 24 * 60 * 60 * 1000),
+          closeDate,
+          runDate: closeDate,
+          createdByUserId: owner.id,
+        },
+      });
+      showIds.push(show.id);
+      await prisma.showEntry.create({
+        data: { showId: show.id, horseId: horse.id, userId: owner.id, feePaid: 0 },
+      });
+      runIds.push(show.id);
+      horseOf.set(show.id, { horse, owner });
     }
-    expect(results[0]).toHaveLength(1);
-    expect(results[0][0].scoreInputs).toBeDefined();
-    expect(results[0]).toEqual(results[1]);
-  });
+    const settled = [];
+    for (const showId of runIds) {
+      // A fresh, identical luck sequence for each twin's show.
+      await executeClosedShows({ body: { showIds: [showId] } }, null, {
+        scoreRng: sequence([0.25, 0.75, 0.5]),
+        statGainRng: () => 0.999,
+      });
+      const { horse, owner } = horseOf.get(showId);
+      const result = await prisma.competitionResult.findFirst({ where: { showId } });
+      const horseAfter = await prisma.horse.findUnique({
+        where: { id: horse.id },
+        select: { horseXp: true, titlePoints: true, bondScore: true, speed: true, stamina: true, totalEarnings: true },
+      });
+      const ownerAfter = await prisma.user.findUnique({
+        where: { id: owner.id },
+        select: { money: true, xp: true, level: true },
+      });
+      settled.push({
+        score: String(result.score),
+        placement: result.placement,
+        // The twins' own row ids and the rider's generated name are the only legitimate differences.
+        scoreInputs: Object.fromEntries(
+          Object.entries(result.scoreInputs ?? {}).filter(([key]) => !/id$/i.test(key) && key !== 'riderName'),
+        ),
+        horseAfter,
+        ownerAfter,
+      });
+    }
+    expect(Number(settled[0].score)).toBeGreaterThan(0);
+    expect(Object.keys(settled[0].scoreInputs).length).toBeGreaterThan(0);
+    expect(settled[0]).toEqual(settled[1]);
+  }, 60000);
 
   it('conformation settlement: the stored score inputs and the result match for the twins', async () => {
     startFixtures();
