@@ -2,7 +2,7 @@
 -- bead's game estimates: dun 52 / gray 25 / bay 11 / black 9 / chestnut 3, broken colors excluded.
 -- The engine has no cream-dun or gray-dun modifier for a breed without cream, so dun shows as Bay
 -- Dun (yellow), Grulla (mouse) and Red Dun by the base color underneath; no Cream, Silver or Gray
--- modifier is allowed, as the research does not establish them.
+-- modifier is added for dun coats, as the research does not establish them (Gray itself stays at 25%).
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Highland pony', 'Pleasure Driving', $json${
   "allowedAlleles": {

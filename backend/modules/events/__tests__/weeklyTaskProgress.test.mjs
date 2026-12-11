@@ -83,7 +83,7 @@ describe('evaluateWeeklyProgress counting', () => {
     expect(byKind(full, 'groomDays')).toMatchObject({ count: 5, done: true });
   });
 
-  it('counts the same horse trained or shod once, and an entry once per show and horse', () => {
+  it('counts the same horse trained or shod once, and an entry once per show', () => {
     const result = evaluate([
       trainEvent('h1'),
       trainEvent('h1', 9),
