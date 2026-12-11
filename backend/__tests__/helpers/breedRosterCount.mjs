@@ -60,6 +60,7 @@
  * 'New Forest pony' -> 361; Equoria-1oclg (2026-12-14) added
  * 'Quarter Pony' -> 362; Equoria-3x5fh (2026-12-14) added
  * 'Basuto Pony' -> 363; Equoria-4z5jn (2026-12-14) added.
- * 'Pirinenc Català' -> 364; Equoria-2f3rr (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Pirinenc Català' -> 364; Equoria-2f3rr (2026-12-14) added.
+ * 'Piquira' -> 365; Equoria-40pc8 (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 364;
+export const breedRosterCount = 365;
