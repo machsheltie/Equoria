@@ -1,0 +1,138 @@
+-- Equoria-dkjto. Polish Coldblood (Polski kon zimnokrwisty): the Polish draft studbook (PZHK). The studbook
+-- permits all colors; the Polish Equestrian Federation names bay, black and chestnut as the predominant
+-- coats, and no whole-studbook counts exist. The bead's odds (Chestnut 39, Bay 32, Black 18, Roan 6,
+-- Gray 4, Pinto 1) are game estimates, never observations, and are never shown to players. They sum to
+-- 100, so there is no unknown share. Solved in order: tobiano 1 (TO/to 0.01; tobiano horses are counted
+-- apart, whatever their base), gray 4 of the whole breed (G/g 0.04 / 0.99 = 0.0404), roan 6 of the whole
+-- breed (Rn/rn 0.06 / 0.95 = 0.0632 of the non-pinto, non-gray horses; gray hides roan), then the E and A
+-- loci give the chestnut : bay : black mix 39 : 32 : 18 of the other 89 (e/e = 39/89 = 0.4382; a/a =
+-- 18/50 = 0.36 of the E/- horses). Roan shows as its own family (Bay, Red, Blue or Seal Brown Roan) on
+-- any base, so the named shades are shares of the whole breed among the plain (non-pinto, non-gray,
+-- non-roan) horses. Only TO/to and G/g and Rn/rn are in the starting list (no TO/TO, G/G or Rn/Rn at
+-- generation); breeding keeps any non-lethal genotype whose alleles both belong to the breed, so two
+-- roan parents can foal an Rn/Rn roan, two gray parents a G/G gray and two tobiano parents a TO/TO
+-- (ordinary coats; this seed file does not rule them out). No dun, cream, silver, champagne, splash,
+-- frame, sabino or leopard. Wild Bay is 0 (no sourced low black-point evidence), so it has no shade
+-- weight. Shade weights are each target / family total (Bay /32, Chestnut /39, Black /18); the
+-- within-base splits are game estimates. Dark Chestnut never rolls on its own: the engine names the
+-- dark chestnut shade Dark or Liver by genotype, so the bead's 5.85 + 2.34 is one 0.21 weight. Looks only:
+-- genetics carry no health effect (owner ruling) and no foal dies. Not gaited: default discipline
+-- Combined Driving. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
+-- Seal brown (Q-DESK-672, Equoria-2raf5): 20% of the A copies are At, so the bay 32 includes seal brown
+-- (A/A 0.2176, A/At 0.1088, At/At 0.0136, A/a 0.24, At/a 0.06; a/a stays 0.36).
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('Polish Coldblood', 'Combined Driving', $json${
+  "allowedAlleles": {
+    "E_Extension": ["e/e", "E/e", "E/E"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
+    "Cr_Cream": ["n/n"],
+    "D_Dun": ["nd2/nd2"],
+    "Z_Silver": ["n/n"],
+    "Ch_Champagne": ["n/n"],
+    "G_Gray": ["g/g", "G/g"],
+    "Rn_Roan": ["rn/rn", "Rn/rn"],
+    "W_DominantWhite": ["w/w"],
+    "TO_Tobiano": ["to/to", "TO/to"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
+    "SW_SplashWhite": ["n/n"],
+    "LP_LeopardComplex": ["lp/lp"],
+    "PATN1_Pattern1": ["patn1/patn1"],
+    "EDXW": ["n/n"],
+    "MFSD12_Mushroom": ["N/N"],
+    "Prl_Pearl": ["n/n"],
+    "BR1_Brindle1": ["n/n"]
+  },
+  "disallowedCombinations": {},
+  "alleleWeights": {
+    "E_Extension": {"e/e": 0.4382, "E/e": 0.3, "E/E": 0.2618},
+    "A_Agouti": {"a/a": 0.36, "A/a": 0.24, "At/a": 0.06, "A/A": 0.2176, "A/At": 0.1088, "At/At": 0.0136},
+    "Cr_Cream": {"n/n": 1.0},
+    "D_Dun": {"nd2/nd2": 1.0},
+    "Z_Silver": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 1.0},
+    "G_Gray": {"g/g": 0.9596, "G/g": 0.0404},
+    "Rn_Roan": {"rn/rn": 0.9368, "Rn/rn": 0.0632},
+    "W_DominantWhite": {"w/w": 1.0},
+    "TO_Tobiano": {"to/to": 0.99, "TO/to": 0.01},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 1.0},
+    "PATN1_Pattern1": {"patn1/patn1": 1.0},
+    "EDXW": {"n/n": 1.0},
+    "MFSD12_Mushroom": {"N/N": 1.0},
+    "Prl_Pearl": {"n/n": 1.0},
+    "BR1_Brindle1": {"n/n": 1.0}
+  },
+  "markingBias": {
+    "face": {"none": 0.55, "star": 0.20, "strip": 0.12, "blaze": 0.05, "snip": 0.08},
+    "legsGeneralProbability": 0.25,
+    "legSpecificProbabilities": {
+      "coronet": 0.40, "pastern": 0.30, "sock": 0.18, "stocking": 0.12
+    },
+    "maxLegsMarked": 4
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.25,
+    "flaxen": 0.08,
+    "pangare": 0.15,
+    "rabicano": 0.05
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 544, "status": "derived"},
+    "sooty": {"value": 433, "status": "derived"},
+    "pangare": {"value": 396, "status": "derived"},
+    "flaxen": {"value": 359, "status": "derived"}
+  },
+  "shadeBias": {
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
+    "Black": {"standard": 0.77, "faded": 0.23}
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 1.0,
+    "snowflakeProbabilityMultiplier": 0.0,
+    "frostProbabilityMultiplier": 0.0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": { "mean": 71, "stdDev": 7 },
+      "neck": { "mean": 79, "stdDev": 7 },
+      "shoulders": { "mean": 76, "stdDev": 7 },
+      "back": { "mean": 80, "stdDev": 6 },
+      "hindquarters": { "mean": 86, "stdDev": 6 },
+      "legs": { "mean": 81, "stdDev": 6 },
+      "hooves": { "mean": 82, "stdDev": 5 },
+      "topline": { "mean": 82, "stdDev": 7 }
+    },
+    "gaits": {
+      "walk": { "mean": 81, "stdDev": 7 },
+      "trot": { "mean": 73, "stdDev": 8 },
+      "canter": { "mean": 65, "stdDev": 8 },
+      "gallop": { "mean": 58, "stdDev": 8 },
+      "gaiting": null
+    },
+    "isGaitedBreed": false
+  },
+  "temperamentWeights": {
+    "Spirited": 5,
+    "Nervous": 2,
+    "Calm": 23,
+    "Bold": 8,
+    "Steady": 28,
+    "Willing": 19,
+    "Independent": 5,
+    "Reactive": 2,
+    "Stubborn": 3,
+    "Driven": 2,
+    "Lazy": 2,
+    "Aggressive": 1
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();
