@@ -48,6 +48,7 @@
  * 'Chincoteague pony' -> 349; Equoria-plm6c (2026-12-11) added
  * 'AraAppaloosa' -> 350; Equoria-r2uhu (2026-12-11) added
  * 'Dülmener' -> 351; Equoria-rfoye (2026-12-11) added
- * 'Deliboz' -> 352. Each further 'Add <breed>' bead adds one here.
+ * 'Deliboz' -> 352; Equoria-rnx83 (2026-12-11) added
+ * 'American Walking Pony' -> 353. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 352;
+export const breedRosterCount = 353;

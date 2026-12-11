@@ -1,0 +1,180 @@
+-- Equoria-rnx83. American Walking Pony: the Welsh Pony and Tennessee Walking Horse cross registered in
+-- the United States since 1968, bred for the signature four-beat saddle gaits (the Pleasure Walk and the
+-- faster Merry Walk). The research evidences palomino directly (a golden palomino foundation stallion),
+-- gives a sorrel example and says parent-breed colours are eligible, with low-confidence weights and no
+-- cohort data, so every odd below is the bead's game estimate, never an observation and never shown to
+-- players.
+--
+-- Coat targets (share of ALL horses, exclusive categories): Chestnut 26 / Bay 22 / Black 15 / Palomino 10 /
+-- Gray 8 / Buckskin 6 / Roan 5 / Dun 3 / Pinto 3 / Cremello 1 / Champagne 1 (sums to 100, no unknown
+-- share, so nothing is spread). The loci roll independently and the overlays are solved in this order,
+-- each from the horses the earlier ones left: pinto (tobiano TO/to 0.03; tobiano is the only pinto
+-- pattern used, a flag shown over any coat and counted apart; splash white is not used), gray (G/g 0.0825
+-- of the rest, hides everything under it), champagne (Ch/n 0.0112 of the rest), cremello (Cr/Cr 0.0114 of
+-- the rest; the double cream also names Perlino and Smoky Cream and keeps its category over dun and roan),
+-- roan (Rn/rn 0.0575 of the rest) and dun (D/nd2 0.0366 of the rest). What is left is the plain base mix
+-- of 79: e/e 0.446 (chestnut), a/a 0.3412 of the E_ horses (black), the rest bay, with the single cream
+-- n/Cr 0.2501 landing on every base colour (Palomino, Buckskin, Smoky Black).
+--
+-- COST (documented deviations, measured over 100,000 seeded rolls): cream is independent of base colour,
+-- so palomino : buckskin is fixed near chestnut : bay (36 : 28 of the pool, about 10 : 6 asked against
+-- 26 : 22) and one cream rate serves both. The base mix and n/Cr 0.2501 are the least-squares optimum for
+-- the bead's five base and cream targets (grid fit): Chestnut 26.3 (26), Bay 21.5 (22), Black 14.9 (15),
+-- Palomino 8.9 (10), Buckskin 7.3 (6). Cream also turns black into Smoky Black (about 3.7), counted in
+-- the black family, so plain black is about 11.2 of the family's 15 and the bead's Nonfading 11.55 /
+-- Fading 3.45 split cannot both be met: the black weights 0.86 / 0.14 minimise the squared error. Dun,
+-- roan, champagne and cremello horses are counted in their own categories whatever the base colour or
+-- cream underneath. Dark Chestnut never rolls on its own: the engine names the dark chestnut shade Dark
+-- or Liver by genotype, so the bead's 3.9 + 1.56 is one 0.21 weight. Wild Bay is 0 (no sourced low
+-- black-point evidence), so it has no shade weight. Shade weights for bay, chestnut, palomino and
+-- buckskin are the bead's shares over each family total (chestnut /26, bay /22, palomino /10,
+-- buckskin /6), off the 0.05 grid.
+--
+-- Looks only: genetics carry no health effect here (owner ruling) and no foal dies. Only to/to and TO/to,
+-- g/g and G/g, rn/rn and Rn/rn, nd2/nd2 and D/nd2, n/n and Ch/n, and n/n, n/Cr and Cr/Cr start;
+-- breeding keeps any non-lethal genotype whose alleles both belong to the breed, so two tobiano parents
+-- can foal a TO/TO tobiano, two grays a G/G gray, two roans a Rn/Rn roan, two duns a D/D dun and two
+-- champagnes a Ch/Ch champagne (ordinary coats; this seed file does not rule any out). No silver, leopard
+-- complex, frame overo, sabino or splash.
+-- Gaited: isGaitedBreed true. The Pleasure Walk and Merry Walk are not in the canonical gait registry;
+-- they are the four-beat saddle walks of the Tennessee Walking Horse, so they are registered as "Flat
+-- Walk" and "Running Walk" (the registry is descriptive only; the engine reads isGaitedBreed and the
+-- gaiting score, 89 +/- 8, the bead's extra-gait rating). No separate seven-gait machinery. A gaited
+-- profile forces the Gaited discipline, which is the bead's best discipline. Default discipline Gaited.
+-- appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('American Walking Pony', 'Gaited', $json${
+  "allowedAlleles": {
+    "E_Extension": ["e/e", "E/e", "E/E"],
+    "A_Agouti": ["a/a", "A/a", "A/A"],
+    "Cr_Cream": ["n/n", "n/Cr", "Cr/Cr"],
+    "D_Dun": ["D/nd2", "nd2/nd2"],
+    "Z_Silver": ["n/n"],
+    "Ch_Champagne": ["n/n", "Ch/n"],
+    "G_Gray": ["g/g", "G/g"],
+    "Rn_Roan": ["rn/rn", "Rn/rn"],
+    "W_DominantWhite": ["w/w"],
+    "TO_Tobiano": ["to/to", "TO/to"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
+    "SW_SplashWhite": ["n/n"],
+    "LP_LeopardComplex": ["lp/lp"],
+    "PATN1_Pattern1": ["patn1/patn1"],
+    "EDXW": ["n/n"],
+    "MFSD12_Mushroom": ["N/N"],
+    "Prl_Pearl": ["n/n"],
+    "BR1_Brindle1": ["n/n"]
+  },
+  "disallowedCombinations": {},
+  "alleleWeights": {
+    "E_Extension": {"e/e": 0.446, "E/e": 0.45, "E/E": 0.104},
+    "A_Agouti": {"a/a": 0.3412, "A/a": 0.45, "A/A": 0.2088},
+    "Cr_Cream": {"n/n": 0.7385, "n/Cr": 0.2501, "Cr/Cr": 0.0114},
+    "D_Dun": {"D/nd2": 0.0366, "nd2/nd2": 0.9634},
+    "Z_Silver": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 0.9888, "Ch/n": 0.0112},
+    "G_Gray": {"g/g": 0.9175, "G/g": 0.0825},
+    "Rn_Roan": {"rn/rn": 0.9425, "Rn/rn": 0.0575},
+    "W_DominantWhite": {"w/w": 1.0},
+    "TO_Tobiano": {"to/to": 0.97, "TO/to": 0.03},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 1.0},
+    "PATN1_Pattern1": {"patn1/patn1": 1.0},
+    "EDXW": {"n/n": 1.0},
+    "MFSD12_Mushroom": {"N/N": 1.0},
+    "Prl_Pearl": {"n/n": 1.0},
+    "BR1_Brindle1": {"n/n": 1.0}
+  },
+  "markingBias": {
+    "face": {"none": 0.45, "star": 0.22, "strip": 0.13, "blaze": 0.12, "snip": 0.08},
+    "legsGeneralProbability": 0.35,
+    "legSpecificProbabilities": {
+      "coronet": 0.33, "pastern": 0.3, "sock": 0.22, "stocking": 0.15
+    },
+    "maxLegsMarked": 4
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.25,
+    "flaxen": 0.1,
+    "pangare": 0.15,
+    "rabicano": 0.05
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 500, "status": "derived"},
+    "sooty": {"value": 433, "status": "derived"},
+    "pangare": {"value": 396, "status": "derived"},
+    "flaxen": {"value": 359, "status": "derived"}
+  },
+  "shadeBias": {
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
+    "Black": {"standard": 0.86, "faded": 0.14},
+    "Palomino": {"standard": 0.35, "golden": 0.25, "light": 0.15, "dark": 0.12, "chocolate": 0.08, "isabella": 0.05},
+    "Buckskin": {"standard": 0.45, "golden": 0.28, "cream": 0.17, "copper": 0.10},
+    "Smoky Black": {"faded": 0.5, "rich chocolate": 0.5},
+    "Grulla": {"silver grey": 0.3, "standard": 0.4, "burnished": 0.3},
+    "Red Dun": {"strawberry": 0.4, "medium": 0.3, "dark red": 0.3},
+    "Bay Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Cremello": {"ice": 0.5, "peachy": 0.5},
+    "Perlino": {"cream": 0.5, "peachy": 0.5},
+    "Smoky Cream": {"light cream": 0.5, "dark cream": 0.5},
+    "Gold Champagne": {"pale": 0.3, "golden": 0.4, "dark": 0.3},
+    "Amber Champagne": {"light": 0.3, "medium": 0.4, "deep": 0.3},
+    "Classic Champagne": {"faded": 0.3, "standard": 0.4, "rich": 0.3},
+    "Gold Cream Champagne": {"pale": 0.3, "golden": 0.4, "burnished": 0.3},
+    "Amber Cream Champagne": {"light": 0.3, "rich": 0.4, "dark": 0.3},
+    "Classic Cream Champagne": {"light": 0.3, "silver": 0.4, "charcoal": 0.3},
+    "Gold Champagne Dun": {"light": 0.3, "golden": 0.4, "red": 0.3},
+    "Amber Champagne Dun": {"light": 0.3, "tan": 0.4, "burnished": 0.3},
+    "Classic Champagne Dun": {"cool grey": 0.3, "iron": 0.4, "smoky": 0.3},
+    "Blue Roan": {"steel": 0.4, "cool grey": 0.4, "charcoal": 0.2},
+    "Red Roan": {"rose": 0.25, "cherry": 0.15, "rust": 0.1, "pinkish": 0.2, "amber": 0.2, "wine": 0.1}
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 1.0,
+    "snowflakeProbabilityMultiplier": 0.0,
+    "frostProbabilityMultiplier": 0.0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": { "mean": 77, "stdDev": 7 },
+      "neck": { "mean": 78, "stdDev": 7 },
+      "shoulders": { "mean": 74, "stdDev": 7 },
+      "back": { "mean": 75, "stdDev": 6 },
+      "hindquarters": { "mean": 75, "stdDev": 6 },
+      "legs": { "mean": 72, "stdDev": 6 },
+      "hooves": { "mean": 72, "stdDev": 6 },
+      "topline": { "mean": 76, "stdDev": 7 }
+    },
+    "gaits": {
+      "walk": { "mean": 84, "stdDev": 8 },
+      "trot": { "mean": 69, "stdDev": 8 },
+      "canter": { "mean": 79, "stdDev": 8 },
+      "gallop": { "mean": 62, "stdDev": 8 },
+      "gaiting": { "mean": 89, "stdDev": 8 }
+    },
+    "isGaitedBreed": true,
+    "gaitedGaitRegistry": ["Flat Walk", "Running Walk"]
+  },
+  "temperamentWeights": {
+    "Spirited": 8,
+    "Nervous": 4,
+    "Calm": 15,
+    "Bold": 8,
+    "Steady": 17,
+    "Willing": 22,
+    "Independent": 6,
+    "Reactive": 5,
+    "Stubborn": 5,
+    "Driven": 7,
+    "Lazy": 2,
+    "Aggressive": 1
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();
