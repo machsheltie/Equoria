@@ -5,8 +5,8 @@
 -- odds below are the bead's game estimates, never observations.
 --
 -- Coat configuration: the bead gives Bay 52 / Chestnut 27 / Black 9 / Gray 8 / Unknown 4. Unknown has
--- no coat to roll, so its 4 points are spread over the four named families in proportion (documented
--- default, pending Q-DESK-663): Bay 54.17 / Chestnut 28.13 / Black 9.38 / Gray 8.33 (sum 100). Gray is
+-- no coat to roll, so its 4 points are spread over the four named families in proportion (a documented
+-- game default: the same rule the open Anglo-Norman question Q-DESK-663 asks about, which does not authorize it here): Bay 54.17 / Chestnut 28.13 / Black 9.38 / Gray 8.33 (sum 100). Gray is
 -- the only overlay (G/g 0.0733 + G/G 0.01 = 8.33% of all horses) and hides everything under it. The
 -- other 91.67% is the base mix, so the named families are shares of the WHOLE breed at those spread
 -- targets: e/e = 28.125 / 91.667 = 0.3068 chestnut; of the rest a/a = 9.375 / 63.542 = 0.1475 black.

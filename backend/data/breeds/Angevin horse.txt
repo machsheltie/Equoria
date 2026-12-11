@@ -3,7 +3,7 @@
 -- later cavalry saddle type, described as usually bay. This historical population is an Equoria
 -- reconstruction: no period frequency table or genotype evidence exists, so these odds are game
 -- estimates, not observations. The bead gives Bay 95% and Unknown 5%; the unknown 5% is spread over the
--- only named base colour (bay), so every starting horse is bay (documented default pending Q-DESK-663).
+-- only named base colour (bay), so every starting horse is bay (a documented game default: the same proportional-spread rule the open Anglo-Norman question Q-DESK-663 asks about, which does not authorize it here).
 -- Starting horses are E/E with A/a or A/A, so they roll no black, chestnut, cream, dun, gray, roan or
 -- pinto. Breeding keeps any non-lethal genotype whose alleles both belong to the breed, so two
 -- A/a parents can still produce an a/a (black) foal; only starting horses are bay-only.

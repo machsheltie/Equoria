@@ -4,8 +4,8 @@
  *   Bay 95%    Standard 46.55, Golden 8.55, Blood 11.4, Copper 8.55, Mahogany 15.2, Honey 4.75, Wild 0
  *   Unknown 5% (no named colour)
  * The 5% unknown is spread over the only named base colour, so every starting horse is bay and each
- * shade is its target divided by 0.95 (49 / 9 / 12 / 9 / 16 / 5 of the bay family): the documented
- * default pending Q-DESK-663. The historical Angevin population has no period frequency table or
+ * shade is its target divided by 0.95 (49 / 9 / 12 / 9 / 16 / 5 of the bay family): a documented
+ * game default (the same rule the open Anglo-Norman question Q-DESK-663 asks about, which does not authorize it here). The historical Angevin population has no period frequency table or
  * genotype evidence: these odds are an Equoria reconstruction (game estimates), never observations,
  * and are never shown to players.
  * Representation: E/E with A/a or A/A, no chestnut, black, cream, dun, gray, roan or pinto among

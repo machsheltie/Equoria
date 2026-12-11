@@ -2,7 +2,7 @@
  * Argentine Polo Pony coat colors (Equoria-aylkq). The bead's targets (game estimates; the research
  * gives no frequency survey and they are never shown to players): Bay 52, Chestnut 27, Black 9,
  * Gray 8, Unknown 4. Unknown has no coat to roll, so its 4 points are spread over the four named
- * families in proportion (documented default, pending Q-DESK-663), giving these shares of the whole
+ * families in proportion (a documented game default, the same rule the open Anglo-Norman question Q-DESK-663 asks about, which does not authorize it here), giving these shares of the whole
  * generated breed (each bead share / 0.96):
  *   Bay 54.17%       Standard 26.54, Golden 4.88, Blood 6.5, Copper 4.88, Mahogany 8.67, Honey 2.71, Wild 0
  *   Chestnut 28.13%  Standard 8.16, Red 9, Light 3.09, Golden 1.97, Dark 4.22 + Liver 1.69 (5.91 together)
