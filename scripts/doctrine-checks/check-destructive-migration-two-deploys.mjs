@@ -50,8 +50,10 @@
 //   - Other breaking changes (SET NOT NULL on a column old code leaves empty, an
 //     enum value removed, a new CHECK constraint) are not detected.
 //
-// HISTORY. The Doctrine Gate checks out with fetch-depth 1. Only when a new
-// destructive migration is present does this check fetch the history it needs
+// HISTORY. The Doctrine Gate checks out the full history (`fetch-depth: 0` in
+// .github/workflows/doctrine-gate.yml; the avatar asset ledger needs it too). A
+// shallow checkout elsewhere is still handled: only when a new destructive
+// migration is present does this check fetch the history it needs
 // (`git fetch --unshallow`, plus origin/master when that ref is missing). A
 // failed fetch or git call is a failure, never a pass.
 //
