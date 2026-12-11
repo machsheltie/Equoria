@@ -41,6 +41,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Danish Sport P
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 10.72% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.8928;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -92,7 +106,15 @@ describe('Danish Sport Pony coat colors (Equoria-etro2)', () => {
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
 
   it('rolls only the named coats, the grays and tobiano, with no other pattern or overlay flags', () => {
-    const known = new Set([...bayNames, ...chestnutNames, ...blackNames, ...palominoNames, ...buckskinNames]);
+    const known = new Set([
+      ...bayNames,
+      ...sealBrownNames,
+      ...chestnutNames,
+      ...blackNames,
+      ...palominoNames,
+      ...buckskinNames,
+      'Seal Buckskin',
+    ]);
     expect([...counts.keys()].filter(name => !known.has(name) && !name.endsWith('Grey'))).toEqual([]);
     expect([...flags]).toEqual([]);
   });
@@ -103,11 +125,13 @@ describe('Danish Sport Pony coat colors (Equoria-etro2)', () => {
   });
 
   it('rolls bay 34 and black 16 at the targets, chestnut and the cream coats at the fit', () => {
-    near(bayNames, 34, 0.3);
+    near([...bayNames, ...sealBrownNames], 34, 0.3);
+    near(sealBrownNames, 34 * (1 - bayKept), 0.3);
     near(blackNames, 16, 0.25);
     near(chestnutNames, 23.7, 0.3);
     near(palominoNames, 4.3, 0.2);
-    near(buckskinNames, 6.0, 0.25);
+    near([...buckskinNames, 'Seal Buckskin'], 6.0, 0.25);
+    near(['Seal Buckskin'], 6.0 * (1 - bayKept), 0.25);
   });
 
   it('rolls Smoky Black from cream on black: about 2.4 of the whole breed', () => {
@@ -115,12 +139,12 @@ describe('Danish Sport Pony coat colors (Equoria-etro2)', () => {
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    near(['Standard Bay'], 16.66, 0.25);
-    near(['Golden Bay'], 3.06, 0.15);
-    near(['Blood Bay'], 4.08, 0.15);
-    near(['Copper Bay'], 3.06, 0.15);
-    near(['Mahogany Bay'], 5.44, 0.2);
-    near(['Honey Bay'], 1.7, 0.1);
+    near(['Standard Bay'], 16.66 * bayKept, 0.25);
+    near(['Golden Bay'], 3.06 * bayKept, 0.15);
+    near(['Blood Bay'], 4.08 * bayKept, 0.15);
+    near(['Copper Bay'], 3.06 * bayKept, 0.15);
+    near(['Mahogany Bay'], 5.44 * bayKept, 0.2);
+    near(['Honey Bay'], 1.7 * bayKept, 0.1);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -151,10 +175,10 @@ describe('Danish Sport Pony coat colors (Equoria-etro2)', () => {
   });
 
   it('rolls the buckskin shades at the fit (targets 1.8, 1.12, 0.68, 0.4 of 4)', () => {
-    near(['Classic Buckskin'], 2.72, 0.2);
-    near(['Golden Buckskin'], 1.69, 0.15);
-    near(['Buttermilk Buckskin'], 1.03, 0.12);
-    near(['Copper Buckskin'], 0.6, 0.1);
+    near(['Classic Buckskin'], 2.72 * bayKept, 0.2);
+    near(['Golden Buckskin'], 1.69 * bayKept, 0.15);
+    near(['Buttermilk Buckskin'], 1.03 * bayKept, 0.12);
+    near(['Copper Buckskin'], 0.6 * bayKept, 0.1);
   });
 
   it('keeps the seed file to base color, cream, gray and tobiano: every other locus has one allowed pair', () => {
@@ -168,6 +192,13 @@ describe('Danish Sport Pony coat colors (Equoria-etro2)', () => {
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to', 'TO/to']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Buckskin', 'Chestnut', 'Palomino']);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual([
+      'Bay',
+      'Black',
+      'Buckskin',
+      'Chestnut',
+      'Palomino',
+      'Seal Brown',
+    ]);
   });
 });

@@ -28,6 +28,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Deliboz.txt');
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 13.05% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.8695;
 const blackNames = ['Nonfading Black', 'Fading Black'];
 
 describe('Deliboz coat colors (Equoria-rfoye)', () => {
@@ -76,17 +90,18 @@ describe('Deliboz coat colors (Equoria-rfoye)', () => {
     // 100,000 seeded rolls: one standard deviation of a 58% share is about 0.16 points; the sample
     // is fixed by the seed, so a tolerance is a statement about the fit, not about luck.
     expect(Math.abs((grays / rolls) * 100 - 58)).toBeLessThan(0.4);
-    nearTarget(bayNames, 26, 0.35);
+    nearTarget([...bayNames, ...sealBrownNames], 26, 0.35);
+    nearTarget(sealBrownNames, 26 * (1 - bayKept), 0.35);
     nearTarget(blackNames, 16, 0.3);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    nearTarget(['Standard Bay'], 12.74, 0.3);
-    nearTarget(['Golden Bay'], 2.34, 0.15);
-    nearTarget(['Blood Bay'], 3.12, 0.15);
-    nearTarget(['Copper Bay'], 2.34, 0.15);
-    nearTarget(['Mahogany Bay'], 4.16, 0.2);
-    nearTarget(['Honey Bay'], 1.3, 0.12);
+    nearTarget(['Standard Bay'], 12.74 * bayKept, 0.3);
+    nearTarget(['Golden Bay'], 2.34 * bayKept, 0.15);
+    nearTarget(['Blood Bay'], 3.12 * bayKept, 0.15);
+    nearTarget(['Copper Bay'], 2.34 * bayKept, 0.15);
+    nearTarget(['Mahogany Bay'], 4.16 * bayKept, 0.2);
+    nearTarget(['Honey Bay'], 1.3 * bayKept, 0.12);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -100,7 +115,7 @@ describe('Deliboz coat colors (Equoria-rfoye)', () => {
   });
 
   it('rolls only the named coats, never chestnut, dun, white, roan or pinto, and no genotype outside the list', () => {
-    const known = new Set([...bayNames, ...blackNames]);
+    const known = new Set([...bayNames, ...sealBrownNames, ...blackNames]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...unexpected]).toEqual([]);
     expect(offList).toBe(0);

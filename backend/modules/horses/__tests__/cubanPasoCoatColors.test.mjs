@@ -40,6 +40,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Cuban Paso.txt
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 12.31% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.8769;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -101,6 +115,8 @@ describe('Cuban Paso coat colors (Equoria-ag5lr)', () => {
   it('rolls only the named coats, Smoky Black and gray: no dun, roan or pattern flag', () => {
     const known = new Set([
       ...bayNames,
+      ...sealBrownNames,
+      'Seal Buckskin',
       ...blackNames,
       ...chestnutNames,
       ...palominoNames,
@@ -113,14 +129,16 @@ describe('Cuban Paso coat colors (Equoria-ag5lr)', () => {
 
   it('rolls bay 64, chestnut 12, black 10 (with Smoky Black) and gray 7 near the targets', () => {
     expect(Math.abs((grayCount / rolls) * 100 - 7)).toBeLessThan(0.3);
-    near(bayNames, 64, 1);
+    near([...bayNames, ...sealBrownNames], 64, 1);
+    near(sealBrownNames, 64 * (1 - bayKept), 1);
     near(chestnutNames, 12, 1);
     near([...blackNames, 'Smoky Black'], 10, 1);
   });
 
   it('shows the documented cream cost: palomino about 0.9 (target 4), buckskin about 4.2 (target 3)', () => {
     near(palominoNames, 0.89, 0.2);
-    near(buckskinNames, 4.2, 0.4);
+    near([...buckskinNames, 'Seal Buckskin'], 4.2, 0.4);
+    near(['Seal Buckskin'], 4.2 * (1 - bayKept), 0.4);
     near(['Smoky Black'], 0.66, 0.15);
     // the cost is real: palomino stays well under the bead's 4, buckskin over its 3
     expect(share(palominoNames) * 100).toBeLessThan(2);
@@ -136,12 +154,12 @@ describe('Cuban Paso coat colors (Equoria-ag5lr)', () => {
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    near(['Standard Bay'], 31.36, 0.7);
-    near(['Golden Bay'], 5.76, 0.35);
-    near(['Blood Bay'], 7.68, 0.35);
-    near(['Copper Bay'], 5.76, 0.35);
-    near(['Mahogany Bay'], 10.24, 0.4);
-    near(['Honey Bay'], 3.2, 0.3);
+    near(['Standard Bay'], 31.36 * bayKept, 0.7);
+    near(['Golden Bay'], 5.76 * bayKept, 0.35);
+    near(['Blood Bay'], 7.68 * bayKept, 0.35);
+    near(['Copper Bay'], 5.76 * bayKept, 0.35);
+    near(['Mahogany Bay'], 10.24 * bayKept, 0.4);
+    near(['Honey Bay'], 3.2 * bayKept, 0.3);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -183,7 +201,14 @@ describe('Cuban Paso coat colors (Equoria-ag5lr)', () => {
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Buckskin', 'Chestnut', 'Palomino']);
-    expect(counts.has('Standard Seal Brown')).toBe(false);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual([
+      'Bay',
+      'Black',
+      'Buckskin',
+      'Chestnut',
+      'Palomino',
+      'Seal Brown',
+    ]);
+    expect(counts.has('Standard Seal Brown')).toBe(true);
   });
 });

@@ -33,6 +33,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Karacabey hors
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 10.17% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.8983;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -78,16 +92,17 @@ describe('Karacabey horse coat colors (Equoria-emfyc)', () => {
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
 
   it('rolls only the named coats, the grays and the roans, with no pattern or overlay flags', () => {
-    const known = new Set([...bayNames, ...chestnutNames, ...blackNames]);
+    const known = new Set([...bayNames, ...sealBrownNames, ...chestnutNames, ...blackNames]);
     expect(
       [...counts.keys()].filter(name => !known.has(name) && !name.endsWith('Grey') && !name.endsWith('Roan')),
     ).toEqual([]);
-    expect(roanNames().sort()).toEqual(['Bay Roan', 'Blue Roan', 'Red Roan']);
+    expect(roanNames().sort()).toEqual(['Bay Roan', 'Blue Roan', 'Red Roan', 'Seal Brown Roan']);
     expect([...flags]).toEqual([]);
   });
 
   it('rolls the families at the targets: bay 35, chestnut 28, gray 22, black 10, roan 5', () => {
-    near(bayNames, 35, 0.3);
+    near([...bayNames, ...sealBrownNames], 35, 0.3);
+    near(sealBrownNames, 35 * (1 - bayKept), 0.3);
     near(chestnutNames, 28, 0.3);
     near(grayNames(), 22, 0.25);
     near(blackNames, 10, 0.2);
@@ -95,12 +110,12 @@ describe('Karacabey horse coat colors (Equoria-emfyc)', () => {
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    near(['Standard Bay'], 17.15, 0.25);
-    near(['Golden Bay'], 3.15, 0.15);
-    near(['Blood Bay'], 4.2, 0.15);
-    near(['Copper Bay'], 3.15, 0.15);
-    near(['Mahogany Bay'], 5.6, 0.2);
-    near(['Honey Bay'], 1.75, 0.1);
+    near(['Standard Bay'], 17.15 * bayKept, 0.25);
+    near(['Golden Bay'], 3.15 * bayKept, 0.15);
+    near(['Blood Bay'], 4.2 * bayKept, 0.15);
+    near(['Copper Bay'], 3.15 * bayKept, 0.15);
+    near(['Mahogany Bay'], 5.6 * bayKept, 0.2);
+    near(['Honey Bay'], 1.75 * bayKept, 0.1);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -130,6 +145,6 @@ describe('Karacabey horse coat colors (Equoria-emfyc)', () => {
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut']);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
   });
 });

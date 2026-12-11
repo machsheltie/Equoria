@@ -47,6 +47,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Yushu Horse.tx
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 12.21% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.8779;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -56,7 +70,16 @@ const chestnutNames = [
   'Liver Chestnut',
 ];
 const blackNames = ['Nonfading Black', 'Fading Black'];
-const dunNames = ['Bay Dun', 'Grulla', 'Red Dun', 'Dunskin', 'Dunalino', 'Smoky Grulla'];
+const dunNames = [
+  'Bay Dun',
+  'Grulla',
+  'Red Dun',
+  'Dunskin',
+  'Dunalino',
+  'Smoky Grulla',
+  'Seal Dun',
+  'Seal Brown Dunskin',
+];
 const palominoNames = [
   'Classic Palomino',
   'Golden Palomino',
@@ -103,6 +126,8 @@ describe('Yushu Horse coat colors (Equoria-phbfq)', () => {
   it('rolls only the named coats, the grays and the pinto pattern', () => {
     const known = new Set([
       ...bayNames,
+      ...sealBrownNames,
+      'Seal Buckskin',
       ...chestnutNames,
       ...blackNames,
       'Smoky Black',
@@ -115,7 +140,8 @@ describe('Yushu Horse coat colors (Equoria-phbfq)', () => {
   });
 
   it('rolls the headline families at the research shares: bay 55, chestnut 7, black 8, gray 18, dun 5', () => {
-    near(bayNames, 55, 0.6);
+    near([...bayNames, ...sealBrownNames], 55, 0.6);
+    near(sealBrownNames, 55 * (1 - bayKept), 0.6);
     near(chestnutNames, 7, 0.3);
     near([...blackNames, 'Smoky Black'], 8, 0.3);
     near(grayNames(), 18, 0.3);
@@ -128,7 +154,8 @@ describe('Yushu Horse coat colors (Equoria-phbfq)', () => {
 
   it('keeps cream rare: palomino measures 0.3 (research 3), buckskin 2.4 (research 0)', () => {
     near(palominoNames, 0.3, 0.15);
-    near(buckskinNames, 2.4, 0.4);
+    near([...buckskinNames, 'Seal Buckskin'], 2.4, 0.4);
+    near(['Seal Buckskin'], 2.4 * (1 - bayKept), 0.4);
   });
 
   it('rolls the bay shades at the research shares of the bay family', () => {
@@ -177,8 +204,8 @@ describe('Yushu Horse coat colors (Equoria-phbfq)', () => {
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(profile.allowedAlleles.TO_Tobiano.sort()).toEqual(['TO/to', 'to/to']);
     expect(Object.keys(profile.shadeBias).sort()).toEqual(
-      ['Bay', 'Bay Dun', 'Black', 'Buckskin', 'Chestnut', 'Grulla', 'Palomino', 'Red Dun'].sort(),
+      ['Bay', 'Bay Dun', 'Black', 'Buckskin', 'Chestnut', 'Grulla', 'Palomino', 'Red Dun', 'Seal Brown'].sort(),
     );
-    expect(counts.has('Standard Seal Brown')).toBe(false);
+    expect(counts.has('Standard Seal Brown')).toBe(true);
   });
 });

@@ -34,6 +34,20 @@ const rolls = 100000;
 const scale = 97 / 93;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 12.02% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.8798;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -84,7 +98,7 @@ describe('Anglo-Norman horse coat colors (Equoria-5xfg9)', () => {
     expect([names, Math.abs(share(names) * 100 - target * scale) < tolerance]).toEqual([names, true]);
 
   it('rolls only the named coats and gray: no dun, cream, roan or pattern flag', () => {
-    const known = new Set([...bayNames, ...blackNames, ...chestnutNames]);
+    const known = new Set([...bayNames, ...sealBrownNames, ...blackNames, ...chestnutNames]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...flags]).toEqual([]);
   });
@@ -92,7 +106,8 @@ describe('Anglo-Norman horse coat colors (Equoria-5xfg9)', () => {
   it('rolls the families at the targets: chestnut 54, bay 35, black 4, gray 3 (unknown 4 spread over the families)', () => {
     expect(Math.abs((grayCount / rolls) * 100 - 3)).toBeLessThan(0.2);
     near(chestnutNames, 54, 0.6);
-    near(bayNames, 35, 0.5);
+    near([...bayNames, ...sealBrownNames], 35, 0.5);
+    near(sealBrownNames, 35 * (1 - bayKept), 0.5);
     near(blackNames, 4, 0.25);
   });
 
@@ -105,12 +120,12 @@ describe('Anglo-Norman horse coat colors (Equoria-5xfg9)', () => {
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    near(['Standard Bay'], 17.15, 0.45);
-    near(['Golden Bay'], 3.15, 0.2);
-    near(['Blood Bay'], 4.2, 0.25);
-    near(['Copper Bay'], 3.15, 0.2);
-    near(['Mahogany Bay'], 5.6, 0.3);
-    near(['Honey Bay'], 1.75, 0.15);
+    near(['Standard Bay'], 17.15 * bayKept, 0.45);
+    near(['Golden Bay'], 3.15 * bayKept, 0.2);
+    near(['Blood Bay'], 4.2 * bayKept, 0.25);
+    near(['Copper Bay'], 3.15 * bayKept, 0.2);
+    near(['Mahogany Bay'], 5.6 * bayKept, 0.3);
+    near(['Honey Bay'], 1.75 * bayKept, 0.15);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -135,7 +150,7 @@ describe('Anglo-Norman horse coat colors (Equoria-5xfg9)', () => {
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut']);
-    expect(counts.has('Standard Seal Brown')).toBe(false);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
+    expect(counts.has('Standard Seal Brown')).toBe(true);
   });
 });

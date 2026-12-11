@@ -43,6 +43,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'American Walki
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 14.94% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.8506;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -133,27 +147,31 @@ describe('American Walking Pony coat colors (Equoria-rnx83)', () => {
 
   it('rolls chestnut, bay, black (with Smoky Black), palomino and buckskin at the documented fit', () => {
     nearTarget(chestnutNames, 26.4, 0.35);
-    nearTarget(bayNames, 21.5, 0.35);
+    nearTarget([...bayNames, ...sealBrownNames], 21.5, 0.35);
+    nearTarget(sealBrownNames, 21.5 * (1 - bayKept), 0.35);
     nearTarget([...blackNames, 'Smoky Black'], 14.9, 0.3);
     nearTarget(palominoNames, 8.9, 0.3);
-    nearTarget(buckskinNames, 7.3, 0.3);
+    nearTarget([...buckskinNames, 'Seal Buckskin'], 7.3, 0.3);
+    nearTarget(['Seal Buckskin'], 7.3 * (1 - bayKept), 0.3);
     nearTarget(['Smoky Black'], 3.8, 0.25);
     // the documented cream cost keeps each family within 1.5 points of the bead target
     nearTarget(chestnutNames, 26, 1.5);
-    nearTarget(bayNames, 22, 1.5);
+    nearTarget([...bayNames, ...sealBrownNames], 22, 1.5);
+    nearTarget(sealBrownNames, 22 * (1 - bayKept), 1.5);
     nearTarget([...blackNames, 'Smoky Black'], 15, 1.5);
     nearTarget(palominoNames, 10, 1.5);
-    nearTarget(buckskinNames, 6, 1.5);
+    nearTarget([...buckskinNames, 'Seal Buckskin'], 6, 1.5);
+    nearTarget(['Seal Buckskin'], 6 * (1 - bayKept), 1.5);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
     // bead shares 10.78 / 1.98 / 2.64 / 1.98 / 3.52 / 1.1 of a 22 family, scaled to the 21.5 rolled
-    nearTarget(['Standard Bay'], 10.5, 0.4);
-    nearTarget(['Golden Bay'], 1.93, 0.25);
-    nearTarget(['Blood Bay'], 2.58, 0.25);
-    nearTarget(['Copper Bay'], 1.93, 0.25);
-    nearTarget(['Mahogany Bay'], 3.44, 0.3);
-    nearTarget(['Honey Bay'], 1.08, 0.2);
+    nearTarget(['Standard Bay'], 10.5 * bayKept, 0.4);
+    nearTarget(['Golden Bay'], 1.93 * bayKept, 0.25);
+    nearTarget(['Blood Bay'], 2.58 * bayKept, 0.25);
+    nearTarget(['Copper Bay'], 1.93 * bayKept, 0.25);
+    nearTarget(['Mahogany Bay'], 3.44 * bayKept, 0.3);
+    nearTarget(['Honey Bay'], 1.08 * bayKept, 0.2);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -197,6 +215,8 @@ describe('American Walking Pony coat colors (Equoria-rnx83)', () => {
   it('rolls only the named plain coats, never white, brindle or leopard, and no genotype outside the starting list', () => {
     const known = new Set([
       ...bayNames,
+      ...sealBrownNames,
+      'Seal Buckskin',
       ...blackNames,
       ...chestnutNames,
       ...palominoNames,

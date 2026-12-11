@@ -31,6 +31,20 @@ const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
 
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 12% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.88;
+
 describe('Angevin horse coat colors (Equoria-bbobt)', () => {
   let profile;
   const counts = new Map();
@@ -64,21 +78,22 @@ describe('Angevin horse coat colors (Equoria-bbobt)', () => {
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
 
   it('rolls only bay coats, and no pattern or overlay flags', () => {
-    expect([...counts.keys()].filter(name => !bayNames.includes(name))).toEqual([]);
+    expect([...counts.keys()].filter(name => ![...bayNames, ...sealBrownNames].includes(name))).toEqual([]);
     expect([...flags]).toEqual([]);
   });
 
   it('rolls the headline family: all bay (95 plus the unknown 5 spread over it)', () => {
-    near(bayNames, 100, 0.01);
+    near([...bayNames, ...sealBrownNames], 100, 0.01);
+    near(sealBrownNames, 100 * (1 - bayKept), 0.3);
   });
 
   it('rolls each bay shade at its share of the whole breed (target / 0.95)', () => {
-    near(['Standard Bay'], 49, 0.5);
-    near(['Golden Bay'], 9, 0.3);
-    near(['Blood Bay'], 12, 0.3);
-    near(['Copper Bay'], 9, 0.3);
-    near(['Mahogany Bay'], 16, 0.4);
-    near(['Honey Bay'], 5, 0.3);
+    near(['Standard Bay'], 49 * bayKept, 0.5);
+    near(['Golden Bay'], 9 * bayKept, 0.3);
+    near(['Blood Bay'], 12 * bayKept, 0.3);
+    near(['Copper Bay'], 9 * bayKept, 0.3);
+    near(['Mahogany Bay'], 16 * bayKept, 0.4);
+    near(['Honey Bay'], 5 * bayKept, 0.3);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -93,7 +108,7 @@ describe('Angevin horse coat colors (Equoria-bbobt)', () => {
       }
     }
     expect(profile.allowedAlleles.E_Extension).toEqual(['E/E']);
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/a', 'A/A']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Seal Brown']);
   });
 });

@@ -30,6 +30,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Dosanko.txt');
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 15.37% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.8463;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -80,25 +94,26 @@ describe('Dosanko coat colors (Equoria-0wgq1)', () => {
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
 
   it('rolls only the named coats and roan: no gray, dun or pattern flag', () => {
-    const known = new Set([...bayNames, ...chestnutNames, ...blackNames]);
+    const known = new Set([...bayNames, ...sealBrownNames, ...chestnutNames, ...blackNames]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...flags]).toEqual([]);
   });
 
   it('rolls the families at the targets: bay 41, chestnut 25, black 12, roan 22', () => {
     expect(Math.abs((roanCount / rolls) * 100 - 22)).toBeLessThan(0.4);
-    near(bayNames, 41, 0.5);
+    near([...bayNames, ...sealBrownNames], 41, 0.5);
+    near(sealBrownNames, 41 * (1 - bayKept), 0.5);
     near(chestnutNames, 25, 0.5);
     near(blackNames, 12, 0.4);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    near(['Standard Bay'], 20.09, 0.4);
-    near(['Golden Bay'], 3.69, 0.2);
-    near(['Blood Bay'], 4.92, 0.25);
-    near(['Copper Bay'], 3.69, 0.2);
-    near(['Mahogany Bay'], 6.56, 0.3);
-    near(['Honey Bay'], 2.05, 0.2);
+    near(['Standard Bay'], 20.09 * bayKept, 0.4);
+    near(['Golden Bay'], 3.69 * bayKept, 0.2);
+    near(['Blood Bay'], 4.92 * bayKept, 0.25);
+    near(['Copper Bay'], 3.69 * bayKept, 0.2);
+    near(['Mahogany Bay'], 6.56 * bayKept, 0.3);
+    near(['Honey Bay'], 2.05 * bayKept, 0.2);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -130,7 +145,7 @@ describe('Dosanko coat colors (Equoria-0wgq1)', () => {
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut']);
-    expect(counts.has('Standard Seal Brown')).toBe(false);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
+    expect(counts.has('Standard Seal Brown')).toBe(true);
   });
 });

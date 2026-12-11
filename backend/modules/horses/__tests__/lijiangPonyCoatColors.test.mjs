@@ -28,6 +28,20 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Lijiang Pony.txt');
 const rolls = 100000;
 
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 13.99% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.8601;
+
 describe('Lijiang Pony coat colors (Equoria-jdw47)', () => {
   let profile;
   const counts = new Map(); // by color name
@@ -65,6 +79,7 @@ describe('Lijiang Pony coat colors (Equoria-jdw47)', () => {
 
   it('rolls only the named bay, chestnut and black names and the grays', () => {
     const known = new Set([
+      ...sealBrownNames,
       'Standard Bay',
       'Golden Bay',
       'Blood Bay',
@@ -85,7 +100,12 @@ describe('Lijiang Pony coat colors (Equoria-jdw47)', () => {
   });
 
   it('rolls the coat families at the research shares: bay 44, chestnut 25, black 17, gray 14', () => {
-    near(['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'], 44, 0.4);
+    near(
+      ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', ...sealBrownNames],
+      44,
+      0.4,
+    );
+    near(sealBrownNames, 44 * (1 - bayKept), 0.4);
     near(
       ['Standard Chestnut', 'Red Chestnut', 'Light Chestnut', 'Golden Chestnut', 'Dark Chestnut', 'Liver Chestnut'],
       25,
@@ -96,12 +116,12 @@ describe('Lijiang Pony coat colors (Equoria-jdw47)', () => {
   });
 
   it('rolls the bay shades at the research shares', () => {
-    near(['Standard Bay'], 22, 0.4);
-    near(['Golden Bay'], 4.4);
-    near(['Blood Bay'], 4.84);
-    near(['Copper Bay'], 3.96);
-    near(['Mahogany Bay'], 6.6);
-    near(['Honey Bay'], 2.2);
+    near(['Standard Bay'], 22 * bayKept, 0.4);
+    near(['Golden Bay'], 4.4 * bayKept);
+    near(['Blood Bay'], 4.84 * bayKept);
+    near(['Copper Bay'], 3.96 * bayKept);
+    near(['Mahogany Bay'], 6.6 * bayKept);
+    near(['Honey Bay'], 2.2 * bayKept);
   });
 
   it('rolls the chestnut shades at the research shares (Dark and Liver Chestnut together 4.75)', () => {
@@ -123,7 +143,7 @@ describe('Lijiang Pony coat colors (Equoria-jdw47)', () => {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut']);
-    expect(counts.has('Standard Seal Brown')).toBe(false);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
+    expect(counts.has('Standard Seal Brown')).toBe(true);
   });
 });

@@ -30,6 +30,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Amourski.txt')
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 4% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.96;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -73,25 +87,26 @@ describe('Amourski coat colors (Equoria-i48p6)', () => {
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
 
   it('rolls only the named bay and chestnut coats and the grays, with no pattern or overlay flags', () => {
-    const known = new Set([...bayNames, ...chestnutNames]);
+    const known = new Set([...bayNames, ...sealBrownNames, ...chestnutNames]);
     expect([...counts.keys()].filter(name => !known.has(name) && !name.endsWith('Grey'))).toEqual([]);
     expect([...flags]).toEqual([]);
   });
 
   it('rolls the families at the targets: bay 47, gray 29, chestnut 24, and no black', () => {
-    near(bayNames, 47, 0.3);
+    near([...bayNames, ...sealBrownNames], 47, 0.3);
+    near(sealBrownNames, 47 * (1 - bayKept), 0.3);
     near(chestnutNames, 24, 0.25);
     near(grayNames(), 29, 0.25);
-    expect([...counts.keys()].filter(name => name.includes('Black'))).toEqual([]);
+    expect([...counts.keys()].filter(name => name.includes('Black') && !sealBrownNames.includes(name))).toEqual([]);
   });
 
   it('rolls each bay shade at its target share of the whole breed', () => {
-    near(['Standard Bay'], 23.03, 0.25);
-    near(['Golden Bay'], 4.23, 0.15);
-    near(['Blood Bay'], 5.64, 0.15);
-    near(['Copper Bay'], 4.23, 0.15);
-    near(['Mahogany Bay'], 7.52, 0.2);
-    near(['Honey Bay'], 2.35, 0.12);
+    near(['Standard Bay'], 23.03 * bayKept, 0.25);
+    near(['Golden Bay'], 4.23 * bayKept, 0.15);
+    near(['Blood Bay'], 5.64 * bayKept, 0.15);
+    near(['Copper Bay'], 4.23 * bayKept, 0.15);
+    near(['Mahogany Bay'], 7.52 * bayKept, 0.2);
+    near(['Honey Bay'], 2.35 * bayKept, 0.12);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -107,15 +122,15 @@ describe('Amourski coat colors (Equoria-i48p6)', () => {
     near(['Dark Chestnut', 'Liver Chestnut'], 5.04, 0.12);
   });
 
-  it('keeps the seed file to base color and gray: every other locus has exactly one allowed pair', () => {
+  it('keeps the seed file to base color and gray: every other locus has exactly one allowed pair (agouti: bay and seal brown)', () => {
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
-      if (!['E_Extension', 'G_Gray'].includes(locus)) {
+      if (!['E_Extension', 'A_Agouti', 'G_Gray'].includes(locus)) {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Chestnut']);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Chestnut', 'Seal Brown']);
   });
 });

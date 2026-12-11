@@ -165,23 +165,24 @@ describe('breeds that can be seal brown roll every shade from their seed file', 
     });
   });
 
-  // Owner ruling 2026-12-10 (chat, Equoria-5okvg): Abaga is seal brown 2.6% of
-  // the time, in all seven shades. Old contract: only the Saddlebred and the
-  // Morgan could be seal brown.
-  it('these three are the only breeds that can be seal brown, and the only ones with Seal Brown shades', () => {
-    const carriesAt = [];
-    const listsSealBrown = [];
+  // Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): "Any breed that carries bay should carry
+  // seal." Old contract (2026-12-10, Equoria-5okvg): only the Abaga, the Saddlebred and the Morgan
+  // could be seal brown. Now every breed but the black-only Arabo-Friesian carries At and lists
+  // Seal Brown shades.
+  it('every breed but the black-only Arabo-Friesian can be seal brown and lists Seal Brown shades', () => {
+    const lacksAt = [];
+    const lacksSealBrown = [];
     for (const file of readdirSync(breedsDir)) {
       const profile = seedProfile(file.replace(/\.txt$/, ''));
-      if ((profile.allowedAlleles.A_Agouti ?? []).some(pair => pair.split('/').includes('At'))) {
-        carriesAt.push(file);
+      if (!(profile.allowedAlleles.A_Agouti ?? []).some(pair => pair.split('/').includes('At'))) {
+        lacksAt.push(file);
       }
-      if (profile.shadeBias && Object.hasOwn(profile.shadeBias, 'Seal Brown')) {
-        listsSealBrown.push(file);
+      if (!profile.shadeBias || !Object.hasOwn(profile.shadeBias, 'Seal Brown')) {
+        lacksSealBrown.push(file);
       }
     }
-    expect(carriesAt.sort()).toEqual(['Abaga.txt', 'American Saddlebred.txt', 'Morgan USA.txt']);
-    expect(listsSealBrown.sort()).toEqual(['Abaga.txt', 'American Saddlebred.txt', 'Morgan USA.txt']);
+    expect(lacksAt.sort()).toEqual(['Arabo-Friesian.txt']);
+    expect(lacksSealBrown.sort()).toEqual(['Arabo-Friesian.txt']);
   });
 });
 

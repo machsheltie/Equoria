@@ -29,6 +29,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Haguard horse.
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 10.57% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.8943;
 const blackNames = ['Nonfading Black', 'Fading Black'];
 
 describe('Haguard horse coat colors (Equoria-lv37e)', () => {
@@ -78,17 +92,18 @@ describe('Haguard horse coat colors (Equoria-lv37e)', () => {
   it('rolls gray 11, bay 65 and black 24 of all horses', () => {
     // the sample is fixed by the seed, so a tolerance is a statement about the fit, not about luck
     expect(Math.abs((gray / rolls) * 100 - 11)).toBeLessThan(0.3);
-    nearTarget(bayNames, 65, 0.4);
+    nearTarget([...bayNames, ...sealBrownNames], 65, 0.4);
+    nearTarget(sealBrownNames, 65 * (1 - bayKept), 0.4);
     nearTarget(blackNames, 24, 0.4);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    nearTarget(['Standard Bay'], 31.85, 0.4);
-    nearTarget(['Golden Bay'], 5.85, 0.25);
-    nearTarget(['Blood Bay'], 7.8, 0.25);
-    nearTarget(['Copper Bay'], 5.85, 0.25);
-    nearTarget(['Mahogany Bay'], 10.4, 0.3);
-    nearTarget(['Honey Bay'], 3.25, 0.2);
+    nearTarget(['Standard Bay'], 31.85 * bayKept, 0.4);
+    nearTarget(['Golden Bay'], 5.85 * bayKept, 0.25);
+    nearTarget(['Blood Bay'], 7.8 * bayKept, 0.25);
+    nearTarget(['Copper Bay'], 5.85 * bayKept, 0.25);
+    nearTarget(['Mahogany Bay'], 10.4 * bayKept, 0.3);
+    nearTarget(['Honey Bay'], 3.25 * bayKept, 0.2);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -102,7 +117,7 @@ describe('Haguard horse coat colors (Equoria-lv37e)', () => {
   });
 
   it('rolls only bay and black coats besides gray: no chestnut, cream, dun, roan, pinto or leopard, and no genotype outside the starting list', () => {
-    const known = new Set([...bayNames, ...blackNames]);
+    const known = new Set([...bayNames, ...sealBrownNames, ...blackNames]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...flags]).toEqual([]);
     expect(offList).toBe(0);

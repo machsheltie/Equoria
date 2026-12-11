@@ -36,6 +36,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Corlay horse.t
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 9.37% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.9063;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -81,16 +95,17 @@ describe('Corlay horse coat colors (Equoria-ht42d)', () => {
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
 
   it('rolls only the named coats, the grays and the roans, with no pattern or overlay flags', () => {
-    const known = new Set([...bayNames, ...chestnutNames, ...blackNames]);
+    const known = new Set([...bayNames, ...sealBrownNames, ...chestnutNames, ...blackNames]);
     expect(
       [...counts.keys()].filter(name => !known.has(name) && !name.endsWith('Grey') && !name.endsWith('Roan')),
     ).toEqual([]);
-    expect(roanNames().sort()).toEqual(['Bay Roan', 'Blue Roan', 'Red Roan']);
+    expect(roanNames().sort()).toEqual(['Bay Roan', 'Blue Roan', 'Red Roan', 'Seal Brown Roan']);
     expect([...flags]).toEqual([]);
   });
 
   it('rolls the families at the targets over 91: chestnut 38.46, bay 27.47, roan 25.27, gray 5.49, black 3.30', () => {
-    near(bayNames, 27.47, 0.25);
+    near([...bayNames, ...sealBrownNames], 27.47, 0.25);
+    near(sealBrownNames, 27.47 * (1 - bayKept), 0.25);
     near(chestnutNames, 38.46, 0.3);
     near(grayNames(), 5.49, 0.15);
     near(blackNames, 3.3, 0.12);
@@ -98,12 +113,12 @@ describe('Corlay horse coat colors (Equoria-ht42d)', () => {
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    near(['Standard Bay'], 13.46, 0.2);
-    near(['Golden Bay'], 2.47, 0.15);
-    near(['Blood Bay'], 3.3, 0.15);
-    near(['Copper Bay'], 2.47, 0.15);
-    near(['Mahogany Bay'], 4.4, 0.15);
-    near(['Honey Bay'], 1.37, 0.1);
+    near(['Standard Bay'], 13.46 * bayKept, 0.2);
+    near(['Golden Bay'], 2.47 * bayKept, 0.15);
+    near(['Blood Bay'], 3.3 * bayKept, 0.15);
+    near(['Copper Bay'], 2.47 * bayKept, 0.15);
+    near(['Mahogany Bay'], 4.4 * bayKept, 0.15);
+    near(['Honey Bay'], 1.37 * bayKept, 0.1);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -133,6 +148,6 @@ describe('Corlay horse coat colors (Equoria-ht42d)', () => {
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut']);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
   });
 });

@@ -30,6 +30,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Indonesian Rac
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 12.05% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.8795;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -80,14 +94,15 @@ describe('Indonesian Racing Horse coat colors (Equoria-7uwnz)', () => {
     expect([names, Math.abs(share(names) * 100 - target) < tolerance]).toEqual([names, true]);
 
   it('rolls only the named coats and gray: no dun, cream, roan or pattern flag', () => {
-    const known = new Set([...bayNames, ...blackNames, ...chestnutNames]);
+    const known = new Set([...bayNames, ...sealBrownNames, ...blackNames, ...chestnutNames]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...flags]).toEqual([]);
   });
 
   it('rolls the families at the targets: bay 51, chestnut 27, gray 16, black 6', () => {
     expect(Math.abs((grayCount / rolls) * 100 - 16)).toBeLessThan(0.4);
-    near(bayNames, 51, 0.5);
+    near([...bayNames, ...sealBrownNames], 51, 0.5);
+    near(sealBrownNames, 51 * (1 - bayKept), 0.5);
     near(chestnutNames, 27, 0.5);
     near(blackNames, 6, 0.3);
   });
@@ -101,12 +116,12 @@ describe('Indonesian Racing Horse coat colors (Equoria-7uwnz)', () => {
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    near(['Standard Bay'], 24.99, 0.5);
-    near(['Golden Bay'], 4.59, 0.25);
-    near(['Blood Bay'], 6.12, 0.25);
-    near(['Copper Bay'], 4.59, 0.25);
-    near(['Mahogany Bay'], 8.16, 0.3);
-    near(['Honey Bay'], 2.55, 0.2);
+    near(['Standard Bay'], 24.99 * bayKept, 0.5);
+    near(['Golden Bay'], 4.59 * bayKept, 0.25);
+    near(['Blood Bay'], 6.12 * bayKept, 0.25);
+    near(['Copper Bay'], 4.59 * bayKept, 0.25);
+    near(['Mahogany Bay'], 8.16 * bayKept, 0.3);
+    near(['Honey Bay'], 2.55 * bayKept, 0.2);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -131,7 +146,7 @@ describe('Indonesian Racing Horse coat colors (Equoria-7uwnz)', () => {
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut']);
-    expect(counts.has('Standard Seal Brown')).toBe(false);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
+    expect(counts.has('Standard Seal Brown')).toBe(true);
   });
 });

@@ -33,6 +33,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Cheval du Morv
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 8.8% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.912;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -75,7 +89,7 @@ describe('Cheval du Morvan coat colors (Equoria-4d61o)', () => {
       }
       if (phenotype.isRoan) {
         roanCount++;
-        const family = /Bay/.test(phenotype.colorName)
+        const family = /Bay|Seal/.test(phenotype.colorName)
           ? 'bay'
           : /Blue|Black/.test(phenotype.colorName)
             ? 'black'
@@ -94,7 +108,7 @@ describe('Cheval du Morvan coat colors (Equoria-4d61o)', () => {
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
 
   it('rolls only the named coats and roan: no gray, dun, cream or pattern flag', () => {
-    const known = new Set([...bayNames, ...blackNames, ...chestnutNames]);
+    const known = new Set([...bayNames, ...sealBrownNames, ...blackNames, ...chestnutNames]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect(grayCount).toBe(0);
     expect([...flags]).toEqual([]);
@@ -102,7 +116,8 @@ describe('Cheval du Morvan coat colors (Equoria-4d61o)', () => {
 
   it('rolls roan 45 and the unknown 55 as a plain base mix: bay 27.5, black 13.75, chestnut 13.75', () => {
     expect(Math.abs((roanCount / rolls) * 100 - 45)).toBeLessThan(0.5);
-    near(bayNames, 27.5, 0.5);
+    near([...bayNames, ...sealBrownNames], 27.5, 0.5);
+    near(sealBrownNames, 27.5 * (1 - bayKept), 0.5);
     near(blackNames, 13.75, 0.4);
     near(chestnutNames, 13.75, 0.4);
   });
@@ -114,12 +129,12 @@ describe('Cheval du Morvan coat colors (Equoria-4d61o)', () => {
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    near(['Standard Bay'], 13.475, 0.4);
-    near(['Golden Bay'], 2.475, 0.2);
-    near(['Blood Bay'], 3.3, 0.25);
-    near(['Copper Bay'], 2.475, 0.2);
-    near(['Mahogany Bay'], 4.4, 0.25);
-    near(['Honey Bay'], 1.375, 0.15);
+    near(['Standard Bay'], 13.475 * bayKept, 0.4);
+    near(['Golden Bay'], 2.475 * bayKept, 0.2);
+    near(['Blood Bay'], 3.3 * bayKept, 0.25);
+    near(['Copper Bay'], 2.475 * bayKept, 0.2);
+    near(['Mahogany Bay'], 4.4 * bayKept, 0.25);
+    near(['Honey Bay'], 1.375 * bayKept, 0.15);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -152,7 +167,7 @@ describe('Cheval du Morvan coat colors (Equoria-4d61o)', () => {
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut']);
-    expect(counts.has('Standard Seal Brown')).toBe(false);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
+    expect(counts.has('Standard Seal Brown')).toBe(true);
   });
 });

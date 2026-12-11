@@ -28,8 +28,22 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Dülmener.txt'
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 14.08% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.8592;
 const blackNames = ['Nonfading Black', 'Fading Black'];
-const dunNames = ['Bay Dun', 'Grulla'];
+const dunNames = ['Bay Dun', 'Grulla', 'Seal Dun'];
 
 describe('Dülmener coat colors (Equoria-r2uhu)', () => {
   let profile;
@@ -77,23 +91,25 @@ describe('Dülmener coat colors (Equoria-r2uhu)', () => {
     // 100,000 seeded rolls: one standard deviation of a 93% share is about 0.08 points; the sample
     // is fixed by the seed, so a tolerance is a statement about the fit, not about luck.
     nearTarget(dunNames, 93, 0.3);
-    nearTarget(bayNames, 5, 0.2);
+    nearTarget([...bayNames, ...sealBrownNames], 5, 0.2);
+    nearTarget(sealBrownNames, 5 * (1 - bayKept), 0.2);
     nearTarget(blackNames, 2, 0.15);
     expect(Math.abs((dunCarriers / rolls) * 100 - 93)).toBeLessThan(0.3);
   });
 
   it('splits the dun share as the base mix does (documented default): Bay Dun about 66.4, Grulla about 26.6', () => {
-    nearTarget(['Bay Dun'], 66.4, 0.5);
+    nearTarget(['Bay Dun'], 66.4 * bayKept, 0.5);
+    nearTarget(['Seal Dun'], 66.4 * (1 - bayKept), 0.5);
     nearTarget(['Grulla'], 26.6, 0.5);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    nearTarget(['Standard Bay'], 2.45, 0.15);
-    nearTarget(['Golden Bay'], 0.45, 0.1);
-    nearTarget(['Blood Bay'], 0.6, 0.1);
-    nearTarget(['Copper Bay'], 0.45, 0.1);
-    nearTarget(['Mahogany Bay'], 0.8, 0.12);
-    nearTarget(['Honey Bay'], 0.25, 0.08);
+    nearTarget(['Standard Bay'], 2.45 * bayKept, 0.15);
+    nearTarget(['Golden Bay'], 0.45 * bayKept, 0.1);
+    nearTarget(['Blood Bay'], 0.6 * bayKept, 0.1);
+    nearTarget(['Copper Bay'], 0.45 * bayKept, 0.1);
+    nearTarget(['Mahogany Bay'], 0.8 * bayKept, 0.12);
+    nearTarget(['Honey Bay'], 0.25 * bayKept, 0.08);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -107,7 +123,7 @@ describe('Dülmener coat colors (Equoria-r2uhu)', () => {
   });
 
   it('rolls only the named coats, never chestnut, Red Dun, white, gray, roan or pinto, and no genotype outside the list', () => {
-    const known = new Set([...bayNames, ...blackNames, ...dunNames]);
+    const known = new Set([...bayNames, ...sealBrownNames, ...blackNames, ...dunNames]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...unexpected]).toEqual([]);
     expect(offList).toBe(0);

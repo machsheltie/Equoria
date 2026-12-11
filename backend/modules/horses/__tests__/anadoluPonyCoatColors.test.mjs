@@ -30,6 +30,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Anadolu Pony.t
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 12% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.88;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -75,25 +89,26 @@ describe('Anadolu Pony coat colors (Equoria-0ss51)', () => {
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
 
   it('rolls only the named coats and the grays, with no pattern or overlay flags', () => {
-    const known = new Set([...bayNames, ...chestnutNames, ...blackNames]);
+    const known = new Set([...bayNames, ...sealBrownNames, ...chestnutNames, ...blackNames]);
     expect([...counts.keys()].filter(name => !known.has(name) && !name.endsWith('Grey'))).toEqual([]);
     expect([...flags]).toEqual([]);
   });
 
   it('rolls the families at the rescaled targets: gray 41.84, bay 36.73, chestnut 17.35, black 4.08', () => {
     near(grayNames(), 41.84, 0.4);
-    near(bayNames, 36.73, 0.4);
+    near([...bayNames, ...sealBrownNames], 36.73, 0.4);
+    near(sealBrownNames, 36.73 * (1 - bayKept), 0.4);
     near(chestnutNames, 17.35, 0.35);
     near(blackNames, 4.08, 0.2);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    near(['Standard Bay'], 18.0, 0.35);
-    near(['Golden Bay'], 3.31, 0.2);
-    near(['Blood Bay'], 4.41, 0.2);
-    near(['Copper Bay'], 3.31, 0.2);
-    near(['Mahogany Bay'], 5.88, 0.25);
-    near(['Honey Bay'], 1.84, 0.15);
+    near(['Standard Bay'], 18.0 * bayKept, 0.35);
+    near(['Golden Bay'], 3.31 * bayKept, 0.2);
+    near(['Blood Bay'], 4.41 * bayKept, 0.2);
+    near(['Copper Bay'], 3.31 * bayKept, 0.2);
+    near(['Mahogany Bay'], 5.88 * bayKept, 0.25);
+    near(['Honey Bay'], 1.84 * bayKept, 0.15);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -124,7 +139,7 @@ describe('Anadolu Pony coat colors (Equoria-0ss51)', () => {
     expect(profile.allowedAlleles.Z_Silver).toEqual(['n/n']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut']);
-    expect(counts.has('Standard Seal Brown')).toBe(false);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
+    expect(counts.has('Standard Seal Brown')).toBe(true);
   });
 });

@@ -2,7 +2,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('American Warmblood', 'Show Jumping', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
-    "A_Agouti": ["a/a", "A/a", "A/A"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
     "Cr_Cream": ["n/n", "n/Cr", "Cr/Cr"],
     "D_Dun": ["D/D", "D/nd1", "D/nd2", "nd1/nd1", "nd1/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n", "Z/n", "Z/Z"],
@@ -27,7 +27,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "alleleWeights": {
     "E_Extension": {"e/e": 0.28, "E/e": 0.44, "E/E": 0.28},
-    "A_Agouti": {"a/a": 0.30, "A/a": 0.42, "A/A": 0.28},
+    "A_Agouti": {"a/a": 0.30, "A/a": 0.336, "A/A": 0.1792, "A/At": 0.0896, "At/At": 0.0112, "At/a": 0.084},
     "Cr_Cream": {"n/n": 0.88, "n/Cr": 0.10, "Cr/Cr": 0.02},
     "D_Dun": {"D/D": 0.005, "D/nd1": 0.015, "D/nd2": 0.02, "nd1/nd1": 0.05, "nd1/nd2": 0.08, "nd2/nd2": 0.83},
     "Z_Silver": {"n/n": 0.97, "Z/n": 0.027, "Z/Z": 0.003},
@@ -62,7 +62,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 500, "status": "derived"},
+    "bayBlackDistribution": {"value": 544, "status": "derived"},
     "sooty": {"value": 442, "status": "derived"},
     "pangare": {"value": 345, "status": "derived"},
     "flaxen": {"value": 372, "status": "derived"}
@@ -70,6 +70,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "shadeBias": {
     "Chestnut": {"light": 0.3, "medium": 0.4, "dark": 0.3},
     "Bay": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
     "Black": {"standard": 0.5, "faded": 0.5},
     "Palomino": {"pale": 0.3, "golden": 0.4, "copper": 0.3},
     "Buckskin": {"cream": 0.3, "golden": 0.4, "burnished": 0.3},

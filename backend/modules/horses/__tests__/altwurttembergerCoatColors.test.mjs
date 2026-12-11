@@ -29,6 +29,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Altwürttember
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 12.36% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.8764;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -73,25 +87,26 @@ describe('Altwürttemberger coat colors (Equoria-c8m9t)', () => {
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
 
   it('rolls only the named coats and the grays, with no pattern or overlay flags', () => {
-    const known = new Set([...bayNames, ...chestnutNames, ...blackNames]);
+    const known = new Set([...bayNames, ...sealBrownNames, ...chestnutNames, ...blackNames]);
     expect([...counts.keys()].filter(name => !known.has(name) && !name.endsWith('Grey'))).toEqual([]);
     expect([...flags]).toEqual([]);
   });
 
   it('rolls the families at the targets: bay 39, black 29, chestnut 29, gray 3', () => {
-    near(bayNames, 39, 0.4);
+    near([...bayNames, ...sealBrownNames], 39, 0.4);
+    near(sealBrownNames, 39 * (1 - bayKept), 0.4);
     near(blackNames, 29, 0.4);
     near(chestnutNames, 29, 0.4);
     near(grayNames(), 3, 0.15);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    near(['Standard Bay'], 19.11, 0.3);
-    near(['Golden Bay'], 3.51, 0.2);
-    near(['Blood Bay'], 4.68, 0.2);
-    near(['Copper Bay'], 3.51, 0.2);
-    near(['Mahogany Bay'], 6.24, 0.25);
-    near(['Honey Bay'], 1.95, 0.15);
+    near(['Standard Bay'], 19.11 * bayKept, 0.3);
+    near(['Golden Bay'], 3.51 * bayKept, 0.2);
+    near(['Blood Bay'], 4.68 * bayKept, 0.2);
+    near(['Copper Bay'], 3.51 * bayKept, 0.2);
+    near(['Mahogany Bay'], 6.24 * bayKept, 0.25);
+    near(['Honey Bay'], 1.95 * bayKept, 0.15);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -120,6 +135,6 @@ describe('Altwürttemberger coat colors (Equoria-c8m9t)', () => {
     }
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut']);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
   });
 });

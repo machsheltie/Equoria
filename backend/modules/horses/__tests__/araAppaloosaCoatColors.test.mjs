@@ -36,6 +36,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'AraAppaloosa.t
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 14.8% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.852;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -99,7 +113,8 @@ describe('AraAppaloosa coat colors (Equoria-plm6c)', () => {
     // 100,000 seeded rolls: one standard deviation of an 86% share is about 0.11 points; the sample
     // is fixed by the seed, so a tolerance is a statement about the fit, not about luck.
     expect(Math.abs((leopard / rolls) * 100 - 86)).toBeLessThan(0.4);
-    nearTarget(bayNames, 6, 0.25);
+    nearTarget([...bayNames, ...sealBrownNames], 6, 0.25);
+    nearTarget(sealBrownNames, 6 * (1 - bayKept), 0.25);
     nearTarget(chestnutNames, 5, 0.25);
     nearTarget(blackNames, 3, 0.2);
   });
@@ -109,12 +124,12 @@ describe('AraAppaloosa coat colors (Equoria-plm6c)', () => {
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    nearTarget(['Standard Bay'], 2.94, 0.2);
-    nearTarget(['Golden Bay'], 0.54, 0.12);
-    nearTarget(['Blood Bay'], 0.72, 0.14);
-    nearTarget(['Copper Bay'], 0.54, 0.12);
-    nearTarget(['Mahogany Bay'], 0.96, 0.15);
-    nearTarget(['Honey Bay'], 0.3, 0.1);
+    nearTarget(['Standard Bay'], 2.94 * bayKept, 0.2);
+    nearTarget(['Golden Bay'], 0.54 * bayKept, 0.12);
+    nearTarget(['Blood Bay'], 0.72 * bayKept, 0.14);
+    nearTarget(['Copper Bay'], 0.54 * bayKept, 0.12);
+    nearTarget(['Mahogany Bay'], 0.96 * bayKept, 0.15);
+    nearTarget(['Honey Bay'], 0.3 * bayKept, 0.1);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -155,7 +170,7 @@ describe('AraAppaloosa coat colors (Equoria-plm6c)', () => {
   });
 
   it('rolls only the named plain coats, never white, brindle, gray, roan or pinto, and no genotype outside the list', () => {
-    const known = new Set([...bayNames, ...blackNames, ...chestnutNames]);
+    const known = new Set([...bayNames, ...sealBrownNames, ...blackNames, ...chestnutNames]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...unexpected]).toEqual([]);
     expect(offList).toBe(0);

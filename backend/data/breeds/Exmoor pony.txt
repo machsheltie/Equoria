@@ -2,7 +2,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Exmoor pony', 'Endurance', $json${
   "allowedAlleles": {
     "E_Extension": ["E/e", "E/E"],
-    "A_Agouti": ["A/a", "A/A"],
+    "A_Agouti": ["A/a", "A/A", "A/At", "At/At", "At/a"],
     "Cr_Cream": ["n/n"],
     "D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
@@ -24,7 +24,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"E/e": 0.10, "E/E": 0.90},
-    "A_Agouti": {"A/a": 0.10, "A/A": 0.90},
+    "A_Agouti": {"A/a": 0.08, "A/A": 0.576, "A/At": 0.288, "At/At": 0.036, "At/a": 0.02},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.20, "nd1/nd2": 0.30, "nd2/nd2": 0.50},
     "Z_Silver": {"n/n": 1.0},
@@ -66,6 +66,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "shadeBias": {
     "Bay": {"light": 0.25, "standard": 0.35, "dark": 0.40},
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
     "Black": {"standard": 0.5, "faded": 0.5},
     "Chestnut": {"light": 0.3, "medium": 0.4, "dark": 0.3}
   },

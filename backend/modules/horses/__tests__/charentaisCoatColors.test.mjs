@@ -26,6 +26,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Charentais.txt
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 13.14% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.8686;
 const blackNames = ['Nonfading Black', 'Fading Black'];
 
 describe('Charentais coat colors (Equoria-0e27w)', () => {
@@ -61,22 +75,25 @@ describe('Charentais coat colors (Equoria-0e27w)', () => {
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
 
   it('rolls only bay and black coats, and no pattern or overlay flags', () => {
-    expect([...counts.keys()].filter(name => ![...bayNames, ...blackNames].includes(name))).toEqual([]);
+    expect([...counts.keys()].filter(name => ![...bayNames, ...sealBrownNames, ...blackNames].includes(name))).toEqual(
+      [],
+    );
     expect([...flags]).toEqual([]);
   });
 
   it('rolls the headline families at the targets: bay 70, black 30', () => {
-    near(bayNames, 70, 0.5);
+    near([...bayNames, ...sealBrownNames], 70, 0.5);
+    near(sealBrownNames, 70 * (1 - bayKept), 0.5);
     near(blackNames, 30, 0.5);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    near(['Standard Bay'], 34.3, 0.5);
-    near(['Golden Bay'], 6.3, 0.3);
-    near(['Blood Bay'], 8.4, 0.3);
-    near(['Copper Bay'], 6.3, 0.3);
-    near(['Mahogany Bay'], 11.2, 0.4);
-    near(['Honey Bay'], 3.5, 0.3);
+    near(['Standard Bay'], 34.3 * bayKept, 0.5);
+    near(['Golden Bay'], 6.3 * bayKept, 0.3);
+    near(['Blood Bay'], 8.4 * bayKept, 0.3);
+    near(['Copper Bay'], 6.3 * bayKept, 0.3);
+    near(['Mahogany Bay'], 11.2 * bayKept, 0.4);
+    near(['Honey Bay'], 3.5 * bayKept, 0.3);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -96,6 +113,6 @@ describe('Charentais coat colors (Equoria-0e27w)', () => {
       }
     }
     expect(profile.allowedAlleles.E_Extension).toEqual(['E/E']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black']);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Seal Brown']);
   });
 });

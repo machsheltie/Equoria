@@ -2,7 +2,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Castillonnais', 'Endurance', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
-    "A_Agouti": ["a/a", "A/a", "A/A"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
     "Cr_Cream": ["n/n"],
     "D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
@@ -24,7 +24,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"e/e": 0.03, "E/e": 0.37, "E/E": 0.60},
-    "A_Agouti": {"a/a": 0.10, "A/a": 0.45, "A/A": 0.45},
+    "A_Agouti": {"a/a": 0.10, "A/a": 0.36, "A/A": 0.288, "A/At": 0.144, "At/At": 0.018, "At/a": 0.09},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
     "Z_Silver": {"n/n": 1.0},
@@ -65,7 +65,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "flaxen": {"value": 0, "status": "derived"}
   },
   "shadeBias": {
-    "Bay": {"light": 0.15, "standard": 0.35, "dark": 0.50}
+    "Bay": {"light": 0.15, "standard": 0.35, "dark": 0.50},
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1.0,

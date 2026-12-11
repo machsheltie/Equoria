@@ -29,6 +29,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Dales Pony.txt
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 11.69% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.8831;
 const blackNames = ['Nonfading Black', 'Fading Black'];
 
 describe('Dales Pony coat colors (Equoria-1okro)', () => {
@@ -75,7 +89,7 @@ describe('Dales Pony coat colors (Equoria-1okro)', () => {
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
 
   it('rolls only the named coats, gray and roan: no dun, cream, chestnut or pattern flag', () => {
-    const known = new Set([...bayNames, ...blackNames]);
+    const known = new Set([...bayNames, ...sealBrownNames, ...blackNames]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...flags]).toEqual([]);
   });
@@ -84,16 +98,17 @@ describe('Dales Pony coat colors (Equoria-1okro)', () => {
     expect(Math.abs((grayCount / rolls) * 100 - 5)).toBeLessThan(0.3);
     expect(Math.abs((roanCount / rolls) * 100 - 4)).toBeLessThan(0.3);
     near(blackNames, 72, 0.5);
-    near(bayNames, 19, 0.4);
+    near([...bayNames, ...sealBrownNames], 19, 0.4);
+    near(sealBrownNames, 19 * (1 - bayKept), 0.4);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    near(['Standard Bay'], 9.31, 0.3);
-    near(['Golden Bay'], 1.71, 0.15);
-    near(['Blood Bay'], 2.28, 0.2);
-    near(['Copper Bay'], 1.71, 0.15);
-    near(['Mahogany Bay'], 3.04, 0.2);
-    near(['Honey Bay'], 0.95, 0.15);
+    near(['Standard Bay'], 9.31 * bayKept, 0.3);
+    near(['Golden Bay'], 1.71 * bayKept, 0.15);
+    near(['Blood Bay'], 2.28 * bayKept, 0.2);
+    near(['Copper Bay'], 1.71 * bayKept, 0.15);
+    near(['Mahogany Bay'], 3.04 * bayKept, 0.2);
+    near(['Honey Bay'], 0.95 * bayKept, 0.15);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -117,7 +132,7 @@ describe('Dales Pony coat colors (Equoria-1okro)', () => {
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black']);
-    expect(counts.has('Standard Seal Brown')).toBe(false);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Seal Brown']);
+    expect(counts.has('Standard Seal Brown')).toBe(true);
   });
 });

@@ -41,6 +41,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Connemara pony
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 10.08% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.8992;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -115,9 +129,11 @@ describe('Connemara pony coat colors (Equoria-l3kbo)', () => {
   });
 
   it('rolls bay, black (with Smoky Black), buckskin, chestnut and palomino at the targets', () => {
-    nearTarget(bayNames, 20, 0.3);
+    nearTarget([...bayNames, ...sealBrownNames], 20, 0.3);
+    nearTarget(sealBrownNames, 20 * (1 - bayKept), 0.3);
     nearTarget([...blackNames, 'Smoky Black'], 8, 0.3);
-    nearTarget(buckskinNames, 10, 0.3);
+    nearTarget([...buckskinNames, 'Seal Buckskin'], 10, 0.3);
+    nearTarget(['Seal Buckskin'], 10 * (1 - bayKept), 0.3);
     // the documented cream cost keeps these two within 0.4 points of the bead target
     nearTarget(chestnutNames, 3, 0.4);
     nearTarget(palominoNames, 2, 0.4);
@@ -125,12 +141,12 @@ describe('Connemara pony coat colors (Equoria-l3kbo)', () => {
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    nearTarget(['Standard Bay'], 9.8, 0.3);
-    nearTarget(['Golden Bay'], 1.8, 0.15);
-    nearTarget(['Blood Bay'], 2.4, 0.15);
-    nearTarget(['Copper Bay'], 1.8, 0.15);
-    nearTarget(['Mahogany Bay'], 3.2, 0.2);
-    nearTarget(['Honey Bay'], 1, 0.15);
+    nearTarget(['Standard Bay'], 9.8 * bayKept, 0.3);
+    nearTarget(['Golden Bay'], 1.8 * bayKept, 0.15);
+    nearTarget(['Blood Bay'], 2.4 * bayKept, 0.15);
+    nearTarget(['Copper Bay'], 1.8 * bayKept, 0.15);
+    nearTarget(['Mahogany Bay'], 3.2 * bayKept, 0.2);
+    nearTarget(['Honey Bay'], 1 * bayKept, 0.15);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -139,10 +155,10 @@ describe('Connemara pony coat colors (Equoria-l3kbo)', () => {
   });
 
   it('rolls each buckskin shade at its share of the whole breed', () => {
-    nearTarget(['Classic Buckskin'], 4.5, 0.2);
-    nearTarget(['Golden Buckskin'], 2.8, 0.2);
-    nearTarget(['Buttermilk Buckskin'], 1.7, 0.15);
-    nearTarget(['Copper Buckskin'], 1, 0.15);
+    nearTarget(['Classic Buckskin'], 4.5 * bayKept, 0.2);
+    nearTarget(['Golden Buckskin'], 2.8 * bayKept, 0.2);
+    nearTarget(['Buttermilk Buckskin'], 1.7 * bayKept, 0.15);
+    nearTarget(['Copper Buckskin'], 1 * bayKept, 0.15);
   });
 
   it('rolls each chestnut shade near its share of the whole breed (Dark and Liver together 0.63)', () => {
@@ -173,6 +189,8 @@ describe('Connemara pony coat colors (Equoria-l3kbo)', () => {
   it('rolls only the named plain coats, never white, brindle, pinto or leopard, and no genotype outside the starting list', () => {
     const known = new Set([
       ...bayNames,
+      ...sealBrownNames,
+      'Seal Buckskin',
       ...blackNames,
       ...chestnutNames,
       ...palominoNames,

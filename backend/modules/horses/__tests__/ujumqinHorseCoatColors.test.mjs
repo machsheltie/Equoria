@@ -38,6 +38,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Ujumqin Horse.
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 13.32% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.8668;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -47,7 +61,7 @@ const chestnutNames = [
   'Liver Chestnut',
 ];
 const blackNames = ['Nonfading Black', 'Fading Black'];
-const dunNames = ['Bay Dun', 'Grulla', 'Red Dun'];
+const dunNames = ['Bay Dun', 'Grulla', 'Red Dun', 'Seal Dun'];
 
 describe('Ujumqin Horse coat colors (Equoria-gawd4)', () => {
   let profile;
@@ -84,13 +98,14 @@ describe('Ujumqin Horse coat colors (Equoria-gawd4)', () => {
     expect([names, Math.abs((share(names) / share(familyNames)) * 100 - percent) < tolerance]).toEqual([names, true]);
 
   it('rolls only the named coats, the grays and the pinto pattern', () => {
-    const known = new Set([...bayNames, ...chestnutNames, ...blackNames, ...dunNames]);
+    const known = new Set([...bayNames, ...sealBrownNames, ...chestnutNames, ...blackNames, ...dunNames]);
     expect([...counts.keys()].filter(name => !known.has(name) && !name.endsWith('Grey'))).toEqual([]);
     expect([...flags]).toEqual([]);
   });
 
   it('rolls the families at the research shares: bay 34, chestnut 8, black 10, gray 25, dun 19', () => {
-    near(bayNames, 34, 0.6);
+    near([...bayNames, ...sealBrownNames], 34, 0.6);
+    near(sealBrownNames, 34 * (1 - bayKept), 0.6);
     near(chestnutNames, 8, 0.4);
     near(blackNames, 10, 0.4);
     near(grayNames(), 25, 0.5);
@@ -131,7 +146,15 @@ describe('Ujumqin Horse coat colors (Equoria-gawd4)', () => {
     }
     expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w']);
     expect(profile.allowedAlleles.TO_Tobiano.sort()).toEqual(['TO/to', 'to/to']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Bay Dun', 'Black', 'Chestnut', 'Grulla', 'Red Dun']);
-    expect(counts.has('Standard Seal Brown')).toBe(false);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual([
+      'Bay',
+      'Bay Dun',
+      'Black',
+      'Chestnut',
+      'Grulla',
+      'Red Dun',
+      'Seal Brown',
+    ]);
+    expect(counts.has('Standard Seal Brown')).toBe(true);
   });
 });

@@ -38,7 +38,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('American Shetland Pony', 'Fine Harness', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
-    "A_Agouti": ["a/a", "A/a", "A/A"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
     "Cr_Cream": ["n/n", "n/Cr"],
     "D_Dun": ["D/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n", "Z/n"],
@@ -60,7 +60,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"e/e": 0.3611, "E/e": 0.3, "E/E": 0.3389},
-    "A_Agouti": {"a/a": 0.3778, "A/a": 0.3, "A/A": 0.3222},
+    "A_Agouti": {"a/a": 0.3778, "A/a": 0.24, "A/A": 0.2062, "A/At": 0.1031, "At/At": 0.0129, "At/a": 0.06},
     "Cr_Cream": {"n/n": 0.852, "n/Cr": 0.148},
     "D_Dun": {"D/nd2": 0.027, "nd2/nd2": 0.973},
     "Z_Silver": {"n/n": 0.9783, "Z/n": 0.0217},
@@ -95,13 +95,14 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 500, "status": "derived"},
+    "bayBlackDistribution": {"value": 545, "status": "derived"},
     "sooty": {"value": 433, "status": "derived"},
     "pangare": {"value": 396, "status": "derived"},
     "flaxen": {"value": 359, "status": "derived"}
   },
   "shadeBias": {
     "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
     "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
     "Black": {"standard": 0.82, "faded": 0.18},
     "Palomino": {"standard": 0.35, "golden": 0.25, "light": 0.15, "dark": 0.12, "chocolate": 0.08, "isabella": 0.05},

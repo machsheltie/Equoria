@@ -8,7 +8,8 @@
  *   Gray 19%
  * Representation: gray is the overlay (G/g 0.17, G/G 0.02), so the base mix is the target
  * shares rescaled to the 81% non-gray horses. No dun, roan or tobiano alleles are allowed;
- * the research reports none. Seal Brown shares are zero (broad "brown" label unresolved).
+ * the research reports none. Seal brown comes from the owner's 2026-12-11 ruling (Q-DESK-672):
+ * every bay breed carries it, so part of the researched bay share now rolls as seal brown.
  * Documented difference from the research table: Dark Chestnut and Liver Chestnut share one
  * shade ("dark"), so only their sum (0.92%) is a target.
  *
@@ -27,6 +28,20 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Tibetan Pony.txt');
 const rolls = 100000;
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 11.49% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.8851;
 
 describe('Tibetan Pony coat colors (Equoria-hsh5n)', () => {
   let profile;
@@ -65,6 +80,7 @@ describe('Tibetan Pony coat colors (Equoria-hsh5n)', () => {
 
   it('rolls only the named bay, chestnut and black names and the grays', () => {
     const known = new Set([
+      ...sealBrownNames,
       'Standard Bay',
       'Golden Bay',
       'Blood Bay',
@@ -85,7 +101,12 @@ describe('Tibetan Pony coat colors (Equoria-hsh5n)', () => {
   });
 
   it('rolls the coat families at the research shares: bay 74, chestnut 4, black 3, gray 19', () => {
-    near(['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'], 74, 0.4);
+    near(
+      ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', ...sealBrownNames],
+      74,
+      0.4,
+    );
+    near(sealBrownNames, 74 * (1 - bayKept), 0.4);
     near(
       ['Standard Chestnut', 'Red Chestnut', 'Light Chestnut', 'Golden Chestnut', 'Dark Chestnut', 'Liver Chestnut'],
       4,
@@ -96,12 +117,12 @@ describe('Tibetan Pony coat colors (Equoria-hsh5n)', () => {
   });
 
   it('rolls the bay shades at the research shares', () => {
-    near(['Standard Bay'], 39.22, 0.4);
-    near(['Golden Bay'], 5.92);
-    near(['Blood Bay'], 7.4);
-    near(['Copper Bay'], 5.18);
-    near(['Mahogany Bay'], 13.32, 0.3);
-    near(['Honey Bay'], 2.96);
+    near(['Standard Bay'], 39.22 * bayKept, 0.4);
+    near(['Golden Bay'], 5.92 * bayKept);
+    near(['Blood Bay'], 7.4 * bayKept);
+    near(['Copper Bay'], 5.18 * bayKept);
+    near(['Mahogany Bay'], 13.32 * bayKept, 0.3);
+    near(['Honey Bay'], 2.96 * bayKept);
   });
 
   it('rolls the chestnut shades at the research shares (Dark and Liver Chestnut together 0.92)', () => {
@@ -123,7 +144,7 @@ describe('Tibetan Pony coat colors (Equoria-hsh5n)', () => {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut']);
-    expect(counts.has('Standard Seal Brown')).toBe(false);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
+    expect(counts.has('Standard Seal Brown')).toBe(true);
   });
 });

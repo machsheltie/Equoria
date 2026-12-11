@@ -2,7 +2,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('American Belgian Draft', 'Combined Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
-    "A_Agouti": ["a/a", "A/a", "A/A"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
     "Cr_Cream": ["n/n"],
     "D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
@@ -24,7 +24,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"e/e": 0.86, "E/e": 0.12, "E/E": 0.02},
-    "A_Agouti": {"a/a": 0.55, "A/a": 0.33, "A/A": 0.12},
+    "A_Agouti": {"a/a": 0.55, "A/a": 0.264, "A/A": 0.0768, "A/At": 0.0384, "At/At": 0.0048, "At/a": 0.066},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.05, "nd1/nd2": 0.10, "nd2/nd2": 0.85},
     "Z_Silver": {"n/n": 1.0},
@@ -59,7 +59,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 500, "status": "derived"},
+    "bayBlackDistribution": {"value": 552, "status": "derived"},
     "sooty": {"value": 372, "status": "derived"},
     "pangare": {"value": 372, "status": "derived"},
     "flaxen": {"value": 604, "status": "derived"}
@@ -67,6 +67,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "shadeBias": {
     "Chestnut": {"light": 0.25, "medium": 0.40, "dark": 0.35},
     "Bay": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
     "Black": {"standard": 0.5, "faded": 0.5},
     "Red Roan": {"rose": 0.25, "cherry": 0.15, "rust": 0.1, "pinkish": 0.2, "amber": 0.2, "wine": 0.1},
     "Blue Roan": {"steel": 0.4, "cool grey": 0.4, "charcoal": 0.2}

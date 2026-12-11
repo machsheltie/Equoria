@@ -9,7 +9,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "A_Agouti": [
       "a/a",
       "A/a",
-      "A/A"
+      "A/A",
+      "A/At",
+      "At/At",
+      "At/a"
     ],
     "Cr_Cream": [
       "n/n"
@@ -74,8 +77,11 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     },
     "A_Agouti": {
       "a/a": 0.85,
-      "A/a": 0.12,
-      "A/A": 0.03
+      "A/a": 0.096,
+      "A/A": 0.0192,
+      "A/At": 0.0096,
+      "At/At": 0.0012,
+      "At/a": 0.024
     },
     "Cr_Cream": {
       "n/n": 1
@@ -156,7 +162,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 500, "status": "derived"},
+    "bayBlackDistribution": {"value": 558, "status": "derived"},
     "sooty": {"value": 433, "status": "derived"},
     "pangare": {"value": 416, "status": "derived"},
     "flaxen": {"value": 0, "status": "derived"}
@@ -172,7 +178,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "strawberry": 0.4,
       "medium": 0.3,
       "dark red": 0.3
-    }
+    },
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1,

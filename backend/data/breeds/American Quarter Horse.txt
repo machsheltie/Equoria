@@ -2,7 +2,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('American Quarter Horse', 'Reining', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
-    "A_Agouti": ["a/a", "A/a", "A/A"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
     "Cr_Cream": ["n/n", "n/Cr", "Cr/Cr"],
     "D_Dun": ["D/D", "D/nd1", "D/nd2", "nd1/nd1", "nd1/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
@@ -26,7 +26,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "alleleWeights": {
     "E_Extension": {"e/e": 0.45, "E/e": 0.40, "E/E": 0.15},
-    "A_Agouti": {"a/a": 0.45, "A/a": 0.35, "A/A": 0.20},
+    "A_Agouti": {"a/a": 0.45, "A/a": 0.28, "A/A": 0.128, "A/At": 0.064, "At/At": 0.008, "At/a": 0.07},
     "Cr_Cream": {"n/n": 0.82, "n/Cr": 0.16, "Cr/Cr": 0.02},
     "D_Dun": {"D/D": 0.01, "D/nd1": 0.03, "D/nd2": 0.05, "nd1/nd1": 0.06, "nd1/nd2": 0.10, "nd2/nd2": 0.75},
     "Z_Silver": {"n/n": 1.0},
@@ -61,7 +61,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 500, "status": "derived"},
+    "bayBlackDistribution": {"value": 549, "status": "derived"},
     "sooty": {"value": 433, "status": "derived"},
     "pangare": {"value": 359, "status": "derived"},
     "flaxen": {"value": 372, "status": "derived"}
@@ -69,6 +69,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "shadeBias": {
     "Chestnut": {"light": 0.3, "medium": 0.4, "dark": 0.3},
     "Bay": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
     "Black": {"standard": 0.5, "faded": 0.5},
     "Palomino": {"pale": 0.3, "golden": 0.4, "copper": 0.3},
     "Buckskin": {"cream": 0.3, "golden": 0.4, "burnished": 0.3},

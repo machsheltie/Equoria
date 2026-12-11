@@ -26,6 +26,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Cuban Trotter.
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 13.55% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.8645;
 const blackNames = ['Nonfading Black', 'Fading Black'];
 
 describe('Cuban Trotter coat colors (Equoria-ffk87)', () => {
@@ -61,22 +75,25 @@ describe('Cuban Trotter coat colors (Equoria-ffk87)', () => {
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
 
   it('rolls only bay and black coats, and no pattern or overlay flags', () => {
-    expect([...counts.keys()].filter(name => ![...bayNames, ...blackNames].includes(name))).toEqual([]);
+    expect([...counts.keys()].filter(name => ![...bayNames, ...sealBrownNames, ...blackNames].includes(name))).toEqual(
+      [],
+    );
     expect([...flags]).toEqual([]);
   });
 
   it('rolls the headline families at the targets: bay 67, black 33', () => {
-    near(bayNames, 67, 0.5);
+    near([...bayNames, ...sealBrownNames], 67, 0.5);
+    near(sealBrownNames, 67 * (1 - bayKept), 0.5);
     near(blackNames, 33, 0.5);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    near(['Standard Bay'], 32.83, 0.5);
-    near(['Golden Bay'], 6.03, 0.3);
-    near(['Blood Bay'], 8.04, 0.3);
-    near(['Copper Bay'], 6.03, 0.3);
-    near(['Mahogany Bay'], 10.72, 0.4);
-    near(['Honey Bay'], 3.35, 0.3);
+    near(['Standard Bay'], 32.83 * bayKept, 0.5);
+    near(['Golden Bay'], 6.03 * bayKept, 0.3);
+    near(['Blood Bay'], 8.04 * bayKept, 0.3);
+    near(['Copper Bay'], 6.03 * bayKept, 0.3);
+    near(['Mahogany Bay'], 10.72 * bayKept, 0.4);
+    near(['Honey Bay'], 3.35 * bayKept, 0.3);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -96,6 +113,6 @@ describe('Cuban Trotter coat colors (Equoria-ffk87)', () => {
       }
     }
     expect(profile.allowedAlleles.E_Extension).toEqual(['E/E']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black']);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Seal Brown']);
   });
 });

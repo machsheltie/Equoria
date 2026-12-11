@@ -41,6 +41,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Chincoteague p
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 11.01% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.8899;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -69,9 +83,12 @@ describe('Chincoteague pony coat colors (Equoria-owk1n)', () => {
 
   beforeAll(() => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Chincoteague pony.txt'));
+    // Genotypes and phenotype shade rolls draw from separate seeded streams, so a change in how many
+    // draws a coat's shade roll takes (seal brown, Equoria-2raf5) cannot reshuffle the genotype sample.
     const rng = seededRng(20261211);
+    const shadeRng = seededRng(20261212);
     for (let i = 0; i < rolls; i++) {
-      const phenotype = calculateBreedPhenotype(generateGenotype(profile, rng), profile, rng);
+      const phenotype = calculateBreedPhenotype(generateGenotype(profile, rng), profile, shadeRng);
       for (const flag of ['isAppaloosa', 'isWhite', 'hasFrameOvero', 'hasSabino', 'hasSplash', 'isBrindle']) {
         if (phenotype[flag]) {
           flags.add(flag);
@@ -93,6 +110,9 @@ describe('Chincoteague pony coat colors (Equoria-owk1n)', () => {
   it('rolls only the named coats and tobiano, with no other pattern or overlay flags', () => {
     const known = new Set([
       ...bayNames,
+      ...sealBrownNames,
+      'Seal Buckskin',
+      'Seal Perlino',
       ...chestnutNames,
       ...plainBlackNames,
       'Smoky Black',
@@ -109,14 +129,16 @@ describe('Chincoteague pony coat colors (Equoria-owk1n)', () => {
   });
 
   it('rolls the base families at the scaled targets (bay 19.3, chestnut 18.2, black 9.1)', () => {
-    near(bayNames, 19.2, 0.3);
+    near([...bayNames, ...sealBrownNames], 19.2, 0.3);
+    near(sealBrownNames, 19.2 * (1 - bayKept), 0.3);
     near(chestnutNames, 18.1, 0.3);
     near(plainBlackNames, 8.9, 0.3);
   });
 
   it('rolls the cream coats at the fit: palomino 4.1, buckskin 4.3, double cream 1.1 (scaled 4.6, 4.6, 1.1)', () => {
     near(palominoNames, 4.1, 0.2);
-    near(buckskinNames, 4.3, 0.2);
+    near([...buckskinNames, 'Seal Buckskin'], 4.3, 0.2);
+    near(['Seal Buckskin'], 4.3 * (1 - bayKept), 0.2);
     near(doubleCreamNames, 1.1, 0.12);
   });
 
@@ -125,12 +147,12 @@ describe('Chincoteague pony coat colors (Equoria-owk1n)', () => {
   });
 
   it('rolls each bay shade at its scaled share of the whole breed', () => {
-    near(['Standard Bay'], 9.5, 0.25);
-    near(['Golden Bay'], 1.74, 0.15);
-    near(['Blood Bay'], 2.35, 0.15);
-    near(['Copper Bay'], 1.72, 0.15);
-    near(['Mahogany Bay'], 3.12, 0.2);
-    near(['Honey Bay'], 0.96, 0.1);
+    near(['Standard Bay'], 9.5 * bayKept, 0.25);
+    near(['Golden Bay'], 1.74 * bayKept, 0.15);
+    near(['Blood Bay'], 2.35 * bayKept, 0.15);
+    near(['Copper Bay'], 1.72 * bayKept, 0.15);
+    near(['Mahogany Bay'], 3.12 * bayKept, 0.2);
+    near(['Honey Bay'], 0.96 * bayKept, 0.1);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -161,10 +183,10 @@ describe('Chincoteague pony coat colors (Equoria-owk1n)', () => {
   });
 
   it('rolls the buckskin shades at the fit (scaled targets 2.05, 1.27, 0.77, 0.45)', () => {
-    near(['Classic Buckskin'], 1.89, 0.15);
-    near(['Golden Buckskin'], 1.22, 0.12);
-    near(['Buttermilk Buckskin'], 0.72, 0.1);
-    near(['Copper Buckskin'], 0.44, 0.08);
+    near(['Classic Buckskin'], 1.89 * bayKept, 0.15);
+    near(['Golden Buckskin'], 1.22 * bayKept, 0.12);
+    near(['Buttermilk Buckskin'], 0.72 * bayKept, 0.1);
+    near(['Copper Buckskin'], 0.44 * bayKept, 0.08);
   });
 
   it('keeps the seed file to base color, cream and tobiano: every other locus has one allowed pair', () => {
@@ -179,6 +201,13 @@ describe('Chincoteague pony coat colors (Equoria-owk1n)', () => {
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Buckskin', 'Chestnut', 'Palomino']);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual([
+      'Bay',
+      'Black',
+      'Buckskin',
+      'Chestnut',
+      'Palomino',
+      'Seal Brown',
+    ]);
   });
 });

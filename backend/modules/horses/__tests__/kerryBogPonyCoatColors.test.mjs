@@ -31,6 +31,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Kerry Bog Pony
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 14.96% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.8504;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -40,7 +54,7 @@ const chestnutNames = [
   'Liver Chestnut',
 ];
 const blackNames = ['Nonfading Black', 'Fading Black'];
-const dunNames = ['Bay Dun', 'Grulla', 'Red Dun'];
+const dunNames = ['Bay Dun', 'Grulla', 'Red Dun', 'Seal Dun'];
 
 describe('Kerry Bog Pony coat colors (Equoria-sl5we)', () => {
   let profile;
@@ -77,13 +91,14 @@ describe('Kerry Bog Pony coat colors (Equoria-sl5we)', () => {
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
 
   it('rolls only the named coats and the grays, with no pattern or overlay flags', () => {
-    const known = new Set([...bayNames, ...chestnutNames, ...blackNames, ...dunNames]);
+    const known = new Set([...bayNames, ...sealBrownNames, ...chestnutNames, ...blackNames, ...dunNames]);
     expect([...counts.keys()].filter(name => !known.has(name) && !name.endsWith('Grey'))).toEqual([]);
     expect([...flags]).toEqual([]);
   });
 
   it('rolls the families at the targets: bay 46, black 24, chestnut 16, gray 8, dun 6', () => {
-    near(bayNames, 46, 0.5);
+    near([...bayNames, ...sealBrownNames], 46, 0.5);
+    near(sealBrownNames, 46 * (1 - bayKept), 0.5);
     near(blackNames, 24, 0.4);
     near(chestnutNames, 16, 0.4);
     near(grayNames(), 8, 0.3);
@@ -91,17 +106,17 @@ describe('Kerry Bog Pony coat colors (Equoria-sl5we)', () => {
   });
 
   it('spreads the dun coats in proportion to the base mix: Bay Dun most, Red Dun least', () => {
-    expect(share(['Bay Dun'])).toBeGreaterThan(share(['Grulla']));
+    expect(share(['Bay Dun', 'Seal Dun'])).toBeGreaterThan(share(['Grulla']));
     expect(share(['Grulla'])).toBeGreaterThan(share(['Red Dun']));
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    near(['Standard Bay'], 22.54, 0.5);
-    near(['Golden Bay'], 4.14, 0.25);
-    near(['Blood Bay'], 5.52, 0.3);
-    near(['Copper Bay'], 4.14, 0.25);
-    near(['Mahogany Bay'], 7.36, 0.35);
-    near(['Honey Bay'], 2.3, 0.2);
+    near(['Standard Bay'], 22.54 * bayKept, 0.5);
+    near(['Golden Bay'], 4.14 * bayKept, 0.25);
+    near(['Blood Bay'], 5.52 * bayKept, 0.3);
+    near(['Copper Bay'], 4.14 * bayKept, 0.25);
+    near(['Mahogany Bay'], 7.36 * bayKept, 0.35);
+    near(['Honey Bay'], 2.3 * bayKept, 0.2);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -132,7 +147,15 @@ describe('Kerry Bog Pony coat colors (Equoria-sl5we)', () => {
     expect(profile.allowedAlleles.Z_Silver).toEqual(['n/n']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
     expect(profile.allowedAlleles.D_Dun.sort()).toEqual(['D/nd2', 'nd2/nd2']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Bay Dun', 'Black', 'Chestnut', 'Grulla', 'Red Dun']);
-    expect(counts.has('Standard Seal Brown')).toBe(false);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual([
+      'Bay',
+      'Bay Dun',
+      'Black',
+      'Chestnut',
+      'Grulla',
+      'Red Dun',
+      'Seal Brown',
+    ]);
+    expect(counts.has('Standard Seal Brown')).toBe(true);
   });
 });

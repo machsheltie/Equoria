@@ -2,7 +2,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Guoxia', 'Pleasure Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
-    "A_Agouti": ["a/a", "A/a", "A/A"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
     "Cr_Cream": ["n/n"],
     "D_Dun": ["D/nd1", "D/nd2", "nd1/nd1", "nd1/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
@@ -24,7 +24,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"e/e": 0.1951, "E/e": 0.5, "E/E": 0.3049},
-    "A_Agouti": {"a/a": 0.1099, "A/a": 0.45, "A/A": 0.4401},
+    "A_Agouti": {"a/a": 0.1099, "A/a": 0.36, "A/A": 0.2817, "A/At": 0.1408, "At/At": 0.0176, "At/a": 0.09},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"D/nd1": 0.0205, "D/nd2": 0.0205, "nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.709},
     "Z_Silver": {"n/n": 1.0},
@@ -59,13 +59,14 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 500, "status": "derived"},
+    "bayBlackDistribution": {"value": 536, "status": "derived"},
     "sooty": {"value": 433, "status": "derived"},
     "pangare": {"value": 396, "status": "derived"},
     "flaxen": {"value": 359, "status": "derived"}
   },
   "shadeBias": {
     "Bay": {"standard": 0.51, "light": 0.09, "blood": 0.13, "copper": 0.08, "dark": 0.14, "honey": 0.05},
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
     "Chestnut": {"standard": 0.24, "medium": 0.26, "light": 0.19, "golden": 0.07, "dark": 0.24},
     "Black": {"standard": 0.7507, "faded": 0.2493},
     "Bay Dun": {"standard": 1.0},

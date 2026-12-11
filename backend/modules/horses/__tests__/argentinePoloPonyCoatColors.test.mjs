@@ -34,6 +34,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Argentine Polo
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 11.51% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.8849;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -84,14 +98,15 @@ describe('Argentine Polo Pony coat colors (Equoria-aylkq)', () => {
     expect([names, Math.abs(share(names) * 100 - target) < tolerance]).toEqual([names, true]);
 
   it('rolls only the named coats and gray: no dun, cream, roan or pattern flag', () => {
-    const known = new Set([...bayNames, ...blackNames, ...chestnutNames]);
+    const known = new Set([...bayNames, ...sealBrownNames, ...blackNames, ...chestnutNames]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...flags]).toEqual([]);
   });
 
   it('rolls the families at the targets: bay 54.17, chestnut 28.13, black 9.38, gray 8.33 (spread of 4% unknown)', () => {
     expect(Math.abs((grayCount / rolls) * 100 - 8.33)).toBeLessThan(0.4);
-    near(bayNames, 54.17, 0.5);
+    near([...bayNames, ...sealBrownNames], 54.17, 0.5);
+    near(sealBrownNames, 54.17 * (1 - bayKept), 0.5);
     near(chestnutNames, 28.13, 0.5);
     near(blackNames, 9.38, 0.5);
   });
@@ -105,12 +120,12 @@ describe('Argentine Polo Pony coat colors (Equoria-aylkq)', () => {
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    near(['Standard Bay'], 26.54, 0.5);
-    near(['Golden Bay'], 4.88, 0.25);
-    near(['Blood Bay'], 6.5, 0.25);
-    near(['Copper Bay'], 4.88, 0.25);
-    near(['Mahogany Bay'], 8.67, 0.3);
-    near(['Honey Bay'], 2.71, 0.2);
+    near(['Standard Bay'], 26.54 * bayKept, 0.5);
+    near(['Golden Bay'], 4.88 * bayKept, 0.25);
+    near(['Blood Bay'], 6.5 * bayKept, 0.25);
+    near(['Copper Bay'], 4.88 * bayKept, 0.25);
+    near(['Mahogany Bay'], 8.67 * bayKept, 0.3);
+    near(['Honey Bay'], 2.71 * bayKept, 0.2);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -135,7 +150,7 @@ describe('Argentine Polo Pony coat colors (Equoria-aylkq)', () => {
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut']);
-    expect(counts.has('Standard Seal Brown')).toBe(false);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
+    expect(counts.has('Standard Seal Brown')).toBe(true);
   });
 });

@@ -34,6 +34,20 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Guoxia.txt');
 const rolls = 100000;
 
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 12.09% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.8791;
+
 describe('Guoxia coat colors (Equoria-tgwpb)', () => {
   let profile;
   const counts = new Map(); // horses without the pinto pattern, by color name
@@ -69,6 +83,9 @@ describe('Guoxia coat colors (Equoria-tgwpb)', () => {
 
   it('rolls only the named bay, chestnut, black, dun and roan names, the grays and the pinto pattern', () => {
     const known = new Set([
+      ...sealBrownNames,
+      'Seal Dun',
+      'Seal Brown Roan',
       'Standard Bay',
       'Golden Bay',
       'Blood Bay',
@@ -98,7 +115,12 @@ describe('Guoxia coat colors (Equoria-tgwpb)', () => {
   });
 
   it('rolls the coat families at the research shares: bay 54.91, chestnut 14.95, black 6.78, gray 15.77, dun 3.27, roan 2.45', () => {
-    near(['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'], 54.91, 0.4);
+    near(
+      ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', ...sealBrownNames],
+      54.91,
+      0.4,
+    );
+    near(sealBrownNames, 54.91 * (1 - bayKept), 0.4);
     near(
       ['Standard Chestnut', 'Red Chestnut', 'Light Chestnut', 'Golden Chestnut', 'Dark Chestnut', 'Liver Chestnut'],
       14.95,
@@ -106,7 +128,7 @@ describe('Guoxia coat colors (Equoria-tgwpb)', () => {
     );
     near(['Nonfading Black', 'Fading Black'], 6.78);
     near(grayNames(), 15.77, 0.3);
-    near(['Bay Dun', 'Red Dun', 'Grulla'], 3.27);
+    near(['Bay Dun', 'Seal Dun', 'Red Dun', 'Grulla'], 3.27);
     near(roanNames(), 2.45);
   });
 
@@ -115,12 +137,12 @@ describe('Guoxia coat colors (Equoria-tgwpb)', () => {
   });
 
   it('rolls the bay shades at the research shares', () => {
-    near(['Standard Bay'], 28, 0.4);
-    near(['Golden Bay'], 4.94);
-    near(['Blood Bay'], 7.14);
-    near(['Copper Bay'], 4.39);
-    near(['Mahogany Bay'], 7.69);
-    near(['Honey Bay'], 2.75);
+    near(['Standard Bay'], 28 * bayKept, 0.4);
+    near(['Golden Bay'], 4.94 * bayKept);
+    near(['Blood Bay'], 7.14 * bayKept);
+    near(['Copper Bay'], 4.39 * bayKept);
+    near(['Mahogany Bay'], 7.69 * bayKept);
+    near(['Honey Bay'], 2.75 * bayKept);
   });
 
   it('rolls the chestnut shades at the research shares (Dark and Liver Chestnut together 3.59)', () => {
@@ -145,8 +167,8 @@ describe('Guoxia coat colors (Equoria-tgwpb)', () => {
     expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
     expect(profile.allowedAlleles.TO_Tobiano.sort()).toEqual(['TO/to', 'to/to']);
     expect(Object.keys(profile.shadeBias).sort()).toEqual(
-      ['Bay', 'Bay Dun', 'Black', 'Chestnut', 'Grulla', 'Red Dun'].sort(),
+      ['Bay', 'Bay Dun', 'Black', 'Chestnut', 'Grulla', 'Red Dun', 'Seal Brown'].sort(),
     );
-    expect(counts.has('Standard Seal Brown')).toBe(false);
+    expect(counts.has('Standard Seal Brown')).toBe(true);
   });
 });

@@ -41,6 +41,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'American Shetl
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 11.72% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.8828;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -127,26 +141,30 @@ describe('American Shetland Pony coat colors (Equoria-fpsmw)', () => {
   });
 
   it('rolls bay, chestnut, black (with Smoky Black), palomino and buckskin at the documented fit', () => {
-    nearTarget(bayNames, 23.86, 0.3);
+    nearTarget([...bayNames, ...sealBrownNames], 23.86, 0.3);
+    nearTarget(sealBrownNames, 23.86 * (1 - bayKept), 0.3);
     nearTarget(chestnutNames, 22.15, 0.3);
     nearTarget([...blackNames, 'Smoky Black'], 17, 0.3);
     nearTarget(palominoNames, 3.85, 0.2);
-    nearTarget(buckskinNames, 4.14, 0.2);
+    nearTarget([...buckskinNames, 'Seal Buckskin'], 4.14, 0.2);
+    nearTarget(['Seal Buckskin'], 4.14 * (1 - bayKept), 0.2);
     nearTarget(['Smoky Black'], 2.5, 0.2);
     // the documented cream cost keeps each family within 0.4 points of the bead target
-    nearTarget(bayNames, 24, 0.4);
+    nearTarget([...bayNames, ...sealBrownNames], 24, 0.4);
+    nearTarget(sealBrownNames, 24 * (1 - bayKept), 0.4);
     nearTarget(chestnutNames, 22, 0.4);
     nearTarget(palominoNames, 4, 0.4);
-    nearTarget(buckskinNames, 4, 0.4);
+    nearTarget([...buckskinNames, 'Seal Buckskin'], 4, 0.4);
+    nearTarget(['Seal Buckskin'], 4 * (1 - bayKept), 0.4);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    nearTarget(['Standard Bay'], 11.76, 0.4);
-    nearTarget(['Golden Bay'], 2.16, 0.25);
-    nearTarget(['Blood Bay'], 2.88, 0.25);
-    nearTarget(['Copper Bay'], 2.16, 0.25);
-    nearTarget(['Mahogany Bay'], 3.84, 0.3);
-    nearTarget(['Honey Bay'], 1.2, 0.2);
+    nearTarget(['Standard Bay'], 11.76 * bayKept, 0.4);
+    nearTarget(['Golden Bay'], 2.16 * bayKept, 0.25);
+    nearTarget(['Blood Bay'], 2.88 * bayKept, 0.25);
+    nearTarget(['Copper Bay'], 2.16 * bayKept, 0.25);
+    nearTarget(['Mahogany Bay'], 3.84 * bayKept, 0.3);
+    nearTarget(['Honey Bay'], 1.2 * bayKept, 0.2);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -190,6 +208,8 @@ describe('American Shetland Pony coat colors (Equoria-fpsmw)', () => {
   it('rolls only the named plain coats, never white, brindle or leopard, and no genotype outside the starting list', () => {
     const known = new Set([
       ...bayNames,
+      ...sealBrownNames,
+      'Seal Buckskin',
       ...blackNames,
       ...chestnutNames,
       ...palominoNames,

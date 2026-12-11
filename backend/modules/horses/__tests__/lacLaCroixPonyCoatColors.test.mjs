@@ -35,6 +35,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Lac La Croix P
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 11.5% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.885;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -44,7 +58,7 @@ const chestnutNames = [
   'Liver Chestnut',
 ];
 const blackNames = ['Nonfading Black', 'Fading Black'];
-const dunNames = ['Bay Dun', 'Grulla', 'Red Dun'];
+const dunNames = ['Bay Dun', 'Grulla', 'Red Dun', 'Seal Dun'];
 
 describe('Lac La Croix Pony coat colors (Equoria-g1wmd)', () => {
   let profile;
@@ -81,7 +95,7 @@ describe('Lac La Croix Pony coat colors (Equoria-g1wmd)', () => {
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
 
   it('rolls only the named coats and the grays, with no pattern or overlay flags', () => {
-    const known = new Set([...bayNames, ...chestnutNames, ...blackNames, ...dunNames]);
+    const known = new Set([...bayNames, ...sealBrownNames, ...chestnutNames, ...blackNames, ...dunNames]);
     expect([...counts.keys()].filter(name => !known.has(name) && !name.endsWith('Grey'))).toEqual([]);
     expect([...flags]).toEqual([]);
   });
@@ -89,7 +103,8 @@ describe('Lac La Croix Pony coat colors (Equoria-g1wmd)', () => {
   it('rolls dun 70 and gray 2 on target, and the base coats at the fitted shares', () => {
     near(dunNames, 70, 0.5);
     near(grayNames(), 2, 0.25);
-    near(bayNames, 15.07, 0.4);
+    near([...bayNames, ...sealBrownNames], 15.07, 0.4);
+    near(sealBrownNames, 15.07 * (1 - bayKept), 0.4);
     near(blackNames, 8.48, 0.35);
     near(chestnutNames, 4.45, 0.25);
   });
@@ -97,10 +112,10 @@ describe('Lac La Croix Pony coat colors (Equoria-g1wmd)', () => {
   it('keeps every family within the stated cost of the bead target (at most 2.1 points)', () => {
     const miss = (names, percent) => Math.abs(share(names) * 100 - percent);
     for (const [names, percent] of [
-      [['Bay Dun'], 38.5],
+      [['Bay Dun', 'Seal Dun'], 38.5],
       [['Grulla'], 21],
       [['Red Dun'], 10.5],
-      [bayNames, 13],
+      [[...bayNames, ...sealBrownNames], 13],
       [blackNames, 9],
       [chestnutNames, 6],
     ]) {
@@ -109,20 +124,21 @@ describe('Lac La Croix Pony coat colors (Equoria-g1wmd)', () => {
   });
 
   it('rolls the dun coats at the fitted split: Bay Dun 37.7, Grulla 21.2, Red Dun 11.1', () => {
-    near(['Bay Dun'], 37.7, 0.6);
+    near(['Bay Dun'], 37.7 * bayKept, 0.6);
+    near(['Seal Dun'], 37.7 * (1 - bayKept), 0.6);
     near(['Grulla'], 21.2, 0.5);
     near(['Red Dun'], 11.1, 0.4);
-    expect(share(['Bay Dun'])).toBeGreaterThan(share(['Grulla']));
+    expect(share(['Bay Dun', 'Seal Dun'])).toBeGreaterThan(share(['Grulla']));
     expect(share(['Grulla'])).toBeGreaterThan(share(['Red Dun']));
   });
 
   it('rolls each bay shade at its share of the measured bay family (15.07)', () => {
-    near(['Standard Bay'], 7.38, 0.3);
-    near(['Golden Bay'], 1.36, 0.2);
-    near(['Blood Bay'], 1.81, 0.2);
-    near(['Copper Bay'], 1.36, 0.2);
-    near(['Mahogany Bay'], 2.41, 0.25);
-    near(['Honey Bay'], 0.75, 0.15);
+    near(['Standard Bay'], 7.38 * bayKept, 0.3);
+    near(['Golden Bay'], 1.36 * bayKept, 0.2);
+    near(['Blood Bay'], 1.81 * bayKept, 0.2);
+    near(['Copper Bay'], 1.36 * bayKept, 0.2);
+    near(['Mahogany Bay'], 2.41 * bayKept, 0.25);
+    near(['Honey Bay'], 0.75 * bayKept, 0.15);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -154,7 +170,15 @@ describe('Lac La Croix Pony coat colors (Equoria-g1wmd)', () => {
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
     expect(profile.allowedAlleles.G_Gray.sort()).toEqual(['G/g', 'g/g']);
     expect(profile.allowedAlleles.D_Dun.sort()).toEqual(['D/nd2', 'nd2/nd2']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Bay Dun', 'Black', 'Chestnut', 'Grulla', 'Red Dun']);
-    expect(counts.has('Standard Seal Brown')).toBe(false);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual([
+      'Bay',
+      'Bay Dun',
+      'Black',
+      'Chestnut',
+      'Grulla',
+      'Red Dun',
+      'Seal Brown',
+    ]);
+    expect(counts.has('Standard Seal Brown')).toBe(true);
   });
 });

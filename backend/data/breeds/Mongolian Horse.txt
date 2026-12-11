@@ -2,7 +2,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Mongolian Horse', 'Racing', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
-    "A_Agouti": ["a/a", "A/a", "A/A"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
     "Cr_Cream": ["n/n", "n/Cr"],
     "D_Dun": ["D/nd1", "D/nd2", "nd1/nd1", "nd1/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
@@ -24,7 +24,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"e/e": 0.30, "E/e": 0.42, "E/E": 0.28},
-    "A_Agouti": {"a/a": 0.3143, "A/a": 0.45, "A/A": 0.2357},
+    "A_Agouti": {"a/a": 0.3143, "A/a": 0.36, "A/A": 0.1509, "A/At": 0.0754, "At/At": 0.0094, "At/a": 0.09},
     "Cr_Cream": {"n/n": 0.815, "n/Cr": 0.185},
     "D_Dun": {"D/nd1": 0.085, "D/nd2": 0.17, "nd1/nd1": 0.08, "nd1/nd2": 0.12, "nd2/nd2": 0.545},
     "Z_Silver": {"n/n": 1.0},
@@ -59,13 +59,14 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 500, "status": "derived"},
+    "bayBlackDistribution": {"value": 546, "status": "derived"},
     "sooty": {"value": 433, "status": "derived"},
     "pangare": {"value": 396, "status": "derived"},
     "flaxen": {"value": 359, "status": "derived"}
   },
   "shadeBias": {
     "Bay": {"standard": 0.46, "light": 0.11, "blood": 0.11, "copper": 0.09, "dark": 0.18, "honey": 0.05},
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
     "Chestnut": {"standard": 0.28, "medium": 0.30, "light": 0.12, "golden": 0.08, "dark": 0.22},
     "Black": {"standard": 0.7504, "faded": 0.2496},
     "Palomino": {"standard": 0.35, "golden": 0.25, "light": 0.15, "dark": 0.1222, "chocolate": 0.0778, "isabella": 0.05},

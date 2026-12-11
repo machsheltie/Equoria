@@ -48,6 +48,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Mongolian Hors
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 14.5% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.855;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -57,7 +71,7 @@ const chestnutNames = [
   'Liver Chestnut',
 ];
 const blackNames = ['Nonfading Black', 'Fading Black'];
-const dunBayBlackNames = ['Bay Dun', 'Grulla', 'Dunskin', 'Smoky Grulla'];
+const dunBayBlackNames = ['Bay Dun', 'Grulla', 'Dunskin', 'Smoky Grulla', 'Seal Dun', 'Seal Brown Dunskin'];
 const dunRedNames = ['Red Dun', 'Dunalino'];
 const palominoNames = [
   'Classic Palomino',
@@ -107,6 +121,9 @@ describe('Mongolian Horse coat colors (Equoria-7jp1f)', () => {
   it('rolls only the named coats, the grays and the pinto pattern', () => {
     const known = new Set([
       ...bayNames,
+      ...sealBrownNames,
+      'Seal Buckskin',
+      'Seal Brown Roan',
       ...chestnutNames,
       ...blackNames,
       'Smoky Black',
@@ -128,7 +145,8 @@ describe('Mongolian Horse coat colors (Equoria-7jp1f)', () => {
   });
 
   it('rolls the headline families at the research shares: bay 24, chestnut 15, black 13.5, gray 9.6, roan 1', () => {
-    near(bayNames, 24, 0.6);
+    near([...bayNames, ...sealBrownNames], 24, 0.6);
+    near(sealBrownNames, 24 * (1 - bayKept), 0.6);
     near(chestnutNames, 15, 0.3);
     near([...blackNames, 'Smoky Black'], 13.5, 0.3);
     near(grayNames(), 9.6, 0.3);
@@ -146,9 +164,10 @@ describe('Mongolian Horse coat colors (Equoria-7jp1f)', () => {
   });
 
   it('rolls palomino and buckskin at 8.8 together (palomino measures 3.6, buckskin 5.5)', () => {
-    near([...palominoNames, ...buckskinNames], 8.8, 0.5);
+    near([...palominoNames, ...buckskinNames, 'Seal Buckskin'], 8.8, 0.5);
     near(palominoNames, 3.6, 0.4);
-    near(buckskinNames, 5.5, 0.4);
+    near([...buckskinNames, 'Seal Buckskin'], 5.5, 0.4);
+    near(['Seal Buckskin'], 5.5 * (1 - bayKept), 0.4);
   });
 
   it('rolls the bay shades at the research shares of the bay family', () => {
@@ -196,8 +215,8 @@ describe('Mongolian Horse coat colors (Equoria-7jp1f)', () => {
     expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
     expect(profile.allowedAlleles.TO_Tobiano.sort()).toEqual(['TO/to', 'to/to']);
     expect(Object.keys(profile.shadeBias).sort()).toEqual(
-      ['Bay', 'Bay Dun', 'Black', 'Buckskin', 'Chestnut', 'Grulla', 'Palomino', 'Red Dun'].sort(),
+      ['Bay', 'Bay Dun', 'Black', 'Buckskin', 'Chestnut', 'Grulla', 'Palomino', 'Red Dun', 'Seal Brown'].sort(),
     );
-    expect(counts.has('Standard Seal Brown')).toBe(false);
+    expect(counts.has('Standard Seal Brown')).toBe(true);
   });
 });

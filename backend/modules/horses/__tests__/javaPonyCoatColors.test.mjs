@@ -32,6 +32,20 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Java Pony.txt'
 const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 12.81% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.8719;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -82,14 +96,15 @@ describe('Java Pony coat colors (Equoria-9hn92)', () => {
     expect([names, Math.abs(share(names) * 100 - target) < tolerance]).toEqual([names, true]);
 
   it('rolls only the named coats and gray: no dun, cream, roan or pattern flag', () => {
-    const known = new Set([...bayNames, ...blackNames, ...chestnutNames]);
+    const known = new Set([...bayNames, ...sealBrownNames, ...blackNames, ...chestnutNames]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...flags]).toEqual([]);
   });
 
   it('rolls the families at the targets: bay 45, chestnut 25, black 17, gray 13', () => {
     expect(Math.abs((grayCount / rolls) * 100 - 13)).toBeLessThan(0.4);
-    near(bayNames, 45, 0.5);
+    near([...bayNames, ...sealBrownNames], 45, 0.5);
+    near(sealBrownNames, 45 * (1 - bayKept), 0.5);
     near(chestnutNames, 25, 0.5);
     near(blackNames, 17, 0.5);
   });
@@ -103,12 +118,12 @@ describe('Java Pony coat colors (Equoria-9hn92)', () => {
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    near(['Standard Bay'], 22.05, 0.5);
-    near(['Golden Bay'], 4.05, 0.25);
-    near(['Blood Bay'], 5.4, 0.25);
-    near(['Copper Bay'], 4.05, 0.25);
-    near(['Mahogany Bay'], 7.2, 0.3);
-    near(['Honey Bay'], 2.25, 0.2);
+    near(['Standard Bay'], 22.05 * bayKept, 0.5);
+    near(['Golden Bay'], 4.05 * bayKept, 0.25);
+    near(['Blood Bay'], 5.4 * bayKept, 0.25);
+    near(['Copper Bay'], 4.05 * bayKept, 0.25);
+    near(['Mahogany Bay'], 7.2 * bayKept, 0.3);
+    near(['Honey Bay'], 2.25 * bayKept, 0.2);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -133,7 +148,7 @@ describe('Java Pony coat colors (Equoria-9hn92)', () => {
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut']);
-    expect(counts.has('Standard Seal Brown')).toBe(false);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
+    expect(counts.has('Standard Seal Brown')).toBe(true);
   });
 });

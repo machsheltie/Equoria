@@ -35,6 +35,20 @@ const rolls = 100000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
 
+// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
+// the breed's A copies became At, so 4% of the researched bay share now rolls as
+// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const bayKept = 0.96;
+
 describe('Abaco Barb coat colors (Equoria-oodgh)', () => {
   let profile;
   const counts = new Map(); // plain base coats by colour name
@@ -98,16 +112,17 @@ describe('Abaco Barb coat colors (Equoria-oodgh)', () => {
   });
 
   it('rolls the plain bay coats at 57 of all horses', () => {
-    nearTarget(bayNames, 57, 0.4);
+    nearTarget([...bayNames, ...sealBrownNames], 57, 0.4);
+    nearTarget(sealBrownNames, 57 * (1 - bayKept), 0.4);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    nearTarget(['Standard Bay'], 27.93, 0.4);
-    nearTarget(['Golden Bay'], 5.13, 0.25);
-    nearTarget(['Blood Bay'], 6.84, 0.25);
-    nearTarget(['Copper Bay'], 5.13, 0.25);
-    nearTarget(['Mahogany Bay'], 9.12, 0.3);
-    nearTarget(['Honey Bay'], 2.85, 0.2);
+    nearTarget(['Standard Bay'], 27.93 * bayKept, 0.4);
+    nearTarget(['Golden Bay'], 5.13 * bayKept, 0.25);
+    nearTarget(['Blood Bay'], 6.84 * bayKept, 0.25);
+    nearTarget(['Copper Bay'], 5.13 * bayKept, 0.25);
+    nearTarget(['Mahogany Bay'], 9.12 * bayKept, 0.3);
+    nearTarget(['Honey Bay'], 2.85 * bayKept, 0.2);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -116,7 +131,7 @@ describe('Abaco Barb coat colors (Equoria-oodgh)', () => {
   });
 
   it('rolls only bay coats outside the pinto and roan groups, never white, brindle, gray or leopard, and no genotype outside the starting list', () => {
-    expect([...counts.keys()].filter(name => !bayNames.includes(name))).toEqual([]);
+    expect([...counts.keys()].filter(name => ![...bayNames, ...sealBrownNames].includes(name))).toEqual([]);
     expect([...flags]).toEqual([]);
     expect(offList).toBe(0);
   });
@@ -126,7 +141,7 @@ describe('Abaco Barb coat colors (Equoria-oodgh)', () => {
     expect(profile.allowedAlleles.SB1_Sabino1.sort()).toEqual(['SB1/n', 'n/n']);
     expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
     expect(profile.allowedAlleles.E_Extension).toEqual(['E/E']);
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At']);
     expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
     expect(profile.allowedAlleles.O_FrameOvero).toEqual(['n/n']);
