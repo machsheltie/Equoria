@@ -169,10 +169,15 @@ const SeasonalEventsPage = () => {
             </div>
           ) : null}
           {earlierToShow ? (
-            <WeekBoard week={earlierToShow} previous onClaimed={noteClaimed} />
+            <WeekBoard
+              key={earlierToShow.weekKey}
+              week={earlierToShow}
+              previous
+              onClaimed={noteClaimed}
+            />
           ) : null}
           {week ? (
-            <WeekBoard week={week} onClaimed={noteClaimed} />
+            <WeekBoard key={week.weekKey} week={week} onClaimed={noteClaimed} />
           ) : (
             <section className="weekly-board__section" data-testid="weekly-empty">
               <h2 className="weekly-board__heading">No theme this month</h2>

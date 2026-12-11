@@ -560,4 +560,40 @@ describe('SeasonalEventsPage', () => {
       expect(within(first).getByText('2 of 5')).toBeInTheDocument();
     });
   });
+
+  describe('fix round (round 1211c addendum)', () => {
+    it('never carries one week’s claim into the next week the open page re-reads', async () => {
+      const nextWeek = '2026-12-21';
+      let served: WireWeek = unlocked();
+      server.use(
+        http.get(tasksPath, ({ request }) => {
+          const asked = new URL(request.url).searchParams.get('weekKey');
+          if (asked !== null) return HttpResponse.json(view(null));
+          return HttpResponse.json(view(served, { previousWeekKey: lastWeek }));
+        }),
+        http.post(claimPath, () => {
+          // The week turns over before the page re-reads: Monday's week is new and unclaimed.
+          served = unlocked({ weekKey: nextWeek, claimed: false });
+          return HttpResponse.json({
+            success: true,
+            message: 'Reward claimed',
+            data: { alreadyClaimed: false, week: unlocked({ claimed: true }) },
+          });
+        })
+      );
+      const user = userEvent.setup();
+      renderPage();
+
+      await user.click(await screen.findByRole('button', { name: 'Claim Snowflake Saddle Pad' }));
+
+      const nextClaim = await screen.findByTestId(`weekly-claim-${nextWeek}`);
+      expect(nextClaim).toBeEnabled();
+      expect(
+        screen.queryByText('Claimed. It is waiting in your inventory.')
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('link', { name: /see it in your inventory/i })
+      ).not.toBeInTheDocument();
+    });
+  });
 });

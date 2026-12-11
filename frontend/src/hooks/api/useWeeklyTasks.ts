@@ -29,7 +29,10 @@ export const useWeeklyTasks = (weekKey: string | null = null, enabled = true) =>
     networkMode: 'always',
   });
 
-/** Claim one week's reward. The server's answer replaces the cached week at once. */
+/**
+ * Claim one week's reward. Once it settles, the cached weeks are invalidated and re-read, so
+ * the page shows the server's rows rather than the claim response.
+ */
 export const useClaimWeeklyReward = () => {
   const queryClient = useQueryClient();
   return useMutation<WeeklyClaimResponse, ApiError, string>({
