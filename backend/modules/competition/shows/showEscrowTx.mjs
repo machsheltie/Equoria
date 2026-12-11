@@ -28,6 +28,7 @@ import {
   debitSystemAccountOrThrow,
   recordTransaction,
 } from '../../economy/index.mjs';
+import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 
 /**
  * The Show row filter that is true only while a show takes entries: still
@@ -177,6 +178,15 @@ export function enterShowTx(
             groomId: extra.groomId ?? null,
             ...(extra.groomSnapshot ? { groomSnapshot: extra.groomSnapshot } : {}),
           },
+        });
+
+        // Equoria-m1wpx: the weekly "enter 3 shows" task counts this entry.
+        await recordWeeklyTaskProgressTx(tx, {
+          userId,
+          kind: 'enterShows',
+          showId,
+          horseId,
+          at: entry.createdAt,
         });
 
         // The entrant's own record of the fee, with the balance it left

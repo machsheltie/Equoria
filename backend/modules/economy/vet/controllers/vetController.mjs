@@ -29,6 +29,7 @@
 
 import prisma from '../../../../../packages/database/prismaClient.mjs';
 import logger from '../../../../utils/logger.mjs';
+import { recordWeeklyTaskProgressTx } from '../../../events/index.mjs';
 import { gameCalendarDate } from '../../../../utils/gameTime.mjs';
 import { liveAgeBelowClauses } from '../../../../utils/horseAge.mjs';
 import {
@@ -238,6 +239,15 @@ export async function bookVetAppointment(req, res) {
           });
           if (count !== 1) {
             throw new AlreadyDoneError();
+          }
+          // Equoria-m1wpx: the weekly "color genetics test" task counts the panel booking.
+          if (isPanel) {
+            await recordWeeklyTaskProgressTx(tx, {
+              userId,
+              kind: 'colorGeneticsTest',
+              horseId,
+              at: new Date(),
+            });
           }
           const horseUpdate = await tx.horse.findUnique({
             where: { id: horseId },

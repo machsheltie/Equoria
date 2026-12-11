@@ -62,6 +62,10 @@ export const pendingDeadlineFields = Object.freeze([
   'Rider.feeUnpaidSince',
   'HallOfFameRound.startsAt',
   'HallOfFameRound.endsAt',
+  // Equoria-m1wpx (owner ruling Q-DESK-581, 2026-12-11): a waiting weekly reward gets the
+  // lost time added to its claim deadline. Each fully covered week is also owed once to
+  // the accounts that existed before it ended and had not claimed (a later bead).
+  'WeeklyTaskSet.claimClosesAt',
 ]);
 
 export const unruledFields = Object.freeze([]);
@@ -227,6 +231,17 @@ export const neverMovedFields = Object.freeze([
   'HallOfFameRound.closedAt',
   'HallOfFameVote.createdAt',
   'HallOfFameInduction.inductedAt',
+  // Equoria-m1wpx (Q-DESK-581): the theme and weekly task tables are records. A week is a
+  // calendar week, not a clock of play, so an outage moves no week, progress row or claim
+  // time; it owes the week's reward instead and moves only the claim deadline above.
+  'SeasonalTheme.publishedAt',
+  'SeasonalTheme.createdAt',
+  'SeasonalTheme.updatedAt',
+  'WeeklyTaskSet.createdAt',
+  'WeeklyTaskProgress.occurredAt',
+  'WeeklyTaskProgress.createdAt',
+  'WeeklyTaskCompletion.completedAt',
+  'WeeklyRewardClaim.claimedAt',
 ]);
 
 /** 'Model.field' -> 'pastEvent' | 'pendingDeadline' | 'neverMoved' | 'unruled'. */

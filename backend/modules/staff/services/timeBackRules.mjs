@@ -159,6 +159,8 @@ const fieldRules = Object.freeze([
     column: 'endsAt',
     extra: () => Prisma.sql`t."closedAt" IS NULL`,
   },
+  // Equoria-m1wpx (Q-DESK-581): the weekly reward's claim deadline, for every set.
+  { key: 'WeeklyTaskSet.claimClosesAt', table: 'WeeklyTaskSet', column: 'claimClosesAt' },
 ]);
 
 const ruleOf = key =>

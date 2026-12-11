@@ -26,6 +26,7 @@
 
 import prisma from '../../../../../packages/database/prismaClient.mjs';
 import logger from '../../../../utils/logger.mjs';
+import { recordWeeklyTaskProgressTx } from '../../../events/index.mjs';
 import { withRetryableTxMapping } from '../../../../utils/retryableTransaction.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../../../../utils/gameTime.mjs';
 import { retirementAgeYears } from '../../../../constants/horseAgePolicy.mjs';
@@ -172,6 +173,8 @@ export async function shoeHorse(req, res) {
             where: { id: horseId },
             select: { id: true, name: true, lastShod: true },
           });
+          // Equoria-m1wpx: the weekly "have a horse shod" task counts this shoeing.
+          await recordWeeklyTaskProgressTx(tx, { userId, kind: 'shoeHorse', horseId, at: now });
           await recordTransactionTx(tx, {
             userId,
             type: 'debit',

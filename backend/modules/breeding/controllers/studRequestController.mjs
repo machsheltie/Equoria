@@ -30,6 +30,7 @@ import { gestationDays } from '../../../constants/time.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { validateBreedingPair, pregnancyClaimData, pinHorseOwnerTx } from '../../horses/index.mjs';
+import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 import {
   InsufficientFundsError,
   TransferPayeeNotFoundError,
@@ -418,6 +419,14 @@ export async function approveStudRequest(req, res) {
           if (claimed.count !== 1) {
             throw new BookingRefusal(409, requestNotPending);
           }
+          // Equoria-m1wpx: the weekly "breed a mare" task counts the mare's owner when the
+          // request is approved and the mare is actually bred, never when it is only asked.
+          await recordWeeklyTaskProgressTx(tx, {
+            userId: mareOwnerId,
+            kind: 'breedMare',
+            damId: dam.id,
+            at: now,
+          });
 
           const foalDueDate = startOfGameDayIndex(gameDayIndex(now) + gestationDays).toISOString();
           const notifications = [];

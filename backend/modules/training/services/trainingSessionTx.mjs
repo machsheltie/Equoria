@@ -24,6 +24,7 @@
  */
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { addXpToUserCore } from '../../users/index.mjs';
+import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { focusedStatGain } from './focusedTraining.mjs';
 import { disciplineGainBreakdown } from './eagerLearnerTraining.mjs';
@@ -216,15 +217,26 @@ export async function commitTrainingSession({
           });
         }
 
+        const trainedAt = new Date();
         const trainingLog = await tx.trainingLog.create({
           data: {
             horseId,
             discipline,
-            trainedAt: new Date(),
+            trainedAt,
             scoreBefore: recorded ? before : null,
             scoreAfter: recorded ? after : null,
           },
         });
+
+        // Equoria-m1wpx: the weekly "train a horse" task counts this session.
+        if (ownerId) {
+          await recordWeeklyTaskProgressTx(tx, {
+            userId: ownerId,
+            kind: 'trainHorse',
+            horseId,
+            at: trainedAt,
+          });
+        }
 
         const updatedHorse = await tx.horse.findUnique({
           where: { id: horseId },

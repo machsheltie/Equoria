@@ -22,6 +22,7 @@ import {
 } from '../services/breedingPairRules.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
+import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { pinHorseOwnerTx } from '../services/horseOwnershipService.mjs';
@@ -181,6 +182,13 @@ export async function createFoal(req, res) {
               stallionOwnerName: owner?.username ?? '',
               resolvedAt: now,
             },
+          });
+          // Equoria-m1wpx: the weekly "breed a mare" task counts the mare just bred.
+          await recordWeeklyTaskProgressTx(tx, {
+            userId: ownerId,
+            kind: 'breedMare',
+            damId: dam.id,
+            at: now,
           });
         },
         { timeout: 30000 },

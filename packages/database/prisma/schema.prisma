@@ -88,6 +88,10 @@ model User {
   horsesSold              HorseSale[]              @relation("HorseSalesSold")
   horsesBought            HorseSale[]              @relation("HorseSalesBought")
   showsCreated            Show[]                   @relation("ShowCreator")
+  themesPublished         SeasonalTheme[]          @relation("SeasonalThemePublisher")
+  weeklyProgress          WeeklyTaskProgress[]
+  weeklyCompletions       WeeklyTaskCompletion[]
+  weeklyClaims            WeeklyRewardClaim[]
   showEntries             ShowEntry[]              @relation("ShowEntries")
   /// Equoria-r9q06: the results this player entered, whoever owns the horse now.
   competitionResultsEntered CompetitionResult[]   @relation("CompetitionResultEntrant")
@@ -2784,4 +2788,118 @@ model HallOfFameInduction {
   roundId    Int             @unique
   round      HallOfFameRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
   inductedAt DateTime
+}
+
+/// One month's theme (Equoria-m1wpx, owner rulings 2026-12-11 Q-DESK-570..589). A month
+/// that is not published starts no weekly task week and opens no theme shows (Q-DESK-588),
+/// so a weekly set can only point at a theme row. `status` is 'draft' or 'published'
+/// (CHECK). The unique (id, monthKey) is the target of the theme shows' composite key.
+model SeasonalTheme {
+  id             Int                 @id @default(autoincrement())
+  /// Eastern 'YYYY-MM' (CHECK).
+  monthKey       String              @unique
+  name           String
+  story          String?
+  status         String              @default("draft")
+  publishedAt    DateTime?
+  publishedById  String?
+  publishedBy    User?               @relation("SeasonalThemePublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  items          SeasonalThemeItem[]
+  weeklyTaskSets WeeklyTaskSet[]
+
+  @@unique([id, monthKey])
+}
+
+/// A tack piece that belongs to a month's theme. `itemId` is a catalog tack id.
+model SeasonalThemeItem {
+  id      Int           @id @default(autoincrement())
+  themeId Int
+  theme   SeasonalTheme @relation(fields: [themeId], references: [id], onDelete: Restrict)
+  itemId  String
+
+  @@unique([themeId, itemId])
+}
+
+/// One week's shared task list (Q-DESK-571), created when its month's theme is published.
+/// The reward is one piece of the month's theme tack Stacey chose for the week
+/// (Q-DESK-579, tack only). A reward can be claimed until `claimClosesAt`, the end of the
+/// following week (Q-DESK-580); an outage moves a deadline still ahead (Q-DESK-581).
+model WeeklyTaskSet {
+  id            Int                    @id @default(autoincrement())
+  /// Eastern 'YYYY-MM-DD' of the week's Monday (CHECK), one set per week.
+  weekKey       String                 @unique
+  themeId       Int
+  theme         SeasonalTheme          @relation(fields: [themeId], references: [id], onDelete: Restrict)
+  /// Tasks that must be done to earn the reward (any four of five, Q-DESK-573).
+  unlockCount   Int
+  baselineRule  String
+  rewardItemId  String
+  claimClosesAt DateTime
+  poolVersion   String
+  createdAt     DateTime               @default(now())
+  tasks         WeeklyTask[]
+  completions   WeeklyTaskCompletion[]
+  claims        WeeklyRewardClaim[]
+}
+
+/// One of a week's tasks. `kind` is a weekly task catalog kind, `taskClass` 'baseline' or 'extra'.
+model WeeklyTask {
+  id        Int                  @id @default(autoincrement())
+  setId     Int
+  set       WeeklyTaskSet        @relation(fields: [setId], references: [id], onDelete: Restrict)
+  position  Int
+  kind      String
+  target    Int
+  taskClass String
+  progress  WeeklyTaskProgress[]
+
+  @@unique([setId, position])
+  @@unique([setId, kind])
+}
+
+/// One distinct thing a player did toward a task (the recorder's only write). `subjectKey`
+/// makes repeating the same thing count once; `occurredAt` is the instant that decides the
+/// week (a top-three finish carries the instant its results came in, Q-DESK-577).
+/// Append-only and permanent.
+model WeeklyTaskProgress {
+  id         Int        @id @default(autoincrement())
+  taskId     Int
+  task       WeeklyTask @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  userId     String
+  user       User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  subjectKey String
+  occurredAt DateTime
+  createdAt  DateTime   @default(now())
+
+  @@unique([taskId, userId, subjectKey])
+  @@index([userId, taskId])
+}
+
+/// A player reached the unlock count for a week. Append-only and permanent.
+model WeeklyTaskCompletion {
+  id          Int           @id @default(autoincrement())
+  setId       Int
+  set         WeeklyTaskSet @relation(fields: [setId], references: [id], onDelete: Restrict)
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  completedAt DateTime
+
+  @@unique([setId, userId])
+}
+
+/// A player's claimed weekly reward. `id` has no database default: the claim writer
+/// generates it before the grant and writes it into the granted record's provenance.
+model WeeklyRewardClaim {
+  id                String        @id
+  setId             Int
+  set               WeeklyTaskSet @relation(fields: [setId], references: [id], onDelete: Restrict)
+  userId            String
+  user              User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  rewardItemId      String
+  inventoryRecordId String
+  claimedAt         DateTime      @default(now())
+
+  @@unique([setId, userId])
 }

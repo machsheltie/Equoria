@@ -23,6 +23,7 @@ import { msPerWeek } from '../../../constants/time.mjs';
 // so creator account deletion can never sink entry fees mid-flight. See the
 // si69u close note for the full design + the money-conservation sentinel.
 import { systemAccountShowEscrow, creditSystemAccount } from '../../economy/index.mjs';
+import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 // The 24 competition disciplines, from the one bible table (Equoria-576c0 B3 review).
 import { isKnownDiscipline } from '../rules/disciplineRules.mjs';
 // Equoria-whfj4: a player hosts at most weeklyShowCreationLimit shows per game-time week.
@@ -130,7 +131,7 @@ export async function createShow(req, res) {
               linkedUserId: userId,
             });
           }
-          return tx.show.create({
+          const created = await tx.show.create({
             data: {
               name: name.trim(),
               discipline,
@@ -151,6 +152,14 @@ export async function createShow(req, res) {
               feeEscrow: 0,
             },
           });
+          // Equoria-m1wpx: the weekly "host a show" task counts this show for its host.
+          await recordWeeklyTaskProgressTx(tx, {
+            userId,
+            kind: 'hostShow',
+            showId: created.id,
+            at: created.createdAt,
+          });
+          return created;
         }),
         { message: 'Show service is busy right now, please retry in a moment.' },
       );

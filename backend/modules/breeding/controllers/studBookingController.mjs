@@ -33,6 +33,7 @@
  */
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
+import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 import { gestationDays } from '../../../constants/time.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import {
@@ -220,6 +221,13 @@ export async function bookPublicStud(req, res) {
               stallionOwnerName: stallionOwner?.username ?? '',
               resolvedAt: now,
             },
+          });
+          // Equoria-m1wpx: the weekly "breed a mare" task counts the mare's owner (who booked).
+          await recordWeeklyTaskProgressTx(tx, {
+            userId: requesterId,
+            kind: 'breedMare',
+            damId,
+            at: now,
           });
 
           const notification = {

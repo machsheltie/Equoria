@@ -33,3 +33,10 @@ export {
 } from './rules/weeklyTaskWeek.mjs';
 export { suggestWeeklyTasks, validateWeeklyTaskList } from './rules/weeklyTaskSuggestion.mjs';
 export { weeklyTaskSubjectKey, evaluateWeeklyProgress } from './rules/weeklyTaskProgress.mjs';
+
+// Weekly task recorder and reader (Equoria-m1wpx slice 2): the player actions call the
+// recorder inside their own transaction; the reader serves the claim flow and screens.
+export {
+  recordWeeklyTaskProgressTx,
+  readWeeklyTaskProgress,
+} from './services/weeklyTaskRecorder.mjs';

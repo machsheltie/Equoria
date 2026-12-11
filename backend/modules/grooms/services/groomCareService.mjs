@@ -26,6 +26,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { bondScoreMax, careStreakGraceDays, dailyBondGain } from '../../../config/groomConfig.mjs';
 import { groomGrowthBondPoints } from '../../../constants/staffGrowth.mjs';
 import { ensureGrowthProfileTx } from '../../../services/staffGrowthService.mjs';
+import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 import { groomInteractionSource } from './foalActivityStore.mjs';
 import { gameDayBounds, gameDayIndex } from '../../../utils/gameTime.mjs';
 import { getHorseAgeDays } from '../../../utils/horseAge.mjs';
@@ -342,6 +343,12 @@ export async function groomHorse({ horseId, activity, now = new Date() }) {
         staffId: assignment.groom.id,
         now,
         foalEnrichment: foalCare !== null,
+      });
+      // Equoria-m1wpx: the weekly "groom on 5 days" task counts this press (the owner's own).
+      await recordWeeklyTaskProgressTx(tx, {
+        userId: horse.userId,
+        kind: 'groomDays',
+        at: now,
       });
     }),
   );

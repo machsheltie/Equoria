@@ -18,6 +18,7 @@ import { updateUserSettingsPaths } from '../../../utils/userSettingsPaths.mjs';
 // so creator account deletion can never sink entry fees mid-flight. See the
 // si69u close note for the full design + the money-conservation sentinel.
 import { systemAccountShowEscrow, debitSystemAccountOrThrow } from '../../economy/index.mjs';
+import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 // Equoria-8pb6w: the two escrow-touching transactions live in a sibling module
 // (extracted for deterministic testability + file-size discipline).
 import {
@@ -99,8 +100,16 @@ export async function settleEntryInTx(
   await tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horseId} FOR NO KEY UPDATE`;
 
   // Create competition result (row shape owned by competitionResultRecord)
-  await tx.competitionResult.create({
+  const resultRow = await tx.competitionResult.create({
     data: buildRiddenResultRow({ show, staged, prize: paid, now }),
+  });
+  // Equoria-m1wpx: a top-three finish counts for the entrant in the week the results come in.
+  await recordWeeklyTaskProgressTx(tx, {
+    userId,
+    kind: 'topThreeFinish',
+    resultId: resultRow.id,
+    placing: placement,
+    resultsAt: now,
   });
 
   if (paid > 0) {
