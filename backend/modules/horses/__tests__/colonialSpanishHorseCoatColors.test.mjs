@@ -1,0 +1,218 @@
+/**
+ * Colonial Spanish horse coat colors (Equoria-zkg3e). The bead's targets (game estimates: the
+ * Livestock Conservancy research names the colours but gives no counts and says the mix varies by
+ * strain; never shown to players), as shares of the whole generated breed, in twelve exclusive
+ * categories that sum to 100:
+ *   Bay 18%        Standard 8.82, Golden 1.62, Blood 2.16, Copper 1.62, Mahogany 2.88, Honey 0.9, Wild 0
+ *   Black 11%      Nonfading 8.47, Fading 2.53
+ *   Chestnut 12%   Standard 3.48, Red 3.84, Light 1.32, Golden 0.84, Dark 1.8, Liver 0.72
+ *   Gray 10%       every gray coat that is not pinto
+ *   Roan 10%       every roan coat that is not pinto or gray
+ *   Dun 11%        true dun (D/nd2) coats that are not pinto, gray, leopard or roan
+ *   Buckskin 5%    Classic 2.25, Golden 1.4, Buttermilk 0.85, Copper 0.5
+ *   Palomino 4%    Classic 1.4, Golden 1.0, Light 0.6, Dark 0.48, Chocolate 0.32, Isabella 0.2
+ *   Tobiano 7%, Frame Overo 3%, Sabino 5%   pinto, over any other coat
+ *   Leopard Complex 4%   leopard complex (LP) coats that are not pinto or gray
+ * The categories are classified in the order tobiano, frame overo, sabino, gray, leopard, roan, dun,
+ * then the plain base coat; the seed file solves its loci in the same order. Dun counts every dun
+ * name (Bay Dun, Red Dun, Grulla, Dunskin, Dunalino, Smoky Grulla); a roan or dun horse can carry
+ * cream, which keeps it in its own category.
+ *
+ * KNOWN COST: cream (n/Cr 0.228) is independent of base colour, so palomino : buckskin is fixed near
+ * chestnut : bay and one rate serves both; the least-squares fit is bay 17.7 (target 18), buckskin
+ * 5.2 (5), chestnut 12.5 (12), palomino 3.7 (4). Cream also turns black into Smoky Black (about 2.5),
+ * counted in the black family here, so plain black is about 8.5 of the family's 11 and the bead's
+ * Nonfading 8.47 / Fading 2.53 split cannot both be met: the shade weights 0.8501 / 0.1499 minimise
+ * the squared error and give Nonfading about 7.2 and Fading about 1.3. Dark Chestnut never rolls on
+ * its own (the engine names it Liver Chestnut), so Dark and Liver are tested together. Wild Bay has
+ * no shade weight (no sourced low black-point evidence).
+ *
+ * Drives the real generator and color engine with the breed's real seed file profile and a
+ * seeded RNG, so every run checks the same reproducible sample.
+ */
+import { describe, it, expect, beforeAll } from '@jest/globals';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
+import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Colonial Spanish horse.txt');
+const rolls = 100000;
+
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const chestnutNames = [
+  'Standard Chestnut',
+  'Red Chestnut',
+  'Light Chestnut',
+  'Golden Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+];
+const blackNames = ['Nonfading Black', 'Fading Black'];
+const palominoNames = [
+  'Classic Palomino',
+  'Golden Palomino',
+  'Light Palomino',
+  'Dark Palomino',
+  'Chocolate Palomino',
+  'Isabella Palomino',
+];
+const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
+
+describe('Colonial Spanish horse coat colors (Equoria-zkg3e)', () => {
+  let profile;
+  const counts = new Map(); // plain base coats by colour name
+  const categories = new Map(); // the exclusive categories
+  const flagCounts = { splash: 0 };
+  const unexpected = new Set();
+  let offList = 0;
+
+  beforeAll(() => {
+    ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Colonial Spanish horse.txt'));
+    const rng = seededRng(20261214);
+    const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
+    for (let i = 0; i < rolls; i++) {
+      const genotype = generateGenotype(profile, rng);
+      const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+      for (const [locus, pair] of Object.entries(genotype)) {
+        if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
+          offList++;
+        }
+      }
+      if (phenotype.isWhite || phenotype.isBrindle) {
+        unexpected.add(phenotype.colorName);
+      }
+      if (phenotype.hasSplash) {
+        flagCounts.splash++;
+      }
+      const name = phenotype.colorName;
+      if (phenotype.hasTobiano) {
+        bump(categories, 'tobiano');
+      } else if (phenotype.hasFrameOvero) {
+        bump(categories, 'frame');
+      } else if (phenotype.hasSabino || phenotype.hasSplash) {
+        bump(categories, 'sabino');
+      } else if (phenotype.isGrey) {
+        bump(categories, 'gray');
+      } else if (phenotype.isAppaloosa) {
+        bump(categories, 'leopard');
+      } else if (phenotype.isRoan || name.includes('Roan')) {
+        bump(categories, 'roan');
+      } else if (name.includes('Dun') || name.includes('Grulla')) {
+        bump(categories, 'dun');
+      } else {
+        bump(counts, name);
+      }
+    }
+  });
+
+  const category = key => ((categories.get(key) ?? 0) / rolls) * 100;
+  const share = names => names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls;
+  const nearTarget = (names, target, tolerance) =>
+    expect([names, Math.abs(share(names) * 100 - target) < tolerance]).toEqual([names, true]);
+
+  it('rolls every overlay category near its bead target (tobiano, frame overo, sabino, gray, leopard, roan, dun)', () => {
+    // 100,000 seeded rolls: one standard deviation of an 11% share is about 0.1 points; the sample is
+    // fixed by the seed, so a tolerance is a statement about the fit, not about luck.
+    expect(Math.abs(category('tobiano') - 7)).toBeLessThan(0.2);
+    expect(Math.abs(category('frame') - 3)).toBeLessThan(0.15);
+    expect(Math.abs(category('sabino') - 5)).toBeLessThan(0.2);
+    expect(Math.abs(category('gray') - 10)).toBeLessThan(0.2);
+    expect(Math.abs(category('leopard') - 4)).toBeLessThan(0.15);
+    expect(Math.abs(category('roan') - 10)).toBeLessThan(0.2);
+    expect(Math.abs(category('dun') - 11)).toBeLessThan(0.2);
+    expect(flagCounts.splash).toBe(0);
+  });
+
+  it('rolls bay, chestnut, black (with Smoky Black), palomino and buckskin at the documented fit', () => {
+    nearTarget(bayNames, 17.74, 0.25);
+    nearTarget(chestnutNames, 12.45, 0.25);
+    nearTarget([...blackNames, 'Smoky Black'], 10.98, 0.25);
+    nearTarget(palominoNames, 3.69, 0.2);
+    nearTarget(buckskinNames, 5.16, 0.2);
+    nearTarget(['Smoky Black'], 2.48, 0.2);
+    // the documented cream cost keeps each family within 0.6 points of the bead target
+    nearTarget(bayNames, 18, 0.6);
+    nearTarget(chestnutNames, 12, 0.6);
+    nearTarget([...blackNames, 'Smoky Black'], 11, 0.3);
+    nearTarget(palominoNames, 4, 0.6);
+    nearTarget(buckskinNames, 5, 0.6);
+  });
+
+  it('rolls each bay shade at its share of the whole breed', () => {
+    nearTarget(['Standard Bay'], 8.82, 0.3);
+    nearTarget(['Golden Bay'], 1.62, 0.15);
+    nearTarget(['Blood Bay'], 2.16, 0.2);
+    nearTarget(['Copper Bay'], 1.62, 0.15);
+    nearTarget(['Mahogany Bay'], 2.88, 0.25);
+    nearTarget(['Honey Bay'], 0.9, 0.12);
+  });
+
+  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
+    expect(counts.has('Wild Bay')).toBe(false);
+    expect(profile.shadeBias.Bay.wild).toBeUndefined();
+  });
+
+  it('rolls each chestnut shade at its share of the whole breed (Dark and Liver together 2.52)', () => {
+    nearTarget(['Standard Chestnut'], 3.48, 0.3);
+    nearTarget(['Red Chestnut'], 3.84, 0.3);
+    nearTarget(['Light Chestnut'], 1.32, 0.2);
+    nearTarget(['Golden Chestnut'], 0.84, 0.15);
+    nearTarget(['Dark Chestnut', 'Liver Chestnut'], 2.52, 0.25);
+  });
+
+  it('rolls the black shades at the least-squares fit: nonfading about 7.2, fading about 1.3', () => {
+    expect(Math.abs(share(['Nonfading Black']) * 100 - 7.23)).toBeLessThan(0.25);
+    expect(Math.abs(share(['Fading Black']) * 100 - 1.27)).toBeLessThan(0.2);
+    // the bead's Nonfading 8.47 / Fading 2.53 cannot both be met: Smoky Black takes the rest
+    expect(share(['Nonfading Black']) * 100).toBeLessThan(8.47);
+    expect(share(['Fading Black']) * 100).toBeLessThan(2.53);
+  });
+
+  it('splits palomino and buckskin into their shades by the bead shares within each family', () => {
+    const palomino = share(palominoNames);
+    const buckskin = share(buckskinNames);
+    const within = (names, family, target) =>
+      expect([names, Math.abs(share(names) / family - target) < 0.06]).toEqual([names, true]);
+    within(['Classic Palomino'], palomino, 0.35);
+    within(['Golden Palomino'], palomino, 0.25);
+    within(['Light Palomino'], palomino, 0.15);
+    within(['Dark Palomino'], palomino, 0.12);
+    within(['Chocolate Palomino'], palomino, 0.08);
+    within(['Isabella Palomino'], palomino, 0.05);
+    within(['Classic Buckskin'], buckskin, 0.45);
+    within(['Golden Buckskin'], buckskin, 0.28);
+    within(['Buttermilk Buckskin'], buckskin, 0.17);
+    within(['Copper Buckskin'], buckskin, 0.1);
+  });
+
+  it('rolls only the named plain coats, never white or brindle, and no genotype outside the starting list', () => {
+    const known = new Set([
+      ...bayNames,
+      ...blackNames,
+      ...chestnutNames,
+      ...palominoNames,
+      ...buckskinNames,
+      'Smoky Black',
+    ]);
+    expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
+    expect([...unexpected]).toEqual([]);
+    expect(offList).toBe(0);
+  });
+
+  it('keeps the seed file honest: frame overo O/O is the only listed lethal, breeding may still give other pairs', () => {
+    expect(profile.disallowedCombinations).toEqual({ O_FrameOvero: ['O/O'] });
+    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);
+    expect(profile.allowedAlleles.O_FrameOvero.sort()).toEqual(['O/n', 'n/n']);
+    expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
+    expect(profile.allowedAlleles.LP_LeopardComplex.sort()).toEqual(['LP/lp', 'lp/lp']);
+    expect(profile.allowedAlleles.D_Dun.sort()).toEqual(['D/nd2', 'nd2/nd2']);
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w']);
+    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['n/Cr', 'n/n']);
+    expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
+  });
+});
