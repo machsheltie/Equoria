@@ -1,0 +1,13 @@
+/**
+ * The number of breeds in the roster: one seed file each in backend/data/breeds.
+ *
+ * Four suites pin the roster size exactly (breedProfileData, breedDefaultDisciplines,
+ * appearancePigmentBreedPriors, syncBreedGeneticProfiles). They read it from here so
+ * adding a breed is one number to change, not seven, and the pin stays exact.
+ *
+ * Contract history: 312 files; owner q337 (2026-11-03) removed the duplicate
+ * 'Tennessee Walking' -> 311; q441 (2026-12-02) merged 'Paint Horse' -> 310;
+ * q443 (2026-12-03) added 'Exmoor pony' -> 311; Equoria-n67nc (2026-12-11) added
+ * 'Guizhou Pony' -> 312. Each further 'Add <breed>' bead adds one here.
+ */
+export const breedRosterCount = 312;

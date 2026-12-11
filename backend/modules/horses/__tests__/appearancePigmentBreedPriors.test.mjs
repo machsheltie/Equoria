@@ -9,6 +9,7 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
+import { breedRosterCount } from '../../../__tests__/helpers/breedRosterCount.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
@@ -54,8 +55,8 @@ const meansFor = (profile, withScores) =>
   });
 
 describe('sourced pigment breed priors (Equoria-8xxnf.23)', () => {
-  it('311 breeds are read', () => {
-    expect(Object.keys(seedProfiles)).toHaveLength(311);
+  it('every breed in the roster is read', () => {
+    expect(Object.keys(seedProfiles)).toHaveLength(breedRosterCount);
   });
 
   it('only the four breeds with a source carry priors, and exactly the six reviewed cells', () => {

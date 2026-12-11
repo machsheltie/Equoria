@@ -18,6 +18,7 @@
  */
 
 import { describe, it, test, expect } from '@jest/globals';
+import { breedRosterCount } from '../../../__tests__/helpers/breedRosterCount.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
@@ -55,8 +56,9 @@ describe('the DB breed profiles agree with the seed files (owner ruling 2026-10-
   // Walking Horse' and remove the duplicate 'Tennessee Walking' -> 311.
   // Owner ruling q441 (2026-12-02): merge 'Paint Horse' into 'American Paint Horse' -> 310.
   // Owner ruling q443 (2026-12-03): add 'Exmoor pony' -> 311.
-  it('has 311 seed breeds', () => {
-    expect(Object.keys(seedProfiles)).toHaveLength(311);
+  // Equoria-n67nc (2026-12-11): add 'Guizhou Pony' -> 312; the count lives in breedRosterCount.mjs.
+  it('has every roster breed as a seed breed', () => {
+    expect(Object.keys(seedProfiles)).toHaveLength(breedRosterCount);
   });
 
   it.each(Object.keys(seedProfiles))('%s: same conformation, gaits, gaited status and temperament odds', name => {

@@ -17,6 +17,16 @@
  * blacks). No breed before then carried such a weight, so no other breed's
  * odds change.
  *
+ * Equoria-n67nc: a map whose weights are not all equal and include one that is
+ * not a multiple of 0.05 (Guizhou Pony's Golden Bay 0.09) also takes the
+ * 10,000-slot scale, because 10 slots cannot hold 0.09 : 0.11 : 0.16. The seed
+ * files before then held only multiples of 0.05 (10 slots kept) or maps of
+ * equal weights such as 0.167 x 6 (equal at any scale, so left on 10 slots with
+ * the exact picks they had), so no other breed's odds change. A map whose weights
+ * are all multiples of 0.05 stays on 10 slots and rounds (0.75 : 0.25 becomes 8 : 3
+ * slots, 72.7% : 27.3%); a breed that needs such a split exact writes it with a
+ * fourth decimal (0.7501 : 0.2499), which takes the fine scale.
+ *
  * @param {Object} shadeObj - { shadeName: probability }
  * @returns {{ shade: string, slots: number }[]}
  */
@@ -26,7 +36,11 @@ function shadeSlots(shadeObj) {
   );
   // Equoria-1fyfa: a shade weighted zero (or less, or not a number) gets no
   // slot, so it can never be picked; any positive weight keeps at least one.
-  const scale = weights.some(([, weight]) => weight < 0.05) ? 10000 : 10;
+  const allEqual = weights.every(([, weight]) => weight === weights[0][1]);
+  const notFiveHundredths = ([, weight]) => Math.abs(weight * 20 - Math.round(weight * 20)) > 1e-9;
+  const fine =
+    weights.some(([, weight]) => weight < 0.05) || (!allEqual && weights.some(notFiveHundredths));
+  const scale = fine ? 10000 : 10;
   return weights.map(([shade, weight]) => ({
     shade,
     slots: Math.max(1, Math.round(weight * scale)),

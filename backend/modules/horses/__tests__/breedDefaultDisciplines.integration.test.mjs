@@ -29,6 +29,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { DISCIPLINES } from '../../../constants/schema.mjs';
 import { breedDefaultDiscipline } from '../services/birthDiscipline.mjs';
 import { getBreedProfile } from '../data/breedProfileLoader.mjs';
+import { breedRosterCount } from '../../../__tests__/helpers/breedRosterCount.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const backend = resolve(here, '../../..');
@@ -53,8 +54,9 @@ describe('breed default disciplines (q232)', () => {
   // Walking Horse' and remove the duplicate 'Tennessee Walking' -> 311.
   // Owner ruling q441 (2026-12-02): merge 'Paint Horse' into 'American Paint Horse' -> 310.
   // Owner ruling q443 (2026-12-03): add 'Exmoor pony' -> 311.
-  it('every one of the 311 seed breeds names a real discipline, never the placeholder', () => {
-    expect(seed).toHaveLength(311);
+  // Equoria-n67nc (2026-12-11): add 'Guizhou Pony' -> 312; the count lives in breedRosterCount.mjs.
+  it('every seed breed in the roster names a real discipline, never the placeholder', () => {
+    expect(seed).toHaveLength(breedRosterCount);
     const bad = seed.filter(row => !row.name || !disciplines.has(row.discipline));
     expect(bad).toEqual([]);
   });
