@@ -24,6 +24,7 @@
  * 'Dales Pony' -> 325; Equoria-20bk8 (2026-12-11) added
  * 'Dartmoor pony' -> 326; Equoria-23paf (2026-12-11) added
  * 'Arabo-Friesian' -> 327; Equoria-4d61o (2026-12-11) added
- * 'Cheval du Morvan' -> 328. Each further 'Add <breed>' bead adds one here.
+ * 'Cheval du Morvan' -> 328; Equoria-5xfg9 (2026-12-11) added
+ * 'Anglo-Norman horse' -> 329. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 328;
+export const breedRosterCount = 329;
