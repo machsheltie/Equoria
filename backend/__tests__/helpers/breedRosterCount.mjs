@@ -10,6 +10,7 @@
  * q443 (2026-12-03) added 'Exmoor pony' -> 311; Equoria-n67nc (2026-12-11) added
  * 'Guizhou Pony' -> 312; Equoria-tgwpb (2026-12-11) added
  * 'Guoxia' -> 313; Equoria-jdw47 (2026-12-11) added
- * 'Lijiang Pony' -> 314. Each further 'Add <breed>' bead adds one here.
+ * 'Lijiang Pony' -> 314; Equoria-7jp1f (2026-12-11) added
+ * 'Mongolian Horse' -> 315. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 314;
+export const breedRosterCount = 315;
