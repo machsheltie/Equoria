@@ -1,0 +1,141 @@
+-- Equoria-44y94. Australian Riding Pony: the Australian saddle show-pony type (Riding Pony Stud Book
+-- Society; APSB keeps its own Riding Pony register). Coat odds are the bead's game estimates
+-- (Bay 36, Chestnut 26, Black 16, Grey 11, Palomino 5, Buckskin 4, Pinto 2), never observations and
+-- never shown to players. The bead has no Unknown share. Solved in order: pinto 2 (tobiano, TO/to
+-- 0.02, a flag on any coat, counted apart), then gray 11 of the whole breed (G/g 0.11 / 0.98 =
+-- 0.1122), then the E and A loci and the cream locus on the remaining 87 percent: a pre-cream mix
+-- of chestnut 30 : bay 41 : black 16 (e/e = 30/87 = 0.3448; a/a = 16/57 = 0.2807 of the E/- horses)
+-- and cream n/Cr 0.124.
+-- KNOWN COST (owner question queued): the loci roll independently, so cream lands on every base
+-- colour at the same rate and palomino : buckskin follows chestnut : bay (about 1 : 1.4), never the
+-- bead's 5 : 4. A least-squares fit puts palomino near 3.7 (target 5), buckskin near 5.1 (target
+-- 4), chestnut near 26.3 and bay near 35.9; cream on black also makes Smoky Black (about 2.0,
+-- counted in the black family). Of the bay and buckskin shares, 10.72 percent rolls as seal brown
+-- (Q-DESK-672; A -> At 20 percent split, seal brown shadeBias with seven shades at 0.143).
+-- Broken colour: the bead's small broken-colour allowance is the pinto share (tobiano only); no
+-- other pattern. Only to/to and TO/to, g/g and G/g, n/n and n/Cr, rn/rn and nd2/nd2 are in the
+-- starting list; breeding keeps any non-lethal genotype whose alleles both belong to the breed, so
+-- two tobiano parents can foal a TO/TO, two gray parents a G/G and two cream carriers a Cr/Cr (ordinary
+-- coats). No dun, roan, splash or leopard. Wild Bay has no shade weight (no sourced low black-point
+-- evidence). Shade weights are each target / family total. Dark Chestnut never rolls on its own: the
+-- engine names the dark chestnut shade Dark or Liver by genotype, so the bead's 3.9 + 1.56 is one
+-- 0.21 weight. Not gaited. appearanceTendencyMeans are ruleComputedMeans on this profile, status
+-- derived.
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('Australian Riding Pony', 'Hunter', $json${
+  "allowedAlleles": {
+    "E_Extension": ["e/e", "E/e", "E/E"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
+    "Cr_Cream": ["n/n", "n/Cr"],
+    "D_Dun": ["nd2/nd2"],
+    "Z_Silver": ["n/n"],
+    "Ch_Champagne": ["n/n"],
+    "G_Gray": ["g/g", "G/g"],
+    "Rn_Roan": ["rn/rn"],
+    "W_DominantWhite": ["w/w"],
+    "TO_Tobiano": ["to/to", "TO/to"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
+    "SW_SplashWhite": ["n/n"],
+    "LP_LeopardComplex": ["lp/lp"],
+    "PATN1_Pattern1": ["patn1/patn1"],
+    "EDXW": ["n/n"],
+    "MFSD12_Mushroom": ["N/N"],
+    "Prl_Pearl": ["n/n"],
+    "BR1_Brindle1": ["n/n"]
+  },
+  "disallowedCombinations": {},
+  "alleleWeights": {
+    "E_Extension": {"e/e": 0.3448, "E/e": 0.3, "E/E": 0.3552},
+    "A_Agouti": {"a/a": 0.2807, "A/a": 0.24, "A/A": 0.2683, "A/At": 0.1342, "At/At": 0.0168, "At/a": 0.06},
+    "Cr_Cream": {"n/n": 0.876, "n/Cr": 0.124},
+    "D_Dun": {"nd2/nd2": 1.0},
+    "Z_Silver": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 1.0},
+    "G_Gray": {"g/g": 0.8878, "G/g": 0.1122},
+    "Rn_Roan": {"rn/rn": 1.0},
+    "W_DominantWhite": {"w/w": 1.0},
+    "TO_Tobiano": {"to/to": 0.98, "TO/to": 0.02},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 1.0},
+    "PATN1_Pattern1": {"patn1/patn1": 1.0},
+    "EDXW": {"n/n": 1.0},
+    "MFSD12_Mushroom": {"N/N": 1.0},
+    "Prl_Pearl": {"n/n": 1.0},
+    "BR1_Brindle1": {"n/n": 1.0}
+  },
+  "markingBias": {
+    "face": {"none": 0.55, "star": 0.20, "strip": 0.12, "blaze": 0.05, "snip": 0.08},
+    "legsGeneralProbability": 0.25,
+    "legSpecificProbabilities": {
+      "coronet": 0.40, "pastern": 0.30, "sock": 0.18, "stocking": 0.12
+    },
+    "maxLegsMarked": 4
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.25,
+    "flaxen": 0.08,
+    "pangare": 0.15,
+    "rabicano": 0.05
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 541, "status": "derived"},
+    "sooty": {"value": 433, "status": "derived"},
+    "pangare": {"value": 396, "status": "derived"},
+    "flaxen": {"value": 359, "status": "derived"}
+  },
+  "shadeBias": {
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
+    "Black": {"standard": 0.77, "faded": 0.23},
+    "Palomino": {"standard": 0.35, "golden": 0.25, "light": 0.15, "dark": 0.12, "chocolate": 0.08, "isabella": 0.05},
+    "Buckskin": {"standard": 0.45, "golden": 0.28, "cream": 0.17, "copper": 0.10}
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 1.0,
+    "snowflakeProbabilityMultiplier": 0.0,
+    "frostProbabilityMultiplier": 0.0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": { "mean": 82, "stdDev": 7 },
+      "neck": { "mean": 80, "stdDev": 7 },
+      "shoulders": { "mean": 79, "stdDev": 7 },
+      "back": { "mean": 77, "stdDev": 6 },
+      "hindquarters": { "mean": 75, "stdDev": 6 },
+      "legs": { "mean": 75, "stdDev": 6 },
+      "hooves": { "mean": 74, "stdDev": 5 },
+      "topline": { "mean": 79, "stdDev": 7 }
+    },
+    "gaits": {
+      "walk": { "mean": 77, "stdDev": 7 },
+      "trot": { "mean": 84, "stdDev": 8 },
+      "canter": { "mean": 80, "stdDev": 8 },
+      "gallop": { "mean": 65, "stdDev": 8 },
+      "gaiting": null
+    },
+    "isGaitedBreed": false
+  },
+  "temperamentWeights": {
+    "Spirited": 10,
+    "Nervous": 6,
+    "Calm": 12,
+    "Bold": 8,
+    "Steady": 15,
+    "Willing": 22,
+    "Independent": 5,
+    "Reactive": 6,
+    "Stubborn": 5,
+    "Driven": 9,
+    "Lazy": 1,
+    "Aggressive": 1
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();

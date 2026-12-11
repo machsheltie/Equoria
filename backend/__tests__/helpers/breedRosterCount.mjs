@@ -55,6 +55,7 @@
  * 'Colonial Spanish horse' -> 356; Equoria-zymh3 (2026-12-11) added
  * 'Indian half-bred' -> 357; Equoria-0cvv9 (2026-12-14) added
  * 'Old English Black' -> 358; Equoria-0lhhk (2026-12-11) added
- * 'Misaki horse' -> 359. Each further 'Add <breed>' bead adds one here.
+ * 'Misaki horse' -> 359; Equoria-0lhhk (2026-12-11) added
+ * 'Australian Riding Pony' -> 360; Equoria-44y94 (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 359;
+export const breedRosterCount = 360;
