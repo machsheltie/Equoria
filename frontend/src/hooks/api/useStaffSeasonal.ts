@@ -3,7 +3,7 @@
  * ['staff'] like every Steward's Office hook, so a fresh check-in refreshes them too.
  */
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { staffSeasonalApi, type ThemeInput, type WeekInput } from '@/lib/api/staffSeasonal';
 import { statusOf } from '@/hooks/api/useStaff';
 
@@ -11,6 +11,19 @@ export const seasonalKeys = {
   options: ['staff', 'seasonal', 'options'] as const,
   theme: (monthKey: string) => ['staff', 'seasonal', 'theme', monthKey] as const,
   week: (weekKey: string) => ['staff', 'seasonal', 'week', weekKey] as const,
+};
+
+/**
+ * A refusal the server wrote (409 alreadyPublished, weekStarted, weekInUse, themeItemsFrozen,
+ * monthOver, themeNotPublished, noTheme, 422 themeItemRefused ...) often means another tab or
+ * the clock moved the state on. Refetch the theme, week and options so the screen stops
+ * offering what the server refuses; the mutation error stays, so the refusal is still shown.
+ * A failure with no server answer (network down) changes nothing, so it refetches nothing.
+ */
+const refetchAfterRefusal = (queryClient: QueryClient) => (error: unknown) => {
+  if (statusOf(error) !== undefined) {
+    void queryClient.invalidateQueries({ queryKey: ['staff', 'seasonal'] });
+  }
 };
 
 export function useSeasonalOptions() {
@@ -40,6 +53,7 @@ export function useSaveSeasonalTheme(monthKey: string) {
     mutationKey: ['staff', 'seasonal', 'save-theme'],
     mutationFn: (input: ThemeInput) => staffSeasonalApi.saveTheme(monthKey, input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['staff', 'seasonal'] }),
+    onError: refetchAfterRefusal(queryClient),
   });
 }
 
@@ -49,6 +63,7 @@ export function usePublishSeasonalTheme(monthKey: string) {
     mutationKey: ['staff', 'seasonal', 'publish-theme'],
     mutationFn: () => staffSeasonalApi.publishTheme(monthKey),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['staff', 'seasonal'] }),
+    onError: refetchAfterRefusal(queryClient),
   });
 }
 
@@ -58,5 +73,6 @@ export function useSaveSeasonalWeek(weekKey: string) {
     mutationKey: ['staff', 'seasonal', 'save-week'],
     mutationFn: (input: WeekInput) => staffSeasonalApi.saveWeek(weekKey, input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['staff', 'seasonal'] }),
+    onError: refetchAfterRefusal(queryClient),
   });
 }

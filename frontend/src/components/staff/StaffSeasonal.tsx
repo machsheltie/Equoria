@@ -406,7 +406,7 @@ function MonthPanel({
   return (
     <div className="staff-seasonal__stack staff-seasonal__stack--section">
       <ThemeForm
-        key={`${monthKey}-${theme.data?.name ?? ''}-${theme.data?.status ?? 'none'}-${theme.data?.story ?? ''}-${theme.data?.items.map((item) => item.itemId).join(',') ?? ''}`}
+        key={`${monthKey}-${theme.data?.name ?? ''}-${theme.data?.story ?? ''}-${theme.data?.items.map((item) => item.itemId).join(',') ?? ''}`}
         monthKey={monthKey}
         theme={theme.data ?? null}
         options={options.data}

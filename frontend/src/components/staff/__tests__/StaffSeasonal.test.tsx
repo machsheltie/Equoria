@@ -295,6 +295,34 @@ describe('StaffSeasonal', () => {
     expect(screen.queryByText(/themeItemsFrozen|server words/)).not.toBeInTheDocument();
   });
 
+  it('refetches when a refusal means another tab moved the theme on, keeping the refusal on screen', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    themes['2027-01'] = {
+      monthKey: '2027-01',
+      name: 'Frost Fair',
+      story: null,
+      status: 'draft',
+      publishedAt: null,
+      items: [pieces[1]],
+    };
+    // Another tab publishes the theme; this tab's cached copy is still a draft.
+    server.use(
+      http.post(`${ADMIN}/themes/:monthKey/publish`, ({ params }) => {
+        themes[params.monthKey as string].status = 'published';
+        return refuse(409, 'alreadyPublished');
+      })
+    );
+    renderOffice();
+    await user.click(await screen.findByRole('button', { name: /January 2027/ }));
+    await user.click(await screen.findByRole('button', { name: 'Publish theme' }));
+
+    expect(await screen.findByText('That theme is already published.')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Publish theme' })).not.toBeInTheDocument()
+    );
+    expect(screen.getByText('That theme is already published.')).toBeInTheDocument();
+  });
+
   it('cannot make a theme for a month that has already started', async () => {
     renderOffice();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
