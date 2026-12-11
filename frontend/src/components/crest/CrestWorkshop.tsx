@@ -5,6 +5,10 @@
  * random ready-made one so a single click works. The painted worktable scene is the
  * owner's commissioned art and is not here; this is plain authored layout.
  *
+ * A retired part she still holds stays shown and chosen in the field that holds it, and
+ * counts in the readability check with the data the server sent. While a save is under
+ * way the choices are locked, and "saved" is only ever said of the crest that was sent.
+ *
  * Only a ready catalog reaches this component; the page decides what to show before then.
  */
 
@@ -16,10 +20,11 @@ import { useProfile } from '@/hooks/useAuth';
 import { useSaveCrest } from '@/hooks/api/useCrest';
 import type { CrestCatalogReady, CrestDocument, OwnCrest } from '@/lib/api/crest';
 import {
-  optionsWithRetired,
   randomCrest,
   readableTextIds,
+  sameCrest,
   startingCrest,
+  withRetiredParts,
 } from '@/lib/utils/crestLook';
 import { CrestChoiceGroup } from './CrestChoiceGroup';
 import { StableBanner } from './StableBanner';
@@ -51,12 +56,17 @@ export interface CrestWorkshopProps {
 
 export function CrestWorkshop({ catalog, own, onSaved }: CrestWorkshopProps) {
   const [crest, setCrest] = useState<CrestDocument | null>(() => startingCrest(catalog, own.crest));
-  const [saved, setSaved] = useState(false);
+  const [savedCrest, setSavedCrest] = useState<CrestDocument | null>(null);
   const save = useSaveCrest();
   const { data: profile } = useProfile();
-  const retired = own.crest?.retired;
+  const stored = own.crest;
 
-  const readable = useMemo(() => (crest ? readableTextIds(catalog, crest) : []), [catalog, crest]);
+  // The catalog plus the retired parts she holds: for drawing, and for readability.
+  const resolved = useMemo(() => withRetiredParts(catalog, stored), [catalog, stored]);
+  const readable = useMemo(
+    () => (crest ? readableTextIds(resolved, crest) : []),
+    [resolved, crest]
+  );
 
   if (!crest) {
     return (
@@ -67,34 +77,48 @@ export function CrestWorkshop({ catalog, own, onSaved }: CrestWorkshopProps) {
   }
   const current = crest;
   const textShows = readable.includes(current.textColor);
+  // Said only of the crest that was sent, and only while it is the one shown.
+  const saved = savedCrest !== null && sameCrest(savedCrest, current);
+  const locked = save.isPending;
+
+  /** A color option for one field: the offered colors, and the retired one she holds there. */
+  const colorsFor = (field: 'crestColor' | 'borderColor' | 'textColor') => {
+    const heldId = stored?.retired?.[field] ? stored[field] : null;
+    return resolved.colors.filter(
+      (color) => catalog.colors.some((offered) => offered.id === color.id) || color.id === heldId
+    );
+  };
 
   function change(patch: Partial<CrestDocument>) {
+    if (locked) return;
     const next = { ...current, ...patch };
-    const nowReadable = readableTextIds(catalog, next);
+    const nowReadable = readableTextIds(resolved, next);
     // A change that hides her text color moves it to one that shows, when there is one.
-    if (!nowReadable.includes(next.textColor) && nowReadable.length > 0) {
-      next.textColor = nowReadable[0];
+    if (!nowReadable.includes(next.textColor)) {
+      const textIds = colorsFor('textColor').map((color) => color.id);
+      const replacement = nowReadable.find((id) => textIds.includes(id));
+      if (replacement) next.textColor = replacement;
     }
     setCrest(next);
-    setSaved(false);
     if (save.isError) save.reset();
   }
 
   function tryAnother() {
+    if (locked) return;
     const next = randomCrest(catalog);
     if (next) {
       setCrest(next);
-      setSaved(false);
       if (save.isError) save.reset();
     }
   }
 
   function raise() {
-    setSaved(false);
-    save.mutate(current, {
+    const submitted = current;
+    setSavedCrest(null);
+    save.mutate(submitted, {
       onSuccess: () => {
-        setSaved(true);
-        onSaved?.(current);
+        setSavedCrest(submitted);
+        onSaved?.(submitted);
       },
     });
   }
@@ -104,10 +128,10 @@ export function CrestWorkshop({ catalog, own, onSaved }: CrestWorkshopProps) {
   };
 
   const colorChoices = (field: 'crestColor' | 'borderColor' | 'textColor') =>
-    optionsWithRetired(catalog.colors, current[field], retired?.[field]).map((color) => ({
+    colorsFor(field).map((color) => ({
       id: color.id,
       label: color.label,
-      swatch: (color as { swatch?: string }).swatch,
+      swatch: color.swatch,
       disabledReason:
         field === 'textColor' && !readable.includes(color.id) && color.id !== current.textColor
           ? "Won't show on this crest"
@@ -120,7 +144,7 @@ export function CrestWorkshop({ catalog, own, onSaved }: CrestWorkshopProps) {
         <StableBanner
           catalog={catalog}
           document={current}
-          stored={own.crest}
+          stored={stored}
           stableName={profile?.user?.stableName}
         />
       </div>
@@ -128,52 +152,56 @@ export function CrestWorkshop({ catalog, own, onSaved }: CrestWorkshopProps) {
       <div className="crest-room__rail">
         <CrestChoiceGroup
           label="Crest shape"
-          choices={optionsWithRetired(catalog.shapes, current.shape, retired?.shape)}
+          choices={resolved.shapes}
           value={current.shape}
+          locked={locked}
           onChange={required('shape')}
         />
         <CrestChoiceGroup
           label="Split"
-          choices={catalog.fieldPatterns}
+          choices={resolved.fieldPatterns}
           value={current.fieldPattern}
+          locked={locked}
           onChange={required('fieldPattern')}
         />
         <CrestChoiceGroup
           label="Emblem"
-          choices={[
-            { id: null, label: 'No emblem' },
-            ...optionsWithRetired(catalog.emblems, current.emblem, retired?.emblem),
-          ]}
+          choices={[{ id: null, label: 'No emblem' }, ...resolved.emblems]}
           value={current.emblem}
+          locked={locked}
           onChange={(id) => change({ emblem: id })}
         />
         <CrestChoiceGroup
           label="Crest color"
           choices={colorChoices('crestColor')}
           value={current.crestColor}
+          locked={locked}
           onChange={required('crestColor')}
         />
         <CrestChoiceGroup
           label="Border color"
           choices={colorChoices('borderColor')}
           value={current.borderColor}
+          locked={locked}
           onChange={required('borderColor')}
         />
         <CrestChoiceGroup
           label="Text color"
           choices={colorChoices('textColor')}
           value={current.textColor}
+          locked={locked}
           onChange={required('textColor')}
         />
         <CrestChoiceGroup
           label="Banner shape"
-          choices={optionsWithRetired(catalog.bannerCuts, current.bannerCut, retired?.bannerCut)}
+          choices={resolved.bannerCuts}
           value={current.bannerCut}
+          locked={locked}
           onChange={required('bannerCut')}
         />
 
         <div className="crest-room__save">
-          <Button type="button" variant="secondary" onClick={tryAnother}>
+          <Button type="button" variant="secondary" onClick={tryAnother} disabled={locked}>
             Try another
           </Button>
           <Button type="button" onClick={raise} disabled={save.isPending || !textShows}>

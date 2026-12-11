@@ -3,6 +3,7 @@
  * Arrow keys move and choose (skipping options that are switched off), Home and End
  * jump, and only the chosen option sits in the tab order. Every option shows its
  * authored name; a swatch never stands alone. A switched-off option says why in words.
+ * A locked group (while a save is under way) changes nothing and says so to assistive tech.
  */
 
 import { useId, useRef } from 'react';
@@ -21,9 +22,17 @@ export interface CrestChoiceGroupProps {
   choices: CrestChoice[];
   value: string | null;
   onChange: (id: string | null) => void;
+  /** Nothing can be chosen while locked. */
+  locked?: boolean;
 }
 
-export function CrestChoiceGroup({ label, choices, value, onChange }: CrestChoiceGroupProps) {
+export function CrestChoiceGroup({
+  label,
+  choices,
+  value,
+  onChange,
+  locked = false,
+}: CrestChoiceGroupProps) {
   const headingId = useId();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const selected = choices.findIndex((choice) => choice.id === value);
@@ -31,6 +40,7 @@ export function CrestChoiceGroup({ label, choices, value, onChange }: CrestChoic
   const tabStop = selected === -1 ? Math.max(firstEnabled, 0) : selected;
 
   function move(from: number, key: string) {
+    if (locked) return false;
     const step =
       key === 'ArrowRight' || key === 'ArrowDown'
         ? 1
@@ -69,7 +79,12 @@ export function CrestChoiceGroup({ label, choices, value, onChange }: CrestChoic
       <h3 id={headingId} className="crest-group__title">
         {label}
       </h3>
-      <div role="radiogroup" aria-labelledby={headingId} className="crest-group__options">
+      <div
+        role="radiogroup"
+        aria-labelledby={headingId}
+        aria-disabled={locked || undefined}
+        className="crest-group__options"
+      >
         {choices.map((choice, index) => {
           const checked = index === selected;
           const off = Boolean(choice.disabledReason);
@@ -87,7 +102,7 @@ export function CrestChoiceGroup({ label, choices, value, onChange }: CrestChoic
               className="crest-option"
               data-checked={checked ? 'true' : 'false'}
               onClick={() => {
-                if (!off) onChange(choice.id);
+                if (!off && !locked) onChange(choice.id);
               }}
               onKeyDown={(event) => {
                 if (move(index, event.key)) event.preventDefault();

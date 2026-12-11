@@ -202,8 +202,9 @@ export const getProfile = async (req, res, next) => {
           // public projection, never this. null until she has saved one.
           avatar: user.avatar ?? null,
           // Equoria-e31ko.2 (CR-02): her own crest, the same public projection as
-          // GET /crest (allow-listed keys, retired-part render data, no ids); null until
-          // she has one or when the stored version is not one this server knows.
+          // GET /crest (allow-listed keys: the seven opaque catalog option ids, plus
+          // label and render data only for retired parts); null until she has one or
+          // when the stored version is not one this server knows.
           crest: toPublicCrest(user.stableCrest),
         },
       },

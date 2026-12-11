@@ -23,7 +23,7 @@ const offered = list => list.filter(entry => entry.released === true && entry.re
 const plain = entry => ({ id: entry.id, label: entry.label });
 
 /** Released manifest rows grouped by option id: { [id]: { [layerName]: paths } }. */
-function releasedLayers(rows, optionKey, kind) {
+export function releasedLayers(rows, optionKey, kind) {
   const grouped = {};
   for (const row of rows) {
     if (row.released !== true || row.kind !== kind || row.layer[optionKey] === undefined) {

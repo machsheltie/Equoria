@@ -128,32 +128,54 @@ export function randomCrest(
   return null;
 }
 
+/** The eight keys of a crest document, the only ones ever sent back to be saved. */
+export function documentOf(stored: CrestDocument): CrestDocument {
+  return {
+    version: stored.version,
+    shape: stored.shape,
+    fieldPattern: stored.fieldPattern,
+    emblem: stored.emblem,
+    crestColor: stored.crestColor,
+    borderColor: stored.borderColor,
+    textColor: stored.textColor,
+    bannerCut: stored.bannerCut,
+  };
+}
+
+/** Two crest documents that choose exactly the same things. */
+export function sameCrest(first: CrestDocument, second: CrestDocument): boolean {
+  const a = documentOf(first);
+  const b = documentOf(second);
+  return (Object.keys(a) as (keyof CrestDocument)[]).every((key) => a[key] === b[key]);
+}
+
 /** The crest she opens the workshop on: her stored one, else a random ready-made one. */
 export function startingCrest(
   catalog: CrestCatalogReady,
   stored: StoredCrest | null,
   random?: () => number
 ): CrestDocument | null {
-  if (stored) {
-    const { retired: _retired, ...document } = stored;
-    return document;
-  }
-  return randomCrest(catalog, random);
+  return stored ? documentOf(stored) : randomCrest(catalog, random);
 }
 
-/** An authored description built from labels, never ids (CU-12). */
+/**
+ * An authored description built from labels, never ids (CU-12). The labels come from the
+ * catalog, which `withRetiredParts` has already extended with the retired parts she holds;
+ * a stored retired label is used only for a part the document still has.
+ */
 export function describeCrest(
   catalog: CrestCatalogReady,
   document: CrestDocument,
   stored?: StoredCrest | null
 ): string {
-  const retired = stored?.retired ?? {};
+  const held = (key: keyof CrestDocument) =>
+    stored && stored[key] === document[key] ? stored.retired?.[key]?.label : undefined;
   const color = (id: string, key: 'crestColor' | 'borderColor' | 'textColor') =>
-    retired[key]?.label ?? labelOf(catalog.colors, id);
-  const shape = retired.shape?.label ?? labelOf(catalog.shapes, document.shape);
+    held(key) ?? labelOf(catalog.colors, id);
+  const shape = held('shape') ?? labelOf(catalog.shapes, document.shape);
   const split = catalog.fieldPatterns.find((entry) => entry.id === document.fieldPattern);
   const emblem = document.emblem
-    ? `a ${color(document.textColor, 'textColor')} ${retired.emblem?.label ?? labelOf(catalog.emblems, document.emblem)} on `
+    ? `a ${color(document.textColor, 'textColor')} ${held('emblem') ?? labelOf(catalog.emblems, document.emblem)} on `
     : '';
   const field = `a ${color(document.crestColor, 'crestColor')} ${shape}`;
   const border = `${color(document.borderColor, 'borderColor')} border`;
@@ -161,12 +183,76 @@ export function describeCrest(
   return `Your stable's crest: ${emblem}${field} with a ${border}${pattern}`;
 }
 
-/** The label of an option for display, falling back to retired render data she still holds. */
-export function optionsWithRetired<T extends CrestOption>(
-  options: T[],
-  currentId: string | null,
-  retired?: { label: string; swatch?: string }
-): (CrestOption & { swatch?: string })[] {
-  if (!currentId || !retired || options.some((option) => option.id === currentId)) return options;
-  return [...options, { id: currentId, label: retired.label, swatch: retired.swatch }];
+const colorFields = ['crestColor', 'borderColor', 'textColor'] as const;
+
+/**
+ * The catalog extended with the retired parts a stored crest still holds (CD-11): their
+ * labels, swatches, art paths, split masks and readability, all sent by the server. The
+ * result is for drawing the crest and for judging what is readable, so a crest that uses
+ * a retired option keeps its art and tint. It is never what "Try another" rolls from, and
+ * the workshop still offers a retired part only in the field that holds it.
+ */
+export function withRetiredParts(
+  catalog: CrestCatalogReady,
+  stored: StoredCrest | null | undefined
+): CrestCatalogReady {
+  const retired = stored?.retired;
+  if (!stored || !retired) return catalog;
+  const render = stored.retiredRender ?? {};
+  const missing = (list: { id: string }[], id: string) => !list.some((entry) => entry.id === id);
+
+  const shapes = catalog.shapes.map((shape) => {
+    const masks = render.patternMasks?.[shape.id];
+    return masks ? { ...shape, patternMasks: { ...shape.patternMasks, ...masks } } : shape;
+  });
+  if (retired.shape && missing(shapes, stored.shape)) {
+    shapes.push({
+      id: stored.shape,
+      label: retired.shape.label,
+      layers: render.shape?.layers ?? {},
+      patternMasks: render.patternMasks?.[stored.shape] ?? {},
+    });
+  }
+
+  const fieldPatterns = [...catalog.fieldPatterns];
+  if (retired.fieldPattern && missing(fieldPatterns, stored.fieldPattern)) {
+    fieldPatterns.push({
+      id: stored.fieldPattern,
+      label: retired.fieldPattern.label,
+      plain: render.fieldPattern?.plain ?? false,
+    });
+  }
+
+  const emblems = [...catalog.emblems];
+  if (retired.emblem && stored.emblem && missing(emblems, stored.emblem)) {
+    emblems.push({
+      id: stored.emblem,
+      label: retired.emblem.label,
+      layers: render.emblem?.layers ?? {},
+    });
+  }
+
+  const bannerCuts = [...catalog.bannerCuts];
+  if (retired.bannerCut && missing(bannerCuts, stored.bannerCut)) {
+    bannerCuts.push({
+      id: stored.bannerCut,
+      label: retired.bannerCut.label,
+      layers: render.bannerCut?.layers ?? {},
+    });
+  }
+
+  const colors = [...catalog.colors];
+  for (const field of colorFields) {
+    const part = retired[field];
+    if (part?.swatch && missing(colors, stored[field])) {
+      colors.push({ id: stored[field], label: part.label, swatch: part.swatch });
+    }
+  }
+
+  const unreadableOn: Record<string, string[]> = { ...catalog.unreadableOn };
+  for (const [background, texts] of Object.entries(render.unreadableOn ?? {})) {
+    unreadableOn[background] = [...new Set([...(unreadableOn[background] ?? []), ...texts])];
+  }
+
+  return { ...catalog, shapes, fieldPatterns, emblems, bannerCuts, colors, unreadableOn };
 }

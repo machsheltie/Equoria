@@ -2,7 +2,7 @@
  * The player's own crest rides in GET /auth/profile (Equoria-e31ko.2 slice 5, design CR-02).
  *
  * Real route, real equoria_test database. The profile carries the same public rendering
- * projection as GET /crest (never the raw column, no id of any kind), null until she has
+ * projection as GET /crest (never the raw column; the seven opaque option ids only), null until she has
  * a crest, and only her own. It leaves the avatar and stable name where they are.
  */
 

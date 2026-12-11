@@ -55,9 +55,36 @@ export interface CrestDocument {
   bannerCut: string;
 }
 
-/** What the server sends back for a stored crest: the document plus render data for retired parts. */
+/** The authored label (and, for a color, the display swatch) of a retired part a crest holds. */
+export interface RetiredPartLabel {
+  label: string;
+  swatch?: string;
+}
+
+/**
+ * What the active catalog no longer carries for the retired parts a crest holds, so the
+ * crest keeps drawing and the workshop keeps judging readability as the server does.
+ * Every path and list comes from the server; the browser builds none.
+ */
+export interface RetiredRender {
+  shape?: { layers: CrestShape['layers'] };
+  emblem?: { layers: CrestEmblem['layers'] };
+  bannerCut?: { layers: CrestBannerCut['layers'] };
+  fieldPattern?: { plain: boolean };
+  /** Split-pattern masks that involve a retired shape or pattern: shape id, then pattern id. */
+  patternMasks?: Record<string, Record<string, CrestTierPaths>>;
+  /** Background color id -> text colors that will not show on it, for the retired colors held. */
+  unreadableOn?: Record<string, string[]>;
+}
+
+/**
+ * What the server sends back for a stored crest: the document plus, for any retired part
+ * it still uses, the label (`retired`) and the drawing and readability data
+ * (`retiredRender`). Both are left out when nothing is retired.
+ */
 export interface StoredCrest extends CrestDocument {
-  retired?: Partial<Record<keyof CrestDocument, { label: string; swatch?: string }>>;
+  retired?: Partial<Record<keyof CrestDocument, RetiredPartLabel>>;
+  retiredRender?: RetiredRender;
 }
 
 export interface CrestCatalogDark {

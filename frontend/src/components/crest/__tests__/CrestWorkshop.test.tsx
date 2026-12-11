@@ -14,6 +14,7 @@ import CrestWorkshopPage from '../../../pages/CrestWorkshopPage';
 import { CrestEntryLink } from '../CrestEntryLink';
 import { randomCrest } from '../../../lib/utils/crestLook';
 import { ownWithCrest, ownWithoutCrest, readyCatalog, storedCrest } from './crestFixture';
+import type { OwnCrest, StoredCrest } from '../../../lib/api/crest';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -84,6 +85,17 @@ describe('crest workshop: closed until the catalog is ready', () => {
 
   it('opens the way in once the catalog is ready', async () => {
     serveReady();
+    renderWith(<CrestEntryLink />);
+    const link = await screen.findByRole('link', { name: 'Change your colors' });
+    expect(link).toHaveAttribute('href', '/profile/crest');
+  });
+
+  it('keeps the way in when the catalog cannot be read, so the workshop page can say why and retry', async () => {
+    server.use(
+      http.get(`${base}/api/v1/crest/catalog`, () =>
+        HttpResponse.json({ success: false, message: 'Something broke' }, { status: 500 })
+      )
+    );
     renderWith(<CrestEntryLink />);
     const link = await screen.findByRole('link', { name: 'Change your colors' });
     expect(link).toHaveAttribute('href', '/profile/crest');
@@ -336,5 +348,229 @@ describe('crest workshop: choosing and saving', () => {
       const blocked = readyCatalog.unreadableOn[rolled!.crestColor];
       expect(blocked).not.toContain(rolled!.textColor);
     }
+  });
+});
+
+/**
+ * A saved crest that holds options the catalog has since retired (CD-11): the server sends
+ * their labels, art, split masks and readability with the crest, and the workshop keeps
+ * drawing, showing and saving them. Real page, hooks and client; only the network is MSW.
+ */
+const art = (tier: string, id: string) => `/images/crest/${tier}/${id}.png`;
+const tiers = (id: string) => ({
+  full: art('full', id),
+  mid: art('mid', id),
+  badge: art('badge', id),
+});
+const bannerTiers = (id: string) => ({ full: art('full', id), mid: art('mid', id) });
+
+const retiredCrest: StoredCrest = {
+  ...storedCrest,
+  shape: 'shapeOld',
+  fieldPattern: 'patternOld',
+  emblem: 'emblemOld',
+  crestColor: 'colorOld',
+  borderColor: 'colorQ2',
+  textColor: 'colorQ1',
+  bannerCut: 'cutOld',
+  retired: {
+    shape: { label: 'Old oval' },
+    fieldPattern: { label: 'Old split' },
+    emblem: { label: 'Old star' },
+    crestColor: { label: 'Old teal', swatch: '#1a7070' },
+    bannerCut: { label: 'Old pennant' },
+  },
+  retiredRender: {
+    shape: { layers: { field: tiers('ofld09'), border: tiers('obrd09'), shade: tiers('oshd09') } },
+    fieldPattern: { plain: false },
+    patternMasks: {
+      shapeOld: { patternOld: tiers('omsk09') },
+      shapeQ1: { patternOld: tiers('omsk01') },
+    },
+    emblem: { layers: { emblem: tiers('oemb09') } },
+    bannerCut: { layers: { cloth: bannerTiers('oclo09'), trim: bannerTiers('otrm09') } },
+  },
+};
+
+const tintOf = (layer: Element | null) =>
+  (layer as HTMLElement | null)?.style.getPropertyValue('--identity-tint');
+
+describe('crest workshop: a crest that holds retired options', () => {
+  it('keeps drawing with the retired art and tint, and describes it in authored words', async () => {
+    serveReady({ crest: retiredCrest });
+    renderWith(<CrestWorkshopPage />);
+    const crest = await screen.findByTestId('stable-crest');
+    expect(layerNames(crest)).toEqual(['field', 'pattern', 'emblem', 'border', 'shade']);
+    const sources = Array.from(crest.querySelectorAll('img')).map((img) => img.getAttribute('src'));
+    expect(sources).toEqual([
+      '/images/crest/mid/ofld09.png',
+      '/images/crest/mid/omsk09.png',
+      '/images/crest/mid/oemb09.png',
+      '/images/crest/mid/obrd09.png',
+      '/images/crest/mid/oshd09.png',
+    ]);
+    // The retired color tints the field; the offered colors tint the rest as before.
+    expect(tintOf(crest.querySelector('[data-layer="field"]'))).toBe('#1a7070');
+    expect(tintOf(crest.querySelector('[data-layer="pattern"]'))).toBe('#d4af37');
+    expect(tintOf(crest.querySelector('[data-layer="emblem"]'))).toBe('#14213d');
+    expect(crest).toHaveAttribute(
+      'aria-label',
+      "Your stable's crest: a Midnight Navy Old star on a Old teal Old oval with a Gold border, split old split"
+    );
+    const cloth = screen.getByTestId('stable-banner').querySelector('.stable-banner__cloth');
+    expect(layerNames(cloth as HTMLElement)).toEqual(['cloth', 'trim']);
+    expect(tintOf((cloth as HTMLElement).querySelector('[data-layer="cloth"]'))).toBe('#1a7070');
+    expect(tintOf((cloth as HTMLElement).querySelector('[data-layer="trim"]'))).toBe('#d4af37');
+  });
+
+  it('shows each retired option she holds as chosen, in its own field only', async () => {
+    serveReady({ crest: retiredCrest });
+    renderWith(<CrestWorkshopPage />);
+    const group = async (name: string) => within(await screen.findByRole('radiogroup', { name }));
+    for (const [name, label] of [
+      ['Crest shape', 'Old oval'],
+      ['Split', 'Old split'],
+      ['Emblem', 'Old star'],
+      ['Crest color', 'Old teal'],
+      ['Banner shape', 'Old pennant'],
+    ] as const) {
+      expect((await group(name)).getByRole('radio', { name: new RegExp(label) })).toHaveAttribute(
+        'aria-checked',
+        'true'
+      );
+    }
+    // The retired crest color is not offered as a border or text color.
+    for (const name of ['Border color', 'Text color']) {
+      expect(
+        (await group(name)).queryByRole('radio', { name: /Old teal/ })
+      ).not.toBeInTheDocument();
+    }
+    expect(document.body.textContent).not.toMatch(/shapeOld|colorOld|patternOld|emblemOld|cutOld/);
+  });
+
+  it('saves her unchanged crest, sending the eight document keys and nothing else', async () => {
+    const saved = serveReady({ crest: retiredCrest });
+    const user = userEvent.setup();
+    renderWith(<CrestWorkshopPage />);
+    const button = await screen.findByRole('button', { name: 'Raise these colors' });
+    expect(button).toBeEnabled();
+    expect(
+      screen.queryByText("That text color won't show up on this crest")
+    ).not.toBeInTheDocument();
+    await user.click(button);
+    await screen.findByRole('status');
+    expect(saved).toEqual([
+      {
+        version: 1,
+        shape: 'shapeOld',
+        fieldPattern: 'patternOld',
+        emblem: 'emblemOld',
+        crestColor: 'colorOld',
+        borderColor: 'colorQ2',
+        textColor: 'colorQ1',
+        bannerCut: 'cutOld',
+      },
+    ]);
+  });
+
+  it('does not offer text colors that will not show on a retired crest color', async () => {
+    const own: OwnCrest = {
+      crest: {
+        ...retiredCrest,
+        fieldPattern: 'patternQ1',
+        retired: { ...retiredCrest.retired, fieldPattern: undefined },
+        retiredRender: { ...retiredCrest.retiredRender, unreadableOn: { colorOld: ['colorQ3'] } },
+      },
+    };
+    serveReady(own);
+    renderWith(<CrestWorkshopPage />);
+    const text = within(await screen.findByRole('radiogroup', { name: 'Text color' }));
+    expect(text.getByRole('radio', { name: /Ivory/ })).toHaveAttribute('aria-disabled', 'true');
+    expect(text.getByRole('radio', { name: /Ivory/ })).toHaveTextContent(
+      "Won't show on this crest"
+    );
+    expect(text.getByRole('radio', { name: /Gold/ })).not.toHaveAttribute('aria-disabled');
+    expect(screen.getByRole('button', { name: 'Raise these colors' })).toBeEnabled();
+  });
+
+  it('keeps a retired text color chosen, judges it with the server data, and moves off it when it stops showing', async () => {
+    const own: OwnCrest = {
+      crest: {
+        ...storedCrest,
+        textColor: 'colorOld',
+        retired: { textColor: { label: 'Old white', swatch: '#ffffff' } },
+        // The server's own answer: white text does not show on gold.
+        retiredRender: { unreadableOn: { colorQ2: ['colorOld'] } },
+      },
+    };
+    const saved = serveReady(own);
+    const user = userEvent.setup();
+    renderWith(<CrestWorkshopPage />);
+    const text = within(await screen.findByRole('radiogroup', { name: 'Text color' }));
+    expect(text.getByRole('radio', { name: /Old white/ })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('button', { name: 'Raise these colors' })).toBeEnabled();
+    // The retired text color is not offered as a crest or border color.
+    expect(
+      within(screen.getByRole('radiogroup', { name: 'Crest color' })).queryByRole('radio', {
+        name: /Old white/,
+      })
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      within(screen.getByRole('radiogroup', { name: 'Crest color' })).getByRole('radio', {
+        name: 'Gold',
+      })
+    );
+    expect(text.getByRole('radio', { name: /Old white/ })).toHaveAttribute('aria-disabled', 'true');
+    expect(text.getByRole('radio', { name: /Midnight Navy/ })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    );
+    await user.click(screen.getByRole('button', { name: 'Raise these colors' }));
+    await screen.findByRole('status');
+    expect(saved[0]).toMatchObject({ crestColor: 'colorQ2', textColor: 'colorQ1' });
+  });
+});
+
+describe('crest workshop: a save under way', () => {
+  it('locks the choices until the answer arrives, then says saved of the crest that was sent', async () => {
+    const saved = serveReady();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.put(`${base}/api/v1/crest`, async ({ request }) => {
+        const body = await request.json();
+        saved.push(body);
+        await gate;
+        return HttpResponse.json({ success: true, message: 'Crest saved', data: { crest: body } });
+      })
+    );
+    const user = userEvent.setup();
+    renderWith(<CrestWorkshopPage />);
+    await user.click(await screen.findByRole('button', { name: 'Raise these colors' }));
+    await screen.findByRole('button', { name: 'Saving...' });
+
+    // While it is sent she cannot change what is shown, so nothing else can be called saved.
+    await user.click(screen.getByRole('radio', { name: 'Oval' }));
+    expect(screen.getByRole('radio', { name: 'Classic shield' })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    );
+    expect(screen.getByRole('radio', { name: 'Oval' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('button', { name: 'Try another' })).toBeDisabled();
+
+    release();
+    expect(await screen.findByRole('status')).toHaveTextContent('Your colors are raised.');
+    expect(saved).toEqual([storedCrest]);
+    expect(screen.getByRole('radio', { name: 'Classic shield' })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    );
+
+    // Changing the shown crest afterwards takes the "saved" message back.
+    await user.click(screen.getByRole('radio', { name: 'Oval' }));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });

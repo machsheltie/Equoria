@@ -6,9 +6,10 @@
  * text around it, wraps rather than being cut, and is never given an ellipsis.
  */
 
+import { useMemo } from 'react';
 import { TintedLayer } from '@/components/identity/TintedLayer';
 import type { CrestCatalogReady, CrestDocument, StoredCrest } from '@/lib/api/crest';
-import { bannerLayers } from '@/lib/utils/crestLook';
+import { bannerLayers, withRetiredParts } from '@/lib/utils/crestLook';
 import { StableCrest } from './StableCrest';
 import '@/styles/crest.css';
 
@@ -21,9 +22,10 @@ export interface StableBannerProps {
 }
 
 export function StableBanner({ catalog, document, stored, stableName }: StableBannerProps) {
-  const layers = bannerLayers(catalog, document, 'mid');
+  const resolved = useMemo(() => withRetiredParts(catalog, stored), [catalog, stored]);
+  const layers = bannerLayers(resolved, document, 'mid');
   const name = stableName?.trim() ?? '';
-  const textTint = catalog.colors.find((color) => color.id === document.textColor)?.swatch;
+  const textTint = resolved.colors.find((color) => color.id === document.textColor)?.swatch;
   return (
     <div className="stable-banner" data-testid="stable-banner">
       <div className="stable-banner__cloth" aria-hidden="true">

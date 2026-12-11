@@ -5,9 +5,10 @@
  * document draws nothing, unless it is her own view and the catalog has the placeholder.
  */
 
+import { useMemo } from 'react';
 import { TintedLayer } from '@/components/identity/TintedLayer';
 import type { CrestCatalogReady, CrestDocument, CrestTier, StoredCrest } from '@/lib/api/crest';
-import { crestLayers, describeCrest } from '@/lib/utils/crestLook';
+import { crestLayers, describeCrest, withRetiredParts } from '@/lib/utils/crestLook';
 import '@/styles/crest.css';
 
 export interface StableCrestProps {
@@ -16,7 +17,7 @@ export interface StableCrestProps {
   tier?: CrestTier;
   /** Her own view: a missing crest shows the plain shield ("No crest yet"). */
   own?: boolean;
-  /** The stored crest, for the labels of retired parts. */
+  /** The stored crest, for the art, tint and labels of any retired part it still holds. */
   stored?: StoredCrest | null;
   /** Empty alt text, for a crest that sits beside a visible player name. */
   decorative?: boolean;
@@ -30,6 +31,8 @@ export function StableCrest({
   stored,
   decorative = false,
 }: StableCrestProps) {
+  // A retired option keeps its art and tint: the server sends them with the crest.
+  const resolved = useMemo(() => withRetiredParts(catalog, stored), [catalog, stored]);
   if (!document) {
     const shield = own ? catalog.placeholderShield?.[tier] : undefined;
     if (!shield) return null;
@@ -44,12 +47,12 @@ export function StableCrest({
       </div>
     );
   }
-  const layers = crestLayers(catalog, document, tier);
+  const layers = crestLayers(resolved, document, tier);
   return (
     <div
       className={`stable-crest stable-crest--${tier}`}
       role={decorative ? 'presentation' : 'img'}
-      aria-label={decorative ? undefined : describeCrest(catalog, document, stored)}
+      aria-label={decorative ? undefined : describeCrest(resolved, document, stored)}
       data-testid="stable-crest"
     >
       {layers.length === 0 && <div className="stable-crest__plain" aria-hidden="true" />}
