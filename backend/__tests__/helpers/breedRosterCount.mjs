@@ -58,6 +58,7 @@
  * 'Misaki horse' -> 359; Equoria-0lhhk (2026-12-11) added
  * 'Australian Riding Pony' -> 360; Equoria-44y94 (2026-12-14) added
  * 'New Forest pony' -> 361; Equoria-1oclg (2026-12-14) added
- * 'Quarter Pony' -> 362; Equoria-3x5fh (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Quarter Pony' -> 362; Equoria-3x5fh (2026-12-14) added
+ * 'Basuto Pony' -> 363; Equoria-4z5jn (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 362;
+export const breedRosterCount = 363;
