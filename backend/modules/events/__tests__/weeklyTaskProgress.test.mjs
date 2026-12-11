@@ -50,7 +50,8 @@ describe('weeklyTaskSubjectKey', () => {
 
   it('keys each other kind by the thing done', () => {
     expect(weeklyTaskSubjectKey('trainHorse', { horseId: 7 })).toBe('horse:7');
-    expect(weeklyTaskSubjectKey('enterShows', { showId: 3, horseId: 7 })).toBe('show:3:horse:7');
+    expect(weeklyTaskSubjectKey('enterShows', { showId: 3, horseId: 7 })).toBe('show:3');
+    expect(weeklyTaskSubjectKey('enterShows', { showId: 3, horseId: 8 })).toBe('show:3');
     expect(weeklyTaskSubjectKey('shoeHorse', { horseId: 7 })).toBe('horse:7');
     expect(weeklyTaskSubjectKey('breedMare', { damId: 9 })).toBe('dam:9');
     expect(weeklyTaskSubjectKey('hostShow', { showId: 3 })).toBe('show:3');
@@ -61,7 +62,7 @@ describe('weeklyTaskSubjectKey', () => {
   it('refuses an unknown kind or missing details rather than guessing', () => {
     expect(() => weeklyTaskSubjectKey('buyHorse', {})).toThrow(RangeError);
     expect(() => weeklyTaskSubjectKey('trainHorse', {})).toThrow(TypeError);
-    expect(() => weeklyTaskSubjectKey('enterShows', { showId: 3 })).toThrow(TypeError);
+    expect(() => weeklyTaskSubjectKey('enterShows', { horseId: 3 })).toThrow(TypeError);
     expect(() => weeklyTaskSubjectKey('groomDays', { at: 'not a date' })).toThrow(TypeError);
   });
 });
@@ -249,6 +250,24 @@ describe('evaluateWeeklyProgress unlock (any 4 of 5)', () => {
     // Events may arrive in any order; the week's result does not depend on it.
     const unordered = [groomEvent(11), groomEvent(7), groomEvent(10), groomEvent(8), groomEvent(9)];
     expect(byKind(evaluate(unordered), 'groomDays').done).toBe(true);
+  });
+
+  it('counts a show once whatever horses entered it, including rows recorded under the old show-and-horse key', () => {
+    const start = new Date('2026-12-14T12:00:00Z');
+    const day = n => new Date(start.getTime() + n * 86_400_000);
+    const evaluate = events =>
+      evaluateWeeklyProgress({
+        weekKey: '2026-12-14',
+        tasks: [{ position: 1, kind: 'enterShows', target: 3 }],
+        unlockCount: 1,
+        userId,
+        events: events.map((subjectKey, n) => ({ userId, kind: 'enterShows', subjectKey, at: day(n) })),
+      }).tasks[0];
+    // Old rows: three horses in one show is one show.
+    expect(evaluate(['show:5:horse:1', 'show:5:horse:2', 'show:5:horse:3'])).toMatchObject({ count: 1, done: false });
+    // Old and new rows for the same show are one show; a different show is another.
+    expect(evaluate(['show:5:horse:1', 'show:5', 'show:6:horse:9'])).toMatchObject({ count: 2, done: false });
+    expect(evaluate(['show:5:horse:1', 'show:6:horse:1', 'show:7'])).toMatchObject({ count: 3, done: true });
   });
 
   it('lets a baseline stable earn the reward every week by doing only the four baseline tasks', () => {

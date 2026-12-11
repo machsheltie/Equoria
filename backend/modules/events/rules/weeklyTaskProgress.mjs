@@ -19,8 +19,8 @@ import { weeklyTaskWeekBounds } from './weeklyTaskWeek.mjs';
 const subjectBuilders = {
   groomDays: ({ at }) => gameDateKey(requireInstant(at, 'at')),
   trainHorse: ({ horseId }) => `horse:${requireId(horseId, 'horseId')}`,
-  enterShows: ({ showId, horseId }) =>
-    `show:${requireId(showId, 'showId')}:horse:${requireId(horseId, 'horseId')}`,
+  // One show counts once however many of the player's horses are entered in it.
+  enterShows: ({ showId }) => `show:${requireId(showId, 'showId')}`,
   shoeHorse: ({ horseId }) => `horse:${requireId(horseId, 'horseId')}`,
   breedMare: ({ damId }) => `dam:${requireId(damId, 'damId')}`,
   hostShow: ({ showId }) => `show:${requireId(showId, 'showId')}`,
@@ -45,10 +45,10 @@ function requireInstant(value, name) {
 
 /**
  * The key that makes repeating the same thing count once: the Eastern game day
- * for grooming, the horse for training, shoeing and tests, the show and horse
- * for an entry, and so on.
+ * for grooming, the horse for training, shoeing and tests, the show for an
+ * entry (any number of horses in one show is one show), and so on.
  * @param {string} kind
- * @param {object} details - { at } for grooming; { horseId } / { showId, horseId } / { damId } / { showId } / { resultId } otherwise
+ * @param {object} details - { at } for grooming; { horseId } / { showId } / { damId } / { showId } / { resultId } otherwise
  * @returns {string}
  */
 export function weeklyTaskSubjectKey(kind, details = {}) {
@@ -56,6 +56,17 @@ export function weeklyTaskSubjectKey(kind, details = {}) {
     throw new RangeError(`Unknown weekly task kind: ${String(kind)}`);
   }
   return subjectBuilders[kind](details);
+}
+
+/**
+ * Entry rows recorded before the key lost its horse look like `show:<id>:horse:<id>`.
+ * Read them as the show alone so a week that holds old rows still counts shows, not
+ * entries.
+ */
+function countedSubjectKey(event) {
+  return event.kind === 'enterShows'
+    ? event.subjectKey.replace(/:horse:[^:]*$/, '')
+    : event.subjectKey;
 }
 
 /** The instant that decides which week an event counts in. */
@@ -111,9 +122,10 @@ export function evaluateWeeklyProgress({ weekKey, tasks, unlockCount, userId, ev
       continue;
     }
     const subjects = firstSeen.get(event.kind) ?? new Map();
-    const earlier = subjects.get(event.subjectKey);
+    const subjectKey = countedSubjectKey(event);
+    const earlier = subjects.get(subjectKey);
     if (earlier === undefined || instantMs < earlier) {
-      subjects.set(event.subjectKey, instantMs);
+      subjects.set(subjectKey, instantMs);
     }
     firstSeen.set(event.kind, subjects);
   }

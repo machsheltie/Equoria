@@ -33,7 +33,8 @@ import { birthDateForAge } from '../../utils/horseAge.mjs';
 import { assignTestTrainer, cleanupTestTrainers } from '../../tests/helpers/assignTrainer.mjs';
 import { ensureGrowthProfileTx } from '../../services/staffGrowthService.mjs';
 import { gameDateKey } from '../../utils/gameTime.mjs';
-import { weeklyTaskKinds, weeklyTaskWeekKey } from '../../modules/events/index.mjs';
+import { weeklyTaskKinds, weeklyTaskWeekKey, evaluateWeeklyProgress } from '../../modules/events/index.mjs';
+import { competitionDateOfBirth, giveEligibleRider } from '../helpers/eligibleCompetitor.mjs';
 import { shoeHorse } from '../../modules/economy/farrier/controllers/farrierController.mjs';
 import { groomHorse } from '../../modules/grooms/services/groomCareService.mjs';
 import { trainHorse } from '../../modules/training/controllers/trainingController.mjs';
@@ -445,7 +446,7 @@ describe('the real actions record weekly task progress inside their own transact
     expect(res.statusCode).toBe(201);
     const stored = await rowsFor(entrant.owner.id, 'enterShows');
     expect(stored).toHaveLength(1);
-    expect(stored[0].subjectKey).toBe(`show:${showId}:horse:${entrant.horse.id}`);
+    expect(stored[0].subjectKey).toBe(`show:${showId}`);
     expectInCurrentWeek(stored[0]);
     // The host's own hostShow row came from createShow, not from the entry.
     expect(await rowsFor(creator.id, 'hostShow')).toHaveLength(1);
@@ -457,6 +458,66 @@ describe('the real actions record weekly task progress inside their own transact
     expect(await prisma.showEntry.count({ where: { showId, userId: other.owner.id } })).toBe(0);
     expect(await allRowsFor(other.owner.id)).toHaveLength(0);
   }, 60000);
+
+  it('enterShowTx (enterShows): three horses of one player in one show count as 1 show; three shows count as 3', async () => {
+    const { showId } = await fx.createFundedShow({ prize: 0, entryFee: 0 });
+    const first = await fx.makeEntrant(0);
+    const owner = first.owner;
+    const extraHorses = [];
+    const extraRiderIds = [];
+    try {
+      for (let i = 0; i < 2; i++) {
+        const horse = await makeMare(owner.id, {
+          dateOfBirth: competitionDateOfBirth(),
+          age: 7,
+          speed: 60,
+          stamina: 60,
+          agility: 60,
+          balance: 60,
+          precision: 60,
+          boldness: 60,
+        });
+        await giveEligibleRider(prisma, { horseId: horse.id, userId: owner.id }, extraRiderIds);
+        extraHorses.push(horse);
+      }
+      for (const horse of [first.horse, ...extraHorses]) {
+        const res = await fx.enter(showId, { owner, horse });
+        expect(res.statusCode).toBe(201);
+      }
+      expect(await prisma.showEntry.count({ where: { showId, userId: owner.id } })).toBe(3);
+      const oneShow = await rowsFor(owner.id, 'enterShows');
+      expect(oneShow.map(r => r.subjectKey)).toEqual([`show:${showId}`]);
+
+      const more = [];
+      for (let i = 0; i < 2; i++) {
+        const next = await fx.createFundedShow({ prize: 0, entryFee: 0 });
+        more.push(next.showId);
+        const res = await fx.enter(next.showId, first);
+        expect(res.statusCode).toBe(201);
+      }
+      const threeShows = await rowsFor(owner.id, 'enterShows');
+      expect(threeShows.map(r => r.subjectKey).sort()).toEqual([showId, ...more].map(id => `show:${id}`).sort());
+      const progress = evaluateWeeklyProgress({
+        weekKey: currentSet.weekKey,
+        tasks: [{ position: 1, kind: 'enterShows', target: 3 }],
+        unlockCount: 1,
+        userId: owner.id,
+        events: threeShows.map(r => ({
+          userId: r.userId,
+          kind: 'enterShows',
+          subjectKey: r.subjectKey,
+          at: r.occurredAt,
+        })),
+      });
+      expect(progress.tasks[0]).toMatchObject({ count: 3, done: true });
+    } finally {
+      // These extra horses belong to the owner the fixture deletes first: remove them here.
+      const extraHorseIds = extraHorses.map(h => h.id);
+      await prisma.showEntry.deleteMany({ where: { horseId: { in: extraHorseIds } } });
+      await prisma.rider.deleteMany({ where: { id: { in: extraRiderIds } } });
+      await prisma.horse.deleteMany({ where: { id: { in: extraHorseIds } } });
+    }
+  }, 90000);
 
   it('ridden settlement (topThreeFinish): placings 1 to 3 count in the results week, the 4th does not', async () => {
     const fee = 10;

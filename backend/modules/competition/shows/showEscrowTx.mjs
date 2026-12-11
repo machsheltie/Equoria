@@ -180,12 +180,12 @@ export function enterShowTx(
           },
         });
 
-        // Equoria-m1wpx: the weekly "enter 3 shows" task counts this entry.
+        // Equoria-m1wpx: the weekly "enter 3 shows" task counts the show, not the
+        // entry: further horses of the same player in this show add nothing.
         await recordWeeklyTaskProgressTx(tx, {
           userId,
           kind: 'enterShows',
           showId,
-          horseId,
           at: entry.createdAt,
         });
 

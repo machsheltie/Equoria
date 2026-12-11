@@ -149,11 +149,14 @@ describe('weekly task recorder (Equoria-m1wpx)', () => {
     const first = await record(playerA.id, { kind: 'enterShows', showId: 70, horseId: 1, at: at(6) });
     const again = await record(playerA.id, { kind: 'enterShows', showId: 70, horseId: 1, at: at(7) });
     const otherHorse = await record(playerA.id, { kind: 'enterShows', showId: 70, horseId: 2, at: at(7) });
+    const otherShow = await record(playerA.id, { kind: 'enterShows', showId: 71, horseId: 1, at: at(7) });
     expect(first.recorded).toBe(true);
     expect(again).toMatchObject({ recorded: false, reason: 'alreadyCounted' });
-    expect(otherHorse.recorded).toBe(true);
-    const entryRows = (await rows(playerA.id)).filter(r => r.subjectKey.startsWith('show:70:'));
-    expect(entryRows.map(r => r.subjectKey).sort()).toEqual(['show:70:horse:1', 'show:70:horse:2']);
+    // A second horse in the same show is the same show (Equoria-m1wpx: "enter 3 shows" = 3 shows).
+    expect(otherHorse).toMatchObject({ recorded: false, reason: 'alreadyCounted' });
+    expect(otherShow.recorded).toBe(true);
+    const entryRows = (await rows(playerA.id)).filter(r => /^show:7[01]/.test(r.subjectKey));
+    expect(entryRows.map(r => r.subjectKey).sort()).toEqual(['show:70', 'show:71']);
   });
 
   it('counts grooming once per Eastern day, not per press and not per UTC day', async () => {
