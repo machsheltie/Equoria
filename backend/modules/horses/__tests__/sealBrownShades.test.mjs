@@ -167,9 +167,11 @@ describe('breeds that can be seal brown roll every shade from their seed file', 
 
   // Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): "Any breed that carries bay should carry
   // seal." Old contract (2026-12-10, Equoria-5okvg): only the Abaga, the Saddlebred and the Morgan
-  // could be seal brown. Now every breed but the black-only Arabo-Friesian carries At and lists
-  // Seal Brown shades.
-  it('every breed but the black-only Arabo-Friesian can be seal brown and lists Seal Brown shades', () => {
+  // could be seal brown. Now every breed that carries bay carries At and lists Seal Brown shades.
+  // A breed with no bay (Agouti a/a only, so every horse is black-based) has nothing to carry seal
+  // on; those breeds are named here one by one, and each must really be black-only.
+  const blackOnlyBreeds = ['Arabo-Friesian.txt', 'Carrossier noir du Cotentin.txt', 'Esperia Pony.txt'];
+  it('every breed but the named black-only breeds can be seal brown and lists Seal Brown shades', () => {
     const lacksAt = [];
     const lacksSealBrown = [];
     for (const file of readdirSync(breedsDir)) {
@@ -181,8 +183,11 @@ describe('breeds that can be seal brown roll every shade from their seed file', 
         lacksSealBrown.push(file);
       }
     }
-    expect(lacksAt.sort()).toEqual(['Arabo-Friesian.txt']);
-    expect(lacksSealBrown.sort()).toEqual(['Arabo-Friesian.txt']);
+    expect(lacksAt.sort()).toEqual(blackOnlyBreeds);
+    expect(lacksSealBrown.sort()).toEqual(blackOnlyBreeds);
+    for (const file of blackOnlyBreeds) {
+      expect([file, seedProfile(file.replace(/\.txt$/, '')).allowedAlleles.A_Agouti]).toEqual([file, ['a/a']]);
+    }
   });
 });
 
