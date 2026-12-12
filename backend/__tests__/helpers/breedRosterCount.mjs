@@ -135,6 +135,7 @@
  * 'Venezuelan Criollo horse' -> 436; Equoria-89nld (2026-12-15) added.
  * 'Welara' -> 437; Equoria-9t0au (2026-12-14) added.
  * 'Spanish Norman' -> 438; Equoria-dxuby (2026-12-15) added.
- * 'Turkoman horse' -> 439; Equoria-cruak (2026-12-15) added. Each further 'Add <breed>' bead adds one here.
+ * 'Turkoman horse' -> 439; Equoria-cruak (2026-12-15) added.
+ * 'Yorkshire Coach Horse' -> 440; Equoria-in9yu (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 439;
+export const breedRosterCount = 440;
