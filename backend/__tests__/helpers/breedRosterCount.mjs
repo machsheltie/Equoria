@@ -144,6 +144,7 @@
  * 'Sumbawa Pony' -> 445; Equoria-zp3pm (2026-12-15) added.
  * 'Spanish Sport Horse' -> 446; Equoria-zcpk4 (2026-12-15) added.
  * 'Gayoe' -> 447; Equoria-a8ol3 (2026-12-15) added.
- * 'Narym Pony' -> 448; Equoria-5xth0 (2026-12-15) added. Each further 'Add <breed>' bead adds one here.
+ * 'Narym Pony' -> 448; Equoria-5xth0 (2026-12-15) added.
+ * 'Garron' -> 449; Equoria-9mkgj (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 448;
+export const breedRosterCount = 449;
