@@ -1,0 +1,137 @@
+-- Equoria-vrfd1. Camargue horse (Rhone delta, French Camargue studbook; FEI breed profile). The
+-- selection programme specifies grey: whitish-grey adults with dark skin, darker foals and
+-- fleabitten or roan-looking stages, with exceptional feet in marshy ground. The bead's coat odds
+-- (Grey 100) and the other numbers are game estimates, never observations, and never shown to players.
+-- Coat configuration: every starting horse is grey. G_Gray allows only G/g and G/G (0.30 / 0.70, a
+-- documented default: the studbook gives no genotype split and the choice changes no phenotype), so
+-- no horse can be anything but grey. The base colour under the grey is tracked on its own locus
+-- and not shown: E_Extension allows only E/E and A_Agouti only a/a, so the hidden base is black,
+-- which matches the dark foals the bead describes. KNOWN COST (queued as an owner question): the
+-- breed has no bay or chestnut base and no At (seal brown) allele. A bay or seal base under grey
+-- could never be seen, and the shared test that every bay breed rolls a visible seal brown horse
+-- cannot be met by a breed whose every horse is grey; the breed is therefore on the black-only
+-- list in sealBrownShades.test.mjs. Grey shows through the shared grey names and the grey progression
+-- (dark juvenile, dappled, light mature grey, fleabites), so no shadeBias map is needed beyond Black.
+-- No dun, cream, roan, pinto, white, splash or leopard allele is allowed, so no white coat is rolled
+-- and no white-gene question applies. bayBlackDistribution is 500 (the median prior): no horse of the
+-- breed can be bay, so the axis is moot; it is marked derived so the seed-data audit keeps its
+-- fixed list of unknown means. White markings: the bead gives none, so the game default is a
+-- plain face (none 70 / star 14 / strip 8 / blaze 3 / snip 5) and a 15% chance of a marked leg
+-- (coronet / pastern / sock / stocking 45 / 30 / 15 / 10), at most two legs. Breeding keeps any
+-- non-lethal genotype whose alleles both belong to the breed, so two G/g parents can foal a g/g
+-- non-grey horse (an ordinary coat; this seed file does not rule it out). Not gaited (the
+-- research names no extra gait). Default discipline Team Penning. appearanceTendencyMeans are
+-- ruleComputedMeans on this profile, status derived.
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('Camargue horse', 'Team Penning', $json${
+  "allowedAlleles": {
+    "E_Extension": ["E/E"],
+    "A_Agouti": ["a/a"],
+    "Cr_Cream": ["n/n"],
+    "D_Dun": ["nd2/nd2"],
+    "Z_Silver": ["n/n"],
+    "Ch_Champagne": ["n/n"],
+    "G_Gray": ["G/g", "G/G"],
+    "Rn_Roan": ["rn/rn"],
+    "W_DominantWhite": ["w/w"],
+    "TO_Tobiano": ["to/to"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
+    "SW_SplashWhite": ["n/n"],
+    "LP_LeopardComplex": ["lp/lp"],
+    "PATN1_Pattern1": ["patn1/patn1"],
+    "EDXW": ["n/n"],
+    "MFSD12_Mushroom": ["N/N"],
+    "Prl_Pearl": ["n/n"],
+    "BR1_Brindle1": ["n/n"]
+  },
+  "disallowedCombinations": {},
+  "alleleWeights": {
+    "E_Extension": {"E/E": 1.0},
+    "A_Agouti": {"a/a": 1.0},
+    "Cr_Cream": {"n/n": 1.0},
+    "D_Dun": {"nd2/nd2": 1.0},
+    "Z_Silver": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 1.0},
+    "G_Gray": {"G/g": 0.30, "G/G": 0.70},
+    "Rn_Roan": {"rn/rn": 1.0},
+    "W_DominantWhite": {"w/w": 1.0},
+    "TO_Tobiano": {"to/to": 1.0},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 1.0},
+    "PATN1_Pattern1": {"patn1/patn1": 1.0},
+    "EDXW": {"n/n": 1.0},
+    "MFSD12_Mushroom": {"N/N": 1.0},
+    "Prl_Pearl": {"n/n": 1.0},
+    "BR1_Brindle1": {"n/n": 1.0}
+  },
+  "markingBias": {
+    "face": {"none": 0.70, "star": 0.14, "strip": 0.08, "blaze": 0.03, "snip": 0.05},
+    "legsGeneralProbability": 0.15,
+    "legSpecificProbabilities": {
+      "coronet": 0.45, "pastern": 0.30, "sock": 0.15, "stocking": 0.10
+    },
+    "maxLegsMarked": 2
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.15,
+    "flaxen": 0.05,
+    "pangare": 0.05,
+    "rabicano": 0.04
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 500, "status": "derived"},
+    "sooty": {"value": 396, "status": "derived"},
+    "pangare": {"value": 336, "status": "derived"},
+    "flaxen": {"value": 336, "status": "derived"}
+  },
+  "shadeBias": {
+    "Black": {"standard": 0.77, "faded": 0.23}
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 1.0,
+    "snowflakeProbabilityMultiplier": 0.0,
+    "frostProbabilityMultiplier": 0.0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": { "mean": 67, "stdDev": 7 },
+      "neck": { "mean": 69, "stdDev": 7 },
+      "shoulders": { "mean": 68, "stdDev": 7 },
+      "back": { "mean": 75, "stdDev": 6 },
+      "hindquarters": { "mean": 79, "stdDev": 6 },
+      "legs": { "mean": 82, "stdDev": 6 },
+      "hooves": { "mean": 92, "stdDev": 5 },
+      "topline": { "mean": 72, "stdDev": 7 }
+    },
+    "gaits": {
+      "walk": { "mean": 82, "stdDev": 7 },
+      "trot": { "mean": 73, "stdDev": 8 },
+      "canter": { "mean": 76, "stdDev": 8 },
+      "gallop": { "mean": 76, "stdDev": 8 },
+      "gaiting": null
+    },
+    "isGaitedBreed": false
+  },
+  "temperamentWeights": {
+    "Spirited": 8,
+    "Nervous": 3,
+    "Calm": 9,
+    "Bold": 17,
+    "Steady": 16,
+    "Willing": 15,
+    "Independent": 13,
+    "Reactive": 6,
+    "Stubborn": 6,
+    "Driven": 5,
+    "Lazy": 1,
+    "Aggressive": 1
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();

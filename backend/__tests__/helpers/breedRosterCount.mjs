@@ -116,6 +116,7 @@
  * 'German Trotter' -> 417; Equoria-tklgj (2026-12-14) added.
  * 'Marajoara' -> 418; Equoria-sog0f (2026-12-14) added.
  * 'Pónei da Terceira' -> 419; Equoria-uzsr7 (2026-12-14) added.
- * 'Merlerault' -> 420; Equoria-vopqi (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Merlerault' -> 420; Equoria-vopqi (2026-12-14) added.
+ * 'Camargue horse' -> 421; Equoria-vrfd1 (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 420;
+export const breedRosterCount = 421;

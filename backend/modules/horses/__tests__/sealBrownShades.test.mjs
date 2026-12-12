@@ -170,7 +170,12 @@ describe('breeds that can be seal brown roll every shade from their seed file', 
   // could be seal brown. Now every breed that carries bay carries At and lists Seal Brown shades.
   // A breed with no bay (Agouti a/a only, so every horse is black-based) has nothing to carry seal
   // on; those breeds are named here one by one, and each must really be black-only.
-  const blackOnlyBreeds = ['Arabo-Friesian.txt', 'Carrossier noir du Cotentin.txt', 'Esperia Pony.txt'];
+  const blackOnlyBreeds = [
+    'Arabo-Friesian.txt',
+    'Camargue horse.txt',
+    'Carrossier noir du Cotentin.txt',
+    'Esperia Pony.txt',
+  ];
   it('every breed but the named black-only breeds can be seal brown and lists Seal Brown shades', () => {
     const lacksAt = [];
     const lacksSealBrown = [];
