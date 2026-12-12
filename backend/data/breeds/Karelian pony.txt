@@ -1,0 +1,325 @@
+-- Equoria-ghr7l. Karelian pony: the Karelian local small horse or pony of north-western Russia (Karelia),
+-- a hardy northern landrace now the subject of gene-pool conservation work. The research (an Arctic
+-- gene-pool conservation paper) reports variable coats without usable labels or counts, and the
+-- historical pony and the conservation nucleus are not yet separated into a closed registry, so no coat
+-- sample was verified and the odds below are game estimates, never observations and never shown to
+-- players. This is the one Karelian entry; no breed already in the roster is the same population (the
+-- Finnhorse and the Russian breeds on file are separate studbooks).
+--
+-- Coat targets (share of ALL horses, exclusive categories, sum 100): the bead gives Unknown 100%, so the
+-- whole coat follows the Q-DESK-660 default A, pending the owner's answer: Bay 50 / Chestnut 25 / Black 15 /
+-- Gray 10, with the bay including the seal brown 20% At split (Q-DESK-672), no patterns and no dilutions.
+-- Solved in this order: gray (G/g 0.10, hides everything under it), then the plain base pool of 90 per
+-- cent: e/e 0.2778 = 25 / 90, a/a 0.2308 = 15 / 65 over the non-chestnut share. The bead lists no dun,
+-- roan, cream, pinto, leopard, silver, champagne or white, so none is allowed (no white coat is allowed,
+-- so the dominant-white question Q-DESK-612 does not arise). The fit reaches every coat above, so there
+-- is no documented cost.
+--
+-- Seal brown (owner ruling 2026-12-11, Q-DESK-672): 20% of the A copies became At with the standard
+-- split (A/A 0.64p, A/At 0.32p, At/At 0.04p; A/a 0.8q, At/a 0.2q; p : q = 1 : 2 of the non-black
+-- share). 14.67% of the bay families (At/At and At/a) roll as seal brown, so the bay coats keep 85.33%
+-- of the bay share and the Bay 50 target is the bay + seal brown total. Seal Brown carries all seven
+-- shades at 0.143. Modifiers on the seal brown base: the breed has no dun, cream or roan, so there is no
+-- Seal Dun, no Seal Buckskin, no Seal Brown Dunskin and no Seal Brown Roan, and no claim that a roan is
+-- Bay Roan. Gray hides the base coat entirely, seal brown included.
+--
+-- Shade weights are the standard documented defaults for an unknown coat share: Bay 0.49 / 0.09 / 0.12 /
+-- 0.09 / 0.16 / 0.05 (Standard, Golden, Blood, Copper, Mahogany, Honey), Chestnut 0.29 / 0.32 / 0.11 /
+-- 0.07 / 0.21 (Dark and Liver Chestnut share the dark key), Black 0.77 / 0.23. Wild Bay is 0 (no sourced
+-- low black-point evidence), so it has no shade weight.
+--
+-- Looks only: genetics carry no health effect here (owner ruling) and no foal dies. Breeding keeps any
+-- non-lethal genotype whose alleles both belong to the breed even when it is not in the starting list,
+-- so two grays can still give a G/G foal.
+-- Not gaited: the research names no extra gait, so the breed keeps the four standard gait scores.
+-- Default discipline Pleasure Driving. appearanceTendencyMeans are ruleComputedMeans on this profile,
+-- status derived.
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('Karelian pony', 'Pleasure Driving', $json${
+  "allowedAlleles": {
+    "E_Extension": [
+      "E/E",
+      "E/e",
+      "e/e"
+    ],
+    "A_Agouti": [
+      "a/a",
+      "A/a",
+      "A/A",
+      "A/At",
+      "At/At",
+      "At/a"
+    ],
+    "Cr_Cream": [
+      "n/n"
+    ],
+    "D_Dun": [
+      "nd2/nd2"
+    ],
+    "Z_Silver": [
+      "n/n"
+    ],
+    "Ch_Champagne": [
+      "n/n"
+    ],
+    "G_Gray": [
+      "g/g",
+      "G/g"
+    ],
+    "Rn_Roan": [
+      "rn/rn"
+    ],
+    "W_DominantWhite": [
+      "w/w"
+    ],
+    "TO_Tobiano": [
+      "to/to"
+    ],
+    "O_FrameOvero": [
+      "n/n"
+    ],
+    "SB1_Sabino1": [
+      "n/n"
+    ],
+    "SW_SplashWhite": [
+      "n/n"
+    ],
+    "LP_LeopardComplex": [
+      "lp/lp"
+    ],
+    "PATN1_Pattern1": [
+      "patn1/patn1"
+    ],
+    "EDXW": [
+      "n/n"
+    ],
+    "MFSD12_Mushroom": [
+      "N/N"
+    ],
+    "Prl_Pearl": [
+      "n/n"
+    ],
+    "BR1_Brindle1": [
+      "n/n"
+    ]
+  },
+  "disallowedCombinations": {},
+  "alleleWeights": {
+    "E_Extension": {
+      "E/E": 0.2,
+      "E/e": 0.5222,
+      "e/e": 0.2778
+    },
+    "A_Agouti": {
+      "a/a": 0.2308,
+      "A/a": 0.4101,
+      "A/A": 0.1641,
+      "A/At": 0.0821,
+      "At/At": 0.0103,
+      "At/a": 0.1026
+    },
+    "Cr_Cream": {
+      "n/n": 1
+    },
+    "D_Dun": {
+      "nd2/nd2": 1
+    },
+    "Z_Silver": {
+      "n/n": 1
+    },
+    "Ch_Champagne": {
+      "n/n": 1
+    },
+    "G_Gray": {
+      "g/g": 0.9,
+      "G/g": 0.1
+    },
+    "Rn_Roan": {
+      "rn/rn": 1
+    },
+    "W_DominantWhite": {
+      "w/w": 1
+    },
+    "TO_Tobiano": {
+      "to/to": 1
+    },
+    "O_FrameOvero": {
+      "n/n": 1
+    },
+    "SB1_Sabino1": {
+      "n/n": 1
+    },
+    "SW_SplashWhite": {
+      "n/n": 1
+    },
+    "LP_LeopardComplex": {
+      "lp/lp": 1
+    },
+    "PATN1_Pattern1": {
+      "patn1/patn1": 1
+    },
+    "EDXW": {
+      "n/n": 1
+    },
+    "MFSD12_Mushroom": {
+      "N/N": 1
+    },
+    "Prl_Pearl": {
+      "n/n": 1
+    },
+    "BR1_Brindle1": {
+      "n/n": 1
+    }
+  },
+  "markingBias": {
+    "face": {
+      "none": 0.3,
+      "star": 0.24,
+      "strip": 0.16,
+      "blaze": 0.14,
+      "snip": 0.16
+    },
+    "legsGeneralProbability": 0.45,
+    "legSpecificProbabilities": {
+      "coronet": 0.28,
+      "pastern": 0.28,
+      "sock": 0.26,
+      "stocking": 0.18
+    },
+    "maxLegsMarked": 4
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.25,
+    "flaxen": 0.08,
+    "pangare": 0.15,
+    "rabicano": 0.05
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {
+      "value": 543,
+      "status": "derived"
+    },
+    "sooty": {
+      "value": 433,
+      "status": "derived"
+    },
+    "pangare": {
+      "value": 396,
+      "status": "derived"
+    },
+    "flaxen": {
+      "value": 359,
+      "status": "derived"
+    }
+  },
+  "shadeBias": {
+    "Bay": {
+      "standard": 0.49,
+      "light": 0.09,
+      "blood": 0.12,
+      "copper": 0.09,
+      "dark": 0.16,
+      "honey": 0.05
+    },
+    "Seal Brown": {
+      "standard": 0.143,
+      "dark": 0.143,
+      "light": 0.143,
+      "sealskin": 0.143,
+      "black": 0.143,
+      "mahogany": 0.143,
+      "chocolate": 0.143
+    },
+    "Chestnut": {
+      "standard": 0.29,
+      "medium": 0.32,
+      "light": 0.11,
+      "golden": 0.07,
+      "dark": 0.21
+    },
+    "Black": {
+      "standard": 0.77,
+      "faded": 0.23
+    }
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 1,
+    "snowflakeProbabilityMultiplier": 0,
+    "frostProbabilityMultiplier": 0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": {
+        "mean": 66,
+        "stdDev": 7
+      },
+      "neck": {
+        "mean": 66,
+        "stdDev": 7
+      },
+      "shoulders": {
+        "mean": 66,
+        "stdDev": 7
+      },
+      "back": {
+        "mean": 75,
+        "stdDev": 7
+      },
+      "hindquarters": {
+        "mean": 74,
+        "stdDev": 7
+      },
+      "legs": {
+        "mean": 79,
+        "stdDev": 7
+      },
+      "hooves": {
+        "mean": 82,
+        "stdDev": 7
+      },
+      "topline": {
+        "mean": 70,
+        "stdDev": 7
+      }
+    },
+    "gaits": {
+      "walk": {
+        "mean": 80,
+        "stdDev": 8
+      },
+      "trot": {
+        "mean": 73,
+        "stdDev": 8
+      },
+      "canter": {
+        "mean": 63,
+        "stdDev": 8
+      },
+      "gallop": {
+        "mean": 59,
+        "stdDev": 8
+      },
+      "gaiting": null
+    },
+    "isGaitedBreed": false
+  },
+  "temperamentWeights": {
+    "Spirited": 6,
+    "Nervous": 3,
+    "Calm": 15,
+    "Bold": 12,
+    "Steady": 22,
+    "Willing": 16,
+    "Independent": 14,
+    "Reactive": 4,
+    "Stubborn": 5,
+    "Driven": 2,
+    "Lazy": 1,
+    "Aggressive": 0
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();
