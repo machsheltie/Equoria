@@ -1,0 +1,138 @@
+/**
+ * Bardigiano coat colors and white markings (Equoria-9f1hr), corrected per Dot's color audit.
+ * Registered-standard coats run from ordinary Bay through dark Bay to near-black. Chestnut and the
+ * light Bay shade are gone; near-black is Black or Seal Brown. Face white is none, a star or a strip
+ * (no blaze, no snip); a leg shows only a coronet or a pastern (below half the cannon) on at most one
+ * leg. The marking engine has one leg cap for both sexes, so the cap is the male limit of one leg
+ * (the audit's female limit of two is not expressible; owner question queued).
+ *
+ * Expected values are hard-coded constants from the seed's genotype weights written out by hand,
+ * never read from the profile under test (game estimates, never shown to players):
+ *   E locus: E/e 0.38, E/E 0.62 (no e/e), so no Chestnut.
+ *   A locus: a/a 0.05 is Black; At/At 0.02 + At/a 0.09 = 0.11 is Seal Brown (A is dominant over At,
+ *            so A/At is Bay); A/a 0.36 + A/A 0.32 + A/At 0.16 = 0.84 is Bay (Standard Bay 0.40,
+ *            and the Dark Bay shade, which the engine names Mahogany Bay, 0.60 of it).
+ *   Face: none 0.60, star 0.27, strip 0.13. Legs: 0.07 per leg, at most one marked leg, so
+ *   P(a marked leg) = 1 - 0.93^4 = 0.2518, coronet 0.57 and pastern 0.43 of the marked ones.
+ *
+ * Drives the real generator, colour engine and marking generators with the breed's real seed file
+ * profile and seeded RNGs: phenotype rolls on their own stream, markings on theirs.
+ */
+import { describe, it, expect, beforeAll } from '@jest/globals';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
+import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { generateFaceMarking, generateLegMarkings } from '../services/markingGenerationService.mjs';
+import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Bardigiano.txt');
+const rolls = 100000;
+const markingRolls = 100000;
+
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const blackNames = ['Nonfading Black', 'Fading Black'];
+
+describe('Bardigiano coat colors and markings (Equoria-9f1hr)', () => {
+  let profile;
+  const counts = new Map();
+  const faces = new Map();
+  const legTypes = new Map();
+  const legCountTally = new Map();
+  let genotypeHasChestnut = false;
+
+  beforeAll(() => {
+    ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Bardigiano.txt'));
+    const rng = seededRng(20261214);
+    for (let i = 0; i < rolls; i++) {
+      const genotype = generateGenotype(profile, rng);
+      if (genotype.E_Extension === 'e/e') {
+        genotypeHasChestnut = true;
+      }
+      const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+      counts.set(phenotype.colorName, (counts.get(phenotype.colorName) ?? 0) + 1);
+    }
+    const markingRng = seededRng(20261215);
+    for (let i = 0; i < markingRolls; i++) {
+      const face = generateFaceMarking(profile.markingBias, markingRng);
+      faces.set(face, (faces.get(face) ?? 0) + 1);
+      const legs = Object.values(generateLegMarkings(profile.markingBias, markingRng));
+      const marked = legs.filter(leg => leg !== 'none');
+      legCountTally.set(marked.length, (legCountTally.get(marked.length) ?? 0) + 1);
+      for (const leg of marked) {
+        legTypes.set(leg, (legTypes.get(leg) ?? 0) + 1);
+      }
+    }
+  }, 120000);
+
+  const share = names => names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls;
+  const near = (names, percent, tolerance) =>
+    expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
+
+  it('never rolls a Chestnut, a light Bay, or any non-bay-family coat', () => {
+    expect(genotypeHasChestnut).toBe(false);
+    const known = new Set(['Standard Bay', 'Mahogany Bay', ...sealBrownNames, ...blackNames]);
+    expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
+    expect(counts.has('Light Bay')).toBe(false);
+  });
+
+  it('rolls the families at the targets: bay 84, seal brown 11, black 5', () => {
+    near(['Standard Bay', 'Mahogany Bay'], 84, 0.15);
+    near(sealBrownNames, 11, 0.15);
+    near(blackNames, 5, 0.15);
+  });
+
+  it('rolls Standard Bay 33.6 and Mahogany Bay (the dark shade) 50.4 of the whole breed', () => {
+    near(['Standard Bay'], 33.6, 0.15);
+    near(['Mahogany Bay'], 50.4, 0.15);
+  });
+
+  it('keeps the bay shade tolerance smaller than the shift a 0.05 change in its weight causes', () => {
+    const weights = profile.shadeBias.Bay;
+    const total = Object.values(weights).reduce((sum, value) => sum + value, 0);
+    for (const key of Object.keys(weights)) {
+      const base = (weights[key] / total) * 84;
+      for (const delta of [0.05, -0.05]) {
+        const changed = Math.max(0, weights[key] + delta);
+        const shift = Math.abs((changed / (total - weights[key] + changed)) * 84 - base);
+        expect([key, 0.15 < shift]).toEqual([key, true]);
+      }
+    }
+  });
+
+  it('rolls the face as none 60, star 27, strip 13 and never a blaze or a snip', () => {
+    expect([...faces.keys()].sort()).toEqual(['none', 'star', 'strip']);
+    const faceShare = name => (faces.get(name) ?? 0) / markingRolls;
+    expect(Math.abs(faceShare('none') - 0.6)).toBeLessThan(0.0015 * 3);
+    expect(Math.abs(faceShare('star') - 0.27)).toBeLessThan(0.0015 * 3);
+    expect(Math.abs(faceShare('strip') - 0.13)).toBeLessThan(0.0015 * 3);
+  });
+
+  it('marks at most one leg, only a coronet or a pastern, on about 25 percent of horses', () => {
+    expect([...legTypes.keys()].sort()).toEqual(['coronet', 'pastern']);
+    expect(Math.max(...legCountTally.keys())).toBe(1);
+    const markedHorses = markingRolls - (legCountTally.get(0) ?? 0);
+    expect(Math.abs(markedHorses / markingRolls - 0.2518)).toBeLessThan(0.005);
+    const markedLegs = (legTypes.get('coronet') ?? 0) + (legTypes.get('pastern') ?? 0);
+    expect(Math.abs((legTypes.get('coronet') ?? 0) / markedLegs - 0.57)).toBeLessThan(0.01);
+  });
+
+  it('keeps the seed to the bay family: E/e and E/E only, every unrelated locus fixed', () => {
+    expect(profile.allowedAlleles.E_Extension).toEqual(['E/e', 'E/E']);
+    expect(profile.allowedAlleles.G_Gray).toEqual(['g/g']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
+    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);
+    expect(profile.allowedAlleles.D_Dun).toEqual(['nd1/nd1', 'nd1/nd2', 'nd2/nd2']);
+  });
+});

@@ -1,7 +1,19 @@
+-- Equoria-9f1hr. Bardigiano colors corrected per Dot's color audit (research evidence; owner-requested).
+-- Registered-standard coats run from ordinary Bay through dark and reddish-brown Bay to near-black, so
+-- Chestnut (e/e) is no longer allowed. E/e stays as a recessive carrier. The light Bay shade is removed;
+-- Standard and Dark Bay remain, and near-black rolls as Black (a/a) or Seal Brown (the At copies).
+-- White is restrained: the face rolls none, a star or a strip only (no blaze, no snip), and a leg
+-- rolls only a coronet or a pastern, which stay below half the cannon. The breed standard tolerates at
+-- most one white leg on males and two on females. The marking engine has one cap for both sexes, so
+-- maxLegsMarked is 1 (the male limit; a female never exceeds her two); owner question queued for a
+-- sex-specific cap. legsGeneralProbability 0.07 per leg is a game estimate (about one horse in four
+-- shows any leg white). Every weight is a game estimate, never an observation, and is never shown to players.
+-- Genotype weights are not tuned to a sampled run. Breeding keeps any non-lethal genotype whose alleles belong
+-- to the breed.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Bardigiano', 'Combined Driving', $json${
   "allowedAlleles": {
-    "E_Extension": ["e/e", "E/e", "E/E"],
+    "E_Extension": ["E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
     "Cr_Cream": ["n/n"],
     "D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2"],
@@ -23,7 +35,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"e/e": 0.02, "E/e": 0.38, "E/E": 0.60},
+    "E_Extension": {"E/e": 0.38, "E/E": 0.62},
     "A_Agouti": {"a/a": 0.05, "A/a": 0.36, "A/A": 0.32, "A/At": 0.16, "At/At": 0.02, "At/a": 0.09},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
@@ -44,12 +56,12 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.55, "star": 0.25, "strip": 0.12, "blaze": 0.05, "snip": 0.03},
-    "legsGeneralProbability": 0.30,
+    "face": {"none": 0.60, "star": 0.27, "strip": 0.13},
+    "legsGeneralProbability": 0.07,
     "legSpecificProbabilities": {
-      "coronet": 0.40, "pastern": 0.30, "sock": 0.18, "stocking": 0.12
+      "coronet": 0.57, "pastern": 0.43
     },
-    "maxLegsMarked": 4
+    "maxLegsMarked": 1
   },
   "booleanModifiersPrevalence": {
     "sooty": 0.40,
@@ -65,7 +77,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "flaxen": {"value": 0, "status": "derived"}
   },
   "shadeBias": {
-    "Bay": {"light": 0.15, "standard": 0.35, "dark": 0.50},
+    "Bay": {"standard": 0.40, "dark": 0.60},
     "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143}
   },
   "advancedMarkingsBias": {
