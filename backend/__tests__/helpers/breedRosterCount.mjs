@@ -117,6 +117,7 @@
  * 'Marajoara' -> 418; Equoria-sog0f (2026-12-14) added.
  * 'Pónei da Terceira' -> 419; Equoria-uzsr7 (2026-12-14) added.
  * 'Merlerault' -> 420; Equoria-vopqi (2026-12-14) added.
- * 'Camargue horse' -> 421; Equoria-vrfd1 (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Camargue horse' -> 421; Equoria-vrfd1 (2026-12-14) added.
+ * 'Belgian Riding Pony' -> 422; Equoria-vxs6e (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 421;
+export const breedRosterCount = 422;
