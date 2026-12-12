@@ -6,11 +6,12 @@
 --
 -- Loci roll independently, so the targets are met by one gene each: roan (Rn/rn 0.64) gives the roan 64
 -- on whatever base the horse has, and the base is bay only (E/E, no a allele), so the other 36 percent
--- are bay and bay-based roan coats show as Bay Roan.
+-- are bay. Roans on the bay base show as Bay Roan, and roans on the At/At (seal brown) base show as
+-- Seal Brown Roan: 0.64 x 0.04 = 2.56 percent of the breed.
 -- COST (documented, owner question Q-DESK-706): the research says the roan is mostly blue roan on a dark
 -- base, but a blue roan needs a black based horse, and the bead also fixes Bay at 36 percent of the whole
 -- breed. Loci cannot be tied together, so both cannot hold: the numeric targets win and no blue roan
--- rolls. The alternative is a black base share, which shrinks the plain bay share below 36.
+-- rolls (the roans are Bay Roan and Seal Brown Roan). The alternative is a black base share, which shrinks the plain bay share below 36.
 -- Only Rn/rn is in the starting list (no Rn/Rn at generation). Breeding keeps any non-lethal genotype
 -- whose alleles both belong to the breed, so two roans can foal an Rn/Rn (an ordinary coat; this seed file
 -- does not rule it out). No gray, dun, cream, silver, champagne, pinto, leopard or splash.

@@ -8,8 +8,9 @@
  *
  * KNOWN COST (owner question Q-DESK-706): the research says the roan is mostly blue roan on a dark
  * base, but the bead also fixes Bay at 36 percent of the whole breed. Loci roll independently, so a
- * black base would take plain bay below 36; the numeric targets win and every roan coat is a Bay Roan
- * (Blue Roan never rolls). The test states that cost.
+ * black base would take plain bay below 36; the numeric targets win and Blue Roan never rolls. Roans on
+ * the bay base are Bay Roan; roans on the At/At base are Seal Brown Roan, 0.64 x 0.04 = 2.56 percent of
+ * the whole breed (Q-DESK-672 seal brown split). The test states that cost.
  *
  * Seal brown (Q-DESK-672, Equoria-2raf5): At is 20 percent of the A copies (A/A 0.64, A/At 0.32,
  * At/At 0.04) and only At/At shows as seal brown, 4 percent of the bay horses, so the named bay coats
@@ -128,9 +129,11 @@ describe('Cauchois horse coat colors (Equoria-dyf1d)', () => {
     expect([...flags]).toEqual([]);
   });
 
-  it('rolls roan 64 of the whole breed, all of them bay roans (the documented cost: no Blue Roan)', () => {
+  it('rolls roan 64 of the whole breed as Bay Roan and Seal Brown Roan only (the documented cost: no Blue Roan)', () => {
     expect(Math.abs((roan / rolls) * 100 - 64)).toBeLessThan(0.3);
-    expect([...roanCounts.keys()].filter(name => name !== 'Bay Roan' && !/Seal/.test(name))).toEqual([]);
+    expect([...roanCounts.keys()].filter(name => name !== 'Bay Roan' && name !== 'Seal Brown Roan')).toEqual([]);
+    // Seal Brown Roan = roan 0.64 x At/At 0.04 = 2.56 percent of the breed (bead target x Q-DESK-672 split).
+    expect(Math.abs(((roanCounts.get('Seal Brown Roan') ?? 0) / rolls) * 100 - 2.56)).toBeLessThan(0.15);
     expect(roanCounts.has('Blue Roan')).toBe(false);
   });
 
