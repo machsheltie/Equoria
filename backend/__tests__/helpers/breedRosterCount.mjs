@@ -143,6 +143,7 @@
  * 'Western Sudan Pony' -> 444; Equoria-v0x9q (2026-12-15) added.
  * 'Sumbawa Pony' -> 445; Equoria-zp3pm (2026-12-15) added.
  * 'Spanish Sport Horse' -> 446; Equoria-zcpk4 (2026-12-15) added.
- * 'Gayoe' -> 447; Equoria-a8ol3 (2026-12-15) added. Each further 'Add <breed>' bead adds one here.
+ * 'Gayoe' -> 447; Equoria-a8ol3 (2026-12-15) added.
+ * 'Narym Pony' -> 448; Equoria-5xth0 (2026-12-15) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 447;
+export const breedRosterCount = 448;
