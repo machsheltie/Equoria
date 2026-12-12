@@ -102,6 +102,7 @@
  * 'Friesian Sporthorse' -> 403; Equoria-l58we (2026-12-14) added.
  * 'Batak pony' -> 404; Equoria-lkcx0 (2026-12-14) added.
  * 'Faroe pony' -> 405; Equoria-lyqpy (2026-12-14) added.
- * 'Belarusian Harness Horse' -> 406; Equoria-m0yjs (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Belarusian Harness Horse' -> 406; Equoria-m0yjs (2026-12-14) added.
+ * 'Bhimthadi' -> 407; Equoria-n9vo7 (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 406;
+export const breedRosterCount = 407;
