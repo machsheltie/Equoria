@@ -127,6 +127,7 @@
  * 'Narragansett Pacer' -> 428; Equoria-ynvft (2026-12-14) added.
  * 'Fell pony' -> 429; Equoria-ytucy (2026-12-14) added.
  * 'Canadian Sport Horse' -> 430; Equoria-zg36a (2026-12-14) added.
- * 'Sable Island horse' -> 431; Equoria-1hz1p (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Sable Island horse' -> 431; Equoria-1hz1p (2026-12-14) added.
+ * 'Sudanese Country-Bred' -> 432; Equoria-5hk2x (2026-12-15) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 431;
+export const breedRosterCount = 432;
