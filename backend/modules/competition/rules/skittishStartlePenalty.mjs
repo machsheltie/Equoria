@@ -14,8 +14,8 @@
  *
  * The term is one of the negative-trait penalties an active Resilient can cancel
  * (rules/resilientCancellation.mjs). Conformation and parade never use a horse's normal traits
- * (Q-DESK-450), so they get 0 and draw no roll; whether Skittish should reach those classes is
- * Equoria-eoa84 (Q-DESK-595). A legacy discipline outside the 24 also gets 0.
+ * (Q-DESK-450), so they get 0 and draw no roll; Q-DESK-595 (2026-12-11) confirmed Skittish's
+ * startle applies in ridden shows only. A legacy discipline outside the 24 also gets 0.
  *
  * Skittish's other effects are elsewhere: the Energetic-groom and Daring-rider -1 and the
  * Patient-groom +1 familiarity in horses/services/staffFamiliarityRules.mjs, and switching it

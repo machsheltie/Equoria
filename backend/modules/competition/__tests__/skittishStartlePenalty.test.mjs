@@ -2,9 +2,9 @@
  * skittishStartlePenalty.test.mjs (Equoria-y1tql)
  *
  * Owner ruling 2026-12-07 (Q-DESK-513 A, approved as written in the bead): Skittish (Common,
- * negative) has a 20% chance of -5% in every show entry. This bead builds the ridden part
- * only: Conformation and Parade are Equoria-eoa84, waiting on Q-DESK-595, because Q-DESK-450
- * says those classes never use a horse's normal traits, so they get 0 here.
+ * negative) has a 20% chance of -5% in a show entry. Q-DESK-595 (2026-12-11) ruled it applies in
+ * ridden shows only: Conformation and Parade never use a horse's normal traits (Q-DESK-450), so
+ * they get 0 here.
  *
  * The roll is one value in [0, 1) per entry, drawn from the scorer's own rng: below 0.20 the
  * entry carries -5%, otherwise 0. Every entry's luck is drawn first, in entry order, then one
@@ -225,7 +225,7 @@ describe('one stable roll per entry, drawn after every luck roll', () => {
   });
 });
 
-describe('ridden shows only here (Q-DESK-450; Conformation and Parade are Equoria-eoa84)', () => {
+describe('ridden shows only (Q-DESK-450, Q-DESK-595: Conformation and Parade stay free)', () => {
   it('a conformation or parade show gives 0 and draws no roll', () => {
     for (const showType of ['conformation', 'parade']) {
       expect(skittishStartleApplies({ discipline: 'Dressage', active: true, showType })).toBe(false);
