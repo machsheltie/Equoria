@@ -140,6 +140,7 @@
  * 'Sandalwood Pony' -> 441; Equoria-f9ys0 (2026-12-15) added.
  * 'Strelets Arab' -> 442; Equoria-l2w2d (2026-12-14) added.
  * 'Trait du Maine' -> 443; Equoria-vv22i (2026-12-15) added.
- * 'Western Sudan Pony' -> 444; Equoria-v0x9q (2026-12-15) added. Each further 'Add <breed>' bead adds one here.
+ * 'Western Sudan Pony' -> 444; Equoria-v0x9q (2026-12-15) added.
+ * 'Sumbawa Pony' -> 445; Equoria-zp3pm (2026-12-15) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 444;
+export const breedRosterCount = 445;
