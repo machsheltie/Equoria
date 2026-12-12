@@ -76,8 +76,10 @@ const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Bucksk
 
 // Fit values (percent of the whole breed, Equoria-vzd96): the plain coats of each family and the
 // shade key each shade name rolls from.
-const bayPlain = 10.87 * bayKept;
-const buckskinPlain = 3.51 * bayKept;
+// Fitted family shares of the whole breed (percent), the numbers the cost check below compares with the bead.
+const fitted = { bay: 10.87, black: 18, chestnut: 7.27, palomino: 2.35, buckskin: 3.51 };
+const bayPlain = fitted.bay * bayKept;
+const buckskinPlain = fitted.buckskin * bayKept;
 const blackPlain = 18 - 4.39;
 const shadeChecks = [
   {
@@ -332,22 +334,31 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
   });
 
   it('rolls bay 11 and black 18 at the targets, chestnut and the cream coats at the fit', () => {
-    near([...bayNames, ...sealBrownNames], 10.87, 0.2);
-    near(sealBrownNames, 10.87 * (1 - bayKept), 0.1);
-    near([...plainBlackNames, 'Smoky Black'], 18, 0.2);
-    near(chestnutNames, 7.27, 0.2);
-    near(palominoNames, 2.35, 0.15);
-    near([...buckskinNames, 'Seal Buckskin'], 3.51, 0.15);
-    near(['Seal Buckskin'], 3.51 * (1 - bayKept), 0.1);
+    near([...bayNames, ...sealBrownNames], fitted.bay, 0.2);
+    near(sealBrownNames, fitted.bay * (1 - bayKept), 0.1);
+    near([...plainBlackNames, 'Smoky Black'], fitted.black, 0.2);
+    near(chestnutNames, fitted.chestnut, 0.2);
+    near(palominoNames, fitted.palomino, 0.15);
+    near([...buckskinNames, 'Seal Buckskin'], fitted.buckskin, 0.15);
+    near(['Seal Buckskin'], fitted.buckskin * (1 - bayKept), 0.1);
     near(['Smoky Black'], 4.39, 0.15);
   });
 
-  it('keeps the documented cream cost small: every family within a point of the bead target', () => {
-    near([...bayNames, ...sealBrownNames], 11, 0.4);
-    near(chestnutNames, 7, 0.5);
-    near(palominoNames, 3, 0.9);
-    near([...buckskinNames, 'Seal Buckskin'], 3, 0.8);
-  });
+  // The documented cost (owner question Q-DESK-729, still open): the bead target against the fitted
+  // share pinned above, both hard-coded, so the gap is stated and cannot grow unnoticed. No rolled
+  // share is compared with a bead target at a wider tolerance than the caps.
+  it.each([
+    ['bay with seal brown', 11, fitted.bay, -0.13],
+    ['black with Smoky Black', 18, fitted.black, 0],
+    ['chestnut', 7, fitted.chestnut, 0.27],
+    ['palomino', 3, fitted.palomino, -0.65],
+    ['buckskin with Seal Buckskin', 3, fitted.buckskin, 0.51],
+  ])(
+    'documents the cost of the fit for %s (owner question Q-DESK-729): bead %s, fit %s, gap %s',
+    (name, bead, fit, gap) => {
+      expect(fit - bead).toBeCloseTo(gap, 2);
+    },
+  );
 
   it('rolls each shade at its share of the whole breed (Dark and Liver Chestnut together)', () => {
     for (const { names, percent, tolerance } of shadeChecks) {
@@ -357,7 +368,7 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
 
   it('rolls each of the seven seal brown shades at one seventh of the seal brown share', () => {
     for (const name of sealBrownNames) {
-      near([name], (10.87 * (1 - bayKept)) / 7, 0.06);
+      near([name], (fitted.bay * (1 - bayKept)) / 7, 0.06);
     }
   });
 

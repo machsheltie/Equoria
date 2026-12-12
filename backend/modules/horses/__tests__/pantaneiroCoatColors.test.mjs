@@ -238,7 +238,7 @@ describe('Pantaneiro coat colors (Equoria-f2n3s)', () => {
         }
       }
     }
-  }, 900000);
+  }, 160000);
 
   // The sample is fixed by the seed, so a tolerance is a statement about the fit, not about luck.
   const wholePercent = family => (families[family].horses / familyRolls) * 100;
@@ -285,22 +285,32 @@ describe('Pantaneiro coat colors (Equoria-f2n3s)', () => {
     expect(Math.abs((roanWhole / familyRolls) * 100 - 3.71)).toBeLessThan(0.1);
   });
 
-  it('rolls bay at the target, the rest at the documented fit', () => {
-    expect(Math.abs(wholePercent('Bay') - 28.07)).toBeLessThan(0.15);
-    expect(Math.abs(wholePercent('Bay') - 27.99)).toBeLessThan(0.3);
-    expect(Math.abs(wholePercent('Buckskin') - 19.67)).toBeLessThan(0.15);
-    expect(Math.abs(wholePercent('Chestnut') - 4.57)).toBeLessThan(0.15);
-    expect(Math.abs(wholePercent('Palomino') - 3.2)).toBeLessThan(0.15);
-    expect(Math.abs(wholePercent('Lobuna') - 3.93)).toBeLessThan(0.15);
-    expect(Math.abs(wholePercent('ChestnutDun') - 0.64)).toBeLessThan(0.1);
-    // the documented cost keeps each family within two points of the bead target
-    expect(Math.abs(wholePercent('Buckskin') - 20.29)).toBeLessThan(1);
-    expect(Math.abs(wholePercent('Chestnut') - 6.37)).toBeLessThan(2);
-    expect(Math.abs(wholePercent('Palomino') - 1.19)).toBeLessThan(2.1);
-    expect(Math.abs(wholePercent('Lobuna') - 4.25)).toBeLessThan(0.5);
+  it('rolls every family at the documented fit', () => {
+    expect(Math.abs(wholePercent('Bay') - fitPercent.Bay)).toBeLessThan(0.15);
+    expect(Math.abs(wholePercent('Buckskin') - fitPercent.Buckskin)).toBeLessThan(0.15);
+    expect(Math.abs(wholePercent('Chestnut') - fitPercent.Chestnut)).toBeLessThan(0.15);
+    expect(Math.abs(wholePercent('Palomino') - fitPercent.Palomino)).toBeLessThan(0.15);
+    expect(Math.abs(wholePercent('Lobuna') - fitPercent.Lobuna)).toBeLessThan(0.15);
+    expect(Math.abs(wholePercent('ChestnutDun') - fitPercent.ChestnutDun)).toBeLessThan(0.1);
     // no black coat is ever rolled
     expect([...counts.keys()].filter(name => /Black|Smoky/.test(name) && !/Seal Brown/.test(name))).toEqual([]);
   });
+
+  // The documented cost (owner question Q-DESK-707): the bead target against the fitted share pinned
+  // above, both hard-coded, so the gap is stated and cannot grow unnoticed. No rolled share is compared
+  // with a bead target at a wider tolerance than the caps.
+  it.each([
+    ['bay', 27.99, fitPercent.Bay, 0.08],
+    ['baia (buckskin)', 20.29, fitPercent.Buckskin, -0.62],
+    ['chestnut', 6.37, fitPercent.Chestnut, -1.8],
+    ['palomino', 1.19, fitPercent.Palomino, 2.01],
+    ['lobuna', 4.25, fitPercent.Lobuna, -0.32],
+  ])(
+    'documents the cost of the fit for %s (owner question Q-DESK-707): bead %s, fit %s, gap %s',
+    (name, bead, fit, gap) => {
+      expect(fit - bead).toBeCloseTo(gap, 2);
+    },
+  );
 
   it('rolls seal brown inside bay and buckskin: 4 percent of each group', () => {
     const sealShare = (family, names) =>

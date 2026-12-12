@@ -205,7 +205,7 @@ describe('Campolina coat colors (Equoria-gsb9w)', () => {
         }
       }
     }
-  }, 900000);
+  }, 160000);
 
   // The sample is fixed by the seed, so a tolerance is a statement about the fit, not about luck.
   const wholePercent = family => (families[family].horses / familyRolls) * 100;

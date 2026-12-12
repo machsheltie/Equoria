@@ -273,21 +273,31 @@ describe('Bhirum Pony coat colors (Equoria-fmeua)', () => {
     expect(Math.abs((roanWhole / familyRolls) * 100 - 5)).toBeLessThan(0.1);
   });
 
-  it('rolls bay, chestnut and black at the targets, the rest at the documented fit', () => {
-    expect(Math.abs(wholePercent('Bay') - 37.0855)).toBeLessThan(0.15);
-    expect(Math.abs(wholePercent('Bay') - 37)).toBeLessThan(0.3);
-    expect(Math.abs(wholePercent('Chestnut') - 24.1915)).toBeLessThan(0.15);
-    expect(Math.abs(wholePercent('Chestnut') - 24)).toBeLessThan(0.3);
+  it('rolls every family at the documented fit', () => {
+    expect(Math.abs(wholePercent('Bay') - fitPercent.Bay)).toBeLessThan(0.15);
+    expect(Math.abs(wholePercent('Chestnut') - fitPercent.Chestnut)).toBeLessThan(0.15);
     // black family = plain black plus Smoky Black (cream on black)
-    expect(Math.abs(wholePercent('Black') - 19.3612)).toBeLessThan(0.15);
-    expect(Math.abs(wholePercent('SmokyBlack') - 0.8067)).toBeLessThan(0.05);
-    expect(Math.abs(wholePercent('Black') + wholePercent('SmokyBlack') - 20)).toBeLessThan(0.3);
-    expect(Math.abs(wholePercent('Palomino') - 1.008)).toBeLessThan(0.05);
-    expect(Math.abs(wholePercent('Buckskin') - 1.5452)).toBeLessThan(0.05);
-    // the documented cream cost: palomino short of the bead's 3 by two points, a leak buckskin
-    expect(Math.abs(wholePercent('Palomino') - 3)).toBeLessThan(2.1);
-    expect(wholePercent('Buckskin')).toBeLessThan(1.7);
+    expect(Math.abs(wholePercent('Black') - fitPercent.Black)).toBeLessThan(0.15);
+    expect(Math.abs(wholePercent('SmokyBlack') - fitPercent.SmokyBlack)).toBeLessThan(0.05);
+    expect(Math.abs(wholePercent('Palomino') - fitPercent.Palomino)).toBeLessThan(0.05);
+    expect(Math.abs(wholePercent('Buckskin') - fitPercent.Buckskin)).toBeLessThan(0.05);
   });
+
+  // The documented cost (owner question Q-DESK-709, still open): the bead target against the fitted
+  // share pinned above, both hard-coded, so the gap is stated and cannot grow unnoticed. No rolled
+  // share is compared with a bead target at a wider tolerance than the caps.
+  it.each([
+    ['bay with seal brown', 37, fitPercent.Bay, 0.09],
+    ['chestnut', 24, fitPercent.Chestnut, 0.19],
+    ['black with Smoky Black', 20, fitPercent.Black + fitPercent.SmokyBlack, 0.17],
+    ['palomino', 3, fitPercent.Palomino, -1.99],
+    ['unlisted buckskin', 0, fitPercent.Buckskin, 1.55],
+  ])(
+    'documents the cost of the fit for %s (owner question Q-DESK-709): bead %s, fit %s, gap %s',
+    (name, bead, fit, gap) => {
+      expect(fit - bead).toBeCloseTo(gap, 2);
+    },
+  );
 
   it('rolls seal brown inside bay and buckskin (8.8 percent of each) and inside roan', () => {
     const sealOf = (family, names) =>

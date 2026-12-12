@@ -101,6 +101,8 @@ const sealTotal = 24 * (1 - bayKept) * bayFit;
 const chestnutFit = 0.7504;
 const plainBlackFit = 0.6426;
 const plainBuckskinTotal = 10.756;
+// Fitted family shares of the whole breed (percent), the numbers the cost check below compares with the bead.
+const fitted = { bay: 24.01, buckskin: 11.83, black: 1.92, chestnut: 1.5, palomino: 0.74 };
 
 // Each shade check: the names counted, the percent of the whole breed (the bead's share, scaled by
 // the documented fit), the tolerance, the forced stream, and the family and key that carry its
@@ -314,19 +316,29 @@ describe('Canadian Rustic Pony coat colors (Equoria-soebo)', () => {
   });
 
   it('rolls bay, buckskin, black, chestnut and palomino at the documented fit', () => {
-    near(share([...bayNames, ...sealBrownNames]), 24.01, 0.2);
+    near(share([...bayNames, ...sealBrownNames]), fitted.bay, 0.2);
     near(share(sealBrownNames), sealTotal, 0.1);
-    near(share([...buckskinNames, 'Seal Buckskin']), 11.83, 0.2);
-    near(share([...blackNames, 'Smoky Black']), 1.92, 0.1);
-    near(share(chestnutNames), 1.5, 0.1);
-    near(share(palominoNames), 0.74, 0.08);
-    // the documented cost: bay, buckskin and gray hit the bead within 0.3 points, chestnut is
-    // about 0.5 short and palomino (unlisted) about 0.74 over
-    near(share([...bayNames, ...sealBrownNames]), 24, 0.3);
-    near(share([...buckskinNames, 'Seal Buckskin']), 12, 0.3);
-    near(share([...blackNames, 'Smoky Black']), 2, 0.2);
-    near(share(chestnutNames), 2, 0.6);
+    near(share([...buckskinNames, 'Seal Buckskin']), fitted.buckskin, 0.2);
+    near(share([...blackNames, 'Smoky Black']), fitted.black, 0.1);
+    near(share(chestnutNames), fitted.chestnut, 0.1);
+    near(share(palominoNames), fitted.palomino, 0.08);
   });
+
+  // The documented cost (owner question Q-DESK-722, still open): the bead target against the fitted
+  // share pinned above, both hard-coded, so the gap is stated and cannot grow unnoticed. No rolled
+  // share is compared with a bead target at a wider tolerance than the caps.
+  it.each([
+    ['bay with seal brown', 24, fitted.bay, 0.01],
+    ['buckskin with Seal Buckskin', 12, fitted.buckskin, -0.17],
+    ['black with Smoky Black', 2, fitted.black, -0.08],
+    ['chestnut', 2, fitted.chestnut, -0.5],
+    ['unlisted palomino', 0, fitted.palomino, 0.74],
+  ])(
+    'documents the cost of the fit for %s (owner question Q-DESK-722): bead %s, fit %s, gap %s',
+    (name, bead, fit, gap) => {
+      expect(fit - bead).toBeCloseTo(gap, 2);
+    },
+  );
 
   it('names the seal brown modifiers on their own and counts them in their modifier family', () => {
     for (const name of ['Seal Dun', 'Seal Brown Dunskin', 'Seal Buckskin', 'Seal Brown Roan']) {

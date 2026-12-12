@@ -302,9 +302,20 @@ describe('French Saddle Pony coat colors (Equoria-j07dj)', () => {
   it('rolls palomino and buckskin at the documented cream fit (cost: 4.90 vs 6 and 6.02 vs 5)', () => {
     expect(Math.abs(wholePercent('Palomino') - 4.9)).toBeLessThan(0.1);
     expect(Math.abs(wholePercent('Buckskin') - 6.02)).toBeLessThan(0.1);
-    expect(Math.abs(wholePercent('Palomino') - 6)).toBeLessThan(1.2);
-    expect(Math.abs(wholePercent('Buckskin') - 5)).toBeLessThan(1.1);
   });
+
+  // The documented cost (owner question Q-DESK-667, still open): the bead target against the fitted
+  // share pinned above, both hard-coded, so the gap is stated and cannot grow unnoticed. No rolled
+  // share is compared with a bead target at a wider tolerance than the caps.
+  it.each([
+    ['palomino', 6, fitPercent.Palomino, -1.1],
+    ['buckskin with Seal Buckskin', 5, fitPercent.Buckskin, 1.02],
+  ])(
+    'documents the cost of the fit for %s (owner question Q-DESK-667): bead %s, fit %s, gap %s',
+    (name, bead, fit, gap) => {
+      expect(fit - bead).toBeCloseTo(gap, 2);
+    },
+  );
 
   it('rolls seal brown inside bay (8.80 percent of the group) and Seal Buckskin inside buckskin', () => {
     const sealShare = (family, names) =>

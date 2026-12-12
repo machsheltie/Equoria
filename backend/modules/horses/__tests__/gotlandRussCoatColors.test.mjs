@@ -96,6 +96,8 @@ const chestnutFit = 17.348;
 const plainBlackFit = 15.603;
 const plainBuckskinTotal = 7.296;
 const palominoFit = 2.848;
+// Fitted family shares of the whole breed (percent), the numbers the cost check below compares with the bead.
+const fitted = { bay: 52.09, buckskin: 8.55, black: 18.16, chestnut: 17.35, palomino: 2.85 };
 
 // Each shade check: the names counted, the percent of the whole breed (the bead's share within its
 // family, scaled by the documented fit), the forced stream, and the family and key that carry its
@@ -303,23 +305,31 @@ describe('Gotland Russ coat colors (Equoria-vow01)', () => {
   });
 
   it('rolls bay, buckskin, black, chestnut and palomino at the documented fit', () => {
-    near(share([...bayNames, ...sealBrownNames]), 52.09);
+    near(share([...bayNames, ...sealBrownNames]), fitted.bay);
     near(share(sealBrownNames), sealTotal);
-    near(share([...buckskinNames, 'Seal Buckskin']), 8.55);
+    near(share([...buckskinNames, 'Seal Buckskin']), fitted.buckskin);
     near(share(['Seal Buckskin']), 1.2545);
-    near(share([...blackNames, 'Smoky Black']), 18.16);
+    near(share([...blackNames, 'Smoky Black']), fitted.black);
     near(share(['Smoky Black']), 2.561);
-    near(share(chestnutNames), 17.35);
-    near(share(palominoNames), 2.85);
+    near(share(chestnutNames), fitted.chestnut);
+    near(share(palominoNames), fitted.palomino);
   });
 
-  it('states the cost: bay, black and buckskin within 0.6 of the bead, chestnut within 0.4, palomino short by 1.2', () => {
-    near(share([...bayNames, ...sealBrownNames]), 52, 0.6);
-    near(share([...blackNames, 'Smoky Black']), 18, 0.6);
-    near(share([...buckskinNames, 'Seal Buckskin']), 8, 0.6);
-    near(share(chestnutNames), 17, 0.4);
-    near(share(palominoNames), 4, 1.2);
-  });
+  // The documented cost (owner question Q-DESK-727, still open): the bead target against the fitted
+  // share pinned above, both hard-coded, so the gap is stated and cannot grow unnoticed. No rolled
+  // share is compared with a bead target at a wider tolerance than the caps.
+  it.each([
+    ['bay with seal brown', 52, fitted.bay, 0.09],
+    ['black with Smoky Black', 18, fitted.black, 0.16],
+    ['buckskin with Seal Buckskin', 8, fitted.buckskin, 0.55],
+    ['chestnut', 17, fitted.chestnut, 0.35],
+    ['palomino', 4, fitted.palomino, -1.15],
+  ])(
+    'documents the cost of the fit for %s (owner question Q-DESK-727): bead %s, fit %s, gap %s',
+    (name, bead, fit, gap) => {
+      expect(fit - bead).toBeCloseTo(gap, 2);
+    },
+  );
 
   it('names the seal brown with cream on its own and counts it with buckskin', () => {
     expect(families.has('Seal Buckskin')).toBe(true);

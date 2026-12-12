@@ -237,7 +237,7 @@ describe('Batak pony coat colors (Equoria-lkcx0)', () => {
         }
       }
     }
-  }, 900000);
+  }, 170000);
 
   // The sample is fixed by the seed, so a tolerance is a statement about the fit, not about luck.
   const wholePercent = family => (families[family].horses / familyRolls) * 100;

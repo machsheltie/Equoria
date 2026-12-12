@@ -338,12 +338,20 @@ describe('Australian Pony coat colors (Equoria-qb08e)', () => {
     near(['Seal Buckskin'], 3 * buckskinCream * (1 - bayKept));
   });
 
-  it('keeps each family within the documented cream cost of the bead target', () => {
-    near([...bayNames, ...sealBrownNames], 21, 0.2);
-    near(chestnutNames, 15, 0.35);
-    near(palominoNames, 4, 1.25);
-    near([...buckskinNames, 'Seal Buckskin'], 3, 1.0);
-  });
+  // The documented cost (owner question Q-DESK-721, still open): the bead target against the fitted
+  // share pinned above (the same constants), both hard-coded, so the gap is stated and cannot grow
+  // unnoticed. No rolled share is compared with a bead target at a wider tolerance than the caps.
+  it.each([
+    ['bay with seal brown', 21, 21 * bayCream, -0.09],
+    ['chestnut', 15, 15 * chestnutCream, 0.3],
+    ['palomino', 4, 4 * palominoCream, -1.13],
+    ['buckskin with Seal Buckskin', 3, 3 * buckskinCream, 0.92],
+  ])(
+    'documents the cost of the fit for %s (owner question Q-DESK-721): bead %s, fit %s, gap %s',
+    (name, bead, fit, gap) => {
+      expect(fit - bead).toBeCloseTo(gap, 2);
+    },
+  );
 
   it('rolls each bay shade at its share of the whole breed', () => {
     for (const { names, percent, tol } of shadeChecks.filter(check => check.family === 'Bay')) {

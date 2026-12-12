@@ -249,11 +249,11 @@ describe('Welara coat colors (Equoria-9t0au)', () => {
     expect(shade.counts.get('Seal Brown Roan') ?? 0).toBeGreaterThan(0);
   });
 
-  it('rolls bay 35 (with seal brown), chestnut 24 and black 10 at the targets', () => {
-    near(family, [...bayNames, ...sealBrownNames], 35, 0.3);
+  it('rolls bay (with seal brown), chestnut and black at the fitted shares', () => {
+    near(family, [...bayNames, ...sealBrownNames], bayFamily, 0.3);
     near(family, sealBrownNames, sealBrownShare, 0.3);
-    near(family, chestnutNames, 24, 0.3);
-    near(family, blackNames, 10, 0.3);
+    near(family, chestnutNames, chestnutFamily, 0.3);
+    near(family, blackNames, plainBlackFamily + smokyBlack, 0.3);
     near(family, ['Smoky Black'], smokyBlack, 0.15);
   });
 
@@ -261,10 +261,23 @@ describe('Welara coat colors (Equoria-9t0au)', () => {
     near(family, palominoNames, palominoFamily, 0.2);
     near(family, [...buckskinNames, 'Seal Buckskin'], buckskinFamily, 0.2);
     near(family, ['Seal Buckskin'], sealBuckskinShare, 0.1);
-    // the documented cost: both sit within a point of the bead's 4
-    expect(Math.abs(palominoFamily - 4)).toBeLessThan(1);
-    expect(Math.abs(buckskinFamily - 4)).toBeLessThan(1);
   });
+
+  // The documented cost (owner question Q-DESK-740, still open): the bead target against the fitted
+  // share pinned above, both hard-coded, so the gap is stated and cannot grow unnoticed. No rolled
+  // share is compared with a bead target at a wider tolerance than the caps.
+  it.each([
+    ['bay with seal brown', 35, bayFamily, -0.01],
+    ['chestnut', 24, chestnutFamily, 0.18],
+    ['black with Smoky Black', 10, plainBlackFamily + smokyBlack, -0.08],
+    ['palomino', 4, palominoFamily, -0.77],
+    ['buckskin with Seal Buckskin', 4, buckskinFamily, 0.68],
+  ])(
+    'documents the cost of the fit for %s (owner question Q-DESK-740): bead %s, fit %s, gap %s',
+    (name, bead, fit, gap) => {
+      expect(fit - bead).toBeCloseTo(gap, 2);
+    },
+  );
 
   it('rolls each bay shade at its share of the whole breed', () => {
     for (const check of shadeChecks.filter(c => c.family === 'Bay')) {
