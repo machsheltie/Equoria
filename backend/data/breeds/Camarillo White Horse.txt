@@ -1,0 +1,147 @@
+-- Equoria-chrj3. Camarillo White Horse: the white registered lineage descending from Sultan (Camarillo, Ventura
+-- County, California). The Museum of Ventura County describes a born-white, pink-skinned parade and performance
+-- horse. UC Davis VGL identifies the dominant KIT W4 variant, 50 percent transmission from one carrier to a
+-- noncarrier, and likely homozygous embryonic lethality with no observed homozygotes (the laboratory's
+-- qualification: W4/W4 is likely lethal, so no W4/W4 horse is expected to exist). The bead's 100 percent is
+-- conditional on spawning the recognized white cohort; actual mating odds differ. The odds are game estimates,
+-- never observations, and are never shown to players.
+--
+-- Coat: Dominant White W4 100 percent. Every spawned horse carries exactly one copy of the game's dominant
+-- white, W4/w (W_DominantWhite allowed list is W4/w only, weight 1.0), so every horse is named by the engine
+-- as Dominant White (it hides every other coat). W4/W4 is disallowed in disallowedCombinations as in the other
+-- W4 breeds (Newfoundland pony, Sandalwood Pony); breeding still keeps a non-lethal w/w foal, and W4/W4 is
+-- always removed. The bead says no grey, cream or dapple is allocated within W4 and W4 expression is
+-- independent of the hidden base colour, so G_Gray, Cr_Cream, D_Dun, Rn_Roan, TO_Tobiano and the rest are
+-- fixed at one non-modifying genotype.
+--
+-- Hidden base colour under the white: the research gives none, so the Q-DESK-660 default A (pending the
+-- owner's answer) is used: Bay 50 / Chestnut 25 / Black 15 / Gray 10, with gray set to 0 because the bead allows
+-- no gray within W4, and the other three renormalised in proportion over 90: Bay 55.5556 / Chestnut 27.7778 /
+-- Black 16.6667 percent. Chestnut e/e 0.2778; black a/a 0.2308 of the non-chestnut horses (16.6667 / 72.2222);
+-- E/e and E/E split equally and A/A and A/a split equally before seal brown (documented defaults, no research).
+-- Seal brown (Q-DESK-672): 20 percent of the A copies are At, so the A genotypes are A/A 0.2461, A/At 0.1231,
+-- At/At 0.0154, A/a 0.3077, At/a 0.0769, a/a 0.2308 (sum 1). Seal brown (At/At and At/a) is inside the hidden
+-- bay share. The hidden base is never shown, since the white hides it, but it is read from the genotype and
+-- passed to offspring. Bay, Chestnut, Black and Seal Brown shade maps are the standard splits (they also never
+-- show). Face and leg markings are not in the bead; documented default of ordinary white-pony markings. Not
+-- gaited. Default discipline Dressage. Looks only: genetics carry no health effect (owner ruling) and no foal
+-- dies. Q-DESK-612 and Q-DESK-720 cover the dominant-white W4 placeholder, pending the owner's answers.
+-- appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('Camarillo White Horse', 'Dressage', $json${
+  "allowedAlleles": {
+    "E_Extension": ["e/e", "E/e", "E/E"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
+    "Cr_Cream": ["n/n"],
+    "D_Dun": ["nd2/nd2"],
+    "Z_Silver": ["n/n"],
+    "Ch_Champagne": ["n/n"],
+    "G_Gray": ["g/g"],
+    "Rn_Roan": ["rn/rn"],
+    "W_DominantWhite": ["W4/w"],
+    "TO_Tobiano": ["to/to"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
+    "SW_SplashWhite": ["n/n"],
+    "LP_LeopardComplex": ["lp/lp"],
+    "PATN1_Pattern1": ["patn1/patn1"],
+    "EDXW": ["n/n"],
+    "MFSD12_Mushroom": ["N/N"],
+    "Prl_Pearl": ["n/n"],
+    "BR1_Brindle1": ["n/n"]
+  },
+  "disallowedCombinations": {
+    "W_DominantWhite": ["W4/W4"]
+  },
+  "alleleWeights": {
+    "E_Extension": {"e/e": 0.2778, "E/e": 0.3611, "E/E": 0.3611},
+    "A_Agouti": {"A/A": 0.2461, "A/At": 0.1231, "At/At": 0.0154, "A/a": 0.3077, "At/a": 0.0769, "a/a": 0.2308},
+    "Cr_Cream": {"n/n": 1.0},
+    "D_Dun": {"nd2/nd2": 1.0},
+    "Z_Silver": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 1.0},
+    "G_Gray": {"g/g": 1.0},
+    "Rn_Roan": {"rn/rn": 1.0},
+    "W_DominantWhite": {"W4/w": 1.0},
+    "TO_Tobiano": {"to/to": 1.0},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 1.0},
+    "PATN1_Pattern1": {"patn1/patn1": 1.0},
+    "EDXW": {"n/n": 1.0},
+    "MFSD12_Mushroom": {"N/N": 1.0},
+    "Prl_Pearl": {"n/n": 1.0},
+    "BR1_Brindle1": {"n/n": 1.0}
+  },
+  "markingBias": {
+    "face": {"none": 0.30, "star": 0.22, "strip": 0.16, "blaze": 0.18, "snip": 0.14},
+    "legsGeneralProbability": 0.40,
+    "legSpecificProbabilities": {
+      "coronet": 0.30, "pastern": 0.30, "sock": 0.24, "stocking": 0.16
+    },
+    "maxLegsMarked": 4
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.25,
+    "flaxen": 0.08,
+    "pangare": 0.15,
+    "rabicano": 0.05
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 541, "status": "derived"},
+    "sooty": {"value": 433, "status": "derived"},
+    "pangare": {"value": 396, "status": "derived"},
+    "flaxen": {"value": 359, "status": "derived"}
+  },
+  "shadeBias": {
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Black": {"standard": 0.77, "faded": 0.23},
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21}
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 1.0,
+    "snowflakeProbabilityMultiplier": 0.0,
+    "frostProbabilityMultiplier": 0.0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": { "mean": 79, "stdDev": 7 },
+      "neck": { "mean": 78, "stdDev": 7 },
+      "shoulders": { "mean": 75, "stdDev": 7 },
+      "back": { "mean": 77, "stdDev": 6 },
+      "hindquarters": { "mean": 77, "stdDev": 6 },
+      "legs": { "mean": 76, "stdDev": 6 },
+      "hooves": { "mean": 76, "stdDev": 5 },
+      "topline": { "mean": 79, "stdDev": 7 }
+    },
+    "gaits": {
+      "walk": { "mean": 78, "stdDev": 7 },
+      "trot": { "mean": 80, "stdDev": 8 },
+      "canter": { "mean": 79, "stdDev": 8 },
+      "gallop": { "mean": 71, "stdDev": 8 },
+      "gaiting": null
+    },
+    "isGaitedBreed": false
+  },
+  "temperamentWeights": {
+    "Spirited": 8,
+    "Nervous": 3,
+    "Calm": 17,
+    "Bold": 10,
+    "Steady": 16,
+    "Willing": 22,
+    "Independent": 6,
+    "Reactive": 5,
+    "Stubborn": 5,
+    "Driven": 6,
+    "Lazy": 1,
+    "Aggressive": 1
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();
