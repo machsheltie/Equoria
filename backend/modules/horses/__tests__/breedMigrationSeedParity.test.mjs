@@ -1,5 +1,6 @@
 /**
- * A breed's insert migration carries the same data as its seed file (Codex 1214a, finding 1).
+ * A breed's insert migration carries the same data as its seed file (Codex 1214a, finding 1;
+ * round 2, finding 2).
  *
  * Equoria has one breed data set (owner ruling 2026-10-22): the seed files in backend/data/breeds
  * and the rows a migration inserts must agree. The database-against-seed checks cannot see a
@@ -9,11 +10,17 @@
  * still passed). A database built only from the migrations, which is how production gets a new
  * breed, keeps the migration's numbers. This suite reads the migration files themselves.
  *
- * Rule: a breed whose insert migration is not named by any later migration must hold the seed
- * profile and default discipline exactly. A later migration that names the breed is a reviewed
- * correction (its own replay test checks the result), and the cross-breed seal brown migration
- * names every breed it changes, so those breeds drop out of the rule honestly rather than by a
- * date cut-off.
+ * What is checked, statically:
+ *  1. A breed whose insert migration is on no correction list holds the seed profile and default
+ *     discipline exactly.
+ *  2. The reviewed list in breedMigrationCorrections.mjs names, for each corrected breed, exactly
+ *     the later migrations that name it. A later migration that merely mentions an inserted breed
+ *     (a comment, a partial update) and is not listed fails here, so it cannot exempt the breed;
+ *     a listed migration that does not exist or does not name its breed fails too.
+ * What is checked elsewhere: breedMigrationReplay.integration.test.mjs puts every listed breed
+ * back to what its insert migration wrote, runs the listed migrations, and compares the result
+ * with the seed (partArabianMigrationRepair.integration.test.mjs adds hand-edit and re-run cases
+ * for the Part-Arabian).
  *
  * Reads the real migration and seed files; no database, nothing mocked.
  */
@@ -22,30 +29,22 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadBreedSourceRows } from '../../../seed/syncBreedGeneticProfiles.mjs';
+import {
+  correctingMigrations,
+  breedInsertsIn,
+  correctionsByBreed,
+  sortKeys,
+  sqlNamesBreed,
+} from './breedMigrationCorrections.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const migrationsDir = resolve(here, '../../../../packages/database/prisma/migrations');
 
-/** Every INSERT INTO "breeds" ... VALUES ('<name>', '<default trait>', '<json>') in one migration's SQL. */
-function breedInsertsIn(sql) {
-  const found = [];
-  const pattern =
-    /INSERT INTO "breeds"[^]*?VALUES\s*\(\s*'((?:[^']|'')*)'\s*,\s*'((?:[^']|'')*)'\s*,\s*'((?:[^']|'')*)'/g;
-  let match;
-  while ((match = pattern.exec(sql)) !== null) {
-    found.push({
-      name: match[1].replace(/''/g, "'"),
-      defaultTrait: match[2].replace(/''/g, "'"),
-      profileText: match[3].replace(/''/g, "'"),
-    });
-  }
-  return found;
-}
-
-describe('breed insert migrations carry the seed data (Codex 1214a, finding 1)', () => {
+describe('breed insert migrations carry the seed data (Codex 1214a)', () => {
   let seedRows;
   let migrations;
   let inserts;
+  const listed = correctionsByBreed();
 
   beforeAll(async () => {
     seedRows = await loadBreedSourceRows();
@@ -55,9 +54,6 @@ describe('breed insert migrations carry the seed data (Codex 1214a, finding 1)',
       .map(dir => ({ dir, sql: readFileSync(join(migrationsDir, dir, 'migration.sql'), 'utf8') }));
     inserts = migrations.flatMap(({ dir, sql }) => breedInsertsIn(sql).map(insert => ({ ...insert, dir })));
   });
-
-  const namedLater = (insert, migration) =>
-    migration.dir > insert.dir && migration.sql.includes(`'${insert.name.replace(/'/g, "''")}'`);
 
   it('finds the breed insert migrations and reads every profile as JSON', () => {
     expect(inserts.length).toBeGreaterThan(60);
@@ -78,13 +74,53 @@ describe('breed insert migrations carry the seed data (Codex 1214a, finding 1)',
     expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
   });
 
-  it('a breed no later migration names holds its seed profile and default discipline exactly', () => {
-    const untouched = inserts.filter(insert => !migrations.some(migration => namedLater(insert, migration)));
+  it('a later migration names an inserted breed only when it is listed as correcting it', () => {
+    const unlisted = [];
+    for (const insert of inserts) {
+      for (const migration of migrations) {
+        if (migration.dir > insert.dir && sqlNamesBreed(migration.sql, insert.name)) {
+          if (!(listed.get(insert.name) ?? []).includes(migration.dir)) {
+            unlisted.push(`${migration.dir} names ${insert.name} but is not on its correction list`);
+          }
+        }
+      }
+    }
+    expect(unlisted).toEqual([]);
+  });
+
+  it('every listed correction is a real later migration that names its breed', () => {
+    const problems = [];
+    for (const [dir, names] of Object.entries(correctingMigrations)) {
+      const migration = migrations.find(candidate => candidate.dir === dir);
+      if (!migration) {
+        problems.push(`${dir} is listed but does not exist`);
+        continue;
+      }
+      for (const name of names) {
+        const insert = inserts.find(candidate => candidate.name === name);
+        if (!insert) {
+          problems.push(`${dir} lists ${name}, which no migration inserts`);
+        } else if (insert.dir >= dir) {
+          problems.push(`${dir} lists ${name}, but it is not later than the insert ${insert.dir}`);
+        }
+        if (!sqlNamesBreed(migration.sql, name)) {
+          problems.push(`${dir} is listed for ${name} but does not name it`);
+        }
+      }
+      if (new Set(names).size !== names.length) {
+        problems.push(`${dir} lists a breed twice`);
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it('a breed no listed migration corrects holds its seed profile and default discipline exactly', () => {
+    const uncorrected = inserts.filter(insert => !listed.has(insert.name));
     // The guard against a parser that silently checks nothing: the breeds added after the seal
     // brown migration are all in this set.
-    expect(untouched.length).toBeGreaterThan(15);
+    expect(uncorrected.length).toBeGreaterThan(15);
     const mismatches = [];
-    for (const insert of untouched) {
+    for (const insert of uncorrected) {
       const seed = seedRows.get(insert.name);
       const profile = JSON.parse(insert.profileText);
       if (JSON.stringify(sortKeys(profile)) !== JSON.stringify(sortKeys(seed.profile))) {
@@ -112,22 +148,8 @@ describe('breed insert migrations carry the seed data (Codex 1214a, finding 1)',
       'At/At': 0.0156,
       'At/a': 0.0793,
     });
-    // The repair is a later migration that names the breed, which is why the rule above skips it;
-    // partArabianMigrationRepair.integration.test.mjs runs that migration and compares the row.
-    expect(migrations.some(migration => namedLater(insert, migration))).toBe(true);
+    // The repair is a listed correction, so the rule above skips the static comparison and the
+    // replay test compares the repaired row with the seed.
+    expect(listed.get('Part-Arabian')).toEqual(['20261214490000_codex_1214a_breed_data_fixes']);
   });
 });
-
-function sortKeys(value) {
-  if (Array.isArray(value)) {
-    return value.map(sortKeys);
-  }
-  if (value !== null && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.keys(value)
-        .sort()
-        .map(key => [key, sortKeys(value[key])]),
-    );
-  }
-  return value;
-}

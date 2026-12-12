@@ -1,0 +1,112 @@
+/**
+ * The reviewed list of breed insert migrations that a later migration corrects.
+ *
+ * Used by breedMigrationSeedParity.test.mjs (static: a breed's insert migration must equal its seed
+ * unless a listed migration corrects it, and a later migration may name an inserted breed only if it
+ * is listed here) and breedMigrationReplay.integration.test.mjs (replays each correction).
+ *
+ * Keys are correcting migration directories under packages/database/prisma/migrations; values are
+ * the breeds, with an insert migration earlier than the key, that the migration rewrites. Add an
+ * entry here, reviewed, when a new migration corrects an already-applied breed insert; a migration
+ * that only mentions an inserted breed fails the static test until it is listed, and listing it
+ * makes the replay test prove the migration turns the insert row into the seed.
+ */
+export const correctingMigrations = {
+  '20261214100000_bay_breeds_carry_seal_brown': [
+    'Guizhou Pony',
+    'Guoxia',
+    'Lijiang Pony',
+    'Mongolian Horse',
+    'Shandan Horse',
+    'Ujumqin Horse',
+    'Tibetan Pony',
+    'Yushu Horse',
+    'Charentais',
+    'Highland pony',
+    'Anadolu Pony',
+    'Hucul pony',
+    'Dosanko',
+    'Dales Pony',
+    'Dartmoor pony',
+    'Cheval du Morvan',
+    'Anglo-Norman horse',
+    'Landais pony',
+    'Indonesian Racing Horse',
+    'Java Pony',
+    'Cuban Paso',
+    'Argentine Polo Pony',
+    'Angevin horse',
+    'American Miniature Horse',
+    'Altwürttemberger',
+    'Karacabey horse',
+    'Danish Sport Pony',
+    'Cuban Trotter',
+    'American Shetland Pony',
+    'Lac La Croix Pony',
+    'Corlay horse',
+    'Amourski',
+    'Dutch Miniature',
+    'Connemara pony',
+    'Abaco Barb',
+    'Haguard horse',
+    'Chincoteague pony',
+    'AraAppaloosa',
+    'Dülmener',
+    'Deliboz',
+    'American Walking Pony',
+    'Kerry Bog Pony',
+    'Coffin Bay pony',
+    'Colonial Spanish horse',
+    'Indian half-bred',
+  ],
+  '20261214120000_arabo_friesian_marking_correction': ['Arabo-Friesian'],
+  '20261214260000_abaco_barb_chestnut_red_roan': ['Abaco Barb'],
+  '20261214190000_old_english_black_misaki_seal_brown': ['Old English Black', 'Misaki horse'],
+  '20261214490000_codex_1214a_breed_data_fixes': ['Part-Arabian'],
+};
+
+/** Breed name -> its correcting migration directories, oldest first (the order they run in). */
+export function correctionsByBreed() {
+  const byBreed = new Map();
+  for (const dir of Object.keys(correctingMigrations).sort()) {
+    for (const name of correctingMigrations[dir]) {
+      byBreed.set(name, [...(byBreed.get(name) ?? []), dir]);
+    }
+  }
+  return byBreed;
+}
+
+/** Every INSERT INTO "breeds" ... VALUES ('<name>', '<default trait>', '<json>') in one migration's SQL. */
+export function breedInsertsIn(sql) {
+  const found = [];
+  const pattern =
+    /INSERT INTO "breeds"[^]*?VALUES\s*\(\s*'((?:[^']|'')*)'\s*,\s*'((?:[^']|'')*)'\s*,\s*'((?:[^']|'')*)'/g;
+  let match;
+  while ((match = pattern.exec(sql)) !== null) {
+    found.push({
+      name: match[1].replace(/''/g, "'"),
+      defaultTrait: match[2].replace(/''/g, "'"),
+      profileText: match[3].replace(/''/g, "'"),
+    });
+  }
+  return found;
+}
+
+export function sortKeys(value) {
+  if (Array.isArray(value)) {
+    return value.map(sortKeys);
+  }
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map(key => [key, sortKeys(value[key])]),
+    );
+  }
+  return value;
+}
+
+/** True when the migration's SQL names the breed as a quoted literal. */
+export function sqlNamesBreed(sql, name) {
+  return sql.includes(`'${name.replace(/'/g, "''")}'`);
+}
