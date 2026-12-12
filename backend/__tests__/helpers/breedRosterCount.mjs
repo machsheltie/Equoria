@@ -104,6 +104,7 @@
  * 'Faroe pony' -> 405; Equoria-lyqpy (2026-12-14) added.
  * 'Belarusian Harness Horse' -> 406; Equoria-m0yjs (2026-12-14) added.
  * 'Bhimthadi' -> 407; Equoria-n9vo7 (2026-12-14) added.
- * 'French Chaser' -> 408; Equoria-o759a (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'French Chaser' -> 408; Equoria-o759a (2026-12-14) added.
+ * 'Galician horse' -> 409; Equoria-pahw6 (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 408;
+export const breedRosterCount = 409;
