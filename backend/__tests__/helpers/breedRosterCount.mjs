@@ -149,6 +149,7 @@
  * 'Galloway pony' -> 450; Equoria-e1wr4 (2026-12-14) added.
  * 'Tswana' -> 451; Equoria-b67g7 (2026-12-14) added.
  * 'Irish Hobby' -> 452; Equoria-1i0cb (2026-12-14) added.
- * 'Mazury horse' -> 453; Equoria-549xy (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Mazury horse' -> 453; Equoria-549xy (2026-12-14) added.
+ * 'Namaqua Pony' -> 454; Equoria-8ho69 (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 453;
+export const breedRosterCount = 454;
