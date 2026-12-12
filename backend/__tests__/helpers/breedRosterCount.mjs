@@ -79,6 +79,7 @@
  * 'Polish Coldblood' -> 380; Equoria-dkjto (2026-12-14) added.
  * 'Petiso Argentino' -> 381; Equoria-dkjwv (2026-12-14) added.
  * 'Mezen horse' -> 382; Equoria-er1mq (2026-12-14) added.
- * 'Lavradeiro' -> 383; Equoria-eggr7 (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Lavradeiro' -> 383; Equoria-eggr7 (2026-12-14) added.
+ * 'Cauchois horse' -> 384; Equoria-dyf1d (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 383;
+export const breedRosterCount = 384;

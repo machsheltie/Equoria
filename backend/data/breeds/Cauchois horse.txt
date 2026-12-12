@@ -1,0 +1,140 @@
+-- Equoria-dyf1d. Cauchois horse: former local draft and carriage horse of the Pays de Caux in Normandy,
+-- connected with the Boulonnais. This is an Equoria reconstruction of a historical population: the
+-- sources are a French historical phenotype synthesis and regional heritage pages, and the odds below
+-- (Roan 64, Bay 36) are game estimates, never observations, and are never shown to players. They sum to
+-- 100, so there is no unknown share.
+--
+-- Loci roll independently, so the targets are met by one gene each: roan (Rn/rn 0.64) gives the roan 64
+-- on whatever base the horse has, and the base is bay only (E/E, no a allele), so the other 36 percent
+-- are bay and bay-based roan coats show as Bay Roan.
+-- COST (documented, owner question Q-DESK-706): the research says the roan is mostly blue roan on a dark
+-- base, but a blue roan needs a black based horse, and the bead also fixes Bay at 36 percent of the whole
+-- breed. Loci cannot be tied together, so both cannot hold: the numeric targets win and no blue roan
+-- rolls. The alternative is a black base share, which shrinks the plain bay share below 36.
+-- Only Rn/rn is in the starting list (no Rn/Rn at generation). Breeding keeps any non-lethal genotype
+-- whose alleles both belong to the breed, so two roans can foal an Rn/Rn (an ordinary coat; this seed file
+-- does not rule it out). No gray, dun, cream, silver, champagne, pinto, leopard or splash.
+--
+-- Seal brown (Q-DESK-672, Equoria-2raf5): 20 percent of the A copies are At (A/A 0.64, A/At 0.32,
+-- At/At 0.04; no a/a), so the bay 36 includes seal brown (At/At, 4 percent of the bay horses) and the
+-- rest keep the bay shades.
+-- Shade weights are each target / family total (Bay /36: 0.49, 0.09, 0.12, 0.09, 0.16, 0.05); Wild Bay is 0
+-- (no sourced low black-point evidence), so it has no shade weight. Roan coats take no shade weight.
+-- Not gaited: the research mentions a rapid elevated walk but no separate alternate-gait mechanism, so
+-- the breed keeps the four standard gait scores. Default discipline Combined Driving. Looks only: genetics
+-- carry no health effect (owner ruling) and no foal dies. appearanceTendencyMeans are ruleComputedMeans
+-- on this profile, status derived.
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('Cauchois horse', 'Combined Driving', $json${
+  "allowedAlleles": {
+    "E_Extension": ["E/E"],
+    "A_Agouti": ["A/A", "A/At", "At/At"],
+    "Cr_Cream": ["n/n"],
+    "D_Dun": ["nd2/nd2"],
+    "Z_Silver": ["n/n"],
+    "Ch_Champagne": ["n/n"],
+    "G_Gray": ["g/g"],
+    "Rn_Roan": ["rn/rn", "Rn/rn"],
+    "W_DominantWhite": ["w/w"],
+    "TO_Tobiano": ["to/to"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
+    "SW_SplashWhite": ["n/n"],
+    "LP_LeopardComplex": ["lp/lp"],
+    "PATN1_Pattern1": ["patn1/patn1"],
+    "EDXW": ["n/n"],
+    "MFSD12_Mushroom": ["N/N"],
+    "Prl_Pearl": ["n/n"],
+    "BR1_Brindle1": ["n/n"]
+  },
+  "disallowedCombinations": {},
+  "alleleWeights": {
+    "E_Extension": {"E/E": 1.0},
+    "A_Agouti": {"A/A": 0.64, "A/At": 0.32, "At/At": 0.04},
+    "Cr_Cream": {"n/n": 1.0},
+    "D_Dun": {"nd2/nd2": 1.0},
+    "Z_Silver": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 1.0},
+    "G_Gray": {"g/g": 1.0},
+    "Rn_Roan": {"rn/rn": 0.36, "Rn/rn": 0.64},
+    "W_DominantWhite": {"w/w": 1.0},
+    "TO_Tobiano": {"to/to": 1.0},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 1.0},
+    "PATN1_Pattern1": {"patn1/patn1": 1.0},
+    "EDXW": {"n/n": 1.0},
+    "MFSD12_Mushroom": {"N/N": 1.0},
+    "Prl_Pearl": {"n/n": 1.0},
+    "BR1_Brindle1": {"n/n": 1.0}
+  },
+  "markingBias": {
+    "face": {"none": 0.55, "star": 0.20, "strip": 0.12, "blaze": 0.05, "snip": 0.08},
+    "legsGeneralProbability": 0.25,
+    "legSpecificProbabilities": {
+      "coronet": 0.40, "pastern": 0.30, "sock": 0.18, "stocking": 0.12
+    },
+    "maxLegsMarked": 4
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.25,
+    "flaxen": 0.08,
+    "pangare": 0.15,
+    "rabicano": 0.05
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 512, "status": "derived"},
+    "sooty": {"value": 433, "status": "derived"},
+    "pangare": {"value": 396, "status": "derived"},
+    "flaxen": {"value": 359, "status": "derived"}
+  },
+  "shadeBias": {
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143}
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 1.0,
+    "snowflakeProbabilityMultiplier": 0.0,
+    "frostProbabilityMultiplier": 0.0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": { "mean": 65, "stdDev": 7 },
+      "neck": { "mean": 69, "stdDev": 7 },
+      "shoulders": { "mean": 71, "stdDev": 7 },
+      "back": { "mean": 76, "stdDev": 6 },
+      "hindquarters": { "mean": 83, "stdDev": 6 },
+      "legs": { "mean": 80, "stdDev": 6 },
+      "hooves": { "mean": 78, "stdDev": 5 },
+      "topline": { "mean": 73, "stdDev": 7 }
+    },
+    "gaits": {
+      "walk": { "mean": 85, "stdDev": 7 },
+      "trot": { "mean": 77, "stdDev": 8 },
+      "canter": { "mean": 61, "stdDev": 8 },
+      "gallop": { "mean": 55, "stdDev": 8 },
+      "gaiting": null
+    },
+    "isGaitedBreed": false
+  },
+  "temperamentWeights": {
+    "Spirited": 7,
+    "Nervous": 3,
+    "Calm": 13,
+    "Bold": 10,
+    "Steady": 23,
+    "Willing": 19,
+    "Independent": 7,
+    "Reactive": 4,
+    "Stubborn": 7,
+    "Driven": 5,
+    "Lazy": 1,
+    "Aggressive": 1
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();
