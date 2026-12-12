@@ -1,0 +1,161 @@
+-- Equoria-kbwzg. Campeiro: the Brazilian Marchador das Araucarias kept by the ABRACCC, judged on
+-- morphology and on the marcha. A morphometric study (McManus et al.) reports castanha 40, baia 29,
+-- tordilha 16, preta 5, rosilha 5 and other 5 percent. The bead's odds (Bay 40, Buckskin 29, Grey 16,
+-- Black 5, Roan 5, Unknown 5) are game estimates, never observations, and are never shown to
+-- players. Buckskin is the bead's visual approximation of baia: the dilution mechanism is unknown,
+-- so it is carried by the cream locus (n/Cr) and no dun allele is used. The 5 percent Unknown is a
+-- documented game default (spread in proportion): it is spread over the other families, so the
+-- targets become x / 0.95: bay 42.11, buckskin 30.53, gray 16.84, black 5.26, roan 5.26. No chestnut
+-- is in the bead, so only E/E is listed (no chestnut and no palomino can be foaled).
+--
+-- Loci roll independently and are solved in this order: gray (G/g 0.1684 = 16 / 95; gray hides roan
+-- and the base coat), roan (Rn/rn 0.0633 = 5 / 79 of the gray-free horses), then on the 77.89 percent
+-- left the A locus (a/a 0.0676 = 5 / 74, the black family) and the cream locus (n/Cr 0.4203 = 29 / 69
+-- of the horses that are not black, which is the buckskin : bay split).
+--
+-- Seal brown (Q-DESK-672, Equoria-2raf5): 20 percent of the A copies are At. Before the split the A
+-- genotypes were a/a 0.0676, A/a 0.2 and A/A 0.7324; the ruled split gives A/A 0.4687, A/At 0.2344,
+-- At/At 0.0293, A/a 0.16, At/a 0.04, a/a 0.0676. Seal brown is At/At and At/a (At is dominant over a),
+-- 7.43 percent of the non-black, non-gray, non-roan horses, and is counted inside the bay family
+-- (Seal Buckskin inside the buckskin family). Only the other 92.57 percent keep the bay and buckskin
+-- shades, each at the bead's shade share times 0.9257. Modifiers on the seal brown base have their
+-- own names: cream on At/At or At/a is Seal Buckskin, counted in the buckskin family; roan on it is
+-- Seal Brown Roan, counted in the roan family; gray hides it. Only E/E, g/g and G/g, rn/rn and Rn/rn,
+-- n/n and n/Cr start; breeding keeps any non-lethal genotype whose alleles both belong to the breed,
+-- so two roan parents can foal an Rn/Rn roan, two gray parents a G/G gray and two cream carriers a
+-- Cr/Cr cremello (ordinary coats; this seed file does not rule any out). No dun, silver, champagne,
+-- tobiano, leopard complex, frame overo, sabino or splash.
+--
+-- COST (documented): cream is independent of base colour, so it also turns black into Smoky Black
+-- (about 42 percent of the black family), counted in the black family by the test. Plain black is then
+-- about 58 percent of the family's 5.26, so the bead's Nonfading 3.85 / Fading 1.15 cannot both be
+-- met; the Black shade weights are the bead's split over the family total (0.77 / 0.23, off the 0.05
+-- grid) and each plain black shade lands at about 0.58 of its bead share. Bay and buckskin weights
+-- are each target / family total (bay /40, buckskin /29). Wild Bay is 0 (no sourced low black-point
+-- evidence), so it has no shade weight. Face and leg markings are not in the bead: documented
+-- default of ordinary saddle-horse white (about 30 percent no face white, leg marks at 40 percent).
+--
+-- Gaited: the research names the marcha (91/100), set as ratingProfiles.gaits.gaiting 91 (stdDev 8)
+-- with isGaitedBreed true and the registry's own names Marcha Batida and Marcha Picada, as for the
+-- Mangalarga Marchador and the Campolina. Default discipline Gaited. Looks only: genetics carry no
+-- health effect (owner ruling) and no foal dies. appearanceTendencyMeans are ruleComputedMeans on this
+-- profile, status derived.
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('Campeiro', 'Gaited', $json${
+  "allowedAlleles": {
+    "E_Extension": ["E/E"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
+    "Cr_Cream": ["n/n", "n/Cr"],
+    "D_Dun": ["nd2/nd2"],
+    "Z_Silver": ["n/n"],
+    "Ch_Champagne": ["n/n"],
+    "G_Gray": ["g/g", "G/g"],
+    "Rn_Roan": ["rn/rn", "Rn/rn"],
+    "W_DominantWhite": ["w/w"],
+    "TO_Tobiano": ["to/to"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
+    "SW_SplashWhite": ["n/n"],
+    "LP_LeopardComplex": ["lp/lp"],
+    "PATN1_Pattern1": ["patn1/patn1"],
+    "EDXW": ["n/n"],
+    "MFSD12_Mushroom": ["N/N"],
+    "Prl_Pearl": ["n/n"],
+    "BR1_Brindle1": ["n/n"]
+  },
+  "disallowedCombinations": {},
+  "alleleWeights": {
+    "E_Extension": {"E/E": 1.0},
+    "A_Agouti": {"A/A": 0.4687, "A/At": 0.2344, "At/At": 0.0293, "A/a": 0.16, "At/a": 0.04, "a/a": 0.0676},
+    "Cr_Cream": {"n/n": 0.5797, "n/Cr": 0.4203},
+    "D_Dun": {"nd2/nd2": 1.0},
+    "Z_Silver": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 1.0},
+    "G_Gray": {"g/g": 0.8316, "G/g": 0.1684},
+    "Rn_Roan": {"rn/rn": 0.9367, "Rn/rn": 0.0633},
+    "W_DominantWhite": {"w/w": 1.0},
+    "TO_Tobiano": {"to/to": 1.0},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 1.0},
+    "PATN1_Pattern1": {"patn1/patn1": 1.0},
+    "EDXW": {"n/n": 1.0},
+    "MFSD12_Mushroom": {"N/N": 1.0},
+    "Prl_Pearl": {"n/n": 1.0},
+    "BR1_Brindle1": {"n/n": 1.0}
+  },
+  "markingBias": {
+    "face": {"none": 0.30, "star": 0.22, "strip": 0.16, "blaze": 0.18, "snip": 0.14},
+    "legsGeneralProbability": 0.40,
+    "legSpecificProbabilities": {
+      "coronet": 0.30, "pastern": 0.30, "sock": 0.24, "stocking": 0.16
+    },
+    "maxLegsMarked": 4
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.25,
+    "flaxen": 0.08,
+    "pangare": 0.15,
+    "rabicano": 0.05
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 526, "status": "derived"},
+    "sooty": {"value": 433, "status": "derived"},
+    "pangare": {"value": 396, "status": "derived"},
+    "flaxen": {"value": 359, "status": "derived"}
+  },
+  "shadeBias": {
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
+    "Black": {"standard": 0.77, "faded": 0.23},
+    "Buckskin": {"standard": 0.45, "golden": 0.28, "cream": 0.17, "copper": 0.10},
+    "Smoky Black": {"faded": 0.5, "rich chocolate": 0.5},
+    "Blue Roan": {"steel": 0.4, "cool grey": 0.4, "charcoal": 0.2}
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 1.0,
+    "snowflakeProbabilityMultiplier": 0.0,
+    "frostProbabilityMultiplier": 0.0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": { "mean": 71, "stdDev": 7 },
+      "neck": { "mean": 74, "stdDev": 7 },
+      "shoulders": { "mean": 72, "stdDev": 7 },
+      "back": { "mean": 77, "stdDev": 6 },
+      "hindquarters": { "mean": 79, "stdDev": 6 },
+      "legs": { "mean": 78, "stdDev": 6 },
+      "hooves": { "mean": 81, "stdDev": 5 },
+      "topline": { "mean": 75, "stdDev": 7 }
+    },
+    "gaits": {
+      "walk": { "mean": 83, "stdDev": 7 },
+      "trot": { "mean": 68, "stdDev": 8 },
+      "canter": { "mean": 73, "stdDev": 8 },
+      "gallop": { "mean": 65, "stdDev": 8 },
+      "gaiting": { "mean": 91, "stdDev": 8 }
+    },
+    "isGaitedBreed": true,
+    "gaitedGaitRegistry": ["Marcha Batida", "Marcha Picada"]
+  },
+  "temperamentWeights": {
+    "Spirited": 9,
+    "Nervous": 3,
+    "Calm": 13,
+    "Bold": 10,
+    "Steady": 17,
+    "Willing": 22,
+    "Independent": 7,
+    "Reactive": 5,
+    "Stubborn": 6,
+    "Driven": 6,
+    "Lazy": 1,
+    "Aggressive": 1
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();
