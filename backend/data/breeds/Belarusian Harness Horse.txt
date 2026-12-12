@@ -1,0 +1,157 @@
+-- Equoria-m0yjs. Belarusian Harness Horse (Belarusian, Byelorussian or White Russian Harness Horse): a
+-- light-to-medium draught and harness horse built on the native forest horse (Oklahoma State breed
+-- profile; breed accounts name common dark colours and also striped dun and yellow). The bead's odds
+-- are game estimates, never observations, and never shown to players.
+--
+-- Coat targets (share of ALL horses, exclusive categories): Bay 36, Chestnut 23, Black 14, Dun 21,
+-- Unknown 6. UNKNOWN (historic yellow, an unresolved mechanism) has no coat to roll, so it is
+-- spread in proportion, a documented game default: every other target is divided by 0.94, which
+-- gives Dun 22.34 and a non-dun pool of 77.66. Dun is the true dun allele D only (nd1/nd2 is not
+-- dun): D/nd2 is 0.2234 (21 / 94) and nd2/nd2 0.7766. Dun lands on whatever base a horse carries
+-- (Bay Dun, Red Dun, Grulla), so the base mix is solved on the non-dun pool: bay 36/73, chestnut
+-- 23/73 and black 14/73 of it, i.e. e/e 0.3151 and a/a 0.28 (black / (bay + black) = 14/50).
+-- The bead gives no split inside the dun share. That is a documented game default (spread in
+-- proportion): dun horses roll the same base mix as the rest, so about 11 Bay Dun, 7 Red Dun and
+-- 4 Grulla of every 100 horses; each dun coat has one standard shade. The bead names no dun
+-- shade, and the dun split and the Seal Dun coat below are queued as one owner question.
+-- Breeding keeps any non-lethal genotype whose alleles both belong to the breed even when it is
+-- not in the starting list, so two dun parents can foal a D/D horse (an ordinary dun; this file
+-- rules none out).
+--
+-- Seal brown (owner ruling 2026-12-11, Q-DESK-672): 20 percent of the A copies are At (A/A 0.2048,
+-- A/At 0.1024, At/At 0.0128, A/a 0.32, At/a 0.08, a/a 0.28), so 12.89 percent of the bay
+-- family rolls as seal brown and the rest keeps the bay coats. Seal Brown carries the bay shades'
+-- brown end. The one modifier on the seal brown base is dun: D on At/At or At/a names Seal Dun
+-- (counted in the dun family, 12.89 percent of the dun horses on a bay-capable base). There is no
+-- seal brown roan, cream or other modifier because the breed carries no roan, cream, gray or
+-- silver allele. Chestnut hides agouti, so Red Dun has no seal form.
+--
+-- Non-dun shades: weights are each the bead's shade target / family total (Bay /36: standard 0.49,
+-- golden 0.09 (key light), blood 0.12, copper 0.09, mahogany 0.16 (key dark), honey 0.05; Chestnut /23:
+-- standard 0.29, red 0.32 (key medium), light 0.11, golden 0.07, dark 0.21 = Dark 3.45 + Liver 1.38,
+-- because the engine names the dark chestnut shade Dark or Liver by genotype; Black /14: nonfading
+-- 0.77, fading 0.23). Wild Bay is 0 (no sourced low black-point evidence), so it has no shade weight.
+-- Only n/n for cream, silver and champagne, g/g, rn/rn and no pinto or white genes are in the
+-- starting list, so no other family rolls. Splash white is not carried.
+-- Looks only: genetics carry no health effect here (owner ruling). Not gaited.
+-- Default discipline Combined Driving. appearanceTendencyMeans are ruleComputedMeans on this
+-- profile, status derived.
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('Belarusian Harness Horse', 'Combined Driving', $json${
+  "allowedAlleles": {
+    "E_Extension": ["e/e", "E/e", "E/E"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
+    "Cr_Cream": ["n/n"],
+    "D_Dun": ["D/nd2", "nd2/nd2"],
+    "Z_Silver": ["n/n"],
+    "Ch_Champagne": ["n/n"],
+    "G_Gray": ["g/g"],
+    "Rn_Roan": ["rn/rn"],
+    "W_DominantWhite": ["w/w"],
+    "TO_Tobiano": ["to/to"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
+    "SW_SplashWhite": ["n/n"],
+    "LP_LeopardComplex": ["lp/lp"],
+    "PATN1_Pattern1": ["patn1/patn1"],
+    "EDXW": ["n/n"],
+    "MFSD12_Mushroom": ["N/N"],
+    "Prl_Pearl": ["n/n"],
+    "BR1_Brindle1": ["n/n"]
+  },
+  "disallowedCombinations": {},
+  "alleleWeights": {
+    "E_Extension": {"e/e": 0.3151, "E/e": 0.3, "E/E": 0.3849},
+    "A_Agouti": {"a/a": 0.28, "A/a": 0.32, "A/A": 0.2048, "A/At": 0.1024, "At/At": 0.0128, "At/a": 0.08},
+    "Cr_Cream": {"n/n": 1.0},
+    "D_Dun": {"D/nd2": 0.2234, "nd2/nd2": 0.7766},
+    "Z_Silver": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 1.0},
+    "G_Gray": {"g/g": 1.0},
+    "Rn_Roan": {"rn/rn": 1.0},
+    "W_DominantWhite": {"w/w": 1.0},
+    "TO_Tobiano": {"to/to": 1.0},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 1.0},
+    "PATN1_Pattern1": {"patn1/patn1": 1.0},
+    "EDXW": {"n/n": 1.0},
+    "MFSD12_Mushroom": {"N/N": 1.0},
+    "Prl_Pearl": {"n/n": 1.0},
+    "BR1_Brindle1": {"n/n": 1.0}
+  },
+  "markingBias": {
+    "face": {"none": 0.60, "star": 0.18, "strip": 0.10, "blaze": 0.04, "snip": 0.08},
+    "legsGeneralProbability": 0.20,
+    "legSpecificProbabilities": {
+      "coronet": 0.40, "pastern": 0.30, "sock": 0.18, "stocking": 0.12
+    },
+    "maxLegsMarked": 4
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.25,
+    "flaxen": 0.08,
+    "pangare": 0.15,
+    "rabicano": 0.05
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 543, "status": "derived"},
+    "sooty": {"value": 433, "status": "derived"},
+    "pangare": {"value": 396, "status": "derived"},
+    "flaxen": {"value": 359, "status": "derived"}
+  },
+  "shadeBias": {
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
+    "Black": {"standard": 0.77, "faded": 0.23},
+    "Bay Dun": {"standard": 1.0},
+    "Red Dun": {"standard": 1.0},
+    "Grulla": {"standard": 1.0}
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 1.0,
+    "snowflakeProbabilityMultiplier": 0.0,
+    "frostProbabilityMultiplier": 0.0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": { "mean": 66, "stdDev": 7 },
+      "neck": { "mean": 68, "stdDev": 7 },
+      "shoulders": { "mean": 71, "stdDev": 7 },
+      "back": { "mean": 77, "stdDev": 6 },
+      "hindquarters": { "mean": 82, "stdDev": 6 },
+      "legs": { "mean": 80, "stdDev": 6 },
+      "hooves": { "mean": 83, "stdDev": 5 },
+      "topline": { "mean": 75, "stdDev": 7 }
+    },
+    "gaits": {
+      "walk": { "mean": 83, "stdDev": 7 },
+      "trot": { "mean": 80, "stdDev": 8 },
+      "canter": { "mean": 64, "stdDev": 8 },
+      "gallop": { "mean": 58, "stdDev": 8 },
+      "gaiting": null
+    },
+    "isGaitedBreed": false
+  },
+  "temperamentWeights": {
+    "Spirited": 7,
+    "Nervous": 3,
+    "Calm": 15,
+    "Bold": 9,
+    "Steady": 22,
+    "Willing": 19,
+    "Independent": 7,
+    "Reactive": 4,
+    "Stubborn": 7,
+    "Driven": 5,
+    "Lazy": 1,
+    "Aggressive": 1
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();
