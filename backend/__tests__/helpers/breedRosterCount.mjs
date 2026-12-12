@@ -124,6 +124,7 @@
  * 'Gypsy horse' -> 425; Equoria-vzd96 (2026-12-14) added.
  * 'Cavallo Romano della Maremma Laziale' -> 426; Equoria-wusnv (2026-12-14) added.
  * 'Bidet horse' -> 427; Equoria-xqf3y (2026-12-14) added.
- * 'Narragansett Pacer' -> 428; Equoria-ynvft (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Narragansett Pacer' -> 428; Equoria-ynvft (2026-12-14) added.
+ * 'Fell pony' -> 429; Equoria-ytucy (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 428;
+export const breedRosterCount = 429;
