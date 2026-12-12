@@ -97,6 +97,7 @@
  * 'North American Sportpony' -> 398; Equoria-c24zs (2026-12-14) added.
  * 'Puruca' -> 399; Equoria-kmmu5 (2026-12-14) added.
  * 'Manipuri pony' -> 400; Equoria-knqir (2026-12-14) added.
- * 'Hackney Pony' -> 401; Equoria-kur12 (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Hackney Pony' -> 401; Equoria-kur12 (2026-12-14) added.
+ * 'German Riding Pony' -> 402; Equoria-lcy0w (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 401;
+export const breedRosterCount = 402;
