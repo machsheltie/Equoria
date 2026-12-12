@@ -6,7 +6,8 @@
 -- Solved in order: gray 5 (G/g 0.05; gray hides roan and the base coat), then roan 42 of the whole breed
 -- (Rn/rn 0.42 / 0.95 = 0.4421 of the non-gray horses), then the E locus gives the bay : chestnut mix
 -- 32 : 21 of the other 53 (e/e = 21/53 = 0.3962; E/e and E/E split the rest, any split). No black in the
--- bead, so A_Agouti has no a/a. Roan shows as its own family (Bay or Red Roan) on any base, so the named
+-- bead, so A_Agouti has no a/a. Roan shows as its own family on any base (Red Roan on e/e, Bay Roan on E_ with A/A or
+-- A/At, Seal Brown Roan on E_ with At/At, 1.0143 of the breed), so the named
 -- shades below are shares of the whole breed among the non-gray, non-roan horses. No dun, cream, pinto
 -- or leopard. Only Rn/rn is in the starting list; breeding keeps any non-lethal genotype whose alleles
 -- both belong to the breed, so two roan parents can foal an Rn/Rn roan and two gray parents a G/G gray

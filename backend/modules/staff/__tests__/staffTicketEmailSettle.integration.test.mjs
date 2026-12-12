@@ -25,7 +25,12 @@ import {
   waitForBlockedSessions,
 } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { enqueueTicketEmailsTx, kickTicketEmails, whenTicketEmailKicksFinish } from '../services/ticketEmailOutbox.mjs';
-import { createUserFactory, removeTicketEmails, settledTicketEmails } from './helpers/staffFixtures.mjs';
+import {
+  createUserFactory,
+  removeTicketEmails,
+  settledTicketEmails,
+  whenOutboxRowFree,
+} from './helpers/staffFixtures.mjs';
 
 const cleanup = createCleanupTracker();
 const { makeUser, createdUserIds } = createUserFactory('staffticketsettle');
@@ -108,6 +113,35 @@ describe('settledTicketEmails', () => {
     const { rows, error } = await settling;
     expect(error?.message ?? null).toBeNull();
     expect(rows.map(row => [row.recipientId, row.status])).toEqual([[staying.id, 'sent']]);
+  });
+
+  it('fails loudly, naming the row, when another session never lets go of it', async () => {
+    const staying = await makeUser('admin');
+    const leaving = await makeUser('admin');
+    const { ticket } = await fileWithQueuedEmails([staying, leaving]);
+    const held = await prisma.emailOutbox.findFirst({
+      where: { idempotencyKey: { startsWith: `staffTicket:${ticket.id}:` }, recipientId: leaving.id },
+    });
+
+    // The abandoned teardown: deleting the admin cascades to the row and the
+    // transaction is never ended while the helper waits.
+    const deletion = await openRowLockBarrier(barrierClient, tx => tx.user.deleteMany({ where: { id: leaving.id } }));
+    try {
+      await expect(whenOutboxRowFree(held.id, 400)).rejects.toThrow(
+        `email_outbox row ${held.id} is still held by another session after 400 ms`,
+      );
+    } finally {
+      await deletion.release();
+    }
+
+    // The timed-out wait gave its connection back: the helper works once the row is free.
+    await expect(whenOutboxRowFree(held.id, 400)).resolves.toBeUndefined();
+
+    // No delivery ran for this ticket: settle the test's own rows so the teardown's wait finds nothing in flight.
+    await prisma.emailOutbox.updateMany({
+      where: { idempotencyKey: { startsWith: `staffTicket:${ticket.id}:` } },
+      data: { status: 'cancelled' },
+    });
   });
 
   it('still fails at once for an email nothing delivered and nothing holds', async () => {

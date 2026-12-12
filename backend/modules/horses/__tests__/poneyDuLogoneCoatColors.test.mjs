@@ -145,6 +145,17 @@ describe('Poney du Logone coat colors (Equoria-f479c)', () => {
     near('seal brown', shareOf(sealBrownNames), familyTargets.bay * 0.04);
   });
 
+  it('names the roans by their base: Red Roan, Bay Roan and Seal Brown Roan each at their own share', () => {
+    // Roan 42 of the whole breed, split like the base coats: e/e 21/53 is Red Roan (16.6415), the other
+    // 32/53 is Bay Roan except the At/At 4 percent, which is Seal Brown Roan (42 * 32/53 * 0.04 = 1.0143).
+    // Hard-coded, so a Seal Brown Roan folded into Bay Roan (the total unchanged) fails here.
+    const roanNames = [...shareCounts.keys()].filter(isRoan).sort();
+    expect(roanNames).toEqual(['Bay Roan', 'Red Roan', 'Seal Brown Roan']);
+    near('Red Roan', shareOf(['Red Roan']), 16.6415);
+    near('Bay Roan', shareOf(['Bay Roan']), 24.3442);
+    near('Seal Brown Roan', shareOf(['Seal Brown Roan']), 1.0143);
+  });
+
   it('rolls each bay shade at its share of the whole breed (bead targets times the 0.96 kept)', () => {
     for (const [name, target] of Object.entries(bayShadeTargets)) {
       near(name, shareOf([name]), target * bayKept);

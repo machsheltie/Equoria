@@ -173,14 +173,45 @@ export function capturedTicketEmailsFor(email) {
 }
 
 /**
+ * How long the database lets whenOutboxRowFree wait for another session's lock.
+ * The wait is normally another suite's deletion committing (milliseconds, a few
+ * seconds under load), so this is far above that and below the 60 s test
+ * timeout: a session abandoned with its transaction open fails the wait here
+ * instead of holding a pool connection until the worker is killed.
+ */
+export const outboxRowLockTimeoutMs = 20_000;
+
+/**
  * Wait until no other session holds this outbox row. One statement, one row,
  * nothing else held while it waits (so it cannot join a lock cycle, see
  * removeTicketEmails). FOR SHARE queues behind a session that is deleting or
  * updating the row and returns once that session has committed or rolled
- * back; there is no clock, only the other session's own end.
+ * back. The wait is bounded by a transaction-local lock_timeout: the database
+ * itself cancels the statement (55P03) and the failure names the row, so an
+ * abandoned holder is a loud failure, not a hang that a Jest timeout cannot
+ * cancel.
  */
-async function whenOutboxRowFree(id) {
-  await prisma.$queryRaw`SELECT id FROM email_outbox WHERE id = ${id} FOR SHARE`;
+export async function whenOutboxRowFree(id, lockTimeoutMs = outboxRowLockTimeoutMs) {
+  try {
+    await prisma.$transaction(
+      async tx => {
+        await tx.$queryRaw`SELECT set_config('lock_timeout', ${`${lockTimeoutMs}ms`}, true)`;
+        await tx.$queryRaw`SELECT id FROM email_outbox WHERE id = ${id} FOR SHARE`;
+      },
+      { maxWait: 10_000, timeout: lockTimeoutMs + 10_000 },
+    );
+  } catch (error) {
+    const lockTimedOut =
+      error?.meta?.code === '55P03' || /lock timeout|55P03/i.test(`${error?.message ?? ''}`);
+    if (!lockTimedOut) {
+      throw error;
+    }
+    throw new Error(
+      `email_outbox row ${id} is still held by another session after ${lockTimeoutMs} ms (lock_timeout); ` +
+        'a session left its transaction open',
+      { cause: error },
+    );
+  }
 }
 
 /**

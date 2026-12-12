@@ -144,6 +144,21 @@ describe('Bidet horse coat colors (Equoria-xqf3y)', () => {
     }
   });
 
+  it('names a seal brown that also carries cream and dun Seal Brown Dunskin (profile carries At, cream and dun)', () => {
+    // Together the four are about one horse in 400000 (E_ 3.05 percent, At/At 4, cream 3, dun 7.87, no
+    // roan), too rare for the family stream: force the loci and roll a small stream of its own.
+    const forced = { E_Extension: 'E/E', A_Agouti: 'At/At', Cr_Cream: 'n/Cr', D_Dun: 'D/nd2', Rn_Roan: 'rn/rn' };
+    const allowedAlleles = { ...profile.allowedAlleles };
+    const alleleWeights = { ...profile.alleleWeights };
+    for (const [locus, pair] of Object.entries(forced)) {
+      expect(profile.allowedAlleles[locus]).toContain(pair);
+      allowedAlleles[locus] = [pair];
+      alleleWeights[locus] = { [pair]: 1 };
+    }
+    const dunskin = rollColors({ ...profile, allowedAlleles, alleleWeights }, 20261216, 2000);
+    expect([...dunskin.names.keys()]).toEqual(['Seal Brown Dunskin']);
+  });
+
   it('carries seal brown (At) with the ruled 0.64 / 0.32 / 0.04 split and no black base', () => {
     expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At']);
     expect(profile.alleleWeights.A_Agouti).toEqual({ 'A/A': 0.64, 'A/At': 0.32, 'At/At': 0.04 });
