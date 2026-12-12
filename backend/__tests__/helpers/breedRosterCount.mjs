@@ -142,6 +142,7 @@
  * 'Trait du Maine' -> 443; Equoria-vv22i (2026-12-15) added.
  * 'Western Sudan Pony' -> 444; Equoria-v0x9q (2026-12-15) added.
  * 'Sumbawa Pony' -> 445; Equoria-zp3pm (2026-12-15) added.
- * 'Spanish Sport Horse' -> 446; Equoria-zcpk4 (2026-12-15) added. Each further 'Add <breed>' bead adds one here.
+ * 'Spanish Sport Horse' -> 446; Equoria-zcpk4 (2026-12-15) added.
+ * 'Gayoe' -> 447; Equoria-a8ol3 (2026-12-15) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 446;
+export const breedRosterCount = 447;
