@@ -32,6 +32,22 @@ import { breedDefaultDiscipline } from '../services/birthDiscipline.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedName = 'Narym Pony';
+// Copied from backend/data/breedStarterStats.json as it stood when the breed was added, so a copied or
+// misassigned distribution fails here even though it would still be 12 valid stats totalling 200.
+const expectedStarterStats = {
+  speed: { mean: 14, std: 3 },
+  stamina: { mean: 18, std: 3 },
+  agility: { mean: 16, std: 3 },
+  balance: { mean: 17, std: 3 },
+  precision: { mean: 14, std: 3 },
+  intelligence: { mean: 16, std: 3 },
+  boldness: { mean: 16, std: 3 },
+  flexibility: { mean: 14, std: 3 },
+  obedience: { mean: 17, std: 3 },
+  focus: { mean: 16, std: 3 },
+  endurance: { mean: 19, std: 3 },
+  strength: { mean: 18, std: 3 },
+};
 const conformationMeans = {
   head: 65,
   neck: 65,
@@ -151,6 +167,13 @@ describe('Narym Pony in the real database (Equoria-5xth0)', () => {
     for (let i = 0; i < 300; i++) {
       expect(temperamentTypes).toContain(generateTemperament(breedName));
     }
+  });
+
+  it('keeps its own starter-stat entry in the breed data file, stat by stat', () => {
+    const starterStats = JSON.parse(
+      readFileSync(join(here, '..', '..', '..', 'data', 'breedStarterStats.json'), 'utf8'),
+    );
+    expect(starterStats[breedName]).toEqual(expectedStarterStats);
   });
 
   it('gives a store horse of the breed 12 stats of 1 to 20 totalling exactly 200', () => {

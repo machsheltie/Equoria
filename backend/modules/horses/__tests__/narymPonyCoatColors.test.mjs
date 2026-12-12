@@ -117,16 +117,21 @@ const expectNear = (stream, names, percent, tolerance) => {
 
 describe('Narym Pony coat colors (Equoria-5xth0)', () => {
   let profile;
+  let breedName;
   let families;
   let bayShades;
   let otherShades;
 
   beforeAll(() => {
-    ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Narym Pony.txt'));
+    ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Narym Pony.txt'));
     families = rollStream(profile, 20261215, 100000);
     bayShades = rollStream(profile, 20261216, 150000);
     otherShades = rollStream(profile, 20261217, 150000);
   }, 60000);
+
+  it('reads its own seed file: the parsed breed name is exactly Narym Pony', () => {
+    expect(breedName).toBe('Narym Pony');
+  });
 
   it('rolls only the named coats and the grays, with no pattern or overlay flags', () => {
     const known = new Set([...bayNames, ...sealBrownNames, ...chestnutNames, ...blackNames, ...dunNames]);
@@ -227,6 +232,48 @@ describe('Narym Pony coat colors (Equoria-5xth0)', () => {
       'Seal Brown',
     ]);
     expect(otherShades.counts.has('Chocolate Seal Brown') || bayShades.counts.has('Chocolate Seal Brown')).toBe(true);
+  });
+
+  describe('the seven Seal Brown shades within the family (forced seal brown loci, their own seeded stream, tolerance 0.15 points)', () => {
+    // Owner ruling Q-DESK-672: seven shades at 0.143 each, normalised by the namer to one in seven,
+    // 14.29 percent of the Seal Brown family each. Hard-coded here, never read from the seed.
+    const sealShadeTarget = 14.29;
+    const sealShadeSeed = 20261219;
+    const sealShadeRolls = 400000;
+    let sealStream;
+
+    beforeAll(() => {
+      // Black pigment (E/E or E/e), At/At, no gray, nd2/nd2 so no dun: every horse is a Seal Brown.
+      // The real generator still draws what remains and the real namer still names the shade.
+      const sealProfile = {
+        ...profile,
+        allowedAlleles: {
+          ...profile.allowedAlleles,
+          E_Extension: ['E/E', 'E/e'],
+          A_Agouti: ['At/At'],
+          G_Gray: ['g/g'],
+          D_Dun: ['nd2/nd2'],
+        },
+      };
+      sealStream = rollStream(sealProfile, sealShadeSeed, sealShadeRolls);
+    }, 50000);
+
+    it('rolls only Seal Brown coats in the forced stream, with no pattern or overlay flags', () => {
+      expect([...sealStream.counts.keys()].filter(name => !sealBrownNames.includes(name))).toEqual([]);
+      expect([...sealStream.flags]).toEqual([]);
+    });
+
+    it.each(sealBrownNames)('rolls %s at one in seven of the Seal Brown family', name => {
+      expectNear(sealStream, [name], sealShadeTarget, shadeTolerance);
+    });
+
+    it('keeps the shade tolerance below the shift a 0.05 change of one Seal Brown weight would cause', () => {
+      const weights = Object.values(profile.shadeBias['Seal Brown']);
+      const total = weights.reduce((sum, weight) => sum + weight, 0);
+      const base = (weights[0] / total) * 100;
+      const shifted = ((weights[0] + 0.05) / (total + 0.05)) * 100;
+      expect(shadeTolerance).toBeLessThan(Math.abs(shifted - base));
+    });
   });
 
   it('proves the test can fail: a seed without the dun gene rolls no dun coat', () => {

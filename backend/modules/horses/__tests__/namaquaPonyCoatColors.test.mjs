@@ -150,14 +150,19 @@ const category = (sample, key) => ((sample.categories.get(key) ?? 0) / sample.ro
 
 describe('Namaqua Pony coat colors (Equoria-8ho69)', () => {
   let profile;
+  let breedName;
   let family;
   let shades;
 
   beforeAll(() => {
-    ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Namaqua Pony.txt'));
+    ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Namaqua Pony.txt'));
     family = roll(profile, familyRolls, 20261231, 20261232);
     shades = roll(profile, shadeRolls, 20261233, 20261234);
   }, 120000);
+
+  it('reads its own seed file: the parsed breed name is exactly Namaqua Pony', () => {
+    expect(breedName).toBe('Namaqua Pony');
+  });
 
   const nearTarget = (sample, names, target, tolerance) =>
     expect([names, Math.abs(sharePercent(sample, names) - target) < tolerance]).toEqual([names, true]);

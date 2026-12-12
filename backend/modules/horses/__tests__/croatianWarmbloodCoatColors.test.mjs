@@ -146,9 +146,14 @@ const shadeChecks = [...bayShadeChecks, ...chestnutShadeChecks, ...blackShadeChe
 
 describe('Croatian Warmblood coat colors (Equoria-c1mts)', () => {
   let profile;
+  let breedName;
 
   beforeAll(() => {
-    ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Croatian Warmblood.txt'));
+    ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Croatian Warmblood.txt'));
+  });
+
+  it('reads its own seed file: the parsed breed name is exactly Croatian Warmblood', () => {
+    expect(breedName).toBe('Croatian Warmblood');
   });
 
   describe('families (their own seeded stream, tolerance 0.3 points)', () => {

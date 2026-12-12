@@ -148,14 +148,19 @@ const category = (sample, key) => ((sample.categories.get(key) ?? 0) / sample.ro
 
 describe('Mazury horse coat colors (Equoria-549xy)', () => {
   let profile;
+  let breedName;
   let family;
   let shades;
 
   beforeAll(() => {
-    ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Mazury horse.txt'));
+    ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Mazury horse.txt'));
     family = roll(profile, familyRolls, 20261231, 20261232);
     shades = roll(profile, shadeRolls, 20261233, 20261234);
   }, 120000);
+
+  it('reads its own seed file: the parsed breed name is exactly Mazury horse', () => {
+    expect(breedName).toBe('Mazury horse');
+  });
 
   const nearTarget = (sample, names, target, tolerance) =>
     expect([names, Math.abs(sharePercent(sample, names) - target) < tolerance]).toEqual([names, true]);

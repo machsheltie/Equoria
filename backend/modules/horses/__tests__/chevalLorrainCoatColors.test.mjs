@@ -146,9 +146,14 @@ const shadeChecks = [...bayShadeChecks, ...chestnutShadeChecks, ...blackShadeChe
 
 describe('Cheval Lorrain coat colors (Equoria-ny7t1)', () => {
   let profile;
+  let breedName;
 
   beforeAll(() => {
-    ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Cheval Lorrain.txt'));
+    ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Cheval Lorrain.txt'));
+  });
+
+  it('reads its own seed file: the parsed breed name is exactly Cheval Lorrain', () => {
+    expect(breedName).toBe('Cheval Lorrain');
   });
 
   describe('families (their own seeded stream, tolerance 0.3 points)', () => {

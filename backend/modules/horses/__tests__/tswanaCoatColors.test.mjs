@@ -149,14 +149,19 @@ const category = (sample, key) => ((sample.categories.get(key) ?? 0) / sample.ro
 
 describe('Tswana coat colors (Equoria-b67g7)', () => {
   let profile;
+  let breedName;
   let family;
   let shades;
 
   beforeAll(() => {
-    ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Tswana.txt'));
+    ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Tswana.txt'));
     family = roll(profile, familyRolls, 20261231, 20261232);
     shades = roll(profile, shadeRolls, 20261233, 20261234);
   }, 120000);
+
+  it('reads its own seed file: the parsed breed name is exactly Tswana', () => {
+    expect(breedName).toBe('Tswana');
+  });
 
   const nearTarget = (sample, names, target, tolerance) =>
     expect([names, Math.abs(sharePercent(sample, names) - target) < tolerance]).toEqual([names, true]);

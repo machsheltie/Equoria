@@ -187,9 +187,14 @@ const shadeChecks = [...bayShadeChecks, ...chestnutShadeChecks, ...blackShadeChe
 
 describe('Galloway pony coat colors (Equoria-e1wr4)', () => {
   let profile;
+  let breedName;
 
   beforeAll(() => {
-    ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Galloway pony.txt'));
+    ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Galloway pony.txt'));
+  });
+
+  it('reads its own seed file: the parsed breed name is exactly Galloway pony', () => {
+    expect(breedName).toBe('Galloway pony');
   });
 
   describe('families (their own seeded stream, tolerance 0.3 points)', () => {

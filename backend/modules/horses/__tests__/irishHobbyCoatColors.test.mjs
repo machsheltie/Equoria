@@ -146,9 +146,14 @@ const shadeChecks = [...bayShadeChecks, ...chestnutShadeChecks, ...blackShadeChe
 
 describe('Irish Hobby coat colors (Equoria-1i0cb)', () => {
   let profile;
+  let breedName;
 
   beforeAll(() => {
-    ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Irish Hobby.txt'));
+    ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Irish Hobby.txt'));
+  });
+
+  it('reads its own seed file: the parsed breed name is exactly Irish Hobby', () => {
+    expect(breedName).toBe('Irish Hobby');
   });
 
   describe('families (their own seeded stream, tolerance 0.3 points)', () => {
