@@ -119,6 +119,7 @@
  * 'Merlerault' -> 420; Equoria-vopqi (2026-12-14) added.
  * 'Camargue horse' -> 421; Equoria-vrfd1 (2026-12-14) added.
  * 'Belgian Riding Pony' -> 422; Equoria-vxs6e (2026-12-14) added.
- * 'Gotland Russ' -> 423; Equoria-vow01 (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Gotland Russ' -> 423; Equoria-vow01 (2026-12-14) added.
+ * 'Bali Pony' -> 424; Equoria-w3du0 (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 423;
+export const breedRosterCount = 424;
