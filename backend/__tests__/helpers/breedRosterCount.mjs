@@ -114,6 +114,7 @@
  * 'Canadian Rustic Pony' -> 415; Equoria-soebo (2026-12-14) added.
  * 'Orlov-Rostopchin' -> 416; Equoria-tum3c (2026-12-14) added.
  * 'German Trotter' -> 417; Equoria-tklgj (2026-12-14) added.
- * 'Marajoara' -> 418; Equoria-sog0f (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Marajoara' -> 418; Equoria-sog0f (2026-12-14) added.
+ * 'Pónei da Terceira' -> 419; Equoria-uzsr7 (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 418;
+export const breedRosterCount = 419;
