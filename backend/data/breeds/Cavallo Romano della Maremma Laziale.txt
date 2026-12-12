@@ -1,0 +1,146 @@
+-- Equoria-wusnv. Cavallo Romano della Maremma Laziale (Lazio butteri horse of the regional
+-- genetic resources register, kept apart from the Maremmano by the national rural network
+-- registry). The Lazio regional sheet gives bay in all gradients, black, chestnut and grey, and
+-- semi-feral stock work as a traditional use. The bead's odds (Bay 52, Black 21, Chestnut 15,
+-- Grey 12) are game estimates, never observations, and are never shown to players.
+-- Solved in order: gray G/g 0.12 of the whole breed (gray hides the base coat), then the E and A
+-- loci on the other 88 percent: e/e = 15 / 88 = 0.1705, and a/a = 21 / (88 x (1 - 0.1705)) =
+-- 21 / 73 = 0.2877; the base mix is exact, with no cost on any family. No cream, dun, roan, pinto,
+-- splash, leopard, silver or champagne allele is allowed. No white coat is rolled, so no white-gene
+-- question applies.
+-- Seal brown (Q-DESK-672): the A copies are split 20 percent to At as for every bay breed
+-- (A/A 0.64p, A/At 0.32p, At/At 0.04p; A/a 0.8q, At/a 0.2q). The A/a versus A/A split is a
+-- documented default (A/a 0.30, A/A family 0.4123; the bead gives no genotype split and it changes
+-- no phenotype). About 10.74 percent of the bay horses (At/a 0.06 + At/At 0.0165 over the 0.7123
+-- that are not a/a, about 5.585 of the whole breed) roll as Seal Brown, counted INSIDE Bay, with
+-- the seven Seal Brown shades at 0.143. The bead's Bay shade shares apply to the A/A, A/At and A/a
+-- rest (89.26 percent of bay, so Standard Bay is 25.48 x 0.8926 = 22.74 of the whole breed).
+-- No roan, dun, cream or other modifier is allowed on At, so there is no Seal Brown Roan, Seal Dun
+-- or Seal Buckskin. Only g/g and G/g are in the starting list; breeding keeps any non-lethal
+-- genotype whose alleles both belong to the breed, so two gray parents can foal a G/G gray (an
+-- ordinary coat; this seed file does not rule it out). Wild Bay has no shade weight (the bead
+-- gives it 0 and no source shows the low black-point pattern). Shade weights are each bead
+-- target / family total (Bay 0.49/0.09/0.12/0.09/0.16/0.05; Black 0.77/0.23; Chestnut
+-- 0.29/0.32/0.11/0.07/0.21). Dark Chestnut never rolls on its own: the engine names the dark
+-- chestnut shade Dark or Liver by genotype, so the bead's 2.25 + 0.9 is one 0.21 weight.
+-- White markings: the bead gives none, so the game default is a plain face (none 60 / star 17 /
+-- strip 10 / blaze 5 / snip 8) and a 20 percent chance of a marked leg (coronet / pastern / sock /
+-- stocking 45 / 30 / 15 / 10), at most two legs. Not gaited (the research names no extra gait).
+-- Default discipline Team Penning. appearanceTendencyMeans are ruleComputedMeans on this profile,
+-- status derived.
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('Cavallo Romano della Maremma Laziale', 'Team Penning', $json${
+  "allowedAlleles": {
+    "E_Extension": ["e/e", "E/e", "E/E"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
+    "Cr_Cream": ["n/n"],
+    "D_Dun": ["nd2/nd2"],
+    "Z_Silver": ["n/n"],
+    "Ch_Champagne": ["n/n"],
+    "G_Gray": ["g/g", "G/g"],
+    "Rn_Roan": ["rn/rn"],
+    "W_DominantWhite": ["w/w"],
+    "TO_Tobiano": ["to/to"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
+    "SW_SplashWhite": ["n/n"],
+    "LP_LeopardComplex": ["lp/lp"],
+    "PATN1_Pattern1": ["patn1/patn1"],
+    "EDXW": ["n/n"],
+    "MFSD12_Mushroom": ["N/N"],
+    "Prl_Pearl": ["n/n"],
+    "BR1_Brindle1": ["n/n"]
+  },
+  "disallowedCombinations": {},
+  "alleleWeights": {
+    "E_Extension": {"e/e": 0.1705, "E/e": 0.45, "E/E": 0.3795},
+    "A_Agouti": {"a/a": 0.2877, "A/a": 0.24, "A/A": 0.2639, "A/At": 0.1319, "At/At": 0.0165, "At/a": 0.06},
+    "Cr_Cream": {"n/n": 1.0},
+    "D_Dun": {"nd2/nd2": 1.0},
+    "Z_Silver": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 1.0},
+    "G_Gray": {"g/g": 0.88, "G/g": 0.12},
+    "Rn_Roan": {"rn/rn": 1.0},
+    "W_DominantWhite": {"w/w": 1.0},
+    "TO_Tobiano": {"to/to": 1.0},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 1.0},
+    "PATN1_Pattern1": {"patn1/patn1": 1.0},
+    "EDXW": {"n/n": 1.0},
+    "MFSD12_Mushroom": {"N/N": 1.0},
+    "Prl_Pearl": {"n/n": 1.0},
+    "BR1_Brindle1": {"n/n": 1.0}
+  },
+  "markingBias": {
+    "face": {"none": 0.60, "star": 0.17, "strip": 0.10, "blaze": 0.05, "snip": 0.08},
+    "legsGeneralProbability": 0.20,
+    "legSpecificProbabilities": {
+      "coronet": 0.45, "pastern": 0.30, "sock": 0.15, "stocking": 0.10
+    },
+    "maxLegsMarked": 2
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.25,
+    "flaxen": 0.08,
+    "pangare": 0.15,
+    "rabicano": 0.05
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 541, "status": "derived"},
+    "sooty": {"value": 433, "status": "derived"},
+    "pangare": {"value": 396, "status": "derived"},
+    "flaxen": {"value": 359, "status": "derived"}
+  },
+  "shadeBias": {
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
+    "Black": {"standard": 0.77, "faded": 0.23}
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 1.0,
+    "snowflakeProbabilityMultiplier": 0.0,
+    "frostProbabilityMultiplier": 0.0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": { "mean": 69, "stdDev": 7 },
+      "neck": { "mean": 75, "stdDev": 7 },
+      "shoulders": { "mean": 75, "stdDev": 7 },
+      "back": { "mean": 77, "stdDev": 6 },
+      "hindquarters": { "mean": 81, "stdDev": 6 },
+      "legs": { "mean": 83, "stdDev": 6 },
+      "hooves": { "mean": 81, "stdDev": 5 },
+      "topline": { "mean": 75, "stdDev": 7 }
+    },
+    "gaits": {
+      "walk": { "mean": 81, "stdDev": 7 },
+      "trot": { "mean": 75, "stdDev": 8 },
+      "canter": { "mean": 82, "stdDev": 8 },
+      "gallop": { "mean": 79, "stdDev": 8 },
+      "gaiting": null
+    },
+    "isGaitedBreed": false
+  },
+  "temperamentWeights": {
+    "Spirited": 10,
+    "Nervous": 3,
+    "Calm": 10,
+    "Bold": 18,
+    "Steady": 14,
+    "Willing": 20,
+    "Independent": 7,
+    "Reactive": 5,
+    "Stubborn": 5,
+    "Driven": 6,
+    "Lazy": 1,
+    "Aggressive": 1
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();
