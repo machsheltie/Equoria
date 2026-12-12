@@ -12,7 +12,7 @@
  * the E/A loci give the base mix on every coat.
  *
  * Dun is carried by the D locus although the research says "without assigning a Dun allele": that is
- * the only dun the engine can show (documented default in the seed header, owner question queued).
+ * the only dun the engine can show (documented default in the seed header, owner question Q-DESK-708).
  *
  * Seal brown (Q-DESK-672, Equoria-2raf5): At is 20 percent of the A copies (A/A 0.64, A/At 0.32, At/At
  * 0.04) and only At/At shows as seal brown, 4 percent of the bay-based horses. Its named coats are

@@ -3,7 +3,7 @@
 -- are the bead's game estimates from the Native Pony Trust and Landmark Trust notes, never observations,
 -- and are never shown to players. They sum to 100, so there is no unknown share.
 --
--- DUN (documented default, owner question queued): the research says "use the source's dun phenotype
+-- DUN (documented default, owner question Q-DESK-708): the research says "use the source's dun phenotype
 -- without assigning a Dun allele". The engine can only show a dun coat through its D locus, so the dun
 -- 54 percent is carried by D/nd2 (no D/D); no other dun mechanism and no Cream, Silver, Champagne, gray,
 -- pinto, leopard or splash exist. Dun shows on every base: Bay Dun, Red Dun and, on the At/At base,
