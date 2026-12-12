@@ -88,6 +88,7 @@
  * 'Bhirum Pony' -> 389; Equoria-fmeua (2026-12-14) added.
  * 'British Spotted Pony' -> 390; Equoria-g008u (2026-12-14) added.
  * 'Campolina' -> 391; Equoria-gsb9w (2026-12-14) added.
- * 'Carrossier noir du Cotentin' -> 392; Equoria-imk3q (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Carrossier noir du Cotentin' -> 392; Equoria-imk3q (2026-12-14) added.
+ * 'North Swedish Horse' -> 393; Equoria-hxur5 (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 392;
+export const breedRosterCount = 393;
