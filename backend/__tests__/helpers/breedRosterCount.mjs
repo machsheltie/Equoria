@@ -108,6 +108,7 @@
  * 'Galician horse' -> 409; Equoria-pahw6 (2026-12-14) added.
  * 'Newfoundland pony' -> 410; Equoria-ntarr (2026-12-14) added.
  * 'Polish Half-bred' -> 411; Equoria-q4w64 (2026-12-14) added.
- * 'Peneia Pony' -> 412; Equoria-qrz5x (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Peneia Pony' -> 412; Equoria-qrz5x (2026-12-14) added.
+ * 'Australian Pony' -> 413; Equoria-qb08e (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 412;
+export const breedRosterCount = 413;
