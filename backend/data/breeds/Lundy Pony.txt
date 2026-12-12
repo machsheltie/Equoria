@@ -1,0 +1,151 @@
+-- Equoria-fetlv. Lundy Pony: pony developed on Lundy Island from native British pony stock (island and
+-- off-island populations under preservation records). The odds below (Dun 54, Bay 28, Roan 12, Chestnut 6)
+-- are the bead's game estimates from the Native Pony Trust and Landmark Trust notes, never observations,
+-- and are never shown to players. They sum to 100, so there is no unknown share.
+--
+-- DUN (documented default, owner question queued): the research says "use the source's dun phenotype
+-- without assigning a Dun allele". The engine can only show a dun coat through its D locus, so the dun
+-- 54 percent is carried by D/nd2 (no D/D); no other dun mechanism and no Cream, Silver, Champagne, gray,
+-- pinto, leopard or splash exist. Dun shows on every base: Bay Dun, Red Dun and, on the At/At base,
+-- Seal Dun. Black base is not allowed (E/E or e/e, A/A with At only), so there is no Grulla.
+--
+-- Loci roll independently, so the targets are solved in order: roan Rn/rn = 12 percent (a horse that is both
+-- roan and dun is named a dun roan: Bay Dun Roan, Red Dun Roan, or Seal Brown Roan on the At/At base, and
+-- all of these count as roan, not dun); dun D/nd2 = 54 / (1 - 0.12)
+-- = 0.6136 of the rest; the plain pool is 100 x 0.88 x (1 - 0.6136) = 34 percent, of which bay 28 / 34
+-- = 0.8235 (E/E) and chestnut 6 / 34 = 0.1765 (e/e). The dun and roan coats take their base mix from the
+-- same E and A loci, so dun is 54 percent of the whole breed: Bay Dun about 42.7, Red Dun about 9.5 and
+-- Seal Dun (At/At on a bay base, 4 percent of the bay-based duns) about 1.8. Roan is 12 percent: Bay Roan
+-- and Bay Dun Roan about 9.5 together, Red Roan and Red Dun Roan about 2.1 together, and Seal Brown Roan
+-- (At/At on a bay base, dun or not) about 0.4. Seal Brown Roan and Seal Dun are counted in their families.
+-- Only Rn/rn and D/nd2 appear in the starting lists (no Rn/Rn, no D/D at generation). Breeding keeps any
+-- non-lethal genotype whose alleles both belong to the breed, so two roans can foal an Rn/Rn (an
+-- ordinary coat; this seed file does not rule it out).
+--
+-- Seal brown (Q-DESK-672, Equoria-2raf5): 20 percent of the A copies are At (A/A 0.64, A/At 0.32,
+-- At/At 0.04; no a/a), so the plain bay 28 includes seal brown (At/At, 4 percent of the plain bay
+-- horses) and the rest keep the bay shades.
+-- Bay shade weights are each target / family total (Bay /28: 0.49, 0.09, 0.12, 0.09, 0.16, 0.05); Wild
+-- Bay is 0 (no sourced low black-point evidence), so it has no shade weight. Chestnut weights are target
+-- / 6 (0.29, 0.32, 0.11, 0.07, and Dark + Liver 0.21). Dun and roan coats take no shade weight beyond a
+-- single standard entry for Bay Dun and Red Dun.
+-- Not gaited: the four standard gait scores. Default discipline Gymkhana. Looks only: genetics carry no
+-- health effect (owner ruling) and no foal dies. appearanceTendencyMeans are ruleComputedMeans on this
+-- profile, status derived.
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('Lundy Pony', 'Gymkhana', $json${
+  "allowedAlleles": {
+    "E_Extension": ["e/e", "E/E"],
+    "A_Agouti": ["A/A", "A/At", "At/At"],
+    "Cr_Cream": ["n/n"],
+    "D_Dun": ["D/nd2", "nd2/nd2"],
+    "Z_Silver": ["n/n"],
+    "Ch_Champagne": ["n/n"],
+    "G_Gray": ["g/g"],
+    "Rn_Roan": ["rn/rn", "Rn/rn"],
+    "W_DominantWhite": ["w/w"],
+    "TO_Tobiano": ["to/to"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
+    "SW_SplashWhite": ["n/n"],
+    "LP_LeopardComplex": ["lp/lp"],
+    "PATN1_Pattern1": ["patn1/patn1"],
+    "EDXW": ["n/n"],
+    "MFSD12_Mushroom": ["N/N"],
+    "Prl_Pearl": ["n/n"],
+    "BR1_Brindle1": ["n/n"]
+  },
+  "disallowedCombinations": {},
+  "alleleWeights": {
+    "E_Extension": {"e/e": 0.1765, "E/E": 0.8235},
+    "A_Agouti": {"A/A": 0.64, "A/At": 0.32, "At/At": 0.04},
+    "Cr_Cream": {"n/n": 1.0},
+    "D_Dun": {"D/nd2": 0.6136, "nd2/nd2": 0.3864},
+    "Z_Silver": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 1.0},
+    "G_Gray": {"g/g": 1.0},
+    "Rn_Roan": {"rn/rn": 0.88, "Rn/rn": 0.12},
+    "W_DominantWhite": {"w/w": 1.0},
+    "TO_Tobiano": {"to/to": 1.0},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 1.0},
+    "PATN1_Pattern1": {"patn1/patn1": 1.0},
+    "EDXW": {"n/n": 1.0},
+    "MFSD12_Mushroom": {"N/N": 1.0},
+    "Prl_Pearl": {"n/n": 1.0},
+    "BR1_Brindle1": {"n/n": 1.0}
+  },
+  "markingBias": {
+    "face": {"none": 0.55, "star": 0.20, "strip": 0.12, "blaze": 0.05, "snip": 0.08},
+    "legsGeneralProbability": 0.25,
+    "legSpecificProbabilities": {
+      "coronet": 0.40, "pastern": 0.30, "sock": 0.18, "stocking": 0.12
+    },
+    "maxLegsMarked": 4
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.25,
+    "flaxen": 0.08,
+    "pangare": 0.15,
+    "rabicano": 0.05
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 512, "status": "derived"},
+    "sooty": {"value": 433, "status": "derived"},
+    "pangare": {"value": 396, "status": "derived"},
+    "flaxen": {"value": 359, "status": "derived"}
+  },
+  "shadeBias": {
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
+    "Bay Dun": {"standard": 1.0},
+    "Red Dun": {"standard": 1.0},
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143}
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 1.0,
+    "snowflakeProbabilityMultiplier": 0.0,
+    "frostProbabilityMultiplier": 0.0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": { "mean": 70, "stdDev": 7 },
+      "neck": { "mean": 67, "stdDev": 7 },
+      "shoulders": { "mean": 70, "stdDev": 7 },
+      "back": { "mean": 76, "stdDev": 6 },
+      "hindquarters": { "mean": 74, "stdDev": 6 },
+      "legs": { "mean": 79, "stdDev": 6 },
+      "hooves": { "mean": 84, "stdDev": 5 },
+      "topline": { "mean": 72, "stdDev": 7 }
+    },
+    "gaits": {
+      "walk": { "mean": 80, "stdDev": 7 },
+      "trot": { "mean": 73, "stdDev": 8 },
+      "canter": { "mean": 69, "stdDev": 8 },
+      "gallop": { "mean": 64, "stdDev": 8 },
+      "gaiting": null
+    },
+    "isGaitedBreed": false
+  },
+  "temperamentWeights": {
+    "Spirited": 6,
+    "Nervous": 3,
+    "Calm": 17,
+    "Bold": 12,
+    "Steady": 20,
+    "Willing": 20,
+    "Independent": 10,
+    "Reactive": 4,
+    "Stubborn": 4,
+    "Driven": 2,
+    "Lazy": 2,
+    "Aggressive": 0
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();
