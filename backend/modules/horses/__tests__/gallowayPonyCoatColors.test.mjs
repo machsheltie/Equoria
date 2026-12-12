@@ -22,11 +22,16 @@
  * and Liver are tested together. Wild Bay has no shade weight.
  *
  * The fit reaches every target (the only gap is 4-decimal weight rounding, under 0.01 points), so
- * there is no documented-cost check. Three independent seeded streams: the families, the bay shades
- * and the small chestnut/black shades each get their own sample. The chestnut and black families are
- * small, so their shade tolerances must be far below 0.15 (the last test proves every shade tolerance
- * is smaller than the shift a 0.05 change in its own weight causes) and that stream rolls more
- * horses.
+ * there is no documented-cost check. Four independent seeded streams: the families, the bay shades,
+ * the chestnut shades and the black shades each get their own sample. The chestnut and black families
+ * are only 2.5% and 1.5% of the breed, so rolling the whole breed to pin their shades took millions of
+ * rolls. Their shade streams instead force the base loci through the real generator and namer (chestnut:
+ * E e/e, no gray; black: E_ , a/a, no gray) so every horse is in the family, and each shade is checked
+ * as a share WITHIN its family, against the seed's shade weights (chestnut 29 / 32 / 11 / 7 / 21, black
+ * 77 / 23 percent) at 0.15 points. That is stricter than the old 0.05 whole-breed points on a 2.5%
+ * family (2 within-family points), and 0.015 whole-breed points on the 1.5% black family (1 point). The
+ * last test proves every shade tolerance is smaller than the shift a 0.05 change in its own weight
+ * causes.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
@@ -42,20 +47,26 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Galloway pony.txt');
-// Three independent seeded streams. A 95% share has a standard error of about 0.04 points at
-// 300,000 rolls (family cap 0.3); the largest bay shade (41.7%) about 0.05 points at 1,000,000 rolls
-// (shade cap 0.15); the black shades (1.155%) about 0.005 points at 4,000,000 rolls.
+// Four independent seeded streams. A 95% share has a standard error of about 0.07 points at
+// 100,000 rolls (family cap 0.3); the largest bay shade (41.7%) about 0.05 points at 1,000,000 rolls
+// (shade cap 0.15); the largest chestnut shade (32% of its family) about 0.07 points at 500,000
+// forced chestnut rolls, and the largest black shade (77% of its family) about 0.07 points at
+// 400,000 forced black rolls.
 const familySeed = 20261216;
-const familyRolls = 300000;
+const familyRolls = 100000;
 const bayShadeSeed = 20261217;
 const bayShadeRolls = 1000000;
-const smallShadeSeed = 20261218;
-const smallShadeRolls = 4000000;
-// Measured under Jest on the dev laptop: the file takes 360 s (about 20 s, 70 s and 270 s for the three hooks). Each hook gets about twice
+const chestnutShadeSeed = 20261218;
+const chestnutShadeRolls = 500000;
+const blackShadeSeed = 20261219;
+const blackShadeRolls = 400000;
+// Measured under Jest on the dev laptop: the file takes about 129 s (about 7 s, 68 s, 31 s and 22 s for
+// the four hooks; was 360 s). Each hook gets about twice
 // its measured share.
-const familyTimeoutMs = 40000;
-const bayShadeTimeoutMs = 140000;
-const smallShadeTimeoutMs = 550000;
+const familyTimeoutMs = 14000;
+const bayShadeTimeoutMs = 135000;
+const chestnutShadeTimeoutMs = 63000;
+const blackShadeTimeoutMs = 45000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
 const sealBrownNames = [
@@ -129,6 +140,13 @@ function rollBreed(profile, seed, count) {
   return { counts, flags, grayCount };
 }
 
+// The profile with some loci narrowed to the pairs that keep every horse in one coat family. The
+// real generator still draws each remaining pair by the seed's own weights (renormalised), and the
+// real namer still names the coat, so only the family is forced, never the shade.
+function forceLoci(profile, narrowed) {
+  return { ...profile, allowedAlleles: { ...profile.allowedAlleles, ...narrowed } };
+}
+
 // The sample is fixed by the seed, so a tolerance is a statement about the fit, not about luck.
 const shareOf = (counts, rolls) => names =>
   (names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls) * 100;
@@ -152,17 +170,19 @@ const bayShadeChecks = [
   key,
   familyPercent: bayFamilyTarget - sealBrownTarget,
 }));
+// Chestnut and black shades are shares WITHIN their family (percent of the forced family stream),
+// hard-coded from the seed's shade weights.
 const chestnutShadeChecks = [
-  { names: ['Standard Chestnut'], percent: 0.725, key: 'standard' },
-  { names: ['Red Chestnut'], percent: 0.8, key: 'medium' },
-  { names: ['Light Chestnut'], percent: 0.275, key: 'light' },
-  { names: ['Golden Chestnut'], percent: 0.175, key: 'golden' },
-  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 0.525, key: 'dark' },
-].map(check => ({ ...check, tolerance: 0.05, family: 'Chestnut', familyPercent: chestnutTarget }));
+  { names: ['Standard Chestnut'], percent: 29, key: 'standard' },
+  { names: ['Red Chestnut'], percent: 32, key: 'medium' },
+  { names: ['Light Chestnut'], percent: 11, key: 'light' },
+  { names: ['Golden Chestnut'], percent: 7, key: 'golden' },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 21, key: 'dark' },
+].map(check => ({ ...check, tolerance: 0.15, family: 'Chestnut', familyPercent: 100 }));
 const blackShadeChecks = [
-  { names: ['Nonfading Black'], percent: 1.155, key: 'standard' },
-  { names: ['Fading Black'], percent: 0.345, key: 'faded' },
-].map(check => ({ ...check, tolerance: 0.015, family: 'Black', familyPercent: blackTarget }));
+  { names: ['Nonfading Black'], percent: 77, key: 'standard' },
+  { names: ['Fading Black'], percent: 23, key: 'faded' },
+].map(check => ({ ...check, tolerance: 0.15, family: 'Black', familyPercent: 100 }));
 const shadeChecks = [...bayShadeChecks, ...chestnutShadeChecks, ...blackShadeChecks];
 
 describe('Galloway pony coat colors (Equoria-e1wr4)', () => {
@@ -220,19 +240,46 @@ describe('Galloway pony coat colors (Equoria-e1wr4)', () => {
     });
   });
 
-  describe('chestnut and black shades (their own larger seeded stream)', () => {
+  describe('chestnut shades within the family (forced chestnut loci, their own seeded stream, tolerance 0.15 points)', () => {
+    let sample;
     let share;
     beforeAll(() => {
-      share = shareOf(rollBreed(profile, smallShadeSeed, smallShadeRolls).counts, smallShadeRolls);
-    }, smallShadeTimeoutMs);
+      const chestnutProfile = forceLoci(profile, { E_Extension: ['e/e'], G_Gray: ['g/g'] });
+      sample = rollBreed(chestnutProfile, chestnutShadeSeed, chestnutShadeRolls);
+      share = shareOf(sample.counts, chestnutShadeRolls);
+    }, chestnutShadeTimeoutMs);
 
-    it('rolls each chestnut shade at its share of the whole breed (Dark and Liver together 0.525)', () => {
+    it('rolls only chestnut coats in the forced stream', () => {
+      expect([...sample.counts.keys()].filter(name => !chestnutNames.includes(name))).toEqual([]);
+      expect(sample.grayCount).toBe(0);
+    });
+
+    it('rolls each chestnut shade at its share of the chestnut family (Dark and Liver together 21)', () => {
       for (const { names, percent, tolerance } of chestnutShadeChecks) {
         within(names, share(names), percent, tolerance);
       }
     });
+  });
 
-    it('rolls nonfading black 1.155 and fading black 0.345', () => {
+  describe('black shades within the family (forced black loci, their own seeded stream, tolerance 0.15 points)', () => {
+    let sample;
+    let share;
+    beforeAll(() => {
+      const blackProfile = forceLoci(profile, {
+        E_Extension: ['E/E', 'E/e'],
+        A_Agouti: ['a/a'],
+        G_Gray: ['g/g'],
+      });
+      sample = rollBreed(blackProfile, blackShadeSeed, blackShadeRolls);
+      share = shareOf(sample.counts, blackShadeRolls);
+    }, blackShadeTimeoutMs);
+
+    it('rolls only black coats in the forced stream', () => {
+      expect([...sample.counts.keys()].filter(name => !blackNames.includes(name))).toEqual([]);
+      expect(sample.grayCount).toBe(0);
+    });
+
+    it('rolls nonfading black 77 and fading black 23 of the black family', () => {
       for (const { names, percent, tolerance } of blackShadeChecks) {
         within(names, share(names), percent, tolerance);
       }
