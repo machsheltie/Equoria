@@ -85,7 +85,7 @@ describe('Barraquand horse coat colors (Equoria-58abg)', () => {
       const { colorName } = calculateBreedPhenotype(generateGenotype(profile, shadeRng), profile, shadeRng);
       shadeCounts.set(colorName, (shadeCounts.get(colorName) ?? 0) + 1);
     }
-  }, 600000);
+  }, 180000);
 
   const share = names => names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls;
   // The sample is fixed by the seed, so a tolerance is a statement about the fit, not about luck.
