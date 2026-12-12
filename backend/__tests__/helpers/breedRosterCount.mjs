@@ -93,6 +93,7 @@
  * 'Pindos Pony' -> 394; Equoria-jubgm (2026-12-14) added.
  * 'French Saddle Pony' -> 395; Equoria-j07dj (2026-12-14) added.
  * 'Campeiro' -> 396; Equoria-kbwzg (2026-12-14) added.
- * 'Esperia Pony' -> 397; Equoria-kejse (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Esperia Pony' -> 397; Equoria-kejse (2026-12-14) added.
+ * 'North American Sportpony' -> 398; Equoria-c24zs (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 397;
+export const breedRosterCount = 398;
