@@ -1,0 +1,132 @@
+-- Equoria-kejse. Esperia Pony (Pony di Esperia): the pony of the Ausoni and Aurunci mountains in
+-- Lazio. The published standard requires an even black coat and permits only small traces of white
+-- markings. The 100% black models the registration phenotype, not proven allele fixation; the
+-- Nonfading 77 / Fading 23 split is the bead's game estimate and is never shown to players.
+--
+-- Coat configuration: black only. E_Extension allows only E/E and A_Agouti only a/a, so every
+-- starting horse is black. No A or At allele is weighted (the breed has no bay), so the seal brown
+-- rule for bay breeds (Q-DESK-672) does not apply and no At is added. A bred foal inherits only
+-- alleles of its parents, and neither an e nor an A allele is in the breed's allowed list, so foals
+-- stay black. No chestnut, bay, seal brown, cream, dun, gray, roan or pinto allele is allowed, so
+-- there is no modifier on a bay or seal base to name. Wild Bay has no shade and never rolls (no
+-- low black-point evidence). bayBlackDistribution is 500 (the median prior), marked derived: no
+-- horse of the breed can be bay, so the axis is moot, and the seed-data audit keeps its fixed list
+-- of unknown means.
+-- White markings: the standard permits only small traces. The sources give no frequency, so the
+-- game default is a face of none 80 / star 20 and a 5% chance of one marked leg, coronet 65 /
+-- pastern 35, never a strip, blaze, snip, sock or stocking. Shared marking code decides the exact
+-- shape of a star or coronet.
+-- Not gaited. Default discipline Endurance.
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('Esperia Pony', 'Endurance', $json${
+  "allowedAlleles": {
+    "E_Extension": ["E/E"],
+    "A_Agouti": ["a/a"],
+    "Cr_Cream": ["n/n"],
+    "D_Dun": ["nd2/nd2"],
+    "Z_Silver": ["n/n"],
+    "Ch_Champagne": ["n/n"],
+    "G_Gray": ["g/g"],
+    "Rn_Roan": ["rn/rn"],
+    "W_DominantWhite": ["w/w"],
+    "TO_Tobiano": ["to/to"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
+    "SW_SplashWhite": ["n/n"],
+    "LP_LeopardComplex": ["lp/lp"],
+    "PATN1_Pattern1": ["patn1/patn1"],
+    "EDXW": ["n/n"],
+    "MFSD12_Mushroom": ["N/N"],
+    "Prl_Pearl": ["n/n"],
+    "BR1_Brindle1": ["n/n"]
+  },
+  "disallowedCombinations": {},
+  "alleleWeights": {
+    "E_Extension": {"E/E": 1.0},
+    "A_Agouti": {"a/a": 1.0},
+    "Cr_Cream": {"n/n": 1.0},
+    "D_Dun": {"nd2/nd2": 1.0},
+    "Z_Silver": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 1.0},
+    "G_Gray": {"g/g": 1.0},
+    "Rn_Roan": {"rn/rn": 1.0},
+    "W_DominantWhite": {"w/w": 1.0},
+    "TO_Tobiano": {"to/to": 1.0},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 1.0},
+    "PATN1_Pattern1": {"patn1/patn1": 1.0},
+    "EDXW": {"n/n": 1.0},
+    "MFSD12_Mushroom": {"N/N": 1.0},
+    "Prl_Pearl": {"n/n": 1.0},
+    "BR1_Brindle1": {"n/n": 1.0}
+  },
+  "markingBias": {
+    "face": {"none": 0.80, "star": 0.20, "strip": 0.00, "blaze": 0.00, "snip": 0.00},
+    "legsGeneralProbability": 0.05,
+    "legSpecificProbabilities": {
+      "coronet": 0.65, "pastern": 0.35, "sock": 0.00, "stocking": 0.00
+    },
+    "maxLegsMarked": 1
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.10,
+    "flaxen": 0.00,
+    "pangare": 0.03,
+    "rabicano": 0.03
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 500, "status": "derived"},
+    "sooty": {"value": 372, "status": "derived"},
+    "pangare": {"value": 312, "status": "derived"},
+    "flaxen": {"value": 0, "status": "derived"}
+  },
+  "shadeBias": {
+    "Black": {"standard": 0.77, "faded": 0.23}
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 1.0,
+    "snowflakeProbabilityMultiplier": 0.0,
+    "frostProbabilityMultiplier": 0.0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": { "mean": 63, "stdDev": 7 },
+      "neck": { "mean": 67, "stdDev": 7 },
+      "shoulders": { "mean": 70, "stdDev": 7 },
+      "back": { "mean": 76, "stdDev": 6 },
+      "hindquarters": { "mean": 76, "stdDev": 6 },
+      "legs": { "mean": 84, "stdDev": 6 },
+      "hooves": { "mean": 87, "stdDev": 5 },
+      "topline": { "mean": 73, "stdDev": 7 }
+    },
+    "gaits": {
+      "walk": { "mean": 80, "stdDev": 7 },
+      "trot": { "mean": 75, "stdDev": 8 },
+      "canter": { "mean": 72, "stdDev": 8 },
+      "gallop": { "mean": 68, "stdDev": 8 },
+      "gaiting": null
+    },
+    "isGaitedBreed": false
+  },
+  "temperamentWeights": {
+    "Spirited": 7,
+    "Nervous": 3,
+    "Calm": 9,
+    "Bold": 12,
+    "Steady": 20,
+    "Willing": 16,
+    "Independent": 17,
+    "Reactive": 6,
+    "Stubborn": 5,
+    "Driven": 4,
+    "Lazy": 0,
+    "Aggressive": 1
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();
