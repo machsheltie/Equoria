@@ -133,6 +133,7 @@
  * 'Shetland pony' -> 434; Equoria-7r8mj (2026-12-15) added.
  * 'Skyros Pony' -> 435; Equoria-9t04m (2026-12-15) added.
  * 'Venezuelan Criollo horse' -> 436; Equoria-89nld (2026-12-15) added.
- * 'Welara' -> 437; Equoria-9t0au (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Welara' -> 437; Equoria-9t0au (2026-12-14) added.
+ * 'Spanish Norman' -> 438; Equoria-dxuby (2026-12-15) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 437;
+export const breedRosterCount = 438;
