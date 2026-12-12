@@ -146,6 +146,7 @@
  * 'Gayoe' -> 447; Equoria-a8ol3 (2026-12-15) added.
  * 'Narym Pony' -> 448; Equoria-5xth0 (2026-12-15) added.
  * 'Garron' -> 449; Equoria-9mkgj (2026-12-14) added.
- * 'Galloway pony' -> 450; Equoria-e1wr4 (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Galloway pony' -> 450; Equoria-e1wr4 (2026-12-14) added.
+ * 'Tswana' -> 451; Equoria-b67g7 (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 450;
+export const breedRosterCount = 451;
