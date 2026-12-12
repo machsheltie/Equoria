@@ -1,0 +1,140 @@
+-- Equoria-l2w2d. Strelets Arab (Strelets, Streletskaya): the extinct light, refined Arabian-type riding
+-- horse of the Striletsky stud in present-day Ukraine, a contributor to the Tersk. Stud histories
+-- document prominent silver-gray individuals and also report bay and chestnut; the historical colour
+-- mix is a reconstruction. This historical population is an Equoria reconstruction: the bead's odds
+-- (Gray 76, Bay 15, Chestnut 9) are game estimates, never observations, and are never shown to
+-- players. Silver-gray does not establish silver dilution, so no silver locus is allowed. The bead
+-- has no Unknown share and no sourced allele frequencies; none are inferred.
+-- Solved in order: gray 76 (G/g 0.76; gray hides the base coat), then E and A give the bay :
+-- chestnut mix 15 : 9 of the other 24 (e/e = 9/24 = 0.375). No black is described, so the only
+-- A_Agouti pairs are A/A, A/At and At/At: the breed carries no a allele, so no black foal can occur
+-- even by breeding. No roan, dun, cream, pinto or leopard, so among starting horses only base
+-- color and gray roll. Only G/g is in the starting list; breeding keeps any non-lethal genotype
+-- whose alleles both belong to the breed, so two gray parents can foal a G/G gray (an ordinary coat;
+-- this seed file does not rule it out).
+-- Owner ruling 2026-12-11 (Q-DESK-672): every bay breed carries seal brown. 20 percent of the A
+-- copies are At: A/A 0.64, A/At 0.32, At/At 0.04. Only At/At shows as Seal Brown, 0.04 of the
+-- bay-based horses (0.6 of every 100 horses), taken from inside the bead's bay 15 (bay 15 = plain
+-- Bay 14.4 + Seal Brown 0.6); Seal Brown carries all seven shades at 0.143. No other modifier
+-- (roan, dun, cream) is allowed, so there is no modifier coat on the seal brown base. Wild Bay has
+-- no shade weight (zero unless the low black-point pattern is sourced). Shade weights are each
+-- target / family total (Bay 7.35, 1.35, 1.8, 1.35, 2.4, 0.75 of 15; Chestnut 2.61, 2.88, 0.99,
+-- 0.63, 1.89 of 9), all off the 0.05 grid. Dark Chestnut never rolls on its own: the engine names
+-- the dark chestnut shade Dark or Liver by genotype, so the bead's 1.35 + 0.54 is one 0.21 weight.
+-- Not gaited. Default discipline Endurance. appearanceTendencyMeans are ruleComputedMeans on this
+-- profile, status derived.
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('Strelets Arab', 'Endurance', $json${
+  "allowedAlleles": {
+    "E_Extension": ["e/e", "E/e", "E/E"],
+    "A_Agouti": ["A/A", "A/At", "At/At"],
+    "Cr_Cream": ["n/n"],
+    "D_Dun": ["nd2/nd2"],
+    "Z_Silver": ["n/n"],
+    "Ch_Champagne": ["n/n"],
+    "G_Gray": ["g/g", "G/g"],
+    "Rn_Roan": ["rn/rn"],
+    "W_DominantWhite": ["w/w"],
+    "TO_Tobiano": ["to/to"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
+    "SW_SplashWhite": ["n/n"],
+    "LP_LeopardComplex": ["lp/lp"],
+    "PATN1_Pattern1": ["patn1/patn1"],
+    "EDXW": ["n/n"],
+    "MFSD12_Mushroom": ["N/N"],
+    "Prl_Pearl": ["n/n"],
+    "BR1_Brindle1": ["n/n"]
+  },
+  "disallowedCombinations": {},
+  "alleleWeights": {
+    "E_Extension": {"e/e": 0.375, "E/e": 0.3, "E/E": 0.325},
+    "A_Agouti": {"A/A": 0.64, "A/At": 0.32, "At/At": 0.04},
+    "Cr_Cream": {"n/n": 1.0},
+    "D_Dun": {"nd2/nd2": 1.0},
+    "Z_Silver": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 1.0},
+    "G_Gray": {"g/g": 0.24, "G/g": 0.76},
+    "Rn_Roan": {"rn/rn": 1.0},
+    "W_DominantWhite": {"w/w": 1.0},
+    "TO_Tobiano": {"to/to": 1.0},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 1.0},
+    "PATN1_Pattern1": {"patn1/patn1": 1.0},
+    "EDXW": {"n/n": 1.0},
+    "MFSD12_Mushroom": {"N/N": 1.0},
+    "Prl_Pearl": {"n/n": 1.0},
+    "BR1_Brindle1": {"n/n": 1.0}
+  },
+  "markingBias": {
+    "face": {"none": 0.55, "star": 0.20, "strip": 0.12, "blaze": 0.05, "snip": 0.08},
+    "legsGeneralProbability": 0.25,
+    "legSpecificProbabilities": {
+      "coronet": 0.40, "pastern": 0.30, "sock": 0.18, "stocking": 0.12
+    },
+    "maxLegsMarked": 4
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.25,
+    "flaxen": 0.08,
+    "pangare": 0.15,
+    "rabicano": 0.05
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 512, "status": "derived"},
+    "sooty": {"value": 433, "status": "derived"},
+    "pangare": {"value": 396, "status": "derived"},
+    "flaxen": {"value": 359, "status": "derived"}
+  },
+  "shadeBias": {
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21}
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 1.0,
+    "snowflakeProbabilityMultiplier": 0.0,
+    "frostProbabilityMultiplier": 0.0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": { "mean": 83, "stdDev": 7 },
+      "neck": { "mean": 79, "stdDev": 7 },
+      "shoulders": { "mean": 77, "stdDev": 7 },
+      "back": { "mean": 77, "stdDev": 6 },
+      "hindquarters": { "mean": 77, "stdDev": 6 },
+      "legs": { "mean": 78, "stdDev": 6 },
+      "hooves": { "mean": 77, "stdDev": 5 },
+      "topline": { "mean": 78, "stdDev": 7 }
+    },
+    "gaits": {
+      "walk": { "mean": 77, "stdDev": 7 },
+      "trot": { "mean": 81, "stdDev": 8 },
+      "canter": { "mean": 79, "stdDev": 8 },
+      "gallop": { "mean": 79, "stdDev": 8 },
+      "gaiting": null
+    },
+    "isGaitedBreed": false
+  },
+  "temperamentWeights": {
+    "Spirited": 13,
+    "Nervous": 9,
+    "Calm": 10,
+    "Bold": 12,
+    "Steady": 15,
+    "Willing": 16,
+    "Independent": 8,
+    "Reactive": 8,
+    "Stubborn": 4,
+    "Driven": 3,
+    "Lazy": 1,
+    "Aggressive": 1
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();
