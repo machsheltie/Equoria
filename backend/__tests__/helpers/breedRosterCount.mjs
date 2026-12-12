@@ -82,6 +82,7 @@
  * 'Lavradeiro' -> 383; Equoria-eggr7 (2026-12-14) added.
  * 'Cauchois horse' -> 384; Equoria-dyf1d (2026-12-14) added.
  * 'Barraquand horse' -> 385; Equoria-58abg (2026-12-14) added.
- * 'Poney du Logone' -> 386; Equoria-f479c (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Poney du Logone' -> 386; Equoria-f479c (2026-12-14) added.
+ * 'Pantaneiro' -> 387; Equoria-f2n3s (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 386;
+export const breedRosterCount = 387;
