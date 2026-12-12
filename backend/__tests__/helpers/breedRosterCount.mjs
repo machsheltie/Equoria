@@ -110,6 +110,7 @@
  * 'Polish Half-bred' -> 411; Equoria-q4w64 (2026-12-14) added.
  * 'Peneia Pony' -> 412; Equoria-qrz5x (2026-12-14) added.
  * 'Australian Pony' -> 413; Equoria-qb08e (2026-12-14) added.
- * 'Moravian Warmblood' -> 414; Equoria-skpgf (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Moravian Warmblood' -> 414; Equoria-skpgf (2026-12-14) added.
+ * 'Canadian Rustic Pony' -> 415; Equoria-soebo (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 414;
+export const breedRosterCount = 415;
