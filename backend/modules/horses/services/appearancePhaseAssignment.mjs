@@ -13,18 +13,24 @@
  *     gap recorded on the bead), so different genes are arranged at random
  *     (linkage equilibrium). A founder that carries both variants of a
  *     documented cis haplotype (W17, W20/W22, W32/W35, W35/W37) has them on
- *     one copy whenever an accepted arrangement allows it, and chains of
- *     documented haplotypes stay together (Equoria-o01f3). Two other variants
- *     of one gene are kept on separate copies. That is a preference, not a
- *     guarantee: when every accepted arrangement puts two variants of one gene
- *     together, the fallback takes the arrangement with the fewest such pairs
+ *     one copy whenever an accepted arrangement allows it (Equoria-o01f3), and
+ *     a chain of documented haplotypes whose members are all heterozygous
+ *     stays together (W32/W35 and W35/W37, as meiosis chains them). A
+ *     homozygous variant is on both copies and links nothing: with W35
+ *     homozygous, W32 and W37 each sit with a W35 copy and are kept on
+ *     separate copies, since W32/W37 is not a documented pair. Two other
+ *     variants of one gene are kept on separate copies. That is a preference,
+ *     not a guarantee: when every accepted arrangement puts two variants of one
+ *     gene together, the fallback takes the arrangement with the fewest such pairs
  *     and so DOES create a same-gene cis pair the registry does not list.
  *     That happens when a gene has three or more heterozygous variants (two
  *     copies cannot keep three apart, for example tobiano, sabino-1 and roan on
  *     KIT) or when the trans pair would re-roll (tobiano with W3). Tobiano with
  *     sabino-1 alone does not fall back: both have observed viable homozygotes,
  *     so the trans pair is accepted. Measured on the real founder generator
- *     (Equoria-o01f3): 91 of 2,000,086 seeded founders, about 1 in 22,000; each
+ *     (Equoria-o01f3, re-run Equoria-2p90a on the 459-breed roster): 82 of
+ *     2,004,453 seeded founders, about 1 in 24,000 (91 of 2,000,086 on the
+ *     458-breed roster before; the sampler change here moved no founder); each
  *     had three or more heterozygous KIT variants. Whether such a founder
  *     should instead be re-rolled is an owner question, queued by
  *     Equoria-j7de4; the behavior is unchanged until it is answered.
@@ -130,13 +136,19 @@ export function determinedArrangement(calls, options) {
   return keys.size === 1 ? arrangements[0] : null;
 }
 
+/** The documented cis partners of a variant; none for an id the registry does not know. */
+const knownPartners = variantId => getVariant(variantId)?.knownCisWith ?? [];
+
 /**
- * The documented cis partnerships on one copy, chained as the registry's
- * haplotypes chain (W32/W35 and W35/W37 put W32, W35 and W37 together). Maps
- * each variantId on the copy to its group's representative.
+ * The heterozygous variants of one copy joined into groups by documented cis
+ * partnership, chained as meiosis chains them (appearanceMeiosis.mjs cisGroups:
+ * W32/W35 and W35/W37 put W32, W35 and W37 together when all three are
+ * heterozygous). A homozygous variant joins nothing: it sits on every copy, so
+ * it cannot make two heterozygous variants share a haplotype. Maps each
+ * heterozygous variantId on the copy to its group's representative.
  */
-function knownCisGroupsOnCopy(ids) {
-  const group = new Map(ids.map(id => [id, id]));
+function knownCisGroupsOnCopy(het) {
+  const group = new Map(het.map(id => [id, id]));
   const root = id => {
     let r = id;
     while (group.get(r) !== r) {
@@ -144,32 +156,32 @@ function knownCisGroupsOnCopy(ids) {
     }
     return r;
   };
-  for (const id of ids) {
-    for (const partner of getVariant(id).knownCisWith) {
+  for (const id of het) {
+    for (const partner of knownPartners(id)) {
       if (group.has(partner)) {
         group.set(root(id), root(partner));
       }
     }
   }
-  return new Map(ids.map(id => [id, root(id)]));
+  return new Map(het.map(id => [id, root(id)]));
 }
 
 /**
- * Pairs of one gene's variants that share a copy without a known cis
- * haplotype joining them (directly or through a chain of documented
- * partners). Homozygous variants are on every copy whatever the arrangement,
- * so they are not counted.
+ * Pairs of one gene's heterozygous variants that share a copy without a
+ * documented cis partnership joining them (directly, or through a chain of
+ * documented partners that are themselves heterozygous). Homozygous variants
+ * are on every copy whatever the arrangement, so they are not counted and do
+ * not link others.
  */
 function undocumentedCisPairs(arrangement, heterozygous) {
   let count = 0;
   for (const ids of arrangement) {
     const het = ids.filter(id => heterozygous.has(id));
-    const group = knownCisGroupsOnCopy(ids);
+    const group = knownCisGroupsOnCopy(het);
     for (let i = 0; i < het.length; i++) {
       for (let j = i + 1; j < het.length; j++) {
-        const a = getVariant(het[i]);
-        const b = getVariant(het[j]);
-        const sameGene = a.gene !== null && a.gene === b.gene;
+        const gene = getVariant(het[i])?.gene ?? null;
+        const sameGene = gene !== null && gene === (getVariant(het[j])?.gene ?? null);
         if (sameGene && group.get(het[i]) !== group.get(het[j])) {
           count++;
         }
@@ -189,7 +201,7 @@ function splitKnownCisPairs(arrangement, heterozygous) {
   for (let i = 0; i < arrangement.length; i++) {
     for (let j = i + 1; j < arrangement.length; j++) {
       for (const a of arrangement[i].filter(id => heterozygous.has(id))) {
-        const partners = getVariant(a).knownCisWith;
+        const partners = knownPartners(a);
         count += arrangement[j].filter(id => heterozygous.has(id) && partners.includes(id)).length;
       }
     }
@@ -202,8 +214,9 @@ function splitKnownCisPairs(arrangement, heterozygous) {
  * arrangements that, in order of priority, (1) split the fewest documented cis
  * haplotypes (a founder carrying both variants of a registry haplotype has
  * them on one copy whenever any accepted arrangement allows it) and (2) create
- * the fewest undocumented same-gene cis pairs (zero when any accepted
- * arrangement avoids them, otherwise the smallest number). Reads `rng` once
+ * the fewest undocumented same-gene cis pairs among heterozygous variants
+ * (zero when any accepted arrangement avoids them, otherwise the smallest
+ * number); a documented chain joins heterozygous variants only. Reads `rng` once
  * when there is a choice. Null when nothing is accepted.
  *
  * @param {Array<{ variantId: string, dosage: number }>} calls

@@ -13,7 +13,7 @@ import { describe, it, expect } from '@jest/globals';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
-import { samplePhaseArrangement } from '../services/appearancePhaseAssignment.mjs';
+import { arrangementKey, samplePhaseArrangement } from '../services/appearancePhaseAssignment.mjs';
 import { generateFounderAppearanceGenome } from '../services/appearanceFounderGeneration.mjs';
 import { knownCisHaplotypes } from '../services/appearanceVariantRegistry.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
@@ -74,13 +74,63 @@ describe('documented cis haplotypes stay on one chromosome copy in a new founder
     }
   });
 
+  // Equoria-2p90a: a homozygous variant is on both copies, so it cannot make two
+  // heterozygous variants share a haplotype. With W35 homozygous, W32 and W37
+  // each sit with a W35 copy whichever copy they are on; putting them on one copy
+  // would create a W32/W37 pair the registry does not document (Q-DESK-686 is open).
+  it('with W35 homozygous, keeps heterozygous W32 and W37 on separate copies (no undocumented W32/W37 pair)', () => {
+    const sides = new Set();
+    for (const seed of seeds) {
+      const arrangement = samplePhaseArrangement(
+        [
+          { variantId: 'KIT_W35', dosage: 2 },
+          { variantId: 'KIT_W32', dosage: 1 },
+          { variantId: 'KIT_W37', dosage: 1 },
+        ],
+        seededRng(seed),
+        { copyCount: 2 },
+      );
+      expect(arrangement).not.toBeNull();
+      expect(onOneCopy(arrangement, 'KIT_W32', 'KIT_W37')).toBe(false);
+      expect(onOneCopy(arrangement, 'KIT_W32', 'KIT_W35')).toBe(true);
+      expect(onOneCopy(arrangement, 'KIT_W37', 'KIT_W35')).toBe(true);
+      sides.add(copiesOf(arrangement, 'KIT_W32').indexOf(true));
+    }
+    // Both orientations are still sampled.
+    expect([...sides].sort()).toEqual([0, 1]);
+  });
+
+  it('with W35 heterozygous too, still keeps the whole W32/W35/W37 chain on one copy', () => {
+    for (const seed of seeds) {
+      const arrangement = samplePhaseArrangement(hetCalls('KIT_W32', 'KIT_W35', 'KIT_W37'), seededRng(seed), {
+        copyCount: 2,
+      });
+      expect(onOneCopy(arrangement, 'KIT_W32', 'KIT_W35', 'KIT_W37')).toBe(true);
+    }
+  });
+
+  // A variant id the registry does not know has no documented partners. (Two calls
+  // that share a copy still throw "Unknown variantId" from cisIncompatibilityReason,
+  // as before; that is deliberate and unchanged.)
+  it('samples one heterozygous variant the registry does not know, without throwing', () => {
+    for (const seed of seeds.slice(0, 20)) {
+      const arrangement = samplePhaseArrangement(hetCalls('unknownVariantX'), seededRng(seed), { copyCount: 2 });
+      expect(arrangement).not.toBeNull();
+      expect(arrangement.flat()).toEqual(['unknownVariantX']);
+    }
+  });
+
   it('keeps the pair together and the other same-gene variants together on the other copy', () => {
+    // Four heterozygous KIT variants on two copies: W20/W22 joined by the registry,
+    // tobiano and sabino-1 not. The fewest undocumented pairs (one, TO with SB1)
+    // is the one arrangement that puts the documented pair on a copy of its own.
     for (const seed of seeds) {
       const arrangement = samplePhaseArrangement(hetCalls('KIT_W20', 'KIT_W22', 'KIT_TO', 'KIT_SB1'), seededRng(seed), {
         copyCount: 2,
       });
       expect(onOneCopy(arrangement, 'KIT_W20', 'KIT_W22')).toBe(true);
       expect(onOneCopy(arrangement, 'KIT_TO', 'KIT_SB1')).toBe(true);
+      expect(arrangementKey(arrangement)).toBe('KIT_SB1+KIT_TO|KIT_W20+KIT_W22');
     }
   });
 
