@@ -115,6 +115,7 @@
  * 'Orlov-Rostopchin' -> 416; Equoria-tum3c (2026-12-14) added.
  * 'German Trotter' -> 417; Equoria-tklgj (2026-12-14) added.
  * 'Marajoara' -> 418; Equoria-sog0f (2026-12-14) added.
- * 'Pónei da Terceira' -> 419; Equoria-uzsr7 (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Pónei da Terceira' -> 419; Equoria-uzsr7 (2026-12-14) added.
+ * 'Merlerault' -> 420; Equoria-vopqi (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 419;
+export const breedRosterCount = 420;
