@@ -106,6 +106,7 @@
  * 'Bhimthadi' -> 407; Equoria-n9vo7 (2026-12-14) added.
  * 'French Chaser' -> 408; Equoria-o759a (2026-12-14) added.
  * 'Galician horse' -> 409; Equoria-pahw6 (2026-12-14) added.
- * 'Newfoundland pony' -> 410; Equoria-ntarr (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Newfoundland pony' -> 410; Equoria-ntarr (2026-12-14) added.
+ * 'Polish Half-bred' -> 411; Equoria-q4w64 (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 410;
+export const breedRosterCount = 411;
