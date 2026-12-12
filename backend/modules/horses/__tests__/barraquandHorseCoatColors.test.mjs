@@ -1,0 +1,114 @@
+/**
+ * Barraquand horse coat colors (Equoria-58abg). The bead's targets, as shares of the whole
+ * generated breed:
+ *   Bay 100%  Standard 25, Golden 3, Blood 6, Copper 7, Mahogany 55, Honey 4, Wild 0
+ * The studbook's initial-entry text defines bay with closely restricted head white and no white leg
+ * marks. These odds are game estimates, not observations, and are never shown to players.
+ * Representation: base color only (E/E, A_Agouti with no a/a), no chestnut, black, cream, dun, gray,
+ * roan or pinto. Wild Bay has no shade weight, so it never rolls.
+ *
+ * Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of the
+ * A copies are At (A/A 0.64, A/At 0.32, At/At 0.04). A is dominant over At, so only At/At (4% of the breed)
+ * rolls as seal brown; the bay coats keep 96%, each shade at the bead's share times 0.96.
+ *
+ * Drives the real generator and color engine with the breed's real seed file profile and a
+ * seeded RNG, so every run checks the same reproducible sample.
+ */
+import { describe, it, expect, beforeAll } from '@jest/globals';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
+import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Barraquand horse.txt');
+const rolls = 100000;
+
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+// A/A 0.64 and A/At 0.32 look bay (96%); only At/At 0.04 is seal brown.
+const bayKept = 0.96;
+
+describe('Barraquand horse coat colors (Equoria-58abg)', () => {
+  let profile;
+  const counts = new Map();
+  const flags = new Set();
+
+  beforeAll(() => {
+    ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Barraquand horse.txt'));
+    const rng = seededRng(20261214);
+    for (let i = 0; i < rolls; i++) {
+      const phenotype = calculateBreedPhenotype(generateGenotype(profile, rng), profile, rng);
+      for (const flag of [
+        'isAppaloosa',
+        'isWhite',
+        'hasFrameOvero',
+        'hasSabino',
+        'hasSplash',
+        'isBrindle',
+        'hasTobiano',
+      ]) {
+        if (phenotype[flag]) {
+          flags.add(flag);
+        }
+      }
+      counts.set(phenotype.colorName, (counts.get(phenotype.colorName) ?? 0) + 1);
+    }
+  });
+
+  const share = names => names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls;
+  // The sample is fixed by the seed, so a tolerance is a statement about the fit, not about luck.
+  const near = (names, percent, tolerance) =>
+    expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
+
+  it('rolls only bay and seal brown coats, and no pattern or overlay flags', () => {
+    expect([...counts.keys()].filter(name => ![...bayNames, ...sealBrownNames].includes(name))).toEqual([]);
+    expect([...flags]).toEqual([]);
+  });
+
+  it('rolls bay at 100 percent of the breed, 4 percent of it as seal brown', () => {
+    near([...bayNames, ...sealBrownNames], 100, 0.001);
+    near(sealBrownNames, 4, 0.3);
+  });
+
+  it('rolls each bay shade at its share of the whole breed (bead targets times the 0.96 kept)', () => {
+    near(['Standard Bay'], 25 * bayKept, 0.5);
+    near(['Golden Bay'], 3 * bayKept, 0.3);
+    near(['Blood Bay'], 6 * bayKept, 0.3);
+    near(['Copper Bay'], 7 * bayKept, 0.3);
+    near(['Mahogany Bay'], 55 * bayKept, 0.5);
+    near(['Honey Bay'], 4 * bayKept, 0.3);
+  });
+
+  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
+    expect(counts.has('Wild Bay')).toBe(false);
+    expect(profile.shadeBias.Bay.wild).toBeUndefined();
+  });
+
+  it('keeps the seed file to base color: no black, no chestnut, every other locus a single pair', () => {
+    for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
+      if (locus !== 'A_Agouti') {
+        expect([locus, pairs.length]).toEqual([locus, 1]);
+      }
+    }
+    expect(profile.allowedAlleles.E_Extension).toEqual(['E/E']);
+    expect(profile.allowedAlleles.A_Agouti.some(pair => pair.includes('a') && !pair.includes('At'))).toBe(false);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Seal Brown']);
+  });
+
+  it('keeps facial white closely restricted and leg marks nearly absent', () => {
+    expect(profile.markingBias.face.none).toBeGreaterThanOrEqual(0.7);
+    expect(profile.markingBias.legsGeneralProbability).toBeLessThanOrEqual(0.05);
+  });
+});

@@ -1,0 +1,133 @@
+-- Equoria-58abg. Barraquand horse (Cheval du Vercors de Barraquand, Vercors horse): a re-established French
+-- mountain type. The studbook's initial-entry text defines bay, closely restricted head white, no white
+-- leg marks and black hooves; the programme prizes sure-footed mountain work. The bead's odds (Bay 100,
+-- Standard Bay 25, Golden 3, Blood 6, Copper 7, Mahogany 55, Honey 4, Wild Bay 0) are game estimates,
+-- never observations, and are never shown to players. Registry requests for chestnut and black do not
+-- establish genotype frequencies, so neither is in the starting list.
+--
+-- Representation: base color only. E/E and no a/a, so every horse is bay (or seal brown, below); no
+-- chestnut, black, cream, dun, gray, roan or pinto. Closely restricted head white and no white leg marks
+-- are met by a rare face marking (about 75 percent none) and leg marks at 2 percent (documented defaults).
+--
+-- Seal brown (Q-DESK-672, Equoria-2raf5): 20 percent of the A copies are At, so the bay 100 includes seal
+-- brown (A/A 0.64, A/At 0.32, At/At 0.04): only the At/At 4 percent of the horses show seal brown
+-- (A/At carries At but looks bay) and the other 96 percent keep the bay shades, each at the bead's shade share times 0.96.
+-- Shade weights are each target / 100 (off the 0.05 grid because Golden 0.03 and Honey 0.04). Wild Bay is
+-- 0 (no sourced low black-point evidence), so it has no shade weight.
+-- Not gaited: the research names no extra gait, so the breed keeps the four standard gait scores.
+-- Default discipline Combined Driving. Looks only: genetics carry no health effect (owner ruling) and no
+-- foal dies. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('Barraquand horse', 'Combined Driving', $json${
+  "allowedAlleles": {
+    "E_Extension": ["E/E"],
+    "A_Agouti": ["A/A", "A/At", "At/At"],
+    "Cr_Cream": ["n/n"],
+    "D_Dun": ["nd2/nd2"],
+    "Z_Silver": ["n/n"],
+    "Ch_Champagne": ["n/n"],
+    "G_Gray": ["g/g"],
+    "Rn_Roan": ["rn/rn"],
+    "W_DominantWhite": ["w/w"],
+    "TO_Tobiano": ["to/to"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
+    "SW_SplashWhite": ["n/n"],
+    "LP_LeopardComplex": ["lp/lp"],
+    "PATN1_Pattern1": ["patn1/patn1"],
+    "EDXW": ["n/n"],
+    "MFSD12_Mushroom": ["N/N"],
+    "Prl_Pearl": ["n/n"],
+    "BR1_Brindle1": ["n/n"]
+  },
+  "disallowedCombinations": {},
+  "alleleWeights": {
+    "E_Extension": {"E/E": 1.0},
+    "A_Agouti": {"A/A": 0.64, "A/At": 0.32, "At/At": 0.04},
+    "Cr_Cream": {"n/n": 1.0},
+    "D_Dun": {"nd2/nd2": 1.0},
+    "Z_Silver": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 1.0},
+    "G_Gray": {"g/g": 1.0},
+    "Rn_Roan": {"rn/rn": 1.0},
+    "W_DominantWhite": {"w/w": 1.0},
+    "TO_Tobiano": {"to/to": 1.0},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 1.0},
+    "PATN1_Pattern1": {"patn1/patn1": 1.0},
+    "EDXW": {"n/n": 1.0},
+    "MFSD12_Mushroom": {"N/N": 1.0},
+    "Prl_Pearl": {"n/n": 1.0},
+    "BR1_Brindle1": {"n/n": 1.0}
+  },
+  "markingBias": {
+    "face": {"none": 0.75, "star": 0.12, "strip": 0.06, "blaze": 0.01, "snip": 0.06},
+    "legsGeneralProbability": 0.02,
+    "legSpecificProbabilities": {
+      "coronet": 0.40, "pastern": 0.30, "sock": 0.18, "stocking": 0.12
+    },
+    "maxLegsMarked": 4
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.25,
+    "flaxen": 0.08,
+    "pangare": 0.15,
+    "rabicano": 0.05
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 512, "status": "derived"},
+    "sooty": {"value": 433, "status": "derived"},
+    "pangare": {"value": 396, "status": "derived"},
+    "flaxen": {"value": 359, "status": "derived"}
+  },
+  "shadeBias": {
+    "Bay": {"standard": 0.25, "light": 0.03, "blood": 0.06, "copper": 0.07, "dark": 0.55, "honey": 0.04},
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143}
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 1.0,
+    "snowflakeProbabilityMultiplier": 0.0,
+    "frostProbabilityMultiplier": 0.0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": { "mean": 70, "stdDev": 7 },
+      "neck": { "mean": 70, "stdDev": 7 },
+      "shoulders": { "mean": 71, "stdDev": 7 },
+      "back": { "mean": 78, "stdDev": 6 },
+      "hindquarters": { "mean": 79, "stdDev": 6 },
+      "legs": { "mean": 81, "stdDev": 6 },
+      "hooves": { "mean": 86, "stdDev": 5 },
+      "topline": { "mean": 74, "stdDev": 7 }
+    },
+    "gaits": {
+      "walk": { "mean": 84, "stdDev": 7 },
+      "trot": { "mean": 76, "stdDev": 8 },
+      "canter": { "mean": 69, "stdDev": 8 },
+      "gallop": { "mean": 62, "stdDev": 8 },
+      "gaiting": null
+    },
+    "isGaitedBreed": false
+  },
+  "temperamentWeights": {
+    "Spirited": 7,
+    "Nervous": 3,
+    "Calm": 14,
+    "Bold": 11,
+    "Steady": 20,
+    "Willing": 19,
+    "Independent": 9,
+    "Reactive": 4,
+    "Stubborn": 6,
+    "Driven": 5,
+    "Lazy": 1,
+    "Aggressive": 1
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();
