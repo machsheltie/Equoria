@@ -111,6 +111,7 @@
  * 'Peneia Pony' -> 412; Equoria-qrz5x (2026-12-14) added.
  * 'Australian Pony' -> 413; Equoria-qb08e (2026-12-14) added.
  * 'Moravian Warmblood' -> 414; Equoria-skpgf (2026-12-14) added.
- * 'Canadian Rustic Pony' -> 415; Equoria-soebo (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Canadian Rustic Pony' -> 415; Equoria-soebo (2026-12-14) added.
+ * 'Orlov-Rostopchin' -> 416; Equoria-tum3c (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 415;
+export const breedRosterCount = 416;

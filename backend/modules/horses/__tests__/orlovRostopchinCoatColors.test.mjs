@@ -1,0 +1,280 @@
+/**
+ * Orlov-Rostopchin coat colors (Equoria-tum3c). The bead's targets (the sporthorse association's
+ * breed standard; game estimates, never observations, never shown to players), as shares of all
+ * generated horses: Black 73 (Nonfading 56.21, Fading 16.79), Seal Brown 19, Bay 6 (Standard 2.94,
+ * Golden 0.54, Blood 0.72, Copper 0.54, Mahogany 0.96, Honey 0.3, Wild 0), Black roan 1, Silver dun 1.
+ * "Silver dun" is read visually first, as the bead says, so it is the dun gene (Grulla on a black
+ * base); no silver allele is allowed.
+ *
+ * Fit. Black base family 75 = plain black 73 + Blue Roan 1 + Grulla 1 (roan and dun each 0.0135, so
+ * 75 x 0.0135 x 0.9865 = 1.0 each). The other 25 points are A/a and At/a.
+ *
+ * COST 1 (owner question queued). The owner ruling of 2026-12-11 (Q-DESK-672, Equoria-2raf5) ties At to
+ * 20 percent of the A copies and every Seal Brown shade to 0.143, and bayBreedsCarrySealBrown.test.mjs
+ * enforces both. Under that rule 25 points can hold at most 5 seal brown (every A copy in A/a, 20
+ * bay), so the seed has A/a 0.20 and At/a 0.05: seal brown family 5 (bead 19) and bay family 20 (bead
+ * 6). Black keeps 73. The seal brown shades are one seventh each, not the bead's split.
+ *
+ * COST 2. Roan and dun roll on every base, so the seal brown and bay bases also give Seal Brown Roan,
+ * Seal Dun, Bay Roan, Bay Dun, Bay Dun Roan (and Grulla Roan on black). They count inside their family
+ * (Seal Brown Roan also takes the roan-and-dun seal brown horses, as the engine names them). Their
+ * expected shares below come from the fitted roan/dun rate 0.0135, not from the bead.
+ *
+ * Every expected share is a constant (bead targets, or the stated fit), never read from the shadeBias or
+ * alleleWeights under test, so a wrong weight copied into the seed and migration fails here. One
+ * million rolls count the families; genotypes come from one stream and the horses of each family are
+ * named on a stream of their own. Every shade tolerance is at most 0.15 and smaller than the shift a
+ * 0.05 change in that shade's own weight would cause (the last test proves it).
+ *
+ * Drives the real generator and color engine with the breed's real seed file profile and seeded RNGs.
+ */
+import { describe, it, expect, beforeAll } from '@jest/globals';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
+import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Orlov-Rostopchin.txt');
+const rolls = 1000000;
+
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const sealNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const sealKeys = ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'];
+const blackNames = ['Nonfading Black', 'Fading Black'];
+const familyNames = {
+  Black: [...blackNames, 'Blue Roan', 'Grulla', 'Grulla Roan'],
+  'Seal Brown': [...sealNames, 'Seal Brown Roan', 'Seal Dun'],
+  Bay: [...bayNames, 'Bay Roan', 'Bay Dun', 'Bay Dun Roan'],
+};
+
+// Whole-breed family percents of the fit (see COST 1): black 75 = 73 + roan 1 + dun 1 of the bead.
+const familyPercent = { Black: 75, 'Seal Brown': 5, Bay: 20 };
+const plainBlackPercent = 73;
+const blueRoanPercent = 1;
+const grullaPercent = 1;
+// COST 2 leaks, percent of all horses, from the fitted roan/dun rate 0.0135 (not bead targets).
+const leakPercent = {
+  'Seal Brown Roan': 0.0675,
+  'Seal Dun': 0.0666,
+  'Bay Roan': 0.2663,
+  'Bay Dun': 0.2663,
+  'Bay Dun Roan': 0.0036,
+  'Grulla Roan': 0.0137,
+};
+
+// Hard-coded shade targets from bead Equoria-tum3c (percentages of all generated horses). The black
+// shades are the bead's own; the bay shades are the bead's shares of its Bay 6 applied to the fitted
+// bay family 20; the seal brown shades are one seventh of the fitted seal brown family (COST 1).
+const beadBlackShade = { 'Nonfading Black': 56.21, 'Fading Black': 16.79 };
+const beadBayShade = {
+  'Standard Bay': 2.94,
+  'Golden Bay': 0.54,
+  'Blood Bay': 0.72,
+  'Copper Bay': 0.54,
+  'Mahogany Bay': 0.96,
+  'Honey Bay': 0.3,
+};
+const beadBayTotal = 6;
+// Each shade check: the name counted, the family it is counted in, the shadeBias map and key whose
+// weight sets it, the expected percent of the whole breed, the scale of the plain horses of that family
+// and the tolerance in points (none above 0.15).
+const shadeChecks = [
+  ...[
+    ['Standard Bay', 'standard'],
+    ['Golden Bay', 'light'],
+    ['Blood Bay', 'blood'],
+    ['Copper Bay', 'copper'],
+    ['Mahogany Bay', 'dark'],
+    ['Honey Bay', 'honey'],
+  ].map(([name, key]) => ({
+    name,
+    family: 'Bay',
+    map: 'Bay',
+    key,
+    percent: (beadBayShade[name] / beadBayTotal) * familyPercent.Bay,
+    scale: familyPercent.Bay,
+    names: bayNames,
+    tolerance: 0.1,
+  })),
+  ...blackNames.map((name, index) => ({
+    name,
+    family: 'Black',
+    map: 'Black',
+    key: ['standard', 'faded'][index],
+    percent: beadBlackShade[name],
+    scale: plainBlackPercent,
+    names: blackNames,
+    tolerance: 0.1,
+  })),
+  ...sealNames.map((name, index) => ({
+    name,
+    family: 'Seal Brown',
+    map: 'Seal Brown',
+    key: sealKeys[index],
+    percent: familyPercent['Seal Brown'] / 7,
+    scale: familyPercent['Seal Brown'],
+    names: sealNames,
+    tolerance: 0.05,
+  })),
+];
+
+// A/a is bay, At/a seal brown, a/a black (the only A_Agouti genotypes the seed weights).
+const familyOf = genotype => ({ 'a/a': 'Black', 'At/a': 'Seal Brown' })[genotype.A_Agouti] ?? 'Bay';
+
+describe('Orlov-Rostopchin coat colors (Equoria-tum3c)', () => {
+  let profile;
+  const counts = new Map();
+  const flags = new Set();
+  let familyMismatches = 0;
+  let offList = 0;
+  const familyHorses = { Black: 0, 'Seal Brown': 0, Bay: 0 };
+
+  beforeAll(() => {
+    ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Orlov-Rostopchin.txt'));
+    const rng = seededRng(20261214881);
+    const shadeRng = {
+      Black: seededRng(20261214882),
+      'Seal Brown': seededRng(20261214883),
+      Bay: seededRng(20261214884),
+    };
+    for (let i = 0; i < rolls; i++) {
+      const genotype = generateGenotype(profile, rng);
+      const family = familyOf(genotype);
+      const phenotype = calculateBreedPhenotype(genotype, profile, shadeRng[family]);
+      for (const [locus, pair] of Object.entries(genotype)) {
+        if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
+          offList++;
+        }
+      }
+      for (const flag of [
+        'isAppaloosa',
+        'isWhite',
+        'hasFrameOvero',
+        'hasSabino',
+        'hasSplash',
+        'isBrindle',
+        'hasTobiano',
+      ]) {
+        if (phenotype[flag]) {
+          flags.add(flag);
+        }
+      }
+      if (phenotype.isGrey) {
+        flags.add('isGrey');
+      }
+      familyHorses[family]++;
+      if (!familyNames[family].includes(phenotype.colorName)) {
+        familyMismatches++;
+      }
+      counts.set(phenotype.colorName, (counts.get(phenotype.colorName) ?? 0) + 1);
+    }
+  }, 150000);
+
+  const percentOf = names => (names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls) * 100;
+  // Whole-breed share of one shade: its share of the plain horses of the family times the family scale.
+  const measured = ({ name, names, scale }) => {
+    const plain = names.reduce((sum, n) => sum + (counts.get(n) ?? 0), 0);
+    return ((counts.get(name) ?? 0) / plain) * scale;
+  };
+
+  it('rolls only the named coats and their roan and dun forms, with no pattern flags and every genotype on the allowed list', () => {
+    const known = new Set(Object.values(familyNames).flat());
+    expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
+    expect([...flags]).toEqual([]);
+    expect(familyMismatches).toBe(0);
+    expect(offList).toBe(0);
+  });
+
+  it('rolls black 75, seal brown 5 and bay 20 of all horses, each family with its own roan and dun forms', () => {
+    for (const [family, percent] of Object.entries(familyPercent)) {
+      expect([family, Math.abs((familyHorses[family] / rolls) * 100 - percent) < 0.15]).toEqual([family, true]);
+    }
+  });
+
+  it('rolls plain black 73, Blue Roan 1 and Grulla 1 as the bead asks', () => {
+    expect(Math.abs(percentOf(blackNames) - plainBlackPercent)).toBeLessThan(0.15);
+    expect(Math.abs(percentOf(['Blue Roan']) - blueRoanPercent)).toBeLessThan(0.1);
+    expect(Math.abs(percentOf(['Grulla']) - grullaPercent)).toBeLessThan(0.1);
+  });
+
+  it('rolls the unlisted roan and dun forms on the seal brown and bay bases at the fitted small rates', () => {
+    for (const [name, percent] of Object.entries(leakPercent)) {
+      const tolerance = percent < 0.05 ? 0.01 : 0.03;
+      expect([name, Math.abs(percentOf([name]) - percent) < tolerance]).toEqual([name, true]);
+    }
+  });
+
+  it('rolls each bay shade at its share of the bead Bay 6, scaled to the bay family', () => {
+    for (const check of shadeChecks.filter(c => c.map === 'Bay')) {
+      expect([check.name, Math.abs(measured(check) - check.percent) < check.tolerance]).toEqual([check.name, true]);
+    }
+  });
+
+  it('rolls each seal brown shade at one seventh of the seal brown family', () => {
+    for (const check of shadeChecks.filter(c => c.map === 'Seal Brown')) {
+      expect([check.name, Math.abs(measured(check) - check.percent) < check.tolerance]).toEqual([check.name, true]);
+    }
+  });
+
+  it('rolls the black shades at 56.21 nonfading and 16.79 fading of the bead', () => {
+    for (const check of shadeChecks.filter(c => c.map === 'Black')) {
+      expect([check.name, Math.abs(measured(check) - check.percent) < check.tolerance]).toEqual([check.name, true]);
+    }
+  });
+
+  it('never rolls Wild Bay, and never a chestnut, gray, cream or pinto coat', () => {
+    expect(counts.has('Wild Bay')).toBe(false);
+    expect(profile.shadeBias.Bay.wild).toBeUndefined();
+    expect([...counts.keys()].filter(name => /Chestnut|Grey|Palomino|Buckskin|Cream|Silver/.test(name))).toEqual([]);
+  });
+
+  it('keeps every shade tolerance at 0.15 or less and smaller than the shift a 0.05 change in its own weight causes', () => {
+    for (const { name, tolerance, map, key, scale } of shadeChecks) {
+      expect(tolerance).toBeLessThanOrEqual(0.15);
+      const weights = profile.shadeBias[map];
+      const total = Object.values(weights).reduce((sum, value) => sum + value, 0);
+      const base = (weights[key] / total) * scale;
+      const shifts = [0.05, -0.05].map(delta => {
+        const changed = Math.max(0, weights[key] + delta);
+        return Math.abs((changed / (total - weights[key] + changed)) * scale - base);
+      });
+      expect([name, tolerance < Math.min(...shifts)]).toEqual([name, true]);
+    }
+  });
+
+  it('keeps the seed file to a black, seal brown and bay base with roan and dun only', () => {
+    const open = ['A_Agouti', 'D_Dun', 'Rn_Roan'];
+    for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
+      if (!open.includes(locus)) {
+        expect([locus, pairs.length]).toEqual([locus, 1]);
+      }
+    }
+    expect(profile.allowedAlleles.E_Extension).toEqual(['E/E']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'At/a']);
+    expect(profile.allowedAlleles.D_Dun).toEqual(['D/nd2', 'nd2/nd2']);
+    expect(profile.allowedAlleles.Rn_Roan).toEqual(['Rn/rn', 'rn/rn']);
+    expect(profile.allowedAlleles.Z_Silver).toEqual(['n/n']);
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w']);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual([
+      'Bay',
+      'Bay Dun',
+      'Black',
+      'Grulla',
+      'Seal Brown',
+      'Seal Dun',
+    ]);
+    expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
+  });
+});
