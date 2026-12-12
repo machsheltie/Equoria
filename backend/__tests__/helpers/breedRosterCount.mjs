@@ -154,6 +154,7 @@
  * 'Croatian Warmblood' -> 455; Equoria-c1mts (2026-12-14) added.
  * 'Karelian pony' -> 456; Equoria-ghr7l (2026-12-14) added.
  * 'Dombes half-breed' -> 457; Equoria-le8fn (2026-12-14) added.
- * 'Cheval Lorrain' -> 458; Equoria-ny7t1 (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Cheval Lorrain' -> 458; Equoria-ny7t1 (2026-12-14) added.
+ * 'Charolais horse' -> 459; Equoria-vdv4a (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 458;
+export const breedRosterCount = 459;
