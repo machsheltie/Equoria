@@ -301,7 +301,7 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
         bump(counts, phenotype.colorName);
       }
     }
-  }, 180000);
+  }, 90000);
 
   const category = key => ((categories.get(key) ?? 0) / rolls) * 100;
   const share = names => names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls;
