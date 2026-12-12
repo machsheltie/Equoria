@@ -31,7 +31,17 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Argentine Polo Pony.txt');
-const rolls = 100000;
+// Two independent seeded streams: the families check and the shades check never share a sample.
+// A 54% share has a standard error of about 0.09 points at 300,000 rolls (family cap 0.3); the
+// largest shade (23.5%) about 0.04 points at 1,000,000 rolls (shade cap 0.15).
+const familySeed = 20261212;
+const familyRolls = 300000;
+const shadeSeed = 20261213;
+const shadeRolls = 1000000;
+// Measured under Jest on the dev laptop: the file takes 85 s, about 20 s for the families hook and 65 s
+// for the shades hook; each hook gets about twice its share.
+const familyTimeoutMs = 40000;
+const shadeTimeoutMs = 130000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
 
@@ -58,84 +68,109 @@ const chestnutNames = [
 ];
 const blackNames = ['Nonfading Black', 'Fading Black'];
 
-describe('Argentine Polo Pony coat colors (Equoria-aylkq)', () => {
-  let profile;
+const patternFlags = [
+  'isAppaloosa',
+  'isWhite',
+  'hasTobiano',
+  'hasFrameOvero',
+  'hasSabino',
+  'hasSplash',
+  'isBrindle',
+  'isRoan',
+];
+
+// Rolls the breed's real profile with its own seeded stream; gray horses are counted apart from
+// their base coat.
+function rollBreed(profile, seed, count) {
+  const rng = seededRng(seed);
   const counts = new Map();
   const flags = new Set();
-  let grayCount = 0; // gray horses, counted apart from their base coat
+  let grayCount = 0;
+  for (let i = 0; i < count; i++) {
+    const phenotype = calculateBreedPhenotype(generateGenotype(profile, rng), profile, rng);
+    for (const flag of patternFlags) {
+      if (phenotype[flag]) {
+        flags.add(flag);
+      }
+    }
+    if (phenotype.isGrey) {
+      grayCount++;
+      continue;
+    }
+    counts.set(phenotype.colorName, (counts.get(phenotype.colorName) ?? 0) + 1);
+  }
+  return { counts, flags, grayCount };
+}
+
+// The sample is fixed by the seed, so a tolerance is a statement about the fit, not about luck.
+const shareOf = (counts, rolls) => names =>
+  (names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls) * 100;
+const within = (names, actual, target, tolerance) =>
+  expect([names, Math.abs(actual - target) < tolerance]).toEqual([names, true]);
+
+describe('Argentine Polo Pony coat colors (Equoria-aylkq)', () => {
+  let profile;
 
   beforeAll(() => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Argentine Polo Pony.txt'));
-    const rng = seededRng(20261211);
-    for (let i = 0; i < rolls; i++) {
-      const phenotype = calculateBreedPhenotype(generateGenotype(profile, rng), profile, rng);
-      for (const flag of [
-        'isAppaloosa',
-        'isWhite',
-        'hasTobiano',
-        'hasFrameOvero',
-        'hasSabino',
-        'hasSplash',
-        'isBrindle',
-        'isRoan',
-      ]) {
-        if (phenotype[flag]) {
-          flags.add(flag);
-        }
-      }
-      if (phenotype.isGrey) {
-        grayCount++;
-        continue;
-      }
-      counts.set(phenotype.colorName, (counts.get(phenotype.colorName) ?? 0) + 1);
-    }
   });
 
-  const share = names => names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls;
-  // 100,000 seeded rolls: one standard deviation of a 56% share is about 0.16 points. The
-  // sample is fixed by the seed, so a tolerance is a statement about the fit, not about luck.
-  const near = (names, target, tolerance) =>
-    expect([names, Math.abs(share(names) * 100 - target) < tolerance]).toEqual([names, true]);
+  describe('families (their own seeded stream, tolerance 0.3 points)', () => {
+    let sample;
+    let share;
+    beforeAll(() => {
+      sample = rollBreed(profile, familySeed, familyRolls);
+      share = shareOf(sample.counts, familyRolls);
+    }, familyTimeoutMs);
 
-  it('rolls only the named coats and gray: no dun, cream, roan or pattern flag', () => {
-    const known = new Set([...bayNames, ...sealBrownNames, ...blackNames, ...chestnutNames]);
-    expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
-    expect([...flags]).toEqual([]);
+    it('rolls only the named coats and gray: no dun, cream, roan or pattern flag', () => {
+      const known = new Set([...bayNames, ...sealBrownNames, ...blackNames, ...chestnutNames]);
+      expect([...sample.counts.keys()].filter(name => !known.has(name))).toEqual([]);
+      expect([...sample.flags]).toEqual([]);
+      expect(sample.counts.has('Standard Seal Brown')).toBe(true);
+    });
+
+    it('rolls the families at the targets: bay 54.17, chestnut 28.13, black 9.38, gray 8.33 (spread of 4% unknown)', () => {
+      within(['gray'], (sample.grayCount / familyRolls) * 100, 8.33, 0.3);
+      within([...bayNames, ...sealBrownNames], share([...bayNames, ...sealBrownNames]), 54.17, 0.3);
+      within(sealBrownNames, share(sealBrownNames), 54.17 * (1 - bayKept), 0.3);
+      within(chestnutNames, share(chestnutNames), 28.13, 0.3);
+      within(blackNames, share(blackNames), 9.38, 0.3);
+    });
+
+    it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
+      expect(sample.counts.has('Wild Bay')).toBe(false);
+      expect(profile.shadeBias.Bay.wild).toBeUndefined();
+    });
   });
 
-  it('rolls the families at the targets: bay 54.17, chestnut 28.13, black 9.38, gray 8.33 (spread of 4% unknown)', () => {
-    expect(Math.abs((grayCount / rolls) * 100 - 8.33)).toBeLessThan(0.4);
-    near([...bayNames, ...sealBrownNames], 54.17, 0.5);
-    near(sealBrownNames, 54.17 * (1 - bayKept), 0.5);
-    near(chestnutNames, 28.13, 0.5);
-    near(blackNames, 9.38, 0.5);
-  });
+  describe('shades (their own seeded stream, tolerance 0.15 points)', () => {
+    let share;
+    beforeAll(() => {
+      share = shareOf(rollBreed(profile, shadeSeed, shadeRolls).counts, shadeRolls);
+    }, shadeTimeoutMs);
 
-  it('rolls each chestnut shade at its share of the whole breed (Dark and Liver together 5.91)', () => {
-    near(['Standard Chestnut'], 8.16, 0.3);
-    near(['Red Chestnut'], 9, 0.3);
-    near(['Light Chestnut'], 3.09, 0.2);
-    near(['Golden Chestnut'], 1.97, 0.15);
-    near(['Dark Chestnut', 'Liver Chestnut'], 5.91, 0.25);
-  });
+    it('rolls each chestnut shade at its share of the whole breed (Dark and Liver together 5.91)', () => {
+      within(['Standard Chestnut'], share(['Standard Chestnut']), 8.16, 0.15);
+      within(['Red Chestnut'], share(['Red Chestnut']), 9, 0.15);
+      within(['Light Chestnut'], share(['Light Chestnut']), 3.09, 0.15);
+      within(['Golden Chestnut'], share(['Golden Chestnut']), 1.97, 0.15);
+      within(['Dark Chestnut', 'Liver Chestnut'], share(['Dark Chestnut', 'Liver Chestnut']), 5.91, 0.15);
+    });
 
-  it('rolls each bay shade at its share of the whole breed', () => {
-    near(['Standard Bay'], 26.54 * bayKept, 0.5);
-    near(['Golden Bay'], 4.88 * bayKept, 0.25);
-    near(['Blood Bay'], 6.5 * bayKept, 0.25);
-    near(['Copper Bay'], 4.88 * bayKept, 0.25);
-    near(['Mahogany Bay'], 8.67 * bayKept, 0.3);
-    near(['Honey Bay'], 2.71 * bayKept, 0.2);
-  });
+    it('rolls each bay shade at its share of the whole breed', () => {
+      within(['Standard Bay'], share(['Standard Bay']), 26.54 * bayKept, 0.15);
+      within(['Golden Bay'], share(['Golden Bay']), 4.88 * bayKept, 0.15);
+      within(['Blood Bay'], share(['Blood Bay']), 6.5 * bayKept, 0.15);
+      within(['Copper Bay'], share(['Copper Bay']), 4.88 * bayKept, 0.15);
+      within(['Mahogany Bay'], share(['Mahogany Bay']), 8.67 * bayKept, 0.15);
+      within(['Honey Bay'], share(['Honey Bay']), 2.71 * bayKept, 0.15);
+    });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
-    expect(profile.shadeBias.Bay.wild).toBeUndefined();
-  });
-
-  it('rolls the black shades at their share of the whole breed: nonfading 7.22, fading 2.16', () => {
-    near(['Nonfading Black'], 7.22, 0.25);
-    near(['Fading Black'], 2.16, 0.15);
+    it('rolls the black shades at their share of the whole breed: nonfading 7.22, fading 2.16', () => {
+      within(['Nonfading Black'], share(['Nonfading Black']), 7.22, 0.15);
+      within(['Fading Black'], share(['Fading Black']), 2.16, 0.15);
+    });
   });
 
   it('keeps the seed file to supported genes: chestnut and gray beyond base color', () => {
@@ -151,6 +186,5 @@ describe('Argentine Polo Pony coat colors (Equoria-aylkq)', () => {
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
-    expect(counts.has('Standard Seal Brown')).toBe(true);
   });
 });
