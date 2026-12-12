@@ -38,5 +38,8 @@ export {
 // Equoria-suky9: the one active-trait gate every trait effect consumer asks. What each trait
 // does, and where, is rules/traitEffectMatrix.mjs (held to the code by a doctrine check).
 export { activeTraitKeys, isTraitActive } from './rules/activeTraitState.mjs';
+// Equoria-suky9: the effect matrix itself, read by competition's show-trait test to hold the
+// discipline lists to every trait the matrix says changes a ridden show score.
+export { traitEffectMatrix } from './rules/traitEffectMatrix.mjs';
 // Equoria-z4v77.5: foaling (horses) calls the traits service at birth.
 export { applyEpigeneticTraitsAtBirth } from './services/applyEpigeneticTraitsAtBirth.mjs';

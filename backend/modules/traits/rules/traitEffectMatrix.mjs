@@ -109,7 +109,7 @@ const rows = {
       test: 'braveSettlement.integration.test.mjs',
       summary: 'Ridden shows: +3% in disciplines where a Bold temperament is good.',
       // GET /competition/disciplines lists Brave as beneficial exactly where
-      // braveFavorsDiscipline holds, the scorer's own test.
+      // braveFavorsDiscipline holds, the scorer's own test (rules/showTraitRules.mjs).
       advertisedBy: [`${comp}/rules/disciplineConfig.mjs`],
     }),
     familiarityTerm('braveStaffFamiliarity', {
@@ -144,6 +144,9 @@ const rows = {
       authority: ['Q-DESK-513'],
       test: 'confidentSettlement.integration.test.mjs',
       summary: 'Ridden shows: cancels the Nervous temperament penalty.',
+      // Named in GET /competition/disciplines by rules/showTraitRules.mjs, from this rule's own
+      // discipline test (Q-DESK-599).
+      advertisedBy: [`${comp}/rules/disciplineConfig.mjs`],
     }),
     revealTerm('confidentInsecureSwitchOff', {
       fn: 'applyActiveTraitSwitchOff',
@@ -274,6 +277,9 @@ const rows = {
       authority: ['Equoria-t2qhe (owner trait message 2026-12-02)'],
       test: 'resilientSettlement.integration.test.mjs',
       summary: 'Ridden shows: -1% in the twelve most strenuous disciplines.',
+      // Named in GET /competition/disciplines by rules/showTraitRules.mjs, from this rule's own
+      // discipline test (Q-DESK-599).
+      advertisedBy: [`${comp}/rules/disciplineConfig.mjs`],
     }),
   ),
   skittish: active(
@@ -389,6 +395,9 @@ const rows = {
       authority: ['Q-DESK-444'],
       test: 'excitableSettlement.integration.test.mjs',
       summary: 'Ridden shows: -3% in eleven calm or precise disciplines.',
+      // Named in GET /competition/disciplines by rules/showTraitRules.mjs, from this rule's own
+      // discipline test (Q-DESK-599).
+      advertisedBy: [`${comp}/rules/disciplineConfig.mjs`],
     }),
     familiarityTerm('excitableEnergeticGroom', {
       fn: 'excitableGroomPoints',
@@ -426,6 +435,9 @@ const rows = {
       authority: ['Q-DESK-444'],
       test: 'biddableSettlement.integration.test.mjs',
       summary: 'Ridden shows: +3% in disciplines where a Willing temperament is good.',
+      // Named in GET /competition/disciplines by rules/showTraitRules.mjs, from this rule's own
+      // discipline test (Q-DESK-599).
+      advertisedBy: [`${comp}/rules/disciplineConfig.mjs`],
     }),
   ),
   competitive: active(

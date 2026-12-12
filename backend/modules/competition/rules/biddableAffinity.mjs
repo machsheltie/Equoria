@@ -41,6 +41,21 @@ export function hasActiveBiddable(epigeneticModifiers) {
   return isTraitActive(epigeneticModifiers, biddableTraitKey);
 }
 
+/**
+ * Does the matrix mark Willing as Positive for this discipline? The one test both the scorer
+ * and the public discipline list use (Equoria-suky9, Q-DESK-599).
+ * @param {string} discipline
+ * @param {Readonly<Record<string, Readonly<Record<string, number>>>>} [matrix]
+ * @returns {boolean}
+ */
+export function biddableFavorsDiscipline(discipline, matrix = temperamentMatrix) {
+  return (
+    typeof discipline === 'string' &&
+    Object.hasOwn(matrix, discipline) &&
+    matrix[discipline][biddableTemperamentColumn] === 1
+  );
+}
+
 const biddableOptionKeys = Object.freeze(['discipline', 'active', 'showType', 'matrix']);
 
 /**
@@ -67,8 +82,8 @@ export function biddablePercent(options, ...extra) {
   if (matrix === null || typeof matrix !== 'object' || Array.isArray(matrix)) {
     throw new TypeError('[biddablePercent] options.matrix must be a plain object');
   }
-  if (!active || !ridden || typeof discipline !== 'string' || !Object.hasOwn(matrix, discipline)) {
+  if (!active || !ridden) {
     return 0;
   }
-  return matrix[discipline][biddableTemperamentColumn] === 1 ? biddableBonusPercent : 0;
+  return biddableFavorsDiscipline(discipline, matrix) ? biddableBonusPercent : 0;
 }

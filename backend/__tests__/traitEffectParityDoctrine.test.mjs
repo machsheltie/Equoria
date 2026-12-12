@@ -16,6 +16,7 @@ import { beforeAll, describe, expect, it } from '@jest/globals';
 import {
   loadParityInputs,
   traitEffectParityProblems,
+  unresolvedAdvertisementAllowlist,
 } from '../../scripts/doctrine-checks/check-trait-effect-parity.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -29,8 +30,8 @@ beforeAll(async () => {
   real = await loadParityInputs(repoRoot);
 }, 30000);
 
-/** A writable copy of the real inputs, with `change` applied. */
-function planted(change) {
+/** A writable copy of the real inputs, with `change` applied (and `extra` laid over them). */
+function planted(change, extra = {}) {
   const input = {
     ...real,
     matrix: copy(real.matrix),
@@ -39,8 +40,31 @@ function planted(change) {
     files: new Map(real.files),
   };
   change(input);
-  return traitEffectParityProblems(input);
+  return traitEffectParityProblems({ ...input, ...extra });
 }
+
+const discConfigPath = 'backend/modules/competition/rules/disciplineConfig.mjs';
+
+/**
+ * disciplineConfig.mjs as it stood when its lists were written as names (Brave only, before
+ * owner ruling Q-DESK-599 made them come from the scorer's rules). The live file is now one
+ * opaque, allowlisted call, so the plants that prove the check resolves a written list (a
+ * ternary, a pushed const, a spread) start from this shape, which has no unresolved list.
+ * `noAllowlist` is its companion: with no unresolved list in play, no allowlist entry applies.
+ */
+const braveOnlyConfig = [
+  "import { braveFavorsDiscipline, braveTraitKey } from './braveAffinity.mjs';",
+  '',
+  'export function getDisciplineConfig(discipline) {',
+  '  return {',
+  '    beneficial: braveFavorsDiscipline(discipline) ? [braveTraitKey] : [],',
+  '    detrimental: [],',
+  '    stats: [],',
+  '  };',
+  '}',
+  '',
+].join('\n');
+const noAllowlist = { advertisementAllowlist: [] };
 
 const expectProblem = (problems, pattern) =>
   expect(problems.filter(problem => pattern.test(problem))).not.toHaveLength(0);
@@ -178,14 +202,14 @@ describe('a planted violation is reported', () => {
     expectProblem(problems, /^T9 reveal setting curiousBoost names "legendaryBloodline"/);
   });
 
-  it("T8: 'focused' re-planted into the live discipline list's ternary", () => {
-    const rel = 'backend/modules/competition/rules/disciplineConfig.mjs';
+  it("T8: 'focused' re-planted into the discipline list's ternary", () => {
+    const rel = discConfigPath;
     const problems = planted(input => {
-      const text = input.files.get(rel);
+      const text = braveOnlyConfig;
       const live = 'braveFavorsDiscipline(discipline) ? [braveTraitKey] : []';
       expect(text).toContain(live);
       input.files.set(rel, text.replace(live, "braveFavorsDiscipline(discipline) ? [braveTraitKey, 'focused'] : []"));
-    });
+    }, noAllowlist);
     expectProblem(
       problems,
       /^T8 backend\/modules\/competition\/rules\/disciplineConfig\.mjs gives "focused" an effect/,
@@ -193,9 +217,11 @@ describe('a planted violation is reported', () => {
   });
 
   it('T8: a ghost or unregistered trait advertised through a variable, a spread or a conditional array', () => {
-    const rel = 'backend/modules/competition/rules/disciplineConfig.mjs';
+    // Heart stands for an unregistered trait: Excitable is registered for the discipline config now
+    // (Q-DESK-599), so it is no longer a plant that must fail.
+    const rel = discConfigPath;
     const problems = planted(input => {
-      const text = input.files.get(rel);
+      const text = braveOnlyConfig;
       input.files.set(
         rel,
         text
@@ -203,10 +229,10 @@ describe('a planted violation is reported', () => {
             'beneficial: braveFavorsDiscipline(discipline) ? [braveTraitKey] : []',
             'beneficial: braveFavorsDiscipline(discipline) ? [braveTraitKey, extraTrait] : []',
           )
-          .replace('detrimental: []', "detrimental: [...showNerves, ...(discipline === 'Racing' && ['excitable'])]")
+          .replace('detrimental: []', "detrimental: [...showNerves, ...(discipline === 'Racing' && ['heart'])]")
           .concat("\nconst extraTrait = 'showCalm';\nconst showNerves = ['skittish'];\n"),
       );
-    });
+    }, noAllowlist);
     expectProblem(
       problems,
       /^T8 backend\/modules\/competition\/rules\/disciplineConfig\.mjs gives an effect to "showCalm"/,
@@ -215,10 +241,7 @@ describe('a planted violation is reported', () => {
       problems,
       /^T8 backend\/modules\/competition\/rules\/disciplineConfig\.mjs gives "skittish" an effect/,
     );
-    expectProblem(
-      problems,
-      /^T8 backend\/modules\/competition\/rules\/disciplineConfig\.mjs gives "excitable" an effect/,
-    );
+    expectProblem(problems, /^T8 backend\/modules\/competition\/rules\/disciplineConfig\.mjs gives "heart" an effect/);
   });
 
   it('T8: a list const resolves through every same-named const in the file, not just the first', () => {
@@ -263,6 +286,44 @@ describe('a planted violation is reported', () => {
       problems,
       /^T8 backend\/modules\/planted\/opaqueAdvert\.mjs: a beneficial list cannot be resolved to trait names/,
     );
+  });
+
+  it('T8: the live discipline lists pass only through their named allowlist entries', () => {
+    const without = planted(() => {}, noAllowlist);
+    expectProblem(
+      without,
+      /^T8 backend\/modules\/competition\/rules\/disciplineConfig\.mjs: a beneficial list cannot be resolved .*showTraitLists\(discipline\)\.favored/,
+    );
+    expectProblem(
+      without,
+      /^T8 backend\/modules\/competition\/rules\/disciplineConfig\.mjs: a detrimental list cannot be resolved .*showTraitLists\(discipline\)\.penalized/,
+    );
+    expect(planted(() => {})).toEqual([]);
+  });
+
+  it('T8: another opaque list in the live discipline config is not covered by those entries', () => {
+    const problems = planted(input => {
+      const text = input.files.get(discConfigPath);
+      expect(text).toContain('showTraitLists(discipline).favored');
+      input.files.set(
+        discConfigPath,
+        text.replace('showTraitLists(discipline).favored', 'handPickedTraits(discipline)'),
+      );
+    });
+    expectProblem(
+      problems,
+      /^T8 backend\/modules\/competition\/rules\/disciplineConfig\.mjs: a beneficial list cannot be resolved .*handPickedTraits\(discipline\)/,
+    );
+  });
+
+  it('T8: an allowlist entry that matches no unresolved list is stale', () => {
+    const problems = planted(() => {}, {
+      advertisementAllowlist: [
+        ...unresolvedAdvertisementAllowlist,
+        { file: 'backend/modules/planted/gone.mjs', expression: 'oldList(d)', reason: 'was needed' },
+      ],
+    });
+    expectProblem(problems, /^T8 unresolved-advertisement allowlist entry backend\/modules\/planted\/gone\.mjs/);
   });
 
   it('ignores words that are not traits outside trait-effect files', () => {
@@ -404,17 +465,17 @@ describe('a raw trait list read outside the gate is reported (T10)', () => {
 });
 
 describe('round 2: lists grown after their initializer, nested destructuring, and gate-API effects', () => {
-  const disc = 'backend/modules/competition/rules/disciplineConfig.mjs';
+  const disc = discConfigPath;
   const liveReturn = ['  return {', '    beneficial: braveFavorsDiscipline(discipline) ? [braveTraitKey] : [],'].join(
     '\n',
   );
 
   const replantDiscipline = body =>
     planted(input => {
-      const text = input.files.get(disc);
+      const text = braveOnlyConfig;
       expect(text).toContain(liveReturn);
       input.files.set(disc, text.replace(liveReturn, body));
-    });
+    }, noAllowlist);
 
   it("T8: 'focused' pushed onto a const list after its initializer is advertised", () => {
     const problems = replantDiscipline(

@@ -35,6 +35,9 @@ export const fragileDisciplineKeys = Object.freeze([
 
 export const fragilePenaltyPercent = -1;
 
+/** The stored trait id of Fragile. */
+export const fragileTraitKey = 'fragile';
+
 const fragileDisciplineNames = new Set(
   fragileDisciplineKeys.map(key => {
     const name = DISCIPLINES[key];
@@ -52,7 +55,17 @@ const fragileDisciplineNames = new Set(
  * @returns {boolean}
  */
 export function hasActiveFragile(epigeneticModifiers) {
-  return isTraitActive(epigeneticModifiers, 'fragile');
+  return isTraitActive(epigeneticModifiers, fragileTraitKey);
+}
+
+/**
+ * Does Fragile's penalty apply in this discipline? The one test both the scorer and the
+ * public discipline list use (Equoria-suky9, Q-DESK-599).
+ * @param {string} discipline
+ * @returns {boolean}
+ */
+export function fragileAppliesInDiscipline(discipline) {
+  return fragileDisciplineNames.has(discipline);
 }
 
 const fragileOptionKeys = Object.freeze(['discipline', 'active', 'showType']);
@@ -77,5 +90,5 @@ export function fragilePercent(options, ...extra) {
   if (!active || !ridden) {
     return 0;
   }
-  return fragileDisciplineNames.has(discipline) ? fragilePenaltyPercent : 0;
+  return fragileAppliesInDiscipline(discipline) ? fragilePenaltyPercent : 0;
 }

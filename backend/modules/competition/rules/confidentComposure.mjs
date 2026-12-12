@@ -13,7 +13,7 @@
  */
 
 import { isTraitActive } from '../../traits/index.mjs';
-import { parseTraitRuleOptions, TEMPERAMENTS } from './disciplineRules.mjs';
+import { parseTraitRuleOptions, TEMPERAMENTS, temperamentPercent } from './disciplineRules.mjs';
 
 /** The stored trait id of Confident. */
 export const confidentTraitKey = 'confident';
@@ -35,6 +35,27 @@ if (!TEMPERAMENTS.includes(confidentSteadiedTemperament)) {
  */
 export function hasActiveConfident(epigeneticModifiers) {
   return isTraitActive(epigeneticModifiers, confidentTraitKey);
+}
+
+/**
+ * Is this temperament term a penalty Confident cancels? The one test the scorer's term and the
+ * public discipline list share (Equoria-suky9, Q-DESK-599).
+ * @param {number} percent - the matrix's temperament term
+ * @returns {boolean}
+ */
+function isCancelledPenalty(percent) {
+  return percent < 0;
+}
+
+/**
+ * Does an active Confident change a Nervous horse's score in this discipline? Only where the
+ * matrix gives Nervous a penalty there; the same term the scorer reads.
+ * @param {string} discipline
+ * @returns {boolean}
+ */
+export function confidentSteadiesDiscipline(discipline) {
+  const percent = temperamentPercent(discipline, confidentSteadiedTemperament);
+  return percent !== null && isCancelledPenalty(percent);
 }
 
 const confidentOptionKeys = Object.freeze(['temperament', 'percent', 'active', 'showType']);
@@ -60,7 +81,12 @@ export function confidentTemperamentPercent(options, ...extra) {
   if (typeof percent !== 'number' || !Number.isFinite(percent)) {
     throw new TypeError('[confidentTemperamentPercent] options.percent must be a finite number');
   }
-  if (active && ridden && temperament === confidentSteadiedTemperament && percent < 0) {
+  if (
+    active &&
+    ridden &&
+    temperament === confidentSteadiedTemperament &&
+    isCancelledPenalty(percent)
+  ) {
     return 0;
   }
   return percent;

@@ -605,10 +605,29 @@ export const rawTraitListAllowlist = Object.freeze([
 
 /**
  * beneficial / detrimental expressions the check cannot resolve to names, by file and the
- * exact expression text (whitespace collapsed), each with its reason. Empty: every live
- * list resolves.
+ * exact expression text (whitespace collapsed), each with its reason. An entry that matches
+ * no unresolved list is stale and fails.
+ *
+ * The discipline config's lists are built from the scorer's own rules (owner ruling
+ * Q-DESK-599 A, 2026-12-11), not written as names, so there is nothing to resolve here: the
+ * names come from rules/showTraitRules.mjs, and the jest test
+ * disciplineConfigListsOnlyAppliedTraits scores the real scorer in all 24 disciplines and
+ * fails when a list and the scorer disagree in either direction.
  */
-export const unresolvedAdvertisementAllowlist = Object.freeze([]);
+export const unresolvedAdvertisementAllowlist = Object.freeze([
+  {
+    file: 'backend/modules/competition/rules/disciplineConfig.mjs',
+    expression: 'showTraitLists(discipline).favored',
+    reason:
+      "beneficial list built from the scorer's own show-trait rules (rules/showTraitRules.mjs); held to the real scorer by disciplineConfigListsOnlyAppliedTraits and showTraitRules tests",
+  },
+  {
+    file: 'backend/modules/competition/rules/disciplineConfig.mjs',
+    expression: 'showTraitLists(discipline).penalized',
+    reason:
+      "detrimental list built from the scorer's own show-trait rules (rules/showTraitRules.mjs); held to the real scorer by disciplineConfigListsOnlyAppliedTraits and showTraitRules tests",
+  },
+]);
 
 /**
  * Trait keys handed to the active-trait gate (isTraitActive(m, key), activeTraitKeys(m)
@@ -1445,6 +1464,7 @@ export function traitEffectParityProblems({
       .filter((entry) => typeof entry?.reason === 'string' && entry.reason.trim())
       .map((entry) => `${entry.file}#${collapse(entry.expression ?? '')}`)
   );
+  const usedOpaque = new Set();
   const traitKeyConstants = new Map();
   for (const rel of files.keys()) {
     for (const m of views(rel).code.matchAll(/\b([a-zA-Z]*TraitKey)\s*=\s*'([A-Za-z]+)'/g)) {
@@ -1457,7 +1477,9 @@ export function traitEffectParityProblems({
       : [];
     for (const list of advertised) {
       for (const expression of list.unresolved) {
-        if (!allowedOpaque.has(`${rel}#${expression}`)) {
+        if (allowedOpaque.has(`${rel}#${expression}`)) {
+          usedOpaque.add(`${rel}#${expression}`);
+        } else {
           problems.push(
             `T8 ${rel}: a ${list.property} list cannot be resolved to trait names (${expression}); write it with quoted names or ...TraitKey constants, or add it to unresolvedAdvertisementAllowlist with a reason`
           );
@@ -1478,6 +1500,15 @@ export function traitEffectParityProblems({
       } else if (!registered.get(name)?.has(rel)) {
         problems.push(`T8 ${rel} gives "${name}" an effect the matrix does not register there`);
       }
+    }
+  }
+
+  for (const entry of advertisementAllowlist) {
+    const key = `${entry.file}#${collapse(entry.expression ?? '')}`;
+    if (!usedOpaque.has(key)) {
+      problems.push(
+        `T8 unresolved-advertisement allowlist entry ${entry.file} (${entry.expression}) matches no unresolved list; remove it`
+      );
     }
   }
 

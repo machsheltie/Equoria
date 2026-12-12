@@ -59,6 +59,16 @@ export function hasActiveExcitable(epigeneticModifiers) {
   return isTraitActive(epigeneticModifiers, excitableTraitKey);
 }
 
+/**
+ * Does Excitable's penalty apply in this discipline? The one test both the scorer and the
+ * public discipline list use (Equoria-suky9, Q-DESK-599).
+ * @param {string} discipline
+ * @returns {boolean}
+ */
+export function excitableAppliesInDiscipline(discipline) {
+  return excitableDisciplineNames.has(discipline);
+}
+
 const excitableOptionKeys = Object.freeze(['discipline', 'active', 'showType']);
 
 /**
@@ -81,5 +91,5 @@ export function excitablePercent(options, ...extra) {
   if (!active || !ridden) {
     return 0;
   }
-  return excitableDisciplineNames.has(discipline) ? excitablePenaltyPercent : 0;
+  return excitableAppliesInDiscipline(discipline) ? excitablePenaltyPercent : 0;
 }
