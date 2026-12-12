@@ -26,6 +26,19 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Barraquand horse.txt');
 const rolls = 100000;
+// The shade shares get their own seeded stream with more rolls: at a 52.8 percent share, 1,000,000 rolls
+// give a standard error near 0.05 points, so the 0.15 point tolerance is three standard errors.
+const shadeRolls = 1000000;
+const shadeTolerance = 0.15;
+// Bead targets for each bay shade, as fractions of the bay coats (Equoria-58abg), hard-coded on purpose.
+const beadShadeTargets = {
+  'Standard Bay': 25,
+  'Golden Bay': 3,
+  'Blood Bay': 6,
+  'Copper Bay': 7,
+  'Mahogany Bay': 55,
+  'Honey Bay': 4,
+};
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
 const sealBrownNames = [
@@ -44,6 +57,7 @@ describe('Barraquand horse coat colors (Equoria-58abg)', () => {
   let profile;
   const counts = new Map();
   const flags = new Set();
+  const shadeCounts = new Map();
 
   beforeAll(() => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Barraquand horse.txt'));
@@ -65,12 +79,22 @@ describe('Barraquand horse coat colors (Equoria-58abg)', () => {
       }
       counts.set(phenotype.colorName, (counts.get(phenotype.colorName) ?? 0) + 1);
     }
-  });
+
+    const shadeRng = seededRng(20261215);
+    for (let i = 0; i < shadeRolls; i++) {
+      const { colorName } = calculateBreedPhenotype(generateGenotype(profile, shadeRng), profile, shadeRng);
+      shadeCounts.set(colorName, (shadeCounts.get(colorName) ?? 0) + 1);
+    }
+  }, 600000);
 
   const share = names => names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls;
   // The sample is fixed by the seed, so a tolerance is a statement about the fit, not about luck.
   const near = (names, percent, tolerance) =>
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
+
+  const shadeShare = names => names.reduce((sum, name) => sum + (shadeCounts.get(name) ?? 0), 0) / shadeRolls;
+  const nearShade = (names, percent) =>
+    expect([names, Math.abs(shadeShare(names) * 100 - percent) < shadeTolerance]).toEqual([names, true]);
 
   it('rolls only bay and seal brown coats, and no pattern or overlay flags', () => {
     expect([...counts.keys()].filter(name => ![...bayNames, ...sealBrownNames].includes(name))).toEqual([]);
@@ -79,16 +103,22 @@ describe('Barraquand horse coat colors (Equoria-58abg)', () => {
 
   it('rolls bay at 100 percent of the breed, 4 percent of it as seal brown', () => {
     near([...bayNames, ...sealBrownNames], 100, 0.001);
-    near(sealBrownNames, 4, 0.3);
+    nearShade(sealBrownNames, 4);
   });
 
   it('rolls each bay shade at its share of the whole breed (bead targets times the 0.96 kept)', () => {
-    near(['Standard Bay'], 25 * bayKept, 0.5);
-    near(['Golden Bay'], 3 * bayKept, 0.3);
-    near(['Blood Bay'], 6 * bayKept, 0.3);
-    near(['Copper Bay'], 7 * bayKept, 0.3);
-    near(['Mahogany Bay'], 55 * bayKept, 0.5);
-    near(['Honey Bay'], 4 * bayKept, 0.3);
+    for (const [name, target] of Object.entries(beadShadeTargets)) {
+      nearShade([name], target * bayKept);
+    }
+  });
+
+  it('uses a tolerance smaller than the shift a 0.05 seed weight change causes in that shade', () => {
+    // Raising one weight by 0.05 (weights sum to 1) moves that shade from w to (w + 0.05) / 1.05.
+    for (const [name, target] of Object.entries(beadShadeTargets)) {
+      const weight = target / 100;
+      const shiftPoints = ((weight + 0.05) / 1.05 - weight) * 100 * bayKept;
+      expect([name, shadeTolerance < shiftPoints]).toEqual([name, true]);
+    }
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
