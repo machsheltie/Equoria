@@ -1,0 +1,161 @@
+-- Equoria-cruak. Turkoman horse: the historic Central Asian Turkoman saddle-horse umbrella (the tall, lean,
+-- enduring riding horse, with the Iranian Turkoman as a descendant comparison). It is an Equoria
+-- reconstruction of a historical population, NOT the modern Akhal-Teke (a separate breed in this game),
+-- and NOT a duplicate of it. The research gives no frequencies, so the odds below are the bead's game
+-- estimates, never observations and never shown to players. Rare cream weights are provisional: a metallic
+-- sheen and a yellow label alone do not establish dilution.
+--
+-- Coat targets (share of ALL horses, exclusive categories): Bay 34 / Chestnut 29 / Black 13 / Gray 12 /
+-- Buckskin 7 / Palomino 5 (sums to 100, no unknown share, nothing is spread). The loci roll independently
+-- and the overlays are solved in this order: gray first (G/g 0.12, hides everything under it; G/G is not
+-- in the starting list), then the plain base mix over the 88 of every 100 horses left: chestnut family
+-- e/e 0.387, black a/a 0.24 of the non-chestnut horses (0.14712 of the pool) and bay the rest, with cream
+-- n/Cr 0.16 landing on every base colour (Palomino, Buckskin, Smoky Black). No dun, roan, pinto, silver or
+-- champagne: the research names none.
+--
+-- Seal brown (owner ruling Q-DESK-672): 20% of the A copies became At, genotype by genotype (A/A 0.15
+-- -> A/A 0.096, A/At 0.048, At/At 0.006; A/a 0.61 -> A/a 0.488, At/a 0.122; a/a 0.24 unchanged). A is
+-- dominant over At, so only At/At and At/a show as Seal Brown (0.128 of the 0.76 A_ copies, 16.84% of the
+-- bay family); they are taken from inside the bay target, so the bay family (Bay plus Seal Brown) stays
+-- about 34 and about 83.16% of it stays plain Bay. The seven seal brown shades are 0.143 each. On a seal
+-- brown base, cream shows as Seal Buckskin (counted in the buckskin family). There is no roan, dun or
+-- pinto on this breed, so no other seal modifier name can occur.
+--
+-- COST (documented deviations, measured over 100,000 seeded rolls): cream is independent of base colour,
+-- so palomino : buckskin is fixed near chestnut family : bay family (34 : 41 here, the bead asks 5 : 7)
+-- and one cream rate serves both; n/Cr 0.16 with chestnut family 0.387 is the minimax fit over the
+-- bead's five base targets (worst miss 0.45): Chestnut about 28.6 (target 29), Palomino about 5.4
+-- (target 5), Bay about 34.4 (target 34), Buckskin about 6.6 (target 7), Black family about 12.9 (target
+-- 13). Cream also turns black into Smoky Black (about 2.1 of the 13), which is counted in the black
+-- family, so plain black is about 10.9 and the bead's Nonfading 10.01 / Fading 2.99 shares fall by the
+-- same 16 percent (about 8.4 and 2.5); the shade weights keep the bead's exact 0.77 / 0.23 split. Dark
+-- Chestnut never rolls on its own: the engine names the dark chestnut shade Dark or Liver by genotype, so
+-- the bead's 4.35 + 1.74 is one 0.21 weight. Wild Bay is 0 (no sourced low black-point evidence), so it
+-- has no shade weight. Shade weights are the bead's shares over each family total (bay /34, chestnut /29,
+-- palomino /5, buckskin /7, black /13).
+--
+-- Looks only: genetics carry no health effect here (owner ruling) and no foal dies. Only g/g and G/g,
+-- n/n and n/Cr are in the starting list; breeding keeps any non-lethal genotype whose alleles both
+-- belong to the breed, so two gray parents can foal a G/G gray and two cream carriers a Cr/Cr cremello
+-- (ordinary coats; this seed file does not rule any out). No leopard complex, silver, champagne,
+-- dominant white, frame overo, sabino or splash. Not gaited (the research names no extra gait). Default
+-- discipline Endurance. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('Turkoman horse', 'Endurance', $json${
+  "allowedAlleles": {
+    "E_Extension": ["e/e", "E/e", "E/E"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
+    "Cr_Cream": ["n/n", "n/Cr"],
+    "D_Dun": ["nd2/nd2"],
+    "Z_Silver": ["n/n"],
+    "Ch_Champagne": ["n/n"],
+    "G_Gray": ["g/g", "G/g"],
+    "Rn_Roan": ["rn/rn"],
+    "W_DominantWhite": ["w/w"],
+    "TO_Tobiano": ["to/to"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
+    "SW_SplashWhite": ["n/n"],
+    "LP_LeopardComplex": ["lp/lp"],
+    "PATN1_Pattern1": ["patn1/patn1"],
+    "EDXW": ["n/n"],
+    "MFSD12_Mushroom": ["N/N"],
+    "Prl_Pearl": ["n/n"],
+    "BR1_Brindle1": ["n/n"]
+  },
+  "disallowedCombinations": {},
+  "alleleWeights": {
+    "E_Extension": {"e/e": 0.387, "E/e": 0.3, "E/E": 0.313},
+    "A_Agouti": {"a/a": 0.24, "A/a": 0.488, "A/A": 0.096, "A/At": 0.048, "At/At": 0.006, "At/a": 0.122},
+    "Cr_Cream": {"n/n": 0.84, "n/Cr": 0.16},
+    "D_Dun": {"nd2/nd2": 1.0},
+    "Z_Silver": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 1.0},
+    "G_Gray": {"g/g": 0.88, "G/g": 0.12},
+    "Rn_Roan": {"rn/rn": 1.0},
+    "W_DominantWhite": {"w/w": 1.0},
+    "TO_Tobiano": {"to/to": 1.0},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 1.0},
+    "PATN1_Pattern1": {"patn1/patn1": 1.0},
+    "EDXW": {"n/n": 1.0},
+    "MFSD12_Mushroom": {"N/N": 1.0},
+    "Prl_Pearl": {"n/n": 1.0},
+    "BR1_Brindle1": {"n/n": 1.0}
+  },
+  "markingBias": {
+    "face": {"none": 0.5, "star": 0.2, "strip": 0.12, "blaze": 0.1, "snip": 0.08},
+    "legsGeneralProbability": 0.3,
+    "legSpecificProbabilities": {
+      "coronet": 0.38, "pastern": 0.3, "sock": 0.19, "stocking": 0.13
+    },
+    "maxLegsMarked": 4
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.25,
+    "flaxen": 0.1,
+    "pangare": 0.15,
+    "rabicano": 0.05
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 546, "status": "derived"},
+    "sooty": {"value": 433, "status": "derived"},
+    "pangare": {"value": 396, "status": "derived"},
+    "flaxen": {"value": 372, "status": "derived"}
+  },
+  "shadeBias": {
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
+    "Black": {"standard": 0.77, "faded": 0.23},
+    "Palomino": {"standard": 0.35, "golden": 0.25, "light": 0.15, "dark": 0.12, "chocolate": 0.08, "isabella": 0.05},
+    "Buckskin": {"standard": 0.45, "golden": 0.28, "cream": 0.17, "copper": 0.10},
+    "Smoky Black": {"faded": 0.5, "rich chocolate": 0.5}
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 1.0,
+    "snowflakeProbabilityMultiplier": 0.0,
+    "frostProbabilityMultiplier": 0.0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": { "mean": 76, "stdDev": 7 },
+      "neck": { "mean": 77, "stdDev": 7 },
+      "shoulders": { "mean": 78, "stdDev": 7 },
+      "back": { "mean": 75, "stdDev": 6 },
+      "hindquarters": { "mean": 80, "stdDev": 6 },
+      "legs": { "mean": 83, "stdDev": 6 },
+      "hooves": { "mean": 82, "stdDev": 5 },
+      "topline": { "mean": 77, "stdDev": 7 }
+    },
+    "gaits": {
+      "walk": { "mean": 81, "stdDev": 7 },
+      "trot": { "mean": 78, "stdDev": 8 },
+      "canter": { "mean": 80, "stdDev": 8 },
+      "gallop": { "mean": 85, "stdDev": 8 },
+      "gaiting": null
+    },
+    "isGaitedBreed": false
+  },
+  "temperamentWeights": {
+    "Spirited": 16,
+    "Nervous": 7,
+    "Calm": 8,
+    "Bold": 15,
+    "Steady": 14,
+    "Willing": 12,
+    "Independent": 11,
+    "Reactive": 6,
+    "Stubborn": 4,
+    "Driven": 5,
+    "Lazy": 1,
+    "Aggressive": 1
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();
