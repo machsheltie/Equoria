@@ -20148,5 +20148,55 @@
       "mean": 17,
       "std": 3
     }
+  },
+  "Batak pony": {
+    "speed": {
+      "mean": 15,
+      "std": 3
+    },
+    "stamina": {
+      "mean": 19,
+      "std": 3
+    },
+    "agility": {
+      "mean": 15,
+      "std": 3
+    },
+    "balance": {
+      "mean": 18,
+      "std": 3
+    },
+    "precision": {
+      "mean": 13,
+      "std": 3
+    },
+    "intelligence": {
+      "mean": 16,
+      "std": 3
+    },
+    "boldness": {
+      "mean": 16,
+      "std": 3
+    },
+    "flexibility": {
+      "mean": 13,
+      "std": 3
+    },
+    "obedience": {
+      "mean": 17,
+      "std": 3
+    },
+    "focus": {
+      "mean": 16,
+      "std": 3
+    },
+    "endurance": {
+      "mean": 20,
+      "std": 3
+    },
+    "strength": {
+      "mean": 17,
+      "std": 3
+    }
   }
 }
