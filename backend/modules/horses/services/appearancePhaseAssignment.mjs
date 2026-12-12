@@ -11,14 +11,22 @@
  *     and persisted (spec: phase is inferred, tested, or sampled once and
  *     persisted). No breed has phased haplotype frequencies yet (spec §18.1,
  *     gap recorded on the bead), so different genes are arranged at random
- *     (linkage equilibrium). Two variants of one gene are kept on separate
- *     copies unless a known cis haplotype joins them. That is a preference,
- *     not a guarantee: when every accepted arrangement puts two variants of
- *     one gene together (the trans pair would re-roll, for example tobiano
- *     with sabino-1), the fallback takes the arrangement with the fewest such
- *     pairs and so DOES create a same-gene cis pair the registry does not list
- *     (6 of 93,300 real founders in the Equoria-j7de4 review). Whether such a
- *     founder should instead be re-rolled is an owner question, queued by
+ *     (linkage equilibrium). A founder that carries both variants of a
+ *     documented cis haplotype (W17, W20/W22, W32/W35, W35/W37) has them on
+ *     one copy whenever an accepted arrangement allows it, and chains of
+ *     documented haplotypes stay together (Equoria-o01f3). Two other variants
+ *     of one gene are kept on separate copies. That is a preference, not a
+ *     guarantee: when every accepted arrangement puts two variants of one gene
+ *     together, the fallback takes the arrangement with the fewest such pairs
+ *     and so DOES create a same-gene cis pair the registry does not list.
+ *     That happens when a gene has three or more heterozygous variants (two
+ *     copies cannot keep three apart, for example tobiano, sabino-1 and roan on
+ *     KIT) or when the trans pair would re-roll (tobiano with W3). Tobiano with
+ *     sabino-1 alone does not fall back: both have observed viable homozygotes,
+ *     so the trans pair is accepted. Measured on the real founder generator
+ *     (Equoria-o01f3): 91 of 2,000,086 seeded founders, about 1 in 22,000; each
+ *     had three or more heterozygous KIT variants. Whether such a founder
+ *     should instead be re-rolled is an owner question, queued by
  *     Equoria-j7de4; the behavior is unchanged until it is answered.
  *
  * Pure functions, no Prisma.
@@ -123,20 +131,46 @@ export function determinedArrangement(calls, options) {
 }
 
 /**
+ * The documented cis partnerships on one copy, chained as the registry's
+ * haplotypes chain (W32/W35 and W35/W37 put W32, W35 and W37 together). Maps
+ * each variantId on the copy to its group's representative.
+ */
+function knownCisGroupsOnCopy(ids) {
+  const group = new Map(ids.map(id => [id, id]));
+  const root = id => {
+    let r = id;
+    while (group.get(r) !== r) {
+      r = group.get(r);
+    }
+    return r;
+  };
+  for (const id of ids) {
+    for (const partner of getVariant(id).knownCisWith) {
+      if (group.has(partner)) {
+        group.set(root(id), root(partner));
+      }
+    }
+  }
+  return new Map(ids.map(id => [id, root(id)]));
+}
+
+/**
  * Pairs of one gene's variants that share a copy without a known cis
- * haplotype joining them. Homozygous variants are on every copy whatever the
- * arrangement, so they are not counted.
+ * haplotype joining them (directly or through a chain of documented
+ * partners). Homozygous variants are on every copy whatever the arrangement,
+ * so they are not counted.
  */
 function undocumentedCisPairs(arrangement, heterozygous) {
   let count = 0;
   for (const ids of arrangement) {
     const het = ids.filter(id => heterozygous.has(id));
+    const group = knownCisGroupsOnCopy(ids);
     for (let i = 0; i < het.length; i++) {
       for (let j = i + 1; j < het.length; j++) {
         const a = getVariant(het[i]);
         const b = getVariant(het[j]);
         const sameGene = a.gene !== null && a.gene === b.gene;
-        if (sameGene && !a.knownCisWith.includes(b.variantId)) {
+        if (sameGene && group.get(het[i]) !== group.get(het[j])) {
           count++;
         }
       }
@@ -146,10 +180,31 @@ function undocumentedCisPairs(arrangement, heterozygous) {
 }
 
 /**
+ * Documented cis partners that are both heterozygous but sit on different
+ * copies. Only a heterozygous variant can be separated from its partner: a
+ * homozygous one is on every copy, so it is always with it.
+ */
+function splitKnownCisPairs(arrangement, heterozygous) {
+  let count = 0;
+  for (let i = 0; i < arrangement.length; i++) {
+    for (let j = i + 1; j < arrangement.length; j++) {
+      for (const a of arrangement[i].filter(id => heterozygous.has(id))) {
+        const partners = getVariant(a).knownCisWith;
+        count += arrangement[j].filter(id => heterozygous.has(id) && partners.includes(id)).length;
+      }
+    }
+  }
+  return count;
+}
+
+/**
  * Sample a new founder's phase once: uniformly among the accepted valid
- * arrangements that create the fewest undocumented same-gene cis pairs (zero
- * when any accepted arrangement avoids them, otherwise the smallest number).
- * Reads `rng` once when there is a choice. Null when nothing is accepted.
+ * arrangements that, in order of priority, (1) split the fewest documented cis
+ * haplotypes (a founder carrying both variants of a registry haplotype has
+ * them on one copy whenever any accepted arrangement allows it) and (2) create
+ * the fewest undocumented same-gene cis pairs (zero when any accepted
+ * arrangement avoids them, otherwise the smallest number). Reads `rng` once
+ * when there is a choice. Null when nothing is accepted.
  *
  * @param {Array<{ variantId: string, dosage: number }>} calls
  * @param {() => number} rng
@@ -164,9 +219,14 @@ export function samplePhaseArrangement(calls, rng, { accept = () => true, ...opt
   if (accepted.length === 0) {
     return null;
   }
-  const scores = accepted.map(a => undocumentedCisPairs(a, heterozygous));
-  const best = Math.min(...scores);
-  const choices = accepted.filter((_, i) => scores[i] === best);
+  const scores = accepted.map(a => [
+    splitKnownCisPairs(a, heterozygous),
+    undocumentedCisPairs(a, heterozygous),
+  ]);
+  const best = scores.reduce((lowest, score) =>
+    score[0] < lowest[0] || (score[0] === lowest[0] && score[1] < lowest[1]) ? score : lowest,
+  );
+  const choices = accepted.filter((_, i) => scores[i][0] === best[0] && scores[i][1] === best[1]);
   if (choices.length === 1) {
     return choices[0];
   }

@@ -1,0 +1,137 @@
+/**
+ * appearancePhaseKnownCisHaplotypes.test.mjs
+ *
+ * Equoria-o01f3: a founder that carries both variants of a documented cis
+ * haplotype (appearanceVariantRegistry.mjs knownCisHaplotypes) has them on one
+ * chromosome copy. W17 was already forced together through requiresCisWith; the
+ * other documented haplotypes (W20/W22, W32/W35, W35/W37) were only spared the
+ * undocumented-cis penalty, so the sampler split them into trans about half the
+ * time. Real sampler, real registry, real founder generator, seeded RNG, no mocks.
+ */
+
+import { describe, it, expect } from '@jest/globals';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join, resolve } from 'node:path';
+import { samplePhaseArrangement } from '../services/appearancePhaseAssignment.mjs';
+import { generateFounderAppearanceGenome } from '../services/appearanceFounderGeneration.mjs';
+import { knownCisHaplotypes } from '../services/appearanceVariantRegistry.mjs';
+import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+
+const seeds = Array.from({ length: 200 }, (_, i) => 500 + i);
+
+const copiesOf = (arrangement, variantId) => arrangement.map(ids => ids.includes(variantId));
+
+function onOneCopy(arrangement, ...variantIds) {
+  return arrangement.some(ids => variantIds.every(id => ids.includes(id)));
+}
+
+const hetCalls = (...variantIds) => variantIds.map(variantId => ({ variantId, dosage: 1 }));
+
+// The documented haplotypes other than W17, which requiresCisWith already joins.
+const documentedPairs = Object.entries(knownCisHaplotypes)
+  .filter(([, hap]) => hap.variantIds.length === 2)
+  .map(([unitId, hap]) => ({ unitId, variantIds: hap.variantIds }));
+
+describe('documented cis haplotypes stay on one chromosome copy in a new founder', () => {
+  it('covers every documented haplotype in the registry', () => {
+    expect(documentedPairs.map(p => p.unitId).sort()).toEqual(['KIT_W17', 'KIT_W20_W22', 'KIT_W32_W35', 'KIT_W35_W37']);
+  });
+
+  it.each(documentedPairs)('$unitId: both heterozygous variants share a copy for every seed', ({ variantIds }) => {
+    const [a, b] = variantIds;
+    for (const seed of seeds) {
+      const arrangement = samplePhaseArrangement(hetCalls(a, b), seededRng(seed), { copyCount: 2 });
+      expect(arrangement).not.toBeNull();
+      expect(onOneCopy(arrangement, a, b)).toBe(true);
+    }
+  });
+
+  it.each(documentedPairs)(
+    '$unitId: still places the pair on either copy, and an unrelated variant elsewhere',
+    ({ variantIds }) => {
+      const [a, b] = variantIds;
+      const sides = new Set();
+      for (const seed of seeds) {
+        const arrangement = samplePhaseArrangement(hetCalls(a, b, 'MC1R_e'), seededRng(seed), {
+          copyCount: 2,
+        });
+        expect(onOneCopy(arrangement, a, b)).toBe(true);
+        sides.add(copiesOf(arrangement, a).indexOf(true));
+      }
+      expect([...sides].sort()).toEqual([0, 1]);
+    },
+  );
+
+  it('keeps a chain of documented haplotypes (W32/W35 and W35/W37) on one copy, with no penalty for the chain', () => {
+    for (const seed of seeds) {
+      const arrangement = samplePhaseArrangement(hetCalls('KIT_W32', 'KIT_W35', 'KIT_W37', 'KIT_TO'), seededRng(seed), {
+        copyCount: 2,
+      });
+      expect(onOneCopy(arrangement, 'KIT_W32', 'KIT_W35', 'KIT_W37')).toBe(true);
+      expect(onOneCopy(arrangement, 'KIT_TO')).toBe(true);
+      expect(onOneCopy(arrangement, 'KIT_TO', 'KIT_W35')).toBe(false);
+    }
+  });
+
+  it('keeps the pair together and the other same-gene variants together on the other copy', () => {
+    for (const seed of seeds) {
+      const arrangement = samplePhaseArrangement(hetCalls('KIT_W20', 'KIT_W22', 'KIT_TO', 'KIT_SB1'), seededRng(seed), {
+        copyCount: 2,
+      });
+      expect(onOneCopy(arrangement, 'KIT_W20', 'KIT_W22')).toBe(true);
+      expect(onOneCopy(arrangement, 'KIT_TO', 'KIT_SB1')).toBe(true);
+    }
+  });
+
+  it('is a preference: when the accept rule refuses every arrangement that keeps them together, the pair is split rather than dropped', () => {
+    const arrangement = samplePhaseArrangement(hetCalls('KIT_W20', 'KIT_W22'), seededRng(1), {
+      copyCount: 2,
+      accept: candidate => !onOneCopy(candidate, 'KIT_W20', 'KIT_W22'),
+    });
+    expect(arrangement).not.toBeNull();
+    expect(onOneCopy(arrangement, 'KIT_W20', 'KIT_W22')).toBe(false);
+  });
+
+  it('leaves variants that are not documented partners free to share or split (no new rule)', () => {
+    const together = new Set();
+    for (const seed of seeds) {
+      const arrangement = samplePhaseArrangement(hetCalls('KIT_W20', 'MC1R_e'), seededRng(seed), {
+        copyCount: 2,
+      });
+      together.add(onOneCopy(arrangement, 'KIT_W20', 'MC1R_e'));
+    }
+    expect([...together].sort()).toEqual([false, true]);
+  });
+});
+
+describe('real founders carrying a documented cis haplotype', () => {
+  // The real Thoroughbred seed profile with the dominant-white locus forced to
+  // W20/W22, a documented Thoroughbred haplotype (appearanceBreedProvenance.mjs).
+  const body = readFileSync(
+    join(resolve(dirname(fileURLToPath(import.meta.url)), '../../../data/breeds'), 'Thoroughbred.txt'),
+    'utf8',
+  );
+  const profile = JSON.parse(body.match(/\$json\$([\s\S]*)\$json\$/)[1]);
+  profile.alleleWeights.W_DominantWhite = { 'W20/W22': 1 };
+  profile.allowedAlleles.W_DominantWhite = ['W20/W22'];
+
+  it('are phased with W20 and W22 on one copy', () => {
+    let generated = 0;
+    for (const seed of seeds.slice(0, 100)) {
+      const result = generateFounderAppearanceGenome({
+        breedName: 'Thoroughbred',
+        breedGeneticProfile: profile,
+        sex: 'Mare',
+        rng: seededRng(seed),
+      });
+      if (result.status !== 'generated') {
+        continue;
+      }
+      generated++;
+      const copies = result.genome.chromosomes.ECA3.copies.map(c => c.phasedVariants.map(v => v.variantId));
+      expect(copies.some(ids => ids.includes('KIT_W20') && ids.includes('KIT_W22'))).toBe(true);
+    }
+    expect(generated).toBeGreaterThan(0);
+  });
+});
