@@ -105,9 +105,9 @@ describe('Fell pony coat colors (Equoria-ytucy)', () => {
 
   it('rolls the coat families near the bead targets: black 78, bay 18 (with seal brown), gray 4', () => {
     expect(Math.abs((family.grays / familyRolls) * 100 - 4)).toBeLessThan(0.3);
-    near(family, [...bayNames, ...sealBrownNames], 18, 0.35);
+    near(family, [...bayNames, ...sealBrownNames], 18, 0.3);
     near(family, sealBrownNames, sealTarget, 0.3);
-    near(family, blackNames, 78, 0.35);
+    near(family, blackNames, 78, 0.3);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
