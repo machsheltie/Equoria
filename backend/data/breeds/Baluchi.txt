@@ -1,18 +1,38 @@
+-- Equoria-yrq2w. Baluchi (Balochi horse of Pakistan; distinct from the Balikun horse of China). The
+-- bead's research (UVAS Pakistan livestock breeds; a 2023 genetic diversity study) names grey,
+-- chestnut and bay only, so the odds are game estimates, never observations, and are never shown to
+-- players: Bay 39, Chestnut 36, Grey 25. The bead has no Unknown share and no sourced allele
+-- frequencies; none are inferred.
+-- Solved in order: gray 25 (G/g 0.25; gray hides the base coat), then E gives the bay : chestnut
+-- mix 39 : 36 of the other 75 (e/e = 36/75 = 0.48). No black is described, so the only A_Agouti
+-- pairs are A/A, A/At, At/At (Q-DESK-672 20% At split): the breed carries no a allele, so no black
+-- foal can occur even by breeding. Seal brown (At/At, 4% of bay) counts inside the bay share. The
+-- earlier profile also rolled black, nd1 dun-primitive and sabino carriers and G/G; those are
+-- removed (no dun, roan, cream, pinto or leopard among starting horses). Only G/g is in the
+-- starting list; breeding keeps any non-lethal genotype whose alleles both belong to the breed, so
+-- two gray parents can foal a G/G gray (an ordinary coat). Wild Bay has no shade weight (zero
+-- unless the low black-point pattern is sourced). Shade weights are each target / family total (Bay
+-- 19.11, 3.51, 4.68, 3.51, 6.24, 1.95 of 39; Chestnut 10.44, 11.52, 3.96, 2.52, 7.56 of 36). Dark
+-- Chestnut never rolls on its own: the engine names the dark chestnut shade Dark or Liver by
+-- genotype, so the bead's 5.4 + 2.16 is one 0.21 weight. Conformation and gait means are the
+-- bead's quality ratings; temperament odds are its percentages (total 100). Not gaited. Default
+-- discipline Endurance. appearanceTendencyMeans are ruleComputedMeans on this profile, status
+-- derived. Markings and boolean modifier prevalences are unchanged from the earlier profile.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Baluchi', 'Endurance', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
-    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
+    "A_Agouti": ["A/A", "A/At", "At/At"],
     "Cr_Cream": ["n/n"],
-    "D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2"],
+    "D_Dun": ["nd2/nd2"],
     "Z_Silver": ["n/n"],
     "Ch_Champagne": ["n/n"],
-    "G_Gray": ["g/g", "G/g", "G/G"],
+    "G_Gray": ["g/g", "G/g"],
     "Rn_Roan": ["rn/rn"],
     "W_DominantWhite": ["w/w"],
     "TO_Tobiano": ["to/to"],
     "O_FrameOvero": ["n/n"],
-    "SB1_Sabino1": ["n/n", "SB1/n"],
+    "SB1_Sabino1": ["n/n"],
     "SW_SplashWhite": ["n/n"],
     "LP_LeopardComplex": ["lp/lp"],
     "PATN1_Pattern1": ["patn1/patn1"],
@@ -23,18 +43,18 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"e/e": 0.32, "E/e": 0.43, "E/E": 0.25},
-    "A_Agouti": {"a/a": 0.28, "A/a": 0.36, "A/A": 0.1728, "A/At": 0.0864, "At/At": 0.0108, "At/a": 0.09},
+    "E_Extension": {"e/e": 0.48, "E/e": 0.30, "E/E": 0.22},
+    "A_Agouti": {"A/A": 0.64, "A/At": 0.32, "At/At": 0.04},
     "Cr_Cream": {"n/n": 1.0},
-    "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
+    "D_Dun": {"nd2/nd2": 1.0},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
-    "G_Gray": {"g/g": 0.720, "G/g": 0.230, "G/G": 0.050},
+    "G_Gray": {"g/g": 0.75, "G/g": 0.25},
     "Rn_Roan": {"rn/rn": 1.0},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
-    "SB1_Sabino1": {"n/n": 0.90, "SB1/n": 0.10},
+    "SB1_Sabino1": {"n/n": 1.0},
     "SW_SplashWhite": {"n/n": 1.0},
     "LP_LeopardComplex": {"lp/lp": 1.0},
     "PATN1_Pattern1": {"patn1/patn1": 1.0},
@@ -59,16 +79,15 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 544, "status": "derived"},
+    "bayBlackDistribution": {"value": 512, "status": "derived"},
     "sooty": {"value": 416, "status": "derived"},
     "pangare": {"value": 372, "status": "derived"},
     "flaxen": {"value": 372, "status": "derived"}
   },
   "shadeBias": {
-    "Chestnut": {"light": 0.3, "medium": 0.4, "dark": 0.3},
-    "Bay": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
     "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
-    "Black": {"standard": 0.5, "faded": 0.5}
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1.0,
@@ -77,37 +96,37 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "ratingProfiles": {
     "conformation": {
-      "head": { "mean": 80, "stdDev": 7 },
-      "neck": { "mean": 80, "stdDev": 7 },
-      "shoulders": { "mean": 78, "stdDev": 7 },
-      "back": { "mean": 74, "stdDev": 7 },
+      "head": { "mean": 76, "stdDev": 7 },
+      "neck": { "mean": 76, "stdDev": 7 },
+      "shoulders": { "mean": 70, "stdDev": 7 },
+      "back": { "mean": 73, "stdDev": 7 },
       "hindquarters": { "mean": 78, "stdDev": 7 },
-      "legs": { "mean": 80, "stdDev": 7 },
-      "hooves": { "mean": 82, "stdDev": 6 },
-      "topline": { "mean": 70, "stdDev": 8 }
+      "legs": { "mean": 75, "stdDev": 7 },
+      "hooves": { "mean": 79, "stdDev": 6 },
+      "topline": { "mean": 73, "stdDev": 8 }
     },
     "gaits": {
-      "walk": { "mean": 78, "stdDev": 8 },
-      "trot": { "mean": 76, "stdDev": 8 },
-      "canter": { "mean": 80, "stdDev": 8 },
-      "gallop": { "mean": 78, "stdDev": 8 },
+      "walk": { "mean": 76, "stdDev": 8 },
+      "trot": { "mean": 73, "stdDev": 8 },
+      "canter": { "mean": 75, "stdDev": 8 },
+      "gallop": { "mean": 80, "stdDev": 8 },
       "gaiting": null
     },
     "isGaitedBreed": false
   },
   "temperamentWeights": {
-    "Spirited": 13,
-    "Nervous": 5,
-    "Calm": 10,
-    "Bold": 14,
-    "Steady": 12,
-    "Willing": 4,
-    "Independent": 16,
-    "Reactive": 6,
-    "Stubborn": 8,
-    "Driven": 8,
-    "Lazy": 2,
-    "Aggressive": 2
+    "Spirited": 12,
+    "Nervous": 4,
+    "Calm": 8,
+    "Bold": 15,
+    "Steady": 13,
+    "Willing": 15,
+    "Independent": 9,
+    "Reactive": 7,
+    "Stubborn": 5,
+    "Driven": 10,
+    "Lazy": 1,
+    "Aggressive": 1
   }
 }$json$::JSONB)
 ON CONFLICT (name) DO UPDATE SET
