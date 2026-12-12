@@ -138,6 +138,7 @@
  * 'Turkoman horse' -> 439; Equoria-cruak (2026-12-15) added.
  * 'Yorkshire Coach Horse' -> 440; Equoria-in9yu (2026-12-14) added.
  * 'Sandalwood Pony' -> 441; Equoria-f9ys0 (2026-12-15) added.
- * 'Strelets Arab' -> 442; Equoria-l2w2d (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Strelets Arab' -> 442; Equoria-l2w2d (2026-12-14) added.
+ * 'Trait du Maine' -> 443; Equoria-vv22i (2026-12-15) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 442;
+export const breedRosterCount = 443;

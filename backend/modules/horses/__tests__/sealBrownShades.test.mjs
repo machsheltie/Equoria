@@ -175,6 +175,7 @@ describe('breeds that can be seal brown roll every shade from their seed file', 
     'Camargue horse.txt',
     'Carrossier noir du Cotentin.txt',
     'Esperia Pony.txt',
+    'Trait du Maine.txt',
   ];
   it('every breed but the named black-only breeds can be seal brown and lists Seal Brown shades', () => {
     const lacksAt = [];
