@@ -130,6 +130,7 @@
  * 'Sable Island horse' -> 431; Equoria-1hz1p (2026-12-14) added.
  * 'Sudanese Country-Bred' -> 432; Equoria-5hk2x (2026-12-15) added.
  * 'Timor Pony' -> 433; Equoria-053k3 (2026-12-15) added.
- * 'Shetland pony' -> 434; Equoria-7r8mj (2026-12-15) added. Each further 'Add <breed>' bead adds one here.
+ * 'Shetland pony' -> 434; Equoria-7r8mj (2026-12-15) added.
+ * 'Skyros Pony' -> 435; Equoria-9t04m (2026-12-15) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 434;
+export const breedRosterCount = 435;
