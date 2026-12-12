@@ -1,0 +1,161 @@
+-- Equoria-g008u. British Spotted Pony (BSpPS studbook; miniature, riding and cob types). The society
+-- accepts leopard, few-spot, snowflake, blanket, mottled and varnish roan, and keeps a route for solid
+-- ponies with documented breeding or verified LP eligibility. The bead's odds are game estimates, never
+-- observations, and never shown to players.
+--
+-- Coat targets (share of ALL horses, exclusive categories): Leopard Complex 90 / Bay 4 / Black 3 /
+-- Chestnut 3 (sums to 100, no unknown share, so nothing is spread). Leopard complex is the game's own
+-- Appaloosa mechanism: the LP locus (LP/lp or LP/LP shows a pattern coat and hides base colour) plus the
+-- PATN1 locus, which picks the pattern family (with PATN1 the coat is named Blanket, Leopard, a
+-- snowflake leopard or a frost roan varnish; without it Varnish Roan, Fewspot Leopard or Snowcap).
+-- LP-associated varnish therefore stays inside the leopard-complex share. LP rolls LP/lp 0.75 and LP/LP
+-- 0.15 (carriers 0.90, lp/lp 0.10 is the solid route). Mottled is a visible label with no gene of its
+-- own and is not modeled separately. PATTERN SPLIT: the bead gives no rate between pattern classes, so
+-- PATN1 rolls patn1/patn1 0.25, PATN1/patn1 0.50, PATN1/PATN1 0.25 (three in four leopards in the
+-- patterned family, one in four in the minimal family) as a documented default (Q-DESK-710).
+-- The pattern name inside a family is a hash of the genotype shared by every Appaloosa-coat breed.
+--
+-- The other 10 percent is the plain base mix, solved on that pool: chestnut 3/10 (e/e 0.3), black 3/7
+-- of the E-carrying horses (a/a 0.4286), the rest bay. Shade weights are each the bead's shade target /
+-- family total (Bay /4, Chestnut /3, Black /3); Dark Chestnut never rolls on its own: the engine names
+-- the dark chestnut shade Dark or Liver by genotype, so the bead's 0.45 + 0.18 is one 0.21 weight. Wild
+-- Bay is 0 (no sourced low black-point evidence), so it has no shade weight.
+-- SEAL BROWN (owner ruling 2026-12-11, Q-DESK-672): the A alleles carry At by the 20 percent split of
+-- the original A/A 0.2 and A/a 0.3714: A/A 0.128, A/At 0.064, At/At 0.008, A/a 0.2971, At/a 0.0743
+-- (a/a 0.4286 unchanged). Seal brown is At/At and At/a, 14.4 percent of the bay share, with the seven
+-- shades at 0.143 each. The bay shade weights apply to the bay coats that remain.
+-- Only n/n for cream, silver, champagne, nd2/nd2 for dun, g/g, rn/rn and no pinto or white genes are in
+-- the starting list, so no other family can roll. Breeding keeps any non-lethal genotype whose alleles
+-- both belong to the breed even when it is not in the starting list, so two leopard parents can foal an
+-- LP/LP horse (an ordinary Appaloosa coat; this file rules none out). Splash white is not carried.
+-- Because LP is present the snowflake and frost multipliers are 1.0 (required by the colour audit).
+-- Looks only: genetics carry no health effect here (owner ruling). Not gaited.
+-- Default discipline Pleasure Driving. appearanceTendencyMeans are ruleComputedMeans on this profile,
+-- status derived.
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('British Spotted Pony', 'Pleasure Driving', $json${
+  "allowedAlleles": {
+    "E_Extension": ["e/e", "E/e", "E/E"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
+    "Cr_Cream": ["n/n"],
+    "D_Dun": ["nd2/nd2"],
+    "Z_Silver": ["n/n"],
+    "Ch_Champagne": ["n/n"],
+    "G_Gray": ["g/g"],
+    "Rn_Roan": ["rn/rn"],
+    "W_DominantWhite": ["w/w"],
+    "TO_Tobiano": ["to/to"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
+    "SW_SplashWhite": ["n/n"],
+    "LP_LeopardComplex": ["lp/lp", "LP/lp", "LP/LP"],
+    "PATN1_Pattern1": ["patn1/patn1", "PATN1/patn1", "PATN1/PATN1"],
+    "EDXW": ["n/n"],
+    "MFSD12_Mushroom": ["N/N"],
+    "Prl_Pearl": ["n/n"],
+    "BR1_Brindle1": ["n/n"]
+  },
+  "disallowedCombinations": {},
+  "alleleWeights": {
+    "E_Extension": {"e/e": 0.3, "E/e": 0.45, "E/E": 0.25},
+    "A_Agouti": {"a/a": 0.4286, "A/a": 0.2971, "A/A": 0.128, "A/At": 0.064, "At/At": 0.008, "At/a": 0.0743},
+    "Cr_Cream": {"n/n": 1.0},
+    "D_Dun": {"nd2/nd2": 1.0},
+    "Z_Silver": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 1.0},
+    "G_Gray": {"g/g": 1.0},
+    "Rn_Roan": {"rn/rn": 1.0},
+    "W_DominantWhite": {"w/w": 1.0},
+    "TO_Tobiano": {"to/to": 1.0},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 0.10, "LP/lp": 0.75, "LP/LP": 0.15},
+    "PATN1_Pattern1": {"patn1/patn1": 0.25, "PATN1/patn1": 0.50, "PATN1/PATN1": 0.25},
+    "EDXW": {"n/n": 1.0},
+    "MFSD12_Mushroom": {"N/N": 1.0},
+    "Prl_Pearl": {"n/n": 1.0},
+    "BR1_Brindle1": {"n/n": 1.0}
+  },
+  "markingBias": {
+    "face": {"none": 0.30, "star": 0.25, "strip": 0.15, "blaze": 0.15, "snip": 0.15},
+    "legsGeneralProbability": 0.40,
+    "legSpecificProbabilities": {
+      "coronet": 0.30, "pastern": 0.28, "sock": 0.24, "stocking": 0.18
+    },
+    "maxLegsMarked": 4
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.25,
+    "flaxen": 0.08,
+    "pangare": 0.15,
+    "rabicano": 0.05
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 549, "status": "derived"},
+    "sooty": {"value": 433, "status": "derived"},
+    "pangare": {"value": 396, "status": "derived"},
+    "flaxen": {"value": 359, "status": "derived"}
+  },
+  "shadeBias": {
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
+    "Black": {"standard": 0.77, "faded": 0.23},
+    "Fewspot Leopard": {"porcelain": 0.6, "frosted": 0.4},
+    "Snowcap": {"cream": 0.4, "porcelain": 0.4, "ivory": 0.2},
+    "Leopard": {"light spotted": 0.5, "freckled": 0.35, "bold spotted": 0.15},
+    "Blanket": {"light blanket": 0.2, "mottled blanket": 0.25, "spotted blanket": 0.55},
+    "Varnish Roan": {"roan wash": 0.4, "peppered": 0.4, "faded": 0.2},
+    "Light Snowflake Leopard": {"light snowflake": 1.0},
+    "Moderate Snowflake Leopard": {"moderate snowflake": 1.0},
+    "Heavy Snowflake Leopard": {"heavy snowflake": 1.0},
+    "Light Frost Roan Varnish": {"light frost": 1.0},
+    "Moderate Frost Roan Varnish": {"moderate frost": 1.0},
+    "Heavy Frost Roan Varnish": {"heavy frost": 1.0}
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 1.0,
+    "snowflakeProbabilityMultiplier": 1.0,
+    "frostProbabilityMultiplier": 1.0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": { "mean": 73, "stdDev": 7 },
+      "neck": { "mean": 69, "stdDev": 7 },
+      "shoulders": { "mean": 73, "stdDev": 7 },
+      "back": { "mean": 74, "stdDev": 6 },
+      "hindquarters": { "mean": 75, "stdDev": 6 },
+      "legs": { "mean": 77, "stdDev": 6 },
+      "hooves": { "mean": 80, "stdDev": 6 },
+      "topline": { "mean": 73, "stdDev": 7 }
+    },
+    "gaits": {
+      "walk": { "mean": 77, "stdDev": 7 },
+      "trot": { "mean": 79, "stdDev": 8 },
+      "canter": { "mean": 72, "stdDev": 8 },
+      "gallop": { "mean": 63, "stdDev": 8 },
+      "gaiting": null
+    },
+    "isGaitedBreed": false
+  },
+  "temperamentWeights": {
+    "Spirited": 9,
+    "Nervous": 4,
+    "Calm": 14,
+    "Bold": 11,
+    "Steady": 16,
+    "Willing": 19,
+    "Independent": 9,
+    "Reactive": 6,
+    "Stubborn": 5,
+    "Driven": 5,
+    "Lazy": 1,
+    "Aggressive": 1
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();
