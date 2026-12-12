@@ -217,8 +217,9 @@ describe('a planted violation is reported', () => {
   });
 
   it('T8: a ghost or unregistered trait advertised through a variable, a spread or a conditional array', () => {
-    // Heart stands for an unregistered trait: Excitable is registered for the discipline config now
-    // (Q-DESK-599), so it is no longer a plant that must fail.
+    // Curious and Playful stand for unregistered traits (neither changes a show score): every show
+    // scoring trait is registered for the discipline config now (Q-DESK-599, Equoria-i1t2k), so
+    // none of them is a plant that must fail. Old plants: Excitable, then Heart and Skittish.
     const rel = discConfigPath;
     const problems = planted(input => {
       const text = braveOnlyConfig;
@@ -229,8 +230,8 @@ describe('a planted violation is reported', () => {
             'beneficial: braveFavorsDiscipline(discipline) ? [braveTraitKey] : []',
             'beneficial: braveFavorsDiscipline(discipline) ? [braveTraitKey, extraTrait] : []',
           )
-          .replace('detrimental: []', "detrimental: [...showNerves, ...(discipline === 'Racing' && ['heart'])]")
-          .concat("\nconst extraTrait = 'showCalm';\nconst showNerves = ['skittish'];\n"),
+          .replace('detrimental: []', "detrimental: [...showNerves, ...(discipline === 'Racing' && ['curious'])]")
+          .concat("\nconst extraTrait = 'showCalm';\nconst showNerves = ['playful'];\n"),
       );
     }, noAllowlist);
     expectProblem(
@@ -239,9 +240,12 @@ describe('a planted violation is reported', () => {
     );
     expectProblem(
       problems,
-      /^T8 backend\/modules\/competition\/rules\/disciplineConfig\.mjs gives "skittish" an effect/,
+      /^T8 backend\/modules\/competition\/rules\/disciplineConfig\.mjs gives "playful" an effect/,
     );
-    expectProblem(problems, /^T8 backend\/modules\/competition\/rules\/disciplineConfig\.mjs gives "heart" an effect/);
+    expectProblem(
+      problems,
+      /^T8 backend\/modules\/competition\/rules\/disciplineConfig\.mjs gives "curious" an effect/,
+    );
   });
 
   it('T8: a list const resolves through every same-named const in the file, not just the first', () => {

@@ -278,10 +278,13 @@ describe('an active Resilient can cancel the Insecure penalty (Equoria-2014i)', 
   });
 });
 
-describe('the discipline listing makes no per-discipline Insecure claim', () => {
-  it('no discipline lists Insecure: its penalty follows the rider, not the discipline', () => {
+// Old contract: no discipline listed Insecure, because its penalty follows the rider and not the
+// discipline. Ruling Q-DESK-599 A (2026-12-11): a show's list names every trait that changes the
+// score there, and a Daring or Competitive rider makes Insecure take 3% in every discipline.
+describe('the discipline listing names Insecure wherever it can change the score', () => {
+  it('every discipline lists Insecure as detrimental, never as beneficial', () => {
     for (const discipline of competitionDisciplines) {
-      expect(getDisciplineConfig(discipline).detrimental).not.toContain('insecure');
+      expect(getDisciplineConfig(discipline).detrimental).toContain('insecure');
       expect(getDisciplineConfig(discipline).beneficial).not.toContain('insecure');
     }
   });

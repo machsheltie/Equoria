@@ -1,68 +1,158 @@
 /**
- * showTraitRules.mjs (Equoria-suky9, owner ruling Q-DESK-599 A, 2026-12-11)
+ * showTraitRules.mjs (Equoria-suky9, Equoria-i1t2k; owner ruling Q-DESK-599 A, 2026-12-11)
  *
  * Which traits a discipline's public trait list names. A show's list names every trait that
- * changes the score THERE, built from the same rules the scorer uses: each entry below pairs
- * a trait with the exact discipline test its own scoring rule applies (the function its
- * percent term calls), so the list and the scorer read one rule and cannot drift. A new trait
- * whose score effect depends on the discipline is added here, and
- * __tests__/disciplineConfigListsOnlyAppliedTraits.test.mjs fails until it is, because it
- * scores the real scorer and compares.
+ * can change the score THERE, built from the same rules the scorer uses: each entry below
+ * asks the scorer's own rule function what the trait does in that discipline under the
+ * condition that lets it act (an active trait, a ridden show, and for the traits that follow
+ * a rider or a roll, the rider or the roll that triggers them). A trait is listed in a
+ * discipline when that effect is not zero; it is beneficial when the effect raises the score
+ * and detrimental when it lowers it, so the direction is the sign of the effect, never typed
+ * in by hand. Nothing here copies a discipline list: a rule that changes where it applies
+ * changes its list with it, and
+ * __tests__/disciplineConfigListsOnlyAppliedTraits.test.mjs fails until a new scoring trait
+ * is added here, because it scores the real scorer with and without every trait and compares.
  *
- * A trait whose show effect does not depend on the discipline is not a discipline's trait: it
- * follows the rider (Competitive, Fearful, Insecure), a roll (Heart, Skittish) or another
- * penalty (Resilient), in every ridden discipline alike. They are named in
- * `showTraitsNotTiedToDiscipline` so the set of scoring traits is accounted for in full (the
- * test checks it against the trait effect matrix).
+ * Traits whose effect is the same in every discipline are listed in every discipline: Heart
+ * (a roll: the luck floor), Competitive (a Competitive rider), Fearful and Insecure (a Daring
+ * or Competitive rider), Skittish (a startle roll) and Resilient (it cancels the largest
+ * penalty the others can cause). They can change the score there, so the list names them.
+ *
+ * Old contract (Equoria-suky9, 2026-12-11): those six were left out as "not tied to a
+ * discipline" (`showTraitsNotTiedToDiscipline`). The ruling supersedes it: a show's list
+ * names every trait that changes the score there.
  */
 
-import { biddableFavorsDiscipline, biddableTraitKey } from './biddableAffinity.mjs';
-import { braveFavorsDiscipline, braveTraitKey } from './braveAffinity.mjs';
-import { confidentSteadiesDiscipline, confidentTraitKey } from './confidentComposure.mjs';
-import { excitableAppliesInDiscipline, excitableTraitKey } from './excitablePenalty.mjs';
-import { fragileAppliesInDiscipline, fragileTraitKey } from './fragilePenalty.mjs';
-import { isKnownDiscipline } from './disciplineRules.mjs';
+import { biddablePercent, biddableTraitKey } from './biddableAffinity.mjs';
+import { bravePercent, braveTraitKey } from './braveAffinity.mjs';
+import {
+  competitivePercent,
+  competitiveRiderPersonality,
+  competitiveTraitKey,
+} from './competitiveRiderSynergy.mjs';
+import {
+  confidentSteadiedTemperament,
+  confidentTemperamentPercent,
+  confidentTraitKey,
+} from './confidentComposure.mjs';
+import { isKnownDiscipline, temperamentPercent } from './disciplineRules.mjs';
+import { excitablePercent, excitableTraitKey } from './excitablePenalty.mjs';
+import {
+  fearfulPercent,
+  fearfulTraitKey,
+  fearfulUnsettlingRiderPersonalities,
+} from './fearfulRiderPenalty.mjs';
+import { fragilePercent, fragileTraitKey } from './fragilePenalty.mjs';
+import { insecurePercent, insecureTraitKey } from './insecureRiderPenalty.mjs';
+import { resilientCancellation, resilientTraitKey } from './resilientCancellation.mjs';
+import { skittishPercent, skittishTraitKey } from './skittishStartlePenalty.mjs';
+import { effectiveLuckPercent } from '../services/competitionScoring.mjs';
+
+const ridden = 'ridden';
+
+/** A working rider whose personality triggers a rider-dependent trait. */
+const riderOf = personality => ({ personality, retired: false });
+const competitiveRider = riderOf(competitiveRiderPersonality);
+const unsettlingRider = riderOf(fearfulUnsettlingRiderPersonalities[0]);
+
+/** The luck roll a Heart horse is helped by: the lowest roll the scorer can give. */
+const lowestLuckRoll = 1;
+/** A startle roll that startles (any roll below the startle chance). */
+const startlingRoll = 0;
+
+const active = true;
+
+/** The percent each negative-trait penalty takes in a discipline, when its trigger is met. */
+function penaltiesIn(discipline) {
+  return {
+    fragile: fragilePercent({ discipline, active, showType: ridden }),
+    excitable: excitablePercent({ discipline, active, showType: ridden }),
+    fearful: fearfulPercent({ discipline, active, rider: unsettlingRider, showType: ridden }),
+    insecure: insecurePercent({ discipline, active, rider: unsettlingRider, showType: ridden }),
+    skittish: skittishPercent({ discipline, active, showType: ridden, roll: startlingRoll }),
+  };
+}
+
+const sum = values => Object.values(values).reduce((total, value) => total + value, 0);
 
 /**
- * Traits whose score effect depends on the discipline. `raises` / `lowers` is the direction
- * the trait moves the score where `appliesIn` holds; `appliesIn` is the scorer's own test.
+ * Every trait that can change a ridden show score, with `effectIn(discipline)`: the percent
+ * points the trait adds to (positive) or takes from (negative) the score there, read from the
+ * scorer's own rule function under the condition that makes the trait act. Zero means the
+ * trait cannot change the score in that discipline.
  */
 export const disciplineShowTraitRules = Object.freeze([
   Object.freeze({
     trait: biddableTraitKey,
-    direction: 'raises',
-    appliesIn: biddableFavorsDiscipline,
+    effectIn: discipline => biddablePercent({ discipline, active, showType: ridden }),
   }),
-  Object.freeze({ trait: braveTraitKey, direction: 'raises', appliesIn: braveFavorsDiscipline }),
+  Object.freeze({
+    trait: braveTraitKey,
+    effectIn: discipline => bravePercent({ discipline, active, showType: ridden }),
+  }),
   Object.freeze({
     trait: confidentTraitKey,
-    direction: 'raises',
-    appliesIn: confidentSteadiesDiscipline,
+    // Confident turns a Nervous horse's negative temperament term into 0; its effect is the
+    // difference it makes to that term.
+    effectIn: discipline => {
+      const matrixPercent = temperamentPercent(discipline, confidentSteadiedTemperament);
+      return (
+        confidentTemperamentPercent({
+          temperament: confidentSteadiedTemperament,
+          percent: matrixPercent,
+          active,
+          showType: ridden,
+        }) - matrixPercent
+      );
+    },
   }),
   Object.freeze({
     trait: excitableTraitKey,
-    direction: 'lowers',
-    appliesIn: excitableAppliesInDiscipline,
+    effectIn: discipline => excitablePercent({ discipline, active, showType: ridden }),
   }),
   Object.freeze({
     trait: fragileTraitKey,
-    direction: 'lowers',
-    appliesIn: fragileAppliesInDiscipline,
+    effectIn: discipline => fragilePercent({ discipline, active, showType: ridden }),
+  }),
+  Object.freeze({
+    // Heart raises the lowest luck rolls to its floor; the lowest roll shows the most it adds.
+    trait: 'heart',
+    effectIn: discipline =>
+      isKnownDiscipline(discipline)
+        ? effectiveLuckPercent(lowestLuckRoll, true) - effectiveLuckPercent(lowestLuckRoll, false)
+        : 0,
+  }),
+  Object.freeze({
+    trait: competitiveTraitKey,
+    effectIn: discipline =>
+      competitivePercent({ discipline, active, rider: competitiveRider, showType: ridden }),
+  }),
+  Object.freeze({
+    trait: fearfulTraitKey,
+    effectIn: discipline =>
+      fearfulPercent({ discipline, active, rider: unsettlingRider, showType: ridden }),
+  }),
+  Object.freeze({
+    trait: insecureTraitKey,
+    effectIn: discipline =>
+      insecurePercent({ discipline, active, rider: unsettlingRider, showType: ridden }),
+  }),
+  Object.freeze({
+    trait: skittishTraitKey,
+    effectIn: discipline =>
+      skittishPercent({ discipline, active, showType: ridden, roll: startlingRoll }),
+  }),
+  Object.freeze({
+    // Resilient adds no term of its own: it cancels the largest negative-trait penalty, so its
+    // effect is what it gives back when every penalty the others can cause is present.
+    trait: resilientTraitKey,
+    effectIn: discipline => {
+      const penalties = penaltiesIn(discipline);
+      const { terms } = resilientCancellation({ active, penalties, showType: ridden });
+      return sum(terms) - sum(penalties);
+    },
   }),
 ]);
-
-/**
- * Traits that change a ridden show score the same way in every discipline (or not at all
- * without a rider or a roll), so no discipline names them, each with why.
- */
-export const showTraitsNotTiedToDiscipline = Object.freeze({
-  heart: 'raises the lowest luck roll to 5%, in every discipline',
-  competitive: 'adds 3% only with a Competitive rider, in every ridden discipline',
-  fearful: 'takes 3% only with a Daring or Competitive rider, in every ridden discipline',
-  insecure: 'takes 3% only with a Daring or Competitive rider, in every ridden discipline',
-  skittish: 'a 20% chance of -5% a show, in every ridden discipline',
-  resilient: 'cancels one other negative trait penalty, in every ridden discipline',
-});
 
 /**
  * The traits one discipline's public list names.
@@ -74,9 +164,12 @@ export function showTraitLists(discipline) {
   if (!isKnownDiscipline(discipline)) {
     throw new Error(`Unknown discipline: ${discipline}`);
   }
-  const applying = disciplineShowTraitRules.filter(rule => rule.appliesIn(discipline));
+  const effects = disciplineShowTraitRules.map(rule => ({
+    trait: rule.trait,
+    effect: rule.effectIn(discipline),
+  }));
   return {
-    favored: applying.filter(rule => rule.direction === 'raises').map(rule => rule.trait),
-    penalized: applying.filter(rule => rule.direction === 'lowers').map(rule => rule.trait),
+    favored: effects.filter(({ effect }) => effect > 0).map(({ trait }) => trait),
+    penalized: effects.filter(({ effect }) => effect < 0).map(({ trait }) => trait),
   };
 }

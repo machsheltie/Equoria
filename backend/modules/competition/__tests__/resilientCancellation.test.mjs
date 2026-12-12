@@ -99,9 +99,13 @@ describe('Resilient is the canonical trait', () => {
     expect(JSON.stringify(definition)).not.toMatch(/stress|injur|recover|burnout|weather/i);
   });
 
-  it('GET /competition/disciplines never lists Resilient as a discipline benefit: it has none', () => {
+  // Old contract: GET /competition/disciplines never listed Resilient, which has no discipline of
+  // its own. Ruling Q-DESK-599 A (2026-12-11): a show's list names every trait that changes the
+  // score there, and Resilient gives back a penalty (Fearful, Insecure, Skittish) in every one.
+  it('GET /competition/disciplines lists Resilient as a benefit in every discipline', () => {
     for (const discipline of competitionDisciplines) {
-      expect(getDisciplineConfig(discipline).beneficial).not.toContain('resilient');
+      expect(getDisciplineConfig(discipline).beneficial).toContain('resilient');
+      expect(getDisciplineConfig(discipline).detrimental).not.toContain('resilient');
     }
   });
 });

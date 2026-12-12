@@ -296,10 +296,13 @@ describe('an active Resilient can cancel the Fearful penalty (Equoria-2014i)', (
   });
 });
 
-describe('the discipline listing no longer claims a per-discipline Fearful effect', () => {
-  it('no discipline lists Fearful as detrimental: its penalty follows the rider, not the discipline', () => {
+// Old contract: no discipline listed Fearful, because its penalty follows the rider and not the
+// discipline. Ruling Q-DESK-599 A (2026-12-11): a show's list names every trait that changes the
+// score there, and a Daring or Competitive rider makes Fearful take 3% in every discipline.
+describe('the discipline listing names Fearful wherever it can change the score', () => {
+  it('every discipline lists Fearful as detrimental', () => {
     for (const discipline of competitionDisciplines) {
-      expect(getDisciplineConfig(discipline).detrimental).not.toContain('fearful');
+      expect(getDisciplineConfig(discipline).detrimental).toContain('fearful');
     }
   });
 });

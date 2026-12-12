@@ -41,6 +41,9 @@ const famRules = 'backend/modules/horses/services/staffFamiliarityRules.mjs';
 const famService = 'backend/modules/horses/services/staffFamiliarityService.mjs';
 const revealEngine = 'backend/modules/traits/services/traitRevealEngine.mjs';
 const trainingTx = 'backend/modules/training/services/trainingSessionTx.mjs';
+// Calls each ridden-show effect's own function only to learn what it does in a discipline,
+// so GET /competition/disciplines can list the trait there (Equoria-i1t2k, Q-DESK-599).
+const showTraitRules = `${comp}/rules/showTraitRules.mjs`;
 
 /** A ridden-show percent term: one per entry, summed once with every other term. */
 const showTerm = (id, { fn, file, formula, authority, test, summary, cap, advertisedBy }) => ({
@@ -55,7 +58,7 @@ const showTerm = (id, { fn, file, formula, authority, test, summary, cap, advert
   authority,
   consumer: { file: `${comp}/rules/${file}`, fn },
   appliedBy: [scoring],
-  previewBy: [],
+  previewBy: [showTraitRules],
   advertisedBy: advertisedBy ?? [],
   tests: [`${comp}/__tests__/${test}`],
   summary,
@@ -183,6 +186,9 @@ const rows = {
       authority: ['Q-DESK-513'],
       test: 'resilientSettlement.integration.test.mjs',
       summary: 'Ridden shows: cancels one negative trait penalty.',
+      // Named in GET /competition/disciplines by rules/showTraitRules.mjs, from this rule's own
+      // percent function (Equoria-i1t2k, Q-DESK-599).
+      advertisedBy: [`${comp}/rules/disciplineConfig.mjs`],
     }),
     familiarityTerm('resilientStaffClash', {
       fn: 'dailyFamiliarityGain',
@@ -201,6 +207,9 @@ const rows = {
       authority: ['Q-DESK-513'],
       test: 'fearfulSettlement.integration.test.mjs',
       summary: 'Ridden shows: -3% with a Daring or Competitive rider.',
+      // Named in GET /competition/disciplines by rules/showTraitRules.mjs, from this rule's own
+      // percent function (Equoria-i1t2k, Q-DESK-599).
+      advertisedBy: [`${comp}/rules/disciplineConfig.mjs`],
     }),
     familiarityTerm('fearfulRiderClash', {
       fn: 'staffPersonalityCompatibility',
@@ -240,6 +249,9 @@ const rows = {
       authority: ['Q-DESK-513'],
       test: 'insecureSettlement.integration.test.mjs',
       summary: 'Ridden shows: -3% with a Daring or Competitive rider.',
+      // Named in GET /competition/disciplines by rules/showTraitRules.mjs, from this rule's own
+      // percent function (Equoria-i1t2k, Q-DESK-599).
+      advertisedBy: [`${comp}/rules/disciplineConfig.mjs`],
     }),
     familiarityTerm('insecureRiderClash', {
       fn: 'staffPersonalityCompatibility',
@@ -297,6 +309,9 @@ const rows = {
       authority: ['Q-DESK-513'],
       test: 'skittishSettlement.integration.test.mjs',
       summary: 'Ridden shows: a 20% chance of -5% in each entry.',
+      // Named in GET /competition/disciplines by rules/showTraitRules.mjs, from this rule's own
+      // percent function (Equoria-i1t2k, Q-DESK-599).
+      advertisedBy: [`${comp}/rules/disciplineConfig.mjs`],
     }),
     revealTerm('skittishGroomCareSwitchOff', {
       fn: 'groomCareSwitchOffDay',
@@ -364,7 +379,10 @@ const rows = {
     authority: ['Equoria-bahlm (owner trait message 2026-12-02)', 'Q-DESK-461'],
     consumer: { file: scoring, fn: 'effectiveLuckPercent' },
     appliedBy: [scoring],
-    previewBy: [],
+    previewBy: [showTraitRules],
+    // Named in GET /competition/disciplines by rules/showTraitRules.mjs, from the scorer's own
+    // luck-floor function (Equoria-i1t2k, Q-DESK-599).
+    advertisedBy: [`${comp}/rules/disciplineConfig.mjs`, `${comp}/rules/showTraitRules.mjs`],
     tests: [`${comp}/__tests__/heartSettlement.integration.test.mjs`],
     summary: 'Ridden shows: luck is never below +5%.',
   }),
@@ -448,6 +466,9 @@ const rows = {
       authority: ['Q-DESK-444'],
       test: 'competitiveSettlement.integration.test.mjs',
       summary: 'Ridden shows: +3% with a Competitive rider.',
+      // Named in GET /competition/disciplines by rules/showTraitRules.mjs, from this rule's own
+      // percent function (Equoria-i1t2k, Q-DESK-599).
+      advertisedBy: [`${comp}/rules/disciplineConfig.mjs`],
     }),
   ),
 };

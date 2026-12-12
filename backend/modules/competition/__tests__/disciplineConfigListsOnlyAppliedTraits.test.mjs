@@ -1,25 +1,30 @@
 /**
- * disciplineConfigListsOnlyAppliedTraits.test.mjs (Equoria-suky9)
+ * disciplineConfigListsOnlyAppliedTraits.test.mjs (Equoria-suky9, Equoria-i1t2k)
  *
  * Old contract (Equoria-suky9, 2026-12-08): the list named only Brave, so it was truthful but
- * incomplete. New ruling (owner Q-DESK-599 A, 2026-12-11): a show's trait list names EVERY
- * trait that changes the score there (Biddable, Excitable, Fragile, Confident as well as
- * Brave), built from the same rules the scorer uses. So this file now holds the list to the
- * real scorer both ways: nothing listed that does not move the score, nothing that moves it
- * left out.
+ * incomplete. Old contract (2026-12-11, Codex round-1212a r2 F1): the list named the
+ * discipline-bound traits (Biddable, Brave, Confident, Excitable, Fragile) and left out Heart,
+ * Competitive, Fearful, Insecure, Skittish and Resilient as "same in every discipline"; this
+ * guard scored with no rider, a luck roll fixed at 0.5 and one trait at a time, so it could
+ * not see any of the six and passed.
+ *
+ * Ruling (owner Q-DESK-599 A, 2026-12-11): a show's trait list names EVERY trait that changes
+ * the score there, built from the same rules the scorer uses. A trait that follows the rider
+ * (Competitive, Fearful, Insecure), a roll (Heart, Skittish) or another trait's penalty
+ * (Resilient) changes the score there, so the list names it.
  *
  * GET /competition/disciplines sends each discipline's `beneficial` and `detrimental` trait
  * lists. A list is a promise to the player that the trait matters in that discipline, so it
- * may name a trait only where the live scorer applies that trait there (bead acceptance:
- * an advertised effect needs a real consumer; explanations come from what is applied).
+ * names a trait exactly where the live scorer lets that trait move the score.
  *
- * Old contract: People Trusting and Focused were listed as beneficial in most disciplines
- * though no show rule ever applied either (Focused is a training effect, People Trusting a
- * familiarity one). Brave was the one generated, truthful entry.
- *
- * Real scorer (scoreShowEntries), no mocks: for every discipline and every listed trait, the
- * same horse with that one trait active must score above (beneficial) or below
- * (detrimental) the horse without it.
+ * Real scorer (scoreShowEntries), no mocks. For every discipline the same horse is scored
+ * with and without each roster trait across the situations that make a trait act: no rider
+ * and a rider of each personality (Competitive rewards a Competitive rider; Fearful and
+ * Insecure take points with a Daring or Competitive one), luck and startle rolls that are low,
+ * middle and high (Heart needs a low luck roll, Skittish a low startle roll), a Steady and a
+ * Nervous horse (Confident), and with each negative trait already on the horse (Resilient
+ * needs a penalty to cancel). A trait that raises the score in any of them must be in
+ * `beneficial`, one that lowers it in `detrimental`, and nothing else is listed.
  */
 import { describe, it, expect } from '@jest/globals';
 import { careForHealth } from '../../../__tests__/helpers/healthFixture.mjs';
@@ -43,12 +48,43 @@ const stats = Object.fromEntries(
   ].map(stat => [stat, 100]),
 );
 
-/** One entry's score: given temperament, health Good, no rider, luck pinned to +6%. */
-function score(discipline, traits, temperament = 'Steady') {
-  const definitionType = trait => getTraitDefinition(trait)?.type;
+const traitType = trait => getTraitDefinition(trait)?.type;
+
+/** Every rider situation: none, then one rider of each personality (a working Rookie). */
+const riderPersonalities = ['daring', 'methodical', 'intuitive', 'competitive'];
+const riders = [
+  null,
+  ...riderPersonalities.map(personality => ({
+    id: 9,
+    firstName: 'TestFixture',
+    lastName: `${personality}-rider`,
+    personality,
+    starLevel: 'rookie',
+    prestige: 0,
+    retired: false,
+  })),
+];
+
+/**
+ * Constant rng answers. 0 gives the lowest luck roll (+1%, which Heart lifts) and a startle
+ * roll below the startle chance (Skittish startles); 0.5 gives +6% and no startle; 0.99 gives
+ * the top luck roll and no startle.
+ */
+const rngs = [0, 0.5, 0.99];
+
+/** A Steady horse and a Nervous one (Confident acts only on a Nervous horse). */
+const temperaments = ['Steady', 'Nervous'];
+
+const negativeTraits = traitRosterIds.filter(trait => traitType(trait) === 'negative');
+
+/** The horse carries nothing, or one negative trait (a penalty for Resilient to cancel). */
+const companionSets = [[], ...negativeTraits.map(trait => [trait])];
+
+/** One entry's score through the real scorer. */
+function score({ discipline, traits, temperament, rider, rngValue }) {
   const epigeneticModifiers = {
-    positive: traits.filter(t => definitionType(t) === 'positive'),
-    negative: traits.filter(t => definitionType(t) === 'negative'),
+    positive: traits.filter(trait => traitType(trait) === 'positive'),
+    negative: traits.filter(trait => traitType(trait) === 'negative'),
     hidden: [],
     dormant: [],
   };
@@ -59,7 +95,7 @@ function score(discipline, traits, temperament = 'Steady') {
         horseId: 1,
         horse: {
           id: 1,
-          name: 'TestFixture-suky9-config',
+          name: 'TestFixture-i1t2k-config',
           temperament,
           epigeneticModifiers,
           ...careForHealth('Good'),
@@ -68,43 +104,63 @@ function score(discipline, traits, temperament = 'Steady') {
         },
       },
     ],
-    assignmentByHorseId: new Map(),
-    rng: () => 0.5,
+    assignmentByHorseId: rider === null ? new Map() : new Map([[1, { riderId: rider.id, rider }]]),
+    rng: () => rngValue,
   });
   return result.score;
 }
 
 /**
- * What one active trait does to the score of a horse of each probe temperament, found by
- * running the real scorer: +1 raises it, -1 lowers it, 0 leaves it. Two temperaments because
- * Confident acts only on a Nervous horse; no rider and a fixed luck roll, so a trait that
- * follows a rider or a roll (Heart, Competitive, Fearful, Insecure, Skittish, Resilient) does
- * not move the score here and is not tied to a discipline.
+ * How each roster trait moves the score of one discipline over every situation above:
+ * a Map from trait to the set of directions seen (+1 raises, -1 lowers). A trait that never
+ * moves the score is absent.
  */
-const probeTemperaments = ['Steady', 'Nervous'];
-
-function direction(discipline, trait) {
-  let result = 0;
-  for (const temperament of probeTemperaments) {
-    const plain = score(discipline, [], temperament);
-    const withTrait = score(discipline, [trait], temperament);
-    if (withTrait !== plain) {
-      result = Math.sign(withTrait - plain);
+function directionsSeen(discipline) {
+  const seen = new Map();
+  for (const rider of riders) {
+    for (const rngValue of rngs) {
+      for (const temperament of temperaments) {
+        for (const companions of companionSets) {
+          const situation = { discipline, temperament, rider, rngValue };
+          const without = score({ ...situation, traits: companions });
+          for (const trait of traitRosterIds) {
+            if (companions.includes(trait)) {
+              continue;
+            }
+            const withTrait = score({ ...situation, traits: [...companions, trait] });
+            if (withTrait !== without) {
+              seen.set(trait, (seen.get(trait) ?? new Set()).add(Math.sign(withTrait - without)));
+            }
+          }
+        }
+      }
     }
   }
-  return result;
+  return seen;
 }
+
+const sorted = list => [...list].sort();
 
 describe('the public discipline config names every trait that changes the score there', () => {
   it.each(competitionDisciplines)('%s: the lists equal what the scorer does', discipline => {
     const { beneficial, detrimental } = getDisciplineConfig(discipline);
-    const raises = traitRosterIds.filter(trait => direction(discipline, trait) > 0);
-    const lowers = traitRosterIds.filter(trait => direction(discipline, trait) < 0);
-    expect({ discipline, beneficial: [...beneficial].sort(), detrimental: [...detrimental].sort() }).toEqual({
+    const seen = directionsSeen(discipline);
+    const raises = [...seen].filter(([, signs]) => signs.has(1) && !signs.has(-1)).map(([trait]) => trait);
+    const lowers = [...seen].filter(([, signs]) => signs.has(-1) && !signs.has(1)).map(([trait]) => trait);
+    const both = [...seen].filter(([, signs]) => signs.size > 1).map(([trait]) => trait);
+    expect({ discipline, both }).toEqual({ discipline, both: [] });
+    expect({ discipline, beneficial: sorted(beneficial), detrimental: sorted(detrimental) }).toEqual({
       discipline,
-      beneficial: raises.sort(),
-      detrimental: lowers.sort(),
+      beneficial: sorted(raises),
+      detrimental: sorted(lowers),
     });
+  });
+
+  it('the probes see all six traits the ruling added moving the score (the guard is not vacuous)', () => {
+    const seen = directionsSeen('Dressage');
+    for (const trait of ['heart', 'competitive', 'fearful', 'insecure', 'skittish', 'resilient']) {
+      expect([trait, seen.has(trait)]).toEqual([trait, true]);
+    }
   });
 
   it('names Biddable, Excitable, Fragile and Brave somewhere (the ruling Q-DESK-599 named them)', () => {
