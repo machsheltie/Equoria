@@ -95,6 +95,7 @@
  * 'Campeiro' -> 396; Equoria-kbwzg (2026-12-14) added.
  * 'Esperia Pony' -> 397; Equoria-kejse (2026-12-14) added.
  * 'North American Sportpony' -> 398; Equoria-c24zs (2026-12-14) added.
- * 'Puruca' -> 399; Equoria-kmmu5 (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Puruca' -> 399; Equoria-kmmu5 (2026-12-14) added.
+ * 'Manipuri pony' -> 400; Equoria-knqir (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 399;
+export const breedRosterCount = 400;
