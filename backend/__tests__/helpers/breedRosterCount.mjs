@@ -122,6 +122,7 @@
  * 'Gotland Russ' -> 423; Equoria-vow01 (2026-12-14) added.
  * 'Bali Pony' -> 424; Equoria-w3du0 (2026-12-14) added.
  * 'Gypsy horse' -> 425; Equoria-vzd96 (2026-12-14) added.
- * 'Cavallo Romano della Maremma Laziale' -> 426; Equoria-wusnv (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Cavallo Romano della Maremma Laziale' -> 426; Equoria-wusnv (2026-12-14) added.
+ * 'Bidet horse' -> 427; Equoria-xqf3y (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 426;
+export const breedRosterCount = 427;

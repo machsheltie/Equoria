@@ -1,0 +1,164 @@
+/**
+ * Bidet horse coat colors (Equoria-xqf3y). The bead's targets, as a share of the whole generated breed
+ * (game estimates, never observations, never shown to players):
+ *   Chestnut 75 / Roan 9 / Buckskin 7 / Dun 7 / Unknown 2
+ * Unknown (historical colour words with no game look) is spread over the other families, so the
+ * targets become x / 0.98: roan 9.18, dun 7.14, chestnut 76.53, buckskin 7.14.
+ *
+ * KNOWN COST (owner question queued): cream rolls independently of the base colour, so chestnut 76.53
+ * and buckskin 7.14 cannot both be met in a breed that is nearly all chestnut. A least-squares fit
+ * over the plain coats (E e/e 0.9695, cream n/Cr 0.03) gives, as a share of all horses, chestnut
+ * 78.69, bay 2.48 (seal brown inside it), palomino 2.43 and buckskin 0.08. The Bay and the Palomino are
+ * coats the bead does not list; buckskin is far below 7.14. The expected shares below are those
+ * hard-coded fit values (never read from the seed), not the bead's targets, for chestnut, bay,
+ * palomino and buckskin; roan and dun are the bead's own 9.18 and 7.14.
+ *
+ * Classified in order: roan (any base, counted first, Seal Brown Roan included), dun (by name: Red
+ * Dun, Bay Dun, Seal Dun, Dunskin, Dunalino), Palomino, Buckskin (Seal Buckskin included), Chestnut,
+ * then Bay (Seal Brown included). The named chestnut shades are shares of the whole breed: Dark
+ * Chestnut and Liver Chestnut are one 0.21 weight because the engine names the shade by genotype.
+ *
+ * Drives the real generator and color engine with the breed's real seed file profile and seeded
+ * RNGs. Family and shade tolerances are 0.15 points on a 400000-roll stream of their own (about 25 s,
+ * so the setup timeout is 60 s).
+ */
+import { describe, it, expect, beforeAll } from '@jest/globals';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
+import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Bidet horse.txt');
+const rolls = 400000;
+const tolerance = 0.15;
+
+// Hard-coded expectations, percent of all horses (see the header for how each is derived).
+const expectedFamilies = { roan: 9.18, dun: 7.1475, chestnut: 78.686, palomino: 2.4337, bay: 2.4757, buckskin: 0.0766 };
+// Bead chestnut shade split (21.75 / 24 / 8.25 / 5.25 / 15.75 of 75) scaled to the fitted chestnut total.
+const expectedChestnutShades = { standard: 22.819, red: 25.18, light: 8.655, golden: 5.508, darkOrLiver: 16.524 };
+
+const familyOf = phenotype => {
+  const name = phenotype.colorName;
+  if (phenotype.isRoan) {
+    return 'roan';
+  }
+  if (/Dun|Grulla/.test(name)) {
+    return 'dun';
+  }
+  if (/Palomino/.test(name)) {
+    return 'palomino';
+  }
+  if (/Buckskin/.test(name)) {
+    return 'buckskin';
+  }
+  if (/Chestnut/.test(name)) {
+    return 'chestnut';
+  }
+  if (/Bay|Seal/.test(name)) {
+    return 'bay';
+  }
+  return `other:${name}`;
+};
+
+const rollColors = (profile, seed, count) => {
+  const rng = seededRng(seed);
+  const families = new Map();
+  const names = new Map();
+  for (let i = 0; i < count; i++) {
+    const genotype = generateGenotype(profile, rng);
+    const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+    const family = familyOf(phenotype);
+    families.set(family, (families.get(family) ?? 0) + 1);
+    names.set(phenotype.colorName, (names.get(phenotype.colorName) ?? 0) + 1);
+  }
+  return { families, names, count };
+};
+
+describe('Bidet horse coat colors (Equoria-xqf3y)', () => {
+  let profile;
+  let result;
+  const percentOf = (map, key) => ((map.get(key) ?? 0) / rolls) * 100;
+  const sumNames = pattern =>
+    [...result.names].filter(([name]) => pattern.test(name)).reduce((sum, [, n]) => sum + n, 0);
+
+  beforeAll(() => {
+    ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Bidet horse.txt'));
+    result = rollColors(profile, 20261214, rolls);
+  }, 60000);
+
+  it('rolls only the six families and no unlisted pattern, white or gray coat', () => {
+    expect([...result.families.keys()].sort()).toEqual(Object.keys(expectedFamilies).sort());
+    for (const name of result.names.keys()) {
+      expect(name).not.toMatch(
+        /^Black( Roan)?$|Smoky|Grey|Gray|White|Cremello|Perlino|Champagne|Silver|Leopard|Appaloosa/,
+      );
+    }
+  });
+
+  it('rolls each family within 0.15 points of the fitted share (roan 9.18 and dun 7.14 are the bead targets)', () => {
+    for (const [family, expected] of Object.entries(expectedFamilies)) {
+      expect([family, Math.abs(percentOf(result.families, family) - expected) < tolerance]).toEqual([family, true]);
+    }
+  });
+
+  it('rolls the roan family distinctly: a seed without the roan allele would miss 9.18 by 9 points', () => {
+    expect(percentOf(result.families, 'roan')).toBeGreaterThan(9.18 - tolerance);
+    expect(percentOf(result.families, 'dun')).toBeGreaterThan(7.1475 - tolerance);
+    expect(percentOf(result.families, 'buckskin')).toBeGreaterThan(0);
+    expect(sumNames(/Buckskin/)).toBeGreaterThan(0);
+  });
+
+  it('rolls the five chestnut shades within 0.15 points (Dark and Liver together)', () => {
+    const shares = {
+      standard: percentOf(result.names, 'Standard Chestnut'),
+      red: percentOf(result.names, 'Red Chestnut'),
+      light: percentOf(result.names, 'Light Chestnut'),
+      golden: percentOf(result.names, 'Golden Chestnut'),
+      darkOrLiver: percentOf(result.names, 'Dark Chestnut') + percentOf(result.names, 'Liver Chestnut'),
+    };
+    for (const [shade, expected] of Object.entries(expectedChestnutShades)) {
+      expect([shade, Math.abs(shares[shade] - expected) < tolerance]).toEqual([shade, true]);
+    }
+  });
+
+  it('keeps every chestnut shade tolerance below the shift a 0.05 change of its own weight would cause', () => {
+    const weights = profile.shadeBias.Chestnut;
+    const total = Object.values(weights).reduce((sum, w) => sum + w, 0);
+    for (const [shade, weight] of Object.entries(weights)) {
+      const shifted = (weight + 0.05) / (total + 0.05);
+      expect([shade, expectedFamilies.chestnut * (shifted - weight / total) > tolerance]).toEqual([shade, true]);
+    }
+  });
+
+  it('names a modifier on seal brown for itself and counts it in the modifier family', () => {
+    expect(sumNames(/^Seal Brown Roan$/)).toBeGreaterThan(0);
+    expect(sumNames(/^Seal Dun$/)).toBeGreaterThan(0);
+    expect(sumNames(/Seal Buckskin/)).toBeGreaterThan(0);
+    expect(result.families.get('roan')).toBeGreaterThan(sumNames(/Roan/) - 1);
+    for (const name of result.names.keys()) {
+      expect(name).not.toBe('Bay Seal');
+    }
+  });
+
+  it('carries seal brown (At) with the ruled 0.64 / 0.32 / 0.04 split and no black base', () => {
+    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At']);
+    expect(profile.alleleWeights.A_Agouti).toEqual({ 'A/A': 0.64, 'A/At': 0.32, 'At/At': 0.04 });
+    expect(sumNames(/Seal Brown$|^Sealskin$/)).toBeGreaterThan(0);
+    expect(Object.keys(profile.shadeBias.Chestnut)).toEqual(['standard', 'medium', 'light', 'golden', 'dark']);
+    expect(Object.keys(profile.shadeBias['Seal Brown'])).toHaveLength(7);
+  });
+
+  it('holds the roan and dun alleles at the solved weights and allows no other overlay', () => {
+    expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.9082, 'Rn/rn': 0.0918 });
+    expect(profile.alleleWeights.D_Dun).toEqual({ 'nd2/nd2': 0.9213, 'D/nd2': 0.0787 });
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.97, 'n/Cr': 0.03 });
+    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.9695, 'E/e': 0.02, 'E/E': 0.0105 });
+    for (const locus of ['G_Gray', 'W_DominantWhite', 'TO_Tobiano', 'Z_Silver', 'Ch_Champagne', 'LP_LeopardComplex']) {
+      expect([locus, profile.allowedAlleles[locus].length]).toEqual([locus, 1]);
+    }
+  });
+});
