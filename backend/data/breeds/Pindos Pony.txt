@@ -1,0 +1,159 @@
+-- Equoria-jubgm. Pindos Pony: the Greek mountain pony of Epirus and Thessaly (Amalthia breed account;
+-- FAO World Watch List, Greek horses). Descriptions emphasize thrift, mountain sure-footedness, a plain
+-- head and strong feet. Colour reports differ across local groups and dun is provisional. The bead's
+-- odds (Bay 41, Gray 24, Chestnut 17, Black 13, Dun 5; they sum to 100, so there is no unknown share)
+-- are game estimates, never observations, and are never shown to players. No cream, silver, champagne,
+-- roan, pinto or leopard.
+--
+-- Loci roll independently and are solved in this order, each from the horses the earlier ones left:
+-- gray first (G/g 0.23 + G/G 0.01 = 0.24, gray hides the base coat and any dun), then dun on the 76
+-- percent left (D/nd2 0.0658 = 5 / 76, so Dun 5.0008 of the whole breed is every dun coat together, on
+-- any base: Bay Dun, Grulla, Red Dun and Seal Dun), then the base mix on the 71 percent that are
+-- neither gray nor dun: the E locus (e/e 0.2394 = 17 / 71), and the A locus (a/a 0.2407 = 13 / 54 of
+-- the non-chestnut horses). E/E and E/e split the rest of the E locus any way (0.31 / 0.45). Only the
+-- heterozygous dun genotype is in the starting list and G/g and G/G the gray genotypes; breeding keeps
+-- any non-lethal genotype whose alleles both belong to the breed, so two dun parents can foal a D/D
+-- (an ordinary dun; this seed file does not rule it out).
+--
+-- Seal brown (Q-DESK-672, Equoria-2raf5): 20 percent of the A copies are At. The A genotypes before the
+-- split were a/a 0.2407, A/a 0.2278 (0.30 of the non-black horses, the Karacabey choice) and A/A
+-- 0.5315; the ruled split gives A/A 0.3401, A/At 0.1701, At/At 0.0213, A/a 0.1822, At/a 0.0456, a/a
+-- 0.2407. Seal brown is At/At and At/a (At is dominant over a), 0.0669 of all non-chestnut horses or
+-- 8.81 percent of the non-black, non-chestnut horses, and is counted inside the bay family (and
+-- inside dun as Seal Dun, which the test counts in the dun family). Only the other 91.19 percent keep
+-- the bay shades, each at the bead's shade share times 0.9119. A modifier on the seal brown base has
+-- its own name: dun on At/At or At/a is Seal Dun, never a bay name.
+--
+-- Shade weights: Bay, Chestnut and Black are each the bead's shade share over the family total (Bay
+-- /41, Chestnut /17, Black /13), all off the 0.05 grid. Dark Chestnut never rolls on its own (the
+-- engine names the dark chestnut shade Dark or Liver by genotype), so the bead's 2.55 + 1.02 is one
+-- 0.21 weight. Wild Bay is 0 (no sourced low black-point evidence), so it has no shade weight. Dun
+-- coats carry a single standard shade (the research gives no dun shade split). Face and leg marks are
+-- not in the bead: documented default of a plain mountain pony (about 40 percent no face white, leg
+-- marks at 30 percent).
+--
+-- Not gaited: the research reports an easy amble only in some individuals and asks for the type and
+-- incidence to be audited before breed-wide gaiting, so there is no gaiting score and no gait
+-- registry here (a gaited profile would also force the Gaited discipline instead of Endurance); owner
+-- question Q-DESK-712.
+-- Default discipline Endurance. Looks only: genetics carry no health effect (owner ruling) and no foal
+-- dies. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('Pindos Pony', 'Endurance', $json${
+  "allowedAlleles": {
+    "E_Extension": ["e/e", "E/e", "E/E"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
+    "Cr_Cream": ["n/n"],
+    "D_Dun": ["nd2/nd2", "D/nd2"],
+    "Z_Silver": ["n/n"],
+    "Ch_Champagne": ["n/n"],
+    "G_Gray": ["g/g", "G/g", "G/G"],
+    "Rn_Roan": ["rn/rn"],
+    "W_DominantWhite": ["w/w"],
+    "TO_Tobiano": ["to/to"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
+    "SW_SplashWhite": ["n/n"],
+    "LP_LeopardComplex": ["lp/lp"],
+    "PATN1_Pattern1": ["patn1/patn1"],
+    "EDXW": ["n/n"],
+    "MFSD12_Mushroom": ["N/N"],
+    "Prl_Pearl": ["n/n"],
+    "BR1_Brindle1": ["n/n"]
+  },
+  "disallowedCombinations": {},
+  "alleleWeights": {
+    "E_Extension": {"e/e": 0.2394, "E/e": 0.45, "E/E": 0.3106},
+    "A_Agouti": {"a/a": 0.2407, "A/a": 0.1822, "A/A": 0.3401, "A/At": 0.1701, "At/At": 0.0213, "At/a": 0.0456},
+    "Cr_Cream": {"n/n": 1.0},
+    "D_Dun": {"nd2/nd2": 0.9342, "D/nd2": 0.0658},
+    "Z_Silver": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 1.0},
+    "G_Gray": {"g/g": 0.76, "G/g": 0.23, "G/G": 0.01},
+    "Rn_Roan": {"rn/rn": 1.0},
+    "W_DominantWhite": {"w/w": 1.0},
+    "TO_Tobiano": {"to/to": 1.0},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 1.0},
+    "PATN1_Pattern1": {"patn1/patn1": 1.0},
+    "EDXW": {"n/n": 1.0},
+    "MFSD12_Mushroom": {"N/N": 1.0},
+    "Prl_Pearl": {"n/n": 1.0},
+    "BR1_Brindle1": {"n/n": 1.0}
+  },
+  "markingBias": {
+    "face": {"none": 0.40, "star": 0.22, "strip": 0.14, "blaze": 0.14, "snip": 0.10},
+    "legsGeneralProbability": 0.30,
+    "legSpecificProbabilities": {
+      "coronet": 0.35, "pastern": 0.30, "sock": 0.20, "stocking": 0.15
+    },
+    "maxLegsMarked": 4
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.25,
+    "flaxen": 0.08,
+    "pangare": 0.15,
+    "rabicano": 0.05
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 537, "status": "derived"},
+    "sooty": {"value": 433, "status": "derived"},
+    "pangare": {"value": 396, "status": "derived"},
+    "flaxen": {"value": 359, "status": "derived"}
+  },
+  "shadeBias": {
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
+    "Black": {"standard": 0.77, "faded": 0.23},
+    "Bay Dun": {"standard": 1.0},
+    "Red Dun": {"standard": 1.0},
+    "Grulla": {"standard": 1.0}
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 1.0,
+    "snowflakeProbabilityMultiplier": 0.0,
+    "frostProbabilityMultiplier": 0.0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": { "mean": 67, "stdDev": 7 },
+      "neck": { "mean": 70, "stdDev": 7 },
+      "shoulders": { "mean": 68, "stdDev": 7 },
+      "back": { "mean": 74, "stdDev": 6 },
+      "hindquarters": { "mean": 75, "stdDev": 6 },
+      "legs": { "mean": 80, "stdDev": 6 },
+      "hooves": { "mean": 85, "stdDev": 5 },
+      "topline": { "mean": 74, "stdDev": 7 }
+    },
+    "gaits": {
+      "walk": { "mean": 83, "stdDev": 7 },
+      "trot": { "mean": 72, "stdDev": 8 },
+      "canter": { "mean": 69, "stdDev": 8 },
+      "gallop": { "mean": 71, "stdDev": 8 },
+      "gaiting": null
+    },
+    "isGaitedBreed": false
+  },
+  "temperamentWeights": {
+    "Spirited": 9,
+    "Nervous": 4,
+    "Calm": 12,
+    "Bold": 12,
+    "Steady": 22,
+    "Willing": 13,
+    "Independent": 15,
+    "Reactive": 4,
+    "Stubborn": 5,
+    "Driven": 2,
+    "Lazy": 1,
+    "Aggressive": 1
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();
