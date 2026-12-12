@@ -1,0 +1,144 @@
+-- Equoria-tklgj. German Trotter (Deutscher Traber): the HVT-studbook harness racing breed, separate
+-- from the French Trotter. The German livestock genetic-resources profile names black, bay/brown and
+-- chestnut, and a secondary description calls bay and dark brown especially common. The odds below are
+-- the bead's game estimates, never observations and never shown to players.
+--
+-- Coat targets (share of ALL horses, exclusive categories, no unknown share): Bay 73 / Black 15 /
+-- Chestnut 12 (sums to 100). Base colour only: every other locus has one allowed pair, so no gray,
+-- dun, roan, cream, silver, champagne, pinto, splash or leopard and no leak coat. E rolls e/e 0.12
+-- (chestnut), E/e 0.40, E/E 0.48; a/a = black / (bay + black) = 15 / 88 = 0.1705 of the E-carrying
+-- horses, and the rest carry A or At.
+--
+-- Seal brown (owner ruling 2026-12-11, Q-DESK-672): 20 percent of the A copies are At. Original A/A
+-- 0.2765 and A/a 0.5530 (1 : 2) become A/A 0.1770, A/At 0.0885, At/At 0.0110, A/a 0.4424, At/a 0.1106;
+-- a/a stays 0.1705. At/At and At/a with an E allele are seal brown, counted INSIDE the Bay 73: 14.66
+-- percent of the bay family (about 10.7 of all horses) rolls as one of the seven Seal Brown shades
+-- (0.143 each), and the plain bay shades keep 85.34 percent of each bay target. No roan, dun, cream or
+-- other modifier is allowed on At, so there is no Seal Brown Roan or Seal Dun in this breed. This
+-- carries the research's "dark brown" as Mahogany Bay and the seal brown shades inside Bay.
+--
+-- Shade weights are each target / family total (Bay /73: 35.77, 6.57, 8.76, 6.57, 11.68, 3.65 of 73;
+-- Black /15: 11.55 and 3.45; Chestnut /12: Standard 3.48, Red 3.84, Light 1.32, Golden 0.84). Dark
+-- Chestnut never rolls on its own: the engine names the dark chestnut shade Dark or Liver by genotype,
+-- so the bead's 1.8 + 0.72 is one 0.21 weight. Wild Bay is 0 (no sourced low black-point evidence), so
+-- it has no shade weight. Looks only: genetics carry no health effect here (owner ruling) and no foal
+-- dies. Not gaited (the bead names no extra gait). Default discipline Harness Racing. Face and leg
+-- markings, sooty, flaxen, pangare and rabicano are bead-less game defaults copied from the French
+-- Trotter profile (no frequencies are sourced). appearanceTendencyMeans are ruleComputedMeans on this
+-- profile, status derived.
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('German Trotter', 'Harness Racing', $json${
+  "allowedAlleles": {
+    "E_Extension": ["e/e", "E/e", "E/E"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
+    "Cr_Cream": ["n/n"],
+    "D_Dun": ["nd2/nd2"],
+    "Z_Silver": ["n/n"],
+    "Ch_Champagne": ["n/n"],
+    "G_Gray": ["g/g"],
+    "Rn_Roan": ["rn/rn"],
+    "W_DominantWhite": ["w/w"],
+    "TO_Tobiano": ["to/to"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
+    "SW_SplashWhite": ["n/n"],
+    "LP_LeopardComplex": ["lp/lp"],
+    "PATN1_Pattern1": ["patn1/patn1"],
+    "EDXW": ["n/n"],
+    "MFSD12_Mushroom": ["N/N"],
+    "Prl_Pearl": ["n/n"],
+    "BR1_Brindle1": ["n/n"]
+  },
+  "disallowedCombinations": {},
+  "alleleWeights": {
+    "E_Extension": {"e/e": 0.12, "E/e": 0.4, "E/E": 0.48},
+    "A_Agouti": {"a/a": 0.1705, "A/a": 0.4424, "A/A": 0.177, "A/At": 0.0885, "At/At": 0.011, "At/a": 0.1106},
+    "Cr_Cream": {"n/n": 1.0},
+    "D_Dun": {"nd2/nd2": 1.0},
+    "Z_Silver": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 1.0},
+    "G_Gray": {"g/g": 1.0},
+    "Rn_Roan": {"rn/rn": 1.0},
+    "W_DominantWhite": {"w/w": 1.0},
+    "TO_Tobiano": {"to/to": 1.0},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 1.0},
+    "PATN1_Pattern1": {"patn1/patn1": 1.0},
+    "EDXW": {"n/n": 1.0},
+    "MFSD12_Mushroom": {"N/N": 1.0},
+    "Prl_Pearl": {"n/n": 1.0},
+    "BR1_Brindle1": {"n/n": 1.0}
+  },
+  "markingBias": {
+    "face": {"none": 0.35, "star": 0.24, "strip": 0.16, "blaze": 0.13, "snip": 0.12},
+    "legsGeneralProbability": 0.40,
+    "legSpecificProbabilities": {
+      "coronet": 0.30, "pastern": 0.28, "sock": 0.24, "stocking": 0.18
+    },
+    "maxLegsMarked": 4
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.20,
+    "flaxen": 0.10,
+    "pangare": 0.05,
+    "rabicano": 0.05
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 542, "status": "derived"},
+    "sooty": {"value": 416, "status": "derived"},
+    "pangare": {"value": 336, "status": "derived"},
+    "flaxen": {"value": 372, "status": "derived"}
+  },
+  "shadeBias": {
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
+    "Black": {"standard": 0.77, "faded": 0.23}
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 1.0,
+    "snowflakeProbabilityMultiplier": 0.0,
+    "frostProbabilityMultiplier": 0.0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": { "mean": 67, "stdDev": 8 },
+      "neck": { "mean": 74, "stdDev": 7 },
+      "shoulders": { "mean": 78, "stdDev": 7 },
+      "back": { "mean": 76, "stdDev": 7 },
+      "hindquarters": { "mean": 86, "stdDev": 6 },
+      "legs": { "mean": 83, "stdDev": 6 },
+      "hooves": { "mean": 79, "stdDev": 7 },
+      "topline": { "mean": 79, "stdDev": 8 }
+    },
+    "gaits": {
+      "walk": { "mean": 77, "stdDev": 8 },
+      "trot": { "mean": 94, "stdDev": 7 },
+      "canter": { "mean": 72, "stdDev": 8 },
+      "gallop": { "mean": 69, "stdDev": 8 },
+      "gaiting": null
+    },
+    "isGaitedBreed": false
+  },
+  "temperamentWeights": {
+    "Spirited": 10,
+    "Nervous": 4,
+    "Calm": 10,
+    "Bold": 10,
+    "Steady": 14,
+    "Willing": 19,
+    "Independent": 7,
+    "Reactive": 5,
+    "Stubborn": 4,
+    "Driven": 15,
+    "Lazy": 1,
+    "Aggressive": 1
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();
