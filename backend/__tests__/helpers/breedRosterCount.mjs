@@ -86,6 +86,7 @@
  * 'Pantaneiro' -> 387; Equoria-f2n3s (2026-12-14) added.
  * 'Lundy Pony' -> 388; Equoria-fetlv (2026-12-14) added.
  * 'Bhirum Pony' -> 389; Equoria-fmeua (2026-12-14) added.
- * 'British Spotted Pony' -> 390; Equoria-g008u (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'British Spotted Pony' -> 390; Equoria-g008u (2026-12-14) added.
+ * 'Campolina' -> 391; Equoria-gsb9w (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
  */
-export const breedRosterCount = 390;
+export const breedRosterCount = 391;
