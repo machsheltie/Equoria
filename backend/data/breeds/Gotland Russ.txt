@@ -1,0 +1,169 @@
+-- Equoria-vow01. Gotland Russ (Gotlandsruss): the native Swedish pony of Gotland, selected for pony
+-- trotting as well as riding and driving (Svenska Russavelsforeningen breeding programme; Sodertalje
+-- municipal herd profile, which describes brown as usual). The Swedish standard allows many colours
+-- but excludes blue-eyed cream, greying, true dun and dorsal piebald patterns, so this file allows no
+-- gray, dun, roan or pinto gene. Leopard complex is a cautious design inclusion based on the
+-- registry's permission; modern prevalence is unverified. The odds below are the bead's game
+-- estimates, never observations and never shown to players.
+--
+-- Coat targets (share of ALL horses, exclusive categories, no unknown share): Bay 52 / Black 18 /
+-- Chestnut 17 / Buckskin 8 / Palomino 4 / Leopard Complex 1 (sums to 100).
+--
+-- Leopard complex: LP/lp 0.0098 and LP/LP 0.0002 make the carrier share exactly 1 percent; an LP horse
+-- shows a pattern coat whatever its base colour or cream, so the other five families are rolled on the
+-- remaining 99 percent. PATN1 weights (patn1/patn1 0.50, PATN1/patn1 0.40, PATN1/PATN1 0.10) are a
+-- bead-less game default (the bead names no pattern frequencies); because LP is present the snowflake
+-- and frost multipliers are 1.0 (required by the colour audit). Splash white is not carried.
+--
+-- The other 99 percent is solved by a least-squares grid over the E locus (e/e 0.204), A locus (a/a
+-- 0.2305) and cream (n/Cr 0.141), pool = 99 percent: cream rolls independently of base colour, so the
+-- bead's palomino 4 / buckskin 8 (ratio 1 : 2) cannot both be hit when chestnut : bay is about 1 : 3
+-- (cost documented in the coat test and queued as an owner question). Cream also lands on black
+-- (Smoky Black, counted in the black family) and on seal brown (Seal Buckskin, counted with buckskin).
+--
+-- Seal brown (owner ruling 2026-12-11, Q-DESK-672): 20 percent of the A copies are At. Original A/A
+-- 0.2564 and A/a 0.5131 (1 : 2) become A/A 0.1641, A/At 0.0821, At/At 0.0103, A/a 0.4104, At/a 0.1026;
+-- a/a stays 0.2305. At/At and At/a with an E allele and no cream are seal brown, counted INSIDE the
+-- Bay family (14.67 percent of the bay-like horses, one of the seven Seal Brown shades at 0.143 each);
+-- the plain bay shades keep 85.33 percent of each bay target. With cream the same genotypes are Seal
+-- Buckskin, counted in the buckskin family. No roan, dun or other modifier is allowed on At, so there
+-- is no Seal Brown Roan or Seal Dun in this breed.
+--
+-- Shade weights are each target / family total (Bay /52: 25.48, 4.68, 6.24, 4.68, 8.32, 2.6 of 52;
+-- Black /18: 13.86 and 4.14; Chestnut /17: Standard 4.93, Red 5.44, Light 1.87, Golden 1.19; Buckskin /8:
+-- 3.6, 2.24, 1.36, 0.8; Palomino /4: 1.4, 1.0, 0.6, 0.48, 0.32, 0.2). Dark Chestnut never rolls on its
+-- own: the engine names the dark chestnut shade Dark or Liver by genotype, so the bead's 2.55 + 1.02 is
+-- one 0.21 weight. Wild Bay is 0 (no sourced low black-point evidence), so it has no shade weight.
+-- Looks only: genetics carry no health effect here (owner ruling) and no foal dies. Not gaited (the
+-- bead names no extra gait). Default discipline Harness Racing. Face and leg markings, sooty, flaxen,
+-- pangare and rabicano are bead-less game defaults (no frequencies are sourced).
+-- appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('Gotland Russ', 'Harness Racing', $json${
+  "allowedAlleles": {
+    "E_Extension": ["e/e", "E/e", "E/E"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
+    "Cr_Cream": ["n/n", "n/Cr"],
+    "D_Dun": ["nd2/nd2"],
+    "Z_Silver": ["n/n"],
+    "Ch_Champagne": ["n/n"],
+    "G_Gray": ["g/g"],
+    "Rn_Roan": ["rn/rn"],
+    "W_DominantWhite": ["w/w"],
+    "TO_Tobiano": ["to/to"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
+    "SW_SplashWhite": ["n/n"],
+    "LP_LeopardComplex": ["lp/lp", "LP/lp", "LP/LP"],
+    "PATN1_Pattern1": ["patn1/patn1", "PATN1/patn1", "PATN1/PATN1"],
+    "EDXW": ["n/n"],
+    "MFSD12_Mushroom": ["N/N"],
+    "Prl_Pearl": ["n/n"],
+    "BR1_Brindle1": ["n/n"]
+  },
+  "disallowedCombinations": {},
+  "alleleWeights": {
+    "E_Extension": {"e/e": 0.204, "E/e": 0.4, "E/E": 0.396},
+    "A_Agouti": {"a/a": 0.2305, "A/a": 0.4104, "A/A": 0.1641, "A/At": 0.0821, "At/At": 0.0103, "At/a": 0.1026},
+    "Cr_Cream": {"n/n": 0.859, "n/Cr": 0.141},
+    "D_Dun": {"nd2/nd2": 1.0},
+    "Z_Silver": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 1.0},
+    "G_Gray": {"g/g": 1.0},
+    "Rn_Roan": {"rn/rn": 1.0},
+    "W_DominantWhite": {"w/w": 1.0},
+    "TO_Tobiano": {"to/to": 1.0},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 0.99, "LP/lp": 0.0098, "LP/LP": 0.0002},
+    "PATN1_Pattern1": {"patn1/patn1": 0.5, "PATN1/patn1": 0.4, "PATN1/PATN1": 0.1},
+    "EDXW": {"n/n": 1.0},
+    "MFSD12_Mushroom": {"N/N": 1.0},
+    "Prl_Pearl": {"n/n": 1.0},
+    "BR1_Brindle1": {"n/n": 1.0}
+  },
+  "markingBias": {
+    "face": {"none": 0.40, "star": 0.22, "strip": 0.14, "blaze": 0.12, "snip": 0.12},
+    "legsGeneralProbability": 0.30,
+    "legSpecificProbabilities": {
+      "coronet": 0.35, "pastern": 0.30, "sock": 0.20, "stocking": 0.15
+    },
+    "maxLegsMarked": 4
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.25,
+    "flaxen": 0.08,
+    "pangare": 0.15,
+    "rabicano": 0.05
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 543, "status": "derived"},
+    "sooty": {"value": 433, "status": "derived"},
+    "pangare": {"value": 396, "status": "derived"},
+    "flaxen": {"value": 359, "status": "derived"}
+  },
+  "shadeBias": {
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
+    "Black": {"standard": 0.77, "faded": 0.23},
+    "Palomino": {"standard": 0.35, "golden": 0.25, "light": 0.15, "dark": 0.12, "chocolate": 0.08, "isabella": 0.05},
+    "Buckskin": {"standard": 0.45, "golden": 0.28, "cream": 0.17, "copper": 0.10},
+    "Fewspot Leopard": {"porcelain": 0.6, "frosted": 0.4},
+    "Snowcap": {"cream": 0.4, "porcelain": 0.4, "ivory": 0.2},
+    "Leopard": {"light spotted": 0.5, "freckled": 0.35, "bold spotted": 0.15},
+    "Blanket": {"light blanket": 0.2, "mottled blanket": 0.25, "spotted blanket": 0.55},
+    "Varnish Roan": {"roan wash": 0.4, "peppered": 0.4, "faded": 0.2},
+    "Light Snowflake Leopard": {"light snowflake": 1.0},
+    "Moderate Snowflake Leopard": {"moderate snowflake": 1.0},
+    "Heavy Snowflake Leopard": {"heavy snowflake": 1.0},
+    "Light Frost Roan Varnish": {"light frost": 1.0},
+    "Moderate Frost Roan Varnish": {"moderate frost": 1.0},
+    "Heavy Frost Roan Varnish": {"heavy frost": 1.0}
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 1.0,
+    "snowflakeProbabilityMultiplier": 1.0,
+    "frostProbabilityMultiplier": 1.0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": { "mean": 67, "stdDev": 7 },
+      "neck": { "mean": 68, "stdDev": 7 },
+      "shoulders": { "mean": 72, "stdDev": 7 },
+      "back": { "mean": 76, "stdDev": 6 },
+      "hindquarters": { "mean": 80, "stdDev": 6 },
+      "legs": { "mean": 83, "stdDev": 6 },
+      "hooves": { "mean": 86, "stdDev": 5 },
+      "topline": { "mean": 75, "stdDev": 7 }
+    },
+    "gaits": {
+      "walk": { "mean": 80, "stdDev": 7 },
+      "trot": { "mean": 90, "stdDev": 8 },
+      "canter": { "mean": 72, "stdDev": 8 },
+      "gallop": { "mean": 66, "stdDev": 8 },
+      "gaiting": null
+    },
+    "isGaitedBreed": false
+  },
+  "temperamentWeights": {
+    "Spirited": 7,
+    "Nervous": 3,
+    "Calm": 12,
+    "Bold": 10,
+    "Steady": 18,
+    "Willing": 23,
+    "Independent": 11,
+    "Reactive": 4,
+    "Stubborn": 5,
+    "Driven": 5,
+    "Lazy": 1,
+    "Aggressive": 1
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();
