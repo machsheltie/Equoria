@@ -173,6 +173,17 @@ export function capturedTicketEmailsFor(email) {
 }
 
 /**
+ * Wait until no other session holds this outbox row. One statement, one row,
+ * nothing else held while it waits (so it cannot join a lock cycle, see
+ * removeTicketEmails). FOR SHARE queues behind a session that is deleting or
+ * updating the row and returns once that session has committed or rolled
+ * back; there is no clock, only the other session's own end.
+ */
+async function whenOutboxRowFree(id) {
+  await prisma.$queryRaw`SELECT id FROM email_outbox WHERE id = ${id} FOR SHARE`;
+}
+
+/**
  * A ticket's email-outbox rows once the post-commit delivery has finished
  * (STAFF-CR-10): none still waiting for its first attempt or mid-send.
  *
@@ -184,25 +195,46 @@ export function capturedTicketEmailsFor(email) {
  * unsettled after its delivery ended is a real defect and fails at once, with
  * no clock involved. A caller that is deliberately holding a delivery open
  * (the silent mail server) passes a short timeout and gets the polling wait.
+ *
+ * One legitimate state looks unsettled: a row another session is deleting
+ * (Equoria-7ykaq). The rows include those addressed to other suites' staff;
+ * when that suite deletes its staff, the cascade deletes the row and holds it
+ * locked until the deletion commits. The delivery's claim skips a locked row
+ * by design (FOR UPDATE SKIP LOCKED) and finishes with the row still
+ * 'pending'; the row is gone a moment later. So a row that reads unsettled is
+ * first waited for until no other session holds it (whenOutboxRowFree), then
+ * the rows are read again. A row nothing holds that is still unsettled fails.
  */
 export async function settledTicketEmails(ticketId, timeoutMs = null) {
   if (timeoutMs === null) {
     await whenTicketEmailKicksFinish();
   }
   const deadline = timeoutMs === null ? null : Date.now() + timeoutMs;
-  for (;;) {
-    const rows = await prisma.emailOutbox.findMany({
+  const readRows = () =>
+    prisma.emailOutbox.findMany({
       where: { idempotencyKey: { startsWith: `staffTicket:${ticketId}:` } },
       orderBy: { id: 'asc' },
     });
-    const inFlight = rows.some(
-      row => row.status === 'sending' || (row.status === 'pending' && row.attempts === 0),
-    );
-    if (!inFlight) {
+  const isInFlight = row =>
+    row.status === 'sending' || (row.status === 'pending' && row.attempts === 0);
+  let waitedForOtherSessions = false;
+  for (;;) {
+    const rows = await readRows();
+    const inFlight = rows.filter(isInFlight);
+    if (inFlight.length === 0) {
       return rows;
     }
     if (deadline === null) {
-      throw new Error(`ticket ${ticketId} email left unsettled after its delivery finished`);
+      if (waitedForOtherSessions) {
+        throw new Error(`ticket ${ticketId} email left unsettled after its delivery finished`);
+      }
+      // Once: whatever another session held has ended, so what is still
+      // unsettled on the next read is unsettled for good.
+      for (const row of inFlight) {
+        await whenOutboxRowFree(row.id);
+      }
+      waitedForOtherSessions = true;
+      continue;
     }
     if (Date.now() > deadline) {
       throw new Error(`ticket ${ticketId} email still in flight after ${timeoutMs} ms`);
