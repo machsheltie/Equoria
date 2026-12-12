@@ -19998,5 +19998,55 @@
       "mean": 16,
       "std": 3
     }
+  },
+  "Hackney Pony": {
+    "speed": {
+      "mean": 15,
+      "std": 3
+    },
+    "stamina": {
+      "mean": 17,
+      "std": 3
+    },
+    "agility": {
+      "mean": 18,
+      "std": 3
+    },
+    "balance": {
+      "mean": 18,
+      "std": 3
+    },
+    "precision": {
+      "mean": 17,
+      "std": 3
+    },
+    "intelligence": {
+      "mean": 16,
+      "std": 3
+    },
+    "boldness": {
+      "mean": 17,
+      "std": 3
+    },
+    "flexibility": {
+      "mean": 17,
+      "std": 3
+    },
+    "obedience": {
+      "mean": 16,
+      "std": 3
+    },
+    "focus": {
+      "mean": 14,
+      "std": 3
+    },
+    "endurance": {
+      "mean": 15,
+      "std": 3
+    },
+    "strength": {
+      "mean": 16,
+      "std": 3
+    }
   }
 }

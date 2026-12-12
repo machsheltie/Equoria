@@ -1,0 +1,137 @@
+-- Equoria-kur12. Hackney Pony: the pony division of Hackney breeding (British-derived pony standards;
+-- the Australian Pony Stud Book Society standard lists bay, dark brown, chestnut and black). This is a
+-- separate breed from the Hackney Horse and has its own profile; the horse seed is untouched. The bead's
+-- targets are game estimates, never observations and never shown to players: Bay 65, Black 24, Chestnut 11
+-- (sum 100, no unknown share). Only base color rolls: no gray, dun, roan, cream, silver, champagne,
+-- pinto, splash or leopard (each of those loci has one allowed pair). The E and A loci give the mix
+-- directly: e/e = 0.11 (chestnut) and a/a = 24 / 89 = 0.2697 of the E/- horses (black); the rest are
+-- bay. Wild Bay is 0 (no sourced low black-point evidence), so it has no shade weight. Shade weights
+-- are each target / family total (Bay /65, Chestnut /11, Black /24); the within-base splits are game
+-- estimates. Dark Chestnut never rolls on its own: the engine names the dark chestnut shade Dark or
+-- Liver by genotype, so the 1.65 + 0.66 in the bead is one 0.21 weight. Dark bay / brown is carried by
+-- Mahogany Bay and the seal brown shades inside Bay. Looks only: genetics carry no health effect and no
+-- foal dies. Not gaited: the high-action trot is the regular trot (Trot mean 94, stdDev 5 so the cap at 100 does not pull the mean down), no extra gait.
+-- Default discipline Fine Harness. Face and leg markings, sooty, flaxen, pangare and rabicano are the
+-- bead-less game defaults copied from the Hackney Horse profile (the sources give no frequencies).
+-- appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
+-- Seal brown (Q-DESK-672, Equoria-2raf5): 20% of the A copies are At, so the Bay 65 includes seal
+-- brown. At/a (0.07) and At/At (0.0152) horses are seal brown; with E/- they are about 7.6% of
+-- all horses, and the other bay coats keep the rest. Seal brown has no modifier on it here (no roan,
+-- dun, cream or other allele is allowed), so there is no Seal Brown Roan or Seal Dun to name. a/a
+-- stays 0.2697 and e/e stays 0.11, so black and chestnut keep their targets.
+INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
+('Hackney Pony', 'Fine Harness', $json${
+  "allowedAlleles": {
+    "E_Extension": ["e/e", "E/e", "E/E"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
+    "Cr_Cream": ["n/n"],
+    "D_Dun": ["nd2/nd2"],
+    "Z_Silver": ["n/n"],
+    "Ch_Champagne": ["n/n"],
+    "G_Gray": ["g/g"],
+    "Rn_Roan": ["rn/rn"],
+    "W_DominantWhite": ["w/w"],
+    "TO_Tobiano": ["to/to"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
+    "SW_SplashWhite": ["n/n"],
+    "LP_LeopardComplex": ["lp/lp"],
+    "PATN1_Pattern1": ["patn1/patn1"],
+    "EDXW": ["n/n"],
+    "MFSD12_Mushroom": ["N/N"],
+    "Prl_Pearl": ["n/n"],
+    "BR1_Brindle1": ["n/n"]
+  },
+  "disallowedCombinations": {},
+  "alleleWeights": {
+    "E_Extension": {"e/e": 0.11, "E/e": 0.3, "E/E": 0.59},
+    "A_Agouti": {"a/a": 0.2697, "A/a": 0.28, "At/a": 0.07, "A/A": 0.2434, "A/At": 0.1217, "At/At": 0.0152},
+    "Cr_Cream": {"n/n": 1.0},
+    "D_Dun": {"nd2/nd2": 1.0},
+    "Z_Silver": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 1.0},
+    "G_Gray": {"g/g": 1.0},
+    "Rn_Roan": {"rn/rn": 1.0},
+    "W_DominantWhite": {"w/w": 1.0},
+    "TO_Tobiano": {"to/to": 1.0},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 1.0},
+    "PATN1_Pattern1": {"patn1/patn1": 1.0},
+    "EDXW": {"n/n": 1.0},
+    "MFSD12_Mushroom": {"N/N": 1.0},
+    "Prl_Pearl": {"n/n": 1.0},
+    "BR1_Brindle1": {"n/n": 1.0}
+  },
+  "markingBias": {
+    "face": {"none": 0.18, "star": 0.16, "strip": 0.16, "blaze": 0.3, "snip": 0.2},
+    "legsGeneralProbability": 0.6,
+    "legSpecificProbabilities": {
+      "coronet": 0.22, "pastern": 0.24, "sock": 0.28, "stocking": 0.26
+    },
+    "maxLegsMarked": 4
+  },
+  "booleanModifiersPrevalence": {
+    "sooty": 0.2,
+    "flaxen": 0.08,
+    "pangare": 0.05,
+    "rabicano": 0.08
+  },
+  "appearanceTendencyMeans": {
+    "modelVersion": 1,
+    "bayBlackDistribution": {"value": 542, "status": "derived"},
+    "sooty": {"value": 416, "status": "derived"},
+    "pangare": {"value": 336, "status": "derived"},
+    "flaxen": {"value": 359, "status": "derived"}
+  },
+  "shadeBias": {
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
+    "Black": {"standard": 0.77, "faded": 0.23}
+  },
+  "advancedMarkingsBias": {
+    "bloodyShoulderProbabilityMultiplier": 1.0,
+    "snowflakeProbabilityMultiplier": 0.0,
+    "frostProbabilityMultiplier": 0.0
+  },
+  "ratingProfiles": {
+    "conformation": {
+      "head": { "mean": 76, "stdDev": 7 },
+      "neck": { "mean": 86, "stdDev": 7 },
+      "shoulders": { "mean": 81, "stdDev": 7 },
+      "back": { "mean": 79, "stdDev": 6 },
+      "hindquarters": { "mean": 84, "stdDev": 6 },
+      "legs": { "mean": 82, "stdDev": 6 },
+      "hooves": { "mean": 78, "stdDev": 5 },
+      "topline": { "mean": 84, "stdDev": 7 }
+    },
+    "gaits": {
+      "walk": { "mean": 73, "stdDev": 7 },
+      "trot": { "mean": 94, "stdDev": 5 },
+      "canter": { "mean": 72, "stdDev": 8 },
+      "gallop": { "mean": 66, "stdDev": 8 },
+      "gaiting": null
+    },
+    "isGaitedBreed": false
+  },
+  "temperamentWeights": {
+    "Spirited": 13,
+    "Nervous": 5,
+    "Calm": 8,
+    "Bold": 11,
+    "Steady": 12,
+    "Willing": 18,
+    "Independent": 6,
+    "Reactive": 7,
+    "Stubborn": 4,
+    "Driven": 14,
+    "Lazy": 1,
+    "Aggressive": 1
+  }
+}$json$::JSONB)
+ON CONFLICT (name) DO UPDATE SET
+  default_trait = EXCLUDED.default_trait,
+  breed_genetic_profile = EXCLUDED.breed_genetic_profile,
+  updated_at = NOW();
