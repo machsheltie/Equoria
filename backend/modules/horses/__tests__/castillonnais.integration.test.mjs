@@ -57,4 +57,34 @@ describe('Castillonnais founder profile (Equoria-al5q2)', () => {
       }
     });
   });
+
+  it.each([
+    ['missing', {}],
+    ['null', { alleleWeights: null }],
+  ])('preserves unrelated profile data when alleleWeights is %s', async (_, optionalWeights) => {
+    const previous = { allowedAlleles: profile.allowedAlleles, ...optionalWeights };
+    await prisma.$transaction(async tx => {
+      await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
+      await tx.$executeRaw`INSERT INTO "breeds" VALUES (${name}, ${JSON.stringify(previous)}::jsonb)`;
+      await tx.$executeRawUnsafe(readFileSync(migration, 'utf8'));
+      const [row] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
+      expect(row.breedGeneticProfile).toEqual({
+        allowedAlleles: profile.allowedAlleles,
+        alleleWeights: {
+          E_Extension: profile.alleleWeights.E_Extension,
+          A_Agouti: profile.alleleWeights.A_Agouti,
+        },
+        markingBias: profile.markingBias,
+      });
+    });
+  });
+
+  it('leaves non-object profiles untouched', async () => {
+    await prisma.$transaction(async tx => {
+      await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
+      await tx.$executeRaw`INSERT INTO "breeds" VALUES
+        (${name}, NULL), (${name}, 'null'::jsonb), (${name}, '[]'::jsonb), (${name}, '"legacy"'::jsonb)`;
+      expect(await tx.$executeRawUnsafe(readFileSync(migration, 'utf8'))).toBe(0);
+    });
+  });
 });
