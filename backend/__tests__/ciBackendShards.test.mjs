@@ -1,0 +1,148 @@
+import { describe, expect, it } from '@jest/globals';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import yaml from 'js-yaml';
+
+import jestConfig from '../jest.config.mjs';
+import { quietTimingSuites } from '../scripts/tree-lane-plan.mjs';
+import {
+  enumerateJestTestFiles,
+  extractShardPatterns,
+  validateQuietPass,
+  validateShardExclusivity,
+  validateShardExhaustiveness,
+} from '../../scripts/doctrine-checks/check-ci-shard-exclusivity.mjs';
+
+const repo = fileURLToPath(new URL('../../', import.meta.url));
+const workflow = readFileSync(path.join(repo, '.github/workflows/test.yml'), 'utf8');
+const { jobs } = yaml.load(workflow);
+const backend = jobs['backend-tests'];
+const matrix = backend.strategy.matrix.include;
+const coverage = jobs['coverage-gate'];
+const horses = 'backend/modules/horses/__tests__/';
+const suffix = 'CoatColors.test.mjs';
+
+// Jest 30 compiles --testPathPatterns with the case-insensitive flag.
+function mainShards(file) {
+  return matrix.filter(({ pattern }) => new RegExp(pattern, 'i').test(file)).map(({ shard }) => shard);
+}
+
+describe('CI backend workload (Equoria-6w2ir)', () => {
+  const files = enumerateJestTestFiles(jestConfig, { cwd: repo });
+
+  it('divides the measured sampling workload into four disjoint batches outside shard 2', () => {
+    const breeds = files.filter(file => `${path.posix.dirname(file)}/` === horses && file.endsWith(suffix));
+    const batches = new Set(breeds.flatMap(mainShards));
+    expect(batches).toEqual(new Set([1, 4, 5, 6]));
+    for (const file of breeds) {
+      const name = path.basename(file, suffix);
+      const shard = /^[a-c]/i.test(name) ? 4 : /^[d-j]/i.test(name) ? 5 : /^[k-o]/i.test(name) ? 1 : 6;
+      expect(mainShards(file)).toEqual([shard]);
+    }
+    expect(backend.strategy['max-parallel']).toBe(2);
+    expect(backend.strategy['fail-fast']).toBe(false);
+    expect(backend['timeout-minutes']).toBe(30);
+    expect(matrix.filter(({ serial }) => serial).map(({ shard }) => shard)).toEqual([3]);
+  });
+
+  it('covers future names, preserving ordinary modules and the separate script suites', () => {
+    for (const name of ['Abc', 'Jade', 'Kite', 'Oregon', 'Pony', 'z', '42', '_new', 'Été', '']) {
+      const hits = mainShards(horses + name + suffix);
+      expect(hits).toHaveLength(1);
+      expect([1, 4, 5, 6]).toContain(hits[0]);
+    }
+    expect(mainShards(`${horses}futureCoatColors.integration.test.mjs`)).toEqual([2]);
+    expect(mainShards(`${horses}nested/new${suffix}`)).toEqual([2]);
+    expect(mainShards(`backend/modules/other/__tests__/new${suffix}`)).toEqual([2]);
+    expect(mainShards(`backend/scripts/audit${suffix}`)).toEqual([1]);
+  });
+
+  it('detects an omitted batch and a duplicate assignment even with mixed case', () => {
+    const testFiles = [`${horses}Ardennes${suffix}`];
+    const missing = matrix.filter(({ shard }) => shard !== 4);
+    expect(validateShardExhaustiveness({ patterns: missing, testFiles })).toHaveLength(1);
+    const extra = { shard: 7, pattern: 'ardennesCoatColors' };
+    expect(validateShardExclusivity({ patterns: [...matrix, extra], testFiles })).toHaveLength(1);
+    const quiet = quietTimingSuites.map(file => `backend/${file}`);
+    expect(
+      validateQuietPass({
+        patterns: [...matrix, { shard: 7, pattern: 'TimingOracle' }],
+        testFiles: quiet,
+        expectedQuietFiles: quiet,
+      }),
+    ).toHaveLength(quiet.length);
+  });
+
+  it('assigns the entire Jest inventory once, with exactly the canonical quiet suites', () => {
+    const patterns = extractShardPatterns(workflow);
+    expect(patterns).toEqual(matrix.map(({ serial: _serial, ...selection }) => selection));
+    const inventory = { patterns, testFiles: files };
+    expect(validateShardExclusivity(inventory)).toEqual([]);
+    expect(validateShardExhaustiveness(inventory)).toEqual([]);
+    expect(
+      validateQuietPass({
+        ...inventory,
+        expectedQuietFiles: quietTimingSuites.map(file => `backend/${file}`),
+      }),
+    ).toEqual([]);
+    expect(matrix.filter(({ quiet }) => quiet).map(({ shard }) => shard)).toEqual([2]);
+  });
+});
+
+describe('CI backend coverage', () => {
+  it('requires per-shard uploads, downloads without overwriting, and gates the merged report', () => {
+    const upload = backend.steps.find(step => step.with?.name === 'coverage-shard-${{ matrix.shard }}');
+    expect(upload?.with).toMatchObject({ path: './backend/coverage/', 'if-no-files-found': 'error' });
+    expect(coverage.needs).toContain('backend-tests');
+    const download = coverage.steps.find(step => step.uses?.startsWith('actions/download-artifact@'));
+    expect(download.with).toMatchObject({
+      pattern: 'coverage-shard-*',
+      path: './backend/coverage-shards',
+      'merge-multiple': false,
+    });
+    const merge = coverage.steps.find(step => step.run?.includes('nyc merge'));
+    expect(merge['working-directory']).toBe('./backend');
+    expect(merge.run).toMatch(
+      /node scripts\/collect-ci-coverage\.mjs\s+npx nyc merge coverage-inputs \.nyc_output\/merged\.json/,
+    );
+    expect(merge.run).toMatch(/npx nyc report[\s\S]*--temp-dir=\.nyc_output/);
+  });
+
+  it('collects every real matrix ID and rejects missing, empty or invalid shard coverage', async () => {
+    const { collectCoverage } = await import('../scripts/collect-ci-coverage.mjs');
+    const dir = mkdtempSync(path.join(tmpdir(), 'ciCoverage-'));
+    try {
+      const artifact = id => path.join(dir, 'coverage-shards', `coverage-shard-${id}`, 'coverage-final.json');
+      const expected = [];
+      for (const { shard } of matrix) {
+        const file = `source${shard}.mjs`;
+        const data = { [file]: { path: file, statementMap: {}, fnMap: {}, branchMap: {}, s: {}, f: {}, b: {} } };
+        mkdirSync(path.dirname(artifact(shard)), { recursive: true });
+        writeFileSync(artifact(shard), JSON.stringify(data));
+        expected.push(data);
+      }
+      collectCoverage(dir);
+      const inputs = matrix.map(({ shard }) =>
+        JSON.parse(readFileSync(path.join(dir, 'coverage-inputs', `coverage-shard-${shard}.json`), 'utf8')),
+      );
+      expect(inputs).toEqual(expected);
+
+      for (const { shard } of matrix) {
+        const file = artifact(shard);
+        const original = readFileSync(file);
+        rmSync(file);
+        expect(() => collectCoverage(dir)).toThrow(`coverage-shard-${shard}`);
+        writeFileSync(file, original);
+      }
+      const last = matrix.at(-1).shard;
+      for (const invalid of ['', '{}', '[]', 'null', '{', '{"x":{}}']) {
+        writeFileSync(artifact(last), invalid);
+        expect(() => collectCoverage(dir)).toThrow(`coverage-shard-${last}`);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

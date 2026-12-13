@@ -5,7 +5,7 @@
 # Fixes applied vs ci-cd.yml:
 #   CI-01: seed:test step replaced — seedDatabase.mjs did not exist
 #   CI-02: Node pinned to 22.x (matches current LTS; was 18.x)
-#   CI-03: Coverage threshold gate added (70% branch/line minimum)
+#   CI-03: Coverage thresholds enforced from backend/.nycrc.json
 #   CI-04: Redis optional — ioredis mock covers all Jest tests
 #   CI-05: Performance tests moved to non-blocking parallel job
 #   CI-06: Integration tests no longer double-run with full suite
@@ -330,13 +330,14 @@ jobs:
         run: node scripts/preflight/schema-drift.mjs
 
   # ──────────────────────────────────────────────────────────────────────────────
-  # JOB 3 — Backend Tests, Sharded (3 shards × parallel)
+  # JOB 3 — Backend Tests, Sharded (at most two jobs at a time)
   #
   # Tests are self-contained — each suite creates and cleans its own DB fixtures.
   # No seed step needed. Seeding for dev data is separate from test data.
-  # Shard 1: tests/  (unit + service tests)
-  # Shard 2: tests/integration/ + modules/**/__tests__/
+  # Shard 1: tests/ (unit + service tests), tools, K–O breed sampling
+  # Shard 2: tests/integration/ + remaining module suites, then quiet timing tests
   # Shard 3: __tests__/ (legacy location)
+  # Shards 4–6: remaining breed sampling (Equoria-6w2ir, see docs/devops-cicd.md)
   # ──────────────────────────────────────────────────────────────────────────────
   backend-tests:
     name: 'Backend Tests (Shard ${{ matrix.shard }})'
@@ -362,6 +363,8 @@ jobs:
 
     strategy:
       fail-fast: false
+      # Bound aggregate workers even when a pair of two-worker jobs runs.
+      max-parallel: 2
       matrix:
         include:
           # Shard 1 — everything under tests/ except integration, plus
@@ -377,8 +380,9 @@ jobs:
           # backend/__tests__/scripts/ suites that shard 3 already owns.
           # Mutual exclusivity AND exhaustiveness are enforced by
           # scripts/doctrine-checks/check-ci-shard-exclusivity.mjs.
+          # The short first shard has room for the K–O sampling batch.
           - shard: 1
-            pattern: 'tests/(?!integration/)|(models|seed)/[^/]+\.test\.mjs$|backend/(scripts|eslint-plugins)/[^/]+\.test\.mjs$'
+            pattern: 'tests/(?!integration/)|(models|seed)/[^/]+\.test\.mjs$|backend/(scripts|eslint-plugins)/[^/]+\.test\.mjs$|modules/horses/__tests__/[k-o][^/]*CoatColors\.test\.mjs$'
           # Shard 2 — integration tests + module co-located tests
           # Equoria-xh7zd: the timing sentinels (backend/scripts/tree-lane-plan.mjs
           # quietTimingSuites) are left out of the main run and run afterwards in
@@ -387,7 +391,7 @@ jobs:
           # worker and a heap grown over ~360 suites added ~75ms to one branch
           # (run 40802408751) with no code difference between the branches.
           - shard: 2
-            pattern: 'tests/integration|modules/(?!docs/__tests__/)(?!.*(?:riderRetirementHidden\.integration|forgotPasswordTimingOracle\.integration|loginTimingOracle\.integration)\.test\.mjs$).*/__tests__'
+            pattern: 'tests/integration|modules/(?!docs/__tests__/|horses/__tests__/[^/]*CoatColors\.test\.mjs$)(?!.*(?:riderRetirementHidden\.integration|forgotPasswordTimingOracle\.integration|loginTimingOracle\.integration)\.test\.mjs$).*/__tests__'
             quiet: 'modules/auth/__tests__/(?:forgotPasswordTimingOracle\.integration|loginTimingOracle\.integration)\.test\.mjs$'
           # Shard 3 — legacy/top-level __tests__ dirs (largest volume),
           # EXCLUDING the module co-located modules/<x>/__tests__ suites that
@@ -412,6 +416,14 @@ jobs:
           - shard: 3
             pattern: '^(?!.*modules/.*/__tests__/).*__tests__/|modules/docs/__tests__/|modules/riders/__tests__/riderRetirementHidden\.integration\.test\.mjs$'
             serial: true
+          # Jest matches case-insensitively. The last batch includes P–Z,
+          # nonletter initials and even an empty prefix before CoatColors.
+          - shard: 4
+            pattern: 'modules/horses/__tests__/[a-c][^/]*CoatColors\.test\.mjs$'
+          - shard: 5
+            pattern: 'modules/horses/__tests__/[d-j][^/]*CoatColors\.test\.mjs$'
+          - shard: 6
+            pattern: 'modules/horses/__tests__/(?:[^a-o/][^/]*)?CoatColors\.test\.mjs$'
 
     steps:
       - uses: actions/checkout@v6
@@ -533,6 +545,7 @@ jobs:
         with:
           name: coverage-shard-${{ matrix.shard }}
           path: ./backend/coverage/
+          if-no-files-found: error
           retention-days: 7
 
       - name: Upload test results on failure
@@ -560,7 +573,7 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────────
   # JOB 4 — Coverage Gate (CI-03: enforce threshold)
   #
-  # Merges coverage from all 3 shards and enforces 70% branch + line minimum.
+  # Require coverage from every matrix entry before enforcing backend/.nycrc.json.
   # Fail fast here rather than discovering gaps post-deploy.
   # ──────────────────────────────────────────────────────────────────────────────
   coverage-gate:
@@ -583,43 +596,20 @@ jobs:
         working-directory: ./backend
         run: npm ci
 
-      - name: Download coverage — shard 1
+      - name: Download backend coverage into one directory per shard
         uses: actions/download-artifact@v8
         with:
-          name: coverage-shard-1
-          path: ./coverage-shard-1
-
-      - name: Download coverage — shard 2
-        uses: actions/download-artifact@v8
-        with:
-          name: coverage-shard-2
-          path: ./coverage-shard-2
-
-      - name: Download coverage — shard 3
-        uses: actions/download-artifact@v8
-        with:
-          name: coverage-shard-3
-          path: ./coverage-shard-3
+          pattern: coverage-shard-*
+          path: ./backend/coverage-shards
+          merge-multiple: false
 
       - name: Merge shard coverage and enforce threshold
         working-directory: ./backend
         run: |
-          # Collect each shard's coverage-final.json into .nyc_output, then
-          # merge with nyc and let nyc report enforce the thresholds declared
-          # in backend/.nycrc.json (check-coverage: true → 85% lines/statements,
-          # 80% branches/functions). Single source of truth for thresholds.
-          mkdir -p .nyc_output merged-coverage
-          for shard in 1 2 3; do
-            SRC="../coverage-shard-${shard}/coverage-final.json"
-            if [ -f "$SRC" ]; then
-              cp "$SRC" ".nyc_output/coverage-shard-${shard}.json"
-              echo "✓ Collected shard $shard coverage"
-            else
-              echo "⚠️ Missing $SRC"
-              exit 1
-            fi
-          done
-          npx nyc merge .nyc_output .nyc_output/merged.json
+          # Validate the expected matrix, not just whichever downloads exist.
+          # Keep inputs out of the report directory to count each hit once.
+          node scripts/collect-ci-coverage.mjs
+          npx nyc merge coverage-inputs .nyc_output/merged.json
           # --reporter=text gives a readable per-file table in CI logs,
           # json-summary writes the structured summary Codecov consumes.
           npx nyc report \
@@ -1389,8 +1379,8 @@ jobs:
             echo "| Doctrine Gate | ✅ Passed |"
             echo "| Lint | ✅ Passed |"
             echo "| DB Migration | ✅ Passed |"
-            echo "| Backend Tests (3 shards) | ✅ Passed |"
-            echo "| Coverage ≥ 70% | ✅ Passed |"
+            echo "| Backend Tests (all shards) | ✅ Passed |"
+            echo "| Backend coverage thresholds | ✅ Passed |"
             echo "| Security Gate | ✅ Passed |"
             echo "| Beta Readiness Gate | ✅ Passed |"
             echo "| Frontend Tests | ✅ Passed |"

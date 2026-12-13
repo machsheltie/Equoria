@@ -19,10 +19,8 @@
  * sharding it validates (a sharding bug could otherwise exclude a jest-resident
  * sentinel from running at all).
  *
- * NOTE (scope): this check enforces MUTUAL EXCLUSIVITY only (no file in >1
- * shard). It does NOT assert EXHAUSTIVENESS (every file in >=1 shard); a small
- * set of pre-existing orphan test files match no shard today and are tracked
- * separately. Bundling that fix here would violate EDGE_CASE_FIX_DISCIPLINE §7.
+ * Also enforces exhaustiveness and the quiet pass. Match Jest 30's
+ * case-insensitive testPathPatterns, including breed name ranges.
  */
 import { readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
@@ -163,8 +161,8 @@ export function extractShardPatterns(workflowText) {
  * file ALSO sits in a main run is validateQuietPass's job.
  */
 function shardSelector(p) {
-  const main = new RegExp(p.pattern);
-  const quiet = p.quiet ? new RegExp(p.quiet) : null;
+  const main = new RegExp(p.pattern, 'i');
+  const quiet = p.quiet ? new RegExp(p.quiet, 'i') : null;
   return { test: (file) => main.test(file) || (quiet !== null && quiet.test(file)) };
 }
 
@@ -177,8 +175,8 @@ function shardSelector(p) {
  */
 export function validateQuietPass({ patterns, testFiles, expectedQuietFiles }) {
   const violations = [];
-  const quietRes = patterns.filter((p) => p.quiet).map((p) => new RegExp(p.quiet));
-  const mainRes = patterns.map((p) => ({ shard: p.shard, re: new RegExp(p.pattern) }));
+  const quietRes = patterns.filter((p) => p.quiet).map((p) => new RegExp(p.quiet, 'i'));
+  const mainRes = patterns.map((p) => ({ shard: p.shard, re: new RegExp(p.pattern, 'i') }));
   const selected = testFiles.filter((file) => quietRes.some((re) => re.test(file)));
   const expected = new Set(expectedQuietFiles);
   for (const file of selected) {
@@ -203,7 +201,7 @@ export function validateQuietPass({ patterns, testFiles, expectedQuietFiles }) {
  * Return one violation string per test file that matches MORE THAN ONE shard
  * pattern. Empty array = the shards are mutually exclusive over `testFiles`.
  *
- * jest tests `--testPathPattern` as `new RegExp(pattern).test(absolutePath)`;
+ * Jest tests `--testPathPatterns` as `new RegExp(pattern, 'i').test(absolutePath)`;
  * the shard patterns here are prefix-agnostic (substring matches, plus shard 3's
  * `^...` lookahead that spans any prefix via `.*`), so matching against
  * forward-slash repo-relative paths is faithful.
@@ -262,12 +260,12 @@ export function enumerateJestTestFiles(jestConfig, { cwd = ROOT, env = process.e
   const gitEnv = Object.fromEntries(
     Object.entries(env).filter(([name]) => !name.toUpperCase().startsWith('GIT_'))
   );
-  const out = execSync('git ls-files backend', { cwd, encoding: 'utf8', env: gitEnv });
+  // NUL delimiters keep Git from quoting non-ASCII breed names.
+  const out = execSync('git ls-files -z backend', { cwd, encoding: 'utf8', env: gitEnv });
   const ignore = (jestConfig.testPathIgnorePatterns || []).map((p) => new RegExp(p));
   return (
     out
-      .split('\n')
-      .map((s) => s.trim())
+      .split('\0')
       .filter(Boolean)
       .filter((f) => /\.test\.(mjs|js)$/.test(f))
       // jest matches testPathIgnorePatterns against the absolute path; emulate the

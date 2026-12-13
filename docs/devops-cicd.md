@@ -48,7 +48,7 @@ run on every push again.
 
 | Check                                | Laptop, `.husky/pre-push`                                     | GitHub Actions, every push to `master` and every PR                          |
 | ------------------------------------ | ------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Backend Jest                         | Related test files only, serial, capped at 30                 | Whole suite, 3 shards (`test.yml` Backend Tests) + Coverage Gate             |
+| Backend Jest                         | Related test files only, serial, capped at 30                 | Whole suite, 6 shards (`test.yml` Backend Tests) + Coverage Gate             |
 | Frontend Vitest                      | Related test files only, 2 workers, capped at 40              | Whole suite with coverage (`test.yml` Frontend Tests)                        |
 | ESLint + Prettier                    | Changed backend/frontend files only, CI's rules               | Whole tree (`test.yml` Lint & Format; Doctrine Gate's lint-and-format check) |
 | Typecheck                            | Not run                                                       | `tsc` inside the frontend build (`ci-cd.yml` Build Validation)               |
@@ -223,6 +223,34 @@ by counting test processes (above). A manual `npm run test:backend:full` takes
 the lock in `backend/scripts/gate-lock.mjs`, whose scope limits are documented
 in that file; the hook does not take that lock, because a changed sentinel that
 starts the sharded runner would then deadlock against it.
+
+## Backend sampling and coverage (Equoria-6w2ir)
+
+Run 49052763051 hit the 30-minute limit on shard 2 after just 28 of 164 breed
+sampling suites, which used 2,618 worker-seconds for about 24.6 million draws.
+At 7692fa0fd, the suites declared about 80 million draws. The CI matrix
+splits the direct `modules/horses/__tests__/*CoatColors.test.mjs` suites by
+initial, case-insensitively. Use the measured work to rebalance as breeds
+are added. The numbers below describe that revision.
+
+| Shard | Breed initials                 | Suites | Approximate draws |
+| ----- | ------------------------------ | -----: | ----------------: |
+| 1     | K–O, alongside the short tests |     33 |             18.3M |
+| 4     | A–C                            |     60 |             22.2M |
+| 5     | D–J                            |     35 |             18.2M |
+| 6     | P–Z and any other prefix       |     36 |             21.8M |
+
+Shard 2 still runs its quiet timing suites separately. Shard 3 stays serial
+for suites that modify or scan the tree. At most two matrix jobs run at
+once, each on its own runner and database, with at most four Jest workers
+in total. `check-ci-shard-exclusivity.mjs` checks the full tracked inventory
+for overlaps, gaps and the exact quiet selection.
+
+Each job must upload `coverage-shard-<n>`. Coverage Gate downloads those
+artifacts into separate directories. `backend/scripts/collect-ci-coverage.mjs`
+reads the checked-out matrix and requires a nonempty coverage map for
+every shard. Only the merged map goes to `nyc report`, which enforces
+`backend/.nycrc.json`.
 
 ## Backend memory records (Equoria-8yra7)
 
