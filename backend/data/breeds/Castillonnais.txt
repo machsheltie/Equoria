@@ -1,3 +1,12 @@
+-- Equoria-al5q2. ANCCAP/IFCE selection programme V5-2026, pp. 10, 18, 26.
+-- https://www.ifce.fr/wp-content/uploads/2026/10/SIRE_2026-PS-Castillonnais.pdf
+-- Ancestry registration permits noir pangare (near black with warm highlights
+-- on muzzle and flanks) and bay. The 11 observed plain blacks do not qualify.
+-- Keep the relative founder weights after excluding e/e and a/a. Both remain
+-- viable in foals. The survey sets no new gene, shade or point-height odds.
+-- One profile covers both sexes. Keep the prior star chance and per-leg coronet
+-- chance (0.25 x 0.38), with at most one leg marked. Exact size and eye-line
+-- placement are art constraints. A mare may also qualify with a taller mark.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Castillonnais', 'Endurance', $json${
   "allowedAlleles": {
@@ -23,8 +32,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"e/e": 0.03, "E/e": 0.37, "E/E": 0.60},
-    "A_Agouti": {"a/a": 0.10, "A/a": 0.36, "A/A": 0.288, "A/At": 0.144, "At/At": 0.018, "At/a": 0.09},
+    "E_Extension": {"E/e": 0.3814, "E/E": 0.6186},
+    "A_Agouti": {"A/a": 0.40, "A/A": 0.32, "A/At": 0.16, "At/At": 0.02, "At/a": 0.10},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
     "Z_Silver": {"n/n": 1.0},
@@ -44,12 +53,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.55, "star": 0.22, "strip": 0.12, "blaze": 0.05, "snip": 0.06},
-    "legsGeneralProbability": 0.25,
-    "legSpecificProbabilities": {
-      "coronet": 0.38, "pastern": 0.30, "sock": 0.20, "stocking": 0.12
-    },
-    "maxLegsMarked": 4
+    "face": {"none": 0.78, "star": 0.22},
+    "legsGeneralProbability": 0.095,
+    "legSpecificProbabilities": {"coronet": 1.0},
+    "maxLegsMarked": 1
   },
   "booleanModifiersPrevalence": {
     "sooty": 0.40,
