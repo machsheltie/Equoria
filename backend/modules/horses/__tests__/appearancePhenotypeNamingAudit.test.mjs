@@ -62,6 +62,93 @@ const wildType = {
   BR1_Brindle1: 'n/n',
 };
 
+describe('Q624 restricted points on a bay founder', () => {
+  const bay = { E_Extension: 'E/e', A_Agouti: 'A/a' };
+
+  function compare(options, colorGenotype = bay, storedTendencies = tendencyRecord({ bayBlackDistribution: 200 })) {
+    return auditMolecularPhenotypeNaming({
+      storedGenome: buildAppearanceGenomeRecord(colorGenotype, 'Mare'),
+      colorGenotype,
+      storedTendencies,
+      ...options,
+    });
+  }
+
+  it.each([
+    [{}, 'Standard Bay'],
+    [{ family: 'Bay', explicitShade: 'standard' }, 'Standard Bay'],
+    [{ family: 'Bay', explicitShade: 'blood' }, 'Blood Bay'],
+  ])('explains only the point distribution difference for %j', (options, liveName) => {
+    const storedTendencies = tendencyRecord({ bayBlackDistribution: 200 });
+    expect(compare(options, bay, storedTendencies)).toEqual({
+      outcome: 'expectedMolecularGap',
+      reason: 'restrictedPointsOnBayFounder',
+      liveName,
+      molecularName: 'Wild Bay',
+    });
+    expect(storedTendencies.values.bayBlackDistribution).toBe(200);
+  });
+
+  it('keeps the opposite shade-only gap distinct and genuine Wild Bay agreement intact', () => {
+    const wild = { family: 'Bay', explicitShade: 'wild' };
+    expect(compare(wild, bay, tendencyRecord({ bayBlackDistribution: 350 }))).toEqual({
+      outcome: 'expectedMolecularGap',
+      reason: 'wildBayRequiresRestrictedPoints',
+      liveName: 'Wild Bay',
+      molecularName: 'Standard Bay',
+    });
+    expect(compare(wild, bay, tendencyRecord({ bayBlackDistribution: 349 }))).toEqual({
+      outcome: 'match',
+      reason: null,
+      liveName: 'Wild Bay',
+      molecularName: 'Wild Bay',
+    });
+  });
+
+  it('keeps a shade divergence hidden by restricted points visible to the audit', () => {
+    // Without a family the live engine picks Standard Bay. With ordinary points
+    // the replacement would honor the explicit shade and return Blood Bay.
+    expect(compare({ explicitShade: 'blood' })).toEqual({
+      outcome: 'unexpectedMismatch',
+      reason: 'nameDiverged',
+      liveName: 'Standard Bay',
+      molecularName: 'Wild Bay',
+    });
+  });
+
+  it.each([
+    [{ MFSD12_Mushroom: 'M/N' }, 'Mushroom Bay', 'Wild Bay'],
+    [{ Cr_Cream: 'Cr/n' }, 'Classic Buckskin', 'Wild Buckskin'],
+    [{ A_Agouti: 'At/a' }, 'Standard Seal Brown', 'Wild Bay'],
+  ])('does not excuse a different coat for %j', (extra, liveName, molecularName) => {
+    expect(compare({}, { ...bay, ...extra })).toEqual({
+      outcome: 'unexpectedMismatch',
+      reason: 'nameDiverged',
+      liveName,
+      molecularName,
+    });
+  });
+
+  it.each(['inherited', 'legacySeed'])('does not excuse %s records as founders', kind => {
+    const stored = tendencyRecord({ bayBlackDistribution: 200 });
+    stored.provenance.kind = kind;
+    expect(compare({}, bay, stored).outcome).toBe('unexpectedMismatch');
+  });
+
+  it.each([
+    { family: 'Chestnut', explicitShade: 'standard' },
+    { family: 'Bay', explicitShade: 'unknown' },
+  ])('does not treat a fallback for %j as verified Bay shade agreement', options => {
+    expect(compare(options).outcome).toBe('unexpectedMismatch');
+  });
+
+  it('leaves unresolved channels incomparable even on a restricted-point founder', () => {
+    const result = compare({}, { ...bay, Cr_Cream: 'INVALID' });
+    expect(result.outcome).toBe('notComparable');
+    expect(result.unresolvedChannels).toContain('cream');
+  });
+});
+
 describe('Equivalence audit against live coatColorNaming.test.mjs (0 unexpected mismatches)', () => {
   const bases = {
     chestnut: { E_Extension: 'e/e', A_Agouti: 'A/a' },

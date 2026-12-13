@@ -17,6 +17,8 @@ import {
   greyColorNames,
 } from './phenotypeCalculationService.mjs';
 import { resolveMolecularPhenotypeName } from './appearancePhenotypeNaming.mjs';
+import { legacyAgoutiAnchorAllele, legacyAgoutiAnchors } from './appearanceTendencyModel.mjs';
+import { familyShadeNames } from './coatColorNaming.mjs';
 
 const greySet = new Set(greyColorNames);
 const appaloosaFullSet = new Set(appaloosaPatternNames);
@@ -73,7 +75,7 @@ function matchesLiveWithGenotypePatch(
 /**
  * Compare dark molecular phenotype naming against live `calculatePhenotype`.
  * Every `expectedMolecularGap` is strictly verified by counterfactual re-evaluation
- * against `calculatePhenotype` so unrelated naming bugs can never be masked.
+ * against the other engine's name so unrelated naming bugs can never be masked.
  */
 export function auditMolecularPhenotypeNaming(input = {}) {
   const safe = isPlainObject(input) ? input : {};
@@ -87,15 +89,13 @@ export function auditMolecularPhenotypeNaming(input = {}) {
   } = safe;
   const shadeBias = family && explicitShade ? { [family]: { [explicitShade]: 1 } } : null;
   const live = calculatePhenotype(colorGenotype, shadeBias);
-  const molecular = resolveMolecularPhenotypeName(
-    storedGenome,
-    { colorGenotype, sex },
-    storedTendencies,
-    {
-      explicitShade: explicitShade ?? 'standard',
+  const shade = explicitShade ?? 'standard';
+  const resolveWithTendencies = tendencies =>
+    resolveMolecularPhenotypeName(storedGenome, { colorGenotype, sex }, tendencies, {
+      explicitShade: shade,
       includeModifiersInDisplayName: false,
-    },
-  );
+    });
+  const molecular = resolveWithTendencies(storedTendencies);
   if (molecular.status !== 'resolved') {
     return {
       outcome: 'unexpectedMismatch',
@@ -214,6 +214,39 @@ export function auditMolecularPhenotypeNaming(input = {}) {
       liveName: live.colorName,
       molecularName: phenotype.baseColorName,
     };
+  }
+  // Q624: an ordinary A founder can draw restricted points. The live wild
+  // shade must reproduce the molecular name, and changing only the points
+  // back to ordinary must recover the exact live shade.
+  if (
+    phenotype.baseColorName === 'Wild Bay' &&
+    phenotype.bayAppearanceProfile?.blackDistribution === 'restrictedPoints' &&
+    phenotype.tendencyStatus === 'current' &&
+    storedTendencies.provenance.kind === 'breedSeed' &&
+    legacyAgoutiAnchorAllele(colorGenotype) === 'A' &&
+    (family === null || family === 'Bay') &&
+    typeof shade === 'string' &&
+    Object.hasOwn(familyShadeNames.Bay, shade) &&
+    calculatePhenotype(colorGenotype, { Bay: { wild: 1 } }).colorName === phenotype.baseColorName
+  ) {
+    const ordinary = resolveWithTendencies({
+      ...storedTendencies,
+      values: { ...storedTendencies.values, bayBlackDistribution: legacyAgoutiAnchors.A },
+    });
+    if (
+      ordinary.status === 'resolved' &&
+      !ordinary.phenotype.hasUnresolvedChannels &&
+      ordinary.phenotype.bayDistributionSource === 'appearanceTendencies' &&
+      ordinary.phenotype.bayAppearanceProfile?.blackDistribution === 'standardPoints' &&
+      ordinary.phenotype.baseColorName === live.colorName
+    ) {
+      return {
+        outcome: 'expectedMolecularGap',
+        reason: 'restrictedPointsOnBayFounder',
+        liveName: live.colorName,
+        molecularName: phenotype.baseColorName,
+      };
+    }
   }
   // Verified counterfactual gap 5: Sealskin requires nearBodyWide (851..1000).
   if (
