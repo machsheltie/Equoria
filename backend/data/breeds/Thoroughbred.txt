@@ -1,3 +1,6 @@
+-- Equoria-6k2jc. Haase et al. (10.1371/journal.pgen.0030195) traced W3 to an Arabian
+-- family. Keep W3/w in allowedAlleles for foals of existing carriers only. The
+-- documented Thoroughbred W2, W5 and linked W20+W22 lines have no approved founder odds.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Thoroughbred', 'Racing', $json${
   "allowedAlleles": {
@@ -107,8 +110,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "rn/rn": 1
     },
     "W_DominantWhite": {
-      "w/w": 0.999,
-      "W3/w": 0.001
+      "w/w": 1
     },
     "TO_Tobiano": {
       "to/to": 1
