@@ -224,6 +224,8 @@ export function auditMolecularPhenotypeNaming(input = {}) {
     phenotype.tendencyStatus === 'current' &&
     storedTendencies.provenance.kind === 'breedSeed' &&
     legacyAgoutiAnchorAllele(colorGenotype) === 'A' &&
+    // drawFounderBlackDistribution requires explicit Extension, even when live naming defaults to E/e.
+    ['E/E', 'E/e', 'e/E'].includes(colorGenotype.E_Extension) &&
     (family === null || family === 'Bay') &&
     typeof shade === 'string' &&
     Object.hasOwn(familyShadeNames.Bay, shade) &&

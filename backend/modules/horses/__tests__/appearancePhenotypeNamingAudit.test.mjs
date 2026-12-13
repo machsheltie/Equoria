@@ -89,6 +89,24 @@ describe('Q624 restricted points on a bay founder', () => {
     expect(storedTendencies.values.bayBlackDistribution).toBe(200);
   });
 
+  it('does not treat the live Extension default as evidence of an eligible founder', () => {
+    expect(compare({}, { A_Agouti: 'A/a' })).toEqual({
+      outcome: 'unexpectedMismatch',
+      reason: 'nameDiverged',
+      liveName: 'Standard Bay',
+      molecularName: 'Wild Bay',
+    });
+  });
+
+  it.each(['E/E', 'e/E'])('recognizes the other eligible Extension pair %s', extension => {
+    expect(compare({}, { ...bay, E_Extension: extension })).toEqual({
+      outcome: 'expectedMolecularGap',
+      reason: 'restrictedPointsOnBayFounder',
+      liveName: 'Standard Bay',
+      molecularName: 'Wild Bay',
+    });
+  });
+
   it('keeps the opposite shade-only gap distinct and genuine Wild Bay agreement intact', () => {
     const wild = { family: 'Bay', explicitShade: 'wild' };
     expect(compare(wild, bay, tendencyRecord({ bayBlackDistribution: 350 }))).toEqual({
