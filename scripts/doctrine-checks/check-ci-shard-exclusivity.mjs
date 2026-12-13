@@ -3,7 +3,7 @@
  * Doctrine check — CI backend-test shard testPathPatterns must be mutually
  * exclusive (Equoria-2ixd1).
  *
- * `jest --testPathPattern` is an UNANCHORED regex over each test file's path.
+ * Jest's test path regexes match substrings unless explicitly anchored.
  * The pre-fix shard 2 (modules-then-__tests__) and shard 3 (bare __tests__/)
  * patterns BOTH matched every backend/modules/<x>/__tests__/ suite, so 469
  * module suites ran in shard 2 AND shard 3 at once. Consequences: wasted CI
@@ -201,10 +201,9 @@ export function validateQuietPass({ patterns, testFiles, expectedQuietFiles }) {
  * Return one violation string per test file that matches MORE THAN ONE shard
  * pattern. Empty array = the shards are mutually exclusive over `testFiles`.
  *
- * Jest tests `--testPathPatterns` as `new RegExp(pattern, 'i').test(absolutePath)`;
- * the shard patterns here are prefix-agnostic (substring matches, plus shard 3's
- * `^...` lookahead that spans any prefix via `.*`), so matching against
- * forward-slash repo-relative paths is faithful.
+ * Jest 30 checks these patterns against backend-relative and absolute paths.
+ * The workflow accepts an optional backend/ prefix so this check can use
+ * forward-slash repo-relative paths.
  */
 export function validateShardExclusivity({ patterns, testFiles }) {
   const compiled = patterns.map((p) => ({
