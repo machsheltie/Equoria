@@ -12,6 +12,7 @@ import {
   resolvePhenotypeAtAge,
 } from '../services/appearancePhenotypeLayers.mjs';
 import { resolveLocalPigmentAnatomy } from '../services/appearanceLocalPigmentAnatomy.mjs';
+import { combinePatternMasks, localAnatomyFromMasks } from '../services/appearancePatternBodyMap.mjs';
 import { resolveAppearanceGenome } from '../services/appearanceMolecularResolver.mjs';
 import { patternMolecularInput } from '../services/appearancePatternExpressionModel.mjs';
 import {
@@ -429,5 +430,81 @@ describe('molecular state plus saved local masks resolve eyes, skin, and each ho
     });
     expect(second).toEqual(first);
     expect(first.savedMasks).toEqual(savedMaskAnatomy);
+  });
+});
+
+describe('Cream dilution of pigmented skin (Equoria-8xxnf.29)', () => {
+  const plain = localAnatomyFromMasks(combinePatternMasks({}), {});
+
+  it.each([
+    ['double Cream', eyeCases.doubleCream, 'pale'],
+    ['two unphased Cream copies', { unphased: [['SLC45A2_Cr', 2]] }, 'pale'],
+    ['Cream/Pearl in trans', eyeCases.creamPearlTrans, 'pale'],
+    ['single Cream', { unphased: [['SLC45A2_Cr', 1]] }, 'dark'],
+    ['single Pearl', { unphased: [['SLC45A2_Prl', 1]] }, 'dark'],
+    ['Cream/Pearl in cis', eyeCases.creamPearlCis, 'dark'],
+    ['Cream/Pearl of unknown phase', eyeCases.creamPearlUnknown, 'dark'],
+  ])('renders the muzzle for %s', (_name, genome, expected) => {
+    const result = resolveLocalPigmentAnatomy({
+      ...resolvedGenome(genome),
+      savedMaskAnatomy: plain,
+    });
+    expect(result.skin.muzzle).toBe(expected);
+    expect(result.savedMasks.skin.muzzle).toBe('dark');
+  });
+
+  it('never infers a compound from raw dosages without an interpretation', () => {
+    const { molecular } = resolvedGenome(eyeCases.creamPearlTrans);
+    expect(resolveLocalPigmentAnatomy({ molecular, savedMaskAnatomy: plain }).skin.muzzle).toBe('dark');
+  });
+
+  it('keeps pale skin independent of tiger eye and local white, LP, Champagne and Gray', () => {
+    const components = {
+      leopardComplex: leopardComponent,
+      splash: { channel: 'melanocyteAbsence', cells: { leftEye: 1, forehead: 0.2 } },
+    };
+    const masks = localAnatomyFromMasks(combinePatternMasks(components), components);
+    const original = deepCopy(masks);
+    const phased = {
+      ...eyeCases.creamPearlTrans.phased,
+      ECA1: [['TRPM1_LP', 'SLC24A5_TE1'], ['SLC24A5_TE2']],
+    };
+    const birth = resolveLocalPigmentAnatomy({
+      ...resolvedGenome({ phased }),
+      savedMaskAnatomy: masks,
+      ageDays: 0,
+    });
+    expect(birth.eyes.right.baseIris).toBe('tigerEye');
+    expect(birth.eyes.left.visibleIris).toBe('blue');
+    expect(birth.skin).toMatchObject({
+      chin: 'pale',
+      leftEye: 'pink',
+      forehead: 'partlyPink',
+      muzzle: 'mottled',
+    });
+
+    const combined = resolvedGenome({
+      phased,
+      unphased: [
+        ['SLC36A1_Ch', 1],
+        ['STX17_G3', 1],
+      ],
+    });
+    const first = resolveLocalPigmentAnatomy({ ...combined, savedMaskAnatomy: masks, ageDays: 0 });
+    const older = resolveLocalPigmentAnatomy({
+      ...combined,
+      savedMaskAnatomy: deepCopy(first.savedMasks),
+      ageDays: 3650,
+    });
+    expect(first.skin).toMatchObject({
+      chin: 'freckledPale',
+      leftEye: 'pink',
+      forehead: 'partlyPink',
+      muzzle: 'mottledFreckled',
+    });
+    expect(older.skin).toEqual(first.skin);
+    expect(older.hooves).toEqual(original.hooves);
+    expect(older.savedMasks).toEqual(original);
+    expect(masks).toEqual(original);
   });
 });

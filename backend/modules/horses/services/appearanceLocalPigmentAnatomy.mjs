@@ -17,16 +17,18 @@ const dosageOf = (molecular, variantId) => {
 const sanitizeAgeDays = value =>
   typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
 
-/**
- * Base iris from the molecular resolver's own interpretation, so phase is read
- * in one place. A TE1/TE2 pair shows tiger eye only when homozygous or in trans;
- * cream plus pearl shows pale eyes only in trans (the resolver calls a cis pair
- * a carrier). With no interpretation, or with phase unknown, no compound effect
- * is applied: an unknown phase is never guessed into an eye colour.
- */
-function molecularIris(molecular, interpretation, ageDays) {
-  const iris = interpretation?.iris;
-  const dilutions = interpretation?.dilutions;
+// Double Cream and expressed Cream/Pearl dilute both iris and skin. Only
+// the molecular resolver can establish the compound from opposite copies.
+function hasDoubleCreamEffect(dilutions) {
+  const doubleCream = (dilutions?.cream?.copies ?? 0) >= 2;
+  const creamPearlTrans =
+    (dilutions?.cream?.copies ?? 0) >= 1 &&
+    dilutions?.pearl?.expression === 'expressed' &&
+    dilutions?.pearl?.compoundWithCream === 'trans';
+  return doubleCream || creamPearlTrans;
+}
+
+function molecularIris(molecular, iris, paleCream, ageDays) {
   const tigerEye =
     (iris?.tigerEye1?.copies ?? 0) >= 2 ||
     (iris?.tigerEye2?.copies ?? 0) >= 2 ||
@@ -34,12 +36,7 @@ function molecularIris(molecular, interpretation, ageDays) {
   if (tigerEye) {
     return 'tigerEye';
   }
-  const doubleCream = (dilutions?.cream?.copies ?? 0) >= 2;
-  const creamPearlTrans =
-    (dilutions?.cream?.copies ?? 0) >= 1 &&
-    dilutions?.pearl?.expression === 'expressed' &&
-    dilutions?.pearl?.compoundWithCream === 'trans';
-  if (doubleCream || creamPearlTrans) {
+  if (paleCream) {
     return 'paleBlueGreen';
   }
   if (dosageOf(molecular, 'SLC36A1_Ch') > 0) {
@@ -69,8 +66,10 @@ function eyeFromMask(baseIris, saved) {
   };
 }
 
-function skinFromMasks(savedSkin, molecular) {
+function skinFromMasks(savedSkin, molecular, paleCream) {
   const champagne = dosageOf(molecular, 'SLC36A1_Ch') > 0;
+  const baseTone = paleCream ? 'pale' : 'dark';
+  const pigmented = champagne ? `freckled${capitalize(baseTone)}` : baseTone;
   return Object.fromEntries(
     Object.entries(savedSkin ?? {}).map(([cellId, state]) => {
       if (state === 'pink' || state === 'partlyPink') {
@@ -79,14 +78,14 @@ function skinFromMasks(savedSkin, molecular) {
       if (state === 'mottled') {
         return [cellId, champagne ? 'mottledFreckled' : 'mottled'];
       }
-      return [cellId, champagne ? 'freckledDark' : 'dark'];
+      return [cellId, pigmented];
     }),
   );
 }
 
 /**
  * Resolve anatomy from the saved local masks, the molecular resolver's
- * interpretation (phase-aware iris), and the dosage input (champagne).
+ * interpretation (phase-aware iris and skin), and the dosage input (champagne).
  */
 export function resolveLocalPigmentAnatomy({
   molecular,
@@ -96,7 +95,8 @@ export function resolveLocalPigmentAnatomy({
 } = {}) {
   const savedMasks = cloneJson(savedMaskAnatomy ?? { eyes: {}, skin: {}, hooves: {} });
   const safeAgeDays = sanitizeAgeDays(ageDays);
-  const baseIris = molecularIris(molecular, interpretation, safeAgeDays);
+  const paleCream = hasDoubleCreamEffect(interpretation?.dilutions);
+  const baseIris = molecularIris(molecular, interpretation?.iris, paleCream, safeAgeDays);
   return {
     anatomyVersion: localPigmentAnatomyVersion,
     ageDays: safeAgeDays,
@@ -104,7 +104,7 @@ export function resolveLocalPigmentAnatomy({
       left: eyeFromMask(baseIris, savedMasks.eyes?.left),
       right: eyeFromMask(baseIris, savedMasks.eyes?.right),
     },
-    skin: skinFromMasks(savedMasks.skin, molecular),
+    skin: skinFromMasks(savedMasks.skin, molecular, paleCream),
     hooves: cloneJson(savedMasks.hooves ?? {}),
     savedMasks,
   };
