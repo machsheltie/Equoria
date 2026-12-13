@@ -35,6 +35,27 @@ projects) + Playwright (`playwright.config.ts`, beta gate:
     than the shared main checkout, run only the affected tests and the
     doctrine gates before pushing, never use `--no-verify` or `git stash`,
     and never change an existing test just to make it pass.
+  - **Cloud-only development exception (Dot / ChatGPT; owner-authorized
+    2026-12-12):** For implementation tasks when a local checkout or shell is
+    unavailable, use GitHub's repository API on a dedicated `dot/` task branch
+    created from current `master`. The local-worktree and local pre-push test
+    requirements above are replaced for this cloud-only workflow by an isolated
+    remote branch and mandatory pre-merge verification in GitHub Actions.
+    Open a draft PR to `master` and explicitly disclose that local hooks and
+    tests were not run. Verify the exact candidate revision against the full
+    Equoria Quality Gate, Doctrine Gate and all other applicable required CI
+    checks. Confirm the affected tests actually ran and passed; a skipped,
+    cancelled, missing, stale or unrelated result is not evidence. If CI cannot
+    run an applicable test or gate, obtain equivalent verification from a
+    local agent before marking the PR ready. Fix failures on the task branch
+    without weakening tests or checks; rerun verification after changes.
+    A separate agent must independently review the final candidate before
+    merge. Never write implementation directly to `master`, bypass branch
+    protection, self-approve, merge with outstanding checks, or touch a live
+    database through this exception. The exception does not authorize merging
+    or deploying without the existing team approval and release gates, nor
+    change local agents' hooks, process budget, or test requirements. Explicit
+    adversarial review/audit assignments remain strictly read-only.
   - **Questions for Stacey (every agent):** never ask her in chat. Each
     question is one note in `Equoria-Vault/02_Projects/Owner_Questions/`;
     read `README - How to ask Stacey.md` there first. Codex and Gemini queue
