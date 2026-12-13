@@ -33,7 +33,8 @@
 
 import { createHash } from 'node:crypto';
 import { resolveAppearanceGenome } from './appearanceMolecularResolver.mjs';
-import { readAppearanceTendencyRecord } from './appearanceTendencyRecord.mjs';
+import { legacyAgoutiAnchors } from './appearanceTendencyModel.mjs';
+import { canDrawWildBay, readAppearanceTendencyRecord } from './appearanceTendencyRecord.mjs';
 import { pigmentExpressionScore, pigmentObservations } from './appearancePigmentModel.mjs';
 import { realizedPigmentScoresOf } from './appearancePigmentRecord.mjs';
 import { resolvePigmentVector } from './appearancePigmentVector.mjs';
@@ -74,6 +75,7 @@ export {
 export const molecularPhenotypeNamingVersion = 1;
 
 const neutralTendencyValue = 500;
+const storedDistributionSource = 'appearanceTendencies';
 const spottedWhiteSet = new Set(spottedDominantWhiteAlleles);
 
 function isPlainObject(value) {
@@ -146,7 +148,7 @@ function resolveBayDistributionScore(tendencyRead, interpretation) {
   if (tendencyRead.state === 'current') {
     return {
       score: tendencyRead.record.values.bayBlackDistribution,
-      source: 'appearanceTendencies',
+      source: storedDistributionSource,
     };
   }
   const hint = interpretation.basePigment.agouti.legacyBlackDistributionHint;
@@ -494,4 +496,38 @@ export function resolveMolecularPhenotypeName(
       problems: [{ code: 'namingFailed', message: String(error?.message ?? error) }],
     };
   }
+}
+
+/**
+ * Q624 audit counterfactual. Return the same founder's name with only its
+ * restricted points restored to ordinary bay, or null if this cannot be verified.
+ */
+export function resolveOrdinaryBayFounderName(storedGenome, source, storedTendencies, options) {
+  const { state, record } = readAppearanceTendencyRecord(storedTendencies);
+  if (
+    state !== 'current' ||
+    record.provenance.kind !== 'breedSeed' ||
+    !canDrawWildBay(source?.colorGenotype) ||
+    classifyBayBlackDistribution(record.values.bayBlackDistribution) !== 'restrictedPoints'
+  ) {
+    return null;
+  }
+  const ordinary = resolveMolecularPhenotypeName(
+    storedGenome,
+    source,
+    {
+      ...record,
+      values: { ...record.values, bayBlackDistribution: legacyAgoutiAnchors.A },
+    },
+    options,
+  );
+  if (
+    ordinary.status !== 'resolved' ||
+    ordinary.phenotype.hasUnresolvedChannels ||
+    ordinary.phenotype.bayDistributionSource !== storedDistributionSource ||
+    ordinary.phenotype.bayAppearanceProfile?.blackDistribution !== 'standardPoints'
+  ) {
+    return null;
+  }
+  return ordinary.phenotype.baseColorName;
 }

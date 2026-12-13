@@ -16,8 +16,10 @@ import {
   calculatePhenotype,
   greyColorNames,
 } from './phenotypeCalculationService.mjs';
-import { resolveMolecularPhenotypeName } from './appearancePhenotypeNaming.mjs';
-import { legacyAgoutiAnchorAllele, legacyAgoutiAnchors } from './appearanceTendencyModel.mjs';
+import {
+  resolveMolecularPhenotypeName,
+  resolveOrdinaryBayFounderName,
+} from './appearancePhenotypeNaming.mjs';
 import { familyShadeNames } from './coatColorNaming.mjs';
 
 const greySet = new Set(greyColorNames);
@@ -90,12 +92,9 @@ export function auditMolecularPhenotypeNaming(input = {}) {
   const shadeBias = family && explicitShade ? { [family]: { [explicitShade]: 1 } } : null;
   const live = calculatePhenotype(colorGenotype, shadeBias);
   const shade = explicitShade ?? 'standard';
-  const resolveWithTendencies = tendencies =>
-    resolveMolecularPhenotypeName(storedGenome, { colorGenotype, sex }, tendencies, {
-      explicitShade: shade,
-      includeModifiersInDisplayName: false,
-    });
-  const molecular = resolveWithTendencies(storedTendencies);
+  const source = { colorGenotype, sex };
+  const options = { explicitShade: shade, includeModifiersInDisplayName: false };
+  const molecular = resolveMolecularPhenotypeName(storedGenome, source, storedTendencies, options);
   if (molecular.status !== 'resolved') {
     return {
       outcome: 'unexpectedMismatch',
@@ -221,27 +220,18 @@ export function auditMolecularPhenotypeNaming(input = {}) {
   if (
     phenotype.baseColorName === 'Wild Bay' &&
     phenotype.bayAppearanceProfile?.blackDistribution === 'restrictedPoints' &&
-    phenotype.tendencyStatus === 'current' &&
-    storedTendencies.provenance.kind === 'breedSeed' &&
-    legacyAgoutiAnchorAllele(colorGenotype) === 'A' &&
-    // drawFounderBlackDistribution requires explicit Extension, even when live naming defaults to E/e.
-    ['E/E', 'E/e', 'e/E'].includes(colorGenotype.E_Extension) &&
     (family === null || family === 'Bay') &&
     typeof shade === 'string' &&
     Object.hasOwn(familyShadeNames.Bay, shade) &&
     calculatePhenotype(colorGenotype, { Bay: { wild: 1 } }).colorName === phenotype.baseColorName
   ) {
-    const ordinary = resolveWithTendencies({
-      ...storedTendencies,
-      values: { ...storedTendencies.values, bayBlackDistribution: legacyAgoutiAnchors.A },
-    });
-    if (
-      ordinary.status === 'resolved' &&
-      !ordinary.phenotype.hasUnresolvedChannels &&
-      ordinary.phenotype.bayDistributionSource === 'appearanceTendencies' &&
-      ordinary.phenotype.bayAppearanceProfile?.blackDistribution === 'standardPoints' &&
-      ordinary.phenotype.baseColorName === live.colorName
-    ) {
+    const ordinaryName = resolveOrdinaryBayFounderName(
+      storedGenome,
+      source,
+      storedTendencies,
+      options,
+    );
+    if (ordinaryName !== null && ordinaryName === live.colorName) {
       return {
         outcome: 'expectedMolecularGap',
         reason: 'restrictedPointsOnBayFounder',

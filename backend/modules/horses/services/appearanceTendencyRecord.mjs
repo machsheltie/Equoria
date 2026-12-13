@@ -168,6 +168,12 @@ export function readBreedTendencyMeans(means) {
 // rare-shade cutoff in coatShade.mjs. This is not a breed prevalence.
 const wildBayFounderChance = 0.01;
 
+// The founder draw and its naming audit require explicit Extension, even
+// when the live name would default to E/e.
+export function canDrawWildBay(colorGenotype, band = legacyAgoutiAnchorAllele(colorGenotype)) {
+  return band === 'A' && ['E/E', 'E/e', 'e/E'].includes(colorGenotype.E_Extension);
+}
+
 function drawFounderBlackDistribution(breedMean, colorGenotype, rng) {
   let band = legacyAgoutiAnchorAllele(colorGenotype);
   if (!band) {
@@ -176,7 +182,7 @@ function drawFounderBlackDistribution(breedMean, colorGenotype, rng) {
   // Only ordinary bay bases get the extra roll. At stays seal brown, and
   // chestnut founders keep their hidden distribution. A+ here labels the
   // existing 0–349 score band only. No allele is added to either genotype.
-  if (band === 'A' && ['E/E', 'E/e', 'e/E'].includes(colorGenotype.E_Extension)) {
+  if (canDrawWildBay(colorGenotype, band)) {
     const roll = rng();
     if (roll > 0 && roll < wildBayFounderChance) {
       band = 'A+';
