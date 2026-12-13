@@ -11,6 +11,7 @@ import { getVariant, variantRegistry } from '../services/appearanceVariantRegist
 import {
   allProvenanceRuleIds,
   breedProvenanceVersion,
+  drawFounderVariantCopies,
   evaluateBreedProvenance,
   evaluateHomozygousViability,
   evaluateWhitePatternPairViability,
@@ -187,6 +188,33 @@ describe('q327 W1–W39 & cis haplotype provenance', () => {
       reason: 'requiresHaplotypeGeneration',
       requiredHaplotypeId: 'KIT_W35_W37',
     });
+  });
+});
+
+describe('q408 SW2 provenance', () => {
+  it.each(['American Quarter Horse', 'American Paint Horse', 'Lipizzan', 'Noriker horse'])(
+    'recognizes documented SW2 in %s without a separate carrier draw',
+    breed => {
+      expect(evaluateBreedProvenance('PAX3_SW2', breed)).toMatchObject({
+        eligible: true,
+        evidenceBasis: 'documented',
+        rareFounder: false,
+        rulingRef: 'q408',
+      });
+      const draw = drawFounderVariantCopies('PAX3_SW2', breed, () => {
+        throw new Error('SW2 has no approved founder carrier rate');
+      });
+      expect(draw).toMatchObject({ copies: 0, reason: 'noApprovedFounderRate' });
+    },
+  );
+
+  it.each(['Lipizzan', 'Noriker horse'])('keeps other splash restrictions in %s', breed => {
+    for (const variant of ['MITF_SW3', 'PAX3_SW4']) {
+      expect(evaluateBreedProvenance(variant, breed)).toMatchObject({
+        eligible: false,
+        reason: 'outsideDocumentedProvenance',
+      });
+    }
   });
 });
 

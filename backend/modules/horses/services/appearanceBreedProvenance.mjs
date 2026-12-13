@@ -206,7 +206,12 @@ const provenanceRules = Object.freeze({
 
   // q408 — Splash White (SW1–SW10)
   MITF_SW1: broadRule('q408'),
-  PAX3_SW2: documentedRule(stockFamilyBreeds, { rulingRef: 'q408', rareFounder: false }),
+  // Druml et al. found PAX3 p.C70Y in Lipizzan and Noriker (Table 1, PMC6001536).
+  // Avila et al. identify p.C70Y as SW2 (PMC9498372). Presence alone sets no odds or markings.
+  PAX3_SW2: documentedRule([...stockFamilyBreeds, 'Lipizzan', 'Noriker horse'], {
+    rulingRef: 'q408',
+    rareFounder: false,
+  }),
   MITF_SW3: documentedRule(stockFamilyBreeds, { rulingRef: 'q408' }),
   PAX3_SW4: documentedRule(['Appaloosa'], { rulingRef: 'q408' }),
   MITF_SW5: documentedRule(stockFamilyBreeds, { rulingRef: 'q408' }),

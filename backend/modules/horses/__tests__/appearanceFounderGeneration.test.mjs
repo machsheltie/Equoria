@@ -129,6 +129,28 @@ describe('genome-native founders', () => {
     expect(arabian.provenanceAdjustments).toEqual([]);
   });
 
+  it.each(['Lipizzan', 'Noriker horse'])('keep SW2 in %s only when supplied by the profile', breed => {
+    const supplied = planted(breed, { SW_SplashWhite: { 'SW2/n': 1 } });
+    const carrier = founder(breed, supplied, 408);
+    expect(dosage(carrier.genome, 'PAX3_SW2')).toBe(1);
+    expect(carrier.provenanceAdjustments).toEqual([]);
+    expect(carrier.carrierDraws).toEqual([]);
+
+    const absent = planted(breed, { SW_SplashWhite: { 'n/n': 1 } });
+    const noncarrier = founder(breed, absent, 408);
+    expect(dosage(noncarrier.genome, 'PAX3_SW2')).toBe(0);
+    expect(noncarrier.carrierDraws).toEqual([]);
+  });
+
+  it('filter out supplied SW2 outside documented breeds (q408)', () => {
+    const supplied = planted('Haflinger', { SW_SplashWhite: { 'SW2/n': 1 } });
+    const result = founder('Haflinger', supplied, 408);
+    expect(dosage(result.genome, 'PAX3_SW2')).toBe(0);
+    expect(result.provenanceAdjustments).toEqual([
+      { variantId: 'PAX3_SW2', unitId: 'PAX3_SW2', reason: 'outsideDocumentedProvenance', rulingRef: 'q408' },
+    ]);
+  });
+
   it('draw the labeled gameplay-only Falabella Mushroom carrier at about 4% (q324, Q-DESK-496)', () => {
     const rng = seededRng(324);
     const n = 3000;
