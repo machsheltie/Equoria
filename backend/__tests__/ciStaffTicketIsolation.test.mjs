@@ -19,7 +19,9 @@ it.each([
     const path = root + file;
     const selected = matrix.filter(({ pattern }) => new RegExp(pattern, 'i').test(path));
     expect(selected.map(({ shard }) => shard)).toEqual([expected]);
-    if (expected === 3) { expect(selected[0].serial).toBe(true); }
+    if (expected === 3) {
+      expect(selected[0].serial).toBe(true);
+    }
     expect(matrix.some(({ quiet }) => quiet && new RegExp(quiet, 'i').test(path))).toBe(false);
   }
 });
