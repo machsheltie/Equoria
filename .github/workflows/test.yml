@@ -337,7 +337,7 @@ jobs:
   # Shard 1: tests/ (unit + service tests), tools, K–O breed sampling
   # Shard 2: tests/integration/ + remaining module suites, then quiet timing tests
   # Shard 3: __tests__/ (legacy location)
-  # Shards 4–6: remaining breed sampling (Equoria-6w2ir, see docs/devops-cicd.md)
+  # Shards 4–6: remaining breed sampling + selected modules (see docs/devops-cicd.md)
   # ──────────────────────────────────────────────────────────────────────────────
   backend-tests:
     name: 'Backend Tests (Shard ${{ matrix.shard }})'
@@ -383,7 +383,7 @@ jobs:
           # The short first shard has room for the K–O sampling batch.
           - shard: 1
             pattern: 'tests/(?!integration/)|(models|seed)/[^/]+\.test\.mjs$|backend/(scripts|eslint-plugins)/[^/]+\.test\.mjs$|modules/horses/__tests__/[k-o][^/]*CoatColors\.test\.mjs$'
-          # Shard 2 — integration tests + module co-located tests
+          # Shard 2 — integration tests + modules not assigned to shards 1, 3–6.
           # Equoria-xh7zd: the timing sentinels (backend/scripts/tree-lane-plan.mjs
           # quietTimingSuites) are left out of the main run and run afterwards in
           # this job's own fresh single-process step (`quiet:`), like the local
@@ -391,11 +391,11 @@ jobs:
           # worker and a heap grown over ~360 suites added ~75ms to one branch
           # (run 40802408751) with no code difference between the branches.
           - shard: 2
-            pattern: 'tests/integration|modules/(?!docs/__tests__/|horses/__tests__/[^/]*CoatColors\.test\.mjs$)(?!.*(?:riderRetirementHidden\.integration|forgotPasswordTimingOracle\.integration|loginTimingOracle\.integration)\.test\.mjs$).*/__tests__'
+            pattern: 'tests/integration|backend/modules/(?!(?:staff|grooms|users|competition)/|docs/__tests__/|horses/__tests__/[^/]*CoatColors\.test\.mjs$)(?!.*(?:riderRetirementHidden\.integration|forgotPasswordTimingOracle\.integration|loginTimingOracle\.integration)\.test\.mjs$).*/__tests__'
             quiet: 'modules/auth/__tests__/(?:forgotPasswordTimingOracle\.integration|loginTimingOracle\.integration)\.test\.mjs$'
           # Shard 3 — legacy/top-level __tests__ dirs (largest volume),
-          # EXCLUDING the module co-located modules/<x>/__tests__ suites that
-          # shard 2 owns. The old bare '__tests__/' substring also matched every
+          # EXCLUDING module suites handled by the parallel jobs.
+          # The old bare '__tests__/' substring also matched every
           # modules/*/__tests__ path, so 469 module suites ran in BOTH shard 2
           # and shard 3 (Equoria-2ixd1): wasted CI minutes, coverage double-
           # counting in the merge gate, and — worst — two parallel matrix jobs
@@ -416,14 +416,16 @@ jobs:
           - shard: 3
             pattern: '^(?!.*modules/.*/__tests__/).*__tests__/|modules/docs/__tests__/|modules/riders/__tests__/riderRetirementHidden\.integration\.test\.mjs$'
             serial: true
+          # Equoria-6w2ir: pair sampling with whole modules by measured cost.
+          # Match the top-level domain and include nested __tests__ directories.
           # Jest matches case-insensitively. The last batch includes P–Z,
           # nonletter initials and even an empty prefix before CoatColors.
           - shard: 4
-            pattern: 'modules/horses/__tests__/[a-c][^/]*CoatColors\.test\.mjs$'
+            pattern: 'modules/horses/__tests__/[a-c][^/]*CoatColors\.test\.mjs$|backend/modules/staff/(?:.*/)?__tests__/'
           - shard: 5
-            pattern: 'modules/horses/__tests__/[d-j][^/]*CoatColors\.test\.mjs$'
+            pattern: 'modules/horses/__tests__/[d-j][^/]*CoatColors\.test\.mjs$|backend/modules/(?:grooms|users)/(?:.*/)?__tests__/'
           - shard: 6
-            pattern: 'modules/horses/__tests__/(?:[^a-o/][^/]*)?CoatColors\.test\.mjs$'
+            pattern: 'modules/horses/__tests__/(?:[^a-o/][^/]*)?CoatColors\.test\.mjs$|backend/modules/competition/(?:.*/)?__tests__/'
 
     steps:
       - uses: actions/checkout@v6

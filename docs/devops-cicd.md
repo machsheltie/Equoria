@@ -240,7 +240,18 @@ are added. The numbers below describe that revision.
 | 5     | D–J                            |     35 |             18.2M |
 | 6     | P–Z and any other prefix       |     36 |             21.8M |
 
-Shard 2 still runs its quiet timing suites separately. Shard 3 stays serial
+After the breed split, shard 2 took 1,704 seconds in run 49058834011 and
+timed out in run 49092763666. The matrix now pairs breed batches with
+whole modules under `backend/modules/<domain>/`, including nested
+`__tests__` directories. Shard 4 takes staff, shard 5 takes grooms and
+users, and shard 6 takes competition. These 305 suites accounted for about
+1,005 worker-seconds in the first run. For future rebalancing, compare job
+durations with per-worker intervals between suite teardowns in the memory
+records below. Two workers can run at once, so their summed time exceeds
+elapsed time.
+
+Shard 2 keeps `tests/integration/`, the remaining parallel module suites
+and a separate pass for its quiet timing suites. Shard 3 stays serial
 for suites that modify or scan the tree. At most two matrix jobs run at
 once, each on its own runner and database, with at most four Jest workers
 in total. `check-ci-shard-exclusivity.mjs` checks the full tracked inventory
