@@ -250,6 +250,20 @@ durations with per-worker intervals between suite teardowns in the memory
 records below. Two workers can run at once, so their summed time exceeds
 elapsed time.
 
+Run 49097170493 reached the 30-minute limit on shard 4 after 61 of 114
+suites. The exclusive `staffTimeBackWeeklyRewardOwed` suite took 252.1 s
+and overlapped 249 s of the 252.8 s `belgianRidingPonyCoatColors` suite
+on the other worker. The shared game-wide lock can make exclusive suites
+wait. These intervals do not measure lock wait time.
+
+Shards 4–6 use `backend/tests/config/CiSamplingSequencer.mjs` in the same
+Jest coverage run. It queues exclusive module suites first, other module
+suites next and direct breed sampling last, keeping Jest's order within
+each group. With a fresh cache, `--listTests` moved shard 4's first breed
+from position 7 to 55, after all 21 exclusive and 33 other staff suites.
+This controls queue order only. Workers can overlap at group boundaries,
+and runner speed still affects whether the job finishes in time.
+
 Shard 2 keeps `tests/integration/`, the remaining parallel module suites
 and a separate pass for its quiet timing suites. Shard 3 stays serial
 for suites that modify or scan the tree. At most two matrix jobs run at
