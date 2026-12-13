@@ -242,9 +242,10 @@ are added. The numbers below describe that revision.
 
 After the breed split, shard 2 took 1,704 seconds in run 49058834011 and
 timed out in run 49092763666. The matrix now pairs breed batches with
-whole modules under `backend/modules/<domain>/`, including nested
-`__tests__` directories. Shard 4 takes staff, shard 5 takes grooms and
-users, and shard 6 takes competition. These 305 suites accounted for about
+modules under `backend/modules/<domain>/`, including nested
+`__tests__` directories. Shard 4 takes staff except for the ticket
+target checks described below. Shard 5 takes grooms and users, and
+shard 6 takes competition. These 305 suites accounted for about
 1,005 worker-seconds in the first run. For future rebalancing, compare job
 durations with per-worker intervals between suite teardowns in the memory
 records below. Two workers can run at once, so their summed time exceeds
@@ -264,12 +265,20 @@ from position 7 to 55, after all 21 exclusive and 33 other staff suites.
 This controls queue order only. Workers can overlap at group boundaries,
 and runner speed still affects whether the job finishes in time.
 
+In run 49103370819, `staffTicketRecipientsAuthz` and `staffTicketTargetsAuthz`
+ran concurrently on shard 4. The first suite files tickets that notify
+every current resolver. The second checks that rejected requests write
+nothing. Its admin received two extra notifications while the ticket and
+log counts stayed unchanged. CI now runs only one staff suite on shard 3,
+`modules/staff/__tests__/staffTicketTargetsAuthz.integration.test.mjs`.
+This keeps its database separate from ticket writers on shard 4.
+
 Shard 2 keeps `tests/integration/`, the remaining parallel module suites
-and a separate pass for its quiet timing suites. Shard 3 stays serial
-for suites that modify or scan the tree. At most two matrix jobs run at
-once, each on its own runner and database, with at most four Jest workers
-in total. `check-ci-shard-exclusivity.mjs` checks the full tracked inventory
-for overlaps, gaps and the exact quiet selection.
+and a separate pass for its quiet timing suites. Shard 3 also runs the
+suites that modify or scan the tree, one suite at a time. At most two
+matrix jobs run at once, each on its own runner and database, with at
+most four Jest workers in total. `check-ci-shard-exclusivity.mjs` checks
+the full tracked inventory for overlaps, gaps and the exact quiet selection.
 
 Each job must upload `coverage-shard-<n>`. Coverage Gate downloads those
 artifacts into separate directories. `backend/scripts/collect-ci-coverage.mjs`

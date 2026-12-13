@@ -336,7 +336,7 @@ jobs:
   # No seed step needed. Seeding for dev data is separate from test data.
   # Shard 1: tests/ (unit + service tests), tools, K–O breed sampling
   # Shard 2: tests/integration/ + remaining module suites, then quiet timing tests
-  # Shard 3: __tests__/ (legacy location)
+  # Shard 3: serial tree suites and the staff ticket notification count
   # Shards 4–6: remaining breed sampling + selected modules (see docs/devops-cicd.md)
   # ──────────────────────────────────────────────────────────────────────────────
   backend-tests:
@@ -387,22 +387,25 @@ jobs:
           # Shard 3 — legacy/top-level __tests__ dirs outside modules/ and
           # tests/. Match only relative directories here so Jest's absolute
           # path fallback cannot bypass the root exclusions (Equoria-2ixd1).
-          # Equoria-rfv9j: shard 3 is the TREE set of backend/scripts/
+          # Equoria-rfv9j: shard 3 includes the TREE set of backend/scripts/
           # tree-lane-plan.mjs (suites that plant files in, or walk, the shared
-          # tree): backend/__tests__/ plus modules/docs/__tests__/ and the one
-          # named module suite. It runs serially (serial: true selects
+          # tree): backend/__tests__/ plus modules/docs/__tests__/ and
+          # riderRetirementHidden. It runs serially (serial: true selects
           # test:backend:ci:serial, one worker) because at --maxWorkers=2 a
           # planter and a scanner can run at the same moment, the race that
           # broke the local two-lane gate (WS4 S6).
+          # Equoria-6w2ir: isolate the target checks on this job's database.
+          # Tickets filed on shard 4 notify every resolver, including the
+          # admin whose notification count the target checks compare.
           - shard: 3
-            pattern: '^(?!(?:backend/)?(?:modules|tests)/)(?:[^/:]+/)*__tests__/|^(?:backend/)?modules/(?:docs/__tests__/|riders/__tests__/riderRetirementHidden\.integration\.test\.mjs$)'
+            pattern: '^(?!(?:backend/)?(?:modules|tests)/)(?:[^/:]+/)*__tests__/|^(?:backend/)?modules/(?:docs/__tests__/|riders/__tests__/riderRetirementHidden\.integration\.test\.mjs$|staff/__tests__/staffTicketTargetsAuthz\.integration\.test\.mjs$)'
             serial: true
-          # Equoria-6w2ir: pair sampling with whole modules by measured cost.
+          # Equoria-6w2ir: pair sampling with modules by measured cost.
           # Match the top-level domain and include nested __tests__ directories.
           # Jest matches case-insensitively. The last batch includes P–Z,
           # nonletter initials and even an empty prefix before CoatColors.
           - shard: 4
-            pattern: '^(?:backend/)?modules/(?:horses/__tests__/[a-c][^/]*CoatColors\.test\.mjs$|staff/(?:.*/)?__tests__/)'
+            pattern: '^(?:backend/)?modules/(?:horses/__tests__/[a-c][^/]*CoatColors\.test\.mjs$|staff/(?!__tests__/staffTicketTargetsAuthz\.integration\.test\.mjs$)(?:.*/)?__tests__/)'
           - shard: 5
             pattern: '^(?:backend/)?modules/(?:horses/__tests__/[d-j][^/]*CoatColors\.test\.mjs$|(?:grooms|users)/(?:.*/)?__tests__/)'
           - shard: 6
