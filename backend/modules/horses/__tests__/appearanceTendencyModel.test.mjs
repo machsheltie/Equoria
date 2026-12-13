@@ -195,6 +195,32 @@ describe('breed means', () => {
 });
 
 describe('the records', () => {
+  it.each(['A/a', 'A/A', 'A/At'])('only a rare bay founder draw gives %s restricted points (Q-DESK-624)', agouti => {
+    for (const [chance, score] of [
+      [0.0099, 200],
+      [0.01, 500],
+    ]) {
+      const rolls = [chance];
+      const built = buildBreedSeedTendencyRecord({
+        // Even a breed with a high black-distribution mean can produce Wild Bay.
+        breedMeans: { ...means, bayBlackDistribution: { value: 692, status: 'override' } },
+        colorGenotype: { E_Extension: 'E/E', A_Agouti: agouti },
+        rng: () => rolls.shift() ?? 0.5,
+      });
+      expect(built.values).toEqual({ bayBlackDistribution: score, sooty: 420, pangare: 359, flaxen: 380 });
+    }
+  });
+
+  it('keeps a chestnut founder with dominant A in its usual band', () => {
+    const rolls = [0.005];
+    const built = buildBreedSeedTendencyRecord({
+      breedMeans: means,
+      colorGenotype: { E_Extension: 'e/e', A_Agouti: 'A/a' },
+      rng: () => rolls.shift() ?? 0.5,
+    });
+    expect(built.values.bayBlackDistribution).toBe(500);
+  });
+
   it('a foundation horse with a centred draw has exactly its breed means', () => {
     const built = buildBreedSeedTendencyRecord({
       breedMeans: means,

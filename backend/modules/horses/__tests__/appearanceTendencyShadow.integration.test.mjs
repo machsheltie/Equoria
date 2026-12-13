@@ -22,6 +22,9 @@ import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { withoutHiddenGenotype } from '../services/publicGenotypeView.mjs';
 import { withoutBreedTendencyMeans } from '../../../utils/publicBreedProfileView.mjs';
 import { createHorse } from '../services/horseCreation.mjs';
+import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { resolveMolecularPhenotypeName } from '../services/appearancePhenotypeNaming.mjs';
 import { createHorseFromRequest } from '../services/createHorseService.mjs';
 import { buildInheritedTendencyRecord, readAppearanceTendencyRecord } from '../services/appearanceTendencyRecord.mjs';
 import { appearanceTendencyTraits, seededTendencyRandom } from '../services/appearanceTendencyModel.mjs';
@@ -131,16 +134,39 @@ describe('a horse without parents is seeded from its breed', () => {
     );
   });
 
+  it('stores Wild Bay on a rare founder draw without changing the live bay coat or genotype', async () => {
+    const profile = breed.breedGeneticProfile;
+    const colorGenotype = generateGenotype(profile, () => 0.5);
+    const phenotype = calculateBreedPhenotype(colorGenotype, profile, () => 0.5);
+    expect(colorGenotype.A_Agouti).toBe('A/a');
+    expect(phenotype.colorName).not.toBe('Wild Bay');
+    const rolls = [0.005];
+    const horse = await newHorse(
+      { name: `Wild Bay ${tag}`, sex: 'Mare', colorGenotype, phenotype },
+      { tendencyRng: () => rolls.shift() ?? 0.5 },
+    );
+    const stored = await prisma.horse.findUniqueOrThrow({
+      where: { id: horse.id },
+      select: { appearanceGenome: true, appearanceTendencies: true, colorGenotype: true, phenotype: true, sex: true },
+    });
+    expect(stored.colorGenotype).toEqual(colorGenotype);
+    expect(stored.phenotype).toEqual(phenotype);
+    expect(expectCurrent(stored.appearanceTendencies, 'breedSeed').bayBlackDistribution).toBe(200);
+    const dark = resolveMolecularPhenotypeName(stored.appearanceGenome, stored, stored.appearanceTendencies);
+    expect(dark.phenotype.baseColorName).toBe('Wild Bay');
+    expect(dark.phenotype.bayAppearanceProfile.blackDistribution).toBe('restrictedPoints');
+  });
+
   it.each([
     ['A+/a', 0, 349],
     ['A/At', 350, 650],
     ['At/a', 651, 1000],
-  ])('a %s horse stays inside its legacy band, however far the draw goes', async (agouti, low, high) => {
+  ])('an ordinary %s founder draw stays inside its band, however far the draw goes', async (agouti, low, high) => {
     for (const extreme of [0.0001, 0.9999]) {
-      // The first draw is far outside every band; it is drawn again, never clamped.
+      // Q-DESK-624: select ordinary bay first for A/At, then force a score outside the band.
+      const rolls = agouti === 'A/At' ? [0.5, extreme] : [extreme];
       const rest = seededTendencyRandom(agouti, extreme);
-      let first = true;
-      const tendencyRng = () => (first ? ((first = false), extreme) : rest());
+      const tendencyRng = () => rolls.shift() ?? rest();
       const horse = await newHorse(
         { name: `Seed Band ${tag}`, sex: 'Stallion', colorGenotype: genotypeWith(agouti) },
         { tendencyRng },

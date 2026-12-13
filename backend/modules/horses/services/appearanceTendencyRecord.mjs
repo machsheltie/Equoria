@@ -164,11 +164,33 @@ export function readBreedTendencyMeans(means) {
   return problems.length > 0 ? { values: null, problems } : { values, problems };
 }
 
+// Q-DESK-624 specifies "rarely". Estimate 1% of bay founders, below the
+// rare-shade cutoff in coatShade.mjs. This is not a breed prevalence.
+const wildBayFounderChance = 0.01;
+
+function drawFounderBlackDistribution(breedMean, colorGenotype, rng) {
+  let band = legacyAgoutiAnchorAllele(colorGenotype);
+  if (!band) {
+    return drawTendencyAround(breedMean, rng);
+  }
+  // Only ordinary bay bases get the extra roll. At stays seal brown, and
+  // chestnut founders keep their hidden distribution. A+ here labels the
+  // existing 0–349 score band only. No allele is added to either genotype.
+  if (band === 'A' && ['E/E', 'E/e', 'e/E'].includes(colorGenotype.E_Extension)) {
+    const roll = rng();
+    if (roll > 0 && roll < wildBayFounderChance) {
+      band = 'A+';
+    }
+  }
+  const [low, high] = legacyAgoutiBands[band];
+  return drawTendencyAround(legacyAgoutiAnchors[band], rng, { low, high });
+}
+
 /**
  * A foundation horse (no parents): each tendency is its breed mean plus the
- * birth variation; a legacy A+/A/At allele anchors bayBlackDistribution inside
- * its band instead. The pigment block is drawn after the four tendencies from
- * the same source (Equoria-8xxnf.9), then the ordinary-white and development
+ * birth variation, except for black distribution on an anchored coat (including
+ * the rare restricted-point draw). The pigment block follows the four tendencies
+ * from the same source (Equoria-8xxnf.9), then the ordinary-white and development
  * blocks (Equoria-8xxnf.13): breed priors from `markingBias`, conditioned on
  * the live words of `phenotype` when it is given (a free draw when it is not).
  *
@@ -193,14 +215,10 @@ export function buildBreedSeedTendencyRecord({
     }
     const values = {};
     for (const trait of appearanceTendencyTraits) {
-      const anchor =
-        trait === 'bayBlackDistribution' ? legacyAgoutiAnchorAllele(colorGenotype) : null;
-      if (anchor) {
-        const [low, high] = legacyAgoutiBands[anchor];
-        values[trait] = drawTendencyAround(legacyAgoutiAnchors[anchor], rng, { low, high });
-      } else {
-        values[trait] = drawTendencyAround(means.values[trait], rng);
-      }
+      values[trait] =
+        trait === 'bayBlackDistribution'
+          ? drawFounderBlackDistribution(means.values[trait], colorGenotype, rng)
+          : drawTendencyAround(means.values[trait], rng);
     }
     const pigment = buildFoundationPigmentBlock({ rabicanoPrevalence, pigmentPriorScores, rng });
     const white = buildFoundationOrdinaryWhite({
