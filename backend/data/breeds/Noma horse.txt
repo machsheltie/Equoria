@@ -10,7 +10,8 @@
 -- about equally, as the first redo intended them equal. Remaining gaps to the counts are accepted and will need
 -- later steps if the owner asks. Weights: Grey g/g 0.895, G/g 0.095, G/G 0.01 (the counts show two-copy Grey
 -- exists, so it stays allowed at a small share); Extension e/e 0.23, E/e 0.42, E/E 0.35; Agouti a/a 0.268, A/a
--- 0.354, A/A 0.185, A/At 0.093, At/At 0.012, At/a 0.088 (Seal Brown pairs unchanged at 0.100 of horses).
+-- 0.3536, A/A 0.1856, A/At 0.0928, At/At 0.0116, At/a 0.0884 (the exact Seal Brown split of Q-DESK-672, migration
+-- 20261217460000; Seal Brown pairs unchanged at 0.100 of horses).
 -- Old contract (first redo, Equoria-nixgi d19b34704): Grey 13, Chestnut 23.49, Black 18.418, Bay family 45.091.
 -- Older contract (Equoria-kea7f): Grey 0.63 / 0.32 / 0.05, Extension 0.42 / 0.45 / 0.13, Agouti a/a 0.50.
 -- Not changed: Cream, true Dun, Roan and body spotting stay out (the one older pale horse, kawarage, is a lead
@@ -97,11 +98,11 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     },
     "A_Agouti": {
       "a/a": 0.268,
-      "A/a": 0.354,
-      "A/A": 0.185,
-      "A/At": 0.093,
-      "At/At": 0.012,
-      "At/a": 0.088
+      "A/a": 0.3536,
+      "A/A": 0.1856,
+      "A/At": 0.0928,
+      "At/At": 0.0116,
+      "At/a": 0.0884
     },
     "Cr_Cream": {
       "n/n": 1

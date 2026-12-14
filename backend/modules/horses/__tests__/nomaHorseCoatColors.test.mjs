@@ -15,7 +15,9 @@
  *
  * Expected values are hard-coded constants. Whole-breed shares (non-grey 0.895, E_ 0.77, a/a 0.268, A-class 0.732):
  *   Chestnut 0.895 * 0.23 = 20.585   Black 0.895 * 0.77 * 0.268 = 18.469   Bay family 0.895 * 0.77 * 0.732 = 50.446
- *   Seal Brown = 0.895 * 0.77 * 0.100 = 6.8915 (At/At 0.012 + At/a 0.088), Bay 43.5545.
+ *   Seal Brown = 0.895 * 0.77 * 0.100 = 6.8915 (At/At 0.0116 + At/a 0.0884), Bay 43.5545.
+ *   Agouti pairs follow the Seal Brown split ruling (Q-DESK-672) exactly: A/A 0.64p, A/At 0.32p, At/At 0.04p with
+ *   p = 0.29; A/a 0.8q, At/a 0.2q with q = 0.442 (migration 20261217460000).
  *   Chestnut shades 0.3 / 0.4 / 0.3, Bay shades 0.3 / 0.4 / 0.3, Black shades 0.5 / 0.5 and the seven Seal
  *   Brown shades one seventh each, all unchanged.
  * Not added: Cream, true Dun, Roan and body spotting. The single older pale horse (kawarage) has no genotype,
@@ -95,11 +97,11 @@ describe('Noma horse founder coats (Equoria-nixgi)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.23, 'E/e': 0.42, 'E/E': 0.35 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.268,
-      'A/a': 0.354,
-      'A/A': 0.185,
-      'A/At': 0.093,
-      'At/At': 0.012,
-      'At/a': 0.088,
+      'A/a': 0.3536,
+      'A/A': 0.1856,
+      'A/At': 0.0928,
+      'At/At': 0.0116,
+      'At/a': 0.0884,
     });
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g', 'G/G']);
     expect(profile.disallowedCombinations).toEqual({});

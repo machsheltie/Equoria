@@ -1,4 +1,7 @@
-/** Noma horse profile parity and correction of existing breed rows (Equoria-kea7f, corrected by Equoria-nixgi, five-point cap). */
+/**
+ * Noma horse profile parity and correction of existing breed rows (Equoria-kea7f, corrected by Equoria-nixgi, five-point
+ * cap, then the exact Seal Brown split of Q-DESK-672 in 20261217460000).
+ */
 import { describe, it, expect, afterAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -17,6 +20,10 @@ const firstRedoSql = readFileSync(
 );
 const sql = readFileSync(
   new URL(`${migrationsDir}20261217450000_noma_horse_five_point_cap/migration.sql`, import.meta.url),
+  'utf8',
+);
+const splitSql = readFileSync(
+  new URL(`${migrationsDir}20261217460000_noma_horse_seal_brown_split/migration.sql`, import.meta.url),
   'utf8',
 );
 
@@ -63,7 +70,7 @@ describe('Noma horse founder profile (Equoria-kea7f, Equoria-nixgi)', () => {
       'At/a': 0.09,
     };
     previous.alleleWeights.G_Gray = { 'g/g': 0.63, 'G/g': 0.32, 'G/G': 0.05 };
-    await replayTwice(previous, sql);
+    await replayTwice(previous, sql, splitSql);
   });
 
   it('replays the correction twice on the first-redo settings (Bay moved 10 points) and reaches the seed', async () => {
@@ -78,7 +85,7 @@ describe('Noma horse founder profile (Equoria-kea7f, Equoria-nixgi)', () => {
       'At/a': 0.088,
     };
     previous.alleleWeights.G_Gray = { 'g/g': 0.87, 'G/g': 0.12, 'G/G': 0.01 };
-    await replayTwice(previous, sql);
+    await replayTwice(previous, sql, splitSql);
   });
 
   it('replays all three corrections in order on the pre-audit settings and reaches the seed', async () => {
@@ -94,7 +101,7 @@ describe('Noma horse founder profile (Equoria-kea7f, Equoria-nixgi)', () => {
       'At/a': 0.09,
     };
     previous.alleleWeights.G_Gray = { 'g/g': 0.92, 'G/g': 0.08 };
-    await replayTwice(previous, quotedCountsSql, firstRedoSql, sql);
+    await replayTwice(previous, quotedCountsSql, firstRedoSql, sql, splitSql);
   });
 
   it.each([
@@ -106,6 +113,7 @@ describe('Noma horse founder profile (Equoria-kea7f, Equoria-nixgi)', () => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       await tx.$executeRaw`INSERT INTO "breeds" VALUES (${name}, ${JSON.stringify(previous)}::jsonb)`;
       await tx.$executeRawUnsafe(sql);
+      await tx.$executeRawUnsafe(splitSql);
       const [row] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
       expect(row.breedGeneticProfile).toEqual({
         markingBias: profile.markingBias,
@@ -125,6 +133,7 @@ describe('Noma horse founder profile (Equoria-kea7f, Equoria-nixgi)', () => {
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
         (${name}, NULL), (${name}, 'null'::jsonb), (${name}, '[]'::jsonb), (${name}, '"legacy"'::jsonb)`;
       expect(await tx.$executeRawUnsafe(sql)).toBe(0);
+      expect(await tx.$executeRawUnsafe(splitSql)).toBe(0);
     });
   });
 });
