@@ -12,6 +12,7 @@
 
 import { formatDate } from '@/lib/formatDate';
 import { retirementAgeYears } from '@/lib/horseAgePolicy';
+import type { TrainableHorse as TrainableHorseDto } from '@/lib/api/types';
 
 export interface Discipline {
   id: string;
@@ -204,22 +205,21 @@ export const DISCIPLINES: Discipline[] = [
 ];
 
 /**
- * Training eligibility interface
+ * The training feature's narrow view of the trainable-horse list DTO.
+ *
+ * Eligibility is server-owned. The optional health and discipline fields are
+ * retained only for the utility's existing callers that opt into those local
+ * display checks; the list endpoint's contract remains the source of the
+ * identity, age, refusal, and cooldown fields.
  */
-export interface Horse {
-  id: number;
-  name: string;
-  age: number;
+export type TrainableHorseView = Pick<
+  TrainableHorseDto,
+  'id' | 'name' | 'age' | 'ageYears' | 'ineligibleReason' | 'nextEligibleAt'
+> & {
   health?: number;
-  /**
-   * Why the server refuses to train this horse (too old, bad health, ...), as the
-   * trainable-horses list reports it; null or absent when it does not refuse. The
-   * server owns these rules, so a horse carrying one is never shown as ready.
-   */
-  ineligibleReason?: string | null;
   trainingCooldown?: Date | string | null;
-  disciplineScores?: { [discipline: string]: number };
-}
+  disciplineScores?: Record<string, number>;
+};
 
 /**
  * Get all disciplines in a specific category
@@ -282,7 +282,7 @@ export function competitionDisciplineLabel(value: string | null | undefined): st
  * - Horse must have sufficient health (optional check)
  */
 export function canTrain(
-  horse: Horse,
+  horse: TrainableHorseView,
   options?: {
     checkHealth?: boolean;
     minHealth?: number;
@@ -313,8 +313,9 @@ export function canTrain(
   }
 
   // Cooldown check
-  if (horse.trainingCooldown) {
-    const cooldownDate = new Date(horse.trainingCooldown);
+  const cooldown = horse.trainingCooldown ?? horse.nextEligibleAt;
+  if (cooldown) {
+    const cooldownDate = new Date(cooldown);
     const now = new Date();
 
     if (cooldownDate > now) {
@@ -356,7 +357,7 @@ export function scoreForDiscipline(
 /**
  * Get the current score for a specific discipline
  */
-export function getDisciplineScore(horse: Horse, disciplineId: string): number {
+export function getDisciplineScore(horse: TrainableHorseView, disciplineId: string): number {
   return scoreForDiscipline(horse.disciplineScores, disciplineId);
 }
 

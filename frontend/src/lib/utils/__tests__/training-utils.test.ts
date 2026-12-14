@@ -20,7 +20,7 @@ import {
   getDisciplinesGroupedByCategory,
   isValidDiscipline,
   getCategoryColor,
-  type Horse,
+  type TrainableHorseView,
 } from '../training-utils';
 
 describe('Training Utilities', () => {
@@ -152,7 +152,7 @@ describe('Training Utilities', () => {
   });
 
   describe('canTrain', () => {
-    let horse: Horse;
+    let horse: TrainableHorseView;
 
     beforeEach(() => {
       horse = {
@@ -237,7 +237,7 @@ describe('Training Utilities', () => {
 
   describe('getDisciplineScore', () => {
     test('should return score for existing discipline', () => {
-      const horse: Horse = {
+      const horse: TrainableHorseView = {
         id: 1,
         name: 'Thunder',
         age: 5,
@@ -249,7 +249,7 @@ describe('Training Utilities', () => {
     });
 
     test('should return 0 for discipline with no score', () => {
-      const horse: Horse = {
+      const horse: TrainableHorseView = {
         id: 1,
         name: 'Thunder',
         age: 5,
@@ -260,7 +260,7 @@ describe('Training Utilities', () => {
     });
 
     test('should return 0 when disciplineScores is undefined', () => {
-      const horse: Horse = {
+      const horse: TrainableHorseView = {
         id: 1,
         name: 'Thunder',
         age: 5,
@@ -270,7 +270,7 @@ describe('Training Utilities', () => {
     });
 
     test('should handle empty disciplineScores object', () => {
-      const horse: Horse = {
+      const horse: TrainableHorseView = {
         id: 1,
         name: 'Thunder',
         age: 5,
@@ -472,7 +472,7 @@ describe('Training Utilities', () => {
 
   describe('Edge Cases', () => {
     test('should handle horse with all fields undefined', () => {
-      const horse: Horse = {
+      const horse: TrainableHorseView = {
         id: 1,
         name: 'Test',
         age: 3,

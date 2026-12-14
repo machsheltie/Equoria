@@ -7,12 +7,10 @@
  * functions that produce fresh mock objects with per-call overrides — unlike
  * static fixtures they cannot leak mutation between tests.
  *
- * Shape mirrors the canonical `Horse` interface in src/types/horse.ts
- * (id/name/breed/age/health/stats/disciplineScores) plus the optional
- * fields list/grid components read. Kept structurally typed (not importing the
- * canonical interface) because there are several divergent `Horse` interfaces
- * across the codebase; the factory targets the list/card surface that the
- * existing inline test mocks use.
+ * Shape mirrors the horse list/card surface (id/name/breed/age/health/
+ * stats/disciplineScores) plus the optional fields those components read.
+ * Kept structurally typed because each endpoint owns its DTO and the factory
+ * targets the existing inline test mocks rather than one entity-wide model.
  */
 
 export interface MockHorseStats {

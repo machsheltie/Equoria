@@ -24,7 +24,7 @@ import { useTrainableHorses } from '@/hooks/api/useTraining';
 import { useProfile } from '@/hooks/useAuth';
 import type { TrainableHorse } from '@/lib/api-client';
 import { canTrain } from '@/lib/utils/training-utils';
-import type { Horse } from '@/lib/utils/training-utils';
+import type { TrainableHorseView } from '@/lib/utils/training-utils';
 import { getBreedName } from '@/lib/utils';
 import { ErrorState } from '@/components/ui/state';
 import { userMessageFor } from '@/lib/http/userMessage';
@@ -46,9 +46,9 @@ export interface TrainingDashboardProps {
 }
 
 /**
- * Convert TrainableHorse from API to Horse format for eligibility checking
+ * Convert TrainableHorse from API to its narrow training view for eligibility checking
  */
-function toHorseFormat(horse: TrainableHorse): Horse {
+function toHorseFormat(horse: TrainableHorse): TrainableHorseView {
   return {
     id: horse.id,
     name: horse.name,
@@ -213,8 +213,8 @@ const TrainingDashboard = ({ userId: userIdProp }: TrainingDashboardProps): JSX.
     }
   }, [horseQueryParam, horses, setSearchParams]);
 
-  // Convert horses to Horse format for EligibilityFilter
-  const horsesForFilter = useMemo((): Horse[] => {
+  // Convert horses to the training view for EligibilityFilter
+  const horsesForFilter = useMemo((): TrainableHorseView[] => {
     if (!horses) return [];
     return horses.map(toHorseFormat);
   }, [horses]);

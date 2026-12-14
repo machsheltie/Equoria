@@ -14,7 +14,7 @@
 import type { JSX } from 'react';
 import { CheckCircle, Clock, X, AlertCircle } from 'lucide-react';
 import { canTrain, formatCooldownDate } from '../../lib/utils/training-utils';
-import type { Horse } from '../../lib/utils/training-utils';
+import type { TrainableHorseView } from '../../lib/utils/training-utils';
 
 /**
  * Props for EligibilityIndicator component
@@ -23,7 +23,7 @@ export interface EligibilityIndicatorProps {
   /**
    * The horse to check eligibility for
    */
-  horse: Horse;
+  horse: TrainableHorseView;
 
   /**
    * Display variant: 'compact' for inline, 'full' for card display
@@ -115,7 +115,7 @@ const statusConfigs: Record<EligibilityStatus, StatusConfig> = {
 /**
  * Determines the eligibility status of a horse
  */
-function getEligibilityStatus(horse: Horse): EligibilityStatus {
+function getEligibilityStatus(horse: TrainableHorseView): EligibilityStatus {
   // Check age first - too young (under 3)
   if (horse.age < 3) {
     return 'too-young';

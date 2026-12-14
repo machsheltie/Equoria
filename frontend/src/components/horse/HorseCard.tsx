@@ -64,7 +64,6 @@ export function HorseCard({
 }: HorseCardProps) {
   const age = horse.ageYears;
   const sex = horse.sex ?? '';
-  const isLegendary = !!(horse as unknown as Record<string, unknown>).isLegendary;
   // No trait chip: the list's single `trait` column is a dead legacy value that
   // nothing writes and that ignores reveal state; revealed traits show on the
   // Genetics tab (Equoria-icfnx).
@@ -108,9 +107,7 @@ export function HorseCard({
         ],
         selected
           ? 'border-[var(--gold-primary)] shadow-[var(--glow-gold)]'
-          : isLegendary
-            ? 'border-[var(--gold-dim)]'
-            : 'border-[var(--glass-border)]',
+          : 'border-[var(--glass-border)]',
         className
       )}
     >

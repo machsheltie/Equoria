@@ -19,7 +19,7 @@
 
 import { type JSX, useMemo } from 'react';
 import { canTrain } from '../../lib/utils/training-utils';
-import type { Horse } from '../../lib/utils/training-utils';
+import type { TrainableHorseView } from '../../lib/utils/training-utils';
 
 /**
  * Filter type for eligibility filtering
@@ -33,7 +33,7 @@ export interface EligibilityFilterProps {
   /**
    * Array of horses to calculate counts from
    */
-  horses: Horse[];
+  horses: TrainableHorseView[];
 
   /**
    * Currently selected filter
@@ -109,7 +109,7 @@ const inactiveClass =
  * @param horses - Array of horses to analyze
  * @returns Object with counts for each filter category
  */
-function calculateCounts(horses: Horse[]): Record<EligibilityFilterType, number> {
+function calculateCounts(horses: TrainableHorseView[]): Record<EligibilityFilterType, number> {
   const counts: Record<EligibilityFilterType, number> = {
     all: horses.length,
     ready: 0,

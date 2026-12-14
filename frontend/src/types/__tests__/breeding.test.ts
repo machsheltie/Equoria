@@ -12,7 +12,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import type { Horse } from '../breeding';
+import type { BreedingPredictionHorse } from '../breeding';
 import {
   calculateTraitProbability,
   getTraitSource,
@@ -23,7 +23,9 @@ import {
 } from '../breeding';
 
 // Helper to create test horse
-const createHorse = (overrides: Partial<Horse> = {}): Horse => ({
+const createHorse = (
+  overrides: Partial<BreedingPredictionHorse> = {}
+): BreedingPredictionHorse => ({
   id: 1,
   name: 'Test Horse',
   age: 5,

@@ -153,8 +153,9 @@ export interface BreedResponse {
   sireId?: number;
   /** ISO string — when the foal is expected to be born (7 days from breeding). */
   foalDueDate?: string;
-  // Legacy / future contract — when the backend returns a freshly-born foal directly.
-  foalId?: number;
+  // A pregnancy response does not require an immediately-created foal. This
+  // optional field keeps older response envelopes readable without allowing
+  // feature code to assume it is present.
   foal?: Foal;
 }
 

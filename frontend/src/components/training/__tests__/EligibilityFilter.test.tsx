@@ -15,7 +15,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import EligibilityFilter from '../EligibilityFilter';
 import type { EligibilityFilterType } from '../EligibilityFilter';
-import type { Horse } from '../../../lib/utils/training-utils';
+import type { TrainableHorseView } from '../../../lib/utils/training-utils';
 
 describe('EligibilityFilter', () => {
   // Mock the current date for consistent cooldown testing
@@ -33,7 +33,7 @@ describe('EligibilityFilter', () => {
   // ==================== TEST DATA ====================
 
   // Eligible horse (age 3-20, no cooldown)
-  const mockEligibleHorse: Horse = {
+  const mockEligibleHorse: TrainableHorseView = {
     id: 1,
     name: 'Thunder',
     age: 5,
@@ -42,7 +42,7 @@ describe('EligibilityFilter', () => {
   };
 
   // Second eligible horse
-  const mockEligibleHorse2: Horse = {
+  const mockEligibleHorse2: TrainableHorseView = {
     id: 2,
     name: 'Lightning',
     age: 8,
@@ -51,7 +51,7 @@ describe('EligibilityFilter', () => {
   };
 
   // Horse on cooldown (future date)
-  const mockCooldownHorse: Horse = {
+  const mockCooldownHorse: TrainableHorseView = {
     id: 3,
     name: 'Storm',
     age: 6,
@@ -60,7 +60,7 @@ describe('EligibilityFilter', () => {
   };
 
   // Second cooldown horse
-  const mockCooldownHorse2: Horse = {
+  const mockCooldownHorse2: TrainableHorseView = {
     id: 4,
     name: 'Blaze',
     age: 7,
@@ -69,7 +69,7 @@ describe('EligibilityFilter', () => {
   };
 
   // Too young horse (under 3)
-  const mockTooYoungHorse: Horse = {
+  const mockTooYoungHorse: TrainableHorseView = {
     id: 5,
     name: 'Foal',
     age: 2,
@@ -78,7 +78,7 @@ describe('EligibilityFilter', () => {
   };
 
   // Very young horse (age 0)
-  const mockVeryYoungHorse: Horse = {
+  const mockVeryYoungHorse: TrainableHorseView = {
     id: 6,
     name: 'Newborn',
     age: 0,
@@ -87,7 +87,7 @@ describe('EligibilityFilter', () => {
   };
 
   // Too old horse (over 20) - Note: canTrain only checks age < 3, but we test the component behavior
-  const _mockTooOldHorse: Horse = {
+  const _mockTooOldHorse: TrainableHorseView = {
     id: 7,
     name: 'Elder',
     age: 21,
@@ -96,7 +96,7 @@ describe('EligibilityFilter', () => {
   };
 
   // Boundary age horse (exactly 3)
-  const mockMinAgeHorse: Horse = {
+  const mockMinAgeHorse: TrainableHorseView = {
     id: 8,
     name: 'Junior',
     age: 3,
@@ -105,7 +105,7 @@ describe('EligibilityFilter', () => {
   };
 
   // Boundary age horse (exactly 20)
-  const _mockMaxAgeHorse: Horse = {
+  const _mockMaxAgeHorse: TrainableHorseView = {
     id: 9,
     name: 'Senior',
     age: 20,
@@ -114,7 +114,7 @@ describe('EligibilityFilter', () => {
   };
 
   // Horse with cooldown in the past (should be eligible)
-  const mockPastCooldownHorse: Horse = {
+  const mockPastCooldownHorse: TrainableHorseView = {
     id: 10,
     name: 'Available',
     age: 6,
@@ -123,7 +123,7 @@ describe('EligibilityFilter', () => {
   };
 
   // Horse with undefined cooldown
-  const mockUndefinedCooldownHorse: Horse = {
+  const mockUndefinedCooldownHorse: TrainableHorseView = {
     id: 11,
     name: 'NoCooldown',
     age: 5,
@@ -132,7 +132,7 @@ describe('EligibilityFilter', () => {
   };
 
   // Mixed array of horses
-  const mixedHorses: Horse[] = [
+  const mixedHorses: TrainableHorseView[] = [
     mockEligibleHorse,
     mockEligibleHorse2,
     mockCooldownHorse,
@@ -292,7 +292,11 @@ describe('EligibilityFilter', () => {
     });
 
     it('should handle all eligible horses', () => {
-      const allEligible: Horse[] = [mockEligibleHorse, mockEligibleHorse2, mockMinAgeHorse];
+      const allEligible: TrainableHorseView[] = [
+        mockEligibleHorse,
+        mockEligibleHorse2,
+        mockMinAgeHorse,
+      ];
 
       render(
         <EligibilityFilter
@@ -309,7 +313,7 @@ describe('EligibilityFilter', () => {
     });
 
     it('should handle all ineligible horses', () => {
-      const allIneligible: Horse[] = [mockTooYoungHorse, mockVeryYoungHorse];
+      const allIneligible: TrainableHorseView[] = [mockTooYoungHorse, mockVeryYoungHorse];
 
       render(
         <EligibilityFilter
@@ -326,7 +330,7 @@ describe('EligibilityFilter', () => {
     });
 
     it('should handle mixed eligibility states accurately', () => {
-      const mixedStates: Horse[] = [
+      const mixedStates: TrainableHorseView[] = [
         mockEligibleHorse, // ready
         mockCooldownHorse, // cooldown
         mockTooYoungHorse, // ineligible
@@ -518,7 +522,10 @@ describe('EligibilityFilter', () => {
   // ==================== EDGE CASES TESTS ====================
   describe('Edge Cases', () => {
     it('should work with horses that have undefined trainingCooldown', () => {
-      const horsesWithUndefinedCooldown: Horse[] = [mockUndefinedCooldownHorse, mockEligibleHorse];
+      const horsesWithUndefinedCooldown: TrainableHorseView[] = [
+        mockUndefinedCooldownHorse,
+        mockEligibleHorse,
+      ];
 
       render(
         <EligibilityFilter
@@ -534,7 +541,7 @@ describe('EligibilityFilter', () => {
     });
 
     it('should work with horses of various ages (boundary testing)', () => {
-      const boundaryHorses: Horse[] = [
+      const boundaryHorses: TrainableHorseView[] = [
         { id: 1, name: 'Age0', age: 0, trainingCooldown: null }, // ineligible
         { id: 2, name: 'Age1', age: 1, trainingCooldown: null }, // ineligible
         { id: 3, name: 'Age2', age: 2, trainingCooldown: null }, // ineligible
@@ -582,7 +589,10 @@ describe('EligibilityFilter', () => {
     });
 
     it('should handle horse with cooldown date in the past as eligible', () => {
-      const horsesWithPastCooldown: Horse[] = [mockPastCooldownHorse, mockEligibleHorse];
+      const horsesWithPastCooldown: TrainableHorseView[] = [
+        mockPastCooldownHorse,
+        mockEligibleHorse,
+      ];
 
       render(
         <EligibilityFilter
@@ -598,7 +608,7 @@ describe('EligibilityFilter', () => {
     });
 
     it('should handle horse with cooldown as Date object', () => {
-      const horseDateCooldown: Horse = {
+      const horseDateCooldown: TrainableHorseView = {
         id: 20,
         name: 'DateCooldown',
         age: 6,
@@ -712,7 +722,7 @@ describe('EligibilityFilter', () => {
   // ==================== INTEGRATION TESTS ====================
   describe('Integration', () => {
     it('should correctly use canTrain utility for eligibility calculation', () => {
-      const testHorses: Horse[] = [
+      const testHorses: TrainableHorseView[] = [
         { id: 1, name: 'Ready1', age: 5, trainingCooldown: null },
         { id: 2, name: 'Ready2', age: 10, trainingCooldown: null },
         {

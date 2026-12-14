@@ -20,10 +20,11 @@ import type { HealthBand } from '@/lib/healthWords';
 export type HorseSex = 'Stallion' | 'Mare' | 'Colt' | 'Filly';
 
 /**
- * Horse entity for breeding system
- * Comprehensive type covering all properties needed for breeding selection and display
+ * Horse view used by the client-side prediction helpers. Pair selection and
+ * foal reads use endpoint DTOs from `lib/api`; this is not a shared horse
+ * entity contract.
  */
-export interface Horse {
+export interface BreedingPredictionHorse {
   id: number;
   name: string;
   age: number; // Age in years
@@ -92,45 +93,6 @@ export interface TraitProbability {
 }
 
 /**
- * Story 6-1: Breeding Pair Selection Types
- */
-
-/**
- * Breeding initiation request
- * Sent to POST /api/horses/foals
- */
-export interface BreedingRequest {
-  sireId: number;
-  damId: number;
-  userId: string;
-  studFee?: number;
-}
-
-/**
- * Breeding initiation response
- * Response from POST /api/horses/foals
- */
-export interface BreedingResponse {
-  foal: Foal;
-  message: string;
-}
-
-/**
- * Foal basic interface for breeding response
- * Minimal foal data returned after breeding
- */
-export interface Foal {
-  id: number;
-  name: string;
-  sireId: number;
-  damId: number;
-  dateOfBirth: string;
-  ageInDays: number;
-  sex: HorseSex;
-  userId: string;
-}
-
-/**
  * ============================================================================
  * BREEDING PREDICTIONS (Story 6-5)
  * ============================================================================
@@ -165,8 +127,8 @@ export interface BreedingInsights {
  * Complete breeding predictions response
  */
 export interface BreedingPredictions {
-  sire: Horse;
-  dam: Horse;
+  sire: BreedingPredictionHorse;
+  dam: BreedingPredictionHorse;
   traitPredictions: TraitPrediction[];
   insights: BreedingInsights;
   predictionConfidence: number; // 0-100
@@ -214,7 +176,10 @@ export function getTraitSource(
 /**
  * Calculate lineage quality score
  */
-export function calculateLineageQuality(sire: Horse, dam: Horse): number {
+export function calculateLineageQuality(
+  sire: BreedingPredictionHorse,
+  dam: BreedingPredictionHorse
+): number {
   let score = 50; // Base score
 
   // Factor in stats (if available)

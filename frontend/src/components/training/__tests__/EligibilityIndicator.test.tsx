@@ -15,7 +15,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import EligibilityIndicator from '../EligibilityIndicator';
-import type { Horse } from '../../../lib/utils/training-utils';
+import type { TrainableHorseView } from '../../../lib/utils/training-utils';
 
 describe('EligibilityIndicator', () => {
   // Mock the current date for consistent cooldown testing
@@ -32,7 +32,7 @@ describe('EligibilityIndicator', () => {
 
   // ==================== TEST DATA ====================
   // Ready to train horse (age 3-20, no cooldown)
-  const readyHorse: Horse = {
+  const readyHorse: TrainableHorseView = {
     id: 1,
     name: 'Thunder',
     age: 5,
@@ -42,7 +42,7 @@ describe('EligibilityIndicator', () => {
   };
 
   // Horse on cooldown (future date)
-  const cooldownHorse: Horse = {
+  const cooldownHorse: TrainableHorseView = {
     id: 2,
     name: 'Storm',
     age: 7,
@@ -52,7 +52,7 @@ describe('EligibilityIndicator', () => {
   };
 
   // Horse on cooldown beyond a week
-  const longCooldownHorse: Horse = {
+  const longCooldownHorse: TrainableHorseView = {
     id: 3,
     name: 'Blaze',
     age: 8,
@@ -62,7 +62,7 @@ describe('EligibilityIndicator', () => {
   };
 
   // Too young horse (under 3)
-  const youngHorse: Horse = {
+  const youngHorse: TrainableHorseView = {
     id: 4,
     name: 'Foal',
     age: 2,
@@ -72,7 +72,7 @@ describe('EligibilityIndicator', () => {
   };
 
   // Too old horse (over 20)
-  const oldHorse: Horse = {
+  const oldHorse: TrainableHorseView = {
     id: 5,
     name: 'Elder',
     age: 21,
@@ -82,7 +82,7 @@ describe('EligibilityIndicator', () => {
   };
 
   // Horse at exact minimum age (3)
-  const minAgeHorse: Horse = {
+  const minAgeHorse: TrainableHorseView = {
     id: 6,
     name: 'Junior',
     age: 3,
@@ -92,7 +92,7 @@ describe('EligibilityIndicator', () => {
   };
 
   // Horse at exact maximum age (20)
-  const maxAgeHorse: Horse = {
+  const maxAgeHorse: TrainableHorseView = {
     id: 7,
     name: 'Senior',
     age: 20,
@@ -102,7 +102,7 @@ describe('EligibilityIndicator', () => {
   };
 
   // Horse with cooldown in the past (should be eligible)
-  const pastCooldownHorse: Horse = {
+  const pastCooldownHorse: TrainableHorseView = {
     id: 8,
     name: 'Available',
     age: 6,
@@ -385,7 +385,7 @@ describe('EligibilityIndicator', () => {
     });
 
     it('should display "1 day" (singular) for 1 day cooldown', () => {
-      const oneDayCooldownHorse: Horse = {
+      const oneDayCooldownHorse: TrainableHorseView = {
         ...readyHorse,
         trainingCooldown: new Date('2026-01-31T12:00:00Z'), // 1 day in future
       };
@@ -478,7 +478,7 @@ describe('EligibilityIndicator', () => {
 
     it('should handle missing optional props gracefully', () => {
       // Horse with minimal data
-      const minimalHorse: Horse = {
+      const minimalHorse: TrainableHorseView = {
         id: 10,
         name: 'Minimal',
         age: 5,
@@ -490,7 +490,7 @@ describe('EligibilityIndicator', () => {
     });
 
     it('should handle horse with undefined cooldown', () => {
-      const undefinedCooldownHorse: Horse = {
+      const undefinedCooldownHorse: TrainableHorseView = {
         id: 11,
         name: 'NoCooldown',
         age: 6,
@@ -502,7 +502,7 @@ describe('EligibilityIndicator', () => {
     });
 
     it('should handle horse with cooldown as string', () => {
-      const stringCooldownHorse: Horse = {
+      const stringCooldownHorse: TrainableHorseView = {
         id: 12,
         name: 'StringCooldown',
         age: 6,
@@ -515,7 +515,7 @@ describe('EligibilityIndicator', () => {
     });
 
     it('should handle zero age horse', () => {
-      const zeroAgeHorse: Horse = {
+      const zeroAgeHorse: TrainableHorseView = {
         id: 13,
         name: 'Newborn',
         age: 0,
@@ -526,7 +526,7 @@ describe('EligibilityIndicator', () => {
     });
 
     it('should handle very old horse (age 100)', () => {
-      const veryOldHorse: Horse = {
+      const veryOldHorse: TrainableHorseView = {
         id: 14,
         name: 'Ancient',
         age: 100,
@@ -622,7 +622,7 @@ describe('EligibilityIndicator', () => {
 
 describe('EligibilityIndicator when the server refuses a horse (Equoria-du9bn)', () => {
   it('shows "Not Fit to Train", never "Ready to Train", for a horse with a server refusal', () => {
-    const unwell: Horse = {
+    const unwell: TrainableHorseView = {
       id: 9,
       name: 'Unwell',
       age: 8,

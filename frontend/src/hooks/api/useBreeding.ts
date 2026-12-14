@@ -23,13 +23,9 @@ export const useBreedFoal = () => {
 
   return useMutation<BreedResponse, ApiError, BreedRequest>({
     mutationFn: (payload) => breedingApi.breedFoal(payload),
-    onSuccess: (data) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: breedingKeys.pairs });
       queryClient.invalidateQueries({ queryKey: ['horses'] });
-      if (data.foalId) {
-        queryClient.invalidateQueries({ queryKey: breedingKeys.foal(data.foalId) });
-        queryClient.invalidateQueries({ queryKey: breedingKeys.development(data.foalId) });
-      }
     },
   });
 };

@@ -2,9 +2,9 @@
  * Shared types for HorseDetailPage and its lazy-loaded tab sub-panels.
  *
  * These are the local-to-page types that the tab components need. They are
- * a superset of the canonical types/horse.ts (which reflects the list API).
- * The detail page uses its own Horse interface because the detail API returns
- * additional fields (parentIds, tack, feed-system fields, etc.).
+ * the detail endpoint's own `Horse` interface. It includes fields beyond the
+ * list DTO (parentIds, tack, feed-system fields, etc.) without pretending that
+ * every horse endpoint shares one entity-wide shape.
  */
 
 import type { HealthBand } from '@/lib/healthWords';
