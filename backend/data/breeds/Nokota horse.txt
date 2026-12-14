@@ -3,9 +3,11 @@
 -- Black 40.5 / Chestnut 10. One small step toward black, the Conservancy's characteristic coat with Blue Roan and Gray:
 -- the black pair a/a rises 0.40 -> 0.45 (4.5 points of all base colors, under the five-point cap) and the other Agouti
 -- weights keep their old proportions, so the Seal Brown split of the bay family is unchanged. No other key moved.
--- Not changed, and why: no Frame (O_FrameOvero) until Stacey rules on it (the Conservancy describes Frame Overos by
--- sight, no Nokota EDNRB test; Q-DESK-703 forbids inferring Frame from a generic overo); no Tobiano (the Conservancy
--- calls it a crossbreeding outcome); the 15% Gray and 42% Roan stay.
+-- Frame Overo (Equoria-zzaox, Q-DESK-763): the Conservancy's Nokota Type page calls frame overos, with sabinos,
+-- characteristic of the breed, and its registry makes every stallion owner report a Lethal White Overo test, so Frame
+-- is allowed. No source gives a share; rough estimate: one copy (O/n) in 5 of 100 founders, a minority pattern behind
+-- blue roan, black and gray. O/O (lethal white) is disallowed and never rolled.
+-- Not changed, and why: no Tobiano (the Conservancy calls it a crossbreeding outcome); the 15% Gray and 42% Roan stay.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Nokota horse', 'Endurance', $json${
   "allowedAlleles": {
@@ -53,7 +55,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "to/to"
     ],
     "O_FrameOvero": [
-      "n/n"
+      "n/n",
+      "O/n"
     ],
     "SB1_Sabino1": [
       "n/n",
@@ -81,7 +84,11 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n"
     ]
   },
-  "disallowedCombinations": {},
+  "disallowedCombinations": {
+    "O_FrameOvero": [
+      "O/O"
+    ]
+  },
   "alleleWeights": {
     "E_Extension": {
       "e/e": 0.1,
@@ -127,7 +134,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "to/to": 1
     },
     "O_FrameOvero": {
-      "n/n": 1
+      "n/n": 0.95,
+      "O/n": 0.05
     },
     "SB1_Sabino1": {
       "n/n": 0.92,

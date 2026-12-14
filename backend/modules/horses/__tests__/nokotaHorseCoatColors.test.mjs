@@ -11,8 +11,12 @@
  * New contract: one step toward Black, under the five-point cap: a/a 0.40 -> 0.45 (Black 36 -> 40.5, Bay family
  * 54 -> 49.5), the other Agouti weights scaled by 0.55 / 0.6 so the Seal Brown split of the bay family stays the same;
  * the derived bay-to-black mean is 549 (generator rule). Roan 0.42, Gray 0.15, Cream, Dun, Sabino 1, the markings and
- * every other key are untouched. No Frame and no Tobiano: the Conservancy describes Frame Overos by sight with no
- * Nokota test (Q-DESK-703), and calls Tobiano a crossbreeding outcome; Frame is queued for the owner.
+ * every other key are untouched. No Tobiano: the Conservancy calls it a crossbreeding outcome.
+ *
+ * Frame Overo (Equoria-zzaox, Q-DESK-763): the Conservancy's Nokota Type page lists frame overos, with sabinos, as
+ * characteristic of the breed, and its registry requires every stallion owner to report a Lethal White Overo test, so
+ * Frame is allowed. No source gives a share; the rough estimate is one copy (O/n) in 5 of 100 founders, a minority
+ * pattern behind blue roan, black and gray. O/O (lethal white) is disallowed and never rolled.
  *
  * Drives the real generator and color engine with the real seed profile and a fixed seed.
  */
@@ -37,11 +41,14 @@ const sealShare = old['At/At'] + old['At/a']; // of all Agouti weight, old
 const oldBlackBase = extensionDominant * old['a/a'];
 const oldBayFamilyBase = extensionDominant * (1 - old['a/a']);
 
-describe('Nokota horse coat colors (Equoria-0j9ot)', () => {
+describe('Nokota horse coat colors (Equoria-0j9ot, Equoria-zzaox)', () => {
   let profile;
   const genotypeCounts = new Map();
   const names = new Map();
   let offList = 0;
+  let frameCopies = 0;
+  let doubleFrame = 0;
+  let frameNamed = 0;
 
   beforeAll(() => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Nokota horse.txt'));
@@ -54,6 +61,15 @@ describe('Nokota horse coat colors (Equoria-0j9ot)', () => {
         if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
           offList++;
         }
+      }
+      if (genotype.O_FrameOvero === 'O/n') {
+        frameCopies++;
+      }
+      if (genotype.O_FrameOvero === 'O/O') {
+        doubleFrame++;
+      }
+      if (phenotype.hasFrameOvero) {
+        frameNamed++;
       }
       const black = genotype.E_Extension !== 'e/e' && genotype.A_Agouti === 'a/a';
       const chestnut = genotype.E_Extension === 'e/e';
@@ -108,15 +124,28 @@ describe('Nokota horse coat colors (Equoria-0j9ot)', () => {
     expect(Math.abs(bayFamily - oldBayFamilyBase)).toBeLessThanOrEqual(cap);
   });
 
-  it('leaves Gray, Roan, Cream, Dun, Sabino 1 and the markings alone, and adds no Frame or Tobiano', () => {
+  it('leaves Gray, Roan, Cream, Dun, Sabino 1 and the markings alone, and adds no Tobiano', () => {
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.85, 'G/g': 0.15 });
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.58, 'Rn/rn': 0.42 });
     expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.96, 'n/Cr': 0.04 });
     expect(profile.alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 0.92, 'SB1/n': 0.08 });
-    expect(profile.allowedAlleles.O_FrameOvero).toEqual(['n/n']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
     expect(profile.markingBias.legsGeneralProbability).toBe(0.5);
     expect(names.get('GRAY') / rolls).toBeGreaterThan(0.145);
     expect(names.get('GRAY') / rolls).toBeLessThan(0.155);
+  });
+
+  it('allows Frame Overo as one copy only: O/n at 5 of 100 founders, O/O disallowed (Q-DESK-763)', () => {
+    expect(profile.allowedAlleles.O_FrameOvero).toEqual(['n/n', 'O/n']);
+    expect(profile.alleleWeights.O_FrameOvero).toEqual({ 'n/n': 0.95, 'O/n': 0.05 });
+    expect(profile.disallowedCombinations).toEqual({ O_FrameOvero: ['O/O'] });
+  });
+
+  it('rolls Frame at about 5 per cent of founders and never a double copy', () => {
+    expect(doubleFrame).toBe(0);
+    const share = frameCopies / rolls;
+    expect(share).toBeGreaterThan(0.047);
+    expect(share).toBeLessThan(0.053);
+    expect(frameNamed).toBeGreaterThan(0);
   });
 });

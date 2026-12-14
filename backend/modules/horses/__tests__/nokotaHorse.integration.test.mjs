@@ -1,6 +1,6 @@
 /**
- * Nokota horse against the real database (Equoria-0j9ot, Q-DESK-682 B): one breed data set. The
- * database row is the seed file; migration 20261217590000 turns the prior row into the seed, run twice.
+ * Nokota horse against the real database (Equoria-0j9ot, Q-DESK-682 B; Equoria-zzaox, Q-DESK-763): one breed data set. The
+ * database row is the seed file; migrations 20261217590000 and 20261217660000 turn the prior row into the seed, run twice.
  * Real DB (equoria_test or its private lane), no mocks.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -15,22 +15,12 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedName = 'Nokota horse';
-const migrationSql = readFileSync(
-  join(
-    here,
-    '..',
-    '..',
-    '..',
-    '..',
-    'packages',
-    'database',
-    'prisma',
-    'migrations',
-    '20261217590000_nokota_horse_black_step',
-    'migration.sql',
-  ),
-  'utf8',
-);
+const migrationPath = dir =>
+  join(here, '..', '..', '..', '..', 'packages', 'database', 'prisma', 'migrations', dir, 'migration.sql');
+const migrationSqls = [
+  readFileSync(migrationPath('20261217590000_nokota_horse_black_step'), 'utf8'),
+  readFileSync(migrationPath('20261217660000_nokota_horse_frame_overo'), 'utf8'),
+];
 const { profile, defaultTrait } = parseBreedSourceFile(
   readFileSync(join(here, '..', '..', '..', 'data', 'breeds', 'Nokota horse.txt'), 'utf8'),
   'Nokota horse.txt',
@@ -48,6 +38,10 @@ const priorProfile = () => {
     'At/a': 0.08,
   };
   previous.appearanceTendencyMeans.bayBlackDistribution = { value: 548, status: 'derived' };
+  // Before Equoria-zzaox: no Frame Overo (Q-DESK-763 admits it).
+  previous.allowedAlleles.O_FrameOvero = ['n/n'];
+  previous.alleleWeights.O_FrameOvero = { 'n/n': 1 };
+  previous.disallowedCombinations = {};
   return previous;
 };
 
@@ -82,13 +76,22 @@ describe('Nokota horse in the real database (Equoria-0j9ot)', () => {
     expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 549, status: 'derived' });
   });
 
+  it('stores Frame Overo as one copy only, with the lethal double copy disallowed (Q-DESK-763)', () => {
+    const { allowedAlleles, alleleWeights, disallowedCombinations } = row.breedGeneticProfile;
+    expect(allowedAlleles.O_FrameOvero).toEqual(['n/n', 'O/n']);
+    expect(alleleWeights.O_FrameOvero).toEqual({ 'n/n': 0.95, 'O/n': 0.05 });
+    expect(disallowedCombinations.O_FrameOvero).toEqual(['O/O']);
+  });
+
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
         (${breedName}, ${JSON.stringify(priorProfile())}::jsonb), ('otherBreed', '{}'::jsonb)`;
       for (let pass = 0; pass < 2; pass++) {
-        await tx.$executeRawUnsafe(migrationSql);
+        for (const sql of migrationSqls) {
+          await tx.$executeRawUnsafe(sql);
+        }
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
           { name: breedName, breedGeneticProfile: profile },
@@ -105,10 +108,15 @@ describe('Nokota horse in the real database (Equoria-0j9ot)', () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       await tx.$executeRaw`INSERT INTO "breeds" VALUES (${breedName}, ${JSON.stringify({ booleanModifiersPrevalence: profile.booleanModifiersPrevalence, ...optional })}::jsonb)`;
-      await tx.$executeRawUnsafe(migrationSql);
+      for (const sql of migrationSqls) {
+        await tx.$executeRawUnsafe(sql);
+      }
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
       expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
       expect(result.breedGeneticProfile.alleleWeights.A_Agouti).toEqual(profile.alleleWeights.A_Agouti);
+      expect(result.breedGeneticProfile.alleleWeights.O_FrameOvero).toEqual(profile.alleleWeights.O_FrameOvero);
+      expect(result.breedGeneticProfile.allowedAlleles.O_FrameOvero).toEqual(profile.allowedAlleles.O_FrameOvero);
+      expect(result.breedGeneticProfile.disallowedCombinations).toEqual(profile.disallowedCombinations);
     });
   });
 
@@ -117,7 +125,9 @@ describe('Nokota horse in the real database (Equoria-0j9ot)', () => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
         (${breedName}, NULL), (${breedName}, 'null'::jsonb), (${breedName}, '[]'::jsonb), (${breedName}, '"legacy"'::jsonb)`;
-      expect(await tx.$executeRawUnsafe(migrationSql)).toBe(0);
+      for (const sql of migrationSqls) {
+        expect(await tx.$executeRawUnsafe(sql)).toBe(0);
+      }
     });
   });
 
