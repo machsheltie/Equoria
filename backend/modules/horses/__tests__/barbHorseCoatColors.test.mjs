@@ -17,10 +17,14 @@
  * plain coat of a non-Grey, non-Roan, non-Dun, non-Cream horse is 0.55 x 0.96 x 0.92 x 0.995 = 0.4833 of founders
  * (0.4858 before the Cream copy), times the base share: Chestnut e/e 0.28, Bay E_ with A/A, A/a or A/At 0.4458, Seal
  * Brown E_ with At/At or At/a 0.0726, Black E_ with a/a 0.2016. Per-shade tolerance is 0.15 points of the whole breed
- * on a 400000-roll stream (4 sd or more); Cream colors are 0.5 per cent of the plain coats, so their share
- * tolerance is 0.02 to 0.03 points (at least 5 sd). Palomino and Buckskin shades are checked within the family on a
- * stream that forces the family's loci through the real generator and namer (400000 rolls each, 0.15 points of the
- * family share; the stream is fixed by its seed).
+ * on a 600000-roll stream: 4.1 sd for Standard Bay (the widest share), 4.7 sd for Golden and Mahogany Bay, 5.1 sd for
+ * Red Chestnut, 5.9 sd for Light and Dark Chestnut, 5.4 sd for Fading and Nonfading Black and 5.2 sd for
+ * each Seal Brown shade. Cream colors are 0.5 per cent of the plain coats, so their share tolerance is 0.02 to 0.03
+ * points (at least 5 sd). Palomino, Buckskin and Smoky Black shades are checked within the family on streams that
+ * force the family's loci through the real generator and namer, each 2000000 rolls with a 0.15 point tolerance on
+ * the shade share: 5.7 sd (Palomino, a sixth), 4.9 sd (Buckskin, a quarter) and 4.2 sd (Smoky Black, a half). Each
+ * stream is fixed by its seed (20261219, 20261220, 20261221) and passes on five other seeds (checked by a scratch
+ * script, not committed).
  * Drives the real generator and color engine with the real seed profile and fixed seeds.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
@@ -34,13 +38,16 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Barb horse.txt');
-const rolls = 400000;
+const rolls = 600000;
 
-const familyRolls = 400000;
+// Forced-loci stream size: the 0.15 point shade tolerance is 5.7 sd (Palomino), 4.9 sd (Buckskin) and 4.2 sd
+// (Smoky Black) of the sampling error at 2000000 rolls.
+const familyRolls = 2000000;
+const genotypePool = 5000;
 const plainModifiers = { G_Gray: 'g/g', Rn_Roan: 'rn/rn', D_Dun: 'nd2/nd2' };
 
 // Rolls the real generator and namer with the given loci fixed (every other locus rolls as the seed says).
-const rollForced = (profile, forced, seed) => {
+const rollForced = (profile, forced, seed, key = 'colorName') => {
   const allowedAlleles = { ...profile.allowedAlleles };
   const alleleWeights = { ...profile.alleleWeights };
   for (const [locus, pair] of Object.entries({ ...plainModifiers, ...forced })) {
@@ -50,11 +57,14 @@ const rollForced = (profile, forced, seed) => {
   }
   const forcedProfile = { ...profile, allowedAlleles, alleleWeights };
   const rng = seededRng(seed);
+  // Real genotypes from the real generator (every other locus rolls as the seed says), then many real namer rolls on
+  // them: the namer rolls each shade by the seed's shade weights, and generating a genotype costs ten times more.
+  const pool = Array.from({ length: genotypePool }, () => generateGenotype(forcedProfile, rng));
   const forcedNames = new Map();
   for (let i = 0; i < familyRolls; i++) {
-    const genotype = generateGenotype(forcedProfile, rng);
-    const { colorName } = calculateBreedPhenotype(genotype, forcedProfile, rng);
-    forcedNames.set(colorName, (forcedNames.get(colorName) ?? 0) + 1);
+    const phenotype = calculateBreedPhenotype(pool[i % genotypePool], forcedProfile, rng);
+    const label = key === 'shade' ? `${phenotype.colorName}|${phenotype.shade}` : phenotype.colorName;
+    forcedNames.set(label, (forcedNames.get(label) ?? 0) + 1);
   }
   return forcedNames;
 };
@@ -98,8 +108,9 @@ describe('Barb horse rare Palomino (Equoria-1ipcy)', () => {
     familyStreams = {
       palomino: rollForced(profile, { E_Extension: 'e/e', A_Agouti: 'a/a', Cr_Cream: 'n/Cr' }, 20261219),
       buckskin: rollForced(profile, { E_Extension: 'E/e', A_Agouti: 'A/a', Cr_Cream: 'n/Cr' }, 20261220),
+      smoky: rollForced(profile, { E_Extension: 'E/E', A_Agouti: 'a/a', Cr_Cream: 'n/Cr' }, 20261221, 'shade'),
     };
-  }, 120000);
+  }, 150000);
 
   const share = count => (count / rolls) * 100;
   const nameShare = name => share(names.get(name) ?? 0);
@@ -235,6 +246,16 @@ describe('Barb horse rare Palomino (Equoria-1ipcy)', () => {
     expect([...buckskin.keys()].sort()).toEqual([...shades].sort());
     for (const name of shades) {
       near(name, ((buckskin.get(name) ?? 0) / total) * 100, 25, 0.15);
+    }
+  });
+
+  it('rolls both Smoky Black shades within 0.15 points of half of the Smoky Black family', () => {
+    const smoky = familyStreams.smoky;
+    const total = [...smoky.values()].reduce((sum, n) => sum + n, 0);
+    const shades = ['Smoky Black|faded', 'Smoky Black|rich chocolate'];
+    expect([...smoky.keys()].sort()).toEqual([...shades].sort());
+    for (const name of shades) {
+      near(name, ((smoky.get(name) ?? 0) / total) * 100, 50, 0.15);
     }
   });
 
