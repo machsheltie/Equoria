@@ -5,8 +5,10 @@
  * bulanaya (bay lightened to golden or sandy, black points), which the game calls Buckskin.
  * New contract (Q-DESK-781 A; rate follows Q-DESK-681 A and the Q-DESK-693 single-Cream precedent): one Cream copy
  * (n/Cr) on 1 in 200 founders, never a double copy. Buckskin follows on a bay base; the same single copy turns a
- * chestnut founder Palomino and a black founder Smoky Black, which is an open point for the owner. Every other locus
- * and the plain coat weights are unchanged.
+ * chestnut founder Palomino and a black founder Smoky Black; the owner approved that side effect (Q-DESK-785 A,
+ * 2026-12-14: "Novokirghiz cream at 1 in 200 is fine as built; the very few Palomino and Smoky Black horses it also
+ * makes are all right"). The same copy makes a Seal Brown founder Seal Buckskin, and with one Dun copy Seal Brown
+ * Dunskin. Every other locus and the plain coat weights are unchanged.
  *
  * Tolerance is at least 5 standard deviations of the sampling error (400000 rolls, sd 0.011 points at 0.5 per cent).
  * Drives the real generator and color engine with the real seed profile and a fixed seed.
@@ -95,6 +97,23 @@ describe('Novokirghiz rare Buckskin (Equoria-1joja)', () => {
     };
     const phenotype = calculateBreedPhenotype(genotype, profile, seededRng(1));
     expect(phenotype.colorName).toMatch(/Buckskin/);
+  });
+
+  it('names every modifier on the Seal Brown base by its own name', () => {
+    const seal = {
+      ...generateGenotype(profile, () => 0.5),
+      E_Extension: 'E/e',
+      A_Agouti: 'At/a',
+      G_Gray: 'g/g',
+      D_Dun: 'nd2/nd2',
+      Rn_Roan: 'rn/rn',
+      Cr_Cream: 'n/n',
+    };
+    const nameOf = changes => calculateBreedPhenotype({ ...seal, ...changes }, profile, seededRng(1)).colorName;
+    expect(nameOf({ Rn_Roan: 'Rn/rn' })).toBe('Seal Brown Roan');
+    expect(nameOf({ D_Dun: 'D/nd1' })).toBe('Seal Dun');
+    expect(nameOf({ Cr_Cream: 'n/Cr' })).toBe('Seal Buckskin');
+    expect(nameOf({ Cr_Cream: 'n/Cr', D_Dun: 'D/nd1' })).toBe('Seal Brown Dunskin');
   });
 
   it('gives Palomino, Buckskin and Smoky Black their own shade sets', () => {
