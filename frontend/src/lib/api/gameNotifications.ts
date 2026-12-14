@@ -60,7 +60,12 @@ export interface GroomRetiredNotificationPayload {
   horses: GroomRetiredHorse[];
 }
 
-export type GameNotificationType = 'statGain' | 'foalBorn' | 'groomRetired' | string;
+export type GameNotificationType =
+  | 'statGain'
+  | 'foalBorn'
+  | 'groomRetired'
+  | 'groomRetiring'
+  | string;
 
 export interface GameNotification {
   id: string;

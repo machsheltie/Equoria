@@ -670,6 +670,11 @@
       "reason": "processRetirement(groomId, ...): retires the one groom handed."
     },
     {
+      "name": "sendAdvanceRetirementNoticeIfDue",
+      "files": ["backend/modules/grooms/services/groomRetirementService.mjs"],
+      "reason": "sendAdvanceRetirementNoticeIfDue(groomId): checks and records the one-week advance retirement notice for the single groom handed."
+    },
+    {
       "name": "autoCreateLegacyOnRetirement",
       "files": ["backend/modules/grooms/services/groomLegacyService.mjs"],
       "reason": "autoCreateLegacyOnRetirement(retiredGroom): writes the one retired groom's legacy row."

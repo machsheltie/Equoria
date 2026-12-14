@@ -91,6 +91,12 @@ const fieldRules = Object.freeze([
   { key: 'Horse.hungerSince', table: 'horses', column: 'hungerSince' },
   { key: 'Rider.freeAgentSince', table: 'riders', column: 'freeAgentSince' },
   {
+    key: 'GroomRetirementSchedule.noticeSentAt',
+    table: 'groom_retirement_schedules',
+    column: 'noticeSentAt',
+    id: 'groomId',
+  },
+  {
     key: 'RiderRetirementSchedule.noticeSentAt',
     table: 'rider_retirement_schedules',
     column: 'noticeSentAt',

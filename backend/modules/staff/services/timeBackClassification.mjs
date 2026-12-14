@@ -47,6 +47,7 @@ export const pastEventFields = Object.freeze([
   // Owner ruling q383 (2026-11-18).
   'Horse.hungerSince',
   'Rider.freeAgentSince',
+  'GroomRetirementSchedule.noticeSentAt',
   'RiderRetirementSchedule.noticeSentAt',
   'Horse.traitRevealCompletedAt',
 ]);

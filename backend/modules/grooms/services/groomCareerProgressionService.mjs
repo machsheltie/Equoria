@@ -33,6 +33,7 @@ import {
   ensureRetirementDrawn,
   checkRetirementEligibility,
   processRetirement,
+  sendAdvanceRetirementNoticeIfDue,
 } from './groomRetirementService.mjs';
 
 /**
@@ -107,7 +108,8 @@ export async function processWeeklyCareerProgression(userId = null) {
         await incrementCareerWeeks(groom.id);
         results.processed++;
 
-        // Retire if the groom has reached its hidden retirement age.
+        // Retire if the groom has reached its hidden retirement age; otherwise send
+        // the one-week advance notice if this groom retires on the next pass.
         const eligibility = await checkRetirementEligibility(groom.id);
         if (eligibility.eligible) {
           await processRetirement(groom.id, eligibility.reason);
@@ -124,6 +126,8 @@ export async function processWeeklyCareerProgression(userId = null) {
           });
 
           logger.info(`Groom ${groom.name} (ID: ${groom.id}) retired: ${eligibility.reason}`);
+        } else {
+          await sendAdvanceRetirementNoticeIfDue(groom.id);
         }
       } catch (error) {
         logger.error(`Error processing groom ${groom.id}:`, error);

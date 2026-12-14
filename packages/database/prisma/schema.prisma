@@ -685,15 +685,18 @@ model Groom {
 ///   Prisma does not read. Read that before touching the migration.
 model GroomRetirementSchedule {
   /// One schedule per groom; the groom id IS the primary key.
-  groomId       Int      @id
+  groomId       Int       @id
   /// The career age at which the game retires this groom. Drawn once,
   /// uniformly at random from [50, 65] inclusive, and never recomputed.
   retirementAge Int
+  /// When the one-week retirement notice was sent (null until it is). Claimed
+  /// with a guarded update so the notice is sent exactly once.
+  noticeSentAt  DateTime?
   /// When the schedule was drawn (at hire for grooms hired after Equoria-m9lz1;
   /// at the first weekly career pass for grooms that predate it).
-  assignedAt    DateTime @default(now())
+  assignedAt    DateTime  @default(now())
 
-  groom         Groom    @relation(fields: [groomId], references: [id], onDelete: Cascade)
+  groom         Groom     @relation(fields: [groomId], references: [id], onDelete: Cascade)
 
   @@map("groom_retirement_schedules")
 }

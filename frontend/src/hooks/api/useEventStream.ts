@@ -39,6 +39,7 @@ const streamUrl = `${apiBaseUrl}/api/v1/events/stream`;
  *   - forumReply             (forumController — reply to a thread the user authored, Equoria-pwwuz/il1e4)
  *   - clubLeadershipTransferred (clubController — you were promoted to club president, Equoria-pwwuz)
  *   - groomRetired           (groomRetirementService — a groom reached their hidden retirement age, Equoria-m9lz1)
+ *   - groomRetiring          (groomRetirementService — a groom retires within a week, Equoria-ewzgt)
  *   - riderRetiring          (riderRetirementService — a rider retires within a week, Equoria-or2ua)
  *
  * Per the SSE spec, a frame with `event: <name>` dispatches ONLY to
@@ -58,6 +59,8 @@ export const sseEventNames = [
   'forumReply',
   'clubLeadershipTransferred',
   'groomRetired',
+  // Equoria-ewzgt: the one-week notice before a groom retires.
+  'groomRetiring',
   // Equoria-or2ua: the one-week notice before a rider retires.
   'riderRetiring',
   // Equoria-ypb7d.3: the two moments the weekly groom fee creates. Named events
@@ -92,7 +95,7 @@ export const sseEventNames = [
  *                          on any other week's silent debit — refresh it.
  *
  * Explicitly NOT included: statGain, foalBorn, competitionStatGain,
- * forumReply, clubLeadershipTransferred, groomRetired, riderRetiring, groomReleased —
+ * forumReply, clubLeadershipTransferred, groomRetired, groomRetiring, riderRetiring, groomReleased —
  * none of their producers touch User.money.
  */
 const moneyEventNames = new Set<(typeof sseEventNames)[number]>([

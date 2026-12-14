@@ -100,6 +100,7 @@ describe('useEventStream — money events invalidate the balance (Equoria-bvddn.
     'competitionStatGain',
     'clubLeadershipTransferred',
     'groomRetired',
+    'groomRetiring',
     'groomReleased',
   ])('does NOT invalidate ["profile"] for the non-money event "%s"', (eventName) => {
     const qc = new QueryClient();

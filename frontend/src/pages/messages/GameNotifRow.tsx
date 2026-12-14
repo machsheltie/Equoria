@@ -346,24 +346,29 @@ const StaffTicketUpdateRow: React.FC<{ notif: GameNotification }> = ({ notif }) 
 };
 
 /**
- * Equoria-or2ua: the one-week notice before a rider retires (owner ruling
- * 2026-10-23). It names the rider and the horses that ride with them. The
- * payload carries no age and no countdown, and this row invents none.
+ * Equoria-ewzgt (grooms) & Equoria-or2ua (riders, owner ruling 2026-10-23): the
+ * one-week notice before a staff member retires. Names the staff member and the
+ * horses they serve. The payload carries no age and no countdown, and this row
+ * invents none.
  */
-const RiderRetiringRow: React.FC<{ notif: GameNotification }> = ({ notif }) => {
+const StaffRetiringRow: React.FC<{ notif: GameNotification; kind: 'groom' | 'rider' }> = ({
+  notif,
+  kind,
+}) => {
   const p = notif.payload ?? {};
-  const riderName = typeof p.riderName === 'string' ? p.riderName : 'One of your riders';
+  const nameKey = kind === 'groom' ? 'groomName' : 'riderName';
+  const name = typeof p[nameKey] === 'string' ? (p[nameKey] as string) : `One of your ${kind}s`;
   const horseNames = retiredGroomHorseNames(p);
   const withHorses =
-    horseNames.length > 0 ? ` ${speakHorseNames(horseNames)} will need a new rider.` : '';
+    horseNames.length > 0 ? ` ${speakHorseNames(horseNames)} will need a new ${kind}.` : '';
   return (
     <GameNotifShell
       notif={notif}
       iconBg="bg-[var(--role-warning-bg)]"
       emoji="🏵️"
-      badgeLabel="Rider Retiring"
+      badgeLabel={kind === 'groom' ? 'Groom Retiring' : 'Rider Retiring'}
       badgeVariant="warning"
-      title={riderName}
+      title={name}
       body={<p>Retires within the week.{withHorses} Hire a replacement while there is time.</p>}
     />
   );
@@ -560,8 +565,10 @@ export const GameNotifRow: React.FC<{ notif: GameNotification }> = ({ notif }) =
       return <FoalBornRow notif={notif} />;
     case 'groomRetired':
       return <GroomRetiredRow notif={notif} />;
+    case 'groomRetiring':
+      return <StaffRetiringRow notif={notif} kind="groom" />;
     case 'riderRetiring':
-      return <RiderRetiringRow notif={notif} />;
+      return <StaffRetiringRow notif={notif} kind="rider" />;
     case 'groomFeeUnpaid':
       return <StaffPayRow notif={notif} kind="groom" event="unpaid" />;
     case 'groomReleased':

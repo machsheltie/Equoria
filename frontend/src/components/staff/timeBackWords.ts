@@ -31,6 +31,7 @@ const fieldWords: Record<string, string> = {
   'FoalDevelopment.finalDayEvaluatedAt': 'foals’ last development days',
   'Rider.feeUnpaidSince': 'unpaid rider fees',
   'Rider.freeAgentSince': 'riders’ times as free agents',
+  'GroomRetirementSchedule.noticeSentAt': 'groom retirement notices',
   'RiderRetirementSchedule.noticeSentAt': 'rider retirement notices',
   'HallOfFameRound.startsAt': 'Hall of Fame round openings',
   'HallOfFameRound.endsAt': 'Hall of Fame round closings',

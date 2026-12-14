@@ -109,6 +109,7 @@ import { engagementEndReasons, endEngagementTx } from './groomEngagementService.
 // this file's explanations stop being trimmed to fit the 600-line cap.
 import {
   buildRetirementNotices,
+  buildAdvanceRetirementNotices,
   reportUnattributedHorses,
 } from './groomRetirementNoticeService.mjs';
 
@@ -149,6 +150,9 @@ export const careerConstants = {
 
 /** The notification type the game emits in the week a groom retires. */
 export const groomRetiredNotificationType = 'groomRetired';
+
+/** The notification type players receive one week before a groom retires. */
+export const groomRetiringNotificationType = 'groomRetiring';
 
 /**
  * Advance the groom's age by one game-year.
@@ -505,12 +509,79 @@ export async function processRetirement(groomId, reason = null, voluntary = fals
   };
 }
 
+/**
+ * Send the one-week advance retirement notice for a groom who reaches its
+ * hidden retirement age on the next weekly pass (`age + 1 >= retirementAge`,
+ * while `age < retirementAge`). Idempotent via a guarded `updateMany` claim on
+ * `GroomRetirementSchedule.noticeSentAt: null` inside the same transaction as
+ * `createNotificationTx`. Never leaks the hidden age or a countdown.
+ *
+ * @param {number} groomId
+ * @returns {Promise<boolean>} true when this call sent the notice
+ */
+export async function sendAdvanceRetirementNoticeIfDue(groomId) {
+  const groom = await prisma.groom.findUnique({
+    where: { id: groomId },
+    select: {
+      id: true,
+      name: true,
+      userId: true,
+      retired: true,
+      careerWeeks: true,
+      startAge: true,
+      retirementSchedule: { select: { retirementAge: true, noticeSentAt: true } },
+    },
+  });
+  if (!groom || groom.retired) {
+    return false;
+  }
+  const retirementAge = groom.retirementSchedule?.retirementAge ?? null;
+  if (retirementAge === null || groom.retirementSchedule.noticeSentAt !== null) {
+    return false;
+  }
+  const age = groomAgeYears(groom);
+  if (age === null || age >= retirementAge || age + 1 < retirementAge) {
+    return false;
+  }
+
+  const committed = await prisma.$transaction(async tx => {
+    const claimed = await tx.groomRetirementSchedule.updateMany({
+      where: { groomId, noticeSentAt: null },
+      data: { noticeSentAt: new Date() },
+    });
+    if (claimed.count !== 1) {
+      return null;
+    }
+
+    const activeAssignments = await tx.groomAssignment.findMany({
+      where: { groomId, isActive: true },
+      select: { userId: true, foalId: true, foal: { select: { id: true, name: true } } },
+    });
+    const notices = buildAdvanceRetirementNotices({ groomId, groom, activeAssignments });
+    for (const [recipientId, payload] of notices.payloadsByRecipient) {
+      await createNotificationTx(tx, recipientId, groomRetiringNotificationType, payload);
+    }
+    return [...notices.payloadsByRecipient.entries()];
+  });
+
+  if (!committed) {
+    return false;
+  }
+  for (const [recipientId, payload] of committed) {
+    finalizeNotificationAfterCommit(recipientId, groomRetiringNotificationType, payload);
+  }
+  logger.info(`[groomRetirementService] Sent one-week retirement notice for groom ${groomId}`);
+  return true;
+}
+
 export default {
   incrementCareerWeeks,
   ensureRetirementDrawn,
   checkRetirementEligibility,
   processRetirement,
+  sendAdvanceRetirementNoticeIfDue,
   retirementReasons,
   careerConstants,
   groomRetiredNotificationType,
+  groomRetiringNotificationType,
 };

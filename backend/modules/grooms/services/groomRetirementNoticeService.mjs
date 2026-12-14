@@ -109,6 +109,28 @@ export function buildRetirementNotices({
 }
 
 /**
+ * Every recipient's one-week advance retirement notice payload, in recipient
+ * order (Equoria-ewzgt). Names the groom and that player's actively assigned
+ * horses only — never the hidden retirement age or a countdown.
+ *
+ * @param {{groomId: number, groom: Object, activeAssignments: Object[]}} input
+ * @returns {{recipientIds: string[], payloadsByRecipient: Map<string, Object>}}
+ */
+export function buildAdvanceRetirementNotices({ groomId, groom, activeAssignments }) {
+  const recipientIds = retirementNoticeRecipients(groom, activeAssignments);
+  const payloadsByRecipient = new Map();
+  for (const recipientId of recipientIds) {
+    const horses = horsesForRecipient(groom, activeAssignments, recipientId);
+    payloadsByRecipient.set(recipientId, {
+      groomId,
+      groomName: groom.name,
+      horses,
+    });
+  }
+  return { recipientIds, payloadsByRecipient };
+}
+
+/**
  * A HORSE WHOSE OWNER WAS NOT TOLD, in either shape: nobody could be notified
  * at all, or an ending assignment landed on no recipient's list. Both are
  * claims about DATA (`GroomAssignment.userId` vs `Groom.userId`), so both are

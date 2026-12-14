@@ -469,6 +469,71 @@ describe('Equoria-m9lz1 — the game path retires, preserves history, and notifi
 
   afterEach(() => cleanup.run(), 60000);
 
+  it('shows the owner the advance notice only at the one-week boundary, idempotently, and still retires on time', async () => {
+    cleanup.add(
+      () =>
+        prisma.staffCareerTick.deleteMany({
+          where: { staffKind: 'groom', staffId: { in: [groom.id, youngGroom.id] } },
+        }),
+      'career ticks',
+    );
+    await prisma.groom.update({
+      where: { id: groom.id },
+      data: { careerWeeks: retirementAge - fixtureStartAge - 3 },
+    });
+    const read = (path, token = owner.token) =>
+      request(app).get(path).set('Authorization', `Bearer ${token}`).set('Origin', ORIGIN);
+    const inbox = '/api/v1/users/me/game-notifications';
+
+    // Two weeks before retirement: no advance notice, no leak.
+    const early = await processWeeklyCareerProgression(owner.id);
+    expect(early.errors).toEqual([]);
+    expect(early.retired).toBe(0);
+    const before = await read(inbox);
+    expect(before.status).toBe(200);
+    expect(before.body.data.notifications).toEqual([]);
+
+    // One week before retirement (age === retirementAge - 1): single advance notice, still active.
+    const boundary = await processWeeklyCareerProgression(owner.id);
+    expect(boundary.errors).toEqual([]);
+    expect(boundary.retired).toBe(0);
+    const announced = await read(inbox);
+    expect(announced.status).toBe(200);
+    expect(announced.body.data.notifications).toEqual([
+      expect.objectContaining({
+        type: 'groomRetiring',
+        payload: { groomId: groom.id, groomName: groom.name, horses: [{ id: horse.id, name: horse.name }] },
+      }),
+    ]);
+    expect(JSON.stringify(announced.body.data.notifications)).not.toMatch(
+      /retirementAge|retirementSchedule|noticeSentAt/i,
+    );
+    const stranger = await read(inbox, bystander.token);
+    expect(stranger.status).toBe(200);
+    expect(stranger.body.data.notifications).toEqual([]);
+
+    // Retry / re-evaluation at the same boundary is idempotent: no second advance notice.
+    await prisma.groom.update({
+      where: { id: groom.id },
+      data: { careerWeeks: retirementAge - fixtureStartAge - 2 },
+    });
+    const retry = await processWeeklyCareerProgression(owner.id);
+    expect(retry.errors).toEqual([]);
+    expect(retry.retired).toBe(0);
+    const afterRetry = await read(inbox);
+    expect(afterRetry.status).toBe(200);
+    expect(afterRetry.body.data.notifications.filter(n => n.type === 'groomRetiring')).toHaveLength(1);
+
+    // Next weekly pass reaches retirementAge: retires normally and emits groomRetired.
+    const retiredPass = await processWeeklyCareerProgression(owner.id);
+    expect(retiredPass.errors).toEqual([]);
+    expect(retiredPass.retired).toBe(1);
+    const afterRetire = await read(inbox);
+    expect(afterRetire.status).toBe(200);
+    expect(afterRetire.body.data.notifications.filter(n => n.type === 'groomRetiring')).toHaveLength(1);
+    expect(afterRetire.body.data.notifications.filter(n => n.type === groomRetiredNotificationType)).toHaveLength(1);
+  }, 120000);
+
   it('retires the groom that reached its age, ends assignments without deleting any, and notifies the owner', async () => {
     const result = await processWeeklyCareerProgression(owner.id);
 
