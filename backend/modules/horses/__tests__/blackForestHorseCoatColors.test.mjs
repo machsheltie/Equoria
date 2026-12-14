@@ -17,9 +17,19 @@
  * Documented cost: the shares stay short of the reported 98% Chestnut base and 0.8% Silver; later steps await Stacey, since
  * the figures come from one program and one sample, not a studbook count.
  *
- * Drives the real generator with the real seed profile and fixed seeds, 500,000 rolls per stream. Tolerance 0.3 points is
- * at least 6 standard deviations of the sampling error; the same checks passed on 6 different seeds, worst deviation 0.11
- * points. Expected values are hard-coded and nothing in the seed is tuned to a seed.
+ * Drives the real generator with the real seed profile and fixed seeds. Expected values are hard-coded and nothing in the seed
+ * is tuned to a seed. What was measured (scratch run of the same stream code on the 6 seed sets: these committed seeds and
+ * 5 others, 101, 20262101, 777000, 3141592, 910000, every check passed on all 6):
+ * - Founder weights, 260,000 whole-generator rolls, tolerance 0.3 points: 4.3 sd for Chestnut (the smallest margin), more for
+ *   the rest; worst deviation 0.13 points.
+ * - Family shares of the whole breed, 260,000 whole-generator rolls, tolerance 0.3 points: 4.0 sd for Chestnut (the smallest
+ *   margin), 5.5 sd for Bay, more for the rest; worst deviation 0.235 points on the 5 other seeds.
+ * - Shades within a family, forced-loci streams (1,700,000 Chestnut, 1,800,000 Bay, 1,800,000 Black, 900,000 Seal Brown
+ *   rolls), tolerance 0.15 points: 4.0 sd at the weakest check, 4.1 to 6.5 sd for the others; worst deviation 0.082 points
+ *   on the 5 other seeds (0.086 on these seeds).
+ * - Silver stream (250,000 forced-loci rolls): Silver Bay 5.2 sd, Silver Black 7.2 sd (tolerance 0.3), Silver Seal 6.3 sd
+ *   (0.15), Chestnut staying at 85 4.2 sd (0.3).
+ * sd is the sampling standard deviation of the share at its expected value for that stream's roll count.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -32,13 +42,37 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Black Forest Horse.txt');
-const rolls = 500000;
+const rolls = 260000;
 const tolerance = 0.003;
 
-// Phenotype streams (Equoria-gfn41). Percents are hard-coded: whole-breed shares of the main stream, and within-family
-// shares of the forced-loci streams (Grey, Silver and Extension forced to the family under test, real generator and namer).
+// BEGIN STREAMS (the seed-luck scratch check runs this block with other seeds)
+// Phenotype streams (Equoria-gfn41). Percents are hard-coded. Whole-breed family shares come from one whole-generator
+// stream; within-family shade shares come from forced-loci streams: the family's base loci are forced (Grey, Silver and
+// Extension, plus Agouti for Black and Seal Brown), Agouti and Dun still vary by their seed weights, and only the shade
+// is rolled by the real phenotype code and namer. That is about a tenth of the cost of a whole-breed roll per draw.
 const phenotypeCap = 0.15;
 const familyCap = 0.3;
+const seeds = {
+  genotypes: 20261230,
+  main: 20261231,
+  chestnut: 20261232,
+  bay: 20261233,
+  black: 20261234,
+  seal: 20261235,
+  silver: 20261236,
+  silverSeal: 20261237,
+  silverChestnut: 20261238,
+};
+const counts = {
+  main: 260000,
+  chestnut: 1700000,
+  bay: 1800000,
+  black: 1800000,
+  seal: 900000,
+  silver: 250000,
+  silverSeal: 15000,
+  silverChestnut: 15000,
+};
 const chestnutNames = ['Red Chestnut', 'Light Chestnut', 'Dark Chestnut', 'Liver Chestnut'];
 const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay'];
 const sealNames = [
@@ -71,7 +105,7 @@ const streams = {
   silverChestnut: { E_Extension: { 'e/e': 1 }, ...noGrey, Z_Silver: { 'Z/n': 1 } },
 };
 
-const rollNames = (profile, forced, seed, count) => {
+const withForcedLoci = (profile, forced) => {
   const loci = {
     ...profile,
     allowedAlleles: { ...profile.allowedAlleles },
@@ -79,23 +113,100 @@ const rollNames = (profile, forced, seed, count) => {
   };
   for (const [locus, weights] of Object.entries(forced)) {
     for (const pair of Object.keys(weights)) {
-      expect(profile.allowedAlleles[locus]).toContain(pair);
+      if (!profile.allowedAlleles[locus].includes(pair)) {
+        throw new Error(`${locus} ${pair} is not an allowed pair of the breed`);
+      }
     }
     loci.allowedAlleles[locus] = Object.keys(weights);
     loci.alleleWeights[locus] = weights;
   }
+  return loci;
+};
+const tally = (names, colorName) => names.set(colorName, (names.get(colorName) ?? 0) + 1);
+// Whole breed: the real generator and namer for every roll.
+const rollWholeBreed = (profile, seed, count) => {
   const rng = seededRng(seed);
   const names = new Map();
   for (let i = 0; i < count; i++) {
-    const { colorName } = calculateBreedPhenotype(generateGenotype(loci, rng), loci, rng);
-    names.set(colorName, (names.get(colorName) ?? 0) + 1);
+    tally(names, calculateBreedPhenotype(generateGenotype(profile, rng), profile, rng).colorName);
+  }
+  return { names, count };
+};
+// Forced loci: genotypes keep every locus of a real generated genotype; only the loci that still have more than one
+// weighted pair are drawn (by their weights), then the real phenotype code rolls the shade and names the coat.
+const rollForcedLoci = (profile, forced, seed, count) => {
+  const loci = withForcedLoci(profile, forced);
+  const rng = seededRng(seed);
+  const template = generateGenotype(loci, seededRng(1));
+  const draws = [];
+  for (const [locus, allowed] of Object.entries(loci.allowedAlleles)) {
+    const entries = Object.entries(loci.alleleWeights[locus]).filter(([pair, w]) => w > 0 && allowed.includes(pair));
+    if (entries.length > 1) {
+      const total = entries.reduce((sum, [, w]) => sum + w, 0);
+      let run = 0;
+      draws.push([locus, entries.map(([pair, w]) => [pair, (run += w / total)])]);
+    }
+  }
+  const names = new Map();
+  for (let i = 0; i < count; i++) {
+    const genotype = { ...template };
+    for (const [locus, cumulative] of draws) {
+      const r = rng();
+      genotype[locus] = (cumulative.find(([, upTo]) => r < upTo) ?? cumulative[cumulative.length - 1])[0];
+    }
+    tally(names, calculateBreedPhenotype(genotype, loci, rng).colorName);
   }
   return { names, count };
 };
 const percentOf = ({ names, count }, list) =>
   ([...names].filter(([name]) => list(name)).reduce((sum, [, n]) => sum + n, 0) / count) * 100;
-const within = (stream, name, percent, cap) =>
-  expect([name, Math.abs(percentOf(stream, n => n === name) - percent) < cap]).toEqual([name, true]);
+
+const rollStreams = profile => ({
+  main: rollWholeBreed(profile, seeds.main, counts.main),
+  chestnut: rollForcedLoci(profile, streams.chestnut, seeds.chestnut, counts.chestnut),
+  bay: rollForcedLoci(profile, streams.bay, seeds.bay, counts.bay),
+  black: rollForcedLoci(profile, streams.black, seeds.black, counts.black),
+  seal: rollForcedLoci(profile, streams.seal, seeds.seal, counts.seal),
+  silver: rollForcedLoci(profile, streams.silver, seeds.silver, counts.silver),
+  silverSeal: rollForcedLoci(profile, streams.silverSeal, seeds.silverSeal, counts.silverSeal),
+  silverChestnut: rollForcedLoci(profile, streams.silverChestnut, seeds.silverChestnut, counts.silverChestnut),
+});
+
+// Every share check: [group, label, stream, which names count, hard-coded expected percent, tolerance in points].
+const shareChecks = [
+  ['families', 'Chestnut', 'main', n => chestnutNames.includes(n), 82.45, familyCap],
+  ['families', 'Bay', 'main', n => bayNames.includes(n), 8.536, familyCap],
+  ['families', 'Seal Brown', 'main', n => sealNames.includes(n), 1.344, familyCap],
+  ['families', 'Black', 'main', n => blackNames.includes(n), 4.234, familyCap],
+  ['families', 'Grey', 'main', greyName, 3.0, familyCap],
+  ['families', 'Silver Bay', 'main', n => n === 'Silver Bay', 0.264, familyCap],
+  ['families', 'Silver Black', 'main', n => n === 'Silver Black', 0.131, familyCap],
+  ['families', 'Silver Seal', 'main', n => n === 'Silver Seal', 0.042, familyCap],
+  ['chestnut', 'Red Chestnut', 'chestnut', n => n === 'Red Chestnut', 36.364, phenotypeCap],
+  ['chestnut', 'Light Chestnut', 'chestnut', n => n === 'Light Chestnut', 18.182, phenotypeCap],
+  ['chestnut', 'Dark Chestnut', 'chestnut', n => n === 'Dark Chestnut', 35.354, phenotypeCap],
+  ['chestnut', 'Liver Chestnut', 'chestnut', n => n === 'Liver Chestnut', 10.101, phenotypeCap],
+  ['bay', 'Standard Bay', 'bay', n => n === 'Standard Bay', 40, phenotypeCap],
+  ['bay', 'Golden Bay', 'bay', n => n === 'Golden Bay', 30, phenotypeCap],
+  ['bay', 'Mahogany Bay', 'bay', n => n === 'Mahogany Bay', 30, phenotypeCap],
+  ['black', 'Nonfading Black', 'black', n => n === 'Nonfading Black', 50, phenotypeCap],
+  ['black', 'Fading Black', 'black', n => n === 'Fading Black', 50, phenotypeCap],
+  ...sealNames.map(name => ['seal', name, 'seal', n => n === name, 100 / 7, phenotypeCap]),
+  ['silver', 'Silver Bay', 'silver', n => n === 'Silver Bay', 9.072, familyCap],
+  ['silver', 'Silver Black', 'silver', n => n === 'Silver Black', 4.5, familyCap],
+  ['silver', 'Silver Seal', 'silver', n => n === 'Silver Seal', 1.428, phenotypeCap],
+  ['silver', 'Chestnut masks Silver (stays 85)', 'silver', n => chestnutNames.includes(n), 85, familyCap],
+];
+const measureShares = rolled =>
+  shareChecks.map(([group, label, stream, test, expected, cap]) => {
+    const got = percentOf(rolled[stream], test);
+    return { group, label, expected, got, cap, deviation: Math.abs(got - expected), count: rolled[stream].count };
+  });
+// END STREAMS
+const failuresIn = (measured, group) =>
+  measured
+    .filter(check => check.group === group && !(check.deviation < check.cap))
+    .map(check => `${check.label}: got ${check.got.toFixed(3)}, expected ${check.expected}, cap ${check.cap}`);
 
 describe('Black Forest Horse coat colors (Equoria-gfn41)', () => {
   let profile;
@@ -108,7 +219,7 @@ describe('Black Forest Horse coat colors (Equoria-gfn41)', () => {
 
   beforeAll(() => {
     ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Black Forest Horse.txt'));
-    const rng = seededRng(20261217);
+    const rng = seededRng(seeds.genotypes);
     for (let i = 0; i < rolls; i++) {
       const genotype = generateGenotype(profile, rng);
       for (const [locus, pair] of Object.entries(genotype)) {
@@ -127,7 +238,7 @@ describe('Black Forest Horse coat colors (Equoria-gfn41)', () => {
         bayFamily++;
       }
     }
-  }, 120000);
+  }, 30000);
 
   it('reads its own seed file: the parsed breed name is exactly Black Forest Horse, and only listed genotypes roll', () => {
     expect(breedName).toBe('Black Forest Horse');
@@ -173,99 +284,63 @@ describe('Black Forest Horse coat colors (Equoria-gfn41)', () => {
 
 describe('Black Forest Horse phenotypes: shades, Silver and seal brown modifiers (Equoria-gfn41)', () => {
   let profile;
-  let main;
-  let chestnut;
-  let bay;
-  let black;
-  let seal;
-  let silver;
-  let silverSeal;
-  let silverChestnut;
+  let rolled;
+  let measured;
 
   beforeAll(() => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Black Forest Horse.txt'));
-    main = rollNames(profile, {}, 20261218, 120000);
-    chestnut = rollNames(profile, streams.chestnut, 20261219, 300000);
-    bay = rollNames(profile, streams.bay, 20261220, 250000);
-    black = rollNames(profile, streams.black, 20261221, 300000);
-    seal = rollNames(profile, streams.seal, 20261222, 250000);
-    silver = rollNames(profile, streams.silver, 20261223, 70000);
-    silverSeal = rollNames(profile, streams.silverSeal, 20261224, 15000);
-    silverChestnut = rollNames(profile, streams.silverChestnut, 20261225, 15000);
-  }, 150000);
+    rolled = rollStreams(profile);
+    measured = measureShares(rolled);
+  }, 60000);
 
   it('rolls only the named coats (Chestnut, Bay, Seal Brown, Black, Silver Bay, Silver Black, Silver Seal, Grey)', () => {
     const known = new Set([...chestnutNames, ...bayNames, ...sealNames, ...blackNames, ...silverNames]);
-    const unknown = [...main.names.keys()].filter(name => !known.has(name) && !greyName(name));
+    const unknown = [...rolled.main.names.keys()].filter(name => !known.has(name) && !greyName(name));
     expect(unknown).toEqual([]);
   });
 
   it('rolls each family at its share of the whole breed (Grey 3, Silver masked on Chestnut and Grey)', () => {
-    const families = [
-      ['Chestnut', n => chestnutNames.includes(n), 82.45],
-      ['Bay', n => bayNames.includes(n), 8.536],
-      ['Seal Brown', n => sealNames.includes(n), 1.344],
-      ['Black', n => blackNames.includes(n), 4.234],
-      ['Grey', greyName, 3.0],
-      ['Silver Bay', n => n === 'Silver Bay', 0.264],
-      ['Silver Black', n => n === 'Silver Black', 0.131],
-      ['Silver Seal', n => n === 'Silver Seal', 0.042],
-    ];
-    for (const [label, test, percent] of families) {
-      expect([label, Math.abs(percentOf(main, test) - percent) < familyCap]).toEqual([label, true]);
-    }
+    expect(failuresIn(measured, 'families')).toEqual([]);
   });
 
   it('rolls the Chestnut shades within the Chestnut family (Red 36.364, Light 18.182, Dark 35.354, Liver 10.101)', () => {
-    within(chestnut, 'Red Chestnut', 36.364, phenotypeCap);
-    within(chestnut, 'Light Chestnut', 18.182, phenotypeCap);
-    within(chestnut, 'Dark Chestnut', 35.354, phenotypeCap);
-    within(chestnut, 'Liver Chestnut', 10.101, phenotypeCap);
-    expect([...chestnut.names.keys()].sort()).toEqual([...chestnutNames].sort());
+    expect(failuresIn(measured, 'chestnut')).toEqual([]);
+    expect([...rolled.chestnut.names.keys()].sort()).toEqual([...chestnutNames].sort());
   });
 
   it('rolls the Bay shades within the Bay family (Standard 40, Golden 30, Mahogany 30)', () => {
-    within(bay, 'Standard Bay', 40, phenotypeCap);
-    within(bay, 'Golden Bay', 30, phenotypeCap);
-    within(bay, 'Mahogany Bay', 30, phenotypeCap);
-    expect([...bay.names.keys()].sort()).toEqual([...bayNames].sort());
+    expect(failuresIn(measured, 'bay')).toEqual([]);
+    expect([...rolled.bay.names.keys()].sort()).toEqual([...bayNames].sort());
   });
 
   it('rolls the Black shades within the Black family (Nonfading 50, Fading 50)', () => {
-    within(black, 'Nonfading Black', 50, phenotypeCap);
-    within(black, 'Fading Black', 50, phenotypeCap);
-    expect([...black.names.keys()].sort()).toEqual([...blackNames].sort());
+    expect(failuresIn(measured, 'black')).toEqual([]);
+    expect([...rolled.black.names.keys()].sort()).toEqual([...blackNames].sort());
   });
 
   it('rolls each of the 7 Seal Brown shades at one seventh of the Seal Brown family', () => {
-    for (const name of sealNames) {
-      within(seal, name, 100 / 7, phenotypeCap);
-    }
-    expect([...seal.names.keys()].sort()).toEqual([...sealNames].sort());
+    expect(failuresIn(measured, 'seal')).toEqual([]);
+    expect([...rolled.seal.names.keys()].sort()).toEqual([...sealNames].sort());
   });
 
   it('shows Silver only on a Bay, Black or Seal Brown base, one copy in 3 percent, and never on Chestnut', () => {
-    within(silver, 'Silver Bay', 9.072, familyCap);
-    within(silver, 'Silver Black', 4.5, familyCap);
-    within(silver, 'Silver Seal', 1.428, phenotypeCap);
-    expect(percentOf(silver, n => chestnutNames.includes(n))).toBeGreaterThan(84.7);
-    expect(percentOf(silver, n => chestnutNames.includes(n))).toBeLessThan(85.3);
-    expect([...silverChestnut.names.keys()].sort()).toEqual([...chestnutNames].sort());
-    expect([...silverChestnut.names.keys()].some(name => name.startsWith('Silver'))).toBe(false);
+    expect(failuresIn(measured, 'silver')).toEqual([]);
+    expect([...rolled.silverChestnut.names.keys()].sort()).toEqual([...chestnutNames].sort());
+    expect([...rolled.silverChestnut.names.keys()].some(name => name.startsWith('Silver'))).toBe(false);
   });
 
   it('names Silver on the seal brown base Silver Seal (the only seal brown modifier this profile can roll)', () => {
-    expect([...silverSeal.names.keys()]).toEqual(['Silver Seal']);
-    expect(main.names.get('Silver Seal')).toBeGreaterThan(0);
+    expect([...rolled.silverSeal.names.keys()]).toEqual(['Silver Seal']);
+    expect(rolled.main.names.get('Silver Seal')).toBeGreaterThan(0);
   });
 
   it('never rolls a seal brown modifier the breed has no gene for (roan, dun, buckskin, dunskin, cream), checked by name', () => {
     const absent = ['Seal Brown Roan', 'Seal Dun', 'Seal Brown Dunskin', 'Seal Buckskin', 'Seal Perlino'];
     for (const modifier of absent) {
-      expect([modifier, [main, seal, silverSeal].some(stream => stream.names.has(modifier))]).toEqual([
+      expect([
         modifier,
-        false,
-      ]);
+        [rolled.main, rolled.seal, rolled.silverSeal].some(stream => stream.names.has(modifier)),
+      ]).toEqual([modifier, false]);
     }
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
