@@ -16,25 +16,35 @@
  *  3. reconcileTaskLogFromActivities is idempotent (second run is a no-op).
  *  4. Legacy taskLog keys with no FoalActivity rows are preserved by reconcile
  *     (historical derivation tolerates the gap; counts not lost).
+ *
+ * @gameWideLock exclusive
+ *
+ * This file holds a table-level lock for the reconciliation/groom interleaving
+ * test.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import prisma from '../../../packages/database/prismaClient.mjs';
 import { fixtureColor } from '../../tests/helpers/fixtureColor.mjs';
+import { giveStaffGrowthProfile } from '../helpers/staffGrowthFixture.mjs';
+import { gameCalendarDate } from '../../utils/gameTime.mjs';
 // Equoria-1ohys: fail-loud, scoped cleanup. The old afterAll swallowed each
 // delete with an empty catch arm, so a leaked foalActivity/horse/user
 // (Horse.userId onDelete:Restrict, schema:282) stayed hidden and could trip
 // the canonical NULL-phenotype sentinel (Equoria-a429/lfj5).
 import { createCleanupTracker } from '../helpers/failLoudCleanup.mjs';
+import { createBarrierClient, holdLock, waitForBlockedSessions } from '../helpers/rowLockBarrier.mjs';
 import {
   deriveTaskCountsFromActivities,
   deriveTotalActivityCount,
   reconcileTaskLogFromActivities,
 } from '../../modules/grooms/services/foalActivityStore.mjs';
+import { groomHorse } from '../../modules/grooms/services/groomCareService.mjs';
 import { testHorseData } from '../helpers/createTestHorse.mjs';
 
 const cleanup = createCleanupTracker();
+const barrierClient = createBarrierClient();
 let user;
 let foal;
 
@@ -69,7 +79,10 @@ beforeAll(async () => {
   });
 }, 30000);
 
-afterAll(() => cleanup.run(), 30000);
+afterAll(async () => {
+  await cleanup.run();
+  await barrierClient.$disconnect();
+}, 30000);
 
 describe('FoalActivity canonical store (Equoria-2emg)', () => {
   it('event creation produces FoalActivity rows; derived counts are correct', async () => {
@@ -147,4 +160,134 @@ describe('FoalActivity canonical store (Equoria-2emg)', () => {
     expect(result.after.earlyTouch).toBe(3);
     expect(result.after.desensitization).toBe(2);
   });
+
+  it('holds the horse lock while reconciling so a concurrent groom cannot be lost', async () => {
+    const race = { userId: null, horseId: null, groomId: null };
+    cleanup.add(
+      () => (race.horseId ? prisma.foalActivity.deleteMany({ where: { foalId: race.horseId } }) : undefined),
+      'race foalActivity',
+    );
+    cleanup.add(
+      () => (race.horseId ? prisma.groomInteraction.deleteMany({ where: { foalId: race.horseId } }) : undefined),
+      'race groomInteraction',
+    );
+    cleanup.add(
+      () => (race.horseId ? prisma.groomHorseSynergy.deleteMany({ where: { horseId: race.horseId } }) : undefined),
+      'race groomHorseSynergy',
+    );
+    cleanup.add(
+      () => (race.horseId ? prisma.groomAssignment.deleteMany({ where: { foalId: race.horseId } }) : undefined),
+      'race groomAssignment',
+    );
+    cleanup.add(
+      () => (race.groomId ? prisma.groom.deleteMany({ where: { id: race.groomId } }) : undefined),
+      'race groom',
+    );
+    cleanup.add(() => (race.horseId ? prisma.horse.delete({ where: { id: race.horseId } }) : undefined), 'race horse');
+    cleanup.add(() => (race.userId ? prisma.user.delete({ where: { id: race.userId } }) : undefined), 'race user');
+
+    const suffix = randomBytes(6).toString('hex');
+    const raceUser = await prisma.user.create({
+      data: {
+        emailVerified: true,
+        email: `2emg-race-${suffix}@test.com`,
+        username: `u2emgrace${suffix}`,
+        password: 'irrelevant-hash',
+        firstName: 'Race',
+        lastName: 'Tester',
+        money: 1000,
+      },
+    });
+    race.userId = raceUser.id;
+
+    const raceHorse = await prisma.horse.create({
+      data: await testHorseData(prisma, {
+        ...fixtureColor(),
+        name: `TestFixture-2emg-race-${suffix}`,
+        sex: 'Mare',
+        dateOfBirth: gameCalendarDate(new Date(), -200),
+        age: 5,
+        userId: raceUser.id,
+        taskLog: { groomHorse: 0 },
+      }),
+    });
+    race.horseId = raceHorse.id;
+
+    const raceGroom = await prisma.groom.create({
+      data: {
+        name: `TestFixture-2emg-race-groom-${suffix}`,
+        personality: 'gentle',
+        sessionRate: 40,
+        startAge: 20,
+        userId: raceUser.id,
+      },
+    });
+    race.groomId = raceGroom.id;
+    await giveStaffGrowthProfile(prisma, 'groom', raceGroom.id);
+    await prisma.groomAssignment.create({
+      data: { groomId: raceGroom.id, foalId: raceHorse.id, userId: raceUser.id, isActive: true },
+    });
+
+    // This unrelated canonical key makes the stale reconciliation write after the
+    // groom commits. Without it, the pre-fix merge can be a no-op and hide the race.
+    await prisma.foalActivity.create({
+      data: {
+        foalId: raceHorse.id,
+        day: 0,
+        activityType: 'priorCanonicalTask',
+        outcome: 'good',
+        bondingChange: 0,
+        description: 'deterministic reconciliation interleaving fixture',
+        source: null,
+      },
+    });
+
+    const tableBarrier = await holdLock(
+      barrierClient,
+      tx => tx.$executeRaw`LOCK TABLE "foal_activities" IN ACCESS EXCLUSIVE MODE`,
+    );
+    const settled = promise =>
+      promise.then(
+        value => ({ value }),
+        error => ({ error }),
+      );
+    const reconciliation = settled(reconcileTaskLogFromActivities(raceHorse.id));
+    let grooming;
+    let groomSettled = false;
+    try {
+      // A blocked aggregate proves the reconciliation transaction has already
+      // locked and read this horse, and is paused at its first canonical-log read.
+      await waitForBlockedSessions(barrierClient, tableBarrier.pid, 1);
+
+      grooming = settled(
+        groomHorse({ horseId: raceHorse.id, now: new Date() }).finally(() => {
+          groomSettled = true;
+        }),
+      );
+      // With the row lock in place, the groom is transitively blocked by the
+      // reconciliation transaction until the table barrier is released.
+      await waitForBlockedSessions(barrierClient, tableBarrier.pid, 2);
+      expect(groomSettled).toBe(false);
+    } finally {
+      await tableBarrier.release();
+    }
+
+    const [reconciliationResult, groomingResult] = await Promise.all([reconciliation, grooming]);
+    expect(reconciliationResult.error).toBeUndefined();
+    expect(groomingResult.error).toBeUndefined();
+
+    const storedHorse = await prisma.horse.findUnique({
+      where: { id: raceHorse.id },
+      select: { taskLog: true },
+    });
+    const derived = await deriveTaskCountsFromActivities(raceHorse.id);
+    expect(storedHorse.taskLog).toEqual(derived);
+    expect(storedHorse.taskLog).toMatchObject({ groomHorse: 1, priorCanonicalTask: 1 });
+    expect(await prisma.groomInteraction.count({ where: { foalId: raceHorse.id } })).toBe(1);
+    expect(
+      await prisma.foalActivity.count({
+        where: { foalId: raceHorse.id, activityType: 'groomHorse' },
+      }),
+    ).toBe(1);
+  }, 120000);
 });

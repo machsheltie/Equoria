@@ -75,15 +75,16 @@ export const foalActivitySource = Object.freeze({
  * never inflate a taskLog count.
  *
  * @param {number} foalId - Foal (Horse) id
+ * @param {object} db - Prisma client or transaction client
  * @returns {Promise<Object>} `{ taskName: count }` derived from FoalActivity
  */
-export async function deriveTaskCountsFromActivities(foalId) {
+export async function deriveTaskCountsFromActivities(foalId, db = prisma) {
   const parsedFoalId = parseInt(foalId, 10);
   if (Number.isNaN(parsedFoalId) || parsedFoalId <= 0) {
     throw new Error('Foal ID must be a positive integer');
   }
 
-  const grouped = await prisma.foalActivity.groupBy({
+  const grouped = await db.foalActivity.groupBy({
     by: ['activityType'],
     where: {
       foalId: parsedFoalId,
@@ -148,48 +149,54 @@ export async function reconcileTaskLogFromActivities(foalId) {
     throw new Error('Foal ID must be a positive integer');
   }
 
-  const horse = await prisma.horse.findUnique({
-    where: { id: parsedFoalId },
-    select: { id: true, taskLog: true },
-  });
-  if (!horse) {
-    throw new Error(`Horse ${parsedFoalId} not found`);
-  }
+  return prisma.$transaction(async tx => {
+    await tx.$queryRaw`
+      SELECT "id" FROM "horses" WHERE "id" = ${parsedFoalId} FOR UPDATE
+    `;
 
-  const before =
-    horse.taskLog !== null &&
-    horse.taskLog !== undefined &&
-    typeof horse.taskLog === 'object' &&
-    !Array.isArray(horse.taskLog)
-      ? horse.taskLog
-      : {};
-
-  const derived = await deriveTaskCountsFromActivities(parsedFoalId);
-
-  // Merge: the derived event-log counts are authoritative for the keys they
-  // cover. Legacy taskLog keys that have NO FoalActivity rows (pre-Equoria-2emg
-  // groom-interaction history with no canonical row) are PRESERVED — see
-  // Equoria-2emg bd notes "historical derivation tolerates the gap". Removing
-  // them would lose trait/milestone-driving counts. The reconcile only ever
-  // raises a cached count up to the canonical floor; it never silently drops a
-  // legacy count it cannot reconstruct.
-  const after = { ...before };
-  for (const [task, count] of Object.entries(derived)) {
-    after[task] = Math.max(before[task] || 0, count);
-  }
-
-  const changed = JSON.stringify(before) !== JSON.stringify(after);
-  if (changed) {
-    await prisma.horse.update({
+    const horse = await tx.horse.findUnique({
       where: { id: parsedFoalId },
-      data: { taskLog: after },
+      select: { id: true, taskLog: true },
     });
-    logger.info(
-      `[foalActivityStore.reconcileTaskLogFromActivities] Reconciled taskLog for foal ${parsedFoalId}`,
-    );
-  }
+    if (!horse) {
+      throw new Error(`Horse ${parsedFoalId} not found`);
+    }
 
-  return { foalId: parsedFoalId, before, after, changed };
+    const before =
+      horse.taskLog !== null &&
+      horse.taskLog !== undefined &&
+      typeof horse.taskLog === 'object' &&
+      !Array.isArray(horse.taskLog)
+        ? horse.taskLog
+        : {};
+
+    const derived = await deriveTaskCountsFromActivities(parsedFoalId, tx);
+
+    // Merge: the derived event-log counts are authoritative for the keys they
+    // cover. Legacy taskLog keys that have NO FoalActivity rows (pre-Equoria-2emg
+    // groom-interaction history with no canonical row) are PRESERVED — see
+    // Equoria-2emg bd notes "historical derivation tolerates the gap". Removing
+    // them would lose trait/milestone-driving counts. The reconcile only ever
+    // raises a cached count up to the canonical floor; it never silently drops a
+    // legacy count it cannot reconstruct.
+    const after = { ...before };
+    for (const [task, count] of Object.entries(derived)) {
+      after[task] = Math.max(before[task] || 0, count);
+    }
+
+    const changed = JSON.stringify(before) !== JSON.stringify(after);
+    if (changed) {
+      await tx.horse.update({
+        where: { id: parsedFoalId },
+        data: { taskLog: after },
+      });
+      logger.info(
+        `[foalActivityStore.reconcileTaskLogFromActivities] Reconciled taskLog for foal ${parsedFoalId}`,
+      );
+    }
+
+    return { foalId: parsedFoalId, before, after, changed };
+  });
 }
 
 export default {
