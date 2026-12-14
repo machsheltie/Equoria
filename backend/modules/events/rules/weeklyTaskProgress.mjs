@@ -25,7 +25,8 @@ const subjectBuilders = {
   breedMare: ({ damId }) => `dam:${requireId(damId, 'damId')}`,
   hostShow: ({ showId }) => `show:${requireId(showId, 'showId')}`,
   colorGeneticsTest: ({ horseId }) => `horse:${requireId(horseId, 'horseId')}`,
-  topThreeFinish: ({ resultId }) => `result:${requireId(resultId, 'resultId')}`,
+  // One show counts once however many of the player's horses placed in it (Q-DESK-658).
+  topThreeFinish: ({ showId }) => `show:${requireId(showId, 'showId')}`,
 };
 
 function requireId(value, name) {
@@ -48,7 +49,7 @@ function requireInstant(value, name) {
  * for grooming, the horse for training, shoeing and tests, the show for an
  * entry (any number of horses in one show is one show), and so on.
  * @param {string} kind
- * @param {object} details - { at } for grooming; { horseId } / { showId } / { damId } / { showId } / { resultId } otherwise
+ * @param {object} details - { at } for grooming; { horseId } / { showId } / { damId } / { showId } otherwise
  * @returns {string}
  */
 export function weeklyTaskSubjectKey(kind, details = {}) {

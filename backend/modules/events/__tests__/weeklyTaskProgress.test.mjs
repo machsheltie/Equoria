@@ -56,7 +56,7 @@ describe('weeklyTaskSubjectKey', () => {
     expect(weeklyTaskSubjectKey('breedMare', { damId: 9 })).toBe('dam:9');
     expect(weeklyTaskSubjectKey('hostShow', { showId: 3 })).toBe('show:3');
     expect(weeklyTaskSubjectKey('colorGeneticsTest', { horseId: 7 })).toBe('horse:7');
-    expect(weeklyTaskSubjectKey('topThreeFinish', { resultId: 12 })).toBe('result:12');
+    expect(weeklyTaskSubjectKey('topThreeFinish', { showId: 12 })).toBe('show:12');
   });
 
   it('refuses an unknown kind or missing details rather than guessing', () => {
@@ -182,7 +182,7 @@ describe('evaluateWeeklyProgress top-three finish (Q-DESK-577: counts in the wee
   const finish = (overrides = {}) => ({
     userId,
     kind: 'topThreeFinish',
-    subjectKey: weeklyTaskSubjectKey('topThreeFinish', { resultId: 'r1' }),
+    subjectKey: weeklyTaskSubjectKey('topThreeFinish', { showId: 'r1' }),
     placing: 2,
     at: at(1), // the entry, made in the week before
     resultsAt: at(9), // results come in during this week

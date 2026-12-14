@@ -175,7 +175,7 @@ describe('weekly task recorder (Equoria-m1wpx)', () => {
     for (const placing of [4, 5, 0, undefined, '1', 2.5]) {
       const result = await record(playerB.id, {
         kind: 'topThreeFinish',
-        resultId: 500 + Number(placing || 0),
+        showId: 500 + Number(placing || 0),
         placing,
         resultsAt: at(8),
       });
@@ -185,13 +185,13 @@ describe('weekly task recorder (Equoria-m1wpx)', () => {
     for (const placing of [1, 2, 3]) {
       const result = await record(playerB.id, {
         kind: 'topThreeFinish',
-        resultId: 600 + placing,
+        showId: 600 + placing,
         placing,
         resultsAt: at(8),
       });
       expect(result.recorded).toBe(true);
     }
-    const stored = (await rows(playerB.id)).filter(r => r.subjectKey.startsWith('result:6'));
+    const stored = (await rows(playerB.id)).filter(r => r.subjectKey.startsWith('show:6'));
     expect(stored).toHaveLength(3);
   });
 
@@ -199,14 +199,14 @@ describe('weekly task recorder (Equoria-m1wpx)', () => {
     // The entry was in week one (`at`); the results come in week two.
     const result = await record(playerA.id, {
       kind: 'topThreeFinish',
-      resultId: 700,
+      showId: 700,
       placing: 1,
       at: at(9),
       resultsAt: at(14),
     });
     expect(result).toMatchObject({ recorded: true, weekKey: weekTwo });
     const stored = await prisma.weeklyTaskProgress.findMany({
-      where: { userId: playerA.id, subjectKey: 'result:700' },
+      where: { userId: playerA.id, subjectKey: 'show:700' },
       include: { task: true },
     });
     expect(stored).toHaveLength(1);
@@ -234,7 +234,7 @@ describe('weekly task recorder (Equoria-m1wpx)', () => {
       { kind: 'shoeHorse', at: at(6) }, // no subject
       { kind: 'enterShows', horseId: 9, at: at(6) }, // no show
       { kind: 'topThreeFinish', placing: 1, resultsAt: at(6) }, // no result id
-      { kind: 'topThreeFinish', placing: 1, resultId: 4, at: at(6) }, // no resultsAt
+      { kind: 'topThreeFinish', placing: 1, showId: 4, at: at(6) }, // no resultsAt
       { kind: 'breedMare', at: at(6) }, // no dam
       { kind: 'flyToTheMoon', horseId: 9, at: at(6) },
       { kind: undefined, horseId: 9, at: at(6) },
@@ -269,7 +269,7 @@ describe('weekly task recorder (Equoria-m1wpx)', () => {
     expect(completion[0].completedAt).toEqual(at(8, 13));
 
     // The fifth task changes nothing: still one completion, still the 4th instant.
-    await record(player.id, { kind: 'topThreeFinish', resultId: 800, placing: 1, resultsAt: at(9, 9) });
+    await record(player.id, { kind: 'topThreeFinish', showId: 800, placing: 1, resultsAt: at(9, 9) });
     const afterFifth = await prisma.weeklyTaskCompletion.findMany({ where: { userId: player.id } });
     expect(afterFifth).toHaveLength(1);
     expect(afterFifth[0].completedAt).toEqual(at(8, 13));

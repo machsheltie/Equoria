@@ -290,19 +290,11 @@ async function settleClass(tx, show, frozen, withdrawn, { now, rng }) {
   // Equoria-m1wpx: a top-three finish counts for the entrant in the week the results come in.
   const topThree = placed.filter(p => p.placement <= 3 && p.entrantUserId);
   if (topThree.length) {
-    const resultIds = new Map(
-      (
-        await tx.competitionResult.findMany({
-          where: { showId, horseId: { in: topThree.map(p => p.f.horseId) } },
-          select: { id: true, horseId: true },
-        })
-      ).map(row => [row.horseId, row.id]),
-    );
     for (const p of topThree) {
       await recordWeeklyTaskProgressTx(tx, {
         userId: p.entrantUserId,
         kind: 'topThreeFinish',
-        resultId: resultIds.get(p.f.horseId),
+        showId,
         placing: p.placement,
         resultsAt: now,
       });

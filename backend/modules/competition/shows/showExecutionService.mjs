@@ -100,14 +100,14 @@ export async function settleEntryInTx(
   await tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horseId} FOR NO KEY UPDATE`;
 
   // Create competition result (row shape owned by competitionResultRecord)
-  const resultRow = await tx.competitionResult.create({
+  await tx.competitionResult.create({
     data: buildRiddenResultRow({ show, staged, prize: paid, now }),
   });
   // Equoria-m1wpx: a top-three finish counts for the entrant in the week the results come in.
   await recordWeeklyTaskProgressTx(tx, {
     userId,
     kind: 'topThreeFinish',
-    resultId: resultRow.id,
+    showId: show.id,
     placing: placement,
     resultsAt: now,
   });

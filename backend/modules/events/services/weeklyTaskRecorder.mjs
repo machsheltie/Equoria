@@ -78,16 +78,85 @@ function describeEvent(event) {
   return { ok: true, kind, userId, subjectKey, occurredAt };
 }
 
+const showSubjectKinds = Object.freeze(['enterShows', 'hostShow', 'topThreeFinish']);
+
+/**
+ * Owner rulings Q-DESK-656 and Q-DESK-658 (2026-12-14): a show counts toward the weekly tasks
+ * (entering it, hosting it, placing in it) only when at least one OTHER player's horse is
+ * entered in it, and a top-three finish counts once per show however many of the player's
+ * horses placed in it. A show the player entered or hosted alone, or with only their own
+ * horses, counts for none of them. The answer is read from the show's entries at evaluation
+ * time, so a show counts from the moment another player enters it, for its host and every
+ * entrant. A subject whose show row is gone (a deleted show) is left as it was recorded.
+ *
+ * @param {object} db - A Prisma client or transaction client.
+ * @param {string} userId
+ * @param {Array<{ kind: string, subjectKey: string }>} rows
+ * @returns {Promise<Array<{ kind: string, subjectKey: string }>>} the rows that count, with a
+ *   top-three row from before the per-show key re-keyed to its show.
+ */
+async function applyOtherPlayerRule(db, userId, rows) {
+  const resultIds = rows
+    .filter(row => row.kind === 'topThreeFinish' && row.subjectKey.startsWith('result:'))
+    .map(row => Number(row.subjectKey.slice('result:'.length)))
+    .filter(Number.isInteger);
+  const resultShow = new Map();
+  if (resultIds.length > 0) {
+    const results = await db.competitionResult.findMany({
+      where: { id: { in: resultIds } },
+      select: { id: true, showId: true },
+    });
+    for (const result of results) {
+      resultShow.set(`result:${result.id}`, result.showId);
+    }
+  }
+  const keyed = rows.map(row => {
+    const showId = resultShow.get(row.subjectKey);
+    return showId === undefined || showId === null ? row : { ...row, subjectKey: `show:${showId}` };
+  });
+  const showIdOf = row => {
+    const match = /^show:(\d+)/.exec(row.subjectKey);
+    return showSubjectKinds.includes(row.kind) && match ? Number(match[1]) : null;
+  };
+  const showIds = [...new Set(keyed.map(showIdOf).filter(id => id !== null))];
+  if (showIds.length === 0) {
+    return keyed;
+  }
+  const [shows, entries] = await Promise.all([
+    db.show.findMany({ where: { id: { in: showIds } }, select: { id: true } }),
+    db.showEntry.findMany({
+      where: { showId: { in: showIds }, userId: { not: userId } },
+      select: { showId: true },
+      distinct: ['showId'],
+    }),
+  ]);
+  const existing = new Set(shows.map(show => show.id));
+  const shared = new Set(entries.map(entry => entry.showId));
+  return keyed.filter(row => {
+    const showId = showIdOf(row);
+    return showId === null || !existing.has(showId) || shared.has(showId);
+  });
+}
+
 /** The stored rows of one player and one set, in the shape the evaluator reads. */
 async function loadPlayerEvents(tx, { setId, userId }) {
-  const rows = await tx.weeklyTaskProgress.findMany({
+  const stored = await tx.weeklyTaskProgress.findMany({
     where: { userId, task: { setId } },
     select: { subjectKey: true, occurredAt: true, task: { select: { kind: true } } },
   });
+  const rows = await applyOtherPlayerRule(
+    tx,
+    userId,
+    stored.map(row => ({
+      kind: row.task.kind,
+      subjectKey: row.subjectKey,
+      occurredAt: row.occurredAt,
+    })),
+  );
   // A stored top-three row was written only for a placing of 1 to 3.
   return rows.map(row => ({
     userId,
-    kind: row.task.kind,
+    kind: row.kind,
     subjectKey: row.subjectKey,
     at: row.occurredAt,
     resultsAt: row.occurredAt,
@@ -157,7 +226,6 @@ const setWithTasks = { tasks: { orderBy: { position: 'asc' } } };
  * @param {number|string} [event.horseId]
  * @param {number|string} [event.showId]
  * @param {number|string} [event.damId]
- * @param {number|string} [event.resultId]
  * @param {number} [event.placing] - topThreeFinish: only 1, 2 or 3 is recorded.
  * @param {Date} [event.resultsAt] - topThreeFinish: when the results came in.
  * @returns {Promise<{ recorded: boolean, reason?: string, weekKey?: string,

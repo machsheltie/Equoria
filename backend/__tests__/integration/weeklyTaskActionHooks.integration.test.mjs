@@ -534,7 +534,7 @@ describe('the real actions record weekly task progress inside their own transact
       const stored = await rowsFor(ownerOf.get(result.horseId), 'topThreeFinish');
       if (Number(result.placement) <= 3) {
         expect(stored).toHaveLength(1);
-        expect(stored[0].subjectKey).toBe(`result:${result.id}`);
+        expect(stored[0].subjectKey).toBe(`show:${show.showId}`);
         expectInCurrentWeek(stored[0]);
       } else {
         expect(stored).toHaveLength(0);
@@ -612,7 +612,7 @@ describe('the real actions record weekly task progress inside their own transact
     expect(Number(result.placement)).toBe(1);
     const stored = await rowsFor(owner.id, 'topThreeFinish');
     expect(stored).toHaveLength(1);
-    expect(stored[0].subjectKey).toBe(`result:${result.id}`);
+    expect(stored[0].subjectKey).toBe(`show:${show.id}`);
     expectInCurrentWeek(stored[0]);
 
     const other = await makeUser('confFail');
