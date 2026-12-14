@@ -24,6 +24,10 @@
 -- the breed, so a foal may carry a genotype beyond the starting list; base colour and gray are the
 -- only loci with more than one pair here.
 -- Not gaited (isGaitedBreed false, no extra gait). Default discipline Pleasure Driving.
+-- Dot coat research, batch 01 (2026-12-14, Q-DESK-660):
+-- the lone "gris fer" (iron-grey) lead traces to a 1997 retrospective bulletin, not a measurement,
+-- and iron-grey is not a test for Gray, true Dun or Roan. No cohort or counts exist.
+-- The colors above stay the Q-DESK-660 default A; Dot published no coat shares, so nothing moved.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Cheval Lorrain', 'Pleasure Driving', $json${
   "allowedAlleles": {
