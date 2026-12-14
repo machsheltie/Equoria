@@ -1,0 +1,254 @@
+/**
+ * Nisean horse coat colors (Equoria-ya0cy). The bead lists Unknown 100 (a game reconstruction of a
+ * historical population; the odds are never observations and never shown to players). The whole coat
+ * follows the owner-question default Q-DESK-660 option A (pending the owner's answer): Bay 50 / Chestnut
+ * 25 / Black 15 / Gray 10, so the fitted shares of ALL horses (four exclusive categories, sum 100) are:
+ *   Bay + seal brown 50   Chestnut 25   Black 15   Gray 10
+ * Classified in the order gray, then the plain base coat; the seed file solves its loci in the same order.
+ *
+ * Seal brown (owner ruling 2026-12-11, Q-DESK-672): 20% of the A copies became At, so about 14.7% of the
+ * bay share (At/At and At/a) rolls as seal brown and the bay coats keep 85.34% (bayKept). The Bay 50 total
+ * is the bay + seal brown total. The breed has no dun, roan or cream, so no modifier can sit on the seal
+ * brown base: Seal Dun, Seal Brown Roan, Seal Buckskin and Seal Brown Dunskin are each checked by their
+ * own name and never roll, and no roan is ever called Bay Roan.
+ *
+ * Documented cost: none against the default split; the only gap is the Q-DESK-660 default for the unknown
+ * share, checked below as a constants-only comparison (the bead's Unknown 100 times the default split
+ * equals the fitted constants). The bead gives no shades, so the standard documented defaults apply. Dark
+ * Chestnut never rolls on its own (the engine names it Liver Chestnut), so Dark and Liver are tested
+ * together. Wild Bay has no shade weight.
+ *
+ * Expected shares are hard-coded constants (never computed from the seed). The family categories and the
+ * shade shares use their own seeded streams, so no shade tolerance exceeds 0.15 and each is smaller than
+ * the shift a 0.05 change of its own weight would cause.
+ */
+import { describe, it, expect, beforeAll } from '@jest/globals';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
+import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Nisean horse.txt');
+const familyRolls = 300000;
+const shadeRolls = 500000;
+
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const chestnutNames = [
+  'Standard Chestnut',
+  'Red Chestnut',
+  'Light Chestnut',
+  'Golden Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+];
+const blackNames = ['Nonfading Black', 'Fading Black'];
+// every modifier on the seal brown base, each checked by its own name (none can roll in this breed)
+const sealModifierNames = ['Seal Dun', 'Seal Brown Roan', 'Seal Buckskin', 'Seal Brown Dunskin'];
+
+// Hard-coded from the bead (Equoria-ya0cy), percent of all horses.
+const beadUnknown = 100;
+const bayPlusSeal = 50; // Q-DESK-660 default A: 50% of the unknown
+const chestnutTotal = 25; // 25% of the unknown
+const blackTotal = 15; // 15% of the unknown
+const grayTotal = 10; // 10% of the unknown
+const bayKept = 0.8534; // seal brown takes 14.66% of the bay share (At/At 0.0102 + At/a 0.1026 of 0.7693)
+const sealBrownPercent = bayPlusSeal * (1 - bayKept);
+const shadeChecks = [
+  // bay shades: standard default split (documented) times the bay + seal total times what bay keeps
+  { names: ['Standard Bay'], percent: bayPlusSeal * 0.49 * bayKept, family: 'Bay', key: 'standard' },
+  { names: ['Golden Bay'], percent: bayPlusSeal * 0.09 * bayKept, family: 'Bay', key: 'light' },
+  { names: ['Blood Bay'], percent: bayPlusSeal * 0.12 * bayKept, family: 'Bay', key: 'blood' },
+  { names: ['Copper Bay'], percent: bayPlusSeal * 0.09 * bayKept, family: 'Bay', key: 'copper' },
+  { names: ['Mahogany Bay'], percent: bayPlusSeal * 0.16 * bayKept, family: 'Bay', key: 'dark' },
+  { names: ['Honey Bay'], percent: bayPlusSeal * 0.05 * bayKept, family: 'Bay', key: 'honey' },
+  // chestnut and black shades: the standard default splits (documented) times the fitted family totals
+  { names: ['Standard Chestnut'], percent: chestnutTotal * 0.29, family: 'Chestnut', key: 'standard' },
+  { names: ['Red Chestnut'], percent: chestnutTotal * 0.32, family: 'Chestnut', key: 'medium' },
+  { names: ['Light Chestnut'], percent: chestnutTotal * 0.11, family: 'Chestnut', key: 'light' },
+  { names: ['Golden Chestnut'], percent: chestnutTotal * 0.07, family: 'Chestnut', key: 'golden' },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: chestnutTotal * 0.21, family: 'Chestnut', key: 'dark' },
+  { names: ['Nonfading Black'], percent: blackTotal * 0.77, family: 'Black', key: 'standard' },
+  { names: ['Fading Black'], percent: blackTotal * 0.23, family: 'Black', key: 'faded' },
+].map(check => ({ ...check, tolerance: 0.15 }));
+// family totals (percent of all horses) that each shade key sits in, for the weight-sensitivity test
+const familyPercent = {
+  Bay: bayPlusSeal * bayKept,
+  Chestnut: chestnutTotal,
+  Black: blackTotal,
+  'Seal Brown': sealBrownPercent,
+};
+// seal brown coats: seven equal shades (documented default 1/7 each), about 1.05 percent of all horses each;
+// a 0.05 weight change shifts one by about 0.3 points, so the cap tolerance of 0.15 is below that.
+const sealShadeChecks = ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'].map(
+  (key, index) => ({
+    names: [sealBrownNames[index]],
+    percent: sealBrownPercent / 7,
+    tolerance: 0.15,
+    family: 'Seal Brown',
+    key,
+  }),
+);
+
+const flagNames = [
+  'isAppaloosa',
+  'isWhite',
+  'isRoan',
+  'hasTobiano',
+  'hasFrameOvero',
+  'hasSabino',
+  'hasSplash',
+  'isBrindle',
+];
+
+const roll = (profile, rolls, genotypeSeed, phenotypeSeed) => {
+  const genotypeRng = seededRng(genotypeSeed);
+  const phenotypeRng = seededRng(phenotypeSeed);
+  const counts = new Map(); // plain base coats by colour name
+  const categories = new Map(); // gray
+  const flags = new Set();
+  let offList = 0;
+  const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
+  for (let i = 0; i < rolls; i++) {
+    const genotype = generateGenotype(profile, genotypeRng);
+    const phenotype = calculateBreedPhenotype(genotype, profile, phenotypeRng);
+    for (const [locus, pair] of Object.entries(genotype)) {
+      if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
+        offList++;
+      }
+    }
+    for (const flag of flagNames) {
+      if (phenotype[flag]) {
+        flags.add(flag);
+      }
+    }
+    if (phenotype.isGrey) {
+      bump(categories, 'gray');
+    } else {
+      bump(counts, phenotype.colorName);
+    }
+  }
+  return { counts, categories, flags, offList, rolls };
+};
+
+const sharePercent = (sample, names) =>
+  (names.reduce((sum, name) => sum + (sample.counts.get(name) ?? 0), 0) / sample.rolls) * 100;
+const category = (sample, key) => ((sample.categories.get(key) ?? 0) / sample.rolls) * 100;
+
+describe('Nisean horse coat colors (Equoria-ya0cy)', () => {
+  let breedName;
+  let profile;
+  let family;
+  let shades;
+
+  beforeAll(() => {
+    ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Nisean horse.txt'));
+    family = roll(profile, familyRolls, 20261741, 20261742);
+    shades = roll(profile, shadeRolls, 20261743, 20261744);
+  }, 90000);
+
+  const nearTarget = (sample, names, target, tolerance) =>
+    expect([names, Math.abs(sharePercent(sample, names) - target) < tolerance]).toEqual([names, true]);
+
+  it('parses the Nisean horse seed (not another breed with the same default coat)', () => {
+    expect(breedName).toBe('Nisean horse');
+  });
+
+  it('keeps the fitted constants equal to the bead (Unknown 100) times the Q-DESK-660 default A split', () => {
+    // constants only: unknown 100 -> Bay 50 / Chestnut 25 / Black 15 / Gray 10
+    expect(beadUnknown).toBe(100);
+    expect(bayPlusSeal).toBeCloseTo(beadUnknown * 0.5, 2);
+    expect(chestnutTotal).toBeCloseTo(beadUnknown * 0.25, 2);
+    expect(blackTotal).toBeCloseTo(beadUnknown * 0.15, 2);
+    expect(grayTotal).toBeCloseTo(beadUnknown * 0.1, 2);
+    expect(bayPlusSeal + chestnutTotal + blackTotal + grayTotal).toBeCloseTo(100, 2);
+  });
+
+  it('rolls gray 10 near the fitted target', () => {
+    // 300,000 seeded rolls: one standard deviation of a 10% share is about 0.055 points.
+    expect(Math.abs(category(family, 'gray') - grayTotal)).toBeLessThan(0.15);
+  });
+
+  it('rolls bay + seal brown 50, chestnut 25 and black 15 near the fitted targets', () => {
+    nearTarget(family, [...bayNames, ...sealBrownNames], bayPlusSeal, 0.25);
+    nearTarget(family, chestnutNames, chestnutTotal, 0.25);
+    nearTarget(family, blackNames, blackTotal, 0.25);
+  });
+
+  it('rolls seal brown at the At share of the bay families, and Wild Bay never', () => {
+    nearTarget(family, sealBrownNames, sealBrownPercent, 0.15);
+    nearTarget(family, bayNames, bayPlusSeal * bayKept, 0.2);
+    expect(family.counts.has('Wild Bay')).toBe(false);
+    expect(shades.counts.has('Wild Bay')).toBe(false);
+    expect(profile.shadeBias.Bay.wild).toBeUndefined();
+  });
+
+  it.each(sealModifierNames)('never rolls the seal brown base modifier %s (no dun, roan or cream here)', name => {
+    expect(family.counts.has(name)).toBe(false);
+    expect(shades.counts.has(name)).toBe(false);
+  });
+
+  it('rolls each bay, chestnut and black shade at its share of the whole breed (own stream)', () => {
+    for (const { names, percent, tolerance } of shadeChecks) {
+      nearTarget(shades, names, percent, tolerance);
+    }
+  });
+
+  it('rolls the seven seal brown shades equally', () => {
+    for (const { names, percent, tolerance } of sealShadeChecks) {
+      nearTarget(shades, names, percent, tolerance);
+    }
+  });
+
+  it('rolls only the named coats, never white, roan, dun, pinto, leopard, cream or an off-list genotype', () => {
+    const known = new Set([...bayNames, ...sealBrownNames, ...chestnutNames, ...blackNames]);
+    for (const sample of [family, shades]) {
+      expect([...sample.counts.keys()].filter(name => !known.has(name))).toEqual([]);
+      expect([...sample.flags]).toEqual([]);
+      expect(sample.offList).toBe(0);
+    }
+  });
+
+  it('keeps every shade tolerance smaller than the shift a 0.05 change in its own weight causes', () => {
+    for (const { names, tolerance, family: shadeFamily, key } of [...shadeChecks, ...sealShadeChecks]) {
+      const weights = profile.shadeBias[shadeFamily];
+      const total = Object.values(weights).reduce((sum, value) => sum + value, 0);
+      const base = (weights[key] / total) * familyPercent[shadeFamily];
+      const shifts = [0.05, -0.05].map(delta => {
+        const changed = Math.max(0, weights[key] + delta);
+        const changedTotal = total - weights[key] + changed;
+        return Math.abs((changed / changedTotal) * familyPercent[shadeFamily] - base);
+      });
+      expect([names, tolerance < Math.min(...shifts)]).toEqual([names, true]);
+    }
+  });
+
+  it('keeps the seed file honest: no dun, roan, cream, pinto, leopard, white, silver or champagne is allowed', () => {
+    expect(profile.disallowedCombinations).toEqual({});
+    expect([...profile.allowedAlleles.G_Gray].sort()).toEqual(['G/g', 'g/g']);
+    expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
+    expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
+    expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
+    expect(profile.allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp']);
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w']);
+    expect(profile.allowedAlleles.Z_Silver).toEqual(['n/n']);
+    expect(profile.allowedAlleles.Ch_Champagne).toEqual(['n/n']);
+    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);
+    expect(profile.allowedAlleles.O_FrameOvero).toEqual(['n/n']);
+    expect(profile.allowedAlleles.SB1_Sabino1).toEqual(['n/n']);
+    expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
+  });
+});
