@@ -25,6 +25,16 @@
  * real genotype hash) and never read from the seed. Tolerance per share is 4.2 sampling deviations, capped at 0.15
  * points (family cap 0.3).
  *
+ * Roan shades (forced-loci streams, 80,000 rolls each, seeds 20261220 and 20261221): Red Roan (e/e, g/g, Rn/rn) and Blue Roan
+ * (E/e, a/a, g/g, Rn/rn) roll a stored shade from the seed's shadeBias on top of the family. Each stream fixes those loci,
+ * rolls only the shade and reads the phenotype shade; every share is a hard-coded percent of the family. The engine
+ * rounds shade weights to slots (a map of multiples of 0.05 uses 10 slots, each weight rounded half up), so Red Roan
+ * (0.25, 0.15, 0.10, 0.20, 0.20, 0.10) rolls 3, 2, 1, 2, 2, 1 of 11 slots (rose 27.2727%, cherry 18.1818%, rust 9.0909%,
+ * pinkish 18.1818%, amber 18.1818%, wine 9.0909%) and Blue Roan (0.4, 0.4, 0.2) rolls 4, 4, 2 of 10 (steel 40%, cool grey
+ * 40%, charcoal 20%). Tolerance per share is 4.2 sampling deviations of the stream (0.43 to 0.73 points of the family),
+ * which is at most 0.05 points of the whole breed (family share 6.4125% and 2.8856%), inside the 0.15-point shade cap.
+ * Scratch runs on 6 other seeds (80,000 rolls) and 2 more (120,000 rolls) all passed, worst deviation 0.475 points of the family (2.84 deviations of the sampling error, against the 4.2 limit).
+ *
  * Documented cost: the shares stay well short of the recorded tally (about 58% Bay, 30% roan, 6% Chestnut, 0.3% Black);
  * later steps await Stacey, since that tally spans record years and is not a current census.
  *
@@ -46,6 +56,22 @@ const rolls = 500000;
 const tolerance = 0.003;
 const shadeRolls = 650000;
 const shadeCap = 0.15;
+const roanShadeRolls = 80000;
+// Equoria-z57yy: stored shades of the two roans whose family has a shadeBias, percent of the family, hard-coded.
+const roanShadeStreams = [
+  {
+    colorName: 'Red Roan',
+    seed: 20261220,
+    loci: { E_Extension: 'e/e', A_Agouti: 'a/a', G_Gray: 'g/g', Rn_Roan: 'Rn/rn' },
+    shades: { rose: 27.2727, cherry: 18.1818, rust: 9.0909, pinkish: 18.1818, amber: 18.1818, wine: 9.0909 },
+  },
+  {
+    colorName: 'Blue Roan',
+    seed: 20261221,
+    loci: { E_Extension: 'E/e', A_Agouti: 'a/a', G_Gray: 'g/g', Rn_Roan: 'Rn/rn' },
+    shades: { steel: 40, 'cool grey': 40, charcoal: 20 },
+  },
+];
 const sigmas = 4.2;
 // A shade share tolerance is sigmas sampling deviations of the share, capped at the shade limit (points).
 const shareTolerance = (percent, count, cap) => {
@@ -102,6 +128,7 @@ describe('Auxois coat colors (Equoria-z57yy)', () => {
   let grey = 0;
   let roan = 0;
   const shadeCounts = new Map();
+  const roanShadeCounts = new Map();
 
   beforeAll(() => {
     ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Auxois.txt'));
@@ -131,6 +158,20 @@ describe('Auxois coat colors (Equoria-z57yy)', () => {
     for (let i = 0; i < shadeRolls; i++) {
       const phenotype = calculateBreedPhenotype(generateGenotype(profile, shadeRng), profile, shadeRng);
       shadeCounts.set(phenotype.colorName, (shadeCounts.get(phenotype.colorName) ?? 0) + 1);
+    }
+    for (const { colorName, seed, loci } of roanShadeStreams) {
+      const forcedRng = seededRng(seed);
+      const counts = { colorNames: new Map(), shades: new Map() };
+      for (let i = 0; i < roanShadeRolls; i++) {
+        const phenotype = calculateBreedPhenotype(
+          { ...generateGenotype(profile, forcedRng), ...loci },
+          profile,
+          forcedRng,
+        );
+        counts.colorNames.set(phenotype.colorName, (counts.colorNames.get(phenotype.colorName) ?? 0) + 1);
+        counts.shades.set(phenotype.shade, (counts.shades.get(phenotype.shade) ?? 0) + 1);
+      }
+      roanShadeCounts.set(colorName, counts);
     }
   }, 120000);
 
@@ -191,6 +232,19 @@ describe('Auxois coat colors (Equoria-z57yy)', () => {
   it('rolls each shade family within its tolerance (Bay, Seal Brown, Grey, Roan)', () => {
     for (const { names, percent } of familyShareTargets) {
       near(names, percent, shadeCap);
+    }
+  });
+
+  it('rolls each stored shade of Red Roan and Blue Roan within its tolerance of the hard-coded share of the family', () => {
+    for (const { colorName, shades } of roanShadeStreams) {
+      const { colorNames, shades: counts } = roanShadeCounts.get(colorName);
+      expect([colorName, [...colorNames.keys()]]).toEqual([colorName, [colorName]]);
+      expect([colorName, Object.keys(shades).sort()]).toEqual([colorName, [...counts.keys()].sort()]);
+      for (const [shade, percent] of Object.entries(shades)) {
+        const share = ((counts.get(shade) ?? 0) / roanShadeRolls) * 100;
+        const limit = shareTolerance(percent, roanShadeRolls, shadeCap * 100);
+        expect([colorName, shade, Math.abs(share - percent) < limit]).toEqual([colorName, shade, true]);
+      }
     }
   });
 
