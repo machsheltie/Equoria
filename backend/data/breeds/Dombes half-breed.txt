@@ -34,6 +34,10 @@
 -- Not gaited: the research names no extra gait, so the breed keeps the four standard gait scores.
 -- Default discipline Cross Country (the bead's best discipline). appearanceTendencyMeans are ruleComputedMeans
 -- on this profile, status derived.
+-- Dot coat research, batch 01 (2026-12-14, Q-DESK-660):
+-- two local heritage descriptions agree on Bay but list Chestnut or Black differently; there are no
+-- counts and no Gray rate. Occurrence is supported for Bay only, so no share moved.
+-- The colors above stay the Q-DESK-660 default A; Dot published no coat shares, so nothing moved.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Dombes half-breed', 'Cross Country', $json${
   "allowedAlleles": {
