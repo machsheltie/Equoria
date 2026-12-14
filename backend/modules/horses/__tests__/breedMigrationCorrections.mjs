@@ -65,6 +65,7 @@ export const correctingMigrations = {
   '20261214490000_codex_1214a_breed_data_fixes': ['Part-Arabian'],
   '20261216160000_connemara_double_cream_founders': ['Connemara pony'],
   '20261216210000_baixadeiro_black_founders': ['Baixadeiro'],
+  '20261217020000_australian_riding_pony_double_cream_founders': ['Australian Riding Pony'],
 };
 
 /** Breed name -> its correcting migration directories, oldest first (the order they run in). */

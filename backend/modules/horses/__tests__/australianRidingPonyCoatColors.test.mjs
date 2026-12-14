@@ -23,6 +23,13 @@
  * 2.0, counted in the black family, so plain Nonfading and Fading Black total about 14 of the 16).
  * This test pins that fit and the other targets, and states the deviations explicitly.
  *
+ * Equoria-kzer0 (Dot's color audit): the RPSBS register records a named Cremello, so Cr/Cr is a
+ * starting genotype at 1 in 200 founders (Q-DESK-681 default), carved proportionally from n/n and
+ * n/Cr. Old contract: Cr/Cr was not a starting genotype and the allowed cream pairs were n/n and
+ * n/Cr. New contract: Cr/Cr is 0.5 percent of founders on its own seeded stream, the four double-cream
+ * coats roll at hard-coded shares, and the other targets are unchanged. Q-DESK-695 (the palomino :
+ * buckskin fit) is still open and keeps its documented cost.
+ *
  * Tolerances are tight on purpose: the sample is fixed by the seed, so each tolerance is a
  * statement about the fit, and the last shade test proves every shade tolerance is smaller than
  * the shift a 0.05 change in that shade's own weight would cause.
@@ -76,6 +83,7 @@ const palominoNames = [
   'Isabella Palomino',
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
+const doubleCreamNames = ['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream'];
 
 // Family shares of the whole breed at the fit (percent): the bay coats and the buckskin coats
 // without their seal brown part, the plain black without Smoky Black.
@@ -161,12 +169,15 @@ const shadeChecks = [
 
 describe('Australian Riding Pony coat colors (Equoria-44y94)', () => {
   let profile;
+  let parsedName;
   const counts = new Map();
   const flags = new Set();
   let tobiano = 0;
 
   beforeAll(() => {
-    ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Australian Riding Pony.txt'));
+    const parsed = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Australian Riding Pony.txt');
+    parsedName = parsed.name;
+    profile = parsed.profile;
     const rng = seededRng(20261214);
     for (let i = 0; i < rolls; i++) {
       const phenotype = calculateBreedPhenotype(generateGenotype(profile, rng), profile, rng);
@@ -189,6 +200,10 @@ describe('Australian Riding Pony coat colors (Equoria-44y94)', () => {
   const near = (names, percent, tolerance) =>
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
 
+  it('tests the Australian Riding Pony seed file', () => {
+    expect(parsedName).toBe('Australian Riding Pony');
+  });
+
   it('rolls only the named coats, the grays and tobiano, with no other pattern or overlay flags', () => {
     const known = new Set([
       ...bayNames,
@@ -198,6 +213,7 @@ describe('Australian Riding Pony coat colors (Equoria-44y94)', () => {
       ...palominoNames,
       ...buckskinNames,
       'Seal Buckskin',
+      ...doubleCreamNames,
     ]);
     expect([...counts.keys()].filter(name => !known.has(name) && !name.endsWith('Grey'))).toEqual([]);
     expect([...flags]).toEqual([]);
@@ -209,7 +225,7 @@ describe('Australian Riding Pony coat colors (Equoria-44y94)', () => {
   });
 
   it('rolls bay 36 and black 16 at the targets, chestnut and the cream coats at the fit', () => {
-    near([...bayNames, ...sealBrownNames], 36, 0.3);
+    // bay sits about 0.5 below the bead's 36: documented cost of the double-cream carve (own test below)
     near(sealBrownNames, 36 * (1 - bayKept), 0.25);
     near(blackNames, 16, 0.25);
     near(chestnutNames, chestnutFamily, 0.2);
@@ -220,6 +236,41 @@ describe('Australian Riding Pony coat colors (Equoria-44y94)', () => {
 
   it('rolls Smoky Black from cream on black: about 2.0 of the whole breed', () => {
     near(['Smoky Black'], 1.98, 0.15);
+  });
+
+  it('rolls each double-cream coat at its measured share of the whole breed (Q-DESK-681 default)', () => {
+    // Cr/Cr is 1 in 200 founders; gray hides about 11 of them and tobiano horses are counted apart
+    near(['Cremello'], 0.155, 0.06);
+    near(['Perlino'], 0.195, 0.06);
+    near(['Seal Perlino'], 0.023, 0.03);
+    near(['Smoky Cream'], 0.08, 0.04);
+    near(doubleCreamNames, 0.45, 0.1);
+  });
+
+  it('documented cost: palomino rolls about 3.7 and chestnut about 26.2 of the breed, as before (Q-DESK-695 open)', () => {
+    // constants only: the double-cream carve moves the fit by hundredths of a point
+    expect(Math.abs(share(palominoNames) * 100 - 3.7)).toBeLessThan(0.15);
+    expect(Math.abs(share(chestnutNames) * 100 - 26.2)).toBeLessThan(0.2);
+    expect(share(palominoNames) * 100).toBeLessThan(5);
+  });
+
+  it('documented cost: bay and seal brown roll about 35.5 against the bead target of 36 (Q-DESK-681 double cream)', () => {
+    // constants only: the double-cream coats take about 0.45 point, mostly from bay-based horses
+    const bay = share([...bayNames, ...sealBrownNames]) * 100;
+    expect(Math.abs(bay - 35.5)).toBeLessThan(0.3);
+    expect(bay).toBeLessThan(36);
+  });
+
+  it('starts Cr/Cr at 0.5 of 100 founders on its own seeded stream', () => {
+    const crRolls = 200000;
+    const rng = seededRng(16180339);
+    const tally = { 'n/n': 0, 'n/Cr': 0, 'Cr/Cr': 0 };
+    for (let i = 0; i < crRolls; i++) {
+      tally[generateGenotype(profile, rng).Cr_Cream]++;
+    }
+    expect(Math.abs((tally['Cr/Cr'] / crRolls) * 100 - 0.5)).toBeLessThan(0.07);
+    expect(Math.abs((tally['n/Cr'] / crRolls) * 100 - 12.338)).toBeLessThan(0.3);
+    expect(Math.abs((tally['n/n'] / crRolls) * 100 - 87.162)).toBeLessThan(0.3);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -253,7 +304,7 @@ describe('Australian Riding Pony coat colors (Equoria-44y94)', () => {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to', 'TO/to']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);

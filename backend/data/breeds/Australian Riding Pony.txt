@@ -12,11 +12,19 @@
 -- 4), chestnut near 26.3 and bay near 35.9; cream on black also makes Smoky Black (about 2.0,
 -- counted in the black family). Of the bay and buckskin shares, 10.72 percent rolls as seal brown
 -- (Q-DESK-672; A -> At 20 percent split, seal brown shadeBias with seven shades at 0.143).
+-- Equoria-kzer0 (Dot's color audit, owner ruling "if it exists in the breed in real life, it exists in
+-- Equoria"): the RPSBS register records a named Cremello (Woranora Pizazz, SR35100/17), so Cr/Cr
+-- (cremello, perlino, smoky cream) is now a starting genotype. Only one named registered horse is
+-- known and no frequency, so it takes 1 in 200 founders (Q-DESK-681 default), carved
+-- proportionally from the other two cream genotypes (n/n 0.876 -> 0.87162, n/Cr 0.124 -> 0.12338).
+-- The documented cost above was measured before this change; the double dose takes a little from
+-- the base colours, which the coat test records. Q-DESK-695 (palomino : buckskin fit) is still open
+-- and its cost is unchanged. No other change: tobiano is already covered (the named Black Tobiano
+-- stays a reference) and no source gives face, leg or modifier rates.
 -- Broken colour: the bead's small broken-colour allowance is the pinto share (tobiano only); no
--- other pattern. Only to/to and TO/to, g/g and G/g, n/n and n/Cr, rn/rn and nd2/nd2 are in the
--- starting list; breeding keeps any non-lethal genotype whose alleles both belong to the breed, so
--- two tobiano parents can foal a TO/TO, two gray parents a G/G and two cream carriers a Cr/Cr (ordinary
--- coats). No dun, roan, splash or leopard. Wild Bay has no shade weight (no sourced low black-point
+-- other pattern. Only to/to and TO/to, g/g and G/g, n/n, n/Cr and Cr/Cr, rn/rn and nd2/nd2 are in
+-- the starting list; breeding keeps any non-lethal genotype whose alleles both belong to the breed, so
+-- two tobiano parents can foal a TO/TO and two gray parents a G/G (ordinary coats). No dun, roan, splash or leopard. Wild Bay has no shade weight (no sourced low black-point
 -- evidence). Shade weights are each target / family total. Dark Chestnut never rolls on its own: the
 -- engine names the dark chestnut shade Dark or Liver by genotype, so the bead's 3.9 + 1.56 is one
 -- 0.21 weight. Not gaited. appearanceTendencyMeans are ruleComputedMeans on this profile, status
@@ -26,7 +34,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
-    "Cr_Cream": ["n/n", "n/Cr"],
+    "Cr_Cream": ["n/n", "n/Cr", "Cr/Cr"],
     "D_Dun": ["nd2/nd2"],
     "Z_Silver": ["n/n"],
     "Ch_Champagne": ["n/n"],
@@ -48,7 +56,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "alleleWeights": {
     "E_Extension": {"e/e": 0.3448, "E/e": 0.3, "E/E": 0.3552},
     "A_Agouti": {"a/a": 0.2807, "A/a": 0.24, "A/A": 0.2683, "A/At": 0.1342, "At/At": 0.0168, "At/a": 0.06},
-    "Cr_Cream": {"n/n": 0.876, "n/Cr": 0.124},
+    "Cr_Cream": {"n/n": 0.87162, "n/Cr": 0.12338, "Cr/Cr": 0.005},
     "D_Dun": {"nd2/nd2": 1.0},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
