@@ -1,3 +1,10 @@
+-- Equoria-bjpoc (Dot color audit; Q-DESK-680 A, Q-DESK-783 A). The Azteca stands for the Mexican AMCCRA main studbook
+-- (2023 standard, PDF p. 7 of the zfdp.de Zuchtprogramm), which excludes Pinto, white above knee or hock and excessive
+-- facial white, and prefers minimal white. So Tobiano is removed (to/to only) and face and leg white go one small step
+-- lower: strip 0.16 -> 0.14, blaze 0.18 -> 0.16, snip 0.14 -> 0.13 (5 points together), none 0.28 -> 0.33; star 0.24
+-- stays; legs 0.50 -> 0.45; the leg type mix and cap of four stay. Sabino1 5 percent is kept: a tested variant, not a
+-- Pinto coat, and Q-DESK-683 leaves white-marking gene rates to Dot's research. Roan, Cream, Dun, Champagne and Pearl
+-- weights are unchanged (no source gives a frequency). The American AAHIA registry is a separate breed and is not modeled.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Azteca', 'Reining', $json${
   "allowedAlleles": {
@@ -45,9 +52,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "w/w"
     ],
     "TO_Tobiano": [
-      "to/to",
-      "TO/to",
-      "TO/TO"
+      "to/to"
     ],
     "O_FrameOvero": [
       "n/n"
@@ -125,9 +130,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "w/w": 1
     },
     "TO_Tobiano": {
-      "to/to": 0.9,
-      "TO/to": 0.09,
-      "TO/TO": 0.01
+      "to/to": 1
     },
     "O_FrameOvero": {
       "n/n": 1
@@ -161,13 +164,13 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "markingBias": {
     "face": {
-      "none": 0.28,
+      "none": 0.33,
       "star": 0.24,
-      "strip": 0.16,
-      "blaze": 0.18,
-      "snip": 0.14
+      "strip": 0.14,
+      "blaze": 0.16,
+      "snip": 0.13
     },
-    "legsGeneralProbability": 0.5,
+    "legsGeneralProbability": 0.45,
     "legSpecificProbabilities": {
       "coronet": 0.25,
       "pastern": 0.26,
