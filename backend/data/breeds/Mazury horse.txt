@@ -33,6 +33,11 @@
 -- Not gaited: the research names no extra gait, so the breed keeps the four standard gait scores.
 -- Default discipline Eventing. appearanceTendencyMeans are ruleComputedMeans on this profile, status
 -- derived.
+-- Dot coat research, batch 01 (2026-12-14, Q-DESK-660):
+-- a historical description only. Andrzejewski (1951) calls chestnut predominant but gives no tally;
+-- named historical individuals include grey, chestnut and bay horses. No percentages were published,
+-- so the bay-first default stays (qualitative direction, not a measured share, so no step was taken).
+-- The colors above stay the Q-DESK-660 default A; Dot published no coat shares, so nothing moved.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Mazury horse', 'Eventing', $json${
   "allowedAlleles": {
