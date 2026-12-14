@@ -1,3 +1,10 @@
+-- Equoria-63q08 (Dot color audit). Clydesdale: the 45% Sabino 1 assumption is removed, because published tests
+-- found the specific Sabino 1 allele does not segregate in Clydesdales despite classical sabino looks.
+-- W20 is a documented Clydesdale marking input (Durward-Akhurst et al. found allele frequency 0.95 in one
+-- sample); one sample sets no breed-wide rate, so W20/w starts at the rare default per Q-DESK-752 (1 in 100
+-- founders, carved from w/w). W20 only adds face, leg and (at two copies) body white; the face and leg
+-- white silhouette stays in markingBias, which is unchanged. Base colors are unchanged: bay family is
+-- already the most common, as the studbook describes; no figures are published for the rarer colors.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Clydesdale', 'Combined Driving', $json${
   "allowedAlleles": {
@@ -9,10 +16,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Ch_Champagne": ["n/n"],
     "G_Gray": ["g/g", "G/g"],
     "Rn_Roan": ["rn/rn", "Rn/rn"],
-    "W_DominantWhite": ["w/w"],
+    "W_DominantWhite": ["w/w", "W20/w", "W20/W20"],
     "TO_Tobiano": ["to/to"],
     "O_FrameOvero": ["n/n"],
-    "SB1_Sabino1": ["n/n", "SB1/n"],
+    "SB1_Sabino1": ["n/n"],
     "SW_SplashWhite": ["n/n"],
     "LP_LeopardComplex": ["lp/lp"],
     "PATN1_Pattern1": ["patn1/patn1"],
@@ -31,10 +38,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 0.97, "G/g": 0.03},
     "Rn_Roan": {"rn/rn": 0.92, "Rn/rn": 0.08},
-    "W_DominantWhite": {"w/w": 1.0},
+    "W_DominantWhite": {"w/w": 0.99, "W20/w": 0.01, "W20/W20": 0},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
-    "SB1_Sabino1": {"n/n": 0.55, "SB1/n": 0.45},
+    "SB1_Sabino1": {"n/n": 1.0},
     "SW_SplashWhite": {"n/n": 1.0},
     "LP_LeopardComplex": {"lp/lp": 1.0},
     "PATN1_Pattern1": {"patn1/patn1": 1.0},
