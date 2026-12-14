@@ -23,6 +23,7 @@ import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { legacyLocusKeys, normalizeLegacyPair } from '../services/legacyColorGenotypeConversion.mjs';
 import { compareAppearanceEquivalence } from '../services/appearanceLegacyEquivalence.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 
 const breedsDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../data/breeds');
 const seedProfiles = {};
@@ -246,6 +247,72 @@ describe('genome-native founders', () => {
     const only = planted('Camarillo White', { W_DominantWhite: { 'W4/W4': 1 } });
     const result = founder('Camarillo White', only, 3);
     expect(result).toEqual({ status: 'refused', reason: 'noViableFounder', attempts: 100 });
+  });
+
+  it('preserve exactly one KIT_W4 from the real Camarillo White Horse seed file under both names', () => {
+    const parsed = parseBreedSourceFile(
+      readFileSync(join(breedsDir, 'Camarillo White Horse.txt'), 'utf8'),
+      'Camarillo White Horse.txt',
+    );
+    expect(parsed.name).toBe('Camarillo White Horse');
+
+    for (const breedName of [parsed.name, 'Camarillo White']) {
+      for (const [seed, sex] of [
+        [1, 'Mare'],
+        [2, 'Stallion'],
+        [17, 'Mare'],
+      ]) {
+        const result = founder(breedName, parsed.profile, seed, sex);
+        expect(result.status).toBe('generated');
+        expect(dosage(result.genome, 'KIT_W4')).toBe(1);
+        expect(result.provenanceAdjustments).toEqual([]);
+        const built = buildGenomeNativeRecord(result.genome);
+        expect(built.status).toBe('built');
+        expect(built.colorGenotype.W_DominantWhite).toBe('W4/w');
+      }
+    }
+  });
+
+  it('reject W4/W4 for Camarillo White Horse and keep unrelated breeds restricted from KIT_W4', () => {
+    const profileWithW4W4Allowed = clone(seedProfiles['Camarillo White Horse']);
+    delete profileWithW4W4Allowed.disallowedCombinations;
+    profileWithW4W4Allowed.alleleWeights.W_DominantWhite = { 'W4/W4': 0.5, 'W4/w': 0.5 };
+    profileWithW4W4Allowed.allowedAlleles.W_DominantWhite = ['W4/W4', 'W4/w'];
+
+    let rerolled = 0;
+    for (let seed = 0; seed < 100; seed++) {
+      const result = founder('Camarillo White Horse', profileWithW4W4Allowed, seed);
+      expect(result.status).toBe('generated');
+      expect(dosage(result.genome, 'KIT_W4')).toBe(1);
+      rerolled += result.attempts > 1 ? 1 : 0;
+    }
+    expect(rerolled).toBeGreaterThan(0);
+
+    const onlyHomozygous = clone(profileWithW4W4Allowed);
+    onlyHomozygous.alleleWeights.W_DominantWhite = { 'W4/W4': 1 };
+    onlyHomozygous.allowedAlleles.W_DominantWhite = ['W4/W4'];
+    expect(founder('Camarillo White Horse', onlyHomozygous, 3)).toEqual({
+      status: 'refused',
+      reason: 'noViableFounder',
+      attempts: 100,
+    });
+
+    const realWithMixedWeights = planted('Camarillo White Horse', { W_DominantWhite: { 'W4/W4': 0.5, 'W4/w': 0.5 } });
+    for (let seed = 0; seed < 20; seed++) {
+      const result = founder('Camarillo White Horse', realWithMixedWeights, seed);
+      expect(result.status).toBe('generated');
+      expect(dosage(result.genome, 'KIT_W4')).toBe(1);
+    }
+
+    for (const unrelated of ['Thoroughbred', 'Arabian', 'Newfoundland pony', 'Sandalwood Pony']) {
+      const forced = planted(unrelated, { W_DominantWhite: { 'W4/w': 1 } });
+      const result = founder(unrelated, forced, 1);
+      expect(result.status).toBe('generated');
+      expect(dosage(result.genome, 'KIT_W4')).toBe(0);
+      expect(result.provenanceAdjustments).toEqual([
+        { variantId: 'KIT_W4', unitId: 'KIT_W4', reason: 'outsideDocumentedProvenance', rulingRef: 'q327' },
+      ]);
+    }
   });
 
   it('give a stallion one X: brindle sits on his single X copy', () => {

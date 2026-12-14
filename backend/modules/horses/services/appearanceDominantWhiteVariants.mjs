@@ -61,7 +61,7 @@ export const dominantWhiteVariants = [
     publishedHgvs: 'p.A602V',
     evidence: 'A',
     citation: 'Haase 2007, PMID 17997609',
-    families: ['Camarillo White'],
+    families: ['Camarillo White Horse', 'Camarillo White'],
     range: 'All/near-white',
   }),
   kitW(5, 79545900, {

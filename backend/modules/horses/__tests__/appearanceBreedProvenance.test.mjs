@@ -143,6 +143,8 @@ describe('q324 Mushroom provenance (MFSD12_Mu)', () => {
 describe('q327 W1–W39 & cis haplotype provenance', () => {
   it.each([
     ['KIT_W1', 'Freiberger', 'Thoroughbred'],
+    ['KIT_W4', 'Camarillo White Horse', 'Thoroughbred'],
+    ['KIT_W4', 'Camarillo White', 'Arabian'],
     ['KIT_W5', 'Thoroughbred', 'Arabian'],
     ['KIT_W8', 'Icelandic horse', 'Thoroughbred'],
     ['KIT_W13', 'American Quarter Horse', 'Arabian'],
@@ -188,6 +190,30 @@ describe('q327 W1–W39 & cis haplotype provenance', () => {
       reason: 'requiresHaplotypeGeneration',
       requiredHaplotypeId: 'KIT_W35_W37',
     });
+  });
+
+  it('keeps KIT_W4 restricted to Camarillo White Horse and Camarillo White', () => {
+    for (const breed of ['Camarillo White Horse', 'Camarillo White']) {
+      expect(evaluateBreedProvenance('KIT_W4', breed)).toMatchObject({
+        eligible: true,
+        evidenceBasis: 'documented',
+        rareFounder: true,
+        rulingRef: 'q327',
+      });
+    }
+    for (const unrelated of [
+      'Thoroughbred',
+      'Arabian',
+      'American Quarter Horse',
+      'Newfoundland pony',
+      'Sandalwood Pony',
+    ]) {
+      expect(evaluateBreedProvenance('KIT_W4', unrelated)).toMatchObject({
+        eligible: false,
+        reason: 'outsideDocumentedProvenance',
+        rulingRef: 'q327',
+      });
+    }
   });
 });
 

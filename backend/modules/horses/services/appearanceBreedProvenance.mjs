@@ -164,7 +164,7 @@ const provenanceRules = Object.freeze({
   KIT_W1: documentedRule(['Freiberger']),
   KIT_W2: documentedRule(['Thoroughbred']),
   KIT_W3: documentedRule(['Arabian']),
-  KIT_W4: documentedRule(['Camarillo White']),
+  KIT_W4: documentedRule(['Camarillo White Horse', 'Camarillo White']),
   KIT_W5: documentedRule(['Thoroughbred']),
   KIT_W6: documentedRule(['Thoroughbred']),
   KIT_W7: documentedRule(['Thoroughbred']),
