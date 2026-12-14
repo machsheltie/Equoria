@@ -73,6 +73,9 @@ export const correctingMigrations = {
   '20261217530000_pindos_pony_gaited_amble': ['Pindos Pony'],
   '20261217510000_mazury_horse_five_point_chestnut_step': ['Mazury horse'],
   '20261217690000_basuto_pony_markings_step': ['Basuto Pony'],
+  '20261217770000_cavallo_romano_maremma_laziale_markings_step': [
+    'Cavallo Romano della Maremma Laziale',
+  ],
 };
 
 /** Breed name -> its correcting migration directories, oldest first (the order they run in). */

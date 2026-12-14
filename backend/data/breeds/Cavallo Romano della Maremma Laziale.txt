@@ -26,6 +26,9 @@
 -- White markings: the bead gives none, so the game default is a plain face (none 60 / star 17 /
 -- strip 10 / blaze 5 / snip 8) and a 20 percent chance of a marked leg (coronet / pastern / sock /
 -- stocking 45 / 30 / 15 / 10), at most two legs. Not gaited (the research names no extra gait).
+-- Equoria-94p7p (Dot audit, Q-DESK-783 A): the AIA standard tolerates only narrow stripes and small stars and leg
+-- white to about mid-cannon, so strip, blaze, snip and the per-leg chance were each cut one small step (none 0.65,
+-- strip 0.08, blaze 0.04, snip 0.06, legs 0.15); star, leg type mix and cap are unchanged.
 -- Default discipline Team Penning. appearanceTendencyMeans are ruleComputedMeans on this profile,
 -- status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
@@ -74,8 +77,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.60, "star": 0.17, "strip": 0.10, "blaze": 0.05, "snip": 0.08},
-    "legsGeneralProbability": 0.20,
+    "face": {"none": 0.65, "star": 0.17, "strip": 0.08, "blaze": 0.04, "snip": 0.06},
+    "legsGeneralProbability": 0.15,
     "legSpecificProbabilities": {
       "coronet": 0.45, "pastern": 0.30, "sock": 0.15, "stocking": 0.10
     },
