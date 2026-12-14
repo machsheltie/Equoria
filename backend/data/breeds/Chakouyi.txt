@@ -1,9 +1,10 @@
--- Equoria-axr9z (Dot color audit, 2026-12-11, checked against the cited evidence): founder color order only.
--- Order per the Tianzhu county gazetteer (617 inspected Chakuoyi: Bay 47.33, Grey 19.6, Black 17.34, Chestnut and other colors together 15.7):
--- Bay leads, then Grey, then Black, then Chestnut. The old seed ranked Chestnut (22.5 non-Grey) above Black and Grey (10). Shares swapped, no figures
--- published: the same four shares (54 bay family incl. Seal Brown, 22.5, 13.5, 10 of all founders) are reassigned to Bay, Grey, Black, Chestnut.
--- Weights: Grey G/g 0.225 (g/g 0.775); e/e 0.13 with E/e 0.522 and E/E 0.348 (same 3:2 ratio as before); agouti weights unchanged.
--- The gazetteer and the Xinjiang sample are not independent and give no modern breed-wide rate, so the historical shares are not pasted in.
+-- Equoria-axr9z (Dot color audit, 2026-12-11, checked against the cited evidence): founder color mix, one small step.
+-- Direction per the Tianzhu county gazetteer (617 inspected Chakuoyi: Bay 47.33, Grey 19.6, Black 17.34, Chestnut and other colors together 15.7);
+-- the gazetteer is direction evidence only, no figure from it is used. Grey is too rare in the seed and Chestnut too common.
+-- Owner ruling Q-DESK-682 B (2026-12-14): move only in the direction the research shows, in small fixed steps, never to a quoted number.
+-- One step of 5 percentage points of all founders per family: Grey 10 -> 15 (G/g 0.15, g/g 0.85), Chestnut 22.5 -> 17.5 (e/e 0.25 -> 0.2059,
+-- E/e and E/E keep their 3:2 ratio: 0.4765 and 0.3176). Bay family (54 incl. Seal Brown) and Black (13.5) keep their shares; agouti weights unchanged.
+-- Order is still not the gazetteer's after one step (Chestnut 17.5 sits above Black 13.5 and Grey 15); that is expected under Q-DESK-682 B and is noted, not chased.
 -- Unchanged on purpose: Seal Brown route, face and leg white (no comparable rate; the audit asks for no figure), modifiers, Dun-locus input
 -- (nd1/nd2 only; no true Dun evidence), no Cream, Silver, Champagne, classic Roan, Pinto, Leopard or other major white.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
@@ -31,13 +32,13 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"e/e": 0.13, "E/e": 0.522, "E/E": 0.348},
+    "E_Extension": {"e/e": 0.2059, "E/e": 0.4765, "E/E": 0.3176},
     "A_Agouti": {"a/a": 0.20, "A/a": 0.36, "A/A": 0.224, "A/At": 0.112, "At/At": 0.014, "At/a": 0.09},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
-    "G_Gray": {"g/g": 0.775, "G/g": 0.225},
+    "G_Gray": {"g/g": 0.85, "G/g": 0.15},
     "Rn_Roan": {"rn/rn": 1.0},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},

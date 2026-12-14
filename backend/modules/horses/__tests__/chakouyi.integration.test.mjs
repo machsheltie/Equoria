@@ -1,7 +1,7 @@
 /**
  * Chakouyi against the real database (Equoria-axr9z): one breed data set.
- * The database row's genetic profile is the corrected seed file (founder color order per the Tianzhu gazetteer,
- * from Dot's color audit), so the data migration and the seed cannot drift apart.
+ * The database row's genetic profile is the corrected seed file (founder color mix moved one 5-point step toward the Tianzhu gazetteer,
+ * Q-DESK-682 B, from Dot's color audit), so the data migration and the seed cannot drift apart.
  *
  * Real DB (equoria_test or a private lane copy), no mocks.
  */
@@ -39,7 +39,7 @@ describe('Chakouyi in the real database (Equoria-axr9z)', () => {
 
   it('stores the corrected Grey and Extension weights', () => {
     const weights = row.breedGeneticProfile.alleleWeights;
-    expect(weights.G_Gray['G/g']).toBeCloseTo(0.225, 4);
-    expect(weights.E_Extension['e/e']).toBeCloseTo(0.13, 4);
+    expect(weights.G_Gray['G/g']).toBeCloseTo(0.15, 4);
+    expect(weights.E_Extension['e/e']).toBeCloseTo(0.2059, 4);
   });
 });

@@ -1,18 +1,16 @@
 /**
  * Chakouyi coat colors (Equoria-axr9z, Dot's color audit 2026-12-11, checked against the cited evidence).
- * Old contract: Bay family 54 (incl. Seal Brown), Chestnut 22.5, Black 13.5, Grey 10 of all founders, which ranks
- * Chestnut above Black and Grey. New contract: the Tianzhu gazetteer (617 inspected) ranks Bay 47.33, Grey 19.6,
- * Black 17.34, Chestnut and other colors together 15.7; order per the gazetteer, shares swapped, no figures published:
- * the same four shares are reassigned.
+ * Old contract: Bay family 54 (incl. Seal Brown), Chestnut 22.5, Black 13.5, Grey 10 of all founders. New contract (owner ruling
+ * Q-DESK-682 B, 2026-12-14): one small step of 5 percentage points per family in the direction the Tianzhu county gazetteer shows
+ * (Grey is too rare, Chestnut too common), never to a quoted number: Grey 10 -> 15, Chestnut 22.5 -> 17.5; Bay family and Black stay.
+ * The gazetteer is direction evidence only; no figure from it is used.
  *
  * Hard-coded targets, as shares of all generated horses (Seal Brown counts apart from Bay, Q-DESK-672):
- *   Grey 22.5   Bay 46.9278   Seal Brown 7.0122 (each of its 7 shades 1.0017)   Chestnut 10.075   Black 13.485
+ *   Grey 15   Bay 46.9268   Seal Brown 7.012 (each of its 7 shades 1.0017)   Chestnut 17.5015   Black 13.4847
  * No true Dun, Cream, Silver, Roan, Pinto or other major white; no pattern flags.
- * Documented cost (constants only): the modern shares are not the historical ones. Against the gazetteer Grey is 2.9 points
- * high, Bay plus Seal Brown 6.6 high, Black 3.9 low and Chestnut 5.6 low (it is not proved that Chestnut is the whole remainder).
- * No owner question is open: the two historical samples are not independent and no modern breed-wide rate exists.
- * Streams: 500000 rolls each, tolerances at least 4 standard deviations; five other seeds also passed in a scratch check
- * (worst family deviation 0.115 points, worst Seal Brown shade deviation 0.035 points).
+ * Documented cost (constants only, Q-DESK-682 B): after one step Chestnut (17.5) still sits above Grey (15) and Black (13.5), which is
+ * not the gazetteer's order (Bay, Grey, Black, Chestnut); that is expected and not chased further in this correction.
+ * Streams: 500000 rolls each, tolerances at least 4 standard deviations; five other seeds also passed in a scratch check.
  * Tolerances: families <= 0.3 points, shades <= 0.15 points; a 0.05 shift of a weight moves a family by several points.
  * Every roll uses the real generator and color engine with the real seed profile and its own seeded RNGs.
  */
@@ -87,23 +85,23 @@ describe('Chakouyi coat colors (Equoria-axr9z)', () => {
     shades = roll(profile, 20261423, 20261424);
   }, 150000);
 
-  it('rolls Grey at 22.5 of all horses (order per the gazetteer; shares swapped, no figures published)', () => {
+  it('rolls Grey at 15 of all horses (one 5-point step up, Q-DESK-682 B)', () => {
     const { near } = reader(families.counts);
-    near(isGrey, 22.5, 0.3);
+    near(isGrey, 15, 0.3);
   });
 
-  it('rolls the base families at their shares (bay 46.9278, seal brown 7.0122, chestnut 10.075, black 13.485)', () => {
+  it('rolls the base families at their shares (bay 46.9268, seal brown 7.012, chestnut 17.5015, black 13.4847)', () => {
     const { near } = reader(families.counts);
-    near(isBay, 46.9278, 0.3);
-    near(isSeal, 7.0122, 0.15);
-    near(isChestnut, 10.075, 0.3);
-    near(isBlack, 13.485, 0.3);
+    near(isBay, 46.9268, 0.3);
+    near(isSeal, 7.012, 0.15);
+    near(isChestnut, 17.5015, 0.3);
+    near(isBlack, 13.4847, 0.3);
   });
 
-  it('keeps the documented order: Bay family leads, then Grey, then Black, then Chestnut', () => {
-    expect(46.9278 + 7.0122).toBeGreaterThan(22.5);
-    expect(22.5).toBeGreaterThan(13.485);
-    expect(13.485).toBeGreaterThan(10.075);
+  it('documents the cost: Chestnut (17.5015) still sits above Grey (15) and Black (13.4847) after one step', () => {
+    expect(46.9268 + 7.012).toBeGreaterThan(17.5015);
+    expect(17.5015).toBeGreaterThan(15);
+    expect(15).toBeGreaterThan(13.4847);
   });
 
   it('rolls each Seal Brown shade by its own name', () => {
@@ -124,10 +122,10 @@ describe('Chakouyi coat colors (Equoria-axr9z)', () => {
     expect([...families.flags]).toEqual([]);
   });
 
-  it('seeds Grey 0.225 and Extension e/e 0.13, and admits nothing else', () => {
-    expect(profile.alleleWeights.G_Gray['G/g']).toBeCloseTo(0.225, 4);
-    expect(profile.alleleWeights.G_Gray['g/g']).toBeCloseTo(0.775, 4);
-    expect(profile.alleleWeights.E_Extension['e/e']).toBeCloseTo(0.13, 4);
+  it('seeds Grey 0.15 and Extension e/e 0.2059, and admits nothing else', () => {
+    expect(profile.alleleWeights.G_Gray['G/g']).toBeCloseTo(0.15, 4);
+    expect(profile.alleleWeights.G_Gray['g/g']).toBeCloseTo(0.85, 4);
+    expect(profile.alleleWeights.E_Extension['e/e']).toBeCloseTo(0.2059, 4);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd1/nd1', 'nd1/nd2', 'nd2/nd2']);
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
