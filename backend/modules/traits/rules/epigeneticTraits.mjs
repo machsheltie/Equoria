@@ -42,9 +42,10 @@ const rosterTrait = (label, type, rarity, known = {}) =>
 
 const traitDefinitions = Object.freeze({
   brave: rosterTrait('Brave', 'positive', 'common'),
+  // Player description updated per owner rulings Q-DESK-598 (2026-12-11) & Q-DESK-748 (2026-12-14).
   confident: rosterTrait('Confident', 'positive', 'common', {
     description:
-      'This horse keeps its composure under pressure and shrugs off a poor match with its handlers.',
+      'This horse keeps its head in the show ring when nerves would hold it back, shrugs off a poor match with its handlers, and can help settle an insecure young horse.',
   }),
   outgoing: rosterTrait('Outgoing', 'positive', 'uncommon'),
   affectionate: rosterTrait('Affectionate', 'positive', 'common'),

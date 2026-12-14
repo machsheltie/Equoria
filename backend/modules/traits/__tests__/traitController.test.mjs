@@ -93,4 +93,38 @@ describe('GET /api/v1/traits/horse/:horseId', () => {
 
     expect(res.status).toBe(401);
   });
+
+  it('returns Q-DESK-748 player description for Confident on GET /api/v1/traits/horse/:horseId', async () => {
+    const confidentHorse = await prisma.horse.create({
+      data: await testHorseData(prisma, {
+        ...fixtureColor(),
+        name: `TestFixture-ConfidentDesc-${Date.now()}-${randomBytes(4).toString('hex')}`,
+        sex: 'Filly',
+        dateOfBirth: new Date('2021-06-01'),
+        age: 3,
+        userId: user.id,
+        epigeneticModifiers: { positive: ['confident'], negative: [], hidden: [] },
+      }),
+    });
+
+    try {
+      const res = await request(app)
+        .get(`/api/v1/traits/horse/${confidentHorse.id}`)
+        .set('Origin', ORIGIN)
+        .set('Authorization', `Bearer ${token}`);
+
+      expect(res.status).toBe(200);
+      const confidentEntry = res.body.data.traits.positive.find(t => t.name === 'confident');
+      expect(confidentEntry).toBeDefined();
+      expect(confidentEntry.definition).toEqual({
+        label: 'Confident',
+        type: 'positive',
+        description:
+          'This horse keeps its head in the show ring when nerves would hold it back, shrugs off a poor match with its handlers, and can help settle an insecure young horse.',
+        category: 'epigenetic',
+      });
+    } finally {
+      await prisma.horse.deleteMany({ where: { id: confidentHorse.id } });
+    }
+  });
 });

@@ -111,11 +111,15 @@ describe('Trait Metadata Validation', () => {
   });
 
   describe('Trait Descriptions', () => {
-    it('should have proper description format for confident trait', () => {
+    // Old contract for confident (q137, 2026-10-27):
+    //   'This horse keeps its composure under pressure and shrugs off a poor match with its handlers.'
+    // New ruling (Q-DESK-598, 2026-12-11; Q-DESK-748, 2026-12-14):
+    //   Confident reads: 'This horse keeps its head in the show ring when nerves would hold it back, shrugs off a poor match with its handlers, and can help settle an insecure young horse.'
+    it('should have proper description format for confident trait (Q-DESK-748)', () => {
       const metadata = getTraitMetadata('confident');
 
       expect(metadata.description).toBe(
-        'This horse keeps its composure under pressure and shrugs off a poor match with its handlers.',
+        'This horse keeps its head in the show ring when nerves would hold it back, shrugs off a poor match with its handlers, and can help settle an insecure young horse.',
       );
       expect(metadata.type).toBe('positive');
       expect(metadata.category).toBe('epigenetic');
