@@ -9,6 +9,8 @@
 import { describe, expectTypeOf, it } from 'vitest';
 import type { BreedRequest, BreedResponse, Foal, TrainableHorse } from '../types';
 import type { TrainableHorseView } from '../../utils/training-utils';
+import * as breedingTypes from '../../../types/breeding';
+import type { HorseSex } from '../../../types/breeding';
 
 const validBreedRequest: BreedRequest = { sireId: 1, damId: 2 };
 
@@ -43,5 +45,10 @@ describe('API-derived frontend contracts', () => {
         'id' | 'name' | 'age' | 'ageYears' | 'ineligibleReason' | 'nextEligibleAt'
       >
     >();
+  });
+
+  it('keeps the shared breeding module limited to the canonical sex vocabulary', () => {
+    expectTypeOf<HorseSex>().toEqualTypeOf<'Stallion' | 'Mare' | 'Colt' | 'Filly'>();
+    expect(Object.keys(breedingTypes)).toEqual([]);
   });
 });

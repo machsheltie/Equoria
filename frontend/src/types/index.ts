@@ -5,10 +5,6 @@
  * contracts.
  */
 
-// Breeding prediction types remain available to the prediction feature. The
-// live pair request/response types are owned by `lib/api/types.ts`.
-export type { TraitPrediction, BreedingInsights, BreedingPredictions } from './breeding';
-
 // Groom and rider domain types — no known cross-file collisions.
 export * from './groomLegacy';
 export * from './groomPersonality';
