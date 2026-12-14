@@ -29,6 +29,26 @@
  *   on the 5 other seeds (0.086 on these seeds).
  * - Silver stream (250,000 forced-loci rolls): Silver Bay 5.2 sd, Silver Black 7.2 sd (tolerance 0.3), Silver Seal 6.3 sd
  *   (0.15), Chestnut staying at 85 4.2 sd (0.3).
+ * Coverage table: EVERY family with a shadeBias entry in the seed (six), measured by script. Founder share is the share of
+ * all starters (exact product of the seed weights); sd = sqrt(p x (1 - p) / rolls) at the expected share, in points; margin =
+ * tolerance / sd. Shade checks are within-family shares on forced-loci streams through the real generator and namer.
+ *   family        founder  stream (file)                  rolls      shade expected (%)             tol   sd      margin
+ *   Chestnut      82.450%  chestnut (Coat Colors)         1,700,000  Red 36.364, Light 18.182,      0.15  0.0369  4.07
+ *                                                                    Dark 35.354, Liver 10.101            0.0296  5.07
+ *                                                                                                         0.0367  4.09
+ *                                                                                                         0.0231  6.49
+ *   Bay            8.536%  bay (Coat Colors)              1,800,000  Standard 40, Golden 30,        0.15  0.0365  4.11
+ *                                                                    Mahogany 30                          0.0342  4.39
+ *   Seal Brown     1.344%  seal (Coat Colors)               900,000  each of 7 shades 14.286        0.15  0.0369  4.07
+ *   Black          4.234%  black (Coat Colors)            1,800,000  Nonfading 50, Fading 50        0.15  0.0373  4.02
+ *   Silver Bay     0.264%  silverBay (Shade Families)     1,800,000  light 30, brushed bronze 40,   0.15  0.0342  4.39
+ *                                                                    burnished 30                         0.0365  4.11
+ *   Silver Black   0.131%  silverBlack (Shade Families)   1,800,000  steel 50, rich black 50        0.15  0.0373  4.02
+ * Whole-breed family shares (main stream, 260,000 rolls, tolerance 0.3): Chestnut 4.02, Bay 5.47, Black 7.60, Seal Brown
+ * 13.28, Grey 8.97 sd. Silver stream (250,000 forced-loci rolls): Silver Bay share of Silver 5.22, Silver Black 7.24
+ * (tolerance 0.3), Silver Seal 6.32 (0.15), Chestnut staying at 85 4.20 (0.3). Silver Seal has no shadeBias entry (named
+ * check). The whole-breed rows for Silver Bay, Silver Black and Silver Seal were dropped: their expected shares (0.264, 0.131,
+ * 0.042) sit under the 0.3 tolerance and could not fail; the silver stream pins them.
  * sd is the sampling standard deviation of the share at its expected value for that stream's roll count.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
@@ -179,9 +199,6 @@ const shareChecks = [
   ['families', 'Seal Brown', 'main', n => sealNames.includes(n), 1.344, familyCap],
   ['families', 'Black', 'main', n => blackNames.includes(n), 4.234, familyCap],
   ['families', 'Grey', 'main', greyName, 3.0, familyCap],
-  ['families', 'Silver Bay', 'main', n => n === 'Silver Bay', 0.264, familyCap],
-  ['families', 'Silver Black', 'main', n => n === 'Silver Black', 0.131, familyCap],
-  ['families', 'Silver Seal', 'main', n => n === 'Silver Seal', 0.042, familyCap],
   ['chestnut', 'Red Chestnut', 'chestnut', n => n === 'Red Chestnut', 36.364, phenotypeCap],
   ['chestnut', 'Light Chestnut', 'chestnut', n => n === 'Light Chestnut', 18.182, phenotypeCap],
   ['chestnut', 'Dark Chestnut', 'chestnut', n => n === 'Dark Chestnut', 35.354, phenotypeCap],
