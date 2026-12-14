@@ -376,7 +376,18 @@ describe('new alleles: dominance order and inheritance (Equoria-7woyj)', () => {
 
 describe('no breed can roll a new gene yet (q313/q315; breed odds deferred to Equoria-8xxnf)', () => {
   const newAlleles = ['A+', 'W5', 'W13', 'W19', 'W31', 'W32', 'W35', 'M', 'sdp', 'sun'];
-  const carriesNew = pair => typeof pair === 'string' && pair.split('/').some(allele => newAlleles.includes(allele));
+  // Breeds an owner ruling has admitted to a new allele, by locus. Everything not listed stays forbidden.
+  // To admit another breed, add one line here citing its bead and ruling.
+  //  - American Miniature Horse W13: Equoria-tknio, Q-DESK-612 (dominant-white seeding follows Dot's
+  //    white-gene research) and Q-DESK-683 (Dot color batch 03); Codex round-1214b approved.
+  const admittedNewAlleles = {
+    'American Miniature Horse': { W_DominantWhite: ['W13'] },
+  };
+  const carriesNew = (pair, breed, locus) =>
+    typeof pair === 'string' &&
+    pair
+      .split('/')
+      .some(allele => newAlleles.includes(allele) && !admittedNewAlleles[breed]?.[locus]?.includes(allele));
 
   it('no breed file allows or weights a new allele or locus', async () => {
     const profiles = await loadBreedSourceProfiles();
@@ -391,7 +402,7 @@ describe('no breed can roll a new gene yet (q313/q315; breed odds deferred to Eq
             : Object.entries(value)
                 .filter(([, weight]) => weight > 0)
                 .map(([pair]) => pair);
-          expect([name, locus, pairs.filter(carriesNew)]).toEqual([name, locus, []]);
+          expect([name, locus, pairs.filter(pair => carriesNew(pair, name, locus))]).toEqual([name, locus, []]);
         }
       }
     }
@@ -400,10 +411,10 @@ describe('no breed can roll a new gene yet (q313/q315; breed odds deferred to Eq
   it('a generated horse of any breed never carries a new allele', async () => {
     const profiles = await loadBreedSourceProfiles();
     expect(profiles.size).toBeGreaterThanOrEqual(311); // q337: 312 -> 311 (Tennessee Walking); q441 2026-12-02: Paint Horse merged -> 310; q443 2026-12-03: Exmoor pony added -> 311
-    for (const profile of profiles.values()) {
+    for (const [name, profile] of profiles) {
       for (const roll of [0, 0.5, 0.999]) {
         const genotype = generateGenotype(profile, () => roll);
-        expect(Object.values(genotype).filter(carriesNew)).toEqual([]);
+        expect(Object.entries(genotype).filter(([locus, pair]) => carriesNew(pair, name, locus))).toEqual([]);
       }
     }
   });
