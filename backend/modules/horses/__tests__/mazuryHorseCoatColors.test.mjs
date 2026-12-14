@@ -1,17 +1,20 @@
 /**
- * Mazury horse coat colors (Equoria-549xy). The bead gives Unknown 100%, so the whole coat follows the
- * Q-DESK-660 default A (Bay 50 / Chestnut 25 / Black 15 / Gray 10, pending the owner's answer); the
- * exclusive categories, as shares of the whole generated breed, are:
- *   Bay 50%        bay + seal brown, with the standard bay shade proportions kept: Standard 24.5, Golden 4.5,
- *                  Blood 6, Copper 4.5, Mahogany 8, Honey 2.5, Wild 0
- *   Chestnut 25%   Standard 7.25, Red 8, Light 2.75, Golden 1.75, Dark + Liver 5.25
+ * Mazury horse coat colors (Equoria-549xy, step Equoria-mnqtd). The bead gives Unknown 100%, so the coat
+ * starts from the Q-DESK-660 default A (Bay 50 / Chestnut 25 / Black 15 / Gray 10, pending the owner's
+ * answer) and takes one five-point step toward chestnut, the direction Dot's batch 01 research gives
+ * (Q-DESK-682 B). Old contract: Bay 50 / Chestnut 25. New contract (owner-requested step): Bay 45 /
+ * Chestnut 30; Black 15 and Gray 10 do not move. The exclusive categories, as shares of the whole
+ * generated breed, are:
+ *   Bay 45%        bay + seal brown, with the standard bay shade proportions kept: Standard 22.05, Golden 4.05,
+ *                  Blood 5.4, Copper 4.05, Mahogany 7.2, Honey 2.25, Wild 0
+ *   Chestnut 30%   Standard 8.7, Red 9.6, Light 3.3, Golden 2.1, Dark + Liver 6.3
  *   Black 15%      Nonfading 11.55, Fading 3.45
  *   Gray 10%       every gray coat
  * Classified in the order gray, then the plain base coat; the seed file solves its loci in the same
  * order. The chestnut and black shade splits are the standard ones, a documented default.
  *
  * Seal brown (owner ruling 2026-12-11, Q-DESK-672): 20% of the A copies became At, so 14.67% of the
- * bay share (At/At and At/a) rolls as seal brown and the bay coats keep 85.33% (bayKept). The Bay 50
+ * bay share (At/At and At/a) rolls as seal brown and the bay coats keep 85.33% (bayKept). The Bay 45
  * target is the bay + seal brown total. The breed has no dun, cream or roan, so there is no Seal Dun,
  * no Seal Brown Dunskin, no Seal Buckskin and no Seal Brown Roan; the test asserts none of them rolls.
  *
@@ -35,8 +38,8 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Mazury horse.txt');
-const familyRolls = 300000;
-const shadeRolls = 500000;
+const familyRolls = 500000; // sd of the 45% share is 0.07 points, so the 0.25 tolerance is 3.5 sd; five other seeds at 640k rolls stayed under 0.09 worst shade deviation
+const shadeRolls = 900000; // five other seeds at 1.1M rolls: worst shade deviation 0.059 against the 0.15 tolerance
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
 const sealBrownNames = [
@@ -58,27 +61,27 @@ const chestnutNames = [
 ];
 const blackNames = ['Nonfading Black', 'Fading Black'];
 
-// Hard-coded from the bead (Equoria-549xy) and the Q-DESK-660 default A, percent of all horses.
-const bayKept = 0.8533; // seal brown takes 14.67% of the bay share (At/At 0.0103 + At/a 0.1026 of 0.7692)
+// Hard-coded from the bead (Equoria-549xy), the Q-DESK-660 default A and the Q-DESK-682 B step, percent of all horses.
+const bayKept = 0.85333; // seal brown takes 14.67% of the bay share (At/At 0.01 + At/a 0.1 of 0.75)
 const beadUnknown = 100;
-const bayPlusSeal = 50; // Q-DESK-660 default A: 50% of the unknown 100
-const chestnutPercent = 25;
+const bayPlusSeal = 45; // Q-DESK-660 default A 50, one five-point step toward chestnut (Q-DESK-682 B)
+const chestnutPercent = 30; // default A 25 plus the step
 const blackPercent = 15;
 const grayPercent = 10;
 const sealBrownPercent = bayPlusSeal * (1 - bayKept);
 const shadeChecks = [
-  // bay shades: share of all horses (standard proportions over 50) times the share bay keeps after seal brown
-  { names: ['Standard Bay'], percent: 24.5 * bayKept, family: 'Bay', key: 'standard', tolerance: 0.15 },
-  { names: ['Golden Bay'], percent: 4.5 * bayKept, family: 'Bay', key: 'light', tolerance: 0.15 },
-  { names: ['Blood Bay'], percent: 6 * bayKept, family: 'Bay', key: 'blood', tolerance: 0.15 },
-  { names: ['Copper Bay'], percent: 4.5 * bayKept, family: 'Bay', key: 'copper', tolerance: 0.15 },
-  { names: ['Mahogany Bay'], percent: 8 * bayKept, family: 'Bay', key: 'dark', tolerance: 0.15 },
-  { names: ['Honey Bay'], percent: 2.5 * bayKept, family: 'Bay', key: 'honey', tolerance: 0.15 },
-  { names: ['Standard Chestnut'], percent: 7.25, family: 'Chestnut', key: 'standard', tolerance: 0.15 },
-  { names: ['Red Chestnut'], percent: 8, family: 'Chestnut', key: 'medium', tolerance: 0.15 },
-  { names: ['Light Chestnut'], percent: 2.75, family: 'Chestnut', key: 'light', tolerance: 0.15 },
-  { names: ['Golden Chestnut'], percent: 1.75, family: 'Chestnut', key: 'golden', tolerance: 0.15 },
-  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 5.25, family: 'Chestnut', key: 'dark', tolerance: 0.15 },
+  // bay shades: share of all horses (standard proportions over 45) times the share bay keeps after seal brown
+  { names: ['Standard Bay'], percent: 22.05 * bayKept, family: 'Bay', key: 'standard', tolerance: 0.15 },
+  { names: ['Golden Bay'], percent: 4.05 * bayKept, family: 'Bay', key: 'light', tolerance: 0.15 },
+  { names: ['Blood Bay'], percent: 5.4 * bayKept, family: 'Bay', key: 'blood', tolerance: 0.15 },
+  { names: ['Copper Bay'], percent: 4.05 * bayKept, family: 'Bay', key: 'copper', tolerance: 0.15 },
+  { names: ['Mahogany Bay'], percent: 7.2 * bayKept, family: 'Bay', key: 'dark', tolerance: 0.15 },
+  { names: ['Honey Bay'], percent: 2.25 * bayKept, family: 'Bay', key: 'honey', tolerance: 0.15 },
+  { names: ['Standard Chestnut'], percent: 8.7, family: 'Chestnut', key: 'standard', tolerance: 0.15 },
+  { names: ['Red Chestnut'], percent: 9.6, family: 'Chestnut', key: 'medium', tolerance: 0.15 },
+  { names: ['Light Chestnut'], percent: 3.3, family: 'Chestnut', key: 'light', tolerance: 0.15 },
+  { names: ['Golden Chestnut'], percent: 2.1, family: 'Chestnut', key: 'golden', tolerance: 0.15 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 6.3, family: 'Chestnut', key: 'dark', tolerance: 0.15 },
   // black: a 0.05 weight change moves the standard share by only 0.164 points, so the tolerance is 0.15
   { names: ['Nonfading Black'], percent: 11.55, family: 'Black', key: 'standard', tolerance: 0.15 },
   { names: ['Fading Black'], percent: 3.45, family: 'Black', key: 'faded', tolerance: 0.15 },
@@ -156,7 +159,7 @@ describe('Mazury horse coat colors (Equoria-549xy)', () => {
     ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Mazury horse.txt'));
     family = roll(profile, familyRolls, 20261231, 20261232);
     shades = roll(profile, shadeRolls, 20261233, 20261234);
-  }, 120000);
+  }, 200000);
 
   it('reads its own seed file: the parsed breed name is exactly Mazury horse', () => {
     expect(breedName).toBe('Mazury horse');
@@ -165,20 +168,22 @@ describe('Mazury horse coat colors (Equoria-549xy)', () => {
   const nearTarget = (sample, names, target, tolerance) =>
     expect([names, Math.abs(sharePercent(sample, names) - target) < tolerance]).toEqual([names, true]);
 
-  it('pins the Q-DESK-660 default A split of the unknown 100 (constants only)', () => {
+  it('pins the default A split after the Q-DESK-682 B step: bay -5, chestnut +5, nothing else (constants only)', () => {
     expect(bayPlusSeal + chestnutPercent + blackPercent + grayPercent).toBeCloseTo(beadUnknown, 6);
-    expect(bayPlusSeal).toBe(50);
-    expect(chestnutPercent).toBe(25);
+    expect(bayPlusSeal).toBe(45);
+    expect(chestnutPercent).toBe(30);
+    expect(50 - bayPlusSeal).toBe(5);
+    expect(chestnutPercent - 25).toBe(5);
     expect(blackPercent).toBe(15);
     expect(grayPercent).toBe(10);
   });
 
-  it('rolls gray 10 near the Q-DESK-660 default target', () => {
-    // 300,000 seeded rolls: one standard deviation of a 10% share is about 0.055 points.
+  it('rolls gray 10 near the unchanged default target', () => {
+    // 500,000 seeded rolls: one standard deviation of a 10% share is about 0.042 points.
     expect(Math.abs(category(family, 'gray') - grayPercent)).toBeLessThan(0.25);
   });
 
-  it('rolls bay + seal brown 50, chestnut 25 and black 15 near the targets', () => {
+  it('rolls bay + seal brown 45, chestnut 30 and black 15 near the targets', () => {
     nearTarget(family, [...bayNames, ...sealBrownNames], bayPlusSeal, 0.25);
     nearTarget(family, chestnutNames, chestnutPercent, 0.25);
     nearTarget(family, blackNames, blackPercent, 0.25);

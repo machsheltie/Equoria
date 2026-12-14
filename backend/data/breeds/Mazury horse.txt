@@ -6,18 +6,22 @@
 -- and never shown to players.
 --
 -- Coat targets (share of ALL horses, exclusive categories, sum 100): the bead gives Unknown 100%, so the
--- whole coat follows the Q-DESK-660 default A, pending the owner's answer: Bay 50 / Chestnut 25 / Black 15 /
--- Gray 10, with the bay including the seal brown 20% At split (Q-DESK-672), no patterns and no dilutions.
+-- coat starts from the Q-DESK-660 default A (Bay 50 / Chestnut 25 / Black 15 / Gray 10) and takes one
+-- five-point step toward chestnut (Equoria-mnqtd, Q-DESK-682 B): Bay 45 / Chestnut 30 / Black 15 / Gray 10,
+-- with the bay including the seal brown 20% At split (Q-DESK-672), no patterns and no dilutions.
 -- Solved in this order: gray (G/g 0.10, hides everything under it), then the plain base pool of 90 per
--- cent: e/e 0.2778 = 25 / 90, a/a 0.2308 = 15 / 65 over the non-chestnut share. The bead lists no dun,
+-- cent: e/e 0.3333 = 30 / 90, a/a 0.25 = 15 / 60 over the non-chestnut share. The e/e weight itself moves
+-- 5.56 points (0.2778 to 0.3333) because gray hides 10 per cent of the starters; the visible chestnut family
+-- moves exactly 5. The bead lists no dun,
 -- roan, cream, pinto, leopard, silver, champagne or white, so none is allowed (no white coat is allowed,
 -- so the dominant-white question Q-DESK-612 does not arise). The fit reaches every coat above, so there
 -- is no documented cost.
 --
 -- Seal brown (owner ruling 2026-12-11, Q-DESK-672): 20% of the A copies became At with the standard
 -- split (A/A 0.64p, A/At 0.32p, At/At 0.04p; A/a 0.8q, At/a 0.2q; p : q = 1 : 2 of the non-black
--- share). 14.67% of the bay families (At/At and At/a) roll as seal brown, so the bay coats keep 85.33%
--- of the bay share and the Bay 50 target is the bay + seal brown total. Seal Brown carries all seven
+-- share; here p = 0.25 and q = 0.5, so A/A 0.16, A/At 0.08, At/At 0.01, A/a 0.4, At/a 0.1, exact). 14.67%
+-- of the bay families (At/At and At/a) roll as seal brown, so the bay coats keep 85.33% of the bay
+-- share and the Bay 45 target is the bay + seal brown total. Seal Brown carries all seven
 -- shades at 0.143. Modifiers on the seal brown base: the breed has no dun, cream or roan, so there is no
 -- Seal Dun, no Seal Buckskin, no Seal Brown Dunskin and no Seal Brown Roan, and no claim that a roan is
 -- Bay Roan. Gray hides the base coat entirely, seal brown included.
@@ -36,8 +40,8 @@
 -- Dot coat research, batch 01 (2026-12-14, Q-DESK-660):
 -- a historical description only. Andrzejewski (1951) calls chestnut predominant but gives no tally;
 -- named historical individuals include grey, chestnut and bay horses. No percentages were published,
--- so the bay-first default stays (qualitative direction, not a measured share, so no step was taken).
--- The colors above stay the Q-DESK-660 default A; Dot published no coat shares, so nothing moved.
+-- so the direction is taken in one fixed step, never to a quoted number (Q-DESK-682 B): Bay -5, Chestnut
+-- +5, nothing else moved. The order is still bay-first after one step; that is fine and is noted here.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Mazury horse', 'Eventing', $json${
   "allowedAlleles": {
@@ -111,16 +115,16 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "alleleWeights": {
     "E_Extension": {
       "E/E": 0.2,
-      "E/e": 0.5222,
-      "e/e": 0.2778
+      "E/e": 0.4667,
+      "e/e": 0.3333
     },
     "A_Agouti": {
-      "a/a": 0.2308,
-      "A/a": 0.4101,
-      "A/A": 0.1641,
-      "A/At": 0.0821,
-      "At/At": 0.0103,
-      "At/a": 0.1026
+      "a/a": 0.25,
+      "A/a": 0.4,
+      "A/A": 0.16,
+      "A/At": 0.08,
+      "At/At": 0.01,
+      "At/a": 0.1
     },
     "Cr_Cream": {
       "n/n": 1
