@@ -1,3 +1,11 @@
+-- Equoria-juw85. Founder mix before Grey: Chestnut 55, Bay 35, Black 10 (was 50 / 35 / 15); Grey 5 (was 10).
+-- Direction per the All-Russian Horse Breeding Institute selection program 2015-24 (section 2.3, Tables 9-10): core
+-- herd mostly Chestnut, Black very rare, Grey outside the core only. One 5-point step per family (Q-DESK-682), never
+-- to a quoted number; the research figures are dated mare counts, not foal rates, and are not used as targets.
+-- e/e = 0.55 gives Chestnut; a/a = 0.10 / 0.45 = 0.2223 of E_ horses gives Black; the Seal Brown (At) split
+-- of the Bay family keeps its old proportions. Chestnut shade weights unchanged (no published shade figures).
+-- Palomino (3 of 148 private mares in 2004) is not added: no usable share, left to Dot's color research.
+-- Breeding keeps any non-lethal genotype whose alleles belong to the breed.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Budyonny', 'Eventing', $json${
   "allowedAlleles": {
@@ -23,13 +31,13 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"e/e": 0.50, "E/e": 0.35, "E/E": 0.15},
-    "A_Agouti": {"a/a": 0.30, "A/a": 0.336, "A/A": 0.1792, "A/At": 0.0896, "At/At": 0.0112, "At/a": 0.084},
+    "E_Extension": {"e/e": 0.55, "E/e": 0.315, "E/E": 0.135},
+    "A_Agouti": {"a/a": 0.2223, "A/a": 0.3733, "A/A": 0.1991, "A/At": 0.0996, "At/At": 0.0124, "At/a": 0.0933},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
-    "G_Gray": {"g/g": 0.900, "G/g": 0.085, "G/G": 0.015},
+    "G_Gray": {"g/g": 0.950, "G/g": 0.0425, "G/G": 0.0075},
     "Rn_Roan": {"rn/rn": 1.0},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
@@ -59,7 +67,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 544, "status": "derived"},
+    "bayBlackDistribution": {"value": 542, "status": "derived"},
     "sooty": {"value": 396, "status": "derived"},
     "pangare": {"value": 336, "status": "derived"},
     "flaxen": {"value": 372, "status": "derived"}
