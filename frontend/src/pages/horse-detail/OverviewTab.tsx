@@ -145,6 +145,13 @@ const OverviewTab: React.FC<{
             <LedgerRow label="Breed" testId="horse-detail-breed">
               {getBreedName(horse.breed)}
             </LedgerRow>
+            {horse.breedRegistrationStatus === 'ineligible' && (
+              <LedgerRow label="Registration" testId="horse-breed-registration">
+                <span className="horse-status__registration-ineligible">
+                  Ineligible for automatic Camarillo White registration
+                </span>
+              </LedgerRow>
+            )}
             <LedgerRow label="Age" testId="horse-age">
               {horseAgeWords(horse.age, horse.dateOfBirth)}
             </LedgerRow>

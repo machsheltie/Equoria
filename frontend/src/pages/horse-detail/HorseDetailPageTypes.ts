@@ -29,6 +29,7 @@ export interface Horse {
   name: string;
   breed: string;
   breedId?: number;
+  breedRegistrationStatus?: 'eligible' | 'ineligible' | null;
   age: number;
   // Age in game years (1 game year = 7 days), from the server; breeding and
   // standing at stud go by it (owner ruling 2026-10-23: ages 3-20).

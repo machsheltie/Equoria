@@ -35,6 +35,10 @@ export function normalizeHorseVisit(visit: HorseVisit): Horse {
     name: visit.name,
     breed: visit.breed ?? '',
     breedId: visit.breedId ?? undefined,
+    breedRegistrationStatus:
+      visit.breedRegistrationStatus === 'eligible' || visit.breedRegistrationStatus === 'ineligible'
+        ? visit.breedRegistrationStatus
+        : null,
     age: visit.age ?? 0,
     ageYears: visit.age ?? undefined,
     gender: visit.sex,

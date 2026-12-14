@@ -197,4 +197,18 @@ describe('normalizeHorseDetail', () => {
     normalizeHorseDetail(raw);
     expect(JSON.stringify(raw)).toBe(before);
   });
+
+  it('preserves breedRegistrationStatus for Camarillo eligibility and defaults missing to null', () => {
+    expect(normalizeHorseDetail(detail()).breedRegistrationStatus).toBeNull();
+    expect(
+      normalizeHorseDetail(detail({ breedRegistrationStatus: 'eligible' })).breedRegistrationStatus
+    ).toBe('eligible');
+    expect(
+      normalizeHorseDetail(detail({ breedRegistrationStatus: 'ineligible' }))
+        .breedRegistrationStatus
+    ).toBe('ineligible');
+    expect(
+      normalizeHorseDetail(detail({ breedRegistrationStatus: null })).breedRegistrationStatus
+    ).toBeNull();
+  });
 });

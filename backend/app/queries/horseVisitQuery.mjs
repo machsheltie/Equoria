@@ -43,7 +43,10 @@ import {
   playerTraitDefinition,
   publicTraitModifiers,
 } from '../../modules/traits/index.mjs';
-import { calculateOverallConformation } from '../../modules/horses/index.mjs';
+import {
+  calculateOverallConformation,
+  camarilloRegistrationStatus,
+} from '../../modules/horses/index.mjs';
 
 const studModeByStatus = Object.freeze({
   [studStatuses.public]: 'public',
@@ -271,6 +274,7 @@ export async function getHorseVisit(horseId, viewerId, { includeHiddenTraits = f
     id: row.id,
     name: row.name,
     breed: row.breed?.name ?? null,
+    breedRegistrationStatus: camarilloRegistrationStatus(row),
     sex: row.sex,
     age: row.dateOfBirth ? getHorseAgeYears(row.dateOfBirth) : null,
     colorName: typeof phenotype.colorName === 'string' ? phenotype.colorName : null,

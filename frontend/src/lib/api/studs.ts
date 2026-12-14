@@ -62,6 +62,7 @@ export interface HorseVisitWholePage {
   feedHealth?: HealthBand;
   bondScore?: number | null;
   breedId?: number | null;
+  breedRegistrationStatus?: 'eligible' | 'ineligible' | null;
   disciplineScores?: Record<string, number>;
   conformation?: HorseConformation | null;
   gaitScores?: HorseGaitScores | null;

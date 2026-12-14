@@ -135,3 +135,8 @@ export { activeTraitSet } from './services/staffFamiliarityRules.mjs';
 export { registerFoalCareSchedule } from './services/foalCarePort.mjs';
 // Equoria-zo8qx: fixture purge and test cleanup clear a fixture user's barns before the user delete.
 export { purgeFixtureBarnsTx } from './services/customBarnPurge.mjs';
+// Equoria-5n9gq (Q-DESK-753): Camarillo White Horse automatic registration status.
+export {
+  camarilloRegistrationStatus,
+  isCamarilloBreedName,
+} from './services/camarilloRegistration.mjs';

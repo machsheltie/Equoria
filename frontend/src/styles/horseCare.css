@@ -87,6 +87,10 @@
   text-shadow: var(--glow-text-danger);
 }
 
+.horse-status__registration-ineligible {
+  color: var(--role-warning-text);
+}
+
 /* Last Trained / Last Groomed under a Care Team staff line (Equoria-67yn9). */
 .horse-status__care-date {
   display: block;

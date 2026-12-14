@@ -202,6 +202,8 @@ export interface HorseSummary extends SimpleHorseStats {
   breed: { id: number; name: string; description?: string | null } | null;
   // Foreign key to the breed row, returned flat beside the `breed` relation.
   breedId?: number;
+  // Equoria-5n9gq (Q-DESK-753): Camarillo White Horse automatic registration eligibility.
+  breedRegistrationStatus?: 'eligible' | 'ineligible' | null;
   age: number;
   ageYears: number;
   sex: string;

@@ -122,6 +122,10 @@ export function normalizeHorseDetail(raw: HorseSummary): Horse {
     name: raw.name,
     breed,
     breedId: raw.breedId,
+    breedRegistrationStatus:
+      raw.breedRegistrationStatus === 'eligible' || raw.breedRegistrationStatus === 'ineligible'
+        ? raw.breedRegistrationStatus
+        : null,
     // Equoria-55soj: the page shows the live age the server computes from the
     // birth date (ageYears), not the stored age column, which can be stale.
     age: typeof raw.ageYears === 'number' ? raw.ageYears : raw.age,
