@@ -1,17 +1,17 @@
 /**
- * Maremmano founder color step (Equoria-0coph, Q-DESK-682 B), from Dot's color audit. Targets are game estimates,
- * never shown to players.
+ * Maremmano founder colors (Equoria-gychy, Q-DESK-760 and Q-DESK-761 B; earlier step Equoria-0coph, Q-DESK-682 B).
+ * Targets are game estimates, never shown to players.
  *
- * Old contract (seed before this bead): G_Gray g/g 0.92, G/g 0.08 (8% of starting horses Grey); Rn_Roan rn/rn 0.96,
- * Rn/rn 0.04; E_Extension e/e 0.28, E/e 0.44, E/E 0.28; the Agouti weights below.
- * Research direction (never copied as a target): the Lazio and Umbria purebred registers describe Bay/Black and
- * Chestnut (mares) only; the Sella Italiano entry that allows Grey/Roan is a cross studbook and is not evidence of
- * routine purebred Grey. So Grey moves down, never to a quoted number and never to zero (regional and historical
- * exceptions are preserved).
- * New contract: one step capped at 5 points of the starting horses: G/g 0.08 -> 0.03, g/g 0.92 -> 0.97. Nothing else
- * moves: Extension, Agouti (and so the derived mean), Roan and white markings are unchanged.
- * Not changed here (undecided, queued for the owner): Roan 4%, and white face and leg markings; the game's marking roll
- * has no sex or height gate and a breed-wide marking cut needs a ruling.
+ * Old contract (seed after Equoria-0coph): G_Gray g/g 0.97, G/g 0.03 (3% of starting horses Grey); Rn_Roan rn/rn 0.96,
+ * Rn/rn 0.04; shadeBias carried Red Roan and Blue Roan sets; face none 0.40, star 0.24, strip 0.16, blaze 0.10,
+ * snip 0.10; leg types coronet 0.30, pastern 0.28, sock 0.24, stocking 0.18.
+ * New ruling (Q-DESK-760): cross-breed color data is never used, only colors actively in the pure breed. The Roan and
+ * Grey that the Sella Italiano cross studbook allows are not evidence of purebred Maremmano color, and no pure-breed
+ * source for Grey is cited, so Grey and Roan are removed: only g/g and rn/rn can roll, and the Roan shade sets go.
+ * New ruling (Q-DESK-761 B): large white is somewhat rarer for every Maremmano, one small step: blaze 0.10 -> 0.07
+ * (the 0.03 goes to none, 0.43) and stocking 0.18 -> 0.13 (the 0.05 goes to coronet 0.33 and pastern 0.30; sock stays).
+ * Extension, Agouti (and so the derived mean), star, strip, snip, sock, legsGeneralProbability and maxLegsMarked do
+ * not move.
  *
  * Drives the real generator and color engine with the real seed profile and a fixed seed. Expected values are hard-coded.
  */
@@ -28,13 +28,14 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Maremmano.txt');
 const rolls = 300000;
 
-const oldGrey = 0.08;
+const sampleSize = rolls;
 
-describe('Maremmano coat colors (Equoria-0coph)', () => {
+describe('Maremmano coat colors (Equoria-gychy)', () => {
   let profile;
   let breedName;
   const genotypeCounts = new Map();
   let greyCount = 0;
+  let roanCount = 0;
   let offList = 0;
 
   beforeAll(() => {
@@ -50,42 +51,53 @@ describe('Maremmano coat colors (Equoria-0coph)', () => {
         }
       }
       bump(`grey:${genotype.G_Gray}`);
+      bump(`roan:${genotype.Rn_Roan}`);
       if (phenotype.isGrey) {
         greyCount++;
+      }
+      if (phenotype.isRoan) {
+        roanCount++;
       }
     }
   }, 120000);
 
-  const genotypeShare = key => ((genotypeCounts.get(key) ?? 0) / rolls) * 100;
-
   it('reads its own seed file: the parsed breed name is exactly Maremmano, and only listed genotypes roll', () => {
     expect(breedName).toBe('Maremmano');
-    expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(offList).toBe(0);
   });
 
-  it('stores the Grey weights exactly', () => {
-    expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.97, 'G/g': 0.03 });
+  it('removes Grey: no pure-breed source is cited, so only g/g is allowed and weighted', () => {
+    expect(profile.allowedAlleles.G_Gray).toEqual(['g/g']);
+    expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
+    expect(genotypeCounts.get('grey:g/g')).toBe(sampleSize);
+    expect(genotypeCounts.get('grey:G/g') ?? 0).toBe(0);
+    expect(greyCount).toBe(0);
   });
 
-  it('rolls Grey at 3 per cent of starting horses, not the old 8 (sd of the share is 0.031 points)', () => {
-    expect(Math.abs(genotypeShare('grey:G/g') - 3)).toBeLessThan(0.15);
-    expect(Math.abs(genotypeShare('grey:g/g') - 97)).toBeLessThan(0.15);
-    expect(Math.abs((greyCount / rolls) * 100 - 3)).toBeLessThan(0.15);
-    expect(Math.abs((greyCount / rolls) * 100 - oldGrey * 100)).toBeGreaterThan(4);
+  it('removes Roan: only rn/rn is allowed and weighted, and no Roan shade sets remain', () => {
+    expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
+    expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 1 });
+    expect(genotypeCounts.get('roan:rn/rn')).toBe(sampleSize);
+    expect(genotypeCounts.get('roan:Rn/rn') ?? 0).toBe(0);
+    expect(roanCount).toBe(0);
+    expect(profile.shadeBias['Red Roan']).toBeUndefined();
+    expect(profile.shadeBias['Blue Roan']).toBeUndefined();
   });
 
-  it('keeps some Grey: a step, not a hard exclusion', () => {
-    expect(greyCount).toBeGreaterThan(0);
-    expect(profile.alleleWeights.G_Gray['G/g']).toBeGreaterThan(0);
+  it('makes large white rarer: blaze 0.07 and stocking 0.13, the weight going to the other face and leg types', () => {
+    expect(profile.markingBias.face).toEqual({ none: 0.43, star: 0.24, strip: 0.16, blaze: 0.07, snip: 0.1 });
+    expect(profile.markingBias.legSpecificProbabilities).toEqual({
+      coronet: 0.33,
+      pastern: 0.3,
+      sock: 0.24,
+      stocking: 0.13,
+    });
+    const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+    expect(sum(profile.markingBias.face)).toBeCloseTo(1, 10);
+    expect(sum(profile.markingBias.legSpecificProbabilities)).toBeCloseTo(1, 10);
   });
 
-  it('moves Grey no more than 5 points of the starting horses from the old contract (Q-DESK-682 B)', () => {
-    expect(oldGrey - profile.alleleWeights.G_Gray['G/g']).toBeLessThanOrEqual(0.05 + 1e-12);
-    expect(profile.alleleWeights.G_Gray['G/g']).toBeLessThan(oldGrey);
-  });
-
-  it('leaves Extension, Agouti, the derived mean, Roan and white markings unchanged', () => {
+  it('leaves Extension, Agouti, the derived mean, general leg chance and max legs unchanged', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.28, 'E/e': 0.44, 'E/E': 0.28 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.35,
@@ -96,8 +108,6 @@ describe('Maremmano coat colors (Equoria-0coph)', () => {
       'At/a': 0.084,
     });
     expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 546, status: 'derived' });
-    expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.96, 'Rn/rn': 0.04 });
-    expect(profile.markingBias.face).toEqual({ none: 0.4, star: 0.24, strip: 0.16, blaze: 0.1, snip: 0.1 });
     expect(profile.markingBias.legsGeneralProbability).toBe(0.35);
     expect(profile.markingBias.maxLegsMarked).toBe(4);
   });

@@ -7,8 +7,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
     "Ch_Champagne": ["n/n"],
-    "G_Gray": ["g/g", "G/g"],
-    "Rn_Roan": ["rn/rn", "Rn/rn"],
+    "G_Gray": ["g/g"],
+    "Rn_Roan": ["rn/rn"],
     "W_DominantWhite": ["w/w"],
     "TO_Tobiano": ["to/to"],
     "O_FrameOvero": ["n/n"],
@@ -29,8 +29,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
-    "G_Gray": {"g/g": 0.97, "G/g": 0.03},
-    "Rn_Roan": {"rn/rn": 0.96, "Rn/rn": 0.04},
+    "G_Gray": {"g/g": 1.0},
+    "Rn_Roan": {"rn/rn": 1.0},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
@@ -44,10 +44,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.40, "star": 0.24, "strip": 0.16, "blaze": 0.10, "snip": 0.10},
+    "face": {"none": 0.43, "star": 0.24, "strip": 0.16, "blaze": 0.07, "snip": 0.10},
     "legsGeneralProbability": 0.35,
     "legSpecificProbabilities": {
-      "coronet": 0.30, "pastern": 0.28, "sock": 0.24, "stocking": 0.18
+      "coronet": 0.33, "pastern": 0.30, "sock": 0.24, "stocking": 0.13
     },
     "maxLegsMarked": 4
   },
@@ -68,9 +68,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Chestnut": {"light": 0.25, "medium": 0.4, "dark": 0.35},
     "Bay": {"light": 0.25, "standard": 0.4, "dark": 0.35},
     "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
-    "Black": {"standard": 0.5, "faded": 0.5},
-    "Red Roan": {"rose": 0.25, "cherry": 0.15, "rust": 0.1, "pinkish": 0.2, "amber": 0.2, "wine": 0.1},
-    "Blue Roan": {"steel": 0.4, "cool grey": 0.4, "charcoal": 0.2}
+    "Black": {"standard": 0.5, "faded": 0.5}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1.0,

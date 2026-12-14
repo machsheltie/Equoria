@@ -1,6 +1,6 @@
 /**
- * Maremmano against the real database (Equoria-0coph, Q-DESK-682 B): one breed data set. The
- * database row is the seed file; migration 20261217560000 turns the prior row into the seed, run twice.
+ * Maremmano against the real database (Equoria-gychy, Q-DESK-760 and Q-DESK-761 B): one breed data set. The
+ * database row is the seed file; migration 20261217650000 turns the prior row into the seed, run twice.
  * Real DB (equoria_test or its private lane), no mocks.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -26,7 +26,7 @@ const migrationSql = readFileSync(
     'database',
     'prisma',
     'migrations',
-    '20261217580000_maremmano_grey_step',
+    '20261217650000_maremmano_pure_breed_colors',
     'migration.sql',
   ),
   'utf8',
@@ -39,11 +39,18 @@ const { profile, defaultTrait } = parseBreedSourceFile(
 // The row as it stood before this bead (the old contract).
 const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
-  previous.alleleWeights.G_Gray = { 'g/g': 0.92, 'G/g': 0.08 };
+  previous.allowedAlleles.G_Gray = ['g/g', 'G/g'];
+  previous.allowedAlleles.Rn_Roan = ['rn/rn', 'Rn/rn'];
+  previous.alleleWeights.G_Gray = { 'g/g': 0.97, 'G/g': 0.03 };
+  previous.alleleWeights.Rn_Roan = { 'rn/rn': 0.96, 'Rn/rn': 0.04 };
+  previous.shadeBias['Red Roan'] = { rose: 0.25, cherry: 0.15, rust: 0.1, pinkish: 0.2, amber: 0.2, wine: 0.1 };
+  previous.shadeBias['Blue Roan'] = { steel: 0.4, 'cool grey': 0.4, charcoal: 0.2 };
+  previous.markingBias.face = { none: 0.4, star: 0.24, strip: 0.16, blaze: 0.1, snip: 0.1 };
+  previous.markingBias.legSpecificProbabilities = { coronet: 0.3, pastern: 0.28, sock: 0.24, stocking: 0.18 };
   return previous;
 };
 
-describe('Maremmano in the real database (Equoria-0coph)', () => {
+describe('Maremmano in the real database (Equoria-gychy)', () => {
   let row;
 
   beforeAll(async () => {
@@ -67,11 +74,18 @@ describe('Maremmano in the real database (Equoria-0coph)', () => {
     expect(row.defaultTrait).toBe('Cutting');
   });
 
-  it('stores the stepped colors: Grey down, extension, agouti, roan and derived mean untouched', () => {
-    const { alleleWeights, appearanceTendencyMeans } = row.breedGeneticProfile;
-    expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.97, 'G/g': 0.03 });
+  it('stores the pure-breed colors: no Grey, no Roan, rarer blaze and stocking, the rest untouched', () => {
+    const { allowedAlleles, alleleWeights, appearanceTendencyMeans, markingBias, shadeBias } = row.breedGeneticProfile;
+    expect(allowedAlleles.G_Gray).toEqual(['g/g']);
+    expect(allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
+    expect(alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
+    expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 1 });
+    expect(shadeBias['Red Roan']).toBeUndefined();
+    expect(shadeBias['Blue Roan']).toBeUndefined();
+    expect(markingBias.face.blaze).toBe(0.07);
+    expect(markingBias.face.none).toBe(0.43);
+    expect(markingBias.legSpecificProbabilities.stocking).toBe(0.13);
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.28, 'E/e': 0.44, 'E/E': 0.28 });
-    expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.96, 'Rn/rn': 0.04 });
     expect(alleleWeights.A_Agouti['a/a']).toBe(0.35);
     expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 546, status: 'derived' });
   });
