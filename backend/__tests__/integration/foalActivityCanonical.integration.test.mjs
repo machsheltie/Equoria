@@ -98,7 +98,7 @@ async function waitForGroomHorseLockBlock(client, tableBarrierPid, timeoutMs = 1
     const rows = await client.$queryRaw`
       SELECT
         groom.pid::int AS groom_pid,
-        blocker.pid::int AS reconciliation_pid,
+        blocker.pid::int AS "reconciliationPid",
         groom.query AS groom_query,
         blocker.query AS reconciliation_query
       FROM pg_stat_activity AS groom
@@ -305,7 +305,7 @@ describe('FoalActivity canonical store (Equoria-2emg)', () => {
       // merely on the table barrier that pauses reconciliation's aggregate.
       const horseLockBlock = await waitForGroomHorseLockBlock(barrierClient, tableBarrier.pid);
       const reconciliationPids = await blockedSessionPids(barrierClient, tableBarrier.pid);
-      expect(reconciliationPids).toContain(Number(horseLockBlock.reconciliation_pid));
+      expect(reconciliationPids).toContain(Number(horseLockBlock.reconciliationPid));
       expect(groomSettled).toBe(false);
     } finally {
       await tableBarrier.release();
