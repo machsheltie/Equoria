@@ -1,4 +1,4 @@
-/** Noma horse profile parity and correction of existing breed rows (Equoria-kea7f, stepped by Equoria-nixgi). */
+/** Noma horse profile parity and correction of existing breed rows (Equoria-kea7f, corrected by Equoria-nixgi, five-point cap). */
 import { describe, it, expect, afterAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -11,8 +11,12 @@ const quotedCountsSql = readFileSync(
   new URL(`${migrationsDir}20261216150000_noma_horse_founder_colors/migration.sql`, import.meta.url),
   'utf8',
 );
-const sql = readFileSync(
+const firstRedoSql = readFileSync(
   new URL(`${migrationsDir}20261217340000_noma_horse_five_point_step/migration.sql`, import.meta.url),
+  'utf8',
+);
+const sql = readFileSync(
+  new URL(`${migrationsDir}20261217450000_noma_horse_five_point_cap/migration.sql`, import.meta.url),
   'utf8',
 );
 
@@ -44,7 +48,7 @@ describe('Noma horse founder profile (Equoria-kea7f, Equoria-nixgi)', () => {
     const row = await prisma.breed.findUniqueOrThrow({ where: { name } });
     expect(row.breedGeneticProfile).toEqual(profile);
     expect(row.defaultTrait).toBe(defaultTrait);
-    expect(row.breedGeneticProfile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.87, 'G/g': 0.12, 'G/G': 0.01 });
+    expect(row.breedGeneticProfile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.895, 'G/g': 0.095, 'G/G': 0.01 });
   });
 
   it('replays the step twice on the Equoria-kea7f settings and leaves unrelated rows alone', async () => {
@@ -62,7 +66,22 @@ describe('Noma horse founder profile (Equoria-kea7f, Equoria-nixgi)', () => {
     await replayTwice(previous, sql);
   });
 
-  it('replays both corrections in order on the pre-audit settings and reaches the seed', async () => {
+  it('replays the correction twice on the first-redo settings (Bay moved 10 points) and reaches the seed', async () => {
+    const previous = JSON.parse(JSON.stringify(profile));
+    previous.alleleWeights.E_Extension = { 'e/e': 0.27, 'E/e': 0.42, 'E/E': 0.31 };
+    previous.alleleWeights.A_Agouti = {
+      'a/a': 0.29,
+      'A/a': 0.34,
+      'A/A': 0.18,
+      'A/At': 0.09,
+      'At/At': 0.012,
+      'At/a': 0.088,
+    };
+    previous.alleleWeights.G_Gray = { 'g/g': 0.87, 'G/g': 0.12, 'G/G': 0.01 };
+    await replayTwice(previous, sql);
+  });
+
+  it('replays all three corrections in order on the pre-audit settings and reaches the seed', async () => {
     const previous = JSON.parse(JSON.stringify(profile));
     previous.allowedAlleles.G_Gray = ['g/g', 'G/g'];
     previous.alleleWeights.E_Extension = { 'e/e': 0.2, 'E/e': 0.42, 'E/E': 0.38 };
@@ -75,7 +94,7 @@ describe('Noma horse founder profile (Equoria-kea7f, Equoria-nixgi)', () => {
       'At/a': 0.09,
     };
     previous.alleleWeights.G_Gray = { 'g/g': 0.92, 'G/g': 0.08 };
-    await replayTwice(previous, quotedCountsSql, sql);
+    await replayTwice(previous, quotedCountsSql, firstRedoSql, sql);
   });
 
   it.each([

@@ -1,16 +1,18 @@
--- Equoria-nixgi (Q-DESK-682 B): one 5-point step per family, in the direction of the published genotype counts and
--- never to them. Counts (Kawabe et al. 2020, Table 2, 78 genotyped horses of the breed's conservation cohort):
--- Grey G/G 4, G/g 25, g/g 49; Extension E/E 10, E/e 35, e/e 33; Agouti a/a 39 of 78. They are DIRECTION EVIDENCE
--- ONLY: genotype counts of one cohort, not visible coat shares, and no weight below equals a count. Starting
--- point is the seed before Equoria-kea7f (that commit set the weights to the quoted counts, which Q-DESK-682 B
--- rules out). Whole-breed family shares, before -> after: Grey 8 -> 13 (counts say far too rare, +5);
--- Chestnut 18.4 -> 23.5 (counts say too rare, +5); Black 18.4 -> 18.4 (counts agree, no move); Bay family
--- 55.2 -> 45.1 (counts say far too common, -10, which pays for the two rises). Remaining gaps to the counts
--- are accepted: Grey, Chestnut and Bay all stay well short of or above the count-implied shares, and will need
--- later steps if the owner asks. Weights: Grey g/g 0.87, G/g 0.12, G/G 0.01 (the counts show two-copy Grey
--- exists, so it stays allowed at a small share); Extension e/e 0.27, E/e 0.42, E/E 0.31; Agouti a/a 0.29, the
--- other A-class genotypes shrunk by the same factor, so the At share is the pre-kea7f 0.2 per A-class allele.
--- Old contract (Equoria-kea7f): Grey 0.63 / 0.32 / 0.05, Extension 0.42 / 0.45 / 0.13, Agouti a/a 0.50.
+-- Equoria-nixgi (Q-DESK-682 B): one correction, no family moves more than 5 points, in the direction of the published
+-- genotype counts and never to them. Counts (Kawabe et al. 2020, Table 2, 78 genotyped horses of the breed's
+-- conservation cohort): Grey G/G 4, G/g 25, g/g 49; Extension E/E 10, E/e 35, e/e 33; Agouti a/a 39 of 78. They are
+-- DIRECTION EVIDENCE ONLY: genotype counts of one cohort, not visible coat shares, and no weight below equals a
+-- count. Starting point is the seed before Equoria-kea7f (that commit set the weights to the quoted counts, and the
+-- first redo moved Bay by 10 points, both ruled out by Q-DESK-682 B). Whole-breed family shares, before -> after:
+-- Bay family 55.2 -> 50.4 (counts say far too common, the one donor, -4.75, under the 5 point cap); Grey 8 -> 10.5
+-- (counts say far too rare, +2.5); Chestnut 18.4 -> 20.6 (counts say too rare, +2.2); Black 18.4 -> 18.5 (counts
+-- agree, no step; +0.07 is rounding of the weights). The 4.75 points Bay gives up are split between the two rises
+-- about equally, as the first redo intended them equal. Remaining gaps to the counts are accepted and will need
+-- later steps if the owner asks. Weights: Grey g/g 0.895, G/g 0.095, G/G 0.01 (the counts show two-copy Grey
+-- exists, so it stays allowed at a small share); Extension e/e 0.23, E/e 0.42, E/E 0.35; Agouti a/a 0.268, A/a
+-- 0.354, A/A 0.185, A/At 0.093, At/At 0.012, At/a 0.088 (Seal Brown pairs unchanged at 0.100 of horses).
+-- Old contract (first redo, Equoria-nixgi d19b34704): Grey 13, Chestnut 23.49, Black 18.418, Bay family 45.091.
+-- Older contract (Equoria-kea7f): Grey 0.63 / 0.32 / 0.05, Extension 0.42 / 0.45 / 0.13, Agouti a/a 0.50.
 -- Not changed: Cream, true Dun, Roan and body spotting stay out (the one older pale horse, kawarage, is a lead
 -- with no genotype). Dun pairs are the primitive-mark nd1/nd2 variants only. Shades and markings unchanged.
 -- Breeding keeps any non-lethal genotype whose alleles both belong to the breed.
@@ -89,15 +91,15 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {
-      "e/e": 0.27,
+      "e/e": 0.23,
       "E/e": 0.42,
-      "E/E": 0.31
+      "E/E": 0.35
     },
     "A_Agouti": {
-      "a/a": 0.29,
-      "A/a": 0.34,
-      "A/A": 0.18,
-      "A/At": 0.09,
+      "a/a": 0.268,
+      "A/a": 0.354,
+      "A/A": 0.185,
+      "A/At": 0.093,
       "At/At": 0.012,
       "At/a": 0.088
     },
@@ -116,8 +118,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n": 1
     },
     "G_Gray": {
-      "g/g": 0.87,
-      "G/g": 0.12,
+      "g/g": 0.895,
+      "G/g": 0.095,
       "G/G": 0.01
     },
     "Rn_Roan": {
