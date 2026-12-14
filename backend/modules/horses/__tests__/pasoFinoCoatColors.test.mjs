@@ -118,7 +118,8 @@ describe('Paso Fino coat colors (Equoria-hnino)', () => {
     });
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.98, 'Rn/rn': 0.02 });
     expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.9, 'n/Cr': 0.1 });
-    expect(profile.alleleWeights.D_Dun).toEqual({ 'D/nd1': 0.04, 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.71 });
+    // Q-DESK-756 C (Equoria-lzmqh): the true-dun D/nd1 (was 0.04) is gone; the other three keep their proportions.
+    expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1042, 'nd1/nd2': 0.1563, 'nd2/nd2': 0.7395 });
     expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 544, status: 'derived' });
   });
 
@@ -220,9 +221,9 @@ describe('Paso Fino coat colors (Equoria-hnino)', () => {
     }
   });
 
-  it('documented cost: cream (Q-DESK-755) and dun (Q-DESK-756) are untouched', () => {
+  it('documented cost: cream (Q-DESK-755) is untouched; true dun was removed by Q-DESK-756 C', () => {
     expect(profile.alleleWeights.Cr_Cream['n/Cr']).toBe(0.1);
-    expect(profile.alleleWeights.D_Dun['D/nd1']).toBe(0.04);
+    expect(profile.alleleWeights.D_Dun['D/nd1']).toBeUndefined();
   });
 
   it('leaves the white-marking and pinto gene rates alone (Q-DESK-683)', () => {

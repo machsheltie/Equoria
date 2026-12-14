@@ -71,6 +71,8 @@ const priorProfile = () => {
   };
   previous.alleleWeights.G_Gray = { 'g/g': 0.9, 'G/g': 0.1 };
   previous.alleleWeights.Rn_Roan = { 'rn/rn': 0.97, 'Rn/rn': 0.03 };
+  previous.allowedAlleles.D_Dun = ['D/nd1', 'nd1/nd1', 'nd1/nd2', 'nd2/nd2'];
+  previous.alleleWeights.D_Dun = { 'D/nd1': 0.04, 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.71 };
   previous.appearanceTendencyMeans.bayBlackDistribution = { value: 543, status: 'derived' };
   const means = {
     conformation: { head: 80, neck: 84, shoulders: 82, back: 80, hindquarters: 80, legs: 82, hooves: 84, topline: 76 },
@@ -167,8 +169,13 @@ describe('Paso Fino in the real database (Equoria-hnino)', () => {
       for (let pass = 0; pass < 2; pass++) {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
+        // This migration predates Q-DESK-756 C (Equoria-lzmqh), which removed the D allele later: expect the seed
+        // with the dun locus as this migration left it.
+        const atThisMigration = JSON.parse(JSON.stringify(profile));
+        atThisMigration.allowedAlleles.D_Dun = priorProfile().allowedAlleles.D_Dun;
+        atThisMigration.alleleWeights.D_Dun = priorProfile().alleleWeights.D_Dun;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: atThisMigration },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }

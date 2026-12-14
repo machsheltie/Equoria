@@ -19,7 +19,6 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/Cr"
     ],
     "D_Dun": [
-      "D/nd1",
       "nd1/nd1",
       "nd1/nd2",
       "nd2/nd2"
@@ -95,10 +94,9 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/Cr": 0.1
     },
     "D_Dun": {
-      "D/nd1": 0.04,
-      "nd1/nd1": 0.1,
-      "nd1/nd2": 0.15,
-      "nd2/nd2": 0.71
+      "nd1/nd1": 0.1042,
+      "nd1/nd2": 0.1563,
+      "nd2/nd2": 0.7395
     },
     "Z_Silver": {
       "n/n": 1
