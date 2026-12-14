@@ -17,7 +17,9 @@
 -- Dark or Liver by genotype, so the bead's 6.9 + 2.76 is one 0.21 weight. Gaits: the research
 -- mentions a low DMRT3 variant frequency and an unverified trippel, so the breed uses four ordinary
 -- gaits and is not gaited. appearanceTendencyMeans are ruleComputedMeans on this profile, status
--- derived.
+-- derived. Equoria-wrwob (Dot audit, Q-DESK-682 B): the sources call white marks uncommon and small, so face
+-- strip/blaze/snip and the per-leg chance were each cut one small step (none 0.60, strip 0.10, blaze 0.04, snip 0.06,
+-- legs 0.20); the star, leg type mix and cap are unchanged.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Basuto Pony', 'Endurance', $json${
   "allowedAlleles": {
@@ -64,8 +66,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.55, "star": 0.20, "strip": 0.12, "blaze": 0.05, "snip": 0.08},
-    "legsGeneralProbability": 0.25,
+    "face": {"none": 0.60, "star": 0.20, "strip": 0.10, "blaze": 0.04, "snip": 0.06},
+    "legsGeneralProbability": 0.20,
     "legSpecificProbabilities": {
       "coronet": 0.40, "pastern": 0.30, "sock": 0.18, "stocking": 0.12
     },
