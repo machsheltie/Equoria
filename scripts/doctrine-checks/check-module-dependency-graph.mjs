@@ -48,6 +48,9 @@
  *       every shared-layer file (backend/utils, backend/services, …) that a barrel
  *       closure walks through gets the non-literal import() and CommonJS checks (M2).
  *   R5  No upward import: a module file may not import backend/app/**.
+ *   R7  Every directory under backend/modules/ that holds production source has an index.mjs
+ *       barrel (Equoria-q4uem.19); a barrel-less one is not counted in the graph, so it fails.
+ *       A directory without production source (empty, tests only) is ignored.
  *   R6  Avatar firewall (Equoria-e31ko.1): cosmetic avatar and wardrobe files never reach, and are
  *       never named by, the 17 gameplay domains, the shared layer they walk, or the wardrobe
  *       table; see scripts/lib/avatarFirewall.mjs.
@@ -649,8 +652,13 @@ const moduleDirs = readdirSyncTolerant(modulesDir, { withFileTypes: true }, LABE
 const modules = moduleDirs.filter((name) =>
   fs.existsSync(path.join(modulesDir, name, 'index.mjs'))
 );
+const violations = []; // strings, already prefixed with the rule id
 const barrelless = moduleDirs.filter((name) => !modules.includes(name));
 const files = walk(modulesDir);
+// R7 (Equoria-q4uem.19): a barrel-less directory that holds production source is a blind spot in
+// the graph (it is not counted), so it fails. One with no production source (empty retired
+// directory, tests only) is not a module and is only noted.
+const barrelessWithSource = barrelless.filter((name) => files.some((f) => moduleOf(f) === name));
 if (modules.length < minModules || files.length < minFiles) {
   console.error(
     `${TAG} FAIL — parse sanity: ${modules.length} module(s), ${files.length} production file(s); refusing a vacuous pass`
@@ -658,11 +666,17 @@ if (modules.length < minModules || files.length < minFiles) {
   process.exit(2);
 }
 
-const violations = []; // strings, already prefixed with the rule id
-const warns = barrelless.map(
-  (name) =>
-    `WARN directory without a barrel under backend/modules: ${name}/ (not counted as a module)`
-);
+const warns = barrelless
+  .filter((name) => !barrelessWithSource.includes(name))
+  .map(
+    (name) =>
+      `WARN directory without a barrel under backend/modules: ${name}/ (no production source; not a module)`
+  );
+for (const name of barrelessWithSource) {
+  violations.push(
+    `R7 module directory without index.mjs: ${name}/ holds production source; add an explicit named-export barrel`
+  );
+}
 
 // Allow-list entry contract, enforced (a bare {} entry must not silence the gate).
 for (const [section, entries] of [

@@ -33,7 +33,7 @@ import prisma from '../../packages/database/prismaClient.mjs';
 import { executeClosedShows } from '../modules/competition/shows/showExecutionService.mjs';
 import { executeConformationShow } from '../modules/competition/services/conformationShowService.mjs';
 import { createFundedShowFixtures } from '../modules/competition/__tests__/helpers/fundedShowFixtures.mjs';
-import { loadPlayerStanding } from '../modules/leaderboards/services/boardService.mjs';
+import { loadPlayerStanding } from '../modules/leaderboards/index.mjs';
 import { backfillLeaderboardMonthlyTotals } from '../scripts/backfillLeaderboardMonthlyTotals.mjs';
 import { gameMonthKey } from '../utils/gameTime.mjs';
 import { generateTestToken } from '../tests/helpers/authHelper.mjs';
