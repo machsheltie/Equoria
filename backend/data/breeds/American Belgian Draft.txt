@@ -1,3 +1,18 @@
+-- Equoria-qy920 (Q-DESK-683, Dot batch 03). White-marking gene carrier rates, American Belgian Draft.
+-- Source: Durward-Akhurst et al. 2024 whole-genome sequencing of 20 Belgian-labeled horses chosen for
+-- diversity, not for flashy markings (so owner testing bias does not apply, but the group is small and
+-- not necessarily from the American registry).
+-- Sabino 1: no copy in the group (0 of 20 horses). The old 20 percent has no source and the group
+-- rules it out (0.8^20 = 1.2 percent). The founder rate is set to the exact one-sided 95 percent upper
+-- limit of 0 of 20 (13.9 percent), the most the group cannot rule out. SB1/n 0.20 -> 0.139.
+-- W20 (an enhancer that only adds face and leg white, never a white coat): 10.0 percent allele
+-- frequency. Assumption: Hardy-Weinberg mating gives one copy 2 x 0.10 x 0.90 = 18 percent and two
+-- copies 0.10 x 0.10 = 1 percent (Dot: any-copy share lies between 10 and 20 percent). W20 was absent
+-- from the profile; it is added as W20/w 0.18 and W20/W20 0.01 (two-copy horses live, owner q399).
+-- Not added: W31 (the sequencing text names W31 but its marker and table are W32, 2.5 percent
+-- allele, no phenotype) and W32 (phenotype unknown). Ordinary blazes and stockings are the markings
+-- table below, not Sabino 1 or W20 proof. Breeding keeps any non-lethal genotype whose alleles belong
+-- to the breed.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('American Belgian Draft', 'Combined Driving', $json${
   "allowedAlleles": {
@@ -9,7 +24,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Ch_Champagne": ["n/n"],
     "G_Gray": ["g/g"],
     "Rn_Roan": ["rn/rn", "Rn/rn"],
-    "W_DominantWhite": ["w/w"],
+    "W_DominantWhite": ["w/w", "W20/w", "W20/W20"],
     "TO_Tobiano": ["to/to"],
     "O_FrameOvero": ["n/n"],
     "SB1_Sabino1": ["n/n", "SB1/n"],
@@ -31,10 +46,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 1.0},
     "Rn_Roan": {"rn/rn": 0.90, "Rn/rn": 0.10},
-    "W_DominantWhite": {"w/w": 1.0},
+    "W_DominantWhite": {"w/w": 0.81, "W20/w": 0.18, "W20/W20": 0.01},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
-    "SB1_Sabino1": {"n/n": 0.80, "SB1/n": 0.20},
+    "SB1_Sabino1": {"n/n": 0.861, "SB1/n": 0.139},
     "SW_SplashWhite": {"n/n": 1.0},
     "LP_LeopardComplex": {"lp/lp": 1.0},
     "PATN1_Pattern1": {"patn1/patn1": 1.0},
