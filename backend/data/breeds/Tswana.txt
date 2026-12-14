@@ -33,6 +33,10 @@
 -- Not gaited: the research names no extra gait, so the breed keeps the four standard gait scores.
 -- Default discipline Endurance (the provisional game fit). appearanceTendencyMeans are ruleComputedMeans
 -- on this profile, status derived.
+-- Dot coat research, batch 01 (2026-12-14, Q-DESK-660):
+-- no coat distribution. Botswana reported 40,000 horses nationally in 2011 to FAO, a figure that
+-- pools crossbred stock and is not a Tswana denominator; no phenotyped Tswana census was found.
+-- The colors above stay the Q-DESK-660 default A; Dot published no coat shares, so nothing moved.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Tswana', 'Endurance', $json${
   "allowedAlleles": {
