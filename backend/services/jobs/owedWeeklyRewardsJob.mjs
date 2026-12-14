@@ -14,12 +14,17 @@
 import logger from '../../utils/logger.mjs';
 import { grantOwedWeeklyRewards } from '../../modules/economy/index.mjs';
 
-export async function runOwedWeeklyRewards() {
+/**
+ * A job-wide failure (for example the owed-row query itself failing) is logged and rethrown
+ * so the cron monitor records the run as an error, not a success. A single player's failed
+ * grant is counted in `errors` by grantOwedWeeklyRewards and does not fail the run.
+ */
+export async function runOwedWeeklyRewards({ now, userIds } = {}) {
   try {
-    return await grantOwedWeeklyRewards();
+    return await grantOwedWeeklyRewards({ now, userIds });
   } catch (error) {
     logger.error(`[cronJobService] Error granting owed weekly rewards: ${error.message}`);
-    return { granted: 0, errors: 1, error: error.message };
+    throw error;
   }
 }
 
