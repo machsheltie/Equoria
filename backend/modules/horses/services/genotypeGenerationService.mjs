@@ -174,7 +174,10 @@ export const genericStarterWeights = Object.freeze({
  * @returns {string} selected allele pair
  */
 export function sampleWeightedAllele(weights, rng = Math.random) {
-  const entries = Object.entries(weights);
+  return sampleEntries(Object.entries(weights), rng);
+}
+
+function sampleEntries(entries, rng) {
   if (entries.length === 0) {
     return null;
   }
@@ -209,7 +212,11 @@ function isMintable(locus, pair, allowed, disallowedMap) {
     return false;
   }
   if (Array.isArray(allowed) && allowed.length > 0) {
-    return allowed.some(candidate => allelePairKey(candidate) === allelePairKey(pair));
+    if (allowed.includes(pair)) {
+      return true;
+    }
+    const key = allelePairKey(pair);
+    return allowed.some(candidate => allelePairKey(candidate) === key);
   }
   return true;
 }
@@ -229,9 +236,12 @@ function isMintable(locus, pair, allowed, disallowedMap) {
  */
 function sampleMintableAllele(locus, weights, allowed, disallowedMap, rng) {
   const entries = Object.entries(weights);
+  if (entries.length === 0) {
+    return null;
+  }
   const mintable = entries.filter(([pair]) => isMintable(locus, pair, allowed, disallowedMap));
   if (mintable.length === entries.length) {
-    return sampleWeightedAllele(weights, rng);
+    return sampleEntries(entries, rng);
   }
   const usable = mintable.filter(([, weight]) => weight > 0);
   const total = usable.reduce((sum, [, weight]) => sum + weight, 0);
@@ -297,15 +307,19 @@ export function generateGenotype(breedGeneticProfile, rng = Math.random) {
 
     // Weighted sampling from breed-specific distribution
     const sampled =
-      weights && typeof weights === 'object' && Object.keys(weights).length > 0
+      weights && typeof weights === 'object'
         ? sampleMintableAllele(locus, weights, allowed, disallowedMap, rng)
         : null;
+    if (sampled !== null && sampled !== undefined) {
+      genotype[locus] = sampled;
+      continue;
+    }
     // Equal-weight fallback: first mintable entry is most common by convention
     const firstAllowed = Array.isArray(allowed)
       ? allowed.find(pair => isMintable(locus, pair, allowed, disallowedMap))
       : undefined;
     // Unknown locus with no breed data: use generic default
-    genotype[locus] = sampled ?? firstAllowed ?? genericDefaults[locus] ?? 'n/n';
+    genotype[locus] = firstAllowed ?? genericDefaults[locus] ?? 'n/n';
   }
 
   return genotype;
