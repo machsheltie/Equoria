@@ -34,6 +34,10 @@
 -- Not gaited: the research names no extra gait, so the breed keeps the four standard gait scores.
 -- Default discipline Show Jumping. appearanceTendencyMeans are ruleComputedMeans on this profile,
 -- status derived (the same coat mix as the Karelian pony, so the same means).
+-- Dot coat research, batch 01 (2026-12-14, Q-DESK-660):
+-- no accessible coat tally for the pre-1958 Charolais. A 1744 note on light bay horses describes the
+-- wider Burgundy region and is a comparator only, so no share was taken from it.
+-- The colors above stay the Q-DESK-660 default A; Dot published no coat shares, so nothing moved.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Charolais horse', 'Show Jumping', $json${
   "allowedAlleles": {
