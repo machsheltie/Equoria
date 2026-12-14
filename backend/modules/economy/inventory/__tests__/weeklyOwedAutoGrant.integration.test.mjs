@@ -4,6 +4,8 @@
  * (equoria_test), real transactions, no mocks. Suite-owned far-future weeks (Mondays
  * 2099-12-07 and 2099-12-14 under theme month 2099-12; 2099-01-04 under an unpublished
  * month 2099-01).
+ *
+ * @gameWideLock exclusive
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach } from '@jest/globals';
 import { randomBytes } from 'node:crypto';

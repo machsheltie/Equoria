@@ -815,9 +815,15 @@
         "backend/services/jobs/dailyNewsPostingJob.mjs",
         "backend/services/jobs/nightlyTraitRevealJob.mjs",
         "backend/services/jobs/hallOfFameRoundsJob.mjs",
-        "backend/services/jobs/dailyStaffFamiliarityJob.mjs"
+        "backend/services/jobs/dailyStaffFamiliarityJob.mjs",
+        "backend/services/jobs/owedWeeklyRewardsJob.mjs"
       ],
       "reason": "The run of a cron registry job descriptor (reached through cronJobRegistry). A test that runs one calls job.run(...), which the scanner counts as the cron registry job run entry point; the bare name run is too common to catalogue."
+    },
+    {
+      "name": "grantInventoryItemTx",
+      "files": ["backend/modules/economy/inventory/services/inventoryGrant.mjs"],
+      "reason": "Adds one piece to one player's inventory inside the caller's transaction, under that player's User lock; it never visits another player's rows (the owed-rewards pass that calls it is the catalogued grantOwedWeeklyRewards)."
     }
   ],
   "routesReachingAllRowJob": [
@@ -870,6 +876,7 @@
       "backend/modules/economy/tackShop/services/tackBonusLabels.mjs",
       "backend/modules/economy/tackShop/services/tackInventory.mjs",
       "backend/modules/economy/tackShop/services/tackWearRules.mjs",
+      "backend/modules/economy/tackShop/services/themeItemReleaseGate.mjs",
       "backend/modules/events/rules/weeklyTaskCatalog.mjs",
       "backend/modules/events/rules/weeklyTaskProgress.mjs",
       "backend/modules/events/rules/weeklyTaskWeek.mjs",

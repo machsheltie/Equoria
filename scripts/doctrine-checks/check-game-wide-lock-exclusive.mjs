@@ -199,6 +199,9 @@ export const allRowEntryPoints = [
   // Staff familiarity: every assigned pair.
   'accrueAssignedStaffFamiliarity',
   'accrueStaffFamiliarity',
+  // Owed weekly rewards (Equoria-m1wpx, Q-DESK-661): every unclaimed owed row.
+  'grantOwedWeeklyRewards',
+  'runOwedWeeklyRewards',
   // Trait reveal, as the nightly job runs it.
   'revealTraitsFromCare',
   // The nightly-job hold (the one game_control row) and time-back.
