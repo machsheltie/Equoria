@@ -1,36 +1,34 @@
 /**
- * Baixadeiro coat colors (Equoria-blj1u). The research counts visible coats of the Maranhao
- * wetland horse (a 2016 study plus a later review: gray predominant, no verified pampa, persa or
- * leopard pattern). The bead's targets are game estimates, never observations and never shown to
- * players, as shares of the whole generated breed in exclusive categories:
- *   Gray 52%       every gray coat (age progressions are the engine's own)
- *   Bay 28%        Standard 13.72, Golden 2.52, Blood 3.36, Copper 2.52, Mahogany 4.48, Honey 1.4, Wild 0
- *   Roan 8%
- *   Buckskin 6%    Classic 2.7, Golden 1.68, Buttermilk 1.02, Copper 0.6
- *   Chestnut 3%    Standard 0.87, Red 0.96, Light 0.33, Golden 0.21, Dark 0.45 + Liver 0.18
- *   Unknown 3%
- * The 3 percent Unknown (visually white and miscellaneous coats, no allele assigned) is a
- * documented game default (spread in proportion): no white or pattern locus is used, so every
- * target is divided by 0.97 and the measured shares are x / 0.97: gray 53.61, bay 28.87, roan 8.25,
- * buckskin 6.19, chestnut 3.09. The categories are classified in the order gray, roan, then the
- * plain base coat, and the seed file solves its loci in the same order (gray, roan 8/45 of the
- * rest, then the base and cream mix). A roan horse can carry cream, which keeps it in the roan
- * category. Seal brown (owner ruling 2026-12-11, Q-DESK-672) is the At/At horse, 0.04 of the base
- * pool, and rolls inside the bay and buckskin families (Seal Buckskin); bayKept is the rest.
+ * Baixadeiro coat colors (Equoria-blj1u, corrected by Equoria-8j7tw). The research counts visible
+ * coats of the Maranhao wetland horse (a 2016 study plus a later review: gray predominant, no
+ * verified pampa, persa or leopard pattern; one Black horse among 305). The targets are game
+ * estimates, never observations and never shown to players, as shares of the whole generated
+ * breed in exclusive categories (every expected value below is a hard-coded constant, worked out
+ * from the bead's figures by hand, never read from the seed under test):
+ *   Gray 52 -> 53.07   every gray coat (age progressions are the engine's own)
+ *   Bay 28 -> 28.58    Standard 13.72, Golden 2.52, Blood 3.36, Copper 2.52, Mahogany 4.48, Honey 1.4
+ *   Roan 8 -> 8.16
+ *   Buckskin 6 -> 6.12 Classic 2.7, Golden 1.68, Buttermilk 1.02, Copper 0.6
+ *   Chestnut 3 -> 3.06 Standard 0.87, Red 0.96, Light 0.33, Golden 0.21, Dark 0.45 + Liver 0.18
+ *   Black 1.00         rare default per Q-DESK-752 (one sampled Black proves it exists, no frequency)
+ *   Unknown 3          visually white and miscellaneous coats, spread in proportion (x / 0.97)
+ * The old contract was no black route at all (every share x / 0.97). The new contract carves the
+ * rare default of 1 in 100 for Black proportionally from every other family (each share x 0.99).
+ * Order per the 2016 study (gray, bay, roan, baio, alazao, black); shares are the bead's, no swap
+ * was needed. The categories are classified in the order gray, roan, then the plain base coat.
+ * A roan horse can carry cream, which keeps it in the roan category. Seal brown (owner ruling
+ * 2026-12-11, Q-DESK-672) is the At/At horse and rolls inside the bay and buckskin families.
  *
- * KNOWN COST: cream is independent of base colour, so it also turns about 17 percent of the
- * chestnut horses into Palomino (about 0.6 of the breed, not in the bead's list), and chestnut,
- * buckskin and bay land at 0.91, 0.97 and 1.00 of their targets (the least-squares fit). Each
- * chestnut shade is therefore tested at 0.9105 of its share, and each buckskin shade at 0.968.
- * Dark Chestnut never rolls on its own (the engine names it Liver Chestnut), so Dark and Liver are
- * tested together. Wild Bay has no shade weight (no sourced low black-point evidence).
+ * KNOWN COST (constants-only checks below; owner questions Q-DESK-664 for cream and Q-DESK-752 for
+ * Black): cream is independent of base colour, so it also turns chestnut into Palomino (0.59 of the
+ * breed, not in the bead) and smoky black, and bay, buckskin and chestnut land at 28.40, 5.92 and
+ * 2.84 against 28.58, 6.12 and 3.06. Dark Chestnut never rolls on its own (the engine names it
+ * Liver Chestnut), so Dark and Liver are tested together. Wild Bay has no shade weight.
  *
- * Tolerances are tight on purpose: the sample is fixed by the seed, so each tolerance is a
- * statement about the fit, and the last tests prove every shade tolerance is smaller than the shift
- * a 0.05 change in that shade's own weight would cause (so a wrong weight cannot pass).
- *
- * Drives the real generator and color engine with the breed's real seed file profile and a
- * seeded RNG, so every run checks the same reproducible sample.
+ * Main stream: `mainRolls` seeded rolls sized so every tolerance is at least four standard
+ * deviations of the sampling error (checked on six other seeds before this seed was fixed, worst
+ * deviations in the commit body). The black shade split is checked on a forced-loci stream. Drives the real generator and color engine with the breed's real seed file
+ * profile and a seeded RNG, so every run checks the same reproducible sample.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -43,7 +41,10 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Baixadeiro.txt');
-const rolls = 100000;
+const mainRolls = 900000;
+const mainSeed = 20261217;
+const blackSeed = 20261218;
+const blackRolls = 200000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
 const sealBrownNames = [
@@ -72,71 +73,65 @@ const palominoNames = [
   'Isabella Palomino',
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
+const blackNames = ['Nonfading Black', 'Fading Black'];
+const roanNames = ['Bay Roan', 'Buckskin Roan', 'Red Roan', 'Seal Brown Roan', 'Blue Roan', 'Palomino Roan'];
 
-// Measured targets are the bead's x / 0.97. At/At (seal brown) is 0.04 of the A pool; the
-// least-squares fit lands each family at the ratio of its target named in the header.
-const unknownScale = 1 / 0.97;
-const bayKept = 0.96;
-const bayRatio = 0.996;
-const buckskinRatio = 0.968;
-const chestnutRatio = 0.9105;
-
-// Each shade check: the names counted, the percent of the whole breed, the tolerance, the family
-// and the shadeBias key whose weight sets it (the dark chestnut shade is one weight).
-const bay = (names, bead, key, tolerance) => ({
-  names,
-  percent: bead * unknownScale * bayRatio * bayKept,
-  tolerance,
-  family: 'Bay',
-  key,
-  familyPercent: 28 * unknownScale * bayRatio * bayKept,
-});
-const buckskin = (names, bead, key, tolerance) => ({
-  names,
-  percent: bead * unknownScale * buckskinRatio * bayKept,
-  tolerance,
-  family: 'Buckskin',
-  key,
-  familyPercent: 6 * unknownScale * buckskinRatio * bayKept,
-});
-const chestnut = (names, bead, key, tolerance) => ({
-  names,
-  percent: bead * unknownScale * chestnutRatio,
-  tolerance,
-  family: 'Chestnut',
-  key,
-  familyPercent: 3 * unknownScale * chestnutRatio,
-});
-const shadeChecks = [
-  bay(['Standard Bay'], 13.72, 'standard', 0.3),
-  bay(['Golden Bay'], 2.52, 'light', 0.3),
-  bay(['Blood Bay'], 3.36, 'blood', 0.3),
-  bay(['Copper Bay'], 2.52, 'copper', 0.3),
-  bay(['Mahogany Bay'], 4.48, 'dark', 0.3),
-  bay(['Honey Bay'], 1.4, 'honey', 0.3),
-  buckskin(['Classic Buckskin'], 2.7, 'standard', 0.14),
-  buckskin(['Golden Buckskin'], 1.68, 'golden', 0.18),
-  buckskin(['Buttermilk Buckskin'], 1.02, 'cream', 0.2),
-  buckskin(['Copper Buckskin'], 0.6, 'copper', 0.2),
-  chestnut(['Standard Chestnut'], 0.87, 'standard', 0.09),
-  chestnut(['Red Chestnut'], 0.96, 'medium', 0.09),
-  chestnut(['Light Chestnut'], 0.33, 'light', 0.09),
-  chestnut(['Golden Chestnut'], 0.21, 'golden', 0.09),
-  chestnut(['Dark Chestnut', 'Liver Chestnut'], 0.63, 'dark', 0.09),
+// Hard-coded expected shares of the whole breed in percent, with the sampling tolerance of each.
+const families = [
+  { label: 'bay including seal brown', names: [...bayNames, ...sealBrownNames], expected: 28.4014, tolerance: 0.25 },
+  { label: 'seal brown', names: sealBrownNames, expected: 1.137, tolerance: 0.1 },
+  {
+    label: 'buckskin including seal buckskin',
+    names: [...buckskinNames, 'Seal Buckskin'],
+    expected: 5.9247,
+    tolerance: 0.15,
+  },
+  { label: 'seal buckskin', names: ['Seal Buckskin'], expected: 0.2372, tolerance: 0.06 },
+  { label: 'chestnut', names: chestnutNames, expected: 2.8449, tolerance: 0.1 },
+  { label: 'palomino', names: palominoNames, expected: 0.5935, tolerance: 0.08 },
+  { label: 'black including smoky black', names: [...blackNames, 'Smoky Black'], expected: 1.0, tolerance: 0.08 },
+  { label: 'smoky black', names: ['Smoky Black'], expected: 0.1726, tolerance: 0.05 },
+];
+const shades = [
+  { family: 'Bay', key: 'standard', names: ['Standard Bay'], expected: 13.3596, tolerance: 0.15 },
+  { family: 'Bay', key: 'light', names: ['Golden Bay'], expected: 2.4538, tolerance: 0.1 },
+  { family: 'Bay', key: 'blood', names: ['Blood Bay'], expected: 3.2717, tolerance: 0.1 },
+  { family: 'Bay', key: 'copper', names: ['Copper Bay'], expected: 2.4538, tolerance: 0.1 },
+  { family: 'Bay', key: 'dark', names: ['Mahogany Bay'], expected: 4.3623, tolerance: 0.12 },
+  { family: 'Bay', key: 'honey', names: ['Honey Bay'], expected: 1.3632, tolerance: 0.1 },
+  { family: 'Buckskin', key: 'standard', names: ['Classic Buckskin'], expected: 2.5594, tolerance: 0.1 },
+  { family: 'Buckskin', key: 'golden', names: ['Golden Buckskin'], expected: 1.5925, tolerance: 0.1 },
+  { family: 'Buckskin', key: 'cream', names: ['Buttermilk Buckskin'], expected: 0.9669, tolerance: 0.08 },
+  { family: 'Buckskin', key: 'copper', names: ['Copper Buckskin'], expected: 0.5687, tolerance: 0.06 },
+  { family: 'Chestnut', key: 'standard', names: ['Standard Chestnut'], expected: 0.825, tolerance: 0.08 },
+  { family: 'Chestnut', key: 'medium', names: ['Red Chestnut'], expected: 0.9104, tolerance: 0.08 },
+  { family: 'Chestnut', key: 'light', names: ['Light Chestnut'], expected: 0.3129, tolerance: 0.06 },
+  { family: 'Chestnut', key: 'golden', names: ['Golden Chestnut'], expected: 0.1991, tolerance: 0.05 },
+  { family: 'Chestnut', key: 'dark', names: ['Dark Chestnut', 'Liver Chestnut'], expected: 0.5974, tolerance: 0.08 },
+];
+const roanShares = [
+  { names: ['Bay Roan'], expected: 5.744, tolerance: 0.15 },
+  { names: ['Buckskin Roan'], expected: 1.198, tolerance: 0.08 },
+  { names: ['Red Roan'], expected: 0.598, tolerance: 0.06 },
+  { names: ['Seal Brown Roan'], expected: 0.2895, tolerance: 0.05 },
+  { names: ['Blue Roan'], expected: 0.2106, tolerance: 0.05 },
+  { names: ['Palomino Roan'], expected: 0.125, tolerance: 0.04 },
 ];
 
-describe('Baixadeiro coat colors (Equoria-blj1u)', () => {
+describe('Baixadeiro coat colors (Equoria-blj1u, Equoria-8j7tw)', () => {
   let profile;
-  const counts = new Map(); // plain base coats by colour name
-  const categories = new Map(); // gray and roan
+  let breedName;
+  const counts = new Map(); // coat name -> rolls, gray folded into one entry
   const flags = new Set();
   let offList = 0;
+  const blackShadeCounts = new Map();
+
+  const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
 
   beforeAll(() => {
-    ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Baixadeiro.txt'));
-    const rng = seededRng(20261215);
-    const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
-    for (let i = 0; i < rolls; i++) {
+    ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Baixadeiro.txt'));
+    const rng = seededRng(mainSeed);
+    for (let i = 0; i < mainRolls; i++) {
       const genotype = generateGenotype(profile, rng);
       const phenotype = calculateBreedPhenotype(genotype, profile, rng);
       for (const [locus, pair] of Object.entries(genotype)) {
@@ -157,40 +152,79 @@ describe('Baixadeiro coat colors (Equoria-blj1u)', () => {
           flags.add(flag);
         }
       }
-      const name = phenotype.colorName;
-      if (phenotype.isGrey) {
-        bump(categories, 'gray');
-      } else if (phenotype.isRoan || name.includes('Roan')) {
-        bump(categories, 'roan');
-      } else {
-        bump(counts, name);
-      }
+      bump(counts, phenotype.isGrey ? 'GRAY' : phenotype.colorName);
+    }
+    // forced-loci stream: a plain black horse (E/E, a/a, no cream, not gray, not roan)
+    const blackRng = seededRng(blackSeed);
+    for (let i = 0; i < blackRolls; i++) {
+      const genotype = {
+        ...generateGenotype(profile, blackRng),
+        E_Extension: 'E/E',
+        A_Agouti: 'a/a',
+        Cr_Cream: 'n/n',
+        G_Gray: 'g/g',
+        Rn_Roan: 'rn/rn',
+      };
+      bump(blackShadeCounts, calculateBreedPhenotype(genotype, profile, blackRng).colorName);
+    }
+  }, 120000);
+
+  const percent = names => (names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / mainRolls) * 100;
+  const grayPercent = () => percent(['GRAY']);
+  const roanPercent = () => percent(roanNames);
+  const nearTarget = (names, target, tolerance) =>
+    expect([names, Math.abs(percent(names) - target) < tolerance]).toEqual([names, true]);
+
+  it('rolls gray 53.07 and roan 8.1658 of all horses (the bead shares x / 0.97 x 0.99)', () => {
+    expect(Math.abs(grayPercent() - 53.07)).toBeLessThan(0.25);
+    expect(Math.abs(roanPercent() - 8.1658)).toBeLessThan(0.15);
+  });
+
+  it('rolls each roan coat by its own name, Seal Brown Roan and Blue Roan included', () => {
+    for (const { names, expected, tolerance } of roanShares) {
+      nearTarget(names, expected, tolerance);
     }
   });
 
-  const category = key => ((categories.get(key) ?? 0) / rolls) * 100;
-  const share = names => names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls;
-  const nearTarget = (names, target, tolerance) =>
-    expect([names, Math.abs(share(names) * 100 - target) < tolerance]).toEqual([names, true]);
-
-  it('rolls gray 52 and roan 8 of all horses (x / 0.97)', () => {
-    expect(Math.abs(category('gray') - 52 * unknownScale)).toBeLessThan(0.3);
-    expect(Math.abs(category('roan') - 8 * unknownScale)).toBeLessThan(0.15);
+  it('rolls bay, seal brown, buckskin, seal buckskin, chestnut, palomino and black at their fitted shares', () => {
+    for (const { names, expected, tolerance } of families) {
+      nearTarget(names, expected, tolerance);
+    }
   });
 
-  it('rolls bay, buckskin and chestnut at the targets within the documented cream cost', () => {
-    nearTarget([...bayNames, ...sealBrownNames], 28 * unknownScale, 0.3);
-    nearTarget(sealBrownNames, 28 * unknownScale * bayRatio * (1 - bayKept), 0.15);
-    nearTarget([...buckskinNames, 'Seal Buckskin'], 6 * unknownScale, 0.3);
-    nearTarget(['Seal Buckskin'], 6 * unknownScale * buckskinRatio * (1 - bayKept), 0.1);
-    // cream also turns chestnut into palomino, so chestnut is 0.9105 of its target
-    nearTarget(chestnutNames, 3 * unknownScale, 0.35);
-    nearTarget(palominoNames, 0.63, 0.15);
+  it('keeps the study order: gray, bay, roan, buckskin, chestnut, then black last (rank order per the 2016 study)', () => {
+    const chestnutFamily = percent([...chestnutNames, ...palominoNames]);
+    const order = [
+      grayPercent(),
+      percent(families[0].names),
+      roanPercent(),
+      percent([...buckskinNames, 'Seal Buckskin']),
+      chestnutFamily,
+      percent([...blackNames, 'Smoky Black']),
+    ];
+    expect(order).toEqual([...order].sort((a, b) => b - a));
+  });
+
+  it('documented cost: bay, buckskin and chestnut sit under the bead shares by the cream fit (Q-DESK-664)', () => {
+    // constants only: bead share x 0.99 against the least-squares fit
+    const gaps = { bay: 28.577 - 28.4014, buckskin: 6.1237 - 5.9247, chestnut: 3.0619 - 2.8449, palomino: 0.5935 };
+    expect(gaps.bay).toBeGreaterThan(0.1);
+    expect(gaps.bay).toBeLessThan(0.25);
+    expect(gaps.buckskin).toBeLessThan(0.25);
+    expect(gaps.chestnut).toBeLessThan(0.25);
+    expect(percent(chestnutNames) + percent(palominoNames)).toBeGreaterThan(3.06);
+  });
+
+  it('documented cost: black takes 1 in 100 founders from the other families (rare default per Q-DESK-752)', () => {
+    // constants only: black 1.0 is the rare default; gray, roan, bay, buckskin and chestnut each x 0.99
+    expect(Math.abs(percent([...blackNames, 'Smoky Black']) - 1.0)).toBeLessThan(0.08);
+    expect(Math.abs(53.07 / 53.61 - 0.99)).toBeLessThan(0.001);
+    expect(Math.abs(percent(['GRAY']) / 53.61 - 0.99)).toBeLessThan(0.006);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    for (const { names, percent, tolerance } of shadeChecks.filter(check => check.family === 'Bay')) {
-      nearTarget(names, percent, tolerance);
+    for (const { names, expected, tolerance, family } of shades.filter(check => check.family === 'Bay')) {
+      expect([family, names, Math.abs(percent(names) - expected) < tolerance]).toEqual([family, names, true]);
     }
   });
 
@@ -200,49 +234,64 @@ describe('Baixadeiro coat colors (Equoria-blj1u)', () => {
   });
 
   it('rolls each buckskin shade at its share of the whole breed', () => {
-    for (const { names, percent, tolerance } of shadeChecks.filter(check => check.family === 'Buckskin')) {
-      nearTarget(names, percent, tolerance);
+    for (const { names, expected, tolerance } of shades.filter(check => check.family === 'Buckskin')) {
+      nearTarget(names, expected, tolerance);
     }
   });
 
   it('rolls each chestnut shade near its share of the whole breed (Dark and Liver together)', () => {
-    for (const { names, percent, tolerance } of shadeChecks.filter(check => check.family === 'Chestnut')) {
-      nearTarget(names, percent, tolerance);
+    for (const { names, expected, tolerance } of shades.filter(check => check.family === 'Chestnut')) {
+      nearTarget(names, expected, tolerance);
     }
   });
 
   it('keeps every shade tolerance smaller than the shift a 0.05 change in its own weight causes', () => {
-    for (const { names, tolerance, family, key, familyPercent } of shadeChecks) {
+    const familyPercent = { Bay: 27.2644, Buckskin: 5.6875, Chestnut: 2.8449 };
+    for (const { names, tolerance, family, key } of shades) {
       const weights = profile.shadeBias[family];
       const total = Object.values(weights).reduce((sum, value) => sum + value, 0);
-      const base = (weights[key] / total) * familyPercent;
+      const base = (weights[key] / total) * familyPercent[family];
       const shifts = [0.05, -0.05].map(delta => {
         const changed = Math.max(0, weights[key] + delta);
         const changedTotal = total - weights[key] + changed;
-        return Math.abs((changed / changedTotal) * familyPercent - base);
+        return Math.abs((changed / changedTotal) * familyPercent[family] - base);
       });
       expect([names, tolerance < Math.min(...shifts)]).toEqual([names, true]);
     }
   });
 
-  it('rolls only the named plain coats, never black, white, brindle, pinto or leopard, and no genotype outside the starting list', () => {
+  it('rolls a plain black horse as Nonfading Black 0.77 and Fading Black 0.23 (forced-loci stream)', () => {
+    // 0.05 of weight moves the split by 0.0109 / 0.0121, so a tolerance of 0.006 (more than 4 sigma at 200k) catches it
+    const total = [...blackShadeCounts.values()].reduce((sum, value) => sum + value, 0);
+    expect(total).toBe(blackRolls);
+    expect(Math.abs((blackShadeCounts.get('Nonfading Black') ?? 0) / total - 0.77)).toBeLessThan(0.006);
+    expect(Math.abs((blackShadeCounts.get('Fading Black') ?? 0) / total - 0.23)).toBeLessThan(0.006);
+    expect(profile.shadeBias.Black).toEqual({ standard: 0.77, faded: 0.23 });
+  });
+
+  it('rolls only the named coats, never white, brindle, pinto or leopard, and no genotype outside the starting list', () => {
     const known = new Set([
+      'GRAY',
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
+      ...blackNames,
+      'Smoky Black',
       ...chestnutNames,
       ...palominoNames,
       ...buckskinNames,
+      ...roanNames,
     ]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...flags]).toEqual([]);
     expect(offList).toBe(0);
   });
 
-  it('keeps the seed file honest: no black allele, no dun, only the supported pairs start, breeding may add others', () => {
+  it('keeps the seed file honest: the Baixadeiro profile, a/a black at the rare default, no dun, breeding may add other pairs', () => {
+    expect(breedName).toBe('Baixadeiro');
     expect(profile.disallowedCombinations).toEqual({});
-    expect(profile.allowedAlleles.A_Agouti.sort()).toEqual(['A/A', 'A/At', 'At/At']);
-    expect(profile.alleleWeights.A_Agouti).toEqual({ 'A/A': 0.64, 'A/At': 0.32, 'At/At': 0.04 });
+    expect(profile.allowedAlleles.A_Agouti.sort()).toEqual(['A/A', 'A/At', 'At/At', 'a/a']);
+    expect(profile.alleleWeights.A_Agouti).toEqual({ 'A/A': 0.6218, 'A/At': 0.311, 'At/At': 0.0389, 'a/a': 0.0283 });
     expect(profile.allowedAlleles.G_Gray.sort()).toEqual(['G/G', 'G/g', 'g/g']);
     expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
     expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['n/Cr', 'n/n']);
