@@ -2,20 +2,25 @@
 -- the Chincoteague registry population (International Chincoteague Pony Association and Registry). The
 -- bead's odds (Tobiano 42, Splash White 7, Bay 17, Chestnut 16, Black 8, Palomino 4, Buckskin 4, Smoky
 -- Black 1, Double Cream 1) are game estimates, never observations, and are never shown to players.
--- SPLASH WHITE 7 IS NOT CARRIED: splash white (SW1/SW2) waits on an owner ruling (Q-DESK-665) and the
--- breed-profile test pins the splash carriers. Its 7 points are spread over the other coats in
--- proportion, a documented game default: tobiano stays 42 (TO/to 0.42, shown on any coat and counted
--- apart in the test) and the other eight categories are each scaled by 58 / 51 so that they fill the
--- remaining 58 percent. Solved on that non-tobiano pool by a least-squares fit of E, A and the cream
--- locus (e/e 0.395, a/a 0.315 of the E/- horses, n/Cr 0.182, Cr/Cr 0.019): chestnut about 18.3,
+-- SPLASH WHITE 1 IS CARRIED (Equoria-ftq41, Q-DESK-665 answered A: breeds that really carry splash
+-- white get it). The ICPA breed standard names Splash White 1 (alone and with Tobiano), so SW1/n is
+-- admitted; the research gives presence only, no rate (and the bead's old 7 was a game estimate),
+-- so the rare-known-gene default of about 1 in 200 founders applies (Q-DESK-681 A): n/n 0.995, SW1/n
+-- 0.005. SW2 is not documented for the breed and stays out. The splash locus rolls independently, so
+-- the base coat, cream and tobiano weights below are unchanged and need no carving. Splash white is
+-- a pattern on top of any coat, like tobiano; a splash horse keeps its base coat name. The earlier
+-- version spread the 7 points over the other coats: tobiano stays 42 (TO/to 0.42, shown on any coat
+-- and counted apart in the test) and the other eight categories are each scaled by 58 / 51 so that
+-- they fill the remaining 58 percent. Solved on that non-tobiano pool by a least-squares fit of E, A
+-- and the cream locus (e/e 0.395, a/a 0.315 of the E/- horses, n/Cr 0.182, Cr/Cr 0.019): chestnut about 18.3,
 -- bay about 19.2, black about 8.8, palomino about 4.2, buckskin about 4.4, double cream (cremello,
 -- perlino, smoky cream) about 1.1, scaled targets 18.2 / 19.3 / 9.1 / 4.6 / 4.6 / 1.1.
 -- KNOWN COST: the loci roll independently, so cream also lands on black at the same rate, giving Smoky
 -- Black about 2.0 of the whole breed against the bead's 1.14 scaled; it is counted with the black
 -- family in the bead's shade split, so plain Nonfading and Fading Black are about 8.8. No dun, roan,
 -- gray, silver, champagne or leopard. Only to/to and TO/to, n/n, n/Cr and Cr/Cr are in the starting
--- list for those loci; breeding keeps any non-lethal genotype whose alleles both belong to the breed,
--- so two tobiano parents can foal a TO/TO tobiano (an ordinary coat; this file rules none out).
+-- list for those loci (plus n/n and SW1/n for splash white); breeding keeps any non-lethal genotype
+-- whose alleles both belong to the breed, so two tobiano parents can foal a TO/TO tobiano (an ordinary coat; this file rules none out).
 -- Wild Bay has no shade weight (no sourced low black-point evidence). Shade weights are each the
 -- bead's shade target / family total. Dark Chestnut never rolls on its own: the engine names the dark
 -- chestnut shade Dark or Liver by genotype, so the bead's 2.4 + 0.96 is one 0.21 weight. Not gaited.
@@ -35,7 +40,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "TO_Tobiano": ["to/to", "TO/to"],
     "O_FrameOvero": ["n/n"],
     "SB1_Sabino1": ["n/n"],
-    "SW_SplashWhite": ["n/n"],
+    "SW_SplashWhite": ["n/n", "SW1/n"],
     "LP_LeopardComplex": ["lp/lp"],
     "PATN1_Pattern1": ["patn1/patn1"],
     "EDXW": ["n/n"],
@@ -57,7 +62,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "TO_Tobiano": {"to/to": 0.58, "TO/to": 0.42},
     "O_FrameOvero": {"n/n": 1.0},
     "SB1_Sabino1": {"n/n": 1.0},
-    "SW_SplashWhite": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 0.995, "SW1/n": 0.005},
     "LP_LeopardComplex": {"lp/lp": 1.0},
     "PATN1_Pattern1": {"patn1/patn1": 1.0},
     "EDXW": {"n/n": 1.0},

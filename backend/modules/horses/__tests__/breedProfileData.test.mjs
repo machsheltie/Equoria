@@ -120,9 +120,12 @@ describe('the DB breed profiles agree with the seed files (owner ruling 2026-10-
     );
 
   // Old contract: 19 breeds admit SW1/n. Owner ruling q441 (2026-12-02): 'Paint Horse'
-  // (an SW1 breed) is merged into 'American Paint Horse' -> 18.
-  it('18 breeds admit SW1/n and 3 admit SW2/n', () => {
-    expect(splashCarriers('SW1')).toHaveLength(18);
+  // (an SW1 breed) is merged into 'American Paint Horse' -> 18. Owner ruling Q-DESK-665 A
+  // (2026-12-14, Equoria-ftq41): breeds that really carry splash white get it, and this count is
+  // updated; the Chincoteague pony (ICPA standard names Splash White 1) joins -> 19.
+  it('19 breeds admit SW1/n and 3 admit SW2/n', () => {
+    expect(splashCarriers('SW1')).toHaveLength(19);
+    expect(splashCarriers('SW1')).toContain('Chincoteague pony');
     expect(splashCarriers('SW2')).toEqual(['American Indian Horse', 'American Paint Horse', 'American Warmblood']);
   });
 

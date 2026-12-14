@@ -10,6 +10,9 @@
  *   default discipline Hunter; temperament odds Spirited 8, Nervous 4, Calm 11,
  *   Bold 10, Steady 15, Willing 20, Independent 16, Reactive 5, Stubborn 5, Driven 4,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed.
+ *   Equoria-ftq41 (Q-DESK-665 A): splash white 1 is carried at the rare-known-gene default of 1 in
+ *   200 founders (Q-DESK-681 A): old contract SW_SplashWhite ["n/n"], new ["n/n", "SW1/n"] at
+ *   n/n 0.995, SW1/n 0.005 in the database row too.
  *
  * Real DB (equoria_test), real generators, seeded RNG, no mocks.
  */
@@ -88,6 +91,13 @@ describe('Chincoteague pony in the real database (Equoria-owk1n)', () => {
   it('the database row is the seed file: same profile, same default discipline', () => {
     expect(row.breedGeneticProfile).toEqual(seedProfile);
     expect(row.defaultTrait).toBe(seedDefaultTrait);
+  });
+
+  it('carries splash white 1 at 1 in 200 founders in the database row (Equoria-ftq41, Q-DESK-665 A)', () => {
+    const profile = row.breedGeneticProfile;
+    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n']);
+    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.995, 'SW1/n': 0.005 });
+    expect(profile.alleleWeights.TO_Tobiano).toEqual({ 'to/to': 0.58, 'TO/to': 0.42 });
   });
 
   it('defaults to Hunter, and a new horse of the breed is born with that discipline', () => {
