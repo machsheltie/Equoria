@@ -1,3 +1,18 @@
+-- Equoria-8vdqf (Q-DESK-683, Dot batch 03). White-marking gene carrier rates, Arabian.
+-- Sabino 1: 0 carriers in 186 purebred Arabians (Druml et al., diversity SNP array) and 0 of 180 in the
+-- Avila et al. 2022 coat-test cohort. Owners test flashy horses, so a test cohort overstates a rate; no
+-- cohort shows a positive, and Dot found no estimate of the testing bias, so the founder rate is set to
+-- the exact one-sided 95 percent upper limit of the larger zero count (0 of 186 = 1.60 percent), the
+-- most the sample cannot rule out. It was 15 percent with no source. SB1/n 0.15 -> 0.016.
+-- W20 (an enhancer that only adds face and leg white): 1.3 percent allele frequency in 38 sequenced
+-- Arabians (Durward-Akhurst et al. 2024) and about 1.2 percent in 12 pooled sequencing groups of 120
+-- horses; neither is a coat-test cohort, so owner testing bias does not apply. Assumption: Hardy-Weinberg
+-- mating with allele frequency 0.0125 gives 2 x 0.0125 x 0.9875 = 2.47 percent one-copy carriers
+-- (W20/w 0.0247); the two-copy 0.016 percent is left out. Dot calls this a scale check, not a measured
+-- carrier rate, so it is a small documented estimate. W3/w 0.002 is unchanged (no cohort rate).
+-- Not changed: Frame Overo and Tobiano (1 of 180 each in one commercial cohort, Dot: pedigree
+-- confirmation needed before a founder change). Breeding keeps any non-lethal genotype whose alleles
+-- belong to the breed.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Arabian', 'Endurance', $json${
   "allowedAlleles": {
@@ -9,7 +24,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Ch_Champagne": ["n/n"],
     "G_Gray": ["g/g", "G/g", "G/G"],
     "Rn_Roan": ["rn/rn"],
-    "W_DominantWhite": ["w/w", "W3/w"],
+    "W_DominantWhite": ["w/w", "W3/w", "W20/w"],
     "TO_Tobiano": ["to/to"],
     "O_FrameOvero": ["n/n"],
     "SB1_Sabino1": ["n/n", "SB1/n"],
@@ -31,10 +46,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 0.680, "G/g": 0.270, "G/G": 0.050},
     "Rn_Roan": {"rn/rn": 1.0},
-    "W_DominantWhite": {"w/w": 0.998, "W3/w": 0.002},
+    "W_DominantWhite": {"w/w": 0.9733, "W3/w": 0.002, "W20/w": 0.0247},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
-    "SB1_Sabino1": {"n/n": 0.85, "SB1/n": 0.15},
+    "SB1_Sabino1": {"n/n": 0.984, "SB1/n": 0.016},
     "SW_SplashWhite": {"n/n": 1.0},
     "LP_LeopardComplex": {"lp/lp": 1.0},
     "PATN1_Pattern1": {"patn1/patn1": 1.0},
