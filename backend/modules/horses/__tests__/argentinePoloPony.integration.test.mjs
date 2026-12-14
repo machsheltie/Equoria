@@ -12,7 +12,7 @@
  *
  * Real DB (equoria_test), real generators, seeded RNG, no mocks.
  */
-import { describe, it, expect, beforeAll } from '@jest/globals';
+import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import request from 'supertest';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -32,6 +32,23 @@ import { breedDefaultDiscipline } from '../services/birthDiscipline.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedName = 'Argentine Polo Pony';
+// Equoria-p7xtq (Q-DESK-747, Q-DESK-681 A): data-only migration that adds one-copy roan at 1 in 200.
+const migrationSql = readFileSync(
+  join(
+    here,
+    '..',
+    '..',
+    '..',
+    '..',
+    'packages',
+    'database',
+    'prisma',
+    'migrations',
+    '20261217810000_argentine_polo_pony_rare_roan',
+    'migration.sql',
+  ),
+  'utf8',
+);
 const conformationMeans = {
   head: 73,
   neck: 75,
@@ -164,5 +181,53 @@ describe('Argentine Polo Pony in the real database (Equoria-aylkq)', () => {
         expect(value).toBeLessThanOrEqual(20);
       }
     }
+  });
+
+  it('stores one-copy roan at 1 in 200 and leaves the other white and dilution loci single', () => {
+    const { allowedAlleles, alleleWeights } = row.breedGeneticProfile;
+    expect(allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
+    expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.995, 'Rn/rn': 0.005 });
+    for (const locus of [
+      'TO_Tobiano',
+      'SW_SplashWhite',
+      'O_FrameOvero',
+      'SB1_Sabino1',
+      'W_DominantWhite',
+      'Cr_Cream',
+    ]) {
+      expect(allowedAlleles[locus]).toHaveLength(1);
+    }
+  });
+
+  it('replays the roan migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
+    const prior = JSON.parse(JSON.stringify(seedProfile));
+    prior.allowedAlleles.Rn_Roan = ['rn/rn'];
+    prior.alleleWeights.Rn_Roan = { 'rn/rn': 1.0 };
+    await prisma.$transaction(async tx => {
+      await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
+      await tx.$executeRaw`INSERT INTO "breeds" VALUES
+        (${breedName}, ${JSON.stringify(prior)}::jsonb), ('otherBreed', '{}'::jsonb)`;
+      for (let pass = 0; pass < 2; pass++) {
+        await tx.$executeRawUnsafe(migrationSql);
+        const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
+        expect(rows).toEqual([
+          { name: breedName, breedGeneticProfile: seedProfile },
+          { name: 'otherBreed', breedGeneticProfile: {} },
+        ]);
+      }
+    });
+  });
+
+  it('leaves non-object profiles untouched', async () => {
+    await prisma.$transaction(async tx => {
+      await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
+      await tx.$executeRaw`INSERT INTO "breeds" VALUES
+        (${breedName}, NULL), (${breedName}, 'null'::jsonb), (${breedName}, '[]'::jsonb), (${breedName}, '"legacy"'::jsonb)`;
+      expect(await tx.$executeRawUnsafe(migrationSql)).toBe(0);
+    });
+  });
+
+  afterAll(async () => {
+    await prisma.$disconnect();
   });
 });

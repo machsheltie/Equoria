@@ -76,6 +76,7 @@ export const correctingMigrations = {
   '20261217770000_cavallo_romano_maremma_laziale_markings_step': [
     'Cavallo Romano della Maremma Laziale',
   ],
+  '20261217810000_argentine_polo_pony_rare_roan': ['Argentine Polo Pony'],
 };
 
 /** Breed name -> its correcting migration directories, oldest first (the order they run in). */

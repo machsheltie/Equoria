@@ -12,10 +12,17 @@
 -- targets: e/e = 28.125 / 91.667 = 0.3068 chestnut; of the rest a/a = 9.375 / 63.542 = 0.1475 black.
 -- Shade weights are the bead's shares over each family total (bay 25.48 / 52 = 0.49 and so on,
 -- chestnut over 27, black 6.93 / 9 = 0.77); Dark and Liver Chestnut share the dark key. Wild Bay is 0
--- (no sourced low black-point evidence). No dun, cream, silver, roan or pinto (a rare registered roan is documented; its frequency awaits owner question Q-DESK-747): those loci have one
--- allele pair. Breeding keeps any non-lethal genotype whose alleles both belong to the breed, so a
--- foal may carry genotypes beyond the starting list; the only loci with more than one allele are
--- base colour and gray, and neither is lethal.
+-- (no sourced low black-point evidence). No dun, cream, silver or pinto: those loci have one
+-- allele pair. Roan (Equoria-p7xtq, Q-DESK-747 and Q-DESK-681 A): the catalogue of the breed association
+-- (AACCP, Remate 36, p. 49) names ROOSMO NEVADITA, SBA P 045090, as rosillo, and the Universidad Nacional
+-- de Rio Cuarto coat guide (2025, p. 7) defines rosillo as roan, a uniform mix of white and coloured hairs
+-- present from birth and set by the Rn locus (unlike progressive tordillo, gray). The gene is known and only
+-- one registered horse is documented, so one-copy roan is a very rare roll, 1 in 200 founders: Rn/rn 0.005
+-- (a game estimate, never an observation, not a frequency of the registered population). Double Rn is not
+-- listed (no lethal genetics). Gray hides roan, so roan shows on about 0.46% of horses. The base-color
+-- shares above scale by 0.995 and are otherwise unchanged. Breeding keeps any non-lethal genotype whose
+-- alleles both belong to the breed, so a foal may carry genotypes beyond the starting list; the loci with
+-- more than one allele pair are base colour, gray and roan, and none of those pairs is lethal.
 -- Not gaited. Default discipline Polo.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Argentine Polo Pony', 'Polo', $json${
@@ -27,7 +34,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Z_Silver": ["n/n"],
     "Ch_Champagne": ["n/n"],
     "G_Gray": ["g/g", "G/g", "G/G"],
-    "Rn_Roan": ["rn/rn"],
+    "Rn_Roan": ["rn/rn", "Rn/rn"],
     "W_DominantWhite": ["w/w"],
     "TO_Tobiano": ["to/to"],
     "O_FrameOvero": ["n/n"],
@@ -49,7 +56,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 0.9167, "G/g": 0.0733, "G/G": 0.01},
-    "Rn_Roan": {"rn/rn": 1.0},
+    "Rn_Roan": {"rn/rn": 0.995, "Rn/rn": 0.005},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
