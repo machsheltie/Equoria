@@ -3,7 +3,7 @@ import logger from '../../utils/logger.mjs';
 import { RequestBodySecurityError } from './errors.mjs';
 import { unexpectedScannerLogPrefix, sanitizeForLog } from './logging.mjs';
 import { maxDepthResolution } from './limits.mjs';
-import { JsonScanner } from './jsonScanner.mjs';
+import { scanJsonBody } from './jsonScanner.mjs';
 import { assertNoPollutingKeys } from './walker.mjs';
 import { scanQuery } from './queryScanner.mjs';
 import { detectDuplicateUrlEncodedKeys } from './urlEncodedScanner.mjs';
@@ -15,7 +15,7 @@ if (maxDepthResolution.log) {
 function logUnexpectedScannerError(error) {
   logger.warn(unexpectedScannerLogPrefix, {
     unexpected: true,
-    errorClass: error?.constructor?.name,
+    errorClass: sanitizeForLog(error?.constructor?.name, 128),
     message: sanitizeForLog(error?.message, 256),
     stack: sanitizeForLog(error?.stack, 2048),
   });
@@ -29,7 +29,7 @@ export function verifyJsonBody(req, _res, buffer) {
 
   try {
     const raw = buffer.toString('utf8');
-    new JsonScanner(raw).scan();
+    scanJsonBody(raw);
   } catch (error) {
     if (AppError.isAppError(error)) {
       throw error;

@@ -7,9 +7,9 @@
  * harness, logger, or parser seam.
  */
 
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import { RequestBodySecurityError, requestBodySecurityErrorMarker } from '../middleware/requestBodySecurity/errors.mjs';
-import { JsonScanner } from '../middleware/requestBodySecurity/jsonScanner.mjs';
+import { scanJsonBody } from '../middleware/requestBodySecurity/jsonScanner.mjs';
 import { assertNoPollutingKeys } from '../middleware/requestBodySecurity/walker.mjs';
 import { scanQuery } from '../middleware/requestBodySecurity/queryScanner.mjs';
 import { detectDuplicateUrlEncodedKeys } from '../middleware/requestBodySecurity/urlEncodedScanner.mjs';
@@ -31,9 +31,29 @@ function expectControlledRejection(callback, message) {
 describe('pure request-body security scanners', () => {
   it('rejects duplicate JSON keys before parsing', () => {
     expectControlledRejection(
-      () => new JsonScanner('{"name":"first","name":"second"}').scan(),
+      () => scanJsonBody('{"name":"first","name":"second"}'),
       'Invalid request body: duplicate JSON key "name"',
     );
+  });
+
+  it('does not expose mutable scanner or query-key internals through deep imports', async () => {
+    const originalEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+
+    try {
+      let scannerModule;
+      let walkerModule;
+      await jest.isolateModulesAsync(async () => {
+        scannerModule = await import('../middleware/requestBodySecurity/jsonScanner.mjs');
+        walkerModule = await import('../middleware/requestBodySecurity/walker.mjs');
+      });
+
+      expect(scannerModule.JsonScanner).toBeUndefined();
+      expect(scannerModule.getJsonScannerForTests()).toBeUndefined();
+      expect(walkerModule.forbiddenQueryKeys).toBeUndefined();
+    } finally {
+      process.env.NODE_ENV = originalEnv;
+    }
   });
 
   it('rejects nested pollution keys and depth overflows through the walker', () => {

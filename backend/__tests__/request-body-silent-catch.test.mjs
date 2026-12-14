@@ -400,6 +400,30 @@ describe('verifyJsonBody silent-catch fix (21R-SEC-3-FOLLOW-1)', () => {
       expectSanitisedLogField(logContext, 'message', { shouldBeUndefined: true });
       expectSanitisedLogField(logContext, 'stack', { shouldBeUndefined: true });
     });
+
+    it('sanitizes and bounds a hostile oversized error class name', async () => {
+      const hostileName = `Scanner\r\n\u001b[31m${'X'.repeat(500)}`;
+      const hostileConstructor = function HostileScannerError() {};
+      Object.defineProperty(hostileConstructor, 'name', { value: hostileName });
+      const hostileThrownValue = Object.create({ constructor: hostileConstructor });
+      stubScannerToThrow(hostileThrownValue);
+
+      const response = await request(app)
+        .post(ENDPOINT)
+        .set('Content-Type', 'application/json')
+        .set('Origin', 'http://localhost:3000')
+        .send({ email: 'x@y.z', password: 'irrelevant' });
+
+      expectFailClosed400(response);
+      const calls = ourScannerLogCalls();
+      expect(calls).toHaveLength(1);
+      const [, logContext] = calls[0];
+      expectSanitisedLogField(logContext, 'errorClass', {
+        exactTruncatedLength: 129,
+        controlCharsStripped: true,
+      });
+      expect(logContext.errorClass).toContain('?');
+    });
   });
 
   describe('__TESTING_ONLY_JsonScanner is gated on NODE_ENV (production cannot tamper)', () => {

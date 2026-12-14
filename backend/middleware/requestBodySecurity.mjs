@@ -12,7 +12,7 @@ import {
   verifyUrlEncodedBody,
   requestBodySecurityErrorHandler,
 } from './requestBodySecurity/wiring.mjs';
-import { JsonScanner } from './requestBodySecurity/jsonScanner.mjs';
+import { getJsonScannerForTests } from './requestBodySecurity/jsonScanner.mjs';
 import { assertNoPollutingKeys } from './requestBodySecurity/walker.mjs';
 
 export {
@@ -31,7 +31,9 @@ export {
 };
 
 export const __TESTING_ONLY_JsonScanner =
-  String(process.env.NODE_ENV ?? '').toLowerCase() === 'test' ? JsonScanner : undefined;
+  String(process.env.NODE_ENV ?? '').toLowerCase() === 'test'
+    ? getJsonScannerForTests()
+    : undefined;
 
 export const __TESTING_ONLY_assertNoPollutingKeys =
   String(process.env.NODE_ENV ?? '').toLowerCase() === 'test' ? assertNoPollutingKeys : undefined;

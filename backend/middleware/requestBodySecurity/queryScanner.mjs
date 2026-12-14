@@ -1,6 +1,6 @@
 import { RequestBodySecurityError } from './errors.mjs';
 import { sanitizeForLog } from './logging.mjs';
-import { assertNoPollutingKeys, forbiddenQueryKeys } from './walker.mjs';
+import { assertNoPollutingKeys, isForbiddenQueryKey } from './walker.mjs';
 
 export function scanRawQueryForForbiddenKey(rawQuery) {
   if (!rawQuery) {
@@ -21,7 +21,7 @@ export function scanRawQueryForForbiddenKey(rawQuery) {
     }
     const segments = decoded.split(/\[|\]/).filter(segment => segment.length > 0);
     for (const segment of segments) {
-      if (forbiddenQueryKeys.has(segment)) {
+      if (isForbiddenQueryKey(segment)) {
         return segment;
       }
     }

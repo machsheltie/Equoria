@@ -2,7 +2,7 @@ import { RequestBodySecurityError } from './errors.mjs';
 import { sanitizeForLog } from './logging.mjs';
 import { maxDepth } from './limits.mjs';
 
-export class JsonScanner {
+class JsonScanner {
   constructor(source) {
     this.source = source;
     this.index = 0;
@@ -197,4 +197,11 @@ export class JsonScanner {
 
 export function scanJsonBody(source) {
   new JsonScanner(source).scan();
+}
+
+// Keep the mutable class reachable only through the existing test-only facade
+// seam. Production imports receive no constructor to mutate; the production
+// scanner path above always closes over this private implementation.
+export function getJsonScannerForTests() {
+  return String(process.env.NODE_ENV ?? '').toLowerCase() === 'test' ? JsonScanner : undefined;
 }

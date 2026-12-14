@@ -40,8 +40,8 @@ export function assertNoPollutingKeys(value, path = 'body', depth = 0) {
   }
 }
 
-export const forbiddenQueryKeys = new Set([
-  forbiddenKey,
-  forbiddenConstructorKey,
-  forbiddenPrototypeKey,
-]);
+const forbiddenQueryKeys = new Set([forbiddenKey, forbiddenConstructorKey, forbiddenPrototypeKey]);
+
+export function isForbiddenQueryKey(key) {
+  return forbiddenQueryKeys.has(key);
+}
