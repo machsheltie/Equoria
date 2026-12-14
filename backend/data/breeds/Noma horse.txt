@@ -1,3 +1,15 @@
+-- Equoria-kea7f: founder Grey, Extension and Agouti follow the published Noma horse genotype counts
+-- (Kawabe et al. 2020, Table 2, 78 genotyped horses of the conservation cohort of the breed, scoped to that
+-- cohort): Grey G/G 4, G/g 25, g/g 49 -> 0.05 / 0.32 / 0.63; Extension E/E 10, E/e 35, e/e 33 ->
+-- 0.13 / 0.45 / 0.42; Agouti a/a 39 of 78 -> a/a 0.50. These are genotype counts, not visible coat
+-- shares, so hidden base colors under Grey are not compared with solid-color counts. Rounded to simple game
+-- numbers per the recommended default of Q-DESK-682 (still open). The assay cannot tell At from A, so the
+-- 0.50 of non-a/a horses keeps the prior seed's At share of 0.2 per A-class allele (heterozygotes 0.37 A/a
+-- and 0.09 At/a, homozygotes 0.026 / 0.012 / 0.002). Old contract: Grey 8 percent, one copy only; E/E, E/e, e/e
+-- 0.38 / 0.42 / 0.20; a/a 0.25. Not changed: Cream, true Dun, Roan and body spotting stay out, because the
+-- one older pale horse (kawarage) is a lead with no genotype, not evidence of a color in the breed. Dun
+-- pairs are the primitive-mark nd1/nd2 variants only. Shades and markings are unchanged. Breeding keeps
+-- any non-lethal genotype whose alleles both belong to the breed.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Noma horse', 'Endurance', $json${
   "allowedAlleles": {
@@ -30,7 +42,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     ],
     "G_Gray": [
       "g/g",
-      "G/g"
+      "G/g",
+      "G/G"
     ],
     "Rn_Roan": [
       "rn/rn"
@@ -72,16 +85,16 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {
-      "e/e": 0.2,
-      "E/e": 0.42,
-      "E/E": 0.38
+      "e/e": 0.42,
+      "E/e": 0.45,
+      "E/E": 0.13
     },
     "A_Agouti": {
-      "a/a": 0.25,
-      "A/a": 0.36,
-      "A/A": 0.192,
-      "A/At": 0.096,
-      "At/At": 0.012,
+      "a/a": 0.5,
+      "A/a": 0.37,
+      "A/A": 0.026,
+      "A/At": 0.012,
+      "At/At": 0.002,
       "At/a": 0.09
     },
     "Cr_Cream": {
@@ -99,8 +112,9 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n": 1
     },
     "G_Gray": {
-      "g/g": 0.92,
-      "G/g": 0.08
+      "g/g": 0.63,
+      "G/g": 0.32,
+      "G/G": 0.05
     },
     "Rn_Roan": {
       "rn/rn": 1
