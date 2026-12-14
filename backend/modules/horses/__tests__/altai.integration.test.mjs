@@ -73,7 +73,7 @@ describe('Altai in the real database (Equoria-skfch)', () => {
     });
     if (!row) {
       throw new Error(
-        `Breed "${breedName}" is missing from equoria_test; apply the 20261214080000_altai_leopard_share migration.`,
+        `Breed "${breedName}" is missing from equoria_test; apply the 20261217440000_altai_leopard_step migration.`,
       );
     }
     const parsed = parseBreedSourceFile(

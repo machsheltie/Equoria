@@ -36,7 +36,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "O_FrameOvero": {"n/n": 1.0},
     "SB1_Sabino1": {"n/n": 0.95, "SB1/n": 0.05},
     "SW_SplashWhite": {"n/n": 1.0},
-    "LP_LeopardComplex": {"lp/lp": 0.85, "LP/lp": 0.13, "LP/LP": 0.02},
+    "LP_LeopardComplex": {"lp/lp": 0.6062, "LP/lp": 0.3063, "LP/LP": 0.0875},
     "PATN1_Pattern1": {"patn1/patn1": 0.55, "PATN1/patn1": 0.35, "PATN1/PATN1": 0.10},
     "EDXW": {"n/n": 1.0},
     "MFSD12_Mushroom": {"N/N": 1.0},
