@@ -7,7 +7,7 @@
  * Targets (bd Equoria-jubgm; the odds are game estimates):
  *   conformation means head 67, neck 70, shoulders 68, back 74, hindquarters 75,
  *   legs 80, hooves 85, topline 74; gait means walk 83, trot 72, canter 69, gallop 71;
- *   default discipline Endurance; temperament odds Spirited 9, Nervous 4, Calm 12,
+ *   amble (gaiting) 80, stdDev 9, default discipline Gaited (owner ruling Q-DESK-712 B, 2026-12-14; before it the breed was non-gaited with Endurance); temperament odds Spirited 9, Nervous 4, Calm 12,
  *   Bold 12, Steady 22, Willing 13, Independent 15, Reactive 4, Stubborn 5, Driven 2,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed: the amble is reported only in some
  *   individuals and its type and incidence are unaudited, so there is no breed-wide gaiting.
@@ -45,6 +45,7 @@ const conformationMeans = {
   topline: 74,
 };
 const gaitMeans = { walk: 83, trot: 72, canter: 69, gallop: 71 };
+const ambleMean = 80;
 const temperamentPercents = {
   Spirited: 9,
   Nervous: 4,
@@ -91,9 +92,9 @@ describe('Pindos Pony in the real database (Equoria-jubgm)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Gaited, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Gaited');
+    expect(breedDefaultDiscipline(row)).toBe('Gaited');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {
@@ -112,7 +113,7 @@ describe('Pindos Pony in the real database (Equoria-jubgm)', () => {
     expect(Object.values(weights).reduce((sum, value) => sum + value, 0)).toBe(100);
   });
 
-  it('stores all eight conformation means and the four standard gait means; the breed is not gaited', () => {
+  it('stores all eight conformation means and the four standard gait means; the breed is gaited with Amble', () => {
     const { conformation, gaits, isGaitedBreed } = row.breedGeneticProfile.ratingProfiles;
     expect(Object.fromEntries(Object.entries(conformation).map(([region, { mean }]) => [region, mean]))).toEqual(
       conformationMeans,
@@ -123,8 +124,9 @@ describe('Pindos Pony in the real database (Equoria-jubgm)', () => {
       canter: gaits.canter.mean,
       gallop: gaits.gallop.mean,
     }).toEqual(gaitMeans);
-    expect(gaits.gaiting).toBeNull();
-    expect(isGaitedBreed).toBe(false);
+    expect(gaits.gaiting).toEqual({ mean: ambleMean, stdDev: 9 });
+    expect(isGaitedBreed).toBe(true);
+    expect(row.breedGeneticProfile.ratingProfiles.gaitedGaitRegistry).toEqual(['Amble']);
   });
 
   it('rolls conformation and gaits for new horses around those means', () => {
@@ -132,10 +134,12 @@ describe('Pindos Pony in the real database (Equoria-jubgm)', () => {
     const random = seededRng(20261214);
     const conformation = [];
     const gaits = [];
+    const ambleScores = [];
     for (let i = 0; i < 3000; i++) {
       conformation.push(generateConformationScores(breedName, { random }));
       const gaitScores = generateGaitScores(breedName, { random });
-      expect(gaitScores.gaiting).toBeNull();
+      expect(gaitScores.gaiting.map(entry => entry.name)).toEqual(['Amble']);
+      ambleScores.push(gaitScores.gaiting[0].score);
       gaits.push(gaitScores);
     }
     for (const region of conformationRegions.filter(name => name !== 'overallConformation')) {
@@ -147,6 +151,9 @@ describe('Pindos Pony in the real database (Equoria-jubgm)', () => {
     for (const [gait, mean] of Object.entries(gaitMeans)) {
       expect([gait, Math.abs(average(gaits.map(scores => scores[gait])) - mean) < 1]).toEqual([gait, true]);
     }
+    // Owner Q-DESK-712 B: each horse's amble varies around the mean, like every gait.
+    expect(Math.abs(average(ambleScores) - ambleMean)).toBeLessThan(1);
+    expect(new Set(ambleScores).size).toBeGreaterThan(20);
   });
 
   it('assigns only real temperaments to new horses', () => {

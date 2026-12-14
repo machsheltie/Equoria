@@ -32,14 +32,12 @@
 -- not in the bead: documented default of a plain mountain pony (about 40 percent no face white, leg
 -- marks at 30 percent).
 --
--- Not gaited: the research reports an easy amble only in some individuals and asks for the type and
--- incidence to be audited before breed-wide gaiting, so there is no gaiting score and no gait
--- registry here (a gaited profile would also force the Gaited discipline instead of Endurance); owner
--- question Q-DESK-712.
--- Default discipline Endurance. Looks only: genetics carry no health effect (owner ruling) and no foal
+-- Gaited (owner ruling Q-DESK-712 B, 2026-12-14): the whole breed is gaited with the canonical Amble at 80
+-- (the bead's estimate; stdDev 9, each horse varies around it like every gait) and the default discipline
+-- is Gaited, giving up Endurance. Looks only: genetics carry no health effect (owner ruling) and no foal
 -- dies. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Pindos Pony', 'Endurance', $json${
+('Pindos Pony', 'Gaited', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
@@ -134,9 +132,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "trot": { "mean": 72, "stdDev": 8 },
       "canter": { "mean": 69, "stdDev": 8 },
       "gallop": { "mean": 71, "stdDev": 8 },
-      "gaiting": null
+      "gaiting": { "mean": 80, "stdDev": 9 }
     },
-    "isGaitedBreed": false
+    "isGaitedBreed": true,
+    "gaitedGaitRegistry": ["Amble"]
   },
   "temperamentWeights": {
     "Spirited": 9,
