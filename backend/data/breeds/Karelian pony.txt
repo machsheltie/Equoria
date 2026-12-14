@@ -34,6 +34,11 @@
 -- Not gaited: the research names no extra gait, so the breed keeps the four standard gait scores.
 -- Default discipline Pleasure Driving. appearanceTendencyMeans are ruleComputedMeans on this profile,
 -- status derived.
+-- Dot coat research, batch 01 (2026-12-14, Q-DESK-660):
+-- a retrospective account (Andreeva and Lvova 2021) calls dark coats predominant, percentage unknown,
+-- and "dark" cannot separate Black, dark Bay, Brown or dark Chestnut. That is a qualitative lead, not
+-- a share, so no step was taken.
+-- The colors above stay the Q-DESK-660 default A; Dot published no coat shares, so nothing moved.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Karelian pony', 'Pleasure Driving', $json${
   "allowedAlleles": {
