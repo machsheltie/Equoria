@@ -1,16 +1,20 @@
 /**
- * Coldblood Trotter founder coat colors (Equoria-4tzfe).
+ * Coldblood Trotter founder coat colors (Equoria-4tzfe, redone as one step in Equoria-wumgt).
  *
- * Old contract (seed before this bead): Bay family 45.5, Chestnut 35, Black 19.5. The cited
- * Norwegian-Swedish trotter breeding plan (p. 4) ranks Bay/Brown first, then Black, then Chestnut.
- * New contract: order per the plan; shares swapped, no figures published. Bay family stays 45.5,
- * Black takes 35 and Chestnut takes 19.5 (the old numbers, reassigned).
+ * Original contract (seed before 4tzfe): Bay family 45.5, Chestnut 35, Black 19.5. 4tzfe swapped
+ * Black and Chestnut (Black 35, Chestnut 19.5), a 15.5-point jump. Owner Q-DESK-682 B withdrew the
+ * swap: move only in the direction the research shows, in small fixed steps, never to a quoted number.
+ * The cited Norwegian-Swedish trotter breeding plan (p. 4) ranks Bay/Brown, then Black, then Chestnut.
+ * Current contract: one 5-point step from the original: Bay family 45.5 (unchanged), Black 24.5
+ * (+5), Chestnut 30 (-5).
  *
- * Documented cost: none. The plan publishes no percentages, so the swapped numbers are a stated
- * default, not a measurement, and the exact figures remain open to owner direction.
+ * Documented cost (Q-DESK-682 B): Chestnut (30) still sits above Black (24.5), against the plan's
+ * order. That is expected after one step and is not a defect; the plan publishes no percentages, so
+ * no quoted number is the target. The ranking check below asserts the Bay family leads and that
+ * Chestnut stays above Black by the step.
  *
  * Targets are hard-coded percentages of the whole breed. The Bay family splits into Seal Brown
- * (At/At and At/a with E_, 6.4964) and Bay (38.9996 = 45.5 less that, the Q-DESK-672 At split kept
+ * (At/At and At/a with E_, 6.503) and Bay (38.997 = 45.5 less that, the Q-DESK-672 At split kept
  * in proportion). The seed has no dun, roan, cream, silver, gray or pinto allele pair, so no
  * seal brown modifier coat may ever roll; each is checked by name.
  *
@@ -18,7 +22,7 @@
  * from a scan). Each is sized so its tolerance is at least about 4 standard deviations of the
  * sampling error: family 0.3 points on 450,000 rolls of the real seed profile (error 0.074 at
  * 45.5 percent); shade 0.15 points on forced-loci streams that fix the base color and roll only the
- * shade (Bay 240,000, Black 240,000, Chestnut 70,000, Seal Brown 5,000 rolls). Shade shares are
+ * shade (Bay 260,000, Black 240,000, Chestnut 160,000, Seal Brown 5,000 rolls). Shade shares are
  * reported as points of the whole breed: share within the family times the family percent.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
@@ -33,10 +37,10 @@ const familyRolls = 450000;
 const familySeed = 20261211;
 // Forced-loci shade streams: base color fixed, only the shade rolls. Share within family x family percent.
 const shadeStreams = [
-  { id: 'Bay', rolls: 240000, seed: 20261212, e: { 'E/E': 1 }, a: { 'A/A': 1 }, familyPercent: 38.9996 },
-  { id: 'Black', rolls: 240000, seed: 20261213, e: { 'E/E': 1 }, a: { 'a/a': 1 }, familyPercent: 35 },
-  { id: 'Chestnut', rolls: 70000, seed: 20261214, e: { 'e/e': 1 }, a: { 'a/a': 1 }, familyPercent: 19.5 },
-  { id: 'Seal Brown', rolls: 5000, seed: 20261215, e: { 'E/E': 1 }, a: { 'At/a': 1 }, familyPercent: 6.4964 },
+  { id: 'Bay', rolls: 260000, seed: 20261212, e: { 'E/E': 1 }, a: { 'A/A': 1 }, familyPercent: 38.997 },
+  { id: 'Black', rolls: 240000, seed: 20261213, e: { 'E/E': 1 }, a: { 'a/a': 1 }, familyPercent: 24.5 },
+  { id: 'Chestnut', rolls: 160000, seed: 20261214, e: { 'e/e': 1 }, a: { 'a/a': 1 }, familyPercent: 30 },
+  { id: 'Seal Brown', rolls: 5000, seed: 20261215, e: { 'E/E': 1 }, a: { 'At/a': 1 }, familyPercent: 6.503 },
 ];
 const familyTolerance = 0.3;
 const shadeTolerance = 0.15;
@@ -58,21 +62,21 @@ const sealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Seal
 // Family targets, percent of the whole breed.
 const familyTargets = [
   { label: 'Bay family', names: [...bayNames, ...sealNames], percent: 45.5 },
-  { label: 'Black', names: blackNames, percent: 35 },
-  { label: 'Chestnut', names: chestnutNames, percent: 19.5 },
-  { label: 'Seal Brown', names: sealNames, percent: 6.4964 },
+  { label: 'Black', names: blackNames, percent: 24.5 },
+  { label: 'Chestnut', names: chestnutNames, percent: 30 },
+  { label: 'Seal Brown', names: sealNames, percent: 6.503 },
 ];
 
 // Shade targets, percent of the whole breed, with the family percent and shadeBias key that set them.
 const shadeTargets = [
-  { names: ['Golden Bay'], percent: 11.69988, family: 'Bay', key: 'light', familyPercent: 38.9996 },
-  { names: ['Standard Bay'], percent: 15.59984, family: 'Bay', key: 'standard', familyPercent: 38.9996 },
-  { names: ['Mahogany Bay'], percent: 11.69988, family: 'Bay', key: 'dark', familyPercent: 38.9996 },
-  { names: ['Light Chestnut'], percent: 5.85, family: 'Chestnut', key: 'light', familyPercent: 19.5 },
-  { names: ['Red Chestnut'], percent: 7.8, family: 'Chestnut', key: 'medium', familyPercent: 19.5 },
-  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 5.85, family: 'Chestnut', key: 'dark', familyPercent: 19.5 },
-  { names: ['Nonfading Black'], percent: 17.5, family: 'Black', key: 'standard', familyPercent: 35 },
-  { names: ['Fading Black'], percent: 17.5, family: 'Black', key: 'faded', familyPercent: 35 },
+  { names: ['Golden Bay'], percent: 11.6991, family: 'Bay', key: 'light', familyPercent: 38.997 },
+  { names: ['Standard Bay'], percent: 15.5988, family: 'Bay', key: 'standard', familyPercent: 38.997 },
+  { names: ['Mahogany Bay'], percent: 11.6991, family: 'Bay', key: 'dark', familyPercent: 38.997 },
+  { names: ['Light Chestnut'], percent: 9, family: 'Chestnut', key: 'light', familyPercent: 30 },
+  { names: ['Red Chestnut'], percent: 12, family: 'Chestnut', key: 'medium', familyPercent: 30 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 9, family: 'Chestnut', key: 'dark', familyPercent: 30 },
+  { names: ['Nonfading Black'], percent: 12.25, family: 'Black', key: 'standard', familyPercent: 24.5 },
+  { names: ['Fading Black'], percent: 12.25, family: 'Black', key: 'faded', familyPercent: 24.5 },
   ...[
     ['Standard Seal Brown', 'standard'],
     ['Light Seal Brown', 'light'],
@@ -83,7 +87,7 @@ const shadeTargets = [
     ['Chocolate Seal Brown', 'chocolate'],
   ].map(([name, key]) => ({
     names: [name],
-    percent: 6.4964 / 7,
+    percent: 6.503 / 7,
     family: 'Seal Brown',
     key,
     familyPercent: 6.4964,
@@ -114,7 +118,7 @@ function roll(profile, seed, rolls) {
   return { counts, flags, rolls };
 }
 
-describe('Coldblood Trotter coat colors (Equoria-4tzfe)', () => {
+describe('Coldblood Trotter coat colors (Equoria-4tzfe, Equoria-wumgt)', () => {
   let name;
   let profile;
   let familyStream;
@@ -136,16 +140,16 @@ describe('Coldblood Trotter coat colors (Equoria-4tzfe)', () => {
   const near = (stream, names, percent, tolerance, familyPercent = 100) =>
     expect([names, Math.abs(share(stream, names) * familyPercent - percent) < tolerance]).toEqual([names, true]);
 
-  it('reads the Coldblood Trotter seed and pins the swapped base weights', () => {
+  it('reads the Coldblood Trotter seed and pins the one-step base weights', () => {
     expect(name).toBe('Coldblood Trotter');
-    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.195, 'E/e': 0.5202, 'E/E': 0.2848 });
+    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.3, 'E/e': 0.4523, 'E/E': 0.2477 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
-      'a/a': 0.4348,
-      'A/a': 0.2907,
-      'A/A': 0.1292,
-      'A/At': 0.0646,
-      'At/At': 0.0081,
-      'At/a': 0.0726,
+      'a/a': 0.35,
+      'A/a': 0.3342,
+      'A/A': 0.1486,
+      'A/At': 0.0743,
+      'At/At': 0.0093,
+      'At/a': 0.0836,
     });
   });
 
@@ -163,15 +167,15 @@ describe('Coldblood Trotter coat colors (Equoria-4tzfe)', () => {
     }
   });
 
-  it('ranks Bay family above Black above Chestnut, at 45.5 / 35 / 19.5', () => {
+  it('rolls Bay family 45.5, Chestnut 30 and Black 24.5, Bay leading and Chestnut still above Black', () => {
     for (const { names, percent } of familyTargets) {
       near(familyStream, names, percent, familyTolerance);
     }
     const [bay, black, chestnut] = [familyTargets[0], familyTargets[1], familyTargets[2]].map(({ names }) =>
       share(familyStream, names),
     );
-    expect(bay).toBeGreaterThan(black);
-    expect(black).toBeGreaterThan(chestnut);
+    expect(bay).toBeGreaterThan(chestnut);
+    expect(chestnut).toBeGreaterThan(black);
   });
 
   it('rolls each forced base color only as coats of its own family', () => {
