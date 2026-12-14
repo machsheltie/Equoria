@@ -12,11 +12,19 @@
  *     persisted). No breed has phased haplotype frequencies yet (spec §18.1,
  *     gap recorded on the bead), so different genes are arranged at random
  *     (linkage equilibrium). A founder that carries both variants of a
- *     documented cis haplotype (W17, W20/W22, W32/W35, W35/W37) has them on
- *     one copy whenever an accepted arrangement allows it (Equoria-o01f3), and
- *     a chain of documented haplotypes whose members are all heterozygous
- *     stays together (W32/W35 and W35/W37, a synthetic transitive-merge model
- *     case, distinct from the published BEAGLE statistical triple W20+W32+W35).
+ *     registry cis haplotype (W17, W20/W22, W32/W35, W35/W37) has them on
+ *     one copy whenever an accepted arrangement allows it (Equoria-o01f3).
+ *     The evidence differs by pair. W17 is one haplotype of two substitutions
+ *     (OMIA 000209). W32+W35 and W20+W22 are statistically phased haplotypes
+ *     (BEAGLE 5.4, McFadden 2024 Table 3; every W22 was found with W20).
+ *     W35+W37 is probable linkage in one family where every W37 horse carried
+ *     one W35 (Obradovic 2025, "likely in-phase"; no homozygote, not directly
+ *     phased). A chain of them whose members are all heterozygous stays
+ *     together (W32/W35 and W35/W37 give W32+W35+W37): that triple follows
+ *     from the model, is not reported, and is not excluded (the 2024 panel
+ *     predates W37). Other sets McFadden 2024 assigned, such as W20+W32+W35
+ *     (5 chromosomes, while W20 opposite W32+W35 is also reported), are not
+ *     registry haplotypes and are treated as unreported combinations.
  *     A homozygous variant is on both copies and links nothing: with W35
  *     homozygous, W32 and W37 each sit with a W35 copy and are kept on
  *     separate copies, since W32/W37 is not a documented pair. Two other

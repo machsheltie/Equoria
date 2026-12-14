@@ -15,12 +15,12 @@
  *      the inverted interval;
  *   3. build one gamete copy, keeping known cis haplotypes (W17, W20+W22,
  *      W32+W35, W35+W37) whole: partners sitting on one copy share one site,
- *      and the partnership is transitive (W32+W35+W37 is a synthetic
- *      transitive-merge model case, not real-breed documentation; the
- *      published BEAGLE statistical triple is W20+W32+W35). Per Q-DESK-686,
- *      linked same-chromosome variants travel together under `phasedMap`
- *      (100% within known cis groups and via sourced ECA3 map linkage for
- *      other same-chromosome KIT combinations).
+ *      and the partnership is transitive (W32+W35+W37 is one site: a
+ *      consequence of chaining two registry pairs, not a reported haplotype;
+ *      each pair's evidence is in appearancePhaseAssignment.mjs). Per
+ *      Q-DESK-686, other same-chromosome KIT variants are not merged: under
+ *      `phasedMap` they travel together by their ECA3 map distance and
+ *      separate only by rare recombination.
  *
  * A single-copy chromosome (a stallion's X) is passed whole. Pure functions,
  * no Prisma. Dark until the genetics cutover (Q-GEN-CUTOVER).
@@ -170,8 +170,8 @@ function heterozygousSites(copies, chromosomeId) {
   }
   // Known cis partners on the same copy travel as one site, at the lowest
   // position among them. The merge is transitive (W32+W35 and W35+W37 put
-  // W32, W35 and W37 on one site as a synthetic model case, distinct from the
-  // published W20+W32+W35 triple), so partners are grouped first and the
+  // W32, W35 and W37 on one site, a modelled chain rather than a reported
+  // haplotype), so partners are grouped first and the
   // result never depends on the order the calls are listed in.
   for (const group of cisGroups(het, onCopy)) {
     const known = group.map(id => position.get(id)).filter(p => p !== null);

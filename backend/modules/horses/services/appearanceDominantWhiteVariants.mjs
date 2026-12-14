@@ -370,7 +370,7 @@ export const dominantWhiteVariants = [
     evidence: 'C',
     citation: 'Obradovic 2025, PMID 40218308',
     evidenceNotes:
-      'Candidate/emerging 2025 KIT report observed in cis with W35; founder-provenance restricted.',
+      'Candidate/emerging 2025 KIT report; in one family every W37 horse also carried one W35 ("likely in-phase": probable linkage, not directly phased); founder-provenance restricted.',
     hom: 'UNKNOWN',
     families: ['Anglo-Arabian', 'Zangersheide'],
     range: 'Sabino-like to near/all-white in compound backgrounds',

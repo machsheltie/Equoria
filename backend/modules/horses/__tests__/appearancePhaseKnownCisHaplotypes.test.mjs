@@ -81,8 +81,7 @@ describe('documented cis haplotypes stay on one chromosome copy in a new founder
   // would create a W32/W37 pair the registry does not document. Per Q-DESK-686,
   // viable same-chromosome combinations are kept when forced, while still
   // preferring to avoid undocumented cis pairs when a viable split exists
-  // (W32/W35/W37 is a synthetic transitive-merge model case, distinct from the
-  // published BEAGLE statistical triple W20+W32+W35).
+  // (W32+W35+W37 would be a modelled chain, not a reported haplotype).
   it('with W35 homozygous, keeps heterozygous W32 and W37 on separate copies (no undocumented W32/W37 pair)', () => {
     const sides = new Set();
     for (const seed of seeds) {
@@ -192,7 +191,7 @@ describe('real founders carrying a documented cis haplotype', () => {
 });
 
 describe('Q-DESK-686: viable same-chromosome KIT combinations and specific viability safeguards', () => {
-  it('keeps the published W20+W32+W35 triple on one copy when W20 is homozygous (no blanket reroll)', () => {
+  it('with W20 homozygous, keeps heterozygous W32+W35 together beside a W20 copy (no blanket reroll)', () => {
     for (const seed of seeds) {
       const arrangement = samplePhaseArrangement(
         [

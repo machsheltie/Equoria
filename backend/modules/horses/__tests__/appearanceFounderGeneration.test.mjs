@@ -22,6 +22,8 @@ import { validateAppearanceGenome } from '../services/appearanceGenome.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { legacyLocusKeys, normalizeLegacyPair } from '../services/legacyColorGenotypeConversion.mjs';
 import { compareAppearanceEquivalence } from '../services/appearanceLegacyEquivalence.mjs';
+import { breedFoalAppearanceGenome } from '../services/appearanceGenomeBreeding.mjs';
+import { linkageModes } from '../services/appearanceRecombinationMap.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 
@@ -374,5 +376,84 @@ describe('genome-native founders', () => {
         ['KIT_W32', 'KIT_W35'],
       ]);
     }
+  });
+
+  // One reproducible three-variant fallback carried end to end (Equoria-j7de4,
+  // Q-DESK-686 Option A): three heterozygous KIT variants cannot sit on two
+  // copies without one same-gene pair, so the sampler's fallback creates an
+  // unreported pair. That pair is a modelled consequence, not a published
+  // haplotype. It must survive persistence and travel together to foals, with
+  // each variant's dosage and the calls' provenance unchanged.
+  it('carries a three-variant KIT fallback through generation, persisted phase and transmission (Q-DESK-686)', () => {
+    const kit = ids => ids.filter(id => id.startsWith('KIT_')).sort();
+    const threeKit = planted('American Paint Horse', {
+      TO_Tobiano: { 'TO/to': 1 },
+      SB1_Sabino1: { 'SB1/n': 1 },
+      W_DominantWhite: { 'W20/w': 1 },
+      Rn_Roan: { 'rn/rn': 1 },
+    });
+    const noKit = planted('American Paint Horse', {
+      TO_Tobiano: { 'to/to': 1 },
+      SB1_Sabino1: { 'n/n': 1 },
+      W_DominantWhite: { 'w/w': 1 },
+      Rn_Roan: { 'rn/rn': 1 },
+    });
+
+    // Generation: the fallback, on the first attempt, at a pinned seed.
+    const generated = founder('American Paint Horse', threeKit, 3, 'Stallion');
+    expect(generated.status).toBe('generated');
+    expect(generated.attempts).toBe(1);
+    expect(copyIds(generated.genome, 'ECA3').map(kit)).toEqual([['KIT_TO'], ['KIT_SB1', 'KIT_W20']]);
+
+    // Persisted phase: the stored record reads back current with the same copies.
+    const built = buildGenomeNativeRecord(generated.genome);
+    expect(built.status).toBe('built');
+    expect(built.colorGenotype).toEqual(
+      expect.objectContaining({ TO_Tobiano: 'TO/to', SB1_Sabino1: 'SB1/n', W_DominantWhite: 'W20/w' }),
+    );
+    const stored = JSON.parse(JSON.stringify(built.record));
+    const read = readAppearanceGenomeRecord(stored, { colorGenotype: built.colorGenotype, sex: 'Stallion' });
+    expect(read.state).toBe('current');
+    const sireGenome = read.record.genome;
+    expect(sireGenome.migrationProvenance).toBe('founderGenerated');
+    expect(sireGenome.chromosomes.ECA3).toEqual(generated.genome.chromosomes.ECA3);
+    const sireKitCalls = sireGenome.chromosomes.ECA3.copies.map(c =>
+      c.phasedVariants.filter(v => kit([v.variantId]).length),
+    );
+
+    // Transmission: each foal gets exactly one sire copy's KIT set, whole.
+    const damGenome = founder('American Paint Horse', noKit, 4, 'Mare').genome;
+    expect(copyIds(damGenome, 'ECA3').flatMap(kit)).toEqual([]);
+    const rng = seededRng(686);
+    const seen = { pair: 0, single: 0 };
+    for (let i = 0; i < 200; i++) {
+      const foal = breedFoalAppearanceGenome({
+        sireGenome,
+        damGenome,
+        foalSex: 'Filly',
+        rng,
+        mode: linkageModes.phasedMap,
+      });
+      expect(foal.status).toBe('bred');
+      expect(foal.genome.migrationProvenance).toBe('inherited');
+      expect(foal.rerolls).toEqual({});
+      for (const id of ['KIT_TO', 'KIT_SB1', 'KIT_W20']) {
+        expect(dosage(foal.genome, id)).toBeLessThanOrEqual(1);
+      }
+      // A foal with nothing on ECA3 from either parent has no ECA3 entry.
+      const fromSire = foal.genome.chromosomes.ECA3?.copies.find(c => c.copyId === 'sire');
+      const sireKit = (fromSire?.phasedVariants ?? []).filter(v => kit([v.variantId]).length);
+      // Same call objects as the persisted sire copy: phase quality and any
+      // provenance label pass through unchanged.
+      expect([sireKitCalls[0], sireKitCalls[1]]).toContainEqual(sireKit);
+      seen[sireKit.length === 2 ? 'pair' : 'single']++;
+      const projected = buildGenomeNativeRecord(foal.genome);
+      expect(projected.status).toBe('built');
+      expect(projected.colorGenotype.SB1_Sabino1).toBe(sireKit.length === 2 ? 'SB1/n' : 'n/n');
+      expect(projected.colorGenotype.W_DominantWhite).toBe(sireKit.length === 2 ? 'W20/w' : 'w/w');
+      expect(projected.colorGenotype.TO_Tobiano).toBe(sireKit.length === 2 ? 'to/to' : 'TO/to');
+    }
+    expect(seen.pair).toBeGreaterThan(70);
+    expect(seen.single).toBeGreaterThan(70);
   });
 });

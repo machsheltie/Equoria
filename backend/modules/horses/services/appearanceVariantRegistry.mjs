@@ -321,6 +321,11 @@ function deepFreeze(value) {
  * foundationGeneration says whether a founder may be generated carrying the
  * whole haplotype; component variants marked haplotypeOnly or carrying a
  * generationHaplotypeId are generated only through their haplotype.
+ *
+ * Each entry becomes knownCisWith, which founders and meiosis enforce, so list
+ * only a set the evidence supports as a whole (Equoria-j7de4). Do not add every
+ * set a phasing study assigned: W20+W32+W35 here would always pack that triple
+ * and never give W20 opposite W32+W35, which McFadden 2024 also reports.
  */
 const HAPLOTYPES = {
   KIT_W17: {
@@ -344,7 +349,7 @@ const HAPLOTYPES = {
   KIT_W35_W37: {
     chromosome: 'ECA3',
     variantIds: ['KIT_W35', 'KIT_W37'],
-    note: 'Reported W35+W37 founder chromosome',
+    note: 'W37 seen only with one W35 in one family: likely in phase, not directly phased',
     foundationGeneration: 'lineageBound',
   },
 };

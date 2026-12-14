@@ -200,8 +200,7 @@ describe('produceGameteCopy (phasedMap)', () => {
   ])('keeps W32+W35+W37 together on one copy whatever the call order (%s, %s, %s)', (...order) => {
     // W32 and W35 are known cis partners, and so are W35 and W37: the merge is
     // transitive, so the three travel as one site even though W32 and W37 are
-    // not partners of each other (synthetic transitive-merge model case, not
-    // real-breed documentation; the published statistical triple is W20+W32+W35).
+    // not partners of each other (a modelled chain, not a reported haplotype).
     const parent = copies(order, ['MC1R_e']);
     const exact = gameteDistribution(parent, 'ECA3', { mode });
     for (const gamete of exact) {
@@ -306,15 +305,15 @@ describe('parentChromosomeCopies: phase is used, never invented', () => {
   });
 });
 
-describe('Q-DESK-686: linked transmission of published W20+W32+W35 vs synthetic W32+W35+W37 and unreported KIT pairs', () => {
-  it('transmits the published W20+W32+W35 triple together >99.99% via phasedMap linkage while keeping W32+W35 100% merged', () => {
+describe('Q-DESK-686: linked transmission of W20+W32+W35 (statistically assigned, not a registry haplotype), the modelled W32+W35+W37 chain and unreported KIT pairs', () => {
+  it('transmits a W20+W32+W35 copy together >99.99% by map linkage while W32+W35 stays 100% merged', () => {
     const parent = copies(['KIT_W20', 'KIT_W32', 'KIT_W35'], []);
     const exact = gameteDistribution(parent, 'ECA3', { mode });
     expect(exact.reduce((s, g) => s + g.probability, 0)).toBeCloseTo(1, 12);
 
     // W32+W35 are known cis partners so no gamete separates them; W20 sits
     // 0.00371 cM away so rare map-accurate recombination is positive (<0.01%)
-    // rather than identically 0 like the synthetic W32+W35+W37 transitive merge.
+    // rather than identically 0 like the modelled W32+W35+W37 chain.
     for (const gamete of exact) {
       const has32 = gamete.variantIds.includes('KIT_W32');
       const has35 = gamete.variantIds.includes('KIT_W35');

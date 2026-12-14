@@ -615,7 +615,7 @@ describe('viability pair rule: the grouping and the full check agree (Equoria-j7
 });
 
 describe('Q-DESK-686: linked same-chromosome KIT combinations transmit together and keep viability safeguards', () => {
-  it('transmits published W20+W32+W35 and unreported TO+SB1 cis haplotypes together to foals with zero rerolls', () => {
+  it('transmits a W20+W32+W35 copy and an unreported TO+SB1 copy together to foals with zero rerolls', () => {
     const wTripleParent = sire({ ECA3: [['KIT_W20', 'KIT_W32', 'KIT_W35'], []] });
     const wtParent = dam({ ECA3: [[], []] });
     const rng = seededRng(686);
@@ -656,14 +656,14 @@ describe('Q-DESK-686: linked same-chromosome KIT combinations transmit together 
     expect(carriedToSb1).toBeLessThan(140);
   });
 
-  it('preserves specific viability safeguards: synthetic W32+W35+W37 opposite W32 re-rolls, while published W20+W32+W35 opposite W32 is born', () => {
+  it('preserves specific viability safeguards: the modelled W32+W35+W37 chain opposite W32 re-rolls, while W20+W32+W35 opposite W32 is born', () => {
     const rng = seededRng(688);
-    const syntheticSire = sire({ ECA3: [['KIT_W32', 'KIT_W35', 'KIT_W37'], []] });
+    const chainSire = sire({ ECA3: [['KIT_W32', 'KIT_W35', 'KIT_W37'], []] });
     const w32Dam = dam({ ECA3: [['KIT_W32'], []] });
-    let sawSyntheticTriple = 0;
+    let sawChain = 0;
     let sawDamW32 = 0;
     for (let i = 0; i < 200; i++) {
-      const foal = breed(syntheticSire, w32Dam, rng);
+      const foal = breed(chainSire, w32Dam, rng);
       expect(foal.status).toBe('bred');
       const has37 = dosage(foal.genome, 'KIT_W37') === 1;
       const d32 = dosage(foal.genome, 'KIT_W32');
@@ -671,23 +671,23 @@ describe('Q-DESK-686: linked same-chromosome KIT combinations transmit together 
       // so W32+W35+W37 is never born opposite W32; it is only born opposite wt.
       if (has37) {
         expect(d32).toBe(1);
-        sawSyntheticTriple++;
+        sawChain++;
       } else if (d32 === 1) {
         sawDamW32++;
       }
     }
-    expect(sawSyntheticTriple).toBeGreaterThan(30);
+    expect(sawChain).toBeGreaterThan(30);
     expect(sawDamW32).toBeGreaterThan(30);
 
-    const publishedSire = sire({ ECA3: [['KIT_W20', 'KIT_W32', 'KIT_W35'], []] });
-    let sawPublishedOppositeW32 = 0;
+    const tripleSire = sire({ ECA3: [['KIT_W20', 'KIT_W32', 'KIT_W35'], []] });
+    let sawTripleOppositeW32 = 0;
     for (let i = 0; i < 200; i++) {
-      const foal = breed(publishedSire, w32Dam, rng);
+      const foal = breed(tripleSire, w32Dam, rng);
       expect(foal.status).toBe('bred');
       if (dosage(foal.genome, 'KIT_W20') === 1 && dosage(foal.genome, 'KIT_W32') === 2) {
-        sawPublishedOppositeW32++;
+        sawTripleOppositeW32++;
       }
     }
-    expect(sawPublishedOppositeW32).toBeGreaterThan(20);
+    expect(sawTripleOppositeW32).toBeGreaterThan(20);
   });
 });
