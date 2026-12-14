@@ -7,11 +7,10 @@
  * Targets (bd Equoria-rfoye; Oklahoma State University breed profile; odds are game estimates):
  *   conformation means head 70, neck 68, shoulders 72, back 76, hindquarters 74,
  *   legs 79, hooves 84, topline 74; gait means walk 78, trot 70, canter 73, gallop 77;
- *   default discipline Endurance; temperament odds Spirited 11, Nervous 7, Calm 6,
- *   Bold 13, Steady 14, Willing 9, Independent 13, Reactive 11, Stubborn 7, Driven 6,
- *   Lazy 1, Aggressive 2 (total 100). Not a gaited breed: the bead's Pace 78 is an optional,
- *   non-universal tendency with no confirmed rate, and a gaited profile would force the Gaited
- *   discipline over the required Endurance default, so there is no gaiting score.
+ *   pace (gaiting) 78, stdDev 9, default discipline Gaited (owner ruling Q-DESK-671 B, 2026-12-14; before it the
+ *   breed was non-gaited with Endurance, as the bead listed Pace only as an optional tendency);
+ *   temperament odds Spirited 11, Nervous 7, Calm 6, Bold 13, Steady 14, Willing 9, Independent 13,
+ *   Reactive 11, Stubborn 7, Driven 6, Lazy 1, Aggressive 2 (total 100).
  *
  * Real DB (equoria_test), real generators, seeded RNG, no mocks.
  */
@@ -46,6 +45,7 @@ const conformationMeans = {
   topline: 74,
 };
 const gaitMeans = { walk: 78, trot: 70, canter: 73, gallop: 77 };
+const paceMean = 78;
 const temperamentPercents = {
   Spirited: 11,
   Nervous: 7,
@@ -92,9 +92,9 @@ describe('Deliboz in the real database (Equoria-rfoye)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Gaited, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Gaited');
+    expect(breedDefaultDiscipline(row)).toBe('Gaited');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {
@@ -113,7 +113,7 @@ describe('Deliboz in the real database (Equoria-rfoye)', () => {
     expect(Object.values(weights).reduce((sum, value) => sum + value, 0)).toBe(100);
   });
 
-  it('stores all eight conformation means and the four standard gait means; the breed is not gaited', () => {
+  it('stores all eight conformation means and the four standard gait means; the breed is gaited with Pace', () => {
     const { conformation, gaits, isGaitedBreed } = row.breedGeneticProfile.ratingProfiles;
     expect(Object.fromEntries(Object.entries(conformation).map(([region, { mean }]) => [region, mean]))).toEqual(
       conformationMeans,
@@ -124,8 +124,9 @@ describe('Deliboz in the real database (Equoria-rfoye)', () => {
       canter: gaits.canter.mean,
       gallop: gaits.gallop.mean,
     }).toEqual(gaitMeans);
-    expect(gaits.gaiting).toBeNull();
-    expect(isGaitedBreed).toBe(false);
+    expect(gaits.gaiting).toEqual({ mean: paceMean, stdDev: 9 });
+    expect(isGaitedBreed).toBe(true);
+    expect(row.breedGeneticProfile.ratingProfiles.gaitedGaitRegistry).toEqual(['Pace']);
   });
 
   it('rolls conformation and gaits for new horses around those means', () => {
@@ -133,10 +134,12 @@ describe('Deliboz in the real database (Equoria-rfoye)', () => {
     const random = seededRng(20261211);
     const conformation = [];
     const gaits = [];
+    const paceScores = [];
     for (let i = 0; i < 3000; i++) {
       conformation.push(generateConformationScores(breedName, { random }));
       const gaitScores = generateGaitScores(breedName, { random });
-      expect(gaitScores.gaiting).toBeNull();
+      expect(gaitScores.gaiting.map(entry => entry.name)).toEqual(['Pace']);
+      paceScores.push(gaitScores.gaiting[0].score);
       gaits.push(gaitScores);
     }
     for (const region of conformationRegions.filter(name => name !== 'overallConformation')) {
@@ -148,6 +151,9 @@ describe('Deliboz in the real database (Equoria-rfoye)', () => {
     for (const [gait, mean] of Object.entries(gaitMeans)) {
       expect([gait, Math.abs(average(gaits.map(scores => scores[gait])) - mean) < 1]).toEqual([gait, true]);
     }
+    // Owner Q-DESK-671 B: each horse's pace varies around the mean, like every gait.
+    expect(Math.abs(average(paceScores) - paceMean)).toBeLessThan(1);
+    expect(new Set(paceScores).size).toBeGreaterThan(20);
   });
 
   it('assigns only real temperaments to new horses', () => {

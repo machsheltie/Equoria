@@ -17,11 +17,11 @@
 -- the starting list; breeding keeps any non-lethal genotype whose alleles both belong to the breed, so two
 -- grays can foal a G/G gray (an ordinary coat; this seed file does not rule it out). No chestnut, cream,
 -- dun, silver, champagne, roan, tobiano, leopard complex, frame overo, sabino or splash.
--- Not gaited: the reported pacing tendency is optional and has no confirmed rate, so there is no gaiting
--- score and no pace registry here (a gaited profile would also force the Gaited discipline). Default
--- discipline Endurance. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
+-- Gaited (owner ruling Q-DESK-671 B, 2026-12-14): the Deliboz paces, so the breed is gaited with the canonical Pace
+-- gait at 78 (stdDev 9, each horse varies around it like every gait) and the default discipline is Gaited.
+-- appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Deliboz', 'Endurance', $json${
+('Deliboz', 'Gaited', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
@@ -112,9 +112,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "trot": { "mean": 70, "stdDev": 8 },
       "canter": { "mean": 73, "stdDev": 8 },
       "gallop": { "mean": 77, "stdDev": 8 },
-      "gaiting": null
+      "gaiting": { "mean": 78, "stdDev": 9 }
     },
-    "isGaitedBreed": false
+    "isGaitedBreed": true,
+    "gaitedGaitRegistry": ["Pace"]
   },
   "temperamentWeights": {
     "Spirited": 11,

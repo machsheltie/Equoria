@@ -9,7 +9,7 @@
  * pinto or white genes, so no unknown share is spread and there are no leak coats. Breeding keeps any
  * non-lethal genotype whose alleles both belong to the breed, so two grays can foal a G/G gray; the
  * starting list simply never rolls one. Wild Bay has no shade weight.
- * Not gaited: the bead's Pace 78 is optional with no confirmed rate, so there is no gaiting score.
+ * Gaited since the owner's Q-DESK-671 B ruling (2026-12-14); the coat loci are unaffected by that.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
@@ -131,6 +131,6 @@ describe('Deliboz coat colors (Equoria-rfoye)', () => {
     expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);
     expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w']);
     expect(profile.disallowedCombinations).toEqual({});
-    expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
+    expect(profile.ratingProfiles.isGaitedBreed).toBe(true);
   });
 });

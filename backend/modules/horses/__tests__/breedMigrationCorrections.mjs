@@ -69,6 +69,7 @@ export const correctingMigrations = {
   '20261217140000_baixadeiro_black_rate_study_share': ['Baixadeiro'],
   '20261217430000_chincoteague_pony_splash_white_1': ['Chincoteague pony'],
   '20261217330000_american_miniature_horse_w13_carriers': ['American Miniature Horse'],
+  '20261217490000_deliboz_gaited_pace': ['Deliboz'],
 };
 
 /** Breed name -> its correcting migration directories, oldest first (the order they run in). */
