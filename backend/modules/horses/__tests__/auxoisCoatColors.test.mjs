@@ -17,29 +17,65 @@
  * Colors by name (the engine names them; grey hides roan and everything under it): Chestnut shades, Black shades, Bay
  * shades, seven Seal Brown shades, Bay Roan, Red Roan (chestnut), Blue Roan (black), Seal Brown Roan (a roan on the seal
  * brown base gets its own name, never counted as Bay Roan) and six Grey names chosen by genotype hash. No Dun (nd only),
- * Cream, Silver, Champagne, pattern or white coat can roll.
+ * Cream, Silver, Champagne, pattern or white coat can roll. Every seal brown modifier name the namer has (Seal Dun, Seal
+ * Buckskin, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal Brown, Sable, Seal Brown Pearl Cream, Silver Seal,
+ * Silver Seal Brown Dun) has its own never-rolls check; Seal Brown Roan, the one modifier the profile can produce, has
+ * its own share check.
  *
- * Shade checks (shade stream, 650,000 rolls of its own): every share below is a hard-coded percent of the whole breed,
- * derived by hand from the Q-DESK-682 B weights (non-grey non-roan 0.70 x 0.95 = 0.6935, roan 0.27 x 0.95 = 0.2565, grey
- * 0.05; shade splits 0.4/0.3/0.3 Bay and Chestnut, 0.5/0.5 Black, 1/7 Seal Brown; the grey split enumerated over the
- * real genotype hash) and never read from the seed. Tolerance per share is 4.2 sampling deviations, capped at 0.15
- * points (family cap 0.3).
+ * Shade families (every family with a shadeBias entry in the seed, listed by script from the seed weights: Chestnut,
+ * Bay, Seal Brown, Black, Red Roan and Blue Roan). Every expected share in this file is a hard-coded percent of the
+ * whole breed (or of the family on a forced stream), derived by hand from the Q-DESK-682 B weights (non-grey non-roan
+ * 0.70 x 0.95 = 0.6935, roan 0.27 x 0.95 = 0.2565, grey 0.05; shade splits 0.4/0.3/0.3 Bay and Chestnut, 0.5/0.5
+ * Black, 1/7 Seal Brown; the grey split enumerated over the real genotype hash) and never read from the seed. Every
+ * shade and family tolerance is 4.2 sampling deviations of its own share, capped at 0.15 points for a shade and 0.3 for
+ * a family; only Standard Bay reaches the shade cap (4.16 deviations), every other check measures 4.20 (by script,
+ * limit / deviation). The five genotype shares use a fixed 0.3 points, 6.24 or more deviations. The seed's six shade
+ * weight maps are also pinned exactly, so any weight moved by 0.05 fails even where the engine's slot rounding would
+ * roll the same shades.
  *
- * Roan shades (forced-loci streams, 80,000 rolls each, seeds 20261220 and 20261221): Red Roan (e/e, g/g, Rn/rn) and Blue Roan
- * (E/e, a/a, g/g, Rn/rn) roll a stored shade from the seed's shadeBias on top of the family. Each stream fixes those loci,
- * rolls only the shade and reads the phenotype shade; every share is a hard-coded percent of the family. The engine
- * rounds shade weights to slots (a map of multiples of 0.05 uses 10 slots, each weight rounded half up), so Red Roan
- * (0.25, 0.15, 0.10, 0.20, 0.20, 0.10) rolls 3, 2, 1, 2, 2, 1 of 11 slots (rose 27.2727%, cherry 18.1818%, rust 9.0909%,
- * pinkish 18.1818%, amber 18.1818%, wine 9.0909%) and Blue Roan (0.4, 0.4, 0.2) rolls 4, 4, 2 of 10 (steel 40%, cool grey
- * 40%, charcoal 20%). Tolerance per share is 4.2 sampling deviations of the stream (0.43 to 0.73 points of the family),
- * which is at most 0.05 points of the whole breed (family share 6.4125% and 2.8856%), inside the 0.15-point shade cap.
- * Scratch runs on 6 other seeds (80,000 rolls) and 2 more (120,000 rolls) all passed, worst deviation 0.475 points of the family (2.84 deviations of the sampling error, against the 4.2 limit).
+ * Coverage table (rolls and tolerances in points, every number measured by script; "worst other" is the largest
+ * deviation in sampling deviations over six other seeds, offsets 11, 22, 33, 44, 55 and 66 added to every seed, against
+ * a limit of 4.2 deviations):
+ *   family (shadeBias)  founder share  stream (rolls)                       tolerance       sd multiple  worst other
+ *   Chestnut            17.3375%       whole-breed shade, 3 shades (1.0M)    0.0933-0.1067   4.20         1.96
+ *                                      whole-breed family, plain (1.0M)      0.1590          4.20         1.88
+ *   Bay                 38.4476%       whole-breed shade, 3 shades (1.0M)    0.1342-0.1500   4.16-4.20    2.10
+ *                                      whole-breed family, plain (1.0M)      0.2043          4.20         2.90
+ *   Seal Brown           5.7630%       whole-breed shade, 7 names (1.0M)     0.0380          4.20         2.32
+ *                                      whole-breed family, plain (1.0M)      0.0979          4.20         1.30
+ *                                      forced loci, within family (1.0M)     0.1470          4.20         1.99
+ *   Black                7.8019%       whole-breed shade, 2 shades (1.0M)    0.0813          4.20         2.01
+ *                                      whole-breed family, plain (1.0M)      0.1126          4.20         2.07
+ *   Red Roan             6.4125%       whole-breed name (1.0M)               0.1029          4.20         1.68
+ *                                      whole-breed stored shades, 6 (1.0M)   0.0320-0.0551   4.20         3.08
+ *                                      forced loci, within family (1.6M)     0.0955-0.1479   4.20         2.17
+ *   Blue Roan            2.8856%       whole-breed name (1.0M)               0.0703          4.20         1.22
+ *                                      whole-breed stored shades, 3 (1.0M)   0.0318-0.0449   4.20         2.55
+ *                                      forced loci, within family (1.9M)     0.1219-0.1493   4.20         2.15
+ *   (no shadeBias entry) Bay Roan 14.2204%: 0.1467, 4.20, worst other 2.14. Seal Brown Roan 2.1315%: 0.0607, 4.20, 1.55.
+ *   Six Grey names, 5.0000% in all: 0.0282-0.0487, 4.20, 2.33; Grey family 0.0915, 4.20, 1.31. Roan family (four
+ *   roans) 25.65%: 0.1834, 4.20, 2.54.
+ *   Genotype shares on the same 1.0M stream, fixed 0.3 points: Chestnut carriers (e/e) 25% 6.93 deviations (worst
+ *   other 2.18), Black 11.25% 9.50 (2.03), Bay family 63.75% 6.24 (3.30), Grey carriers 5% 13.76 (1.31), Roan carriers
+ *   27% 6.76 (2.02).
+ * Families under 5% of founders: Blue Roan only (2.89%). Red Roan (6.41%) and Seal Brown (5.76%) sit just above it and
+ * get the whole-breed checks and a forced stream as well. A forced stream fixes the family (Red Roan e/e with Rn/rn,
+ * Blue Roan E/e with a/a and Rn/rn, Seal Brown E/e with At/a; g/g everywhere) and checks shares within the family at
+ * most 0.15 points. Its shades come from the engine's own selectShade on the seed's weights (the call the namer makes
+ * for that family; 0.5 microseconds per roll, so 1.0 to 1.9 million rolls fit the time budget); a lockstep check of
+ * 30,000 horses per family, each drawn by the real generator with the loci forced and named by the real namer, proves
+ * the namer's shade and color name equal the direct roll's on the same random numbers (zero mismatches, and the family
+ * name is the only name the stream rolls). The Red Roan and Blue Roan stored shades are slot-rounded by the engine (a
+ * map of multiples of 0.05 uses 10 slots, each weight rounded half up): Red Roan (0.25, 0.15, 0.10, 0.20, 0.20, 0.10)
+ * rolls 3, 2, 1, 2, 2, 1 of 11 slots (rose 27.2727%, cherry 18.1818%, rust 9.0909%, pinkish 18.1818%, amber 18.1818%,
+ * wine 9.0909% of the family) and Blue Roan (0.4, 0.4, 0.2) rolls 4, 4, 2 of 10 (steel 40%, cool grey 40%, charcoal
+ * 20%); E/E rolls the same Blue Roan family and shades. The seven seal brown names roll 1/7 each (14.2857%).
+ * Seeds: whole-breed stream 20261219, forced streams 20261220, 20261221 and 20261222 (the earlier reviewed seeds where
+ * they existed; none was chosen to pass). All checks passed on the six other seeds; the worst deviation anywhere was
+ * 3.30 sampling deviations (Bay family share of genotypes, against a limit of 6.24).
  *
  * Documented cost: the shares stay well short of the recorded tally (about 58% Bay, 30% roan, 6% Chestnut, 0.3% Black);
  * later steps await Stacey, since that tally spans record years and is not a current census.
- *
- * Drives the real generator with the real seed profile and fixed seeds, 500,000 rolls per stream. Tolerance 0.3 points is
- * about 4 standard deviations of the sampling error or more. Expected values are hard-coded.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -47,37 +83,78 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Auxois.txt');
-const rolls = 500000;
 const tolerance = 0.003;
-const shadeRolls = 650000;
+const shadeRolls = 1000000;
 const shadeCap = 0.15;
-const roanShadeRolls = 80000;
-// Equoria-z57yy: stored shades of the two roans whose family has a shadeBias, percent of the family, hard-coded.
-const roanShadeStreams = [
+const familyCap = 0.3;
+const lockstepRolls = 30000;
+const sigmas = 4.2;
+// A share tolerance is sigmas sampling deviations of the share, capped at the cap (points).
+const sampleDeviation = (percent, count) => {
+  const p = percent / 100;
+  return Math.sqrt((p * (1 - p)) / count) * 100;
+};
+const shareTolerance = (percent, count, cap) => Math.min(cap, sigmas * sampleDeviation(percent, count));
+const deviationsInTolerance = (percent, count, cap) =>
+  shareTolerance(percent, count, cap) / sampleDeviation(percent, count);
+
+// Equoria-z57yy: forced-loci streams for the shade families the whole-breed stream cannot pin to 0.15 points of
+// the family. Every share is a hard-coded percent of the family. The shade roll is the engine's own selectShade on the
+// family's seed weights, the call calculateBreedPhenotype makes for that family; a lockstep check below proves, for
+// lockstepRolls horses drawn by the real generator and named by the real namer, that the namer's shade and name
+// equal the direct roll's on the same random numbers.
+const forcedStreams = [
   {
-    colorName: 'Red Roan',
+    family: 'Red Roan',
     seed: 20261220,
+    count: 1600000,
     loci: { E_Extension: 'e/e', A_Agouti: 'a/a', G_Gray: 'g/g', Rn_Roan: 'Rn/rn' },
-    shades: { rose: 27.2727, cherry: 18.1818, rust: 9.0909, pinkish: 18.1818, amber: 18.1818, wine: 9.0909 },
+    by: 'shade',
+    shares: { rose: 27.2727, cherry: 18.1818, rust: 9.0909, pinkish: 18.1818, amber: 18.1818, wine: 9.0909 },
   },
   {
-    colorName: 'Blue Roan',
+    family: 'Blue Roan',
     seed: 20261221,
+    count: 1900000,
     loci: { E_Extension: 'E/e', A_Agouti: 'a/a', G_Gray: 'g/g', Rn_Roan: 'Rn/rn' },
-    shades: { steel: 40, 'cool grey': 40, charcoal: 20 },
+    by: 'shade',
+    shares: { steel: 40, 'cool grey': 40, charcoal: 20 },
+  },
+  {
+    family: 'Seal Brown',
+    seed: 20261222,
+    count: 1000000,
+    loci: { E_Extension: 'E/e', A_Agouti: 'At/a', G_Gray: 'g/g', Rn_Roan: 'rn/rn' },
+    by: 'name',
+    shares: {
+      'Standard Seal Brown': 14.2857,
+      'Dark Seal Brown': 14.2857,
+      'Light Seal Brown': 14.2857,
+      Sealskin: 14.2857,
+      'Black Seal Brown': 14.2857,
+      'Mahogany Seal Brown': 14.2857,
+      'Chocolate Seal Brown': 14.2857,
+    },
   },
 ];
-const sigmas = 4.2;
-// A shade share tolerance is sigmas sampling deviations of the share, capped at the shade limit (points).
-const shareTolerance = (percent, count, cap) => {
-  const p = percent / 100;
-  return Math.min(cap, Math.ceil(sigmas * Math.sqrt((p * (1 - p)) / count) * 10000) / 100);
-};
+// Stored shades of the two roans, percent of the whole breed (family share x within-family share), hard-coded.
+const roanStoredShadeTargets = [
+  { family: 'Red Roan', shade: 'rose', percent: 1.7489 },
+  { family: 'Red Roan', shade: 'cherry', percent: 1.1659 },
+  { family: 'Red Roan', shade: 'rust', percent: 0.583 },
+  { family: 'Red Roan', shade: 'pinkish', percent: 1.1659 },
+  { family: 'Red Roan', shade: 'amber', percent: 1.1659 },
+  { family: 'Red Roan', shade: 'wine', percent: 0.583 },
+  { family: 'Blue Roan', shade: 'steel', percent: 1.1542 },
+  { family: 'Blue Roan', shade: 'cool grey', percent: 1.1542 },
+  { family: 'Blue Roan', shade: 'charcoal', percent: 0.5771 },
+];
 
 const sealNames = [
   'Standard Seal Brown',
@@ -88,6 +165,28 @@ const sealNames = [
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
+const sealNameOfShade = {
+  standard: 'Standard Seal Brown',
+  dark: 'Dark Seal Brown',
+  light: 'Light Seal Brown',
+  sealskin: 'Sealskin',
+  black: 'Black Seal Brown',
+  mahogany: 'Mahogany Seal Brown',
+  chocolate: 'Chocolate Seal Brown',
+};
+// Every name the namer gives a seal brown base with a modifier the Auxois profile has no gene for.
+const absentSealModifierNames = [
+  'Seal Dun',
+  'Seal Buckskin',
+  'Seal Brown Dunskin',
+  'Seal Perlino',
+  'Seal Pearl',
+  'Mushroom Seal Brown',
+  'Sable',
+  'Seal Brown Pearl Cream',
+  'Silver Seal',
+  'Silver Seal Brown Dun',
+];
 const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Fleabitten Grey', 'Light Dapple Grey'];
 // Equoria-z57yy: percent of the whole breed, hard-coded (see the header for the arithmetic).
 const shadeTargets = [
@@ -97,8 +196,8 @@ const shadeTargets = [
   { names: ['Red Chestnut'], percent: 6.935 },
   { names: ['Light Chestnut'], percent: 5.2013 },
   { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 5.2013 },
-  { names: ['Nonfading Black'], percent: 3.9009 },
-  { names: ['Fading Black'], percent: 3.9009 },
+  { names: ['Nonfading Black'], percent: 3.901 },
+  { names: ['Fading Black'], percent: 3.901 },
   ...sealNames.map(name => ({ names: [name], percent: 0.8233 })),
   { names: ['Bay Roan'], percent: 14.2204 },
   { names: ['Red Roan'], percent: 6.4125 },
@@ -112,8 +211,14 @@ const shadeTargets = [
   { names: ['Light Dapple Grey'], percent: 0.4633 },
 ];
 const familyShareTargets = [
+  {
+    label: 'Chestnut (plain)',
+    names: ['Red Chestnut', 'Light Chestnut', 'Dark Chestnut', 'Liver Chestnut'],
+    percent: 17.3375,
+  },
   { label: 'Bay (plain, no roan)', names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay'], percent: 38.4476 },
-  { label: 'Seal Brown (plain)', names: sealNames, percent: 5.7633 },
+  { label: 'Seal Brown (plain)', names: sealNames, percent: 5.763 },
+  { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 7.8019 },
   { label: 'Grey (all names)', names: greyNames, percent: 5 },
   { label: 'Roan (all four roans)', names: ['Bay Roan', 'Red Roan', 'Blue Roan', 'Seal Brown Roan'], percent: 25.65 },
 ];
@@ -128,13 +233,14 @@ describe('Auxois coat colors (Equoria-z57yy)', () => {
   let grey = 0;
   let roan = 0;
   const shadeCounts = new Map();
-  const roanShadeCounts = new Map();
+  const roanStoredShadeCounts = new Map();
+  const forcedCounts = new Map();
 
   beforeAll(() => {
     ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Auxois.txt'));
-    const rng = seededRng(20261218);
-    for (let i = 0; i < rolls; i++) {
-      const genotype = generateGenotype(profile, rng);
+    const shadeRng = seededRng(20261219);
+    for (let i = 0; i < shadeRolls; i++) {
+      const genotype = generateGenotype(profile, shadeRng);
       for (const [locus, pair] of Object.entries(genotype)) {
         if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
           offList++;
@@ -153,27 +259,41 @@ describe('Auxois coat colors (Equoria-z57yy)', () => {
       if (genotype.Rn_Roan.includes('Rn')) {
         roan++;
       }
-    }
-    const shadeRng = seededRng(20261219);
-    for (let i = 0; i < shadeRolls; i++) {
-      const phenotype = calculateBreedPhenotype(generateGenotype(profile, shadeRng), profile, shadeRng);
+      const phenotype = calculateBreedPhenotype(genotype, profile, shadeRng);
       shadeCounts.set(phenotype.colorName, (shadeCounts.get(phenotype.colorName) ?? 0) + 1);
-    }
-    for (const { colorName, seed, loci } of roanShadeStreams) {
-      const forcedRng = seededRng(seed);
-      const counts = { colorNames: new Map(), shades: new Map() };
-      for (let i = 0; i < roanShadeRolls; i++) {
-        const phenotype = calculateBreedPhenotype(
-          { ...generateGenotype(profile, forcedRng), ...loci },
-          profile,
-          forcedRng,
-        );
-        counts.colorNames.set(phenotype.colorName, (counts.colorNames.get(phenotype.colorName) ?? 0) + 1);
-        counts.shades.set(phenotype.shade, (counts.shades.get(phenotype.shade) ?? 0) + 1);
+      if (phenotype.colorName === 'Red Roan' || phenotype.colorName === 'Blue Roan') {
+        const key = `${phenotype.colorName}|${phenotype.shade}`;
+        roanStoredShadeCounts.set(key, (roanStoredShadeCounts.get(key) ?? 0) + 1);
       }
-      roanShadeCounts.set(colorName, counts);
     }
-  }, 120000);
+    for (const { family, seed, count, loci, by } of forcedStreams) {
+      const rollRng = seededRng(seed);
+      const tallies = new Map();
+      for (let i = 0; i < count; i++) {
+        const shade = selectShade(family, profile.shadeBias, 0, rollRng);
+        const key = by === 'name' ? sealNameOfShade[shade] : shade;
+        tallies.set(key, (tallies.get(key) ?? 0) + 1);
+      }
+      // Lockstep: the real generator draws each horse, the real namer names it; a twin generator of the same seed
+      // feeds the direct roll. Equal rolls prove the direct stream above is the namer's own stream.
+      const namerRng = seededRng(seed);
+      const twinRng = seededRng(seed);
+      const genotypeRng = seededRng(seed + 1000);
+      const colorNames = new Set();
+      let mismatches = 0;
+      for (let i = 0; i < lockstepRolls; i++) {
+        const genotype = { ...generateGenotype(profile, genotypeRng), ...loci };
+        const phenotype = calculateBreedPhenotype(genotype, profile, namerRng);
+        const shade = selectShade(family, profile.shadeBias, 0, twinRng);
+        colorNames.add(phenotype.colorName);
+        const expectedName = by === 'name' ? sealNameOfShade[shade] : family;
+        if (phenotype.shade !== (by === 'name' ? 'standard' : shade) || phenotype.colorName !== expectedName) {
+          mismatches++;
+        }
+      }
+      forcedCounts.set(family, { colorNames: [...colorNames].sort(), tallies, mismatches });
+    }
+  }, 170000);
 
   it('reads its own seed file: the parsed breed name is exactly Auxois, and only listed genotypes roll', () => {
     expect(breedName).toBe('Auxois');
@@ -199,15 +319,34 @@ describe('Auxois coat colors (Equoria-z57yy)', () => {
     }
   });
 
+  it('keeps the six shade weight maps exactly as the seed states them', () => {
+    expect(profile.shadeBias).toEqual({
+      Chestnut: { light: 0.3, medium: 0.4, dark: 0.3 },
+      Bay: { light: 0.3, standard: 0.4, dark: 0.3 },
+      'Seal Brown': {
+        standard: 0.143,
+        dark: 0.143,
+        light: 0.143,
+        sealskin: 0.143,
+        black: 0.143,
+        mahogany: 0.143,
+        chocolate: 0.143,
+      },
+      Black: { standard: 0.5, faded: 0.5 },
+      'Red Roan': { rose: 0.25, cherry: 0.15, rust: 0.1, pinkish: 0.2, amber: 0.2, wine: 0.1 },
+      'Blue Roan': { steel: 0.4, 'cool grey': 0.4, charcoal: 0.2 },
+    });
+  });
+
   it('rolls Chestnut about 25% (was 30%), Black about 11.25% (was 14%) and the Bay family about 63.75%', () => {
-    expect(Math.abs(chestnut / rolls - 0.25)).toBeLessThan(tolerance);
-    expect(Math.abs(black / rolls - 0.1125)).toBeLessThan(tolerance);
-    expect(Math.abs(bayFamily / rolls - 0.6375)).toBeLessThan(tolerance);
+    expect(Math.abs(chestnut / shadeRolls - 0.25)).toBeLessThan(tolerance);
+    expect(Math.abs(black / shadeRolls - 0.1125)).toBeLessThan(tolerance);
+    expect(Math.abs(bayFamily / shadeRolls - 0.6375)).toBeLessThan(tolerance);
   });
 
   it('rolls Grey carriers about 5% (was 10%) and Roan carriers about 27% (was 22%)', () => {
-    expect(Math.abs(grey / rolls - 0.05)).toBeLessThan(tolerance);
-    expect(Math.abs(roan / rolls - 0.27)).toBeLessThan(tolerance);
+    expect(Math.abs(grey / shadeRolls - 0.05)).toBeLessThan(tolerance);
+    expect(Math.abs(roan / shadeRolls - 0.27)).toBeLessThan(tolerance);
   });
 
   const shareOf = names => names.reduce((sum, name) => sum + (shadeCounts.get(name) ?? 0), 0) / shadeRolls;
@@ -223,29 +362,69 @@ describe('Auxois coat colors (Equoria-z57yy)', () => {
     expect(shadeCounts.get('Liver Chestnut')).toBeGreaterThan(0);
   });
 
-  it('rolls every coat shade within its own tolerance of the hard-coded share (cap 0.15 points)', () => {
+  it('rolls every coat shade within its own tolerance of the hard-coded share (cap 0.15 points of the breed)', () => {
     for (const { names, percent } of shadeTargets) {
       near(names, percent, shadeCap);
     }
   });
 
-  it('rolls each shade family within its tolerance (Bay, Seal Brown, Grey, Roan)', () => {
+  it('rolls each shade family within its tolerance (Chestnut, Bay, Seal Brown, Black, Grey, Roan; cap 0.3 points)', () => {
     for (const { names, percent } of familyShareTargets) {
-      near(names, percent, shadeCap);
+      near(names, percent, familyCap);
     }
   });
 
-  it('rolls each stored shade of Red Roan and Blue Roan within its tolerance of the hard-coded share of the family', () => {
-    for (const { colorName, shades } of roanShadeStreams) {
-      const { colorNames, shades: counts } = roanShadeCounts.get(colorName);
-      expect([colorName, [...colorNames.keys()]]).toEqual([colorName, [colorName]]);
-      expect([colorName, Object.keys(shades).sort()]).toEqual([colorName, [...counts.keys()].sort()]);
-      for (const [shade, percent] of Object.entries(shades)) {
-        const share = ((counts.get(shade) ?? 0) / roanShadeRolls) * 100;
-        const limit = shareTolerance(percent, roanShadeRolls, shadeCap * 100);
-        expect([colorName, shade, Math.abs(share - percent) < limit]).toEqual([colorName, shade, true]);
-      }
+  it('rolls each stored shade of Red Roan and Blue Roan within 0.15 points of the breed', () => {
+    for (const { family, shade, percent } of roanStoredShadeTargets) {
+      const share = ((roanStoredShadeCounts.get(`${family}|${shade}`) ?? 0) / shadeRolls) * 100;
+      const limit = shareTolerance(percent, shadeRolls, shadeCap);
+      expect([family, shade, Math.abs(share - percent) < limit]).toEqual([family, shade, true]);
     }
+  });
+
+  for (const { family, by, shares, count } of forcedStreams) {
+    it(`names every ${family} horse of the real generator and namer as the direct shade roll does (${lockstepRolls} rolls)`, () => {
+      const { colorNames, mismatches } = forcedCounts.get(family);
+      // The loci fix the family: every horse of the lockstep stream is that family, nothing else.
+      const expectedNames = by === 'name' ? Object.keys(shares).sort() : [family];
+      expect([family, colorNames]).toEqual([family, expectedNames]);
+      expect([family, mismatches]).toEqual([family, 0]);
+    });
+
+    it(`rolls ${family} shares within 0.15 points of the family on its own forced-loci stream (${count} rolls)`, () => {
+      const { tallies } = forcedCounts.get(family);
+      expect([family, [...tallies.keys()].sort()]).toEqual([family, Object.keys(shares).sort()]);
+      for (const [key, percent] of Object.entries(shares)) {
+        const share = ((tallies.get(key) ?? 0) / count) * 100;
+        const limit = shareTolerance(percent, count, shadeCap);
+        expect([family, key, Math.abs(share - percent) < limit]).toEqual([family, key, true]);
+      }
+    });
+  }
+
+  it('sizes every check at 4 sampling deviations or more, at the 0.15 (shade) or 0.3 (family) point cap', () => {
+    const multiples = [
+      ...shadeTargets.map(({ names, percent }) => [
+        names.join('/'),
+        deviationsInTolerance(percent, shadeRolls, shadeCap),
+      ]),
+      ...[25, 11.25, 63.75, 5, 27].map(percent => [
+        `genotype share ${percent}`,
+        (tolerance * 100) / sampleDeviation(percent, shadeRolls),
+      ]),
+      ...familyShareTargets.map(({ label, percent }) => [label, deviationsInTolerance(percent, shadeRolls, familyCap)]),
+      ...roanStoredShadeTargets.map(({ family, shade, percent }) => [
+        `${family} ${shade}`,
+        deviationsInTolerance(percent, shadeRolls, shadeCap),
+      ]),
+      ...forcedStreams.flatMap(({ family, shares, count }) =>
+        Object.entries(shares).map(([key, percent]) => [
+          `${family} ${key}`,
+          deviationsInTolerance(percent, count, shadeCap),
+        ]),
+      ),
+    ];
+    expect(multiples.filter(([, multiple]) => multiple < 4)).toEqual([]);
   });
 
   it('names a roan on the seal brown base Seal Brown Roan, apart from Bay Roan (Equoria-z57yy)', () => {
@@ -255,13 +434,11 @@ describe('Auxois coat colors (Equoria-z57yy)', () => {
     near(['Seal Brown Roan'], 2.1315, shadeCap);
     near(['Bay Roan'], 14.2204, shadeCap);
     // The Roan family is the four named roans; none of them is counted twice or under another name.
-    expect(shareOf(['Bay Roan', 'Red Roan', 'Blue Roan', 'Seal Brown Roan']) * 100).toBeCloseTo(25.65, 0);
+    near(['Bay Roan', 'Red Roan', 'Blue Roan', 'Seal Brown Roan'], 25.65, familyCap);
   });
 
-  it('never rolls a seal brown modifier the breed has no gene for (Dun, Cream)', () => {
-    for (const name of ['Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin', 'Seal Perlino']) {
-      expect([name, shadeCounts.has(name)]).toEqual([name, false]);
-    }
+  it.each(absentSealModifierNames)('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
+    expect([name, shadeCounts.has(name)]).toEqual([name, false]);
   });
 
   it('leaves Cream, Dun, markings and modifiers unchanged', () => {
