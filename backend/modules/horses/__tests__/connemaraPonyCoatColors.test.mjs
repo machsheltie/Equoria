@@ -24,6 +24,13 @@
  * Chestnut), so Dark and Liver are tested together. Wild Bay has no shade weight (no sourced low
  * black-point evidence).
  *
+ * Equoria-0jgk1 (Dot's color audit): the breed society programme names cremello, perlino and smoky
+ * cream, so Cr/Cr is a starting genotype at the rare default per Q-DESK-752 (1 in 100 founders), carved
+ * proportionally from n/n and n/Cr. Old contract: Cr/Cr was not a starting genotype. New contract:
+ * Cr/Cr 1.0% of founders (checked on its own seeded stream), the double-cream coats listed in
+ * doubleCreamNames roll at their measured shares, and the base-colour targets above carry the cost
+ * of about 0.4 points moving to the double-cream coats (documented cost, test below).
+ *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
  */
@@ -73,6 +80,7 @@ const palominoNames = [
   'Isabella Palomino',
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
+const doubleCreamNames = ['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream'];
 
 describe('Connemara pony coat colors (Equoria-l3kbo)', () => {
   let profile;
@@ -136,7 +144,7 @@ describe('Connemara pony coat colors (Equoria-l3kbo)', () => {
     nearTarget(['Seal Buckskin'], 10 * (1 - bayKept), 0.3);
     // the documented cream cost keeps these two within 0.4 points of the bead target
     nearTarget(chestnutNames, 3, 0.4);
-    nearTarget(palominoNames, 2, 0.4);
+    // palomino now sits 0.4 below the bead's 2 (documented cost, checked in its own test below)
     nearTarget(['Smoky Black'], 2.7, 0.25);
   });
 
@@ -178,6 +186,39 @@ describe('Connemara pony coat colors (Equoria-l3kbo)', () => {
     nearTarget(['Isabella Palomino'], 0.1, 0.1);
   });
 
+  it('rolls each double-cream coat at its measured share of the whole breed (rare default per Q-DESK-752)', () => {
+    // Cr/Cr is 1 in 100 founders; gray hides about 56 of them, so about 0.43 of all horses show it
+    nearTarget(['Cremello'], 0.045, 0.1);
+    nearTarget(['Perlino'], 0.231, 0.1);
+    nearTarget(['Seal Perlino'], 0.034, 0.1);
+    nearTarget(['Smoky Cream'], 0.086, 0.1);
+    nearTarget(doubleCreamNames, 0.396, 0.15);
+  });
+
+  it('documented cost: the double-cream coats take about 0.4 points from the base-colour targets (Q-DESK-752)', () => {
+    // constants only: the base targets sum to 44 non-gray, non-roan points; double cream is the shortfall
+    expect(Math.abs(share([...bayNames, ...sealBrownNames]) * 100 - 20)).toBeLessThan(0.3);
+    expect(Math.abs(share(buckskinNames) * 100 + share(['Seal Buckskin']) * 100 - 10)).toBeLessThan(0.3);
+    expect(share(doubleCreamNames) * 100).toBeGreaterThan(0.25);
+  });
+
+  it('documented cost: palomino rolls about 1.6 of the breed against the bead target of 2 (Q-DESK-752)', () => {
+    // constants only: the n/Cr share fell 1% with the Cr/Cr carve and the seeded stream moved with it
+    expect(Math.abs(share(palominoNames) * 100 - 1.596)).toBeLessThan(0.15);
+    expect(share(palominoNames) * 100).toBeLessThan(2);
+  });
+
+  it('starts Cr/Cr at 1.0 of 100 founders on its own seeded stream', () => {
+    const rng = seededRng(20261214);
+    const tally = { 'n/n': 0, 'n/Cr': 0, 'Cr/Cr': 0 };
+    for (let i = 0; i < rolls; i++) {
+      tally[generateGenotype(profile, rng).Cr_Cream]++;
+    }
+    expect(Math.abs((tally['Cr/Cr'] / rolls) * 100 - 1.0)).toBeLessThan(0.15);
+    expect(Math.abs((tally['n/Cr'] / rolls) * 100 - 33.165)).toBeLessThan(0.3);
+    expect(Math.abs((tally['n/n'] / rolls) * 100 - 65.835)).toBeLessThan(0.3);
+  });
+
   it('rolls the black shades at the least-squares fit: nonfading about 4.7, fading about 0.5', () => {
     expect(Math.abs(share(['Nonfading Black']) * 100 - 4.7)).toBeLessThan(0.25);
     expect(Math.abs(share(['Fading Black']) * 100 - 0.5)).toBeLessThan(0.15);
@@ -196,6 +237,7 @@ describe('Connemara pony coat colors (Equoria-l3kbo)', () => {
       ...palominoNames,
       ...buckskinNames,
       'Smoky Black',
+      ...doubleCreamNames,
     ]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...flags]).toEqual([]);
@@ -206,7 +248,7 @@ describe('Connemara pony coat colors (Equoria-l3kbo)', () => {
     expect(profile.disallowedCombinations).toEqual({});
     expect(profile.allowedAlleles.G_Gray.sort()).toEqual(['G/G', 'G/g', 'g/g']);
     expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
-    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['n/Cr', 'n/n']);
+    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['Cr/Cr', 'n/Cr', 'n/n']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
     expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);
