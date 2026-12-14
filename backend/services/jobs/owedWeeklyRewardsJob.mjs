@@ -18,8 +18,14 @@ import { grantOwedWeeklyRewards } from '../../modules/economy/index.mjs';
  * monitor records the run as an error, not a success. A single player's failed grant is
  * counted in `errors` by grantOwedWeeklyRewards and does not fail the run.
  */
-export function runOwedWeeklyRewards({ now, userIds } = {}) {
-  return grantOwedWeeklyRewards({ now, userIds });
+export function runOwedWeeklyRewards(input) {
+  // The cron runner calls run(cronService); that first argument is not an options bag. Only
+  // a real player-id array and a real Date are honoured (tests own their fixtures that way).
+  const { now, userIds } = input ?? {};
+  return grantOwedWeeklyRewards({
+    now: now instanceof Date ? now : undefined,
+    userIds: Array.isArray(userIds) ? userIds : undefined,
+  });
 }
 
 export default Object.freeze({
