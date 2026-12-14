@@ -16,15 +16,46 @@
  * Expected shares are hard-coded constants for this bead (never read from the seed), as percent of all horses: the
  * plain coat of a non-Grey, non-Roan, non-Dun, non-Cream horse is 0.55 x 0.96 x 0.92 x 0.995 = 0.4833 of founders
  * (0.4858 before the Cream copy), times the base share: Chestnut e/e 0.28, Bay E_ with A/A, A/a or A/At 0.4458, Seal
- * Brown E_ with At/At or At/a 0.0726, Black E_ with a/a 0.2016. Per-shade tolerance is 0.15 points of the whole breed
- * on a 600000-roll stream: 4.1 sd for Standard Bay (the widest share), 4.7 sd for Golden and Mahogany Bay, 5.1 sd for
- * Red Chestnut, 5.9 sd for Light and Dark Chestnut, 5.4 sd for Fading and Nonfading Black and 5.2 sd for
- * each Seal Brown shade. Cream colors are 0.5 per cent of the plain coats, so their share tolerance is 0.02 to 0.03
- * points (at least 5 sd). Palomino, Buckskin and Smoky Black shades are checked within the family on streams that
- * force the family's loci through the real generator and namer, each 2000000 rolls with a 0.15 point tolerance on
- * the shade share: 5.7 sd (Palomino, a sixth), 4.9 sd (Buckskin, a quarter) and 4.2 sd (Smoky Black, a half). Each
- * stream is fixed by its seed (20261219, 20261220, 20261221) and passes on five other seeds (checked by a scratch
- * script, not committed).
+ * Brown E_ with At/At or At/a 0.0726, Black E_ with a/a 0.2016.
+ *
+ * SHADE COVERAGE: every colour family with a shadeBias entry in the seed has its own check on every stored shade, at
+ * 0.15 points. A family of 5 per cent of founders or more (W) is checked on the 600000-roll whole-breed stream, as a
+ * share of all horses. A smaller family (F) is checked within the family on a stream that forces the family's loci
+ * through the real generator and namer, as a share of the family. Founder shares, rolls and sd multiples below were
+ * measured by a scratch script (not committed); sd multiple is 0.15 points over the sampling sd of the widest shade.
+ *
+ *   family       founder  stream  file           rolls    tol   sd multiple (widest shade)
+ *   Bay          21.55 %  W       Coat           600000   0.15  4.14 (Standard Bay; Golden and Mahogany 4.73)
+ *   Chestnut     13.53 %  W       Coat           600000   0.15  5.13 (Red Chestnut; Light and Dark 5.89)
+ *   Black        9.74 %   W       Coat           600000   0.15  5.40 (each of 2 shades)
+ *   Seal Brown   3.51 %   F       ShadeFamilies  900000   0.15  4.07 (each of 7 shades, a seventh)
+ *   Bay Dun      1.87 %   F       ShadeFamilies  1720000  0.15  4.02 (Standard, 40 per cent of the family)
+ *   Red Dun      1.18 %   F       ShadeFamilies  1720000  0.15  4.02 (Strawberry, 40 per cent)
+ *   Grulla       0.85 %   F       ShadeFamilies  1720000  0.15  4.02 (Standard, 40 per cent)
+ *   Red Roan     0.56 %   F       ShadeFamilies  1420000  0.15  4.01 (Rose, 3 of 11 slots, 27.27 per cent)
+ *   Blue Roan    0.41 %   F       ShadeFamilies  1720000  0.15  4.02 (Steel and Cool Grey, 40 per cent)
+ *   Buckskin     0.11 %   F       Coat           1340000  0.15  4.01 (each of 4 shades, a quarter)
+ *   Palomino     0.07 %   F       Coat           1000000  0.15  4.02 (each of 6 shades, a sixth)
+ *   Smoky Black  0.05 %   F       Coat           1780000  0.15  4.00 (each of 2 shades, a half)
+ *
+ * Stream W: whole-breed, tolerance in points of all horses. Stream F: forced loci, tolerance in points of the family.
+ * "Coat" is this file; "ShadeFamilies" is barbHorseShadeFamilies.test.mjs, split off to keep each file within about 90 s.
+ *
+ * The seven Seal Brown shades are also read on the whole-breed stream as a cross-check only (0.5 per cent of all
+ * horses each, 16.5 sd at 0.15 points, so that check alone is loose; the coverage is the Seal Brown forced stream).
+ * Seal Brown modifiers the profile can produce, each named below: Seal Brown Roan, Seal Dun (one Dun copy, D/nd1 or
+ * D/nd2), Seal Buckskin (one Cream copy) and Seal Brown Dunskin (Cream and Dun). Seal Dun (0.305 per cent of founders,
+ * 4.2 sd at 0.03 points), Seal Brown Roan (0.160 per cent, 4.9 sd at 0.025 points) and Seal Buckskin (0.0176 per cent,
+ * 4.1 sd at 0.007 points) are also read as shares on the whole-breed stream; Seal Brown Dunskin is 1 founder in 62500,
+ * too rare to read at 600000 rolls, so it is checked by name only.
+ * Red Roan note: the engine turns shade weights that are multiples of 0.05 into 10 slots with rounding
+ * (coatShade.mjs, the same rule for every breed), so the stored 0.25, 0.15, 0.1, 0.2, 0.2, 0.1 roll as 3, 2, 1, 2, 2, 1
+ * of 11 slots (27.27, 18.18, 9.09, 18.18, 18.18, 9.09 per cent). The test pins the rolled shares and the stored
+ * weights as separate constants; no owner question, the Red Roan shade odds are unchanged by this bead.
+ * Cream colors are 0.5 per cent of the plain coats, so their share tolerance is 0.02 to 0.03 points (at least 5 sd).
+ * Each forced stream is fixed by its seed (20261219 to 20261221 here, 20261222 to 20261227 in ShadeFamilies; the whole-breed stream 20261218), asserts its exact
+ * set of colour names so a wrong base fails, and passes on five other seeds (checked by a scratch script, not
+ * committed).
  * Drives the real generator and color engine with the real seed profile and fixed seeds.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
@@ -40,20 +71,83 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Barb horse.txt');
 const rolls = 600000;
 
-// Forced-loci stream size: the 0.15 point shade tolerance is 5.7 sd (Palomino), 4.9 sd (Buckskin) and 4.2 sd
-// (Smoky Black) of the sampling error at 2000000 rolls.
-const familyRolls = 2000000;
 const genotypePool = 5000;
-const plainModifiers = { G_Gray: 'g/g', Rn_Roan: 'rn/rn', D_Dun: 'nd2/nd2' };
+const plainModifiers = { G_Gray: 'g/g', Rn_Roan: 'rn/rn', D_Dun: 'nd2/nd2', Cr_Cream: 'n/n' };
+const tolerance = 0.15;
+const TIMEOUT = 20000;
+const even = (names, percent) => Object.fromEntries(names.map(name => [`${name}|standard`, percent]));
+
+// Forced-loci streams (see the coverage table in the header). A forced locus is one pair, or a list of pairs that
+// keep the seed's own relative weights. Shares are percent of the family, hard-coded for this bead.
+const familyStreams = [
+  {
+    key: 'palomino',
+    forced: { E_Extension: 'e/e', A_Agouti: 'a/a', Cr_Cream: 'n/Cr' },
+    seed: 20261219,
+    rolls: 1000000,
+    shares: even(
+      [
+        'Classic Palomino',
+        'Golden Palomino',
+        'Light Palomino',
+        'Dark Palomino',
+        'Chocolate Palomino',
+        'Isabella Palomino',
+      ],
+      16.667,
+    ),
+  },
+  {
+    key: 'buckskin',
+    forced: { E_Extension: 'E/e', A_Agouti: 'A/a', Cr_Cream: 'n/Cr' },
+    seed: 20261220,
+    rolls: 1340000,
+    shares: even(['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'], 25),
+  },
+  {
+    key: 'smoky',
+    forced: { E_Extension: 'E/E', A_Agouti: 'a/a', Cr_Cream: 'n/Cr' },
+    seed: 20261221,
+    rolls: 1780000,
+    shares: { 'Smoky Black|faded': 50, 'Smoky Black|rich chocolate': 50 },
+  },
+];
+
+// The shade weights the shares above were measured against (hard-coded; the migration test ties them to the DB).
+const storedShadeWeights = {
+  Chestnut: { light: 0.3, medium: 0.4, dark: 0.3 },
+  Bay: { light: 0.3, standard: 0.4, dark: 0.3 },
+  'Seal Brown': {
+    standard: 0.143,
+    dark: 0.143,
+    light: 0.143,
+    sealskin: 0.143,
+    black: 0.143,
+    mahogany: 0.143,
+    chocolate: 0.143,
+  },
+  Black: { standard: 0.5, faded: 0.5 },
+  Grulla: { 'silver grey': 0.3, standard: 0.4, burnished: 0.3 },
+  'Red Dun': { strawberry: 0.4, medium: 0.3, 'dark red': 0.3 },
+  'Bay Dun': { light: 0.3, standard: 0.4, dark: 0.3 },
+  'Red Roan': { rose: 0.25, cherry: 0.15, rust: 0.1, pinkish: 0.2, amber: 0.2, wine: 0.1 },
+  'Blue Roan': { steel: 0.4, 'cool grey': 0.4, charcoal: 0.2 },
+  Palomino: { classic: 0.167, golden: 0.167, light: 0.167, dark: 0.167, chocolate: 0.167, isabella: 0.167 },
+  Buckskin: { standard: 0.25, golden: 0.25, cream: 0.25, copper: 0.25 },
+  'Smoky Black': { faded: 0.5, 'rich chocolate': 0.5 },
+};
 
 // Rolls the real generator and namer with the given loci fixed (every other locus rolls as the seed says).
-const rollForced = (profile, forced, seed, key = 'colorName') => {
+const rollForced = (profile, { forced, seed, rolls: streamRolls }) => {
   const allowedAlleles = { ...profile.allowedAlleles };
   const alleleWeights = { ...profile.alleleWeights };
-  for (const [locus, pair] of Object.entries({ ...plainModifiers, ...forced })) {
-    expect(profile.allowedAlleles[locus]).toContain(pair);
-    allowedAlleles[locus] = [pair];
-    alleleWeights[locus] = { [pair]: 1 };
+  for (const [locus, value] of Object.entries({ ...plainModifiers, ...forced })) {
+    const pairs = Array.isArray(value) ? value : [value];
+    for (const pair of pairs) {
+      expect(profile.allowedAlleles[locus]).toContain(pair);
+    }
+    allowedAlleles[locus] = pairs;
+    alleleWeights[locus] = Object.fromEntries(pairs.map(pair => [pair, profile.alleleWeights[locus][pair]]));
   }
   const forcedProfile = { ...profile, allowedAlleles, alleleWeights };
   const rng = seededRng(seed);
@@ -61,9 +155,9 @@ const rollForced = (profile, forced, seed, key = 'colorName') => {
   // them: the namer rolls each shade by the seed's shade weights, and generating a genotype costs ten times more.
   const pool = Array.from({ length: genotypePool }, () => generateGenotype(forcedProfile, rng));
   const forcedNames = new Map();
-  for (let i = 0; i < familyRolls; i++) {
+  for (let i = 0; i < streamRolls; i++) {
     const phenotype = calculateBreedPhenotype(pool[i % genotypePool], forcedProfile, rng);
-    const label = key === 'shade' ? `${phenotype.colorName}|${phenotype.shade}` : phenotype.colorName;
+    const label = `${phenotype.colorName}|${phenotype.shade}`;
     forcedNames.set(label, (forcedNames.get(label) ?? 0) + 1);
   }
   return forcedNames;
@@ -74,7 +168,6 @@ describe('Barb horse rare Palomino (Equoria-1ipcy)', () => {
   let parsedName;
   const counts = new Map();
   const names = new Map();
-  let familyStreams;
   let creamNames = 0;
   let notCreamCarrier = 0;
   let offList = 0;
@@ -105,12 +198,7 @@ describe('Barb horse rare Palomino (Equoria-1ipcy)', () => {
         }
       }
     }
-    familyStreams = {
-      palomino: rollForced(profile, { E_Extension: 'e/e', A_Agouti: 'a/a', Cr_Cream: 'n/Cr' }, 20261219),
-      buckskin: rollForced(profile, { E_Extension: 'E/e', A_Agouti: 'A/a', Cr_Cream: 'n/Cr' }, 20261220),
-      smoky: rollForced(profile, { E_Extension: 'E/E', A_Agouti: 'a/a', Cr_Cream: 'n/Cr' }, 20261221, 'shade'),
-    };
-  }, 150000);
+  }, 75000);
 
   const share = count => (count / rolls) * 100;
   const nameShare = name => share(names.get(name) ?? 0);
@@ -193,7 +281,7 @@ describe('Barb horse rare Palomino (Equoria-1ipcy)', () => {
     }
   });
 
-  it('rolls the plain Chestnut, Bay, Black and Seal Brown shades within 0.15 points of the whole breed', () => {
+  it('rolls the plain Chestnut, Bay and Black shades within 0.15 points of the whole breed (Seal Brown as a cross-check)', () => {
     // Plain coat 0.4833 x base share x shade weight (hard-coded; see the header).
     const chestnut = 0.28 * 0.4833 * 100; // 13.53
     const bay = 0.4458 * 0.4833 * 100; // 21.55
@@ -222,41 +310,32 @@ describe('Barb horse rare Palomino (Equoria-1ipcy)', () => {
     near('Dark or Liver Chestnut', nameShare('Dark Chestnut') + nameShare('Liver Chestnut'), chestnut * 0.3, 0.15);
   });
 
-  it('rolls every Palomino shade within 0.15 points of its sixth of the Palomino family', () => {
-    const palomino = familyStreams.palomino;
-    const total = [...palomino.values()].reduce((sum, n) => sum + n, 0);
-    const shades = [
-      'Classic Palomino',
-      'Golden Palomino',
-      'Light Palomino',
-      'Dark Palomino',
-      'Chocolate Palomino',
-      'Isabella Palomino',
-    ];
-    expect([...palomino.keys()].sort()).toEqual([...shades].sort());
-    for (const name of shades) {
-      near(name, ((palomino.get(name) ?? 0) / total) * 100, 16.667, 0.15);
-    }
+  it('stores the shade weights the shares were measured against', () => {
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(Object.keys(storedShadeWeights).sort());
+    expect(profile.shadeBias).toEqual(storedShadeWeights);
   });
 
-  it('rolls every Buckskin shade within 0.15 points of its quarter of the Buckskin family', () => {
-    const buckskin = familyStreams.buckskin;
-    const total = [...buckskin.values()].reduce((sum, n) => sum + n, 0);
-    const shades = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
-    expect([...buckskin.keys()].sort()).toEqual([...shades].sort());
-    for (const name of shades) {
-      near(name, ((buckskin.get(name) ?? 0) / total) * 100, 25, 0.15);
-    }
-  });
+  it.each(familyStreams.map(spec => [spec.key, spec]))(
+    'rolls every %s shade within 0.15 points of its share of the family (forced-loci stream)',
+    (key, spec) => {
+      const counts = rollForced(profile, spec);
+      const total = [...counts.values()].reduce((sum, n) => sum + n, 0);
+      expect(total).toBe(spec.rolls);
+      // The exact set of names, so a wrong base (or a missing or extra shade) fails.
+      expect([...counts.keys()].sort()).toEqual(Object.keys(spec.shares).sort());
+      for (const [label, percent] of Object.entries(spec.shares)) {
+        near(`${key} ${label}`, ((counts.get(label) ?? 0) / total) * 100, percent, tolerance);
+      }
+    },
+    TIMEOUT,
+  );
 
-  it('rolls both Smoky Black shades within 0.15 points of half of the Smoky Black family', () => {
-    const smoky = familyStreams.smoky;
-    const total = [...smoky.values()].reduce((sum, n) => sum + n, 0);
-    const shades = ['Smoky Black|faded', 'Smoky Black|rich chocolate'];
-    expect([...smoky.keys()].sort()).toEqual([...shades].sort());
-    for (const name of shades) {
-      near(name, ((smoky.get(name) ?? 0) / total) * 100, 50, 0.15);
-    }
+  it('rolls Seal Dun, Seal Brown Roan and Seal Buckskin at their founder shares', () => {
+    // Seal base 0.0726 x one Dun copy 0.08 x plain (0.55 x 0.96 x 0.995) -> 0.305; Roan 0.0726 x 0.04 x 0.55 x
+    // 0.995 -> 0.1596 (with or without Dun); Cream 0.0726 x 0.005 x 0.4858 -> 0.0176.
+    near('Seal Dun', nameShare('Seal Dun'), 0.305, 0.03);
+    near('Seal Brown Roan', nameShare('Seal Brown Roan'), 0.1596, 0.025);
+    near('Seal Buckskin', nameShare('Seal Buckskin'), 0.0176, 0.007);
   });
 
   it('names Smoky Black on its own and rolls Dun, Roan and Grey modifiers by their own names', () => {
