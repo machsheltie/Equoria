@@ -20,7 +20,7 @@ import express from 'express';
 import { body, param, validationResult } from 'express-validator';
 import logger from '../../../utils/logger.mjs';
 // Equoria-kyrqo: rate-limit the financial-mutation routes (hire + paid refresh).
-import { mutationRateLimiter } from '../../../middleware/rateLimiting.mjs';
+import { mutationRateLimiter } from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import {
   getRiderMarketplace,
   refreshRiderMarketplace,

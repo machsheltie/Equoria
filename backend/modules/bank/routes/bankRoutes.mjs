@@ -13,7 +13,7 @@ import express from 'express';
 import { claimWeeklyReward, getClaimStatus } from '../controllers/bankController.mjs';
 // Equoria-ftjm: dedicated stricter per-user limiter on economy mutations.
 // Applied ONLY to the coin-moving POST (claim) — reads stay on apiLimiter.
-import { financialRateLimiter } from '../../../middleware/rateLimiting.mjs';
+import { financialRateLimiter } from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 // Equoria-jk9oj.2: declare auth at the router that OWNS these mutations rather
 // than inferring it from the authRouter mount comment. Idempotent with the
 // mount-level authenticateToken; the guard travels with the file if re-mounted.

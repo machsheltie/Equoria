@@ -10,7 +10,7 @@
 import express from 'express';
 import { body, query, validationResult } from 'express-validator';
 import logger from '../../../../utils/logger.mjs';
-import { financialRateLimiter } from '../../../../middleware/rateLimiting.mjs';
+import { financialRateLimiter } from '../../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import { isWeeklyTaskWeekKey } from '../../../events/index.mjs';
 import { getWeeklyTasks, claimWeeklyTasksReward } from '../controllers/weeklyRewardController.mjs';
 

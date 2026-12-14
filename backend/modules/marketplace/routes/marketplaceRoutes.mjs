@@ -11,7 +11,10 @@ import { requireOwnership } from '../../../middleware/ownership.mjs';
 // rate-limiting allows a 50-parallel-request script to flood the DB even when
 // the atomic-claim correctly rejects all-but-one. mutationRateLimiter is the
 // standard write-mutation limiter (semantically the AC's "standardRateLimiter").
-import { mutationRateLimiter, queryRateLimiter } from '../../../middleware/rateLimiting.mjs';
+import {
+  mutationRateLimiter,
+  queryRateLimiter,
+} from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import { allowOnlyBodyFields } from '../../../middleware/bodyFieldAllowList.mjs';
 import {
   listHorse,

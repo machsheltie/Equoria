@@ -17,7 +17,7 @@ import {
   unequipDecoration,
 } from '../controllers/tackShopController.mjs';
 // Equoria-ftjm: dedicated stricter per-user economy-mutation limiter.
-import { financialRateLimiter } from '../../../../middleware/rateLimiting.mjs';
+import { financialRateLimiter } from '../../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 
 const router = express.Router();
 

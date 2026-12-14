@@ -30,7 +30,7 @@
  */
 
 import express from 'express';
-import { queryRateLimiter } from '../../middleware/rateLimiting.mjs';
+import { queryRateLimiter } from '../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import { requireOwnership } from '../../middleware/ownership.mjs';
 import { maxPostgresInt } from '../../constants/postgresInt.mjs';
 import logger from '../../utils/logger.mjs';

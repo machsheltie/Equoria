@@ -27,7 +27,10 @@
  */
 
 import express from 'express';
-import { mutationRateLimiter, queryRateLimiter } from '../../../middleware/rateLimiting.mjs';
+import {
+  mutationRateLimiter,
+  queryRateLimiter,
+} from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import { requireOwnership } from '../../../middleware/ownership.mjs';
 import * as horseXpController from '../controllers/horseXpController.mjs';
 import { validateHorseId } from './_validators.mjs';

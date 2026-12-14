@@ -17,7 +17,7 @@
  */
 
 import express from 'express';
-import { mutationRateLimiter } from '../../../middleware/rateLimiting.mjs';
+import { mutationRateLimiter } from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import { refuseAccountDeletion } from '../controllers/gdprAccountController.mjs';
 
 const router = express.Router();

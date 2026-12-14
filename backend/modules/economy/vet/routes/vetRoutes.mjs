@@ -13,7 +13,7 @@ import { body, validationResult } from 'express-validator';
 import logger from '../../../../utils/logger.mjs';
 import { getVetServices, getVetHorses, bookVetAppointment } from '../controllers/vetController.mjs';
 // Equoria-ftjm: dedicated stricter per-user economy-mutation limiter.
-import { financialRateLimiter } from '../../../../middleware/rateLimiting.mjs';
+import { financialRateLimiter } from '../../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 
 const router = express.Router();
 

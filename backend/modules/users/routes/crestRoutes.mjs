@@ -12,7 +12,7 @@
  */
 
 import express from 'express';
-import { profileRateLimiter } from '../../../middleware/rateLimiting.mjs';
+import { profileRateLimiter } from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import { getOwnCrest, saveCrest } from '../services/crestSaveService.mjs';
 import { toClientCrestCatalog } from '../rules/crestCatalogView.mjs';
 import { toPublicCrest } from '../rules/crestPublicView.mjs';

@@ -14,7 +14,10 @@
 import express from 'express';
 import { body, param, validationResult } from 'express-validator';
 import { authenticateToken } from '../../../middleware/auth.mjs';
-import { mutationRateLimiter, queryRateLimiter } from '../../../middleware/rateLimiting.mjs';
+import {
+  mutationRateLimiter,
+  queryRateLimiter,
+} from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import logger from '../../../utils/logger.mjs';
 import {
   HallOfFameRefusal,

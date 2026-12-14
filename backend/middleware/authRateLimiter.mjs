@@ -22,7 +22,8 @@
  * @see backend/middleware/rateLimiting.mjs for implementation details
  */
 
-import { authRateLimiter, isRedisConnected, getRedisClient } from './rateLimiting.mjs';
+import { authRateLimiter } from './rateLimiting/rateLimiterCatalog.mjs';
+import { isRedisConnected, getRedisClient } from './rateLimiting/redisLifecycle.mjs';
 import logger from '../utils/logger.mjs';
 
 /**

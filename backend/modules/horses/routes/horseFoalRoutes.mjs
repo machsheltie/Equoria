@@ -21,7 +21,7 @@ import express from 'express';
 import { body, validationResult } from 'express-validator';
 import { authenticateToken } from '../../../middleware/auth.mjs';
 import { findOwnedResource } from '../../../middleware/ownership.mjs';
-import { foalRateLimiter } from '../../../middleware/rateLimiting.mjs';
+import { foalRateLimiter } from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import logger from '../../../utils/logger.mjs';
 import { healthWords } from '../../../utils/horseHealth.mjs';
 import { horseNameBodyRule, maxPostgresInt } from './_validators.mjs';

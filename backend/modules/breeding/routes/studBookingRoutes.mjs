@@ -23,7 +23,7 @@ import {
   foalRateLimiter,
   mutationRateLimiter,
   queryRateLimiter,
-} from '../../../middleware/rateLimiting.mjs';
+} from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import { bookPublicStud } from '../controllers/studBookingController.mjs';
 import { requestPrivateStud, approveStudRequest } from '../controllers/studRequestController.mjs';
 import {

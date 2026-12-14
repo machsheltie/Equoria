@@ -17,7 +17,7 @@ import {
   shoeHorse,
 } from '../controllers/farrierController.mjs';
 // Equoria-ftjm: dedicated stricter per-user economy-mutation limiter.
-import { financialRateLimiter } from '../../../../middleware/rateLimiting.mjs';
+import { financialRateLimiter } from '../../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 
 const router = express.Router();
 

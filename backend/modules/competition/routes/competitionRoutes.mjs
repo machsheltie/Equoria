@@ -9,7 +9,10 @@ import { getDisciplineConfig } from '../rules/disciplineConfig.mjs';
 import { calculateHorseLevel } from '../rules/competitionLevels.mjs';
 import { competitionDisciplines, isKnownDiscipline } from '../rules/disciplineRules.mjs';
 import auth from '../../../middleware/auth.mjs';
-import { queryRateLimiter, mutationRateLimiter } from '../../../middleware/rateLimiting.mjs';
+import {
+  queryRateLimiter,
+  mutationRateLimiter,
+} from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import logger from '../../../utils/logger.mjs';
 import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
 import {

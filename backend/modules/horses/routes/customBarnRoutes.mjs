@@ -1,6 +1,9 @@
 import express from 'express';
 
-import { mutationRateLimiter, queryRateLimiter } from '../../../middleware/rateLimiting.mjs';
+import {
+  mutationRateLimiter,
+  queryRateLimiter,
+} from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import { rejectPollutedRequest } from './_validators.mjs';
 import {
   assignHorseToCustomBarn,

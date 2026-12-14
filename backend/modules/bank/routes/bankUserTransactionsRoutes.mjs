@@ -17,7 +17,7 @@
 import express from 'express';
 import { getTransactionHistory } from '../controllers/bankController.mjs';
 import { authenticateToken } from '../../../middleware/auth.mjs';
-import { queryRateLimiter } from '../../../middleware/rateLimiting.mjs';
+import { queryRateLimiter } from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 
 const router = express.Router();
 

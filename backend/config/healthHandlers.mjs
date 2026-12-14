@@ -14,7 +14,7 @@
  */
 
 import logger from '../utils/logger.mjs';
-import { isRedisConnected, getRedisClient } from '../middleware/rateLimiting.mjs';
+import { isRedisConnected, getRedisClient } from '../middleware/rateLimiting/redisLifecycle.mjs';
 import prisma from '../../packages/database/prismaClient.mjs';
 
 /**

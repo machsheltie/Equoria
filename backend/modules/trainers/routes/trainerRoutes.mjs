@@ -19,7 +19,7 @@ import logger from '../../../utils/logger.mjs';
 // Equoria-kyrqo: rate-limit the financial-mutation routes (hire + paid refresh).
 // Without this, a script could fire 50 parallel hires and even with the new
 // conditional-debit guard the wasted DB work is a DoS vector.
-import { mutationRateLimiter } from '../../../middleware/rateLimiting.mjs';
+import { mutationRateLimiter } from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import {
   getTrainerMarketplace,
   refreshTrainerMarketplace,

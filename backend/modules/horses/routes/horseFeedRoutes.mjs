@@ -25,7 +25,10 @@
  */
 
 import express from 'express';
-import { mutationRateLimiter, queryRateLimiter } from '../../../middleware/rateLimiting.mjs';
+import {
+  mutationRateLimiter,
+  queryRateLimiter,
+} from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import { authenticateToken } from '../../../middleware/auth.mjs';
 import { requireOwnership } from '../../../middleware/ownership.mjs';
 import {

@@ -2,7 +2,10 @@ import express from 'express';
 import { getTemperamentDefinitions } from '../controllers/horseController.mjs';
 import { authenticateToken } from '../../../middleware/auth.mjs';
 import { requireOwnership } from '../../../middleware/ownership.mjs';
-import { mutationRateLimiter, queryRateLimiter } from '../../../middleware/rateLimiting.mjs';
+import {
+  mutationRateLimiter,
+  queryRateLimiter,
+} from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import horseFeedRoutes from './horseFeedRoutes.mjs';
 import horseGeneticsRoutes from './horseGeneticsRoutes.mjs';
 import horseXpRoutes from './horseXpRoutes.mjs';

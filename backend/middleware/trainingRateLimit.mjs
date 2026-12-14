@@ -21,7 +21,7 @@
  * @see backend/middleware/rateLimiting.mjs for implementation details
  */
 
-import { trainingRateLimiter } from './rateLimiting.mjs';
+import { trainingRateLimiter } from './rateLimiting/rateLimiterCatalog.mjs';
 
 /**
  * Redis-backed training rate limiter

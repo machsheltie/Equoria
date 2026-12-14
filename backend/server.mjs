@@ -25,7 +25,7 @@ import logger from './utils/logger.mjs';
 import { initializeCronJobs, stopCronJobs } from './services/cronJobService.mjs';
 import prisma from '../packages/database/prismaClient.mjs';
 import { shutdownMemoryManagement } from './services/memoryResourceManagementService.mjs';
-import { closeRedis } from './middleware/rateLimiting.mjs';
+import { closeRedis } from './middleware/rateLimiting/redisLifecycle.mjs';
 import { closeRedisConnection } from './utils/cacheHelper.mjs';
 import { checkAndAlertMultiInstance } from './utils/sseMultiInstanceGuard.mjs';
 import { preloadBreedProfiles, assertBreedProfilesLoaded } from './modules/horses/index.mjs';

@@ -23,7 +23,7 @@ import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
 import { getHorseCompetitionHistory } from '../controllers/horseController.mjs';
 import { authenticateToken } from '../../../middleware/auth.mjs';
 import { requireOwnership } from '../../../middleware/ownership.mjs';
-import { queryRateLimiter } from '../../../middleware/rateLimiting.mjs';
+import { queryRateLimiter } from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 
 const router = express.Router();
 

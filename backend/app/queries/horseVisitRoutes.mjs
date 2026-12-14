@@ -10,7 +10,7 @@
  */
 import express from 'express';
 import { authenticateToken } from '../../middleware/auth.mjs';
-import { queryRateLimiter } from '../../middleware/rateLimiting.mjs';
+import { queryRateLimiter } from '../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 // Request validators are HTTP-layer helpers the horses barrel does not export
 // (Equoria-q4uem.4 ruling 4); the application layer imports them directly.
 import {

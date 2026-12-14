@@ -46,7 +46,7 @@ import express from 'express';
 
 import { authenticateToken } from '../../../middleware/auth.mjs';
 import { requireOwnership } from '../../../middleware/ownership.mjs';
-import { mutationRateLimiter } from '../../../middleware/rateLimiting.mjs';
+import { mutationRateLimiter } from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import logger from '../../../utils/logger.mjs';
 import { renameHorseById } from '../services/renameHorseService.mjs';
 import {

@@ -61,8 +61,11 @@ import {
 import { createRouteJsonBodyLimit } from './middleware/routeJsonBodyLimit.mjs';
 
 // Redis rate limiting (createRateLimiter for the global API limiter).
-// mutationRateLimitMaxByEnv is imported only for the boot-log below.
-import { createRateLimiter, mutationRateLimitMaxByEnv } from './middleware/rateLimiting.mjs';
+// The lifecycle dependencies are injected explicitly; the catalog owns named
+// limiter policy and the factory owns generic middleware behavior.
+import { createRateLimiter } from './middleware/rateLimiting/rateLimiterFactory.mjs';
+import { getRedisRateLimiterDependencies } from './middleware/rateLimiting/redisLifecycle.mjs';
+import { mutationRateLimitMaxByEnv } from './middleware/rateLimiting/rateLimiterCatalog.mjs';
 // resolveE2eRateLimitMax / applyE2eRateLimitOverride (Equoria-jz9v2): honor an
 // EXPLICIT E2E-only ceiling override in non-prod envs without touching
 // rateLimitMaxByEnv. createRateLimiter applies the override to EVERY limiter
@@ -211,16 +214,19 @@ const rateLimitMaxByEnv = {
 // deploy leaves E2E_RATE_LIMIT_MAX unset ⇒ identical behavior to today (beta
 // 3000, prod 100). It is a scoped calibration, not a bypass — the limiter
 // still fires at the (high, finite) overridden ceiling.
-const apiLimiter = createRateLimiter({
-  windowMs: 15 * 60 * 1000,
-  max: resolveE2eRateLimitMax({
-    nodeEnv: process.env.NODE_ENV,
-    envValue: process.env.E2E_RATE_LIMIT_MAX,
-    configuredMax: rateLimitMaxByEnv[process.env.NODE_ENV] ?? 10000,
-  }),
-  keyPrefix: 'rl:global',
-  useEnvOverride: false, // Don't let tests override the global limit
-});
+const apiLimiter = createRateLimiter(
+  {
+    windowMs: 15 * 60 * 1000,
+    max: resolveE2eRateLimitMax({
+      nodeEnv: process.env.NODE_ENV,
+      envValue: process.env.E2E_RATE_LIMIT_MAX,
+      configuredMax: rateLimitMaxByEnv[process.env.NODE_ENV] ?? 10000,
+    }),
+    keyPrefix: 'rl:global',
+    useEnvOverride: false, // Don't let tests override the global limit
+  },
+  getRedisRateLimiterDependencies(),
+);
 
 app.use('/api/', apiLimiter);
 

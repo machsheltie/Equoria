@@ -22,7 +22,10 @@ import express from 'express';
 import { body, param, validationResult } from 'express-validator';
 import auth from '../../../middleware/auth.mjs';
 import { requireOwnership } from '../../../middleware/ownership.mjs';
-import { mutationRateLimiter, queryRateLimiter } from '../../../middleware/rateLimiting.mjs';
+import {
+  mutationRateLimiter,
+  queryRateLimiter,
+} from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import logger from '../../../utils/logger.mjs';
 import { parsePaginationParams, buildPaginatedResponse } from '../../../utils/paginationHelper.mjs';
 import { markUserResultsViewed } from '../services/resultModelService.mjs';

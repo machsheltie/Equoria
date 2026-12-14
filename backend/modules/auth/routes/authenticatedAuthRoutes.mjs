@@ -16,7 +16,7 @@ import {
   sanitizeRequestData,
 } from '../../../middleware/validationErrorHandler.mjs';
 import { authRateLimiter } from '../../../middleware/authRateLimiter.mjs';
-import { profileRateLimiter } from '../../../middleware/rateLimiting.mjs';
+import { profileRateLimiter } from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import { allowOnlyBodyFields } from '../../../middleware/bodyFieldAllowList.mjs';
 import * as authController from '../controllers/authController.mjs';
 import { strongPasswordChain } from '../validators/strongPasswordChain.mjs';

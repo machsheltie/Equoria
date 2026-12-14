@@ -30,7 +30,7 @@
  */
 
 import express from 'express';
-import { queryRateLimiter } from '../../../middleware/rateLimiting.mjs';
+import { queryRateLimiter } from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import { requireOwnership } from '../../../middleware/ownership.mjs';
 import { getConformation, getGaits, getGenetics } from '../controllers/horseController.mjs';
 import logger from '../../../utils/logger.mjs';

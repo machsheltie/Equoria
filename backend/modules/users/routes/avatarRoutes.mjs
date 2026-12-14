@@ -12,7 +12,7 @@
  */
 
 import express from 'express';
-import { profileRateLimiter } from '../../../middleware/rateLimiting.mjs';
+import { profileRateLimiter } from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import { getOwnAvatar, saveAvatar } from '../services/avatarSaveService.mjs';
 import { toClientCatalog } from '../rules/avatarCatalogView.mjs';
 

@@ -18,7 +18,10 @@ import { getPublicPlayerProfileByUsername } from '../services/publicPlayerProfil
 import { refuseAccountDeletion } from '../controllers/gdprAccountController.mjs';
 import { authenticateToken } from '../../../middleware/auth.mjs';
 import { requireSelfAccess } from '../../../middleware/ownership.mjs';
-import { queryRateLimiter, mutationRateLimiter } from '../../../middleware/rateLimiting.mjs';
+import {
+  queryRateLimiter,
+  mutationRateLimiter,
+} from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import { parsePaginationParams } from '../../../utils/paginationHelper.mjs';
 import logger from '../../../utils/logger.mjs';
 

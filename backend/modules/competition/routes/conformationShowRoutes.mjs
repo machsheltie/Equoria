@@ -18,7 +18,10 @@
 
 import express from 'express';
 import { body, param, validationResult } from 'express-validator';
-import { queryRateLimiter, mutationRateLimiter } from '../../../middleware/rateLimiting.mjs';
+import {
+  queryRateLimiter,
+  mutationRateLimiter,
+} from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import { requireOwnership } from '../../../middleware/ownership.mjs';
 // Equoria-jk9oj.2: declare auth at the router that OWNS these mutations rather
 // than inferring it from the authRouter mount comment. Idempotent with the

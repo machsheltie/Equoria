@@ -7,7 +7,7 @@
 import express from 'express';
 import { param, validationResult } from 'express-validator';
 import { authenticateToken } from '../../../middleware/auth.mjs';
-import { mutationRateLimiter } from '../../../middleware/rateLimiting.mjs';
+import { mutationRateLimiter } from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import {
   getUserSalaryCost,
   getGroomPayStatusHandler,
