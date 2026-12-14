@@ -48,6 +48,13 @@ projects) + Playwright (`playwright.config.ts`, beta gate:
     closing it, write a handoff note to `Equoria-Vault/06_Handoffs/` and
     start fresh from it. Search large files and logs instead of opening them
     whole. Details: `Equoria-Vault/02_Projects/Antigravity_Session_Hygiene.md`.
+  - **Handoffs say what done looks like (every agent):** every handoff note
+    has a **Done when** table listing each point the next agent must address
+    (each next step, each review or audit concern, each question), with its
+    status: `done` with where, `open`, or `not doing` with the reason. When
+    you answer another agent's handoff, carry every one of its points into
+    your table and never drop one silently. Work is not finished while an
+    item is `open` (Stacey, 2026-12-14).
   - Never review your own work: a change you made gets its adversarial
     review from a different agent.
 - **Claude Code (Fable 5): IMPLEMENTER.** Your full operating instructions
