@@ -44,18 +44,18 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.40, "star": 0.22, "strip": 0.16, "blaze": 0.08, "snip": 0.14},
+    "face": {"none": 0.645, "star": 0.355},
     "legsGeneralProbability": 0.35,
     "legSpecificProbabilities": {
-      "coronet": 0.35, "pastern": 0.32, "sock": 0.20, "stocking": 0.13
+      "coronet": 0.402, "pastern": 0.368, "sock": 0.23
     },
     "maxLegsMarked": 4
   },
   "booleanModifiersPrevalence": {
-    "sooty": 0.30,
-    "flaxen": 0.10,
-    "pangare": 0.18,
-    "rabicano": 0.06
+    "sooty": 0.0,
+    "flaxen": 0.0,
+    "pangare": 0.0,
+    "rabicano": 0.0
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
@@ -69,7 +69,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143}
   },
   "advancedMarkingsBias": {
-    "bloodyShoulderProbabilityMultiplier": 1.0,
+    "bloodyShoulderProbabilityMultiplier": 0.0,
     "snowflakeProbabilityMultiplier": 0.0,
     "frostProbabilityMultiplier": 0.0
   },

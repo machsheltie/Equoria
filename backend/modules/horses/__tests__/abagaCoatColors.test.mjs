@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { generateMarkings } from '../services/markingGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -113,5 +114,83 @@ describe('Abaga coat colors (Equoria-5okvg)', () => {
       ['black', 'chocolate', 'dark', 'light', 'mahogany', 'sealskin', 'standard'].sort(),
     );
     expect(new Set(Object.values(profile.shadeBias['Seal Brown'])).size).toBe(1);
+  });
+});
+
+describe('Abaga markings and modifiers (Q-DESK-646 B, Equoria-h25uq)', () => {
+  let profile;
+  const markingRolls = 20000;
+  const faceCounts = new Map();
+  const legCounts = new Map();
+  const activeAdvanced = new Set();
+  const activeModifiers = new Set();
+
+  beforeAll(() => {
+    ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Abaga.txt'));
+    const rng = seededRng(20261217);
+    for (let i = 0; i < markingRolls; i++) {
+      const genotype = generateGenotype(profile, rng);
+      const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+      const markings = generateMarkings(profile, phenotype.colorName, rng, genotype);
+      faceCounts.set(markings.faceMarking, (faceCounts.get(markings.faceMarking) ?? 0) + 1);
+      for (const leg of Object.values(markings.legMarkings)) {
+        legCounts.set(leg, (legCounts.get(leg) ?? 0) + 1);
+      }
+      for (const [flag, present] of Object.entries(markings.advancedMarkings)) {
+        if (present) {
+          activeAdvanced.add(flag);
+        }
+      }
+      for (const [flag, present] of Object.entries(markings.modifiers)) {
+        if (present) {
+          activeModifiers.add(flag);
+        }
+      }
+    }
+  });
+
+  it('restricts face markings to none and star only, normalized to 1', () => {
+    expect(Object.keys(profile.markingBias.face).sort()).toEqual(['none', 'star']);
+    expect(profile.markingBias.face.none).toBeCloseTo(0.645, 10);
+    expect(profile.markingBias.face.star).toBeCloseTo(0.355, 10);
+    expect(Object.values(profile.markingBias.face).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
+  });
+
+  it('restricts leg markings to low white (coronet, pastern, sock) without stocking', () => {
+    expect(profile.markingBias.legsGeneralProbability).toBe(0.35);
+    expect(profile.markingBias.maxLegsMarked).toBe(4);
+    expect(Object.keys(profile.markingBias.legSpecificProbabilities).sort()).toEqual(['coronet', 'pastern', 'sock']);
+    expect(profile.markingBias.legSpecificProbabilities.coronet).toBeCloseTo(0.402, 10);
+    expect(profile.markingBias.legSpecificProbabilities.pastern).toBeCloseTo(0.368, 10);
+    expect(profile.markingBias.legSpecificProbabilities.sock).toBeCloseTo(0.23, 10);
+    expect(Object.values(profile.markingBias.legSpecificProbabilities).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
+  });
+
+  it('sets all booleanModifiersPrevalence and advancedMarkingsBias weights to 0.0', () => {
+    expect(profile.booleanModifiersPrevalence).toEqual({
+      sooty: 0,
+      flaxen: 0,
+      pangare: 0,
+      rabicano: 0,
+    });
+    expect(profile.advancedMarkingsBias).toEqual({
+      bloodyShoulderProbabilityMultiplier: 0,
+      snowflakeProbabilityMultiplier: 0,
+      frostProbabilityMultiplier: 0,
+    });
+  });
+
+  it('never rolls extensive face white (strip, blaze, snip) or stockings, ticking, or extra coat modifiers', () => {
+    expect([...faceCounts.keys()].sort()).toEqual(['none', 'star']);
+    for (const forbidden of ['strip', 'blaze', 'snip']) {
+      expect(faceCounts.get(forbidden) ?? 0).toBe(0);
+    }
+    expect([...legCounts.keys()].sort()).toEqual(['coronet', 'none', 'pastern', 'sock']);
+    expect(legCounts.get('stocking') ?? 0).toBe(0);
+    expect([...activeAdvanced]).toEqual([]);
+    expect([...activeModifiers]).toEqual([]);
+
+    expect(Math.abs((faceCounts.get('none') ?? 0) / markingRolls - 0.645)).toBeLessThan(0.02);
+    expect(Math.abs((faceCounts.get('star') ?? 0) / markingRolls - 0.355)).toBeLessThan(0.02);
   });
 });
