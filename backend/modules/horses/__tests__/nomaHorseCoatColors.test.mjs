@@ -28,7 +28,13 @@ import { inheritColorGenotype } from '../services/breedingColorInheritanceServic
 const file = new URL('../../../data/breeds/Noma horse.txt', import.meta.url);
 const { name, profile } = parseBreedSourceFile(readFileSync(file, 'utf8'), 'Noma horse.txt');
 
-const rolls = 100000;
+// Stream sizes keep every tolerance at about 3.8 standard deviations of the sampling error or more, so any seed
+// passes (a seed was never picked to fit): grey 37 (family 0.3) needs about 355000 whole-breed rolls, red chestnut
+// 10.584 (shade 0.15) about 580000, and black 50 on the forced stream (0.3) about 380000. A full 4 deviations would
+// need 414000 / 673000 / 444000 rolls and push the file past its 90 second budget.
+const familyRolls = 380000;
+const shadeRolls = 600000;
+const forcedRolls = 400000;
 const familyTolerance = 0.3;
 const shadeTolerance = 0.15;
 const sealBrownNames = [
@@ -54,7 +60,7 @@ const forbiddenFlags = [
   'isDun',
 ];
 
-const roll = (rollProfile, seed) => {
+const roll = (rollProfile, seed, rolls) => {
   const rng = seededRng(seed);
   const counts = {};
   const flags = new Set();
@@ -69,7 +75,8 @@ const roll = (rollProfile, seed) => {
   }
   return { counts, flags };
 };
-const share = (counts, names) => (names.reduce((sum, key) => sum + (counts[key] ?? 0), 0) / rolls) * 100;
+const share = (counts, names) => (names.reduce((sum, key) => sum + (counts[key] ?? 0), 0) / total(counts)) * 100;
+const total = counts => Object.values(counts).reduce((sum, value) => sum + value, 0);
 const greyNames = counts => Object.keys(counts).filter(key => key.endsWith('Grey'));
 const within = (counts, names, percent, tolerance) =>
   expect([names, Math.abs(share(counts, names) - percent) < tolerance]).toEqual([names, true]);
@@ -111,7 +118,7 @@ describe('Noma horse founder coats (Equoria-kea7f)', () => {
   });
 
   it('rolls the families at the targets: grey 37, chestnut 26.46, black 18.27, bay and seal brown 18.27', () => {
-    const { counts, flags } = roll(profile, 20261214);
+    const { counts, flags } = roll(profile, 20261214, familyRolls);
     within(counts, greyNames(counts), 37, familyTolerance);
     within(counts, chestnutNames, 26.46, familyTolerance);
     within(counts, blackNames, 18.27, familyTolerance);
@@ -120,10 +127,10 @@ describe('Noma horse founder coats (Equoria-kea7f)', () => {
     const known = new Set([...bayNames, ...sealBrownNames, ...chestnutNames, ...blackNames]);
     expect(Object.keys(counts).filter(key => !known.has(key) && !key.endsWith('Grey'))).toEqual([]);
     expect([...flags]).toEqual([]);
-  });
+  }, 46000);
 
   it('rolls each bay, chestnut and black shade at its share of the whole breed', () => {
-    const { counts } = roll(profile, 20261217);
+    const { counts } = roll(profile, 20261217, shadeRolls);
     within(counts, ['Golden Bay'], 4.4725, shadeTolerance);
     within(counts, ['Standard Bay'], 5.9633, shadeTolerance);
     within(counts, ['Mahogany Bay'], 4.4725, shadeTolerance);
@@ -132,14 +139,14 @@ describe('Noma horse founder coats (Equoria-kea7f)', () => {
     within(counts, ['Dark Chestnut', 'Liver Chestnut'], 7.938, shadeTolerance);
     within(counts, ['Nonfading Black'], 9.135, shadeTolerance);
     within(counts, ['Fading Black'], 9.135, shadeTolerance);
-  });
+  }, 72000);
 
   it('rolls the seal brown family and each of its shades on a forced non-grey, non-red stream', () => {
     // Forced loci: every horse is E/E and g/g, so the Agouti weights alone decide Black, Bay and Seal Brown.
     const forced = JSON.parse(JSON.stringify(profile));
     forced.alleleWeights.E_Extension = { 'E/E': 1 };
     forced.alleleWeights.G_Gray = { 'g/g': 1 };
-    const { counts } = roll(forced, 20261216);
+    const { counts } = roll(forced, 20261216, forcedRolls);
     within(counts, blackNames, 50, familyTolerance);
     within(counts, bayNames, 40.8, familyTolerance);
     within(counts, sealBrownNames, 9.2, 0.2);
@@ -151,7 +158,7 @@ describe('Noma horse founder coats (Equoria-kea7f)', () => {
       expect(counts[absent] ?? 0).toBe(0);
     }
     expect(greyNames(counts)).toEqual([]);
-  });
+  }, 46000);
 
   it('allows two single-copy Grey parents to foal a two-copy Grey that rolls as a Grey coat', () => {
     const carrier = { E_Extension: 'E/e', A_Agouti: 'A/a', G_Gray: 'G/g' };
