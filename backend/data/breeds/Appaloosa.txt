@@ -1,3 +1,16 @@
+-- Equoria-62z0l (Q-DESK-683, Dot batch 03). White-marking gene carrier rates, Appaloosa.
+-- Source: Avila et al. 2022 commercial coat-test cohort (221 Appaloosas). Owners test flashy horses, so
+-- the cohort overstates each rate and the founder rate may not exceed the cohort's exact one-sided
+-- 95 percent upper limit; Dot found no estimate of the testing bias, so where the old rate was above
+-- that limit it is set to the limit (the most the sample cannot rule out), and where it was already
+-- below the cohort figure it is left alone.
+--   Sabino 1: 0 of 221 carry it (limit 1.35 percent); SB1/n 0.08 -> 0.0135.
+--   Frame Overo: 1 of 221 (0.45 percent, limit 2.13 percent); O/n 0.03 -> 0.0213.
+--   Splash White 1: 12 of 204 any copy (5.88 percent) in the cohort; SW1/n 0.03 is already below it,
+--     so it stays. No SW1/SW1 weight (1 of 204 observed) is added.
+-- Not changed (Dot: no breed-wide estimate): W20 (68 of 221 in the cohort, no testing-bias
+-- correction), Leopard Complex and Pattern 1 (pattern genes, not white-marking genes; the cohort shows
+-- 192 of 221 and 92 of 221 any copy and is not a visible sub-pattern mix).
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Appaloosa', 'Western Pleasure', $json${
   "allowedAlleles": {
@@ -33,8 +46,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Rn_Roan": {"rn/rn": 0.88, "Rn/rn": 0.10, "Rn/Rn": 0.02},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
-    "O_FrameOvero": {"n/n": 0.97, "O/n": 0.03},
-    "SB1_Sabino1": {"n/n": 0.92, "SB1/n": 0.08},
+    "O_FrameOvero": {"n/n": 0.9787, "O/n": 0.0213},
+    "SB1_Sabino1": {"n/n": 0.9865, "SB1/n": 0.0135},
     "SW_SplashWhite": {"n/n": 0.97, "SW1/n": 0.03},
     "LP_LeopardComplex": {"lp/lp": 0.20, "LP/lp": 0.55, "LP/LP": 0.25},
     "PATN1_Pattern1": {"patn1/patn1": 0.40, "PATN1/patn1": 0.45, "PATN1/PATN1": 0.15},
