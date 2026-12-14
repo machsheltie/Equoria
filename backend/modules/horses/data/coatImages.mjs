@@ -148,6 +148,24 @@ const saddlebredColors = {
   'Ivory Champagne': 'ivorychampagne',
   // Owner added these portraits 2026-10-30 (q320).
   'Classic Palomino': 'classicpalomino',
+  // Owner 2026-12-10/14 (Equoria-ml2mc, Q-DESK-644): Saddlebreds carry silver. Until the owner's
+  // own silver art exists, each silver color borrows the portrait of the same color without silver
+  // (Silver Seal the Dark Seal Brown, as Standard Seal Brown does). When her art arrives, point
+  // these at the new image names; horses created before then keep the portrait they rolled.
+  'Silver Bay': 'standardbay',
+  'Silver Black': 'nonfadingblack',
+  'Silver Buckskin': 'classicbuckskin',
+  'Silver Seal': 'darksealbrown',
+  'Silver Smoky Black': 'smokyblack',
+  'Silver Perlino': 'perlino',
+  'Silver Smoky Cream': 'smokycream',
+  'Silver Amber Champagne': 'amberchampagne',
+  'Silver Classic Champagne': 'classsicchampagne',
+  'Silver Sable Champagne': 'sablechampagne',
+  'Silver Amber Cream Champagne': 'ambercreamchampagne',
+  'Silver Classic Cream Champagne': 'classiccreamchampagne',
+  'Silver Sable Cream Champagne': 'sablecreamchampagne',
+  'Silver Ivory Champagne': 'ivorychampagne',
 };
 
 export const coatImages = Object.freeze({
