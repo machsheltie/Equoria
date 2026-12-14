@@ -46,6 +46,22 @@ const carriesWeighted = (profile, allele) =>
 
 const isSealBased = colorName => /Seal/.test(colorName);
 
+// Q-DESK-751 (Stacey, 2026-12-14; authorises this change to an existing test): a breed whose founders
+// are always dominant white (every allowed W_DominantWhite pair carries W4, no non-white pair can
+// roll) cannot show a seal brown founder, because the white hides the coat. It keeps its At alleles
+// (every other assertion in this file still covers it); only the visible founder roll is exempt, and
+// there the non-white allele is forced, as E is forced for a chestnut-only breed, so the real
+// generator and color engine still prove seal brown can appear in a non-white descendant.
+const isAlwaysWhite = profile => {
+  const allowed = profile.allowedAlleles.W_DominantWhite ?? [];
+  const weights = Object.entries(profile.alleleWeights?.W_DominantWhite ?? {});
+  return (
+    allowed.length > 0 &&
+    allowed.every(pair => alleles(pair).includes('W4')) &&
+    weights.filter(([, weight]) => weight > 0).every(([pair]) => alleles(pair).includes('W4'))
+  );
+};
+
 describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672)', () => {
   const profiles = new Map();
   let bayBreeds;
@@ -180,8 +196,13 @@ describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672
   it('every bay breed rolls a seal brown horse through the real generator and color engine', () => {
     const never = [];
     const chestnutOnly = [];
+    const alwaysWhite = [];
     for (const name of bayBreeds) {
       const profile = profiles.get(name);
+      const whiteFounders = isAlwaysWhite(profile);
+      if (whiteFounders) {
+        alwaysWhite.push(name);
+      }
       const showsBlackPigment = (profile.allowedAlleles.E_Extension ?? []).some(pair => alleles(pair).includes('E'));
       if (!showsBlackPigment) {
         chestnutOnly.push(name);
@@ -195,6 +216,11 @@ describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672
           // inherits E from a black-based parent of another breed.
           genotype.E_Extension = 'E/e';
         }
+        if (whiteFounders) {
+          // Q-DESK-751: the white founder shows white, never seal; its non-white descendant
+          // (w/w) shows the At it carries.
+          genotype.W_DominantWhite = 'w/w';
+        }
         found = isSealBased(calculateBreedPhenotype(genotype, profile, rng).colorName);
       }
       if (!found) {
@@ -203,5 +229,6 @@ describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672
     }
     expect(never).toEqual([]);
     expect(chestnutOnly.sort()).toEqual(['Gidran', 'Haflinger', 'Suffolk Punch']);
+    expect(alwaysWhite.sort()).toEqual(['Camarillo White Horse']);
   });
 });
