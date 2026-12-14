@@ -70,10 +70,15 @@ describe('Paso Fino has no true dun (Equoria-lzmqh)', () => {
     expect(Object.keys(profile.alleleWeights.D_Dun)).toEqual(['nd1/nd1', 'nd1/nd2', 'nd2/nd2']);
     const total = Object.values(profile.alleleWeights.D_Dun).reduce((sum, value) => sum + value, 0);
     expect(total).toBeCloseTo(1, 12);
+    // Equoria-egmvc: the leftover dun shade tables are gone too (the color audit flags a dun shade with no D allele).
+    for (const shade of ['Grulla', 'Red Dun', 'Bay Dun']) {
+      expect(profile.shadeBias[shade]).toBeUndefined();
+    }
   });
 
   it('the database row is the seed', () => {
     expect(row.breedGeneticProfile).toEqual(profile);
+    expect(Object.keys(row.breedGeneticProfile.shadeBias).filter(name => dunNames.test(name))).toEqual([]);
   });
 
   it('no founder rolls D/nd1 and none is named a dun, Grulla or Red Dun', () => {
