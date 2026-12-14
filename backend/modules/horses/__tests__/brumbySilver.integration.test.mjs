@@ -1,0 +1,104 @@
+/**
+ * Brumby silver against the real database (Equoria-rviel, Q-DESK-762 B): one breed data set. The database row is
+ * the seed file; migration 20261217620000 turns the prior row into the seed, run twice, and leaves other rows and
+ * non-object profiles alone. Real DB (equoria_test or its private lane), no mocks.
+ */
+import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import prisma from '../../../../packages/database/prismaClient.mjs';
+import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const breedName = 'Brumby';
+const migrationSql = readFileSync(
+  join(
+    here,
+    '..',
+    '..',
+    '..',
+    '..',
+    'packages',
+    'database',
+    'prisma',
+    'migrations',
+    '20261217620000_brumby_silver_taffy',
+    'migration.sql',
+  ),
+  'utf8',
+);
+const { profile, defaultTrait } = parseBreedSourceFile(
+  readFileSync(join(here, '..', '..', '..', 'data', 'breeds', 'Brumby.txt'), 'utf8'),
+  'Brumby.txt',
+);
+
+// The row as it stood before this bead (the old contract).
+const priorProfile = () => {
+  const previous = JSON.parse(JSON.stringify(profile));
+  previous.allowedAlleles.Z_Silver = ['n/n'];
+  previous.alleleWeights.Z_Silver = { 'n/n': 1 };
+  for (const key of Object.keys(previous.shadeBias).filter(name => name.startsWith('Silver '))) {
+    delete previous.shadeBias[key];
+  }
+  return previous;
+};
+
+describe('Brumby silver in the real database (Equoria-rviel)', () => {
+  let row;
+
+  beforeAll(async () => {
+    row = await prisma.breed.findUnique({
+      where: { name: breedName },
+      select: { id: true, name: true, defaultTrait: true, breedGeneticProfile: true },
+    });
+    if (!row) {
+      throw new Error(`Breed "${breedName}" is missing from the database.`);
+    }
+  }, 60000);
+
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  it('the database row is the seed file: same profile, same default discipline', () => {
+    expect(row.breedGeneticProfile).toEqual(profile);
+    expect(row.defaultTrait).toBe(defaultTrait);
+  });
+
+  it('stores silver carriers at 1 in 500 and the silver shade sets', () => {
+    const stored = row.breedGeneticProfile;
+    expect(stored.allowedAlleles.Z_Silver).toEqual(['n/n', 'Z/n']);
+    expect(stored.alleleWeights.Z_Silver).toEqual({ 'n/n': 0.998, 'Z/n': 0.002 });
+    expect(stored.shadeBias['Silver Bay']).toEqual({ light: 0.3, 'brushed bronze': 0.4, burnished: 0.3 });
+    expect(stored.shadeBias['Silver Grulla']).toEqual({ icy: 0.3, gunmetal: 0.4, shadow: 0.3 });
+    expect(stored.alleleWeights.G_Gray).toEqual({ 'g/g': 0.85, 'G/g': 0.13, 'G/G': 0.02 });
+  });
+
+  it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
+    await prisma.$transaction(async tx => {
+      await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
+      await tx.$executeRaw`INSERT INTO "breeds" VALUES
+        (${breedName}, ${JSON.stringify(priorProfile())}::jsonb), ('otherBreed', '{}'::jsonb)`;
+      for (let pass = 0; pass < 2; pass++) {
+        const changed = await tx.$executeRawUnsafe(migrationSql);
+        expect(changed).toBe(pass === 0 ? 1 : 0);
+        const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
+        expect(rows).toEqual([
+          { name: breedName, breedGeneticProfile: profile },
+          { name: 'otherBreed', breedGeneticProfile: {} },
+        ]);
+      }
+    });
+  });
+
+  it('leaves a profile with no object sections untouched', async () => {
+    await prisma.$transaction(async tx => {
+      await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
+      await tx.$executeRaw`INSERT INTO "breeds" VALUES
+        (${breedName}, NULL), (${breedName}, 'null'::jsonb), (${breedName}, '[]'::jsonb), (${breedName}, '"legacy"'::jsonb),
+        (${breedName}, '{"shadeBias": null}'::jsonb)`;
+      expect(await tx.$executeRawUnsafe(migrationSql)).toBe(0);
+    });
+  });
+});
