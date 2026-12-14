@@ -63,3 +63,7 @@ export {
   grantInventoryItemTx,
   InventoryGrantRefusedError,
 } from './inventory/services/inventoryGrant.mjs';
+
+// Equoria-m1wpx (owner ruling Q-DESK-661): owed weekly rewards are granted automatically by
+// the nightly job (services/jobs/owedWeeklyRewardsJob.mjs).
+export { grantOwedWeeklyRewards } from './inventory/services/weeklyRewardClaim.mjs';

@@ -33,6 +33,7 @@ import { describe, it, expect, afterEach } from '@jest/globals';
 import { cronJobRegistry } from '../services/jobs/index.mjs';
 import { runSalaryProcessing } from '../services/jobs/weeklySalariesJob.mjs';
 import { runTokenCleanup } from '../services/jobs/tokenCleanupJob.mjs';
+import { runOwedWeeklyRewards } from '../services/jobs/owedWeeklyRewardsJob.mjs';
 import { runFoalingJobScheduled } from '../services/jobs/foalingJob.mjs';
 import { runRiderTrainerRetirement } from '../services/jobs/riderTrainerRetirementJob.mjs';
 import cronJobService from '../services/cronJobs.mjs';
@@ -116,6 +117,13 @@ const expectedJobs = [
   // Equoria-40uae: the nightly rider/trainer familiarity accrual (00:20 Eastern, a
   // free minute, early in the new game day), appended last (reorders nothing).
   { jobName: 'dailyStaffFamiliarity', schedule: '20 0 * * *', staleAfterMs: 30 * 60 * 60 * 1000 },
+  // Equoria-m1wpx (Q-DESK-661): owed weekly rewards are granted automatically, 00:35 Eastern.
+  {
+    jobName: 'owedWeeklyRewards',
+    schedule: '35 0 * * *',
+    lockKey: 'cronJobService:owedWeeklyRewards',
+    staleAfterMs: 30 * 60 * 60 * 1000,
+  },
 ];
 
 afterEach(() => {
@@ -184,6 +192,7 @@ describe('cron job registry structure (Equoria-fx4e7)', () => {
       tokenCleanup: runTokenCleanup,
       foaling: runFoalingJobScheduled,
       riderTrainerRetirement: runRiderTrainerRetirement,
+      owedWeeklyRewards: runOwedWeeklyRewards,
     };
 
     for (const job of cronJobRegistry) {

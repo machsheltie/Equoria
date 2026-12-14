@@ -149,6 +149,112 @@ export async function listOwedWeeklyRewards({ userId }) {
 }
 
 /**
+ * Write the claim row and grant the piece, inside the caller's transaction; the caller holds
+ * the player's User lock and has checked that no claim exists. The claim id is generated
+ * first so the granted record's `originRef` always names a row that exists.
+ * @returns {Promise<string>} the claim id
+ */
+async function writeWeeklyRewardClaimTx(tx, { userId, setId, rewardItemId, owedRewardId, now }) {
+  const claimId = randomUUID();
+  const inventoryRecordId = `weekly-${claimId}-${rewardItemId}`;
+  await tx.weeklyRewardClaim.create({
+    data: {
+      id: claimId,
+      setId,
+      userId,
+      rewardItemId,
+      inventoryRecordId,
+      claimedAt: now,
+      owedRewardId,
+    },
+    select: { id: true },
+  });
+  await grantInventoryItemTx(tx, {
+    userId,
+    itemId: rewardItemId,
+    origin: weeklyRewardOrigin,
+    originRef: claimId,
+    recordId: inventoryRecordId,
+  });
+  return claimId;
+}
+
+/**
+ * Grant every owed weekly reward automatically (owner ruling Q-DESK-661, 2026-12-14): a
+ * week an outage swallowed is owed once, the player never has to claim it and there is no
+ * deadline. One transaction per owed row, under the player's User lock (the first lock a
+ * claim takes), re-checking after the lock that no claim exists, so a re-run, or a player
+ * who claimed by hand first, is never paid twice. A row whose theme is not published, or
+ * whose piece is not releasable yet, waits and is granted by the first run after it is.
+ * @param {{ now?: Date, userIds?: string[] }} [input] `userIds` limits the run to those players
+ *   (a test owning its fixtures); the nightly job passes none.
+ * @returns {Promise<{ granted: number, errors: number }>}
+ */
+export async function grantOwedWeeklyRewards({ now = new Date(), userIds = null } = {}) {
+  const rows = await prisma.weeklyRewardOwed.findMany({
+    where: {
+      claim: null,
+      set: { theme: { status: 'published' } },
+      ...(userIds ? { userId: { in: userIds } } : {}),
+    },
+    select: { id: true, userId: true, set: { select: { weekKey: true, rewardItemId: true } } },
+    orderBy: [{ userId: 'asc' }, { id: 'asc' }],
+  });
+  let granted = 0;
+  let errors = 0;
+  for (const row of rows) {
+    if (!isThemeItemReleasable(row.set.rewardItemId)) {
+      continue;
+    }
+    try {
+      const paid = await withRetryableTxMapping(
+        prisma.$transaction(async tx => {
+          await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${row.userId} FOR NO KEY UPDATE`;
+          const owed = await tx.weeklyRewardOwed.findUnique({
+            where: { id: row.id },
+            select: {
+              id: true,
+              setId: true,
+              claim: { select: { id: true } },
+              set: { select: { rewardItemId: true, theme: { select: { status: true } } } },
+            },
+          });
+          if (!owed || owed.claim || owed.set.theme.status !== 'published') {
+            return false;
+          }
+          // A claim the player made by hand for this week (no owed link) also settles it.
+          const existing = await tx.weeklyRewardClaim.findFirst({
+            where: { setId: owed.setId, userId: row.userId },
+            select: { id: true },
+          });
+          if (existing) {
+            return false;
+          }
+          await writeWeeklyRewardClaimTx(tx, {
+            userId: row.userId,
+            setId: owed.setId,
+            rewardItemId: owed.set.rewardItemId,
+            owedRewardId: owed.id,
+            now,
+          });
+          return true;
+        }),
+        { message: 'Granting owed rewards is busy right now.' },
+      );
+      if (paid) {
+        granted += 1;
+      }
+    } catch (error) {
+      errors += 1;
+      logger.error(
+        `[weeklyReward] owed week ${row.set.weekKey} for user ${row.userId} not granted: ${error.message}`,
+      );
+    }
+  }
+  return { granted, errors };
+}
+
+/**
  * Claim one week's reward.
  * @param {{ userId: string, weekKey: string, now?: Date }} input
  * @returns {Promise<{ alreadyClaimed: boolean, claimId: string, week: object }>}
@@ -202,27 +308,14 @@ export async function claimWeeklyReward({ userId, weekKey, now = new Date() }) {
         });
       }
 
-      const claimId = randomUUID();
-      const inventoryRecordId = `weekly-${claimId}-${snapshot.rewardItemId}`;
-      const claim = await tx.weeklyRewardClaim.create({
-        data: {
-          id: claimId,
-          setId: snapshot.setId,
-          userId,
-          rewardItemId: snapshot.rewardItemId,
-          inventoryRecordId,
-          claimedAt: now,
-          owedRewardId: owed?.id ?? null,
-        },
-        select: { id: true },
-      });
-      await grantInventoryItemTx(tx, {
+      const claimId = await writeWeeklyRewardClaimTx(tx, {
         userId,
-        itemId: snapshot.rewardItemId,
-        origin: weeklyRewardOrigin,
-        originRef: claimId,
-        recordId: inventoryRecordId,
+        setId: snapshot.setId,
+        rewardItemId: snapshot.rewardItemId,
+        owedRewardId: owed?.id ?? null,
+        now,
       });
+      const claim = { id: claimId };
       return { alreadyClaimed: false, claimId, snapshot, claimed: claim };
     }),
     { message: 'Claiming is busy right now, please retry in a moment.' },
