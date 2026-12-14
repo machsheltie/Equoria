@@ -141,18 +141,18 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "markingBias": {
     "face": {
-      "none": 0.3,
+      "none": 0.35,
       "star": 0.24,
-      "strip": 0.16,
-      "blaze": 0.16,
-      "snip": 0.14
+      "strip": 0.14,
+      "blaze": 0.14,
+      "snip": 0.13
     },
-    "legsGeneralProbability": 0.45,
+    "legsGeneralProbability": 0.41,
     "legSpecificProbabilities": {
-      "coronet": 0.28,
-      "pastern": 0.27,
-      "sock": 0.25,
-      "stocking": 0.2
+      "coronet": 0.307,
+      "pastern": 0.296,
+      "sock": 0.275,
+      "stocking": 0.122
     },
     "maxLegsMarked": 4
   },
