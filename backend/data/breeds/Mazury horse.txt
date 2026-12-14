@@ -12,8 +12,8 @@
 -- Solved in this order: gray (G/g 0.10, hides everything under it), then the plain base pool of 90 per
 -- cent: e/e 0.3333 = 30 / 90, a/a 0.25 = 15 / 60 over the non-chestnut share. The e/e weight itself moves
 -- 5.56 points (0.2778 to 0.3333) because gray hides 10 per cent of the starters; the visible chestnut family
--- moves exactly 5. The bead lists no dun,
--- roan, cream, pinto, leopard, silver, champagne or white, so none is allowed (no white coat is allowed,
+-- moves exactly 5. The bead lists no dun, roan, cream, pinto, leopard, silver, champagne or white, so none
+-- is allowed (no white coat is allowed,
 -- so the dominant-white question Q-DESK-612 does not arise). The fit reaches every coat above, so there
 -- is no documented cost.
 --
@@ -205,7 +205,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "appearanceTendencyMeans": {
     "modelVersion": 1,
     "bayBlackDistribution": {
-      "value": 543,
+      "value": 544,
       "status": "derived"
     },
     "sooty": {
