@@ -298,6 +298,37 @@ describe('StaffServerHealth: scheduled jobs and live connections (q158)', () => 
     expect(within(jobs).getByText('Every job has finished in time.')).toBeInTheDocument();
   });
 
+  it('names the owed weekly rewards job in words, not by its code (Equoria-k0vt8)', async () => {
+    stubAll({
+      status: () =>
+        HttpResponse.json({
+          jobStatus: {
+            serviceRunning: true,
+            totalJobs: 1,
+            jobs: { owedWeeklyRewards: { running: false, scheduled: true } },
+          },
+        }),
+      health: () =>
+        HttpResponse.json({
+          jobHealth: {
+            serviceRunning: true,
+            now: jobHealth.now,
+            anyStale: false,
+            jobs: { owedWeeklyRewards: { ...jobHealth.jobs.nightlyShowExecution, recentRuns: [] } },
+          },
+        }),
+    });
+    renderPanel();
+
+    const jobs = await screen.findByRole('region', { name: 'Scheduled jobs' });
+    expect(
+      await within(jobs).findByRole('listitem', {
+        name: 'Granting weekly rewards owed after an outage',
+      })
+    ).toBeInTheDocument();
+    expect(within(jobs).queryByText(/owedWeeklyRewards/)).not.toBeInTheDocument();
+  });
+
   it('shows an error for the jobs and for the connections on their own, and Try Again reads again', async () => {
     let healthCalls = 0;
     stubAll({

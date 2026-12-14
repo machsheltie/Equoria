@@ -63,7 +63,7 @@ const run = (...labels) => grantOwedWeeklyRewards({ userIds: labels.map(label =>
 beforeAll(async () => {
   await removeLeftoverWeeklyFixtures(prisma, publishedMonth);
   await removeLeftoverWeeklyFixtures(prisma, draftMonth);
-  for (const label of ['owed', 'twice', 'hand', 'none']) {
+  for (const label of ['owed', 'twice', 'hand', 'none', 'race']) {
     players[label] = await makePlayer(label);
   }
   const published = await prisma.seasonalTheme.create({
@@ -109,7 +109,7 @@ beforeAll(async () => {
   });
   timeBackId = timeBack.id;
   timeBackIds.push(timeBack.id);
-  for (const label of ['owed', 'twice', 'hand']) {
+  for (const label of ['owed', 'twice', 'hand', 'race']) {
     for (const setId of setIds) {
       await prisma.weeklyRewardOwed.create({
         data: { setId, userId: players[label].id, timeBackId },
@@ -176,5 +176,24 @@ describe('owed weekly rewards are granted without a claim', () => {
     });
     expect(await run('none')).toEqual({ granted: 1, errors: 0 });
     expect(await inventoryOf(players.none.id)).toHaveLength(1);
+  });
+
+  it('a hand claim racing the job for the same week pays that week once', async () => {
+    const [claimed] = await Promise.all([claimWeeklyReward({ userId: players.race.id, weekKey: weekA }), run('race')]);
+    expect(typeof claimed.alreadyClaimed).toBe('boolean');
+    // Whichever won, the loser found the claim and paid nothing: each week at most once, and
+    // week A exactly once (the draft week may already be published by an earlier test).
+    const claims = await claimsOf(players.race.id);
+    const weekClaims = await prisma.weeklyRewardClaim.findMany({
+      where: { userId: players.race.id },
+      select: { set: { select: { weekKey: true } } },
+    });
+    const weekKeysClaimed = weekClaims.map(c => c.set.weekKey);
+    expect(new Set(weekKeysClaimed).size).toBe(weekKeysClaimed.length);
+    expect(weekKeysClaimed.filter(key => key === weekA)).toHaveLength(1);
+    expect(weekKeysClaimed).toEqual(expect.arrayContaining([weekA, weekB]));
+    expect(claims.every(claim => claim.owedRewardId !== null)).toBe(true);
+    expect(await inventoryOf(players.race.id)).toHaveLength(claims.length);
+    expect(await run('race')).toEqual({ granted: 0, errors: 0 });
   });
 });

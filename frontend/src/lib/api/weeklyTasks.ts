@@ -38,18 +38,9 @@ export interface WeeklyTaskWeek {
   unlocked: boolean;
   reward: WeeklyReward | null;
   claimed: boolean;
-  /** ISO time the reward stops being claimable (an owed reward never closes). */
+  /** ISO time the reward stops being claimable. */
   claimClosesAt: string;
-  owed: boolean;
   claimOpen: boolean;
-}
-
-/** A week an outage took whole: owed once, claimable until it is claimed. */
-export interface OwedWeeklyReward {
-  weekKey: string;
-  themeName: string;
-  reward: WeeklyReward;
-  claimable: boolean;
 }
 
 export interface WeeklyTasksResponse {
@@ -59,7 +50,6 @@ export interface WeeklyTasksResponse {
   /** The Monday key of the week before, whose reward may still be open. */
   previousWeekKey: string;
   week: WeeklyTaskWeek | null;
-  owedWeeks: OwedWeeklyReward[];
 }
 
 export interface WeeklyClaimResponse {

@@ -210,18 +210,22 @@ describe('An outage and the weekly reward owed', () => {
   }, 120_000);
 
   it('lets the owed reward be claimed once through the claim path, past the old deadline, with the claim id as provenance', async () => {
-    // The week shows as owed and open, though its deadline passed and no task was done.
+    // Old contract (Q-DESK-581): the view said the week was owed and open (`owed: true`,
+    // `claimOpen: true`). Q-DESK-661 (Equoria-k0vt8): players are never offered an owed week;
+    // the nightly job grants it, so the view carries no owed flag and no open claim. The claim
+    // route itself still pays an owed week once (below), which is what keeps a hand claim and
+    // the job from ever paying one week twice.
     const owedView = await viewOf(players.lost, firstWeek);
     expect(owedView.status).toBe(200);
     expect(owedView.body.data.week).toMatchObject({
-      owed: true,
       claimed: false,
-      claimOpen: true,
+      claimOpen: false,
       unlocked: false,
       doneCount: 0,
     });
+    expect(owedView.body.data.week).not.toHaveProperty('owed');
     const lateView = await viewOf(players.newcomer, firstWeek);
-    expect(lateView.body.data.week).toMatchObject({ owed: false, claimOpen: false });
+    expect(lateView.body.data.week).toMatchObject({ claimOpen: false });
 
     const first = await claimOf(players.lost, firstWeek);
     expect(first.status).toBe(200);

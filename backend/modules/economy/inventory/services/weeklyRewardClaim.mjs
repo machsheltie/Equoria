@@ -15,7 +15,9 @@
  *  4. the unlock count and the deadline are checked, unless the week is owed to the player
  *     (Q-DESK-581: an outage covered the whole week; the time-back wrote a WeeklyRewardOwed
  *     row). An owed reward has no progress to show and no deadline; it is paid once, and the
- *     claim row names the owed row, so the owed row can no longer be deleted;
+ *     claim row names the owed row, so the owed row can no longer be deleted. Players are
+ *     never offered this (Q-DESK-661): grantOwedWeeklyRewards, the nightly job, pays it, and
+ *     this path only keeps a hand claim and the job from ever paying one week twice;
  *  5. the claim id is generated before the grant, the claim row (unique per player and
  *     week) is inserted, and the tack is granted with `originRef` = the claim id, so
  *     the granted record always names a row that exists (and the fixture-purge seam's
@@ -69,7 +71,7 @@ const isReleased = snapshot =>
   snapshot.themePublished && isThemeItemReleasable(snapshot.rewardItemId);
 
 /** The player-facing view of one week: authored labels only, never kinds or ids. */
-function describeWeek(snapshot, claim, now, owed = null) {
+function describeWeek(snapshot, claim, now) {
   const { progress } = snapshot;
   return {
     weekKey: snapshot.weekKey,
@@ -87,9 +89,7 @@ function describeWeek(snapshot, claim, now, owed = null) {
     reward: rewardPiece(snapshot.rewardItemId),
     claimed: Boolean(claim),
     claimClosesAt: snapshot.claimClosesAt,
-    // A week the outage took is owed once and stays open until it is claimed.
-    owed: Boolean(owed) && !claim,
-    claimOpen: (Boolean(owed) && !claim) || now.getTime() < snapshot.claimClosesAt.getTime(),
+    claimOpen: now.getTime() < snapshot.claimClosesAt.getTime(),
   };
 }
 
@@ -116,36 +116,7 @@ export async function getWeeklyRewardView({ userId, weekKey, now = new Date() })
   if (!claim && !isReleased(snapshot)) {
     return null;
   }
-  const owed = await prisma.weeklyRewardOwed.findFirst({
-    where: { setId: snapshot.setId, userId },
-    select: { id: true },
-  });
-  return describeWeek(snapshot, claim, now, owed);
-}
-
-/**
- * The weeks an outage owes this player and they have not claimed, oldest first. Only a
- * released week is listed (its theme published, its piece through the release gate), the same
- * rule the claim applies. Authored words only; the week key is what the claim route needs.
- * @param {{ userId: string }} input
- * @returns {Promise<Array<{ weekKey: string, themeName: string,
- *   reward: { name: string, description: string|null }, claimable: boolean }>>}
- */
-export async function listOwedWeeklyRewards({ userId }) {
-  const rows = await prisma.weeklyRewardOwed.findMany({
-    where: { userId, claim: null, set: { theme: { status: 'published' } } },
-    select: {
-      set: { select: { weekKey: true, rewardItemId: true, theme: { select: { name: true } } } },
-    },
-    orderBy: { set: { weekKey: 'asc' } },
-  });
-  return rows.flatMap(({ set }) => {
-    // Listed only when the claim would grant it: the same gate the claim applies.
-    const reward = isThemeItemReleasable(set.rewardItemId) ? rewardPiece(set.rewardItemId) : null;
-    return reward
-      ? [{ weekKey: set.weekKey, themeName: set.theme.name, reward, claimable: true }]
-      : [];
-  });
+  return describeWeek(snapshot, claim, now);
 }
 
 /**

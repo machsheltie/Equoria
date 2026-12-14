@@ -206,3 +206,51 @@ describe('the top-three task counts different shows (Q-DESK-658)', () => {
     expect((await counts(player.id)).topThreeFinish).toBe(0);
   });
 });
+
+describe('a top-three row written before the per-show key is re-keyed to its show (Q-DESK-658)', () => {
+  async function legacyRow(userId, horseId, show) {
+    const result = await prisma.competitionResult.create({
+      data: {
+        score: 80,
+        placement: 1,
+        discipline: 'Dressage',
+        runDate: at(4),
+        showName: show.name,
+        horseId,
+        showId: show.id,
+        entrantUserId: userId,
+      },
+    });
+    const task = await prisma.weeklyTask.findFirst({ where: { setId: setIds[0], kind: 'topThreeFinish' } });
+    await prisma.weeklyTaskProgress.create({
+      data: { taskId: task.id, userId, subjectKey: `result:${result.id}`, occurredAt: at(4) },
+    });
+    return result;
+  }
+
+  it('two legacy rows from one shared show count once, and a new-key row for it merges with them', async () => {
+    const player = await makeUser('legacyPlacer');
+    const rival = await makeUser('legacyRival');
+    const show = await makeShow(rival.id);
+    const horseA = await makeHorse(player.id);
+    const horseB = await makeHorse(player.id);
+    for (const horse of [horseA, horseB]) {
+      await prisma.showEntry.create({ data: { showId: show.id, horseId: horse.id, userId: player.id } });
+    }
+    await enter(show, rival);
+    await legacyRow(player.id, horseA.id, show);
+    await legacyRow(player.id, horseB.id, show);
+    expect((await counts(player.id)).topThreeFinish).toBe(1);
+    await record(player.id, { kind: 'topThreeFinish', showId: show.id, placing: 2, resultsAt: at(4) });
+    expect((await counts(player.id)).topThreeFinish).toBe(1);
+  });
+
+  it('a legacy row for a show with only the player’s own horses does not count', async () => {
+    const player = await makeUser('legacyOwnOnly');
+    const show = await makeShow(player.id);
+    const horse = await makeHorse(player.id);
+    await prisma.showEntry.create({ data: { showId: show.id, horseId: horse.id, userId: player.id } });
+    await legacyRow(player.id, horse.id, show);
+    expect((await counts(player.id)).topThreeFinish).toBe(0);
+  });
+});

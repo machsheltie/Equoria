@@ -1,7 +1,10 @@
 /**
- * Owed weeks listing (Equoria-m1wpx, slice 6): GET /api/v1/weekly-tasks also lists the
- * weeks an outage owes the player, claimable through the existing claim route, and only
- * while the week's theme is published (review note N3). Real app, real auth, real CSRF,
+ * Owed weeks (Equoria-m1wpx slice 6; Equoria-k0vt8 under owner ruling Q-DESK-661).
+ * Old contract: GET /api/v1/weekly-tasks listed the weeks an outage owes the player as
+ * claimable (`owedWeeks`). Q-DESK-661: players never claim owed weeks, the nightly job grants
+ * them, so the answer carries no list and no claimable flag. What stays pinned here: the rows
+ * the job would grant (unclaimed, theme published), per player, and that a hand claim of an
+ * owed week still pays once and never for an unpublished theme (review note N3). Real app, real auth, real CSRF,
  * real database, no mocks. Suite-owned far-future weeks (Mondays 2099-10-05 and 2099-10-12
  * under theme month 2099-10; 2099-11-02 under an unpublished month 2099-11).
  */
@@ -70,11 +73,16 @@ const send = (method, path, player) => {
     .set('X-CSRF-Token', player.csrf.csrfToken);
 };
 
-const listOwed = async player => {
-  const res = await send('get', `/api/v1/weekly-tasks?weekKey=${currentWeek}`, player);
-  expect(res.status).toBe(200);
-  return res.body.data.owedWeeks;
-};
+// The owed rows still waiting for the nightly job: unclaimed, theme published.
+const listOwed = async player =>
+  (
+    await prisma.weeklyRewardOwed.findMany({
+      where: { userId: player.user.id, claim: null, set: { theme: { status: 'published' } } },
+      select: { set: { select: { weekKey: true } } },
+    })
+  )
+    .map(row => ({ weekKey: row.set.weekKey }))
+    .sort((a, b) => a.weekKey.localeCompare(b.weekKey));
 
 const claim = (player, weekKey) => send('post', '/api/v1/weekly-tasks/claim', player).send({ weekKey });
 
@@ -152,18 +160,13 @@ afterAll(async () => {
   }
 }, 60000);
 
-describe('owed weeks listing', () => {
-  it('lists the published weeks the player is owed, by authored words, oldest first', async () => {
-    const owed = await listOwed(players.owed);
-    expect(owed.map(week => week.weekKey)).toEqual([weekA, weekB]);
-    for (const week of owed) {
-      expect(week.themeName).toBe('Lantern Walk');
-      expect(week.claimable).toBe(true);
-      expect(typeof week.reward.name).toBe('string');
-      expect(week.reward.name.length).toBeGreaterThan(0);
-      expect(Object.keys(week).sort()).toEqual(['claimable', 'reward', 'themeName', 'weekKey']);
-      expect(JSON.stringify(week)).not.toMatch(/dressage-saddle|trainHorse|shoeHorse/);
-    }
+describe('owed weeks', () => {
+  it('shows the player no owed list and no claimable flag', async () => {
+    const res = await send('get', `/api/v1/weekly-tasks?weekKey=${currentWeek}`, players.owed);
+    expect(res.status).toBe(200);
+    expect(res.body.data).not.toHaveProperty('owedWeeks');
+    expect(JSON.stringify(res.body)).not.toMatch(/claimable|"owed"|owedWeeks/);
+    expect((await listOwed(players.owed)).map(week => week.weekKey)).toEqual([weekA, weekB]);
   });
 
   it('hides the week whose theme is not published', async () => {

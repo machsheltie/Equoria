@@ -45,7 +45,6 @@ function week(overrides: Record<string, unknown> = {}) {
     reward,
     claimed: false,
     claimClosesAt: '2026-12-28T05:00:00.000Z',
-    owed: false,
     claimOpen: true,
     ...overrides,
   };
@@ -310,8 +309,11 @@ describe('SeasonalEventsPage', () => {
     expect(within(note).getByRole('button', { name: /try again/i })).toBeInTheDocument();
   });
 
-  it('lists weeks an outage owes and claims one without finishing its tasks', async () => {
-    let claimBody: unknown = null;
+  // Equoria-k0vt8, owner ruling Q-DESK-661. Old contract (Q-DESK-581): the page listed weeks an
+  // outage owes under "Owed to you" and the player claimed each with a button. Now the nightly
+  // job grants them: the page shows no owed section and no claim control for them, even when an
+  // older server still sent the list.
+  it('shows no owed weeks and no claim control for them', async () => {
     server.use(
       http.get(tasksPath, ({ request }) => {
         const asked = new URL(request.url).searchParams.get('weekKey');
@@ -324,38 +326,19 @@ describe('SeasonalEventsPage', () => {
                 ],
               })
         );
-      }),
-      http.post(claimPath, async ({ request }) => {
-        claimBody = await request.json();
-        return HttpResponse.json({
-          success: true,
-          message: 'Reward claimed',
-          data: { alreadyClaimed: false, week: unlocked({ weekKey: '2026-11-30', claimed: true }) },
-        });
       })
     );
-    const user = userEvent.setup();
     renderPage();
 
-    const owedRow = await screen.findByTestId('weekly-owed-2026-11-30');
-    expect(
-      within(owedRow).getByText('Autumn Harvest, the week of November 30')
-    ).toBeInTheDocument();
-    await user.click(within(owedRow).getByRole('button', { name: 'Claim Snowflake Saddle Pad' }));
-    expect(await within(owedRow).findByText(/Claimed\./)).toBeInTheDocument();
-    expect(claimBody).toEqual({ weekKey: '2026-11-30' });
+    expect(await screen.findByText('Groom on 5 days')).toBeInTheDocument();
+    expect(screen.queryByText('Owed to you')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('weekly-owed-2026-11-30')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Autumn Harvest, the week of/)).not.toBeInTheDocument();
   });
 
   describe('fix round (slice 7 review 1)', () => {
-    const owedLast = {
-      weekKey: lastWeek,
-      themeName: 'Autumn Harvest',
-      reward,
-      claimable: true,
-    };
-
     /** A server that behaves as the real one: a claimed week is served as claimed afterwards. */
-    function serveStateful(opts: { lastWeekIsOwed: boolean }) {
+    function serveStateful() {
       const state = { claimed: false, claimBodies: [] as unknown[] };
       server.use(
         http.get(tasksPath, ({ request }) => {
@@ -365,17 +348,12 @@ describe('SeasonalEventsPage', () => {
               view(
                 unlocked({
                   weekKey: lastWeek,
-                  owed: opts.lastWeekIsOwed,
                   claimed: state.claimed,
                 })
               )
             );
           }
-          return HttpResponse.json(
-            view(week(), {
-              owedWeeks: opts.lastWeekIsOwed && !state.claimed ? [owedLast] : [],
-            })
-          );
+          return HttpResponse.json(view(week()));
         }),
         http.post(claimPath, async ({ request }) => {
           state.claimBodies.push(await request.json());
@@ -393,27 +371,8 @@ describe('SeasonalEventsPage', () => {
       return state;
     }
 
-    it('shows an owed last week once, under Owed to you, with one claim button and unique ids', async () => {
-      serveStateful({ lastWeekIsOwed: true });
-      renderPage();
-
-      await screen.findByTestId(`weekly-owed-${lastWeek}`);
-      await screen.findByText('Groom on 5 days');
-      await waitFor(() =>
-        expect(screen.queryByText('Last week’s reward is still open')).not.toBeInTheDocument()
-      );
-      expect(screen.getAllByTestId(`weekly-reward-${lastWeek}`)).toHaveLength(1);
-      // This week's (disabled) button and the one owed week's button: no second one for last week.
-      expect(screen.getAllByRole('button', { name: 'Claim Snowflake Saddle Pad' })).toHaveLength(2);
-      expect(
-        within(screen.getByTestId(`weekly-owed-${lastWeek}`)).getAllByRole('button')
-      ).toHaveLength(1);
-      const ids = Array.from(document.querySelectorAll('[id]')).map((el) => el.id);
-      expect(new Set(ids).size).toBe(ids.length);
-    });
-
     it('keeps the Claimed line and inventory link on last week after the re-read says it is claimed', async () => {
-      const state = serveStateful({ lastWeekIsOwed: false });
+      const state = serveStateful();
       const user = userEvent.setup();
       renderPage();
 
@@ -429,26 +388,6 @@ describe('SeasonalEventsPage', () => {
       expect(
         within(after).getByRole('link', { name: /see it in your inventory/i })
       ).toHaveAttribute('href', '/inventory');
-    });
-
-    it('keeps the Claimed line on an owed week after the re-read drops it from the owed list', async () => {
-      const state = serveStateful({ lastWeekIsOwed: true });
-      const user = userEvent.setup();
-      renderPage();
-
-      const owedRow = await screen.findByTestId(`weekly-owed-${lastWeek}`);
-      await user.click(within(owedRow).getByRole('button', { name: 'Claim Snowflake Saddle Pad' }));
-      await waitFor(() => expect(state.claimBodies).toHaveLength(1));
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
-      const after = screen.getByTestId(`weekly-owed-${lastWeek}`);
-      expect(within(after).getByText(/Claimed\./)).toBeInTheDocument();
-      expect(
-        within(after).getByRole('link', { name: /see it in your inventory/i })
-      ).toBeInTheDocument();
-      // No second copy of the reward ever appears as an open "last week" board.
-      expect(screen.queryByText('Last week’s reward is still open')).not.toBeInTheDocument();
-      expect(screen.getAllByTestId(`weekly-reward-${lastWeek}`)).toHaveLength(1);
     });
 
     it('announces the status politely and moves focus to the inventory link after a claim', async () => {

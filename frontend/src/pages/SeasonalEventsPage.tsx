@@ -4,7 +4,8 @@
  * The month's theme and this week's tasks. Every player gets the same five; any four earn
  * one piece of the theme tack. The week starts Monday at midnight Eastern (Q-DESK-570), so a
  * week finished late on Sunday can still be claimed after Monday; that earlier week appears
- * above this one while it is open. Weeks an outage took are owed and listed last.
+ * above this one while it is open. Weeks an outage took are granted by the nightly job
+ * (Q-DESK-661); the page never lists or claims them.
  *
  * Composition: an open page in a register's voice, not a dashboard. The theme leads, the
  * tasks are written lines with progress in words, and the reward closes the page as a plaque
@@ -15,11 +16,10 @@
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ErrorState, InlineError, SectionLoading } from '@/components/ui/state';
-import { OwedWeeklyRewards } from '@/components/competition/OwedWeeklyRewards';
 import { WeeklyRewardClaim } from '@/components/competition/WeeklyRewardClaim';
 import { WeeklyTaskList } from '@/components/competition/WeeklyTaskList';
 import { useWeeklyTasks } from '@/hooks/api/useWeeklyTasks';
-import type { OwedWeeklyReward, WeeklyTaskWeek } from '@/lib/api/weeklyTasks';
+import type { WeeklyTaskWeek } from '@/lib/api/weeklyTasks';
 import { userMessageFor } from '@/lib/http/userMessage';
 import '@/styles/seasonalEvents.css';
 
@@ -78,9 +78,9 @@ function WeekBoard({
         reward={week.reward}
         claimed={week.claimed}
         claimOpen={week.claimOpen}
-        earned={week.unlocked || week.owed}
+        earned={week.unlocked}
         tasksToGo={tasksToGo(week)}
-        claimClosesAt={week.owed ? null : week.claimClosesAt}
+        claimClosesAt={week.claimClosesAt}
         onClaimed={onClaimed}
       />
     </section>
@@ -93,41 +93,24 @@ const SeasonalEventsPage = () => {
   const previous = useWeeklyTasks(previousKey, previousKey !== null);
 
   const week = current.data?.week ?? null;
-  const owedNow = current.data?.owedWeeks ?? [];
-  const owedKeys = new Set(owedNow.map((row) => row.weekKey));
 
   // What this player claimed on this page stays on screen with its confirmation: the server
   // re-read drops a claimed week, which would take the "Claimed" line and inventory link with it.
   const [claimedHere, setClaimedHere] = useState<string[]>([]);
-  const seen = useRef(new Map<string, { owed?: OwedWeeklyReward; earlier?: WeeklyTaskWeek }>());
+  const seen = useRef(new Map<string, WeeklyTaskWeek>());
   const noteClaimed = (weekKey: string) =>
     setClaimedHere((keys) => (keys.includes(weekKey) ? keys : [...keys, weekKey]));
-  for (const row of owedNow) seen.current.set(row.weekKey, { owed: row });
 
-  // The earlier week matters only while its reward can still be claimed (earned, unclaimed,
-  // open). A week the game owes is listed under "Owed to you" and never here as well.
+  // The earlier week matters only while its reward can still be claimed (earned, unclaimed, open).
   const earlier = previous.data?.week;
-  const earlierOpen =
-    earlier != null &&
-    !earlier.claimed &&
-    earlier.claimOpen &&
-    (earlier.unlocked || earlier.owed) &&
-    !owedKeys.has(earlier.weekKey) &&
-    !seen.current.get(earlier.weekKey)?.owed;
-  if (earlier && earlierOpen) seen.current.set(earlier.weekKey, { earlier });
-  const keptEarlier = previousKey ? seen.current.get(previousKey)?.earlier : undefined;
+  const earlierOpen = earlier != null && !earlier.claimed && earlier.claimOpen && earlier.unlocked;
+  if (earlier && earlierOpen) seen.current.set(earlier.weekKey, earlier);
+  const keptEarlier = previousKey ? seen.current.get(previousKey) : undefined;
   const earlierToShow = earlierOpen
     ? earlier
     : keptEarlier && previousKey && claimedHere.includes(previousKey)
       ? keptEarlier
       : null;
-  const owed: OwedWeeklyReward[] = [
-    ...owedNow,
-    ...claimedHere.flatMap((key) => {
-      const row = seen.current.get(key)?.owed;
-      return row && !owedKeys.has(key) ? [row] : [];
-    }),
-  ];
 
   return (
     <div className="weekly-board" data-testid="seasonal-events-page">
@@ -187,7 +170,6 @@ const SeasonalEventsPage = () => {
               </p>
             </section>
           )}
-          <OwedWeeklyRewards owed={owed} onClaimed={noteClaimed} />
         </>
       )}
     </div>

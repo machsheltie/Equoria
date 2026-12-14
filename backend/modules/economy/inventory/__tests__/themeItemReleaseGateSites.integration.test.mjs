@@ -42,7 +42,7 @@ import {
 import {
   claimWeeklyReward,
   getWeeklyRewardView,
-  listOwedWeeklyRewards,
+  grantOwedWeeklyRewards,
   WeeklyRewardRefusedError,
 } from '../services/weeklyRewardClaim.mjs';
 
@@ -298,7 +298,7 @@ describe('site 3: the weekly reward claim writer', () => {
     expect(inventory[0]).toMatchObject({ itemId: saddle.id, origin: 'weeklyReward' });
   });
 
-  it('never lists an owed week whose reward the claim would refuse', async () => {
+  it('never grants an owed week whose reward the claim would refuse', async () => {
     const decorationSet = await makeWeeklySet(prisma, {
       weekKey,
       themeId,
@@ -327,8 +327,15 @@ describe('site 3: the weekly reward claim writer', () => {
     for (const set of [decorationSet, saddleSet]) {
       await prisma.weeklyRewardOwed.create({ data: { setId: set.id, userId: player.id, timeBackId: timeBack.id } });
     }
-    const listed = await listOwedWeeklyRewards({ userId: player.id });
-    expect(listed.map(week => week.weekKey)).toEqual([weekKeys[1]]);
+    // Equoria-k0vt8 (Q-DESK-661): the nightly job, not a player list, pays owed weeks; the
+    // release gate that kept a piece out of the old list now keeps it out of the grant.
+    expect(await grantOwedWeeklyRewards({ userIds: [player.id] })).toEqual({ granted: 1, errors: 0 });
+    const claimed = await prisma.weeklyRewardClaim.findMany({
+      where: { userId: player.id },
+      select: { set: { select: { weekKey: true } } },
+    });
+    expect(claimed.map(row => row.set.weekKey)).toEqual([weekKeys[1]]);
+    expect(await grantOwedWeeklyRewards({ userIds: [player.id] })).toEqual({ granted: 0, errors: 0 });
     await refusalOf(claimWeeklyReward({ userId: player.id, weekKey }), WeeklyRewardRefusedError);
   });
 });
