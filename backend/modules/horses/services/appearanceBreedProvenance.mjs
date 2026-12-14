@@ -173,7 +173,8 @@ const provenanceRules = Object.freeze({
   KIT_W10: documentedRule(['American Quarter Horse']),
   KIT_W11: documentedRule(['South German Coldblood']),
   KIT_W12: documentedRule(['Thoroughbred']),
-  KIT_W13: documentedRule(['American Quarter Horse']),
+  // Equoria-tknio (Q-DESK-683): W13 is also documented in American Miniatures (Genes 12:1985, 1 of 80).
+  KIT_W13: documentedRule(['American Quarter Horse', 'American Miniature Horse']),
   KIT_W14: documentedRule(['Thoroughbred']),
   KIT_W15: documentedRule(['Arabian']),
   KIT_W16: documentedRule(['Oldenburger']),

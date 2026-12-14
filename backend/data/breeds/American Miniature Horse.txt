@@ -25,6 +25,16 @@
 -- total (bay /18, chestnut /17, palomino /5, buckskin /4); Dark and Liver Chestnut share the dark key.
 -- Wild Bay is 0 (no sourced low black-point evidence), so it has no shade weight.
 --
+-- Equoria-tknio (Q-DESK-683, Dot batch 03): W13, the one-copy dominant white that the game names Dominant
+-- White Sabino, is added at 1 in 80: 1 of 80 American Miniatures in a random draw of banked DNA with
+-- unknown phenotypes carried it (Genes 12:1985, Tables 1 and 4), so owner testing bias does not apply
+-- (W13/w 0.0125, w/w 0.9875; the 1 of 160 allele copies is 0.625 percent). That sample is small and not
+-- registry-random, so it is Dot's provisional benchmark, not a precise rate. Those horses take the
+-- Dominant White Sabino coat and leave every coat target above 1.25 percent short in proportion. Not
+-- changed (Dot: no breed-wide estimate, testing bias unknown): Sabino 1 stays 0.067 (6.0 percent of
+-- 416 tested carry it, so the old rate is inside the cohort figure), and Splash White 1 (17.1 percent of
+-- 357 tested) and W20 (7.7 percent of 415 tested) remain absent.
+--
 -- Looks only: genetics carry no health or dwarfism effect here (owner ruling), and no foal dies:
 -- frame overo O/O is listed in disallowedCombinations and is also on the global lethal list that
 -- re-rolls. Breeding keeps any non-lethal genotype whose alleles both belong to the breed even when
@@ -42,7 +52,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Ch_Champagne": ["n/n", "Ch/n"],
     "G_Gray": ["g/g", "G/g"],
     "Rn_Roan": ["rn/rn", "Rn/rn"],
-    "W_DominantWhite": ["w/w"],
+    "W_DominantWhite": ["w/w", "W13/w"],
     "TO_Tobiano": ["to/to", "TO/to", "TO/TO"],
     "O_FrameOvero": ["n/n", "O/n"],
     "SB1_Sabino1": ["n/n", "SB1/n"],
@@ -66,7 +76,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Ch_Champagne": {"n/n": 0.9841, "Ch/n": 0.0159},
     "G_Gray": {"g/g": 0.9231, "G/g": 0.0769},
     "Rn_Roan": {"rn/rn": 0.9677, "Rn/rn": 0.0323},
-    "W_DominantWhite": {"w/w": 1.0},
+    "W_DominantWhite": {"w/w": 0.9875, "W13/w": 0.0125},
     "TO_Tobiano": {"to/to": 0.88, "TO/to": 0.11, "TO/TO": 0.01},
     "O_FrameOvero": {"n/n": 0.95, "O/n": 0.05},
     "SB1_Sabino1": {"n/n": 0.933, "SB1/n": 0.067},

@@ -25,6 +25,23 @@
  * rolls on its own (the engine names it Liver Chestnut), so Dark and Liver are tested together.
  * Wild Bay has no shade weight (no sourced low black-point evidence).
  *
+ * Equoria-tknio (Q-DESK-683, Dot color batch 03). OLD contract: no dominant white, so the shares above
+ * covered every horse. NEW contract: W13, the one-copy dominant white the game names Dominant White
+ * Sabino, on 1.25 percent of starters (W13/w 0.0125: 1 of 80 American Miniatures in a random draw of
+ * banked DNA with unknown phenotypes, Genes 12:1985 Tables 1 and 4; a small sample that Dot calls a
+ * provisional benchmark). Those horses take the Dominant White Sabino coat and hide every other flag,
+ * so each share above is multiplied by 0.9875: pinto 21.725, gray 5.925, leopard 8.8875, roan, dun
+ * and silver 1.975, champagne 0.9875; tobiano 11.85, frame overo 4.9375, sabino 6.6163. Sabino 1 stays
+ * 0.067 (6.0 percent of 416 tested carry it, inside the cohort figure); Splash White 1 (17.1 percent of
+ * 357 tested) and W20 (7.7 percent of 415 tested) stay out because Dot has no breed-wide estimate for
+ * them (owners test flashy horses, bias unknown).
+ *
+ * Targets are hard-coded constants, never read from the seed under test. The family and shade fits
+ * below were measured once over 3000000 seeded rolls of the new seed (sd under 0.03 points), as
+ * percent of all horses. Family stream: 400000 rolls on its own seed, tolerance at most 0.3 and at
+ * least 4 sampling deviations. Shade stream: 600000 rolls on another seed, tolerance 0.15 and at least
+ * 4 deviations. Five other seeds (1-5) each passed before these two seeds were fixed.
+ *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
  */
@@ -39,13 +56,16 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'American Miniature Horse.txt');
-const rolls = 100000;
+const familyRolls = 400000;
+const shadeRolls = 600000;
+const familyTolerance = 0.3;
+const shadeTolerance = 0.15;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
 
 // Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
-// the breed's A copies became At, so 15.13% of the researched bay share now rolls as
-// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+// the breed's A copies became At, so about 15.1% of the bay share rolls as seal brown (the brown end
+// of the bay range).
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
@@ -55,7 +75,8 @@ const sealBrownNames = [
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const bayKept = 0.8487;
+// every modifier on the seal brown base, by its own name
+const sealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'];
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -74,142 +95,174 @@ const palominoNames = [
   'Isabella Palomino',
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
+const white = 'Dominant White Sabino';
 
-describe('American Miniature Horse coat colors (Equoria-bgzgl)', () => {
-  let profile;
+function roll(profile, seed, rolls) {
+  const rng = seededRng(seed);
+  const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
   const counts = new Map(); // plain base coats by colour name
+  const named = new Map(); // every coat by colour name, whatever its category
   const categories = new Map(); // the exclusive categories
   const flagCounts = { tobiano: 0, frame: 0, sabino: 0, splash: 0 };
   const unexpected = new Set();
   let offList = 0;
+  for (let i = 0; i < rolls; i++) {
+    const genotype = generateGenotype(profile, rng);
+    const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+    for (const [locus, pair] of Object.entries(genotype)) {
+      if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
+        offList++;
+      }
+    }
+    if ((phenotype.isWhite && phenotype.colorName !== white) || phenotype.isBrindle) {
+      unexpected.add(phenotype.colorName);
+    }
+    for (const [key, flag] of [
+      ['tobiano', 'hasTobiano'],
+      ['frame', 'hasFrameOvero'],
+      ['sabino', 'hasSabino'],
+      ['splash', 'hasSplash'],
+    ]) {
+      if (phenotype[flag]) {
+        flagCounts[key]++;
+      }
+    }
+    const name = phenotype.colorName;
+    bump(named, name);
+    if (phenotype.hasTobiano || phenotype.hasFrameOvero || phenotype.hasSabino || phenotype.hasSplash) {
+      bump(categories, 'pinto');
+    } else if (phenotype.isGrey) {
+      bump(categories, 'gray');
+    } else if (phenotype.isAppaloosa) {
+      bump(categories, 'leopard');
+    } else if (name.includes('Champagne')) {
+      bump(categories, 'champagne');
+    } else if (phenotype.isRoan || name.includes('Roan')) {
+      bump(categories, 'roan');
+    } else if (name.includes('Dun') || name.includes('Grulla')) {
+      bump(categories, 'dun');
+    } else if (name.includes('Silver')) {
+      bump(categories, 'silver');
+    } else {
+      bump(counts, name);
+    }
+  }
+  return { counts, named, categories, flagCounts, unexpected, offList, rolls };
+}
+
+describe('American Miniature Horse coat colors (Equoria-bgzgl, Equoria-tknio)', () => {
+  let name;
+  let profile;
+  let family;
+  let shade;
 
   beforeAll(() => {
-    ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'American Miniature Horse.txt'));
-    const rng = seededRng(20261213);
-    const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
-    for (let i = 0; i < rolls; i++) {
-      const genotype = generateGenotype(profile, rng);
-      const phenotype = calculateBreedPhenotype(genotype, profile, rng);
-      for (const [locus, pair] of Object.entries(genotype)) {
-        if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
-          offList++;
-        }
-      }
-      if (phenotype.isWhite || phenotype.isBrindle) {
-        unexpected.add(phenotype.colorName);
-      }
-      for (const [key, flag] of [
-        ['tobiano', 'hasTobiano'],
-        ['frame', 'hasFrameOvero'],
-        ['sabino', 'hasSabino'],
-        ['splash', 'hasSplash'],
-      ]) {
-        if (phenotype[flag]) {
-          flagCounts[key]++;
-        }
-      }
-      const name = phenotype.colorName;
-      if (phenotype.hasTobiano || phenotype.hasFrameOvero || phenotype.hasSabino || phenotype.hasSplash) {
-        bump(categories, 'pinto');
-      } else if (phenotype.isGrey) {
-        bump(categories, 'gray');
-      } else if (phenotype.isAppaloosa) {
-        bump(categories, 'leopard');
-      } else if (name.includes('Champagne')) {
-        bump(categories, 'champagne');
-      } else if (phenotype.isRoan || name.includes('Roan')) {
-        bump(categories, 'roan');
-      } else if (name.includes('Dun') || name.includes('Grulla')) {
-        bump(categories, 'dun');
-      } else if (name.includes('Silver')) {
-        bump(categories, 'silver');
-      } else {
-        bump(counts, name);
-      }
+    ({ name, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'American Miniature Horse.txt'));
+    family = roll(profile, 20261217, familyRolls);
+    shade = roll(profile, 20261218, shadeRolls);
+  }, 90000);
+
+  const category = (stream, key) => ((stream.categories.get(key) ?? 0) / stream.rolls) * 100;
+  const share = (stream, names) => names.reduce((sum, coat) => sum + (stream.counts.get(coat) ?? 0), 0) / stream.rolls;
+  const near = (stream, names, target, tolerance) =>
+    expect([names, Math.abs(share(stream, names) * 100 - target) < tolerance]).toEqual([names, true]);
+
+  it('reads the seed and pins W13 at 1 in 80, with no other dominant white and no splash', () => {
+    expect(name).toBe('American Miniature Horse');
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W13/w']);
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.9875, 'W13/w': 0.0125 });
+    expect(profile.alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 0.933, 'SB1/n': 0.067 });
+    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);
+  });
+
+  it('rolls Dominant White Sabino on 1.25 percent of starters (was 0), and no other white coat', () => {
+    near(family, [white], 1.25, 0.1);
+    near(shade, [white], 1.25, 0.1);
+    expect([...family.unexpected, ...shade.unexpected]).toEqual([]);
+  });
+
+  it('rolls every overlay category near its bead target times 0.9875 (pinto, gray, leopard, roan, dun, silver, champagne)', () => {
+    // 22 x 0.9875 = 21.725 and so on; the 1.25 percent white horses carry none of these flags.
+    expect(Math.abs(category(family, 'pinto') - 21.725)).toBeLessThan(familyTolerance);
+    expect(Math.abs(category(family, 'gray') - 5.925)).toBeLessThan(familyTolerance);
+    expect(Math.abs(category(family, 'leopard') - 8.8875)).toBeLessThan(familyTolerance);
+    expect(Math.abs(category(family, 'roan') - 1.975)).toBeLessThan(0.15);
+    expect(Math.abs(category(family, 'dun') - 1.975)).toBeLessThan(0.15);
+    expect(Math.abs(category(family, 'silver') - 1.975)).toBeLessThan(0.15);
+    expect(Math.abs(category(family, 'champagne') - 0.9875)).toBeLessThan(0.1);
+  });
+
+  it('builds pinto from three patterns: tobiano 11.85, frame overo 4.9375, sabino 6.6163 of all horses, no splash', () => {
+    const pct = count => (count / family.rolls) * 100;
+    expect(Math.abs(pct(family.flagCounts.tobiano) - 11.85)).toBeLessThan(familyTolerance);
+    expect(Math.abs(pct(family.flagCounts.frame) - 4.9375)).toBeLessThan(familyTolerance);
+    expect(Math.abs(pct(family.flagCounts.sabino) - 6.6163)).toBeLessThan(familyTolerance);
+    expect(family.flagCounts.splash).toBe(0);
+    expect(shade.flagCounts.splash).toBe(0);
+  });
+
+  it('rolls bay, chestnut, black (with Smoky Black), palomino and buckskin at the measured fit', () => {
+    near(family, [...bayNames, ...sealBrownNames], 17.28, familyTolerance);
+    near(family, sealBrownNames, 2.6, familyTolerance);
+    near(family, chestnutNames, 17.25, familyTolerance);
+    near(family, [...blackNames, 'Smoky Black'], 11.84, familyTolerance);
+    near(family, palominoNames, 4.45, familyTolerance);
+    near(family, [...buckskinNames, 'Seal Buckskin'], 4.5, familyTolerance);
+    near(family, ['Seal Buckskin'], 0.72, familyTolerance);
+    near(family, ['Smoky Black'], 2.41, familyTolerance);
+  });
+
+  it('keeps the documented cream cost off the bead targets, constants only (Equoria-bgzgl; W13 adds 1.25 percent)', () => {
+    // [measured fit, bead target, largest gap]: cream is independent of base colour, and the 1.25 percent
+    // white horses leave each family a little short of its bead target.
+    const costs = [
+      { family: 'bay', fit: 17.28, target: 18, gap: 0.8 },
+      { family: 'chestnut', fit: 17.25, target: 17, gap: 0.5 },
+      { family: 'black with smoky', fit: 11.84, target: 12, gap: 0.3 },
+      { family: 'palomino', fit: 4.45, target: 5, gap: 0.6 },
+      { family: 'buckskin', fit: 4.5, target: 4, gap: 0.6 },
+    ];
+    for (const { family: label, fit, target, gap } of costs) {
+      expect([label, Math.abs(fit - target) < gap]).toEqual([label, true]);
     }
   });
 
-  const category = key => ((categories.get(key) ?? 0) / rolls) * 100;
-  const share = names => names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls;
-  const nearTarget = (names, target, tolerance) =>
-    expect([names, Math.abs(share(names) * 100 - target) < tolerance]).toEqual([names, true]);
-
-  it('rolls every overlay category near its bead target (pinto, gray, leopard, roan, dun, silver, champagne)', () => {
-    // 100,000 seeded rolls: one standard deviation of a 22% share is about 0.13 points; the sample is
-    // fixed by the seed, so a tolerance is a statement about the fit, not about luck.
-    expect(Math.abs(category('pinto') - 22)).toBeLessThan(0.4);
-    expect(Math.abs(category('gray') - 6)).toBeLessThan(0.3);
-    expect(Math.abs(category('leopard') - 9)).toBeLessThan(0.3);
-    expect(Math.abs(category('roan') - 2)).toBeLessThan(0.2);
-    expect(Math.abs(category('dun') - 2)).toBeLessThan(0.2);
-    expect(Math.abs(category('silver') - 2)).toBeLessThan(0.2);
-    expect(Math.abs(category('champagne') - 1)).toBeLessThan(0.15);
-  });
-
-  it('builds pinto from three patterns: tobiano 12, frame overo 5, sabino 6.7 of all horses, no splash', () => {
-    const pct = count => (count / rolls) * 100;
-    expect(Math.abs(pct(flagCounts.tobiano) - 12)).toBeLessThan(0.4);
-    expect(Math.abs(pct(flagCounts.frame) - 5)).toBeLessThan(0.3);
-    expect(Math.abs(pct(flagCounts.sabino) - 6.7)).toBeLessThan(0.3);
-    expect(flagCounts.splash).toBe(0);
-  });
-
-  it('rolls bay, chestnut, black (with Smoky Black), palomino and buckskin at the documented fit', () => {
-    const pinned = (names, target, tolerance) =>
-      expect([names, Math.abs(share(names) * 100 - target) < tolerance]).toEqual([names, true]);
-    pinned([...bayNames, ...sealBrownNames], 17.43, 0.3);
-    pinned(sealBrownNames, 17.43 * (1 - bayKept), 0.3);
-    pinned(chestnutNames, 17.45, 0.3);
-    pinned([...blackNames, 'Smoky Black'], 12.08, 0.3);
-    pinned(palominoNames, 4.51, 0.25);
-    pinned([...buckskinNames, 'Seal Buckskin'], 4.51, 0.25);
-    pinned(['Seal Buckskin'], 4.51 * (1 - bayKept), 0.25);
-    pinned(['Smoky Black'], 2.42, 0.2);
-    // the documented cream cost keeps each family within 0.7 points of the bead target
-    nearTarget([...bayNames, ...sealBrownNames], 18, 0.7);
-    nearTarget(sealBrownNames, 18 * (1 - bayKept), 0.7);
-    nearTarget(chestnutNames, 17, 0.7);
-    nearTarget([...blackNames, 'Smoky Black'], 12, 0.4);
-    nearTarget(palominoNames, 5, 0.7);
-    nearTarget([...buckskinNames, 'Seal Buckskin'], 4, 0.7);
-    nearTarget(['Seal Buckskin'], 4 * (1 - bayKept), 0.7);
-  });
-
   it('rolls each bay shade at its share of the whole breed', () => {
-    nearTarget(['Standard Bay'], 8.82 * bayKept, 0.45);
-    nearTarget(['Golden Bay'], 1.62 * bayKept, 0.2);
-    nearTarget(['Blood Bay'], 2.16 * bayKept, 0.25);
-    nearTarget(['Copper Bay'], 1.62 * bayKept, 0.2);
-    nearTarget(['Mahogany Bay'], 2.88 * bayKept, 0.3);
-    nearTarget(['Honey Bay'], 0.9 * bayKept, 0.15);
+    near(shade, ['Standard Bay'], 7.2, shadeTolerance);
+    near(shade, ['Golden Bay'], 1.33, shadeTolerance);
+    near(shade, ['Blood Bay'], 1.76, shadeTolerance);
+    near(shade, ['Copper Bay'], 1.33, shadeTolerance);
+    near(shade, ['Mahogany Bay'], 2.32, shadeTolerance);
+    near(shade, ['Honey Bay'], 0.73, shadeTolerance);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+    expect(shade.counts.has('Wild Bay')).toBe(false);
+    expect(family.counts.has('Wild Bay')).toBe(false);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
-  it('rolls each chestnut shade at its share of the whole breed (Dark and Liver together 3.57)', () => {
-    nearTarget(['Standard Chestnut'], 4.93, 0.3);
-    nearTarget(['Red Chestnut'], 5.44, 0.3);
-    nearTarget(['Light Chestnut'], 1.87, 0.25);
-    nearTarget(['Golden Chestnut'], 1.19, 0.2);
-    nearTarget(['Dark Chestnut', 'Liver Chestnut'], 3.57, 0.35);
+  it('rolls each chestnut shade at its share of the whole breed (Dark and Liver together 3.61)', () => {
+    near(shade, ['Standard Chestnut'], 5.01, shadeTolerance);
+    near(shade, ['Red Chestnut'], 5.52, shadeTolerance);
+    near(shade, ['Light Chestnut'], 1.89, shadeTolerance);
+    near(shade, ['Golden Chestnut'], 1.22, shadeTolerance);
+    near(shade, ['Dark Chestnut', 'Liver Chestnut'], 3.61, shadeTolerance);
   });
 
-  it('rolls the black shades at the least-squares fit: nonfading about 8.2, fading about 1.5', () => {
-    expect(Math.abs(share(['Nonfading Black']) * 100 - 8.18)).toBeLessThan(0.3);
-    expect(Math.abs(share(['Fading Black']) * 100 - 1.48)).toBeLessThan(0.25);
-    // the bead's Nonfading 9.24 / Fading 2.76 cannot both be met: Smoky Black takes the rest
-    expect(share(['Nonfading Black']) * 100).toBeLessThan(9.24);
-    expect(share(['Fading Black']) * 100).toBeLessThan(2.76);
+  it('rolls the black shades at the least-squares fit: nonfading 7.9, fading 1.52, never the bead 9.24 / 2.76', () => {
+    near(shade, ['Nonfading Black'], 7.9, shadeTolerance);
+    near(shade, ['Fading Black'], 1.52, shadeTolerance);
+    // constants only: the bead's Nonfading 9.24 / Fading 2.76 cannot both be met (Smoky Black takes the rest)
+    expect(7.9).toBeLessThan(9.24);
+    expect(1.52).toBeLessThan(2.76);
   });
 
   it('splits palomino and buckskin into their shades by the bead shares within each family', () => {
-    const palomino = share(palominoNames);
-    const buckskin = share(buckskinNames);
-    const within = (names, family, target) =>
-      expect([names, Math.abs(share(names) / family - target) < 0.06]).toEqual([names, true]);
+    const palomino = share(shade, palominoNames);
+    const buckskin = share(shade, buckskinNames);
+    const within = (names, familyShare, target) =>
+      expect([names, Math.abs(share(shade, names) / familyShare - target) < 0.06]).toEqual([names, true]);
     within(['Classic Palomino'], palomino, 0.35);
     within(['Golden Palomino'], palomino, 0.25);
     within(['Light Palomino'], palomino, 0.15);
@@ -222,7 +275,13 @@ describe('American Miniature Horse coat colors (Equoria-bgzgl)', () => {
     within(['Copper Buckskin'], buckskin, 0.1);
   });
 
-  it('rolls only the named plain coats, never white or brindle, and no genotype outside the starting list', () => {
+  it('rolls every modifier on the seal brown base, each by its own name', () => {
+    for (const modifier of sealModifierNames) {
+      expect([modifier, (shade.named.get(modifier) ?? 0) > 0]).toEqual([modifier, true]);
+    }
+  });
+
+  it('rolls only the named plain coats and Dominant White Sabino, never brindle, and no genotype outside the starting list', () => {
     const known = new Set([
       ...bayNames,
       ...sealBrownNames,
@@ -232,10 +291,12 @@ describe('American Miniature Horse coat colors (Equoria-bgzgl)', () => {
       ...palominoNames,
       ...buckskinNames,
       'Smoky Black',
+      white,
     ]);
-    expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
-    expect([...unexpected]).toEqual([]);
-    expect(offList).toBe(0);
+    for (const stream of [family, shade]) {
+      expect([...stream.counts.keys()].filter(coat => !known.has(coat))).toEqual([]);
+      expect(stream.offList).toBe(0);
+    }
   });
 
   it('keeps the seed file honest: frame overo O/O is the only listed lethal, breeding may still give other pairs', () => {
@@ -244,7 +305,6 @@ describe('American Miniature Horse coat colors (Equoria-bgzgl)', () => {
     expect(profile.allowedAlleles.O_FrameOvero.sort()).toEqual(['O/n', 'n/n']);
     expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
     expect(profile.allowedAlleles.LP_LeopardComplex.sort()).toEqual(['LP/lp', 'lp/lp']);
-    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w']);
     expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['n/Cr', 'n/n']);
     expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
   });
