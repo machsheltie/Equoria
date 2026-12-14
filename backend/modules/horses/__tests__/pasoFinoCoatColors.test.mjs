@@ -117,7 +117,7 @@ describe('Paso Fino coat colors (Equoria-hnino)', () => {
       'At/a': 0.0864,
     });
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.98, 'Rn/rn': 0.02 });
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.9, 'n/Cr': 0.1 });
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.895, 'n/Cr': 0.1, 'Cr/Cr': 0.005 }); // Q-DESK-681 A (Equoria-egmvc); was 0.9 / 0.1
     // Q-DESK-756 C (Equoria-lzmqh): the true-dun D/nd1 (was 0.04) is gone; the other three keep their proportions.
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1042, 'nd1/nd2': 0.1563, 'nd2/nd2': 0.7395 });
     expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 544, status: 'derived' });

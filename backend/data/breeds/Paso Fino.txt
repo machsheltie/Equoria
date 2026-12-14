@@ -16,7 +16,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     ],
     "Cr_Cream": [
       "n/n",
-      "n/Cr"
+      "n/Cr",
+      "Cr/Cr"
     ],
     "D_Dun": [
       "nd1/nd1",
@@ -90,8 +91,9 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "At/a": 0.0864
     },
     "Cr_Cream": {
-      "n/n": 0.9,
-      "n/Cr": 0.1
+      "n/n": 0.895,
+      "n/Cr": 0.1,
+      "Cr/Cr": 0.005
     },
     "D_Dun": {
       "nd1/nd1": 0.1042,
