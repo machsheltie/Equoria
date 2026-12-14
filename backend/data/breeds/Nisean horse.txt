@@ -34,6 +34,11 @@
 -- so two gray parents can still give a G/G foal.
 -- Not gaited: the research names no gait, so the breed keeps the four standard gait scores. Conformation,
 -- gait and temperament values are the bead's proposed generation values. Default discipline Cross Country.
+-- Dot coat research, batch 01 (2026-12-14, Q-DESK-660):
+-- only period literary accounts (Herodotus, Dio Chrysostom, Strabo, the Suda). A white appearance is
+-- attributed to the type but the attribution is disputed and no share is given, so no White or Gray
+-- odds were set from it.
+-- The colors above stay the Q-DESK-660 default A; Dot published no coat shares, so nothing moved.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Nisean horse', 'Cross Country', $json${
   "allowedAlleles": {
