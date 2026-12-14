@@ -1,3 +1,9 @@
+-- Equoria-8righ (Dot color audit, 2026-12-11, checked against the cited evidence): one change only.
+-- Grey: the Spanish Ministry 2022 breed catalog (Estirpe Cartujana, PDF p. 174) reports 81.56% Grey among Carthusian PRE horses, so the
+-- Grey locus is g/g 0.1844, G/g 0.5826, G/G 0.233 (Grey 81.56%; the one-copy to two-copy ratio of 5 : 2 is kept). The single-stud 93% is not used.
+-- Unchanged on purpose: Bay/Seal Brown/Chestnut/Black weights (no figures published, so they keep their relative shares inside the remaining
+-- 18.44%); Cream (the atlas bayo is a visual description, not a Cream genotype); the 2% single-copy Pearl weight (no same-strain panel).
+-- Breeding keeps any non-lethal genotype whose alleles belong to the breed; this note covers starting horses only.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Cartujano', 'Dressage', $json${
   "allowedAlleles": {
@@ -101,9 +107,9 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n": 1
     },
     "G_Gray": {
-      "g/g": 0.3,
-      "G/g": 0.5,
-      "G/G": 0.2
+      "g/g": 0.1844,
+      "G/g": 0.5826,
+      "G/G": 0.233
     },
     "Rn_Roan": {
       "rn/rn": 1

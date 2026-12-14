@@ -1,0 +1,156 @@
+/**
+ * Cartujano coat colors (Equoria-8righ, Dot's color audit 2026-12-11, checked against the cited evidence).
+ * Old contract: Grey 70% of starting horses (g/g 0.3, G/g 0.5, G/G 0.2). New contract: Grey 81.56% of starting
+ * horses, the share the Spanish Ministry's 2022 breed catalog (p. 174 of the PDF, "Estirpe Cartujana") reports for
+ * Carthusian PRE horses (tordo 81.56%, against 56.95% in the non-Carthusian comparison). The Grey locus keeps its
+ * 5 : 2 ratio of one-copy to two-copy Grey (G/g 0.5826, G/G 0.233, g/g 0.1844) and the non-Grey base keeps its
+ * seeded relative shares. The single-stud 93% figure is not used.
+ *
+ * Documented cost (constants only): the Ministry publishes no figures for the non-Grey colors, so Bay-family,
+ * Chestnut and Black keep their seeded relative shares, scaled into the remaining 18.44%. The atlas "bayo" is a
+ * visual description, not a Cream genotype, so Cream stays out; the 2% single-copy Pearl weight is unchanged (no
+ * same-strain panel). No owner question is open for this breed (the audit lists none).
+ *
+ * Hard-coded targets, as shares of all generated horses (Seal Brown counts apart from Bay, Q-DESK-672):
+ *   Grey 81.56   Bay 7.8063   Seal Brown 1.2288   Chestnut 5.532   Black 3.8724
+ * No Dun, Roan, Cream, Silver, Pinto or other major white.
+ * Streams: 400k main rolls, tolerance 0.3 on families (4.9 standard deviations at Grey) and 0.15 on shades;
+ * 300k forced-loci rolls check the seven Seal Brown shades inside the Seal Brown family.
+ * Every roll uses the real generator and color engine with the real seed profile and its own seeded RNGs.
+ */
+import { describe, it, expect, beforeAll } from '@jest/globals';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
+import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Cartujano.txt');
+const mainRolls = 400000;
+const forcedRolls = 300000;
+const flagNames = ['isAppaloosa', 'isWhite', 'hasFrameOvero', 'hasSabino', 'hasSplash', 'isBrindle', 'hasTobiano'];
+
+const roll = (profile, genotypeSeed, shadeSeed, rolls) => {
+  const counts = new Map();
+  const flags = new Set();
+  const rng = seededRng(genotypeSeed);
+  const shadeRng = seededRng(shadeSeed);
+  for (let i = 0; i < rolls; i++) {
+    const phenotype = calculateBreedPhenotype(generateGenotype(profile, rng), profile, shadeRng);
+    for (const flag of flagNames) {
+      if (phenotype[flag]) {
+        flags.add(flag);
+      }
+    }
+    counts.set(phenotype.colorName, (counts.get(phenotype.colorName) ?? 0) + 1);
+  }
+  return { counts, flags, rolls };
+};
+
+const isGrey = n => n.endsWith('Grey');
+const isRoan = n => !isGrey(n) && n.includes('Roan');
+const isDun = n => !isGrey(n) && !isRoan(n) && /Dun|Grulla/.test(n);
+const isSeal = n => !isGrey(n) && !isRoan(n) && !isDun(n) && (n.includes('Seal') || n === 'Sealskin');
+const isBay = n => !isGrey(n) && !isRoan(n) && !isDun(n) && !isSeal(n) && n.includes('Bay');
+const isChestnut = n => !isGrey(n) && !isRoan(n) && !isDun(n) && n.includes('Chestnut');
+const isBlack = n => !isGrey(n) && !isRoan(n) && !isDun(n) && !isSeal(n) && n.includes('Black');
+const only = list => n => list.includes(n);
+
+const reader = ({ counts, rolls }) => {
+  const names = test => [...counts.keys()].filter(test);
+  const percent = list => (list.reduce((sum, name) => sum + counts.get(name), 0) / rolls) * 100;
+  const near = (test, target, tolerance) =>
+    expect([target, Math.abs(percent(names(test)) - target) < tolerance]).toEqual([target, true]);
+  return { names, near };
+};
+
+describe('Cartujano coat colors (Equoria-8righ)', () => {
+  let profile;
+  let main;
+  let forcedSeal;
+
+  beforeAll(() => {
+    const parsed = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Cartujano.txt');
+    profile = parsed.profile;
+    expect(parsed.name).toBe('Cartujano');
+    main = roll(profile, 20261301, 20261302, mainRolls);
+    const forcedProfile = JSON.parse(JSON.stringify(profile));
+    forcedProfile.allowedAlleles.G_Gray = ['g/g'];
+    forcedProfile.alleleWeights.G_Gray = { 'g/g': 1 };
+    forcedProfile.allowedAlleles.E_Extension = ['E/e', 'E/E'];
+    forcedProfile.alleleWeights.E_Extension = { 'E/e': 0.42, 'E/E': 0.28 };
+    forcedProfile.allowedAlleles.A_Agouti = ['At/At', 'At/a'];
+    forcedProfile.alleleWeights.A_Agouti = { 'At/At': 0.0112, 'At/a': 0.084 };
+    forcedSeal = roll(forcedProfile, 20261303, 20261304, forcedRolls);
+  }, 70000);
+
+  it('rolls Grey in 81.56% of horses, the Ministry figure for Carthusian PRE horses', () => {
+    reader(main).near(isGrey, 81.56, 0.3);
+  });
+
+  it('rolls the non-Grey base at its scaled shares (bay 7.8063, seal brown 1.2288, chestnut 5.532, black 3.8724)', () => {
+    const { near } = reader(main);
+    near(isBay, 7.8063, 0.3);
+    near(isSeal, 1.2288, 0.3);
+    near(isChestnut, 5.532, 0.3);
+    near(isBlack, 3.8724, 0.3);
+  });
+
+  it('rolls the Bay, Chestnut and Black shades at their shares', () => {
+    const { near } = reader(main);
+    near(only(['Golden Bay']), 2.3419, 0.15);
+    near(only(['Standard Bay']), 3.1225, 0.15);
+    near(only(['Mahogany Bay']), 2.3419, 0.15);
+    near(only(['Light Chestnut']), 1.6596, 0.15);
+    near(only(['Red Chestnut']), 2.2128, 0.15);
+    near(only(['Dark Chestnut', 'Liver Chestnut']), 1.6596, 0.15);
+    near(only(['Nonfading Black']), 1.9362, 0.15);
+    near(only(['Fading Black']), 1.9362, 0.15);
+  });
+
+  it('rolls every Seal Brown shade by its own name, and Sealskin', () => {
+    const { near } = reader(main);
+    for (const shade of [
+      'Standard Seal Brown',
+      'Dark Seal Brown',
+      'Light Seal Brown',
+      'Sealskin',
+      'Black Seal Brown',
+      'Mahogany Seal Brown',
+      'Chocolate Seal Brown',
+    ]) {
+      near(only([shade]), 0.1755, 0.15);
+    }
+  });
+
+  it('splits the Seal Brown family evenly across its seven shades when every horse is Seal Brown', () => {
+    const { names, near } = reader(forcedSeal);
+    expect(names(isSeal).length).toBe(7);
+    for (const shade of names(isSeal)) {
+      near(only([shade]), 14.2857, 0.3);
+    }
+    near(isSeal, 100, 0.01);
+  });
+
+  it('rolls every coat as one of the named families, no Dun or Roan and no pattern flags', () => {
+    const { names } = reader(main);
+    const other = names(n => !isGrey(n) && !isSeal(n) && !isBay(n) && !isChestnut(n) && !isBlack(n));
+    expect(other).toEqual([]);
+    expect(names(isDun)).toEqual([]);
+    expect(names(isRoan)).toEqual([]);
+    expect([...main.flags]).toEqual([]);
+  });
+
+  it('seeds Grey as g/g 0.1844, G/g 0.5826, G/G 0.233 and leaves Cream, Dun and Pearl as they were', () => {
+    const weights = profile.alleleWeights.G_Gray;
+    expect(weights['g/g']).toBeCloseTo(0.1844, 4);
+    expect(weights['G/g']).toBeCloseTo(0.5826, 4);
+    expect(weights['G/G']).toBeCloseTo(0.233, 4);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
+    expect(profile.allowedAlleles.D_Dun).toEqual(['nd1/nd1', 'nd1/nd2', 'nd2/nd2']);
+    expect(profile.alleleWeights.Prl_Pearl).toEqual({ 'n/n': 0.98, 'n/prl': 0.02 });
+  });
+});
