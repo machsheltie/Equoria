@@ -34,7 +34,12 @@ import { gameCalendarDate } from '../../utils/gameTime.mjs';
 // (Horse.userId onDelete:Restrict, schema:282) stayed hidden and could trip
 // the canonical NULL-phenotype sentinel (Equoria-a429/lfj5).
 import { createCleanupTracker } from '../helpers/failLoudCleanup.mjs';
-import { createBarrierClient, holdLock, waitForBlockedSessions } from '../helpers/rowLockBarrier.mjs';
+import {
+  blockedSessionPids,
+  createBarrierClient,
+  holdLock,
+  waitForBlockedSessions,
+} from '../helpers/rowLockBarrier.mjs';
 import {
   deriveTaskCountsFromActivities,
   deriveTotalActivityCount,
@@ -80,9 +85,41 @@ beforeAll(async () => {
 }, 30000);
 
 afterAll(async () => {
-  await cleanup.run();
-  await barrierClient.$disconnect();
+  try {
+    await cleanup.run();
+  } finally {
+    await barrierClient.$disconnect();
+  }
 }, 30000);
+
+async function waitForGroomHorseLockBlock(client, tableBarrierPid, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const rows = await client.$queryRaw`
+      SELECT
+        groom.pid::int AS groom_pid,
+        blocker.pid::int AS reconciliation_pid,
+        groom.query AS groom_query,
+        blocker.query AS reconciliation_query
+      FROM pg_stat_activity AS groom
+      JOIN LATERAL unnest(pg_blocking_pids(groom.pid)) AS direct_blocker(pid) ON TRUE
+      JOIN pg_stat_activity AS blocker ON blocker.pid = direct_blocker.pid
+      WHERE groom.wait_event_type = 'Lock'
+        AND groom.query LIKE '%FROM "horses" WHERE "id" = $1 FOR UPDATE%'
+        AND blocker.pid <> ${tableBarrierPid}
+        AND blocker.query ILIKE '%foal_activities%'
+    `;
+    if (rows.length > 0) {
+      return rows[0];
+    }
+    if (Date.now() > deadline) {
+      throw new Error(
+        `Timed out waiting for groom horse lock to be blocked by reconciliation; table barrier pid ${tableBarrierPid}`,
+      );
+    }
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+}
 
 describe('FoalActivity canonical store (Equoria-2emg)', () => {
   it('event creation produces FoalActivity rows; derived counts are correct', async () => {
@@ -264,9 +301,11 @@ describe('FoalActivity canonical store (Equoria-2emg)', () => {
           groomSettled = true;
         }),
       );
-      // With the row lock in place, the groom is transitively blocked by the
-      // reconciliation transaction until the table barrier is released.
-      await waitForBlockedSessions(barrierClient, tableBarrier.pid, 2);
+      // Prove the groom is waiting on reconciliation's horse FOR UPDATE, not
+      // merely on the table barrier that pauses reconciliation's aggregate.
+      const horseLockBlock = await waitForGroomHorseLockBlock(barrierClient, tableBarrier.pid);
+      const reconciliationPids = await blockedSessionPids(barrierClient, tableBarrier.pid);
+      expect(reconciliationPids).toContain(Number(horseLockBlock.reconciliation_pid));
       expect(groomSettled).toBe(false);
     } finally {
       await tableBarrier.release();
