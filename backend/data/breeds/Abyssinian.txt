@@ -1,18 +1,28 @@
+-- Equoria-8tm3u. Abyssinian founder colors are the owner's allowed list (chat 2026-12-10): every
+-- chestnut, bay, black and seal brown shade; every palomino and buckskin shade; every gray; nd2;
+-- Smoky Black, Smoky Cream, Cremello, Perlino, Seal Perlino, Wild Perlino, Sealskin. Anything else
+-- does not belong. Q-DESK-648 A: Seal Buckskin and Wild Buckskin follow from the list. Q-DESK-649 A:
+-- about 1 in 12 carries cream (n/Cr 0.0783 + Cr/Cr 0.0050), 1 in 14 is seal based (At/At + At/a
+-- 0.0992 of the agouti locus), 1 in 30 is wild bay (the A+ pairs total 0.0463). Q-DESK-650
+-- B: Sabino and Rabicano removed; sooty, flaxen and pangare shading stays. Dun is nd2/nd2 only, Roan
+-- is rn/rn only. The A genotypes follow the Q-DESK-672 20 per cent split of A into At (the bay-breeds guard). Wild Bay is the
+-- A+ allele, so Bay lists its other six shades. Targets are game estimates, never shown to players.
+-- Breeding keeps any non-lethal genotype whose alleles belong to the breed.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Abyssinian', 'Endurance', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
-    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
-    "Cr_Cream": ["n/n"],
-    "D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/A", "A+/a"],
+    "Cr_Cream": ["n/n", "n/Cr", "Cr/Cr"],
+    "D_Dun": ["nd2/nd2"],
     "Z_Silver": ["n/n"],
     "Ch_Champagne": ["n/n"],
     "G_Gray": ["g/g", "G/g", "G/G"],
-    "Rn_Roan": ["rn/rn", "Rn/rn"],
+    "Rn_Roan": ["rn/rn"],
     "W_DominantWhite": ["w/w"],
     "TO_Tobiano": ["to/to"],
     "O_FrameOvero": ["n/n"],
-    "SB1_Sabino1": ["n/n", "SB1/n"],
+    "SB1_Sabino1": ["n/n"],
     "SW_SplashWhite": ["n/n"],
     "LP_LeopardComplex": ["lp/lp"],
     "PATN1_Pattern1": ["patn1/patn1"],
@@ -24,17 +34,17 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"e/e": 0.28, "E/e": 0.44, "E/E": 0.28},
-    "A_Agouti": {"a/a": 0.28, "A/a": 0.352, "A/A": 0.1792, "A/At": 0.0896, "At/At": 0.0112, "At/a": 0.088},
-    "Cr_Cream": {"n/n": 1.0},
-    "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
+    "A_Agouti": {"a/a": 0.2656, "A/a": 0.3584, "A/A": 0.1537, "A/At": 0.0768, "At/At": 0.0096, "At/a": 0.0896, "A+/A+": 0.0020, "A+/A": 0.0120, "A+/a": 0.0323},
+    "Cr_Cream": {"n/n": 0.9167, "n/Cr": 0.0783, "Cr/Cr": 0.0050},
+    "D_Dun": {"nd2/nd2": 1.0},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 0.870, "G/g": 0.110, "G/G": 0.020},
-    "Rn_Roan": {"rn/rn": 0.96, "Rn/rn": 0.04},
+    "Rn_Roan": {"rn/rn": 1.0},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
-    "SB1_Sabino1": {"n/n": 0.97, "SB1/n": 0.03},
+    "SB1_Sabino1": {"n/n": 1.0},
     "SW_SplashWhite": {"n/n": 1.0},
     "LP_LeopardComplex": {"lp/lp": 1.0},
     "PATN1_Pattern1": {"patn1/patn1": 1.0},
@@ -55,22 +65,26 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "sooty": 0.25,
     "flaxen": 0.10,
     "pangare": 0.12,
-    "rabicano": 0.05
+    "rabicano": 0
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 544, "status": "derived"},
+    "bayBlackDistribution": {"value": 522, "status": "derived"},
     "sooty": {"value": 433, "status": "derived"},
     "pangare": {"value": 383, "status": "derived"},
     "flaxen": {"value": 372, "status": "derived"}
   },
   "shadeBias": {
-    "Chestnut": {"light": 0.3, "medium": 0.4, "dark": 0.3},
-    "Bay": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Chestnut": {"standard": 0.2, "medium": 0.2, "dark": 0.2, "light": 0.2, "golden": 0.2},
+    "Bay": {"standard": 0.167, "dark": 0.167, "light": 0.167, "blood": 0.167, "copper": 0.167, "honey": 0.167},
     "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
     "Black": {"standard": 0.5, "faded": 0.5},
-    "Red Roan": {"rose": 0.25, "cherry": 0.15, "rust": 0.1, "pinkish": 0.2, "amber": 0.2, "wine": 0.1},
-    "Blue Roan": {"steel": 0.4, "cool grey": 0.4, "charcoal": 0.2}
+    "Palomino": {"classic": 0.167, "golden": 0.167, "light": 0.167, "dark": 0.167, "chocolate": 0.167, "isabella": 0.167},
+    "Buckskin": {"standard": 0.25, "golden": 0.25, "cream": 0.25, "copper": 0.25},
+    "Smoky Black": {"faded": 0.5, "rich chocolate": 0.5},
+    "Cremello": {"ice": 0.5, "peachy": 0.5},
+    "Perlino": {"cream": 0.5, "peachy": 0.5},
+    "Smoky Cream": {"light cream": 0.5, "dark cream": 0.5}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1.0,
