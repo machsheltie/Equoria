@@ -10,6 +10,8 @@
  * must still never grant, list or show a piece the gate refuses.
  *
  * The show-prize writer is not built (design S-23); there is no site to test there.
+ *
+ * @gameWideLock exclusive
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
