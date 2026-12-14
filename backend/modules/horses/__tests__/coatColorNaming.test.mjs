@@ -332,6 +332,24 @@ describe("owner's coat color names (Equoria-7woyj)", () => {
     expect(coatColorNames).toEqual(expect.arrayContaining(['Mushroom Palomino Pearl', 'Wild Amber Cream Champagne']));
   });
 
+  it('a roan single-cream dun keeps its roan name on every base, seal brown included (Equoria-y8c2a, Q-DESK-750)', () => {
+    // Roan wins the name over cream + dun on the chestnut, bay and black bases; seal brown used
+    // to drop the roan and read Seal Brown Dunskin.
+    expect(calculatePhenotype(genes('chestnut cr1 dun rn')).colorName).toBe('Red Roan');
+    expect(calculatePhenotype(genes('bay cr1 dun rn')).colorName).toBe('Bay Roan');
+    expect(calculatePhenotype(genes('black cr1 dun rn')).colorName).toBe('Blue Roan');
+    const sealDunCreamRoan = genes('seal cr1 dun rn');
+    expect(calculatePhenotype(sealDunCreamRoan).colorName).toBe('Seal Brown Roan');
+    expect(calculatePhenotype(sealDunCreamRoan).isRoan).toBe(true);
+    // Both dun and Cream remain in the genotype and pass to offspring via inheritance.
+    expect(sealDunCreamRoan).toMatchObject({ Cr_Cream: 'Cr/n', D_Dun: 'D/nd2', Rn_Roan: 'Rn/rn' });
+    const foal = inheritColorGenotype(sealDunCreamRoan, genes('seal'), null, () => 0);
+    expect(foal).toMatchObject({ Cr_Cream: 'Cr/n', D_Dun: 'D/nd2', Rn_Roan: 'Rn/rn' });
+    expect(calculatePhenotype({ ...foal, Rn_Roan: 'rn/rn' }).colorName).toBe('Seal Brown Dunskin');
+    // Without roan the seal brown cream dun is still the dunskin.
+    expect(calculatePhenotype(genes('seal cr1 dun')).colorName).toBe('Seal Brown Dunskin');
+  });
+
   it('roan still hides under grey and appaloosa', () => {
     const grey = calculatePhenotype(genes('chestnut cr1 rn', { G_Gray: 'G/g' }));
     expect(grey.isRoan).toBe(false);

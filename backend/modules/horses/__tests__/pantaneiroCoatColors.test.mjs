@@ -171,7 +171,6 @@ describe('Pantaneiro coat colors (Equoria-f2n3s)', () => {
   const counts = new Map();
   const flags = new Set();
   let categoryMismatches = 0;
-  let roanNamedSealDunskin = 0;
   let pintoWhole = 0;
   let grayWhole = 0;
   let roanWhole = 0;
@@ -199,12 +198,7 @@ describe('Pantaneiro coat colors (Equoria-f2n3s)', () => {
             : 'plain';
       const expected = isPinto(genotype) ? 'pinto' : isGray(genotype) ? 'gray' : isRoan(genotype) ? 'roan' : 'plain';
       if (category !== expected) {
-        // Engine quirk: a seal brown dun cream roan is named Seal Brown Dunskin, never a roan name.
-        if (expected === 'roan' && phenotype.colorName === 'Seal Brown Dunskin') {
-          roanNamedSealDunskin++;
-        } else {
-          categoryMismatches++;
-        }
+        categoryMismatches++;
       }
       if (category === 'plain') {
         counts.set(phenotype.colorName, (counts.get(phenotype.colorName) ?? 0) + 1);
@@ -269,8 +263,6 @@ describe('Pantaneiro coat colors (Equoria-f2n3s)', () => {
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...flags]).toEqual([]);
     expect(categoryMismatches).toBe(0);
-    // those hidden roans are a few in 100,000 horses
-    expect(roanNamedSealDunskin).toBeLessThan(30);
     for (const name of families.Lobuna.counts.keys()) {
       expect(lobunaNames).toContain(name);
     }

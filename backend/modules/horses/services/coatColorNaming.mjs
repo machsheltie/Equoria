@@ -308,7 +308,8 @@ function singleCreamName(s) {
       return silver ? 'Silver Dunskin' : 'Dunskin';
     }
     if (base === 'sealBrown') {
-      return 'Seal Brown Dunskin';
+      // Roan wins the name here as on the other bases (Red Roan, Bay Roan, Blue Roan).
+      return roan ? 'Seal Brown Roan' : 'Seal Brown Dunskin';
     }
     if (silver) {
       return 'Silver Dapple Grulla';
