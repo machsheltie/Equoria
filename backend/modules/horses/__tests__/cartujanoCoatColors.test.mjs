@@ -1,21 +1,22 @@
 /**
  * Cartujano coat colors (Equoria-8righ, Dot's color audit 2026-12-11, checked against the cited evidence).
- * Old contract: Grey 70% of starting horses (g/g 0.3, G/g 0.5, G/G 0.2). New contract: Grey 81.56% of starting
- * horses, the share the Spanish Ministry's 2022 breed catalog (p. 174 of the PDF, "Estirpe Cartujana") reports for
- * Carthusian PRE horses (tordo 81.56%, against 56.95% in the non-Carthusian comparison). The Grey locus keeps its
- * 5 : 2 ratio of one-copy to two-copy Grey (G/g 0.5826, G/G 0.233, g/g 0.1844) and the non-Grey base keeps its
- * seeded relative shares. The single-stud 93% figure is not used.
+ * Old contract: Grey 70% of starting horses (g/g 0.3, G/g 0.5, G/G 0.2). New contract (Q-DESK-682 B: move only in the
+ * direction the research shows, in small fixed steps, never to a quoted number): Grey 75%, one 5-point step. The Spanish
+ * Ministry's 2022 breed catalog (p. 174 of the PDF, "Estirpe Cartujana") reports tordo 81.56% for Carthusian PRE horses
+ * (56.95% in the non-Carthusian comparison); that is direction evidence only and is not the target. The Grey locus keeps its
+ * 5 : 2 ratio of one-copy to two-copy Grey (G/g 0.5357, G/G 0.2143, g/g 0.25) and the 5 points came out of the non-Grey
+ * families in proportion. The single-stud 93% figure is not used.
  *
- * Documented cost (constants only): the Ministry publishes no figures for the non-Grey colors, so Bay-family,
- * Chestnut and Black keep their seeded relative shares, scaled into the remaining 18.44%. The atlas "bayo" is a
- * visual description, not a Cream genotype, so Cream stays out; the 2% single-copy Pearl weight is unchanged (no
- * same-strain panel). No owner question is open for this breed (the audit lists none).
+ * Documented cost (constants only): Grey stays 6.56 points below the Ministry figure by owner ruling Q-DESK-682 B (a later
+ * correction may take another step). The Ministry publishes no figures for the non-Grey colors, so Bay-family, Chestnut and
+ * Black keep their seeded relative shares, scaled into the remaining 25%. The atlas "bayo" is a visual description, not a
+ * Cream genotype, so Cream stays out; the 2% single-copy Pearl weight is unchanged (no same-strain panel).
  *
  * Hard-coded targets, as shares of all generated horses (Seal Brown counts apart from Bay, Q-DESK-672):
- *   Grey 81.56   Bay 7.8063   Seal Brown 1.2288   Chestnut 5.532   Black 3.8724
+ *   Grey 75   Bay 10.5834   Seal Brown 1.6659   Chestnut 7.5   Black 5.25
  * No Dun, Roan, Cream, Silver, Pinto or other major white.
- * Streams: 400k main rolls, tolerance 0.3 on families (4.9 standard deviations at Grey) and 0.15 on shades;
- * 300k forced-loci rolls check the seven Seal Brown shades inside the Seal Brown family.
+ * Streams: 400k main rolls, tolerance 0.3 on families and 0.15 on shades; 300k forced-loci rolls check the seven Seal
+ * Brown shades inside the Seal Brown family.
  * Every roll uses the real generator and color engine with the real seed profile and its own seeded RNGs.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
@@ -87,28 +88,28 @@ describe('Cartujano coat colors (Equoria-8righ)', () => {
     forcedSeal = roll(forcedProfile, 20261303, 20261304, forcedRolls);
   }, 70000);
 
-  it('rolls Grey in 81.56% of horses, the Ministry figure for Carthusian PRE horses', () => {
-    reader(main).near(isGrey, 81.56, 0.3);
+  it('rolls Grey in 75% of horses, one 5-point step toward the Ministry direction (Q-DESK-682 B)', () => {
+    reader(main).near(isGrey, 75, 0.3);
   });
 
-  it('rolls the non-Grey base at its scaled shares (bay 7.8063, seal brown 1.2288, chestnut 5.532, black 3.8724)', () => {
+  it('rolls the non-Grey base at its scaled shares (bay 10.5834, seal brown 1.6659, chestnut 7.5, black 5.25)', () => {
     const { near } = reader(main);
-    near(isBay, 7.8063, 0.3);
-    near(isSeal, 1.2288, 0.3);
-    near(isChestnut, 5.532, 0.3);
-    near(isBlack, 3.8724, 0.3);
+    near(isBay, 10.5834, 0.3);
+    near(isSeal, 1.6659, 0.3);
+    near(isChestnut, 7.5, 0.3);
+    near(isBlack, 5.25, 0.3);
   });
 
   it('rolls the Bay, Chestnut and Black shades at their shares', () => {
     const { near } = reader(main);
-    near(only(['Golden Bay']), 2.3419, 0.15);
-    near(only(['Standard Bay']), 3.1225, 0.15);
-    near(only(['Mahogany Bay']), 2.3419, 0.15);
-    near(only(['Light Chestnut']), 1.6596, 0.15);
-    near(only(['Red Chestnut']), 2.2128, 0.15);
-    near(only(['Dark Chestnut', 'Liver Chestnut']), 1.6596, 0.15);
-    near(only(['Nonfading Black']), 1.9362, 0.15);
-    near(only(['Fading Black']), 1.9362, 0.15);
+    near(only(['Golden Bay']), 3.175, 0.15);
+    near(only(['Standard Bay']), 4.2333, 0.15);
+    near(only(['Mahogany Bay']), 3.175, 0.15);
+    near(only(['Light Chestnut']), 2.25, 0.15);
+    near(only(['Red Chestnut']), 3, 0.15);
+    near(only(['Dark Chestnut', 'Liver Chestnut']), 2.25, 0.15);
+    near(only(['Nonfading Black']), 2.625, 0.15);
+    near(only(['Fading Black']), 2.625, 0.15);
   });
 
   it('rolls every Seal Brown shade by its own name, and Sealskin', () => {
@@ -122,7 +123,7 @@ describe('Cartujano coat colors (Equoria-8righ)', () => {
       'Mahogany Seal Brown',
       'Chocolate Seal Brown',
     ]) {
-      near(only([shade]), 0.1755, 0.15);
+      near(only([shade]), 0.238, 0.15);
     }
   });
 
@@ -144,11 +145,11 @@ describe('Cartujano coat colors (Equoria-8righ)', () => {
     expect([...main.flags]).toEqual([]);
   });
 
-  it('seeds Grey as g/g 0.1844, G/g 0.5826, G/G 0.233 and leaves Cream, Dun and Pearl as they were', () => {
+  it('seeds Grey as g/g 0.25, G/g 0.5357, G/G 0.2143 and leaves Cream, Dun and Pearl as they were', () => {
     const weights = profile.alleleWeights.G_Gray;
-    expect(weights['g/g']).toBeCloseTo(0.1844, 4);
-    expect(weights['G/g']).toBeCloseTo(0.5826, 4);
-    expect(weights['G/G']).toBeCloseTo(0.233, 4);
+    expect(weights['g/g']).toBeCloseTo(0.25, 4);
+    expect(weights['G/g']).toBeCloseTo(0.5357, 4);
+    expect(weights['G/G']).toBeCloseTo(0.2143, 4);
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd1/nd1', 'nd1/nd2', 'nd2/nd2']);
     expect(profile.alleleWeights.Prl_Pearl).toEqual({ 'n/n': 0.98, 'n/prl': 0.02 });

@@ -1,7 +1,7 @@
 /**
  * Cartujano against the real database (Equoria-8righ): one breed data set.
- * The database row's genetic profile is the corrected seed file (Grey at the Ministry's 81.56% for Carthusian
- * PRE horses, from Dot's color audit), so the data migration and the seed cannot drift apart.
+ * The database row's genetic profile is the corrected seed file (Grey at 75%, one fixed 5-point step toward the
+ * Ministry's 81.56% for Carthusian PRE horses (Q-DESK-682 B), from Dot's color audit), so the data migration and the seed cannot drift apart.
  *
  * Real DB (equoria_test or a private lane copy), no mocks.
  */
@@ -37,10 +37,10 @@ describe('Cartujano in the real database (Equoria-8righ)', () => {
     expect(row.defaultTrait).toBe(seed.defaultTrait);
   });
 
-  it('carries Grey as g/g 0.1844, G/g 0.5826, G/G 0.233 in the stored profile', () => {
+  it('carries Grey as g/g 0.25, G/g 0.5357, G/G 0.2143 in the stored profile', () => {
     const weights = row.breedGeneticProfile.alleleWeights.G_Gray;
-    expect(weights['g/g']).toBeCloseTo(0.1844, 4);
-    expect(weights['G/g']).toBeCloseTo(0.5826, 4);
-    expect(weights['G/G']).toBeCloseTo(0.233, 4);
+    expect(weights['g/g']).toBeCloseTo(0.25, 4);
+    expect(weights['G/g']).toBeCloseTo(0.5357, 4);
+    expect(weights['G/G']).toBeCloseTo(0.2143, 4);
   });
 });
