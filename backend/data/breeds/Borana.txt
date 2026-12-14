@@ -1,3 +1,10 @@
+-- Equoria-jpaka. Borana founder colors, one fixed 5-point step toward Bay (Q-DESK-682 B, Q-DESK-680 A): Bay family
+-- 85.5 -> 90.5 percent of genotype draws, taken half from Black (9.5 -> 7.0) and half from Chestnut (5.0 -> 2.5). The
+-- home-population evidence (Kefena et al. 2012, FAO, Borana section: Bay throughout the Megga population studied) is a
+-- field description, not a census, so it gives a direction only; no percentage is copied from it. Recessive Black and
+-- Chestnut carriage stays, and the Seal Brown (At) share of the Bay family stays 12 percent. E and A weights are
+-- re-solved for this; bayBlackDistribution 536 -> 534 per the generator rule. Shade splits, markings, modifiers and
+-- every other locus are unchanged. Breeding keeps any non-lethal genotype whose alleles belong to the breed.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Borana', 'Endurance', $json${
   "allowedAlleles": {
@@ -23,8 +30,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"e/e": 0.05, "E/e": 0.40, "E/E": 0.55},
-    "A_Agouti": {"a/a": 0.10, "A/a": 0.36, "A/A": 0.288, "A/At": 0.144, "At/At": 0.018, "At/a": 0.09},
+    "E_Extension": {"e/e": 0.025, "E/e": 0.425, "E/E": 0.55},
+    "A_Agouti": {"a/a": 0.0718, "A/a": 0.3713, "A/A": 0.2970, "A/At": 0.1485, "At/At": 0.0186, "At/a": 0.0928},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
     "Z_Silver": {"n/n": 1.0},
@@ -59,7 +66,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 536, "status": "derived"},
+    "bayBlackDistribution": {"value": 534, "status": "derived"},
     "sooty": {"value": 416, "status": "derived"},
     "pangare": {"value": 396, "status": "derived"},
     "flaxen": {"value": 336, "status": "derived"}
