@@ -1,4 +1,4 @@
-/** Noma horse profile parity and correction of existing breed rows (Equoria-kea7f). */
+/** Noma horse profile parity and correction of existing breed rows (Equoria-kea7f, stepped by Equoria-nixgi). */
 import { describe, it, expect, afterAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -6,27 +6,63 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 
 const file = new URL('../../../data/breeds/Noma horse.txt', import.meta.url);
 const { name, profile, defaultTrait } = parseBreedSourceFile(readFileSync(file, 'utf8'), 'Noma horse.txt');
-const migration = new URL(
-  '../../../../packages/database/prisma/migrations/20261216150000_noma_horse_founder_colors/migration.sql',
-  import.meta.url,
+const migrationsDir = '../../../../packages/database/prisma/migrations/';
+const quotedCountsSql = readFileSync(
+  new URL(`${migrationsDir}20261216150000_noma_horse_founder_colors/migration.sql`, import.meta.url),
+  'utf8',
 );
-const sql = readFileSync(migration, 'utf8');
+const sql = readFileSync(
+  new URL(`${migrationsDir}20261217340000_noma_horse_five_point_step/migration.sql`, import.meta.url),
+  'utf8',
+);
 
 afterAll(async () => {
   await prisma.$disconnect();
 });
 
-describe('Noma horse founder profile (Equoria-kea7f)', () => {
-  it('loads the corrected seed from the database', async () => {
+// Replays the actual SQL against a temporary table so an incomplete migration cannot be hidden by the seed
+// (lane seeding runs after migrations). Runs every migration twice, in order, and checks the row equals the seed.
+const replayTwice = (previous, ...migrations) =>
+  prisma.$transaction(async tx => {
+    await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
+    await tx.$executeRaw`INSERT INTO "breeds" VALUES
+      (${name}, ${JSON.stringify(previous)}::jsonb), ('otherBreed', '{}'::jsonb)`;
+    for (let pass = 0; pass < 2; pass++) {
+      for (const migrationSql of migrations) {
+        await tx.$executeRawUnsafe(migrationSql);
+      }
+      const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
+      expect(rows).toEqual([
+        { name, breedGeneticProfile: profile },
+        { name: 'otherBreed', breedGeneticProfile: {} },
+      ]);
+    }
+  });
+
+describe('Noma horse founder profile (Equoria-kea7f, Equoria-nixgi)', () => {
+  it('loads the stepped seed from the database', async () => {
     const row = await prisma.breed.findUniqueOrThrow({ where: { name } });
     expect(row.breedGeneticProfile).toEqual(profile);
     expect(row.defaultTrait).toBe(defaultTrait);
-    expect(row.breedGeneticProfile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.63, 'G/g': 0.32, 'G/G': 0.05 });
+    expect(row.breedGeneticProfile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.87, 'G/g': 0.12, 'G/G': 0.01 });
   });
 
-  it('replays the correction twice on the pre-audit settings and leaves unrelated rows alone', async () => {
-    // Lane seeding runs after migrations. Replay the actual SQL against a temporary table so an
-    // incomplete migration cannot be hidden by the seed.
+  it('replays the step twice on the Equoria-kea7f settings and leaves unrelated rows alone', async () => {
+    const previous = JSON.parse(JSON.stringify(profile));
+    previous.alleleWeights.E_Extension = { 'e/e': 0.42, 'E/e': 0.45, 'E/E': 0.13 };
+    previous.alleleWeights.A_Agouti = {
+      'a/a': 0.5,
+      'A/a': 0.37,
+      'A/A': 0.026,
+      'A/At': 0.012,
+      'At/At': 0.002,
+      'At/a': 0.09,
+    };
+    previous.alleleWeights.G_Gray = { 'g/g': 0.63, 'G/g': 0.32, 'G/G': 0.05 };
+    await replayTwice(previous, sql);
+  });
+
+  it('replays both corrections in order on the pre-audit settings and reaches the seed', async () => {
     const previous = JSON.parse(JSON.stringify(profile));
     previous.allowedAlleles.G_Gray = ['g/g', 'G/g'];
     previous.alleleWeights.E_Extension = { 'e/e': 0.2, 'E/e': 0.42, 'E/E': 0.38 };
@@ -39,19 +75,7 @@ describe('Noma horse founder profile (Equoria-kea7f)', () => {
       'At/a': 0.09,
     };
     previous.alleleWeights.G_Gray = { 'g/g': 0.92, 'G/g': 0.08 };
-    await prisma.$transaction(async tx => {
-      await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
-      await tx.$executeRaw`INSERT INTO "breeds" VALUES
-        (${name}, ${JSON.stringify(previous)}::jsonb), ('otherBreed', '{}'::jsonb)`;
-      for (let pass = 0; pass < 2; pass++) {
-        await tx.$executeRawUnsafe(sql);
-        const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
-        expect(rows).toEqual([
-          { name, breedGeneticProfile: profile },
-          { name: 'otherBreed', breedGeneticProfile: {} },
-        ]);
-      }
-    });
+    await replayTwice(previous, quotedCountsSql, sql);
   });
 
   it.each([
