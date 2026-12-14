@@ -78,17 +78,17 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {
-      "e/e": 0.3,
-      "E/e": 0.42,
-      "E/E": 0.28
+      "e/e": 0.32,
+      "E/e": 0.41,
+      "E/E": 0.27
     },
     "A_Agouti": {
-      "a/a": 0.25,
-      "A/a": 0.36,
-      "A/A": 0.192,
-      "A/At": 0.096,
-      "At/At": 0.012,
-      "At/a": 0.09
+      "a/a": 0.28,
+      "A/a": 0.3456,
+      "A/A": 0.18432,
+      "A/At": 0.09216,
+      "At/At": 0.01152,
+      "At/a": 0.0864
     },
     "Cr_Cream": {
       "n/n": 0.9,
@@ -107,12 +107,12 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n": 1
     },
     "G_Gray": {
-      "g/g": 0.9,
-      "G/g": 0.1
+      "g/g": 0.87,
+      "G/g": 0.13
     },
     "Rn_Roan": {
-      "rn/rn": 0.97,
-      "Rn/rn": 0.03
+      "rn/rn": 0.98,
+      "Rn/rn": 0.02
     },
     "W_DominantWhite": {
       "w/w": 1
@@ -176,7 +176,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 543, "status": "derived"},
+    "bayBlackDistribution": {"value": 544, "status": "derived"},
     "sooty": {"value": 396, "status": "derived"},
     "pangare": {"value": 345, "status": "derived"},
     "flaxen": {"value": 372, "status": "derived"}
@@ -245,15 +245,15 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
         "stdDev": 7
       },
       "neck": {
-        "mean": 84,
+        "mean": 81,
         "stdDev": 7
       },
       "shoulders": {
-        "mean": 82,
+        "mean": 79,
         "stdDev": 7
       },
       "back": {
-        "mean": 80,
+        "mean": 78,
         "stdDev": 7
       },
       "hindquarters": {
@@ -261,34 +261,34 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
         "stdDev": 6
       },
       "legs": {
-        "mean": 82,
+        "mean": 81,
         "stdDev": 7
       },
       "hooves": {
-        "mean": 84,
+        "mean": 80,
         "stdDev": 6
       },
-      "topline": { "mean": 76, "stdDev": 8 }
+      "topline": { "mean": 81, "stdDev": 8 }
     },
     "gaits": {
       "walk": {
-        "mean": 80,
+        "mean": 82,
         "stdDev": 7
       },
       "trot": {
-        "mean": 58,
+        "mean": 64,
         "stdDev": 8
       },
       "canter": {
-        "mean": 74,
+        "mean": 71,
         "stdDev": 8
       },
       "gallop": {
-        "mean": 62,
+        "mean": 71,
         "stdDev": 8
       },
       "gaiting": {
-        "mean": 86,
+        "mean": 93,
         "stdDev": 8
       }
     },
@@ -300,17 +300,17 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     ]
   },
   "temperamentWeights": {
-    "Spirited": 18,
+    "Spirited": 19,
     "Nervous": 5,
-    "Calm": 10,
-    "Bold": 12,
-    "Steady": 14,
-    "Willing": 12,
-    "Independent": 6,
-    "Reactive": 5,
+    "Calm": 8,
+    "Bold": 13,
+    "Steady": 13,
+    "Willing": 18,
+    "Independent": 7,
+    "Reactive": 6,
     "Stubborn": 4,
-    "Driven": 12,
-    "Lazy": 1,
+    "Driven": 6,
+    "Lazy": 0,
     "Aggressive": 1
   }
 }$json$::JSONB)
