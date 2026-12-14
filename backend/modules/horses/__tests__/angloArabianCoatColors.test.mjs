@@ -16,6 +16,16 @@
  * agouti, extension, shades. There is no Roan, no true Dun and no double Cream in this breed, so the Seal Brown Roan, Seal
  * Dun, Seal Brown Dunskin and double-Cream coats cannot roll; Seal Buckskin is the one Cream coat on the Seal Brown base.
  * Each tolerance is at least 4 standard deviations of the sampling error of its own seeded stream.
+ * Shade checks (fix round 1): forced-loci streams (no Grey, no Cream, no Tobiano; Extension and Agouti fixed to one base
+ * family) check the stored shades inside Chestnut (200k rolls: Light 30, Red 40, Dark with Liver 30; tolerance 0.64),
+ * Bay (200k: Golden 30, Standard 40, Mahogany 30; 0.56), Black (100k: Fading 50, Nonfading 50; 1.2) and Seal Brown (60k:
+ * seven shades at 14.2857; 1.8). Those within-family tolerances equal 0.15 points of a whole-breed share once multiplied
+ * by the base family's share of the breed (Chestnut 23.3, Bay 26.8, Black 12.1, Seal Brown 4.4 per cent, non-Grey, non-Cream).
+ * Whole-breed family shares (400k rolls of Grey, Cream, Extension and Agouti) are checked at those tolerances too; they
+ * are what moves with the Grey step, so the shade checks fail on the old seed through them.
+ * The single-Cream base split (Palomino 35, Smoky Black 18.2, Buckskin 40.248, Seal Buckskin 6.552) is checked at 0.15
+ * on a 1.8M-roll Extension and Agouti stream. Worst deviation across six seeds: Chestnut 0.102, Bay 0.102, Black 0.278,
+ * Seal Brown 0.378, Cream split 0.0955, base families 0.156, 0.089, 0.036, 0.044. The file takes about two minutes, so its setup timeout is 260 s.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -31,6 +41,29 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Anglo-Arabian.
 const locusRolls = 400000;
 const fullRolls = 400000;
 const forcedRolls = 500000;
+const shadeRolls = 200000;
+const blackRolls = 100000;
+const sealRolls = 60000;
+const creamSplitRolls = 1800000;
+const baseRolls = 400000;
+
+// Forced-loci profile: no Grey, no Cream, no Tobiano, Extension and Agouti fixed to one base family. Equal weights are
+// used inside the family on purpose; the shade share does not depend on them.
+const forceFamily = (profile, extension, agouti) => {
+  const forcedProfile = JSON.parse(JSON.stringify(profile));
+  const fix = (locus, alleles) => {
+    forcedProfile.allowedAlleles[locus] = alleles;
+    forcedProfile.alleleWeights[locus] = Object.fromEntries(alleles.map(a => [a, 1 / alleles.length]));
+  };
+  fix('G_Gray', ['g/g']);
+  fix('Cr_Cream', ['n/n']);
+  fix('TO_Tobiano', ['to/to']);
+  fix('E_Extension', extension);
+  if (agouti) {
+    fix('A_Agouti', agouti);
+  }
+  return forcedProfile;
+};
 
 describe('Anglo-Arabian Tobiano, single Cream and Grey step (Equoria-bjt1q)', () => {
   let profile;
@@ -43,6 +76,14 @@ describe('Anglo-Arabian Tobiano, single Cream and Grey step (Equoria-bjt1q)', ()
   let offList = 0;
   const forced = new Map();
   let forcedTobianoAll = true;
+  let chestnutShades;
+  let bayShades;
+  let blackShades;
+  let sealShades;
+  const greyNames = new Set();
+  const creamSplit = { chestnut: 0, black: 0, bay: 0, seal: 0 };
+  const creamClassNames = new Map();
+  const baseShare = { chestnut: 0, black: 0, bay: 0, seal: 0 };
 
   beforeAll(() => {
     const parsed = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Anglo-Arabian.txt');
@@ -100,7 +141,101 @@ describe('Anglo-Arabian Tobiano, single Cream and Grey step (Equoria-bjt1q)', ()
         forcedTobianoAll = false;
       }
     }
-  }, 150000);
+
+    const rollNames = (forcedProfile, seed, rolls) => {
+      const names = new Map();
+      const familyRng = seededRng(seed);
+      for (let i = 0; i < rolls; i++) {
+        bump(
+          names,
+          calculateBreedPhenotype(generateGenotype(forcedProfile, familyRng), forcedProfile, familyRng).colorName,
+        );
+      }
+      return names;
+    };
+    // Per-shade checks inside each base family that the Grey step shifts, from forced-loci streams (Equoria-bjt1q).
+    chestnutShades = rollNames(forceFamily(profile, ['e/e']), 20261797, shadeRolls);
+    bayShades = rollNames(forceFamily(profile, ['E/e', 'E/E'], ['A/a', 'A/A', 'A/At']), 20261798, shadeRolls);
+    blackShades = rollNames(forceFamily(profile, ['E/e', 'E/E'], ['a/a']), 20261799, blackRolls);
+    sealShades = rollNames(forceFamily(profile, ['E/e', 'E/E'], ['At/At', 'At/a']), 20261800, sealRolls);
+
+    // Grey coat names: every Grey genotype shows a Grey coat on every base family.
+    rng = seededRng(20261801);
+    for (const grey of ['G/g', 'G/G']) {
+      for (const [extension, agouti] of [
+        [['e/e']],
+        [['E/e', 'E/E'], ['a/a']],
+        [['E/e', 'E/E'], ['A/a']],
+        [['E/e', 'E/E'], ['At/a']],
+      ]) {
+        const greyProfile = forceFamily(profile, extension, agouti);
+        greyProfile.allowedAlleles.G_Gray = [grey];
+        greyProfile.alleleWeights.G_Gray = { [grey]: 1 };
+        for (let i = 0; i < 5000; i++) {
+          const phenotype = calculateBreedPhenotype(generateGenotype(greyProfile, rng), greyProfile, rng);
+          greyNames.add(phenotype.isGrey ? phenotype.colorName : 'NOT GREY');
+        }
+      }
+    }
+
+    // Single Cream by base family: each family maps to one named coat, and the base split is rolled from Extension and
+    // Agouti alone (the Cream gene sits on top of whichever base the horse has).
+    for (const [family, extension, agouti] of [
+      ['chestnut', ['e/e'], ['a/a']],
+      ['black', ['E/E'], ['a/a']],
+      ['bay', ['E/E'], ['A/a']],
+      ['seal', ['E/E'], ['At/a']],
+    ]) {
+      const creamProfile = forceFamily(profile, extension, agouti);
+      creamProfile.allowedAlleles.Cr_Cream = ['n/Cr'];
+      creamProfile.alleleWeights.Cr_Cream = { 'n/Cr': 1 };
+      creamClassNames.set(family, rollNames(creamProfile, 20261802, 2000));
+    }
+    // Whole-breed base families (non-Grey, non-Cream): Grey, Cream, Extension and Agouti rolled together.
+    const baseProfile = {
+      ...profile,
+      allowedAlleles: Object.fromEntries(
+        ['G_Gray', 'Cr_Cream', 'E_Extension', 'A_Agouti'].map(locus => [locus, profile.allowedAlleles[locus]]),
+      ),
+      alleleWeights: Object.fromEntries(
+        ['G_Gray', 'Cr_Cream', 'E_Extension', 'A_Agouti'].map(locus => [locus, profile.alleleWeights[locus]]),
+      ),
+    };
+    rng = seededRng(20261804);
+    for (let i = 0; i < baseRolls; i++) {
+      const g = generateGenotype(baseProfile, rng);
+      if (g.G_Gray !== 'g/g' || g.Cr_Cream !== 'n/n') {
+        continue;
+      }
+      if (g.E_Extension === 'e/e') {
+        baseShare.chestnut++;
+      } else if (g.A_Agouti === 'a/a') {
+        baseShare.black++;
+      } else if (['At/At', 'At/a'].includes(g.A_Agouti)) {
+        baseShare.seal++;
+      } else {
+        baseShare.bay++;
+      }
+    }
+    const splitProfile = {
+      ...profile,
+      allowedAlleles: { E_Extension: profile.allowedAlleles.E_Extension, A_Agouti: profile.allowedAlleles.A_Agouti },
+      alleleWeights: { E_Extension: profile.alleleWeights.E_Extension, A_Agouti: profile.alleleWeights.A_Agouti },
+    };
+    rng = seededRng(20261803);
+    for (let i = 0; i < creamSplitRolls; i++) {
+      const { E_Extension: e, A_Agouti: a } = generateGenotype(splitProfile, rng);
+      if (e === 'e/e') {
+        creamSplit.chestnut++;
+      } else if (a === 'a/a') {
+        creamSplit.black++;
+      } else if (['At/At', 'At/a'].includes(a)) {
+        creamSplit.seal++;
+      } else {
+        creamSplit.bay++;
+      }
+    }
+  }, 260000);
 
   const pct = (map, key, total) => ((map.get(key) ?? 0) / total) * 100;
 
@@ -149,6 +284,77 @@ describe('Anglo-Arabian Tobiano, single Cream and Grey step (Equoria-bjt1q)', ()
     expect(Math.abs(pct(forced, 'Smoky Black', forcedRolls) - 18.2)).toBeLessThan(0.3);
     expect(Math.abs(pct(forced, 'Classic Buckskin', forcedRolls) - 40.3)).toBeLessThan(0.3);
     expect(Math.abs(pct(forced, 'Seal Buckskin', forcedRolls) - 6.5)).toBeLessThan(0.3);
+  });
+
+  it('Chestnut shades keep their shares inside the family: Light 30, Red 40, Dark 30 (Dark includes Liver)', () => {
+    const near = (names, expected) => {
+      const share = names.reduce((sum, name) => sum + pct(chestnutShades, name, shadeRolls), 0);
+      expect(Math.abs(share - expected)).toBeLessThan(0.64);
+    };
+    expect([...chestnutShades.keys()].sort()).toEqual([
+      'Dark Chestnut',
+      'Light Chestnut',
+      'Liver Chestnut',
+      'Red Chestnut',
+    ]);
+    near(['Light Chestnut'], 30);
+    near(['Red Chestnut'], 40);
+    near(['Dark Chestnut', 'Liver Chestnut'], 30);
+  });
+
+  it('whole-breed base families move with the Grey step: Chestnut 23.333, Bay 26.831, Black 12.133, Seal Brown 4.368', () => {
+    // Tolerance = 0.15 points of the largest shade in the family divided by that shade's family share, so every stored
+    // shade (share inside the family, checked below, times this) stays within 0.15 points of its whole-breed target.
+    const share = key => (baseShare[key] / baseRolls) * 100;
+    expect(Math.abs(share('chestnut') - 23.333)).toBeLessThan(0.375);
+    expect(Math.abs(share('bay') - 26.831)).toBeLessThan(0.375);
+    expect(Math.abs(share('black') - 12.133)).toBeLessThan(0.3);
+    expect(Math.abs(share('seal') - 4.368)).toBeLessThan(1.05);
+  });
+
+  it('Bay shades keep their shares inside the family: Golden 30, Standard 40, Mahogany 30', () => {
+    expect([...bayShades.keys()].sort()).toEqual(['Golden Bay', 'Mahogany Bay', 'Standard Bay']);
+    expect(Math.abs(pct(bayShades, 'Golden Bay', shadeRolls) - 30)).toBeLessThan(0.56);
+    expect(Math.abs(pct(bayShades, 'Standard Bay', shadeRolls) - 40)).toBeLessThan(0.56);
+    expect(Math.abs(pct(bayShades, 'Mahogany Bay', shadeRolls) - 30)).toBeLessThan(0.56);
+  });
+
+  it('Black shades keep their shares inside the family: Fading 50, Nonfading 50', () => {
+    expect([...blackShades.keys()].sort()).toEqual(['Fading Black', 'Nonfading Black']);
+    expect(Math.abs(pct(blackShades, 'Fading Black', blackRolls) - 50)).toBeLessThan(1.2);
+    expect(Math.abs(pct(blackShades, 'Nonfading Black', blackRolls) - 50)).toBeLessThan(1.2);
+  });
+
+  it('rolls every Seal Brown shade by its own name at one seventh of the family', () => {
+    const shades = [
+      'Standard Seal Brown',
+      'Dark Seal Brown',
+      'Light Seal Brown',
+      'Sealskin',
+      'Black Seal Brown',
+      'Mahogany Seal Brown',
+      'Chocolate Seal Brown',
+    ];
+    expect([...sealShades.keys()].sort()).toEqual([...shades].sort());
+    for (const shade of shades) {
+      expect(Math.abs(pct(sealShades, shade, sealRolls) - 14.2857)).toBeLessThan(1.8);
+    }
+  });
+
+  it('every Grey genotype shows a Grey coat on every base, and single Cream maps each base to one named coat', () => {
+    expect([...greyNames].every(name => name.endsWith('Grey'))).toBe(true);
+    expect([...creamClassNames.get('chestnut').keys()]).toEqual(['Classic Palomino']);
+    expect([...creamClassNames.get('black').keys()]).toEqual(['Smoky Black']);
+    expect([...creamClassNames.get('bay').keys()]).toEqual(['Classic Buckskin']);
+    expect([...creamClassNames.get('seal').keys()]).toEqual(['Seal Buckskin']);
+  });
+
+  it('single Cream by base family at 0.15 points: Palomino 35, Smoky Black 18.2, Buckskin 40.248, Seal Buckskin 6.552', () => {
+    const share = key => (creamSplit[key] / creamSplitRolls) * 100;
+    expect(Math.abs(share('chestnut') - 35)).toBeLessThan(0.15);
+    expect(Math.abs(share('black') - 18.2)).toBeLessThan(0.15);
+    expect(Math.abs(share('bay') - 40.248)).toBeLessThan(0.15);
+    expect(Math.abs(share('seal') - 6.552)).toBeLessThan(0.15);
   });
 
   it('documented cost: Roan, white markings, Sabino 1, Dun and the other genes are unchanged (Q-DESK-752, 683, 684)', () => {
