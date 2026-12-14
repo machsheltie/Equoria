@@ -26,6 +26,11 @@
 -- Gaited: isGaitedBreed true. The bead's tentative extra gait is the amble (Amble 78), registered as
 -- the canonical "Amble"; mechanics, prevalence and inheritance are unresolved in the research.
 -- Default discipline Gaited.
+-- Dot coat research, batch 01 (2026-12-14, Q-DESK-660):
+-- no phenotyped cohort. Dymmok (c. 1600) and the Transport Infrastructure Ireland synthesis identify
+-- the type only. The pale mount in Harley MS 1319 f.9r is not shown to be a hobby or genetically Gray,
+-- and Narragansett Pacer or modern Irish breed rates are not transferred.
+-- The colors above stay the Q-DESK-660 default A; Dot published no coat shares, so nothing moved.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Irish Hobby', 'Gaited', $json${
   "allowedAlleles": {
