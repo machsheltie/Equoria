@@ -380,8 +380,11 @@ describe('no breed can roll a new gene yet (q313/q315; breed odds deferred to Eq
   // To admit another breed, add one line here citing its bead and ruling.
   //  - American Miniature Horse W13: Equoria-tknio, Q-DESK-612 (dominant-white seeding follows Dot's
   //    white-gene research) and Q-DESK-683 (Dot color batch 03); Codex round-1214b approved.
+  //  - Abyssinian A+ (wild bay): Equoria-8tm3u, owner ruling 2026-12-10 (Seal, Wild Perlino and every shade of
+  //    bay in the allowed list) and Q-DESK-649 (1 in 30 wild bay).
   const admittedNewAlleles = {
     'American Miniature Horse': { W_DominantWhite: ['W13'] },
+    Abyssinian: { A_Agouti: ['A+'] },
   };
   const carriesNew = (pair, breed, locus) =>
     typeof pair === 'string' &&
