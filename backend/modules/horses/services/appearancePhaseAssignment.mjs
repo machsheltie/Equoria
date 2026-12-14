@@ -15,8 +15,9 @@
  *     documented cis haplotype (W17, W20/W22, W32/W35, W35/W37) has them on
  *     one copy whenever an accepted arrangement allows it (Equoria-o01f3), and
  *     a chain of documented haplotypes whose members are all heterozygous
- *     stays together (W32/W35 and W35/W37, as meiosis chains them). A
- *     homozygous variant is on both copies and links nothing: with W35
+ *     stays together (W32/W35 and W35/W37, a synthetic transitive-merge model
+ *     case, distinct from the published BEAGLE statistical triple W20+W32+W35).
+ *     A homozygous variant is on both copies and links nothing: with W35
  *     homozygous, W32 and W37 each sit with a W35 copy and are kept on
  *     separate copies, since W32/W37 is not a documented pair. Two other
  *     variants of one gene are kept on separate copies. That is a preference,
@@ -31,9 +32,11 @@
  *     (Equoria-o01f3, re-run Equoria-2p90a on the 459-breed roster): 82 of
  *     2,004,453 seeded founders, about 1 in 24,000 (91 of 2,000,086 on the
  *     458-breed roster before; the sampler change here moved no founder); each
- *     had three or more heterozygous KIT variants. Whether such a founder
- *     should instead be re-rolled is an owner question, queued by
- *     Equoria-j7de4; the behavior is unchanged until it is answered.
+ *     had three or more heterozygous KIT variants. Owner ruling Q-DESK-686
+ *     (2026-12-14, Equoria-j7de4): keep viable same-chromosome KIT combinations
+ *     and transmit linked variants together, preserve existing specific
+ *     viability safeguards, and perform no blanket re-roll for an unreported
+ *     combination.
  *
  * Pure functions, no Prisma.
  */

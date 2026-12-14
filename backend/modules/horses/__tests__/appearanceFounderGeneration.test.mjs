@@ -341,4 +341,38 @@ describe('genome-native founders', () => {
       expect.objectContaining({ code: 'invalidField', path: expect.stringMatching(/provenanceLabel$/) }),
     ]);
   });
+
+  it('keeps viable same-chromosome KIT combinations in founders without blanket re-rolls (Q-DESK-686)', () => {
+    const threeViableKit = planted('American Paint Horse', {
+      TO_Tobiano: { 'TO/to': 1 },
+      SB1_Sabino1: { 'SB1/n': 1 },
+      W_DominantWhite: { 'W20/w': 1 },
+      Rn_Roan: { 'rn/rn': 1 },
+    });
+    for (let seed = 0; seed < 50; seed++) {
+      const result = founder('American Paint Horse', threeViableKit, seed);
+      expect(result.status).toBe('generated');
+      expect(result.attempts).toBe(1);
+      const copies = copyIds(result.genome, 'ECA3').map(ids => ids.filter(id => id.startsWith('KIT_')));
+      expect(copies.map(c => c.length).sort()).toEqual([1, 2]);
+      expect(validateAppearanceGenome(result.genome)).toEqual({ valid: true, errors: [] });
+    }
+
+    const withDocumentedAndUnreportedCis = planted('American Paint Horse', {
+      TO_Tobiano: { 'TO/to': 1 },
+      SB1_Sabino1: { 'SB1/n': 1 },
+      W_DominantWhite: { 'W32/W35': 1 },
+      Rn_Roan: { 'rn/rn': 1 },
+    });
+    for (let seed = 0; seed < 50; seed++) {
+      const result = founder('American Paint Horse', withDocumentedAndUnreportedCis, seed);
+      expect(result.status).toBe('generated');
+      expect(result.attempts).toBe(1);
+      const copies = copyIds(result.genome, 'ECA3').map(ids => ids.filter(id => id.startsWith('KIT_')).sort());
+      expect(copies.sort()).toEqual([
+        ['KIT_SB1', 'KIT_TO'],
+        ['KIT_W32', 'KIT_W35'],
+      ]);
+    }
+  });
 });

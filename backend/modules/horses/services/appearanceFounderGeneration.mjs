@@ -24,10 +24,13 @@
  *   4. Phase is sampled once and persisted (appearancePhaseAssignment.mjs):
  *      genes at random, documented cis haplotypes kept together, other
  *      same-gene variants kept apart unless no accepted arrangement can
- *      (then the fewest undocumented same-gene cis pairs; see that file), and
- *      only arrangements that are viable (appearanceFoalViability.mjs).
+ *      (then the fewest undocumented same-gene cis pairs; Q-DESK-686 keeps
+ *      viable same-chromosome KIT combinations with no blanket re-roll for an
+ *      unreported combination), and only arrangements that pass specific
+ *      viability safeguards (appearanceFoalViability.mjs).
  *   5. A founder with no viable arrangement is silently re-rolled from step 1
- *      (q394 / q430). After `maxAttempts` the result is a deterministic
+ *      (q394 / q430; Q-DESK-686 preserves these specific viability
+ *      safeguards). After `maxAttempts` the result is a deterministic
  *      refusal: no horse, never a dead one.
  *
  * Pure functions, no Prisma. Never exposes odds or genotypes (q274).

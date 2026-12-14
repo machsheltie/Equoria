@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { arrangementKey, samplePhaseArrangement } from '../services/appearancePhaseAssignment.mjs';
 import { generateFounderAppearanceGenome } from '../services/appearanceFounderGeneration.mjs';
+import { isViableChromosome } from '../services/appearanceFoalViability.mjs';
 import { knownCisHaplotypes } from '../services/appearanceVariantRegistry.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
@@ -77,7 +78,11 @@ describe('documented cis haplotypes stay on one chromosome copy in a new founder
   // Equoria-2p90a: a homozygous variant is on both copies, so it cannot make two
   // heterozygous variants share a haplotype. With W35 homozygous, W32 and W37
   // each sit with a W35 copy whichever copy they are on; putting them on one copy
-  // would create a W32/W37 pair the registry does not document (Q-DESK-686 is open).
+  // would create a W32/W37 pair the registry does not document. Per Q-DESK-686,
+  // viable same-chromosome combinations are kept when forced, while still
+  // preferring to avoid undocumented cis pairs when a viable split exists
+  // (W32/W35/W37 is a synthetic transitive-merge model case, distinct from the
+  // published BEAGLE statistical triple W20+W32+W35).
   it('with W35 homozygous, keeps heterozygous W32 and W37 on separate copies (no undocumented W32/W37 pair)', () => {
     const sides = new Set();
     for (const seed of seeds) {
@@ -183,5 +188,76 @@ describe('real founders carrying a documented cis haplotype', () => {
       expect(copies.some(ids => ids.includes('KIT_W20') && ids.includes('KIT_W22'))).toBe(true);
     }
     expect(generated).toBeGreaterThan(0);
+  });
+});
+
+describe('Q-DESK-686: viable same-chromosome KIT combinations and specific viability safeguards', () => {
+  it('keeps the published W20+W32+W35 triple on one copy when W20 is homozygous (no blanket reroll)', () => {
+    for (const seed of seeds) {
+      const arrangement = samplePhaseArrangement(
+        [
+          { variantId: 'KIT_W20', dosage: 2 },
+          { variantId: 'KIT_W32', dosage: 1 },
+          { variantId: 'KIT_W35', dosage: 1 },
+        ],
+        seededRng(seed),
+        { copyCount: 2, accept: isViableChromosome },
+      );
+      expect(arrangement).not.toBeNull();
+      expect(isViableChromosome(arrangement)).toBe(true);
+      expect(onOneCopy(arrangement, 'KIT_W20', 'KIT_W32', 'KIT_W35')).toBe(true);
+      expect(arrangementKey(arrangement)).toBe('KIT_W20|KIT_W20+KIT_W32+KIT_W35');
+    }
+  });
+
+  it('keeps an unavoidable unreported KIT cis combination when trans is blocked by viability safeguards (W20+W32+W35+W3)', () => {
+    for (const seed of seeds) {
+      const arrangement = samplePhaseArrangement(hetCalls('KIT_W20', 'KIT_W32', 'KIT_W35', 'KIT_W3'), seededRng(seed), {
+        copyCount: 2,
+        accept: isViableChromosome,
+      });
+      expect(arrangement).not.toBeNull();
+      expect(isViableChromosome(arrangement)).toBe(true);
+      expect(onOneCopy(arrangement, 'KIT_W20', 'KIT_W32', 'KIT_W35', 'KIT_W3')).toBe(true);
+      expect(arrangementKey(arrangement)).toBe('|KIT_W20+KIT_W3+KIT_W32+KIT_W35');
+    }
+  });
+
+  it('keeps a viable same-chromosome KIT pair when three observedViable KIT variants are heterozygous (TO+SB1+W20)', () => {
+    for (const seed of seeds) {
+      const arrangement = samplePhaseArrangement(hetCalls('KIT_TO', 'KIT_SB1', 'KIT_W20'), seededRng(seed), {
+        copyCount: 2,
+        accept: isViableChromosome,
+      });
+      expect(arrangement).not.toBeNull();
+      expect(isViableChromosome(arrangement)).toBe(true);
+      expect(arrangement.map(c => c.length).sort()).toEqual([1, 2]);
+    }
+  });
+
+  it('preserves specific viability safeguards (W30+W17, W4 homozygote, and W32 homozygous with W37)', () => {
+    expect(
+      samplePhaseArrangement(hetCalls('KIT_W30', 'KIT_W17_E667D', 'KIT_W17_L674P'), seededRng(1), {
+        copyCount: 2,
+        accept: isViableChromosome,
+      }),
+    ).toBeNull();
+    expect(
+      samplePhaseArrangement([{ variantId: 'KIT_W4', dosage: 2 }], seededRng(1), {
+        copyCount: 2,
+        accept: isViableChromosome,
+      }),
+    ).toBeNull();
+    expect(
+      samplePhaseArrangement(
+        [
+          { variantId: 'KIT_W32', dosage: 2 },
+          { variantId: 'KIT_W35', dosage: 1 },
+          { variantId: 'KIT_W37', dosage: 1 },
+        ],
+        seededRng(1),
+        { copyCount: 2, accept: isViableChromosome },
+      ),
+    ).toBeNull();
   });
 });

@@ -200,7 +200,8 @@ describe('produceGameteCopy (phasedMap)', () => {
   ])('keeps W32+W35+W37 together on one copy whatever the call order (%s, %s, %s)', (...order) => {
     // W32 and W35 are known cis partners, and so are W35 and W37: the merge is
     // transitive, so the three travel as one site even though W32 and W37 are
-    // not partners of each other.
+    // not partners of each other (synthetic transitive-merge model case, not
+    // real-breed documentation; the published statistical triple is W20+W32+W35).
     const parent = copies(order, ['MC1R_e']);
     const exact = gameteDistribution(parent, 'ECA3', { mode });
     for (const gamete of exact) {
@@ -302,5 +303,44 @@ describe('parentChromosomeCopies: phase is used, never invented', () => {
     expect(parentChromosomeCopies(mare, 'ECA7')).toEqual({ status: 'ready', copies: [[], []] });
     const stallion = createEmptyAppearanceGenome({ sexChromosomes: 'XY' });
     expect(parentChromosomeCopies(stallion, 'ECAX')).toEqual({ status: 'ready', copies: [[]] });
+  });
+});
+
+describe('Q-DESK-686: linked transmission of published W20+W32+W35 vs synthetic W32+W35+W37 and unreported KIT pairs', () => {
+  it('transmits the published W20+W32+W35 triple together >99.99% via phasedMap linkage while keeping W32+W35 100% merged', () => {
+    const parent = copies(['KIT_W20', 'KIT_W32', 'KIT_W35'], []);
+    const exact = gameteDistribution(parent, 'ECA3', { mode });
+    expect(exact.reduce((s, g) => s + g.probability, 0)).toBeCloseTo(1, 12);
+
+    // W32+W35 are known cis partners so no gamete separates them; W20 sits
+    // 0.00371 cM away so rare map-accurate recombination is positive (<0.01%)
+    // rather than identically 0 like the synthetic W32+W35+W37 transitive merge.
+    for (const gamete of exact) {
+      const has32 = gamete.variantIds.includes('KIT_W32');
+      const has35 = gamete.variantIds.includes('KIT_W35');
+      expect(has32).toBe(has35);
+    }
+
+    const parentalShare = exact
+      .filter(
+        g => g.variantIds.length === 0 || ['KIT_W20', 'KIT_W32', 'KIT_W35'].every(id => g.variantIds.includes(id)),
+      )
+      .reduce((s, g) => s + g.probability, 0);
+    expect(parentalShare).toBeGreaterThan(0.9999);
+    expect(parentalShare).toBeLessThan(1);
+  });
+
+  it('transmits unreported same-chromosome KIT combinations (TO+SB1, TO+W20) together >99.95%', () => {
+    for (const pair of [
+      ['KIT_TO', 'KIT_SB1'],
+      ['KIT_TO', 'KIT_W20'],
+    ]) {
+      const parent = copies(pair, []);
+      const exact = gameteDistribution(parent, 'ECA3', { mode });
+      const parentalShare = exact
+        .filter(g => g.variantIds.length === 0 || pair.every(id => g.variantIds.includes(id)))
+        .reduce((s, g) => s + g.probability, 0);
+      expect(parentalShare).toBeGreaterThan(0.9995);
+    }
   });
 });
