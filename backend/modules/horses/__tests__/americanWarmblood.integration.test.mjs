@@ -31,6 +31,22 @@ const migrationSql = readFileSync(
   ),
   'utf8',
 );
+const leopardSql = readFileSync(
+  join(
+    here,
+    '..',
+    '..',
+    '..',
+    '..',
+    'packages',
+    'database',
+    'prisma',
+    'migrations',
+    '20261217760000_american_warmblood_rare_leopard',
+    'migration.sql',
+  ),
+  'utf8',
+);
 const { profile, defaultTrait } = parseBreedSourceFile(
   readFileSync(join(here, '..', '..', '..', 'data', 'breeds', 'American Warmblood.txt'), 'utf8'),
   'American Warmblood.txt',
@@ -80,10 +96,59 @@ describe('American Warmblood in the real database (Equoria-emkrd)', () => {
     for (const name of addedShades) {
       expect(shadeBias[name]).toBeDefined();
     }
-    for (const locus of ['LP_LeopardComplex', 'PATN1_Pattern1', 'Prl_Pearl', 'Z_Silver']) {
-      expect(allowedAlleles[locus].length).toBe(profile.allowedAlleles[locus].length);
+    expect(allowedAlleles.Prl_Pearl).toEqual(['n/n']);
+  });
+
+  it('stores one-copy Leopard Complex at 1 in 200 with its three shade sets (Q-DESK-784 A)', () => {
+    const { allowedAlleles, alleleWeights, shadeBias } = row.breedGeneticProfile;
+    expect(allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp', 'LP/lp']);
+    expect(alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.995, 'LP/lp': 0.005 });
+    expect(shadeBias['Fewspot Leopard']).toEqual({ porcelain: 0.6, frosted: 0.4 });
+    expect(allowedAlleles.PATN1_Pattern1).toEqual(['patn1/patn1', 'PATN1/patn1']);
+    expect(alleleWeights.PATN1_Pattern1).toEqual({ 'patn1/patn1': 0.5, 'PATN1/patn1': 0.5 });
+    expect(row.breedGeneticProfile.advancedMarkingsBias.snowflakeProbabilityMultiplier).toBe(1.0);
+    expect(row.breedGeneticProfile.advancedMarkingsBias.frostProbabilityMultiplier).toBe(1.0);
+    expect(shadeBias.Leopard).toEqual({ 'light spotted': 0.4, freckled: 0.4, 'bold spotted': 0.2 });
+    expect(shadeBias.Snowcap).toEqual({ cream: 0.4, porcelain: 0.4, ivory: 0.2 });
+    expect(shadeBias['Varnish Roan']).toEqual({ 'roan wash': 0.4, peppered: 0.4, faded: 0.2 });
+  });
+
+  it('replays the Leopard migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
+    const previous = JSON.parse(JSON.stringify(profile));
+    previous.allowedAlleles.LP_LeopardComplex = ['lp/lp'];
+    previous.alleleWeights.LP_LeopardComplex = { 'lp/lp': 1.0 };
+    previous.allowedAlleles.PATN1_Pattern1 = ['patn1/patn1'];
+    previous.alleleWeights.PATN1_Pattern1 = { 'patn1/patn1': 1.0 };
+    previous.advancedMarkingsBias.snowflakeProbabilityMultiplier = 0.0;
+    previous.advancedMarkingsBias.frostProbabilityMultiplier = 0.0;
+    for (const name of [
+      'Fewspot Leopard',
+      'Snowcap',
+      'Varnish Roan',
+      'Blanket',
+      'Leopard',
+      'Light Snowflake Leopard',
+      'Moderate Snowflake Leopard',
+      'Heavy Snowflake Leopard',
+      'Light Frost Roan Varnish',
+      'Moderate Frost Roan Varnish',
+      'Heavy Frost Roan Varnish',
+    ]) {
+      delete previous.shadeBias[name];
     }
-    expect(allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp']);
+    await prisma.$transaction(async tx => {
+      await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
+      await tx.$executeRaw`INSERT INTO "breeds" VALUES
+        (${breedName}, ${JSON.stringify(previous)}::jsonb), ('otherBreed', '{}'::jsonb)`;
+      for (let pass = 0; pass < 2; pass++) {
+        await tx.$executeRawUnsafe(leopardSql);
+        const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
+        expect(rows).toEqual([
+          { name: breedName, breedGeneticProfile: profile },
+          { name: 'otherBreed', breedGeneticProfile: {} },
+        ]);
+      }
+    });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
@@ -124,6 +189,7 @@ describe('American Warmblood in the real database (Equoria-emkrd)', () => {
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
         (${breedName}, NULL), (${breedName}, 'null'::jsonb), (${breedName}, '[]'::jsonb), (${breedName}, '"legacy"'::jsonb)`;
       expect(await tx.$executeRawUnsafe(migrationSql)).toBe(0);
+      expect(await tx.$executeRawUnsafe(leopardSql)).toBe(0);
     });
   });
 

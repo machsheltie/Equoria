@@ -14,8 +14,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "O_FrameOvero": ["n/n", "O/n"],
     "SB1_Sabino1": ["n/n", "SB1/n"],
     "SW_SplashWhite": ["n/n", "SW1/n", "SW1/SW1", "SW2/n", "SW2/SW2"],
-    "LP_LeopardComplex": ["lp/lp"],
-    "PATN1_Pattern1": ["patn1/patn1"],
+    "LP_LeopardComplex": ["lp/lp", "LP/lp"],
+    "PATN1_Pattern1": ["patn1/patn1", "PATN1/patn1"],
     "EDXW": ["n/n"],
     "MFSD12_Mushroom": ["N/N"],
     "Prl_Pearl": ["n/n"],
@@ -39,8 +39,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "O_FrameOvero": {"n/n": 0.96, "O/n": 0.04},
     "SB1_Sabino1": {"n/n": 0.85, "SB1/n": 0.15},
     "SW_SplashWhite": {"n/n": 0.93, "SW1/n": 0.05, "SW2/n": 0.02},
-    "LP_LeopardComplex": {"lp/lp": 1.0},
-    "PATN1_Pattern1": {"patn1/patn1": 1.0},
+    "LP_LeopardComplex": {"lp/lp": 0.995, "LP/lp": 0.005},
+    "PATN1_Pattern1": {"patn1/patn1": 0.5, "PATN1/patn1": 0.5},
     "EDXW": {"n/n": 1.0},
     "MFSD12_Mushroom": {"N/N": 1.0},
     "Prl_Pearl": {"n/n": 1.0},
@@ -102,12 +102,23 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Silver Classic Cream Champagne": {"light": 0.333, "silver": 0.333, "charcoal": 0.333},
     "Silver Sable Cream Champagne": {"light": 0.333, "rich": 0.333, "dark": 0.333},
     "Silver Ivory Champagne": {"ice": 0.5, "peachy": 0.5},
+    "Fewspot Leopard": {"porcelain": 0.6, "frosted": 0.4},
+    "Snowcap": {"cream": 0.4, "porcelain": 0.4, "ivory": 0.2},
+    "Blanket": {"light blanket": 0.4, "mottled blanket": 0.4, "spotted blanket": 0.2},
+    "Leopard": {"light spotted": 0.4, "freckled": 0.4, "bold spotted": 0.2},
+    "Light Snowflake Leopard": {"light snowflake": 1.0},
+    "Moderate Snowflake Leopard": {"moderate snowflake": 1.0},
+    "Heavy Snowflake Leopard": {"heavy snowflake": 1.0},
+    "Light Frost Roan Varnish": {"light frost": 1.0},
+    "Moderate Frost Roan Varnish": {"moderate frost": 1.0},
+    "Heavy Frost Roan Varnish": {"heavy frost": 1.0},
+    "Varnish Roan": {"roan wash": 0.4, "peppered": 0.4, "faded": 0.2},
     "Dominant White": {"white": 1.0}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1.0,
-    "snowflakeProbabilityMultiplier": 0.0,
-    "frostProbabilityMultiplier": 0.0
+    "snowflakeProbabilityMultiplier": 1.0,
+    "frostProbabilityMultiplier": 1.0
   },
   "ratingProfiles": {
     "conformation": {

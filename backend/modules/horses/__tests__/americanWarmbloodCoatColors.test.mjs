@@ -6,8 +6,12 @@
  * Evidence: the AWSSR registry lists Cloud 9's I Woke Up Like This (AWSSR #2023040), described and photographed as
  * Classic Champagne, and AWSSR-registered offspring of a one-copy Champagne sire. It is known only from one or a few
  * registered horses, so it is a very rare roll of 1 in 200 founders (Q-DESK-681 A): Ch/n 0.005, never Ch/Ch. The audit's
- * other points are not applied here: Leopard Complex (genotype unknown, owner question), Camarillo White W4 and W22
- * (tracked by Q-DESK-612), and no other locus or weight changes.
+ * other point applied here is Q-DESK-784 A (owner 2026-12-14): a very rare spotted (Leopard Complex) coat for registered
+ * Appaloosa Sport Horses, which the AWSSR admits. Old contract: LP_LeopardComplex locked to lp/lp. New contract: one copy
+ * only, LP/lp 0.005 (1 in 200 founders, Q-DESK-681 A), never LP/LP. The breed-data audit needs a Pattern 1 allele beside
+ * any LP allele, so Pattern 1 is allowed one copy at 0.5 (a documented default; it has no effect without LP, and the
+ * true pattern-gene rate is Dot's research, Q-DESK-684). A carrier shows one of the 11 Leopard-complex names.
+ * Camarillo White W4 and W22 (Q-DESK-612) and every other locus or weight are not changed.
  *
  * Each tolerance is at least 5 standard deviations of the sampling error of its stream (400000 rolls, sd 0.011 points
  * at 0.5 per cent). Drives the real generator and color engine with the real seed profile and a fixed seed.
@@ -25,13 +29,30 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'American Warmblood.txt');
 const rolls = 400000;
 
-describe('American Warmblood one-copy Champagne (Equoria-emkrd)', () => {
+const leopardNames = [
+  'Varnish Roan',
+  'Fewspot Leopard',
+  'Snowcap',
+  'Blanket',
+  'Leopard',
+  'Light Snowflake Leopard',
+  'Moderate Snowflake Leopard',
+  'Heavy Snowflake Leopard',
+  'Light Frost Roan Varnish',
+  'Moderate Frost Roan Varnish',
+  'Heavy Frost Roan Varnish',
+];
+
+describe('American Warmblood one-copy Champagne and Leopard Complex (Equoria-emkrd)', () => {
   let profile;
   const counts = new Map();
   let champagneNames = 0;
   let notChampagneCarrier = 0;
   let missingShade = 0;
   let offList = 0;
+  let leopardCarrierShown = 0;
+  let leopardCarrierBadName = 0;
+  let leopardNameNotCarrier = 0;
 
   beforeAll(() => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'American Warmblood.txt'));
@@ -46,6 +67,17 @@ describe('American Warmblood one-copy Champagne (Equoria-emkrd)', () => {
         }
       }
       bump(`champagne:${genotype.Ch_Champagne}`);
+      bump(`lp:${genotype.LP_LeopardComplex}`);
+      const lpCarrier = genotype.LP_LeopardComplex === 'LP/lp';
+      if (leopardNames.includes(phenotype.colorName) && !lpCarrier) {
+        leopardNameNotCarrier++;
+      }
+      if (lpCarrier && genotype.G_Gray === 'g/g' && !/^(Dominant )?White/.test(phenotype.colorName)) {
+        leopardCarrierShown++;
+        if (!leopardNames.includes(phenotype.colorName) || !profile.shadeBias[phenotype.colorName]) {
+          leopardCarrierBadName++;
+        }
+      }
       if (/Champagne/.test(phenotype.colorName)) {
         champagneNames++;
         if (genotype.Ch_Champagne !== 'Ch/n') {
@@ -96,15 +128,26 @@ describe('American Warmblood one-copy Champagne (Equoria-emkrd)', () => {
     expect(phenotype.colorName).toBe('Classic Champagne');
   });
 
+  it('stores one-copy Leopard Complex exactly and rolls it on 1 in 200 horses (was none), never LP/LP', () => {
+    expect(profile.allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp', 'LP/lp']);
+    expect(profile.alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.995, 'LP/lp': 0.005 });
+    expect(Object.keys(profile.shadeBias)).toEqual(expect.arrayContaining(leopardNames));
+    expect(profile.allowedAlleles.PATN1_Pattern1).toEqual(['patn1/patn1', 'PATN1/patn1']);
+    expect(profile.alleleWeights.PATN1_Pattern1).toEqual({ 'patn1/patn1': 0.5, 'PATN1/patn1': 0.5 });
+    expect(profile.advancedMarkingsBias.snowflakeProbabilityMultiplier).toBe(1.0);
+    expect(profile.advancedMarkingsBias.frostProbabilityMultiplier).toBe(1.0);
+    expect(counts.get('lp:LP/LP') ?? 0).toBe(0);
+    expect(Math.abs(share(counts.get('lp:LP/lp') ?? 0) - 0.5)).toBeLessThan(0.06);
+  });
+
+  it('shows a Leopard-complex name only on a one-copy carrier, and a carrier shows one with a shade set', () => {
+    expect(leopardNameNotCarrier).toBe(0);
+    expect(leopardCarrierShown).toBeGreaterThan(0);
+    expect(leopardCarrierBadName).toBe(0);
+  });
+
   it('adds no other new locus and leaves coat weights, white genes and markings alone', () => {
-    for (const locus of [
-      'LP_LeopardComplex',
-      'PATN1_Pattern1',
-      'Prl_Pearl',
-      'EDXW',
-      'BR1_Brindle1',
-      'MFSD12_Mushroom',
-    ]) {
+    for (const locus of ['Prl_Pearl', 'EDXW', 'BR1_Brindle1', 'MFSD12_Mushroom']) {
       expect(profile.allowedAlleles[locus]).toHaveLength(1);
     }
     expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W4/w', 'W20/w', 'W20/W20', 'W22/w']);
