@@ -24,6 +24,11 @@
 -- the breed, so a foal may carry a genotype beyond the starting list; base colour and gray are the
 -- only loci with more than one pair here.
 -- Not gaited (isGaitedBreed false, no extra gait). Default discipline Show Jumping.
+-- Dot coat research, batch 01 (2026-12-14, Q-DESK-660):
+-- official totals only (519 horses at year-end 2025, 510 in 2024, 490 in 2023) with no coat split.
+-- Two 2019 fair photographs (a bay and a bay-and-white pinto-like horse) are single appearances with
+-- no studbook record or genotype, so no pinto was added.
+-- The colors above stay the Q-DESK-660 default A; Dot published no coat shares, so nothing moved.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Croatian Warmblood', 'Show Jumping', $json${
   "allowedAlleles": {
