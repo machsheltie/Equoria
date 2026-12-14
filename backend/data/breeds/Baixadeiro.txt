@@ -7,29 +7,35 @@
 -- shown to players. The study's order (gray, bay, roan, buckskin-like, chestnut, black last) is
 -- kept by the shares below.
 --
--- BLACK (Equoria-8j7tw, rare default per Q-DESK-752): the study found one Black horse, which proves
--- the colour exists in the breed (owner ruling 2026-12-07: nothing rare is left out). One record
--- gives no frequency, so Black (a/a on an E_ horse, smoky black when it carries cream) is a rare
--- default of 1 in 100 founders, carved proportionally from every other family: each previous
--- measured share is multiplied by 0.99. Black shades use the shared 0.77 / 0.23 split (no shade
--- evidence). Earlier version: no black route at all (header said "no black is described").
+-- BLACK (Equoria-8j7tw, rate set by Equoria-eb2io per Q-DESK-752): the study found one Black horse
+-- among 305, which proves the colour exists in the breed (owner ruling 2026-12-07: nothing rare is
+-- left out). Dot's batch-02 research (04_Research, 2026-12-14) names 0.33 percent (1 of 305, the
+-- study's own rounded share) as the nearest direct point. It is a visible-coat count of adults
+-- sampled in 2003-04 in three municipalities (one Black in Pinheiro, none in the other two), not a
+-- hidden base genotype frequency and not a prediction for current births, and one horse gives a very
+-- wide interval. It is still the only real measure there is, so Black (a/a on an E_ horse, smoky
+-- black when it carries cream) is now 0.33 percent of founders, down from the interim rare default
+-- of 1 in 100 (Equoria-8j7tw). Conversion: none needed, because the study counts visible coats and
+-- the game's targets are visible shares too (gray hides the base coat in both). Every other family
+-- keeps its original share of the rest: each study share x / 0.97 (Unknown 3 spread), then
+-- x 0.9967 to make room for Black. Black shades use the shared 0.77 / 0.23 split (no shade
+-- evidence). Earlier versions: no black route at all, then 1.00 percent.
 --
--- Targets (share of ALL horses, exclusive categories; Unknown 3 is spread, so each is x / 0.97,
--- then x 0.99 for Black): Gray 52.0 -> 53.07, Bay 28 -> 28.58, Roan 8 -> 8.16, Buckskin 6 -> 6.12,
--- Chestnut 3 -> 3.06, Black 1.00. The 3 percent Unknown (visually white and miscellaneous coats,
--- no KIT or other allele assigned) is a documented game default (spread in proportion): there is
--- no white or pattern locus in use. Solved in order: gray (G/g 0.4307 and G/G 0.10 = 0.5307, hides
--- roan and the base coat), then roan (Rn/rn 0.1740 of the non-gray horses), then E, A and cream
--- give the bay : buckskin : chestnut : black mix (e/e 0.0887, n/Cr 0.1726, a/a 0.0283 of the
--- horses; least squares on bay, buckskin and chestnut with black fixed at 1.00). The other A
--- pairs keep the 20 percent seal brown split of the owner ruling 2026-12-11, Q-DESK-672
--- (A/A : A/At : At/At = 0.64 : 0.32 : 0.04, scaled by 1 - 0.0283). Buckskin stands for the local
--- "baio" only as a buckskin-like colour.
+-- Targets (share of ALL horses, exclusive categories): Gray 52 -> 53.43, Bay 28 -> 28.77, Roan 8 ->
+-- 8.22, Buckskin 6 -> 6.17, Chestnut 3 -> 3.08, Black 0.33. Solved in order: gray (G/g 0.4343 and
+-- G/G 0.10 = 0.5343, hides roan and the base coat), then roan (Rn/rn 0.1765 of the non-gray
+-- horses), then E, A and cream give the bay : buckskin : chestnut : black mix (e/e 0.0902, n/Cr
+-- 0.1726, a/a 0.0095 of the horses; least squares on bay, buckskin and chestnut with black fixed
+-- at 0.33). The other A pairs keep the 20 percent seal brown split of the owner ruling 2026-12-11,
+-- Q-DESK-672 (A/A : A/At : At/At = 0.64 : 0.32 : 0.04, scaled by 1 - 0.0095). Buckskin stands for
+-- the local "baio" only as a buckskin-like colour. The 3 percent Unknown (visually white and
+-- miscellaneous coats, no KIT or other allele assigned) is a documented game default (spread in
+-- proportion): there is no white or pattern locus in use.
 --
 -- COST (documented deviation, measured over seeded rolls): cream is independent of base colour,
 -- so it also lands on chestnut as Palomino (about 0.6 of all horses), which the bead does not
 -- list; palomino : buckskin is fixed near chestnut : bay. The least-squares fit lands bay about
--- 28.4, buckskin about 5.9, chestnut about 2.8, palomino about 0.6 and black 1.0. Seal brown is
+-- 28.6, buckskin about 6.0, chestnut about 2.9, palomino about 0.6 and black 0.33. Seal brown is
 -- the At/At horse and rolls inside the bay and buckskin families (Seal Buckskin with cream). Wild
 -- Bay has no shade weight (zero unless the low black-point pattern is sourced). Dark Chestnut
 -- never rolls on its own: the engine names the dark chestnut shade Dark or Liver by genotype, so
@@ -68,14 +74,14 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"e/e": 0.0887, "E/e": 0.35, "E/E": 0.5613},
-    "A_Agouti": {"A/A": 0.6218, "A/At": 0.311, "At/At": 0.0389, "a/a": 0.0283},
+    "E_Extension": {"e/e": 0.0902, "E/e": 0.35, "E/E": 0.5598},
+    "A_Agouti": {"A/A": 0.6339, "A/At": 0.317, "At/At": 0.0396, "a/a": 0.0095},
     "Cr_Cream": {"n/n": 0.8274, "n/Cr": 0.1726},
     "D_Dun": {"nd2/nd2": 1.0},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
-    "G_Gray": {"g/g": 0.4693, "G/g": 0.4307, "G/G": 0.1},
-    "Rn_Roan": {"rn/rn": 0.826, "Rn/rn": 0.174},
+    "G_Gray": {"g/g": 0.4657, "G/g": 0.4343, "G/G": 0.1},
+    "Rn_Roan": {"rn/rn": 0.8235, "Rn/rn": 0.1765},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
@@ -104,7 +110,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 515, "status": "derived"},
+    "bayBlackDistribution": {"value": 513, "status": "derived"},
     "sooty": {"value": 433, "status": "derived"},
     "pangare": {"value": 396, "status": "derived"},
     "flaxen": {"value": 359, "status": "derived"}
