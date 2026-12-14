@@ -40,7 +40,7 @@ const old = {
   E: { 'e/e': 0.1, 'E/e': 0.42, 'E/E': 0.48 },
 };
 const plainBay = ['Golden Bay', 'Standard Bay', 'Mahogany Bay'];
-const plainChestnut = ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'];
+const plainChestnut = ['Standard Chestnut'];
 const plainBlack = ['Nonfading Black', 'Fading Black'];
 const plainSeal = [
   'Standard Seal Brown',
