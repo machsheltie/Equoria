@@ -1,11 +1,9 @@
 /**
- * Andalusian against the real database (Equoria-bdfp3): one breed data set. The database row is the
- * seed file, so the color corrections (rare double cream, gray 48 per cent, face white 34 per cent)
- * reach the stored profile and the public breed list still shows the breed without any odds.
- *
+ * Andalusian against the real database (Equoria-bdfp3, Q-DESK-682 B and Q-DESK-681 A): one breed data set. The
+ * database row is the seed file; migration 20261217480000 turns the prior row into the seed, run twice.
  * Real DB (equoria_test or its private lane), no mocks.
  */
-import { describe, it, expect, beforeAll } from '@jest/globals';
+import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import request from 'supertest';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -17,11 +15,44 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedName = 'Andalusian';
+const migrationSql = readFileSync(
+  join(
+    here,
+    '..',
+    '..',
+    '..',
+    '..',
+    'packages',
+    'database',
+    'prisma',
+    'migrations',
+    '20261217480000_andalusian_five_point_color_step',
+    'migration.sql',
+  ),
+  'utf8',
+);
+const { profile, defaultTrait } = parseBreedSourceFile(
+  readFileSync(join(here, '..', '..', '..', 'data', 'breeds', 'Andalusian.txt'), 'utf8'),
+  'Andalusian.txt',
+);
+
+// The row as it stood before this bead (the old contract).
+const priorProfile = () => {
+  const previous = JSON.parse(JSON.stringify(profile));
+  previous.allowedAlleles.Cr_Cream = ['n/n', 'n/Cr'];
+  previous.allowedAlleles.D_Dun = ['nd1/nd1', 'nd1/nd2', 'nd2/nd2'];
+  previous.alleleWeights.Cr_Cream = { 'n/n': 0.985, 'n/Cr': 0.015 };
+  previous.alleleWeights.D_Dun = { 'nd1/nd1': 0.05, 'nd1/nd2': 0.1, 'nd2/nd2': 0.85 };
+  previous.alleleWeights.G_Gray = { 'g/g': 0.3, 'G/g': 0.45, 'G/G': 0.25 };
+  previous.markingBias.face = { none: 0.45, star: 0.25, strip: 0.13, blaze: 0.07, snip: 0.1 };
+  for (const name of ['Cremello', 'Perlino', 'Smoky Cream']) {
+    delete previous.shadeBias[name];
+  }
+  return previous;
+};
 
 describe('Andalusian in the real database (Equoria-bdfp3)', () => {
   let row;
-  let seedProfile;
-  let seedDefaultTrait;
 
   beforeAll(async () => {
     row = await prisma.breed.findUnique({
@@ -31,26 +62,65 @@ describe('Andalusian in the real database (Equoria-bdfp3)', () => {
     if (!row) {
       throw new Error(`Breed "${breedName}" is missing from the database.`);
     }
-    const parsed = parseBreedSourceFile(
-      readFileSync(join(here, '..', '..', '..', 'data', 'breeds', 'Andalusian.txt'), 'utf8'),
-      'Andalusian.txt',
-    );
-    seedProfile = parsed.profile;
-    seedDefaultTrait = parsed.defaultTrait;
     await invalidateCachePattern('breeds:*');
   }, 60000);
 
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
   it('the database row is the seed file: same profile, same default discipline', () => {
-    expect(row.breedGeneticProfile).toEqual(seedProfile);
-    expect(row.defaultTrait).toBe(seedDefaultTrait);
+    expect(row.breedGeneticProfile).toEqual(profile);
+    expect(row.defaultTrait).toBe(defaultTrait);
     expect(row.defaultTrait).toBe('Dressage');
   });
 
-  it('stores the corrected colors: gray 48, face white 34, rare double cream', () => {
+  it('stores the stepped colors: gray 65, face white 50, rare double cream and true dun', () => {
     const { alleleWeights, markingBias } = row.breedGeneticProfile;
-    expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.52, 'G/g': 0.31, 'G/G': 0.17 });
-    expect(alleleWeights.Cr_Cream['Cr/Cr']).toBe(0.004);
-    expect(markingBias.face.none).toBe(0.66);
+    expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.35, 'G/g': 0.42, 'G/G': 0.23 });
+    expect(alleleWeights.Cr_Cream['Cr/Cr']).toBe(0.005);
+    expect(alleleWeights.D_Dun['D/nd2']).toBe(0.005);
+    expect(markingBias.face.none).toBe(0.5);
+  });
+
+  it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
+    await prisma.$transaction(async tx => {
+      await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
+      await tx.$executeRaw`INSERT INTO "breeds" VALUES
+        (${breedName}, ${JSON.stringify(priorProfile())}::jsonb), ('otherBreed', '{}'::jsonb)`;
+      for (let pass = 0; pass < 2; pass++) {
+        await tx.$executeRawUnsafe(migrationSql);
+        const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
+        expect(rows).toEqual([
+          { name: breedName, breedGeneticProfile: profile },
+          { name: 'otherBreed', breedGeneticProfile: {} },
+        ]);
+      }
+    });
+  });
+
+  it.each([
+    ['missing', {}],
+    ['null', { allowedAlleles: null, alleleWeights: null, markingBias: null, shadeBias: null }],
+  ])('keeps unrelated profile data when the keys it sets are %s', async (_, optional) => {
+    await prisma.$transaction(async tx => {
+      await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
+      await tx.$executeRaw`INSERT INTO "breeds" VALUES (${breedName}, ${JSON.stringify({ booleanModifiersPrevalence: profile.booleanModifiersPrevalence, ...optional })}::jsonb)`;
+      await tx.$executeRawUnsafe(migrationSql);
+      const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
+      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
+      expect(result.breedGeneticProfile.alleleWeights.G_Gray).toEqual(profile.alleleWeights.G_Gray);
+      expect(result.breedGeneticProfile.markingBias.face).toEqual(profile.markingBias.face);
+    });
+  });
+
+  it('leaves non-object profiles untouched', async () => {
+    await prisma.$transaction(async tx => {
+      await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
+      await tx.$executeRaw`INSERT INTO "breeds" VALUES
+        (${breedName}, NULL), (${breedName}, 'null'::jsonb), (${breedName}, '[]'::jsonb), (${breedName}, '"legacy"'::jsonb)`;
+      expect(await tx.$executeRawUnsafe(migrationSql)).toBe(0);
+    });
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

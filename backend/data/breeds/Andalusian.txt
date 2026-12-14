@@ -1,9 +1,11 @@
--- Equoria-bdfp3: Andalusian (Pure Spanish Horse) colors corrected per Dot's color audit (owner-requested).
--- Changes: rare double cream (Cr/Cr 0.004: Cremello, Perlino, Smoky Cream; single cream n/Cr unchanged at
--- 0.015); gray lowered from 70 to 48 per cent (G/g 0.31, G/G 0.17, the PRE birth tally of about 108,500 of
--- 224,213); any white face mark lowered from 55 to 34 per cent (42,080 PRE examined before greying).
--- Breeding keeps any non-lethal genotype whose alleles belong to the breed, so a Cr/Cr foal can also come
--- from two cream carriers. Deferred to owner policy (Q-DESK-680..684): true Dun, Pearl weight.
+-- Equoria-bdfp3: Andalusian (Pure Spanish Horse) colors corrected per Dot's color audit, in one small step
+-- (Q-DESK-682 B: no family moves more than 5 points of the breed's starting horses; Q-DESK-681 A: a rare color
+-- known from registered horses rolls at about 1 in 200). Game estimates, never shown to players.
+-- Changes: gray lowered from 70 to 65 per cent (G/g 0.42, G/G 0.23) and any white face mark from 55 to 50 per
+-- cent, both toward the PRE cohort counts (about 48 per cent gray; 34.2 per cent white face) without reaching them;
+-- rare double cream (Cr/Cr 0.005: Cremello, Perlino, Smoky Cream; single cream n/Cr unchanged at 0.015) and rare
+-- true dun (D/nd2 0.005, the registered Vasallo de Marquez). Breeding keeps any non-lethal genotype whose alleles
+-- belong to the breed. Deferred (owner policy): Pearl weight, rare white variants.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Andalusian', 'Dressage', $json${
   "allowedAlleles": {
@@ -26,6 +28,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "Cr/Cr"
     ],
     "D_Dun": [
+      "D/nd2",
       "nd1/nd1",
       "nd1/nd2",
       "nd2/nd2"
@@ -96,14 +99,15 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "At/a": 0.09
     },
     "Cr_Cream": {
-      "n/n": 0.981,
+      "n/n": 0.98,
       "n/Cr": 0.015,
-      "Cr/Cr": 0.004
+      "Cr/Cr": 0.005
     },
     "D_Dun": {
+      "D/nd2": 0.005,
       "nd1/nd1": 0.05,
       "nd1/nd2": 0.1,
-      "nd2/nd2": 0.85
+      "nd2/nd2": 0.845
     },
     "Z_Silver": {
       "n/n": 1
@@ -112,9 +116,9 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n": 1
     },
     "G_Gray": {
-      "g/g": 0.52,
-      "G/g": 0.31,
-      "G/G": 0.17
+      "g/g": 0.35,
+      "G/g": 0.42,
+      "G/G": 0.23
     },
     "Rn_Roan": {
       "rn/rn": 1
@@ -157,11 +161,11 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "markingBias": {
     "face": {
-      "none": 0.66,
-      "star": 0.155,
-      "strip": 0.08,
-      "blaze": 0.043,
-      "snip": 0.062
+      "none": 0.5,
+      "star": 0.227,
+      "strip": 0.118,
+      "blaze": 0.064,
+      "snip": 0.091
     },
     "legsGeneralProbability": 0.3,
     "legSpecificProbabilities": {
