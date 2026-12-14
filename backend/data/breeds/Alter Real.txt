@@ -24,12 +24,12 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"e/e": 0.04, "E/e": 0.36, "E/E": 0.60},
-    "A_Agouti": {"a/a": 0.10, "A/a": 0.336, "A/A": 0.3072, "A/At": 0.1536, "At/At": 0.0192, "At/a": 0.084},
+    "A_Agouti": {"a/a": 0.087, "A/a": 0.336, "A/A": 0.31552, "A/At": 0.15776, "At/At": 0.01972, "At/a": 0.084},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.05, "nd1/nd2": 0.10, "nd2/nd2": 0.85},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
-    "G_Gray": {"g/g": 0.880, "G/g": 0.105, "G/G": 0.015},
+    "G_Gray": {"g/g": 0.890, "G/g": 0.097, "G/G": 0.013},
     "Rn_Roan": {"rn/rn": 1.0},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
@@ -59,7 +59,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 535, "status": "derived"},
+    "bayBlackDistribution": {"value": 534, "status": "derived"},
     "sooty": {"value": 448, "status": "derived"},
     "pangare": {"value": 336, "status": "derived"},
     "flaxen": {"value": 295, "status": "derived"}
