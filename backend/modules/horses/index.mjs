@@ -59,6 +59,7 @@ export {
   buildBreedSeedTendencyRecord,
   buildLateInheritedTendencyRecord,
   buildLegacySeedTendencyRecord,
+  canDrawWildBay,
   legacySeedEvidence,
   readAppearanceTendencyRecord,
   readBreedTendencyMeans,

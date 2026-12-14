@@ -7,7 +7,8 @@
  * a raw UPDATE, starter breed), the wizard's brand-new horse and the wizard's
  * re-roll of the registration placeholder (both POST /api/v1/auth/advance-onboarding,
  * chosen breed). Each must leave a current breed-seeded record whose black
- * distribution sits in the band of the horse's legacy Agouti allele; the
+ * distribution sits in the band of the horse's legacy Agouti allele (or, for a bay founder with dominant A,
+ * the rare Wild Bay band, Q-DESK-624); the
  * wizard's response never carries it.
  *
  * Real database, real HTTP, real CSRF. No mocks. Fixtures removed by id.
@@ -22,7 +23,7 @@ import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { createStarterHorseForNewUser } from '../services/onboardingService.mjs';
-import { appearanceTendencyTraits, readAppearanceTendencyRecord } from '../../horses/index.mjs';
+import { appearanceTendencyTraits, canDrawWildBay, readAppearanceTendencyRecord } from '../../horses/index.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 const bands = { 'A+': [0, 349], A: [350, 650], At: [651, 1000] };
@@ -81,9 +82,15 @@ function expectBreedSeeded(horse) {
   const alleles = String(horse.colorGenotype.A_Agouti).split('/');
   const anchor = ['A+', 'A', 'At'].find(allele => alleles.includes(allele));
   if (anchor) {
-    const [low, high] = bands[anchor];
-    expect(read.record.values.bayBlackDistribution).toBeGreaterThanOrEqual(low);
-    expect(read.record.values.bayBlackDistribution).toBeLessThanOrEqual(high);
+    // Q-DESK-624 (Equoria-8xxnf.27): a bay founder with dominant A and an explicit
+    // Extension rarely draws restricted points, which sit in the A+ band. Only that
+    // coat may; every other horse stays in its own anchor band.
+    const allowed = [anchor];
+    if (canDrawWildBay(horse.colorGenotype, anchor)) {
+      allowed.push('A+');
+    }
+    const value = read.record.values.bayBlackDistribution;
+    expect(allowed.some(band => value >= bands[band][0] && value <= bands[band][1])).toBe(true);
   }
   return read.record;
 }
