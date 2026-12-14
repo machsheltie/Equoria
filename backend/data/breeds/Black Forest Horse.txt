@@ -23,11 +23,11 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"e/e": 0.80, "E/e": 0.16, "E/E": 0.04},
+    "E_Extension": {"e/e": 0.85, "E/e": 0.12, "E/E": 0.03},
     "A_Agouti": {"a/a": 0.30, "A/a": 0.336, "A/A": 0.1792, "A/At": 0.0896, "At/At": 0.0112, "At/a": 0.084},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
-    "Z_Silver": {"n/n": 0.92, "Z/n": 0.08},
+    "Z_Silver": {"n/n": 0.97, "Z/n": 0.03},
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 0.97, "G/g": 0.03},
     "Rn_Roan": {"rn/rn": 1.0},
