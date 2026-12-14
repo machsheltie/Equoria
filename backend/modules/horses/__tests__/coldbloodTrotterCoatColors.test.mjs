@@ -13,6 +13,13 @@
  * (At/At and At/a with E_, 6.4964) and Bay (38.9996 = 45.5 less that, the Q-DESK-672 At split kept
  * in proportion). The seed has no dun, roan, cream, silver, gray or pinto allele pair, so no
  * seal brown modifier coat may ever roll; each is checked by name.
+ *
+ * Streams, each on its own fixed arbitrary seed (the bead date and the days after it, not selected
+ * from a scan). Each is sized so its tolerance is at least about 4 standard deviations of the
+ * sampling error: family 0.3 points on 450,000 rolls of the real seed profile (error 0.074 at
+ * 45.5 percent); shade 0.15 points on forced-loci streams that fix the base color and roll only the
+ * shade (Bay 240,000, Black 240,000, Chestnut 70,000, Seal Brown 5,000 rolls). Shade shares are
+ * reported as points of the whole breed: share within the family times the family percent.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -22,7 +29,15 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const file = new URL('../../../data/breeds/Coldblood Trotter.txt', import.meta.url);
-const rolls = 100000;
+const familyRolls = 450000;
+const familySeed = 20261211;
+// Forced-loci shade streams: base color fixed, only the shade rolls. Share within family x family percent.
+const shadeStreams = [
+  { id: 'Bay', rolls: 240000, seed: 20261212, e: { 'E/E': 1 }, a: { 'A/A': 1 }, familyPercent: 38.9996 },
+  { id: 'Black', rolls: 240000, seed: 20261213, e: { 'E/E': 1 }, a: { 'a/a': 1 }, familyPercent: 35 },
+  { id: 'Chestnut', rolls: 70000, seed: 20261214, e: { 'e/e': 1 }, a: { 'a/a': 1 }, familyPercent: 19.5 },
+  { id: 'Seal Brown', rolls: 5000, seed: 20261215, e: { 'E/E': 1 }, a: { 'At/a': 1 }, familyPercent: 6.4964 },
+];
 const familyTolerance = 0.3;
 const shadeTolerance = 0.15;
 
@@ -75,7 +90,7 @@ const shadeTargets = [
   })),
 ];
 
-function roll(profile, seed) {
+function roll(profile, seed, rolls) {
   const rng = seededRng(seed);
   const counts = new Map();
   const flags = new Set();
@@ -96,24 +111,30 @@ function roll(profile, seed) {
       }
     }
   }
-  return { counts, flags };
+  return { counts, flags, rolls };
 }
 
 describe('Coldblood Trotter coat colors (Equoria-4tzfe)', () => {
   let name;
   let profile;
   let familyStream;
-  let shadeStream;
+  const shadeStreamsById = {};
+  const allStreams = () => [familyStream, ...Object.values(shadeStreamsById)];
 
   beforeAll(() => {
     ({ name, profile } = parseBreedSourceFile(readFileSync(file, 'utf8'), 'Coldblood Trotter.txt'));
-    familyStream = roll(profile, 20261216);
-    shadeStream = roll(profile, 20261214);
-  });
+    familyStream = roll(profile, familySeed, familyRolls);
+    for (const { id, rolls, seed, e, a } of shadeStreams) {
+      const forced = JSON.parse(JSON.stringify(profile));
+      forced.alleleWeights.E_Extension = e;
+      forced.alleleWeights.A_Agouti = a;
+      shadeStreamsById[id] = roll(forced, seed, rolls);
+    }
+  }, 80000);
 
-  const share = (stream, names) => names.reduce((sum, coat) => sum + (stream.counts.get(coat) ?? 0), 0) / rolls;
-  const near = (stream, names, percent, tolerance) =>
-    expect([names, Math.abs(share(stream, names) * 100 - percent) < tolerance]).toEqual([names, true]);
+  const share = (stream, names) => names.reduce((sum, coat) => sum + (stream.counts.get(coat) ?? 0), 0) / stream.rolls;
+  const near = (stream, names, percent, tolerance, familyPercent = 100) =>
+    expect([names, Math.abs(share(stream, names) * familyPercent - percent) < tolerance]).toEqual([names, true]);
 
   it('reads the Coldblood Trotter seed and pins the swapped base weights', () => {
     expect(name).toBe('Coldblood Trotter');
@@ -129,7 +150,7 @@ describe('Coldblood Trotter coat colors (Equoria-4tzfe)', () => {
   });
 
   it('rolls only the named bay, seal brown, chestnut and black coats, with no pattern flags', () => {
-    for (const stream of [familyStream, shadeStream]) {
+    for (const stream of allStreams()) {
       const known = new Set([...bayNames, ...sealNames, ...chestnutNames, ...blackNames]);
       expect([...stream.counts.keys()].filter(coat => !known.has(coat))).toEqual([]);
       expect([...stream.flags]).toEqual([]);
@@ -138,10 +159,7 @@ describe('Coldblood Trotter coat colors (Equoria-4tzfe)', () => {
 
   it('never rolls a modifier on the seal brown base', () => {
     for (const modifier of sealModifierNames) {
-      expect([modifier, familyStream.counts.has(modifier) || shadeStream.counts.has(modifier)]).toEqual([
-        modifier,
-        false,
-      ]);
+      expect([modifier, allStreams().some(stream => stream.counts.has(modifier))]).toEqual([modifier, false]);
     }
   });
 
@@ -156,9 +174,16 @@ describe('Coldblood Trotter coat colors (Equoria-4tzfe)', () => {
     expect(black).toBeGreaterThan(chestnut);
   });
 
+  it('rolls each forced base color only as coats of its own family', () => {
+    const families = { Bay: bayNames, Black: blackNames, Chestnut: chestnutNames, 'Seal Brown': sealNames };
+    for (const [id, names] of Object.entries(families)) {
+      expect([id, [...shadeStreamsById[id].counts.keys()].filter(coat => !names.includes(coat))]).toEqual([id, []]);
+    }
+  });
+
   it('rolls every shade at its share of the whole breed', () => {
-    for (const { names, percent } of shadeTargets) {
-      near(shadeStream, names, percent, shadeTolerance);
+    for (const { names, percent, family, familyPercent } of shadeTargets) {
+      near(shadeStreamsById[family], names, percent, shadeTolerance, familyPercent);
     }
   });
 
