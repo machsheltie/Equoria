@@ -1,10 +1,17 @@
+-- Equoria-4dpfe (Dot color audit, 2026-12-11, checked against the cited evidence): one change only.
+-- True Dun: the published Equinbio field table lists 1 Grulla among 62 inspected Catria, so a dun-colored Catria exists and is admitted
+-- as D/nd1 at the rare default of 1 in 100 founders per Q-DESK-752 (no breed-wide frequency is known); the non-dun pairs keep their
+-- relative odds and share the remaining 0.99. No two-copy Dun.
+-- Unchanged on purpose: Bay/Chestnut/Black weights (a 62-horse sample and a stallion-only registry rule give no breed-wide rate),
+-- and leg white (medium/high stockings are a registry defect, not an absence, and no rate is cited). Breeding keeps any non-lethal
+-- genotype whose alleles belong to the breed; this note covers starting horses only.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Catria', 'Combined Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
     "Cr_Cream": ["n/n"],
-    "D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2"],
+    "D_Dun": ["D/nd1", "nd1/nd1", "nd1/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
     "Ch_Champagne": ["n/n"],
     "G_Gray": ["g/g"],
@@ -26,7 +33,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "E_Extension": {"e/e": 0.25, "E/e": 0.43, "E/E": 0.32},
     "A_Agouti": {"a/a": 0.30, "A/a": 0.36, "A/A": 0.16, "A/At": 0.08, "At/At": 0.01, "At/a": 0.09},
     "Cr_Cream": {"n/n": 1.0},
-    "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
+    "D_Dun": {"D/nd1": 0.01, "nd1/nd1": 0.099, "nd1/nd2": 0.1485, "nd2/nd2": 0.7425},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 1.0},
