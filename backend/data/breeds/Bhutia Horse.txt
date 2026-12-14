@@ -24,7 +24,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"e/e": 0.30, "E/e": 0.42, "E/E": 0.28},
-    "A_Agouti": {"a/a": 0.30, "A/a": 0.336, "A/A": 0.1792, "A/At": 0.0896, "At/At": 0.0112, "At/a": 0.084},
+    "A_Agouti": {"a/a": 0.25, "A/a": 0.36, "A/A": 0.192, "A/At": 0.096, "At/At": 0.012, "At/a": 0.09},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
     "Z_Silver": {"n/n": 1.0},
@@ -59,7 +59,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 544, "status": "derived"},
+    "bayBlackDistribution": {"value": 543, "status": "derived"},
     "sooty": {"value": 433, "status": "derived"},
     "pangare": {"value": 383, "status": "derived"},
     "flaxen": {"value": 359, "status": "derived"}
