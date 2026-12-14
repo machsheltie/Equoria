@@ -14,8 +14,7 @@
  * Whole-breed visible shares of the new seed (hard-coded, from the weights): Chestnut 5; Black 0.95 * 0.35 = 33.25;
  * Seal Brown (At/At, At/a) 0.95 * 0.0932 = 8.854; Bay (A/a, A/A, A/At) 0.95 * 0.5568 = 52.896. Each tolerance is at
  * least 4 standard deviations of the sampling error at 410000 rolls.
- * Not changed here (undecided, queued for the owner): white face and leg markings, which the studbook limits by sex and
- * height; the game's marking roll has no sex or height gate.
+ * White face and leg markings were stepped later by Q-DESK-758 A (Equoria-q5y84); the marking roll has no sex or height gate.
  *
  * Drives the real generator and color engine with the real seed profile and a fixed seed.
  */
@@ -140,9 +139,11 @@ describe('Corsican horse coat colors (Equoria-plj7z)', () => {
     }
   });
 
-  it('leaves the white marking data alone (open owner question on sex and height limits)', () => {
-    expect(profile.markingBias.face).toEqual({ none: 0.55, star: 0.22, strip: 0.12, blaze: 0.05, snip: 0.06 });
-    expect(profile.markingBias.legsGeneralProbability).toBe(0.25);
+  // Q-DESK-758 A (Equoria-q5y84) changed this contract. Old: face none 0.55, strip 0.12, blaze 0.05, snip 0.06, legs 0.25.
+  // New: one small step lower, star kept (the full marking contract is in corsicanHorseMarkings.integration.test.mjs).
+  it('holds the white marking data at the Q-DESK-758 A step, star and leg cap kept', () => {
+    expect(profile.markingBias.face).toEqual({ none: 0.6, star: 0.22, strip: 0.09, blaze: 0.04, snip: 0.05 });
+    expect(profile.markingBias.legsGeneralProbability).toBe(0.2);
     expect(profile.markingBias.maxLegsMarked).toBe(4);
   });
 });
