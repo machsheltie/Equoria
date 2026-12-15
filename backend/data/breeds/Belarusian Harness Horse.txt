@@ -22,16 +22,27 @@
 -- A/At 0.1024, At/At 0.0128, A/a 0.32, At/a 0.08, a/a 0.28), so 12.89 percent of the bay
 -- family rolls as seal brown and the rest keeps the bay coats. Seal Brown carries the bay shades'
 -- brown end. The one modifier on the seal brown base is dun: D on At/At or At/a names Seal Dun
--- (counted in the dun family, 12.89 percent of the dun horses on a bay-capable base). There is no
--- seal brown roan, cream or other modifier because the breed carries no roan, cream, gray or
--- silver allele. Chestnut hides agouti, so Red Dun has no seal form.
+-- (counted in the dun family, 12.89 percent of the dun horses on a bay-capable base). The only other
+-- seal brown modifiers are the rare Cream ones below (Seal Buckskin, Seal Brown Dunskin). There is no
+-- seal brown roan or other modifier because the breed carries no roan, gray or silver allele. Chestnut hides agouti, so Red Dun has no seal form.
 --
 -- Non-dun shades: weights are each the bead's shade target / family total (Bay /36: standard 0.49,
 -- golden 0.09 (key light), blood 0.12, copper 0.09, mahogany 0.16 (key dark), honey 0.05; Chestnut /23:
 -- standard 0.29, red 0.32 (key medium), light 0.11, golden 0.07, dark 0.21 = Dark 3.45 + Liver 1.38,
 -- because the engine names the dark chestnut shade Dark or Liver by genotype; Black /14: nonfading
 -- 0.77, fading 0.23). Wild Bay is 0 (no sourced low black-point evidence), so it has no shade weight.
--- Only n/n for cream, silver and champagne, g/g, rn/rn and no pinto or white genes are in the
+-- Rare golden starters (owner ruling Q-DESK-793 A, 2026-12-15, same as Q-DESK-719): the breed's own
+-- accounts (Kalganovsky stud, the breed study) name two golden looks, a golden coat with black points
+-- (buckskin-like, bulanaya) and a golden coat with a pale mane (palomino-like, solovaya), but give no
+-- horses and no rate, so the odds are the owner's, never an observation. One Cream copy (n/Cr 0.0125,
+-- 1 in 80 founders, no double copy) independent of base: Palomino about 0.31 (target 0.25 or 1 in 400),
+-- Buckskin about 0.42 plus Seal Buckskin about 0.06 (target 0.5 or 1 in 200). A single Cream rate
+-- fixes palomino : buckskin near chestnut : bay, so 0.0125 is the closest fit, documented. Cream on the
+-- other coats names Dunalino, Dunskin, Seal Brown Dunskin, Smoky Black and Smoky Grulla. Foals inherit
+-- Cream from a carrier parent as usual; breeding keeps any non-lethal genotype of the listed alleles,
+-- so two Cream carriers can foal a double-Cream horse (ordinary coats, this file does not rule them
+-- out). Palomino, Buckskin and Smoky Black shades are the shared defaults of the other breeds.
+-- Only n/n for silver and champagne, g/g, rn/rn and no pinto or white genes are in the
 -- starting list, so no other family rolls. Splash white is not carried.
 -- Looks only: genetics carry no health effect here (owner ruling). Not gaited.
 -- Default discipline Combined Driving. appearanceTendencyMeans are ruleComputedMeans on this
@@ -41,7 +52,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
-    "Cr_Cream": ["n/n"],
+    "Cr_Cream": ["n/n", "n/Cr"],
     "D_Dun": ["D/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
     "Ch_Champagne": ["n/n"],
@@ -63,7 +74,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "alleleWeights": {
     "E_Extension": {"e/e": 0.3151, "E/e": 0.3, "E/E": 0.3849},
     "A_Agouti": {"a/a": 0.28, "A/a": 0.32, "A/A": 0.2048, "A/At": 0.1024, "At/At": 0.0128, "At/a": 0.08},
-    "Cr_Cream": {"n/n": 1.0},
+    "Cr_Cream": {"n/n": 0.9875, "n/Cr": 0.0125},
     "D_Dun": {"D/nd2": 0.2234, "nd2/nd2": 0.7766},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
@@ -109,7 +120,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Black": {"standard": 0.77, "faded": 0.23},
     "Bay Dun": {"standard": 1.0},
     "Red Dun": {"standard": 1.0},
-    "Grulla": {"standard": 1.0}
+    "Grulla": {"standard": 1.0},
+    "Palomino": {"standard": 0.35, "golden": 0.25, "light": 0.15, "dark": 0.12, "chocolate": 0.08, "isabella": 0.05},
+    "Buckskin": {"standard": 0.45, "golden": 0.28, "cream": 0.17, "copper": 0.10},
+    "Smoky Black": {"faded": 0.5, "rich chocolate": 0.5}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1.0,
