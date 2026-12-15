@@ -38,12 +38,12 @@ describe('Blazer horse in the real database (Equoria-3hsla)', () => {
     expect(row.defaultTrait).toBe(seed.defaultTrait);
   });
 
-  it('stores the roan and silver colors the audit asked for', () => {
+  it('stores the roan and silver colors at the Q-DESK-687 rates', () => {
     const { allowedAlleles, alleleWeights, shadeBias } = row.breedGeneticProfile;
     expect(allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
     expect(allowedAlleles.Z_Silver).toEqual(['n/n', 'Z/n']);
-    expect(alleleWeights.Rn_Roan['Rn/rn']).toBeCloseTo(0.03, 5);
-    expect(alleleWeights.Z_Silver['Z/n']).toBeCloseTo(0.04, 5);
+    expect(alleleWeights.Rn_Roan['Rn/rn']).toBeCloseTo(0.01, 5);
+    expect(alleleWeights.Z_Silver['Z/n']).toBeCloseTo(0.015, 5);
     expect(Object.keys(shadeBias)).toEqual(
       expect.arrayContaining(['Blue Roan', 'Red Roan', 'Silver Bay', 'Silver Black']),
     );

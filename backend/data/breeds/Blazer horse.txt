@@ -1,9 +1,10 @@
--- Blazer horse. Coat odds are game estimates from Dot's color audit (Equoria-3hsla), never
--- observations and never shown to players. Roan (Rn/rn 3 percent of starting horses, shown as
--- Bay, Blue or Red Roan) and Silver (Z/n 4 percent, shown on non-chestnut bases only, so a
--- genetically chestnut horse never shows Silver) are added. Gray stays out. Breeding keeps any
--- non-lethal genotype whose alleles both belong to the breed, so a foal can carry two Roan or two
--- Silver copies, and two Cream copies; starting horses carry at most one of each.
+-- Blazer horse. Coat odds are game estimates from Dot's color audit (Equoria-3hsla, owner ruling
+-- Q-DESK-687), never observations and never shown to players. Roan (Rn/rn on 1 percent of starting
+-- horses, shown as Bay, Blue or Red Roan) and Silver (Z/n on 1.5 percent, so visible Silver on the
+-- non-chestnut bases is about 1 percent of all horses) are added. Silver may also ride on a chestnut
+-- horse as a hidden carrier that shows nothing. Gray stays out. Breeding keeps any non-lethal genotype
+-- whose alleles both belong to the breed, so a foal can carry two Roan or two Silver copies, and two
+-- Cream copies; starting horses carry at most one of each.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Blazer horse', 'Western Pleasure', $json${
   "allowedAlleles": {
@@ -33,10 +34,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "A_Agouti": {"a/a": 0.32, "A/a": 0.336, "A/A": 0.1664, "A/At": 0.0832, "At/At": 0.0104, "At/a": 0.084},
     "Cr_Cream": {"n/n": 0.92, "n/Cr": 0.08},
     "D_Dun": {"D/nd1": 0.04, "D/nd2": 0.04, "nd1/nd1": 0.10, "nd1/nd2": 0.14, "nd2/nd2": 0.68},
-    "Z_Silver": {"n/n": 0.96, "Z/n": 0.04},
+    "Z_Silver": {"n/n": 0.985, "Z/n": 0.015},
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 1.0},
-    "Rn_Roan": {"rn/rn": 0.97, "Rn/rn": 0.03},
+    "Rn_Roan": {"rn/rn": 0.99, "Rn/rn": 0.01},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
