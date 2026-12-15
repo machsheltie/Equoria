@@ -61,6 +61,7 @@ export const correctingMigrations = {
   ],
   '20261214120000_arabo_friesian_marking_correction': ['Arabo-Friesian'],
   '20261214260000_abaco_barb_chestnut_red_roan': ['Abaco Barb'],
+  '20261218110000_abaco_barb_drop_sabino_stand_in': ['Abaco Barb'],
   '20261214190000_old_english_black_misaki_seal_brown': ['Old English Black', 'Misaki horse'],
   '20261214490000_codex_1214a_breed_data_fixes': ['Part-Arabian'],
   '20261216160000_connemara_double_cream_founders': ['Connemara pony'],

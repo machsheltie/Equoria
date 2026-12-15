@@ -5,32 +5,33 @@
 -- every odd below is the bead's game estimate of a reconstructed founder mix, never an observation
 -- and never shown to players.
 --
--- Coat targets (share of ALL horses, exclusive categories): Bay 53.58 / Chestnut 3.42 / Roan 11 /
--- Pinto 32 (sums to 100, no unknown share). The bead calls the pinto group "Splash White" with
--- splashed white as the emphasized example; splash white is not added to any breed yet (the
--- splash-carrier census test pins the count, pending Q-DESK-665), so the whole white-pattern group is
--- carried by one supported pattern, sabino (SB1/n 0.32), a flag shown over any coat and counted
--- apart; Dot's audit (Equoria-7r4v7) records that Sabino 1 is a game stand-in, not the demonstrated
--- Abaco mechanism, and that stays unchanged until the owner's test-lab policy (P4) and Q-DESK-665
--- are answered. The loci roll independently and are solved in this order: pinto (SB1/n 0.32), then
--- roan over the 68 the pinto flag leaves (Rn/rn 11 / 68 = 0.1618), then the base. The base is bay
--- or chestnut (E/E 0.64, E/e 0.30, e/e 0.06; A/A, A/At, At/At), with no black, cream or other
+-- Coat targets (share of ALL horses): Bay 53.58 / Chestnut 3.42 / Roan 11, with the bead's 32 percent
+-- white-pattern group ("Splash White", splashed white the emphasized example) NOT in this profile. Equoria-oodgh
+-- first carried that group as Sabino 1 (SB1/n 0.32), a different gene standing in for the one named, and Dot's
+-- audit (Equoria-7r4v7) recorded that Sabino 1 is a game stand-in, not the demonstrated Abaco mechanism. Owner
+-- rulings: Q-DESK-684 (no look-alike stand-in pattern) and Q-DESK-665 A (splash white only where the breed really
+-- carries it). No pure-breed splash white carrier rate is known (Q-DESK-683 sent white-marking gene rates to Dot,
+-- tracked in Equoria-7r4v7), so none is invented here: SB1_Sabino1 is back at its none default (n/n only) and
+-- SW_SplashWhite stays n/n. THE PINTO SHARE WAITS ON DOT'S RESEARCH (Q-DESK-683, Equoria-7r4v7); until a ruling
+-- and evidence give a rate, no horse of this breed starts with a white pattern. No other weight moves: the roan
+-- locus (Rn/rn 0.1618, which was 11 over the 68 the sabino flag left) and the E and A loci are as they were, so the
+-- horses the sabino flag used to take are now plain bay, chestnut and roan in the shares those loci always gave
+-- (about Bay 78.8 / Chestnut 5.0 / Roan 16.2 of all horses, the bead's 53.58 / 3.42 / 11 each scaled by 100 / 68).
+-- The base is bay or chestnut (E/E 0.64, E/e 0.30, e/e 0.06; A/A, A/At, At/At), with no black, cream or other
 -- allele, so a plain coat is a bay or a chestnut and a roan is a Bay Roan or a Red Roan.
 --
 -- Equoria-7r4v7 (Dot's audit, owner-requested): the Arkwild herd records name Hadar as a Chestnut and
--- Acamar and Alnitak as Strawberry Roans, so a chestnut base and the Red Roan it makes now start
--- alongside Bay and Bay Roan. The records give no frequencies, so the chestnut share (e/e 0.06, about
--- 6 percent of horses, 3.42 of the plain coats) and the Chestnut shade table (light 0.3, medium 0.4,
--- dark 0.3) are the bead's small game defaults, queued as an owner question; they are estimates,
--- never observations and never shown to players. Bay and Bay Roan stay; the bay shade weights are
--- the bead's shares over the bay total, off the 0.05 grid. Wild Bay has 0 (no sourced low
+-- Acamar and Alnitak as Strawberry Roans, so a chestnut base and the Red Roan it makes start alongside Bay and Bay
+-- Roan. The records give no frequencies, so the chestnut share (e/e 0.06, about 6 percent of horses) and the
+-- Chestnut shade table (light 0.3, medium 0.4, dark 0.3) are the bead's small game defaults, queued as an owner
+-- question; they are estimates, never observations and never shown to players. Bay and Bay Roan stay; the bay
+-- shade weights are the bead's shares over the bay total, off the 0.05 grid. Wild Bay has 0 (no sourced low
 -- black-point evidence), so it has no shade weight.
 --
--- Looks only: genetics carry no health effect here (owner ruling) and no foal dies. Only n/n and
--- SB1/n, rn/rn and Rn/rn are in the starting list; breeding keeps any non-lethal genotype whose
--- alleles both belong to the breed, so two sabino parents can foal an SB1/SB1 and two roans a Rn/Rn
--- (ordinary coats; this seed file does not rule either out). No gray, dun, cream, silver, champagne,
--- tobiano, frame overo, leopard complex or splash. Not gaited (no extra gait). Default discipline
+-- Looks only: genetics carry no health effect here (owner ruling) and no foal dies. Only rn/rn and
+-- Rn/rn are in the starting roan list; breeding keeps any non-lethal genotype whose alleles both belong
+-- to the breed, so two roans can foal a Rn/Rn (an ordinary coat; this seed file does not rule it out).
+-- No gray, dun, cream, silver, champagne, sabino, tobiano, frame overo, leopard complex or splash. Not gaited (no extra gait). Default discipline
 -- Endurance. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Abaco Barb', 'Endurance', $json${
@@ -46,7 +47,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "W_DominantWhite": ["w/w"],
     "TO_Tobiano": ["to/to"],
     "O_FrameOvero": ["n/n"],
-    "SB1_Sabino1": ["n/n", "SB1/n"],
+    "SB1_Sabino1": ["n/n"],
     "SW_SplashWhite": ["n/n"],
     "LP_LeopardComplex": ["lp/lp"],
     "PATN1_Pattern1": ["patn1/patn1"],
@@ -68,7 +69,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
-    "SB1_Sabino1": {"n/n": 0.68, "SB1/n": 0.32},
+    "SB1_Sabino1": {"n/n": 1.0},
     "SW_SplashWhite": {"n/n": 1.0},
     "LP_LeopardComplex": {"lp/lp": 1.0},
     "PATN1_Pattern1": {"patn1/patn1": 1.0},
