@@ -192,6 +192,17 @@ model Club {
   leaderId    String
   leader      User             @relation("ClubsLed", fields: [leaderId], references: [id])
   createdAt   DateTime         @default(now())
+  /// Equoria-yu25a (owner rulings Q-DESK-800, 802, 811, 812): the club's coins.
+  /// Every club starts with 100,000 (this default; the migration gave each club
+  /// that existed at launch the same 100,000 once) and receives 10,000 each game
+  /// week. It pays the automatic prize of each club show, taken when the show is
+  /// created and returned if the owner cancels the show or nobody enters it.
+  /// Never negative (check constraint in migration 20261220100000_club_treasury).
+  treasuryBalance    Int       @default(100000)
+  /// Equoria-yu25a: the start (Monday 00:00 Eastern) of the last game week whose
+  /// 10,000 weekly pay this club received. Null for a club created since the last
+  /// pay; its first pay comes at the first week that begins after its creation.
+  treasuryPaidWeekStart DateTime?
   members     ClubMembership[]
   elections   ClubElection[]
 

@@ -34,6 +34,7 @@ import { cronJobRegistry } from '../services/jobs/index.mjs';
 import { runSalaryProcessing } from '../services/jobs/weeklySalariesJob.mjs';
 import { runTokenCleanup } from '../services/jobs/tokenCleanupJob.mjs';
 import { runOwedWeeklyRewards } from '../services/jobs/owedWeeklyRewardsJob.mjs';
+import { runClubTreasuryWeeklyPay } from '../services/jobs/clubTreasuryWeeklyPayJob.mjs';
 import { runFoalingJobScheduled } from '../services/jobs/foalingJob.mjs';
 import { runRiderTrainerRetirement } from '../services/jobs/riderTrainerRetirementJob.mjs';
 import cronJobService from '../services/cronJobs.mjs';
@@ -124,6 +125,14 @@ const expectedJobs = [
     lockKey: 'cronJobService:owedWeeklyRewards',
     staleAfterMs: 30 * 60 * 60 * 1000,
   },
+  // Equoria-yu25a (Q-DESK-800): each club's weekly 10,000 coins, nightly 00:10 Eastern
+  // (a missed night is made up the next; each week pays once), appended last.
+  {
+    jobName: 'clubTreasuryWeeklyPay',
+    schedule: '10 0 * * *',
+    lockKey: 'cronJobService:clubTreasuryWeeklyPay',
+    staleAfterMs: 30 * 60 * 60 * 1000,
+  },
 ];
 
 afterEach(() => {
@@ -193,6 +202,7 @@ describe('cron job registry structure (Equoria-fx4e7)', () => {
       foaling: runFoalingJobScheduled,
       riderTrainerRetirement: runRiderTrainerRetirement,
       owedWeeklyRewards: runOwedWeeklyRewards,
+      clubTreasuryWeeklyPay: runClubTreasuryWeeklyPay,
     };
 
     for (const job of cronJobRegistry) {

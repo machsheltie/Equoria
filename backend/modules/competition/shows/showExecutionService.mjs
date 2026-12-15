@@ -28,6 +28,8 @@ import {
   takeEscrowedPrizeInTx,
 } from './showEscrowTx.mjs';
 import { settleDueConformationShows } from '../services/conformationShowService.mjs';
+// Equoria-yu25a: a show nobody entered returns its prize (a club show's to its club).
+import { lockShowCreatorRowsTx, settleUnenteredShowPrizeInTx } from './clubShowService.mjs';
 import {
   claimUnsettledPlacementTx,
   clearStagedOrdering,
@@ -434,11 +436,12 @@ async function settleRiddenShow(show, { now, scoreRng, statGainRng }) {
   if (entries.length === 0) {
     // Equoria-w7fnz fix round 1 (owner ruling 2026-10-19): no entrants =>
     // the full prize escrow goes back to the creator, in the same tx as the
-    // completion. The status-scoped claim (executing -> completed) and the
+    // completion; a club show's goes back to its club's treasury (Equoria-yu25a,
+    // Q-DESK-812). The status-scoped claim (executing -> completed) and the
     // live prizeEscrow read make a re-run refund nothing more.
     await prisma.$transaction(async tx => {
-      // The creator's User row first, as in the entry (Equoria-ifnhc).
-      await lockUserRowsTx(tx, [show.createdByUserId]);
+      // The creator's User (or the club's) row first, as in the entry (Equoria-ifnhc).
+      await lockShowCreatorRowsTx(tx, show);
       const completed = await tx.show.updateMany({
         where: { id: show.id, status: 'executing' },
         data: { status: 'completed', executedAt: now, claimedAt: null },
@@ -446,15 +449,7 @@ async function settleRiddenShow(show, { now, scoreRng, statGainRng }) {
       if (completed.count !== 1) {
         return;
       }
-      const live = await tx.show.findUnique({
-        where: { id: show.id },
-        select: { prizeEscrow: true, createdByUserId: true },
-      });
-      await refundUnpaidPrizeShareInTx(tx, {
-        showId: show.id,
-        creatorId: live.createdByUserId,
-        amount: live.prizeEscrow,
-      });
+      await settleUnenteredShowPrizeInTx(tx, show.id);
     });
     await clearStagedOrdering(show.id);
     return { executed: false, failures: [] };

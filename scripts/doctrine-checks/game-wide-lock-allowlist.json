@@ -821,9 +821,35 @@
         "backend/services/jobs/nightlyTraitRevealJob.mjs",
         "backend/services/jobs/hallOfFameRoundsJob.mjs",
         "backend/services/jobs/dailyStaffFamiliarityJob.mjs",
-        "backend/services/jobs/owedWeeklyRewardsJob.mjs"
+        "backend/services/jobs/owedWeeklyRewardsJob.mjs",
+        "backend/services/jobs/clubTreasuryWeeklyPayJob.mjs"
       ],
       "reason": "The run of a cron registry job descriptor (reached through cronJobRegistry). A test that runs one calls job.run(...), which the scanner counts as the cron registry job run entry point; the bare name run is too common to catalogue."
+    },
+    {
+      "name": "lockClubRowTx",
+      "files": ["backend/modules/competition/shows/clubShowService.mjs"],
+      "reason": "Equoria-yu25a: locks the one club row (FOR NO KEY UPDATE) whose show the nightly settlement is closing, before that show's row; it never visits another club's or player's rows."
+    },
+    {
+      "name": "lockShowCreatorRowsTx",
+      "files": ["backend/modules/competition/shows/clubShowService.mjs"],
+      "reason": "Equoria-yu25a: locks the one show's creator row, its User or its Club, before the show row; it never visits another player's or club's rows."
+    },
+    {
+      "name": "settleUnenteredShowPrizeInTx",
+      "files": ["backend/modules/competition/shows/clubShowService.mjs"],
+      "reason": "Equoria-yu25a (Q-DESK-812): the one show nobody entered returns its held prize to its own creator or its own club; it never visits another show's, player's or club's rows."
+    },
+    {
+      "name": "returnClubShowPrizeInTx",
+      "files": ["backend/modules/competition/shows/clubShowService.mjs"],
+      "reason": "Equoria-yu25a (Q-DESK-811, 812): moves the one club show's held prize back to its own club's treasury; it never visits another show's or club's rows."
+    },
+    {
+      "name": "returnToClubTreasuryTx",
+      "files": ["backend/modules/community/services/clubTreasury.mjs"],
+      "reason": "Equoria-yu25a: adds coins to the one club's treasury it is handed, inside the caller's transaction; it never visits another club's rows."
     },
     {
       "name": "grantInventoryItemTx",
@@ -853,6 +879,7 @@
       "backend/constants/staffLevels.mjs",
       "backend/errors/AppError.mjs",
       "backend/modules/admin/services/auditLogRetentionService.mjs",
+      "backend/modules/community/services/clubTreasury.mjs",
       "backend/modules/community/services/hallOfFameService.mjs",
       "backend/modules/competition/rules/biddableAffinity.mjs",
       "backend/modules/competition/rules/braveAffinity.mjs",

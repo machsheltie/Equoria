@@ -21,3 +21,14 @@ export { getHallOfFame } from './services/hallOfFameService.mjs';
 // Equoria-10fyr: whose forum threads a viewer does not see (they blocked or muted them),
 // read by the users module's Community hub activity feed.
 export { hiddenAuthorIdsFor } from './services/playerBlocks.mjs';
+
+// Equoria-yu25a: the club treasury. The weekly pay is run by the job in
+// services/jobs/clubTreasuryWeeklyPayJob.mjs; the competition module takes a club
+// show's prize from the balance at creation and returns it on cancel or no entries.
+export {
+  clubTreasuryShortMessage,
+  ClubTreasuryShortError,
+  payClubTreasuryWeeks,
+  returnToClubTreasuryTx,
+  takeFromClubTreasuryTx,
+} from './services/clubTreasury.mjs';

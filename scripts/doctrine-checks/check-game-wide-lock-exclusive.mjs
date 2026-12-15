@@ -202,6 +202,8 @@ export const allRowEntryPoints = [
   // Owed weekly rewards (Equoria-m1wpx, Q-DESK-661): every unclaimed owed row.
   'grantOwedWeeklyRewards',
   'runOwedWeeklyRewards',
+  // Club treasury weekly pay (Equoria-yu25a, Q-DESK-800): every club, as the job runs it.
+  'runClubTreasuryWeeklyPay',
   // Trait reveal, as the nightly job runs it.
   'revealTraitsFromCare',
   // The nightly-job hold (the one game_control row) and time-back.
@@ -252,6 +254,8 @@ export const scopableEntryPoints = {
   runEmailOutbox: /\bkeys\b/,
   // Claims the next due email of any player unless handed its keys.
   claimDueEmails: /\bkeys\b/,
+  // Equoria-yu25a: every club's weekly pay unless handed the clubs.
+  payClubTreasuryWeeks: /\bclubIds\b/,
 };
 
 /** Call shapes that are not a plain `name(`: the payroll port returns the run. */
