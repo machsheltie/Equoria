@@ -22,23 +22,44 @@
  * never-rolls check; Seal Brown Roan, Seal Dun, Seal Buckskin and Seal Brown Dunskin, the four the profile
  * can produce, each have their own share check.
  *
- * Expected shares: every number below is a hard-coded percent of the whole breed (or of the family on a forced
- * stream), derived once by a scratch script that enumerates all 3,240 weighted genotypes through the real namer on a
- * 770-point grid of shade rolls (exact, not sampled), and never read from the seed. Every check is 4.2 sampling
- * deviations of its own share, capped at 0.15 points for a shade or a name, 0.3 for a family; the two-copy shares and
- * every rare name use the 4.2 deviation size, so doubling or halving one fails. The seed's shade weight maps are also
- * pinned exactly, so any weight moved by 0.05 fails.
+ * Expected shares: every number is a hard-coded percent of the whole breed (or of the family on a forced stream),
+ * derived once by a scratch script that enumerates all 3,240 weighted genotypes through the real namer on a 770-point
+ * grid of shade rolls (exact, not sampled), and never read from the seed. A share tolerance is 4.2 sampling deviations
+ * of its own share (sigmas), capped at 0.15 points for a shade or a name and 0.3 for a family. The seed's shade weight
+ * maps are also pinned exactly, so any weight moved by 0.05 fails.
  *
- * Streams and sizing: the whole-breed stream is 665,000 horses, sized so the largest name share (Standard Bay 10.3484%)
- * is 4.0 sampling deviations inside the 0.15 point cap; every other whole-breed check is wider. Families under 5% of
- * founders get a forced-loci stream within the family (every shade within 0.15 points of the family): Seal Brown 4.16%,
- * Palomino, Buckskin, Grulla, Red Dun, Bay Dun, Red Roan, Blue Roan and Smoky Black. Each forced stream is sized to the
- * 4.02 deviation need of its own largest share (rollsFor, rounded up to 10,000), and Palomino, Buckskin, Grulla and Bay
- * Dun, whose seed weights are identical (0.3, 0.4, 0.3), share one real selectShade stream read by shade position.
- * Chestnut, Bay and Black ride the whole-breed stream. A meta-test reads the same constants the asserts use and fails
- * if any check is under 4 sampling deviations. The lockstep (10,000 real horses per family, real generator and namer
- * against the direct roll, zero mismatches) is an equality check, not a share. Seeds: whole-breed stream 20261240,
- * forced streams 20261241 to 20261249 (fixed arbitrary values; none was chosen to pass).
+ * Coverage table (stream sizes, tolerances in points and sd multiples computed from the constants in this file):
+ *   check                             target (share)        stream (rolls)                  tolerance        sd multiple
+ *   Standard Bay                      10.3484%              whole breed, seed 20261240 (665,000)  0.1500     4.016 (cap binds)
+ *   every other coat name (46)        0.0261% to 8.0847%    whole breed (665,000)           0.0083-0.1404    4.20
+ *   Chestnut family (plain)           19.7993%              whole breed (665,000)           0.2052           4.20
+ *   Bay family (plain, no roan)       25.8710%              whole breed (665,000)           0.2255           4.20
+ *   Seal Brown family (plain)          4.1580%              whole breed (665,000)           0.1028           4.20
+ *   Black family (plain)              16.1694%              whole breed (665,000)           0.1896           4.20
+ *   Grey family (all names)           17%                   whole breed (665,000)           0.1935           4.20
+ *   Grey carriers, Tobiano carriers   17%, 10%, 10%         whole breed (665,000), fixed 0.3  0.3000       6.51, 8.15, 8.15
+ *     and Tobiano phenotype
+ *   G/G and TO/TO two-copy            0.5% each             whole breed (665,000)           0.0363           4.20
+ *   Seal Brown within family          14.2857% x 7          forced, seed 20261241 (880,000)    0.1500        4.021
+ *   Palomino, Buckskin, Grulla,       30/40/30              forced, seeds 20261242-20261244   0.1463-0.1500  4.027-4.20
+ *     Bay Dun (one shared selectShade stream, 1,730,000 rolls each; Bay Dun seed 20261246)
+ *   Red Dun within family             40/30/30              forced, seed 20261245 (1,730,000) 0.1463-0.1500  4.027-4.20
+ *   Red Roan within family            27.27/18.18/9.09/...  forced, seed 20261247 (1,430,000)  0.1010-0.1500  4.028-4.20
+ *   Blue Roan within family           40/40/20              forced, seed 20261248 (1,730,000)  0.1277-0.1500  4.027-4.20
+ *   Smoky Black within family         50/50                 forced, seed 20261249 (1,800,000)  0.1500        4.025
+ *   Seal Brown, Seal Dun, Seal Buckskin, Seal Brown Dunskin: share checks (names in the 46 above). The other 29 seal
+ *   brown modifier names never roll (their own checks). Lockstep: 10,000 real horses per family, zero mismatches.
+ *
+ * Streams: the whole-breed stream is 665,000 horses, sized so the largest name share (Standard Bay) is 4.0 sampling
+ * deviations inside the 0.15 point cap; every other whole-breed check is wider. Families under 5% of founders get a
+ * forced-loci stream within the family (every shade within 0.15 points of the family): Seal Brown 4.16%, Palomino,
+ * Buckskin, Grulla, Red Dun, Bay Dun, Red Roan, Blue Roan and Smoky Black. Each forced stream is sized to the 4.02
+ * deviation need of its own largest share (rollsFor, rounded up to 10,000), and Palomino, Buckskin, Grulla and Bay Dun,
+ * whose seed weights are identical (0.3, 0.4, 0.3), share one real selectShade stream read by shade position. Chestnut,
+ * Bay and Black ride the whole-breed stream. A meta-test reads the same constants the asserts use and fails if any check
+ * is under 4 sampling deviations. The lockstep is an equality check, not a share. Seeds are fixed arbitrary values; none
+ * was chosen to pass. The earlier six-other-seeds run was done at 1,000,000-roll streams; it was not repeated at these
+ * smaller sizes.
  *
  * Documented cost: Grey and Tobiano stay well short of the native cohort (68% Grey, 12% Tobiano in the 2015 survey);
  * the survey also notes Grey rose across generations and the 1960s description holds far less Grey, so era and scope
