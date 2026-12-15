@@ -1,23 +1,25 @@
 -- Equoria-9t0au. Welara: the pony breed registered as Arabian by Welsh pony cross (the Welsh-Arabian
 -- foundation), limited to the Welara itself, not the broader Welara Sport Pony category. The research gives
--- no registry count table, so the bead's odds (Bay 35, Chestnut 24, Gray 21, Black 10, Palomino 4,
--- Buckskin 4, Roan 2; no Unknown share) are game estimates, never observations, and are never shown to
--- players. Solved in order: gray 21 of the whole breed (G/g 0.21; gray hides roan, cream and the base
--- coat), then roan 2 of the whole breed (Rn/rn 0.0253 = 2 / 79 of the non-gray horses), then the E and A
--- loci and the cream locus on the remaining 77 percent by a least-squares fit over the bead's chestnut,
--- bay, black, palomino and buckskin targets (e/e 0.356, a/a 0.2 of the E/- horses, n/Cr 0.118).
--- KNOWN COST (queued as an owner question): the loci roll independently, so cream lands on every base
--- colour at the same rate and palomino : buckskin follows chestnut : bay (about 1 : 1.4 here), never the
--- bead's 1 : 1. The fit gives palomino near 3.2 (target 4) and buckskin near 4.7 (target 4), with
--- chestnut near 24.2 and bay near 35.0; cream on black also makes Smoky Black (about 1.2, counted in the
--- black family, so plain Nonfading and Fading Black total about 8.7 of the 10). Roan shows on non-gray
--- coats and is counted apart in the test; a roan on the seal brown base is Seal Brown Roan, and cream on
--- a roan keeps it in the roan category. Only g/g and G/g, rn/rn and Rn/rn, n/n and n/Cr are in the
--- starting list; breeding keeps any non-lethal genotype whose alleles both belong to the breed, so two
--- gray parents can foal a G/G gray, two roan parents an Rn/Rn roan and two cream carriers a Cr/Cr
--- cremello (ordinary coats; this seed file does not rule any out). No dun, tobiano, splash, sabino,
--- frame or leopard (the research allows dilution and roan through the Welsh lines only for verified
--- combinations, so nothing else is modelled until supported).
+-- no registry count table, so the odds below (Bay, Chestnut, Gray, Black, Palomino, Buckskin; no Unknown
+-- share) are game estimates, never observations, and are never shown to players. Solved in order: gray 21
+-- of the whole breed (G/g 0.21; gray hides the base coat and cream), then the E and A loci and the cream
+-- locus on the remaining 79 percent by a least-squares fit over the chestnut, bay, black, palomino and
+-- buckskin targets (e/e 0.356, a/a 0.2 of the E/- horses, n/Cr 0.118).
+-- ROAN REMOVED (Q-DESK-760, fix round 1): the first version carried classic roan (Rn/rn 0.0253, 2 percent of
+-- the whole breed) only on the strength of the Welsh lines. Roan has no evidence in the pure Welara, and
+-- the owner rules that cross-breed color evidence is never used, so Rn_Roan is rn/rn only and the 2 percent
+-- is redistributed proportionally: every other locus was fitted on the horses roan leaves, so dropping the
+-- gene scales every non-gray coat share by 79 / 77 and moves no other weight. The pure-breed evidence is
+-- the association rule that any color except Appaloosa characteristics is registered; it names no roan.
+-- KNOWN COST (owner question Q-DESK-740, answered A: accept about 3.2 palomino and 4.7 buckskin): the loci
+-- roll independently, so cream lands on every base colour at the same rate and palomino : buckskin follows
+-- chestnut : bay (about 1 : 1.4 here), never 1 : 1. The fit gives palomino near 3.3 and buckskin near 4.8,
+-- with chestnut near 24.8 and bay near 35.9; cream on black also makes Smoky Black (about 1.2, counted in
+-- the black family, so plain Nonfading and Fading Black total about 9.0). Cream is kept as the owner
+-- accepted it. Only g/g and G/g, and n/n and n/Cr are in the starting list; breeding keeps any non-lethal
+-- genotype whose alleles both belong to the breed, so two gray parents can foal a G/G gray and two cream
+-- carriers a Cr/Cr cremello (ordinary coats; this seed file does not rule any out). No roan, dun, tobiano,
+-- splash, sabino, frame or leopard: nothing is modelled that the pure breed does not show.
 -- Owner ruling 2026-12-11 (Q-DESK-672): every bay breed carries seal brown. 20 percent of the A copies
 -- are At: of the original A/A 0.56 and A/a 0.24, A/A 0.64p, A/At 0.32p, At/At 0.04p and A/a 0.8q,
 -- At/a 0.2q (A/A 0.3584, A/At 0.1792, At/At 0.0224, A/a 0.192, At/a 0.048); a/a is unchanged so black
@@ -40,7 +42,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Z_Silver": ["n/n"],
     "Ch_Champagne": ["n/n"],
     "G_Gray": ["g/g", "G/g"],
-    "Rn_Roan": ["rn/rn", "Rn/rn"],
+    "Rn_Roan": ["rn/rn"],
     "W_DominantWhite": ["w/w"],
     "TO_Tobiano": ["to/to"],
     "O_FrameOvero": ["n/n"],
@@ -62,7 +64,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 0.79, "G/g": 0.21},
-    "Rn_Roan": {"rn/rn": 0.9747, "Rn/rn": 0.0253},
+    "Rn_Roan": {"rn/rn": 1.0},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
