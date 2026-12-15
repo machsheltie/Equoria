@@ -41,8 +41,8 @@
  *     Dunskin 0.318 (tol 0.05, 6.40), all as per cent of Seal Brown founders; their founder shares measured 0.239, 0.213,
  *     0.514, 0.019. Grey 8, Cream 9, Roan 4, Dun 4 per cent of founders at 0.3 (at least 9.7 sd).
  *
- * Fail-before: the old seed (e/e 0.30, E/e 0.42, E/E 0.28) fails 5 of 19 tests: the 3 old Chestnut-step tests and, in the new
- * block, the base-family share check and the plain Chestnut, Bay and Black shade check. The
+ * Fail-before: the old seed (e/e 0.30, E/e 0.42, E/E 0.28) fails 5 of 19 tests, among them in the new block the
+ * base-family share check and the plain Chestnut, Bay and Black shade check. The
  * eight small families roll the engine's own selectShade 1.8M times on their coat name (Palomino and Buckskin on their
  * shade names pale/golden/copper and cream/golden/burnished), and 20,000 real phenotype rolls of the same genotype prove the
  * engine reaches those coats and stores only those shades. Runtime: about 125 s measured in jest on a loaded machine (the
