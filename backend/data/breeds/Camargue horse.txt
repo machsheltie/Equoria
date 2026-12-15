@@ -5,13 +5,21 @@
 -- Coat configuration: every starting horse is grey. G_Gray allows only G/g and G/G (0.30 / 0.70, a
 -- documented default: the studbook gives no genotype split and the choice changes no phenotype), so
 -- no horse can be anything but grey. The base colour under the grey is tracked on its own locus
--- and not shown: E_Extension allows only E/E and A_Agouti only a/a, so the hidden base is black,
--- which matches the dark foals the bead describes. KNOWN COST (queued as an owner question): the
--- breed has no bay or chestnut base and no At (seal brown) allele. A bay or seal base under grey
--- could never be seen, and the shared test that every bay breed rolls a visible seal brown horse
--- cannot be met by a breed whose every horse is grey; the breed is therefore on the black-only
--- list in sealBrownShades.test.mjs. Grey shows through the shared grey names and the grey progression
--- (dark juvenile, dappled, light mature grey, fleabites), so no shadeBias map is needed beyond Black.
+-- and not shown: E_Extension allows E/E (black base) and e/e (chestnut base) and A_Agouti only
+-- a/a. Equoria-25cri (Q-DESK-682 B, one 5-point step toward the evidence): the hidden base was 100
+-- percent black (E/E 1.00); it is now 95 percent black (E/E 0.95) and 5 percent chestnut (e/e 0.05),
+-- so no base family moves more than 5 points. Direction evidence only, never a quoted share: Rieder
+-- et al. (2001), p. 452 (PMID 11353392) report a Grey stallion born Bay, a Grey mare born Chestnut,
+-- and Black-born and Chestnut-born offspring that became Grey; the IFCE selection programme (pp. 6-7,
+-- 17) requires an adult Grey. Every starting horse is still Grey, so the adult look is unchanged. A
+-- chestnut base stays hidden under the grey and shows only on a non-grey (g/g) foal, which breeding
+-- keeps possible (see the last lines of this header).
+-- NOT DONE, needs an owner ruling: the documented Bay base. A bay base needs the A allele, which
+-- makes the breed a bay breed, and the shared seal brown rules (Q-DESK-672: every bay breed carries
+-- At and rolls a visible seal brown horse) cannot be met by a breed whose every founder is grey. The
+-- breed stays on the no-At list of sealBrownShades.test.mjs (A_Agouti a/a), so no seal brown exists.
+-- The shade split of the black base (Black standard 0.77 / faded 0.23) is unchanged; the chestnut base
+-- has no shade research and takes the engine default. bayBlackDistribution stays 500.
 -- No dun, cream, roan, pinto, white, splash or leopard allele is allowed, so no white coat is rolled
 -- and no white-gene question applies. bayBlackDistribution is 500 (the median prior): no horse of the
 -- breed can be bay, so the axis is moot; it is marked derived so the seed-data audit keeps its
@@ -25,7 +33,7 @@
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Camargue horse', 'Team Penning', $json${
   "allowedAlleles": {
-    "E_Extension": ["E/E"],
+    "E_Extension": ["E/E", "e/e"],
     "A_Agouti": ["a/a"],
     "Cr_Cream": ["n/n"],
     "D_Dun": ["nd2/nd2"],
@@ -47,7 +55,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"E/E": 1.0},
+    "E_Extension": {"E/E": 0.95, "e/e": 0.05},
     "A_Agouti": {"a/a": 1.0},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd2/nd2": 1.0},
