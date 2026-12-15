@@ -1,13 +1,15 @@
--- Equoria-6q7fq (Dot's color audit, 2026-12-11): Grey removed and the true-Dun route restored.
+-- Equoria-6q7fq (Dot's color audit, 2026-12-11; fix round 1): Grey removed, true-Dun route restored, strict-program Chestnut and white.
 -- Grey: both breed standards contradict the old 26% progressive Grey, so G_Gray is fixed at g/g (no founder is grey).
--- True Dun: in the random 80-horse subset of Table 1 about 15% carried true Dun, about 13% paired with the non-dun
--- allele lacking primitive markings (D/nd2) and about 2% with the primitive-marking non-dun (D/nd1). The seed had only
--- D/nd1 (3%), so D/nd2 is added at 0.13 and D/nd1 set to 0.02 (the two sampling denominators are kept distinct: the
--- broader 313-horse set had 29 one-copy Dun horses and no two-copy animals, so D/D stays out). The non-dun pairs keep roughly
--- their relative odds and share the remaining 0.85 (nd1/nd1 0.09, nd1/nd2 0.13, nd2/nd2 0.63).
--- Chestnut, markings and the dark-base reweight are untouched: Chestnut/markings wait on an owner ruling (strict
--- international program or Austrian filial program) and the dark-base reweight on Q-DESK-682. Breeding keeps any
--- non-lethal genotype whose alleles belong to the breed; this note covers starting horses only.
+-- True Dun (Q-DESK-682 B, one small step, never a quoted number): the paper's random 80-horse subset had about 15% true Dun,
+-- mostly paired with the non-dun allele lacking primitive markings (D/nd2) and a little with the primitive-marking non-dun
+-- (D/nd1). The seed before the audit had only D/nd1 at 3%. One small step toward that evidence: D/nd2 added at 0.03, D/nd1
+-- eased 0.03 -> 0.02 (the research puts it below D/nd2), so true Dun is 5% of founders; D/D stays out (no two-copy animals
+-- in the 313-horse set). The non-dun pairs share the remaining 0.95 in their old relative odds.
+-- Chestnut and white (Q-DESK-692 A, owner ruling 2026-12-14, strict international program: fewer Chestnuts, face white only a
+-- small star or strip, leg white rare): e/e 0.20 -> 0.15, the 5 points go to E/e and E/E in proportion; face is none, star or
+-- strip only (blaze and snip dropped, the rest scaled up); per-leg white 0.28 -> 0.15 with coronet and pastern only (sock and
+-- stocking dropped), so leg white is small and uncommon. Breeding keeps any non-lethal genotype whose alleles belong to the
+-- breed; this note covers starting horses only.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Bosnian Mountain Horse', 'Combined Driving', $json${
   "allowedAlleles": {
@@ -33,10 +35,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"e/e": 0.20, "E/e": 0.45, "E/E": 0.35},
+    "E_Extension": {"e/e": 0.15, "E/e": 0.48, "E/E": 0.37},
     "A_Agouti": {"a/a": 0.30, "A/a": 0.36, "A/A": 0.16, "A/At": 0.08, "At/At": 0.01, "At/a": 0.09},
     "Cr_Cream": {"n/n": 1.0},
-    "D_Dun": {"D/nd1": 0.02, "D/nd2": 0.13, "nd1/nd1": 0.09, "nd1/nd2": 0.13, "nd2/nd2": 0.63},
+    "D_Dun": {"D/nd1": 0.02, "D/nd2": 0.03, "nd1/nd1": 0.098, "nd1/nd2": 0.147, "nd2/nd2": 0.705},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 1.0},
@@ -54,10 +56,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.50, "star": 0.22, "strip": 0.14, "blaze": 0.06, "snip": 0.08},
-    "legsGeneralProbability": 0.28,
+    "face": {"none": 0.58, "star": 0.26, "strip": 0.16},
+    "legsGeneralProbability": 0.15,
     "legSpecificProbabilities": {
-      "coronet": 0.36, "pastern": 0.30, "sock": 0.20, "stocking": 0.14
+      "coronet": 0.55, "pastern": 0.45
     },
     "maxLegsMarked": 4
   },

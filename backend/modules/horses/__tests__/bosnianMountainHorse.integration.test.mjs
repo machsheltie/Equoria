@@ -1,7 +1,8 @@
 /**
  * Bosnian Mountain Horse against the real database (Equoria-6q7fq): one breed data set.
  * The database row's genetic profile is the corrected seed file (Grey removed, true-Dun route restored per
- * Dot's color audit), so the data migration and the seed cannot drift apart.
+ * Dot's color audit, then Q-DESK-692 A Chestnut and white and the Q-DESK-682 B Dun step), so the data migrations and the
+ * seed cannot drift apart.
  *
  * Real DB (equoria_test or a private lane copy), no mocks.
  */
@@ -37,8 +38,14 @@ describe('Bosnian Mountain Horse in the real database (Equoria-6q7fq)', () => {
     expect(row.defaultTrait).toBe(seed.defaultTrait);
   });
 
-  it('carries no Grey and true Dun at D/nd2 0.13 in the stored profile', () => {
-    expect(row.breedGeneticProfile.allowedAlleles.G_Gray).toEqual(['g/g']);
-    expect(row.breedGeneticProfile.alleleWeights.D_Dun['D/nd2']).toBeCloseTo(0.13, 4);
+  it('carries no Grey, true Dun in one small step, fewer Chestnuts and only small white in the stored profile', () => {
+    const profile = row.breedGeneticProfile;
+    expect(profile.allowedAlleles.G_Gray).toEqual(['g/g']);
+    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.15, 'E/e': 0.48, 'E/E': 0.37 });
+    expect(profile.alleleWeights.D_Dun['D/nd1']).toBeCloseTo(0.02, 4);
+    expect(profile.alleleWeights.D_Dun['D/nd2']).toBeCloseTo(0.03, 4);
+    expect(profile.markingBias.face).toEqual({ none: 0.58, star: 0.26, strip: 0.16 });
+    expect(profile.markingBias.legsGeneralProbability).toBe(0.15);
+    expect(profile.markingBias.legSpecificProbabilities).toEqual({ coronet: 0.55, pastern: 0.45 });
   });
 });
