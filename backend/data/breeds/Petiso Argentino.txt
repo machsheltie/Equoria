@@ -4,21 +4,23 @@
 -- Gray 10, Tobiano 10, Overo or painted 7, Buckskin 5, Palomino 3, Roan 2) are game estimates, never
 -- observations, and are never shown to players. They sum to 100, so there is no unknown share.
 --
--- Overo or painted 7 is split into frame overo 4 and sabino 3 (a documented default: the research names no
--- overo allele and the bead says the overo type is unresolved; frame and sabino are the two supported
--- non-tobiano pinto patterns). Splash white is not used.
+-- Overo or painted 7 (Q-DESK-703, 2026-12-14): the painted 7 percent is kept as a research target and is held
+-- pending breed evidence. Equoria-dkjwv's first build split it into frame overo 4 and sabino 3; the owner
+-- ruling says frame and Sabino 1 are not inferred from the generic overo category, and unsupported alleles
+-- are held (also Q-DESK-683 and 684: no invented white carrier rate, no stand-in pattern). So no overo or
+-- Sabino 1 allele is rolled (O_FrameOvero and SB1_Sabino1 are n/n only, and the O/O exclusion that only
+-- existed for frame is gone). The 7 percent is not given to any other gene: the loci below keep the weights
+-- they had, so those horses fall into the plain pool and gray and roan with them. Splash white is not used.
 --
 -- Loci roll independently and are solved in this order, each from the horses the earlier ones left:
--- tobiano (TO/to 0.10; any pinto flag keeps the base coat, and tobiano horses are counted apart), frame
--- overo (O/n 0.04 / 0.90 = 0.0444), sabino (SB1/n 0.03 / 0.86 = 0.0349), gray (G/g 0.10 / 0.83 = 0.1205,
--- hides roan and every base coat), roan (Rn/rn 0.02 / 0.73 = 0.0274). What is left is the plain pool of
--- 71 percent of the breed: the E and A loci and cream (n/Cr) give bay, chestnut, black, buckskin and
--- palomino on it (e/e 0.3732; a/a = 12 / 44.5 = 0.2697 of the E/- horses; n/Cr 0.137). No dun, silver,
--- champagne, leopard or splash. Only TO/to, O/n, SB1/n, G/g, Rn/rn and n/Cr are in the starting list (no
--- TO/TO, G/G, Rn/Rn or Cr/Cr at generation); frame O/O is in disallowedCombinations (lethal). Breeding
--- keeps any non-lethal genotype whose alleles both belong to the breed, so two tobiano parents can foal a
--- TO/TO, two gray parents a G/G, two roans an Rn/Rn and two cream carriers a Cr/Cr (ordinary coats; this
--- seed file does not rule them out); only O/O is removed.
+-- tobiano (TO/to 0.10; any pinto flag keeps the base coat, and tobiano horses are counted apart), gray
+-- (G/g 0.1205 of the rest, hides roan and every base coat), roan (Rn/rn 0.0274 of the rest). What is left
+-- is the plain pool of about 77 percent of the breed: the E and A loci and cream (n/Cr) give bay,
+-- chestnut, black, buckskin and palomino on it (e/e 0.3732; a/a 0.2697 of the E/- horses; n/Cr 0.137).
+-- No dun, silver, champagne, leopard or splash. Only TO/to, G/g, Rn/rn and n/Cr are in the starting list
+-- (no TO/TO, G/G, Rn/Rn or Cr/Cr at generation). Breeding keeps any non-lethal genotype whose alleles
+-- both belong to the breed, so two tobiano parents can foal a TO/TO, two gray parents a G/G, two roans
+-- an Rn/Rn and two cream carriers a Cr/Cr (ordinary coats; this seed file does not rule them out).
 --
 -- COST (documented, owner question Q-DESK-702): cream rolls independently of base colour, so palomino :
 -- buckskin follows chestnut : bay and the bead's palomino 3 / buckskin 5 cannot both be hit. The
@@ -48,8 +50,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Rn_Roan": ["rn/rn", "Rn/rn"],
     "W_DominantWhite": ["w/w"],
     "TO_Tobiano": ["to/to", "TO/to"],
-    "O_FrameOvero": ["n/n", "O/n"],
-    "SB1_Sabino1": ["n/n", "SB1/n"],
+    "O_FrameOvero": ["n/n"],
+    "SB1_Sabino1": ["n/n"],
     "SW_SplashWhite": ["n/n"],
     "LP_LeopardComplex": ["lp/lp"],
     "PATN1_Pattern1": ["patn1/patn1"],
@@ -58,9 +60,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Prl_Pearl": ["n/n"],
     "BR1_Brindle1": ["n/n"]
   },
-  "disallowedCombinations": {
-    "O_FrameOvero": ["O/O"]
-  },
+  "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"e/e": 0.3732, "E/e": 0.3, "E/E": 0.3268},
     "A_Agouti": {"a/a": 0.2697, "A/a": 0.2921, "At/a": 0.073, "A/A": 0.2337, "A/At": 0.1169, "At/At": 0.0146},
@@ -72,8 +72,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Rn_Roan": {"rn/rn": 0.9726, "Rn/rn": 0.0274},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 0.9, "TO/to": 0.1},
-    "O_FrameOvero": {"n/n": 0.9556, "O/n": 0.0444},
-    "SB1_Sabino1": {"n/n": 0.9651, "SB1/n": 0.0349},
+    "O_FrameOvero": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 1.0},
     "SW_SplashWhite": {"n/n": 1.0},
     "LP_LeopardComplex": {"lp/lp": 1.0},
     "PATN1_Pattern1": {"patn1/patn1": 1.0},

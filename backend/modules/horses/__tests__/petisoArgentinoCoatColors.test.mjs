@@ -7,20 +7,29 @@
  *   Black 12%       Nonfading 9.24, Fading 2.76
  *   Gray 10%        every gray coat together
  *   Tobiano 10%     a pattern on top of any coat (tobiano horses are counted apart here)
- *   Overo or painted 7%   split frame overo 4 and sabino 3 (documented default, see the seed header)
+ *   Overo or painted 7%   HELD (Q-DESK-703 fix round): a research target only, no overo or Sabino 1 allele is
+ *                          rolled; the 7 falls into the plain pool, gray and roan
  *   Buckskin 5%     Classic 2.25, Golden 1.4, Buttermilk 0.85, Copper 0.5
  *   Palomino 3%     Classic 1.05, Golden 0.75, Light 0.45, Dark 0.36, Chocolate 0.24, Isabella 0.15
  *   Roan 2%         every roan coat together
- * Solved in order: tobiano (TO/to 0.10), frame overo (O/n 0.0444 of the rest), sabino (SB1/n 0.0349 of
- * the rest), gray (G/g 0.1205 of the rest), roan (Rn/rn 0.0274 of the rest), then the E and A loci and
- * cream (n/Cr 0.137) on the remaining 71 percent. No dun, silver, champagne, leopard or splash.
+ * OLD CONTRACT -> NEW CONTRACT (Q-DESK-703, 2026-12-14; Q-DESK-683 and 684): the old seed rolled frame
+ * overo (O/n 0.0444 of the rest, 4 percent) and Sabino 1 (SB1/n 0.0349 of the rest, 3 percent) from the
+ * generic "overo or painted 7" category. The owner ruled that frame and Sabino 1 are not inferred from
+ * generic overo and unsupported alleles are held, so both loci are n/n only now. The one assertion
+ * that asserted the removed inference (frame 4, sabino 3, together 7) is replaced by a check that no
+ * frame or sabino horse ever rolls. Every other weight is unchanged, so the whole-breed shares below
+ * are the old ones scaled by 0.7699 / 0.7102 = 1.084 (the plain pool grew from 71 to 76.99 percent).
+ * Solved in order: tobiano (TO/to 0.10), gray (G/g 0.1205 of the rest = 10.845), roan (Rn/rn 0.0274 of
+ * the rest = 2.169), then the E and A loci and cream (n/Cr 0.137) on the remaining 76.99 percent. No
+ * dun, silver, champagne, leopard or splash.
  *
- * KNOWN COST (owner question Q-DESK-702): cream rolls independently of base colour, so palomino :
- * buckskin follows chestnut : bay and the bead's palomino 3 / buckskin 5 cannot both be hit. The
- * least-squares fit gives palomino about 3.63 (target 3), buckskin about 4.45 (target 5), bay about
- * 28.05, chestnut about 22.87; cream on black makes Smoky Black (about 1.64, counted in the black
- * family of 12), so plain Nonfading and Fading Black total about 10.36 and keep their 0.77 / 0.23
- * weights. Dark Chestnut never rolls on its own: the engine names it Liver Chestnut by genotype, so the
+ * KNOWN COST (owner question Q-DESK-702; Q-DESK-703 hold): cream rolls independently of base colour, so
+ * palomino : buckskin follows chestnut : bay and the bead's palomino 3 / buckskin 5 cannot both be hit,
+ * and the held painted 7 lifts every coat above its bead target. Shares of the whole breed at the
+ * shipped weights: palomino 3.94 (bead 3), buckskin 4.83 (bead 5), bay 30.41 (bead 28), chestnut 24.80
+ * (bead 23); cream on black makes Smoky Black (1.78, counted in the black family of 12), so plain
+ * Nonfading and Fading Black total 11.23 and keep their 0.77 / 0.23 weights; gray 10.85 (bead 10) and
+ * roan 2.17 (bead 2). These are constants worked out from the weights by hand, not read from the seed. Dark Chestnut never rolls on its own: the engine names it Liver Chestnut by genotype, so the
  * two are tested together. Wild Bay has no shade weight, so it never rolls.
  *
  * Every expected shade share below is a constant taken from the bead's targets (Equoria-dkjwv), never
@@ -29,6 +38,11 @@
  * plain horses of the family only), so they are not at the mercy of one sample of the whole breed.
  * The last test proves every shade tolerance is smaller than the shift a 0.05 change in that shade's
  * own weight would cause.
+ *
+ * Sizing (hard-coded counts; the last tests check every tolerance against a literal 4 sd): whole-breed
+ * checks use 400000 rolls (tobiano and gray at 0.3, bay and chestnut at 0.3, black 0.25, roan 0.1,
+ * palomino 0.15, Smoky Black 0.12, seal brown 0.2, Seal Buckskin 0.1); shade checks use the 1000000
+ * genotype stream per family (Palomino 51 thousand and Buckskin 63 thousand plain horses, the smallest).
  *
  * Drives the real generator and color engine with the breed's real seed file profile and seeded RNGs.
  */
@@ -43,7 +57,7 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Petiso Argentino.txt');
-const rolls = 100000;
+const rolls = 400000;
 const familyRolls = 1000000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
@@ -81,9 +95,9 @@ const palominoNames = [
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
 
-// Family shares of the whole breed at the shipped fit (e/e 0.3732, a/a 0.2697, n/Cr 0.137 on 71 percent).
-// The bay and buckskin groups include their seal brown horses.
-const fitPercent = { Bay: 28.05, Chestnut: 22.87, Black: 10.36, Palomino: 3.63, Buckskin: 4.45 };
+// Family shares of the whole breed at the shipped fit (e/e 0.3732, a/a 0.2697, n/Cr 0.137 on 76.99
+// percent). The bay and buckskin groups include their seal brown horses.
+const fitPercent = { Bay: 30.41, Chestnut: 24.8, Black: 11.23, Palomino: 3.94, Buckskin: 4.83 };
 // The share of the group that keeps the named (non-seal) shades.
 const keptOfGroup = { Bay: bayKept, Chestnut: 1, Black: 1, Palomino: 1, Buckskin: bayKept };
 
@@ -252,31 +266,62 @@ describe('Petiso Argentino coat colors (Equoria-dkjwv)', () => {
     expect([...flags]).toEqual([]);
   });
 
-  it('rolls tobiano 10, frame overo 4, sabino 3, gray 10 and roan 2 of the whole breed', () => {
-    expect(Math.abs(category('tobiano') - 10)).toBeLessThan(0.15);
-    expect(Math.abs(category('frame') - 4)).toBeLessThan(0.1);
-    expect(Math.abs(category('sabino') - 3)).toBeLessThan(0.1);
-    expect(Math.abs(category('gray') - 10)).toBeLessThan(0.2);
-    expect(Math.abs(category('roan') - 2)).toBeLessThan(0.1);
-    // overo or painted together: the bead's 7
-    expect(Math.abs(category('frame') + category('sabino') - 7)).toBeLessThan(0.15);
+  it('rolls tobiano 10, gray 10.85 and roan 2.17 of the whole breed, and never a frame or sabino horse', () => {
+    expect(Math.abs(category('tobiano') - 10)).toBeLessThan(0.3);
+    expect(Math.abs(category('gray') - 10.85)).toBeLessThan(0.3);
+    expect(Math.abs(category('roan') - 2.17)).toBeLessThan(0.1);
+    // Q-DESK-703: the painted 7 is held, so no overo or Sabino 1 horse is ever generated
+    expect(categories.frame).toBe(0);
+    expect(categories.sabino).toBe(0);
   });
 
-  it('rolls bay 28, chestnut 23 and black 12 at the targets, the cream coats at the fit', () => {
-    near([...bayNames, ...sealBrownNames], 28, 0.3);
-    near(sealBrownNames, 28.05 * (1 - bayKept), 0.2);
-    near(chestnutNames, 23, 0.3);
-    near(blackNames, 12, 0.25);
-    near(palominoNames, 3.63, 0.15);
-    near([...buckskinNames, 'Seal Buckskin'], 4.45, 0.2);
-    near(['Seal Buckskin'], 4.45 * (1 - bayKept), 0.1);
-    // the documented cream cost keeps each cream family within a point of the bead target
-    near(palominoNames, 3, 0.7);
-    near([...buckskinNames, 'Seal Buckskin'], 5, 0.6);
+  it('rolls bay, chestnut and black at the fit (30.41, 24.80, 13.01 with Smoky Black), cream coats too', () => {
+    near([...bayNames, ...sealBrownNames], 30.41, 0.3);
+    near(sealBrownNames, 30.41 * (1 - bayKept), 0.2);
+    near(chestnutNames, 24.8, 0.3);
+    near(blackNames, 13.01, 0.25);
+    near(palominoNames, 3.94, 0.15);
+    near([...buckskinNames, 'Seal Buckskin'], 4.83, 0.2);
+    near(['Seal Buckskin'], 4.83 * (1 - bayKept), 0.1);
+    // documented cost (Q-DESK-702 cream, Q-DESK-703 held painted 7): the gap to the bead targets
+    // 28, 23, 12, 3 and 5 is the constant gap below, each checked by name
+    near([...bayNames, ...sealBrownNames], 28 + 2.41, 0.3);
+    near(chestnutNames, 23 + 1.8, 0.3);
+    near(blackNames, 12 + 1.01, 0.25);
+    near(palominoNames, 3 + 0.94, 0.15);
+    near([...buckskinNames, 'Seal Buckskin'], 5 - 0.17, 0.2);
   });
 
-  it('rolls Smoky Black from cream on black: about 1.64 of the whole breed', () => {
-    near(['Smoky Black'], 1.64, 0.12);
+  it('rolls Smoky Black from cream on black: about 1.78 of the whole breed', () => {
+    near(['Smoky Black'], 1.78, 0.12);
+  });
+
+  it('sizes every statistical check at 4 sd or more (literal 4, hard-coded counts)', () => {
+    // [percent of the breed, tolerance in points, number of horses in the stream]
+    const wholeBreed = [
+      [10, 0.3, 400000],
+      [10.85, 0.3, 400000],
+      [2.17, 0.1, 400000],
+      [30.41, 0.3, 400000],
+      [3.65, 0.2, 400000],
+      [24.8, 0.3, 400000],
+      [13.01, 0.25, 400000],
+      [3.94, 0.15, 400000],
+      [4.83, 0.2, 400000],
+      [0.58, 0.1, 400000],
+      [1.78, 0.12, 400000],
+    ];
+    for (const [percent, tolerance, n] of wholeBreed) {
+      const sd = 100 * Math.sqrt(((percent / 100) * (1 - percent / 100)) / n);
+      expect([percent, tolerance / sd >= 4]).toEqual([percent, true]);
+    }
+    // shade checks: within-family stream (the plain horses of the family), tolerance in whole-breed points
+    const familyHorses = { Bay: 300000, Chestnut: 240000, Black: 110000, Palomino: 50000, Buckskin: 60000 };
+    for (const { names, tolerance, family } of shadeChecks) {
+      const q = names.reduce((sum, name) => sum + beadShade[name], 0) / beadFamilyTotal[family];
+      const sd = fitPercent[family] * Math.sqrt((q * (1 - q)) / familyHorses[family]);
+      expect([names, tolerance / sd >= 4]).toEqual([names, true]);
+    }
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
@@ -325,17 +370,8 @@ describe('Petiso Argentino coat colors (Equoria-dkjwv)', () => {
     }
   });
 
-  it('keeps the seed file to base color, cream, gray, roan and the pinto patterns', () => {
-    const open = [
-      'E_Extension',
-      'A_Agouti',
-      'Cr_Cream',
-      'G_Gray',
-      'Rn_Roan',
-      'TO_Tobiano',
-      'O_FrameOvero',
-      'SB1_Sabino1',
-    ];
+  it('keeps the seed file to base color, cream, gray, roan and tobiano (overo and Sabino 1 held)', () => {
+    const open = ['E_Extension', 'A_Agouti', 'Cr_Cream', 'G_Gray', 'Rn_Roan', 'TO_Tobiano'];
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
       if (!open.includes(locus)) {
         expect([locus, pairs.length]).toEqual([locus, 1]);
@@ -345,10 +381,13 @@ describe('Petiso Argentino coat colors (Equoria-dkjwv)', () => {
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to', 'TO/to']);
-    expect(profile.allowedAlleles.O_FrameOvero).toEqual(['n/n', 'O/n']);
-    expect(profile.allowedAlleles.SB1_Sabino1).toEqual(['n/n', 'SB1/n']);
+    // Q-DESK-703: frame overo and Sabino 1 are held (n/n only)
+    expect(profile.allowedAlleles.O_FrameOvero).toEqual(['n/n']);
+    expect(profile.allowedAlleles.SB1_Sabino1).toEqual(['n/n']);
+    expect(profile.alleleWeights.O_FrameOvero).toEqual({ 'n/n': 1 });
+    expect(profile.alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 1 });
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
-    expect(profile.disallowedCombinations).toEqual({ O_FrameOvero: ['O/O'] });
+    expect(profile.disallowedCombinations).toEqual({});
     expect(Object.keys(profile.shadeBias).sort()).toEqual([
       'Bay',
       'Black',

@@ -84,6 +84,7 @@ export const correctingMigrations = {
   '20261218050000_belarusian_harness_horse_rare_golden': ['Belarusian Harness Horse'],
   '20261218070000_cauchois_horse_blue_roan': ['Cauchois horse'],
   '20261218080000_sandalwood_pony_drop_dominant_white': ['Sandalwood Pony'],
+  '20261218090000_petiso_argentino_hold_overo': ['Petiso Argentino'],
   '20261218100000_lundy_pony_drop_dun_allele': ['Lundy Pony'],
 };
 
