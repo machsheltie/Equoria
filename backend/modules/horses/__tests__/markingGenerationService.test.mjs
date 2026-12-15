@@ -305,6 +305,40 @@ describe('generateBooleanModifiers', () => {
 // generateMarkings — full object
 // ---------------------------------------------------------------------------
 
+describe('founder leg limits (Q-DESK-701 B)', () => {
+  const ordinary = {
+    legsGeneralProbability: 1,
+    legSpecificProbabilities: { coronet: 1 },
+    maxLegsMarked: 3,
+  };
+  const profile = {
+    markingBias: { ...ordinary, maxLegsMarkedBySex: { male: 1, female: 2 } },
+  };
+  const count = horse => Object.values(horse.legMarkings).filter(leg => leg !== 'none').length;
+
+  it.each([
+    ['Stallion', 1],
+    ['Colt', 1],
+    ['Mare', 2],
+    ['Filly', 2],
+    [undefined, 3],
+  ])('limits a founder with sex %s to %i legs', (sex, limit) => {
+    expect(count(generateMarkings(profile, 'Bay', alwaysReturn(0.1), null, sex))).toBe(limit);
+  });
+
+  it('keeps the ordinary cap for a breed without sex overrides', () => {
+    const horse = generateMarkings({ markingBias: ordinary }, 'Bay', alwaysReturn(0.1), null, 'Mare');
+    expect(count(horse)).toBe(3);
+  });
+
+  it('uses the ordinary cap for inherited markings and missing-parent rerolls', () => {
+    const parent = generateMarkings(null, 'Bay', alwaysReturn(0));
+    expect(count(parent)).toBe(4);
+    expect(count(inheritMarkings(parent, parent, profile, 'Bay', alwaysReturn(0.1)))).toBe(3);
+    expect(count(inheritMarkings(null, null, profile, 'Bay', alwaysReturn(0.1)))).toBe(3);
+  });
+});
+
 describe('generateMarkings', () => {
   it('returns all required marking fields', () => {
     const result = generateMarkings(null, 'Bay', Math.random);

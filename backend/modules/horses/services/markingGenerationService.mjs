@@ -9,6 +9,7 @@
  *   - markingBias.legsGeneralProbability  — per-leg chance of any marking
  *   - markingBias.legSpecificProbabilities — type weights when a leg is marked
  *   - markingBias.maxLegsMarked           — cap on number of marked legs
+ *   - markingBias.maxLegsMarkedBySex      — optional male/female founder limits
  *   - advancedMarkingsBias                 — multipliers for rare advanced markings
  *   - booleanModifiersPrevalence           — per-modifier probability overrides
  *
@@ -176,13 +177,22 @@ export function generateFaceMarking(markingBias, rng, whiteLevel = 0) {
 // ---------------------------------------------------------------------------
 
 /**
- * The breed's cap on marked legs (markingBias.maxLegsMarked, default 4).
+ * Only founders use sex-specific breed standards. Inheritance uses the ordinary cap.
  *
  * @param {Object|null} markingBias
+ * @param {string} [founderSex] - canonical sex for a founder
  * @returns {number}
  */
-function maxMarkedLegs(markingBias) {
-  return markingBias?.maxLegsMarked ?? legMarkingDefaults.maxLegsMarked;
+function maxMarkedLegs(markingBias, founderSex) {
+  const limit = markingBias?.maxLegsMarked ?? legMarkingDefaults.maxLegsMarked;
+  const bySex = markingBias?.maxLegsMarkedBySex;
+  if (founderSex === 'Mare' || founderSex === 'Filly') {
+    return bySex?.female ?? limit;
+  }
+  if (founderSex === 'Stallion' || founderSex === 'Colt') {
+    return bySex?.male ?? limit;
+  }
+  return limit;
 }
 
 /**
@@ -197,16 +207,17 @@ function maxMarkedLegs(markingBias) {
  * @param {Object|null} markingBias - breedGeneticProfile.markingBias
  * @param {Function} rng
  * @param {number} [whiteLevel=0] - whiteEnhancementLevel of the horse
+ * @param {string} [founderSex] - omitted for foals
  * @returns {{ frontLeft: string, frontRight: string, hindLeft: string, hindRight: string }}
  */
-export function generateLegMarkings(markingBias, rng, whiteLevel = 0) {
+export function generateLegMarkings(markingBias, rng, whiteLevel = 0, founderSex) {
   const generalProb = enhancedChance(
     markingBias?.legsGeneralProbability ?? legMarkingDefaults.legsGeneralProbability,
     whiteLevel,
   );
   const typeWeights =
     markingBias?.legSpecificProbabilities ?? legMarkingDefaults.legSpecificProbabilities;
-  const maxLegs = maxMarkedLegs(markingBias);
+  const maxLegs = maxMarkedLegs(markingBias, founderSex);
 
   const result = {};
   let markedCount = 0;
@@ -323,6 +334,7 @@ export function generateBooleanModifiers(modifierPrevalence, colorName, rng) {
  * @param {string|null} colorName - calculated phenotype color name (for flaxen guard)
  * @param {Function} [rng=Math.random]
  * @param {Object|null} [colorGenotype=null] - the horse's colour genotype (LP gate, q252)
+ * @param {string} [founderSex] - omitted for foals
  * @returns {{ faceMarking, legMarkings, advancedMarkings, modifiers }}
  */
 export function generateMarkings(
@@ -330,6 +342,7 @@ export function generateMarkings(
   colorName = null,
   rng = Math.random,
   colorGenotype = null,
+  founderSex,
 ) {
   const markingBias = breedGeneticProfile?.markingBias ?? null;
   const advancedBias = breedGeneticProfile?.advancedMarkingsBias ?? null;
@@ -338,7 +351,7 @@ export function generateMarkings(
 
   return {
     faceMarking: generateFaceMarking(markingBias, rng, whiteLevel),
-    legMarkings: generateLegMarkings(markingBias, rng, whiteLevel),
+    legMarkings: generateLegMarkings(markingBias, rng, whiteLevel, founderSex),
     advancedMarkings: {
       ...generateAdvancedMarkings(advancedBias, rng, carriesAppaloosaGene(colorGenotype)),
       // Equoria-a5x2w: W20/W20 body white, from the genes; no roll is drawn.

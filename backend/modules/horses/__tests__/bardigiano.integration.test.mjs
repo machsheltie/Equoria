@@ -43,5 +43,6 @@ describe('Bardigiano in the real database (Equoria-9f1hr)', () => {
     expect(Object.keys(profile.markingBias.face).sort()).toEqual(['none', 'star', 'strip']);
     expect(Object.keys(profile.markingBias.legSpecificProbabilities).sort()).toEqual(['coronet', 'pastern']);
     expect(profile.markingBias.maxLegsMarked).toBe(1);
+    expect(profile.markingBias.maxLegsMarkedBySex).toEqual({ male: 1, female: 2 });
   });
 });

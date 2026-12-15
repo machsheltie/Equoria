@@ -2,9 +2,8 @@
  * Bardigiano coat colors and white markings (Equoria-9f1hr), corrected per Dot's color audit.
  * Registered-standard coats run from ordinary Bay through dark Bay to near-black. Chestnut and the
  * light Bay shade are gone; near-black is Black or Seal Brown. Face white is none, a star or a strip
- * (no blaze, no snip); a leg shows only a coronet or a pastern (below half the cannon) on at most one
- * leg. The marking engine has one leg cap for both sexes, so the cap is the male limit of one leg
- * (the audit's female limit of two is not expressible; owner question queued).
+ * (no blaze, no snip). Q-DESK-701 B allows a coronet or pastern on at most one leg for male
+ * founders and two for mares.
  *
  * Expected values are hard-coded constants from the seed's genotype weights written out by hand,
  * never read from the profile under test (game estimates, never shown to players):
@@ -12,7 +11,7 @@
  *   A locus: a/a 0.05 is Black; At/At 0.02 + At/a 0.09 = 0.11 is Seal Brown (A is dominant over At,
  *            so A/At is Bay); A/a 0.36 + A/A 0.32 + A/At 0.16 = 0.84 is Bay (Standard Bay 0.40,
  *            and the Dark Bay shade, which the engine names Mahogany Bay, 0.60 of it).
- *   Face: none 0.60, star 0.27, strip 0.13. Legs: 0.07 per leg, at most one marked leg, so
+ *   Face: none 0.60, star 0.27, strip 0.13. Legs: 0.07 per leg, so for either sex
  *   P(a marked leg) = 1 - 0.93^4 = 0.2518, coronet 0.57 and pastern 0.43 of the marked ones.
  *
  * Drives the real generator, colour engine and marking generators with the breed's real seed file
@@ -67,7 +66,7 @@ describe('Bardigiano coat colors and markings (Equoria-9f1hr)', () => {
     for (let i = 0; i < markingRolls; i++) {
       const face = generateFaceMarking(profile.markingBias, markingRng);
       faces.set(face, (faces.get(face) ?? 0) + 1);
-      const legs = Object.values(generateLegMarkings(profile.markingBias, markingRng));
+      const legs = Object.values(generateLegMarkings(profile.markingBias, markingRng, 0, 'Stallion'));
       const marked = legs.filter(leg => leg !== 'none');
       legCountTally.set(marked.length, (legCountTally.get(marked.length) ?? 0) + 1);
       for (const leg of marked) {
@@ -117,6 +116,11 @@ describe('Bardigiano coat colors and markings (Equoria-9f1hr)', () => {
     expect(Math.abs(faceShare('none') - 0.6)).toBeLessThan(0.0015 * 3);
     expect(Math.abs(faceShare('star') - 0.27)).toBeLessThan(0.0015 * 3);
     expect(Math.abs(faceShare('strip') - 0.13)).toBeLessThan(0.0015 * 3);
+  });
+
+  it('allows two low white legs on a founder mare when every leg rolls white', () => {
+    const legs = generateLegMarkings(profile.markingBias, () => 0, 0, 'Mare');
+    expect(Object.values(legs).filter(leg => leg !== 'none')).toEqual(['coronet', 'coronet']);
   });
 
   it('marks at most one leg, only a coronet or a pastern, on about 25 percent of horses', () => {

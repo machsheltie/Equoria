@@ -4,9 +4,8 @@
 -- Standard and Dark Bay remain, and near-black rolls as Black (a/a) or Seal Brown (the At copies).
 -- White is restrained: the face rolls none, a star or a strip only (no blaze, no snip), and a leg
 -- rolls only a coronet or a pastern, which stay below half the cannon. The breed standard tolerates at
--- most one white leg on males and two on females. The marking engine has one cap for both sexes, so
--- maxLegsMarked is 1 (the male limit; a female never exceeds her two); owner question queued for a
--- sex-specific cap. legsGeneralProbability 0.07 per leg is a game estimate (about one horse in four
+-- most one white leg on male founders and two on mares (Q-DESK-701 B). Inheritance keeps the
+-- ordinary one-leg cap. legsGeneralProbability 0.07 per leg is a game estimate (about one horse in four
 -- shows any leg white). Every weight is a game estimate, never an observation, and is never shown to players.
 -- Genotype weights are not tuned to a sampled run. Breeding keeps any non-lethal genotype whose alleles belong
 -- to the breed.
@@ -61,7 +60,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "legSpecificProbabilities": {
       "coronet": 0.57, "pastern": 0.43
     },
-    "maxLegsMarked": 1
+    "maxLegsMarked": 1,
+    "maxLegsMarkedBySex": { "male": 1, "female": 2 }
   },
   "booleanModifiersPrevalence": {
     "sooty": 0.40,

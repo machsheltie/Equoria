@@ -455,6 +455,7 @@ export async function buyStoreHorse(req, res) {
       baseColor.colorName,
       Math.random,
       colorGenotype,
+      canonicalSex,
     );
     const phenotype = { ...baseColor, ...markings };
 

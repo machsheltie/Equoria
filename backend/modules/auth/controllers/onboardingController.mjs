@@ -404,6 +404,7 @@ async function advanceOnboardingDrawing(tendencyRng, req, res, next) {
         starterBaseColor.colorName,
         Math.random,
         starterColorGenotype,
+        normalizedGender,
       );
       starterPhenotype = { ...starterBaseColor, ...starterMarkings };
       starterAppearanceGenome = appearanceGenomeWriteFields(starterColorGenotype, normalizedGender);

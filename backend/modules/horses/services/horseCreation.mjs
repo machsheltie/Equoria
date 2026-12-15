@@ -317,6 +317,7 @@ async function createHorse(horseData, client = prisma, { tendencyRng } = {}) {
           baseColor.colorName,
           Math.random,
           resolvedColorGenotype,
+          sireId || damId ? undefined : sex,
         );
         resolvedPhenotype = { ...baseColor, ...markings };
       }

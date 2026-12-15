@@ -191,6 +191,7 @@ export async function createHorseFromRequest(reqBody, userId) {
       baseColor.colorName,
       Math.random,
       colorGenotype,
+      sireId || damId ? undefined : reqBody.sex,
     );
   }
   const phenotype = { ...baseColor, ...markings };
