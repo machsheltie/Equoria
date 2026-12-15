@@ -34,8 +34,9 @@
  *   Nonfading, Fading Black            77/23%            forced Black, seed 20261222 (30,000) 1.0       4.12
  * The old 100k whole-breed and 500k shade streams were 2.26 to 3.77 sd for those names and shades; the single
  * 1,000,000 stream replaces both (phenotype rolls are cheap, the genotype draw is the cost). Forced streams fix
- * G g/g and E E/E, and A (A/A for Bay, a/a for Black); each is sized to the 4 sd need of its largest share (rollsFor,
- * to the next 10,000). A third forced stream (20,000, seed 20261223, At/a and At/At) feeds only the never-rolls checks.
+ * G g/g and E E/E, and A (A/A for Bay, a/a for Black); each has a hard-coded roll count of at least 4 sd for its
+ * largest share (20,000 Bay, 30,000 Black). A third forced stream (20,000, seed 20261223, At/a and At/At) feeds only
+ * the never-rolls checks.
  *
  * Seal brown names: all 33 modifier names the real namer can produce besides plain Seal Brown are listed, one
  * never-rolls check each (the breed has no Dun, Roan, Cream, Silver, Champagne, Pearl, Snowdrop, Sunshine or Mushroom
@@ -62,7 +63,6 @@ const rolls = 1000000;
 const familyRolls = rolls;
 const familySigmas = 4.2;
 const familySeed = 20261231;
-const minSigmas = 4;
 const sampleDeviation = (percent, count) => Math.sqrt(((percent / 100) * (1 - percent / 100)) / count) * 100;
 const familyTolerance = percent => familySigmas * sampleDeviation(percent, familyRolls);
 // Whole-breed family shares in percent, hard-coded (Equoria-48t69 re-check; no number moved). Counted from real
@@ -145,21 +145,12 @@ const beadShare = (names, family) => names.reduce((sum, name) => sum + beadShade
 
 // Shade checks on the non-gray stream, as shares of the bay coats that are not seal brown (Bay)
 // or of the black horses (Black). The expected share is the shadeBias weight over the family total.
-// They run on forced-loci streams (the loci fix the family, the engine names the shade), each sized to the 4 sampling
-// deviation need of its own largest share: rollsFor, to the next 10,000. Tolerances are fractions of the family.
-const rollsFor = (names, family, tolerance) => {
-  const need = Math.max(
-    ...names.map(name => {
-      const p = beadShare([name], family);
-      return p * (1 - p) * (minSigmas / tolerance) ** 2;
-    }),
-  );
-  return Math.ceil(need / 10000) * 10000;
-};
+// They run on forced-loci streams (the loci fix the family, the engine names the shade) with hard-coded roll counts,
+// each at least 4 sampling deviations for its largest share. Tolerances are fractions of the family.
 const bayShadeTolerance = 0.015;
 const blackShadeTolerance = 0.01;
-const bayShadeRolls = rollsFor(bayNames, 'Bay', bayShadeTolerance);
-const blackShadeRolls = rollsFor(blackNames, 'Black', blackShadeTolerance);
+const bayShadeRolls = 20000;
+const blackShadeRolls = 30000;
 const sealForcedRolls = 20000;
 const bayShadeChecks = [
   { names: ['Standard Bay'], key: 'standard' },
@@ -369,7 +360,7 @@ describe('Eriskay Pony coat colors (Equoria-9crtv)', () => {
       }),
     ];
     expect(multiples.length).toBe(familyTargets.length + nameShareChecks.length + 8);
-    expect(multiples.filter(([, multiple]) => multiple < minSigmas)).toEqual([]);
+    expect(multiples.filter(([, multiple]) => multiple < 4)).toEqual([]);
   });
 
   it.each(absentSealModifierNames)('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
