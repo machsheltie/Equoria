@@ -15,6 +15,14 @@ describe('CI backend module assignments (Equoria-6w2ir)', () => {
     ['grooms', 5],
     ['users', 5],
     ['competition', 6],
+    ['traits', 8],
+    ['economy', 8],
+    ['training', 8],
+    ['marketplace', 8],
+    ['breeding', 8],
+    ['trainers', 8],
+    ['community', 8],
+    ['crafting', 8],
   ])('assigns direct and nested %s suites to shard %i alone', (domain, shard) => {
     const root = `backend/modules/${domain}`;
     expect(mainShards(`${root}/__tests__/example.test.mjs`)).toEqual([shard]);
@@ -23,6 +31,8 @@ describe('CI backend module assignments (Equoria-6w2ir)', () => {
 
   it('matches only the top-level domain, leaving integration and serial suites in place', () => {
     expect(mainShards('backend/modules/staffing/__tests__/example.test.mjs')).toEqual([2]);
+    expect(mainShards('backend/modules/traitsExtra/__tests__/example.test.mjs')).toEqual([2]);
+    expect(mainShards('backend/modules/auth/__tests__/example.test.mjs')).toEqual([2]);
     expect(mainShards('backend/modules/other/modules/users/__tests__/example.test.mjs')).toEqual([2]);
     expect(mainShards('backend/tests/integration/competition/example.test.mjs')).toEqual([2]);
     expect(mainShards('backend/modules/docs/__tests__/staff/example.test.mjs')).toEqual([3]);

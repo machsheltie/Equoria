@@ -48,7 +48,7 @@ run on every push again.
 
 | Check                                | Laptop, `.husky/pre-push`                                     | GitHub Actions, every push to `master` and every PR                          |
 | ------------------------------------ | ------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Backend Jest                         | Related test files only, serial, capped at 30                 | Whole suite, 7 shards (`test.yml` Backend Tests) + Coverage Gate             |
+| Backend Jest                         | Related test files only, serial, capped at 30                 | Whole suite, 8 shards (`test.yml` Backend Tests) + Coverage Gate             |
 | Frontend Vitest                      | Related test files only, 2 workers, capped at 40              | Whole suite with coverage (`test.yml` Frontend Tests)                        |
 | ESLint + Prettier                    | Changed backend/frontend files only, CI's rules               | Whole tree (`test.yml` Lint & Format; Doctrine Gate's lint-and-format check) |
 | Typecheck                            | Not run                                                       | `tsc` inside the frontend build (`ci-cd.yml` Build Validation)               |
@@ -236,22 +236,35 @@ time, not by letter or suite count: names starting A–C alone cost about as
 much as K–Z. Rebalance whenever a shard's job time passes about 20 minutes
 (the job limit is 30). Run 49406392457 had shard 4 (A–C) at 1,595 s of Jest
 time and 27.5 minutes of job time; a few more breeds in A–C pushed run
-49444737502 past the limit (Equoria-2qejr). The table shows the ranges after
-that rebalance and their estimated breed-test wall time with two workers per
-shard (suite times from run 49406392457; eight newer suites counted at 55 s).
+49444737502 past the limit (Equoria-2qejr). The first seven-shard split then
+put the slowest breeds (camargue, belgianRidingPony, angloArabian, auxois)
+and the short tests together on shard 1, which hit the limit in runs
+49516363426 and 49518795742 and finished in 20.7 minutes of Jest time in run 49520164398. Runner speed varies between jobs by up to 1.5 times (shard 4:
+1,028, 1,055 and 1,495 s of Jest time for the same suites), so a shard must be
+predicted at about 20 minutes to survive a slow runner. Suite times below are
+the mean of those three runs (each suite's time as the job log prints it,
+which includes waiting on the other worker). Jest time is about half the
+summed suite times plus the shard's other work; job time adds about 63 s of
+setup.
 
-| Shard | Breed prefix range                 | Suites | Estimated breed-test wall time |
-| ----- | ---------------------------------- | -----: | -----------------------------: |
-| 1     | aaa–cam, alongside the short tests |     60 |                          990 s |
-| 4     | can–gak                            |     43 |                          882 s |
-| 5     | gal–maq                            |     35 |                          953 s |
-| 6     | mar–noq                            |     23 |                          907 s |
-| 7     | nor–zzz and any other prefix       |     47 |                        1,045 s |
+| Shard | Breed prefix range           | Other work                                                                      | Suites | Predicted job time |
+| ----- | ---------------------------- | ------------------------------------------------------------------------------- | -----: | -----------------: |
+| 1     | aaa–bhh                      | `tests/` (not integration), seed, scripts, models, eslint-plugins               |     42 |           18.4 min |
+| 4     | bhi–caq                      | staff                                                                           |     22 |           17.4 min |
+| 5     | car–gak                      | grooms, users                                                                   |     41 |           18.5 min |
+| 6     | gal–mam                      | competition                                                                     |     35 |           18.5 min |
+| 7     | man–pim                      | none                                                                            |     37 |           18.7 min |
+| 8     | pin–zzz and any other prefix | traits, economy, training, marketplace, breeding, trainers, community, crafting |     35 |           18.1 min |
 
-Shards 1, 4, 5 and 6 add 40 to 170 s of other work. To rebalance, change the
-range starts in the shard patterns of `test.yml` (each range ends one prefix
-before the next one starts) and keep shard 7 as the last range.
-`check-ci-shard-exclusivity.mjs` proves every suite lands in exactly one shard.
+Shard 2 (integration tests and the remaining modules) took 25.5, 28.2 and
+24.0 minutes in those runs, so the eight modules above moved from it to shard 8
+(about 570 summed suite-seconds), leaving it at about 21 minutes. Shard 3
+(serial) took 9.7 to 16.3 minutes and is unchanged. Even if every suite ran at
+its slowest measured time, no shard is predicted above about 23 minutes.
+
+To rebalance, change the range starts in the shard patterns of `test.yml`
+(each range ends one prefix before the next one starts) and keep shard 8 as
+the last range. `check-ci-shard-exclusivity.mjs` proves every suite lands in exactly one shard.
 
 After the breed split, shard 2 took 1,704 seconds in run 49058834011 and
 timed out in run 49092763666. The matrix now pairs breed batches with
@@ -270,7 +283,7 @@ and overlapped 249 s of the 252.8 s `belgianRidingPonyCoatColors` suite
 on the other worker. The shared game-wide lock can make exclusive suites
 wait. These intervals do not measure lock wait time.
 
-Shards 4–7 use `backend/tests/config/CiSamplingSequencer.mjs` in the same
+Shards 4–8 use `backend/tests/config/CiSamplingSequencer.mjs` in the same
 Jest coverage run. It queues exclusive module suites first, other module
 suites next and direct breed sampling last, keeping Jest's order within
 each group. With a fresh cache, `--listTests` moved shard 4's first breed

@@ -32,24 +32,26 @@ function mainShards(file) {
 describe('CI backend workload (Equoria-6w2ir)', () => {
   const files = enumerateJestTestFiles(jestConfig, { cwd: repo });
 
-  it('divides the measured sampling workload into five disjoint batches outside shard 2', () => {
+  it('divides the measured sampling workload into six disjoint batches outside shard 2', () => {
     const breeds = files.filter(file => `${path.posix.dirname(file)}/` === horses && file.endsWith(suffix));
     const batches = new Set(breeds.flatMap(mainShards));
-    expect(batches).toEqual(new Set([1, 4, 5, 6, 7]));
+    expect(batches).toEqual(new Set([1, 4, 5, 6, 7, 8]));
     for (const file of breeds) {
       const name = path.basename(file, suffix);
       // Equoria-2qejr: ranges weighted by measured suite time, by the first three letters.
       const prefix = name.slice(0, 3).toLowerCase();
       const shard =
-        !/^[a-z]/.test(prefix) || prefix >= 'nor'
-          ? 7
-          : prefix >= 'mar'
-            ? 6
+        !/^[a-z]/.test(prefix) || prefix >= 'pin'
+          ? 8
+          : prefix >= 'man'
+            ? 7
             : prefix >= 'gal'
-              ? 5
-              : prefix >= 'can'
-                ? 4
-                : 1;
+              ? 6
+              : prefix >= 'car'
+                ? 5
+                : prefix >= 'bhi'
+                  ? 4
+                  : 1;
       expect(mainShards(file)).toEqual([shard]);
     }
     expect(backend.strategy['max-parallel']).toBe(2);
@@ -62,7 +64,7 @@ describe('CI backend workload (Equoria-6w2ir)', () => {
     for (const name of ['Abc', 'Jade', 'Kite', 'Oregon', 'Pony', 'z', '42', '_new', 'Été', '']) {
       const hits = mainShards(horses + name + suffix);
       expect(hits).toHaveLength(1);
-      expect([1, 4, 5, 6, 7]).toContain(hits[0]);
+      expect([1, 4, 5, 6, 7, 8]).toContain(hits[0]);
     }
     expect(mainShards(`${horses}futureCoatColors.integration.test.mjs`)).toEqual([2]);
     expect(mainShards(`${horses}nested/new${suffix}`)).toEqual([2]);

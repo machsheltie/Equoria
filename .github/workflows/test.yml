@@ -334,10 +334,12 @@ jobs:
   #
   # Tests are self-contained — each suite creates and cleans its own DB fixtures.
   # No seed step needed. Seeding for dev data is separate from test data.
-  # Shard 1: tests/ (unit + service tests), tools, K–O breed sampling
+  # Shard 1: tests/ (unit + service tests), tools, and breed sampling aaa–bhh
   # Shard 2: tests/integration/ + remaining module suites, then quiet timing tests
   # Shard 3: serial tree suites and the staff ticket notification count
-  # Shards 4–7: remaining breed sampling + selected modules (7: breed sampling only) (see docs/devops-cicd.md)
+  # Shards 4–8: remaining breed sampling + selected modules (7: breed sampling only;
+  # 8: breed sampling plus the traits, economy, training, marketplace, breeding,
+  # trainers, community and crafting modules) (see docs/devops-cicd.md)
   # ──────────────────────────────────────────────────────────────────────────────
   backend-tests:
     name: 'Backend Tests (Shard ${{ matrix.shard }})'
@@ -371,10 +373,13 @@ jobs:
           # check uses repo-relative paths. Anchor at the root with an optional
           # backend/ so a nested tests/ or modules/ cannot select another job.
           # Shard 1 — tests/ except integration, direct suites in models/,
-          # seed/, scripts/ and eslint-plugins/, plus the K–O sampling batch.
+          # seed/, scripts/ and eslint-plugins/, plus the aaa–bhh sampling batch
+          # (Equoria-2qejr: weighted by measured suite time; see docs/devops-cicd.md).
           - shard: 1
-            pattern: '^(?:backend/)?(?:tests/(?!integration/)|(?:models|seed|scripts|eslint-plugins)/[^/]+\.test\.mjs$|modules/horses/__tests__/(?=(?:a(?:a(?:a|[b-z])|[b-z][a-z])|b[a-z][a-z]|ca(?:m|[a-l])))[^/]*CoatColors\.test\.mjs$)'
-          # Shard 2 — integration tests + modules not assigned to shards 1, 3–6.
+            pattern: '^(?:backend/)?(?:tests/(?!integration/)|(?:models|seed|scripts|eslint-plugins)/[^/]+\.test\.mjs$|modules/horses/__tests__/(?=(?:a[a-z][a-z]|b(?:[a-g][a-z]|h[a-h])))[^/]*CoatColors\.test\.mjs$)'
+          # Shard 2 — integration tests + modules not assigned to shards 1, 3–8.
+          # Equoria-2qejr: traits, economy, training, marketplace, breeding, trainers,
+          # community and crafting moved to shard 8 so shard 2 stays under about 22 min.
           # Equoria-xh7zd: the timing sentinels (backend/scripts/tree-lane-plan.mjs
           # quietTimingSuites) are left out of the main run and run afterwards in
           # this job's own fresh single-process step (`quiet:`), like the local
@@ -382,7 +387,7 @@ jobs:
           # worker and a heap grown over ~360 suites added ~75ms to one branch
           # (run 40802408751) with no code difference between the branches.
           - shard: 2
-            pattern: '^(?:backend/)?(?:tests/integration/|modules/(?!(?:staff|grooms|users|competition)/|docs/__tests__/|horses/__tests__/[^/]*CoatColors\.test\.mjs$|riders/__tests__/riderRetirementHidden\.integration\.test\.mjs$|auth/__tests__/(?:forgotPasswordTimingOracle|loginTimingOracle)\.integration\.test\.mjs$).*/__tests__/)'
+            pattern: '^(?:backend/)?(?:tests/integration/|modules/(?!(?:staff|grooms|users|competition|traits|economy|training|marketplace|breeding|trainers|community|crafting)/|docs/__tests__/|horses/__tests__/[^/]*CoatColors\.test\.mjs$|riders/__tests__/riderRetirementHidden\.integration\.test\.mjs$|auth/__tests__/(?:forgotPasswordTimingOracle|loginTimingOracle)\.integration\.test\.mjs$).*/__tests__/)'
             quiet: '^(?:backend/)?modules/auth/__tests__/(?:forgotPasswordTimingOracle|loginTimingOracle)\.integration\.test\.mjs$'
           # Shard 3 — legacy/top-level __tests__ dirs outside modules/ and
           # tests/. Match only relative directories here so Jest's absolute
@@ -405,16 +410,20 @@ jobs:
           # Jest matches case-insensitively. The last batch includes P–Z,
           # nonletter initials and even an empty prefix before CoatColors.
           - shard: 4
-            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:c(?:a(?:n|[o-z])|[b-z][a-z])|[d-f][a-z][a-z]|ga(?:k|[a-j])))[^/]*CoatColors\.test\.mjs$|staff/(?!__tests__/staffTicketTargetsAuthz\.integration\.test\.mjs$)(?:.*/)?__tests__/)'
+            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:b(?:h[i-z]|[i-z][a-z])|ca[a-q]))[^/]*CoatColors\.test\.mjs$|staff/(?!__tests__/staffTicketTargetsAuthz\.integration\.test\.mjs$)(?:.*/)?__tests__/)'
           - shard: 5
-            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:g(?:a(?:l|[m-z])|[b-z][a-z])|[h-l][a-z][a-z]|ma(?:q|[a-p])))[^/]*CoatColors\.test\.mjs$|(?:grooms|users)/(?:.*/)?__tests__/)'
+            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:c(?:a[r-z]|[b-z][a-z])|[d-f][a-z][a-z]|ga[a-k]))[^/]*CoatColors\.test\.mjs$|(?:grooms|users)/(?:.*/)?__tests__/)'
           - shard: 6
-            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:m(?:a(?:r|[s-z])|[b-z][a-z])|n(?:o(?:q|[a-p])|[a-n][a-z])))[^/]*CoatColors\.test\.mjs$|competition/(?:.*/)?__tests__/)'
+            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:g(?:a[l-z]|[b-z][a-z])|[h-l][a-z][a-z]|ma[a-m]))[^/]*CoatColors\.test\.mjs$|competition/(?:.*/)?__tests__/)'
           # Equoria-2qejr: shard 7 is breed sampling only. Ranges compare the first three
           # letters of the file name through a lookahead, so one- and two-letter names
-          # still match. The last range also takes any file name starting outside a-z.
+          # still match.
           - shard: 7
-            pattern: '^(?:backend/)?modules/horses/__tests__/(?=(?:n(?:o(?:r|[s-z])|[p-z][a-z])|[o-y][a-z][a-z]|z(?:z(?:z|[a-y])|[a-y][a-z]))|[^a-z/])[^/]*CoatColors\.test\.mjs$'
+            pattern: '^(?:backend/)?modules/horses/__tests__/(?=(?:m(?:a[n-z]|[b-z][a-z])|[n-o][a-z][a-z]|p(?:[a-h][a-z]|i[a-m])))[^/]*CoatColors\.test\.mjs$'
+          # Equoria-2qejr: shard 8 takes the last sampling range (it also takes any file
+          # name starting outside a-z) and the eight lighter modules taken from shard 2.
+          - shard: 8
+            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:p(?:i[n-z]|[j-z][a-z])|[q-z][a-z][a-z])|[^a-z/])[^/]*CoatColors\.test\.mjs$|(?:traits|economy|training|marketplace|breeding|trainers|community|crafting)/(?:.*/)?__tests__/)'
 
     steps:
       - uses: actions/checkout@v6
@@ -465,7 +474,7 @@ jobs:
         env:
           SHARD_PATTERN: ${{ matrix.pattern }}
           SHARD_SERIAL: ${{ matrix.serial }}
-          SAMPLING_LAST: ${{ matrix.shard == 4 || matrix.shard == 5 || matrix.shard == 6 || matrix.shard == 7 }}
+          SAMPLING_LAST: ${{ matrix.shard == 4 || matrix.shard == 5 || matrix.shard == 6 || matrix.shard == 7 || matrix.shard == 8 }}
         run: |
           set -o pipefail
           # Security: SHARD_PATTERN passed through env: to prevent script injection
