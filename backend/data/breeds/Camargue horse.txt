@@ -5,24 +5,29 @@
 -- Coat configuration: every starting horse is grey. G_Gray allows only G/g and G/G (0.30 / 0.70, a
 -- documented default: the studbook gives no genotype split and the choice changes no phenotype), so
 -- no horse can be anything but grey. The base colour under the grey is tracked on its own locus
--- and not shown: E_Extension allows E/E (black base) and e/e (chestnut base) and A_Agouti only
--- a/a. Equoria-25cri (Q-DESK-682 B, one 5-point step toward the evidence): the hidden base was 100
--- percent black (E/E 1.00); it is now 95 percent black (E/E 0.95) and 5 percent chestnut (e/e 0.05),
--- so no base family moves more than 5 points. Direction evidence only, never a quoted share: Rieder
+-- and not shown: E_Extension allows E/E (black base) and e/e (chestnut base) and A_Agouti allows
+-- a/a, A/a and At/a (Equoria-25cri). Equoria-25cri (Q-DESK-682 B, steps toward the evidence): the
+-- hidden base was 100 percent black (E/E 1.00 and a/a); it is now 90 percent black, 5 percent chestnut
+-- (e/e 0.05), 4 percent bay (E/E with A/a) and 1 percent seal brown (E/E with At/a). Two 5-point steps
+-- in all: Chestnut 0 -> 5 (landed first, Black 100 -> 95), then Bay and Seal Brown together 0 -> 5
+-- (Black 95 -> 90); no family moves more than 5 points in a step. Direction evidence only, never a quoted share: Rieder
 -- et al. (2001), p. 452 (PMID 11353392) report a Grey stallion born Bay, a Grey mare born Chestnut,
 -- and Black-born and Chestnut-born offspring that became Grey; the IFCE selection programme (pp. 6-7,
 -- 17) requires an adult Grey. Every starting horse is still Grey, so the adult look is unchanged. A
 -- chestnut base stays hidden under the grey and shows only on a non-grey (g/g) foal, which breeding
 -- keeps possible (see the last lines of this header).
--- NOT DONE, needs an owner ruling: the documented Bay base. A bay base needs the A allele, which
--- makes the breed a bay breed, and the shared seal brown rules (Q-DESK-672: every bay breed carries
--- At and rolls a visible seal brown horse) cannot be met by a breed whose every founder is grey. The
--- breed stays on the no-At list of sealBrownShades.test.mjs (A_Agouti a/a), so no seal brown exists.
--- The shade split of the black base (Black standard 0.77 / faded 0.23) is unchanged; the chestnut base
--- has no shade research and takes the engine default. bayBlackDistribution stays 500.
+-- Bay base (owner ruling Q-DESK-792 A, 2026-12-15): Camargue is treated like the Camarillo White
+-- exception. Hidden bay and seal brown may sit under the grey, and no visible seal brown founder is
+-- required (every founder is grey). The documented Bay is Rieder et al. (2001), p. 452: a Grey
+-- stallion born Bay; the A allele makes the breed a bay breed, so it carries At as every bay breed does
+-- (Q-DESK-672): A_Agouti a/a 0.9474, A/a 0.0421, At/a 0.0105 (the A copies are split 80/20 into A and
+-- At, as for every other bay breed), and Seal Brown lists the seven shades, 0.143 each. The Bay base
+-- is a game estimate of one 5-point step, never a quoted share; Bay and Chestnut have no shade
+-- research and take the engine default. The shade split of the black base (Black standard 0.77 /
+-- faded 0.23) is unchanged. bayBlackDistribution stays 500.
 -- No dun, cream, roan, pinto, white, splash or leopard allele is allowed, so no white coat is rolled
--- and no white-gene question applies. bayBlackDistribution is 500 (the median prior): no horse of the
--- breed can be bay, so the axis is moot; it is marked derived so the seed-data audit keeps its
+-- and no white-gene question applies. bayBlackDistribution is 500 (the median prior): the bay and black
+-- share is a game estimate with no research; it is marked derived so the seed-data audit keeps its
 -- fixed list of unknown means. White markings: the bead gives none, so the game default is a
 -- plain face (none 70 / star 14 / strip 8 / blaze 3 / snip 5) and a 15% chance of a marked leg
 -- (coronet / pastern / sock / stocking 45 / 30 / 15 / 10), at most two legs. Breeding keeps any
@@ -34,7 +39,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Camargue horse', 'Team Penning', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E", "e/e"],
-    "A_Agouti": ["a/a"],
+    "A_Agouti": ["a/a", "A/a", "At/a"],
     "Cr_Cream": ["n/n"],
     "D_Dun": ["nd2/nd2"],
     "Z_Silver": ["n/n"],
@@ -56,7 +61,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"E/E": 0.95, "e/e": 0.05},
-    "A_Agouti": {"a/a": 1.0},
+    "A_Agouti": {"a/a": 0.9474, "A/a": 0.0421, "At/a": 0.0105},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd2/nd2": 1.0},
     "Z_Silver": {"n/n": 1.0},
@@ -97,7 +102,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "flaxen": {"value": 336, "status": "derived"}
   },
   "shadeBias": {
-    "Black": {"standard": 0.77, "faded": 0.23}
+    "Black": {"standard": 0.77, "faded": 0.23},
+    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1.0,

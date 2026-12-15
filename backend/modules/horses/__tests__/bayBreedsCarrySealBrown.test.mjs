@@ -62,6 +62,22 @@ const isAlwaysWhite = profile => {
   );
 };
 
+// Q-DESK-792 A (Stacey, 2026-12-15; authorises this change to an existing test): the Camargue horse is treated
+// like the Camarillo White exception. Every founder is grey (every allowed G_Gray pair carries G), so a seal
+// brown founder cannot show; hidden bay and seal brown sit under the grey and no visible seal brown is
+// required. It keeps its At alleles and Seal Brown shades (every other assertion here covers it); only the
+// visible founder roll is exempt, and there G_Gray is forced to g/g so the real generator and color engine
+// still prove seal brown shows in a non-grey descendant.
+const isAlwaysGrey = profile => {
+  const allowed = profile.allowedAlleles.G_Gray ?? [];
+  const weights = Object.entries(profile.alleleWeights?.G_Gray ?? {});
+  return (
+    allowed.length > 0 &&
+    allowed.every(pair => alleles(pair).includes('G')) &&
+    weights.filter(([, weight]) => weight > 0).every(([pair]) => alleles(pair).includes('G'))
+  );
+};
+
 describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672)', () => {
   const profiles = new Map();
   let bayBreeds;
@@ -197,11 +213,16 @@ describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672
     const never = [];
     const chestnutOnly = [];
     const alwaysWhite = [];
+    const alwaysGrey = [];
     for (const name of bayBreeds) {
       const profile = profiles.get(name);
       const whiteFounders = isAlwaysWhite(profile);
       if (whiteFounders) {
         alwaysWhite.push(name);
+      }
+      const greyFounders = isAlwaysGrey(profile);
+      if (greyFounders) {
+        alwaysGrey.push(name);
       }
       const showsBlackPigment = (profile.allowedAlleles.E_Extension ?? []).some(pair => alleles(pair).includes('E'));
       if (!showsBlackPigment) {
@@ -221,6 +242,11 @@ describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672
           // (w/w) shows the At it carries.
           genotype.W_DominantWhite = 'w/w';
         }
+        if (greyFounders) {
+          // Q-DESK-792 A: the grey founder shows grey, never seal; its non-grey (g/g) descendant
+          // shows the At it carries.
+          genotype.G_Gray = 'g/g';
+        }
         found = isSealBased(calculateBreedPhenotype(genotype, profile, rng).colorName);
       }
       if (!found) {
@@ -230,5 +256,6 @@ describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672
     expect(never).toEqual([]);
     expect(chestnutOnly.sort()).toEqual(['Gidran', 'Haflinger', 'Suffolk Punch']);
     expect(alwaysWhite.sort()).toEqual(['Camarillo White Horse']);
+    expect(alwaysGrey.sort()).toEqual(['Camargue horse']);
   });
 });

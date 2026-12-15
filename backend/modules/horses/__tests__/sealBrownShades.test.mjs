@@ -170,9 +170,11 @@ describe('breeds that can be seal brown roll every shade from their seed file', 
   // could be seal brown. Now every breed that carries bay carries At and lists Seal Brown shades.
   // A breed with no bay (Agouti a/a only, so every horse is black-based) has nothing to carry seal
   // on; those breeds are named here one by one, and each must really be black-only.
+  // Equoria-25cri (Q-DESK-792 A, 2026-12-15): Camargue horse left this list. Old contract: it was black-only
+  // (A_Agouti a/a). New ruling: it is treated like the Camarillo White exception, so hidden bay and seal brown
+  // sit under its grey and it carries At and the seven Seal Brown shades like every bay breed.
   const blackOnlyBreeds = [
     'Arabo-Friesian.txt',
-    'Camargue horse.txt',
     'Carrossier noir du Cotentin.txt',
     'Esperia Pony.txt',
     'Mallorquín horse.txt',
