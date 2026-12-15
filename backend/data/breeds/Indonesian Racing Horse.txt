@@ -3,11 +3,14 @@
 -- required colour; the research is trade-press colour talk (dark, bay, reddish and gray) with no
 -- representative sample, so the odds below are the bead's game estimates, never observations.
 --
--- Coat configuration: Bay 51 / Chestnut 27 / Gray 16 / Black 6 (sums to 100, no unknown share).
--- Gray is the only overlay (G/g 0.14 + G/G 0.02 = 16% of all horses) and hides everything under it.
--- The other 84% is the base mix, so the named families are shares of the WHOLE breed at their
--- targets with no rescaling. Base colour: e/e = 27 / 84 = 0.3214 chestnut; of the rest
--- a/a = 6 / 57 = 0.1053 black, so chestnut : bay : black is 27 : 51 : 6. Bay shade weights are the
+-- Coat configuration: Gray 11 (one 5-point step down from 16, Equoria-3mnth, Q-DESK-682 B), the other
+-- 89% the base mix. Gray is the only overlay (G/g 0.0963 + G/G 0.0137 = 11% of all horses) and hides
+-- everything under it. Dot's audit (2026-12-12): the one real count of the breed itself, 187 runners
+-- of the 2019 Jateng Derby, recorded 8 dawuk (a grey look), 4.3%, against our 16%; the direction is
+-- down, so Gray takes one fixed 5-point step, never to the 4.3%. That count is an event cohort, not
+-- national founder odds, so no other key moves. The base mix is unchanged: e/e = 27 / 84 = 0.3214
+-- chestnut; of the rest a/a = 6 / 57 = 0.1053 black, so chestnut : bay : black is still 27 : 51 : 6
+-- among the horses that are not Gray. Bay shade weights are the
 -- bead's shares over the bay total (24.99 / 51 and so on), chestnut over 27 (Dark and Liver Chestnut
 -- share the dark key, 4.05 + 1.62), black 0.77 / 0.23 (4.62 / 6 and 1.38 / 6). Wild Bay is 0 (no
 -- sourced low black-point evidence). No dun, cream, silver, roan or pinto: those loci have one
@@ -46,7 +49,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "D_Dun": {"nd2/nd2": 1.0},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
-    "G_Gray": {"g/g": 0.84, "G/g": 0.14, "G/G": 0.02},
+    "G_Gray": {"g/g": 0.89, "G/g": 0.0963, "G/G": 0.0137},
     "Rn_Roan": {"rn/rn": 1.0},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
