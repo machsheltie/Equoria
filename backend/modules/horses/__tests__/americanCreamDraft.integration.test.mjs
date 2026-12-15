@@ -1,6 +1,6 @@
 /**
  * American Cream Draft against the real database (Equoria-2nchm): the database row is the seed file,
- * including the single-Cream correction (Cr_Cream n/n and n/Cr, n/Cr 0.02) from Dot's color audit.
+ * including the single-Cream correction (Cr_Cream n/n and n/Cr, n/Cr 0.005, Q-DESK-693) from Dot's color audit.
  *
  * Real DB (a private lane or equoria_test), no mocks.
  */
@@ -39,6 +39,6 @@ describe('American Cream Draft in the real database (Equoria-2nchm)', () => {
 
   it('carries one Cream copy and no Cream pair', () => {
     expect(row.breedGeneticProfile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
-    expect(row.breedGeneticProfile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.98, 'n/Cr': 0.02 });
+    expect(row.breedGeneticProfile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.005 });
   });
 });
