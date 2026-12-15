@@ -81,6 +81,7 @@ export const correctingMigrations = {
   '20261218040000_camargue_horse_hidden_bay_base': ['Camargue horse'],
   '20261217990000_indonesian_racing_horse_grey_step': ['Indonesian Racing Horse'],
   '20261218050000_belarusian_harness_horse_rare_golden': ['Belarusian Harness Horse'],
+  '20261218070000_cauchois_horse_blue_roan': ['Cauchois horse'],
 };
 
 /** Breed name -> its correcting migration directories, oldest first (the order they run in). */
