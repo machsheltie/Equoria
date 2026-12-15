@@ -56,7 +56,7 @@ export function isKnownDiscipline(discipline) {
   return typeof discipline === 'string' && Object.hasOwn(disciplineStats, discipline);
 }
 
-/** The three canonical Show.showType values (schema.prisma defaults to 'ridden'). */
+/** The three canonical Show.showType values (Prisma schema defaults to 'ridden'). */
 export const showTypes = Object.freeze(['ridden', 'conformation', 'parade']);
 const knownShowTypes = new Set(showTypes);
 

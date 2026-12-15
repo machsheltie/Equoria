@@ -31,10 +31,10 @@ function main() {
     process.chdir(databaseDir);
 
     console.log('📦 Generating Prisma client...');
-    execSync('npx prisma generate --schema=prisma/schema.prisma', { stdio: 'inherit' });
+    execSync('npx prisma generate --schema=prisma', { stdio: 'inherit' });
 
     console.log('🗄️ Running database migrations...');
-    execSync(`npx prisma migrate dev --name ${migrationName} --schema=prisma/schema.prisma`, {
+    execSync(`npx prisma migrate dev --name ${migrationName} --schema=prisma`, {
       stdio: 'inherit',
     });
 

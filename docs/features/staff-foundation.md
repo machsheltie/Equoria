@@ -9,7 +9,7 @@
 - **Do not load for:** player-facing features, player MFA, or the individual
   moderation tools (conduct, content, identity, time-back) beyond how they plug
   into this foundation
-- **Live sources:** `packages/database/prisma/schema.prisma` (`User.role`),
+- **Live sources:** `packages/database/prisma/models/identity.prisma` (`User.role`),
   `backend/app/routers.mjs`, `backend/middleware/`, `backend/modules/admin/`,
   `frontend/src/contexts/AuthContext.tsx`
 - **Retire when:** implemented (change status to _Active contract_) or withdrawn

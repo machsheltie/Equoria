@@ -3,7 +3,7 @@
  * (Equoria-u7xr5.3, owner ruling 2026-12-03 #2): Horse.phenotype.shade is the
  * sole stored shade.
  *
- *   1. The Horse model in schema.prisma has no `shade` field, and the newest
+ *   1. The Horse model in the Prisma schema has no `shade` field, and the newest
  *      migration that touches the column drops it.
  *   2. No source file under backend/, frontend/src/, scripts/, tests/ or
  *      packages/database/ (migrations aside) reads or writes the column: raw
@@ -20,10 +20,12 @@ import { describe, it, expect } from '@jest/globals';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readPrismaSchema } from '../../../../scripts/lib/prismaSchemaFiles.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../../../..');
 const SELF = fileURLToPath(import.meta.url);
+const prismaSchemaRoot = path.join(REPO, 'packages/database/prisma');
 const MIGRATIONS = path.join(REPO, 'packages/database/prisma/migrations');
 
 const scannedRoots = ['backend', 'frontend/src', 'scripts', 'tests', 'packages/database'];
@@ -80,7 +82,7 @@ function violationsIn(text) {
 
 describe('Equoria-u7xr5.3: the standalone Horse.shade column is retired', () => {
   it('the Horse model has no shade field and the newest migration touching the column drops it', () => {
-    const schema = fs.readFileSync(path.join(REPO, 'packages/database/prisma/schema.prisma'), 'utf8');
+    const schema = readPrismaSchema(prismaSchemaRoot);
     const horseModel = schema.match(/^model Horse \{[\s\S]*?^\}/m);
     expect(horseModel).not.toBeNull();
     expect(horseModel[0]).not.toMatch(/^\s*shade\s/m);

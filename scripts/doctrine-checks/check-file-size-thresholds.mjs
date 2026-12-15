@@ -10,8 +10,9 @@
  * over-threshold files from landing.
  *
  * Policy (user-approved, 2026-06-22):
- *   - SOURCE files (.mjs under backend/, .ts/.tsx under frontend/src/, EXCLUDING
- *     test files) must be <= 600 lines.
+ *   - SOURCE files (.mjs under backend/, .ts/.tsx under frontend/src/, and
+ *     production .prisma files under packages/database/prisma/, EXCLUDING test
+ *     files and migrations) must be <= 600 lines.
  *   - TEST files (*.test.*, *.spec.*, anything under a __tests__/ directory)
  *     must be <= 800 lines.
  *
@@ -41,9 +42,10 @@
  * pure detector is exported for the sentinel test.
  *
  * Scope exclusions: node_modules, dist, build, coverage, .git, .claude,
- * generated Prisma client output. Sentinel plant artifacts (basename contains
- * the UPPERCASE DO_NOT_COMMIT / PLANTED markers) are excluded at the walker
- * level so concurrent jest sentinel suites can't trip the production run.
+ * generated Prisma client output, and Prisma migration history. Sentinel plant
+ * artifacts (basename contains the UPPERCASE DO_NOT_COMMIT / PLANTED markers)
+ * are excluded at the walker level so concurrent jest sentinel suites can't
+ * trip the production run.
  *
  * Optional argv[2]: alternate baseline JSON path (sentinel-test hook) —
  * production callers (run-all.sh, CI) pass no argument.
@@ -84,16 +86,22 @@ const skipDirs = new Set([
   '.claude',
   '.next',
   '.turbo',
+  'migrations',
 ]);
 
 // Source-file extensions per scan root.
 const backendSrcRe = /\.mjs$/;
 const frontendSrcRe = /\.(ts|tsx)$/;
+const prismaProductionRe = /\.prisma$/;
 
 // Scan roots (repo-relative) and their per-root file matcher.
 const scanRoots = [
   { dir: 'backend', match: (name) => backendSrcRe.test(name) },
   { dir: path.join('frontend', 'src'), match: (name) => frontendSrcRe.test(name) },
+  {
+    dir: path.join('packages', 'database', 'prisma'),
+    match: (name) => prismaProductionRe.test(name),
+  },
 ];
 
 /**
@@ -169,24 +177,22 @@ function walk(dir, match, acc) {
   }
 }
 
-function toRelKey(absPath) {
-  return path.relative(repoRoot, absPath).split(BACKSLASH).join('/');
-}
-
 /**
  * Scan the tree and return a map of repo-relative-path -> line count for every
  * file CURRENTLY over its threshold. Pure detector (no process exit) — the
  * sentinel imports this to assert behaviour directly, and main() consumes it.
+ * `root` is injectable so planted-tree sentinels can prove the production
+ * Prisma scope without writing artifacts into the real checkout.
  */
-export function scanOverThreshold() {
+export function scanOverThreshold(root = repoRoot) {
   const overThreshold = {};
   for (const { dir, match } of scanRoots) {
-    const absRoot = path.join(repoRoot, dir);
+    const absRoot = path.join(root, dir);
     if (!fs.existsSync(absRoot)) continue;
     const files = [];
     walk(absRoot, match, files);
     for (const f of files) {
-      const key = toRelKey(f);
+      const key = path.relative(root, f).split(BACKSLASH).join('/');
       const lines = countFileLines(f);
       if (lines > thresholdFor(key)) {
         overThreshold[key] = lines;

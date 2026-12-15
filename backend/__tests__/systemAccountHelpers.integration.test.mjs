@@ -33,7 +33,7 @@ const fixturePrefix = 'TestFixture-si69u-helpers';
 // any concurrent sibling suite mid-flight under --runInBand / parallel shards
 // and (b) made every absolute `toBe(...)` assertion here brittle to a sibling
 // crediting the shared row between the reset and the assertion. Because
-// SystemAccount.name is a free-form String PK (schema.prisma:548), a private
+// SystemAccount.name is a free-form String PK (Prisma schema), a private
 // row gives the same real-DB / real-atomic-predicate / real-ledger coverage
 // with deterministic absolute assertions and zero shared-state contention.
 // The shared seeded NAMES are still asserted in the "seeded accounts exist"

@@ -45,12 +45,12 @@ describe('bankController integration', () => {
     // Scoped, fail-loud, FK-ORDERED cleanup (Equoria-kadru; 9jv9c / rd899).
     // run() executes callbacks in registration order and drains the queue each
     // cycle. Ordering matters: `Horse.user` is `onDelete: Restrict` (schema
-    // Equoria-v58ta, schema.prisma:282), so a User that owns any horse cannot
+    // Equoria-v58ta, Prisma schema relation), so a User that owns any horse cannot
     // be deleted until its horses are gone — a bare `user.deleteMany` first
     // raises `delete on table User violates horses_userId_fkey`. Delete the
     // user's horses (scoped to userId) BEFORE the user. `UserTransaction`
     // children DO cascade on user delete (schema onDelete: Cascade,
-    // schema.prisma:788), so they need no explicit step. Both deletes are
+    // Prisma schema relation), so they need no explicit step. Both deletes are
     // strictly id/userId-scoped (CLAUDE.md §2). A failed delete fails the
     // suite loudly instead of being swallowed (the leak class behind
     // Equoria-a429/lfj5).

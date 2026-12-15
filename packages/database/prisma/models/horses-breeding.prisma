@@ -1,0 +1,534 @@
+
+
+model Breed {
+  /// Unique identifier for each breed
+  id                  Int     @id @default(autoincrement())
+  /// Name of the breed (unique constraint required for ON CONFLICT upserts)
+  name                String  @unique
+  /// Description of the breed
+  description         String?
+  /// Optional default trait associated with the breed
+  defaultTrait        String?
+  /// JSONB containing ratingProfiles (conformation, gaits, gaited config) and temperamentWeights
+  breedGeneticProfile Json?
+  horses              Horse[]
+
+  @@map("breeds")
+}
+
+// Retired (owner ruling 2026-12-04, Q-3H-2 "drop it cleanly", Equoria-2o4x): the standalone
+// Stable record and Horse.stableId are no longer modeled. A player's stable is the set of horses
+// whose userId is theirs. The "stables" table and the "horses"."stableId" column (with its foreign
+// key and the two stableId indexes) were dropped by migration
+// 20261211140000_drop_retired_stables_table_and_horse_stableid (Equoria-qey6y, second deploy).
+
+model Horse {
+  /// Unique identifier for each horse
+  id                      Int                   @id @default(autoincrement())
+  /// Name of the horse
+  name                    String
+  /// Sex of the horse
+  sex                     String
+  /// Date of birth
+  dateOfBirth             DateTime              @db.Date
+  /// Foreign keys
+  breedId                 Int?
+  /// Coat color genetics (Epic 31E)
+  colorGenotype           Json?                 // Allele pairs per locus: { E_Extension: "E/e", ... }
+  phenotype               Json?                 // Calculated phenotype: { colorName, shade, markings, ... }. The one source of a horse's color, shade and markings.
+  /// Genetics slice 2 (Equoria-8xxnf, owner q396): the phased genome converted from colorGenotype,
+  /// written with it in the same write. colorGenotype stays the live source; never sent to players.
+  /// One owner: backend/modules/horses/services/appearanceGenomeRecord.mjs.
+  appearanceGenome        Json?
+  /// Genetics slice 4 (owner q417-q419, q438-q440): the horse's four hidden inherited appearance
+  /// tendencies (bayBlackDistribution, sooty, pangare, flaxen), fixed for life. The dark molecular
+  /// naming reads them (appearancePhenotypeNaming.mjs); no response ever carries them, admins included.
+  /// One owner: backend/modules/horses/services/appearanceTendencyRecord.mjs.
+  appearanceTendencies    Json?
+  imageUrl                String?               @default("/images/samplehorse.JPG")
+  /// Traits and characteristics
+  trait                   String?
+  /// Rolled from the breed at birth (Equoria-576c0.5: NOT NULL)
+  temperament             String
+  personality             String?
+  /// Base stats
+  /// Equoria-507mt: NOT NULL post-migration 20260530130000_507mt_horse_stats_nonnull.
+  /// 0 NULLs observed pre-migration. Companion code commits strip the
+  /// `?? 50` / `?? 0` reader-side defaults that pretended NULL was possible.
+  precision               Int                   @default(0)
+  strength                Int                   @default(0)
+  speed                   Int                   @default(0)
+  agility                 Int                   @default(0)
+  endurance               Int                   @default(0)
+  intelligence            Int                   @default(0)
+  /// Additional competition stats
+  stamina                 Int                   @default(0)
+  balance                 Int                   @default(0)
+  boldness                Int                   @default(0)
+  flexibility             Int                   @default(0)
+  obedience               Int                   @default(0)
+  focus                   Int                   @default(0)
+  /// Financial and breeding
+  totalEarnings           Int                   @default(0)
+  sireId                  Int?
+  damId                   Int?
+  studStatus              String?               @default("Not at Stud")
+  studFee                 Int?                  @default(0)
+  lastBredDate            DateTime?             @db.Date
+  /// In-foal state (Phase B — feed-system pregnancy mechanic)
+  inFoalSinceDate         DateTime?
+  pregnancySireId         Int?
+  pregnancyFeedingsByTier Json                  @default("{}")
+  pendingFoalName         String?
+  forSale                 Boolean?              @default(false)
+  salePrice               Int?                  @default(0)
+  /// Health and care
+  healthStatus            String?               @default("Excellent")
+  lastVettedDate          DateTime?             @default(now()) @db.Date
+  /// Veterinarian Genetic Testing panel bought (owner ruling 2026-10-26, Equoria-7dmzp). Equoria-8tz7p reveals colour genetics once true.
+  colorGeneticsTested     Boolean               @default(false)
+  /// Equoria-507mt: bond + grooming/foal counters NOT NULL too.
+  /// bondScore default stays 0 (unbonded — per user decision: bond is earned, not innate).
+  bondScore               Int                   @default(0)
+  /// Groom bonding: consecutive-day care streak
+  daysGroomedInARow       Int                   @default(0)
+  /// Foal task logging and streak tracking
+  taskLog                 Json?
+  consecutiveDaysFoalCare Int                   @default(0)
+  lastGroomed             DateTime?
+  /// Game mechanics
+  tack                    Json?                 @default("{}")
+  age                     Int?
+  userId                  String?
+  customBarnId            Int?
+  trainingCooldown        DateTime?
+  // Equoria-8nmxm: Horse.earnings (Decimal) removed by migration
+  // 20260529150000_8nmxm_drop_horse_earnings_column. The Int column
+  // `totalEarnings` (declared earlier in this model) is the canonical
+  // earnings counter and is what the leaderboards / horseController /
+  // frontend all read. The writer in backend/utils/horseUpdates.mjs was
+  // re-aimed at totalEarnings in the same commit.
+  // Equoria-97se: the `rider` JSON copy is gone (migration
+  // 20261026140100_drop_dead_horse_columns_and_prefix_indexes); the active
+  // RiderAssignment row is the only record of who rides a horse.
+  disciplineScores        Json?
+  epigeneticModifiers     Json?                 @default("{\"hidden\": [], \"negative\": [], \"positive\": []}")
+  /// Completion receipt for the canonical nightly trait window; q391 time-back may clear it without reopening rolls.
+  traitRevealCompletedAt  DateTime?
+  /// Conformation scoring (1-100 scale per body region)
+  conformationScores      Json?                 @default("{\"head\": 20, \"neck\": 20, \"shoulders\": 20, \"back\": 20, \"legs\": 20, \"hooves\": 20, \"topline\": 20, \"hindquarters\": 20, \"overallConformation\": 20}")
+  /// Gait quality scores (permanent, generated at birth; Equoria-576c0.5: NOT NULL)
+  gaitScores              Json
+  /// Horse XP System (Equoria-507mt: NOT NULL)
+  horseXp                 Int                   @default(0)
+  availableStatPoints     Int                   @default(0)
+  /// Farrier: the one weekly "Shoe horse" action records this date (owner
+  /// ruling 2026-10-23, Equoria-zmqzf). lastFarrierDate and hoofCondition were
+  /// dropped by migration 20261023220000_farrier_one_action_rider_retirement.
+  lastShod                DateTime?
+  /// Feed Shop fields (redesign 2026-04-29)
+  equippedFeedType        String?
+  lastFedDate             DateTime?
+  /// Hunger clock (owner ruling 2026-10-23): the instant hunger days count from. Null = lastFedDate. A feeding below Excellent back-dates it so one feeding raises hunger one level.
+  hungerSince             DateTime?
+  /// Conformation show title progression (Epic 31F-3)
+  titlePoints             Int                   @default(0)
+  currentTitle            String?
+  breedingValueBoost      Float                 @default(0.0)
+  /// Timestamps
+  createdAt               DateTime?             @default(now())
+  updatedAt               DateTime?             @updatedAt
+  competitionResults      CompetitionResult[]
+  foalActivities          FoalActivity[]
+  foalDevelopment         FoalDevelopment?      @relation("FoalDevelopmentFoal")
+  groomAssignments        GroomAssignment[]
+  groomInteractions       GroomInteraction[]
+  horseXpEvents           HorseXpEvent[]
+  monthlyTotals           HorseMonthlyTotal[]
+  traitHistoryLogs        TraitHistoryLog[]
+  groomHorseSynergies     GroomHorseSynergy[]
+  groomAssignmentLogs     GroomAssignmentLog[]
+  riderAssignments        RiderAssignment[]
+  trainerAssignments      TrainerAssignment[]
+  /// Equoria-40uae: what this horse remembers of each rider and trainer (each
+  /// groom's familiarity is the canonical groom pair, GroomHorseSynergy).
+  riderRelationships      HorseRiderRelationship[]
+  trainerRelationships    HorseTrainerRelationship[]
+  breed                   Breed?                @relation(fields: [breedId], references: [id])
+  /// Equoria-v58ta: onDelete: Restrict on userId/sireId/damId. The
+  /// owner relation (user) and breeding lineage (dam/sire) MUST refuse
+  /// to delete the parent silently — callers must explicitly delete
+  /// owned horses / descendants first, surfacing stale ownership rather
+  /// than orphaning rows. See migration
+  /// 20260530120000_v58ta_horse_restrict_fks.
+  dam                     Horse?                @relation("DamLineage", fields: [damId], references: [id], onDelete: Restrict)
+  damOffspring            Horse[]               @relation("DamLineage")
+  sire                    Horse?                @relation("SireLineage", fields: [sireId], references: [id], onDelete: Restrict)
+  sireOffspring           Horse[]               @relation("SireLineage")
+  user                    User?                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  customBarn              CustomBarn?           @relation(fields: [customBarnId, userId], references: [id, userId], onDelete: Restrict, onUpdate: Restrict)
+  trainingLogs            TrainingLog[]
+  horseSales              HorseSale[]
+  showEntries             ShowEntry[]
+  breedingRecordsAsSire   BreedingRecord[]      @relation("BreedingRecordSire")
+  breedingRecordsAsDam    BreedingRecord[]      @relation("BreedingRecordDam")
+  breedingRecordAsFoal    BreedingRecord?       @relation("BreedingRecordFoal")
+  hallOfFameNomination    HallOfFameNomination?
+  hallOfFameInduction     HallOfFameInduction?
+
+  @@index([userId])
+  @@index([customBarnId])
+  @@index([breedId])
+  /// Equoria-y3nia: the Overall horse points and earnings boards.
+  @@index([horseXp])
+  @@index([totalEarnings])
+  /// Equoria-cmw85.24: the daily foaling job picks the mares in foal. The column is
+  /// NULL for almost every horse, so this index is tiny.
+  @@index([inFoalSinceDate])
+  /// Equoria-ezx1y: indexes for high-traffic WHERE-filter queries.
+  /// - sireId / damId → lineage lookups (the account-erasure cascade that first
+  ///   needed them was removed, Equoria-81uop; also backend/tests/load/run-bulk-foaling-cron.mjs)
+  /// - forSale + salePrice composite →
+  ///     backend/modules/marketplace/controllers/marketplaceController.mjs:60
+  ///   (browseListings: `where: { forSale: true, userId: { not: userId } }`
+  ///    + `orderBy: { salePrice: 'asc' | 'desc' }`). The composite serves
+  ///   both the leading-column filter AND the sort, so a separate
+  ///   `@@index([forSale])` would be redundant.
+  @@index([sireId])
+  @@index([damId])
+  @@index([forSale, salePrice])
+  /// Equoria-qh6jk / Equoria-mxftz / Equoria-69gip — the sixteen `idx_horses_*`
+  /// indexes that exist on `horses` IN MIGRATION HISTORY are created in raw SQL
+  /// by migration 20260528120000_qh6jk_align_runtime_indexes, which recorded
+  /// indexes that backend/services/databaseOptimizationService.mjs had been
+  /// creating with `CREATE INDEX IF NOT EXISTS` outside migration history:
+  ///
+  ///   idx_horses_age_and_training_status, idx_horses_breedid_age,
+  ///   idx_horses_discipline_scores_filter, idx_horses_discipline_scores_gin,
+  ///   idx_horses_disciplinescores_gin, idx_horses_epigenetic_flags_gin,
+  ///   idx_horses_epigenetic_flags_search, idx_horses_epigeneticflags_gin,
+  ///   idx_horses_epigeneticmodifiers_gin, idx_horses_ownerid_stableid,
+  ///   idx_horses_stats_gin, idx_horses_ultrararetraits_gin,
+  ///   idx_horses_userid_age, idx_horses_userid_age_trainingcooldown,
+  ///   idx_horses_userid_breedid, idx_horses_userid_createdat
+  ///
+  /// SIX OF THOSE SIXTEEN ARE GONE AS OF Equoria-bebob. Migration
+  /// 20260915120000_bebob_drop_redundant_horse_indexes drops five exact
+  /// duplicates and one prefix-redundant index under the owner's ruling of
+  /// 2026-09-14 — see that file for the measured before/after and the surviving
+  /// twin of each dropped name. ELEVEN OF THE SURVIVORS ARE DECLARED BELOW,
+  /// each with `map:` pinning the name the migration already created, so Prisma
+  /// adopts the existing index rather than proposing to drop it or to create a
+  /// differently-named one. The counts in this block are stated as of that
+  /// migration; the raw list above is the qh6jk history, which is not rewritten.
+  /// Equoria-2o4x: idx_horses_ownerid_stableid is no longer declared (Horse.stableId is retired);
+  /// it stays in the database, undeclared, until the follow-up deploy drops the column.
+  ///
+  /// DECLARATION IS THE REMEDY, AND IT REPLACES THE OLD ONE. Until 2026-09-09
+  /// this block told the reader to delete the generated `DROP INDEX` statements
+  /// from the migration by hand. That was the wrong remedy and the weakest
+  /// control available: it only works if someone opens a file they have no
+  /// reason to open, it has to be re-performed correctly every single time, it
+  /// rots the moment the index set changes, and nothing checks that it happened.
+  /// Worse, `prisma migrate dev` generates AND applies in one step, so the
+  /// indexes are already gone from the developer's database by the time anyone
+  /// could review the file. Declaring the indexes removes the hazard at its
+  /// source: the destructive statement is never generated, so there is nothing
+  /// to accept and nothing to hand-edit. Do not reintroduce the hand-edit
+  /// instruction.
+  ///
+  /// Measured 2026-09-09, read-only, no migration and no DDL, BEFORE the
+  /// Equoria-bebob drops, with
+  /// `prisma migrate diff --from-schema-datasource <schema>
+  /// --to-schema-datamodel <schema> --script` against the local `equoria`
+  /// database. With the twelve declarations below plus
+  /// `user_transactions_user_created_idx` (see UserTransaction) and
+  /// `SystemAccount.updatedAt @default(now())` (see SystemAccount), the whole
+  /// proposal collapses from 17 `DROP INDEX` + 1 `ALTER COLUMN` to
+  /// `-- This is an empty migration.` Nothing is added, because name, columns,
+  /// access method and operator class all match what qh6jk created. All
+  /// fourteen items were then re-planted as defects — deleted one at a time —
+  /// and every one fired: for the eleven declarations that cover a single shape
+  /// (ten below plus the ledger index), exactly its own `DROP INDEX` returned;
+  /// for the two that cover a duplicate group, the group's three returned
+  /// together; and for the `SystemAccount` default, the `ALTER COLUMN`.
+  ///
+  /// DUPLICATE GROUPS — why four names are deliberately NOT declared. The
+  /// database holds three identically-defined GIN indexes on `disciplineScores`
+  /// and three on `epigeneticFlags`. Prisma's differ matches an index by SHAPE
+  /// (table, columns, access method, operator class), NOT one-to-one by name:
+  /// measured across all eight subsets of each group, ONE declaration suppresses
+  /// the `DROP INDEX` for all three whichever name it pins, and zero
+  /// declarations proposes all three. So only each group's surviving name is
+  /// declared — `idx_horses_discipline_scores_filter` and
+  /// `idx_horses_epigenetic_flags_gin`. Declaring all six would reach the same
+  /// empty migration but would make every FRESH database create nine GIN indexes
+  /// on `horses` instead of five, propagating the accident; and it would fight
+  /// Equoria-bebob, whose migration drops the duplicates. The four left
+  /// undeclared are `idx_horses_discipline_scores_gin`,
+  /// `idx_horses_disciplinescores_gin`, `idx_horses_epigenetic_flags_search`
+  /// and `idx_horses_epigeneticflags_gin`. They exist because
+  /// databaseOptimizationService names an index from the caller's LABEL while
+  /// resolving the column through an aliasing map, so two labels for one column
+  /// manufacture two identical indexes. Their coverage depends on the sibling
+  /// declaration staying put: delete `idx_horses_discipline_scores_filter` below
+  /// and all three `disciplineScores` DROPs return together. Shape-matching is
+  /// measured behaviour on Prisma 6.8.2, not a documented guarantee.
+  ///
+  /// AS OF Equoria-bebob all four of those undeclared duplicates are DROPPED,
+  /// so each group is now one index — the declared survivor. The declarations
+  /// that remain are still load-bearing for the differ; do not delete them.
+  ///
+  /// AS OF Equoria-efs4j (owner ruling 2026-10-29, q300) the epigeneticFlags
+  /// column is DROPPED by migration 20261031010000_drop_epigenetic_flags, and its
+  /// declared survivor idx_horses_epigenetic_flags_gin went with it, so history
+  /// now leaves NINE of the sixteen, not ten.
+  ///
+  /// AS OF Equoria-34dad (owner decision 32) the three never-used GIN indexes
+  /// idx_horses_epigeneticmodifiers_gin, idx_horses_stats_gin and
+  /// idx_horses_ultrararetraits_gin are DROPPED by migration
+  /// 20261023213000_drop_unused_horse_gin_indexes and no longer declared.
+  ///
+  /// THE ONE DECLARED DELETION CANDIDATE HAS BEEN DELETED.
+  /// `idx_horses_userid_age` was a strict leading prefix of
+  /// `idx_horses_userid_age_trainingcooldown`, so it carried no query value —
+  /// but it was a distinct SHAPE, so it was the one redundant index the differ
+  /// did propose dropping, and declaring it was the only way to reach an empty
+  /// proposal while it still existed. Equoria-bebob dropped it in the migration
+  /// and removed its `@@index([userId, age], map: "idx_horses_userid_age")`
+  /// declaration in the same commit, which is why neither appears below. Do not
+  /// re-add the declaration: it would propose recreating the index.
+  ///
+  /// SIXTEEN WAS THE MIGRATION-HISTORY COUNT, NOT THE DATABASE COUNT, and both
+  /// counts moved with Equoria-bebob: history now produces TEN of the sixteen
+  /// (the migration's six DROPs run after qh6jk's CREATEs), and every database
+  /// carries exactly those ten. Before the drops the local development database
+  /// had SEVENTEEN `idx_horses_*` indexes: the sixteen above plus
+  /// `idx_horses_user_horse_lookup ("userId")`, which lived in no migration at
+  /// all because backend/services/databaseOptimizationService.mjs created it at
+  /// RUNTIME with `CREATE INDEX IF NOT EXISTS` — the same drift qh6jk existed to
+  /// end, for one index it did not record. Verified against the local `equoria`
+  /// database on 2026-09-09 with `SELECT indexname FROM pg_indexes WHERE
+  /// tablename='horses' AND indexname LIKE 'idx_horses%'`.
+  ///
+  /// THE SEVENTEENTH IS GONE AND CANNOT COME BACK (Equoria-9xa92). It could
+  /// never be owned through this file: it is structurally identical to
+  /// `@@index([userId])` above, so the differ already considered it accounted
+  /// for — it was never proposed for DROP, and declaring it changed the proposal
+  /// by exactly nothing (measured, Equoria-69gip). Equoria-hgeaj states the
+  /// opposite — that `migrate dev` will propose dropping it alongside the
+  /// others — and that is WRONG; do not chase it. The only lever was removing
+  /// the code that created it, and that is what Equoria-9xa92 did:
+  /// `createOptimizedIndexes` had no route, controller, cron or startup caller,
+  /// so "created at runtime" meant the test suite issuing DDL against the
+  /// shared development database. The function and its label-to-column aliasing
+  /// map — the mechanism that manufactured the duplicate names in the first
+  /// place — are deleted, and the runtime-index allow-list in
+  /// scripts/preflight/schema-drift.mjs is now empty, so any index outside
+  /// migration history is drift with no exception. A count other than ten is
+  /// something to investigate, not to tolerate.
+  ///
+  /// The ONE index shape Prisma cannot express is a PARTIAL index (`WHERE …`),
+  /// and that limitation is harmless, because the differ cannot see a partial
+  /// index to drop it either. See the three ACTIVE-only partial unique indexes
+  /// on the staff-assignment tables (Equoria-kccmt; see RiderAssignment /
+  /// TrainerAssignment / GroomAssignment) — verified by isolating the single
+  /// variable: two unique indexes on one table differing ONLY in a `WHERE`
+  /// predicate, where the plain one was proposed for DROP and the partial one
+  /// was ignored.
+  /// Everything else in this set IS expressible on Prisma 6.8.2 with no
+  /// `previewFeatures`: GIN access methods (`type: Gin`), array and jsonb
+  /// operator classes, composite column order, `sort: Desc`, and two indexes
+  /// over identical columns under different names.
+  @@index([age, trainingCooldown], map: "idx_horses_age_and_training_status")
+  @@index([breedId, age], map: "idx_horses_breedid_age")
+  @@index([userId, age, trainingCooldown], map: "idx_horses_userid_age_trainingcooldown")
+  @@index([userId, breedId], map: "idx_horses_userid_breedid")
+  @@index([userId, createdAt], map: "idx_horses_userid_createdat")
+  @@index([disciplineScores], map: "idx_horses_discipline_scores_filter", type: Gin)
+  @@map("horses")
+}
+
+model CustomBarn {
+  id        Int      @id @default(autoincrement())
+  userId    String
+  name      String
+  isActive  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  horses    Horse[]
+
+  @@unique([id, userId])
+  @@index([userId, createdAt, id])
+}
+
+model FoalDevelopment {
+  /// Unique identifier for each foal development record
+  id                  Int       @id @default(autoincrement())
+  /// F6 display-only badges (bond-25/50/75/100, first-trait), keyed to the
+  /// time each was reached. Equoria-z4v77.4 retired the legacy day-0-6 columns
+  /// (currentDay, bondingLevel, bondScore, completedActivities, ageStage,
+  /// finalDayEvaluatedAt): bond is Horse.bondScore, age is Horse.dateOfBirth,
+  /// activity history is FoalActivity and GroomInteraction.
+  completedMilestones Json      @default("{}")
+  /// BB-4: Whether the foal window is still open
+  isActive            Boolean   @default(true)
+  /// Last interaction timestamp (for WYAG feed)
+  lastInteractionAt   DateTime?
+  /// Foreign key — foalId maps to horse.id for the foal
+  foalId              Int       @unique
+  horseId             Int?
+  /// Timestamps
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  foal                Horse     @relation("FoalDevelopmentFoal", fields: [foalId], references: [id], onDelete: Cascade)
+
+  @@index([isActive])
+  @@map("foal_development")
+}
+
+model FoalActivity {
+  /// Unique identifier for each foal activity
+  id            Int      @id @default(autoincrement())
+  /// Activity details
+  day           Int
+  activityType  String
+  outcome       String
+  bondingChange Int
+  description   String
+  /// Stream-source discriminator (Equoria-8yhe3). ENFORCES the disjointness of
+  /// the two FoalActivity writers so the taskLog-count derivation can never
+  /// silently absorb a foreign stream. Values: 'groomInteraction' (the
+  /// taskLog-driving groom path) and 'enrichmentActivity' (the legacy foal
+  /// enrichment-day system, which does NOT feed taskLog). Nullable for legacy
+  /// pre-8yhe3 rows: a NULL source is treated as 'groomInteraction' by the
+  /// derivation (the only writer that wrote canonical rows before this column
+  /// existed was recordInteraction). See foalActivityStore.mjs.
+  source        String?
+  /// Foreign key
+  foalId        Int
+  /// Timestamps
+  createdAt     DateTime @default(now())
+  foal          Horse    @relation(fields: [foalId], references: [id], onDelete: Cascade)
+
+  @@index([foalId, source])
+  @@map("foal_activities")
+}
+
+model HorseXpEvent {
+  /// Unique identifier for each horse XP event
+  id        Int      @id @default(autoincrement())
+  /// XP details
+  amount    Int
+  reason    String
+  /// Foreign key
+  horseId   Int
+  /// Timestamps
+  timestamp DateTime @default(now())
+  horse     Horse    @relation(fields: [horseId], references: [id], onDelete: Cascade)
+
+  @@index([horseId])
+  @@index([timestamp])
+  @@index([horseId, timestamp])
+  @@map("horse_xp_events")
+}
+
+model TraitHistoryLog {
+  /// Unique identifier for each trait history entry
+  id          Int      @id @default(autoincrement())
+  /// Horse this trait history belongs to
+  horseId     Int
+  /// Name of the trait that was applied
+  traitName   String
+  /// Source type of the trait (groom, milestone, environmental, genetic)
+  sourceType  String
+  /// Specific source details (groom ID, milestone name, etc.)
+  sourceId    String?
+  /// Influence score that led to this trait
+  influenceScore Int   @default(0)
+  /// Whether this trait was marked as epigenetic
+  isEpigenetic Boolean @default(false)
+  /// Groom involved in trait development (if applicable)
+  groomId     Int?
+  /// Bond score at time of trait assignment
+  bondScore   Int?
+  /// Age of horse when trait was assigned (in days)
+  ageInDays   Int
+  /// Timestamps
+  timestamp   DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  /// Relations
+  horse Horse @relation(fields: [horseId], references: [id], onDelete: Cascade)
+  groom Groom? @relation(fields: [groomId], references: [id], onDelete: SetNull)
+
+  @@index([horseId, timestamp])
+  @@index([traitName])
+  @@index([sourceType])
+  @@index([groomId])
+  @@index([isEpigenetic])
+  @@map("trait_history_logs")
+}
+
+/// Equoria-q4uem.9 — kind of breeding a BreedingRecord describes.
+enum BreedingKind {
+  ownPair
+  publicStud
+  privateStud
+}
+
+/// Equoria-q4uem.9 — PENDING exists only for a privateStud request awaiting
+/// the stallion owner; every other breeding is written COMPLETED.
+enum BreedingStatus {
+  PENDING
+  COMPLETED
+  DECLINED
+  CANCELLED
+}
+
+/// Equoria-q4uem.9 — one row per breeding (owner ruling S-Q7, Stacey
+/// 2026-10-16): the breeding itself and the stud fee paid (0 for a pair the
+/// player owns). No other "terms". A privateStud request starts PENDING (the
+/// stallion owner's queue) and becomes COMPLETED, DECLINED or CANCELLED.
+///
+/// FKs are nullable with onDelete: SetNull (GDPR erasure hard-deletes horses
+/// and users); the name snapshots keep the counterparty's record readable.
+///
+/// One PENDING row per dam (S7) is enforced by the PARTIAL unique index
+/// "breeding_records_one_pending_per_dam" (WHERE status = 'PENDING'), created
+/// in raw SQL by migration 20261016120000_q4uem9_breeding_records — Prisma
+/// cannot express a partial index (see the kccmt note on Horse).
+model BreedingRecord {
+  id                Int            @id @default(autoincrement())
+  kind              BreedingKind
+  status            BreedingStatus
+  /// Stud fee paid (or pinned while PENDING), in coins. 0 for ownPair.
+  fee               Int
+  sireId            Int?
+  sire              Horse?         @relation("BreedingRecordSire", fields: [sireId], references: [id], onDelete: SetNull)
+  damId             Int?
+  dam               Horse?         @relation("BreedingRecordDam", fields: [damId], references: [id], onDelete: SetNull)
+  /// Equoria-wnlf0 (BRE-11): the foal this breeding produced, set in the foaling
+  /// transaction. Null until the birth (and for PENDING/DECLINED/CANCELLED rows).
+  foalId            Int?           @unique
+  foal              Horse?         @relation("BreedingRecordFoal", fields: [foalId], references: [id], onDelete: SetNull)
+  mareOwnerId       String?
+  mareOwner         User?          @relation("BreedingRecordsAsMareOwner", fields: [mareOwnerId], references: [id], onDelete: SetNull)
+  stallionOwnerId   String?
+  stallionOwner     User?          @relation("BreedingRecordsAsStallionOwner", fields: [stallionOwnerId], references: [id], onDelete: SetNull)
+  sireName          String
+  damName           String
+  mareOwnerName     String
+  stallionOwnerName String
+  /// Request outcome only (DECLINED / CANCELLED).
+  declineReason     String?
+  createdAt         DateTime       @default(now())
+  resolvedAt        DateTime?
+
+  @@index([stallionOwnerId, status])
+  @@index([mareOwnerId, status])
+  @@index([damId, status])
+  @@index([sireId, status])
+  @@map("breeding_records")
+}

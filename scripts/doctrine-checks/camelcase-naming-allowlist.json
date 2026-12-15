@@ -1,5 +1,5 @@
 {
-  "description": "Snake-case names Equoria does not own, so check-camelcase-naming.mjs never counts them (Equoria-pjvp8). Every entry needs a reason naming the outside owner. Postgres physical names (schema.prisma maps, migration identifiers) are exempt automatically.",
+  "description": "Snake-case names Equoria does not own, so check-camelcase-naming.mjs never counts them (Equoria-pjvp8). Every entry needs a reason naming the outside owner. Postgres physical names (Prisma schema maps, migration identifiers) are exempt automatically.",
   "patterns": [
     {
       "regex": "^FF_[A-Z0-9_]+$",

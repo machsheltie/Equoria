@@ -1,7 +1,8 @@
 /**
  * audit-fk-drift.mjs (Equoria-wni4j) — READ-ONLY FK-drift audit.
  *
- * Compares every foreign key DECLARED in packages/database/prisma/schema.prisma
+ * Compares every foreign key DECLARED in packages/database/prisma/ (the
+ * multi-file schema directory)
  * (`@relation(fields:[...], references:[...])`) against the foreign-key
  * constraints that ACTUALLY exist in the canonical Postgres DB, and reports:
  *   - DECLARED-BUT-ABSENT FKs (the email_verification_tokens / trait_history_logs
@@ -20,10 +21,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { readPrismaSchema } from '../../scripts/lib/prismaSchemaFiles.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const schemaPath = path.resolve(__dirname, '../../packages/database/prisma/schema.prisma');
+const schemaDir = path.resolve(__dirname, '../../packages/database/prisma');
 
 // The isolated worktree has no node_modules. Allow an env override pointing at
 // a checkout that DOES (the canonical checkout) so @prisma/client resolves and
@@ -43,7 +45,7 @@ const depBase = process.env.EQUORIA_DEP_BASE
  *     NO ACTION; normalized as a "block" in the diff — see normalizeDelete()).
  */
 function parseSchema() {
-  const src = fs.readFileSync(schemaPath, 'utf8');
+  const src = readPrismaSchema(schemaDir);
   const lines = src.split(/\r?\n/);
 
   // First pass: map model name -> table name (respect @@map; else model name as-is).
@@ -258,7 +260,7 @@ async function main() {
   console.log('===============================================================');
   console.log('  FK-DRIFT AUDIT (Equoria-wni4j) - declared schema vs canonical DB');
   console.log('===============================================================');
-  console.log(`Declared FKs in schema.prisma : ${declared.length}`);
+  console.log(`Declared FKs in Prisma schema directory : ${declared.length}`);
   console.log(`Actual FK constraints in DB   : ${actual.length}`);
   console.log('');
 

@@ -99,7 +99,7 @@ retiring a repository path.
 | DevOps / CI/CD              | [`docs/devops-cicd.md`](docs/devops-cicd.md)                                                                                                         |
 | Deployment                  | [`.railway/railway.ts`](.railway/railway.ts), Netlify configuration, and live platform settings                                                      |
 | Security rules and testing  | [`docs/SECURITY_TESTING.md`](docs/SECURITY_TESTING.md), [`docs/api-contracts-backend/rate-limiting.md`](docs/api-contracts-backend/rate-limiting.md) |
-| Database schema             | [`packages/database/prisma/schema.prisma`](packages/database/prisma/schema.prisma)                                                                   |
+| Database schema             | [`packages/database/prisma/`](packages/database/prisma/)                                                                                             |
 | Beta route projection       | [`docs/beta-route-truth-table.md`](docs/beta-route-truth-table.md)                                                                                   |
 | Contributor naming + rules  | [`.claude/rules/CONTRIBUTING.md`](.claude/rules/CONTRIBUTING.md)                                                                                     |
 | Project-level Claude config | [`CLAUDE.md`](CLAUDE.md)                                                                                                                             |

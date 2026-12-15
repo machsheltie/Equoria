@@ -470,7 +470,7 @@ describe('Foal Task Log and Streak Data', () => {
       expect(foal.lastGroomed).toBeNull();
 
       // consecutiveDaysFoalCare is `Int @default(0)` (NOT NULL) in
-      // schema.prisma — the streak counter is always a number, with 0 (not
+      // Prisma schema — the streak counter is always a number, with 0 (not
       // NULL) as the "no streak" state. Writing null must be rejected at the
       // schema boundary, and the stored value must remain untouched.
       // NOTE: assert via manual catch, not `.rejects.toThrow()` —

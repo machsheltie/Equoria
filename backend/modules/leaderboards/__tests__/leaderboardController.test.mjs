@@ -24,7 +24,7 @@ let user;
 let token;
 
 // Equoria-0hgpw: FK-ordered, fail-loud suite cleanup. Horse.userId is
-// onDelete: Restrict (schema.prisma:282) — any fixture horse this suite leaves
+// onDelete: Restrict in the Prisma schema — any fixture horse this suite leaves
 // behind (e.g. a per-test `finally` that did not run) makes prisma.user.delete
 // throw P2003/horses_userId_fkey. The old top-level afterAll deleted ONLY the
 // user with a swallowed no-op catch arm, so such a leak was hidden AND the

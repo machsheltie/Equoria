@@ -301,7 +301,7 @@ export async function hireFromMarketplace(req, res) {
     // concurrently). This read is TOCTOU on its own, so it is NOT the
     // authoritative guard (the in-tx post-lock re-count below is); it only
     // avoids opening a tx for an already-full user.
-    // Equoria-bvddn.12: retired grooms keep their userId (schema.prisma —
+    // Equoria-bvddn.12: retired grooms keep their userId (Prisma schema —
     // retirement deliberately does not clear it) so they must be excluded
     // here or they count against the cap forever. Matches the rider/trainer
     // idiom (riderMarketplaceController.mjs, trainerMarketplaceController.mjs).

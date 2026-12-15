@@ -101,7 +101,7 @@ manual migrations, source modules, or additional Markdown authorities.
 
 ### Database routing
 
-- `packages/database/prisma/schema.prisma` is the schema definition.
+- `packages/database/prisma/` contains the multi-file schema definition; `schema.prisma` keeps generator and datasource configuration while `models/` owns declarations.
 - `packages/database/prisma/migrations/` is the only migration history.
 - `packages/database/prismaClient.mjs` and database lifecycle/configuration files
   own shared database runtime behavior.
@@ -149,7 +149,7 @@ imports, scripts, tests, comments, and configuration in the same change.
 | Backend gameplay/API behavior                                 | Mounted route and `backend/modules/<domain>/`, then schema/tests                | Existing domain module; cross-domain middleware only when genuinely cross-domain         |
 | Frontend route or game screen                                 | `frontend/src/pages/`, route config, owned components/hooks                     | Existing page/feature family under `frontend/src/`                                       |
 | Shared UI primitive                                           | Existing `frontend/src/components/ui/`, `DESIGN.md`, triggered decisions/tokens | The narrowest existing component family; no new component kit or parallel primitive tree |
-| Prisma model or database migration                            | `packages/database/prisma/schema.prisma` and canonical migration history        | `packages/database/prisma/` through the approved Prisma workflow                         |
+| Prisma model or database migration                            | `packages/database/prisma/` and canonical migration history                     | `packages/database/prisma/` through the approved Prisma workflow                         |
 | Seed/import source data                                       | Owning backend data/seed consumer                                               | `backend/data/`, `backend/seed/`, or an explicitly retained fixture path                 |
 | Player-facing static asset/font                               | Current component/CSS consumer and required-asset check                         | `frontend/public/` in the owning asset family                                            |
 | Package-local test                                            | Nearest behavior and that package's live test config                            | Colocated/package-defined test location                                                  |

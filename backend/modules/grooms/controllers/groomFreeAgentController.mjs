@@ -190,7 +190,7 @@ export async function hireFreeAgent(req, res) {
     const hiringCost = hiredStaffFee(offer);
 
     // Fast-path cap reject, mirroring both existing hire paths.
-    // Equoria-bvddn.12: retired grooms keep their userId (schema.prisma —
+    // Equoria-bvddn.12: retired grooms keep their userId (Prisma schema —
     // retirement deliberately does not clear it) so they must be excluded
     // here or they count against the cap forever. Matches the rider/trainer
     // idiom (riderMarketplaceController.mjs, trainerMarketplaceController.mjs).

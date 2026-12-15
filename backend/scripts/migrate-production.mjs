@@ -30,12 +30,12 @@ function main() {
     process.chdir(databaseDir);
 
     console.log('📦 Generating Prisma client...');
-    execSync('npx prisma generate --schema=prisma/schema.prisma', { stdio: 'inherit' });
+    execSync('npx prisma generate --schema=prisma', { stdio: 'inherit' });
 
     console.log('🗄️ Running production database migrations...');
     // Use prisma migrate deploy for production environments
     // This applies all pending migrations without prompting for confirmation
-    execSync('npx prisma migrate deploy --schema=prisma/schema.prisma', {
+    execSync('npx prisma migrate deploy --schema=prisma', {
       stdio: 'inherit',
     });
 

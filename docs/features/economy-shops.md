@@ -5,7 +5,7 @@
 **Last verified:** 2026-10-23
 **Load only when:** changing or reviewing the Bank, the feed, tack, vet or farrier shops, crafting, the player inventory, the coin ledger, or how tack scores in a show
 **Do not load for:** horse purchases and sales, stud fees, show entry fees or prizes, grooming, training, or visual design of the shop pages
-**Live sources:** `backend/modules/bank/`, `backend/modules/economy/`, `backend/modules/crafting/`, `backend/modules/competition/rules/tackScoring.mjs`, `backend/modules/auth/constants/authConstants.mjs`, `packages/database/prisma/schema.prisma` (`UserTransaction`, `SystemAccount`), and the tests beside each module
+**Live sources:** `backend/modules/bank/`, `backend/modules/economy/`, `backend/modules/crafting/`, `backend/modules/competition/rules/tackScoring.mjs`, `backend/modules/auth/constants/authConstants.mjs`, `packages/database/prisma/models/competition-economy.prisma` (`UserTransaction`, `SystemAccount`), and the tests beside each module
 **Retire when:** the owner replaces the shop economy, or every rule below is enforced by a named executable test
 
 This contract records what the shops do today and the owner rulings that bind

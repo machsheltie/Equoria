@@ -1,0 +1,307 @@
+
+
+model Rider {
+  /// Unique identifier for each rider
+  id           Int               @id @default(autoincrement())
+  /// First name
+  firstName    String
+  /// Last name
+  lastName     String
+  /// Personality type (daring | methodical | intuitive | competitive)
+  personality  String
+  /// Star level (owner ruling 2026-10-28, Equoria-nawn5): rookie | novice | intermediate |
+  /// advanced | expert (1-5 stars). Every rider starts a Rookie and climbs by shows
+  /// (staff growth); the price comes from it (backend/constants/staffLevels.mjs). The
+  /// allowed words are a CHECK constraint in migration 20261028120000_staff_star_levels.
+  /// It is a rider's only level: the old skill word and the visible speciality were
+  /// dropped (owner rulings 2026-10-29, q282/q283; migration
+  /// 20261031140000_riders_retire_skill_level_and_speciality).
+  starLevel    String            @default("rookie")
+  // Retired (owner ruling 2026-12-03 #3, Equoria-2yb2b.3): the "weeklyRate" and "experience"
+  // columns were taken out of this model by Equoria-onszr and dropped from the table by
+  // migration 20261211120000_staff_drop_retired_experience_and_rates (Equoria-f96c0).
+  // A rider's week costs staffLevelFee(starLevel) (backend/constants/staffLevels.mjs); NPC staff
+  // earn no XP.
+  /// Career weeks accumulated
+  careerWeeks  Int               @default(0)
+  /// Age in game-years when the rider was generated (18-25, owner ruling
+  /// 2026-10-23, Equoria-or2ua). Age = startAge + careerWeeks. Null only for
+  /// riders that predate the ruling and have not been backfilled.
+  startAge     Int?
+  /// Total competition wins
+  totalWins         Int               @default(0)
+  /// Total competition entries (incremented at show execution)
+  totalCompetitions Int               @default(0)
+  /// Prestige score (0–100)
+  prestige     Int               @default(0)
+  /// Retirement status
+  retired      Boolean           @default(false)
+  /// Owner ruling 2026-10-27 (q111): the Eastern Monday (pay week) whose weekly pay this
+  /// rider went unpaid. NULL = paid up. While set the rider cannot ride; a full pay week
+  /// later, still unpaid, the rider leaves. Mirrors Groom.feeUnpaidSince.
+  feeUnpaidSince DateTime?
+  /// Owner ruling 2026-10-28 (q177, Equoria-xlw03): a dismissed or unpaid rider returns to
+  /// the riders-for-hire pool at its current level with its reveals intact. Set when the
+  /// rider enters the pool (userId is cleared at the same time); cleared when hired again.
+  /// The pool is userId NULL, retired false, freeAgentSince NOT NULL.
+  freeAgentSince DateTime?
+  /// Biography
+  bio          String?
+  /// User association
+  userId       String?
+  /// Timestamps
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  assignments  RiderAssignment[]
+  /// Equoria-40uae: each horse's familiarity with this rider.
+  horseRelationships HorseRiderRelationship[]
+  user         User?             @relation(fields: [userId], references: [id])
+  /// The HIDDEN retirement age lives in its own table so no rider read can
+  /// serialise it (see RiderRetirementSchedule).
+  riderRetirementSchedule RiderRetirementSchedule?
+  /// The rider's hidden growth profile (Equoria-xlw03): its own table, like the
+  /// retirement schedule, so no rider read can serialise the unrevealed items.
+  growthProfile RiderGrowthProfile?
+  salaryPayments RiderSalaryPayment[]
+
+  /// Equoria-cmw85.25: the roster pages and the weekly retirement job. Each replaces a
+  /// plain single-column index (userId, retired) that it covers.
+  @@index([userId, retired])
+  @@index([retired, careerWeeks])
+  @@map("riders")
+}
+
+/// The game's HIDDEN per-rider retirement age (owner ruling 2026-10-23,
+/// Equoria-or2ua). Rolled once, uniformly from [40, 65], when the rider is
+/// generated; never recomputed, never returned by any API, never derivable.
+/// A separate table, not a column on `riders`, for the same reason as
+/// GroomRetirementSchedule: rider rows are serialised into player-facing
+/// responses and a scalar column would leak. Only riderRetirementService.mjs and
+/// the backfill service read it. The range is also enforced by a CHECK
+/// constraint in migration 20261023220000_farrier_one_action_rider_retirement
+/// (Prisma cannot express CHECK constraints; do not "restore" it here).
+model RiderRetirementSchedule {
+  /// One schedule per rider; the rider id IS the primary key.
+  riderId       Int       @id
+  /// The age (game-years) at which the game retires this rider.
+  retirementAge Int
+  /// When the one-week retirement notice was sent (null until it is). Claimed
+  /// with a guarded update so the notice is sent exactly once.
+  noticeSentAt  DateTime?
+  /// When the schedule was rolled.
+  assignedAt    DateTime  @default(now())
+
+  rider         Rider     @relation(fields: [riderId], references: [id], onDelete: Cascade)
+
+  @@map("rider_retirement_schedules")
+}
+
+/// A rider's hidden growth profile (owner rulings 2026-10-28, q160/q177/q244; Equoria-xlw03).
+/// `items` holds the twelve hidden modifiers drawn when the profile is made: 4 horse traits,
+/// 4 disciplines and 2 temperaments (each positive or negative) and 2 favourite breeds
+/// (positive), each with its own `revealed` flag. Rookies reveal nothing; each level-up
+/// reveals 3 at random; Expert reveals all. `showsAtLevel` counts shows completed since the
+/// last level-up (backend/constants/staffGrowth.mjs). Players only ever see revealed items.
+model RiderGrowthProfile {
+  riderId      Int      @id
+  items        Json     @default("[]")
+  showsAtLevel Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  rider        Rider    @relation(fields: [riderId], references: [id], onDelete: Cascade)
+
+  @@map("rider_growth_profiles")
+}
+
+/// The weekly pay of a hired rider, one row per rider per pay week (owner ruling
+/// 2026-10-27, q111). weekKey is the Eastern (game-clock) Monday that starts the pay week
+/// as 'YYYY-MM-DD'. The database holds at most ONE 'paid' row per (riderId, weekKey): a
+/// partial unique index that exists only in migration SQL. Rows that record a missed week
+/// are not limited.
+model RiderSalaryPayment {
+  id          Int      @id @default(autoincrement())
+  riderId     Int
+  userId      String
+  /// The rider's weekly rate charged (or missed) for that week
+  amount      Int
+  weekKey     String
+  /// paid, missed (the week went unpaid), or releasedNonPayment (the rider left)
+  status      String   @default("paid")
+  paymentDate DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  rider Rider @relation(fields: [riderId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([riderId])
+  @@index([userId, weekKey])
+  @@map("rider_salary_payments")
+}
+
+model RiderAssignment {
+  /// Unique identifier for each assignment
+  id        Int      @id @default(autoincrement())
+  /// Assignment status
+  isActive  Boolean  @default(true)
+  /// Optional notes
+  notes     String?
+  /// When assignment started
+  startDate DateTime @default(now())
+  /// Foreign keys
+  riderId   Int
+  horseId   Int
+  userId    String?
+  /// Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  rider     Rider    @relation(fields: [riderId], references: [id], onDelete: Cascade)
+  horse     Horse    @relation(fields: [horseId], references: [id], onDelete: Cascade)
+  user      User?    @relation(fields: [userId], references: [id])
+
+  /// Equoria-kccmt: the one-active-assignment-per-(rider, horse) rule is a
+  /// PARTIAL unique index — `rider_assignments_active_riderId_horseId_key ...
+  /// WHERE "isActive"` — created in raw SQL by migration
+  /// 20260907120000_kccmt_partial_unique_active_staff_assignments. Prisma
+  /// cannot express a partial index, so it is deliberately absent here; the
+  /// former `@@unique([riderId, horseId, isActive])` also capped assignment
+  /// HISTORY at one inactive row per pair, which broke re-assignment and forced
+  /// the sale path to delete history. Do not "restore" it.
+  @@index([riderId])
+  @@index([horseId])
+  @@index([userId])
+  @@map("rider_assignments")
+}
+
+model Trainer {
+  /// Unique identifier for each trainer
+  id           Int                 @id @default(autoincrement())
+  /// First name
+  firstName    String
+  /// Last name
+  lastName     String
+  /// Personality type (focused | encouraging | technical | competitive | patient)
+  personality  String
+  /// Star level (owner ruling 2026-10-28, Equoria-nawn5): rookie | novice | intermediate |
+  /// advanced | expert (1-5 stars). Drawn once when the game generates the trainer; the
+  /// price comes from it (backend/constants/staffLevels.mjs). The allowed words are a CHECK
+  /// constraint in migration 20261028120000_staff_star_levels. The trainer's only level:
+  /// the old skillLevel column was dropped (owner ruling 2026-12-03 #1, Equoria-2yb2b.2).
+  starLevel    String              @default("rookie")
+  /// Preferred discipline specialty
+  speciality   String
+  // Retired (owner ruling 2026-12-03 #3, Equoria-2yb2b.3): the "sessionRate" and "experience"
+  // columns were taken out of this model by Equoria-onszr and dropped from the table by
+  // migration 20261211120000_staff_drop_retired_experience_and_rates (Equoria-f96c0).
+  // A training session costs staffLevelFee(starLevel) (backend/constants/staffLevels.mjs); NPC
+  // staff earn no XP.
+  /// Career weeks accumulated
+  careerWeeks  Int                 @default(0)
+  /// Retirement status
+  retired      Boolean             @default(false)
+  /// Biography
+  bio          String?
+  /// User association
+  userId       String?
+  /// Timestamps
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  assignments  TrainerAssignment[]
+  /// Equoria-40uae: each horse's familiarity with this trainer.
+  horseRelationships HorseTrainerRelationship[]
+  user         User?               @relation(fields: [userId], references: [id])
+
+  @@index([userId, retired])
+  @@index([retired, careerWeeks])
+  @@map("trainers")
+}
+
+model TrainerAssignment {
+  /// Unique identifier for each assignment
+  id        Int      @id @default(autoincrement())
+  /// Assignment status
+  isActive  Boolean  @default(true)
+  /// Optional notes
+  notes     String?
+  /// When assignment started
+  startDate DateTime @default(now())
+  /// Foreign keys
+  trainerId Int
+  horseId   Int
+  userId    String?
+  /// Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  trainer   Trainer  @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  horse     Horse    @relation(fields: [horseId], references: [id], onDelete: Cascade)
+  user      User?    @relation(fields: [userId], references: [id])
+
+  /// Equoria-kccmt: see the RiderAssignment note. The one-active-assignment-
+  /// per-(trainer, horse) rule is the partial unique index
+  /// `trainer_assignments_active_trainerId_horseId_key ... WHERE "isActive"`,
+  /// created in raw SQL by migration
+  /// 20260907120000_kccmt_partial_unique_active_staff_assignments.
+  @@index([trainerId])
+  @@index([horseId])
+  @@index([userId])
+  @@map("trainer_assignments")
+}
+
+/// Equoria-40uae (owner rulings 2026-12-02 and Q-DESK-445): a horse's
+/// familiarity with one rider. One row per horse/rider pair, kept when the
+/// assignment ends, so a returning rider resumes the same score. Distinct from
+/// Horse.bondScore (the horse's global bond), which this row never writes. The
+/// rider and trainer tables share one shape (a groom's familiarity is the
+/// canonical groom pair, GroomHorseSynergy); the rules are in
+/// backend/modules/horses/services/staffFamiliarityRules.mjs, and the 0..100,
+/// 0..5 and non-negative bounds are CHECK constraints in migration
+/// 20261207180000_horse_staff_familiarity.
+model HorseRiderRelationship {
+  id                   Int      @id @default(autoincrement())
+  horseId              Int
+  riderId              Int
+  /// Familiarity, 0..100.
+  score                Int      @default(0)
+  /// The score the pair started at: 0, 5 (People Trusting) or 10 (Adaptable rider).
+  startingScore        Int      @default(0)
+  firstAssignedAt      DateTime @default(now())
+  /// The latest time this person was assigned to this horse.
+  lastAssignedAt       DateTime @default(now())
+  /// Game days on which the pair gained familiarity while assigned (gaps do not count).
+  activeAssignmentDays Int      @default(0)
+  /// gameDayIndex (Eastern) of the last accrual: one accrual per pair per game day.
+  lastAccruedGameDay   Int?
+  /// The gain of that accrual (0..5) and its modifier breakdown.
+  lastDailyGain        Int?
+  lastDailyBreakdown   Json?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  horse                Horse    @relation(fields: [horseId], references: [id], onDelete: Cascade)
+  rider                Rider    @relation(fields: [riderId], references: [id], onDelete: Cascade)
+
+  @@unique([horseId, riderId], name: "horseRiderPair")
+  @@index([riderId])
+  @@map("horse_rider_relationships")
+}
+
+/// Equoria-40uae: a horse's familiarity with one trainer. See HorseRiderRelationship.
+model HorseTrainerRelationship {
+  id                   Int      @id @default(autoincrement())
+  horseId              Int
+  trainerId            Int
+  score                Int      @default(0)
+  startingScore        Int      @default(0)
+  firstAssignedAt      DateTime @default(now())
+  lastAssignedAt       DateTime @default(now())
+  activeAssignmentDays Int      @default(0)
+  lastAccruedGameDay   Int?
+  lastDailyGain        Int?
+  lastDailyBreakdown   Json?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  horse                Horse    @relation(fields: [horseId], references: [id], onDelete: Cascade)
+  trainer              Trainer  @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+
+  @@unique([horseId, trainerId], name: "horseTrainerPair")
+  @@index([trainerId])
+  @@map("horse_trainer_relationships")
+}

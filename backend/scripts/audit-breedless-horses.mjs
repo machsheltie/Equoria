@@ -25,7 +25,7 @@
  *      would mean destroying descendants. Those are listed separately with the
  *      descendants that reference them.
  *   3. Every OTHER foreign key that would block a delete, read from the LIVE
- *      Postgres catalog (pg_constraint) rather than from schema.prisma — so the
+ *      Postgres catalog (pg_constraint) rather than from the Prisma schema — so the
  *      answer reflects the database as it actually is, including any constraint
  *      the schema file and the applied migrations disagree about.
  *   4. What backend/seed/backfillStarterHorseBreedId.mjs would assign to each

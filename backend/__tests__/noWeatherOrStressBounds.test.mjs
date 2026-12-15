@@ -194,6 +194,7 @@ describe('check-no-weather-or-stress: bounded work and report size', () => {
       'docs/design-system/a.md',
       'docs/api-contracts-backend/a.md',
       'packages/database/prisma/schema.prisma',
+      'packages/database/prisma/models/identity.prisma',
     ];
     const sixtyMentions = 'weather\n'.repeat(60);
     const root = makeTree({
@@ -203,6 +204,7 @@ describe('check-no-weather-or-stress: bounded work and report size', () => {
     for (const rel of [
       'scripts/doctrine-checks/check-no-weather-or-stress.mjs',
       'scripts/lib/doctrine-scan-patterns.mjs',
+      'scripts/lib/prismaSchemaFiles.mjs',
     ]) {
       mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       cpSync(path.join(repoRoot, rel), path.join(root, rel));

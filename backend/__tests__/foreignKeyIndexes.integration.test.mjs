@@ -4,7 +4,7 @@
  * Asserts the six FK indexes added by migration
  * 20260930120000_bvddn23_add_missing_fk_indexes exist, each as a
  * single-column btree on exactly the foreign-key column. A regression that
- * drops one, renames it away from the name schema.prisma implies, or widens
+ * drops one, renames it away from the name the Prisma schema implies, or widens
  * it so the FK is no longer the leading column fails this test.
  *
  * STRUCTURAL only: read-only against pg_indexes, no fixtures. Plan-shape
@@ -18,7 +18,7 @@ import { describe, it, expect } from '@jest/globals';
 import prisma from '../../packages/database/prismaClient.mjs';
 
 // [table, index name, FK column] — names are Prisma's defaults for the
-// @@index([...]) lines in schema.prisma, which the migration creates.
+// @@index([...]) lines in the Prisma schema, which the migration creates.
 const EXPECTED = [
   ['shows', 'shows_createdByUserId_idx', 'createdByUserId'],
   ['ForumPost', 'ForumPost_threadId_idx', 'threadId'],

@@ -63,9 +63,7 @@ function executeCommand(command, options = {}) {
 async function getDatabaseSchema() {
   console.log('📋 Retrieving current database schema...');
 
-  const introspectResult = executeCommand(
-    'npx prisma db pull --print --schema=prisma/schema.prisma',
-  );
+  const introspectResult = executeCommand('npx prisma db pull --print --schema=prisma');
 
   if (!introspectResult.success) {
     throw new Error(`Failed to introspect database: ${introspectResult.error}`);
@@ -168,13 +166,13 @@ async function testMigrationExecution() {
   const startTime = performance.now();
 
   // Generate Prisma client
-  const generateResult = executeCommand('npx prisma generate --schema=prisma/schema.prisma');
+  const generateResult = executeCommand('npx prisma generate --schema=prisma');
   if (!generateResult.success) {
     throw new Error(`Failed to generate Prisma client: ${generateResult.error}`);
   }
 
   // Run migrations
-  const migrateResult = executeCommand('npx prisma migrate deploy --schema=prisma/schema.prisma');
+  const migrateResult = executeCommand('npx prisma migrate deploy --schema=prisma');
 
   const endTime = performance.now();
   const migrationTime = endTime - startTime;

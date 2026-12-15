@@ -53,6 +53,7 @@ import {
   readScannedFileSyncTolerant,
   walkFiles,
 } from '../lib/doctrine-scan-patterns.mjs';
+import { readPrismaSchema } from '../lib/prismaSchemaFiles.mjs';
 
 const label = 'camelcase-naming';
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
@@ -121,7 +122,7 @@ function includeFile(name, full) {
   const rel = toRelKey(full);
   if (codeExt.test(name)) return true;
   if (name.endsWith('.json')) return !skipJsonNames.test(name);
-  if (name === 'schema.prisma') return true;
+  if (name.endsWith('.prisma')) return true;
   if (name.endsWith('.txt'))
     return rel.startsWith('backend/data/breeds/') || rel.startsWith('samples/Breeds/');
   return false;
@@ -213,15 +214,15 @@ function isBuiltinMember(node) {
 
 /**
  * Postgres physical names stay snake_case by owner ruling: table/column maps
- * and index names declared in schema.prisma, plus every double-quoted
+ * and index names declared in the Prisma schema directory, plus every double-quoted
  * identifier and named index/constraint/table/type in the migration SQL.
  */
 function collectDbNames() {
   const names = new Set();
-  const schema = path.join(repoRoot, 'packages/database/prisma/schema.prisma');
-  if (fs.existsSync(schema)) {
-    for (const m of fs.readFileSync(schema, 'utf8').matchAll(/(?:@@?map\(|map:\s*)"([^"]+)"/g))
-      names.add(m[1]);
+  const schemaDir = path.join(repoRoot, 'packages/database/prisma');
+  const schema = readPrismaSchema(schemaDir);
+  if (schema.length > 0) {
+    for (const m of schema.matchAll(/(?:@@?map\(|map:\s*)"([^"]+)"/g)) names.add(m[1]);
   }
   const migrations = path.join(repoRoot, 'packages/database/prisma/migrations');
   if (!fs.existsSync(migrations)) return names;

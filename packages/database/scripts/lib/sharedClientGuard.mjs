@@ -7,7 +7,7 @@
  * agent worktree `node_modules` is a JUNCTION into the main checkout's tree, so
  * `prisma generate` run there does not write into the worktree: it overwrites
  * the client every other worktree and the main checkout are using, with a
- * client derived from THIS worktree's schema.prisma. Nothing marks the change —
+ * client derived from THIS worktree's schema directory. Nothing marks the change —
  * tests then fail or, worse, pass against a model that exists only in somebody
  * else's uncommitted schema. The wrapper also kills node processes that hold the
  * query-engine DLL and deletes it, which in this situation means other
@@ -92,7 +92,7 @@ export function assessGenerateTarget({ packageDir, argv, sharedOkEnvValue }) {
     ...linked.map((dir) => `  linked: ${dir}`),
     '  This checkout shares node_modules with another checkout (an agent worktree).',
     '  Generating here would overwrite the client every other worktree and the main',
-    '  checkout are using with one built from THIS schema.prisma, and this wrapper',
+    '  checkout are using with one built from THIS schema directory, and this wrapper',
     '  would also stop node processes holding the engine DLL — possibly theirs.',
     '  Nothing was changed.',
     '  If you are the one sanctioned owner of the shared client (integration worktree,',

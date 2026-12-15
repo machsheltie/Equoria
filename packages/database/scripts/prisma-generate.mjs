@@ -130,7 +130,7 @@ function main(argv) {
 
   // ── Step 3: Run prisma generate ───────────────────────────────────────────────
   console.log('[prisma-generate] Running prisma generate…\n');
-  const result = spawnSync('npx', ['prisma', 'generate', '--schema=prisma/schema.prisma'], {
+  const result = spawnSync('npx', ['prisma', 'generate', '--schema=prisma'], {
     stdio: 'inherit',
     shell: true,
     cwd: join(__dirname, '..'),

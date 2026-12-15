@@ -6,7 +6,7 @@
  * :341) run `prisma.groom.count({ where: { userId } })` with no `retired`
  * filter. Retirement (groomRetirementService.processRetirement) sets
  * `retired: true` but deliberately leaves `userId` pointing at the former
- * employer (schema.prisma: "Retirement deliberately does NOT clear it ... what
+ * employer (Prisma schema: "Retirement deliberately does NOT clear it ... what
  * lets a player still read their retired grooms"). So a retired groom still
  * satisfies `{ userId }` and still counts against the cap forever. Once a
  * player has accumulated maxGroomsPerUser (10) grooms total, retired or

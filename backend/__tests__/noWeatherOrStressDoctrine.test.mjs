@@ -44,6 +44,7 @@ const cliTreeFiles = [
   'docs/design-system/a.md',
   'docs/api-contracts-backend/a.md',
   'packages/database/prisma/schema.prisma',
+  'packages/database/prisma/models/identity.prisma',
 ];
 
 function makeCliTree(extra) {
@@ -60,6 +61,10 @@ function makeCliTree(extra) {
   cpSync(
     path.join(repoRoot, 'scripts', 'lib', 'doctrine-scan-patterns.mjs'),
     path.join(root, 'scripts', 'lib', 'doctrine-scan-patterns.mjs'),
+  );
+  cpSync(
+    path.join(repoRoot, 'scripts', 'lib', 'prismaSchemaFiles.mjs'),
+    path.join(root, 'scripts', 'lib', 'prismaSchemaFiles.mjs'),
   );
   return root;
 }
@@ -110,7 +115,7 @@ describe('check-no-weather-or-stress', () => {
       'frontend/src/pages/D.tsx': '// a horse feels Stressed\n',
       'frontend/public/e.json': '{"note":"weatherType"}\n',
       'docs/features/f.md': 'Seasonal weather\n',
-      'packages/database/prisma/schema.prisma': 'model Horse { stress Int }\n',
+      'packages/database/prisma/models/horses-breeding.prisma': 'model Horse { stress Int }\n',
     });
     const files = scanWeatherAndStress(root)
       .map(v => v.file)
@@ -122,7 +127,7 @@ describe('check-no-weather-or-stress', () => {
       'docs/features/f.md',
       'frontend/public/e.json',
       'frontend/src/pages/D.tsx',
-      'packages/database/prisma/schema.prisma',
+      'packages/database/prisma/models/horses-breeding.prisma',
     ]);
   });
 
@@ -609,7 +614,7 @@ describe('check-no-weather-or-stress', () => {
     const root = makeTree({
       'packages/database/prismaClient.mjs': 'export const stressLevel = 1;\n',
       'packages/database/scripts/lib/guard.mjs': '// weather\n',
-      'packages/database/prisma/schema.prisma': 'model Horse { weather Int }\n',
+      'packages/database/prisma/models/horses-breeding.prisma': 'model Horse { weather Int }\n',
       'packages/database/prisma/migrations/1_x/migration.sql': '-- weather\n',
       'packages/database/prisma/migrations/migration_lock.toml': '# weather\n',
       'packages/database/node_modules/pkg/index.js': '// weather\n',
@@ -619,7 +624,7 @@ describe('check-no-weather-or-stress', () => {
         .map(v => v.file)
         .sort(),
     ).toEqual([
-      'packages/database/prisma/schema.prisma',
+      'packages/database/prisma/models/horses-breeding.prisma',
       'packages/database/prismaClient.mjs',
       'packages/database/scripts/lib/guard.mjs',
     ]);

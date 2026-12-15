@@ -191,6 +191,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateRawSync, inflateSync } from 'node:zlib';
 import { walkFiles } from '../lib/doctrine-scan-patterns.mjs';
+import { listPrismaSchemaFiles } from '../lib/prismaSchemaFiles.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const defaultRepoRoot = path.resolve(path.dirname(__filename), '..', '..');
@@ -205,7 +206,12 @@ export const scanRoots = [
   'docs/api-contracts-backend',
   'packages/database',
 ];
-export const scanFiles = ['packages/database/prisma/schema.prisma', 'frontend/index.html'];
+export const scanFiles = [
+  'packages/database/prisma/schema.prisma',
+  'packages/database/prisma/**/*.prisma',
+  'frontend/index.html',
+];
+const prismaSchemaGlob = 'packages/database/prisma/**/*.prisma';
 
 const skipDirNames = new Set(['__tests__', '.git']);
 // Legacy test roots, generated Jest caches, installed dependencies and the
@@ -3232,6 +3238,12 @@ export function scanWeatherAndStressDetailed(repoRoot) {
   );
   // A required file inside a scan root is already listed; it is scanned once.
   for (const rel of scanFiles) {
+    if (rel === prismaSchemaGlob) {
+      const schemaFiles = listPrismaSchemaFiles(path.join(repoRoot, 'packages/database/prisma'));
+      if (schemaFiles.length === 0) missing.push(rel);
+      else schemaFiles.forEach((file) => files.add(file));
+      continue;
+    }
     const full = path.join(repoRoot, rel);
     if (fs.existsSync(full)) files.add(full);
     else missing.push(rel);

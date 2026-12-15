@@ -164,7 +164,7 @@ function addCriticalDependencies(testPath, dependencies) {
   if (testPath.includes('database') || testPath.includes('integration')) {
     const criticalFiles = [
       path.join(projectRoot, '../packages/database/prismaClient.mjs'),
-      path.join(projectRoot, '../packages/database/schema.prisma'),
+      path.join(projectRoot, '../packages/database/prisma'),
     ];
 
     for (const file of criticalFiles) {

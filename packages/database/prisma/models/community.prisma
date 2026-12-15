@@ -1,0 +1,380 @@
+
+
+enum BoardSection {
+  general
+  art
+  sales
+  services
+  venting
+}
+
+model ForumThread {
+  id             Int          @id @default(autoincrement())
+  section        BoardSection
+  title          String
+  authorId       String
+  author         User         @relation("ForumThreads", fields: [authorId], references: [id])
+  tags           String[]
+  isPinned       Boolean      @default(false)
+  viewCount      Int          @default(0)
+  lastActivityAt DateTime     @default(now())
+  createdAt      DateTime     @default(now())
+  /// Equoria-puj1e.3 (owner ruling q376): published | held. A thread whose opening
+  /// post waits for a moderator is held: only its author sees it until accepted.
+  status         String       @default("published")
+  posts          ForumPost[]
+
+  /// Equoria-lffdv: the author's threads (profile page, account erasure).
+  @@index([authorId])
+}
+
+model ForumPost {
+  id        Int         @id @default(autoincrement())
+  threadId  Int
+  thread    ForumThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User        @relation("ForumPosts", fields: [authorId], references: [id])
+  content   String
+  createdAt DateTime    @default(now())
+  /// Equoria-puj1e.3 (owner ruling q376): published | held. A held post is shown
+  /// only to its author, marked as awaiting a moderator, until a moderator accepts it.
+  status    String      @default("published")
+  /// Equoria-puj1e.3 (owner ruling q382): players' reports of this post.
+  reports   ForumReport[]
+
+  /// Equoria-bvddn.23: FK index for thread-page post lookups.
+  @@index([threadId])
+  /// Equoria-puj1e.3: the moderators' queue of held posts, oldest first.
+  @@index([status, createdAt])
+  /// Equoria-lffdv: the author's posts (profile page, account erasure).
+  @@index([authorId])
+}
+
+/// Equoria-puj1e.3 (owner rulings q375, q380, q381): the forum's word lists, kept by
+/// the Owner and Admins in the Steward's Office (moderators cannot change them).
+/// list: blocked (a post containing the word is refused) | review (the post is
+/// held for a moderator). A word is stored lowercased with single spaces and
+/// matches only as a whole word, ignoring capitals (q380). Who added or removed a
+/// word is in the staff log.
+model ForumWord {
+  id        Int      @id @default(autoincrement())
+  list      String
+  word      String
+  createdAt DateTime @default(now())
+
+  @@unique([list, word])
+  @@map("forum_words")
+}
+
+/// Equoria-puj1e.3 (owner ruling q382): a player's report of someone else's forum
+/// post, for the moderators in the Steward's Office.
+/// reason: rudeOrBullying | spamOrSelling | personalInformation | other (with a note).
+/// status: open | resolved | dismissed. One OPEN report per player per post is a
+/// partial unique index in migration 20261118200000_forum_word_lists_and_reports
+/// (Prisma cannot express a partial index; see the kccmt note on Horse). Who decided
+/// a report, and why, is in the staff log; decidedById has no foreign key so the
+/// row outlives a steward's account, as the log does.
+///
+/// Equoria-10fyr (BF-09B-10): the same queue takes reports of direct messages. A
+/// report names exactly one of postId or messageId (a check constraint, and a
+/// second partial unique index for one OPEN report per player per message, in
+/// migration 20261207170000_player_blocks_and_message_reports).
+model ForumReport {
+  id          Int            @id @default(autoincrement())
+  postId      Int?
+  post        ForumPost?     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  messageId   Int?
+  message     DirectMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  reporterId  String
+  reporter    User           @relation("ForumReportsFiled", fields: [reporterId], references: [id], onDelete: Cascade)
+  reason      String
+  note        String?
+  status      String         @default("open")
+  createdAt   DateTime       @default(now())
+  decidedAt   DateTime?
+  decidedById String?
+
+  /// The moderators' list of open reports, oldest first.
+  @@index([status, createdAt])
+  @@index([postId])
+  @@index([messageId])
+  @@index([reporterId])
+  @@map("forum_reports")
+}
+
+/// Equoria-10fyr (BF-09B-10): one player's block or mute of another.
+/// kind: block | mute. Mute hides the other player's forum threads and posts from
+/// this player only. Block does that too, and the other player's new direct
+/// messages to this player are withheld (DirectMessage.withheldFromRecipient).
+/// The other player is never told. Staff accounts are never blocked or muted, and
+/// staff never block or mute (they see the forum as it is). One row per pair; the
+/// check constraints (kind, not oneself) are in the migration.
+model PlayerBlock {
+  id        Int      @id @default(autoincrement())
+  blockerId String
+  blocker   User     @relation("PlayerBlocksMade", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedId String
+  blocked   User     @relation("PlayerBlocksReceived", fields: [blockedId], references: [id], onDelete: Cascade)
+  kind      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([blockerId, blockedId], name: "blockerBlocked")
+  @@index([blockedId])
+  @@map("player_blocks")
+}
+
+model DirectMessage {
+  id          Int      @id @default(autoincrement())
+  senderId    String
+  sender      User     @relation("SentMessages", fields: [senderId], references: [id])
+  recipientId String
+  recipient   User     @relation("ReceivedMessages", fields: [recipientId], references: [id])
+  subject     String
+  content     String
+  tag         String?
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  /// Equoria-10fyr: sent while the recipient had blocked the sender. The sender's
+  /// sent box shows it as usual; the recipient never receives it, even after an
+  /// unblock. Set once, at sending.
+  withheldFromRecipient Boolean @default(false)
+  /// Equoria-10fyr: players' reports of this message (the q382 queue).
+  reports     ForumReport[]
+
+  /// Equoria-bvddn.23: FK indexes for sent-box and inbox lookups (the foreignKeyIndexes
+  /// sentinel pins both as single-column btrees).
+  @@index([senderId])
+  @@index([recipientId])
+  /// Equoria-lffdv: the inbox is read newest first.
+  @@index([recipientId, createdAt])
+}
+
+enum ClubType {
+  discipline
+  breed
+}
+
+enum ClubRole {
+  member
+  officer
+  president
+}
+
+enum ElectionStatus {
+  upcoming
+  open
+  closed
+}
+
+/// How a closed club election was decided (Equoria-bvddn.22, owner ruling
+/// 2026-10-22: a tied election goes to a one-day run-off between the tied
+/// candidates, and the run-off winner takes the seat; 2026-10-23: a tied
+/// run-off opens another one-day run-off, repeating until someone wins).
+enum ElectionOutcome {
+  /// One candidate had the most votes; winnerCandidateId holds the seat.
+  won
+  /// The top vote count was tied (in an election or a run-off); `runoff` is
+  /// the run-off round deciding it.
+  runoff
+  /// Written by nothing since the owner ruling of 2026-10-23 (a tied run-off
+  /// now records `runoff` and opens another round). Kept only because dropping
+  /// an enum value needs a migration.
+  tied
+}
+
+model Club {
+  id          Int              @id @default(autoincrement())
+  name        String           @unique
+  type        ClubType
+  category    String
+  description String
+  leaderId    String
+  leader      User             @relation("ClubsLed", fields: [leaderId], references: [id])
+  createdAt   DateTime         @default(now())
+  members     ClubMembership[]
+  elections   ClubElection[]
+
+  /// Equoria-lffdv: the clubs a player leads (account erasure, leader checks).
+  @@index([leaderId])
+}
+
+model ClubMembership {
+  id       Int      @id @default(autoincrement())
+  clubId   Int
+  club     Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User     @relation("ClubMemberships", fields: [userId], references: [id])
+  role     ClubRole @default(member)
+  joinedAt DateTime @default(now())
+
+  @@unique([clubId, userId], name: "clubIdUserId")
+  /// Equoria-bvddn.23: the unique index above leads with clubId, so it cannot
+  /// serve a by-user membership lookup; this FK index does.
+  @@index([userId])
+}
+
+model ClubElection {
+  id         Int               @id @default(autoincrement())
+  clubId     Int
+  club       Club              @relation(fields: [clubId], references: [id])
+  position   String
+  status     ElectionStatus    @default(upcoming)
+  startsAt   DateTime
+  endsAt     DateTime
+  candidates ClubCandidate[] @relation("ClubCandidateToClubElection")
+  /// Equoria-bvddn.22: set when the closing job decides the election; NULL
+  /// while it is not closed, or when it closed with no candidates.
+  outcome           ElectionOutcome?
+  /// The candidate (a row of THIS election) who takes the seat. For an
+  /// election decided by run-off it is set once the run-off has a winner.
+  winnerCandidateId Int?
+  winnerCandidate   ClubCandidate?   @relation("ElectionWinner", fields: [winnerCandidateId], references: [id], onDelete: SetNull)
+  /// A run-off round points at the tied election it decides.
+  runoffOfId        Int?             @unique
+  runoffOf          ClubElection?    @relation("ElectionRunoff", fields: [runoffOfId], references: [id], onDelete: SetNull)
+  runoff            ClubElection?    @relation("ElectionRunoff")
+
+  /// Equoria-lffdv: a club's elections.
+  @@index([clubId])
+}
+
+model ClubCandidate {
+  id         Int          @id @default(autoincrement())
+  electionId Int
+  election   ClubElection @relation("ClubCandidateToClubElection", fields: [electionId], references: [id])
+  userId     String
+  user       User         @relation("ElectionCandidacies", fields: [userId], references: [id])
+  statement  String
+  ballots    ClubBallot[]
+  /// Elections this candidacy won (Equoria-bvddn.22).
+  electionsWon ClubElection[] @relation("ElectionWinner")
+
+  @@unique([electionId, userId], name: "electionIdUserId")
+}
+
+model ClubBallot {
+  id          Int           @id @default(autoincrement())
+  candidateId Int
+  candidate   ClubCandidate @relation(fields: [candidateId], references: [id])
+  voterId     String
+  voter       User          @relation("CastBallots", fields: [voterId], references: [id])
+  electionId  Int
+  createdAt   DateTime      @default(now())
+
+  @@unique([electionId, voterId], name: "electionIdVoterId")
+}
+
+/// Equoria-wbt8l — one entry on the News page (owner rulings 2026-10-23,
+/// Stacey). Two kinds of writer:
+///   - the owner (Head Admin) or an Admin, at the News Desk: postType
+///     seasonalEvent, headAdminLetter (an announcement), contest or store;
+///   - the game, at the start of each Eastern game day: postType
+///     electionOpened, runoffResult, newStoreItem or seasonalEventStarted.
+/// postType is a plain string checked by backend/modules/news (a new post
+/// type needs no migration). A row is visible to players from publishAt on;
+/// a seasonal event is written ahead and publishes at the start of the 1st.
+model NewsItem {
+  id              Int       @id @default(autoincrement())
+  postType        String
+  title           String
+  body            String
+  /// Image tiles under a seasonal event: [{ imageUrl, caption }]; [] otherwise.
+  tiles           Json      @default("[]")
+  /// The staff account that wrote it; null for game entries, and SetNull if
+  /// the account is erased (the snapshots below keep the signature readable).
+  authorUserId    String?
+  author          User?     @relation("NewsItemAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+  /// Signature snapshot at posting time: the author's username and staff
+  /// level ("Head Admin", "Admin"). Null for game entries.
+  authorName      String?
+  authorRoleLabel String?
+  /// In-game path a game entry links to (a club, a shop). Null when none.
+  linkPath        String?
+  /// When what the post announces ends (polls close, contest entries close,
+  /// the month's event ends). Shown under "Ahead" while it is in the future.
+  endsAt          DateTime?
+  /// Game entries only: what the entry announces, e.g. "electionOpened:42".
+  /// Unique, so a re-run of the nightly job never posts the same thing twice.
+  sourceKey       String?   @unique
+  publishAt       DateTime
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([publishAt(sort: Desc), id(sort: Desc)])
+  @@index([endsAt])
+  @@index([authorUserId])
+  @@map("news_items")
+}
+
+/// Equoria-w47x7 (owner ruling q77, 2026-10-26): a player's conduct record. One row
+/// per steward action on the account: a warning, a freeze (1, 3 or 7 days, ending
+/// at endsAt) or an account ban. A freeze is active while endsAt is in the future;
+/// a ban is active forever (no lifting yet). issuedById has no foreign key, like
+/// StaffActionLog, so erasing a steward keeps the record. Every row is paired with
+/// a staff_action_log entry written in the same transaction.
+model ConductRecord {
+  id           Int       @id @default(autoincrement())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind         String // warning | freeze | ban
+  reason       String
+  issuedById   String
+  issuedByRole String
+  /// Freezes only: the length chosen (1, 3 or 7) and the moment it ends.
+  freezeDays   Int?
+  endsAt       DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([userId, kind])
+  @@map("conduct_records")
+}
+
+/// Equoria-w47x7: where an account has signed in from, so a steward's IP or device
+/// ban can name the connection. ipAddress is the request IP; deviceHash is the
+/// SHA-256 of the first-party equoriaDevice cookie the game itself issues (nothing
+/// is sent to any third party). One row per account, address and device, with the
+/// first and last time seen. Removed with the account.
+model LoginSighting {
+  id          Int      @id @default(autoincrement())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ipAddress   String   @db.VarChar(45)
+  deviceHash  String   @db.VarChar(64)
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+
+  @@unique([userId, ipAddress, deviceHash], name: "userIdIpAddressDeviceHash")
+  @@index([userId, lastSeenAt(sort: Desc)])
+  @@map("login_sightings")
+}
+
+/// Equoria-w47x7: an IP or device ban. A banned IP or device cannot sign in or sign
+/// up. value is the IP address or the device hash. sourceUserId is the account the
+/// steward banned it through; no foreign key, so the ban outlives that account.
+model ConductBlock {
+  id           Int      @id @default(autoincrement())
+  kind         String // ip | device
+  value        String   @db.VarChar(64)
+  reason       String
+  issuedById   String
+  issuedByRole String
+  sourceUserId String?
+  createdAt    DateTime @default(now())
+
+  @@unique([kind, value], name: "kindValue")
+  @@map("conduct_blocks")
+}
+
+/// Equoria-vc5x1: when an account last made an authenticated request, stamped at
+/// most once a minute by authenticateToken. Backs the Need Help? online status.
+/// Its own table with NO relation to User on purpose: the stamp must never take
+/// a lock on the User row (an FK insert takes FOR KEY SHARE on the parent) or
+/// write to it, so it cannot interfere with player-state transactions.
+model UserPresence {
+  userId       String   @id
+  lastActiveAt DateTime
+
+  @@map("user_presence")
+}

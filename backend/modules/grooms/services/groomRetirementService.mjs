@@ -381,7 +381,7 @@ export async function processRetirement(groomId, reason = null, voluntary = fals
     // `Groom.userId` is deliberately NOT cleared, unlike a non-payment release:
     // `retired` already bars work and the hire pool, and keeping the pointer is what
     // lets the player still read their retired grooms (invariant I5). See the
-    // field's comment in schema.prisma.
+    // field's comment in the Prisma schema.
     const closedEngagements = await endEngagementTx(
       tx,
       groomId,

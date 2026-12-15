@@ -1,0 +1,510 @@
+
+
+model Show {
+  /// Unique identifier for each show
+  id                 Int                 @id @default(autoincrement())
+  /// Name of the show
+  name               String              @unique
+  /// Discipline
+  discipline         String
+  /// Level requirements
+  levelMin           Int
+  levelMax           Int
+  /// Financial details
+  entryFee           Int
+  prize              Int
+  /// Schedule
+  runDate            DateTime
+  /// Host user
+  hostUserId         String?
+  /// Show lifecycle status (BA-1)
+  status             ShowStatus          @default(open)
+  /// When the show was opened for entries (BA-1)
+  openDate           DateTime?
+  /// When the show stops accepting entries — openDate + 7 days (BA-1)
+  closeDate          DateTime?
+  /// When the overnight execution completed (BA-1)
+  executedAt         DateTime?
+  /// Timestamp when show transitions to 'executing' state (Equoria-c7mx0)
+  /// Used by crash-recovery reaper to detect shows stuck mid-execution for >2h
+  claimedAt          DateTime?
+  /// Equoria-c7mx0 (2026-07-06 approved decision): the scored ordering,
+  /// persisted in the SAME atomic statement as the 'executing' claim. Array of
+  /// { horseId, userId, horseName, score, placement, riderId } — the payout
+  /// phase is a pure replay of this array, so crash recovery pays exactly the
+  /// placements scored at claim time (never a re-roll). Cleared (with
+  /// claimedAt) on every terminal write.
+  stagedOrdering     Json?
+  /// Equoria-c7mx0.1 (owner ruling 2026-10-23): failed execution attempts
+  /// counted by the show-execution reaper; at 3 the show is 'quarantined'.
+  executionAttempts  Int                 @default(0)
+  /// User who created this show (BA-1)
+  createdByUserId    String?
+  /// Club that created this show (BA-1)
+  createdByClubId    Int?
+  /// Optional description (BA-2)
+  description        String?
+  /// Show type: 'ridden' (default discipline scoring), 'conformation', or 'parade' (presentation scoring)
+  showType           String              @default("ridden")
+  /// Equoria-si69u: per-show escrow accounting columns. prizeEscrow tracks
+  /// the prize-side money held by SystemAccount[showEscrow] for this show;
+  /// feeEscrow tracks the entry-fee-side money held for this show. Both
+  /// decrement to zero by execute time. The aggregate
+  /// SystemAccount[showEscrow].balance MUST equal
+  /// SUM(prizeEscrow + feeEscrow) across all open shows at all times —
+  /// reconciled by the money-conservation sentinel in
+  /// `backend/__tests__/showEscrowMoneyConservation.integration.test.mjs`.
+  prizeEscrow        Int                 @default(0)
+  feeEscrow          Int                 @default(0)
+  /// Timestamps
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  competitionResults CompetitionResult[]
+  entries            ShowEntry[]
+  hostUser           User?               @relation(fields: [hostUserId], references: [id])
+  createdByUser      User?               @relation("ShowCreator", fields: [createdByUserId], references: [id])
+
+  /// Equoria-cmw85.26: the browse page filters on status and sorts by runDate; the
+  /// dashboard's upcoming shows filter on runDate alone. [status, runDate] replaces the
+  /// plain [status] index it covers.
+  @@index([status, runDate])
+  @@index([runDate])
+  @@index([closeDate])
+  /// Equoria-c7mx0: serves the show-execution reaper's stale-'executing'
+  /// scan. `map` pins the name the migration created so `prisma migrate dev`
+  /// does not generate a rename/drop.
+  @@index([status, claimedAt], map: "shows_status_claimed_at_idx")
+  /// Equoria-bvddn.23: FK index for "shows I created" lookups.
+  @@index([createdByUserId])
+  @@map("shows")
+}
+
+/// Equoria-si69u: named system-money accounts. Each row is a named
+/// counterparty for money entering or leaving "the system" — what makes
+/// money conservation a provable invariant rather than something the
+/// codebase informally maintains.
+///
+/// Seed (in the migration):
+///   - `showEscrow`: holds prize + accumulated entry fees for open shows
+///   - `burn`:        terminal account; money credited here is permanently
+///                    removed from circulation (used when a show's creator
+///                    has been GDPR-deleted before payout)
+///
+/// All mutations on `balance` MUST go through `creditSystemAccount` /
+/// `debitSystemAccountOrThrow` in `backend/services/financialLedgerService.mjs`
+/// so the `UserTransaction` ledger has a paired row for every system-money
+/// move. Bypassing those helpers breaks the audit trail and the
+/// money-conservation sentinel will fail.
+model SystemAccount {
+  /// Stable name used as the primary key. Hardcoded constants live in
+  /// `backend/services/financialLedgerService.mjs`.
+  name      String   @id
+  /// Current balance. Mutated only through the helper functions.
+  balance   Int      @default(0)
+  createdAt DateTime @default(now())
+  /// Equoria-mxftz / Equoria-69gip: the `@default(now())` here DESCRIBES the
+  /// column migration
+  /// 20260529120000_si69u_add_show_escrow_columns_and_system_accounts already
+  /// created — `NOT NULL DEFAULT CURRENT_TIMESTAMP`. Without it Prisma sees the
+  /// database default as stray and proposes
+  /// `ALTER TABLE "system_accounts" ALTER COLUMN "updatedAt" DROP DEFAULT`
+  /// (measured 2026-09-08, re-measured 2026-09-09). Declaring it makes that
+  /// statement stop being generated, and it needs no migration because the
+  /// database already has the default — the schema is being brought into line
+  /// with reality, not the other way round. This is the single NON-INDEX item in
+  /// the Equoria-69gip set; owner ruling 2026-09-09 was to keep it, on the
+  /// grounds that leaving it out would return that one `ALTER COLUMN` to the
+  /// proposal and defeat the point of the task.
+  ///
+  /// `@updatedAt` continues to maintain the value on every Prisma-client write;
+  /// the database default only ever covers a raw INSERT that omits the column.
+  /// Verified: no backend code raw-INSERTs into this table (the only
+  /// `INSERT INTO "system_accounts"` in the tree is inside that migration, and it
+  /// supplies `updatedAt` explicitly). Do NOT accept the DROP DEFAULT if some
+  /// future proposal offers it: the column stays `NOT NULL`, so afterwards any
+  /// raw seed or `$executeRaw` that omits `updatedAt` would fail instead of
+  /// defaulting, and the churn buys nothing.
+  updatedAt DateTime @updatedAt @default(now())
+
+  @@map("system_accounts")
+}
+
+model CompetitionResult {
+  /// Unique identifier for each result
+  id         Int      @id @default(autoincrement())
+  /// Competition details
+  score      Decimal  @db.Decimal(10, 2)
+  /// The 1-based rank (1 = winner); NULL when the result records no placing.
+  /// An integer since Equoria-f46tb (owner ruling 2026-10-22): it was a string
+  /// written both as '1' and as '1st'.
+  placement  Int?
+  discipline String
+  runDate    DateTime
+  showName   String
+  /// Rewards
+  prizeWon   Decimal? @default(0) @db.Decimal(10, 2)
+  /// Ridden shows: the post-show stat gain the horse really received,
+  /// `{ stat, gain }`, or NULL when none. Conformation shows: `{ ribbon,
+  /// titlePoints }`. Written by competitionResultRecord.mjs (owner ruling R6,
+  /// 2026-10-15, Equoria-q4uem.10).
+  statGains  Json?
+  /// Horse Points the placement awarded, recorded at settlement so history is
+  /// never recomputed from today's award table (owner ruling R6). NULL on rows
+  /// settled before Equoria-q4uem.10 and on conformation results, which award
+  /// no Horse Points today.
+  horsePointsAwarded Int?
+  /// Equoria-4q02c (owner ruling q01, 2026-10-23): every input of the score for
+  /// a ridden entry, `{ base, trainingPoints, tackPoints, luckPercent,
+  /// riderPercent, temperamentPercent, healthPercent }`, written at settlement
+  /// from the staged ordering. Visible ONLY to the Owner and Admins (staff
+  /// capability results.scoreInputs.view); never a player or moderator surface,
+  /// so every player-facing read selects columns or omits this one. NULL on
+  /// rows settled before this column and on conformation results.
+  scoreInputs Json?
+  /// Foreign keys
+  horseId    Int
+  showId     Int
+  /// The player who entered the horse in the show (Equoria-r9q06, owner ruling
+  /// q256, 2026-10-28): when a horse is sold, its past results stay in the
+  /// totals of the player who entered them, so player records read this column,
+  /// never the horse's current owner. Written at settlement from the entry;
+  /// existing rows were backfilled from their show entry, else the horse's
+  /// owner at migration time. NULL only after that player's account is erased.
+  entrantUserId String?
+  /// Timestamps
+  createdAt  DateTime @default(now())
+  /// When the owning player opened this result (Equoria-oey96.28, owner ruling
+  /// 2026-09-21). NULL means the player has not seen it yet, which is the only
+  /// real source for the Story 23.4 `check-results` next-action: without this
+  /// column "results available, not yet viewed" cannot be sourced at all.
+  ///
+  /// Written ONLY by the ownership-scoped mark-viewed path
+  /// (`markUserResultsViewed` in
+  /// backend/modules/competition/services/resultModelService.mjs, behind
+  /// POST /api/v1/competition/results/viewed). Nothing else sets it, and it is
+  /// never cleared — viewing a result is a one-way latch.
+  ///
+  /// Rows that existed before the migration were backfilled to the migration
+  /// timestamp, so the hub only ever nudges a player about results produced
+  /// after deployment. See the migration header for the reasoning.
+  viewedAt   DateTime?
+  horse      Horse    @relation(fields: [horseId], references: [id], onDelete: Cascade)
+  show       Show     @relation(fields: [showId], references: [id], onDelete: Cascade)
+  entrant    User?    @relation("CompetitionResultEntrant", fields: [entrantUserId], references: [id], onDelete: SetNull)
+
+  @@unique([showId, horseId], name: "showIdHorseId")
+  /// Equoria-r9q06: a player's results, newest first (stats, prize history, My Results).
+  @@index([entrantUserId, runDate(sort: Desc)])
+  @@index([horseId, score])
+  /// Serves the check-results read on every Hub load: the unviewed-results
+  /// lookup filters `horseId IN (<the player's horses>) AND "viewedAt" IS NULL`,
+  /// which this index answers directly. `[horseId, score]` above cannot: its
+  /// second column is the wrong one, so that index leaves the `viewedAt`
+  /// predicate to a heap re-check on every row of every horse.
+  @@index([horseId, viewedAt])
+  /// Equoria-y3nia: the live Overall win boards count first places (and shows
+  /// entered) per horse and per discipline from this index alone.
+  @@index([discipline, placement, horseId])
+  @@index([placement, horseId])
+  /// Equoria-cmw85.23: a horse's recent results (horse pages), and the leaderboard and
+  /// recent-winner reads by discipline or placement over a date range.
+  @@index([horseId, runDate(sort: Desc)])
+  @@index([discipline, runDate])
+  @@index([placement, runDate(sort: Desc)])
+  @@map("competition_results")
+}
+
+model TrainingLog {
+  /// Unique identifier for each training session
+  id          Int      @id @default(autoincrement())
+  /// Training details
+  discipline  String
+  trainedAt   DateTime @default(now())
+  /// The trained discipline's score just before and just after this session
+  /// (Equoria-ky2ob). NULL on sessions logged before they were recorded.
+  scoreBefore Int?
+  scoreAfter  Int?
+  /// Foreign key
+  horseId     Int
+  horse       Horse    @relation(fields: [horseId], references: [id], onDelete: Cascade)
+
+  /// Equoria-cmw85.7: every training-eligibility check reads a horse's latest session,
+  /// optionally for one discipline.
+  @@index([horseId, discipline, trainedAt(sort: Desc)])
+  @@index([horseId, trainedAt(sort: Desc)])
+  @@map("training_logs")
+}
+
+model UserTransaction {
+  id           Int      @id @default(autoincrement())
+  userId       String
+  type         String
+  amount       Int
+  category     String
+  description  String
+  balanceAfter Int?
+  metadata     Json     @default("{}")
+  createdAt    DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// Equoria-qh6jk / Equoria-mxftz / Equoria-69gip: a SECOND index on the same
+  /// two columns exists in the database —
+  /// `user_transactions_user_created_idx ("userId", "createdAt" DESC)`, created
+  /// in raw SQL by 20260528120000_qh6jk_align_runtime_indexes after
+  /// backend/services/financialLedgerService.mjs had been creating it at
+  /// runtime. It is now DECLARED below, with `map:` pinning that name, so
+  /// `prisma migrate dev` no longer proposes dropping it. Nothing needs deleting
+  /// from a generated migration; the earlier instruction to do that has been
+  /// removed as the wrong remedy (see the `Horse` block).
+  ///
+  /// `sort:` has been generally available since Prisma 4.0, needs no
+  /// `previewFeatures`, and this very file already uses it six times — see
+  /// `Notification`, which declares the identical `(userId, createdAt DESC)`
+  /// shape. `map:` pins the existing index name, the idiom `Show` uses.
+  ///
+  /// WITHDRAWN CLAIM (Equoria-69gip, 2026-09-09). This block previously said the
+  /// DESC index "is NOT redundant with the `@@index` below: that one ascends,
+  /// the raw one descends, which is what newest-first ledger reads want", and
+  /// that dropping it would leave "the newest-first ledger read with a worse
+  /// plan". The two index DEFINITIONS do differ, and that half is true. The
+  /// load-bearing inference does not hold. This table's only reader is
+  /// `getTransactionsForUser`
+  /// (backend/modules/economy/services/financialLedgerService.mjs), which issues
+  /// `WHERE "userId" = ? ORDER BY "createdAt" DESC, id DESC LIMIT n`. Read-only
+  /// `EXPLAIN` inside `BEGIN READ ONLY` with `enable_seqscan` off plans a Bitmap
+  /// Index Scan on this index for the `userId` equality followed by a Sort — the
+  /// DESC ordering is never used, and the identical plan shape appears for
+  /// `ORDER BY "createdAt" ASC`. No index in this schema can satisfy the full
+  /// `createdAt DESC, id DESC` order, so a sort step survives either way.
+  ///
+  /// Caveat, stated because this ticket's history is a lesson in overclaiming:
+  /// that measurement was on 239 rows. At production scale the planner could
+  /// switch to an ordered index scan — though the `id DESC` tiebreaker keeps a
+  /// sort or incremental sort in the plan regardless. So this is grounds to
+  /// DECIDE the index deliberately (Equoria-bebob), NOT grounds to assume it is
+  /// load-bearing and NOT grounds to drop it. It is declared below exactly as it
+  /// exists in the database; the ASC `@@index` was deliberately NOT substituted
+  /// for it, because that would change behaviour.
+  ///
+  /// Measured, not assumed (Equoria-mxftz fix round 2,
+  /// .superpowers/sdd/FINDINGS/task-14-r2-desc-index-declarable.log, re-measured
+  /// under Equoria-69gip 2026-09-09): the declaration below changes the migration
+  /// Prisma generates by exactly one statement — the `DROP INDEX` disappears and
+  /// NOTHING is added. Prisma treats the declaration as already satisfied by the
+  /// index qh6jk created, because the name, columns and ordering all match.
+  /// **So this needed no migration; it is a pure declaration catch-up.** Round 1
+  /// of this task claimed a DESC ordering could not be expressed here at all.
+  /// That was wrong, and `Notification` above was the disproof.
+  @@index([userId, createdAt(sort: Desc)], map: "user_transactions_user_created_idx")
+  @@index([userId, createdAt])
+  @@index([category])
+  @@map("user_transactions")
+}
+
+model HorseSale {
+  /// Unique identifier for each sale record
+  id        Int      @id @default(autoincrement())
+  /// Horse that was sold
+  horseId   Int
+  horse     Horse    @relation(fields: [horseId], references: [id])
+  /// User who sold the horse
+  sellerId  String
+  seller    User     @relation("HorseSalesSold", fields: [sellerId], references: [id])
+  /// User who bought the horse
+  buyerId   String
+  buyer     User     @relation("HorseSalesBought", fields: [buyerId], references: [id])
+  /// Final sale price in coins
+  salePrice Int
+  /// Horse name snapshot at time of sale
+  horseName String
+  /// When the sale completed
+  soldAt    DateTime @default(now())
+
+  /// Equoria-bvddn.23: FK index for per-horse sale history.
+  @@index([horseId])
+  /// Equoria-cmw85.26: sale history reads one seller's or buyer's sales, newest first.
+  /// Each replaces the plain single-column index it covers.
+  @@index([sellerId, soldAt(sort: Desc)])
+  @@index([buyerId, soldAt(sort: Desc)])
+  @@index([soldAt])
+  @@map("horse_sales")
+}
+
+// ── BA-1: Show lifecycle enum ──────────────────────────────────────────────────
+
+enum ShowStatus {
+  open
+  closed
+  executing
+  completed
+  /// Equoria-c7mx0.1: execution failed 3 times; never retried automatically.
+  /// Owner/Admin resolve it from the staff list.
+  quarantined
+}
+
+// ── BA-3: Show entry model ─────────────────────────────────────────────────────
+
+model ShowEntry {
+  /// Unique identifier for each entry
+  id        Int      @id @default(autoincrement())
+  /// Show this entry is for
+  showId    Int
+  show      Show     @relation(fields: [showId], references: [id], onDelete: Cascade)
+  /// Horse being entered
+  horseId   Int
+  horse     Horse    @relation(fields: [horseId], references: [id], onDelete: Cascade)
+  /// User who submitted the entry
+  userId    String
+  user      User     @relation("ShowEntries", fields: [userId], references: [id])
+  /// Entry fee paid (snapshot)
+  feePaid   Int      @default(0)
+  /// Equoria-mwjst (owner ruling 2026-10-12): the groom chosen at a conformation
+  /// entry presents the horse at settlement, whatever the assignment says by
+  /// then. Null for ridden entries.
+  groomId   Int?
+  groom     Groom?   @relation(fields: [groomId], references: [id], onDelete: SetNull)
+  /// The groom as entered and the Show Handling it gives this horse
+  /// ({ id, name, showHandling: { points, temperament, breed, traits } }, owner
+  /// ruling Q-G6-FINAL); settlement scores with that Show Handling, and the id
+  /// and name stand in if the groom row was deleted. Entries queued before
+  /// Equoria-k1p62.9 were backfilled to this shape (Equoria-car5d.6).
+  groomSnapshot Json?
+  createdAt DateTime @default(now())
+
+  @@unique([showId, horseId], name: "showIdHorseId")
+  @@index([horseId])
+  @@index([userId])
+  @@index([groomId])
+  @@map("show_entries")
+}
+
+/// Equoria-y3nia (owner rulings q42, 2026-10-23): the Monthly leaderboards read
+/// these totals; the Overall boards are counted live. One row per player per
+/// game month per category, added to inside the transaction that earns the
+/// amount (a show settling, an XP award), so a rolled-back settlement leaves no
+/// trace and a duplicate settlement is refused before it can be counted twice.
+/// `month` is the Eastern game month, 'YYYY-MM' (backend/utils/gameTime.mjs).
+/// Categories: xp, earnings, wins, shows.
+model PlayerMonthlyTotal {
+  id       Int    @id @default(autoincrement())
+  month    String
+  category String
+  playerId String
+  value    Int    @default(0)
+  player   User   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([month, category, playerId], name: "monthCategoryPlayerId")
+  @@index([month, category, value(sort: Desc), playerId])
+  @@index([playerId])
+  @@map("player_monthly_totals")
+}
+
+/// Equoria-y3nia: the horse side of PlayerMonthlyTotal. Categories: points
+/// (Horse Points earned), earnings, wins, shows, and one 'disciplineWins:<name>'
+/// per discipline (first places in that discipline, the per-discipline boards).
+model HorseMonthlyTotal {
+  id       Int    @id @default(autoincrement())
+  month    String
+  category String
+  horseId  Int
+  value    Int    @default(0)
+  horse    Horse  @relation(fields: [horseId], references: [id], onDelete: Cascade)
+
+  @@unique([month, category, horseId], name: "monthCategoryHorseId")
+  @@index([month, category, value(sort: Desc), horseId])
+  @@index([horseId])
+  @@map("horse_monthly_totals")
+}
+
+/// Hall of Fame (Equoria-vb1n0, owner rulings 2026-10-28, q257-q259). The Hall
+/// of Fame is for the best of the best, not every retired horse: an owner
+/// nominates a retired horse (21+) once, ever; that week's nominations are the
+/// next Eastern week's nominees; every player has one vote per round and may
+/// vote for any nominee, her own included; the round's top horse is inducted.
+/// A tied top vote opens a one-game-day run-off between the tied horses, like
+/// club elections, repeating until one wins. A horse that is not inducted has
+/// used its one chance. The Hall of Fame started empty.
+enum HallOfFameRoundOutcome {
+  /// One nominee had the most votes; inductedHorseId was inducted.
+  inducted
+  /// The top vote count was tied; `runoff` is the round deciding it.
+  runoff
+  /// No votes were cast (or the round had no nominees): nobody was inducted.
+  none
+}
+
+/// One nomination: a horse can be nominated once, ever (horseId is unique).
+model HallOfFameNomination {
+  id            Int      @id @default(autoincrement())
+  horseId       Int      @unique
+  horse         Horse    @relation(fields: [horseId], references: [id], onDelete: Cascade)
+  nominatedById String
+  nominatedBy   User     @relation("HallOfFameNominations", fields: [nominatedById], references: [id], onDelete: Cascade)
+  /// 00:00 Eastern on the Sunday that starts the game week (owner ruling q265) the nomination was made in;
+  /// the horse is a nominee in the round of the following week.
+  weekStart     DateTime
+  createdAt     DateTime @default(now())
+  candidacies   HallOfFameCandidate[]
+
+  @@index([weekStart])
+}
+
+/// A voting round: the weekly round, or a one-day run-off of a tied round.
+model HallOfFameRound {
+  id              Int                     @id @default(autoincrement())
+  /// The game week a weekly round belongs to (00:00 Eastern Sunday); NULL for a run-off.
+  weekStart       DateTime?               @unique
+  startsAt        DateTime
+  endsAt          DateTime
+  /// Set when the closing job decides the round; NULL while it is open.
+  closedAt        DateTime?
+  outcome         HallOfFameRoundOutcome?
+  /// A run-off round points at the tied round it decides.
+  runoffOfId      Int?                    @unique
+  runoffOf        HallOfFameRound?        @relation("HallOfFameRunoff", fields: [runoffOfId], references: [id], onDelete: SetNull)
+  runoff          HallOfFameRound?        @relation("HallOfFameRunoff")
+  candidates      HallOfFameCandidate[]
+  votes           HallOfFameVote[]
+  induction       HallOfFameInduction?
+
+  @@index([closedAt, endsAt])
+}
+
+/// A nominated horse standing in one round.
+model HallOfFameCandidate {
+  id           Int                  @id @default(autoincrement())
+  roundId      Int
+  round        HallOfFameRound      @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  nominationId Int
+  nomination   HallOfFameNomination @relation(fields: [nominationId], references: [id], onDelete: Cascade)
+  votes        HallOfFameVote[]
+
+  @@unique([roundId, nominationId], name: "roundIdNominationId")
+  @@index([nominationId])
+}
+
+/// One player's one vote in one round.
+model HallOfFameVote {
+  id          Int                 @id @default(autoincrement())
+  roundId     Int
+  round       HallOfFameRound     @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  candidateId Int
+  candidate   HallOfFameCandidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  voterId     String
+  voter       User                @relation("HallOfFameVotes", fields: [voterId], references: [id], onDelete: Cascade)
+  createdAt   DateTime            @default(now())
+
+  @@unique([roundId, voterId], name: "roundIdVoterId")
+  @@index([candidateId])
+  @@index([voterId])
+}
+
+/// A horse in the Hall of Fame, with the date it joined.
+model HallOfFameInduction {
+  id         Int             @id @default(autoincrement())
+  horseId    Int             @unique
+  horse      Horse           @relation(fields: [horseId], references: [id], onDelete: Cascade)
+  roundId    Int             @unique
+  round      HallOfFameRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  inductedAt DateTime
+}

@@ -163,7 +163,7 @@ export function getPayWeekStart(now = new Date()) {
  * billed and who may enter grace; each groom's fee is their star level's price,
  * whatever horses they are working. Retired grooms are excluded: `retired: false` — a
  * retired groom keeps its `userId` so the player can still read their history
- * (see the field comment in schema.prisma), and billing them would be charging
+ * (see the field comment in the Prisma schema), and billing them would be charging
  * for a career that has ended.
  *
  * Equoria-icqqm — PAY-WEEK IDEMPOTENCY: a re-run in the same pay week is a

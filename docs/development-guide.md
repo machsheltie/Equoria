@@ -94,7 +94,7 @@ Local runs also check free memory first. `test:backend:targeted` needs 1536 MB f
 | Root commands and Node floor   | `package.json`                                           |
 | Backend commands/dependencies  | `backend/package.json`                                   |
 | Frontend commands/dependencies | `frontend/package.json`                                  |
-| Database schema                | `packages/database/prisma/schema.prisma`                 |
+| Database schema                | `packages/database/prisma/` (multi-file schema)          |
 | Database history               | `packages/database/prisma/migrations/`                   |
 | Environment variables          | `backend/.env.example`, `frontend/.env.example`          |
 | CI                             | `.github/workflows/`                                     |

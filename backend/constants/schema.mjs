@@ -223,7 +223,7 @@ export const breedingLimits = {
  * Owner rulings (Stacey, 2026-10-02 / 2026-10-15): the stallion's owner
  * chooses whether he stands at stud and whether at Public Stud (bookings go
  * through automatically) or Private Stud (requests wait for approval).
- * 'Not at Stud' is the column default (schema.prisma Horse.studStatus).
+ * 'Not at Stud' is the column default (Prisma schema Horse.studStatus).
  */
 export const studStatuses = Object.freeze({
   none: 'Not at Stud',

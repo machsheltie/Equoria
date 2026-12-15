@@ -59,7 +59,7 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:ci_test_pg_strong_pass_42@localhost:5432/equoria_test
           NODE_ENV: test
-        run: npx prisma migrate deploy --schema=prisma/schema.prisma
+        run: npx prisma migrate deploy --schema=prisma
 
       - name: Run httpOnly cookie authentication tests
         working-directory: backend
@@ -289,7 +289,7 @@ jobs:
 
       - name: Run database migrations
         working-directory: packages/database
-        run: npx prisma migrate deploy --schema=prisma/schema.prisma
+        run: npx prisma migrate deploy --schema=prisma
 
       - name: Seed breed profiles
         # The server refuses to start when no breed has a profile in

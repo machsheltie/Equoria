@@ -2,7 +2,7 @@
  * Outage time-back: the DateTime rulebook matches the schema (Equoria-89c8x,
  * Equoria-t6d58, docs/features/admin-time-back.md invariant 7).
  *
- * Every DateTime field in packages/database/prisma/schema.prisma must sit in
+ * Every DateTime field in packages/database/prisma/ must sit in
  * exactly one list of timeBackClassification.mjs, and every listed field must
  * still be a DateTime field in the schema. A new date column that nobody
  * classified would otherwise be silently left alone by every time-back.
@@ -17,7 +17,7 @@
  *
  * The schema is read through Prisma's own parser (the get_dmmf export of the
  * schema WebAssembly module the installed Prisma CLI ships and runs for
- * `prisma generate`), on this checkout's schema file. The generated client's
+ * `prisma generate`), on this checkout's composed schema. The generated client's
  * Prisma.dmmf is not used: the client is shared between worktrees and can be
  * generated from another branch's schema.
  */
@@ -35,10 +35,11 @@ import {
   dateTimeClassification,
 } from '../services/timeBackClassification.mjs';
 import { movedFieldRules } from '../services/timeBackRules.mjs';
+import { readPrismaSchema } from '../../../../scripts/lib/prismaSchemaFiles.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const databasePackage = path.join(repoRoot, 'packages', 'database');
-const schemaPath = path.join(databasePackage, 'prisma', 'schema.prisma');
+const schemaDir = path.join(databasePackage, 'prisma');
 
 /** The exports of Prisma's schema module this loader calls. */
 const neededExports = Object.freeze([
@@ -156,7 +157,7 @@ describe('time-back DateTime rulebook matches the schema (Equoria-89c8x)', () =>
   let schemaDateTimeColumns;
 
   beforeAll(() => {
-    const dmmf = prismaSchemaDmmf(readFileSync(schemaPath, 'utf8'));
+    const dmmf = prismaSchemaDmmf(readPrismaSchema(schemaDir));
     schemaDateTimeColumns = new Map(
       dmmf.datamodel.models.flatMap(model => {
         const idFields = model.fields.filter(field => field.isId);

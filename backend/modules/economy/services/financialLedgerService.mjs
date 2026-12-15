@@ -310,7 +310,7 @@ export async function debitSystemAccountOrThrow(
 // RETIRED here. They were the last remaining `$executeRawUnsafe` callsite in
 // this service. Per Equoria-kz86s (2026-06-01) the function was already dead on
 // every production code path — the `user_transactions` table is migration-owned
-// (`20260414000000_add_user_transactions`) and modelled in schema.prisma
+// (`20260414000000_add_user_transactions`) and modelled in the Prisma schema
 // (`model UserTransaction`); the request-path writers (`recordTransaction`,
 // `recordTransactionTx`, `getTransactionsForUser`) all assume the migration ran
 // and never called it. The only remaining caller was the idempotency unit test,

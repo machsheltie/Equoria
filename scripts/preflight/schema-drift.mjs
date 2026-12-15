@@ -6,13 +6,13 @@
  * (deleted by fee265d07, its dead CI step removed by a22ac438f) queried
  * `information_schema.columns` and `pg_indexes` against a LIVE database and
  * exited 1 when an object was missing. Its coverage was ONE table plus two
- * `horses` columns. The justification for deleting it — "all declared in
- * schema.prisma and enforced by migrate deploy" — swapped what SHOULD exist
+ * `horses` columns. The justification for deleting it — "all declared in the
+ * Prisma schema directory and enforced by migrate deploy" — swapped what SHOULD exist
  * for what DOES exist. That substitution is the thing this file refuses to
  * make.
  *
  * WHAT IT ASSERTS. The assertion is about the live database and nothing else.
- * `schema.prisma` is never parsed here and never treated as evidence. The
+ * Prisma schema directory is never parsed here and never treated as evidence. The
  * expected catalog is produced by REPLAYING the migration chain into a
  * freshly created, disposable reference database and then reading THAT
  * database's catalog — so the declaration is itself a live Postgres catalog,
@@ -35,8 +35,8 @@
  *
  * WHAT IS **NOT** COMPARED, so nobody reads a passing run as total schema
  * coverage: enum TYPES and their LABELS (columns record only `udt_name`, so
- * adding or dropping an enum value is invisible — six `enum` blocks exist in
- * schema.prisma); view BODIES (a view's presence shows in `tables`, its
+ * adding or dropping an enum value is invisible — enum blocks exist in the
+ * Prisma schema directory); view BODIES (a view's presence shows in `tables`, its
  * definition does not); triggers; functions and procedures; sequence
  * parameters (only the `nextval(...)` default text is seen); extensions;
  * collations and domains; ownership, grants and RLS policies; column ORDINAL
@@ -79,7 +79,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const repoRoot = path.resolve(HERE, '..', '..');
 const dbPackage = path.join(repoRoot, 'packages', 'database');
-const schemaPath = path.join(dbPackage, 'prisma', 'schema.prisma');
+const schemaPath = path.join(dbPackage, 'prisma');
 const prismaCli = path.join(dbPackage, 'node_modules', 'prisma', 'build', 'index.js');
 const optimizationService = path.join(
   repoRoot,
@@ -94,7 +94,7 @@ export const referenceDbPrefix = 'equoria_schema_ref_';
 /**
  * The four catalog sections, each read from the LIVE connection it is handed.
  * `information_schema` / `pg_catalog` only — no Prisma bookkeeping, no
- * schema.prisma, no migration-directory listing.
+ * Prisma schema directory, no migration-directory listing.
  *
  * `_prisma_migrations` is excluded from `tables`/`columns` because its shape is
  * Prisma's own and its presence is already proven by `migrate deploy`; every
@@ -178,7 +178,7 @@ export async function readCatalog(query) {
  *
  * An empty list means every extra index in the live database is drift, with no
  * exceptions. Do not add an entry to make a red run green; the index either
- * belongs in `schema.prisma` and a migration, or it should not exist.
+ * belongs in the Prisma schema directory and a migration, or it should not exist.
  */
 export const runtimeCreatedIndexAllowlist = Object.freeze([]);
 

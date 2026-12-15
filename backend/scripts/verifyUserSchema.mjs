@@ -105,7 +105,9 @@ async function verifyUserSchema() {
       error.message.includes('field')
     ) {
       logger.error('\n💡 Possible Issues:');
-      logger.error('- Missing one or more columns in the users table as defined in schema.prisma');
+      logger.error(
+        '- Missing one or more columns in the users table as defined in the Prisma schema',
+      );
       logger.error('- Incorrect column types (e.g., INTEGER vs. TEXT, JSON vs. JSONB)');
       logger.error(
         '- Database migration (`npx prisma migrate dev`) may not have run successfully or is pending.',

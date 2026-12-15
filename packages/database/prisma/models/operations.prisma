@@ -1,0 +1,489 @@
+
+
+// ── Staff Marketplace State ────────────────────────────────────────────────────
+// Persists per-user marketplace offers and refresh state across server restarts.
+
+model StaffMarketplaceState {
+  id           Int      @id @default(autoincrement())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// 'groom' | 'rider' | 'trainer'
+  staffType    String
+  /// JSON array of currently available staff offers
+  offers       Json     @default("[]")
+  lastRefresh  DateTime @default(now())
+  refreshCount Int      @default(0)
+
+  @@unique([userId, staffType], name: "userIdStaffType")
+  @@map("staff_marketplace_state")
+}
+
+// ── Equoria-9wby: Persistent CronRunLog ────────────────────────────────────────
+// Cross-restart history of cron job executions. Complements the in-memory
+// heartbeat (CronJobService.heartbeats) added in Equoria-0elk by giving the
+// owner-only Steward's Office job health read, GET
+// /api/v1/staff/server-health/job-health (owner ruling q158, Equoria-s6cd0;
+// it replaced the retired /api/admin/cron/health), a queryable last-N runs view
+// per job that survives process restarts.
+//
+// Written by CronJobService.runWithHeartbeat() on every cycle (success + error)
+// — one row per cycle, status = 'success' | 'error'. Aggregated summary
+// counters (horsesProcessed, birthdaysFound, etc.) come from each job
+// handler's return payload via summarizeResult() — see backend/services/cronJobs.mjs,
+// which delegates both to CronJobMonitor (backend/services/jobs/cronJobMonitor.mjs).
+
+model CronRunLog {
+  id                    Int      @id @default(autoincrement())
+  jobName               String
+  startedAt             DateTime
+  finishedAt            DateTime?
+  /// 'success' | 'error' | 'skipped-locked' (Equoria-iot0h: skipped-locked is
+  /// recorded when the replica lost a pg_try_advisory_xact_lock race and
+  /// yielded to a peer replica that ran the side-effect) | 'skipped-held'
+  /// (Equoria-puj1e.5: the owner held nightly jobs, GameControl.jobsHeld).
+  status                String
+  horsesProcessed       Int?
+  birthdaysFound        Int?
+  milestonesEvaluated   Int?
+  electionsOpened       Int?
+  electionsClosed       Int?
+  errorsCount           Int?
+  errorMessage          String?
+  /// Full handler summary payload as JSONB for forward-compat (new counters
+  /// surface here without a schema change).
+  summary               Json?
+  createdAt             DateTime @default(now())
+
+  @@index([jobName, startedAt(sort: Desc)])
+  @@index([status])
+  @@map("cron_run_logs")
+}
+
+// ── Equoria-jw10w: DB-backed security audit trail (OWASP A09) ──────────────────
+// Tamper-evident, queryable, retained audit trail for sensitive mutating
+// operations. `userId` is a SOFT reference (no FK relation) on purpose: audit
+// records must survive user deletion for forensic/compliance reasons — a
+// cascading delete would let an attacker erase their own trail by deleting
+// their account. Written best-effort/fail-soft by storeAuditLog(); an audit
+// write failure must never break the underlying request.
+model AuditLog {
+  id           Int      @id @default(autoincrement())
+  /// Soft reference to User.id (uuid). Nullable for unauthenticated events
+  /// (e.g. failed login). NOT a Prisma relation by design (see above).
+  userId       String?
+  /// Operation classifier, e.g. 'authentication', 'transaction', 'breeding',
+  /// 'training', 'adminOperation', or 'mutation' for the generic global path.
+  action       String
+  /// Logical resource touched, derived from the request path's first segment.
+  resource     String?
+  /// Resource identifier when the route carries one (best-effort).
+  resourceId   String?
+  method       String
+  path         String
+  statusCode   Int
+  ip           String?
+  userAgent    String?
+  /// true when statusCode < 400.
+  success      Boolean
+  /// Sanitized request context (body/params/query with secrets redacted).
+  metadata     Json?
+  createdAt    DateTime @default(now())
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@index([action])
+  @@map("audit_logs")
+}
+
+// ── Equoria-zr9kl: persisted API-documentation coverage snapshots ──────────────
+// Each row is a point-in-time snapshot of the OpenAPI documentation coverage
+// metrics. Persisting a series of these is what lets the /api/docs/analytics
+// route compute a REAL coverage/quality trend (improving / declining / stable)
+// instead of the honest not-tracked placeholder it returns when fewer than two
+// snapshots exist. Snapshots are recorded via
+// apiDocumentationService.recordCoverageSnapshot(); the recording cadence
+// (scheduled cron) is a deferred follow-up — the persistence model + the
+// derive-trend-from-history function are the in-scope slice.
+model DocCoverageSnapshot {
+  id                  Int      @id @default(autoincrement())
+  /// When the snapshot was captured.
+  capturedAt          DateTime @default(now())
+  /// Documentation coverage percentage (0–100) at capture time.
+  coveragePct         Float
+  /// Computed quality score (0–100) at capture time.
+  qualityScore        Int
+  /// Total endpoints present in the spec at capture time.
+  totalEndpoints      Int
+  /// Endpoints considered fully documented at capture time.
+  documentedEndpoints Int
+
+  @@index([capturedAt(sort: Desc)])
+  @@map("doc_coverage_snapshots")
+}
+
+/// Permanent staff action log: rows are never deleted. actorId is the acting
+/// account's ID with no foreign key, so erasing that account keeps its entries
+/// (Equoria-2yugk).
+model StaffActionLog {
+  id         Int             @id @default(autoincrement())
+  actorId    String
+  actorRole  String
+  capability String
+  targetType String
+  targetId   String?
+  reason     String?
+  before     Json?
+  after      Json?
+  outcome    String // succeeded | failed
+  error      String?
+  reversesId Int?            @unique
+  reverses   StaffActionLog? @relation("StaffActionReversal", fields: [reversesId], references: [id])
+  reversedBy StaffActionLog? @relation("StaffActionReversal")
+  createdAt  DateTime        @default(now())
+
+  @@index([actorId, createdAt(sort: Desc)])
+  @@index([targetType, targetId])
+  @@index([capability])
+  @@map("staff_action_log")
+}
+
+/// The durable nightly-job hold (Equoria-puj1e.5, owner ruling q377). One row,
+/// id 1; no row means jobs run. Every scheduled job reads it before each run, so a
+/// hold survives a restart. Held and released only by the owner, in the staff log.
+model GameControl {
+  id       Int       @id @default(1)
+  jobsHeld Boolean   @default(false)
+  heldAt   DateTime?
+  heldById String?
+  reason   String?
+  updatedAt DateTime @updatedAt
+
+  @@map("game_control")
+}
+
+/// One outage given back (Equoria-puj1e.5, docs/features/admin-time-back.md): the
+/// window, who applied it, and when it was undone. Permanent, like the staff log.
+model TimeBack {
+  id            Int              @id @default(autoincrement())
+  windowStart   DateTime
+  windowEnd     DateTime
+  pauseSeconds  Int
+  appliedById   String
+  appliedAt     DateTime         @default(now())
+  applyLogId    Int?
+  summary       Json
+  reversedAt    DateTime?
+  reversedById  String?
+  reverseLogId  Int?
+  reverseSummary Json?
+  changes       TimeBackChange[]
+  owedWeeklyRewards WeeklyRewardOwed[]
+
+  @@index([windowStart, windowEnd])
+  @@map("time_backs")
+}
+
+/// Every field value a time-back changed (table, row, field, old, new), so the
+/// undo restores exactly what it wrote and nothing a player changed since.
+model TimeBackChange {
+  id         Int      @id @default(autoincrement())
+  timeBackId Int
+  timeBack   TimeBack @relation(fields: [timeBackId], references: [id], onDelete: Restrict)
+  tableName  String
+  rowId      String
+  field      String
+  oldValue   Json?
+  newValue   Json?
+
+  @@index([timeBackId, tableName, field])
+  /// The already-given-back lookup: the marks on one row across all time-backs (Equoria-tosyd).
+  @@index([tableName, field, rowId])
+  @@map("time_back_changes")
+}
+
+/// One career week a weekly staff pass added to one groom, rider or trainer
+/// (Equoria-puj1e.5, Codex r2 #2/#3). Written in the same statement or
+/// transaction as the increment, so it exists exactly when the week was added;
+/// a time-back gives back only these weeks. Raw SQL only (no client reads).
+model StaffCareerTick {
+  id        Int      @id @default(autoincrement())
+  /// 'groom' | 'rider' | 'trainer'
+  staffKind String
+  staffId   Int
+  tickedAt  DateTime
+
+  @@index([staffKind, tickedAt])
+  @@map("staff_career_ticks")
+}
+
+/// Since when staff_career_ticks holds every career week added (one row, id 1,
+/// written by the migration that created the ledger). A time-back window that
+/// starts earlier cannot prove which staff aged, so it leaves the counters alone.
+model StaffCareerTickLedger {
+  id            Int      @id @default(1)
+  completeSince DateTime
+
+  @@map("staff_career_tick_ledger")
+}
+
+model StaffCheckinCode {
+  id        Int       @id @default(autoincrement())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  // Set when a password, email or role change cancels the code (q261, Equoria-8pzlg):
+  // a retired code never checks in, whatever the clock says.
+  retiredAt DateTime?
+  /// What the code is for (Equoria-puj1e.5, owner ruling q378): 'checkin' for the
+  /// browser check-in, or a one-time fresh code for one owner action
+  /// ('timeBackApply', 'timeBackUndo'). A code only ever works for its own purpose.
+  purpose   String    @default("checkin")
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([userId, purpose, createdAt(sort: Desc)])
+  // Retention purge (STAFF-CR-18): used or expired more than 1 day ago.
+  @@index([usedAt])
+  @@index([expiresAt])
+  @@map("staff_checkin_codes")
+}
+
+model StaffTrustedDevice {
+  id        Int       @id @default(autoincrement())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  // Retention purge (STAFF-CR-18): revoked or expired more than 30 days ago.
+  @@index([revokedAt])
+  @@index([expiresAt])
+  @@map("staff_trusted_devices")
+}
+
+model StaffTicket {
+  id         Int                @id @default(autoincrement())
+  /// Null once the filing account is erased (Equoria-2yugk): "a former steward".
+  filedById  String?
+  filedBy    User?              @relation("StaffTicketFiler", fields: [filedById], references: [id], onDelete: SetNull)
+  targetType String // user | post | horse | show
+  targetId   String
+  category   String
+  note       String
+  status     String             @default("open") // open | inProgress | resolved | declined
+  replies    StaffTicketReply[]
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([filedById])
+  @@map("staff_tickets")
+}
+
+/// The owner's "File for Claude Code" (Equoria-brh8c, owner rulings q158, q234): a
+/// redacted Diagnose report waiting to become an issue in the game's issue list.
+/// scripts/import-owner-filings.mjs creates the issue and sets beadId + importedAt.
+/// filingKey makes filing idempotent (one row per failure filed). filedById has no
+/// foreign key on purpose: the owner's account id, kept as written.
+model OwnerFiling {
+  id         Int       @id @default(autoincrement())
+  filingKey  String    @unique
+  /// show | payroll | server
+  kind       String
+  title      String
+  report     String
+  filedById  String?
+  beadId     String?
+  importedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([importedAt, id])
+  @@map("owner_filings")
+}
+
+model StaffTicketReply {
+  id        Int         @id @default(autoincrement())
+  ticketId  Int
+  ticket    StaffTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  /// Null once the author's account is erased (Equoria-2yugk): "a former steward".
+  authorId  String?
+  author    User?       @relation("StaffTicketReplyAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  body      String
+  createdAt DateTime    @default(now())
+
+  @@index([ticketId, createdAt])
+  @@map("staff_ticket_replies")
+}
+
+/// Durable outgoing email (STAFF-CR-10). A row is written in the same
+/// transaction as the event it announces and delivered by the email-outbox
+/// worker, which retries with backoff and ends a row as `failed` after its
+/// last attempt. A recipient's rows go when the account is deleted.
+model EmailOutbox {
+  id             Int       @id @default(autoincrement())
+  /// One row per event and recipient, e.g. "staffTicket:<ticketId>:<userId>".
+  idempotencyKey String    @unique
+  recipientId    String
+  recipient      User      @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  templateKey    String // staffTicket
+  payload        Json
+  status         String    @default("pending") // pending | sending | sent | failed | cancelled
+  attempts       Int       @default(0)
+  nextAttemptAt  DateTime  @default(now())
+  /// When the current attempt was claimed; a claim older than the lease is retaken.
+  claimedAt      DateTime?
+  lastError      String?
+  sentAt         DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([status, nextAttemptAt])
+  // Retention purge: settled rows by status and age (STAFF-CR-10 review).
+  @@index([status, updatedAt])
+  @@index([recipientId])
+  @@map("email_outbox")
+}
+
+/// One month's theme (Equoria-m1wpx, owner rulings 2026-12-11 Q-DESK-570..589). A month
+/// that is not published starts no weekly task week and opens no theme shows (Q-DESK-588),
+/// so a weekly set can only point at a theme row. `status` is 'draft' or 'published'
+/// (CHECK). The unique (id, monthKey) is the target of the theme shows' composite key.
+model SeasonalTheme {
+  id             Int                 @id @default(autoincrement())
+  /// Eastern 'YYYY-MM' (CHECK).
+  monthKey       String              @unique
+  name           String
+  story          String?
+  status         String              @default("draft")
+  publishedAt    DateTime?
+  publishedById  String?
+  publishedBy    User?               @relation("SeasonalThemePublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  items          SeasonalThemeItem[]
+  weeklyTaskSets WeeklyTaskSet[]
+
+  @@unique([id, monthKey])
+}
+
+/// A tack piece that belongs to a month's theme. `itemId` is a catalog tack id.
+model SeasonalThemeItem {
+  id      Int           @id @default(autoincrement())
+  themeId Int
+  theme   SeasonalTheme @relation(fields: [themeId], references: [id], onDelete: Restrict)
+  itemId  String
+
+  @@unique([themeId, itemId])
+}
+
+/// One week's shared task list (Q-DESK-571), created when its month's theme is published.
+/// The reward is one piece of the month's theme tack Stacey chose for the week
+/// (Q-DESK-579, tack only). A reward can be claimed until `claimClosesAt`, the end of the
+/// following week (Q-DESK-580); an outage moves a deadline still ahead (Q-DESK-581).
+model WeeklyTaskSet {
+  id            Int                    @id @default(autoincrement())
+  /// Eastern 'YYYY-MM-DD' of the week's Monday (CHECK), one set per week.
+  weekKey       String                 @unique
+  themeId       Int
+  theme         SeasonalTheme          @relation(fields: [themeId], references: [id], onDelete: Restrict)
+  /// Tasks that must be done to earn the reward (any four of five, Q-DESK-573).
+  unlockCount   Int
+  baselineRule  String
+  rewardItemId  String
+  claimClosesAt DateTime
+  poolVersion   String
+  createdAt     DateTime               @default(now())
+  tasks         WeeklyTask[]
+  completions   WeeklyTaskCompletion[]
+  claims        WeeklyRewardClaim[]
+  owedRewards   WeeklyRewardOwed[]
+}
+
+/// One of a week's tasks. `kind` is a weekly task catalog kind, `taskClass` 'baseline' or 'extra'.
+model WeeklyTask {
+  id        Int                  @id @default(autoincrement())
+  setId     Int
+  set       WeeklyTaskSet        @relation(fields: [setId], references: [id], onDelete: Restrict)
+  position  Int
+  kind      String
+  target    Int
+  taskClass String
+  progress  WeeklyTaskProgress[]
+
+  @@unique([setId, position])
+  @@unique([setId, kind])
+}
+
+/// One distinct thing a player did toward a task (the recorder's only write). `subjectKey`
+/// makes repeating the same thing count once; `occurredAt` is the instant that decides the
+/// week (a top-three finish carries the instant its results came in, Q-DESK-577).
+/// Append-only and permanent.
+model WeeklyTaskProgress {
+  id         Int        @id @default(autoincrement())
+  taskId     Int
+  task       WeeklyTask @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  userId     String
+  user       User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  subjectKey String
+  occurredAt DateTime
+  createdAt  DateTime   @default(now())
+
+  @@unique([taskId, userId, subjectKey])
+  @@index([userId, taskId])
+}
+
+/// A player reached the unlock count for a week. Append-only and permanent.
+model WeeklyTaskCompletion {
+  id          Int           @id @default(autoincrement())
+  setId       Int
+  set         WeeklyTaskSet @relation(fields: [setId], references: [id], onDelete: Restrict)
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  completedAt DateTime
+
+  @@unique([setId, userId])
+}
+
+/// A player's claimed weekly reward. `id` has no database default: the claim writer
+/// generates it before the grant and writes it into the granted record's provenance.
+model WeeklyRewardClaim {
+  id                String        @id
+  setId             Int
+  set               WeeklyTaskSet @relation(fields: [setId], references: [id], onDelete: Restrict)
+  userId            String
+  user              User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  rewardItemId      String
+  inventoryRecordId String
+  claimedAt         DateTime      @default(now())
+  /// Set when the claim paid an outage-owed reward (Q-DESK-581); one claim per owed row.
+  owedRewardId      Int?          @unique
+  owedReward        WeeklyRewardOwed? @relation(fields: [owedRewardId], references: [id], onDelete: Restrict)
+
+  @@unique([setId, userId])
+}
+
+/// A weekly reward owed to a player for a week an outage covered completely (Q-DESK-581 A),
+/// written by the time-back apply and removed by its undo while unclaimed. No progress is
+/// invented: the claim pays the set's stored reward without the unlock count or the deadline.
+/// A claimed row is referenced by its claim (Restrict), so the database refuses to delete it.
+model WeeklyRewardOwed {
+  id         Int                @id @default(autoincrement())
+  setId      Int
+  set        WeeklyTaskSet      @relation(fields: [setId], references: [id], onDelete: Restrict)
+  userId     String
+  user       User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  timeBackId Int
+  timeBack   TimeBack           @relation(fields: [timeBackId], references: [id], onDelete: Restrict)
+  createdAt  DateTime           @default(now())
+  claim      WeeklyRewardClaim?
+
+  @@unique([setId, userId])
+  @@index([timeBackId])
+  @@index([userId])
+}

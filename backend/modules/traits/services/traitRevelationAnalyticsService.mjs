@@ -1,7 +1,7 @@
 /**
  * Trait Revelation Analytics Service (Equoria-yznve)
  *
- * Aggregates the queryable TraitHistoryLog (schema.prisma:840) into admin-facing
+ * Aggregates the queryable TraitHistoryLog (Prisma schema) into admin-facing
  * revelation statistics: counts by traitName, by definitional category
  * (positive / negative / unknown), by day, plus a grand total. This is the
  * aggregate surface originally requested by the now-archived daily trait

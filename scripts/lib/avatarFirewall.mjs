@@ -29,6 +29,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { readPrismaSchema } from './prismaSchemaFiles.mjs';
 import {
   stripComments,
   importSites,
@@ -332,9 +333,9 @@ export function checkAvatarFirewall({ repoRoot, seamFiles = reviewedSeamFiles })
 
   // 5. Schema: the one relation field.
   let relationFields = new Set();
-  const schemaPath = path.join(repoRoot, 'packages', 'database', 'prisma', 'schema.prisma');
-  if (fs.existsSync(schemaPath)) {
-    const schema = fs.readFileSync(schemaPath, 'utf8');
+  const schemaDir = path.join(repoRoot, 'packages', 'database', 'prisma');
+  const schema = readPrismaSchema(schemaDir);
+  if (schema.length > 0) {
     relationFields = relationFieldNames(schema);
     const fieldOfType = [];
     for (const model of schema.matchAll(/^model\s+(\w+)\s*\{([\s\S]*?)^\}/gm)) {
@@ -358,7 +359,7 @@ export function checkAvatarFirewall({ repoRoot, seamFiles = reviewedSeamFiles })
       !fieldOfType[0].optional;
     if (!ok) {
       violations.push(
-        `R6 packages/database/prisma/schema.prisma:1 User.attireEntries AttireEntry[] must be the only field of type AttireEntry outside its own model (found: ${fieldOfType.map((f) => `${f.model}.${f.name}`).join(', ') || 'none'})`
+        `R6 packages/database/prisma/:1 User.attireEntries AttireEntry[] must be the only field of type AttireEntry outside its own model (found: ${fieldOfType.map((f) => `${f.model}.${f.name}`).join(', ') || 'none'})`
       );
     }
   }

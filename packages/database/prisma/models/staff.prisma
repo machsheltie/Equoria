@@ -1,0 +1,452 @@
+
+
+model Groom {
+  /// Unique identifier for each groom
+  id                Int                @id @default(autoincrement())
+  /// Name of the groom
+  name              String
+  /// Experience points for progression system
+  experience        Int                @default(0)
+  /// Star level (owner ruling 2026-10-28, Equoria-nawn5): rookie | novice | intermediate |
+  /// advanced | expert (1-5 stars). New grooms start at Rookie; the
+  /// price comes from it (backend/constants/staffLevels.mjs). The allowed words are a CHECK
+  /// constraint in migration 20261028120000_staff_star_levels.
+  starLevel         String             @default("rookie")
+  /// Canonical groom personality. Enforced by grooms_personality_check.
+  personality       String
+  /// Session rate (per session, not hourly)
+  sessionRate       Decimal            @default(15.0) @db.Decimal(10, 2)
+  /// Availability schedule
+  availability      Json               @default("{}")
+  /// Biography
+  bio               String?
+  /// Image URL
+  imageUrl          String?
+  /// Active status
+  isActive          Boolean            @default(true)
+  /// Hire date
+  hiredDate         DateTime           @default(now())
+  /// Career progression tracking
+  careerWeeks       Int                @default(0)
+  /// Equoria-ypb7d — the age this groom was when they entered the game, drawn
+  /// once, uniformly from 18..24 inclusive, and never recomputed.
+  ///
+  /// The groom's CURRENT age is `startAge + careerWeeks`. `careerWeeks` already
+  /// advances by one per weekly career pass, and one weekly pass is one
+  /// game-year on Equoria's clock (1 real week = 1 game-year — see
+  /// backend/utils/horseAge.mjs, which horses age on). So this column supplies
+  /// the offset that counter was missing; it does NOT introduce a second age
+  /// counter or a second clock. Read it through
+  /// `groomAgeService.groomAgeYears()` rather than adding the two by hand.
+  ///
+  /// NULLABLE because migration 20260909120000_ypb7d_groom_age_and_engagement
+  /// performs no backfill; the weekly career pass draws one idempotently
+  /// (`ensureStartAge`). A groom with a NULL startAge has no known age and is
+  /// therefore NOT retired by the age rule until that pass has run.
+  ///
+  /// NOT SECRET — unlike `retirementSchedule` below. This is a character
+  /// attribute like `personality` or `bio`; only the RETIREMENT age is hidden.
+  /// The range 18..24 is also enforced by the `grooms_start_age_range` CHECK
+  /// constraint, which Prisma cannot express — see that migration's NOTES.md.
+  startAge          Int?
+  /// Equoria-ypb7d — the start of the pay week (Monday 00:00 UTC, see
+  /// groomSalaryService.getPayWeekStart) whose weekly fee the engaging player
+  /// could not pay.
+  ///
+  /// NULL  = the engagement is paid up.
+  /// SET   = the groom is inside the player's one-week grace period: still on
+  ///         that player's staff, but barred from grooming
+  ///         (`checkGroomMayWork` in groomEngagementService.mjs).
+  ///
+  /// When a STRICTLY LATER pay week arrives with this still set, a full week
+  /// has gone unpaid and the weekly fee pass releases the groom to the
+  /// grooms-for-hire pool. Cleared the moment the fee is paid.
+  feeUnpaidSince    DateTime?
+  /// Retirement status
+  retired           Boolean            @default(false)
+  /// Reason for retirement
+  retirementReason  String?
+  /// When the groom retired
+  retirementTimestamp DateTime?
+  /// Equoria-ypb7d — the player whose STAFF this groom is currently on. This is
+  /// an ENGAGEMENT, not ownership: per the owner's ruling of 2026-09-09,
+  /// "players never own grooms. If anyone owns them, Equoria does. They are free
+  /// agents." NULL therefore means free agent, and a groom released for
+  /// non-payment has this set back to NULL so any player may hire them.
+  ///
+  /// It stays the LIVE pointer (the roster cap counts it, `requireOwnership`
+  /// resolves it, and ~20 reads select it); `GroomEngagement` is its HISTORY, in
+  /// the same relationship `GroomAssignmentLog` has to `GroomAssignment`.
+  ///
+  /// Retirement deliberately does NOT clear it — a retired groom is excluded
+  /// from work and from the hire pool by `retired`, and keeping the pointer is
+  /// what lets a player still read their retired grooms
+  /// (`getUserGrooms`).
+  userId            String?
+  /// Timestamps
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  groomAssignments    GroomAssignment[]
+  groomInteractions   GroomInteraction[]
+  groomSalaryPayments GroomSalaryPayment[]
+  traitHistoryLogs    TraitHistoryLog[]
+  groomHorseSynergies GroomHorseSynergy[]
+  groomAssignmentLogs GroomAssignmentLog[]
+  /// Equoria-mwjst: conformation entries this groom presents at settlement.
+  showEntries         ShowEntry[]
+  /// Equoria-m9lz1: the game's HIDDEN retirement schedule for this groom.
+  /// Deliberately a separate table, not a column on `grooms`: the retirement
+  /// age must not be discoverable until the week it takes effect, and a
+  /// scalar column would be returned by every bare
+  /// `prisma.groom.findMany()` / `findUnique()` in the codebase (there are
+  /// ~20 such reads, several of which serialize the whole row to the player).
+  /// As a relation it is structurally absent from every groom response unless
+  /// a caller explicitly `include`s it — which only the retirement service does.
+  /// DO NOT add `include: { retirementSchedule: true }` to a player-facing read.
+  retirementSchedule  GroomRetirementSchedule?
+  /// The groom's hidden growth profile (owner rulings 2026-10-28, q160/q177; Equoria-xlw03).
+  /// Its own table so no groom read can serialise the unrevealed items.
+  growthProfile       GroomGrowthProfile?
+  /// Equoria-ypb7d: the record of every player who has hired this groom. At most
+  /// one row has `endedAt = null` (partial unique index).
+  engagements         GroomEngagement[]
+  retiredGroomLegacies GroomLegacyLog[] @relation("RetiredGroomLegacy")
+  legacyGroomMentors  GroomLegacyLog[] @relation("LegacyGroomMentor")
+  user                User?              @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([experience])
+  @@index([careerWeeks])
+  @@index([retired])
+  @@index([retired, careerWeeks])
+  @@map("grooms")
+}
+
+/// Equoria-m9lz1 — the game's hidden retirement schedule for one groom.
+///
+/// The owner's ruling (2026-09-08): "Grooms retire automatically at a randomly
+/// selected age by the game. They can retire any time between age 50-65 and
+/// that is not known until the week they retire."
+///
+/// WHY A TABLE AND NOT A COLUMN ON `grooms`
+///   The hiding requirement is the whole point. A scalar on `grooms` would be
+///   emitted by every bare `prisma.groom.findMany()` / `findUnique()` in the
+///   repository, and several of those responses are serialized straight to the
+///   player (groomRosterController, groomHandlerController,
+///   horseOverviewController, …). A 1:1 relation is absent
+///   from all of them by construction: Prisma returns a relation only when the
+///   caller explicitly `include`s or `select`s it. The single reader is
+///   backend/modules/grooms/services/groomRetirementService.mjs.
+///
+/// WHAT `retirementAge` IS MEASURED IN
+///   The same unit as `Groom.careerWeeks` — one tick per weekly career
+///   progression pass, which on Equoria's clock (1 real week = 1 game-year;
+///   see backend/utils/horseAge.mjs) is one game-year of the groom's working
+///   life. It replaces the old fixed `MANDATORY_RETIREMENT_WEEKS = 104`
+///   threshold with a per-groom value drawn once from 50..65 inclusive.
+///
+/// RANGE ENFORCEMENT
+///   `retirementAge BETWEEN 50 AND 65` is a CHECK constraint created in raw SQL
+///   by migration 20260908180000_m9lz1_groom_retirement_schedule. Prisma cannot
+///   express a CHECK constraint, so it lives only in that migration — the same
+///   posture 20260907120000_kccmt_partial_unique_active_staff_assignments took
+///   for its partial unique indexes. Do not "restore" it here.
+///
+/// OPERATOR NOTES, AND WHY THEY ARE NOT IN THE MIGRATION
+///   That migration has been applied, so its bytes are load-bearing: Prisma
+///   hashes the raw file and editing it — comments included — breaks
+///   `prisma migrate dev` for every database that applied the old bytes. Apply
+///   instructions, the per-environment status and the "never edit this" rule
+///   therefore live in the migration directory's sibling `NOTES.md`, which
+///   Prisma does not read. Read that before touching the migration.
+model GroomRetirementSchedule {
+  /// One schedule per groom; the groom id IS the primary key.
+  groomId       Int       @id
+  /// The career age at which the game retires this groom. Drawn once,
+  /// uniformly at random from [50, 65] inclusive, and never recomputed.
+  retirementAge Int
+  /// When the one-week retirement notice was sent (null until it is). Claimed
+  /// with a guarded update so the notice is sent exactly once.
+  noticeSentAt  DateTime?
+  /// When the schedule was drawn (at hire for grooms hired after Equoria-m9lz1;
+  /// at the first weekly career pass for grooms that predate it).
+  assignedAt    DateTime  @default(now())
+
+  groom         Groom     @relation(fields: [groomId], references: [id], onDelete: Cascade)
+
+  @@map("groom_retirement_schedules")
+}
+
+/// Equoria-ypb7d — one player's engagement of one groom.
+///
+/// The owner's ruling (2026-09-09): "players never own grooms. If anyone owns
+/// them, Equoria does. They are free agents. They are HIRED by players and
+/// charged a weekly fee. ... If they fail to pay for a groom for a week, the
+/// groom goes back to the Grooms for hire section of the marketplace and can be
+/// hired by other players."
+///
+/// WHAT THIS TABLE IS, AND WHAT IT IS NOT
+///   It is the HISTORY of who has hired whom — the same relationship
+///   `GroomAssignmentLog` has to `GroomAssignment`. It is NOT the live pointer:
+///   that stays `Groom.userId`, because the roster cap counts it,
+///   `requireOwnership('groom')` resolves it, and roughly twenty reads select
+///   it. Splitting the live state would have created a dual-write obligation on
+///   every hire and release, which is a defect this repository has paid for
+///   before. So: `Groom.userId` says who the groom works for now; this table
+///   says who they have worked for, and why each engagement ended.
+///
+/// THE INVARIANT
+///   A groom works for at most ONE player at a time, enforced by the partial
+///   unique index `groom_engagements_active_groomId_key ... WHERE "endedAt" IS
+///   NULL` in migration 20260909120000_ypb7d_groom_age_and_engagement. Prisma
+///   cannot express a partial unique index, so it lives only in that raw SQL —
+///   the same posture 20260907120000_kccmt_partial_unique_active_staff_assignments
+///   took. Do not "restore" it here.
+///
+///   Alongside it, for a groom that is not retired:
+///     `Groom.userId IS NOT NULL`  <=>  an open engagement row exists.
+///   Retirement is the deliberate exception: it closes the engagement but leaves
+///   `Groom.userId` set, so the player can still read their retired grooms.
+///
+/// NO BACKFILL
+///   The 101 grooms that predate this table have none. `ensureEngagement` opens
+///   one idempotently the first time the weekly fee pass bills a groom that
+///   already carries a `userId`, exactly as `ensureRetirementSchedule` does for
+///   the retirement age.
+model GroomEngagement {
+  id        Int       @id @default(autoincrement())
+  groomId   Int
+  userId    String
+  /// When this player hired the groom.
+  startedAt DateTime  @default(now())
+  /// NULL while the engagement is live. Set when the groom leaves this player.
+  endedAt   DateTime?
+  /// Why it ended. Written by the game, never by a request:
+  ///   'feeUnpaid' — a full pay week went unpaid; released to the hire pool.
+  ///   'retirement' — the groom aged out (see groomRetirementService).
+  endReason String?
+
+  groom     Groom     @relation(fields: [groomId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([groomId])
+  @@index([userId])
+  @@map("groom_engagements")
+}
+
+model GroomAssignment {
+  /// Unique identifier for each assignment
+  id                Int                @id @default(autoincrement())
+  /// Assignment period
+  startDate         DateTime           @default(now())
+  endDate           DateTime?
+  /// Status flags
+  isActive          Boolean            @default(true)
+  isDefault         Boolean            @default(false)
+  /// Bond score between groom and foal (0-100)
+  bondScore         Int                @default(0)
+  /// Foreign keys
+  foalId            Int
+  groomId           Int
+  userId            String?
+  /// Timestamps
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  foal              Horse              @relation(fields: [foalId], references: [id], onDelete: Cascade)
+  groom             Groom              @relation(fields: [groomId], references: [id], onDelete: Cascade)
+  user              User?              @relation(fields: [userId], references: [id])
+  groomInteractions GroomInteraction[]
+
+  /// Equoria-kccmt: see the RiderAssignment note. The one-active-assignment-
+  /// per-(groom, horse) rule is the partial unique index
+  /// `groom_assignments_active_foalId_groomId_key ... WHERE "isActive"`,
+  /// created in raw SQL by migration
+  /// 20260907120000_kccmt_partial_unique_active_staff_assignments.
+  /// Equoria-cmw85.35: the plain [foalId] index was kept off the drop list because the only
+  /// other foalId-leading index is the ACTIVE-only partial unique, which cannot serve
+  /// history reads.
+  @@index([foalId])
+  @@index([groomId])
+  /// Equoria-cmw85.25: "My grooms", salary and stats read one player's assignments.
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("groom_assignments")
+}
+
+model GroomInteraction {
+  /// Unique identifier for each interaction
+  id              Int              @id @default(autoincrement())
+  /// Type of interaction
+  interactionType String
+  /// Duration in minutes
+  duration        Int
+  /// Bonding change (-10 to +10)
+  bondingChange   Int              @default(0)
+  /// Quality of interaction
+  quality         String           @default("good")
+  /// Notes
+  notes           String?
+  /// Cost
+  cost            Decimal          @default(0.0) @db.Decimal(10, 2)
+  /// Task type for milestone evaluation
+  taskType        String?
+  /// Quality score for milestone evaluation (0.0-1.0)
+  qualityScore    Float?           @default(0.75)
+  /// Milestone window identifier for grouping interactions
+  milestoneWindowId String?
+  /// 31D-4: Temperament-groom synergy modifier applied to this interaction (e.g. 0.25 = +25%, -0.15 = -15%)
+  synergyModifier Float?           @default(0)
+  /// Foreign keys
+  foalId          Int
+  groomId         Int
+  assignmentId    Int?
+  /// Timestamps
+  timestamp       DateTime         @default(now())
+  createdAt       DateTime         @default(now())
+  assignment      GroomAssignment? @relation(fields: [assignmentId], references: [id])
+  foal            Horse            @relation(fields: [foalId], references: [id], onDelete: Cascade)
+  groom           Groom            @relation(fields: [groomId], references: [id], onDelete: Cascade)
+
+  /// Equoria-cmw85.25: daily care and milestone checks read one foal's interactions in a
+  /// time range. Replaces the plain [foalId] index, which this one covers.
+  @@index([foalId, timestamp])
+  @@index([groomId])
+  @@map("groom_interactions")
+}
+
+model GroomSalaryPayment {
+  /// Unique identifier for each salary payment
+  id          Int      @id @default(autoincrement())
+  /// Groom receiving the payment
+  groomId     Int
+  /// User making the payment
+  userId      String
+  /// Payment amount
+  amount      Int
+  /// Payment date
+  paymentDate DateTime @default(now())
+  /// The pay week this row belongs to: the Eastern (game-clock) Monday that starts the
+  /// week, as 'YYYY-MM-DD' (Equoria-h7518). NULL only on a row written by code from
+  /// before the column existed. The database holds at most ONE 'paid' row per
+  /// (userId, groomId, weekKey, paymentType): a partial unique index that exists only in
+  /// migration SQL (Prisma cannot express a partial index), like the three staff-assignment
+  /// ones. Rows that record a missed week are not limited: one week can be missed more
+  /// than once, and a missed week can be paid later.
+  weekKey     String?
+  /// Type of payment (weeklySalary, bonus, etc.)
+  paymentType String   @default("weeklySalary")
+  /// Payment status (paid, missedInsufficientFunds, etc.)
+  status      String   @default("paid")
+  /// Timestamps
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  /// Relations
+  groom Groom @relation(fields: [groomId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([groomId])
+  @@index([userId])
+  @@index([paymentDate])
+  @@index([userId, paymentDate])
+  @@map("groom_salary_payments")
+}
+
+model GroomHorseSynergy {
+  /// Unique identifier for each synergy record
+  id               Int      @id @default(autoincrement())
+  /// Groom in the relationship
+  groomId          Int
+  /// Horse in the relationship
+  horseId          Int
+  /// Synergy score, the pair's familiarity: 0..100 (a CHECK in
+  /// 20261208090000_groom_pair_score_range, Equoria-zchsq)
+  synergyScore     Int      @default(0)
+  /// Number of sessions worked together
+  sessionsTogether Int      @default(0)
+  /// Last time they were assigned together
+  lastAssignedAt   DateTime @default(now())
+  /// Equoria-40uae (owner ruling Q-DESK-445): this pair is the horse's
+  /// familiarity with the groom. synergyScore is the 0..100 familiarity and
+  /// sessionsTogether the days it has gained (one per "groom horse" press).
+  /// gameDayIndex (Eastern) of the last gain: one gain per pair per game day.
+  lastAccruedGameDay Int?
+  /// That day's gain (0..5, a CHECK in 20261207180000_horse_staff_familiarity)
+  /// and its modifier breakdown, for the owner's familiarity read.
+  lastDailyGain      Int?
+  lastDailyBreakdown Json?
+  /// Timestamps
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  /// Relations
+  groom Groom @relation(fields: [groomId], references: [id], onDelete: Cascade)
+  horse Horse @relation(fields: [horseId], references: [id], onDelete: Cascade)
+
+  @@unique([groomId, horseId], name: "groomIdHorseId")
+  @@index([horseId])
+  @@index([synergyScore])
+  @@map("groom_horse_synergies")
+}
+
+model GroomAssignmentLog {
+  /// Unique identifier for each assignment log
+  id                  Int       @id @default(autoincrement())
+  /// Groom who was assigned
+  groomId             Int
+  /// Horse that was assigned to
+  horseId             Int
+  /// When assignment started
+  assignedAt          DateTime  @default(now())
+  /// When assignment ended (null if still active)
+  unassignedAt        DateTime?
+  /// Number of milestones completed during assignment
+  milestonesCompleted Int       @default(0)
+  /// Traits shaped during assignment
+  traitsShaped        String[]  @default([])
+  /// XP gained during assignment
+  xpGained            Int       @default(0)
+  /// Timestamps
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  /// Relations
+  groom Groom @relation(fields: [groomId], references: [id], onDelete: Cascade)
+  horse Horse @relation(fields: [horseId], references: [id], onDelete: Cascade)
+
+  @@index([horseId])
+  @@index([assignedAt])
+  @@index([groomId, assignedAt])
+  @@map("groom_assignment_logs")
+}
+
+model GroomLegacyLog {
+  /// Unique identifier for each legacy log
+  id              Int      @id @default(autoincrement())
+  /// Retired groom who is the mentor
+  retiredGroomId  Int
+  /// New groom who is the protégé
+  legacyGroomId   Int
+  /// Perk inherited from mentor
+  inheritedPerk   String
+  /// Timestamps
+  createdAt       DateTime @default(now())
+
+  retiredGroom    Groom    @relation("RetiredGroomLegacy", fields: [retiredGroomId], references: [id])
+  legacyGroom     Groom    @relation("LegacyGroomMentor", fields: [legacyGroomId], references: [id])
+
+  @@index([retiredGroomId])
+  @@index([legacyGroomId])
+  @@map("groom_legacy_logs")
+}
+
+/// A groom's hidden growth profile: the same shape as RiderGrowthProfile (Equoria-xlw03).
+model GroomGrowthProfile {
+  groomId      Int      @id
+  items        Json     @default("[]")
+  showsAtLevel Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  groom        Groom    @relation(fields: [groomId], references: [id], onDelete: Cascade)
+
+  @@map("groom_growth_profiles")
+}

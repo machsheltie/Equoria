@@ -58,7 +58,7 @@ const STAGES = [
   {
     name: 'generate Prisma client',
     cwd: 'packages/database',
-    cmd: 'node node_modules/prisma/build/index.js generate --schema=prisma/schema.prisma',
+    cmd: 'node node_modules/prisma/build/index.js generate --schema=prisma',
   },
   {
     name: 'build frontend',

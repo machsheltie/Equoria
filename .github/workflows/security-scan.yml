@@ -256,17 +256,17 @@ jobs:
 
       - name: Setup database schema
         # Prisma schema lives in packages/database, not backend. Run migrate
-        # from that directory so prisma finds prisma/schema.prisma. Backend
+        # from that directory so Prisma loads the multi-file prisma/ schema. Backend
         # was failing OWASP ZAP at the 'Setup database schema' step with
         # "Could not find Prisma Schema that is required for this command."
         working-directory: packages/database
         env:
           DATABASE_URL: postgresql://postgres:ci_test_pg_strong_pass_42@localhost:5432/equoria_test
-        run: npx prisma migrate deploy --schema=prisma/schema.prisma
+        run: npx prisma migrate deploy --schema=prisma
 
       - name: Generate Prisma Client
         working-directory: packages/database
-        run: npx prisma generate --schema=prisma/schema.prisma
+        run: npx prisma generate --schema=prisma
 
       - name: Create .env file
         working-directory: backend

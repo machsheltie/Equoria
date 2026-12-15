@@ -51,7 +51,8 @@ const cleanTree = {
   'backend/modules/users/rules/avatarPublicView.mjs': 'export const toPublicAvatar = a => a;\n',
   'backend/modules/admin/index.mjs': "export { listAdmins } from './services/admins.mjs';\n",
   'backend/modules/admin/services/admins.mjs': 'export const listAdmins = () => [];\n',
-  'packages/database/prisma/schema.prisma': schemaText(''),
+  'packages/database/prisma/schema.prisma': 'generator client {}\n',
+  'packages/database/prisma/models/identity.prisma': schemaText(''),
   'packages/database/prisma/migrations/20261211145000_x/migration.sql': pinnedMigration,
 };
 
@@ -261,18 +262,18 @@ describe('R6 schema rule', () => {
       'model Other {\n  id String @id\n  entry AttireEntry?\n}\n',
       'model Other {\n  id String @id\n  entries AttireEntry[]\n}\n',
     ]) {
-      const v = plant({ 'packages/database/prisma/schema.prisma': schemaText(extra) });
-      expect(v.some(l => /schema\.prisma.*only field of type AttireEntry/.test(l))).toBe(true);
+      const v = plant({ 'packages/database/prisma/models/identity.prisma': schemaText(extra) });
+      expect(v.some(l => /prisma\/.*only field of type AttireEntry/.test(l))).toBe(true);
     }
     const second = plant({
-      'packages/database/prisma/schema.prisma': schemaText('').replace(
+      'packages/database/prisma/models/identity.prisma': schemaText('').replace(
         'attireEntries AttireEntry[]',
         'attireEntries AttireEntry[]\n  wardrobe AttireEntry[]',
       ),
     });
     expect(second.some(l => /only field of type AttireEntry/.test(l))).toBe(true);
     const missing = plant({
-      'packages/database/prisma/schema.prisma': schemaText('').replace('  attireEntries AttireEntry[]\n', ''),
+      'packages/database/prisma/models/identity.prisma': schemaText('').replace('  attireEntries AttireEntry[]\n', ''),
     });
     expect(missing.some(l => /only field of type AttireEntry/.test(l))).toBe(true);
   });

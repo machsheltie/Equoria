@@ -8,11 +8,11 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "generate": "node scripts/prisma-generate.mjs",
-    "studio": "npx prisma studio --schema=prisma/schema.prisma",
-    "migrate:dev": "npx prisma migrate dev --schema=prisma/schema.prisma",
-    "migrate:reset": "npx prisma migrate reset --schema=prisma/schema.prisma",
-    "migrate:deploy": "npx prisma migrate deploy --schema=prisma/schema.prisma",
-    "migrate:status": "npx prisma migrate status --schema=prisma/schema.prisma"
+    "studio": "npx prisma studio --schema=prisma",
+    "migrate:dev": "npx prisma migrate dev --schema=prisma",
+    "migrate:reset": "npx prisma migrate reset --schema=prisma",
+    "migrate:deploy": "npx prisma migrate deploy --schema=prisma",
+    "migrate:status": "npx prisma migrate status --schema=prisma"
   },
   "keywords": [],
   "author": "",
@@ -29,6 +29,6 @@
     "no-console": "off"
   },
   "prisma": {
-    "schema": "prisma/schema.prisma"
+    "schema": "prisma"
   }
 }

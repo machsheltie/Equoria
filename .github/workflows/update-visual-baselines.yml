@@ -120,8 +120,8 @@ jobs:
       - name: 'Setup Database'
         working-directory: ./packages/database
         run: |
-          npx prisma generate --schema=prisma/schema.prisma
-          npx prisma migrate deploy --schema=prisma/schema.prisma
+          npx prisma generate --schema=prisma
+          npx prisma migrate deploy --schema=prisma
 
       - name: 'Seed Breeds (required for onboarding in global-setup)'
         # global-setup.ts registers a user and completes onboarding, which

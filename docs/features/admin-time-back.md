@@ -11,7 +11,7 @@
   the overdue-only foaling control
 - **Do not load for:** ordinary gameplay timers, player moderation tools, or
   scheduler changes unrelated to outage recovery
-- **Live sources:** `packages/database/prisma/schema.prisma`,
+- **Live sources:** `packages/database/prisma/models/operations.prisma`,
   `backend/services/cronJobs.mjs`, `backend/services/jobs/`,
   `backend/services/cron-job-service-jobs/`, `backend/server.mjs`,
   `backend/utils/horseAge.mjs`, `backend/modules/admin/`
@@ -56,7 +56,7 @@ the 8-day world-wide foaling fast-forward does not.
    schema no longer has, a field in two lists, or a moved field with no rule,
    two rules or a misaimed rule fails
    `backend/modules/staff/__tests__/staffTimeBackClassificationParity.test.mjs`,
-   which reads `schema.prisma` through Prisma's own parser (Equoria-89c8x,
+   which reads the composed `prisma/` schema through Prisma's own parser (Equoria-89c8x,
    Equoria-t6d58). A field deliberately left alone goes in `neverMovedFields`
    with its reason. JSON clocks have no registry and no automated check (the
    schema does not say which JSON keys hold a time): the known ones are

@@ -306,20 +306,21 @@ jobs:
 
       - name: Generate Prisma client
         working-directory: ./packages/database
-        run: npx prisma generate --schema=prisma/schema.prisma
+        run: npx prisma generate --schema=prisma
 
       - name: Run migrations
         working-directory: ./packages/database
-        run: npx prisma migrate deploy --schema=prisma/schema.prisma
+        run: npx prisma migrate deploy --schema=prisma
 
       - name: Validate schema
         working-directory: ./packages/database
-        run: npx prisma validate --schema=prisma/schema.prisma
+        run: npx prisma validate --schema=prisma
 
       # Equoria-axyem.2 — restores, at the exact point the dead
       # `node migrations/verify_migration.js` step ran (removed by a22ac438f),
       # the coverage that deletion lost: a claim about the LIVE database rather
-      # than about schema.prisma. `prisma validate` above checks the schema file
+      # than about an individual schema file. `prisma validate` above checks the
+      # complete multi-file schema directory.
       # parses; this reads information_schema/pg_indexes/pg_constraint from the
       # database the step before just migrated, and compares them against the
       # catalog a fresh replay of the migration chain produces — failing on
@@ -456,8 +457,8 @@ jobs:
       - name: Generate Prisma client + run migrations
         working-directory: ./packages/database
         run: |
-          npx prisma generate --schema=prisma/schema.prisma
-          npx prisma migrate deploy --schema=prisma/schema.prisma
+          npx prisma generate --schema=prisma
+          npx prisma migrate deploy --schema=prisma
 
       # Equoria-fefh2.36: the real-DB doctrine made suites canonical-data-
       # coupled (fixtures read seeded breeds and their genetic profiles).
@@ -809,8 +810,8 @@ jobs:
       - name: Setup database
         working-directory: ./packages/database
         run: |
-          npx prisma generate --schema=prisma/schema.prisma
-          npx prisma migrate deploy --schema=prisma/schema.prisma
+          npx prisma generate --schema=prisma
+          npx prisma migrate deploy --schema=prisma
 
       - name: Seed minimum test data (breeds)
         # tests/e2e/global-setup.ts opens /onboarding and selects index 1 of
@@ -919,8 +920,8 @@ jobs:
       - name: Setup database
         working-directory: ./packages/database
         run: |
-          npx prisma generate --schema=prisma/schema.prisma
-          npx prisma migrate deploy --schema=prisma/schema.prisma
+          npx prisma generate --schema=prisma
+          npx prisma migrate deploy --schema=prisma
 
       - name: Seed performance data
         working-directory: ./backend
@@ -1013,8 +1014,8 @@ jobs:
       - name: Setup database
         working-directory: ./packages/database
         run: |
-          npx prisma generate --schema=prisma/schema.prisma
-          npx prisma migrate deploy --schema=prisma/schema.prisma
+          npx prisma generate --schema=prisma
+          npx prisma migrate deploy --schema=prisma
 
       - name: Seed canonical breeds
         # The bulk-cron driver selects a breed the DB breed
@@ -1118,8 +1119,8 @@ jobs:
       - name: Generate Prisma client + run migrations
         working-directory: ./packages/database
         run: |
-          npx prisma generate --schema=prisma/schema.prisma
-          npx prisma migrate deploy --schema=prisma/schema.prisma
+          npx prisma generate --schema=prisma
+          npx prisma migrate deploy --schema=prisma
 
       # Equoria-fefh2.36: same canonical-data parity as backend-tests.
       - name: Seed canonical test data (base + 312-breed roster)
@@ -1299,8 +1300,8 @@ jobs:
       - name: Setup database
         working-directory: ./packages/database
         run: |
-          npx prisma generate --schema=prisma/schema.prisma
-          npx prisma migrate deploy --schema=prisma/schema.prisma
+          npx prisma generate --schema=prisma
+          npx prisma migrate deploy --schema=prisma
 
       - name: Seed breeds (required for onboarding flow)
         # The beta-readiness Playwright suite includes
@@ -1483,8 +1484,8 @@ jobs:
       - name: Setup database
         working-directory: ./packages/database
         run: |
-          npx prisma generate --schema=prisma/schema.prisma
-          npx prisma migrate deploy --schema=prisma/schema.prisma
+          npx prisma generate --schema=prisma
+          npx prisma migrate deploy --schema=prisma
 
       - name: Seed minimum test data (breeds)
         # tests/e2e/global-setup.ts opens /onboarding and selects index 1 of

@@ -79,7 +79,7 @@ export async function getWhileYouWereGone(req, res) {
       }
     } catch (err) {
       // WYAG is a low-priority dashboard surface; CompetitionResult is a real
-      // model in prisma/schema.prisma. A defensive catch here keeps the
+      // model in the Prisma schema. A defensive catch here keeps the
       // dashboard usable when transient query errors occur (FK traversal of
       // soft-deleted horses, etc.) instead of failing the whole response.
       // Surface the failure to the caller via dataWarnings so the UI can
@@ -117,7 +117,7 @@ export async function getWhileYouWereGone(req, res) {
         });
       }
     } catch (err) {
-      // DirectMessage is a real model in prisma/schema.prisma. Catching here
+      // DirectMessage is a real model in the Prisma schema. Catching here
       // keeps the WYAG dashboard usable if a message query fails (e.g.
       // soft-deleted sender FK). Surfaced to caller via dataWarnings.
       logger.warn('WYAGController: directMessage query failed', {
@@ -159,7 +159,7 @@ export async function getWhileYouWereGone(req, res) {
         });
       }
     } catch (err) {
-      // FoalDevelopment is a real model in prisma/schema.prisma. The defensive
+      // FoalDevelopment is a real model in the Prisma schema. The defensive
       // catch covers transient FK errors during foal-relation traversal
       // (parallel to the issue tracked in Equoria-j8s2 for nextActionsController).
       // Surfaced to caller via dataWarnings.
@@ -223,7 +223,7 @@ export async function getWhileYouWereGone(req, res) {
         });
       }
     } catch (err) {
-      // Club/ClubMembership/ClubElection are real models in prisma/schema.prisma.
+      // Club/ClubMembership/ClubElection are real models in the Prisma schema.
       // Defensive catch keeps the WYAG dashboard usable on a transient club-query
       // failure; surfaced to the caller via dataWarnings.
       logger.warn('WYAGController: club activity query failed', {
@@ -260,7 +260,7 @@ export async function getWhileYouWereGone(req, res) {
         });
       }
     } catch (err) {
-      // Horse.trainingCooldown is a real column in prisma/schema.prisma.
+      // Horse.trainingCooldown is a real column in the Prisma schema.
       // Defensive catch keeps the dashboard usable on a transient failure;
       // surfaced to the caller via dataWarnings.
       logger.warn('WYAGController: training completions query failed', {
@@ -293,7 +293,7 @@ export async function getWhileYouWereGone(req, res) {
         });
       }
     } catch (err) {
-      // HorseSale is a real model in prisma/schema.prisma. Defensive catch keeps
+      // HorseSale is a real model in the Prisma schema. Defensive catch keeps
       // the dashboard usable on a transient failure; surfaced via dataWarnings.
       logger.warn('WYAGController: market sales query failed', {
         error: err.message,

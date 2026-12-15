@@ -53,7 +53,7 @@
  *
  * NOT enforced, on purpose
  *   - Uniqueness. The owner ruled 2026-09-09 that names need not be unique, and
- *     `Horse.name` carries no unique index in schema.prisma, in any migration,
+ *     `Horse.name` carries no unique index in the Prisma schema, in any migration,
  *     or in the live catalog.
  *   - Leading/trailing whitespace. `'  Fred  '` is accepted and stored padded.
  *     Rejecting it has no precedent in this codebase and trimming it would be
@@ -85,7 +85,7 @@ export const horseNameMaxLength = 40;
  *
  * IT IS NOT A COLLISION. Every foal born shares it, and that is fine: the owner
  * ruled 2026-09-09 that horse names need not be unique, `Horse.name` carries no
- * unique index in schema.prisma, in any migration, or in the live catalog, and
+ * unique index in the Prisma schema, in any migration, or in the live catalog, and
  * no lookup anywhere resolves a horse BY name. Two unnamed foals in one stable
  * are two horses waiting to be named, not a conflict.
  *

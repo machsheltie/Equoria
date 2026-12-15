@@ -28,7 +28,7 @@
  *
  * NO UNIQUENESS CHECK
  *   Deliberate. The owner ruled 2026-09-09 that horse names need not be unique.
- *   `Horse.name` has no unique index in schema.prisma, in any migration, or in
+ *   `Horse.name` has no unique index in the Prisma schema, in any migration, or in
  *   the live catalog, so duplicates are legal within and across stables.
  */
 
