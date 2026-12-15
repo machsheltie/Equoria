@@ -36,7 +36,7 @@ describe('pure request-body security scanners', () => {
     );
   });
 
-  it('does not expose mutable scanner or query-key internals through deep imports', async () => {
+  it('does not expose mutable scanner or query-key internals after a production import', async () => {
     const originalEnv = process.env.NODE_ENV;
     process.env.NODE_ENV = 'production';
 
@@ -48,8 +48,17 @@ describe('pure request-body security scanners', () => {
         walkerModule = await import('../middleware/requestBodySecurity/walker.mjs');
       });
 
+      process.env.NODE_ENV = 'test';
+      const leakedScanner = scannerModule.getJsonScannerForTests();
+      if (leakedScanner) {
+        leakedScanner.prototype.scan = () => undefined;
+      }
+
       expect(scannerModule.JsonScanner).toBeUndefined();
-      expect(scannerModule.getJsonScannerForTests()).toBeUndefined();
+      expect(leakedScanner).toBeUndefined();
+      expect(() => scannerModule.scanJsonBody('{"name":"first","name":"second"}')).toThrow(
+        'Invalid request body: duplicate JSON key "name"',
+      );
       expect(walkerModule.forbiddenQueryKeys).toBeUndefined();
     } finally {
       process.env.NODE_ENV = originalEnv;

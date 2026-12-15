@@ -2,6 +2,8 @@ import { RequestBodySecurityError } from './errors.mjs';
 import { sanitizeForLog } from './logging.mjs';
 import { maxDepth } from './limits.mjs';
 
+const isTestEnvironment = String(process.env.NODE_ENV ?? '').toLowerCase() === 'test';
+
 class JsonScanner {
   constructor(source) {
     this.source = source;
@@ -203,5 +205,5 @@ export function scanJsonBody(source) {
 // seam. Production imports receive no constructor to mutate; the production
 // scanner path above always closes over this private implementation.
 export function getJsonScannerForTests() {
-  return String(process.env.NODE_ENV ?? '').toLowerCase() === 'test' ? JsonScanner : undefined;
+  return isTestEnvironment ? JsonScanner : undefined;
 }
