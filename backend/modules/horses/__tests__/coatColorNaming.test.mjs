@@ -374,7 +374,7 @@ describe('new alleles: dominance order and inheritance (Equoria-7woyj)', () => {
   });
 });
 
-describe('no breed can roll a new gene yet (q313/q315; breed odds deferred to Equoria-8xxnf)', () => {
+describe('no breed rolls a new gene unless an owner ruling admits it (q313/q315; admitted: W13, A+ below)', () => {
   const newAlleles = ['A+', 'W5', 'W13', 'W19', 'W31', 'W32', 'W35', 'M', 'sdp', 'sun'];
   // Breeds an owner ruling has admitted to a new allele, by locus. Everything not listed stays forbidden.
   // To admit another breed, add one line here citing its bead and ruling.
