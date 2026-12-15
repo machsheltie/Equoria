@@ -326,6 +326,29 @@ describe('founder leg limits (Q-DESK-701 B)', () => {
     expect(count(generateMarkings(profile, 'Bay', alwaysReturn(0.1), null, sex))).toBe(limit);
   });
 
+  // Equoria-9f1hr review 1: a sex in any casing, as a request may send it, is
+  // still the game's sex. The game has four sexes (Stallion, Mare, Colt,
+  // Filly; packages/database/horseSexCanonical.mjs) and no geldings.
+  it.each([
+    ['mare', 2],
+    ['MARE', 2],
+    [' Mare ', 2],
+    ['filly', 2],
+    ['FILLY', 2],
+    ['stallion', 1],
+    ['STALLION', 1],
+    ['colt', 1],
+  ])('reads the founder sex %j in any casing (%i legs)', (sex, limit) => {
+    expect(count(generateMarkings(profile, 'Bay', alwaysReturn(0.1), null, sex))).toBe(limit);
+  });
+
+  it.each([['Gelding'], ['gelding'], [''], [null], [42]])(
+    "keeps the ordinary cap for %j, which is not one of the game's sexes",
+    sex => {
+      expect(count(generateMarkings(profile, 'Bay', alwaysReturn(0.1), null, sex))).toBe(3);
+    },
+  );
+
   it('keeps the ordinary cap for a breed without sex overrides', () => {
     const horse = generateMarkings({ markingBias: ordinary }, 'Bay', alwaysReturn(0.1), null, 'Mare');
     expect(count(horse)).toBe(3);

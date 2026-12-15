@@ -92,11 +92,14 @@ export async function backfillHorseColors({
         : generateGenotype(breedGeneticProfile);
       // q277: the shade is rolled by the breed's odds, as for any new horse.
       const baseColor = calculateBreedPhenotype(colorGenotype, breedGeneticProfile, shadeRng);
+      // Equoria-9f1hr (Q-DESK-701 B): rolled from the breed, so the breed's
+      // white-leg limit for the horse's sex applies.
       const markings = generateMarkings(
         breedGeneticProfile,
         baseColor.colorName,
         Math.random,
         colorGenotype,
+        horse.sex,
       );
       const phenotype = { ...baseColor, ...markings };
       const genotypeJson = JSON.stringify(colorGenotype);

@@ -120,7 +120,13 @@ async function run() {
       // Breedless → no-profile starter distribution (the post-mvrvb diverse path).
       const colorGenotype = generateGenotype(null);
       const baseColor = calculatePhenotype(colorGenotype, null);
-      const markings = generateMarkings(null, baseColor.colorName, Math.random, colorGenotype);
+      const markings = generateMarkings(
+        null,
+        baseColor.colorName,
+        Math.random,
+        colorGenotype,
+        horse.sex,
+      );
       const phenotype = { ...baseColor, ...markings };
       // Genetics slice 2: the phased genome is written with the genotype, in the same UPDATE.
       const appearanceGenome = buildAppearanceGenomeRecord(colorGenotype, horse.sex);

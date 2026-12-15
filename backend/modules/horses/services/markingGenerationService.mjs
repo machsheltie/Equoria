@@ -39,6 +39,7 @@
  * for draw.
  */
 
+import { canonicalizeHorseSexOrNull } from '../../../../packages/database/horseSexCanonical.mjs';
 import {
   enhancedChance,
   enhancedFaceWeights,
@@ -176,23 +177,27 @@ export function generateFaceMarking(markingBias, rng, whiteLevel = 0) {
 // Leg markings
 // ---------------------------------------------------------------------------
 
+const sexLimitKeys = { Mare: 'female', Filly: 'female', Stallion: 'male', Colt: 'male' };
+
 /**
- * Only founders use sex-specific breed standards. Inheritance uses the ordinary cap.
+ * Only horses whose markings are rolled from the breed (founders, and a foal whose
+ * parents have no markings) use the breed's limit for their sex (Q-DESK-701 B);
+ * inheritance uses the ordinary cap. Any casing is read (horseSexCanonical.mjs); the
+ * game has four sexes and no geldings, and anything else keeps the ordinary cap.
  *
  * @param {Object|null} markingBias
- * @param {string} [founderSex] - canonical sex for a founder
+ * @param {string} [founderSex] - the horse's sex, in any casing
  * @returns {number}
  */
 function maxMarkedLegs(markingBias, founderSex) {
   const limit = markingBias?.maxLegsMarked ?? legMarkingDefaults.maxLegsMarked;
-  const bySex = markingBias?.maxLegsMarkedBySex;
-  if (founderSex === 'Mare' || founderSex === 'Filly') {
-    return bySex?.female ?? limit;
+  let sex = null;
+  try {
+    sex = canonicalizeHorseSexOrNull(founderSex);
+  } catch {
+    // Not one of the game's four sexes.
   }
-  if (founderSex === 'Stallion' || founderSex === 'Colt') {
-    return bySex?.male ?? limit;
-  }
-  return limit;
+  return markingBias?.maxLegsMarkedBySex?.[sexLimitKeys[sex]] ?? limit;
 }
 
 /**
@@ -207,7 +212,7 @@ function maxMarkedLegs(markingBias, founderSex) {
  * @param {Object|null} markingBias - breedGeneticProfile.markingBias
  * @param {Function} rng
  * @param {number} [whiteLevel=0] - whiteEnhancementLevel of the horse
- * @param {string} [founderSex] - omitted for foals
+ * @param {string} [founderSex] - the horse's sex; omitted when markings are inherited
  * @returns {{ frontLeft: string, frontRight: string, hindLeft: string, hindRight: string }}
  */
 export function generateLegMarkings(markingBias, rng, whiteLevel = 0, founderSex) {
@@ -334,7 +339,7 @@ export function generateBooleanModifiers(modifierPrevalence, colorName, rng) {
  * @param {string|null} colorName - calculated phenotype color name (for flaxen guard)
  * @param {Function} [rng=Math.random]
  * @param {Object|null} [colorGenotype=null] - the horse's colour genotype (LP gate, q252)
- * @param {string} [founderSex] - omitted for foals
+ * @param {string} [founderSex] - the horse's sex; omitted when markings are inherited
  * @returns {{ faceMarking, legMarkings, advancedMarkings, modifiers }}
  */
 export function generateMarkings(

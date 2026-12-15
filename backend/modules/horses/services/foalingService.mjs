@@ -333,18 +333,24 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
   // Phenotype: base color + markings (31E-1b / 31E-3).
   const baseColor = calculateBreedPhenotype(colorGenotype, breedGeneticProfile);
   const markingArgs = [breedGeneticProfile, baseColor.colorName, rng, colorGenotype];
-  const markings =
-    sirePhenotype && damPhenotype
-      ? inheritMarkings(sirePhenotype, damPhenotype, ...markingArgs, {
-          // Equoria-a5x2w: the parents' W20 white is read from their genes.
-          sire: sireColorGenotype,
-          dam: damColorGenotype,
-        })
-      : generateMarkings(...markingArgs);
+  // Sex: direct callers may pass options.sex; the foaling job does not (50/50 via rng).
+  const drawSex = () => (options.sex ? options.sex : rng() < 0.5 ? 'Filly' : 'Colt');
+  const inheritsMarkings = Boolean(sirePhenotype && damPhenotype);
+  // Equoria-9f1hr (Q-DESK-701 B): a foal whose parents have no markings rolls
+  // them from the breed like a founder, under the breed's white-leg limit for
+  // its sex, so its sex is drawn first. A foal that inherits markings keeps the
+  // old draw order (markings, then sex), so seeded rolls are unchanged.
+  const rolledSex = inheritsMarkings ? null : drawSex();
+  const markings = inheritsMarkings
+    ? inheritMarkings(sirePhenotype, damPhenotype, ...markingArgs, {
+        // Equoria-a5x2w: the parents' W20 white is read from their genes.
+        sire: sireColorGenotype,
+        dam: damColorGenotype,
+      })
+    : generateMarkings(...markingArgs, rolledSex);
   const phenotype = { ...baseColor, ...markings };
 
-  // Sex: direct callers may pass options.sex; the foaling job does not (50/50 via rng).
-  const resolvedSex = options.sex ? options.sex : rng() < 0.5 ? 'Filly' : 'Colt';
+  const resolvedSex = rolledSex ?? drawSex();
 
   // Equoria-tl5l8: birth discipline at +5; drawn last so seeded colour/sex rolls are unchanged.
   const birthDiscipline = await resolveFoalBirthDiscipline({
