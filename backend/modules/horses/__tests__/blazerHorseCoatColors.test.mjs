@@ -6,41 +6,44 @@
  * 1 percent visible silver, provisional founder targets; gray stays out; hidden silver on a chestnut horse is allowed.
  * New contract: Rn/rn 0.01 (1.0 percent of horses carry Roan). Z/n 0.015, so Silver is carried by 1.5 percent of horses; the
  * engine hides it on genetically chestnut horses (32 percent of horses, e/e), so visible Silver is 1.5 * 0.68 = 1.02 percent
- * before cream, dun and roan rename a few (enumerated: 1.0118 percent) and 0.48 percent of horses carry Silver hidden under
+ * before cream, dun and roan rename a few (simulated: 1.0118 percent) and 0.48 percent of horses carry Silver hidden under
  * a chestnut coat, with no Silver in their name. Rn/rn and Z/n are independent of every other locus, so no other share
  * moves except by the small renaming of the roans and silvers.
  *
- * Every share below is a hard-coded percent of the whole breed, enumerated over all 720 E, A, Cr, D, Z and Rn genotypes
- * through the real generator weights and the real namer, with the engine's own shade slots swept at 770 even steps (every
- * slot count the breed's shade maps use divides 770); never read from the seed. Shade checks and name checks are capped at
- * 0.15 points, family and genotype checks at 0.3, each at 4.2 sampling deviations of its own share (the cap only binds on
- * the big shares, where 4.2 deviations are wider than the cap and the check is still at least 4 deviations).
+ * Every share below is a hard-coded percent of the whole breed, computed once outside this file from the generator weights and
+ * the namer; the tests do not repeat that enumeration. Each share is checked against the 1,000,000-roll stream of the real
+ * generator and the real namer, and never read from the seed. Every check uses a tolerance of min(cap, 4.2 sampling
+ * deviations of its own share): shade and name checks cap at 0.15 points, family and genotype checks at 0.3. At these shares
+ * 4.2 deviations is always narrower than the cap, so the cap never binds and every check is exactly 4.2 deviations (the sizing
+ * test asserts at least 4).
  *
- * Coverage table (every family with a shadeBias entry in the seed; whole-breed stream 1,000,000 rolls, seed 20261401):
- *   family (shadeBias)  founder share  check                                     tolerance (points)  sd multiple
- *   Chestnut            26.8140%       4 shade names, family sum                 0.0957-0.1390 / 0.3  4.2 (all checks)
- *   Bay                 32.8667%       3 shade names, family sum                 0.1308-0.1390 / 0.3  4.2
- *   Seal Brown           5.2983%       7 shade names, family sum                 0.0348 / 0.3         4.2
- *   Black               17.9600%       2 shade names, family sum                 0.1287 / 0.3         4.2
- *   Palomino             2.3316%       3 shade names                             0.0605-0.0690        4.2
- *   Buckskin             2.8580%       3 shade names                             0.0690               4.2
- *   Smoky Black          1.5617%       name, 2 shades                            0.0427-0.0523        4.2
- *   Grulla               1.5617%       name, 3 shades                            0.0457-0.0524        4.2
- *   Red Dun              2.3316%       name, 3 shades                            0.0605-0.0690        4.2
- *   Bay Dun              2.8580%       name, 3 shades                            0.0690-0.0750        4.2
- *   Silver Grulla        0.0240%       name, 3 shades                            0.0066-0.0080        4.2
- *   Silver Buckskin      0.0435%       name, 3 shades                            0.0086-0.0108        4.2
- *   Silver Bay           0.5005%       name, 3 shades                            0.0312-0.0408        4.2
- *   Silver Black         0.2735%       name, 2 shades                            0.0286-0.0334        4.2
- *   Blue Roan            0.1986%       name, 3 shades                            0.0114-0.0239        4.2
- *   Red Roan             0.2729%       name, 6 shades                            0.0066-0.0285        4.2
- *   Visible Silver (all names with Silver) 1.0118%, named Roan (without Silver) 0.9899%: family checks, cap 0.3.
- *   Genotype shares on the whole stream: Roan carriers 1%, Silver carriers 1.5%, Silver on a chestnut horse (hidden) 0.48%,
- *   Chestnut carriers (e/e) 32%, E/e 42%, E/E 26%.
+ * Coverage table (every family with a shadeBias entry in the seed; whole-breed stream 1,000,000 rolls, seed 20261401).
+ * Tolerances are percentage points, recomputed from the constants the asserts use. Family rows give the range over the name
+ * checks, then the family-sum check; silver and roan rows give the name check, then the range over its shades.
+ *   family (shadeBias)  founder share  check             tolerance (points)                    sd multiple
+ *   Chestnut            26.8140%       4 names, sum      0.0564-0.1300, sum 0.1861             4.2
+ *   Bay                 32.8667%       3 names, sum      0.1252-0.1419, sum 0.1973             4.2
+ *   Seal Brown           5.2983%       7 names, sum      0.0364 each, sum 0.0941               4.2
+ *   Black               17.9600%       2 names, sum      0.1201 each, sum 0.1612               4.2
+ *   Palomino             2.3316%       3 names           0.0350-0.0404                         4.2
+ *   Buckskin             2.8580%       3 names           0.0387-0.0446                         4.2
+ *   Smoky Black          1.5617%       name, 2 shades    name 0.0521, shades 0.0370            4.2
+ *   Grulla               1.5617%       name, 3 shades    name 0.0521, shades 0.0287-0.0331     4.2
+ *   Red Dun              2.3316%       name, 3 shades    name 0.0634, shades 0.0350-0.0404     4.2
+ *   Bay Dun              2.8580%       name, 3 shades    name 0.0700, shades 0.0387-0.0446     4.2
+ *   Silver Grulla        0.0240%       name, 3 shades    name 0.0065, shades 0.0036-0.0041     4.2
+ *   Silver Buckskin      0.0435%       name, 3 shades    name 0.0088, shades 0.0048-0.0055     4.2
+ *   Silver Bay           0.5005%       name, 3 shades    name 0.0296, shades 0.0163-0.0188     4.2
+ *   Silver Black         0.2735%       name, 2 shades    name 0.0219, shades 0.0155            4.2
+ *   Blue Roan            0.1986%       name, 3 shades    name 0.0187, shades 0.0084-0.0118     4.2
+ *   Red Roan             0.2729%       name, 6 shades    name 0.0219, shades 0.0066-0.0115     4.2
+ * Visible Silver (all names with Silver) 1.0118% (tolerance 0.0420), named Roan (without Silver) 0.9899% (0.0416): family checks.
+ * Genotype shares on the whole stream: Roan carriers 1% (0.0418), Silver carriers 1.5% (0.0511), Silver on a chestnut horse
+ * (hidden) 0.48% (0.0290), Chestnut carriers (e/e) 32% (0.1959), E/e 42% (0.2073), E/E 26% (0.1842).
  * Every seal brown name the real namer can produce (33 besides the plain family, enumerated over its coat loci in a test)
- * has its own check: Seal Dun, Seal Buckskin, Seal Brown Roan, Seal Brown Dunskin, Silver Seal and Silver Seal Brown Dun roll
- * at their shares; the other 27 never roll (no gene for them).
- * Runtime: see the report (beforeAll limit 300 s).
+ * has its own check: Seal Dun, Seal Buckskin, Seal Brown Roan, Seal Brown Dunskin, Silver Seal and Silver Seal Brown Dun
+ * roll at their shares; the other 27 never roll (no gene for them).
+ * Runtime: this file alone measured 71 s on 2026-12-15 (jest wall time, one run; beforeAll limit 300 s).
  * Seed: 20261401 (arbitrary, fixed before any run; not chosen to pass).
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
