@@ -197,3 +197,87 @@ This report is the additional staged closeout file:
   push path.
 - No unrelated worktree changes were reverted, no tests were weakened, no
   migration was created, and no database mutation was attempted.
+
+## Fix Round 1 — review Important findings
+
+The review's two Important findings were addressed without expanding into the
+deferred Minor root block-kind assertion.
+
+### TDD RED
+
+After checking the shared lane with:
+
+```text
+node C:/Users/heirr/AppData/Local/Temp/equoria-team/run-locked.mjs q4uem23-fix1-red-status C:/Users/heirr/Desktop/Equoria-wt/Equoria-q4uem-followup -- git status --short
+```
+
+the amended covering test was run with:
+
+```text
+node C:/Users/heirr/AppData/Local/Temp/equoria-team/run-locked.mjs q4uem23-fix1-red-test C:/Users/heirr/Desktop/Equoria-wt/Equoria-q4uem-followup -- npm run test:backend:targeted -- backend/__tests__/prismaSchemaDoctrine.test.mjs
+```
+
+Log: `C:\Users\heirr\AppData\Local\Temp\equoria-team\logs\q4uem23-fix1-red-test-1797303845138.log`
+
+Result: 1 suite failed, 1 test failed, 4 passed. The expected failure was the
+new CLI assertion receiving status `0`: before the seam, `main()` ignored the
+isolated scan root and scanned the live repository instead.
+
+### Minimal fix
+
+- `backend/__tests__/prismaSchemaDoctrine.test.mjs` now creates the 601-line
+  sentinel under an OS temp directory shaped as
+  `packages/database/prisma/models/`, tracks that root for per-test cleanup,
+  and passes it to `scanOverThreshold(root)`. It never creates, deletes, or
+  writes a file under the live Prisma tree.
+- The same isolated fixture writes an empty temporary baseline and spawns the
+  actual checker entrypoint, asserting exit status `1`, the `[file-size-thresholds]
+  FAIL` marker, and the sentinel path/line count. This observes the CLI
+  baseline/violation/process-exit path rather than only the exported detector.
+- `scripts/doctrine-checks/check-file-size-thresholds.mjs` accepts an optional
+  third CLI argument as an injected scan root for the sentinel. Default callers
+  still scan `repoRoot`; no production command changes its default behavior.
+
+### GREEN evidence
+
+After each shared-lane status check, the covering test was run with:
+
+```text
+node C:/Users/heirr/AppData/Local/Temp/equoria-team/run-locked.mjs q4uem23-fix1-green-test-final C:/Users/heirr/Desktop/Equoria-wt/Equoria-q4uem-followup -- npm run test:backend:targeted -- backend/__tests__/prismaSchemaDoctrine.test.mjs
+```
+
+Log: `C:\Users\heirr\AppData\Local\Temp\equoria-team\logs\q4uem23-fix1-green-test-final-1797303909024.log`
+
+Result: 1 suite passed, 5/5 tests passed. The test's temporary root was cleaned
+by `afterEach`; no live schema sentinel remained.
+
+The standalone file-size checker was run after its own shared-lane status check:
+
+```text
+node C:/Users/heirr/AppData/Local/Temp/equoria-team/run-locked.mjs q4uem23-fix1-file-size-check C:/Users/heirr/Desktop/Equoria-wt/Equoria-q4uem-followup -- node scripts/doctrine-checks/check-file-size-thresholds.mjs
+```
+
+Log: `C:\Users\heirr\AppData\Local\Temp\equoria-team\logs\q4uem23-fix1-file-size-check-1797303922006.log`
+
+Result: exit 0; `[file-size-thresholds] OK — 16 over-threshold file(s), all <=
+their baselined count (16 allow-listed; src cap 600, test cap 800)`.
+
+One intermediate rerun exposed that copying the live baseline into an isolated
+root creates stale entries there; the fixture was corrected to an intentionally
+empty baseline before the final GREEN run. A wrapper invocation with a mistyped
+worktree path failed before launching Jest (`cmd.exe ENOENT`) and was rerun with
+the correct path; neither was a code result.
+
+### Fix Round 1 self-review
+
+- Changed only `backend/__tests__/prismaSchemaDoctrine.test.mjs`,
+  `scripts/doctrine-checks/check-file-size-thresholds.mjs`, and this report.
+- The sentinel's detector and CLI assertions now share an isolated temp root;
+  parallel Prisma readers cannot see invalid planted text, and cleanup cannot
+  remove a live schema file.
+- The subprocess assertion observes non-zero status and diagnostic output from
+  the real `main()` path. The optional scan-root argument is test-only in use,
+  defaults to the repository root, and does not mutate global process state.
+- The deferred Minor block-kind finding was not changed. Controller/reviewer
+  artifacts (`progress.md` and `task-6-review.md`) remain untouched and are not
+  staged.

@@ -47,8 +47,9 @@
  * are excluded at the walker level so concurrent jest sentinel suites can't
  * trip the production run.
  *
- * Optional argv[2]: alternate baseline JSON path (sentinel-test hook) —
- * production callers (run-all.sh, CI) pass no argument.
+ * Optional argv[2]: alternate baseline JSON path (sentinel-test hook).
+ * Optional argv[3]: alternate scan root (sentinel-test hook). Production
+ * callers (run-all.sh, CI) pass no arguments and scan the repository root.
  * Auto-runs via scripts/doctrine-checks/run-all.sh by file-name pattern.
  */
 
@@ -69,6 +70,7 @@ const repoRoot = path.resolve(scriptDir, '..', '..');
 const baselinePath = process.argv[2]
   ? path.resolve(process.argv[2])
   : path.join(scriptDir, 'file-size-baseline.json');
+const scanRoot = process.argv[3] ? path.resolve(process.argv[3]) : repoRoot;
 
 const BACKSLASH = String.fromCharCode(92);
 
@@ -254,7 +256,7 @@ function assertNoStaleBaselineEntries(baseline, observed) {
 
 function main() {
   const baseline = loadBaseline();
-  const observed = scanOverThreshold();
+  const observed = scanOverThreshold(scanRoot);
 
   assertNoStaleBaselineEntries(baseline, observed);
 
