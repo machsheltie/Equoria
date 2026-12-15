@@ -57,7 +57,17 @@
  * The eight small families roll the engine's own selectShade 1.8M times on their coat name (Palomino and Buckskin on their
  * shade names pale/golden/copper and cream/golden/burnished), and 5,000 real phenotype rolls of the same genotype prove the
  * engine reaches those coats and stores only those shades (the smallest share, 9.09 per cent, has 450 expected rolls).
- * Runtime: measured in jest through the lock, jest wall time 82.7 s and 84.4 s (two runs, whole file, timeouts unchanged at 120 s and 150 s per hook). Before the speed round it measured 125.0 s and 139.4 s (two reviewer runs).
+ * Meta-test: "sizes every check at 4 sampling deviations or more" computes the sd multiple of every check from the same
+ * constants the assertions use (rolls, expected share, tolerance) and fails under 4. Chestnut 35 and Black 16.25 are
+ * asserted again in the second block from the shared stream (4.4 and 5.7 sd at 0.3).
+ * Seal Brown never-rolls: the namer produces 33 seal-brown modifier names; Seal Brown Roan, Seal Dun, Seal Buckskin and
+ * Seal Brown Dunskin can roll, and each of the other 29 has its own never-rolls check on a 20,000-roll Seal Brown stream
+ * of the whole real profile (plus the three modifier streams). A lockstep test enumerates the real namer and fails on a
+ * name that is unlisted or stale; the seed's Silver, Champagne, Pearl, Mushroom and Cream alleles are also asserted literally.
+ * Reduced-sensitivity trade made for runtime (Codex fix 2): the linked name/shade rolls per family are 5,000 (were 20,000),
+ * so a very rare stray name is less likely to show there; the never-rolls streams above cover the Seal Brown names.
+ * Runtime: measured in jest through the lock, jest wall time 87.6 s and 82.0 s (two runs, whole file, 52 tests, timeouts unchanged at 120 s and 150 s per hook). Before the speed round it measured 125.0 s and 139.4 s (two reviewer runs).
+ * Seal Brown shade weights are 0.143 each (sum 1.001); the engine normalises, so the test uses exactly 1/7.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -67,6 +77,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { selectShade } from '../services/coatShade.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -75,7 +86,7 @@ const rolls = 500000;
 const tolerance = 0.003;
 
 // Genotype counts of the 500,000-roll full-profile stream below, shared with the second block (one stream, not two).
-const founders = { seal: 0, bayOnly: 0 };
+const founders = { seal: 0, bayOnly: 0, chestnut: 0, black: 0 };
 
 describe('Peruvian Paso coat colors (Equoria-ybnd1)', () => {
   let profile;
@@ -112,6 +123,8 @@ describe('Peruvian Paso coat colors (Equoria-ybnd1)', () => {
         }
       }
     }
+    founders.chestnut = chestnut;
+    founders.black = black;
   }, 120000);
 
   it('reads its own seed file: the parsed breed name is exactly Peruvian Paso, and only listed genotypes roll', () => {
@@ -164,6 +177,80 @@ const creamRolls = 80000;
 const dunRolls = 40000;
 const roanRolls = 40000;
 const linkRolls = 5000;
+const fullSealRolls = 20000;
+const shadeCap = 0.15;
+const familyCap = 0.3;
+const sigmas = 4;
+// Sampling deviation, in percentage points, of a share of percent per cent over count rolls.
+const sampleDeviation = (percent, count) => Math.sqrt(((percent / 100) * (1 - percent / 100)) / count) * 100;
+// Tolerance divided by the sampling deviation: how many standard deviations the check allows.
+const deviationsInTolerance = (percent, count, tol) => tol / sampleDeviation(percent, count);
+// Founder share (per cent of all starters) of each plain-coat stratum, hand worked from the seed weights.
+const stratumShare = { chestnut: 27.0048, bay: 32.4996, black: 12.5385, seal: 5.1153 };
+const stratumRolls = { chestnut: chestnutRolls, bay: bayRolls, black: blackRolls, seal: sealRolls };
+const plainChecks = [
+  ['chestnut', ['Light Chestnut'], 30],
+  ['chestnut', ['Red Chestnut'], 40],
+  ['chestnut', ['Dark Chestnut', 'Liver Chestnut'], 30],
+  ['bay', ['Golden Bay'], 30],
+  ['bay', ['Standard Bay'], 40],
+  ['bay', ['Mahogany Bay'], 30],
+  ['black', ['Fading Black'], 50],
+  ['black', ['Nonfading Black'], 50],
+];
+// Seal Brown modifiers: [name, stream, expected per cent of Seal Brown founders, forced allele's seed weight, rolls, tolerance].
+const modifierChecks = [
+  ['Seal Brown Roan', 'roan', 3.6667, 0.04, roanRolls, 0.15],
+  ['Seal Dun', 'dun', 3.2148, 0.04, dunRolls, 0.15],
+  ['Seal Buckskin', 'cream', 7.6308, 0.09, creamRolls, 0.15],
+  ['Seal Brown Dunskin', 'cream', 0.3312, 0.09, creamRolls, 0.05],
+];
+// Checks on the genotype counts of the 500,000-roll stream of the first block: [label, per cent, tolerance in points].
+const genotypeChecks = [
+  ['Chestnut', 35, familyCap],
+  ['Black', 16.25, familyCap],
+  ['Bay only', 42.12, familyCap],
+  ['Seal Brown', 6.63, shadeCap],
+  ['Grey', 8, familyCap],
+  ['Cream', 9, familyCap],
+  ['Roan', 4, familyCap],
+  ['Dun', 4, familyCap],
+];
+// Every seal brown name the real namer can produce besides the plain family (Seal Brown, named by shade): the four
+// the breed's Cream, Dun and Roan genes roll, and all the rest, which it has no gene for. The lockstep test keeps this
+// complete, so a name added to the namer fails here until it is listed.
+const rollingSealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'];
+const absentSealModifierNames = [
+  'Ivory Champagne',
+  'Ivory Dun Champagne',
+  'Mushroom Seal Brown',
+  'Sable Champagne',
+  'Sable Champagne Dun',
+  'Sable Champagne Pearl',
+  'Sable Cream Champagne',
+  'Sable Cream Dun Champagne',
+  'Sable Cream Pearl Champagne',
+  'Seal Brown Pearl Cream',
+  'Seal Pearl',
+  'Seal Pearl Dun',
+  'Seal Perlino',
+  'Seal Perlino Pearl',
+  'Silver Ivory Champagne',
+  'Silver Ivory Dun Champagne',
+  'Silver Sable Champagne',
+  'Silver Sable Cream Champagne',
+  'Silver Sable Cream Dun Champagne',
+  'Silver Sable Dun Champagne',
+  'Silver Seal',
+  'Silver Seal Brown Dun',
+  'Snowdrop Seal',
+  'Snowdrop Seal Buckskin',
+  'Snowdrop Seal Pearl',
+  'Snowdrop Sunshine Seal',
+  'Sunshine Seal',
+  'Sunshine Seal Buckskin',
+  'Sunshine Seal Pearl',
+];
 const nameLoci = ['G_Gray', 'Cr_Cream', 'E_Extension', 'A_Agouti', 'D_Dun', 'Rn_Roan'];
 const onlyLoci = (source, loci) => ({
   ...source,
@@ -268,11 +355,26 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
   const plain = { chestnut: new Map(), bay: new Map(), black: new Map(), seal: new Map() };
   const strata = { cream: new Map(), dun: new Map(), roan: new Map() };
   const grey = { count: 0, rolls: 0 };
+  let fullSealNames = new Map();
   const familyShares = new Map();
   const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
   const pick = (weights, keys) => Object.fromEntries(keys.map(key => [key, weights[key]]));
   const forcedProfile = overrides => {
     const forced = onlyLoci(profile, nameLoci);
+    for (const [locus, weights] of Object.entries(overrides)) {
+      forced.allowedAlleles[locus] = Object.keys(weights);
+      forced.alleleWeights[locus] = weights;
+    }
+    return forced;
+  };
+  // The whole real profile (every locus, so Silver, Champagne, Pearl and Mushroom could roll if the seed allowed them)
+  // with only the named loci replaced.
+  const fullProfile = overrides => {
+    const forced = {
+      ...profile,
+      allowedAlleles: { ...profile.allowedAlleles },
+      alleleWeights: { ...profile.alleleWeights },
+    };
     for (const [locus, weights] of Object.entries(overrides)) {
       forced.allowedAlleles[locus] = Object.keys(weights);
       forced.alleleWeights[locus] = weights;
@@ -335,6 +437,9 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
     strata.dun = rollNames(forcedProfile({ ...sealBase, D_Dun: { 'D/nd1': 1 } }), 20261936, dunRolls, countGrey);
     strata.roan = rollNames(forcedProfile({ ...sealBase, Rn_Roan: { 'Rn/rn': 1 } }), 20261937, roanRolls, countGrey);
 
+    // Never-rolls stream: the Seal Brown base on the whole real profile, every other locus at its own weights.
+    fullSealNames = rollNames(fullProfile(sealBase), 20261938, fullSealRolls);
+
     // One stream per shadeBias family, each on its own seed.
     shadeFamilies.forEach((family, index) => {
       const genotype = { ...baseGenotype, ...family.genotype };
@@ -377,24 +482,16 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
   });
 
   it('rolls the base families at 35 Chestnut, 42.12 Bay, 16.25 Black and 6.63 Seal Brown per cent of founders', () => {
+    within(pct(founders.chestnut, rolls), 35, 0.3);
+    within(pct(founders.black, rolls), 16.25, 0.3);
     within(pct(founders.seal, rolls), 6.63, 0.15);
     within(pct(founders.bayOnly ?? 0, rolls), 42.12, 0.3);
   });
 
   it('plain Chestnut, Bay and Black shades of the whole breed at 0.15 points of founders (non-Grey, non-Cream, non-Roan, non-Dun)', () => {
     // Stratum founder shares (per cent): Chestnut 27.0048, Bay 32.4996, Black 12.5385, Seal Brown 5.1153.
-    const { chestnut, bay, black } = plain;
-    for (const [names, group, expected, share] of [
-      [chestnut, ['Light Chestnut'], 30, 27.0048],
-      [chestnut, ['Red Chestnut'], 40, 27.0048],
-      [chestnut, ['Dark Chestnut', 'Liver Chestnut'], 30, 27.0048],
-      [bay, ['Golden Bay'], 30, 32.4996],
-      [bay, ['Standard Bay'], 40, 32.4996],
-      [bay, ['Mahogany Bay'], 30, 32.4996],
-      [black, ['Fading Black'], 50, 12.5385],
-      [black, ['Nonfading Black'], 50, 12.5385],
-    ]) {
-      inStratum(names, group, expected, share);
+    for (const [family, group, expected] of plainChecks) {
+      inStratum(plain[family], group, expected, stratumShare[family]);
     }
     const allowed = {
       chestnut: ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'],
@@ -410,7 +507,7 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
   it('each of the seven plain Seal Brown shades is one seventh of the plain family, 0.7308 per cent of founders', () => {
     for (const shade of sealShades) {
       expect(plain.seal.has(shade)).toBe(true);
-      inStratum(plain.seal, [shade], 100 / 7, 5.1153);
+      inStratum(plain.seal, [shade], 100 / 7, stratumShare.seal);
     }
   });
 
@@ -420,10 +517,109 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
       const total = [...names.values()].reduce((sum, count) => sum + count, 0);
       return pct(names.get(name) ?? 0, total) * weight;
     };
-    within(share(strata.roan, 'Seal Brown Roan', 0.04), 3.6667, 0.15);
-    within(share(strata.dun, 'Seal Dun', 0.04), 3.2148, 0.15);
-    within(share(strata.cream, 'Seal Buckskin', 0.09), 7.6308, 0.15);
-    within(share(strata.cream, 'Seal Brown Dunskin', 0.09), 0.3312, 0.05);
+    for (const [name, stream, expected, weight, , tol] of modifierChecks) {
+      within(share(strata[stream], name, weight), expected, tol);
+    }
+  });
+
+  it('sizes every check at 4 sampling deviations or more, at the 0.15 (shade), 0.3 (family) or 0.05 (Dunskin) point tolerance', () => {
+    const multiples = [
+      ...genotypeChecks.map(([label, percent, tol]) => [label, deviationsInTolerance(percent, rolls, tol)]),
+      [
+        'Grey pooled over the Seal Brown streams',
+        deviationsInTolerance(8, creamRolls + dunRolls + roanRolls, familyCap),
+      ],
+      ...plainChecks.map(([family, group, expected]) => [
+        `${family} ${group.join('+')}`,
+        deviationsInTolerance(expected, stratumRolls[family], (shadeCap / stratumShare[family]) * 100),
+      ]),
+      [
+        'Seal Brown plain shade (one seventh)',
+        deviationsInTolerance(100 / 7, sealRolls, (shadeCap / stratumShare.seal) * 100),
+      ],
+      ...modifierChecks.map(([name, , expected, weight, count, tol]) => [
+        name,
+        deviationsInTolerance(expected / weight, count, tol / weight),
+      ]),
+      ...shadeFamilies.flatMap(family =>
+        Object.entries(family.expected).map(([name, percent]) => [
+          `${family.key} ${name}`,
+          deviationsInTolerance(percent, family.rolls ?? familyRolls, shadeCap),
+        ]),
+      ),
+    ];
+    expect(sigmas).toBe(4);
+    expect(multiples.filter(([, multiple]) => multiple < sigmas)).toEqual([]);
+  });
+
+  it('allows only the loci and alleles the seed owner approved: no Silver, Champagne, Pearl, Mushroom or double Cream', () => {
+    expect(profile.allowedAlleles.Z_Silver).toEqual(['n/n']);
+    expect(profile.allowedAlleles.Ch_Champagne).toEqual(['n/n']);
+    expect(profile.allowedAlleles.Prl_Pearl).toEqual(['n/n']);
+    expect(profile.allowedAlleles.MFSD12_Mushroom).toEqual(['N/N']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.allowedAlleles.D_Dun).toEqual(['D/nd1', 'nd1/nd1', 'nd1/nd2', 'nd2/nd2']);
+    expect(profile.allowedAlleles.Sdp_Snowdrop).toBeUndefined();
+    expect(profile.allowedAlleles.Sun_Sunshine).toBeUndefined();
+  });
+
+  it.each(absentSealModifierNames)('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
+    const rolled = [fullSealNames, strata.cream, strata.dun, strata.roan].some(names => names.has(name));
+    expect([name, rolled]).toEqual([name, false]);
+  });
+
+  it('rolls the seal brown modifiers it does have by their own names on the whole real profile', () => {
+    expect(rollingSealModifierNames).toEqual(modifierChecks.map(([name]) => name));
+    for (const name of ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin']) {
+      expect([name, fullSealNames.has(name)]).toEqual([name, true]);
+    }
+  });
+
+  it('checks every seal brown name the real namer can produce: a name added to the namer fails here until it is listed', () => {
+    // Every combination of the namer's coat loci on a seal brown base (At/a and At/At with E/e), roan shown or not,
+    // named by the real dilutedColorName.
+    const named = new Set();
+    let notSealBase = 0;
+    for (const A_Agouti of ['At/a', 'At/At']) {
+      for (const Cr_Cream of ['n/n', 'Cr/n', 'Cr/Cr']) {
+        for (const Prl_Pearl of ['n/n', 'n/prl', 'prl/prl']) {
+          for (const Sdp_Snowdrop of ['n/n', 'n/sdp', 'sdp/sdp']) {
+            for (const Sun_Sunshine of ['n/n', 'n/sun', 'sun/sun']) {
+              for (const D_Dun of ['nd2/nd2', 'D/nd2']) {
+                for (const Z_Silver of ['n/n', 'Z/n']) {
+                  for (const Ch_Champagne of ['n/n', 'Ch/n']) {
+                    for (const MFSD12_Mushroom of ['N/N', 'M/N', 'M/M']) {
+                      for (const roanShows of [false, true]) {
+                        const genotype = {
+                          E_Extension: 'E/e',
+                          A_Agouti,
+                          Cr_Cream,
+                          Prl_Pearl,
+                          Sdp_Snowdrop,
+                          Sun_Sunshine,
+                          D_Dun,
+                          Z_Silver,
+                          Ch_Champagne,
+                          MFSD12_Mushroom,
+                        };
+                        if (getBaseColor(genotype) !== 'sealBrown') {
+                          notSealBase++;
+                        }
+                        named.add(dilutedColorName(genotype, roanShows));
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(notSealBase).toBe(0);
+    const checked = new Set(['Seal Brown', ...absentSealModifierNames, ...rollingSealModifierNames]);
+    expect([...named].filter(name => !checked.has(name)).sort()).toEqual([]);
+    expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });
 
   for (const family of shadeFamilies) {
