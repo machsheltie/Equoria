@@ -58,7 +58,9 @@
  * shade names pale/golden/copper and cream/golden/burnished), and 5,000 real phenotype rolls of the same genotype prove the
  * engine reaches those coats and stores only those shades (the smallest share, 9.09 per cent, has 450 expected rolls).
  * Meta-test: "sizes every check at 4 sampling deviations or more" computes the sd multiple of every check from the same
- * constants the assertions use (rolls, expected share, tolerance) and fails under 4. Chestnut 35 and Black 16.25 are
+ * named constants the assertions read (shareChecks, plainChecks, modifierChecks, shadeFamilies, stratumShare, shadeCap,
+ * roll counts), so a target, tolerance or roll count cannot change without the meta-test seeing it, and fails under 4.
+ * The Bay family share 48.75 is in shareChecks too. Chestnut 35 and Black 16.25 are
  * asserted again in the second block from the shared stream (4.4 and 5.7 sd at 0.3).
  * Seal Brown never-rolls: the namer produces 33 seal-brown modifier names; Seal Brown Roan, Seal Dun, Seal Buckskin and
  * Seal Brown Dunskin can roll, and each of the other 29 has its own never-rolls check on a 20,000-roll Seal Brown stream
@@ -83,7 +85,69 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Peruvian Paso.txt');
 const rolls = 500000;
-const tolerance = 0.003;
+
+// Statistical constants. Every statistical assertion in this file takes its target, tolerance and roll count from here,
+// and the meta-test "sizes every check at 4 sampling deviations or more" iterates over exactly these constants, so no
+// check can exist outside it. Percentages are per cent; tolerances are in percentage points.
+const familyRolls = 1800000;
+const chestnutRolls = 140000;
+const bayRolls = 195000;
+const blackRolls = 35000;
+const sealRolls = 4000;
+const creamRolls = 80000;
+const dunRolls = 40000;
+const roanRolls = 40000;
+const linkRolls = 5000;
+const fullSealRolls = 20000;
+const shadeCap = 0.15;
+const familyCap = 0.3;
+const sigmas = 4;
+// Sampling deviation, in percentage points, of a share of percent per cent over count rolls.
+const sampleDeviation = (percent, count) => Math.sqrt(((percent / 100) * (1 - percent / 100)) / count) * 100;
+// Tolerance divided by the sampling deviation: how many standard deviations the check allows.
+const deviationsInTolerance = (percent, count, tol) => tol / sampleDeviation(percent, count);
+// Founder share (per cent of all starters) of each plain-coat stratum, hand worked from the seed weights.
+const stratumShare = { chestnut: 27.0048, bay: 32.4996, black: 12.5385, seal: 5.1153 };
+const stratumRolls = { chestnut: chestnutRolls, bay: bayRolls, black: blackRolls, seal: sealRolls };
+const sealShadeShare = 100 / 7;
+const plainChecks = [
+  ['chestnut', ['Light Chestnut'], 30],
+  ['chestnut', ['Red Chestnut'], 40],
+  ['chestnut', ['Dark Chestnut', 'Liver Chestnut'], 30],
+  ['bay', ['Golden Bay'], 30],
+  ['bay', ['Standard Bay'], 40],
+  ['bay', ['Mahogany Bay'], 30],
+  ['black', ['Fading Black'], 50],
+  ['black', ['Nonfading Black'], 50],
+];
+// Seal Brown modifiers: [name, stream, expected per cent of Seal Brown founders, forced allele's seed weight, rolls, tolerance].
+const modifierChecks = [
+  ['Seal Brown Roan', 'roan', 3.6667, 0.04, roanRolls, 0.15],
+  ['Seal Dun', 'dun', 3.2148, 0.04, dunRolls, 0.15],
+  ['Seal Buckskin', 'cream', 7.6308, 0.09, creamRolls, 0.15],
+  ['Seal Brown Dunskin', 'cream', 0.3312, 0.09, creamRolls, 0.05],
+];
+// Share checks on the genotype counts of the 500,000-roll stream of the first block, and the pooled Grey check on the
+// Seal Brown streams: key -> { percent, tol (points), count (rolls) }.
+const shareChecks = {
+  chestnut: { percent: 35, tol: familyCap, count: rolls },
+  black: { percent: 16.25, tol: familyCap, count: rolls },
+  bayFamily: { percent: 48.75, tol: familyCap, count: rolls },
+  bayOnly: { percent: 42.12, tol: familyCap, count: rolls },
+  seal: { percent: 6.63, tol: shadeCap, count: rolls },
+  grey: { percent: 8, tol: familyCap, count: rolls },
+  cream: { percent: 9, tol: familyCap, count: rolls },
+  roan: { percent: 4, tol: familyCap, count: rolls },
+  dun: { percent: 4, tol: familyCap, count: rolls },
+  greyPooled: { percent: 8, tol: familyCap, count: creamRolls + dunRolls + roanRolls },
+};
+const pct = (count, total) => (count / total) * 100;
+const within = (actual, expected, tol) => expect(Math.abs(actual - expected)).toBeLessThan(tol);
+// A share check against its shareChecks entry.
+const withinShare = (actual, key) => within(actual, shareChecks[key].percent, shareChecks[key].tol);
+// A plain-coat check inside a forced stratum: the share of the stratum, with the shadeCap point tolerance on the
+// founders scaled by the stratum's own founder share (per cent), so it is the same shadeCap points of founders.
+const stratumTolerance = family => (shadeCap / stratumShare[family]) * 100;
 
 // Genotype counts of the 500,000-roll full-profile stream below, shared with the second block (one stream, not two).
 const founders = { seal: 0, bayOnly: 0, chestnut: 0, black: 0 };
@@ -139,12 +203,12 @@ describe('Peruvian Paso coat colors (Equoria-ybnd1)', () => {
   });
 
   it('rolls Chestnut about 35% of starters (was 30%), never the quoted 75%', () => {
-    expect(Math.abs(chestnut / rolls - 0.35)).toBeLessThan(tolerance);
+    withinShare(pct(chestnut, rolls), 'chestnut');
   });
 
   it('rolls the Bay family about 48.75% and Black about 16.25%, each one proportional share lower', () => {
-    expect(Math.abs(bayFamily / rolls - 0.4875)).toBeLessThan(tolerance);
-    expect(Math.abs(black / rolls - 0.1625)).toBeLessThan(tolerance);
+    withinShare(pct(bayFamily, rolls), 'bayFamily');
+    withinShare(pct(black, rolls), 'black');
   });
 
   it('leaves Agouti, the derived mean, Cream, Dun, Grey, Roan and markings unchanged', () => {
@@ -166,56 +230,9 @@ describe('Peruvian Paso coat colors (Equoria-ybnd1)', () => {
   });
 });
 
-// Stored-shade and masked-coat checks (Equoria-ybnd1, Codex round-1214d). Every expected value below is a hard-coded
-// constant worked out from the seed weights by hand, never read from the seed under test. Percentages are per cent.
-const familyRolls = 1800000;
-const chestnutRolls = 140000;
-const bayRolls = 195000;
-const blackRolls = 35000;
-const sealRolls = 4000;
-const creamRolls = 80000;
-const dunRolls = 40000;
-const roanRolls = 40000;
-const linkRolls = 5000;
-const fullSealRolls = 20000;
-const shadeCap = 0.15;
-const familyCap = 0.3;
-const sigmas = 4;
-// Sampling deviation, in percentage points, of a share of percent per cent over count rolls.
-const sampleDeviation = (percent, count) => Math.sqrt(((percent / 100) * (1 - percent / 100)) / count) * 100;
-// Tolerance divided by the sampling deviation: how many standard deviations the check allows.
-const deviationsInTolerance = (percent, count, tol) => tol / sampleDeviation(percent, count);
-// Founder share (per cent of all starters) of each plain-coat stratum, hand worked from the seed weights.
-const stratumShare = { chestnut: 27.0048, bay: 32.4996, black: 12.5385, seal: 5.1153 };
-const stratumRolls = { chestnut: chestnutRolls, bay: bayRolls, black: blackRolls, seal: sealRolls };
-const plainChecks = [
-  ['chestnut', ['Light Chestnut'], 30],
-  ['chestnut', ['Red Chestnut'], 40],
-  ['chestnut', ['Dark Chestnut', 'Liver Chestnut'], 30],
-  ['bay', ['Golden Bay'], 30],
-  ['bay', ['Standard Bay'], 40],
-  ['bay', ['Mahogany Bay'], 30],
-  ['black', ['Fading Black'], 50],
-  ['black', ['Nonfading Black'], 50],
-];
-// Seal Brown modifiers: [name, stream, expected per cent of Seal Brown founders, forced allele's seed weight, rolls, tolerance].
-const modifierChecks = [
-  ['Seal Brown Roan', 'roan', 3.6667, 0.04, roanRolls, 0.15],
-  ['Seal Dun', 'dun', 3.2148, 0.04, dunRolls, 0.15],
-  ['Seal Buckskin', 'cream', 7.6308, 0.09, creamRolls, 0.15],
-  ['Seal Brown Dunskin', 'cream', 0.3312, 0.09, creamRolls, 0.05],
-];
-// Checks on the genotype counts of the 500,000-roll stream of the first block: [label, per cent, tolerance in points].
-const genotypeChecks = [
-  ['Chestnut', 35, familyCap],
-  ['Black', 16.25, familyCap],
-  ['Bay only', 42.12, familyCap],
-  ['Seal Brown', 6.63, shadeCap],
-  ['Grey', 8, familyCap],
-  ['Cream', 9, familyCap],
-  ['Roan', 4, familyCap],
-  ['Dun', 4, familyCap],
-];
+// Stored-shade and masked-coat checks (Equoria-ybnd1, Codex round-1214d). Every expected value in this file is a
+// hard-coded constant worked out from the seed weights by hand, never read from the seed under test. Percentages are per
+// cent. All statistical constants (targets, tolerances, roll counts) live in the block after the imports.
 // Every seal brown name the real namer can produce besides the plain family (Seal Brown, named by shade): the four
 // the breed's Cream, Dun and Roan genes roll, and all the rest, which it has no gene for. The lockstep test keeps this
 // complete, so a name added to the namer fails here until it is listed.
@@ -461,37 +478,33 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
     });
   }, 150000);
 
-  const pct = (count, total) => (count / total) * 100;
-  const within = (actual, expected, tolerance) => expect(Math.abs(actual - expected)).toBeLessThan(tolerance);
   const foundersPct = key => pct(founders[key] ?? 0, rolls);
-  // A plain-coat check inside a forced stratum: the share of the stratum, with the 0.15 point tolerance on the
-  // founders scaled by the stratum's own founder share (per cent), so it is the same 0.15 points of founders.
-  const inStratum = (names, group, expected, stratumFounders) => {
+  const inStratum = (names, group, expected, family) => {
     const total = [...names.values()].reduce((sum, count) => sum + count, 0);
     const count = group.reduce((sum, name) => sum + (names.get(name) ?? 0), 0);
-    within(pct(count, total), expected, (0.15 / stratumFounders) * 100);
+    within(pct(count, total), expected, stratumTolerance(family));
   };
 
   it('rolls Grey, Cream, Roan and Dun at their own weights: 8, 9, 4 and 4 per cent', () => {
-    within(foundersPct('G G/g'), 8, 0.3);
-    within(pct(grey.count, grey.rolls), 8, 0.3);
-    within(foundersPct('Cr n/Cr'), 9, 0.3);
-    within(foundersPct('Rn Rn/rn'), 4, 0.3);
-    within(foundersPct('D D/nd1'), 4, 0.3);
+    withinShare(foundersPct('G G/g'), 'grey');
+    withinShare(pct(grey.count, grey.rolls), 'greyPooled');
+    withinShare(foundersPct('Cr n/Cr'), 'cream');
+    withinShare(foundersPct('Rn Rn/rn'), 'roan');
+    withinShare(foundersPct('D D/nd1'), 'dun');
     expect(founders['G G/G']).toBeUndefined();
   });
 
   it('rolls the base families at 35 Chestnut, 42.12 Bay, 16.25 Black and 6.63 Seal Brown per cent of founders', () => {
-    within(pct(founders.chestnut, rolls), 35, 0.3);
-    within(pct(founders.black, rolls), 16.25, 0.3);
-    within(pct(founders.seal, rolls), 6.63, 0.15);
-    within(pct(founders.bayOnly ?? 0, rolls), 42.12, 0.3);
+    withinShare(pct(founders.chestnut, rolls), 'chestnut');
+    withinShare(pct(founders.black, rolls), 'black');
+    withinShare(pct(founders.seal, rolls), 'seal');
+    withinShare(pct(founders.bayOnly ?? 0, rolls), 'bayOnly');
   });
 
   it('plain Chestnut, Bay and Black shades of the whole breed at 0.15 points of founders (non-Grey, non-Cream, non-Roan, non-Dun)', () => {
     // Stratum founder shares (per cent): Chestnut 27.0048, Bay 32.4996, Black 12.5385, Seal Brown 5.1153.
     for (const [family, group, expected] of plainChecks) {
-      inStratum(plain[family], group, expected, stratumShare[family]);
+      inStratum(plain[family], group, expected, family);
     }
     const allowed = {
       chestnut: ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'],
@@ -507,7 +520,7 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
   it('each of the seven plain Seal Brown shades is one seventh of the plain family, 0.7308 per cent of founders', () => {
     for (const shade of sealShades) {
       expect(plain.seal.has(shade)).toBe(true);
-      inStratum(plain.seal, [shade], 100 / 7, stratumShare.seal);
+      inStratum(plain.seal, [shade], sealShadeShare, 'seal');
     }
   });
 
@@ -524,18 +537,17 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
 
   it('sizes every check at 4 sampling deviations or more, at the 0.15 (shade), 0.3 (family) or 0.05 (Dunskin) point tolerance', () => {
     const multiples = [
-      ...genotypeChecks.map(([label, percent, tol]) => [label, deviationsInTolerance(percent, rolls, tol)]),
-      [
-        'Grey pooled over the Seal Brown streams',
-        deviationsInTolerance(8, creamRolls + dunRolls + roanRolls, familyCap),
-      ],
+      ...Object.entries(shareChecks).map(([key, { percent, tol, count }]) => [
+        key,
+        deviationsInTolerance(percent, count, tol),
+      ]),
       ...plainChecks.map(([family, group, expected]) => [
         `${family} ${group.join('+')}`,
-        deviationsInTolerance(expected, stratumRolls[family], (shadeCap / stratumShare[family]) * 100),
+        deviationsInTolerance(expected, stratumRolls[family], stratumTolerance(family)),
       ]),
       [
         'Seal Brown plain shade (one seventh)',
-        deviationsInTolerance(100 / 7, sealRolls, (shadeCap / stratumShare.seal) * 100),
+        deviationsInTolerance(sealShadeShare, sealRolls, stratumTolerance('seal')),
       ],
       ...modifierChecks.map(([name, , expected, weight, count, tol]) => [
         name,
@@ -631,7 +643,7 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
       }
       expect([...counts.keys()].sort()).toEqual(Object.keys(family.expected).sort());
       for (const [name, expected] of Object.entries(family.expected)) {
-        within(pct(counts.get(name) ?? 0, rolls), expected, 0.15);
+        within(pct(counts.get(name) ?? 0, rolls), expected, shadeCap);
       }
     });
   }
