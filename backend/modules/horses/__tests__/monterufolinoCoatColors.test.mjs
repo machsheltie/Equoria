@@ -1,5 +1,5 @@
 /**
- * Monterufolino founder colors and white markings (Equoria-3ejh8, Q-DESK-783 A). Targets are game estimates, never shown to
+ * Monterufolino founder colors and white markings (Equoria-3ejh8, Q-DESK-783 A and Q-DESK-682 B). Targets are game estimates, never shown to
  * players.
  *
  * Old contract (seed on master): face none 0.50, star 0.22, strip 0.14, blaze 0.06, snip 0.08; per-leg chance 0.25, max four
@@ -12,26 +12,27 @@
  *   legs: legsGeneralProbability stays 0.25, maxLegsMarked stays 4. Within the leg type weights 5 points move from the high
  *         marks to the low marks: sock 0.20 -> 0.17 (-0.03) and stocking 0.14 -> 0.12 (-0.02), given to coronet 0.36 -> 0.38
  *         (+0.02) and pastern 0.30 -> 0.33 (+0.03).
- * Coat colors are NOT changed. Dot's Chestnut point (routine visible Chestnut, 25% e/e, against the norms' Black or dark Bay
- * scope) is a registrability description, not a population rate: the audit itself says to check the latest ANAREAI section
- * and sex distinction first and not to infer that red-factor carriers or exceptional births are absent. Q-DESK-682 B and the
- * brief let a registry description alone move neither a breed-wide rate nor a DNA call, so E, A and D weights, shade weights
- * and modifier prevalences stay exactly as the seed states them.
+ * Chestnut step (Q-DESK-682 B, "move only in the direction research shows, one small fixed 5-point step"): Dot's audit cites the
+ * norms' Black or dark Bay scope, which routine visible Chestnut conflicts with, so visible Chestnut (E_Extension e/e) falls one
+ * 5-point step, 0.25 -> 0.20, and the 5 points go to E/E (no Chestnut gene) 0.30 -> 0.35; hidden red-factor carriers E/e stay
+ * 0.45 (the audit says not to infer carriers are absent). Chestnut 25% -> 20%, Bay 38.4 -> 40.96, Seal Brown 6.6 -> 7.04, Black
+ * 30 -> 32; no family moves over 5 points. Eligibility (allowedAlleles), the A, D and other weights, shade weights and modifier
+ * prevalences stay exactly as the seed states them.
  *
  * Colors by name (enumerated through the real namer; the D weights name nothing because only nd alleles are allowed):
- * Chestnut 25% = Light 7.5, Red 10, Dark or Liver (together) 7.5; Bay 38.4% = Golden 7.68, Standard 15.36, Mahogany 15.36;
- * seven Seal Brown shades 6.6% together (0.942857 each); Nonfading Black 15 and Fading Black 15. No Grey, Cream, Dun, Roan,
+ * Chestnut 20% = Light 6, Red 8, Dark or Liver (together) 6; Bay 40.96% = Golden 8.192, Standard 16.384, Mahogany 16.384;
+ * seven Seal Brown shades 7.04% together (1.005714 each); Nonfading Black 16 and Fading Black 16. No Grey, Cream, Dun, Roan,
  * Silver, Champagne, pattern or white coat can roll. Every share is a hard-coded percent of the whole breed; never read from
  * the seed. Every shade check is capped at 0.15 points, every family check at 0.3, each at no less than 4 sampling
  * deviations of its own share (see the meta-test).
  *
  * Coverage table (every shadeBias family: Chestnut, Bay, Seal Brown, Black; 1.0M whole-breed rolls, seed 20263231):
  *   family      founder share   check
- *   Chestnut    25.0000%        family (0.3 cap) and Light, Red, Dark+Liver shades (0.15 cap)
- *   Bay         38.4000%        family and Golden, Standard, Mahogany shades
- *   Seal Brown   6.6000%        family and each of 7 names (0.942857%)
- *   Black       30.0000%        family and Nonfading, Fading
- *   Genotype shares, fixed 0.3 points: e/e 25, E/e 45, E/E 30, a/a 40.
+ *   Chestnut    20.0000%        family (0.3 cap) and Light, Red, Dark+Liver shades (0.15 cap)
+ *   Bay         40.9600%        family and Golden, Standard, Mahogany shades
+ *   Seal Brown   7.0400%        family and each of 7 names (1.005714%)
+ *   Black       32.0000%        family and Nonfading, Fading
+ *   Genotype shares, fixed 0.3 points: e/e 20, E/e 45, E/E 35, a/a 40.
  *
  * Documented cost: the real breed's white frequency is unpublished; one step is the most the audit's evidence supports
  * (Q-DESK-783 A), so broad and high white may still be commoner than the breed's; later steps await Stacey.
@@ -71,28 +72,28 @@ const sealNames = [
   'Chocolate Seal Brown',
 ];
 const wholeSeed = 20263231;
-// Percent of the whole breed, hard-coded (Seal Brown 6.6 / 7 = 0.942857 each).
+// Percent of the whole breed, hard-coded (Seal Brown 7.04 / 7 = 1.005714 each).
 const shadeTargets = [
-  { names: ['Light Chestnut'], percent: 7.5 },
-  { names: ['Red Chestnut'], percent: 10 },
-  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 7.5 },
-  { names: ['Golden Bay'], percent: 7.68 },
-  { names: ['Standard Bay'], percent: 15.36 },
-  { names: ['Mahogany Bay'], percent: 15.36 },
-  ...sealNames.map(name => ({ names: [name], percent: 0.942857 })),
-  { names: ['Nonfading Black'], percent: 15 },
-  { names: ['Fading Black'], percent: 15 },
+  { names: ['Light Chestnut'], percent: 6 },
+  { names: ['Red Chestnut'], percent: 8 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 6 },
+  { names: ['Golden Bay'], percent: 8.192 },
+  { names: ['Standard Bay'], percent: 16.384 },
+  { names: ['Mahogany Bay'], percent: 16.384 },
+  ...sealNames.map(name => ({ names: [name], percent: 1.005714 })),
+  { names: ['Nonfading Black'], percent: 16 },
+  { names: ['Fading Black'], percent: 16 },
 ];
 const familyShareTargets = [
-  { label: 'Chestnut', names: ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'], percent: 25 },
-  { label: 'Bay', names: ['Golden Bay', 'Standard Bay', 'Mahogany Bay'], percent: 38.4 },
-  { label: 'Seal Brown', names: sealNames, percent: 6.6 },
-  { label: 'Black', names: ['Nonfading Black', 'Fading Black'], percent: 30 },
+  { label: 'Chestnut', names: ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'], percent: 20 },
+  { label: 'Bay', names: ['Golden Bay', 'Standard Bay', 'Mahogany Bay'], percent: 40.96 },
+  { label: 'Seal Brown', names: sealNames, percent: 7.04 },
+  { label: 'Black', names: ['Nonfading Black', 'Fading Black'], percent: 32 },
 ];
 const genotypeShareTargets = [
-  { label: 'Chestnut carriers (e/e)', percent: 25 },
+  { label: 'Chestnut carriers (e/e)', percent: 20 },
   { label: 'Chestnut carrier E/e', percent: 45 },
-  { label: 'No Chestnut gene E/E', percent: 30 },
+  { label: 'No Chestnut gene E/E', percent: 35 },
   { label: 'Agouti a/a', percent: 40 },
 ];
 // Every seal brown name the real namer can produce besides the plain family (Seal Brown, named by shade). The breed has no
@@ -166,8 +167,8 @@ describe('Monterufolino coat colors and white markings (Equoria-3ejh8)', () => {
     expect(offList).toBe(0);
   });
 
-  it('keeps the coat weights, shade weights and modifiers exactly as the seed states them (colors do not change)', () => {
-    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.25, 'E/e': 0.45, 'E/E': 0.3 });
+  it('holds the Chestnut step (e/e 0.20, E/e 0.45, E/E 0.35) and keeps every other coat weight, shade weight and modifier', () => {
+    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.2, 'E/e': 0.45, 'E/E': 0.35 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.4,
       'A/a': 0.32,
@@ -218,6 +219,16 @@ describe('Monterufolino coat colors and white markings (Equoria-3ejh8)', () => {
     expect(legs.coronet + legs.pastern - 0.66).toBeCloseTo(0.05, 12);
   });
 
+  it('moves visible Chestnut exactly one 5-point step and keeps the hidden red-factor carriers', () => {
+    // Old: e/e 0.25, E/e 0.45, E/E 0.30.
+    const weights = profile.alleleWeights.E_Extension;
+    expect(0.25 - weights['e/e']).toBeCloseTo(0.05, 12);
+    expect(weights['E/e']).toBeGreaterThanOrEqual(0.45);
+    expect(weights['E/E'] - 0.3).toBeCloseTo(0.05, 12);
+    expect(Object.values(weights).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
+    expect(profile.allowedAlleles.E_Extension).toEqual(['e/e', 'E/e', 'E/E']);
+  });
+
   const genotypeShare = label =>
     ({
       'Chestnut carriers (e/e)': genotypeCounts['e/e'],
@@ -226,7 +237,7 @@ describe('Monterufolino coat colors and white markings (Equoria-3ejh8)', () => {
       'Agouti a/a': genotypeCounts['a/a'],
     })[label] / wholeRolls;
 
-  it('rolls the Extension and Agouti genotypes where they were (colors unchanged)', () => {
+  it('rolls the Extension genotypes at the Chestnut step (e/e 20, E/e 45, E/E 35) and Agouti where it was', () => {
     for (const { label, percent } of genotypeShareTargets) {
       expect([label, Math.abs(genotypeShare(label) - percent / 100) < tolerance]).toEqual([label, true]);
     }

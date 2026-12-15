@@ -1,5 +1,5 @@
 /**
- * Monterufolino against the real database (Equoria-3ejh8, Q-DESK-783 A): one breed data set. The database row is the
+ * Monterufolino against the real database (Equoria-3ejh8, Q-DESK-783 A and Q-DESK-682 B): one breed data set. The database row is the
  * seed file; migration 20261217980000 turns the prior row into the seed, run twice. Real DB (equoria_test or its private
  * lane), real marking generator, no mocks.
  *
@@ -7,7 +7,8 @@
  * 0.25, maxLegsMarked 4; leg type weights coronet 0.36, pastern 0.30, sock 0.20, stocking 0.14.
  * New ruling (Italian AIA technical norms: broad head white and medium or high stockings disfavored): broad and high white one 5-point
  * step lower. Face: strip 0.11, blaze 0.04, none 0.55 (star and snip kept). Legs: sock 0.17, stocking 0.12, coronet 0.38,
- * pastern 0.33; per-leg chance and the four-leg cap kept. Coat colors do not change.
+ * pastern 0.33; per-leg chance and the four-leg cap kept.
+ * Chestnut step (Q-DESK-682 B, Black or dark Bay scope): E_Extension e/e 0.25 -> 0.20, E/E 0.30 -> 0.35, E/e kept 0.45.
  *
  * Measured marking coverage (real generator, seeds fixed before any run; each check is 4.2 sampling deviations of its own
  * share): face 400,000 rolls, every face value; leg types 600,000 horses (about 190,000 marks), every type's share of
@@ -35,7 +36,7 @@ const migrationSql = readFileSync(
     'database',
     'prisma',
     'migrations',
-    '20261217980000_monterufolino_white_markings_step',
+    '20261217980000_monterufolino_chestnut_and_white_step',
     'migration.sql',
   ),
   'utf8',
@@ -45,6 +46,7 @@ const { profile, defaultTrait } = parseBreedSourceFile(
   'Monterufolino.txt',
 );
 
+const oldExtension = { 'e/e': 0.25, 'E/e': 0.45, 'E/E': 0.3 };
 const oldMarkingBias = {
   face: { none: 0.5, star: 0.22, strip: 0.14, blaze: 0.06, snip: 0.08 },
   legsGeneralProbability: 0.25,
@@ -59,6 +61,7 @@ const within = (share, p, count) => Math.abs(share - p) < sigmas * Math.sqrt((p 
 // The row as it stood before this bead (the old contract).
 const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
+  previous.alleleWeights.E_Extension = { ...oldExtension };
   previous.markingBias = JSON.parse(JSON.stringify(oldMarkingBias));
   return previous;
 };
@@ -85,9 +88,9 @@ describe('Monterufolino in the real database (Equoria-3ejh8)', () => {
     expect(row.defaultTrait).toBe(defaultTrait);
   });
 
-  it('stores the stepped markings; every coat weight, the two-leg cap and the derived mean stay', () => {
+  it('stores the Chestnut step and the stepped markings; every other coat weight, the leg cap and the derived mean stay', () => {
     const { alleleWeights, appearanceTendencyMeans, markingBias } = row.breedGeneticProfile;
-    expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.25, 'E/e': 0.45, 'E/E': 0.3 });
+    expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.2, 'E/e': 0.45, 'E/E': 0.35 });
     expect(alleleWeights.A_Agouti['a/a']).toBe(0.4);
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
     expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 548, status: 'derived' });
@@ -98,6 +101,13 @@ describe('Monterufolino in the real database (Equoria-3ejh8)', () => {
   });
 
   it('no weight moves more than 5 points and both weight sets still sum to 1', () => {
+    const extension = profile.alleleWeights.E_Extension;
+    for (const key of Object.keys(oldExtension)) {
+      expect(Math.abs(extension[key] - oldExtension[key])).toBeLessThanOrEqual(0.05 + 1e-9);
+    }
+    expect(oldExtension['e/e'] - extension['e/e']).toBeCloseTo(0.05, 10);
+    expect(extension['E/e']).toBeGreaterThanOrEqual(0.45);
+    expect(Object.values(extension).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
     for (const key of Object.keys(oldMarkingBias.face)) {
       expect(Math.abs(profile.markingBias.face[key] - oldMarkingBias.face[key])).toBeLessThanOrEqual(0.05 + 1e-9);
     }
@@ -177,6 +187,7 @@ describe('Monterufolino in the real database (Equoria-3ejh8)', () => {
       await tx.$executeRawUnsafe(migrationSql);
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
       expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
+      expect(result.breedGeneticProfile.alleleWeights).toEqual({ E_Extension: profile.alleleWeights.E_Extension });
       expect(result.breedGeneticProfile.markingBias).toEqual({
         face: profile.markingBias.face,
         legSpecificProbabilities: profile.markingBias.legSpecificProbabilities,
