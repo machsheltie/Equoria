@@ -51,6 +51,29 @@ const priorProfile = () => {
   return previous;
 };
 
+// This breed migration predates the shade names of Equoria-rm07z: it writes the earlier labels below (for the colors its
+// SQL names), and migration 20261218220000 renames them to the seed's. The seed is the end state, so the row right after
+// this migration is the seed with those earlier labels.
+const earlierShadeLabels = {
+  'Smoky Black': { faded: 0.5, 'rich chocolate': 0.5 },
+  Cremello: { ice: 0.5, peachy: 0.5 },
+  Perlino: { cream: 0.5, peachy: 0.5 },
+  'Smoky Cream': { 'light cream': 0.5, 'dark cream': 0.5 },
+  'Bay Pearl': { apricot: 0.4, 'dark brown points': 0.6 },
+  'Chestnut Pearl': { 'light pink-apricot': 1 },
+  'Black Pearl': { 'light tan': 0.4, 'dark points': 0.6 },
+  'Palomino Pearl': { 'pale apricot': 0.5, 'pale mane': 0.5 },
+  'Buckskin Pearl': { 'light apricot': 0.4, 'reddish-brown points': 0.6 },
+  'Smoky Black Pearl': { 'pale tan': 0.4, 'dark points': 0.6 },
+};
+const profileAfterMigration = () => ({
+  ...profile,
+  shadeBias: {
+    ...profile.shadeBias,
+    ...Object.fromEntries(Object.entries(earlierShadeLabels).filter(([color]) => migrationSql.includes(`"${color}"`))),
+  },
+});
+
 describe('Andalusian in the real database (Equoria-bdfp3)', () => {
   let row;
 
@@ -92,7 +115,7 @@ describe('Andalusian in the real database (Equoria-bdfp3)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: profileAfterMigration() },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }

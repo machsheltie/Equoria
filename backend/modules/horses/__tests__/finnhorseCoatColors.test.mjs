@@ -17,7 +17,7 @@
  * Colors by name (the engine names them; grey hides everything under it): enumerated through the real namer over all
  * 3456 E, A, Cr, D, Z, G, Rn, SW and W genotypes (Grey names depend on the whole genotype, SW and W20 included), with the
  * engine's own shade slots (Chestnut, Bay, Palomino, Buckskin families 3-4-3 slots, Black 5-5, Seal Brown 7 equal,
- * Silver Bay 3-4-3, Silver Black 5-5, Smoky Black 5-5, Red Roan 3-2-1-2-2-1 of 11, Blue Roan 4-4-2). Every share below is
+ * Silver Bay 3-4-3, Silver Black 3-4-3, Smoky Black one shade, Red Roan 5-4-2 of 11, Blue Roan 4-4-2). Every share below is
  * a hard-coded percent of the whole breed, never read from the seed. Every shade check is capped at 0.15 points, every
  * family check at 0.3, each at 4.2 sampling deviations of its own share.
  *
@@ -34,9 +34,9 @@
  *   Palomino             2.5404%       whole-breed, 3 names (1.0M)         4.20         passes (all checks)
  *   Buckskin             0.1605%       whole-breed, 3 names (1.0M)         4.20         passes (all checks)
  *   Silver Bay           0.3312%       whole-breed, 3 shades (1.0M)        4.20         passes (all checks)
- *   Silver Black         0.1643%       whole-breed, 2 shades (1.0M)        4.20         passes (all checks)
- *   Smoky Black          0.0796%       whole-breed, 2 shades (1.0M)        4.20         passes (all checks)
- *   Red Roan             2.5404%       whole-breed, 6 shades (1.0M)        4.20         passes (all checks)
+ *   Silver Black         0.1643%       whole-breed, 3 shades (1.0M)        4.20         passes (all checks)
+ *   Smoky Black          0.0796%       whole-breed, 1 shade (1.0M)        4.20         passes (all checks)
+ *   Red Roan             2.5404%       whole-breed, 3 shades (1.0M)        4.20         passes (all checks)
  *   Blue Roan            0.0821%       whole-breed, 3 shades (1.0M)        4.20         passes (all checks)
  *   (no shadeBias entry) Grey 3.0000%: six names; Bay Roan, Seal Brown Roan, Palomino Roan, Buckskin Roan, Seal
  *   Buckskin, Silver Seal, Silver Bay Roan, Silver Buckskin, Silver Blue Roan and Silver Smoky Black are named checks.
@@ -133,22 +133,19 @@ const shadeTargets = [
 ];
 // The families whose colorName stays and whose shade carries the split (whole-breed percent of each shade).
 const shadeOfNameTargets = [
-  { name: 'Red Roan', shade: 'rose', percent: 0.6928 },
-  { name: 'Red Roan', shade: 'cherry', percent: 0.4619 },
-  { name: 'Red Roan', shade: 'rust', percent: 0.2309 },
-  { name: 'Red Roan', shade: 'pinkish', percent: 0.4619 },
-  { name: 'Red Roan', shade: 'amber', percent: 0.4619 },
-  { name: 'Red Roan', shade: 'wine', percent: 0.2309 },
-  { name: 'Blue Roan', shade: 'steel', percent: 0.0328 },
-  { name: 'Blue Roan', shade: 'cool grey', percent: 0.0328 },
-  { name: 'Blue Roan', shade: 'charcoal', percent: 0.0164 },
+  { name: 'Red Roan', shade: 'light', percent: 1.1547 },
+  { name: 'Red Roan', shade: 'standard', percent: 0.9238 },
+  { name: 'Red Roan', shade: 'dark', percent: 0.4618 },
+  { name: 'Blue Roan', shade: 'light', percent: 0.0328 },
+  { name: 'Blue Roan', shade: 'standard', percent: 0.0328 },
+  { name: 'Blue Roan', shade: 'dark', percent: 0.0164 },
   { name: 'Silver Bay', shade: 'light', percent: 0.0994 },
-  { name: 'Silver Bay', shade: 'brushed bronze', percent: 0.1325 },
-  { name: 'Silver Bay', shade: 'burnished', percent: 0.0994 },
-  { name: 'Silver Black', shade: 'steel', percent: 0.0821 },
-  { name: 'Silver Black', shade: 'rich black', percent: 0.0821 },
-  { name: 'Smoky Black', shade: 'faded', percent: 0.0398 },
-  { name: 'Smoky Black', shade: 'rich chocolate', percent: 0.0398 },
+  { name: 'Silver Bay', shade: 'standard', percent: 0.1325 },
+  { name: 'Silver Bay', shade: 'dark', percent: 0.0994 },
+  { name: 'Silver Black', shade: 'light', percent: 0.0493 },
+  { name: 'Silver Black', shade: 'standard', percent: 0.0657 },
+  { name: 'Silver Black', shade: 'dark', percent: 0.0493 },
+  { name: 'Smoky Black', shade: 'standard', percent: 0.0796 },
 ];
 const familyShareTargets = [
   {

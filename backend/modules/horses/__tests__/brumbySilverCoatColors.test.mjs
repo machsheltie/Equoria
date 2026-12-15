@@ -116,14 +116,15 @@ describe('Brumby silver (Equoria-rviel, Q-DESK-762 B)', () => {
   });
 });
 
-const bayShades = { light: 0.3, 'brushed bronze': 0.4, burnished: 0.3 };
+const bayShades = { light: 0.3, standard: 0.4, dark: 0.3 };
 const sealShades = { light: 0.333, 'brushed bronze': 0.333, burnished: 0.333 };
 const blackShades = { steel: 0.5, 'rich black': 0.5 };
+const silverBlackShades = { light: 0.3, standard: 0.4, dark: 0.3 };
 const silverSets = {
   'Silver Bay': bayShades,
-  'Silver Black': blackShades,
-  'Silver Buckskin': { frosted: 0.3, golden: 0.4, burnished: 0.3 },
-  'Silver Grulla': { icy: 0.3, gunmetal: 0.4, shadow: 0.3 },
+  'Silver Black': silverBlackShades,
+  'Silver Buckskin': { light: 0.3, standard: 0.4, dark: 0.3 },
+  'Silver Grulla': { light: 0.3, standard: 0.4, dark: 0.3 },
   'Silver Seal': sealShades,
   'Silver Smoky Black': blackShades,
   'Silver Perlino': { cream: 0.5, peachy: 0.5 },

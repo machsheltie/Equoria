@@ -71,9 +71,9 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Black": {"standard": 0.7501, "faded": 0.2499},
     "Palomino": {"standard": 0.35, "golden": 0.24, "light": 0.15, "dark": 0.12, "chocolate": 0.08, "isabella": 0.06},
     "Buckskin": {"standard": 0.45, "golden": 0.27, "cream": 0.17, "copper": 0.11},
-    "Bay Dun": {"standard": 1.0},
-    "Red Dun": {"standard": 1.0},
-    "Grulla": {"standard": 1.0}
+    "Bay Dun": {"standard": 1},
+    "Red Dun": {"standard": 1},
+    "Grulla": {"standard": 1}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1.0,

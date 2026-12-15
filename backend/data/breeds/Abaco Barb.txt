@@ -103,8 +103,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
     "Chestnut": {"light": 0.3, "medium": 0.4, "dark": 0.3},
     "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
-    "Blue Roan": {"steel": 0.4, "cool grey": 0.4, "charcoal": 0.2},
-    "Red Roan": {"rose": 0.25, "cherry": 0.15, "rust": 0.1, "pinkish": 0.2, "amber": 0.2, "wine": 0.1}
+    "Blue Roan": {"light": 0.4, "standard": 0.4, "dark": 0.2},
+    "Red Roan": {"light": 0.45, "standard": 0.35, "dark": 0.2}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1.0,

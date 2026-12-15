@@ -207,15 +207,19 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "faded": 0.5
     },
     "Bay Pearl": {
-      "apricot": 0.4,
-      "dark brown points": 0.6
+      "light": 0.3,
+      "standard": 0.4,
+      "dark": 0.3
     },
     "Chestnut Pearl": {
-      "light pink-apricot": 1
+      "light": 0.3,
+      "standard": 0.4,
+      "dark": 0.3
     },
     "Black Pearl": {
-      "light tan": 0.4,
-      "dark points": 0.6
+      "light": 0.3,
+      "standard": 0.4,
+      "dark": 0.3
     }
   },
   "advancedMarkingsBias": {

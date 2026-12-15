@@ -48,7 +48,7 @@
  *                                      whole-breed family, plain (1.0M)      0.1126          4.20         2.07
  *   Red Roan             6.4125%       whole-breed name (1.0M)               0.1029          4.20         1.68
  *                                      whole-breed stored shades, 6 (1.0M)   0.0320-0.0551   4.20         3.08
- *                                      forced loci, within family (1.6M)     0.0955-0.1479   4.20         2.17
+ *                                      forced loci, within family (1.8M)     0.0955-0.1479   4.20         2.17
  *   Blue Roan            2.8856%       whole-breed name (1.0M)               0.0703          4.20         1.22
  *                                      whole-breed stored shades, 3 (1.0M)   0.0318-0.0449   4.20         2.55
  *                                      forced loci, within family (1.9M)     0.1219-0.1493   4.20         2.15
@@ -66,9 +66,9 @@
  * 30,000 horses per family, each drawn by the real generator with the loci forced and named by the real namer, proves
  * the namer's shade and color name equal the direct roll's on the same random numbers (zero mismatches, and the family
  * name is the only name the stream rolls). The Red Roan and Blue Roan stored shades are slot-rounded by the engine (a
- * map of multiples of 0.05 uses 10 slots, each weight rounded half up): Red Roan (0.25, 0.15, 0.10, 0.20, 0.20, 0.10)
- * rolls 3, 2, 1, 2, 2, 1 of 11 slots (rose 27.2727%, cherry 18.1818%, rust 9.0909%, pinkish 18.1818%, amber 18.1818%,
- * wine 9.0909% of the family) and Blue Roan (0.4, 0.4, 0.2) rolls 4, 4, 2 of 10 (steel 40%, cool grey 40%, charcoal
+ * map of multiples of 0.05 uses 10 slots, each weight rounded half up): Red Roan (0.45, 0.35, 0.20)
+ * rolls 5, 4, 2 of 11 slots (light 45.4545%, standard 36.3636%, dark 18.1818% of the family; Equoria-rm07z renamed the
+ * six placeholder shades to these three) and Blue Roan (0.4, 0.4, 0.2) rolls 4, 4, 2 of 10 (light 40%, standard 40%, dark
  * 20%); E/E rolls the same Blue Roan family and shades. The seven seal brown names roll 1/7 each (14.2857%).
  * Seeds: whole-breed stream 20261219, forced streams 20261220, 20261221 and 20261222 (the earlier reviewed seeds where
  * they existed; none was chosen to pass). All checks passed on the six other seeds; the worst deviation anywhere was
@@ -113,10 +113,10 @@ const forcedStreams = [
   {
     family: 'Red Roan',
     seed: 20261220,
-    count: 1600000,
+    count: 1800000,
     loci: { E_Extension: 'e/e', A_Agouti: 'a/a', G_Gray: 'g/g', Rn_Roan: 'Rn/rn' },
     by: 'shade',
-    shares: { rose: 27.2727, cherry: 18.1818, rust: 9.0909, pinkish: 18.1818, amber: 18.1818, wine: 9.0909 },
+    shares: { light: 45.4545, standard: 36.3636, dark: 18.1818 },
   },
   {
     family: 'Blue Roan',
@@ -124,7 +124,7 @@ const forcedStreams = [
     count: 1900000,
     loci: { E_Extension: 'E/e', A_Agouti: 'a/a', G_Gray: 'g/g', Rn_Roan: 'Rn/rn' },
     by: 'shade',
-    shares: { steel: 40, 'cool grey': 40, charcoal: 20 },
+    shares: { light: 40, standard: 40, dark: 20 },
   },
   {
     family: 'Seal Brown',
@@ -145,15 +145,12 @@ const forcedStreams = [
 ];
 // Stored shades of the two roans, percent of the whole breed (family share x within-family share), hard-coded.
 const roanStoredShadeTargets = [
-  { family: 'Red Roan', shade: 'rose', percent: 1.7489 },
-  { family: 'Red Roan', shade: 'cherry', percent: 1.1659 },
-  { family: 'Red Roan', shade: 'rust', percent: 0.583 },
-  { family: 'Red Roan', shade: 'pinkish', percent: 1.1659 },
-  { family: 'Red Roan', shade: 'amber', percent: 1.1659 },
-  { family: 'Red Roan', shade: 'wine', percent: 0.583 },
-  { family: 'Blue Roan', shade: 'steel', percent: 1.1542 },
-  { family: 'Blue Roan', shade: 'cool grey', percent: 1.1542 },
-  { family: 'Blue Roan', shade: 'charcoal', percent: 0.5771 },
+  { family: 'Red Roan', shade: 'light', percent: 2.9148 },
+  { family: 'Red Roan', shade: 'standard', percent: 2.3318 },
+  { family: 'Red Roan', shade: 'dark', percent: 1.166 },
+  { family: 'Blue Roan', shade: 'light', percent: 1.1542 },
+  { family: 'Blue Roan', shade: 'standard', percent: 1.1542 },
+  { family: 'Blue Roan', shade: 'dark', percent: 0.5771 },
 ];
 
 const sealNames = [
@@ -333,8 +330,8 @@ describe('Auxois coat colors (Equoria-z57yy)', () => {
         chocolate: 0.143,
       },
       Black: { standard: 0.5, faded: 0.5 },
-      'Red Roan': { rose: 0.25, cherry: 0.15, rust: 0.1, pinkish: 0.2, amber: 0.2, wine: 0.1 },
-      'Blue Roan': { steel: 0.4, 'cool grey': 0.4, charcoal: 0.2 },
+      'Red Roan': { light: 0.45, standard: 0.35, dark: 0.2 },
+      'Blue Roan': { light: 0.4, standard: 0.4, dark: 0.2 },
     });
   });
 

@@ -9,7 +9,7 @@
  * 0.3333 split by the Q-DESK-672 rule (A/A 0.0216, A/At 0.0108, At/At 0.0013, A/a 0.2397, At/a 0.0599); roan stays one gene
  * (Rn/rn 0.64), independent of the base. Hard-coded percents of the whole breed (the engine names them; E/E only, no
  * chestnut):
- *   Blue Roan 42.6688 (steel 0.4 / cool grey 0.4 / charcoal 0.2), Bay Roan 17.4144, Seal Brown Roan 3.9168 (roan 64),
+ *   Blue Roan 42.6688 (light 0.4 / standard 0.4 / dark 0.2), Bay Roan 17.4144, Seal Brown Roan 3.9168 (roan 64),
  *   plain Black 24.0012 (Nonfading 0.77, Fading 0.23), plain Bay 9.7956 (the bead's six shades 0.49 / 0.09 / 0.12 / 0.09
  *   / 0.16 / 0.05), plain Seal Brown 2.2032 (seven shades, one seventh each). Black bases 66.67, Bay family 33.33.
  *
@@ -157,9 +157,9 @@ const forcedStreams = [
     loci: { E_Extension: 'E/E', A_Agouti: 'a/a', Rn_Roan: 'Rn/rn' },
     familyPercent: 42.6688,
     shades: {
-      steel: { names: ['Blue Roan'], percent: 17.0675 },
-      'cool grey': { names: ['Blue Roan'], percent: 17.0675 },
-      charcoal: { names: ['Blue Roan'], percent: 8.5338 },
+      light: { names: ['Blue Roan'], percent: 17.0675 },
+      standard: { names: ['Blue Roan'], percent: 17.0675 },
+      dark: { names: ['Blue Roan'], percent: 8.5338 },
     },
   },
 ];
@@ -340,7 +340,7 @@ describe('Cauchois horse coat colors (Equoria-dyf1d, Q-DESK-706 B)', () => {
       honey: 0.05,
     });
     expect(profile.shadeBias.Black).toEqual({ standard: 0.77, faded: 0.23 });
-    expect(profile.shadeBias['Blue Roan']).toEqual({ steel: 0.4, 'cool grey': 0.4, charcoal: 0.2 });
+    expect(profile.shadeBias['Blue Roan']).toEqual({ light: 0.4, standard: 0.4, dark: 0.2 });
     expect(Object.keys(profile.shadeBias['Seal Brown']).sort()).toEqual(
       ['black', 'chocolate', 'dark', 'light', 'mahogany', 'sealskin', 'standard'].sort(),
     );

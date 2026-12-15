@@ -30,13 +30,13 @@
  *   Black        9.74 %   W       Coat           600000   0.15  5.40 (each of 2 shades)
  *   Seal Brown   3.51 %   F       ShadeFamilies  900000   0.15  4.07 (each of 7 shades, a seventh)
  *   Bay Dun      1.87 %   F       ShadeFamilies  1720000  0.15  4.02 (Standard, 40 per cent of the family)
- *   Red Dun      1.18 %   F       ShadeFamilies  1720000  0.15  4.02 (Strawberry, 40 per cent)
- *   Grulla       0.85 %   F       ShadeFamilies  1720000  0.15  4.02 (Standard, 40 per cent)
- *   Red Roan     0.56 %   F       ShadeFamilies  1420000  0.15  4.01 (Rose, 3 of 11 slots, 27.27 per cent)
- *   Blue Roan    0.41 %   F       ShadeFamilies  1720000  0.15  4.02 (Steel and Cool Grey, 40 per cent)
+ *   Red Dun      1.18 %   F       ShadeFamilies  1720000  0.15  4.02 (Light, 40 per cent)
+ *   Grulla       0.85 %   F       ShadeFamilies  1720000  0.15  4.02 (each of 5 shades, a fifth)
+ *   Red Roan     0.56 %   F       ShadeFamilies  1420000  0.15  4.01 (Light, 5 of 11 slots, 45.45 per cent)
+ *   Blue Roan    0.41 %   F       ShadeFamilies  1720000  0.15  4.02 (Light and Standard, 40 per cent)
  *   Buckskin     0.11 %   F       Coat           1340000  0.15  4.01 (each of 4 shades, a quarter)
  *   Palomino     0.07 %   F       Coat           1000000  0.15  4.02 (each of 6 shades, a sixth)
- *   Smoky Black  0.05 %   F       Coat           1780000  0.15  4.00 (each of 2 shades, a half)
+ *   Smoky Black  0.05 %   F       Coat           1780000  0.15  4.00 (one shade, Standard, all of the family)
  *
  * Stream W: whole-breed, tolerance in points of all horses. Stream F: forced loci, tolerance in points of the family.
  * "Coat" is this file; "ShadeFamilies" is barbHorseShadeFamilies.test.mjs, split off to keep each file within about 90 s.
@@ -49,8 +49,8 @@
  * 4.1 sd at 0.007 points) are also read as shares on the whole-breed stream; Seal Brown Dunskin is 1 founder in 62500,
  * too rare to read at 600000 rolls, so it is checked by name only.
  * Red Roan note: the engine turns shade weights that are multiples of 0.05 into 10 slots with rounding
- * (coatShade.mjs, the same rule for every breed), so the stored 0.25, 0.15, 0.1, 0.2, 0.2, 0.1 roll as 3, 2, 1, 2, 2, 1
- * of 11 slots (27.27, 18.18, 9.09, 18.18, 18.18, 9.09 per cent). The test pins the rolled shares and the stored
+ * (coatShade.mjs, the same rule for every breed), so the stored 0.45, 0.35, 0.2 (Equoria-rm07z) roll as 5, 4, 2
+ * of 11 slots (45.45, 36.36, 18.18 per cent). The test pins the rolled shares and the stored
  * weights as separate constants; no owner question, the Red Roan shade odds are unchanged by this bead.
  * Cream colors are 0.5 per cent of the plain coats, so their share tolerance is 0.02 to 0.03 points (at least 5 sd).
  * Each forced stream is fixed by its seed (20261219 to 20261221 here, 20261222 to 20261227 in ShadeFamilies; the whole-breed stream 20261218), asserts its exact
@@ -109,7 +109,7 @@ const familyStreams = [
     forced: { E_Extension: 'E/E', A_Agouti: 'a/a', Cr_Cream: 'n/Cr' },
     seed: 20261221,
     rolls: 1780000,
-    shares: { 'Smoky Black|faded': 50, 'Smoky Black|rich chocolate': 50 },
+    shares: { 'Smoky Black|standard': 100 },
   },
 ];
 
@@ -127,14 +127,14 @@ const storedShadeWeights = {
     chocolate: 0.143,
   },
   Black: { standard: 0.5, faded: 0.5 },
-  Grulla: { 'silver grey': 0.3, standard: 0.4, burnished: 0.3 },
-  'Red Dun': { strawberry: 0.4, medium: 0.3, 'dark red': 0.3 },
+  Grulla: { light: 0.2, standard: 0.2, mouse: 0.2, slate: 0.2, dark: 0.2 },
+  'Red Dun': { light: 0.4, standard: 0.3, dark: 0.3 },
   'Bay Dun': { light: 0.3, standard: 0.4, dark: 0.3 },
-  'Red Roan': { rose: 0.25, cherry: 0.15, rust: 0.1, pinkish: 0.2, amber: 0.2, wine: 0.1 },
-  'Blue Roan': { steel: 0.4, 'cool grey': 0.4, charcoal: 0.2 },
+  'Red Roan': { light: 0.45, standard: 0.35, dark: 0.2 },
+  'Blue Roan': { light: 0.4, standard: 0.4, dark: 0.2 },
   Palomino: { classic: 0.167, golden: 0.167, light: 0.167, dark: 0.167, chocolate: 0.167, isabella: 0.167 },
   Buckskin: { standard: 0.25, golden: 0.25, cream: 0.25, copper: 0.25 },
-  'Smoky Black': { faded: 0.5, 'rich chocolate': 0.5 },
+  'Smoky Black': { standard: 1 },
 };
 
 // Rolls the real generator and namer with the given loci fixed (every other locus rolls as the seed says).
@@ -346,10 +346,11 @@ describe('Barb horse rare Palomino (Equoria-1ipcy)', () => {
     expect(names.has('Seal Brown Roan')).toBe(true);
   });
 
-  it('gives Palomino, Buckskin and Smoky Black their own shade sets', () => {
-    for (const color of ['Palomino', 'Buckskin', 'Smoky Black']) {
+  it('gives Palomino and Buckskin their own shade sets and Smoky Black its one Standard shade (owner Q-DESK-808 A)', () => {
+    for (const color of ['Palomino', 'Buckskin']) {
       expect(Object.keys(profile.shadeBias[color]).length).toBeGreaterThan(1);
     }
+    expect(profile.shadeBias['Smoky Black']).toEqual({ standard: 1 });
   });
 
   it('adds no other white, dilution or dun change and leaves the plain coat weights alone', () => {

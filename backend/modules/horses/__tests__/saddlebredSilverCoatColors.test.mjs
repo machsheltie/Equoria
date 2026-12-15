@@ -30,9 +30,11 @@ const perlinoShades = ['cream', 'peachy'];
 const classicChampagneShades = ['faded', 'standard', 'rich'];
 const amberCreamShades = ['light', 'rich', 'dark'];
 const cremelloShades = ['ice', 'peachy'];
-const silverBayShades = ['light', 'brushed bronze', 'burnished'];
+const silverBayShades = ['light', 'standard', 'dark'];
+const silverSealShades = ['light', 'brushed bronze', 'burnished'];
 const silverBlackShades = ['steel', 'rich black'];
-const silverBuckskinShades = ['frosted', 'golden', 'burnished'];
+const lightStandardDark = ['light', 'standard', 'dark'];
+const silverBuckskinShades = lightStandardDark;
 
 // colorName before a family word is added, a genotype that makes it, and the shades it must roll.
 const cases = [
@@ -42,9 +44,9 @@ const cases = [
   ['Sable Cream Champagne', { A_Agouti: 'At/a', Ch_Champagne: 'Ch/n', Cr_Cream: 'n/Cr' }, amberCreamShades],
   ['Ivory Champagne', { A_Agouti: 'A/a', Ch_Champagne: 'Ch/n', Cr_Cream: 'Cr/Cr' }, cremelloShades],
   ['Silver Bay', { A_Agouti: 'A/a', Z_Silver: 'Z/n' }, silverBayShades],
-  ['Silver Black', { A_Agouti: 'a/a', Z_Silver: 'Z/n' }, silverBlackShades],
+  ['Silver Black', { A_Agouti: 'a/a', Z_Silver: 'Z/n' }, lightStandardDark],
   ['Silver Buckskin', { A_Agouti: 'A/a', Cr_Cream: 'n/Cr', Z_Silver: 'Z/n' }, silverBuckskinShades],
-  ['Silver Seal', { A_Agouti: 'At/a', Z_Silver: 'Z/n' }, silverBayShades],
+  ['Silver Seal', { A_Agouti: 'At/a', Z_Silver: 'Z/n' }, silverSealShades],
   ['Silver Smoky Black', { A_Agouti: 'a/a', Cr_Cream: 'n/Cr', Z_Silver: 'Z/n' }, silverBlackShades],
   ['Silver Perlino', { A_Agouti: 'A/a', Cr_Cream: 'Cr/Cr', Z_Silver: 'Z/n' }, perlinoShades],
   ['Silver Smoky Cream', { A_Agouti: 'a/a', Cr_Cream: 'Cr/Cr', Z_Silver: 'Z/n' }, ['light cream', 'dark cream']],

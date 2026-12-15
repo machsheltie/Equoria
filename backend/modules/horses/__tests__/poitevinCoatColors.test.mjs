@@ -20,7 +20,7 @@
  * shades, Bay Dun, Grulla, Red Dun, Seal Dun, the roans (Red Roan, Blue Roan, Bay Roan, Seal Brown Roan) and four dun
  * roans, and six Grey names chosen by genotype hash. Every share below is a hard-coded percent of the whole breed (or of
  * the family on a forced stream), enumerated over all 360 E, A, D, G and Rn genotypes through the real namer, with the
- * engine's own shade slots (Chestnut, Bay, Dun families 3-4-3 slots, Black 5-5, Seal Brown 7 equal, Red Roan 3-2-1-2-2-1 of
+ * engine's own shade slots (Chestnut, Bay, Dun families 3-4-3 slots, Black 5-5, Seal Brown 7 equal, Red Roan 5-4-2 of
  * 11, Blue Roan 4-4-2); never read from the seed. Every shade check is capped at 0.15 points, every family check at 0.3,
  * each at 4.2 sampling deviations of its own share.
  *
@@ -101,32 +101,25 @@ const forcedStreams = [
     family: 'Grulla',
     seed: 20261302,
     loci: { E_Extension: 'E/e', A_Agouti: 'a/a', D_Dun: 'D/nd2', G_Gray: 'g/g', Rn_Roan: 'rn/rn' },
-    shares: { 'silver grey': 30, standard: 40, burnished: 30 },
+    shares: { light: 20, standard: 20, mouse: 20, slate: 20, dark: 20 },
   },
   {
     family: 'Red Dun',
     seed: 20261303,
     loci: { E_Extension: 'e/e', A_Agouti: 'a/a', D_Dun: 'D/nd1', G_Gray: 'g/g', Rn_Roan: 'rn/rn' },
-    shares: { strawberry: 40, medium: 30, 'dark red': 30 },
+    shares: { light: 40, standard: 30, dark: 30 },
   },
   {
     family: 'Red Roan',
     seed: 20261304,
     loci: { E_Extension: 'e/e', A_Agouti: 'a/a', D_Dun: 'nd2/nd2', G_Gray: 'g/g', Rn_Roan: 'Rn/rn' },
-    shares: {
-      rose: 27.2727,
-      cherry: 18.1818,
-      rust: 9.0909,
-      pinkish: 18.1818,
-      amber: 18.1818,
-      wine: 9.0909,
-    },
+    shares: { light: 45.4545, standard: 36.3636, dark: 18.1818 },
   },
   {
     family: 'Blue Roan',
     seed: 20261305,
     loci: { E_Extension: 'E/e', A_Agouti: 'a/a', D_Dun: 'nd2/nd2', G_Gray: 'g/g', Rn_Roan: 'Rn/rn' },
-    shares: { steel: 40, 'cool grey': 40, charcoal: 20 },
+    shares: { light: 40, standard: 40, dark: 20 },
   },
 ];
 // Percent of the whole breed, hard-coded (see the header for the arithmetic).

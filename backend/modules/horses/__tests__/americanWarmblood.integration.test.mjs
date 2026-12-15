@@ -64,6 +64,36 @@ const priorProfile = () => {
   return previous;
 };
 
+// This breed migration predates the shade names of Equoria-rm07z: it writes the earlier labels below (for the colors its
+// SQL names), and migration 20261218220000 renames them to the seed's. The seed is the end state, so the row right after
+// this migration is the seed with those earlier labels.
+const earlierShadeLabels = {
+  'Smoky Black': { faded: 0.5, 'rich chocolate': 0.5 },
+  Grulla: { 'silver grey': 0.3, standard: 0.4, burnished: 0.3 },
+  'Red Dun': { strawberry: 0.4, medium: 0.3, 'dark red': 0.3 },
+  Cremello: { ice: 0.5, peachy: 0.5 },
+  Perlino: { cream: 0.5, peachy: 0.5 },
+  'Smoky Cream': { 'light cream': 0.5, 'dark cream': 0.5 },
+  'Silver Bay': { light: 0.3, 'brushed bronze': 0.4, burnished: 0.3 },
+  'Silver Black': { steel: 0.5, 'rich black': 0.5 },
+  'Silver Buckskin': { frosted: 0.3, golden: 0.4, burnished: 0.3 },
+  'Blue Roan': { steel: 0.4, 'cool grey': 0.4, charcoal: 0.2 },
+  'Red Roan': { rose: 0.25, cherry: 0.15, rust: 0.1, pinkish: 0.2, amber: 0.2, wine: 0.1 },
+  'Gold Champagne': { pale: 0.333, golden: 0.333, dark: 0.333 },
+  'Amber Champagne': { light: 0.333, medium: 0.333, deep: 0.333 },
+  'Classic Champagne': { faded: 0.333, standard: 0.333, rich: 0.333 },
+  'Gold Cream Champagne': { pale: 0.333, golden: 0.333, burnished: 0.333 },
+  'Amber Cream Champagne': { light: 0.333, rich: 0.333, dark: 0.333 },
+  'Classic Cream Champagne': { light: 0.333, silver: 0.333, charcoal: 0.333 },
+};
+const profileAfterMigration = () => ({
+  ...profile,
+  shadeBias: {
+    ...profile.shadeBias,
+    ...Object.fromEntries(Object.entries(earlierShadeLabels).filter(([color]) => migrationSql.includes(`"${color}"`))),
+  },
+});
+
 describe('American Warmblood in the real database (Equoria-emkrd)', () => {
   let row;
 
@@ -160,7 +190,7 @@ describe('American Warmblood in the real database (Equoria-emkrd)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: profileAfterMigration() },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
@@ -178,7 +208,9 @@ describe('American Warmblood in the real database (Equoria-emkrd)', () => {
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
       expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
       expect(result.breedGeneticProfile.alleleWeights.Ch_Champagne).toEqual(profile.alleleWeights.Ch_Champagne);
-      expect(result.breedGeneticProfile.shadeBias['Classic Champagne']).toEqual(profile.shadeBias['Classic Champagne']);
+      expect(result.breedGeneticProfile.shadeBias['Classic Champagne']).toEqual(
+        profileAfterMigration().shadeBias['Classic Champagne'],
+      );
       expect(result.breedGeneticProfile.allowedAlleles.Ch_Champagne).toEqual(profile.allowedAlleles.Ch_Champagne);
     });
   });

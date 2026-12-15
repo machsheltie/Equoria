@@ -47,6 +47,24 @@ const priorProfile = () => {
   return previous;
 };
 
+// This breed migration predates the shade names of Equoria-rm07z: it writes the earlier labels below (for the colors its
+// SQL names), and migration 20261218220000 renames them to the seed's. The seed is the end state, so the row right after
+// this migration is the seed with those earlier labels.
+const earlierShadeLabels = {
+  Grulla: { 'silver grey': 0.3, standard: 0.4, burnished: 0.3 },
+  'Red Dun': { strawberry: 0.4, medium: 0.3, 'dark red': 0.3 },
+  'Red Roan': { rose: 0.25, cherry: 0.15, rust: 0.1, pinkish: 0.2, amber: 0.2, wine: 0.1 },
+  'Blue Roan': { steel: 0.4, 'cool grey': 0.4, charcoal: 0.2 },
+  'Smoky Black': { faded: 0.5, 'rich chocolate': 0.5 },
+};
+const profileAfterMigration = () => ({
+  ...profile,
+  shadeBias: {
+    ...profile.shadeBias,
+    ...Object.fromEntries(Object.entries(earlierShadeLabels).filter(([color]) => migrationSql.includes(`"${color}"`))),
+  },
+});
+
 describe('Novokirghiz in the real database (Equoria-1joja)', () => {
   let row;
 
@@ -75,9 +93,11 @@ describe('Novokirghiz in the real database (Equoria-1joja)', () => {
     const { allowedAlleles, alleleWeights, shadeBias } = row.breedGeneticProfile;
     expect(allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
     expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.005 });
-    for (const color of ['Palomino', 'Buckskin', 'Smoky Black']) {
+    for (const color of ['Palomino', 'Buckskin']) {
       expect(Object.keys(shadeBias[color]).length).toBeGreaterThan(1);
     }
+    // Smoky Black has one shade, Standard (owner Q-DESK-808 A, Equoria-rm07z).
+    expect(shadeBias['Smoky Black']).toEqual({ standard: 1 });
     for (const locus of [
       'Z_Silver',
       'Ch_Champagne',
@@ -100,7 +120,7 @@ describe('Novokirghiz in the real database (Equoria-1joja)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: profileAfterMigration() },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }

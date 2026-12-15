@@ -197,19 +197,19 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "medium": 0.4,
       "dark": 0.3
     },
-    "Grulla": {"silver grey": 0.3, "standard": 0.4, "burnished": 0.3},
+    "Grulla": {"light": 0.2, "standard": 0.2, "mouse": 0.2, "slate": 0.2, "dark": 0.2},
     "Bay Dun": {
       "light": 0.3,
       "standard": 0.4,
       "dark": 0.3
     },
     "Red Dun": {
-      "strawberry": 0.4,
-      "medium": 0.3,
-      "dark red": 0.3
+      "light": 0.4,
+      "standard": 0.3,
+      "dark": 0.3
     },
-    "Red Roan": {"rose": 0.25, "cherry": 0.15, "rust": 0.1, "pinkish": 0.2, "amber": 0.2, "wine": 0.1},
-    "Blue Roan": {"steel": 0.4, "cool grey": 0.4, "charcoal": 0.2}
+    "Red Roan": {"light": 0.45, "standard": 0.35, "dark": 0.2},
+    "Blue Roan": {"light": 0.4, "standard": 0.4, "dark": 0.2}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1,

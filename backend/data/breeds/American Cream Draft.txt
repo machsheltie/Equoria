@@ -79,9 +79,9 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Bay": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
     "Black": {"standard": 0.5, "faded": 0.5},
-    "Gold Champagne": {"pale": 0.25, "golden": 0.5, "dark": 0.25},
-    "Amber Champagne": {"light": 0.3, "medium": 0.4, "deep": 0.3},
-    "Classic Champagne": {"faded": 0.3, "standard": 0.4, "rich": 0.3}
+    "Gold Champagne": {"light": 0.25, "standard": 0.5, "dark": 0.25},
+    "Amber Champagne": {"light": 0.3, "standard": 0.7},
+    "Classic Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1.0,

@@ -44,6 +44,19 @@ const priorProfile = () => {
   return previous;
 };
 
+// Migration 20261217620000 predates the shade names of Equoria-rm07z; it writes the earlier labels of the four silver
+// colors below, and migration 20261218220000 renames them to the seed's light, standard, dark.
+const shadesWrittenByMigration = {
+  'Silver Bay': { light: 0.3, 'brushed bronze': 0.4, burnished: 0.3 },
+  'Silver Black': { steel: 0.5, 'rich black': 0.5 },
+  'Silver Buckskin': { frosted: 0.3, golden: 0.4, burnished: 0.3 },
+  'Silver Grulla': { icy: 0.3, gunmetal: 0.4, shadow: 0.3 },
+};
+const profileAfterMigration = () => ({
+  ...profile,
+  shadeBias: { ...profile.shadeBias, ...shadesWrittenByMigration },
+});
+
 describe('Brumby silver in the real database (Equoria-rviel)', () => {
   let row;
 
@@ -70,8 +83,8 @@ describe('Brumby silver in the real database (Equoria-rviel)', () => {
     const stored = row.breedGeneticProfile;
     expect(stored.allowedAlleles.Z_Silver).toEqual(['n/n', 'Z/n']);
     expect(stored.alleleWeights.Z_Silver).toEqual({ 'n/n': 0.998, 'Z/n': 0.002 });
-    expect(stored.shadeBias['Silver Bay']).toEqual({ light: 0.3, 'brushed bronze': 0.4, burnished: 0.3 });
-    expect(stored.shadeBias['Silver Grulla']).toEqual({ icy: 0.3, gunmetal: 0.4, shadow: 0.3 });
+    expect(stored.shadeBias['Silver Bay']).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
+    expect(stored.shadeBias['Silver Grulla']).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
     expect(stored.alleleWeights.G_Gray).toEqual({ 'g/g': 0.85, 'G/g': 0.13, 'G/G': 0.02 });
   });
 
@@ -85,7 +98,7 @@ describe('Brumby silver in the real database (Equoria-rviel)', () => {
         expect(changed).toBe(pass === 0 ? 1 : 0);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: profileAfterMigration() },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }

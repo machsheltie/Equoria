@@ -18,9 +18,9 @@
  *
  * KNOWN COSTS (documented, constants-only check below): the bead's pinto 32 is not rolled at all (waits on Dot,
  * Q-DESK-683, Equoria-7r4v7), so bay, chestnut and roan run above the bead's 53.58 / 3.42 / 11 by the factor
- * 100 / 68. The shade table of Red Roan (weights 0.25 / 0.15 / 0.1 / 0.2 / 0.2 / 0.1, all multiples of 0.05) is cut into
- * 11 slots by the engine's own shade picker, so the Red Roan shares are 3 / 2 / 1 / 2 / 2 / 1 elevenths (27.27 / 18.18 /
- * 9.09 / 18.18 / 18.18 / 9.09 within the family); the seed is not changed. Blue Roan has a shade table in the seed but
+ * 100 / 68. The shade table of Red Roan (light 0.45, standard 0.35, dark 0.2 since Equoria-rm07z; all multiples of 0.05) is
+ * cut into 11 slots by the engine's own shade picker, so the Red Roan shares are 5 / 4 / 2 elevenths (45.45 / 36.36 /
+ * 18.18 within the family). Blue Roan has a shade table in the seed but
  * no black base, so it never rolls. Wild Bay has no shade weight (no sourced low black-point evidence).
  *
  * Streams (every size and seed is a hard-coded constant; the sizing test reads those same constants and fails below a
@@ -185,19 +185,16 @@ const forcedStreams = [
     },
   },
   {
-    // the engine cuts these multiples of 0.05 into 11 slots: 3 / 2 / 1 / 2 / 2 / 1 elevenths of the family
+    // the engine cuts these multiples of 0.05 into 11 slots: 5 / 4 / 2 elevenths of the family
     family: 'Red Roan',
     rolls: 20000,
     seed: 20261606,
     loci: { E_Extension: 'e/e', A_Agouti: 'A/A', Rn_Roan: 'Rn/rn' },
     familyPercent: exact.redRoan,
     shades: {
-      rose: { names: ['Red Roan'], percent: 0.2648, weight: 0.25 },
-      cherry: { names: ['Red Roan'], percent: 0.1765, weight: 0.15 },
-      rust: { names: ['Red Roan'], percent: 0.0883, weight: 0.1 },
-      pinkish: { names: ['Red Roan'], percent: 0.1765, weight: 0.2 },
-      amber: { names: ['Red Roan'], percent: 0.1765, weight: 0.2 },
-      wine: { names: ['Red Roan'], percent: 0.0883, weight: 0.1 },
+      light: { names: ['Red Roan'], percent: 0.4413, weight: 0.45 },
+      standard: { names: ['Red Roan'], percent: 0.353, weight: 0.35 },
+      dark: { names: ['Red Roan'], percent: 0.1766, weight: 0.2 },
     },
   },
 ];
@@ -600,7 +597,7 @@ describe('Abaco Barb coat colors (Equoria-oodgh fix round, Q-DESK-684, Q-DESK-66
         ]),
       ),
     ];
-    expect(multiples.length).toBe(7 + 7 + 6 + 3 + 7 + 6);
+    expect(multiples.length).toBe(7 + 7 + 6 + 3 + 7 + 3);
     expect(multiples.filter(([, multiple]) => multiple < 4 - 1e-9)).toEqual([]);
     expect(forcedStreams.map(stream => stream.rolls)).toEqual([1100000, 20000, 20000, 20000]);
     // the tallied horses equal the constant the sizes were computed from
@@ -642,15 +639,8 @@ describe('Abaco Barb coat colors (Equoria-oodgh fix round, Q-DESK-684, Q-DESK-66
       honey: 0.05,
     });
     expect(profile.shadeBias.Chestnut).toEqual({ light: 0.3, medium: 0.4, dark: 0.3 });
-    expect(profile.shadeBias['Red Roan']).toEqual({
-      rose: 0.25,
-      cherry: 0.15,
-      rust: 0.1,
-      pinkish: 0.2,
-      amber: 0.2,
-      wine: 0.1,
-    });
-    expect(profile.shadeBias['Blue Roan']).toEqual({ steel: 0.4, 'cool grey': 0.4, charcoal: 0.2 });
+    expect(profile.shadeBias['Red Roan']).toEqual({ light: 0.45, standard: 0.35, dark: 0.2 });
+    expect(profile.shadeBias['Blue Roan']).toEqual({ light: 0.4, standard: 0.4, dark: 0.2 });
     expect(Object.keys(profile.shadeBias['Seal Brown']).sort()).toEqual(
       ['black', 'chocolate', 'dark', 'light', 'mahogany', 'sealskin', 'standard'].sort(),
     );

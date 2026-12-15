@@ -227,43 +227,51 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "burnished": 0.3
     },
     "Smoky Black": {
-      "faded": 0.5,
-      "rich chocolate": 0.5
+      "standard": 1
     },
     "Cremello": {
-      "ice": 0.5,
-      "peachy": 0.5
+      "light": 0.3,
+      "standard": 0.4,
+      "dark": 0.3
     },
     "Perlino": {
-      "cream": 0.5,
-      "peachy": 0.5
+      "light": 0.3,
+      "standard": 0.4,
+      "dark": 0.3
     },
     "Smoky Cream": {
-      "light cream": 0.5,
-      "dark cream": 0.5
+      "standard": 0.5,
+      "dark": 0.5
     },
     "Bay Pearl": {
-      "apricot": 0.4,
-      "dark brown points": 0.6
+      "light": 0.3,
+      "standard": 0.4,
+      "dark": 0.3
     },
     "Chestnut Pearl": {
-      "light pink-apricot": 1
+      "light": 0.3,
+      "standard": 0.4,
+      "dark": 0.3
     },
     "Black Pearl": {
-      "light tan": 0.4,
-      "dark points": 0.6
+      "light": 0.3,
+      "standard": 0.4,
+      "dark": 0.3
     },
     "Palomino Pearl": {
-      "pale apricot": 0.5,
-      "pale mane": 0.5
+      "light": 0.3,
+      "standard": 0.4,
+      "dark": 0.3
     },
     "Buckskin Pearl": {
-      "light apricot": 0.4,
-      "reddish-brown points": 0.6
+      "light": 0.3,
+      "standard": 0.4,
+      "dark": 0.3
     },
     "Smoky Black Pearl": {
-      "pale tan": 0.4,
-      "dark points": 0.6
+      "light": 0.3,
+      "standard": 0.4,
+      "dark": 0.3
     }
   },
   "advancedMarkingsBias": {

@@ -53,6 +53,18 @@ const priorProfile = () => {
   return previous;
 };
 
+// Migration ml2mc predates the shade names of Equoria-rm07z: it writes the earlier labels of these three silver colors,
+// and migration 20261218220000 renames them to the seed's light, standard, dark.
+const shadesWrittenByMigration = {
+  'Silver Bay': { light: 0.333, 'brushed bronze': 0.333, burnished: 0.333 },
+  'Silver Black': { steel: 0.5, 'rich black': 0.5 },
+  'Silver Buckskin': { frosted: 0.333, golden: 0.333, burnished: 0.333 },
+};
+const profileAfterMigration = () => ({
+  ...profile,
+  shadeBias: { ...profile.shadeBias, ...shadesWrittenByMigration },
+});
+
 describe('American Saddlebred silver in the real database (Equoria-ml2mc)', () => {
   let row;
 
@@ -97,7 +109,7 @@ describe('American Saddlebred silver in the real database (Equoria-ml2mc)', () =
         expect(changed).toBe(pass === 0 ? 1 : 0);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: profileAfterMigration() },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }

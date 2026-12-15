@@ -2,8 +2,8 @@
  * Black Forest Horse Silver shade families (Equoria-gfn41, fix round 3). Targets are game estimates, never shown to players.
  *
  * The seed's shadeBias lists six families: Chestnut, Bay, Seal Brown, Black, Silver Bay and Silver Black. The first four are
- * pinned in blackForestHorseCoatColors.test.mjs. Silver Bay (light 0.3, brushed bronze 0.4, burnished 0.3) and Silver Black
- * (steel 0.5, rich black 0.5) roll in the phenotype `shade` field (their colorName stays Silver Bay / Silver Black), and are
+ * pinned in blackForestHorseCoatColors.test.mjs. Silver Bay (light 0.3, standard 0.4, dark 0.3) and Silver Black
+ * (light 0.3, standard 0.4, dark 0.3; Equoria-rm07z) roll in the phenotype `shade` field (their colorName stays Silver Bay / Silver Black), and are
  * pinned here. Both are rarer than 0.3% of founders (Silver is Z/n in 3% of starters, only on a Bay or Black base, masked by
  * Chestnut and Grey), so each shade is checked as a share of its own family on a forced-loci stream: Silver and the base are
  * forced, only the shade is rolled by the real generator code and namer, tolerance 0.15 points of the within-family share.
@@ -20,9 +20,9 @@
  *                                                                    Mahogany 30                          0.0342  4.39
  *   Seal Brown     1.344%  seal (Coat Colors)               900,000  each of 7 shades 14.286        0.15  0.0369  4.07
  *   Black          4.234%  black (Coat Colors)            1,800,000  Nonfading 50, Fading 50        0.15  0.0373  4.02
- *   Silver Bay     0.264%  silverBay (Shade Families)     1,800,000  light 30, brushed bronze 40,   0.15  0.0342  4.39
- *                                                                    burnished 30                         0.0365  4.11
- *   Silver Black   0.131%  silverBlack (Shade Families)   1,800,000  steel 50, rich black 50        0.15  0.0373  4.02
+ *   Silver Bay     0.264%  silverBay (Shade Families)     1,800,000  light 30, standard 40,        0.15  0.0342  4.39
+ *                                                                    dark 30                              0.0365  4.11
+ *   Silver Black   0.131%  silverBlack (Shade Families)   1,800,000  light 30, standard 40, dark 30  0.15  0.0373  4.02
  * Whole-breed family shares (main stream, 260,000 rolls, tolerance 0.3): Chestnut 4.02, Bay 5.47, Black 7.60, Seal Brown
  * 13.28, Grey 8.97 sd. Silver stream (250,000 forced-loci rolls): Silver Bay share of Silver 5.22, Silver Black 7.24
  * (tolerance 0.3), Silver Seal 6.32 (0.15), Chestnut staying at 85 4.20 (0.3). Silver Seal has no shadeBias entry (named
@@ -111,10 +111,11 @@ const rollStreams = profile => ({
 // Every shade check: [stream, color, shade, hard-coded expected percent of the family, tolerance in points].
 const shadeChecks = [
   ['silverBay', 'Silver Bay', 'light', 30, shadeCap],
-  ['silverBay', 'Silver Bay', 'brushed bronze', 40, shadeCap],
-  ['silverBay', 'Silver Bay', 'burnished', 30, shadeCap],
-  ['silverBlack', 'Silver Black', 'steel', 50, shadeCap],
-  ['silverBlack', 'Silver Black', 'rich black', 50, shadeCap],
+  ['silverBay', 'Silver Bay', 'standard', 40, shadeCap],
+  ['silverBay', 'Silver Bay', 'dark', 30, shadeCap],
+  ['silverBlack', 'Silver Black', 'light', 30, shadeCap],
+  ['silverBlack', 'Silver Black', 'standard', 40, shadeCap],
+  ['silverBlack', 'Silver Black', 'dark', 30, shadeCap],
 ];
 const measureShades = rolled =>
   shadeChecks.map(([stream, color, shade, expected, cap]) => {
@@ -140,19 +141,19 @@ describe('Black Forest Horse Silver Bay and Silver Black shades (Equoria-gfn41)'
     expect([...rolled.silverBlack.colors.keys()]).toEqual(['Silver Black']);
   });
 
-  it('rolls only the three Silver Bay shades and the two Silver Black shades', () => {
-    expect([...rolled.silverBay.shades.keys()].sort()).toEqual(['brushed bronze', 'burnished', 'light']);
-    expect([...rolled.silverBlack.shades.keys()].sort()).toEqual(['rich black', 'steel']);
+  it('rolls only the three Silver Bay shades and the three Silver Black shades', () => {
+    expect([...rolled.silverBay.shades.keys()].sort()).toEqual(['dark', 'light', 'standard']);
+    expect([...rolled.silverBlack.shades.keys()].sort()).toEqual(['dark', 'light', 'standard']);
   });
 
-  it('rolls the Silver Bay shades within the family (light 30, brushed bronze 40, burnished 30)', () => {
+  it('rolls the Silver Bay shades within the family (light 30, standard 40, dark 30)', () => {
     const failures = measured
       .filter(check => check.stream === 'silverBay' && !(check.deviation < check.cap))
       .map(check => `${check.shade}: got ${check.got.toFixed(3)}, expected ${check.expected}, cap ${check.cap}`);
     expect(failures).toEqual([]);
   });
 
-  it('rolls the Silver Black shades within the family (steel 50, rich black 50)', () => {
+  it('rolls the Silver Black shades within the family (light 30, standard 40, dark 30)', () => {
     const failures = measured
       .filter(check => check.stream === 'silverBlack' && !(check.deviation < check.cap))
       .map(check => `${check.shade}: got ${check.got.toFixed(3)}, expected ${check.expected}, cap ${check.cap}`);

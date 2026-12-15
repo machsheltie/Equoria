@@ -81,10 +81,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Black": {"standard": 0.5, "faded": 0.5},
     "Palomino": {"classic": 0.167, "golden": 0.167, "light": 0.167, "dark": 0.167, "chocolate": 0.167, "isabella": 0.167},
     "Buckskin": {"standard": 0.25, "golden": 0.25, "cream": 0.25, "copper": 0.25},
-    "Smoky Black": {"faded": 0.5, "rich chocolate": 0.5},
-    "Cremello": {"ice": 0.5, "peachy": 0.5},
-    "Perlino": {"cream": 0.5, "peachy": 0.5},
-    "Smoky Cream": {"light cream": 0.5, "dark cream": 0.5}
+    "Smoky Black": {"standard": 1},
+    "Cremello": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Smoky Cream": {"standard": 0.5, "dark": 0.5}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1.0,

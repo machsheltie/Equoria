@@ -35,12 +35,12 @@
  *   Seal Brown plain 5.1153 (stratum)       seal Agouti     each of 7 shades 1/7 of the family             4k   0.15  5.30
  *   Palomino 2.700   (under 5 per cent)     selectShade     Light 30, Golden 40, Dark 30                 1.8M   0.15  4.11
  *   Buckskin 3.223   (under 5 per cent)     selectShade     Buttermilk 30, Golden 40, Classic 30         1.8M   0.15  4.11
- *   Smoky Black 1.251 (under 5 per cent)    selectShade     faded 50, rich chocolate 50                  1.8M   0.15  4.02
- *   Red Dun 1.118    (under 5 per cent)     selectShade     strawberry 40, medium 30, dark red 30        1.8M   0.15  4.11
+ *   Smoky Black 1.251 (under 5 per cent)    selectShade     standard 100 (one shade)                     1.8M   0.15  n/a
+ *   Red Dun 1.118    (under 5 per cent)     selectShade     light 40, standard 30, dark 30               1.8M   0.15  4.11
  *   Bay Dun 1.344    (under 5 per cent)     selectShade     light 30, standard 40, dark 30               1.8M   0.15  4.11
- *   Grulla 0.517     (under 5 per cent)     selectShade     silver grey 30, standard 40, burnished 30    1.8M   0.15  4.11
- *   Red Roan 1.157   (under 5 per cent)     selectShade     27.273 / 18.182 / 9.091 / 18.182 x2 / 9.091  1.8M   0.15  4.52
- *   Blue Roan 0.588  (under 5 per cent)     selectShade     steel 40, cool grey 40, charcoal 20          1.8M   0.15  4.11
+ *   Grulla 0.517     (under 5 per cent)     selectShade     light, standard, mouse, slate, dark 20 each  1.8M   0.15  5.03
+ *   Red Roan 1.157   (under 5 per cent)     selectShade     45.455 / 36.364 / 18.182                     1.8M   0.15  4.52
+ *   Blue Roan 0.588  (under 5 per cent)     selectShade     light 40, standard 40, dark 20               1.8M   0.15  4.11
  *   Seal Brown modifiers, on the Seal Brown base with one allele forced on and the others at their own weights
  *     (Cream n/Cr 80k rolls, Dun D/nd1 40k, Roan Rn/rn 40k; the founder share is the share inside the stratum times the
  *     forced allele's seed weight 0.09, 0.04, 0.04): Seal Brown Roan 3.6667 (tol 0.15, 27.1 sd), Seal Dun 3.2148 (0.15,
@@ -296,10 +296,9 @@ const baseGenotype = {
 // One fixed genotype per shadeBias family. A family named by its shade (Palomino, Buckskin) is rolled through the real
 // phenotype engine. A family that stores its shade (Smoky Black, the Duns, Grulla, the Roans) rolls the engine's own
 // selectShade on its coat name, 1.8M times, and 20,000 engine rolls of the same genotype prove the engine reaches that
-// coat and stores only those shades. The shares are within the family. Red Roan is 3:2:1:2:2:1 of 11 because the engine rounds a map of multiples of 0.05 to
-// 10 slots (coatShade.mjs shadeSlots); the seed weights 0.25/0.15/0.10/0.20/0.20/0.10 therefore roll rose 27.273,
-// cherry 18.182, rust 9.091, pinkish 18.182, amber 18.182, wine 9.091. Documented cost: not changed here, a four-decimal
-// Red Roan weight set would be a data edit for the owner.
+// coat and stores only those shades. The shares are within the family. Red Roan is 5:4:2 of 11 because the engine rounds a map of multiples of 0.05 to
+// 10 slots (coatShade.mjs shadeSlots); the seed weights 0.45/0.35/0.20 therefore roll light 45.455, standard 36.364,
+// dark 18.182. Documented cost: not changed here, a four-decimal Red Roan weight set would be a data edit for the owner.
 const shadeFamilies = [
   {
     key: 'palomino',
@@ -321,7 +320,7 @@ const shadeFamilies = [
     names: ['Smoky Black'],
     storesShade: true,
     genotype: { A_Agouti: 'a/a', Cr_Cream: 'n/Cr' },
-    expected: { faded: 50, 'rich chocolate': 50 },
+    expected: { standard: 100 },
   },
   {
     key: 'redDun',
@@ -329,7 +328,7 @@ const shadeFamilies = [
     names: ['Red Dun'],
     storesShade: true,
     genotype: { E_Extension: 'e/e', D_Dun: 'D/nd1' },
-    expected: { strawberry: 40, medium: 30, 'dark red': 30 },
+    expected: { light: 40, standard: 30, dark: 30 },
   },
   {
     key: 'bayDun',
@@ -345,7 +344,7 @@ const shadeFamilies = [
     names: ['Grulla'],
     storesShade: true,
     genotype: { A_Agouti: 'a/a', D_Dun: 'D/nd1' },
-    expected: { 'silver grey': 30, standard: 40, burnished: 30 },
+    expected: { light: 20, standard: 20, mouse: 20, slate: 20, dark: 20 },
   },
   {
     key: 'redRoan',
@@ -353,7 +352,7 @@ const shadeFamilies = [
     names: ['Red Roan'],
     storesShade: true,
     genotype: { E_Extension: 'e/e', Rn_Roan: 'Rn/rn' },
-    expected: { rose: 300 / 11, cherry: 200 / 11, rust: 100 / 11, pinkish: 200 / 11, amber: 200 / 11, wine: 100 / 11 },
+    expected: { light: 500 / 11, standard: 400 / 11, dark: 200 / 11 },
   },
   {
     key: 'blueRoan',
@@ -361,7 +360,7 @@ const shadeFamilies = [
     names: ['Blue Roan'],
     storesShade: true,
     genotype: { A_Agouti: 'a/a', Rn_Roan: 'Rn/rn' },
-    expected: { steel: 40, 'cool grey': 40, charcoal: 20 },
+    expected: { light: 40, standard: 40, dark: 20 },
   },
 ];
 
@@ -649,16 +648,9 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
   }
 
   it('documented cost: the seed shade weights stay as approved, only the engine rounding shows in Red Roan', () => {
-    expect(profile.shadeBias['Red Roan']).toEqual({
-      rose: 0.25,
-      cherry: 0.15,
-      rust: 0.1,
-      pinkish: 0.2,
-      amber: 0.2,
-      wine: 0.1,
-    });
+    expect(profile.shadeBias['Red Roan']).toEqual({ light: 0.45, standard: 0.35, dark: 0.2 });
     expect(profile.shadeBias.Chestnut).toEqual({ light: 0.3, medium: 0.4, dark: 0.3 });
-    expect(profile.shadeBias['Blue Roan']).toEqual({ steel: 0.4, 'cool grey': 0.4, charcoal: 0.2 });
-    expect(profile.shadeBias['Smoky Black']).toEqual({ faded: 0.5, 'rich chocolate': 0.5 });
+    expect(profile.shadeBias['Blue Roan']).toEqual({ light: 0.4, standard: 0.4, dark: 0.2 });
+    expect(profile.shadeBias['Smoky Black']).toEqual({ standard: 1 });
   });
 });

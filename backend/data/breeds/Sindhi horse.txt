@@ -208,8 +208,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "burnished": 0.3
     },
     "Smoky Black": {
-      "faded": 0.5,
-      "rich chocolate": 0.5
+      "standard": 1
     }
   },
   "advancedMarkingsBias": {

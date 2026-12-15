@@ -40,7 +40,7 @@
  *                                      forced loci, within family (2.0M)   0.0647-0.1417  4.20         2.70
  *   Buckskin             0.4171%       whole-breed, 4 names (1.0M)         0.0086-0.0182  4.20         2.73
  *                                      forced loci, within family (2.0M)   0.0891-0.1477  4.20         1.66
- *   Smoky Black          0.1862%       whole-breed name and 2 shades (1M)  0.0181 / 0.0128  4.20       2.62
+ *   Smoky Black          0.1862%       whole-breed name and 1 shade (1M)  0.0181 / 0.0128  4.20       2.62
  *                                      forced loci, within family (2.0M)   0.1485         4.20         2.66
  *   (no shadeBias entry) Seal Dun 1.4022% (0.0494), Seal Buckskin, Dunalino, Dunskin, Seal Brown Dunskin and Smoky Grulla
  *   (0.0056-0.0145) are named checks on the whole-breed stream; worst other 3.31 (Seal Brown Dunskin, 0.0177%). Palomino,
@@ -115,7 +115,7 @@ const forcedStreams = [
     family: 'Smoky Black',
     seed: 20261504,
     loci: { ...forcedBase, E_Extension: 'E/e', A_Agouti: 'a/a' },
-    shares: { faded: 50, 'rich chocolate': 50 },
+    shares: { standard: 100 },
   },
 ];
 // Percent of the whole breed, hard-coded (see the header for the arithmetic).
@@ -155,11 +155,8 @@ const shadeTargets = [
   { names: ['Seal Brown Dunskin'], percent: 0.0177 },
   { names: ['Smoky Grulla'], percent: 0.0536 },
 ];
-// Smoky Black keeps its name and stores its two shades (0.5 / 0.5 of 0.1862).
-const smokyShades = [
-  { shade: 'faded', percent: 0.0931 },
-  { shade: 'rich chocolate', percent: 0.0931 },
-];
+// Smoky Black keeps its name and stores its one Standard shade (all of 0.1862; Q-DESK-808 A).
+const smokyShades = [{ shade: 'standard', percent: 0.1862 }];
 const palominoNames = [
   'Classic Palomino',
   'Golden Palomino',
@@ -394,7 +391,7 @@ describe('Belarusian Harness Horse coat colors (Equoria-m0yjs, Equoria-2oe5m)', 
       isabella: 0.05,
     });
     expect(profile.shadeBias.Buckskin).toEqual({ standard: 0.45, golden: 0.28, cream: 0.17, copper: 0.1 });
-    expect(profile.shadeBias['Smoky Black']).toEqual({ faded: 0.5, 'rich chocolate': 0.5 });
+    expect(profile.shadeBias['Smoky Black']).toEqual({ standard: 1 });
     expect(profile.shadeBias['Bay Dun']).toEqual({ standard: 1 });
     expect(profile.shadeBias['Red Dun']).toEqual({ standard: 1 });
     expect(profile.shadeBias.Grulla).toEqual({ standard: 1 });
@@ -459,7 +456,7 @@ describe('Belarusian Harness Horse coat colors (Equoria-m0yjs, Equoria-2oe5m)', 
     }
   });
 
-  it("rolls Smoky Black's two shades within tolerance of the family's slot split", () => {
+  it("rolls Smoky Black's one shade within tolerance of the family's slot split", () => {
     for (const { shade, percent } of smokyShades) {
       const share = ((smokyShadeCounts.get(shade) ?? 0) / wholeRolls) * 100;
       expect([shade, Math.abs(share - percent) < shareTolerance(percent, wholeRolls, shadeCap)]).toEqual([shade, true]);
@@ -510,7 +507,9 @@ describe('Belarusian Harness Horse coat colors (Equoria-m0yjs, Equoria-2oe5m)', 
       for (const [key, percent] of Object.entries(stream.shares)) {
         const share = ((result.tallies.get(key) ?? 0) / forcedRolls) * 100;
         const limit = shareTolerance(percent, forcedRolls, shadeCap);
-        expect([key, Math.abs(share - percent) < limit]).toEqual([key, true]);
+        // a family with one shade (Smoky Black, Q-DESK-808 A) has a zero tolerance: every horse stores that shade
+        const within = percent === 100 ? share === 100 : Math.abs(share - percent) < limit;
+        expect([key, within]).toEqual([key, true]);
       }
     },
   );

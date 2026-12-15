@@ -65,28 +65,31 @@ const familyStreams = [
     forced: { E_Extension: 'e/e', A_Agouti: 'a/a', D_Dun: dunPairs, Cr_Cream: 'n/n' },
     seed: 20261224,
     rolls: 1720000,
-    shares: { 'Red Dun|strawberry': 40, 'Red Dun|medium': 30, 'Red Dun|dark red': 30 },
+    shares: { 'Red Dun|light': 40, 'Red Dun|standard': 30, 'Red Dun|dark': 30 },
   },
   {
     key: 'grulla',
     forced: { E_Extension: blackBase, A_Agouti: 'a/a', D_Dun: dunPairs, Cr_Cream: 'n/n' },
     seed: 20261225,
     rolls: 1720000,
-    shares: { 'Grulla|silver grey': 30, 'Grulla|standard': 40, 'Grulla|burnished': 30 },
+    shares: {
+      'Grulla|light': 20,
+      'Grulla|standard': 20,
+      'Grulla|mouse': 20,
+      'Grulla|slate': 20,
+      'Grulla|dark': 20,
+    },
   },
   {
     key: 'redroan',
     forced: { E_Extension: 'e/e', A_Agouti: 'a/a', Rn_Roan: 'Rn/rn', Cr_Cream: 'n/n' },
     seed: 20261226,
     rolls: 1420000,
-    // 10-slot rounding of 0.25 / 0.15 / 0.1 / 0.2 / 0.2 / 0.1 gives 3, 2, 1, 2, 2, 1 of 11 slots (see the header).
+    // 10-slot rounding of 0.45 / 0.35 / 0.2 gives 5, 4, 2 of 11 slots (see the header).
     shares: {
-      'Red Roan|rose': 27.2727,
-      'Red Roan|cherry': 18.1818,
-      'Red Roan|rust': 9.0909,
-      'Red Roan|pinkish': 18.1818,
-      'Red Roan|amber': 18.1818,
-      'Red Roan|wine': 9.0909,
+      'Red Roan|light': 45.4545,
+      'Red Roan|standard': 36.3636,
+      'Red Roan|dark': 18.1818,
     },
   },
   {
@@ -94,7 +97,7 @@ const familyStreams = [
     forced: { E_Extension: blackBase, A_Agouti: 'a/a', Rn_Roan: 'Rn/rn', Cr_Cream: 'n/n' },
     seed: 20261227,
     rolls: 1720000,
-    shares: { 'Blue Roan|steel': 40, 'Blue Roan|cool grey': 40, 'Blue Roan|charcoal': 20 },
+    shares: { 'Blue Roan|light': 40, 'Blue Roan|standard': 40, 'Blue Roan|dark': 20 },
   },
 ];
 

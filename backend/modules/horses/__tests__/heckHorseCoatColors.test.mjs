@@ -23,12 +23,12 @@
  * Seal Dun). Founder share is the share of all starters (exact product of the seed weights; none is under 5%, so no family
  * needs a rare-family stream); sd = sqrt(p x (1 - p) / rolls) at the expected share, in points; margin = tolerance / sd.
  *   family     founder  stream            rolls      shade expected (%)                 tol   sd      margin
- *   Grulla     50.004%  grulla (shades)   1,800,000  silver grey 30, standard 40,       0.15  0.0342  4.39
- *                                                    burnished 30                             0.0365  4.11
+ *   Grulla     50.004%  grulla (shades)   1,800,000  light, standard, mouse, slate,     0.15  0.0298  5.03
+ *                                                    dark 20 each
  *   Bay Dun    33.921%  bayDun (shades)   1,800,000  light 30, standard 40, dark 30    0.15  0.0342  4.39
  *                                                                                              0.0365  4.11
- *   Red Dun    10.000%  redDun (shades)   1,800,000  strawberry 40, medium 30,         0.15  0.0365  4.11
- *                                                    dark red 30                              0.0342  4.39
+ *   Red Dun    10.000%  redDun (shades)   1,800,000  light 40, standard 30,            0.15  0.0365  4.11
+ *                                                    dark 30                                  0.0342  4.39
  *   Seal Dun    6.075%  sealDun (shade)      20,000  standard 100 (only shade)         0.15  0       n/a
  * Whole-breed family shares (main stream, 500,000 whole-generator rolls, tolerance 0.3): Grulla 4.24, Bay Dun 4.48,
  * Red Dun 7.07, Seal Dun 8.88 sd. Whole file runs in about 40 s.
@@ -150,15 +150,17 @@ const shareChecks = [
   ['families', 'Bay Dun', 'main', inFamily('Bay Dun'), 33.921, familyCap],
   ['families', 'Red Dun', 'main', inFamily('Red Dun'), 10, familyCap],
   ['families', 'Seal Dun', 'main', inFamily('Seal Dun'), 6.075, familyCap],
-  ['grulla', 'Grulla silver grey', 'grulla', k => k === 'Grulla|silver grey', 30, phenotypeCap],
-  ['grulla', 'Grulla standard', 'grulla', k => k === 'Grulla|standard', 40, phenotypeCap],
-  ['grulla', 'Grulla burnished', 'grulla', k => k === 'Grulla|burnished', 30, phenotypeCap],
+  ['grulla', 'Grulla light', 'grulla', k => k === 'Grulla|light', 20, phenotypeCap],
+  ['grulla', 'Grulla standard', 'grulla', k => k === 'Grulla|standard', 20, phenotypeCap],
+  ['grulla', 'Grulla mouse', 'grulla', k => k === 'Grulla|mouse', 20, phenotypeCap],
+  ['grulla', 'Grulla slate', 'grulla', k => k === 'Grulla|slate', 20, phenotypeCap],
+  ['grulla', 'Grulla dark', 'grulla', k => k === 'Grulla|dark', 20, phenotypeCap],
   ['bayDun', 'Bay Dun light', 'bayDun', k => k === 'Bay Dun|light', 30, phenotypeCap],
   ['bayDun', 'Bay Dun standard', 'bayDun', k => k === 'Bay Dun|standard', 40, phenotypeCap],
   ['bayDun', 'Bay Dun dark', 'bayDun', k => k === 'Bay Dun|dark', 30, phenotypeCap],
-  ['redDun', 'Red Dun strawberry', 'redDun', k => k === 'Red Dun|strawberry', 40, phenotypeCap],
-  ['redDun', 'Red Dun medium', 'redDun', k => k === 'Red Dun|medium', 30, phenotypeCap],
-  ['redDun', 'Red Dun dark red', 'redDun', k => k === 'Red Dun|dark red', 30, phenotypeCap],
+  ['redDun', 'Red Dun light', 'redDun', k => k === 'Red Dun|light', 40, phenotypeCap],
+  ['redDun', 'Red Dun standard', 'redDun', k => k === 'Red Dun|standard', 30, phenotypeCap],
+  ['redDun', 'Red Dun dark', 'redDun', k => k === 'Red Dun|dark', 30, phenotypeCap],
   ['sealDun', 'Seal Dun standard', 'sealDun', k => k === 'Seal Dun|standard', 100, phenotypeCap],
 ];
 const measureShares = rolled =>
@@ -216,9 +218,9 @@ describe('Heck horse seed (Equoria-1k5hh)', () => {
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(profile.allowedAlleles.Z_Silver).toEqual(['n/n']);
-    expect(profile.shadeBias.Grulla).toEqual({ 'silver grey': 0.3, standard: 0.4, burnished: 0.3 });
+    expect(profile.shadeBias.Grulla).toEqual({ light: 0.2, standard: 0.2, mouse: 0.2, slate: 0.2, dark: 0.2 });
     expect(profile.shadeBias['Bay Dun']).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
-    expect(profile.shadeBias['Red Dun']).toEqual({ strawberry: 0.4, medium: 0.3, 'dark red': 0.3 });
+    expect(profile.shadeBias['Red Dun']).toEqual({ light: 0.4, standard: 0.3, dark: 0.3 });
     expect(profile.markingBias.face).toEqual({ none: 0.75, star: 0.15, strip: 0.05, blaze: 0, snip: 0.05 });
     expect(profile.markingBias.legsGeneralProbability).toBe(0.1);
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.2, flaxen: 0, pangare: 0.2, rabicano: 0.03 });
@@ -245,11 +247,13 @@ describe('Heck horse phenotypes: dun families, shades and seal brown modifiers (
     expect(failuresIn(measured, 'families')).toEqual([]);
   });
 
-  it('rolls the Grulla shades within the Grulla family (silver grey 30, standard 40, burnished 30)', () => {
+  it('rolls the Grulla shades within the Grulla family (light, standard, mouse, slate, dark 20 each)', () => {
     expect(failuresIn(measured, 'grulla')).toEqual([]);
     expect([...rolled.grulla.names.keys()].sort()).toEqual([
-      'Grulla|burnished',
-      'Grulla|silver grey',
+      'Grulla|dark',
+      'Grulla|light',
+      'Grulla|mouse',
+      'Grulla|slate',
       'Grulla|standard',
     ]);
   });
@@ -259,13 +263,9 @@ describe('Heck horse phenotypes: dun families, shades and seal brown modifiers (
     expect([...rolled.bayDun.names.keys()].sort()).toEqual(['Bay Dun|dark', 'Bay Dun|light', 'Bay Dun|standard']);
   });
 
-  it('rolls the Red Dun shades within the Red Dun family (strawberry 40, medium 30, dark red 30)', () => {
+  it('rolls the Red Dun shades within the Red Dun family (light 40, standard 30, dark 30)', () => {
     expect(failuresIn(measured, 'redDun')).toEqual([]);
-    expect([...rolled.redDun.names.keys()].sort()).toEqual([
-      'Red Dun|dark red',
-      'Red Dun|medium',
-      'Red Dun|strawberry',
-    ]);
+    expect([...rolled.redDun.names.keys()].sort()).toEqual(['Red Dun|dark', 'Red Dun|light', 'Red Dun|standard']);
   });
 
   it('names the seal brown base Seal Dun, the one seal brown modifier this profile rolls, and it has one shade', () => {

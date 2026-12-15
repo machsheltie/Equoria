@@ -41,9 +41,9 @@
  *                                                                    Mahogany 30                          0.0342  4.39
  *   Seal Brown     1.344%  seal (Coat Colors)               900,000  each of 7 shades 14.286        0.15  0.0369  4.07
  *   Black          4.234%  black (Coat Colors)            1,800,000  Nonfading 50, Fading 50        0.15  0.0373  4.02
- *   Silver Bay     0.264%  silverBay (Shade Families)     1,800,000  light 30, brushed bronze 40,   0.15  0.0342  4.39
- *                                                                    burnished 30                         0.0365  4.11
- *   Silver Black   0.131%  silverBlack (Shade Families)   1,800,000  steel 50, rich black 50        0.15  0.0373  4.02
+ *   Silver Bay     0.264%  silverBay (Shade Families)     1,800,000  light 30, standard 40,        0.15  0.0342  4.39
+ *                                                                    dark 30                              0.0365  4.11
+ *   Silver Black   0.131%  silverBlack (Shade Families)   1,800,000  light 30, standard 40, dark 30  0.15  0.0373  4.02
  * Whole-breed family shares (main stream, 260,000 rolls, tolerance 0.3): Chestnut 4.02, Bay 5.47, Black 7.60, Seal Brown
  * 13.28, Grey 8.97 sd. Silver stream (250,000 forced-loci rolls): Silver Bay share of Silver 5.22, Silver Black 7.24
  * (tolerance 0.3), Silver Seal 6.32 (0.15), Chestnut staying at 85 4.20 (0.3). Silver Seal has no shadeBias entry (named

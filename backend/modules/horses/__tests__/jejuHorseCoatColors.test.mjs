@@ -41,12 +41,13 @@
  *     and Tobiano phenotype
  *   G/G and TO/TO two-copy            0.5% each             whole breed (665,000)           0.0363           4.20
  *   Seal Brown within family          14.2857% x 7          forced, seed 20261241 (880,000)    0.1500        4.021
- *   Palomino, Buckskin, Grulla,       30/40/30              forced, seeds 20261242-20261244   0.1463-0.1500  4.027-4.20
+ *   Palomino, Buckskin, Bay Dun       30/40/30              forced, seeds 20261242-20261243   0.1463-0.1500  4.027-4.20
  *     Bay Dun (one shared selectShade stream, 1,730,000 rolls each; Bay Dun seed 20261246)
+ *   Grulla within family              20 x 5                forced, seed 20261244             0.1500
  *   Red Dun within family             40/30/30              forced, seed 20261245 (1,730,000) 0.1463-0.1500  4.027-4.20
- *   Red Roan within family            27.27/18.18/9.09/...  forced, seed 20261247 (1,430,000)  0.1010-0.1500  4.028-4.20
+ *   Red Roan within family            45.45/36.36/18.18     forced, seed 20261247 (1,430,000)  0.1010-0.1500  4.028-4.20
  *   Blue Roan within family           40/40/20              forced, seed 20261248 (1,730,000)  0.1277-0.1500  4.027-4.20
- *   Smoky Black within family         50/50                 forced, seed 20261249 (1,800,000)  0.1500        4.025
+ *   Smoky Black within family         100 (one shade)      forced, seed 20261249 (10,000)     0.1500        n/a
  *   Seal Brown, Seal Dun, Seal Buckskin, Seal Brown Dunskin: share checks (names in the 46 above). The other 29 seal
  *   brown modifier names never roll (their own checks). Lockstep: 10,000 real horses per family, zero mismatches.
  *
@@ -54,7 +55,7 @@
  * deviations inside the 0.15 point cap; every other whole-breed check is wider. Families under 5% of founders get a
  * forced-loci stream within the family (every shade within 0.15 points of the family): Seal Brown 4.16%, Palomino,
  * Buckskin, Grulla, Red Dun, Bay Dun, Red Roan, Blue Roan and Smoky Black. Each forced stream is sized to the 4.02
- * deviation need of its own largest share (rollsFor, rounded up to 10,000), and Palomino, Buckskin, Grulla and Bay Dun,
+ * deviation need of its own largest share (rollsFor, rounded up to 10,000), and Palomino, Buckskin and Bay Dun,
  * whose seed weights are identical (0.3, 0.4, 0.3), share one real selectShade stream read by shade position. Chestnut,
  * Bay and Black ride the whole-breed stream. A meta-test reads the same constants the asserts use and fails if any check
  * is under 4 sampling deviations. The lockstep is an equality check, not a share. Seeds are fixed arbitrary values; none
@@ -97,7 +98,7 @@ const rollsFor = (shares, cap) => {
   const need = Math.max(
     ...Object.values(shares).map(percent => (percent / 100) * (1 - percent / 100) * ((100 * minSigmas) / cap) ** 2),
   );
-  return Math.ceil(need / 10000) * 10000;
+  return Math.max(10000, Math.ceil(need / 10000) * 10000);
 };
 // Genotype checks on the whole-breed stream: percent and tolerance (points), read by the asserts and the meta-test.
 const carrierTargets = [
@@ -172,14 +173,14 @@ const forcedStreamSpecs = [
     seed: 20261244,
     count: 0,
     loci: { ...plain, E_Extension: 'E/e', A_Agouti: 'a/a', D_Dun: 'D/nd2' },
-    shares: { 'silver grey': 30, standard: 40, burnished: 30 },
+    shares: { light: 20, standard: 20, mouse: 20, slate: 20, dark: 20 },
   },
   {
     family: 'Red Dun',
     seed: 20261245,
     count: 0,
     loci: { ...plain, E_Extension: 'e/e', A_Agouti: 'a/a', D_Dun: 'D/nd2' },
-    shares: { strawberry: 40, medium: 30, 'dark red': 30 },
+    shares: { light: 40, standard: 30, dark: 30 },
   },
   {
     family: 'Bay Dun',
@@ -193,21 +194,21 @@ const forcedStreamSpecs = [
     seed: 20261247,
     count: 0,
     loci: { ...plain, E_Extension: 'e/e', A_Agouti: 'a/a', Rn_Roan: 'Rn/rn' },
-    shares: { rose: 27.2727, cherry: 18.1818, rust: 9.0909, pinkish: 18.1818, amber: 18.1818, wine: 9.0909 },
+    shares: { light: 45.4545, standard: 36.3636, dark: 18.1818 },
   },
   {
     family: 'Blue Roan',
     seed: 20261248,
     count: 0,
     loci: { ...plain, E_Extension: 'E/e', A_Agouti: 'a/a', Rn_Roan: 'Rn/rn' },
-    shares: { steel: 40, 'cool grey': 40, charcoal: 20 },
+    shares: { light: 40, standard: 40, dark: 20 },
   },
   {
     family: 'Smoky Black',
     seed: 20261249,
     count: 0,
     loci: { ...plain, E_Extension: 'E/e', A_Agouti: 'a/a', Cr_Cream: 'n/Cr' },
-    shares: { faded: 50, 'rich chocolate': 50 },
+    shares: { standard: 100 },
   },
 ];
 
@@ -352,7 +353,7 @@ describe('Jeju horse coat colors (Equoria-3edyc)', () => {
       shadeCounts.set(phenotype.colorName, (shadeCounts.get(phenotype.colorName) ?? 0) + 1);
     }
     for (const { family, seed, count, loci, nameOfShade } of forcedStreams) {
-      // Families whose shade weights are identical (Palomino, Buckskin, Grulla, Bay Dun: 0.3, 0.4, 0.3) share one real
+      // Families whose shade weights are identical (Palomino, Buckskin, Bay Dun: 0.3, 0.4, 0.3) share one real
       // selectShade stream, the first family of the group draws it; each member reads the same rolls by shade position.
       const weights = Object.values(profile.shadeBias[family]);
       const signature = weights.join('/');
@@ -459,12 +460,12 @@ describe('Jeju horse coat colors (Equoria-3edyc)', () => {
       Black: { standard: 0.5, faded: 0.5 },
       Palomino: { pale: 0.3, golden: 0.4, copper: 0.3 },
       Buckskin: { cream: 0.3, golden: 0.4, burnished: 0.3 },
-      Grulla: { 'silver grey': 0.3, standard: 0.4, burnished: 0.3 },
-      'Red Dun': { strawberry: 0.4, medium: 0.3, 'dark red': 0.3 },
+      Grulla: { light: 0.2, standard: 0.2, mouse: 0.2, slate: 0.2, dark: 0.2 },
+      'Red Dun': { light: 0.4, standard: 0.3, dark: 0.3 },
       'Bay Dun': { light: 0.3, standard: 0.4, dark: 0.3 },
-      'Red Roan': { rose: 0.25, cherry: 0.15, rust: 0.1, pinkish: 0.2, amber: 0.2, wine: 0.1 },
-      'Blue Roan': { steel: 0.4, 'cool grey': 0.4, charcoal: 0.2 },
-      'Smoky Black': { faded: 0.5, 'rich chocolate': 0.5 },
+      'Red Roan': { light: 0.45, standard: 0.35, dark: 0.2 },
+      'Blue Roan': { light: 0.4, standard: 0.4, dark: 0.2 },
+      'Smoky Black': { standard: 1 },
     });
   });
 
@@ -508,7 +509,9 @@ describe('Jeju horse coat colors (Equoria-3edyc)', () => {
       for (const [key, percent] of Object.entries(shares)) {
         const share = ((tallies.get(key) ?? 0) / count) * 100;
         const limit = shareTolerance(percent, count, shadeCap);
-        expect([family, key, Math.abs(share - percent) < limit]).toEqual([family, key, true]);
+        // a family with one shade (Smoky Black, Q-DESK-808 A) has zero tolerance: every horse stores that shade
+        const within = percent === 100 ? share === 100 : Math.abs(share - percent) < limit;
+        expect([family, key, within]).toEqual([family, key, true]);
       }
     });
   }
