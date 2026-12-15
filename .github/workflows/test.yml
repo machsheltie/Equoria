@@ -337,7 +337,7 @@ jobs:
   # Shard 1: tests/ (unit + service tests), tools, K–O breed sampling
   # Shard 2: tests/integration/ + remaining module suites, then quiet timing tests
   # Shard 3: serial tree suites and the staff ticket notification count
-  # Shards 4–6: remaining breed sampling + selected modules (see docs/devops-cicd.md)
+  # Shards 4–7: remaining breed sampling + selected modules (7: breed sampling only) (see docs/devops-cicd.md)
   # ──────────────────────────────────────────────────────────────────────────────
   backend-tests:
     name: 'Backend Tests (Shard ${{ matrix.shard }})'
@@ -373,7 +373,7 @@ jobs:
           # Shard 1 — tests/ except integration, direct suites in models/,
           # seed/, scripts/ and eslint-plugins/, plus the K–O sampling batch.
           - shard: 1
-            pattern: '^(?:backend/)?(?:tests/(?!integration/)|(?:models|seed|scripts|eslint-plugins)/[^/]+\.test\.mjs$|modules/horses/__tests__/[k-o][^/]*CoatColors\.test\.mjs$)'
+            pattern: '^(?:backend/)?(?:tests/(?!integration/)|(?:models|seed|scripts|eslint-plugins)/[^/]+\.test\.mjs$|modules/horses/__tests__/(?=(?:a(?:a(?:a|[b-z])|[b-z][a-z])|b[a-z][a-z]|ca(?:m|[a-l])))[^/]*CoatColors\.test\.mjs$)'
           # Shard 2 — integration tests + modules not assigned to shards 1, 3–6.
           # Equoria-xh7zd: the timing sentinels (backend/scripts/tree-lane-plan.mjs
           # quietTimingSuites) are left out of the main run and run afterwards in
@@ -405,11 +405,16 @@ jobs:
           # Jest matches case-insensitively. The last batch includes P–Z,
           # nonletter initials and even an empty prefix before CoatColors.
           - shard: 4
-            pattern: '^(?:backend/)?modules/(?:horses/__tests__/[a-c][^/]*CoatColors\.test\.mjs$|staff/(?!__tests__/staffTicketTargetsAuthz\.integration\.test\.mjs$)(?:.*/)?__tests__/)'
+            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:c(?:a(?:n|[o-z])|[b-z][a-z])|[d-f][a-z][a-z]|ga(?:k|[a-j])))[^/]*CoatColors\.test\.mjs$|staff/(?!__tests__/staffTicketTargetsAuthz\.integration\.test\.mjs$)(?:.*/)?__tests__/)'
           - shard: 5
-            pattern: '^(?:backend/)?modules/(?:horses/__tests__/[d-j][^/]*CoatColors\.test\.mjs$|(?:grooms|users)/(?:.*/)?__tests__/)'
+            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:g(?:a(?:l|[m-z])|[b-z][a-z])|[h-l][a-z][a-z]|ma(?:q|[a-p])))[^/]*CoatColors\.test\.mjs$|(?:grooms|users)/(?:.*/)?__tests__/)'
           - shard: 6
-            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?:[^a-o/][^/]*)?CoatColors\.test\.mjs$|competition/(?:.*/)?__tests__/)'
+            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:m(?:a(?:r|[s-z])|[b-z][a-z])|n(?:o(?:q|[a-p])|[a-n][a-z])))[^/]*CoatColors\.test\.mjs$|competition/(?:.*/)?__tests__/)'
+          # Equoria-2qejr: shard 7 is breed sampling only. Ranges compare the first three
+          # letters of the file name through a lookahead, so one- and two-letter names
+          # still match. The last range also takes any file name starting outside a-z.
+          - shard: 7
+            pattern: '^(?:backend/)?modules/horses/__tests__/(?=(?:n(?:o(?:r|[s-z])|[p-z][a-z])|[o-y][a-z][a-z]|z(?:z(?:z|[a-y])|[a-y][a-z]))|[^a-z/])[^/]*CoatColors\.test\.mjs$'
 
     steps:
       - uses: actions/checkout@v6
@@ -460,7 +465,7 @@ jobs:
         env:
           SHARD_PATTERN: ${{ matrix.pattern }}
           SHARD_SERIAL: ${{ matrix.serial }}
-          SAMPLING_LAST: ${{ matrix.shard == 4 || matrix.shard == 5 || matrix.shard == 6 }}
+          SAMPLING_LAST: ${{ matrix.shard == 4 || matrix.shard == 5 || matrix.shard == 6 || matrix.shard == 7 }}
         run: |
           set -o pipefail
           # Security: SHARD_PATTERN passed through env: to prevent script injection

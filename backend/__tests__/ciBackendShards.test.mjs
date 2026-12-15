@@ -32,13 +32,24 @@ function mainShards(file) {
 describe('CI backend workload (Equoria-6w2ir)', () => {
   const files = enumerateJestTestFiles(jestConfig, { cwd: repo });
 
-  it('divides the measured sampling workload into four disjoint batches outside shard 2', () => {
+  it('divides the measured sampling workload into five disjoint batches outside shard 2', () => {
     const breeds = files.filter(file => `${path.posix.dirname(file)}/` === horses && file.endsWith(suffix));
     const batches = new Set(breeds.flatMap(mainShards));
-    expect(batches).toEqual(new Set([1, 4, 5, 6]));
+    expect(batches).toEqual(new Set([1, 4, 5, 6, 7]));
     for (const file of breeds) {
       const name = path.basename(file, suffix);
-      const shard = /^[a-c]/i.test(name) ? 4 : /^[d-j]/i.test(name) ? 5 : /^[k-o]/i.test(name) ? 1 : 6;
+      // Equoria-2qejr: ranges weighted by measured suite time, by the first three letters.
+      const prefix = name.slice(0, 3).toLowerCase();
+      const shard =
+        !/^[a-z]/.test(prefix) || prefix >= 'nor'
+          ? 7
+          : prefix >= 'mar'
+            ? 6
+            : prefix >= 'gal'
+              ? 5
+              : prefix >= 'can'
+                ? 4
+                : 1;
       expect(mainShards(file)).toEqual([shard]);
     }
     expect(backend.strategy['max-parallel']).toBe(2);
@@ -51,7 +62,7 @@ describe('CI backend workload (Equoria-6w2ir)', () => {
     for (const name of ['Abc', 'Jade', 'Kite', 'Oregon', 'Pony', 'z', '42', '_new', 'Été', '']) {
       const hits = mainShards(horses + name + suffix);
       expect(hits).toHaveLength(1);
-      expect([1, 4, 5, 6]).toContain(hits[0]);
+      expect([1, 4, 5, 6, 7]).toContain(hits[0]);
     }
     expect(mainShards(`${horses}futureCoatColors.integration.test.mjs`)).toEqual([2]);
     expect(mainShards(`${horses}nested/new${suffix}`)).toEqual([2]);
@@ -61,14 +72,14 @@ describe('CI backend workload (Equoria-6w2ir)', () => {
 
   it('detects an omitted batch and a duplicate assignment even with mixed case', () => {
     const testFiles = [`${horses}Ardennes${suffix}`];
-    const missing = matrix.filter(({ shard }) => shard !== 4);
+    const missing = matrix.filter(({ shard }) => shard !== 1);
     expect(validateShardExhaustiveness({ patterns: missing, testFiles })).toHaveLength(1);
-    const extra = { shard: 7, pattern: 'ardennesCoatColors' };
+    const extra = { shard: 8, pattern: 'ardennesCoatColors' };
     expect(validateShardExclusivity({ patterns: [...matrix, extra], testFiles })).toHaveLength(1);
     const quiet = quietTimingSuites.map(file => `backend/${file}`);
     expect(
       validateQuietPass({
-        patterns: [...matrix, { shard: 7, pattern: 'TimingOracle' }],
+        patterns: [...matrix, { shard: 8, pattern: 'TimingOracle' }],
         testFiles: quiet,
         expectedQuietFiles: quiet,
       }),

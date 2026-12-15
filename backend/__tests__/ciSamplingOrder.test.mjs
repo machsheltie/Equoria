@@ -12,7 +12,9 @@ const job = workflow.jobs['backend-tests'];
 const step = job.steps.find(candidate => candidate.env?.SHARD_PATTERN);
 
 it('opts only the mixed module and sampling jobs into the CI sequencer', () => {
-  expect(step.env.SAMPLING_LAST).toBe('${{ matrix.shard == 4 || matrix.shard == 5 || matrix.shard == 6 }}');
+  expect(step.env.SAMPLING_LAST).toBe(
+    '${{ matrix.shard == 4 || matrix.shard == 5 || matrix.shard == 6 || matrix.shard == 7 }}',
+  );
   expect(step.run).toMatch(
     /if \[ "\$SAMPLING_LAST" = "true" \]; then\s+jest_args\+=\(--testSequencer=\.\/tests\/config\/CiSamplingSequencer\.mjs\)/,
   );

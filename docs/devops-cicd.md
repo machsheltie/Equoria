@@ -48,7 +48,7 @@ run on every push again.
 
 | Check                                | Laptop, `.husky/pre-push`                                     | GitHub Actions, every push to `master` and every PR                          |
 | ------------------------------------ | ------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Backend Jest                         | Related test files only, serial, capped at 30                 | Whole suite, 6 shards (`test.yml` Backend Tests) + Coverage Gate             |
+| Backend Jest                         | Related test files only, serial, capped at 30                 | Whole suite, 7 shards (`test.yml` Backend Tests) + Coverage Gate             |
 | Frontend Vitest                      | Related test files only, 2 workers, capped at 40              | Whole suite with coverage (`test.yml` Frontend Tests)                        |
 | ESLint + Prettier                    | Changed backend/frontend files only, CI's rules               | Whole tree (`test.yml` Lint & Format; Doctrine Gate's lint-and-format check) |
 | Typecheck                            | Not run                                                       | `tsc` inside the frontend build (`ci-cd.yml` Build Validation)               |
@@ -230,15 +230,28 @@ Run 49052763051 hit the 30-minute limit on shard 2 after just 28 of 164 breed
 sampling suites, which used 2,618 worker-seconds for about 24.6 million draws.
 At 7692fa0fd, the suites declared about 80 million draws. The CI matrix
 splits the direct `modules/horses/__tests__/*CoatColors.test.mjs` suites by
-initial, case-insensitively. Use the measured work to rebalance as breeds
-are added. The numbers below describe that revision.
+the first three letters of the breed name, case-insensitively, with the last
+range also taking any other prefix. The ranges are weighted by measured suite
+time, not by letter or suite count: names starting A–C alone cost about as
+much as K–Z. Rebalance whenever a shard's job time passes about 20 minutes
+(the job limit is 30). Run 49406392457 had shard 4 (A–C) at 1,595 s of Jest
+time and 27.5 minutes of job time; a few more breeds in A–C pushed run
+49444737502 past the limit (Equoria-2qejr). The table shows the ranges after
+that rebalance and their estimated breed-test wall time with two workers per
+shard (suite times from run 49406392457; eight newer suites counted at 55 s).
 
-| Shard | Breed initials                 | Suites | Approximate draws |
-| ----- | ------------------------------ | -----: | ----------------: |
-| 1     | K–O, alongside the short tests |     33 |             18.3M |
-| 4     | A–C                            |     60 |             22.2M |
-| 5     | D–J                            |     35 |             18.2M |
-| 6     | P–Z and any other prefix       |     36 |             21.8M |
+| Shard | Breed prefix range                 | Suites | Estimated breed-test wall time |
+| ----- | ---------------------------------- | -----: | -----------------------------: |
+| 1     | aaa–cam, alongside the short tests |     60 |                          990 s |
+| 4     | can–gak                            |     43 |                          882 s |
+| 5     | gal–maq                            |     35 |                          953 s |
+| 6     | mar–noq                            |     23 |                          907 s |
+| 7     | nor–zzz and any other prefix       |     47 |                        1,045 s |
+
+Shards 1, 4, 5 and 6 add 40 to 170 s of other work. To rebalance, change the
+range starts in the shard patterns of `test.yml` (each range ends one prefix
+before the next one starts) and keep shard 7 as the last range.
+`check-ci-shard-exclusivity.mjs` proves every suite lands in exactly one shard.
 
 After the breed split, shard 2 took 1,704 seconds in run 49058834011 and
 timed out in run 49092763666. The matrix now pairs breed batches with
@@ -257,7 +270,7 @@ and overlapped 249 s of the 252.8 s `belgianRidingPonyCoatColors` suite
 on the other worker. The shared game-wide lock can make exclusive suites
 wait. These intervals do not measure lock wait time.
 
-Shards 4–6 use `backend/tests/config/CiSamplingSequencer.mjs` in the same
+Shards 4–7 use `backend/tests/config/CiSamplingSequencer.mjs` in the same
 Jest coverage run. It queues exclusive module suites first, other module
 suites next and direct breed sampling last, keeping Jest's order within
 each group. With a fresh cache, `--listTests` moved shard 4's first breed
