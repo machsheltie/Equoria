@@ -186,12 +186,23 @@ const sealModifierNames = [
   'Sunshine Seal Buckskin',
   'Sunshine Seal Pearl',
 ];
+const patternFlags = [
+  'isAppaloosa',
+  'isWhite',
+  'hasTobiano',
+  'hasFrameOvero',
+  'hasSabino',
+  'hasSplash',
+  'isBrindle',
+  'isRoan',
+];
 const knownNames = new Set([...shadeTargets.flatMap(target => target.names), 'Standard Bay']);
 
 describe('Indonesian Racing Horse coat colors (Equoria-7uwnz, Equoria-3mnth)', () => {
   let profile;
   let breedName;
   let offList = 0;
+  const flags = new Set();
   const genotypeCounts = { 'e/e': 0, 'E/e': 0, 'E/E': 0, 'a/a': 0, grey: 0 };
   const shadeCounts = new Map();
   let forced;
@@ -218,6 +229,11 @@ describe('Indonesian Racing Horse coat colors (Equoria-7uwnz, Equoria-3mnth)', (
       }
       const phenotype = calculateBreedPhenotype(genotype, profile, shadeRng);
       shadeCounts.set(phenotype.colorName, (shadeCounts.get(phenotype.colorName) ?? 0) + 1);
+      for (const flag of patternFlags) {
+        if (phenotype[flag]) {
+          flags.add(flag);
+        }
+      }
     }
     const { family, seed, loci } = bayStream;
     const rollRng = seededRng(seed);
@@ -293,6 +309,7 @@ describe('Indonesian Racing Horse coat colors (Equoria-7uwnz, Equoria-3mnth)', (
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
+    expect([...profile.allowedAlleles.E_Extension].sort()).toEqual(['E/E', 'E/e', 'e/e']);
     expect([...profile.allowedAlleles.G_Gray].sort()).toEqual(['G/G', 'G/g', 'g/g']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
@@ -405,6 +422,10 @@ describe('Indonesian Racing Horse coat colors (Equoria-7uwnz, Equoria-3mnth)', (
     const checked = new Set(['Seal Brown', ...sealModifierNames]);
     expect([...named].filter(name => !checked.has(name)).sort()).toEqual([]);
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
+  });
+
+  it('never sets a pattern or white flag: no Appaloosa, white, Tobiano, frame Overo, Sabino, Splash, Brindle or Roan', () => {
+    expect([...flags]).toEqual([]);
   });
 
   it('never rolls Dun, Roan, Cream or pattern coats', () => {
