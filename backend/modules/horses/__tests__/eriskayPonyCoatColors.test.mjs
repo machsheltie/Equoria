@@ -30,6 +30,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
@@ -37,6 +38,56 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Eriskay Pony.txt');
 const rolls = 100000;
 const shadeRolls = 500000;
+const familyRolls = 1000000;
+const familySigmas = 4.2;
+const familySeed = 20261231;
+const sampleDeviation = (percent, count) => Math.sqrt(((percent / 100) * (1 - percent / 100)) / count) * 100;
+const familyTolerance = percent => familySigmas * sampleDeviation(percent, familyRolls);
+// Whole-breed family shares in percent, hard-coded (Equoria-48t69 re-check; no number moved). Counted from real
+// genotypes only: Grey = any G; Black = a/a without G; Bay = A/- without G, with seal brown (At/At, At/a) inside it.
+const familyTargets = [
+  { label: 'Grey', percent: 94 },
+  { label: 'Black', percent: 4 },
+  { label: 'Bay (seal brown included)', percent: 2 },
+  { label: 'Seal brown (At/At and At/a, non-Grey)', percent: 0.3042 },
+];
+// Every seal brown name besides the plain family the real namer can produce: this breed has no Dun, Roan, Cream,
+// Silver, Champagne, Pearl, Snowdrop, Sunshine or Mushroom gene, so none of them can ever roll.
+const absentSealModifierNames = [
+  'Ivory Champagne',
+  'Ivory Dun Champagne',
+  'Mushroom Seal Brown',
+  'Sable Champagne',
+  'Sable Champagne Dun',
+  'Sable Champagne Pearl',
+  'Sable Cream Champagne',
+  'Sable Cream Dun Champagne',
+  'Sable Cream Pearl Champagne',
+  'Seal Brown Dunskin',
+  'Seal Brown Pearl Cream',
+  'Seal Brown Roan',
+  'Seal Buckskin',
+  'Seal Dun',
+  'Seal Pearl',
+  'Seal Pearl Dun',
+  'Seal Perlino',
+  'Seal Perlino Pearl',
+  'Silver Ivory Champagne',
+  'Silver Ivory Dun Champagne',
+  'Silver Sable Champagne',
+  'Silver Sable Cream Champagne',
+  'Silver Sable Cream Dun Champagne',
+  'Silver Sable Dun Champagne',
+  'Silver Seal',
+  'Silver Seal Brown Dun',
+  'Snowdrop Seal',
+  'Snowdrop Seal Buckskin',
+  'Snowdrop Seal Pearl',
+  'Snowdrop Sunshine Seal',
+  'Sunshine Seal',
+  'Sunshine Seal Buckskin',
+  'Sunshine Seal Pearl',
+];
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
 const sealBrownNames = [
@@ -90,6 +141,7 @@ describe('Eriskay Pony coat colors (Equoria-9crtv)', () => {
   const counts = new Map();
   const shadeCounts = new Map();
   const flags = new Set();
+  const familyCounts = { grey: 0, black: 0, bay: 0, seal: 0 };
 
   beforeAll(() => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Eriskay Pony.txt'));
@@ -119,6 +171,21 @@ describe('Eriskay Pony coat colors (Equoria-9crtv)', () => {
       if (genotype.G_Gray === 'g/g') {
         const name = calculateBreedPhenotype(genotype, profile, phenotypeRng).colorName;
         shadeCounts.set(name, (shadeCounts.get(name) ?? 0) + 1);
+      }
+    }
+    // Family shares on a stream of their own (genotypes only, so a million rolls stay cheap).
+    const familyRng = seededRng(familySeed);
+    for (let i = 0; i < familyRolls; i++) {
+      const genotype = generateGenotype(profile, familyRng);
+      if (genotype.G_Gray.includes('G')) {
+        familyCounts.grey++;
+      } else if (genotype.A_Agouti === 'a/a') {
+        familyCounts.black++;
+      } else {
+        familyCounts.bay++;
+        if (['At/At', 'At/a'].includes(genotype.A_Agouti)) {
+          familyCounts.seal++;
+        }
       }
     }
   }, 240000);
@@ -206,5 +273,74 @@ describe('Eriskay Pony coat colors (Equoria-9crtv)', () => {
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Seal Brown']);
+  });
+
+  const familyCount = label =>
+    ({
+      Grey: familyCounts.grey,
+      Black: familyCounts.black,
+      'Bay (seal brown included)': familyCounts.bay,
+      'Seal brown (At/At and At/a, non-Grey)': familyCounts.seal,
+    })[label];
+
+  it('rolls each coat family within 4.2 sampling deviations of its hard-coded share (1M real genotypes)', () => {
+    for (const { label, percent } of familyTargets) {
+      const observed = (familyCount(label) / familyRolls) * 100;
+      expect([label, Math.abs(observed - percent) < familyTolerance(percent)]).toEqual([label, true]);
+    }
+  });
+
+  it('sizes every family check at 4 sampling deviations or more, from the same constants the checks use', () => {
+    const multiples = familyTargets.map(({ label, percent }) => [
+      label,
+      familyTolerance(percent) / sampleDeviation(percent, familyRolls),
+    ]);
+    expect(multiples.filter(([, multiple]) => multiple < 4)).toEqual([]);
+  });
+
+  it.each(absentSealModifierNames)('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
+    expect([name, counts.has(name) || shadeCounts.has(name)]).toEqual([name, false]);
+  });
+
+  it('checks every seal brown name the real namer can produce: a name added to the namer fails here until it is listed', () => {
+    const named = new Set();
+    for (const A_Agouti of ['At/a', 'At/At']) {
+      for (const Cr_Cream of ['n/n', 'Cr/n', 'Cr/Cr']) {
+        for (const Prl_Pearl of ['n/n', 'n/prl', 'prl/prl']) {
+          for (const Sdp_Snowdrop of ['n/n', 'n/sdp', 'sdp/sdp']) {
+            for (const Sun_Sunshine of ['n/n', 'n/sun', 'sun/sun']) {
+              for (const D_Dun of ['nd2/nd2', 'D/nd2']) {
+                for (const Z_Silver of ['n/n', 'Z/n']) {
+                  for (const Ch_Champagne of ['n/n', 'Ch/n']) {
+                    for (const MFSD12_Mushroom of ['N/N', 'M/N', 'M/M']) {
+                      for (const roanShows of [false, true]) {
+                        const genotype = {
+                          E_Extension: 'E/e',
+                          A_Agouti,
+                          Cr_Cream,
+                          Prl_Pearl,
+                          Sdp_Snowdrop,
+                          Sun_Sunshine,
+                          D_Dun,
+                          Z_Silver,
+                          Ch_Champagne,
+                          MFSD12_Mushroom,
+                        };
+                        expect(getBaseColor(genotype)).toBe('sealBrown');
+                        named.add(dilutedColorName(genotype, roanShows));
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    const checked = new Set(['Seal Brown', ...absentSealModifierNames]);
+    expect(absentSealModifierNames.length).toBe(33);
+    expect([...named].filter(name => !checked.has(name)).sort()).toEqual([]);
+    expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });
 });
