@@ -9,8 +9,8 @@
  *   legs 80, hooves 85, topline 74; gait means walk 83, trot 72, canter 69, gallop 71;
  *   amble (gaiting) 80, stdDev 9, default discipline Gaited (owner ruling Q-DESK-712 B, 2026-12-14; before it the breed was non-gaited with Endurance); temperament odds Spirited 9, Nervous 4, Calm 12,
  *   Bold 12, Steady 22, Willing 13, Independent 15, Reactive 4, Stubborn 5, Driven 2,
- *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed: the amble is reported only in some
- *   individuals and its type and incidence are unaudited, so there is no breed-wide gaiting.
+ *   Lazy 1, Aggressive 1 (total 100). Gaited breed by owner ruling Q-DESK-712 B: every Pindos
+ *   carries the amble as its gaiting score.
  *
  * Real DB (equoria_test), real generators, seeded RNG, no mocks.
  */
