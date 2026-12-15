@@ -259,8 +259,10 @@ setup.
 Shard 2 (integration tests and the remaining modules) took 25.5, 28.2 and
 24.0 minutes in those runs, so the eight modules above moved from it to shard 8
 (about 570 summed suite-seconds), leaving it at about 21 minutes. Shard 3
-(serial) took 9.7 to 16.3 minutes and is unchanged. Even if every suite ran at
-its slowest measured time, no shard is predicted above about 23 minutes.
+(serial) took 9.7 to 16.3 minutes and is unchanged. Runner speed varies: on a
+slow runner shards 4, 6 and 7 can reach about 24-26 minutes (run 49520164398
+had shard 4 at 26.2 and shard 7 at 25.6 minutes on similar summed suite time),
+still under the 30-minute timeout. Rebalance again when a shard passes ~25 min.
 
 To rebalance, change the range starts in the shard patterns of `test.yml`
 (each range ends one prefix before the next one starts) and keep shard 8 as
