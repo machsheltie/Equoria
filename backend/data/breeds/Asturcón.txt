@@ -23,8 +23,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"e/e": 0.10, "E/e": 0.40, "E/E": 0.50},
-    "A_Agouti": {"a/a": 0.80, "A/a": 0.12, "A/A": 0.032, "A/At": 0.016, "At/At": 0.002, "At/a": 0.03},
+    "E_Extension": {"e/e": 0.05, "E/e": 0.45, "E/E": 0.50},
+    "A_Agouti": {"a/a": 0.76, "A/a": 0.144, "A/A": 0.0384, "A/At": 0.0192, "At/At": 0.0024, "At/a": 0.036},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
     "Z_Silver": {"n/n": 1.0},
@@ -44,8 +44,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.62, "star": 0.28, "strip": 0.05, "blaze": 0.02, "snip": 0.03},
-    "legsGeneralProbability": 0.20,
+    "face": {"none": 0.64, "star": 0.28, "strip": 0.04, "blaze": 0.015, "snip": 0.025},
+    "legsGeneralProbability": 0.15,
     "legSpecificProbabilities": {
       "coronet": 0.40, "pastern": 0.30, "sock": 0.18, "stocking": 0.12
     },
@@ -59,7 +59,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 557, "status": "derived"},
+    "bayBlackDistribution": {"value": 556, "status": "derived"},
     "sooty": {"value": 416, "status": "derived"},
     "pangare": {"value": 336, "status": "derived"},
     "flaxen": {"value": 336, "status": "derived"}
