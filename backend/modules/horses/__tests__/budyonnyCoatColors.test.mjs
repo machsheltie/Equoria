@@ -28,11 +28,17 @@
  *                namer's own shade roll and maps every shade to its names. A shade share of the whole breed is
  *                the family share times the shade's share within the family; the family share has its own
  *                check on the whole stream.
- * Sizes are computed from the constants below and the last test reads the same constants and the tallied sizes.
+ *   allowed genotype space  every genotype the generator can mint (162: E, A, D and G pairs, enumerated through the
+ *                generator's own mintable rules) named once by the real namer over 400 shade draws each: the name
+ *                set, pattern flags, off-list pairs and seal modifier names of the whole space are asserted, however
+ *                rare the genotype. This replaces the old 1.65M-horse scan with an exhaustive one; the whole stream
+ *                still scans its own horses and every genotype it rolls must be in the enumerated space.
+ * Stream sizes are hard-coded constants; the last test reads those same constants and the tallied sizes and fails
+ * below a literal 4 sampling deviations (cutting any stream fails it).
  *
  * Coverage table (tolerance in points of the whole breed; sd multiple at the tallied size; Equoria-bllre):
  *   family / check        whole-breed share   stream                      tolerance  sd multiple
- *   Chestnut              52.25               whole breed (443,556)       0.30       4.00
+ *   Chestnut              52.25               whole breed (443,545)       0.30       4.00
  *   Bay family            33.25               whole breed                 0.30       4.24
  *   Black                 9.5                 whole breed                 0.30       6.82
  *   Seal Brown            4.519               whole breed                 0.30       9.6
@@ -49,13 +55,18 @@ import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { selectShade } from '../services/coatShade.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { allowedGenotypeSpace } from '../../../__tests__/helpers/allowedGenotypeSpace.mjs';
 
 const file = new URL('../../../data/breeds/Budyonny.txt', import.meta.url);
 const familyTolerance = 0.3;
 const shadeTolerance = 0.15;
-const sigmas = 4;
 const lockstepRolls = 20000;
 const wholeSeed = 20261217;
+// Hard-coded stream sizes, each the 4 sampling deviation need of its rarest check at its tolerance (the sizing
+// test reads these same constants and fails below a literal 4 deviations, so cutting one fails it).
+const wholeRolls = 443545;
+const spaceDraws = 400;
+const spaceGenotypes = 162;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay'];
 const sealNames = [
@@ -97,6 +108,7 @@ const shadeTargets = [
 const forcedStreams = [
   {
     family: 'Chestnut',
+    rolls: 449346,
     seed: 20261218,
     loci: { E_Extension: 'e/e', A_Agouti: 'A/A', G_Gray: 'g/g' },
     familyPercent: 52.25,
@@ -104,6 +116,7 @@ const forcedStreams = [
   },
   {
     family: 'Bay',
+    rolls: 140881,
     seed: 20261219,
     loci: { E_Extension: 'E/e', A_Agouti: 'A/A', G_Gray: 'g/g' },
     familyPercent: 28.731,
@@ -111,6 +124,7 @@ const forcedStreams = [
   },
   {
     family: 'Black',
+    rolls: 16045,
     seed: 20261220,
     loci: { E_Extension: 'E/e', A_Agouti: 'a/a', G_Gray: 'g/g' },
     familyPercent: 9.5,
@@ -118,6 +132,7 @@ const forcedStreams = [
   },
   {
     family: 'Seal Brown',
+    rolls: 1779,
     seed: 20261221,
     loci: { E_Extension: 'E/e', A_Agouti: 'At/a', G_Gray: 'g/g' },
     familyPercent: 4.519,
@@ -133,53 +148,76 @@ const forcedStreams = [
   },
 ];
 
-// Sampling deviation (points) of a share of percent over n rolls, and the roll count that puts a tolerance at
-// `sigmas` deviations. A shade's whole-breed share is its family's percent times its within-family share.
+// Sampling deviation (points) of a share of percent over n rolls. A shade's whole-breed share is its family's
+// percent times its within-family share.
 const sampleDeviation = (percent, n) => Math.sqrt(((percent / 100) * (1 - percent / 100)) / n) * 100;
-const rollsNeeded = (percent, tolerance) => Math.ceil(((sigmas * sampleDeviation(percent, 1)) / tolerance) ** 2);
 const forcedChecks = ({ family, familyPercent, shades }) =>
   Object.values(shades).map(names => {
     const { percent } = shadeTargets.find(target => target.names.join() === names.join());
     return { family, names, percent, withinPercent: (percent / familyPercent) * 100, familyPercent };
   });
-const forcedRollsNeeded = stream =>
-  Math.max(
-    ...forcedChecks(stream).map(({ withinPercent, familyPercent }) =>
-      rollsNeeded(withinPercent, (shadeTolerance / familyPercent) * 100),
-    ),
-  );
-const wholeRolls = Math.max(...familyTargets.map(({ percent }) => rollsNeeded(percent, familyTolerance)));
 
-function roll(profile, seed, rolls) {
+function roll(profile, seed, rolls, space) {
   const rng = seededRng(seed);
   const counts = new Map();
   const flags = new Set();
+  const seen = new Set();
   for (let i = 0; i < rolls; i++) {
-    const phenotype = calculateBreedPhenotype(generateGenotype(profile, rng), profile, rng);
+    const genotype = generateGenotype(profile, rng);
+    seen.add(space.signature(genotype));
+    const phenotype = calculateBreedPhenotype(genotype, profile, rng);
     const key = phenotype.isGrey ? grey : phenotype.colorName;
     counts.set(key, (counts.get(key) ?? 0) + 1);
-    for (const flag of [
-      'isAppaloosa',
-      'isWhite',
-      'isRoan',
-      'hasTobiano',
-      'hasFrameOvero',
-      'hasSabino',
-      'hasSplash',
-      'isBrindle',
-    ]) {
+    for (const flag of patternFlags) {
       if (phenotype[flag]) {
         flags.add(flag);
       }
     }
   }
-  return { counts, flags, rolls };
+  return { counts, flags, seen, rolls };
+}
+
+const patternFlags = [
+  'isAppaloosa',
+  'isWhite',
+  'isRoan',
+  'hasTobiano',
+  'hasFrameOvero',
+  'hasSabino',
+  'hasSplash',
+  'isBrindle',
+];
+
+// Every genotype the generator can mint (enumerated once), named by the real namer over many shade draws: the
+// complete name set, pattern flags and off-list pairs of the allowed genotype space, however rare a genotype rolls.
+function nameAllowedSpace(profile, space) {
+  const rng = seededRng(wholeSeed + 500);
+  const names = new Set();
+  const flags = new Set();
+  let offList = 0;
+  for (const genotype of space.genotypes) {
+    for (const [locus, pair] of Object.entries(genotype)) {
+      if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
+        offList++;
+      }
+    }
+    for (let i = 0; i < spaceDraws; i++) {
+      const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+      names.add(phenotype.isGrey ? grey : phenotype.colorName);
+      for (const flag of patternFlags) {
+        if (phenotype[flag]) {
+          flags.add(flag);
+        }
+      }
+    }
+  }
+  return { names, flags, offList };
 }
 
 // The family's shade rolled directly by the engine's own selectShade, and a lockstep of real horses of the
 // family (real generator, real namer) against a twin of the same seed: every rolled shade names the horse with that shade's names.
 function rollForced(profile, stream) {
-  const rolls = forcedRollsNeeded(stream);
+  const { rolls } = stream;
   const rollRng = seededRng(stream.seed);
   const tallies = new Map();
   for (let i = 0; i < rolls; i++) {
@@ -212,11 +250,15 @@ describe('Budyonny coat colors (Equoria-juw85)', () => {
   let name;
   let profile;
   let whole;
+  let space;
+  let named;
   const forced = new Map();
 
   beforeAll(() => {
     ({ name, profile } = parseBreedSourceFile(readFileSync(file, 'utf8'), 'Budyonny.txt'));
-    whole = roll(profile, wholeSeed, wholeRolls);
+    space = allowedGenotypeSpace(profile);
+    named = nameAllowedSpace(profile, space);
+    whole = roll(profile, wholeSeed, wholeRolls, space);
     for (const stream of forcedStreams) {
       forced.set(stream.family, rollForced(profile, stream));
     }
@@ -244,6 +286,10 @@ describe('Budyonny coat colors (Equoria-juw85)', () => {
     const known = new Set([...bayNames, ...sealNames, ...chestnutNames, ...blackNames, grey]);
     expect([...whole.counts.keys()].filter(coat => !known.has(coat))).toEqual([]);
     expect([...whole.flags]).toEqual([]);
+    // The whole allowed genotype space, named once through the real namer.
+    expect([...named.names].filter(coat => !known.has(coat))).toEqual([]);
+    expect([...named.flags]).toEqual([]);
+    expect(named.offList).toBe(0);
     for (const { family, shades } of forcedStreams) {
       const named = new Set(Object.values(shades).flat());
       for (const names of forced.get(family).namesByShade.values()) {
@@ -255,6 +301,7 @@ describe('Budyonny coat colors (Equoria-juw85)', () => {
   it('never rolls a modifier on the seal brown base', () => {
     for (const modifier of sealModifierNames) {
       expect([modifier, whole.counts.has(modifier)]).toEqual([modifier, false]);
+      expect([modifier, named.names.has(modifier)]).toEqual([modifier, false]);
     }
     for (const { family } of forcedStreams) {
       for (const names of forced.get(family).namesByShade.values()) {
@@ -292,6 +339,13 @@ describe('Budyonny coat colors (Equoria-juw85)', () => {
     }
   });
 
+  it('enumerates the allowed genotype space, and every genotype the whole stream rolled is in it', () => {
+    expect(space.genotypes).toHaveLength(spaceGenotypes);
+    const signatures = new Set(space.genotypes.map(space.signature));
+    expect(signatures.size).toBe(spaceGenotypes);
+    expect([...whole.seen].filter(signature => !signatures.has(signature))).toEqual([]);
+  });
+
   it('sizes every check at 4 sampling deviations or more, from the same constants and the tallied sizes', () => {
     expect(whole.rolls).toBe(wholeRolls);
     const multiples = [
@@ -305,6 +359,6 @@ describe('Budyonny coat colors (Equoria-juw85)', () => {
     ];
     expect(familyTolerance).toBeLessThanOrEqual(0.3);
     expect(shadeTolerance).toBeLessThanOrEqual(0.15);
-    expect(multiples.filter(([, multiple]) => multiple < sigmas - 1e-9)).toEqual([]);
+    expect(multiples.filter(([, multiple]) => multiple < 4 - 1e-9)).toEqual([]);
   });
 });

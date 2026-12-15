@@ -33,8 +33,13 @@
  *                every rolled shade names the horse with that shade's names. A shade's share of the whole breed is
  *                its family's fitted percent times its share within the family; the family percent has its own
  *                check on the whole stream.
- * Sizes are computed from the constants in this file; the last-but-one test reads the same constants and the
- * tallied sizes and fails below 4 deviations.
+ *   allowed genotype space  every genotype the generator can mint (36: E, A and G pairs, enumerated through the
+ *                generator's own mintable rules) named once by the real namer over 400 shade draws each: the name
+ *                set, pattern flags and off-list pairs of the whole space are asserted, however rare the genotype.
+ *                This replaces the old 2M-horse scan with an exhaustive one; the whole stream still scans its own
+ *                horses and every genotype it rolls must be in the enumerated space.
+ * Stream sizes are hard-coded constants; the sizing test reads those same constants and the tallied sizes and fails
+ * below a literal 4 sampling deviations (cutting any stream fails it).
  * Coverage (tolerance in points of the whole breed; sd multiple at the tallied size):
  *   whole breed (1,774,934 horses)  gray 12, bay 52, seal brown 5.585, black 21, chestnut 15, all at 0.15
  *                                   points: lowest 4.00 (bay), then 4.5 (black)
@@ -54,14 +59,20 @@ import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { selectShade } from '../services/coatShade.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { allowedGenotypeSpace } from '../../../__tests__/helpers/allowedGenotypeSpace.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedName = 'Cavallo Romano della Maremma Laziale';
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', `${breedName}.txt`);
 const tolerance = 0.15;
-const sigmas = 4;
 const lockstepRolls = 20000;
 const wholeSeed = 20261214;
+// Hard-coded stream sizes, each the 4 sampling deviation need of its rarest check at its tolerance (the sizing
+// test reads these same constants and fails below a literal 4 deviations, so cutting one fails it).
+const wholeRolls = 1774934;
+const forcedRolls = { Bay: 382841, 'Seal Brown': 2717, Black: 55539, Chestnut: 34816 };
+const spaceDraws = 400;
+const spaceGenotypes = 36;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
 const sealBrownNames = [
@@ -146,6 +157,7 @@ const forcedStreams = Object.keys(forcedLoci).map((family, index) => {
   return {
     family,
     seed: wholeSeed + 1 + index,
+    rolls: forcedRolls[family],
     loci: forcedLoci[family],
     familyPercent: checks[0].familyPercent,
     checks,
@@ -153,26 +165,24 @@ const forcedStreams = Object.keys(forcedLoci).map((family, index) => {
   };
 });
 
-// Sampling deviation (points) of a share of percent over n rolls, and the roll count that puts a tolerance at
-// `sigmas` deviations. A shade's whole-breed share is its family's percent times its within-family share.
+// Sampling deviation (points) of a share of percent over n rolls. A shade's whole-breed share is its family's
+// percent times its within-family share.
 const sampleDeviation = (percent, n) => Math.sqrt(((percent / 100) * (1 - percent / 100)) / n) * 100;
-const rollsNeeded = (percent, allowed) => Math.ceil(((sigmas * sampleDeviation(percent, 1)) / allowed) ** 2);
 const withinPercent = ({ percent, familyPercent }) => (percent / familyPercent) * 100;
 const withinTolerance = ({ familyPercent }) => (tolerance / familyPercent) * 100;
-const forcedRollsNeeded = stream =>
-  Math.max(...stream.checks.map(check => rollsNeeded(withinPercent(check), withinTolerance(check))));
-const wholeRolls = Math.max(...familyChecks.map(({ percent }) => rollsNeeded(percent, tolerance)));
 
 // The whole-breed stream: tally every phenotype colour name; gray is counted apart, with the count of
 // anything outside the named coats and of genotypes outside the starting list.
-function tally(profile, seed) {
+function tally(profile, seed, space) {
   const counts = new Map();
   const unexpected = new Set();
   let offList = 0;
   let grays = 0;
+  const seen = new Set();
   const rng = seededRng(seed);
   for (let i = 0; i < wholeRolls; i++) {
     const genotype = generateGenotype(profile, rng);
+    seen.add(space.signature(genotype));
     const phenotype = calculateBreedPhenotype(genotype, profile, rng);
     for (const [locus, pair] of Object.entries(genotype)) {
       if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
@@ -197,13 +207,51 @@ function tally(profile, seed) {
     }
     counts.set(phenotype.colorName, (counts.get(phenotype.colorName) ?? 0) + 1);
   }
-  return { counts, unexpected, offList, grays, rolls: wholeRolls };
+  return { counts, unexpected, offList, grays, seen, rolls: wholeRolls };
+}
+
+const patternFlags = [
+  'isWhite',
+  'isBrindle',
+  'isRoan',
+  'isAppaloosa',
+  'hasTobiano',
+  'hasFrameOvero',
+  'hasSabino',
+  'hasSplash',
+];
+
+// Every genotype the generator can mint (enumerated once), named by the real namer over many shade draws: the
+// complete name set, pattern flags and off-list pairs of the allowed genotype space, however rare a genotype rolls.
+function nameAllowedSpace(profile, space) {
+  const rng = seededRng(wholeSeed + 500);
+  const names = new Set();
+  const flagged = new Set();
+  let offList = 0;
+  for (const genotype of space.genotypes) {
+    for (const [locus, pair] of Object.entries(genotype)) {
+      if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
+        offList++;
+      }
+    }
+    for (let i = 0; i < spaceDraws; i++) {
+      const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+      if (phenotype.isGrey) {
+        continue;
+      }
+      if (patternFlags.some(flag => phenotype[flag])) {
+        flagged.add(phenotype.colorName);
+      }
+      names.add(phenotype.colorName);
+    }
+  }
+  return { names, flagged, offList };
 }
 
 // The family's shade rolled directly by the engine's own selectShade, and a lockstep of real horses of the
 // family (real generator, real namer) against a twin of the same seed: every rolled shade names the horse with that shade's names.
 function rollForced(profile, stream) {
-  const rolls = forcedRollsNeeded(stream);
+  const { rolls } = stream;
   const rollRng = seededRng(stream.seed);
   const tallies = new Map();
   for (let i = 0; i < rolls; i++) {
@@ -234,12 +282,16 @@ function rollForced(profile, stream) {
 
 describe('Cavallo Romano della Maremma Laziale coat colors (Equoria-wusnv)', () => {
   let profile;
+  let space;
+  let named; // the allowed genotype space, named once through the real namer
   let families; // the whole-breed stream: family shares, gray, name set, off-list genotypes
   const forced = new Map(); // one forced-loci shade stream per color family
 
   beforeAll(() => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), `${breedName}.txt`));
-    families = tally(profile, wholeSeed);
+    space = allowedGenotypeSpace(profile);
+    named = nameAllowedSpace(profile, space);
+    families = tally(profile, wholeSeed, space);
     for (const stream of forcedStreams) {
       forced.set(stream.family, rollForced(profile, stream));
     }
@@ -319,6 +371,9 @@ describe('Cavallo Romano della Maremma Laziale coat colors (Equoria-wusnv)', () 
     expect([...families.counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...families.unexpected]).toEqual([]);
     expect(families.offList).toBe(0);
+    expect([...named.names].filter(name => !known.has(name))).toEqual([]);
+    expect([...named.flagged]).toEqual([]);
+    expect(named.offList).toBe(0);
     for (const result of forced.values()) {
       for (const names of result.namesByShade.values()) {
         expect([...names].filter(name => !known.has(name))).toEqual([]);
@@ -344,6 +399,13 @@ describe('Cavallo Romano della Maremma Laziale coat colors (Equoria-wusnv)', () 
     }
   });
 
+  it('enumerates the allowed genotype space, and every genotype the whole stream rolled is in it', () => {
+    expect(space.genotypes).toHaveLength(spaceGenotypes);
+    const signatures = new Set(space.genotypes.map(space.signature));
+    expect(signatures.size).toBe(spaceGenotypes);
+    expect([...families.seen].filter(signature => !signatures.has(signature))).toEqual([]);
+  });
+
   it('sizes every check at 4 sampling deviations or more, from the same constants and the tallied sizes', () => {
     expect(families.rolls).toBe(wholeRolls);
     const multiples = [
@@ -355,7 +417,7 @@ describe('Cavallo Romano della Maremma Laziale coat colors (Equoria-wusnv)', () 
         ]),
       ),
     ];
-    expect(multiples.filter(([, multiple]) => multiple < sigmas - 1e-9)).toEqual([]);
+    expect(multiples.filter(([, multiple]) => multiple < 4 - 1e-9)).toEqual([]);
   });
 
   it('keeps the seed file honest: gray and the base loci only', () => {
