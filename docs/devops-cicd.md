@@ -263,10 +263,14 @@ the slowest runner seen was about 1.5 times slower.
 | 9     | pol–zzz, other names | none                                                                            |           31 |           15.0 min |
 
 Shard 2 (integration tests and the remaining modules) takes about 16 minutes
-and shard 3 (serial) about 12 minutes; both are unchanged. A runner 1.5 times
-slower than typical puts the longest shard at about 24 minutes, under the
-30-minute timeout. Rebalance again when a shard passes about 20 minutes on a
-typical runner.
+and shard 3 (serial) about 12 minutes; both are unchanged. The table's
+predictions run low for some shards: the blind review recomputed the same two
+runs (49540731726 and 49537995650) suite by suite and got shard 9 at about
+19.4 minutes and shard 4 at about 18.9, with shards 5 and 8 near 14. A runner
+1.5 times slower than typical would put shard 9 at about 29 minutes, just
+under the 30-minute timeout. Rebalance again when a shard passes about 20
+minutes on a typical runner, or any shard lands at 25 minutes or more: move a
+coat boundary from shard 4 or 9 toward shard 5 or 8 first.
 
 To rebalance, change the range starts in the shard patterns of `test.yml`
 (each range ends one prefix before the next one starts) and keep shard 9 as

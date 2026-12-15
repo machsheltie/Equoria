@@ -480,7 +480,8 @@ jobs:
         env:
           SHARD_PATTERN: ${{ matrix.pattern }}
           SHARD_SERIAL: ${{ matrix.serial }}
-          # Shards 7 and 9 hold sampling only, so the sequencer would change nothing there.
+          # Shards 7 and 9 hold sampling only, so the sequencer changes nothing there:
+          # shard 9 is left out, and shard 7 stays listed only because it is harmless.
           SAMPLING_LAST: ${{ matrix.shard == 4 || matrix.shard == 5 || matrix.shard == 6 || matrix.shard == 7 || matrix.shard == 8 }}
         run: |
           set -o pipefail
