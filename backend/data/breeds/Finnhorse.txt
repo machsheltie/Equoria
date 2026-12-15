@@ -39,7 +39,9 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "Rn/rn"
     ],
     "W_DominantWhite": [
-      "w/w"
+      "w/w",
+      "W20/w",
+      "W20/W20"
     ],
     "TO_Tobiano": [
       "to/to"
@@ -48,8 +50,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n"
     ],
     "SB1_Sabino1": [
-      "n/n",
-      "SB1/n"
+      "n/n"
     ],
     "SW_SplashWhite": [
       "n/n",
@@ -115,7 +116,9 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "Rn/rn": 0.03
     },
     "W_DominantWhite": {
-      "w/w": 1
+      "w/w": 0.995,
+      "W20/w": 0.005,
+      "W20/W20": 0
     },
     "TO_Tobiano": {
       "to/to": 1
@@ -124,8 +127,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n": 1
     },
     "SB1_Sabino1": {
-      "n/n": 0.9,
-      "SB1/n": 0.1
+      "n/n": 1
     },
     "SW_SplashWhite": {
       "n/n": 0.97,
