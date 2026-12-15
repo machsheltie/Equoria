@@ -53,6 +53,7 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { selectShade } from '../services/coatShade.mjs';
+import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
@@ -108,6 +109,44 @@ const genotypeShareTargets = [
   { label: 'Chestnut carrier E/e', percent: 30 },
   { label: 'No Chestnut gene E/E', percent: 67 },
   { label: 'Agouti a/a', percent: 92 },
+];
+// Every seal brown name the real namer can produce besides the plain family (Seal Brown, named by shade). The breed has no
+// gene for any of them (no Dun, Roan, Cream, Pearl, Champagne, Silver, Snowdrop, Sunshine or Mushroom). The lockstep test below
+// enumerates the namer, so a name added to or dropped from it fails here until this list is updated.
+const sealModifierNames = [
+  'Ivory Champagne',
+  'Ivory Dun Champagne',
+  'Mushroom Seal Brown',
+  'Sable Champagne',
+  'Sable Champagne Dun',
+  'Sable Champagne Pearl',
+  'Sable Cream Champagne',
+  'Sable Cream Dun Champagne',
+  'Sable Cream Pearl Champagne',
+  'Seal Brown Dunskin',
+  'Seal Brown Pearl Cream',
+  'Seal Brown Roan',
+  'Seal Buckskin',
+  'Seal Dun',
+  'Seal Pearl',
+  'Seal Pearl Dun',
+  'Seal Perlino',
+  'Seal Perlino Pearl',
+  'Silver Ivory Champagne',
+  'Silver Ivory Dun Champagne',
+  'Silver Sable Champagne',
+  'Silver Sable Cream Champagne',
+  'Silver Sable Cream Dun Champagne',
+  'Silver Sable Dun Champagne',
+  'Silver Seal',
+  'Silver Seal Brown Dun',
+  'Snowdrop Seal',
+  'Snowdrop Seal Buckskin',
+  'Snowdrop Seal Pearl',
+  'Snowdrop Sunshine Seal',
+  'Sunshine Seal',
+  'Sunshine Seal Buckskin',
+  'Sunshine Seal Pearl',
 ];
 const knownNames = new Set([...shadeTargets.flatMap(target => target.names), ...blackStream.names]);
 
@@ -288,18 +327,38 @@ describe('Menorquin horse coat colors and white markings (Equoria-27npk)', () =>
     expect(multiples.filter(([, multiple]) => multiple < 4)).toEqual([]);
   });
 
-  it.each([
-    'Seal Buckskin',
-    'Seal Brown Dunskin',
-    'Seal Perlino',
-    'Seal Pearl',
-    'Mushroom Seal Brown',
-    'Sable',
-    'Silver Seal',
-    'Seal Dun',
-    'Seal Brown Roan',
-  ])('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
+  it.each(sealModifierNames)('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
     expect([name, shadeCounts.has(name)]).toEqual([name, false]);
+  });
+
+  it('checks every seal brown name the real namer can produce: a name added to the namer fails here until it is listed', () => {
+    // Every combination of the namer's coat loci on a seal brown base (At/a and At/At with E/e), roan shown or not,
+    // named by the real dilutedColorName.
+    const choices = {
+      A_Agouti: ['At/a', 'At/At'],
+      Cr_Cream: ['n/n', 'Cr/n', 'Cr/Cr'],
+      Prl_Pearl: ['n/n', 'n/prl', 'prl/prl'],
+      Sdp_Snowdrop: ['n/n', 'n/sdp', 'sdp/sdp'],
+      Sun_Sunshine: ['n/n', 'n/sun', 'sun/sun'],
+      D_Dun: ['nd2/nd2', 'D/nd2'],
+      Z_Silver: ['n/n', 'Z/n'],
+      Ch_Champagne: ['n/n', 'Ch/n'],
+      MFSD12_Mushroom: ['N/N', 'M/N', 'M/M'],
+    };
+    const named = new Set();
+    let genotypes = [{ E_Extension: 'E/e' }];
+    for (const [locus, values] of Object.entries(choices)) {
+      genotypes = genotypes.flatMap(genotype => values.map(value => ({ ...genotype, [locus]: value })));
+    }
+    for (const genotype of genotypes) {
+      expect(getBaseColor(genotype)).toBe('sealBrown');
+      for (const roanShows of [false, true]) {
+        named.add(dilutedColorName(genotype, roanShows));
+      }
+    }
+    const checked = new Set(['Seal Brown', ...sealModifierNames]);
+    expect([...named].filter(name => !checked.has(name)).sort()).toEqual([]);
+    expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });
 
   it('never rolls Grey, Dun, Roan or Cream coats', () => {
