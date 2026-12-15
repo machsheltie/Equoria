@@ -22,7 +22,7 @@ describe('Boulonnais colors in the real database (Equoria-z5q0t)', () => {
       select: { defaultTrait: true, breedGeneticProfile: true },
     });
     if (!row) {
-      throw new Error('Breed "Boulonnais" is missing; apply the 20261214150000_boulonnais_red_and_bay_roan migration.');
+      throw new Error('Breed "Boulonnais" is missing; apply the 20261218120000_boulonnais_roan_one_percent migration.');
     }
     seed = parseBreedSourceFile(
       readFileSync(join(here, '..', '..', '..', 'data', 'breeds', 'Boulonnais.txt'), 'utf8'),
@@ -38,7 +38,7 @@ describe('Boulonnais colors in the real database (Equoria-z5q0t)', () => {
   it('allows roan, so Red Roan and Bay Roan can be rolled, and keeps Pinto off', () => {
     const profile = row.breedGeneticProfile;
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
-    expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.9, 'Rn/rn': 0.1 });
+    expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.9714, 'Rn/rn': 0.0286 });
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
   });
 });
