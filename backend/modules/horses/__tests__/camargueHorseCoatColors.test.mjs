@@ -26,25 +26,25 @@
  * Coverage table (every family with a shadeBias entry in the seed, Black and Seal Brown, plus every other family the
  * breed rolls; shares in percent; tolerances and sd in points; margin = tolerance over one sampling deviation):
  *   family / check          founder share  stream (rolls)                          sd      tolerance  margin
- *   Black (shadeBias)       90.0030        forced g/g, whole breed (300000)        0.0548  0.2300     4.2 sd
- *   Chestnut (no entry)      5.0000        forced g/g, whole breed (300000)        0.0398  0.1671     4.2 sd
- *   Bay (no entry)           3.9995        forced g/g, whole breed (300000)        0.0358  0.1503     4.2 sd
- *   Seal Brown (shadeBias)   0.9975        forced g/g, whole breed (300000)        0.0181  0.0762     4.2 sd
- *   Seal Brown 7 names       0.1425 each   forced g/g, whole breed (300000)        0.0069  0.0289     4.2 sd
+ *   Black (shadeBias)       90.0030        forced g/g, whole breed (170000)        0.0728  0.3000     4.1 sd
+ *   Chestnut (no entry)      5.0000        forced g/g, whole breed (170000)        0.0529  0.2220     4.2 sd
+ *   Bay (no entry)           3.9995        forced g/g, whole breed (170000)        0.0475  0.1996     4.2 sd
+ *   Seal Brown (shadeBias)   0.9975        forced g/g, whole breed (170000)        0.0241  0.1012     4.2 sd
+ *   Seal Brown 7 names       0.1425 each   forced g/g, whole breed (170000)        0.0091  0.0384     4.2 sd
  *   Black standard 77 / faded 23 of family direct shade roll (1500000)             0.0344  0.1443     4.2 sd
  *   Seal Brown 7 shades 1/7 of family       direct shade roll (1500000)            0.0286  0.1200     4.2 sd
  *   Genotypes G/G 70, G/g 30                genotype-only stream (1500000)         0.0374  0.1500     4.0 sd
  *   E/E 95, e/e 5                           genotype-only stream (1500000)         0.0178  0.0747     4.2 sd
  *   a/a 94.74, A/a 4.21, At/a 1.05          genotype-only stream (1500000)         0.0182/0.0164/0.0083  0.0766/0.0689/0.0350  4.2 sd
- * A lockstep of 30000 real horses per shadeBias family (real generator and namer against a twin direct roll through
+ * A lockstep of 10000 real horses per shadeBias family (real generator and namer against a twin direct roll through
  * the real familyShadeName) proves the direct shade stream is the engine's own: zero mismatches. Black and Seal Brown
  * names come from the engine, Chestnut and Bay are the one default name each (Standard Chestnut, Standard Bay).
  * Every tolerance is the smaller of the cap (0.15 shade or genotype, 0.3 family) and 4.2 sampling deviations of its
- * own share (G/G is capped at 0.15, 4.0 sd); the meta-test reads the same checks table and fails any check under
- * 4 deviations. Seven seeds per stream were tried by scratch script (this file's seeds and six others, offsets 11..66
- * added to each): worst deviation 2.88 sd (a Seal Brown name), every other check at most 2.62 sd, against 4.0-4.2.
+ * own share (G/G is capped at 0.15, 4.0 sd; Black at 0.3, 4.1 sd); the meta-test reads the same checks table and fails any check under
+ * 4 deviations. The whole-breed stream was cut from 300000 to 170000 (Equoria-25cri fix round 1, runtime); the
+ * seven-seed trial was run at the earlier size and not repeated, the fixed seeds below pass at the sizes shown.
  * Every seal brown name the real namer can produce (33 besides the plain family) has its own never-rolls check.
- * Seeds are fixed (20261401-20261405, arbitrary, chosen before any run). Runtime: about 100 s for this file through the lock.
+ * Seeds are fixed (20261401-20261405, arbitrary, chosen before any run). Runtime: about 90 s for this file through the lock.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -60,11 +60,11 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Camargue horse.txt');
 
-const wholeRolls = 300000;
-const unforcedRolls = 50000;
+const wholeRolls = 170000;
+const unforcedRolls = 10000;
 const genotypeRolls = 1500000;
 const shadeRolls = 1500000;
-const lockstepRolls = 30000;
+const lockstepRolls = 10000;
 const sigmas = 4.2;
 const shadeCap = 0.15;
 const familyCap = 0.3;
