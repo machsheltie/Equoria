@@ -14,9 +14,34 @@
  * description of Bay and Dark Bay as the characteristic colors; later steps await Stacey. Dun, Cream and Pinto
  * stay off: the cited ancestry (Dulmen, Welsh, riding ponies) does not establish them in this population.
  *
- * Drives the real generator with the real seed profile and fixed seeds, 500,000 rolls per stream, one stream for the
- * Extension and Agouti families and one for Grey. Tolerance 0.3 points is about 4 standard deviations of the sampling
- * error; the same checks passed on 8 different seeds. Expected values are hard-coded.
+ * Drives the real generator with the real seed profile and fixed seeds: 1,000,000 rolls in one stream for the
+ * Extension, Agouti and Grey genotype shares and the visible coat names below, plus 20,000 full-profile rolls that list
+ * only allowed genotypes. Tolerance 0.3 points is at least 7 standard deviations of the sampling error for these shares.
+ * Expected values are hard-coded.
+ *
+ * Visible stored shades (Codex round-1214d). Coverage table: every family with a shadeBias entry in the seed and its
+ * founder share, per cent of all founders, Grey horses excluded (Grey is 10): Chestnut 24.3, Bay 38.4739, Black 21.024,
+ * Seal Brown 6.2028. No family is under 5 per cent, so none needs a forced-loci stream; all ride one whole-breed stream
+ * (loci Grey, Extension, Agouti, Dun through the real generator and namer, 1,000,000 rolls). Seal Brown is the smallest
+ * family and is checked by each of its 7 shades by name. Every number below was measured by script. Tolerances are in
+ * percentage points; "sd x" is tolerance divided by the sampling sd of that check at 1,000,000 rolls; "worst" is the
+ * largest deviation over 6 other seed sets (20261902, 20261904 to 20261908), all within tolerance. This file's own seed
+ * (20261903) also passes.
+ *
+ *   check                                 share            tol   sd x    worst
+ *   Grey coat                             10               0.3   10.0    0.076
+ *   Grey genotypes G/g, G/G               8.7 / 1.3        0.15  5.3 / 13.2   0.068 / 0.018
+ *   Chestnut family                       24.3             0.3   7.0     0.097
+ *   Bay family                            38.4739          0.3   6.2     0.105
+ *   Black family                          21.024           0.3   7.4     0.079
+ *   Seal Brown family                     6.2028           0.15  6.2     0.031
+ *   Chestnut Light / Red / Dark+Liver     7.29 / 9.72 / 7.29       0.15  5.8 / 5.1 / 5.8   0.026 / 0.051 / 0.038
+ *   Bay Golden / Standard / Mahogany      11.5422 / 15.3896 / 11.5422  0.15  4.7 / 4.2 / 4.7   0.021 / 0.077 / 0.059
+ *   Black Fading / Nonfading              10.512 each      0.15  4.9     0.063 / 0.086
+ *   Seal Brown, each of 7 shades          0.8861 each      0.15  16.0    0.017
+ *
+ * No Seal Brown Roan, Seal Dun, Seal Buckskin or Seal Brown Dunskin can roll in this seed (Roan rn/rn only, Dun
+ * nd1/nd2 only, no Cream); each has a named zero check.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -24,12 +49,32 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Arenberg-Nordkirchen.txt');
-const rolls = 500000;
+const offListRolls = 20000;
 const tolerance = 0.003;
+const shadeRolls = 1000000;
+const nameLoci = ['G_Gray', 'E_Extension', 'A_Agouti', 'D_Dun'];
+const sealNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+// Seal Brown modifiers this profile cannot roll: Roan is rn/rn only, Dun is nd1/nd2 only, there is no Cream.
+const sealModifiersThatCannotRoll = ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'];
+const onlyLoci = (profile, loci) => ({
+  ...profile,
+  allowedAlleles: Object.fromEntries(loci.map(locus => [locus, profile.allowedAlleles[locus]])),
+  alleleWeights: Object.fromEntries(loci.map(locus => [locus, profile.alleleWeights[locus]])),
+});
+const within = (actual, expected, tol) => expect(Math.abs(actual - expected)).toBeLessThan(tol);
 
 describe('Arenberg-Nordkirchen coat colors (Equoria-pkflz)', () => {
   let profile;
@@ -39,17 +84,29 @@ describe('Arenberg-Nordkirchen coat colors (Equoria-pkflz)', () => {
   let black = 0;
   let bayFamily = 0;
   let grey = 0;
+  const shadeNames = new Map();
+  let shadeGrey = 0;
+  const greyGenotypes = new Map();
+  const greyCoatNames = new Set();
 
   beforeAll(() => {
     ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Arenberg-Nordkirchen.txt'));
-    const baseRng = seededRng(20261301);
-    for (let i = 0; i < rolls; i++) {
-      const genotype = generateGenotype(profile, baseRng);
-      for (const [locus, pair] of Object.entries(genotype)) {
+    // Only listed genotypes roll from the full seed profile.
+    const listRng = seededRng(20261301);
+    for (let i = 0; i < offListRolls; i++) {
+      for (const [locus, pair] of Object.entries(generateGenotype(profile, listRng))) {
         if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
           offList++;
         }
       }
+    }
+
+    // Visible stored coat names, rolled through the real generator and namer: every locus that changes a coat name
+    // (Grey, Extension, Agouti, Dun) together. Every other locus of this breed has one allowed value.
+    const shadeProfile = onlyLoci(profile, nameLoci);
+    const shadeRng = seededRng(20261903);
+    for (let i = 0; i < shadeRolls; i++) {
+      const genotype = generateGenotype(shadeProfile, shadeRng);
       if (genotype.E_Extension === 'e/e') {
         chestnut++;
       } else if (genotype.A_Agouti === 'a/a') {
@@ -57,14 +114,21 @@ describe('Arenberg-Nordkirchen coat colors (Equoria-pkflz)', () => {
       } else {
         bayFamily++;
       }
-    }
-    const greyRng = seededRng(20261302);
-    for (let i = 0; i < rolls; i++) {
-      if (generateGenotype(profile, greyRng).G_Gray !== 'g/g') {
+      if (genotype.G_Gray !== 'g/g') {
         grey++;
       }
+      greyGenotypes.set(genotype.G_Gray, (greyGenotypes.get(genotype.G_Gray) ?? 0) + 1);
+      const phenotype = calculateBreedPhenotype(genotype, shadeProfile, shadeRng);
+      if (phenotype.isGrey) {
+        shadeGrey++;
+        greyCoatNames.add(phenotype.colorName);
+      } else {
+        shadeNames.set(phenotype.colorName, (shadeNames.get(phenotype.colorName) ?? 0) + 1);
+      }
     }
-  }, 120000);
+  }, 240000);
+
+  const shade = names => (names.reduce((sum, name) => sum + (shadeNames.get(name) ?? 0), 0) / shadeRolls) * 100;
 
   it('reads its own seed file: the parsed breed name is exactly Arenberg-Nordkirchen, and only listed genotypes roll', () => {
     expect(breedName).toBe('Arenberg-Nordkirchen');
@@ -81,16 +145,16 @@ describe('Arenberg-Nordkirchen coat colors (Equoria-pkflz)', () => {
   });
 
   it('rolls Chestnut about 27% of starters (was 32%)', () => {
-    expect(Math.abs(chestnut / rolls - 0.27)).toBeLessThan(tolerance);
+    expect(Math.abs(chestnut / shadeRolls - 0.27)).toBeLessThan(tolerance);
   });
 
   it('rolls the Bay family about 49.64% (was 46.24%) and Black about 23.36% (was 21.76%)', () => {
-    expect(Math.abs(bayFamily / rolls - 0.4964)).toBeLessThan(tolerance);
-    expect(Math.abs(black / rolls - 0.2336)).toBeLessThan(tolerance);
+    expect(Math.abs(bayFamily / shadeRolls - 0.4964)).toBeLessThan(tolerance);
+    expect(Math.abs(black / shadeRolls - 0.2336)).toBeLessThan(tolerance);
   });
 
   it('rolls Grey about 10% of starters (was 15%)', () => {
-    expect(Math.abs(grey / rolls - 0.1)).toBeLessThan(tolerance);
+    expect(Math.abs(grey / shadeRolls - 0.1)).toBeLessThan(tolerance);
   });
 
   it('leaves Agouti (Dark Bay), the derived mean, Dun, Cream, modifiers and markings unchanged', () => {
@@ -109,5 +173,63 @@ describe('Arenberg-Nordkirchen coat colors (Equoria-pkflz)', () => {
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.25, flaxen: 0.12, pangare: 0.1, rabicano: 0.05 });
     expect(profile.markingBias.face).toEqual({ none: 0.3, star: 0.26, strip: 0.18, blaze: 0.12, snip: 0.14 });
     expect(profile.markingBias.legsGeneralProbability).toBe(0.45);
+  });
+
+  it('rolls Grey 10 per cent on the visible coat and the Grey genotypes at their weights; every Grey genotype is named Grey', () => {
+    within((shadeGrey / shadeRolls) * 100, 10, 0.3);
+    within(((greyGenotypes.get('G/g') ?? 0) / shadeRolls) * 100, 8.7, 0.15);
+    within(((greyGenotypes.get('G/G') ?? 0) / shadeRolls) * 100, 1.3, 0.15);
+    expect(greyCoatNames.size).toBeGreaterThan(0);
+    expect([...greyCoatNames].every(name => name.endsWith('Grey'))).toBe(true);
+  });
+
+  it('visible base families of the non-Grey horses: Chestnut 24.3, Bay 38.4739, Black 21.024, Seal Brown 6.2028', () => {
+    within(shade(['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut']), 24.3, 0.3);
+    within(shade(['Golden Bay', 'Standard Bay', 'Mahogany Bay']), 38.4739, 0.3);
+    within(shade(['Fading Black', 'Nonfading Black']), 21.024, 0.3);
+    within(shade(sealNames), 6.2028, 0.15);
+  });
+
+  it('Chestnut shades at 0.15 points of the whole breed: Light 7.29, Red 9.72, Dark with Liver 7.29', () => {
+    within(shade(['Light Chestnut']), 7.29, 0.15);
+    within(shade(['Red Chestnut']), 9.72, 0.15);
+    within(shade(['Dark Chestnut', 'Liver Chestnut']), 7.29, 0.15);
+  });
+
+  it('Bay shades at 0.15 points of the whole breed: Golden 11.5422, Standard 15.3896, Mahogany 11.5422', () => {
+    within(shade(['Golden Bay']), 11.5422, 0.15);
+    within(shade(['Standard Bay']), 15.3896, 0.15);
+    within(shade(['Mahogany Bay']), 11.5422, 0.15);
+  });
+
+  it('Black shades at 0.15 points of the whole breed: Fading 10.512, Nonfading 10.512', () => {
+    within(shade(['Fading Black']), 10.512, 0.15);
+    within(shade(['Nonfading Black']), 10.512, 0.15);
+  });
+
+  it('rolls every Seal Brown shade by its own name at one seventh of the family, 0.8861 points of the whole breed', () => {
+    for (const name of sealNames) {
+      expect(shadeNames.has(name)).toBe(true);
+      within(shade([name]), 0.8861, 0.15);
+    }
+  });
+
+  it('no Seal Brown Roan, Seal Dun, Seal Buckskin or Seal Brown Dunskin rolls, and no coat name outside the listed ones', () => {
+    for (const name of sealModifiersThatCannotRoll) {
+      expect(shadeNames.has(name)).toBe(false);
+    }
+    const known = new Set([
+      'Light Chestnut',
+      'Red Chestnut',
+      'Dark Chestnut',
+      'Liver Chestnut',
+      'Golden Bay',
+      'Standard Bay',
+      'Mahogany Bay',
+      'Fading Black',
+      'Nonfading Black',
+      ...sealNames,
+    ]);
+    expect([...shadeNames.keys()].filter(name => !known.has(name))).toEqual([]);
   });
 });
