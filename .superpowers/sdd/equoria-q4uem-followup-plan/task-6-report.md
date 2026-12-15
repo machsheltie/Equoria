@@ -281,3 +281,67 @@ the correct path; neither was a code result.
 - The deferred Minor block-kind finding was not changed. Controller/reviewer
   artifacts (`progress.md` and `task-6-review.md`) remain untouched and are not
   staged.
+
+## Fix Round 2 — formatting-only doctrine regression
+
+The fresh final doctrine run identified a formatting-only regression in
+`backend/__tests__/prismaSchemaDoctrine.test.mjs`: two `comma-dangle` errors at
+lines 28 and 49 plus Prettier drift. The authoritative pre-fix log was
+`C:\Users\heirr\AppData\Local\Temp\equoria-team\logs\q4uem-final-doctrine-1797304579365.log`:
+58/59 doctrine checks passed, with only `check-backend-lint-and-format.mjs`
+failing.
+
+After the locked lane-status check
+
+```text
+node C:/Users/heirr/AppData/Local/Temp/equoria-team/run-locked.mjs q4uem23-fix2-lane-status C:/Users/heirr/Desktop/Equoria-wt/Equoria-q4uem-followup -- git status --short
+```
+
+the repository formatter was applied only to the named test file:
+
+```text
+node C:/Users/heirr/AppData/Local/Temp/equoria-team/run-locked.mjs q4uem23-fix2-format C:/Users/heirr/Desktop/Equoria-wt/Equoria-q4uem-followup -- npx prettier --write backend/__tests__/prismaSchemaDoctrine.test.mjs
+```
+
+Log: `C:\Users\heirr\AppData\Local\Temp\equoria-team\logs\q4uem23-fix2-format-1797304855051.log`; output: `backend/__tests__/prismaSchemaDoctrine.test.mjs 67ms`.
+
+### Fix Round 2 GREEN checks
+
+Each command followed its own locked `git status --short` lane check.
+
+1. Exact-file Prettier check:
+
+   ```text
+   node C:/Users/heirr/AppData/Local/Temp/equoria-team/run-locked.mjs q4uem23-fix2-prettier-check C:/Users/heirr/Desktop/Equoria-wt/Equoria-q4uem-followup -- npx prettier --check backend/__tests__/prismaSchemaDoctrine.test.mjs
+   ```
+
+   Log: `C:\Users\heirr\AppData\Local\Temp\equoria-team\logs\q4uem23-fix2-prettier-check-1797304866002.log`; exit 0, `All matched files use Prettier code style!`.
+
+2. Exact-file ESLint errors-only check:
+
+   ```text
+   node C:/Users/heirr/AppData/Local/Temp/equoria-team/run-locked.mjs q4uem23-fix2-eslint-check C:/Users/heirr/Desktop/Equoria-wt/Equoria-q4uem-followup -- npx eslint backend/__tests__/prismaSchemaDoctrine.test.mjs --quiet
+   ```
+
+   Log: `C:\Users\heirr\AppData\Local\Temp\equoria-team\logs\q4uem23-fix2-eslint-check-1797304876999.log`; exit 0 with no diagnostics.
+
+3. Targeted schema doctrine test:
+
+   ```text
+   node C:/Users/heirr/AppData/Local/Temp/equoria-team/run-locked.mjs q4uem23-fix2-test C:/Users/heirr/Desktop/Equoria-wt/Equoria-q4uem-followup -- npm run test:backend:targeted -- backend/__tests__/prismaSchemaDoctrine.test.mjs
+   ```
+
+   Log: `C:\Users\heirr\AppData\Local\Temp\equoria-team\logs\q4uem23-fix2-test-1797304887791.log`; 1 suite passed, 5/5 tests passed.
+
+4. Full doctrine runner with explicit Git Bash:
+
+   ```text
+   node C:/Users/heirr/AppData/Local/Temp/equoria-team/run-locked.mjs q4uem23-fix2-doctrine C:/Users/heirr/Desktop/Equoria-wt/Equoria-q4uem-followup -- "C:\Program Files\Git\bin\bash.exe" scripts/doctrine-checks/run-all.sh
+   ```
+
+   Log: `C:\Users\heirr\AppData\Local\Temp\equoria-team\logs\q4uem23-fix2-doctrine-1797304900790.log`; final summary: `All 59 doctrine checks passed (0 skipped by --fast)`.
+
+The locked diff inspection log
+`C:\Users\heirr\AppData\Local\Temp\equoria-team\logs\q4uem23-fix2-diff-inspect-1797305113113.log`
+shows only Prettier line reflow in the named test; no behavior or production
+logic changed. The reviewer/controller artifacts remain present and unstaged.

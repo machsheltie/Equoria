@@ -21,12 +21,7 @@ import { findLegacyPrismaSchemaTargets } from '../../scripts/doctrine-checks/che
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const prismaRoot = path.join(repoRoot, 'packages', 'database', 'prisma');
 const schemaFile = path.join(prismaRoot, 'schema.prisma');
-const fileSizeChecker = path.join(
-  repoRoot,
-  'scripts',
-  'doctrine-checks',
-  'check-file-size-thresholds.mjs'
-);
+const fileSizeChecker = path.join(repoRoot, 'scripts', 'doctrine-checks', 'check-file-size-thresholds.mjs');
 
 const tempRoots = [];
 
@@ -40,14 +35,7 @@ function createFileSizeSentinelRoot() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'equoria-q4uem23-file-size-'));
   tempRoots.push(root);
 
-  const plantedSizeFile = path.join(
-    root,
-    'packages',
-    'database',
-    'prisma',
-    'models',
-    'schemaSizeSentinel.prisma'
-  );
+  const plantedSizeFile = path.join(root, 'packages', 'database', 'prisma', 'models', 'schemaSizeSentinel.prisma');
   fs.mkdirSync(path.dirname(plantedSizeFile), { recursive: true });
   fs.writeFileSync(plantedSizeFile, `${'x\n'.repeat(sourceThreshold + 1)}`);
 
