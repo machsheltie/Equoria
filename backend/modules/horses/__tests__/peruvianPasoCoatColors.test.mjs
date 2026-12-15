@@ -15,19 +15,24 @@
  * points is about 4.4 standard deviations of the sampling error; the same checks passed on 6 different seeds, worst
  * deviation 0.07 points. Expected values are hard-coded.
  *
- * Coverage table (fix round, Codex round-1214d). Every family with a shadeBias entry in the seed, with its founder share
- * (per cent of all starters, all coats of that family before masking, measured on an 850,000-roll whole-breed stream of
- * the real generator and namer; the plain coats are non-Grey, non-Cream, non-Roan, non-Dun). Percentages. "sd x" is the
+ * Coverage table (fix round, Codex round-1214d; speed round, Codex fix 2). Every family with a shadeBias entry in the seed,
+ * with its founder share (per cent of all starters, all coats of that family before masking). Percentages. "sd x" is the
  * tolerance divided by the sampling sd of the check, the smallest in the group. "Worst" is the largest deviation as a
- * fraction of the tolerance across this file's seeds and five other seed sets (six runs of the final streams, none failed): 0.692 on
- * this file's seeds (Standard Bay plain, 0.1038 of 0.15), 0.778 at worst on another set. The Chestnut, Bay, Black and Seal Brown
- * shades are over 5 per cent of founders, so they sit on the whole-breed stream only.
+ * fraction of the tolerance, over the final streams on this file's seeds and three other seed sets (none failed): 0.436 on
+ * this file's seeds (Dark+Liver Chestnut), 0.491 at worst on another set.
+ *
+ * The plain coats (non-Grey, non-Cream, non-Roan, non-Dun) are measured in one stratum per base family: the real generator
+ * and namer on the seed profile with the masks forced off (Grey g/g, Cream n/n, Roan rn/rn, any Dun except D/nd1) and the
+ * Extension and Agouti loci restricted to that family at their own relative weights. A shade's share is then measured inside
+ * the stratum, and the tolerance of 0.15 points of founders is scaled by the stratum's founder share, so every check is
+ * still 0.15 points of all starters at the same sd multiple. The shares of the strata are 27.0048, 32.4996, 12.5385 and
+ * 5.1153 per cent of founders (hand worked from the seed weights), and all four are asserted elsewhere in this file.
  *
  *   family (stream)                         founder share   stored shades checked                      rolls  tol   sd x
- *   Chestnut plain 26.968                   whole breed    Light 8.10, Red 10.80, Dark+Liver 8.10       850k   0.15  4.46
- *   Bay plain 32.411                        whole breed    Golden 9.75, Standard 13.00, Mahogany 9.75   850k   0.15  4.11
- *   Black plain 12.585                      whole breed    Fading 6.27, Nonfading 6.27                  850k   0.15  5.70
- *   Seal Brown plain 5.146 (family 6.63)    whole breed    each of 7 shades 0.7309 (14.2857 in family)  850k   0.15  16.2
+ *   Chestnut plain 27.0048 (stratum)        e/e forced      Light 30, Red 40, Dark+Liver 30 (in family)  140k   0.15  4.24
+ *   Bay plain 32.4996 (stratum)             non-seal bay    Golden 30, Standard 40, Mahogany 30          195k   0.15  4.16
+ *   Black plain 12.5385 (stratum)           a/a forced      Fading 50, Nonfading 50                       35k   0.15  4.48
+ *   Seal Brown plain 5.1153 (stratum)       seal Agouti     each of 7 shades 1/7 of the family             4k   0.15  5.30
  *   Palomino 2.700   (under 5 per cent)     selectShade     Light 30, Golden 40, Dark 30                 1.8M   0.15  4.11
  *   Buckskin 3.223   (under 5 per cent)     selectShade     Buttermilk 30, Golden 40, Classic 30         1.8M   0.15  4.11
  *   Smoky Black 1.251 (under 5 per cent)    selectShade     faded 50, rich chocolate 50                  1.8M   0.15  4.02
@@ -36,17 +41,23 @@
  *   Grulla 0.517     (under 5 per cent)     selectShade     silver grey 30, standard 40, burnished 30    1.8M   0.15  4.11
  *   Red Roan 1.157   (under 5 per cent)     selectShade     27.273 / 18.182 / 9.091 / 18.182 x2 / 9.091  1.8M   0.15  4.52
  *   Blue Roan 0.588  (under 5 per cent)     selectShade     steel 40, cool grey 40, charcoal 20          1.8M   0.15  4.11
- *   Seal Brown modifiers (family stream)    forced Seal Brown base, Grey Cream Dun Roan at own weights, 520k rolls:
- *     Seal Brown Roan 3.68 (tol 0.15, 5.75 sd), Seal Dun 3.2148 (0.15, 6.13), Seal Buckskin 7.6308 (0.15, 4.07), Seal Brown
- *     Dunskin 0.318 (tol 0.05, 6.40), all as per cent of Seal Brown founders; their founder shares measured 0.239, 0.213,
- *     0.514, 0.019. Grey 8, Cream 9, Roan 4, Dun 4 per cent of founders at 0.3 (at least 9.7 sd).
+ *   Seal Brown modifiers, on the Seal Brown base with one allele forced on and the others at their own weights
+ *     (Cream n/Cr 80k rolls, Dun D/nd1 40k, Roan Rn/rn 40k; the founder share is the share inside the stratum times the
+ *     forced allele's seed weight 0.09, 0.04, 0.04): Seal Brown Roan 3.6667 (tol 0.15, 27.1 sd), Seal Dun 3.2148 (0.15,
+ *     18.9), Seal Buckskin 7.6308 (0.15, 13.1), Seal Brown Dunskin 0.3312 (tol 0.05, 8.3), all as per cent of Seal Brown
+ *     founders. The constants are the analytic values (Dunskin takes every Cream plus Dun horse, so 0.09 x 0.04 x 0.92, and
+ *     it takes 0.0036 of the Roan horses). Grey 8 per cent on the Seal Brown base is pooled over the three strata (160k
+ *     rolls, tol 0.3, 4.42 sd).
+ *   Grey 8, Cream 9, Roan 4, Dun 4 per cent of founders (tol 0.3, at least 7.4 sd) and the Seal Brown 6.63 (tol 0.15, 4.25 sd)
+ *     and Bay 42.12 (tol 0.3, 4.30 sd) family shares come from the genotypes of the 500,000-roll stream of the first block,
+ *     which is now one stream shared by both blocks; its assertions and tolerances are untouched.
  *
- * Fail-before: the old seed (e/e 0.30, E/e 0.42, E/E 0.28) fails 5 of 19 tests, among them in the new block the
- * base-family share check and the plain Chestnut, Bay and Black shade check. The
- * eight small families roll the engine's own selectShade 1.8M times on their coat name (Palomino and Buckskin on their
- * shade names pale/golden/copper and cream/golden/burnished), and 20,000 real phenotype rolls of the same genotype prove the
- * engine reaches those coats and stores only those shades. Runtime: about 125 s measured in jest on a loaded machine (the
- * lock queue and low free memory); the same work took about 65 s alone. The old 500k stream above is unchanged.
+ * Fail-before: the old seed (e/e 0.30, E/e 0.42, E/E 0.28) fails the Chestnut, family and plain-shade checks (the
+ * base-family share check and the plain Chestnut, Bay and Black shade check among them).
+ * The eight small families roll the engine's own selectShade 1.8M times on their coat name (Palomino and Buckskin on their
+ * shade names pale/golden/copper and cream/golden/burnished), and 5,000 real phenotype rolls of the same genotype prove the
+ * engine reaches those coats and stores only those shades (the smallest share, 9.09 per cent, has 450 expected rolls).
+ * Runtime: measured in jest through the lock, jest wall time 82.7 s and 84.4 s (two runs, whole file, timeouts unchanged at 120 s and 150 s per hook). Before the speed round it measured 125.0 s and 139.4 s (two reviewer runs).
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -62,6 +73,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Peruvian Paso.txt');
 const rolls = 500000;
 const tolerance = 0.003;
+
+// Genotype counts of the 500,000-roll full-profile stream below, shared with the second block (one stream, not two).
+const founders = { seal: 0, bayOnly: 0 };
 
 describe('Peruvian Paso coat colors (Equoria-ybnd1)', () => {
   let profile;
@@ -81,12 +95,21 @@ describe('Peruvian Paso coat colors (Equoria-ybnd1)', () => {
           offList++;
         }
       }
+      founders[`G ${genotype.G_Gray}`] = (founders[`G ${genotype.G_Gray}`] ?? 0) + 1;
+      founders[`Cr ${genotype.Cr_Cream}`] = (founders[`Cr ${genotype.Cr_Cream}`] ?? 0) + 1;
+      founders[`Rn ${genotype.Rn_Roan}`] = (founders[`Rn ${genotype.Rn_Roan}`] ?? 0) + 1;
+      founders[`D ${genotype.D_Dun}`] = (founders[`D ${genotype.D_Dun}`] ?? 0) + 1;
       if (genotype.E_Extension === 'e/e') {
         chestnut++;
       } else if (genotype.A_Agouti === 'a/a') {
         black++;
       } else {
         bayFamily++;
+        if (genotype.A_Agouti === 'At/At' || genotype.A_Agouti === 'At/a') {
+          founders.seal++;
+        } else {
+          founders.bayOnly++;
+        }
       }
     }
   }, 120000);
@@ -132,10 +155,15 @@ describe('Peruvian Paso coat colors (Equoria-ybnd1)', () => {
 
 // Stored-shade and masked-coat checks (Equoria-ybnd1, Codex round-1214d). Every expected value below is a hard-coded
 // constant worked out from the seed weights by hand, never read from the seed under test. Percentages are per cent.
-const wholeRolls = 850000;
-const sealNaturalRolls = 520000;
 const familyRolls = 1800000;
-const linkRolls = 20000;
+const chestnutRolls = 140000;
+const bayRolls = 195000;
+const blackRolls = 35000;
+const sealRolls = 4000;
+const creamRolls = 80000;
+const dunRolls = 40000;
+const roanRolls = 40000;
+const linkRolls = 5000;
 const nameLoci = ['G_Gray', 'Cr_Cream', 'E_Extension', 'A_Agouti', 'D_Dun', 'Rn_Roan'];
 const onlyLoci = (source, loci) => ({
   ...source,
@@ -235,139 +263,167 @@ const shadeFamilies = [
 
 describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
   let profile;
-  const whole = { grey: 0, plain: new Map(), genotype: new Map(), unexpected: new Set() };
-  const sealNatural = { names: new Map(), grey: 0 };
+  // Plain coats: one forced stratum per base family (masks forced to the reference alleles, so every roll is a plain
+  // coat of that family). Counts are of the stored colorName.
+  const plain = { chestnut: new Map(), bay: new Map(), black: new Map(), seal: new Map() };
+  const strata = { cream: new Map(), dun: new Map(), roan: new Map() };
+  const grey = { count: 0, rolls: 0 };
   const familyShares = new Map();
   const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
+  const pick = (weights, keys) => Object.fromEntries(keys.map(key => [key, weights[key]]));
+  const forcedProfile = overrides => {
+    const forced = onlyLoci(profile, nameLoci);
+    for (const [locus, weights] of Object.entries(overrides)) {
+      forced.allowedAlleles[locus] = Object.keys(weights);
+      forced.alleleWeights[locus] = weights;
+    }
+    return forced;
+  };
+  const rollNames = (forced, seed, count, onRoll) => {
+    const rng = seededRng(seed);
+    const names = new Map();
+    for (let i = 0; i < count; i++) {
+      const phenotype = calculateBreedPhenotype(generateGenotype(forced, rng), forced, rng);
+      bump(names, phenotype.colorName);
+      if (onRoll) {
+        onRoll(phenotype);
+      }
+    }
+    return names;
+  };
 
   beforeAll(() => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Peruvian Paso.txt'));
-    const plainNames = new Set([
-      'Light Chestnut',
-      'Red Chestnut',
-      'Dark Chestnut',
-      'Liver Chestnut',
-      'Golden Bay',
-      'Standard Bay',
-      'Mahogany Bay',
-      'Fading Black',
-      'Nonfading Black',
-      ...sealShades,
-    ]);
+    const { E_Extension: extension, A_Agouti: agouti, D_Dun: dun } = profile.alleleWeights;
+    const notChestnut = pick(extension, ['E/e', 'E/E']);
+    // Masks forced off: not Grey, not Cream, not Roan, not Dun (the other Dun genotypes keep their own weights).
+    const unmasked = {
+      G_Gray: { 'g/g': 1 },
+      Cr_Cream: { 'n/n': 1 },
+      Rn_Roan: { 'rn/rn': 1 },
+      D_Dun: pick(dun, ['nd1/nd1', 'nd1/nd2', 'nd2/nd2']),
+    };
 
-    // Whole-breed stream: the real generator and namer, Grey, Cream, Roan, Dun, Extension and Agouti together.
-    const wholeProfile = onlyLoci(profile, nameLoci);
-    let rng = seededRng(20261931);
-    for (let i = 0; i < wholeRolls; i++) {
-      const genotype = generateGenotype(wholeProfile, rng);
-      bump(whole.genotype, `G ${genotype.G_Gray}`);
-      bump(whole.genotype, `Cr ${genotype.Cr_Cream}`);
-      bump(whole.genotype, `Rn ${genotype.Rn_Roan}`);
-      bump(whole.genotype, `D ${genotype.D_Dun}`);
-      const agouti = genotype.A_Agouti;
-      let family = 'bay';
-      if (genotype.E_Extension === 'e/e') {
-        family = 'chestnut';
-      } else if (agouti === 'a/a') {
-        family = 'black';
-      } else if (['At/At', 'At/a'].includes(agouti)) {
-        family = 'seal';
-      }
-      bump(whole.genotype, `family ${family}`);
-      const phenotype = calculateBreedPhenotype(genotype, wholeProfile, rng);
-      if (phenotype.isGrey) {
-        whole.grey++;
-      } else if (plainNames.has(phenotype.colorName)) {
-        bump(whole.plain, phenotype.colorName);
-      }
-    }
+    // Plain coats of the four base families, each on its own seed, through the real generator and namer.
+    plain.chestnut = rollNames(forcedProfile({ ...unmasked, E_Extension: { 'e/e': 1 } }), 20261931, chestnutRolls);
+    plain.bay = rollNames(
+      forcedProfile({ ...unmasked, E_Extension: notChestnut, A_Agouti: pick(agouti, ['A/a', 'A/A', 'A/At']) }),
+      20261932,
+      bayRolls,
+    );
+    plain.black = rollNames(
+      forcedProfile({ ...unmasked, E_Extension: notChestnut, A_Agouti: { 'a/a': 1 } }),
+      20261933,
+      blackRolls,
+    );
+    plain.seal = rollNames(
+      forcedProfile({ ...unmasked, E_Extension: notChestnut, A_Agouti: pick(agouti, ['At/At', 'At/a']) }),
+      20261934,
+      sealRolls,
+    );
 
-    // Seal Brown is a small family: its modifiers come from a stream whose Extension and Agouti are forced to the
-    // Seal Brown base; Grey, Cream, Dun and Roan roll at their own weights.
-    const sealProfile = onlyLoci(profile, nameLoci);
-    sealProfile.allowedAlleles.E_Extension = ['E/e', 'E/E'];
-    sealProfile.alleleWeights.E_Extension = { 'E/e': 0.5, 'E/E': 0.5 };
-    sealProfile.allowedAlleles.A_Agouti = ['At/At', 'At/a'];
-    sealProfile.alleleWeights.A_Agouti = { 'At/At': 0.5, 'At/a': 0.5 };
-    rng = seededRng(20261932);
-    for (let i = 0; i < sealNaturalRolls; i++) {
-      const phenotype = calculateBreedPhenotype(generateGenotype(sealProfile, rng), sealProfile, rng);
+    // Seal Brown modifiers: the Seal Brown base (Extension E/e or E/E, Agouti At/At or At/a) with Cream, Dun or Roan
+    // forced on in turn (the others and Grey roll at their own weights). Grey is pooled over the three streams.
+    const sealBase = { E_Extension: { 'E/e': 0.5, 'E/E': 0.5 }, A_Agouti: { 'At/At': 0.5, 'At/a': 0.5 } };
+    const countGrey = phenotype => {
+      grey.rolls++;
       if (phenotype.isGrey) {
-        sealNatural.grey++;
+        grey.count++;
       }
-      bump(sealNatural.names, phenotype.colorName);
-    }
+    };
+    strata.cream = rollNames(forcedProfile({ ...sealBase, Cr_Cream: { 'n/Cr': 1 } }), 20261935, creamRolls, countGrey);
+    strata.dun = rollNames(forcedProfile({ ...sealBase, D_Dun: { 'D/nd1': 1 } }), 20261936, dunRolls, countGrey);
+    strata.roan = rollNames(forcedProfile({ ...sealBase, Rn_Roan: { 'Rn/rn': 1 } }), 20261937, roanRolls, countGrey);
 
     // One stream per shadeBias family, each on its own seed.
     shadeFamilies.forEach((family, index) => {
       const genotype = { ...baseGenotype, ...family.genotype };
       const familyRng = seededRng(20261941 + index);
       const rolls = family.rolls ?? familyRolls;
-      const counts = new Map();
+      const counts = {};
       const linkedNames = new Map();
       const linkedShades = new Map();
       for (let i = 0; i < rolls; i++) {
-        bump(counts, selectShade(family.coat, profile.shadeBias, 0, familyRng));
+        const shade = selectShade(family.coat, profile.shadeBias, 0, familyRng);
+        counts[shade] = (counts[shade] ?? 0) + 1;
       }
       for (let i = 0; i < linkRolls; i++) {
         const phenotype = calculateBreedPhenotype(genotype, profile, familyRng);
         bump(linkedNames, phenotype.colorName);
         bump(linkedShades, phenotype.shade);
       }
-      familyShares.set(family.key, { counts, rolls, linkedNames, linkedShades });
+      familyShares.set(family.key, { counts: new Map(Object.entries(counts)), rolls, linkedNames, linkedShades });
     });
   }, 150000);
 
   const pct = (count, total) => (count / total) * 100;
   const within = (actual, expected, tolerance) => expect(Math.abs(actual - expected)).toBeLessThan(tolerance);
-  const wholeGenotype = key => pct(whole.genotype.get(key) ?? 0, wholeRolls);
-  const wholePlain = names =>
-    pct(
-      names.reduce((sum, name) => sum + (whole.plain.get(name) ?? 0), 0),
-      wholeRolls,
-    );
+  const foundersPct = key => pct(founders[key] ?? 0, rolls);
+  // A plain-coat check inside a forced stratum: the share of the stratum, with the 0.15 point tolerance on the
+  // founders scaled by the stratum's own founder share (per cent), so it is the same 0.15 points of founders.
+  const inStratum = (names, group, expected, stratumFounders) => {
+    const total = [...names.values()].reduce((sum, count) => sum + count, 0);
+    const count = group.reduce((sum, name) => sum + (names.get(name) ?? 0), 0);
+    within(pct(count, total), expected, (0.15 / stratumFounders) * 100);
+  };
 
   it('rolls Grey, Cream, Roan and Dun at their own weights: 8, 9, 4 and 4 per cent', () => {
-    within(wholeGenotype('G G/g'), 8, 0.3);
-    within(pct(whole.grey, wholeRolls), 8, 0.3);
-    within(wholeGenotype('Cr n/Cr'), 9, 0.3);
-    within(wholeGenotype('Rn Rn/rn'), 4, 0.3);
-    within(wholeGenotype('D D/nd1'), 4, 0.3);
-    expect(whole.genotype.has('G G/G')).toBe(false);
+    within(foundersPct('G G/g'), 8, 0.3);
+    within(pct(grey.count, grey.rolls), 8, 0.3);
+    within(foundersPct('Cr n/Cr'), 9, 0.3);
+    within(foundersPct('Rn Rn/rn'), 4, 0.3);
+    within(foundersPct('D D/nd1'), 4, 0.3);
+    expect(founders['G G/G']).toBeUndefined();
   });
 
   it('rolls the base families at 35 Chestnut, 42.12 Bay, 16.25 Black and 6.63 Seal Brown per cent of founders', () => {
-    within(wholeGenotype('family chestnut'), 35, 0.3);
-    within(wholeGenotype('family bay'), 42.12, 0.3);
-    within(wholeGenotype('family black'), 16.25, 0.3);
-    within(wholeGenotype('family seal'), 6.63, 0.15);
+    within(pct(founders.seal, rolls), 6.63, 0.15);
+    within(pct(founders.bayOnly ?? 0, rolls), 42.12, 0.3);
   });
 
-  it('plain Chestnut, Bay and Black shades of the whole breed at 0.15 points (non-Grey, non-Cream, non-Roan, non-Dun)', () => {
-    within(wholePlain(['Light Chestnut']), 8.1016, 0.15);
-    within(wholePlain(['Red Chestnut']), 10.802, 0.15);
-    within(wholePlain(['Dark Chestnut', 'Liver Chestnut']), 8.1016, 0.15);
-    within(wholePlain(['Golden Bay']), 9.7497, 0.15);
-    within(wholePlain(['Standard Bay']), 12.9996, 0.15);
-    within(wholePlain(['Mahogany Bay']), 9.7497, 0.15);
-    within(wholePlain(['Fading Black']), 6.2692, 0.15);
-    within(wholePlain(['Nonfading Black']), 6.2692, 0.15);
-  });
-
-  it('each of the seven plain Seal Brown shades is one seventh of the plain family, 0.7309 per cent of founders', () => {
-    for (const shade of sealShades) {
-      expect(whole.plain.has(shade)).toBe(true);
-      within(wholePlain([shade]), 0.7309, 0.15);
+  it('plain Chestnut, Bay and Black shades of the whole breed at 0.15 points of founders (non-Grey, non-Cream, non-Roan, non-Dun)', () => {
+    // Stratum founder shares (per cent): Chestnut 27.0048, Bay 32.4996, Black 12.5385, Seal Brown 5.1153.
+    const { chestnut, bay, black } = plain;
+    for (const [names, group, expected, share] of [
+      [chestnut, ['Light Chestnut'], 30, 27.0048],
+      [chestnut, ['Red Chestnut'], 40, 27.0048],
+      [chestnut, ['Dark Chestnut', 'Liver Chestnut'], 30, 27.0048],
+      [bay, ['Golden Bay'], 30, 32.4996],
+      [bay, ['Standard Bay'], 40, 32.4996],
+      [bay, ['Mahogany Bay'], 30, 32.4996],
+      [black, ['Fading Black'], 50, 12.5385],
+      [black, ['Nonfading Black'], 50, 12.5385],
+    ]) {
+      inStratum(names, group, expected, share);
+    }
+    const allowed = {
+      chestnut: ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'],
+      bay: ['Golden Bay', 'Standard Bay', 'Mahogany Bay'],
+      black: ['Fading Black', 'Nonfading Black'],
+      seal: sealShades,
+    };
+    for (const [family, names] of Object.entries(allowed)) {
+      expect([...plain[family].keys()].every(name => names.includes(name))).toBe(true);
     }
   });
 
-  it('names each seal-brown modifier: Seal Brown Roan 3.68, Seal Dun 3.2148, Seal Buckskin 7.6308, Dunskin 0.318 of the family', () => {
-    const share = name => pct(sealNatural.names.get(name) ?? 0, sealNaturalRolls);
-    within(share('Seal Brown Roan'), 3.68, 0.15);
-    within(share('Seal Dun'), 3.2148, 0.15);
-    within(share('Seal Buckskin'), 7.6308, 0.15);
-    within(share('Seal Brown Dunskin'), 0.318, 0.05);
-    within(pct(sealNatural.grey, sealNaturalRolls), 8, 0.3);
+  it('each of the seven plain Seal Brown shades is one seventh of the plain family, 0.7308 per cent of founders', () => {
+    for (const shade of sealShades) {
+      expect(plain.seal.has(shade)).toBe(true);
+      inStratum(plain.seal, [shade], 100 / 7, 5.1153);
+    }
+  });
+
+  it('names each seal-brown modifier: Seal Brown Roan 3.6667, Seal Dun 3.2148, Seal Buckskin 7.6308, Dunskin 0.3312 of founders', () => {
+    // Per cent of Seal Brown founders, measured inside the stratum whose forced allele has the stated weight.
+    const share = (names, name, weight) => {
+      const total = [...names.values()].reduce((sum, count) => sum + count, 0);
+      return pct(names.get(name) ?? 0, total) * weight;
+    };
+    within(share(strata.roan, 'Seal Brown Roan', 0.04), 3.6667, 0.15);
+    within(share(strata.dun, 'Seal Dun', 0.04), 3.2148, 0.15);
+    within(share(strata.cream, 'Seal Buckskin', 0.09), 7.6308, 0.15);
+    within(share(strata.cream, 'Seal Brown Dunskin', 0.09), 0.3312, 0.05);
   });
 
   for (const family of shadeFamilies) {
