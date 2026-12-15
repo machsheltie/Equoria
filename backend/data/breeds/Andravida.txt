@@ -1,10 +1,11 @@
 -- Equoria-sf6xb: Red Roan route added from Dot's color audit (Amalthia lists Bay, Chestnut, Grey and
--- Red Roan as principal Andravida appearances). Rn/rn 0.0625 of all horses shows as roan on 5 percent of
--- the whole breed once gray (20 percent, which hides roan) is solved first: 0.05 / 0.80. The 5 percent
--- is a game default, not a sourced frequency, and is never shown to players. Roan appears on whatever
--- base the horse carries (Bay, Red or Blue Roan); no named roan subtype is chosen. Every other locus,
--- the shades and the markings are unchanged. Breeding keeps any non-lethal genotype whose alleles both
--- belong to the breed, so two roan parents can foal an Rn/Rn roan; starting horses are Rn/rn only.
+-- Red Roan as principal Andravida appearances). Visible roan is 1 percent of the whole breed, provisional,
+-- per owner ruling Q-DESK-691 (the name is set by the base coat; gray stays 20 percent). Gray (20 percent)
+-- hides roan, so Rn/rn is 0.0125 of horses: 0.01 / 0.80. The 1 percent is a game default, not a sourced
+-- frequency, and is never shown to players. Roan appears on whatever base the horse carries (Bay, Red or
+-- Blue Roan); no named roan subtype is chosen. Every other locus, the shades and the markings are
+-- unchanged. Breeding keeps any non-lethal genotype whose alleles both belong to the breed, so two roan
+-- parents can foal an Rn/Rn roan; starting horses are Rn/rn only.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Andravida', 'Endurance', $json${
   "allowedAlleles": {
@@ -37,7 +38,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 0.80, "G/g": 0.16, "G/G": 0.04},
-    "Rn_Roan": {"rn/rn": 0.9375, "Rn/rn": 0.0625},
+    "Rn_Roan": {"rn/rn": 0.9875, "Rn/rn": 0.0125},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},

@@ -1,7 +1,8 @@
 /**
  * Andravida against the real database (Equoria-sf6xb): one breed data set.
  * The database row is the seed file (the Red Roan correction from Dot's color audit,
- * migration 20261214160000_andravida_red_roan), and the stored profile lets Rn/rn roll.
+ * migrations 20261214160000_andravida_red_roan and 20261218150000_andravida_roan_one_percent, Q-DESK-691),
+ * and the stored profile lets Rn/rn roll at 0.0125 (1 percent visible roan).
  * Real DB (equoria_test lane), no mocks.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
@@ -43,7 +44,7 @@ describe('Andravida in the real database (Equoria-sf6xb)', () => {
   it('allows Rn/rn roan next to the grays, and keeps gray at 20 percent', () => {
     const { allowedAlleles, alleleWeights } = row.breedGeneticProfile;
     expect(allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
-    expect(alleleWeights.Rn_Roan['Rn/rn']).toBeCloseTo(0.0625, 4);
+    expect(alleleWeights.Rn_Roan['Rn/rn']).toBeCloseTo(0.0125, 4);
     expect(alleleWeights.G_Gray['G/g'] + alleleWeights.G_Gray['G/G']).toBeCloseTo(0.2, 4);
   });
 });
