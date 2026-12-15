@@ -14,9 +14,10 @@
  * A/a 0.8q, At/a 0.2q, A/A 0.64p, A/At 0.32p, At/At 0.04p with q 0.432, p 0.288); roan 2.7 -> 1.74 (Rn/rn 0.02).
  * Derived bay-black tendency mean 543 -> 544. White-marking and pinto gene rates are untouched (Q-DESK-683).
  *
- * Documented cost (Q-DESK-755 cream, Q-DESK-756 dun, Q-DESK-757 stat steps; owner questions queued): palomino and buckskin share the single cream locus
- * (n/Cr 0.10, untouched), so they cannot be moved apart; and the true-dun gene (D/nd1 0.04) is not in the research
- * and is left as it was. Breeding keeps any non-lethal genotype whose alleles belong to the breed.
+ * Documented cost (Q-DESK-755 cream, Q-DESK-757 stat steps): palomino and buckskin share the single cream locus
+ * (n/Cr 0.10, untouched), so they cannot be moved apart. Owner ruling Q-DESK-756 C (Equoria-lzmqh) removed the
+ * duns: the true-dun gene (D/nd1, was 0.04) is gone from the seed, so no Paso Fino founder rolls Bay Dun, Red Dun
+ * or Grulla. Breeding keeps any non-lethal genotype whose alleles belong to the breed.
  *
  * Each tolerance is at least 4 standard deviations of the sampling error of its own seeded stream. Streams roll
  * the real generator over the real seed's weights for the loci under test.
