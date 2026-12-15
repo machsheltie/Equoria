@@ -6,13 +6,18 @@
 -- never shown to players; Australian conservation animals and island populations should not be
 -- assumed to share founder rates.
 --
--- Coat targets (share of ALL horses, exclusive categories, sum 100): Bay 31 / Chestnut 25 / Black 16 /
--- Gray 12 / Dun 8 / Pinto (tobiano) 5 / Palomino 3. The loci roll independently and the overlays are
--- solved in this order, each from the horses the earlier ones left: tobiano (TO/to 0.05), gray (G/g
--- 0.1263 = 0.12 / 0.95, hides everything under it) and dun (D/nd2 0.0964 = 0.08 / 0.83; true dun only,
--- nd2 is not dun). What is left is a plain base pool of 75 per cent. Roan, leopard, silver, champagne,
--- frame, sabino, splash and white are not used (the bead lists none; no white coat is allowed, so
--- the dominant-white question Q-DESK-612 does not arise here).
+-- Coat targets (the bead's, on the old 100 scale with Pinto in it): Bay 31 / Chestnut 25 / Black 16 /
+-- Gray 12 / Dun 8 / Pinto 5 / Palomino 3. PINTO IS NOT MAPPED. The bead's "Pinto 5%" has no gene evidence
+-- (Q-DESK-684: no stand-in pattern until Dot clears it), so tobiano is to/to only and no pinto horse rolls.
+-- The 5 is redistributed proportionally over every other coat, each share scaled by 100 / 95 (Bay 32.63 /
+-- Chestnut 26.32 / Black 16.84 / Gray 12.63 / Dun 8.42 / Palomino 3.16 before the cream cost below). The loci
+-- roll independently and the overlays are solved in this order, each from the horses the earlier ones leave:
+-- gray (G/g 0.1263 = 0.12 / 0.95, hides everything under it) and dun (D/nd2 0.0964 = 0.08 / 0.83; true dun
+-- only, nd2 is not dun). Every other locus was fitted on the horses the pinto share left, so dropping the
+-- tobiano pair moves no weight and every other share scales up by the same factor. What is left is a plain
+-- base pool of 78.95 per cent. Roan, leopard, silver, champagne, frame, sabino, splash and white are not
+-- used (the bead lists none; no white coat is allowed, so the dominant-white question Q-DESK-612 does not
+-- arise here).
 --
 -- Seal brown (owner ruling 2026-12-11, Q-DESK-672): 20% of the A copies became At with the standard
 -- split (A/A 0.64p, A/At 0.32p, At/At 0.04p; A/a 0.8q, At/a 0.2q; p : q = 1 : 2 of the non-black
@@ -40,7 +45,7 @@
 --
 -- Looks only: genetics carry no health effect here (owner ruling) and no foal dies. Breeding keeps any
 -- non-lethal genotype whose alleles both belong to the breed even when it is not in the starting list,
--- so two tobiano parents can still give a TO/TO foal and two grays a G/G foal.
+-- so two grays can still give a G/G foal (no tobiano exists in the breed).
 -- Not gaited: the research names no gait, so the breed keeps the four standard gait scores. Default
 -- discipline Endurance.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
@@ -55,7 +60,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "G_Gray": ["g/g", "G/g"],
     "Rn_Roan": ["rn/rn"],
     "W_DominantWhite": ["w/w"],
-    "TO_Tobiano": ["to/to", "TO/to"],
+    "TO_Tobiano": ["to/to"],
     "O_FrameOvero": ["n/n"],
     "SB1_Sabino1": ["n/n"],
     "SW_SplashWhite": ["n/n"],
@@ -77,7 +82,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "G_Gray": {"g/g": 0.8737, "G/g": 0.1263},
     "Rn_Roan": {"rn/rn": 1.0},
     "W_DominantWhite": {"w/w": 1.0},
-    "TO_Tobiano": {"to/to": 0.95, "TO/to": 0.05},
+    "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
     "SB1_Sabino1": {"n/n": 1.0},
     "SW_SplashWhite": {"n/n": 1.0},
