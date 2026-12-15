@@ -47,6 +47,9 @@
  *   roll by a lockstep of 30,000 real horses per family (zero mismatches).
  *   Genotype shares on the whole stream, fixed 0.3 points: Chestnut carriers (e/e) 25%, E/e 45%, E/E 30%, Grey carriers
  *   10%, Dun carriers 15%, Roan carriers 5%.
+ * Every seal brown name the real namer can produce (33 besides the plain family, enumerated over its coat loci in a test)
+ * has its own check: Seal Dun and Seal Brown Roan roll at their shares, the other 31 never roll (no gene for them).
+ * Runtime: about 100 s for this file (101 s for the five-suite run, measured); beforeAll limit 300 s.
  * Seeds: whole-breed 20261301, forced 20261302-20261305 (arbitrary, fixed before any run; none was chosen to pass).
  *
  * Documented cost: the real breed's color frequencies are unpublished; one step is the most the audit's evidence supports
@@ -60,6 +63,7 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { selectShade } from '../services/coatShade.mjs';
+import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
@@ -183,6 +187,42 @@ const genotypeShareTargets = [
   { label: 'Grey carriers', percent: 10 },
   { label: 'Dun carriers', percent: 15 },
   { label: 'Roan carriers', percent: 5 },
+];
+// Every seal brown name the real namer can produce besides the plain family (Seal Brown, named by shade): the two the
+// breed's Dun and Roan genes roll, and all the rest, which it has no gene for. The namer lockstep test keeps this complete.
+const rollingSealModifierNames = ['Seal Dun', 'Seal Brown Roan'];
+const absentSealModifierNames = [
+  'Ivory Champagne',
+  'Ivory Dun Champagne',
+  'Mushroom Seal Brown',
+  'Sable Champagne',
+  'Sable Champagne Dun',
+  'Sable Champagne Pearl',
+  'Sable Cream Champagne',
+  'Sable Cream Dun Champagne',
+  'Sable Cream Pearl Champagne',
+  'Seal Brown Dunskin',
+  'Seal Brown Pearl Cream',
+  'Seal Buckskin',
+  'Seal Pearl',
+  'Seal Pearl Dun',
+  'Seal Perlino',
+  'Seal Perlino Pearl',
+  'Silver Ivory Champagne',
+  'Silver Ivory Dun Champagne',
+  'Silver Sable Champagne',
+  'Silver Sable Cream Champagne',
+  'Silver Sable Cream Dun Champagne',
+  'Silver Sable Dun Champagne',
+  'Silver Seal',
+  'Silver Seal Brown Dun',
+  'Snowdrop Seal',
+  'Snowdrop Seal Buckskin',
+  'Snowdrop Seal Pearl',
+  'Snowdrop Sunshine Seal',
+  'Sunshine Seal',
+  'Sunshine Seal Buckskin',
+  'Sunshine Seal Pearl',
 ];
 const knownNames = new Set(shadeTargets.flatMap(target => target.names));
 
@@ -369,19 +409,55 @@ describe('Poitevin coat colors (Equoria-3756d)', () => {
     expect(multiples.filter(([, multiple]) => multiple < 4)).toEqual([]);
   });
 
-  it.each([
-    'Seal Buckskin',
-    'Seal Brown Dunskin',
-    'Seal Perlino',
-    'Seal Pearl',
-    'Mushroom Seal Brown',
-    'Sable',
-    'Silver Seal',
-  ])('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
+  it.each(absentSealModifierNames)('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
     expect([name, shadeCounts.has(name)]).toEqual([name, false]);
   });
 
+  it('checks every seal brown name the real namer can produce: a name added to the namer fails here until it is listed', () => {
+    // Every combination of the namer's coat loci on a seal brown base (At/a and At/At with E/e), roan shown or not,
+    // named by the real dilutedColorName.
+    const named = new Set();
+    for (const A_Agouti of ['At/a', 'At/At']) {
+      for (const Cr_Cream of ['n/n', 'Cr/n', 'Cr/Cr']) {
+        for (const Prl_Pearl of ['n/n', 'n/prl', 'prl/prl']) {
+          for (const Sdp_Snowdrop of ['n/n', 'n/sdp', 'sdp/sdp']) {
+            for (const Sun_Sunshine of ['n/n', 'n/sun', 'sun/sun']) {
+              for (const D_Dun of ['nd2/nd2', 'D/nd2']) {
+                for (const Z_Silver of ['n/n', 'Z/n']) {
+                  for (const Ch_Champagne of ['n/n', 'Ch/n']) {
+                    for (const MFSD12_Mushroom of ['N/N', 'M/N', 'M/M']) {
+                      for (const roanShows of [false, true]) {
+                        const genotype = {
+                          E_Extension: 'E/e',
+                          A_Agouti,
+                          Cr_Cream,
+                          Prl_Pearl,
+                          Sdp_Snowdrop,
+                          Sun_Sunshine,
+                          D_Dun,
+                          Z_Silver,
+                          Ch_Champagne,
+                          MFSD12_Mushroom,
+                        };
+                        expect(getBaseColor(genotype)).toBe('sealBrown');
+                        named.add(dilutedColorName(genotype, roanShows));
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    const checked = new Set(['Seal Brown', ...absentSealModifierNames, ...rollingSealModifierNames]);
+    expect([...named].filter(name => !checked.has(name)).sort()).toEqual([]);
+    expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
+  });
+
   it('rolls the seal brown modifiers it does have by their own names, Seal Dun and Seal Brown Roan', () => {
+    expect(rollingSealModifierNames).toEqual(['Seal Dun', 'Seal Brown Roan']);
     near(['Seal Dun'], 0.9619, shadeCap);
     near(['Seal Brown Roan'], 0.3375, shadeCap);
   });
