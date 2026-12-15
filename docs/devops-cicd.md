@@ -48,7 +48,7 @@ run on every push again.
 
 | Check                                | Laptop, `.husky/pre-push`                                     | GitHub Actions, every push to `master` and every PR                          |
 | ------------------------------------ | ------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Backend Jest                         | Related test files only, serial, capped at 30                 | Whole suite, 8 shards (`test.yml` Backend Tests) + Coverage Gate             |
+| Backend Jest                         | Related test files only, serial, capped at 30                 | Whole suite, 9 shards (`test.yml` Backend Tests) + Coverage Gate             |
 | Frontend Vitest                      | Related test files only, 2 workers, capped at 40              | Whole suite with coverage (`test.yml` Frontend Tests)                        |
 | ESLint + Prettier                    | Changed backend/frontend files only, CI's rules               | Whole tree (`test.yml` Lint & Format; Doctrine Gate's lint-and-format check) |
 | Typecheck                            | Not run                                                       | `tsc` inside the frontend build (`ci-cd.yml` Build Validation)               |
@@ -239,33 +239,37 @@ time and 27.5 minutes of job time; a few more breeds in A–C pushed run
 49444737502 past the limit (Equoria-2qejr). The first seven-shard split then
 put the slowest breeds (camargue, belgianRidingPony, angloArabian, auxois)
 and the short tests together on shard 1, which hit the limit in runs
-49516363426 and 49518795742 and finished in 20.7 minutes of Jest time in run 49520164398. Runner speed varies between jobs by up to 1.5 times (shard 4:
-1,028, 1,055 and 1,495 s of Jest time for the same suites), so a shard must be
-predicted at about 20 minutes to survive a slow runner. Suite times below are
-the mean of those three runs (each suite's time as the job log prints it,
-which includes waiting on the other worker). Jest time is about half the
-summed suite times plus the shard's other work; job time adds about 63 s of
-setup.
+49516363426 and 49518795742. The eight-shard split passed in runs 49537995650
+and 49540731726, but the same shard took very different times on different
+runners (shard 8: 912 s and 1,655 s of Jest time for identical suites, shard 6:
+1,505 s and 801 s), and shards 6, 7 and 8 reached 26, 23 and 28 minutes.
 
-| Shard | Breed prefix range           | Other work                                                                      | Suites | Predicted job time |
-| ----- | ---------------------------- | ------------------------------------------------------------------------------- | -----: | -----------------: |
-| 1     | aaa–bhh                      | `tests/` (not integration), seed, scripts, models, eslint-plugins               |     42 |           18.4 min |
-| 4     | bhi–caq                      | staff                                                                           |     22 |           17.4 min |
-| 5     | car–gak                      | grooms, users                                                                   |     41 |           18.5 min |
-| 6     | gal–mam                      | competition                                                                     |     35 |           18.5 min |
-| 7     | man–pim                      | none                                                                            |     37 |           18.7 min |
-| 8     | pin–zzz and any other prefix | traits, economy, training, marketplace, breeding, trainers, community, crafting |     35 |           18.1 min |
+The nine-shard split below is weighted by suite times from runs 49520164398,
+49537995650 and 49540731726. Each suite's time as the job log prints it (Jest
+prints a time only for suites over 5 s) was divided by a per-job runner speed
+fitted across the three runs, then averaged. Jest time is about 0.505 times the
+summed suite times for a sampling-only shard; the modules add 60–170 s each.
+Job time adds about 80 s of setup. Predicted times are for a typical runner;
+the slowest runner seen was about 1.5 times slower.
 
-Shard 2 (integration tests and the remaining modules) took 25.5, 28.2 and
-24.0 minutes in those runs, so the eight modules above moved from it to shard 8
-(about 570 summed suite-seconds), leaving it at about 21 minutes. Shard 3
-(serial) took 9.7 to 16.3 minutes and is unchanged. Runner speed varies: on a
-slow runner shards 4, 6 and 7 can reach about 24-26 minutes (run 49520164398
-had shard 4 at 26.2 and shard 7 at 25.6 minutes on similar summed suite time),
-still under the 30-minute timeout. Rebalance again when a shard passes ~25 min.
+| Shard | Breed prefix range   | Other work                                                                      | Breed suites | Predicted job time |
+| ----- | -------------------- | ------------------------------------------------------------------------------- | -----------: | -----------------: |
+| 1     | aaa–bhh              | `tests/` (not integration), seed, scripts, models, eslint-plugins               |           43 |           15.5 min |
+| 4     | bhi–car              | staff                                                                           |           24 |           15.9 min |
+| 5     | cas–frd              | grooms, users                                                                   |           36 |           15.7 min |
+| 6     | fre–irh              | competition                                                                     |           24 |           15.7 min |
+| 7     | iri–nev              | none                                                                            |           34 |           15.3 min |
+| 8     | new–pok              | traits, economy, training, marketplace, breeding, trainers, community, crafting |           21 |           15.6 min |
+| 9     | pol–zzz, other names | none                                                                            |           31 |           15.0 min |
+
+Shard 2 (integration tests and the remaining modules) takes about 16 minutes
+and shard 3 (serial) about 12 minutes; both are unchanged. A runner 1.5 times
+slower than typical puts the longest shard at about 24 minutes, under the
+30-minute timeout. Rebalance again when a shard passes about 20 minutes on a
+typical runner.
 
 To rebalance, change the range starts in the shard patterns of `test.yml`
-(each range ends one prefix before the next one starts) and keep shard 8 as
+(each range ends one prefix before the next one starts) and keep shard 9 as
 the last range. `check-ci-shard-exclusivity.mjs` proves every suite lands in exactly one shard.
 
 After the breed split, shard 2 took 1,704 seconds in run 49058834011 and
