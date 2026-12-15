@@ -1,34 +1,37 @@
 -- Equoria-fetlv. Lundy Pony: pony developed on Lundy Island from native British pony stock (island and
--- off-island populations under preservation records). The odds below (Dun 54, Bay 28, Roan 12, Chestnut 6)
--- are the bead's game estimates from the Native Pony Trust and Landmark Trust notes, never observations,
--- and are never shown to players. They sum to 100, so there is no unknown share.
+-- off-island populations under preservation records). The odds below are the bead's game estimates from the
+-- Native Pony Trust and Landmark Trust notes, never observations, and are never shown to players.
 --
--- DUN (documented default, owner question Q-DESK-708): the research says "use the source's dun phenotype
--- without assigning a Dun allele". The engine can only show a dun coat through its D locus, so the dun
--- 54 percent is carried by D/nd2 (no D/D); no other dun mechanism and no Cream, Silver, Champagne, gray,
--- pinto, leopard or splash exist. Dun shows on every base: Bay Dun, Red Dun and, on the At/At base,
--- Seal Dun. Black base is not allowed (E/E or e/e, A/A with At only), so there is no Grulla.
+-- NO DUN ALLELE (owner ruling Q-DESK-708, 2026-12-14, fix round after a blind review): "Honor the
+-- instruction against assigning Dun from the color name. Keep the 54% as a visual target only. Use
+-- ordinary base shades until the mechanism is supported." The first version of this file carried the
+-- bead's Dun 54 percent on D/nd2 (0.6136) with Bay Dun and Red Dun shade keys; that assigned a Dun allele
+-- from the color name alone, and Dot's audit finds no molecular or frequency basis for it ("Cream Dun" in
+-- the herd table is only a label). The D locus is now at its non-dun default (nd2/nd2 only), the dun
+-- shade keys are gone, and the dun-looking ponies roll as ordinary Bay and Chestnut coats with the same
+-- E and A mix the dun coats had. The dun 54 percent is a visual target only and no dun coat is rolled.
+-- Old shares of the whole breed -> new: Dun 54 -> 0, Bay family (seal brown inside) 28 -> 72.468,
+-- Chestnut 6 -> 15.532, Roan 12 -> 12 (no dun roans: Bay Dun Roan and Red Dun Roan are gone).
+-- Documented cost: the breed no longer shows its dun coats until the mechanism is supported.
 --
--- Loci roll independently, so the targets are solved in order: roan Rn/rn = 12 percent (a horse that is both
--- roan and dun is named a dun roan: Bay Dun Roan, Red Dun Roan, or Seal Brown Roan on the At/At base, and
--- all of these count as roan, not dun); dun D/nd2 = 54 / (1 - 0.12)
--- = 0.6136 of the rest; the plain pool is 100 x 0.88 x (1 - 0.6136) = 34 percent, of which bay 28 / 34
--- = 0.8235 (E/E) and chestnut 6 / 34 = 0.1765 (e/e). The dun and roan coats take their base mix from the
--- same E and A loci, so dun is 54 percent of the whole breed: Bay Dun about 42.7, Red Dun about 9.5 and
--- Seal Dun (At/At on a bay base, 4 percent of the bay-based duns) about 1.8. Roan is 12 percent: Bay Roan
--- and Bay Dun Roan about 9.5 together, Red Roan and Red Dun Roan about 2.1 together, and Seal Brown Roan
--- (At/At on a bay base, dun or not) about 0.4. Seal Brown Roan and Seal Dun are counted in their families.
--- Only Rn/rn and D/nd2 appear in the starting lists (no Rn/Rn, no D/D at generation). Breeding keeps any
+-- Roan (Rn/rn 0.12) is kept: the Landmark Trust names a roan colt and the Native Pony Trust lists roan,
+-- but no source gives the 12 percent share or the gene test, so the share is unverified (an estimate
+-- from the bead, not an observation). Rn/rn only in the starting lists (no Rn/Rn); breeding keeps any
 -- non-lethal genotype whose alleles both belong to the breed, so two roans can foal an Rn/Rn (an
--- ordinary coat; this seed file does not rule it out).
+-- ordinary coat; this seed file does not rule it out). No Cream, Silver, Champagne, gray, pinto,
+-- leopard or splash exist. Black base is not allowed (E/E or e/e, A/A with At only), so there is no
+-- Grulla or Black.
+--
+-- Shares of the whole breed (roan 12 first, then the 88 of non-roan horses split E/E 0.8235 and e/e
+-- 0.1765): Bay and Seal Brown plain 69.569 and 2.8987 (At/At, 4 percent of the bay-based horses), Chestnut
+-- 15.532, Bay Roan 9.4867, Seal Brown Roan 0.3953 and Red Roan 2.118.
 --
 -- Seal brown (Q-DESK-672, Equoria-2raf5): 20 percent of the A copies are At (A/A 0.64, A/At 0.32,
--- At/At 0.04; no a/a), so the plain bay 28 includes seal brown (At/At, 4 percent of the plain bay
+-- At/At 0.04; no a/a), so the plain bay family includes seal brown (At/At, 4 percent of the bay-based
 -- horses) and the rest keep the bay shades.
--- Bay shade weights are each target / family total (Bay /28: 0.49, 0.09, 0.12, 0.09, 0.16, 0.05); Wild
+-- Bay shade weights are each bay target / family total (0.49, 0.09, 0.12, 0.09, 0.16, 0.05); Wild
 -- Bay is 0 (no sourced low black-point evidence), so it has no shade weight. Chestnut weights are target
--- / 6 (0.29, 0.32, 0.11, 0.07, and Dark + Liver 0.21). Dun and roan coats take no shade weight beyond a
--- single standard entry for Bay Dun and Red Dun.
+-- / 6 (0.29, 0.32, 0.11, 0.07, and Dark + Liver 0.21). Roan coats take no shade weight.
 -- Not gaited: the four standard gait scores. Default discipline Gymkhana. Looks only: genetics carry no
 -- health effect (owner ruling) and no foal dies. appearanceTendencyMeans are ruleComputedMeans on this
 -- profile, status derived.
@@ -38,7 +41,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "E_Extension": ["e/e", "E/E"],
     "A_Agouti": ["A/A", "A/At", "At/At"],
     "Cr_Cream": ["n/n"],
-    "D_Dun": ["D/nd2", "nd2/nd2"],
+    "D_Dun": ["nd2/nd2"],
     "Z_Silver": ["n/n"],
     "Ch_Champagne": ["n/n"],
     "G_Gray": ["g/g"],
@@ -60,7 +63,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "E_Extension": {"e/e": 0.1765, "E/E": 0.8235},
     "A_Agouti": {"A/A": 0.64, "A/At": 0.32, "At/At": 0.04},
     "Cr_Cream": {"n/n": 1.0},
-    "D_Dun": {"D/nd2": 0.6136, "nd2/nd2": 0.3864},
+    "D_Dun": {"nd2/nd2": 1.0},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 1.0},
@@ -101,8 +104,6 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "shadeBias": {
     "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
     "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
-    "Bay Dun": {"standard": 1.0},
-    "Red Dun": {"standard": 1.0},
     "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143}
   },
   "advancedMarkingsBias": {
