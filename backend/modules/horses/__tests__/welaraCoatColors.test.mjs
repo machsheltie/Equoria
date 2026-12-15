@@ -1,38 +1,43 @@
 /**
- * Welara coat colors (Equoria-9t0au, fix round 1: roan removed under Q-DESK-760). Targets are game estimates, never
- * observations, never shown to players.
+ * Welara coat colors (Equoria-9t0au, fix round 2). Targets are game estimates, never observations, never shown to
+ * players.
  *
- * Old contract (seed on master before this round): Rn_Roan rn/rn 0.9747, Rn/rn 0.0253, so classic roan was 2 percent of
- * the whole breed, justified only "through the Welsh lines". New ruling (Q-DESK-760, later than Q-DESK-740): never use
- * cross-breed color evidence; only colors active in the pure breed. The pure Welara has no roan evidence, so Rn_Roan is
- * rn/rn only and the 2 percent is redistributed proportionally: every non-gray coat share scales by 79 / 77 and no other
- * weight moves. Cream (n/Cr 0.118, palomino and buckskin) was accepted by Q-DESK-740 A and is not touched.
+ * Welara is an approved Welsh x Arabian crossbreed (owner ruling Q-DESK-813, answered A, 2026-12-15): it carries all
+ * Welsh and all Arabian colors, an explicit exception to Q-DESK-760, so parent-breed evidence counts as its own. The
+ * Welsh Cob Section D profile allows Rn/rn (0.04), so classic roan stays at the bead's 2 percent of the whole breed.
+ * Fix round 1 removed it under Q-DESK-760 and the blind review failed that; this round restores the first fit and keeps
+ * only the stricter test standard. Q-DESK-813 adds no other color by itself, and none is added here. Cream (n/Cr 0.118,
+ * palomino and buckskin) was accepted by Q-DESK-740 A and is not touched.
  *
- * The bead's targets, as shares of the whole generated breed in exclusive categories (the bead's Roan 2 no longer rolls):
+ * The bead's targets, as shares of the whole generated breed in exclusive categories:
  *   Bay 35%        Standard 17.15, Golden 3.15, Blood 4.2, Copper 3.15, Mahogany 5.6, Honey 1.75, Wild 0
  *   Chestnut 24%   Standard 6.96, Red 7.68, Light 2.64, Golden 1.68, Dark 3.6 + Liver 1.44
  *   Gray 21%       every gray coat together
  *   Black 10%      Nonfading 7.7, Fading 2.3
  *   Palomino 4%    Classic 1.4, Golden 1, Light 0.6, Dark 0.48, Chocolate 0.32, Isabella 0.2
  *   Buckskin 4%    Classic 1.8, Golden 1.12, Buttermilk 0.68, Copper 0.4
- * Solved in order: gray (G/g 0.21), then the E and A loci and cream (n/Cr 0.118) on the remaining 79 percent. Fitted
- * family shares, hard-coded below from the enumeration of E (e/e 0.356, E/e 0.35, E/E 0.294), A (a/a 0.2, At/At plus At/a
- * 0.0704 seal brown, the rest bay) and cream (0.118) on the 0.79 of the breed that is not gray: chestnut 24.8054, palomino
- * 3.3186, plain bay 32.7391, seal brown 3.1590, buckskin 4.3801, Seal Buckskin 0.4226, plain black 8.9745, Smoky Black
- * 1.2007. No tobiano, dun, roan, splash, sabino, frame or leopard. Breeding keeps any non-lethal genotype whose alleles
- * both belong to the breed, so two grays can foal a G/G and two cream carriers a Cr/Cr; this test covers starting horses
- * only. Wild Bay has no shade weight, so it never rolls. Dark Chestnut never rolls on its own: the engine names it Liver
- * Chestnut by genotype, so the two are tested together.
+ *   Roan 2%        every roan coat together
+ * Solved in order: gray (G/g 0.21), roan (Rn/rn 0.0253 = 2 / 79 of the non-gray horses), then the E and A loci and
+ * cream (n/Cr 0.118) on the remaining 77 percent (0.790 x 0.9747 = 77.0013). Fitted family shares, hard-coded below
+ * from the enumeration of E (e/e 0.356, E/e 0.35, E/E 0.294), A (a/a 0.2, At/At plus At/a 0.072 seal brown, the rest
+ * bay), cream (0.118) and roan (0.0253): chestnut 24.1778, palomino 3.2346, plain bay 31.9108, seal brown 3.0791,
+ * buckskin 4.2693, Seal Buckskin 0.4119, plain black 8.7474, Smoky Black 1.1703, roan 1.9987 (Bay Roan 0.8265, Red Roan
+ * 0.6276, Blue Roan 0.2575, Buckskin Roan 0.1106, Palomino Roan 0.0840, Seal Brown Roan 0.0927). A roan keeps the roan
+ * category whatever its base, cream on it included, so Seal Buckskin never shows on a roan: it is Seal Brown Roan. No
+ * tobiano, dun, splash, sabino, frame or leopard. Breeding keeps any non-lethal genotype whose alleles both belong to
+ * the breed, so two grays can foal a G/G, two roans an Rn/Rn and two cream carriers a Cr/Cr; this test covers starting
+ * horses only. Wild Bay has no shade weight, so it never rolls. Dark Chestnut never rolls on its own: the engine names
+ * it Liver Chestnut by genotype, so the two are tested together.
  *
- * Seal brown (owner ruling Q-DESK-672): 20 percent of the A copies are At, so seal brown is 3.1590 of every 100 horses,
- * taken from inside the bay target (bay 32.7391 plain + seal brown 3.1590 = 35.8981), and cream on it is Seal Buckskin
- * (0.4226, inside the buckskin family). The seven seal brown shades are one seventh of the seal share each.
+ * Seal brown (owner ruling Q-DESK-672): 20 percent of the A copies are At, so seal brown is 3.0791 of every 100 horses,
+ * taken from inside the bay target (bay 31.9108 plain + seal brown 3.0791 = 34.9899), and cream on it is Seal Buckskin
+ * (0.4119, inside the buckskin family). The seven seal brown shades are one seventh of the seal share each.
  *
  * KNOWN COST (owner question Q-DESK-740, answered A: accept about 3.2 palomino and 4.7 buckskin): cream rolls
  * independently of base colour, so palomino : buckskin follows chestnut : bay and the bead's palomino 4 / buckskin 4
- * cannot both be hit. Against the bead: chestnut +0.8054, bay with seal brown +0.8981, black with Smoky Black +0.1752,
- * palomino -0.6814, buckskin with Seal Buckskin +0.8027. Every family and shade check below compares with the fitted,
- * hard-coded share (never a wider tolerance against the bead's number).
+ * cannot both be hit. Against the bead: chestnut +0.1778, bay with seal brown -0.0101, black with Smoky Black -0.0823,
+ * palomino -0.7654, buckskin with Seal Buckskin +0.6812, roan -0.0013. Every family and shade check below compares with
+ * the fitted, hard-coded share (never a wider tolerance against the bead's number).
  *
  * Statistics: one stream of 1,000,000 horses (genotype and phenotype shade rolls on separate seeded generators). Every
  * share is hard-coded in percent of the whole breed; every shade check is capped at 0.15 points and every family or
@@ -42,17 +47,19 @@
  * Coverage table (every family with a shadeBias entry in the seed; tolerances in points; sd multiple is the tolerance
  * over the sampling deviation of its own share, measured from the same constants):
  *   family (shadeBias)  whole-breed share   stream (rolls)                 tolerance      sd multiple
- *   Bay                 32.7391%            6 shades (1.0M)                0.0533-0.1500  4.09-4.20
- *   Seal Brown           3.1590%            7 names, one seventh (1.0M)    0.0282         4.20
- *   Chestnut            24.8054%            5 shade checks (1.0M)          0.0549-0.1135  4.20
- *   Black                8.9745%            2 shades (1.0M)                0.0597-0.1065  4.20
- *   Palomino             3.3186%            6 shades (1.0M)                0.0171-0.0450  4.20
- *   Buckskin             4.3801%            4 shades (1.0M)                0.0277-0.0584  4.20
- *   (no shadeBias entry) Gray 21% (0.1711), Smoky Black 1.2007% (0.0457), Seal Buckskin 0.4226% (0.0272). Family checks
- *   (cap 0.3): Bay with seal brown 0.2015, Seal Brown 0.0735, Chestnut 0.1814, Black with Smoky 0.1270, Palomino 0.0752,
- *   Buckskin with Seal Buckskin 0.0898; genotype shares 0.1355-0.2011; all at 4.20 sampling deviations.
+ *   Bay                 31.9108%            6 shades (1.0M)                0.0526-0.1500  4.13-4.20
+ *   Seal Brown           3.0791%            7 names, one seventh (1.0M)    0.0278         4.20
+ *   Chestnut            24.1778%            5 shade checks (1.0M)          0.0542-0.1122  4.20
+ *   Black                8.7474%            2 shades (1.0M)                0.0590-0.1053  4.20
+ *   Palomino             3.2346%            6 shades (1.0M)                0.0169-0.0444  4.20
+ *   Buckskin             4.2693%            4 shades (1.0M)                0.0273-0.0577  4.20
+ *   (no shadeBias entry) Gray 21% (0.1711), Roan 1.9987% (0.0588) and its six names (Seal Brown Roan 0.0927% at 0.0128,
+ *   the rarest; Bay Roan 0.0380, Red Roan 0.0332, Blue Roan 0.0213, Buckskin Roan 0.0140, Palomino Roan 0.0122), Smoky Black 1.1703% (0.0452), Seal Buckskin 0.4119% (0.0269). Family checks (cap 0.3): Bay with seal
+ *   brown 0.2003, Seal Brown 0.0726, Chestnut 0.1798, Black with Smoky 0.1255, Palomino 0.0743, Buckskin with Seal
+ *   Buckskin 0.0887; genotype shares 0.0660-0.2011; all at 4.20 sampling deviations. Halving or doubling the roan
+ *   weight moves the roan family by 1.0 or 2.0 points and Seal Brown Roan by 0.046 or 0.093, all outside tolerance.
  * Every seal brown name the real namer can produce (33 besides the plain family, enumerated over its coat loci in a test)
- * has its own check: Seal Buckskin rolls at its share, the other 32 (Seal Dun and Seal Brown Roan among them) never roll.
+ * has its own check: Seal Buckskin and Seal Brown Roan roll at their shares, the other 31 never roll.
  * Seeds: genotype 20261401, phenotype 20261402 (arbitrary, fixed before any run; none was chosen to pass).
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
@@ -111,16 +118,26 @@ const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Bucksk
 
 // Fitted family shares of the whole breed, percent (see the header); hard-coded, never read from the seed file.
 const grayShare = 21;
-const bayPlainFamily = 32.7391;
-const sealBrownShare = 3.159;
-const bayFamily = 35.8981; // Bay plus Seal Brown
-const chestnutFamily = 24.8054;
-const plainBlackFamily = 8.9745;
-const smokyBlack = 1.2007;
-const palominoFamily = 3.3186;
-const buckskinPlainFamily = 4.3801;
-const sealBuckskinShare = 0.4226;
-const buckskinFamily = 4.8027; // Buckskin plus Seal Buckskin
+const bayPlainFamily = 31.9108;
+const sealBrownShare = 3.0791;
+const bayFamily = 34.9899; // Bay plus Seal Brown
+const chestnutFamily = 24.1778;
+const plainBlackFamily = 8.7474;
+const smokyBlack = 1.1703;
+const palominoFamily = 3.2346;
+const buckskinPlainFamily = 4.2693;
+const sealBuckskinShare = 0.4119;
+const buckskinFamily = 4.6812; // Buckskin plus Seal Buckskin
+const roanFamily = 1.9987; // every roan coat, cream on a roan included
+const roanShares = {
+  'Bay Roan': 0.8265,
+  'Red Roan': 0.6276,
+  'Blue Roan': 0.2575, // includes a roan on Smoky Black
+  'Buckskin Roan': 0.1106,
+  'Palomino Roan': 0.084,
+  'Seal Brown Roan': 0.0927, // roan on the seal brown base, cream on it included
+};
+const roanNames = Object.keys(roanShares);
 
 // Hard-coded targets from bead Equoria-9t0au ("Equoria profile targets": named shade targets are
 // percentages of all generated horses) and the bead's family totals (Bay 35, Chestnut 24, Black 10,
@@ -187,6 +204,7 @@ const sealShadeChecks = sealBrownNames.map(name => ({ names: [name], percent: se
 const otherNameChecks = [
   { names: ['Smoky Black'], percent: smokyBlack },
   { names: ['Seal Buckskin'], percent: sealBuckskinShare },
+  ...roanNames.map(name => ({ names: [name], percent: roanShares[name] })),
 ];
 const familyChecks = [
   { label: 'Bay with seal brown', names: [...bayNames, ...sealBrownNames], percent: bayFamily },
@@ -195,6 +213,7 @@ const familyChecks = [
   { label: 'Black with Smoky Black', names: blackNames, percent: plainBlackFamily + smokyBlack },
   { label: 'Palomino', names: palominoNames, percent: palominoFamily },
   { label: 'Buckskin with Seal Buckskin', names: [...buckskinNames, 'Seal Buckskin'], percent: buckskinFamily },
+  { label: 'Roan', names: roanNames, percent: roanFamily },
 ];
 const genotypeChecks = [
   { label: 'e/e', percent: 35.6 },
@@ -202,18 +221,20 @@ const genotypeChecks = [
   { label: 'E/E', percent: 29.4 },
   { label: 'gray carrier', percent: 21 },
   { label: 'cream carrier', percent: 11.8 },
+  { label: 'roan carrier', percent: 2.53 },
   { label: 'a/a', percent: 20 },
 ];
 // Documented cost of the fit (Q-DESK-740 A): the bead's family total, the fitted share, the gap (fit minus bead).
 const costOfFit = [
-  ['bay with seal brown', 35, bayFamily, 0.8981],
-  ['chestnut', 24, chestnutFamily, 0.8054],
-  ['black with Smoky Black', 10, plainBlackFamily + smokyBlack, 0.1752],
-  ['palomino', 4, palominoFamily, -0.6814],
-  ['buckskin with Seal Buckskin', 4, buckskinFamily, 0.8027],
+  ['bay with seal brown', 35, bayFamily, -0.0101],
+  ['chestnut', 24, chestnutFamily, 0.1778],
+  ['black with Smoky Black', 10, plainBlackFamily + smokyBlack, -0.0823],
+  ['palomino', 4, palominoFamily, -0.7654],
+  ['buckskin with Seal Buckskin', 4, buckskinFamily, 0.6812],
+  ['roan', 2, roanFamily, -0.0013],
 ];
 
-const rollingSealModifierNames = ['Seal Buckskin'];
+const rollingSealModifierNames = ['Seal Buckskin', 'Seal Brown Roan'];
 const absentSealModifierNames = [
   'Ivory Champagne',
   'Ivory Dun Champagne',
@@ -226,7 +247,6 @@ const absentSealModifierNames = [
   'Sable Cream Pearl Champagne',
   'Seal Brown Dunskin',
   'Seal Brown Pearl Cream',
-  'Seal Brown Roan',
   'Seal Dun',
   'Seal Pearl',
   'Seal Pearl Dun',
@@ -255,6 +275,7 @@ const knownNames = new Set([
   ...blackNames,
   ...palominoNames,
   ...buckskinNames,
+  ...roanNames,
   'Seal Buckskin',
 ]);
 
@@ -263,9 +284,16 @@ describe('Welara coat colors (Equoria-9t0au)', () => {
   let breedName;
   let offList = 0;
   let grays = 0;
-  let rollingRoanAllele = 0;
   const flags = new Set();
-  const genotypeCounts = { 'e/e': 0, 'E/e': 0, 'E/E': 0, 'gray carrier': 0, 'cream carrier': 0, 'a/a': 0 };
+  const genotypeCounts = {
+    'e/e': 0,
+    'E/e': 0,
+    'E/E': 0,
+    'gray carrier': 0,
+    'cream carrier': 0,
+    'roan carrier': 0,
+    'a/a': 0,
+  };
   const counts = new Map();
 
   beforeAll(() => {
@@ -291,7 +319,7 @@ describe('Welara coat colors (Equoria-9t0au)', () => {
         genotypeCounts['a/a']++;
       }
       if (genotype.Rn_Roan.includes('Rn')) {
-        rollingRoanAllele++;
+        genotypeCounts['roan carrier']++;
       }
       for (const flag of [
         'isAppaloosa',
@@ -323,10 +351,9 @@ describe('Welara coat colors (Equoria-9t0au)', () => {
     expect(offList).toBe(0);
   });
 
-  it('rolls only the named coats and the grays, with no other pattern or overlay flags, and no roan at all', () => {
+  it('rolls only the named coats and the grays, with no other pattern or overlay flags, roan among them', () => {
     expect([...counts.keys()].filter(name => !knownNames.has(name))).toEqual([]);
-    expect([...counts.keys()].filter(name => name.includes('Roan'))).toEqual([]);
-    expect(rollingRoanAllele).toBe(0);
+    expect([...counts.keys()].filter(name => name.includes('Roan')).sort()).toEqual([...roanNames].sort());
     expect([...flags]).toEqual([]);
     for (const name of knownNames) {
       expect([name, counts.has(name)]).toEqual([name, true]);
@@ -334,11 +361,9 @@ describe('Welara coat colors (Equoria-9t0au)', () => {
     expect(counts.get('Liver Chestnut')).toBeGreaterThan(0);
   });
 
-  it('removes roan under Q-DESK-760 and redistributes its 2 percent without moving any other weight', () => {
-    expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
-    expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 1 });
-    // old non-gray, non-roan share 77 of 100, now 79: every coat share scales by 79 / 77
-    expect(chestnutFamily).toBeCloseTo((24.1774 * 79) / 77, 2);
+  it('keeps classic roan from the Welsh line at 2 percent of the whole breed (Q-DESK-813)', () => {
+    expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
+    expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.9747, 'Rn/rn': 0.0253 });
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.356, 'E/e': 0.35, 'E/E': 0.294 });
     expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.882, 'n/Cr': 0.118 });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.79, 'G/g': 0.21 });
@@ -471,20 +496,23 @@ describe('Welara coat colors (Equoria-9t0au)', () => {
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });
 
-  it('rolls the one seal brown modifier it does have, Seal Buckskin, at its fitted share', () => {
-    expect(rollingSealModifierNames).toEqual(['Seal Buckskin']);
+  it('rolls the two seal brown modifiers it has, Seal Buckskin and Seal Brown Roan, at their fitted shares', () => {
+    expect(rollingSealModifierNames).toEqual(['Seal Buckskin', 'Seal Brown Roan']);
     expect(counts.get('Seal Buckskin')).toBeGreaterThan(0);
+    expect(counts.get('Seal Brown Roan')).toBeGreaterThan(0);
     near(['Seal Buckskin'], sealBuckskinShare, shadeCap);
+    near(['Seal Brown Roan'], roanShares['Seal Brown Roan'], shadeCap);
   });
 
-  it('keeps the seed file to base color, cream and gray: every other locus has one allowed pair', () => {
+  it('keeps the seed file to base color, cream, gray and roan: every other locus has one allowed pair', () => {
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
-      if (!['E_Extension', 'A_Agouti', 'Cr_Cream', 'G_Gray'].includes(locus)) {
+      if (!['E_Extension', 'A_Agouti', 'Cr_Cream', 'G_Gray', 'Rn_Roan'].includes(locus)) {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
+    expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.A_Agouti).toContain('At/a');
     expect(profile.disallowedCombinations).toEqual({});

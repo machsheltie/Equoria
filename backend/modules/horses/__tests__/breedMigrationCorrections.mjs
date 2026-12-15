@@ -87,7 +87,6 @@ export const correctingMigrations = {
   '20261218090000_petiso_argentino_hold_overo': ['Petiso Argentino'],
   '20261218170000_timor_pony_drop_tobiano_stand_in': ['Timor Pony'],
   '20261218100000_lundy_pony_drop_dun_allele': ['Lundy Pony'],
-  '20261218180000_welara_drop_roan': ['Welara'],
 };
 
 /** Breed name -> its correcting migration directories, oldest first (the order they run in). */
