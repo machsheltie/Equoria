@@ -29,7 +29,12 @@ import { createTestUser, createTestHorse, createTestShow, cleanupTestData } from
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { executeConformationShow } from '../services/conformationShowService.mjs';
 import { ensureGrowthProfileTx } from '../../../services/staffGrowthService.mjs';
-import { createBarrierClient, holdLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
+import {
+  appPoolSessionPids,
+  createBarrierClient,
+  holdLock,
+  waitForBlockedSessions,
+} from '../../../__tests__/helpers/rowLockBarrier.mjs';
 
 const fixturePrefix = 'TestFixture-mwjst1-lockorder';
 const ORIGIN = 'http://localhost:3000';
@@ -218,6 +223,15 @@ describe('conformation settlement lock order (Equoria-mwjst.1, Codex #2)', () =>
     // reads its clock just after it.
     const settleAt = new Date(new Date(show.closeDate).getTime() + 1000);
 
+    // The escrow account is a game-wide row, so another test file's session
+    // (CI runs two workers on one database) can queue behind the barrier too.
+    // Count only this file's own pool sessions (Equoria-9f20h), or that
+    // foreign waiter stands in for the late entry, the settlement starts
+    // first and claims the show, and the entry is refused with 409 (Equoria-4bcyl).
+    const ownPids = await appPoolSessionPids(prisma);
+    const queuedOwn = (barrierPid, count) =>
+      waitForBlockedSessions(barrierClient, barrierPid, count, 15000, { among: ownPids });
+
     // Hold the escrow account: the late entry queues on it first, then the
     // settlement queues behind it. Released, the old entry took the escrow
     // account and then wanted the show row, which the settlement had claimed
@@ -230,12 +244,12 @@ describe('conformation settlement lock order (Equoria-mwjst.1, Codex #2)', () =>
     let settling;
     try {
       entering = Promise.resolve(enterHttp(lateToken, lateHorse, lateGroom, show));
-      await barrier.waitForQueued(1);
+      await queuedOwn(barrier.pid, 1);
       settling = executeConformationShow(show.id, { now: settleAt }).then(
         results => ({ results }),
         error => ({ error }),
       );
-      await barrier.waitForQueued(2);
+      await queuedOwn(barrier.pid, 2);
     } finally {
       await barrier.release();
     }
