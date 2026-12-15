@@ -29,10 +29,31 @@
  * counted here.
  *
  * Expected shares are hard-coded constants from the bead's targets and the fit above, never
- * computed from the seed's weights. The family shares and the shades each roll on their own seeded
- * stream; every shade tolerance is at most 0.15 points, and the last tests prove each one is
+ * computed from the seed's weights. Every shade tolerance is at most 0.15 points, and the last tests prove each one is
  * smaller than the shift a 0.05 change in that shade's own weight would cause (so a wrong weight
  * cannot pass).
+ *
+ * Streams (Equoria-bllre; the real generator costs about 65 microseconds a horse under jest, the shade roll about 1):
+ *   whole breed  one stream through the real generator and namer, sized to the 4 sampling deviation need of its
+ *                tightest check (bay with seal brown 38.78 at 0.15 points): the gray and family shares, the name set, pattern flags and
+ *                off-list genotypes are read from it.
+ *   shades       each color family rolls its shade by its own shadeBias weights, so the shade shares are read
+ *                from one forced-loci stream per family (the family's loci fixed, the engine's own selectShade),
+ *                sized to the 4 deviation need of the family's rarest check at its tolerance. A lockstep of
+ *                20,000 real horses per family (real generator and namer against a twin of the same seed) proves
+ *                every rolled shade names the horse with that shade's names. A shade's share of the whole breed is
+ *                its family's fitted percent times its share within the family; the family percent has its own
+ *                check on the whole stream.
+ * Sizes are computed from the constants in this file; the last-but-one test reads the same constants and the
+ * tallied sizes and fails below 4 deviations.
+ * Coverage (tolerance in points of the whole breed; sd multiple at the tallied size):
+ *   whole breed (1,688,258 horses)  gray 14.29, bay 38.78, seal brown 4.13, black 16.38, plain black 14.97,
+ *                                   Smoky Black 1.41, chestnut 24.6, palomino 2.31, buckskin 3.65, Seal Buckskin
+ *                                   0.39, all at 0.15 points: lowest 4.00 (bay), then 4.5 (chestnut)
+ *   forced shade streams            Bay, Seal Brown, Black, Chestnut at 0.15; Buckskin 0.08; Palomino 0.06;
+ *                                   each family's rarest shade 4.00
+ *   Before (Equoria-bllre): 2 x 1,000,000 horses, bay 38.78 at 3.08 deviations, 129 s. The 4 deviation need of the
+ *   bay check alone is 1,688,258 horses at 0.15 points, which bounds this file near 110 s.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
@@ -44,12 +65,15 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { selectShade } from '../services/coatShade.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Belgian Riding Pony.txt');
-const rolls = 1000000;
 const tolerance = 0.15;
+const sigmas = 4;
+const lockstepRolls = 20000;
+const wholeSeed = 20261214;
 // Small families: a 0.05 weight change moves their shades only a little, so their tolerance is
 // smaller than the 0.15 default (the last tests prove each is below that shift).
 const palominoTolerance = 0.06;
@@ -143,7 +167,53 @@ const shadeChecks = [
 
 const allowedFor = family => ({ Palomino: palominoTolerance, Buckskin: buckskinTolerance })[family] ?? tolerance;
 
-// One seeded stream: tally every phenotype colour name; gray is counted apart, with the count of
+// Family checks on the whole-breed stream, each at the default tolerance (the family names and fitted percents above).
+const familyChecks = [
+  { label: 'gray', percent: grayTarget },
+  { label: 'bay with seal brown', percent: bayFit },
+  { label: 'seal brown', percent: sealBrownFit },
+  { label: 'black', percent: blackFit },
+  { label: 'plain black', percent: plainBlackFit },
+  { label: 'Smoky Black', percent: smokyBlackFit },
+  { label: 'chestnut', percent: chestnutFit },
+  { label: 'palomino', percent: palominoFit },
+  { label: 'buckskin with Seal Buckskin', percent: buckskinFit },
+  { label: 'Seal Buckskin', percent: sealBuckskinFit },
+];
+
+// One forced-loci stream per shade family: the loci that make every horse of the family (the rest come from the
+// real generator), so the shade shares are read from the engine's own shade roll (see the header).
+const forcedLoci = {
+  Bay: { E_Extension: 'E/e', A_Agouti: 'A/A', G_Gray: 'g/g', Cr_Cream: 'n/n' },
+  'Seal Brown': { E_Extension: 'E/e', A_Agouti: 'At/a', G_Gray: 'g/g', Cr_Cream: 'n/n' },
+  Black: { E_Extension: 'E/e', A_Agouti: 'a/a', G_Gray: 'g/g', Cr_Cream: 'n/n' },
+  Chestnut: { E_Extension: 'e/e', G_Gray: 'g/g', Cr_Cream: 'n/n' },
+  Buckskin: { E_Extension: 'E/e', A_Agouti: 'A/A', G_Gray: 'g/g', Cr_Cream: 'n/Cr' },
+  Palomino: { E_Extension: 'e/e', A_Agouti: 'A/A', G_Gray: 'g/g', Cr_Cream: 'n/Cr' },
+};
+const forcedStreams = Object.keys(forcedLoci).map((family, index) => {
+  const checks = shadeChecks.filter(check => check.family === family);
+  return {
+    family,
+    seed: wholeSeed + 1 + index,
+    loci: forcedLoci[family],
+    familyPercent: checks[0].familyPercent,
+    checks,
+    expected: Object.fromEntries(checks.map(({ key, names }) => [key, names])),
+  };
+});
+
+// Sampling deviation (points) of a share of percent over n rolls, and the roll count that puts a tolerance at
+// `sigmas` deviations. A shade's whole-breed share is its family's percent times its within-family share.
+const sampleDeviation = (percent, n) => Math.sqrt(((percent / 100) * (1 - percent / 100)) / n) * 100;
+const rollsNeeded = (percent, allowed) => Math.ceil(((sigmas * sampleDeviation(percent, 1)) / allowed) ** 2);
+const withinPercent = ({ percent, familyPercent }) => (percent / familyPercent) * 100;
+const withinTolerance = ({ family, familyPercent }) => (allowedFor(family) / familyPercent) * 100;
+const forcedRollsNeeded = stream =>
+  Math.max(...stream.checks.map(check => rollsNeeded(withinPercent(check), withinTolerance(check))));
+const wholeRolls = Math.max(...familyChecks.map(({ percent }) => rollsNeeded(percent, tolerance)));
+
+// The whole-breed stream: tally every phenotype colour name; gray is counted apart, with the count of
 // anything outside the named coats and of genotypes outside the starting list.
 function tally(profile, seed) {
   const counts = new Map();
@@ -151,7 +221,7 @@ function tally(profile, seed) {
   let offList = 0;
   let grays = 0;
   const rng = seededRng(seed);
-  for (let i = 0; i < rolls; i++) {
+  for (let i = 0; i < wholeRolls; i++) {
     const genotype = generateGenotype(profile, rng);
     const phenotype = calculateBreedPhenotype(genotype, profile, rng);
     for (const [locus, pair] of Object.entries(genotype)) {
@@ -177,27 +247,68 @@ function tally(profile, seed) {
     }
     counts.set(phenotype.colorName, (counts.get(phenotype.colorName) ?? 0) + 1);
   }
-  return { counts, unexpected, offList, grays };
+  return { counts, unexpected, offList, grays, rolls: wholeRolls };
+}
+
+// The family's shade rolled directly by the engine's own selectShade, and a lockstep of real horses of the
+// family (real generator, real namer) against a twin of the same seed: every rolled shade names the horse with that shade's names.
+function rollForced(profile, stream) {
+  const rolls = forcedRollsNeeded(stream);
+  const rollRng = seededRng(stream.seed);
+  const tallies = new Map();
+  for (let i = 0; i < rolls; i++) {
+    const shade = selectShade(stream.family, profile.shadeBias, 0, rollRng);
+    tallies.set(shade, (tallies.get(shade) ?? 0) + 1);
+  }
+  const namerRng = seededRng(stream.seed);
+  const twinRng = seededRng(stream.seed);
+  const genotypeRng = seededRng(stream.seed + 1000);
+  const namesByShade = new Map();
+  let mismatches = 0;
+  for (let i = 0; i < lockstepRolls; i++) {
+    const genotype = { ...generateGenotype(profile, genotypeRng), ...stream.loci };
+    const phenotype = calculateBreedPhenotype(genotype, profile, namerRng);
+    // The namer turns the rolled shade into the owner's name (the engine's shade field then reads standard), so the
+    // twin's rolled shade must name the horse with one of that shade's names.
+    const shade = selectShade(stream.family, profile.shadeBias, 0, twinRng);
+    if (!stream.expected[shade]?.includes(phenotype.colorName)) {
+      mismatches++;
+    }
+    if (!namesByShade.has(shade)) {
+      namesByShade.set(shade, new Set());
+    }
+    namesByShade.get(shade).add(phenotype.colorName);
+  }
+  return { rolls, tallies, namesByShade, mismatches };
 }
 
 describe('Belgian Riding Pony coat colors (Equoria-vxs6e)', () => {
   let profile;
-  let families; // seeded stream for the family shares
-  let shades; // its own seeded stream for the shade shares
+  let families; // the whole-breed stream: family shares, gray, name set, off-list genotypes
+  const forced = new Map(); // one forced-loci shade stream per color family
 
   beforeAll(() => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Belgian Riding Pony.txt'));
-    families = tally(profile, 20261214);
-    shades = tally(profile, 20261215);
+    families = tally(profile, wholeSeed);
+    for (const stream of forcedStreams) {
+      forced.set(stream.family, rollForced(profile, stream));
+    }
   }, 300000);
 
-  const share = (stream, names) => names.reduce((sum, name) => sum + (stream.counts.get(name) ?? 0), 0) / rolls;
+  const share = (stream, names) => names.reduce((sum, name) => sum + (stream.counts.get(name) ?? 0), 0) / stream.rolls;
   // The sample is fixed by the seed, so a tolerance is a statement about the fit, not about luck.
   const near = (stream, names, percent, allowed = tolerance) =>
     expect([names, Math.abs(share(stream, names) * 100 - percent) < allowed]).toEqual([names, true]);
+  // A shade's share of the whole breed: its family's fitted percent times its share within the forced family stream.
+  const nearShade = ({ family, key, names, percent, familyPercent }) => {
+    const result = forced.get(family);
+    const estimate = ((result.tallies.get(key) ?? 0) / result.rolls) * familyPercent;
+    expect([names, Math.abs(estimate - percent) < allowedFor(family)]).toEqual([names, true]);
+  };
+  const shadeFamily = family => shadeChecks.filter(check => check.family === family);
 
   it('rolls gray at the target 14.29 of the whole breed (14 spread over the 2 percent Unknown)', () => {
-    expect(Math.abs((families.grays / rolls) * 100 - grayTarget)).toBeLessThan(tolerance);
+    expect(Math.abs((families.grays / families.rolls) * 100 - grayTarget)).toBeLessThan(tolerance);
   });
 
   it('rolls bay (seal brown inside it) at 38.78 and black at 16.38, with Smoky Black 1.41 inside it', () => {
@@ -215,45 +326,61 @@ describe('Belgian Riding Pony coat colors (Equoria-vxs6e)', () => {
     near(families, ['Seal Buckskin'], sealBuckskinFit);
   });
 
+  it('names every horse of each forced family as the direct shade roll does, and maps every shade to its names', () => {
+    for (const { family, checks } of forcedStreams) {
+      const result = forced.get(family);
+      const keys = checks.map(check => check.key).sort();
+      expect(result.mismatches).toBe(0);
+      expect([...result.tallies.keys()].sort()).toEqual(keys);
+      expect([...result.namesByShade.keys()].sort()).toEqual(keys);
+      for (const { key, names } of checks) {
+        // The Dark and Liver Chestnut pair is one shade; every other shade names one coat.
+        expect([family, key, [...result.namesByShade.get(key)].sort()]).toEqual([family, key, [...names].sort()]);
+      }
+    }
+  });
+
   it('rolls each bay shade at its share of the whole breed', () => {
-    for (const { names, percent } of shadeChecks.filter(check => check.family === 'Bay')) {
-      near(shades, names, percent);
+    for (const check of shadeFamily('Bay')) {
+      nearShade(check);
     }
   });
 
   it('rolls each of the seven seal brown shades at one seventh of the seal brown coats', () => {
-    for (const { names, percent } of shadeChecks.filter(check => check.family === 'Seal Brown')) {
-      near(shades, names, percent);
+    for (const check of shadeFamily('Seal Brown')) {
+      nearShade(check);
     }
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
     expect(families.counts.has('Wild Bay')).toBe(false);
-    expect(shades.counts.has('Wild Bay')).toBe(false);
+    for (const result of forced.values()) {
+      expect([...result.namesByShade.values()].some(names => names.has('Wild Bay'))).toBe(false);
+    }
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
   it('rolls the plain black shades 11.52 : 3.44 (0.77 : 0.23 of the plain black the cream leaves)', () => {
-    for (const { names, percent } of shadeChecks.filter(check => check.family === 'Black')) {
-      near(shades, names, percent);
+    for (const check of shadeFamily('Black')) {
+      nearShade(check);
     }
   });
 
   it('rolls each chestnut shade at its share of the fitted chestnut (Dark and Liver together 5.17)', () => {
-    for (const { names, percent } of shadeChecks.filter(check => check.family === 'Chestnut')) {
-      near(shades, names, percent);
+    for (const check of shadeFamily('Chestnut')) {
+      nearShade(check);
     }
   });
 
   it('rolls each buckskin shade at the bead share of the fitted buckskin (Seal Buckskin counted apart)', () => {
-    for (const { names, percent, family } of shadeChecks.filter(check => check.family === 'Buckskin')) {
-      near(shades, names, percent, allowedFor(family));
+    for (const check of shadeFamily('Buckskin')) {
+      nearShade(check);
     }
   });
 
   it('rolls each palomino shade at the bead share of the fitted palomino', () => {
-    for (const { names, percent, family } of shadeChecks.filter(check => check.family === 'Palomino')) {
-      near(shades, names, percent, allowedFor(family));
+    for (const check of shadeFamily('Palomino')) {
+      nearShade(check);
     }
   });
 
@@ -267,10 +394,13 @@ describe('Belgian Riding Pony coat colors (Equoria-vxs6e)', () => {
       ...buckskinNames,
       'Seal Buckskin',
     ]);
-    for (const stream of [families, shades]) {
-      expect([...stream.counts.keys()].filter(name => !known.has(name))).toEqual([]);
-      expect([...stream.unexpected]).toEqual([]);
-      expect(stream.offList).toBe(0);
+    expect([...families.counts.keys()].filter(name => !known.has(name))).toEqual([]);
+    expect([...families.unexpected]).toEqual([]);
+    expect(families.offList).toBe(0);
+    for (const result of forced.values()) {
+      for (const names of result.namesByShade.values()) {
+        expect([...names].filter(name => !known.has(name))).toEqual([]);
+      }
     }
   });
 
@@ -293,6 +423,20 @@ describe('Belgian Riding Pony coat colors (Equoria-vxs6e)', () => {
       });
       expect([names, allowedFor(family) < Math.min(...shifts)]).toEqual([names, true]);
     }
+  });
+
+  it('sizes every check at 4 sampling deviations or more, from the same constants and the tallied sizes', () => {
+    expect(families.rolls).toBe(wholeRolls);
+    const multiples = [
+      ...familyChecks.map(({ label, percent }) => [label, tolerance / sampleDeviation(percent, families.rolls)]),
+      ...forcedStreams.flatMap(({ family, checks }) =>
+        checks.map(check => [
+          `${family} ${check.key}`,
+          withinTolerance(check) / sampleDeviation(withinPercent(check), forced.get(family).rolls),
+        ]),
+      ),
+    ];
+    expect(multiples.filter(([, multiple]) => multiple < sigmas - 1e-9)).toEqual([]);
   });
 
   it('keeps the seed file honest: gray, cream and the base loci only', () => {
