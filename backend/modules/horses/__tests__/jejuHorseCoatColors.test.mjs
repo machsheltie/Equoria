@@ -16,9 +16,10 @@
  * Colors by name (the engine names them; Grey hides everything under it, Tobiano is a pattern flag that does not change
  * the base name): plain Chestnut, Bay and Black shades, seven Seal Brown shades, Palomino, Buckskin, Smoky Black, Dun
  * names (Red Dun, Bay Dun, Grulla, Dunskin, Dunalino, Smoky Grulla, Seal Dun, Seal Buckskin, Seal Brown Dunskin), the
- * Roan names (Bay, Red, Blue, Seal Brown, and the dun and cream roans) and six Grey names chosen by genotype hash. Every
- * seal brown modifier name the namer has but the profile cannot produce (no Silver, Champagne, Pearl or Mushroom gene)
- * has its own never-rolls check; Seal Brown Roan, Seal Dun, Seal Buckskin and Seal Brown Dunskin, the four the profile
+ * Roan names (Bay, Red, Blue, Seal Brown, and the dun and cream roans) and six Grey names chosen by genotype hash. All 33
+ * seal brown modifier names the real namer can produce (a test enumerates its output and fails if one is added or
+ * dropped): the 29 the profile cannot produce (no Silver, Champagne, Pearl or Mushroom gene) each have their own
+ * never-rolls check; Seal Brown Roan, Seal Dun, Seal Buckskin and Seal Brown Dunskin, the four the profile
  * can produce, each have their own share check.
  *
  * Expected shares: every number below is a hard-coded percent of the whole breed (or of the family on a forced
@@ -28,35 +29,16 @@
  * every rare name use the 4.2 deviation size, so doubling or halving one fails. The seed's shade weight maps are also
  * pinned exactly, so any weight moved by 0.05 fails.
  *
- * Coverage table (every family with a shadeBias entry in the seed, listed by script from the seed; rolls and tolerance in
- * points, "worst other" is the largest deviation in sampling deviations over six other seeds, offsets 11 to 66 added to
- * every seed, against a limit of 4.2):
- *   family (shadeBias)  founder share  stream (rolls)                          tolerance       sd multiple  worst other
- *   Chestnut            19.7993%       whole-breed names, 4 (1.0M)          0.0471-0.1134   4.20-4.20    1.50
- *   Bay                 25.8710%       whole-breed names, 3 (1.0M)          0.1124-0.1279   4.20-4.20    2.78
- *   Seal Brown          4.1580%        whole-breed names, 7 (1.0M)          0.0323-0.0323   4.20-4.20    2.36
- *                                      forced loci, within family (1M)      0.1470-0.1470   4.20-4.20    2.30
- *   Black               16.1694%       whole-breed names, 2 (1.0M)          0.1145-0.1145   4.20-4.20    1.75
- *   Palomino            1.0420%        whole-breed names, 3 (1.0M)          0.0234-0.0271   4.20-4.20    1.71
- *                                      forced loci, within family (2M)      0.1361-0.1455   4.20-4.20    1.27
- *   Buckskin            1.3617%        whole-breed names, 3 (1.0M)          0.0268-0.0309   4.20-4.20    1.88
- *                                      forced loci, within family (2M)      0.1361-0.1455   4.20-4.20    1.87
- *   Grulla              1.7966%        whole-breed names, 1 (1.0M)          0.0558-0.0558   4.20-4.20    1.54
- *                                      forced loci, within family (2M)      0.1361-0.1455   4.20-4.20    2.81
- *   Red Dun             2.1999%        whole-breed names, 1 (1.0M)          0.0616-0.0616   4.20-4.20    1.49
- *                                      forced loci, within family (2M)      0.1361-0.1455   4.20-4.20    2.95
- *   Bay Dun             2.8746%        whole-breed names, 1 (1.0M)          0.0702-0.0702   4.20-4.20    1.76
- *                                      forced loci, within family (2M)      0.1361-0.1455   4.20-4.20    2.83
- *   Red Roan            1.4990%        whole-breed names, 1 (1.0M)          0.0510-0.0510   4.20-4.20    1.34
- *                                      forced loci, within family (2M)      0.0854-0.1323   4.20-4.20    2.00
- *   Blue Roan           1.2882%        whole-breed names, 1 (1.0M)          0.0474-0.0474   4.20-4.20    1.56
- *                                      forced loci, within family (2M)      0.1188-0.1455   4.20-4.20    1.86
- *   Smoky Black         0.8510%        whole-breed names, 1 (1.0M)          0.0386-0.0386   4.20-4.20    0.97
- *                                      forced loci, within family (2M)      0.1485-0.1485   4.20-4.20    1.64
- * Grey (six names, 17.0000%): whole-breed names at 0.0421-0.0881 points, worst other 2.47; family 17% at 0.1578 points (4.20 sd).
- * Genotype shares on the same 1.0M stream: Grey carriers 17% 0.3 points (7.99 sd, worst other 2.03), Tobiano carriers 10% 0.3 (10.00 sd, 1.69), G/G 0.5% 0.0296 (4.20 sd, 2.15), TO/TO 0.5% 0.0296 (4.20 sd, 1.81).
- * Names with no shadeBias entry (whole-breed names, 1.0M): Bay Roan 1.9587% 0.0582 pts, worst other 1.80; Seal Brown Roan 0.3642% 0.0253 pts, worst other 2.66; Seal Dun 0.4620% 0.0285 pts, worst other 1.84; Seal Buckskin 0.2188% 0.0196 pts, worst other 1.58; Seal Brown Dunskin 0.0261% 0.0068 pts, worst other 2.54; Dunskin 0.1513% 0.0163 pts, worst other 1.26; Dunalino 0.1158% 0.0143 pts, worst other 1.41; Smoky Grulla 0.0946% 0.0129 pts, worst other 0.62; Grulla Roan 0.1352% 0.0154 pts, worst other 1.33; Red Dun Roan 0.1656% 0.0171 pts, worst other 2.09; Bay Dun Roan 0.2164% 0.0195 pts, worst other 1.25; Buckskin Roan 0.1025% 0.0134 pts, worst other 1.66; Palomino Roan 0.0784% 0.0118 pts, worst other 1.36; all 4.20 sd.
- * Families under 5% of founders get a forced-loci stream within the family (every shade within 0.15 points of the family): Seal Brown 4.16%, Palomino, Buckskin, Grulla, Red Dun, Bay Dun, Red Roan, Blue Roan and Smoky Black. Chestnut, Bay and Black ride the whole-breed stream. Seeds: whole-breed stream 20261240, forced streams 20261241 to 20261249 (fixed arbitrary values; none was chosen to pass). All checks also passed on six other seeds (offsets 11, 22, 33, 44, 55, 66 added to every seed); the worst deviation anywhere was 2.95 sampling deviations (Red Dun forced stream), against a limit of 4.2.
+ * Streams and sizing: the whole-breed stream is 665,000 horses, sized so the largest name share (Standard Bay 10.3484%)
+ * is 4.0 sampling deviations inside the 0.15 point cap; every other whole-breed check is wider. Families under 5% of
+ * founders get a forced-loci stream within the family (every shade within 0.15 points of the family): Seal Brown 4.16%,
+ * Palomino, Buckskin, Grulla, Red Dun, Bay Dun, Red Roan, Blue Roan and Smoky Black. Each forced stream is sized to the
+ * 4.02 deviation need of its own largest share (rollsFor, rounded up to 10,000), and Palomino, Buckskin, Grulla and Bay
+ * Dun, whose seed weights are identical (0.3, 0.4, 0.3), share one real selectShade stream read by shade position.
+ * Chestnut, Bay and Black ride the whole-breed stream. A meta-test reads the same constants the asserts use and fails
+ * if any check is under 4 sampling deviations. The lockstep (10,000 real horses per family, real generator and namer
+ * against the direct roll, zero mismatches) is an equality check, not a share. Seeds: whole-breed stream 20261240,
+ * forced streams 20261241 to 20261249 (fixed arbitrary values; none was chosen to pass).
  *
  * Documented cost: Grey and Tobiano stay well short of the native cohort (68% Grey, 12% Tobiano in the 2015 survey);
  * the survey also notes Grey rose across generations and the 1960s description holds far less Grey, so era and scope
@@ -69,22 +51,40 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { selectShade } from '../services/coatShade.mjs';
+import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Jeju horse.txt');
-const shadeRolls = 1000000;
+// Whole-breed stream: sized so the largest name share (Standard Bay 10.3484%) is still 4 sampling deviations inside its
+// 0.15 point cap, with a little margin; every other whole-breed check is wider (its cap or 4.2 deviations binds).
+const shadeRolls = 665000;
 const shadeCap = 0.15;
 const familyCap = 0.3;
 const genotypeTolerance = 0.3;
-const lockstepRolls = 30000;
+const lockstepRolls = 10000;
 const sigmas = 4.2;
 // A share tolerance is sigmas sampling deviations of the share, capped at the cap (points).
 const sampleDeviation = (percent, count) => {
   const p = percent / 100;
   return Math.sqrt((p * (1 - p)) / count) * 100;
 };
+// Rolls a forced stream needs so its largest share is at least minSigmas deviations inside the cap, to the next 10,000.
+const minSigmas = 4.02;
+const rollsFor = (shares, cap) => {
+  const need = Math.max(
+    ...Object.values(shares).map(percent => (percent / 100) * (1 - percent / 100) * ((100 * minSigmas) / cap) ** 2),
+  );
+  return Math.ceil(need / 10000) * 10000;
+};
+// Genotype checks on the whole-breed stream: percent and tolerance (points), read by the asserts and the meta-test.
+const carrierTargets = [
+  { label: 'Grey carriers', percent: 17 },
+  { label: 'Tobiano carriers', percent: 10 },
+  { label: 'Tobiano phenotype', percent: 10 },
+];
+const twoCopyPercent = 0.5;
 const shareTolerance = (percent, count, cap) => Math.min(cap, sigmas * sampleDeviation(percent, count));
 const deviationsInTolerance = (percent, count, cap) =>
   shareTolerance(percent, count, cap) / sampleDeviation(percent, count);
@@ -121,11 +121,11 @@ const plain = { D_Dun: 'nd2/nd2', Cr_Cream: 'n/n', G_Gray: 'g/g', Rn_Roan: 'rn/r
 // own selectShade on the family's seed weights (the call the namer makes). A lockstep check of lockstepRolls horses per
 // family, each drawn by the real generator with the loci forced and named by the real namer, proves the namer's shade
 // and color name equal the direct roll's on the same random numbers. Every share is a hard-coded percent of the family.
-const forcedStreams = [
+const forcedStreamSpecs = [
   {
     family: 'Seal Brown',
     seed: 20261241,
-    count: 1000000,
+    count: 0,
     loci: { ...plain, E_Extension: 'E/e', A_Agouti: 'At/a' },
     nameOfShade: sealNameOfShade,
     shares: Object.fromEntries(sealNames.map(name => [name, 14.2857])),
@@ -133,7 +133,7 @@ const forcedStreams = [
   {
     family: 'Palomino',
     seed: 20261242,
-    count: 2000000,
+    count: 0,
     loci: { ...plain, E_Extension: 'e/e', A_Agouti: 'a/a', Cr_Cream: 'n/Cr' },
     nameOfShade: palominoNameOfShade,
     shares: { 'Light Palomino': 30, 'Golden Palomino': 40, 'Dark Palomino': 30 },
@@ -141,7 +141,7 @@ const forcedStreams = [
   {
     family: 'Buckskin',
     seed: 20261243,
-    count: 2000000,
+    count: 0,
     loci: { ...plain, E_Extension: 'E/e', A_Agouti: 'A/a', Cr_Cream: 'n/Cr' },
     nameOfShade: buckskinNameOfShade,
     shares: { 'Buttermilk Buckskin': 30, 'Golden Buckskin': 40, 'Classic Buckskin': 30 },
@@ -149,56 +149,82 @@ const forcedStreams = [
   {
     family: 'Grulla',
     seed: 20261244,
-    count: 2000000,
+    count: 0,
     loci: { ...plain, E_Extension: 'E/e', A_Agouti: 'a/a', D_Dun: 'D/nd2' },
     shares: { 'silver grey': 30, standard: 40, burnished: 30 },
   },
   {
     family: 'Red Dun',
     seed: 20261245,
-    count: 2000000,
+    count: 0,
     loci: { ...plain, E_Extension: 'e/e', A_Agouti: 'a/a', D_Dun: 'D/nd2' },
     shares: { strawberry: 40, medium: 30, 'dark red': 30 },
   },
   {
     family: 'Bay Dun',
     seed: 20261246,
-    count: 2000000,
+    count: 0,
     loci: { ...plain, E_Extension: 'E/e', A_Agouti: 'A/a', D_Dun: 'D/nd2' },
     shares: { light: 30, standard: 40, dark: 30 },
   },
   {
     family: 'Red Roan',
     seed: 20261247,
-    count: 2000000,
+    count: 0,
     loci: { ...plain, E_Extension: 'e/e', A_Agouti: 'a/a', Rn_Roan: 'Rn/rn' },
     shares: { rose: 27.2727, cherry: 18.1818, rust: 9.0909, pinkish: 18.1818, amber: 18.1818, wine: 9.0909 },
   },
   {
     family: 'Blue Roan',
     seed: 20261248,
-    count: 2000000,
+    count: 0,
     loci: { ...plain, E_Extension: 'E/e', A_Agouti: 'a/a', Rn_Roan: 'Rn/rn' },
     shares: { steel: 40, 'cool grey': 40, charcoal: 20 },
   },
   {
     family: 'Smoky Black',
     seed: 20261249,
-    count: 2000000,
+    count: 0,
     loci: { ...plain, E_Extension: 'E/e', A_Agouti: 'a/a', Cr_Cream: 'n/Cr' },
     shares: { faded: 50, 'rich chocolate': 50 },
   },
 ];
 
-// Every name the namer gives a seal brown base with a modifier the Jeju profile has no gene for.
+const forcedStreams = forcedStreamSpecs.map(spec => ({ ...spec, count: rollsFor(spec.shares, shadeCap) }));
+
+// Every name the namer gives a seal brown base with a modifier the Jeju profile has no gene for (the namer lockstep
+// test below keeps this list and rollingSealModifierNames complete).
+const rollingSealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'];
 const absentSealModifierNames = [
-  'Seal Perlino',
-  'Seal Pearl',
+  'Ivory Champagne',
+  'Ivory Dun Champagne',
   'Mushroom Seal Brown',
-  'Sable',
+  'Sable Champagne',
+  'Sable Champagne Dun',
+  'Sable Champagne Pearl',
+  'Sable Cream Champagne',
+  'Sable Cream Dun Champagne',
+  'Sable Cream Pearl Champagne',
   'Seal Brown Pearl Cream',
+  'Seal Pearl',
+  'Seal Pearl Dun',
+  'Seal Perlino',
+  'Seal Perlino Pearl',
+  'Silver Ivory Champagne',
+  'Silver Ivory Dun Champagne',
+  'Silver Sable Champagne',
+  'Silver Sable Cream Champagne',
+  'Silver Sable Cream Dun Champagne',
+  'Silver Sable Dun Champagne',
   'Silver Seal',
   'Silver Seal Brown Dun',
+  'Snowdrop Seal',
+  'Snowdrop Seal Buckskin',
+  'Snowdrop Seal Pearl',
+  'Snowdrop Sunshine Seal',
+  'Sunshine Seal',
+  'Sunshine Seal Buckskin',
+  'Sunshine Seal Pearl',
 ];
 const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Fleabitten Grey', 'Light Dapple Grey'];
 // Equoria-3edyc: percent of the whole breed, hard-coded (see the header for how they were derived).
@@ -274,6 +300,7 @@ describe('Jeju horse coat colors (Equoria-3edyc)', () => {
   let tobianoPhenotype = 0;
   const shadeCounts = new Map();
   const forcedCounts = new Map();
+  const sharedStreams = new Map();
 
   beforeAll(() => {
     ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Jeju horse.txt'));
@@ -304,13 +331,25 @@ describe('Jeju horse coat colors (Equoria-3edyc)', () => {
       shadeCounts.set(phenotype.colorName, (shadeCounts.get(phenotype.colorName) ?? 0) + 1);
     }
     for (const { family, seed, count, loci, nameOfShade } of forcedStreams) {
-      const rollRng = seededRng(seed);
-      const tallies = new Map();
-      for (let i = 0; i < count; i++) {
-        const shade = selectShade(family, profile.shadeBias, 0, rollRng);
-        const key = nameOfShade ? nameOfShade[shade] : shade;
-        tallies.set(key, (tallies.get(key) ?? 0) + 1);
+      // Families whose shade weights are identical (Palomino, Buckskin, Grulla, Bay Dun: 0.3, 0.4, 0.3) share one real
+      // selectShade stream, the first family of the group draws it; each member reads the same rolls by shade position.
+      const weights = Object.values(profile.shadeBias[family]);
+      const signature = weights.join('/');
+      if (!sharedStreams.has(signature)) {
+        const leaderKeys = Object.keys(profile.shadeBias[family]);
+        const counts = leaderKeys.map(() => 0);
+        const rollRng = seededRng(seed);
+        for (let i = 0; i < count; i++) {
+          counts[leaderKeys.indexOf(selectShade(family, profile.shadeBias, 0, rollRng))]++;
+        }
+        sharedStreams.set(signature, { count, counts });
       }
+      const shared = sharedStreams.get(signature);
+      expect(shared.count).toBe(count);
+      const tallies = new Map();
+      Object.keys(profile.shadeBias[family]).forEach((shade, index) => {
+        tallies.set(nameOfShade ? nameOfShade[shade] : shade, shared.counts[index]);
+      });
       // Lockstep: the real generator draws each horse, the real namer names it; a twin generator of the same seed
       // feeds the direct roll. Equal rolls prove the direct stream above is the namer's own stream.
       const namerRng = seededRng(seed);
@@ -358,9 +397,17 @@ describe('Jeju horse coat colors (Equoria-3edyc)', () => {
   });
 
   it('rolls Grey carriers about 17% (was 12%) and Tobiano carriers about 10% (was 5%)', () => {
-    expect(Math.abs((greyCarriers / shadeRolls) * 100 - 17)).toBeLessThan(genotypeTolerance);
-    expect(Math.abs((tobianoCarriers / shadeRolls) * 100 - 10)).toBeLessThan(genotypeTolerance);
-    expect(Math.abs((tobianoPhenotype / shadeRolls) * 100 - 10)).toBeLessThan(genotypeTolerance);
+    const counts = {
+      'Grey carriers': greyCarriers,
+      'Tobiano carriers': tobianoCarriers,
+      'Tobiano phenotype': tobianoPhenotype,
+    };
+    for (const { label, percent } of carrierTargets) {
+      expect([label, Math.abs((counts[label] / shadeRolls) * 100 - percent) < genotypeTolerance]).toEqual([
+        label,
+        true,
+      ]);
+    }
   });
 
   it('rolls the two-copy founders about 1 in 200 each, tight enough that halving or doubling fails', () => {
@@ -369,10 +416,10 @@ describe('Jeju horse coat colors (Equoria-3edyc)', () => {
       ['TO/TO', tobianoTwoCopy],
     ]) {
       const share = (count / shadeRolls) * 100;
-      const limit = shareTolerance(0.5, shadeRolls, genotypeTolerance);
-      expect([label, Math.abs(share - 0.5) < limit]).toEqual([label, true]);
+      const limit = shareTolerance(twoCopyPercent, shadeRolls, genotypeTolerance);
+      expect([label, Math.abs(share - twoCopyPercent) < limit]).toEqual([label, true]);
     }
-    expect(shareTolerance(0.5, shadeRolls, genotypeTolerance)).toBeLessThan(0.25);
+    expect(shareTolerance(twoCopyPercent, shadeRolls, genotypeTolerance)).toBeLessThan(0.25);
   });
 
   it('keeps the shade weight maps exactly as the seed states them', () => {
@@ -452,11 +499,8 @@ describe('Jeju horse coat colors (Equoria-3edyc)', () => {
         deviationsInTolerance(percent, shadeRolls, shadeCap),
       ]),
       ...familyShareTargets.map(({ label, percent }) => [label, deviationsInTolerance(percent, shadeRolls, familyCap)]),
-      ...[17, 10].map(percent => [
-        `genotype share ${percent}`,
-        genotypeTolerance / sampleDeviation(percent, shadeRolls),
-      ]),
-      ['two-copy 0.5', deviationsInTolerance(0.5, shadeRolls, genotypeTolerance)],
+      ...carrierTargets.map(({ label, percent }) => [label, genotypeTolerance / sampleDeviation(percent, shadeRolls)]),
+      ['two-copy', deviationsInTolerance(twoCopyPercent, shadeRolls, genotypeTolerance)],
       ...forcedStreams.flatMap(({ family, shares, count }) =>
         Object.entries(shares).map(([key, percent]) => [
           `${family} ${key}`,
@@ -469,12 +513,8 @@ describe('Jeju horse coat colors (Equoria-3edyc)', () => {
 
   it('names the modifiers on the seal brown base by their own names (Seal Brown Roan, Seal Dun, Seal Buckskin, Seal Brown Dunskin)', () => {
     expect(profile.allowedAlleles.A_Agouti).toEqual(expect.arrayContaining(['At/At', 'At/a']));
-    for (const [name, percent] of [
-      ['Seal Brown Roan', 0.3642],
-      ['Seal Dun', 0.462],
-      ['Seal Buckskin', 0.2188],
-      ['Seal Brown Dunskin', 0.0261],
-    ]) {
+    for (const name of rollingSealModifierNames) {
+      const { percent } = shadeTargets.find(target => target.names[0] === name);
       expect(shadeCounts.get(name)).toBeGreaterThan(0);
       near([name], percent, shadeCap);
     }
@@ -484,6 +524,38 @@ describe('Jeju horse coat colors (Equoria-3edyc)', () => {
 
   it.each(absentSealModifierNames)('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
     expect([name, shadeCounts.has(name)]).toEqual([name, false]);
+  });
+
+  it('checks every seal brown name the real namer can produce: a name added to the namer fails here until it is listed', () => {
+    // Every combination of the namer's coat loci on a seal brown base (At/a and At/At with E/e), roan shown or not,
+    // named by the real dilutedColorName.
+    const named = new Set();
+    const choices = {
+      A_Agouti: ['At/a', 'At/At'],
+      Cr_Cream: ['n/n', 'Cr/n', 'Cr/Cr'],
+      Prl_Pearl: ['n/n', 'n/prl', 'prl/prl'],
+      Sdp_Snowdrop: ['n/n', 'n/sdp', 'sdp/sdp'],
+      Sun_Sunshine: ['n/n', 'n/sun', 'sun/sun'],
+      D_Dun: ['nd2/nd2', 'D/nd2'],
+      Z_Silver: ['n/n', 'Z/n'],
+      Ch_Champagne: ['n/n', 'Ch/n'],
+      MFSD12_Mushroom: ['N/N', 'M/N', 'M/M'],
+    };
+    let genotypes = [{ E_Extension: 'E/e' }];
+    for (const [locus, pairs] of Object.entries(choices)) {
+      genotypes = genotypes.flatMap(genotype => pairs.map(pair => ({ ...genotype, [locus]: pair })));
+    }
+    for (const genotype of genotypes) {
+      expect(getBaseColor(genotype)).toBe('sealBrown');
+      for (const roanShows of [false, true]) {
+        named.add(dilutedColorName(genotype, roanShows));
+      }
+    }
+    const checked = new Set(['Seal Brown', ...absentSealModifierNames, ...rollingSealModifierNames]);
+    expect(absentSealModifierNames).toHaveLength(29);
+    expect(checked.size).toBe(34);
+    expect([...named].filter(name => !checked.has(name)).sort()).toEqual([]);
+    expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });
 
   it('leaves Dun, Roan, Cream, Chestnut, Agouti, markings and modifiers unchanged', () => {

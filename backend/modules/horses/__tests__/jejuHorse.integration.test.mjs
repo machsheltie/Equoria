@@ -1,6 +1,6 @@
 /**
  * Jeju horse against the real database (Equoria-3edyc, Q-DESK-682 B): one breed data set. The database row is the
- * seed file; migration 20261217820000 turns the prior row into the seed, run twice. Real DB (equoria_test or its
+ * seed file; migration 20261217930000 turns the prior row into the seed, run twice. Real DB (equoria_test or its
  * private lane), no mocks.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
