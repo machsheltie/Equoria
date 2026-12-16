@@ -9,9 +9,11 @@
  *     conformation score per duplicate ancestor within FIVE generations; the
  *     same step for parent-child and full-sibling matings. No cap.
  *
- * A duplicate ancestor is every appearance of a horse beyond its first in the
- * printed pedigree (parents = generation 1), so a horse in three slots is two
- * duplicates, and the recorded parents of a shared ancestor count too.
+ * Q-DESK-819 A (2026-12-16): only the shared horse itself is a duplicate, not
+ * the horses behind it. Half-siblings are 1 duplicate and full siblings 2,
+ * whatever depth the pedigree has. The parents are generation 1; a horse seen
+ * again counts once per extra appearance, and its ancestors are not walked
+ * again behind the repeat. A horse genuinely in three separate slots is two.
  *
  * Real database, real foaling service, no mocks. Founders have no parents.
  */
@@ -24,7 +26,8 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
-import { resolveFoalInbreeding } from '../services/foalInbreeding.mjs';
+import { pedigreeAppearances, resolveFoalInbreeding } from '../services/foalInbreeding.mjs';
+import { fetchPedigreeGraph } from '../services/pedigreeWalker.mjs';
 import { createFoalFromPregnancy } from '../services/foalingService.mjs';
 import { generateInheritedConformationScores } from '../services/conformationService.mjs';
 import { horseStatNames } from '../services/foalLineageStatBonus.mjs';
@@ -74,6 +77,16 @@ async function horse(key, sex, parents = {}, extra = {}) {
 
 /** A breeding-ready parent: every stat 100, fixed conformation, no traits. */
 const parentFacts = { ...allStats(100), conformationScores: parentConformation };
+
+/** A horse with a complete pedigree `above` generations behind it, every slot a distinct horse. */
+async function tree(key, sex, above) {
+  if (above === 0) {
+    return horse(key, sex);
+  }
+  const sire = await tree(`${key}s`, 'Stallion', above - 1);
+  const dam = await tree(`${key}d`, 'Mare', above - 1);
+  return horse(key, sex, { sire, dam });
+}
 
 /** Put `dam` in foal to `sire`, healthy (vetted and fed today), unfed in pregnancy. */
 async function inFoal(dam, sire) {
@@ -141,6 +154,11 @@ beforeAll(async () => {
   await horse('S2', 'Stallion', { sire: h.G2, dam: h.B });
   await horse('M2', 'Mare', { sire: h.G2, dam: h.C });
 
+  // B2: half-siblings by G2, and GP1 (G2's sire) also stands independently as
+  // the dam's maternal grandsire.
+  await horse('D10', 'Mare', { sire: h.GP1, dam: h.C });
+  await horse('M10', 'Mare', { sire: h.G2, dam: h.D10 });
+
   // C: full siblings. D: sire bred to his own daughter.
   await horse('S3', 'Stallion', { sire: h.G, dam: h.B });
   await horse('M3', 'Mare', { sire: h.G, dam: h.B });
@@ -174,10 +192,21 @@ beforeAll(async () => {
   await horse('S7', 'Stallion', { sire: sireLine });
   await horse('M7', 'Mare', { sire: damLine });
 
+  // I: complete five-generation pedigrees (62 slots). X8, A8 and B8 each carry
+  // three generations behind them, so they and their ancestors fill
+  // generations 2-5. S8 x M8 are half-siblings by X8; S9 x M9 full siblings.
+  await tree('X8', 'Stallion', 3);
+  await tree('A8', 'Mare', 3);
+  await tree('B8', 'Mare', 3);
+  await horse('S8', 'Stallion', { sire: h.X8, dam: h.A8 }, parentFacts);
+  await horse('M8', 'Mare', { sire: h.X8, dam: h.B8 }, parentFacts);
+  await horse('S9', 'Stallion', { sire: h.X8, dam: h.A8 }, parentFacts);
+  await horse('M9', 'Mare', { sire: h.X8, dam: h.A8 }, parentFacts);
+
   // H: unrelated parents.
   await horse('U1', 'Stallion', {}, parentFacts);
   await horse('U2', 'Mare', {}, parentFacts);
-}, 120_000);
+}, 300_000);
 
 afterAll(() => cleanup.run(), 60_000);
 
@@ -194,18 +223,24 @@ describe('duplicate ancestors in a real pedigree (BRE-04)', () => {
     expect(await counts('S', 'M')).toEqual({ fragileDuplicates: 1, penaltyDuplicates: 1 });
   });
 
-  it("a shared grandsire's recorded parents count too: three duplicates", async () => {
-    expect(await counts('S2', 'M2')).toEqual({ fragileDuplicates: 3, penaltyDuplicates: 3 });
+  it("a shared grandsire's recorded parents add nothing: one duplicate (Q-DESK-819 A)", async () => {
+    expect(await counts('S2', 'M2')).toEqual({ fragileDuplicates: 1, penaltyDuplicates: 1 });
+  });
+
+  it("a shared grandsire's sire who also stands in a third branch counts once more: two", async () => {
+    // G2 repeats (1). GP1 is behind the first G2 and is the dam's maternal
+    // grandsire (1). GP2, behind G2 only, adds nothing.
+    expect(await counts('S2', 'M10')).toEqual({ fragileDuplicates: 2, penaltyDuplicates: 2 });
   });
 
   it('full siblings share both founder parents: two duplicates', async () => {
     expect(await counts('S3', 'M3')).toEqual({ fragileDuplicates: 2, penaltyDuplicates: 2 });
   });
 
-  it('a sire bred to his daughter: he and both his founder parents appear twice', async () => {
-    // S is sire (gen 1) and the dam's sire (gen 2); S's parents G and B appear at
-    // gens 2 and 3. C is only the dam's dam. So S, G and B: three duplicates.
-    expect(await counts('S', 'M4')).toEqual({ fragileDuplicates: 3, penaltyDuplicates: 3 });
+  it('a sire bred to his daughter: one duplicate, the sire himself (Q-DESK-819 A)', async () => {
+    // S is the sire (gen 1) and the dam's sire (gen 2). His parents G and B,
+    // behind the repeat, add nothing.
+    expect(await counts('S', 'M4')).toEqual({ fragileDuplicates: 1, penaltyDuplicates: 1 });
   });
 
   it('a horse in three slots is two duplicates (each appearance beyond the first counts once)', async () => {
@@ -218,6 +253,19 @@ describe('duplicate ancestors in a real pedigree (BRE-04)', () => {
 
   it('a duplicate at generation 6 counts for neither', async () => {
     expect(await counts('S7', 'M7')).toEqual({ fragileDuplicates: 0, penaltyDuplicates: 0 });
+  });
+
+  it('half-siblings with complete five-generation pedigrees: one duplicate (Q-DESK-819 A)', async () => {
+    // The pedigree really is complete: 47 distinct horses reach generation 5.
+    const graph = await fetchPedigreeGraph([h.S8.id, h.M8.id], 5);
+    const appearances = pedigreeAppearances(graph, h.S8.id, h.M8.id, 5);
+    expect(new Set(appearances.map(a => a.id)).size).toBe(47);
+    expect(Math.max(...appearances.map(a => a.generation))).toBe(5);
+    expect(await counts('S8', 'M8')).toEqual({ fragileDuplicates: 1, penaltyDuplicates: 1 });
+  });
+
+  it('full siblings with complete five-generation pedigrees: two duplicates (Q-DESK-819 A)', async () => {
+    expect(await counts('S9', 'M9')).toEqual({ fragileDuplicates: 2, penaltyDuplicates: 2 });
   });
 
   it('unrelated parents have no duplicate', async () => {
@@ -260,6 +308,35 @@ describe('foaling an inbred pair', () => {
       expect(born[stat]).toBe(99);
     }
     const baseline = baselineConformation(13);
+    for (const region of regions) {
+      expect(born.conformationScores[region]).toBe(minusPercent(baseline[region], 1));
+    }
+  }, 60_000);
+
+  it('deep full siblings: Fragile at 10% (roll 0.09) and every stat and score loses 2%', async () => {
+    await inFoal(h.M9, h.S9);
+    const { foal: born, breedingAnalysis } = await foal(h.M9, 0.09, 15);
+    expect(breedingAnalysis.inbreeding).toEqual({ fragileDuplicates: 2, penaltyDuplicates: 2 });
+    expect(born.epigeneticModifiers.hidden).toContain('fragile');
+    for (const stat of horseStatNames) {
+      expect(born[stat]).toBe(98); // 100 less 2%
+    }
+    const baseline = baselineConformation(15);
+    for (const region of regions) {
+      expect(born.conformationScores[region]).toBe(minusPercent(baseline[region], 2));
+    }
+  }, 60_000);
+
+  it('deep half-siblings: a roll of 0.05 gives no Fragile; every stat loses 1%', async () => {
+    await inFoal(h.M8, h.S8);
+    const { foal: born, breedingAnalysis } = await foal(h.M8, 0.05, 16);
+    expect(breedingAnalysis.inbreeding).toEqual({ fragileDuplicates: 1, penaltyDuplicates: 1 });
+    const traits = born.epigeneticModifiers;
+    expect([...traits.positive, ...traits.negative, ...traits.hidden, ...traits.dormant]).not.toContain('fragile');
+    for (const stat of horseStatNames) {
+      expect(born[stat]).toBe(99);
+    }
+    const baseline = baselineConformation(16);
     for (const region of regions) {
       expect(born.conformationScores[region]).toBe(minusPercent(baseline[region], 1));
     }

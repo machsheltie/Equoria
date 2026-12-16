@@ -2700,7 +2700,7 @@ Disposition: Include or reload maternal modifiers and exercise the actual schedu
 
 ### BRE-04 [P1] Birth ancestry deduplication disables duplicate-ancestor penalties
 
-**Status 2026-12-16: Done on bead/Equoria-jmxir.** foalInbreeding.mjs reads the pair's pedigree slot by slot (five generations) and counts each appearance of a horse beyond its first; foaling feeds the three-generation appearances to the Fragile roll (+5% per duplicate, BF-13) and applies 1% per duplicate within five generations to every stat and conformation score (Q-DESK-815). gatherLineage still lists each ancestor once for the lineage stat bonus. Real-pedigree tests: foalInbreeding.integration.test.mjs. (Was: Open 2026-10-28, gatherLineage must report repeat ancestors.)
+**Status 2026-12-16: Done on bead/Equoria-jmxir.** foalInbreeding.mjs walks the pair's pedigree generation by generation (five generations) and counts each further appearance of a horse as one duplicate, never walking behind a repeat (Q-DESK-819 A: only the shared horse itself counts; half-siblings 1, full siblings 2); foaling feeds the three-generation appearances to the Fragile roll (+5% per duplicate, BF-13) and applies 1% per duplicate within five generations to every stat and conformation score (Q-DESK-815). gatherLineage still lists each ancestor once for the lineage stat bonus. Real-pedigree tests: foalInbreeding.integration.test.mjs. (Was: Open 2026-10-28, gatherLineage must report repeat ancestors.)
 
 Evidence locations: `backend/modules/horses/services/foalingService.mjs:171`; `backend/utils/applyEpigeneticTraitsAtBirth.mjs:303`.
 

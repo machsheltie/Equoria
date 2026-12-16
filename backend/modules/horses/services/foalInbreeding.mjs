@@ -11,17 +11,22 @@
  *     1 percent of each stat and each conformation score for every duplicate
  *     ancestor within FIVE generations, the same step for parent-child and
  *     full-sibling matings as for any other duplicate ancestor. No cap.
+ *   - Q-DESK-819 A (2026-12-16): only the shared horse itself is a duplicate,
+ *     never the horses behind it. Half-siblings are 1 duplicate, full siblings
+ *     2, whatever depth the pedigree has.
  *
- * Counting. The pedigree is read as printed: the parents are generation 1, the
- * grandparents generation 2, and so on, and an ancestor is placed in EVERY slot
- * it fills (two parents, four grandparents ... 62 slots over five generations).
- * A duplicate ancestor is every appearance of a horse beyond its first within
- * the window: a horse in two slots is one duplicate, in three slots two. The
- * ancestors of a shared ancestor fill several slots too, so each of them counts
- * as well (a shared grandsire with recorded parents is three duplicates within
- * three generations). The earlier walk (gatherLineage) lists each horse once,
- * so it could never show a duplicate (BRE-04); the lineage stat bonus keeps
- * reading that walk, where each ancestor counts once by its own ruling.
+ * Counting. The parents are generation 1, the grandparents generation 2, and
+ * so on. The pedigree is walked generation by generation (nearest first), so a
+ * horse's first appearance is its nearest one. Each further appearance of a
+ * horse within the window is one duplicate, and the walk does not go behind a
+ * repeated appearance: its ancestors were walked at the first appearance, so
+ * they never add duplicates through the repeat. A horse that genuinely stands
+ * in three separate places (not explained by a repeat below it) is two
+ * duplicates; an ancestor of a shared horse that also stands in an unrelated
+ * branch counts once more. So a sire bred to his own daughter is 1 duplicate
+ * (the sire). The earlier walk (gatherLineage) lists each horse once, so it
+ * could never show a duplicate (BRE-04); the lineage stat bonus keeps reading
+ * that walk, where each ancestor counts once by its own ruling.
  *
  * Rounding: stats and conformation scores are whole numbers. The penalty takes
  * off the duplicate count's percentage of the score, rounded to the nearest
@@ -44,9 +49,12 @@ export const penaltyWindowGenerations = 5;
 export const penaltyPercentPerDuplicate = 1;
 
 /**
- * Every pedigree slot a sire x dam foal's ancestors fill, up to `generations`
- * (parents = generation 1). Pure: reads an already-fetched graph. A horse is
- * listed once for each slot it fills; ids absent from the graph are skipped.
+ * The ancestor appearances of a sire x dam foal that count, up to `generations`
+ * (parents = generation 1), nearest generation first. Pure: reads an
+ * already-fetched graph. A horse is listed at each slot it reaches, but the
+ * walk stops behind a repeated appearance (Q-DESK-819 A): only the first,
+ * nearest appearance of a horse leads on to its parents. Ids absent from the
+ * graph are skipped.
  *
  * @param {Map<number, {id:number,sireId:number|null,damId:number|null}>} graph
  * @param {number} sireId
@@ -56,26 +64,31 @@ export const penaltyPercentPerDuplicate = 1;
  */
 export function pedigreeAppearances(graph, sireId, damId, generations) {
   const appearances = [];
-  const visit = (id, generation) => {
-    if (!id || generation > generations) {
-      return;
+  const walked = new Set();
+  let frontier = [sireId, damId];
+  for (let generation = 1; generation <= generations && frontier.length > 0; generation += 1) {
+    const next = [];
+    for (const id of frontier) {
+      const row = id ? graph.get(id) : undefined;
+      if (!row) {
+        continue;
+      }
+      appearances.push({ id, generation });
+      if (walked.has(id)) {
+        continue; // a repeat: its ancestors were walked at its nearer first appearance
+      }
+      walked.add(id);
+      next.push(row.sireId, row.damId);
     }
-    const row = graph.get(id);
-    if (!row) {
-      return;
-    }
-    appearances.push({ id, generation });
-    visit(row.sireId, generation + 1);
-    visit(row.damId, generation + 1);
-  };
-  visit(sireId, 1);
-  visit(damId, 1);
+    frontier = next;
+  }
   return appearances;
 }
 
 /**
  * Duplicate ancestors among the appearances within `generations`: each
- * appearance of a horse beyond its first counts once.
+ * appearance of a horse beyond its first counts once. Fed by
+ * pedigreeAppearances, which already leaves out the horses behind a repeat.
  *
  * @param {Array<{id:number, generation:number}>} appearances
  * @param {number} generations

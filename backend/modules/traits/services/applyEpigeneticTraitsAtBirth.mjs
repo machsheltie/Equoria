@@ -16,9 +16,10 @@
  *     + 60% peopleTrusting bonus.
  *   Stage 2 — inbreeding → fragile: +5% per duplicate ancestor within three
  *     generations (bible 08; owner rulings BF-13 / BF-13-FINAL 2026-12-04),
- *     with the mare-health multiplier below. `lineage` lists every ancestor
- *     appearance in that window (modules/horses/services/foalInbreeding.mjs);
- *     each appearance of a horse beyond its first is one duplicate. Replaced
+ *     with the mare-health multiplier below. `lineage` lists the ancestor
+ *     appearances in that window as modules/horses/services/foalInbreeding.mjs
+ *     walks them (the horses behind a repeated appearance left out, Q-DESK-819
+ *     A); each appearance of a horse beyond its first is one duplicate. Replaced
  *     the unruled severity bands (25% / 50% / 80% by the most repeats of one
  *     horse). Fragile comes from inbreeding only, never from missed feeds.
  *   (The old Stage 3 gave a 70% lineage "disciplineAffinity<Discipline>" trait. Owner
@@ -132,8 +133,8 @@ function stateOnParent(parent, trait) {
  *
  * @param {Object} params
  * @param {Object} params.mare - Mare object (bondScore, ...)
- * @param {Array}  params.lineage - every ancestor appearance within three generations
- *   (`{ id }`, a horse once per pedigree slot it fills): the inbreeding count
+ * @param {Array}  params.lineage - ancestor appearances within three generations
+ *   (`{ id }`, a horse once per slot it fills, none behind a repeat): the inbreeding count
  * @param {number} params.feedQuality - 0-100
  * @param {number} [params.negativeRollMultiplier] - mare-health multiplier on every negative roll (default 1)
  * @param {number} [params.positiveInheritanceBonus] - pregnancy feed bonus in [0, 1] added to each positive parent-trait inheritance roll (Equoria-6euf8 / BF-13; default 0)

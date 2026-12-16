@@ -229,7 +229,7 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
   const negativeRollMultiplier = negativeTraitChanceMultiplier(damHealthGrade);
   const epigeneticTraits = applyEpigeneticTraitsAtBirth({
     mare: mareStats,
-    lineage: inbreeding.fragileWindowAppearances, // every slot, so repeats show (BRE-04)
+    lineage: inbreeding.fragileWindowAppearances, // repeats show (BRE-04), nothing behind them (Q-DESK-819 A)
     feedQuality,
     negativeRollMultiplier,
     positiveInheritanceBonus: positiveChance / 100,

@@ -9,7 +9,8 @@
  * Old contract (unruled): any repeat gave a severity band, 25% (one horse twice),
  * 50% (three times) or 80% (four or more), whatever the number of duplicates.
  *
- * `lineage` lists every ancestor appearance in the three-generation window; a
+ * `lineage` lists the ancestor appearances in the three-generation window as
+ * foalInbreeding.mjs walks them (nothing behind a repeat, Q-DESK-819 A); a
  * horse in three slots is two duplicates (each appearance beyond the first
  * counts once). Pure function, injected rng; no mocks. With no parent traits
  * and no well-kept-mare roll, the Fragile roll is the only draw.
