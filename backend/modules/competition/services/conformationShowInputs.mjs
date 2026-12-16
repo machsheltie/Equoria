@@ -139,7 +139,7 @@ function distinctDaysByHorse(rows, keep) {
  * Eastern dates in the 7 before the scheduled run with any "Groom horse" press
  * for that horse, by any groom.
  */
-async function turnoutDaysByHorse(tx, horseIds, closeDate) {
+export async function turnoutDaysByHorse(tx, horseIds, closeDate) {
   const { firstDayIndex, lastDayIndex } = turnoutWindowDayIndexes(closeDate);
   const rows = await tx.groomInteraction.findMany({
     where: {

@@ -222,9 +222,9 @@ export function scoreShowEntries({
   );
   const scored = entries.map((entry, entryIndex) => {
     const h = entry.horse;
-    // Q-DESK-450: the Parade settlement path still calls this scorer, but a
-    // horse's normal traits must reach only ridden scores. Conformation uses
-    // its separately ruled groom-handling scorer.
+    // Q-DESK-450: a horse's normal traits reach only ridden scores. Parades use
+    // their own scorer (paradeShowScoring.mjs, Equoria-bb4i2) and Conformation its
+    // groom-handling scorer; this gate keeps any other caller trait-free too.
     const traitModifiers = riddenShow ? h.epigeneticModifiers : null;
     // Equoria-507mt: stat columns are NOT NULL at the schema layer
     // (migration 20260530130000_507mt_horse_stats_nonnull). The prior

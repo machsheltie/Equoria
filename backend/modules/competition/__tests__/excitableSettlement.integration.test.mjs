@@ -231,8 +231,10 @@ describe('conformation and parade never use Excitable (Q-DESK-450)', () => {
     const active = await makeHorse('pa', activeExcitable());
     const parade = await runShow('Dressage', [plain, active], 'parade');
     expect(Number(parade.get(active.id).score)).toBe(Number(parade.get(plain.id).score));
-    expect(parade.get(active.id).scoreInputs).toMatchObject({ excitablePercent: 0 });
-    expect(parade.get(plain.id).scoreInputs).toMatchObject({ excitablePercent: 0 });
+    // Equoria-bb4i2: was a recorded 0 from the ridden scorer; a Parade now has its own scorer
+    // with no trait term at all (Q-DESK-450, Q-DESK-549).
+    expect(parade.get(active.id).scoreInputs).not.toHaveProperty('excitablePercent');
+    expect(parade.get(plain.id).scoreInputs).not.toHaveProperty('excitablePercent');
 
     const ridden = await runShow('Dressage', [plain, active]);
     expect(ridden.get(active.id).scoreInputs).toMatchObject({ excitablePercent: -3 });

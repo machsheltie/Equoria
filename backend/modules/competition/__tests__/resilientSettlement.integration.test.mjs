@@ -228,7 +228,11 @@ describe('Resilient at overnight settlement (Equoria-2014i)', () => {
     const byHorse = await runShow('Eventing', [horses.paradeResilient, horses.paradeControl], 'parade');
     const resilient = byHorse.get(horses.paradeResilient.id);
     const control = byHorse.get(horses.paradeControl.id);
-    expect(resilient.scoreInputs).toMatchObject({ fragilePercent: 0, excitablePercent: 0, resilientCancelled: null });
+    // Equoria-bb4i2: was recorded 0s from the ridden scorer; a Parade now has its own scorer
+    // with no trait penalty or Resilient term at all (Q-DESK-450, Q-DESK-549).
+    for (const term of ['fragilePercent', 'excitablePercent', 'resilientCancelled']) {
+      expect(resilient.scoreInputs).not.toHaveProperty(term);
+    }
     expect(Number(resilient.score)).toBe(Number(control.score));
   }, 60000);
 

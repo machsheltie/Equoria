@@ -187,7 +187,10 @@ describe('Confident at overnight settlement (Equoria-dmuf0)', () => {
     const byHorse = await runShow('Dressage', [horses.paradeNervousPlain, horses.paradeNervousActive], 'parade');
     const plain = byHorse.get(horses.paradeNervousPlain.id);
     const confident = byHorse.get(horses.paradeNervousActive.id);
-    expect(confident.scoreInputs).toMatchObject({ temperamentPercent: -5, matrixTemperamentPercent: -5 });
+    // Equoria-bb4i2: was the ridden matrix's -5 recorded on the Parade; a Parade now has its own
+    // scorer and temperament row (Q-DESK-463: Nervous = 0 of 20), with no ridden matrix term.
+    expect(confident.scoreInputs).toMatchObject({ temperamentPoints: 0 });
+    expect(confident.scoreInputs).not.toHaveProperty('temperamentPercent');
     expect(Number(confident.score)).toBe(Number(plain.score));
   }, 60000);
 

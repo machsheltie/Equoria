@@ -8,6 +8,8 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { ensureGrowthProfileTx } from '../../../services/staffGrowthService.mjs';
 import { rankScoredEntries, scoreShowEntries } from '../services/competitionScoring.mjs';
+import { turnoutDaysByHorse } from '../services/conformationShowInputs.mjs';
+import { scoreParadeEntries } from '../services/paradeShowScoring.mjs';
 
 /**
  * The horse fields the ridden scorer (scoreShowEntries) reads: every stat a
@@ -46,6 +48,9 @@ export const scoringHorseSelect = {
   // A rider's hidden breed and trait items read the breed and the shown traits (q331).
   breedId: true,
   epigeneticModifiers: true,
+  // A Parade reads conformation and gaits instead of discipline stats (Equoria-bb4i2).
+  conformationScores: true,
+  gaitScores: true,
   disciplineScores: true,
   tack: true,
   age: true,
@@ -72,6 +77,10 @@ export async function scoreOrdering(show, entries, scoreRng, now) {
       })
     : [];
   const assignmentByHorseId = new Map(riderAssignments.map(ra => [ra.horseId, ra]));
+
+  if (show.showType === 'parade') {
+    return paradeOrdering(show, entries, assignmentByHorseId, scoreRng, now);
+  }
 
   // The riders' hidden growth items (owner ruling q331). A rider hired before growth
   // existed gets its profile drawn here, as every other reader does.
@@ -104,4 +113,43 @@ export async function scoreOrdering(show, entries, scoreRng, now) {
       scoreInputs: breakdown,
     }),
   );
+}
+
+/**
+ * A Parade's ordering (Equoria-bb4i2): its own scorer, never scoreShowEntries, so no
+ * rider growth item, riding tack, training value or horse trait reaches it (Q-DESK-450,
+ * Q-DESK-549, Q-DESK-625). The rider assigned on run night counts (Q-DESK-627) and is
+ * staged as riderId, so the Parade counts toward that rider's growth like any ridden
+ * show (Q-DESK-626). Each tie re-roll is stored with the entry's inputs (design C-17).
+ */
+async function paradeOrdering(show, entries, assignmentByHorseId, scoreRng, now) {
+  const groomedDays = await turnoutDaysByHorse(
+    prisma,
+    entries.map(e => e.horseId),
+    show.closeDate,
+  );
+  const scored = scoreParadeEntries({
+    show,
+    entries,
+    assignmentByHorseId,
+    groomedDaysByHorseId: new Map([...groomedDays].map(([horseId, days]) => [horseId, days.size])),
+    now,
+    ...(scoreRng ? { rng: scoreRng } : {}),
+  });
+  const tieRolls = new Map();
+  const ranked = rankScoredEntries(scored, scoreRng ?? Math.random, ({ horseId, round, roll }) => {
+    if (!tieRolls.has(horseId)) {
+      tieRolls.set(horseId, []);
+    }
+    tieRolls.get(horseId).push({ round, roll });
+  });
+  return ranked.map(({ entry, score, assignment, breakdown }, i) => ({
+    horseId: entry.horseId,
+    userId: entry.userId,
+    horseName: entry.horse?.name ?? null,
+    score,
+    placement: i + 1,
+    riderId: assignment?.riderId ?? null,
+    scoreInputs: { ...breakdown, tieRolls: tieRolls.get(entry.horseId) ?? [] },
+  }));
 }

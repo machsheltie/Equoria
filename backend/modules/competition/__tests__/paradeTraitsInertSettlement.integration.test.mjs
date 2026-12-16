@@ -216,61 +216,65 @@ const zeroTraitInputs = {
   excitablePercent: 0,
 };
 
+// Equoria-bb4i2 (owner rulings Q-DESK-549/550/625/627, Presentation scoring design section
+// 3): the old contract here was "a Parade runs the ridden scorer and records each trait term
+// as 0, so trait horses' stored inputs equal a plain horse's". Parades now have their own
+// scorer, which has no trait, rider-item, Heart, tack or rider-percentage term at all, and
+// stores the run-night rider and the entry's tie re-rolls (design C-17). The contract kept:
+// a trait never changes a Parade score, and nothing ridden-only appears in its inputs.
+const riddenOnlyTerms = [
+  'fragilePercent',
+  'biddablePercent',
+  'competitivePercent',
+  'excitablePercent',
+  'bravePercent',
+  'riderItemPoints',
+  'rolledLuckPercent',
+  'riderPercent',
+  'tackPoints',
+  'trainingPoints',
+];
+/** The stored Parade inputs without what belongs to the entry rather than the horse. */
+const paradeInputs = ({ riderId: _rider, tieRolls: _ties, ...inputs }) => inputs;
+
+function expectSameParadeScore(traitRow, plainRow) {
+  for (const term of riddenOnlyTerms) {
+    expect(traitRow.scoreInputs).not.toHaveProperty(term);
+  }
+  expect(traitRow.scoreInputs.version).toBe('paradeShow-bb4i2-v1');
+  expect(Number(traitRow.score)).toBe(Number(plainRow.score));
+  expect(paradeInputs(traitRow.scoreInputs)).toEqual(paradeInputs(plainRow.scoreInputs));
+}
+
 describe('parade shows carrying a ridden discipline name never apply trait effects (Q-DESK-450, Equoria-tm61p)', () => {
-  it('Fragile records 0 and matches plain on a parade show carrying Eventing', () => {
-    const plain = parade.get(horses.plain.id);
-    const fragile = parade.get(horses.fragile.id);
-    expect(fragile.scoreInputs).toMatchObject(zeroTraitInputs);
-    expect(Number(fragile.score)).toBe(Number(plain.score));
-    expect(fragile.scoreInputs).toEqual(plain.scoreInputs);
+  it('Fragile has no term and matches plain on a parade show carrying Eventing', () => {
+    expectSameParadeScore(parade.get(horses.fragile.id), parade.get(horses.plain.id));
   });
 
-  it('Biddable records 0 and matches plain on a parade show carrying Eventing', () => {
-    const plain = parade.get(horses.plain.id);
-    const biddable = parade.get(horses.biddable.id);
-    expect(biddable.scoreInputs).toMatchObject(zeroTraitInputs);
-    expect(Number(biddable.score)).toBe(Number(plain.score));
-    expect(biddable.scoreInputs).toEqual(plain.scoreInputs);
+  it('Biddable has no term and matches plain on a parade show carrying Eventing', () => {
+    expectSameParadeScore(parade.get(horses.biddable.id), parade.get(horses.plain.id));
   });
 
-  it('Competitive with a Competitive rider records 0 and matches plain with the same rider on a parade show carrying Eventing', () => {
-    const plainComp = parade.get(horses.plainCompRider.id);
-    const competitive = parade.get(horses.competitive.id);
-    expect(competitive.scoreInputs).toMatchObject(zeroTraitInputs);
-    expect(Number(competitive.score)).toBe(Number(plainComp.score));
-    expect(competitive.scoreInputs).toEqual(plainComp.scoreInputs);
+  it('Competitive with a Competitive rider has no term and matches plain with the same rider on a parade show carrying Eventing', () => {
+    expectSameParadeScore(parade.get(horses.competitive.id), parade.get(horses.plainCompRider.id));
   });
 
-  it('Excitable records 0 and matches plain on a parade show carrying Eventing', () => {
-    const plain = parade.get(horses.plain.id);
-    const excitable = parade.get(horses.excitable.id);
-    expect(excitable.scoreInputs).toMatchObject(zeroTraitInputs);
-    expect(Number(excitable.score)).toBe(Number(plain.score));
-    expect(excitable.scoreInputs).toEqual(plain.scoreInputs);
+  it('Excitable has no term and matches plain on a parade show carrying Eventing', () => {
+    expectSameParadeScore(parade.get(horses.excitable.id), parade.get(horses.plain.id));
   });
 
-  it('a horse carrying all four traits with a Competitive rider records 0 for all four on a parade show carrying Eventing', () => {
-    const plainComp = parade.get(horses.plainCompRider.id);
-    const allFour = parade.get(horses.allFour.id);
-    expect(allFour.scoreInputs).toMatchObject(zeroTraitInputs);
-    expect(Number(allFour.score)).toBe(Number(plainComp.score));
-    expect(allFour.scoreInputs).toEqual(plainComp.scoreInputs);
+  it('a horse carrying all four traits with a Competitive rider has none of the four terms on a parade show carrying Eventing', () => {
+    expectSameParadeScore(parade.get(horses.allFour.id), parade.get(horses.plainCompRider.id));
   });
 
   it("Heart does not floor a parade's luck roll", () => {
-    const plain = parade.get(horses.plain.id);
     const heart = parade.get(horses.heart.id);
-    expect(heart.scoreInputs).toMatchObject({ rolledLuckPercent: 1, luckPercent: 1 });
-    expect(Number(heart.score)).toBe(Number(plain.score));
-    expect(heart.scoreInputs).toEqual(plain.scoreInputs);
+    expect(heart.scoreInputs).toMatchObject({ luckPercent: 1 });
+    expectSameParadeScore(heart, parade.get(horses.plain.id));
   });
 
   it("a rider's trait item does not match a horse trait in a parade", () => {
-    const plain = parade.get(horses.plainTraitRider.id);
-    const brave = parade.get(horses.braveTraitRider.id);
-    expect(brave.scoreInputs).toMatchObject({ bravePercent: 0, riderItemPoints: 0 });
-    expect(Number(brave.score)).toBe(Number(plain.score));
-    expect(brave.scoreInputs).toEqual(plain.scoreInputs);
+    expectSameParadeScore(parade.get(horses.braveTraitRider.id), parade.get(horses.plainTraitRider.id));
   });
 });
 
