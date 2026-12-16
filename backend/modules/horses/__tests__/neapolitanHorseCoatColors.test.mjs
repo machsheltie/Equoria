@@ -1,19 +1,20 @@
 /**
- * Neapolitan horse coat colors (Equoria-azbku). The bead's targets, as shares of the whole
- * generated breed (game estimates for the modern registry identity, never observations, never
- * shown to players):
- *   Bay 40%       Standard 19.6, Golden 3.6, Blood 4.8, Copper 3.6, Mahogany 6.4, Honey 2, Wild 0
+ * Neapolitan horse coat colors (Equoria-azbku, corrected by Equoria-yygpm, Q-DESK-682 B). Old contract: Bay 40, Black 30,
+ * Chestnut 20, Gray 10 (e/e 0.2222, a/a 0.4286). New contract: Bay 45, Black 30, Chestnut 15, Gray 10 (e/e 0.1667, a/a 0.4):
+ * one 5-point step from Chestnut to Bay, in the direction the Equinbio field sample (18 animals, all Bay) and ConSDABI
+ * (deep/burnt Chestnut) show, never a quoted number. Shares of the whole generated breed (game estimates, never shown to players):
+ *   Bay 45%       Standard 22.05, Golden 4.05, Blood 5.4, Copper 4.05, Mahogany 7.2, Honey 2.25, Wild 0 (before seal brown)
  *   Black 30%     Nonfading 23.1, Fading 6.9
- *   Chestnut 20%  Standard 5.8, Red 6.4, Light 2.2, Golden 1.4, Dark 3 + Liver 1.2
+ *   Chestnut 15%  Standard 4.35, Red 4.8, Light 1.65, Golden 1.05, Dark 2.1 + Liver 1.05
  *   Gray 10%
- * Representation, solved in order: gray G/g 0.10 (gray hides the base coat), then e/e = 20/90 gives
- * the chestnut share of the other 90, then a/a = 30/70 of the non-chestnut remainder gives black.
+ * Representation, solved in order: gray G/g 0.10 (gray hides the base coat), then e/e = 15/90 gives
+ * the chestnut share of the other 90, then a/a = 30/75 of the non-chestnut remainder gives black.
  * No roan, dun, cream or pinto. Dark Chestnut never rolls on its own: the engine names it Liver
- * Chestnut by genotype, so the two are tested together (4.2).
+ * Chestnut by genotype, so the two are tested together (3.15).
  * The seal brown ruling (Q-DESK-672) puts At in the A allele split (At/At and At/a name seal
  * brown). Seal brown is counted inside bay, as the bead's bay target includes it; the plain bay
  * shades are therefore the bead's shares times the share of the bay family that stays plain bay
- * (bayKept, 0.4762 / 0.5714 from the seed weights, checked below).
+ * (bayKept, 0.836 of the bay family from the seed weights, checked below).
  *
  * Phenotype rolls use a seeded stream of their own, never the genotype stream, so every run checks
  * the same sample. Drives the real generator and color engine with the breed's real seed file profile.
@@ -51,26 +52,26 @@ const chestnutNames = [
   'Liver Chestnut',
 ];
 // Seal brown share of the bay family (At/At + At/a over every bay-capable genotype) and what stays plain bay.
-const bayKept = 0.8334;
-const bayTarget = 40;
+const bayKept = 0.836;
+const bayTarget = 45;
 const blackTarget = 30;
-const chestnutTarget = 20;
+const chestnutTarget = 15;
 
 // [label, coat names, percent of the whole breed, family, shade key, tolerance in points]
 const shadeRows = [
-  ['Standard Bay', ['Standard Bay'], 19.6 * bayKept, 'Bay', 'standard', 0.25],
-  ['Golden Bay', ['Golden Bay'], 3.6 * bayKept, 'Bay', 'light', 0.12],
-  ['Blood Bay', ['Blood Bay'], 4.8 * bayKept, 'Bay', 'blood', 0.12],
-  ['Copper Bay', ['Copper Bay'], 3.6 * bayKept, 'Bay', 'copper', 0.12],
-  ['Mahogany Bay', ['Mahogany Bay'], 6.4 * bayKept, 'Bay', 'dark', 0.15],
-  ['Honey Bay', ['Honey Bay'], 2 * bayKept, 'Bay', 'honey', 0.1],
+  ['Standard Bay', ['Standard Bay'], 22.05 * bayKept, 'Bay', 'standard', 0.25],
+  ['Golden Bay', ['Golden Bay'], 4.05 * bayKept, 'Bay', 'light', 0.12],
+  ['Blood Bay', ['Blood Bay'], 5.4 * bayKept, 'Bay', 'blood', 0.12],
+  ['Copper Bay', ['Copper Bay'], 4.05 * bayKept, 'Bay', 'copper', 0.12],
+  ['Mahogany Bay', ['Mahogany Bay'], 7.2 * bayKept, 'Bay', 'dark', 0.15],
+  ['Honey Bay', ['Honey Bay'], 2.25 * bayKept, 'Bay', 'honey', 0.1],
   ['Nonfading Black', ['Nonfading Black'], 23.1, 'Black', 'standard', 0.25],
   ['Fading Black', ['Fading Black'], 6.9, 'Black', 'faded', 0.2],
-  ['Standard Chestnut', ['Standard Chestnut'], 5.8, 'Chestnut', 'standard', 0.15],
-  ['Red Chestnut', ['Red Chestnut'], 6.4, 'Chestnut', 'medium', 0.15],
-  ['Light Chestnut', ['Light Chestnut'], 2.2, 'Chestnut', 'light', 0.1],
-  ['Golden Chestnut', ['Golden Chestnut'], 1.4, 'Chestnut', 'golden', 0.08],
-  ['Dark and Liver Chestnut', ['Dark Chestnut', 'Liver Chestnut'], 4.2, 'Chestnut', 'dark', 0.12],
+  ['Standard Chestnut', ['Standard Chestnut'], 4.35, 'Chestnut', 'standard', 0.15],
+  ['Red Chestnut', ['Red Chestnut'], 4.8, 'Chestnut', 'medium', 0.15],
+  ['Light Chestnut', ['Light Chestnut'], 1.65, 'Chestnut', 'light', 0.1],
+  ['Golden Chestnut', ['Golden Chestnut'], 1.05, 'Chestnut', 'golden', 0.08],
+  ['Dark and Liver Chestnut', ['Dark Chestnut', 'Liver Chestnut'], 3.15, 'Chestnut', 'dark', 0.12],
 ];
 
 describe('Neapolitan horse coat colors (Equoria-azbku)', () => {
@@ -113,7 +114,7 @@ describe('Neapolitan horse coat colors (Equoria-azbku)', () => {
     expect([...flags]).toEqual([]);
   });
 
-  it('rolls the families at the targets: bay 40 (seal brown inside), black 30, chestnut 20, gray 10', () => {
+  it('rolls the families at the targets: bay 45 (seal brown inside), black 30, chestnut 15, gray 10', () => {
     near([...bayNames, ...sealBrownNames], bayTarget, 0.3);
     near(blackNames, blackTarget, 0.3);
     near(chestnutNames, chestnutTarget, 0.25);
