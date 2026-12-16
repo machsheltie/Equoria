@@ -164,6 +164,7 @@ export const correctingMigrations = {
     'Yorkshire Coach Horse',
     'Yushu Horse',
   ],
+  '20261221240000_galician_markings': ['Galician horse'],
 };
 
 /** Breed name -> its correcting migration directories, oldest first (the order they run in). */

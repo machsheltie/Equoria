@@ -1,3 +1,6 @@
+-- White markings (Equoria-dg9cl, Q-DESK-783 A): the PURAGA breeding program asks for black or dark-pointed bay with little white, so the
+-- blaze and the per-leg chance each went one 5-point step lower: blaze 0.30 -> 0.25 (to no face white 0.18 -> 0.23) and legsGeneralProbability
+-- 0.60 -> 0.55. Other face values, leg type weights, the four-leg cap and every coat weight are unchanged.
 -- Equoria-pahw6. Galician horse (Cabalo de Pura Raza Galega, the Xunta-standardized Galician breed).
 -- The standard limits main-register coats to castana (black-point bay/brown) or black; the breed
 -- description is a docile, quiet, courageous riding type. The bead's targets are game estimates, never
@@ -62,8 +65,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.18, "star": 0.16, "strip": 0.16, "blaze": 0.3, "snip": 0.2},
-    "legsGeneralProbability": 0.6,
+    "face": {"none": 0.23, "star": 0.16, "strip": 0.16, "blaze": 0.25, "snip": 0.2},
+    "legsGeneralProbability": 0.55,
     "legSpecificProbabilities": {
       "coronet": 0.22, "pastern": 0.24, "sock": 0.28, "stocking": 0.26
     },
