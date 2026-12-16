@@ -20,7 +20,7 @@
  *
  * Equoria-4xne6 (owner rulings 2026-12-14 Q-DESK-787 and 2026-12-16 Q-DESK-817 A): each
  * breed's default is the discipline it is best suited for; 222 of 461 breeds changed in
- * the 20261221190000_breed_default_disciplines migration. Old contract: Endurance 149 and
+ * the 20261221235000_breed_default_disciplines migration. Old contract: Endurance 149 and
  * Combined Driving 83 of 461, Barrel Racing and Vaulting unused. New contract: the counts
  * pinned below (Adaev, American Saddlebred and Morgan USA were left as they stood).
  *

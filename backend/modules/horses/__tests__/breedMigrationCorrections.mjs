@@ -89,7 +89,7 @@ export const correctingMigrations = {
   '20261218090000_petiso_argentino_hold_overo': ['Petiso Argentino'],
   '20261218170000_timor_pony_drop_tobiano_stand_in': ['Timor Pony'],
   '20261218100000_lundy_pony_drop_dun_allele': ['Lundy Pony'],
-  '20261221190000_breed_default_disciplines': [
+  '20261221235000_breed_default_disciplines': [
     'Abaco Barb',
     'Altwürttemberger',
     'Anadolu Pony',
