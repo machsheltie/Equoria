@@ -9,6 +9,9 @@
  * pipeline previously inlined in `horseController.createFoal`:
  *
  *   - lineage gathering (3 generations)
+ *   - inbreeding (foalInbreeding.mjs): duplicate ancestors within 3 generations
+ *     feed the Fragile roll, within 5 the 1%-per-duplicate stat and
+ *     conformation penalty (owner rulings BF-13, Q-DESK-797, Q-DESK-815)
  *   - epigenetic-trait roll at birth (lineage + feed quality + mare health)
  *   - conformation, gait, temperament generation (or inherited)
  *   - stats: the parents' average +/-10% per stat, plus the lineage stat bonus
@@ -24,6 +27,11 @@ import { createHorse } from './horseCreation.mjs';
 import { birthDisciplineScores, resolveFoalBirthDiscipline } from './birthDiscipline.mjs';
 import { getHorseById } from './horseRouteQueries.mjs';
 import { gatherLineage } from './foalLineage.mjs';
+import {
+  applyInbreedingConformationPenalty,
+  applyInbreedingStatPenalty,
+  resolveFoalInbreeding,
+} from './foalInbreeding.mjs';
 import { resolveFoalBirthStats } from './foalBirthStats.mjs';
 import { applyEpigeneticTraitsAtBirth } from '../../traits/index.mjs';
 import {
@@ -104,7 +112,8 @@ export const pregnancyNotClaimable = 'pregnancyNotClaimable';
  * @param {number} params.damId - id of the in-foal mare
  * @param {object} [params.options] - { name?, sex?, ownerId?,
  *   userId?, playerId?, healthStatus?, positiveTraitChance?,
- *   rng?, statRng?, traitRng?, damSnapshot?, sireSnapshot?, dueBy?, now? }.
+ *   rng?, statRng?, traitRng?, conformationRng?, damSnapshot?, sireSnapshot?,
+ *   dueBy?, now? }.
  *   When `positiveTraitChance` is omitted, pregnancy nutrition is computed from
  *   `dam.pregnancyFeedingsByTier` via `calculatePregnancyEpigeneticChances()`:
  *   the 7-day average boosts Stage 0 inheritance of parents' positive traits,
@@ -195,6 +204,7 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
     healthStatus: toHealthWord(damHealthGrade),
   };
   const lineage = await gatherLineage(sireId, damId, 3);
+  const inbreeding = await resolveFoalInbreeding({ sireId, damId });
   const pregnancyNutrition = calculatePregnancyEpigeneticChances(dam.pregnancyFeedingsByTier);
   const feedQuality = pregnancyNutrition.feedQuality;
   const rawOverrideChance =
@@ -219,7 +229,7 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
   const negativeRollMultiplier = negativeTraitChanceMultiplier(damHealthGrade);
   const epigeneticTraits = applyEpigeneticTraitsAtBirth({
     mare: mareStats,
-    lineage,
+    lineage: inbreeding.fragileWindowAppearances, // every slot, so repeats show (BRE-04)
     feedQuality,
     negativeRollMultiplier,
     positiveInheritanceBonus: positiveChance / 100,
@@ -279,15 +289,20 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
   const sireBoost = Number.isFinite(sire.breedingValueBoost) ? sire.breedingValueBoost : 0;
   const damBoost = Number.isFinite(dam.breedingValueBoost) ? dam.breedingValueBoost : 0;
   const combinedBreedingValueBoost = (sireBoost + damBoost) / 2;
-  const conformationScores =
+  const conformationRng =
+    typeof options.conformationRng === 'function' ? options.conformationRng : Math.random;
+  const conformationScores = applyInbreedingConformationPenalty(
     hasValidConformationScores(sireConformation) && hasValidConformationScores(damConformation)
       ? generateInheritedConformationScores(
           breedName,
           sireConformation,
           damConformation,
           combinedBreedingValueBoost,
+          conformationRng,
         )
-      : generateConformationScores(breedName);
+      : generateConformationScores(breedName, { random: conformationRng }),
+    inbreeding.penaltyDuplicates,
+  );
 
   const sireGaitScores = sire.gaitScores;
   const damGaitScores = dam.gaitScores;
@@ -364,13 +379,16 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
   // stat, boosted by 0/1/2/3/4% when all 7 gestation days were fed, plus lineage bonus.
   // Drawn last so seeded colour/sex/discipline rolls are unchanged; statRng is a test seam.
   const statRng = typeof options.statRng === 'function' ? options.statRng : rng;
-  const birthStats = await resolveFoalBirthStats({
-    sireId,
-    damId,
-    lineage,
-    rng: statRng,
-    pregnancyStatBoostPct: birthStatBoostPct,
-  });
+  const birthStats = applyInbreedingStatPenalty(
+    await resolveFoalBirthStats({
+      sireId,
+      damId,
+      lineage,
+      rng: statRng,
+      pregnancyStatBoostPct: birthStatBoostPct,
+    }),
+    inbreeding.penaltyDuplicates,
+  );
 
   const foalingDate = gameCalendarDate(foalingNow);
   const horseData = {
@@ -464,6 +482,10 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
       },
       negativeRollMultiplier,
       damHealthGrade,
+      inbreeding: {
+        fragileDuplicates: inbreeding.fragileDuplicates,
+        penaltyDuplicates: inbreeding.penaltyDuplicates,
+      },
       sire: { id: sire.id, name: sire.name },
       dam: { id: dam.id, name: dam.name },
     },

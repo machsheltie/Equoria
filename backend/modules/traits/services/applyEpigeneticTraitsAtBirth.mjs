@@ -14,7 +14,13 @@
  *   Stage 1 — well-kept mare (feedQuality >= 80) → 10% resilient (bible 08
  *     numbers, owner ruling 2026-10-28 q175). Replaced the unruled 75% resilient
  *     + 60% peopleTrusting bonus.
- *   Stage 2 — inbreeding → fragile.
+ *   Stage 2 — inbreeding → fragile: +5% per duplicate ancestor within three
+ *     generations (bible 08; owner rulings BF-13 / BF-13-FINAL 2026-12-04),
+ *     with the mare-health multiplier below. `lineage` lists every ancestor
+ *     appearance in that window (modules/horses/services/foalInbreeding.mjs);
+ *     each appearance of a horse beyond its first is one duplicate. Replaced
+ *     the unruled severity bands (25% / 50% / 80% by the most repeats of one
+ *     horse). Fragile comes from inbreeding only, never from missed feeds.
  *   (The old Stage 3 gave a 70% lineage "disciplineAffinity<Discipline>" trait. Owner
  *   rulings 2026-10-20/21 (Equoria-n7ph5): every horse has exactly one discipline
  *   trait, the +5 birth discipline (modules/horses/services/birthDiscipline.mjs),
@@ -91,6 +97,9 @@ const inheritanceChance = 0.25;
 const wellKeptMareFeedQuality = 80;
 const wellKeptMareResilientChance = 0.1;
 
+/** Fragile chance, in percent, per duplicate ancestor within three generations (BF-13). */
+const fragilePercentPerDuplicate = 5;
+
 /** Whether a carried trait acts positively or negatively (q135), else by the stage that produced it. */
 function traitPolarity(trait, fallbackType) {
   const def = getTraitDefinition(trait);
@@ -123,7 +132,8 @@ function stateOnParent(parent, trait) {
  *
  * @param {Object} params
  * @param {Object} params.mare - Mare object (bondScore, ...)
- * @param {Array}  params.lineage - ancestor records (inbreeding check)
+ * @param {Array}  params.lineage - every ancestor appearance within three generations
+ *   (`{ id }`, a horse once per pedigree slot it fills): the inbreeding count
  * @param {number} params.feedQuality - 0-100
  * @param {number} [params.negativeRollMultiplier] - mare-health multiplier on every negative roll (default 1)
  * @param {number} [params.positiveInheritanceBonus] - pregnancy feed bonus in [0, 1] added to each positive parent-trait inheritance roll (Equoria-6euf8 / BF-13; default 0)
@@ -250,18 +260,13 @@ export function applyEpigeneticTraitsAtBirth({
   }
 
   // ── Stage 2 — inbreeding ────────────────────────────────────────────────────
-  const inbreedingAnalysis = analyzeInbreeding(lineage);
-  if (inbreedingAnalysis.inbreedingDetected) {
+  const duplicateAncestors = countDuplicateAncestors(lineage);
+  if (duplicateAncestors > 0) {
     logger.debug(
-      `[applyEpigeneticTraitsAtBirth] Inbreeding detected: ${inbreedingAnalysis.severity}`,
+      `[applyEpigeneticTraitsAtBirth] Inbreeding: ${duplicateAncestors} duplicate ancestor(s)`,
     );
 
-    const fragileChance =
-      inbreedingAnalysis.severity === 'high'
-        ? 0.8
-        : inbreedingAnalysis.severity === 'moderate'
-          ? 0.5
-          : 0.25;
+    const fragileChance = (duplicateAncestors * fragilePercentPerDuplicate) / 100;
     if (rng() < negativeChance(fragileChance)) {
       addNegative('fragile');
       prenatal.add('fragile');
@@ -304,40 +309,24 @@ export function applyEpigeneticTraitsAtBirth({
 }
 
 /**
- * Analyze lineage for inbreeding
+ * Duplicate ancestors in a list of ancestor appearances: each appearance of a
+ * horse beyond its first counts once (a horse in three slots is two).
+ * Entries without an id are ignored.
  */
-function analyzeInbreeding(lineage) {
-  if (!lineage || lineage.length === 0) {
-    return { inbreedingDetected: false, severity: 'none', commonAncestors: [] };
-  }
-
-  const ancestorCounts = {};
-  const commonAncestors = [];
-
-  lineage.forEach(ancestor => {
-    if (ancestor && ancestor.id) {
-      ancestorCounts[ancestor.id] = (ancestorCounts[ancestor.id] || 0) + 1;
-      if (ancestorCounts[ancestor.id] > 1 && !commonAncestors.includes(ancestor.id)) {
-        commonAncestors.push(ancestor.id);
-      }
+function countDuplicateAncestors(lineage) {
+  const seen = new Set();
+  let duplicates = 0;
+  for (const ancestor of Array.isArray(lineage) ? lineage : []) {
+    if (!ancestor || !ancestor.id) {
+      continue;
     }
-  });
-
-  const inbreedingDetected = commonAncestors.length > 0;
-  let severity = 'none';
-
-  if (inbreedingDetected) {
-    const maxCount = Math.max(...Object.values(ancestorCounts));
-    if (maxCount >= 4) {
-      severity = 'high';
-    } else if (maxCount >= 3) {
-      severity = 'moderate';
+    if (seen.has(ancestor.id)) {
+      duplicates += 1;
     } else {
-      severity = 'low';
+      seen.add(ancestor.id);
     }
   }
-
-  return { inbreedingDetected, severity, commonAncestors, ancestorCounts };
+  return duplicates;
 }
 
 export default applyEpigeneticTraitsAtBirth;

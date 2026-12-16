@@ -1,0 +1,281 @@
+/**
+ * Inbreeding at foaling, on real pedigrees (Equoria-jmxir; audit finding BRE-04).
+ *
+ *   - BRE-04: the foal's lineage walk listed each ancestor once, so a shared
+ *     grandparent could never be seen and the inbreeding roll never ran.
+ *   - BF-13 / BF-13-FINAL (2026-12-04): +5% Fragile chance per duplicate
+ *     ancestor within three generations, with the mare's health multiplier.
+ *   - Q-DESK-797 / Q-DESK-815 (2026-12-15/16): 1% off each stat and each
+ *     conformation score per duplicate ancestor within FIVE generations; the
+ *     same step for parent-child and full-sibling matings. No cap.
+ *
+ * A duplicate ancestor is every appearance of a horse beyond its first in the
+ * printed pedigree (parents = generation 1), so a horse in three slots is two
+ * duplicates, and the recorded parents of a shared ancestor count too.
+ *
+ * Real database, real foaling service, no mocks. Founders have no parents.
+ */
+
+import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { randomBytes } from 'node:crypto';
+import prisma from '../../../../packages/database/prismaClient.mjs';
+import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
+import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { gameCalendarDate } from '../../../utils/gameTime.mjs';
+import { resolveFoalInbreeding } from '../services/foalInbreeding.mjs';
+import { createFoalFromPregnancy } from '../services/foalingService.mjs';
+import { generateInheritedConformationScores } from '../services/conformationService.mjs';
+import { horseStatNames } from '../services/foalLineageStatBonus.mjs';
+
+const SCOPE = 'TestFixture-jmxir';
+const RUN = randomBytes(5).toString('hex');
+const dayMs = 24 * 60 * 60 * 1000;
+
+const regions = ['head', 'neck', 'shoulders', 'back', 'hindquarters', 'legs', 'hooves', 'topline'];
+const parentConformation = {
+  head: 80,
+  neck: 74,
+  shoulders: 90,
+  back: 66,
+  hindquarters: 85,
+  legs: 71,
+  hooves: 77,
+  topline: 88,
+  overallConformation: 79,
+};
+const allStats = value => Object.fromEntries(horseStatNames.map(stat => [stat, value]));
+const noTraits = { positive: [], negative: [], hidden: [], dormant: [] };
+
+let user;
+let breed;
+const h = {};
+const cleanup = createCleanupTracker();
+
+async function horse(key, sex, parents = {}, extra = {}) {
+  const row = await prisma.horse.create({
+    data: await testHorseData(prisma, {
+      ...fixtureColor(),
+      name: `${SCOPE}-${key}-${RUN}`,
+      sex,
+      age: 6,
+      breedId: breed.id,
+      userId: user.id,
+      sireId: parents.sire?.id ?? null,
+      damId: parents.dam?.id ?? null,
+      epigeneticModifiers: noTraits,
+      ...extra,
+    }),
+  });
+  h[key] = row;
+  return row;
+}
+
+/** A breeding-ready parent: every stat 100, fixed conformation, no traits. */
+const parentFacts = { ...allStats(100), conformationScores: parentConformation };
+
+/** Put `dam` in foal to `sire`, healthy (vetted and fed today), unfed in pregnancy. */
+async function inFoal(dam, sire) {
+  await prisma.horse.update({
+    where: { id: dam.id },
+    data: {
+      inFoalSinceDate: new Date(Date.now() - 8 * dayMs),
+      pregnancySireId: sire.id,
+      pregnancyFeedingsByTier: {},
+      lastVettedDate: gameCalendarDate(new Date(), 0),
+      lastFedDate: new Date(),
+      hungerSince: null,
+      lastBredDate: null,
+    },
+  });
+}
+
+const foal = (dam, traitRoll, conformationSeed) =>
+  createFoalFromPregnancy({
+    damId: dam.id,
+    options: {
+      rng: () => 0.99,
+      statRng: () => 0.5, // factor exactly 1: the base stat is the parents' average
+      traitRng: () => traitRoll,
+      conformationRng: seededRng(conformationSeed),
+    },
+  });
+
+/** The foal's conformation without inbreeding: the real generator, same seed. */
+const baselineConformation = seed =>
+  generateInheritedConformationScores('Thoroughbred', parentConformation, parentConformation, 0, seededRng(seed));
+
+/** Expected score after `duplicates` percent off, the reduction rounded half up. */
+const minusPercent = (value, duplicates) => value - Math.round((value * duplicates) / 100);
+
+beforeAll(async () => {
+  user = await prisma.user.create({
+    data: {
+      emailVerified: true,
+      email: `jmxir-${RUN}@test.com`,
+      username: `jmxir${RUN}`,
+      password: 'irrelevant-hash',
+      firstName: 'Inbred',
+      lastName: 'Foal',
+      money: 0,
+    },
+  });
+  cleanup.add(() => prisma.notification.deleteMany({ where: { userId: user.id } }), 'notifications');
+  cleanup.add(() => prisma.horse.deleteMany({ where: { userId: user.id, age: 0 } }), 'foals');
+  cleanup.add(() => prisma.horse.deleteMany({ where: { userId: user.id } }), 'horses');
+  cleanup.add(() => prisma.user.deleteMany({ where: { id: user.id } }), 'user');
+  breed = await prisma.breed.findFirst({ where: { name: 'Thoroughbred' } });
+
+  // A: half-siblings by a founder grandsire G.
+  await horse('G', 'Stallion');
+  await horse('B', 'Mare');
+  await horse('C', 'Mare');
+  await horse('S', 'Stallion', { sire: h.G, dam: h.B }, parentFacts);
+  await horse('M', 'Mare', { sire: h.G, dam: h.C }, parentFacts);
+
+  // B: half-siblings by a grandsire G2 whose own parents are recorded.
+  await horse('GP1', 'Stallion');
+  await horse('GP2', 'Mare');
+  await horse('G2', 'Stallion', { sire: h.GP1, dam: h.GP2 });
+  await horse('S2', 'Stallion', { sire: h.G2, dam: h.B });
+  await horse('M2', 'Mare', { sire: h.G2, dam: h.C });
+
+  // C: full siblings. D: sire bred to his own daughter.
+  await horse('S3', 'Stallion', { sire: h.G, dam: h.B });
+  await horse('M3', 'Mare', { sire: h.G, dam: h.B });
+  await horse('M4', 'Mare', { sire: h.S, dam: h.C });
+
+  // E: G5 fills three slots: both grandsires, and the dam's maternal great-grandsire.
+  await horse('G5', 'Stallion');
+  await horse('D5', 'Mare', { sire: h.G5, dam: h.C });
+  await horse('S5', 'Stallion', { sire: h.G5, dam: h.B });
+  await horse('M5', 'Mare', { sire: h.G5, dam: h.D5 });
+
+  // F: Z is the sire's great-great-grandsire (generation 5) and the dam's
+  // great-grandsire (generation 4): inside five generations, outside three.
+  await horse('Z', 'Stallion');
+  await horse('S6c', 'Stallion', { sire: h.Z });
+  await horse('S6b', 'Stallion', { sire: h.S6c });
+  await horse('S6a', 'Stallion', { sire: h.S6b });
+  await horse('S6', 'Stallion', { sire: h.S6a }, parentFacts);
+  await horse('M6b', 'Stallion', { sire: h.Z });
+  await horse('M6a', 'Stallion', { sire: h.M6b });
+  await horse('M6', 'Mare', { sire: h.M6a }, parentFacts);
+
+  // G: Z7 is generation 6 on both sides: beyond every window.
+  await horse('Z7', 'Stallion');
+  let sireLine = h.Z7;
+  let damLine = h.Z7;
+  for (const n of [1, 2, 3, 4]) {
+    sireLine = await horse(`S7-${n}`, 'Stallion', { sire: sireLine });
+    damLine = await horse(`M7-${n}`, 'Stallion', { sire: damLine });
+  }
+  await horse('S7', 'Stallion', { sire: sireLine });
+  await horse('M7', 'Mare', { sire: damLine });
+
+  // H: unrelated parents.
+  await horse('U1', 'Stallion', {}, parentFacts);
+  await horse('U2', 'Mare', {}, parentFacts);
+}, 120_000);
+
+afterAll(() => cleanup.run(), 60_000);
+
+const counts = async (sireKey, damKey) => {
+  const { fragileDuplicates, penaltyDuplicates } = await resolveFoalInbreeding({
+    sireId: h[sireKey].id,
+    damId: h[damKey].id,
+  });
+  return { fragileDuplicates, penaltyDuplicates };
+};
+
+describe('duplicate ancestors in a real pedigree (BRE-04)', () => {
+  it('a shared founder grandsire (half-siblings) is one duplicate in both windows', async () => {
+    expect(await counts('S', 'M')).toEqual({ fragileDuplicates: 1, penaltyDuplicates: 1 });
+  });
+
+  it("a shared grandsire's recorded parents count too: three duplicates", async () => {
+    expect(await counts('S2', 'M2')).toEqual({ fragileDuplicates: 3, penaltyDuplicates: 3 });
+  });
+
+  it('full siblings share both founder parents: two duplicates', async () => {
+    expect(await counts('S3', 'M3')).toEqual({ fragileDuplicates: 2, penaltyDuplicates: 2 });
+  });
+
+  it('a sire bred to his daughter: he and both his founder parents appear twice', async () => {
+    // S is sire (gen 1) and the dam's sire (gen 2); S's parents G and B appear at
+    // gens 2 and 3. C is only the dam's dam. So S, G and B: three duplicates.
+    expect(await counts('S', 'M4')).toEqual({ fragileDuplicates: 3, penaltyDuplicates: 3 });
+  });
+
+  it('a horse in three slots is two duplicates (each appearance beyond the first counts once)', async () => {
+    expect(await counts('S5', 'M5')).toEqual({ fragileDuplicates: 2, penaltyDuplicates: 2 });
+  });
+
+  it('a duplicate at generations 4 and 5 counts for the penalty only', async () => {
+    expect(await counts('S6', 'M6')).toEqual({ fragileDuplicates: 0, penaltyDuplicates: 1 });
+  });
+
+  it('a duplicate at generation 6 counts for neither', async () => {
+    expect(await counts('S7', 'M7')).toEqual({ fragileDuplicates: 0, penaltyDuplicates: 0 });
+  });
+
+  it('unrelated parents have no duplicate', async () => {
+    expect(await counts('U1', 'U2')).toEqual({ fragileDuplicates: 0, penaltyDuplicates: 0 });
+  });
+});
+
+describe('foaling an inbred pair', () => {
+  it('half-siblings: the Fragile roll runs at 5% (roll 0.04 gives Fragile)', async () => {
+    await inFoal(h.M, h.S);
+    const { foal: born, breedingAnalysis } = await foal(h.M, 0.04, 11);
+    expect(breedingAnalysis.inbreeding).toEqual({ fragileDuplicates: 1, penaltyDuplicates: 1 });
+    // Neither parent shows Fragile, so it is born hidden.
+    expect(born.epigeneticModifiers.hidden).toContain('fragile');
+  }, 60_000);
+
+  it('half-siblings: a roll of 0.05 gives no Fragile; every stat and conformation score loses 1%', async () => {
+    await inFoal(h.M, h.S);
+    const { foal: born } = await foal(h.M, 0.05, 12);
+    const traits = born.epigeneticModifiers;
+    expect([...traits.positive, ...traits.negative, ...traits.hidden, ...traits.dormant]).not.toContain('fragile');
+
+    for (const stat of horseStatNames) {
+      expect(born[stat]).toBe(99); // 100 less 1%
+    }
+    const baseline = baselineConformation(12);
+    for (const region of regions) {
+      expect(born.conformationScores[region]).toBe(minusPercent(baseline[region], 1));
+    }
+    const overall = Math.round(regions.reduce((sum, r) => sum + born.conformationScores[r], 0) / regions.length);
+    expect(born.conformationScores.overallConformation).toBe(overall);
+  }, 60_000);
+
+  it('a duplicate only at generations 4-5: no Fragile roll, but the 1% penalty applies', async () => {
+    await inFoal(h.M6, h.S6);
+    const { foal: born, breedingAnalysis } = await foal(h.M6, 0, 13);
+    expect(breedingAnalysis.inbreeding).toEqual({ fragileDuplicates: 0, penaltyDuplicates: 1 });
+    expect(born.epigeneticModifiers.hidden).not.toContain('fragile');
+    for (const stat of horseStatNames) {
+      expect(born[stat]).toBe(99);
+    }
+    const baseline = baselineConformation(13);
+    for (const region of regions) {
+      expect(born.conformationScores[region]).toBe(minusPercent(baseline[region], 1));
+    }
+  }, 60_000);
+
+  it('unrelated parents: no penalty, no Fragile', async () => {
+    await inFoal(h.U2, h.U1);
+    const { foal: born, breedingAnalysis } = await foal(h.U2, 0, 14);
+    expect(breedingAnalysis.inbreeding).toEqual({ fragileDuplicates: 0, penaltyDuplicates: 0 });
+    expect(born.epigeneticModifiers.hidden).not.toContain('fragile');
+    for (const stat of horseStatNames) {
+      expect(born[stat]).toBe(100);
+    }
+    const baseline = baselineConformation(14);
+    for (const region of regions) {
+      expect(born.conformationScores[region]).toBe(baseline[region]);
+    }
+  }, 60_000);
+});

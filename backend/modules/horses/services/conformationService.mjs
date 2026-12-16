@@ -133,6 +133,7 @@ export function generateConformationScores(breedName, { random = Math.random } =
  * @param {Object|null} damScores - Dam's conformation scores (8 regions)
  * @param {number} [combinedBreedingValueBoost=0] - Averaged sire/dam breedingValueBoost
  *   (0.0-0.15). Non-finite or out-of-range inputs are clamped to [0, 0.15].
+ * @param {() => number} [random=Math.random] - Uniform [0, 1) source; injectable so tests can seed it
  * @returns {Object} Object with 8 region scores (integers 0-100) and overallConformation
  */
 export function generateInheritedConformationScores(
@@ -140,13 +141,14 @@ export function generateInheritedConformationScores(
   sireScores,
   damScores,
   combinedBreedingValueBoost = 0,
+  random = Math.random,
 ) {
   // Fall back to breed-only generation if either parent's scores are null/missing
   if (!sireScores || !damScores) {
     logger.info(
       `[conformationService] Missing parent conformation scores, falling back to breed-only generation for breed "${breedName}"`,
     );
-    return generateConformationScores(breedName);
+    return generateConformationScores(breedName, { random });
   }
 
   const profile = getBreedProfile(breedName);
@@ -193,7 +195,7 @@ export function generateInheritedConformationScores(
     // multiplicatively before the random draw. clampScore() keeps the result
     // inside [0, 100] so the boost never pushes a region out of domain.
     const boostedBase = baseValue * (1 + safeBoost);
-    scores[region] = clampScore(normalRandom(boostedBase, regionProfile.stdDev));
+    scores[region] = clampScore(normalRandom(boostedBase, regionProfile.stdDev, random));
   }
 
   scores.overallConformation = calculateOverallConformation(scores);

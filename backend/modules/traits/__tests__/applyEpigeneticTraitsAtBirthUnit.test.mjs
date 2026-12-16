@@ -80,10 +80,14 @@ describe('Apply Epigenetic Traits At Birth Unit — Pure Logic Validation', () =
     ];
     const mare = { id: 1, name: 'Inbred Mare' };
 
+    // Old contract: four appearances of one horse was the 'high' band, an 80%
+    // Fragile chance. Owner ruling BF-13 (2026-12-04, Equoria-jmxir): 5% per
+    // duplicate, so three duplicates is 15%; the runs are seeded so 25 of them
+    // cannot all miss by chance.
     it('assigns fragile trait with high inbreeding (4+ repeated ancestors)', () => {
       expect(
         traitAppears(
-          () => applyEpigeneticTraitsAtBirth({ mare, lineage: highLineage, feedQuality: 50 }),
+          seed => applyEpigeneticTraitsAtBirth({ mare, lineage: highLineage, feedQuality: 50, seed }),
           'fragile',
           'negative',
         ),
@@ -109,7 +113,8 @@ describe('Apply Epigenetic Traits At Birth Unit — Pure Logic Validation', () =
         { id: 400, name: 'Common Ancestor' },
         { id: 400, name: 'Common Ancestor' },
       ];
-      const fn = () => applyEpigeneticTraitsAtBirth({ mare, lineage: severeLineage, feedQuality: 50 });
+      // BF-13: four duplicates is a 20% Fragile chance (was 80%); seeded runs.
+      const fn = seed => applyEpigeneticTraitsAtBirth({ mare, lineage: severeLineage, feedQuality: 50, seed });
       expect(traitAppears(fn, 'fragile', 'negative')).toBe(true);
       // q117: reactive and lowImmunity are no longer traits.
       expect(traitAppears(fn, 'reactive', 'negative')).toBe(false);
