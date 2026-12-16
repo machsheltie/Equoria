@@ -1,6 +1,6 @@
 /**
  * Fell pony white markings against the real database (Equoria-bptf3, Q-DESK-783 A): one breed data set. The database row
- * is the seed file; migration 20261220110000 turns the prior row into the seed, run twice. Real DB (equoria_test or its
+ * is the seed file; migration 20261221230000 turns the prior row into the seed, run twice. Real DB (equoria_test or its
  * private lane), real marking generator, no mocks.
  *
  * Old contract (seed on master): face none 0.60, star 0.18, strip 0.10, blaze 0.04, snip 0.08; legsGeneralProbability
