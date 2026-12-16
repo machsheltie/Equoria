@@ -6,11 +6,11 @@
  * Old contract (seed on master): face none 0.75, star 0.12, strip 0.06, blaze 0.01, snip 0.06; legsGeneralProbability 0.02,
  * maxLegsMarked 4; leg type weights coronet 0.40, pastern 0.30, sock 0.18, stocking 0.12.
  * New ruling (studbook initial-entry text: no white leg marks, head white only above the eye line): snip 0.01 with none 0.80
- * (star, strip and blaze kept) and legsGeneralProbability 0; leg type weights and the four-leg cap kept. Coat colors do not change.
+ * (star, strip and blaze kept), and one 5-point move in the leg type mix from stocking to coronet (coronet 0.45, pastern 0.30,
+ * sock 0.18, stocking 0.07); legsGeneralProbability stays 0.02 and the four-leg cap stays. Coat colors do not change.
  *
  * Measured marking coverage (real generator, fixed seeds; each face check is 4.2 sampling deviations of its own share): face
- * 400,000 rolls, every face value; leg marks over 400,000 horses (hard-coded: none at all, where the old 0.02 chance would
- * give about 32,000 marks).
+ * 400,000 rolls, every face value; leg mix over 400,000 marked-chance horses (hard-coded type shares, each at 4.2 deviations).
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -51,7 +51,7 @@ const oldMarkingBias = {
   maxLegsMarked: 4,
 };
 const newFace = { none: 0.8, star: 0.12, strip: 0.06, blaze: 0.01, snip: 0.01 };
-const newLegTypes = { coronet: 0.4, pastern: 0.3, sock: 0.18, stocking: 0.12 };
+const newLegTypes = { coronet: 0.45, pastern: 0.3, sock: 0.18, stocking: 0.07 };
 const sigmas = 4.2;
 const within = (share, p, count) => Math.abs(share - p) < sigmas * Math.sqrt((p * (1 - p)) / count);
 
@@ -91,7 +91,7 @@ describe('Barraquand horse white markings in the real database (Equoria-xi3v8)',
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
     expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 512, status: 'derived' });
     expect(markingBias.face).toEqual(newFace);
-    expect(markingBias.legsGeneralProbability).toBe(0);
+    expect(markingBias.legsGeneralProbability).toBe(0.02);
     expect(markingBias.legSpecificProbabilities).toEqual(newLegTypes);
     expect(markingBias.maxLegsMarked).toBe(4);
   });
@@ -101,7 +101,18 @@ describe('Barraquand horse white markings in the real database (Equoria-xi3v8)',
       expect(Math.abs(profile.markingBias.face[key] - oldMarkingBias.face[key])).toBeLessThanOrEqual(0.05 + 1e-9);
     }
     expect(Object.values(profile.markingBias.face).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
-    expect(oldMarkingBias.legsGeneralProbability - profile.markingBias.legsGeneralProbability).toBeCloseTo(0.02, 10);
+    expect(profile.markingBias.legsGeneralProbability).toBe(oldMarkingBias.legsGeneralProbability);
+    for (const key of Object.keys(oldMarkingBias.legSpecificProbabilities)) {
+      expect(
+        Math.abs(profile.markingBias.legSpecificProbabilities[key] - oldMarkingBias.legSpecificProbabilities[key]),
+      ).toBeLessThanOrEqual(0.05 + 1e-9);
+    }
+    expect(
+      oldMarkingBias.legSpecificProbabilities.stocking - profile.markingBias.legSpecificProbabilities.stocking,
+    ).toBeCloseTo(0.05, 10);
+    expect(
+      profile.markingBias.legSpecificProbabilities.coronet - oldMarkingBias.legSpecificProbabilities.coronet,
+    ).toBeCloseTo(0.05, 10);
     expect(oldMarkingBias.face.snip - profile.markingBias.face.snip).toBeCloseTo(0.05, 10);
     expect(profile.markingBias.face.none - oldMarkingBias.face.none).toBeCloseTo(0.05, 10);
   });
@@ -120,29 +131,28 @@ describe('Barraquand horse white markings in the real database (Equoria-xi3v8)',
     expect(within(faceCounts.none / rolls, 0.75, rolls)).toBe(false);
   });
 
-  it('the real generator draws no leg white from the seed profile', () => {
+  it('the real generator draws the stepped leg type mix from the seed profile', () => {
+    // Per-leg chance 0.02 with a fixed leg count of 4 gives about 0.08 marked legs per horse; 400,000 horses is plenty.
     const horses = 400000;
     const legRng = seededRng(412311);
+    const counts = { coronet: 0, pastern: 0, sock: 0, stocking: 0 };
     let marks = 0;
     for (let i = 0; i < horses; i++) {
       for (const leg of Object.values(generateLegMarkings(profile.markingBias, legRng))) {
         if (leg !== 'none') {
           marks++;
+          counts[leg]++;
         }
       }
     }
-    expect(marks).toBe(0);
-    // The old 0.02 chance would give about 32,000 marks over the same horses (mean 0.08 per horse, hard-coded).
-    let oldMarks = 0;
-    const oldRng = seededRng(412312);
-    for (let i = 0; i < 20000; i++) {
-      for (const leg of Object.values(generateLegMarkings(oldMarkingBias, oldRng))) {
-        if (leg !== 'none') {
-          oldMarks++;
-        }
-      }
+    // Hard-coded: about 0.02 x 4 x 400,000 = 32,000 marks; leg white is lowered by type, not removed.
+    expect(marks).toBeGreaterThan(29000);
+    expect(marks).toBeLessThan(35000);
+    for (const [key, p] of Object.entries(newLegTypes)) {
+      expect([key, within(counts[key] / marks, p, marks)]).toEqual([key, true]);
     }
-    expect(oldMarks).toBeGreaterThan(1000);
+    expect(within(counts.stocking / marks, 0.12, marks)).toBe(false);
+    expect(within(counts.coronet / marks, 0.4, marks)).toBe(false);
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
@@ -174,6 +184,7 @@ describe('Barraquand horse white markings in the real database (Equoria-xi3v8)',
       expect(result.breedGeneticProfile.markingBias).toEqual({
         face: profile.markingBias.face,
         legsGeneralProbability: profile.markingBias.legsGeneralProbability,
+        legSpecificProbabilities: profile.markingBias.legSpecificProbabilities,
       });
     });
   });
