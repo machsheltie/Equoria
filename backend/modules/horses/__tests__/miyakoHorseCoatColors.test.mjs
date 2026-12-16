@@ -1,5 +1,5 @@
 /**
- * Miyako horse coat colors (Equoria-eb5ja). The research (genotyping of 46 Miyako horses) gives bay 34/46
+ * Miyako horse coat colors (Equoria-eb5ja; D_Dun step Equoria-wif2f). The research (genotyping of 46 Miyako horses) gives bay 34/46
  * (74%), chestnut 10/46 (22%) and black 2/46 (4%); these are the game targets below (never shown to
  * players), as shares of the whole generated breed:
  *   Bay 74%        Standard 36.26, Golden 6.66, Blood 8.88, Copper 6.66, Mahogany 11.84, Honey 3.7, Wild 0
@@ -148,13 +148,16 @@ describe('Miyako horse coat colors (Equoria-eb5ja)', () => {
   const chestnutCounts = new Map();
   let chestnutHorses = 0;
   const flags = new Set();
+  const dunPairs = new Map();
   let blackHorses = 0;
 
   beforeAll(() => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Miyako horse.txt'));
     const rng = seededRng(20261214470);
     for (let i = 0; i < rolls; i++) {
-      const phenotype = calculateBreedPhenotype(generateGenotype(profile, rng), profile, rng);
+      const genotype = generateGenotype(profile, rng);
+      dunPairs.set(genotype.D_Dun, (dunPairs.get(genotype.D_Dun) ?? 0) + 1);
+      const phenotype = calculateBreedPhenotype(genotype, profile, rng);
       for (const flag of [
         'isAppaloosa',
         'isWhite',
@@ -260,15 +263,26 @@ describe('Miyako horse coat colors (Equoria-eb5ja)', () => {
     }
   });
 
+  // Equoria-wif2f (Q-DESK-682 B): Masuda 2026 found nd1 common (23 of 46 nd1/nd2); one 5-point step, never to the
+  // quoted share. Old contract: D_Dun nd2/nd2 1.0. New: nd1/nd2 0.05, nd2/nd2 0.95. nd1/nd2 is not dun (q395), so
+  // the color mix above is unchanged. Hard-coded: 0.05 of 100k rolls, sd 0.069 points, tolerance 0.3 (4.3 sd);
+  // halving or doubling the weight moves the share 2.5 points and fails.
+  it('rolls nd1/nd2 at 5 percent and nd2/nd2 at 95 percent, and never a dun copy or nd1/nd1', () => {
+    expect([...dunPairs.keys()].sort()).toEqual(['nd1/nd2', 'nd2/nd2']);
+    expect(Math.abs(((dunPairs.get('nd1/nd2') ?? 0) / rolls) * 100 - 5)).toBeLessThan(0.3);
+    expect(Math.abs(((dunPairs.get('nd2/nd2') ?? 0) / rolls) * 100 - 95)).toBeLessThan(0.3);
+    expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd2': 0.05, 'nd2/nd2': 0.95 });
+  });
+
   it('keeps the seed file to base color: every other locus has one allowed pair', () => {
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
-      if (!['E_Extension', 'A_Agouti'].includes(locus)) {
+      if (!['E_Extension', 'A_Agouti', 'D_Dun'].includes(locus)) {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
-    expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
+    expect(profile.allowedAlleles.D_Dun).toEqual(['nd1/nd2', 'nd2/nd2']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);

@@ -13,13 +13,16 @@
 -- no extra gait. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
 -- Seal brown (Q-DESK-672, Equoria-2raf5): 20% of the A copies are At, so the bay 74 includes seal brown;
 -- a/a stays 0.0513.
+-- Equoria-wif2f (Q-DESK-682 B): Masuda 2026 typed 46 horses at the TBX3 locus (14 nd1/nd1, 23 nd1/nd2, 9 nd2/nd2, no D),
+-- so nd1 is common in the real breed. One 5-point step only, never to the quoted share: D_Dun nd2/nd2 1.0 -> 0.95, nd1/nd2 0.05.
+-- nd1/nd2 is not dun (q395): no color name, shade or overlay changes. No true Dun; base mix unchanged.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Miyako horse', 'Gymkhana', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
     "Cr_Cream": ["n/n"],
-    "D_Dun": ["nd2/nd2"],
+    "D_Dun": ["nd1/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
     "Ch_Champagne": ["n/n"],
     "G_Gray": ["g/g"],
@@ -41,7 +44,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "E_Extension": {"e/e": 0.22, "E/e": 0.3, "E/E": 0.48},
     "A_Agouti": {"a/a": 0.0513, "A/a": 0.28, "At/a": 0.07, "A/A": 0.3832, "A/At": 0.1916, "At/At": 0.0239},
     "Cr_Cream": {"n/n": 1.0},
-    "D_Dun": {"nd2/nd2": 1.0},
+    "D_Dun": {"nd1/nd2": 0.05, "nd2/nd2": 0.95},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 1.0},
