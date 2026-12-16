@@ -2,7 +2,7 @@
 -- half-bred saddle and cavalry type that disappeared. This is a historical population modeled as an
 -- Equoria reconstruction: published history identifies saddle and cavalry use but establishes no reliable
 -- coat distribution and no locus assumptions, so the odds below are game estimates, never observations and
--- never shown to players. Cavalry suitability is a discipline proxy (Cross Country). The score and
+-- never shown to players. Cavalry suitability is a discipline proxy (Eventing). The score and
 -- temperament values are proposed generation values.
 --
 -- Coat targets (share of ALL horses, exclusive categories, sum 100): the bead gives Unknown 100% and no
@@ -32,7 +32,7 @@
 -- non-lethal genotype whose alleles both belong to the breed even when it is not in the starting list,
 -- so two grays can still give a G/G foal.
 -- Not gaited: the research names no extra gait, so the breed keeps the four standard gait scores.
--- Default discipline Cross Country (the bead's best discipline). appearanceTendencyMeans are ruleComputedMeans
+-- Default discipline Eventing (the bead's best discipline). appearanceTendencyMeans are ruleComputedMeans
 -- on this profile, status derived.
 -- Dot coat research, batch 01 (2026-12-14, Q-DESK-660):
 -- two local heritage descriptions agree on Bay but list Chestnut or Black differently; there are no

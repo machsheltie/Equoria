@@ -21,7 +21,7 @@
 -- target / family total (Bay 7.35, 1.35, 1.8, 1.35, 2.4, 0.75 of 15; Chestnut 2.61, 2.88, 0.99,
 -- 0.63, 1.89 of 9), all off the 0.05 grid. Dark Chestnut never rolls on its own: the engine names
 -- the dark chestnut shade Dark or Liver by genotype, so the bead's 1.35 + 0.54 is one 0.21 weight.
--- Not gaited. Default discipline Endurance. appearanceTendencyMeans are ruleComputedMeans on this
+-- Not gaited. Default discipline Dressage. appearanceTendencyMeans are ruleComputedMeans on this
 -- profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Strelets Arab', 'Dressage', $json${

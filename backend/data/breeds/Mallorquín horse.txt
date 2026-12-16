@@ -10,7 +10,7 @@
 -- black-only list in sealBrownShades.test.mjs. bayBlackDistribution is 500 (the median prior):
 -- no horse of the breed can be bay, so the axis is moot; it is marked derived so the seed-data
 -- audit keeps its fixed list of unknown means.
--- Not gaited. Default discipline Pleasure Driving (was Combined Driving).
+-- Not gaited. Default discipline Dressage (was Combined Driving).
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Mallorquín horse', 'Dressage', $json${
   "allowedAlleles": {

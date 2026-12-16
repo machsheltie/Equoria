@@ -12,7 +12,7 @@
 -- is an Equoria default (nothing in the research settles it): bay 50 / black 25 / chestnut 25 of
 -- all horses (E/E 0.55, E/e 0.2, e/e 0.25 = chestnut; a/a = 25 / 75 of the non-chestnut horses).
 -- No dun, cream, silver, gray or pinto. Wild Bay is 0 (no sourced low black-point evidence).
--- Not gaited. Default discipline Endurance.
+-- Not gaited. Default discipline Hunter.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Cheval du Morvan', 'Hunter', $json${
   "allowedAlleles": {

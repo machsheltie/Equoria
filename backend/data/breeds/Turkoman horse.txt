@@ -39,7 +39,7 @@
 -- belong to the breed, so two gray parents can foal a G/G gray and two cream carriers a Cr/Cr cremello
 -- (ordinary coats; this seed file does not rule any out). No leopard complex, silver, champagne,
 -- dominant white, frame overo, sabino or splash. Not gaited (the research names no extra gait). Default
--- discipline Endurance. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
+-- discipline Racing. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Turkoman horse', 'Racing', $json${
   "allowedAlleles": {

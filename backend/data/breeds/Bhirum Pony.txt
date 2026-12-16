@@ -41,7 +41,7 @@
 -- pony white (about 55 percent no face white, leg marks at 25 percent).
 --
 -- Not gaited: the research names no extra gait, so the breed keeps the four standard gait scores.
--- Default discipline Endurance. Looks only: genetics carry no health effect (owner ruling) and no foal
+-- Default discipline Gymkhana. Looks only: genetics carry no health effect (owner ruling) and no foal
 -- dies. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Bhirum Pony', 'Gymkhana', $json${

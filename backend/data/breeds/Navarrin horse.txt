@@ -17,7 +17,7 @@
 -- family total: Bay 24.5 / 4.5 (Golden) / 6 / 4.5 / 8 (Mahogany) / 2.5 over 50; Chestnut 8.7 / 9.6 /
 -- 3.3 / 2.1 / (4.5 Dark + 1.8 Liver) over 30. Dark Chestnut never rolls on its own: the engine names the
 -- dark chestnut shade Dark or Liver by genotype, so the bead's 4.5 + 1.8 is one 0.21 weight. Wild Bay is
--- 0 (no sourced low black-point evidence). Not gaited. Best Equoria discipline: Cross Country.
+-- 0 (no sourced low black-point evidence). Not gaited. Best Equoria discipline: Dressage.
 -- appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Navarrin horse', 'Dressage', $json${

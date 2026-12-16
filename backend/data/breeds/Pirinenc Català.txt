@@ -23,7 +23,7 @@
 -- (8.25 Dark + 3.3 Liver) over 55; Bay 14.7 / 2.7 (Golden) / 3.6 / 2.7 / 4.8 (Mahogany) / 1.5 over 30;
 -- Black 7.7 / 2.3 over 10. Dark Chestnut never rolls on its own: the engine names the dark chestnut
 -- shade Dark or Liver by genotype, so the bead's 8.25 + 3.3 is one 0.21 weight. Not gaited. Best
--- Equoria discipline: Combined Driving.
+-- Equoria discipline: Pleasure Driving.
 -- appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Pirinenc Català', 'Pleasure Driving', $json${

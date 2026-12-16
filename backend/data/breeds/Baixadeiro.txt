@@ -47,7 +47,7 @@
 -- so two roans can foal a Rn/Rn roan, two cream carriers a Cr/Cr cremello and two black-carrying
 -- horses an a/a black (ordinary coats; this seed file does not rule any out). No dun, silver,
 -- champagne, tobiano, leopard complex, frame overo, sabino or splash. Not gaited. Default
--- discipline Endurance. appearanceTendencyMeans are ruleComputedMeans on this profile, status
+-- discipline Gymkhana. appearanceTendencyMeans are ruleComputedMeans on this profile, status
 -- derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Baixadeiro', 'Gymkhana', $json${

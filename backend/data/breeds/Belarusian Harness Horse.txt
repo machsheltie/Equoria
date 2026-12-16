@@ -45,7 +45,7 @@
 -- Only n/n for silver and champagne, g/g, rn/rn and no pinto or white genes are in the
 -- starting list, so no other family rolls. Splash white is not carried.
 -- Looks only: genetics carry no health effect here (owner ruling). Not gaited.
--- Default discipline Combined Driving. appearanceTendencyMeans are ruleComputedMeans on this
+-- Default discipline Pleasure Driving. appearanceTendencyMeans are ruleComputedMeans on this
 -- profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Belarusian Harness Horse', 'Pleasure Driving', $json${

@@ -18,7 +18,7 @@
 -- Chestnut 7.25, 8, 2.75, 1.75, 5.25 of 25; Black 11.55 and 3.45 of 15). Dark Chestnut never rolls
 -- on its own: the engine names the dark chestnut shade Dark or Liver by genotype, so the bead's
 -- 3.75 + 1.5 is one 0.21 weight. Black 0.77 / 0.23 is off the 0.05 grid. Not gaited. Best Equoria
--- discipline: Combined Driving. appearanceTendencyMeans are ruleComputedMeans on this profile,
+-- discipline: Eventing. appearanceTendencyMeans are ruleComputedMeans on this profile,
 -- status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Pozan', 'Eventing', $json${

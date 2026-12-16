@@ -18,7 +18,7 @@
 -- weight. Shade weights are each target / family total (Bay /36, Chestnut /21, Black /32); Dark
 -- Chestnut never rolls on its own (the engine names it Dark or Liver by genotype), so the bead's
 -- 3.15 + 1.26 is one 0.21 weight. Face and leg markings, sooty, flaxen, pangare and rabicano are
--- game defaults (the sources give no frequencies). Default discipline Pleasure Driving.
+-- game defaults (the sources give no frequencies). Default discipline Gymkhana.
 -- appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
 -- Seal brown (Q-DESK-672, Equoria-2raf5): 20% of the A copies are At, so the Bay 36 includes seal
 -- brown. At/a (0.044) and At/At (0.0124) horses are seal brown: with E/- that is about 10.65 percent

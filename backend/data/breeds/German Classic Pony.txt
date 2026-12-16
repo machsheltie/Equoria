@@ -28,7 +28,7 @@
 -- (Chestnut 56: 0.29/0.32/0.11/0.07/0.21; Palomino 16: 0.35/0.25/0.15/0.12/0.08/0.05; Bay 10:
 -- 0.49/0.09/0.12/0.09/0.16/0.05; Black 8: 0.77/0.23). Dark Chestnut never rolls on its own: the
 -- engine names the dark chestnut shade Dark or Liver by genotype, so the bead's 8.4 + 3.36 is one
--- 0.21 weight. Not gaited. Default discipline Pleasure Driving. appearanceTendencyMeans are
+-- 0.21 weight. Not gaited. Default discipline Hunter. appearanceTendencyMeans are
 -- ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('German Classic Pony', 'Hunter', $json${

@@ -40,7 +40,7 @@
 -- breeding keeps any non-lethal genotype whose alleles both belong to the breed, so two tobiano
 -- parents can foal a TO/TO tobiano, two roans a Rn/Rn roan, two duns a D/D dun and two cream carriers
 -- a Cr/Cr cremello (ordinary coats; this seed file does not rule any out). Not gaited (no extra
--- gait). Default discipline Hunter. appearanceTendencyMeans are ruleComputedMeans on this profile,
+-- gait). Default discipline Gymkhana. appearanceTendencyMeans are ruleComputedMeans on this profile,
 -- status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Australian Pony', 'Gymkhana', $json${

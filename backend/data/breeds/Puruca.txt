@@ -43,7 +43,7 @@
 -- white, leg marks at 30 percent).
 --
 -- Not gaited: the research describes a diagonal trot and names no extra gait, so there is no
--- gaited gait registry. Default discipline Pleasure Driving (light driving). Looks only: genetics
+-- gaited gait registry. Default discipline Gymkhana (light driving). Looks only: genetics
 -- carry no health effect (owner ruling) and no foal dies. appearanceTendencyMeans are
 -- ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES

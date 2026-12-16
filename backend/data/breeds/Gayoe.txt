@@ -35,7 +35,7 @@
 -- non-lethal genotype whose alleles both belong to the breed even when it is not in the starting list,
 -- so two gray parents can still give a G/G foal.
 -- Not gaited: the research names no gait, so the breed keeps the four standard gait scores. Default
--- discipline Endurance.
+-- discipline Gymkhana.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Gayoe', 'Gymkhana', $json${
   "allowedAlleles": {

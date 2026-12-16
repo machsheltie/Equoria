@@ -20,7 +20,7 @@
 -- Only n/n for cream, silver and champagne, g/g, rn/rn and no pinto or white genes are in the starting
 -- list, so no other family rolls. Splash white is not carried.
 -- Looks only: genetics carry no health effect here (owner ruling). Not gaited.
--- Default discipline Endurance. appearanceTendencyMeans are ruleComputedMeans on this profile,
+-- Default discipline Gymkhana. appearanceTendencyMeans are ruleComputedMeans on this profile,
 -- status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Dülmener', 'Gymkhana', $json${

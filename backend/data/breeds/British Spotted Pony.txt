@@ -30,7 +30,7 @@
 -- LP/LP horse (an ordinary Appaloosa coat; this file rules none out). Splash white is not carried.
 -- Because LP is present the snowflake and frost multipliers are 1.0 (required by the colour audit).
 -- Looks only: genetics carry no health effect here (owner ruling). Not gaited.
--- Default discipline Pleasure Driving. appearanceTendencyMeans are ruleComputedMeans on this profile,
+-- Default discipline Gymkhana. appearanceTendencyMeans are ruleComputedMeans on this profile,
 -- status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('British Spotted Pony', 'Gymkhana', $json${

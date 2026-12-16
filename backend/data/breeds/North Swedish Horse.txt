@@ -41,7 +41,7 @@
 -- 30 percent).
 --
 -- Not gaited: the research names no extra gait, so the breed keeps the four standard gait scores.
--- Default discipline Combined Driving. Looks only: genetics carry no health effect (owner ruling) and
+-- Default discipline Harness Racing. Looks only: genetics carry no health effect (owner ruling) and
 -- no foal dies. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('North Swedish Horse', 'Harness Racing', $json${

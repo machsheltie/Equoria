@@ -12,7 +12,7 @@
 -- non-lethal genotype whose alleles both belong to the breed, so two grays can foal a G/G gray; the starting list
 -- simply never rolls one beyond its 1 per cent weight.
 -- Markings and modifier prevalences are the standard defaults (the bead gives none). Not gaited; default discipline
--- Combined Driving. Conformation, gait and temperament values are the bead's. appearanceTendencyMeans are
+-- Pleasure Driving. Conformation, gait and temperament values are the bead's. appearanceTendencyMeans are
 -- ruleComputedMeans on this profile, status derived; bayBlackDistribution is 500 (the median prior) because no horse
 -- of the breed can be bay, so the axis is moot, and it is marked derived so the seed-data audit keeps its list of
 -- unknown means.

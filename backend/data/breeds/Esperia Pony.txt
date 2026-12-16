@@ -16,7 +16,7 @@
 -- game default is a face of none 80 / star 20 and a 5% chance of one marked leg, coronet 65 /
 -- pastern 35, never a strip, blaze, snip, sock or stocking. Shared marking code decides the exact
 -- shape of a star or coronet.
--- Not gaited. Default discipline Endurance.
+-- Not gaited. Default discipline Pleasure Driving.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Esperia Pony', 'Pleasure Driving', $json${
   "allowedAlleles": {

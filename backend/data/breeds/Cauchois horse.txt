@@ -21,7 +21,7 @@
 -- evidence of a grey share was ruled in), dun, cream, silver, champagne, pinto, leopard or white pattern is allowed.
 --
 -- Looks only: genetics carry no health effect here (owner ruling) and no foal dies.
--- Default discipline Combined Driving (a carriage and farm draft horse; the owner's best-suited-discipline rule).
+-- Default discipline Pleasure Driving (a carriage and farm draft horse; the owner's best-suited-discipline rule).
 -- appearanceTendencyMeans are ruleComputedMeans on this profile, status derived (flaxen unchanged).
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Cauchois horse', 'Pleasure Driving', $json${

@@ -4,7 +4,7 @@
 -- rolled apart from the coat: roan horses count as roan only, the other families are read on the
 -- other 78% of the breed, and a roan horse takes the breed's base mix underneath (shown as Bay,
 -- Red or Blue Roan). No gray, dun, cream, silver or pinto. Pace is a documented tendency of the
--- population, not a breed-wide trait, so the breed is not gaited. Default discipline Endurance.
+-- population, not a breed-wide trait, so the breed is not gaited. Default discipline Gymkhana.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Dosanko', 'Gymkhana', $json${
   "allowedAlleles": {

@@ -17,7 +17,7 @@
 -- within-base splits are game estimates. Dark Chestnut never rolls on its own: the engine names the
 -- dark chestnut shade Dark or Liver by genotype, so the bead's 5.85 + 2.34 is one 0.21 weight. Looks only:
 -- genetics carry no health effect (owner ruling) and no foal dies. Not gaited: default discipline
--- Combined Driving. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
+-- Pleasure Driving. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
 -- Seal brown (Q-DESK-672, Equoria-2raf5): 20% of the A copies are At, so the bay 32 includes seal brown
 -- (A/A 0.2176, A/At 0.1088, At/At 0.0136, A/a 0.24, At/a 0.06; a/a stays 0.36).
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES

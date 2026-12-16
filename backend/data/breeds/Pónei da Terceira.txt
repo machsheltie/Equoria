@@ -39,7 +39,7 @@
 -- genotype whose alleles both belong to the breed, so two roans can foal a Rn/Rn roan and two cream
 -- carriers a Cr/Cr cremello (ordinary coats; this seed file does not rule either out). No dominant
 -- white, dun, silver, champagne, tobiano, leopard complex, frame overo, sabino or splash. Not gaited
--- (no extra gait). Default discipline Pleasure Driving. appearanceTendencyMeans are ruleComputedMeans
+-- (no extra gait). Default discipline Gymkhana. appearanceTendencyMeans are ruleComputedMeans
 -- on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Pónei da Terceira', 'Gymkhana', $json${

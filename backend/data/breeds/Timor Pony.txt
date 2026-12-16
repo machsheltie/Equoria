@@ -47,7 +47,7 @@
 -- non-lethal genotype whose alleles both belong to the breed even when it is not in the starting list,
 -- so two grays can still give a G/G foal (no tobiano exists in the breed).
 -- Not gaited: the research names no gait, so the breed keeps the four standard gait scores. Default
--- discipline Endurance.
+-- discipline Pleasure Driving.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Timor Pony', 'Pleasure Driving', $json${
   "allowedAlleles": {

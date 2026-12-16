@@ -19,7 +19,7 @@
 -- Chestnut /22), off the 0.05 grid. Dark Chestnut never rolls on its own: the engine names the dark
 -- chestnut shade Dark or Liver by genotype, so the bead's 3.3 + 1.32 is one 0.21 weight. Looks only:
 -- genetics carry no health effect (owner ruling) and no foal dies. Not gaited: default discipline
--- Endurance. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
+-- Gymkhana. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Coffin Bay pony', 'Gymkhana', $json${
   "allowedAlleles": {

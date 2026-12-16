@@ -24,7 +24,7 @@
 -- never rolls on its own (the engine names it Liver Chestnut by genotype), so the bead's 2.55 + 1.02 is
 -- one 0.21 weight. Wild Bay is 0 (no sourced low black-point evidence), so it has no shade weight.
 -- Not gaited: the research names no extra gait, so the breed keeps the four standard gait scores.
--- Default discipline Endurance. Looks only: genetics carry no health effect (owner ruling) and no foal
+-- Default discipline Team Penning. Looks only: genetics carry no health effect (owner ruling) and no foal
 -- dies. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Lavradeiro', 'Team Penning', $json${

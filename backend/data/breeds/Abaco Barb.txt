@@ -32,7 +32,7 @@
 -- Rn/rn are in the starting roan list; breeding keeps any non-lethal genotype whose alleles both belong
 -- to the breed, so two roans can foal a Rn/Rn (an ordinary coat; this seed file does not rule it out).
 -- No gray, dun, cream, silver, champagne, sabino, tobiano, frame overo, leopard complex or splash. Not gaited (no extra gait). Default discipline
--- Endurance. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
+-- Gymkhana. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Abaco Barb', 'Gymkhana', $json${
   "allowedAlleles": {

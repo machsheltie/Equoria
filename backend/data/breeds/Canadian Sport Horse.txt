@@ -19,7 +19,7 @@
 -- 47.1 and Chestnut near 24.3. Smoky Black (cream on black) is counted in the black family. The Buckskin
 -- and Palomino shades are documented defaults (the bead names the Palomino shades, not Buckskin). Wild Bay
 -- 0: the bead has no low black-point evidence. Not gaited: four ordinary gaits. Best Equoria discipline:
--- Hunter. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
+-- Show Jumping. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Canadian Sport Horse', 'Show Jumping', $json${
   "allowedAlleles": {

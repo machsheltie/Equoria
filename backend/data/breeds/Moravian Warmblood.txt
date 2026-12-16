@@ -20,7 +20,7 @@
 -- 2.8, 8.4 of 40; Black 4.62, 1.38 of 6). Dark Chestnut never rolls on its own: the engine names the
 -- dark chestnut shade Dark or Liver by genotype, so the bead's 6 + 2.4 is one 0.21 weight. Looks only:
 -- genetics carry no health effect and no foal dies. Not gaited: the research names no extra gait.
--- Default discipline Eventing. Face and leg markings, sooty, flaxen, pangare and rabicano are bead-less
+-- Default discipline Show Jumping. Face and leg markings, sooty, flaxen, pangare and rabicano are bead-less
 -- game defaults copied from the French Chaser profile (no frequencies are sourced).
 -- appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES

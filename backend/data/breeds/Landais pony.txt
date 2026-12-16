@@ -12,7 +12,7 @@
 -- one allele pair. Breeding keeps any non-lethal genotype whose alleles both belong to the breed,
 -- so a foal may carry genotypes beyond the starting list, but no locus here has a second allele
 -- other than base colour.
--- Not gaited. Default discipline Harness Racing.
+-- Not gaited. Default discipline Gymkhana.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Landais pony', 'Gymkhana', $json${
   "allowedAlleles": {

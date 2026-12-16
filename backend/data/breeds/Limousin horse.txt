@@ -18,7 +18,7 @@
 -- Shade weights are each target / family total (Bay 23.52, 4.32, 5.76, 4.32, 7.68, 2.4 of 48;
 -- Chestnut 11.31, 12.48, 4.29, 2.73, 8.19 of 39). Dark Chestnut never rolls on its own: the engine
 -- names the dark chestnut shade Dark or Liver by genotype, so the bead's 5.85 + 2.34 is one 0.21
--- weight. Not gaited. Best Equoria discipline: Cross Country. appearanceTendencyMeans are
+-- weight. Not gaited. Best Equoria discipline: Dressage. appearanceTendencyMeans are
 -- ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Limousin horse', 'Dressage', $json${

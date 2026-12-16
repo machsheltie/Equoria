@@ -14,7 +14,7 @@
 -- names the dark shade Dark or Liver by genotype, so 4.65 + 1.86 is one weight); Black 9.24 / 2.76. The bead
 -- has no Seal Brown shade targets: all seven at 0.143 (ruling). Wild Bay is 0 (no sourced low black-point
 -- evidence). Markings and modifier prevalences are the standard defaults. Not gaited; default discipline
--- Endurance. Conformation, gait and temperament values are the bead's. Hoof means follow the bead's 82/77
+-- Pleasure Driving. Conformation, gait and temperament values are the bead's. Hoof means follow the bead's 82/77
 -- targets; the research gives variability in the feet, so the hoof stdDev stays the usual 5. appearanceTendencyMeans
 -- are ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES

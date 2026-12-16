@@ -23,7 +23,7 @@
 -- weights are each target / family total (Bay 7.35, 1.35, 1.8, 1.35, 2.4, 0.75 of 15; Chestnut
 -- 20.88, 23.04, 7.92, 5.04 and Dark 10.8 + Liver 4.32 of 72). Dark Chestnut never rolls on its own:
 -- the engine names the dark chestnut shade Dark or Liver by genotype, so the bead's 10.8 + 4.32 is
--- one 0.21 weight. Not gaited. Default discipline Endurance. appearanceTendencyMeans are
+-- one 0.21 weight. Not gaited. Default discipline Cross Country. appearanceTendencyMeans are
 -- ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Bhimthadi', 'Cross Country', $json${

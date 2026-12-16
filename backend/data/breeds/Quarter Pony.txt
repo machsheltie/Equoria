@@ -23,7 +23,7 @@
 -- buckskin splits). Dark Chestnut never rolls on its own: the engine names the dark chestnut shade Dark
 -- or Liver by genotype, so the bead's 3.9 + 1.56 is one 0.21 weight. Seal brown (owner ruling
 -- 2026-12-11, Q-DESK-672): 20 percent of the A allele copies are At, Seal Brown shadeBias at 1/7 per
--- shade. Not gaited; best discipline Reining. appearanceTendencyMeans are ruleComputedMeans on this
+-- shade. Not gaited; best discipline Western Pleasure. appearanceTendencyMeans are ruleComputedMeans on this
 -- profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Quarter Pony', 'Western Pleasure', $json${

@@ -33,7 +33,7 @@
 -- non-lethal genotype whose alleles both belong to the breed even when it is not in the starting list,
 -- so two gray parents can still give a G/G foal.
 -- Not gaited: the research names no gait, so the breed keeps the four standard gait scores. Conformation,
--- gait and temperament values are the bead's proposed generation values. Default discipline Cross Country.
+-- gait and temperament values are the bead's proposed generation values. Default discipline Fine Harness.
 -- Dot coat research, batch 01 (2026-12-14, Q-DESK-660):
 -- only period literary accounts (Herodotus, Dio Chrysostom, Strabo, the Suda). A white appearance is
 -- attributed to the type but the attribution is disputed and no share is given, so no White or Gray

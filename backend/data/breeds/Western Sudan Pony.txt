@@ -32,7 +32,7 @@
 -- Breeding keeps any non-lethal genotype whose alleles both belong to the breed, so two gray parents can foal a
 -- G/G gray and two At carriers an At/At seal brown (ordinary coats; this seed file does not rule any out).
 -- Markings and modifier prevalences are the standard defaults. Not gaited (the research names no extra gait).
--- Default discipline Endurance. Conformation, gait and temperament values are the bead's.
+-- Default discipline Pleasure Driving. Conformation, gait and temperament values are the bead's.
 -- appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Western Sudan Pony', 'Pleasure Driving', $json${

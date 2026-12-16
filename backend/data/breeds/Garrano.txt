@@ -14,7 +14,7 @@
 -- bead's "dark bay subgroup" is the Mahogany Bay shade (0.16) plus Seal Brown.
 --
 -- No overlays: no gray, roan, dun, cream, silver, champagne, tobiano, leopard complex, frame overo,
--- sabino or splash. Not gaited. Default discipline Endurance. appearanceTendencyMeans are
+-- sabino or splash. Not gaited. Default discipline Racing. appearanceTendencyMeans are
 -- ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Garrano', 'Racing', $json${

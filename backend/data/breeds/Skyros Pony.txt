@@ -26,7 +26,7 @@
 -- names the dark shade Dark or Liver by genotype). The bead has no Seal Brown shade targets: all seven at
 -- 0.143 (ruling). Wild Bay is 0 (no sourced low black-point evidence). Bay Dun and Red Dun have one shade.
 -- Markings and modifier prevalences are the standard defaults. The research mentions mealy faces; the
--- standard pangare prevalence is kept. Not gaited; default discipline Pleasure Driving (light driving).
+-- standard pangare prevalence is kept. Not gaited; default discipline Gymkhana (light driving).
 -- Conformation, gait and temperament values are the bead's. appearanceTendencyMeans are ruleComputedMeans
 -- on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES

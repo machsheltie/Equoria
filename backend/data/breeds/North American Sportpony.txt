@@ -34,7 +34,7 @@
 -- Buckskin /4. Wild Bay is 0 (no sourced low black-point evidence), so it has no shade weight. Face
 -- and leg markings are not in the bead: documented default of ordinary sport-pony white (about 55
 -- percent no face white, leg marks at 25 percent). Not gaited: the research names no extra gait, so
--- no extra gait is allowed. Default discipline Show Jumping. appearanceTendencyMeans are
+-- no extra gait is allowed. Default discipline Hunter. appearanceTendencyMeans are
 -- ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('North American Sportpony', 'Hunter', $json${

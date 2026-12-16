@@ -7,7 +7,7 @@
 -- brown, so 20% of the A copies sit on At (A/A 0.64p, A/At 0.32p, At/At 0.04p; A/a 0.8q, At/a 0.2q),
 -- which also favours the dark bay and seal brown look the research suggests. The A/A : A/a split of
 -- the 65% non-black share is a documented default (half each). Wild Bay 0: no low black-point evidence.
--- Default discipline Endurance. appearanceTendencyMeans are ruleComputedMeans on this profile.
+-- Default discipline Gymkhana. appearanceTendencyMeans are ruleComputedMeans on this profile.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Monchino', 'Gymkhana', $json${
   "allowedAlleles": {

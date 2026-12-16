@@ -165,6 +165,7 @@ export const correctingMigrations = {
     'Yushu Horse',
   ],
 };
+
 /** Breed name -> its correcting migration directories, oldest first (the order they run in). */
 export function correctionsByBreed() {
   const byBreed = new Map();

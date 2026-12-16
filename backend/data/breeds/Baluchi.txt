@@ -16,7 +16,7 @@
 -- Chestnut never rolls on its own: the engine names the dark chestnut shade Dark or Liver by
 -- genotype, so the bead's 5.4 + 2.16 is one 0.21 weight. Conformation and gait means are the
 -- bead's quality ratings; temperament odds are its percentages (total 100). Not gaited. Default
--- discipline Endurance. appearanceTendencyMeans are ruleComputedMeans on this profile, status
+-- discipline Pleasure Driving. appearanceTendencyMeans are ruleComputedMeans on this profile, status
 -- derived. Markings and boolean modifier prevalences are unchanged from the earlier profile.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Baluchi', 'Pleasure Driving', $json${

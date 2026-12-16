@@ -23,7 +23,7 @@
 -- Roan, Seal Dun, Seal Buckskin, Seal Brown Dunskin) can roll at the start. Breeding keeps any
 -- non-lethal genotype whose alleles both belong to the breed, so a foal may carry a genotype beyond
 -- the starting list; base colour and gray are the only loci with more than one pair here.
--- Not gaited. Default discipline Endurance.
+-- Not gaited. Default discipline Hunter.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Galloway pony', 'Hunter', $json${
   "allowedAlleles": {

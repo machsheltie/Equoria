@@ -8,7 +8,7 @@
 -- within-base splits are game estimates. Wild Bay is 0 (no sourced low black-point evidence), so it
 -- has no shade weight. Brown, if the standard means it, is carried by Mahogany Bay and the seal brown
 -- shades inside Bay. Looks only: genetics carry no health effect and no foal dies. Not gaited: no extra
--- gait (the bead names none). Default discipline Endurance. Face and leg markings, sooty, flaxen,
+-- gait (the bead names none). Default discipline Gymkhana. Face and leg markings, sooty, flaxen,
 -- pangare and rabicano are bead-less game defaults copied from the Hackney Pony profile (no frequencies
 -- are sourced). appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
 -- Seal brown (Q-DESK-672, Equoria-2raf5): 20% of the A copies are At, so the Bay 79 includes seal

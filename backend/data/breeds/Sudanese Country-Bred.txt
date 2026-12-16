@@ -24,7 +24,7 @@
 -- does not rule either out). Wild Bay has no shade weight (no sourced low black-point evidence).
 -- Shade weights are each target / family total (bay 20.58/42 etc.). Dark Chestnut never rolls on
 -- its own: the engine names the dark chestnut shade Dark or Liver by genotype, so the bead's 2.25 +
--- 0.9 is one 0.21 weight. Not gaited. Default discipline Racing. appearanceTendencyMeans are
+-- 0.9 is one 0.21 weight. Not gaited. Default discipline Hunter. appearanceTendencyMeans are
 -- ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Sudanese Country-Bred', 'Hunter', $json${

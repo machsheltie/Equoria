@@ -37,7 +37,7 @@
 -- non-lethal genotype whose alleles both belong to the breed, so two roans can foal a Rn/Rn roan
 -- and two cream carriers a Cr/Cr cremello (ordinary coats; this seed file does not rule either
 -- out). No dun, silver, champagne, tobiano, leopard complex, frame overo, sabino or splash. Not
--- gaited (no extra gait). Default discipline Show Jumping (temperament Aggressive 0, total 100).
+-- gaited (no extra gait). Default discipline Hunter (temperament Aggressive 0, total 100).
 -- appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('New Forest pony', 'Hunter', $json${
