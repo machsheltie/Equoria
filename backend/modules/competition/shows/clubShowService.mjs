@@ -135,7 +135,7 @@ async function checkSpecialShowTx(tx, clubId, kind, now) {
   if (kind === 'showcase') {
     const running = await tx.show.count({ where: runningWhere(clubId, kind) });
     const last = await tx.show.findFirst({
-      where: { createdByClubId: clubId, clubShowKind: kind },
+      where: { createdByClubId: clubId, clubShowKind: kind, status: { not: 'cancelled' } },
       orderBy: { createdAt: 'desc' },
       select: { createdAt: true },
     });
@@ -154,6 +154,7 @@ async function checkSpecialShowTx(tx, clubId, kind, now) {
       where: {
         createdByClubId: clubId,
         clubShowKind: kind,
+        status: { not: 'cancelled' },
         createdAt: { gte: startOfGameMonth(now) },
       },
     });
@@ -206,7 +207,11 @@ export async function createClubShow(input, { now = new Date() } = {}) {
         );
       }
       const thisWeek = await tx.show.count({
-        where: { createdByClubId: clubId, createdAt: { gte: startOfShowWeek(now) } },
+        where: {
+          createdByClubId: clubId,
+          status: { not: 'cancelled' },
+          createdAt: { gte: startOfShowWeek(now) },
+        },
       });
       if (thisWeek >= clubWeeklyShowLimit) {
         throw new ClubShowRefusal(

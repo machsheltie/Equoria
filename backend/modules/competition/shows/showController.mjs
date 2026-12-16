@@ -114,7 +114,11 @@ export async function createShow(req, res) {
           // notification), which deadlocked with the weekly task recorder.
           await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
           const hosted = await tx.show.count({
-            where: { createdByUserId: userId, createdAt: { gte: startOfShowWeek(openDate) } },
+            where: {
+              createdByUserId: userId,
+              status: { not: 'cancelled' },
+              createdAt: { gte: startOfShowWeek(openDate) },
+            },
           });
           if (hosted >= weeklyShowCreationLimit(req.user)) {
             throw new Error('weeklyShowLimitReached');
@@ -217,7 +221,11 @@ export async function getHostingStatus(req, res) {
     }
     const weekStartedAt = startOfShowWeek(new Date());
     const hostedThisWeek = await prisma.show.count({
-      where: { createdByUserId: userId, createdAt: { gte: weekStartedAt } },
+      where: {
+        createdByUserId: userId,
+        status: { not: 'cancelled' },
+        createdAt: { gte: weekStartedAt },
+      },
     });
     return res.status(200).json({
       success: true,
