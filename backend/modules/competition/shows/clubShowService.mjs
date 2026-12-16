@@ -34,6 +34,7 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import logger from '../../../utils/logger.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { msPerWeek } from '../../../constants/time.mjs';
 import { gameDayIndex, startOfGameMonth } from '../../../utils/gameTime.mjs';
@@ -288,6 +289,49 @@ export async function returnClubShowPrizeInTx(tx, { showId }) {
   });
   await returnToClubTreasuryTx(tx, clubId, amount);
   return amount;
+}
+
+/**
+ * Return the unpaid part of a short field's prize (Equoria-w7fnz: fewer than 3
+ * entrants) to whoever put it up, inside the winner's settlement transaction: a
+ * club show's to its club's treasury (the treasury paid it, Q-DESK-802/811), any
+ * other show's to its creator. The decrement is guarded as the creator's refund
+ * is, so two settlements that both decide to return it move it once. The caller
+ * has locked the club row (or the creator's User row) before the show row. A
+ * club show whose club no longer exists is left as it is.
+ *
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @param {{ id: number, createdByUserId: string|null, createdByClubId: number|null }} show
+ * @param {number} amount
+ */
+export async function refundUnpaidPrizeShareToPayerInTx(tx, show, amount) {
+  if (!show.createdByClubId) {
+    await refundUnpaidPrizeShareInTx(tx, {
+      showId: show.id,
+      creatorId: show.createdByUserId,
+      amount,
+    });
+    return;
+  }
+  if (!(amount > 0) || !(await lockClubRowTx(tx, show.createdByClubId))) {
+    return;
+  }
+  const taken = await tx.show.updateMany({
+    where: { id: show.id, prizeEscrow: { gte: amount } },
+    data: { prizeEscrow: { decrement: amount } },
+  });
+  if (taken.count !== 1) {
+    logger.warn(
+      `[clubShowService] Show ${show.id}: escrow no longer holds the ${amount}-coin unpaid prize share; nothing returned to club ${show.createdByClubId}`,
+    );
+    return;
+  }
+  await debitSystemAccountOrThrow(tx, systemAccountShowEscrow, amount, {
+    category: 'clubShowPrizeReturn',
+    description: `Club prize returned from show ${show.id}`,
+    metadata: { showId: show.id, clubId: show.createdByClubId },
+  });
+  await returnToClubTreasuryTx(tx, show.createdByClubId, amount);
 }
 
 /**

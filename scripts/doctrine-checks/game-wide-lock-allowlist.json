@@ -852,6 +852,11 @@
       "reason": "Equoria-yu25a (Q-DESK-811, 812): moves the one club show's held prize back to its own club's treasury; it never visits another show's or club's rows."
     },
     {
+      "name": "refundUnpaidPrizeShareToPayerInTx",
+      "files": ["backend/modules/competition/shows/clubShowService.mjs"],
+      "reason": "Equoria-yu25a (Codex treasury-cancel-1216): returns the one show's unpaid prize share to its own club's treasury, or to its own host; it never visits another show's, player's or club's rows."
+    },
+    {
       "name": "returnToClubTreasuryTx",
       "files": ["backend/modules/community/services/clubTreasury.mjs"],
       "reason": "Equoria-yu25a: adds coins to the one club's treasury it is handed, inside the caller's transaction; it never visits another club's rows."

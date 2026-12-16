@@ -21,6 +21,7 @@ import logger from '../../../utils/logger.mjs';
 import { calculatePlacedPrize, paidPlaceCount } from '../rules/competitionRewards.mjs';
 import { stagedRankingProblem } from '../rules/stagedRanking.mjs';
 import { lockUserRowsTx } from './showEscrowTx.mjs';
+import { lockClubRowTx } from './clubShowService.mjs';
 
 /**
  * How long after a show's run began its payout is left alone. A healthy payout
@@ -183,13 +184,16 @@ export function payoutUserIds(show, staged, unpaidPrizeShare) {
  * update instead, so a result row before its payout stays a failure.
  *
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
- * @param {{ id: number, createdByUserId: string|null }} show
+ * @param {{ id: number, createdByUserId: string|null, createdByClubId?: number|null }} show
  * @param {{ horseId: number, userId: string, placement: number }} staged
  * @param {number} unpaidPrizeShare
  * @returns {Promise<boolean>} true when the placement is still unpaid
  */
 export async function claimUnsettledPlacementTx(tx, show, staged, unpaidPrizeShare) {
   await lockUserRowsTx(tx, payoutUserIds(show, staged, unpaidPrizeShare));
+  if (staged.placement === 1 && unpaidPrizeShare > 0) {
+    await lockClubRowTx(tx, show.createdByClubId); // Equoria-yu25a: Users, then the Club, then the show
+  }
   await tx.$queryRaw`SELECT "id" FROM "shows" WHERE "id" = ${show.id} FOR NO KEY UPDATE`;
   const settled = await tx.competitionResult.findUnique({
     where: { showIdHorseId: { showId: show.id, horseId: staged.horseId } },

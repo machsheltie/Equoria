@@ -21,15 +21,15 @@ import { systemAccountShowEscrow, debitSystemAccountOrThrow } from '../../econom
 import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 // Equoria-8pb6w: the two escrow-touching transactions live in a sibling module
 // (extracted for deterministic testability + file-size discipline).
-import {
-  lockUserRowsTx,
-  refundUnpaidPrizeShareInTx,
-  settleShowFeeEscrow,
-  takeEscrowedPrizeInTx,
-} from './showEscrowTx.mjs';
+import { lockUserRowsTx, settleShowFeeEscrow, takeEscrowedPrizeInTx } from './showEscrowTx.mjs';
 import { settleDueConformationShows } from '../services/conformationShowService.mjs';
 // Equoria-yu25a: a show nobody entered returns its prize (a club show's to its club).
-import { lockShowCreatorRowsTx, settleUnenteredShowPrizeInTx } from './clubShowService.mjs';
+import {
+  lockClubRowTx,
+  lockShowCreatorRowsTx,
+  refundUnpaidPrizeShareToPayerInTx,
+  settleUnenteredShowPrizeInTx,
+} from './clubShowService.mjs';
 import {
   claimUnsettledPlacementTx,
   clearStagedOrdering,
@@ -90,6 +90,11 @@ export async function settleEntryInTx(
   // guarded decrement), the horse, the escrow account, the Monthly totals last, as the entry, the
   // conformation settlement and Run Show take theirs. Each one reversed deadlocked.
   await lockUserRowsTx(tx, payoutUserIds(show, staged, unpaidPrizeShare));
+  // Equoria-yu25a: the winner's payout of a club show also returns the unpaid share to the club,
+  // so the Club row is taken here, after the Users and before the show row, as the cancel takes it.
+  if (staged.placement === 1 && unpaidPrizeShare > 0) {
+    await lockClubRowTx(tx, show.createdByClubId);
+  }
 
   // Equoria-law5w (owner ruling q52): a placement is paid only from the
   // show's escrow. The guarded decrement takes the whole share or nothing, so
@@ -135,11 +140,8 @@ export async function settleEntryInTx(
     });
   }
   if (placement === 1) {
-    await refundUnpaidPrizeShareInTx(tx, {
-      showId: show.id,
-      creatorId: show.createdByUserId,
-      amount: unpaidPrizeShare,
-    });
+    // Equoria-yu25a: a club show's unpaid share goes back to the club's treasury, a hosted show's to its host.
+    await refundUnpaidPrizeShareToPayerInTx(tx, show, unpaidPrizeShare);
   }
 
   // Set firstEverWin milestone if 1st place

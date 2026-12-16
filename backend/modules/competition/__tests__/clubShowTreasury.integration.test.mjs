@@ -23,7 +23,9 @@ import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { enterCompetitionShow } from '../controllers/competitionEntryController.mjs';
 import { executeClosedShows } from '../shows/showExecutionService.mjs';
+import { runQuarantinedShow, testRunQuarantinedShow } from '../shows/showQuarantineResolution.mjs';
 import { createClubShow, returnClubShowPrizeInTx } from '../shows/clubShowService.mjs';
+import { creditSystemAccount } from '../../economy/index.mjs';
 import { clubShowPrizes } from '../rules/clubShowRules.mjs';
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
@@ -45,6 +47,10 @@ const barrierClient = createBarrierClient();
 afterAll(async () => {
   const cleanup = createCleanupTracker();
   cleanup.add(() => releaseShowEscrow(showIds), 'releaseShowEscrow');
+  cleanup.add(
+    () => prisma.staffActionLog.deleteMany({ where: { targetType: 'show', targetId: { in: showIds.map(String) } } }),
+    'staffActionLog',
+  );
   cleanup.add(() => prisma.competitionResult.deleteMany({ where: { showId: { in: showIds } } }), 'competitionResult');
   cleanup.add(() => prisma.showEntry.deleteMany({ where: { showId: { in: showIds } } }), 'showEntry');
   cleanup.add(() => prisma.show.deleteMany({ where: { id: { in: showIds } } }), 'show');
@@ -511,4 +517,135 @@ describe('the held prize: returned or paid (Q-DESK-811, 812)', () => {
     expect(after.prizeEscrow).toBe(0);
     expect(await treasuryOf(club.id)).toBe(99_000);
   });
+});
+
+describe('a short field returns the unpaid part of a club prize to the club (Equoria-yu25a, Codex treasury-cancel-1216)', () => {
+  async function enterAll(showId, count) {
+    const entrants = [];
+    for (let i = 0; i < count; i++) {
+      const entrant = await makeEntrant();
+      const res = fakeRes();
+      await enterCompetitionShow({ user: { id: entrant.owner.id }, body: { horseId: entrant.horse.id, showId } }, res);
+      expect(res.statusCode).toBe(201);
+      entrants.push(entrant);
+    }
+    return entrants;
+  }
+
+  it('one entrant in a 10,000 Club Championship: the winner is paid 5,000 and 5,000 goes back to the club', async () => {
+    const { club, officer } = await makeClub();
+    const show = await create(club.id, officer.id, { kind: 'championship' });
+    expect(show.prizeEscrow).toBe(10_000);
+    expect(await treasuryOf(club.id)).toBe(90_000);
+    const [entrant] = await enterAll(show.id, 1);
+    const escrowAccountBefore = await escrowAccountBalance();
+    const officerMoneyBefore = await moneyOf(officer.id);
+
+    await closeAndRun(show.id);
+
+    expect(await moneyOf(entrant.owner.id)).toBe(5_000);
+    const after = await prisma.show.findUnique({ where: { id: show.id } });
+    expect(after.status).toBe('completed');
+    expect(after.prizeEscrow).toBe(0);
+    expect(await treasuryOf(club.id)).toBe(95_000);
+    expect(await escrowAccountBalance()).toBe(escrowAccountBefore - 10_000);
+    expect(await moneyOf(officer.id)).toBe(officerMoneyBefore);
+
+    // A re-run moves nothing more.
+    await executeClosedShows({ body: { showIds: [show.id] } }, null);
+    expect(await treasuryOf(club.id)).toBe(95_000);
+    expect(await moneyOf(entrant.owner.id)).toBe(5_000);
+  });
+
+  it('two entrants in a 10,000 Club Championship: 5,000 and 3,000 are paid and 2,000 goes back to the club', async () => {
+    const { club, officer } = await makeClub();
+    const show = await create(club.id, officer.id, { kind: 'championship' });
+    const entrants = await enterAll(show.id, 2);
+    const escrowAccountBefore = await escrowAccountBalance();
+
+    await closeAndRun(show.id);
+
+    const winnings = (await Promise.all(entrants.map(e => moneyOf(e.owner.id)))).sort((a, b) => b - a);
+    expect(winnings).toEqual([5_000, 3_000]);
+    const after = await prisma.show.findUnique({ where: { id: show.id } });
+    expect(after.prizeEscrow).toBe(0);
+    expect(await treasuryOf(club.id)).toBe(92_000);
+    expect(await escrowAccountBalance()).toBe(escrowAccountBefore - 10_000);
+  });
+
+  it('a player-hosted short field still refunds its host, not any club', async () => {
+    const prize = 1_000;
+    const host = await makeUser(prize);
+    const openDate = new Date();
+    const closeDate = new Date(openDate.getTime() + 7 * msPerDay);
+    const show = await prisma.$transaction(async tx => {
+      await tx.user.update({ where: { id: host.id }, data: { money: { decrement: prize } } });
+      await creditSystemAccount(tx, 'showEscrow', prize, {
+        category: 'showCreatePrizeEscrow',
+        description: `Prize escrow for ${prefix} player-hosted short field`,
+        linkedUserId: host.id,
+      });
+      return tx.show.create({
+        data: {
+          name: `${prefix}-hosted-${uid()}`,
+          discipline: 'Dressage',
+          entryFee: 0,
+          levelMin: 1,
+          levelMax: 1,
+          prize,
+          runDate: closeDate,
+          status: 'open',
+          openDate,
+          closeDate,
+          createdByUserId: host.id,
+          prizeEscrow: prize,
+          feeEscrow: 0,
+        },
+      });
+    });
+    showIds.push(show.id);
+    const [entrant] = await enterAll(show.id, 1);
+
+    await closeAndRun(show.id);
+
+    expect(await moneyOf(entrant.owner.id)).toBe(500);
+    expect(await moneyOf(host.id)).toBe(500);
+    expect((await prisma.show.findUnique({ where: { id: show.id } })).prizeEscrow).toBe(0);
+  });
+
+  it("the owner's Run Show on a quarantined short-field club show returns the unpaid part to the club and the coin count balances", async () => {
+    const { club, officer } = await makeClub();
+    const show = await create(club.id, officer.id, { kind: 'championship' });
+    const [entrant] = await enterAll(show.id, 1);
+    await prisma.show.update({
+      where: { id: show.id },
+      data: {
+        closeDate: new Date(Date.now() - 24 * 60 * 60 * 1000),
+        status: 'quarantined',
+        executionAttempts: 3,
+        stagedOrdering: [
+          {
+            horseId: entrant.horse.id,
+            userId: entrant.owner.id,
+            horseName: entrant.horse.name,
+            score: 77,
+            placement: 1,
+            riderId: null,
+          },
+        ],
+      },
+    });
+    const actor = { id: officer.id, role: 'owner' };
+
+    const tested = await testRunQuarantinedShow(show.id, { actor });
+    expect(tested).toMatchObject({ passed: true, unpaidPrizeShareToHost: 5_000, prizeToPlacings: 5_000 });
+    // A test run keeps nothing.
+    expect(await treasuryOf(club.id)).toBe(90_000);
+
+    const run = await runQuarantinedShow(show.id, { actor });
+    expect(run).toMatchObject({ status: 'completed' });
+    expect(await moneyOf(entrant.owner.id)).toBe(5_000);
+    expect(await treasuryOf(club.id)).toBe(95_000);
+    expect((await prisma.show.findUnique({ where: { id: show.id } })).prizeEscrow).toBe(0);
+  }, 90_000);
 });

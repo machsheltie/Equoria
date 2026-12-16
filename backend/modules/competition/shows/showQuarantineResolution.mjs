@@ -40,11 +40,8 @@ import {
   takeJobBarrierSharedTx,
 } from '../../staff/index.mjs';
 import { systemAccountBurn, systemAccountShowEscrow } from '../../economy/index.mjs';
-import {
-  lockUserRowsTx,
-  refundUnpaidPrizeShareInTx,
-  settleShowFeeEscrowInTx,
-} from './showEscrowTx.mjs';
+import { lockUserRowsTx, settleShowFeeEscrowInTx } from './showEscrowTx.mjs';
+import { lockClubRowTx, refundUnpaidPrizeShareToPayerInTx } from './clubShowService.mjs';
 import { announceSettledEntry, settleEntryInTx } from './showExecutionService.mjs';
 import { scoreOrdering, scoringHorseSelect } from './showOrdering.mjs';
 import {
@@ -177,21 +174,28 @@ async function lockHorseAndAccountRows(tx, plan) {
 }
 
 /** The coins the settlement can move: the accounts it pays and the escrow and burn accounts. */
-async function countCoins(tx, userIds, showId) {
-  const [users, accounts, show] = await Promise.all([
+async function countCoins(tx, userIds, show) {
+  // A club show's prize and unpaid share go to its club's treasury (Equoria-yu25a), which counts as paid out.
+  const [users, club, accounts, held] = await Promise.all([
     tx.user.findMany({ where: { id: { in: userIds } }, select: { money: true } }),
+    show.createdByClubId
+      ? tx.club.findUnique({
+          where: { id: show.createdByClubId },
+          select: { treasuryBalance: true },
+        })
+      : null,
     tx.systemAccount.findMany({
       where: { name: { in: [systemAccountShowEscrow, systemAccountBurn] } },
       select: { name: true, balance: true },
     }),
-    tx.show.findUnique({ where: { id: showId }, select: { prizeEscrow: true, feeEscrow: true } }),
+    tx.show.findUnique({ where: { id: show.id }, select: { prizeEscrow: true, feeEscrow: true } }),
   ]);
   const balance = name => accounts.find(a => a.name === name)?.balance ?? 0;
   return {
-    players: users.reduce((sum, u) => sum + u.money, 0),
+    players: users.reduce((sum, u) => sum + u.money, 0) + (club?.treasuryBalance ?? 0),
     escrowAccount: balance(systemAccountShowEscrow),
     burnAccount: balance(systemAccountBurn),
-    showEscrow: show.prizeEscrow + show.feeEscrow,
+    showEscrow: held.prizeEscrow + held.feeEscrow,
   };
 }
 
@@ -255,6 +259,8 @@ async function settleQuarantinedInTx(
   // the horse and waited for the player: a deadlock.
   const userIds = settlementUserIds(live, plan);
   await lockUserRowsTx(tx, userIds);
+  // Equoria-yu25a: a club show's unpaid share goes back to its club; the Club row after the Users, before the show.
+  await lockClubRowTx(tx, live.createdByClubId);
   // The guard: only one run can flip quarantined -> completed.
   const claimed = await tx.show.updateMany({
     where: { id: showId, status: 'quarantined' },
@@ -264,7 +270,7 @@ async function settleQuarantinedInTx(
     throw refusal('This show was already run', 409, 'showNotQuarantined');
   }
   await lockHorseAndAccountRows(tx, plan);
-  const coinsBefore = await countCoins(tx, userIds, showId);
+  const coinsBefore = await countCoins(tx, userIds, live);
 
   // Equoria-law5w: what each placing was really paid (escrow only).
   const paidByHorse = new Map();
@@ -280,11 +286,7 @@ async function settleQuarantinedInTx(
     paidByHorse.set(staged.horseId, paid);
   }
   if (plan.prizeRefund > 0) {
-    await refundUnpaidPrizeShareInTx(tx, {
-      showId,
-      creatorId: live.createdByUserId,
-      amount: plan.prizeRefund,
-    });
+    await refundUnpaidPrizeShareToPayerInTx(tx, live, plan.prizeRefund);
   }
   await settleShowFeeEscrowInTx(tx, showId);
   // The Monthly totals of every placing at once, after the coins, owners then horses in ascending
@@ -296,7 +298,7 @@ async function settleQuarantinedInTx(
     await afterSettle(tx);
   }
 
-  const conservation = checkConservation(coinsBefore, await countCoins(tx, userIds, showId));
+  const conservation = checkConservation(coinsBefore, await countCoins(tx, userIds, live));
   if (!conservation.balanced) {
     const error = new Error(
       `Coin count mismatch: ${conservation.coinsIn} coins left escrow (${conservation.showEscrowOut} from this show) but ${conservation.coinsOut} reached players or the burn account`,
