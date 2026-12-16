@@ -34,7 +34,7 @@
 -- No gray, dun, cream, silver, champagne, sabino, tobiano, frame overo, leopard complex or splash. Not gaited (no extra gait). Default discipline
 -- Endurance. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Abaco Barb', 'Endurance', $json${
+('Abaco Barb', 'Gymkhana', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["A/A", "A/At", "At/At"],

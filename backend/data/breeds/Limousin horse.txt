@@ -21,7 +21,7 @@
 -- weight. Not gaited. Best Equoria discipline: Cross Country. appearanceTendencyMeans are
 -- ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Limousin horse', 'Cross Country', $json${
+('Limousin horse', 'Dressage', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["A/A", "A/At", "At/At"],

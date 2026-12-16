@@ -90,9 +90,9 @@ describe('Spanish Norman in the real database (Equoria-dxuby)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Dressage, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Dressage');
-    expect(breedDefaultDiscipline(row)).toBe('Dressage');
+  it('defaults to Combined Driving, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Combined Driving');
+    expect(breedDefaultDiscipline(row)).toBe('Combined Driving');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

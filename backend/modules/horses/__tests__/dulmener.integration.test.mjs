@@ -7,7 +7,7 @@
  * Targets (bd Equoria-r2uhu; FN, Westfälisches Pferdestammbuch and PROVIEH profiles; odds are game estimates):
  *   conformation means head 63, neck 65, shoulders 66, back 74, hindquarters 73,
  *   legs 83, hooves 86, topline 70; gait means walk 80, trot 75, canter 70, gallop 67;
- *   default discipline Endurance; temperament odds Spirited 6, Nervous 5, Calm 9,
+ *   default discipline Gymkhana; temperament odds Spirited 6, Nervous 5, Calm 9,
  *   Bold 10, Steady 20, Willing 12, Independent 22, Reactive 6, Stubborn 7, Driven 2,
  *   Lazy 0, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Dülmener in the real database (Equoria-r2uhu)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Gymkhana, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Gymkhana');
+    expect(breedDefaultDiscipline(row)).toBe('Gymkhana');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

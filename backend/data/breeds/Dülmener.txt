@@ -23,7 +23,7 @@
 -- Default discipline Endurance. appearanceTendencyMeans are ruleComputedMeans on this profile,
 -- status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Dülmener', 'Endurance', $json${
+('Dülmener', 'Gymkhana', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],

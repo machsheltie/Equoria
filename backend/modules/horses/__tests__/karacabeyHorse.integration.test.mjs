@@ -7,7 +7,7 @@
  * Targets (bd Equoria-emfyc; extinct population reconstructed for the game, odds are game estimates):
  *   conformation means head 76, neck 76, shoulders 78, back 73, hindquarters 78,
  *   legs 76, hooves 74, topline 76; gait means walk 70, trot 76, canter 82, gallop 83;
- *   default discipline Polo; temperament odds Spirited 13, Nervous 5, Calm 8,
+ *   default discipline Show Jumping; temperament odds Spirited 13, Nervous 5, Calm 8,
  *   Bold 15, Steady 12, Willing 17, Independent 7, Reactive 6, Stubborn 3, Driven 12,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Karacabey horse in the real database (Equoria-emfyc)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Polo, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Polo');
-    expect(breedDefaultDiscipline(row)).toBe('Polo');
+  it('defaults to Show Jumping, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Show Jumping');
+    expect(breedDefaultDiscipline(row)).toBe('Show Jumping');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

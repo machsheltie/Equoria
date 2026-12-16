@@ -7,7 +7,7 @@
  * Targets (bd Equoria-skpgf; odds are game estimates):
  *   conformation means head 73, neck 78, shoulders 80, back 79, hindquarters 82,
  *   legs 81, hooves 82, topline 81; gait means walk 79, trot 83, canter 83, gallop 75;
- *   default discipline Eventing; temperament odds Spirited 9, Nervous 4, Calm 15,
+ *   default discipline Show Jumping; temperament odds Spirited 9, Nervous 4, Calm 15,
  *   Bold 11, Steady 17, Willing 22, Independent 5, Reactive 4, Stubborn 3, Driven 9,
  *   Lazy 1, Aggressive 0 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Moravian Warmblood in the real database (Equoria-skpgf)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Eventing, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Eventing');
-    expect(breedDefaultDiscipline(row)).toBe('Eventing');
+  it('defaults to Show Jumping, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Show Jumping');
+    expect(breedDefaultDiscipline(row)).toBe('Show Jumping');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

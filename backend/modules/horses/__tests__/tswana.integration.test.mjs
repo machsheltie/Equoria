@@ -106,9 +106,9 @@ describe('Tswana in the real database (Equoria-b67g7)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Racing, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Racing');
+    expect(breedDefaultDiscipline(row)).toBe('Racing');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

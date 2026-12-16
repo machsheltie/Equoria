@@ -90,9 +90,9 @@ describe('Yorkshire Coach Horse in the real database (Equoria-in9yu)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Combined Driving, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Combined Driving');
-    expect(breedDefaultDiscipline(row)).toBe('Combined Driving');
+  it('defaults to Fine Harness, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Fine Harness');
+    expect(breedDefaultDiscipline(row)).toBe('Fine Harness');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

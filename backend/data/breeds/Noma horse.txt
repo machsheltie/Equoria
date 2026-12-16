@@ -18,7 +18,7 @@
 -- with no genotype). Dun pairs are the primitive-mark nd1/nd2 variants only. Shades and markings unchanged.
 -- Breeding keeps any non-lethal genotype whose alleles both belong to the breed.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Noma horse', 'Endurance', $json${
+('Noma horse', 'Gymkhana', $json${
   "allowedAlleles": {
     "E_Extension": [
       "e/e",

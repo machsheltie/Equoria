@@ -6,7 +6,7 @@
  *
  * Targets (bd Equoria-e1wr4; game estimates): conformation means head 66, neck 68, shoulders 73,
  *   back 77, hindquarters 78, legs 82, hooves 85, topline 75; gait means walk 80, trot 76, canter 76,
- *   gallop 75; default discipline Endurance; temperament odds Spirited 8, Nervous 4, Calm 10,
+ *   gallop 75; default discipline Hunter; temperament odds Spirited 8, Nervous 4, Calm 10,
  *   Bold 13, Steady 19, Willing 15, Independent 13, Reactive 6, Stubborn 6, Driven 5, Lazy 0,
  *   Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -105,9 +105,9 @@ describe('Galloway pony in the real database (Equoria-e1wr4)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Hunter, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Hunter');
+    expect(breedDefaultDiscipline(row)).toBe('Hunter');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

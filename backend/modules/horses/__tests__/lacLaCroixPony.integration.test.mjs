@@ -6,7 +6,7 @@
  *
  * Targets (bd Equoria-g1wmd; game estimates): conformation means head 72, neck 67, shoulders 68,
  *   back 78, hindquarters 72, legs 81, hooves 89, topline 76; gait means walk 81, trot 78, canter 68,
- *   gallop 63; default discipline Endurance; temperament odds Spirited 6, Nervous 3, Calm 15,
+ *   gallop 63; default discipline Gymkhana; temperament odds Spirited 6, Nervous 3, Calm 15,
  *   Bold 12, Steady 21, Willing 19, Independent 12, Reactive 4, Stubborn 4, Driven 3, Lazy 1,
  *   Aggressive 0 (total 100). Not a gaited breed (a flowing trot is not an extra gait).
  *
@@ -89,9 +89,9 @@ describe('Lac La Croix Pony in the real database (Equoria-g1wmd)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Gymkhana, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Gymkhana');
+    expect(breedDefaultDiscipline(row)).toBe('Gymkhana');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

@@ -7,7 +7,7 @@
  * Targets (bd Equoria-oodgh; Abaco Spanish Colonial Horse, an Equoria reconstruction; odds are game estimates):
  *   conformation means head 66, neck 64, shoulders 69, back 71, hindquarters 69,
  *   legs 76, hooves 82, topline 69; gait means walk 78, trot 69, canter 71, gallop 73;
- *   default discipline Endurance; temperament odds Spirited 10, Nervous 5, Calm 8,
+ *   default discipline Gymkhana; temperament odds Spirited 10, Nervous 5, Calm 8,
  *   Bold 13, Steady 11, Willing 12, Independent 15, Reactive 7, Stubborn 8, Driven 8,
  *   Lazy 2, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Abaco Barb in the real database (Equoria-oodgh)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Gymkhana, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Gymkhana');
+    expect(breedDefaultDiscipline(row)).toBe('Gymkhana');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

@@ -17,7 +17,7 @@
 -- of the breed can be bay, so the axis is moot, and it is marked derived so the seed-data audit keeps its list of
 -- unknown means.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Trait du Maine', 'Combined Driving', $json${
+('Trait du Maine', 'Pleasure Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E"],
     "A_Agouti": ["a/a"],

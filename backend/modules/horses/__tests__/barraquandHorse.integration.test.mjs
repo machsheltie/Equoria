@@ -7,7 +7,7 @@
  * Targets (bd Equoria-58abg; game estimates, not observations):
  *   conformation means head 70, neck 70, shoulders 71, back 78, hindquarters 79,
  *   legs 81, hooves 86, topline 74; gait means walk 84, trot 76, canter 69, gallop 62;
- *   default discipline Combined Driving; temperament odds Spirited 7, Nervous 3, Calm 14,
+ *   default discipline Cross Country; temperament odds Spirited 7, Nervous 3, Calm 14,
  *   Bold 11, Steady 20, Willing 19, Independent 9, Reactive 4, Stubborn 6, Driven 5,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Barraquand horse in the real database (Equoria-58abg)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Combined Driving, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Combined Driving');
-    expect(breedDefaultDiscipline(row)).toBe('Combined Driving');
+  it('defaults to Cross Country, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Cross Country');
+    expect(breedDefaultDiscipline(row)).toBe('Cross Country');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

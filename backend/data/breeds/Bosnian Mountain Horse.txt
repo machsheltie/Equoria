@@ -15,7 +15,7 @@
 -- stocking dropped), so leg white is small and uncommon. Breeding keeps any non-lethal genotype whose alleles belong to the
 -- breed; this note covers starting horses only.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Bosnian Mountain Horse', 'Combined Driving', $json${
+('Bosnian Mountain Horse', 'Cross Country', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],

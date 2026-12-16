@@ -7,7 +7,7 @@
  * Targets (bd Equoria-kejse; the bead's proposed generation values, game estimates):
  *   conformation means head 63, neck 67, shoulders 70, back 76, hindquarters 76,
  *   legs 84, hooves 87, topline 73; gait means walk 80, trot 75, canter 72, gallop 68;
- *   default discipline Endurance; temperament odds Spirited 7, Nervous 3, Calm 9,
+ *   default discipline Pleasure Driving; temperament odds Spirited 7, Nervous 3, Calm 9,
  *   Bold 12, Steady 20, Willing 16, Independent 17, Reactive 6, Stubborn 5, Driven 4,
  *   Lazy 0, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Esperia Pony in the real database (Equoria-kejse)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Pleasure Driving, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Pleasure Driving');
+    expect(breedDefaultDiscipline(row)).toBe('Pleasure Driving');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

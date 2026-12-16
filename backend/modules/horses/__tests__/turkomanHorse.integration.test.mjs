@@ -7,7 +7,7 @@
  * Targets (bd Equoria-cruak; historical Turkoman saddle horse, an Equoria reconstruction; odds are game estimates):
  *   conformation means head 76, neck 77, shoulders 78, back 75, hindquarters 80,
  *   legs 83, hooves 82, topline 77; gait means walk 81, trot 78, canter 80, gallop 85;
- *   default discipline Endurance; temperament odds Spirited 16, Nervous 7, Calm 8,
+ *   default discipline Racing; temperament odds Spirited 16, Nervous 7, Calm 8,
  *   Bold 15, Steady 14, Willing 12, Independent 11, Reactive 6, Stubborn 4, Driven 5,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed: the research names no extra gait,
  *   so there is no gaiting score.
@@ -91,9 +91,9 @@ describe('Turkoman horse in the real database (Equoria-cruak)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Racing, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Racing');
+    expect(breedDefaultDiscipline(row)).toBe('Racing');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

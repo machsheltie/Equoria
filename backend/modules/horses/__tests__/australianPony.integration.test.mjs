@@ -7,7 +7,7 @@
  * Targets (bd Equoria-qb08e; Australian Pony Stud Book Society purebred population, proposals are game estimates):
  *   conformation means head 79, neck 75, shoulders 77, back 76, hindquarters 76,
  *   legs 77, hooves 80, topline 76; gait means walk 76, trot 80, canter 76, gallop 66;
- *   default discipline Hunter; temperament odds Spirited 8, Nervous 4, Calm 16,
+ *   default discipline Gymkhana; temperament odds Spirited 8, Nervous 4, Calm 16,
  *   Bold 10, Steady 16, Willing 21, Independent 6, Reactive 5, Stubborn 5, Driven 7,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Australian Pony in the real database (Equoria-qb08e)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Hunter, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Hunter');
-    expect(breedDefaultDiscipline(row)).toBe('Hunter');
+  it('defaults to Gymkhana, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Gymkhana');
+    expect(breedDefaultDiscipline(row)).toBe('Gymkhana');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

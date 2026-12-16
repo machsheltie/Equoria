@@ -7,7 +7,7 @@
  * Targets (bd Equoria-2f3rr):
  *   conformation means head 73, neck 78, shoulders 77, back 81, hindquarters 85,
  *   legs 80, hooves 85, topline 82; gait means walk 80, trot 74, canter 66, gallop 62;
- *   default discipline Combined Driving; temperament odds Spirited 6, Nervous 2, Calm 23,
+ *   default discipline Pleasure Driving; temperament odds Spirited 6, Nervous 2, Calm 23,
  *   Bold 8, Steady 26, Willing 19, Independent 7, Reactive 2, Stubborn 3, Driven 2,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed (the research gives no extra gait).
  *
@@ -90,9 +90,9 @@ describe('Pirinenc Català in the real database (Equoria-2f3rr)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Combined Driving, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Combined Driving');
-    expect(breedDefaultDiscipline(row)).toBe('Combined Driving');
+  it('defaults to Pleasure Driving, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Pleasure Driving');
+    expect(breedDefaultDiscipline(row)).toBe('Pleasure Driving');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

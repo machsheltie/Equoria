@@ -6,7 +6,7 @@
  *
  * Targets (bd Equoria-0v61k; game estimates): conformation means head 70, neck 67, shoulders 68,
  *   back 78, hindquarters 76, legs 83, hooves 88, topline 71; gait means walk 84, trot 73, canter 67,
- *   gallop 62; default discipline Endurance; temperament odds Spirited 5, Nervous 2, Calm 12,
+ *   gallop 62; default discipline Gymkhana; temperament odds Spirited 5, Nervous 2, Calm 12,
  *   Bold 14, Steady 22, Willing 20, Independent 13, Reactive 3, Stubborn 4, Driven 4, Lazy 1,
  *   Aggressive 0 (total 100). Not a gaited breed (no extra gait in the research).
  *
@@ -89,9 +89,9 @@ describe('Hucul pony in the real database (Equoria-0v61k)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Gymkhana, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Gymkhana');
+    expect(breedDefaultDiscipline(row)).toBe('Gymkhana');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

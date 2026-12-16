@@ -8,7 +8,7 @@
  * game estimates; the gaits vary by strain and none is named, so the breed is not gaited):
  *   conformation means head 72, neck 75, shoulders 73, back 76, hindquarters 75,
  *   legs 81, hooves 86, topline 75; gait means walk 80, trot 75, canter 76, gallop 75;
- *   default discipline Endurance; temperament odds Spirited 9, Nervous 4, Calm 11,
+ *   default discipline Cutting; temperament odds Spirited 9, Nervous 4, Calm 11,
  *   Bold 13, Steady 16, Willing 17, Independent 12, Reactive 7, Stubborn 4, Driven 6,
  *   Lazy 0, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -91,9 +91,9 @@ describe('Colonial Spanish horse in the real database (Equoria-zkg3e)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Cutting, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Cutting');
+    expect(breedDefaultDiscipline(row)).toBe('Cutting');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

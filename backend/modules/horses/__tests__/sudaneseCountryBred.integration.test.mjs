@@ -7,7 +7,7 @@
  * Targets (bd Equoria-5hk2x; coat odds are game estimates, never shown to players):
  *   conformation means head 72, neck 73, shoulders 76, back 75, hindquarters 77,
  *   legs 77, hooves 77, topline 76; gait means walk 75, trot 75, canter 78, gallop 83;
- *   default discipline Racing; temperament odds Spirited 15, Nervous 5, Calm 10,
+ *   default discipline Hunter; temperament odds Spirited 15, Nervous 5, Calm 10,
  *   Bold 13, Steady 16, Willing 16, Independent 9, Reactive 6, Stubborn 4, Driven 4,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Sudanese Country-Bred in the real database (Equoria-5hk2x)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Racing, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Racing');
-    expect(breedDefaultDiscipline(row)).toBe('Racing');
+  it('defaults to Hunter, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Hunter');
+    expect(breedDefaultDiscipline(row)).toBe('Hunter');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

@@ -7,7 +7,7 @@
  * Targets (bd Equoria-lyqpy; the odds are game estimates):
  *   conformation means head 64, neck 67, shoulders 65, back 77, hindquarters 74,
  *   legs 83, hooves 89, topline 70; gait means walk 82, trot 71, canter 67, gallop 65;
- *   default discipline Pleasure Driving; temperament odds Spirited 4, Nervous 2, Calm 18,
+ *   default discipline Gymkhana; temperament odds Spirited 4, Nervous 2, Calm 18,
  *   Bold 9, Steady 25, Willing 23, Independent 10, Reactive 3, Stubborn 3, Driven 2,
  *   Lazy 0, Aggressive 1 (total 100). Not a gaited breed: the DMRT3 variant is reported but
  *   gait expression is not documented, so no extra gait.
@@ -91,9 +91,9 @@ describe('Faroe pony in the real database (Equoria-lyqpy)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Pleasure Driving, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Pleasure Driving');
-    expect(breedDefaultDiscipline(row)).toBe('Pleasure Driving');
+  it('defaults to Gymkhana, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Gymkhana');
+    expect(breedDefaultDiscipline(row)).toBe('Gymkhana');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

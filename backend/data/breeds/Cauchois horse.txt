@@ -24,7 +24,7 @@
 -- Default discipline Combined Driving (a carriage and farm draft horse; the owner's best-suited-discipline rule).
 -- appearanceTendencyMeans are ruleComputedMeans on this profile, status derived (flaxen unchanged).
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Cauchois horse', 'Combined Driving', $json${
+('Cauchois horse', 'Pleasure Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],

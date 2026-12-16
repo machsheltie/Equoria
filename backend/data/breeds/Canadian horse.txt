@@ -7,7 +7,7 @@
 -- association description after this one step; that gap is documented in the coat test. Breeding keeps any
 -- non-lethal genotype whose alleles belong to the breed.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Canadian horse', 'Combined Driving', $json${
+('Canadian horse', 'Pleasure Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],

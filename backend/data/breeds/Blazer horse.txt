@@ -6,7 +6,7 @@
 -- whose alleles both belong to the breed, so a foal can carry two Roan or two Silver copies, and two
 -- Cream copies; starting horses carry at most one of each.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Blazer horse', 'Western Pleasure', $json${
+('Blazer horse', 'Team Penning', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],

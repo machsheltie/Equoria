@@ -7,7 +7,7 @@
  * Targets (bd Equoria-8i6z5):
  *   conformation means head 74, neck 73, shoulders 77, back 71, hindquarters 75,
  *   legs 75, hooves 77, topline 73; gait means walk 73, trot 75, canter 81, gallop 81;
- *   default discipline Cross Country; temperament odds Spirited 13, Nervous 5, Calm 7,
+ *   default discipline Dressage; temperament odds Spirited 13, Nervous 5, Calm 7,
  *   Bold 15, Steady 12, Willing 16, Independent 8, Reactive 7, Stubborn 4, Driven 12,
  *   Lazy 0, Aggressive 1 (total 100). Not a gaited breed (the research gives no extra gait).
  *
@@ -90,9 +90,9 @@ describe('Limousin horse in the real database (Equoria-8i6z5)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Cross Country, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Cross Country');
-    expect(breedDefaultDiscipline(row)).toBe('Cross Country');
+  it('defaults to Dressage, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Dressage');
+    expect(breedDefaultDiscipline(row)).toBe('Dressage');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

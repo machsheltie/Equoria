@@ -7,7 +7,7 @@
  * Targets (bd Equoria-f479c; game estimates, not observations):
  *   conformation means head 63, neck 68, shoulders 67, back 72, hindquarters 74,
  *   legs 76, hooves 80, topline 73; gait means walk 78, trot 71, canter 67, gallop 69;
- *   default discipline Endurance; temperament odds Spirited 9, Nervous 4, Calm 13,
+ *   default discipline Gymkhana; temperament odds Spirited 9, Nervous 4, Calm 13,
  *   Bold 12, Steady 21, Willing 14, Independent 14, Reactive 4, Stubborn 5, Driven 2,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Poney du Logone in the real database (Equoria-f479c)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Gymkhana, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Gymkhana');
+    expect(breedDefaultDiscipline(row)).toBe('Gymkhana');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

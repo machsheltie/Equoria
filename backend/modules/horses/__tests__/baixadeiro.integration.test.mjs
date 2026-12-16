@@ -7,7 +7,7 @@
  * Targets (bd Equoria-blj1u; Maranhao wetland horse of Brazil; odds are game estimates):
  *   conformation means head 64, neck 63, shoulders 66, back 73, hindquarters 74,
  *   legs 78, hooves 83, topline 68; gait means walk 82, trot 68, canter 67, gallop 65;
- *   default discipline Endurance; temperament odds Spirited 8, Nervous 3, Calm 11,
+ *   default discipline Gymkhana; temperament odds Spirited 8, Nervous 3, Calm 11,
  *   Bold 14, Steady 18, Willing 14, Independent 14, Reactive 5, Stubborn 6, Driven 5,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Baixadeiro in the real database (Equoria-blj1u)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Gymkhana, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Gymkhana');
+    expect(breedDefaultDiscipline(row)).toBe('Gymkhana');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

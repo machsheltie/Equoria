@@ -7,7 +7,7 @@
  * Targets (bd Equoria-m0yjs; light-to-medium draught and harness horse, proposals are game estimates):
  *   conformation means head 66, neck 68, shoulders 71, back 77, hindquarters 82,
  *   legs 80, hooves 83, topline 75; gait means walk 83, trot 80, canter 64, gallop 58;
- *   default discipline Combined Driving; temperament odds Spirited 7, Nervous 3, Calm 15,
+ *   default discipline Pleasure Driving; temperament odds Spirited 7, Nervous 3, Calm 15,
  *   Bold 9, Steady 22, Willing 19, Independent 7, Reactive 4, Stubborn 7, Driven 5,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Belarusian Harness Horse in the real database (Equoria-m0yjs)', () => 
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Combined Driving, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Combined Driving');
-    expect(breedDefaultDiscipline(row)).toBe('Combined Driving');
+  it('defaults to Pleasure Driving, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Pleasure Driving');
+    expect(breedDefaultDiscipline(row)).toBe('Pleasure Driving');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

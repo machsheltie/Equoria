@@ -8,7 +8,7 @@
  * so these are game estimates, not observations):
  *   conformation means head 66, neck 68, shoulders 73, back 72, hindquarters 71,
  *   legs 76, hooves 72, topline 71; gait means walk 70, trot 78, canter 69, gallop 67;
- *   default discipline Pleasure Driving; temperament odds Spirited 8, Nervous 4, Calm 12,
+ *   default discipline Eventing; temperament odds Spirited 8, Nervous 4, Calm 12,
  *   Bold 8, Steady 17, Willing 18, Independent 8, Reactive 5, Stubborn 5, Driven 10,
  *   Lazy 4, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -91,9 +91,9 @@ describe('Charentais in the real database (Equoria-0e27w)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Pleasure Driving, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Pleasure Driving');
-    expect(breedDefaultDiscipline(row)).toBe('Pleasure Driving');
+  it('defaults to Eventing, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Eventing');
+    expect(breedDefaultDiscipline(row)).toBe('Eventing');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

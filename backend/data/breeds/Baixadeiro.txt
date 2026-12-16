@@ -50,7 +50,7 @@
 -- discipline Endurance. appearanceTendencyMeans are ruleComputedMeans on this profile, status
 -- derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Baixadeiro', 'Endurance', $json${
+('Baixadeiro', 'Gymkhana', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["A/A", "A/At", "At/At", "a/a"],

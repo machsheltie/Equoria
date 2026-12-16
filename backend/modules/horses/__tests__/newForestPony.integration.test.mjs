@@ -7,7 +7,7 @@
  * Targets (bd Equoria-1oclg; English native pony; odds are game estimates):
  *   conformation means head 71, neck 71, shoulders 76, back 76, hindquarters 78,
  *   legs 80, hooves 83, topline 75; gait means walk 79, trot 76, canter 81, gallop 72;
- *   default discipline Show Jumping; temperament odds Spirited 8, Nervous 3, Calm 14,
+ *   default discipline Hunter; temperament odds Spirited 8, Nervous 3, Calm 14,
  *   Bold 12, Steady 20, Willing 22, Independent 8, Reactive 4, Stubborn 3, Driven 5,
  *   Lazy 1, Aggressive 0 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('New Forest pony in the real database (Equoria-1oclg)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Show Jumping, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Show Jumping');
-    expect(breedDefaultDiscipline(row)).toBe('Show Jumping');
+  it('defaults to Hunter, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Hunter');
+    expect(breedDefaultDiscipline(row)).toBe('Hunter');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

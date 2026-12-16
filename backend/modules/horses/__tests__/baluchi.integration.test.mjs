@@ -7,7 +7,7 @@
  * Targets (bd Equoria-yrq2w; Balochi horse research, odds are game estimates):
  *   conformation means head 76, neck 76, shoulders 70, back 73, hindquarters 78,
  *   legs 75, hooves 79, topline 73; gait means walk 76, trot 73, canter 75, gallop 80;
- *   default discipline Endurance; temperament odds Spirited 12, Nervous 4, Calm 8,
+ *   default discipline Pleasure Driving; temperament odds Spirited 12, Nervous 4, Calm 8,
  *   Bold 15, Steady 13, Willing 15, Independent 9, Reactive 7, Stubborn 5, Driven 10,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Baluchi in the real database (Equoria-yrq2w)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Pleasure Driving, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Pleasure Driving');
+    expect(breedDefaultDiscipline(row)).toBe('Pleasure Driving');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

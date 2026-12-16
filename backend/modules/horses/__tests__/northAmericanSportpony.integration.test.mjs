@@ -7,7 +7,7 @@
  * Targets (bd Equoria-c24zs; NASPR performance-pony registry, proposals are game estimates):
  *   conformation means head 74, neck 77, shoulders 82, back 77, hindquarters 83,
  *   legs 79, hooves 78, topline 80; gait means walk 76, trot 82, canter 86, gallop 77;
- *   default discipline Show Jumping; temperament odds Spirited 9, Nervous 4, Calm 10,
+ *   default discipline Hunter; temperament odds Spirited 9, Nervous 4, Calm 10,
  *   Bold 13, Steady 13, Willing 22, Independent 6, Reactive 5, Stubborn 3, Driven 13,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('North American Sportpony in the real database (Equoria-c24zs)', () => 
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Show Jumping, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Show Jumping');
-    expect(breedDefaultDiscipline(row)).toBe('Show Jumping');
+  it('defaults to Hunter, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Hunter');
+    expect(breedDefaultDiscipline(row)).toBe('Hunter');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

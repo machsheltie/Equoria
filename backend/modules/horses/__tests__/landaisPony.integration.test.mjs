@@ -6,7 +6,7 @@
  *
  * Targets (bd Equoria-7g5xb; game estimates): conformation means head 74, neck 73, shoulders 76,
  *   back 73, hindquarters 76, legs 77, hooves 77, topline 74; gait means walk 75, trot 86, canter 77,
- *   gallop 74; default discipline Harness Racing; temperament odds Spirited 12, Nervous 4, Calm 8,
+ *   gallop 74; default discipline Gymkhana; temperament odds Spirited 12, Nervous 4, Calm 8,
  *   Bold 13, Steady 12, Willing 19, Independent 7, Reactive 6, Stubborn 4, Driven 13, Lazy 1,
  *   Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -89,9 +89,9 @@ describe('Landais pony in the real database (Equoria-7g5xb)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Harness Racing, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Harness Racing');
-    expect(breedDefaultDiscipline(row)).toBe('Harness Racing');
+  it('defaults to Gymkhana, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Gymkhana');
+    expect(breedDefaultDiscipline(row)).toBe('Gymkhana');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

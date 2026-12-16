@@ -7,7 +7,7 @@
  * Targets (bd Equoria-pahw6; the odds are game estimates):
  *   conformation means head 68, neck 72, shoulders 69, back 77, hindquarters 75,
  *   legs 83, hooves 88, topline 75; gait means walk 82, trot 75, canter 72, gallop 69;
- *   default discipline Endurance; temperament odds Spirited 5, Nervous 2, Calm 16,
+ *   default discipline Gymkhana; temperament odds Spirited 5, Nervous 2, Calm 16,
  *   Bold 12, Steady 22, Willing 21, Independent 10, Reactive 4, Stubborn 3, Driven 4,
  *   Lazy 0, Aggressive 1 (total 100). Not a gaited breed, no extra gait.
  *
@@ -90,9 +90,9 @@ describe('Galician horse in the real database (Equoria-pahw6)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Gymkhana, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Gymkhana');
+    expect(breedDefaultDiscipline(row)).toBe('Gymkhana');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

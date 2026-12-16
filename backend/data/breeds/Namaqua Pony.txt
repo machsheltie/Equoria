@@ -40,7 +40,7 @@
 -- Horse ancestry, Basotho, Boerperd or the Namib desert horses are not imported.
 -- The colors above stay the Q-DESK-660 default A; Dot published no coat shares, so nothing moved.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Namaqua Pony', 'Endurance', $json${
+('Namaqua Pony', 'Gymkhana', $json${
   "allowedAlleles": {
     "E_Extension": [
       "E/E",

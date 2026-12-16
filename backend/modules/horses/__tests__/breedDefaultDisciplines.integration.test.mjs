@@ -18,6 +18,12 @@
  * and the DB breed profile (read through the loader), so no leg is dropped
  * except the file that no longer exists.
  *
+ * Equoria-4xne6 (owner rulings 2026-12-14 Q-DESK-787 and 2026-12-16 Q-DESK-817 A): each
+ * breed's default is the discipline it is best suited for; 222 of 461 breeds changed in
+ * the 20261221190000_breed_default_disciplines migration. Old contract: Endurance 149 and
+ * Combined Driving 83 of 461, Barrel Racing and Vaulting unused. New contract: the counts
+ * pinned below (Adaev, American Saddlebred and Morgan USA were left as they stood).
+ *
  * Real database read; no mocks.
  */
 
@@ -81,5 +87,66 @@ describe('breed default disciplines (q232)', () => {
     expect(mismatched.map(row => row.name)).toEqual([]);
     const notBorn = seed.filter(row => breedDefaultDiscipline(byName.get(row.name)) !== row.discipline);
     expect(notBorn.map(row => row.name)).toEqual([]);
+  }, 30000);
+
+  // Equoria-4xne6 (Q-DESK-817 A). Hard-coded from the owner-approved redraft, not read back from the seed.
+  const expectedDisciplineCounts = {
+    Gymkhana: 60,
+    Racing: 14,
+    'Pleasure Driving': 102,
+    Endurance: 37,
+    Gaited: 54,
+    'Cross Country': 8,
+    Dressage: 36,
+    'Western Pleasure': 10,
+    'Barrel Racing': 1,
+    'Fine Harness': 9,
+    'Show Jumping': 32,
+    Eventing: 21,
+    'Combined Driving': 17,
+    Hunter: 14,
+    Polo: 9,
+    Cutting: 7,
+    Reining: 2,
+    'Harness Racing': 13,
+    'Team Penning': 9,
+    Rodeo: 1,
+    Steeplechase: 2,
+    Vaulting: 2,
+    Saddleseat: 1,
+  };
+
+  it('the redrafted list spreads the breeds as the owner approved, in the seed and in the database', async () => {
+    const tally = rows => {
+      const counts = {};
+      for (const discipline of rows) {
+        counts[discipline] = (counts[discipline] ?? 0) + 1;
+      }
+      return counts;
+    };
+    expect(tally(seed.map(row => row.discipline))).toEqual(expectedDisciplineCounts);
+    const dbRows = await prisma.breed.findMany({
+      where: { name: { in: seed.map(row => row.name) } },
+      select: { defaultTrait: true },
+    });
+    expect(tally(dbRows.map(row => row.defaultTrait))).toEqual(expectedDisciplineCounts);
+  }, 30000);
+
+  it('names the breeds the owner called out, and no longer piles breeds on Endurance or Combined Driving', async () => {
+    const wanted = {
+      'American Quarter Horse': 'Barrel Racing',
+      Haflinger: 'Vaulting',
+      Knabstrupper: 'Vaulting',
+      'American Paint Horse': 'Western Pleasure',
+      'Quarter Pony': 'Western Pleasure',
+    };
+    const rows = await prisma.breed.findMany({
+      where: { name: { in: Object.keys(wanted) } },
+      select: { name: true, defaultTrait: true },
+    });
+    expect(Object.fromEntries(rows.map(row => [row.name, row.defaultTrait]))).toEqual(wanted);
+    for (const name of Object.keys(wanted)) {
+      expect(seed.find(row => row.name === name)?.discipline).toBe(wanted[name]);
+    }
   }, 30000);
 });

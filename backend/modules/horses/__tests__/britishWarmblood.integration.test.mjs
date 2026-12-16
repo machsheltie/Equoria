@@ -67,7 +67,7 @@ describe('British Warmblood in the real database (Equoria-rxu6b)', () => {
   it('the database row is the seed file: same profile, same default discipline', () => {
     expect(row.breedGeneticProfile).toEqual(profile);
     expect(row.defaultTrait).toBe(defaultTrait);
-    expect(row.defaultTrait).toBe('Eventing');
+    expect(row.defaultTrait).toBe('Dressage');
   });
 
   it('stores single Cream and single Tobiano at 1 in 200 and nothing else new', () => {

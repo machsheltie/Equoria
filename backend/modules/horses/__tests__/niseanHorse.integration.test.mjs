@@ -90,9 +90,9 @@ describe('Nisean horse in the real database (Equoria-ya0cy)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Cross Country, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Cross Country');
-    expect(breedDefaultDiscipline(row)).toBe('Cross Country');
+  it('defaults to Fine Harness, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Fine Harness');
+    expect(breedDefaultDiscipline(row)).toBe('Fine Harness');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

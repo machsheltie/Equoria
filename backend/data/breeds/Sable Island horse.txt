@@ -18,7 +18,7 @@
 -- targets; the research gives variability in the feet, so the hoof stdDev stays the usual 5. appearanceTendencyMeans
 -- are ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Sable Island horse', 'Endurance', $json${
+('Sable Island horse', 'Pleasure Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E", "e/e"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],

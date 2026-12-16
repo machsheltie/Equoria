@@ -21,7 +21,7 @@
 -- strip/blaze/snip and the per-leg chance were each cut one small step (none 0.60, strip 0.10, blaze 0.04, snip 0.06,
 -- legs 0.20); the star, leg type mix and cap are unchanged.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Basuto Pony', 'Endurance', $json${
+('Basuto Pony', 'Racing', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],

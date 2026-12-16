@@ -90,9 +90,9 @@ describe('Venezuelan Criollo horse in the real database (Equoria-89nld)', () => 
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Team Penning, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Team Penning');
+    expect(breedDefaultDiscipline(row)).toBe('Team Penning');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

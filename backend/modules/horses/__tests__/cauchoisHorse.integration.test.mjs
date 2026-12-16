@@ -7,7 +7,7 @@
  * Targets (bd Equoria-dyf1d; the odds are game estimates):
  *   conformation means head 65, neck 69, shoulders 71, back 76, hindquarters 83,
  *   legs 80, hooves 78, topline 73; gait means walk 85, trot 77, canter 61, gallop 55;
- *   default discipline Combined Driving; temperament odds Spirited 7, Nervous 3, Calm 13,
+ *   default discipline Pleasure Driving; temperament odds Spirited 7, Nervous 3, Calm 13,
  *   Bold 10, Steady 23, Willing 19, Independent 7, Reactive 4, Stubborn 7, Driven 5,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed; no extra gait.
  *
@@ -90,9 +90,9 @@ describe('Cauchois horse in the real database (Equoria-dyf1d)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Combined Driving, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Combined Driving');
-    expect(breedDefaultDiscipline(row)).toBe('Combined Driving');
+  it('defaults to Pleasure Driving, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Pleasure Driving');
+    expect(breedDefaultDiscipline(row)).toBe('Pleasure Driving');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

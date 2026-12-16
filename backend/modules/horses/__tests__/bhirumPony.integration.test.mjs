@@ -7,7 +7,7 @@
  * Targets (bd Equoria-fmeua; game estimates, not observations):
  *   conformation means head 67, neck 63, shoulders 72, back 72, hindquarters 64,
  *   legs 79, hooves 78, topline 69; gait means walk 79, trot 70, canter 66, gallop 67;
- *   default discipline Endurance; temperament odds Spirited 7, Nervous 3, Calm 17,
+ *   default discipline Gymkhana; temperament odds Spirited 7, Nervous 3, Calm 17,
  *   Bold 11, Steady 21, Willing 16, Independent 9, Reactive 4, Stubborn 6, Driven 4,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Bhirum Pony in the real database (Equoria-fmeua)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Gymkhana, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Gymkhana');
+    expect(breedDefaultDiscipline(row)).toBe('Gymkhana');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

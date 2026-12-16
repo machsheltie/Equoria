@@ -25,7 +25,7 @@
 -- the starting list; base colour and gray are the only loci with more than one pair here.
 -- Not gaited. Default discipline Endurance.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Galloway pony', 'Endurance', $json${
+('Galloway pony', 'Hunter', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E", "E/e", "e/e"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],

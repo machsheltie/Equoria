@@ -7,7 +7,7 @@
  * Targets (bd Equoria-n9vo7; ICAR-NBAGR Maharashtra horse, odds are game estimates):
  *   conformation means head 71, neck 65, shoulders 69, back 74, hindquarters 75,
  *   legs 78, hooves 82, topline 70; gait means walk 81, trot 72, canter 72, gallop 78;
- *   default discipline Endurance; temperament odds Spirited 10, Nervous 4, Calm 8,
+ *   default discipline Cross Country; temperament odds Spirited 10, Nervous 4, Calm 8,
  *   Bold 15, Steady 17, Willing 17, Independent 10, Reactive 5, Stubborn 6, Driven 6,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Bhimthadi in the real database (Equoria-n9vo7)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Cross Country, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Cross Country');
+    expect(breedDefaultDiscipline(row)).toBe('Cross Country');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

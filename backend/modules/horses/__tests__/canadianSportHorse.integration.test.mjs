@@ -8,7 +8,7 @@
  * game estimates; the breed is not gaited):
  *   conformation means head 74, neck 77, shoulders 82, back 77, hindquarters 82,
  *   legs 79, hooves 77, topline 80; gait means walk 75, trot 80, canter 86, gallop 79;
- *   default discipline Hunter; temperament odds Spirited 12, Nervous 5, Calm 8,
+ *   default discipline Show Jumping; temperament odds Spirited 12, Nervous 5, Calm 8,
  *   Bold 14, Steady 12, Willing 20, Independent 5, Reactive 6, Stubborn 5, Driven 11,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -91,9 +91,9 @@ describe('Canadian Sport Horse in the real database (Equoria-zg36a)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Hunter, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Hunter');
-    expect(breedDefaultDiscipline(row)).toBe('Hunter');
+  it('defaults to Show Jumping, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Show Jumping');
+    expect(breedDefaultDiscipline(row)).toBe('Show Jumping');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

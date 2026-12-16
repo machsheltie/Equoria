@@ -7,7 +7,7 @@
  * Targets (bd Equoria-3wzc2; German small-horse breed from Shetland-derived populations, proposals are game estimates):
  *   conformation means head 72, neck 70, shoulders 71, back 74, hindquarters 74,
  *   legs 79, hooves 82, topline 75; gait means walk 76, trot 83, canter 73, gallop 65;
- *   default discipline Pleasure Driving; temperament odds Spirited 7, Nervous 3, Calm 14,
+ *   default discipline Hunter; temperament odds Spirited 7, Nervous 3, Calm 14,
  *   Bold 9, Steady 19, Willing 22, Independent 10, Reactive 4, Stubborn 6, Driven 4,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('German Classic Pony in the real database (Equoria-3wzc2)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Pleasure Driving, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Pleasure Driving');
-    expect(breedDefaultDiscipline(row)).toBe('Pleasure Driving');
+  it('defaults to Hunter, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Hunter');
+    expect(breedDefaultDiscipline(row)).toBe('Hunter');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

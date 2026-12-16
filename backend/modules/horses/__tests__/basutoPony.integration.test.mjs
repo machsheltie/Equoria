@@ -7,7 +7,7 @@
  * Targets (bd Equoria-4z5jn; Basotho mountain pony of Lesotho, proposals are game estimates):
  *   conformation means head 73, neck 73, shoulders 67, back 73, hindquarters 78,
  *   legs 83, hooves 91, topline 72; gait means walk 87, trot 72, canter 70, gallop 73;
- *   default discipline Endurance; temperament odds Spirited 10, Nervous 3, Calm 8,
+ *   default discipline Racing; temperament odds Spirited 10, Nervous 3, Calm 8,
  *   Bold 17, Steady 17, Willing 14, Independent 12, Reactive 5, Stubborn 6, Driven 6,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Basuto Pony in the real database (Equoria-4z5jn)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Racing, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Racing');
+    expect(breedDefaultDiscipline(row)).toBe('Racing');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

@@ -7,7 +7,7 @@
  * Targets (bd Equoria-kmmu5; mini-horse of Marajo; odds are game estimates):
  *   conformation means head 72, neck 73, shoulders 72, back 76, hindquarters 78,
  *   legs 77, hooves 80, topline 77; gait means walk 79, trot 79, canter 67, gallop 64;
- *   default discipline Pleasure Driving; temperament odds Spirited 9, Nervous 3, Calm 17,
+ *   default discipline Gymkhana; temperament odds Spirited 9, Nervous 3, Calm 17,
  *   Bold 9, Steady 24, Willing 20, Independent 9, Reactive 3, Stubborn 3, Driven 2,
  *   Lazy 1, Aggressive 0 (total 100). Not a gaited breed (diagonal trot only).
  *
@@ -90,9 +90,9 @@ describe('Puruca in the real database (Equoria-kmmu5)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Pleasure Driving, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Pleasure Driving');
-    expect(breedDefaultDiscipline(row)).toBe('Pleasure Driving');
+  it('defaults to Gymkhana, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Gymkhana');
+    expect(breedDefaultDiscipline(row)).toBe('Gymkhana');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

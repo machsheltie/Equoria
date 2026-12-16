@@ -36,7 +36,7 @@
 -- health effect (owner ruling) and no foal dies. appearanceTendencyMeans are ruleComputedMeans on this
 -- profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Lundy Pony', 'Gymkhana', $json${
+('Lundy Pony', 'Hunter', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/E"],
     "A_Agouti": ["A/A", "A/At", "At/At"],

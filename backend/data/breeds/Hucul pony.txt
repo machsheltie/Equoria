@@ -7,7 +7,7 @@
 -- bead's 93% blue dun/grulla : 7% yellow dun split cannot be expressed (Grulla follows the black share
 -- of the breed). No cream, roan or silver. Not gaited; default discipline Endurance.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Hucul pony', 'Endurance', $json${
+('Hucul pony', 'Gymkhana', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],

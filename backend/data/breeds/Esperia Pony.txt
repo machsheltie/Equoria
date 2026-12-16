@@ -18,7 +18,7 @@
 -- shape of a star or coronet.
 -- Not gaited. Default discipline Endurance.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Esperia Pony', 'Endurance', $json${
+('Esperia Pony', 'Pleasure Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E"],
     "A_Agouti": ["a/a"],

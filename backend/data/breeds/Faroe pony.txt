@@ -26,7 +26,7 @@
 -- allowed on the seal brown base is tobiano, which is a flag counted apart, so there is no Seal Brown
 -- Roan, Seal Dun or other named modifier coat (no roan, dun, cream, silver or champagne allele).
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Faroe pony', 'Pleasure Driving', $json${
+('Faroe pony', 'Gymkhana', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],

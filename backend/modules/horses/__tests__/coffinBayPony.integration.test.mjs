@@ -7,7 +7,7 @@
  * Targets (bd Equoria-yxq8n; the odds are game estimates):
  *   conformation means head 64, neck 67, shoulders 69, back 74, hindquarters 74,
  *   legs 81, hooves 85, topline 71; gait means walk 78, trot 73, canter 70, gallop 67;
- *   default discipline Endurance; temperament odds Spirited 7, Nervous 4, Calm 12,
+ *   default discipline Gymkhana; temperament odds Spirited 7, Nervous 4, Calm 12,
  *   Bold 11, Steady 18, Willing 20, Independent 13, Reactive 6, Stubborn 5, Driven 3,
  *   Lazy 0, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Coffin Bay pony in the real database (Equoria-yxq8n)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Gymkhana, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Gymkhana');
+    expect(breedDefaultDiscipline(row)).toBe('Gymkhana');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

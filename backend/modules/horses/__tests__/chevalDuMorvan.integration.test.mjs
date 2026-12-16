@@ -6,7 +6,7 @@
  *
  * Targets (bd Equoria-4d61o; game estimates): conformation means head 59, neck 66, shoulders 66,
  *   back 74, hindquarters 73, legs 82, hooves 84, topline 71; gait means walk 79, trot 73, canter 65,
- *   gallop 63; default discipline Endurance; temperament odds Spirited 6, Nervous 3, Calm 12,
+ *   gallop 63; default discipline Hunter; temperament odds Spirited 6, Nervous 3, Calm 12,
  *   Bold 10, Steady 20, Willing 15, Independent 15, Reactive 5, Stubborn 7, Driven 5, Lazy 1,
  *   Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -89,9 +89,9 @@ describe('Cheval du Morvan in the real database (Equoria-4d61o)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Hunter, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Hunter');
+    expect(breedDefaultDiscipline(row)).toBe('Hunter');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

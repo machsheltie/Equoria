@@ -39,7 +39,7 @@
 -- counts and no Gray rate. Occurrence is supported for Bay only, so no share moved.
 -- The colors above stay the Q-DESK-660 default A; Dot published no coat shares, so nothing moved.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Dombes half-breed', 'Cross Country', $json${
+('Dombes half-breed', 'Eventing', $json${
   "allowedAlleles": {
     "E_Extension": [
       "E/E",

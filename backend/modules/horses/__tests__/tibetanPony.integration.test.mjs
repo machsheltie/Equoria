@@ -7,7 +7,7 @@
  * Targets (Equoria-Vault/04_Research/Equoria_Eight_Asian_Horse_Breeds_2026-12-10.md):
  *   conformation means head 74, neck 73, shoulders 75, back 80, hindquarters 81,
  *   legs 82, hooves 87, topline 79; gait means walk 84, trot 76, canter 70, gallop 70;
- *   default discipline Endurance; temperament odds Spirited 8, Nervous 4, Calm 16,
+ *   default discipline Gymkhana; temperament odds Spirited 8, Nervous 4, Calm 16,
  *   Bold 9, Steady 26, Willing 19, Independent 8, Reactive 3, Stubborn 4, Driven 1,
  *   Lazy 1, Aggressive 1 (total 100).
  * The research gives no fifth (gaiting) score for the breed, so the breed is not gaited
@@ -92,9 +92,9 @@ describe('Tibetan Pony in the real database (Equoria-hsh5n)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Gymkhana, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Gymkhana');
+    expect(breedDefaultDiscipline(row)).toBe('Gymkhana');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

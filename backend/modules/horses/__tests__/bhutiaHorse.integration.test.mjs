@@ -72,7 +72,7 @@ describe('Bhutia Horse in the real database (Equoria-bpvad)', () => {
   it('the database row is the seed file: same profile, same default discipline', () => {
     expect(row.breedGeneticProfile).toEqual(profile);
     expect(row.defaultTrait).toBe(defaultTrait);
-    expect(row.defaultTrait).toBe('Endurance');
+    expect(row.defaultTrait).toBe('Cross Country');
   });
 
   it('stores the stepped colors: black down, bay up, derived tendency mean following', () => {

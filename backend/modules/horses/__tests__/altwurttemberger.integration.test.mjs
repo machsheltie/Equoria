@@ -7,7 +7,7 @@
  * Targets (bd Equoria-c8m9t; heritage population, odds are game estimates):
  *   conformation means head 70, neck 72, shoulders 78, back 74, hindquarters 77,
  *   legs 78, hooves 82, topline 74; gait means walk 78, trot 81, canter 70, gallop 62;
- *   default discipline Combined Driving; temperament odds Spirited 8, Nervous 3, Calm 13,
+ *   default discipline Pleasure Driving; temperament odds Spirited 8, Nervous 3, Calm 13,
  *   Bold 8, Steady 20, Willing 21, Independent 6, Reactive 4, Stubborn 6, Driven 8,
  *   Lazy 2, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Altwürttemberger in the real database (Equoria-c8m9t)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Combined Driving, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Combined Driving');
-    expect(breedDefaultDiscipline(row)).toBe('Combined Driving');
+  it('defaults to Pleasure Driving, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Pleasure Driving');
+    expect(breedDefaultDiscipline(row)).toBe('Pleasure Driving');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

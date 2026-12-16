@@ -18,7 +18,7 @@
 -- Default discipline Combined Driving. Looks only: genetics carry no health effect (owner ruling) and no
 -- foal dies. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Barraquand horse', 'Combined Driving', $json${
+('Barraquand horse', 'Cross Country', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E"],
     "A_Agouti": ["A/A", "A/At", "At/At"],

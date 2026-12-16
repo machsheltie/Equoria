@@ -7,7 +7,7 @@
  * Targets (bd Equoria-cujwf; game estimates from the bead):
  *   conformation means head 68, neck 67, shoulders 67, back 74, hindquarters 76,
  *   legs 82, hooves 88, topline 69; gait means walk 84, trot 72, canter 66, gallop 64;
- *   default discipline Endurance; temperament odds Spirited 9, Nervous 5, Calm 8,
+ *   default discipline Gymkhana; temperament odds Spirited 9, Nervous 5, Calm 8,
  *   Bold 17, Steady 16, Willing 10, Independent 21, Reactive 7, Stubborn 5, Driven 1,
  *   Lazy 0, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Monchino in the real database (Equoria-cujwf)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Gymkhana, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Gymkhana');
+    expect(breedDefaultDiscipline(row)).toBe('Gymkhana');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

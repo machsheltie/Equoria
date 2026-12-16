@@ -3,7 +3,7 @@
 -- exists: this is an Equoria reconstruction (bay and black only), and these odds are game
 -- estimates, not observations.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Charentais', 'Pleasure Driving', $json${
+('Charentais', 'Eventing', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],

@@ -7,7 +7,7 @@
  * Targets (bd Equoria-uzsr7; Azorean Terceira pony; odds are game estimates):
  *   conformation means head 75, neck 75, shoulders 76, back 76, hindquarters 77,
  *   legs 78, hooves 81, topline 77; gait means walk 80, trot 77, canter 73, gallop 73;
- *   default discipline Pleasure Driving; temperament odds Spirited 9, Nervous 3, Calm 22,
+ *   default discipline Gymkhana; temperament odds Spirited 9, Nervous 3, Calm 22,
  *   Bold 9, Steady 23, Willing 23, Independent 5, Reactive 2, Stubborn 2, Driven 1,
  *   Lazy 1, Aggressive 0 (total 100). The breed name carries an accent (NFC). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Pónei da Terceira in the real database (Equoria-uzsr7)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Pleasure Driving, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Pleasure Driving');
-    expect(breedDefaultDiscipline(row)).toBe('Pleasure Driving');
+  it('defaults to Gymkhana, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Gymkhana');
+    expect(breedDefaultDiscipline(row)).toBe('Gymkhana');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

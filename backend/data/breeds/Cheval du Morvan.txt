@@ -14,7 +14,7 @@
 -- No dun, cream, silver, gray or pinto. Wild Bay is 0 (no sourced low black-point evidence).
 -- Not gaited. Default discipline Endurance.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Cheval du Morvan', 'Endurance', $json${
+('Cheval du Morvan', 'Hunter', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E", "E/e", "e/e"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],

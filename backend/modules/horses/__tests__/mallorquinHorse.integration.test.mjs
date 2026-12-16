@@ -7,7 +7,7 @@
  * Targets (bd Equoria-ztm0n; Mallorquín research, odds are game estimates):
  *   conformation means head 74, neck 77, shoulders 72, back 75, hindquarters 76,
  *   legs 75, hooves 77, topline 77; gait means walk 77, trot 79, canter 73, gallop 66;
- *   default discipline Pleasure Driving; temperament odds Spirited 8, Nervous 3, Calm 18,
+ *   default discipline Dressage; temperament odds Spirited 8, Nervous 3, Calm 18,
  *   Bold 9, Steady 17, Willing 20, Independent 7, Reactive 5, Stubborn 5, Driven 6,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Mallorquín horse in the real database (Equoria-ztm0n)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Pleasure Driving, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Pleasure Driving');
-    expect(breedDefaultDiscipline(row)).toBe('Pleasure Driving');
+  it('defaults to Dressage, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Dressage');
+    expect(breedDefaultDiscipline(row)).toBe('Dressage');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

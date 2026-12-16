@@ -17,7 +17,7 @@
 -- sabino or splash. Not gaited. Default discipline Endurance. appearanceTendencyMeans are
 -- ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Garrano', 'Endurance', $json${
+('Garrano', 'Racing', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E"],
     "A_Agouti": ["A/A", "A/At", "At/At"],

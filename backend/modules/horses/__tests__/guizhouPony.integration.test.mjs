@@ -7,7 +7,7 @@
  * Targets (Equoria-Vault/04_Research/Equoria_Eight_Asian_Horse_Breeds_2026-12-10.md):
  *   conformation means head 71, neck 68, shoulders 65, back 78, hindquarters 73,
  *   legs 75, hooves 84, topline 74; gait means walk 81, trot 76, canter 68, gallop 72;
- *   default discipline Endurance; temperament odds Spirited 12, Nervous 3, Calm 13,
+ *   default discipline Pleasure Driving; temperament odds Spirited 12, Nervous 3, Calm 13,
  *   Bold 13, Steady 21, Willing 18, Independent 7, Reactive 3, Stubborn 4, Driven 4,
  *   Lazy 1, Aggressive 1 (total 100).
  * The research also gives a line-only Pace estimate of 79 for documented pacing
@@ -94,9 +94,9 @@ describe('Guizhou Pony in the real database (Equoria-n67nc)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Pleasure Driving, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Pleasure Driving');
+    expect(breedDefaultDiscipline(row)).toBe('Pleasure Driving');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

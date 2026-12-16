@@ -7,7 +7,7 @@
  * Targets (bd Equoria-f2n3s; the odds are game estimates):
  *   conformation means head 72, neck 73, shoulders 75, back 78, hindquarters 79,
  *   legs 82, hooves 85, topline 79; gait means walk 83, trot 76, canter 73, gallop 74;
- *   default discipline Endurance; temperament odds Spirited 7, Nervous 3, Calm 14,
+ *   default discipline Team Penning; temperament odds Spirited 7, Nervous 3, Calm 14,
  *   Bold 11, Steady 24, Willing 19, Independent 12, Reactive 3, Stubborn 3, Driven 2,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed; no extra gait.
  *
@@ -90,9 +90,9 @@ describe('Pantaneiro in the real database (Equoria-f2n3s)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Team Penning, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Team Penning');
+    expect(breedDefaultDiscipline(row)).toBe('Team Penning');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

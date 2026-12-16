@@ -1,5 +1,5 @@
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Cumberland Island', 'Endurance', $json${
+('Cumberland Island', 'Western Pleasure', $json${
   "allowedAlleles": {
     "E_Extension": [
       "e/e",

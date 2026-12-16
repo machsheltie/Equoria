@@ -9,7 +9,7 @@
 -- alleles both belong to the breed. Deferred: the Champagne starter mix (waits on Q-DESK-680) and the
 -- Sabino 1 flag (waits on Q-DESK-683); both are left as they were.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('American Cream Draft', 'Combined Driving', $json${
+('American Cream Draft', 'Pleasure Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],

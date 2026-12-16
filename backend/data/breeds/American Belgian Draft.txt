@@ -14,7 +14,7 @@
 -- table below, not Sabino 1 or W20 proof. Breeding keeps any non-lethal genotype whose alleles belong
 -- to the breed.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('American Belgian Draft', 'Combined Driving', $json${
+('American Belgian Draft', 'Pleasure Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],

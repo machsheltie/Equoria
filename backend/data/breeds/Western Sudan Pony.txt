@@ -35,7 +35,7 @@
 -- Default discipline Endurance. Conformation, gait and temperament values are the bead's.
 -- appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Western Sudan Pony', 'Endurance', $json${
+('Western Sudan Pony', 'Pleasure Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E", "e/e"],
     "A_Agouti": ["A/A", "A/At", "At/At"],

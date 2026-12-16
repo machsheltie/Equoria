@@ -10,7 +10,7 @@
 -- Genotype weights are not tuned to a sampled run. Breeding keeps any non-lethal genotype whose alleles belong
 -- to the breed.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Bardigiano', 'Combined Driving', $json${
+('Bardigiano', 'Pleasure Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],

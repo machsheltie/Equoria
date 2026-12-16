@@ -7,7 +7,7 @@
  * Targets (bd Equoria-l2w2d; historical population reconstructed for the game, odds are game estimates):
  *   conformation means head 83, neck 79, shoulders 77, back 77, hindquarters 77,
  *   legs 78, hooves 77, topline 78; gait means walk 77, trot 81, canter 79, gallop 79;
- *   default discipline Endurance; temperament odds Spirited 13, Nervous 9, Calm 10,
+ *   default discipline Dressage; temperament odds Spirited 13, Nervous 9, Calm 10,
  *   Bold 12, Steady 15, Willing 16, Independent 8, Reactive 8, Stubborn 4, Driven 3,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Strelets Arab in the real database (Equoria-l2w2d)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Dressage, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Dressage');
+    expect(breedDefaultDiscipline(row)).toBe('Dressage');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

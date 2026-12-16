@@ -40,7 +40,7 @@
 -- percent). Not gaited. Default discipline Endurance. Looks only: genetics carry no health effect (owner
 -- ruling) and no foal dies. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Batak pony', 'Endurance', $json${
+('Batak pony', 'Racing', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],

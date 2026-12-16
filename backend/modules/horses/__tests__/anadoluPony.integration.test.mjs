@@ -6,7 +6,7 @@
  *
  * Targets (bd Equoria-0ss51; game estimates): conformation means head 66, neck 65, shoulders 66,
  *   back 70, hindquarters 71, legs 76, hooves 79, topline 68; gait means walk 79, trot 72, canter 69,
- *   gallop 72; default discipline Endurance; temperament odds Spirited 10, Nervous 4, Calm 9,
+ *   gallop 72; default discipline Gymkhana; temperament odds Spirited 10, Nervous 4, Calm 9,
  *   Bold 14, Steady 14, Willing 15, Independent 13, Reactive 7, Stubborn 6, Driven 6, Lazy 1,
  *   Aggressive 1 (total 100). Not a gaited breed: the research warns against assigning the
  *   regional Rahvan gait to the whole breed.
@@ -90,9 +90,9 @@ describe('Anadolu Pony in the real database (Equoria-0ss51)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Gymkhana, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Gymkhana');
+    expect(breedDefaultDiscipline(row)).toBe('Gymkhana');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

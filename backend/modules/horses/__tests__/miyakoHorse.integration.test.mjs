@@ -7,7 +7,7 @@
  * Targets (bd Equoria-eb5ja; the odds are game estimates):
  *   conformation means head 67, neck 65, shoulders 66, back 74, hindquarters 73,
  *   legs 79, hooves 84, topline 70; gait means walk 83, trot 72, canter 64, gallop 59;
- *   default discipline Endurance; temperament odds Spirited 7, Nervous 4, Calm 12,
+ *   default discipline Gymkhana; temperament odds Spirited 7, Nervous 4, Calm 12,
  *   Bold 13, Steady 22, Willing 16, Independent 15, Reactive 5, Stubborn 4, Driven 1,
  *   Lazy 1, Aggressive 0 (total 100). Not a gaited breed; no extra gait.
  *
@@ -90,9 +90,9 @@ describe('Miyako horse in the real database (Equoria-eb5ja)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Gymkhana, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Gymkhana');
+    expect(breedDefaultDiscipline(row)).toBe('Gymkhana');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

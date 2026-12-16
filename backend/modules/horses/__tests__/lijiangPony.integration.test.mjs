@@ -7,7 +7,7 @@
  * Targets (Equoria-Vault/04_Research/Equoria_Eight_Asian_Horse_Breeds_2026-12-10.md):
  *   conformation means head 76, neck 71, shoulders 76, back 74, hindquarters 74,
  *   legs 73, hooves 79, topline 73; gait means walk 76, trot 77, canter 69, gallop 70;
- *   default discipline Combined Driving; temperament odds Spirited 7, Nervous 3, Calm 19,
+ *   default discipline Gymkhana; temperament odds Spirited 7, Nervous 3, Calm 19,
  *   Bold 7, Steady 26, Willing 22, Independent 5, Reactive 3, Stubborn 4, Driven 2,
  *   Lazy 1, Aggressive 1 (total 100).
  * The research gives no fifth (gaiting) score for the breed, so the breed is not gaited
@@ -92,9 +92,9 @@ describe('Lijiang Pony in the real database (Equoria-jdw47)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Combined Driving, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Combined Driving');
-    expect(breedDefaultDiscipline(row)).toBe('Combined Driving');
+  it('defaults to Gymkhana, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Gymkhana');
+    expect(breedDefaultDiscipline(row)).toBe('Gymkhana');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

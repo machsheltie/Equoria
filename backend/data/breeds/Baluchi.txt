@@ -19,7 +19,7 @@
 -- discipline Endurance. appearanceTendencyMeans are ruleComputedMeans on this profile, status
 -- derived. Markings and boolean modifier prevalences are unchanged from the earlier profile.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Baluchi', 'Endurance', $json${
+('Baluchi', 'Pleasure Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["A/A", "A/At", "At/At"],

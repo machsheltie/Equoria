@@ -7,7 +7,7 @@
  * Targets (bd Equoria-etro2; open Danish sport-pony studbook, proposals are game estimates):
  *   conformation means head 76, neck 79, shoulders 83, back 79, hindquarters 85,
  *   legs 81, hooves 78, topline 83; gait means walk 81, trot 86, canter 89, gallop 76;
- *   default discipline Dressage; temperament odds Spirited 9, Nervous 4, Calm 10,
+ *   default discipline Show Jumping; temperament odds Spirited 9, Nervous 4, Calm 10,
  *   Bold 11, Steady 12, Willing 23, Independent 7, Reactive 5, Stubborn 4, Driven 13,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Danish Sport Pony in the real database (Equoria-etro2)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Dressage, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Dressage');
-    expect(breedDefaultDiscipline(row)).toBe('Dressage');
+  it('defaults to Show Jumping, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Show Jumping');
+    expect(breedDefaultDiscipline(row)).toBe('Show Jumping');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

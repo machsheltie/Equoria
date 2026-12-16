@@ -7,7 +7,7 @@
  * Targets (bd Equoria-eggr7; the odds are game estimates):
  *   conformation means head 66, neck 64, shoulders 65, back 74, hindquarters 73,
  *   legs 81, hooves 87, topline 68; gait means walk 83, trot 71, canter 69, gallop 72;
- *   default discipline Endurance; temperament odds Spirited 8, Nervous 4, Calm 7,
+ *   default discipline Team Penning; temperament odds Spirited 8, Nervous 4, Calm 7,
  *   Bold 17, Steady 16, Willing 9, Independent 22, Reactive 8, Stubborn 5, Driven 3,
  *   Lazy 0, Aggressive 1 (total 100). Not a gaited breed; no extra gait.
  *
@@ -90,9 +90,9 @@ describe('Lavradeiro in the real database (Equoria-eggr7)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Team Penning, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Team Penning');
+    expect(breedDefaultDiscipline(row)).toBe('Team Penning');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

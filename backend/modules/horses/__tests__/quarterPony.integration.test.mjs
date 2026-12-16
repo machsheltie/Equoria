@@ -7,7 +7,7 @@
  * Targets (bd Equoria-3x5fh; International Quarter Pony Association stock-type registry, proposals are game estimates):
  *   conformation means head 74, neck 75, shoulders 78, back 80, hindquarters 88,
  *   legs 80, hooves 79, topline 81; gait means walk 78, trot 77, canter 84, gallop 80;
- *   default discipline Reining; temperament odds Spirited 10, Nervous 4, Calm 16,
+ *   default discipline Western Pleasure; temperament odds Spirited 10, Nervous 4, Calm 16,
  *   Bold 10, Steady 22, Willing 22, Independent 6, Reactive 3, Stubborn 3, Driven 2,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Quarter Pony in the real database (Equoria-3x5fh)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Reining, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Reining');
-    expect(breedDefaultDiscipline(row)).toBe('Reining');
+  it('defaults to Western Pleasure, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Western Pleasure');
+    expect(breedDefaultDiscipline(row)).toBe('Western Pleasure');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

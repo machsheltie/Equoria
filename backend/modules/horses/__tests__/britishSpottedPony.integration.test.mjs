@@ -7,7 +7,7 @@
  * Targets (bd Equoria-g008u; British Spotted Pony Society breed characteristics; odds are game estimates):
  *   conformation means head 73, neck 69, shoulders 73, back 74, hindquarters 75,
  *   legs 77, hooves 80, topline 73; gait means walk 77, trot 79, canter 72, gallop 63;
- *   default discipline Pleasure Driving; temperament odds Spirited 9, Nervous 4, Calm 14,
+ *   default discipline Gymkhana; temperament odds Spirited 9, Nervous 4, Calm 14,
  *   Bold 11, Steady 16, Willing 19, Independent 9, Reactive 6, Stubborn 5, Driven 5,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('British Spotted Pony in the real database (Equoria-g008u)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Pleasure Driving, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Pleasure Driving');
-    expect(breedDefaultDiscipline(row)).toBe('Pleasure Driving');
+  it('defaults to Gymkhana, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Gymkhana');
+    expect(breedDefaultDiscipline(row)).toBe('Gymkhana');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

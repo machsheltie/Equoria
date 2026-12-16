@@ -34,7 +34,7 @@
 -- Not gaited: the research names no gait, so the breed keeps the four standard gait scores. Default
 -- discipline Racing.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Sumbawa Pony', 'Racing', $json${
+('Sumbawa Pony', 'Gymkhana', $json${
   "allowedAlleles": {
     "E_Extension": [
       "E/E",

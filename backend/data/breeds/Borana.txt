@@ -6,7 +6,7 @@
 -- re-solved for this; bayBlackDistribution 536 -> 534 per the generator rule. Shade splits, markings, modifiers and
 -- every other locus are unchanged. Breeding keeps any non-lethal genotype whose alleles belong to the breed.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Borana', 'Endurance', $json${
+('Borana', 'Gymkhana', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],

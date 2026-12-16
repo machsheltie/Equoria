@@ -6,7 +6,7 @@
  *
  * Targets (bd Equoria-0wgq1; game estimates): conformation means head 62, neck 64, shoulders 68,
  *   back 79, hindquarters 76, legs 84, hooves 86, topline 72; gait means walk 83, trot 70, canter 65,
- *   gallop 63; default discipline Endurance; temperament odds Spirited 5, Nervous 3, Calm 12,
+ *   gallop 63; default discipline Gymkhana; temperament odds Spirited 5, Nervous 3, Calm 12,
  *   Bold 10, Steady 23, Willing 16, Independent 16, Reactive 4, Stubborn 6, Driven 3, Lazy 1,
  *   Aggressive 1 (total 100). Not a gaited breed: pace is a tendency of the population, not breed-wide.
  *
@@ -89,9 +89,9 @@ describe('Dosanko in the real database (Equoria-0wgq1)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Gymkhana, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Gymkhana');
+    expect(breedDefaultDiscipline(row)).toBe('Gymkhana');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

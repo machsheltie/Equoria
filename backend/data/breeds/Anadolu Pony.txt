@@ -4,7 +4,7 @@
 -- are rescaled to 100 (gray 41.84, bay 36.73, chestnut 17.35, black 4.08). No dun, cream, roan or pinto is
 -- allowed. Not gaited: the regional Rahvan gait is not assigned to the whole breed.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Anadolu Pony', 'Endurance', $json${
+('Anadolu Pony', 'Gymkhana', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],

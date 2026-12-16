@@ -14,7 +14,7 @@
 -- bead's 4.35 + 1.74 is one 0.21 weight. Not gaited. appearanceTendencyMeans are ruleComputedMeans
 -- on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Altwürttemberger', 'Combined Driving', $json${
+('Altwürttemberger', 'Pleasure Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],

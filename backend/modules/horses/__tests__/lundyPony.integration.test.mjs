@@ -7,7 +7,7 @@
  * Targets (bd Equoria-fetlv; the odds are game estimates):
  *   conformation means head 70, neck 67, shoulders 70, back 76, hindquarters 74,
  *   legs 79, hooves 84, topline 72; gait means walk 80, trot 73, canter 69, gallop 64;
- *   default discipline Gymkhana; temperament odds Spirited 6, Nervous 3, Calm 17,
+ *   default discipline Hunter; temperament odds Spirited 6, Nervous 3, Calm 17,
  *   Bold 12, Steady 20, Willing 20, Independent 10, Reactive 4, Stubborn 4, Driven 2,
  *   Lazy 2, Aggressive 0 (total 100). Not a gaited breed; no extra gait.
  *
@@ -90,9 +90,9 @@ describe('Lundy Pony in the real database (Equoria-fetlv)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Gymkhana, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Gymkhana');
-    expect(breedDefaultDiscipline(row)).toBe('Gymkhana');
+  it('defaults to Hunter, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Hunter');
+    expect(breedDefaultDiscipline(row)).toBe('Hunter');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

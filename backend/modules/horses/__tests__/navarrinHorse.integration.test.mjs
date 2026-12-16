@@ -7,7 +7,7 @@
  * Targets (bd Equoria-8gmej):
  *   conformation means head 74, neck 73, shoulders 77, back 71, hindquarters 77,
  *   legs 77, hooves 79, topline 73; gait means walk 74, trot 75, canter 82, gallop 83;
- *   default discipline Cross Country; temperament odds Spirited 13, Nervous 4, Calm 7,
+ *   default discipline Dressage; temperament odds Spirited 13, Nervous 4, Calm 7,
  *   Bold 18, Steady 10, Willing 17, Independent 8, Reactive 6, Stubborn 4, Driven 12,
  *   Lazy 1, Aggressive 0 (total 100). Not a gaited breed (the research gives no extra gait).
  * Historical, extinct breed: an Equoria reconstruction, never observations.
@@ -91,9 +91,9 @@ describe('Navarrin horse in the real database (Equoria-8gmej)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Cross Country, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Cross Country');
-    expect(breedDefaultDiscipline(row)).toBe('Cross Country');
+  it('defaults to Dressage, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Dressage');
+    expect(breedDefaultDiscipline(row)).toBe('Dressage');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

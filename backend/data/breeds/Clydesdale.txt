@@ -6,7 +6,7 @@
 -- white silhouette stays in markingBias, which is unchanged. Base colors are unchanged: bay family is
 -- already the most common, as the studbook describes; no figures are published for the rarer colors.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Clydesdale', 'Combined Driving', $json${
+('Clydesdale', 'Pleasure Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],

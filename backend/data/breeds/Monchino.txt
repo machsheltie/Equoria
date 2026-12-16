@@ -9,7 +9,7 @@
 -- the 65% non-black share is a documented default (half each). Wild Bay 0: no low black-point evidence.
 -- Default discipline Endurance. appearanceTendencyMeans are ruleComputedMeans on this profile.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Monchino', 'Endurance', $json${
+('Monchino', 'Gymkhana', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],

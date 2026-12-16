@@ -7,7 +7,7 @@
  * Targets (Equoria-Vault/04_Research/Equoria_Eight_Asian_Horse_Breeds_2026-12-10.md):
  *   conformation means head 68, neck 65, shoulders 67, back 76, hindquarters 75,
  *   legs 79, hooves 86, topline 73; gait means walk 83, trot 73, canter 70, gallop 73;
- *   default discipline Endurance; temperament odds Spirited 7, Nervous 3, Calm 18,
+ *   default discipline Racing; temperament odds Spirited 7, Nervous 3, Calm 18,
  *   Bold 8, Steady 27, Willing 20, Independent 7, Reactive 3, Stubborn 4, Driven 1,
  *   Lazy 1, Aggressive 1 (total 100).
  * The line-only Pace estimate (82, documented pacing individuals) is not stored: the
@@ -92,9 +92,9 @@ describe('Yushu Horse in the real database (Equoria-phbfq)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Racing, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Racing');
+    expect(breedDefaultDiscipline(row)).toBe('Racing');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

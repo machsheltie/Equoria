@@ -7,7 +7,7 @@
  * Targets (bd Equoria-dkjto; the odds are game estimates):
  *   conformation means head 71, neck 79, shoulders 76, back 80, hindquarters 86,
  *   legs 81, hooves 82, topline 82; gait means walk 81, trot 73, canter 65, gallop 58;
- *   default discipline Combined Driving; temperament odds Spirited 5, Nervous 2, Calm 23,
+ *   default discipline Pleasure Driving; temperament odds Spirited 5, Nervous 2, Calm 23,
  *   Bold 8, Steady 28, Willing 19, Independent 5, Reactive 2, Stubborn 3, Driven 2,
  *   Lazy 2, Aggressive 1 (total 100). Not a gaited breed; no extra gait.
  *
@@ -90,9 +90,9 @@ describe('Polish Coldblood in the real database (Equoria-dkjto)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Combined Driving, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Combined Driving');
-    expect(breedDefaultDiscipline(row)).toBe('Combined Driving');
+  it('defaults to Pleasure Driving, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Pleasure Driving');
+    expect(breedDefaultDiscipline(row)).toBe('Pleasure Driving');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

@@ -7,7 +7,7 @@
  * Targets (bd Equoria-9hu3k; Portuguese mountain pony; odds are game estimates):
  *   conformation means head 65, neck 70, shoulders 67, back 78, hindquarters 77,
  *   legs 84, hooves 89, topline 74; gait means walk 82, trot 75, canter 69, gallop 66;
- *   default discipline Endurance; temperament odds Spirited 5, Nervous 2, Calm 14,
+ *   default discipline Racing; temperament odds Spirited 5, Nervous 2, Calm 14,
  *   Bold 11, Steady 23, Willing 22, Independent 12, Reactive 4, Stubborn 4, Driven 2,
  *   Lazy 0, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Garrano in the real database (Equoria-9hu3k)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Racing, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Racing');
+    expect(breedDefaultDiscipline(row)).toBe('Racing');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

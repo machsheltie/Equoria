@@ -7,7 +7,7 @@
  * Not a gaited breed. Data owned by the seed file backend/data/breeds/Altai.txt; this file pins the stored
  * means so the row, the seed and the generators stay one data set.
  * Means: conformation head 68, neck 66, shoulders 68, back 74, hindquarters 72, legs 78, hooves 82,
- * topline 70; gaits walk 72, trot 70, canter 66, gallop 66; default discipline Endurance; temperament
+ * topline 70; gaits walk 72, trot 70, canter 66, gallop 66; default discipline Cross Country; temperament
  * percents Spirited 12, Nervous 6, Calm 10, Bold 14, Steady 12, Willing 4, Independent 17, Reactive 6,
  * Stubborn 7, Driven 8, Lazy 2, Aggressive 2.
  *
@@ -90,9 +90,9 @@ describe('Altai in the real database (Equoria-skfch)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Cross Country, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Cross Country');
+    expect(breedDefaultDiscipline(row)).toBe('Cross Country');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

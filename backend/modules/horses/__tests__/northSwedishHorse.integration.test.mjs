@@ -7,7 +7,7 @@
  * Targets (bd Equoria-hxur5; the odds are game estimates):
  *   conformation means head 68, neck 74, shoulders 74, back 82, hindquarters 85,
  *   legs 85, hooves 86, topline 78; gait means walk 85, trot 80, canter 65, gallop 60;
- *   default discipline Combined Driving; temperament odds Spirited 4, Nervous 2, Calm 20,
+ *   default discipline Harness Racing; temperament odds Spirited 4, Nervous 2, Calm 20,
  *   Bold 10, Steady 25, Willing 21, Independent 9, Reactive 3, Stubborn 3, Driven 2,
  *   Lazy 1, Aggressive 0 (total 100). Not a gaited breed; no extra gait.
  *
@@ -90,9 +90,9 @@ describe('North Swedish Horse in the real database (Equoria-hxur5)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Combined Driving, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Combined Driving');
-    expect(breedDefaultDiscipline(row)).toBe('Combined Driving');
+  it('defaults to Harness Racing, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Harness Racing');
+    expect(breedDefaultDiscipline(row)).toBe('Harness Racing');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

@@ -17,7 +17,7 @@
 -- 0.7024). Seal brown has no modifier on it here (no roan, dun, cream or other allele is allowed), so
 -- there is no Seal Brown Roan or Seal Dun to name. a/a stays 0.21, so black keeps its target.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Galician horse', 'Endurance', $json${
+('Galician horse', 'Gymkhana', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],

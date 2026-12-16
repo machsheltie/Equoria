@@ -14,7 +14,7 @@
 -- other than base colour.
 -- Not gaited. Default discipline Harness Racing.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Landais pony', 'Harness Racing', $json${
+('Landais pony', 'Gymkhana', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E", "E/e", "e/e"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],

@@ -12,7 +12,7 @@
 -- audit keeps its fixed list of unknown means.
 -- Not gaited. Default discipline Pleasure Driving (was Combined Driving).
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Mallorquín horse', 'Pleasure Driving', $json${
+('Mallorquín horse', 'Dressage', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E"],
     "A_Agouti": ["a/a"],

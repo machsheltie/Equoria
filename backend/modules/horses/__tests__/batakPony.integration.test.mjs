@@ -7,7 +7,7 @@
  * Targets (bd Equoria-lkcx0; the bead's proposed generation values, game estimates):
  *   conformation means head 66, neck 62, shoulders 66, back 71, hindquarters 70,
  *   legs 77, hooves 81, topline 69; gait means walk 80, trot 73, canter 66, gallop 72;
- *   default discipline Endurance; temperament odds Spirited 11, Nervous 4, Calm 9,
+ *   default discipline Racing; temperament odds Spirited 11, Nervous 4, Calm 9,
  *   Bold 14, Steady 17, Willing 14, Independent 13, Reactive 6, Stubborn 6, Driven 4,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Batak pony in the real database (Equoria-lkcx0)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Racing, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Racing');
+    expect(breedDefaultDiscipline(row)).toBe('Racing');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

@@ -30,7 +30,7 @@
 -- Conformation, gait and temperament values are the bead's. appearanceTendencyMeans are ruleComputedMeans
 -- on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Skyros Pony', 'Pleasure Driving', $json${
+('Skyros Pony', 'Gymkhana', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E", "e/e"],
     "A_Agouti": ["A/a", "At/a"],

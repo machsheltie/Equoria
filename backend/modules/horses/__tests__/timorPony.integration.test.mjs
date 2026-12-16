@@ -8,7 +8,7 @@
  * breed is not gaited):
  *   conformation means head 72, neck 75, shoulders 71, back 79, hindquarters 77,
  *   legs 79, hooves 81, topline 77; gait means walk 81, trot 74, canter 69, gallop 71;
- *   default discipline Endurance; temperament odds Spirited 8, Nervous 3, Calm 19,
+ *   default discipline Pleasure Driving; temperament odds Spirited 8, Nervous 3, Calm 19,
  *   Bold 10, Steady 24, Willing 20, Independent 7, Reactive 3, Stubborn 3, Driven 1,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -91,9 +91,9 @@ describe('Timor Pony in the real database (Equoria-053k3)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Pleasure Driving, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Pleasure Driving');
+    expect(breedDefaultDiscipline(row)).toBe('Pleasure Driving');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

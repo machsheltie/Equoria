@@ -6,7 +6,7 @@
 -- Red or Blue Roan). No gray, dun, cream, silver or pinto. Pace is a documented tendency of the
 -- population, not a breed-wide trait, so the breed is not gaited. Default discipline Endurance.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Dosanko', 'Endurance', $json${
+('Dosanko', 'Gymkhana', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],

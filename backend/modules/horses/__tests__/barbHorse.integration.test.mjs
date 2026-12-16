@@ -68,7 +68,7 @@ describe('Barb horse in the real database (Equoria-1ipcy)', () => {
   it('the database row is the seed file: same profile, same default discipline', () => {
     expect(row.breedGeneticProfile).toEqual(profile);
     expect(row.defaultTrait).toBe(defaultTrait);
-    expect(row.defaultTrait).toBe('Endurance');
+    expect(row.defaultTrait).toBe('Gymkhana');
   });
 
   it('stores single Cream at 1 in 200, no double copy, and shade sets for the new colors', () => {

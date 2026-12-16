@@ -38,7 +38,7 @@
 -- Default discipline Endurance. appearanceTendencyMeans are ruleComputedMeans on this profile, status
 -- derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Garron', 'Endurance', $json${
+('Garron', 'Pleasure Driving', $json${
   "allowedAlleles": {
     "E_Extension": [
       "E/E",

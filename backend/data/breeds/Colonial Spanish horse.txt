@@ -34,7 +34,7 @@
 -- Not gaited: the research says gaits vary by strain and names no gait, so the breed keeps the four
 -- standard gait scores. Default discipline Endurance.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
-('Colonial Spanish horse', 'Endurance', $json${
+('Colonial Spanish horse', 'Cutting', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E", "E/e", "e/e"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],

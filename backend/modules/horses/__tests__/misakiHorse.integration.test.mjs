@@ -7,7 +7,7 @@
  * Targets (bd Equoria-0lhhk; the odds are game estimates):
  *   conformation means head 69, neck 65, shoulders 67, back 73, hindquarters 72,
  *   legs 78, hooves 84, topline 69; gait means walk 81, trot 70, canter 65, gallop 65;
- *   default discipline Endurance; temperament odds Spirited 7, Nervous 5, Calm 8,
+ *   default discipline Gymkhana; temperament odds Spirited 7, Nervous 5, Calm 8,
  *   Bold 15, Steady 15, Willing 9, Independent 24, Reactive 9, Stubborn 5, Driven 2,
  *   Lazy 0, Aggressive 1 (total 100). Not a gaited breed; no extra gait.
  *
@@ -90,9 +90,9 @@ describe('Misaki horse in the real database (Equoria-0lhhk)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Endurance');
-    expect(breedDefaultDiscipline(row)).toBe('Endurance');
+  it('defaults to Gymkhana, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Gymkhana');
+    expect(breedDefaultDiscipline(row)).toBe('Gymkhana');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

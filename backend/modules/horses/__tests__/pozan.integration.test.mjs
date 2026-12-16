@@ -7,7 +7,7 @@
  * Targets (bd Equoria-bmg4i):
  *   conformation means head 75, neck 77, shoulders 80, back 78, hindquarters 79,
  *   legs 77, hooves 77, topline 79; gait means walk 79, trot 81, canter 78, gallop 75;
- *   default discipline Combined Driving; temperament odds Spirited 12, Nervous 5, Calm 12,
+ *   default discipline Eventing; temperament odds Spirited 12, Nervous 5, Calm 12,
  *   Bold 12, Steady 17, Willing 18, Independent 7, Reactive 5, Stubborn 4, Driven 6,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed (the research gives no extra gait).
  *
@@ -90,9 +90,9 @@ describe('Pozan in the real database (Equoria-bmg4i)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Combined Driving, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Combined Driving');
-    expect(breedDefaultDiscipline(row)).toBe('Combined Driving');
+  it('defaults to Eventing, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Eventing');
+    expect(breedDefaultDiscipline(row)).toBe('Eventing');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {
