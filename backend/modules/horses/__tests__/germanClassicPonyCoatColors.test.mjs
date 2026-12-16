@@ -10,7 +10,8 @@
  *   Leopard 2%     every leopard-complex coat (isAppaloosa), apart from the grays
  * Solved in order: tobiano (TO/to 0.05), gray (G/g 0.0316 of the rest), leopard (LP/lp 0.0217 of
  * the rest), then E, A and cream on the remaining 90 percent. No dun, roan or splash among
- * starting horses. Breeding keeps any non-lethal genotype whose alleles both belong to the breed,
+ * starting horses. Silver (Q-DESK-681 A, Equoria-ze33x): one copy Z/n in about 1 in 200 founders, visible as the "Silver" coats on
+ * black bases only. Breeding keeps any non-lethal genotype whose alleles both belong to the breed,
  * so two tobiano parents can foal a TO/TO, two gray parents a G/G, two leopard parents an LP/LP
  * and two cream carriers a Cr/Cr; this test covers starting horses only.
  *
@@ -170,6 +171,9 @@ describe('German Classic Pony coat colors (Equoria-3wzc2)', () => {
   const counts = new Map();
   const flags = new Set();
   let tobiano = 0;
+  let silverCarriers = 0;
+  let silverHomozygous = 0;
+  const silverCoats = new Map();
   const familyCounts = {};
   const familySizes = {};
 
@@ -178,7 +182,16 @@ describe('German Classic Pony coat colors (Equoria-3wzc2)', () => {
     const rng = seededRng(20261211);
     const phenotypeRng = seededRng(20261212);
     for (let i = 0; i < rolls; i++) {
-      const phenotype = calculateBreedPhenotype(generateGenotype(profile, rng), profile, phenotypeRng);
+      const genotype = generateGenotype(profile, rng);
+      const phenotype = calculateBreedPhenotype(genotype, profile, phenotypeRng);
+      const silverCopies = genotype.Z_Silver.split('/').filter(allele => allele === 'Z').length;
+      silverCarriers += silverCopies > 0 ? 1 : 0;
+      silverHomozygous += silverCopies > 1 ? 1 : 0;
+      if (phenotype.colorName.startsWith('Silver ')) {
+        // Silver shows only on black-based coats and is counted apart from the family shares below.
+        silverCoats.set(phenotype.colorName, (silverCoats.get(phenotype.colorName) ?? 0) + 1);
+        continue;
+      }
       for (const flag of ['isWhite', 'hasFrameOvero', 'hasSabino', 'hasSplash', 'isBrindle']) {
         if (phenotype[flag]) {
           flags.add(flag);
@@ -208,6 +221,11 @@ describe('German Classic Pony coat colors (Equoria-3wzc2)', () => {
         if (familySizes[family] < shadeSample && filter(genotype)) {
           familySizes[family]++;
           const name = calculateBreedPhenotype(genotype, profile, shadePhenotypeRng).colorName;
+          if (name.startsWith('Silver ')) {
+            // Silver (about 1 in 200) is its own look, not one of the family's shades: leave it out of the shade split.
+            familySizes[family]--;
+            continue;
+          }
           familyCounts[family].set(name, (familyCounts[family].get(name) ?? 0) + 1);
         }
       }
@@ -238,6 +256,18 @@ describe('German Classic Pony coat colors (Equoria-3wzc2)', () => {
     );
     expect(unknown).toEqual([]);
     expect([...flags]).toEqual([]);
+  });
+
+  it('rolls Silver as one copy in about 1 in 200 founders, never two, shown only on black-based coats', () => {
+    expect(Math.abs((silverCarriers / rolls) * 100 - 0.5) < 0.1).toBe(true);
+    expect(silverHomozygous).toBe(0);
+    const shown = [...silverCoats.keys()];
+    expect(shown.length > 0).toBe(true);
+    expect(shown.filter(name => !name.startsWith('Silver '))).toEqual([]);
+    // Silver is invisible on a chestnut or palomino base.
+    expect(shown.filter(name => /Chestnut|Palomino|Sorrel/.test(name))).toEqual([]);
+    const visible = [...silverCoats.values()].reduce((sum, n) => sum + n, 0) / rolls;
+    expect(Math.abs(visible * 100 - 0.09) < 0.06).toBe(true);
   });
 
   it('rolls tobiano 5, gray 3 and leopard 2 of the whole breed', () => {
@@ -304,7 +334,7 @@ describe('German Classic Pony coat colors (Equoria-3wzc2)', () => {
     expect(0.03 < Math.min(...shift(profile.shadeBias['Seal Brown'], 'standard'))).toBe(true);
   });
 
-  it('keeps the seed file to base color, cream, gray, tobiano and leopard: every other locus has one pair', () => {
+  it('keeps the seed file to base color, cream, silver, gray, tobiano and leopard: every other locus has one pair', () => {
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
       if (
         ![
@@ -315,6 +345,7 @@ describe('German Classic Pony coat colors (Equoria-3wzc2)', () => {
           'TO_Tobiano',
           'LP_LeopardComplex',
           'PATN1_Pattern1',
+          'Z_Silver',
         ].includes(locus)
       ) {
         expect([locus, pairs.length]).toEqual([locus, 1]);
@@ -325,6 +356,8 @@ describe('German Classic Pony coat colors (Equoria-3wzc2)', () => {
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to', 'TO/to']);
     expect(profile.allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp', 'LP/lp']);
     expect(profile.allowedAlleles.PATN1_Pattern1).toEqual(['patn1/patn1', 'PATN1/patn1']);
+    expect(profile.allowedAlleles.Z_Silver).toEqual(['n/n', 'Z/n']);
+    expect(profile.alleleWeights.Z_Silver).toEqual({ 'n/n': 0.995, 'Z/n': 0.005 });
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(profile.advancedMarkingsBias.snowflakeProbabilityMultiplier).toBe(1);

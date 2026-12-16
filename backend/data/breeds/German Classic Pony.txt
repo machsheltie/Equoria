@@ -18,6 +18,10 @@
 -- Seal brown (Q-DESK-672, Equoria-2raf5): 20 percent of the A copies are At (A/A 0.64p, A/At 0.32p,
 -- At/At 0.04p of the original 0.3556; A/a 0.8q, At/a 0.2q of the original 0.20); a/a is unchanged
 -- so black stays 8; seal brown counts inside bay, Seal Brown shadeBias has seven shades at 0.143.
+-- Silver (Q-DESK-681 A, Equoria-ze33x): German FN names the breed among those where Silver is more common (all stallions
+-- tested from 2025) and breeder records show Silver Bay (N/Z) ponies bred at the Clus stud; one-copy Silver Z/n at about 1 in 200
+-- founders (0.005), shown only on black-based coats, never homozygous at the start. Light-maned Chestnut: the sources favor it but
+-- set no direction or size, so flaxen 0.08 is unchanged (Q-682). White markings unchanged (Q-DESK-783: nothing shows them smaller).
 -- Only to/to and TO/to, g/g and G/g, lp/lp and LP/lp, n/n and n/Cr are in the starting list (no
 -- Rn, no dun, no splash); PATN1 (required beside LP by the colour audit) is patn1/patn1 or PATN1/patn1
 -- at 0.5 each, a documented default because the bead gives no pattern split; breeding keeps any non-lethal genotype whose alleles both belong to the
@@ -37,7 +41,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
     "Cr_Cream": ["n/n", "n/Cr"],
     "D_Dun": ["nd2/nd2"],
-    "Z_Silver": ["n/n"],
+    "Z_Silver": ["n/n", "Z/n"],
     "Ch_Champagne": ["n/n"],
     "G_Gray": ["g/g", "G/g"],
     "Rn_Roan": ["rn/rn"],
@@ -59,7 +63,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "A_Agouti": {"a/a": 0.4444, "A/a": 0.16, "A/A": 0.2276, "A/At": 0.1138, "At/At": 0.0142, "At/a": 0.04},
     "Cr_Cream": {"n/n": 0.7778, "n/Cr": 0.2222},
     "D_Dun": {"nd2/nd2": 1.0},
-    "Z_Silver": {"n/n": 1.0},
+    "Z_Silver": {"n/n": 0.995, "Z/n": 0.005},
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 0.9684, "G/g": 0.0316},
     "Rn_Roan": {"rn/rn": 1.0},
