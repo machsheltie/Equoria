@@ -6,11 +6,13 @@
  * Old contract (seed on master): face none 0.70, star 0.22, strip 0.04, blaze 0.00, snip 0.04; legsGeneralProbability
  * 0.08, maxLegsMarked 2; leg type weights coronet 0.45, pastern 0.30, sock 0.15, stocking 0.10.
  * New ruling (Spanish breeding programme: males a star only, females small narrow marks, no white above half the cannon):
- * face white and the per-leg chance one 5-point step lower. Face: none 0.75, strip 0.01, snip 0.02 (star and blaze kept);
- * per-leg chance 0.03; leg type weights and the two-leg cap kept. Coat colors do not change.
+ * one 5-point step, as the Fell pony and Gidran beads did. Face: 5 points to none (none 0.75, strip 0.015, snip 0.015;
+ * star and blaze kept). Legs: 5 points of the type mix move from sock and stocking to coronet and pastern (coronet 0.48,
+ * pastern 0.32, sock 0.12, stocking 0.08). The per-leg chance 0.08 and the two-leg cap are kept. Coat colors do not change.
  *
  * Measured marking coverage (real generator, seeds fixed before any run; each check is 4.2 sampling deviations of its own
- * share): face 400,000 rolls, every face value; and the mean marked legs per horse over 600,000 horses.
+ * share): face 400,000 rolls, every face value; and over 600,000 horses the share of each leg type among marked legs and
+ * the mean marked legs per horse.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -50,7 +52,8 @@ const oldMarkingBias = {
   legSpecificProbabilities: { coronet: 0.45, pastern: 0.3, sock: 0.15, stocking: 0.1 },
   maxLegsMarked: 2,
 };
-const newFace = { none: 0.75, star: 0.22, strip: 0.01, blaze: 0, snip: 0.02 };
+const newFace = { none: 0.75, star: 0.22, strip: 0.015, blaze: 0, snip: 0.015 };
+const newLegTypes = { coronet: 0.48, pastern: 0.32, sock: 0.12, stocking: 0.08 };
 const sigmas = 4.2;
 // A zero weight must never be drawn (no sampling spread to allow); every other share gets 4.2 deviations.
 const within = (share, p, count) =>
@@ -85,30 +88,32 @@ describe('Losino horse white markings in the real database (Equoria-hkyfk)', () 
     expect(row.defaultTrait).toBe(defaultTrait);
   });
 
-  it('stores the stepped markings; every coat weight, leg type weight and the two-leg cap stay', () => {
+  it('stores the stepped markings; every coat weight, the per-leg chance and the two-leg cap stay', () => {
     const { alleleWeights, appearanceTendencyMeans, markingBias } = row.breedGeneticProfile;
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.03, 'E/e': 0.3, 'E/E': 0.67 });
     expect(alleleWeights.A_Agouti['a/a']).toBe(0.92);
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
     expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 559, status: 'derived' });
     expect(markingBias.face).toEqual(newFace);
-    expect(markingBias.legsGeneralProbability).toBe(0.03);
-    expect(markingBias.legSpecificProbabilities).toEqual(oldMarkingBias.legSpecificProbabilities);
+    expect(markingBias.legsGeneralProbability).toBe(0.08);
+    expect(markingBias.legSpecificProbabilities).toEqual(newLegTypes);
     expect(markingBias.maxLegsMarked).toBe(2);
   });
 
-  it('no weight moves more than 5 points, face weights still sum to 1 and star and blaze are kept', () => {
+  it('no weight moves more than 5 points, the per-leg chance is untouched and the white moves the right way', () => {
+    const { face, legsGeneralProbability, legSpecificProbabilities: legs } = profile.markingBias;
     for (const key of Object.keys(oldMarkingBias.face)) {
-      expect(Math.abs(profile.markingBias.face[key] - oldMarkingBias.face[key])).toBeLessThanOrEqual(0.05 + 1e-9);
+      expect(Math.abs(face[key] - oldMarkingBias.face[key])).toBeLessThanOrEqual(0.05 + 1e-9);
     }
-    expect(
-      Math.abs(profile.markingBias.legsGeneralProbability - oldMarkingBias.legsGeneralProbability),
-    ).toBeLessThanOrEqual(0.05 + 1e-9);
-    expect(Object.values(profile.markingBias.face).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
-    const { face } = profile.markingBias;
+    expect(Object.values(face).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
     expect(face.star).toBe(oldMarkingBias.face.star);
     expect(face.blaze).toBe(oldMarkingBias.face.blaze);
     expect(face.none - oldMarkingBias.face.none).toBeCloseTo(0.05, 10);
+    expect(legsGeneralProbability).toBe(oldMarkingBias.legsGeneralProbability);
+    expect(Object.values(legs).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
+    // High white (sock + stocking) falls one 5-point step into the low marks (coronet + pastern).
+    expect(legs.sock + legs.stocking).toBeCloseTo(0.2, 10);
+    expect(legs.coronet + legs.pastern).toBeCloseTo(0.8, 10);
   });
 
   it('the real generator draws the stepped face shares from the seed profile (every face value)', () => {
@@ -124,24 +129,35 @@ describe('Losino horse white markings in the real database (Equoria-hkyfk)', () 
     // The old seed's face shares would be over these limits: none 0.70 and strip 0.04 are far outside 4.2 deviations.
     expect(within(faceCounts.none / rolls, 0.7, rolls)).toBe(false);
     expect(within(faceCounts.strip / rolls, 0.04, rolls)).toBe(false);
+    // strip and snip are cut evenly (the old 0.04 each, now 0.015 each).
+    expect(within(faceCounts.snip / rolls, 0.04, rolls)).toBe(false);
   });
 
-  it('the real generator draws the stepped marked-leg rate from the seed profile', () => {
+  it('the real generator draws the stepped leg type mix and the unchanged marked-leg rate from the seed profile', () => {
     const horses = 600000;
     const legRng = seededRng(130710);
+    const typeCounts = { coronet: 0, pastern: 0, sock: 0, stocking: 0 };
     let marks = 0;
     for (let i = 0; i < horses; i++) {
       for (const leg of Object.values(generateLegMarkings(profile.markingBias, legRng))) {
         if (leg !== 'none') {
           marks++;
+          typeCounts[leg]++;
         }
       }
     }
-    // Four legs at 0.03 (hard-coded): mean marks per horse 0.12; the two-leg cap trims about 1e-4 of that, far inside the limit.
-    const meanVariance = 0.1164; // per-horse variance of marks: 4 * 0.03 * 0.97
-    expect(Math.abs(marks / horses - 0.12)).toBeLessThan(sigmas * Math.sqrt(meanVariance / horses));
-    // The old seed's 0.08 per-leg chance (mean 0.32 marks per horse) is far outside it.
-    expect(Math.abs(marks / horses - 0.32)).toBeGreaterThan(sigmas * Math.sqrt(meanVariance / horses));
+    for (const [type, p] of Object.entries(newLegTypes)) {
+      expect([type, within(typeCounts[type] / marks, p, marks)]).toEqual([type, true]);
+    }
+    // The old seed's high white (sock 0.15, stocking 0.10) is far outside the limits.
+    expect(within(typeCounts.sock / marks, 0.15, marks)).toBe(false);
+    expect(within(typeCounts.stocking / marks, 0.1, marks)).toBe(false);
+    // Four legs at 0.08 (hard-coded), capped at two: mean 0.32 less 0.0019 (three legs) and 0.0001 (four) = 0.318 marks;
+    // per-horse variance of the capped count about 0.2793.
+    const meanVariance = 0.2793;
+    expect(Math.abs(marks / horses - 0.318)).toBeLessThan(sigmas * Math.sqrt(meanVariance / horses));
+    // A cut per-leg chance (the first draft's 0.03, mean 0.12) is far outside it.
+    expect(Math.abs(marks / horses - 0.12)).toBeGreaterThan(sigmas * Math.sqrt(meanVariance / horses));
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
@@ -172,7 +188,7 @@ describe('Losino horse white markings in the real database (Equoria-hkyfk)', () 
       expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
       expect(result.breedGeneticProfile.markingBias).toEqual({
         face: profile.markingBias.face,
-        legsGeneralProbability: profile.markingBias.legsGeneralProbability,
+        legSpecificProbabilities: profile.markingBias.legSpecificProbabilities,
       });
     });
   });

@@ -1,7 +1,7 @@
 -- White markings (Equoria-hkyfk, Q-DESK-783 A): the Spanish breeding programme limits white (males a star only; females small
--- narrow marks, no white above half the cannon), so face white (30%) and the per-leg chance (8%) each moved one small step
--- lower: 5 points of face white to none (taken from strip and snip; star kept) and the per-leg chance 0.08 -> 0.03. The leg
--- type weights, the two-leg cap and every coat color weight are unchanged.
+-- narrow marks, no white above half the cannon), so white moved one small step lower in two places: 5 points of face white to
+-- none (strip and snip cut evenly, 0.04 -> 0.015 each; star kept) and 5 points of the leg type mix from high white (sock and
+-- stocking) to low marks (coronet and pastern). The per-leg chance (0.08), the two-leg cap and every coat color weight are unchanged.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Losino horse', 'Pleasure Driving', $json${
   "allowedAlleles": {
@@ -48,10 +48,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.75, "star": 0.22, "strip": 0.01, "blaze": 0.00, "snip": 0.02},
-    "legsGeneralProbability": 0.03,
+    "face": {"none": 0.75, "star": 0.22, "strip": 0.015, "blaze": 0.00, "snip": 0.015},
+    "legsGeneralProbability": 0.08,
     "legSpecificProbabilities": {
-      "coronet": 0.45, "pastern": 0.30, "sock": 0.15, "stocking": 0.10
+      "coronet": 0.48, "pastern": 0.32, "sock": 0.12, "stocking": 0.08
     },
     "maxLegsMarked": 2
   },
