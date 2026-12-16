@@ -171,6 +171,7 @@ export const correctingMigrations = {
   '20261221350000_dosanko_colors_markings': ['Dosanko'],
   '20261221360000_neapolitan_horse_colors': ['Neapolitan horse'],
   '20261221380000_german_classic_pony_colors': ['German Classic Pony'],
+  '20261221430000_shandan_horse_markings': ['Shandan Horse'],
 };
 
 /** Breed name -> its correcting migration directories, oldest first (the order they run in). */
