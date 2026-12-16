@@ -200,18 +200,20 @@ export async function getShowResultsView(showId, viewerId) {
     showId,
     results,
     count: results.length,
-    show: show
-      ? {
-          id: show.id,
-          name: show.name,
-          discipline: show.discipline,
-          showType: show.showType,
-          ...toPlayerShowStatus(show.status),
-          scheduledRunDate: toIsoOrNull(show.runDate),
-          executedAt: toIsoOrNull(show.executedAt),
-          prize: show.prize,
-        }
-      : null,
+    // A cancelled show answers as if it did not exist (Equoria-mm47a, P-25m).
+    show:
+      show && show.status !== 'cancelled'
+        ? {
+            id: show.id,
+            name: show.name,
+            discipline: show.discipline,
+            showType: show.showType,
+            ...toPlayerShowStatus(show.status),
+            scheduledRunDate: toIsoOrNull(show.runDate),
+            executedAt: toIsoOrNull(show.executedAt),
+            prize: show.prize,
+          }
+        : null,
   };
 }
 
@@ -324,6 +326,8 @@ export async function getHorseShowResults(horseId, { skip, take }) {
   }
 
   const rows = [...showsById.values()]
+    // A show the owner cancelled disappears from the list (Equoria-mm47a, P-25m).
+    .filter(show => show.status !== 'cancelled' || resultByShow.has(show.id))
     .map(show => toHorseShowRow(show, resultByShow.get(show.id) ?? null))
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.showId - a.showId);
   return { rows: rows.slice(skip, skip + take), total: rows.length };

@@ -29,6 +29,8 @@ import { enterCompetitionShow } from '../controllers/competitionEntryController.
 import { createShow } from '../shows/showController.mjs';
 import { createClubShow } from '../shows/clubShowService.mjs';
 import { executeClosedShows } from '../shows/showExecutionService.mjs';
+import { loadActiveDisciplineTypes } from '../../../utils/competitionEntryRules.mjs';
+import { getHorseShowResults, getShowResultsView } from '../services/competitionResultRecord.mjs';
 
 const origin = 'http://localhost:3000';
 const prefix = 'TestFixture-mm47a';
@@ -349,6 +351,59 @@ describe('the owner-only cancel of a show that has not run (Q-DESK-801)', () => 
   it('answers 404 for a show that does not exist', async () => {
     const res = await cancelAs(accounts.owner, 2_000_000_000);
     expect(res.status).toBe(404);
+  });
+});
+
+describe('a cancelled show leaves no trace for its entrants (P-25m)', () => {
+  let ownerAccount;
+
+  beforeAll(async () => {
+    ownerAccount = await makeAccount('owner');
+  }, 60000);
+
+  it('frees the horse discipline slot the cancelled show was using', async () => {
+    const { club, officer } = await makeClub();
+    const show = await makeClubShow(club, officer, 0);
+    const entrant = await makeEntrant(10);
+    await enter(entrant, show.id);
+    expect((await loadActiveDisciplineTypes(prisma, [entrant.horse.id])).get(entrant.horse.id)).toHaveLength(1);
+
+    expect((await cancelAs(ownerAccount, show.id)).status).toBe(200);
+
+    expect((await loadActiveDisciplineTypes(prisma, [entrant.horse.id])).get(entrant.horse.id)).toEqual([]);
+  });
+
+  it('drops the cancelled show from the entrant horse show list', async () => {
+    const { club, officer } = await makeClub();
+    const kept = await makeClubShow(club, officer, 0);
+    const cancelled = await makeClubShow(club, officer, 0);
+    const entrant = await makeEntrant(10);
+    await enter(entrant, kept.id);
+    await enter(entrant, cancelled.id);
+    expect((await getHorseShowResults(entrant.horse.id, { skip: 0, take: 20 })).total).toBe(2);
+
+    expect((await cancelAs(ownerAccount, cancelled.id)).status).toBe(200);
+
+    const list = await getHorseShowResults(entrant.horse.id, { skip: 0, take: 20 });
+    expect(list.rows.map(row => row.showId)).toEqual([kept.id]);
+    expect(list.total).toBe(1);
+  });
+
+  it('shows players nothing about a cancelled show: entries answer 404, results carry no show', async () => {
+    const { club, officer } = await makeClub();
+    const show = await makeClubShow(club, officer, 0);
+    const entrant = await makeEntrant(10);
+    await enter(entrant, show.id);
+    await cancelAs(ownerAccount, show.id);
+    const token = generateTestToken({ id: entrant.owner.id, email: entrant.owner.email, role: 'user' });
+
+    const res = await request(app)
+      .get(`/api/v1/competition/show/${show.id}/entries`)
+      .set('Authorization', `Bearer ${token}`)
+      .set('Origin', origin);
+
+    expect(res.status).toBe(404);
+    expect((await getShowResultsView(show.id, entrant.owner.id)).show).toBeNull();
   });
 });
 

@@ -130,7 +130,7 @@ router.get(
 
       const show = await getShowMetadata(showId);
 
-      if (!show) {
+      if (!show || show.status === 'cancelled') {
         return res.status(404).json({ success: false, message: 'Show not found' });
       }
 

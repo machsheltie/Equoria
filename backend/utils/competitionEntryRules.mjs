@@ -134,8 +134,9 @@ export function disciplineTypeOf(show) {
 
 /**
  * Each horse's ACTIVE discipline types: the types of the shows it is entered in
- * whose status is not 'completed' (open or executing: entered, not yet run and
- * settled; the executor marks a show completed when it settles). Sorted, unique.
+ * whose status is not 'completed' or 'cancelled' (open or executing: entered,
+ * not yet run and settled; the executor marks a show completed when it settles;
+ * a show the owner cancelled never runs and uses up no slot, Equoria-mm47a). Sorted, unique.
  * An undated RIDDEN show (closeDate null) never runs (the executor only picks
  * closeDate <= now) and refuses new entries, so a legacy entry in one does not
  * count; a conformation show runs 7 days from createdAt, so it always counts.
@@ -152,7 +153,7 @@ export async function loadActiveDisciplineTypes(db, horseIds) {
       where: {
         horseId: { in: horseIds },
         show: {
-          status: { not: 'completed' },
+          status: { notIn: ['completed', 'cancelled'] },
           OR: [{ closeDate: { not: null } }, { showType: 'conformation' }],
         },
       },
