@@ -1,3 +1,9 @@
+-- Equoria-mk5lx (Dot's color audit, Q-DESK-682 B): the 2010 state studbook analysis (134 stallions, 814 mares) reports Chestnut
+-- 0.7% and 0.4% and Black 25.8% and 19.4%, Bay shades dominant, so Chestnut and Black are each one 5-point step lower, never to a
+-- quoted number. E_Extension e/e 0.20 -> 0.15 (E/e 0.45, E/E 0.40). A_Agouti a/a 0.45 -> 0.365 of the E-positive horses (Black 36
+-- -> 31 percent before Grey); the 5 Chestnut and 5 Black points go to the Bay family, with the seal brown split of Q-DESK-672
+-- kept (A/A 0.64p, A/At 0.32p, At/At 0.04p; A/a 0.8q, At/a 0.2q). Grey stays 5%: a 5-point step would remove it, so it awaits
+-- Dot and Stacey. White markings are unchanged (the audit draws no marking inference).
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Kabarda (Kabardin)', 'Endurance', $json${
   "allowedAlleles": {
@@ -23,8 +29,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"e/e": 0.20, "E/e": 0.42, "E/E": 0.38},
-    "A_Agouti": {"a/a": 0.45, "A/a": 0.28, "A/A": 0.128, "A/At": 0.064, "At/At": 0.008, "At/a": 0.07},
+    "E_Extension": {"e/e": 0.15, "E/e": 0.45, "E/E": 0.40},
+    "A_Agouti": {"a/a": 0.365, "A/a": 0.324, "A/A": 0.1472, "A/At": 0.0736, "At/At": 0.0092, "At/a": 0.081},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
     "Z_Silver": {"n/n": 1.0},
