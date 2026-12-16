@@ -71,9 +71,9 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {
-      "e/e": 0.03,
+      "e/e": 0,
       "E/e": 0.25,
-      "E/E": 0.72
+      "E/E": 0.75
     },
     "A_Agouti": {
       "a/a": 0.55,
@@ -139,18 +139,18 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "markingBias": {
     "face": {
-      "none": 0.9,
+      "none": 0.92,
       "star": 0.06,
-      "strip": 0.02,
+      "strip": 0.01,
       "blaze": 0,
-      "snip": 0.02
+      "snip": 0.01
     },
     "legsGeneralProbability": 0.04,
     "legSpecificProbabilities": {
-      "coronet": 0.55,
+      "coronet": 0.6,
       "pastern": 0.3,
-      "sock": 0.1,
-      "stocking": 0.05
+      "sock": 0.08,
+      "stocking": 0.02
     },
     "maxLegsMarked": 4
   },
