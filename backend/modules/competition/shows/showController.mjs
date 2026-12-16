@@ -246,7 +246,8 @@ export async function getShows(req, res) {
     const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10) || 20));
     const skip = (pageNum - 1) * limitNum;
 
-    const where = {};
+    // P-25m: a cancelled show vanishes from every player list, whatever the query asks.
+    const where = { AND: [{ status: { not: 'cancelled' } }] };
     if (status) {
       where.status = status;
     }

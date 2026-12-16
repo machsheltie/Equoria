@@ -116,9 +116,13 @@ function readCreateInput({ name, discipline, level, entryFee = 0, kind = 'regula
   return { name: name.trim(), discipline, entryFee, kind, levelMin, levelMax };
 }
 
-/** The club's shows that have not finished running. */
+/** The club's shows that have not finished running (a cancelled show never runs, so is never running). */
 function runningWhere(clubId, kind) {
-  return { createdByClubId: clubId, clubShowKind: kind, status: { not: 'completed' } };
+  return {
+    createdByClubId: clubId,
+    clubShowKind: kind,
+    status: { notIn: ['completed', 'cancelled'] },
+  };
 }
 
 /**

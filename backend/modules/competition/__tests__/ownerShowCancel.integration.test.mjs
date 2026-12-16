@@ -407,6 +407,69 @@ describe('a cancelled show leaves no trace for its entrants (P-25m)', () => {
   });
 });
 
+describe('a cancelled show is not listed to players and does not lock its club out (P-25m, review-2)', () => {
+  let ownerAccount;
+
+  beforeAll(async () => {
+    ownerAccount = await makeAccount('owner');
+  }, 60000);
+
+  it.each([['status=cancelled'], ['status='], ['status=open'], ['']])(
+    'GET /api/v1/shows?%s never returns the cancelled show to a player',
+    async query => {
+      const { club, officer } = await makeClub();
+      const kept = await makeClubShow(club, officer, 0);
+      const cancelled = await makeClubShow(club, officer, 0);
+      expect((await cancelAs(ownerAccount, cancelled.id)).status).toBe(200);
+      const player = await makeAccount('user');
+
+      const res = await request(app)
+        .get(`/api/v1/shows?limit=50&${query}`)
+        .set('Authorization', `Bearer ${player.token}`)
+        .set('Origin', origin);
+
+      expect(res.status).toBe(200);
+      const ids = res.body.data.shows.map(show => show.id);
+      expect(ids).not.toContain(cancelled.id);
+      if (query !== 'status=cancelled') {
+        expect(ids).toContain(kept.id);
+      }
+      expect(res.body.data.shows.every(show => show.status !== 'cancelled')).toBe(true);
+    },
+  );
+
+  it('after the owner cancels a Showcase the club may start another once the gap has passed', async () => {
+    const { club, officer } = await makeClub();
+    const first = await createClubShow({
+      clubId: club.id,
+      userId: officer.id,
+      name: `${prefix}-${uid()}`,
+      discipline: 'Dressage',
+      level: 1,
+      entryFee: 0,
+      kind: 'showcase',
+    });
+    showIds.push(first.id);
+    expect((await cancelAs(ownerAccount, first.id)).status).toBe(200);
+    await prisma.show.update({
+      where: { id: first.id },
+      data: { createdAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) },
+    });
+
+    const second = await createClubShow({
+      clubId: club.id,
+      userId: officer.id,
+      name: `${prefix}-${uid()}`,
+      discipline: 'Dressage',
+      level: 1,
+      entryFee: 0,
+      kind: 'showcase',
+    });
+    showIds.push(second.id);
+    expect(second.status).toBe('open');
+  });
+});
+
 /** The static path a `use()` layer is mounted at ('' for '/'). Unreadable mounts fail loudly. */
 function mountPathOf(layer) {
   const match = layer.regexp.source.match(/^\^((?:\\\/(?:[\w-]|\\\.)+)*)\\\/\?\(\?=\\\/\|\$\)$/);
