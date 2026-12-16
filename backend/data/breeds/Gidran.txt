@@ -1,3 +1,7 @@
+-- White markings (Equoria-an13r, Q-DESK-783 A): the Gidran association breeding program (1.6) prefers a star or
+-- narrow strip and few small leg marks, so the broad face marks (strip, blaze) and the high leg marks (sock,
+-- stocking) were each lowered one small step: 5 points moved to no face white and to the low coronet and pastern
+-- marks. The per-leg chance (0.45) and the four-leg cap are unchanged, and no coat color weight changed.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Gidran', 'Eventing', $json${
   "allowedAlleles": {
@@ -44,10 +48,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.30, "star": 0.26, "strip": 0.16, "blaze": 0.14, "snip": 0.14},
+    "face": {"none": 0.35, "star": 0.26, "strip": 0.14, "blaze": 0.11, "snip": 0.14},
     "legsGeneralProbability": 0.45,
     "legSpecificProbabilities": {
-      "coronet": 0.28, "pastern": 0.27, "sock": 0.25, "stocking": 0.20
+      "coronet": 0.31, "pastern": 0.29, "sock": 0.22, "stocking": 0.18
     },
     "maxLegsMarked": 4
   },
