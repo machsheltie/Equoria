@@ -11,7 +11,7 @@
  *   check                         target   stream (rolls)          tolerance  sd multiple
  *   W20/w genotype                0.5%     whole breed (400,000)   0.06       5.4
  *   solid coat name with W20 vs w/w, non-Grey: identical, paired rolls with a fixed 0.5 draw (2,000), exact
- * (Grey names were seen to differ between two calls on the same genotype, so Grey is left out of the paired check).
+ * (Grey is left out: its shade name is picked by a hash of the whole genotype, W locus included, so W20/w and w/w get different Grey names by design. The fixed 0.5 draw also keeps Chestnut off its hash-picked dark shade.)
  * The other loci, markings and shade tables are asserted as hard-coded constants (this bead changes none of them).
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
