@@ -143,9 +143,9 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     },
     "legsGeneralProbability": 0.04,
     "legSpecificProbabilities": {
-      "coronet": 0.55,
+      "coronet": 0.6,
       "pastern": 0.3,
-      "sock": 0.1,
+      "sock": 0.05,
       "stocking": 0.05
     },
     "maxLegsMarked": 4

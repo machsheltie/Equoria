@@ -1,0 +1,179 @@
+/**
+ * Suffolk Punch leg white, one small step lower (Equoria-7u1lo, Q-DESK-783 A). Real database (equoria_test or its
+ * private lane), real marking generator, no mocks.
+ *
+ * Old contract (seed on master): face none 0.90, star 0.06, strip 0.02, blaze 0, snip 0.02; legsGeneralProbability 0.04;
+ * leg type weights coronet 0.55, pastern 0.30, sock 0.10, stocking 0.05; maxLegsMarked 4.
+ * New ruling (Q-DESK-783 A, Suffolk Horse Society: white above the fetlock is a fault): leg white one small step lower.
+ * The per-leg chance (0.04) cannot move 5 points without reaching 0, so the step is inside the leg type mix: 5 points move
+ * from the sock to the coronet (coronet 0.60, sock 0.05). Stocking, pastern, the face (permitted stars kept) and the cap
+ * of four are unchanged.
+ */
+import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import prisma from '../../../../packages/database/prismaClient.mjs';
+import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
+import { generateFaceMarking, generateLegMarkings } from '../services/markingGenerationService.mjs';
+import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const breedName = 'Suffolk Punch';
+const migrationSql = readFileSync(
+  join(
+    here,
+    '..',
+    '..',
+    '..',
+    '..',
+    'packages',
+    'database',
+    'prisma',
+    'migrations',
+    '20261221420000_suffolk_punch_markings',
+    'migration.sql',
+  ),
+  'utf8',
+);
+const { profile } = parseBreedSourceFile(
+  readFileSync(join(here, '..', '..', '..', 'data', 'breeds', 'Suffolk Punch.txt'), 'utf8'),
+  'Suffolk Punch.txt',
+);
+
+const oldMarkingBias = {
+  face: { none: 0.9, star: 0.06, strip: 0.02, blaze: 0, snip: 0.02 },
+  legsGeneralProbability: 0.04,
+  legSpecificProbabilities: { coronet: 0.55, pastern: 0.3, sock: 0.1, stocking: 0.05 },
+  maxLegsMarked: 4,
+};
+const newMarkingBias = {
+  face: { none: 0.9, star: 0.06, strip: 0.02, blaze: 0, snip: 0.02 },
+  legsGeneralProbability: 0.04,
+  legSpecificProbabilities: { coronet: 0.6, pastern: 0.3, sock: 0.05, stocking: 0.05 },
+  maxLegsMarked: 4,
+};
+
+const priorProfile = () => {
+  const previous = JSON.parse(JSON.stringify(profile));
+  previous.markingBias = JSON.parse(JSON.stringify(oldMarkingBias));
+  return previous;
+};
+
+describe('Suffolk Punch white markings step (Equoria-7u1lo)', () => {
+  let row;
+
+  beforeAll(async () => {
+    row = await prisma.breed.findUnique({ where: { name: breedName }, select: { breedGeneticProfile: true } });
+    if (!row) {
+      throw new Error(`Breed "${breedName}" is missing from the database.`);
+    }
+  }, 60000);
+
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  it('the seed and the database row carry the stepped leg mix, face and leg chance kept', () => {
+    for (const markingBias of [profile.markingBias, row.breedGeneticProfile.markingBias]) {
+      expect(markingBias.face).toEqual(newMarkingBias.face);
+      expect(markingBias.legsGeneralProbability).toBe(0.04);
+      expect(markingBias.legSpecificProbabilities).toEqual(newMarkingBias.legSpecificProbabilities);
+      expect(markingBias.maxLegsMarked).toBe(4);
+    }
+    expect(row.breedGeneticProfile).toEqual(profile);
+  });
+
+  it('one 5-point leg move only: sock to coronet, nothing reaches 0, the high white only falls', () => {
+    expect(profile.markingBias.face).toEqual(oldMarkingBias.face);
+    expect(profile.markingBias.legsGeneralProbability).toBe(oldMarkingBias.legsGeneralProbability);
+    const leg = profile.markingBias.legSpecificProbabilities;
+    const oldLeg = oldMarkingBias.legSpecificProbabilities;
+    expect(Object.values(leg).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
+    for (const key of Object.keys(oldLeg)) {
+      expect(Math.abs(leg[key] - oldLeg[key])).toBeLessThanOrEqual(0.05 + 1e-9);
+      expect(leg[key]).toBeGreaterThan(0);
+    }
+    expect(leg.sock + leg.stocking).toBeCloseTo(oldLeg.sock + oldLeg.stocking - 0.05, 10);
+    expect(leg.sock).toBeLessThan(oldLeg.sock);
+    expect(leg.stocking).toBe(oldLeg.stocking);
+  });
+
+  it('the real generator draws the stepped face and leg shares from the seed profile', () => {
+    const rolls = 200000;
+    const faceRng = seededRng(783);
+    const faceCounts = { none: 0, star: 0, strip: 0, blaze: 0, snip: 0 };
+    for (let i = 0; i < rolls; i++) {
+      faceCounts[generateFaceMarking(profile.markingBias, faceRng)]++;
+    }
+    for (const [key, p] of Object.entries(newMarkingBias.face)) {
+      const tolerance = 4 * Math.sqrt((p * (1 - p)) / rolls) + 1e-12;
+      expect(Math.abs(faceCounts[key] / rolls - p)).toBeLessThanOrEqual(tolerance);
+    }
+
+    // Up to four legs: each leg is marked with chance 0.04 and the type follows the mix, so count per leg.
+    const legRng = seededRng(7830);
+    const legRolls = 100000;
+    let markedLegs = 0;
+    const types = { coronet: 0, pastern: 0, sock: 0, stocking: 0 };
+    for (let i = 0; i < legRolls; i++) {
+      const legs = Object.values(generateLegMarkings(profile.markingBias, legRng));
+      expect(legs).toHaveLength(4);
+      for (const leg of legs) {
+        if (leg !== 'none') {
+          markedLegs++;
+          types[leg]++;
+        }
+      }
+    }
+    const pLeg = 0.04;
+    const legTotal = legRolls * 4;
+    expect(Math.abs(markedLegs / legTotal - pLeg)).toBeLessThan(4 * Math.sqrt((pLeg * (1 - pLeg)) / legTotal));
+    for (const [type, p] of Object.entries(newMarkingBias.legSpecificProbabilities)) {
+      expect(Math.abs(types[type] / markedLegs - p)).toBeLessThan(4 * Math.sqrt((p * (1 - p)) / markedLegs));
+    }
+  });
+
+  it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
+    await prisma.$transaction(async tx => {
+      await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
+      await tx.$executeRaw`INSERT INTO "breeds" VALUES
+        (${breedName}, ${JSON.stringify(priorProfile())}::jsonb), ('otherBreed', '{}'::jsonb)`;
+      for (let pass = 0; pass < 2; pass++) {
+        await tx.$executeRawUnsafe(migrationSql);
+        const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
+        expect(rows).toEqual([
+          { name: breedName, breedGeneticProfile: profile },
+          { name: 'otherBreed', breedGeneticProfile: {} },
+        ]);
+      }
+    });
+  });
+
+  it.each([
+    ['missing', {}],
+    ['null', { markingBias: null }],
+  ])('keeps unrelated profile data when markingBias is %s', async (_, optional) => {
+    await prisma.$transaction(async tx => {
+      await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
+      await tx.$executeRaw`INSERT INTO "breeds" VALUES (${breedName}, ${JSON.stringify({ booleanModifiersPrevalence: profile.booleanModifiersPrevalence, ...optional })}::jsonb)`;
+      await tx.$executeRawUnsafe(migrationSql);
+      const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
+      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
+      expect(result.breedGeneticProfile.markingBias).toEqual({
+        face: profile.markingBias.face,
+        legsGeneralProbability: profile.markingBias.legsGeneralProbability,
+        legSpecificProbabilities: profile.markingBias.legSpecificProbabilities,
+      });
+    });
+  });
+
+  it('leaves non-object profiles untouched', async () => {
+    await prisma.$transaction(async tx => {
+      await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
+      await tx.$executeRaw`INSERT INTO "breeds" VALUES
+        (${breedName}, NULL), (${breedName}, 'null'::jsonb), (${breedName}, '[]'::jsonb), (${breedName}, '"legacy"'::jsonb)`;
+      expect(await tx.$executeRawUnsafe(migrationSql)).toBe(0);
+    });
+  });
+});
