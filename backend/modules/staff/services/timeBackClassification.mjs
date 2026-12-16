@@ -245,6 +245,11 @@ export const neverMovedFields = Object.freeze([
   'WeeklyRewardClaim.claimedAt',
   // Q-DESK-581: when an owed reward was written; the time-back that wrote it is the row's timeBackId.
   'WeeklyRewardOwed.createdAt',
+  // Equoria-yu25a (Q-DESK-800): the club treasury's last paid game week (Monday 00:00 Eastern).
+  // A calendar week is a record, not a clock of play (as Q-DESK-581 above); the weekly pay job
+  // already pays every week begun since this mark, so an outage costs a club nothing. Moving it
+  // forward would skip pay weeks.
+  'Club.treasuryPaidWeekStart',
 ]);
 
 /** 'Model.field' -> 'pastEvent' | 'pendingDeadline' | 'neverMoved' | 'unruled'. */
