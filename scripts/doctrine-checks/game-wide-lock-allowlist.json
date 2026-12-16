@@ -415,6 +415,11 @@
       "reason": "resolveFoalBirthStats(...): reads the two parents handed; no writes."
     },
     {
+      "name": "resolveFoalInbreeding",
+      "files": ["backend/modules/horses/services/foalInbreeding.mjs"],
+      "reason": "resolveFoalInbreeding({ sireId, damId }): reads the pedigree of the two parents handed; no writes."
+    },
+    {
       "name": "resolveFoalLineageStatBonus",
       "files": ["backend/modules/horses/services/foalLineageStatBonus.mjs"],
       "reason": "resolveFoalLineageStatBonus({ sireId, damId, lineage }): reads the lineage handed; no writes."
@@ -957,6 +962,7 @@
       "backend/modules/horses/services/foalAgeUtils.mjs",
       "backend/modules/horses/services/foalBirthRecords.mjs",
       "backend/modules/horses/services/foalBirthStats.mjs",
+      "backend/modules/horses/services/foalInbreeding.mjs",
       "backend/modules/horses/services/foalLineageStatBonus.mjs",
       "backend/modules/horses/services/gaitService.mjs",
       "backend/modules/horses/services/genotypeGenerationService.mjs",
