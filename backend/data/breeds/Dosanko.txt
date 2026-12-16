@@ -1,20 +1,26 @@
+-- Equoria-xk48m (Q-DESK-682 B, Q-DESK-783 A): Japan Equine Affairs Association registrations 2009-13 (n=770) show Roan 47.5%,
+-- Palomino 16.1%, Buckskin 12.3%, double dilute 6.4%, Grey 2.7%. One 5-point step each in that direction, never to a quoted
+-- number: classic roan 22% -> 27%; one-copy Cream (Palomino, Buckskin, Smoky Black) 0 -> 5% of horses; Grey 0 -> 0.5% (about
+-- 1 in 200); face white none 55% -> 60% (star 20% -> 15%); per-leg white chance 25% -> 20% (leg type mix unchanged). No
+-- double Cream and no new shade tables (the new families take the default shade). The registry excludes discrete face and
+-- leg white, which is why the white markings fall; they are not set to zero.
 -- Equoria-0wgq1. Dosanko (Hokkaido Washu): native Japanese horse. Coat odds are the bead's game
--- estimates: bay 41 / chestnut 25 / black 12 / roan 22 (near-black counts as Black). Roan is classic
--- roan (Rn/rn, 22% of all horses, looks only; Rn/Rn never starts a horse; a foal of two roans can be Rn/Rn, an ordinary roan (not lethal)) and is
+-- estimates: bay 41 / chestnut 25 / black 12 of non-roan horses (near-black counts as Black). Roan is classic
+-- roan (Rn/rn, 27% of all horses, looks only; Rn/Rn never starts a horse; a foal of two roans can be Rn/Rn, an ordinary roan (not lethal)) and is
 -- rolled apart from the coat: roan horses count as roan only, the other families are read on the
--- other 78% of the breed, and a roan horse takes the breed's base mix underneath (shown as Bay,
--- Red or Blue Roan). No gray, dun, cream, silver or pinto. Pace is a documented tendency of the
+-- other 73% of the breed, and a roan horse takes the breed's base mix underneath (shown as Bay,
+-- Red or Blue Roan). No dun, silver or pinto. Pace is a documented tendency of the
 -- population, not a breed-wide trait, so the breed is not gaited. Default discipline Gymkhana.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Dosanko', 'Gymkhana', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
-    "Cr_Cream": ["n/n"],
+    "Cr_Cream": ["n/n", "n/Cr"],
     "D_Dun": ["nd2/nd2"],
     "Z_Silver": ["n/n"],
     "Ch_Champagne": ["n/n"],
-    "G_Gray": ["g/g"],
+    "G_Gray": ["g/g", "G/g"],
     "Rn_Roan": ["rn/rn", "Rn/rn"],
     "W_DominantWhite": ["w/w"],
     "TO_Tobiano": ["to/to"],
@@ -32,12 +38,12 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "alleleWeights": {
     "E_Extension": {"e/e": 0.3205, "E/e": 0.4500, "E/E": 0.2295},
     "A_Agouti": {"a/a": 0.2264, "A/a": 0.44, "A/A": 0.1431, "A/At": 0.0716, "At/At": 0.0089, "At/a": 0.11},
-    "Cr_Cream": {"n/n": 1.0},
+    "Cr_Cream": {"n/n": 0.95, "n/Cr": 0.05},
     "D_Dun": {"nd2/nd2": 1.0},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
-    "G_Gray": {"g/g": 1.0},
-    "Rn_Roan": {"rn/rn": 0.78, "Rn/rn": 0.22},
+    "G_Gray": {"g/g": 0.995, "G/g": 0.005},
+    "Rn_Roan": {"rn/rn": 0.73, "Rn/rn": 0.27},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
@@ -51,8 +57,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.55, "star": 0.20, "strip": 0.12, "blaze": 0.05, "snip": 0.08},
-    "legsGeneralProbability": 0.25,
+    "face": {"none": 0.60, "star": 0.15, "strip": 0.12, "blaze": 0.05, "snip": 0.08},
+    "legsGeneralProbability": 0.20,
     "legSpecificProbabilities": {
       "coronet": 0.40, "pastern": 0.30, "sock": 0.18, "stocking": 0.12
     },

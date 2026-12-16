@@ -1,40 +1,70 @@
 /**
- * Dosanko coat colors (Equoria-0wgq1). The bead's targets (Japanese native-horse material; game
- * estimates, never shown to players), as shares of the whole generated breed:
- *   Bay 41%        Standard 20.09, Golden 3.69, Blood 4.92, Copper 3.69, Mahogany 6.56, Honey 2.05, Wild 0
- *   Chestnut 25%   Standard 7.25, Red 8, Light 2.75, Golden 1.75, Dark 3.75 + Liver 1.5
- *   Black 12%      Nonfading 9.24, Fading 2.76 (near-black counts as Black)
- *   Roan 22%       every roan coat together (Bay, Red and Blue Roan forms)
- * Representation: classic roan (Rn/rn, 22% of all horses) is rolled apart from the coat, so roan
- * horses count as roan only and the other families are read on the other 78% of the breed; the
- * research gives no bases for the roan forms, so they take the breed's base mix underneath. Rn/Rn is
- * never a starting genotype; a foal of two roans can be Rn/Rn, an ordinary roan (not lethal). The E and A loci give bay : chestnut : black
- * 41 : 25 : 12 of the non-roan horses. Dark Chestnut never rolls on its own; the engine names it
- * Liver Chestnut, so the two are tested together. Wild Bay has no shade weight. No gray, dun, cream
- * or pinto. Pace is a population tendency, so the breed is not gaited.
+ * Dosanko founder colors and white markings (Equoria-xk48m, Dot's color audit, Q-DESK-682 B and Q-DESK-783 A). Targets are
+ * game estimates, never shown to players.
  *
- * Drives the real generator and color engine with the breed's real seed file profile and a
- * seeded RNG, so every run checks the same reproducible sample.
+ * Old contract (Equoria-0wgq1): classic roan Rn/rn 0.22 (looks only); Cream n/n only; Grey g/g only; bay 41 : chestnut 25 :
+ * black 12 of the non-roan horses; face none 0.55, star 0.20, strip 0.12, blaze 0.05, snip 0.08; legsGeneralProbability 0.25.
+ * New ruling: Q-DESK-682 B (move only in the direction the research shows, one 5-point step per color, never to a quoted
+ * number), Q-DESK-681 A (a color seen in a few registered horses is about 1 in 200 founders) and Q-DESK-783 A (white markings
+ * smaller in the research: lower one small step). The Japan Equine Affairs Association registrations 2009-13 (n=770) show Roan
+ * 47.5%, Palomino 16.1%, Buckskin 12.3%, double dilute 6.4% and Grey 2.7%, and exclude discrete face and leg white from
+ * purebred registration. So: Roan 0.22 -> 0.27 (rn/rn 0.73); one-copy Cream (n/Cr) 0 -> 0.05, which makes Palomino, Buckskin and
+ * Smoky Black (no double Cream, no Cr/Cr); Grey (G/g) 0 -> 0.005 (about 1 in 200); face white none 0.55 -> 0.60 and star
+ * 0.20 -> 0.15 (one move); per-leg chance 0.25 -> 0.20 (one move; leg type mix, shade weights, E and A weights unchanged). The
+ * breed has no Dun (only nd2), Silver, Champagne or pattern gene. The registry's high Palomino, Buckskin and double-dilute
+ * counts are left for further steps and for Dot's research; one step is the most the evidence supports.
+ *
+ * Roan is rolled apart from the coat: roan horses (shown 26.865%, since a Grey horse hides Roan) count as roan only and the
+ * other families are read on the other horses. Every share is a hard-coded percent of the whole breed, enumerated by script
+ * from the seed's loci (non-roan share 0.73 x non-grey 0.995 = 0.72635; Cream 0.95 / 0.05; E positive 0.6795 x a/a 0.2264 =
+ * Black 15.385%, Chestnut 32.05%, Bay family 52.565% of those, of which seal brown 15.37%) and the engine's own shade slots
+ * (shade weights of the seed: Bay .49 / .09 / .12 / .09 / .16 / .05, Chestnut .29 / .32 / .11 / .07 / .21, Black .77 / .23,
+ * Seal Brown 7 equal); never read from the seed. Every shade check is capped at 0.15 points, every family check at 0.3, each
+ * at 4.2 sampling deviations or more of its own share (a small family gets only its own, much tighter, tolerance, so halving or
+ * doubling it fails).
+ *
+ * Coverage table (every family with a shadeBias entry in the seed, listed by script; rolls; tolerances in points):
+ *   family (shadeBias)  founder share  stream (rolls)                      tolerance
+ *   Bay                 30.6974%       whole-breed shade, 6 shades (1.3M)   0.15
+ *   Seal Brown          5.5749%        whole-breed shade, 7 names (1.3M)    0.15
+ *   Chestnut            22.1155%       whole-breed shade, 5 names (1.3M)    0.15
+ *   Black               10.6154%       whole-breed shade, 2 shades (1.3M)   0.15
+ *   (no shadeBias entry) Buckskin 1.6157 and Seal Buckskin 0.2934, Palomino 1.1640, Smoky Black 0.5587, Grey 0.5, Roan 26.865:
+ *   all on the whole-breed stream at their own 4.2-deviation tolerance (far under 0.15 points).
+ *   White: the real face and leg generators on 500,000 horses (2,000,000 legs), at 4.2 deviations of each share.
+ * Seeds: whole-breed 20264121, markings 20264122 (arbitrary, fixed before any run).
+ *
+ * Documented cost: the real breed's frequencies are one registry sample; one 5-point step per color is the most the evidence
+ * supports (Q-DESK-682 B), so Roan is 27 percent (registry about 47.5), Cream carriers 5 percent (Palomino and Buckskin are
+ * about 28 percent of the registry) and Grey 0.5 percent (registry 2.7); later steps await Stacey.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
-import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs';
+import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { generateFaceMarking, generateLegMarkings } from '../services/markingGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Dosanko.txt');
-const rolls = 100000;
+const wholeRolls = 1300000;
+const markingRolls = 500000;
+const shadeCap = 0.15;
+const familyCap = 0.3;
+const sigmas = 4.2;
+const sampleDeviation = (percent, count) => {
+  const p = percent / 100;
+  return Math.sqrt((p * (1 - p)) / count) * 100;
+};
+const shareTolerance = (percent, count, cap) => Math.min(cap, sigmas * sampleDeviation(percent, count));
+const deviationsInTolerance = (percent, count, cap) =>
+  shareTolerance(percent, count, cap) / sampleDeviation(percent, count);
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
-
-// Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
-// the breed's A copies became At, so 15.37% of the researched bay share now rolls as
-// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
-const sealBrownNames = [
+const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
@@ -43,109 +73,374 @@ const sealBrownNames = [
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const bayKept = 0.8463;
-const chestnutNames = [
-  'Standard Chestnut',
-  'Red Chestnut',
-  'Light Chestnut',
-  'Golden Chestnut',
-  'Dark Chestnut',
-  'Liver Chestnut',
+const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Fleabitten Grey', 'Light Dapple Grey'];
+const roanNames = ['Bay Roan', 'Red Roan', 'Blue Roan', 'Seal Brown Roan', 'Buckskin Roan', 'Palomino Roan'];
+const wholeSeed = 20264121;
+const markingSeed = 20264122;
+// Percent of the whole breed, hard-coded (see the header for the arithmetic).
+const shadeTargets = [
+  { names: ['Standard Bay'], percent: 15.041718 },
+  { names: ['Golden Bay'], percent: 2.762764 },
+  { names: ['Blood Bay'], percent: 3.683686 },
+  { names: ['Copper Bay'], percent: 2.762764 },
+  { names: ['Mahogany Bay'], percent: 4.911581 },
+  { names: ['Honey Bay'], percent: 1.534869 },
+  ...sealNames.map(name => ({ names: [name], percent: 0.796421 })),
+  { names: ['Standard Chestnut'], percent: 6.413507 },
+  { names: ['Red Chestnut'], percent: 7.076973 },
+  { names: ['Light Chestnut'], percent: 2.43271 },
+  { names: ['Golden Chestnut'], percent: 1.548088 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 4.644264 },
+  { names: ['Nonfading Black'], percent: 8.17384 },
+  { names: ['Fading Black'], percent: 2.441537 },
+  { names: ['Classic Buckskin'], percent: 1.615652 },
+  { names: ['Seal Buckskin'], percent: 0.293418 },
+  { names: ['Classic Palomino'], percent: 1.163976 },
+  { names: ['Smoky Black'], percent: 0.558704 },
 ];
-const blackNames = ['Nonfading Black', 'Fading Black'];
+const familyShareTargets = [
+  {
+    label: 'Bay',
+    names: ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'],
+    percent: 30.708,
+  },
+  { label: 'Seal Brown', names: sealNames, percent: 5.574949 },
+  {
+    label: 'Chestnut',
+    names: [
+      'Standard Chestnut',
+      'Red Chestnut',
+      'Light Chestnut',
+      'Golden Chestnut',
+      'Dark Chestnut',
+      'Liver Chestnut',
+    ],
+    percent: 22.115542,
+  },
+  { label: 'Black', names: ['Nonfading Black', 'Fading Black'], percent: 10.615377 },
+  { label: 'Buckskin (both)', names: ['Classic Buckskin', 'Seal Buckskin'], percent: 1.90907 },
+];
+const genotypeShareTargets = [
+  { label: 'Chestnut carriers (e/e)', percent: 32.05 },
+  { label: 'Chestnut carrier E/e', percent: 45 },
+  { label: 'No Chestnut gene E/E', percent: 22.95 },
+  { label: 'Cream carriers (n/Cr)', percent: 5 },
+  { label: 'Grey carriers', percent: 0.5 },
+  { label: 'Roan carriers (Rn/rn)', percent: 27 },
+];
+// Face and leg white on a stream of its own (percent of horses, or of legs for the leg checks).
+const faceTargets = [
+  { key: 'none', percent: 60 },
+  { key: 'star', percent: 15 },
+  { key: 'strip', percent: 12 },
+  { key: 'blaze', percent: 5 },
+  { key: 'snip', percent: 8 },
+];
+// Per leg: 0.8 unmarked, plus 0.2 x the leg-specific weights (coronet .40, pastern .30, sock .18, stocking .12).
+const legTargets = [
+  { key: 'none', percent: 80 },
+  { key: 'coronet', percent: 8 },
+  { key: 'pastern', percent: 6 },
+  { key: 'sock', percent: 3.6 },
+  { key: 'stocking', percent: 2.4 },
+];
+// Every seal brown name the real namer can produce besides the plain family and Seal Buckskin (the one Cream form the breed
+// rolls). The breed has no gene for any of these (its Dun allele is nd2 only, no double Cream), so none rolls. The namer test
+// keeps this list complete.
+const absentSealModifierNames = [
+  'Seal Dun',
+  'Ivory Champagne',
+  'Ivory Dun Champagne',
+  'Mushroom Seal Brown',
+  'Sable Champagne',
+  'Sable Champagne Dun',
+  'Sable Champagne Pearl',
+  'Sable Cream Champagne',
+  'Sable Cream Dun Champagne',
+  'Sable Cream Pearl Champagne',
+  'Seal Brown Dunskin',
+  'Seal Brown Pearl Cream',
+  'Seal Pearl',
+  'Seal Pearl Dun',
+  'Seal Perlino',
+  'Seal Perlino Pearl',
+  'Silver Ivory Champagne',
+  'Silver Ivory Dun Champagne',
+  'Silver Sable Champagne',
+  'Silver Sable Cream Champagne',
+  'Silver Sable Cream Dun Champagne',
+  'Silver Sable Dun Champagne',
+  'Silver Seal',
+  'Silver Seal Brown Dun',
+  'Snowdrop Seal',
+  'Snowdrop Seal Buckskin',
+  'Snowdrop Seal Pearl',
+  'Snowdrop Sunshine Seal',
+  'Sunshine Seal',
+  'Sunshine Seal Buckskin',
+  'Sunshine Seal Pearl',
+];
+const knownNames = new Set(shadeTargets.flatMap(target => target.names));
+const patternFlags = ['isAppaloosa', 'isWhite', 'hasFrameOvero', 'hasSabino', 'hasSplash', 'isBrindle', 'hasTobiano'];
 
-describe('Dosanko coat colors (Equoria-0wgq1)', () => {
+describe('Dosanko coat colors (Equoria-xk48m)', () => {
   let profile;
-  const counts = new Map();
+  let breedName;
+  let offList = 0;
+  const genotypeCounts = { 'e/e': 0, 'E/e': 0, 'E/E': 0, cream: 0, grey: 0, dun: 0, roan: 0 };
   const flags = new Set();
-  let roanCount = 0; // roan horses, counted apart from their base coat
+  const shadeCounts = new Map();
+  const roanCounts = new Map();
+  const greyCounts = new Map();
+  let roanShown = 0;
+  let greyShown = 0;
+  const faceCounts = new Map();
+  const legCounts = new Map();
 
   beforeAll(() => {
-    ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Dosanko.txt'));
-    const rng = seededRng(20261211);
-    for (let i = 0; i < rolls; i++) {
-      const phenotype = calculateBreedPhenotype(generateGenotype(profile, rng), profile, rng);
-      for (const flag of [
-        'isGrey',
-        'isAppaloosa',
-        'isWhite',
-        'hasTobiano',
-        'hasFrameOvero',
-        'hasSabino',
-        'hasSplash',
-        'isBrindle',
-      ]) {
+    ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Dosanko.txt'));
+    const shadeRng = seededRng(wholeSeed);
+    for (let i = 0; i < wholeRolls; i++) {
+      const genotype = generateGenotype(profile, shadeRng);
+      for (const [locus, pair] of Object.entries(genotype)) {
+        if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
+          offList++;
+        }
+      }
+      genotypeCounts[genotype.E_Extension]++;
+      if (genotype.Cr_Cream.includes('Cr')) {
+        genotypeCounts.cream++;
+      }
+      if (genotype.G_Gray.includes('G')) {
+        genotypeCounts.grey++;
+      }
+      if (genotype.Rn_Roan.includes('Rn')) {
+        genotypeCounts.roan++;
+      }
+      if (genotype.D_Dun.includes('D')) {
+        genotypeCounts.dun++;
+      }
+      const phenotype = calculateBreedPhenotype(genotype, profile, shadeRng);
+      for (const flag of patternFlags) {
         if (phenotype[flag]) {
           flags.add(flag);
         }
       }
       if (phenotype.isRoan) {
-        roanCount++;
+        roanShown++;
+        roanCounts.set(phenotype.colorName, (roanCounts.get(phenotype.colorName) ?? 0) + 1);
         continue;
       }
-      counts.set(phenotype.colorName, (counts.get(phenotype.colorName) ?? 0) + 1);
+      if (phenotype.isGrey) {
+        greyShown++;
+        greyCounts.set(phenotype.colorName, (greyCounts.get(phenotype.colorName) ?? 0) + 1);
+        continue;
+      }
+      shadeCounts.set(phenotype.colorName, (shadeCounts.get(phenotype.colorName) ?? 0) + 1);
     }
-  });
-
-  const share = names => names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls;
-  // 100,000 seeded rolls: one standard deviation of a 25% share is about 0.14 points. The
-  // sample is fixed by the seed, so a tolerance is a statement about the fit, not about luck.
-  const near = (names, percent, tolerance) =>
-    expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
-
-  it('rolls only the named coats and roan: no gray, dun or pattern flag', () => {
-    const known = new Set([...bayNames, ...sealBrownNames, ...chestnutNames, ...blackNames]);
-    expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
-    expect([...flags]).toEqual([]);
-  });
-
-  it('rolls the families at the targets: bay 41, chestnut 25, black 12, roan 22', () => {
-    expect(Math.abs((roanCount / rolls) * 100 - 22)).toBeLessThan(0.4);
-    near([...bayNames, ...sealBrownNames], 41, 0.5);
-    near(sealBrownNames, 41 * (1 - bayKept), 0.5);
-    near(chestnutNames, 25, 0.5);
-    near(blackNames, 12, 0.4);
-  });
-
-  it('rolls each bay shade at its share of the whole breed', () => {
-    near(['Standard Bay'], 20.09 * bayKept, 0.4);
-    near(['Golden Bay'], 3.69 * bayKept, 0.2);
-    near(['Blood Bay'], 4.92 * bayKept, 0.25);
-    near(['Copper Bay'], 3.69 * bayKept, 0.2);
-    near(['Mahogany Bay'], 6.56 * bayKept, 0.3);
-    near(['Honey Bay'], 2.05 * bayKept, 0.2);
-  });
-
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
-    expect(profile.shadeBias.Bay.wild).toBeUndefined();
-  });
-
-  it('rolls the black shades at their share of the whole breed: nonfading 9.24, fading 2.76', () => {
-    near(['Nonfading Black'], 9.24, 0.35);
-    near(['Fading Black'], 2.76, 0.2);
-  });
-
-  it('rolls the chestnut shades at their share of the whole breed (Dark and Liver together 5.25)', () => {
-    near(['Standard Chestnut'], 7.25, 0.3);
-    near(['Red Chestnut'], 8, 0.3);
-    near(['Light Chestnut'], 2.75, 0.2);
-    near(['Golden Chestnut'], 1.75, 0.15);
-    near(['Dark Chestnut', 'Liver Chestnut'], 5.25, 0.25);
-  });
-
-  it('keeps the seed file to supported genes: classic roan beyond base color, never homozygous', () => {
-    for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
-      if (!['E_Extension', 'A_Agouti', 'Rn_Roan'].includes(locus)) {
-        expect([locus, pairs.length]).toEqual([locus, 1]);
+    // The real face and leg generators on the breed's real marking weights (no white-enhancement gene).
+    const markRng = seededRng(markingSeed);
+    for (let i = 0; i < markingRolls; i++) {
+      const face = generateFaceMarking(profile.markingBias, markRng, 0);
+      faceCounts.set(face, (faceCounts.get(face) ?? 0) + 1);
+      for (const leg of Object.values(generateLegMarkings(profile.markingBias, markRng, 0))) {
+        legCounts.set(leg, (legCounts.get(leg) ?? 0) + 1);
       }
     }
-    expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
-    expect(profile.allowedAlleles.G_Gray).toEqual(['g/g']);
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
+  }, 300000);
+
+  const within = (label, measured, percent, count, cap) =>
+    expect([label, Math.abs(measured - percent) < shareTolerance(percent, count, cap)]).toEqual([label, true]);
+
+  it('reads its own seed file: the parsed breed name is exactly Dosanko, and only listed genotypes roll', () => {
+    expect(breedName).toBe('Dosanko');
+    expect(offList).toBe(0);
+  });
+
+  it('rolls no Dun and no pattern flag (nd2 is not Dun); one Cream copy only, never double Cream', () => {
+    expect([...shadeCounts.keys()].filter(name => name.includes('Dun'))).toEqual([]);
+    expect(genotypeCounts.dun).toBe(0);
+    expect([...flags]).toEqual([]);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
+    expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
+  });
+
+  it('takes Roan, Cream and Grey one step each (Q-DESK-682 B, Q-DESK-681 A) and leaves the E and A weights alone', () => {
+    expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.73, 'Rn/rn': 0.27 });
+    expect(profile.alleleWeights.Rn_Roan['Rn/rn'] - 0.22).toBeCloseTo(0.05, 12);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.95, 'n/Cr': 0.05 });
+    expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.995, 'G/g': 0.005 });
+    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.3205, 'E/e': 0.45, 'E/E': 0.2295 });
+    expect(profile.alleleWeights.A_Agouti).toEqual({
+      'a/a': 0.2264,
+      'A/a': 0.44,
+      'A/A': 0.1431,
+      'A/At': 0.0716,
+      'At/At': 0.0089,
+      'At/a': 0.11,
+    });
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
-    expect(counts.has('Standard Seal Brown')).toBe(true);
+    expect(profile.shadeBias.Bay).toEqual({
+      standard: 0.49,
+      light: 0.09,
+      blood: 0.12,
+      copper: 0.09,
+      dark: 0.16,
+      honey: 0.05,
+    });
+    expect(profile.shadeBias.Chestnut).toEqual({ standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 });
+    expect(profile.shadeBias.Black).toEqual({ standard: 0.77, faded: 0.23 });
+  });
+
+  const genotypeShare = label =>
+    ({
+      'Chestnut carriers (e/e)': genotypeCounts['e/e'],
+      'Chestnut carrier E/e': genotypeCounts['E/e'],
+      'No Chestnut gene E/E': genotypeCounts['E/E'],
+      'Cream carriers (n/Cr)': genotypeCounts.cream,
+      'Grey carriers': genotypeCounts.grey,
+      'Roan carriers (Rn/rn)': genotypeCounts.roan,
+    })[label] / wholeRolls;
+
+  it('rolls the Extension, Cream, Grey and Roan genotypes at their seeded shares', () => {
+    for (const { label, percent } of genotypeShareTargets) {
+      within(label, genotypeShare(label) * 100, percent, wholeRolls, familyCap);
+    }
+  });
+
+  const shareOf = names => names.reduce((sum, name) => sum + (shadeCounts.get(name) ?? 0), 0) / wholeRolls;
+  const near = (names, percent, cap) => within(names, shareOf(names) * 100, percent, wholeRolls, cap);
+
+  it('rolls only the named coats and every named coat appears', () => {
+    expect([...shadeCounts.keys()].filter(name => !knownNames.has(name))).toEqual([]);
+    expect(shadeCounts.get('Liver Chestnut')).toBeGreaterThan(0);
+    for (const name of knownNames) {
+      expect([name, shadeCounts.has(name)]).toEqual([name, true]);
+    }
+  });
+
+  it('rolls every coat name and shade within its own tolerance of the hard-coded share (cap 0.15 points)', () => {
+    for (const { names, percent } of shadeTargets) {
+      near(names, percent, shadeCap);
+    }
+  });
+
+  it('rolls each color family within its tolerance (Bay, Seal Brown, Chestnut, Black, Buckskin)', () => {
+    for (const { names, percent } of familyShareTargets) {
+      near(names, percent, familyCap);
+    }
+  });
+
+  it('rolls Roan at 26.865% (27% less the Roan a Grey horse hides) and Grey at 0.5%, with only listed names', () => {
+    within('roan', (roanShown / wholeRolls) * 100, 26.865, wholeRolls, familyCap);
+    within('grey', (greyShown / wholeRolls) * 100, 0.5, wholeRolls, familyCap);
+    expect([...roanCounts.keys()].filter(name => !roanNames.includes(name))).toEqual([]);
+    expect([...greyCounts.keys()].filter(name => !greyNames.includes(name))).toEqual([]);
+    for (const name of ['Bay Roan', 'Red Roan', 'Blue Roan', 'Seal Brown Roan', 'Buckskin Roan', 'Palomino Roan']) {
+      expect([name, roanCounts.has(name)]).toEqual([name, true]);
+    }
+  });
+
+  it('steps the white markings one move each: face white (none, star) and the per-leg chance (Q-DESK-783 A)', () => {
+    expect(profile.markingBias.face).toEqual({ none: 0.6, star: 0.15, strip: 0.12, blaze: 0.05, snip: 0.08 });
+    expect(Object.values(profile.markingBias.face).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
+    expect(profile.markingBias.face.none - 0.55).toBeCloseTo(0.05, 12);
+    expect(0.2 - profile.markingBias.face.star).toBeCloseTo(0.05, 12);
+    expect(profile.markingBias.legsGeneralProbability).toBe(0.2);
+    expect(0.25 - profile.markingBias.legsGeneralProbability).toBeCloseTo(0.05, 12);
+    expect(profile.markingBias.legSpecificProbabilities).toEqual({
+      coronet: 0.4,
+      pastern: 0.3,
+      sock: 0.18,
+      stocking: 0.12,
+    });
+    expect(profile.markingBias.maxLegsMarked).toBe(4);
+    for (const { key, percent } of faceTargets) {
+      within(`face ${key}`, ((faceCounts.get(key) ?? 0) / markingRolls) * 100, percent, markingRolls, familyCap);
+    }
+    for (const { key, percent } of legTargets) {
+      within(
+        `leg ${key}`,
+        ((legCounts.get(key) ?? 0) / (markingRolls * 4)) * 100,
+        percent,
+        markingRolls * 4,
+        familyCap,
+      );
+    }
+  });
+
+  it('sizes every check at 4 sampling deviations or more, at the 0.15 (shade) or 0.3 (family) point cap', () => {
+    const multiples = [
+      ...shadeTargets.map(({ names, percent }) => [
+        names.join('/'),
+        deviationsInTolerance(percent, wholeRolls, shadeCap),
+      ]),
+      ...genotypeShareTargets.map(({ label, percent }) => [
+        label,
+        deviationsInTolerance(percent, wholeRolls, familyCap),
+      ]),
+      ...familyShareTargets.map(({ label, percent }) => [label, deviationsInTolerance(percent, wholeRolls, familyCap)]),
+      ['roan', deviationsInTolerance(26.865, wholeRolls, familyCap)],
+      ['grey', deviationsInTolerance(0.5, wholeRolls, familyCap)],
+      ...faceTargets.map(({ key, percent }) => [
+        `face ${key}`,
+        deviationsInTolerance(percent, markingRolls, familyCap),
+      ]),
+      ...legTargets.map(({ key, percent }) => [
+        `leg ${key}`,
+        deviationsInTolerance(percent, markingRolls * 4, familyCap),
+      ]),
+    ];
+    expect(multiples.filter(([, multiple]) => multiple < 4)).toEqual([]);
+  });
+
+  it.each(absentSealModifierNames)('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
+    expect([name, shadeCounts.has(name) || roanCounts.has(name) || greyCounts.has(name)]).toEqual([name, false]);
+  });
+
+  it('checks every seal brown name the real namer can produce: a name added to the namer fails here until it is listed', () => {
+    // Every combination of the namer's coat loci on a seal brown base (At/a and At/At with E/e), roan shown or not,
+    // named by the real dilutedColorName.
+    const named = new Set();
+    for (const A_Agouti of ['At/a', 'At/At']) {
+      for (const Cr_Cream of ['n/n', 'Cr/n', 'Cr/Cr']) {
+        for (const Prl_Pearl of ['n/n', 'n/prl', 'prl/prl']) {
+          for (const Sdp_Snowdrop of ['n/n', 'n/sdp', 'sdp/sdp']) {
+            for (const Sun_Sunshine of ['n/n', 'n/sun', 'sun/sun']) {
+              for (const D_Dun of ['nd2/nd2', 'D/nd2']) {
+                for (const Z_Silver of ['n/n', 'Z/n']) {
+                  for (const Ch_Champagne of ['n/n', 'Ch/n']) {
+                    for (const MFSD12_Mushroom of ['N/N', 'M/N', 'M/M']) {
+                      for (const roanShows of [false, true]) {
+                        const genotype = {
+                          E_Extension: 'E/e',
+                          A_Agouti,
+                          Cr_Cream,
+                          Prl_Pearl,
+                          Sdp_Snowdrop,
+                          Sun_Sunshine,
+                          D_Dun,
+                          Z_Silver,
+                          Ch_Champagne,
+                          MFSD12_Mushroom,
+                        };
+                        expect(getBaseColor(genotype)).toBe('sealBrown');
+                        named.add(dilutedColorName(genotype, roanShows));
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    const checked = new Set(['Seal Brown', 'Seal Buckskin', 'Seal Brown Roan', ...absentSealModifierNames]);
+    expect([...named].filter(name => !checked.has(name)).sort()).toEqual([]);
+    expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });
 });
