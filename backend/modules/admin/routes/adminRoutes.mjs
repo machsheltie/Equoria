@@ -16,6 +16,7 @@ import {
   getTraitRevelationAnalyticsHandler,
   manualHorseAging,
   setHorseAge,
+  cancelShow,
   triggerFoaling,
 } from '../controllers/adminController.mjs';
 
@@ -52,6 +53,12 @@ router.get('/foals/development', getFoalDevelopment);
 // under horses.age.set.
 router.post('/horses/age', ...ownerOnly, manualHorseAging);
 router.post('/horses/:id/set-age', ...ownerOnly, setHorseAge);
+
+// ── Shows ─────────────────────────────────────────────────────────────────────
+// Owner only (owner ruling Q-DESK-801, Equoria-mm47a): after creation a show's fee
+// and prize cannot be changed and only the game owner can cancel a show that has
+// not run. An admin, a moderator, a host and a club officer are refused.
+router.post('/shows/:id/cancel', ...ownerOnly, cancelShow);
 
 // ── Foaling ───────────────────────────────────────────────────────────────────
 router.post('/foaling/trigger', triggerFoaling);

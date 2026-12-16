@@ -384,10 +384,16 @@ export async function refundUnpaidPrizeShareInTx(tx, { showId, creatorId, amount
  * has locked the entrant's User row before the show row (the entry's order).
  *
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * The ledger wording defaults to a withdrawn horse; the owner's cancel of a show
+ * (Equoria-mm47a) passes its own `labels` so the entrant's record names the
+ * cancellation. Only wording changes, never the movement.
+ *
  * @param {{ showId: number, userId: string|null, amount: number }} refund
+ * @param {{ debitCategory: string, creditCategory: string, debitDescription: string,
+ *   creditDescription: string }} [labels]
  * @returns {Promise<number>} the coins refunded
  */
-export async function refundWithdrawnEntryFeeInTx(tx, { showId, userId, amount }) {
+export async function refundWithdrawnEntryFeeInTx(tx, { showId, userId, amount }, labels = null) {
   if (!userId || !(amount > 0)) {
     return 0;
   }
@@ -402,16 +408,18 @@ export async function refundWithdrawnEntryFeeInTx(tx, { showId, userId, amount }
     return 0;
   }
   await debitSystemAccountOrThrow(tx, systemAccountShowEscrow, amount, {
-    category: 'showWithdrawnEntryRefund',
-    description: `Entry fee refund for a withdrawn horse in show ${showId}`,
+    category: labels?.debitCategory ?? 'showWithdrawnEntryRefund',
+    description:
+      labels?.debitDescription ?? `Entry fee refund for a withdrawn horse in show ${showId}`,
     linkedUserId: userId,
     metadata: { showId },
   });
   await creditCreatorInTx(tx, {
     userId,
     amount,
-    category: 'showWithdrawnEntryFeeRefund',
-    description: `Entry fee returned for a withdrawn horse in show ${showId}`,
+    category: labels?.creditCategory ?? 'showWithdrawnEntryFeeRefund',
+    description:
+      labels?.creditDescription ?? `Entry fee returned for a withdrawn horse in show ${showId}`,
     metadata: { showId },
   });
   return amount;

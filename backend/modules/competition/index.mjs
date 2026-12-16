@@ -53,3 +53,6 @@ export { testRunQuarantinedShow, runQuarantinedShow } from './shows/showQuaranti
 export { diagnoseQuarantinedShow } from './shows/showQuarantineDiagnosis.mjs';
 // Equoria-yqi49: every failed try of a show is kept for the owner's Diagnose.
 export { recordShowFailure } from './shows/showFailureLog.mjs';
+// Equoria-mm47a (Q-DESK-801): the owner's one cancel of a show that has not run, behind the
+// owner-only admin route.
+export { cancelShowByOwner, ShowCancelRefusal } from './shows/showCancelService.mjs';

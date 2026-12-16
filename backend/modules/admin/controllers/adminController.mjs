@@ -11,6 +11,7 @@
  *   GET  /api/admin/traits/analytics     — the trait-reveal totals (Owner only, Q-DESK-509)
  *   POST /api/admin/horses/age           — manually trigger horse aging for all horses (Owner only, q341)
  *   POST /api/admin/horses/:id/set-age   — set a specific horse's game age (Owner only, q341)
+ *   POST /api/admin/shows/:id/cancel     — cancel a show that has not run (Owner only, Q-DESK-801)
  *   POST /api/admin/foaling/trigger      — deliver overdue foals now (real time; no fast-forward)
  */
 
@@ -25,6 +26,7 @@ import {
   getTraitMetadata,
 } from '../../traits/index.mjs';
 import { can } from '../../staff/index.mjs';
+import { cancelShowByOwner, ShowCancelRefusal } from '../../competition/index.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
@@ -305,5 +307,35 @@ export async function triggerFoaling(req, res) {
       message: 'Failed to run foaling job',
       error: error.message,
     });
+  }
+}
+
+/**
+ * POST /api/admin/shows/:id/cancel — Owner only (owner ruling Q-DESK-801,
+ * Equoria-mm47a). Cancels a show that has not run: every entry fee is refunded,
+ * the prize is never paid, one transaction; a second cancel is refused and
+ * changes nothing.
+ */
+export async function cancelShow(req, res, next) {
+  const showId = Number(req.params.id);
+  if (!Number.isInteger(showId) || showId < 1) {
+    return res.status(400).json({ success: false, message: 'Invalid show id' });
+  }
+  try {
+    const result = await cancelShowByOwner(showId);
+    logger.info(
+      `[adminController] Owner cancelled show ${showId}: ${result.feesRefunded} coins of entry fees refunded, ${result.prizeReturned} coins of prize returned`,
+    );
+    return res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    if (error instanceof ShowCancelRefusal) {
+      return res
+        .status(error.status)
+        .json({ success: false, code: error.code, message: error.message });
+    }
+    if (error?.status === 503) {
+      return res.status(503).json({ success: false, code: 'serviceBusy', message: error.message });
+    }
+    return next(error);
   }
 }

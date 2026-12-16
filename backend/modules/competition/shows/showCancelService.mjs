@@ -1,0 +1,154 @@
+/**
+ * The owner's cancel of a show that has not run (Equoria-mm47a).
+ *
+ * Owner ruling Q-DESK-801 (2026-12-15, design draft 3.5, P-25k..P-25m): after a
+ * show is created its entry fee and prize cannot be changed and it cannot be
+ * cancelled by anyone but the game owner. The one door is the owner-only admin
+ * route POST /api/v1/admin/shows/:id/cancel (adminRoutes.mjs, ownerOnly).
+ *
+ * What a cancel does, in one Prisma transaction:
+ *   - the show must still be `open` or `closed` (it has not run); one that is
+ *     executing, completed, quarantined or already cancelled is refused and
+ *     nothing changes;
+ *   - the show becomes `cancelled` (a guarded conditional update, so a second
+ *     cancel finds nothing to cancel and changes nothing);
+ *   - every entrant's fee is refunded in full from the show's held fees;
+ *   - the prize is never paid: a club show's held prize goes back to the club's
+ *     treasury (returnClubShowPrizeInTx); a player-hosted show's held prize goes
+ *     back to its host, as an unentered show's does; a game-paid show has no
+ *     host or club to return it to and keeps its held amount as it is, as the
+ *     overnight run leaves it for a show nobody entered.
+ *
+ * Lock order, as the entry, settlement and Run Show take theirs: the nightly-job
+ * barrier (shared) first, then the User rows (creator and entrants, ascending),
+ * then the club row, then the show row (the guarded update), then the system
+ * escrow account (inside the refunds). An entry that lands after the claim finds
+ * the show no longer open and rolls back; one that committed between the read
+ * and the claim is caught by the re-read and the cancel is retried by the owner.
+ */
+
+import prisma from '../../../../packages/database/prismaClient.mjs';
+import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
+import { takeJobBarrierSharedTx } from '../../staff/index.mjs';
+import { lockUserRowsTx, refundWithdrawnEntryFeeInTx } from './showEscrowTx.mjs';
+import { lockClubRowTx, settleUnenteredShowPrizeInTx } from './clubShowService.mjs';
+
+/** Shows that have not run: the only ones an owner can cancel. */
+const cancellableStatuses = ['open', 'closed'];
+
+/** A cancel that was refused; nothing was changed. */
+export class ShowCancelRefusal extends Error {
+  constructor(code, message, status) {
+    super(message);
+    this.name = 'ShowCancelRefusal';
+    this.code = code;
+    this.status = status;
+  }
+}
+
+const entryFeeLabels = showId => ({
+  debitCategory: 'showCancelledEntryRefund',
+  creditCategory: 'showCancelledEntryFeeRefund',
+  debitDescription: `Entry fee refund for cancelled show ${showId}`,
+  creditDescription: `Entry fee returned: show ${showId} was cancelled`,
+});
+
+async function readShowWithEntries(tx, showId) {
+  const show = await tx.show.findUnique({
+    where: { id: showId },
+    select: {
+      id: true,
+      status: true,
+      createdByUserId: true,
+      createdByClubId: true,
+      entries: { select: { id: true, userId: true, feePaid: true } },
+    },
+  });
+  if (!show) {
+    throw new ShowCancelRefusal('showNotFound', 'No such show.', 404);
+  }
+  return show;
+}
+
+/**
+ * Cancel a show that has not run: refund every entry fee, never pay the prize.
+ *
+ * @param {number} showId
+ * @returns {Promise<{ showId: number, refundedEntries: number, feesRefunded: number, prizeReturned: number }>}
+ * @throws {ShowCancelRefusal} not found (404), already run or cancelled (409),
+ *   or the field changed while cancelling (409); nothing is changed.
+ */
+export function cancelShowByOwner(showId) {
+  return withRetryableTxMapping(
+    prisma.$transaction(
+      async tx => {
+        await takeJobBarrierSharedTx(tx);
+        const seen = await readShowWithEntries(tx, showId);
+        const lockedUserIds = new Set(
+          [seen.createdByUserId, ...seen.entries.map(entry => entry.userId)].filter(Boolean),
+        );
+        await lockUserRowsTx(tx, [...lockedUserIds]);
+        await lockClubRowTx(tx, seen.createdByClubId);
+
+        const claimed = await tx.show.updateMany({
+          where: { id: showId, status: { in: cancellableStatuses } },
+          data: { status: 'cancelled', claimedAt: null },
+        });
+        if (claimed.count !== 1) {
+          const now = await tx.show.findUnique({ where: { id: showId }, select: { status: true } });
+          throw new ShowCancelRefusal(
+            now?.status === 'cancelled' ? 'showAlreadyCancelled' : 'showAlreadyRun',
+            now?.status === 'cancelled'
+              ? 'This show was already cancelled.'
+              : 'This show has already run or is running, so it cannot be cancelled.',
+            409,
+          );
+        }
+
+        const live = await readShowWithEntries(tx, showId);
+        if (live.entries.some(entry => !lockedUserIds.has(entry.userId))) {
+          throw new ShowCancelRefusal(
+            'showFieldChanged',
+            'Someone entered this show while it was being cancelled. Nothing was changed; cancel it again.',
+            409,
+          );
+        }
+
+        let feesRefunded = 0;
+        for (const entry of live.entries) {
+          if (entry.feePaid > 0) {
+            const refunded = await refundWithdrawnEntryFeeInTx(
+              tx,
+              { showId, userId: entry.userId, amount: entry.feePaid },
+              entryFeeLabels(showId),
+            );
+            if (refunded !== entry.feePaid) {
+              throw new Error(
+                `Show ${showId}: the fee escrow could not cover entry ${entry.id}'s ${entry.feePaid}-coin fee`,
+              );
+            }
+            feesRefunded += refunded;
+          }
+        }
+
+        const before = await tx.show.findUnique({
+          where: { id: showId },
+          select: { prizeEscrow: true },
+        });
+        await settleUnenteredShowPrizeInTx(tx, showId);
+        const after = await tx.show.findUnique({
+          where: { id: showId },
+          select: { prizeEscrow: true },
+        });
+        return {
+          showId,
+          refundedEntries: live.entries.filter(entry => entry.feePaid > 0).length,
+          feesRefunded,
+          prizeReturned: before.prizeEscrow - after.prizeEscrow,
+        };
+      },
+      { timeout: 30000 },
+    ),
+    { message: 'Show service is busy right now, please retry in a moment.' },
+  );
+}
