@@ -20,6 +20,11 @@
 -- Black standard (Nonfading) 0.77, faded (Fading) 0.23. Wild Bay is 0 (no sourced low black-point
 -- evidence), so it has no shade weight. Gray age progression is the engine's own.
 --
+-- White markings (Equoria-bptf3, Q-DESK-783 A): the Fell Pony Society standard sends wide face white and
+-- front-leg white to Section X, so the broad and high marks fall one 5-point step: face strip 0.10 -> 0.07 and
+-- blaze 0.04 -> 0.02 go to none 0.60 -> 0.65 (star and snip kept); leg types sock 0.18 -> 0.15 and stocking
+-- 0.12 -> 0.10 go to coronet 0.40 -> 0.43 and pastern 0.30 -> 0.32. Per-leg chance and the four-leg cap kept.
+--
 -- Looks only: genetics carry no health effect here (owner ruling) and no foal dies. Only g/g and G/g are in
 -- the starting list; breeding keeps any non-lethal genotype whose alleles both belong to the breed, so two
 -- grays can foal a G/G gray (an ordinary coat; this seed file does not rule it out). No chestnut, cream,
@@ -72,10 +77,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.60, "star": 0.18, "strip": 0.10, "blaze": 0.04, "snip": 0.08},
+    "face": {"none": 0.65, "star": 0.18, "strip": 0.07, "blaze": 0.02, "snip": 0.08},
     "legsGeneralProbability": 0.20,
     "legSpecificProbabilities": {
-      "coronet": 0.40, "pastern": 0.30, "sock": 0.18, "stocking": 0.12
+      "coronet": 0.43, "pastern": 0.32, "sock": 0.15, "stocking": 0.10
     },
     "maxLegsMarked": 4
   },
