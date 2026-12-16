@@ -165,6 +165,7 @@ export const correctingMigrations = {
     'Yushu Horse',
   ],
   '20261221240000_galician_markings': ['Galician horse'],
+  '20261221330000_barraquand_markings': ['Barraquand horse'],
   '20261221250000_garrano_markings': ['Garrano'],
 };
 

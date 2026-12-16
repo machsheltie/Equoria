@@ -1,3 +1,6 @@
+-- White markings (Equoria-xi3v8, Q-DESK-783 A): the studbook's initial-entry text allows no white leg marks and head white only
+-- above the eye line, so white below the eye line and leg white each went one 5-point step lower: snip 0.06 -> 0.01 (to no face
+-- white 0.75 -> 0.80) and legsGeneralProbability 0.02 -> 0. Other face values, leg type weights and every coat weight are unchanged.
 -- Equoria-58abg. Barraquand horse (Cheval du Vercors de Barraquand, Vercors horse): a re-established French
 -- mountain type. The studbook's initial-entry text defines bay, closely restricted head white, no white
 -- leg marks and black hooves; the programme prizes sure-footed mountain work. The bead's odds (Bay 100,
@@ -7,7 +10,7 @@
 --
 -- Representation: base color only. E/E and no a/a, so every horse is bay (or seal brown, below); no
 -- chestnut, black, cream, dun, gray, roan or pinto. Closely restricted head white and no white leg marks
--- are met by a rare face marking (about 75 percent none) and leg marks at 2 percent (documented defaults).
+-- are met by a rare face marking (80 percent none) and no leg marks (leg chance 0; see the Equoria-xi3v8 note above).
 --
 -- Seal brown (Q-DESK-672, Equoria-2raf5): 20 percent of the A copies are At, so the bay 100 includes seal
 -- brown (A/A 0.64, A/At 0.32, At/At 0.04): only the At/At 4 percent of the horses show seal brown
@@ -63,8 +66,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.75, "star": 0.12, "strip": 0.06, "blaze": 0.01, "snip": 0.06},
-    "legsGeneralProbability": 0.02,
+    "face": {"none": 0.8, "star": 0.12, "strip": 0.06, "blaze": 0.01, "snip": 0.01},
+    "legsGeneralProbability": 0,
     "legSpecificProbabilities": {
       "coronet": 0.40, "pastern": 0.30, "sock": 0.18, "stocking": 0.12
     },
