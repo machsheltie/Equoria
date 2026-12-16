@@ -5,7 +5,7 @@
 -- excluded (the current Polish program excludes it). Dun is D/nd2 and shows as Bay Dun, Grulla or Red
 -- Dun by the base color underneath; the engine rolls the dun and base loci independently, so the
 -- bead's 93% blue dun/grulla : 7% yellow dun split cannot be expressed (Grulla follows the black share
--- of the breed). No cream, roan or silver. Not gaited; default discipline Endurance.
+-- of the breed). No cream, roan or silver. Not gaited; default discipline Gymkhana.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Hucul pony', 'Gymkhana', $json${
   "allowedAlleles": {

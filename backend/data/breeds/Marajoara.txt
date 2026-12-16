@@ -21,7 +21,7 @@
 -- cremello (an ordinary coat; this seed file does not rule it out). Wild Bay has no shade weight.
 -- Shade weights are each target / family total (Dark Chestnut never rolls alone: the engine names
 -- the dark chestnut shade Dark or Liver by genotype, so the bead's 2.55 + 1.02 is one 0.21 weight).
--- Lazy 0 is the bead's value. Not gaited; default discipline Roping. appearanceTendencyMeans are
+-- Lazy 0 is the bead's value. Not gaited; default discipline Team Penning. appearanceTendencyMeans are
 -- ruleComputedMeans on this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Marajoara', 'Team Penning', $json${

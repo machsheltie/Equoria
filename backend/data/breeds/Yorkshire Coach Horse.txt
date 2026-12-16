@@ -10,8 +10,8 @@
 -- modifier is allowed, so no modifier coat on the seal brown base exists. Shade weights are each target / family total
 -- (Bay /86): Standard 32.68, Golden 4.3 (shadeBias light), Blood 8.6, Copper 6.02, Mahogany 30.96 (shadeBias dark),
 -- Honey 3.44, Wild Bay 0 (no sourced low black-point evidence). The bead has no Seal Brown shade targets: all seven at
--- 0.143 (ruling). Markings and modifier prevalences are the standard defaults. Not gaited; default discipline Combined
--- Driving. Conformation, gait and temperament values are the bead's. appearanceTendencyMeans are ruleComputedMeans on
+-- 0.143 (ruling). Markings and modifier prevalences are the standard defaults. Not gaited; default discipline Fine
+-- Harness. Conformation, gait and temperament values are the bead's. appearanceTendencyMeans are ruleComputedMeans on
 -- this profile, status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Yorkshire Coach Horse', 'Fine Harness', $json${

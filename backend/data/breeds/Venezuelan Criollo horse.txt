@@ -19,7 +19,7 @@
 -- 1.8, 1.35, 2.4 (Mahogany), 0.75, Wild 0; Chestnut 2.32, 2.56, 0.88, 0.56, Dark+Liver 1.2+0.48; Black
 -- 2.31 / 0.69. The bead has no Seal Brown or dun shade targets: all seven Seal Brown shades at 0.143,
 -- one shade per dun coat. Wild Bay is 0 (no sourced low black-point evidence). Markings and modifier
--- prevalences are the standard defaults. Not gaited; default discipline Endurance. Conformation, gait and
+-- prevalences are the standard defaults. Not gaited; default discipline Team Penning. Conformation, gait and
 -- temperament values are the bead's. appearanceTendencyMeans are ruleComputedMeans on this profile,
 -- status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES

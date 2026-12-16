@@ -7,7 +7,7 @@
  * Targets (bd Equoria-sog0f; Marajo Island riding and stock-work horse, game estimates):
  *   conformation means head 68, neck 67, shoulders 66, back 75, hindquarters 76,
  *   legs 81, hooves 84, topline 70; gait means walk 84, trot 73, canter 68, gallop 68;
- *   default discipline Roping; temperament odds Spirited 8, Nervous 4, Calm 9, Bold 16,
+ *   default discipline Team Penning; temperament odds Spirited 8, Nervous 4, Calm 9, Bold 16,
  *   Steady 18, Willing 16, Independent 14, Reactive 6, Stubborn 4, Driven 4, Lazy 0,
  *   Aggressive 1 (total 100). Not a gaited breed.
  *
@@ -90,9 +90,9 @@ describe('Marajoara in the real database (Equoria-sog0f)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('defaults to Roping, and a new horse of the breed is born with that discipline', () => {
-    expect(row.defaultTrait).toBe('Roping');
-    expect(breedDefaultDiscipline(row)).toBe('Roping');
+  it('defaults to Team Penning, and a new horse of the breed is born with that discipline', () => {
+    expect(row.defaultTrait).toBe('Team Penning');
+    expect(breedDefaultDiscipline(row)).toBe('Team Penning');
   });
 
   it('is in the public breed list the player picks from, with no odds in the answer', async () => {

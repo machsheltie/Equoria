@@ -200,8 +200,8 @@ describe('syncBreedGeneticProfiles (Equoria-hxhqk)', () => {
     const rowsBySource = await loadBreedSourceRows();
     expect(rowsBySource.size).toBe(breedRosterCount);
     expect(rowsBySource.get('Tennessee Walking Horse').defaultTrait).toBe('Gaited');
-    expect(rowsBySource.get('Taishū horse').defaultTrait).toBe('Endurance');
-    expect(rowsBySource.get('Pony Of The Americas').defaultTrait).toBe('Gymkhana');
+    expect(rowsBySource.get('Taishū horse').defaultTrait).toBe('Gymkhana');
+    expect(rowsBySource.get('Pony Of The Americas').defaultTrait).toBe('Western Pleasure');
     expect(rowsBySource.get('Abaga').profile).toEqual(profileA);
   });
 

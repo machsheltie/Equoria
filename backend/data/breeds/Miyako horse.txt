@@ -9,7 +9,7 @@
 -- each target / family total (Bay /74, Chestnut /22, Black /4); the within-base splits are game estimates
 -- (the source has no shade frequencies). Dark Chestnut never rolls on its own: the engine names the dark
 -- chestnut shade Dark or Liver by genotype, so the 3.3 + 1.32 in the bead is one 0.21 weight. Looks only:
--- genetics carry no health effect (owner ruling) and no foal dies. Not gaited: default discipline Endurance,
+-- genetics carry no health effect (owner ruling) and no foal dies. Not gaited: default discipline Gymkhana,
 -- no extra gait. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
 -- Seal brown (Q-DESK-672, Equoria-2raf5): 20% of the A copies are At, so the bay 74 includes seal brown;
 -- a/a stays 0.0513.
