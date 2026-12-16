@@ -57,6 +57,8 @@ export { computePlacementAwards };
  * @param {string} params.discipline - Show discipline (reason strings + stat map).
  * @param {string} [params.horseName] - Horse name for the user-XP reason string.
  * @param {number} [params.showId] - Show id, named in the unknown-discipline log.
+ * @param {boolean} [params.skipStatGain] - True for a Parade (design P-16a): no stat roll at
+ *   all; horse XP, owner XP and the awards table are unchanged.
  * @param {Function} [params.rng] - Injectable RNG (defaults Math.random); tests
  *   pass () => 0 (always gain) / () => 0.999 (never gain).
  * @returns {Promise<{awards:object, statGain:{stat:string,gain:number}|null, statGainApplied:boolean}>}
@@ -64,7 +66,16 @@ export { computePlacementAwards };
  */
 export async function awardPlacementProgression(
   db,
-  { horseId, ownerId, placementNumber, discipline, horseName, showId, rng = Math.random },
+  {
+    horseId,
+    ownerId,
+    placementNumber,
+    discipline,
+    horseName,
+    showId,
+    rng = Math.random,
+    skipStatGain = false,
+  },
 ) {
   const awards = computePlacementAwards(placementNumber);
 
@@ -94,7 +105,7 @@ export async function awardPlacementProgression(
   // Throwing here would abort the entry's tx and the whole nightly run
   // (Equoria-576c0 B3 review).
   let statGain = null;
-  if (awards.statGainChance > 0) {
+  if (awards.statGainChance > 0 && !skipStatGain) {
     if (isKnownDiscipline(discipline)) {
       statGain = calculateStatGains(awards.ordinal, discipline, rng);
     } else {

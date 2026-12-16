@@ -186,6 +186,8 @@ export async function settleEntryInTx(
     discipline: show.discipline,
     horseName,
     showId: show.id,
+    // Design P-16a (Equoria-giu86): a Parade scores no discipline stats, so it rolls none.
+    skipStatGain: show.showType === 'parade',
     ...(statGainRng ? { rng: statGainRng } : {}),
   });
   // Equoria-q4uem.10 (owner ruling R6): the result records what it awarded.
