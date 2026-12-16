@@ -79,7 +79,7 @@ describe('Russian Don in the real database (Equoria-v5m87)', () => {
   it('the database row is exactly the seed profile and default discipline', () => {
     expect(row.breedGeneticProfile).toEqual(profile);
     expect(row.defaultTrait).toBe(defaultTrait);
-    expect(row.defaultTrait).toBe('Eventing');
+    expect(row.defaultTrait).toBe('Endurance');
   });
 
   it('stores the one-step Chestnut and Bay-family weights and leaves Cream, Grey and Roan alone', () => {

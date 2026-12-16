@@ -65,7 +65,7 @@ describe('Medimurje in the real database (Equoria-n6i59)', () => {
   it('the database row is exactly the seed profile and default discipline', () => {
     expect(row.breedGeneticProfile).toEqual(profile);
     expect(row.defaultTrait).toBe(defaultTrait);
-    expect(row.defaultTrait).toBe('Combined Driving');
+    expect(row.defaultTrait).toBe('Pleasure Driving');
   });
 
   it('stores the one-step Black to Bay Agouti weights and leaves Grey and Roan alone', () => {
