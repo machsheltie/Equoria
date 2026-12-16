@@ -29,6 +29,7 @@ import {
   recordTransaction,
 } from '../../economy/index.mjs';
 import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
+import { returnToClubTreasuryTx } from '../../community/index.mjs';
 
 /**
  * The Show row filter that is true only while a show takes entries: still
@@ -246,6 +247,7 @@ export async function settleShowFeeEscrow(showId, client = prisma) {
   }
   await client.$transaction(async tx => {
     await lockUserRowTx(tx, read.createdByUserId);
+    await lockClubRowForFeesTx(tx, read.createdByClubId);
     await settleLockedFeeEscrow(tx, showId, read.feeEscrow);
   });
 }
@@ -262,6 +264,17 @@ export async function settleShowFeeEscrow(showId, client = prisma) {
  */
 export async function settleShowFeeEscrowInTx(tx, showId) {
   await settleLockedFeeEscrow(tx, showId, Number.POSITIVE_INFINITY);
+}
+
+/**
+ * Lock a club show's Club row before its show row (the club-then-show order the
+ * executor and the prize returns use), so fee settlement and a prize return
+ * never wait on each other crosswise. No-op without a club id (Equoria-gxfn1).
+ */
+async function lockClubRowForFeesTx(tx, clubId) {
+  if (clubId) {
+    await tx.$queryRaw`SELECT "id" FROM "Club" WHERE "id" = ${clubId} FOR NO KEY UPDATE`;
+  }
 }
 
 /**
@@ -455,7 +468,7 @@ async function creditCreatorInTx(tx, { userId, amount, category, description, me
 async function readUnsettledFeeEscrow(client, showId) {
   const settled = await client.show.findUnique({
     where: { id: showId },
-    select: { feeEscrow: true, createdByUserId: true },
+    select: { feeEscrow: true, createdByUserId: true, createdByClubId: true },
   });
   if (!settled || settled.feeEscrow <= 0) {
     return null;
@@ -470,7 +483,7 @@ async function readUnsettledFeeEscrow(client, showId) {
  */
 async function settleLockedFeeEscrow(tx, showId, limit) {
   const rows = await tx.$queryRaw`
-    SELECT "feeEscrow", "createdByUserId" FROM "shows" WHERE "id" = ${showId} FOR NO KEY UPDATE`;
+    SELECT "feeEscrow", "createdByUserId", "createdByClubId" FROM "shows" WHERE "id" = ${showId} FOR NO KEY UPDATE`;
   if (rows.length !== 1) {
     return;
   }
@@ -485,7 +498,11 @@ async function settleLockedFeeEscrow(tx, showId, limit) {
   if (taken.count !== 1) {
     return;
   }
-  await moveFeeEscrow(tx, showId, { feeEscrow: amount, createdByUserId: rows[0].createdByUserId });
+  await moveFeeEscrow(tx, showId, {
+    feeEscrow: amount,
+    createdByUserId: rows[0].createdByUserId,
+    createdByClubId: rows[0].createdByClubId,
+  });
 }
 
 /**
@@ -494,6 +511,19 @@ async function settleLockedFeeEscrow(tx, showId, limit) {
  * creator was GDPR-deleted). Every write uses `tx`.
  */
 async function moveFeeEscrow(tx, showId, settled) {
+  if (!settled.createdByUserId && settled.createdByClubId) {
+    // Equoria-gxfn1 (Q-DESK-820 A): a club show's entry fees go into the club's balance.
+    const clubExists = await returnToClubTreasuryTx(tx, settled.createdByClubId, 0);
+    if (clubExists) {
+      await debitSystemAccountOrThrow(tx, systemAccountShowEscrow, settled.feeEscrow, {
+        category: 'clubShowFeesToTreasury',
+        description: `Entry fees for club show ${showId} paid into the club balance`,
+        metadata: { showId, clubId: settled.createdByClubId },
+      });
+      await returnToClubTreasuryTx(tx, settled.createdByClubId, settled.feeEscrow);
+      return;
+    }
+  }
   // Always debit the escrow account by the full settled amount.
   await debitSystemAccountOrThrow(tx, systemAccountShowEscrow, settled.feeEscrow, {
     category: settled.createdByUserId ? 'showSettleFeesToCreator' : 'showSettleFeesToBurn',
