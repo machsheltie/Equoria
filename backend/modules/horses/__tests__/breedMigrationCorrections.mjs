@@ -77,6 +77,7 @@ export const correctingMigrations = {
   '20261217770000_cavallo_romano_maremma_laziale_markings_step': [
     'Cavallo Romano della Maremma Laziale',
   ],
+  '20261220110000_dales_pony_white_markings_step': ['Dales Pony'],
   '20261217810000_argentine_polo_pony_rare_roan': ['Argentine Polo Pony'],
   '20261217920000_camargue_horse_chestnut_base_step': ['Camargue horse'],
   '20261218040000_camargue_horse_hidden_bay_base': ['Camargue horse'],

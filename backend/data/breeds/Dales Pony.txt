@@ -6,6 +6,10 @@
 -- (shown as Bay or Blue Roan). Base colour: E/E only (no chestnut); a/a = black 79.12% of the horses
 -- that are neither gray nor roan, the rest bay. No dun, cream, silver or pinto. Wild Bay is 0 (no
 -- sourced low black-point evidence). Not gaited. Default discipline Combined Driving.
+-- White markings (Equoria-51hk6, Q-DESK-783 A): the Dales Pony Society standard allows only a star and/or
+-- snip on the face and hind-fetlock leg white, so strip, blaze, sock and stocking were each lowered one
+-- small step (5 points moved to none and to the low coronet and pastern marks). Registry Section B
+-- mismarks are not modeled as a separate route; the per-leg chance and four-leg cap are unchanged.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Dales Pony', 'Combined Driving', $json${
   "allowedAlleles": {
@@ -52,10 +56,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.55, "star": 0.20, "strip": 0.12, "blaze": 0.05, "snip": 0.08},
+    "face": {"none": 0.60, "star": 0.20, "strip": 0.09, "blaze": 0.03, "snip": 0.08},
     "legsGeneralProbability": 0.25,
     "legSpecificProbabilities": {
-      "coronet": 0.40, "pastern": 0.30, "sock": 0.18, "stocking": 0.12
+      "coronet": 0.43, "pastern": 0.32, "sock": 0.15, "stocking": 0.10
     },
     "maxLegsMarked": 4
   },
