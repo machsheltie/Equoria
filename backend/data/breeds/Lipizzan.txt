@@ -1,19 +1,27 @@
+-- Equoria-l3r4r (Q-DESK-681 A, Q-DESK-680, Q-DESK-760). Lipizzan founders. Registered purebred Lipizzans at the Austrian
+-- state stud show rare lines the game lacked, each known from only a few horses, so none sets a breed rate: single Cream
+-- (three Bay-base G/g horses), W20 (heterozygotes plus mare Cantata W20/W20), SB1 (one horse in Druml et al.) and SW2
+-- (carriers in both cohorts). Each is a one-copy founder roll of about 1 in 200 (0.005; the other copy keeps 0.995):
+-- n/Cr, W20/w, SB1/n and SW2/n. No double Cream, W20/W20, SB1/SB1 or SW2/SW2 founder is seeded; breeding keeps any
+-- non-lethal genotype whose alleles belong to the breed. Classic Roan stays absent (a putative marker, not a confirmed
+-- Lipizzan variant), as do Leopard, true Dun, Silver and Champagne. Grey stays 88%, markings and every other weight are
+-- unchanged, and existing horses keep their coats.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Lipizzan', 'Dressage', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
-    "Cr_Cream": ["n/n"],
+    "Cr_Cream": ["n/n", "n/Cr"],
     "D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
     "Ch_Champagne": ["n/n"],
     "G_Gray": ["g/g", "G/g", "G/G"],
     "Rn_Roan": ["rn/rn"],
-    "W_DominantWhite": ["w/w"],
+    "W_DominantWhite": ["w/w", "W20/w"],
     "TO_Tobiano": ["to/to"],
     "O_FrameOvero": ["n/n"],
-    "SB1_Sabino1": ["n/n"],
-    "SW_SplashWhite": ["n/n"],
+    "SB1_Sabino1": ["n/n", "SB1/n"],
+    "SW_SplashWhite": ["n/n", "SW2/n"],
     "LP_LeopardComplex": ["lp/lp"],
     "PATN1_Pattern1": ["patn1/patn1"],
     "EDXW": ["n/n"],
@@ -25,17 +33,17 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "alleleWeights": {
     "E_Extension": {"e/e": 0.05, "E/e": 0.35, "E/E": 0.60},
     "A_Agouti": {"a/a": 0.40, "A/a": 0.32, "A/A": 0.128, "A/At": 0.064, "At/At": 0.008, "At/a": 0.08},
-    "Cr_Cream": {"n/n": 1.0},
+    "Cr_Cream": {"n/n": 0.995, "n/Cr": 0.005},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 0.12, "G/g": 0.55, "G/G": 0.33},
     "Rn_Roan": {"rn/rn": 1.0},
-    "W_DominantWhite": {"w/w": 1.0},
+    "W_DominantWhite": {"w/w": 0.995, "W20/w": 0.005},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
-    "SB1_Sabino1": {"n/n": 1.0},
-    "SW_SplashWhite": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 0.995, "SB1/n": 0.005},
+    "SW_SplashWhite": {"n/n": 0.995, "SW2/n": 0.005},
     "LP_LeopardComplex": {"lp/lp": 1.0},
     "PATN1_Pattern1": {"patn1/patn1": 1.0},
     "EDXW": {"n/n": 1.0},
