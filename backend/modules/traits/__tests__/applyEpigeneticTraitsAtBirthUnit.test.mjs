@@ -84,7 +84,7 @@ describe('Apply Epigenetic Traits At Birth Unit — Pure Logic Validation', () =
     // Fragile chance. Owner ruling BF-13 (2026-12-04, Equoria-jmxir): 5% per
     // duplicate, so three duplicates is 15%; the runs are seeded so 25 of them
     // cannot all miss by chance.
-    it('assigns fragile trait with high inbreeding (4+ repeated ancestors)', () => {
+    it('can assign fragile when one horse appears four times (three duplicates, 15%)', () => {
       expect(
         traitAppears(
           seed => applyEpigeneticTraitsAtBirth({ mare, lineage: highLineage, feedQuality: 50, seed }),
@@ -105,7 +105,7 @@ describe('Apply Epigenetic Traits At Birth Unit — Pure Logic Validation', () =
       }
     });
 
-    it('assigns multiple negative traits with severe inbreeding', () => {
+    it('five appearances of one horse (four duplicates, 20%) can give fragile, still the only inbreeding trait', () => {
       const severeLineage = [
         { id: 400, name: 'Common Ancestor' },
         { id: 400, name: 'Common Ancestor' },

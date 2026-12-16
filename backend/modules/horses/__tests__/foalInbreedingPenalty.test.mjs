@@ -3,8 +3,16 @@
  *
  * Owner ruling Q-DESK-815 (2026-12-16): 1 percent off each stat and each
  * conformation score per duplicate ancestor within five generations, no cap.
- * Scores are whole numbers: the reduction is rounded to the nearest whole
- * number, an exact half rounding up (Math.round), and no score goes below 0.
+ *
+ * Owner ruling Q-DESK-821 A (2026-12-16): scores are whole numbers and the cut
+ * rounds any part-point UP: every duplicate costs at least 1 point on each
+ * score above 0. A foal loses `duplicates` percent of the score rounded up, and
+ * never less than one point per duplicate; a score of 0 stays 0 and no score
+ * goes below 0. (Before this ruling the reduction was Math.round, so 1% of a
+ * score under 50 took nothing off: review-1 I1.)
+ *
+ * Owner ruling Q-DESK-822 B (2026-12-16): every extra appearance of a horse is
+ * one more duplicate (3 appearances = 2, 4 = 3).
  *
  * Owner ruling Q-DESK-819 A (2026-12-16): only the shared horse itself is a
  * duplicate, never the horses behind it. Half-siblings are 1 duplicate and full
@@ -24,14 +32,41 @@ import {
 } from '../services/foalInbreeding.mjs';
 import { horseStatNames } from '../services/foalLineageStatBonus.mjs';
 
-describe('inbreeding penalty rounding (Q-DESK-815)', () => {
-  it('takes 1% per duplicate, the reduction rounded half up', () => {
+describe('inbreeding penalty rounding (Q-DESK-815, Q-DESK-821 A)', () => {
+  // Stats today are about 1-25 (store horses start at 1-20, foals near their
+  // parents' average). 1% of 15 is 0.15 of a point: rounded up, so each
+  // duplicate still costs a whole point (review-1 I1).
+  it.each([
+    // [score, duplicates, expected]
+    [15, 1, 14],
+    [15, 2, 13],
+    [15, 3, 12],
+    [25, 1, 24],
+    [25, 2, 23],
+    [25, 3, 22],
+    [1, 1, 0],
+    [1, 2, 0],
+    [1, 3, 0],
+    [2, 3, 0], // three points off a score of 2: stops at 0, never below
+    [49, 1, 48],
+    [50, 1, 49],
+    [99, 2, 97],
+  ])('a score of %i with %i duplicate(s) becomes %i', (score, duplicates, expected) => {
+    expect(inbreedingPenalizedScore(score, duplicates)).toBe(expected);
+  });
+
+  it.each([1, 2, 3, 5, 61])('a score of 0 stays 0 with %i duplicate(s)', duplicates => {
+    expect(inbreedingPenalizedScore(0, duplicates)).toBe(0);
+  });
+
+  it('above 100 the cut is the duplicates percent of the score, any part-point rounded up', () => {
     expect(inbreedingPenalizedScore(100, 1)).toBe(99);
-    expect(inbreedingPenalizedScore(50, 1)).toBe(49); // 0.5 rounds up to 1
-    expect(inbreedingPenalizedScore(49, 1)).toBe(49); // 0.49 rounds to 0
+    expect(inbreedingPenalizedScore(100, 3)).toBe(97);
+    expect(inbreedingPenalizedScore(150, 1)).toBe(148); // 1.5 rounds up to 2
+    expect(inbreedingPenalizedScore(150, 2)).toBe(147); // exactly 3
     expect(inbreedingPenalizedScore(150, 3)).toBe(145); // 4.5 rounds up to 5
-    expect(inbreedingPenalizedScore(250, 30)).toBe(175);
-    expect(inbreedingPenalizedScore(0, 5)).toBe(0);
+    expect(inbreedingPenalizedScore(101, 2)).toBe(98); // 2.02 rounds up to 3
+    expect(inbreedingPenalizedScore(250, 30)).toBe(175); // exactly 75
   });
 
   it('has no cap: 61 duplicates (the most five generations can hold) take 61%', () => {
@@ -40,15 +75,25 @@ describe('inbreeding penalty rounding (Q-DESK-815)', () => {
 
   it('leaves a score alone with no duplicates', () => {
     expect(inbreedingPenalizedScore(73, 0)).toBe(73);
+    expect(inbreedingPenalizedScore(15, 0)).toBe(15);
   });
 
   it('applies to all 12 stats and leaves other fields alone', () => {
+    // Stats 40, 50, ... 150 with two duplicates: 2 points off up to 100; above
+    // that 2% rounded up (110 -> 2.2 -> 3).
     const stats = Object.fromEntries(horseStatNames.map((stat, i) => [stat, 40 + i * 10]));
     const penalized = applyInbreedingStatPenalty({ ...stats, name: 'Foal' }, 2);
-    for (const stat of horseStatNames) {
-      expect(penalized[stat]).toBe(stats[stat] - Math.round((stats[stat] * 2) / 100));
-    }
+    expect(horseStatNames.map(stat => penalized[stat])).toEqual([38, 48, 58, 68, 78, 88, 98, 107, 117, 127, 137, 147]);
     expect(penalized.name).toBe('Foal');
+  });
+
+  it('applies to realistic low stats: each duplicate costs one point', () => {
+    const stats = Object.fromEntries(horseStatNames.map(stat => [stat, 15]));
+    Object.assign(stats, { speed: 1, stamina: 25, agility: 0 });
+    const one = applyInbreedingStatPenalty(stats, 1);
+    const three = applyInbreedingStatPenalty(stats, 3);
+    expect([one.speed, one.stamina, one.agility, one.balance]).toEqual([0, 24, 0, 14]);
+    expect([three.speed, three.stamina, three.agility, three.balance]).toEqual([0, 22, 0, 12]);
   });
 
   it('applies to each conformation region and recomputes the overall score from them', () => {
@@ -65,15 +110,40 @@ describe('inbreeding penalty rounding (Q-DESK-815)', () => {
     };
     const penalized = applyInbreedingConformationPenalty(scores, 10);
     expect(penalized).toEqual({
-      head: 72,
-      neck: 45,
-      shoulders: 81,
-      back: 59,
-      hindquarters: 76,
-      legs: 64,
-      hooves: 69,
-      topline: 79,
-      overallConformation: 68, // (72+45+81+59+76+64+69+79) / 8 = 68.125
+      head: 70,
+      neck: 40,
+      shoulders: 80,
+      back: 56,
+      hindquarters: 75,
+      legs: 61,
+      hooves: 67,
+      topline: 78,
+      overallConformation: 66, // (70+40+80+56+75+61+67+78) / 8 = 65.875
+    });
+  });
+
+  it('conformation regions at realistic values lose one point per duplicate', () => {
+    const scores = {
+      head: 15,
+      neck: 1,
+      shoulders: 0,
+      back: 25,
+      hindquarters: 15,
+      legs: 15,
+      hooves: 15,
+      topline: 15,
+      overallConformation: 12,
+    };
+    expect(applyInbreedingConformationPenalty(scores, 2)).toEqual({
+      head: 13,
+      neck: 0,
+      shoulders: 0,
+      back: 23,
+      hindquarters: 13,
+      legs: 13,
+      hooves: 13,
+      topline: 13,
+      overallConformation: 11, // (13+0+0+23+13+13+13+13) / 8 = 11
     });
   });
 });
@@ -90,6 +160,13 @@ describe('counting duplicate ancestors', () => {
     ];
     expect(countDuplicateAncestors(appearances, 3)).toBe(2);
     expect(countDuplicateAncestors(appearances, 5)).toBe(3);
+  });
+
+  it('Q-DESK-822 B: a horse appearing 3 times is 2 duplicates, 4 times is 3', () => {
+    const at = (id, n) => Array.from({ length: n }, () => ({ id, generation: 3 }));
+    expect(countDuplicateAncestors(at(7, 2), 5)).toBe(1);
+    expect(countDuplicateAncestors(at(7, 3), 5)).toBe(2);
+    expect(countDuplicateAncestors(at(7, 4), 5)).toBe(3);
   });
 });
 
@@ -164,7 +241,7 @@ describe('only the shared horse itself is a duplicate (Q-DESK-819 A)', () => {
     expect(duplicates(graph, sire, dam)).toEqual({ fragile: 2, penalty: 2 });
   });
 
-  it('a horse genuinely in three separate slots is still two duplicates', () => {
+  it('a horse genuinely in three separate slots is two duplicates (Q-DESK-822 B)', () => {
     // G is both grandsires and the dam's maternal great-grandsire.
     const graph = new Map();
     const g = tree(graph, 2);
@@ -172,6 +249,19 @@ describe('only the shared horse itself is a duplicate (Q-DESK-819 A)', () => {
     const sire = horse(graph, g, tree(graph, 3));
     const dam = horse(graph, g, damDam);
     expect(duplicates(graph, sire, dam)).toEqual({ fragile: 2, penalty: 2 });
+  });
+
+  it('a horse in four separate slots is three duplicates (Q-DESK-822 B)', () => {
+    // G is both grandsires and both parents' maternal great-grandsire.
+    const graph = new Map();
+    const g = tree(graph, 2);
+    const sireDam = horse(graph, g, tree(graph, 2));
+    const damDam = horse(graph, g, tree(graph, 2));
+    const sire = horse(graph, g, sireDam);
+    const dam = horse(graph, g, damDam);
+    const appearances = pedigreeAppearances(graph, sire, dam, 5);
+    expect(appearances.filter(a => a.id === g)).toHaveLength(4);
+    expect(duplicates(graph, sire, dam)).toEqual({ fragile: 3, penalty: 3 });
   });
 
   it('a shared horse is walked at its nearest appearance, so the Fragile window sees its parent', () => {

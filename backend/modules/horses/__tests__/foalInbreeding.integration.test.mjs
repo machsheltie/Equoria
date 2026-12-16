@@ -8,12 +8,17 @@
  *   - Q-DESK-797 / Q-DESK-815 (2026-12-15/16): 1% off each stat and each
  *     conformation score per duplicate ancestor within FIVE generations; the
  *     same step for parent-child and full-sibling matings. No cap.
+ *   - Q-DESK-821 A (2026-12-16): the cut rounds any part-point UP, so every
+ *     duplicate costs at least 1 point on each score above 0; 0 stays 0.
+ *   - Q-DESK-822 B (2026-12-16): every extra appearance of a horse counts
+ *     (3 appearances = 2 duplicates, 4 = 3).
  *
  * Q-DESK-819 A (2026-12-16): only the shared horse itself is a duplicate, not
  * the horses behind it. Half-siblings are 1 duplicate and full siblings 2,
  * whatever depth the pedigree has. The parents are generation 1; a horse seen
  * again counts once per extra appearance, and its ancestors are not walked
- * again behind the repeat. A horse genuinely in three separate slots is two.
+ * again behind the repeat. A horse genuinely in three separate slots is two,
+ * in four slots three (Q-DESK-822 B).
  *
  * Real database, real foaling service, no mocks. Founders have no parents.
  */
@@ -78,6 +83,27 @@ async function horse(key, sex, parents = {}, extra = {}) {
 /** A breeding-ready parent: every stat 100, fixed conformation, no traits. */
 const parentFacts = { ...allStats(100), conformationScores: parentConformation };
 
+/**
+ * A parent with the stats horses really have today (store horses start at
+ * 1-20): 15 on most stats, and speed 1, stamina 25, agility 0. With statRng
+ * 0.5 the foal's base stat is exactly this value (both parents share it).
+ */
+const lowStats = { ...allStats(15), speed: 1, stamina: 25, agility: 0 };
+const lowParentFacts = { ...lowStats, conformationScores: parentConformation };
+
+/** The foal's stats after `duplicates` from lowStats, hard-coded per Q-DESK-821 A. */
+const lowStatsAfter = {
+  1: { speed: 0, stamina: 24, agility: 0, rest: 14 },
+  2: { speed: 0, stamina: 23, agility: 0, rest: 13 },
+  3: { speed: 0, stamina: 22, agility: 0, rest: 12 },
+};
+const expectLowStats = (born, duplicates) => {
+  const want = lowStatsAfter[duplicates];
+  for (const stat of horseStatNames) {
+    expect([stat, born[stat]]).toEqual([stat, want[stat] ?? want.rest]);
+  }
+};
+
 /** A horse with a complete pedigree `above` generations behind it, every slot a distinct horse. */
 async function tree(key, sex, above) {
   if (above === 0) {
@@ -119,8 +145,13 @@ const foal = (dam, traitRoll, conformationSeed) =>
 const baselineConformation = seed =>
   generateInheritedConformationScores('Thoroughbred', parentConformation, parentConformation, 0, seededRng(seed));
 
-/** Expected score after `duplicates` percent off, the reduction rounded half up. */
-const minusPercent = (value, duplicates) => value - Math.round((value * duplicates) / 100);
+/**
+ * Expected conformation region after the penalty. Region scores are 0-100,
+ * where `duplicates` percent is at most `duplicates` points, so Q-DESK-821 A
+ * (part-points round up, at least 1 point per duplicate) takes exactly one
+ * point per duplicate, never below 0.
+ */
+const minusPercent = (value, duplicates) => Math.max(0, value - duplicates);
 
 beforeAll(async () => {
   user = await prisma.user.create({
@@ -203,6 +234,19 @@ beforeAll(async () => {
   await horse('S9', 'Stallion', { sire: h.X8, dam: h.A8 }, parentFacts);
   await horse('M9', 'Mare', { sire: h.X8, dam: h.A8 }, parentFacts);
 
+  // L: the realistic-stat pairs (lowParentFacts). Half-siblings by G, full
+  // siblings by G x B, G5 in three slots (as E), and G5 in four slots (both
+  // grandsires and both parents' maternal great-grandsire).
+  await horse('SL1', 'Stallion', { sire: h.G, dam: h.B }, lowParentFacts);
+  await horse('ML1', 'Mare', { sire: h.G, dam: h.C }, lowParentFacts);
+  await horse('SL2', 'Stallion', { sire: h.G, dam: h.B }, lowParentFacts);
+  await horse('ML2', 'Mare', { sire: h.G, dam: h.B }, lowParentFacts);
+  await horse('SL3', 'Stallion', { sire: h.G5, dam: h.B }, lowParentFacts);
+  await horse('ML3', 'Mare', { sire: h.G5, dam: h.D5 }, lowParentFacts);
+  await horse('D4', 'Mare', { sire: h.G5, dam: h.B });
+  await horse('SL4', 'Stallion', { sire: h.G5, dam: h.D4 }, lowParentFacts);
+  await horse('ML4', 'Mare', { sire: h.G5, dam: h.D5 }, lowParentFacts);
+
   // H: unrelated parents.
   await horse('U1', 'Stallion', {}, parentFacts);
   await horse('U2', 'Mare', {}, parentFacts);
@@ -243,8 +287,15 @@ describe('duplicate ancestors in a real pedigree (BRE-04)', () => {
     expect(await counts('S', 'M4')).toEqual({ fragileDuplicates: 1, penaltyDuplicates: 1 });
   });
 
-  it('a horse in three slots is two duplicates (each appearance beyond the first counts once)', async () => {
+  it('a horse in three slots is two duplicates (Q-DESK-822 B)', async () => {
     expect(await counts('S5', 'M5')).toEqual({ fragileDuplicates: 2, penaltyDuplicates: 2 });
+  });
+
+  it('a horse in four slots is three duplicates (Q-DESK-822 B)', async () => {
+    const graph = await fetchPedigreeGraph([h.SL4.id, h.ML4.id], 5);
+    const appearances = pedigreeAppearances(graph, h.SL4.id, h.ML4.id, 5);
+    expect(appearances.filter(a => a.id === h.G5.id)).toHaveLength(4);
+    expect(await counts('SL4', 'ML4')).toEqual({ fragileDuplicates: 3, penaltyDuplicates: 3 });
   });
 
   it('a duplicate at generations 4 and 5 counts for the penalty only', async () => {
@@ -339,6 +390,46 @@ describe('foaling an inbred pair', () => {
     const baseline = baselineConformation(16);
     for (const region of regions) {
       expect(born.conformationScores[region]).toBe(minusPercent(baseline[region], 1));
+    }
+  }, 60_000);
+
+  it('realistic stats, half-siblings: 15 becomes 14, 25 becomes 24, 1 becomes 0, 0 stays 0 (Q-DESK-821 A)', async () => {
+    await inFoal(h.ML1, h.SL1);
+    const { foal: born, breedingAnalysis } = await foal(h.ML1, 0.99, 21);
+    expect(breedingAnalysis.inbreeding).toEqual({ fragileDuplicates: 1, penaltyDuplicates: 1 });
+    expectLowStats(born, 1);
+    const baseline = baselineConformation(21);
+    for (const region of regions) {
+      expect(born.conformationScores[region]).toBe(minusPercent(baseline[region], 1));
+    }
+  }, 60_000);
+
+  it('realistic stats, full siblings: two points off each stat above 0', async () => {
+    await inFoal(h.ML2, h.SL2);
+    const { foal: born, breedingAnalysis } = await foal(h.ML2, 0.99, 22);
+    expect(breedingAnalysis.inbreeding).toEqual({ fragileDuplicates: 2, penaltyDuplicates: 2 });
+    expectLowStats(born, 2);
+    const baseline = baselineConformation(22);
+    for (const region of regions) {
+      expect(born.conformationScores[region]).toBe(minusPercent(baseline[region], 2));
+    }
+  }, 60_000);
+
+  it('realistic stats, a horse in three slots: two duplicates, two points off (Q-DESK-822 B)', async () => {
+    await inFoal(h.ML3, h.SL3);
+    const { foal: born, breedingAnalysis } = await foal(h.ML3, 0.99, 23);
+    expect(breedingAnalysis.inbreeding).toEqual({ fragileDuplicates: 2, penaltyDuplicates: 2 });
+    expectLowStats(born, 2);
+  }, 60_000);
+
+  it('realistic stats, a horse in four slots: three duplicates, three points off (Q-DESK-822 B)', async () => {
+    await inFoal(h.ML4, h.SL4);
+    const { foal: born, breedingAnalysis } = await foal(h.ML4, 0.99, 24);
+    expect(breedingAnalysis.inbreeding).toEqual({ fragileDuplicates: 3, penaltyDuplicates: 3 });
+    expectLowStats(born, 3);
+    const baseline = baselineConformation(24);
+    for (const region of regions) {
+      expect(born.conformationScores[region]).toBe(minusPercent(baseline[region], 3));
     }
   }, 60_000);
 

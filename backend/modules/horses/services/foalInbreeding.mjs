@@ -14,6 +14,11 @@
  *   - Q-DESK-819 A (2026-12-16): only the shared horse itself is a duplicate,
  *     never the horses behind it. Half-siblings are 1 duplicate, full siblings
  *     2, whatever depth the pedigree has.
+ *   - Q-DESK-821 A (2026-12-16): the cut rounds any part-point UP, so every
+ *     duplicate costs at least 1 point on each stat and conformation score
+ *     above 0.
+ *   - Q-DESK-822 B (2026-12-16): every extra appearance of a horse counts
+ *     (3 appearances = 2 duplicates, 4 = 3).
  *
  * Counting. The parents are generation 1, the grandparents generation 2, and
  * so on. The pedigree is walked generation by generation (nearest first), so a
@@ -22,16 +27,20 @@
  * repeated appearance: its ancestors were walked at the first appearance, so
  * they never add duplicates through the repeat. A horse that genuinely stands
  * in three separate places (not explained by a repeat below it) is two
- * duplicates; an ancestor of a shared horse that also stands in an unrelated
- * branch counts once more. So a sire bred to his own daughter is 1 duplicate
+ * duplicates, in four places three (Q-DESK-822 B); an ancestor of a shared
+ * horse that also stands in an unrelated branch counts once more. So a sire
+ * bred to his own daughter is 1 duplicate
  * (the sire). The earlier walk (gatherLineage) lists each horse once, so it
  * could never show a duplicate (BRE-04); the lineage stat bonus keeps reading
  * that walk, where each ancestor counts once by its own ruling.
  *
- * Rounding: stats and conformation scores are whole numbers. The penalty takes
- * off the duplicate count's percentage of the score, rounded to the nearest
- * whole number with an exact half rounding up (Math.round), and a score never
- * goes below 0 (the existing floor; with at most 61 duplicates it is never hit).
+ * Rounding (Q-DESK-821 A): stats and conformation scores are whole numbers.
+ * The penalty takes off the duplicate count's percentage of the score with any
+ * part-point rounded UP, and never less than one point per duplicate. A score
+ * of 0 stays 0 and no score goes below 0. So on any score up to 100 (every
+ * conformation region, and the 1-25 stats horses have today) each duplicate
+ * costs exactly one point; above 100 the cut is the percentage rounded up
+ * (150 with 3 duplicates: 4.5 -> 5).
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -133,18 +142,20 @@ export async function resolveFoalInbreeding({ sireId, damId }, client = prisma) 
 }
 
 /**
- * One score after the inbreeding penalty: minus `duplicates` percent of it,
- * the reduction rounded half up, never below 0.
+ * One score after the inbreeding penalty (Q-DESK-815, Q-DESK-821 A): minus
+ * `duplicates` percent of it with any part-point rounded up, and at least one
+ * point per duplicate; never below 0, and a score of 0 stays 0.
  *
  * @param {number} value
  * @param {number} duplicates
  * @returns {number}
  */
 export function inbreedingPenalizedScore(value, duplicates) {
-  if (!Number.isFinite(value) || !(duplicates > 0)) {
+  if (!Number.isFinite(value) || !(value > 0) || !(duplicates > 0)) {
     return value;
   }
-  const reduction = Math.round((value * duplicates * penaltyPercentPerDuplicate) / 100);
+  const percentCut = Math.ceil((value * duplicates * penaltyPercentPerDuplicate) / 100);
+  const reduction = Math.max(duplicates, percentCut);
   return Math.max(0, value - reduction);
 }
 
