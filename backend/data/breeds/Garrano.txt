@@ -1,3 +1,7 @@
+-- White markings (Equoria-hdqho, Q-DESK-783 A): the Portuguese DGAV guide says generally little or no white, so the broad face
+-- marks (strip 0.12 -> 0.10, blaze 0.08 -> 0.05) and the per-leg chance (0.25 -> 0.20) were each lowered one 5-point step;
+-- the 5 face points went to no face white (0.50 -> 0.55; star and snip kept). Leg types, the four-leg cap and every coat
+-- weight are unchanged.
 -- Equoria-9hu3k. Garrano: the small, hardy Portuguese mountain pony of the Minho and Tras-os-Montes
 -- region, with a DGAV-recognized studbook. The official phenotypic description gives "castanho"
 -- (the Portuguese ordinary brown/bay with black points), varying to dark, with dark mane. The bead
@@ -62,8 +66,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.5, "star": 0.22, "strip": 0.12, "blaze": 0.08, "snip": 0.08},
-    "legsGeneralProbability": 0.25,
+    "face": {"none": 0.55, "star": 0.22, "strip": 0.10, "blaze": 0.05, "snip": 0.08},
+    "legsGeneralProbability": 0.20,
     "legSpecificProbabilities": {
       "coronet": 0.4, "pastern": 0.3, "sock": 0.18, "stocking": 0.12
     },
