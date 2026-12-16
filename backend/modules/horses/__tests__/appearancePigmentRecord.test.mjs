@@ -305,15 +305,6 @@ describe('legacy shade labels seed bounded legacyInferred evidence (spec §17)',
     expect(shown.provenance.axes.rabicanoLiability).toBe('legacyInferred');
     expect(legacy(5, { colorName: 'Bay' }).provenance.axes.rabicanoLiability).toBe('breedPrevalence');
   });
-
-  it('Smoky Black stated as faded seeds sun fade; other smoky shades say nothing', () => {
-    expect(legacyPigmentEvidence({ phenotype: { colorName: 'Smoky Black', shade: 'faded' } }).bounds).toEqual({
-      sunFadeLiability: [500, 1000],
-    });
-    expect(legacyPigmentEvidence({ phenotype: { colorName: 'Smoky Black', shade: 'rich chocolate' } }).bounds).toEqual(
-      {},
-    );
-  });
 });
 
 // Q-3C and Equoria-u7xr5.3 (owner ruling 2026-12-03 #2): Horse.phenotype.shade is the

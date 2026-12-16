@@ -239,11 +239,6 @@ const legacyNameBounds = Object.freeze({
   },
 });
 
-/** Shade words of a non-family colour that state something. */
-const legacyShadeWordBounds = Object.freeze({
-  'Smoky Black': { faded: { sunFadeLiability: band(pigmentExpressionScore, 1000) } },
-});
-
 function unionBounds(list) {
   const out = {};
   for (const bounds of list) {
@@ -304,10 +299,7 @@ export function legacyPigmentEvidence({ phenotype }) {
       label: names.join(' / '),
     };
   }
-  const word = legacyShadeWordBounds[colorName]?.[shade];
-  return word
-    ? { bounds: copyBounds(word), labelSource, label: `${shade} ${colorName}` }
-    : noEvidence();
+  return noEvidence();
 }
 
 /** The legacy rabicano flag as bounds (the legacy engine rolled it on every coat). */

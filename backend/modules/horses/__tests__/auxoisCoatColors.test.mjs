@@ -47,8 +47,8 @@
  *   Black                7.8019%       whole-breed shade, 2 shades (1.0M)    0.0813          4.20         2.01
  *                                      whole-breed family, plain (1.0M)      0.1126          4.20         2.07
  *   Red Roan             6.4125%       whole-breed name (1.0M)               0.1029          4.20         1.68
- *                                      whole-breed stored shades, 6 (1.0M)   0.0320-0.0551   4.20         3.08
- *                                      forced loci, within family (1.8M)     0.0955-0.1479   4.20         2.17
+ *                                      whole-breed stored shades, 3 (1.0M)   0.0451-0.0707   4.20         3.08
+ *                                      forced loci, within family (1.8M)     0.1207-0.1500   4.04-4.20   2.17
  *   Blue Roan            2.8856%       whole-breed name (1.0M)               0.0703          4.20         1.22
  *                                      whole-breed stored shades, 3 (1.0M)   0.0318-0.0449   4.20         2.55
  *                                      forced loci, within family (1.9M)     0.1219-0.1493   4.20         2.15
