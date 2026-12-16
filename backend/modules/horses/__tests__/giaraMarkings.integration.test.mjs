@@ -4,9 +4,9 @@
  *
  * Old contract (seed on master): face none 0.55, star 0.20, strip 0.12, blaze 0.05, snip 0.08; legsGeneralProbability
  * 0.22; leg type weights coronet 0.42, pastern 0.30, sock 0.16, stocking 0.12; maxLegsMarked 4.
- * New ruling (Q-DESK-783 A, Italian ministry breed profile: white very rare, isolated plateau groups show none): face
- * white one small step lower, star kept. Face: strip 0.10, blaze 0.04, snip 0.06, none 0.60. Legs: per-leg chance 0.17;
- * mix coronet 0.46, pastern 0.32, sock 0.13, stocking 0.09. No key moves more than 5 points. The cap of four is unchanged.
+ * New ruling (Q-DESK-783 A, Italian ministry breed profile: white very rare, white not seen in isolated plateau groups): face
+ * white one small step lower, star kept. Face: strip 0.10, blaze 0.04, snip 0.06, none 0.60. Legs: one step only, per-leg chance 0.17;
+ * mix unchanged (coronet 0.42, pastern 0.30, sock 0.16, stocking 0.12). No key moves more than 5 points. The cap of four is unchanged.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -49,7 +49,7 @@ const oldMarkingBias = {
 const newMarkingBias = {
   face: { none: 0.6, star: 0.2, strip: 0.1, blaze: 0.04, snip: 0.06 },
   legsGeneralProbability: 0.17,
-  legSpecificProbabilities: { coronet: 0.46, pastern: 0.32, sock: 0.13, stocking: 0.09 },
+  legSpecificProbabilities: { coronet: 0.42, pastern: 0.3, sock: 0.16, stocking: 0.12 },
   maxLegsMarked: 4,
 };
 
@@ -96,9 +96,13 @@ describe('Giara Horse white markings step (Equoria-hrsd9)', () => {
     expect(Object.values(profile.markingBias.face).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
     expect(Object.values(profile.markingBias.legSpecificProbabilities).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
     expect(oldMarkingBias.legsGeneralProbability - profile.markingBias.legsGeneralProbability).toBeGreaterThan(0);
-    expect(profile.markingBias.legSpecificProbabilities.stocking).toBeLessThan(
-      oldMarkingBias.legSpecificProbabilities.stocking,
+    expect(oldMarkingBias.legsGeneralProbability - profile.markingBias.legsGeneralProbability).toBeLessThanOrEqual(
+      0.05 + 1e-9,
     );
+    // One leg move only: the leg type mix (and so the sock+stocking share) stays exactly as it was.
+    expect(profile.markingBias.legSpecificProbabilities).toEqual(oldMarkingBias.legSpecificProbabilities);
+    const high = bias => bias.legSpecificProbabilities.sock + bias.legSpecificProbabilities.stocking;
+    expect(high(profile.markingBias)).toBeCloseTo(0.28, 10);
   });
 
   it('the real generator draws the stepped face and leg shares from the seed profile', () => {

@@ -1,3 +1,5 @@
+-- Equoria-hrsd9 (Q-DESK-783 A): white markings one small step lower; face white 45% -> 40%, per-leg chance 0.22 -> 0.17,
+-- leg type mix unchanged. Source: Italian ministry breed profile (white very rare).
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Giara Horse', 'Gymkhana', $json${
   "allowedAlleles": {
@@ -47,7 +49,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "face": {"none": 0.60, "star": 0.20, "strip": 0.10, "blaze": 0.04, "snip": 0.06},
     "legsGeneralProbability": 0.17,
     "legSpecificProbabilities": {
-      "coronet": 0.46, "pastern": 0.32, "sock": 0.13, "stocking": 0.09
+      "coronet": 0.42, "pastern": 0.30, "sock": 0.16, "stocking": 0.12
     },
     "maxLegsMarked": 4
   },
