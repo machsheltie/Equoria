@@ -440,6 +440,11 @@
       "reason": "freezeConformationEntries(tx, show, resolved, ...): reads the inputs of the entries of the one show handed; no writes."
     },
     {
+      "name": "turnoutDaysByHorse",
+      "files": ["backend/modules/competition/services/conformationShowInputs.mjs"],
+      "reason": "turnoutDaysByHorse(db, horseIds, closeDate): reads the grooming presses of the horses handed (one show's entries) in that show's 7-date window; no writes. Equoria-bb4i2 shares it with the Parade scorer."
+    },
+    {
       "name": "repairHeldEntries",
       "files": ["backend/modules/competition/services/conformationShowInputs.mjs"],
       "reason": "repairHeldEntries(tx, frozen): re-reads the broken horses of the one held class handed; no writes."
@@ -893,6 +898,7 @@
       "backend/modules/competition/rules/fragilePenalty.mjs",
       "backend/modules/competition/rules/healthScoring.mjs",
       "backend/modules/competition/rules/insecureRiderPenalty.mjs",
+      "backend/modules/competition/rules/paradeShowRules.mjs",
       "backend/modules/competition/rules/resilientCancellation.mjs",
       "backend/modules/competition/rules/skittishStartlePenalty.mjs",
       "backend/modules/competition/rules/stagedRanking.mjs",
@@ -902,6 +908,7 @@
       "backend/modules/competition/services/conformationShowInputs.mjs",
       "backend/modules/competition/services/conformationShowRun.mjs",
       "backend/modules/competition/services/conformationShowScoring.mjs",
+      "backend/modules/competition/services/paradeShowScoring.mjs",
       "backend/modules/competition/shows/showSettlementRecovery.mjs",
       "backend/modules/crafting/data/craftingRecipes.mjs",
       "backend/modules/economy/feedShop/services/feedCatalog.mjs",
