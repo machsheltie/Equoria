@@ -2700,7 +2700,7 @@ Disposition: Include or reload maternal modifiers and exercise the actual schedu
 
 ### BRE-04 [P1] Birth ancestry deduplication disables duplicate-ancestor penalties
 
-**Status 2026-10-28: Open, tracked in Equoria-jmxir.** gatherLineage must report repeat ancestors (or analyzeInbreeding must walk sire and dam lines separately), and the inbreeding outcome must use the roster traits the owner picks. Done = real pedigree with a shared grandparent triggers the inbreeding roll.
+**Status 2026-12-16: Done on bead/Equoria-jmxir.** foalInbreeding.mjs reads the pair's pedigree slot by slot (five generations) and counts each appearance of a horse beyond its first; foaling feeds the three-generation appearances to the Fragile roll (+5% per duplicate, BF-13) and applies 1% per duplicate within five generations to every stat and conformation score (Q-DESK-815). gatherLineage still lists each ancestor once for the lineage stat bonus. Real-pedigree tests: foalInbreeding.integration.test.mjs. (Was: Open 2026-10-28, gatherLineage must report repeat ancestors.)
 
 Evidence locations: `backend/modules/horses/services/foalingService.mjs:171`; `backend/utils/applyEpigeneticTraitsAtBirth.mjs:303`.
 
@@ -2736,7 +2736,7 @@ Disposition: Define and connect authoritative base-stat inheritance, or make pre
 
 ### BRE-07 [P2] Birth nutrition quality uses stale raw health rather than care
 
-**Status 2026-10-28: Partly done, tracked in Equoria-jmxir.** foalingService assessFeedQualityFromMare should be removed or replaced by the owner's mare-condition rule (care-derived health grade and/or pregnancy feed tier). Done = birth roll reads only owner-ruled inputs.
+**Status 2026-12-16: assessFeedQualityFromMare removed (Equoria-6euf8); one gap left, tracked in Equoria-y1jo2.** The well-kept-mare Resilient roll still reads pregnancy feed quality, while owner ruling q367 makes it the mare's health (Very Good or Excellent at foaling). (Was: Partly done 2026-10-28, tracked in Equoria-jmxir.)
 
 Evidence locations: `backend/modules/horses/services/foalingService.mjs:121`; `backend/utils/horseHealth.mjs:1`; `backend/utils/applyEpigeneticTraitsAtBirth.mjs:181`.
 
