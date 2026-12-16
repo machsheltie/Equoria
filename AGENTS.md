@@ -1,7 +1,7 @@
 # AGENTS.md — Equoria
 
 Browser-based horse breeding/sim game. Monorepo: `backend/` Express ESM
-(.mjs) + Prisma (packages/database) + PostgreSQL + Redis; `frontend/` React
+(.mjs) + Prisma (packages/database) + PostgreSQL; `frontend/` React
 19 + Vite + TS; Jest 30 (multiple configs — root jest.config.js selects
 projects) + Playwright (`playwright.config.ts`, beta gate:
 `playwright.beta-readiness.config.ts`). Deployed on Railway. Node >= 22.
