@@ -26,7 +26,7 @@ const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
  *
  * Owner rulings 2026-10-28 changed it again: Breed moves above Age (q206, it
  * was provisionally after Color), and the Color row carries the coat's shade,
- * "Bay — Dark" (q214).
+ * "Dark Bay" (Q-DESK-814, was q214).
  *
  * Owner ruling 2026-10-28 (Equoria-67yn9, supersedes q217) changed it once
  * more: Last Trained and Last Groomed left Horse Details for the Care Team,
@@ -111,10 +111,10 @@ describe('OverviewTab Horse Details (Equoria-2w4yo)', () => {
     expect(screen.getByTestId('horse-temperament-value')).toHaveTextContent('Spirited');
   });
 
-  it('reads the coat shade on the Color row, e.g. "Bay — Dark" (q214)', () => {
+  it('reads the coat shade on the Color row, e.g. "Dark Bay" (Q-DESK-814, was q214)', () => {
     overview({ lastShod: null, lastTrainedAt: null, lastGroomed: null });
     renderTab({ ...detailed, phenotype: { colorName: 'Bay', shade: 'dark' } });
-    expect(screen.getByTestId('horse-detail-color')).toHaveTextContent(/^Bay — Dark$/);
+    expect(screen.getByTestId('horse-detail-color')).toHaveTextContent(/^Dark Bay$/);
   });
 
   it('hides the plain "standard" shade: Color reads just "Bay" (q239)', () => {

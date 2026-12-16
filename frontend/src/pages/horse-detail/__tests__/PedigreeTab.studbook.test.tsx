@@ -120,7 +120,7 @@ describe('PedigreeTab — the five-generation pedigree across an open book (Equo
 
     const horseRoot = await screen.findByTestId('studbook-horse');
     expect(within(horseRoot).getByRole('heading', { name: 'Starlit Meadow' })).toBeInTheDocument();
-    expect(within(horseRoot).getByText('Bay — Dark')).toBeInTheDocument();
+    expect(within(horseRoot).getByText('Dark Bay')).toBeInTheDocument();
 
     const leftPage = screen.getByRole('region', { name: /parents and grandparents/i });
     const rightPage = screen.getByRole('region', { name: /great-grandparents to the fifth/i });

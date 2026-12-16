@@ -164,7 +164,7 @@ describe('the horse page in visitor mode is the owner page, read-only', () => {
     serve({ success: true, data: visit });
     renderAt('/horses/99');
 
-    expect(await screen.findByTestId('horse-detail-color')).toHaveTextContent(/^Black — Dark$/);
+    expect(await screen.findByTestId('horse-detail-color')).toHaveTextContent(/^Dark Black$/);
     expect(screen.getByTestId('horse-detail-breed')).toHaveTextContent('Friesian');
     expect(screen.getByTestId('horse-temperament-value')).toHaveTextContent('Willing');
     expect(screen.getByTestId('care-team-trainer')).toHaveTextContent('Alice Thornton');

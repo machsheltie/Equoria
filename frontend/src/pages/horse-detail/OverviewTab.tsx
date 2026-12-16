@@ -22,7 +22,7 @@
  *
  * The show record moved under the horse's name (owner ruling q225, 2026-10-28;
  * ShowRecordLine in HorseProfileCard). Breed sits above Age (q206) and the
- * Color row carries the coat's shade, "Bay — Dark" (q214).
+ * Color row carries the coat's shade, "Dark Bay" (Q-DESK-814, was q214).
  */
 
 import React from 'react';
