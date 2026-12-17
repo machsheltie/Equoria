@@ -35,6 +35,7 @@ import {
 } from '../shows/showEscrowTx.mjs';
 import { recordWeeklyTaskProgressTx, weeklyTaskCountsTx } from '../../events/index.mjs';
 import { clearStagedOrdering } from '../shows/showSettlementRecovery.mjs';
+import { recordClassPrestigeTx } from '../../horses/index.mjs';
 import { computePlacementAwards } from '../rules/competitionRewards.mjs';
 import { rankScoredEntries } from './competitionScoring.mjs';
 import {
@@ -285,6 +286,18 @@ async function settleClass(tx, show, frozen, withdrawn, { now, rng }) {
         scoreInputs: { version: conformationScoreInputsVersion, withdrawn: true, broken: f.broken },
       })),
     ],
+  });
+
+  // Equoria-jyf8c: the Prestige Event Ledger rows of the placed horses (a withdrawn
+  // horse is not in the field), in this transaction; the rewards above hold the horses.
+  await recordClassPrestigeTx(tx, {
+    show,
+    field: placed.map(p => ({
+      horseId: p.f.horseId,
+      ownerId: p.entrantUserId ?? null,
+      placement: p.placement,
+    })),
+    settledAt: now,
   });
 
   // Equoria-m1wpx: a top-three finish counts for the entrant in the week the results come in.

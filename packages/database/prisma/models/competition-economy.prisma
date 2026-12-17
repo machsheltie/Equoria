@@ -64,6 +64,7 @@ model Show {
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
   competitionResults CompetitionResult[]
+  prestigeEvents     HorsePrestigeEvent[]
   entries            ShowEntry[]
   hostUser           User?               @relation(fields: [hostUserId], references: [id])
   createdByUser      User?               @relation("ShowCreator", fields: [createdByUserId], references: [id])
@@ -219,6 +220,57 @@ model CompetitionResult {
   @@index([discipline, runDate])
   @@index([placement, runDate(sort: Desc)])
   @@map("competition_results")
+}
+
+/// Equoria-jyf8c: the Prestige Event Ledger (competition bible vol 13 V6, owner
+/// rulings Q-3F-3 and Q-3F-3-FINAL). One immutable row per settled, non-withdrawn
+/// result, written in the settlement transaction; a horse's Prestige is the sum of
+/// its rows, overall and by discipline. Rows that award 0 are kept: they are the
+/// evidence that a Prestige-valid non-win reset the repeat-win streak. Results
+/// settled before this table existed have no row and earn nothing (no backfill).
+/// Written and read by backend/modules/horses/services/horsePrestige.mjs only.
+model HorsePrestigeEvent {
+  id                 Int      @id @default(autoincrement())
+  horseId            Int
+  showId             Int
+  /// The show's discipline and type at settlement ('ridden', 'parade', 'conformation').
+  discipline         String
+  showType           String
+  /// V6 event class (regular, seasonalEvent, qualifier, championship,
+  /// prestigeInvitational, registryChampionship, seasonalChampionship).
+  eventClass         String
+  /// The level of the class the horse entered, never its level today.
+  eventLevel         Int
+  /// Competing (non-withdrawn) horses and their distinct owners at settlement.
+  fieldSize          Int
+  distinctOwnerCount Int
+  placement          Int
+  /// At least 5 horses and 5 different owners; an invalid field awards 0 and
+  /// leaves the streak as it was.
+  prestigeValid      Boolean
+  placementBase      Int
+  /// Null when the field is not Prestige-valid.
+  fieldWeight        Decimal? @db.Decimal(4, 2)
+  levelWeight        Decimal  @db.Decimal(4, 2)
+  eventClassWeight   Decimal  @db.Decimal(4, 2)
+  /// round half up (Placement Base x Field x Level x Event Class).
+  basePrestige       Int
+  /// min(3, consecutive valid overall wins - 1), added after rounding.
+  repeatWinBonus     Int
+  streakBefore       Int
+  streakAfter        Int
+  prestigeAwarded    Int
+  rulesVersion       String
+  settledAt          DateTime
+  createdAt          DateTime @default(now())
+  horse              Horse    @relation(fields: [horseId], references: [id], onDelete: Cascade)
+  show               Show     @relation(fields: [showId], references: [id], onDelete: Cascade)
+
+  /// One award per settled result: a replayed settlement writes nothing more.
+  @@unique([showId, horseId])
+  /// The streak read (latest row of a horse) and the horse's totals.
+  @@index([horseId, settledAt, id])
+  @@map("horse_prestige_events")
 }
 
 model TrainingLog {

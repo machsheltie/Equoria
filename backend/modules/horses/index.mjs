@@ -92,6 +92,12 @@ export {
   creditIncrementedHorsePointsCore,
   invalidateHorseXpCaches,
 } from './services/horseXpModelService.mjs';
+// Equoria-jyf8c: the Prestige Event Ledger, written by the show settlements.
+export {
+  computeHorsePrestige,
+  recordClassPrestigeTx,
+  recordHorsePrestigeTx,
+} from './services/horsePrestige.mjs';
 export { generateMarkings } from './services/markingGenerationService.mjs';
 export {
   calculateBreedPhenotype,

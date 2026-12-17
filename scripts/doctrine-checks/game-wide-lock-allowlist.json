@@ -823,6 +823,21 @@
       "reason": "tickOneStaff(client, staffKind, staffId): ticks one rider or trainer; the every-staff tick is the catalogued tickEveryActiveStaff."
     },
     {
+      "name": "settledFieldTx",
+      "files": ["backend/modules/competition/shows/showSettlementRecovery.mjs"],
+      "reason": "settledFieldTx(tx, showId): reads the staged ordering of the one show being settled, for its Prestige field (Equoria-jyf8c); writes nothing."
+    },
+    {
+      "name": "recordHorsePrestigeTx",
+      "files": ["backend/modules/horses/services/horsePrestige.mjs"],
+      "reason": "recordHorsePrestigeTx(tx, { show, field, horseId, settledAt }): called by the nightly show settlement for the one horse it settles; locks that horse, reads its own latest Prestige ledger row and writes at most one ledger row for it (Equoria-jyf8c); it never visits another player's rows."
+    },
+    {
+      "name": "recordClassPrestigeTx",
+      "files": ["backend/modules/horses/services/horsePrestige.mjs"],
+      "reason": "recordClassPrestigeTx(tx, { show, field, settledAt }): the conformation settlement's one class; one Prestige ledger row per placed horse of that one show, through recordHorsePrestigeTx (Equoria-jyf8c)."
+    },
+    {
       "name": "recordStaffShowsTx",
       "files": ["backend/services/staffGrowthService.mjs"],
       "reason": "recordStaffShowsTx(tx, staffType, staffId, ...): grows one staff member."
@@ -1021,6 +1036,7 @@
       "backend/modules/horses/services/foalLineageStatBonus.mjs",
       "backend/modules/horses/services/gaitService.mjs",
       "backend/modules/horses/services/genotypeGenerationService.mjs",
+      "backend/modules/horses/services/horsePrestige.mjs",
       "backend/modules/horses/services/horseXpModelService.mjs",
       "backend/modules/horses/services/legacyColorGenotypeConversion.mjs",
       "backend/modules/horses/services/legacyColorPhaseWriteBack.mjs",

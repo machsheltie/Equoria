@@ -313,3 +313,23 @@ export async function recordFailedSettlementAttempt(showId, { status = 'complete
   });
   return counted.count === 1 ? 'counted' : 'skipped';
 }
+
+/**
+ * The field a ridden show settles (Equoria-jyf8c): its staged ordering, read
+ * from the row in this transaction because every settlement path (nightly,
+ * recovery, the owner's quarantine tools) settles exactly that ordering and
+ * clears it only after the last placing. Each horse runs for the player who
+ * entered it. A missing ordering throws (fail closed): the placing rolls back
+ * and its show is retried, never settled with a made-up field.
+ */
+export async function settledFieldTx(tx, showId) {
+  const row = await tx.show.findUnique({ where: { id: showId }, select: { stagedOrdering: true } });
+  if (!Array.isArray(row?.stagedOrdering)) {
+    throw new Error(`Show ${showId} has no staged ordering to weigh its Prestige field`);
+  }
+  return row.stagedOrdering.map(s => ({
+    horseId: s.horseId,
+    ownerId: s.userId ?? null,
+    placement: s.placement ?? null,
+  }));
+}

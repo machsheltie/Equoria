@@ -34,6 +34,7 @@ import {
   planPlacementPayouts,
   readRecoverableOrdering,
   recordFailedSettlementAttempt,
+  settledFieldTx,
 } from './showSettlementRecovery.mjs';
 // Equoria-c7mx0: scoring extracted verbatim to the shared scoring service;
 // readStagedOrdering implements the 2026-07-06 staged-ordering replay contract.
@@ -63,7 +64,7 @@ import {
 import { createNotification } from '../../../utils/notificationService.mjs';
 import { recordRiddenResultTotals } from '../../../utils/monthlyTotals.mjs';
 import { recordStaffShowsTx } from '../../../services/staffGrowthService.mjs';
-import { invalidateHorseXpCaches } from '../../horses/index.mjs';
+import { invalidateHorseXpCaches, recordHorsePrestigeTx } from '../../horses/index.mjs';
 import { recordShowFailure } from './showFailureLog.mjs';
 
 // ── BA-4: Overnight show execution ────────────────────────────────────────────
@@ -112,6 +113,9 @@ export async function settleEntryInTx(
   await tx.competitionResult.create({
     data: buildRiddenResultRow({ show, staged, prize: paid, now }),
   });
+  // Equoria-jyf8c: the result's Prestige Event Ledger row, in this transaction.
+  const field = await settledFieldTx(tx, show.id);
+  await recordHorsePrestigeTx(tx, { show, field, horseId, settledAt: now });
   // Equoria-m1wpx: a top-three finish counts for the entrant in the week the results come in.
   await recordWeeklyTaskProgressTx(tx, {
     userId,

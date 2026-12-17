@@ -197,7 +197,7 @@ export async function getHorseCompetitionHistory(req, res, next) {
         totalPrizeMoney,
         averagePlacement: Math.round(averagePlacement * 100) / 100,
         bestPlacement,
-        // Equoria-jyf8c (owner ruling q255): placings plus big-field and repeat-win bonuses.
+        // Equoria-jyf8c (Q-3F-3, Q-3F-3-FINAL): the sum of the horse's Prestige Event Ledger rows.
         prestige: await computeHorsePrestige(horseId),
       },
       competitions,

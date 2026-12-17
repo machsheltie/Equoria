@@ -139,6 +139,7 @@ model Horse {
   createdAt               DateTime?             @default(now())
   updatedAt               DateTime?             @updatedAt
   competitionResults      CompetitionResult[]
+  prestigeEvents          HorsePrestigeEvent[]
   foalActivities          FoalActivity[]
   foalDevelopment         FoalDevelopment?      @relation("FoalDevelopmentFoal")
   groomAssignments        GroomAssignment[]

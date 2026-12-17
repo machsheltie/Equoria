@@ -1,85 +1,256 @@
 /**
- * Horse Prestige (Equoria-jyf8c, audit COMP-04).
+ * Horse Prestige and the Prestige Event Ledger (Equoria-jyf8c, audit COMP-04).
  *
- * Owner ruling q255 (2026-10-28): a horse earns Prestige from its placings, plus
- * bonuses for placing in big fields and for repeat wins. Competition bible vol 13
- * marks the calculation [OPEN] and gives no weights, and [LOCKED] Prestige never
- * changes a competition score or genetic quality, so nothing here feeds scoring.
+ * Owner rulings Q-3F-3 and Q-3F-3-FINAL (2026-12-04) make the competition bible
+ * vol 13 V6 calculation canon, plus an overall repeat-win streak bonus:
  *
- * Prestige is a projection of the horse's settled CompetitionResult rows (bible:
- * leaderboards and records are projections of authoritative results), so it
- * needs no column and a horse can never hold Prestige its results do not earn.
+ *   award = roundHalfUp(Placement Base x Field Weight x Level Weight x Event-Class Weight)
+ *           + min(3, consecutive valid overall wins - 1)   (wins only)
  *
- * Every number lives in horsePrestigeRules below. THE VALUES ARE PLACEHOLDERS:
- * the owner has ruled the structure, not the numbers, and they are waiting on
- * her answer. Change them only there.
+ * - A field is Prestige-valid with at least 5 competing horses owned by at least
+ *   5 different owners at settlement; a withdrawn horse (no placing, Q-DESK-482)
+ *   is not in the field. An invalid field awards 0 and neither advances nor resets
+ *   the streak. A valid non-win resets it.
+ * - The level is the level of the class the horse entered, never its level today.
+ * - Every settled, non-withdrawn result writes ONE immutable ledger row inside the
+ *   settlement transaction (zero awards too: they carry the streak evidence). The
+ *   unique [showId, horseId] makes a replay write nothing more.
+ * - Prestige is the sum of a horse's ledger rows, overall and by discipline. Results
+ *   settled before the ledger existed have no row, so they earn nothing (no backfill).
+ * - [LOCKED] Prestige never changes a score, placement or genetics: nothing in the
+ *   competition scorers reads this file.
+ *
+ * The ledger table is read and written with tagged-template SQL so the insert can be
+ * `ON CONFLICT DO NOTHING` (idempotent replay). Every number lives in
+ * horsePrestigeRules. Weights are held in hundredths so the arithmetic is exact
+ * (10 x 1.65 = 16.5 rounds to 17, never to 16 through a binary fraction).
+ * Out of scope until their own work (Equoria-jyf8c.1, Equoria-73rm9): rank
+ * thresholds, title bonuses, Conformation Legend credentials.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 
-/** PLACEHOLDER values, pending the owner's numbers (Equoria-jyf8c). */
+/** Stored on every ledger row so a later rules change can be told apart. */
+export const horsePrestigeRulesVersion = 'v6Q3f3Final.1';
+
 export const horsePrestigeRules = Object.freeze({
-  /** Prestige per placing, by placement; any other placement earns none. */
-  placementPoints: Object.freeze({ 1: 10, 2: 6, 3: 4 }),
-  /** A placing in a field of at least this many entrants earns the bonus once. */
-  bigField: Object.freeze({ minimumEntrants: 10, bonusPoints: 5 }),
-  /** Every 1st place after the horse's first win earns this bonus. */
-  repeatWin: Object.freeze({ bonusPoints: 5 }),
+  /** V6 Placement Base: 1st 10, 2nd 6, 3rd 4, anything else 0. */
+  placementBase: Object.freeze({ 1: 10, 2: 6, 3: 4 }),
+  /** V6 validity: both minimums must hold or the class awards no Prestige. */
+  validity: Object.freeze({ minimumHorses: 5, minimumOwners: 5 }),
+  /** V6 Field Weight (hundredths), by final competing field size, largest band first. */
+  fieldWeightBands: Object.freeze([
+    Object.freeze({ minimumHorses: 51, hundredths: 180 }),
+    Object.freeze({ minimumHorses: 36, hundredths: 165 }),
+    Object.freeze({ minimumHorses: 21, hundredths: 145 }),
+    Object.freeze({ minimumHorses: 13, hundredths: 125 }),
+    Object.freeze({ minimumHorses: 8, hundredths: 110 }),
+    Object.freeze({ minimumHorses: 5, hundredths: 100 }),
+  ]),
+  /** V6 Level Weight = 1 + 0.04 x (level - 1), capped at 1.40 (hundredths). */
+  levelWeight: Object.freeze({ perLevelHundredths: 4, capHundredths: 140 }),
+  /** V6 Event-Class Weight (hundredths). Do not invent classes (bible DO-NOT-DRIFT). */
+  eventClassWeights: Object.freeze({
+    regular: 100,
+    seasonalEvent: 125,
+    qualifier: 135,
+    championship: 165,
+    prestigeInvitational: 175,
+    registryChampionship: 175,
+    seasonalChampionship: 200,
+  }),
+  /** Q-3F-3-FINAL: the repeat-win bonus is capped at +3. */
+  repeatWin: Object.freeze({ maximumBonus: 3 }),
 });
 
 /**
- * A horse's Prestige from its results, in the order they ran.
+ * The V6 event class of a show. Every show Equoria runs today is a Regular
+ * Competition: game Seasonal Events, Qualifiers, Championships, Invitationals and
+ * Registry Championships do not exist yet (Equoria-286xv, Equoria-3siaj), and the
+ * club Showcase and Club Championship carry "no scoring or Prestige change"
+ * (Q-DESK-803). When those events are built, they map here.
  *
- * @param {Array<{ placement: number|null, fieldSize: number }>} results - oldest first.
- * @param {typeof horsePrestigeRules} [rules]
- * @returns {number}
+ * @param {{ showType?: string, clubShowKind?: string|null }} _show
+ * @returns {keyof typeof horsePrestigeRules.eventClassWeights}
  */
-export function scoreHorsePrestige(results, rules = horsePrestigeRules) {
-  let prestige = 0;
-  let wins = 0;
-  for (const { placement, fieldSize } of results) {
-    const placingPoints = rules.placementPoints[placement] ?? 0;
-    if (placingPoints === 0) {
-      continue;
-    }
-    prestige += placingPoints;
-    if (fieldSize >= rules.bigField.minimumEntrants) {
-      prestige += rules.bigField.bonusPoints;
-    }
-    if (placement === 1) {
-      if (wins > 0) {
-        prestige += rules.repeatWin.bonusPoints;
-      }
-      wins += 1;
-    }
-  }
-  return prestige;
+export function prestigeEventClassOf(_show) {
+  return 'regular';
 }
 
 /**
- * Read a horse's results with each show's field size and score them.
+ * The competition level of the class: the show's level (a created show runs one
+ * level, levelMin == levelMax). An open legacy bracket (1..999) is level 1.
+ *
+ * @param {{ levelMin: number }} show
+ * @returns {number}
+ */
+export function prestigeEventLevelOf(show) {
+  if (!Number.isInteger(show?.levelMin)) {
+    throw new Error(`Show ${show?.id} has no level to weigh its Prestige`);
+  }
+  return Math.max(1, show.levelMin);
+}
+
+/** round(numerator / denominator) with halves rounded up, for non-negative integers. */
+function roundHalfUp(numerator, denominator) {
+  return Math.floor((2 * numerator + denominator) / (2 * denominator));
+}
+
+function fieldWeightHundredths(fieldSize, rules) {
+  return rules.fieldWeightBands.find(band => fieldSize >= band.minimumHorses)?.hundredths ?? null;
+}
+
+/**
+ * One result's ledger facts (pure).
+ *
+ * @param {{ placement: number, fieldSize: number, distinctOwnerCount: number,
+ *   eventLevel: number, eventClass: string, streakBefore: number }} input
+ * @param {typeof horsePrestigeRules} [rules]
+ */
+export function scoreHorsePrestigeEvent(input, rules = horsePrestigeRules) {
+  const { placement, fieldSize, distinctOwnerCount, eventLevel, eventClass, streakBefore } = input;
+  const classHundredths = rules.eventClassWeights[eventClass];
+  if (!Number.isInteger(classHundredths)) {
+    throw new Error(`Unknown Prestige event class: ${eventClass}`);
+  }
+  const levelHundredths = Math.min(
+    rules.levelWeight.capHundredths,
+    100 + rules.levelWeight.perLevelHundredths * (Math.max(1, eventLevel) - 1),
+  );
+  const placementBase = rules.placementBase[placement] ?? 0;
+  const prestigeValid =
+    fieldSize >= rules.validity.minimumHorses && distinctOwnerCount >= rules.validity.minimumOwners;
+  const fieldHundredths = prestigeValid ? fieldWeightHundredths(fieldSize, rules) : null;
+
+  let basePrestige = 0;
+  let repeatWinBonus = 0;
+  let streakAfter = streakBefore;
+  if (prestigeValid) {
+    basePrestige = roundHalfUp(
+      placementBase * fieldHundredths * levelHundredths * classHundredths,
+      100 * 100 * 100,
+    );
+    if (placement === 1) {
+      streakAfter = streakBefore + 1;
+      repeatWinBonus = Math.min(rules.repeatWin.maximumBonus, streakAfter - 1);
+    } else {
+      streakAfter = 0;
+    }
+  }
+  return {
+    placement,
+    fieldSize,
+    distinctOwnerCount,
+    eventLevel,
+    eventClass,
+    prestigeValid,
+    placementBase,
+    fieldWeight: fieldHundredths === null ? null : fieldHundredths / 100,
+    levelWeight: levelHundredths / 100,
+    eventClassWeight: classHundredths / 100,
+    basePrestige,
+    repeatWinBonus,
+    streakBefore,
+    streakAfter,
+    prestigeAwarded: basePrestige + repeatWinBonus,
+  };
+}
+
+/**
+ * Write one horse's ledger row for a settled result, inside the settlement
+ * transaction. `field` is every horse that ran in the class at settlement with
+ * the owner it ran for (the entrant) and its placing; a withdrawn horse (null
+ * placing) is not in the field and gets no row. Returns the Prestige awarded, or
+ * null when nothing was written (withdrawn, or the row already exists).
+ *
+ * @param {object} tx - Prisma transaction client.
+ * @param {{ show: { id: number, discipline: string, showType: string, levelMin: number },
+ *   field: Array<{ horseId: number, ownerId: string|null, placement: number|null }>,
+ *   horseId: number, settledAt: Date }} input
+ * @returns {Promise<number|null>}
+ */
+export async function recordHorsePrestigeTx(tx, { show, field, horseId, settledAt }) {
+  const competing = field.filter(f => Number.isInteger(f.placement));
+  const mine = competing.find(f => f.horseId === horseId);
+  if (!mine) {
+    return null;
+  }
+  // An erased entrant is not a known owner, so it cannot make the field valid.
+  const distinctOwnerCount = new Set(competing.map(f => f.ownerId).filter(Boolean)).size;
+
+  // Serialize this horse's streak: its settlements take the horse row first.
+  await tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horseId} FOR NO KEY UPDATE`;
+  const [last] = await tx.$queryRaw`
+    SELECT "streakAfter" FROM "horse_prestige_events"
+    WHERE "horseId" = ${horseId}
+    ORDER BY "settledAt" DESC, "id" DESC
+    LIMIT 1`;
+
+  const e = scoreHorsePrestigeEvent({
+    placement: mine.placement,
+    fieldSize: competing.length,
+    distinctOwnerCount,
+    eventLevel: prestigeEventLevelOf(show),
+    eventClass: prestigeEventClassOf(show),
+    streakBefore: last?.streakAfter ?? 0,
+  });
+  const inserted = await tx.$queryRaw`
+    INSERT INTO "horse_prestige_events" (
+      "horseId", "showId", "discipline", "showType", "eventClass", "eventLevel",
+      "fieldSize", "distinctOwnerCount", "placement", "prestigeValid", "placementBase",
+      "fieldWeight", "levelWeight", "eventClassWeight", "basePrestige", "repeatWinBonus",
+      "streakBefore", "streakAfter", "prestigeAwarded", "rulesVersion", "settledAt")
+    VALUES (
+      ${horseId}, ${show.id}, ${show.discipline}, ${show.showType}, ${e.eventClass}, ${e.eventLevel},
+      ${e.fieldSize}, ${e.distinctOwnerCount}, ${e.placement}, ${e.prestigeValid}, ${e.placementBase},
+      ${e.fieldWeight}::numeric, ${e.levelWeight}::numeric, ${e.eventClassWeight}::numeric, ${e.basePrestige}, ${e.repeatWinBonus},
+      ${e.streakBefore}, ${e.streakAfter}, ${e.prestigeAwarded}, ${horsePrestigeRulesVersion},
+      (${settledAt.toISOString()}::timestamptz AT TIME ZONE 'UTC'))
+    ON CONFLICT ("showId", "horseId") DO NOTHING
+    RETURNING "prestigeAwarded"`;
+  return inserted.length === 1 ? inserted[0].prestigeAwarded : null;
+}
+
+/**
+ * Write the ledger rows of a whole settled class (the conformation settlement
+ * settles every horse in one transaction), in ascending horse id order.
+ */
+export async function recordClassPrestigeTx(tx, { show, field, settledAt }) {
+  const horseIds = field
+    .filter(f => Number.isInteger(f.placement))
+    .map(f => f.horseId)
+    .sort((a, b) => a - b);
+  for (const horseId of horseIds) {
+    await recordHorsePrestigeTx(tx, { show, field, horseId, settledAt });
+  }
+}
+
+/**
+ * A horse's overall Prestige: the sum of its ledger rows.
  *
  * @param {number} horseId
  * @param {object} [client] - Prisma client or transaction.
  * @returns {Promise<number>}
  */
 export async function computeHorsePrestige(horseId, client = prisma) {
-  const results = await client.competitionResult.findMany({
-    where: { horseId },
-    select: { showId: true, placement: true },
-    orderBy: [{ runDate: 'asc' }, { id: 'asc' }],
-  });
-  if (results.length === 0) {
-    return 0;
-  }
-  const fields = await client.competitionResult.groupBy({
-    by: ['showId'],
-    // Q-DESK-482: a withdrawn horse (null placement) is not in the field.
-    where: { showId: { in: [...new Set(results.map(r => r.showId))] }, placement: { not: null } },
-    _count: { _all: true },
-  });
-  const fieldSizeByShow = new Map(fields.map(f => [f.showId, f._count._all]));
-  return scoreHorsePrestige(
-    results.map(r => ({ placement: r.placement, fieldSize: fieldSizeByShow.get(r.showId) ?? 0 })),
-  );
+  const [row] = await client.$queryRaw`
+    SELECT COALESCE(SUM("prestigeAwarded"), 0)::int AS "total"
+    FROM "horse_prestige_events" WHERE "horseId" = ${horseId}`;
+  return row.total;
+}
+
+/**
+ * A horse's Prestige by discipline/type (bible: recorded in the discipline and
+ * overall; overall is the sum of these, never a second grant).
+ *
+ * @param {number} horseId
+ * @param {object} [client]
+ * @returns {Promise<Array<{ showType: string, discipline: string, prestige: number }>>}
+ */
+export async function horsePrestigeByDiscipline(horseId, client = prisma) {
+  return client.$queryRaw`
+    SELECT "showType", "discipline", SUM("prestigeAwarded")::int AS "prestige"
+    FROM "horse_prestige_events" WHERE "horseId" = ${horseId}
+    GROUP BY "showType", "discipline"
+    ORDER BY "showType", "discipline"`;
 }
