@@ -132,6 +132,14 @@ describe('Public Legal, Terms, Privacy & Support routes (Equoria-gg8nb)', () => 
     }
   );
 
+  it('keeps the word auction out of the Terms of Service text (Equoria-wopzo)', async () => {
+    stubLoggedOut();
+    renderPublicRoutes('/terms');
+
+    const termsPage = await screen.findByTestId('terms-page');
+    expect(termsPage.textContent ?? '').not.toMatch(/auction/i);
+  });
+
   it('allows SPA navigation across Legal, Terms, Privacy, and Support while logged out', async () => {
     stubLoggedOut();
     const user = userEvent.setup();

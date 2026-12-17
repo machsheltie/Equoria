@@ -43,8 +43,8 @@ export const TermsOfServicePage: React.FC = () => (
           competition entries, or to evade a warning, freeze, or ban.
         </li>
         <li>
-          Using bots, scripts, macros, or automated tools to interact with game actions, auctions,
-          marketplace listings, or shows.
+          Using bots, scripts, macros, or automated tools to interact with game actions, marketplace
+          listings, or shows.
         </li>
         <li>
           Exploiting bugs, unintended mechanics, or server errors for gain instead of reporting them
