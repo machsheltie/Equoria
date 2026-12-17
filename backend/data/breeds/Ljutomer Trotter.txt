@@ -1,3 +1,6 @@
+-- White markings (Equoria-ksrar, Q-DESK-783 A): the Slovenian government descriptor prefers minimal white, so face white went one small step lower
+-- (60% -> 55%: star 0.24 -> 0.22, strip 0.16 -> 0.15, blaze 0.10 -> 0.09, snip 0.10 -> 0.09) and the per-leg chance 0.35 -> 0.30; the leg type mix,
+-- the cap of four legs and the colors are unchanged.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Ljutomer Trotter', 'Harness Racing', $json${
   "allowedAlleles": {
@@ -44,8 +47,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.40, "star": 0.24, "strip": 0.16, "blaze": 0.10, "snip": 0.10},
-    "legsGeneralProbability": 0.35,
+    "face": {"none": 0.45, "star": 0.22, "strip": 0.15, "blaze": 0.09, "snip": 0.09},
+    "legsGeneralProbability": 0.30,
     "legSpecificProbabilities": {
       "coronet": 0.30, "pastern": 0.28, "sock": 0.24, "stocking": 0.18
     },
