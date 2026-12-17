@@ -195,7 +195,3 @@
   gap: var(--space-3);
   padding: var(--space-6) 0;
 }
-
-.avatar-step__later {
-  text-align: center;
-}

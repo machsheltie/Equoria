@@ -13,8 +13,8 @@ interface AvatarStepProps {
 
 /**
  * The dressing room opens already dressed in the catalog's default look, so the one
- * button on it saves that look and moves on. Nothing here can be wrong enough to trap
- * her: "Choose later" (beside the wizard's other buttons) always goes on.
+ * button on it saves that look and moves on. It is the only way forward (Q-DESK-825); a
+ * refused save shows its reason and leaves Continue usable so she can try again.
  */
 export const AvatarStep: React.FC<AvatarStepProps> = ({ catalog, onDone }) => {
   const own = useOwnAvatar(true);

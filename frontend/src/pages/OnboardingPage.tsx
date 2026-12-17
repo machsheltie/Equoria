@@ -408,7 +408,9 @@ const OnboardingPage: React.FC = () => {
     if (!catalog.isLoading) return go();
     const timer = setTimeout(go, catalogWaitMs);
     return () => clearTimeout(timer);
-  }, [leaveQueued, catalog.isLoading]);
+    // advanceStep only sets state and sessionStorage, so it is left out on purpose: listing
+    // it would restart the timer on every render. `steps` is one of two fixed arrays.
+  }, [leaveQueued, catalog.isLoading, steps]);
 
   useEffect(() => {
     if (shownStep.current !== null && shownStep.current !== currentId) {
@@ -534,26 +536,20 @@ const OnboardingPage: React.FC = () => {
           {/* CTA — gold Button component */}
           {/* The avatar step has its own Continue (it saves the look); the wizard's
               button would skip the save, so it is not offered there. */}
-          {currentId === 'avatar' ? (
-            <p className="avatar-step__later">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => advanceStep('horse')}
-                data-testid="onboarding-avatar-later"
-              >
-                Choose later
-              </Button>
-            </p>
-          ) : (
+          {currentId !== 'avatar' && (
             <Button
               onClick={handleNext}
-              disabled={completeMutation.isPending || !canProceed}
+              disabled={completeMutation.isPending || !canProceed || leaveQueued}
               data-testid="onboarding-next"
               size="lg"
               className="w-full"
             >
-              {completeMutation.isPending ? (
+              {leaveQueued ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  One moment…
+                </>
+              ) : completeMutation.isPending ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                   Starting your journey…
@@ -585,6 +581,7 @@ const OnboardingPage: React.FC = () => {
                 variant="ghost"
                 size="sm"
                 onClick={leaveWelcome}
+                disabled={leaveQueued}
                 data-testid="onboarding-skip"
               >
                 Skip intro

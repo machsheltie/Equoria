@@ -132,14 +132,46 @@ describe('first-time setup: a released dressing room (Q-DESK-607)', () => {
     expect(document.body.textContent).not.toMatch(/Q1|Q2|Q3|item[A-Z]/);
   });
 
-  it('lets her choose later: no save, on to the horse', async () => {
+  it('has no way past the avatar step except Continue (Q-DESK-825)', async () => {
     const saved = serveReady();
     const user = userEvent.setup();
     renderWizard();
     await user.click(await screen.findByTestId('onboarding-next'));
-    await user.click(await screen.findByRole('button', { name: 'Choose later' }));
-    expect(await screen.findByRole('heading', { name: 'Choose Your Horse' })).toBeInTheDocument();
+    await screen.findByTestId('avatar-dressing-room');
+    expect(screen.queryByRole('button', { name: 'Choose later' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('onboarding-avatar-later')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('onboarding-next')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Continue' })).toHaveLength(1);
     expect(saved).toEqual([]);
+  });
+
+  it('keeps Continue usable after a refusal so she can try again', async () => {
+    const saved: unknown[] = [];
+    let attempts = 0;
+    serveReady();
+    server.use(
+      http.put(`${base}/api/v1/avatar`, async ({ request }) => {
+        attempts += 1;
+        saved.push(await request.json());
+        if (attempts === 1) {
+          return HttpResponse.json(
+            { success: false, message: "That look isn't available" },
+            { status: 400 }
+          );
+        }
+        return HttpResponse.json({ success: true, message: 'ok', data: { avatar: saved[1] } });
+      })
+    );
+    const user = userEvent.setup();
+    renderWizard();
+    await user.click(await screen.findByTestId('onboarding-next'));
+    await user.click(await screen.findByRole('button', { name: 'Continue' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("That look isn't available");
+    const retry = screen.getByRole('button', { name: 'Continue' });
+    expect(retry).toBeEnabled();
+    await user.click(retry);
+    expect(await screen.findByRole('heading', { name: 'Choose Your Horse' })).toBeInTheDocument();
+    expect(attempts).toBe(2);
   });
 
   it('stays on the step and says why when the save is refused', async () => {
@@ -195,7 +227,7 @@ describe('first-time setup: keyboard focus follows the step', () => {
     await waitFor(() => expect(horseHeading).toHaveFocus());
   });
 
-  it('the skip path and Choose later move focus the same way', async () => {
+  it('the skip path moves focus to the avatar heading, and Continue on to the horse', async () => {
     serveReady();
     const user = userEvent.setup();
     renderWizard();
@@ -203,7 +235,7 @@ describe('first-time setup: keyboard focus follows the step', () => {
     const avatarHeading = await screen.findByRole('heading', { name: 'Who Rides Into Equoria?' });
     await waitFor(() => expect(avatarHeading).toHaveFocus());
 
-    await user.click(screen.getByRole('button', { name: 'Choose later' }));
+    await user.click(await screen.findByRole('button', { name: 'Continue' }));
     const horseHeading = await screen.findByRole('heading', { name: 'Choose Your Horse' });
     await waitFor(() => expect(horseHeading).toHaveFocus());
   });
@@ -263,5 +295,61 @@ describe('first-time setup: Continue before the dressing room answers', () => {
     expect(await screen.findByTestId('avatar-dressing-room')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Choose Your Horse' })).not.toBeInTheDocument();
     expect(saved).toEqual([]);
+  });
+
+  it('says she is waiting, and holds both buttons, while the answer is pending', async () => {
+    serveReady();
+    server.use(
+      http.get(`${base}/api/v1/avatar/catalog`, async () => {
+        await delay(300);
+        return HttpResponse.json({ success: true, message: 'ok', data: readyCatalog });
+      })
+    );
+    const user = userEvent.setup();
+    renderWizard();
+    await user.click(await screen.findByTestId('onboarding-next'));
+    expect(screen.getByTestId('onboarding-next')).toBeDisabled();
+    expect(screen.getByTestId('onboarding-next')).toHaveTextContent('One moment');
+    expect(screen.getByTestId('onboarding-skip')).toBeDisabled();
+    expect(await screen.findByTestId('avatar-dressing-room')).toBeInTheDocument();
+  });
+
+  it('goes on to the horse after three seconds when the catalog never answers', async () => {
+    server.use(
+      http.get(`${base}/api/v1/avatar/catalog`, () => new Promise<Response>(() => undefined))
+    );
+    const user = userEvent.setup();
+    renderWizard();
+    await user.click(await screen.findByTestId('onboarding-next'));
+    expect(screen.getByRole('heading', { name: 'Welcome to Equoria' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Choose Your Horse' }, { timeout: 5000 })
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('avatar-dressing-room')).not.toBeInTheDocument();
+  }, 10000);
+
+  it('Skip intro also goes on to the horse when the catalog never answers', async () => {
+    server.use(
+      http.get(`${base}/api/v1/avatar/catalog`, () => new Promise<Response>(() => undefined))
+    );
+    const user = userEvent.setup();
+    renderWizard();
+    await user.click(await screen.findByTestId('onboarding-skip'));
+    expect(
+      await screen.findByRole('heading', { name: 'Choose Your Horse' }, { timeout: 5000 })
+    ).toBeInTheDocument();
+  }, 10000);
+
+  it('goes straight on to the horse when the catalog fails', async () => {
+    server.use(
+      http.get(`${base}/api/v1/avatar/catalog`, () =>
+        HttpResponse.json({ success: false, message: 'broken' }, { status: 500 })
+      )
+    );
+    const user = userEvent.setup();
+    renderWizard();
+    await user.click(await screen.findByTestId('onboarding-next'));
+    expect(await screen.findByRole('heading', { name: 'Choose Your Horse' })).toBeInTheDocument();
+    expect(screen.queryByTestId('avatar-dressing-room')).not.toBeInTheDocument();
   });
 });
