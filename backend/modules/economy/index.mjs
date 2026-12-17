@@ -42,6 +42,19 @@ export {
   withCategoryLabel,
 } from './tackShop/services/tackBonusLabels.mjs';
 export { tackCountsIn, tackItemPoints } from './tackShop/services/tackWearRules.mjs';
+// Equoria-uhk47 (design B-9): the four Parade item places and Glitter Spray's week.
+export {
+  decorationPlaceRefusal,
+  glitterSprayActiveOn,
+  glitterSprayDayIndex,
+  glitterSprayItemId,
+  glitterSprayRefusal,
+  glitterSprayWeekDays,
+  ordinaryDecorationIds,
+  paradeItemPlaces,
+  paradeItemPlacesUsed,
+  withGlitterSpray,
+} from './tackShop/services/paradeDecorationPlaces.mjs';
 // Equoria-s6ctz: the one theme-item release gate (Premium T-13, Seasonal T-12). Every writer
 // that publishes or awards a theme piece calls it; the show-prize writer, when built, must too.
 export {

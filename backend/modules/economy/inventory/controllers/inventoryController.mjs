@@ -25,6 +25,7 @@ import {
   withCurrentTackEffect,
 } from '../../tackShop/services/craftedTackPort.mjs';
 import { tackAgeRefusal, tackEquipRefusal } from '../../tackShop/services/tackWearRules.mjs';
+import { decorationPlaceRefusal } from '../../tackShop/services/paradeDecorationPlaces.mjs';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -434,6 +435,19 @@ export async function equipItem(req, res) {
         }
         if (!freshTack.has(horseId)) {
           throw httpError(409, 'That horse is no longer yours. Please reload your stable.');
+        }
+        // Equoria-uhk47 (B-9): a horse wears at most four Parade items, Glitter Spray
+        // counted while its week runs. Read on the fresh tack, so a refusal rolls back
+        // the inventory write above.
+        if (item.category === decorativeCategory) {
+          const placeRefusal = decorationPlaceRefusal(
+            freshTack.get(horseId),
+            item.itemId,
+            new Date(),
+          );
+          if (placeRefusal) {
+            throw httpError(400, placeRefusal);
+          }
         }
         const updatedTack = withTackItem(freshTack.get(horseId), item);
         tackChanges.push({ id: horseId, tack: updatedTack });

@@ -22,6 +22,7 @@ import {
   brokenCoreInputs,
   movementScoreOrNull,
   overallConformationOrNull,
+  scheduledRunDayIndex,
 } from '../rules/conformationShowRules.mjs';
 import {
   paradeBaseScore,
@@ -84,6 +85,8 @@ export function scoreParadeEntries({
     throw new ParadeBrokenDataError(show.id, broken);
   }
   // One luck roll per entry, in entry order (C-8). No trait touches it (C-8a).
+  // Glitter Spray's week is judged on the Eastern date of the scheduled run (P-12a, C-15).
+  const runDayIndex = show?.closeDate ? scheduledRunDayIndex(show.closeDate) : null;
   const luck = entries.map(e => luckPercentByHorseId?.get(e.horseId) ?? rollLuckPercent(rng));
   return entries.map((entry, entryIndex) => {
     const h = entry.horse;
@@ -96,7 +99,7 @@ export function scoreParadeEntries({
     const movement = movementScoreOrNull(h.gaitScores);
     const conformation = overallConformationOrNull(h.conformationScores);
     const temperamentPoints = paradeTemperamentPoints(h.temperament);
-    const decorations = paradeDecorationPoints(h.tack, { gateOpen: decorationsOpen });
+    const decorations = paradeDecorationPoints(h.tack, { gateOpen: decorationsOpen, runDayIndex });
     const base = paradeBaseScore({
       presentation,
       movement,

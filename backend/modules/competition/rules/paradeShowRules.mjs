@@ -30,12 +30,24 @@
  *   Q-DESK-627 (2026-12-11)  The rider assigned on run night counts; none = 0
  *                            rider points (P-27e).
  *
+ *   Equoria-uhk47 / B-9      Decoration rarity tiers (Q-DESK-519: Common 2.5, Uncommon
+ *                            3, Rare 3.5, Ultra Rare 4, Legendary 5; one fixed tier
+ *                            per design, Q-DESK-520), Glitter Spray as a seven-day
+ *                            effect that takes one of the four places (Q-DESK-486,
+ *                            522, 523).
+ *
  * Launch gate P-14a / B-4 (DERIVED from Q-DESK-485): no decoration scores until
  * at least four ordinary store decorations are on sale for coins. Today every
  * decoration is comingSoon, so decoration points are 0 for every horse.
  */
 
-import { tackCatalogItems } from '../../economy/index.mjs';
+import {
+  glitterSprayActiveOn,
+  glitterSprayDayIndex,
+  ordinaryDecorationIds,
+  paradeItemPlaces,
+  tackCatalogItems,
+} from '../../economy/index.mjs';
 import { conformationTemperamentRow } from './conformationShowRules.mjs';
 
 /** The outer weights (P-1). Temperament is paid as points (P-3). */
@@ -86,10 +98,42 @@ export function paradeRiderPoints(stars) {
 }
 
 /** P-14, P-14b, P-14e: store-bought points, at most four, all different. */
-export const paradeDecorationRule = Object.freeze({ storeBoughtPoints: 2.5, maxPlaces: 4 });
+export const paradeDecorationRule = Object.freeze({
+  storeBoughtPoints: 2.5,
+  maxPlaces: paradeItemPlaces,
+});
+
+/**
+ * P-14c (Q-DESK-519): the points of each rarity tier. A design carries one tier
+ * in its catalogue entry's `rarity`; a store-bought design has none and is worth
+ * `paradeDecorationRule.storeBoughtPoints` (the same as Common).
+ */
+export const paradeDecorationRarityPoints = Object.freeze({
+  common: 2.5,
+  uncommon: 3,
+  rare: 3.5,
+  ultraRare: 4,
+  legendary: 5,
+});
+
+/**
+ * The points of one catalogue decoration: its tier's points, 2.5 when it has no
+ * tier (store-bought), null when its tier is not one of the five (no value is
+ * invented for it).
+ * @param {{ rarity?: unknown }} item
+ * @returns {number|null}
+ */
+function decorationPointsOf(item) {
+  if (item.rarity === undefined || item.rarity === null) {
+    return paradeDecorationRule.storeBoughtPoints;
+  }
+  return typeof item.rarity === 'string' && Object.hasOwn(paradeDecorationRarityPoints, item.rarity)
+    ? paradeDecorationRarityPoints[item.rarity]
+    : null;
+}
 
 /** The catalogue's decorations, by id. */
-const decorationById = new Map(tackCatalogItems('decorative').map(item => [item.id, item]));
+const defaultDecorationCatalog = tackCatalogItems('decorative');
 
 /**
  * P-14a launch gate: at least four ordinary store decorations on sale for coins
@@ -97,7 +141,7 @@ const decorationById = new Map(tackCatalogItems('decorative').map(item => [item.
  * @param {Array<object>} [catalog]
  * @returns {boolean}
  */
-export function paradeDecorationsScoringOpen(catalog = tackCatalogItems('decorative')) {
+export function paradeDecorationsScoringOpen(catalog = defaultDecorationCatalog) {
   const onSale = catalog.filter(
     item => item.category === 'decorative' && !item.comingSoon && !item.monthlyThemeItem,
   );
@@ -105,30 +149,51 @@ export function paradeDecorationsScoringOpen(catalog = tackCatalogItems('decorat
 }
 
 /**
- * The decoration bonus (P-26, P-14b, section 3.4): the first four different
- * catalogue decorations in `tack.decorations`, 2.5 each, only while the launch
- * gate holds. An id outside the catalogue and a repeat score nothing.
+ * The decoration bonus (P-26, P-14..P-14e, section 3.4, design B-9): the sum of the
+ * points of the horse's Parade items, only while the launch gate holds.
  *
- * @param {unknown} tack - Horse.tack (JSONB); decorations live in `tack.decorations`
- * @param {{ gateOpen: boolean }} options
- * @returns {{ gateOpen: boolean, worn: string[], points: number }}
+ *  - Ordinary decorations are the different catalogue decorations in
+ *    `tack.decorations`, each worth its design's tier points (2.5 when store-bought).
+ *    An id outside the catalogue, a repeat, a tier outside the five, and Glitter
+ *    Spray listed there score nothing.
+ *  - Glitter Spray is a store-bought 2.5 only while its week runs on `runDayIndex`
+ *    (the spray day plus six, Eastern), and it holds one of the four places, so
+ *    at most three ordinary decorations count beside it.
+ *
+ * @param {unknown} tack - Horse.tack (JSONB); decorations live in `tack.decorations`,
+ *   the spray in `tack.glitterSpray`
+ * @param {{ gateOpen: boolean, runDayIndex?: number|null, catalog?: Array<object> }} options
+ *   runDayIndex: the Eastern game day of the scheduled run; without one no week runs.
+ * @returns {{ gateOpen: boolean, worn: string[], points: number,
+ *   glitterSpray?: { active: boolean, sprayedDayIndex: number } }}
  */
-export function paradeDecorationPoints(tack, { gateOpen }) {
-  const listed =
-    tack !== null && typeof tack === 'object' && Array.isArray(tack.decorations)
-      ? tack.decorations
-      : [];
-  const worn = [];
-  for (const id of listed) {
-    if (worn.length >= paradeDecorationRule.maxPlaces) {
-      break;
-    }
-    if (decorationById.has(id) && !worn.includes(id)) {
-      worn.push(id);
+export function paradeDecorationPoints(
+  tack,
+  { gateOpen, runDayIndex = null, catalog = defaultDecorationCatalog },
+) {
+  const pointsById = new Map();
+  for (const item of catalog) {
+    const points = item.category === 'decorative' ? decorationPointsOf(item) : null;
+    if (points !== null) {
+      pointsById.set(item.id, points);
     }
   }
-  const points = gateOpen ? worn.length * paradeDecorationRule.storeBoughtPoints : 0;
-  return { gateOpen, worn, points };
+  const sprayedDayIndex = glitterSprayDayIndex(tack);
+  const glitterActive = glitterSprayActiveOn(tack, runDayIndex);
+  const places = paradeDecorationRule.maxPlaces - (glitterActive ? 1 : 0);
+  const worn = ordinaryDecorationIds(tack)
+    .filter(id => pointsById.has(id))
+    .slice(0, places);
+  const wornPoints = worn.reduce((sum, id) => sum + pointsById.get(id), 0);
+  const glitterPoints = glitterActive ? paradeDecorationRule.storeBoughtPoints : 0;
+  return {
+    gateOpen,
+    worn,
+    points: gateOpen ? wornPoints + glitterPoints : 0,
+    ...(sprayedDayIndex === null
+      ? {}
+      : { glitterSpray: { active: glitterActive, sprayedDayIndex } }),
+  };
 }
 
 /**
