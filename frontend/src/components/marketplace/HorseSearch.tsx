@@ -20,6 +20,7 @@ import { ListingDetailDialog } from '@/components/marketplace/ListingDetailDialo
 import { HorseSearchRow, toListing } from '@/components/marketplace/HorseSearchRow';
 import { useCoatColors, useMarketplaceSearch } from '@/hooks/api/useMarketplace';
 import { useBreeds } from '@/hooks/api/useBreeds';
+import { useMarketplaceSearchParams } from '@/hooks/useMarketplaceSearchParams';
 import type { MarketplaceSearchFilters, MarketplaceSearchHorse } from '@/lib/api-client';
 
 // Debounce window for the name input (Equoria-gb2uq): one request per pause, not per key.
@@ -79,14 +80,12 @@ interface HorseSearchProps {
 }
 
 export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchased }) => {
-  const [filters, setFilters] = useState<MarketplaceSearchFilters>({
-    forSale: true,
-    atStud: true,
-    sort: 'newest',
-    page: 1,
-  });
-  const [nameInput, setNameInput] = useState('');
-  const [horseIdInput, setHorseIdInput] = useState('');
+  // The search lives in the page link, so a refresh keeps it (Equoria-j37s6).
+  const [filters, setFilters] = useMarketplaceSearchParams();
+  const [nameInput, setNameInput] = useState(filters.name ?? '');
+  const [horseIdInput, setHorseIdInput] = useState(
+    filters.horseId !== undefined ? String(filters.horseId) : ''
+  );
   const [showFilters, setShowFilters] = useState(false);
   const [buying, setBuying] = useState<MarketplaceSearchHorse | null>(null);
 
@@ -117,7 +116,7 @@ export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchas
     <K extends keyof MarketplaceSearchFilters>(key: K, value: MarketplaceSearchFilters[K]) => {
       setFilters((prev) => ({ ...prev, [key]: value, page: 1 }));
     },
-    []
+    [setFilters]
   );
 
   // The name and horse ID reach the query key only after the player pauses typing.
@@ -139,7 +138,7 @@ export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchas
       );
     }, textDebounceMs);
     return () => window.clearTimeout(handle);
-  }, [nameInput, horseIdInput]);
+  }, [nameInput, horseIdInput, setFilters]);
 
   return (
     <div>

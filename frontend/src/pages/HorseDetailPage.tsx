@@ -18,6 +18,7 @@
 
 import React, { lazy, Suspense, useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
+import { useHorseTab } from '@/hooks/useHorseTab';
 import { Button } from '@/components/ui/button';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { Surface } from '@/components/ui/Surface';
@@ -109,7 +110,7 @@ const visitorTabs: ReadonlySet<TabType> = new Set<TabType>([
 const HorseDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<TabType>('overview');
+  const [activeTab, setActiveTab] = useHorseTab();
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState('');
   const [showRiderPicker, setShowRiderPicker] = useState(false);

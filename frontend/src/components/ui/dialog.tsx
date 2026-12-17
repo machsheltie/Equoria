@@ -31,6 +31,7 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { mergeRefs, composeEventHandlers } from '@/lib/ref-utils';
+import { useBackClosesDialog } from '@/hooks/useBackClosesDialog';
 import {
   pushModal,
   popModal,
@@ -134,6 +135,12 @@ const Dialog = ({
       onOpenChange?.(next);
     },
     [isControlled, onOpenChange]
+  );
+
+  // Back closes the pop-up before leaving the page (Equoria-j37s6).
+  useBackClosesDialog(
+    open,
+    React.useCallback(() => setOpen(false), [setOpen])
   );
 
   // Presence keeps the portal subtree mounted for one close-animation frame
