@@ -23,6 +23,7 @@ import logger from '../../../utils/logger.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 import { resultsOfPlayer } from '../rules/playerResults.mjs';
 import { revealNewsLine, traitRevealedType, traitWindowEndedType } from '../../traits/index.mjs';
+import { staffItemRevealedType, staffNewsLine, staffStarGainedType } from '../../staff/index.mjs';
 
 const maxItems = 8;
 // A foal is a horse under game age 3.
@@ -198,6 +199,39 @@ export async function getWhileYouWereGone(req, res) {
     } catch (err) {
       logger.warn('WYAGController: trait news query failed', { error: err.message });
       dataWarnings.push('traitNewsUnavailable');
+    }
+
+    // 3c. Staff news (Equoria-dkqdz): a rider or groom earned a star (the weekly price rises
+    //     from the next payday), or a like or dislike came to light. The settlement wrote these
+    //     Notification rows; they name only what was revealed.
+    try {
+      // A star is the headline, so each kind has its own few lines (one pass writes both
+      // in a single transaction, with the same timestamp).
+      const [stars, reveals] = await Promise.all(
+        [staffStarGainedType, staffItemRevealedType].map(type =>
+          prisma.notification.findMany({
+            where: { userId, type, createdAt: { gte: since } },
+            orderBy: { createdAt: 'desc' },
+            take: 3,
+          }),
+        ),
+      );
+      const staffNews = [...stars, ...reveals];
+      for (const note of staffNews) {
+        const payload = note.payload ?? {};
+        items.push({
+          type: 'staff-news',
+          priority: 2,
+          title: staffNewsLine(note.type, payload),
+          description: '',
+          timestamp: note.createdAt.toISOString(),
+          actionUrl: payload.staffType === 'rider' ? '/riders' : '/grooms',
+          metadata: { notificationId: note.id, staffId: payload.staffId },
+        });
+      }
+    } catch (err) {
+      logger.warn('WYAGController: staff news query failed', { error: err.message });
+      dataWarnings.push('staffNewsUnavailable');
     }
 
     // 4. Club activity — new members joining the player's clubs + club

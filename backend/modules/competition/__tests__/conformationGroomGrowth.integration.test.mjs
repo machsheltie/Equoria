@@ -140,6 +140,14 @@ describe('groom growth through conformation shows (Equoria-xlw03)', () => {
     expect(showsAtLevel).toBe(0);
     expect(items.filter(i => i.revealed)).toHaveLength(3);
 
+    // Equoria-dkqdz: the settlement told the owner, in its own transaction: one star message
+    // with the new price and one per item shown (3).
+    const news = await prisma.notification.findMany({
+      where: { userId: user.id, type: { in: ['staffStarGained', 'staffItemRevealed'] } },
+    });
+    expect(news.filter(n => n.type === 'staffStarGained').map(n => n.payload.weeklyPrice)).toEqual([200]);
+    expect(news.filter(n => n.type === 'staffItemRevealed')).toHaveLength(3);
+
     const res = await call(`/api/v1/grooms/${groom.id}/profile`, token);
     expect(shownLabels(res.body.groom.growth)).toEqual((await labelsOf(items.filter(i => i.revealed))).sort());
   }, 60000);

@@ -27,6 +27,13 @@ export {
   accountLimitRefusal,
   createAccountWithinDeviceLimit,
 } from './services/deviceAccountLimitService.mjs';
+export {
+  finalizeStaffNews,
+  recordStaffGrowthNewsTx,
+  staffItemRevealedType,
+  staffNewsLine,
+  staffStarGainedType,
+} from './services/staffGrowthNews.mjs';
 export { registerQuarantinedShowTools } from './services/quarantinedShowToolsPort.mjs';
 export { registerGroomPayrollRun } from './services/groomPayrollPort.mjs';
 // Equoria-puj1e.3: a steward's horse rename asks the horses module's name rule by port.

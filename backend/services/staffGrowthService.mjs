@@ -27,6 +27,7 @@ import {
 } from '../constants/staffGrowth.mjs';
 import { activeTraitKeys, getTraitDefinition, traitRosterIds } from '../modules/traits/index.mjs';
 import { staffPersonalityLabel } from '../utils/staffPublicView.mjs';
+import { recordStaffGrowthNewsTx } from '../modules/staff/index.mjs';
 
 const staffTables = Object.freeze({
   rider: Object.freeze({
@@ -150,7 +151,8 @@ export async function ensureGrowthProfileTx(tx, staffType, staffId, { random = M
  * @param {number} staffId
  * @param {number} [shows]
  * @param {{ random?: () => number }} [options]
- * @returns {Promise<{ starLevel: string, showsAtLevel: number, levelsGained: string[] }>}
+ * @returns {Promise<{ starLevel: string, showsAtLevel: number, levelsGained: string[], news: Array }>} `news`: the
+ *   notification rows written; hand them to finalizeStaffNews after the commit
  */
 export async function recordStaffShowsTx(tx, staffType, staffId, shows = 1, options = {}) {
   const { random = Math.random } = options;
@@ -164,11 +166,43 @@ export async function recordStaffShowsTx(tx, staffType, staffId, shows = 1, opti
   if (next.starLevel !== profile.starLevel) {
     await tx[t.staff].update({ where: { id: staffId }, data: { starLevel: next.starLevel } });
   }
+  // Equoria-dkqdz: the owner is told of a new star and of each item that just came to light,
+  // in this same transaction. The caller sends the nudge after its commit (finalizeStaffNews).
+  const news = await recordGrowthNewsTx(tx, staffType, staffId, profile, next);
   return {
     starLevel: next.starLevel,
     showsAtLevel: next.showsAtLevel,
     levelsGained: next.levelsGained,
+    news,
   };
+}
+
+/** The news rows for one growth step: a star gained, and every item newly revealed (never a hidden one). */
+async function recordGrowthNewsTx(tx, staffType, staffId, before, after) {
+  const staff = await tx[tablesFor(staffType).staff].findUnique({ where: { id: staffId } });
+  const newlyRevealed = after.items.filter(
+    (item, i) => item.revealed && !before.items[i]?.revealed,
+  );
+  if (!staff?.userId || (after.levelsGained.length === 0 && newlyRevealed.length === 0)) {
+    return [];
+  }
+  const breedIds = newlyRevealed.filter(i => i.kind === 'breed').map(i => i.value);
+  const breeds = breedIds.length
+    ? await tx.breed.findMany({ where: { id: { in: breedIds } }, select: { id: true, name: true } })
+    : [];
+  const breedNames = new Map(breeds.map(b => [b.id, b.name]));
+  const revealed = newlyRevealed
+    .map(item => ({ label: growthItemLabel(item, breedNames), note: growthItemNote(item) }))
+    .filter(item => item.label !== null);
+  return recordStaffGrowthNewsTx(tx, {
+    staffType,
+    staffId,
+    userId: staff.userId,
+    staffName: staffType === 'rider' ? `${staff.firstName} ${staff.lastName}` : staff.name,
+    starLevel: after.starLevel,
+    levelsGained: after.levelsGained,
+    revealed,
+  });
 }
 
 /**

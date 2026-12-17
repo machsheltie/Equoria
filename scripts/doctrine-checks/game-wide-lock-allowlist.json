@@ -853,6 +853,16 @@
       "reason": "recordStaffShowsTx(tx, staffType, staffId, ...): grows one staff member."
     },
     {
+      "name": "recordStaffGrowthNewsTx",
+      "files": ["backend/modules/staff/services/staffGrowthNews.mjs"],
+      "reason": "recordStaffGrowthNewsTx(tx, growth): writes the news notifications for the one staff member (and its one owner) that growth names."
+    },
+    {
+      "name": "finalizeStaffNews",
+      "files": ["backend/modules/staff/services/staffGrowthNews.mjs"],
+      "reason": "finalizeStaffNews(news): sends the real-time nudge and schedules the prune for the one owner of each news row."
+    },
+    {
       "name": "ensureGrowthProfileTx",
       "files": ["backend/services/staffGrowthService.mjs"],
       "reason": "ensureGrowthProfileTx(tx, staffType, staffId): creates or reads one staff member's growth profile."

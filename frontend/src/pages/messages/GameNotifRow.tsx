@@ -19,6 +19,7 @@ import type { GameNotification } from '@/lib/api-client';
 import { formatDate, toValidDate } from '@/lib/formatDate';
 import { GameNotifShell } from './GameNotifShell';
 import { TraitNewsRow } from './TraitNewsRow';
+import { StaffNewsRow } from './StaffNewsRow';
 import '@/styles/seasonalEvents.css';
 import { StarMark } from '@/pages/horse-detail/stud/StarMark';
 
@@ -534,6 +535,9 @@ export const GameNotifRow: React.FC<{ notif: GameNotification }> = ({ notif }) =
     case 'traitRevealed':
     case 'traitWindowEnded':
       return <TraitNewsRow notif={notif} />;
+    case 'staffStarGained':
+    case 'staffItemRevealed':
+      return <StaffNewsRow notif={notif} />;
     default:
       return <UnknownNotifRow notif={notif} />;
   }

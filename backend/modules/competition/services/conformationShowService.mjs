@@ -25,6 +25,7 @@ import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs'
 import { badHealthMessage, hasBadHealth } from '../../../utils/horseHealth.mjs';
 import { checkGroomMayWork } from '../../grooms/index.mjs';
 import { invalidateHorseXpCaches } from '../../horses/index.mjs';
+import { finalizeStaffNews } from '../../staff/index.mjs';
 import { EntryRefusalError } from './entryEligibility.mjs';
 import { ensureGrowthProfileTx } from '../../../services/staffGrowthService.mjs';
 
@@ -312,6 +313,7 @@ async function executeConformationShowRun(showId, { now = new Date(), rng = Math
     }
   }
   await dropHorsePointsCaches(run.results);
+  finalizeStaffNews(run.staffNews);
   return run;
 }
 

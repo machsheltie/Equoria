@@ -64,6 +64,7 @@ import {
 import { createNotification } from '../../../utils/notificationService.mjs';
 import { recordRiddenResultTotals } from '../../../utils/monthlyTotals.mjs';
 import { recordStaffShowsTx } from '../../../services/staffGrowthService.mjs';
+import { finalizeStaffNews } from '../../staff/index.mjs';
 import { invalidateHorseXpCaches, recordHorsePrestigeTx } from '../../horses/index.mjs';
 import { recordShowFailure } from './showFailureLog.mjs';
 
@@ -176,10 +177,8 @@ export async function settleEntryInTx(
         ...(placement === 1 ? { totalWins: { increment: 1 } } : {}),
       },
     });
-    // Owner rulings 2026-10-28 (q160, Equoria-xlw03): each show a rider completes counts
-    // toward its next star level; a level-up reveals hidden items. Same transaction, after
-    // the rider row write above (which holds its lock).
-    await recordStaffShowsTx(tx, 'rider', riderId, 1);
+    // q160 (xlw03): a show counts toward the next star. dkqdz: its news rides on `staged`, sent post-commit.
+    staged.staffNews = (await recordStaffShowsTx(tx, 'rider', riderId, 1)).news;
   }
 
   // Equoria-oey96.4: award horse XP (ALL entrants) + owner XP & a
@@ -212,6 +211,7 @@ export async function settleEntryInTx(
  */
 export async function announceSettledEntry(show, staged, prize) {
   const { horseId, userId, horseName, placement } = staged;
+  finalizeStaffNews(staged.staffNews);
 
   // Equoria-7vhgr: the horse XP routes cache a horse's XP status and history
   // for 60s. The award above has committed, so drop them now and the owner sees

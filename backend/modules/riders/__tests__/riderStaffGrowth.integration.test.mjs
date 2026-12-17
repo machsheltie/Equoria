@@ -270,6 +270,14 @@ describe('rider growth (Equoria-xlw03)', () => {
     expect((await prisma.user.findUnique({ where: { id: user.id } })).money).toBe(moneyBefore);
     expect(hiredStaffFee(row)).toBe(200);
 
+    // Equoria-dkqdz: the settlement told the owner, in its own transaction: one star message
+    // with the new price and one per item shown (3).
+    const news = await prisma.notification.findMany({
+      where: { userId: user.id, type: { in: ['staffStarGained', 'staffItemRevealed'] } },
+    });
+    expect(news.filter(n => n.type === 'staffStarGained').map(n => n.payload.weeklyPrice)).toEqual([200]);
+    expect(news.filter(n => n.type === 'staffItemRevealed')).toHaveLength(3);
+
     const res = await send('get', `/api/v1/riders/${rider.id}/discovery`, token);
     expect(res.body.data.revealedCount).toBe(3);
     expect(shownLabels(res.body.data)).toEqual((await labelsOf(revealedOf(items))).sort());

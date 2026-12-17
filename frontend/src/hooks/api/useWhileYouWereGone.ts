@@ -12,6 +12,7 @@ export interface WYAGItem {
   type:
     | 'competition-result'
     | 'foal-milestone'
+    | 'staff-news'
     | 'message'
     | 'club-activity'
     | 'training-complete'

@@ -62,6 +62,7 @@ function isLongAbsence(lastVisit: string | null): boolean {
 const typeIcons: Record<WYAGItem['type'], React.ReactNode> = {
   'competition-result': <Trophy className="w-4 h-4 text-[var(--gold-primary)]" />,
   'foal-milestone': <Star className="w-4 h-4 text-[var(--status-info)]" />,
+  'staff-news': <Star className="w-4 h-4 text-[var(--gold-primary)]" />,
   message: <MessageCircle className="w-4 h-4 text-[var(--text-primary)]" />,
   'club-activity': <Star className="w-4 h-4 text-[var(--text-muted)]" />,
   'training-complete': <Trophy className="w-4 h-4 text-[var(--status-success)]" />,

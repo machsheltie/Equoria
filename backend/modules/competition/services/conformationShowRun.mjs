@@ -330,9 +330,13 @@ async function settleClass(tx, show, frozen, withdrawn, { now, rng }) {
       showsByGroom.set(f.liveGroomId, (showsByGroom.get(f.liveGroomId) ?? 0) + 1);
     }
   }
+  // Equoria-dkqdz: a new star or a revealed item is news, written here; sent after the commit.
+  const staffNews = [];
   for (const groomId of [...showsByGroom.keys()].sort((a, b) => a - b)) {
     await tx.$queryRaw`SELECT "id" FROM "grooms" WHERE "id" = ${groomId} FOR UPDATE`;
-    await recordStaffShowsTx(tx, 'groom', groomId, showsByGroom.get(groomId));
+    staffNews.push(
+      ...(await recordStaffShowsTx(tx, 'groom', groomId, showsByGroom.get(groomId))).news,
+    );
   }
 
   await tx.show.update({ where: { id: showId }, data: { status: 'completed', executedAt: now } });
@@ -373,7 +377,7 @@ async function settleClass(tx, show, frozen, withdrawn, { now, rng }) {
       breedingValueBoost: after.breedingValueBoost,
     };
   });
-  return { status: 'completed', results };
+  return { status: 'completed', results, staffNews };
 }
 
 /**
@@ -513,7 +517,7 @@ async function runHeldShow(tx, show, { now, rng }) {
  * @param {object} tx
  * @param {object} show - the show row as read before the transaction
  * @param {{ now: Date, rng: () => number }} clock
- * @returns {Promise<{ status: 'completed'|'held', results: Array<object> }>}
+ * @returns {Promise<{ status: 'completed'|'held', results: Array<object>, staffNews?: Array<object> }>}
  */
 export async function runConformationShowTx(tx, show, { now, rng }) {
   if (show.status === 'closed') {
