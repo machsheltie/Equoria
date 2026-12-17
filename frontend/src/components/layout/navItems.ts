@@ -53,6 +53,7 @@ import {
   CalendarDays,
   type LucideIcon,
 } from 'lucide-react';
+import { sortWorldPlaces } from '@/constants/worldPlaces';
 
 export interface NavItem {
   name: string;
@@ -105,7 +106,7 @@ export const navRealms: NavRealm[] = [
     href: '/world',
     Icon: Globe,
     overviewArtwork: '/images/equoriavisitorscenter.webp',
-    items: [
+    items: sortWorldPlaces([
       {
         name: 'Vet Clinic',
         href: '/vet',
@@ -160,7 +161,7 @@ export const navRealms: NavRealm[] = [
         Icon: Scissors,
         artwork: '/assets/art/farrier.webp',
       },
-    ],
+    ]),
   },
   {
     id: 'community',

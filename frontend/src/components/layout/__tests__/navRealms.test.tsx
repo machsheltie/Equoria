@@ -24,14 +24,14 @@ const ruling: Record<string, string[]> = {
   Home: ['Stable', 'Staff', 'Inventory', 'Bank', 'Settings', 'Profile'],
   World: [
     'Vet Clinic',
-    'Farrier',
-    'Tack Shop',
     'Feed Shop',
+    'Tack Shop',
     'Bridleway Clothiers',
     'Training Center',
     'Breeding Specialist',
-    'Premium Shop',
+    'Farrier',
     'Leathersmith',
+    'Premium Shop',
   ],
   Community: [
     'Message Boards',

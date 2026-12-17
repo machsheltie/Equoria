@@ -10,8 +10,9 @@ import React from 'react';
 import { Globe } from 'lucide-react';
 import LocationCard, { type LocationCardProps } from '@/components/common/LocationCard';
 import PageHero from '@/components/layout/PageHero';
+import { sortWorldPlaces } from '@/constants/worldPlaces';
 
-const worldLocations: LocationCardProps[] = [
+const worldLocations: LocationCardProps[] = sortWorldPlaces<LocationCardProps>([
   {
     id: 'vet',
     name: 'Vet Clinic',
@@ -105,7 +106,7 @@ const worldLocations: LocationCardProps[] = [
     href: '/premium-shop',
     paintingGradient: 'var(--world-gradient-premium)',
   },
-];
+]);
 
 const WorldHubPage: React.FC = () => (
   <div className="min-h-screen" data-testid="world-hub-page">
