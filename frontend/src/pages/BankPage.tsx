@@ -25,7 +25,7 @@ import { SectionLoading, ErrorState, InlineError } from '@/components/ui/state';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useAuth } from '@/contexts/AuthContext';
 import { bankApi } from '@/lib/api-client';
-import { useTransactionHistory } from '@/hooks/api/useTransactionHistory';
+import { useTransactionPages } from '@/hooks/api/useTransactionHistory';
 import Currency from '@/components/ui/Currency';
 import { userMessageFor } from '@/lib/http/userMessage';
 
@@ -37,13 +37,21 @@ const BankPage: React.FC = () => {
   const [claiming, setClaiming] = useState(false);
   const [claimError, setClaimError] = useState<string | null>(null);
   const {
-    data: transactionHistory,
+    data: transactionPages,
     isLoading: transactionsLoading,
     isError: transactionsError,
     error: transactionsErrorObj,
-    isSuccess: transactionsLoaded,
     refetch: refetchTransactions,
-  } = useTransactionHistory(user?.id, 1, 20);
+    hasNextPage: hasOlderTransactions,
+    fetchNextPage: fetchOlderTransactions,
+    isFetchingNextPage: fetchingOlderTransactions,
+    isFetchNextPageError: olderTransactionsFailed,
+  } = useTransactionPages(user?.id, 20);
+  // Every loaded page, newest first, as one list.
+  const transactions = transactionPages?.pages.flatMap((page) => page.transactions) ?? [];
+  // Loaded = a first page arrived. A later failed read (older page, refresh)
+  // keeps the rows already on screen and reports at its own button.
+  const transactionsLoaded = transactionPages !== undefined;
 
   // A profile with no balance yet is UNKNOWN, not zero: Currency renders an
   // honest "—" for a non-finite amount (Equoria-bvddn.39). A real 0 stays 0.
@@ -227,7 +235,7 @@ const BankPage: React.FC = () => {
                 state — "No transactions yet" over a failed load is a lie on a
                 financial surface. Retry is wired to refetch; the raw server
                 error text is never rendered (§3 taxonomy). */}
-            {transactionsError && (
+            {transactionsError && !transactionsLoaded && (
               <ErrorState
                 title="Couldn't load transactions"
                 message={`We couldn't load your ledger. ${userMessageFor(transactionsErrorObj).message}`}
@@ -240,7 +248,7 @@ const BankPage: React.FC = () => {
             )}
             {/* EMPTY is reachable ONLY through a successful, genuinely-empty
                 fetch (gated on isSuccess), never on a failed one. */}
-            {transactionsLoaded && (transactionHistory?.transactions.length ?? 0) === 0 && (
+            {transactionsLoaded && transactions.length === 0 && (
               <EmptyState
                 variant="first-use"
                 icon={<Coins className="h-8 w-8" aria-hidden="true" />}
@@ -249,7 +257,7 @@ const BankPage: React.FC = () => {
               />
             )}
             {transactionsLoaded &&
-              transactionHistory?.transactions.map((tx) => (
+              transactions.map((tx) => (
                 <Surface
                   variant="subtle"
                   key={tx.id}
@@ -293,6 +301,24 @@ const BankPage: React.FC = () => {
                   />
                 </Surface>
               ))}
+            {transactionsLoaded && hasOlderTransactions && (
+              <div className="flex flex-col items-start gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void fetchOlderTransactions()}
+                  pending={fetchingOlderTransactions}
+                  data-testid="older-transactions-button"
+                >
+                  Show older
+                </Button>
+                {olderTransactionsFailed && (
+                  <InlineError
+                    message={`We couldn't load older entries. ${userMessageFor(transactionsErrorObj).message}`}
+                  />
+                )}
+              </div>
+            )}
           </div>
         </section>
 

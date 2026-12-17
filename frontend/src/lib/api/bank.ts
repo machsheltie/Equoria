@@ -40,6 +40,8 @@ export interface TransactionHistoryResponse {
   total: number;
   page: number;
   pageSize: number;
+  /** Keyset paging: `nextCursor` asks for the next-older rows (null on the last page). */
+  pageInfo?: { nextCursor: string | null; hasMore: boolean };
 }
 
 export const bankApi = {
@@ -48,5 +50,12 @@ export const bankApi = {
   getTransactions: (page = 1, pageSize = 20) =>
     apiClient.get<TransactionHistoryResponse>(
       `/api/v1/users/transactions?page=${page}&pageSize=${pageSize}`
+    ),
+  /** One newest-first page; pass the previous page's `nextCursor` for the older one. */
+  getTransactionPage: (cursor: string | null, pageSize = 20) =>
+    apiClient.get<TransactionHistoryResponse>(
+      `/api/v1/users/transactions?pageSize=${pageSize}${
+        cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''
+      }`
     ),
 };
