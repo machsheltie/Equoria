@@ -28,7 +28,7 @@ import { groomGrowthBondPoints } from '../../../constants/staffGrowth.mjs';
 import { ensureGrowthProfileTx } from '../../../services/staffGrowthService.mjs';
 import { lockWeeklyTaskPlayerTx, recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 import { groomInteractionSource } from './foalActivityStore.mjs';
-import { gameDayBounds, gameDayIndex } from '../../../utils/gameTime.mjs';
+import { calendarDateDayIndex, gameDayBounds, gameDayIndex } from '../../../utils/gameTime.mjs';
 import { getHorseAgeDays } from '../../../utils/horseAge.mjs';
 import { checkGroomMayWork } from '../rules/groomWorkRules.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
@@ -36,7 +36,7 @@ import {
   accrueStaffFamiliarityTx,
   detectAndRecordFoalMilestonesCore,
 } from '../../horses/index.mjs';
-import { foalActivityLabel, foalCareToday } from './foalCareSchedule.mjs';
+import { foalActivityLabel, foalCareToday, lastFoalDay } from './foalCareSchedule.mjs';
 
 /** The interaction type stored for a horse aged 3 or over (no activity choice). */
 export const adultGroomType = 'groomHorse';
@@ -94,6 +94,27 @@ async function findTodaysInteraction(db, horseId, now) {
 }
 
 /**
+ * The days of life (1..21, birth day = 1) on which the foal has a groom record,
+ * ascending, each once. Every activity counts as a groomed day (Q-DESK-861 A);
+ * this only reads the existing records (Q-DESK-862 A, the 21-day strip).
+ */
+async function findGroomedFoalDays(db, horseId, dateOfBirth) {
+  const interactions = await db.groomInteraction.findMany({
+    where: { foalId: horseId },
+    select: { timestamp: true },
+  });
+  const birthIndex = calendarDateDayIndex(dateOfBirth);
+  const days = new Set();
+  for (const { timestamp } of interactions) {
+    const day = gameDayIndex(timestamp) - birthIndex + 1;
+    if (day >= 1 && day <= lastFoalDay) {
+      days.add(day);
+    }
+  }
+  return [...days].sort((a, b) => a - b);
+}
+
+/**
  * Why the horse cannot be groomed now, or null when it can. Order matters:
  * already groomed, then no groom, then a groom who cannot work.
  */
@@ -128,7 +149,7 @@ function todaysActivityFor(foalCare, todaysInteraction) {
 }
 
 /** Build the CareStatus object (see the care CONTRACT.md). Pure. */
-function buildCareStatus(horse, assignment, todaysInteraction, now) {
+function buildCareStatus(horse, assignment, todaysInteraction, now, groomedDays = []) {
   const refusal = refusalFor(horse, assignment, todaysInteraction);
   const foalCare = foalCareToday(horse.dateOfBirth, now);
   return {
@@ -147,7 +168,7 @@ function buildCareStatus(horse, assignment, todaysInteraction, now) {
         }
       : null,
     foal: foalCare
-      ? { ...foalCare, todaysActivity: todaysActivityFor(foalCare, todaysInteraction) }
+      ? { ...foalCare, groomedDays, todaysActivity: todaysActivityFor(foalCare, todaysInteraction) }
       : null,
   };
 }
@@ -177,11 +198,13 @@ export async function getCareStatus(horseId, now = new Date(), db = prisma) {
   if (!horse) {
     return null;
   }
-  const [assignment, todaysInteraction] = await Promise.all([
+  const isFoal = foalCareToday(horse.dateOfBirth, now) !== null;
+  const [assignment, todaysInteraction, groomedDays] = await Promise.all([
     findPrimaryAssignment(db, horseId, horse.userId),
     findTodaysInteraction(db, horseId, now),
+    isFoal ? findGroomedFoalDays(db, horseId, horse.dateOfBirth) : [],
   ]);
-  return buildCareStatus(horse, assignment, todaysInteraction, now);
+  return buildCareStatus(horse, assignment, todaysInteraction, now, groomedDays);
 }
 
 /**

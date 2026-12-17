@@ -66,6 +66,7 @@ const foalOpen: CareStatus = {
       { id: 'leading', label: 'Leading' },
       { id: 'tyingPractice', label: 'Tying' },
     ],
+    groomedDays: [],
     todaysActivity: null,
   },
 };

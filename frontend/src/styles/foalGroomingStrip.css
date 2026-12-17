@@ -1,0 +1,55 @@
+/**
+ * The foal's 21-day grooming strip (Equoria-iwf1a). A row of small marks over
+ * the Celestial Night tokens: filled gold = groomed, hollow ring = missed,
+ * gold ring = today, faint dot = still to come. Shape carries the meaning, not
+ * colour alone.
+ */
+
+.foal-strip__caption {
+  margin: 0 0 var(--space-2);
+  color: var(--gold-light);
+}
+
+.foal-strip__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.foal-strip__mark {
+  box-sizing: border-box;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+}
+
+.foal-strip__mark--groomed {
+  background: var(--gold-primary);
+  border: 2px solid var(--gold-primary);
+}
+
+.foal-strip__mark--missed {
+  background: transparent;
+  border: 2px solid var(--text-muted);
+}
+
+.foal-strip__mark--today {
+  background: transparent;
+  border: 2px solid var(--gold-light);
+  box-shadow: 0 0 0 3px var(--gold-dim);
+}
+
+.foal-strip__mark--ahead {
+  width: 0.5rem;
+  height: 0.5rem;
+  margin: 0.25rem;
+  background: var(--border-muted);
+}
+
+.foal-strip__legend {
+  margin: 0;
+  color: var(--text-muted);
+}

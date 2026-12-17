@@ -31,6 +31,7 @@ import { gameDayIndex } from '@/lib/gameTime';
 import { horseAgeDays, horseAgeWords, youngHorseDays } from '@/lib/horseAgeWords';
 import CareTeamSection, { VisitorCareTeam } from './CareTeamSection';
 import FoalDevelopmentSection from './FoalDevelopmentSection';
+import FoalGroomingStrip from '@/components/horse/FoalGroomingStrip';
 import { useHorseVisitData } from './horseVisitContext';
 import { InlineError } from '@/components/ui/state';
 import { HealthLevelBar } from '@/components/horse/HealthLevelBar';
@@ -230,6 +231,8 @@ const OverviewTab: React.FC<{
       ) : (
         <CareTeamSection horseId={horseId} onAssignRider={onAssignRider} careDates={care} />
       )}
+
+      {isOwnedFoal && <FoalGroomingStrip horseId={horseId} />}
 
       {isOwnedFoal && <FoalDevelopmentSection development={development} />}
     </div>

@@ -457,6 +457,8 @@ describe('groom horse: foals follow the band schedule', () => {
         { id: 'desensitization', label: 'Desensitization' },
         { id: 'stableExposure', label: 'Stable Life' },
       ],
+      // Equoria-iwf1a (Q-DESK-862 A): the foal block also lists its groomed days; none yet.
+      groomedDays: [],
       todaysActivity: null,
     });
   }, 60000);

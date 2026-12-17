@@ -100,6 +100,7 @@ const openCare: CareStatus = {
       { id: 'confidenceWalk', label: 'Confidence Walk' },
       { id: 'mannersWeaning', label: 'Manners and Weaning Preparation' },
     ],
+    groomedDays: [],
     todaysActivity: null,
   },
 };
@@ -172,6 +173,15 @@ describe('HorseDetailPage for a foal (Equoria-jaeot)', () => {
 
     expect(screen.queryByText(/stress/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/0 days/)).not.toBeInTheDocument();
+  });
+
+  it('shows the 21-day grooming strip with Day N of 21 on the one horse page (Equoria-iwf1a)', async () => {
+    servePage();
+    renderPage();
+
+    const strip = await screen.findByTestId('foal-grooming-strip');
+    expect(await within(strip).findByText('Day 5 of 21')).toBeInTheDocument();
+    expect(within(strip).getAllByRole('listitem')).toHaveLength(21);
   });
 
   it('shows the canonical activity and earned badges on a nine-day-old owner horse page', async () => {

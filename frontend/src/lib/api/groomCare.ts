@@ -32,6 +32,8 @@ export interface CareStatus {
   groom: { id: number; name: string; starLevel?: string } | null;
   foal: {
     day: number;
+    /** Days of life (1..21) with a groom record; every activity counts (Q-DESK-861 A). */
+    groomedDays: number[];
     band: { id: string; label: string; firstDay: number; lastDay: number };
     activities: CareChoice[];
     todaysActivity: CareChoice | null;
