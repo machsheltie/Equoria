@@ -186,3 +186,16 @@
   border: 1px solid var(--glass-border);
   flex: none;
 }
+
+/* First-time setup: the avatar step's own small layouts (Equoria-e31ko.1). */
+.avatar-step__problem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6) 0;
+}
+
+.avatar-step__later {
+  text-align: center;
+}

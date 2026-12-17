@@ -8,7 +8,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { http, HttpResponse, delay } from 'msw';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { server } from '@/test/msw/server';
@@ -166,5 +166,102 @@ describe('first-time setup: a released dressing room (Q-DESK-607)', () => {
     sessionStorage.setItem('equoria-onboarding-step', 'horse');
     renderWizard();
     expect(await screen.findByRole('heading', { name: 'Choose Your Horse' })).toBeInTheDocument();
+  });
+});
+
+function serveClosed() {
+  server.use(
+    http.get(`${base}/api/v1/avatar/catalog`, () =>
+      HttpResponse.json({
+        success: true,
+        message: 'ok',
+        data: { assetRevision: 'none', ready: false },
+      })
+    )
+  );
+}
+
+describe('first-time setup: keyboard focus follows the step', () => {
+  it('welcome -> avatar -> horse: focus lands on each new step heading', async () => {
+    serveReady();
+    const user = userEvent.setup();
+    renderWizard();
+    await user.click(await screen.findByTestId('onboarding-next'));
+    const avatarHeading = await screen.findByRole('heading', { name: 'Who Rides Into Equoria?' });
+    await waitFor(() => expect(avatarHeading).toHaveFocus());
+
+    await user.click(await screen.findByRole('button', { name: 'Continue' }));
+    const horseHeading = await screen.findByRole('heading', { name: 'Choose Your Horse' });
+    await waitFor(() => expect(horseHeading).toHaveFocus());
+  });
+
+  it('the skip path and Choose later move focus the same way', async () => {
+    serveReady();
+    const user = userEvent.setup();
+    renderWizard();
+    await user.click(await screen.findByTestId('onboarding-skip'));
+    const avatarHeading = await screen.findByRole('heading', { name: 'Who Rides Into Equoria?' });
+    await waitFor(() => expect(avatarHeading).toHaveFocus());
+
+    await user.click(screen.getByRole('button', { name: 'Choose later' }));
+    const horseHeading = await screen.findByRole('heading', { name: 'Choose Your Horse' });
+    await waitFor(() => expect(horseHeading).toHaveFocus());
+  });
+
+  it('with the room closed, welcome -> horse still moves focus to the heading', async () => {
+    serveClosed();
+    const user = userEvent.setup();
+    renderWizard();
+    await waitFor(() => expect(screen.getByText('Step 1 of 3')).toBeInTheDocument());
+    await user.click(screen.getByTestId('onboarding-next'));
+    const horseHeading = await screen.findByRole('heading', { name: 'Choose Your Horse' });
+    await waitFor(() => expect(horseHeading).toHaveFocus());
+  });
+});
+
+describe('first-time setup: a saved step from an earlier session', () => {
+  it('a saved legacy number 1 is still the horse step, 2 the last step', async () => {
+    serveReady();
+    sessionStorage.setItem('equoria-onboarding-step', '1');
+    const first = renderWizard();
+    expect(await screen.findByRole('heading', { name: 'Choose Your Horse' })).toBeInTheDocument();
+    first.unmount();
+
+    sessionStorage.setItem('equoria-onboarding-step', '2');
+    renderWizard();
+    expect(await screen.findByRole('heading', { name: "You're Ready!" })).toBeInTheDocument();
+  });
+
+  it('a saved avatar step falls back to the horse step when the room is closed', async () => {
+    serveClosed();
+    sessionStorage.setItem('equoria-onboarding-step', 'avatar');
+    renderWizard();
+    expect(await screen.findByRole('heading', { name: 'Choose Your Horse' })).toBeInTheDocument();
+    expect(screen.queryByTestId('avatar-dressing-room')).not.toBeInTheDocument();
+  });
+
+  it('a saved prototype key such as toString is not a step: it starts at the welcome', async () => {
+    serveClosed();
+    sessionStorage.setItem('equoria-onboarding-step', 'toString');
+    renderWizard();
+    expect(await screen.findByRole('heading', { name: 'Welcome to Equoria' })).toBeInTheDocument();
+  });
+});
+
+describe('first-time setup: Continue before the dressing room answers', () => {
+  it('waits for the answer and still shows the avatar step', async () => {
+    const saved = serveReady();
+    server.use(
+      http.get(`${base}/api/v1/avatar/catalog`, async () => {
+        await delay(300);
+        return HttpResponse.json({ success: true, message: 'ok', data: readyCatalog });
+      })
+    );
+    const user = userEvent.setup();
+    renderWizard();
+    await user.click(await screen.findByTestId('onboarding-next'));
+    expect(await screen.findByTestId('avatar-dressing-room')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Choose Your Horse' })).not.toBeInTheDocument();
+    expect(saved).toEqual([]);
   });
 });

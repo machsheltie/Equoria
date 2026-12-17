@@ -17,7 +17,7 @@
  * navigates to /stable so the tester sees their persisted horse.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, Sparkles, Loader2 } from 'lucide-react';
@@ -37,9 +37,8 @@ import { InlineError } from '@/components/ui/state/InlineError';
 import { horseNameRejection, horseNameRejectionCopy } from '@/lib/horseNamePolicy';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { SectionLoading } from '@/components/ui/state';
-import { AvatarDressingRoom } from '@/components/avatar/AvatarDressingRoom';
-import { useAvatarCatalog, useOwnAvatar } from '@/hooks/api/useAvatar';
-import type { AvatarCatalogReady } from '@/lib/api/avatar';
+import { AvatarStep } from '@/components/avatar/OnboardingAvatarStep';
+import { useAvatarCatalog } from '@/hooks/api/useAvatar';
 
 // ── Step definitions ───────────────────────────────────────────────────────────
 
@@ -241,46 +240,13 @@ const ReadyStep: React.FC<ReadyStepProps> = ({ horseName, breedName, gender }) =
   </div>
 );
 
-// ── Avatar step ────────────────────────────────────────────────────────────────
-
-interface AvatarStepProps {
-  catalog: AvatarCatalogReady;
-  onDone: () => void;
-}
-
-/**
- * The dressing room opens already dressed in the catalog's default look, so the one
- * button on it saves that look and moves on. Nothing here can be wrong enough to trap
- * her: "Choose later" (beside the wizard's other buttons) always goes on.
- */
-const AvatarStep: React.FC<AvatarStepProps> = ({ catalog, onDone }) => {
-  const own = useOwnAvatar(true);
-  if (own.isLoading) return <SectionLoading label="Opening the dressing room" />;
-  if (own.isError || !own.data) {
-    return (
-      <div className="flex flex-col items-center gap-3 py-6">
-        <InlineError message="Couldn't open the dressing room." />
-        <Button type="button" variant="outline" size="sm" onClick={() => void own.refetch()}>
-          Try again
-        </Button>
-      </div>
-    );
-  }
-  return (
-    <AvatarDressingRoom
-      catalog={catalog}
-      own={own.data}
-      compact
-      saveLabel="Continue"
-      onSaved={onDone}
-    />
-  );
-};
-
 // ── OnboardingPage ─────────────────────────────────────────────────────────────
 
 const storageKeyStep = 'equoria-onboarding-step';
 const storageKeyHorse = 'equoria-onboarding-horse';
+
+/** How long a Continue on the welcome waits for the dressing-room answer. */
+const catalogWaitMs = 3000;
 
 const legacyStepIds: StepId[] = ['welcome', 'horse', 'ready'];
 
@@ -288,7 +254,7 @@ const legacyStepIds: StepId[] = ['welcome', 'horse', 'ready'];
 function loadSavedStep(): StepId {
   try {
     const saved = sessionStorage.getItem(storageKeyStep);
-    if (saved && saved in stepCopy) return saved as StepId;
+    if (saved && Object.prototype.hasOwnProperty.call(stepCopy, saved)) return saved as StepId;
     if (saved && /^\d+$/.test(saved)) {
       return legacyStepIds[Math.min(Number(saved), legacyStepIds.length - 1)];
     }
@@ -323,6 +289,14 @@ const OnboardingPage: React.FC = () => {
   // control that failed — not in a toast that disappears while she is still
   // reading it (FRONTEND_ASYNC_STATE_DOCTRINE §3).
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  // A new step unmounts the pressed button: focus moves to the new heading.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const shownStep = useRef<StepId | null>(null);
+
+  // Leaving the welcome before the catalog answers would skip a step about to appear:
+  // she moves on when it answers, or after a short wait so a failing one never holds her.
+  const [leaveQueued, setLeaveQueued] = useState(false);
 
   // Persist step and horse selection to sessionStorage
   function advanceStep(nextStep: StepId) {
@@ -425,8 +399,35 @@ const OnboardingPage: React.FC = () => {
 
   const canProceed = currentId !== 'horse' || isHorseStepComplete;
 
+  useEffect(() => {
+    if (!leaveQueued) return;
+    const go = () => {
+      setLeaveQueued(false);
+      advanceStep(steps[1]);
+    };
+    if (!catalog.isLoading) return go();
+    const timer = setTimeout(go, catalogWaitMs);
+    return () => clearTimeout(timer);
+  }, [leaveQueued, catalog.isLoading]);
+
+  useEffect(() => {
+    if (shownStep.current !== null && shownStep.current !== currentId) {
+      headingRef.current?.focus();
+    }
+    shownStep.current = currentId;
+  }, [currentId]);
+
+  function leaveWelcome() {
+    if (catalog.isLoading) setLeaveQueued(true);
+    else advanceStep(nextId);
+  }
+
   function handleNext() {
     if (!canProceed) return;
+    if (currentId === 'welcome') {
+      leaveWelcome();
+      return;
+    }
 
     // Hold her at the step where the name lives rather than letting her walk two
     // screens forward and be refused at the end of onboarding.
@@ -486,6 +487,8 @@ const OnboardingPage: React.FC = () => {
           {/* Header — matches PageHero title/subtitle styling */}
           <div className="text-center mb-5">
             <h1
+              ref={headingRef}
+              tabIndex={-1}
               className="type-ceremonial-title text-2xl sm:text-3xl text-[var(--gold-400)]"
               style={{
                 textShadow:
@@ -532,7 +535,7 @@ const OnboardingPage: React.FC = () => {
           {/* The avatar step has its own Continue (it saves the look); the wizard's
               button would skip the save, so it is not offered there. */}
           {currentId === 'avatar' ? (
-            <p className="text-center">
+            <p className="avatar-step__later">
               <Button
                 variant="ghost"
                 size="sm"
@@ -581,7 +584,7 @@ const OnboardingPage: React.FC = () => {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => advanceStep(nextId)}
+                onClick={leaveWelcome}
                 data-testid="onboarding-skip"
               >
                 Skip intro

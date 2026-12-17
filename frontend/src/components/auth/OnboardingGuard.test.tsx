@@ -126,6 +126,14 @@ describe('OnboardingGuard (Equoria-bvddn.38)', () => {
     expect(seen).not.toContain('verify-page');
   });
 
+  it('does not redirect a player who has completed onboarding', async () => {
+    stubProfile({ completedOnboarding: true, onboardingStep: 0 });
+    renderAt('/stable');
+
+    await waitFor(() => expect(seen).toContain('stable-page'));
+    expect(screen.queryByTestId('onboarding-page')).not.toBeInTheDocument();
+  });
+
   it('does not redirect a step-1 player', async () => {
     stubProfile({ completedOnboarding: false, onboardingStep: 1 });
     renderAt('/stable');
