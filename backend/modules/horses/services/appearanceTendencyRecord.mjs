@@ -77,7 +77,53 @@ import {
   buildFoundationOrdinaryWhite,
   buildInheritedOrdinaryWhite,
 } from './appearanceMarkingRecord.mjs';
-import { buildFoundationHairBlock, buildInheritedHairBlock } from './appearanceHairModel.mjs';
+import {
+  buildFoundationHairBlock,
+  buildInheritedHairBlock,
+  seededHairRandom,
+} from './appearanceHairModel.mjs';
+
+/**
+ * An existing horse's block (a backfill): a starting horse for the hair model
+ * (no replay of past generations), drawn as a founder around its breed's
+ * sourced priors on a stream seeded by its id, so a dry run and an apply agree
+ * and a rebuild gives the same block.
+ */
+export function buildLegacySeedHairBlock({ horseId, hairPriorScores }) {
+  return buildFoundationHairBlock({
+    hairPriorScores,
+    rng: seededHairRandom(horseId, 'legacySeed'),
+  });
+}
+
+/** The problems-list code that tells a record its hair block is stored quarantined. */
+export const hairQuarantineProblemCode = 'hairBlockQuarantined';
+
+/**
+ * The record-level problems entry for a quarantined hair block (the block keeps
+ * its own reasons; the record's list is told too, so a read of the record
+ * alone shows it). Null for a current block. Codes only, never a value.
+ */
+export function hairQuarantineProblem(hair) {
+  if (hair?.status !== 'quarantined') {
+    return null;
+  }
+  const reasons = [...new Set((hair.problems ?? []).map(problem => problem?.code).filter(Boolean))];
+  return { code: hairQuarantineProblemCode, reasons };
+}
+
+/**
+ * A stored record with its hair block replaced and its problems list matching
+ * the block: any old hair entry is dropped and a quarantined block adds its
+ * own. Everything else in the record is kept exactly.
+ */
+export function withHairBlock(record, hair) {
+  const entry = hairQuarantineProblem(hair);
+  const kept = (record.problems ?? []).filter(
+    problem => problem?.code !== hairQuarantineProblemCode,
+  );
+  return { ...record, hair, problems: entry ? [...kept, entry] : kept };
+}
 
 // The reading half lives in appearanceTendencyRecordReader.mjs (Equoria-8xxnf.16
 // split); it is re-exported here so callers keep one import.
@@ -101,7 +147,8 @@ function currentRecord(kind, values, pigment, white, hair) {
     status: 'current',
     values,
     provenance: { kind },
-    problems: [],
+    // A quarantined hair block is recorded here too (Equoria-8xxnf.33).
+    problems: [hairQuarantineProblem(hair)].filter(Boolean),
     ...(pigment && { pigment }),
     ...(white && { ordinaryWhite: white.ordinaryWhite }),
     ...(white?.development && { development: white.development }),
