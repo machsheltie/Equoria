@@ -1,3 +1,6 @@
+-- White markings (Equoria-hbh7r, Q-DESK-783 A): the Czech mother-book standard allows only limited face and limb white, so face white went one small
+-- step lower (72% -> 67%: none 0.28 -> 0.33, blaze 0.16 -> 0.11, the other face types kept) and the per-leg chance 0.45 -> 0.40; the leg type mix, the
+-- cap of four legs and the colors are unchanged.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Kinsky horse', 'Eventing', $json${
   "allowedAlleles": {
@@ -44,8 +47,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.28, "star": 0.26, "strip": 0.16, "blaze": 0.16, "snip": 0.14},
-    "legsGeneralProbability": 0.45,
+    "face": {"none": 0.33, "star": 0.26, "strip": 0.16, "blaze": 0.11, "snip": 0.14},
+    "legsGeneralProbability": 0.40,
     "legSpecificProbabilities": {
       "coronet": 0.26, "pastern": 0.27, "sock": 0.25, "stocking": 0.22
     },
