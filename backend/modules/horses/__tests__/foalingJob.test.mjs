@@ -71,6 +71,7 @@ async function createMareSirePair({
   pregnancySireId = null,
   damName = 'B5Dam',
   sireName = 'B5Sire',
+  damCare = {}, // the dam's vet and feed dates: her health at foaling (q367)
 }) {
   const fiveYearsAgo = gameCalendarDate(new Date(), -5 * 365);
   const sire = await prisma.horse.create({
@@ -98,6 +99,7 @@ async function createMareSirePair({
       inFoalSinceDate,
       pregnancySireId: pregnancySireId ?? sire.id,
       pregnancyFeedingsByTier,
+      ...damCare,
     }),
   });
   return { sire, dam };
@@ -297,9 +299,10 @@ describe('runFoalingJob (B5)', () => {
     expect(epi.negative).toEqual([]);
   });
 
-  // Owner ruling 2026-12-04 (Equoria-6euf8 / BF-13): high-tier feedings raise
-  // feedQuality (>= 80 -> well-kept mare Stage 1 resilient) and boost inheriting
-  // parents' positive traits (0..+20%).
+  // Owner ruling 2026-12-04 (Equoria-6euf8 / BF-13): high-tier feedings boost inheriting
+  // parents' positive traits (0..+20%). Owner ruling q367 (Equoria-y1jo2): the well-kept
+  // mare Stage 1 resilient roll reads the dam's health at foaling, not that feed (old
+  // contract: feedQuality >= 80 from the elite feedings).
   it('positive bonus roll: high-tier feedings + traitRng=0 yields well-kept-mare resilient (hidden)', async () => {
     const user = await createUser('posroll');
     createdUserIds.push(user.id);
@@ -308,7 +311,9 @@ describe('runFoalingJob (B5)', () => {
       userId: user.id,
       breedId,
       inFoalSinceDate: new Date(Date.now() - 8 * dayMs),
-      pregnancyFeedingsByTier: { elite: 7 }, // feedQuality = 100 >= 80, positiveChance = 20%
+      pregnancyFeedingsByTier: { elite: 7 }, // positiveChance = 20%
+      // q367: the dam is well kept (Excellent health at foaling), which is what makes the roll run.
+      damCare: { lastVettedDate: gameCalendarDate(new Date(), 0), lastFedDate: new Date() },
     });
 
     const result = await runFoalingJob({ rng: () => 0, traitRng: () => 0 });

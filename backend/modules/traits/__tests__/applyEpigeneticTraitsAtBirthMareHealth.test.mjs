@@ -88,14 +88,15 @@ describe('no stress in the foal trait pipeline', () => {
     }
   });
 
-  it('a calm-or-not mare does not matter: well-kept-mare feed alone decides resilient (q175)', () => {
+  // q367: old contract named the mare's feed (feedQuality 85) as what decided resilient; it is her health now.
+  it('a calm-or-not mare does not matter: the well-kept mare health alone decides resilient (q175, q367)', () => {
     const born = stress =>
       SEEDS.map(seed =>
         applyEpigeneticTraitsAtBirth({
           mare: { id: 1, name: 'Mare', bondScore: 50, stressLevel: stress },
           stressLevel: stress,
           lineage: [],
-          feedQuality: 85,
+          mareHealthGrade: 'veryGood',
           seed,
         }),
       );

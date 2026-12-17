@@ -11,7 +11,7 @@
  *      never boosting negative traits, and keeping inherited hidden traits inert.
  *   2. Feeding all 7 gestation days grants 0%/1%/2%/3%/4% average extra inherited
  *      foal birth stat boost; ANY missed day forfeits the stat boost (0%).
- *   3. No bonus without feeding (unfed mare gets 0 feedQuality, 0 trait boost,
+ *   3. No bonus without feeding (unfed mare gets 0 trait boost,
  *      0 stat boost).
  *   4. `fragile` comes STRICTLY from inbreeding only — never from missed feeds.
  */
@@ -150,7 +150,10 @@ describe('Equoria-6euf8: pregnant mare feed coverage improves foal traits and bi
     const unfedEpi = unfedResult.foal.epigeneticModifiers;
     expect(unfedEpi.positive).not.toContain('brave');
     expect(unfedEpi.hidden).not.toContain('curious');
-    expect(unfedResult.breedingAnalysis.feedQuality).toBe(0);
+    // Old contract: breedingAnalysis.feedQuality was 0 for an unfed mare. q367 (Equoria-y1jo2) removed
+    // the field (nothing read it; the Resilient roll reads mare health), so pin the bonuses it stood for.
+    expect(unfedResult.breedingAnalysis.pregnancyBonus.positiveChance).toBe(0);
+    expect(unfedResult.breedingAnalysis.pregnancyBonus.birthStatBoostPct).toBe(0);
   });
 
   it('Option A 7-day average coverage: 5× Elite + 2 missed days yields +14.29% trait boost (39.29% total) and 0% stat boost', async () => {

@@ -65,9 +65,11 @@ describe('applyEpigeneticTraitsAtBirth — return shape', () => {
 // ---------------------------------------------------------------------------
 // Feed conditions
 // ---------------------------------------------------------------------------
-// Owner ruling 2026-10-28 (q175): a well-kept mare (feedQuality >= 80) gives a 10%
-// Resilient chance (bible 08). Old contract: 75% Resilient + 60% People Trusting, so
-// these used unseeded retry loops; at 10% they are seeded to stay deterministic.
+// Owner ruling 2026-10-28 (q175): a well-kept mare gives a 10% Resilient chance
+// (bible 08). Old contract: 75% Resilient + 60% People Trusting, so these used unseeded
+// retry loops; at 10% they are seeded to stay deterministic.
+// Owner ruling q367 (Equoria-y1jo2): well kept now means her health at foaling is Excellent
+// or Very Good (mareHealthGrade). Old contract: feedQuality >= 80 from pregnancy feed.
 describe('applyEpigeneticTraitsAtBirth — feed conditions', () => {
   it('a well-kept mare grants a positive trait for some seeds', () => {
     let foundPositive = false;
@@ -75,7 +77,7 @@ describe('applyEpigeneticTraitsAtBirth — feed conditions', () => {
       const result = applyEpigeneticTraitsAtBirth({
         mare: baseMare(),
         lineage: emptyLineage(),
-        feedQuality: 90,
+        mareHealthGrade: 'veryGood',
         seed: i,
       });
       if (carried(result).length > 0) {
@@ -92,7 +94,7 @@ describe('applyEpigeneticTraitsAtBirth — feed conditions', () => {
       const result = applyEpigeneticTraitsAtBirth({
         mare: baseMare(),
         lineage: emptyLineage(),
-        feedQuality: 100,
+        mareHealthGrade: 'veryGood',
         seed: i,
       });
       if (carried(result).includes('resilient')) {
@@ -423,13 +425,14 @@ describe('applyEpigeneticTraitsAtBirth — condition coverage (merged from legac
   // bonus names only Resilient, so a well-kept mare never gives People Trusting.
   it('never assigns peopleTrusting from a well-kept mare', () => {
     const mare = {};
-    expect(traitAppears(seed => applyEpigeneticTraitsAtBirth({ mare, feedQuality: 80, seed }), 'peopleTrusting')).toBe(
-      false,
-    );
+    expect(
+      traitAppears(seed => applyEpigeneticTraitsAtBirth({ mare, mareHealthGrade: 'veryGood', seed }), 'peopleTrusting'),
+    ).toBe(false);
   });
 
-  it('does not assign positive traits with poor feed quality (deterministic)', () => {
-    const result = applyEpigeneticTraitsAtBirth({ mare: {}, feedQuality: 60 });
+  // q367: old contract "feedQuality 60 is below the well-kept threshold"; now a Good mare is.
+  it('does not assign positive traits for a mare below Very Good health (deterministic)', () => {
+    const result = applyEpigeneticTraitsAtBirth({ mare: {}, mareHealthGrade: 'good' });
     expect(carried(result)).not.toContain('resilient');
     expect(carried(result)).not.toContain('peopleTrusting');
   });

@@ -33,7 +33,7 @@ describe('§A Stage-0 inheritance — parent traits can be inherited', () => {
     const r = applyEpigeneticTraitsAtBirth({
       mare: goodMare,
       lineage: [],
-      feedQuality: 90,
+      mareHealthGrade: 'veryGood',
       seed: 1,
     });
     expect(Array.isArray(r.positive)).toBe(true);
@@ -47,7 +47,7 @@ describe('§A Stage-0 inheritance — parent traits can be inherited', () => {
       const r = applyEpigeneticTraitsAtBirth({
         mare: goodMare,
         lineage: [],
-        feedQuality: 90,
+        mareHealthGrade: 'veryGood',
         damTraits: ['confident'],
         sireTraits: ['eagerLearner'],
         seed,
@@ -91,7 +91,7 @@ describe('visibility (q98) — an inherited trait follows the parent, never a ro
       const r = applyEpigeneticTraitsAtBirth({
         mare: goodMare,
         lineage: [],
-        feedQuality: 90,
+        mareHealthGrade: 'veryGood',
         damTraits: ['heart'],
         sireTraits: ['heart'],
         seed,
@@ -108,7 +108,7 @@ describe('visibility (q98) — an inherited trait follows the parent, never a ro
       const r = applyEpigeneticTraitsAtBirth({
         mare: goodMare,
         lineage: [],
-        feedQuality: 90,
+        mareHealthGrade: 'veryGood',
         damTraits: ['heart'],
         sireTraits: ['heart'],
         parentActiveTraits: ['heart'],

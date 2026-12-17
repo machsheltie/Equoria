@@ -285,7 +285,7 @@ describe('🐎 INTEGRATION: Complete Horse Breeding Workflow', () => {
     const epigeneticTraits = applyEpigeneticTraitsAtBirth({
       mare: {},
       lineage,
-      feedQuality: 85, // Premium feed
+      mareHealthGrade: 'veryGood', // a well-kept mare (q367: her health, not her feed)
     });
 
     // Update foal with epigenetic traits

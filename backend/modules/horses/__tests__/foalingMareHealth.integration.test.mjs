@@ -126,37 +126,65 @@ describe('negative-trait multiplier by mare health at foaling (Equoria-w4ivy, Eq
     expect(breedingAnalysis.negativeRollMultiplier).toBe(1);
   });
 
-  // Old contract (Equoria-26egc): assessFeedQualityFromMare derived feedQuality from health grade + bond.
-  // Owner ruling 2026-12-04 (Equoria-6euf8 / BRE-07): assessFeedQualityFromMare deleted;
-  // foaling reads ONLY canonical horseHealthGrade + real pregnancyFeedingsByTier.
-  it('derives breedingAnalysis.feedQuality strictly from real pregnancyFeedingsByTier (BRE-07 / Equoria-6euf8)', async () => {
-    const unfedExcellentDam = await pregnantMare('fq-unfed', {
-      lastVettedDate: vettedDaysAgo(0),
-      lastFedDate: new Date(),
-      pregnancyFeedingsByTier: {},
-    });
-    const basicDam = await pregnantMare('fq-basic', {
-      lastVettedDate: vettedDaysAgo(0),
-      lastFedDate: new Date(),
-      pregnancyFeedingsByTier: { basic: 7 },
-    });
-    const eliteDam = await pregnantMare('fq-elite', {
-      lastVettedDate: vettedDaysAgo(29),
-      lastFedDate: new Date(),
-      pregnancyFeedingsByTier: { elite: 7 },
+  // Old contract (Equoria-26egc, then Equoria-6euf8 / BRE-07): breedingAnalysis.feedQuality
+  // reported the pregnancy feed score (0 unfed, 60 Basic, 100 Elite) and the 10% Resilient roll
+  // ran only when that score was 80 or more, so a Basic-fed Very Good mare never rolled and a
+  // premium-fed Fair mare did.
+  // Owner ruling q367 (Desk, 2026-11-23; Equoria-y1jo2): the roll reads the mare's health at
+  // foaling, not her feed. Nothing else read feedQuality, so it left breedingAnalysis and this
+  // block now pins the new rule.
+  describe('10% Resilient roll reads the mare health at foaling, not pregnancy feed (q367, Equoria-y1jo2)', () => {
+    // traitRng 0.05 is under the 10% chance: every roll that runs succeeds. The parents carry
+    // no traits and the pair is not inbred, so Resilient (hidden: no parent shows it) is the only
+    // trait a foal can be born with and it appears exactly when the roll ran.
+    const resilientRoll = { traitRng: () => 0.05 };
+    const bornTraits = res => {
+      const m = res.foal.epigeneticModifiers;
+      return [...(m.positive || []), ...(m.negative || []), ...(m.hidden || []), ...(m.dormant || [])];
+    };
+
+    it.each([
+      ['Excellent, unfed', 'excellent', 0, {}],
+      ['Very Good, fed Basic', 'veryGood', 10, { basic: 7 }],
+      ['Excellent, fed Basic', 'excellent', 0, { basic: 7 }],
+    ])('a %s mare can produce Resilient', async (label, grade, vetDays, feedings) => {
+      const dam = await pregnantMare(`res-yes-${grade}-${Object.keys(feedings)[0] ?? 'none'}`, {
+        lastVettedDate: vettedDaysAgo(vetDays),
+        lastFedDate: new Date(),
+        pregnancyFeedingsByTier: feedings,
+      });
+      const res = await foalWith(dam.id, resilientRoll);
+      expect(res.breedingAnalysis.damHealthGrade).toBe(grade);
+      expect(bornTraits(res)).toContain('resilient');
     });
 
-    const [unfedRes, basicRes, eliteRes] = await Promise.all([
-      foalWith(unfedExcellentDam.id),
-      foalWith(basicDam.id),
-      foalWith(eliteDam.id),
-    ]);
+    it.each([
+      ['Good, fed Elite', 'good', 17, { elite: 7 }],
+      ['Fair, fed Elite', 'fair', 22, { elite: 7 }],
+      ['Bad, fed Elite', 'bad', 29, { elite: 7 }],
+      ['Good, fed Performance Plus', 'good', 17, { performancePlus: 7 }],
+    ])('a %s mare cannot', async (label, grade, vetDays, feedings) => {
+      const dam = await pregnantMare(`res-no-${grade}-${Object.keys(feedings)[0]}`, {
+        lastVettedDate: vettedDaysAgo(vetDays),
+        lastFedDate: new Date(),
+        pregnancyFeedingsByTier: feedings,
+      });
+      const res = await foalWith(dam.id, resilientRoll);
+      expect(res.breedingAnalysis.damHealthGrade).toBe(grade);
+      expect(bornTraits(res)).not.toContain('resilient');
+    });
 
-    expect(unfedRes.breedingAnalysis.damHealthGrade).toBe('excellent');
-    expect(unfedRes.breedingAnalysis.feedQuality).toBe(0);
-    expect(basicRes.breedingAnalysis.feedQuality).toBe(60);
-    expect(eliteRes.breedingAnalysis.damHealthGrade).toBe('bad');
-    expect(eliteRes.breedingAnalysis.feedQuality).toBe(100);
+    it('pregnancy feed still drives its own bonuses: Elite feed keeps its 20% positive chance and 4% stat boost on a Good mare', async () => {
+      const dam = await pregnantMare('res-feed-bonus', {
+        lastVettedDate: vettedDaysAgo(17),
+        lastFedDate: new Date(),
+        pregnancyFeedingsByTier: { elite: 7 },
+      });
+      const res = await foalWith(dam.id, { ...resilientRoll, positiveTraitChance: undefined });
+      expect(res.breedingAnalysis.pregnancyBonus.positiveChance).toBe(20);
+      expect(res.breedingAnalysis.pregnancyBonus.birthStatBoostPct).toBe(4);
+      expect(res.breedingAnalysis.feedQuality).toBeUndefined();
+    });
   });
 });
 

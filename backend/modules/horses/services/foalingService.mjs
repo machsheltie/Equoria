@@ -206,7 +206,6 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
   const lineage = await gatherLineage(sireId, damId, 3);
   const inbreeding = await resolveFoalInbreeding({ sireId, damId });
   const pregnancyNutrition = calculatePregnancyEpigeneticChances(dam.pregnancyFeedingsByTier);
-  const feedQuality = pregnancyNutrition.feedQuality;
   const rawOverrideChance =
     options.positiveTraitChance !== undefined ? Number(options.positiveTraitChance) : Number.NaN;
   const positiveChance =
@@ -230,7 +229,7 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
   const epigeneticTraits = applyEpigeneticTraitsAtBirth({
     mare: mareStats,
     lineage: inbreeding.fragileWindowAppearances, // repeats show (BRE-04), nothing behind them (Q-DESK-819 A)
-    feedQuality,
+    mareHealthGrade: damHealthGrade, // the 10% Resilient roll reads her health, not her feed (q367)
     negativeRollMultiplier,
     positiveInheritanceBonus: positiveChance / 100,
     sireTraits,
@@ -472,7 +471,6 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
     foal: newFoal,
     appliedTraits: { positive: positiveTraits, negative: negativeTraits },
     breedingAnalysis: {
-      feedQuality,
       lineageCount: lineage.length,
       pregnancyBonus: {
         positiveChance,

@@ -11,9 +11,12 @@
  *     roll; both parents carrying it is one 25% roll for each parent, so about
  *     43.75% overall. The flat rate replaced the rarity- and dam-bond-adjusted
  *     rates (common 50%, rare 15%, legendary 5%, otherwise 40%).
- *   Stage 1 — well-kept mare (feedQuality >= 80) → 10% resilient (bible 08
- *     numbers, owner ruling 2026-10-28 q175). Replaced the unruled 75% resilient
- *     + 60% peopleTrusting bonus.
+ *   Stage 1 — well-kept mare (her health at foaling is Excellent or Very Good)
+ *     → 10% resilient (bible 08 numbers, owner ruling 2026-10-28 q175; the
+ *     condition is her health grade, not her pregnancy feed, owner ruling q367,
+ *     Equoria-y1jo2). Replaced the unruled 75% resilient + 60% peopleTrusting
+ *     bonus. Pregnancy feed does not touch this roll: it drives only the
+ *     positive-inheritance bonus and the birth stat boost (BF-13).
  *   Stage 2 — inbreeding → fragile: +5% per duplicate ancestor within three
  *     generations (bible 08; owner rulings BF-13 / BF-13-FINAL 2026-12-04),
  *     with the mare-health multiplier below. `lineage` lists the ancestor
@@ -88,14 +91,14 @@ function makeRng(seed) {
 const inheritanceChance = 0.25;
 
 /**
- * Feed quality from which a mare counts as well kept (unchanged threshold), and the
- * bible 08 chance her foal gets a positive constitution trait: a well-fed mare's foal
- * has ~10% chance of a Resilient / High Immunity-style positive flag (owner ruling
- * 2026-10-28, q175: use the bible numbers). Good feed alone qualifies (owner ruling
- * 2026-10-26); High Immunity is not on the trait roster, so the one
- * roster trait the passage names, Resilient, is the outcome.
+ * A mare is well kept when her overall health at foaling is Excellent or Very Good
+ * (owner ruling q367, Desk 2026-11-23; Equoria-y1jo2), whatever she was fed. The
+ * bible 08 chance her foal gets a positive constitution trait is ~10% Resilient /
+ * High Immunity-style (owner ruling 2026-10-28, q175: use the bible numbers); High
+ * Immunity is not on the trait roster, so the one roster trait the passage names,
+ * Resilient, is the outcome.
  */
-const wellKeptMareFeedQuality = 80;
+const wellKeptMareHealthGrades = new Set(['excellent', 'veryGood']);
 const wellKeptMareResilientChance = 0.1;
 
 /** Fragile chance, in percent, per duplicate ancestor within three generations (BF-13). */
@@ -135,7 +138,9 @@ function stateOnParent(parent, trait) {
  * @param {Object} params.mare - Mare object (bondScore, ...)
  * @param {Array}  params.lineage - ancestor appearances within three generations
  *   (`{ id }`, a horse once per slot it fills, none behind a repeat): the inbreeding count
- * @param {number} params.feedQuality - 0-100
+ * @param {'excellent'|'veryGood'|'good'|'fair'|'bad'} [params.mareHealthGrade] - the mare's
+ *   horseHealthGrade at foaling; only Excellent and Very Good make her well kept (q367).
+ *   Omitted means not well kept.
  * @param {number} [params.negativeRollMultiplier] - mare-health multiplier on every negative roll (default 1)
  * @param {number} [params.positiveInheritanceBonus] - pregnancy feed bonus in [0, 1] added to each positive parent-trait inheritance roll (Equoria-6euf8 / BF-13; default 0)
  * @param {string[]} [params.sireTraits] - sire's epigenetic traits (pos∪neg∪hidden)
@@ -154,7 +159,7 @@ function stateOnParent(parent, trait) {
 export function applyEpigeneticTraitsAtBirth({
   mare,
   lineage,
-  feedQuality,
+  mareHealthGrade,
   negativeRollMultiplier = 1,
   positiveInheritanceBonus = 0,
   sireTraits = [],
@@ -182,12 +187,10 @@ export function applyEpigeneticTraitsAtBirth({
   const addPositive = t => positiveCandidates.add(t);
   const addNegative = t => negativeCandidates.add(t);
 
-  const currentFeedQuality = feedQuality !== undefined ? feedQuality : 50;
-
   // A negative roll's chance, scaled by the mare's health and capped at certainty.
   const negativeChance = chance => Math.min(1, chance * negativeRollMultiplier);
 
-  logger.debug(`[applyEpigeneticTraitsAtBirth] Feed quality: ${currentFeedQuality}`);
+  logger.debug(`[applyEpigeneticTraitsAtBirth] Mare health grade: ${mareHealthGrade}`);
 
   // ── Stage 0 — INHERITANCE (§A) ─────────────────────────────────────────────
   // Keep only roster traits from the incoming parent traits (q117). Each
@@ -252,9 +255,9 @@ export function applyEpigeneticTraitsAtBirth({
     }
   }
 
-  // ── Stage 1 — well-kept mare (bible 08, q175) ─────────────────────────────
+  // ── Stage 1 — well-kept mare (bible 08, q175; health condition q367) ───────
   const prenatal = new Set();
-  if (currentFeedQuality >= wellKeptMareFeedQuality && rng() < wellKeptMareResilientChance) {
+  if (wellKeptMareHealthGrades.has(mareHealthGrade) && rng() < wellKeptMareResilientChance) {
     addPositive('resilient');
     prenatal.add('resilient');
     logger.debug('[applyEpigeneticTraitsAtBirth] Applied resilient (well-kept mare)');

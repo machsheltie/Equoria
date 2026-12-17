@@ -51,8 +51,8 @@ export const pregnancyStatBoostPct = Object.freeze({
 /**
  * Per-feeding nutrition quality score (0-100) by tier. Divided by
  * max(gestationDays, totalFeedings) so unfed mares score 0 and Basic-fed mares
- * score 60 (below the 80 well-kept-mare threshold — no bonus without premium
- * feeding).
+ * score 60. The score no longer decides the Resilient roll: a mare is well kept by
+ * her health at foaling (owner ruling q367, Equoria-y1jo2).
  */
 export const pregnancyFeedQualityScore = Object.freeze({
   basic: 60,

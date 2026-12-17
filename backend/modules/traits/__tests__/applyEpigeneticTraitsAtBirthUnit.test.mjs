@@ -30,11 +30,16 @@ describe('Apply Epigenetic Traits At Birth Unit — Pure Logic Validation', () =
   // Owner ruling 2026-10-28 (q175): a well-kept mare gives a 10% Resilient chance
   // (bible 08). Old contract: 75% Resilient + 60% People Trusting with unseeded
   // retries; at 10% the runs are seeded so the checks stay deterministic.
+  // Owner ruling q367 (Equoria-y1jo2): well kept = health Excellent or Very Good at foaling
+  // (mareHealthGrade). Old contract: pregnancy feedQuality >= 80.
   describe('Well-kept mare → resilient', () => {
     it('assigns resilient trait for a well-kept mare', () => {
       const mare = { id: 1, name: 'Premium Mare' };
       expect(
-        traitAppears(seed => applyEpigeneticTraitsAtBirth({ mare, lineage: [], feedQuality: 85, seed }), 'resilient'),
+        traitAppears(
+          seed => applyEpigeneticTraitsAtBirth({ mare, lineage: [], mareHealthGrade: 'veryGood', seed }),
+          'resilient',
+        ),
       ).toBe(true);
     });
 
@@ -42,7 +47,7 @@ describe('Apply Epigenetic Traits At Birth Unit — Pure Logic Validation', () =
       const mare = { id: 1, name: 'Premium Mare' };
       expect(
         traitAppears(
-          seed => applyEpigeneticTraitsAtBirth({ mare, lineage: [], feedQuality: 80, seed }),
+          seed => applyEpigeneticTraitsAtBirth({ mare, lineage: [], mareHealthGrade: 'veryGood', seed }),
           'peopleTrusting',
         ),
       ).toBe(false);
@@ -50,16 +55,30 @@ describe('Apply Epigenetic Traits At Birth Unit — Pure Logic Validation', () =
 
     it('optimal conditions give resilient and nothing else from feed', () => {
       const mare = { id: 1, name: 'Optimal Mare' };
-      const fn = seed => applyEpigeneticTraitsAtBirth({ mare, lineage: [], feedQuality: 95, seed });
+      const fn = seed => applyEpigeneticTraitsAtBirth({ mare, lineage: [], mareHealthGrade: 'veryGood', seed });
       expect(traitAppears(fn, 'resilient')).toBe(true);
       expect(traitAppears(fn, 'peopleTrusting')).toBe(false);
     });
 
-    it('does not assign positive traits when feed quality is too low', () => {
-      const mare = { id: 1, name: 'Underfed Mare' };
-      const result = applyEpigeneticTraitsAtBirth({ mare, lineage: [], feedQuality: 60 });
-      expect(carried(result)).not.toContain('resilient');
-      expect(carried(result)).not.toContain('peopleTrusting');
+    // Old contract: "when feed quality is too low" (feedQuality 60).
+    it.each(['good', 'fair', 'bad', undefined])('does not assign positive traits when the mare health is %s', grade => {
+      const mare = { id: 1, name: 'Unwell Mare' };
+      const fn = seed => applyEpigeneticTraitsAtBirth({ mare, lineage: [], mareHealthGrade: grade, seed });
+      expect(traitAppears(fn, 'resilient')).toBe(false);
+      expect(traitAppears(fn, 'peopleTrusting')).toBe(false);
+    });
+
+    it.each(['excellent', 'veryGood'])('a mare in %s health can give resilient', grade => {
+      const mare = { id: 1, name: 'Well Mare' };
+      const fn = seed => applyEpigeneticTraitsAtBirth({ mare, lineage: [], mareHealthGrade: grade, seed });
+      expect(traitAppears(fn, 'resilient')).toBe(true);
+    });
+
+    it('pregnancy feedQuality no longer matters: a premium-fed Fair mare never gives resilient', () => {
+      const mare = { id: 1, name: 'Fed But Fair Mare' };
+      const fn = seed =>
+        applyEpigeneticTraitsAtBirth({ mare, lineage: [], mareHealthGrade: 'fair', feedQuality: 100, seed });
+      expect(traitAppears(fn, 'resilient')).toBe(false);
     });
   });
 
@@ -229,7 +248,7 @@ describe('Apply Epigenetic Traits At Birth Unit — Pure Logic Validation', () =
         { id: 1103, name: 'Racing Horse 3', mostCompetedDiscipline: 'Racing' },
         { id: 1104, name: 'Racing Horse 4', mostCompetedDiscipline: 'Racing' },
       ];
-      const fn = seed => applyEpigeneticTraitsAtBirth({ mare, lineage, feedQuality: 85, seed });
+      const fn = seed => applyEpigeneticTraitsAtBirth({ mare, lineage, mareHealthGrade: 'veryGood', seed });
       expect(traitAppears(fn, 'resilient')).toBe(true);
       // Equoria-n7ph5: no lineage affinity at birth. Old contract: true.
       expect(traitAppears(fn, 'disciplineAffinityRacing')).toBe(false);

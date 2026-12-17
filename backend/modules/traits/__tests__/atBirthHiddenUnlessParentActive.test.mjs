@@ -65,8 +65,8 @@ describe('at birth — hidden unless a parent had the trait active and revealed'
     expect(r.positive).not.toContain('eagerLearner');
   });
 
-  it('traits from the birth stages (premium feed) are born hidden', () => {
-    const r = bornCarrying('resilient', { mare, lineage: [], feedQuality: 90 });
+  it('traits from the birth stages (a well-kept mare) are born hidden', () => {
+    const r = bornCarrying('resilient', { mare, lineage: [], mareHealthGrade: 'veryGood' });
     expect(r.hidden).toContain('resilient');
     expect(r.positive).toEqual([]);
     expect(r.negative).toEqual([]);
@@ -74,7 +74,7 @@ describe('at birth — hidden unless a parent had the trait active and revealed'
 
   it('a horse with no parents is born with nothing active, whatever it carries', () => {
     for (let seed = 1; seed <= 50; seed++) {
-      const r = applyEpigeneticTraitsAtBirth({ mare, lineage: [], feedQuality: 90, seed });
+      const r = applyEpigeneticTraitsAtBirth({ mare, lineage: [], mareHealthGrade: 'veryGood', seed });
       expect(r.positive).toEqual([]);
       expect(r.negative).toEqual([]);
     }
@@ -167,7 +167,7 @@ describe('at birth — inherited from a revealed-but-dormant parent (q355)', () 
     const r = applyEpigeneticTraitsAtBirth({
       mare,
       lineage: [],
-      feedQuality: 90,
+      mareHealthGrade: 'veryGood',
       damTraits: ['resilient'],
       damDormantTraits: ['resilient'],
       rng: scripted([0.99, 0.05]),
@@ -285,7 +285,7 @@ describe('at birth — the state follows the parent whose roll passed the trait 
     // Sire's inheritance roll loses (0.99); the well-kept-mare Resilient roll wins (0.05).
     const r = applyEpigeneticTraitsAtBirth(
       parents({
-        feedQuality: 90,
+        mareHealthGrade: 'veryGood',
         sireTraits: ['resilient'],
         sireActive: ['resilient'],
         rng: scripted([0.99, 0.05]),
@@ -299,7 +299,7 @@ describe('at birth — the state follows the parent whose roll passed the trait 
     // Sire (active) loses, dam (hidden) wins, then the well-kept-mare Resilient roll wins too.
     const r = applyEpigeneticTraitsAtBirth(
       parents({
-        feedQuality: 90,
+        mareHealthGrade: 'veryGood',
         sireTraits: ['resilient'],
         damTraits: ['resilient'],
         sireActive: ['resilient'],
