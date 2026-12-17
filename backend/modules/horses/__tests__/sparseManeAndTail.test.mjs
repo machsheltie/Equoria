@@ -8,7 +8,8 @@
  * sparseManeAndTail.integration.test.mjs.
  */
 import { describe, it, expect } from '@jest/globals';
-import { generateMarkings, inheritMarkings, sparseManeTailBreeds } from '../services/markingGenerationService.mjs';
+import { generateMarkings, inheritMarkings } from '../services/markingGenerationService.mjs';
+import { sparseManeTailBreeds } from '../services/sparseManeTail.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const spottedBreeds = ['Appaloosa', 'AraAppaloosa', 'Knabstrupper', 'Colorado Ranger', 'British Spotted Pony'];

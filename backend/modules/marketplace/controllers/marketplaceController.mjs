@@ -419,9 +419,7 @@ export async function buyStoreHorse(req, res) {
     if (!horseName) {
       throw Object.assign(
         new Error('Could not generate a unique horse name after multiple attempts'),
-        {
-          statusCode: 409,
-        },
+        { statusCode: 409 },
       );
     }
 
