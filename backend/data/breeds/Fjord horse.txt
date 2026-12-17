@@ -1,3 +1,6 @@
+-- White markings (Equoria-lzgzb, Q-DESK-783 A): the Norwegian breeding plan accepts no ordinary leg white and, within its scope, only a small forehead star (other face white disqualifies),
+-- so face none went 0.70 -> 0.75 with the disqualified types scaled down (strip 0.06 -> 0.04, blaze 0.03 -> 0.02, snip 0.05 -> 0.03; star 0.16 kept) and the per-leg chance 0.10 -> 0.05.
+-- The leg type mix, the cap of 2 legs and every color are unchanged (no sex rule: Q-DESK-853).
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Fjord horse', 'Combined Driving', $json${
   "allowedAlleles": {
@@ -141,13 +144,13 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "markingBias": {
     "face": {
-      "none": 0.7,
+      "none": 0.75,
       "star": 0.16,
-      "strip": 0.06,
-      "blaze": 0.03,
-      "snip": 0.05
+      "strip": 0.04,
+      "blaze": 0.02,
+      "snip": 0.03
     },
-    "legsGeneralProbability": 0.1,
+    "legsGeneralProbability": 0.05,
     "legSpecificProbabilities": {
       "coronet": 0.45,
       "pastern": 0.3,
