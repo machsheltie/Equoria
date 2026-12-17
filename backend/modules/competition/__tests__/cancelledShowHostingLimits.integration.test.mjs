@@ -19,8 +19,11 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import { releaseShowEscrow } from '../../../__tests__/helpers/releaseShowEscrow.mjs';
 import { createClubShow } from '../shows/clubShowService.mjs';
 import { cancelShowByOwner } from '../shows/showCancelService.mjs';
-import { basicWeeklyShowCreationLimit } from '../rules/showHostingLimits.mjs';
-import { clubWeeklyShowLimit } from '../rules/clubShowRules.mjs';
+
+// Literal weekly limits (owner rulings: basic host 10 a week, club 10 a week),
+// not production constants, so a changed limit fails here loudly.
+const basicWeeklyShowCreationLimit = 10;
+const clubWeeklyShowLimit = 10;
 
 const prefix = 'TestFixture-5lphl';
 const uid = () => randomBytes(5).toString('hex');
@@ -146,8 +149,19 @@ describe('a cancelled show gives its hosting slot back (Q-DESK-818 A)', () => {
 
     await cancelShowByOwner(created[0]);
 
+    // The display count drops by exactly the cancelled show, in step with the limit.
+    const afterCancel = await request(app).get('/api/v1/shows/hosting').set('Authorization', `Bearer ${token}`);
+    expect(afterCancel.status).toBe(200);
+    expect(afterCancel.body.data.hostedThisWeek).toBe(basicWeeklyShowCreationLimit - 1);
+    expect(afterCancel.body.data.weeklyLimit).toBe(basicWeeklyShowCreationLimit);
+
     const again = await createShowRequest({ name: `${prefix}-p-${uid()}`, discipline: 'Dressage', entryFee: 0 });
     expect(again.status).toBe(201);
+
+    // One cancel frees exactly one slot: the freed slot is now used, so the next create is refused.
+    const refusedAgain = await createShowRequest({ name: `${prefix}-p-${uid()}`, discipline: 'Dressage', entryFee: 0 });
+    expect(refusedAgain.status).toBe(409);
+    expect(refusedAgain.body.code).toBe('weeklyShowLimitReached');
   }, 60000);
 
   it("club's weekly limit: a cancelled club show no longer counts", async () => {
