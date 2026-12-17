@@ -1,3 +1,6 @@
+-- Splash White 1 (Q-DESK-681 A, Q-DESK-665 A, Equoria-t2dff): Hauswirth et al. 2012 Table 2 (PLoS Genetics, doi 10.1371/journal.pgen.1002653) and OMIA 000214 record SW1 in typed Trakehners.
+-- That is a known gene in a few registered horses and no breed-wide rate, so one copy SW1/n is about 1 in 200 founders (0.005), never two copies at the start. Splash is a pattern flag on top of any coat.
+-- Gray 0.1, base colors, white markings and every other locus are unchanged (Q-682; Q-DESK-783: nothing shows the markings smaller).
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Trakehner', 'Dressage', $json${
   "allowedAlleles": {
@@ -48,7 +51,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n"
     ],
     "SW_SplashWhite": [
-      "n/n"
+      "n/n",
+      "SW1/n"
     ],
     "LP_LeopardComplex": [
       "lp/lp"
@@ -118,7 +122,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n": 1
     },
     "SW_SplashWhite": {
-      "n/n": 1
+      "n/n": 0.995,
+      "SW1/n": 0.005
     },
     "LP_LeopardComplex": {
       "lp/lp": 1
