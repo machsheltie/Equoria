@@ -40,6 +40,13 @@ import { retirementAgeYears } from '@/lib/horseAgePolicy';
 import type { HorseCardData } from '@/lib/api-client';
 import type { SimpleHorseStats } from '@/lib/api/types';
 import { useCustomBarns } from '@/hooks/api/useCustomBarns';
+import { useRiderAssignments } from '@/hooks/api/useRiders';
+import {
+  RosterFilters,
+  horseMatchesRosterFilters,
+  noRosterFilters,
+  rosterFiltersActive,
+} from '@/components/horse/RosterFilters';
 
 /** Resolve a stat from the horse's flat stat columns — used by list view's top-stat reducer. */
 function getStat(horse: HorseCardData, stat: keyof SimpleHorseStats): number {
@@ -115,6 +122,8 @@ const StableView = () => {
   const { data: horsesData, isLoading, isError, error, refetch } = useHorses();
   const { data: customBarnRoster } = useCustomBarns();
   const { data: profileData } = useProfile();
+  const { data: riderAssignments } = useRiderAssignments();
+  const [rosterFilters, setRosterFilters] = useState(noRosterFilters);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>(() => {
     const stored = localStorage.getItem('stableViewMode');
     return stored === 'grid' || stored === 'list' ? stored : 'grid';
@@ -130,6 +139,10 @@ const StableView = () => {
   const handleClearSearch = () => {
     handleSearchChange('');
     searchInput.current?.focus();
+  };
+  const handleFiltersChange = (next: typeof noRosterFilters) => {
+    setRosterFilters(next);
+    setCurrentPage(1);
   };
   const handleSortChange = (value: string) => {
     setSortOrder(value);
@@ -178,7 +191,8 @@ const StableView = () => {
                 .find((barn) => barn.id === selectedCustomBarnId)
                 ?.horses.some((barnHorse) => barnHorse.id === horse.id) === true
             : getHorseCategory(horse) === activeCategory)) &&
-        (!foldedSearch || foldHorseSearchText(horse.name).includes(foldedSearch))
+        (!foldedSearch || foldHorseSearchText(horse.name).includes(foldedSearch)) &&
+        horseMatchesRosterFilters(horse, rosterFilters, riderAssignments)
     ),
     sortOrder
   );
@@ -209,6 +223,7 @@ const StableView = () => {
     if (!filtered.length) {
       const stableIsEmpty = (horsesData?.length ?? 0) === 0;
       const isAll = activeCategory === 'all';
+      const filtersOn = rosterFiltersActive(rosterFilters);
 
       // Genuinely-empty stable → first-use encouragement (only on the All tab,
       // one gold primary + one secondary action, D-08).
@@ -231,10 +246,22 @@ const StableView = () => {
         <EmptyState
           variant="filtered"
           icon={<Star className="w-8 h-8" />}
-          title={searchTerm ? 'No horses match your search' : `No ${activeCategory} yet`}
-          description={searchTerm ? undefined : 'You have no horses in this category yet.'}
+          title={
+            searchTerm
+              ? 'No horses match your search'
+              : filtersOn
+                ? 'No horses match these filters'
+                : `No ${activeCategory} yet`
+          }
+          description={
+            searchTerm || filtersOn ? undefined : 'You have no horses in this category yet.'
+          }
           secondaryAction={
-            searchTerm ? { label: 'Clear search', onClick: handleClearSearch } : undefined
+            searchTerm
+              ? { label: 'Clear search', onClick: handleClearSearch }
+              : filtersOn
+                ? { label: 'Clear filters', onClick: () => handleFiltersChange(noRosterFilters) }
+                : undefined
           }
         />
       );
@@ -531,6 +558,14 @@ const StableView = () => {
               />
             </label>
           </div>
+        )}
+        {showRosterControls && (
+          <RosterFilters
+            horses={horsesData ?? []}
+            assignments={riderAssignments}
+            filters={rosterFilters}
+            onChange={handleFiltersChange}
+          />
         )}
         <CanonicalTabs tabs={tabs} value={activeCategory} onValueChange={handleCategoryChange} />
         {selectedCustomBarnId !== null && renderHorseList()}
