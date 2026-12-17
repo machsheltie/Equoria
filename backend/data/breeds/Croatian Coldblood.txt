@@ -1,3 +1,6 @@
+-- White markings (Equoria-cjkuq, Q-DESK-783 A): the Croatian breeding program prefers no or small marks and only tolerates larger ones,
+-- so face none went 0.40 -> 0.45 with the white face types scaled down together (star 0.24 -> 0.22, strip 0.16 -> 0.15, blaze 0.10 -> 0.09, snip 0.10 -> 0.09)
+-- and the per-leg chance 0.40 -> 0.35. The leg type mix, the cap of 4 legs and every color are unchanged (no sex rule: Q-DESK-853).
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Croatian Coldblood', 'Pleasure Driving', $json${
   "allowedAlleles": {
@@ -44,8 +47,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.40, "star": 0.24, "strip": 0.16, "blaze": 0.10, "snip": 0.10},
-    "legsGeneralProbability": 0.40,
+    "face": {"none": 0.45, "star": 0.22, "strip": 0.15, "blaze": 0.09, "snip": 0.09},
+    "legsGeneralProbability": 0.35,
     "legSpecificProbabilities": {
       "coronet": 0.30, "pastern": 0.28, "sock": 0.24, "stocking": 0.18
     },
