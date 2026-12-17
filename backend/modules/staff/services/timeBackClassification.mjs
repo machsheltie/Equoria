@@ -121,6 +121,9 @@ export const neverMovedFields = Object.freeze([
   // Equoria-e31ko.1: when a wardrobe piece was granted is a record, never a game clock.
   'AttireEntry.createdAt',
   'HorseXpEvent.timestamp',
+  // Equoria-jyf8c ledger: settledAt only orders a horse's prestige events (streaks); a record, never a game clock.
+  'HorsePrestigeEvent.settledAt',
+  'HorsePrestigeEvent.createdAt',
   'GroomSalaryPayment.paymentDate',
   'GroomSalaryPayment.createdAt',
   'GroomSalaryPayment.updatedAt',

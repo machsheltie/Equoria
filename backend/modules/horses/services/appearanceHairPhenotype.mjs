@@ -8,7 +8,7 @@
  *
  * The look is fixed at birth (owner ruling Q-DESK-643 A): it reads only the
  * horse's hidden hair block (appearanceHairModel.mjs) and its molecular
- * interpretation (appearanceMolecularResolver.mjs output). There is no season,
+ * interpretation (the slice 3 molecular resolver's output). There is no season,
  * age, grooming, breakage, rubbing or clipping input.
  *
  * Molecular overrides, from the evidence in
