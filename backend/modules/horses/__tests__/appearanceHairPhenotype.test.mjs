@@ -236,10 +236,51 @@ describe('player disclosure separates the look, the estimate and the DNA result'
     ]);
     const input = { hairBlock: blockWith(), interpretation: krt25Mare, asOfDate: '2026-12-17', registry };
     expect(playerHairDisclosure({ ...input, colorGeneticsTested: true }).dna).toEqual([
-      { label: 'Curly Coat (KRT25)', value: 'One copy' },
+      { label: 'Curly Coat, fine-haired type', value: 'One copy' },
     ]);
     expect(playerHairDisclosure({ ...input, colorGeneticsTested: false }).dna).toEqual([]);
     expect(playerHairDisclosure({ ...input, colorGeneticsTested: true, asOfDate: undefined }).dna).toEqual([]);
+  });
+
+  it('a DNA row is labelled with an authored name, never the assay name or a gene code', () => {
+    const assayFor = (assayId, targetId, assayName) =>
+      buildAssayEntry(assayId, {
+        provider: 'Example Laboratory',
+        targetId,
+        targetKind: 'directVariant',
+        assayName,
+        firstVerified: '2026-12-01',
+        lastVerified: '2026-12-01',
+        effectiveFrom: '2026-12-01',
+        availability: 'available',
+        source: 'test registry entry',
+      });
+    const registry = createAssayRegistry([
+      assayFor('exampleKrt25Assay', 'CURLY_KRT25', 'Curly Coat (KRT25)'),
+      assayFor('exampleSp6Assay', 'CURLY_SP6', 'Curly Coat (SP6)'),
+      assayFor('exampleBr1Assay', 'MBTPS2_BR1', 'Brindle 1 (MBTPS2 BR1)'),
+    ]);
+    const dna = playerHairDisclosure({
+      hairBlock: blockWith(),
+      interpretation: interpret([
+        ['CURLY_KRT25', 1],
+        ['CURLY_SP6', 2],
+        ['MBTPS2_BR1', 1],
+      ]),
+      colorGeneticsTested: true,
+      asOfDate: '2026-12-17',
+      registry,
+    }).dna;
+    expect(dna).toEqual([
+      { label: 'Curly Coat, fine-haired type', value: 'One copy' },
+      { label: 'Curly Coat, full-haired type', value: 'Two copies' },
+      { label: 'Brindle', value: 'One copy' },
+    ]);
+    const words = JSON.stringify(dna);
+    expect(words).not.toMatch(/[0-9]/);
+    for (const code of ['krt25', 'sp6', 'br1', 'mbtps2', 'curly_', '(']) {
+      expect(words.toLowerCase()).not.toContain(code);
+    }
   });
 
   it('never carries a number, a trait code name or a genotype in the look or the estimate', () => {

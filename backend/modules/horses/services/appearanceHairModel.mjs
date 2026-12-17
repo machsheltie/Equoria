@@ -349,6 +349,7 @@ const blockKeys = [
   'provenance',
   'problems',
 ];
+const provenanceKeys = ['kind', 'axes'];
 const whorlKeys = ['site', 'vertical', 'lateral', 'direction'];
 const whorlSites = new Set(['forehead', 'crest']);
 const whorlDirections = new Set(['clockwise', 'counterclockwise']);
@@ -513,9 +514,15 @@ function developmentProblems(dev) {
   return [];
 }
 
+/**
+ * Provenance is a closed shape like the block itself: exactly `kind` and
+ * `axes`, so no nested field (a season, a clip) can ride along in it.
+ */
 function provenanceProblems(provenance, status) {
   if (
     !isPlainObject(provenance) ||
+    Object.keys(provenance).length !== provenanceKeys.length ||
+    !provenanceKeys.every(key => Object.hasOwn(provenance, key)) ||
     !kinds.has(provenance.kind) ||
     !isPlainObject(provenance.axes)
   ) {

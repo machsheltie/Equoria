@@ -222,11 +222,15 @@ const confidenceForStrength = {
   low: 'Low',
 };
 
-/** The DNA tests that bear on hair, by registry variant id. */
+/**
+ * The DNA tests that bear on hair, by registry variant id, with the authored
+ * name a player reads on the DNA row. A registry `assayName` carries gene codes
+ * (KRT25, SP6, MBTPS2) and is never shown: players never see code names.
+ */
 const hairDnaTargets = Object.freeze([
-  ['CURLY_KRT25', 'curlyKrt25'],
-  ['CURLY_SP6', 'curlySp6'],
-  ['MBTPS2_BR1', 'brindle'],
+  ['CURLY_KRT25', 'curlyKrt25', 'Curly Coat, fine-haired type'],
+  ['CURLY_SP6', 'curlySp6', 'Curly Coat, full-haired type'],
+  ['MBTPS2_BR1', 'brindle', 'Brindle'],
 ]);
 const copyWords = ['Not found', 'One copy', 'Two copies'];
 
@@ -277,13 +281,13 @@ function dnaOf(interpretation, { asOfDate, population, registry }) {
   }
   const copies = { curlyKrt25: facts.krt25, curlySp6: facts.sp6, brindle: facts.br1 };
   const rows = [];
-  for (const [targetId, fact] of hairDnaTargets) {
+  for (const [targetId, fact, label] of hairDnaTargets) {
     const assay = listAssaysForTarget(targetId, { registry }).find(
       entry =>
         evaluateAssayForDisclosure(entry.assayId, { asOfDate, population, registry }).eligible,
     );
     if (assay) {
-      rows.push({ label: assay.assayName, value: copyWords[Math.min(2, copies[fact])] });
+      rows.push({ label, value: copyWords[Math.min(2, copies[fact])] });
     }
   }
   return rows;

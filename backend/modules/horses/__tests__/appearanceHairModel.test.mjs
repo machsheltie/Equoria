@@ -215,6 +215,23 @@ describe('hair is fixed for life: no season, grooming, breakage, rubbing or clip
     },
   );
 
+  it.each([['season'], ['clipped'], ['groomingState']])(
+    'a stored block whose provenance carries %s is unreadable (provenance is a closed shape)',
+    key => {
+      const read = readHairBlock({ ...block, provenance: { ...block.provenance, [key]: 'winter' } });
+      expect(read.state).toBe('unreadable');
+      expect(read.problems).toContainEqual({ code: 'invalidProvenance' });
+    },
+  );
+
+  it('a quarantined block whose provenance carries an extra field is unreadable too', () => {
+    const quarantined = buildInheritedHairBlock({ sireHair: null, damHair: null, rng: () => 0.5 });
+    expect(readHairBlock(quarantined).state).toBe('quarantined');
+    const read = readHairBlock({ ...quarantined, provenance: { ...quarantined.provenance, season: 'winter' } });
+    expect(read.state).toBe('unreadable');
+    expect(read.problems).toContainEqual({ code: 'invalidProvenance' });
+  });
+
   it('the realized look is read from the block alone; nothing else is an input', () => {
     expect(realizedHairScores.length).toBe(1);
     expect(realizedHairScores(block)).toEqual(realizedHairScores(JSON.parse(JSON.stringify(block))));

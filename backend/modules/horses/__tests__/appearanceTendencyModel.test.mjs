@@ -228,12 +228,14 @@ describe('the records', () => {
       rng: () => 0.5,
     });
     // Equoria-8xxnf.9 adds the pigment block beside the four tendencies, and
-    // Equoria-8xxnf.13 the ordinary-white and development blocks; the rest of
-    // the record is exactly what slice 4 wrote.
-    const { pigment, ordinaryWhite, development, ...slice4 } = built;
+    // Equoria-8xxnf.13 the ordinary-white and development blocks, and
+    // Equoria-8xxnf.16 the hair block; the rest of the record is exactly what
+    // slice 4 wrote.
+    const { pigment, ordinaryWhite, development, hair, ...slice4 } = built;
     expect(slice4).toEqual(record({ bayBlackDistribution: 500, sooty: 420, pangare: 359, flaxen: 380 }));
     expect(pigment.status).toBe('current');
     expect(ordinaryWhite.status).toBe('current');
+    expect(hair.status).toBe('current');
     expect(development.seed).toMatch(/^[0-9a-f]{32}$/);
     expect(readAppearanceTendencyRecord(built).state).toBe('current');
   });
