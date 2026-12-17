@@ -133,10 +133,19 @@ export async function unequipFeedHandler(req, res) {
     const userId = req.user.id;
     const horse = req.horse;
 
-    await prisma.horse.update({
-      where: { id: horse.id },
-      data: { equippedFeedType: null },
+    // Ownership is checked again in the write (Equoria-1jdid), same as equipFeedHandler:
+    // zero rows (a sale landed after requireOwnership's read) is the same 404.
+    const outcome = await prisma.$transaction(async tx => {
+      const { count } = await tx.horse.updateMany({
+        where: { id: horse.id, userId },
+        data: { equippedFeedType: null },
+      });
+      return { status: count === 1 ? 200 : 404 };
     });
+
+    if (outcome.status === 404) {
+      return res.status(404).json({ success: false, message: 'Horse not found', data: null });
+    }
 
     logger.info(
       `[horseFeedController.unequipFeed] User ${userId} unequipped feed on horse ${horse.id}`,
