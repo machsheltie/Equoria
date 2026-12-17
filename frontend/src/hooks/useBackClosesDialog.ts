@@ -18,19 +18,23 @@ interface BackEntry {
 const marker = 'equoriaDialogEntry';
 const stack: BackEntry[] = [];
 let nextId = 1;
-let skipPops = 0;
 let listening = false;
 
-function onPopState() {
-  if (skipPops > 0) {
-    skipPops -= 1;
-    return;
-  }
-  stack.pop()?.close();
+function currentEntryId(): number | undefined {
+  const id = (window.history.state as Record<string, unknown> | null)?.[marker];
+  return typeof id === 'number' ? id : undefined;
 }
 
-function currentEntryId(): unknown {
-  return (window.history.state as Record<string, unknown> | null)?.[marker];
+// Back/Forward landed on an entry: close every dialog opened after it, and step
+// past a marked entry that no open dialog owns (left behind by a navigation).
+function onPopState() {
+  const landed = currentEntryId();
+  const above = stack.filter((e) => e.id > (landed ?? 0));
+  for (const e of above.reverse()) {
+    stack.splice(stack.indexOf(e), 1);
+    e.close();
+  }
+  if (landed !== undefined && !stack.some((e) => e.id === landed)) window.history.back();
 }
 
 export function useBackClosesDialog(open: boolean, close: () => void): void {
@@ -58,14 +62,7 @@ export function useBackClosesDialog(open: boolean, close: () => void): void {
       const at = stack.indexOf(entry);
       if (at === -1) return; // never pushed, or Back already popped it
       stack.splice(at, 1);
-      if (currentEntryId() === entry.id) {
-        skipPops += 1;
-        window.history.back();
-      }
-      if (stack.length === 0 && listening && skipPops === 0) {
-        window.removeEventListener('popstate', onPopState);
-        listening = false;
-      }
+      if (currentEntryId() === entry.id) window.history.back();
     };
   }, [open]);
 }
