@@ -70,7 +70,7 @@ const sealNames = [
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-// Percent of the whole breed, hard-coded (see the header): family share of all founders x shade weight; Seal Brown 7.021 / 7.
+// Percent of the whole breed, hard-coded (see the header): family share of all founders x shade weight; Seal Brown 9.0744 / 7.
 const shadeTargets = [
   { names: ['Light Chestnut'], percent: 1.4925, family: 4.975, own: 0.3, total: 1 },
   { names: ['Red Chestnut'], percent: 1.99, family: 4.975, own: 0.4, total: 1 },
@@ -298,7 +298,7 @@ describe('Retuerta horse coat colors (Equoria-wrgnm)', () => {
     }
   });
 
-  it('rolls the plain coat families at their whole-breed shares (Chestnut 25.5, Bay 44.744, Black 7.735, Seal Brown 7.021)', () => {
+  it('rolls the plain coat families at their whole-breed shares (Chestnut 4.975, Bay 47.6406, Black 37.81, Seal Brown 9.0744)', () => {
     for (const { names, percent, cap } of familyTargets) {
       near(names, percent, cap);
     }
