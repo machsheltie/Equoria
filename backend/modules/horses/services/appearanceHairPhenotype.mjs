@@ -1,0 +1,320 @@
+/**
+ * appearanceHairPhenotype.mjs
+ *
+ * Genetics Equoria-8xxnf.16 (master spec §§4.7, 7.4, 10.2, 16): what a horse's
+ * hair looks like, and what a player may be told about it. Dark until the
+ * cutover (q404, q440, Q-GEN-CUTOVER): no route, controller or live colour
+ * file calls it.
+ *
+ * The look is fixed at birth (owner ruling Q-DESK-643 A): it reads only the
+ * horse's hidden hair block (appearanceHairModel.mjs) and its molecular
+ * interpretation (appearanceMolecularResolver.mjs output). There is no season,
+ * age, grooming, breakage, rubbing or clipping input.
+ *
+ * Molecular overrides, from the evidence in
+ * Equoria-Vault/06_Handoffs/Dot_Tasks/KIT_Phase_and_Hair_Texture_Evidence.md:
+ *   - KRT25 p.R89H (autosomal): one copy makes a curly coat with thinner hair;
+ *     two copies thin the mane, tail and forelock further ("more reduction",
+ *     not tighter curls). KRT25 decides the curl quality when SP6 is also
+ *     present (double heterozygotes looked KRT25-like).
+ *   - SP6 p.G364S (autosomal): one or two copies make a curly coat without the
+ *     KRT25 thinning.
+ *   - Without either, the inherited wave tendency gives a straight or wavy
+ *     coat, never a curly one: there is no generic curly allele, and unexplained
+ *     curly lineages stay on the research watch.
+ *   - BR1 (MBTPS2, X-linked): a mare with one copy shows the striped hair
+ *     texture; a male with the variant, or a mare with two copies, has a sparse
+ *     mane and tail without stripes. The exact stripe field comes from the
+ *     horse's permanent developmental seed, so it never changes and is never
+ *     inherited (§7.4).
+ *   - No Naked Foal or other health outcome (q410).
+ *
+ * Disclosure (q274, q419, Q-GEN-VET-DISPLAY): the look (observation) is always
+ * visible, in authored words. Breeding estimates are Low / Average / High with
+ * a confidence word, and only after the horse's paid Genetic Testing. A DNA
+ * result is shown only after that test and only when the assay registry
+ * allows the assay for disclosure (today none of the hair assays has a dated
+ * provider, so none is shown). Never a number, a genotype, a breed odd or a
+ * code name.
+ */
+
+import {
+  hairTraitDefinitions,
+  readHairBlock,
+  realizedHairScores,
+  seededHairRandom,
+  hairScore,
+} from './appearanceHairModel.mjs';
+import {
+  assayRegistry,
+  evaluateAssayForDisclosure,
+  listAssaysForTarget,
+} from './appearanceAssayRegistry.mjs';
+
+const lengthSteps = ['short', 'medium', 'long', 'veryLong'];
+const densitySteps = ['sparse', 'thin', 'full', 'heavy'];
+
+const stepFor = (score, cuts, steps) => steps[cuts.filter(cut => score >= cut).length];
+const lengthOf = score => stepFor(score, [350, 600, 800], lengthSteps);
+const densityOf = score => stepFor(score, [300, 430, 700], densitySteps);
+const featheringOf = score =>
+  stepFor(score, [550, 700, 850], ['none', 'light', 'moderate', 'heavy']);
+const sheenOf = score => stepFor(score, [650, 850], ['ordinary', 'glossy', 'metallic']);
+
+/** Realized wave score at and above which a coat with no curly gene is wavy. */
+export const wavyCoatScore = 650;
+/** Realized upright-mane score at and above which the mane stands up. */
+export const uprightManeScore = 750;
+
+const stripeRegions = [
+  'neck',
+  'shoulder',
+  'barrel',
+  'hindquarters',
+  'upperForeleg',
+  'upperHindleg',
+];
+
+/**
+ * The exact BR1 stripe field of a developmental seed: 8-14 irregular vertical
+ * bands, each with its body region, place (0-100) and width. The same seed
+ * always gives the same field.
+ *
+ * @param {string} seed
+ * @returns {{ region: string, position: number, width: number }[]}
+ */
+export function brindleStripeField(seed) {
+  const rng = seededHairRandom(seed, 'brindleStripes');
+  const count = 8 + Math.floor(rng() * 7);
+  return Array.from({ length: count }, () => ({
+    region: stripeRegions[Math.floor(rng() * stripeRegions.length)],
+    position: Math.round(rng() * 100),
+    width: 2 + Math.floor(rng() * 5),
+  }));
+}
+
+function copiesOfBr1(interpretation) {
+  const variants = interpretation?.patterns?.brindle?.variants;
+  return Array.isArray(variants)
+    ? variants
+        .filter(entry => entry?.variantId === 'MBTPS2_BR1')
+        .reduce((sum, entry) => sum + (Number.isInteger(entry.copies) ? entry.copies : 0), 0)
+    : 0;
+}
+
+function molecularFacts(interpretation) {
+  const krt25 = interpretation?.hairStructure?.curlyKrt25?.copies;
+  const sp6 = interpretation?.hairStructure?.curlySp6?.copies;
+  const sex = interpretation?.sexChromosomes;
+  if (
+    !Number.isInteger(krt25) ||
+    !Number.isInteger(sp6) ||
+    !['XX', 'XY', 'UNKNOWN'].includes(sex)
+  ) {
+    return null;
+  }
+  return { krt25, sp6, br1: copiesOfBr1(interpretation), sex };
+}
+
+const stepDown = step => densitySteps[Math.max(0, densitySteps.indexOf(step) - 1)];
+
+function brindleEffect({ br1, sex }) {
+  if (br1 === 0) {
+    return 'none';
+  }
+  if (sex === 'XY' || (sex === 'XX' && br1 >= 2)) {
+    return 'sparseManeTail';
+  }
+  return sex === 'XX' ? 'textureStripes' : 'unresolved';
+}
+
+/**
+ * The visible hair of a horse (internal values, not player words). Null when
+ * the hair block is not current. When the molecular interpretation is
+ * missing, the gene-driven parts are null and `molecularStatus` says so.
+ *
+ * @param {{ hairBlock: unknown, interpretation?: object|null }} input
+ * @returns {object|null}
+ */
+export function hairObservation({ hairBlock, interpretation = null }) {
+  const read = readHairBlock(hairBlock);
+  if (read.state !== 'current') {
+    return null;
+  }
+  const scores = realizedHairScores(read.block);
+  const look = {
+    molecularStatus: 'resolved',
+    maneLength: lengthOf(scores.maneLength),
+    tailLength: lengthOf(scores.tailLength),
+    maneDensity: densityOf(scores.maneDensity),
+    tailDensity: densityOf(scores.tailDensity),
+    forelockDensity: densityOf(scores.forelockDensity),
+    feathering: featheringOf(scores.feathering),
+    sheen: sheenOf(scores.hairSheen),
+    uprightMane: scores.uprightManeLiability >= uprightManeScore,
+    coatTexture: null,
+    curlType: null,
+    brindleHair: null,
+    brindleStripes: null,
+    whorls: read.block.development.whorls.map(whorl => ({ ...whorl })),
+  };
+  const facts = molecularFacts(interpretation);
+  if (facts === null) {
+    look.molecularStatus = 'unresolved';
+    return look;
+  }
+  if (facts.krt25 > 0) {
+    look.coatTexture = 'curly';
+    look.curlType = 'krt25Like';
+    for (const part of ['maneDensity', 'tailDensity', 'forelockDensity']) {
+      look[part] = facts.krt25 >= 2 ? 'sparse' : stepDown(look[part]);
+    }
+  } else if (facts.sp6 > 0) {
+    look.coatTexture = 'curly';
+    look.curlType = 'sp6Like';
+  } else {
+    look.coatTexture = scores.hairWave >= wavyCoatScore ? 'wavy' : 'straight';
+  }
+  look.brindleHair = brindleEffect(facts);
+  if (look.brindleHair === 'sparseManeTail') {
+    look.maneDensity = 'sparse';
+    look.tailDensity = 'sparse';
+  } else if (look.brindleHair === 'textureStripes') {
+    look.brindleStripes = brindleStripeField(read.block.development.seed);
+  }
+  return look;
+}
+
+// --- player disclosure -------------------------------------------------------
+
+const lengthWords = {
+  short: 'Short',
+  medium: 'Medium length',
+  long: 'Long',
+  veryLong: 'Very long',
+};
+const densityWords = { sparse: 'sparse', thin: 'thin', full: 'full', heavy: 'thick' };
+const capital = word => word.charAt(0).toUpperCase() + word.slice(1);
+const featheringWords = { none: 'None', light: 'Light', moderate: 'Moderate', heavy: 'Heavy' };
+const textureWords = { straight: 'Straight', wavy: 'Wavy', curly: 'Curly' };
+const sheenWords = { ordinary: 'Ordinary', glossy: 'Glossy', metallic: 'Metallic' };
+const whorlWords = ['One whorl', 'Two whorls', 'Three whorls'];
+
+/** Authored names of the traits a breeding estimate may be shown for. */
+const estimateLabels = Object.freeze({
+  maneLength: 'Mane length',
+  tailLength: 'Tail length',
+  maneDensity: 'Mane thickness',
+  tailDensity: 'Tail thickness',
+  forelockDensity: 'Forelock thickness',
+  feathering: 'Feathering',
+  hairWave: 'Coat wave',
+  uprightManeLiability: 'Upright mane',
+  whorlPosition: 'Whorl height',
+  whorlCount: 'Number of whorls',
+});
+
+const confidenceForStrength = {
+  high: 'High',
+  medium: 'Moderate',
+  mediumLow: 'Moderate',
+  lowMedium: 'Moderate',
+  low: 'Low',
+};
+
+/** The DNA tests that bear on hair, by registry variant id. */
+const hairDnaTargets = Object.freeze([
+  ['CURLY_KRT25', 'curlyKrt25'],
+  ['CURLY_SP6', 'curlySp6'],
+  ['MBTPS2_BR1', 'brindle'],
+]);
+const copyWords = ['Not found', 'One copy', 'Two copies'];
+
+function looksOf(look) {
+  const looks = [
+    { label: 'Mane', value: `${lengthWords[look.maneLength]}, ${densityWords[look.maneDensity]}` },
+    { label: 'Tail', value: `${lengthWords[look.tailLength]}, ${densityWords[look.tailDensity]}` },
+    { label: 'Forelock', value: capital(densityWords[look.forelockDensity]) },
+    { label: 'Feathering', value: featheringWords[look.feathering] },
+  ];
+  if (look.coatTexture !== null) {
+    looks.push({ label: 'Coat texture', value: textureWords[look.coatTexture] });
+  }
+  looks.push(
+    { label: 'Shine', value: sheenWords[look.sheen] },
+    { label: 'Mane carriage', value: look.uprightMane ? 'Stands upright' : 'Lies over' },
+    { label: 'Hair whorls', value: whorlWords[look.whorls.length - 1] },
+  );
+  if (look.brindleHair === 'textureStripes') {
+    looks.push({ label: 'Hair stripes', value: 'Striped coat texture' });
+  }
+  return looks;
+}
+
+function estimatesOf(block) {
+  return hairTraitDefinitions
+    .filter(entry => entry.playerVisibility !== 'observationOnly')
+    .map(entry => {
+      const score = hairScore(block.breedingValues[entry.trait], entry.trait);
+      let value = 'Average';
+      if (score < 400) {
+        value = 'Low';
+      } else if (score > 600) {
+        value = 'High';
+      }
+      const confidence =
+        entry.playerVisibility === 'observationAndCoarseEstimate'
+          ? 'Low'
+          : confidenceForStrength[entry.strength];
+      return { label: estimateLabels[entry.trait], value, confidence };
+    });
+}
+
+function dnaOf(interpretation, { asOfDate, population, registry }) {
+  const facts = molecularFacts(interpretation);
+  if (facts === null) {
+    return [];
+  }
+  const copies = { curlyKrt25: facts.krt25, curlySp6: facts.sp6, brindle: facts.br1 };
+  const rows = [];
+  for (const [targetId, fact] of hairDnaTargets) {
+    const assay = listAssaysForTarget(targetId, { registry }).find(
+      entry =>
+        evaluateAssayForDisclosure(entry.assayId, { asOfDate, population, registry }).eligible,
+    );
+    if (assay) {
+      rows.push({ label: assay.assayName, value: copyWords[Math.min(2, copies[fact])] });
+    }
+  }
+  return rows;
+}
+
+/**
+ * What a player may be told about a horse's hair. `looks` are always given;
+ * `estimates` and `dna` only when `colorGeneticsTested` is true, and `dna` only
+ * for assays the registry allows on `asOfDate` for `population`.
+ *
+ * @param {{ hairBlock: unknown, interpretation?: object|null, colorGeneticsTested?: boolean,
+ *   asOfDate?: string, population?: string, registry?: object }} input
+ * @returns {{ looks: {label: string, value: string}[], estimates: {label: string, value: string,
+ *   confidence: string}[], dna: {label: string, value: string}[] }}
+ */
+export function playerHairDisclosure({
+  hairBlock,
+  interpretation = null,
+  colorGeneticsTested = false,
+  asOfDate,
+  population,
+  registry = assayRegistry,
+}) {
+  const look = hairObservation({ hairBlock, interpretation });
+  if (look === null) {
+    return { looks: [], estimates: [], dna: [] };
+  }
+  const tested = colorGeneticsTested === true;
+  return {
+    looks: looksOf(look),
+    estimates: tested ? estimatesOf(hairBlock) : [],
+    dna: tested ? dnaOf(interpretation, { asOfDate, population, registry }) : [],
+  };
+}

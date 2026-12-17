@@ -1,0 +1,272 @@
+/**
+ * Equoria-8xxnf.16 (master spec §§4.7, 7.4, 10.2, 16; Q-DESK-643 A; q274,
+ * q419, Q-GEN-VET-DISPLAY): the visible hair and what a player may be told.
+ * The molecular calls are read through the real resolver from hand-built
+ * genomes; hair blocks come from the real builder with a constant 0.5 source
+ * (every score 500), then one breeding value is moved to a known score.
+ * Pure, no database.
+ */
+
+import { describe, it, expect } from '@jest/globals';
+import {
+  appearanceGenomeRecordVersion,
+  legacyGenotypeFingerprint,
+  sexChromosomesFor,
+} from '../services/appearanceGenomeRecord.mjs';
+import { createEmptyAppearanceGenome, validateAppearanceGenome } from '../services/appearanceGenome.mjs';
+import { registryCallRepresentation } from '../services/appearanceCallRecord.mjs';
+import { variantRegistry } from '../services/appearanceVariantRegistry.mjs';
+import { resolveAppearanceGenome } from '../services/appearanceMolecularResolver.mjs';
+import { buildAssayEntry, createAssayRegistry } from '../services/appearanceAssayRegistry.mjs';
+import { buildFoundationHairBlock, hairScorePerLatent, hairTraits } from '../services/appearanceHairModel.mjs';
+import { brindleStripeField, hairObservation, playerHairDisclosure } from '../services/appearanceHairPhenotype.mjs';
+
+/** A genome holding unphased calls: [[variantId, dosage], ...]. */
+function genomeWith(calls, sexChromosomes) {
+  const genome = createEmptyAppearanceGenome({ sexChromosomes });
+  for (const [variantId, dosage] of calls) {
+    const call = { variantId, dosage, ...registryCallRepresentation(variantId) };
+    const chromosomeId = variantRegistry[variantId].chromosome;
+    const hemizygous = chromosomeId === 'ECAX' && sexChromosomes === 'XY';
+    genome.chromosomes[chromosomeId] ??= {
+      copies: hemizygous
+        ? [{ copyId: 'X', phasedVariants: [] }]
+        : [
+            { copyId: 'A', phasedVariants: [] },
+            { copyId: 'B', phasedVariants: [] },
+          ],
+      unphasedCalls: [],
+      phaseResolution: 'UNRESOLVED',
+    };
+    genome.chromosomes[chromosomeId].unphasedCalls.push(call);
+  }
+  return genome;
+}
+
+/** The real resolver's interpretation of a hand-built genome. */
+function interpret(calls, sex = 'Mare') {
+  const genome = genomeWith(calls, sexChromosomesFor(sex));
+  expect(validateAppearanceGenome(genome)).toEqual({ valid: true, errors: [] });
+  const colorGenotype = { probe: JSON.stringify(genome) };
+  const stored = {
+    recordVersion: appearanceGenomeRecordVersion,
+    status: 'converted',
+    sourceFingerprint: legacyGenotypeFingerprint(colorGenotype),
+    sexChromosomes: sexChromosomesFor(sex),
+    genome,
+    unresolved: [],
+    reconciliations: [],
+    problems: [],
+  };
+  const result = resolveAppearanceGenome(stored, { colorGenotype, sex });
+  expect(result.status).toBe('resolved');
+  return result.interpretation;
+}
+
+const seed = '0123456789abcdef';
+
+/** A current block at score 500 everywhere, with `scores` moved to the given realized scores. */
+function blockWith(scores = {}) {
+  const block = buildFoundationHairBlock({ rng: () => 0.5 });
+  block.development = { seed, whorls: [{ site: 'forehead', vertical: 0, lateral: 0, direction: 'clockwise' }] };
+  for (const [trait, score] of Object.entries(scores)) {
+    block.breedingValues[trait] = (score - 500) / hairScorePerLatent(trait);
+  }
+  return block;
+}
+
+describe('known hair genes override the quantitative look (spec §10.2)', () => {
+  it('no curly gene: the wave tendency gives straight or wavy, never curly', () => {
+    expect(hairObservation({ hairBlock: blockWith(), interpretation: interpret([]) })).toMatchObject({
+      coatTexture: 'straight',
+      curlType: null,
+      maneDensity: 'full',
+    });
+    const top = hairObservation({ hairBlock: blockWith({ hairWave: 1000 }), interpretation: interpret([]) });
+    expect(top.coatTexture).toBe('wavy');
+  });
+
+  it('one KRT25 copy curls the coat and thins the hair one step; two copies leave it sparse', () => {
+    expect(hairObservation({ hairBlock: blockWith(), interpretation: interpret([['CURLY_KRT25', 1]]) })).toMatchObject({
+      coatTexture: 'curly',
+      curlType: 'krt25Like',
+      maneDensity: 'thin',
+      tailDensity: 'thin',
+      forelockDensity: 'thin',
+    });
+    expect(hairObservation({ hairBlock: blockWith(), interpretation: interpret([['CURLY_KRT25', 2]]) })).toMatchObject({
+      coatTexture: 'curly',
+      maneDensity: 'sparse',
+      tailDensity: 'sparse',
+      forelockDensity: 'sparse',
+    });
+  });
+
+  it('SP6 curls without thinning, one or two copies alike; with KRT25 the coat is KRT25-like', () => {
+    for (const copies of [1, 2]) {
+      expect(
+        hairObservation({ hairBlock: blockWith(), interpretation: interpret([['CURLY_SP6', copies]]) }),
+      ).toMatchObject({
+        coatTexture: 'curly',
+        curlType: 'sp6Like',
+        maneDensity: 'full',
+      });
+    }
+    expect(
+      hairObservation({
+        hairBlock: blockWith(),
+        interpretation: interpret([
+          ['CURLY_KRT25', 1],
+          ['CURLY_SP6', 1],
+        ]),
+      }),
+    ).toMatchObject({ curlType: 'krt25Like', maneDensity: 'thin' });
+  });
+
+  it('BR1: a mare with one copy shows her permanent stripe field', () => {
+    const look = hairObservation({ hairBlock: blockWith(), interpretation: interpret([['MBTPS2_BR1', 1]]) });
+    expect(look.brindleHair).toBe('textureStripes');
+    expect(look.maneDensity).toBe('full');
+    expect(look.brindleStripes).toEqual([
+      { region: 'shoulder', position: 27, width: 2 },
+      { region: 'upperForeleg', position: 94, width: 6 },
+      { region: 'neck', position: 77, width: 2 },
+      { region: 'barrel', position: 57, width: 6 },
+      { region: 'upperHindleg', position: 3, width: 5 },
+      { region: 'neck', position: 87, width: 2 },
+      { region: 'barrel', position: 53, width: 5 },
+      { region: 'barrel', position: 62, width: 4 },
+      { region: 'upperForeleg', position: 6, width: 2 },
+      { region: 'upperHindleg', position: 26, width: 2 },
+      { region: 'barrel', position: 37, width: 2 },
+    ]);
+    expect(brindleStripeField(seed)).toEqual(look.brindleStripes);
+  });
+
+  it('BR1: a male with the variant, or a mare with two copies, has a sparse mane and tail and no stripes', () => {
+    for (const [calls, sex] of [
+      [[['MBTPS2_BR1', 1]], 'Stallion'],
+      [[['MBTPS2_BR1', 2]], 'Mare'],
+    ]) {
+      expect(hairObservation({ hairBlock: blockWith(), interpretation: interpret(calls, sex) })).toMatchObject({
+        brindleHair: 'sparseManeTail',
+        brindleStripes: null,
+        maneDensity: 'sparse',
+        tailDensity: 'sparse',
+        forelockDensity: 'full',
+      });
+    }
+  });
+
+  it('without a molecular interpretation the gene-driven parts stay unresolved, never guessed', () => {
+    expect(hairObservation({ hairBlock: blockWith(), interpretation: null })).toMatchObject({
+      molecularStatus: 'unresolved',
+      coatTexture: null,
+      brindleHair: null,
+    });
+    expect(hairObservation({ hairBlock: undefined, interpretation: interpret([]) })).toBeNull();
+  });
+
+  it('the stored whorl layout is the rendered one', () => {
+    const block = blockWith();
+    expect(hairObservation({ hairBlock: block, interpretation: interpret([]) }).whorls).toEqual(
+      block.development.whorls,
+    );
+  });
+});
+
+describe('player disclosure separates the look, the estimate and the DNA result', () => {
+  const krt25Mare = interpret([['CURLY_KRT25', 1]]);
+  const looks = [
+    { label: 'Mane', value: 'Medium length, thin' },
+    { label: 'Tail', value: 'Medium length, thin' },
+    { label: 'Forelock', value: 'Thin' },
+    { label: 'Feathering', value: 'None' },
+    { label: 'Coat texture', value: 'Curly' },
+    { label: 'Shine', value: 'Ordinary' },
+    { label: 'Mane carriage', value: 'Lies over' },
+    { label: 'Hair whorls', value: 'One whorl' },
+  ];
+
+  it('an untested horse shows its look only', () => {
+    expect(playerHairDisclosure({ hairBlock: blockWith(), interpretation: krt25Mare, asOfDate: '2026-12-17' })).toEqual(
+      {
+        looks,
+        estimates: [],
+        dna: [],
+      },
+    );
+  });
+
+  it('after Genetic Testing: Low / Average / High estimates with a confidence word, and no DNA row while no hair assay has a dated provider', () => {
+    const disclosure = playerHairDisclosure({
+      hairBlock: blockWith({ maneLength: 800, feathering: 200 }),
+      interpretation: krt25Mare,
+      colorGeneticsTested: true,
+      asOfDate: '2026-12-17',
+    });
+    expect(disclosure.estimates).toEqual([
+      { label: 'Mane length', value: 'High', confidence: 'High' },
+      { label: 'Tail length', value: 'Average', confidence: 'Moderate' },
+      { label: 'Mane thickness', value: 'Average', confidence: 'Moderate' },
+      { label: 'Tail thickness', value: 'Average', confidence: 'Low' },
+      { label: 'Forelock thickness', value: 'Average', confidence: 'Moderate' },
+      { label: 'Feathering', value: 'Low', confidence: 'Moderate' },
+      { label: 'Coat wave', value: 'Average', confidence: 'Low' },
+      { label: 'Upright mane', value: 'Average', confidence: 'Moderate' },
+      { label: 'Whorl height', value: 'Average', confidence: 'Moderate' },
+      { label: 'Number of whorls', value: 'Average', confidence: 'Low' },
+    ]);
+    expect(disclosure.dna).toEqual([]);
+  });
+
+  it('a DNA row appears only for an assay the registry allows, after the test', () => {
+    const registry = createAssayRegistry([
+      buildAssayEntry('exampleKrt25Assay', {
+        provider: 'Example Laboratory',
+        targetId: 'CURLY_KRT25',
+        targetKind: 'directVariant',
+        assayName: 'Curly Coat (KRT25)',
+        firstVerified: '2026-12-01',
+        lastVerified: '2026-12-01',
+        effectiveFrom: '2026-12-01',
+        availability: 'available',
+        source: 'test registry entry',
+      }),
+    ]);
+    const input = { hairBlock: blockWith(), interpretation: krt25Mare, asOfDate: '2026-12-17', registry };
+    expect(playerHairDisclosure({ ...input, colorGeneticsTested: true }).dna).toEqual([
+      { label: 'Curly Coat (KRT25)', value: 'One copy' },
+    ]);
+    expect(playerHairDisclosure({ ...input, colorGeneticsTested: false }).dna).toEqual([]);
+    expect(playerHairDisclosure({ ...input, colorGeneticsTested: true, asOfDate: undefined }).dna).toEqual([]);
+  });
+
+  it('never carries a number, a trait code name or a genotype in the look or the estimate', () => {
+    const disclosure = playerHairDisclosure({
+      hairBlock: blockWith(),
+      interpretation: interpret([
+        ['MBTPS2_BR1', 1],
+        ['CURLY_SP6', 1],
+      ]),
+      colorGeneticsTested: true,
+      asOfDate: '2026-12-17',
+    });
+    const words = JSON.stringify([disclosure.looks, disclosure.estimates]);
+    expect(words).not.toMatch(/[0-9]/);
+    // Compound camelCase trait ids are code names; a one-word id such as
+    // feathering is also the authored English word, so it is not checked.
+    for (const code of [
+      ...hairTraits.filter(trait => /[A-Z]/.test(trait)),
+      'krt25',
+      'sp6',
+      'br1',
+      'mbtps2',
+      'textureStripes',
+      'sparseManeTail',
+    ]) {
+      expect(words.toLowerCase()).not.toContain(code.toLowerCase());
+    }
+    expect(disclosure.looks).toContainEqual({ label: 'Hair stripes', value: 'Striped coat texture' });
+  });
+});
