@@ -235,7 +235,10 @@ const BankPage: React.FC = () => {
                 state — "No transactions yet" over a failed load is a lie on a
                 financial surface. Retry is wired to refetch; the raw server
                 error text is never rendered (§3 taxonomy). */}
-            {transactionsError && !transactionsLoaded && (
+            {/* A failed FIRST load, or a failed REFRESH of rows already shown
+                (Equoria-eazaw). A failed older-page read is reported at its own
+                "Show older" button instead, and the rows stay. */}
+            {transactionsError && (!transactionsLoaded || !olderTransactionsFailed) && (
               <ErrorState
                 title="Couldn't load transactions"
                 message={`We couldn't load your ledger. ${userMessageFor(transactionsErrorObj).message}`}
