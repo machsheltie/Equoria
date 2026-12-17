@@ -38,6 +38,12 @@ describe('RiderCareerPanel (Equoria-dea06, q229)', () => {
     expect(screen.getByTestId('milestone-firstWin')).toBeInTheDocument();
   });
 
+  it('shows no legacy contract badge, even at the old wins and prestige thresholds', () => {
+    render(<RiderCareerPanel rider={{ ...rider, totalWins: 60, prestige: 90 }} />);
+    expect(screen.queryByTestId('legacy-contract-badge')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Legacy Contract/i)).not.toBeInTheDocument();
+  });
+
   it('shows no XP progress for a staff member', () => {
     render(<RiderCareerPanel rider={rider} />);
     expect(screen.queryByTestId('xp-progress-bar')).not.toBeInTheDocument();

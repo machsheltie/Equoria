@@ -4,7 +4,6 @@
  * Displays trainer career progression:
  * - Career timeline (weeks served, sessions run)
  * - Retirement status / warnings
- * - Legacy certification eligibility
  * - Career milestones (hired, first session, service, sessions)
  *
  * Mirrors RiderCareerPanel.tsx for the Trainer System.
@@ -12,8 +11,7 @@
  */
 
 import React from 'react';
-import { staffLevelStars } from '@/lib/staffLevels';
-import { Trophy, Clock, AlertTriangle, Star, CheckCircle, Circle } from 'lucide-react';
+import { Trophy, Clock, AlertTriangle, CheckCircle, Circle } from 'lucide-react';
 
 export interface TrainerCareerData {
   id: number;
@@ -30,18 +28,14 @@ export interface TrainerCareerData {
 const mandatoryRetirementWeeks = 80;
 const retirementWarningWeeks = 72; // 8 weeks notice
 
-function calculateRetirementStatus(careerWeeks: number, starLevel: string) {
+function calculateRetirementStatus(careerWeeks: number) {
   const mandatoryRetirement = careerWeeks >= mandatoryRetirementWeeks;
   const isApproachingRetirement = careerWeeks >= retirementWarningWeeks && !mandatoryRetirement;
   const weeksRemaining = mandatoryRetirement ? 0 : mandatoryRetirementWeeks - careerWeeks;
-  // The old "level 7 or above" in stars (owner ruling 2026-10-28, q229: two old
-  // levels per star), i.e. Advanced or Expert.
-  const legacyEligible = staffLevelStars(starLevel) * 2 >= 7;
   return {
     mandatoryRetirement,
     isApproachingRetirement,
     weeksRemaining,
-    legacyEligible,
   };
 }
 
@@ -85,7 +79,7 @@ const TrainerCareerPanel: React.FC<TrainerCareerPanelProps> = ({
   trainer,
   assignmentCount = 0,
 }) => {
-  const retirementStatus = calculateRetirementStatus(trainer.careerWeeks, trainer.starLevel);
+  const retirementStatus = calculateRetirementStatus(trainer.careerWeeks);
   const milestones = buildMilestones(trainer.careerWeeks, trainer.totalSessions);
 
   return (
@@ -104,17 +98,6 @@ const TrainerCareerPanel: React.FC<TrainerCareerPanelProps> = ({
               {retirementStatus.weeksRemaining !== 1 ? 's' : ''}
             </strong>
           </span>
-        </div>
-      )}
-
-      {/* Legacy Badge */}
-      {retirementStatus.legacyEligible && (
-        <div
-          className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[var(--alpha-gold-primary-10)] border border-[var(--alpha-gold-primary-30)] text-sm text-[var(--gold-primary)]"
-          data-testid="legacy-badge"
-        >
-          <Star className="w-4 h-4" />
-          <span>Legacy Certification Eligible</span>
         </div>
       )}
 

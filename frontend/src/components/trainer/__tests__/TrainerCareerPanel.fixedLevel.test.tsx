@@ -38,11 +38,12 @@ describe('TrainerCareerPanel (Equoria-dea06, q229)', () => {
     expect(screen.getByTestId('milestone-firstSession')).toBeInTheDocument();
   });
 
-  it('the legacy badge follows the stars: Advanced and up, not Novice', () => {
+  it('shows no legacy certification badge at any star level', () => {
     const { rerender } = render(<TrainerCareerPanel trainer={trainer} />);
     expect(screen.queryByTestId('legacy-badge')).not.toBeInTheDocument();
     rerender(<TrainerCareerPanel trainer={{ ...trainer, starLevel: 'advanced' }} />);
-    expect(screen.getByTestId('legacy-badge')).toBeInTheDocument();
+    expect(screen.queryByTestId('legacy-badge')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Legacy Certification/i)).not.toBeInTheDocument();
   });
 
   it('shows no XP progress for a staff member', () => {

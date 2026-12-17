@@ -3,19 +3,14 @@
  *
  * Displays rider career progress:
  * - Career timeline (weeks served)
- * - Legacy contract eligibility
  * - Career milestones (hired, first win, wins, years)
  *
  * Mirrors GroomCareerPanel.tsx for the Rider System.
  */
 
 import React from 'react';
-import { Trophy, Clock, Star, CheckCircle, Circle } from 'lucide-react';
-import {
-  RiderCareerData,
-  isRiderLegacyContractEligible,
-  buildRiderCareerMilestones,
-} from '@/types/riderCareer';
+import { Trophy, Clock, CheckCircle, Circle } from 'lucide-react';
+import { RiderCareerData, buildRiderCareerMilestones } from '@/types/riderCareer';
 
 interface RiderCareerPanelProps {
   rider: RiderCareerData;
@@ -23,7 +18,6 @@ interface RiderCareerPanelProps {
 }
 
 const RiderCareerPanel: React.FC<RiderCareerPanelProps> = ({ rider, assignmentCount = 0 }) => {
-  const legacyContractEligible = isRiderLegacyContractEligible(rider.totalWins, rider.prestige);
   const milestones = buildRiderCareerMilestones(rider.careerWeeks, rider.totalWins);
 
   const hasCompetitionData = rider.totalCompetitions > 0;
@@ -33,17 +27,6 @@ const RiderCareerPanel: React.FC<RiderCareerPanelProps> = ({ rider, assignmentCo
 
   return (
     <div className="space-y-5" data-testid="rider-career-panel">
-      {/* Legacy Contract Badge */}
-      {legacyContractEligible && (
-        <div
-          className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[var(--alpha-gold-primary-10)] border border-[var(--alpha-gold-primary-30)] text-sm text-[var(--gold-primary)]"
-          data-testid="legacy-contract-badge"
-        >
-          <Star className="w-4 h-4" />
-          <span>Legacy Contract Eligible</span>
-        </div>
-      )}
-
       {/* Owner ruling 2026-10-28 (q229): no old "Level N" here; the rider's stars
           show on the card. */}
       {/* Stats Row */}

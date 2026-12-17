@@ -13,7 +13,6 @@
  * 2026-10-23, Equoria-or2ua). The client never knows or computes it: no screen
  * counts down, warns or states when a rider retires. The one notice players get
  * is a notification from the game a week before it happens.
- * Legacy riders (high wins/prestige) may earn special contract extensions.
  */
 
 export interface RiderCareerData {
@@ -27,7 +26,7 @@ export interface RiderCareerData {
   retirementTimestamp?: string; // ISO timestamp
   totalWins: number;
   totalCompetitions: number;
-  prestige: number; // 0–100, used for legacy contracts
+  prestige: number; // 0–100, feeds the rider bonus (riderBonus.mjs)
 }
 
 export interface RiderPerformanceMetrics {
@@ -49,8 +48,6 @@ export interface RiderCareerMilestone {
 /** Career constants for riders */
 export const riderCareerConstants = {
   levelCap: 10,
-  legacyContractPrestigeThreshold: 80,
-  legacyContractWinsThreshold: 50,
   // Display mirror of the CANONICAL backend roster cap
   // (backend/modules/riders/config/riderConfig.mjs →
   // riderRosterCapByStableLevel, Equoria-oey96.8). The backend enforces
@@ -65,15 +62,6 @@ export const riderCareerConstants = {
     5: 6,
   } as Record<number, number>,
 } as const;
-
-/**
- * Legacy contract eligibility: prestige >= 80 or wins >= 50. This says nothing
- * about when a rider retires (that is hidden, Equoria-or2ua).
- */
-export function isRiderLegacyContractEligible(totalWins: number, prestige: number): boolean {
-  const { legacyContractPrestigeThreshold, legacyContractWinsThreshold } = riderCareerConstants;
-  return prestige >= legacyContractPrestigeThreshold || totalWins >= legacyContractWinsThreshold;
-}
 
 /**
  * Build career milestone list from rider data.
