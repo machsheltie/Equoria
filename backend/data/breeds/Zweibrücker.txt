@@ -1,3 +1,7 @@
+-- Cream (Q-DESK-681 A, Equoria-co79r): the Anglo-European studbook pedigree lists the 1995 Palomino Mascarpone GF Zweibr (DE351510087795), followed by
+-- Mega-Star Zweibr and Panachee Zweibr, apparently its parents; a color known from one registered horse is about 1 in 200 founders, so single Cream n/Cr 0.005 (never
+-- two copies at the start). The Regional DSP program allowing every coat is a registry description and sets no rate. Gray 0.15, base colors, markings,
+-- dun-free nd1/nd2 and every other locus are unchanged (Q-682; white markings unchanged, Q-DESK-783: nothing shows them smaller).
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Zweibrücker', 'Show Jumping', $json${
   "allowedAlleles": {
@@ -15,7 +19,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "At/a"
     ],
     "Cr_Cream": [
-      "n/n"
+      "n/n",
+      "n/Cr"
     ],
     "D_Dun": [
       "nd1/nd1",
@@ -85,7 +90,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "At/a": 0.1
     },
     "Cr_Cream": {
-      "n/n": 1
+      "n/n": 0.995,
+      "n/Cr": 0.005
     },
     "D_Dun": {
       "nd1/nd1": 0.1,

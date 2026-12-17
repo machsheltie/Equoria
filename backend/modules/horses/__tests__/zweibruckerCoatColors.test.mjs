@@ -1,0 +1,209 @@
+/**
+ * Zweibrücker coat colors (Equoria-co79r, Q-DESK-681 A). Game estimates, never observations, never shown to players.
+ * Old contract: Cream n/n only (no Palomino, Buckskin, Smoky Black or Seal Buckskin ever rolled at the start).
+ * New contract: one copy Cream (n/Cr) at 0.005 of founders, from the registered 1995 Palomino Mascarpone GF; never Cr/Cr at the start.
+ * Everything else is unchanged: e/e 0.3, E/e 0.45, E/E 0.25; a/a 0.2, A/At/seal weights as in the seed; Gray G/g 0.15; no dun, roan,
+ * silver, champagne, pinto or splash. Breeding keeps any non-lethal genotype whose alleles both belong to the breed, so two Cream
+ * carriers can foal a Cr/Cr; this test covers starting horses only.
+ *
+ * Whole-breed shares (percent), solved by hand from the seed weights (never read from the seed under test):
+ *   Gray 15 | the other 85 percent splits E/A then Cream n/n 0.995:
+ *   Chestnut 25.37 (Light .3, Red .4, Dark+Liver .3) | Bay 40.73 (Standard .4, Golden .3, Mahogany .3) |
+ *   Seal Brown 6.63 (seven shades, one seventh each) | Black 11.84 (Nonfading .5, Fading .5) | Cream carriers 0.5 of all founders.
+ * Coverage table (family, founder share, stream, rolls, tolerance, measured sd multiple at the measured stream):
+ *   Gray 15 whole 1,000,000 0.25 (sd 0.036, 6.9) | Chestnut 25.37 whole 1,000,000 0.25 (sd 0.043, 5.8)
+ *   Bay 40.73 whole 1,000,000 0.25 (sd 0.049, 5.1) | Seal Brown 6.63 whole 1,000,000 0.25 (sd 0.025, 10)
+ *   Black 11.84 whole 1,000,000 0.25 (sd 0.032, 7.7) | every shade 0.15 (sd <= 0.037, >= 4.0)
+ *   Cream carriers 0.5 whole 1,000,000 0.05 (sd 0.0071, 7.0; halving or doubling the weight fails)
+ *   Cream coats (Palomino 25.5, Buckskin 40.94, Smoky Black 11.9, Seal Buckskin 6.66, Gray 15 of the Cream carriers)
+ *   forced-Cream stream 40,000 1.0 (sd <= 0.25, >= 4.0); a 0.05 change in E or A weight shifts these by 3.5 points or more.
+ * Cream is invisible on gray and gray hides it, so the Cream coats are counted in the forced stream.
+ * Phenotype rolls use a seeded stream of their own, never the genotype stream. Drives the real generator and color engine.
+ */
+import { describe, it, expect, beforeAll } from '@jest/globals';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
+import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Zweibrücker.txt');
+const rolls = 1000000;
+const creamRolls = 40000;
+
+const chestnutNames = [
+  'Light Chestnut',
+  'Red Chestnut',
+  'Standard Chestnut',
+  'Golden Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay'];
+const sealBrownNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const blackNames = ['Nonfading Black', 'Fading Black'];
+const creamCoatNames = ['Classic Palomino', 'Classic Buckskin', 'Smoky Black', 'Seal Buckskin'];
+
+// Hard-coded targets in percent of all founders (see the header).
+const targets = {
+  gray: 15,
+  chestnut: 25.37,
+  bay: 40.73,
+  sealBrown: 6.63,
+  black: 11.84,
+};
+const shadeTargets = {
+  'Light Chestnut': 7.61,
+  'Red Chestnut': 10.15,
+  'Dark+Liver Chestnut': 7.61,
+  'Standard Bay': 16.29,
+  'Golden Bay': 12.22,
+  'Mahogany Bay': 12.22,
+  'Nonfading Black': 5.92,
+  'Fading Black': 5.92,
+};
+const sealBrownShadeTarget = 6.63 / 7;
+// Within the Cream carriers (forced stream), percent.
+const creamTargets = {
+  'Classic Palomino': 25.5,
+  'Classic Buckskin': 40.94,
+  'Smoky Black': 11.9,
+  'Seal Buckskin': 6.66,
+  gray: 15,
+};
+
+describe('Zweibrücker coat colors (Equoria-co79r)', () => {
+  let profile;
+  let breedName;
+  const counts = new Map();
+  const flags = new Set();
+  let creamCarriers = 0;
+  let creamHomozygous = 0;
+  const creamStream = new Map();
+
+  beforeAll(() => {
+    ({ profile, name: breedName } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Zweibrücker.txt'));
+    const rng = seededRng(20261221);
+    const phenotypeRng = seededRng(20261222);
+    for (let i = 0; i < rolls; i++) {
+      const genotype = generateGenotype(profile, rng);
+      const copies = genotype.Cr_Cream.split('/').filter(allele => allele === 'Cr').length;
+      creamCarriers += copies > 0 ? 1 : 0;
+      creamHomozygous += copies > 1 ? 1 : 0;
+      const phenotype = calculateBreedPhenotype(genotype, profile, phenotypeRng);
+      for (const flag of [
+        'isWhite',
+        'hasFrameOvero',
+        'hasSabino',
+        'hasSplash',
+        'isBrindle',
+        'hasTobiano',
+        'isAppaloosa',
+      ]) {
+        if (phenotype[flag]) {
+          flags.add(flag);
+        }
+      }
+      if (copies === 0) {
+        counts.set(phenotype.colorName, (counts.get(phenotype.colorName) ?? 0) + 1);
+      }
+    }
+
+    // Forced-Cream stream: the seed's real profile with only the Cream weights replaced, so every other weight is the seed's.
+    const forced = { ...profile, alleleWeights: { ...profile.alleleWeights, Cr_Cream: { 'n/Cr': 1 } } };
+    const forcedRng = seededRng(20261223);
+    const forcedPhenotypeRng = seededRng(20261224);
+    for (let i = 0; i < creamRolls; i++) {
+      const phenotype = calculateBreedPhenotype(generateGenotype(forced, forcedRng), forced, forcedPhenotypeRng);
+      const key = phenotype.colorName.endsWith('Grey') ? 'gray' : phenotype.colorName;
+      creamStream.set(key, (creamStream.get(key) ?? 0) + 1);
+    }
+  }, 120000);
+
+  const percent = names => (names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls) * 100;
+  const grayPercent = () =>
+    ([...counts.keys()].filter(name => name.endsWith('Grey')).reduce((sum, name) => sum + counts.get(name), 0) /
+      rolls) *
+    100;
+  const within = (value, target, tolerance) =>
+    expect([value, Math.abs(value - target) < tolerance]).toEqual([value, true]);
+
+  it('parses as the Zweibrücker seed', () => {
+    expect(breedName).toBe('Zweibrücker');
+  });
+
+  it('seeds one-copy Cream at 0.005 and nothing else new at the Cream locus', () => {
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.005 });
+    expect(profile.allowedAlleles.Z_Silver).toEqual(['n/n']);
+    expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
+    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);
+    expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
+    expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.85, 'G/g': 0.15 });
+    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.3, 'E/e': 0.45, 'E/E': 0.25 });
+    expect(profile.markingBias.face).toEqual({ none: 0.35, star: 0.24, strip: 0.16, blaze: 0.13, snip: 0.12 });
+    expect(profile.markingBias.legsGeneralProbability).toBe(0.35);
+  });
+
+  it('rolls one Cream copy in about 1 in 200 founders and never two', () => {
+    within((creamCarriers / rolls) * 100, 0.5, 0.05);
+    expect(creamHomozygous).toBe(0);
+  });
+
+  it('rolls no pattern flag, and no dun coat among starting horses', () => {
+    expect([...flags]).toEqual([]);
+    const known = new Set([...chestnutNames, ...bayNames, ...sealBrownNames, ...blackNames]);
+    const unknown = [...counts.keys()].filter(name => !known.has(name) && !name.endsWith('Grey'));
+    expect(unknown).toEqual([]);
+  });
+
+  it('rolls gray 15, chestnut 25.37, bay 40.73, seal brown 6.63 and black 11.84 of the whole breed', () => {
+    within(grayPercent(), targets.gray, 0.25);
+    within(percent(chestnutNames), targets.chestnut, 0.25);
+    within(percent(bayNames), targets.bay, 0.25);
+    within(percent(sealBrownNames), targets.sealBrown, 0.25);
+    within(percent(blackNames), targets.black, 0.25);
+  });
+
+  it('rolls every shade at its weight: chestnut, bay and black shades within 0.15 points of the whole breed', () => {
+    within(percent(['Light Chestnut']), shadeTargets['Light Chestnut'], 0.15);
+    within(percent(['Red Chestnut']), shadeTargets['Red Chestnut'], 0.15);
+    within(percent(['Dark Chestnut', 'Liver Chestnut']), shadeTargets['Dark+Liver Chestnut'], 0.15);
+    within(percent(['Standard Bay']), shadeTargets['Standard Bay'], 0.15);
+    within(percent(['Golden Bay']), shadeTargets['Golden Bay'], 0.15);
+    within(percent(['Mahogany Bay']), shadeTargets['Mahogany Bay'], 0.15);
+    within(percent(['Nonfading Black']), shadeTargets['Nonfading Black'], 0.15);
+    within(percent(['Fading Black']), shadeTargets['Fading Black'], 0.15);
+  });
+
+  it('rolls each of the seven seal brown shades at one seventh of seal brown', () => {
+    for (const name of sealBrownNames) {
+      within(percent([name]), sealBrownShadeTarget, 0.15);
+    }
+  });
+
+  it('rolls the Cream carriers as Palomino, Buckskin, Smoky Black, Seal Buckskin or gray, at the base-color shares (forced stream)', () => {
+    expect([...creamStream.keys()].sort()).toEqual([
+      'Classic Buckskin',
+      'Classic Palomino',
+      'Seal Buckskin',
+      'Smoky Black',
+      'gray',
+    ]);
+    for (const [name, target] of Object.entries(creamTargets)) {
+      within(((creamStream.get(name) ?? 0) / creamRolls) * 100, target, 1.0);
+    }
+    expect(creamCoatNames.every(name => creamStream.has(name))).toBe(true);
+  });
+});
