@@ -16,6 +16,7 @@ import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useBackClosesDialog } from '@/hooks/useBackClosesDialog';
 import '@/styles/navigation.css';
 import {
   currentMenuHref,
@@ -83,6 +84,9 @@ export function RealmSubmenu({ realm, onClose, avatarOpen = false }: RealmSubmen
       if (opener?.isConnected) opener.focus();
     };
   }, [isOpen, realm]);
+
+  // Back closes the submenu before leaving the page (Equoria-j37s6).
+  useBackClosesDialog(isOpen, onClose);
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {

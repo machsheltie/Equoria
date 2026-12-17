@@ -26,6 +26,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/state';
 import { userMessageFor } from '@/lib/http/userMessage';
+import { useBackClosesDialog } from '@/hooks/useBackClosesDialog';
 import { useWhileYouWereGone, type WYAGItem } from '@/hooks/api/useWhileYouWereGone';
 
 const absenceThresholdMs = 4 * 60 * 60 * 1000; // 4 hours
@@ -150,6 +151,8 @@ export function WhileYouWereGone() {
     if (userId !== undefined) setLastVisit(userId);
     setVisible(false);
   }, [userId]);
+  // Back closes the overlay where the player is, like Escape (Equoria-j37s6).
+  useBackClosesDialog(visible, close);
   useEffect(() => {
     if (!visible) return;
     const handleKey = (e: KeyboardEvent) => {

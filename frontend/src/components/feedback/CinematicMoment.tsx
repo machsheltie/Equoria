@@ -15,6 +15,7 @@
 
 import React, { useCallback, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { useBackClosesDialog } from '@/hooks/useBackClosesDialog';
 
 export type CinematicVariant = 'trait-discovery' | 'foal-birth' | 'cup-win';
 
@@ -58,6 +59,9 @@ export default function CinematicMoment({
   onDismiss,
 }: CinematicMomentProps) {
   const config = variantConfig[variant];
+
+  // Back dismisses the moment before leaving the page (Equoria-j37s6).
+  useBackClosesDialog(true, onDismiss);
 
   // Auto-dismiss after 3 seconds
   useEffect(() => {

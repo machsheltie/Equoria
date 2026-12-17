@@ -23,6 +23,7 @@ import { useNavigate, useLocation } from 'react-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAdvanceOnboarding, useCompleteOnboarding } from '@/hooks/api/useOnboarding';
 import { Button } from '@/components/ui/button';
+import { useBackClosesDialog } from '@/hooks/useBackClosesDialog';
 import { isWelcomePending } from './welcomePending';
 
 /** Step definition for the guided onboarding tour */
@@ -151,6 +152,17 @@ const OnboardingSpotlight: React.FC = () => {
     },
     [isActive, skipTutorial]
   );
+
+  // Back takes the same path as Escape (skip the tour) while the spotlight
+  // tooltip, the tour's pop-up (role=dialog), is showing. The floating guide
+  // card is not a pop-up, so Back leaves the page as usual (Equoria-j37s6).
+  const skipOnBack = useCallback(() => skipTutorial(), [skipTutorial]);
+  const spotlightShown =
+    isActive &&
+    activeStep !== null &&
+    targetRect !== null &&
+    location.pathname === activeStep.route;
+  useBackClosesDialog(spotlightShown, skipOnBack);
 
   useEffect(() => {
     if (!isActive) return;

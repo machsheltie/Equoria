@@ -18,6 +18,7 @@ import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useBackClosesDialog } from '@/hooks/useBackClosesDialog';
 import '@/styles/navigation.css';
 import {
   menuHrefs,
@@ -61,6 +62,9 @@ export function NavPanel({ isOpen, onClose, realm = null, avatarOpen = false }: 
   const layerRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const currentHref = currentMenuHref(location.pathname, location.search, menuHrefs(avatarOpen));
+
+  // Back closes the menu before leaving the page (Equoria-j37s6).
+  useBackClosesDialog(isOpen, onClose);
 
   // Lock body scroll when open
   useEffect(() => {
