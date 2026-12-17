@@ -87,19 +87,19 @@ describe('Groom Salary System', () => {
 
   afterEach(async () => {
     await prisma.groomSalaryPayment.deleteMany({
-      where: { userId: testUser?.id },
+      where: { userId: testUser?.id ?? 'none' },
     });
     await prisma.groomAssignment.deleteMany({
-      where: { userId: testUser?.id },
+      where: { userId: testUser?.id ?? 'none' },
     });
     await prisma.groom.deleteMany({
-      where: { userId: testUser?.id },
+      where: { userId: testUser?.id ?? 'none' },
     });
     await prisma.horse.deleteMany({
-      where: { userId: testUser?.id },
+      where: { userId: testUser?.id ?? 'none' },
     });
     await prisma.user.deleteMany({
-      where: { id: testUser?.id },
+      where: { id: testUser?.id ?? 'none' },
     });
   });
 

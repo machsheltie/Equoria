@@ -49,8 +49,8 @@ describe('groom validation refusals carry no value lists (Equoria-bdpvw)', () =>
       },
     });
     // This user is the suite's own: its horses and grooms go first, then the user.
-    cleanup.add(() => prisma.horse.deleteMany({ where: { userId: user?.id } }), 'horses');
-    cleanup.add(() => prisma.groom.deleteMany({ where: { userId: user?.id } }), 'grooms');
+    cleanup.add(() => prisma.horse.deleteMany({ where: { userId: user?.id ?? 'none' } }), 'horses');
+    cleanup.add(() => prisma.groom.deleteMany({ where: { userId: user?.id ?? 'none' } }), 'grooms');
     cleanup.add(() => prisma.user.delete({ where: { id: user?.id } }), 'user');
     token = generateTestToken({ id: user.id, email: user.email, role: 'user' });
     csrf = await fetchCsrf(app, { origin: ORIGIN, extraCookies: [`accessToken=${token}`] });

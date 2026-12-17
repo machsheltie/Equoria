@@ -63,8 +63,8 @@ describe('tack returned to the seller on a sale carries its authored name (Equor
     const userIds = () => [seller?.id, buyer?.id].filter(Boolean);
     cleanup.add(() => prisma.notification.deleteMany({ where: { userId: { in: userIds() } } }), 'notification');
     cleanup.add(() => prisma.userTransaction.deleteMany({ where: { userId: { in: userIds() } } }), 'userTransaction');
-    cleanup.add(() => prisma.horseSale.deleteMany({ where: { horseId: horse?.id } }), 'horseSale');
-    cleanup.add(() => prisma.horse.deleteMany({ where: { id: horse?.id } }), 'horse');
+    cleanup.add(() => prisma.horseSale.deleteMany({ where: { horseId: horse?.id ?? -1 } }), 'horseSale');
+    cleanup.add(() => prisma.horse.deleteMany({ where: { id: horse?.id ?? -1 } }), 'horse');
     cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds() } } }), 'user');
 
     seller = await makeUser('seller', 0);

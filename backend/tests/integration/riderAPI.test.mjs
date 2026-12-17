@@ -68,11 +68,11 @@ describe('🏇 INTEGRATION: Rider API', () => {
     // explicit), then cleanupTestData() removes the tracked horse BEFORE the
     // user. All deletes are user-scoped, never a bare deleteMany. No silent
     // no-op catch arm: a cleanup failure must surface, not be swallowed.
-    await prisma.riderAssignment.deleteMany({ where: { userId: testUser?.id } });
+    await prisma.riderAssignment.deleteMany({ where: { userId: testUser?.id ?? 'none' } });
     // A dismissed rider returns to the riders-for-hire pool with no userId (owner ruling
     // 2026-10-28, q177, Equoria-xlw03), so dismissed riders are also cleaned up by id.
     await prisma.rider.deleteMany({
-      where: { OR: [{ userId: testUser?.id }, { id: { in: pooledRiderIds } }] },
+      where: { OR: [{ userId: testUser?.id ?? 'none' }, { id: { in: pooledRiderIds } }] },
     });
     await cleanupTestData();
   });

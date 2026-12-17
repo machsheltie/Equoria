@@ -107,7 +107,7 @@ describe('System-Wide Data Integrity', () => {
         await prisma.groomInteraction.deleteMany({ where: { foalId: { in: userHorseIds } } });
         await prisma.groomAssignment.deleteMany({ where: { foalId: { in: userHorseIds } } });
       }
-      await prisma.groomInteraction.deleteMany({ where: { groomId: testGroom?.id } });
+      await prisma.groomInteraction.deleteMany({ where: { groomId: testGroom?.id ?? -1 } });
       if (testGroom) {
         await prisma.groom.deleteMany({ where: { id: testGroom.id } });
       }

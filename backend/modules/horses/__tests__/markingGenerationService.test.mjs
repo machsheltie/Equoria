@@ -619,8 +619,8 @@ describe('createHorseFromRequest — markings integration', () => {
     if (createdHorseId) {
       await prisma.horse.deleteMany({ where: { id: createdHorseId } });
     }
-    await prisma.refreshToken.deleteMany({ where: { userId: testUserId } });
-    await prisma.user.deleteMany({ where: { id: testUserId } });
+    await prisma.refreshToken.deleteMany({ where: { userId: testUserId ?? 'none' } });
+    await prisma.user.deleteMany({ where: { id: testUserId ?? 'none' } });
     if (server) {
       await new Promise(resolve => server.close(resolve));
     }

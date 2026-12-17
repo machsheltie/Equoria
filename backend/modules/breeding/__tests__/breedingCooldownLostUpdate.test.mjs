@@ -131,7 +131,7 @@ describe('createFoal — breeding-cooldown lost-update guard (Equoria-9gsxg, rea
     cleanup.add(
       () =>
         prisma.horse.deleteMany({
-          where: { OR: [{ damId }, { sireId }, { userId: user.id }] },
+          where: { OR: [{ userId: user.id }, ...(damId ? [{ damId }] : []), ...(sireId ? [{ sireId }] : [])] },
         }),
       'bcHorses',
     );

@@ -40,8 +40,8 @@ describe('a decoration taken off a horse is returned under its authored name (Eq
 
   beforeEach(async () => {
     const tag = uniq();
-    cleanup.add(() => prisma.horse.deleteMany({ where: { id: horse?.id } }), 'horse');
-    cleanup.add(() => prisma.user.deleteMany({ where: { id: owner?.id } }), 'user');
+    cleanup.add(() => prisma.horse.deleteMany({ where: { id: horse?.id ?? -1 } }), 'horse');
+    cleanup.add(() => prisma.user.deleteMany({ where: { id: owner?.id ?? 'none' } }), 'user');
     owner = await prisma.user.create({
       data: {
         emailVerified: true,

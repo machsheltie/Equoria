@@ -35,7 +35,7 @@ beforeAll(async () => {
   cleanup.add(() => prisma.show.deleteMany({ where: { id: { in: showIds } } }), 'shows');
   cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
   cleanup.add(() => prisma.rider.deleteMany({ where: { id: { in: riderIds } } }), 'riders');
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: entrant?.id } }), 'users');
+  cleanup.add(() => prisma.user.deleteMany({ where: { id: entrant?.id ?? 'none' } }), 'users');
   entrant = await prisma.user.create({
     data: {
       emailVerified: true,

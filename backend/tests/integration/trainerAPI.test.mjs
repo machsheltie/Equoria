@@ -58,8 +58,8 @@ describe('🎓 INTEGRATION: Trainer API', () => {
     // assignments + trainers first, then cleanupTestData() removes the tracked
     // horse BEFORE the user. All deletes user-scoped, never bare. No silent
     // no-op catch arm: a cleanup failure must surface.
-    await prisma.trainerAssignment.deleteMany({ where: { userId: testUser?.id } });
-    await prisma.trainer.deleteMany({ where: { userId: testUser?.id } });
+    await prisma.trainerAssignment.deleteMany({ where: { userId: testUser?.id ?? 'none' } });
+    await prisma.trainer.deleteMany({ where: { userId: testUser?.id ?? 'none' } });
     await cleanupTestData();
   });
 

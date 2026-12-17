@@ -114,7 +114,10 @@ describe('createFoal — delayed pregnancy (B3)', () => {
     // afterEach instead of being swallowed.
     const cleanup = createCleanupTracker();
     cleanup.add(
-      () => prisma.horse.deleteMany({ where: { OR: [{ damId }, { sireId }, { userId: user.id }] } }),
+      () =>
+        prisma.horse.deleteMany({
+          where: { OR: [{ userId: user.id }, ...(damId ? [{ damId }] : []), ...(sireId ? [{ sireId }] : [])] },
+        }),
       'b3Horses',
     );
     cleanup.add(() => prisma.user.deleteMany({ where: { id: user.id } }), 'b3User');

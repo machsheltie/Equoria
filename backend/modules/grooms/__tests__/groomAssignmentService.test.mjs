@@ -159,9 +159,12 @@ describe('groomAssignmentService — DB fixture branch coverage (Equoria-jkht)',
     // cleanup failure REDS the suite instead of leaking rows into the canonical
     // DB (CLAUDE.md §2). FK order: groomAssignment (child) before groom/horse
     // before user (Horse.userId / Groom.userId Restrict).
-    gasCleanup.add(() => prisma.groomAssignment.deleteMany({ where: { userId: gasUser?.id } }), 'assignments-gasUser');
     gasCleanup.add(
-      () => prisma.groomAssignment.deleteMany({ where: { userId: gasUser2?.id } }),
+      () => prisma.groomAssignment.deleteMany({ where: { userId: gasUser?.id ?? 'none' } }),
+      'assignments-gasUser',
+    );
+    gasCleanup.add(
+      () => prisma.groomAssignment.deleteMany({ where: { userId: gasUser2?.id ?? 'none' } }),
       'assignments-gasUser2',
     );
     gasCleanup.add(() => prisma.groom.deleteMany({ where: { name: { startsWith: 'TestFixture-GAS-' } } }), 'grooms');

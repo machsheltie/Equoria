@@ -77,10 +77,10 @@ describe('📬 INTEGRATION: Messages API', () => {
     await prisma.directMessage.deleteMany({
       where: {
         OR: [
-          { senderId: sender?.id },
-          { recipientId: sender?.id },
-          { senderId: recipient?.id },
-          { recipientId: recipient?.id },
+          { senderId: sender?.id ?? 'none' },
+          { recipientId: sender?.id ?? 'none' },
+          { senderId: recipient?.id ?? 'none' },
+          { recipientId: recipient?.id ?? 'none' },
         ],
       },
     });
