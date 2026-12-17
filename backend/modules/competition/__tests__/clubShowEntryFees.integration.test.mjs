@@ -3,6 +3,12 @@
  *
  * Real database, no mocks: the real creation service, the real entry
  * controller and the real overnight executor, scoped to this file's shows.
+ *
+ * Game-wide suite lock exclusive (Equoria-qh81m): the file asserts the
+ * game-wide show escrow balance, so another file paying into that escrow at the
+ * same moment breaks the count. It runs alone.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, afterAll } from '@jest/globals';

@@ -84,6 +84,14 @@
   ],
   "exclusiveWithoutAllRowJob": [
     {
+      "file": "backend/modules/competition/__tests__/clubShowTreasury.integration.test.mjs",
+      "reason": "The file asserts the game-wide show escrow balance (a SystemAccount every show pays into), so another file paying into that escrow at the same moment breaks the count; it runs no all-row job and is exclusive only so no other file changes that balance while it runs (Equoria-qh81m)."
+    },
+    {
+      "file": "backend/modules/competition/__tests__/clubShowEntryFees.integration.test.mjs",
+      "reason": "The file asserts the game-wide show escrow balance (a SystemAccount every show pays into), so another file paying into that escrow at the same moment breaks the count; it runs no all-row job and is exclusive only so no other file changes that balance while it runs (Equoria-qh81m)."
+    },
+    {
       "file": "backend/__tests__/helpers/gameWideSuiteLockExclusive.test.mjs",
       "reason": "The test environment's own self-test: proves a file with the exclusive pragma holds only the exclusive game-wide lock. It runs no job; it is exclusive to be observed."
     }
