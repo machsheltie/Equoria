@@ -457,4 +457,39 @@ describe('broken core data: freeze, hold, repair or withdraw (Q-DESK-482)', () =
     expect(await money(host.id)).toBe(1000 + entryFee);
     expect((await prisma.show.findUnique({ where: { id: show.id } })).feeEscrow).toBe(0);
   }, 120000);
+
+  it('scores a held class with the luck rolled on its run night, never a later roll (Equoria-308qh, C-8/C-15)', async () => {
+    const { user: host } = await makeUser();
+    const { user } = await makeUser();
+    const show = await dueShow(host);
+    const horses = [];
+    for (const score of [70, 60]) {
+      const horse = await makeHorse(user, { conformationScores: regions(score) });
+      const groom = await makeGroom(user, []);
+      await assign(groom, horse, user);
+      await enterDirect(show, horse, groom, user);
+      horses.push(horse);
+    }
+    const [steady, repairedHorse] = horses;
+    await prisma.horse.update({ where: { id: repairedHorse.id }, data: { conformationScores: { head: 60 } } });
+
+    // Run night: luck 1 + floor(0.5 x 10) = 6 for every entry, stored with the hold.
+    const runNight = new Date();
+    expect(await settleDueConformationShows({ now: runNight, showIds: [show.id], rng: fixed(0.5) })).toBe(0);
+    const held = await prisma.show.findUnique({ where: { id: show.id } });
+    expect(held.stagedOrdering.entries.map(e => e.luckPercent)).toEqual([6, 6]);
+
+    // Publication night: a source that would roll 10 must change nothing.
+    await prisma.horse.update({ where: { id: repairedHorse.id }, data: { conformationScores: regions(60) } });
+    const later = new Date(runNight.getTime() + dayMs);
+    expect(await settleDueConformationShows({ now: later, showIds: [show.id], rng: fixed(0.95) })).toBe(1);
+
+    for (const row of await resultsOf(show.id)) {
+      expect(row.scoreInputs.luckPercent).toBe(6);
+      expect(Number(row.score)).toBe(calculateConformationShowScore(row.scoreInputs).finalScore);
+    }
+    const repaired = (await resultsOf(show.id)).find(r => r.horseId === repairedHorse.id);
+    expect(repaired.scoreInputs).toMatchObject({ repaired: ['conformation'], luckPercent: 6 });
+    expect(steady.id).not.toBe(repairedHorse.id);
+  }, 120000);
 });
