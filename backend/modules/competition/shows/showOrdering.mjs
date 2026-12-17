@@ -128,11 +128,33 @@ async function paradeOrdering(show, entries, assignmentByHorseId, scoreRng, now)
     entries.map(e => e.horseId),
     show.closeDate,
   );
-  const scored = scoreParadeEntries({
+  return paradeOrderingFromInputs({
     show,
     entries,
     assignmentByHorseId,
     groomedDaysByHorseId: new Map([...groomedDays].map(([horseId, days]) => [horseId, days.size])),
+    scoreRng,
+    now,
+  });
+}
+
+/**
+ * Score and rank a Parade from inputs already read: the live ones above, or the ones a held
+ * class froze on its run night (Equoria-h80q4, Q-DESK-482).
+ */
+export function paradeOrderingFromInputs({
+  show,
+  entries,
+  assignmentByHorseId,
+  groomedDaysByHorseId,
+  scoreRng,
+  now,
+}) {
+  const scored = scoreParadeEntries({
+    show,
+    entries,
+    assignmentByHorseId,
+    groomedDaysByHorseId,
     now,
     ...(scoreRng ? { rng: scoreRng } : {}),
   });

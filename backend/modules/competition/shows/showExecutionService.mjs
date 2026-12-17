@@ -45,6 +45,13 @@ import { readStagedOrdering } from '../services/competitionScoring.mjs';
 // Equoria-ehlbj: the scoring helpers moved to ./showOrdering.mjs so the owner's
 // quarantine tools score through the same code.
 import { scoreOrdering, scoringHorseSelect } from './showOrdering.mjs';
+// Equoria-h80q4 (Q-DESK-482): a Parade with broken core data is held, repaired or withdrawn.
+import {
+  holdBrokenParade,
+  paradeHasBrokenEntry,
+  readParadeHold,
+  runHeldParade,
+} from '../services/paradeShowRun.mjs';
 // Equoria-oey96.4: horse XP / owner XP / stat gains — the executor's progression
 // gap (it paid prize + rider XP but zero player/horse progression). Tx-aware helper
 // so the awards run INSIDE the per-entry tx below without a nested transaction.
@@ -405,9 +412,21 @@ async function settleRiddenShow(show, { now, scoreRng, statGainRng }) {
   // scored at the original claim, never a re-roll. NULL/invalid staging
   // (fresh show, or a stranding predating the staging migration) scores
   // fresh; readStagedOrdering carries the JSONB shape guards.
-  const claimedOrdering =
-    readStagedOrdering(show, show.entries) ??
-    (await scoreOrdering(show, show.entries, scoreRng, now));
+  let claimedOrdering = readStagedOrdering(show, show.entries);
+  if (!claimedOrdering) {
+    // Equoria-h80q4 (Q-DESK-482): a Parade with broken core data is never scored on an invented
+    // value; it is held as it stands tonight, repaired from a saved record or withdrawn.
+    if (show.showType === 'parade' && paradeHasBrokenEntry(show.entries)) {
+      const held = await holdBrokenParade(show, { now });
+      if (!held) {
+        logger.info(
+          `Skipping show ${show.id} (${show.name}) — already claimed by a concurrent executor`,
+        );
+      }
+      return { executed: false, failures: [] };
+    }
+    claimedOrdering = await scoreOrdering(show, show.entries, scoreRng, now);
+  }
 
   // Equoria-dyj3y: ATOMICALLY claim the show. A conditional updateMany
   // scoped to the still-open status performs read-and-claim in a single
@@ -430,6 +449,28 @@ async function settleRiddenShow(show, { now, scoreRng, statGainRng }) {
     return { executed: false, failures: [] };
   }
 
+  return settleClaimedRiddenShow(show, claimedOrdering, { now, scoreRng, statGainRng });
+}
+
+/**
+ * A later nightly run of a held Parade (Equoria-h80q4, Q-DESK-482): repair from a saved
+ * record, hold again, or withdraw the horses no record restores and pay out the rest from the
+ * ordering scored on the recorded run-night state. The show is then claimed like any other.
+ */
+async function settleHeldParade(show, { now, scoreRng, statGainRng }) {
+  const run = await runHeldParade(show.id, { now, scoreRng });
+  if (run.status !== 'ready') {
+    return { executed: false, failures: [] };
+  }
+  const claimed = await prisma.show.findUnique({
+    where: { id: show.id },
+    include: { entries: { include: { horse: { select: scoringHorseSelect } } } },
+  });
+  return settleClaimedRiddenShow(claimed, run.ordering, { now, scoreRng, statGainRng });
+}
+
+/** The rest of a claimed ('executing') show's settlement, from the ordering staged by its claim. */
+async function settleClaimedRiddenShow(show, claimedOrdering, { now, scoreRng, statGainRng }) {
   const { entries, stagedOrdering } = await finalEntriesAndOrdering(
     show,
     claimedOrdering,
@@ -502,7 +543,8 @@ export async function executeClosedShows(req, res, options) {
   const statGainRng = typeof options?.statGainRng === 'function' ? options.statGainRng : undefined;
   const scoreRng = typeof options?.scoreRng === 'function' ? options.scoreRng : undefined;
   try {
-    const now = new Date();
+    // `options.now` (in-process callers only) fixes the run clock, as the Conformation run takes it.
+    const now = options?.now instanceof Date ? options.now : new Date();
 
     // Optional, test-only scoping filter (see fn doc). A valid array of
     // numeric ids narrows the scan; anything else (undefined, null, empty,
@@ -530,6 +572,15 @@ export async function executeClosedShows(req, res, options) {
       include: { entries: { include: { horse: { select: scoringHorseSelect } } } },
     });
 
+    // Equoria-h80q4: Parades held for broken core data (status 'closed') are run again nightly.
+    const held = await prisma.show.findMany({
+      where: {
+        status: 'closed',
+        showType: 'parade',
+        ...(scopedShowIds && scopedShowIds.length > 0 ? { id: { in: scopedShowIds } } : {}),
+      },
+    });
+
     // Equoria-cmw85.2: shows an earlier run left half-settled are finished too.
     const recoverableIds = await findPartiallySettledShowIds({ now, showIds: scopedShowIds });
     const recoverable = recoverableIds.length
@@ -544,6 +595,9 @@ export async function executeClosedShows(req, res, options) {
     const batch = [
       ...shows.map(show => ({ show, settle: settleRiddenShow })),
       ...recoverable.map(show => ({ show, settle: recoverPartiallySettledShow })),
+      ...held
+        .filter(show => readParadeHold(show.stagedOrdering))
+        .map(show => ({ show, settle: settleHeldParade })),
     ];
     for (const { show, settle } of batch) {
       try {

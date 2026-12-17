@@ -302,17 +302,21 @@ describe('the Parade scorer (Equoria-bb4i2)', () => {
     expect(results.get(horses.lazy.id).placement).toBe(4);
   });
 
-  it('never scores a horse whose gaits are broken (Q-DESK-482): the Parade is not published', async () => {
+  it('never scores a horse whose gaits are broken (Q-DESK-482): the Parade is held, not published', async () => {
     const brokenGaits = await makeHorse('brokenGaits', {
       gaitScores: { walk: 70, trot: 69, canter: null, gallop: 69, gaiting: null },
     });
-    // The nightly run records the show's failed try and rethrows, so the run is logged as failed.
-    await expect(runShow('parade', [horses.lazy, brokenGaits])).rejects.toThrow(
-      /broken core data: horse \d+ \(gaits\)/,
-    );
+    // Equoria-h80q4: the run holds the class (it no longer fails and counts toward quarantine);
+    // the repair and withdrawal paths are in paradeBrokenDataHold.integration.test.mjs.
+    await runShow('parade', [horses.lazy, brokenGaits]);
     const showId = showIds[showIds.length - 1];
     expect(await prisma.competitionResult.count({ where: { showId } })).toBe(0);
-    const after = await prisma.show.findUnique({ where: { id: showId }, select: { status: true } });
-    expect(after.status).toBe('open');
+    const after = await prisma.show.findUnique({
+      where: { id: showId },
+      select: { status: true, executionAttempts: true, stagedOrdering: true },
+    });
+    expect(after.status).toBe('closed');
+    expect(after.executionAttempts).toBe(0);
+    expect(after.stagedOrdering.kind).toBe('paradeHold');
   }, 60000);
 });
