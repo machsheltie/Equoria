@@ -10,6 +10,10 @@
 -- black-only list in sealBrownShades.test.mjs. bayBlackDistribution is 500 (the median prior):
 -- no horse of the breed can be bay, so the axis is moot; it is marked derived so the seed-data
 -- audit keeps its fixed list of unknown means.
+-- White markings (Equoria-ivsqb, Q-DESK-783 A): the programme (sections 2.1.2-2.1.3) allows only small forehead white and makes limb
+-- white eliminatory, so face white went one small step lower (45% -> 40%: strip 0.12 -> 0.10, blaze 0.06 -> 0.04, snip 0.05 -> 0.04,
+-- star kept) and the leg type mix moved 5 points from the tall marks to the small one (sock 0.12 -> 0.09, stocking 0.08 -> 0.06,
+-- coronet 0.50 -> 0.55); the per-leg chance 0.05 and the cap of one leg are unchanged. Colors are unchanged.
 -- Not gaited. Default discipline Dressage (was Combined Driving).
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Mallorquín horse', 'Dressage', $json${
@@ -57,10 +61,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.55, "star": 0.22, "strip": 0.12, "blaze": 0.06, "snip": 0.05},
+    "face": {"none": 0.60, "star": 0.22, "strip": 0.10, "blaze": 0.04, "snip": 0.04},
     "legsGeneralProbability": 0.05,
     "legSpecificProbabilities": {
-      "coronet": 0.50, "pastern": 0.30, "sock": 0.12, "stocking": 0.08
+      "coronet": 0.55, "pastern": 0.30, "sock": 0.09, "stocking": 0.06
     },
     "maxLegsMarked": 1
   },
