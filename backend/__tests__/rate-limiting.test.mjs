@@ -527,7 +527,7 @@ describe('Rate Limiting System', () => {
 
       const responses = await Promise.all(promises);
 
-      // Allow either auth failures or rate limits depending on backend state/Redis availability
+      // Allow either auth failures or rate limits depending on backend state
       const allowedStatuses = responses.every(r => [401, 429].includes(r.status));
       expect(allowedStatuses).toBe(true);
     });

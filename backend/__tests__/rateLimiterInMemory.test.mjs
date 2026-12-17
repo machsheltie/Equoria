@@ -1,15 +1,12 @@
 /**
- * Rate Limiting Circuit Breaker Integration Tests
+ * In-memory rate limiter tests
  *
- * Tests the integration of Redis circuit breaker with rate limiting middleware.
- * Validates fallback behavior, circuit state transitions, and distributed rate limiting.
- *
- * Phase 2, Subtask 2.2: Rate Limiting Circuit Breaker Integration Tests
+ * Counters live in the process; these tests drive the middleware with real requests.
  */
 
 import express from 'express';
 import request from 'supertest';
-import { createRateLimiter, getRateLimitingHealth, isRedisConnected } from '../middleware/rateLimiting.mjs';
+import { createRateLimiter } from '../middleware/rateLimiting.mjs';
 
 function makeTracked(returnValue) {
   const calls = [];
@@ -41,7 +38,7 @@ const createMockResponse = () => {
   return res;
 };
 
-describe('Rate Limiting Circuit Breaker Integration Tests', () => {
+describe('In-memory rate limiter', () => {
   describe('Rate Limiter Initialization', () => {
     it('should create rate limiter successfully', () => {
       const limiter = createRateLimiter({
@@ -76,10 +73,8 @@ describe('Rate Limiting Circuit Breaker Integration Tests', () => {
     });
   });
 
-  describe('Circuit Breaker Fallback Behavior', () => {
-    it('should fall back to in-memory rate limiting when circuit is open', async () => {
-      // This test verifies that when Redis circuit is open,
-      // rate limiting falls back to in-memory store
+  describe('Basic behavior', () => {
+    it('should pass a request under the limit', async () => {
       const limiter = createRateLimiter({
         windowMs: 60000,
         max: 3,
@@ -98,21 +93,9 @@ describe('Rate Limiting Circuit Breaker Integration Tests', () => {
 
       expect(next.mock.calls.length).toBeGreaterThan(0);
     });
-
-    it('should log circuit open state when falling back', () => {
-      // Circuit open detection is logged in createRateLimiter
-      const limiter = createRateLimiter({
-        windowMs: 60000,
-        max: 5,
-        keyPrefix: 'circuit-log',
-      });
-
-      expect(limiter).toBeDefined();
-      // Logs are generated during store creation
-    });
   });
 
-  describe('Rate Limiting with Circuit Breaker', () => {
+  describe('Rate limiting', () => {
     it('should allow requests under the limit', async () => {
       const limiter = createRateLimiter({
         windowMs: 60000,
@@ -262,58 +245,8 @@ describe('Rate Limiting Circuit Breaker Integration Tests', () => {
     });
   });
 
-  describe('Health Status Monitoring', () => {
-    it('should report rate limiting health status', () => {
-      const health = getRateLimitingHealth();
-
-      expect(health).toBeDefined();
-      expect(health).toHaveProperty('redisAvailable');
-      expect(health).toHaveProperty('redisConnected');
-      expect(health).toHaveProperty('usingDistributedLimiting');
-      expect(health).toHaveProperty('timestamp');
-      expect(health).toHaveProperty('status');
-    });
-
-    it('should include circuit breaker metrics when available', () => {
-      const health = getRateLimitingHealth();
-
-      // Circuit breaker metrics included if Redis client exists
-      if (health.circuitBreaker) {
-        expect(health.circuitBreaker).toHaveProperty('status');
-        expect(health.circuitBreaker).toHaveProperty('circuitState');
-        expect(health.circuitBreaker).toHaveProperty('metrics');
-      }
-    });
-
-    it('should report degraded status when Redis unavailable', () => {
-      // In test environment, Redis is disabled
-      const health = getRateLimitingHealth();
-
-      // Status should reflect Redis availability
-      expect(['healthy', 'degraded', 'recovering']).toContain(health.status);
-    });
-  });
-
-  describe('Circuit State Detection', () => {
-    it('should detect when Redis connection is available', () => {
-      const connected = isRedisConnected();
-
-      // In test environment, Redis is typically not connected
-      expect(typeof connected).toBe('boolean');
-    });
-
-    it('should return false when circuit breaker is open', () => {
-      // When circuit is open, isRedisConnected should return false
-      const connected = isRedisConnected();
-
-      // Result depends on current Redis and circuit state
-      expect(typeof connected).toBe('boolean');
-    });
-  });
-
   describe('Error Handling and Recovery', () => {
-    it('should handle Redis connection errors gracefully', async () => {
-      // Rate limiting should continue with in-memory fallback
+    it('should not throw when invoked', async () => {
       const limiter = createRateLimiter({
         windowMs: 60000,
         max: 10,
@@ -324,19 +257,9 @@ describe('Rate Limiting Circuit Breaker Integration Tests', () => {
       const res = createMockResponse();
       const next = makeTracked(undefined);
 
-      // Should not throw even if Redis has errors
       expect(() => {
         limiter(req, res, next);
       }).not.toThrow();
-    });
-
-    it('should recover when Redis becomes available', () => {
-      // Health status should reflect recovery
-      const initialHealth = getRateLimitingHealth();
-      expect(initialHealth).toBeDefined();
-
-      // After Redis recovers, status should update
-      // (This would require actual Redis connection in non-test environment)
     });
   });
 
@@ -392,42 +315,6 @@ describe('Rate Limiting Circuit Breaker Integration Tests', () => {
 
       // Check for retry-after in response
       // (Implementation detail - rate limiter adds this to response)
-    });
-  });
-
-  describe('Distributed Rate Limiting', () => {
-    it('should use Redis store for distributed rate limiting when available', () => {
-      // When Redis is connected and circuit is closed,
-      // rate limiter should use RedisStore
-      const limiter = createRateLimiter({
-        windowMs: 60000,
-        max: 100,
-        keyPrefix: 'distributed',
-      });
-
-      expect(limiter).toBeDefined();
-      // RedisStore creation is logged
-    });
-
-    it('should synchronize rate limits across multiple processes', async () => {
-      // This test conceptually validates distributed limiting
-      // In production, multiple processes would share Redis counter
-      const limiter = createRateLimiter({
-        windowMs: 60000,
-        max: 5,
-        keyPrefix: 'multi-process',
-      });
-
-      // Simulate requests from "different processes" (each with new request object)
-      for (let i = 0; i < 3; i++) {
-        const req = createMockRequest({ user: { id: 'shared-user' } });
-        const res = createMockResponse();
-        const next = makeTracked(undefined);
-        await limiter(req, res, next);
-      }
-
-      // With Redis, all processes would see same counter
-      // Without Redis, each process has separate counter
     });
   });
 });

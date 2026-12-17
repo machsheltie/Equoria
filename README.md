@@ -14,13 +14,13 @@ Equoria is a strategic horse-breeding simulation focused on realistic genetics, 
 
 ## Tech stack
 
-| Layer       | Stack                                                                                |
-| ----------- | ------------------------------------------------------------------------------------ |
-| Backend     | Node.js 22 (ES modules), Express 4, Prisma ORM, PostgreSQL, Redis (rate-limit store) |
-| Frontend    | React 19, Vite, TypeScript, TailwindCSS, React Query (`@tanstack/react-query`)       |
-| Tests       | Jest (backend, real DB), Vitest + Testing Library (frontend), Playwright (E2E)       |
-| Infra       | Netlify, Railway (single-service deploy), Supabase, GitHub Actions (CI/CD)           |
-| Issue track | [beads](https://github.com/charlespierce/beads) (`bd ready`, `bd show <id>`)         |
+| Layer       | Stack                                                                          |
+| ----------- | ------------------------------------------------------------------------------ |
+| Backend     | Node.js 22 (ES modules), Express 4, Prisma ORM, PostgreSQL                     |
+| Frontend    | React 19, Vite, TypeScript, TailwindCSS, React Query (`@tanstack/react-query`) |
+| Tests       | Jest (backend, real DB), Vitest + Testing Library (frontend), Playwright (E2E) |
+| Infra       | Netlify, Railway (single-service deploy), Supabase, GitHub Actions (CI/CD)     |
+| Issue track | [beads](https://github.com/charlespierce/beads) (`bd ready`, `bd show <id>`)   |
 
 ## Quick start
 
@@ -28,7 +28,6 @@ Equoria is a strategic horse-breeding simulation focused on realistic genetics, 
 
 - Node.js 22.x
 - PostgreSQL 14+ (running locally with a database called `equoria`)
-- Redis (optional locally; required for rate-limiting in CI/production)
 
 ### Install + first run
 

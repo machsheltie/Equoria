@@ -5,7 +5,7 @@
 mounting route/application source
 
 Load this file only for rate-limit values, counting semantics, environment
-overrides, Redis failure posture, or limiter mounting. It
+overrides, or limiter mounting. It
 does not describe endpoint authorization, gameplay cooldowns, or API response
 contracts. Verify effective values in source because environment-specific and
 E2E-only overrides exist.
@@ -28,7 +28,5 @@ during ordinary play.
 
 These rows are selected limiter defaults, not a complete list:
 global, profile, query, admin, test, beta, beta-readiness, and explicit E2E
-ceilings must be read from current source. Authentication, breeding,
-competition, and financial limiters fail closed when Redis is unexpectedly
-unavailable; confirm the current per-limiter posture before changing any
-fallback behavior.
+ceilings must be read from current source. Every limiter keeps its counters in
+memory, per process; there is no shared store and no fail-closed 503 branch.

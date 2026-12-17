@@ -14,7 +14,6 @@ Load this file only for local setup, developer onboarding, environment configura
 - Node.js `>=22.13.0` (enforced by package engines)
 - npm
 - PostgreSQL suitable for the current Prisma schema
-- Redis for production-equivalent distributed behavior; local configuration is documented in `backend/.env.example`
 
 Do not copy version numbers from prose into code or CI. Read the relevant `package.json`, lockfile, workflow, or platform configuration.
 

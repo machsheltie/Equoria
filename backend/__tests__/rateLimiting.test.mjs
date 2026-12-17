@@ -1,8 +1,5 @@
 import { describe, it, expect } from '@jest/globals';
 import {
-  isRedisConnected,
-  getRedisClient,
-  getRateLimitingHealth,
   createRateLimiter,
   authRateLimiter,
   trainingRateLimiter,
@@ -23,78 +20,6 @@ import {
 } from '../middleware/authRateLimiter.mjs';
 
 import { trainingLimiter } from '../middleware/trainingRateLimit.mjs';
-
-// ─── rateLimiting.mjs — connection helpers ────────────────────────────────────
-
-describe('isRedisConnected (test mode)', () => {
-  it('returns false in test mode (Redis not initialized)', () => {
-    expect(isRedisConnected()).toBe(false);
-  });
-
-  it('returns a boolean', () => {
-    expect(typeof isRedisConnected()).toBe('boolean');
-  });
-});
-
-describe('getRedisClient (test mode)', () => {
-  it('returns null in test mode', () => {
-    expect(getRedisClient()).toBeNull();
-  });
-});
-
-describe('getRateLimitingHealth', () => {
-  it('returns an object', () => {
-    const health = getRateLimitingHealth();
-    expect(typeof health).toBe('object');
-    expect(health).not.toBeNull();
-  });
-
-  it('has redisAvailable field', () => {
-    const health = getRateLimitingHealth();
-    expect(health).toHaveProperty('redisAvailable');
-  });
-
-  it('has usingDistributedLimiting field', () => {
-    const health = getRateLimitingHealth();
-    expect(health).toHaveProperty('usingDistributedLimiting');
-  });
-
-  it('has status field', () => {
-    const health = getRateLimitingHealth();
-    expect(typeof health.status).toBe('string');
-  });
-
-  it('has message field', () => {
-    const health = getRateLimitingHealth();
-    expect(typeof health.message).toBe('string');
-  });
-
-  it('has timestamp field (ISO string)', () => {
-    const health = getRateLimitingHealth();
-    expect(typeof health.timestamp).toBe('string');
-    expect(() => new Date(health.timestamp)).not.toThrow();
-  });
-
-  it('redisAvailable is false in test mode', () => {
-    const health = getRateLimitingHealth();
-    expect(health.redisAvailable).toBe(false);
-  });
-
-  it('usingDistributedLimiting is false in test mode', () => {
-    const health = getRateLimitingHealth();
-    expect(health.usingDistributedLimiting).toBe(false);
-  });
-
-  it('circuitBreaker is null when Redis not initialized', () => {
-    const health = getRateLimitingHealth();
-    expect(health.circuitBreaker).toBeNull();
-  });
-
-  it('status is "degraded" when Redis not connected', () => {
-    const health = getRateLimitingHealth();
-    expect(health.status).toBe('degraded');
-  });
-});
 
 describe('createRateLimiter', () => {
   it('returns a function (middleware)', () => {

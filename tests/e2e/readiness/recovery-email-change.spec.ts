@@ -18,7 +18,7 @@
  *  - no bypass headers, no route interception, no skipped or fixme tests.
  *
  * Profile: `playwright.beta-readiness.config.ts` (NODE_ENV=beta-readiness), the
- * documented Redis-free harness in docs/testing/BETA_PROFILE.md. Nothing about
+ * documented Postgres-only harness in docs/testing/BETA_PROFILE.md. Nothing about
  * auth, CSRF, ownership or persistence is relaxed.
  *
  * Owner ruling 2026-10-29 (q305): authenticator-app sign-in is removed, so the

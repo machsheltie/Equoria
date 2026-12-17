@@ -14,7 +14,6 @@ import {
   generateCacheKey,
   cacheStats,
   resetCacheStatistics,
-  closeRedisConnection,
   cacheInvalidation,
 } from '../utils/cacheHelper.mjs';
 import { randomBytes } from 'node:crypto';
@@ -215,7 +214,7 @@ describe('Cache Helper', () => {
   });
 
   describe('invalidateCacheMultiple()', () => {
-    it('returns 0 in test mode (Redis unavailable)', async () => {
+    it('returns 0 when none of the keys are cached', async () => {
       const result = await invalidateCacheMultiple(['key:a', 'key:b']);
       expect(result).toBe(0);
     });
@@ -228,28 +227,44 @@ describe('Cache Helper', () => {
     it('resolves to 0 for an arbitrary larger key array', async () => {
       await expect(invalidateCacheMultiple(['k1', 'k2', 'k3', 'k4', 'k5'])).resolves.toBe(0);
     });
+
+    it('deletes the cached keys it is given and counts them', async () => {
+      const keyA = `test:multi:${randomBytes(8).toString('hex')}`;
+      const keyB = `test:multi:${randomBytes(8).toString('hex')}`;
+      const queryFn = makeAsyncTracked('v');
+      await getCachedQuery(keyA, queryFn);
+      await getCachedQuery(keyB, queryFn);
+      await expect(invalidateCacheMultiple([keyA, keyB, 'test:multi:absent'])).resolves.toBe(2);
+      await getCachedQuery(keyA, queryFn);
+      expect(queryFn.mock.calls.length).toBe(3);
+    });
   });
 
   describe('clearAllCache()', () => {
-    it('returns false in test mode (Redis unavailable)', async () => {
+    it('clears every cached entry and returns true', async () => {
+      const key = `test:clear:${randomBytes(8).toString('hex')}`;
+      const queryFn = makeAsyncTracked('v');
+      await getCachedQuery(key, queryFn);
       const result = await clearAllCache();
-      expect(result).toBe(false);
+      expect(result).toBe(true);
+      await getCachedQuery(key, queryFn);
+      expect(queryFn.mock.calls.length).toBe(2);
     });
   });
 
   describe('getCacheStatistics()', () => {
-    it('returns stats object with hitRate, redisAvailable, redisConnected', async () => {
+    it('returns stats object with hitRate and the counters', async () => {
       const stats = await getCacheStatistics();
       expect(typeof stats.hitRate).toBe('number');
-      expect(stats.redisAvailable).toBe(false);
-      expect(stats.redisConnected).toBe(false);
+      expect(stats).not.toHaveProperty('redisAvailable');
+      expect(stats).not.toHaveProperty('redisConnected');
       expect(typeof stats.hits).toBe('number');
       expect(typeof stats.misses).toBe('number');
       expect(typeof stats.errors).toBe('number');
       expect(typeof stats.invalidations).toBe('number');
     });
 
-    it('does not include a redis key when Redis is unavailable', async () => {
+    it('does not include a redis key', async () => {
       const stats = await getCacheStatistics();
       expect(stats.redis).toBeUndefined();
     });
@@ -269,18 +284,6 @@ describe('Cache Helper', () => {
       expect(cacheStats.misses).toBe(0);
       expect(cacheStats.errors).toBe(0);
       expect(cacheStats.invalidations).toBe(0);
-    });
-  });
-
-  describe('closeRedisConnection()', () => {
-    it('is a no-op in test mode (no Redis client)', async () => {
-      // Should not throw when redisClient is null
-      await expect(closeRedisConnection()).resolves.toBeUndefined();
-    });
-
-    it('is idempotent: calling twice does not throw', async () => {
-      await expect(closeRedisConnection()).resolves.toBeUndefined();
-      await expect(closeRedisConnection()).resolves.toBeUndefined();
     });
   });
 

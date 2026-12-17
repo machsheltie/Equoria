@@ -3,7 +3,7 @@
  *
  * Context: the Playwright E2E CI job runs the whole suite (~27 min as of
  * 2026-07) from a single CI IP under NODE_ENV=beta with the REAL rate-limit
- * middleware + Redis in the path (Equoria-obwp intent). The aggregate request
+ * middleware in the path (Equoria-obwp intent). The aggregate request
  * volume exceeds the beta apiLimiter default (RATE_LIMIT_MAX_BY_ENV.beta =
  * 3000 / 15 min, sized for a ~7-min suite) within the rolling 15-min window,
  * producing a 429 cascade that fails unrelated auth/breeding/community/
@@ -28,7 +28,7 @@
  * `createRateLimiter({ ..., useEnvOverride: false })`, so the resolved `max` is
  * the effective cap (the TEST_RATE_LIMIT_* jest knobs do NOT apply when
  * useEnvOverride:false — same as the production apiLimiter). Real Express +
- * supertest + the real in-memory limiter store (jest disables Redis by design);
+ * supertest + the real in-memory limiter store;
  * no mocks.
  */
 

@@ -1,9 +1,5 @@
 import express from 'express';
-import {
-  handlePing,
-  handleHealthCheck,
-  handleRedisHealthCheck,
-} from '../controllers/pingController.mjs';
+import { handlePing, handleHealthCheck } from '../controllers/pingController.mjs';
 import { validatePing } from '../../../middleware/validatePing.mjs';
 
 const router = express.Router();
@@ -111,58 +107,5 @@ router.get('/', validatePing, handlePing);
  *                   description: Health status; services.database is { status: unhealthy } with no error text
  */
 router.get('/health', handleHealthCheck);
-
-/**
- * @swagger
- * /health/redis:
- *   get:
- *     summary: Redis health check
- *     description: Returns Redis availability and a circuit-derived status. Circuit-breaker metrics, cache statistics and Redis server info are not sent (Equoria-xxu52).
- *     tags: [Health]
- *     responses:
- *       200:
- *         description: Redis is healthy or recovering
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 data:
- *                   type: object
- *                   properties:
- *                     status:
- *                       type: string
- *                       enum: [healthy, recovering, degraded, unavailable]
- *                       example: "healthy"
- *                     timestamp:
- *                       type: string
- *                       format: date-time
- *                     redis:
- *                       type: object
- *                       properties:
- *                         available:
- *                           type: boolean
- *                           example: true
- *                         connected:
- *                           type: boolean
- *                           example: true
- *       503:
- *         description: Redis is unhealthy or circuit is open
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: false
- *                 message:
- *                   type: string
- *                   example: "Redis health check failed"
- */
-router.get('/health/redis', handleRedisHealthCheck);
 
 export default router;

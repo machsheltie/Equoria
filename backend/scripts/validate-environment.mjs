@@ -24,7 +24,7 @@ const __dirname = path.dirname(__filename);
 // Environment validation configuration
 const envConfig = {
   requiredVars: ['DATABASE_URL', 'JWT_SECRET', 'JWT_REFRESH_SECRET', 'NODE_ENV'],
-  optionalVars: ['PORT', 'REDIS_URL', 'LOG_LEVEL', 'CORS_ORIGIN'],
+  optionalVars: ['PORT', 'LOG_LEVEL', 'CORS_ORIGIN'],
   nodeVersionMin: '18.0.0',
   jwtSecretMinLength: 32,
 };

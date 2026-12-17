@@ -14,7 +14,7 @@
  *
  * ─── The problem this solves ─────────────────────────────────────────────────
  * The Playwright E2E CI job runs the whole suite (~27 min as of 2026-07) from a
- * single CI IP under NODE_ENV=beta with the REAL rate-limit middleware + Redis
+ * single CI IP under NODE_ENV=beta with the REAL rate-limit middleware
  * in the path (Equoria-obwp intent, preserved). The aggregate request volume
  * exceeds the beta apiLimiter default (RATE_LIMIT_MAX_BY_ENV.beta = 3000 /
  * 15 min, sized for a ~7-min suite) within the rolling 15-min window, producing

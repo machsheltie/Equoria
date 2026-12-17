@@ -14,10 +14,7 @@
  *   receive `secure: false` + `sameSite: 'lax'` cookies — auth/refresh/CSRF
  *   cookies sent without the Secure attribute and with a weaker CSRF posture,
  *   a real MitM / CSRF exposure that NO explicit operator switch could
- *   correct. This mirrors the implicit-NODE_ENV problem already solved for
- *   rate limiting (`RATE_LIMIT_REQUIRE_REDIS`, Equoria-4kfbh), the query cache
- *   (`CACHE_REQUIRE_REDIS`, Equoria-1tu03):
- *   default to the historical NODE_ENV-derived value, but let an explicit env
+ *   correct. So: default to the historical NODE_ENV-derived value, but let an explicit env
  *   var override it independently of NODE_ENV.
  *
  * DEFAULTS (unchanged from the pre-flag behavior — do NOT break dev/test/beta-E2E):

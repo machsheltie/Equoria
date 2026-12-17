@@ -20,19 +20,15 @@
 
 import express from 'express';
 import { createRateLimiter } from '../../../middleware/rateLimiting/rateLimiterFactory.mjs';
-import { getRedisRateLimiterDependencies } from '../../../middleware/rateLimiting/redisLifecycle.mjs';
 import { serveImage } from '../controllers/newsController.mjs';
 
-const newsImageRateLimiter = createRateLimiter(
-  {
-    windowMs: 15 * 60 * 1000,
-    max: 300,
-    message: 'Too many requests for News pictures. Please wait a few minutes.',
-    keyPrefix: 'rl:newsImages',
-    useEnvOverride: false,
-  },
-  getRedisRateLimiterDependencies(),
-);
+const newsImageRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  message: 'Too many requests for News pictures. Please wait a few minutes.',
+  keyPrefix: 'rl:newsImages',
+  useEnvOverride: false,
+});
 
 const router = express.Router();
 

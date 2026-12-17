@@ -11,7 +11,7 @@
 // userId. There is intentionally no global broadcast channel.
 //
 // Scope (ADR-011 "Negative / accepted limitations"): this bus is
-// process-local. With >1 backend instance a cross-process pub/sub (Redis)
+// process-local. With >1 backend instance a cross-process pub/sub
 // is required — tracked as a follow-up, not pre-built. The DB Notification
 // row remains the source of truth; this bus is a low-latency nudge, so a
 // cross-instance miss degrades latency (next poll still delivers), not

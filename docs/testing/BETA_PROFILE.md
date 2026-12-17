@@ -6,14 +6,14 @@
 
 Equoria has two Playwright server profiles. They share real authentication,
 CSRF, ownership, and database behavior, but they serve different test lanes and
-have different Redis expectations.
+have different rate-limit expectations.
 
 ## Profile contract
 
-| Profile                   | Entry point                                                                 | Test scope                                               | Redis posture                                                                                                                                |
-| ------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NODE_ENV=beta`           | `npm run test:e2e` via `playwright.config.ts`                               | Broad Playwright suite, excluding `tests/e2e/readiness/` | Redis is expected. CI provisions Redis; a real outage remains fail-closed for protected economy, breeding, and competition mutations.        |
-| `NODE_ENV=beta-readiness` | `npm run test:e2e:beta-readiness` via `playwright.beta-readiness.config.ts` | Dedicated readiness suite only                           | Redis is intentionally absent in the single-process readiness harness. Rate limiters use the tested in-memory path instead of returning 503. |
+| Profile                   | Entry point                                                                 | Test scope                                               | Rate-limit posture               |
+| ------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------- | -------------------------------- |
+| `NODE_ENV=beta`           | `npm run test:e2e` via `playwright.config.ts`                               | Broad Playwright suite, excluding `tests/e2e/readiness/` | In-memory limiters, per process. |
+| `NODE_ENV=beta-readiness` | `npm run test:e2e:beta-readiness` via `playwright.beta-readiness.config.ts` | Dedicated readiness suite only                           | In-memory limiters, per process. |
 
 Neither profile is `NODE_ENV=test`. Both are intended to exercise the real
 browser-to-frontend-to-backend path without auth, CSRF, ownership, route, or
@@ -94,36 +94,14 @@ destructive, migration, cleanup, or readiness operation, resolve the effective
 `DATABASE_URL` from the current process without printing its credentials, and
 confirm that the target is the intended disposable test database.
 
-## Redis behavior
+## Rate-limit behavior
 
-`backend/middleware/rateLimiting.mjs` is the runtime source of truth.
-
-- Under `beta`, `redisIntentionallyDisabled()` is false. Distributed limiters
-  are expected, and an unexpected Redis outage fails closed.
-- Under `beta-readiness`, `redisIntentionallyDisabled()` is true by design.
-  The readiness CI job does not provision Redis and runs a single backend
-  process, so the in-memory limiter is the intended harness behavior.
-- This readiness exception is not permission to weaken `production` or `beta`,
-  and it does not authorize a bypass header.
-
-### Running the `beta` profile on a laptop without Redis
-
-The development laptop has no Redis. Under `beta` the auth, financial, breeding
-and competition limiters then fail closed with 503, so the broad suite cannot
-start (Equoria-fi658). Do not edit the validator or the limiters for this. Set
-the existing operator flag in the shell that launches Playwright, for that run
-only:
-
-```bash
-REDIS_DISABLED=true npx playwright test <spec files> --project=chromium --workers=1
-```
-
-`redisIntentionallyDisabled()` then selects the in-memory limiter, the same
-tested path the readiness profile uses. The JWT secrets come from the ignored
-`backend/env.beta` (locally generated random values, never the committed
-test-only ones, which the `beta` validator rejects) or from the same shell.
-Never add `REDIS_DISABLED` to a committed file or to CI, where Redis is
-provisioned for this lane.
+`backend/middleware/rateLimiting/rateLimiterFactory.mjs` is the runtime source
+of truth. Every limiter, under every profile, keeps its counters in memory in
+the backend process; there is no shared store. The readiness profile runs a
+single backend process, so that is the intended harness behavior. This is not
+permission to weaken `production` or `beta`, and it does not authorize a bypass
+header.
 
 ## Non-negotiable evidence rules
 
@@ -133,7 +111,7 @@ provisioned for this lane.
 - Do not treat a locally relaxed rate-limit value as production configuration.
 - Do not claim production parity when required middleware, real persistence, or
   the configured profile is absent.
-- Do not edit ignored environment files, databases, Redis state, or CI secrets
+- Do not edit ignored environment files, databases, or CI secrets
   merely because this document describes them; the current task must authorize
   the state change.
 
@@ -149,7 +127,7 @@ provisioned for this lane.
 - Backend environment loading: `backend/config/config.mjs`
 - Safe templates: `backend/env.beta.example` and
   `backend/env.beta-readiness.example`
-- Redis expectation: `backend/middleware/rateLimiting.mjs`
+- Limiter behavior: `backend/middleware/rateLimiting/rateLimiterFactory.mjs`
 - Full signoff: `scripts/check-beta-readiness.sh`
 - Canonical readiness scan patterns: `scripts/lib/beta-readiness-scans.sh`
 - CI wiring: `.github/workflows/test.yml`

@@ -3,7 +3,7 @@
  *
  * Tests rate limiting behavior under concurrent load to ensure:
  * - Rate limits are properly enforced
- * - Distributed rate limiting works (Redis)
+ * - Rate limiting works across repeated requests
  * - Exponential backoff functions correctly
  * - No memory leaks under sustained load
  * - Performance remains acceptable

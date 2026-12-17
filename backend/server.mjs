@@ -25,8 +25,6 @@ import logger from './utils/logger.mjs';
 import { initializeCronJobs, stopCronJobs } from './services/cronJobService.mjs';
 import prisma from '../packages/database/prismaClient.mjs';
 import { shutdownMemoryManagement } from './services/memoryResourceManagementService.mjs';
-import { closeRedis } from './middleware/rateLimiting/redisLifecycle.mjs';
-import { closeRedisConnection } from './utils/cacheHelper.mjs';
 import { checkAndAlertMultiInstance } from './utils/sseMultiInstanceGuard.mjs';
 import { preloadBreedProfiles, assertBreedProfilesLoaded } from './modules/horses/index.mjs';
 
@@ -82,7 +80,7 @@ const server = app.listen(PORT, () => {
   // SSE multi-instance trigger monitor (Equoria-o3ync, ADR-011). Fires a loud
   // alert if this deploy runs >1 SSE-serving process (cluster workers or
   // horizontal replicas), at which point the process-local SSE bus is partial
-  // and cross-process fan-out (Redis pub/sub, Equoria-03llw) must be wired.
+  // and cross-process fan-out must be wired.
   // Runs in all environments so a staging replica bump is caught too.
   checkAndAlertMultiInstance();
 });
@@ -104,14 +102,6 @@ const shutdown = async signal => {
       // Shutdown memory management
       logger.info('Shutting down memory management...');
       shutdownMemoryManagement();
-
-      // Close rate limiting Redis connection
-      logger.info('Closing rate limiting Redis connection...');
-      await closeRedis();
-
-      // Close caching Redis connection (if initialized)
-      logger.info('Closing caching Redis connection...');
-      await closeRedisConnection();
 
       // Disconnect Prisma
       logger.info('Disconnecting database...');

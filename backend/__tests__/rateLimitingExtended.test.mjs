@@ -1,13 +1,13 @@
 /**
  * Extended tests for rateLimiting middleware — covers paths missing from the
  * existing rateLimiting.test.mjs: createRateLimiter validation errors,
- * closeRedis, keyGenerator with authenticated user, rate-limit handler.
+ * keyGenerator with authenticated user, rate-limit handler.
  *
  * Equoria-rr7 coverage sprint.
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { createRateLimiter, closeRedis } from '../middleware/rateLimiting.mjs';
+import { createRateLimiter } from '../middleware/rateLimiting.mjs';
 
 // ─── createRateLimiter — validation ──────────────────────────────────────────
 
@@ -172,18 +172,5 @@ describe('createRateLimiter — handler', () => {
       expect(res2.statusCode).toBe(429);
       expect(res2._json.success).toBe(false);
     }
-  });
-});
-
-// ─── closeRedis ───────────────────────────────────────────────────────────────
-
-describe('closeRedis', () => {
-  it('resolves without error when no Redis client exists (test mode)', async () => {
-    await expect(closeRedis()).resolves.toBeUndefined();
-  });
-
-  it('is idempotent — calling twice does not throw', async () => {
-    await closeRedis();
-    await expect(closeRedis()).resolves.toBeUndefined();
   });
 });

@@ -2,15 +2,12 @@
  * Named route limiter catalog.
  *
  * This module owns endpoint policy and values. Generic middleware behavior is
- * implemented by rateLimiterFactory; Redis connection state is supplied by the
- * lifecycle owner after its bounded startup race.
+ * implemented by rateLimiterFactory.
  */
 
-import { getRedisRateLimiterDependencies } from './redisLifecycle.mjs';
 import { createRateLimiter } from './rateLimiterFactory.mjs';
 
-const redisDependencies = getRedisRateLimiterDependencies();
-const createCatalogLimiter = options => createRateLimiter(options, redisDependencies);
+const createCatalogLimiter = options => createRateLimiter(options);
 
 /** Authentication brute-force protection: 200 failed attempts per 15 minutes. */
 export const authRateLimiter = createCatalogLimiter({
@@ -19,7 +16,6 @@ export const authRateLimiter = createCatalogLimiter({
   message: 'Too many failed authentication attempts. Please try again in 15 minutes.',
   skipSuccessfulRequests: true,
   keyPrefix: 'rl:auth',
-  failClosed: true,
 });
 
 /** Training action limiter: failed actions count, successful actions do not. */
@@ -82,32 +78,29 @@ export const foalRateLimiter = createCatalogLimiter({
   keyPrefix: 'rl:foal',
 });
 
-/** Breeding mutations fail closed when expected Redis is unavailable. */
+/** Breeding mutation limiter. */
 export const breedingRateLimiter = createCatalogLimiter({
   windowMs: 5 * 60 * 1000,
   max: 300,
   message: 'Breeding limit exceeded. Please wait before starting another breeding.',
   skipSuccessfulRequests: false,
   keyPrefix: 'rl:breeding',
-  failClosed: true,
 });
 
-/** Competition entries fail closed because they move entry-fee economy state. */
+/** Competition entry limiter (entries move entry-fee economy state). */
 export const competitionRateLimiter = createCatalogLimiter({
   windowMs: 5 * 60 * 1000,
   max: 1000,
   message: 'Competition entry limit exceeded.',
   skipSuccessfulRequests: false,
   keyPrefix: 'rl:competition',
-  failClosed: true,
 });
 
-/** Financial mutations fail closed to protect the in-game currency ledger. */
+/** Financial mutation limiter protecting the in-game currency ledger. */
 export const financialRateLimiter = createCatalogLimiter({
   windowMs: 15 * 60 * 1000,
   max: 1000,
   message: 'Financial action limit exceeded. Please wait before making more economy actions.',
   skipSuccessfulRequests: false,
   keyPrefix: 'rl:financial',
-  failClosed: true,
 });

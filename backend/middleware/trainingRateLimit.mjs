@@ -1,16 +1,8 @@
 /**
  * Training Rate Limiter Middleware
  *
- * MIGRATED TO REDIS-BACKED DISTRIBUTED RATE LIMITING
- *
- * This file now re-exports the Redis-backed training rate limiter from rateLimiting.mjs
- * for backward compatibility with existing imports.
- *
- * Benefits of Redis-backed rate limiting:
- * - Works correctly in multi-process environments (PM2 workers)
- * - Survives server restarts (no attack window during deployments)
- * - Scales horizontally (multiple servers share same counters)
- * - Graceful degradation (allows requests if Redis unavailable)
+ * Re-exports the in-memory training rate limiter from rateLimiting/rateLimiterCatalog.mjs
+ * for backward compatibility with existing imports. Counters are per process.
  *
  * Configuration:
  * - 20 training actions per minute per user
@@ -18,13 +10,13 @@
  * - Per-user rate limiting (not per-IP)
  * - Normal gameplay: 1 training every 3 seconds = 20 per minute
  *
- * @see backend/middleware/rateLimiting.mjs for implementation details
+ * @see backend/middleware/rateLimiting/rateLimiterCatalog.mjs for implementation details
  */
 
 import { trainingRateLimiter } from './rateLimiting/rateLimiterCatalog.mjs';
 
 /**
- * Redis-backed training rate limiter
+ * In-memory training rate limiter
  * Prevents training spam while allowing normal gameplay
  */
 export { trainingRateLimiter };

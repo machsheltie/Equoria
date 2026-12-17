@@ -6,7 +6,7 @@
 #   CI-01: seed:test step replaced — seedDatabase.mjs did not exist
 #   CI-02: Node pinned to 22.x (matches current LTS; was 18.x)
 #   CI-03: Coverage thresholds enforced from backend/.nycrc.json
-#   CI-04: Redis optional — ioredis mock covers all Jest tests
+#   CI-04: No cache or limiter service (rate limiting and caching are in-memory)
 #   CI-05: Performance tests moved to non-blocking parallel job
 #   CI-06: Integration tests no longer double-run with full suite
 #
@@ -133,10 +133,6 @@ env:
   # MFA secret at-rest encryption (Equoria-yi13v) — mfa* suites 500 without a
   # key. Fixed 64-hex TEST key, no production meaning (Equoria-fefh2.36).
   FIELD_ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
-  # Redis is disabled in test mode — no real Redis needed for tests
-  # (cacheHelper.initializeRedis returns null when NODE_ENV=test;
-  # rateLimiting: redisIntentionallyDisabled). The in-memory fallback is the tested path.
-  REDIS_URL: 'redis://localhost:6379'
 
 # ──────────────────────────────────────────────────────────────────────────────
 # JOB 1 — Lint (backend + frontend, no DB required)
@@ -737,7 +733,7 @@ jobs:
 
     # Equoria-jz9v2: raise the global apiLimiter ceiling for THIS E2E job only.
     # The backend runs NODE_ENV=beta (playwright.config.ts) with the REAL
-    # rate-limit middleware + Redis (Equoria-obwp intent, preserved). The whole
+    # rate-limit middleware (Equoria-obwp intent, preserved). The whole
     # Playwright suite (~27 min) hits the backend from ONE CI IP, exceeding the
     # beta apiLimiter default (RATE_LIMIT_MAX_BY_ENV.beta = 3000 / 15 min, sized
     # for a ~7-min suite) within the rolling 15-min window → 429 cascade fails
@@ -768,30 +764,6 @@ jobs:
           --health-retries 5
         ports:
           - 5432:5432
-
-      # Equoria-obwp: provision Redis for the E2E backend (NODE_ENV=beta in
-      # playwright.config.ts → real rate-limit middleware path). Without a
-      # Redis service the limiter falls back to in-memory mode and the
-      # in-process counter accumulates across all 130 sequential Playwright
-      # tests in one chromium worker, eventually tripping the 500/15min
-      # registration cap and 429-ing the remainder of the run. With Redis
-      # available the limiter uses RedisStore and counters reset cleanly per
-      # window — beta-critical-path, breeding, onboarding-flow, session-
-      # lifetime, and settings-persistence specs no longer share rate-limit
-      # state through a leaky in-memory bucket. Bypass headers are explicitly
-      # disabled under NODE_ENV=beta (see backend/middleware/rateLimiting.mjs
-      # Story 21S-2), so Redis is the only correct fix — raising the cap via
-      # TEST_RATE_LIMIT_MAX_REQUESTS would not apply (those env knobs only
-      # take effect under NODE_ENV=test or JEST_WORKER_ID).
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
 
     steps:
       - uses: actions/checkout@v6
@@ -1431,11 +1403,7 @@ jobs:
 
     # Equoria-cgx4h: this job must boot the SAME backend the e2e-tests job
     # boots, because it runs the same Playwright suite. Until 2026-10-23 it
-    # did not: no Redis service (the beta-profile backend retried a refused
-    # connection forever, registration never completed, and global-setup died
-    # after 30 s in every iteration; run 36302474181 logged 435 ECONNREFUSED
-    # lines and 5 "Global setup failed", run 39104999379 the same signature),
-    # no E2E_RATE_LIMIT_MAX, and no --project, so firefox and webkit were
+    # did not: no E2E_RATE_LIMIT_MAX, and no --project, so firefox and webkit were
     # selected although only chromium is installed. See the e2e-tests job for
     # the full rationale of each setting.
     env:
@@ -1455,16 +1423,6 @@ jobs:
           --health-retries 5
         ports:
           - 5432:5432
-
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
 
     steps:
       - uses: actions/checkout@v6

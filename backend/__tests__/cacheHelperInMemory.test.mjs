@@ -1,15 +1,11 @@
 /**
- * Caching Circuit Breaker Integration Tests
- *
- * Tests the Redis circuit breaker integration in cacheHelper.mjs
- * Verifies graceful degradation to in-memory cache when Redis fails
+ * In-memory query cache tests (cacheHelper.mjs)
  *
  * Test Coverage:
- * - Multi-tier caching behavior (L1: in-memory, L2: Redis)
- * - Circuit breaker protection for Redis operations
- * - Graceful degradation when circuit opens
- * - Health monitoring with circuit breaker metrics
- * - Cache operations during Redis outage
+ * - In-memory caching with TTL expiry
+ * - Cache statistics
+ * - Query-function failure handling
+ * - Invalidation by key and by pattern
  */
 
 import { describe, it, expect, beforeEach } from '@jest/globals';
@@ -43,14 +39,14 @@ function makeAsyncThrows(errorMessage) {
   return fn;
 }
 
-describe('Caching Circuit Breaker Integration Tests', () => {
+describe('In-memory query cache', () => {
   beforeEach(() => {
     // Reset cache statistics before each test
     resetCacheStatistics();
   });
 
-  describe('Multi-Tier Caching (L1: In-Memory, L2: Redis)', () => {
-    it('should use in-memory cache when Redis is unavailable', async () => {
+  describe('In-memory caching', () => {
+    it('should serve repeat reads from the in-memory cache', async () => {
       const cacheKey = generateCacheKey('test', 'multi-tier', Date.now());
       const queryData = { id: 1, name: 'Test Data' };
       const queryFn = makeAsyncTracked(queryData);
@@ -60,7 +56,7 @@ describe('Caching Circuit Breaker Integration Tests', () => {
       expect(result1).toEqual(queryData);
       expect(queryFn.mock.calls.length).toBe(1);
 
-      // Second call - Should hit local cache (in test environment, Redis is disabled)
+      // Second call - Should hit the in-memory cache
       const result2 = await getCachedQuery(cacheKey, queryFn, 60);
       expect(result2).toEqual(queryData);
       expect(queryFn.mock.calls.length).toBe(1); // Query should not be called again
@@ -70,9 +66,7 @@ describe('Caching Circuit Breaker Integration Tests', () => {
       expect(stats.localHits).toBeGreaterThan(0);
     });
 
-    it('should cache data in both tiers when Redis is available', async () => {
-      // Note: In test environment, Redis is disabled, so this test verifies
-      // that the code path for dual caching exists and doesn't error
+    it('should cache data without recording errors', async () => {
       const cacheKey = generateCacheKey('test', 'dual-tier', Date.now());
       const queryData = { items: [1, 2, 3] };
       const queryFn = makeAsyncTracked(queryData);
@@ -109,8 +103,8 @@ describe('Caching Circuit Breaker Integration Tests', () => {
     });
   });
 
-  describe('Circuit Breaker Protection', () => {
-    it('should include circuit breaker status in health statistics', async () => {
+  describe('Statistics shape', () => {
+    it('should expose the statistics counters', async () => {
       const stats = await getCacheStatistics();
 
       // Verify basic stats structure
@@ -118,19 +112,14 @@ describe('Caching Circuit Breaker Integration Tests', () => {
       expect(stats).toHaveProperty('misses');
       expect(stats).toHaveProperty('errors');
       expect(stats).toHaveProperty('hitRate');
-      expect(stats).toHaveProperty('redisAvailable');
-      expect(stats).toHaveProperty('redisConnected');
-
-      // In test environment, Redis is disabled
-      expect(stats.redisAvailable).toBe(false);
-      expect(stats.redisConnected).toBe(false);
+      expect(stats).not.toHaveProperty('redisAvailable');
+      expect(stats).not.toHaveProperty('redisConnected');
     });
 
-    it('should not throw errors when circuit breaker is unavailable', async () => {
+    it('should cache without any external service', async () => {
       const cacheKey = generateCacheKey('test', 'circuit-unavailable', Date.now());
       const queryFn = makeAsyncTracked({ data: 'test' });
 
-      // Should work even without Redis/circuit breaker
       await expect(getCachedQuery(cacheKey, queryFn, 60)).resolves.toBeDefined();
     });
 
@@ -163,7 +152,6 @@ describe('Caching Circuit Breaker Integration Tests', () => {
       const queryData = { critical: 'data' };
       const queryFn = makeAsyncTracked(queryData);
 
-      // Even if Redis is down (which it is in test), query should execute
       const result = await getCachedQuery(cacheKey, queryFn, 60);
       expect(result).toEqual(queryData);
       expect(queryFn.mock.calls.length).toBeGreaterThan(0);
@@ -242,7 +230,6 @@ describe('Caching Circuit Breaker Integration Tests', () => {
       // Invalidate by pattern
       const deletedCount = await invalidateCachePattern(`${prefix}:*`);
 
-      // In test environment (Redis disabled), pattern invalidation works on local cache
       // Should delete at least 2 keys (key1, key2)
       expect(deletedCount).toBeGreaterThanOrEqual(0); // May be 0 if implementation differs
 
@@ -264,10 +251,9 @@ describe('Caching Circuit Breaker Integration Tests', () => {
       }
     });
 
-    it('should handle invalidation when Redis is unavailable', async () => {
+    it('should handle invalidation of a key that was never cached', async () => {
       const cacheKey = generateCacheKey('test', 'invalidate-offline', Date.now());
 
-      // Should not throw error even if Redis is down
       await expect(invalidateCache(cacheKey)).resolves.toBeDefined();
       await expect(invalidateCachePattern('test:*')).resolves.toBeDefined();
     });
@@ -322,7 +308,6 @@ describe('Caching Circuit Breaker Integration Tests', () => {
 
       expect(hitsAdded).toBe(2);
       expect(missesAdded).toBe(2);
-      // Note: hitRate calculation uses Redis hits/misses, not local
       expect(stats).toHaveProperty('hitRate');
       expect(typeof stats.hitRate).toBe('number');
     });
@@ -331,8 +316,7 @@ describe('Caching Circuit Breaker Integration Tests', () => {
       const stats1 = await getCacheStatistics();
       const initialErrors = stats1.errors;
 
-      // Errors are tracked internally by cacheHelper when Redis operations fail
-      // In test environment with Redis disabled, we shouldn't see new errors
+      // Reading statistics must not record new errors
       const stats2 = await getCacheStatistics();
       expect(stats2.errors).toBe(initialErrors);
     });
@@ -352,7 +336,7 @@ describe('Caching Circuit Breaker Integration Tests', () => {
       const statsAfter = await getCacheStatistics();
 
       // Timestamp should be present after cache operation
-      // Note: lastUpdate only changes on a cache hit (local or Redis)
+      // Note: lastUpdate only changes on a cache hit
       expect(statsAfter).toHaveProperty('lastUpdate');
       expect(statsBefore).toHaveProperty('lastUpdate');
     });

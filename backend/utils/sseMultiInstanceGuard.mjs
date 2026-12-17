@@ -7,7 +7,7 @@
 // PROCESS-LOCAL: with >1 backend process, a user connected to process A does
 // NOT receive an event produced on process B over the SSE fast-path (the
 // polling fallback still delivers it from the DB, so it degrades latency, not
-// correctness). The cross-process fan-out (Redis pub/sub) is the documented
+// correctness). The cross-process fan-out (pub/sub) is the documented
 // next step — tracked as Equoria-03llw, deliberately NOT pre-built.
 //
 // The hazard this module addresses: that scaling moment can arrive silently. A
@@ -116,7 +116,7 @@ let _snapshot = null;
  *
  * Logged at error level (not warn) because a live multi-instance deploy means
  * the SSE fast-path is silently partial for users until Equoria-03llw
- * (cross-process Redis pub/sub fan-out) is implemented — an operator MUST act.
+ * (cross-process pub/sub fan-out) is implemented — an operator MUST act.
  *
  * Idempotent: re-invocation returns the cached snapshot without re-logging.
  *
@@ -135,7 +135,7 @@ export function checkAndAlertMultiInstance(env = process.env) {
       '[sseMultiInstanceGuard] MULTI-INSTANCE DETECTED — the SSE event bus is ' +
         'process-local (ADR-011). Live SSE delivery is now PARTIAL across ' +
         'processes (polling fallback still delivers from the DB, so correctness ' +
-        'holds; latency does not). IMPLEMENT cross-process fan-out (Redis pub/sub) ' +
+        'holds; latency does not). IMPLEMENT cross-process fan-out (pub/sub) ' +
         `now — Equoria-03llw. Reasons: ${result.reasons.join(' | ')}`,
     );
   } else {

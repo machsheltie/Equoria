@@ -224,16 +224,6 @@ jobs:
           --health-timeout 5s
           --health-retries 5
 
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -280,8 +270,6 @@ jobs:
           DATABASE_URL=postgresql://postgres:ci_test_pg_strong_pass_42@localhost:5432/equoria_test
           JWT_SECRET=test_jwt_secret_key_minimum_32_characters_long
           JWT_REFRESH_SECRET=test_refresh_secret_key_minimum_32_characters
-          REDIS_HOST=localhost
-          REDIS_PORT=6379
           SESSION_SECRET=test_session_secret_minimum_32_characters_long
           COOKIE_SECRET=test_cookie_secret_minimum_32_characters_long
           CSRF_SECRET=test_csrf_secret_minimum_32_characters_long

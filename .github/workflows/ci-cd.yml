@@ -4,7 +4,7 @@ name: 'Equoria CI/CD Pipeline'
 # Removed code-quality / database-setup / backend-tests / integration-tests /
 # performance-tests / frontend-tests — those are now run exclusively by
 # test.yml ('Equoria Quality Gate'), which is the canonical source of truth
-# (BMad-generated, sharded backend, coverage gate, Redis-backed e2e, etc.).
+# (BMad-generated, sharded backend, coverage gate, e2e, etc.).
 # This workflow now contains only the jobs that are unique to ci-cd.yml:
 #   - build-validation (smoke test for frontend Vite build + backend ESM)
 #   - lighthouse (master-only Lighthouse audit, gated by build-validation)

@@ -63,7 +63,7 @@ const extractCookie = (cookies, name) => {
   return match ? match[1] : null;
 };
 // SECURITY FIX (Phase 1, Task 1.1): Removed x-test-bypass-rate-limit headers
-// Rate limits use in-memory store (REDIS_DISABLED=true) and are reset in beforeEach
+// Rate limits use the in-memory store and are reset in beforeEach
 const authPost = path => request(app).post(path).set('Origin', 'http://localhost:3000');
 const authGet = path => request(app).get(path).set('Origin', 'http://localhost:3000');
 

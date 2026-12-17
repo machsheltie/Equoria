@@ -1,9 +1,5 @@
 import { describe, it, expect } from '@jest/globals';
-import {
-  handlePing,
-  handleHealthCheck,
-  handleRedisHealthCheck,
-} from '../../../modules/health/controllers/pingController.mjs';
+import { handlePing, handleHealthCheck } from '../../../modules/health/controllers/pingController.mjs';
 
 // ── Minimal Express harness ──────────────────────────────────────────────────
 function makeReq(overrides = {}) {
@@ -71,11 +67,10 @@ describe('handleHealthCheck', () => {
     expect(res._body.data.services.database.responseTime).toMatch(/^\d+ms$/);
   });
 
-  it('redis service is present in response', async () => {
+  it('reports the database only, with no redis entry', async () => {
     const res = makeRes();
     await handleHealthCheck(makeReq(), res);
-    expect(res._body.data.services).toHaveProperty('redis');
-    expect(typeof res._body.data.services.redis.available).toBe('boolean');
+    expect(Object.keys(res._body.data.services)).toEqual(['database']);
   });
 
   it('overall status is either healthy or degraded (not unhealthy with real DB)', async () => {
@@ -88,44 +83,5 @@ describe('handleHealthCheck', () => {
     const res = makeRes();
     await handleHealthCheck(makeReq(), res);
     expect(typeof res._body.data.uptime).toBe('number');
-  });
-});
-
-// ── handleRedisHealthCheck ───────────────────────────────────────────────────
-
-describe('handleRedisHealthCheck', () => {
-  it('responds with a status field and Redis availability', async () => {
-    const res = makeRes();
-    await handleRedisHealthCheck(makeReq(), res);
-    expect(res._body.data).toHaveProperty('status');
-    expect(res._body.data).toHaveProperty('redis');
-    // Old contract: the anonymous payload also carried a `cache` stats block.
-    // Owner ruling 2026-10-22 (Equoria-xxu52): no cache internals to anonymous callers.
-    expect(res._body.data).not.toHaveProperty('cache');
-  });
-
-  it('in test env Redis is unavailable → status is "unavailable", httpStatus 503', async () => {
-    const res = makeRes();
-    await handleRedisHealthCheck(makeReq(), res);
-    // In test mode Redis is skipped, so status should be "unavailable"
-    expect(res._body.data.status).toBe('unavailable');
-    expect(res._status).toBe(503);
-    expect(res._body.success).toBe(false);
-  });
-
-  // Old contract: cache stats shape (hits/misses/hitRate/errors/invalidations),
-  // circuit-breaker metrics and redisInfo were sent to anonymous callers.
-  // Owner ruling 2026-10-22 (Equoria-xxu52): none of them leave the server.
-  it('sends no cache counters, circuit-breaker metrics or Redis server info', async () => {
-    const res = makeRes();
-    await handleRedisHealthCheck(makeReq(), res);
-    expect(res._body.data).not.toHaveProperty('redisInfo');
-    expect(Object.keys(res._body.data.redis).sort()).toEqual(['available', 'connected']);
-  });
-
-  it('timestamp is present in response data', async () => {
-    const res = makeRes();
-    await handleRedisHealthCheck(makeReq(), res);
-    expect(typeof res._body.data.timestamp).toBe('string');
   });
 });

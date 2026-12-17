@@ -60,11 +60,9 @@ import {
 } from './middleware/requestBodySecurity.mjs';
 import { createRouteJsonBodyLimit } from './middleware/routeJsonBodyLimit.mjs';
 
-// Redis rate limiting (createRateLimiter for the global API limiter).
-// The lifecycle dependencies are injected explicitly; the catalog owns named
-// limiter policy and the factory owns generic middleware behavior.
+// Rate limiting (createRateLimiter for the global API limiter). The catalog
+// owns named limiter policy and the factory owns generic middleware behavior.
 import { createRateLimiter } from './middleware/rateLimiting/rateLimiterFactory.mjs';
-import { getRedisRateLimiterDependencies } from './middleware/rateLimiting/redisLifecycle.mjs';
 import { mutationRateLimitMaxByEnv } from './middleware/rateLimiting/rateLimiterCatalog.mjs';
 // resolveE2eRateLimitMax / applyE2eRateLimitOverride (Equoria-jz9v2): honor an
 // EXPLICIT E2E-only ceiling override in non-prod envs without touching
@@ -154,9 +152,7 @@ const rateLimitMaxByEnv = {
   // The Playwright E2E suite issues ~7 minutes of sequential requests from
   // a single source IP (::1 in CI). Each spec triggers register/login plus
   // a handful of API calls; the full suite easily exceeds 500 requests in
-  // one 15-min window. Even with Redis-backed distributed rate limiting
-  // (now correctly wired by the boot-race fix in middleware/rateLimiting.mjs),
-  // the per-IP counter is identical — `ip:::1` is a single key. 3000 is
+  // one 15-min window. The per-IP counter is a single key (`ip:::1`). 3000 is
   // still well below what a real abusive client could trip while leaving
   // headroom for the suite to grow without re-tripping. A 15-min window of
   // 3000 reqs = 3.3 req/sec sustained, which is consistent with a human
@@ -208,25 +204,22 @@ const rateLimitMaxByEnv = {
 // Equoria-jz9v2: the resolved cap is the rateLimitMaxByEnv default UNLESS
 // an EXPLICIT E2E-only override (E2E_RATE_LIMIT_MAX) is set in a non-prod env
 // (beta / test / beta-readiness — NEVER production). This lets the ~27-min
-// Playwright E2E CI job (single CI IP, NODE_ENV=beta, real limiter + Redis)
+// Playwright E2E CI job (single CI IP, NODE_ENV=beta, real limiter)
 // raise the ceiling above the beta:3000/15min default WITHOUT changing the
 // rateLimitMaxByEnv map. Every real
 // deploy leaves E2E_RATE_LIMIT_MAX unset ⇒ identical behavior to today (beta
 // 3000, prod 100). It is a scoped calibration, not a bypass — the limiter
 // still fires at the (high, finite) overridden ceiling.
-const apiLimiter = createRateLimiter(
-  {
-    windowMs: 15 * 60 * 1000,
-    max: resolveE2eRateLimitMax({
-      nodeEnv: process.env.NODE_ENV,
-      envValue: process.env.E2E_RATE_LIMIT_MAX,
-      configuredMax: rateLimitMaxByEnv[process.env.NODE_ENV] ?? 10000,
-    }),
-    keyPrefix: 'rl:global',
-    useEnvOverride: false, // Don't let tests override the global limit
-  },
-  getRedisRateLimiterDependencies(),
-);
+const apiLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: resolveE2eRateLimitMax({
+    nodeEnv: process.env.NODE_ENV,
+    envValue: process.env.E2E_RATE_LIMIT_MAX,
+    configuredMax: rateLimitMaxByEnv[process.env.NODE_ENV] ?? 10000,
+  }),
+  keyPrefix: 'rl:global',
+  useEnvOverride: false, // Don't let tests override the global limit
+});
 
 app.use('/api/', apiLimiter);
 

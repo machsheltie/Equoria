@@ -156,7 +156,6 @@ const safeDevHosts = new Set([
   'mariadb',
   'mongo',
   'mongodb',
-  'redis',
   'host.docker.internal',
 ]);
 const safeDevDbPasswords = new Set([

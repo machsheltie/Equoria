@@ -1,6 +1,5 @@
 {
   "backend/__tests__/parameter-pollution.test.mjs": 985,
-  "backend/__tests__/rateLimitFailClosed.test.mjs": 958,
   "backend/__tests__/request-body-silent-catch.test.mjs": 1068,
   "backend/__tests__/security-attack-simulation.test.mjs": 935,
   "backend/modules/community/__tests__/clubController.test.mjs": 981,
@@ -11,7 +10,6 @@
   "backend/scripts/performance-regression-tests.mjs": 616,
   "backend/services/apiDocumentationService.mjs": 676,
   "backend/services/memoryResourceManagementService.mjs": 633,
-  "backend/utils/cacheHelper.mjs": 696,
   "frontend/src/components/groom/MyGroomsDashboard.tsx": 711,
   "frontend/src/components/competition/PrizeTransactionHistory.tsx": 824,
   "frontend/src/pages/__tests__/RegisterPage.test.tsx": 1226

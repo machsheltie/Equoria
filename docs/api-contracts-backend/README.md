@@ -8,7 +8,7 @@ controllers/services, schema, tests, and consumers. This directory retains only
 narrow contracts with a named drift mechanism.
 
 - Load `rate-limiting.md` only for limiter values, counting semantics,
-  overrides, Redis failure posture, mounting, or its code-to-document sentinel.
+  overrides, mounting, or its code-to-document sentinel.
 - Do not create a hand-copied endpoint catalog here.
 - A new contract must name its live source, executable verification, scope,
   exclusions, and retirement trigger.

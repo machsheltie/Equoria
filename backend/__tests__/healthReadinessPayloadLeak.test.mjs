@@ -3,7 +3,7 @@
  * (Equoria-ht7qz).
  *
  * Defect: both probes are on the public router, yet /health and /ready sent
- * `environment` (NODE_ENV) and the Redis server version, and /ready on a DB
+ * `environment` (NODE_ENV), and /ready on a DB
  * failure sent the raw driver message (which names host:port). Railway and CI
  * only read the status code, so none of that detail is needed by a caller.
  *
@@ -22,9 +22,6 @@ import { createReadyHandler } from '../config/healthHandlers.mjs';
 const ORIGIN = 'http://localhost:3000';
 const unreachableUrl = 'postgresql://probe:probe@127.0.0.1:1/equoria_unreachable?connect_timeout=2';
 
-// The only fields an anonymous caller may see in the Redis block.
-const allowedRedisKeys = ['connected', 'status'];
-
 describe('anonymous health payloads (Equoria-ht7qz)', () => {
   const unreachableClient = new PrismaClient({
     datasources: { db: { url: unreachableUrl } },
@@ -36,22 +33,22 @@ describe('anonymous health payloads (Equoria-ht7qz)', () => {
     await unreachableClient.$disconnect();
   });
 
-  it('GET /health omits environment and Redis version/error detail', async () => {
+  it('GET /health omits environment and carries no redis entry', async () => {
     const res = await request(app).get('/health').set('Origin', ORIGIN);
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body).not.toHaveProperty('environment');
-    expect(Object.keys(res.body.services.redis).sort()).toEqual(allowedRedisKeys);
+    expect(Object.keys(res.body.services).sort()).toEqual(['api']);
   });
 
-  it('GET /ready omits environment and Redis version/error detail', async () => {
+  it('GET /ready omits environment and carries no redis entry', async () => {
     const res = await request(app).get('/ready').set('Origin', ORIGIN);
 
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('ready');
     expect(res.body).not.toHaveProperty('environment');
-    expect(Object.keys(res.body.services.redis).sort()).toEqual(allowedRedisKeys);
+    expect(Object.keys(res.body.services).sort()).toEqual(['api', 'database']);
   });
 
   it('a failed readiness ping answers 503 with no driver error text', async () => {

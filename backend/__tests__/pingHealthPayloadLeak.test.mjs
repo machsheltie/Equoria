@@ -1,12 +1,11 @@
 /**
- * Anonymous /ping/health and /ping/health/redis carry no internal detail
+ * Anonymous /ping/health carries no internal detail
  * (Equoria-xxu52).
  *
  * Defect: the ping router is mounted on the public router, yet /ping/health
  * sent `environment` (NODE_ENV), `version` (npm_package_version) and, on a DB
- * failure, the raw driver message (which names host:port); /ping/health/redis
- * sent circuit-breaker metrics, cache hit/miss/error counters and Redis server
- * internals. Owner ruling 2026-10-22: lock both down like /health and /ready
+ * failure, the raw driver message (which names host:port). Owner ruling
+ * 2026-10-22: lock it down like /health and /ready
  * (Equoria-ht7qz) — no environment, version, error text or cache internals for
  * anonymous callers.
  *
@@ -36,7 +35,7 @@ describe('anonymous /ping health payloads (Equoria-xxu52)', () => {
     await unreachableClient.$disconnect();
   });
 
-  it('GET /ping/health omits environment, version and Redis internals', async () => {
+  it('GET /ping/health omits environment and version and carries no redis entry', async () => {
     const res = await request(app).get('/ping/health').set('Origin', ORIGIN);
 
     expect(res.status).toBe(200);
@@ -44,16 +43,13 @@ describe('anonymous /ping health payloads (Equoria-xxu52)', () => {
     expect(res.body.data).not.toHaveProperty('environment');
     expect(res.body.data).not.toHaveProperty('version');
     expect(res.body.data.services.database.status).toBe('healthy');
-    expect(Object.keys(res.body.data.services.redis).sort()).toEqual(['available', 'status']);
+    expect(Object.keys(res.body.data.services)).toEqual(['database']);
   });
 
-  it('GET /ping/health/redis omits cache counters, circuit metrics and Redis info', async () => {
+  it('GET /ping/health/redis no longer exists', async () => {
     const res = await request(app).get('/ping/health/redis').set('Origin', ORIGIN);
 
-    // Redis is skipped under test, so the probe reports unavailable (503).
-    expect([200, 503]).toContain(res.status);
-    expect(Object.keys(res.body.data).sort()).toEqual(['redis', 'status', 'timestamp']);
-    expect(Object.keys(res.body.data.redis).sort()).toEqual(['available', 'connected']);
+    expect(res.status).toBe(404);
   });
 
   it('a failed /ping/health DB ping answers 503 with no driver error text', async () => {

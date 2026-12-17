@@ -366,7 +366,7 @@ export const validateId = (id, fieldName = 'ID') => {
  * Rate limiting validation
  */
 export const validateRateLimit = (userId, operation, maxRequests = 10, windowMs = 60000) => {
-  // This would typically use Redis or a database
+  // This would typically use a database
   // For now, we'll use in-memory storage (not suitable for production clusters)
   if (!global.rateLimitStore) {
     global.rateLimitStore = new Map();
