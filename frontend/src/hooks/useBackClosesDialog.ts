@@ -55,6 +55,26 @@ function onPopState() {
   if (landed !== undefined && !stack.some((e) => e.id === landed)) window.history.back();
 }
 
+// A router push while a pop-up owns the current entry is a navigation away
+// (menu link, confirm button). Make it a replace of the marked entry, so history
+// becomes [prev, page, new] and no marked entry is left to bounce Forward.
+let patched = false;
+function replaceOwnEntryOnPush() {
+  if (patched) return;
+  patched = true;
+  const original = window.history.pushState.bind(window.history);
+  window.history.pushState = (state: unknown, unused: string, url?: string | URL | null) => {
+    const own = (state as Record<string, unknown> | null)?.[marker] as EntryMarker | undefined;
+    const mine = own?.load === loadId;
+    const id = currentOwnId();
+    if (!mine && id !== undefined && stack.some((e) => e.id === id)) {
+      window.history.replaceState(state, unused, url);
+      return;
+    }
+    original(state, unused, url);
+  };
+}
+
 export function useBackClosesDialog(open: boolean, close: () => void): void {
   const closeRef = useRef(close);
   closeRef.current = close;
@@ -76,6 +96,7 @@ export function useBackClosesDialog(open: boolean, close: () => void): void {
       if (leftover && leftover.load !== loadId) window.history.replaceState(state, '');
       else window.history.pushState(state, '');
       stack.push(entry);
+      replaceOwnEntryOnPush();
       if (!listening) {
         window.addEventListener('popstate', onPopState);
         listening = true;
@@ -99,6 +120,18 @@ export function useBackClosesDialog(open: boolean, close: () => void): void {
  */
 export function closeMenuOnLinkClick(close: () => void) {
   return (event: { currentTarget: HTMLAnchorElement; preventDefault: () => void }) => {
+    // Let open-in-new-tab and friends through untouched.
+    const e = event as {
+      ctrlKey?: boolean;
+      metaKey?: boolean;
+      shiftKey?: boolean;
+      altKey?: boolean;
+      button?: number;
+    };
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || (e.button ?? 0) !== 0) {
+      close();
+      return;
+    }
     const target = new URL(event.currentTarget.href, window.location.href);
     if (target.pathname + target.search === window.location.pathname + window.location.search) {
       event.preventDefault();
