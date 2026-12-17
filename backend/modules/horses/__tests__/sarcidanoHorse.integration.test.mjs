@@ -29,7 +29,6 @@ const migrationPath = join(
   '20261221470000_sarcidano_horse_colors',
   'migration.sql',
 );
-// Before the production migration exists, SELECT 1 keeps the RED run an assertion failure rather than a file-load error.
 // The file wraps itself in BEGIN/COMMIT; the test already runs inside a transaction and a prepared statement takes one command.
 const migrationSql = existsSync(migrationPath)
   ? readFileSync(migrationPath, 'utf8')
@@ -50,6 +49,7 @@ const priorProfile = () => {
     'At/At': 0.008,
     'At/a': 0.09,
   };
+  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 547, status: 'derived' };
   return previous;
 };
 
@@ -91,6 +91,10 @@ describe('Sarcidano horse in the real database (Equoria-lpctq)', () => {
       'A/At': 0.05306,
       'At/At': 0.006632,
       'At/a': 0.074615,
+    });
+    expect(row.breedGeneticProfile.appearanceTendencyMeans.bayBlackDistribution).toEqual({
+      value: 550,
+      status: 'derived',
     });
     expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 1 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.85, 'G/g': 0.15 });
