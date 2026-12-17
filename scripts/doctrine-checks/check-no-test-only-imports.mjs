@@ -96,7 +96,7 @@ const testOnlyBindingPattern = /__TESTING_ONLY_[A-Za-z0-9_]*/g;
 // imported anywhere else) still fails the check.
 const permittedTestOnlyImports = new Map([
   [
-    'backend/modules/marketplace/controllers/marketplaceController.mjs',
+    'backend/modules/marketplace/controllers/buyHorseController.mjs',
     {
       bindings: new Set(['__TESTING_ONLY_awaitMarketplaceRaceBarrier']),
       reason:

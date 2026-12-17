@@ -149,8 +149,9 @@ export const horseMarketplaceApi = {
   listHorse: (data: { horseId: number; price: number }) =>
     apiClient.post<{ horseId: number; salePrice: number }>('/api/v1/marketplace/list', data),
   delistHorse: (horseId: number) => apiClient.delete<void>(`/api/v1/marketplace/list/${horseId}`),
-  buyHorse: (horseId: number) =>
-    apiClient.post<BuyHorseResult>(`/api/v1/marketplace/buy/${horseId}`, {}),
+  /** The request carries the price the buyer saw; the server refuses if the listing no longer says it (Equoria-b6zb2). */
+  buyHorse: (horseId: number, price: number) =>
+    apiClient.post<BuyHorseResult>(`/api/v1/marketplace/buy/${horseId}`, { price }),
   myListings: () => apiClient.get<MyListing[]>('/api/v1/marketplace/my-listings'),
   saleHistory: () => apiClient.get<SaleHistoryEntry[]>('/api/v1/marketplace/history'),
   buyStoreHorse: (breedId: number, sex: 'Mare' | 'Stallion') =>

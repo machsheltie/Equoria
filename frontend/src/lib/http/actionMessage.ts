@@ -174,6 +174,11 @@ export const delistHorseRefused: ActionCopy = {
   409: 'That listing changed. The horse may already be sold or off the Marketplace.',
 };
 
+/** The seller changed the price after the page loaded; the button now shows the new one (Equoria-b6zb2). */
+export const buyHorseRefusalCodes: ActionCodeCopy = {
+  priceChanged: 'The price changed. The button shows the new price.',
+};
+
 export const buyHorseRefused: ActionCopy = {
   400: "That horse couldn't be bought. Your coins may not cover the price, or it's no longer for sale.",
   404: "That horse couldn't be found. It may already have been sold.",

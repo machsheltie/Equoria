@@ -13,7 +13,7 @@ import React, { useCallback } from 'react';
 import { Surface } from '@/components/ui/Surface';
 import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/state';
-import { actionMessageFor, buyHorseRefused } from '@/lib/http/actionMessage';
+import { actionMessageFor, buyHorseRefused, buyHorseRefusalCodes } from '@/lib/http/actionMessage';
 import Currency from '@/components/ui/Currency';
 import {
   GameDialog,
@@ -24,7 +24,7 @@ import {
   GameDialogBody,
   GameDialogFooter,
 } from '@/components/ui/game/GameDialog';
-import { useBuyHorse } from '@/hooks/api/useMarketplace';
+import { useBuyAtShownPrice } from '@/hooks/api/useMarketplace';
 import type { MarketplaceListing } from '@/lib/api-client';
 import { getHorseImage } from '@/lib/breed-images';
 
@@ -41,9 +41,11 @@ export const ListingDetailDialog: React.FC<ListingDetailDialogProps> = ({
   onClose,
   onPurchased,
 }) => {
-  const buyMutation = useBuyHorse();
+  // The price on the button is the price the Buy request carries (Equoria-b6zb2).
+  const buyMutation = useBuyAtShownPrice(listing.salePrice);
+  const shownPrice = buyMutation.price;
 
-  const canBuy = userBalance >= listing.salePrice;
+  const canBuy = userBalance >= shownPrice;
 
   const handleBuy = useCallback(() => {
     buyMutation.mutate(listing.id, {
@@ -85,7 +87,7 @@ export const ListingDetailDialog: React.FC<ListingDetailDialogProps> = ({
               </p>
               <p className="text-xs text-[var(--text-muted)] mb-3">Seller: {listing.seller}</p>
               <Currency
-                amount={listing.salePrice}
+                amount={shownPrice}
                 className="text-2xl font-bold text-[var(--role-success-text)]"
               />
             </div>
@@ -101,7 +103,7 @@ export const ListingDetailDialog: React.FC<ListingDetailDialogProps> = ({
           {!canBuy && (
             <p className="text-xs text-role-danger mt-4 text-center">
               Insufficient funds — you need{' '}
-              <Currency amount={listing.salePrice - userBalance} showIcon={false} /> more coins
+              <Currency amount={shownPrice - userBalance} showIcon={false} /> more coins
             </p>
           )}
         </GameDialogBody>
@@ -109,7 +111,9 @@ export const ListingDetailDialog: React.FC<ListingDetailDialogProps> = ({
           <div className="w-full space-y-2">
             {/* A refused purchase says why at the button (owner ruling 2026-10-28, q161). */}
             {buyMutation.isError && (
-              <InlineError message={actionMessageFor(buyMutation.error, buyHorseRefused)} />
+              <InlineError
+                message={actionMessageFor(buyMutation.error, buyHorseRefused, buyHorseRefusalCodes)}
+              />
             )}
             <Button
               type="button"
@@ -119,7 +123,7 @@ export const ListingDetailDialog: React.FC<ListingDetailDialogProps> = ({
               onClick={handleBuy}
               title={!canBuy ? 'Insufficient funds' : undefined}
             >
-              Buy now for <Currency amount={listing.salePrice} />
+              Buy now for <Currency amount={shownPrice} />
             </Button>
           </div>
         </GameDialogFooter>

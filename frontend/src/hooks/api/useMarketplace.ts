@@ -11,6 +11,7 @@
  *   - useBuyHorse()                    → mutation: purchase a horse atomically
  */
 
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { horseMarketplaceApi, MarketplaceSearchFilters } from '@/lib/api-client';
 import { refreshOnConflict } from '@/lib/http/conflict';
@@ -76,10 +77,18 @@ export function useDelistHorse() {
   });
 }
 
+/** The price the listing says now, when a purchase was refused as `priceChanged`. */
+export function currentPriceOf(error: unknown): number | undefined {
+  if (typeof error !== 'object' || error === null) return undefined;
+  const { code, currentPrice } = error as { code?: unknown; currentPrice?: unknown };
+  return code === 'priceChanged' && typeof currentPrice === 'number' ? currentPrice : undefined;
+}
+
 export function useBuyHorse() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (horseId: number) => horseMarketplaceApi.buyHorse(horseId),
+    mutationFn: ({ horseId, price }: { horseId: number; price: number }) =>
+      horseMarketplaceApi.buyHorse(horseId, price),
     onSuccess: (result) => {
       qc.setQueryData(['profile'], (old: { user: Record<string, unknown> } | undefined) => {
         if (!old?.user) return old;
@@ -97,4 +106,27 @@ export function useBuyHorse() {
       refreshOnConflict(qc, err, [['marketplace'], ['horses']]);
     },
   });
+}
+
+/**
+ * Buy a horse at the price on its button. When the seller has changed the
+ * price, the refusal carries the new one and the button shows it; the next
+ * click buys at that price. No confirm page (owner ruling 2026-10-26).
+ */
+export function useBuyAtShownPrice(listedPrice: number) {
+  const buy = useBuyHorse();
+  const [seen, setSeen] = useState<{ listed: number; price: number } | null>(null);
+  const price = seen && seen.listed === listedPrice ? seen.price : listedPrice;
+  const mutate = (horseId: number, options?: { onSuccess?: () => void }) =>
+    buy.mutate(
+      { horseId, price },
+      {
+        ...options,
+        onError: (error) => {
+          const current = currentPriceOf(error);
+          if (current !== undefined) setSeen({ listed: listedPrice, price: current });
+        },
+      }
+    );
+  return { price, mutate, isPending: buy.isPending, isError: buy.isError, error: buy.error };
 }

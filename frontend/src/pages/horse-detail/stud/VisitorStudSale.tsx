@@ -14,10 +14,10 @@
 import React, { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useStudRequests } from '@/hooks/api/useStuds';
-import { useBuyHorse } from '@/hooks/api/useMarketplace';
+import { useBuyAtShownPrice } from '@/hooks/api/useMarketplace';
 import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/state';
-import { actionMessageFor, buyHorseRefused } from '@/lib/http/actionMessage';
+import { actionMessageFor, buyHorseRefused, buyHorseRefusalCodes } from '@/lib/http/actionMessage';
 import type { HorseVisit } from '@/lib/api/studs';
 import BreedToStallion from './BreedToStallion';
 import RequestAnswer from './RequestAnswer';
@@ -106,8 +106,12 @@ const RequestFromLink: React.FC<{ horse: HorseVisit; requestId: number }> = ({
 };
 
 /** One click buys a listed horse; a failure is said beside the button. */
-const BuyHorseButton: React.FC<{ horse: HorseVisit; price: number }> = ({ horse, price }) => {
-  const buy = useBuyHorse();
+const BuyHorseButton: React.FC<{ horse: HorseVisit; price: number }> = ({
+  horse,
+  price: listedPrice,
+}) => {
+  const buy = useBuyAtShownPrice(listedPrice);
+  const price = buy.price;
   return (
     <div className="space-y-2">
       <Button
@@ -118,7 +122,9 @@ const BuyHorseButton: React.FC<{ horse: HorseVisit; price: number }> = ({ horse,
       >
         {buy.isPending ? 'Buying…' : `Buy ${horse.name} (${price.toLocaleString()})`}
       </Button>
-      {buy.isError && <InlineError message={actionMessageFor(buy.error, buyHorseRefused)} />}
+      {buy.isError && (
+        <InlineError message={actionMessageFor(buy.error, buyHorseRefused, buyHorseRefusalCodes)} />
+      )}
     </div>
   );
 };
