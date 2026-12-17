@@ -51,6 +51,8 @@ function advancedMarkingsFrom(value: unknown): HorseAdvancedMarkings | undefined
     frostPresent: booleanOrUndefined(value.frostPresent),
     // Equoria-a5x2w: W20/W20 body white (owner Q-DESK-534 A).
     bodyWhitePresent: booleanOrUndefined(value.bodyWhitePresent),
+    // Equoria-41k97: sparse mane and tail (owner Q-DESK-552 A).
+    sparseManeTailPresent: booleanOrUndefined(value.sparseManeTailPresent),
   };
 }
 

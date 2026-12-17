@@ -137,6 +137,19 @@ describe('normalizeHorseDetail', () => {
     });
   });
 
+  it('carries the sparse mane and tail flag into the horse markings (Equoria-41k97)', () => {
+    const horse = normalizeHorseDetail(
+      detail({
+        phenotype: {
+          colorName: 'Standard Bay',
+          faceMarking: 'none',
+          advancedMarkings: { sparseManeTailPresent: true },
+        },
+      })
+    );
+    expect(horse.markings?.advancedMarkings?.sparseManeTailPresent).toBe(true);
+  });
+
   it('returns no markings for a phenotype without marking fields', () => {
     expect(normalizeHorseDetail(detail({ phenotype: { colorName: 'Bay' } })).markings).toBeNull();
   });

@@ -356,12 +356,18 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
   // old draw order (markings, then sex), so seeded rolls are unchanged.
   const rolledSex = inheritsMarkings ? null : drawSex();
   const markings = inheritsMarkings
-    ? inheritMarkings(sirePhenotype, damPhenotype, ...markingArgs, {
-        // Equoria-a5x2w: the parents' W20 white is read from their genes.
-        sire: sireColorGenotype,
-        dam: damColorGenotype,
-      })
-    : generateMarkings(...markingArgs, rolledSex);
+    ? inheritMarkings(
+        sirePhenotype,
+        damPhenotype,
+        ...markingArgs,
+        {
+          // Equoria-a5x2w: the parents' W20 white is read from their genes.
+          sire: sireColorGenotype,
+          dam: damColorGenotype,
+        },
+        breedName,
+      )
+    : generateMarkings(...markingArgs, rolledSex, breedName);
   const phenotype = { ...baseColor, ...markings };
 
   const resolvedSex = rolledSex ?? drawSex();

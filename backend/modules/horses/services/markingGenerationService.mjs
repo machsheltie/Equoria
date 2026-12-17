@@ -37,6 +37,15 @@
  * W20 copies), so the stored keys never tell a player the genotype (q72, q164).
  * See whiteEnhancementLevel. A horse without W20 rolls exactly as before, draw
  * for draw.
+ *
+ * Owner rulings Q-DESK-552 A (2026-12-09) and Q-DESK-830 A (2026-12-17),
+ * Equoria-41k97 (q338: a visible feature, not a coat color): a new horse of one
+ * of the five spotted breeds gets "Sparse mane and tail" about 1 time in 4,
+ * recorded as advancedMarkings.sparseManeTailPresent and shown as a plain line
+ * with the other markings. It is rolled for each horse from its own breed and
+ * never inherited, and no other breed ever has the key. The roll is drawn last,
+ * so every other value for a seeded generator is unchanged. The rate lives only
+ * here, never sent to players (see rollSparseManeTail).
  */
 
 import { canonicalizeHorseSexOrNull } from '../../../../packages/database/horseSexCanonical.mjs';
@@ -58,6 +67,34 @@ export {
   stepMarking,
   whiteEnhancementLevel,
 };
+
+/** The five spotted breeds that can have a sparse mane and tail (Q-DESK-830 A); names as in the Breed table. */
+export const sparseManeTailBreeds = Object.freeze([
+  'Appaloosa',
+  'AraAppaloosa',
+  'Knabstrupper',
+  'Colorado Ranger',
+  'British Spotted Pony',
+]);
+
+/** About 1 horse in 4 of those breeds (Q-DESK-830 A). Private: never sent to players. */
+const sparseManeTailRate = 0.25;
+
+/**
+ * Roll the sparse mane and tail for a new horse of the named breed. A breed
+ * outside the five rolls nothing and gets no key, so its stored markings are
+ * exactly as before.
+ *
+ * @param {string|null|undefined} breedName
+ * @param {Function} rng
+ * @returns {{ sparseManeTailPresent?: boolean }}
+ */
+function rollSparseManeTail(breedName, rng) {
+  if (typeof breedName !== 'string' || !sparseManeTailBreeds.includes(breedName)) {
+    return {};
+  }
+  return { sparseManeTailPresent: rng() < sparseManeTailRate };
+}
 
 // ---------------------------------------------------------------------------
 // Exported constants (defaults used when breed profile is absent)
@@ -340,6 +377,7 @@ export function generateBooleanModifiers(modifierPrevalence, colorName, rng) {
  * @param {Function} [rng=Math.random]
  * @param {Object|null} [colorGenotype=null] - the horse's colour genotype (LP gate, q252)
  * @param {string} [founderSex] - the horse's sex; omitted when markings are inherited
+ * @param {string} [breedName] - the horse's breed name; only the five spotted breeds roll a sparse mane and tail
  * @returns {{ faceMarking, legMarkings, advancedMarkings, modifiers }}
  */
 export function generateMarkings(
@@ -348,21 +386,33 @@ export function generateMarkings(
   rng = Math.random,
   colorGenotype = null,
   founderSex,
+  breedName,
 ) {
   const markingBias = breedGeneticProfile?.markingBias ?? null;
   const advancedBias = breedGeneticProfile?.advancedMarkingsBias ?? null;
   const modifierPrevalence = breedGeneticProfile?.booleanModifiersPrevalence ?? null;
   const whiteLevel = whiteEnhancementLevel(colorGenotype);
 
+  const faceMarking = generateFaceMarking(markingBias, rng, whiteLevel);
+  const legMarkings = generateLegMarkings(markingBias, rng, whiteLevel, founderSex);
+  const advancedRolled = generateAdvancedMarkings(
+    advancedBias,
+    rng,
+    carriesAppaloosaGene(colorGenotype),
+  );
+  const modifiers = generateBooleanModifiers(modifierPrevalence, colorName, rng);
+
   return {
-    faceMarking: generateFaceMarking(markingBias, rng, whiteLevel),
-    legMarkings: generateLegMarkings(markingBias, rng, whiteLevel, founderSex),
+    faceMarking,
+    legMarkings,
     advancedMarkings: {
-      ...generateAdvancedMarkings(advancedBias, rng, carriesAppaloosaGene(colorGenotype)),
+      ...advancedRolled,
       // Equoria-a5x2w: W20/W20 body white, from the genes; no roll is drawn.
       bodyWhitePresent: hasW20BodyWhite(colorGenotype),
+      // Equoria-41k97: drawn last, for the five spotted breeds only.
+      ...rollSparseManeTail(breedName, rng),
     },
-    modifiers: generateBooleanModifiers(modifierPrevalence, colorName, rng),
+    modifiers,
   };
 }
 
@@ -389,6 +439,8 @@ export function generateMarkings(
  * @param {{ sire?: Object|null, dam?: Object|null }} [parentColorGenotypes={}] - the
  *   parents' colour genotypes, so the parents' W20 white is read from their genes
  *   (Equoria-a5x2w); a parent without one reads no W20 white
+ * @param {string} [breedName] - the foal's breed name; a sparse mane and tail is rolled
+ *   afresh for the five spotted breeds and never inherited (Equoria-41k97)
  * @returns {{ faceMarking, legMarkings, advancedMarkings, modifiers }}
  */
 export function inheritMarkings(
@@ -399,10 +451,18 @@ export function inheritMarkings(
   rng = Math.random,
   colorGenotype = null,
   parentColorGenotypes = {},
+  breedName,
 ) {
   // If both parents have no markings, fall back to fresh random generation
   if (!sireMarkings && !damMarkings) {
-    return generateMarkings(breedGeneticProfile, colorName, rng, colorGenotype);
+    return generateMarkings(
+      breedGeneticProfile,
+      colorName,
+      rng,
+      colorGenotype,
+      undefined,
+      breedName,
+    );
   }
   const hasAppaloosaGene = carriesAppaloosaGene(colorGenotype);
   // Equoria-a5x2w: a parent's marking carries that parent's W20 white. The foal
@@ -596,5 +656,11 @@ export function inheritMarkings(
     ),
   };
 
-  return { faceMarking, legMarkings, advancedMarkings, modifiers };
+  // Equoria-41k97: rolled afresh from the foal's own breed, drawn last; never a parent's.
+  return {
+    faceMarking,
+    legMarkings,
+    advancedMarkings: { ...advancedMarkings, ...rollSparseManeTail(breedName, rng) },
+    modifiers,
+  };
 }

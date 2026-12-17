@@ -294,14 +294,17 @@ async function createHorse(horseData, client = prisma, { tendencyRng } = {}) {
       const resolvedBreedId = breedIdOf(breedId, breed);
 
       let breedGeneticProfile = null;
+      let resolvedBreedName = null;
       if (resolvedBreedId !== null && resolvedBreedId !== undefined) {
         try {
           const breedRows = await client.$queryRaw`
-            SELECT "breedGeneticProfile"
+            SELECT name, "breedGeneticProfile"
             FROM breeds
             WHERE id = ${resolvedBreedId}
           `;
           breedGeneticProfile = breedRows?.[0]?.breedGeneticProfile ?? null;
+          // Equoria-41k97: the breed's name decides the sparse mane and tail roll.
+          resolvedBreedName = breedRows?.[0]?.name ?? null;
         } catch (lookupErr) {
           logger.warn(
             `[horseModel.createHorse] Failed to load breedGeneticProfile for breed ${resolvedBreedId}: ${lookupErr.message}. Falling back to generic defaults.`,
@@ -321,6 +324,7 @@ async function createHorse(horseData, client = prisma, { tendencyRng } = {}) {
           Math.random,
           resolvedColorGenotype,
           sireId || damId ? undefined : sex,
+          resolvedBreedName,
         );
         resolvedPhenotype = { ...baseColor, ...markings };
       }

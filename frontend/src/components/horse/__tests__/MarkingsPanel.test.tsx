@@ -111,6 +111,27 @@ describe('MarkingsPanel', () => {
     expect(screen.queryByTestId('markings-advanced-bodyWhitePresent')).toBeNull();
   });
 
+  it('shows the plain line "Sparse mane and tail" when the horse has it (Equoria-41k97)', () => {
+    const markings: HorseMarkings = {
+      faceMarking: 'none',
+      advancedMarkings: { sparseManeTailPresent: true },
+    };
+    render(<MarkingsPanel markings={markings} inline />);
+    expect(screen.getByTestId('markings-advanced-sparseManeTailPresent').textContent).toBe(
+      'Sparse mane and tail'
+    );
+  });
+
+  it('shows no sparse mane and tail line when the flag is false', () => {
+    const markings: HorseMarkings = {
+      faceMarking: 'star',
+      advancedMarkings: { sparseManeTailPresent: false },
+    };
+    render(<MarkingsPanel markings={markings} />);
+    expect(screen.queryByTestId('markings-advanced-sparseManeTailPresent')).toBeNull();
+    expect(screen.queryByText(/sparse mane/i)).toBeNull();
+  });
+
   it('AC3: renders nothing for advanced markings when all flags are false', () => {
     const markings: HorseMarkings = {
       advancedMarkings: {

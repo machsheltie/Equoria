@@ -108,6 +108,8 @@ export interface HorseAdvancedMarkings {
   frostPresent?: boolean;
   /** Equoria-a5x2w: sabino-like body white of a horse with two W20 copies. */
   bodyWhitePresent?: boolean;
+  /** Equoria-41k97: sparse mane and tail, on some horses of the five spotted breeds. */
+  sparseManeTailPresent?: boolean;
 }
 
 export interface HorseModifiers {

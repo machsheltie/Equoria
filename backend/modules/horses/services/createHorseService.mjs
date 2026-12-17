@@ -184,6 +184,7 @@ export async function createHorseFromRequest(reqBody, userId) {
       colorGenotype,
       // Equoria-a5x2w: the parents' W20 white is read from their genes.
       { sire: sireHorse.colorGenotype ?? null, dam: damHorse.colorGenotype ?? null },
+      breedName,
     );
   } else {
     markings = generateMarkings(
@@ -192,6 +193,7 @@ export async function createHorseFromRequest(reqBody, userId) {
       Math.random,
       colorGenotype,
       sireId || damId ? undefined : reqBody.sex,
+      breedName,
     );
   }
   const phenotype = { ...baseColor, ...markings };

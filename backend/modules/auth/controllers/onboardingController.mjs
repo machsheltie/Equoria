@@ -373,12 +373,15 @@ async function advanceOnboardingDrawing(tendencyRng, req, res, next) {
     let starterAppearanceGenome = {};
     if (hasHorseCustomization) {
       let breedGeneticProfile = null;
+      // Equoria-41k97: the breed's name decides the sparse mane and tail roll.
+      let starterBreedName = null;
       try {
         const breedRows = await prisma.$queryRaw`
-          SELECT "breedGeneticProfile"
+          SELECT name, "breedGeneticProfile"
           FROM breeds
           WHERE id = ${normalizedBreedId}
         `;
+        starterBreedName = breedRows?.[0]?.name ?? null;
         const profile = breedRows?.[0]?.breedGeneticProfile ?? null;
         // JSONB guard (CONTRIBUTING.md): a JsonValue may be null, primitive,
         // array, or object — only treat a plain object as a usable profile.
@@ -405,6 +408,7 @@ async function advanceOnboardingDrawing(tendencyRng, req, res, next) {
         Math.random,
         starterColorGenotype,
         normalizedGender,
+        starterBreedName,
       );
       starterPhenotype = { ...starterBaseColor, ...starterMarkings };
       starterAppearanceGenome = appearanceGenomeWriteFields(starterColorGenotype, normalizedGender);

@@ -231,6 +231,7 @@ export async function createStarterHorseForNewUser(
         Math.random,
         starterGenotype,
         starterHorse.sex,
+        breedName,
       );
       const starterPhenotype = { ...starterBaseColor, ...starterMarkings };
       // Genetics slice 2: the phased genome is written with the genotype, in this same UPDATE.
