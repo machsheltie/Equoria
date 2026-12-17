@@ -15,20 +15,38 @@ interface BackEntry {
   close: () => void;
 }
 
+interface EntryMarker {
+  load: string;
+  id: number;
+}
+
 const marker = 'equoriaDialogEntry';
 const stack: BackEntry[] = [];
 let nextId = 1;
 let listening = false;
+// history.state survives a refresh, so a marker must say which page load wrote
+// it. Anything not written by this load is a plain entry to us.
+const loadId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
-function currentEntryId(): number | undefined {
-  const id = (window.history.state as Record<string, unknown> | null)?.[marker];
-  return typeof id === 'number' ? id : undefined;
+function currentMarker(): EntryMarker | undefined {
+  const m = (window.history.state as Record<string, unknown> | null)?.[marker];
+  if (m && typeof m === 'object') {
+    const { load, id } = m as Record<string, unknown>;
+    if (typeof load === 'string' && typeof id === 'number') return { load, id };
+  }
+  return undefined; // none, or an old numeric marker: a plain entry
+}
+
+function currentOwnId(): number | undefined {
+  const m = currentMarker();
+  return m && m.load === loadId ? m.id : undefined;
 }
 
 // Back/Forward landed on an entry: close every dialog opened after it, and step
-// past a marked entry that no open dialog owns (left behind by a navigation).
+// past a marked entry of this load that no open dialog owns (left behind by a
+// navigation). Entries from an earlier load count as plain entries.
 function onPopState() {
-  const landed = currentEntryId();
+  const landed = currentOwnId();
   const above = stack.filter((e) => e.id > (landed ?? 0));
   for (const e of above.reverse()) {
     stack.splice(stack.indexOf(e), 1);
@@ -47,10 +65,16 @@ export function useBackClosesDialog(open: boolean, close: () => void): void {
     // Deferred one tick so React StrictMode's setup/cleanup/setup pass never
     // leaves a history.back() racing the second push.
     const timer = window.setTimeout(() => {
-      window.history.pushState(
-        { ...(window.history.state as Record<string, unknown> | null), [marker]: entry.id },
-        ''
-      );
+      const state = {
+        ...(window.history.state as Record<string, unknown> | null),
+        [marker]: { load: loadId, id: entry.id } satisfies EntryMarker,
+      };
+      // A dialog entry left by an earlier load (refresh while a pop-up was
+      // open) already sits on top of this page: reuse it, so refreshing does
+      // not add one entry per refresh.
+      const leftover = currentMarker();
+      if (leftover && leftover.load !== loadId) window.history.replaceState(state, '');
+      else window.history.pushState(state, '');
       stack.push(entry);
       if (!listening) {
         window.addEventListener('popstate', onPopState);
@@ -62,7 +86,7 @@ export function useBackClosesDialog(open: boolean, close: () => void): void {
       const at = stack.indexOf(entry);
       if (at === -1) return; // never pushed, or Back already popped it
       stack.splice(at, 1);
-      if (currentEntryId() === entry.id) window.history.back();
+      if (currentOwnId() === entry.id) window.history.back();
     };
   }, [open]);
 }
