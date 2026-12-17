@@ -353,3 +353,23 @@ describe('first-time setup: Continue before the dressing room answers', () => {
     expect(screen.queryByTestId('avatar-dressing-room')).not.toBeInTheDocument();
   });
 });
+
+describe('first-time setup: a refresh on the avatar step with a slow catalog (review-3 I1)', () => {
+  it("shows the avatar step's own heading and counter while it waits, never the horse step", async () => {
+    serveReady();
+    server.use(
+      http.get(`${base}/api/v1/avatar/catalog`, async () => {
+        await delay(600);
+        return HttpResponse.json({ success: true, message: 'ok', data: readyCatalog });
+      })
+    );
+    sessionStorage.setItem('equoria-onboarding-step', 'avatar');
+    renderWizard();
+    expect(await screen.findByText('Opening the dressing room')).toBeInTheDocument();
+    expect(screen.getByText('Step 2 of 4')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Choose Your Horse' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Step 3 of 4/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('onboarding-next')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('avatar-dressing-room')).toBeInTheDocument();
+  });
+});

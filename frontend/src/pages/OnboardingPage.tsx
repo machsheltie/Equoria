@@ -386,7 +386,8 @@ const OnboardingPage: React.FC = () => {
 
   const steps = avatarCatalog || waitingForRoom ? stepOrderWithAvatar : stepOrderWithoutAvatar;
   // The avatar step only exists while the dressing room is open.
-  const currentId: StepId = savedStep === 'avatar' && !avatarCatalog ? 'horse' : savedStep;
+  const currentId: StepId =
+    savedStep === 'avatar' && !avatarCatalog && !waitingForRoom ? 'horse' : savedStep;
   const currentStep = steps.indexOf(currentId);
   const totalSteps = steps.length;
   const isLastStep = currentId === 'ready';
