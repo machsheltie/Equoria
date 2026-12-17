@@ -990,6 +990,7 @@
       "backend/modules/competition/shows/showSettlementRecovery.mjs",
       "backend/modules/crafting/data/craftingRecipes.mjs",
       "backend/modules/economy/feedShop/services/feedCatalog.mjs",
+      "backend/modules/economy/tackShop/services/paradeDecorationPlaces.mjs",
       "backend/modules/economy/tackShop/services/tackBonusLabels.mjs",
       "backend/modules/economy/tackShop/services/tackInventory.mjs",
       "backend/modules/economy/tackShop/services/tackWearRules.mjs",

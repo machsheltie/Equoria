@@ -100,6 +100,23 @@ export function decorationPlaceRefusal(tack, itemId, now) {
 }
 
 /**
+ * The equip path's check (Equoria-uhk47): a decoration needs a free place. Throws an
+ * Error with `status` 400 (the inventory controller's refusal shape); any other
+ * category passes. Call it on the tack read under the User row lock, so a refusal
+ * rolls the equip back.
+ * @param {{ category: string, itemId: string }} item
+ * @param {unknown} tack - Horse.tack
+ * @param {Date} now
+ */
+export function assertDecorationPlace(item, tack, now) {
+  const refusal =
+    item.category === 'decorative' ? decorationPlaceRefusal(tack, item.itemId, now) : null;
+  if (refusal) {
+    throw Object.assign(new Error(refusal), { status: 400 });
+  }
+}
+
+/**
  * The reason Glitter Spray cannot be applied now, or null: not while the horse
  * still glitters, and not while four other Parade items fill every place.
  * @param {unknown} tack - Horse.tack
