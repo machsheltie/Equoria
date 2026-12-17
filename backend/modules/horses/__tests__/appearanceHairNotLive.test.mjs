@@ -41,10 +41,12 @@ describe('the hair modules are never on a live path', () => {
     }
   });
 
-  it('only the tendency record and the dark look module import the hair model', () => {
+  it('only the tendency record, its reader and the dark look module import the hair model', () => {
     expect(importersOf('appearanceHairModel')).toEqual([
       'modules/horses/services/appearanceHairPhenotype.mjs',
       'modules/horses/services/appearanceTendencyRecord.mjs',
+      // Equoria-8xxnf.16: the record's reading half, split out of it.
+      'modules/horses/services/appearanceTendencyRecordReader.mjs',
     ]);
   });
 

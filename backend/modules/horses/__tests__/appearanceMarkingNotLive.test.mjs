@@ -57,6 +57,8 @@ describe('the ordinary-white model is never on a live path', () => {
       'modules/horses/services/appearancePatternExpressionModel.mjs',
       'modules/horses/services/appearancePatternFamilyFields.mjs',
       'modules/horses/services/appearanceTendencyRecord.mjs',
+      // Equoria-8xxnf.16: the record's reading half, split out of it.
+      'modules/horses/services/appearanceTendencyRecordReader.mjs',
       'modules/horses/services/appearanceWhitePatternResolver.mjs',
     ]);
   });

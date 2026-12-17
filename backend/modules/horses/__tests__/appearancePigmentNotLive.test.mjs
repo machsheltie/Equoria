@@ -58,6 +58,8 @@ describe('the pigment model is never on a live path', () => {
       'modules/horses/services/appearancePigmentPedigree.mjs',
       'modules/horses/services/appearancePigmentRecord.mjs',
       'modules/horses/services/appearanceTendencyRecord.mjs',
+      // Equoria-8xxnf.16: the record's reading half, split out of it.
+      'modules/horses/services/appearanceTendencyRecordReader.mjs',
       'modules/horses/services/horseCreation.mjs',
     ]);
   });

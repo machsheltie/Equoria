@@ -64,40 +64,28 @@ import {
   cryptoRandom,
 } from './appearanceTendencyModel.mjs';
 import { isBaseChestnut } from './markingGenerationService.mjs';
-import logger from '../../../utils/logger.mjs';
+import {
+  appearanceTendencyRecordVersion,
+  readAppearanceTendencyRecord,
+} from './appearanceTendencyRecordReader.mjs';
 import {
   buildFoundationPigmentBlock,
   buildInheritedPigmentBlock,
   buildLateInheritedPigmentBlock,
-  readPigmentBlock,
 } from './appearancePigmentRecord.mjs';
 import {
   buildFoundationOrdinaryWhite,
   buildInheritedOrdinaryWhite,
-  ordinaryWhitePairProblems,
 } from './appearanceMarkingRecord.mjs';
-import {
-  buildFoundationHairBlock,
-  buildInheritedHairBlock,
-  readHairBlock,
-} from './appearanceHairModel.mjs';
+import { buildFoundationHairBlock, buildInheritedHairBlock } from './appearanceHairModel.mjs';
 
-export const appearanceTendencyRecordVersion = 1;
-
-const statuses = new Set(['current', 'quarantined']);
-const provenanceKinds = new Set(['legacySeed', 'breedSeed', 'inherited']);
-const recordKeys = [
-  'recordVersion',
-  'modelVersion',
-  'status',
-  'values',
-  'provenance',
-  'problems',
-  'pigment',
-  'ordinaryWhite',
-  'development',
-  'hair',
-];
+// The reading half lives in appearanceTendencyRecordReader.mjs (Equoria-8xxnf.16
+// split); it is re-exported here so callers keep one import.
+export {
+  appearanceTendencyRecordProblems,
+  appearanceTendencyRecordVersion,
+  readAppearanceTendencyRecord,
+} from './appearanceTendencyRecordReader.mjs';
 
 /** The legacy phenotype flag that is evidence for each boolean-modifier tendency. */
 const legacyFlags = { sooty: 'isSooty', pangare: 'hasPangare', flaxen: 'isFlaxen' };
@@ -105,9 +93,6 @@ const legacyFlags = { sooty: 'isSooty', pangare: 'hasPangare', flaxen: 'isFlaxen
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
-
-const isTendencyValue = value =>
-  Number.isInteger(value) && value >= tendencyMin && value <= tendencyMax;
 
 function currentRecord(kind, values, pigment, white, hair) {
   return {
@@ -460,179 +445,4 @@ export function buildLegacySeedTendencyRecord({ horseId, breedMeans, colorGenoty
   } catch (error) {
     return quarantinedTendencyRecord('legacySeed', [problemFrom(error)]);
   }
-}
-
-function valuesProblems(values) {
-  if (!isPlainObject(values)) {
-    return [{ code: 'valuesNotAnObject' }];
-  }
-  const problems = [];
-  if (Object.keys(values).length !== appearanceTendencyTraits.length) {
-    problems.push({ code: 'wrongTraitCount' });
-  }
-  for (const trait of appearanceTendencyTraits) {
-    if (!isTendencyValue(values[trait])) {
-      problems.push({ code: 'invalidValue', trait });
-    }
-  }
-  return problems;
-}
-
-/**
- * Every problem with a stored record's shape; empty when it is well formed.
- *
- * @param {unknown} stored
- * @returns {object[]}
- */
-export function appearanceTendencyRecordProblems(stored) {
-  if (!isPlainObject(stored)) {
-    return [{ code: 'notAnObject' }];
-  }
-  const problems = [];
-  if (Object.keys(stored).some(key => !recordKeys.includes(key))) {
-    problems.push({ code: 'unexpectedKey' });
-  }
-  if (stored.recordVersion !== appearanceTendencyRecordVersion) {
-    problems.push({ code: 'wrongRecordVersion' });
-  }
-  // A record from another model version may use another scale or inheritance
-  // rule, so only the current version is readable.
-  if (stored.modelVersion !== appearanceTendencyModelVersion) {
-    problems.push({ code: 'wrongModelVersion' });
-  }
-  if (!statuses.has(stored.status)) {
-    problems.push({ code: 'unknownStatus' });
-  }
-  if (!isPlainObject(stored.provenance) || !provenanceKinds.has(stored.provenance.kind)) {
-    problems.push({ code: 'invalidProvenance' });
-  }
-  if (!Array.isArray(stored.problems)) {
-    problems.push({ code: 'notAList', field: 'problems' });
-  }
-  if (stored.status === 'quarantined' && stored.values !== null) {
-    problems.push({ code: 'quarantinedWithValues' });
-  }
-  if (stored.status === 'current') {
-    problems.push(...valuesProblems(stored.values));
-  }
-  // Only a current record carries a pigment block. Whether that block is
-  // readable is judged on its own (pigmentBlockIgnoredProblems): it never
-  // costs the record its four tendencies.
-  if (Object.hasOwn(stored, 'pigment') && stored.status !== 'current') {
-    problems.push({ code: 'pigmentOnQuarantinedRecord' });
-  }
-  // The same for the ordinary-white and development blocks (Equoria-8xxnf.13).
-  if (
-    (Object.hasOwn(stored, 'ordinaryWhite') || Object.hasOwn(stored, 'development')) &&
-    stored.status !== 'current'
-  ) {
-    problems.push({ code: 'ordinaryWhiteOnQuarantinedRecord' });
-  }
-  // The same for the hair block (Equoria-8xxnf.16).
-  if (Object.hasOwn(stored, 'hair') && stored.status !== 'current') {
-    problems.push({ code: 'hairOnQuarantinedRecord' });
-  }
-  return problems;
-}
-
-/**
- * Why a current record's pigment block cannot be used (malformed, or written
- * by another pigment model version); empty when it is usable or absent.
- *
- * @param {object} stored - a record with no problems of its own
- * @returns {object[]}
- */
-function pigmentBlockIgnoredProblems(stored) {
-  if (stored.status !== 'current' || !Object.hasOwn(stored, 'pigment')) {
-    return [];
-  }
-  const read = readPigmentBlock(stored.pigment);
-  if (read.state === 'current' || read.state === 'quarantined') {
-    return [];
-  }
-  return read.problems.length > 0 ? read.problems : [{ code: 'notAnObject' }];
-}
-
-/**
- * Why a current record's hair block cannot be used (malformed, or written by
- * another hair model version); empty when it is usable or absent.
- *
- * @param {object} stored - a record with no problems of its own
- * @returns {object[]}
- */
-function hairBlockIgnoredProblems(stored) {
-  if (stored.status !== 'current' || !Object.hasOwn(stored, 'hair')) {
-    return [];
-  }
-  const read = readHairBlock(stored.hair);
-  if (read.state === 'current' || read.state === 'quarantined') {
-    return [];
-  }
-  return read.problems.length > 0 ? read.problems : [{ code: 'notAnObject' }];
-}
-
-/**
- * Check a stored record before anyone uses it. Never throws.
- *
- * The four tendencies and the pigment block are read independently
- * (Equoria-8xxnf.9 review): a pigment block that fails validation, including
- * one from an unknown pigment model version, is treated as absent. The
- * record stays readable without it, `ignoredPigment` lists why, and a
- * warning is logged (problem codes only, never a value). A caller that
- * writes the record back must keep the stored block (the pigment backfill
- * reports such horses and leaves them alone).
- *
- * The ordinary-white and development blocks (Equoria-8xxnf.13) are read the
- * same way, as a pair: when either fails validation, or they do not belong
- * together, both are treated as absent and `ignoredOrdinaryWhite` lists why.
- *
- * @param {unknown} stored - Horse.appearanceTendencies
- * @returns {{ state: 'missing'|'unreadable'|'quarantined'|'current', record: object|null,
- *   problems: object[], ignoredPigment?: object[], ignoredOrdinaryWhite?: object[],
- *   ignoredHair?: object[] }}
- */
-export function readAppearanceTendencyRecord(stored) {
-  if (stored === null || stored === undefined) {
-    return { state: 'missing', record: null, problems: [] };
-  }
-  const problems = appearanceTendencyRecordProblems(stored);
-  if (problems.length > 0) {
-    return { state: 'unreadable', record: null, problems };
-  }
-  const ignoredPigment = pigmentBlockIgnoredProblems(stored);
-  const ignoredOrdinaryWhite = stored.status === 'current' ? ordinaryWhitePairProblems(stored) : [];
-  const ignoredHair = hairBlockIgnoredProblems(stored);
-  if (
-    ignoredPigment.length === 0 &&
-    ignoredOrdinaryWhite.length === 0 &&
-    ignoredHair.length === 0
-  ) {
-    return { state: stored.status, record: stored, problems: [] };
-  }
-  const record = { ...stored };
-  const read = { state: stored.status, record, problems: [] };
-  for (const [label, ignored, keys, field] of [
-    ['pigment block', ignoredPigment, ['pigment'], 'ignoredPigment'],
-    [
-      'ordinary-white blocks',
-      ignoredOrdinaryWhite,
-      ['ordinaryWhite', 'development'],
-      'ignoredOrdinaryWhite',
-    ],
-    ['hair block', ignoredHair, ['hair'], 'ignoredHair'],
-  ]) {
-    if (ignored.length === 0) {
-      continue;
-    }
-    logger.warn(
-      `[appearanceTendencyRecord] ${label} ignored as absent: ${[
-        ...new Set(ignored.map(problem => problem.code)),
-      ].join(', ')}`,
-    );
-    for (const key of keys) {
-      delete record[key];
-    }
-    read[field] = ignored;
-  }
-  return read;
 }

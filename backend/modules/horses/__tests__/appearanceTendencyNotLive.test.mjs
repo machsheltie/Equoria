@@ -87,6 +87,8 @@ describe('the hidden tendencies are never on a live colour or health path', () =
       'modules/horses/services/appearancePigmentConditionedDraw.mjs',
       'modules/horses/services/appearancePigmentModel.mjs',
       'modules/horses/services/appearanceTendencyRecord.mjs',
+      // Equoria-8xxnf.16: the record's reading half, split out of it.
+      'modules/horses/services/appearanceTendencyRecordReader.mjs',
       'modules/horses/services/horseCreation.mjs',
     ]);
   });
