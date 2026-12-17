@@ -93,7 +93,6 @@ export default defineRailway(() => {
       NODE_ENV: preserve(),
       PASSWORD_RESET_URL_BASE: preserve(),
       PORT: preserve(),
-      REDIS_DISABLED: preserve(),
       VERIFICATION_URL_BASE: preserve(),
     },
   });
