@@ -70,6 +70,10 @@ export {
   withCurrentTackEffect,
 } from './tackShop/services/craftedTackPort.mjs';
 
+// Equoria-e31ko.4: Bridleway Clothiers reaches the users module's wardrobe grant through a
+// port the app layer fills (users imports grooms and horses, which import economy).
+export { registerClothiersGrant } from './clothiers/services/clothiersGrantPort.mjs';
+
 // Equoria-m1wpx: items a player is given rather than buys (the weekly reward claim calls
 // it; the show-prize writer and the Premium Shop are meant to).
 export {

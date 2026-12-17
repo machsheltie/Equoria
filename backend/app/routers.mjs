@@ -75,6 +75,7 @@ import riderRoutes from '../modules/riders/routes/riderRoutes.mjs';
 import trainerRoutes from '../modules/trainers/routes/trainerRoutes.mjs';
 import vetRoutes from '../modules/economy/vet/routes/vetRoutes.mjs';
 import tackShopRoutes from '../modules/economy/tackShop/routes/tackShopRoutes.mjs';
+import clothiersRoutes from '../modules/economy/clothiers/routes/clothiersRoutes.mjs';
 import farrierRoutes from '../modules/economy/farrier/routes/farrierRoutes.mjs';
 // Equoria-m1wpx: the player's weekly tasks and reward claim.
 import weeklyRewardRoutes from '../modules/economy/inventory/routes/weeklyRewardRoutes.mjs';
@@ -130,7 +131,13 @@ import {
 // Equoria-szhht: the Inventory and Equip pages read a crafted item's effect text
 // from its recipe through an economy port (crafting imports economy, so not the
 // other way).
-import { registerCraftedTackDefinitions } from '../modules/economy/index.mjs';
+import {
+  registerClothiersGrant,
+  registerCraftedTackDefinitions,
+} from '../modules/economy/index.mjs';
+// Equoria-e31ko.4: the Clothiers purchase grants through the users module's write seam
+// (economy may not import users: users imports grooms and horses, which import economy).
+import { grantAttireEntryTx } from '../modules/users/index.mjs';
 import { craftingRecipes } from '../modules/crafting/index.mjs';
 // Equoria-q4uem.4 (WS4 S3): application-level cross-domain reads. This router
 // holds the /horses routes that compose data from more than one domain
@@ -178,6 +185,7 @@ export function buildRouters() {
   registerCraftedTackDefinitions(
     itemId => craftingRecipes.find(recipe => recipe.result === itemId) ?? null,
   );
+  registerClothiersGrant(grantAttireEntryTx);
 
   // Public router - No authentication required
   const publicRouter = express.Router();
@@ -271,6 +279,8 @@ export function buildRouters() {
   authRouter.use('/trainers', trainerRoutes);
   authRouter.use('/vet', vetRoutes);
   authRouter.use('/tack-shop', tackShopRoutes);
+  // Equoria-e31ko.4: Bridleway Clothiers, show pieces for the rider (Q-DESK-467).
+  authRouter.use('/bridleway-clothiers', clothiersRoutes);
   authRouter.use('/farrier', farrierRoutes);
   authRouter.use('/weekly-tasks', weeklyRewardRoutes);
   authRouter.use('/feed-shop', feedShopRoutes);

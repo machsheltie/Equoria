@@ -1,0 +1,124 @@
+/**
+ * Bridleway Clothiers: what the shop shows, and buying a piece (Equoria-e31ko.4; owner
+ * ruling Q-DESK-467; avatar design draft X-04, D-08, X-02, §11 item 21).
+ *
+ *   GET  /api/v1/bridleway-clothiers/storefront → the pieces on sale, their colors, the price
+ *   POST /api/v1/bridleway-clothiers/purchase   → { item, color }: buy one piece in one color
+ *
+ * Just a shop (owner rulings 2026-10-26): one click, the fee on the button, no receipt.
+ * The bought piece goes to the player's wardrobe as an attire entry with origin "shop";
+ * dressing in it happens in the dressing room. Every piece costs 500 coins
+ * (Q-DESK-467) and fits both riders (Q-DESK-610).
+ *
+ * This is a reviewed write-seam file (R6's list in scripts/lib/avatarFirewallSeam.mjs).
+ * The seam is the users barrel's `grantAttireEntryTx`, reached through the port the app
+ * layer fills (../services/clothiersGrantPort.mjs; economy may not import users, R1).
+ * The coins and the wardrobe entry are written in ONE transaction: the debit first (it
+ * takes the User row lock), the ledger row, then the grant seam as the last statement,
+ * so a refused grant rolls the coins back with it. The ids handed to the seam are the
+ * storefront's own constants, never values taken from the request. The shop never
+ * reads the player's wardrobe or look (X-02b): a second copy of a piece she already
+ * owns is a new entry (D-09, entry ids survive duplicates); the page marks what she
+ * owns from her own GET /avatar.
+ */
+
+import prisma from '../../../../../packages/database/prismaClient.mjs';
+import { withRetryableTxMapping } from '../../../../utils/retryableTransaction.mjs';
+import {
+  debitMoneyOrThrow,
+  recordTransactionTx,
+  systemAccountBurn,
+  InsufficientFundsError,
+} from '../../services/financialLedgerService.mjs';
+import { grantAttireEntryTx } from '../services/clothiersGrantPort.mjs';
+import {
+  clothiersStorefront,
+  storefrontRefusal,
+  storefrontView,
+} from '../services/clothiersStorefront.mjs';
+
+/** GET /storefront */
+export function getStorefront(_req, res) {
+  res.status(200).json({ success: true, message: 'Bridleway Clothiers', data: storefrontView() });
+}
+
+/**
+ * Buy one piece in one color. Refusals that need no database (not sold here, not on
+ * sale yet) come back as `{ ok: false, status, message }`; too few coins throws
+ * `InsufficientFundsError` from the debit and nothing is written.
+ *
+ * @param {{userId: string, item: string, color: string}} purchase
+ * @param {{storefront?: object}} [options] tests pass a storefront fixture; nothing in production does
+ */
+export async function buyClothiersPiece(
+  { userId, item, color },
+  { storefront = clothiersStorefront } = {},
+) {
+  const refusal = storefrontRefusal(storefront, item, color);
+  if (refusal) {
+    return { ok: false, ...refusal };
+  }
+  // The storefront's own ids, not the request's strings.
+  const entry = storefront.pieces.find(candidate => candidate.item === item);
+  const soldItem = entry.item;
+  const soldColor = entry.colors.find(candidate => candidate === color);
+  const cost = storefront.price;
+  let remainingMoney = null;
+  await withRetryableTxMapping(
+    prisma.$transaction(async tx => {
+      remainingMoney = await debitMoneyOrThrow(tx, {
+        userId,
+        amount: cost,
+        systemAccount: systemAccountBurn,
+        category: 'clothiersPurchaseBurn',
+        description: 'Bridleway Clothiers',
+      });
+      await recordTransactionTx(tx, {
+        userId,
+        type: 'debit',
+        amount: cost,
+        category: 'clothiersPurchase',
+        description: 'Bridleway Clothiers',
+      });
+      await grantAttireEntryTx(tx, {
+        userId,
+        itemId: soldItem,
+        color: soldColor,
+        origin: 'shop',
+        originRef: null,
+      });
+    }),
+    { message: 'Bridleway Clothiers is busy right now, please try again in a moment.' },
+  );
+  return { ok: true, item: soldItem, color: soldColor, cost, remainingMoney };
+}
+
+/** POST /purchase, body { item, color } */
+export async function purchaseClothiersPiece(req, res, next) {
+  const { item, color } = req.body;
+  let outcome;
+  try {
+    outcome = await buyClothiersPiece({ userId: req.user.id, item, color });
+  } catch (error) {
+    if (error instanceof InsufficientFundsError) {
+      return res.status(400).json({
+        success: false,
+        message: `Not enough coins. Each piece costs ${clothiersStorefront.price} coins.`,
+      });
+    }
+    return next(error);
+  }
+  if (!outcome.ok) {
+    return res.status(outcome.status).json({ success: false, message: outcome.message });
+  }
+  return res.status(200).json({
+    success: true,
+    message: 'Bought',
+    data: {
+      item: outcome.item,
+      color: outcome.color,
+      cost: outcome.cost,
+      remainingMoney: outcome.remainingMoney,
+    },
+  });
+}

@@ -92,6 +92,8 @@ const chocolateBrown = 'z1pcrr';
 const forestGreen = 'y644yq';
 const burgundy = 'qa4759';
 const denimBlue = 'we4gro';
+const paleBlue = 'plf2cg';
+const palePink = '7favoy';
 
 export const avatarCatalog = Object.freeze({
   documentVersion: 1,
@@ -158,6 +160,9 @@ export const avatarCatalog = Object.freeze({
     option(forestGreen, 'Forest green', { swatch: '#2F4A35' }),
     option(burgundy, 'Burgundy', { swatch: '#6B2232' }),
     option(denimBlue, 'Denim blue', { swatch: '#46607F' }),
+    // Show-shirt shades (Equoria-e31ko.4).
+    option(paleBlue, 'Pale blue', { swatch: '#C8D8EA' }),
+    option(palePink, 'Pale pink', { swatch: '#EDCFD3' }),
   ]),
   // Q-DESK-606 A: everyday barn clothes. `parts` are the painted layers (A-08).
   items: Object.freeze([
@@ -217,6 +222,31 @@ export const avatarCatalog = Object.freeze({
     item('fr7k5r', 'headwear', 'Western hat', [tan, chocolateBrown, black], ['main', 'detail']),
     item('pgdv66', 'eyewear', 'Round glasses', [black, chocolateBrown], ['main', 'detail']),
     item('iycqvu', 'eyewear', 'Square glasses', [black, chocolateBrown], ['main', 'detail']),
+    // Show pieces (Q-DESK-467): sold only at Bridleway Clothiers (Equoria-e31ko.4), never
+    // starter pieces (F-03a). Where they are sold, in which colors and at what price is the
+    // storefront's own catalog (D-06a); here is only what each piece is and how it draws.
+    item(
+      'esw4af',
+      'jacket',
+      'Show jacket',
+      [navy, black, forestGreen, heatherGray],
+      ['main', 'cuff', 'detail'],
+    ),
+    item('orw30n', 'shirt', 'Show shirt', [white, paleBlue, palePink], ['main', 'cuff', 'detail']),
+    // Breeches tuck into tall boots (A-12).
+    item(
+      'w1eopf',
+      'legwear',
+      'Breeches',
+      [white, tan, heatherGray, navy],
+      ['upper', 'lower', 'detail'],
+      {
+        overBoots: false,
+      },
+    ),
+    item('lnv66i', 'boots', 'Tall boots', [black, chocolateBrown], ['main', 'detail']),
+    item('mgs5ct', 'headwear', 'Show helmet', [black, navy, chocolateBrown], ['main', 'detail']),
+    item('z8692f', 'gloves', 'Show gloves', [black, white, chocolateBrown], ['main', 'detail']),
   ]),
   // Starter collection (D-07): free to everyone, no attire entries. Every color of every piece.
   starterItems: Object.freeze([

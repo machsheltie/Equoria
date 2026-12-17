@@ -1,0 +1,118 @@
+/*
+ * Bridleway Clothiers (Equoria-e31ko.4): the rack of show pieces. Each piece is a rail
+ * on the shop wall, its colors hung along it; no card grid. Phone first: 44px targets,
+ * the color rows wrap, and there is no motion to reduce.
+ */
+
+.clothiers-rack {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-4);
+  color: var(--text-primary);
+  background:
+    linear-gradient(180deg, var(--alpha-gold-primary-8), transparent 40%), var(--bg-midnight);
+  border-block: 1px solid var(--alpha-gold-primary-30);
+  box-shadow: var(--shadow-subtle);
+}
+
+.clothiers-rack__sign {
+  text-align: center;
+}
+
+.clothiers-rack__title {
+  margin: 0;
+  color: var(--gold-light);
+  font: 400 var(--text-xl) var(--font-entity);
+  letter-spacing: 0.04em;
+}
+
+.clothiers-rack__note {
+  margin: var(--space-1) 0 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.clothiers-rack__link {
+  color: var(--gold-light);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.clothiers-rack__link:hover,
+.clothiers-rack__link:focus-visible {
+  color: var(--gold-bright);
+}
+
+.clothiers-rack__pieces {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A piece: its name on a brass rail, its colors hung beneath. */
+.clothiers-piece {
+  padding-top: var(--space-3);
+  border-top: 2px solid var(--alpha-gold-primary-30);
+}
+
+.clothiers-piece__name {
+  margin: 0 0 var(--space-2);
+  color: var(--text-primary);
+  font: 600 var(--text-lg) var(--font-body);
+}
+
+.clothiers-piece__colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.clothiers-color {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+}
+
+.clothiers-color__swatch {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--glass-border);
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.clothiers-color__name {
+  min-width: 6rem;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.clothiers-color__action {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.clothiers-color__action button {
+  min-height: 44px;
+}
+
+.clothiers-color__owned {
+  color: var(--gold-light);
+  font-size: var(--text-sm);
+  font-style: italic;
+}
+
+@media (min-width: 768px) {
+  .clothiers-rack {
+    padding: var(--space-5) var(--space-6);
+  }
+}

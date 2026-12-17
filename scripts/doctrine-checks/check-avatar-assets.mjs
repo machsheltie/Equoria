@@ -17,6 +17,8 @@
 //   - the append-only content ledger fails (A-15a, scripts/lib/avatarAssetLedger.mjs);
 //   - the whole-catalog weight rules fail (A-17c, scripts/lib/avatarWeightGate.mjs);
 //   - the catalog is `ready` without its recorded measurements.
+//   - a Bridleway Clothiers storefront piece is not drawable by the catalog, or is on sale
+//     before its piece and colors are released (scripts/lib/clothiersStorefrontGate.mjs).
 //
 // `--append-ledger` adds ledger entries for new files (it never edits or removes one).
 
@@ -34,6 +36,7 @@ import {
   resolveBaseRef,
 } from '../lib/avatarAssetLedger.mjs';
 import { checkAvatarWeights } from '../lib/avatarWeightGate.mjs';
+import { checkClothiersStorefront } from '../lib/clothiersStorefrontGate.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -304,6 +307,22 @@ async function main() {
     },
     weights: { measurements: avatarMeasurements },
   });
+  const { clothiersStorefront } = await import(
+    pathToFileURL(
+      path.join(
+        repoRoot,
+        'backend',
+        'modules',
+        'economy',
+        'clothiers',
+        'services',
+        'clothiersStorefront.mjs'
+      )
+    )
+  );
+  violations.push(
+    ...checkClothiersStorefront({ catalog: avatarCatalog, storefront: clothiersStorefront })
+  );
   if (violations.length > 0) {
     console.error('check-avatar-assets: FAIL');
     for (const violation of violations) {

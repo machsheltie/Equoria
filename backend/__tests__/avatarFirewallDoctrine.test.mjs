@@ -64,7 +64,9 @@ function put(rel, content) {
   fs.writeFileSync(file, content);
 }
 
-const run = () => checkAvatarFirewall({ repoRoot: root });
+// Planted trees carry no reviewed seam file; the real list (X-04's Clothiers file) is checked
+// against the real repository below.
+const run = () => checkAvatarFirewall({ repoRoot: root, seamFiles: [] });
 const plant = files => {
   for (const [rel, content] of Object.entries(files)) {
     put(rel, content);

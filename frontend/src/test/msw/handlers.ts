@@ -117,6 +117,9 @@
  * ── Crest (Equoria-e31ko.2) ──────────────────────────────────────────────
  * GET    /api/v1/crest/catalog                    crest workshop catalog (closed by default)
  *
+ * ── Bridleway Clothiers (Equoria-e31ko.4) ────────────────────────────────
+ * GET    /api/v1/bridleway-clothiers/storefront   pieces on sale (none by default)
+ *
  * ── Clubs (19B-3) ────────────────────────────────────────────────────────
  * GET    /api/v1/clubs                            club list (filterable)
  * GET    /api/v1/clubs/mine                       my memberships
@@ -155,6 +158,7 @@ import { clubHandlers } from './handlers/clubs';
 import { v1TrailingMirrorHandlers } from './handlers/v1-trailing-mirrors';
 import { avatarHandlers } from './handlers/avatar';
 import { crestHandlers } from './handlers/crest';
+import { clothiersHandlers } from './handlers/clothiers';
 
 /**
  * v1-migration mirror — Epic 20 moved api-client to /api/v1/... while these
@@ -184,4 +188,5 @@ export const handlers = [
   ...v1TrailingMirrorHandlers,
   ...avatarHandlers,
   ...crestHandlers,
+  ...clothiersHandlers,
 ];

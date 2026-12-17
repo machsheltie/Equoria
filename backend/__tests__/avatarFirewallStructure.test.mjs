@@ -165,7 +165,7 @@ describe('R6 structure: wiring into the gate', () => {
       };
       put('backend/modules/users/rules/avatarQuery.mjs', 'export function f() { return { include: {} }; }\n');
       put('backend/modules/users/__tests__/avatarQuery.test.mjs', 'export const x = { include: {} };\n');
-      const found = checkAvatarFirewall({ repoRoot: root });
+      const found = checkAvatarFirewall({ repoRoot: root, seamFiles: [] });
       expect(found).toHaveLength(1);
       expect(found[0]).toMatch(/avatarQuery\.mjs:1 a query fragment/);
     } finally {
@@ -447,8 +447,8 @@ describe('R6 pinned token exception', () => {
       'export const n = db => db.attireEntry.count({ where: { a: 1 } });\nexport const m = db => db.attireEntry.count({ where: { b: 2 } });\n',
     );
     try {
-      expect(checkAvatarFirewall({ repoRoot: one })).toEqual([]);
-      const found = checkAvatarFirewall({ repoRoot: two });
+      expect(checkAvatarFirewall({ repoRoot: one, seamFiles: [] })).toEqual([]);
+      const found = checkAvatarFirewall({ repoRoot: two, seamFiles: [] });
       expect(found.length).toBeGreaterThan(0);
       expect(found.join('\n')).toMatch(/weeklyTaskPurge\.mjs:\d+/);
     } finally {
@@ -459,7 +459,7 @@ describe('R6 pinned token exception', () => {
 });
 
 describe('R6 structure and seams on the real repository', () => {
-  it('passes with the empty reviewed seam list', () => {
+  it('passes with the reviewed seam list', () => {
     expect(checkAvatarFirewall({ repoRoot: realRoot })).toEqual([]);
   });
 });

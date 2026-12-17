@@ -1,7 +1,7 @@
 // R6 seam call-shape rules (Equoria-e31ko.1, design draft X-02, rounds 6 to 8). A grant
 // seam refusal must abort the whole grant and no code may observe it and carry on. Applies
-// to every file on the reviewed seam list (empty today; each channel's bead adds its file
-// under Codex review). Syntax checks on the espree tree.
+// to every file on the reviewed seam list (each channel's bead adds its file under Codex
+// review). Syntax checks on the espree tree.
 //
 //   Inside: every reference is the exact statement `await grantAttireEntryTx(tx, { ... });`
 //     inside the callback passed to `prisma.$transaction` or `runRetryableTransaction`, with
@@ -12,7 +12,7 @@
 //   Around: the transaction call is awaited directly; a surrounding `try` has no `finally`
 //     and its catch is the HTTP shape or the structurally terminal log shape; the same
 //     holds up the same-file callers, and every chain function ends with the bare await.
-//   Not followed: callers in other files (the reviewed list is empty today).
+//   Not followed: callers in other files.
 //
 //   What counts as Prisma (round 1211b addendum H2): a transaction call is `<client>.$transaction`
 //   where `<client>` is the default import of the repo file packages/database/prismaClient.mjs
@@ -40,8 +40,13 @@ import { createClientResolver } from './avatarFirewallClient.mjs';
 
 export const seamName = 'grantAttireEntryTx';
 
-/** Reviewed seam files (root-relative). Empty today: each channel's bead adds its file. */
-export const reviewedSeamFiles = Object.freeze([]);
+/**
+ * Reviewed seam files (root-relative). Each channel's bead adds its file, and Codex reviews it.
+ *   - Bridleway Clothiers purchase (Equoria-e31ko.4, avatar draft X-04).
+ */
+export const reviewedSeamFiles = Object.freeze([
+  'backend/modules/economy/clothiers/controllers/clothiersPurchase.mjs',
+]);
 
 /** Reviewed post-seam `*Tx` helpers. Empty today. */
 export const reviewedPostSeamFunctions = Object.freeze([]);

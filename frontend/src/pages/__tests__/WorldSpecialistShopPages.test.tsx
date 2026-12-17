@@ -11,6 +11,10 @@
  * - Bridleway Clothiers (BF-01-11, Q-DESK-467): rider attire shop that opens
  *   after the avatar creator; single pieces (show jacket, shirt, breeches,
  *   boots, helmet, gloves). No items for sale yet, so no buy buttons.
+ *   Since Equoria-e31ko.4 the page reads the shop's storefront and the avatar
+ *   catalog, so it renders inside a QueryClientProvider and the Coming soon panel
+ *   appears once those reads answer (the MSW defaults: nothing on sale, dressing
+ *   room closed). The assertions are unchanged.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -19,6 +23,7 @@ import { MemoryRouter } from 'react-router';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import BreedingSpecialistPage from '../BreedingSpecialistPage';
 import BridlewayClothiersPage from '../BridlewayClothiersPage';
 import WorldHubPage from '../WorldHubPage';
@@ -64,12 +69,16 @@ describe('BreedingSpecialistPage', () => {
 });
 
 describe('BridlewayClothiersPage', () => {
-  it('says truthfully that the shop is coming soon, names only ruled pieces, and sells nothing yet', () => {
+  it('says truthfully that the shop is coming soon, names only ruled pieces, and sells nothing yet', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const { container } = render(
-      <MemoryRouter>
-        <BridlewayClothiersPage />
-      </MemoryRouter>
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <BridlewayClothiersPage />
+        </MemoryRouter>
+      </QueryClientProvider>
     );
+    await screen.findByTestId('bridleway-clothiers-coming-soon');
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'Bridleway Clothiers' })
