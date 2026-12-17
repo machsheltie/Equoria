@@ -25,26 +25,15 @@ import React from 'react';
 import { BrowserRouter, MockAuthProvider } from '@/test/utils';
 import { server } from '@/test/msw/server';
 import type { InventoryItem } from '@/lib/api-client';
-import InventoryPage from '../InventoryPage';
+import InventoryPage, { tabForKind } from '../InventoryPage';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const inventoryPath = `${base}/api/v1/inventory`;
 const feedCatalogPath = `${base}/api/v1/feed-shop/catalog`;
 
-const ownedKinds: InventoryItem['category'][] = [
-  'saddle',
-  'bridle',
-  'halter',
-  'leadRope',
-  'saddlePad',
-  'legWraps',
-  'reins',
-  'girth',
-  'breastplate',
-  'decorative',
-  'blanket',
-  'feed',
-];
+// Every kind is a key of tabForKind, which is typed as a total Record over the
+// category union, so a new kind cannot be left out of this list.
+const ownedKinds = Object.keys(tabForKind) as InventoryItem['category'][];
 
 function item(kind: InventoryItem['category']): InventoryItem {
   return {
@@ -115,6 +104,20 @@ describe('InventoryPage tabs (Equoria-7r9u9)', () => {
     expect(screen.queryByRole('tab', { name: /consumables/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /^special$/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/Special items unlock/i)).not.toBeInTheDocument();
+  });
+
+  it('shows no Consumables or Special items wording anywhere on the page', async () => {
+    stubInventory(ownedKinds.map(item));
+    const Wrapper = createWrapper();
+    render(
+      <Wrapper>
+        <InventoryPage />
+      </Wrapper>
+    );
+    await screen.findByTestId(`inventory-item-inv-${ownedKinds[0]}`);
+
+    // The About panel is always rendered (not collapsed), so the whole page body is searched.
+    expect(document.body.textContent ?? '').not.toMatch(/consumables|special items/i);
   });
 
   it('shows every owned item under All and under exactly one other tab', async () => {

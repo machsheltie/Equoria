@@ -74,9 +74,9 @@ const categoryTabs: { value: InventoryCategory; label: string; icon: React.React
   { value: 'feed', label: 'Feed', icon: <Leaf className="w-4 h-4" /> },
 ];
 
-// Which tab each owned item kind is listed under (besides All). Every kind the
-// game can grant appears exactly once; a kind with no entry shows under All only.
-const tabForKind: Partial<Record<InventoryItem['category'], InventoryCategory>> = {
+// Which tab each owned item kind is listed under (besides All). Total over every
+// InventoryItem category, so a new kind without a tab fails typecheck.
+export const tabForKind: Record<InventoryItem['category'], Exclude<InventoryCategory, 'all'>> = {
   saddle: 'saddle',
   girth: 'saddle',
   breastplate: 'saddle',
@@ -362,7 +362,6 @@ const InventoryPage: React.FC = () => {
             <li>
               Feed is pooled inventory; equip and change feed from each horse&rsquo;s Equip page
             </li>
-            <li>Consumables are used once and removed from inventory</li>
             <li>Items purchased in the Tack Shop and Feed Shop appear here automatically</li>
           </ul>
         </Surface>
