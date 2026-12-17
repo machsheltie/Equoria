@@ -7,6 +7,10 @@
 -- (E/E 0.7451, E/e 0.2, e/e 0.0549 = 5 / 91 chestnut); a/a = black 37 / (37 + 49) of the non-chestnut
 -- horses, the rest bay. No dun, cream, silver or pinto. Wild Bay is 0 (no sourced low black-point
 -- evidence). Not gaited. Default discipline Hunter.
+-- White markings (Equoria-srsyo, Q-DESK-783 A): Walker's historical home-book tallies (n=1,779) show face white on 36% and leg white on 23%,
+-- below the game's 45% face and 68% any-leg, so face white went one small step lower (45% -> 40%: star 0.20 -> 0.18, strip 0.12 -> 0.11,
+-- blaze 0.05 -> 0.04, snip 0.08 -> 0.07) and the per-leg chance 0.25 -> 0.20. The leg type mix and the cap of four legs are unchanged
+-- (no leg geometry in the evidence). Colors are unchanged.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Dartmoor pony', 'Hunter', $json${
   "allowedAlleles": {
@@ -53,8 +57,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.55, "star": 0.20, "strip": 0.12, "blaze": 0.05, "snip": 0.08},
-    "legsGeneralProbability": 0.25,
+    "face": {"none": 0.60, "star": 0.18, "strip": 0.11, "blaze": 0.04, "snip": 0.07},
+    "legsGeneralProbability": 0.20,
     "legSpecificProbabilities": {
       "coronet": 0.40, "pastern": 0.30, "sock": 0.18, "stocking": 0.12
     },
