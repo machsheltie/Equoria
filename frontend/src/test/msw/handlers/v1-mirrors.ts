@@ -48,6 +48,14 @@ export const v1MirrorHandlers = [
     })
   ),
 
+  // The rider limit (stable level 1 holds 2).
+  http.get(`${base}/api/v1/riders/roster-cap`, () =>
+    HttpResponse.json({
+      success: true,
+      data: { rosterCap: 2, stableLevel: 1, activeRiders: 0 },
+    })
+  ),
+
   // Breeding / foals — pregnancy-started response (B3 delayed foaling).
   // Mirrors the /api/horses/foals handler above; both paths exist because
   // the backend mounts authRouter on both /api and /api/v1. See the

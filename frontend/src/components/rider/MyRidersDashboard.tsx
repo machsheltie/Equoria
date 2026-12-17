@@ -3,7 +3,7 @@
  *
  * Dashboard for managing all hired riders and their horse assignments.
  * Displays:
- * - Slot usage ("3 of 5 rider slots used")
+ * - Slot usage ("3 of 4 rider slots used", the limit read from the server)
  * - Rider cards with personality, star level, assignment status
  * - Expandable career + discovery panels
  *
@@ -27,6 +27,7 @@ import {
   useDeleteRiderAssignment,
   useAssignRider,
   useDismissRider,
+  useRiderRosterLimit,
   type Rider,
   type RiderAssignment,
 } from '@/hooks/api/useRiders';
@@ -42,7 +43,6 @@ interface MyRidersDashboardProps {
   userId: string;
   ridersData?: Rider[];
   assignmentsData?: RiderAssignment[];
-  riderSlotCap?: number;
   onBrowseMarketplace?: () => void;
 }
 
@@ -50,9 +50,12 @@ const MyRidersDashboard: React.FC<MyRidersDashboardProps> = ({
   userId,
   ridersData,
   assignmentsData,
-  riderSlotCap = 5,
   onBrowseMarketplace,
 }) => {
+  // The rider limit comes from the server, which enforces it at hire. Unknown while
+  // loading or after a failed read: an em dash, never a guessed number.
+  const rosterLimit = useRiderRosterLimit();
+  const riderSlotCap = rosterLimit.data?.rosterCap ?? null;
   const [selectedRiderIdForAssign, setSelectedRiderIdForAssign] = useState<number | null>(null);
   const [expandedRiderId, setExpandedRiderId] = useState<number | null>(null);
   const [expandedSection, setExpandedSection] = useState<'career' | 'discovery'>('career');
@@ -200,11 +203,14 @@ const MyRidersDashboard: React.FC<MyRidersDashboardProps> = ({
           <Users className="w-4 h-4 text-role-muted" />
           <span className="text-sm text-role-secondary">
             <span className="font-bold text-role-primary">{slotsUsed}</span> of{' '}
-            <span className="font-bold text-role-primary">{riderSlotCap}</span> rider slots used
+            <span className="font-bold text-role-primary" data-testid="rider-slot-cap">
+              {riderSlotCap ?? '—'}
+            </span>{' '}
+            rider slots used
           </span>
         </div>
         <div className="flex gap-1">
-          {Array.from({ length: riderSlotCap }).map((_, i) => (
+          {Array.from({ length: riderSlotCap ?? 0 }).map((_, i) => (
             <div
               key={i}
               className={`w-2.5 h-2.5 rounded-full ${

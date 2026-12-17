@@ -14,7 +14,8 @@ import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs'
 import { assertHorseTakesNewStaffTx, openStaffFamiliarityTx } from '../../horses/index.mjs';
 import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
 import { minActiveAgeYears } from '../../../constants/horseAgePolicy.mjs';
-import { maxHorsesPerRider } from '../config/riderConfig.mjs';
+import { maxHorsesPerRider, getRiderRosterCap } from '../config/riderConfig.mjs';
+import { getStableLevel } from '../../users/index.mjs';
 import {
   ensureGrowthProfileTx,
   revealedGrowthView,
@@ -59,6 +60,35 @@ const horseNotYours = 'That horse is no longer yours. Please reload your stable.
  */
 const assignmentNotCurrent =
   'That rider assignment is no longer active. Please reload your stable.';
+
+/**
+ * GET /api/riders/roster-cap
+ * How many riders this player may hold (2-6 by stable level): the same number the hire
+ * path enforces, so the riders page never draws a different count (Equoria-3lejp).
+ */
+export async function getRiderRosterLimit(req, res) {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.id },
+      select: { level: true },
+    });
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found', data: null });
+    }
+    const stableLevel = getStableLevel(user);
+    const activeRiders = await prisma.rider.count({
+      where: { userId: req.user.id, retired: false },
+    });
+    res.status(200).json({
+      success: true,
+      message: 'Rider roster limit retrieved',
+      data: { rosterCap: getRiderRosterCap(stableLevel), stableLevel, activeRiders },
+    });
+  } catch (error) {
+    logger.error(`[riderController] getRiderRosterLimit error: ${error.message}`);
+    res.status(500).json({ success: false, message: 'Failed to get the rider limit', data: null });
+  }
+}
 
 /**
  * GET /api/riders/user/:userId

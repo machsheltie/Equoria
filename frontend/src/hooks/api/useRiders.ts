@@ -31,6 +31,7 @@ export type { Rider, RiderAssignment, MarketplaceRider, RiderMarketplaceData, Ri
 export const riderKeys = {
   all: ['riders'] as const,
   user: (userId: string | number) => [...riderKeys.all, 'user', userId] as const,
+  rosterLimit: () => [...riderKeys.all, 'rosterLimit'] as const,
   assignments: () => [...riderKeys.all, 'assignments'] as const,
   assignmentsForHorse: (horseId: number) => [...riderKeys.assignments(), 'horse', horseId] as const,
   marketplace: () => [...riderKeys.all, 'marketplace'] as const,
@@ -38,6 +39,20 @@ export const riderKeys = {
 };
 
 // Hooks
+
+/**
+ * How many riders the player may hold (2-6 by stable level). Read from the server, which
+ * enforces the same number at hire, so the page and a refusal never disagree.
+ */
+export function useRiderRosterLimit() {
+  return useQuery({
+    queryKey: riderKeys.rosterLimit(),
+    queryFn: () => ridersApi.getRosterLimit(),
+    staleTime: 2 * 60 * 1000,
+    networkMode: 'always',
+  });
+}
+
 export function useUserRiders(userId: string | number) {
   return useQuery<Rider[], ApiError>({
     queryKey: riderKeys.user(userId),

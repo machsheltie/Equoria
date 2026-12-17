@@ -219,3 +219,45 @@ describe('POST /api/riders/marketplace/hire — roster cap (Equoria-oey96.8)', (
     expect(Number(after.money)).toBe(1000 - weeklyRate); // exactly one debit
   });
 });
+
+describe('GET /api/v1/riders/roster-cap — the limit the riders page shows (Equoria-3lejp)', () => {
+  const rosterCap = async token =>
+    request(app)
+      .get('/api/v1/riders/roster-cap')
+      .set('Origin', 'http://localhost:3000')
+      .set('Authorization', `Bearer ${token}`);
+
+  it.each([
+    [1, 1, 2],
+    [4, 1, 2],
+    [5, 2, 3],
+    [9, 3, 4],
+    [13, 4, 5],
+    [17, 5, 6],
+    [40, 5, 6],
+  ])('player level %i is stable level %i and may hold %i riders', async (level, stableLevel, cap) => {
+    const { user, token } = await makeUser({ level, money: 0 });
+    await seedRiders(user.id, { active: 1, retired: 1 });
+
+    const res = await rosterCap(token);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({ rosterCap: cap, stableLevel, activeRiders: 1 });
+  });
+
+  it('is the same number the hire path refuses at', async () => {
+    const { user, token } = await makeUser({ level: 5, money: 1000 });
+    const { rosterCap: cap } = (await rosterCap(token)).body.data;
+    await seedRiders(user.id, { active: cap });
+    const [mid] = await seedMarketplace(user.id, 1);
+
+    expect((await hire(token, mid)).status).toBe(400);
+    const activeCount = await prisma.rider.count({ where: { userId: user.id, retired: false } });
+    expect(activeCount).toBe(cap);
+  });
+
+  it('requires a login', async () => {
+    const res = await request(app).get('/api/v1/riders/roster-cap').set('Origin', 'http://localhost:3000');
+    expect(res.status).toBe(401);
+  });
+});

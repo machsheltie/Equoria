@@ -3,6 +3,7 @@
  *
  * Path registry:
  *   GET  /api/v1/riders/user/:userId        → Rider[]
+ *   GET  /api/v1/riders/roster-cap          → RiderRosterLimit
  *   GET  /api/v1/riders/assignments         → RiderAssignment[]
  *   GET  /api/v1/riders/marketplace         → RiderMarketplaceData
  *   POST /api/v1/riders/marketplace/hire    → { success, data: { rider, cost } }
@@ -19,7 +20,15 @@ import { apiClient } from '../http/apiClient.js';
 import type { Rider, RiderAssignment, RiderDiscoveryData, RiderMarketplaceData } from './types.js';
 import { staffPoolPageSize, type PoolRiderList } from './staffPoolTypes.js';
 
+/** GET /api/v1/riders/roster-cap — the limit the hire path enforces (2-6 by stable level). */
+export interface RiderRosterLimit {
+  rosterCap: number;
+  stableLevel: number;
+  activeRiders: number;
+}
+
 export const ridersApi = {
+  getRosterLimit: () => apiClient.get<RiderRosterLimit>('/api/v1/riders/roster-cap'),
   getUserRiders: (userId: string | number) =>
     apiClient.get<Rider[]>(`/api/v1/riders/user/${userId}`),
   getAssignments: () => apiClient.get<RiderAssignment[]>('/api/v1/riders/assignments'),

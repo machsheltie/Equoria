@@ -6,6 +6,7 @@
  *   GET  /marketplace             → get marketplace listing
  *   POST /marketplace/hire        → hire a rider from marketplace
  *   POST /marketplace/refresh     → refresh marketplace listing
+ *   GET  /roster-cap              → how many riders the player may hold
  *   GET  /user/:userId            → get user's hired riders
  *   GET  /assignments             → get all active assignments for current user
  *   POST /assignments             → assign a rider to a horse
@@ -32,6 +33,7 @@ import {
 } from '../controllers/riderFreeAgentController.mjs';
 import {
   getUserRiders,
+  getRiderRosterLimit,
   getRiderAssignments,
   assignRider,
   deleteRiderAssignment,
@@ -69,6 +71,12 @@ const handleValidationErrors = (req, res, next) => {
  * Returns the current marketplace listing for the authenticated user.
  */
 router.get('/marketplace', getRiderMarketplace);
+
+/**
+ * GET /api/riders/roster-cap
+ * How many riders the player may hold (by stable level); the number the hire path enforces.
+ */
+router.get('/roster-cap', getRiderRosterLimit);
 
 /**
  * POST /api/riders/marketplace/hire
