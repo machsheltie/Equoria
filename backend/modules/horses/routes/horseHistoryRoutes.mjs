@@ -7,6 +7,7 @@
  *   GET  /horses/:id/overview
  *   GET  /horses/:id/training-history
  *   GET  /horses/:horseId/competition-history
+ *   GET  /horses/:horseId/prestige
  *
  * All five routes use a 2-segment path (`/:id/<sub-path>`) so they do NOT
  * conflict with the parent's `GET /:id` catch-all — mount order is therefore
@@ -21,6 +22,7 @@ import express from 'express';
 import { param, validationResult } from 'express-validator';
 import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
 import { getHorseCompetitionHistory } from '../controllers/horseController.mjs';
+import { getHorsePrestige } from '../controllers/horseOverviewController.mjs';
 import { authenticateToken } from '../../../middleware/auth.mjs';
 import { requireOwnership } from '../../../middleware/ownership.mjs';
 import { queryRateLimiter } from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
@@ -60,6 +62,35 @@ router.get(
   ],
   requireOwnership('horse', { idParam: 'horseId' }),
   getHorseCompetitionHistory,
+);
+
+/**
+ * GET /api/v1/horses/:horseId/prestige (Equoria-2eylq, Q-DESK-850 A)
+ *
+ * The horse's Prestige record read from the Prestige Event Ledger: overall
+ * total, total per competition type, and the shows that earned it.
+ * Security: horse ownership required (visitors are not settled).
+ */
+router.get(
+  '/:horseId/prestige',
+  queryRateLimiter,
+  authenticateToken,
+  [
+    param('horseId')
+      .isInt({ min: 1, max: maxPostgresInt })
+      .withMessage('Horse ID must be a positive integer'),
+    (req, res, next) => {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res
+          .status(400)
+          .json({ success: false, message: 'Validation failed', errors: errors.array() });
+      }
+      return next();
+    },
+  ],
+  requireOwnership('horse', { idParam: 'horseId' }),
+  getHorsePrestige,
 );
 
 export default router;

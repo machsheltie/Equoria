@@ -13,7 +13,7 @@ import {
   findKeysetPage,
   readKeysetParams,
 } from '../../../utils/paginationHelper.mjs';
-import { computeHorsePrestige } from '../services/horsePrestige.mjs';
+import { computeHorsePrestige, getHorsePrestigeRecord } from '../services/horsePrestige.mjs';
 
 /**
  * GET /api/horses/:horseId/competition-history
@@ -229,4 +229,34 @@ function parseCompetitionPlacement(placement) {
   const str = String(placement).trim();
   const match = str.match(/^(\d+)/);
   return match ? parseInt(match[1], 10) : 0;
+}
+
+/**
+ * GET /api/v1/horses/:horseId/prestige (Equoria-2eylq, owner ruling Q-DESK-850 A)
+ *
+ * The horse page's Prestige record: overall total, total per competition type
+ * and the shows that earned it, from the Prestige Event Ledger. Owner only:
+ * no ruling settles Prestige for visitors, so another player's horse answers
+ * 404, the same envelope as a missing horse (CWE-639), as the competition
+ * history does. Read-only; no rank until ranks exist (Equoria-jyf8c.1).
+ */
+export async function getHorsePrestige(req, res, next) {
+  try {
+    const horseId = parseInt(req.params.horseId, 10);
+    if (!Number.isInteger(horseId) || horseId <= 0) {
+      return res.status(400).json({ success: false, message: 'Invalid horse ID' });
+    }
+    const horse = await prisma.horse.findUnique({
+      where: { id: horseId },
+      select: { id: true, userId: true },
+    });
+    if (!horse || horse.userId !== req.user.id) {
+      return res.status(404).json({ success: false, message: 'Horse not found' });
+    }
+    const record = await getHorsePrestigeRecord(horseId);
+    return res.json({ success: true, horseId, ...record });
+  } catch (error) {
+    logger.error(`[horseOverviewController.getHorsePrestige] Error: ${error.message}`);
+    return next ? next(error) : res.status(500).json({ success: false, message: 'Internal error' });
+  }
 }

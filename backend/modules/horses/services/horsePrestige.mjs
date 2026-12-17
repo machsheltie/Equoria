@@ -260,3 +260,32 @@ export async function horsePrestigeByDiscipline(horseId, client = prisma) {
     GROUP BY "showType", "discipline"
     ORDER BY "showType", "discipline"`;
 }
+
+/**
+ * A horse's Prestige record for its page (Equoria-2eylq, Q-DESK-850 A): the
+ * overall total, the total per competition type, and the shows that earned it,
+ * newest settled first. Only rows that awarded Prestige are listed as earning
+ * shows; the totals are sums of the same ledger rows, so they always agree.
+ * No rank (ranks do not exist yet, Equoria-jyf8c.1) and no ownership history.
+ *
+ * @param {number} horseId
+ * @param {object} [client]
+ * @returns {Promise<{ total: number,
+ *   byType: Array<{ showType: string, discipline: string, prestige: number }>,
+ *   shows: Array<{ showId: number, showName: string|null, showType: string,
+ *     discipline: string, placement: number, prestigeAwarded: number, settledAt: Date }> }>}
+ */
+export async function getHorsePrestigeRecord(horseId, client = prisma) {
+  const [total, byType, shows] = await Promise.all([
+    computeHorsePrestige(horseId, client),
+    horsePrestigeByDiscipline(horseId, client),
+    client.$queryRaw`
+      SELECT e."showId", s."name" AS "showName", e."showType", e."discipline",
+             e."placement", e."prestigeAwarded", e."settledAt"
+      FROM "horse_prestige_events" e
+      LEFT JOIN "shows" s ON s."id" = e."showId"
+      WHERE e."horseId" = ${horseId} AND e."prestigeAwarded" > 0
+      ORDER BY e."settledAt" DESC, e."id" DESC`,
+  ]);
+  return { total, byType: byType.filter(t => t.prestige > 0), shows };
+}

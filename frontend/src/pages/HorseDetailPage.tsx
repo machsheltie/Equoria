@@ -61,6 +61,7 @@ import { useUserRiders } from '@/hooks/api/useRiders';
 import { useDelistHorse } from '@/hooks/api/useMarketplace';
 // Competition history (Story 5-3)
 import ShowResultsTab from './horse-detail/ShowResultsTab';
+import PrestigeSection from './horse-detail/PrestigeSection';
 import { isUnnamed } from '@/lib/horseNamePolicy';
 // Shared types for page + lazy tabs
 import type { Horse } from './horse-detail/HorseDetailPageTypes';
@@ -352,6 +353,8 @@ const HorseDetailPage: React.FC = () => {
                 </Suspense>
               </TabsContent>
               <TabsContent value="show-results" className="mt-0 p-6">
+                {/* Equoria-2eylq (Q-DESK-850 A): the horse's Prestige, owner only. */}
+                {!isVisitor && <PrestigeSection horseId={horse.id} />}
                 <ShowResultsTab horseId={horse.id} />
               </TabsContent>
               <TabsContent value="pedigree" className="mt-0 p-6">

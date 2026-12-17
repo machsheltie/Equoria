@@ -97,6 +97,17 @@ export const competitionResultsHandlers = [
     return HttpResponse.json({ success: true, showId, count: results.length, show, results });
   }),
 
+  // Equoria-2eylq — the horse's Prestige record (owner only): none earned yet.
+  http.get(`${base}/api/v1/horses/:id/prestige`, ({ params }) =>
+    HttpResponse.json({
+      success: true,
+      horseId: Number(params.id),
+      total: 0,
+      byType: [],
+      shows: [],
+    })
+  ),
+
   // Competition Results System - Horse Competition History
   http.get(`${base}/api/v1/horses/:id/competition-history`, ({ params }) => {
     const id = Number(params.id);

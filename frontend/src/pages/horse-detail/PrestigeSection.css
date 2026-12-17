@@ -1,0 +1,140 @@
+/*
+ * PrestigeSection — a horse's honours (Equoria-2eylq; DESIGN.md "Records").
+ * Authored CSS on tokens only: a sentence-sized total, the types it came from,
+ * and a quiet roll of the shows. No cards, tiles or boxes.
+ */
+
+.prestige-honours {
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 32px;
+}
+
+.prestige-honours__title {
+  color: var(--gold-primary);
+  margin: 0 0 8px;
+}
+
+.prestige-honours__total {
+  margin: 0 0 8px;
+}
+
+.prestige-honours__figure {
+  font-size: 1.75rem;
+  color: var(--gold-primary);
+  margin-right: 4px;
+}
+
+.prestige-honours__types {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  color: var(--text-secondary);
+}
+
+.prestige-honours__amount {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.prestige-honours__subtitle {
+  margin: 16px 0 4px;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.prestige-honours__roll {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.prestige-honours__show {
+  display: grid;
+  grid-template-columns: minmax(7.5rem, 0.9fr) minmax(10rem, 2fr) minmax(8rem, 1.2fr) 4rem;
+  column-gap: 16px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-muted);
+}
+
+.prestige-honours__show:last-child {
+  border-bottom: none;
+}
+
+.prestige-honours__date {
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
+}
+
+.prestige-honours__name {
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.prestige-honours__kind {
+  color: var(--text-secondary);
+}
+
+.prestige-honours__earned {
+  text-align: right;
+  font-weight: 600;
+}
+
+.prestige-honours__empty,
+.prestige-honours__message {
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.prestige-honours__message {
+  padding: 24px 0;
+}
+
+.prestige-honours__button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border-muted);
+  background: var(--bg-midnight);
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.prestige-honours__button:hover:not(:disabled) {
+  border-color: var(--gold-primary);
+}
+
+.prestige-honours__button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* Phone: each show stacks into one entry, nothing scrolls sideways. */
+@media (max-width: 640px) {
+  .prestige-honours__show {
+    grid-template-columns: 1fr auto;
+    row-gap: 2px;
+  }
+
+  .prestige-honours__name {
+    grid-column: 1;
+  }
+
+  .prestige-honours__earned {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .prestige-honours__date,
+  .prestige-honours__kind {
+    grid-column: 1 / -1;
+  }
+}
