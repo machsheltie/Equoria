@@ -24,8 +24,8 @@ import {
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { prismaRejectionOf } from '../../../__tests__/helpers/expectPrismaRejection.mjs';
 
-const prefix = 'TestFixture-yu25a-treasury';
-const uid = () => randomBytes(5).toString('hex');
+const prefix = 'TestFixture-5d9lh';
+const uid = () => randomBytes(6).toString('hex');
 
 const userIds = [];
 const clubIds = [];
@@ -59,7 +59,7 @@ async function makeUser() {
   const user = await prisma.user.create({
     data: {
       emailVerified: true,
-      username: `${prefix}-${tag}`.slice(0, 30),
+      username: `${prefix}-${tag}`,
       email: `${prefix}-${tag}@test.local`,
       password: 'irrelevant-hash',
       firstName: 'Treasury',
