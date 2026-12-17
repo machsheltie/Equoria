@@ -52,6 +52,13 @@ export interface StudbookPlace {
    * line of the register.
    */
   offspringRecorded: boolean;
+  /**
+   * True when this place's horse fills more than one place in the five
+   * generations (same horse id, the rule the inbreeding penalty uses). The
+   * ancestors behind a second appearance are that horse's own line and are
+   * not marked again.
+   */
+  repeated: boolean;
 }
 
 function relationOf(path: StudbookSide[]): string {
@@ -62,9 +69,14 @@ function relationOf(path: StudbookSide[]): string {
 /** Every place of the chart, generation by generation, sire before dam. */
 export function studbookPlaces(root: HorsePedigreeEntry): StudbookPlace[] {
   const places: StudbookPlace[] = [];
-  let level: { entry: HorsePedigreeEntry | null; path: StudbookSide[] }[] = [
-    { entry: root, path: [] },
-  ];
+  // Places whose horse counts toward a repeat: not behind a second appearance.
+  const counted = new Map<number, number>([[root.id, 1]]);
+  const placeIds: (number | null)[] = [];
+  let level: {
+    entry: HorsePedigreeEntry | null;
+    path: StudbookSide[];
+    behindRepeat: boolean;
+  }[] = [{ entry: root, path: [], behindRepeat: false }];
   for (let generation = 1; generation <= studbookGenerationCount; generation++) {
     const rowSpan = studbookRowCount / 2 ** generation;
     const next: typeof level = [];
@@ -74,6 +86,16 @@ export function studbookPlaces(root: HorsePedigreeEntry): StudbookPlace[] {
         const entry = parent.entry ? parent.entry[side] : null;
         const index = next.length;
         const onLeft = generation <= studbookLeftPageLastGeneration;
+        let behindRepeat = parent.behindRepeat;
+        let countedId: number | null = null;
+        if (entry && !behindRepeat) {
+          const times = (counted.get(entry.id) ?? 0) + 1;
+          counted.set(entry.id, times);
+          countedId = entry.id;
+          // A second appearance: the horse's own line behind it is not counted again.
+          behindRepeat = times > 1;
+        }
+        placeIds.push(countedId);
         places.push({
           key: path.join('.'),
           generation,
@@ -85,11 +107,27 @@ export function studbookPlaces(root: HorsePedigreeEntry): StudbookPlace[] {
           relation: relationOf(path),
           entry,
           offspringRecorded: parent.entry !== null,
+          repeated: false,
         });
-        next.push({ entry, path });
+        next.push({ entry, path, behindRepeat });
       }
     }
     level = next;
   }
+  places.forEach((place, index) => {
+    const id = placeIds[index];
+    place.repeated = id !== null && (counted.get(id) ?? 0) > 1;
+  });
   return places;
+}
+
+/** The names of the horses that fill more than one place, once each, nearest first. */
+export function repeatedAncestorNames(places: StudbookPlace[]): string[] {
+  const names: string[] = [];
+  for (const place of places) {
+    if (place.repeated && place.entry && !names.includes(place.entry.name)) {
+      names.push(place.entry.name);
+    }
+  }
+  return names;
 }

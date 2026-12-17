@@ -96,7 +96,10 @@ const StudbookEntry: React.FC<{ place: StudbookPlace }> = ({ place }) => {
     `studbook-place--gen${generation}`,
     `studbook-place--${side}`,
     `studbook-place--${state}`,
-  ].join(' ');
+    place.repeated ? 'studbook-place--repeated' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
   const testId = generation === 1 ? `pedigree-${side}` : undefined;
   const role =
     generation === 1 ? (
@@ -138,6 +141,12 @@ const StudbookEntry: React.FC<{ place: StudbookPlace }> = ({ place }) => {
       )}
       {year !== null && <p className="studbook-place__foaled">Foaled {year}</p>}
       <PlaceHonors entry={entry} quiet={generation >= 3} />
+      {place.repeated && (
+        <p className="studbook-place__repeat" title="Appears more than once in this pedigree">
+          <span className="studbook-place__repeat-mark" aria-hidden="true" />
+          <span className="studbook-sr">Appears more than once in this pedigree</span>
+        </p>
+      )}
     </div>
   );
 };

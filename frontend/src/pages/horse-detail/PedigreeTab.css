@@ -672,3 +672,28 @@
     height: 32px;
   }
 }
+
+/* An ancestor who fills more than one place: a small gilt ring at the corner. */
+.studbook-place--repeated {
+  position: relative;
+}
+
+.studbook-place__repeat {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  margin: 0;
+  line-height: 0;
+}
+
+.studbook-place__repeat-mark {
+  display: block;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--studbook-gilt);
+  border-radius: 50%;
+}
+
+.studbook__repeats {
+  font-style: normal;
+}

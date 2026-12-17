@@ -31,6 +31,7 @@ import StudbookEntry, { StudbookMedallion, StudbookSeal } from './StudbookEntry'
 import {
   studbookGenerationNames,
   studbookLeftPageLastGeneration,
+  repeatedAncestorNames,
   studbookPlaces,
   type StudbookPage,
   type StudbookPlace,
@@ -137,6 +138,7 @@ const ChartPage: React.FC<{
 const PedigreeBook: React.FC<{ root: HorsePedigreeEntry }> = ({ root }) => {
   const places = studbookPlaces(root);
   const noParents = !root.sire && !root.dam;
+  const repeats = repeatedAncestorNames(places);
   return (
     <div className="studbook" data-testid="studbook-spread">
       <section className="studbook__page studbook__page--left" aria-labelledby="studbook-title">
@@ -150,6 +152,12 @@ const PedigreeBook: React.FC<{ root: HorsePedigreeEntry }> = ({ root }) => {
         {noParents && (
           <p className="studbook__note">
             No parents are recorded for {root.name}: the line begins here.
+          </p>
+        )}
+        {repeats.length > 0 && (
+          <p className="studbook__note studbook__repeats">
+            {repeats.join(', ')} {repeats.length === 1 ? 'appears' : 'appear'} more than once in
+            these five generations.
           </p>
         )}
         <ChartPage
