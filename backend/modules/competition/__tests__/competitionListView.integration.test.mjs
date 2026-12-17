@@ -5,6 +5,14 @@
  * route used to send raw Show rows (runDate, prize, no counts), so every card
  * showed no date, a zero prize and no field size. The list is also paged, so
  * it must honour page and limit and report the real total.
+ *
+ * Game-wide suite lock exclusive (Equoria-hsp2q): the paging tests read the
+ * whole open-show list across two requests, so a show another file creates or
+ * closes between the calls shifts the offset window and repeats a row
+ * (CI shard 6, run 49820209472). The list has no filter only this file's shows
+ * match, so the file runs alone.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -128,5 +136,47 @@ describe('GET /api/v1/competition list DTO', () => {
     expect(second.body.data[0].id).not.toBe(first.body.data[0].id);
     expect(first.body.pagination.totalRecords).toBeGreaterThanOrEqual(2);
     expect(first.body.pagination.hasNextPage).toBe(true);
+  });
+
+  it('never repeats or drops a show across pages, even when many shows share one runDate', async () => {
+    // cappedShow and uncappedShow share one runDate; add more so the equal-date
+    // group spans several pages. The query orders by runDate then id.
+    const extra = [];
+    for (let i = 0; i < 3; i += 1) {
+      extra.push(
+        await prisma.show.create({
+          data: {
+            discipline: 'Dressage',
+            levelMin: 1,
+            levelMax: 10,
+            status: 'open',
+            runDate: cappedShow.runDate,
+            name: `TestFixture-ListViewTie${i}-${tag}`,
+            prize: 100,
+            entryFee: 0,
+          },
+        }),
+      );
+    }
+    try {
+      const seen = [];
+      let total = 0;
+      for (let page = 1; page <= 500; page += 1) {
+        const res = await get(`?limit=2&page=${page}`);
+        expect(res.status).toBe(200);
+        total = res.body.pagination.totalRecords;
+        seen.push(...res.body.data.map(item => item.id));
+        if (!res.body.pagination.hasNextPage) {
+          break;
+        }
+      }
+      expect(new Set(seen).size).toBe(seen.length);
+      expect(seen).toHaveLength(total);
+      for (const show of [cappedShow, uncappedShow, ...extra]) {
+        expect(seen).toContain(show.id);
+      }
+    } finally {
+      await prisma.show.deleteMany({ where: { id: { in: extra.map(show => show.id) } } });
+    }
   });
 });
