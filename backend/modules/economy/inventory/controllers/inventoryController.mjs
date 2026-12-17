@@ -436,7 +436,7 @@ export async function equipItem(req, res) {
         if (!freshTack.has(horseId)) {
           throw httpError(409, 'That horse is no longer yours. Please reload your stable.');
         }
-        assertDecorationPlace(item, freshTack.get(horseId), new Date()); // Equoria-uhk47: four Parade items
+        assertDecorationPlace(item, freshTack.get(horseId), new Date(), horseId);
         const updatedTack = withTackItem(freshTack.get(horseId), item);
         tackChanges.push({ id: horseId, tack: updatedTack });
         tackChanges.sort((a, b) => a.id - b.id);

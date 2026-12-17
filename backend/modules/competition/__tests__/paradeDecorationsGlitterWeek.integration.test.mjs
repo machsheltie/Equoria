@@ -134,6 +134,13 @@ describe('Glitter Spray week in the Parade scorer (B-9, gate forced open)', () =
     const result = await score(['sprayedThreeDaysAgo'], noonOf(today - 5));
     expect(result.get(horses.sprayedThreeDaysAgo.id)).toMatchObject({ points: 7.5, glitterSpray: { active: false } });
   });
+
+  it("a show closing after the 12:00 run hour runs the next Eastern night, so that night's spray counts", async () => {
+    // Closes 13:00 on day today-4: the scheduled run is day today-3, the day the spray went on.
+    const afterNoon = new Date(noonOf(today - 4).getTime() + 60 * 60 * 1000);
+    const result = await score(['sprayedThreeDaysAgo'], afterNoon);
+    expect(result.get(horses.sprayedThreeDaysAgo.id)).toMatchObject({ points: 10, glitterSpray: { active: true } });
+  });
 });
 
 describe('Glitter Spray in a real nightly Parade run (gate shut)', () => {

@@ -100,17 +100,26 @@ export function decorationPlaceRefusal(tack, itemId, now) {
 }
 
 /**
- * The equip path's check (Equoria-uhk47): a decoration needs a free place. Throws an
+ * The equip path's check (Equoria-uhk47): a decoration needs a free place, and a
+ * horse never wears two of one design (Q-DESK-521, "all different"). Re-equipping
+ * the very record already worn by this horse is a no-op, not a repeat. Throws an
  * Error with `status` 400 (the inventory controller's refusal shape); any other
  * category passes. Call it on the tack read under the User row lock, so a refusal
  * rolls the equip back.
- * @param {{ category: string, itemId: string }} item
+ * @param {{ category: string, itemId: string, equippedToHorseId?: number|null }} item
  * @param {unknown} tack - Horse.tack
  * @param {Date} now
+ * @param {number} horseId - the horse being equipped
  */
-export function assertDecorationPlace(item, tack, now) {
-  const refusal =
-    item.category === 'decorative' ? decorationPlaceRefusal(tack, item.itemId, now) : null;
+export function assertDecorationPlace(item, tack, now, horseId) {
+  if (item.category !== 'decorative') {
+    return;
+  }
+  const isRepeat =
+    ordinaryDecorationIds(tack).includes(item.itemId) && item.equippedToHorseId !== horseId;
+  const refusal = isRepeat
+    ? 'This horse already wears that Parade item. A horse wears each design only once.'
+    : decorationPlaceRefusal(tack, item.itemId, now);
   if (refusal) {
     throw Object.assign(new Error(refusal), { status: 400 });
   }

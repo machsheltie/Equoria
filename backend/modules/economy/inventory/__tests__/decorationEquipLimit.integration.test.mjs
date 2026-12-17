@@ -148,4 +148,16 @@ describe('Parade item place limit on equip (Equoria-uhk47)', () => {
     expect(res.status).toBe(200);
     expect((await readTack()).decorations).toEqual(four);
   });
+  it('refuses a second copy of a design the horse already wears, and changes nothing', async () => {
+    await arrange({
+      tack: { decorations: [four[0]] },
+      inventory: [record(four[0], horse.id), { ...record(four[0]), id: 'inv-second-copy' }],
+    });
+    const before = await readInventory();
+    const refused = await equip(token, 'inv-second-copy', horse.id);
+    expect(refused.status).toBe(400);
+    expect(refused.body.message).toMatch(/already wears/i);
+    expect((await readTack()).decorations).toEqual([four[0]]);
+    expect(await readInventory()).toEqual(before);
+  });
 });
