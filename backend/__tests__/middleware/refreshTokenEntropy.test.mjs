@@ -11,9 +11,10 @@
  *      [0-9a-f]). This alone catches a regression to Math.random().toString(36),
  *      which produces variable length and includes letters g-z.
  *   2) No collisions across 10,000 tokens.
- *   3) Byte-level distribution: each of the 16 hex bytes is roughly
- *      uniform across 256 values (chi-square on the first byte ≪ critical
- *      value at p=0.001). This catches a regression to a weak PRNG.
+ *   3) Byte-level distribution: the first byte's high and low hex digits
+ *      fill all 32 bins within exact-binomial bounds whose false-failure
+ *      probability is below 1e-9 (Equoria-zyj4r). This catches a regression
+ *      to a weak or biased generator.
  *
  * Per the Equoria Testing Philosophy: no mocks, no skips, no bypasses.
  *
@@ -26,6 +27,7 @@ const testJwtSecret = process.env.JWT_SECRET;
 import { describe, it, expect } from '@jest/globals';
 import jwt from 'jsonwebtoken';
 import { generateRefreshToken } from '../../middleware/auth.mjs';
+import { seededRng } from '../helpers/seededRng.mjs';
 
 describe('generateRefreshToken — entropy padding (Equoria-hmp59)', () => {
   it('emits a fixed-length 32-character lowercase hex `random` field', () => {
@@ -47,26 +49,61 @@ describe('generateRefreshToken — entropy padding (Equoria-hmp59)', () => {
     expect(seen.size).toBe(10_000);
   });
 
-  it('first byte distribution passes a chi-square uniformity check', () => {
-    // 4,000 samples across 256 bins → expected count ~15.625 per bin.
-    // Critical chi-square at df=255, p=0.001 is ≈ 343. CSPRNG samples land
-    // well below; V8 Math.random() base36 cannot produce this distribution
-    // at the byte level because base36 collapses 8 bits into one of 36
-    // characters non-uniformly.
-    const N = 4000;
-    const counts = new Array(256).fill(0);
+  // Equoria-zyj4r. The previous check drew 4,000 live bytes and asserted
+  // chi-square < 343 (p = 0.001), so a correct generator failed it about one run
+  // in a thousand by construction (CI run 50153407665: chi = 351.36).
+  //
+  // generateRefreshToken reads node:crypto directly (no injectable source), so
+  // the live check keeps real crypto and instead bounds its own false-failure
+  // probability. The first byte is cut into its high and low hex digit: 32 bins
+  // (16 + 16) of N = 4,000 samples. Under a uniform source each bin count is
+  // exactly Binomial(4000, 1/16), mean 250. The exact tails of that binomial
+  // (summed pmf, no normal approximation):
+  //   P(X >= 360) = 7.5e-12      P(X <= 153) = 7.3e-12
+  // A run fails if any of the 32 bins falls outside [154, 359]. That is 64
+  // one-sided events, and by the union bound (no independence needed)
+  //   P(false failure) <= 64 * 7.5e-12 = 4.8e-10 < 1e-9
+  // for a correct generator. A source that cannot produce some digits (top bit
+  // cleared, modulo bias, base36 collapse) leaves a bin at ~0 and fails.
+  // The same checker is run below on deliberately biased synthetic sources so
+  // the bound is shown to catch bias, and the checker's own cases are seeded.
+  const N = 4000;
+  const binMin = 154;
+  const binMax = 359;
+
+  const binsOutOfRange = firstBytes => {
+    const high = new Array(16).fill(0);
+    const low = new Array(16).fill(0);
+    for (const b of firstBytes) {
+      high[b >> 4] += 1;
+      low[b & 15] += 1;
+    }
+    return [...high, ...low].filter(c => c < binMin || c > binMax).length;
+  };
+
+  const seededBytes = (seed, toByte) => {
+    const rng = seededRng(seed);
+    return Array.from({ length: N }, () => toByte(rng));
+  };
+
+  it('first byte distribution is uniform across all 32 hex-digit bins (false-failure < 1e-9)', () => {
+    const firstBytes = [];
     for (let i = 0; i < N; i++) {
       const token = generateRefreshToken({ userId: 'abc' });
       const decoded = jwt.verify(token, testJwtSecret, { algorithms: ['HS256'] });
-      const firstByte = parseInt(decoded.random.slice(0, 2), 16);
-      counts[firstByte] += 1;
+      firstBytes.push(parseInt(decoded.random.slice(0, 2), 16));
     }
-    const expected = N / 256;
-    let chi = 0;
-    for (let i = 0; i < 256; i++) {
-      const diff = counts[i] - expected;
-      chi += (diff * diff) / expected;
-    }
-    expect(chi).toBeLessThan(343);
+    expect(binsOutOfRange(firstBytes)).toBe(0);
+  });
+
+  it('the uniformity check accepts a uniform source and rejects biased first bytes', () => {
+    const uniform = seededBytes(0x5eed, rng => Math.floor(rng() * 256));
+    expect(binsOutOfRange(uniform)).toBe(0);
+    // Top bit always cleared: high digits 8-15 never appear.
+    expect(binsOutOfRange(seededBytes(0x5eed, rng => Math.floor(rng() * 256) & 0x7f))).toBeGreaterThan(0);
+    // Modulo bias: values 200-255 never appear.
+    expect(binsOutOfRange(seededBytes(0x5eed, rng => Math.floor(rng() * 256) % 200))).toBeGreaterThan(0);
+    // Legacy Math.random().toString(36) style: a single base36 char (0-35) as the byte.
+    expect(binsOutOfRange(seededBytes(0x5eed, rng => Math.floor(rng() * 36)))).toBeGreaterThan(0);
   });
 });
