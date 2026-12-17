@@ -2,7 +2,7 @@
  * World places appear in one fixed order (owner ruling Q-DESK-842 A, 2026-12-17):
  * Town, Vet, Feed Shop, Tack Shop, Clothiers, Training, Breeding Specialist,
  * Farrier, Leathersmith, Premium Shop.
- * The World menu and the Town page both read WORLD_PLACE_HREFS. Real router, real pages.
+ * The World menu and the Town page both read worldPlaceHrefs. Real router, real pages.
  */
 
 import { describe, expect, it } from 'vitest';
