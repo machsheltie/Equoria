@@ -17,7 +17,9 @@
  */
 
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import { CrestBadge } from '@/components/crest/CrestBadge';
 import Currency from '@/components/ui/Currency';
+import type { CrestCatalogReady, StoredCrest } from '@/lib/api/crest';
 import RankBadge from './RankBadge';
 import type { LeaderboardCategory } from './LeaderboardCategorySelector';
 
@@ -50,6 +52,9 @@ export interface LeaderboardEntryProps {
   category: LeaderboardCategory;
   onClick?: () => void;
   isClickable?: boolean;
+  /** The owner's small crest, when the crests are open and she has one. */
+  crest?: StoredCrest | null;
+  crestCatalog?: CrestCatalogReady | null;
 }
 
 /**
@@ -168,6 +173,8 @@ const LeaderboardEntryComponent = ({
   category,
   onClick,
   isClickable = false,
+  crest,
+  crestCatalog = null,
 }: LeaderboardEntryProps) => {
   const rowStyle: React.CSSProperties = entry.isCurrentUser
     ? { backgroundColor: 'rgba(37,99,235,0.15)', border: '2px solid rgba(37,99,235,0.6)' }
@@ -213,7 +220,10 @@ const LeaderboardEntryComponent = ({
         {entry.horseName && (
           <div className="truncate font-medium text-[rgb(220,235,255)]">{entry.horseName}</div>
         )}
-        <div className="truncate text-sm text-slate-400">{entry.ownerName}</div>
+        <div className="truncate text-sm text-slate-400">
+          <CrestBadge catalog={crestCatalog} crest={crest} />
+          {entry.ownerName}
+        </div>
       </div>
 
       {/* Primary Stat */}

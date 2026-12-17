@@ -16,8 +16,11 @@
  */
 
 import { Link } from 'react-router';
+import { CrestBadge } from '@/components/crest/CrestBadge';
 import { Button } from '@/components/ui/button';
 import { ErrorState, InlineError, SectionLoading } from '@/components/ui/state';
+import { useHallOfFameCrests } from '@/hooks/api/useCrestBadges';
+import type { CrestBadgeSource } from '@/hooks/api/useCrestBadges';
 import { useHallOfFame, useHallOfFameVote } from '@/hooks/api/useHallOfFame';
 import type { HallOfFameRound } from '@/lib/api/hallOfFame';
 import { userMessageFor } from '@/lib/http/userMessage';
@@ -34,7 +37,28 @@ function horseLine(breedName: string | null, ownerName: string | null) {
   return [breedName, ownerName ? `owned by ${ownerName}` : null].filter(Boolean).join(' · ');
 }
 
-function NomineeRound({ round }: { round: HallOfFameRound }) {
+type HallBadges = CrestBadgeSource<ReturnType<typeof useHallOfFameCrests>['crests']>;
+
+/**
+ * The owner's small crest beside the horse's line. It shows only when the server's name
+ * for that crest is the name on the row, so a horse sold between the two reads never
+ * wears the wrong player's crest.
+ */
+function OwnerBadge({
+  badges,
+  horseId,
+  ownerName,
+}: {
+  badges: HallBadges;
+  horseId: number;
+  ownerName: string | null;
+}) {
+  const entry = badges.crests[horseId];
+  if (!entry || !ownerName || entry.ownerName !== ownerName) return null;
+  return <CrestBadge catalog={badges.catalog} crest={entry.crest} />;
+}
+
+function NomineeRound({ round, badges }: { round: HallOfFameRound; badges: HallBadges }) {
   const vote = useHallOfFameVote();
   const hasVoted = round.myVoteCandidateId !== null;
   return (
@@ -59,6 +83,11 @@ function NomineeRound({ round }: { round: HallOfFameRound }) {
                   {nominee.horseName}
                 </Link>
                 <span className="hall-of-fame__meta">
+                  <OwnerBadge
+                    badges={badges}
+                    horseId={nominee.horseId}
+                    ownerName={nominee.ownerName}
+                  />
                   {horseLine(nominee.breedName, nominee.ownerName)}
                 </span>
               </div>
@@ -89,6 +118,7 @@ function NomineeRound({ round }: { round: HallOfFameRound }) {
 
 const HallOfFamePage = () => {
   const hall = useHallOfFame();
+  const badges = useHallOfFameCrests(hall.isSuccess);
 
   return (
     <div className="hall-of-fame">
@@ -120,7 +150,9 @@ const HallOfFamePage = () => {
                 appears here the week after.
               </p>
             ) : (
-              hall.data.rounds.map((round) => <NomineeRound key={round.roundId} round={round} />)
+              hall.data.rounds.map((round) => (
+                <NomineeRound key={round.roundId} round={round} badges={badges} />
+              ))
             )}
           </section>
 
@@ -145,6 +177,11 @@ const HallOfFamePage = () => {
                         {horse.horseName}
                       </Link>
                       <span className="hall-of-fame__meta">
+                        <OwnerBadge
+                          badges={badges}
+                          horseId={horse.horseId}
+                          ownerName={horse.ownerName}
+                        />
                         {horseLine(horse.breedName, horse.ownerName)}
                       </span>
                     </div>

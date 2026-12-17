@@ -21,6 +21,7 @@ import LeaderboardEntryComponent from './LeaderboardEntry';
 import type { LeaderboardEntryData } from './LeaderboardEntry';
 import type { LeaderboardCategory } from './LeaderboardCategorySelector';
 import { Skeleton } from '@/components/ui/state';
+import type { CrestCatalogReady, StoredCrest } from '@/lib/api/crest';
 import EmptyState from '@/components/ui/EmptyState';
 
 /**
@@ -37,6 +38,9 @@ export interface LeaderboardTableProps {
   /** Empty-state copy for a successful, genuinely empty board. */
   emptyTitle?: string;
   emptyDescription?: string;
+  /** Small crests by owner id, once the crests are open (Equoria-rxkkf). */
+  crests?: Record<string, StoredCrest | null>;
+  crestCatalog?: CrestCatalogReady | null;
   className?: string;
 }
 
@@ -77,6 +81,8 @@ const LeaderboardTable = ({
   onEntryClick,
   emptyTitle = 'No entries found',
   emptyDescription = 'There are no entries for this leaderboard yet.',
+  crests,
+  crestCatalog = null,
   className = '',
 }: LeaderboardTableProps) => {
   const isClickable = Boolean(onEntryClick);
@@ -125,6 +131,8 @@ const LeaderboardTable = ({
                 key={`${entry.rank}-${entry.ownerId}`}
                 entry={entry}
                 category={category}
+                crest={crests?.[entry.ownerId]}
+                crestCatalog={crestCatalog}
                 isClickable={isClickable}
                 onClick={onEntryClick ? () => onEntryClick(entry) : undefined}
               />

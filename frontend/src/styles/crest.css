@@ -198,3 +198,11 @@
   border: 1px solid var(--glass-border);
   flex: none;
 }
+
+/* A small crest beside a player's name (leaderboards, show results, Hall of Fame). */
+.crest-badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  vertical-align: middle;
+  margin-inline-end: var(--space-2);
+}

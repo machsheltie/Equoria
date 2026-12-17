@@ -122,6 +122,17 @@ export interface CompetitionResults {
 }
 
 /**
+ * The server's `resultId` for each mapped row, kept beside the row rather than on it so
+ * the row's shape stays as the modal has always had it. The crest badge read is keyed by
+ * result id (Equoria-rxkkf); a sorted copy of the rows keeps the same row objects.
+ */
+const resultIds = new WeakMap<ParticipantResult, number>();
+
+export function resultIdOf(row: ParticipantResult): number | undefined {
+  return resultIds.get(row);
+}
+
+/**
  * Map the show-results DTO to the modal's CompetitionResults. The prize
  * distribution is read from the recorded payouts of placements 1–3, never
  * recomputed from the 50/30/20 rule, so a two-horse show shows no third prize.
@@ -143,18 +154,22 @@ export function toCompetitionResults(envelope: ShowResultsEnvelope): Competition
     prizeDistribution: paysPrizes
       ? { first: paidFor(1), second: paidFor(2), third: paidFor(3) }
       : null,
-    results: results.map((r) => ({
-      rank: r.placement,
-      horseId: r.horseId,
-      horseName: r.horseName,
-      ownerName: r.ownerName,
-      finalScore: r.score,
-      prizeWon: r.prizeWon,
-      isCurrentUser: r.isViewerEntry,
-      horsePointsAwarded: r.horsePointsAwarded,
-      statGain: r.statGain,
-      conformationAward: r.conformationAward,
-    })),
+    results: results.map((r) => {
+      const row: ParticipantResult = {
+        rank: r.placement,
+        horseId: r.horseId,
+        horseName: r.horseName,
+        ownerName: r.ownerName,
+        finalScore: r.score,
+        prizeWon: r.prizeWon,
+        isCurrentUser: r.isViewerEntry,
+        horsePointsAwarded: r.horsePointsAwarded,
+        statGain: r.statGain,
+        conformationAward: r.conformationAward,
+      };
+      resultIds.set(row, r.resultId);
+      return row;
+    }),
   };
 }
 

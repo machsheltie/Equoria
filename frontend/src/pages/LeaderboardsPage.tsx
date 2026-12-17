@@ -30,6 +30,7 @@ import { useUserRankSummary } from '@/hooks/api/useUserRankSummary';
 
 import LeaderboardCategorySelector from '@/components/leaderboard/LeaderboardCategorySelector';
 import LeaderboardTable from '@/components/leaderboard/LeaderboardTable';
+import { usePlayerCrests } from '@/hooks/api/useCrestBadges';
 import UserRankDashboard from '@/components/leaderboard/UserRankDashboard';
 import LeaderboardHorseDetailModal from '@/components/leaderboard/LeaderboardHorseDetailModal';
 
@@ -300,6 +301,7 @@ const LeaderboardsPage = () => {
 
   // Derived values
   const entries = leaderboardData?.entries ?? [];
+  const ownerCrests = usePlayerCrests(entries.map((entry) => entry.ownerId));
   const currentPage = leaderboardData?.currentPage ?? page;
   const totalPages = leaderboardData?.totalPages ?? 1;
 
@@ -382,6 +384,8 @@ const LeaderboardsPage = () => {
               entries={entries}
               category={category}
               isLoading={isLeaderboardLoading}
+              crests={ownerCrests.crests}
+              crestCatalog={ownerCrests.catalog}
               currentPage={currentPage}
               totalPages={totalPages}
               onPageChange={updatePage}

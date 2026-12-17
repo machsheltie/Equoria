@@ -47,6 +47,7 @@ import { Button } from '@/components/ui/button';
 import PrizeSummaryCard from './PrizeSummaryCard';
 import PrizeNotificationModal from './PrizeNotificationModal';
 import ResultsRankings from './results/ResultsRankings';
+import { useShowResultCrests } from '@/hooks/api/useCrestBadges';
 import ResultsSummary from './results/ResultsSummary';
 import { useCompetitionResultsModal } from './results/useCompetitionResultsModal';
 
@@ -99,6 +100,9 @@ const CompetitionResultsModal = memo(function CompetitionResultsModal({
     isPrizeExpanded,
     togglePrizeSummary,
   } = useCompetitionResultsModal({ isOpen, competitionId, onFirstView });
+
+  // Entrants' small crests, read once the results are on screen (Equoria-rxkkf).
+  const showCrests = useShowResultCrests(isOpen && results ? competitionId : null);
 
   // Handle prize notification close
   const handlePrizeNotificationClose = useCallback(() => {
@@ -155,6 +159,7 @@ const CompetitionResultsModal = memo(function CompetitionResultsModal({
                 sortField={sortField}
                 sortDirection={sortDirection}
                 onSort={handleSort}
+                badges={showCrests}
               />
 
               {/* Prize Summary Card - Story 5-3: Show when user has prizes */}

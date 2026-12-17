@@ -16,7 +16,10 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Currency from '@/components/ui/Currency';
-import type { ParticipantResult } from '@/lib/api/competitionResults';
+import { CrestBadge } from '@/components/crest/CrestBadge';
+import type { NamedCrest } from '@/lib/api/crestBadges';
+import type { CrestBadgeSource } from '@/hooks/api/useCrestBadges';
+import { resultIdOf, type ParticipantResult } from '@/lib/api/competitionResults';
 import type { SortDirection, SortField } from './useCompetitionResultsModal';
 
 /**
@@ -158,6 +161,22 @@ const SortHeader = memo(
 
 SortHeader.displayName = 'SortHeader';
 
+/**
+ * The entrant's small crest, drawn only when the server's name for that crest is the
+ * name on the row.
+ */
+function ownerCrest(
+  result: ParticipantResult,
+  badges: CrestBadgeSource<Record<string, NamedCrest>> | undefined
+) {
+  const resultId = resultIdOf(result);
+  const entry = resultId === undefined ? undefined : badges?.crests[resultId];
+  if (!badges || !entry || !result.ownerName || entry.entrantName !== result.ownerName) {
+    return null;
+  }
+  return <CrestBadge catalog={badges.catalog} crest={entry.crest} />;
+}
+
 interface ResultsRankingsProps {
   isLoading: boolean;
   error: string | null;
@@ -167,6 +186,8 @@ interface ResultsRankingsProps {
   sortField: SortField;
   sortDirection: SortDirection;
   onSort: (field: SortField) => void;
+  /** Entrants' small crests by result id, once the crests are open (Equoria-rxkkf). */
+  badges?: CrestBadgeSource<Record<string, NamedCrest>>;
 }
 
 /**
@@ -180,6 +201,7 @@ const ResultsRankings = memo(function ResultsRankings({
   sortField,
   sortDirection,
   onSort,
+  badges,
 }: ResultsRankingsProps) {
   if (isLoading) {
     return (
@@ -319,6 +341,7 @@ const ResultsRankings = memo(function ResultsRankings({
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap">
                   <span data-testid="owner-name" className="text-slate-400">
+                    {ownerCrest(result, badges)}
                     {result.ownerName ?? '—'}
                   </span>
                 </td>
