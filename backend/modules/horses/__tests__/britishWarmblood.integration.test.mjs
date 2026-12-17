@@ -1,6 +1,8 @@
 /**
- * British Warmblood against the real database (Equoria-rxu6b, Q-DESK-681 A): one breed data set. The
- * database row is the seed file; migration 20261217570000 turns the prior row into the seed, run twice.
+ * British Warmblood against the real database (Equoria-rxu6b, Q-DESK-681 A; Equoria-0tncf, Q-DESK-760): one breed
+ * data set. The database row is the seed file; migration 20261221560000 turns the prior row (single Cream and
+ * single Tobiano, from 20261217570000) into the seed, run twice. Old contract: Tobiano TO/to 0.005 (cross-registry
+ * evidence only). New contract (Q-DESK-760, pure-breed evidence only): Tobiano locked at to/to; single Cream stays.
  * Real DB (equoria_test or its private lane), no mocks.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -26,7 +28,7 @@ const migrationSql = readFileSync(
     'database',
     'prisma',
     'migrations',
-    '20261217570000_british_warmblood_tobiano_single_cream',
+    '20261221560000_british_warmblood_remove_tobiano',
     'migration.sql',
   ),
   'utf8',
@@ -39,10 +41,8 @@ const { profile, defaultTrait } = parseBreedSourceFile(
 // The row as it stood before this bead (the old contract).
 const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
-  previous.allowedAlleles.Cr_Cream = ['n/n'];
-  previous.allowedAlleles.TO_Tobiano = ['to/to'];
-  previous.alleleWeights.Cr_Cream = { 'n/n': 1.0 };
-  previous.alleleWeights.TO_Tobiano = { 'to/to': 1.0 };
+  previous.allowedAlleles.TO_Tobiano = ['to/to', 'TO/to'];
+  previous.alleleWeights.TO_Tobiano = { 'to/to': 0.995, 'TO/to': 0.005 };
   return previous;
 };
 
@@ -70,12 +70,12 @@ describe('British Warmblood in the real database (Equoria-rxu6b)', () => {
     expect(row.defaultTrait).toBe('Dressage');
   });
 
-  it('stores single Cream and single Tobiano at 1 in 200 and nothing else new', () => {
+  it('stores single Cream at 1 in 200 and Tobiano locked off, with no other white pattern', () => {
     const { allowedAlleles, alleleWeights } = row.breedGeneticProfile;
     expect(allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
-    expect(allowedAlleles.TO_Tobiano).toEqual(['to/to', 'TO/to']);
+    expect(allowedAlleles.TO_Tobiano).toEqual(['to/to']);
     expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.005 });
-    expect(alleleWeights.TO_Tobiano).toEqual({ 'to/to': 0.995, 'TO/to': 0.005 });
+    expect(alleleWeights.TO_Tobiano).toEqual({ 'to/to': 1.0 });
     for (const locus of [
       'SW_SplashWhite',
       'O_FrameOvero',
@@ -115,7 +115,7 @@ describe('British Warmblood in the real database (Equoria-rxu6b)', () => {
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
       expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
       expect(result.breedGeneticProfile.alleleWeights.TO_Tobiano).toEqual(profile.alleleWeights.TO_Tobiano);
-      expect(result.breedGeneticProfile.allowedAlleles.Cr_Cream).toEqual(profile.allowedAlleles.Cr_Cream);
+      expect(result.breedGeneticProfile.allowedAlleles.TO_Tobiano).toEqual(profile.allowedAlleles.TO_Tobiano);
     });
   });
 

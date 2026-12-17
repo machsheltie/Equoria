@@ -1,8 +1,13 @@
 /**
- * British Warmblood: documented Tobiano and one-copy Cream (Equoria-rxu6b, Q-DESK-681 A), from Dot's color audit.
+ * British Warmblood: one-copy Cream (Equoria-rxu6b, Q-DESK-681 A), from Dot's color audit; Tobiano removed
+ * (Equoria-0tncf, Q-DESK-760: pure-breed evidence only).
  * Targets are game estimates, never shown to players.
  *
- * Old contract (seed before this bead): Tobiano (TO_Tobiano) and Cream (Cr_Cream) each locked to one genotype
+ * Owner ruling Q-DESK-760 changed this contract: the Tobiano roll (TO/to 0.005, new contract of Equoria-rxu6b) is
+ * gone, because its only support was a ZfdP-designated stallion approved by WBS-UK and no pure British Warmblood
+ * Tobiano was shown. Tobiano is locked at to/to again; the single Cream roll below is unchanged.
+ *
+ * Old contract (seed before Equoria-rxu6b): Tobiano (TO_Tobiano) and Cream (Cr_Cream) each locked to one genotype
  * (to/to, n/n), so neither could roll; no Smoky Black Tobiano.
  * Evidence: the studbook's approved stallion list names WH 330 Volatis Defiant, a Group II Tobiano; the WBS-UK graded
  * stallion Myspires High Profile is Smoky Black Tobiano, reported with one copy each of Cream and Tobiano.
@@ -28,7 +33,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'British Warmblood.txt');
 const rolls = 400000;
 
-describe('British Warmblood Tobiano and single Cream (Equoria-rxu6b)', () => {
+describe('British Warmblood single Cream, no Tobiano (Equoria-rxu6b, Equoria-0tncf)', () => {
   let profile;
   const counts = new Map();
   let tobianoHorses = 0;
@@ -68,21 +73,22 @@ describe('British Warmblood Tobiano and single Cream (Equoria-rxu6b)', () => {
   const share = count => (count / rolls) * 100;
 
   it('stores the new lists and weights exactly', () => {
-    expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to', 'TO/to']);
+    expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
-    expect(profile.alleleWeights.TO_Tobiano).toEqual({ 'to/to': 0.995, 'TO/to': 0.005 });
+    expect(profile.alleleWeights.TO_Tobiano).toEqual({ 'to/to': 1.0 });
     expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.005 });
   });
 
   it('rolls only genotypes the seed lists, never a double copy', () => {
     expect(offList).toBe(0);
     expect(counts.get('tobiano:TO/TO') ?? 0).toBe(0);
+    expect(counts.get('tobiano:TO/to') ?? 0).toBe(0);
     expect(counts.get('cream:Cr/Cr') ?? 0).toBe(0);
   });
 
-  it('rolls Tobiano on 1 in 200 horses (was none)', () => {
-    expect(Math.abs(share(counts.get('tobiano:TO/to') ?? 0) - 0.5)).toBeLessThan(0.06);
-    expect(Math.abs(share(tobianoHorses) - 0.5)).toBeLessThan(0.06);
+  it('rolls no Tobiano horse at all (Q-DESK-760)', () => {
+    expect(counts.get('tobiano:to/to')).toBe(rolls);
+    expect(tobianoHorses).toBe(0);
   });
 
   it('rolls one-copy Cream on 1 in 200 horses (was none)', () => {
@@ -109,18 +115,17 @@ describe('British Warmblood Tobiano and single Cream (Equoria-rxu6b)', () => {
     }
   });
 
-  it('names the documented Smoky Black Tobiano appearance on a black horse with one Cream and one Tobiano copy', () => {
+  it('names Smoky Black on a black horse with one Cream copy, and no Tobiano', () => {
     const genotype = {
       ...generateGenotype(profile, () => 0.5),
       E_Extension: 'E/e',
       A_Agouti: 'a/a',
       G_Gray: 'g/g',
       Cr_Cream: 'n/Cr',
-      TO_Tobiano: 'TO/to',
     };
     const phenotype = calculateBreedPhenotype(genotype, profile, seededRng(1));
     expect(phenotype.colorName).toBe('Smoky Black');
-    expect(phenotype.hasTobiano).toBe(true);
+    expect(phenotype.hasTobiano).toBe(false);
   });
 
   it('leaves the plain coat weights and white markings alone', () => {
