@@ -44,8 +44,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.55, "star": 0.20, "strip": 0.12, "blaze": 0.05, "snip": 0.08},
-    "legsGeneralProbability": 0.22,
+    "face": {"none": 0.60, "star": 0.18, "strip": 0.11, "blaze": 0.04, "snip": 0.07},
+    "legsGeneralProbability": 0.17,
     "legSpecificProbabilities": {
       "coronet": 0.40, "pastern": 0.30, "sock": 0.18, "stocking": 0.12
     },
