@@ -138,7 +138,8 @@ async function appearanceTendencyRecordFor(
             SELECT "breedGeneticProfile" -> 'appearanceTendencyMeans' AS means,
                    "breedGeneticProfile" -> 'booleanModifiersPrevalence' -> 'rabicano' AS rabicano,
                    "breedGeneticProfile" -> 'pigmentPriorScores' AS "pigmentPriorScores",
-                   "breedGeneticProfile" -> 'markingBias' AS "markingBias"
+                   "breedGeneticProfile" -> 'markingBias' AS "markingBias",
+                   "breedGeneticProfile" -> 'hairPriorScores' AS "hairPriorScores"
             FROM breeds
             WHERE id = ${breedId}
           `;
@@ -149,6 +150,8 @@ async function appearanceTendencyRecordFor(
       pigmentPriorScores: rows?.[0]?.pigmentPriorScores ?? undefined,
       markingBias: rows?.[0]?.markingBias ?? null,
       phenotype,
+      // Equoria-8xxnf.16: the dark hair block, around the breed's sourced hair priors.
+      hairPriorScores: rows?.[0]?.hairPriorScores ?? undefined,
       rng,
     });
   } catch (error) {

@@ -87,6 +87,60 @@ export function pigmentPriorScoreErrors(scores) {
 }
 
 /**
+ * Equoria-8xxnf.16: the optional `hairPriorScores` of a profile, a 0-1000
+ * score (500 neutral) per hair trait with its status and a published
+ * pure-breed source (Q-760). Mirrors hairTraits of the horses hair model
+ * (appearanceHairBreedPriors.test.mjs holds the two equal).
+ */
+export const hairPriorScoreAxes = Object.freeze([
+  'maneLength',
+  'tailLength',
+  'maneDensity',
+  'tailDensity',
+  'forelockDensity',
+  'feathering',
+  'hairWave',
+  'hairSheen',
+  'uprightManeLiability',
+  'whorlPosition',
+  'whorlCount',
+]);
+
+/**
+ * @param {unknown} scores - profile.hairPriorScores (absent is valid)
+ * @returns {string[]} empty when absent or well formed
+ */
+export function hairPriorScoreErrors(scores) {
+  if (scores === undefined) {
+    return [];
+  }
+  if (scores === null || typeof scores !== 'object' || Array.isArray(scores)) {
+    return ['hairPriorScores is not an object'];
+  }
+  const errors = [];
+  for (const [axis, entry] of Object.entries(scores)) {
+    if (!hairPriorScoreAxes.includes(axis)) {
+      errors.push(`hairPriorScores.${axis} is not a hair trait`);
+      continue;
+    }
+    if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
+      errors.push(`hairPriorScores.${axis} is not an object`);
+      continue;
+    }
+    if (!Number.isFinite(entry.value) || entry.value < 0 || entry.value > 1000) {
+      errors.push(`hairPriorScores.${axis}.value is not a score from 0 to 1000`);
+    }
+    if (entry.status !== pigmentPriorScoreStatus) {
+      errors.push(`hairPriorScores.${axis}.status is not ${pigmentPriorScoreStatus}`);
+    }
+    if (typeof entry.source !== 'string' || entry.source.trim() === '') {
+      errors.push(`hairPriorScores.${axis}.source is missing`);
+    }
+  }
+  return errors;
+}
+
+/**
  * Canonical conformation regions every breed profile must carry.
  *
  * Equoria-f8qew (2026-06-02) added `topline` as the 8th region across all
@@ -339,5 +393,6 @@ export function validateSeedProfile(breedName, profile) {
   return [
     ...appearanceTendencyMeansErrors(profile.appearanceTendencyMeans),
     ...pigmentPriorScoreErrors(profile.pigmentPriorScores),
+    ...hairPriorScoreErrors(profile.hairPriorScores),
   ];
 }

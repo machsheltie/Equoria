@@ -17,6 +17,7 @@
  *     problems: [ { code, ... } ],
  *     pigment?: { ... }   // Equoria-8xxnf.9, current records only
  *     ordinaryWhite?: { ... }, development?: { ... }   // Equoria-8xxnf.13, current records only
+ *     hair?: { ... }   // Equoria-8xxnf.16, current records only
  *   }
  *
  * Versioned storage (Equoria-8xxnf.9): the optional `pigment` block carries
@@ -37,6 +38,13 @@
  * throws: a failure becomes a `quarantined` record with no values and the
  * reasons in `problems`, so a horse is always created. A foal whose parent has
  * no current record is quarantined too; it never falls back to a breed mean.
+ *
+ * Equoria-8xxnf.16 adds the optional `hair` block (appearanceHairModel.mjs
+ * owns its shape): the hidden hair breeding values, residuals and permanent
+ * whorl layout, drawn at birth (founder: breed `hairPriorScores`; foal: the
+ * parents' hair breeding values) and never changed afterwards (Q-DESK-643 A).
+ * A record without it stays readable; a hair block that fails validation is
+ * treated as absent (`ignoredHair`). The late (backfill) build adds none.
  *
  * Pure: no database access.
  */
@@ -68,6 +76,11 @@ import {
   buildInheritedOrdinaryWhite,
   ordinaryWhitePairProblems,
 } from './appearanceMarkingRecord.mjs';
+import {
+  buildFoundationHairBlock,
+  buildInheritedHairBlock,
+  readHairBlock,
+} from './appearanceHairModel.mjs';
 
 export const appearanceTendencyRecordVersion = 1;
 
@@ -83,6 +96,7 @@ const recordKeys = [
   'pigment',
   'ordinaryWhite',
   'development',
+  'hair',
 ];
 
 /** The legacy phenotype flag that is evidence for each boolean-modifier tendency. */
@@ -95,7 +109,7 @@ function isPlainObject(value) {
 const isTendencyValue = value =>
   Number.isInteger(value) && value >= tendencyMin && value <= tendencyMax;
 
-function currentRecord(kind, values, pigment, white) {
+function currentRecord(kind, values, pigment, white, hair) {
   return {
     recordVersion: appearanceTendencyRecordVersion,
     modelVersion: appearanceTendencyModelVersion,
@@ -106,6 +120,7 @@ function currentRecord(kind, values, pigment, white) {
     ...(pigment && { pigment }),
     ...(white && { ordinaryWhite: white.ordinaryWhite }),
     ...(white?.development && { development: white.development }),
+    ...(hair && { hair }),
   };
 }
 
@@ -202,7 +217,7 @@ function drawFounderBlackDistribution(breedMean, colorGenotype, rng) {
  *
  * @param {{ breedMeans: unknown, colorGenotype: unknown, rabicanoPrevalence?: unknown,
  *   pigmentPriorScores?: unknown,
- *   markingBias?: unknown, phenotype?: unknown, rng?: () => number }} input
+ *   markingBias?: unknown, phenotype?: unknown, hairPriorScores?: unknown, rng?: () => number }} input
  * @returns {object} the record; never throws
  */
 export function buildBreedSeedTendencyRecord({
@@ -212,6 +227,7 @@ export function buildBreedSeedTendencyRecord({
   pigmentPriorScores,
   markingBias,
   phenotype,
+  hairPriorScores,
   rng = cryptoRandom,
 }) {
   try {
@@ -233,7 +249,9 @@ export function buildBreedSeedTendencyRecord({
       liveMarkings: phenotype,
       rng,
     });
-    return currentRecord('breedSeed', values, pigment, white);
+    // Equoria-8xxnf.16: the hair block is drawn last, so no earlier draw moves.
+    const hair = buildFoundationHairBlock({ hairPriorScores, rng });
+    return currentRecord('breedSeed', values, pigment, white, hair);
   } catch (error) {
     return quarantinedTendencyRecord('breedSeed', [problemFrom(error)]);
   }
@@ -278,6 +296,7 @@ export function buildInheritedTendencyRecord({
         rng,
         relatedness,
       }),
+    (sireHair, damHair) => buildInheritedHairBlock({ sireHair, damHair, rng, relatedness }),
   );
 }
 
@@ -286,7 +305,7 @@ export function buildInheritedTendencyRecord({
  * tendency, `pigmentFor(sirePigment, damPigment)` builds the pigment block and
  * `whiteFor(sireWhite, damWhite)`, when given, the ordinary-white blocks.
  */
-function inheritedRecord(sireTendencies, damTendencies, rngFor, pigmentFor, whiteFor) {
+function inheritedRecord(sireTendencies, damTendencies, rngFor, pigmentFor, whiteFor, hairFor) {
   try {
     const sire = readAppearanceTendencyRecord(sireTendencies);
     const dam = readAppearanceTendencyRecord(damTendencies);
@@ -306,7 +325,8 @@ function inheritedRecord(sireTendencies, damTendencies, rngFor, pigmentFor, whit
     }
     const pigment = pigmentFor(sire.record.pigment, dam.record.pigment);
     const white = whiteFor?.(sire.record.ordinaryWhite, dam.record.ordinaryWhite);
-    return currentRecord('inherited', values, pigment, white);
+    const hair = hairFor?.(sire.record.hair, dam.record.hair);
+    return currentRecord('inherited', values, pigment, white, hair);
   } catch (error) {
     return quarantinedTendencyRecord('inherited', [problemFrom(error)]);
   }
@@ -508,6 +528,10 @@ export function appearanceTendencyRecordProblems(stored) {
   ) {
     problems.push({ code: 'ordinaryWhiteOnQuarantinedRecord' });
   }
+  // The same for the hair block (Equoria-8xxnf.16).
+  if (Object.hasOwn(stored, 'hair') && stored.status !== 'current') {
+    problems.push({ code: 'hairOnQuarantinedRecord' });
+  }
   return problems;
 }
 
@@ -523,6 +547,24 @@ function pigmentBlockIgnoredProblems(stored) {
     return [];
   }
   const read = readPigmentBlock(stored.pigment);
+  if (read.state === 'current' || read.state === 'quarantined') {
+    return [];
+  }
+  return read.problems.length > 0 ? read.problems : [{ code: 'notAnObject' }];
+}
+
+/**
+ * Why a current record's hair block cannot be used (malformed, or written by
+ * another hair model version); empty when it is usable or absent.
+ *
+ * @param {object} stored - a record with no problems of its own
+ * @returns {object[]}
+ */
+function hairBlockIgnoredProblems(stored) {
+  if (stored.status !== 'current' || !Object.hasOwn(stored, 'hair')) {
+    return [];
+  }
+  const read = readHairBlock(stored.hair);
   if (read.state === 'current' || read.state === 'quarantined') {
     return [];
   }
@@ -546,7 +588,8 @@ function pigmentBlockIgnoredProblems(stored) {
  *
  * @param {unknown} stored - Horse.appearanceTendencies
  * @returns {{ state: 'missing'|'unreadable'|'quarantined'|'current', record: object|null,
- *   problems: object[], ignoredPigment?: object[], ignoredOrdinaryWhite?: object[] }}
+ *   problems: object[], ignoredPigment?: object[], ignoredOrdinaryWhite?: object[],
+ *   ignoredHair?: object[] }}
  */
 export function readAppearanceTendencyRecord(stored) {
   if (stored === null || stored === undefined) {
@@ -558,7 +601,12 @@ export function readAppearanceTendencyRecord(stored) {
   }
   const ignoredPigment = pigmentBlockIgnoredProblems(stored);
   const ignoredOrdinaryWhite = stored.status === 'current' ? ordinaryWhitePairProblems(stored) : [];
-  if (ignoredPigment.length === 0 && ignoredOrdinaryWhite.length === 0) {
+  const ignoredHair = hairBlockIgnoredProblems(stored);
+  if (
+    ignoredPigment.length === 0 &&
+    ignoredOrdinaryWhite.length === 0 &&
+    ignoredHair.length === 0
+  ) {
     return { state: stored.status, record: stored, problems: [] };
   }
   const record = { ...stored };
@@ -571,6 +619,7 @@ export function readAppearanceTendencyRecord(stored) {
       ['ordinaryWhite', 'development'],
       'ignoredOrdinaryWhite',
     ],
+    ['hair block', ignoredHair, ['hair'], 'ignoredHair'],
   ]) {
     if (ignored.length === 0) {
       continue;

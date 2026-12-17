@@ -247,6 +247,8 @@ export async function createStarterHorseForNewUser(
         // Equoria-8xxnf.13: dark ordinary white, conditioned on the starter's own markings.
         markingBias: starterBreedProfile?.markingBias,
         phenotype: starterPhenotype,
+        // Equoria-8xxnf.16: dark hair block around the breed's sourced hair priors.
+        hairPriorScores: starterBreedProfile?.hairPriorScores,
         rng: tendencyRng,
       });
       await prisma.$executeRaw`

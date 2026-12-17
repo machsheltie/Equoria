@@ -53,6 +53,9 @@ describe('Equoria-8xxnf.10 assay and research-watch registries stay dark until c
     expect(importers).toEqual([
       'modules/horses/services/appearanceAssayData.mjs',
       'modules/horses/services/appearanceAssayRegistry.mjs',
+      // Equoria-8xxnf.16: the dark hair disclosure asks the assay gate before
+      // any DNA row; nothing in production imports it (appearanceHairNotLive).
+      'modules/horses/services/appearanceHairPhenotype.mjs',
       'modules/horses/services/appearanceResearchWatchRegistry.mjs',
     ]);
   });

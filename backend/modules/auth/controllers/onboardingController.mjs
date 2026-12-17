@@ -489,6 +489,8 @@ async function advanceOnboardingDrawing(tendencyRng, req, res, next) {
               // Equoria-8xxnf.13: dark ordinary white, conditioned on the starter's own markings.
               markingBias: breed.breedGeneticProfile?.markingBias,
               phenotype: starterPhenotype,
+              // Equoria-8xxnf.16: dark hair block around the breed's sourced hair priors.
+              hairPriorScores: breed.breedGeneticProfile?.hairPriorScores,
               rng: tendencyRng,
             }),
             phenotype: starterPhenotype,

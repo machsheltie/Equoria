@@ -43,7 +43,8 @@ export function withoutBreedOdds(body) {
  * Genetics slice 4 (owner rulings q438, q440): a breed profile's
  * `appearanceTendencyMeans` (the breed averages of the hidden appearance
  * tendencies) and `pigmentPriorScores` (the sourced pigment-axis priors,
- * Equoria-8xxnf.23) stay inside the server for every viewer, the game admin included,
+ * Equoria-8xxnf.23) and `hairPriorScores` (the sourced hair priors, Equoria-8xxnf.16)
+ * stay inside the server for every viewer, the game admin included,
  * like each horse's own tendency record (publicGenotypeView.mjs).
  */
 const holdsTendencyMeans = node =>
@@ -52,19 +53,21 @@ const holdsTendencyMeans = node =>
   typeof node.breedGeneticProfile === 'object' &&
   !Array.isArray(node.breedGeneticProfile) &&
   (Object.hasOwn(node.breedGeneticProfile, 'appearanceTendencyMeans') ||
-    Object.hasOwn(node.breedGeneticProfile, 'pigmentPriorScores'));
+    Object.hasOwn(node.breedGeneticProfile, 'pigmentPriorScores') ||
+    Object.hasOwn(node.breedGeneticProfile, 'hairPriorScores'));
 
 function withoutTendencyMeansKey(node) {
   const {
     appearanceTendencyMeans: _droppedMeans,
     pigmentPriorScores: _droppedScores,
+    hairPriorScores: _droppedHairScores,
     ...profile
   } = node.breedGeneticProfile;
   return { ...node, breedGeneticProfile: profile };
 }
 
 /**
- * `body` with `appearanceTendencyMeans` and `pigmentPriorScores` removed from every `breedGeneticProfile`
+ * `body` with `appearanceTendencyMeans`, `pigmentPriorScores` and `hairPriorScores` removed from every `breedGeneticProfile`
  * (at any depth); the rest of each profile is kept. What the game admin is sent.
  *
  * @template T
