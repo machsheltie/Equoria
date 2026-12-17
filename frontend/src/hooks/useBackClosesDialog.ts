@@ -90,3 +90,19 @@ export function useBackClosesDialog(open: boolean, close: () => void): void {
     };
   }, [open]);
 }
+
+/**
+ * onClick for a link inside a menu that closes the menu. A link to the page the
+ * player is already on is not followed: the router would turn it into a replace
+ * of the menu's marked entry, leaving a dead Back press. Closing alone lets the
+ * hook remove its own entry, so history ends as it was before the menu opened.
+ */
+export function closeMenuOnLinkClick(close: () => void) {
+  return (event: { currentTarget: HTMLAnchorElement; preventDefault: () => void }) => {
+    const target = new URL(event.currentTarget.href, window.location.href);
+    if (target.pathname + target.search === window.location.pathname + window.location.search) {
+      event.preventDefault();
+    }
+    close();
+  };
+}

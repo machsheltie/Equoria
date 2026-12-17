@@ -16,7 +16,7 @@ import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useBackClosesDialog } from '@/hooks/useBackClosesDialog';
+import { useBackClosesDialog, closeMenuOnLinkClick } from '@/hooks/useBackClosesDialog';
 import '@/styles/navigation.css';
 import {
   currentMenuHref,
@@ -87,6 +87,7 @@ export function RealmSubmenu({ realm, onClose, avatarOpen = false }: RealmSubmen
 
   // Back closes the submenu before leaving the page (Equoria-j37s6).
   useBackClosesDialog(isOpen, onClose);
+  const closeLink = closeMenuOnLinkClick(onClose);
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
@@ -166,7 +167,7 @@ export function RealmSubmenu({ realm, onClose, avatarOpen = false }: RealmSubmen
                   <li>
                     <Link
                       to={activeRealm.href}
-                      onClick={onClose}
+                      onClick={closeLink}
                       aria-current={activeRealm.href === currentHref ? 'page' : undefined}
                       data-testid="world-submenu-card-equoria-town"
                       className="equoria-world-card"
@@ -195,7 +196,7 @@ export function RealmSubmenu({ realm, onClose, avatarOpen = false }: RealmSubmen
                     <li key={item.href}>
                       <Link
                         to={item.href}
-                        onClick={onClose}
+                        onClick={closeLink}
                         aria-current={active ? 'page' : undefined}
                         data-testid={`world-submenu-card-${slug}`}
                         className="equoria-world-card"
@@ -232,7 +233,7 @@ export function RealmSubmenu({ realm, onClose, avatarOpen = false }: RealmSubmen
                   <li>
                     <Link
                       to={activeRealm.href}
-                      onClick={onClose}
+                      onClick={closeLink}
                       aria-current={activeRealm.href === currentHref ? 'page' : undefined}
                       className="equoria-realm-link"
                     >
@@ -250,7 +251,7 @@ export function RealmSubmenu({ realm, onClose, avatarOpen = false }: RealmSubmen
                     <li key={item.href}>
                       <Link
                         to={item.href}
-                        onClick={onClose}
+                        onClick={closeLink}
                         aria-current={active ? 'page' : undefined}
                         className="equoria-realm-link"
                       >

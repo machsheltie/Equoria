@@ -40,6 +40,7 @@ import {
 } from '@/hooks/api/useTrainers';
 import { useHorses } from '@/hooks/api/useHorses';
 import { Button } from '@/components/ui/button';
+import { useBackClosesDialog } from '@/hooks/useBackClosesDialog';
 import Currency from '@/components/ui/Currency';
 // Equoria-8cnzr — single error-taxonomy mapping point. Turns a thrown transport
 // error into user-safe copy so a raw server body message is never rendered (§3).
@@ -72,6 +73,10 @@ interface MyTrainersDashboardProps {
 const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId }) => {
   const [expandedTrainerId, setExpandedTrainerId] = useState<number | null>(null);
   const [selectedTrainerIdForAssign, setSelectedTrainerIdForAssign] = useState<number | null>(null);
+  // Back closes the picker before leaving the page (Equoria-j37s6).
+  useBackClosesDialog(selectedTrainerIdForAssign !== null, () =>
+    setSelectedTrainerIdForAssign(null)
+  );
 
   // isError/error/refetch are destructured so the dashboard renders a real ERROR
   // state (below) instead of collapsing a failed fetch into the "No Trainers

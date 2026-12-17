@@ -34,6 +34,7 @@ import {
 import { useHorses } from '@/hooks/api/useHorses';
 import { getBreedName } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { useBackClosesDialog } from '@/hooks/useBackClosesDialog';
 import StaffLevelStars from '@/components/common/StaffLevelStars';
 
 interface MyRidersDashboardProps {
@@ -57,6 +58,8 @@ const MyRidersDashboard: React.FC<MyRidersDashboardProps> = ({
   const rosterLimit = useRiderRosterLimit();
   const riderSlotCap = rosterLimit.data?.rosterCap ?? null;
   const [selectedRiderIdForAssign, setSelectedRiderIdForAssign] = useState<number | null>(null);
+  // Back closes the picker before leaving the page (Equoria-j37s6).
+  useBackClosesDialog(selectedRiderIdForAssign !== null, () => setSelectedRiderIdForAssign(null));
   const [expandedRiderId, setExpandedRiderId] = useState<number | null>(null);
   const [expandedSection, setExpandedSection] = useState<'career' | 'discovery'>('career');
 
