@@ -378,6 +378,16 @@
       "reason": "logTraitAssignment(traitData): reads the one horse named in traitData and inserts one trait history row for it."
     },
     {
+      "name": "recordRevealResultsTx",
+      "files": ["backend/modules/traits/services/traitRevealNews.mjs"],
+      "reason": "recordRevealResultsTx(tx, horse, changes, windowEnded): acts on the one horse it is handed; writes its trait history and its owner's news notifications."
+    },
+    {
+      "name": "finalizeRevealNews",
+      "files": ["backend/modules/traits/services/traitRevealNews.mjs"],
+      "reason": "finalizeRevealNews(news): sends the real-time nudge and schedules the prune for the one owner of each news row."
+    },
+    {
       "name": "foalEnrichmentDoneTx",
       "files": ["backend/modules/horses/services/foalCarePort.mjs"],
       "reason": "foalEnrichmentDoneTx(tx, { horseId, groomId, ... }): reads one horse's grooming interaction; no writes."

@@ -11,6 +11,11 @@
 
 export { logTraitAssignment } from './services/traitHistoryService.mjs';
 export { runNightlyTraitReveal } from './services/traitRevealEngine.mjs';
+export {
+  revealNewsLine,
+  traitRevealedType,
+  traitWindowEndedType,
+} from './services/traitRevealNews.mjs';
 export { readTrainerGameDays } from './services/careDayReaders.mjs';
 export { getTraitRevelationAnalytics } from './services/traitRevelationAnalyticsService.mjs';
 export { appendEpigeneticTraits } from './services/epigeneticModifiersWrites.mjs';

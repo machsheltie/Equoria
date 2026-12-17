@@ -73,7 +73,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { calendarDateDayIndex, gameDayIndex } from '../../../utils/gameTime.mjs';
 import { traitRarities, traitRevealSettings } from '../config/traitRevealSettings.mjs';
-import { logTraitAssignment } from './traitHistoryService.mjs';
+import { finalizeRevealNews, recordRevealResultsTx } from './traitRevealNews.mjs';
 import { careOn, readGroomedGameDays, readTrainerGameDays } from './careDayReaders.mjs';
 import { applyActiveTraitSwitchOff } from '../rules/activeTraitSwitchOff.mjs';
 import { isTraitActive } from '../rules/activeTraitState.mjs';
@@ -348,9 +348,10 @@ export async function evaluateHorseTraitReveal(
   if (!revealSettingsReady(settings)) {
     throw new Error('evaluateHorseTraitReveal: trait reveal settings are not ruled yet');
   }
-  return client.$transaction(async tx => {
+  let news = [];
+  const result = await client.$transaction(async tx => {
     const rows = await tx.$queryRaw`
-      SELECT "id", "dateOfBirth", "epigeneticModifiers", "traitRevealCompletedAt"
+      SELECT "id", "name", "userId", "dateOfBirth", "epigeneticModifiers", "traitRevealCompletedAt"
       FROM "horses" WHERE "id" = ${horseId} FOR UPDATE`;
     const horse = rows[0];
     if (!horse) {
@@ -497,19 +498,12 @@ export async function evaluateHorseTraitReveal(
         "traitRevealCompletedAt" = COALESCE("traitRevealCompletedAt", ${shouldComplete ? now.toISOString() : null}::timestamp)
       WHERE "id" = ${horseId}`;
 
-    for (const change of changes) {
-      await logTraitAssignment(
-        {
-          horseId,
-          traitName: change.trait,
-          sourceType: change.groomed ? 'grooming' : 'neglect',
-          isEpigenetic: true,
-        },
-        tx,
-      );
-    }
+    // Q-DESK-863 A: the reveal's news rows commit with the reveal itself.
+    news = await recordRevealResultsTx(tx, horse, changes, shouldComplete);
     return { horseId, daysEvaluated: throughDay - evaluatedThrough, changes };
   });
+  finalizeRevealNews(news);
+  return result;
 }
 
 /**

@@ -22,6 +22,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 import { resultsOfPlayer } from '../rules/playerResults.mjs';
+import { revealNewsLine, traitRevealedType, traitWindowEndedType } from '../../traits/index.mjs';
 
 const maxItems = 8;
 // A foal is a horse under game age 3.
@@ -167,6 +168,36 @@ export async function getWhileYouWereGone(req, res) {
         error: err.message,
       });
       dataWarnings.push('foalMilestonesUnavailable');
+    }
+
+    // 3b. Trait news (Q-DESK-863 A, Equoria-m4rej): a foal's trait came to light, or its
+    //     first 21 days ended. The nightly reveal wrote these Notification rows; they
+    //     name only a revealed trait.
+    try {
+      const traitNews = await prisma.notification.findMany({
+        where: {
+          userId,
+          type: { in: [traitRevealedType, traitWindowEndedType] },
+          createdAt: { gte: since },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 3,
+      });
+      for (const note of traitNews) {
+        const payload = note.payload ?? {};
+        items.push({
+          type: 'foal-milestone',
+          priority: 2,
+          title: revealNewsLine(note.type, payload),
+          description: '',
+          timestamp: note.createdAt.toISOString(),
+          actionUrl: Number.isInteger(payload.horseId) ? `/horses/${payload.horseId}` : '/messages',
+          metadata: { notificationId: note.id, foalId: payload.horseId },
+        });
+      }
+    } catch (err) {
+      logger.warn('WYAGController: trait news query failed', { error: err.message });
+      dataWarnings.push('traitNewsUnavailable');
     }
 
     // 4. Club activity — new members joining the player's clubs + club
