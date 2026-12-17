@@ -40,7 +40,7 @@ export interface TackItem {
   ageRestriction?: number;
   /** True for decorative items (parades only; Coming soon until parades score) */
   isCosmetic?: boolean;
-  /** Limited-use count (e.g. Glitter Spray has 3 applications) */
+  /** Limited-use count (e.g. Glitter Spray is 1: one use on one horse) */
   limitedUse?: number;
 }
 

@@ -336,12 +336,13 @@ export const tackInventory = [
     category: 'decorative',
     comingSoon: true,
     name: 'Glitter Spray',
-    description: 'Shimmering coat spray for that extra sparkle. Limited use — 3 applications.',
+    description:
+      'Shimmering coat spray for that extra sparkle. Use once on one horse; it lasts a week.',
     cost: tackPrice,
     tier: 'basic',
     disciplines: ['Parade'],
     isCosmetic: true,
-    limitedUse: 3,
+    limitedUse: 1,
   },
   {
     id: 'floral-browband',

@@ -256,8 +256,12 @@ describe('tackInventory — decorative items (merged from legacy backend/tests, 
     expect(decorativeItems.filter(i => i.monthlyThemeItem).map(i => i.id)).toEqual(['snowflake-parade-tack']);
   });
 
-  it('glitter-spray is limited to 3 uses', () => {
-    expect(decorativeItems.find(i => i.id === 'glitter-spray').limitedUse).toBe(3);
+  it('glitter-spray is used once on one horse and lasts a week (Q-DESK-486)', () => {
+    const item = decorativeItems.find(i => i.id === 'glitter-spray');
+    expect(item.limitedUse).toBe(1);
+    expect(item.description).toMatch(/one horse/i);
+    expect(item.description).toMatch(/a week/i);
+    expect(item.description).not.toMatch(/applications/i);
   });
 });
 
