@@ -235,6 +235,14 @@ export const competitionsApi = {
       discipline: string;
       eligibility: EligibilityResult;
     }>(`/api/v1/competition/eligibility/${horseId}/${encodeURIComponent(discipline)}`),
+  /**
+   * The discipline types the horse is active in (0-3), by the rule the entry
+   * check uses. Equoria-glwx5.
+   */
+  getActiveDisciplineTypes: (horseId: number) =>
+    apiClient.get<{ horseId: number; activeDisciplineTypes: string[] }>(
+      `/api/v1/competition/active-types/${horseId}`
+    ),
   enter: (data: { horseId: number; competitionId: number }) =>
     apiClient.post<{ entryId: number; horseId: number; showId: number; entryFee: number }>(
       '/api/v1/competition/enter',

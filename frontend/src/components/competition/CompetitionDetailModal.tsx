@@ -67,6 +67,8 @@ export interface CompetitionDetailModalProps {
   selectedHorseId?: number | '';
   /** Called when the selected horse changes */
   onSelectedHorseIdChange?: (_horseId: number) => void;
+  /** Said under the horse picker: the chosen horse's active show types (Equoria-glwx5) */
+  selectedHorseNote?: React.ReactNode;
   /** Loading state for entry submission */
   isSubmitting?: boolean;
   /** Error message to display */
@@ -122,6 +124,7 @@ const CompetitionDetailModal = memo(function CompetitionDetailModal({
   entryHorses = [],
   selectedHorseId = '',
   onSelectedHorseIdChange,
+  selectedHorseNote,
   isSubmitting = false,
   error,
   fieldData = null,
@@ -415,6 +418,7 @@ const CompetitionDetailModal = memo(function CompetitionDetailModal({
                       Add a horse to your stable before entering competitions.
                     </p>
                   )}
+                  {selectedHorseNote && <div className="mt-2">{selectedHorseNote}</div>}
                 </div>
               )}
 

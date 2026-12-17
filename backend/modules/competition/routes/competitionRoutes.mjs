@@ -4,7 +4,10 @@ import conformationShowRoutes from './conformationShowRoutes.mjs';
 import { getUserResultsSummary } from '../services/resultModelService.mjs';
 import { getShowResultsView, toPlayerShowStatus } from '../services/competitionResultRecord.mjs';
 import { requireOwnership } from '../../../middleware/ownership.mjs';
-import { getCompetitionEligibilitySummary } from '../services/competitionEligibilitySummary.mjs';
+import {
+  getActiveDisciplineTypes,
+  getCompetitionEligibilitySummary,
+} from '../services/competitionEligibilitySummary.mjs';
 import { getDisciplineConfig } from '../rules/disciplineConfig.mjs';
 import { calculateHorseLevel } from '../rules/competitionLevels.mjs';
 import { competitionDisciplines, isKnownDiscipline } from '../rules/disciplineRules.mjs';
@@ -434,6 +437,34 @@ router.get(
         message: 'Internal server error',
         error: process.env.NODE_ENV === 'development' ? error.message : 'Something went wrong',
       });
+    }
+  },
+);
+
+/**
+ * GET /api/competition/active-types/:horseId
+ * The discipline types the horse is active in (0-3), so the horse page and the
+ * show entry screen can name them. Equoria-glwx5 (Vol 13 row 9). Read by the
+ * SAME rule the entry check uses (loadActiveDisciplineTypes); never a count.
+ */
+router.get(
+  '/active-types/:horseId',
+  queryRateLimiter,
+  auth,
+  [param('horseId').isInt({ min: 1 }).withMessage('Horse ID must be a positive integer')],
+  requireOwnership('horse', { idParam: 'horseId' }),
+  async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: 'Validation failed' });
+    }
+    try {
+      const horseId = req.horse.id;
+      const activeDisciplineTypes = await getActiveDisciplineTypes(horseId);
+      return res.status(200).json({ success: true, data: { horseId, activeDisciplineTypes } });
+    } catch (error) {
+      logger.error(`[competitionRoutes.GET /active-types] Error: ${error.message}`);
+      return res.status(500).json({ success: false, message: 'Internal server error' });
     }
   },
 );

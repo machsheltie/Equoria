@@ -22,6 +22,8 @@ import CompetitionFilters, {
   type PrizeFilter,
 } from '@/components/competition/CompetitionFilters';
 import { CompetitionList } from '@/components/competition';
+import ActiveDisciplineTypes from '@/components/competition/ActiveDisciplineTypes';
+import { activeDisciplineTypesQueryKeys } from '@/hooks/api/useActiveDisciplineTypes';
 import CompetitionDetailModal, {
   type Competition as ModalCompetition,
 } from '@/components/competition/CompetitionDetailModal';
@@ -240,6 +242,7 @@ const CompetitionBrowserPage = (): JSX.Element => {
       setSelectedCompetition(null);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: competitionKeys.all }),
+        queryClient.invalidateQueries({ queryKey: activeDisciplineTypesQueryKeys.all }),
         refetchProfile(),
         queryClient.invalidateQueries({ queryKey: ['transactions'] }),
       ]);
@@ -483,6 +486,9 @@ const CompetitionBrowserPage = (): JSX.Element => {
         onEnter={handleEnterCompetition}
         entryHorses={entryHorses.map((horse) => ({ id: horse.id, name: horse.name }))}
         selectedHorseId={selectedHorseId}
+        selectedHorseNote={
+          selectedHorseId ? <ActiveDisciplineTypes horseId={selectedHorseId} /> : null
+        }
         onSelectedHorseIdChange={setSelectedHorseId}
         isSubmitting={enterCompetition.isPending}
         error={entryError}

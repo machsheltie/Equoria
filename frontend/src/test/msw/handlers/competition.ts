@@ -39,6 +39,12 @@ export const competitionHandlers = [
       },
     })
   ),
+  http.get(`${base}/api/v1/competition/active-types/:horseId`, ({ params }) =>
+    HttpResponse.json({
+      success: true,
+      data: { horseId: Number(params.horseId), activeDisciplineTypes: [] },
+    })
+  ),
   http.post(`${base}/api/v1/competition/enter`, () =>
     HttpResponse.json({
       success: true,

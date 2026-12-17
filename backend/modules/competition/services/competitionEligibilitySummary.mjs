@@ -85,3 +85,16 @@ export async function getCompetitionEligibilitySummary(
     };
   }
 }
+
+/**
+ * The discipline types a horse is active in (0-3), by the same rule the entry
+ * check uses (loadActiveDisciplineTypes). Equoria-glwx5: the horse page and the
+ * show entry screen name them; a count is never shown.
+ *
+ * @param {number} horseId
+ * @param {{ db?: object }} [options]
+ * @returns {Promise<string[]>} sorted, unique
+ */
+export async function getActiveDisciplineTypes(horseId, { db = prisma } = {}) {
+  return (await loadActiveDisciplineTypes(db, [horseId])).get(horseId) ?? [];
+}

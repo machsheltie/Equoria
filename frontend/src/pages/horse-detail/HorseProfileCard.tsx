@@ -36,6 +36,7 @@ import {
 import { userMessageFor } from '@/lib/http/userMessage';
 import { getStatColor, getStatIcon } from './statHelpers';
 import OwnShowRecord, { ShowRecordLine } from './ShowRecordLine';
+import ActiveDisciplineTypes from '@/components/competition/ActiveDisciplineTypes';
 import { useHorseVisitData } from './horseVisitContext';
 import type { Horse } from './HorseDetailPageTypes';
 
@@ -140,7 +141,10 @@ const HorseProfileCard: React.FC<HorseProfileCardProps> = ({
       {visit ? (
         <ShowRecordLine record={visit.showRecord ?? {}} />
       ) : (
-        <OwnShowRecord horseId={horse.id} />
+        <>
+          <OwnShowRecord horseId={horse.id} />
+          <ActiveDisciplineTypes horseId={horse.id} />
+        </>
       )}
       {visit?.owner && (
         <p className="fantasy-caption text-[var(--text-secondary)]" data-testid="horse-owner-line">
