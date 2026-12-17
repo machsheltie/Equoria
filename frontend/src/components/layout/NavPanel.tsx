@@ -20,7 +20,8 @@ import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import '@/styles/navigation.css';
 import {
-  navMenuHrefs,
+  menuHrefs,
+  realmPlaces,
   navRealms,
   currentMenuHref,
   type NavItem,
@@ -35,6 +36,8 @@ interface NavPanelProps {
    * (owner ruling q267). Without it the whole menu is shown.
    */
   realm?: NavRealmId | null;
+  /** The dressing room is open, so Home lists Avatar. */
+  avatarOpen?: boolean;
 }
 
 const focusableSelector =
@@ -53,11 +56,11 @@ function makeBackgroundInert(keep: HTMLElement): () => void {
   };
 }
 
-export function NavPanel({ isOpen, onClose, realm = null }: NavPanelProps) {
+export function NavPanel({ isOpen, onClose, realm = null, avatarOpen = false }: NavPanelProps) {
   const location = useLocation();
   const layerRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const currentHref = currentMenuHref(location.pathname, location.search, navMenuHrefs);
+  const currentHref = currentMenuHref(location.pathname, location.search, menuHrefs(avatarOpen));
 
   // Lock body scroll when open
   useEffect(() => {
@@ -204,7 +207,7 @@ export function NavPanel({ isOpen, onClose, realm = null }: NavPanelProps) {
                   </h2>
                 )}
                 <ul className="nav-panel__places">
-                  {shown.items.map((item) => (
+                  {realmPlaces(shown, avatarOpen).map((item) => (
                     <li key={item.href}>{renderLink(item)}</li>
                   ))}
                 </ul>

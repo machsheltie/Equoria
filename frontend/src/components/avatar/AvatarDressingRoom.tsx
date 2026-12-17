@@ -53,6 +53,8 @@ export interface AvatarDressingRoomProps {
   /** The smaller room used inside the first-time setup. */
   compact?: boolean;
   onSaved?: (look: AvatarDocument) => void;
+  /** The save button's words; the first-time setup says "Continue". */
+  saveLabel?: string;
 }
 
 export function AvatarDressingRoom({
@@ -60,6 +62,7 @@ export function AvatarDressingRoom({
   own,
   compact = false,
   onSaved,
+  saveLabel = 'Wear this look',
 }: AvatarDressingRoomProps) {
   const [look, setLook] = useState<AvatarDocument>(() =>
     startingLook(catalog, own.avatar, own.entries)
@@ -189,7 +192,7 @@ export function AvatarDressingRoom({
 
         <div className="avatar-room__save">
           <Button type="button" onClick={wear} disabled={save.isPending || clash}>
-            {save.isPending ? 'Saving...' : 'Wear this look'}
+            {save.isPending ? 'Saving...' : saveLabel}
           </Button>
           {clash && <InlineError message={clashCopy} />}
           {save.isError && <InlineError message={refusalCopy(save.error)} />}

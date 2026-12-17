@@ -1,13 +1,16 @@
 ﻿/**
  * OnboardingPage — Celestial Night Rebuild (Epic 25-2)
  *
- * 3-step new-player wizard, fully restyled to Celestial Night.
+ * New-player wizard, fully restyled to Celestial Night.
  * PageBackground visible behind the wizard panel.
  *
  * Steps:
- *   0. Welcome     — atmospheric intro
- *   1. Your Horse  — breed dropdown, gender, name (all required)
- *   2. Ready       — stable preview + CTA to start guided tour
+ *   welcome  — atmospheric intro
+ *   avatar   — the dressing room, pre-dressed so one click continues (owner ruling
+ *              Q-DESK-607, Equoria-e31ko.1). Only present once the dressing room is
+ *              open; before that the wizard has the three steps it always had.
+ *   horse    — breed dropdown, gender, name (all required)
+ *   ready    — stable preview + CTA to start guided tour
  *
  * Registration creates the starter horse. On completion this page calls
  * POST /api/v1/auth/advance-onboarding to customize that starter horse, then
@@ -33,17 +36,30 @@ import { useBreeds } from '@/hooks/api/useBreeds';
 import { InlineError } from '@/components/ui/state/InlineError';
 import { horseNameRejection, horseNameRejectionCopy } from '@/lib/horseNamePolicy';
 import { userMessageFor } from '@/lib/http/userMessage';
+import { SectionLoading } from '@/components/ui/state';
+import { AvatarDressingRoom } from '@/components/avatar/AvatarDressingRoom';
+import { useAvatarCatalog, useOwnAvatar } from '@/hooks/api/useAvatar';
+import type { AvatarCatalogReady } from '@/lib/api/avatar';
 
 // ── Step definitions ───────────────────────────────────────────────────────────
 
-const STEPS = [
-  { title: 'Welcome to Equoria', subtitle: 'Your horse breeding adventure begins' },
-  {
+type StepId = 'welcome' | 'avatar' | 'horse' | 'ready';
+
+const stepCopy: Record<StepId, { title: string; subtitle: string }> = {
+  welcome: { title: 'Welcome to Equoria', subtitle: 'Your horse breeding adventure begins' },
+  avatar: {
+    title: 'Who Rides Into Equoria?',
+    subtitle: 'Your rider is already dressed. Change anything, or carry on',
+  },
+  horse: {
     title: 'Choose Your Horse',
     subtitle: "Pick your first horse's name and gender, and select a breed",
   },
-  { title: "You're Ready!", subtitle: 'Your stable awaits' },
-];
+  ready: { title: "You're Ready!", subtitle: 'Your stable awaits' },
+};
+
+const stepOrderWithoutAvatar: StepId[] = ['welcome', 'horse', 'ready'];
+const stepOrderWithAvatar: StepId[] = ['welcome', 'avatar', 'horse', 'ready'];
 
 // ── Step 0: Welcome ────────────────────────────────────────────────────────────
 
@@ -225,17 +241,60 @@ const ReadyStep: React.FC<ReadyStepProps> = ({ horseName, breedName, gender }) =
   </div>
 );
 
+// ── Avatar step ────────────────────────────────────────────────────────────────
+
+interface AvatarStepProps {
+  catalog: AvatarCatalogReady;
+  onDone: () => void;
+}
+
+/**
+ * The dressing room opens already dressed in the catalog's default look, so the one
+ * button on it saves that look and moves on. Nothing here can be wrong enough to trap
+ * her: "Choose later" (beside the wizard's other buttons) always goes on.
+ */
+const AvatarStep: React.FC<AvatarStepProps> = ({ catalog, onDone }) => {
+  const own = useOwnAvatar(true);
+  if (own.isLoading) return <SectionLoading label="Opening the dressing room" />;
+  if (own.isError || !own.data) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-6">
+        <InlineError message="Couldn't open the dressing room." />
+        <Button type="button" variant="outline" size="sm" onClick={() => void own.refetch()}>
+          Try again
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <AvatarDressingRoom
+      catalog={catalog}
+      own={own.data}
+      compact
+      saveLabel="Continue"
+      onSaved={onDone}
+    />
+  );
+};
+
 // ── OnboardingPage ─────────────────────────────────────────────────────────────
 
 const storageKeyStep = 'equoria-onboarding-step';
 const storageKeyHorse = 'equoria-onboarding-horse';
 
-function loadSavedStep(): number {
+const legacyStepIds: StepId[] = ['welcome', 'horse', 'ready'];
+
+/** A saved step is its id; the numbers older sessions saved are the three-step order. */
+function loadSavedStep(): StepId {
   try {
     const saved = sessionStorage.getItem(storageKeyStep);
-    return saved ? Math.min(Number(saved), 2) : 0;
+    if (saved && saved in stepCopy) return saved as StepId;
+    if (saved && /^\d+$/.test(saved)) {
+      return legacyStepIds[Math.min(Number(saved), legacyStepIds.length - 1)];
+    }
+    return 'welcome';
   } catch {
-    return 0;
+    return 'welcome';
   }
 }
 
@@ -251,7 +310,12 @@ function loadSavedHorse(): Partial<BreedSelectionValue> {
 const OnboardingPage: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [currentStep, setCurrentStep] = useState(loadSavedStep);
+  const [savedStep, setSavedStep] = useState<StepId>(loadSavedStep);
+  const catalog = useAvatarCatalog();
+  const avatarCatalog = catalog.data?.ready === true ? catalog.data : null;
+  // A player who refreshed on the avatar step waits for the catalog to answer rather
+  // than being dropped on the horse step.
+  const waitingForRoom = savedStep === 'avatar' && catalog.isLoading;
   const [horseSelection, setHorseSelection] =
     useState<Partial<BreedSelectionValue>>(loadSavedHorse);
   // Equoria-zalyb: the starter horse's name now meets the shared name policy, so
@@ -261,10 +325,10 @@ const OnboardingPage: React.FC = () => {
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Persist step and horse selection to sessionStorage
-  function advanceStep(nextStep: number) {
-    setCurrentStep(nextStep);
+  function advanceStep(nextStep: StepId) {
+    setSavedStep(nextStep);
     try {
-      sessionStorage.setItem(storageKeyStep, String(nextStep));
+      sessionStorage.setItem(storageKeyStep, nextStep);
     } catch {
       /* noop */
     }
@@ -346,22 +410,27 @@ const OnboardingPage: React.FC = () => {
     },
   });
 
-  const totalSteps = STEPS.length;
-  const isLastStep = currentStep === totalSteps - 1;
-  const step = STEPS[currentStep];
+  const steps = avatarCatalog || waitingForRoom ? stepOrderWithAvatar : stepOrderWithoutAvatar;
+  // The avatar step only exists while the dressing room is open.
+  const currentId: StepId = savedStep === 'avatar' && !avatarCatalog ? 'horse' : savedStep;
+  const currentStep = steps.indexOf(currentId);
+  const totalSteps = steps.length;
+  const isLastStep = currentId === 'ready';
+  const step = stepCopy[currentId];
+  const nextId = steps[currentStep + 1];
 
-  // Step 1 requires breed, gender, and a non-empty name
-  const isStep1Complete =
+  // The horse step requires breed, gender, and a non-empty name
+  const isHorseStepComplete =
     !!horseSelection.breedId && !!horseSelection.gender && !!horseSelection.horseName?.trim();
 
-  const canProceed = currentStep !== 1 || isStep1Complete;
+  const canProceed = currentId !== 'horse' || isHorseStepComplete;
 
   function handleNext() {
     if (!canProceed) return;
 
     // Hold her at the step where the name lives rather than letting her walk two
     // screens forward and be refused at the end of onboarding.
-    if (currentStep === 1) {
+    if (currentId === 'horse') {
       const rejection = horseNameRejection((horseSelection.horseName ?? '').trim());
       if (rejection !== null) {
         setSubmitError(horseNameRejectionCopy(rejection, (horseSelection.horseName ?? '').trim()));
@@ -373,7 +442,7 @@ const OnboardingPage: React.FC = () => {
     if (isLastStep) {
       completeMutation.mutate();
     } else {
-      advanceStep(currentStep + 1);
+      advanceStep(nextId);
     }
   }
 
@@ -396,9 +465,9 @@ const OnboardingPage: React.FC = () => {
           aria-valuenow={currentStep + 1}
           aria-valuetext={`Step ${currentStep + 1} of ${totalSteps}: ${step.title}`}
         >
-          {STEPS.map((s, i) => (
+          {steps.map((id, i) => (
             <div
-              key={s.title}
+              key={id}
               aria-hidden="true"
               className={[
                 'h-1.5 rounded-full transition-all duration-300',
@@ -442,9 +511,15 @@ const OnboardingPage: React.FC = () => {
           {/* Step content (stepper panel — not a tabpanel; the stepper has no
               operable tabs, so role=tabpanel would be invalid ARIA). */}
           <div className="mb-6" aria-label={step.title}>
-            {currentStep === 0 && <WelcomeStep />}
-            {currentStep === 1 && <HorseStep selection={horseSelection} onChange={updateHorse} />}
-            {currentStep === 2 && (
+            {waitingForRoom && <SectionLoading label="Opening the dressing room" />}
+            {currentId === 'welcome' && <WelcomeStep />}
+            {currentId === 'avatar' && avatarCatalog && (
+              <AvatarStep catalog={avatarCatalog} onDone={() => advanceStep('horse')} />
+            )}
+            {currentId === 'horse' && (
+              <HorseStep selection={horseSelection} onChange={updateHorse} />
+            )}
+            {currentId === 'ready' && (
               <ReadyStep
                 horseName={horseSelection.horseName ?? ''}
                 breedName={horseSelection.breedName ?? ''}
@@ -454,30 +529,45 @@ const OnboardingPage: React.FC = () => {
           </div>
 
           {/* CTA — gold Button component */}
-          <Button
-            onClick={handleNext}
-            disabled={completeMutation.isPending || !canProceed}
-            data-testid="onboarding-next"
-            size="lg"
-            className="w-full"
-          >
-            {completeMutation.isPending ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                Starting your journey…
-              </>
-            ) : isLastStep ? (
-              <>
-                <Sparkles className="w-4 h-4" aria-hidden="true" />
-                Let&apos;s Go!
-              </>
-            ) : (
-              <>
-                Continue
-                <ChevronRight className="w-4 h-4" aria-hidden="true" />
-              </>
-            )}
-          </Button>
+          {/* The avatar step has its own Continue (it saves the look); the wizard's
+              button would skip the save, so it is not offered there. */}
+          {currentId === 'avatar' ? (
+            <p className="text-center">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => advanceStep('horse')}
+                data-testid="onboarding-avatar-later"
+              >
+                Choose later
+              </Button>
+            </p>
+          ) : (
+            <Button
+              onClick={handleNext}
+              disabled={completeMutation.isPending || !canProceed}
+              data-testid="onboarding-next"
+              size="lg"
+              className="w-full"
+            >
+              {completeMutation.isPending ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  Starting your journey…
+                </>
+              ) : isLastStep ? (
+                <>
+                  <Sparkles className="w-4 h-4" aria-hidden="true" />
+                  Let&apos;s Go!
+                </>
+              ) : (
+                <>
+                  Continue
+                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                </>
+              )}
+            </Button>
+          )}
 
           {submitError && (
             <p className="mt-3 flex justify-center">
@@ -485,13 +575,13 @@ const OnboardingPage: React.FC = () => {
             </p>
           )}
 
-          {/* Skip intro link — skips the welcome step and goes directly to horse selection */}
-          {currentStep === 0 && (
+          {/* Skip intro link — skips the welcome step and goes on to the next one */}
+          {currentId === 'welcome' && (
             <p className="text-center mt-3">
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => advanceStep(1)}
+                onClick={() => advanceStep(nextId)}
                 data-testid="onboarding-skip"
               >
                 Skip intro

@@ -25,6 +25,12 @@ export function useAvatarCatalog() {
   });
 }
 
+/** Whether the dressing room is open (the catalog is ready); false while it is unknown. */
+export function useAvatarOpen(): boolean {
+  const { data } = useAvatarCatalog();
+  return data?.ready === true;
+}
+
 export function useOwnAvatar(enabled = true) {
   return useQuery<OwnAvatar, ApiError>({
     queryKey: avatarKeys.own(),

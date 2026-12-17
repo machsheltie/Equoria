@@ -26,6 +26,7 @@ import {
   useContextualBottomActionsHost,
 } from './ContextualBottomActions';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useAvatarOpen } from '@/hooks/api/useAvatar';
 import { cn } from '@/lib/utils';
 import type { SceneKey } from '@/hooks/useResponsiveBackground';
 
@@ -79,6 +80,7 @@ const DashboardLayout: React.FC = () => {
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const [isFullNavOpen, setIsFullNavOpen] = useState(false);
   const [openRealm, setOpenRealm] = useState<NavRealmId | null>(null);
+  const avatarOpen = useAvatarOpen();
 
   // Close open menus on route change so stale drawers never linger across navigations.
   useEffect(() => {
@@ -198,10 +200,18 @@ const DashboardLayout: React.FC = () => {
         <BottomNav openRealm={openRealm} onRealmClick={handleRealmClick} />
 
         {/* Directly attached realm submenu (including painted WORLD gallery; codex2.png §10–§11) */}
-        <RealmSubmenu realm={openRealm} onClose={() => setOpenRealm(null)} />
+        <RealmSubmenu
+          realm={openRealm}
+          onClose={() => setOpenRealm(null)}
+          avatarOpen={avatarOpen}
+        />
 
         {/* Mobile full-menu drawer opened from the top-bar hamburger */}
-        <NavPanel isOpen={isFullNavOpen} onClose={() => setIsFullNavOpen(false)} />
+        <NavPanel
+          isOpen={isFullNavOpen}
+          onClose={() => setIsFullNavOpen(false)}
+          avatarOpen={avatarOpen}
+        />
       </div>
     </ContextualBottomActionsProvider>
   );

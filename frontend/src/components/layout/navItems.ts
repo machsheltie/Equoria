@@ -46,6 +46,7 @@ import {
   HandCoins,
   Sparkles,
   PersonStanding,
+  UserRound,
   GraduationCap,
   Medal,
   Ribbon,
@@ -243,6 +244,23 @@ export function currentMenuHref(
     if (!best || score > best.score) best = { href, score };
   }
   return best?.href;
+}
+
+/**
+ * The dressing room (Equoria-e31ko.1, Q-DESK-607): HOME > Avatar. It is not in the fixed
+ * list above because it only appears once the dressing room is open; a closed room never
+ * shows as a dead menu entry.
+ */
+export const avatarNavItem: NavItem = { name: 'Avatar', href: '/avatar', Icon: UserRound };
+
+/** A realm's places as the menu shows them: Home gains Avatar once the dressing room is open. */
+export function realmPlaces(realm: NavRealm, avatarOpen: boolean): NavItem[] {
+  return realm.id === 'home' && avatarOpen ? [...realm.items, avatarNavItem] : realm.items;
+}
+
+/** The links the menu matches the current address against. */
+export function menuHrefs(avatarOpen: boolean): string[] {
+  return avatarOpen ? [...navMenuHrefs, avatarNavItem.href] : navMenuHrefs;
 }
 
 /** Every link the main menu shows: each realm's own page, then its places. */

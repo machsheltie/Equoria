@@ -1,0 +1,170 @@
+/**
+ * The avatar step in first-time setup (Equoria-e31ko.1, owner ruling Q-DESK-607):
+ * after the welcome, before choosing a horse, pre-dressed so one click continues.
+ * Real page, hooks, API client and query cache; only the network is faked with MSW,
+ * using the server's real response shapes.
+ */
+
+import { describe, it, expect, beforeEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { MemoryRouter, Routes, Route } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { server } from '@/test/msw/server';
+import { AuthProvider } from '@/contexts/AuthContext';
+import OnboardingPage from '../OnboardingPage';
+import { emptyOwnAvatar, readyCatalog } from '@/components/avatar/__tests__/avatarFixture';
+
+const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+const newPlayer = {
+  id: 7,
+  username: 'NewRider',
+  email: 'newrider@equoria.local',
+  role: 'user',
+  money: 5000,
+  level: 1,
+  xp: 0,
+  completedOnboarding: false,
+  onboardingStep: 0,
+};
+
+function serveReady(options: { putStatus?: number } = {}) {
+  const saved: unknown[] = [];
+  server.use(
+    http.get(`${base}/api/v1/avatar/catalog`, () =>
+      HttpResponse.json({ success: true, message: 'ok', data: readyCatalog })
+    ),
+    http.get(`${base}/api/v1/avatar`, () =>
+      HttpResponse.json({ success: true, message: 'ok', data: emptyOwnAvatar })
+    ),
+    http.put(`${base}/api/v1/avatar`, async ({ request }) => {
+      saved.push(await request.json());
+      if (options.putStatus && options.putStatus >= 400) {
+        return HttpResponse.json(
+          { success: false, message: "That look isn't available" },
+          { status: options.putStatus }
+        );
+      }
+      return HttpResponse.json({
+        success: true,
+        message: 'Avatar saved',
+        data: { avatar: saved[saved.length - 1] },
+      });
+    }),
+    http.get(`${base}/api/v1/breeds`, () =>
+      HttpResponse.json({
+        success: true,
+        data: [{ id: 1, name: 'Thoroughbred', description: 'A fast breed' }],
+        count: 1,
+      })
+    )
+  );
+  return saved;
+}
+
+function renderWizard() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  queryClient.setQueryData(['profile'], { user: newPlayer });
+  queryClient.setQueryData(['verificationStatus'], {
+    verified: true,
+    email: newPlayer.email,
+    verifiedAt: null,
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/onboarding']}>
+          <Routes>
+            <Route path="/onboarding" element={<OnboardingPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>
+    </QueryClientProvider>
+  );
+}
+
+beforeEach(() => {
+  sessionStorage.clear();
+});
+
+describe('first-time setup: the dressing room is closed', () => {
+  it('goes from the welcome straight to choosing a horse, with three steps', async () => {
+    const user = userEvent.setup();
+    renderWizard();
+    await waitFor(() => expect(screen.getByText('Step 1 of 3')).toBeInTheDocument());
+    await user.click(screen.getByTestId('onboarding-next'));
+    expect(await screen.findByRole('heading', { name: 'Choose Your Horse' })).toBeInTheDocument();
+    expect(screen.queryByTestId('avatar-dressing-room')).not.toBeInTheDocument();
+  });
+});
+
+describe('first-time setup: a released dressing room (Q-DESK-607)', () => {
+  it('puts the avatar step after the welcome and before choosing a horse', async () => {
+    serveReady();
+    const user = userEvent.setup();
+    renderWizard();
+    expect(await screen.findByText('Step 1 of 4')).toBeInTheDocument();
+    await user.click(screen.getByTestId('onboarding-next'));
+    expect(await screen.findByTestId('avatar-dressing-room')).toBeInTheDocument();
+    expect(screen.getByText('Step 2 of 4')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Choose Your Horse' })).not.toBeInTheDocument();
+  });
+
+  it('arrives pre-dressed, and one click saves the look and goes on to the horse', async () => {
+    const saved = serveReady();
+    const user = userEvent.setup();
+    renderWizard();
+    await user.click(await screen.findByTestId('onboarding-next'));
+    const figure = await screen.findByTestId('avatar-figure');
+    expect(figure).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('midnight navy work shirt')
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(await screen.findByRole('heading', { name: 'Choose Your Horse' })).toBeInTheDocument();
+    expect(saved).toEqual([readyCatalog.defaultLook]);
+    expect(document.body.textContent).not.toMatch(/Q1|Q2|Q3|item[A-Z]/);
+  });
+
+  it('lets her choose later: no save, on to the horse', async () => {
+    const saved = serveReady();
+    const user = userEvent.setup();
+    renderWizard();
+    await user.click(await screen.findByTestId('onboarding-next'));
+    await user.click(await screen.findByRole('button', { name: 'Choose later' }));
+    expect(await screen.findByRole('heading', { name: 'Choose Your Horse' })).toBeInTheDocument();
+    expect(saved).toEqual([]);
+  });
+
+  it('stays on the step and says why when the save is refused', async () => {
+    serveReady({ putStatus: 400 });
+    const user = userEvent.setup();
+    renderWizard();
+    await user.click(await screen.findByTestId('onboarding-next'));
+    await user.click(await screen.findByRole('button', { name: 'Continue' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("That look isn't available");
+    expect(screen.getByTestId('avatar-dressing-room')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Choose Your Horse' })).not.toBeInTheDocument();
+  });
+
+  it('skipping the intro still passes through the avatar step', async () => {
+    serveReady();
+    const user = userEvent.setup();
+    renderWizard();
+    await user.click(await screen.findByTestId('onboarding-skip'));
+    expect(await screen.findByTestId('avatar-dressing-room')).toBeInTheDocument();
+  });
+
+  it('a player who refreshed on the horse step stays there', async () => {
+    serveReady();
+    sessionStorage.setItem('equoria-onboarding-step', 'horse');
+    renderWizard();
+    expect(await screen.findByRole('heading', { name: 'Choose Your Horse' })).toBeInTheDocument();
+  });
+});

@@ -19,7 +19,8 @@ import { cn } from '@/lib/utils';
 import '@/styles/navigation.css';
 import {
   currentMenuHref,
-  navMenuHrefs,
+  menuHrefs,
+  realmPlaces,
   navRealms,
   type NavRealm,
   type NavRealmId,
@@ -28,6 +29,8 @@ import {
 interface RealmSubmenuProps {
   realm: NavRealmId | null;
   onClose: () => void;
+  /** The dressing room is open, so Home lists Avatar. */
+  avatarOpen?: boolean;
 }
 
 const focusableSelector =
@@ -46,7 +49,7 @@ function makeBackgroundInert(keep: HTMLElement): () => void {
   };
 }
 
-export function RealmSubmenu({ realm, onClose }: RealmSubmenuProps) {
+export function RealmSubmenu({ realm, onClose, avatarOpen = false }: RealmSubmenuProps) {
   const location = useLocation();
   const layerRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -54,7 +57,8 @@ export function RealmSubmenu({ realm, onClose }: RealmSubmenuProps) {
   const activeRealm: NavRealm | undefined = realm
     ? navRealms.find((entry) => entry.id === realm)
     : undefined;
-  const currentHref = currentMenuHref(location.pathname, location.search, navMenuHrefs);
+  const currentHref = currentMenuHref(location.pathname, location.search, menuHrefs(avatarOpen));
+  const places = activeRealm ? realmPlaces(activeRealm, avatarOpen) : [];
 
   // Lock body scroll while the attached submenu modal is open (matches NavPanel).
   useEffect(() => {
@@ -180,7 +184,7 @@ export function RealmSubmenu({ realm, onClose }: RealmSubmenuProps) {
                     </Link>
                   </li>
                 )}
-                {activeRealm.items.map((item) => {
+                {places.map((item) => {
                   const active = item.href === currentHref;
                   const slug = item.href.replace(/^\//, '').replace(/[^a-z0-9-]/gi, '-');
                   return (
@@ -236,7 +240,7 @@ export function RealmSubmenu({ realm, onClose }: RealmSubmenuProps) {
                     </Link>
                   </li>
                 )}
-                {activeRealm.items.map((item) => {
+                {places.map((item) => {
                   const active = item.href === currentHref;
                   return (
                     <li key={item.href}>
