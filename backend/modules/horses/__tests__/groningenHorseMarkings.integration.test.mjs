@@ -5,8 +5,8 @@
  * Old contract (seed on master): face none 0.45, star 0.24, strip 0.14, blaze 0.08, snip 0.09; legsGeneralProbability 0.30;
  * leg type weights coronet 0.34, pastern 0.30, sock 0.22, stocking 0.14; maxLegsMarked 4. SZH: restrained, ordinary white typical.
  * New ruling (Q-DESK-783 A): face none 0.50 with the white types scaled down together (star 0.22, strip 0.13, blaze 0.07,
- * snip 0.08); per-leg chance 0.30 -> 0.25; leg type mix one step shorter (coronet 0.37, pastern 0.33, sock 0.19,
- * stocking 0.11); cap and every other key unchanged. No sex or class rule (Q-DESK-853 is open).
+ * snip 0.08); per-leg chance 0.30 -> 0.25; leg type mix unchanged (no leg geometry in
+ * the evidence; review-1); cap and every other key unchanged. No sex or class rule (Q-DESK-853 is open).
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -49,7 +49,7 @@ const oldMarkingBias = {
 const newMarkingBias = {
   face: { none: 0.5, star: 0.22, strip: 0.13, blaze: 0.07, snip: 0.08 },
   legsGeneralProbability: 0.25,
-  legSpecificProbabilities: { coronet: 0.37, pastern: 0.33, sock: 0.19, stocking: 0.11 },
+  legSpecificProbabilities: { coronet: 0.34, pastern: 0.3, sock: 0.22, stocking: 0.14 },
   maxLegsMarked: 4,
 };
 
