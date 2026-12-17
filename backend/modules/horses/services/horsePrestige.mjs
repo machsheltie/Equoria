@@ -66,9 +66,15 @@ export const horsePrestigeRules = Object.freeze({
 /**
  * The V6 event class of a show. Every show Equoria runs today is a Regular
  * Competition: game Seasonal Events, Qualifiers, Championships, Invitationals and
- * Registry Championships do not exist yet (Equoria-286xv, Equoria-3siaj), and the
- * club Showcase and Club Championship carry "no scoring or Prestige change"
- * (Q-DESK-803). When those events are built, they map here.
+ * Registry Championships do not exist yet (Equoria-286xv, Equoria-3siaj); when
+ * they are built, they map here.
+ *
+ * Club shows (a regular club show, a Club Showcase and a Club Championship) are
+ * not a separate class and are not excluded. Q-DESK-803 says the special club
+ * shows "change no scoring or Prestige rules": they earn Horse Prestige under
+ * exactly the same rules as any other show of their type, so `clubShowKind` is
+ * deliberately not read here (orchestrator reading of Q-DESK-803, 2026-12-17;
+ * pinned by prestigeSettlement.integration.test.mjs).
  *
  * @param {{ showType?: string, clubShowKind?: string|null }} _show
  * @returns {keyof typeof horsePrestigeRules.eventClassWeights}
