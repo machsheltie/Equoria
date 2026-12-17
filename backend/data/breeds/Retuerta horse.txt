@@ -1,3 +1,7 @@
+-- Equoria-wrgnm (Dot's color audit, 2026-12-12; Q-DESK-681): progressive Grey added. The Spanish Ministry breed morphology
+-- (torda) and the Cordoba research team both name Grey for the Retuerta horse; no rate or STX17 assay is published, so Grey is a
+-- rare family: G/g 0.005 (about 1 founder in 200, game estimate, never shown to players), g/g 0.995. Every other weight is
+-- unchanged, so the other colors keep their odds among the non-grey horses. Flecking is not Roan, so no Roan is added.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Retuerta horse', 'Dressage', $json${
   "allowedAlleles": {
@@ -29,7 +33,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n"
     ],
     "G_Gray": [
-      "g/g"
+      "g/g",
+      "G/g"
     ],
     "Rn_Roan": [
       "rn/rn"
@@ -98,7 +103,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n": 1
     },
     "G_Gray": {
-      "g/g": 1
+      "g/g": 0.995,
+      "G/g": 0.005
     },
     "Rn_Roan": {
       "rn/rn": 1
