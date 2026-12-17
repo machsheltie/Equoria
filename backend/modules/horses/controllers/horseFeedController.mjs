@@ -69,27 +69,43 @@ export async function equipFeedHandler(req, res) {
 
     const horse = req.horse;
 
-    const ownerUser = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { settings: true },
+    // Ownership is checked again in the write itself (Equoria-1jdid): a sale can land
+    // between requireOwnership's read and this write. The updateMany matches only a
+    // horse still owned by the caller; zero rows is the same 404 as a missing horse.
+    const outcome = await prisma.$transaction(async tx => {
+      const ownerUser = await tx.user.findUnique({
+        where: { id: userId },
+        select: { settings: true },
+      });
+      const inventory = getInventory(ownerUser?.settings);
+      const owned = inventory.find(i => i.id === `feed-${feedType}`);
+      // Equip is a preference flag, not a reservation: inventory is decremented at feed-time (A8),
+      // not here. A user with 1 unit of a tier can equip that tier on N horses; the consumption
+      // happens when each horse is fed. This is intentional per the feed-system spec.
+      if (!owned || !Number.isFinite(owned.quantity) || owned.quantity < 1) {
+        return { status: 400 };
+      }
+
+      const { count } = await tx.horse.updateMany({
+        where: { id: horse.id, userId },
+        data: { equippedFeedType: feedType },
+      });
+      if (count !== 1) {
+        return { status: 404 };
+      }
+      return { status: 200 };
     });
-    const inventory = getInventory(ownerUser?.settings);
-    const owned = inventory.find(i => i.id === `feed-${feedType}`);
-    // Equip is a preference flag, not a reservation: inventory is decremented at feed-time (A8),
-    // not here. A user with 1 unit of a tier can equip that tier on N horses; the consumption
-    // happens when each horse is fed. This is intentional per the feed-system spec.
-    if (!owned || !Number.isFinite(owned.quantity) || owned.quantity < 1) {
+
+    if (outcome.status === 400) {
       return res.status(400).json({
         success: false,
         message: `You don't own any ${feedType} feed.`,
         data: null,
       });
     }
-
-    await prisma.horse.update({
-      where: { id: horse.id },
-      data: { equippedFeedType: feedType },
-    });
+    if (outcome.status === 404) {
+      return res.status(404).json({ success: false, message: 'Horse not found', data: null });
+    }
 
     logger.info(
       `[horseFeedController.equipFeed] User ${userId} equipped ${feedType} on horse ${horse.id}`,
