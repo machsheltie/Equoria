@@ -1,5 +1,6 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { clampLimit, findKeysetPage } from '../../../utils/paginationHelper.mjs';
+import { pairedGameSideRowIds, playerDirection } from './ledgerPlayerSide.mjs';
 
 /**
  * Equoria-hjzwt: thrown by `debitMoneyOrThrow` when the conditional debit
@@ -490,6 +491,9 @@ export async function getTransactionsForUser(
   // The table is migration-owned; a read should never issue DDL.
   const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
   const safePageSize = clampLimit(pageSize);
+  // Equoria-qyhir: the history is the player's side of each move, once.
+  const hiddenIds = await pairedGameSideRowIds(userId);
+  const where = hiddenIds.length > 0 ? { userId, id: { notIn: hiddenIds } } : { userId };
 
   // Keyset page (Equoria-cmw85.20): newest first, ties on the instant broken by id,
   // so a transaction written while the player pages is neither skipped nor repeated.
@@ -497,7 +501,7 @@ export async function getTransactionsForUser(
   // separate count.
   const [{ items: rows, pageInfo }, total] = await Promise.all([
     findKeysetPage(args => prisma.userTransaction.findMany(args), {
-      where: { userId },
+      where,
       sort: [
         { key: 'createdAt', dir: 'desc', type: 'date' },
         { key: 'id', dir: 'desc', type: 'int' },
@@ -518,13 +522,13 @@ export async function getTransactionsForUser(
         },
       },
     }),
-    prisma.userTransaction.count({ where: { userId } }),
+    prisma.userTransaction.count({ where }),
   ]);
 
   return {
     transactions: rows.map(row => ({
       id: row.id,
-      type: row.type,
+      type: playerDirection(row.type, row.metadata),
       amount: row.amount,
       category: row.category,
       description: row.description,
