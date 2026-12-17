@@ -253,9 +253,8 @@ describe('Refused actions show their reason at the button (Equoria-bvddn.40)', (
     const user = userEvent.setup();
     renderWith(<CraftingPage />);
 
-    const [first] = await screen.findAllByRole('button', { name: 'Craft' });
+    const [first] = await screen.findAllByRole('button', { name: /^Craft/ });
     await user.click(first);
-    await user.click(await screen.findByRole('button', { name: 'Confirm Craft' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent("You don't have the coins or materials this recipe needs.");

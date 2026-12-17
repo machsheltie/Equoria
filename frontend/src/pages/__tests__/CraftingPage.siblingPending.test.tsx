@@ -81,17 +81,16 @@ describe('CraftingPage — sibling recipes while one craft is in flight (Equoria
     const user = userEvent.setup();
     renderPage();
 
-    const [first] = await screen.findAllByRole('button', { name: 'Craft' });
+    const [first] = await screen.findAllByRole('button', { name: /^Craft/ });
     await user.click(first);
-    await user.click(await screen.findByRole('button', { name: 'Confirm Craft' }));
 
     await waitFor(() => {
-      const crafts = screen.getAllByRole('button', { name: 'Craft' });
+      const crafts = screen.getAllByRole('button', { name: /^Craft/ });
       expect(crafts[0]).toBeDisabled();
     });
-    expect(screen.getAllByRole('button', { name: 'Craft' })[1]).toBeEnabled();
+    expect(screen.getAllByRole('button', { name: /^Craft/ })[1]).toBeEnabled();
 
     release();
-    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Craft' })[0]).toBeEnabled());
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /^Craft/ })[0]).toBeEnabled());
   });
 });

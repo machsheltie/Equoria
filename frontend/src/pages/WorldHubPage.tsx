@@ -90,8 +90,7 @@ const worldLocations: LocationCardProps[] = sortWorldPlaces<LocationCardProps>([
   {
     id: 'crafting',
     name: 'Leathersmith Workshop',
-    description:
-      'Craft custom tack from leather, metal, and rare materials. Upgrade your workshop for better recipes.',
+    description: 'Craft custom tack from leather, cloth, dye, metal, and thread.',
     icon: '🔧',
     href: '/crafting',
     paintingGradient: 'var(--world-gradient-crafting)',

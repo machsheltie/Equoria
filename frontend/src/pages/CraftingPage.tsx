@@ -8,7 +8,7 @@
  *   - Workshop header with tier indicator
  *   - Material stockpile at a glance
  *   - Recipe list grouped by tier, with locked/unlocked/affordable state
- *   - Craft button per recipe with confirmation
+ *   - Craft button per recipe: one click, the coin cost on the button
  *
  * Design-system migration (Equoria-o5hub, world-services family): management
  * page → PageHeader (no location artwork), PageContainer wide, Surface for
@@ -16,7 +16,7 @@
  * recipe costs, canonical SectionLoading / ErrorState / EmptyState.
  */
 
-import React, { useState } from 'react';
+import React from 'react';
 import { Wrench, Lock, CheckCircle, Package } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -27,6 +27,7 @@ import { SectionLoading, ErrorState, InlineError } from '@/components/ui/state';
 import { actionMessageFor, craftItemRefused } from '@/lib/http/actionMessage';
 import EmptyState from '@/components/ui/EmptyState';
 import { useCraftingMaterials, useCraftingRecipes, useCraftItem } from '@/hooks/api/useCrafting';
+import { useProfile } from '@/hooks/useAuth';
 import type { CraftingRecipe, CraftingMaterials } from '@/lib/api-client';
 
 // ── Tier labels ───────────────────────────────────────────────────────────────
@@ -93,6 +94,7 @@ function RecipeCard({
   onCraft,
   isCrafting,
   errorMessage,
+  coins,
 }: {
   recipe: CraftingRecipe;
   playerMaterials: CraftingMaterials;
@@ -100,8 +102,11 @@ function RecipeCard({
   isCrafting: boolean;
   /** Authored copy for this recipe's refused craft (owner ruling 2026-10-28, q161). */
   errorMessage?: string;
+  /** The player's coins; undefined while unknown (the server still decides). */
+  coins?: number;
 }) {
-  const [confirming, setConfirming] = useState(false);
+  const coinsShort = coins !== undefined && coins < recipe.cost;
+  const ready = recipe.affordable && !coinsShort;
 
   const materialKeys = ['leather', 'cloth', 'dye', 'metal', 'thread'];
   const hasMaterials = materialKeys.some(
@@ -114,7 +119,7 @@ function RecipeCard({
       className={`p-4 transition-all ${
         recipe.locked
           ? 'opacity-60'
-          : recipe.affordable
+          : ready
             ? 'border-[var(--role-accent-border)] bg-[var(--role-accent-bg)]'
             : ''
       }`}
@@ -144,7 +149,7 @@ function RecipeCard({
         </div>
         {recipe.locked ? (
           <Lock className="w-4 h-4 text-[var(--text-muted)] flex-shrink-0 mt-0.5" />
-        ) : recipe.affordable ? (
+        ) : ready ? (
           <CheckCircle className="w-4 h-4 text-[var(--role-success-text)] flex-shrink-0 mt-0.5" />
         ) : null}
       </div>
@@ -174,37 +179,24 @@ function RecipeCard({
       {!recipe.locked && !recipe.affordable && recipe.deficit && (
         <p className="text-xs text-[var(--role-danger-text)] mb-3">Need: {recipe.deficit}</p>
       )}
+      {!recipe.locked && coinsShort && (
+        <p className="text-xs text-[var(--role-danger-text)] mb-3">
+          Need: {recipe.cost - coins} more coins
+        </p>
+      )}
 
-      {/* Craft button */}
-      {!recipe.locked &&
-        (confirming ? (
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              className="flex-1"
-              onClick={() => {
-                setConfirming(false);
-                onCraft(recipe.id);
-              }}
-              disabled={isCrafting || !recipe.affordable}
-              pending={isCrafting}
-            >
-              Confirm Craft
-            </Button>
-            <Button variant="secondary" size="sm" onClick={() => setConfirming(false)}>
-              Cancel
-            </Button>
-          </div>
-        ) : (
-          <Button
-            size="sm"
-            className="w-full"
-            onClick={() => setConfirming(true)}
-            disabled={!recipe.affordable || isCrafting}
-          >
-            Craft
-          </Button>
-        ))}
+      {/* Craft button: one click, the fee on the button */}
+      {!recipe.locked && (
+        <Button
+          size="sm"
+          className="w-full"
+          onClick={() => onCraft(recipe.id)}
+          disabled={!ready || isCrafting}
+          pending={isCrafting}
+        >
+          Craft for {recipe.cost} coins
+        </Button>
+      )}
       {errorMessage && <InlineError className="mt-2" message={errorMessage} />}
     </Surface>
   );
@@ -224,6 +216,8 @@ const CraftingPage: React.FC = () => {
     refetch: refetchRecipes,
   } = useCraftingRecipes();
   const craftMutation = useCraftItem();
+  const { data: profileData } = useProfile();
+  const coins = profileData?.user?.money;
 
   const isLoading = matLoading || recLoading;
   const hasError = matError || recError;
@@ -250,7 +244,7 @@ const CraftingPage: React.FC = () => {
     <PageContainer variant="wide" padded={false} className="pb-12" data-testid="crafting-page">
       <PageHeader
         title="Leathersmith Workshop"
-        subtitle="Craft custom tack from raw materials. Upgrade your workshop to unlock advanced recipes."
+        subtitle="Craft custom tack from raw materials."
         icon={<Wrench className="w-6 h-6 text-[var(--gold-400)]" aria-hidden="true" />}
       />
 
@@ -302,8 +296,8 @@ const CraftingPage: React.FC = () => {
                 ))}
               </div>
               <p className="mt-2 text-xs text-[var(--text-muted)]">
-                Materials are earned from daily login bonuses, competition placements, and weekly
-                stable tasks.
+                This is the supply that came with your stable. The leathersmith has no other store
+                to draw from, so spend it where it counts.
               </p>
             </section>
 
@@ -313,7 +307,7 @@ const CraftingPage: React.FC = () => {
                 variant="unavailable"
                 icon={<Wrench className="w-8 h-8" aria-hidden="true" />}
                 title="No Recipes Available"
-                description="No recipes available yet. Check back after your next workshop upgrade."
+                description="The leathersmith has no recipes to offer yet. Check back later."
               />
             ) : (
               tierKeys.map((tier) => (
@@ -330,6 +324,7 @@ const CraftingPage: React.FC = () => {
                         recipe={recipe}
                         playerMaterials={materials}
                         onCraft={(recipeId) => craftMutation.mutate(recipeId)}
+                        coins={coins}
                         isCrafting={
                           craftMutation.isPending && craftMutation.variables === recipe.id
                         }
