@@ -24,15 +24,11 @@ import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 import { lockUserRowsTx, settleShowFeeEscrow, takeEscrowedPrizeInTx } from './showEscrowTx.mjs';
 import { settleDueConformationShows } from '../services/conformationShowService.mjs';
 // Equoria-yu25a: a show nobody entered returns its prize (a club show's to its club).
-import {
-  lockClubRowTx,
-  lockShowCreatorRowsTx,
-  refundUnpaidPrizeShareToPayerInTx,
-  settleUnenteredShowPrizeInTx,
-} from './clubShowService.mjs';
+import { lockClubRowTx, refundUnpaidPrizeShareToPayerInTx } from './clubShowService.mjs';
 import {
   claimUnsettledPlacementTx,
   clearStagedOrdering,
+  completeUnenteredShow,
   findPartiallySettledShowIds,
   payoutUserIds,
   planPlacementPayouts,
@@ -47,10 +43,9 @@ import { readStagedOrdering } from '../services/competitionScoring.mjs';
 import { scoreOrdering, scoringHorseSelect } from './showOrdering.mjs';
 // Equoria-h80q4 (Q-DESK-482): a Parade with broken core data is held, repaired or withdrawn.
 import {
-  holdBrokenParade,
-  paradeHasBrokenEntry,
-  readParadeHold,
-  runHeldParade,
+  findHeldParades,
+  holdParadeIfBroken,
+  settleHeldParade,
 } from '../services/paradeShowRun.mjs';
 // Equoria-oey96.4: horse XP / owner XP / stat gains — the executor's progression
 // gap (it paid prize + rider XP but zero player/horse progression). Tx-aware helper
@@ -416,13 +411,7 @@ async function settleRiddenShow(show, { now, scoreRng, statGainRng }) {
   if (!claimedOrdering) {
     // Equoria-h80q4 (Q-DESK-482): a Parade with broken core data is never scored on an invented
     // value; it is held as it stands tonight, repaired from a saved record or withdrawn.
-    if (show.showType === 'parade' && paradeHasBrokenEntry(show.entries)) {
-      const held = await holdBrokenParade(show, { now });
-      if (!held) {
-        logger.info(
-          `Skipping show ${show.id} (${show.name}) — already claimed by a concurrent executor`,
-        );
-      }
+    if (await holdParadeIfBroken(show, { now, scoreRng })) {
       return { executed: false, failures: [] };
     }
     claimedOrdering = await scoreOrdering(show, show.entries, scoreRng, now);
@@ -452,23 +441,6 @@ async function settleRiddenShow(show, { now, scoreRng, statGainRng }) {
   return settleClaimedRiddenShow(show, claimedOrdering, { now, scoreRng, statGainRng });
 }
 
-/**
- * A later nightly run of a held Parade (Equoria-h80q4, Q-DESK-482): repair from a saved
- * record, hold again, or withdraw the horses no record restores and pay out the rest from the
- * ordering scored on the recorded run-night state. The show is then claimed like any other.
- */
-async function settleHeldParade(show, { now, scoreRng, statGainRng }) {
-  const run = await runHeldParade(show.id, { now, scoreRng });
-  if (run.status !== 'ready') {
-    return { executed: false, failures: [] };
-  }
-  const claimed = await prisma.show.findUnique({
-    where: { id: show.id },
-    include: { entries: { include: { horse: { select: scoringHorseSelect } } } },
-  });
-  return settleClaimedRiddenShow(claimed, run.ordering, { now, scoreRng, statGainRng });
-}
-
 /** The rest of a claimed ('executing') show's settlement, from the ordering staged by its claim. */
 async function settleClaimedRiddenShow(show, claimedOrdering, { now, scoreRng, statGainRng }) {
   const { entries, stagedOrdering } = await finalEntriesAndOrdering(
@@ -479,24 +451,7 @@ async function settleClaimedRiddenShow(show, claimedOrdering, { now, scoreRng, s
   );
 
   if (entries.length === 0) {
-    // Equoria-w7fnz fix round 1 (owner ruling 2026-10-19): no entrants =>
-    // the full prize escrow goes back to the creator, in the same tx as the
-    // completion; a club show's goes back to its club's treasury (Equoria-yu25a,
-    // Q-DESK-812). The status-scoped claim (executing -> completed) and the
-    // live prizeEscrow read make a re-run refund nothing more.
-    await prisma.$transaction(async tx => {
-      // The creator's User (or the club's) row first, as in the entry (Equoria-ifnhc).
-      await lockShowCreatorRowsTx(tx, show);
-      const completed = await tx.show.updateMany({
-        where: { id: show.id, status: 'executing' },
-        data: { status: 'completed', executedAt: now, claimedAt: null },
-      });
-      if (completed.count !== 1) {
-        return;
-      }
-      await settleUnenteredShowPrizeInTx(tx, show.id);
-    });
-    await clearStagedOrdering(show.id);
+    await completeUnenteredShow(show, now);
     return { executed: false, failures: [] };
   }
 
@@ -573,13 +528,7 @@ export async function executeClosedShows(req, res, options) {
     });
 
     // Equoria-h80q4: Parades held for broken core data (status 'closed') are run again nightly.
-    const held = await prisma.show.findMany({
-      where: {
-        status: 'closed',
-        showType: 'parade',
-        ...(scopedShowIds && scopedShowIds.length > 0 ? { id: { in: scopedShowIds } } : {}),
-      },
-    });
+    const held = await findHeldParades(scopedShowIds);
 
     // Equoria-cmw85.2: shows an earlier run left half-settled are finished too.
     const recoverableIds = await findPartiallySettledShowIds({ now, showIds: scopedShowIds });
@@ -595,9 +544,10 @@ export async function executeClosedShows(req, res, options) {
     const batch = [
       ...shows.map(show => ({ show, settle: settleRiddenShow })),
       ...recoverable.map(show => ({ show, settle: recoverPartiallySettledShow })),
-      ...held
-        .filter(show => readParadeHold(show.stagedOrdering))
-        .map(show => ({ show, settle: settleHeldParade })),
+      ...held.map(show => ({
+        show,
+        settle: (s, opts) => settleHeldParade(s, opts, settleClaimedRiddenShow),
+      })),
     ];
     for (const { show, settle } of batch) {
       try {

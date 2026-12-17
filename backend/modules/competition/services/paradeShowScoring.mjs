@@ -60,6 +60,8 @@ export class ParadeBrokenDataError extends Error {
  *   the run, with `rider` (P-27e: the run-night rider counts).
  * @param {Map<number, number>} input.groomedDaysByHorseId - horseId -> groomed dates
  *   in the 7 before the scheduled run (P-27a).
+ * @param {Map<number, number>} [input.luckPercentByHorseId] - horseId -> luck frozen at the
+ *   scheduled run (a held class); a horse with none rolls now.
  * @param {Function} [input.rng] - Luck RNG, called once per entry in entry order.
  * @param {Date} [input.now] - Settlement time, for the horse's health.
  * @param {boolean} [input.decorationsOpen] - The P-14a launch gate.
@@ -70,6 +72,7 @@ export function scoreParadeEntries({
   entries,
   assignmentByHorseId,
   groomedDaysByHorseId,
+  luckPercentByHorseId,
   rng = Math.random,
   now = new Date(),
   decorationsOpen = paradeDecorationsScoringOpen(),
@@ -81,7 +84,7 @@ export function scoreParadeEntries({
     throw new ParadeBrokenDataError(show.id, broken);
   }
   // One luck roll per entry, in entry order (C-8). No trait touches it (C-8a).
-  const luck = entries.map(() => rollLuckPercent(rng));
+  const luck = entries.map(e => luckPercentByHorseId?.get(e.horseId) ?? rollLuckPercent(rng));
   return entries.map((entry, entryIndex) => {
     const h = entry.horse;
     const assignment = assignmentByHorseId.get(entry.horseId);

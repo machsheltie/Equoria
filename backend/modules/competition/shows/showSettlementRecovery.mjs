@@ -21,7 +21,11 @@ import logger from '../../../utils/logger.mjs';
 import { calculatePlacedPrize, paidPlaceCount } from '../rules/competitionRewards.mjs';
 import { stagedRankingProblem } from '../rules/stagedRanking.mjs';
 import { lockUserRowsTx } from './showEscrowTx.mjs';
-import { lockClubRowTx } from './clubShowService.mjs';
+import {
+  lockClubRowTx,
+  lockShowCreatorRowsTx,
+  settleUnenteredShowPrizeInTx,
+} from './clubShowService.mjs';
 
 /**
  * How long after a show's run began its payout is left alone. A healthy payout
@@ -242,6 +246,29 @@ export function readRecoverableOrdering(show) {
  */
 export async function clearStagedOrdering(showId, client = prisma) {
   await client.$executeRaw`UPDATE "shows" SET "stagedOrdering" = NULL WHERE "id" = ${showId}`;
+}
+
+/**
+ * Complete a claimed show nobody entered (moved verbatim from the executor). Equoria-w7fnz
+ * fix round 1 (owner ruling 2026-10-19): the full prize escrow goes back to the creator, in
+ * the same tx as the completion; a club show's goes back to its club's treasury
+ * (Equoria-yu25a, Q-DESK-812). The status-scoped claim (executing -> completed) and the live
+ * prizeEscrow read make a re-run refund nothing more.
+ */
+export async function completeUnenteredShow(show, now) {
+  await prisma.$transaction(async tx => {
+    // The creator's User (or the club's) row first, as in the entry (Equoria-ifnhc).
+    await lockShowCreatorRowsTx(tx, show);
+    const completed = await tx.show.updateMany({
+      where: { id: show.id, status: 'executing' },
+      data: { status: 'completed', executedAt: now, claimedAt: null },
+    });
+    if (completed.count !== 1) {
+      return;
+    }
+    await settleUnenteredShowPrizeInTx(tx, show.id);
+  });
+  await clearStagedOrdering(show.id);
 }
 
 /**

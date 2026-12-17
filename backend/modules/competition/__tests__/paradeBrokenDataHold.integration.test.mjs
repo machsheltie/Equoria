@@ -21,6 +21,8 @@ import { createTestUser, createTestHorse, createTestShow, cleanupTestData } from
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { careForHealth } from '../../../__tests__/helpers/healthFixture.mjs';
 import { competitionDateOfBirth, giveEligibleRider } from '../../../__tests__/helpers/eligibleCompetitor.mjs';
+import { creditSystemAccount } from '../../economy/index.mjs';
+import { startOfGameDayIndex, gameDayIndex } from '../../../utils/gameTime.mjs';
 import { executeClosedShows } from '../shows/showExecutionService.mjs';
 
 const prefix = 'TestFixture-h80q4-parade';
@@ -46,7 +48,7 @@ afterAll(async () => {
 const moneyOf = async id => (await prisma.user.findUnique({ where: { id }, select: { money: true } })).money;
 
 /** A Parade with `count` paid entries, then due: its close date has passed. */
-async function dueParadeWithEntrants(count) {
+async function dueParadeWithEntrants(count, prize = 0) {
   seq += 1;
   const { user: host } = await createTestUser({
     username: `${prefix}-host${seq}-${tag}`,
@@ -69,6 +71,16 @@ async function dueParadeWithEntrants(count) {
     hostUserId: host.id,
     createdByUserId: host.id,
   });
+  if (prize > 0) {
+    // The prize is held in the show's prize escrow, as createShow holds it.
+    await prisma.$transaction(async tx => {
+      await creditSystemAccount(tx, 'showEscrow', prize, {
+        category: 'showCreatePrizeEscrow',
+        description: `Prize escrow for test show ${show.name}`,
+      });
+      await tx.show.update({ where: { id: show.id }, data: { prize, prizeEscrow: prize } });
+    });
+  }
   const entrants = [];
   for (let i = 0; i < count; i++) {
     seq += 1;
@@ -113,8 +125,8 @@ async function dueParadeWithEntrants(count) {
   return { host, show, entrants, moneyAfterEntry };
 }
 
-const runAt = (show, now) =>
-  executeClosedShows({ body: { showIds: [show.id] } }, null, { now, scoreRng: () => 0.5, statGainRng: () => 1 });
+const runAt = (show, now, scoreRng = () => 0.5) =>
+  executeClosedShows({ body: { showIds: [show.id] } }, null, { now, scoreRng, statGainRng: () => 1 });
 const showRow = id => prisma.show.findUnique({ where: { id } });
 const resultsOf = showId => prisma.competitionResult.findMany({ where: { showId } });
 
@@ -236,5 +248,92 @@ describe('a Parade with broken core data (Q-DESK-482)', () => {
       expect(await moneyOf(e.user.id)).toBe(moneyAfterEntry.get(e.user.id) + entryFee);
     }
     expect(await moneyOf(host.id)).toBe(1000);
+  }, 120000);
+
+  it('freezes the luck of each horse at the run night: the held class is scored with that roll, not a fresh one', async () => {
+    const { show, entrants } = await dueParadeWithEntrants(3);
+    const [a, b] = entrants;
+    await prisma.horse.update({ where: { id: b.horse.id }, data: { gaitScores: brokenGaits } });
+    const runNight = new Date();
+    // The roll made on the run night is the lowest luck (1%): scoreRng 0 gives 1 + floor(0 * 10).
+    await runAt(show, runNight, () => 0);
+    expect((await showRow(show.id)).stagedOrdering.entries.map(e => e.luckPercent)).toEqual([1, 1, 1]);
+
+    await prisma.horse.update({ where: { id: b.horse.id }, data: { gaitScores: wholeGaits } });
+    // The night the class is published, luck would roll 10% if it were rolled again.
+    await runAt(show, new Date(runNight.getTime() + dayMs), () => 0.99);
+
+    const results = await resultsOf(show.id);
+    expect(results).toHaveLength(3);
+    expect(results.map(r => r.scoreInputs.luckPercent)).toEqual([1, 1, 1]);
+    expect(results.find(r => r.horseId === a.horse.id).scoreInputs.luckPercent).toBe(1);
+  }, 120000);
+
+  it('pays the prize exactly once to the horses left when one is withdrawn, and returns the withdrawn fee', async () => {
+    const prize = 1000;
+    const { host, show, entrants, moneyAfterEntry } = await dueParadeWithEntrants(4, prize);
+    const lost = entrants[1];
+    await prisma.horse.update({ where: { id: lost.horse.id }, data: { gaitScores: brokenGaits } });
+    const runNight = new Date();
+    await runAt(show, runNight);
+    expect((await showRow(show.id)).prizeEscrow).toBe(prize);
+    await runAt(show, new Date(runNight.getTime() + 8 * dayMs));
+
+    const row = await showRow(show.id);
+    expect(row).toMatchObject({ status: 'completed', prizeEscrow: 0, feeEscrow: 0 });
+    const results = await resultsOf(show.id);
+    const prizeOf = id => Number(results.find(r => r.horseId === id).prizeWon ?? 0);
+    expect(
+      results
+        .filter(r => r.placement !== null)
+        .map(r => [r.placement, Number(r.prizeWon)])
+        .sort(),
+    ).toEqual([
+      [1, 500],
+      [2, 300],
+      [3, 200],
+    ]);
+    expect(prizeOf(lost.horse.id)).toBe(0);
+    expect(results.reduce((sum, r) => sum + Number(r.prizeWon ?? 0), 0)).toBe(prize);
+
+    const expectedMoney = new Map(
+      entrants.map(e => [
+        e.user.id,
+        moneyAfterEntry.get(e.user.id) + prizeOf(e.horse.id) + (e === lost ? entryFee : 0),
+      ]),
+    );
+    for (const e of entrants) {
+      expect(await moneyOf(e.user.id)).toBe(expectedMoney.get(e.user.id));
+    }
+    // The host keeps only the three fees that stayed; the prize came from escrow, not the host.
+    expect(await moneyOf(host.id)).toBe(1000 + 3 * entryFee);
+
+    // Another run pays nothing more.
+    await runAt(show, new Date(runNight.getTime() + 9 * dayMs));
+    expect(await resultsOf(show.id)).toHaveLength(4);
+    for (const e of entrants) {
+      expect(await moneyOf(e.user.id)).toBe(expectedMoney.get(e.user.id));
+    }
+    expect(await moneyOf(host.id)).toBe(1000 + 3 * entryFee);
+  }, 120000);
+
+  it('withdraws at Eastern midnight of day 7 and not a millisecond before', async () => {
+    const runNight = new Date();
+    const midnightOfDay7 = startOfGameDayIndex(gameDayIndex(runNight) + 7);
+
+    const early = await dueParadeWithEntrants(2);
+    await prisma.horse.update({ where: { id: early.entrants[1].horse.id }, data: { gaitScores: brokenGaits } });
+    await runAt(early.show, runNight);
+    await runAt(early.show, new Date(midnightOfDay7.getTime() - 1));
+    expect((await showRow(early.show.id)).status).toBe('closed');
+    expect(await resultsOf(early.show.id)).toEqual([]);
+
+    const onTime = await dueParadeWithEntrants(2);
+    await prisma.horse.update({ where: { id: onTime.entrants[1].horse.id }, data: { gaitScores: brokenGaits } });
+    await runAt(onTime.show, runNight);
+    await runAt(onTime.show, midnightOfDay7);
+    expect((await showRow(onTime.show.id)).status).toBe('completed');
+    const lostResult = (await resultsOf(onTime.show.id)).find(r => r.horseId === onTime.entrants[1].horse.id);
+    expect(lostResult.scoreInputs.withdrawn).toBe(true);
   }, 120000);
 });

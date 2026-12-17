@@ -29,6 +29,7 @@ import { paradeOrderingFromInputs, scoringHorseSelect } from '../shows/showOrder
 import { brokenCoreInputs } from '../rules/conformationShowRules.mjs';
 import { turnoutDaysByHorse } from './conformationShowInputs.mjs';
 import { paradeScoreInputsVersion } from './paradeShowScoring.mjs';
+import { rollLuckPercent } from './competitionScoring.mjs';
 import { brokenDataRepairDays } from './conformationShowRun.mjs';
 
 /** The Show.stagedOrdering kind of a held Parade. */
@@ -64,13 +65,42 @@ export function paradeHasBrokenEntry(entries) {
 
 const asJson = value => JSON.parse(JSON.stringify(value));
 
+/** Held (status 'closed') Parades with a saved run-night record, optionally narrowed to show ids. */
+export async function findHeldParades(showIds) {
+  const held = await prisma.show.findMany({
+    where: {
+      status: 'closed',
+      showType: 'parade',
+      ...(showIds && showIds.length > 0 ? { id: { in: showIds } } : {}),
+    },
+  });
+  return held.filter(show => readParadeHold(show.stagedOrdering));
+}
+
+/**
+ * The run-night step of a Parade: when a horse's core data is broken, hold the class.
+ * @returns {Promise<boolean>} true when the show was held (or another run claimed it), so
+ *   nothing is scored tonight
+ */
+export async function holdParadeIfBroken(show, { now, scoreRng }) {
+  if (show.showType !== 'parade' || !paradeHasBrokenEntry(show.entries)) {
+    return false;
+  }
+  if (!(await holdBrokenParade(show, { now, scoreRng }))) {
+    logger.info(
+      `Skipping show ${show.id} (${show.name}) — already claimed by a concurrent executor`,
+    );
+  }
+  return true;
+}
+
 /**
  * Hold a due, open Parade whose entries include broken core data: claim it 'open' -> 'closed'
  * and record every entry as it stands. The entries are read again once the claim is held (an
  * entry in flight at the close cannot commit after it), so the record is the final field.
  * @returns {Promise<boolean>} false when another run claimed the show first
  */
-export async function holdBrokenParade(show, { now }) {
+export async function holdBrokenParade(show, { now, scoreRng = Math.random }) {
   return prisma.$transaction(async tx => {
     const claim = await tx.show.updateMany({
       where: { id: show.id, status: 'open', showType: 'parade', closeDate: { lte: now } },
@@ -102,6 +132,8 @@ export async function holdBrokenParade(show, { now }) {
         ? asJson(assignmentByHorseId.get(entry.horseId))
         : null,
       groomedDays: groomedDays.get(entry.horseId)?.size ?? 0,
+      // Luck is rolled at the scheduled run and frozen here (design C-8, C-15), never re-rolled.
+      luckPercent: rollLuckPercent(scoreRng),
       broken: brokenCoreInputs(entry.horse),
     }));
     await tx.show.update({
@@ -227,6 +259,7 @@ export async function runHeldParade(showId, { now, scoreRng }) {
         kept.filter(f => f.assignment).map(f => [f.horseId, f.assignment]),
       ),
       groomedDaysByHorseId: new Map(kept.map(f => [f.horseId, f.groomedDays])),
+      luckPercentByHorseId: new Map(kept.map(f => [f.horseId, f.luckPercent])),
       scoreRng,
       // The health the horse had on the run night (C-15), never the state read later.
       now: new Date(hold.heldAt),
@@ -274,4 +307,22 @@ export async function runHeldParade(showId, { now, scoreRng }) {
     });
     return { status: 'ready', ordering };
   }, txOptions);
+}
+
+/**
+ * A later nightly run of a held Parade (Equoria-h80q4, Q-DESK-482): repair from a saved
+ * record, hold again, or withdraw the horses no record restores, then pay out the rest from
+ * the ordering scored on the recorded run-night state. `settleClaimed` is the executor's
+ * ordinary payout (passed in so this module never imports the executor).
+ */
+export async function settleHeldParade(show, { now, scoreRng, statGainRng }, settleClaimed) {
+  const run = await runHeldParade(show.id, { now, scoreRng });
+  if (run.status !== 'ready') {
+    return { executed: false, failures: [] };
+  }
+  const claimed = await prisma.show.findUnique({
+    where: { id: show.id },
+    include: { entries: { include: { horse: { select: scoringHorseSelect } } } },
+  });
+  return settleClaimed(claimed, run.ordering, { now, scoreRng, statGainRng });
 }

@@ -483,6 +483,51 @@
       "reason": "activeGroomsForLegacyEntries(tx, entries): reads the grooms of the entries handed; no writes."
     },
     {
+      "name": "findHeldParades",
+      "files": ["backend/modules/competition/services/paradeShowRun.mjs"],
+      "reason": "findHeldParades(showIds): reads the held Parade shows (one read, no writes)."
+    },
+    {
+      "name": "readParadeHold",
+      "files": ["backend/modules/competition/services/paradeShowRun.mjs"],
+      "reason": "readParadeHold(stagedOrdering): reads the held-Parade record of one show; no writes."
+    },
+    {
+      "name": "paradeHasBrokenEntry",
+      "files": ["backend/modules/competition/services/paradeShowRun.mjs"],
+      "reason": "paradeHasBrokenEntry(entries): reads the entries handed; no writes."
+    },
+    {
+      "name": "holdParadeIfBroken",
+      "files": ["backend/modules/competition/services/paradeShowRun.mjs"],
+      "reason": "holdParadeIfBroken(show, ...): holds the one show handed when a horse in it has broken core data; writes only that show."
+    },
+    {
+      "name": "holdBrokenParade",
+      "files": ["backend/modules/competition/services/paradeShowRun.mjs"],
+      "reason": "holdBrokenParade(show, ...): claims the one show 'open' -> 'closed' and records its entries on that show row; writes nothing else."
+    },
+    {
+      "name": "runHeldParade",
+      "files": ["backend/modules/competition/services/paradeShowRun.mjs"],
+      "reason": "runHeldParade(showId, ...): runs the one held show handed; touches only that show, its entries and results, and the entrants of its withdrawn horses (fee refund)."
+    },
+    {
+      "name": "settleHeldParade",
+      "files": ["backend/modules/competition/services/paradeShowRun.mjs"],
+      "reason": "settleHeldParade(show, ...): settles the one held show handed through the ordinary payout; touches only that show's rows and its entrants."
+    },
+    {
+      "name": "paradeOrderingFromInputs",
+      "files": ["backend/modules/competition/shows/showOrdering.mjs"],
+      "reason": "paradeOrderingFromInputs(...): scores and ranks the inputs handed; no writes."
+    },
+    {
+      "name": "completeUnenteredShow",
+      "files": ["backend/modules/competition/shows/showSettlementRecovery.mjs"],
+      "reason": "completeUnenteredShow(show, now): completes the one claimed show nobody entered and refunds its prize escrow to its creator or club; writes only that show's rows."
+    },
+    {
       "name": "scoreOrdering",
       "files": ["backend/modules/competition/shows/showOrdering.mjs"],
       "reason": "scoreOrdering(show, entries, ...): scores the entries of one show; writes only the growth profile of those entries' riders."

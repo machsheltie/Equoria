@@ -147,6 +147,7 @@ export function paradeOrderingFromInputs({
   entries,
   assignmentByHorseId,
   groomedDaysByHorseId,
+  luckPercentByHorseId,
   scoreRng,
   now,
 }) {
@@ -155,6 +156,7 @@ export function paradeOrderingFromInputs({
     entries,
     assignmentByHorseId,
     groomedDaysByHorseId,
+    luckPercentByHorseId,
     now,
     ...(scoreRng ? { rng: scoreRng } : {}),
   });
