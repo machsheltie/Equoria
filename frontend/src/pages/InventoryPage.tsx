@@ -3,8 +3,8 @@
  *                                  + feed-system redesign 2026-04-29 — A17
  *                                  + UI cohesion with HorseEquipPage 2026-05-05)
  *
- * Shows all owned items: tack (saddles, bridles), feed (5 tiers — pooled),
- * consumables, and special.
+ * Shows all owned items: tack (saddles, bridles, halters, pads, decorations),
+ * and feed (5 tiers — pooled). Each tab holds only kinds players can own.
  *
  * Read-only equip view: no "Equip" action here. Equipping happens per-horse on
  * the horse Equip page (`/horses/:id/equip`). Tack unequip remains available.
@@ -18,7 +18,7 @@
 import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Package, Shield, Leaf, Sparkles, Wrench, Star } from 'lucide-react';
+import { Package, Shield, Leaf, Sparkles, Wrench, Star, Layers } from 'lucide-react';
 import { useInventory, useUnequipItem } from '@/hooks/api/useInventory';
 import { useFeedCatalog } from '@/hooks/api/useFeedShop';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -41,7 +41,7 @@ import {
 import { tackImages } from '@/lib/tackImages';
 import type { InventoryItem, FeedItem } from '@/lib/api-client';
 
-type InventoryCategory = 'all' | 'saddle' | 'bridle' | 'feed' | 'consumables' | 'special';
+type InventoryCategory = 'all' | 'saddle' | 'bridle' | 'halter' | 'pads' | 'decorations' | 'feed';
 
 const feedImages: Record<FeedItem['id'], string> = {
   basic: '/images/feed/basicfeed.png',
@@ -68,10 +68,28 @@ const categoryTabs: { value: InventoryCategory; label: string; icon: React.React
   { value: 'all', label: 'All Items', icon: <Package className="w-4 h-4" /> },
   { value: 'saddle', label: 'Saddles', icon: <Shield className="w-4 h-4" /> },
   { value: 'bridle', label: 'Bridles', icon: <Shield className="w-4 h-4" /> },
+  { value: 'halter', label: 'Halters & leads', icon: <Wrench className="w-4 h-4" /> },
+  { value: 'pads', label: 'Pads, wraps & blankets', icon: <Layers className="w-4 h-4" /> },
+  { value: 'decorations', label: 'Decorations', icon: <Sparkles className="w-4 h-4" /> },
   { value: 'feed', label: 'Feed', icon: <Leaf className="w-4 h-4" /> },
-  { value: 'consumables', label: 'Consumables', icon: <Leaf className="w-4 h-4" /> },
-  { value: 'special', label: 'Special', icon: <Sparkles className="w-4 h-4" /> },
 ];
+
+// Which tab each owned item kind is listed under (besides All). Every kind the
+// game can grant appears exactly once; a kind with no entry shows under All only.
+const tabForKind: Partial<Record<InventoryItem['category'], InventoryCategory>> = {
+  saddle: 'saddle',
+  girth: 'saddle',
+  breastplate: 'saddle',
+  bridle: 'bridle',
+  reins: 'bridle',
+  halter: 'halter',
+  leadRope: 'halter',
+  saddlePad: 'pads',
+  legWraps: 'pads',
+  blanket: 'pads',
+  decorative: 'decorations',
+  feed: 'feed',
+};
 
 // ── InventoryCard adapter ────────────────────────────────────────────────────
 // Mirrors HorseEquipPage's card layout exactly. No equip action — this page
@@ -242,7 +260,7 @@ const InventoryPage: React.FC = () => {
       );
     }
     const filtered =
-      category === 'all' ? items : items.filter((item) => item.category === category);
+      category === 'all' ? items : items.filter((item) => tabForKind[item.category] === category);
     if (filtered.length === 0) {
       const label = categoryTabs.find((t) => t.value === category)?.label ?? '';
       return (
@@ -308,7 +326,7 @@ const InventoryPage: React.FC = () => {
     <PageContainer variant="wide" data-testid="inventory-page">
       <PageHeader
         title="Inventory"
-        subtitle="Manage your tack, consumables, and special items"
+        subtitle="Manage your tack and feed"
         icon={<Package className="w-6 h-6 text-[var(--gold-400)]" aria-hidden="true" />}
         breadcrumbs={
           <div className="flex items-center gap-2 text-sm text-[var(--text-muted)]">
@@ -345,7 +363,6 @@ const InventoryPage: React.FC = () => {
               Feed is pooled inventory; equip and change feed from each horse&rsquo;s Equip page
             </li>
             <li>Consumables are used once and removed from inventory</li>
-            <li>Special items unlock unique actions or access</li>
             <li>Items purchased in the Tack Shop and Feed Shop appear here automatically</li>
           </ul>
         </Surface>

@@ -16,6 +16,7 @@ export interface InventoryItem {
     | 'bridle'
     | 'feed'
     | 'halter'
+    | 'leadRope'
     | 'blanket'
     | 'breastplate'
     | 'decorative'
