@@ -242,8 +242,9 @@ describe('Andalusian coat colors (Equoria-bdfp3)', () => {
     expect(means.face).toBeCloseTo(inverseStandardNormal(0.5), 9);
   });
 
-  it('leaves the leg marking data alone', () => {
-    expect(profile.markingBias.legsGeneralProbability).toBe(0.3);
+  // Equoria-k01o5 (Q-DESK-783 A) lowered the per-leg chance 0.3 -> 0.25 on top of this bead's face step; the leg type mix and cap stand.
+  it('keeps the leg type mix and cap of this color step (per-leg chance moved by Equoria-k01o5)', () => {
+    expect(profile.markingBias.legsGeneralProbability).toBe(0.25);
     expect(profile.markingBias.legSpecificProbabilities).toEqual({
       coronet: 0.35,
       pastern: 0.3,

@@ -6,6 +6,9 @@
 -- rare double cream (Cr/Cr 0.005: Cremello, Perlino, Smoky Cream; single cream n/Cr unchanged at 0.015) and rare
 -- true dun (D/nd2 0.005, the registered Vasallo de Marquez). Breeding keeps any non-lethal genotype whose alleles
 -- belong to the breed. Deferred (owner policy): Pearl weight, rare white variants.
+-- White markings (Equoria-k01o5, Q-DESK-783 A): Dot found 25% of Spanish studbook horses with any leg white, so the per-leg
+-- chance went one small step lower, 0.30 -> 0.25. Face white already took its step above (Equoria-bdfp3, 55% -> 50%) and stays;
+-- the leg type mix, cap of four and colors are unchanged.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Andalusian', 'Dressage', $json${
   "allowedAlleles": {
@@ -167,7 +170,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "blaze": 0.064,
       "snip": 0.091
     },
-    "legsGeneralProbability": 0.3,
+    "legsGeneralProbability": 0.25,
     "legSpecificProbabilities": {
       "coronet": 0.35,
       "pastern": 0.3,
