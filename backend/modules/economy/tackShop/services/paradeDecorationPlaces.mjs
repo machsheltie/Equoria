@@ -99,6 +99,10 @@ export function decorationPlaceRefusal(tack, itemId, now) {
   return null;
 }
 
+/** What the equip path says when Glitter Spray is offered as a decoration. */
+export const glitterSprayNotWornRefusal =
+  'Glitter Spray is used on a horse, not worn. Use it from your inventory.';
+
 /**
  * The equip path's check (Equoria-uhk47): a decoration needs a free place, and a
  * horse never wears two of one design (Q-DESK-521, "all different"). Re-equipping
@@ -117,9 +121,12 @@ export function assertDecorationPlace(item, tack, now, horseId) {
   }
   const isRepeat =
     ordinaryDecorationIds(tack).includes(item.itemId) && item.equippedToHorseId !== horseId;
-  const refusal = isRepeat
+  const placeRefusal = isRepeat
     ? 'This horse already wears that Parade item. A horse wears each design only once.'
     : decorationPlaceRefusal(tack, item.itemId, now);
+  // Glitter Spray is sprayed on a horse (Q-DESK-486), never worn as a decoration (Equoria-7344q).
+  const refusal =
+    placeRefusal ?? (item.itemId === glitterSprayItemId ? glitterSprayNotWornRefusal : null);
   if (refusal) {
     throw Object.assign(new Error(refusal), { status: 400 });
   }

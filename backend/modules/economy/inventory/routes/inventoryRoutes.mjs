@@ -6,12 +6,14 @@
  *   GET  /           → list owned items with equipped state
  *   POST /equip      → equip item to a horse
  *   POST /unequip    → remove item from a horse
+ *   POST /apply-glitter-spray → use one Glitter Spray on one horse (Equoria-7344q)
  */
 
 import express from 'express';
 import { body, validationResult } from 'express-validator';
 import logger from '../../../../utils/logger.mjs';
 import { getInventory, equipItem, unequipItem } from '../controllers/inventoryController.mjs';
+import { applyGlitterSpray } from '../controllers/glitterSprayController.mjs';
 
 const router = express.Router();
 
@@ -45,6 +47,16 @@ router.post(
     handleValidationErrors,
   ],
   unequipItem,
+);
+
+router.post(
+  '/apply-glitter-spray',
+  [
+    body('inventoryItemId').notEmpty().withMessage('inventoryItemId is required'),
+    body('horseId').isInt({ min: 1 }).withMessage('horseId must be a positive integer'),
+    handleValidationErrors,
+  ],
+  applyGlitterSpray,
 );
 
 export default router;
