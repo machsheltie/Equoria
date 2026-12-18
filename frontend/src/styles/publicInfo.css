@@ -163,7 +163,7 @@
 }
 
 /* Single-Blur-Layer Rule (DECISIONS.md §5): only the primary reading card blurs,
-   and only under .celestial so ?theme=default degrades cleanly without blur. */
+   and only under .celestial so the blur stays scoped to the one look. */
 .celestial .public-info-card {
   background: var(--glass-bg);
   backdrop-filter: var(--glass-bg-filter);

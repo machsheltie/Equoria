@@ -70,7 +70,7 @@ const App = () => (
               globally (Equoria-vcar, Spec 11.3.10). */}
           <RewardToastProvider>
             <BrowserRouter>
-              {/* Applies body.celestial class — reads ?theme= URL param + localStorage */}
+              {/* Applies body.celestial class — Celestial Night is the only look */}
               <CelestialThemeProvider />
               {/* Settings Display switches -> document root attributes (Equoria-apfwp) */}
               <DisplayPreferencesApplier />

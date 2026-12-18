@@ -325,7 +325,7 @@
    * the Celestial Night theme. The frosted-glass blur is a PROGRESSIVE ENHANCEMENT
    * added via .celestial scope. This means:
    *   - No flash of unstyled content on first render before theme class is applied
-   *   - Panels degrade gracefully when `?theme=default` removes .celestial
+   *   - Panels stay readable if .celestial is ever absent (no URL switch removes it)
    *   - .no-blur works globally, not just inside .celestial contexts
    *
    * Surface hierarchy (DECISIONS.md §4):
