@@ -176,6 +176,7 @@ export const correctingMigrations = {
   '20261221650000_dartmoor_pony_white_markings_step': ['Dartmoor pony'],
   '20261221840000_old_english_black_markings_correction': ['Old English Black'],
   '20261221970000_newfoundland_pony_no_dominant_white': ['Newfoundland pony'],
+  '20261222050000_dulmener_markings_correction': ['Dülmener'],
   '20261221820000_coat_shade_names_28_colors': [
     'Abaco Barb',
     'American Miniature Horse',

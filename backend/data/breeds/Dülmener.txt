@@ -19,6 +19,9 @@
 -- 0.23). Wild Bay is 0 (no sourced low black-point evidence), so it has no shade weight.
 -- Only n/n for cream, silver and champagne, g/g, rn/rn and no pinto or white genes are in the starting
 -- list, so no other family rolls. Splash white is not carried.
+-- White markings (Equoria-i51yi, Q-DESK-783 A): the Westfalen breeding programme calls white marks undesirable, so
+-- face white moved one step lower, 40% -> 35% (none 0.60 -> 0.65, star 0.18 -> 0.16, strip 0.10 -> 0.09, blaze
+-- 0.04 -> 0.03, snip 0.08 -> 0.07) and the per-leg chance 0.20 -> 0.15; the leg type mix is unchanged.
 -- Looks only: genetics carry no health effect here (owner ruling). Not gaited.
 -- Default discipline Gymkhana. appearanceTendencyMeans are ruleComputedMeans on this profile,
 -- status derived.
@@ -68,8 +71,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.60, "star": 0.18, "strip": 0.10, "blaze": 0.04, "snip": 0.08},
-    "legsGeneralProbability": 0.20,
+    "face": {"none": 0.65, "star": 0.16, "strip": 0.09, "blaze": 0.03, "snip": 0.07},
+    "legsGeneralProbability": 0.15,
     "legSpecificProbabilities": {
       "coronet": 0.40, "pastern": 0.30, "sock": 0.18, "stocking": 0.12
     },
