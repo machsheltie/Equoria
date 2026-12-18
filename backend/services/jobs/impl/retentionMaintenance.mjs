@@ -10,7 +10,10 @@
 import logger from '../../../utils/logger.mjs';
 import { incrementWeeklyCareerWeeks } from '../../../modules/trainers/index.mjs';
 import { purgeExpiredAuditLogs as purgeExpiredAuditLogsService } from '../../../modules/admin/index.mjs';
-import { executeClosedShows } from '../../../modules/competition/index.mjs';
+import {
+  executeClosedShows,
+  repairVanishedShareOwnerXp,
+} from '../../../modules/competition/index.mjs';
 import { recordCoverageSnapshot } from '../../apiDocumentationService.mjs';
 import { purgeExpiredDocCoverageSnapshots } from '../../docCoverageSnapshotRetentionService.mjs';
 import { purgeExpiredCronRunLogs as purgeExpiredCronRunLogsService } from '../../cronRunLogRetentionService.mjs';
@@ -65,7 +68,15 @@ export async function executeOvernightShows() {
   // Pass undefined for req/res — controller's `if (res)` guards both response
   // paths, so from cron the sends are skipped and a failed run rethrows,
   // which runWithHeartbeat records as an error.
+  // Equoria-3s28k: owner XP the first Parade deploy left unpaid on finished shows, held so the shows still run.
+  const repair = await repairVanishedShareOwnerXp().then(
+    () => null,
+    error => error,
+  );
   await executeClosedShows(undefined, undefined);
+  if (repair) {
+    throw repair;
+  }
   const duration = Date.now() - startTime;
   logger.info(`[CronJobService.executeOvernightShows] Completed in ${duration}ms`);
 }

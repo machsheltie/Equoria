@@ -17,6 +17,7 @@ import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { enterCompetitionShow } from '../controllers/competitionEntryController.mjs';
 import { executeClosedShows } from '../shows/showExecutionService.mjs';
+import { repairVanishedShareOwnerXp } from '../shows/paradeVanishedShare.mjs';
 import { testRunQuarantinedShow, runQuarantinedShow } from '../shows/showQuarantineResolution.mjs';
 import { createEventParade } from '../shows/eventParadeService.mjs';
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
@@ -254,4 +255,32 @@ describe('a Parade placing whose horse vanished before recovery is still paid ou
     expect(await xpOf(second.owner.id)).toBe(secondXp + 15);
     expect(await xpEventsOf(second.owner.id)).toBe(1);
   }, 180000);
+
+  it('repairs the owner XP of a vanished placing paid by the first deploy (ledger row horseGone, no XpEvent), once, with no extra coins', async () => {
+    const parade = await buildParade();
+    const { second, third } = await payOnlyTheWinner(parade);
+    const secondXp = await xpOf(second.owner.id);
+    await prisma.horse.delete({ where: { id: second.horse.id } });
+    await poison(third.horse.id, 0);
+    await run(parade.showId);
+    const secondWallet = await moneyOf(second.owner.id);
+    expect(await xpOf(second.owner.id)).toBe(secondXp + 15);
+
+    // The state cb8e52ada left: the payout row is there (horseGone: true), the XP never granted,
+    // and the show finished (staging cleared), so the recovery never revisits it.
+    await prisma.xpEvent.deleteMany({ where: { userId: second.owner.id, reason: { startsWith: 'Parade ' } } });
+    await prisma.user.update({ where: { id: second.owner.id }, data: { xp: secondXp } });
+    const ledger = await prisma.userTransaction.findMany({
+      where: { userId: second.owner.id, category: 'showPayoutPrize', metadata: { path: ['horseGone'], equals: true } },
+    });
+    expect(ledger).toHaveLength(1);
+
+    expect(await repairVanishedShareOwnerXp({ showIds: [parade.showId] })).toBe(1);
+    expect(await xpOf(second.owner.id)).toBe(secondXp + 15);
+    expect(await xpEventsOf(second.owner.id)).toBe(1);
+    expect(await moneyOf(second.owner.id)).toBe(secondWallet); // no second payout
+    expect(await repairVanishedShareOwnerXp({ showIds: [parade.showId] })).toBe(0);
+    expect(await xpOf(second.owner.id)).toBe(secondXp + 15);
+    expect(await xpEventsOf(second.owner.id)).toBe(1);
+  }, 180_000);
 });

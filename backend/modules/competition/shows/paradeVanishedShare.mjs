@@ -50,11 +50,32 @@ export function planVanishedPlacings({ show, ordering, results, entries, paidPla
   return { skipped, vanished };
 }
 
+/**
+ * The owner XP a normal placing earns (20/15/10, never doubled), once per show + placing: the
+ * XpEvent row is the record, written in the caller's transaction under the entrant's row lock.
+ * The reason text is the once-only key. Returns whether it granted the XP.
+ */
+async function grantVanishedOwnerXpInTx(tx, showId, userId, placement) {
+  const ownerXp = computePlacementAwards(placement).userXp;
+  if (!(ownerXp > 0)) {
+    return false;
+  }
+  const reason = `Parade ${showId} placing ${placement}: owner XP for a placed horse that was gone before payout`;
+  const given = await tx.xpEvent.findFirst({ where: { userId, reason }, select: { id: true } });
+  if (given) {
+    return false;
+  }
+  await addXpToUserCore(tx, userId, ownerXp, reason);
+  return true;
+}
+
 /** Pay one vanished placing's share to its entrant, inside the caller's transaction. */
 export async function payVanishedParadeShareInTx(tx, show, staged, prize) {
   await lockUserRowsTx(tx, [staged.userId]);
   const already = await readPaidPlacings(tx, show.id);
   if (already.some(p => p.userId === staged.userId && p.placement === staged.placement)) {
+    // Paid already (the first deploy paid coins without the XP): never the coins again, the XP once.
+    await grantVanishedOwnerXpInTx(tx, show.id, staged.userId, staged.placement);
     return 0;
   }
   const paid = await takeEscrowedPrizeInTx(tx, show, prize, staged);
@@ -70,21 +91,39 @@ export async function payVanishedParadeShareInTx(tx, show, staged, prize) {
     metadata: { showId: show.id, placement: staged.placement, horseGone: true },
   });
   await tx.user.update({ where: { id: staged.userId }, data: { money: { increment: paid } } });
-  // The owner XP a normal placing earns (20/15/10, never doubled), once per show + placing:
-  // the XpEvent row is the record, written in this transaction under the entrant's row lock.
-  const ownerXp = computePlacementAwards(staged.placement).userXp;
-  if (ownerXp > 0) {
-    // The reason text is the once-only key: one per show + placing.
-    const reason = `Parade ${show.id} placing ${staged.placement}: owner XP for a placed horse that was gone before payout`;
-    const given = await tx.xpEvent.findFirst({
-      where: { userId: staged.userId, reason },
-      select: { id: true },
-    });
-    if (!given) {
-      await addXpToUserCore(tx, staged.userId, ownerXp, reason);
-    }
-  }
+  await grantVanishedOwnerXpInTx(tx, show.id, staged.userId, staged.placement);
   return paid;
+}
+
+/**
+ * Repair (Equoria-3s28k, Codex r14): the first deploy paid a vanished placing's coins (ledger row
+ * with horseGone: true) without the owner XP, and a show it finished no longer holds the staged
+ * ordering the recovery reads, so the nightly recovery never revisits it; the nightly show job calls this. This reads the ledger rows
+ * instead and grants each missing XP once, one transaction per placing, under the entrant's lock.
+ * Safe to run every night: a placing that has its XpEvent is skipped.
+ *
+ * @returns {Promise<number>} how many placings it granted XP to
+ */
+export async function repairVanishedShareOwnerXp({ showIds = null } = {}) {
+  const rows = await prisma.userTransaction.findMany({
+    where: { category: payoutCategory, metadata: { path: ['horseGone'], equals: true } },
+    select: { userId: true, metadata: true },
+  });
+  let granted = 0;
+  for (const { userId, metadata } of rows) {
+    const { showId, placement } = metadata ?? {};
+    if (!Number.isInteger(showId) || !Number.isInteger(placement)) {
+      continue;
+    }
+    if (showIds && !showIds.includes(showId)) {
+      continue;
+    }
+    granted += await prisma.$transaction(async tx => {
+      await lockUserRowsTx(tx, [userId]);
+      return (await grantVanishedOwnerXpInTx(tx, showId, userId, placement)) ? 1 : 0;
+    });
+  }
+  return granted;
 }
 
 /** The executor's recovery: one vanished placing, one transaction. */

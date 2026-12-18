@@ -47,6 +47,7 @@ export { backfillQueuedConformationShowHandling } from './services/conformationS
 // route, was retired: q158, Equoria-s6cd0.) Moved out of the controller file in WS4 S4
 // (review M2).
 export { executeClosedShows } from './shows/showExecutionService.mjs';
+export { repairVanishedShareOwnerXp } from './shows/paradeVanishedShare.mjs';
 // Equoria-ehlbj: the owner's quarantined-show tools (diagnose, preview, run). The app
 // layer hands them to the staff routes' port (staff cannot import this module).
 export { testRunQuarantinedShow, runQuarantinedShow } from './shows/showQuarantineResolution.mjs';

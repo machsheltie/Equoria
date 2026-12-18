@@ -202,6 +202,11 @@
   ],
   "cronNamesNotAllRow": [
     {
+      "name": "repairVanishedShareOwnerXp",
+      "files": ["backend/modules/competition/shows/paradeVanishedShare.mjs"],
+      "reason": "Reads the ledger rows of Parade shares paid to a vanished horse's entrant, then writes only that entrant's own XpEvent and User rows (one transaction, that user locked); it changes no other player's rows."
+    },
+    {
       "name": "lockWeeklyTaskPlayerTx",
       "files": ["backend/modules/events/services/weeklyTaskRecorder.mjs"],
       "reason": "Locks the one player's User row (FOR NO KEY UPDATE) that the weekly task recorder is about to write for, as the settlement's top-three finish does for one entrant; it never visits another player's rows."
