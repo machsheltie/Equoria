@@ -1,6 +1,8 @@
 /**
  * Newfoundland pony coat colors (Equoria-ntarr). The bead's targets (game estimates; never shown to
- * players), as shares of all generated horses, in exclusive categories that sum to 100:
+ * players). The old contract rolled them as shares of all horses, with a 1 percent dominant white; the
+ * new contract (Q-DESK-720 B, 2026-12-14) removes the white roll and redistributes its 1 percent
+ * proportionally, so every share below is multiplied by 100 / 99 and the categories sum to 100:
  *   Bay 41%        Standard 20.09, Golden 3.69, Blood 4.92, Copper 3.69, Mahogany 6.56, Honey 2.05, Wild 0
  *   Black 24%      Nonfading 18.48, Fading 5.52
  *   Chestnut 14%   Standard 4.06, Red 4.48, Light 1.54, Golden 0.98, Dark 2.1 + Liver 0.84
@@ -8,8 +10,10 @@
  *   Dun 7%         every dun coat together (Bay Dun, Seal Dun, Grulla, Red Dun)
  *   Roan 7%        every roan coat together (Bay Roan, Seal Brown Roan, Blue Roan, Red Roan and the
  *                  dun-and-roan coats Bay Dun Roan, Red Dun Roan, Grulla Roan)
- *   White 1%       Dominant White
- * Loci are solved in order, each from the horses the earlier ones left: white (W4/w 0.01), gray (G/g
+ *   White 1%       REMOVED: no founder rolls white (old W4/w 0.01 founder roll)
+ * Rolled shares are Bay 41.41, Black 24.24, Chestnut 14.14, Gray 6.06, Dun 7.07, Roan 7.07. The gray,
+ * roan, dun, E and A weights were already conditional on the 99 non-white points, so they are unchanged.
+ * Loci are solved in order, each from the horses the earlier ones left: gray (G/g
  * 6 / 99), roan (Rn/rn 7 / 93; gray hides roan), dun (D/nd2 7 / 86 of the horses that are neither gray
  * nor roan) and then on the 79 remaining points e/e 14 / 79 and a/a 24 / 65 of the non-chestnut horses.
  * Dun shows on every base, so the dun horses and the roan horses each split like the base mix: bay
@@ -81,11 +85,12 @@ const roanNames = [
 ];
 
 // Whole-breed family percents from the bead (Bay includes its seal brown horses).
-const familyPercent = { Bay: 41, Chestnut: 14, Black: 24 };
-const grayPercent = 6;
-const dunPercent = 7;
-const roanPercent = 7;
-const whitePercent = 1;
+// Q-DESK-720 B: the 1 percent white is spread proportionally, so each bead share is multiplied by 100 / 99.
+const redistribute = 100 / 99;
+const familyPercent = { Bay: 41 * redistribute, Chestnut: 14 * redistribute, Black: 24 * redistribute };
+const grayPercent = 6 * redistribute;
+const dunPercent = 7 * redistribute;
+const roanPercent = 7 * redistribute;
 // Base mix of the 79 points left after the overlays: it splits the dun horses and the roan horses.
 const baseMix = { Bay: 41 / 79, Chestnut: 14 / 79, Black: 24 / 79 };
 // Share of the roan horses that are also dun: 7 / 86 (the dun gene rolls on every horse not gray).
@@ -126,7 +131,7 @@ const shadeChecks = [
     family: 'Bay',
     map: 'Bay',
     key,
-    percent: beadShade[name] * bayKept,
+    percent: beadShade[name] * bayKept * redistribute,
     scale: familyPercent.Bay * bayKept,
     tolerance: 0.1,
   })),
@@ -141,7 +146,7 @@ const shadeChecks = [
     family: 'Chestnut',
     map: 'Chestnut',
     key,
-    percent: names.reduce((sum, name) => sum + beadShade[name], 0),
+    percent: names.reduce((sum, name) => sum + beadShade[name], 0) * redistribute,
     scale: familyPercent.Chestnut,
     tolerance: 0.1,
   })),
@@ -153,7 +158,7 @@ const shadeChecks = [
     family: 'Black',
     map: 'Black',
     key,
-    percent: beadShade[name],
+    percent: beadShade[name] * redistribute,
     scale: familyPercent.Black,
     tolerance: 0.1,
   })),
@@ -187,13 +192,12 @@ describe('Newfoundland pony coat colors (Equoria-ntarr)', () => {
   const flags = new Set();
   let categoryMismatches = 0;
   let offList = 0;
-  let whiteWhole = 0;
+  let whiteHorses = 0;
   let grayWhole = 0;
   let roanWhole = 0;
   let dunWhole = 0;
   const dunCounts = new Map();
   const roanCounts = new Map();
-  const whiteNames = new Set();
   const families = Object.fromEntries(Object.keys(inFamily).map(family => [family, { counts: new Map(), horses: 0 }]));
 
   beforeAll(() => {
@@ -214,32 +218,22 @@ describe('Newfoundland pony coat colors (Equoria-ntarr)', () => {
           flags.add(flag);
         }
       }
-      const category = phenotype.isWhite
-        ? 'white'
-        : phenotype.isGrey
-          ? 'gray'
-          : phenotype.isRoan
-            ? 'roan'
-            : dunNames.includes(phenotype.colorName)
-              ? 'dun'
-              : 'plain';
-      const expected = isWhite(genotype)
-        ? 'white'
-        : isGray(genotype)
-          ? 'gray'
-          : isRoan(genotype)
-            ? 'roan'
-            : isDun(genotype)
-              ? 'dun'
-              : 'plain';
+      if (phenotype.isWhite || isWhite(genotype)) {
+        whiteHorses++;
+      }
+      const category = phenotype.isGrey
+        ? 'gray'
+        : phenotype.isRoan
+          ? 'roan'
+          : dunNames.includes(phenotype.colorName)
+            ? 'dun'
+            : 'plain';
+      const expected = isGray(genotype) ? 'gray' : isRoan(genotype) ? 'roan' : isDun(genotype) ? 'dun' : 'plain';
       if (category !== expected) {
         categoryMismatches++;
       }
       if (category === 'plain') {
         counts.set(phenotype.colorName, (counts.get(phenotype.colorName) ?? 0) + 1);
-      }
-      if (category === 'white') {
-        whiteNames.add(phenotype.colorName);
       }
     }
     // Families, shades, dun names and roan names: genotypes from one stream, the horses of each
@@ -253,8 +247,7 @@ describe('Newfoundland pony coat colors (Equoria-ntarr)', () => {
     for (let i = 0; i < familyRolls; i++) {
       const genotype = generateGenotype(profile, familyRng);
       if (isWhite(genotype)) {
-        whiteWhole++;
-        continue;
+        whiteHorses++;
       }
       if (isGray(genotype)) {
         grayWhole++;
@@ -304,13 +297,22 @@ describe('Newfoundland pony coat colors (Equoria-ntarr)', () => {
     expect([...flags]).toEqual([]);
     expect(categoryMismatches).toBe(0);
     expect(offList).toBe(0);
-    expect([...whiteNames]).toEqual(['Dominant White']);
     expect([...dunCounts.keys()].sort()).toEqual([...dunNames].sort());
     expect([...roanCounts.keys()].sort()).toEqual([...roanNames].sort());
   });
 
-  it('rolls white 1, gray 6, roan 7 and dun 7 of all horses', () => {
-    expect(Math.abs((whiteWhole / familyRolls) * 100 - whitePercent)).toBeLessThan(0.05);
+  it('never rolls W4 or a white horse (Q-DESK-720 B) and the white weights total 1', () => {
+    expect(whiteHorses).toBe(0);
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w']);
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 1 });
+    expect(profile.disallowedCombinations).toEqual({});
+    for (const [locus, weights] of Object.entries(profile.alleleWeights)) {
+      const total = Object.values(weights).reduce((sum, value) => sum + value, 0);
+      expect([locus, Math.abs(total - 1) < 1e-9]).toEqual([locus, true]);
+    }
+  });
+
+  it('rolls gray 6.06, roan 7.07 and dun 7.07 of all horses', () => {
     expect(Math.abs((grayWhole / familyRolls) * 100 - grayPercent)).toBeLessThan(0.1);
     expect(Math.abs((roanWhole / familyRolls) * 100 - roanPercent)).toBeLessThan(0.1);
     expect(Math.abs((dunWhole / familyRolls) * 100 - dunPercent)).toBeLessThan(0.1);
@@ -389,18 +391,17 @@ describe('Newfoundland pony coat colors (Equoria-ntarr)', () => {
     }
   });
 
-  it('keeps the seed file to base color, gray, roan, dun and one-copy white, with At and no cream or pinto', () => {
-    const open = ['E_Extension', 'A_Agouti', 'G_Gray', 'D_Dun', 'Rn_Roan', 'W_DominantWhite'];
+  it('keeps the seed file to base color, gray, roan and dun with no white, with At and no cream or pinto', () => {
+    const open = ['E_Extension', 'A_Agouti', 'G_Gray', 'D_Dun', 'Rn_Roan'];
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
       if (!open.includes(locus)) {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
-    expect(profile.disallowedCombinations).toEqual({ W_DominantWhite: ['W4/W4'] });
+    expect(profile.disallowedCombinations).toEqual({});
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
-    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W4/w']);
     expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['D/nd2', 'nd2/nd2']);

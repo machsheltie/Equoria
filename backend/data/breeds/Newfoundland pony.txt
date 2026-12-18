@@ -1,24 +1,28 @@
 -- Equoria-ntarr. Newfoundland pony: the Canadian native pony, kept and protected through provincial
 -- conservation arrangements. The registry and conservancy accept bay, black, brown, chestnut, dun, gray,
 -- roan and white, and describe dense seasonal coats and hard hooves. The bead's odds (Bay 41, Black 24,
--- Chestnut 14, Gray 6, Dun 7, Roan 7, White 1; they total 100, so no unknown share and nothing is
--- spread) are game estimates, never observations, and are never shown to players. The research says
--- seasonal lightening and registered white do not establish the genetic variant behind them; the bead
--- still sets White 1 percent, so it is rolled as the game's one-copy dominant white (W4/w 0.01, hides
--- every other coat), a documented assumption.
+-- Chestnut 14, Gray 6, Dun 7, Roan 7, White 1) are game estimates, never observations, and are never
+-- shown to players. The research says seasonal lightening and registered white do not establish the
+-- genetic variant behind them, so the dominant-white founder roll (W4/w 0.01) is removed (owner ruling
+-- Q-DESK-720 B, 2026-12-14: remove the unsupported dominant-white founder roll pending breed evidence,
+-- redistribute the 1 percent proportionally, preserve existing horses). No founder rolls white now; the
+-- other six families share the 100 points in proportion: Bay 41.41, Black 24.24, Chestnut 14.14, Gray
+-- 6.06, Dun 7.07, Roan 7.07 (each was 41, 24, 14, 6, 7, 7 of the old 99 non-white points plus 1 white).
+-- The gray, roan, dun, E and A weights below were already conditional shares of the 99 non-white
+-- points, so they are unchanged and now apply to every founder. Horses already born are not touched.
 --
 -- Loci roll independently and are solved in this order, each from the horses the earlier ones left:
--- white (W4/w 0.01), gray (G/g 0.0606 = 6 / 99; gray hides roan and dun), roan (Rn/rn 0.0753 = 7 / 93),
+-- gray (G/g 0.0606 = 6 / 99; gray hides roan and dun), roan (Rn/rn 0.0753 = 7 / 93),
 -- dun (D/nd2 0.0814 = 7 / 86 of the horses that are neither gray nor roan) and then the E locus (e/e
 -- 0.1772 = 14 / 79, the chestnut family) and the A locus (a/a 0.3692 = 24 / 65 of the non-chestnut
 -- horses, the black family). Roan and dun roll independently, so a horse with both is counted as roan
 -- (the dun on a roan horse is not a separate share, Q-DESK-718): Bay Dun Roan, Red Dun Roan and Grulla Roan are
 -- roan coats and are inside the roan 7, and a Seal Dun that is also roan is Seal Brown Roan. Dun shows
 -- on every base (Bay Dun, Seal Dun, Grulla, Red Dun). Only the heterozygous genotype of gray, roan,
--- dun and white is in the starting list; breeding keeps any non-lethal genotype whose alleles both
+-- and dun is in the starting list; breeding keeps any non-lethal genotype whose alleles both
 -- belong to the breed, so two gray parents can foal a G/G, two roans an Rn/Rn and two duns a D/D
--- (ordinary coats; this seed file does not rule them out). W4/W4 is disallowed as in the other W4
--- breeds. The E/e : E/E split (0.4 : 0.4228) and the A/A : A/a split before seal brown are not in the
+-- (ordinary coats; this seed file does not rule them out). W4 is not in the breed, so no white coat
+-- is foaled. The E/e : E/E split (0.4 : 0.4228) and the A/A : A/a split before seal brown are not in the
 -- bead; documented default: A/A and A/a equal among the non-black horses.
 --
 -- Seal brown (Q-DESK-672, Equoria-2raf5): 20 percent of the A copies are At. Before the split the A
@@ -30,7 +34,7 @@
 -- brown coats take the remaining 4.92 points as seven equal shades. Modifiers on the seal brown base
 -- have their own names: dun on At/At or At/a is Seal Dun (counted in the dun family, about 0.44 of the
 -- 7 dun points) and roan on it is Seal Brown Roan (counted in the roan family, about 0.44 of the 7 roan
--- points); gray and white hide the base coat. No cream, tobiano, silver, champagne, leopard complex,
+-- points); gray hides the base coat. No cream, tobiano, silver, champagne, leopard complex,
 -- frame overo, sabino or splash, so no palomino, buckskin, smoky black, pinto or other coat the bead
 -- does not list can roll. The bead gives no dun or roan shade split and each is read by the base coat
 -- underneath, so each dun and roan coat has one shade.
@@ -54,7 +58,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Ch_Champagne": ["n/n"],
     "G_Gray": ["g/g", "G/g"],
     "Rn_Roan": ["rn/rn", "Rn/rn"],
-    "W_DominantWhite": ["w/w", "W4/w"],
+    "W_DominantWhite": ["w/w"],
     "TO_Tobiano": ["to/to"],
     "O_FrameOvero": ["n/n"],
     "SB1_Sabino1": ["n/n"],
@@ -66,9 +70,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Prl_Pearl": ["n/n"],
     "BR1_Brindle1": ["n/n"]
   },
-  "disallowedCombinations": {
-    "W_DominantWhite": ["W4/W4"]
-  },
+  "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"e/e": 0.1772, "E/e": 0.4, "E/E": 0.4228},
     "A_Agouti": {"A/A": 0.2019, "A/At": 0.1009, "At/At": 0.0126, "A/a": 0.2523, "At/a": 0.0631, "a/a": 0.3692},
@@ -78,7 +80,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 0.9394, "G/g": 0.0606},
     "Rn_Roan": {"rn/rn": 0.9247, "Rn/rn": 0.0753},
-    "W_DominantWhite": {"w/w": 0.99, "W4/w": 0.01},
+    "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
     "SB1_Sabino1": {"n/n": 1.0},
