@@ -11,6 +11,12 @@ import logger from '../utils/logger.mjs';
 import { requestLogger, errorRequestLogger, maskSensitiveQueryInUrl } from '../middleware/requestLogger.mjs';
 import errorHandler from '../middleware/errorHandler.mjs';
 import { createNotFoundHandler } from '../middleware/notFoundHandler.mjs';
+import { EventEmitter } from 'events';
+import { query } from 'express-validator';
+import { handleValidationErrors, sanitizeRequestData } from '../middleware/validationErrorHandler.mjs';
+import { requestBodySecurityErrorHandler } from '../middleware/requestBodySecurity/wiring.mjs';
+import { RequestBodySecurityError } from '../middleware/requestBodySecurity/errors.mjs';
+import { createResourceManagementMiddleware, requestTimeoutMiddleware } from '../middleware/resourceManagement.mjs';
 
 const tokenValue = 'abc123';
 const verifyUrl = `/api/v1/auth/verify-email?token=${tokenValue}`;
@@ -95,11 +101,107 @@ describe('logged request addresses mask token-like query values (Equoria-80ot6)'
     expectMasked();
   });
 
-  it('404 handler log masks the token', () => {
-    const lines = [];
-    const handler = createNotFoundHandler({ spaHtml: null, logger: { warn: m => lines.push(m) } });
+  it('404 handler log masks the token (real logger chain)', () => {
+    const handler = createNotFoundHandler({ spaHtml: null, logger });
     handler(buildReq(verifyUrl), buildRes());
-    expect(lines.join('\n')).not.toContain(tokenValue);
-    expect(lines.join('\n')).toContain(maskedVerifyUrl);
+    expectMasked();
+  });
+
+  it('validation failure log masks the token', async () => {
+    const req = { ...buildReq(verifyUrl), query: { page: 'notANumber' } };
+    await query('page').isInt().run(req);
+    handleValidationErrors(req, buildRes(), () => {});
+    expectMasked();
+  });
+
+  it('sanitization debug log masks the token', async () => {
+    const previousLevel = logger.level;
+    logger.level = 'debug';
+    try {
+      const req = { ...buildReq(verifyUrl), query: { page: '2' } };
+      await query('page').isInt().run(req);
+      sanitizeRequestData(req, buildRes(), () => {});
+      expectMasked();
+    } finally {
+      logger.level = previousLevel;
+    }
+  });
+
+  it('request body security rejection log masks the token', () => {
+    requestBodySecurityErrorHandler(
+      new RequestBodySecurityError('bad body'),
+      buildReq(verifyUrl),
+      buildRes(),
+      () => {},
+    );
+    expectMasked();
+  });
+
+  describe('resource management logs', () => {
+    const buildEmitterReq = () => {
+      const req = new EventEmitter();
+      Object.assign(req, buildReq(verifyUrl), { headers: {} });
+      return req;
+    };
+    const buildEmitterRes = () => {
+      const res = new EventEmitter();
+      Object.assign(res, buildRes(), {
+        setHeader() {},
+      });
+      return res;
+    };
+
+    it('slow request warning masks the token', () => {
+      const middleware = createResourceManagementMiddleware({ performanceThreshold: -1 });
+      const req = buildEmitterReq();
+      const res = buildEmitterRes();
+      middleware(req, res, () => {});
+      res.emit('finish');
+      expect(capturedLines.join('\n')).toContain('Slow request detected');
+      expectMasked();
+    });
+
+    it('high memory warning masks the token', () => {
+      const middleware = createResourceManagementMiddleware({
+        performanceThreshold: 1e12,
+        memoryThreshold: -1e12,
+      });
+      const req = buildEmitterReq();
+      const res = buildEmitterRes();
+      middleware(req, res, () => {});
+      res.emit('finish');
+      expect(capturedLines.join('\n')).toContain('High memory usage');
+      expectMasked();
+    });
+
+    it('performance metrics debug log masks the token', () => {
+      const previousLevel = logger.level;
+      logger.level = 'debug';
+      try {
+        const middleware = createResourceManagementMiddleware({
+          performanceThreshold: 1e12,
+          logResourceUsage: true,
+        });
+        const req = buildEmitterReq();
+        const res = buildEmitterRes();
+        middleware(req, res, () => {});
+        res.emit('finish');
+        expect(capturedLines.join('\n')).toContain('Request completed');
+        expectMasked();
+      } finally {
+        logger.level = previousLevel;
+      }
+    });
+
+    it('timeout warning masks the token', async () => {
+      const middleware = requestTimeoutMiddleware(5);
+      const req = buildEmitterReq();
+      const res = buildEmitterRes();
+      middleware(req, res, () => {});
+      await new Promise(resolve => setTimeout(resolve, 60));
+      res.emit('finish');
+      expect(capturedLines.join('\n')).toContain('Request timeout');
+      expectMasked();
+    });
   });
 });

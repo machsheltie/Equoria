@@ -241,7 +241,7 @@ export function createResourceManagementMiddleware(options = {}) {
           const metrics = {
             requestId,
             method: req.method,
-            url: req.url,
+            url: maskSensitiveQueryInUrl(req.url),
             statusCode: res.statusCode,
             duration: Math.round(duration * 100) / 100,
             memoryDelta,
@@ -251,13 +251,13 @@ export function createResourceManagementMiddleware(options = {}) {
           // Check for performance issues
           if (duration > config.performanceThreshold) {
             logger.warn(
-              `[ResourceManagement] Slow request detected: ${req.method} ${req.url} took ${Math.round(duration)}ms`,
+              `[ResourceManagement] Slow request detected: ${req.method} ${maskSensitiveQueryInUrl(req.url)} took ${Math.round(duration)}ms`,
             );
           }
 
           if (memoryDelta && memoryDelta.heapUsed > config.memoryThreshold) {
             logger.warn(
-              `[ResourceManagement] High memory usage: ${req.method} ${req.url} used ${Math.round(memoryDelta.heapUsed / 1024 / 1024)}MB`,
+              `[ResourceManagement] High memory usage: ${req.method} ${maskSensitiveQueryInUrl(req.url)} used ${Math.round(memoryDelta.heapUsed / 1024 / 1024)}MB`,
             );
           }
 
