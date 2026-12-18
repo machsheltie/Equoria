@@ -116,10 +116,13 @@ describe('Novokirghiz rare Buckskin (Equoria-1joja)', () => {
     expect(nameOf({ Cr_Cream: 'n/Cr', D_Dun: 'D/nd1' })).toBe('Seal Brown Dunskin');
   });
 
-  it('gives Palomino, Buckskin and Smoky Black their own shade sets', () => {
-    for (const color of ['Palomino', 'Buckskin', 'Smoky Black']) {
+  it('gives Palomino and Buckskin their own shade sets and pins Smoky Black to its one ruled shade', () => {
+    // Owner ruling Q-DESK-804..810 (2026-12-15, memory equoria-coat-shade-names-rulings-1215): Smoky Black has one
+    // shade, Standard. Old contract (Equoria-1joja): Smoky Black had more than one shade. Pinned to the real key.
+    for (const color of ['Palomino', 'Buckskin']) {
       expect(Object.keys(profile.shadeBias[color]).length).toBeGreaterThan(1);
     }
+    expect(Object.keys(profile.shadeBias['Smoky Black'])).toEqual(['standard']);
   });
 
   it('adds no other white, dilution or dun change and leaves the plain coat weights alone', () => {
