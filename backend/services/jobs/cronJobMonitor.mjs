@@ -2,6 +2,7 @@ import prisma from '../../../packages/database/prismaClient.mjs';
 import logger from '../../utils/logger.mjs';
 import { withAdmission, withAdvisoryLock } from '../../utils/cronLock.mjs';
 import { cronJobRegistry } from './index.mjs';
+import { expectedIntervalMs, alertThresholdForIntervalMs } from './cronSchedule.mjs';
 import { admitJobRunTx } from '../../modules/staff/index.mjs';
 
 /**
@@ -83,6 +84,20 @@ export const staleAlertThresholdMs = 25 * 60 * 60 * 1000;
  */
 export const jobStalenessMs = Object.freeze(
   Object.fromEntries(cronJobRegistry.map(job => [job.jobName, job.staleAfterMs])),
+);
+
+/**
+ * Equoria-ahmau: per-job alert thresholds, derived from each registered job's
+ * own schedule (interval + grace). Same registry source as jobStalenessMs, so a
+ * job cannot be registered without a rhythm: an unreadable schedule throws here.
+ */
+export const jobAlertThresholdMs = Object.freeze(
+  Object.fromEntries(
+    cronJobRegistry.map(job => [
+      job.jobName,
+      alertThresholdForIntervalMs(expectedIntervalMs(job.schedule)),
+    ]),
+  ),
 );
 
 const defaultStalenessMs = 30 * 60 * 60 * 1000;
@@ -325,6 +340,14 @@ export class CronJobMonitor {
   }
 
   /**
+   * Equoria-ahmau: how long this job may stay silent before it alerts. A job the
+   * registry does not know keeps the daily default (staleAlertThresholdMs).
+   */
+  alertThresholdMsFor(jobName) {
+    return jobAlertThresholdMs[jobName] ?? staleAlertThresholdMs;
+  }
+
+  /**
    * Equoria-304a: Evaluate the health snapshot for stale jobs and fire a
    * debounced operational alert when any job has been stale for > 25h.
    *
@@ -345,12 +368,12 @@ export class CronJobMonitor {
     const nowMs = now.getTime();
     const toAlert = [];
     for (const [jobName, block] of Object.entries(health.jobs)) {
-      // Fire only when this job has been stale longer than the 25h alert
-      // threshold (independent of the per-job staleness flag, which uses 30h
-      // for daily jobs).
+      // Fire only when this job is overdue by its own rhythm plus grace
+      // (Equoria-ahmau; 25h for a daily job), independent of the per-job
+      // staleness flag.
       const finishedAtMs = block.lastFinishedAt ? new Date(block.lastFinishedAt).getTime() : null;
       const staleForMs = finishedAtMs === null ? Infinity : nowMs - finishedAtMs;
-      if (staleForMs <= staleAlertThresholdMs) {
+      if (staleForMs <= this.alertThresholdMsFor(jobName)) {
         continue;
       }
 
@@ -363,6 +386,7 @@ export class CronJobMonitor {
       toAlert.push({
         jobName,
         lastFinishedAt: block.lastFinishedAt,
+        thresholdHours: Math.round(this.alertThresholdMsFor(jobName) / (60 * 60 * 1000)),
         status: block.status,
         staleForHours: Number.isFinite(staleForMs)
           ? Math.round(staleForMs / (60 * 60 * 1000))
@@ -376,14 +400,13 @@ export class CronJobMonitor {
 
     try {
       logger.error(
-        `[CronJobMonitor.evaluateStaleAlerts] Stale cron jobs (>25h): ${toAlert
+        `[CronJobMonitor.evaluateStaleAlerts] Stale cron jobs (overdue by their own rhythm): ${toAlert
           .map(j => `${j.jobName}(${j.staleForHours}h)`)
           .join(', ')}`,
         {
           alertType: 'cronStaleHeartbeat',
           eventType: 'operational',
           count: toAlert.length,
-          thresholdHours: Math.round(staleAlertThresholdMs / (60 * 60 * 1000)),
           jobs: toAlert,
         },
       );
