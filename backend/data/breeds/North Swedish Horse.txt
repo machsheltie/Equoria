@@ -1,3 +1,11 @@
+-- Equoria-eku31 (Dot's color audit 2026-12-12; Q-DESK-681 A): progressive Grey added, G/g 0.005 (about 1 founder in 200,
+-- a game estimate, never shown to players; g/g 0.995). Evidence is purebred: the breed's own approved breeding programme
+-- (Foreningen Nordsvenska Hasten, 2019, standard and 3.30) allows bleaching grey when the colour can be traced to the
+-- Norwegian "blue colour" line, which is a line inside the registered breed, and NordGen lists grey in the breed. No rate
+-- is published, so Grey is the rare default. Every other weight, shade table and marking is unchanged, so the other
+-- colours keep their odds among the non-grey horses (each whole-breed share is the old share times 0.995). The old
+-- paragraph below that says "no gray here" is the contract before this bead. The Norwegian "blue" name is not Blue Roan;
+-- no Roan is added and nothing is taken from the separate cold-blooded trotter.
 -- Equoria-hxur5. North Swedish Horse (Nordsvensk Brukshast): the Swedish cold-blooded working horse
 -- (forestry, farm work and driving), kept by the Foreningen Nordsvenska Hasten breeding plan; the
 -- lighter Scandinavian cold-blooded trotter is a separate breed. The breeding plan lists bay, seal
@@ -52,7 +60,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "D_Dun": ["nd2/nd2", "D/nd2"],
     "Z_Silver": ["n/n"],
     "Ch_Champagne": ["n/n"],
-    "G_Gray": ["g/g"],
+    "G_Gray": ["g/g", "G/g"],
     "Rn_Roan": ["rn/rn"],
     "W_DominantWhite": ["w/w"],
     "TO_Tobiano": ["to/to"],
@@ -74,7 +82,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "D_Dun": {"nd2/nd2": 0.96, "D/nd2": 0.04},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
-    "G_Gray": {"g/g": 1.0},
+    "G_Gray": {"g/g": 0.995, "G/g": 0.005},
     "Rn_Roan": {"rn/rn": 1.0},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},

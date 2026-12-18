@@ -95,6 +95,11 @@ describe('North Swedish Horse in the real database (Equoria-hxur5)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
+  it('stores rare progressive Grey (Equoria-eku31): G/g 0.005 beside g/g 0.995', () => {
+    expect(row.breedGeneticProfile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
+    expect(row.breedGeneticProfile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.995, 'G/g': 0.005 });
+  });
+
   it('defaults to Harness Racing, and a new horse of the breed is born with that discipline', () => {
     expect(row.defaultTrait).toBe('Harness Racing');
     expect(breedDefaultDiscipline(row)).toBe('Harness Racing');
