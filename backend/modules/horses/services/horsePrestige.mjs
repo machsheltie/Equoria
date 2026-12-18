@@ -276,18 +276,26 @@ export async function horsePrestigeByDiscipline(horseId, client = prisma) {
  *     discipline: string, placement: number, prestigeAwarded: number, settledAt: Date }> }>}
  */
 export async function getHorsePrestigeRecord(horseId, client = prisma) {
-  const [total, byType, shows] = await Promise.all([
-    computeHorsePrestige(horseId, client),
-    horsePrestigeByDiscipline(horseId, client),
-    client.$queryRaw`
+  // One snapshot for all three reads: a Prestige row committed between them (a show
+  // settling) is seen by all of them or by none, so the total always equals the sum of
+  // the per-type totals and of the listed shows. A caller already inside a transaction
+  // keeps its own snapshot.
+  const read = async db => {
+    const total = await computeHorsePrestige(horseId, db);
+    const byType = await horsePrestigeByDiscipline(horseId, db);
+    const shows = await db.$queryRaw`
       SELECT e."showId", s."name" AS "showName", e."showType", e."discipline",
              e."placement", e."prestigeAwarded", e."settledAt"
       FROM "horse_prestige_events" e
       LEFT JOIN "shows" s ON s."id" = e."showId"
       WHERE e."horseId" = ${horseId} AND e."prestigeAwarded" > 0
-      ORDER BY e."settledAt" DESC, e."id" DESC`,
-  ]);
-  return { total, byType: byType.filter(t => t.prestige > 0), shows };
+      ORDER BY e."settledAt" DESC, e."id" DESC`;
+    return { total, byType: byType.filter(t => t.prestige > 0), shows };
+  };
+  if (typeof client.$transaction !== 'function') {
+    return read(client);
+  }
+  return client.$transaction(read, { isolationLevel: 'RepeatableRead' });
 }
 
 /**

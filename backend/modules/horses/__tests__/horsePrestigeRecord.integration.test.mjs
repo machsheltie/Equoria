@@ -19,7 +19,7 @@ import config from '../../../config/config.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
-import { recordHorsePrestigeTx } from '../services/horsePrestige.mjs';
+import { recordHorsePrestigeTx, getHorsePrestigeRecord } from '../services/horsePrestige.mjs';
 
 const prefix = 'TestFixture-2eylq';
 const tag = () => randomBytes(4).toString('hex');
@@ -204,5 +204,57 @@ describe('GET /horses/:horseId/prestige (real DB)', () => {
     const horse = await makeHorse(owner.id);
     const res = await request(app).get(`/api/v1/horses/${horse.id}/prestige`).set('Origin', 'http://localhost:3000');
     expect(res.status).toBe(401);
+  });
+});
+
+describe('getHorsePrestigeRecord reads one snapshot (Equoria-2eylq, Codex qrkmj-r13)', () => {
+  // The real Prisma client, with one hook: after a record's first ledger read has been
+  // issued and before its second one runs, another connection commits one more Prestige
+  // row, as a show settling would. Reads made through a transaction get the same hook on
+  // the transaction's own client, so every read still runs on the real database.
+  function clientWithWriteAfterFirstRead(onFirstRead) {
+    let reads = 0;
+    const hooked = db =>
+      new Proxy(db, {
+        get(target, prop) {
+          if (prop !== '$queryRaw') {
+            return Reflect.get(target, prop).bind?.(target) ?? Reflect.get(target, prop);
+          }
+          return async (...args) => {
+            reads += 1;
+            if (reads === 2) {
+              await onFirstRead();
+            }
+            return target.$queryRaw(...args);
+          };
+        },
+      });
+    return new Proxy(prisma, {
+      get(target, prop) {
+        if (prop === '$transaction') {
+          return (fn, options) => target.$transaction(tx => fn(hooked(tx)), options);
+        }
+        return hooked(target)[prop];
+      },
+    });
+  }
+
+  it('a Prestige row committed between the three reads is seen by none of them', async () => {
+    const horse = await makeHorse(owner.id);
+    await settle(horse, await makeShow('Dressage', `${prefix}-snap-a`), 1, 5, new Date('2026-12-20T12:00:00Z'));
+    const lateShow = await makeShow('Show Jumping', `${prefix}-snap-late`);
+    const client = clientWithWriteAfterFirstRead(() => settle(horse, lateShow, 1, 5, new Date('2026-12-21T12:00:00Z')));
+
+    const record = await getHorsePrestigeRecord(horse.id, client);
+
+    expect(record.total).toBe(10);
+    expect(record.byType.reduce((sum, t) => sum + t.prestige, 0)).toBe(record.total);
+    expect(record.shows.reduce((sum, s) => sum + s.prestigeAwarded, 0)).toBe(record.total);
+    expect(record.shows.map(s => s.showName)).toEqual([`${prefix}-snap-a`]);
+    // The late row is committed: the next read sees it, in all three parts.
+    const next = await getHorsePrestigeRecord(horse.id);
+    expect(next.total).toBeGreaterThan(record.total);
+    expect(next.byType.reduce((sum, t) => sum + t.prestige, 0)).toBe(next.total);
+    expect(next.shows).toHaveLength(2);
   });
 });
