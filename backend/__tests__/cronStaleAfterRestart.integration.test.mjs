@@ -95,4 +95,52 @@ describe('Equoria-ykxd6: stale-job alerts after a restart', () => {
     });
     expect(await healthAfterRestart(monitor)).toBe(false);
   });
+
+  it('still alerts when the newest rows are errors and skips (last success 8 days ago, outside the recent-runs window)', async () => {
+    await prisma.cronRunLog.deleteMany({ where: { jobName: JOB } });
+    await recordRunFinishedAt(new Date(NOW.getTime() - 8 * dayMs));
+    const failing = ['error', 'error', 'error', 'skipped-held', 'skipped-locked', 'error'];
+    for (const [i, status] of failing.entries()) {
+      const finishedAt = new Date(NOW.getTime() - (i + 1) * hourMs);
+      const row = await prisma.cronRunLog.create({
+        data: {
+          jobName: JOB,
+          startedAt: new Date(finishedAt.getTime() - 1000),
+          finishedAt,
+          status,
+          errorMessage: status === 'error' ? 'boom' : null,
+        },
+      });
+      createdIds.push(row.id);
+    }
+    const monitor = new CronJobMonitor();
+    expect(await healthAfterRestart(monitor)).toBe(true);
+  });
+
+  it('an in-process error does not count as a finish (DB success 8 days ago, error 1 hour ago)', async () => {
+    await prisma.cronRunLog.deleteMany({ where: { jobName: JOB } });
+    await recordRunFinishedAt(new Date(NOW.getTime() - 8 * dayMs));
+    const monitor = new CronJobMonitor();
+    monitor.recordHeartbeat(JOB, {
+      startedAt: new Date(NOW.getTime() - hourMs - 1000),
+      finishedAt: new Date(NOW.getTime() - hourMs),
+      status: 'error',
+      error: 'boom',
+    });
+    expect(await healthAfterRestart(monitor)).toBe(true);
+  });
+
+  it('says the run history could not be read when the CronRunLog read fails', async () => {
+    await prisma.cronRunLog.deleteMany({ where: { jobName: JOB } });
+    const monitor = new CronJobMonitor();
+    // recentRunsLimit 'many' is rejected by Prisma (take must be an integer): a real read failure.
+    const health = await monitor.getHealthWithHistory([JOB], { now: NOW, recentRunsLimit: 'many' });
+    expect(health.historyUnreadable).toBe(true);
+    // getHealthWithHistory already alerted and set the debounce; clear it to read the alert payload.
+    monitor.staleAlertState.delete(JOB);
+    const alerted = monitor.evaluateStaleAlerts(health, NOW);
+    expect(alerted).toHaveLength(1);
+    expect(alerted[0].jobName).toBe(JOB);
+    expect(alerted[0].historyUnreadable).toBe(true);
+  });
 });

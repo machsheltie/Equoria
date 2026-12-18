@@ -103,20 +103,19 @@ export const jobAlertThresholdMs = Object.freeze(
 const defaultStalenessMs = 30 * 60 * 60 * 1000;
 
 /**
- * Equoria-ykxd6: the newest finish time (ms) known for a job: this process's
- * heartbeat or any CronRunLog row in the snapshot's recentRuns. null when the job
- * has no recorded finish at all.
+ * Equoria-ykxd6: newest SUCCESSFUL finish (ms): this process's heartbeat if it
+ * succeeded, or block.lastSuccessAt. Errors and skips are not finishes. null if none.
  *
  * @param {Object} block - one job's entry from getHealth()/getHealthWithHistory()
  * @returns {number|null}
  */
 function latestFinishedMs(block) {
-  let latest = block.lastFinishedAt ? new Date(block.lastFinishedAt).getTime() : null;
-  for (const run of block.recentRuns ?? []) {
-    if (!run.finishedAt) {
-      continue;
-    }
-    const ms = new Date(run.finishedAt).getTime();
+  let latest = null;
+  if (block.status === 'success' && block.lastFinishedAt) {
+    latest = new Date(block.lastFinishedAt).getTime();
+  }
+  if (block.lastSuccessAt) {
+    const ms = new Date(block.lastSuccessAt).getTime();
     if (latest === null || ms > latest) {
       latest = ms;
     }
@@ -416,6 +415,8 @@ export class CronJobMonitor {
         staleForHours: Number.isFinite(staleForMs)
           ? Math.round(staleForMs / (60 * 60 * 1000))
           : null,
+        // Equoria-ykxd6: "never ran" may be a read failure; say so in the alert.
+        historyUnreadable: health.historyUnreadable === true,
       });
     }
 
@@ -423,16 +424,18 @@ export class CronJobMonitor {
       return [];
     }
 
+    const historyNote = health.historyUnreadable === true ? ' (run history unreadable)' : '';
     try {
       logger.error(
         `[CronJobMonitor.evaluateStaleAlerts] Stale cron jobs (overdue by their own rhythm): ${toAlert
           .map(j => `${j.jobName}(${j.staleForHours}h)`)
-          .join(', ')}`,
+          .join(', ')}${historyNote}`,
         {
           alertType: 'cronStaleHeartbeat',
           eventType: 'operational',
           count: toAlert.length,
           jobs: toAlert,
+          historyUnreadable: health.historyUnreadable === true,
         },
       );
     } catch (err) {
@@ -558,19 +561,32 @@ export class CronJobMonitor {
           startedAt: toIsoStringSafe(r.startedAt),
           finishedAt: toIsoStringSafe(r.finishedAt),
         }));
+        // Equoria-ykxd6: recentRuns may be all errors/skips; look back with one
+        // bounded query (same (jobName, startedAt) index) when no success is in it.
+        const newestSuccess = rows.find(r => r.status === 'success');
+        const lastSuccess =
+          newestSuccess ??
+          (await prisma.cronRunLog.findFirst({
+            where: { jobName, status: 'success' },
+            orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+            select: { finishedAt: true },
+          }));
+        base.jobs[jobName].lastSuccessAt = toIsoStringSafe(lastSuccess?.finishedAt ?? null);
       }
     } catch (err) {
       logger.warn(
         `[CronJobMonitor.getHealthWithHistory] CronRunLog read failed: ${err?.message ?? err}`,
       );
+      base.historyUnreadable = true;
       for (const jobName of Object.keys(base.jobs)) {
         base.jobs[jobName].recentRuns = [];
+        base.jobs[jobName].lastSuccessAt = null;
       }
     }
     // Equoria-304a: evaluate stale-heartbeat alerts on every /health poll.
     // Debounced internally — bounded emit rate even under poll storms.
-    // Equoria-ykxd6: runs after the CronRunLog read so recentRuns can supply
-    // the last finish for jobs that have not run in this process yet.
+    // Equoria-ykxd6: runs after the CronRunLog read so lastSuccessAt can supply
+    // the last successful finish for jobs that have not run in this process yet.
     this.evaluateStaleAlerts(base, now);
     return base;
   }
