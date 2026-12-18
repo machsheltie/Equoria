@@ -253,15 +253,11 @@ describe('feedHorse service — stat-boost integration (real DB)', () => {
   it('a roll aimed at the old boldness slot raises one of the ten stats and never boldness (Equoria-10u77.4)', async () => {
     const select = Object.fromEntries(expectedStats.map(k => [k, true]));
     const before = await prisma.horse.findUnique({ where: { id: horseId }, select });
-    // The numeric boldness stat is no longer a Horse field (Equoria-3z7ew): read the stored column raw.
-    const storedBoldness = async () =>
-      (await prisma.$queryRaw`SELECT "boldness" FROM "horses" WHERE "id" = ${horseId}`)[0].boldness;
-    const boldnessBefore = await storedBoldness();
+    // Old contract (Equoria-3z7ew phase A): the stored boldness column was read raw to prove it never rose; phase B drops it.
     // Old 11-stat pool: boldness sat at index 7, so 7.5 / 11 selected it.
     const result = await feedHorse({ userId, horseId, rng: seqRng([0.01, 7.5 / 11]) });
     expect(expectedStats).toContain(result.statBoost.stat);
     const after = await prisma.horse.findUnique({ where: { id: horseId }, select });
-    expect(await storedBoldness()).toBe(boldnessBefore);
     const raised = expectedStats.filter(k => after[k] === before[k] + 1);
     expect(raised).toEqual([result.statBoost.stat]);
   });

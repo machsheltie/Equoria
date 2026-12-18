@@ -51,20 +51,12 @@ async function allocate(statName) {
     .send({ statName });
 }
 
-// The numeric boldness stat is no longer a Horse field (Equoria-3z7ew), so the stored column is read
-// with raw SQL: it proves an allocation never raises the retired stat.
-const storedBoldness = async id => {
-  const rows = await prisma.$queryRaw`SELECT "boldness" FROM "horses" WHERE "id" = ${id}`;
-  return rows[0].boldness;
-};
-
-const snapshot = async () => ({
-  ...(await prisma.horse.findUnique({
+// Old contract (Equoria-3z7ew phase A): the stored boldness column was read by raw SQL to prove it never rose. Phase B drops the column (ruling CHAT-1208-TEN-STAT, bead acceptance), so only the ten-stat result is asserted.
+const snapshot = async () =>
+  prisma.horse.findUnique({
     where: { id: horse.id },
     select: { availableStatPoints: true, ...Object.fromEntries(tenStats.map(k => [k, true])) },
-  })),
-  boldness: await storedBoldness(horse.id),
-});
+  });
 
 beforeAll(async () => {
   cleanup.add(() => prisma.horse.deleteMany({ where: { id: horse.id } }), 'horse');
@@ -131,7 +123,6 @@ describe('allocate-stat for the ten active stats is unchanged', () => {
       const after = await snapshot();
       expect(after[stat]).toBe(before[stat] + 1);
       expect(after.availableStatPoints).toBe(before.availableStatPoints - 1);
-      expect(after.boldness).toBe(before.boldness);
     });
   }
 });

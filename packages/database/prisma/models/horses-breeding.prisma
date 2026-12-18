@@ -59,20 +59,16 @@ model Horse {
   strength                Int                   @default(0)
   speed                   Int                   @default(0)
   agility                 Int                   @default(0)
-  // Retired (owner ruling 2026-12-08, CHAT-1208-TEN-STAT; Equoria-10u77.2, deploy 1): a horse
-  // has ten stats. The numeric "endurance" stat is no longer modeled (Endurance stays a
-  // discipline), so Prisma names it in no SELECT, RETURNING or INSERT column list. The physical
-  // "horses"."endurance" column (Int NOT NULL DEFAULT 0) stays, with every stored value, until the
-  // follow-up deploy drops it (two-deploy rule, docs/migration-deploy-checklist.md).
+  // Retired (owner ruling 2026-12-08, CHAT-1208-TEN-STAT; Equoria-10u77.2, Equoria-3z7ew): a horse
+  // has ten stats. The numeric "endurance" stat is gone (Endurance stays a discipline); the
+  // "horses"."endurance" column was dropped by migration 20261221960000_drop_horse_endurance_boldness.
   intelligence            Int                   @default(0)
   /// Additional competition stats
   stamina                 Int                   @default(0)
   balance                 Int                   @default(0)
-  // Retired (owner ruling 2026-12-08, CHAT-1208-TEN-STAT; Equoria-3z7ew, phase A): the numeric
-  // "boldness" stat is no longer modeled either (Bold stays a temperament), so Prisma names it in
-  // no SELECT, RETURNING or INSERT column list. The physical "horses"."boldness" column (Int NOT
-  // NULL DEFAULT 0) stays, with every stored value, until the follow-up migration drops it
-  // together with "endurance" (two-deploy rule, docs/migration-deploy-checklist.md).
+  // Retired (owner ruling 2026-12-08, CHAT-1208-TEN-STAT; Equoria-3z7ew): the numeric "boldness"
+  // stat is gone too (Bold stays a temperament); the "horses"."boldness" column was dropped by the
+  // same migration. The old per-horse values are backed up in the vault, not kept in the database.
   flexibility             Int                   @default(0)
   obedience               Int                   @default(0)
   focus                   Int                   @default(0)

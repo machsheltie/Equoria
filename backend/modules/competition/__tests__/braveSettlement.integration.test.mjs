@@ -169,7 +169,7 @@ describe('Brave at overnight settlement (Equoria-s5zpx)', () => {
     expect(active.scoreInputs).toMatchObject({ luckPercent: 1, temperamentPercent: 5, bravePercent: 0 });
   }, 60000);
 
-  it('settlement leaves the Brave horses’ stats, boldness included, as they were', async () => {
+  it('settlement leaves the Brave horses’ ten stats as they were', async () => {
     const rows = await prisma.horse.findMany({
       where: { id: { in: [horses.ropingActive.id, horses.dressageActive.id] } },
       select: Object.fromEntries(Object.keys(stats100).map(k => [k, true])),
