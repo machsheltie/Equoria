@@ -1,3 +1,16 @@
+-- Equoria-jdfgw (Q-DESK-682 B). Kustanai: Dot's color audit (Amandykova et al. 2022, Bulletin of Science of Kazakh
+-- Agrotechnical University: more than 100 Kustanay breeding animals across three regions, about 60% Chestnut and 40%
+-- Bay) shows Chestnut too rare and Black too common in the game (about 32% Chestnut, 47.6% Bay and Seal Brown, 20.4%
+-- Black before 10% Grey and 8% Roan). One 5-point step in the research's direction, never to a quoted number:
+-- E_Extension e/e 0.32 -> 0.37 (E/e 0.42 -> 0.39, E/E 0.26 -> 0.24), so Chestnut 32% -> 37%; A_Agouti a/a 0.30 -> 0.2444
+-- so true Black 20.4% -> 15.4% (5 points of the E-based 0.68 -> 0.63). The 0.0556 freed goes to every other Agouti
+-- genotype in proportion (A/a 0.36 -> 0.3886, A/A 0.16 -> 0.1727, A/At 0.08 -> 0.0864, At/At 0.01 -> 0.0108, At/a 0.09
+-- -> 0.0971), so Bay and Seal Brown together stay 47.6% and their split is unchanged. Grey (0.10) and Roan (0.08) do not
+-- move (the audit does not show them wrong; the FAO reddish-grey account is not a Grey or Roan assay). Markings,
+-- modifiers, shades and every other locus are unchanged. The derived bayBlackDistribution mean moves 545 -> 543 with
+-- the Agouti weights. One step leaves Chestnut at 37% against about 60% and Bay and Seal Brown at 47.6% against about
+-- 40%; further steps await Stacey's answer. The audit counts the home-country studbook animals (Q-DESK-680) and no
+-- cross.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Kustanai', 'Eventing', $json${
   "allowedAlleles": {
@@ -23,8 +36,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"e/e": 0.32, "E/e": 0.42, "E/E": 0.26},
-    "A_Agouti": {"a/a": 0.30, "A/a": 0.36, "A/A": 0.16, "A/At": 0.08, "At/At": 0.01, "At/a": 0.09},
+    "E_Extension": {"e/e": 0.37, "E/e": 0.39, "E/E": 0.24},
+    "A_Agouti": {"a/a": 0.2444, "A/a": 0.3886, "A/A": 0.1727, "A/At": 0.0864, "At/At": 0.0108, "At/a": 0.0971},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
     "Z_Silver": {"n/n": 1.0},
@@ -59,7 +72,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 545, "status": "derived"},
+    "bayBlackDistribution": {"value": 543, "status": "derived"},
     "sooty": {"value": 408, "status": "derived"},
     "pangare": {"value": 359, "status": "derived"},
     "flaxen": {"value": 359, "status": "derived"}
