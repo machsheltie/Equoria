@@ -57,7 +57,7 @@ const familyStreams = [
     forced: { E_Extension: 'E/E', A_Agouti: 'a/a', Cr_Cream: 'n/Cr' },
     seed: 20261947,
     rolls: 1780000,
-    shares: { 'Smoky Black|faded': 50, 'Smoky Black|rich chocolate': 50 },
+    shares: { 'Smoky Black|standard': 100 },
   },
 ];
 

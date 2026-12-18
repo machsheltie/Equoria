@@ -16,6 +16,9 @@
 -- Perlino, Silver Black and the six Pearl colors, whose placeholders named
 -- points or whole colors, take the game's usual 0.3 / 0.4 / 0.3. A breed that
 -- held a single plain standard shade keeps it. Weights stay summing to 1.
+-- American Saddlebred is the one exception: its owner ruling q296 (every shade of a
+-- color equally likely) wins, so Cremello and Perlino are 1/3 each and Amber
+-- Champagne 1/2 each.
 --
 -- Only breeds."breedGeneticProfile"."shadeBias" is written, and only the colors
 -- named here; every other key of the profile and every other shadeBias color is
@@ -58,7 +61,7 @@ WITH src(name, shades) AS (
     ('American Quarter Horse',
      '{"Red Roan":{"light":0.45,"standard":0.35,"dark":0.2},"Blue Roan":{"light":0.4,"standard":0.4,"dark":0.2},"Grulla":{"light":0.2,"standard":0.2,"mouse":0.2,"slate":0.2,"dark":0.2},"Red Dun":{"light":0.4,"standard":0.3,"dark":0.3},"Smoky Black":{"standard":1},"Cremello":{"light":0.3,"standard":0.4,"dark":0.3},"Perlino":{"light":0.3,"standard":0.4,"dark":0.3},"Smoky Cream":{"standard":0.5,"dark":0.5},"Gold Champagne":{"light":0.3,"standard":0.4,"dark":0.3},"Amber Champagne":{"light":0.3,"standard":0.7},"Classic Champagne":{"light":0.3,"standard":0.4,"dark":0.3},"Gold Cream Champagne":{"light":0.3,"standard":0.4,"dark":0.3},"Amber Cream Champagne":{"light":0.3,"standard":0.4,"dark":0.3},"Classic Cream Champagne":{"light":0.3,"standard":0.4,"dark":0.3},"Gold Champagne Dun":{"light":0.3,"standard":0.4,"dark":0.3},"Amber Champagne Dun":{"light":0.3,"standard":0.4,"dark":0.3},"Classic Champagne Dun":{"light":0.3,"standard":0.4,"dark":0.3},"Bay Pearl":{"light":0.3,"standard":0.4,"dark":0.3},"Black Pearl":{"light":0.3,"standard":0.4,"dark":0.3},"Buckskin Pearl":{"light":0.3,"standard":0.4,"dark":0.3},"Chestnut Pearl":{"light":0.3,"standard":0.4,"dark":0.3},"Palomino Pearl":{"light":0.3,"standard":0.4,"dark":0.3},"Smoky Black Pearl":{"light":0.3,"standard":0.4,"dark":0.3}}'::jsonb),
     ('American Saddlebred',
-     '{"Smoky Black":{"standard":1},"Cremello":{"light":0.3,"standard":0.4,"dark":0.3},"Perlino":{"light":0.3,"standard":0.4,"dark":0.3},"Smoky Cream":{"standard":0.5,"dark":0.5},"Gold Champagne":{"light":0.333,"standard":0.333,"dark":0.333},"Amber Champagne":{"light":0.333,"standard":0.666},"Classic Champagne":{"light":0.333,"standard":0.333,"dark":0.333},"Gold Cream Champagne":{"light":0.333,"standard":0.333,"dark":0.333},"Amber Cream Champagne":{"light":0.333,"standard":0.333,"dark":0.333},"Classic Cream Champagne":{"light":0.333,"standard":0.333,"dark":0.333},"Silver Bay":{"light":0.333,"standard":0.333,"dark":0.333},"Silver Black":{"light":0.333,"standard":0.333,"dark":0.333},"Silver Buckskin":{"light":0.333,"standard":0.333,"dark":0.333}}'::jsonb),
+     '{"Smoky Black":{"standard":1},"Cremello":{"light":0.333,"standard":0.333,"dark":0.333},"Perlino":{"light":0.333,"standard":0.333,"dark":0.333},"Smoky Cream":{"standard":0.5,"dark":0.5},"Gold Champagne":{"light":0.333,"standard":0.333,"dark":0.333},"Amber Champagne":{"light":0.5,"standard":0.5},"Classic Champagne":{"light":0.333,"standard":0.333,"dark":0.333},"Gold Cream Champagne":{"light":0.333,"standard":0.333,"dark":0.333},"Amber Cream Champagne":{"light":0.333,"standard":0.333,"dark":0.333},"Classic Cream Champagne":{"light":0.333,"standard":0.333,"dark":0.333},"Silver Bay":{"light":0.333,"standard":0.333,"dark":0.333},"Silver Black":{"light":0.333,"standard":0.333,"dark":0.333},"Silver Buckskin":{"light":0.333,"standard":0.333,"dark":0.333}}'::jsonb),
     ('American Shetland Pony',
      '{"Red Roan":{"light":0.45,"standard":0.35,"dark":0.2},"Blue Roan":{"light":0.4,"standard":0.4,"dark":0.2},"Grulla":{"light":0.2,"standard":0.2,"mouse":0.2,"slate":0.2,"dark":0.2},"Red Dun":{"light":0.4,"standard":0.3,"dark":0.3},"Smoky Black":{"standard":1},"Silver Bay":{"light":0.3,"standard":0.4,"dark":0.3},"Silver Black":{"light":0.3,"standard":0.4,"dark":0.3},"Silver Buckskin":{"light":0.3,"standard":0.4,"dark":0.3},"Silver Grulla":{"light":0.3,"standard":0.4,"dark":0.3}}'::jsonb),
     ('American Walking Pony',
@@ -259,6 +262,8 @@ WITH src(name, shades) AS (
      '{"Smoky Black":{"standard":1},"Bay Pearl":{"light":0.3,"standard":0.4,"dark":0.3},"Black Pearl":{"light":0.3,"standard":0.4,"dark":0.3},"Buckskin Pearl":{"light":0.3,"standard":0.4,"dark":0.3},"Chestnut Pearl":{"light":0.3,"standard":0.4,"dark":0.3},"Palomino Pearl":{"light":0.3,"standard":0.4,"dark":0.3},"Smoky Black Pearl":{"light":0.3,"standard":0.4,"dark":0.3}}'::jsonb),
     ('Marwari horse',
      '{"Grulla":{"light":0.2,"standard":0.2,"mouse":0.2,"slate":0.2,"dark":0.2},"Red Dun":{"light":0.4,"standard":0.3,"dark":0.3},"Smoky Black":{"standard":1}}'::jsonb),
+    ('Mecklenburger',
+     '{"Smoky Black":{"standard":1}}'::jsonb),
     ('Miquelon horse',
      '{"Red Roan":{"light":0.45,"standard":0.35,"dark":0.2},"Blue Roan":{"light":0.4,"standard":0.4,"dark":0.2}}'::jsonb),
     ('Morab',

@@ -154,7 +154,7 @@ describe('American Saddlebred shade sets for the gap and silver colors (Equoria-
       if (index === loci.length) {
         const bare = calculatePhenotype(genotype, null, null).colorName;
         // Family colors (Bay, Chestnut ...) are named by their shade; a shade key exists for each.
-        const stripped = bare.replace(/^(Standard|Nonfading|Classic) /, '');
+        const stripped = bare.replace(/^(Standard|Nonfading|Classic|Wild) /, ''); // a Wild color (A+) takes the plain color's set
         const hasSet =
           [bare, stripped].some(name => profile.shadeBias[name]) || /^Standard |Nonfading|Classic /.test(bare);
         if (!hasSet) {

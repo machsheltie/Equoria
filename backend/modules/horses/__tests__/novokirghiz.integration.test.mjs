@@ -48,7 +48,7 @@ const priorProfile = () => {
 };
 
 // This breed migration predates the shade names of Equoria-rm07z: it writes the earlier labels below (for the colors its
-// SQL names), and migration 20261219120000 renames them to the seed's. The seed is the end state, so the row right after
+// SQL names), and migration 20261221820000 renames them to the seed's. The seed is the end state, so the row right after
 // this migration is the seed with those earlier labels.
 const earlierShadeLabels = {
   Grulla: { 'silver grey': 0.3, standard: 0.4, burnished: 0.3 },

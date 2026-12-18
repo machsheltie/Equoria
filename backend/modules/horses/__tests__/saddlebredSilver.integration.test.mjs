@@ -54,7 +54,7 @@ const priorProfile = () => {
 };
 
 // Migration ml2mc predates the shade names of Equoria-rm07z: it writes the earlier labels of these three silver colors,
-// and migration 20261219120000 renames them to the seed's light, standard, dark.
+// and migration 20261221820000 renames them to the seed's light, standard, dark.
 const shadesWrittenByMigration = {
   'Silver Bay': { light: 0.333, 'brushed bronze': 0.333, burnished: 0.333 },
   'Silver Black': { steel: 0.5, 'rich black': 0.5 },

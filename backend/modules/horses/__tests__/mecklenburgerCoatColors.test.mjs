@@ -21,7 +21,7 @@
  *   Seal Brown     6.3043 % forced family (900,000) 0.15 >= 4.0 (each of 7 shades 14.2857 of the family)
  *   Palomino       0.1232 % forced family (1,000,000, ShadeFamilies file) 0.15 >= 4.0 (each of 6 shades)
  *   Buckskin       0.1901 % forced family (1,340,000, ShadeFamilies file) 0.15 >= 4.0 (each of 4 shades)
- *   Smoky Black    0.0950 % forced family (1,780,000, ShadeFamilies file) 0.15 >= 4.0 (each of 2 shades)
+ *   Smoky Black    0.0950 % forced family (1,780,000, ShadeFamilies file) 0.15 >= 4.0 (its one shade, Q-DESK-808 A)
  *   Grey 12 % and n/Cr 0.5 % are read on the whole-breed stream at 0.05 points (capped at 4.2 sd).
  *   Seal Buckskin  0.0317 % of all horses, read on the whole-breed stream at 4.2 sd.
  * The tolerance is the smaller of the stated cap and 4.2 sampling deviations of the share. The meta-test reads the same

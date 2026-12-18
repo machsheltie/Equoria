@@ -174,7 +174,7 @@ export const correctingMigrations = {
   '20261221430000_shandan_horse_markings': ['Shandan Horse'],
   '20261221640000_highland_pony_white_markings_step': ['Highland pony'],
   '20261221650000_dartmoor_pony_white_markings_step': ['Dartmoor pony'],
-  '20261219120000_coat_shade_names_28_colors': [
+  '20261221820000_coat_shade_names_28_colors': [
     'Abaco Barb',
     'American Miniature Horse',
     'American Shetland Pony',

@@ -47,6 +47,14 @@ const priorProfile = () => {
   return previous;
 };
 
+// This breed migration predates the shade names of Equoria-rm07z: it writes Smoky Black's earlier two labels, and
+// migration 20261221820000 renames them to the seed's one standard shade. The seed is the end state, so the row right
+// after this migration is the seed with the earlier labels.
+const profileAfterMigration = {
+  ...profile,
+  shadeBias: { ...profile.shadeBias, 'Smoky Black': { faded: 0.5, 'rich chocolate': 0.5 } },
+};
+
 describe('Mecklenburger in the real database (Equoria-fa8nm)', () => {
   let row;
 
@@ -75,7 +83,8 @@ describe('Mecklenburger in the real database (Equoria-fa8nm)', () => {
     const { allowedAlleles, alleleWeights, shadeBias } = row.breedGeneticProfile;
     expect(allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
     expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.005 });
-    for (const color of ['Palomino', 'Buckskin', 'Smoky Black']) {
+    expect(shadeBias['Smoky Black']).toEqual({ standard: 1 });
+    for (const color of ['Palomino', 'Buckskin']) {
       expect(Object.keys(shadeBias[color]).length).toBeGreaterThan(1);
     }
     for (const locus of [
@@ -99,7 +108,7 @@ describe('Mecklenburger in the real database (Equoria-fa8nm)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: profileAfterMigration },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
