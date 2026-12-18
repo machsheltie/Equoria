@@ -102,6 +102,28 @@ export const jobAlertThresholdMs = Object.freeze(
 
 const defaultStalenessMs = 30 * 60 * 60 * 1000;
 
+/**
+ * Equoria-ykxd6: the newest finish time (ms) known for a job: this process's
+ * heartbeat or any CronRunLog row in the snapshot's recentRuns. null when the job
+ * has no recorded finish at all.
+ *
+ * @param {Object} block - one job's entry from getHealth()/getHealthWithHistory()
+ * @returns {number|null}
+ */
+function latestFinishedMs(block) {
+  let latest = block.lastFinishedAt ? new Date(block.lastFinishedAt).getTime() : null;
+  for (const run of block.recentRuns ?? []) {
+    if (!run.finishedAt) {
+      continue;
+    }
+    const ms = new Date(run.finishedAt).getTime();
+    if (latest === null || ms > latest) {
+      latest = ms;
+    }
+  }
+  return latest;
+}
+
 export class CronJobMonitor {
   constructor() {
     // Equoria-0elk: per-job heartbeat — last-run timestamps + status + summary.
@@ -371,7 +393,10 @@ export class CronJobMonitor {
       // Fire only when this job is overdue by its own rhythm plus grace
       // (Equoria-ahmau; 25h for a daily job), independent of the per-job
       // staleness flag.
-      const finishedAtMs = block.lastFinishedAt ? new Date(block.lastFinishedAt).getTime() : null;
+      // Equoria-ykxd6: the last finish is the newest of this process's
+      // heartbeat and the durable CronRunLog history, so a deploy does not
+      // make a job that ran last week read as "never ran".
+      const finishedAtMs = latestFinishedMs(block);
       const staleForMs = finishedAtMs === null ? Infinity : nowMs - finishedAtMs;
       if (staleForMs <= this.alertThresholdMsFor(jobName)) {
         continue;
@@ -385,7 +410,7 @@ export class CronJobMonitor {
       this.staleAlertState.set(jobName, nowMs);
       toAlert.push({
         jobName,
-        lastFinishedAt: block.lastFinishedAt,
+        lastFinishedAt: finishedAtMs === null ? null : new Date(finishedAtMs).toISOString(),
         thresholdHours: Math.round(this.alertThresholdMsFor(jobName) / (60 * 60 * 1000)),
         status: block.status,
         staleForHours: Number.isFinite(staleForMs)
@@ -497,9 +522,6 @@ export class CronJobMonitor {
     { serviceRunning = false, now = new Date(), recentRunsLimit = 5 } = {},
   ) {
     const base = this.getHealth(jobNames, { serviceRunning, now });
-    // Equoria-304a: evaluate stale-heartbeat alerts on every /health poll.
-    // Debounced internally — bounded emit rate even under poll storms.
-    this.evaluateStaleAlerts(base, now);
     try {
       for (const jobName of Object.keys(base.jobs)) {
         const rows = await prisma.cronRunLog.findMany({
@@ -545,6 +567,11 @@ export class CronJobMonitor {
         base.jobs[jobName].recentRuns = [];
       }
     }
+    // Equoria-304a: evaluate stale-heartbeat alerts on every /health poll.
+    // Debounced internally — bounded emit rate even under poll storms.
+    // Equoria-ykxd6: runs after the CronRunLog read so recentRuns can supply
+    // the last finish for jobs that have not run in this process yet.
+    this.evaluateStaleAlerts(base, now);
     return base;
   }
 }
