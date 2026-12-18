@@ -94,7 +94,8 @@ describe('breed default disciplines (q232)', () => {
     Gymkhana: 60,
     Racing: 14,
     'Pleasure Driving': 102,
-    Endurance: 37,
+    // Q-DESK-943 (Equoria-gf764): Part-Arabian, an Endurance breed, was removed by the owner; Endurance was 37.
+    Endurance: 36,
     Gaited: 54,
     'Cross Country': 8,
     Dressage: 36,

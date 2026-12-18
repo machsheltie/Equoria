@@ -157,6 +157,8 @@
  * 'Cheval Lorrain' -> 458; Equoria-ny7t1 (2026-12-14) added.
  * 'Charolais horse' -> 459; Equoria-vdv4a (2026-12-14) added.
  * 'Nisean horse' -> 460; Equoria-ya0cy (2026-12-16) added.
- * 'Camarillo White Horse' -> 461; Equoria-chrj3 (2026-12-14) added. Each further 'Add <breed>' bead adds one here.
+ * 'Camarillo White Horse' -> 461; Equoria-chrj3 (2026-12-14) added.
+ * Equoria-gf764 (2026-12-18) removed 'Part-Arabian' -> 460 (owner ruling Q-DESK-943: not a breed or an official cross).
+ * Each further 'Add <breed>' bead adds one here (a removed breed takes one off).
  */
-export const breedRosterCount = 461;
+export const breedRosterCount = 460;

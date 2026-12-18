@@ -6,8 +6,8 @@
  * and the rows a migration inserts must agree. The database-against-seed checks cannot see a
  * difference here: the test and lane databases are built by the migrations and then reloaded from
  * the seed files, so a migration that stored different numbers is overwritten before any test
- * reads it (the Part-Arabian migration stored rounded Agouti weights and its integration test
- * still passed). A database built only from the migrations, which is how production gets a new
+ * reads it (a migration once stored rounded Agouti weights and its integration test still
+ * passed). A database built only from the migrations, which is how production gets a new
  * breed, keeps the migration's numbers. This suite reads the migration files themselves.
  *
  * What is checked, statically:
@@ -19,8 +19,8 @@
  *     a listed migration that does not exist or does not name its breed fails too.
  * What is checked elsewhere: breedMigrationReplay.integration.test.mjs puts every listed breed
  * back to what its insert migration wrote, runs the listed migrations, and compares the result
- * with the seed (partArabianMigrationRepair.integration.test.mjs adds hand-edit and re-run cases
- * for the Part-Arabian).
+ * with the seed. A breed an owner ruling removed (removedBreeds) is checked for its guarded delete
+ * here and replayed in removePartArabianBreed.integration.test.mjs.
  *
  * Reads the real migration and seed files; no database, nothing mocked.
  */
@@ -31,6 +31,7 @@ import { fileURLToPath } from 'node:url';
 import { loadBreedSourceRows } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import {
   correctingMigrations,
+  removedBreeds,
   breedInsertsIn,
   correctionsByBreed,
   sortKeys,
@@ -44,6 +45,7 @@ describe('breed insert migrations carry the seed data (Codex 1214a)', () => {
   let seedRows;
   let migrations;
   let inserts;
+  let allInserts;
   const listed = correctionsByBreed();
 
   beforeAll(async () => {
@@ -52,7 +54,9 @@ describe('breed insert migrations carry the seed data (Codex 1214a)', () => {
       .filter(dir => /^\d+_/.test(dir))
       .sort()
       .map(dir => ({ dir, sql: readFileSync(join(migrationsDir, dir, 'migration.sql'), 'utf8') }));
-    inserts = migrations.flatMap(({ dir, sql }) => breedInsertsIn(sql).map(insert => ({ ...insert, dir })));
+    allInserts = migrations.flatMap(({ dir, sql }) => breedInsertsIn(sql).map(insert => ({ ...insert, dir })));
+    // A breed an owner ruling removed has no seed file; the removal checks below cover it.
+    inserts = allInserts.filter(insert => !(insert.name in removedBreeds));
   });
 
   it('finds the breed insert migrations and reads every profile as JSON', () => {
@@ -135,21 +139,37 @@ describe('breed insert migrations carry the seed data (Codex 1214a)', () => {
     expect(mismatches).toEqual([]);
   });
 
-  it('catches the Part-Arabian defect: the insert migration alone differs from the seed in three Agouti weights', () => {
-    const insert = inserts.find(({ name }) => name === 'Part-Arabian');
-    const stored = JSON.parse(insert.profileText).alleleWeights.A_Agouti;
-    const seed = seedRows.get('Part-Arabian').profile.alleleWeights.A_Agouti;
-    expect(stored).toEqual({ 'a/a': 0.21, 'A/a': 0.32, 'A/A': 0.2496, 'A/At': 0.1248, 'At/At': 0.0156, 'At/a': 0.08 });
-    expect(seed).toEqual({
-      'a/a': 0.2135,
-      'A/a': 0.3172,
-      'A/A': 0.2496,
-      'A/At': 0.1248,
-      'At/At': 0.0156,
-      'At/a': 0.0793,
-    });
-    // The repair is a listed correction, so the rule above skips the static comparison and the
-    // replay test compares the repaired row with the seed.
-    expect(listed.get('Part-Arabian')).toEqual(['20261214490000_codex_1214a_breed_data_fixes']);
+  it('a removed breed has no seed file, an earlier insert, and a later guarded delete (Q-DESK-943)', () => {
+    const problems = [];
+    expect(Object.keys(removedBreeds).length).toBeGreaterThan(0);
+    for (const [name, removalDir] of Object.entries(removedBreeds)) {
+      if (seedRows.has(name)) {
+        problems.push(`${name} is removed but still has a seed file`);
+      }
+      const insert = allInserts.find(candidate => candidate.name === name);
+      if (!insert) {
+        problems.push(`${name} has no insert migration`);
+      }
+      const removal = migrations.find(candidate => candidate.dir === removalDir);
+      if (!removal) {
+        problems.push(`${removalDir} does not exist`);
+        continue;
+      }
+      if (insert && insert.dir >= removalDir) {
+        problems.push(`${removalDir} is not later than the insert ${insert.dir}`);
+      }
+      const quoted = name.replace(/'/g, "''");
+      if (!removal.sql.includes('DELETE FROM "breeds"') || !removal.sql.includes(`'${quoted}'`)) {
+        problems.push(`${removalDir} does not delete the ${name} row by name`);
+      }
+      if (!/NOT EXISTS\s*\(\s*SELECT 1 FROM "horses"/.test(removal.sql)) {
+        problems.push(`${removalDir} does not keep the row while a horse still uses it`);
+      }
+      const reinserted = migrations.filter(m => m.dir > removalDir && breedInsertsIn(m.sql).some(b => b.name === name));
+      if (reinserted.length > 0) {
+        problems.push(`${name} is inserted again after its removal`);
+      }
+    }
+    expect(problems).toEqual([]);
   });
 });

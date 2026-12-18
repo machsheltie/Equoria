@@ -63,7 +63,6 @@ export const correctingMigrations = {
   '20261214260000_abaco_barb_chestnut_red_roan': ['Abaco Barb'],
   '20261218110000_abaco_barb_drop_sabino_stand_in': ['Abaco Barb'],
   '20261214190000_old_english_black_misaki_seal_brown': ['Old English Black', 'Misaki horse'],
-  '20261214490000_codex_1214a_breed_data_fixes': ['Part-Arabian'],
   '20261216160000_connemara_double_cream_founders': ['Connemara pony'],
   '20261216210000_baixadeiro_black_founders': ['Baixadeiro'],
   '20261217020000_australian_riding_pony_double_cream_founders': ['Australian Riding Pony'],
@@ -200,6 +199,18 @@ export const correctingMigrations = {
     'Timor Pony',
     'Turkoman horse',
   ],
+};
+
+/**
+ * Breeds an owner ruling took out of the game: breed name -> the migration directory that deletes
+ * its row. Their insert migrations stay in history (applied migrations are never edited), but the
+ * seed file is gone, so the seed-parity and replay suites skip them and check the removal instead.
+ * Add an entry here when a breed is removed (see the removal checks in
+ * breedMigrationSeedParity.test.mjs).
+ *   Part-Arabian: Q-DESK-943, 2026-12-18, Equoria-gf764.
+ */
+export const removedBreeds = {
+  'Part-Arabian': '20261221870000_remove_part_arabian_breed',
 };
 
 /** Breed name -> its correcting migration directories, oldest first (the order they run in). */

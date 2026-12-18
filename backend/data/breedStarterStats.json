@@ -15707,48 +15707,6 @@
       "std": 4.4
     }
   },
-  "Part-Arabian": {
-    "precision": {
-      "mean": 14.5,
-      "std": 4.4
-    },
-    "strength": {
-      "mean": 14.5,
-      "std": 4.4
-    },
-    "speed": {
-      "mean": 17.5,
-      "std": 4.4
-    },
-    "agility": {
-      "mean": 16.5,
-      "std": 4.4
-    },
-    "intelligence": {
-      "mean": 16.5,
-      "std": 4.4
-    },
-    "stamina": {
-      "mean": 17.5,
-      "std": 4.4
-    },
-    "balance": {
-      "mean": 15.5,
-      "std": 4.4
-    },
-    "flexibility": {
-      "mean": 15.5,
-      "std": 4.4
-    },
-    "obedience": {
-      "mean": 15.5,
-      "std": 4.4
-    },
-    "focus": {
-      "mean": 16.5,
-      "std": 4.4
-    }
-  },
   "Baixadeiro": {
     "precision": {
       "mean": 14.01,
