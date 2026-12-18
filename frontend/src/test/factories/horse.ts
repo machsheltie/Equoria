@@ -22,7 +22,6 @@ export interface MockHorseStats {
   temperament: number;
   balance: number;
   precision: number;
-  boldness: number;
   flexibility: number;
   obedience: number;
   focus: number;

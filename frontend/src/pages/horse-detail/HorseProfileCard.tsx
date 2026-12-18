@@ -310,7 +310,7 @@ const HorseProfileCard: React.FC<HorseProfileCardProps> = ({
           )}
 
           {/* Quick Stats Summary */}
-          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3">
+          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
             {Object.entries(horse.stats).map(([statName, value]) => (
               <div
                 key={statName}

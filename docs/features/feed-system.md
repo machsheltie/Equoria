@@ -33,7 +33,7 @@ counter must succeed or fail together.
 
 Each successful feeding prevents neglect for that day. The non-basic tiers
 also have one chance to add one point to one uniformly selected stat from the
-canonical 12-stat roster.
+canonical ten-stat roster.
 
 | Tier key          | Stat-roll chance | Pregnancy weight |
 | ----------------- | ---------------: | ---------------: |

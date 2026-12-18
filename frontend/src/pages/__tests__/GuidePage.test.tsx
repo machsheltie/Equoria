@@ -73,11 +73,12 @@ describe('GuidePage (Equoria-kd2dd)', () => {
     const table = screen.getByRole('table', { name: 'The three stats each discipline counts' });
     expect(within(table).getByRole('columnheader', { name: '50%' })).toBeInTheDocument();
     const hunter = within(table).getByRole('row', { name: /Hunter/ });
+    // Hunter counts Focus (not Intelligence) per the owner-approved ten-stat table, CHAT-1208-TEN-STAT / Q-DESK-948 A.
     expect(
       within(hunter)
         .getAllByRole('cell')
         .map((cell) => cell.textContent)
-    ).toEqual(['Balance', 'Precision', 'Intelligence']);
+    ).toEqual(['Balance', 'Precision', 'Focus']);
   });
 
   it('turns bold marks and section references into markup, never raw asterisks', () => {

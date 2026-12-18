@@ -43,7 +43,7 @@ interface HorseCardProps {
   onClick?: () => void;
   /** Hide the bottom care strip (e.g., when used in a horse picker modal). */
   hideCareStrip?: boolean;
-  /** Hide the 12-stat grid (compact picker variant). */
+  /** Hide the ten-stat grid (compact picker variant). */
   hideStats?: boolean;
   /** Selected/active state — gold accent border. */
   selected?: boolean;
