@@ -672,6 +672,24 @@ describe('ResetPasswordPage', () => {
       });
     });
 
+    test('an unexpected server fault shows the plain message, never the raw system text', async () => {
+      const user = userEvent.setup();
+      // A 500 whose body carries an internal stack/ORM message (FRONTEND_ASYNC_STATE_DOCTRINE §4).
+      const rawSystemText = 'PrismaClientKnownRequestError: Invalid prisma.user.update invocation';
+      mockResetError(500, rawSystemText);
+
+      renderResetPasswordPage('valid-token');
+
+      await user.type(screen.getByPlaceholderText('Create a new password'), 'ValidPass123!');
+      await user.type(screen.getByPlaceholderText('Confirm your new password'), 'ValidPass123!');
+      await user.click(screen.getByRole('button', { name: /reset password/i }));
+
+      await waitFor(() => {
+        expect(screen.getByText(/something went wrong on our end/i)).toBeInTheDocument();
+      });
+      expect(screen.queryByText(/PrismaClientKnownRequestError/)).not.toBeInTheDocument();
+    });
+
     test('allows retry after error', async () => {
       const user = userEvent.setup();
       // First attempt: a server error carrying a message.

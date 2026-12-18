@@ -18,6 +18,7 @@ import {
 } from '../lib/validation-schemas';
 import { passwordPolicy } from '../lib/constants';
 import { useResetPassword } from '../hooks/useAuth';
+import { resetPasswordMessage } from '@/lib/http/authErrorMessages';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { Button } from '@/components/ui/button';
 import { FormField, PasswordInput } from '@/components/ui/form';
@@ -186,7 +187,7 @@ const ResetPasswordPage: React.FC = () => {
         {/* API error */}
         {error && (
           <p className="text-role-danger text-sm text-center" role="alert">
-            {error.message || 'Failed to reset password. The link may have expired.'}
+            {resetPasswordMessage(error) ?? 'Failed to reset password. The link may have expired.'}
           </p>
         )}
 

@@ -17,6 +17,7 @@
 
 import { formatDateTime } from '../formatDate.js';
 import type { ApiError } from './types.js';
+import { userMessageFor } from './userMessage.js';
 
 /**
  * What the stewards' conduct rules say at the door (Equoria-w47x7). Authored here,
@@ -158,4 +159,23 @@ export function confirmRecoveryAddressMessage(error: ApiError | null | undefined
     return 'Something went wrong on our end. Try the link again in a moment.';
   }
   return 'This link could not be used. Ask for a fresh one from your settings.';
+}
+
+/**
+ * Copy for a refused password reset (the reset-password page).
+ *
+ * A 4xx is the backend's authored refusal (an expired or used link, a policy
+ * message), so its text is kept. Anything else (a 5xx, a network failure, a
+ * 401/429, a response with no usable message) is an unexpected fault whose body
+ * may carry internal text, so it takes the shared plain-words copy instead
+ * (FRONTEND_ASYNC_STATE_DOCTRINE §4). Never reveals whether an account exists.
+ */
+export function resetPasswordMessage(error: ApiError | null | undefined): string | null {
+  if (!error) return null;
+  const status = error.statusCode;
+  const authored = status >= 400 && status < 500 && status !== 401 && status !== 429;
+  if (authored && typeof error.message === 'string' && error.message.trim() !== '') {
+    return error.message;
+  }
+  return userMessageFor(error).message;
 }
