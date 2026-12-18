@@ -668,7 +668,9 @@ describe('ResetPasswordPage', () => {
       await user.click(submitButton);
 
       await waitFor(() => {
-        expect(screen.getByText(/an error occurred|failed to reset password/i)).toBeInTheDocument();
+        expect(
+          screen.getByText('Something went wrong on our end. Try again in a moment.')
+        ).toBeInTheDocument();
       });
     });
 
