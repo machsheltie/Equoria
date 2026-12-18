@@ -5,7 +5,7 @@
  * Every breed seed that carries one of the 28 colors in shadeBias holds exactly the
  * ruled shade words, and no placeholder word (rose, wine, steel, gunmetal, peachy...)
  * is left for a player to see. The stored shade is the word (light, standard, dark,
- * mouse, slate); the horse page reads it as "Red Roan - Light".
+ * mouse, slate); the horse page reads it as "Light Red Roan".
  *
  *   Red Roan, Blue Roan (805 C, no Steel): light, standard, dark
  *   Grulla (806 A): light, standard, mouse, slate, dark

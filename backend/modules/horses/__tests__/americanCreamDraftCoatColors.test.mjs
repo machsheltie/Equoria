@@ -87,19 +87,19 @@ const forcedStreams = [
     family: 'Gold Champagne',
     seed: 20261402,
     loci: { E_Extension: 'e/e', Ch_Champagne: 'Ch/n', Cr_Cream: 'n/n', D_Dun: 'nd2/nd2' },
-    shares: { pale: 27.2727, golden: 45.4545, dark: 27.2727 },
+    shares: { light: 27.2727, standard: 45.4545, dark: 27.2727 },
   },
   {
     family: 'Amber Champagne',
     seed: 20261403,
     loci: { E_Extension: 'E/e', A_Agouti: 'A/A', Ch_Champagne: 'Ch/n', Cr_Cream: 'n/n', D_Dun: 'nd2/nd2' },
-    shares: { light: 30, medium: 40, deep: 30 },
+    shares: { light: 30, standard: 70 },
   },
   {
     family: 'Classic Champagne',
     seed: 20261404,
     loci: { E_Extension: 'E/e', A_Agouti: 'a/a', Ch_Champagne: 'Ch/n', Cr_Cream: 'n/n', D_Dun: 'nd2/nd2' },
-    shares: { faded: 30, standard: 40, rich: 30 },
+    shares: { light: 30, standard: 40, dark: 30 },
   },
 ];
 // Percent of the whole breed, hard-coded (see the header for the arithmetic). Gold Champagne's three shades are checked on
@@ -302,9 +302,9 @@ describe('American Cream Draft coat colors (Equoria-2nchm)', () => {
     expect(profile.shadeBias.Chestnut).toEqual({ light: 0.3, medium: 0.4, dark: 0.3 });
     expect(profile.shadeBias.Bay).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
     expect(profile.shadeBias.Black).toEqual({ standard: 0.5, faded: 0.5 });
-    expect(profile.shadeBias['Gold Champagne']).toEqual({ pale: 0.25, golden: 0.5, dark: 0.25 });
-    expect(profile.shadeBias['Amber Champagne']).toEqual({ light: 0.3, medium: 0.4, deep: 0.3 });
-    expect(profile.shadeBias['Classic Champagne']).toEqual({ faded: 0.3, standard: 0.4, rich: 0.3 });
+    expect(profile.shadeBias['Gold Champagne']).toEqual({ light: 0.25, standard: 0.5, dark: 0.25 });
+    expect(profile.shadeBias['Amber Champagne']).toEqual({ light: 0.3, standard: 0.7 });
+    expect(profile.shadeBias['Classic Champagne']).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
     expect(Object.keys(profile.shadeBias['Seal Brown']).sort()).toEqual(
       ['chocolate', 'dark', 'light', 'mahogany', 'sealskin', 'standard', 'black'].sort(),
     );

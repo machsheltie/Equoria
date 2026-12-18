@@ -106,13 +106,13 @@ const forcedStreams = [
     family: 'Grulla',
     seed: 20261403,
     loci: { E_Extension: 'E/e', A_Agouti: 'a/a', D_Dun: 'D/nd2', G_Gray: 'g/g', Rn_Roan: 'rn/rn' },
-    shares: { 'silver grey': 30, standard: 40, burnished: 30 },
+    shares: { light: 20, standard: 20, mouse: 20, slate: 20, dark: 20 },
   },
   {
     family: 'Red Dun',
     seed: 20261404,
     loci: { E_Extension: 'e/e', A_Agouti: 'a/a', D_Dun: 'D/nd1', G_Gray: 'g/g', Rn_Roan: 'rn/rn' },
-    shares: { strawberry: 40, medium: 30, 'dark red': 30 },
+    shares: { light: 40, standard: 30, dark: 30 },
   },
 ];
 // Percent of the whole breed, hard-coded (see the header for the arithmetic).
