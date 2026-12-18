@@ -675,23 +675,6 @@
   }
 }
 
-/* ── Story 18-2: Fence-Jump Progress Bars ─────────────────────────── */
-
-@keyframes fence-jump {
-  0% {
-    transform: translateY(0);
-  }
-  40% {
-    transform: translateY(-14px);
-  }
-  70% {
-    transform: translateY(-8px);
-  }
-  100% {
-    transform: translateY(0);
-  }
-}
-
 /* ── Story 18-3: Ribbon Unfurling Achievements ────────────────────── */
 
 @keyframes ribbon-unfurl {
@@ -778,11 +761,6 @@
   .animate-pulse,
   .animate-bounce,
   .animate-ping {
-    animation: none !important;
-  }
-
-  /* Celebration micro-bounce on progress bars — value updates remain. */
-  [style*='fence-jump'] {
     animation: none !important;
   }
 }

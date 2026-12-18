@@ -5,12 +5,10 @@
  * fence markers at 25/50/75/100% milestones.
  *
  * - Fence markers: thin gold dividers at threshold positions
- * - Horse icon: follows current value, jumps when crossing a threshold
- * - Jump animation: fence-jump keyframe (defined in index.css)
+ * - Horse icon: follows current value
+ * - No jump motion (MOTION.md rule 6 retires the fence-jump bounce)
  * - Fill track: celestial-primary gradient, same visual as StatBar
  */
-
-import { useEffect, useRef, useState } from 'react';
 
 interface FenceJumpBarProps {
   /** Progress value 0–100 */
@@ -30,22 +28,6 @@ export default function FenceJumpBar({
   showValue,
   className = '',
 }: FenceJumpBarProps) {
-  const prevValueRef = useRef(value);
-  const [isJumping, setIsJumping] = useState(false);
-
-  // Trigger jump animation when value crosses a fence threshold
-  useEffect(() => {
-    const prev = prevValueRef.current;
-    const crossed = fenceThresholds.some((t) => prev < t && value >= t);
-    if (crossed) {
-      setIsJumping(true);
-      const timer = setTimeout(() => setIsJumping(false), 380);
-      prevValueRef.current = value;
-      return () => clearTimeout(timer);
-    }
-    prevValueRef.current = value;
-  }, [value]);
-
   const clamped = Math.min(Math.max(value, 0), 100);
 
   return (
@@ -88,15 +70,12 @@ export default function FenceJumpBar({
             />
           ))}
 
-          {/* Horse icon — jumps on threshold crossing */}
+          {/* Horse icon — follows the value, no jump motion */}
           <span
             className="absolute top-1/2 text-xs leading-none select-none"
             style={{
               left: `${clamped}%`,
               transform: 'translateX(-50%) translateY(-50%)',
-              animation: isJumping
-                ? 'fence-jump 0.38s var(--ease-reward, cubic-bezier(0.22,1,0.36,1)) forwards'
-                : undefined,
               zIndex: 1,
             }}
           >
