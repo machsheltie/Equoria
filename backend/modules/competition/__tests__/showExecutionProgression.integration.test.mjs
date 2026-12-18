@@ -139,6 +139,7 @@ describe('executeClosedShows progression awards (Equoria-oey96.4)', () => {
           balance: band,
           precision: band,
           boldness: band,
+          strength: band,
         },
         horseIds,
       );
@@ -295,6 +296,7 @@ describe('executeClosedShows progression awards (Equoria-oey96.4)', () => {
           balance: band,
           precision: band,
           boldness: band,
+          strength: band,
         },
         horseIds,
       );
@@ -388,6 +390,7 @@ describe('executeClosedShows progression awards (Equoria-oey96.4)', () => {
         balance: 80,
         precision: 80,
         boldness: 80,
+        strength: 80,
       },
       horseIds,
     );

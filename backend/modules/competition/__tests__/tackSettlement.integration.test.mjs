@@ -56,7 +56,7 @@ async function makeHorse(ownerId, base, tack, horseIds) {
       lastFedDate: new Date(),
       temperament: 'Bold', // Dressage: neutral (0%)
       precision: base,
-      focus: base,
+      flexibility: base,
       obedience: base,
       tack,
     },

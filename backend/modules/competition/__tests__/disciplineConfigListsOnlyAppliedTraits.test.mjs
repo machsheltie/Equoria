@@ -42,6 +42,7 @@ const stats = Object.fromEntries(
     'precision',
     'intelligence',
     'boldness',
+    'strength',
     'flexibility',
     'obedience',
     'focus',

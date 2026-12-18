@@ -1,16 +1,17 @@
 /**
- * settlementUnknownDiscipline.integration.test.mjs (Equoria-576c0 B3 review, item 1)
+ * settlementUnknownDiscipline.integration.test.mjs (Equoria-576c0 B3 review, item 1;
+ * rewritten for Equoria-10u77.3)
  *
- * B3 made an unknown discipline an error in the post-show stat gain. A show row
- * that still carries a discipline outside the 24 disciplines (here the legacy
- * 'Obedience Training') would then throw inside the per-entry settlement
- * transaction whenever the stat-gain roll succeeds. That rejects the executor's
- * Promise.all, executeClosedShows rethrows, every later show that night is
- * skipped, and the bad show fails again every night.
- *
- * Contract: such a show still settles (placements, Horse Points, prizes). Only
- * the random stat gain is skipped. A valid show in the same nightly run settles
- * exactly as before, stat gains included.
+ * OLD CONTRACT (B3/B4a): a show row carrying a discipline outside the 24 (here the legacy
+ * 'Obedience Training') still settled on a flat five-stat average, with only the random stat
+ * gain skipped, so one bad row could not stall the nightly run.
+ * NEW RULING (Equoria-10u77.3, owner ruling CHAT-1208-TEN-STAT 2026-12-08): the five-stat
+ * fallback is gone and an unsupported discipline is rejected under the existing validation
+ * contract (the same as an unknown showType): the show scores nothing, counts one failed try
+ * per nightly run, and the third quarantines it for the owner's tools. No entrant is dropped,
+ * ranked or paid on a guess; its entries and escrow stay intact. A valid show in the same
+ * nightly run still settles exactly as before, stat gains included, and the failure does not
+ * hold it back.
  *
  * Escrow ownership: both shows are created through the real createShow
  * controller, which debits the test-owned creator and credits
@@ -72,6 +73,7 @@ async function makeHorse(ownerId, band, horseIds) {
       balance: band,
       precision: band,
       boldness: band,
+      strength: band,
       focus: band,
       obedience: band,
       intelligence: band,
@@ -114,7 +116,7 @@ async function createFundedShow(creatorId) {
 const STATS = { precision: true, focus: true, obedience: true, intelligence: true };
 
 describe('nightly settlement with a discipline outside the 24', () => {
-  it('settles the legacy show without stat gains, and the valid show in the same run still settles', async () => {
+  it('rejects the legacy show (no result, nothing dropped, third failed try quarantines) while the valid show in the same run settles', async () => {
     // Cleanup is registered before the creates it undoes (Equoria-bfqna): each id is
     // pushed as its row is created and the lists are read when the cleanup runs, so a
     // throw on a later create cannot strand the rows created before it.
@@ -129,7 +131,7 @@ describe('nightly settlement with a discipline outside the 24', () => {
       const funded = await prisma.show.findMany({
         where: {
           id: { in: fixtureShowIds },
-          status: 'open',
+          status: { in: ['open', 'quarantined'] },
           OR: [{ prizeEscrow: { gt: 0 } }, { feeEscrow: { gt: 0 } }],
         },
         select: { id: true },
@@ -137,7 +139,12 @@ describe('nightly settlement with a discipline outside the 24', () => {
       if (funded.length) {
         await prisma.show.updateMany({
           where: { id: { in: funded.map(s => s.id) } },
-          data: { discipline: 'Dressage', closeDate: new Date(Date.now() - 60 * 1000) },
+          data: {
+            discipline: 'Dressage',
+            status: 'open',
+            executionAttempts: 0,
+            closeDate: new Date(Date.now() - 60 * 1000),
+          },
         });
         await executeClosedShows({ body: { showIds: funded.map(s => s.id) } }, null);
       }
@@ -194,21 +201,47 @@ describe('nightly settlement with a discipline outside the 24', () => {
     }
 
     // Every top-3 roll succeeds and picks the first stat (Dressage: precision).
-    await expect(executeClosedShows({ body: { showIds } }, null, { statGainRng: () => 0 })).resolves.not.toThrow();
+    // Night one: the legacy show is rejected (the run rethrows its failure) but the valid show,
+    // later in the same batch, still settles.
+    await expect(executeClosedShows({ body: { showIds } }, null, { statGainRng: () => 0 })).rejects.toThrow(
+      /unknown competition discipline/,
+    );
+    // Nights two and three: the third failed try quarantines it.
+    for (let night = 2; night <= 3; night++) {
+      await expect(executeClosedShows({ body: { showIds: [legacyShow.id] } }, null)).rejects.toThrow(
+        /unknown competition discipline/,
+      );
+    }
 
     const shows = await prisma.show.findMany({
       where: { id: { in: showIds } },
-      select: { id: true, status: true, prizeEscrow: true, feeEscrow: true },
+      select: {
+        id: true,
+        status: true,
+        prizeEscrow: true,
+        feeEscrow: true,
+        executionAttempts: true,
+        stagedOrdering: true,
+      },
       orderBy: { id: 'asc' },
     });
-    // Both settled, and every escrow dollar these shows held reached an owner.
-    expect(shows.map(s => [s.status, s.prizeEscrow, s.feeEscrow])).toEqual([
-      ['completed', 0, 0],
-      ['completed', 0, 0],
-    ]);
+    const [legacyAfter, validAfter] = shows;
+    expect(legacyAfter).toMatchObject({ id: legacyShow.id, status: 'quarantined', executionAttempts: 3 });
+    expect(legacyAfter.stagedOrdering).toBeNull(); // no ranking was staged on a guess
+    expect(legacyAfter.prizeEscrow).toBeGreaterThan(0); // the prize is still held, not paid out
+    expect(validAfter).toMatchObject({ id: validShow.id, status: 'completed', prizeEscrow: 0, feeEscrow: 0 });
+
+    const legacyResults = await prisma.competitionResult.count({ where: { showId: legacyShow.id } });
+    expect(legacyResults).toBe(0);
+    // No entrant was dropped, and no horse's stats moved.
+    expect(await prisma.showEntry.count({ where: { showId: legacyShow.id } })).toBe(3);
+    for (const h of legacyHorses) {
+      const after = await prisma.horse.findUnique({ where: { id: h.id }, select: STATS });
+      expect(after).toEqual(statsBefore.get(h.id));
+    }
 
     const results = await prisma.competitionResult.findMany({
-      where: { showId: { in: showIds } },
+      where: { showId: validShow.id },
       select: {
         showId: true,
         horseId: true,
@@ -218,24 +251,8 @@ describe('nightly settlement with a discipline outside the 24', () => {
         prizeWon: true,
       },
     });
-    expect(results).toHaveLength(6);
+    expect(results).toHaveLength(3);
     const expectedPrize = { 1: 50, 2: 30, 3: 20 };
-
-    // The legacy show: placements, Horse Points and prizes as today; no stat gains.
-    for (const [i, h] of legacyHorses.entries()) {
-      const r = results.find(x => x.horseId === h.id);
-      const placement = i + 1;
-      expect(r).toMatchObject({
-        showId: legacyShow.id,
-        placement,
-        horsePointsAwarded: computePlacementAwards(placement).horseXp,
-        statGains: null,
-      });
-      expect(Number(r.prizeWon)).toBe(expectedPrize[placement]);
-      const after = await prisma.horse.findUnique({ where: { id: h.id }, select: STATS });
-      expect(after).toEqual(statsBefore.get(h.id));
-    }
-
     // The valid show: unchanged behaviour, every forced top-3 roll raises precision.
     for (const [i, h] of validHorses.entries()) {
       const r = results.find(x => x.horseId === h.id);
@@ -250,9 +267,5 @@ describe('nightly settlement with a discipline outside the 24', () => {
       const after = await prisma.horse.findUnique({ where: { id: h.id }, select: STATS });
       expect(after.precision).toBe(statsBefore.get(h.id).precision + 1);
     }
-
-    // Both prize pools reached the owner in full.
-    const ownerAfter = await prisma.user.findUnique({ where: { id: owner.id }, select: { money: true } });
-    expect(ownerAfter.money).toBe(2 * PRIZE);
   }, 90000);
 });

@@ -20,10 +20,11 @@ describe('statMap', () => {
   });
 });
 
+// Equoria-10u77.3 (CHAT-1208-TEN-STAT): the ten-stat table replaced the twelve-stat one (old: Racing focus, Dressage focus, Show Jumping boldness; boldness was a category).
 describe('getStatsForDiscipline', () => {
   it('returns [primary, secondary, tertiary] array for known discipline', () => {
     const stats = getStatsForDiscipline('Racing');
-    expect(stats).toEqual(['speed', 'stamina', 'focus']);
+    expect(stats).toEqual(['speed', 'stamina', 'strength']);
   });
 
   it('returns null for unknown discipline', () => {
@@ -31,11 +32,11 @@ describe('getStatsForDiscipline', () => {
   });
 
   it('returns correct stats for Dressage', () => {
-    expect(getStatsForDiscipline('Dressage')).toEqual(['precision', 'focus', 'obedience']);
+    expect(getStatsForDiscipline('Dressage')).toEqual(['precision', 'flexibility', 'obedience']);
   });
 
   it('returns correct stats for Show Jumping', () => {
-    expect(getStatsForDiscipline('Show Jumping')).toEqual(['balance', 'agility', 'boldness']);
+    expect(getStatsForDiscipline('Show Jumping')).toEqual(['strength', 'balance', 'intelligence']);
   });
 });
 
@@ -72,13 +73,13 @@ describe('getAllStatCategories', () => {
     const expected = [
       'agility',
       'balance',
-      'boldness',
       'flexibility',
       'focus',
       'intelligence',
       'obedience',
       'precision',
       'speed',
+      'strength',
       'stamina',
     ];
     for (const stat of expected) {

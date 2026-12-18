@@ -125,6 +125,7 @@ async function makeEntrant(money) {
       balance: 60,
       precision: 60,
       boldness: 60,
+      strength: 60,
     },
     horseIds,
   );

@@ -29,7 +29,7 @@ const scoreInputs = Object.freeze({
   balance: true,
   precision: true,
   intelligence: true,
-  boldness: true,
+  strength: true,
   flexibility: true,
   obedience: true,
   focus: true,

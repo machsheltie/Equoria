@@ -46,6 +46,7 @@ const stats100 = {
   precision: 100,
   intelligence: 100,
   boldness: 100,
+  strength: 100,
   flexibility: 100,
   obedience: 100,
   focus: 100,

@@ -37,13 +37,14 @@ describe('calculatePrizeDistribution', () => {
   });
 });
 
+// Equoria-10u77.3 (CHAT-1208-TEN-STAT): old contract Racing speed/stamina/focus and Dressage precision/focus/obedience; new ruling: Racing tertiary Strength, Dressage secondary Flexibility.
 describe('getRelevantStats', () => {
   it('returns correct stats for Racing', () => {
-    expect(getRelevantStats('Racing')).toEqual(['speed', 'stamina', 'focus']);
+    expect(getRelevantStats('Racing')).toEqual(['speed', 'stamina', 'strength']);
   });
 
   it('returns correct stats for Dressage', () => {
-    expect(getRelevantStats('Dressage')).toEqual(['precision', 'focus', 'obedience']);
+    expect(getRelevantStats('Dressage')).toEqual(['precision', 'flexibility', 'obedience']);
   });
 
   // Owner ruling R8 (2026-10-15) + C6: the bible's discipline table (23 then; Pleasure Driving made 24 on 2026-10-21) (Equoria-576c0 B3).
@@ -97,7 +98,7 @@ describe('calculateStatGains', () => {
       if (result !== null) {
         expect(result).toHaveProperty('stat');
         expect(result).toHaveProperty('gain', 1);
-        expect(['speed', 'stamina', 'focus']).toContain(result.stat);
+        expect(['speed', 'stamina', 'strength']).toContain(result.stat);
         gotObject = true;
         break;
       }
@@ -117,7 +118,7 @@ describe('calculateStatGains', () => {
     for (let i = 0; i < 1000; i++) {
       const result = calculateStatGains('1st', 'Dressage');
       if (result !== null) {
-        expect(['precision', 'focus', 'obedience']).toContain(result.stat);
+        expect(['precision', 'flexibility', 'obedience']).toContain(result.stat);
         break;
       }
     }
@@ -213,19 +214,19 @@ describe('competitionRewards — deterministic _rngFn & exhaustive coverage (mer
       const result = calculateStatGains('1st', 'Racing', alwaysGain);
       expect(result).not.toBeNull();
       expect(result.gain).toBe(1);
-      expect(['speed', 'stamina', 'focus']).toContain(result.stat);
+      expect(['speed', 'stamina', 'strength']).toContain(result.stat);
     });
     it('grants a stat gain for 2nd place when _rngFn passes the chance check', () => {
       const result = calculateStatGains('2nd', 'Show Jumping', alwaysGain);
       expect(result).not.toBeNull();
       expect(result.gain).toBe(1);
-      expect(['balance', 'agility', 'boldness']).toContain(result.stat);
+      expect(['strength', 'balance', 'intelligence']).toContain(result.stat);
     });
     it('grants a stat gain for 3rd place when _rngFn passes the chance check', () => {
       const result = calculateStatGains('3rd', 'Dressage', alwaysGain);
       expect(result).not.toBeNull();
       expect(result.gain).toBe(1);
-      expect(['precision', 'focus', 'obedience']).toContain(result.stat);
+      expect(['precision', 'flexibility', 'obedience']).toContain(result.stat);
     });
     it('selects first stat when second _rngFn call returns 0.0', () => {
       const result = calculateStatGains('1st', 'Racing', seqRng([0.05, 0.0]));
@@ -239,11 +240,11 @@ describe('competitionRewards — deterministic _rngFn & exhaustive coverage (mer
     });
     it('selects last stat when second _rngFn call returns 0.9', () => {
       const result = calculateStatGains('1st', 'Racing', seqRng([0.05, 0.9]));
-      expect(result.stat).toBe('focus');
+      expect(result.stat).toBe('strength');
       expect(result.gain).toBe(1);
     });
     it('real Math.random produces correct structure over 50 runs when a gain occurs', () => {
-      const validRacingStats = new Set(['speed', 'stamina', 'focus']);
+      const validRacingStats = new Set(['speed', 'stamina', 'strength']);
       for (let i = 0; i < 50; i++) {
         const result = calculateStatGains('1st', 'Racing');
         if (result !== null) {

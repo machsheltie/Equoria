@@ -41,6 +41,7 @@ const flat = v => ({
   precision: v,
   intelligence: v,
   boldness: v,
+  strength: v,
   flexibility: v,
   obedience: v,
   focus: v,

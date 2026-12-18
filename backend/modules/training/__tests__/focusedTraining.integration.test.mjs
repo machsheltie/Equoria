@@ -116,10 +116,10 @@ describe('focusedStatGain (pure)', () => {
 });
 
 describe('trainHorse with Focused (Equoria-issgt)', () => {
-  // Dressage scoring stats are precision, focus, obedience.
+  // Dressage scoring stats are precision, flexibility, obedience (Equoria-10u77.3; old contract: focus).
   it.each([
     [0, 'precision'],
-    [0.5, 'focus'],
+    [0.5, 'flexibility'],
     [0.99, 'obedience'],
   ])('rng %s raises exactly %s by 2 and the Dressage score by the flat 5', async (r, expectedStat) => {
     const horse = await createHorse(active);
@@ -137,13 +137,13 @@ describe('trainHorse with Focused (Equoria-issgt)', () => {
     expect(after.disciplineScores).toEqual({ Dressage: 5 });
   });
 
-  it('chooses within the trained discipline only (Racing: speed, stamina, focus)', async () => {
+  it('chooses within the trained discipline only (Racing: speed, stamina, strength)', async () => {
     const racing = disciplineStats.Racing;
-    expect(racing).toEqual(['speed', 'stamina', 'focus']);
+    expect(racing).toEqual(['speed', 'stamina', 'strength']);
     for (const [r, expectedStat] of [
       [0, 'speed'],
       [0.5, 'stamina'],
-      [0.99, 'focus'],
+      [0.99, 'strength'],
     ]) {
       const horse = await createHorse(active);
       const result = await trainHorse(horse.id, 'Racing', { rng: () => r });

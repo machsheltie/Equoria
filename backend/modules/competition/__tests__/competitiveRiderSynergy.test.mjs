@@ -36,6 +36,7 @@ const flat = v => ({
   precision: v,
   intelligence: v,
   boldness: v,
+  strength: v,
   flexibility: v,
   obedience: v,
   focus: v,
@@ -222,9 +223,12 @@ describe('the term is +3 once, beside the rider affinity and Biddable', () => {
     expect(score).toBe(expectedScore('Dressage', 0, 3));
   });
 
-  it('a legacy discipline outside the 24 gets 0', () => {
-    const { breakdown } = scoreOne('Legacy Trail Class', active, rider('competitive'));
-    expect(breakdown.competitivePercent).toBe(0);
+  // Old contract: a discipline outside the 24 scored on the flat five-stat base with this term at 0.
+  // New ruling (Equoria-10u77.3): the scorer rejects it before any term is computed.
+  it('a discipline outside the 24 is rejected by the scorer (was: a legacy discipline outside the 24 gets 0)', () => {
+    expect(() => scoreOne('Legacy Trail Class', active, rider('competitive'))).toThrow(
+      /unknown competition discipline/,
+    );
   });
 });
 

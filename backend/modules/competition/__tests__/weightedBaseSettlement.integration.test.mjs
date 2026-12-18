@@ -19,9 +19,11 @@
 
 import { describe, it, expect, afterAll } from '@jest/globals';
 import { careForHealth } from '../../../__tests__/helpers/healthFixture.mjs';
+import { neutralTemperament } from '../../../__tests__/helpers/neutralTemperament.mjs';
 import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { executeClosedShows } from '../shows/showExecutionService.mjs';
+import { scoreOrdering, scoringHorseSelect } from '../shows/showOrdering.mjs';
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 
@@ -50,6 +52,7 @@ const baseStats = {
   balance: 50,
   precision: 50,
   intelligence: 50,
+  strength: 50,
   boldness: 50,
   flexibility: 50,
   obedience: 50,
@@ -86,16 +89,16 @@ describe('nightly settlement scores the discipline’s 50/30/20 base (B4a)', () 
     cleanup.add(() => prisma.user.deleteMany({ where: { id: owner.id } }), 'user');
     const owner = await makeOwner();
     const horseIds = [];
-    // Old flat base (speed+stamina+agility+precision+boldness)/5 = 34; Dressage 0.5*90+0.3*80+0.2*70 = 83.
+    // Old flat base (speed+stamina+agility+precision+boldness)/5 = 34; Dressage (precision, flexibility, obedience; old contract: focus not flexibility) 0.5*90+0.3*80+0.2*70 = 83.
     const specialist = await makeHorse(
       owner.id,
-      { precision: 90, focus: 80, obedience: 70, speed: 20, stamina: 20, agility: 20, boldness: 20 },
+      { precision: 90, flexibility: 80, obedience: 70, speed: 20, stamina: 20, agility: 20, boldness: 20 },
       horseIds,
     );
     // Old flat base (80*4+40)/5 = 72; Dressage 0.5*40+0.3*30+0.2*30 = 35.
     const allRounder = await makeHorse(
       owner.id,
-      { speed: 80, stamina: 80, agility: 80, boldness: 80, precision: 40, focus: 30, obedience: 30 },
+      { speed: 80, stamina: 80, agility: 80, boldness: 80, precision: 40, flexibility: 30, obedience: 30 },
       horseIds,
     );
     const pastClose = new Date(Date.now() - 60 * 60 * 1000);
@@ -133,5 +136,67 @@ describe('nightly settlement scores the discipline’s 50/30/20 base (B4a)', () 
     expect(Number(byHorse.get(specialist.id).score)).toBe(84); // 83 x 1.01 = 83.83
     expect(byHorse.get(allRounder.id)).toMatchObject({ placement: 2 });
     expect(Number(byHorse.get(allRounder.id).score)).toBe(35); // 35 x 1.01 = 35.35
+  }, 60000);
+
+  // Equoria-10u77.3 release check (handoff 2026-12-08): the real horse projection must supply Strength.
+  // Rodeo is Strength 50% / Agility 30% / Stamina 20%: Strength 50 and 60 with Agility 40 and
+  // Stamina 30 are base 43 and 48 (no training or tack). Scored through the executor and, as
+  // the owner's quarantine tools do, through scoreOrdering on rows read with scoringHorseSelect.
+  it('Rodeo scores on Strength read from the database: base 43 and 48', async () => {
+    const owner = await makeOwner();
+    const horseIds = [];
+    const showIds = [];
+    cleanup.add(() => prisma.competitionResult.deleteMany({ where: { showId: { in: showIds } } }), 'competitionResult');
+    cleanup.add(() => prisma.showEntry.deleteMany({ where: { showId: { in: showIds } } }), 'showEntry');
+    cleanup.add(() => prisma.show.deleteMany({ where: { id: { in: showIds } } }), 'show');
+    cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horse');
+    cleanup.add(() => prisma.user.deleteMany({ where: { id: owner.id } }), 'user');
+    const rodeo = { agility: 40, stamina: 30, temperament: neutralTemperament('Rodeo') };
+    const weaker = await makeHorse(owner.id, { ...rodeo, strength: 50 }, horseIds);
+    const stronger = await makeHorse(owner.id, { ...rodeo, strength: 60 }, horseIds);
+    const pastClose = new Date(Date.now() - 60 * 60 * 1000);
+    const show = await prisma.show.create({
+      data: {
+        name: `TestFixture-10u77-${uid()}`,
+        discipline: 'Rodeo',
+        entryFee: 0,
+        levelMin: 1,
+        levelMax: 999,
+        prize: 0,
+        runDate: pastClose,
+        status: 'open',
+        openDate: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000),
+        closeDate: pastClose,
+        createdByUserId: owner.id,
+      },
+    });
+    showIds.push(show.id);
+    await prisma.showEntry.createMany({
+      data: [weaker, stronger].map(h => ({ showId: show.id, horseId: h.id, userId: owner.id, feePaid: 0 })),
+    });
+
+    // Fresh scoring on the quarantine tools' projection (before the executor settles it).
+    const entries = await prisma.showEntry.findMany({
+      where: { showId: show.id },
+      include: { horse: { select: scoringHorseSelect } },
+    });
+    const ordering = await scoreOrdering(show, entries, () => 0, new Date());
+    const orderedScore = id => ordering.find(o => o.horseId === id).scoreInputs.base;
+    expect(orderedScore(weaker.id)).toBe(43);
+    expect(orderedScore(stronger.id)).toBe(48);
+
+    await executeClosedShows({ body: { showIds: [show.id] } }, null, {
+      scoreRng: () => 0,
+      statGainRng: () => 0.999,
+    });
+    const results = await prisma.competitionResult.findMany({
+      where: { showId: show.id },
+      select: { horseId: true, placement: true, score: true },
+    });
+    const byHorse = new Map(results.map(r => [r.horseId, r]));
+    expect(byHorse.get(stronger.id)).toMatchObject({ placement: 1 });
+    expect(Number(byHorse.get(stronger.id).score)).toBe(48); // 48 x 1.01 = 48.48
+    expect(byHorse.get(weaker.id)).toMatchObject({ placement: 2 });
+    expect(Number(byHorse.get(weaker.id).score)).toBe(43); // 43 x 1.01 = 43.43
   }, 60000);
 });

@@ -37,7 +37,7 @@ const flat = v => ({
   balance: v,
   precision: v,
   intelligence: v,
-  boldness: v,
+  strength: v,
   flexibility: v,
   obedience: v,
   focus: v,
@@ -98,28 +98,19 @@ describe("a rider's hidden items at a show (scorer)", () => {
     expect(elsewhere.breakdown.riderItemPoints).toBe(0);
   });
 
-  it('a show in a legacy discipline still gives the discipline-independent items their points', () => {
-    // Codex 2026-11-18: a legacy discipline keeps the flat 5-stat average, but the
-    // favorite breed, temperament and trait items do not depend on the discipline.
-    const legacy = 'Obedience Training';
-    const legacyHorse = { ...horse, temperament: horseTemperamentValues[0] };
-    const scoreLegacy = items =>
+  // Old contract (Codex 2026-11-18): a show in a legacy discipline kept the flat 5-stat average and
+  // still gave the discipline-independent items their points. New ruling (Equoria-10u77.3): the
+  // five-stat fallback is gone, so a show outside the 24 is rejected and awards no item points.
+  it('a show in a discipline outside the 24 is rejected, so no rider item is applied', () => {
+    expect(() =>
       scoreShowEntries({
-        show: { id: 0, discipline: legacy },
-        entries: [{ horseId: 1, horse: legacyHorse }],
+        show: { id: 0, discipline: 'Obedience Training' },
+        entries: [{ horseId: 1, horse: { ...horse, temperament: horseTemperamentValues[0] } }],
         assignmentByHorseId: new Map([[1, { riderId: 9, rider: null }]]),
-        riderItemsByRiderId: new Map([[9, items]]),
+        riderItemsByRiderId: new Map([[9, [item('breed', 7)]]]),
         rng: luckTen,
-      })[0];
-    expect(scoreLegacy([]).score).toBe(110);
-    const breed = scoreLegacy([item('breed', 7)]);
-    expect(breed.breakdown.riderItemPoints).toBe(2);
-    // (100 + 2) x 1.10 = 112.2 -> 112
-    expect(breed.score).toBe(112);
-    expect(scoreLegacy([item('temperament', horseTemperamentValues[0])]).breakdown.riderItemPoints).toBe(2);
-    expect(scoreLegacy([item('trait', 'brave', 'negative')]).breakdown.riderItemPoints).toBe(-1);
-    // The discipline items still need a discipline they can match.
-    expect(scoreLegacy([item('discipline', showDiscipline)]).breakdown.riderItemPoints).toBe(0);
+      }),
+    ).toThrow(/unknown competition discipline/);
   });
 
   it('a + temperament item is +2 and a - one is -2 for a horse of that temperament', () => {

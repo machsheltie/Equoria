@@ -75,6 +75,7 @@ async function makeHorse(ownerId, band, horseIds) {
       balance: band,
       precision: band,
       boldness: band,
+      strength: band,
       focus: band,
       obedience: band,
     },

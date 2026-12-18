@@ -100,7 +100,7 @@ describe('traits contribute nothing to a ridden show score (owner ruling 2026-10
           lastFedDate: new Date(),
           temperament: 'Bold', // Dressage: neutral
           precision: 200,
-          focus: 200,
+          flexibility: 200,
           obedience: 200,
           ...extra,
         },

@@ -1,13 +1,11 @@
 /**
  * disciplineRules.mjs (Equoria-576c0 B3)
  *
- * The one owner of the competition discipline stat map. Owner ruling R8
- * (Stacey, 2026-10-15): it is the competition bible's 24-discipline table
- * (docs/features/13_Competitions_shows_Event_Scoring_DEEP.md, "Discipline stat
- * model"), each discipline weighted 50% / 30% / 20% across a primary, secondary
- * and tertiary stat. Ruling C6 (2026-10-16): Racing's tertiary stat is Focus,
- * as the bible table says. Pleasure Driving (Obedience / Balance / Focus) was
- * added by the owner on 2026-10-21.
+ * The one owner of the competition discipline stat map: the owner-approved ten-stat
+ * 24-discipline table (Equoria-10u77.3, ruling CHAT-1208-TEN-STAT 2026-12-08), each
+ * discipline weighted 50% / 30% / 20% across a primary, secondary and tertiary stat.
+ * (It replaced the twelve-stat bible table of rulings R8 2026-10-15 and C6 2026-10-16.)
+ * Pleasure Driving was added by the owner on 2026-10-21.
  *
  * A name outside the table is an unknown discipline and an error; nothing falls
  * back to the Racing stats. 'Obedience Training' is a training discipline, not a
@@ -17,32 +15,36 @@
 import { horseTemperamentValues } from '../../../constants/schema.mjs';
 import { asFlagObject } from '../../../utils/jsonbArrayGuard.mjs';
 
-/** [50% primary, 30% secondary, 20% tertiary] per competition discipline. */
+/**
+ * [50% primary, 30% secondary, 20% tertiary] per competition discipline: the owner-approved
+ * ten-stat table (Equoria-10u77.3; ruling CHAT-1208-TEN-STAT, 2026-12-08). Boldness and
+ * Endurance are not stats; Bold stays a temperament and Endurance a discipline.
+ */
 export const disciplineStats = Object.freeze({
-  'Western Pleasure': Object.freeze(['focus', 'obedience', 'intelligence']),
-  Reining: Object.freeze(['agility', 'precision', 'focus']),
-  Cutting: Object.freeze(['intelligence', 'agility', 'boldness']),
-  'Barrel Racing': Object.freeze(['speed', 'agility', 'obedience']),
-  Roping: Object.freeze(['precision', 'focus', 'speed']),
-  'Team Penning': Object.freeze(['intelligence', 'agility', 'stamina']),
-  Rodeo: Object.freeze(['boldness', 'agility', 'stamina']),
-  Hunter: Object.freeze(['balance', 'precision', 'intelligence']),
-  Saddleseat: Object.freeze(['flexibility', 'balance', 'obedience']),
-  Endurance: Object.freeze(['stamina', 'intelligence', 'speed']),
-  Eventing: Object.freeze(['stamina', 'boldness', 'agility']),
-  Dressage: Object.freeze(['precision', 'focus', 'obedience']),
-  'Show Jumping': Object.freeze(['balance', 'agility', 'boldness']),
-  Vaulting: Object.freeze(['flexibility', 'balance', 'obedience']),
-  Polo: Object.freeze(['speed', 'boldness', 'agility']),
-  'Cross Country': Object.freeze(['stamina', 'boldness', 'intelligence']),
-  'Combined Driving': Object.freeze(['obedience', 'stamina', 'focus']),
-  'Fine Harness': Object.freeze(['flexibility', 'precision', 'balance']),
+  'Western Pleasure': Object.freeze(['focus', 'obedience', 'precision']),
+  Reining: Object.freeze(['agility', 'flexibility', 'precision']),
+  Cutting: Object.freeze(['intelligence', 'focus', 'agility']),
+  'Barrel Racing': Object.freeze(['speed', 'agility', 'flexibility']),
+  Roping: Object.freeze(['precision', 'focus', 'strength']),
+  'Team Penning': Object.freeze(['intelligence', 'agility', 'speed']),
+  Rodeo: Object.freeze(['strength', 'agility', 'stamina']),
+  Hunter: Object.freeze(['balance', 'precision', 'focus']),
+  Saddleseat: Object.freeze(['flexibility', 'balance', 'strength']),
+  Endurance: Object.freeze(['stamina', 'intelligence', 'focus']),
+  Eventing: Object.freeze(['focus', 'stamina', 'intelligence']),
+  Dressage: Object.freeze(['precision', 'flexibility', 'obedience']),
+  'Show Jumping': Object.freeze(['strength', 'balance', 'intelligence']),
+  Vaulting: Object.freeze(['balance', 'obedience', 'flexibility']),
+  Polo: Object.freeze(['agility', 'intelligence', 'speed']),
+  'Cross Country': Object.freeze(['stamina', 'strength', 'intelligence']),
+  'Combined Driving': Object.freeze(['obedience', 'strength', 'stamina']),
+  'Fine Harness': Object.freeze(['flexibility', 'precision', 'obedience']),
   Gaited: Object.freeze(['flexibility', 'balance', 'obedience']),
-  Gymkhana: Object.freeze(['speed', 'flexibility', 'focus']),
-  Steeplechase: Object.freeze(['stamina', 'boldness', 'balance']),
-  Racing: Object.freeze(['speed', 'stamina', 'focus']),
-  'Harness Racing': Object.freeze(['speed', 'precision', 'stamina']),
-  'Pleasure Driving': Object.freeze(['obedience', 'balance', 'focus']),
+  Gymkhana: Object.freeze(['agility', 'speed', 'focus']),
+  Steeplechase: Object.freeze(['stamina', 'speed', 'balance']),
+  Racing: Object.freeze(['speed', 'stamina', 'strength']),
+  'Harness Racing': Object.freeze(['speed', 'stamina', 'precision']),
+  'Pleasure Driving': Object.freeze(['obedience', 'focus', 'balance']),
 });
 
 /** The 24 competition disciplines, in bible order. */

@@ -32,6 +32,7 @@ const flat = v => ({
   precision: v,
   intelligence: v,
   boldness: v,
+  strength: v,
   flexibility: v,
   obedience: v,
   focus: v,
@@ -77,7 +78,7 @@ function expectedScore(discipline, braveTerm) {
   return Math.round(100 * (1 + (5 + t + braveTerm) / 100));
 }
 
-describe('Brave is the canonical trait; the old Bold trait key is gone; the boldness stat stays', () => {
+describe('Brave is the canonical trait; the old Bold trait key is gone', () => {
   it('is a canonical, positive, Common trait named Brave', () => {
     expect(getTraitDefinition('brave')).toMatchObject({ label: 'Brave', type: 'positive', rarity: 'common' });
   });
@@ -87,8 +88,13 @@ describe('Brave is the canonical trait; the old Bold trait key is gone; the bold
     expect(getTraitDefinition('bold')).toBeNull();
   });
 
-  it('the numeric boldness stat is still read by the ridden scorer', () => {
-    expect(scoringHorseSelect.boldness).toBe(true);
+  // Old contract: the numeric boldness stat was read by the ridden scorer (Cutting, Rodeo, Eventing,
+  // Show Jumping, Polo, Cross Country and Steeplechase weighed it). New ruling (Equoria-10u77.3,
+  // CHAT-1208-TEN-STAT): Boldness is not a performance stat; the scorer reads Strength instead.
+  // The Brave +3% still reads the discipline's Bold temperament cell, never a stat.
+  it('the ridden scorer reads the ten approved stats: Strength in, the numeric boldness stat out', () => {
+    expect(scoringHorseSelect.strength).toBe(true);
+    expect(scoringHorseSelect.boldness).toBeUndefined();
   });
 
   it("Brave's player definition makes no stress or refusal claim", () => {
@@ -203,8 +209,10 @@ describe('the term is +3 once, in the percent sum', () => {
     expect(score).toBe(expectedScore('Show Jumping', 3));
   });
 
-  it('a legacy discipline outside the 24 gets 0', () => {
-    expect(scoreOne('Legacy Trail Class', active).breakdown.bravePercent).toBe(0);
+  // Old contract: a discipline outside the 24 scored on the flat five-stat base with this term at 0.
+  // New ruling (Equoria-10u77.3): the scorer rejects it before any term is computed.
+  it('a discipline outside the 24 is rejected by the scorer (was: a legacy discipline outside the 24 gets 0)', () => {
+    expect(() => scoreOne('Legacy Trail Class', active)).toThrow(/unknown competition discipline/);
   });
 });
 

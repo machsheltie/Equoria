@@ -25,7 +25,7 @@ const flat = v => ({
   balance: v,
   precision: v,
   intelligence: v,
-  boldness: v,
+  strength: v,
   flexibility: v,
   obedience: v,
   focus: v,
@@ -97,7 +97,9 @@ describe('temperament is one percent term in the summed modifiers (R1, C2)', () 
     expect(() => score(100, 'Grumpy')).toThrow(/unrecognized temperament "Grumpy"/);
   });
 
-  it('a legacy discipline outside the 24 has no matrix row, so temperament contributes 0', () => {
-    expect(score(50, 'Calm', { discipline: 'Obedience Training' })).toBe(51); // 50.5 -> 51
+  // Old contract: a legacy discipline had no matrix row, so temperament contributed 0 on a flat base.
+  // New ruling (Equoria-10u77.3): the scorer rejects a discipline outside the 24 outright.
+  it('a discipline outside the 24 has no matrix row and is rejected before any temperament term', () => {
+    expect(() => score(50, 'Calm', { discipline: 'Obedience Training' })).toThrow(/unknown competition discipline/);
   });
 });

@@ -198,13 +198,12 @@ export function scoreShowEntries({
   // Validate showType up front so an unknown value fails loudly even for an
   // empty entry list (Equoria-nt94k).
   const riddenShow = isRiddenShowType(show.showType);
-  // A show row whose discipline is outside the 24 (a legacy name) keeps the
-  // pre-B4a flat 5-stat average, so the show still settles instead of failing
-  // the nightly run.
-  const weighted = isKnownDiscipline(show.discipline);
-  if (!weighted) {
-    logger.error(
-      `[competitionScoring] show ${show.id ?? 'unknown'}: discipline "${show.discipline}" is not a competition discipline; scored on the flat 5-stat average`,
+  // A discipline outside the 24 is rejected, like an unknown showType (Equoria-10u77.3): no
+  // flat five-stat score stands in for it. The nightly run counts the show's failed try and
+  // the third quarantines it for the owner's tools, so no entrant is ranked on a guess.
+  if (!isKnownDiscipline(show.discipline)) {
+    throw new Error(
+      `[competitionScoring] show ${show.id ?? 'unknown'}: unknown competition discipline ${JSON.stringify(show.discipline)}; it cannot be scored`,
     );
   }
   // One luck roll per entry in entry order (C1), then one Skittish startle roll per entry it
@@ -235,19 +234,8 @@ export function scoreShowEntries({
     // Flat points join the base before the percentages: the trained value
     // (decision B) and the saddle and bridle (decisions A and D), read by the
     // same disciplineFlatScore the horse page's Discipline Scores show
-    // (Equoria-a0fim). A legacy discipline keeps its pre-B4a scoring, so it
-    // gets none of these.
-    const {
-      base,
-      trainingPoints,
-      tackPoints: tackBonus,
-    } = weighted
-      ? disciplineFlatScore(h, show.discipline)
-      : {
-          base: (h.speed + h.stamina + h.agility + h.precision + h.boldness) / 5,
-          trainingPoints: 0,
-          tackPoints: 0,
-        };
+    // (Equoria-a0fim).
+    const { base, trainingPoints, tackPoints: tackBonus } = disciplineFlatScore(h, show.discipline);
     const rolledLuckPercent = rolledLuck[entryIndex]; // one roll per horse per competition (C1)
     // Heart (Equoria-bahlm): an active Heart floors the roll at 5%, here and nowhere else.
     const luckPercent = effectiveLuckPercent(rolledLuckPercent, hasActiveHeart(traitModifiers));
@@ -263,9 +251,7 @@ export function scoreShowEntries({
     // Owner ruling q331 (Equoria-xlw03): the rider's hidden discipline, temperament,
     // favorite-breed and trait items add or take flat points, hidden or revealed alike,
     // like tack. A horse's own hidden or dormant traits have no effect, so only its active
-    // traits count (Equoria-suky9). Only the discipline items depend on the show: favorite
-    // breed, temperament and trait items apply in a legacy discipline too (it keeps its flat
-    // 5-stat base, and a discipline item cannot match a discipline that is not one of the 24).
+    // traits count (Equoria-suky9). Only the discipline items depend on the show.
     const riderItemPoints =
       assignment?.riderId !== undefined
         ? riderGrowthPoints(riderItemsByRiderId.get(assignment.riderId), {
@@ -288,17 +274,12 @@ export function scoreShowEntries({
     // one of the 12 (Equoria-576c0.5: the column is NOT NULL and every creation
     // path rolls it from the breed), so one that is not in the matrix is corrupt
     // data and fails loudly rather than being scored as 0. (Old contract, O5
-    // interim: a null or unknown temperament scored 0 and was logged.) A legacy
-    // discipline has no matrix row and was already logged above, so it contributes 0.
-    let matrixTemperamentTerm = 0;
-    if (weighted) {
-      const percent = temperamentPercent(show.discipline, h.temperament);
-      if (percent === null) {
-        throw new Error(
-          `[competitionScoring] show ${show.id ?? 'unknown'}: horse ${h.id ?? entry.horseId} has an unrecognized temperament ${JSON.stringify(h.temperament)}`,
-        );
-      }
-      matrixTemperamentTerm = percent;
+    // interim: a null or unknown temperament scored 0 and was logged.)
+    const matrixTemperamentTerm = temperamentPercent(show.discipline, h.temperament);
+    if (matrixTemperamentTerm === null) {
+      throw new Error(
+        `[competitionScoring] show ${show.id ?? 'unknown'}: horse ${h.id ?? entry.horseId} has an unrecognized temperament ${JSON.stringify(h.temperament)}`,
+      );
     }
     // Confident (Equoria-dmuf0, Q-DESK-513): an active Confident on a Nervous horse turns the
     // matrix's negative term into 0 in a ridden show. It replaces the term, adds none, and
@@ -312,7 +293,7 @@ export function scoreShowEntries({
     });
 
     // Health is a percent term (decision C).
-    const healthPercent = weighted ? healthScorePercent(h, now) : 0;
+    const healthPercent = healthScorePercent(h, now);
 
     // C2: each modifier as a percent, summed, applied once.
     const riderPercent = (bonusPercent - penaltyPercent) * 100;
@@ -324,7 +305,7 @@ export function scoreShowEntries({
       showType: show.showType,
     });
     // Biddable (Equoria-hvvt5, Q-DESK-444): +3% in a ridden show where the matrix marks
-    // Willing +1, a separate recorded term; conformation, parade and legacy disciplines get 0.
+    // Willing +1, a separate recorded term; conformation and parade get 0.
     const biddableTerm = biddablePercent({
       discipline: show.discipline,
       active: hasActiveBiddable(traitModifiers),
@@ -349,7 +330,7 @@ export function scoreShowEntries({
       showType: show.showType,
     });
     // Brave (Equoria-s5zpx, Q-DESK-513): +3% in a ridden show where the matrix marks Bold
-    // +1, a separate recorded term; conformation, parade and legacy disciplines get 0.
+    // +1, a separate recorded term; conformation and parade get 0.
     const braveTerm = bravePercent({
       discipline: show.discipline,
       active: hasActiveBrave(traitModifiers),

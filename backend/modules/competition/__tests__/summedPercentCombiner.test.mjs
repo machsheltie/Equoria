@@ -29,7 +29,7 @@ const flat = v => ({
   balance: v,
   precision: v,
   intelligence: v,
-  boldness: v,
+  strength: v,
   flexibility: v,
   obedience: v,
   focus: v,
@@ -122,8 +122,11 @@ describe('modifiers are summed and applied once (C2)', () => {
     expect(score(250, { rng: () => 0 })).toBe(253); // 252.5
   });
 
-  it('a legacy discipline keeps its flat base and gets the same combiner', () => {
-    // flat base 50 (B4a fallback) x 1.01 = 50.5 -> 51
-    expect(score(50, { rng: () => 0, discipline: 'Obedience Training' })).toBe(51);
+  // Old contract: a legacy discipline kept its flat five-stat base and got the same combiner.
+  // New ruling (Equoria-10u77.3): no five-stat fallback; the scorer rejects the discipline.
+  it('a discipline outside the 24 is rejected, with no flat base to combine', () => {
+    expect(() => score(50, { rng: () => 0, discipline: 'Obedience Training' })).toThrow(
+      /unknown competition discipline/,
+    );
   });
 });

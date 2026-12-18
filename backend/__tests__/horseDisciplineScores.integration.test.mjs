@@ -51,6 +51,7 @@ beforeAll(async () => {
     precision: 80,
     intelligence: 50,
     boldness: 65,
+    strength: 65,
     flexibility: 35,
     obedience: 60,
     focus: 70,
@@ -88,15 +89,15 @@ describe('GET /api/v1/horses/:id/discipline-scores (Equoria-a0fim)', () => {
   it('adds training and tack only in their own discipline and rounds x.5 up', async () => {
     const res = await get(horse.id, ownerToken);
     const byName = Object.fromEntries(res.body.data.disciplines.map(d => [d.discipline, d]));
-    // Dressage: 0.5*80 + 0.3*70 + 0.2*60 = 73; trained +15; Dressage saddle
-    // and bridle +5 each -> 98, level 2 (50-99).
-    expect(byName.Dressage).toEqual({ discipline: 'Dressage', score: 98, level: 2 });
-    // Hunter: 0.5*51 + 0.3*80 + 0.2*50 = 59.5 -> 60; no Hunter training or
-    // tack. Level 2.
-    expect(byName.Hunter).toEqual({ discipline: 'Hunter', score: 60, level: 2 });
-    // Racing: 0.5*40 + 0.3*45 + 0.2*70 = 47.5 -> 48, level 1. Health
+    // Equoria-10u77.3 (old contract: the twelve-stat table; Dressage focus 30%, Hunter intelligence
+    // 20%, Racing focus 20%). Dressage: 0.5*80 + 0.3*35 (flexibility) + 0.2*60 = 62.5; trained +15;
+    // Dressage saddle and bridle +5 each -> 87.5 -> 88, level 2 (50-99).
+    expect(byName.Dressage).toEqual({ discipline: 'Dressage', score: 88, level: 2 });
+    // Hunter: 0.5*51 + 0.3*80 + 0.2*70 (focus) = 63.5 -> 64; no Hunter training or tack. Level 2.
+    expect(byName.Hunter).toEqual({ discipline: 'Hunter', score: 64, level: 2 });
+    // Racing: 0.5*40 + 0.3*45 + 0.2*65 (strength) = 46.5 -> 47, level 1. Health
     // (Excellent) and temperament (Calm) are show-day terms and add nothing.
-    expect(byName.Racing).toEqual({ discipline: 'Racing', score: 48, level: 1 });
+    expect(byName.Racing).toEqual({ discipline: 'Racing', score: 47, level: 1 });
   });
 
   it('equals the flat score the nightly executor starts from, in every discipline', async () => {

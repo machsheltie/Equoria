@@ -60,7 +60,7 @@ describe('nightly settlement applies the health modifier (decision C)', () => {
           userId: owner.id,
           temperament: 'Bold', // Dressage: neutral
           precision: base,
-          focus: base,
+          flexibility: base,
           obedience: base,
           ...health,
         },

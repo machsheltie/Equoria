@@ -46,6 +46,7 @@ const flat = v => ({
   precision: v,
   intelligence: v,
   boldness: v,
+  strength: v,
   flexibility: v,
   obedience: v,
   focus: v,
@@ -211,9 +212,10 @@ describe('the change is applied once, never as a second bonus', () => {
     expect(confidentTemperamentPercent({ temperament: 'Stubborn', percent: -5, active: true })).toBe(-5);
   });
 
-  it('a legacy discipline outside the 24 has no temperament term, with or without Confident', () => {
-    const { breakdown } = scoreOne('Legacy Trail Class', 'Nervous', active);
-    expect(breakdown).toMatchObject({ temperamentPercent: 0, matrixTemperamentPercent: 0 });
+  // Old contract: a discipline outside the 24 scored on the flat five-stat base with this term at 0.
+  // New ruling (Equoria-10u77.3): the scorer rejects it before any term is computed.
+  it('a discipline outside the 24 is rejected by the scorer (was: a legacy discipline outside the 24 has no temperament term, with or without Confident)', () => {
+    expect(() => scoreOne('Legacy Trail Class', 'Nervous', active)).toThrow(/unknown competition discipline/);
   });
 
   it('a positional call, a stray option or a non-boolean active throws', () => {

@@ -39,7 +39,7 @@ export const scoringHorseSelect = {
   agility: true,
   balance: true,
   precision: true,
-  boldness: true,
+  strength: true,
   intelligence: true,
   flexibility: true,
   obedience: true,

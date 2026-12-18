@@ -62,7 +62,7 @@ describe('nightly settlement adds the trained value in the show discipline (deci
           temperament: 'Calm', // Saddleseat: neutral
           flexibility: base,
           balance: base,
-          obedience: base,
+          strength: base,
           disciplineScores,
         },
         horseIds,

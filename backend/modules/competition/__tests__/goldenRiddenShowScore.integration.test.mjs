@@ -10,7 +10,7 @@
  *   x.5 rounds up
  *
  *   base        50/30/20 of the discipline's three stats (Dressage: precision,
- *               focus, obedience)
+ *               flexibility, obedience)
  *   training    the horse's trained value in the show's discipline (+5 per
  *               week trained there), flat; other disciplines' training adds 0
  *   tack        saddle + bridle: discipline tack +5 each in its own discipline,
@@ -92,7 +92,7 @@ describe('golden ridden show score: every live factor, settled by the nightly ex
     // methodical in Dressage +2, Calm in Dressage +5, Excellent health +5 -> +22%.
     // 98 x 1.22 = 119.56 -> 120. Its revealed Dressage trait adds nothing.
     const a = await makeCompetitor({
-      stats: { precision: 80, focus: 70, obedience: 60 },
+      stats: { precision: 80, flexibility: 70, obedience: 60 },
       traits: {
         epigeneticModifiers: { positive: ['disciplineAffinityDressage'], negative: [], hidden: [] },
       },
@@ -107,7 +107,7 @@ describe('golden ridden show score: every live factor, settled by the nightly ex
     // in Dressage -5, Fair health -3 -> -2%. 74 x 0.98 = 72.52 -> 73. Its hidden trait
     // adds nothing.
     const b = await makeCompetitor({
-      stats: { precision: 70, focus: 70, obedience: 70 },
+      stats: { precision: 70, flexibility: 70, obedience: 70 },
       traits: {
         epigeneticModifiers: { positive: [], negative: [], hidden: ['disciplineAffinityDressage'] },
       },
@@ -122,7 +122,7 @@ describe('golden ridden show score: every live factor, settled by the nightly ex
     // +2 with no Dressage affinity 0, Steady in Dressage +5, Good health 0 -> +13%.
     // 86 x 1.13 = 97.18 -> 97.
     const c = await makeCompetitor({
-      stats: { precision: 76, focus: 76, obedience: 76 },
+      stats: { precision: 76, flexibility: 76, obedience: 76 },
       traits: {},
       training: { Dressage: 5 },
       tack: { saddle: 'jumping-saddle', bridle: 'snaffle-bridle' },

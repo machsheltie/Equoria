@@ -136,7 +136,7 @@ describe('driving shows: a harness in the saddle place (Q-DESK-529 C)', () => {
           temperament: 'Spirited', // Combined Driving: neutral (0%)
           obedience: base,
           stamina: base,
-          focus: base,
+          strength: base,
           tack,
         },
         horseIds,

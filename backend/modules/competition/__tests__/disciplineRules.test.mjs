@@ -22,34 +22,50 @@ import { calculateStatGains } from '../rules/competitionRewards.mjs';
 import { getDisciplineConfig } from '../rules/disciplineConfig.mjs';
 import { horseStatValues } from '../../../constants/schema.mjs';
 
-// The bible table, transcribed: [50% primary, 30% secondary, 20% tertiary].
+// The owner-approved ten-stat table (Equoria-10u77.3, ruling CHAT-1208-TEN-STAT, 2026-12-08),
+// transcribed from the bead: [50% primary, 30% secondary, 20% tertiary].
+// Old contract (Equoria-576c0 R8, C6): the twelve-stat bible table with Boldness in seven rows.
+// New ruling: the 24-discipline ten-stat table; 23 rows changed, Gaited did not.
 const BIBLE = {
-  'Western Pleasure': ['focus', 'obedience', 'intelligence'],
-  Reining: ['agility', 'precision', 'focus'],
-  Cutting: ['intelligence', 'agility', 'boldness'],
-  'Barrel Racing': ['speed', 'agility', 'obedience'],
-  Roping: ['precision', 'focus', 'speed'],
-  'Team Penning': ['intelligence', 'agility', 'stamina'],
-  Rodeo: ['boldness', 'agility', 'stamina'],
-  Hunter: ['balance', 'precision', 'intelligence'],
-  Saddleseat: ['flexibility', 'balance', 'obedience'],
-  Endurance: ['stamina', 'intelligence', 'speed'],
-  Eventing: ['stamina', 'boldness', 'agility'],
-  Dressage: ['precision', 'focus', 'obedience'],
-  'Show Jumping': ['balance', 'agility', 'boldness'],
-  Vaulting: ['flexibility', 'balance', 'obedience'],
-  Polo: ['speed', 'boldness', 'agility'],
-  'Cross Country': ['stamina', 'boldness', 'intelligence'],
-  'Combined Driving': ['obedience', 'stamina', 'focus'],
-  'Fine Harness': ['flexibility', 'precision', 'balance'],
+  'Barrel Racing': ['speed', 'agility', 'flexibility'],
+  'Combined Driving': ['obedience', 'strength', 'stamina'],
+  'Cross Country': ['stamina', 'strength', 'intelligence'],
+  Cutting: ['intelligence', 'focus', 'agility'],
+  Dressage: ['precision', 'flexibility', 'obedience'],
+  Endurance: ['stamina', 'intelligence', 'focus'],
+  Eventing: ['focus', 'stamina', 'intelligence'],
+  'Fine Harness': ['flexibility', 'precision', 'obedience'],
   Gaited: ['flexibility', 'balance', 'obedience'],
-  Gymkhana: ['speed', 'flexibility', 'focus'],
-  Steeplechase: ['stamina', 'boldness', 'balance'],
-  Racing: ['speed', 'stamina', 'focus'],
-  'Harness Racing': ['speed', 'precision', 'stamina'],
-  // Owner ruling 2026-10-21: Pleasure Driving is the 24th discipline. Old contract: 23.
-  'Pleasure Driving': ['obedience', 'balance', 'focus'],
+  Gymkhana: ['agility', 'speed', 'focus'],
+  'Harness Racing': ['speed', 'stamina', 'precision'],
+  Hunter: ['balance', 'precision', 'focus'],
+  'Pleasure Driving': ['obedience', 'focus', 'balance'],
+  Polo: ['agility', 'intelligence', 'speed'],
+  Racing: ['speed', 'stamina', 'strength'],
+  Reining: ['agility', 'flexibility', 'precision'],
+  Rodeo: ['strength', 'agility', 'stamina'],
+  Roping: ['precision', 'focus', 'strength'],
+  Saddleseat: ['flexibility', 'balance', 'strength'],
+  'Show Jumping': ['strength', 'balance', 'intelligence'],
+  Steeplechase: ['stamina', 'speed', 'balance'],
+  'Team Penning': ['intelligence', 'agility', 'speed'],
+  Vaulting: ['balance', 'obedience', 'flexibility'],
+  'Western Pleasure': ['focus', 'obedience', 'precision'],
 };
+
+// The ten approved performance stats; Boldness and Endurance are retired as stats.
+const tenStats = [
+  'precision',
+  'strength',
+  'speed',
+  'agility',
+  'intelligence',
+  'stamina',
+  'balance',
+  'flexibility',
+  'obedience',
+  'focus',
+];
 
 /** The stat calculateStatGains picks for a 1st place with a forced gain and a given pick. */
 function pickedStat(discipline, pick) {
@@ -63,8 +79,23 @@ describe('disciplineStats — the bible table (R8, C6)', () => {
     expect([...competitionDisciplines].sort()).toEqual(Object.keys(BIBLE).sort());
   });
 
-  it('gives Racing Speed / Stamina / Focus (ruling C6)', () => {
-    expect(getDisciplineStats('Racing')).toEqual(['speed', 'stamina', 'focus']);
+  it('gives Racing Speed / Stamina / Strength (Equoria-10u77.3; old contract, ruling C6: Focus tertiary)', () => {
+    expect(getDisciplineStats('Racing')).toEqual(['speed', 'stamina', 'strength']);
+  });
+
+  it('uses only the ten approved stats, three distinct per discipline (no Boldness, no Endurance stat)', () => {
+    for (const [discipline, stats] of Object.entries(disciplineStats)) {
+      expect(stats).toHaveLength(3);
+      expect(new Set(stats).size).toBe(3);
+      for (const stat of stats) {
+        expect([discipline, tenStats.includes(stat)]).toEqual([discipline, true]);
+      }
+    }
+  });
+
+  it('changes 23 rows and leaves Gaited as it was (Flexibility / Balance / Obedience)', () => {
+    expect(getDisciplineStats('Gaited')).toEqual(['flexibility', 'balance', 'obedience']);
+    expect(Object.keys(BIBLE)).toHaveLength(24);
   });
 
   it('uses only stats the Horse model has', () => {
