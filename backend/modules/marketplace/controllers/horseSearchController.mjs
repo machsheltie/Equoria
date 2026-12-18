@@ -56,7 +56,6 @@ function toSearchRow(view, viewerId) {
       precision: view.precision ?? 0,
       strength: view.strength ?? 0,
       intelligence: view.intelligence ?? 0,
-      boldness: view.boldness ?? 0,
     },
     // Revealed traits are public; the projection has already removed every unrevealed one.
     revealedTraits: { positive: traits.positive ?? [], negative: traits.negative ?? [] },

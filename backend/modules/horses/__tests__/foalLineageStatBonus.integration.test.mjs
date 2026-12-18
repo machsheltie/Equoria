@@ -3,7 +3,7 @@
  * owner rulings 2026-10-20 Q1, 2026-10-21 Q6, 2026-10-28 q204/q247/q248).
  *
  * Before: createFoalFromPregnancy passed no stats, so every foal was born with all
- * 12 stats at 0 whatever its pedigree. Each stat is now the parents' average
+ * stats at 0 whatever its pedigree. Each stat is now the parents' average
  * varied by -10%..+10% (rounded, half up), plus 2% of that average when 3+
  * distinct ancestors share a most-competed discipline.
  *
@@ -161,7 +161,10 @@ describe('foaling: lineage stat bonus (Equoria-fq9ob)', () => {
     expect(stats.stamina).toBe(31); // 30, bonus 0.6 -> 1
     expect(stats.agility).toBe(20); // 20, bonus 0.4 -> 0
     expect(stats.focus).toBe(26); // 25, bonus 0.5 rounds up -> 1
-    expect(stats.boldness).toBe(0); // parents 0
+    // Old contract: boldness was one of twelve inherited stats (parents 0 -> 0). Ruling
+    // CHAT-1208-TEN-STAT (Equoria-10u77.2): the foal has the ten stats; shown on strength.
+    expect(stats.strength).toBe(0); // parents 0
+    expect(Object.keys(stats).sort()).toEqual([...horseStats].sort());
   }, 60000);
 
   it('only 2 ancestors share it (the third has no results): the parents’ average, no bonus', async () => {

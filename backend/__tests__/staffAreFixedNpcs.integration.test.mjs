@@ -55,13 +55,13 @@ const staffExperience = 37;
 // their 1-10 level with it).
 const staffStarLevel = 'advanced';
 
-// The 12 horse stats (constants/schema.mjs HORSE_STATS), listed here as an
+// The horse stats (constants/schema.mjs horseStats), listed here as an
 // independent pin of "training changes no stat".
 const horseStats = [
   'speed',
   'stamina',
   'agility',
-  'endurance',
+  // Old contract: twelve stats incl. endurance. Ruling CHAT-1208-TEN-STAT (Equoria-10u77.2): the numeric endurance stat is retired and no longer a Horse field; boldness stays in this list until Equoria-10u77.4.
   'strength',
   'precision',
   'balance',

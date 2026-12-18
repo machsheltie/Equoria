@@ -17,6 +17,7 @@ import {
   mutationRateLimiter,
 } from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import logger from '../../../utils/logger.mjs';
+import { starterStatKeys } from '../../horses/index.mjs';
 import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
 import {
   getShowMetadata,
@@ -137,20 +138,8 @@ router.get(
         return res.status(404).json({ success: false, message: 'Show not found' });
       }
 
-      const statKeys = [
-        'precision',
-        'strength',
-        'speed',
-        'agility',
-        'endurance',
-        'intelligence',
-        'stamina',
-        'balance',
-        'boldness',
-        'flexibility',
-        'obedience',
-        'focus',
-      ];
+      // A horse's top stats come from its ten stats (CHAT-1208-TEN-STAT, Equoria-10u77.2).
+      const statKeys = starterStatKeys;
 
       const entries = await getShowEntriesWithHorseStats(showId);
 

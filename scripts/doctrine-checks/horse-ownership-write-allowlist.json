@@ -20,14 +20,6 @@
     "backend/modules/horses/controllers/horseFoalingController.mjs": {
       "reason": "pregnancyClaimData contains pregnancy state only; the same-owner sire pin uses pinHorseOwnerTx.",
       "issue": "Equoria-zo8qx"
-    },
-    "backend/scripts/fix-purchased-horse-stats.mjs": {
-      "reason": "The maintenance payload is generated exclusively from the fixed discipline-stat key list.",
-      "issue": "Equoria-zo8qx"
-    },
-    "backend/scripts/fix-store-horse-stats.mjs": {
-      "reason": "The maintenance payload is generated exclusively from existing numeric stat fields.",
-      "issue": "Equoria-zo8qx"
     }
   }
 }

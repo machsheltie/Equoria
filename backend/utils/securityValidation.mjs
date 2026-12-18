@@ -45,7 +45,7 @@ export const validateHorseData = (horseData, isUpdate = false) => {
   // Stat validation (prevent stat hacking). Stats must be non-negative numbers
   // but have no upper bound: stats are never capped (owner ruling R8,
   // 2026-10-15). 'personality' keeps its old 0-100 bound.
-  const statFields = ['precision', 'strength', 'speed', 'agility', 'endurance', 'intelligence'];
+  const statFields = ['precision', 'strength', 'speed', 'agility', 'intelligence'];
   for (const stat of statFields) {
     if (sanitized[stat] !== undefined) {
       const value = parseInt(sanitized[stat]);

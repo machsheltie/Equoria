@@ -52,12 +52,11 @@ const existingListKeys = [
   'balance',
   'precision',
   'intelligence',
-  'boldness',
   'flexibility',
   'obedience',
   'focus',
   'strength',
-  'endurance',
+  // Old contract: the roster sent all twelve stats. Ruling CHAT-1208-TEN-STAT (Equoria-10u77.2): it sends the ten; the retired boldness and endurance are not read.
   'totalEarnings',
   // 'trait' left the list in Equoria-bi5p9 (the retired column is never read out).
   'temperament',

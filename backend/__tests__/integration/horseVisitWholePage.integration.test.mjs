@@ -188,7 +188,11 @@ describe('GET /horses/:id/visit shows the whole horse page (q205)', () => {
 
     expect(res.status).toBe(200);
     const view = res.body.data;
-    expect(Object.keys(view.stats)).toHaveLength(12);
+    // Old contract: all twelve stats. Ruling CHAT-1208-TEN-STAT (Equoria-10u77.2): the ten
+    // stats; the retired boldness and endurance are not shown.
+    expect(Object.keys(view.stats)).toHaveLength(10);
+    expect(view.stats).not.toHaveProperty('boldness');
+    expect(view.stats).not.toHaveProperty('endurance');
     expect(view.stats).toMatchObject({ speed: 61, focus: 47 });
     expect(view.conformation).toEqual({ head: 70, neck: 72, legs: 55, overallConformation: 66 });
     expect(view.gaitScores).toEqual({ walk: 60, trot: 62, canter: 64, gallop: 66, gaiting: null });

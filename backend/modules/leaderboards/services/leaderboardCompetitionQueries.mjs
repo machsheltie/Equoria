@@ -36,7 +36,6 @@ export function getHorseProfileForLeaderboard(horseId) {
       balance: true,
       precision: true,
       intelligence: true,
-      boldness: true,
       flexibility: true,
       obedience: true,
       focus: true,

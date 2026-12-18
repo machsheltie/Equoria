@@ -46,6 +46,7 @@ import {
 import {
   calculateOverallConformation,
   camarilloRegistrationStatus,
+  starterStatKeys,
 } from '../../modules/horses/index.mjs';
 
 const studModeByStatus = Object.freeze({
@@ -53,22 +54,10 @@ const studModeByStatus = Object.freeze({
   [studStatuses.private]: 'private',
 });
 
-const statNames = Object.freeze([
-  'precision',
-  'strength',
-  'speed',
-  'agility',
-  'endurance',
-  'intelligence',
-  'stamina',
-  'balance',
-  'boldness',
-  'flexibility',
-  'obedience',
-  'focus',
-]);
+/** The ten stats (CHAT-1208-TEN-STAT, Equoria-10u77.2; the retired boldness and endurance are not shown). */
+const statNames = Object.freeze([...starterStatKeys]);
 
-/** All twelve stats, as the owner's page shows them (q205: visitors see everything). */
+/** All ten stats, as the owner's page shows them (q205: visitors see everything). */
 function publicStats(horse) {
   return Object.fromEntries(statNames.map(name => [name, horse[name] ?? 0]));
 }

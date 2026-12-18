@@ -1,5 +1,5 @@
 /**
- * A foal's 12 stats at birth (Equoria-fq9ob).
+ * A foal's ten stats at birth (Equoria-fq9ob; ten stats since Equoria-10u77.2).
  *
  * Owner rulings 2026-10-28:
  *   - q204: foals are never born with every stat at 0; their stats come from
@@ -37,7 +37,7 @@ const statOf = (horse, stat) => {
  * @param {Record<string, unknown>} damStats
  * @param {() => number} [rng] - random source in [0, 1); Math.random by default
  * @param {number} [pregnancyStatBoostPct=0] - extra percentage boost (0..4) when all 7 gestation days were fed
- * @returns {Record<string, number>} one entry for each of the 12 stats
+ * @returns {Record<string, number>} one entry for each of the ten stats
  */
 export function inheritedBaseStats(
   sireStats,
@@ -64,7 +64,7 @@ export function inheritedBaseStats(
 const statSelect = Object.fromEntries(horseStatNames.map(stat => [stat, true]));
 
 /**
- * The foal's 12 birth stats: inherited base (with optional pregnancy feed
+ * The foal's ten birth stats: inherited base (with optional pregnancy feed
  * stat boost when all 7 days were fed) plus the lineage bonus when the
  * lineage qualifies.
  *

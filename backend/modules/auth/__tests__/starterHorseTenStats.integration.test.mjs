@@ -24,7 +24,7 @@ import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { createStarterHorseForNewUser } from '../services/onboardingService.mjs';
-import { starterStatKeys as statKeys, generateStoreStats } from '../../horses/index.mjs';
+import { starterStatKeys as statKeys, generateStoreStats, preloadBreedProfiles } from '../../horses/index.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 
@@ -123,8 +123,20 @@ describe('signup horses follow the Horse Trader ten-stat rule (Equoria-10u77.1)'
   it('a breed with no approved profile fails loudly and creates no horse', async () => {
     const suffix = randomBytes(6).toString('hex');
     const breedName = `No Profile 10u77 ${suffix}`;
-    const profileless = await prisma.breed.create({ data: { name: breedName } });
+    // The breed has conformation and gait ranges (a copy of the wizard breed's), so the wizard
+    // gets past the physique roll (which refuses a breed without ranges with a 422) and reaches
+    // the stat roll, the refusal this test is about (Equoria-10u77.1 review-2 minor, fixed in
+    // Equoria-10u77.2).
+    const rangesFrom = await prisma.breed.findUnique({
+      where: { id: wizardBreed.id },
+      select: { breedGeneticProfile: true },
+    });
+    expect(rangesFrom?.breedGeneticProfile?.ratingProfiles?.conformation).toBeTruthy();
+    const profileless = await prisma.breed.create({
+      data: { name: breedName, breedGeneticProfile: rangesFrom.breedGeneticProfile },
+    });
     breedIds.push(profileless.id);
+    await preloadBreedProfiles(prisma);
 
     // The generator itself refuses with a 500 that names the breed.
     let refusal;
@@ -136,10 +148,11 @@ describe('signup horses follow the Horse Trader ten-stat rule (Equoria-10u77.1)'
     expect(refusal?.statusCode).toBe(500);
     expect(refusal?.message).toContain(breedName);
 
-    // The wizard refuses the same breed with a client-visible error and no horse is created.
+    // The wizard refuses the same breed at the stat roll (the generator's 500, not the
+    // physique 422) and no horse is created.
     const { user, token } = await makeUser('none', { completedOnboarding: false, onboardingStep: 0 });
     const res = await advanceWizard(token, profileless.id);
-    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(res.status).toBe(500);
     expect(await prisma.horse.count({ where: { userId: user.id } })).toBe(0);
   }, 60000);
 });

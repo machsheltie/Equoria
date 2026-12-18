@@ -4,7 +4,7 @@
  * Owner rulings 2026-10-20 (Q1), 2026-10-21 (Q6) and 2026-10-28: when at least 3
  * distinct ancestors within 3 generations (parents, grandparents,
  * great-grandparents) share the same most-competed discipline, the foal gets, on
- * each of its 12 stats, 2% of its parents' average for that stat, rounded to the
+ * each of its ten stats, 2% of its parents' average for that stat, rounded to the
  * nearest whole number, added at birth. It applies once per foal, however many
  * disciplines qualify.
  *
@@ -22,21 +22,14 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
-/** The 12 horse stats (the same names as constants/schema.mjs HORSE_STATS). */
-export const horseStatNames = Object.freeze([
-  'speed',
-  'stamina',
-  'agility',
-  'endurance',
-  'strength',
-  'precision',
-  'balance',
-  'intelligence',
-  'focus',
-  'obedience',
-  'boldness',
-  'flexibility',
-]);
+import { statKeys } from './horseStarterStats.mjs';
+
+/**
+ * The ten horse stats a foal inherits, in the one canonical order (owner ruling 2026-12-08,
+ * CHAT-1208-TEN-STAT; Equoria-10u77.2). The retired numeric boldness and endurance stats are
+ * neither read from the parents nor given to the foal, whatever a parent's row still holds.
+ */
+export const horseStatNames = Object.freeze([...statKeys]);
 const horseStats = horseStatNames;
 
 /** Distinct ancestors that must share a most-competed discipline. */
@@ -93,7 +86,7 @@ export function lineageQualifies(ancestors) {
  *
  * @param {Record<string, unknown>} sireStats
  * @param {Record<string, unknown>} damStats
- * @returns {Record<string, number>} one entry for each of the 12 stats
+ * @returns {Record<string, number>} one entry for each of the ten stats
  */
 export function lineageStatBonus(sireStats, damStats) {
   const statOf = (horse, stat) => {

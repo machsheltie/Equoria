@@ -2,7 +2,7 @@
  * Lineage stat bonus rules (Equoria-fq9ob; owner rulings 2026-10-20 Q1,
  * 2026-10-21 Q6, 2026-10-28): 3+ distinct ancestors within 3 generations sharing
  * a most-competed discipline give the foal 2% of its parents' average on each of
- * the 12 stats, rounded to the nearest whole number.
+ * the ten stats (twelve before Equoria-10u77.2), rounded to the nearest whole number.
  *
  * Pure functions; the real-foaling path is in foalLineageStatBonus.integration.test.mjs.
  */
@@ -68,7 +68,7 @@ describe('lineageQualifies', () => {
 });
 
 describe('lineageStatBonus', () => {
-  it('is 2% of the parents’ average on each of the 12 stats, rounded to the nearest whole number', () => {
+  it('is 2% of the parents’ average on each of the ten stats, rounded to the nearest whole number', () => {
     const sire = Object.fromEntries(horseStats.map(stat => [stat, 100]));
     const dam = Object.fromEntries(horseStats.map(stat => [stat, 100]));
     sire.stamina = 30;
@@ -90,6 +90,17 @@ describe('lineageStatBonus', () => {
   });
 
   it('a missing parent stat counts as 0', () => {
-    expect(lineageStatBonus({ boldness: 100 }, null).boldness).toBe(1);
+    // Old contract: shown on boldness, one of twelve stats. Ruling CHAT-1208-TEN-STAT
+    // (Equoria-10u77.2): boldness is retired, so the same rule is shown on strength.
+    expect(lineageStatBonus({ strength: 100 }, null).strength).toBe(1);
+  });
+
+  it('a legacy-shaped parent (with the retired boldness and endurance) gives a bonus on the ten stats only', () => {
+    const legacy = { ...Object.fromEntries(horseStats.map(stat => [stat, 50])), boldness: 100, endurance: 100 };
+    const bonus = lineageStatBonus(legacy, legacy);
+    expect(Object.keys(bonus).sort()).toEqual([...horseStats].sort());
+    expect(bonus).not.toHaveProperty('boldness');
+    expect(bonus).not.toHaveProperty('endurance');
+    expect(bonus.strength).toBe(1);
   });
 });

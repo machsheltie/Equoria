@@ -160,7 +160,7 @@ export function inbreedingPenalizedScore(value, duplicates) {
 }
 
 /**
- * The foal's 12 birth stats after the inbreeding penalty.
+ * The foal's ten birth stats after the inbreeding penalty.
  *
  * @param {Record<string, number>} stats
  * @param {number} duplicates - duplicate ancestors within five generations

@@ -1,6 +1,6 @@
 /**
  * Foal birth stats (Equoria-fq9ob; owner rulings 2026-10-28 q204, q247, q248):
- * each of the 12 stats is the parents' average varied by -10%..+10%, each stat
+ * each of the ten stats (twelve before Equoria-10u77.2) is the parents' average varied by -10%..+10%, each stat
  * rolled on its own, rounded half up, never below 0, never capped.
  *
  * Pure function, seeded RNG; the real-foaling path is in
@@ -66,7 +66,7 @@ describe('inheritedBaseStats', () => {
         expect(stats[stat]).toBeLessThanOrEqual(88);
       }
     }
-    // Independent rolls: a foal's 12 stats are not all moved by the same amount.
+    // Independent rolls: a foal's ten stats are not all moved by the same amount.
     expect(Math.max(...differentValues)).toBeGreaterThan(1);
   });
 

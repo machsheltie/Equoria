@@ -27,13 +27,15 @@ import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
-// 12 stats matching backend/modules/horses/services/horseFeedService.mjs STATS array.
+// The stats matching backend/modules/horses/services/horseFeedService.mjs STATS array.
+// Old contract: twelve stats incl. endurance. Ruling CHAT-1208-TEN-STAT (Equoria-10u77.2):
+// the numeric endurance stat is retired and is no longer a Horse field, so the pool drops it
+// (as coordination left it when its column was dropped); boldness leaves with Equoria-10u77.4.
 const expectedStats = [
   'precision',
   'strength',
   'speed',
   'agility',
-  'endurance',
   'intelligence',
   'stamina',
   'balance',
@@ -116,17 +118,18 @@ describe('rollStatBoost (deterministic via injected rng)', () => {
     }
   });
 
-  it('stat-picker maps rng to the 12-stat list correctly (sentinel-positive)', () => {
-    // For each of the 12 indices, force rng = [thresholdSucceeds, i/12]
+  it('stat-picker maps rng to the stat list correctly (sentinel-positive)', () => {
+    // For each index, force rng = [thresholdSucceeds, i/length]
     // and verify the picked stat matches expectedStats[i] AND is never
     // 'coordination' (recon Finding 1 → B: coordination removed from
     // boost pool when the column was dropped in Phase A).
     for (let i = 0; i < expectedStats.length; i++) {
-      const rng = seqRng([0.001, i / 12]);
+      const rng = seqRng([0.001, (i + 0.5) / expectedStats.length]);
       const result = rollStatBoost('elite', rng);
       expect(result).not.toBeNull();
       expect(result.stat).toBe(expectedStats[i]);
       expect(result.stat).not.toBe('coordination');
+      expect(result.stat).not.toBe('endurance');
     }
   });
 
@@ -140,6 +143,17 @@ describe('rollStatBoost (deterministic via injected rng)', () => {
       if (result) {
         expect(result.stat).not.toBe('coordination');
       }
+    }
+  });
+});
+
+describe('the retired endurance stat is never picked (Equoria-10u77.2)', () => {
+  it('no rng value picks endurance', () => {
+    for (let r = 0; r < 1; r += 0.01) {
+      const result = rollStatBoost('elite', seqRng([0.001, r]));
+      expect(result).not.toBeNull();
+      expect(result.stat).not.toBe('endurance');
+      expect(expectedStats).toContain(result.stat);
     }
   });
 });
@@ -195,8 +209,8 @@ describe('feedHorse service — stat-boost integration (real DB)', () => {
   afterEach(() => cleanup.run());
 
   it('applies stat boost (speed +1) to the horse when rng forces speed selection', async () => {
-    // Force speed: seq = [0.01 (threshold succeeds), 2/12 (picks index 2 = 'speed')]
-    const rng = seqRng([0.01, 2 / 12]);
+    // Force speed: seq = [0.01 (threshold succeeds), picks index 2 = 'speed']
+    const rng = seqRng([0.01, 2.5 / expectedStats.length]);
     const result = await feedHorse({ userId, horseId, rng });
 
     expect(result.statBoost).toEqual({ stat: 'speed', amount: 1 });
@@ -209,14 +223,15 @@ describe('feedHorse service — stat-boost integration (real DB)', () => {
   });
 
   it('applies stat boost to a different stat when rng forces it (sentinel-positive)', async () => {
-    // Force endurance: seq = [0.01, 4/12 (picks index 4 = 'endurance')]
-    const rng = seqRng([0.01, 4 / 12]);
+    // Force intelligence: seq = [0.01, picks index 4 = 'intelligence'] (old contract: index 4
+    // was the retired endurance; Equoria-10u77.2).
+    const before = await prisma.horse.findUnique({ where: { id: horseId }, select: { intelligence: true } });
+    const rng = seqRng([0.01, 4.5 / expectedStats.length]);
     const result = await feedHorse({ userId, horseId, rng });
 
-    expect(result.statBoost.stat).toBe('endurance');
+    expect(result.statBoost.stat).toBe('intelligence');
     const fresh = await prisma.horse.findUnique({ where: { id: horseId } });
-    // endurance has @default(0) in schema, so 0 → 1 is the expected delta.
-    expect(fresh.endurance).toBe(1);
+    expect(fresh.intelligence).toBe(before.intelligence + 1);
     // The unrelated stat (speed) must NOT have been bumped.
     expect(fresh.speed).toBe(50);
   });

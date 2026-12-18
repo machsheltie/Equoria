@@ -187,9 +187,7 @@ async function createHorse(horseData, client = prisma, { tendencyRng } = {}) {
       stamina,
       agility,
       balance,
-      endurance,
       intelligence,
-      boldness,
       flexibility,
       obedience,
       focus,
@@ -377,9 +375,9 @@ async function createHorse(horseData, client = prisma, { tendencyRng } = {}) {
         ...(stamina !== undefined && { stamina }),
         ...(agility !== undefined && { agility }),
         ...(balance !== undefined && { balance }),
-        ...(endurance !== undefined && { endurance }),
+        // The ten stats only (CHAT-1208-TEN-STAT, Equoria-10u77.2): a retired boldness or
+        // endurance value in horseData is ignored, never written.
         ...(intelligence !== undefined && { intelligence }),
-        ...(boldness !== undefined && { boldness }),
         ...(flexibility !== undefined && { flexibility }),
         ...(obedience !== undefined && { obedience }),
         ...(focus !== undefined && { focus }),

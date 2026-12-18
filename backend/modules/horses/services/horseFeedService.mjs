@@ -35,13 +35,14 @@ import { retirementAgeYears } from '../../../constants/horseAgePolicy.mjs';
 import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
 import { updateUserSettingsPaths } from '../../../utils/userSettingsPaths.mjs';
 
-// 12-stat boost pool. Names match Horse schema fields exactly.
+// Stat boost pool. Names match Horse schema fields exactly. The retired numeric
+// endurance stat is not in it (CHAT-1208-TEN-STAT, Equoria-10u77.2); boldness leaves
+// it with Equoria-10u77.4, which limits every stat reward to the ten stats.
 const STATS = [
   'precision',
   'strength',
   'speed',
   'agility',
-  'endurance',
   'intelligence',
   'stamina',
   'balance',
@@ -57,7 +58,7 @@ const tierById = Object.fromEntries(feedCatalog.map(t => [t.id, t]));
 // stat-boost column name as a raw identifier (`Prisma.raw`) — a parameterized
 // tagged template binds VALUES, not IDENTIFIERS, so a column name cannot be a
 // bound parameter. That interpolation is only safe because the name can ONLY be
-// one of these 12 hardcoded literals — `rollStatBoost()` returns
+// one of these hardcoded literals — `rollStatBoost()` returns
 // `STATS[Math.floor(rng()*STATS.length)]`, never user input. This Set is the
 // belt-and-braces assertion that the value about to be interpolated is a
 // known column; an unrecognised name throws rather than reaching SQL. All

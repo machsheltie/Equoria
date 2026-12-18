@@ -21,12 +21,12 @@ import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
-// The twelve horse stats a shoeing can raise.
+// The horse stats a shoeing can raise.
 const horseStatKeys = [
   'speed',
   'stamina',
   'agility',
-  'endurance',
+  // Old contract: twelve stats incl. endurance. Ruling CHAT-1208-TEN-STAT (Equoria-10u77.2): the numeric endurance stat is retired and no longer a Horse field; boldness stays in this list until Equoria-10u77.4.
   'strength',
   'precision',
   'balance',

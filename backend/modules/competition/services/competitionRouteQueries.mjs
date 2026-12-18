@@ -74,10 +74,11 @@ export function getShowEntriesWithHorseStats(showId) {
           strength: true,
           speed: true,
           agility: true,
-          endurance: true,
           intelligence: true,
           stamina: true,
           balance: true,
+          // Read only for the level (the scorer's flat score), whose old discipline map
+          // still names boldness until Equoria-10u77.3; it is not a top stat.
           boldness: true,
           flexibility: true,
           obedience: true,

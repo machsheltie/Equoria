@@ -171,7 +171,6 @@ router.get(
             balance: horse.balance,
             precision: horse.precision,
             intelligence: horse.intelligence,
-            boldness: horse.boldness,
             flexibility: horse.flexibility,
             obedience: horse.obedience,
             focus: horse.focus,

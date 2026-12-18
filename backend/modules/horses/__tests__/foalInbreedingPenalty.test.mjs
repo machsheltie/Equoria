@@ -78,12 +78,15 @@ describe('inbreeding penalty rounding (Q-DESK-815, Q-DESK-821 A)', () => {
     expect(inbreedingPenalizedScore(15, 0)).toBe(15);
   });
 
-  it('applies to all 12 stats and leaves other fields alone', () => {
-    // Stats 40, 50, ... 150 with two duplicates: 2 points off up to 100; above
-    // that 2% rounded up (110 -> 2.2 -> 3).
+  it('applies to all ten stats and leaves other fields alone', () => {
+    // Old contract: twelve stats (40 ... 150). Ruling CHAT-1208-TEN-STAT (Equoria-10u77.2):
+    // ten stats, so 40 ... 130. Two duplicates: 2 points off up to 100; above that 2%
+    // rounded up (110 -> 2.2 -> 3).
     const stats = Object.fromEntries(horseStatNames.map((stat, i) => [stat, 40 + i * 10]));
     const penalized = applyInbreedingStatPenalty({ ...stats, name: 'Foal' }, 2);
-    expect(horseStatNames.map(stat => penalized[stat])).toEqual([38, 48, 58, 68, 78, 88, 98, 107, 117, 127, 137, 147]);
+    expect(horseStatNames.map(stat => penalized[stat])).toEqual([38, 48, 58, 68, 78, 88, 98, 107, 117, 127]);
+    expect(penalized).not.toHaveProperty('boldness');
+    expect(penalized).not.toHaveProperty('endurance');
     expect(penalized.name).toBe('Foal');
   });
 
