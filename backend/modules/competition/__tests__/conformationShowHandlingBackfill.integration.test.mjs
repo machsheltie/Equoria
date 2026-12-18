@@ -19,9 +19,9 @@
  *     drawn for the groom that had none, and the half-points survive into the stored
  *     score inputs while the final score is a whole number;
  *   - no SQL statement of the groom, entry, backfill or settlement paths names the
- *     retired column (deploy 1 leaves the column in the database until deploy 2
- *     drops it, so a server still running then must never name it), and the
- *     detector can fail.
+ *     retired column (deploy 1 left the column in the database until deploy 2,
+ *     Equoria-car5d.8, dropped it, so a server still running then never named it); the
+ *     detector can fail, and the column is gone from the database.
  *
  * Mechanism (no Prisma mock, no spy), as in retiredStableNeverInSql: the shared
  * client module adopts a `globalThis.__prisma` handle installed before it loads,
@@ -344,14 +344,23 @@ describe('queued Conformation entries take the approved Show Handling (Equoria-c
     expect(await prisma.competitionResult.count({ where: { showId: show.id } })).toBe(4);
   }, 120000);
 
-  it('no statement of the groom, entry, backfill or settlement paths names the retired column', async () => {
+  it('no statement of the groom, entry, backfill or settlement paths names the retired column, and the column is gone', async () => {
     expect(statements.length).toBeGreaterThan(20);
     expect(statements.filter(sql => retiredColumn.test(sql))).toEqual([]);
 
-    // The detector can fail: a statement naming the column is caught.
-    const { statements: probe } = await recorder.measure(() =>
-      observedClient.$queryRawUnsafe('SELECT "showHandlingSkill" FROM "grooms" WHERE "id" = $1', grooms.oldQueued.id),
+    // The detector can fail. The column no longer exists (Equoria-car5d.8, deploy 2), so a raw statement
+    // naming it would error before it could be observed; the detector is proven on statement text.
+    const flagged = [
+      'SELECT "showHandlingSkill" FROM "grooms" WHERE "id" = $1',
+      'SELECT "name" FROM "grooms" WHERE "id" = $1',
+    ].filter(sql => retiredColumn.test(sql));
+    expect(flagged).toHaveLength(1);
+
+    // Deploy 2: the migration dropped the column from the database.
+    const columns = await observedClient.$queryRawUnsafe(
+      `SELECT column_name AS "columnName" FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'grooms' AND column_name = 'showHandlingSkill'`,
     );
-    expect(probe.filter(sql => retiredColumn.test(sql))).toHaveLength(1);
+    expect(columns).toEqual([]);
   }, 120000);
 });
