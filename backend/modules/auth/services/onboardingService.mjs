@@ -39,6 +39,11 @@
  *     still exists, but the gap is visible in production logs
  *     so the long-term sentinel job (Equoria-fhag) is not the only
  *     line of defense.
+ *   - Equoria-8xxnf.16 (Codex r36): superseded for the horse itself. The horse
+ *     and its birth-fixed appearance (colour, genome, phenotype, tendencies with
+ *     the hair block) are now one transaction, so a failed appearance write
+ *     leaves NO horse (fail-closed, as Equoria-2wjp7) instead of one without
+ *     its birth looks. Registration still succeeds.
  *   - Equoria-576c0.5 (owner ruling 2026-10-19, O5 option A): the starter
  *     horse is created WITH its temperament, rolled from the starter breed's
  *     temperament weights (was: a later raw UPDATE with Thoroughbred weights
@@ -184,40 +189,42 @@ export async function createStarterHorseForNewUser(
     // before the insert, so a breed without a profile creates no horse.
     const starterStats = generateStoreStats(breedName);
 
-    const starterHorse = await prisma.horse.create({
-      data: {
-        name: starterHorseName(user.username),
-        sex: 'Mare',
-        age: 3,
-        dateOfBirth,
-        // Equoria-b9zgr: this controller's prisma client
-        // (packages/database/prismaClient.mjs) is a different generation than
-        // the test client and persists FKs via the SCALAR field (like
-        // `userId` above), NOT Prisma relation-connect syntax — `breed:
-        // { connect }` throws "Invalid invocation" here. Use the scalar
-        // breedId to mirror the working userId pattern.
-        // Equoria-2wjp7: unconditional — the guard above already returned if it
-        // could not be resolved, so this is never NULL.
-        breedId: starterBreedId,
-        userId: user.id,
-        ...starterStats,
-        // Owner ruling 2026-10-28 (Equoria-fd3f2): Excellent health and fully fed.
-        ...horseArrivalCare(),
-        ...physique,
-        temperament,
-        // Equoria-q4uem.17 (q308): the Horse Trader's hidden roll, 1-5 roster traits.
-        epigeneticModifiers: generateStoreHorseTraitRoster(),
-        // Equoria-tl5l8: born with the starter breed's discipline at +5.
-        ...(starterDisciplineScores && { disciplineScores: starterDisciplineScores }),
-      },
-    });
-    logger.info('[onboardingService.createStarterHorseForNewUser] Starter horse created', {
-      userId: user.id,
-    });
-
-    // Apply coat color via raw SQL — bypasses stale Prisma client schema that uses old
-    // field names (genotype/phenotypicMarkings) instead of current (colorGenotype/phenotype).
-    try {
+    // Equoria-8xxnf.16 (Codex r36): the horse and its birth-fixed appearance (colour
+    // genotype, genome, phenotype and the hidden tendency record with its hair block,
+    // owner ruling Q-DESK-643 A) are written in ONE transaction. A failed appearance
+    // write rolls the horse back: no horse is better than one without its birth looks,
+    // and the onboarding wizard creates the horse when none exists (as for a missing
+    // breed above). The outer catch logs it; registration still succeeds.
+    const { starterHorse, starterBaseColor } = await prisma.$transaction(async tx => {
+      const starterHorse = await tx.horse.create({
+        data: {
+          name: starterHorseName(user.username),
+          sex: 'Mare',
+          age: 3,
+          dateOfBirth,
+          // Equoria-b9zgr: this controller's prisma client
+          // (packages/database/prismaClient.mjs) is a different generation than
+          // the test client and persists FKs via the SCALAR field (like
+          // `userId` above), NOT Prisma relation-connect syntax — `breed:
+          // { connect }` throws "Invalid invocation" here. Use the scalar
+          // breedId to mirror the working userId pattern.
+          // Equoria-2wjp7: unconditional — the guard above already returned if it
+          // could not be resolved, so this is never NULL.
+          breedId: starterBreedId,
+          userId: user.id,
+          ...starterStats,
+          // Owner ruling 2026-10-28 (Equoria-fd3f2): Excellent health and fully fed.
+          ...horseArrivalCare(),
+          ...physique,
+          temperament,
+          // Equoria-q4uem.17 (q308): the Horse Trader's hidden roll, 1-5 roster traits.
+          epigeneticModifiers: generateStoreHorseTraitRoster(),
+          // Equoria-tl5l8: born with the starter breed's discipline at +5.
+          ...(starterDisciplineScores && { disciplineScores: starterDisciplineScores }),
+        },
+      });
+      // Apply coat color via raw SQL — bypasses stale Prisma client schema that uses old
+      // field names (genotype/phenotypicMarkings) instead of current (colorGenotype/phenotype).
       const starterGenotype = generateGenotype(null);
       const starterBaseColor = calculatePhenotype(starterGenotype, null);
       const starterMarkings = generateMarkings(
@@ -247,7 +254,7 @@ export async function createStarterHorseForNewUser(
         hairPriorScores: starterBreedProfile?.hairPriorScores,
         rng: tendencyRng,
       });
-      await prisma.$executeRaw`
+      await tx.$executeRaw`
         UPDATE horses
         SET "colorGenotype" = ${JSON.stringify(starterGenotype)}::jsonb,
             "appearanceGenome" = ${JSON.stringify(starterAppearanceGenome)}::jsonb,
@@ -255,28 +262,16 @@ export async function createStarterHorseForNewUser(
             phenotype = ${JSON.stringify(starterPhenotype)}::jsonb
         WHERE id = ${starterHorse.id}
       `;
-      logger.info('[onboardingService.createStarterHorseForNewUser] Starter horse color applied', {
-        horseId: starterHorse.id,
-        color: starterBaseColor.colorName,
-      });
-    } catch (colorError) {
-      // Equoria-a429: was logger.warn (silent fail-warn-drop pattern that
-      // produced 111 NULL-phenotype stragglers in the canonical DB). Now
-      // logger.error so the regression is visible in production logs +
-      // the error log. Still non-fatal at the request level — the user is
-      // registered and the horse exists; the sentinel job in
-      // Equoria-fhag is the long-term guard.
-      logger.error(
-        '[onboardingService.createStarterHorseForNewUser] FAILED to apply starter horse color (horse will have NULL phenotype until backfilled):',
-        {
-          horseId: starterHorse.id,
-          userId: user.id,
-          error: colorError.message,
-          stack: colorError.stack,
-        },
-      );
-    }
+      return { starterHorse, starterBaseColor };
+    });
+    logger.info('[onboardingService.createStarterHorseForNewUser] Starter horse created', {
+      userId: user.id,
+      horseId: starterHorse.id,
+      color: starterBaseColor.colorName,
+    });
   } catch (horseError) {
+    // Equoria-a429: logged at error level so a gap is visible. Since Equoria-8xxnf.16
+    // (Codex r36) a failed colour/appearance write lands here too and leaves no horse.
     // Non-fatal — user is registered even if starter horse creation fails
     logger.error(
       '[onboardingService.createStarterHorseForNewUser] Failed to create starter horse:',
