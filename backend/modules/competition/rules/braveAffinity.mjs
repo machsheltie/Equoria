@@ -11,8 +11,8 @@
  * toward its own reveal before age 3 (traits/config/traitRevealSettings.mjs).
  *
  * Eligibility is read from disciplineRules.temperamentMatrix on every call; there is no
- * Brave discipline list, so a change to the matrix moves Brave with it. The numeric
- * boldness stat is a different thing and is untouched.
+ * Brave discipline list, so a change to the matrix moves Brave with it. There is no
+ * numeric boldness stat any more; Bold is a temperament only (Equoria-10u77.6).
  */
 
 import { isTraitActive } from '../../traits/index.mjs';
