@@ -4,7 +4,7 @@ Legend: + positive · – negative · 0 neutral
 
 A text copy of the "Matrix" tab of
 EquoriaBible/RelevantFiles/Equoria_Temperament_Competition_Matrix.xlsx,
-which governs. Re-copied from it 2026-10-21 (owner ruling: Playful renamed
+which governs. Regenerated from it 2026-10-21 (owner ruling: Playful renamed
 Driven, Willing added). The game's copy is
 backend/modules/competition/rules/disciplineRules.mjs TEMPERAMENT_MATRIX.
 
@@ -56,11 +56,9 @@ This section is not part of the spreadsheet copy above. It is hand-written. Noth
 
 - Temperament is fixed once the horse's breed is final. A foal gets it at birth from its breed's temperament weights; a bought or generated horse gets it at creation. The free starter horse gets a placeholder at registration, and onboarding step 0 replaces it once with a roll from the breed the player picked (onboardingController.mjs); that is its first and only assignment, and onboarding runs once per player. After that, nothing changes it: grooming, training, bonding, age, the farrier, the vet and traits never write it, and no player route accepts it. The horse's page and the show scorer read the stored value; the scorer reads this matrix for it.
 - Developmental (epigenetic) traits are a different system with their own development and discovery: they are hidden until the nightly reveal pass shows them, and a hidden trait has no effect until revealed. A trait never changes the stored temperament.
-- Where the two systems meet (audit of Equoria-10u77.6; every place code reads both, none writes temperament):
-  - Show scoring (competition/services/competitionScoring.mjs): the matrix gives a temperament term. Brave and Biddable each add their own separate +3% term in a ridden show where this matrix marks Bold, or Willing, as + for the discipline; they read the matrix column, not a numeric stat and not the horse's own temperament, so the horse need not be Bold or Willing (rules/braveAffinity.mjs, rules/biddableAffinity.mjs). Confident adds no term of its own: it replaces a Nervous horse's negative temperament term with 0 in a ridden show (rules/confidentComposure.mjs). Fearful adds its own separate negative term. Resilient cancels a negative trait term, never the temperament term.
-  - Daily staff familiarity (horses/services/staffFamiliarityRules.mjs, staffFamiliarityService.mjs): the groom or trainer personality fit reads the horse's temperament; an active Brave horse earns +1 more with an Energetic groom or a Daring rider; an active Confident horse takes one point off a personality clash.
-  - Staff growth (services/staffGrowthService.mjs): a temperament item is one of the things a staff member's star level reveals about the horse (read only).
-  - Horse temperament analysis (horses/services/horseTemperamentAnalysis.mjs): reads the temperament and the revealed traits side by side for display (read only).
-  - Training has no temperament modifier (owner ruling 2026-10-21).
+- Where the two systems meet: no code path writes temperament from a trait, and no trait changes the stored value. Several rules read both side by side, each as its own term; the current list is in docs/audits/2026-07-cleanup/FINDINGS.md (entry 2026-12-18, Equoria-10u77.6). Training has no temperament modifier (owner ruling 2026-10-21).
+- Brave and Biddable: each adds its own separate +3% show-score term in a ridden show where this matrix marks Bold, or Willing, as + for the discipline. They read the matrix column, not a numeric stat and not the horse's own temperament, so the horse need not be Bold or Willing (rules/braveAffinity.mjs, rules/biddableAffinity.mjs).
+- Staff growth items are not read only. A staff member's star level reveals them for display (services/staffGrowthService.mjs), and they also score: riderGrowthPoints (constants/staffGrowth.mjs, used from competitionScoring.mjs) adds flat show-score points for a rider's matching temperament item and for a matching active-trait item, and groomGrowthBondPoints (modules/grooms/services/groomCareService.mjs) adds bond per grooming for a groom's matching temperament item.
+- A derived label is not the stored temperament: horseTemperamentAnalysis's primaryTemperament (confident, nervous, outgoing or developing) comes from groom-interaction bonding and can change over time. It is a display label only and never writes or replaces Horse.temperament.
 - Bold stays a temperament; numeric Boldness and Endurance are not stats (Endurance is a discipline).
 - Changing how a trait and a temperament interact is a design decision for the owner, separate from this contract.
