@@ -284,7 +284,13 @@ describe('Deliboz coat colors (Equoria-rfoye, Equoria-l0o4v, Q-DESK-942 A)', () 
   });
 
   it('keeps every sample at 4 sampling deviations or more of its tolerance', () => {
-    for (const { percent, cap } of familyChecks) {
+    const wholeChecks = [
+      ...familyChecks,
+      { percent: exact.gray, cap: familyCap },
+      { percent: exact.genotypeChestnut, cap: familyCap },
+    ];
+    expect(wholeChecks.length).toBe(6);
+    for (const { percent, cap } of wholeChecks) {
       expect(wholeTolerance(percent, cap)).toBeGreaterThanOrEqual(4 * sampleDeviation(percent, wholeRolls));
     }
     for (const stream of forcedStreams) {

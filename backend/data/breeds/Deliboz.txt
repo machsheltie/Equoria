@@ -19,8 +19,8 @@
 --
 -- Looks only: genetics carry no health effect here (owner ruling) and no foal dies. Only g/g and G/g are in
 -- the starting list; breeding keeps any non-lethal genotype whose alleles both belong to the breed, so two
--- grays can foal a G/G gray (an ordinary coat; this seed file does not rule it out). No chestnut, cream,
--- dun, silver, champagne, roan, tobiano, leopard complex, frame overo, sabino or splash.
+-- grays can foal a G/G gray (an ordinary coat; this seed file does not rule it out). Chestnut only as the rare
+-- e/e roll above. No cream, dun, silver, champagne, roan, tobiano, leopard complex, frame overo, sabino or splash.
 -- Gaited (owner ruling Q-DESK-671 B, 2026-12-14): the Deliboz paces, so the breed is gaited with the canonical Pace
 -- gait at 78 (stdDev 9, each horse varies around it like every gait) and the default discipline is Gaited.
 -- appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
