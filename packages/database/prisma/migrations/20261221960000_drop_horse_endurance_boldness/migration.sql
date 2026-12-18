@@ -4,5 +4,10 @@
 -- discipline, Bold a temperament). Equoria-10u77.2 and 3z7ew phase A removed every reader and writer,
 -- so no app statement names either column. The stored values were exported to the vault before this
 -- drop; no retained table.
+
+BEGIN;
+
 ALTER TABLE "horses" DROP COLUMN IF EXISTS "endurance";
 ALTER TABLE "horses" DROP COLUMN IF EXISTS "boldness";
+
+COMMIT;
