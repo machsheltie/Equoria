@@ -582,6 +582,11 @@ export const rawTraitListAllowlist = Object.freeze([
     reason: "display: the horse's revealed and dormant traits with their authored names",
   },
   {
+    file: 'backend/modules/horses/services/horseBirthCardService.mjs',
+    functions: ['openBirthCard'],
+    reason: "display: the new foal's revealed trait names on its birth card (no effect decided)",
+  },
+  {
     file: 'backend/app/queries/horseVisitQuery.mjs',
     functions: ['getHorseVisit', 'traitDiscoveryOf'],
     reason: "display: a visited horse's revealed traits",

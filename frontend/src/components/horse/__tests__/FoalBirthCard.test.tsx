@@ -1,0 +1,112 @@
+/**
+ * The foal birth card (Equoria-c72yq; owner ruling Q-DESK-858 A). Real
+ * FoalBirthCard, real useFoalBirthCard, real apiClient; only the HTTP boundary
+ * is stubbed with MSW, in the shape of POST /api/v1/horses/:id/birth-card.
+ */
+
+import React from 'react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import '@testing-library/jest-dom';
+import { describe, it, expect } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { http, HttpResponse } from 'msw';
+import { server } from '@/test/msw/server';
+import FoalBirthCard from '../FoalBirthCard';
+import type { FoalBirthCardData } from '@/hooks/api/useFoalBirthCard';
+
+const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const horseId = 412;
+
+const card: FoalBirthCardData = {
+  imageUrl: null,
+  sex: 'Mare',
+  colorName: 'Bay',
+  markings: { faceMarking: 'star', legMarkings: { frontLeft: 'sock' } },
+  sire: { name: 'Orion' },
+  dam: { name: 'Vesper' },
+  traits: [{ name: 'Brave' }],
+};
+
+function serve(responses: Array<FoalBirthCardData | null>) {
+  const asked: number[] = [];
+  server.use(
+    http.post(`${base}/api/v1/horses/${horseId}/birth-card`, () => {
+      asked.push(1);
+      const next = responses[Math.min(asked.length - 1, responses.length - 1)];
+      return HttpResponse.json({ success: true, data: { card: next } });
+    })
+  );
+  return asked;
+}
+
+function renderCard(eligible = true) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const ui = (
+    <QueryClientProvider client={client}>
+      <FoalBirthCard horseId={horseId} breed="Thoroughbred" eligible={eligible} />
+    </QueryClientProvider>
+  );
+  const view = render(ui);
+  return { ...view, ui };
+}
+
+describe('FoalBirthCard', () => {
+  it('shows exactly the five items on a first open', async () => {
+    serve([card]);
+    renderCard();
+    const dialog = await screen.findByRole('dialog', { name: 'A foal is born' });
+    expect(within(dialog).getByRole('img', { name: 'The new foal' })).toBeInTheDocument();
+    expect(screen.getByTestId('foal-birth-card-sex')).toHaveTextContent('Mare');
+    expect(screen.getByTestId('foal-birth-card-coat')).toHaveTextContent('Bay');
+    expect(screen.getByTestId('foal-birth-card-markings')).toHaveTextContent(/star/i);
+    expect(screen.getByTestId('foal-birth-card-sire')).toHaveTextContent('Orion');
+    expect(screen.getByTestId('foal-birth-card-dam')).toHaveTextContent('Vesper');
+    expect(screen.getByTestId('foal-birth-card-traits')).toHaveTextContent('Brave');
+    // Nothing about odds, genes or what is still hidden.
+    expect(dialog.textContent ?? '').not.toMatch(/odds|genotype|probab|hidden|%/i);
+  });
+
+  it('leaves the traits row out for a foal that shows none at birth', async () => {
+    serve([{ ...card, traits: [] }]);
+    renderCard();
+    await screen.findByTestId('foal-birth-card');
+    expect(screen.queryByTestId('foal-birth-card-traits')).not.toBeInTheDocument();
+  });
+
+  it('shows nothing when the server says it was already shown', async () => {
+    const asked = serve([null]);
+    renderCard();
+    await waitFor(() => expect(asked).toHaveLength(1));
+    expect(screen.queryByTestId('foal-birth-card')).not.toBeInTheDocument();
+  });
+
+  it('closes on Continue and does not come back', async () => {
+    const user = userEvent.setup();
+    const asked = serve([card, null]);
+    const { rerender, ui } = renderCard();
+    await screen.findByTestId('foal-birth-card');
+    await user.click(screen.getByTestId('foal-birth-card-continue'));
+    expect(screen.queryByTestId('foal-birth-card')).not.toBeInTheDocument();
+    rerender(ui);
+    expect(screen.queryByTestId('foal-birth-card')).not.toBeInTheDocument();
+    expect(asked).toHaveLength(1);
+  });
+
+  it('closes on Escape', async () => {
+    const user = userEvent.setup();
+    serve([card]);
+    renderCard();
+    await screen.findByTestId('foal-birth-card');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('foal-birth-card')).not.toBeInTheDocument());
+  });
+
+  it('never asks for a horse that is not an owned foal', async () => {
+    const asked = serve([card]);
+    renderCard(false);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(asked).toHaveLength(0);
+    expect(screen.queryByTestId('foal-birth-card')).not.toBeInTheDocument();
+  });
+});

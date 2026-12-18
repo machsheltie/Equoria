@@ -1,0 +1,215 @@
+/**
+ * POST /api/v1/horses/:id/birth-card — the birth card of a new foal
+ * (Equoria-c72yq, owner ruling Q-DESK-858 A).
+ *
+ * Real Express app, real database, no mocks. The card shows once per foal per
+ * owner: portrait, sex, coat and markings, both parents and any trait shown at
+ * birth. No odds, no genotype, no hidden trait.
+ */
+
+import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { randomBytes } from 'node:crypto';
+import request from 'supertest';
+
+import app from '../../../app.mjs';
+import prisma from '../../../../packages/database/prismaClient.mjs';
+import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
+import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
+import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
+import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { gameCalendarDate } from '../../../utils/gameTime.mjs';
+import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+
+const ORIGIN = 'http://localhost:3000';
+const fixturePrefix = 'TestFixture-c72yq';
+const cleanup = createCleanupTracker();
+const createdUserIds = [];
+const createdHorseIds = [];
+
+let owner;
+let ownerAuth;
+let other;
+let otherAuth;
+let breed;
+let sire;
+let dam;
+
+async function makeUser(label) {
+  const tag = randomBytes(4).toString('hex');
+  const user = await prisma.user.create({
+    data: {
+      emailVerified: true,
+      username: `${fixturePrefix}-${label}-${tag}`,
+      email: `${fixturePrefix}-${label}-${tag}@example.com`,
+      password: 'irrelevant-hash',
+      firstName: 'Card',
+      lastName: label,
+      money: 0,
+    },
+  });
+  createdUserIds.push(user.id);
+  const token = generateTestToken({ id: user.id, email: user.email, role: 'user' });
+  const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
+  return { user, auth: { token, csrf } };
+}
+
+async function makeHorse(userId, name, extra = {}) {
+  const horse = await prisma.horse.create({
+    data: await testHorseData(prisma, {
+      ...fixtureColor(),
+      name,
+      sex: 'Mare',
+      dateOfBirth: gameCalendarDate(new Date(), 0),
+      age: 0,
+      breedId: breed.id,
+      userId,
+      ...extra,
+    }),
+  });
+  createdHorseIds.push(horse.id);
+  return horse;
+}
+
+function openCard(horseId, { token, csrf }) {
+  return request(app)
+    .post(`/api/v1/horses/${horseId}/birth-card`)
+    .set('Authorization', `Bearer ${token}`)
+    .set('Origin', ORIGIN)
+    .set('Cookie', csrf.cookieHeader)
+    .set('X-CSRF-Token', csrf.csrfToken)
+    .set('Content-Type', 'application/json')
+    .send({});
+}
+
+const markerCount = horseId =>
+  prisma.$queryRaw`SELECT COUNT(*)::int AS n FROM "horse_birth_card_seen" WHERE "horseId" = ${horseId}`.then(
+    rows => rows[0].n,
+  );
+
+beforeAll(async () => {
+  cleanup.add(
+    () =>
+      prisma.horse.updateMany({
+        where: { id: { in: createdHorseIds } },
+        data: { sireId: null, damId: null },
+      }),
+    'detachParentage',
+  );
+  // The marker rows go with their horses (cascade); deleting by id is the scoped cleanup.
+  cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: createdHorseIds } } }), 'horses');
+  cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: createdUserIds } } }), 'users');
+
+  breed = await prisma.breed.upsert({
+    where: { name: 'Thoroughbred' },
+    update: {},
+    create: { name: 'Thoroughbred', description: 'birth-card suite breed' },
+  });
+  ({ user: owner, auth: ownerAuth } = await makeUser('owner'));
+  ({ user: other, auth: otherAuth } = await makeUser('other'));
+  const adultBirth = gameCalendarDate(new Date(), -5 * 7);
+  sire = await makeHorse(owner.id, `${fixturePrefix}-Sire`, {
+    sex: 'Stallion',
+    dateOfBirth: adultBirth,
+    age: 5,
+  });
+  dam = await makeHorse(owner.id, `${fixturePrefix}-Dam`, { dateOfBirth: adultBirth, age: 5 });
+}, 120000);
+
+afterAll(async () => {
+  await cleanup.run();
+}, 120000);
+
+describe('POST /api/v1/horses/:id/birth-card', () => {
+  it('shows the card once with exactly the five listed items, and never again', async () => {
+    const colour = fixtureColor();
+    const foal = await makeHorse(owner.id, `${fixturePrefix}-Foal1`, {
+      phenotype: {
+        ...colour.phenotype,
+        markings: { faceMarking: 'star', legMarkings: { frontLeft: 'sock' } },
+      },
+      sireId: sire.id,
+      damId: dam.id,
+      epigeneticModifiers: { positive: ['brave'], negative: [], hidden: [] },
+    });
+
+    const first = await openCard(foal.id, ownerAuth);
+    expect(first.status).toBe(200);
+    const { card } = first.body.data;
+    expect(Object.keys(card).sort()).toEqual(
+      ['colorName', 'dam', 'imageUrl', 'markings', 'sex', 'sire', 'traits'].sort(),
+    );
+    expect(card.sex).toBe('Mare');
+    expect(card.imageUrl).toBe(foal.imageUrl);
+    expect(card.colorName).toBe(foal.phenotype.colorName);
+    expect(card.markings).toEqual({ faceMarking: 'star', legMarkings: { frontLeft: 'sock' } });
+    expect(card.sire).toEqual({ name: sire.name });
+    expect(card.dam).toEqual({ name: dam.name });
+    expect(card.traits).toEqual([{ name: 'Brave' }]);
+    expect(await markerCount(foal.id)).toBe(1);
+
+    const again = await openCard(foal.id, ownerAuth);
+    expect(again.status).toBe(200);
+    expect(again.body.data).toEqual({ card: null });
+    expect(await markerCount(foal.id)).toBe(1);
+  });
+
+  it('never names a hidden trait, and carries no genotype or odds', async () => {
+    const foal = await makeHorse(owner.id, `${fixturePrefix}-Foal2`, {
+      sireId: sire.id,
+      damId: dam.id,
+      epigeneticModifiers: { positive: ['brave'], negative: [], hidden: ['confident'] },
+    });
+
+    const res = await openCard(foal.id, ownerAuth);
+    expect(res.body.data.card.traits).toEqual([{ name: 'Brave' }]);
+    const text = JSON.stringify(res.body).toLowerCase();
+    expect(text).not.toContain('confident');
+    expect(text).not.toContain('genotype');
+    expect(text).not.toContain('hidden');
+    expect(text).not.toContain('probab');
+  });
+
+  it('shows a foal with no recorded parents or traits as nulls and an empty list', async () => {
+    const foal = await makeHorse(owner.id, `${fixturePrefix}-Foal3`);
+    const res = await openCard(foal.id, ownerAuth);
+    expect(res.body.data.card.sire).toBeNull();
+    expect(res.body.data.card.dam).toBeNull();
+    expect(res.body.data.card.traits).toEqual([]);
+  });
+
+  it('answers two simultaneous first opens with exactly one card', async () => {
+    const foal = await makeHorse(owner.id, `${fixturePrefix}-Foal4`);
+    const results = await Promise.all([
+      openCard(foal.id, ownerAuth),
+      openCard(foal.id, ownerAuth),
+      openCard(foal.id, ownerAuth),
+    ]);
+    const cards = results.map(r => r.body.data.card).filter(Boolean);
+    expect(cards).toHaveLength(1);
+    expect(await markerCount(foal.id)).toBe(1);
+  });
+
+  it('is not shown for a grown horse and leaves no marker', async () => {
+    const res = await openCard(dam.id, ownerAuth);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({ card: null });
+    expect(await markerCount(dam.id)).toBe(0);
+  });
+
+  it("answers 404 for someone else's foal and leaves no marker", async () => {
+    const foal = await makeHorse(owner.id, `${fixturePrefix}-Foal5`);
+    const res = await openCard(foal.id, otherAuth);
+    expect(res.status).toBe(404);
+    expect(await markerCount(foal.id)).toBe(0);
+    expect(other.id).not.toBe(owner.id);
+  });
+
+  it('shows the card to a new owner of the same foal once more (once per foal per owner)', async () => {
+    const foal = await makeHorse(owner.id, `${fixturePrefix}-Foal6`);
+    expect((await openCard(foal.id, ownerAuth)).body.data.card).not.toBeNull();
+    await prisma.horse.update({ where: { id: foal.id }, data: { userId: other.id } });
+    expect((await openCard(foal.id, otherAuth)).body.data.card).not.toBeNull();
+    expect((await openCard(foal.id, otherAuth)).body.data.card).toBeNull();
+    expect(await markerCount(foal.id)).toBe(2);
+  });
+});

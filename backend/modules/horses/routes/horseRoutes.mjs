@@ -13,6 +13,7 @@ import horseBreedingRoutes from './horseBreedingRoutes.mjs';
 import horseHistoryRoutes from './horseHistoryRoutes.mjs';
 import horseFoalRoutes from './horseFoalRoutes.mjs';
 import horseIdentityRoutes from './horseIdentityRoutes.mjs';
+import horseBirthCardRoutes from './horseBirthCardRoutes.mjs';
 import { maxPostgresInt, rejectPollutedRequest, validateHorseId } from './_validators.mjs';
 import {
   listHorses,
@@ -377,5 +378,6 @@ router.use(horseBreedingRoutes);
 router.use(horseHistoryRoutes);
 router.use(horseFoalRoutes);
 router.use(horseIdentityRoutes);
+router.use(horseBirthCardRoutes);
 
 export default router;

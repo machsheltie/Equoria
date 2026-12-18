@@ -101,6 +101,8 @@ model User {
   /// Equoria-w47x7: this player's conduct record and where they have signed in from.
   conductRecords                 ConductRecord[]
   loginSightings                 LoginSighting[]
+  /// Equoria-c72yq: the foals whose birth card this player has been shown.
+  horseBirthCardsSeen            HorseBirthCardSeen[]
   /// Equoria-e31ko.1: the starter avatar document (opaque catalog ids, at most 1 KB), or null for none.
   avatar                         Json?
   /// Equoria-e31ko.1: attire this player owns. Cosmetic files in the users module only name this relation.

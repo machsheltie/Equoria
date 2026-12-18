@@ -80,6 +80,8 @@ import RiderPickerModal from './horse-detail/RiderPickerModal';
 import HorseActionBar from './horse-detail/HorseActionBar';
 import ListForSaleModal from './horse-detail/ListForSaleModal';
 import NominateHallOfFameButton from '@/components/horse/NominateHallOfFameButton';
+import FoalBirthCard from '@/components/horse/FoalBirthCard';
+import { horseAgeDays, youngHorseDays } from '@/lib/horseAgeWords';
 // Equoria-o5hub.5 (D-24) — contextual bottom-action slot owned by
 // DashboardLayout. Falls back to in-place rendering when no layout provider
 // is mounted (direct page renders in tests).
@@ -250,6 +252,12 @@ const HorseDetailPage: React.FC = () => {
         {/* PageContainer wide (D §1): replaces the local max-w-7xl + px wrapper —
           horizontal gutters belong to the DashboardLayout shell. */}
         <PageContainer variant="wide">
+          {/* Equoria-c72yq (Q-DESK-858 A): the first time the player opens a new foal. */}
+          <FoalBirthCard
+            horseId={horse.id}
+            breed={horse.breed}
+            eligible={!isVisitor && (horseAgeDays(horse.dateOfBirth) ?? Infinity) < youngHorseDays}
+          />
           {/* Header — the back link now renders inside HorseProfileCard's
             EntityHeader (D-01 identity header). */}
           <div className="mb-6">

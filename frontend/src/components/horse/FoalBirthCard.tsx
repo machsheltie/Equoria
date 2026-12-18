@@ -1,0 +1,122 @@
+/**
+ * FoalBirthCard: the card that shows once, the first time a player opens a new
+ * foal (Equoria-c72yq, owner ruling Q-DESK-858 A). An authored game moment, not a
+ * routine dialog: the foal is the payload. It carries exactly five things:
+ * portrait, sex, coat and markings, both parents, and any trait the foal shows
+ * at birth. Never odds, genotype, or a hidden trait.
+ *
+ * It stays until the player continues (button, Escape or Back); it does not
+ * time out, because it is the only time it is shown. Reduced motion removes the
+ * entrance only; the card is the same.
+ */
+
+import React, { useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { useBackClosesDialog } from '@/hooks/useBackClosesDialog';
+import { useDialogFocus } from '@/hooks/useDialogFocus';
+import { useFoalBirthCard } from '@/hooks/api/useFoalBirthCard';
+import type { FoalBirthCardData } from '@/hooks/api/useFoalBirthCard';
+import { Button } from '@/components/ui/button';
+import { getHorseImage, getHorseImageStyle } from '@/lib/breed-images';
+import MarkingsPanel from '@/components/horse/MarkingsPanel';
+import '@/styles/foalBirthCard.css';
+
+interface CardProps {
+  card: FoalBirthCardData;
+  breed: string;
+  onContinue: () => void;
+}
+
+export const FoalBirthCardView: React.FC<CardProps> = ({ card, breed, onContinue }) => {
+  useBackClosesDialog(true, onContinue);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(overlayRef, true);
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') onContinue();
+  };
+
+  return createPortal(
+    <div
+      ref={overlayRef}
+      tabIndex={-1}
+      className="foal-birth-card__overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="foal-birth-card-title"
+      data-testid="foal-birth-card"
+      onKeyDown={onKeyDown}
+    >
+      <div className="foal-birth-card__card">
+        <h2 id="foal-birth-card-title" className="foal-birth-card__title">
+          A foal is born
+        </h2>
+        <div className="foal-birth-card__portrait">
+          <img
+            src={getHorseImage(card.imageUrl, breed)}
+            alt="The new foal"
+            style={getHorseImageStyle(card.imageUrl, breed)}
+            onError={(e) => {
+              (e.target as HTMLImageElement).src = '/images/horse-placeholder.png';
+            }}
+          />
+        </div>
+        <dl className="foal-birth-card__facts">
+          <div>
+            <dt>Sex</dt>
+            <dd data-testid="foal-birth-card-sex">{card.sex}</dd>
+          </div>
+          <div>
+            <dt>Coat</dt>
+            <dd data-testid="foal-birth-card-coat">{card.colorName ?? 'not recorded'}</dd>
+          </div>
+          <div>
+            <dt>Markings</dt>
+            <dd data-testid="foal-birth-card-markings">
+              <MarkingsPanel markings={card.markings} inline />
+            </dd>
+          </div>
+          <div>
+            <dt>Sire</dt>
+            <dd data-testid="foal-birth-card-sire">{card.sire?.name ?? 'not recorded'}</dd>
+          </div>
+          <div>
+            <dt>Dam</dt>
+            <dd data-testid="foal-birth-card-dam">{card.dam?.name ?? 'not recorded'}</dd>
+          </div>
+          {card.traits.length > 0 && (
+            <div>
+              <dt>Shows at birth</dt>
+              <dd data-testid="foal-birth-card-traits">
+                {card.traits.map((t) => t.name).join(', ')}
+              </dd>
+            </div>
+          )}
+        </dl>
+        <Button type="button" onClick={onContinue} data-testid="foal-birth-card-continue">
+          Continue
+        </Button>
+      </div>
+    </div>,
+    document.body
+  );
+};
+
+interface GateProps {
+  horseId: number;
+  breed: string;
+  /** Only an owner opening a foal asks; visitors and grown horses never do. */
+  eligible: boolean;
+}
+
+/** Asks for the card when a foal is opened and shows it until the player continues. */
+const FoalBirthCard: React.FC<GateProps> = ({ horseId, breed, eligible }) => {
+  const { data } = useFoalBirthCard(horseId, eligible);
+  const [dismissedFor, setDismissedFor] = React.useState<number | null>(null);
+  if (!data?.card || dismissedFor === horseId) return null;
+  return (
+    <FoalBirthCardView card={data.card} breed={breed} onContinue={() => setDismissedFor(horseId)} />
+  );
+};
+
+export default FoalBirthCard;

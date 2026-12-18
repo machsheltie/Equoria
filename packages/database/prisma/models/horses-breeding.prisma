@@ -145,6 +145,7 @@ model Horse {
   groomAssignments        GroomAssignment[]
   groomInteractions       GroomInteraction[]
   horseXpEvents           HorseXpEvent[]
+  birthCardsSeen          HorseBirthCardSeen[]
   monthlyTotals           HorseMonthlyTotal[]
   traitHistoryLogs        TraitHistoryLog[]
   groomHorseSynergies     GroomHorseSynergy[]
@@ -532,4 +533,19 @@ model BreedingRecord {
   @@index([damId, status])
   @@index([sireId, status])
   @@map("breeding_records")
+}
+
+/// Equoria-c72yq (owner ruling Q-DESK-858 A): the birth card of a new foal shows
+/// once per foal per owner. One row per (player, foal) is written, in the same
+/// transaction that returns the card, the first time the player opens the foal.
+model HorseBirthCardSeen {
+  userId  String
+  horseId Int
+  seenAt  DateTime @default(now())
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  horse   Horse    @relation(fields: [horseId], references: [id], onDelete: Cascade)
+
+  @@id([userId, horseId])
+  @@index([horseId])
+  @@map("horse_birth_card_seen")
 }
