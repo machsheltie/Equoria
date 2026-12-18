@@ -214,7 +214,11 @@ test.describe('Path 1: New-player critical path', () => {
     await expect(page.locator('h1')).toContainText('Stable', { timeout: 15000 });
     // Horse name may appear in multiple places (card + sidebar); assert the first visible one
     await expect(page.getByText(horseName).first()).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText(selectedHorse.breedName).first()).toBeVisible({ timeout: 10000 });
+    // The Stable roster filters (Equoria-dt49y) list every owned breed as a hidden
+    // <option>, which comes first in DOM order; assert the first VISIBLE match.
+    await expect(
+      page.getByText(selectedHorse.breedName).filter({ visible: true }).first()
+    ).toBeVisible({ timeout: 10000 });
     await expect(page.getByText(selectedHorse.gender).first()).toBeVisible({ timeout: 10000 });
   });
 });
