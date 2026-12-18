@@ -20,9 +20,11 @@
  *   - the roster, the visit page and the leaderboard horse card send the ten stats only;
  *   - legacy evidence and history are untouched: a parent's stored retired values and a
  *     settled result that recorded a retired stat gain read back exactly as they were.
- * Boldness is still declared until Equoria-10u77.3 swaps the discipline map that scores it, so
- * this file pins boldness only where this deploy removed it (creation, inheritance, the three
- * serializers above).
+ * Equoria-3z7ew (phase A of the column drop): boldness is undeclared too, now that the 24-discipline
+ * map and the rewards no longer use it (Equoria-10u77.3, Equoria-10u77.4). Prisma therefore names
+ * neither "boldness" nor "endurance" in any SELECT, RETURNING or INSERT column list; both physical
+ * columns still exist (Int NOT NULL DEFAULT 0) until the drop migration of phase B, so the default
+ * 0 fills every new row.
  *
  * The shared client handle is pointed (before the app loads) at a REAL PrismaClient with
  * query-event logging, as retiredStableNeverInSql does. Real database, real HTTP. No mocks.
@@ -180,7 +182,7 @@ describe('the detector can fail', () => {
     expect(inserts(statements)).toHaveLength(1);
   });
 
-  it('the physical columns are kept for the follow-up deploy (no drop in deploy 1)', async () => {
+  it('the physical columns are kept for the follow-up deploy (no drop yet: phase B is the drop migration)', async () => {
     const rows = await prisma.$queryRaw`
       SELECT column_name AS "columnName", is_nullable AS "isNullable", column_default AS "columnDefault"
       FROM information_schema.columns
@@ -194,6 +196,39 @@ describe('the detector can fail', () => {
 });
 
 describe('ten-stat cutover, deploy 1 (Equoria-10u77.2)', () => {
+  it('a plain whole-row create, read, update and list send neither retired column (Equoria-3z7ew)', async () => {
+    const { result, statements } = await recorder.measure(async () => {
+      const created = await observedClient.horse.create({
+        data: await testHorseData(observedClient, {
+          ...fixtureColor(),
+          name: `TsWhole-${tag}`,
+          sex: 'Mare',
+          dateOfBirth: gameCalendarDate(new Date(), -6 * 365),
+          age: 6,
+          breedId: breed.id,
+          userId: owner.id,
+          healthStatus: 'Good',
+          ...Object.fromEntries(tenStats.map(stat => [stat, 9])),
+        }),
+      });
+      horseIds.push(created.id);
+      const read = await observedClient.horse.findUnique({ where: { id: created.id } });
+      const updated = await observedClient.horse.update({ where: { id: created.id }, data: { speed: 10 } });
+      const listed = await observedClient.horse.findMany({ where: { userId: owner.id, id: created.id } });
+      return { created, read, updated, listed };
+    });
+
+    expect(inserts(statements)).toHaveLength(1);
+    expect(naming(statements, endurancePattern)).toEqual([]);
+    expect(naming(statements, boldnessPattern)).toEqual([]);
+    for (const row of [result.created, result.read, result.updated, result.listed[0]]) {
+      expect(row).not.toHaveProperty('endurance');
+      expect(row).not.toHaveProperty('boldness');
+    }
+    // The physical columns hold the column default for the new row.
+    expect(await retiredColumns(result.created.id)).toEqual({ enduranceValue: 0, boldnessValue: 0 });
+  }, 60000);
+
   it('new horses get no retired stat; a foal inherits the ten from a legacy-shaped and a ten-stat parent', async () => {
     // A legacy-shaped sire: a horse from before the cutover, with stored boldness and
     // endurance (written by raw SQL, the only way left to write a column the app no longer
@@ -254,18 +289,24 @@ describe('ten-stat cutover, deploy 1 (Equoria-10u77.2)', () => {
       return { created, starter, foal, byId };
     });
 
-    // No statement on these paths names the retired endurance column. Boldness is still a
-    // declared field until Equoria-10u77.3, and Prisma sends a declared field's @default (0)
-    // in every INSERT, so the stored values below (not the column list) prove that no caller
-    // value and no parent value reaches a new horse.
+    // No statement on these paths names either retired column. Old contract (10u77.2): boldness
+    // was still declared, so Prisma sent its @default (0) in every INSERT and only the stored
+    // values proved it. Ruling CHAT-1208-TEN-STAT, Equoria-3z7ew: it is undeclared, so the
+    // statements prove it; the stored values below still prove no caller or parent value arrives.
     expect(naming(statements, endurancePattern)).toEqual([]);
+    expect(naming(statements, boldnessPattern)).toEqual([]);
     expect(inserts(statements)).toHaveLength(3);
+    for (const insert of inserts(statements)) {
+      expect(insert).not.toMatch(/"endurance"|"boldness"/);
+    }
 
     // The created horse keeps the ten stats it was given; the retired values were ignored.
     for (const stat of tenStats) {
       expect(result.created[stat]).toBe(12);
     }
     expect(result.created).not.toHaveProperty('endurance');
+    expect(result.created).not.toHaveProperty('boldness');
+    expect(result.byId).not.toHaveProperty('boldness');
     expect(result.byId).not.toHaveProperty('endurance');
     expect(await retiredColumns(result.created.id)).toEqual({ enduranceValue: 0, boldnessValue: 0 });
 
@@ -338,6 +379,7 @@ describe('ten-stat cutover, deploy 1 (Equoria-10u77.2)', () => {
     });
 
     expect(naming(statements, endurancePattern)).toEqual([]);
+    expect(naming(statements, boldnessPattern)).toEqual([]);
 
     expect(result.roster.status).toBe(200);
     const listed = result.roster.body.data.find(row => row.id === horse.id);

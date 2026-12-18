@@ -475,7 +475,6 @@ describe('the real actions record weekly task progress inside their own transact
           agility: 60,
           balance: 60,
           precision: 60,
-          boldness: 60,
         });
         await giveEligibleRider(prisma, { horseId: horse.id, userId: owner.id }, extraRiderIds);
         extraHorses.push(horse);

@@ -68,12 +68,11 @@ model Horse {
   /// Additional competition stats
   stamina                 Int                   @default(0)
   balance                 Int                   @default(0)
-  /// Retired with endurance (CHAT-1208-TEN-STAT), but still declared until Equoria-10u77.3
-  /// swaps the 24-discipline map, whose old rows (Cutting, Rodeo, Eventing, Show Jumping, Polo,
-  /// Cross Country, Steeplechase) still score and award it. Until then every implicit read omits
-  /// it (sharedClientOmit) and only the show scorer selects it by name; nothing else reads or
-  /// writes it, and no new horse is given a value (the column default 0 fills the row).
-  boldness                Int                   @default(0)
+  // Retired (owner ruling 2026-12-08, CHAT-1208-TEN-STAT; Equoria-3z7ew, phase A): the numeric
+  // "boldness" stat is no longer modeled either (Bold stays a temperament), so Prisma names it in
+  // no SELECT, RETURNING or INSERT column list. The physical "horses"."boldness" column (Int NOT
+  // NULL DEFAULT 0) stays, with every stored value, until the follow-up migration drops it
+  // together with "endurance" (two-deploy rule, docs/migration-deploy-checklist.md).
   flexibility             Int                   @default(0)
   obedience               Int                   @default(0)
   focus                   Int                   @default(0)

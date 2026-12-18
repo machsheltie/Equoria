@@ -658,18 +658,9 @@ describe('training and shows do not read Adaptable', () => {
 
   it('a ridden show scores an Adaptable horse exactly as the same horse without it', () => {
     const stats = Object.fromEntries(
-      [
-        'speed',
-        'stamina',
-        'agility',
-        'balance',
-        'precision',
-        'intelligence',
-        'boldness',
-        'flexibility',
-        'obedience',
-        'focus',
-      ].map(stat => [stat, 100]),
+      ['speed', 'stamina', 'agility', 'balance', 'precision', 'intelligence', 'flexibility', 'obedience', 'focus'].map(
+        stat => [stat, 100],
+      ),
     );
     const scoreOne = (discipline, epigeneticModifiers, personality) => {
       const [result] = scoreShowEntries({

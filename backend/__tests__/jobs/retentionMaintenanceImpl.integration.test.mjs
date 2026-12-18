@@ -153,7 +153,6 @@ describe('INTEGRATION: retentionMaintenance impl (Equoria-urqic.3.3) — real DB
           agility: 60,
           balance: 60,
           precision: 60,
-          boldness: 60,
         }),
       });
 

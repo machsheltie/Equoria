@@ -36,7 +36,6 @@ const statKeys = [
   'balance',
   'precision',
   'intelligence',
-  'boldness',
   'flexibility',
   'obedience',
   'focus',

@@ -91,7 +91,6 @@ describe('API Response Optimization System', () => {
           intelligence: 50 + (i % 50),
           precision: 50 + (i % 50),
           balance: 50 + (i % 50),
-          boldness: 50 + (i % 50),
           flexibility: 50 + (i % 50),
           obedience: 50 + (i % 50),
           focus: 50 + (i % 50),

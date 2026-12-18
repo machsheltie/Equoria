@@ -196,7 +196,6 @@ async function makeEntrant() {
       agility: 60,
       balance: 60,
       precision: 60,
-      boldness: 60,
       strength: 60,
     },
     horseIds,

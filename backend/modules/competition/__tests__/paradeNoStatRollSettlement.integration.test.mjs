@@ -27,7 +27,6 @@ const statNames = [
   'balance',
   'precision',
   'intelligence',
-  'boldness',
   'strength',
   'flexibility',
   'obedience',

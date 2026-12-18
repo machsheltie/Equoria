@@ -145,7 +145,6 @@ async function enterField(show, players, horses) {
         agility: band,
         balance: band,
         precision: band,
-        boldness: band,
         strength: band,
       },
       horseIds,

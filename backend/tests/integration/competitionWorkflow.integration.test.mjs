@@ -273,7 +273,7 @@ describe('🏆 INTEGRATION: Complete Competition Workflow', () => {
           temperament: 'Calm',
           // Equoria-kacla: the canonical cron `executeClosedShows` scores
           // off the raw stat columns (speed/stamina/agility/precision/
-          // boldness), NOT disciplineScores (which the removed legacy
+          // strength...), NOT disciplineScores (which the removed legacy
           // instant scorer used). These columns default to 0 in the schema,
           // so a fixture built only with disciplineScores would score 0
           // under the canonical model. Give the champion real stats so the
@@ -282,7 +282,6 @@ describe('🏆 INTEGRATION: Complete Competition Workflow', () => {
           stamina: 78,
           agility: 76,
           precision: 74,
-          boldness: 72,
           disciplineScores: {
             Racing: 75,
             Dressage: 68,

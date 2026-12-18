@@ -1891,5 +1891,4 @@ components:
         speed: { type: integer }
         stamina: { type: integer }
         agility: { type: integer }
-        boldness: { type: integer }
         precision: { type: integer }

@@ -94,7 +94,6 @@ async function makeHorse(label) {
       agility: 60,
       balance: 60,
       precision: 60,
-      boldness: 60,
     }),
   });
   horseIds.push(horse.id);

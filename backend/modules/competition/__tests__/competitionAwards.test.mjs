@@ -70,7 +70,6 @@ async function makeHorse(ownerId, overrides = {}) {
       agility: 50,
       balance: 50,
       precision: 50,
-      boldness: 50,
       strength: 50,
       ...overrides,
     },

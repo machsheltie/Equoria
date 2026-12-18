@@ -50,7 +50,6 @@ beforeAll(async () => {
     balance: 51,
     precision: 80,
     intelligence: 50,
-    boldness: 65,
     strength: 65,
     flexibility: 35,
     obedience: 60,

@@ -103,7 +103,6 @@ async function makeHorse(owner, ageYears, extra = {}) {
       stamina: 57,
       agility: 63,
       precision: 59,
-      boldness: 55,
       bondScore: 40,
       ...extra,
     }),

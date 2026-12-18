@@ -32,7 +32,13 @@ const tenStats = [
   'obedience',
   'focus',
 ];
-const select = { boldness: true, ...Object.fromEntries(tenStats.map(k => [k, true])) };
+const select = Object.fromEntries(tenStats.map(k => [k, true]));
+// The numeric boldness stat is no longer a Horse field (Equoria-3z7ew), so the stored column is read
+// with raw SQL: it proves a shoeing never raises the retired stat.
+const storedBoldness = async id => {
+  const rows = await prisma.$queryRaw`SELECT "boldness" FROM "horses" WHERE "id" = ${id}`;
+  return rows[0].boldness;
+};
 
 const cleanup = createCleanupTracker();
 let user;
@@ -89,6 +95,7 @@ describe('farrier shoeing draws from the ten stats only', () => {
     for (const [i, draw] of draws.entries()) {
       const horse = await makeHorse(i);
       const before = await prisma.horse.findUnique({ where: { id: horse.id }, select });
+      const boldnessBefore = await storedBoldness(horse.id);
       const spy = jest.spyOn(Math, 'random').mockReturnValue(draw);
       let res;
       try {
@@ -104,7 +111,7 @@ describe('farrier shoeing draws from the ten stats only', () => {
       }
       expect(res.status).toBe(200);
       const after = await prisma.horse.findUnique({ where: { id: horse.id }, select });
-      expect(after.boldness).toBe(before.boldness);
+      expect(await storedBoldness(horse.id)).toBe(boldnessBefore);
       const raised = tenStats.filter(k => after[k] === before[k] + 1);
       expect(raised).toHaveLength(1);
       expect(tenStats.filter(k => after[k] !== before[k])).toEqual(raised);

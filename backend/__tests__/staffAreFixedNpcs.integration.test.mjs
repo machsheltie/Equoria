@@ -61,14 +61,13 @@ const horseStats = [
   'speed',
   'stamina',
   'agility',
-  // Old contract: twelve stats incl. endurance. Ruling CHAT-1208-TEN-STAT (Equoria-10u77.2): the numeric endurance stat is retired and no longer a Horse field; boldness stays in this list until Equoria-10u77.4.
+  // Old contract: twelve stats incl. endurance. Ruling CHAT-1208-TEN-STAT (Equoria-10u77.2): the numeric endurance stat is retired and no longer a Horse field; boldness left this list with Equoria-3z7ew (the numeric boldness stat is no longer a Horse field).
   'strength',
   'precision',
   'balance',
   'intelligence',
   'focus',
   'obedience',
-  'boldness',
   'flexibility',
 ];
 

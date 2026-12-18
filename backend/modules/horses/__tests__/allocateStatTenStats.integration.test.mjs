@@ -51,11 +51,20 @@ async function allocate(statName) {
     .send({ statName });
 }
 
-const snapshot = () =>
-  prisma.horse.findUnique({
+// The numeric boldness stat is no longer a Horse field (Equoria-3z7ew), so the stored column is read
+// with raw SQL: it proves an allocation never raises the retired stat.
+const storedBoldness = async id => {
+  const rows = await prisma.$queryRaw`SELECT "boldness" FROM "horses" WHERE "id" = ${id}`;
+  return rows[0].boldness;
+};
+
+const snapshot = async () => ({
+  ...(await prisma.horse.findUnique({
     where: { id: horse.id },
-    select: { availableStatPoints: true, boldness: true, ...Object.fromEntries(tenStats.map(k => [k, true])) },
-  });
+    select: { availableStatPoints: true, ...Object.fromEntries(tenStats.map(k => [k, true])) },
+  })),
+  boldness: await storedBoldness(horse.id),
+});
 
 beforeAll(async () => {
   cleanup.add(() => prisma.horse.deleteMany({ where: { id: horse.id } }), 'horse');

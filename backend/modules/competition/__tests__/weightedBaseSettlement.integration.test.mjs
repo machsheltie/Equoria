@@ -53,7 +53,6 @@ const baseStats = {
   precision: 50,
   intelligence: 50,
   strength: 50,
-  boldness: 50,
   flexibility: 50,
   obedience: 50,
   focus: 50,
@@ -92,13 +91,13 @@ describe('nightly settlement scores the discipline’s 50/30/20 base (B4a)', () 
     // Old flat base (speed+stamina+agility+precision+boldness)/5 = 34; Dressage (precision, flexibility, obedience; old contract: focus not flexibility) 0.5*90+0.3*80+0.2*70 = 83.
     const specialist = await makeHorse(
       owner.id,
-      { precision: 90, flexibility: 80, obedience: 70, speed: 20, stamina: 20, agility: 20, boldness: 20 },
+      { precision: 90, flexibility: 80, obedience: 70, speed: 20, stamina: 20, agility: 20 },
       horseIds,
     );
     // Old flat base (80*4+40)/5 = 72; Dressage 0.5*40+0.3*30+0.2*30 = 35.
     const allRounder = await makeHorse(
       owner.id,
-      { speed: 80, stamina: 80, agility: 80, boldness: 80, precision: 40, flexibility: 30, obedience: 30 },
+      { speed: 80, stamina: 80, agility: 80, precision: 40, flexibility: 30, obedience: 30 },
       horseIds,
     );
     const pastClose = new Date(Date.now() - 60 * 60 * 1000);
