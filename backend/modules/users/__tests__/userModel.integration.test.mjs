@@ -52,7 +52,7 @@ describe('User Integration Tests', () => {
         email: baseEmail,
         level: 1,
         xp: 0,
-        money: 1000,
+        money: 10000,
       });
       expect(typeof result.id).toBe('string');
       expect(result.id.length).toBeGreaterThan(0);
