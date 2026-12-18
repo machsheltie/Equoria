@@ -7,6 +7,7 @@ import { expectedIntervalMs, alertThresholdForIntervalMs } from './cronSchedule.
 import { warnStartRetried } from './cronJobStart.mjs';
 import { cronRunLogColumns, summaryFields } from './cronRunLogColumns.mjs';
 import { admitJobRunTx } from '../../modules/staff/index.mjs';
+import { isStaleBlock, latestFinishedMs } from './cronJobFreshness.mjs';
 
 /**
  * Equoria-urqic.3.5 — CronJobMonitor: the run-observability collaborator.
@@ -104,27 +105,6 @@ export const jobAlertThresholdMs = Object.freeze(
 );
 
 const defaultStalenessMs = 30 * 60 * 60 * 1000;
-
-/**
- * Equoria-ykxd6: newest SUCCESSFUL finish (ms): this process's heartbeat if it
- * succeeded, or block.lastSuccessAt. Errors and skips are not finishes. null if none.
- *
- * @param {Object} block - one job's entry from getHealth()/getHealthWithHistory()
- * @returns {number|null}
- */
-function latestFinishedMs(block) {
-  let latest = null;
-  if (block.status === 'success' && block.lastFinishedAt) {
-    latest = new Date(block.lastFinishedAt).getTime();
-  }
-  if (block.lastSuccessAt) {
-    const ms = new Date(block.lastSuccessAt).getTime();
-    if (latest === null || ms > latest) {
-      latest = ms;
-    }
-  }
-  return latest;
-}
 
 export class CronJobMonitor {
   constructor() {
@@ -389,6 +369,8 @@ export class CronJobMonitor {
       const finishedAtMs = latestFinishedMs(block);
       const staleForMs = finishedAtMs === null ? Infinity : nowMs - finishedAtMs;
       if (staleForMs <= this.alertThresholdMsFor(jobName)) {
+        // Equoria-kjzys: seen fresh, so the next real miss is a new stale streak.
+        this.staleAlertState.delete(jobName);
         continue;
       }
 
@@ -462,13 +444,12 @@ export class CronJobMonitor {
       const lastStartedAt = hb?.startedAt ?? null;
       const status = hb?.status ?? 'never-run';
 
-      // STALE when never finished, OR finished but too long ago.
-      let stale;
-      if (!lastFinishedAt) {
-        stale = true;
-      } else {
-        stale = nowMs - new Date(lastFinishedAt).getTime() > stalenessMs;
-      }
+      // Equoria-kjzys: same staleness rule as the alert (successful finishes only).
+      const stale = isStaleBlock(
+        { status, lastFinishedAt, lastSuccessAt: null },
+        nowMs,
+        stalenessMs,
+      );
       if (stale) {
         anyStale = true;
       }
@@ -477,6 +458,7 @@ export class CronJobMonitor {
         lastStartedAt: lastStartedAt ? new Date(lastStartedAt).toISOString() : null,
         lastFinishedAt: lastFinishedAt ? new Date(lastFinishedAt).toISOString() : null,
         status,
+        lastSuccessAt: null,
         summary: hb?.summary ?? null,
         error: hb?.error ?? null,
         stalenessMs,
@@ -574,6 +556,22 @@ export class CronJobMonitor {
         base.jobs[jobName].lastSuccessAt = null;
       }
     }
+    // Equoria-kjzys: after a restart the in-memory heartbeat is empty, so take
+    // the last finish from the same CronRunLog success the alert uses. A job
+    // with no success anywhere keeps status 'never-run' and stays stale.
+    const nowMs = now.getTime();
+    let anyStale = false;
+    for (const block of Object.values(base.jobs)) {
+      if (block.status === 'never-run' && block.lastSuccessAt) {
+        block.status = 'success';
+        block.lastFinishedAt = block.lastSuccessAt;
+      }
+      block.stale = isStaleBlock(block, nowMs, block.stalenessMs);
+      if (block.stale) {
+        anyStale = true;
+      }
+    }
+    base.anyStale = anyStale;
     // Equoria-304a: evaluate stale-heartbeat alerts on every /health poll.
     // Debounced internally — bounded emit rate even under poll storms.
     // Equoria-ykxd6: runs after the CronRunLog read so lastSuccessAt can supply
