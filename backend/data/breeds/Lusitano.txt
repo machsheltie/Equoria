@@ -1,3 +1,8 @@
+-- Silver (Q-DESK-681 A, Equoria-ah1vv): Avila et al. 2022 (PMC9498372, Table 2) found molecular PMEL Silver in genotyped purebred
+-- Lusitanos. Known from only a few genotyped horses and a submitted sample, not a breed census, so one-copy Silver Z/n rolls at
+-- about 1 in 200 founders (0.005), shown only on black-based coats, never homozygous at the start. W20 and double Cream are NOT added:
+-- game W20 semantics and a named registered Cr/Cr horse with a genotype record are unconfirmed. Every other weight and the white
+-- markings are unchanged (Q-DESK-783: nothing shows them smaller).
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Lusitano', 'Dressage', $json${
   "allowedAlleles": {
@@ -25,7 +30,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "nd2/nd2"
     ],
     "Z_Silver": [
-      "n/n"
+      "n/n",
+      "Z/n"
     ],
     "Ch_Champagne": [
       "n/n"
@@ -99,7 +105,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "nd2/nd2": 0.71
     },
     "Z_Silver": {
-      "n/n": 1
+      "n/n": 0.995,
+      "Z/n": 0.005
     },
     "Ch_Champagne": {
       "n/n": 1
