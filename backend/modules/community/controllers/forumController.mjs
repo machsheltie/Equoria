@@ -23,7 +23,10 @@ import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs'
 // thread author when someone replies to their thread. Mirrors the DM 'message'
 // producer (Equoria-lewrv). Fire-and-forget — the DB write is the source of
 // truth and must never be coupled to bus delivery.
-import { publishUserEvent } from '../../../services/eventBus.mjs';
+import {
+  createNotificationTx,
+  finalizeNotificationAfterCommit,
+} from '../../../utils/notificationService.mjs';
 // Equoria-puj1e.3 (owner ruling q375): a steward's posting cooldown stops new threads
 // and replies until it ends.
 // Owner rulings q380/q381: a blocked word refuses the post; a review word holds it.
@@ -349,7 +352,7 @@ export async function createPost(req, res) {
   }
 
   try {
-    const { thread, post, status, silenced } = await withRetryableTxMapping(
+    const { post, notice } = await withRetryableTxMapping(
       prisma.$transaction(async tx => {
         await lockAuthorOffCooldown(tx, authorId);
         // Read under the author's lock: a steward deciding this author's held opening
@@ -391,29 +394,35 @@ export async function createPost(req, res) {
             : null;
         const silenced =
           threadAuthor !== null && (await hiddenAuthorIdsFor(tx, threadAuthor)).includes(authorId);
-        return { thread: found, post: created, status: saved, silenced };
+        // Equoria-ujc2q: a durable bell notice for the thread's writer, saved with the
+        // reply so an offline writer still learns of it. Nothing for a held reply, a
+        // self-reply, or a replier the writer blocked or muted.
+        let notice = null;
+        if (saved === 'published' && !silenced && threadAuthor !== null) {
+          notice = {
+            userId: found.authorId,
+            type: 'forumReply',
+            payload: {
+              message: `${created.author.username} replied to your thread "${found.title}".`,
+              threadId,
+              postId: created.id,
+              threadTitle: found.title ?? null,
+              replierId: authorId,
+            },
+          };
+          await createNotificationTx(tx, notice.userId, notice.type, notice.payload);
+        }
+        return { thread: found, post: created, status: saved, silenced, notice };
       }),
       busyMessage,
     );
 
-    // Equoria-pwwuz (ADR-011): real-time receipt to the thread author AFTER the
-    // DB write succeeded — mirrors the DM 'message' producer (Equoria-lewrv).
-    // Only fire when the replier is NOT the thread author (no self-notify).
-    // publishUserEvent never throws, but guard anyway so a future change cannot
-    // couple the reply write to bus delivery.
-    // Nobody else hears of a held reply until a moderator accepts it.
-    // Equoria-10fyr: nor of a reply by someone the thread's author blocked or muted.
-    if (status === 'published' && !silenced && thread.authorId && thread.authorId !== authorId) {
-      try {
-        publishUserEvent(thread.authorId, 'forumReply', {
-          threadId,
-          postId: post.id,
-          threadTitle: thread.title ?? null,
-          replierId: authorId,
-        });
-      } catch (busError) {
-        logger.error(`[forumController.createPost] event bus publish failed: ${busError.message}`);
-      }
+    // Equoria-pwwuz (ADR-011) + Equoria-ujc2q: the bell notice is already saved with
+    // the reply; after the commit, send the live nudge (same type and payload) and
+    // schedule the retention prune. Never throws, so bus delivery is never coupled to
+    // the reply write.
+    if (notice) {
+      finalizeNotificationAfterCommit(notice.userId, notice.type, notice.payload);
     }
 
     return res.status(201).json({ success: true, data: { post } });
