@@ -24,6 +24,9 @@ const marker = 'equoriaDialogEntry';
 const stack: BackEntry[] = [];
 let nextId = 1;
 let listening = false;
+// Entries whose pop-up closed but whose history.back() is still waiting one
+// tick: a navigation in that tick still counts them as the entries to drop.
+const pendingRemovals = new Map<number, number>();
 // history.state survives a refresh, so a marker must say which page load wrote
 // it. Anything not written by this load is a plain entry to us.
 const loadId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -55,9 +58,30 @@ function onPopState() {
   if (landed !== undefined && !stack.some((e) => e.id === landed)) window.history.back();
 }
 
-// A router push while a pop-up owns the current entry is a navigation away
-// (menu link, confirm button). Make it a replace of the marked entry, so history
-// becomes [prev, page, new] and no marked entry is left to bounce Forward.
+// Run `run` once a popstate has landed. The event is swallowed (capture phase,
+// before the router's listener), so the router never shows the intermediate
+// entry; the caller tells the router afterwards.
+function afterPop(run: () => void) {
+  const finish = () => {
+    window.removeEventListener('popstate', gate, true);
+    window.clearTimeout(timer);
+    run();
+  };
+  function gate(event: Event) {
+    event.stopImmediatePropagation();
+    finish();
+  }
+  window.addEventListener('popstate', gate, true);
+  const timer = window.setTimeout(finish, 1000); // a pop that never arrives must not eat the navigation
+}
+
+// A router push while pop-ups own history entries is a navigation away (menu
+// link, confirm button). History must end as [prev, page, new] with no marked
+// entry left to bounce Forward:
+//  - one entry: replace it;
+//  - several (stacked pop-ups, or a pop-up closed in an earlier tick whose
+//    removal is still queued): step back past all of them to the page, then push
+//    (the push drops the entries above it).
 let patched = false;
 function replaceOwnEntryOnPush() {
   if (patched) return;
@@ -65,13 +89,29 @@ function replaceOwnEntryOnPush() {
   const original = window.history.pushState.bind(window.history);
   window.history.pushState = (state: unknown, unused: string, url?: string | URL | null) => {
     const own = (state as Record<string, unknown> | null)?.[marker] as EntryMarker | undefined;
-    const mine = own?.load === loadId;
     const id = currentOwnId();
-    if (!mine && id !== undefined && stack.some((e) => e.id === id)) {
-      window.history.replaceState(state, unused, url);
-      return;
+    if (own?.load === loadId || id === undefined) return original(state, unused, url);
+    const owned = new Set([
+      ...stack.map((e) => e.id).filter((n) => n <= id),
+      ...[...pendingRemovals.keys()].filter((n) => n <= id),
+    ]);
+    if (!owned.has(id)) return original(state, unused, url);
+    for (const [n, timer] of pendingRemovals) {
+      window.clearTimeout(timer);
+      pendingRemovals.delete(n);
     }
-    original(state, unused, url);
+    for (let i = stack.length - 1; i >= 0; i--)
+      if (owned.has(stack[i].id) && owned.size > 1) stack.splice(i, 1);
+    if (owned.size === 1) {
+      window.history.replaceState(state, unused, url);
+      return undefined;
+    }
+    afterPop(() => {
+      original(state, unused, url);
+      window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }));
+    });
+    window.history.go(-owned.size);
+    return undefined;
   };
 }
 
@@ -107,7 +147,16 @@ export function useBackClosesDialog(open: boolean, close: () => void): void {
       const at = stack.indexOf(entry);
       if (at === -1) return; // never pushed, or Back already popped it
       stack.splice(at, 1);
-      if (currentOwnId() === entry.id) window.history.back();
+      if (currentOwnId() !== entry.id) return;
+      // One tick later, so a navigation in the same tick can drop the entry
+      // with the push instead of racing this history.back().
+      pendingRemovals.set(
+        entry.id,
+        window.setTimeout(() => {
+          pendingRemovals.delete(entry.id);
+          if (currentOwnId() === entry.id) window.history.back();
+        }, 0)
+      );
     };
   }, [open]);
 }
@@ -133,7 +182,10 @@ export function closeMenuOnLinkClick(close: () => void) {
       return;
     }
     const target = new URL(event.currentTarget.href, window.location.href);
-    if (target.pathname + target.search === window.location.pathname + window.location.search) {
+    if (
+      target.pathname + target.search + target.hash ===
+      window.location.pathname + window.location.search + window.location.hash
+    ) {
       event.preventDefault();
     }
     close();
