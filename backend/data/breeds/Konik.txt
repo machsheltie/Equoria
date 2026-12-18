@@ -1,3 +1,5 @@
+-- White markings (Equoria-hvo8m, Q-DESK-783 A): the PZHK studbook allows no ordinary leg white and only a very small head mark in mares, so face none went 0.78 -> 0.83 and star 0.14 -> 0.09 (strip 0.04, blaze 0, snip 0.04 kept),
+-- and the leg type mix moved one step toward smaller marks (coronet 0.45 -> 0.50, sock 0.15 -> 0.10). The per-leg chance 0.08, the cap of 2 legs and every color are unchanged.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Konik', 'Pleasure Driving', $json${
   "allowedAlleles": {
@@ -139,17 +141,17 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "markingBias": {
     "face": {
-      "none": 0.78,
-      "star": 0.14,
+      "none": 0.83,
+      "star": 0.09,
       "strip": 0.04,
       "blaze": 0,
       "snip": 0.04
     },
     "legsGeneralProbability": 0.08,
     "legSpecificProbabilities": {
-      "coronet": 0.45,
+      "coronet": 0.5,
       "pastern": 0.3,
-      "sock": 0.15,
+      "sock": 0.1,
       "stocking": 0.1
     },
     "maxLegsMarked": 2
