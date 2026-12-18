@@ -22,7 +22,7 @@
  * breed's default is the discipline it is best suited for; 222 of 461 breeds changed in
  * the 20261221235000_breed_default_disciplines migration. Old contract: Endurance 149 and
  * Combined Driving 83 of 461, Barrel Racing and Vaulting unused. New contract: the counts
- * pinned below (Adaev, American Saddlebred and Morgan USA were left as they stood).
+ * pinned below (Adaev, American Saddlebred and Morgan were left as they stood).
  *
  * Real database read; no mocks.
  */

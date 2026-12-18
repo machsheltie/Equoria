@@ -93,9 +93,9 @@ function expectMasksReadAsLiveWords(row) {
 }
 
 beforeAll(async () => {
-  breed = await prisma.breed.findUnique({ where: { name: 'Morgan USA' } });
+  breed = await prisma.breed.findUnique({ where: { name: 'Morgan' } });
   if (!breed?.breedGeneticProfile?.appearanceTendencyMeans || !breed.breedGeneticProfile.markingBias) {
-    throw new Error('Seeded breed "Morgan USA" with tendency means and marking data is missing.');
+    throw new Error('Seeded breed "Morgan" with tendency means and marking data is missing.');
   }
   owner = await prisma.user.create({
     data: {

@@ -30,8 +30,8 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const morganProfile = parseBreedSourceFile(
-  readFileSync(join(here, '..', '..', '..', 'data', 'breeds', 'Morgan USA.txt'), 'utf8'),
-  'Morgan USA.txt',
+  readFileSync(join(here, '..', '..', '..', 'data', 'breeds', 'Morgan.txt'), 'utf8'),
+  'Morgan.txt',
 ).profile;
 
 const wildType = {
@@ -374,7 +374,7 @@ describe('Morgans carry W20 at the estimated population rate (Equoria-a5x2w)', (
   // Avila et al. 2022 (Genes 13:1641): 73 W20/N and 9 W20/W20 of 464
   // VGL-tested Morgans, allele frequency 0.092 after removing relatives; the
   // samples were sent in for color testing. Corrected for that, about 0.051:
-  // one copy 9.7%, two copies 0.26% (see Morgan USA.txt).
+  // one copy 9.7%, two copies 0.26% (see Morgan.txt).
   it('rolls one W20 copy in about 1 Morgan in 10 and two copies rarely, never a white Morgan', () => {
     const rng = seededRng(5241);
     const n = 100000;

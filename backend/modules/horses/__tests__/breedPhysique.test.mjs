@@ -29,7 +29,7 @@ const fixedZ = Math.sqrt(-2 * Math.log(fixedU)) * Math.cos(2 * Math.PI * fixedU)
 const expectedScore = (mean, stdDev) => Math.round(Math.min(100, Math.max(0, mean + fixedZ * stdDev)));
 
 describe('generateBreedPhysique (Equoria-vqz4b, Equoria-17zgu)', () => {
-  test.each(['American Saddlebred', 'Morgan USA'])(
+  test.each(['American Saddlebred', 'Morgan'])(
     '%s: every conformation region is rolled from its own breed range',
     breedName => {
       const ranges = getBreedProfile(breedName).ratingProfiles.conformation;
@@ -64,7 +64,7 @@ describe('generateBreedPhysique (Equoria-vqz4b, Equoria-17zgu)', () => {
   });
 
   test('non-gaited breed: four standard gaits, no special gaits', () => {
-    const { gaitScores } = generateBreedPhysique('Morgan USA');
+    const { gaitScores } = generateBreedPhysique('Morgan');
     for (const gait of standardGaits) {
       expect(Number.isInteger(gaitScores[gait])).toBe(true);
     }

@@ -104,9 +104,9 @@ function liveColumns(row) {
 }
 
 beforeAll(async () => {
-  breed = await prisma.breed.findUnique({ where: { name: 'Morgan USA' } });
+  breed = await prisma.breed.findUnique({ where: { name: 'Morgan' } });
   if (!breed?.breedGeneticProfile?.appearanceTendencyMeans || !breed.breedGeneticProfile.markingBias) {
-    throw new Error('Morgan USA with tendency means and marking data is missing; seed breeds.');
+    throw new Error('Morgan with tendency means and marking data is missing; seed breeds.');
   }
   const suffix = randomBytes(5).toString('hex');
   const owner = await prisma.user.create({

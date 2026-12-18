@@ -3,7 +3,7 @@
  * Equoria-yi7o2).
  *
  *   1. One breed data set: the database profiles of the two breeds that can be
- *      seal brown (American Saddlebred, Morgan USA) are their seed files, the
+ *      seal brown (American Saddlebred, Morgan) are their seed files, the
  *      new Seal Brown shade weights included.
  *   2. Rolling from the database profile reaches Black, Mahogany and Chocolate
  *      Seal Brown; createHorse stores the name, and a Saddlebred gets an existing
@@ -37,7 +37,7 @@ import { birthDateForAge } from '../../../utils/horseAge.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const tag = randomBytes(5).toString('hex');
 const saddlebred = 'American Saddlebred';
-const morgan = 'Morgan USA';
+const morgan = 'Morgan';
 const newNames = ['Black Seal Brown', 'Mahogany Seal Brown', 'Chocolate Seal Brown'];
 const portraitFolder = '/images/breeds/american_saddlebred';
 const saddlebredFallback = {

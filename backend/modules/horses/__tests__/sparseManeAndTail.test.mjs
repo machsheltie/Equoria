@@ -70,7 +70,7 @@ describe('sparse mane and tail (Equoria-41k97)', () => {
   it('no other breed ever gets it, as a founder or a foal, even from parents that have it', () => {
     const rng = seededRng(41301);
     const parent = { advancedMarkings: { sparseManeTailPresent: true }, modifiers: {} };
-    for (const breed of ['Thoroughbred', 'Spotted Saddle horse', 'Morgan USA', null, undefined]) {
+    for (const breed of ['Thoroughbred', 'Spotted Saddle horse', 'Morgan', null, undefined]) {
       for (let i = 0; i < 1500; i++) {
         const founder = generateMarkings(null, 'Bay', rng, null, 'Mare', breed);
         expect(founder.advancedMarkings).not.toHaveProperty('sparseManeTailPresent');

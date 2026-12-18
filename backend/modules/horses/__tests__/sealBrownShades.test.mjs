@@ -8,7 +8,7 @@
  * Mahogany and Chocolate Seal Brown join them.
  *
  *   1. The live naming table names all seven, and the four old names are unchanged.
- *   2. Each breed that can be seal brown (American Saddlebred, Morgan USA) rolls
+ *   2. Each breed that can be seal brown (American Saddlebred, Morgan) rolls
  *      every one of its shades from its real seed file: the Saddlebred all six of
  *      its shades equally (q270/q296), the Morgan all seven.
  *   3. The dark appearance pipeline (Q-GEN-CUTOVER: still dark) names all seven
@@ -135,10 +135,10 @@ describe('breeds that can be seal brown roll every shade from their seed file', 
     });
   });
 
-  describe('Morgan USA', () => {
+  describe('Morgan', () => {
     let result;
     beforeAll(() => {
-      result = rollSealBrowns('Morgan USA', 20261209, 60000);
+      result = rollSealBrowns('Morgan', 20261209, 60000);
     });
 
     it('lists all seven shades, each new one a 0.1 share', () => {

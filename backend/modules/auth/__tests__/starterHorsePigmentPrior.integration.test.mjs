@@ -65,9 +65,9 @@ async function pigmentAxes(userId) {
 
 beforeAll(async () => {
   priorBreed = await prisma.breed.findFirst({ where: { name: { startsWith: 'Noriker' } } });
-  neutralBreed = await prisma.breed.findUnique({ where: { name: 'Morgan USA' } });
+  neutralBreed = await prisma.breed.findUnique({ where: { name: 'Morgan' } });
   if (!priorBreed || !neutralBreed) {
-    throw new Error('Seeded breeds Noriker and Morgan USA are required; run npm run seed:breeds.');
+    throw new Error('Seeded breeds Noriker and Morgan are required; run npm run seed:breeds.');
   }
   priorBreedOriginalProfile = priorBreed.breedGeneticProfile;
   await prisma.breed.update({

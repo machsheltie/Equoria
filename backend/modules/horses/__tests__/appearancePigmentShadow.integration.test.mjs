@@ -72,9 +72,9 @@ async function newHorse(label, sex, extra = {}, options = {}) {
 }
 
 beforeAll(async () => {
-  breed = await prisma.breed.findUnique({ where: { name: 'Morgan USA' } });
+  breed = await prisma.breed.findUnique({ where: { name: 'Morgan' } });
   if (!breed?.breedGeneticProfile?.appearanceTendencyMeans) {
-    throw new Error('Seeded breed "Morgan USA" with appearanceTendencyMeans is missing.');
+    throw new Error('Seeded breed "Morgan" with appearanceTendencyMeans is missing.');
   }
   ({ user: owner } = await makeUser('owner'));
 }, 30000);

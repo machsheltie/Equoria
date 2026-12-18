@@ -30,7 +30,7 @@ const sealShades = ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany'
 const sealShadeWeight = 0.143;
 // Exempt: owner-approved At odds of their own (Saddlebred, Morgan, Abaga). The Abaga
 // has no weighted A at all (a/a, At/a, At/At), so it is also outside bayBreeds.
-const ownResearch = new Set(['American Saddlebred', 'Morgan USA', 'Abaga']);
+const ownResearch = new Set(['American Saddlebred', 'Morgan', 'Abaga']);
 // The seeds round each weight to 4 decimals (error e <= 0.00005 per term). The test recovers
 // each breed's original A/A and A/a weight from the rounded new ones, so for A/A the
 // deviation is 0.36*e1 - 0.64*e2 - 0.64*e3, at most 0.000082; the largest seed deviation
@@ -163,7 +163,7 @@ describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672
       'A+/A': 0.012,
       'A+/a': 0.0323,
     });
-    expect(profiles.get('Morgan USA').alleleWeights.A_Agouti).toEqual({
+    expect(profiles.get('Morgan').alleleWeights.A_Agouti).toEqual({
       'a/a': 0.2794,
       'A/a': 0.391,
       'A/A': 0.1364,
@@ -176,7 +176,7 @@ describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672
     });
     expect(profiles.get('Abaga').alleleWeights.A_Agouti).toEqual({ 'a/a': 0.974, 'At/a': 0.0258, 'At/At': 0.0002 });
     expect(bayBreeds).toContain('American Saddlebred');
-    expect(bayBreeds).toContain('Morgan USA');
+    expect(bayBreeds).toContain('Morgan');
     expect(bayBreeds).not.toContain('Abaga');
   });
 

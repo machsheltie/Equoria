@@ -400,14 +400,14 @@ describe('no breed rolls a new gene unless an owner ruling admits it (q313/q315;
   //    white-gene research) and Q-DESK-683 (Dot color batch 03); Codex round-1214b approved.
   //  - Abyssinian A+ (wild bay): Equoria-8tm3u, owner ruling 2026-12-10 (Seal, Wild Perlino and every shade of
   //    bay in the allowed list) and Q-DESK-649 (1 in 30 wild bay).
-  //  - Adaev, American Saddlebred, Morgan USA A+ (Wild bay): Equoria-rm07z, owner ruling Q-DESK-941 A (2026-12-18),
+  //  - Adaev, American Saddlebred, Morgan A+ (Wild bay): Equoria-rm07z, owner ruling Q-DESK-941 A (2026-12-18),
   //    commit 173110c1c.
   const admittedNewAlleles = {
     'American Miniature Horse': { W_DominantWhite: ['W13'] },
     Abyssinian: { A_Agouti: ['A+'] },
     Adaev: { A_Agouti: ['A+'] },
     'American Saddlebred': { A_Agouti: ['A+'] },
-    'Morgan USA': { A_Agouti: ['A+'] },
+    Morgan: { A_Agouti: ['A+'] },
   };
   const carriesNew = (pair, breed, locus) =>
     typeof pair === 'string' &&

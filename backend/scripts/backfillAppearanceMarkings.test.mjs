@@ -104,9 +104,9 @@ const withBlocks = buildFoundationOrdinaryWhite({
 });
 
 beforeAll(async () => {
-  breed = await prisma.breed.findUnique({ where: { name: 'Morgan USA' } });
+  breed = await prisma.breed.findUnique({ where: { name: 'Morgan' } });
   if (!breed?.breedGeneticProfile?.markingBias) {
-    throw new Error('Seeded breed "Morgan USA" with marking data is missing; run npm run seed:breeds.');
+    throw new Error('Seeded breed "Morgan" with marking data is missing; run npm run seed:breeds.');
   }
   await horseWith('blazeStockings', {
     phenotype: showing('blaze', ['stocking', 'sock', 'stocking', 'pastern']),

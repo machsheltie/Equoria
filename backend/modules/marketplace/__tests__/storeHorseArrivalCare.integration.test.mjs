@@ -34,9 +34,9 @@ describe('POST /marketplace/store/buy: the horse arrives Excellent and fed (Equo
   let horseId;
 
   beforeAll(async () => {
-    const breed = await prisma.breed.findUnique({ where: { name: 'Morgan USA' }, select: { id: true } });
+    const breed = await prisma.breed.findUnique({ where: { name: 'Morgan' }, select: { id: true } });
     if (!breed) {
-      throw new Error('Seeded breed "Morgan USA" is missing; run npm run seed:breeds.');
+      throw new Error('Seeded breed "Morgan" is missing; run npm run seed:breeds.');
     }
     const tag = randomBytes(6).toString('hex');
     user = await prisma.user.create({

@@ -85,13 +85,13 @@ const getHorse = (id, token) =>
   request(app).get(`/api/v1/horses/${id}`).set('Authorization', `Bearer ${token}`).set('Origin', ORIGIN);
 
 beforeAll(async () => {
-  breed = await prisma.breed.findUnique({ where: { name: 'Morgan USA' } });
+  breed = await prisma.breed.findUnique({ where: { name: 'Morgan' } });
   if (!breed) {
-    throw new Error('Seeded breed "Morgan USA" is missing; run npm run seed:breeds.');
+    throw new Error('Seeded breed "Morgan" is missing; run npm run seed:breeds.');
   }
   breedMeans = breed.breedGeneticProfile.appearanceTendencyMeans;
   if (!breedMeans) {
-    throw new Error('Morgan USA has no appearanceTendencyMeans; apply the slice 4 migrations.');
+    throw new Error('Morgan has no appearanceTendencyMeans; apply the slice 4 migrations.');
   }
   ({ user: owner } = await makeUser('owner'));
 }, 30000);

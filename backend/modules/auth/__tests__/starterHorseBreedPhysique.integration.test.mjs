@@ -72,7 +72,7 @@ describe('Onboarding starter horse: conformation and gaits from the breed (Equor
   cleanup.add(() => prisma.breed.deleteMany({ where: { id: { in: createdBreedIds } } }), 'breed');
 
   beforeAll(async () => {
-    for (const name of [starterBreedName, 'American Saddlebred', 'Morgan USA']) {
+    for (const name of [starterBreedName, 'American Saddlebred', 'Morgan']) {
       const breed = await prisma.breed.findUnique({ where: { name }, select: { id: true } });
       if (!breed) {
         throw new Error(`Seeded breed "${name}" is missing; run npm run seed:breeds.`);
@@ -161,15 +161,15 @@ describe('Onboarding starter horse: conformation and gaits from the breed (Equor
 
     const res = await advanceAs(user, {
       horseName: 'Physique Morgan',
-      breedId: breedIds['Morgan USA'],
+      breedId: breedIds['Morgan'],
       gender: 'Stallion',
     });
     expect(res.status).toBe(200);
 
     const created = await prisma.horse.findMany({ where: { userId: user.id }, select: physiqueSelect });
     expect(created).toHaveLength(1);
-    expect(created[0].breedId).toBe(breedIds['Morgan USA']);
-    expectBreedPhysique(created[0], 'Morgan USA');
+    expect(created[0].breedId).toBe(breedIds['Morgan']);
+    expectBreedPhysique(created[0], 'Morgan');
   }, 60000);
 
   it('the breed step refuses a breed with no ranges and creates no horse (q211)', async () => {

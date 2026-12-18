@@ -50,9 +50,9 @@ async function horseWith(label, tendencies) {
 }
 
 beforeAll(async () => {
-  breed = await prisma.breed.findUnique({ where: { name: 'Morgan USA' } });
+  breed = await prisma.breed.findUnique({ where: { name: 'Morgan' } });
   if (!breed) {
-    throw new Error('Seeded breed "Morgan USA" is missing; run npm run seed:breeds.');
+    throw new Error('Seeded breed "Morgan" is missing; run npm run seed:breeds.');
   }
   await horseWith('currentNoPigment', v1());
   await horseWith('currentWithPigment', v1({ pigment: goodPigment() }));

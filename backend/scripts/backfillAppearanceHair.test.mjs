@@ -94,9 +94,9 @@ const run = (options = {}) =>
 const problemCodes = record => record.problems.map(problem => problem.code);
 
 beforeAll(async () => {
-  breed = await prisma.breed.findUnique({ where: { name: 'Morgan USA' } });
+  breed = await prisma.breed.findUnique({ where: { name: 'Morgan' } });
   if (!breed) {
-    throw new Error('Seeded breed "Morgan USA" is missing; run npm run seed:breeds.');
+    throw new Error('Seeded breed "Morgan" is missing; run npm run seed:breeds.');
   }
   // Parents are created first so they have the lower ids and are written first.
   await horseWith('sireNoHair', { tendencies: v1() });

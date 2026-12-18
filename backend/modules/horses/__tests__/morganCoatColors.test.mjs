@@ -35,7 +35,7 @@ import { inheritColorGenotype } from '../services/breedingColorInheritanceServic
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Morgan USA.txt');
+const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Morgan.txt');
 const rolls = 100000;
 
 function sealBased(genotype) {
@@ -54,7 +54,7 @@ describe('Morgan coat colors (Equoria-svj33)', () => {
   let sabinoCount = 0;
 
   beforeAll(() => {
-    ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Morgan USA.txt'));
+    ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Morgan.txt'));
     const rng = seededRng(20261207);
     for (let i = 0; i < rolls; i++) {
       const genotype = generateGenotype(profile, rng);

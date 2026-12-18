@@ -186,7 +186,7 @@ describe('the DB breed profiles agree with the seed files (owner ruling 2026-10-
     });
 
     // Owner ruling q430 (2026-12-01): double W3 re-rolls; it is never born.
-    it.each(['Arabian', 'Morgan USA', 'Thoroughbred'])('%s: W3/w x W3/w never gives a W3/W3 foal', name => {
+    it.each(['Arabian', 'Morgan', 'Thoroughbred'])('%s: W3/w x W3/w never gives a W3/W3 foal', name => {
       for (const foal of foalOf(name, { W_DominantWhite: 'W3/w' }, { W_DominantWhite: 'W3/w' })) {
         expect(foal.W_DominantWhite).not.toBe('W3/W3');
       }

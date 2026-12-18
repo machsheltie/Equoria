@@ -96,9 +96,9 @@ function expectBreedSeeded(horse) {
 }
 
 beforeAll(async () => {
-  wizardBreed = await prisma.breed.findUnique({ where: { name: 'Morgan USA' }, select: { id: true } });
+  wizardBreed = await prisma.breed.findUnique({ where: { name: 'Morgan' }, select: { id: true } });
   if (!wizardBreed) {
-    throw new Error('Seeded breed "Morgan USA" is missing; run npm run seed:breeds.');
+    throw new Error('Seeded breed "Morgan" is missing; run npm run seed:breeds.');
   }
 }, 30000);
 

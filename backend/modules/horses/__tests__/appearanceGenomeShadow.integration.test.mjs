@@ -57,9 +57,9 @@ const getHorse = (id, token) =>
     .set('Origin', 'http://localhost:3000');
 
 beforeAll(async () => {
-  const breed = await prisma.breed.findUnique({ where: { name: 'Morgan USA' }, select: { id: true } });
+  const breed = await prisma.breed.findUnique({ where: { name: 'Morgan' }, select: { id: true } });
   if (!breed) {
-    throw new Error('Seeded breed "Morgan USA" is missing; run npm run seed:breeds.');
+    throw new Error('Seeded breed "Morgan" is missing; run npm run seed:breeds.');
   }
   breedId = breed.id;
 }, 30000);

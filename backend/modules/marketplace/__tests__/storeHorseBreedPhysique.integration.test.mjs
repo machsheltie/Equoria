@@ -47,7 +47,7 @@ describe('POST /marketplace/store/buy: conformation and gaits from the breed (Eq
   let rangelessBreedId;
 
   beforeAll(async () => {
-    for (const name of ['American Saddlebred', 'Morgan USA']) {
+    for (const name of ['American Saddlebred', 'Morgan']) {
       const breed = await prisma.breed.findUnique({ where: { name }, select: { id: true } });
       if (!breed) {
         throw new Error(`Seeded breed "${name}" is missing; run npm run seed:breeds.`);
@@ -81,7 +81,7 @@ describe('POST /marketplace/store/buy: conformation and gaits from the breed (Eq
 
   it.each([
     ['American Saddlebred', 'Mare'],
-    ['Morgan USA', 'Stallion'],
+    ['Morgan', 'Stallion'],
   ])(
     '%s store horse is rolled from its breed ranges',
     async (breedName, sex) => {
