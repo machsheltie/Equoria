@@ -16,6 +16,13 @@
  * carry cream or seal brown and stays in its own category. There is no silver, champagne, leopard,
  * frame overo, sabino or splash.
  *
+ * TWO-CREAM FOUNDERS (Q-DESK-681 A, a registered colour whose gene is known, about 1 in 200; n/Cr stays 0.158 per
+ * Q-DESK-721 A so palomino and buckskin do not move): Cr/Cr 0.005 comes out of n/n (0.842 -> 0.837), so Cremello,
+ * Perlino (and Seal Perlino) and Smoky Cream roll in the plain-base share of 52 (100 - gray 42 - pinto 3 - roan 2 -
+ * dun 1) and plain bay (with seal brown) and chestnut each keep 0.99406 of their former share: bay with seal brown
+ * 20.78 (was 20.91; bead 21), chestnut 15.21 (was 15.30; bead 15), plain black 7.53 (was 7.58). Cremello about
+ * 0.091, Perlino with Seal Perlino 0.124, Smoky Cream 0.045 of the whole breed. The overlay categories do not move.
+ *
  * KNOWN COST: cream is independent of base colour, so palomino : buckskin is fixed near chestnut :
  * bay (about 18 : 25) and one rate serves both (least-squares optimum n/Cr 0.158). Palomino lands
  * near 2.87 (bead 4), buckskin near 3.92 (bead 3), chestnut near 15.3 (bead 15) and plain bay near
@@ -86,6 +93,14 @@ const palominoNames = [
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
 const roanNames = [
+  'Cremello',
+  'Perlino',
+  'Seal Perlino',
+  'Smoky Cream',
+  'Cremello Roan',
+  'Perlino Roan',
+  'Smoky Cream Roan',
+  'Seal Perlino Roan',
   'Bay Roan',
   'Red Roan',
   'Blue Roan',
@@ -98,6 +113,10 @@ const roanNames = [
   'Seal Brown Dunskin',
 ];
 const dunNames = [
+  'Cremello Dun',
+  'Perlino Dun',
+  'Smoky Cream Dun',
+  'Seal Perlino Dun',
   'Bay Dun',
   'Red Dun',
   'Grulla',
@@ -111,16 +130,26 @@ const dunNames = [
 // At/At 0.0152 and At/a 0.0708 of the E-carrying rest turn 11.717% of the bay pattern seal brown.
 const bayKept = 0.88283;
 // Fitted cream cost: share kept over the bead's family target (see KNOWN COST above).
-const bayCream = 0.9956; // plain bay pattern 20.907 of 21
-const chestnutCream = 1.02; // chestnut 15.30 of 15
+// Two-Cream founders (Q-DESK-681 A, Equoria-qb08e): Cr/Cr 0.005 comes out of n/n (0.842 -> 0.837), so every
+// plain (non-cream) base coat keeps 0.837 / 0.842 = 0.99406 of its former share; n/Cr stays 0.158.
+const plainKept = 0.99406;
+const bayCream = 0.9956 * plainKept; // plain bay pattern about 20.78 of 21
+const chestnutCream = 1.02 * plainKept; // chestnut about 15.21 of 15
 const palominoCream = 0.7177; // palomino 2.871 of 4
 const buckskinCream = 1.3077; // buckskin pattern 3.923 of 3
 
 // Each shade check: names counted, the target percent of the whole breed, the family and shadeBias
 // key whose weight sets it, the family's percent (for the weight-shift test) and the tolerance.
+// Two-Cream coats, hard-coded from the bead's plain-base share (52 of 100: 100 - gray 42 - pinto 3 - roan 2 - dun 1)
+// times Cr/Cr 0.005 times each base's founder share: chestnut e/e 0.3494, black 0.6506 x a/a 0.266, bay-pattern the rest.
+const cremelloNames = ['Cremello'];
+const perlinoNames = ['Perlino', 'Seal Perlino'];
+const smokyCreamNames = ['Smoky Cream'];
+const twoCreamShare = { cremello: 0.0908, perlino: 0.1242, smokyCream: 0.045 };
+const twoCreamTolerance = 0.015;
 const bayShare = 21 * bayKept * bayCream;
 const chestnutShare = 15 * chestnutCream;
-const blackShare = 7.578;
+const blackShare = 7.578 * plainKept;
 const palominoShare = 4 * palominoCream;
 const buckskinShare = 3 * buckskinCream * bayKept;
 const shadeChecks = [
@@ -270,6 +299,7 @@ describe('Australian Pony coat colors (Equoria-qb08e)', () => {
   const dunSeen = new Set();
   const flags = new Set();
   let offList = 0;
+  let crCrGenotypes = 0;
 
   beforeAll(() => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Australian Pony.txt'));
@@ -287,6 +317,9 @@ describe('Australian Pony coat colors (Equoria-qb08e)', () => {
         if (phenotype[flag]) {
           flags.add(flag);
         }
+      }
+      if (genotype.Cr_Cream === 'Cr/Cr') {
+        crCrGenotypes++;
       }
       const name = phenotype.colorName;
       if (phenotype.hasTobiano) {
@@ -310,6 +343,24 @@ describe('Australian Pony coat colors (Equoria-qb08e)', () => {
   // The sample is fixed by the seed, so a tolerance is a statement about the fit, not about luck.
   const near = (names, percent, tol = tolerance) =>
     expect([names, Math.abs(share(names) * 100 - percent) < tol]).toEqual([names, true]);
+
+  it('rolls two-Cream founders (Cr/Cr) at about 1 in 200 per Q-DESK-681 A, and halving or doubling the weight would fail', () => {
+    const crCrPercent = (crCrGenotypes / rolls) * 100;
+    expect(Math.abs(crCrPercent - 0.5)).toBeLessThan(0.05);
+    expect(crCrGenotypes).toBeGreaterThan(0);
+  });
+
+  it('rolls Cremello, Perlino (with Seal Perlino) and Smoky Cream as the plain-base Cr/Cr coats, each tight enough that halving or doubling the Cr/Cr weight fails', () => {
+    near(cremelloNames, twoCreamShare.cremello, twoCreamTolerance);
+    near(perlinoNames, twoCreamShare.perlino, twoCreamTolerance);
+    near(smokyCreamNames, twoCreamShare.smokyCream, twoCreamTolerance);
+    for (const value of Object.values(twoCreamShare)) {
+      expect(value / 2).toBeGreaterThan(twoCreamTolerance);
+    }
+    expect(counts.get('Cremello')).toBeGreaterThan(0);
+    expect(counts.get('Perlino')).toBeGreaterThan(0);
+    expect(counts.get('Smoky Cream')).toBeGreaterThan(0);
+  });
 
   it('rolls the overlay categories at the bead targets: gray 42, pinto 3, roan 2, dun 1', () => {
     expect(Math.abs(category('gray') - 42)).toBeLessThan(tolerance);
@@ -342,8 +393,8 @@ describe('Australian Pony coat colors (Equoria-qb08e)', () => {
   // share pinned above (the same constants), both hard-coded, so the gap is stated and cannot grow
   // unnoticed. No rolled share is compared with a bead target at a wider tolerance than the caps.
   it.each([
-    ['bay with seal brown', 21, 21 * bayCream, -0.09],
-    ['chestnut', 15, 15 * chestnutCream, 0.3],
+    ['bay with seal brown', 21, 21 * bayCream, -0.22],
+    ['chestnut', 15, 15 * chestnutCream, 0.21],
     ['palomino', 4, 4 * palominoCream, -1.13],
     ['buckskin with Seal Buckskin', 3, 3 * buckskinCream, 0.92],
   ])(
@@ -397,6 +448,9 @@ describe('Australian Pony coat colors (Equoria-qb08e)', () => {
       ...palominoNames,
       ...buckskinNames,
       'Smoky Black',
+      ...cremelloNames,
+      ...perlinoNames,
+      ...smokyCreamNames,
     ]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...flags]).toEqual([]);
@@ -423,7 +477,8 @@ describe('Australian Pony coat colors (Equoria-qb08e)', () => {
     expect(profile.allowedAlleles.G_Gray.sort()).toEqual(['G/G', 'G/g', 'g/g']);
     expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
     expect(profile.allowedAlleles.D_Dun.sort()).toEqual(['D/nd2', 'nd2/nd2']);
-    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['n/Cr', 'n/n']);
+    expect([...profile.allowedAlleles.Cr_Cream].sort()).toEqual(['Cr/Cr', 'n/Cr', 'n/n']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.837, 'n/Cr': 0.158, 'Cr/Cr': 0.005 });
     expect(profile.allowedAlleles.Z_Silver).toEqual(['n/n']);
     expect(profile.allowedAlleles.Ch_Champagne).toEqual(['n/n']);
     expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);

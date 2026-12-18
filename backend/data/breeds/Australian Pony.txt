@@ -12,6 +12,11 @@
 -- 0.0364 of the rest) and dun (D/nd2 0.0189 of the rest). What is left is the plain base mix over 52
 -- of the whole breed: chestnut family e/e 0.3494, black a/a 0.266 of the E-carrying rest, bay the
 -- remainder, with cream n/Cr 0.158 landing on every base colour (Palomino, Buckskin, Smoky Black).
+-- Two-Cream founders (Q-DESK-681 A, a registered colour whose gene is known, about 1 in 200): the stud book
+-- lists Cremello and Perlino, so Cr/Cr starts at 0.005, taken from n/n (0.842 -> 0.837); n/Cr stays 0.158, so
+-- palomino and buckskin do not move (Q-DESK-721 A). Cr/Cr turns chestnut into Cremello, bay into Perlino (Seal
+-- Perlino on seal brown) and black into Smoky Cream, so plain chestnut, bay and black keep 0.837 / 0.842 of
+-- their former share.
 -- Tobiano is the pinto mark; no champagne, silver, leopard complex, frame overo, sabino or splash.
 --
 -- COST (documented deviations, measured over 100,000 seeded rolls): cream is independent of base
@@ -36,7 +41,7 @@
 -- buckskin family. Wild Bay stays out.
 --
 -- Looks only: genetics carry no health effect here (owner ruling) and no foal dies. Only to/to and
--- TO/to, g/g, G/g and G/G, rn/rn and Rn/rn, nd2/nd2 and D/nd2, n/n and n/Cr are in the starting list;
+-- TO/to, g/g, G/g and G/G, rn/rn and Rn/rn, nd2/nd2 and D/nd2, n/n, n/Cr and Cr/Cr are in the starting list;
 -- breeding keeps any non-lethal genotype whose alleles both belong to the breed, so two tobiano
 -- parents can foal a TO/TO tobiano, two roans a Rn/Rn roan, two duns a D/D dun and two cream carriers
 -- a Cr/Cr cremello (ordinary coats; this seed file does not rule any out). Not gaited (no extra
@@ -47,7 +52,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
-    "Cr_Cream": ["n/n", "n/Cr"],
+    "Cr_Cream": ["n/n", "n/Cr", "Cr/Cr"],
     "D_Dun": ["D/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
     "Ch_Champagne": ["n/n"],
@@ -69,7 +74,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "alleleWeights": {
     "E_Extension": {"e/e": 0.3494, "E/e": 0.3, "E/E": 0.3506},
     "A_Agouti": {"a/a": 0.266, "A/a": 0.2832, "A/A": 0.2432, "A/At": 0.1216, "At/At": 0.0152, "At/a": 0.0708},
-    "Cr_Cream": {"n/n": 0.842, "n/Cr": 0.158},
+    "Cr_Cream": {"n/n": 0.837, "n/Cr": 0.158, "Cr/Cr": 0.005},
     "D_Dun": {"D/nd2": 0.0189, "nd2/nd2": 0.9811},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},

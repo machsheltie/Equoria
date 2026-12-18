@@ -179,6 +179,7 @@ export const correctingMigrations = {
   '20261222050000_dulmener_markings_correction': ['Dülmener'],
   '20261222060000_mezen_horse_markings_correction': ['Mezen horse'],
   '20261222070000_north_swedish_horse_colors_correction': ['North Swedish Horse'],
+  '20261221990000_australian_pony_double_cream_founders': ['Australian Pony'],
   '20261221820000_coat_shade_names_28_colors': [
     'Abaco Barb',
     'American Miniature Horse',
