@@ -69,6 +69,7 @@ import { recordStaffShowsTx } from '../../../services/staffGrowthService.mjs';
 import { finalizeStaffNews } from '../../staff/index.mjs';
 import { invalidateHorseXpCaches, recordHorsePrestigeTx } from '../../horses/index.mjs';
 import { recordShowFailure } from './showFailureLog.mjs';
+import { planRecoveredPlacings, vanishedShareJobs } from './paradeVanishedShare.mjs';
 
 // ── BA-4: Overnight show execution ────────────────────────────────────────────
 
@@ -329,9 +330,18 @@ async function payOutPlacements(show, stagedOrdering, settledHorseIds, opts) {
   const { now, statGainRng, recovering = false } = opts;
   const { pending, unpaidPrizeShare } = planPlacementPayouts(show, stagedOrdering, settledHorseIds);
   const failures = [];
-  for (const { staged, prize } of pending) {
+  // A Parade's placing whose horse is gone is paid to its entrant (Equoria-3s28k).
+  const jobs = [
+    ...pending.map(({ staged, prize }) => ({
+      staged,
+      run: () =>
+        settleEntry(show, staged, { prize, unpaidPrizeShare, now, statGainRng }, recovering),
+    })),
+    ...vanishedShareJobs(show, opts.vanished),
+  ];
+  for (const { staged, run } of jobs) {
     try {
-      await settleEntry(show, staged, { prize, unpaidPrizeShare, now, statGainRng }, recovering);
+      await run();
     } catch (error) {
       logger.error(
         `[showExecutionService] Show ${show.id}: settlement of horse ${staged.horseId} (placement ${staged.placement}) failed and rolled back: ${error.message}`,
@@ -374,21 +384,11 @@ async function recoverPartiallySettledShow(show, { now, statGainRng }) {
     await recordFailedSettlementAttempt(show.id); // Equoria-o1vns: a failed try like any other
     throw new Error(`Show ${show.id} is half-settled but its staged ordering is unreadable`);
   }
-  const results = await prisma.competitionResult.findMany({
-    where: { showId: show.id },
-    select: { horseId: true },
-  });
-  const skipped = new Set(results.map(r => r.horseId));
-  // An entrant erased since the run (horse deleted) has no entry left to pay.
-  const stillEntered = new Set(show.entries.map(e => e.horseId));
-  for (const staged of stagedOrdering) {
-    if (!stillEntered.has(staged.horseId)) {
-      skipped.add(staged.horseId);
-    }
-  }
-  const unpaid = stagedOrdering.length - stagedOrdering.filter(s => skipped.has(s.horseId)).length;
+  // An entrant erased since the run (horse deleted) has no entry left to pay; a Parade's share
+  // of one is still paid out to its entrant (Equoria-3s28k).
+  const { skipped, vanished, unpaid } = await planRecoveredPlacings(show, stagedOrdering);
 
-  const opts = { now, statGainRng, recovering: true };
+  const opts = { now, statGainRng, recovering: true, vanished };
   const failures = await payOutPlacements(show, stagedOrdering, skipped, opts);
   logger.info(
     `Recovered show ${show.name} (id=${show.id}): ${unpaid} unpaid, ${failures.length} failed`,

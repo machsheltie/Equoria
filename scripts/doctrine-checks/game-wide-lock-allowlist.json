@@ -592,6 +592,36 @@
       "reason": "clearStagedOrdering(showId): clears one show's staged ordering."
     },
     {
+      "name": "readPaidPlacings",
+      "files": ["backend/modules/competition/shows/paradeVanishedShare.mjs"],
+      "reason": "readPaidPlacings(client, showId): reads the payout ledger rows of the one show handed."
+    },
+    {
+      "name": "planVanishedPlacings",
+      "files": ["backend/modules/competition/shows/paradeVanishedShare.mjs"],
+      "reason": "planVanishedPlacings(...): pure, plans the one show handed from its staged ordering."
+    },
+    {
+      "name": "planRecoveredPlacings",
+      "files": ["backend/modules/competition/shows/paradeVanishedShare.mjs"],
+      "reason": "planRecoveredPlacings(show, ordering): reads the one show handed and plans its recovery."
+    },
+    {
+      "name": "vanishedShareJobs",
+      "files": ["backend/modules/competition/shows/paradeVanishedShare.mjs"],
+      "reason": "vanishedShareJobs(show, vanished): wraps the one show handed."
+    },
+    {
+      "name": "settleVanishedParadeShare",
+      "files": ["backend/modules/competition/shows/paradeVanishedShare.mjs"],
+      "reason": "settleVanishedParadeShare(show, staged, prize): pays one placing of the one show handed to its entrant."
+    },
+    {
+      "name": "payVanishedParadeShareInTx",
+      "files": ["backend/modules/competition/shows/paradeVanishedShare.mjs"],
+      "reason": "payVanishedParadeShareInTx(tx, show, staged, prize): pays one placing of the one show handed to its entrant."
+    },
+    {
       "name": "claimUnsettledPlacementTx",
       "files": ["backend/modules/competition/shows/showSettlementRecovery.mjs"],
       "reason": "claimUnsettledPlacementTx(tx, show, ...): claims one placement of the one show handed."

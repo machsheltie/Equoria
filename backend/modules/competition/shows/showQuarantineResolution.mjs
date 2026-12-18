@@ -56,6 +56,11 @@ import {
 } from './showSettlementRecovery.mjs';
 import { readStagedOrdering } from '../services/competitionScoring.mjs';
 import { recordShowFailure } from './showFailureLog.mjs';
+import {
+  payVanishedParadeShareInTx,
+  planVanishedPlacings,
+  readPaidPlacings,
+} from './paradeVanishedShare.mjs';
 import { deployedCommitSha } from '../../../utils/deployedCommitSha.mjs';
 import { recordSettledResultTotals } from '../../../utils/monthlyTotals.mjs';
 
@@ -92,6 +97,7 @@ export async function loadQuarantinedShow(client, showId) {
   if (show.status !== 'quarantined') {
     throw refusal('This show is not quarantined', 409, 'showNotQuarantined');
   }
+  show.paidPlacings = await readPaidPlacings(client, showId);
   return show;
 }
 
@@ -129,15 +135,16 @@ export function planQuarantinedSettlement(liveShow) {
     if (!ordering) {
       return { ...base, ordering: null, pending: [], unpaidPrizeShare: 0 };
     }
-    // An entrant erased since the run has no entry left to pay.
-    const stillEntered = new Set(show.entries.map(e => e.horseId));
-    const skipped = new Set(results.map(r => r.horseId));
-    for (const staged of ordering) {
-      if (!stillEntered.has(staged.horseId)) {
-        skipped.add(staged.horseId);
-      }
-    }
-    return { ...base, ordering, ...planPlacementPayouts(show, ordering, skipped) };
+    // An entrant erased since the run has no entry left to pay; a Parade's share of one still goes
+    // to its entrant (Equoria-3s28k).
+    const { skipped, vanished } = planVanishedPlacings({
+      show,
+      ordering,
+      results,
+      entries: show.entries,
+      paidPlacings: show.paidPlacings,
+    });
+    return { ...base, ordering, vanished, ...planPlacementPayouts(show, ordering, skipped) };
   }
   if (show.entries.length === 0) {
     // Nobody entered: the whole prize goes back to the host, like the executor.
@@ -165,6 +172,7 @@ function planDigest(show, plan) {
     showId: show.id,
     kind: plan.kind,
     placements: plan.pending.map(p => [p.staged.horseId, p.staged.placement, p.prize]),
+    vanished: (plan.vanished ?? []).map(p => [p.staged.horseId, p.staged.placement, p.prize]),
     unpaidPrizeShare: plan.unpaidPrizeShare,
     prizeRefund: plan.prizeRefund,
     feesToCreator: plan.feesToCreator,
@@ -175,7 +183,7 @@ function planDigest(show, plan) {
 
 /** Every account the settlement can pay: the placings' owners and the host. */
 function settlementUserIds(show, plan) {
-  const userIds = new Set(plan.pending.map(p => p.staged.userId));
+  const userIds = new Set([...plan.pending, ...(plan.vanished ?? [])].map(p => p.staged.userId));
   if (show.createdByUserId) {
     userIds.add(show.createdByUserId);
   }
@@ -310,6 +318,9 @@ async function settleQuarantinedInTx(
       deferTotalsTo: settledTotals,
     });
     paidByHorse.set(staged.horseId, paid);
+  }
+  for (const { staged, prize } of plan.vanished ?? []) {
+    await payVanishedParadeShareInTx(tx, live, staged, prize);
   }
   if (plan.prizeRefund > 0) {
     await refundUnpaidPrizeShareToPayerInTx(tx, live, plan.prizeRefund);
