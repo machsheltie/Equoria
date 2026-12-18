@@ -30,9 +30,10 @@ copy a command, threshold, path, or pattern without checking its current source.
 - The user's development machine has a strict two-worker ceiling. Never raise
   Jest, Vitest, or Playwright worker counts or their configured heap limits
   without explicit owner approval.
-- Use the commands in `AGENTS.md` and live package scripts. In particular,
-  `npm run test:backend` is intentionally serial. Do not invent a different
-  full-suite shape from an old rule or diary.
+- Use the commands in `AGENTS.md` and live package scripts:
+  `test:backend:targeted` while working and `test:backend:full` for the full
+  suite. The serial root `npm run test:backend` runs out of memory on this
+  machine. Do not invent a different full-suite shape from an old rule or diary.
 - Never run backend, frontend, or E2E suites concurrently. They share machine
   headroom, and backend suites also share the real database. The one
   sanctioned exception is inside the canonical `test:backend:full` profile:

@@ -17,7 +17,7 @@ Your primary responsibilities:
 
 Before writing any tests, you must:
 
-1. Check .ab-method/structure/index.yaml to understand the project structure and locate relevant files
+1. Check docs/REPOSITORY_MAP.md to understand the project structure and locate relevant files
 2. Analyze the application architecture to identify key user flows and critical paths
 3. Review existing test patterns and configurations in the codebase
 4. Understand the CI environment requirements and constraints

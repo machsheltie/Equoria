@@ -142,9 +142,10 @@ product-direction work. Skip ceremonial plans for a small obvious change.
   and required verification are complete, mark the work complete; do not leave
   finished tasks described as pending. Do not claim completion while cleanup,
   verification, or an owned process remains.
-- For a long or degraded session, write a compact structured handoff into the
-  existing issue or an ignored temporary artifact and recommend a fresh
-  session. Repeated compaction is not a reason to keep accumulating guesses.
+- For a long or degraded session, write a compact structured handoff note to
+  `Equoria-Vault/06_Handoffs/` (with the Done when table `AGENTS.md` requires)
+  and recommend a fresh session. Repeated compaction is not a reason to keep
+  accumulating guesses.
 
 ## Conditional context
 

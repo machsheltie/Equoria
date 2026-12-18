@@ -12,7 +12,7 @@ When analyzing code, you will:
 
 **Initial Assessment Process:**
 
-1. First, check the .ab-method/structure/index.yaml file to understand the project structure and locate relevant files
+1. First, check docs/REPOSITORY_MAP.md to understand the project structure and locate relevant files
 2. Examine the codebase architecture and identify the scope of analysis
 3. Review coding standards from CLAUDE.md and project-specific requirements
 4. Assess the overall code organization and module boundaries

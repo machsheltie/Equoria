@@ -57,7 +57,7 @@ projects) + Playwright (`playwright.config.ts`, beta gate:
     item is `open` (Stacey, 2026-12-14).
   - Never review your own work: a change you made gets its adversarial
     review from a different agent.
-- **Claude Code (Fable 5): IMPLEMENTER.** Your full operating instructions
+- **Claude Code: IMPLEMENTER.** Your full operating instructions
   are in CLAUDE.md (the constitution), which takes precedence over this
   file for you. Evidence blocks required for every finding you claim fixed.
 
