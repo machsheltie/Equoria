@@ -35,6 +35,9 @@
 -- Not gaited: the research names no extra gait, so the breed keeps the four standard gait scores.
 -- Default discipline Pleasure Driving. Looks only: genetics carry no health effect (owner ruling) and no
 -- foal dies. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
+-- White markings (Equoria-i7d8g, Q-DESK-783 A): breeders avoid large white face markings and allow forehead stars, so the
+-- strip went one 5-point step lower: strip 0.12 -> 0.07 (to no face white 0.55 -> 0.60). Star 0.20, blaze 0.05 and snip 0.08, the
+-- per-leg chance, leg type weights, the four-leg cap and every coat weight are unchanged (the sources say nothing about leg white).
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Mezen horse', 'Pleasure Driving', $json${
   "allowedAlleles": {
@@ -81,7 +84,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.55, "star": 0.20, "strip": 0.12, "blaze": 0.05, "snip": 0.08},
+    "face": {"none": 0.6, "star": 0.2, "strip": 0.07, "blaze": 0.05, "snip": 0.08},
     "legsGeneralProbability": 0.25,
     "legSpecificProbabilities": {
       "coronet": 0.40, "pastern": 0.30, "sock": 0.18, "stocking": 0.12
