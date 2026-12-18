@@ -1,3 +1,9 @@
+-- Equoria-p6wbk (Q-DESK-682 B). Icelandic horse: classic Roan carriers 10% -> 5% (Rn/rn 0.10 -> 0.05, one 5-point step).
+-- Evidence (Dot's color audit; Q-DESK-680 home studbook, purebred, and Q-DESK-760 pure-breed evidence): the international
+-- WorldFengur study (Genes 2020;11(6):680) found about 0.5% Roan appearances (2,494 horses) in the historical Icelandic
+-- studbook record, against a 10% Roan input here. The step follows the research direction only and never goes to the
+-- quoted number (Q-DESK-682 B); no frequency is read from it. Nothing else moves: Grey, true Dun, Silver, Cream, the
+-- pinto genes (Tobiano, Splash White 1, Sabino 1), the W8/W21 provenance, white markings, modifiers and shades stay.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Icelandic horse', 'Gaited', $json${
   "allowedAlleles": {
@@ -30,7 +36,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Z_Silver": {"n/n": 0.92, "Z/n": 0.08},
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 0.800, "G/g": 0.170, "G/G": 0.030},
-    "Rn_Roan": {"rn/rn": 0.90, "Rn/rn": 0.10},
+    "Rn_Roan": {"rn/rn": 0.95, "Rn/rn": 0.05},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 0.85, "TO/to": 0.13, "TO/TO": 0.02},
     "O_FrameOvero": {"n/n": 1.0},
