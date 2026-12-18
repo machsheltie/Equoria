@@ -23,6 +23,7 @@ import { createCleanupTracker } from '../helpers/failLoudCleanup.mjs';
 import { createFundedShowFixtures } from '../../modules/competition/__tests__/helpers/fundedShowFixtures.mjs';
 import { marketplaceConfig as groomConfig } from '../../modules/grooms/services/groomMarketplace.mjs';
 import { riderMarketplaceConfig } from '../../modules/riders/services/riderMarketplace.mjs';
+import { trainerMarketplaceConfig } from '../../modules/trainers/services/trainerMarketplace.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 
@@ -98,6 +99,21 @@ describe('Bank history: a paid staff marketplace refresh shows once, as spending
     const history = await historyOf(buyer);
     expect(shape(history.transactions)).toEqual([
       `riderMarketplaceRefreshBurn:debit:${riderMarketplaceConfig.premiumRefreshCost}`,
+    ]);
+    expect(history.total).toBe(1);
+  }, 60_000);
+
+  it('a trainer refresh fee (50) is one spending row', async () => {
+    const buyer = await fx.makeUser(5000, 'trainerRefresh');
+    userIds.push(buyer.id);
+    await seedPaidState(buyer.id, 'trainer');
+
+    const res = await paidRefresh(buyer, '/api/v1/trainers/marketplace/refresh');
+    expect(res.status).toBe(200);
+
+    const history = await historyOf(buyer);
+    expect(shape(history.transactions)).toEqual([
+      `trainerMarketplaceRefreshBurn:debit:${trainerMarketplaceConfig.premiumRefreshCost}`,
     ]);
     expect(history.total).toBe(1);
   }, 60_000);
