@@ -12,7 +12,13 @@ import {
   findKeysetPage,
   readKeysetParams,
 } from '../../../utils/paginationHelper.mjs';
-import { leadershipChanged, transferPresidency } from '../services/clubLeadership.mjs';
+import {
+  leadershipChanged,
+  leadershipTargetLeft,
+  transferPresidency,
+} from '../services/clubLeadership.mjs';
+// Equoria-x7ty9: leaving lives in its own file (this one is at the size cap).
+export { leaveClub } from './clubLeaveController.mjs';
 // Equoria-pwwuz (ADR-011): the leadership-transfer producer notifies the
 // promoted member. createNotification writes the durable Notification DB row
 // (source of truth, surfaced by useGameNotifications) AND emits the matching
@@ -195,33 +201,6 @@ export async function joinClub(req, res) {
   } catch (error) {
     logger.error(`[clubController.joinClub] ${error.message}`);
     return res.status(500).json({ success: false, message: 'Failed to join club' });
-  }
-}
-
-/** DELETE /api/clubs/:id/leave */
-export async function leaveClub(req, res) {
-  const clubId = parseInt(req.params.id, 10);
-  const userId = req.user.id;
-  if (!clubId || clubId <= 0) {
-    return res.status(400).json({ success: false, message: 'Invalid club ID' });
-  }
-  try {
-    const membership = await prisma.clubMembership.findUnique({
-      where: { clubIdUserId: { clubId, userId } },
-    });
-    if (!membership) {
-      return res.status(404).json({ success: false, message: 'Not a member' });
-    }
-    if (membership.role === 'president') {
-      return res
-        .status(400)
-        .json({ success: false, message: 'President cannot leave — transfer leadership first' });
-    }
-    await prisma.clubMembership.delete({ where: { clubIdUserId: { clubId, userId } } });
-    return res.json({ success: true });
-  } catch (error) {
-    logger.error(`[clubController.leaveClub] ${error.message}`);
-    return res.status(500).json({ success: false, message: 'Failed to leave club' });
   }
 }
 
@@ -556,6 +535,14 @@ export async function transferLeadership(req, res) {
         success: false,
         message:
           'Club leadership changed while this transfer was in progress. Reload and try again.',
+      });
+    }
+
+    if (outcome === leadershipTargetLeft) {
+      return res.status(409).json({
+        success: false,
+        message:
+          'That member left the club while you were handing over leadership. Choose another member.',
       });
     }
 
