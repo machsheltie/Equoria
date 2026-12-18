@@ -55,6 +55,31 @@ export function isGameRunParade(show) {
 }
 
 /**
+ * Design P-16 / P-16b (Equoria-k1p62.10): Horse Points are doubled at the game's
+ * monthly-theme events, and every game-run Parade is part of one, so it pays
+ * 20/10/6 and 2 for every other finisher. A club Parade pays the normal 10/5/3/1.
+ * Player experience is never doubled (Q-DESK-487: 20/15/10).
+ */
+export const gameRunParadeHorsePointsMultiplier = 2;
+
+/**
+ * How a Parade placement's awards differ from a ridden show's (empty for every other show):
+ * no post-show stat roll (P-16a, Equoria-giu86) and double Horse Points when game-run (P-16b).
+ *
+ * @param {{ showType?: string, createdByUserId?: string|null, createdByClubId?: number|null }} show
+ * @returns {{ skipStatGain?: boolean, horsePointsMultiplier?: number }}
+ */
+export function paradePlacementAwardOptions(show) {
+  if (show.showType !== 'parade') {
+    return {};
+  }
+  return {
+    skipStatGain: true,
+    horsePointsMultiplier: isGameRunParade(show) ? gameRunParadeHorsePointsMultiplier : 1,
+  };
+}
+
+/**
  * Calculate the prize for a placing in a field of the given size.
  * @param {number} totalPrizePool - Total prize money available
  * @param {number} placement - Horse's placement (1st, 2nd, 3rd, etc.)

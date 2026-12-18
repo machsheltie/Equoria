@@ -59,6 +59,8 @@ export { computePlacementAwards };
  * @param {number} [params.showId] - Show id, named in the unknown-discipline log.
  * @param {boolean} [params.skipStatGain] - True for a Parade (design P-16a): no stat roll at
  *   all; horse XP, owner XP and the awards table are unchanged.
+ * @param {number} [params.horsePointsMultiplier] - 2 for a game-run Parade (design P-16b,
+ *   Equoria-k1p62.10): the Horse Points of the place are doubled; owner XP never is.
  * @param {Function} [params.rng] - Injectable RNG (defaults Math.random); tests
  *   pass () => 0 (always gain) / () => 0.999 (never gain).
  * @returns {Promise<{awards:object, statGain:{stat:string,gain:number}|null, statGainApplied:boolean}>}
@@ -75,9 +77,11 @@ export async function awardPlacementProgression(
     showId,
     rng = Math.random,
     skipStatGain = false,
+    horsePointsMultiplier = 1,
   },
 ) {
-  const awards = computePlacementAwards(placementNumber);
+  const placeAwards = computePlacementAwards(placementNumber);
+  const awards = { ...placeAwards, horseXp: placeAwards.horseXp * horsePointsMultiplier };
 
   // 1. Horse XP — all entrants.
   await addXpToHorseCore(
