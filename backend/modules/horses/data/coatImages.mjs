@@ -148,6 +148,17 @@ const saddlebredColors = {
   'Ivory Champagne': 'ivorychampagne',
   // Owner added these portraits 2026-10-30 (q320).
   'Classic Palomino': 'classicpalomino',
+  // Owner 2026-12-18 (Q-DESK-941 A): the Saddlebred colour commit added these colors. Until the owner's
+  // own art for them is added to the repo (her untracked PNG/JPG files are not shipped; the game serves WebP),
+  // each borrows the closest existing portrait. When her art arrives, point these at the new image names.
+  'Copper Buckskin': 'goldenbuckskin',
+  'Honey Bay': 'goldenbay',
+  'Isabella Palomino': 'lightpalomino',
+  'Standard Chestnut': 'redchestnut',
+  'Wild Amber Champagne': 'amberchampagne',
+  'Wild Amber Cream Champagne': 'ambercreamchampagne',
+  'Wild Buckskin': 'classicbuckskin',
+  'Wild Perlino': 'perlino',
   // Owner 2026-12-10/14 (Equoria-ml2mc, Q-DESK-644): Saddlebreds carry silver. Until the owner's
   // own silver art exists, each silver color borrows the portrait of the same color without silver
   // (Silver Seal the Dark Seal Brown, as Standard Seal Brown does). When her art arrives, point
