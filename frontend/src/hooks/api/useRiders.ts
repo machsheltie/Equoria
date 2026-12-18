@@ -124,6 +124,8 @@ export function useRefreshRiderMarketplace() {
     mutationFn: (force) => ridersApi.refreshMarketplace(force),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: riderKeys.marketplace() });
+      // A paid refresh spends coins: refresh the live balance (nav + Bank) — Equoria-7rh8m
+      queryClient.invalidateQueries({ queryKey: ['profile'] });
     },
   });
 }

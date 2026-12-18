@@ -133,6 +133,8 @@ export function useRefreshTrainerMarketplace() {
     mutationFn: (force) => trainersApi.refreshMarketplace(force),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: trainerKeys.marketplace() });
+      // A paid refresh spends coins: refresh the live balance (nav + Bank) — Equoria-7rh8m
+      queryClient.invalidateQueries({ queryKey: ['profile'] });
     },
   });
 }
