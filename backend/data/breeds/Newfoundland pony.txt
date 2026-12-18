@@ -30,11 +30,12 @@
 -- At/At 0.0126, A/a 0.2523, At/a 0.0631, a/a 0.3692 (each rounded to four places, summing to 1). Seal
 -- brown is At/At and At/a (At is dominant over a), 12 percent of the bay family, and is counted inside
 -- the bay family. The bead's bay shades are the standard splits, so only the other 88 percent keep the
--- named bay shades (Standard Bay 17.68 of all horses against the bead's 20.09, and so on) and the seal
--- brown coats take the remaining 4.92 points as seven equal shades. Modifiers on the seal brown base
--- have their own names: dun on At/At or At/a is Seal Dun (counted in the dun family, about 0.44 of the
--- 7 dun points) and roan on it is Seal Brown Roan (counted in the roan family, about 0.44 of the 7 roan
--- points); gray hides the base coat. No cream, tobiano, silver, champagne, leopard complex,
+-- named bay shades (Standard Bay 17.86 of all horses against the bead's 20.09, and so on: each bead
+-- shade times 0.88 times 100 / 99) and the seal brown coats take the remaining 4.97 points as seven
+-- equal shades. Modifiers on the seal brown base have their own names: dun on At/At or At/a is Seal
+-- Dun (counted in the dun family, about 0.44 points of the 7.07 dun points) and roan on it is Seal
+-- Brown Roan (counted in the roan family, about 0.44 points of the 7.07 roan points); gray hides the
+-- base coat. No cream, tobiano, silver, champagne, leopard complex,
 -- frame overo, sabino or splash, so no palomino, buckskin, smoky black, pinto or other coat the bead
 -- does not list can roll. The bead gives no dun or roan shade split and each is read by the base coat
 -- underneath, so each dun and roan coat has one shade.

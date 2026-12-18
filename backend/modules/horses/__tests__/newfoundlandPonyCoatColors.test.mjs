@@ -24,7 +24,7 @@
  * target. Dun on a seal brown base is Seal Dun (counted in the dun family) and roan on it is Seal Brown
  * Roan (counted in the roan family, with or without dun), each 0.12 of the bay-based horses of its
  * family. A horse that is both dun and roan is counted as roan (Q-DESK-718): its dun is not a separate
- * share. Gray and white hide the base coat. No cream, tobiano, silver or champagne, so no coat the bead
+ * share. Gray hides the base coat. No cream, tobiano, silver or champagne, so no coat the bead
  * does not list can roll beyond the dun-roan coats. Dark Chestnut never rolls on its own: the engine
  * names it Liver Chestnut by genotype, so the two are tested together. Wild Bay has no shade weight, so
  * it never rolls. The research gives no dun or roan shade split, so each dun and roan coat has one shade.
@@ -37,6 +37,43 @@
  * shade tolerance is at most 0.15 and smaller than the shift a 0.05 change in that shade's own weight
  * would cause.
  *
+ * Coverage (Equoria-ntarr round 1). Every family with a shadeBias entry in the seed, listed by script from the
+ * seed: Bay, Black, Chestnut, Bay Dun, Red Dun, Grulla and Seal Brown (the seven keys, nothing else). Founder
+ * shares are exact (bead share x 100 / 99 x the ruled seal split). Tolerances are in points (of the whole breed
+ * on the whole-breed stream, of the family on the forced stream); sd multiple = tolerance / one sampling
+ * deviation (binomial, from the stream's roll count), every number measured by script. "Worst other" is the
+ * largest deviation, in sampling deviations, over six other seeds (offsets 11, 22, 33, 44, 55 and 66 added to
+ * every seed of this file); the committed seeds' own worst is 2.61. All checks passed on every one of them and
+ * the worst anywhere was 2.80 sampling deviations (Black family share), against limits of 4.29 or more.
+ *   family (shadeBias)  founder share  stream (rolls)                          tolerance      sd multiple  worst other
+ *   Bay                 41.4141%       whole-breed 6 shades (2.0M)              0.10           4.44-10.71   1.88
+ *                                      whole-breed family, plain (2.0M)         0.15           4.31         1.32
+ *   Black               24.2424%       whole-breed 2 shades (2.0M)              0.10           6.83         0.84
+ *                                      whole-breed family, plain (2.0M)         0.15           4.95         2.80
+ *   Chestnut            14.1414%       whole-breed 5 shades (2.0M)              0.10           8.06-14.74   2.10
+ *                                      whole-breed family, plain (2.0M)         0.15           6.09         1.97
+ *   Seal Brown           4.9697%       whole-breed 7 names (2.0M)               0.05           8.46         2.62
+ *                                      whole-breed family inside Bay (2.0M)     0.10           6.76         0.93
+ *                                      forced loci, within family, 7 (1.0M)     0.15           4.29         2.64
+ *   Bay Dun              3.2293%       whole-breed name (2.0M); one shade       0.10           8.00         1.97
+ *   Red Dun              1.2530%       whole-breed name (2.0M); one shade       0.10           12.71        1.36
+ *   Grulla               2.1481%       whole-breed name (2.0M); one shade       0.10           9.75         1.72
+ *   (no shadeBias entry) Seal Dun 0.4404%: 0.05, 10.68, 2.08. Seal Brown Roan 0.4404%: 0.05, 10.68, 0.90. Bay Roan
+ *   (with Bay Dun Roan) 3.2293%: 0.10, 8.00, 1.72. Red Roan (with Red Dun Roan) 1.2530%: 0.10, 12.71, 1.21. Blue
+ *   Roan (with Grulla Roan) 2.1481%: 0.10, 9.75, 1.31. Dun-and-roan coats 0.5397%: 0.05, 9.65, 2.53.
+ *   Gray 6.0606%: 0.10, 5.93, 1.06. Roan 7.0707%: 0.10, 5.52, 1.02. Dun 7.0707%: 0.10, 5.52, 1.45.
+ * Families under 5% of founders: Seal Brown (4.97%), Bay Dun, Red Dun and Grulla. Seal Brown, the only one with a
+ * shade split, gets a forced-loci stream within the family: E/e or E/E with At/At or At/a, g/g, rn/rn and
+ * nd2/nd2, its shade the engine's own selectShade roll on the seed's weights (the call the namer makes for that
+ * family), 1.0M rolls, seed 20261214790. A lockstep of 30,000 horses, each drawn by the real generator with those
+ * loci forced and named by the real namer, proves the namer's shade and name equal the direct roll's on the same
+ * random numbers (zero mismatches; the seven seal brown names are the only names it rolls). Bay Dun, Red Dun and
+ * Grulla have the single shade standard (weight 1), so they have no shade split to read within the family;
+ * their founder shares are the name checks on the whole-breed dun stream, and a profile check pins each map.
+ * Streams and seeds: whole breed 20261214782 (genotypes), 20261214783 (dun names), 20261214784 (roan names),
+ * 20261214785-87 (Bay, Chestnut, Black shades); the 100,000-roll category sample 20261214780 and 20261214781.
+ * The sizing test fails any check under 4 sampling deviations.
+ *
  * Drives the real generator and color engine with the breed's real seed file profile and seeded RNGs.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
@@ -45,13 +82,40 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { selectShade } from '../services/coatShade.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Newfoundland pony.txt');
 const rolls = 100000;
-const familyRolls = 1000000;
+const familyRolls = 2000000;
+// Equoria-ntarr round 1: Seal Brown is 4.97 percent of founders (under 5), so its seven shades also get a
+// forced-loci stream (E non-e, At/At or At/a, g/g, rn/rn, nd2/nd2) read within the family.
+const forcedRolls = 1000000;
+const lockstepRolls = 30000;
+const sealForcedSeed = 20261214790;
+const forcedTolerance = 0.15;
+// A share's sampling deviation (points) from its percent and roll count; every check below is sized from it.
+const sampleDeviation = (percent, count) => Math.sqrt(((percent / 100) * (1 - percent / 100)) / count) * 100;
+// Tolerances (points) of the whole-breed checks, one named constant each so the sizing test reads the same
+// numbers the checks use.
+const tolerance = {
+  gray: 0.1,
+  roan: 0.1,
+  dun: 0.1,
+  family: 0.15,
+  sealFamily: 0.1,
+  sealDun: 0.05,
+  bayDun: 0.1,
+  redDun: 0.1,
+  grulla: 0.1,
+  sealRoan: 0.05,
+  bayRoan: 0.1,
+  redRoan: 0.1,
+  blueRoan: 0.1,
+  dunRoan: 0.05,
+};
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
 const sealBrownNames = [
@@ -64,6 +128,17 @@ const sealBrownNames = [
   'Chocolate Seal Brown',
 ];
 const sealKeys = ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'];
+const sealNameOfShade = Object.fromEntries(sealKeys.map((key, index) => [key, sealBrownNames[index]]));
+// Every shade of the seven seal brown shades is one seventh of the family (14.2857 percent), hard-coded.
+const sealForcedPercent = 14.2857;
+// Loci that make every horse a seal brown plain horse: E non-e, A At/At or At/a, g/g, rn/rn, nd2/nd2.
+const sealForcedLoci = index => ({
+  E_Extension: index % 2 === 0 ? 'E/e' : 'E/E',
+  A_Agouti: index % 3 === 0 ? 'At/At' : 'At/a',
+  G_Gray: 'g/g',
+  Rn_Roan: 'rn/rn',
+  D_Dun: 'nd2/nd2',
+});
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -188,6 +263,9 @@ const inFamily = {
 
 describe('Newfoundland pony coat colors (Equoria-ntarr)', () => {
   let profile;
+  let breedName;
+  const sealForcedCounts = new Map();
+  const lockstep = { colorNames: new Set(), mismatches: 0 };
   const counts = new Map();
   const flags = new Set();
   let categoryMismatches = 0;
@@ -201,7 +279,7 @@ describe('Newfoundland pony coat colors (Equoria-ntarr)', () => {
   const families = Object.fromEntries(Object.keys(inFamily).map(family => [family, { counts: new Map(), horses: 0 }]));
 
   beforeAll(() => {
-    ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Newfoundland pony.txt'));
+    ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Newfoundland pony.txt'));
     // Sample: the genotype categories must agree with the colors the engine names.
     const rng = seededRng(20261214780);
     const shadeRng = seededRng(20261214781);
@@ -273,7 +351,27 @@ describe('Newfoundland pony coat colors (Equoria-ntarr)', () => {
         }
       }
     }
-  }, 240000);
+    // Forced-loci stream: the engine's own selectShade roll for the Seal Brown family on the seed's weights (the
+    // call the namer makes for that family), read within the family. The lockstep below proves the real generator
+    // and namer name each horse as the direct roll does.
+    const sealRng = seededRng(sealForcedSeed);
+    for (let i = 0; i < forcedRolls; i++) {
+      const shade = selectShade('Seal Brown', profile.shadeBias, 0, sealRng);
+      sealForcedCounts.set(shade, (sealForcedCounts.get(shade) ?? 0) + 1);
+    }
+    const namerRng = seededRng(sealForcedSeed);
+    const twinRng = seededRng(sealForcedSeed);
+    const genotypeRng = seededRng(sealForcedSeed + 1000);
+    for (let i = 0; i < lockstepRolls; i++) {
+      const genotype = { ...generateGenotype(profile, genotypeRng), ...sealForcedLoci(i) };
+      const phenotype = calculateBreedPhenotype(genotype, profile, namerRng);
+      const shade = selectShade('Seal Brown', profile.shadeBias, 0, twinRng);
+      lockstep.colorNames.add(phenotype.colorName);
+      if (phenotype.shade !== 'standard' || phenotype.colorName !== sealNameOfShade[shade]) {
+        lockstep.mismatches++;
+      }
+    }
+  }, 150000);
 
   // The sample is fixed by the seed, so a tolerance is a statement about the fit, not about luck.
   const wholePercent = family => (families[family].horses / familyRolls) * 100;
@@ -313,38 +411,44 @@ describe('Newfoundland pony coat colors (Equoria-ntarr)', () => {
   });
 
   it('rolls gray 6.06, roan 7.07 and dun 7.07 of all horses', () => {
-    expect(Math.abs((grayWhole / familyRolls) * 100 - grayPercent)).toBeLessThan(0.1);
-    expect(Math.abs((roanWhole / familyRolls) * 100 - roanPercent)).toBeLessThan(0.1);
-    expect(Math.abs((dunWhole / familyRolls) * 100 - dunPercent)).toBeLessThan(0.1);
+    expect(Math.abs((grayWhole / familyRolls) * 100 - grayPercent)).toBeLessThan(tolerance.gray);
+    expect(Math.abs((roanWhole / familyRolls) * 100 - roanPercent)).toBeLessThan(tolerance.roan);
+    expect(Math.abs((dunWhole / familyRolls) * 100 - dunPercent)).toBeLessThan(tolerance.dun);
   });
 
-  it('rolls bay (with seal brown) 41, black 24 and chestnut 14 of all horses', () => {
-    expect(Math.abs(wholePercent('Bay') - familyPercent.Bay)).toBeLessThan(0.15);
-    expect(Math.abs(wholePercent('Chestnut') - familyPercent.Chestnut)).toBeLessThan(0.15);
-    expect(Math.abs(wholePercent('Black') - familyPercent.Black)).toBeLessThan(0.15);
+  it('rolls bay (with seal brown) 41.41, black 24.24 and chestnut 14.14 of all horses', () => {
+    expect(Math.abs(wholePercent('Bay') - familyPercent.Bay)).toBeLessThan(tolerance.family);
+    expect(Math.abs(wholePercent('Chestnut') - familyPercent.Chestnut)).toBeLessThan(tolerance.family);
+    expect(Math.abs(wholePercent('Black') - familyPercent.Black)).toBeLessThan(tolerance.family);
   });
 
   it('counts seal brown inside bay (12 percent of the family), Seal Dun inside dun and Seal Brown Roan inside roan', () => {
-    expect(Math.abs(measured(sealBrownNames, 'Bay', familyPercent.Bay) - sealFamilyPercent)).toBeLessThan(0.1);
+    expect(Math.abs(measured(sealBrownNames, 'Bay', familyPercent.Bay) - sealFamilyPercent)).toBeLessThan(
+      tolerance.sealFamily,
+    );
     // Dun splits like the base mix; the seal brown bases are 0.12 of the bay part.
     const bayDun = dunPercent * baseMix.Bay;
-    expect(Math.abs(dunPart(['Seal Dun']) - bayDun * 0.12)).toBeLessThan(0.05);
-    expect(Math.abs(dunPart(['Bay Dun']) - bayDun * 0.88)).toBeLessThan(0.1);
-    expect(Math.abs(dunPart(['Red Dun']) - dunPercent * baseMix.Chestnut)).toBeLessThan(0.1);
-    expect(Math.abs(dunPart(['Grulla']) - dunPercent * baseMix.Black)).toBeLessThan(0.1);
+    expect(Math.abs(dunPart(['Seal Dun']) - bayDun * 0.12)).toBeLessThan(tolerance.sealDun);
+    expect(Math.abs(dunPart(['Bay Dun']) - bayDun * 0.88)).toBeLessThan(tolerance.bayDun);
+    expect(Math.abs(dunPart(['Red Dun']) - dunPercent * baseMix.Chestnut)).toBeLessThan(tolerance.redDun);
+    expect(Math.abs(dunPart(['Grulla']) - dunPercent * baseMix.Black)).toBeLessThan(tolerance.grulla);
     // Roan splits the same way; Seal Brown Roan is every roan horse on a seal brown base, dun or not.
     const bayRoan = roanPercent * baseMix.Bay;
-    expect(Math.abs(roanPart(['Seal Brown Roan']) - bayRoan * 0.12)).toBeLessThan(0.05);
-    expect(Math.abs(roanPart(['Bay Roan', 'Bay Dun Roan']) - bayRoan * 0.88)).toBeLessThan(0.1);
-    expect(Math.abs(roanPart(['Red Roan', 'Red Dun Roan']) - roanPercent * baseMix.Chestnut)).toBeLessThan(0.1);
-    expect(Math.abs(roanPart(['Blue Roan', 'Grulla Roan']) - roanPercent * baseMix.Black)).toBeLessThan(0.1);
+    expect(Math.abs(roanPart(['Seal Brown Roan']) - bayRoan * 0.12)).toBeLessThan(tolerance.sealRoan);
+    expect(Math.abs(roanPart(['Bay Roan', 'Bay Dun Roan']) - bayRoan * 0.88)).toBeLessThan(tolerance.bayRoan);
+    expect(Math.abs(roanPart(['Red Roan', 'Red Dun Roan']) - roanPercent * baseMix.Chestnut)).toBeLessThan(
+      tolerance.redRoan,
+    );
+    expect(Math.abs(roanPart(['Blue Roan', 'Grulla Roan']) - roanPercent * baseMix.Black)).toBeLessThan(
+      tolerance.blueRoan,
+    );
   });
 
   it('counts the dun-and-roan coats inside roan (Q-DESK-718): 7 / 86 of the roan horses', () => {
     const dunRoan = roanPart(['Bay Dun Roan', 'Red Dun Roan', 'Grulla Roan']);
     // Seal Brown Roan hides its dun, so the dun-and-roan coats are the non-seal bases only.
     const expected = roanPercent * dunOfRoan * (1 - baseMix.Bay * 0.12);
-    expect(Math.abs(dunRoan - expected)).toBeLessThan(0.05);
+    expect(Math.abs(dunRoan - expected)).toBeLessThan(tolerance.dunRoan);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
@@ -359,6 +463,57 @@ describe('Newfoundland pony coat colors (Equoria-ntarr)', () => {
         Math.abs(measured(check.names, 'Bay', familyPercent.Bay) - check.percent) < check.tolerance,
       ]).toEqual([check.names, true]);
     }
+  });
+
+  it('rolls each seal brown shade at one seventh of the family on its own forced-loci stream (Equoria-ntarr)', () => {
+    expect([...sealForcedCounts.keys()].sort()).toEqual([...sealKeys].sort());
+    for (const key of sealKeys) {
+      const share = ((sealForcedCounts.get(key) ?? 0) / forcedRolls) * 100;
+      expect([key, Math.abs(share - sealForcedPercent) < forcedTolerance]).toEqual([key, true]);
+    }
+  });
+
+  it('names every forced seal brown horse of the real generator and namer as the direct shade roll does', () => {
+    expect([...lockstep.colorNames].sort()).toEqual([...sealBrownNames].sort());
+    expect(lockstep.mismatches).toBe(0);
+  });
+
+  it('sizes every check at 4 sampling deviations or more at its own stream and roll count', () => {
+    const family = name => familyPercent[name];
+    const multiples = [
+      ['Gray', grayPercent, familyRolls, tolerance.gray],
+      ['Roan', roanPercent, familyRolls, tolerance.roan],
+      ['Dun', dunPercent, familyRolls, tolerance.dun],
+      ['Bay family', familyPercent.Bay, familyRolls, tolerance.family],
+      ['Chestnut family', familyPercent.Chestnut, familyRolls, tolerance.family],
+      ['Black family', familyPercent.Black, familyRolls, tolerance.family],
+      ['Seal Dun', dunPercent * baseMix.Bay * 0.12, familyRolls, tolerance.sealDun],
+      ['Bay Dun', dunPercent * baseMix.Bay * 0.88, familyRolls, tolerance.bayDun],
+      ['Red Dun', dunPercent * baseMix.Chestnut, familyRolls, tolerance.redDun],
+      ['Grulla', dunPercent * baseMix.Black, familyRolls, tolerance.grulla],
+      ['Seal Brown Roan', roanPercent * baseMix.Bay * 0.12, familyRolls, tolerance.sealRoan],
+      ['Bay Roan', roanPercent * baseMix.Bay * 0.88, familyRolls, tolerance.bayRoan],
+      ['Red Roan', roanPercent * baseMix.Chestnut, familyRolls, tolerance.redRoan],
+      ['Blue Roan', roanPercent * baseMix.Black, familyRolls, tolerance.blueRoan],
+      ['dun-and-roan', roanPercent * dunOfRoan * (1 - baseMix.Bay * 0.12), familyRolls, tolerance.dunRoan],
+      ...sealKeys.map(key => [`forced ${key}`, sealForcedPercent, forcedRolls, forcedTolerance]),
+    ].map(([label, percent, count, limit]) => [label, limit / sampleDeviation(percent, count)]);
+    // A within-family check reads the horses of its family: its share of the family has the deviation of a
+    // binomial over the family's own horses, scaled back by the family percent.
+    const withinFamily = [
+      ['Seal Brown family', sealFamilyPercent, 'Bay', tolerance.sealFamily],
+      ...shadeChecks.map(check => [check.names.join('+'), check.percent, check.family, check.tolerance]),
+    ].map(([label, percent, familyName, limit]) => {
+      const share = percent / family(familyName);
+      const horses = (familyRolls * family(familyName)) / 100;
+      return [label, limit / (family(familyName) * Math.sqrt((share * (1 - share)) / horses))];
+    });
+    expect([...multiples, ...withinFamily].filter(([, multiple]) => multiple < 4)).toEqual([]);
+  });
+
+  it('names the parsed breed Newfoundland pony and rolls only its listed genotypes', () => {
+    expect(breedName).toBe('Newfoundland pony');
+    expect(offList).toBe(0);
   });
 
   it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
@@ -414,6 +569,10 @@ describe('Newfoundland pony coat colors (Equoria-ntarr)', () => {
       'Red Dun',
       'Seal Brown',
     ]);
+    // The three dun families have one shade, so their founder share is the whole of what the stream reads.
+    for (const family of ['Bay Dun', 'Red Dun', 'Grulla']) {
+      expect([family, profile.shadeBias[family]]).toEqual([family, { standard: 1 }]);
+    }
     expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
   });
 });
