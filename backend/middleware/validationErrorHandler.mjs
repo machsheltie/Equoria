@@ -1,6 +1,7 @@
 import { validationResult, matchedData } from 'express-validator';
 import logger from '../utils/logger.mjs';
 import { resolveExposeValidationDetails } from '../utils/validationDetailPolicy.mjs';
+import { maskSensitiveQueryInUrl } from './requestLogger.mjs';
 
 /**
  * Validation Error Handler Middleware
@@ -16,7 +17,7 @@ export function handleValidationErrors(req, res, next) {
     const errorArray = errors.array();
 
     logger.warn('[Validation] Input validation failed', {
-      url: req.originalUrl,
+      url: maskSensitiveQueryInUrl(req.originalUrl),
       method: req.method,
       ip: req.ip,
       userAgent: req.get('User-Agent'),
@@ -93,7 +94,7 @@ export function sanitizeRequestData(req, res, next) {
       }
 
       logger.debug('[Sanitization] Request data sanitized', {
-        url: req.originalUrl,
+        url: maskSensitiveQueryInUrl(req.originalUrl),
         fieldsCount: Object.keys(sanitized).length,
       });
     }

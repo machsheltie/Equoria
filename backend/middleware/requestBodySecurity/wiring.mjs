@@ -7,6 +7,7 @@ import { scanJsonBody } from './jsonScanner.mjs';
 import { assertNoPollutingKeys } from './walker.mjs';
 import { scanQuery } from './queryScanner.mjs';
 import { detectDuplicateUrlEncodedKeys } from './urlEncodedScanner.mjs';
+import { maskSensitiveQueryInUrl } from '../requestLogger.mjs';
 
 if (maxDepthResolution.log) {
   logger.error(maxDepthResolution.log.message, maxDepthResolution.log.context);
@@ -95,7 +96,7 @@ export function requestBodySecurityErrorHandler(err, req, res, next) {
   }
 
   logger.warn('[RequestBodySecurity] Rejected malicious request body', {
-    url: sanitizeForLog(req.originalUrl, 2048),
+    url: sanitizeForLog(maskSensitiveQueryInUrl(req.originalUrl), 2048),
     method: sanitizeForLog(req.method, 32),
     ip: sanitizeForLog(req.ip, 128),
     message: sanitizeForLog(err.message, 256),

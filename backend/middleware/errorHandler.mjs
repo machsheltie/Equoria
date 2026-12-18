@@ -3,6 +3,7 @@ import { AppError } from '../errors/index.mjs';
 import { resolveExposeErrorStack } from '../utils/errorStackPolicy.mjs';
 import { originNotAllowedCode, originNotAllowedMessage } from '../config/corsPolicy.mjs';
 import { maskEmailsInText } from '../utils/emailIdentityPolicy.mjs';
+import { maskSensitiveQueryInUrl } from './requestLogger.mjs';
 
 /**
  * Global Error Handler Middleware
@@ -13,7 +14,7 @@ const errorHandler = (err, req, res, next) => {
   // carry a query string, so every logged email address is masked.
   const loggedMessage = maskEmailsInText(err.message);
   const loggedStack = maskEmailsInText(err.stack);
-  const loggedUrl = maskEmailsInText(req?.originalUrl);
+  const loggedUrl = maskSensitiveQueryInUrl(req?.originalUrl);
 
   // Defensive checks for response object
   if (!res || typeof res.status !== 'function') {

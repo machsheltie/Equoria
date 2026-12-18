@@ -20,6 +20,7 @@ import { performance } from 'perf_hooks';
 import { randomBytes } from 'node:crypto';
 import { getMemoryManager } from '../services/memoryResourceManagementService.mjs';
 import logger from '../utils/logger.mjs';
+import { maskSensitiveQueryInUrl } from './requestLogger.mjs';
 
 /**
  * Create resource management middleware
@@ -341,7 +342,9 @@ export function requestTimeoutMiddleware(timeout = 30000) {
   return (req, res, next) => {
     const timer = setTimeout(() => {
       if (!res.headersSent) {
-        logger.warn(`[ResourceManagement] Request timeout: ${req.method} ${req.url}`);
+        logger.warn(
+          `[ResourceManagement] Request timeout: ${req.method} ${maskSensitiveQueryInUrl(req.url)}`,
+        );
 
         // Cleanup resources before timeout
         if (req.cleanupResources) {

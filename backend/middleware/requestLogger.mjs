@@ -56,6 +56,51 @@ const redactedKeys = new Set([
 
 const redactedMarker = '[REDACTED]';
 
+// Equoria-80ot6: query keys masked in a logged address. The body redaction list
+// above is reused as-is; 'code' joins it here because sign-in link and
+// confirmation addresses carry one-time codes (?code=...).
+const redactedUrlKeys = new Set([...redactedKeys, 'code']);
+
+/**
+ * Mask the value of every credential-class query parameter in a request
+ * address bound for a log line (email verification and email-change links
+ * carry ?token=...). Path, other parameters and fragment stay intact.
+ * Key matching follows the body redaction rules (exact, case/separator
+ * insensitive), and email addresses are masked too.
+ */
+export function maskSensitiveQueryInUrl(url) {
+  if (url === null || url === undefined) {
+    return url;
+  }
+  const text = String(url);
+  const queryStart = text.indexOf('?');
+  if (queryStart === -1) {
+    return maskEmailsInText(text);
+  }
+  const fragmentStart = text.indexOf('#', queryStart);
+  const queryEnd = fragmentStart === -1 ? text.length : fragmentStart;
+  const query = text
+    .slice(queryStart + 1, queryEnd)
+    .split('&')
+    .map(pair => {
+      const equals = pair.indexOf('=');
+      if (equals === -1) {
+        return pair;
+      }
+      let key = pair.slice(0, equals);
+      try {
+        key = decodeURIComponent(key.replace(/\+/g, ' '));
+      } catch {
+        // keep the raw key when it is not valid percent-encoding
+      }
+      return redactedUrlKeys.has(normaliseKey(key))
+        ? `${pair.slice(0, equals)}=${redactedMarker}`
+        : pair;
+    })
+    .join('&');
+  return maskEmailsInText(`${text.slice(0, queryStart + 1)}${query}${text.slice(queryEnd)}`);
+}
+
 /**
  * Normalise a key for credential-class matching.
  *
@@ -143,7 +188,7 @@ export const requestLogger = (req, res, next) => {
   // Body / params / query are NOT included — see errorRequestLogger
   // below for the rationale and redaction layer.
   // Equoria-5vyuh: a query string can carry an email address.
-  const url = maskEmailsInText(req.originalUrl);
+  const url = maskSensitiveQueryInUrl(req.originalUrl);
   logger.info(`[${req.method}] ${url}`, {
     method: req.method,
     url,
@@ -189,7 +234,7 @@ export const requestLogger = (req, res, next) => {
  * BEFORE the metadata reaches the logger format chain.
  */
 export const errorRequestLogger = (err, req, res, next) => {
-  const url = maskEmailsInText(req.originalUrl);
+  const url = maskSensitiveQueryInUrl(req.originalUrl);
   logger.error(`[${req.method}] ${url} - ERROR`, {
     method: req.method,
     url,

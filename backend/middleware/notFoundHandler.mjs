@@ -14,6 +14,8 @@
  * `Unexpected token '<', "<!doctype "... is not valid JSON`.)
  */
 
+import { maskSensitiveQueryInUrl } from './requestLogger.mjs';
+
 const backendPathPrefixes = ['/api', '/health', '/api-docs'];
 
 /** Path portion of the request's original URL, without query or fragment. */
@@ -42,7 +44,9 @@ export function createNotFoundHandler({ spaHtml, logger }) {
       return res.type('html').send(spaHtml);
     }
 
-    logger.warn(`404 - Route not found: ${req.method} ${req.originalUrl} from ${req.ip}`);
+    logger.warn(
+      `404 - Route not found: ${req.method} ${maskSensitiveQueryInUrl(req.originalUrl)} from ${req.ip}`,
+    );
     return res.status(404).json({
       success: false,
       message: 'Route not found',
