@@ -36,11 +36,11 @@ export const guideSectionsWorld: readonly GuideSection[] = [
       },
       {
         kind: 'paragraph',
-        text: "**A foal's stats come from its parents.** Each of its 12 stats starts at the average of its sire's and dam's, give or take up to 10%.",
+        text: "**A foal's stats come from its parents.** Each of its 10 stats starts at the average of its sire's and dam's, give or take up to 10%.",
       },
       {
         kind: 'paragraph',
-        text: "**Bloodlines.** When three ancestors within three generations share the same most-competed discipline, the foal also gets a lineage bonus: 2% of its parents' average on each of its 12 stats. Strong lines are worth building.",
+        text: "**Bloodlines.** When three ancestors within three generations share the same most-competed discipline, the foal also gets a lineage bonus: 2% of its parents' average on each of its 10 stats. Strong lines are worth building.",
       },
       {
         kind: 'paragraph',

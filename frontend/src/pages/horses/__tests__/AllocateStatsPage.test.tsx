@@ -126,4 +126,29 @@ describe('Allocate Stats page (q223)', () => {
       '1 stat is ready to allocate.'
     );
   });
+
+  // Ten-stat cutover (Equoria-10u77.5, CHAT-1208-TEN-STAT): a point can go to any of
+  // the ten approved stats; Strength is allocatable and Boldness is not a stat.
+  it('offers exactly the ten approved stats', async () => {
+    stubXp({ currentXP: 1200, availableStatPoints: 1 });
+    renderPage();
+    const select = await screen.findByLabelText('Stat');
+    const values = within(select)
+      .getAllByRole('option')
+      .map((option) => (option as HTMLOptionElement).value)
+      .filter(Boolean)
+      .sort();
+    expect(values).toEqual([
+      'agility',
+      'balance',
+      'flexibility',
+      'focus',
+      'intelligence',
+      'obedience',
+      'precision',
+      'speed',
+      'stamina',
+      'strength',
+    ]);
+  });
 });

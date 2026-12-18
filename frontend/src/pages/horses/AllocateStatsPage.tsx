@@ -29,7 +29,7 @@ const allocatableStats: { value: string; label: string }[] = [
   { value: 'balance', label: 'Balance' },
   { value: 'precision', label: 'Precision' },
   { value: 'intelligence', label: 'Intelligence' },
-  { value: 'boldness', label: 'Boldness' },
+  { value: 'strength', label: 'Strength' },
   { value: 'flexibility', label: 'Flexibility' },
   { value: 'obedience', label: 'Obedience' },
   { value: 'focus', label: 'Focus' },

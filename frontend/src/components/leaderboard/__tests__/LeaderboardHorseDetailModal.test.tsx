@@ -31,9 +31,9 @@ const mockHorseData: HorseDetailData = {
     stamina: 72,
     agility: 68,
     balance: 75,
+    strength: 82,
     precision: 80,
     intelligence: 65,
-    boldness: 90,
     flexibility: 70,
     obedience: 55,
     focus: 78,
@@ -194,7 +194,7 @@ describe('LeaderboardHorseDetailModal', () => {
       expect(within(statsSection).getByText(/balance/i)).toBeInTheDocument();
       expect(within(statsSection).getByText(/precision/i)).toBeInTheDocument();
       expect(within(statsSection).getByText(/intelligence/i)).toBeInTheDocument();
-      expect(within(statsSection).getByText(/boldness/i)).toBeInTheDocument();
+      expect(within(statsSection).getByText(/strength/i)).toBeInTheDocument();
       expect(within(statsSection).getByText(/flexibility/i)).toBeInTheDocument();
       expect(within(statsSection).getByText(/obedience/i)).toBeInTheDocument();
       expect(within(statsSection).getByText(/focus/i)).toBeInTheDocument();

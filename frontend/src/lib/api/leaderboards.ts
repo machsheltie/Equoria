@@ -69,9 +69,9 @@ export interface LeaderboardHorseProfile {
     stamina: number;
     agility: number;
     balance: number;
+    strength: number;
     precision: number;
     intelligence: number;
-    boldness: number;
     flexibility: number;
     obedience: number;
     focus: number;

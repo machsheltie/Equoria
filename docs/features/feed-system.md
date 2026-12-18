@@ -43,9 +43,11 @@ canonical 12-stat roster.
 | `highPerformance` |              20% |               15 |
 | `elite`           |              25% |               20 |
 
-The roster is `precision`, `strength`, `speed`, `agility`, `endurance`,
-`intelligence`, `stamina`, `balance`, `boldness`, `flexibility`, `obedience`,
-and `focus`. `coordination` is not a horse stat.
+The roster is the ten stats: `precision`, `strength`, `speed`, `agility`,
+`intelligence`, `stamina`, `balance`, `flexibility`, `obedience`, and `focus`
+(owner ruling CHAT-1208-TEN-STAT; Equoria-10u77.4). `boldness` and `endurance`
+are no longer stats (a request naming either is refused with a 400), and
+`coordination` is not a horse stat.
 
 ## Health contract
 

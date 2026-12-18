@@ -27,7 +27,6 @@ const stats = {
   precision: 50,
   strength: 50,
   intelligence: 50,
-  boldness: 50,
 };
 
 const BOTH = {

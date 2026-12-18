@@ -370,7 +370,7 @@ describe('NEW_PLAYER_GUIDE horse rulings of 2026-10-28', () => {
     expect(breeding).toContain(
       "starts at the average of its sire's and dam's, give or take up to 10%"
     );
-    expect(breeding).toContain("2% of its parents' average on each of its 12 stats");
+    expect(breeding).toContain("2% of its parents' average on each of its 10 stats");
     expect(breeding).toContain('A foal of a gaited breed is always born **Gaited**.');
   });
 

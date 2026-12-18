@@ -11,11 +11,9 @@ const stats = {
   strength: 2,
   speed: 3,
   agility: 4,
-  endurance: 5,
   intelligence: 6,
   stamina: 7,
   balance: 8,
-  boldness: 9,
   flexibility: 10,
   obedience: 11,
   focus: 12,
@@ -66,7 +64,7 @@ describe('normalizeHorseDetail', () => {
   });
 
   // Old contract: a nested `stats` object won over the flat columns. Equoria-yzmos:
-  // the detail read sends the twelve stats as flat columns only.
+  // the detail read sends the ten stats as flat columns only.
   it("groups the row's flat stat columns into the page's stats", () => {
     const horse = normalizeHorseDetail(detail({ speed: 40 }));
     expect(horse.stats.speed).toBe(40);

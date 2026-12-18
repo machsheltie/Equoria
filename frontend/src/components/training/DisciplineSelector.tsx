@@ -28,33 +28,33 @@
 import React from 'react';
 import { Lock } from 'lucide-react';
 
-// ── Discipline stat map (mirrors backend/utils/statMap.mjs) ───────────────────
+// ── Discipline stat map (mirrors backend/modules/competition/rules/disciplineRules.mjs) ───────────────────
 
 export const disciplineStatMap: Record<string, [string, string, string]> = {
-  'Western Pleasure': ['obedience', 'focus', 'precision'],
-  Reining: ['precision', 'agility', 'focus'],
-  Cutting: ['agility', 'intelligence', 'strength'],
-  'Barrel Racing': ['speed', 'agility', 'stamina'],
-  Roping: ['strength', 'precision', 'focus'],
-  'Team Penning': ['intelligence', 'agility', 'obedience'],
-  Rodeo: ['strength', 'agility', 'endurance'],
-  Hunter: ['precision', 'endurance', 'agility'],
-  Saddleseat: ['flexibility', 'obedience', 'precision'],
-  Endurance: ['endurance', 'stamina', 'speed'],
-  Eventing: ['endurance', 'precision', 'agility'],
-  Dressage: ['precision', 'focus', 'obedience'],
-  'Show Jumping': ['agility', 'precision', 'intelligence'],
-  Vaulting: ['strength', 'flexibility', 'endurance'],
-  Polo: ['speed', 'agility', 'intelligence'],
-  'Cross Country': ['endurance', 'intelligence', 'agility'],
-  'Combined Driving': ['obedience', 'strength', 'focus'],
-  'Fine Harness': ['precision', 'flexibility', 'obedience'],
-  Gaited: ['flexibility', 'obedience', 'focus'],
-  Gymkhana: ['speed', 'flexibility', 'stamina'],
-  Steeplechase: ['speed', 'endurance', 'stamina'],
-  Racing: ['speed', 'stamina', 'intelligence'],
-  'Harness Racing': ['speed', 'precision', 'stamina'],
-  'Pleasure Driving': ['obedience', 'balance', 'focus'],
+  'Western Pleasure': ['focus', 'obedience', 'precision'],
+  Reining: ['agility', 'flexibility', 'precision'],
+  Cutting: ['intelligence', 'focus', 'agility'],
+  'Barrel Racing': ['speed', 'agility', 'flexibility'],
+  Roping: ['precision', 'focus', 'strength'],
+  'Team Penning': ['intelligence', 'agility', 'speed'],
+  Rodeo: ['strength', 'agility', 'stamina'],
+  Hunter: ['balance', 'precision', 'focus'],
+  Saddleseat: ['flexibility', 'balance', 'strength'],
+  Endurance: ['stamina', 'intelligence', 'focus'],
+  Eventing: ['focus', 'stamina', 'intelligence'],
+  Dressage: ['precision', 'flexibility', 'obedience'],
+  'Show Jumping': ['strength', 'balance', 'intelligence'],
+  Vaulting: ['balance', 'obedience', 'flexibility'],
+  Polo: ['agility', 'intelligence', 'speed'],
+  'Cross Country': ['stamina', 'strength', 'intelligence'],
+  'Combined Driving': ['obedience', 'strength', 'stamina'],
+  'Fine Harness': ['flexibility', 'precision', 'obedience'],
+  Gaited: ['flexibility', 'balance', 'obedience'],
+  Gymkhana: ['agility', 'speed', 'focus'],
+  Steeplechase: ['stamina', 'speed', 'balance'],
+  Racing: ['speed', 'stamina', 'strength'],
+  'Harness Racing': ['speed', 'stamina', 'precision'],
+  'Pleasure Driving': ['obedience', 'focus', 'balance'],
 };
 
 export const allDisciplines = Object.keys(disciplineStatMap).sort();

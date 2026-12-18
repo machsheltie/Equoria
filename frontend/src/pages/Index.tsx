@@ -64,11 +64,9 @@ function HorseCard({ horse }: { horse: HorseCardData }) {
     { label: 'STR', value: getStat(horse, 'strength') },
     { label: 'SPD', value: getStat(horse, 'speed') },
     { label: 'AGI', value: getStat(horse, 'agility') },
-    { label: 'END', value: getStat(horse, 'endurance') },
     { label: 'INT', value: getStat(horse, 'intelligence') },
     { label: 'STA', value: getStat(horse, 'stamina') },
     { label: 'BAL', value: getStat(horse, 'balance') },
-    { label: 'BLD', value: getStat(horse, 'boldness') },
     { label: 'FLX', value: getStat(horse, 'flexibility') },
     { label: 'OBD', value: getStat(horse, 'obedience') },
     { label: 'FCS', value: getStat(horse, 'focus') },
@@ -149,7 +147,7 @@ function HorseCard({ horse }: { horse: HorseCardData }) {
       </div>
 
       {/* Stats — compact numeric grid, 4 per row */}
-      <div className="grid grid-cols-4 gap-x-3 gap-y-1 px-4 pt-3">
+      <div className="grid grid-cols-5 gap-x-2 gap-y-1 px-4 pt-3">
         {stats.map((s) => (
           <div key={s.label} className="flex items-center justify-between">
             <span className="text-2xs text-[var(--text-secondary)] uppercase tracking-wider font-medium">

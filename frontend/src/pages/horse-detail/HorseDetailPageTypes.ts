@@ -14,11 +14,9 @@ export interface HorseStats {
   strength: number;
   speed: number;
   agility: number;
-  endurance: number;
   intelligence: number;
   stamina: number;
   balance: number;
-  boldness: number;
   flexibility: number;
   obedience: number;
   focus: number;

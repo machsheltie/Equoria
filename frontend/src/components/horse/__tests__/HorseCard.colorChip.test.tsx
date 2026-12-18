@@ -41,11 +41,9 @@ function makeHorse(overrides: Partial<HorseSummary> = {}): HorseSummary {
     intelligence: 50,
     precision: 50,
     balance: 50,
-    boldness: 50,
     flexibility: 50,
     obedience: 50,
     focus: 50,
-    endurance: 50,
     ...overrides,
   } as HorseSummary;
 }

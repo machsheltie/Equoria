@@ -107,7 +107,7 @@ export const guideSectionsStart: readonly GuideSection[] = [
       {
         kind: 'list',
         items: [
-          '**12 stats:** Precision, Strength, Speed, Agility, Endurance, Intelligence, Stamina, Balance, Boldness, Flexibility, Obedience and Focus. **Stats have no cap, ever.** They never change with age. You raise them through feeding, the farrier, showing, Horse Points and breeding.',
+          '**10 stats:** Precision, Strength, Speed, Agility, Intelligence, Stamina, Balance, Flexibility, Obedience and Focus. **Stats have no cap, ever.** They never change with age. You raise them through feeding, the farrier, showing, Horse Points and breeding.',
           '**Conformation and gaits:** scored 0 to 100 and fixed for life. Only selective breeding improves them, generation by generation.',
           "**A birth discipline:** every horse is born with **+5** in one discipline, the same as a week of training. A horse with no parents in the game takes its breed's discipline, and a gaited breed is always born **Gaited** (see [Breeding](#breeding) for foals).",
           '**Temperament:** one of 12, set at birth (see [Temperaments and traits](#temperaments-and-traits)).',
@@ -146,7 +146,7 @@ export const guideSectionsStart: readonly GuideSection[] = [
       },
       {
         kind: 'paragraph',
-        text: '**A chance at a stat.** Every feeding above Basic gets one roll. If it comes up, the horse gains **+1 to one of its 12 stats**, picked at random. A better feed rolls more often:',
+        text: '**A chance at a stat.** Every feeding above Basic gets one roll. If it comes up, the horse gains **+1 to one of its 10 stats**, picked at random. A better feed rolls more often:',
       },
       {
         kind: 'table',

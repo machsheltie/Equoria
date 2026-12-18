@@ -49,7 +49,6 @@ const defaultStats: MockHorseStats = {
   temperament: 68,
   balance: 70,
   precision: 72,
-  boldness: 74,
   flexibility: 66,
   obedience: 73,
   focus: 71,

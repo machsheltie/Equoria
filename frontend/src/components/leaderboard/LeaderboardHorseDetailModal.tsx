@@ -66,9 +66,9 @@ export interface HorseDetailData {
     stamina: number;
     agility: number;
     balance: number;
+    strength: number;
     precision: number;
     intelligence: number;
-    boldness: number;
     flexibility: number;
     obedience: number;
     focus: number;
@@ -205,15 +205,8 @@ const LeaderboardHorseDetailModal = ({
   className = '',
 }: LeaderboardHorseDetailModalProps) => {
   // Stat definitions grouped by category
-  const physicalStats = ['speed', 'stamina', 'agility', 'balance'] as const;
-  const mentalStats = [
-    'precision',
-    'intelligence',
-    'boldness',
-    'flexibility',
-    'obedience',
-    'focus',
-  ] as const;
+  const physicalStats = ['speed', 'stamina', 'agility', 'balance', 'strength'] as const;
+  const mentalStats = ['precision', 'intelligence', 'flexibility', 'obedience', 'focus'] as const;
 
   return (
     <GameDialog

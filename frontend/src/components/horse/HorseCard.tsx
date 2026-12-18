@@ -26,11 +26,9 @@ const statKeys: { label: string; key: keyof SimpleHorseStats }[] = [
   { label: 'STR', key: 'strength' },
   { label: 'SPD', key: 'speed' },
   { label: 'AGI', key: 'agility' },
-  { label: 'END', key: 'endurance' },
   { label: 'INT', key: 'intelligence' },
   { label: 'STA', key: 'stamina' },
   { label: 'BAL', key: 'balance' },
-  { label: 'BLD', key: 'boldness' },
   { label: 'FLX', key: 'flexibility' },
   { label: 'OBD', key: 'obedience' },
   { label: 'FCS', key: 'focus' },
@@ -196,9 +194,9 @@ export function HorseCard({
         </div>
       </div>
 
-      {/* Stats — compact 4×3 grid */}
+      {/* Stats — compact 5×2 grid, the ten stats */}
       {!hideStats && (
-        <div className="grid grid-cols-4 gap-x-3 gap-y-1 px-3 pt-3" data-horse-card-stats>
+        <div className="grid grid-cols-5 gap-x-2 gap-y-1 px-3 pt-3" data-horse-card-stats>
           {statKeys.map(({ label, key }) => (
             <div key={label} className="flex items-center justify-between min-w-0">
               <span className="text-2xs text-[var(--text-secondary)] uppercase tracking-wider font-medium">

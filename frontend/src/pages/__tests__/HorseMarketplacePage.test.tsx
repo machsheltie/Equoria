@@ -36,7 +36,6 @@ const listingFixture = {
     precision: 50,
     strength: 50,
     intelligence: 50,
-    boldness: 50,
   },
   revealedTraits: { positive: [], negative: [] },
   sale: { price: 50_000 },

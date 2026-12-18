@@ -98,4 +98,32 @@ describe('INTEGRATION: GET /api/v1/leaderboards/horse/:horseId age field (Equori
     expect(res.status).toBe(200);
     expect(res.body.data.age).toBe(getHorseAgeYears(dob));
   }, 60000);
+  it('sends exactly the ten stats: Strength included, no Boldness or Endurance (Equoria-10u77.5)', async () => {
+    const horse = await createTestHorse({
+      name: `TenStats_${Date.now()}`,
+      userId,
+      dateOfBirth: gameCalendarDate(new Date(), -35),
+      strength: 61,
+    });
+    horseIds.push(horse.id);
+
+    const res = await request(app)
+      .get(`/api/v1/leaderboards/horse/${horse.id}`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(Object.keys(res.body.data.stats).sort()).toEqual([
+      'agility',
+      'balance',
+      'flexibility',
+      'focus',
+      'intelligence',
+      'obedience',
+      'precision',
+      'speed',
+      'stamina',
+      'strength',
+    ]);
+    expect(res.body.data.stats.strength).toBe(61);
+  }, 60000);
 });

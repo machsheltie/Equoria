@@ -130,8 +130,9 @@ describe('Training Utilities', () => {
     test('should return correct primary stats', () => {
       const discipline = getDisciplineById('show-jumping');
       expect(discipline).toBeDefined();
-      expect(discipline?.primaryStats).toContain('agility');
-      expect(discipline?.primaryStats).toContain('precision');
+      // Owner-approved ten-stat table (CHAT-1208-TEN-STAT, Equoria-10u77.3): Show Jumping
+      // counts Strength 50%, Balance 30%, Intelligence 20% (was Agility/Precision/Intelligence).
+      expect(discipline?.primaryStats).toEqual(['strength', 'balance', 'intelligence']);
     });
   });
 

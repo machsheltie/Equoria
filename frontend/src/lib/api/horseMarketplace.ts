@@ -30,7 +30,6 @@ export interface MarketplaceListing {
     precision: number;
     strength: number;
     intelligence: number;
-    boldness: number;
   };
   imageUrl: string | null;
 }

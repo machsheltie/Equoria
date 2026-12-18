@@ -169,6 +169,7 @@ router.get(
             stamina: horse.stamina,
             agility: horse.agility,
             balance: horse.balance,
+            strength: horse.strength,
             precision: horse.precision,
             intelligence: horse.intelligence,
             flexibility: horse.flexibility,

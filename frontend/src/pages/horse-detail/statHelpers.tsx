@@ -10,8 +10,6 @@ import {
   Activity,
   CheckCircle,
   Eye,
-  Flame,
-  Heart,
   Scale,
   Shield,
   Star,
@@ -36,7 +34,7 @@ export type TabType =
   | 'stud-sale'
   | 'tack';
 
-/** Stat icon mapping for all 12 horse stats. */
+/** Stat icon mapping for the ten horse stats. */
 export const getStatIcon = (statName: string): React.ReactNode => {
   switch (statName) {
     case 'precision':
@@ -47,16 +45,12 @@ export const getStatIcon = (statName: string): React.ReactNode => {
       return <Zap className="w-5 h-5" />;
     case 'agility':
       return <Star className="w-5 h-5" />;
-    case 'endurance':
-      return <Heart className="w-5 h-5" />;
     case 'intelligence':
       return <Trophy className="w-5 h-5" />;
     case 'stamina':
       return <Activity className="w-5 h-5" />;
     case 'balance':
       return <Scale className="w-5 h-5" />;
-    case 'boldness':
-      return <Flame className="w-5 h-5" />;
     case 'flexibility':
       return <Wind className="w-5 h-5" />;
     case 'obedience':

@@ -96,18 +96,16 @@ export function normalizeHorseDetail(raw: HorseSummary): Horse {
   // The Prisma model stores `sex` (e.g. "Mare"); the page's Horse calls it `gender`.
   const gender = raw.sex || '';
 
-  // The row carries the twelve stats as flat columns (Equoria-yzmos: the detail
+  // The row carries the ten stats as flat columns (Equoria-yzmos: the detail
   // read never sends a nested `stats` object); the page groups them.
   const stats: HorseStats = {
     precision: raw.precision ?? 0,
     strength: raw.strength ?? 0,
     speed: raw.speed ?? 0,
     agility: raw.agility ?? 0,
-    endurance: raw.endurance ?? 0,
     intelligence: raw.intelligence ?? 0,
     stamina: raw.stamina ?? 0,
     balance: raw.balance ?? 0,
-    boldness: raw.boldness ?? 0,
     flexibility: raw.flexibility ?? 0,
     obedience: raw.obedience ?? 0,
     focus: raw.focus ?? 0,

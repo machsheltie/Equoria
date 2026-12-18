@@ -26,7 +26,6 @@ const horse = (extra: Partial<MarketplaceSearchHorse> = {}): MarketplaceSearchHo
     precision: 1,
     strength: 1,
     intelligence: 1,
-    boldness: 1,
   } as MarketplaceSearchHorse['stats'],
   revealedTraits: { positive: ['ptTrust'], negative: ['skittish'] },
   imageUrl: null,

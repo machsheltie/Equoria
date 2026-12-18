@@ -166,17 +166,15 @@ export interface FoalActivity {
   createdAt?: string;
 }
 
-// The twelve horse stats, sent as flat columns on the horse row (list and detail).
+// The ten horse stats, sent as flat columns on the horse row (list and detail).
 export interface SimpleHorseStats {
   precision: number;
   strength: number;
   speed: number;
   agility: number;
-  endurance: number;
   intelligence: number;
   stamina: number;
   balance: number;
-  boldness: number;
   flexibility: number;
   obedience: number;
   focus: number;
