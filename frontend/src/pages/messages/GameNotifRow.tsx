@@ -406,6 +406,46 @@ const ForumPostRejectedRow: React.FC<{ notif: GameNotification }> = ({ notif }) 
 };
 
 /**
+ * Equoria-lasl3: a player replied to the writer's forum thread. The server writes the
+ * sentence in payload.message; the row shows it and links to the thread when the
+ * payload carries its id.
+ */
+const ForumReplyRow: React.FC<{ notif: GameNotification }> = ({ notif }) => {
+  const p = notif.payload ?? {};
+  const message =
+    typeof p.message === 'string' && p.message.trim() !== ''
+      ? p.message
+      : 'A player replied to your thread.';
+  const threadId =
+    typeof p.threadId === 'number' || (typeof p.threadId === 'string' && p.threadId !== '')
+      ? String(p.threadId)
+      : null;
+  return (
+    <GameNotifShell
+      notif={notif}
+      iconBg="bg-[var(--role-neutral-bg)]"
+      emoji="✉️"
+      badgeLabel="Message board"
+      badgeVariant="secondary"
+      title="New reply"
+      body={
+        <>
+          <p>{message}</p>
+          {threadId && (
+            <Link
+              to={`/message-board/${threadId}`}
+              className="text-[var(--link-gold)] hover:underline"
+            >
+              Open the thread
+            </Link>
+          )}
+        </>
+      }
+    />
+  );
+};
+
+/**
  * Equoria-q4uem.9: breeding at stud, said in plain words. A gold star for now
  * (owner ruling q110, 2026-10-27). Decline reasons are read as codes for the
  * wording only; no stored code or server message reaches the screen.
@@ -530,6 +570,8 @@ export const GameNotifRow: React.FC<{ notif: GameNotification }> = ({ notif }) =
       return <ConductWarningRow notif={notif} />;
     case 'forumPostRejected':
       return <ForumPostRejectedRow notif={notif} />;
+    case 'forumReply':
+      return <ForumReplyRow notif={notif} />;
     case 'weeklyTasksDone':
       return <WeeklyTasksDoneRow notif={notif} />;
     case 'traitRevealed':
