@@ -61,11 +61,6 @@ export const flagDefinitions = {
     description: 'Enable real-time competition scoring',
     defaultValue: false,
   },
-  FF_COMPETITION_SEASONAL: {
-    type: 'boolean',
-    description: 'Enable seasonal championships',
-    defaultValue: false,
-  },
 
   // ============================================
   // Training System Flags

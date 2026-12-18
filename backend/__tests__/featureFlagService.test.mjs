@@ -111,8 +111,7 @@ describe('getEvaluationStats', () => {
 
     const stats = getEvaluationStats();
     expect(stats.FF_AUTH_PASSWORDLESS_LOGIN).toBeDefined();
-    // Service calls trackEvaluation(false) at entry + trackEvaluation(true) when enabled
-    // so 2 evaluations produce enabled:2, disabled:2 (double-counted by design in the service)
+    // Each check counts exactly once (Equoria-6lqe9: the old double count made this disabled:2)
     expect(stats.FF_AUTH_PASSWORDLESS_LOGIN.enabled).toBe(2);
     expect(stats.FF_AUTH_PASSWORDLESS_LOGIN.total).toBeGreaterThanOrEqual(2);
     expect(stats.FF_AUTH_PASSWORDLESS_LOGIN.enabledRate).toBeGreaterThan(0);
@@ -143,15 +142,53 @@ describe('getAllFlags', () => {
 });
 
 describe('overrideFlag and clearOverrides', () => {
-  it('overrideFlag stores the value (does not currently affect isFeatureEnabled — flagCache not consulted)', () => {
-    // overrideFlag writes to flagCache but getRawFlagValue reads env vars and FLAG_DEFAULTS,
-    // not flagCache. Document as-is, not a bug for this test — just verify no throw.
+  it('overrideFlag does not throw', () => {
     expect(() => overrideFlag('FF_AUTH_SOCIAL_LOGIN', true)).not.toThrow();
   });
 
   it('clearOverrides does not throw', () => {
     overrideFlag('FF_AUTH_SOCIAL_LOGIN', true);
     expect(() => clearOverrides()).not.toThrow();
+  });
+
+  it('a runtime override changes what isFeatureEnabled returns, and clearing it restores the default', async () => {
+    delete process.env.FF_AUTH_SOCIAL_LOGIN;
+    expect(await isFeatureEnabled('FF_AUTH_SOCIAL_LOGIN')).toBe(false);
+
+    overrideFlag('FF_AUTH_SOCIAL_LOGIN', true);
+    expect(await isFeatureEnabled('FF_AUTH_SOCIAL_LOGIN')).toBe(true);
+
+    clearOverrides();
+    expect(await isFeatureEnabled('FF_AUTH_SOCIAL_LOGIN')).toBe(false);
+  });
+
+  it('a runtime override beats the environment value', async () => {
+    process.env.FF_AUTH_SOCIAL_LOGIN = 'true';
+    overrideFlag('FF_AUTH_SOCIAL_LOGIN', false);
+    expect(await isFeatureEnabled('FF_AUTH_SOCIAL_LOGIN')).toBe(false);
+  });
+});
+
+describe('evaluation counting: one check counts once', () => {
+  it('two enabled checks count as two enabled and zero disabled', async () => {
+    process.env.FF_AUTH_PASSWORDLESS_LOGIN = 'true';
+    await isFeatureEnabled('FF_AUTH_PASSWORDLESS_LOGIN');
+    await isFeatureEnabled('FF_AUTH_PASSWORDLESS_LOGIN');
+
+    const stats = getEvaluationStats();
+    expect(stats.FF_AUTH_PASSWORDLESS_LOGIN.enabled).toBe(2);
+    expect(stats.FF_AUTH_PASSWORDLESS_LOGIN.disabled).toBe(0);
+    expect(stats.FF_AUTH_PASSWORDLESS_LOGIN.total).toBe(2);
+  });
+
+  it('one disabled check counts as exactly one disabled evaluation', async () => {
+    delete process.env.FF_AUTH_PASSWORDLESS_LOGIN;
+    await isFeatureEnabled('FF_AUTH_PASSWORDLESS_LOGIN');
+
+    const stats = getEvaluationStats();
+    expect(stats.FF_AUTH_PASSWORDLESS_LOGIN.disabled).toBe(1);
+    expect(stats.FF_AUTH_PASSWORDLESS_LOGIN.enabled).toBe(0);
+    expect(stats.FF_AUTH_PASSWORDLESS_LOGIN.total).toBe(1);
   });
 });
 

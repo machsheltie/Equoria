@@ -46,6 +46,11 @@ function hashToPercentage(str) {
  * @returns {string|boolean|number|null}
  */
 function getRawFlagValue(flagName) {
+  // A runtime override (overrideFlag) beats the environment and defaults
+  if (flagCache.has(flagName)) {
+    return flagCache.get(flagName);
+  }
+
   // Check environment variable first
   const envValue = process.env[flagName];
   if (envValue !== undefined) {
@@ -91,43 +96,8 @@ function getRawFlagValue(flagName) {
  */
 export async function isFeatureEnabled(flagName, context = {}) {
   try {
-    const definition = flagDefinitions[flagName];
-    const rawValue = getRawFlagValue(flagName);
-
-    // Track evaluation
-    trackEvaluation(flagName, false); // Will update below if enabled
-
-    // If flag doesn't exist or is explicitly false, return false
-    if (rawValue === null || rawValue === false) {
-      return false;
-    }
-
-    // Simple boolean flag
-    if (rawValue === true) {
-      trackEvaluation(flagName, true);
-      return true;
-    }
-
-    // Percentage rollout
-    if (typeof rawValue === 'number' && definition?.type === 'percentage') {
-      const percentage = rawValue;
-      const userId = context.userId || 'anonymous';
-      const bucket = hashToPercentage(`${flagName}:${userId}`);
-      const enabled = bucket < percentage;
-      trackEvaluation(flagName, enabled);
-      return enabled;
-    }
-
-    // User whitelist
-    if (definition?.type === 'userList' && typeof rawValue === 'string') {
-      const whitelist = rawValue.split(',').map(s => s.trim());
-      const enabled = whitelist.includes(context.userId) || whitelist.includes(context.email);
-      trackEvaluation(flagName, enabled);
-      return enabled;
-    }
-
-    // Default to treating truthy values as enabled
-    const enabled = Boolean(rawValue);
+    const enabled = evaluateFlag(flagName, context);
+    // Each check counts exactly once
     trackEvaluation(flagName, enabled);
     return enabled;
   } catch (error) {
@@ -137,6 +107,43 @@ export async function isFeatureEnabled(flagName, context = {}) {
     });
     return false;
   }
+}
+
+/**
+ * Decide whether a flag is on, without recording the evaluation.
+ * @param {string} flagName
+ * @param {Object} context
+ * @returns {boolean}
+ */
+function evaluateFlag(flagName, context) {
+  const definition = flagDefinitions[flagName];
+  const rawValue = getRawFlagValue(flagName);
+
+  // If flag doesn't exist or is explicitly false, return false
+  if (rawValue === null || rawValue === false) {
+    return false;
+  }
+
+  // Simple boolean flag
+  if (rawValue === true) {
+    return true;
+  }
+
+  // Percentage rollout
+  if (typeof rawValue === 'number' && definition?.type === 'percentage') {
+    const userId = context.userId || 'anonymous';
+    const bucket = hashToPercentage(`${flagName}:${userId}`);
+    return bucket < rawValue;
+  }
+
+  // User whitelist
+  if (definition?.type === 'userList' && typeof rawValue === 'string') {
+    const whitelist = rawValue.split(',').map(s => s.trim());
+    return whitelist.includes(context.userId) || whitelist.includes(context.email);
+  }
+
+  // Default to treating truthy values as enabled
+  return Boolean(rawValue);
 }
 
 /**

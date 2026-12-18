@@ -75,6 +75,10 @@ describe('isFlagDefined', () => {
   it('rejects the retired marketplace auction flag', () => {
     expect(isFlagDefined('FF_MARKETPLACE_AUCTIONS')).toBe(false);
   });
+
+  it('rejects the unread seasonal-championships switch (Q-DESK-585: the Championship is designed later)', () => {
+    expect(isFlagDefined('FF_COMPETITION_SEASONAL')).toBe(false);
+  });
 });
 
 describe('getFlagsByType', () => {
