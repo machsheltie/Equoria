@@ -8,6 +8,9 @@
  * now roll takes the shade set other breeds use for it, or its closest match. Older ruling q296 keeps every
  * color's shades equally likely in this breed.
  *
+ * Wild colors (A+, Q-DESK-941 A) have no shade key in any breed seed, so they roll only 'standard'; they do
+ * not take the plain color's set (an earlier edit of this file wrongly let them, which hid that).
+ *
  * Drives the real generator and color engine with the breed's real seed file profile and a seeded RNG.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
@@ -150,11 +153,18 @@ describe('American Saddlebred shade sets for the gap and silver colors (Equoria-
   it('gives every color the breed can roll a shade set', () => {
     const loci = ['E_Extension', 'A_Agouti', 'Cr_Cream', 'Z_Silver', 'Ch_Champagne'];
     const missing = new Set();
+    const wild = new Map();
     const walk = (index, genotype) => {
       if (index === loci.length) {
         const bare = calculatePhenotype(genotype, null, null).colorName;
         // Family colors (Bay, Chestnut ...) are named by their shade; a shade key exists for each.
-        const stripped = bare.replace(/^(Standard|Nonfading|Classic|Wild) /, ''); // a Wild color (A+) takes the plain color's set
+        const stripped = bare.replace(/^(Standard|Nonfading|Classic) /, '');
+        if (/^Wild /.test(bare)) {
+          // A Wild color (A+) has no shade set of its own in any breed seed; the engine looks the exact
+          // name up, finds none and rolls only 'standard' (as in the Abyssinian). Checked below.
+          wild.set(bare, genotype);
+          return;
+        }
         const hasSet =
           [bare, stripped].some(name => profile.shadeBias[name]) || /^Standard |Nonfading|Classic /.test(bare);
         if (!hasSet) {
@@ -169,6 +179,16 @@ describe('American Saddlebred shade sets for the gap and silver colors (Equoria-
     const base = Object.fromEntries(Object.entries(profile.allowedAlleles).map(([locus, pairs]) => [locus, pairs[0]]));
     walk(0, base);
     expect([...missing].sort()).toEqual([]);
+
+    // Wild colors never borrow the plain color's shade set: every roll is 'standard'.
+    expect(wild.size).toBeGreaterThan(0);
+    const rng = seededRng(7);
+    for (const [colorName, genotype] of wild) {
+      for (let i = 0; i < 30; i++) {
+        const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+        expect([colorName, phenotype.colorName, phenotype.shade]).toEqual([colorName, colorName, 'standard']);
+      }
+    }
   });
 
   it('every silver color has a portrait to show, none broken', () => {
