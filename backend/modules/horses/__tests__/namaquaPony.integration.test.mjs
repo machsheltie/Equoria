@@ -39,20 +39,20 @@ import { breedDefaultDiscipline } from '../services/birthDiscipline.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const breedName = 'Namaqua Pony';
 // Copied from backend/data/breedStarterStats.json as it stood when the breed was added, so a copied or
-// misassigned distribution fails here even though it would still be 12 valid stats totalling 200.
+// misassigned distribution fails here even though it would still be 10 valid stats of 1 to 20.
+// Old contract: 12 stats (with boldness and endurance), std 3, total 200. New ruling (Q-DESK-948 A): the
+// approved ten-stat profile of this breed, std 4.4, natural total about 160.
 const expectedStarterStats = {
-  speed: { mean: 15, std: 3 },
-  stamina: { mean: 19, std: 3 },
-  agility: { mean: 15, std: 3 },
-  balance: { mean: 16, std: 3 },
-  precision: { mean: 14, std: 3 },
-  intelligence: { mean: 17, std: 3 },
-  boldness: { mean: 17, std: 3 },
-  flexibility: { mean: 14, std: 3 },
-  obedience: { mean: 16, std: 3 },
-  focus: { mean: 16, std: 3 },
-  endurance: { mean: 19, std: 3 },
-  strength: { mean: 17, std: 3 },
+  precision: { mean: 14.11, std: 4.4 },
+  strength: { mean: 17.11, std: 4.4 },
+  speed: { mean: 15.11, std: 4.4 },
+  agility: { mean: 15.11, std: 4.4 },
+  intelligence: { mean: 17.11, std: 4.4 },
+  stamina: { mean: 19.02, std: 4.4 },
+  balance: { mean: 16.11, std: 4.4 },
+  flexibility: { mean: 14.11, std: 4.4 },
+  obedience: { mean: 16.11, std: 4.4 },
+  focus: { mean: 16.11, std: 4.4 },
 };
 const conformationMeans = {
   head: 66,

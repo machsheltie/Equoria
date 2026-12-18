@@ -549,7 +549,7 @@ export {
 // Equoria-vhv3i: onboarding endpoints moved to onboardingController.mjs.
 // completeOnboarding and advanceOnboarding are re-exported here so existing
 // routes (authenticatedAuthRoutes) and tests keep working unchanged.
-// The generateStarterStats helper + BREED_STARTER_STATS data loader moved
-// alongside (no other consumers).
+// The starter-stat roll now lives in generateStoreStats (backend/modules/horses/services/horseStarterStats.mjs;
+// one ten-stat generator for every starter and Horse Trader horse).
 // ─────────────────────────────────────────────────────────────────────────
 export { completeOnboarding, advanceOnboarding, markWelcomeSeen } from './onboardingController.mjs';

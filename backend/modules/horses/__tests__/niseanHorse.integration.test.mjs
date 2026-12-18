@@ -160,26 +160,26 @@ describe('Nisean horse in the real database (Equoria-ya0cy)', () => {
   });
 
   it('pins the starter-stat entry of this breed to hard-coded constants', () => {
+    // Old contract: 12 stats (with boldness and endurance), std 3. New ruling (Q-DESK-948 A): the approved
+    // ten-stat profile of this breed, std 4.4.
     const expected = {
-      speed: 17,
-      stamina: 17,
-      agility: 16,
-      balance: 17,
       precision: 15,
+      strength: 16,
+      speed: 17,
+      agility: 16,
       intelligence: 16,
-      boldness: 18,
+      stamina: 17,
+      balance: 17,
       flexibility: 15,
       obedience: 16,
       focus: 15,
-      endurance: 18,
-      strength: 16,
     };
     const entry = JSON.parse(readFileSync(join(here, '..', '..', '..', 'data', 'breedStarterStats.json'), 'utf8'))[
       breedName
     ];
     expect(Object.keys(entry).sort()).toEqual(Object.keys(expected).sort());
     for (const [stat, mean] of Object.entries(expected)) {
-      expect(entry[stat]).toEqual({ mean, std: 3 });
+      expect(entry[stat]).toEqual({ mean, std: 4.4 });
     }
   });
 

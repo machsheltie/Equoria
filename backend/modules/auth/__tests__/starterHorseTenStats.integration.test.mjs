@@ -24,11 +24,12 @@ import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { createStarterHorseForNewUser } from '../services/onboardingService.mjs';
-import { starterStatKeys as statKeys } from '../../horses/index.mjs';
+import { starterStatKeys as statKeys, generateStoreStats } from '../../horses/index.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 
 const userIds = [];
+const breedIds = [];
 const cleanup = createCleanupTracker();
 let wizardBreed;
 
@@ -50,7 +51,7 @@ async function makeUser(label, settings = {}) {
   return { user, token };
 }
 
-async function advanceWizard(token) {
+async function advanceWizard(token, breedId = wizardBreed.id) {
   const csrf = await fetchCsrf(app, { origin: ORIGIN, extraCookies: [`accessToken=${token}`] });
   return request(app)
     .post('/api/v1/auth/advance-onboarding')
@@ -58,7 +59,7 @@ async function advanceWizard(token) {
     .set('Authorization', `Bearer ${token}`)
     .set('Cookie', csrf.cookieHeader)
     .set('X-CSRF-Token', csrf.csrfToken)
-    .send({ horseName: 'Ten Stat Foundation', breedId: wizardBreed.id, gender: 'Mare' });
+    .send({ horseName: 'Ten Stat Foundation', breedId, gender: 'Mare' });
 }
 
 async function expectRolledByTheTenStatRule(userId) {
@@ -91,6 +92,7 @@ afterAll(async () => {
   cleanup.add(() => prisma.horse.deleteMany({ where: { userId: { in: userIds } } }), 'horses');
   cleanup.add(() => prisma.refreshToken.deleteMany({ where: { userId: { in: userIds } } }), 'refreshTokens');
   cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'users');
+  cleanup.add(() => prisma.breed.deleteMany({ where: { id: { in: breedIds } } }), 'breeds');
   await cleanup.run();
 }, 60000);
 
@@ -117,4 +119,27 @@ describe('signup horses follow the Horse Trader ten-stat rule (Equoria-10u77.1)'
     expect(horses).toHaveLength(1);
     await expectRolledByTheTenStatRule(user.id);
   });
+
+  it('a breed with no approved profile fails loudly and creates no horse', async () => {
+    const suffix = randomBytes(6).toString('hex');
+    const breedName = `No Profile 10u77 ${suffix}`;
+    const profileless = await prisma.breed.create({ data: { name: breedName } });
+    breedIds.push(profileless.id);
+
+    // The generator itself refuses with a 500 that names the breed.
+    let refusal;
+    try {
+      generateStoreStats(breedName);
+    } catch (error) {
+      refusal = error;
+    }
+    expect(refusal?.statusCode).toBe(500);
+    expect(refusal?.message).toContain(breedName);
+
+    // The wizard refuses the same breed with a client-visible error and no horse is created.
+    const { user, token } = await makeUser('none', { completedOnboarding: false, onboardingStep: 0 });
+    const res = await advanceWizard(token, profileless.id);
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(await prisma.horse.count({ where: { userId: user.id } })).toBe(0);
+  }, 60000);
 });
