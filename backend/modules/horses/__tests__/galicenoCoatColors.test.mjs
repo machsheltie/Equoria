@@ -16,11 +16,12 @@
  *   Grey 8 whole 1,000,000 0.25 (sd 0.027, 9) | Chestnut 28.27 whole 1,000,000 0.25 (sd 0.045, 5.5) | Bay 33.64 whole 1,000,000 0.25 (sd 0.047, 5.3)
  *   Black 21.03 whole 1,000,000 0.25 (sd 0.041, 6.1) | Seal Brown 5.41 whole 1,000,000 0.25 (sd 0.023, 11) | every shade and Dun coat 0.15 (sd <= 0.032, >= 4.7)
  *   Cream coats alone .444 whole 1,000,000 0.05 (sd 0.0067, 7.5; halving or doubling the weight fails); Roan coats alone the same
- *   Cream coats within a forced one-copy-Cream stream (Dun off): 250,000 rolls, 0.4 (sd <= 0.095, >= 4.2): Palomino 29.44, Buckskin 35.03,
+ *   Cream coats within a forced one-copy-Cream stream (Dun off): 1,700,000 rolls, 0.15 (sd <= 0.037, >= 4.0): Palomino 29.44, Buckskin 35.03,
  *   Smoky Black 21.90, Seal Buckskin 5.63, Grey 8; the Roan stream the same shares as Bay, Red, Blue and Seal Brown Roan.
- *   Why 0.4 and not 0.15 here: 0.15 at four sd needs about 1.7 million rolls per stream (about a minute); a 0.05 change in an E or A
- *   weight moves these shares by 3.1 points or more, eight times the tolerance.
- *   Mixes (Cream with Dun, Roan with Dun, Cream with Roan): 40,000 forced rolls each; the coat names are checked by name, shares within 1.0 (sd <= 0.24).
+ *   Mixes (Cream with Dun, Roan with Dun, Cream with Roan): 400,000 forced rolls each, shares within 0.3 (sd <= 0.075, >= 4.0); the coat
+ *   names are checked by name and the base-color shares themselves are pinned at 0.15 by the two 1.7 million streams above.
+ *   Worst deviation on the forced Cream stream (1,700,000 rolls) over five other seeds (11, 222, 3333, 44444, 555555), measured by scratch
+ *   script: 0.032, 0.025, 0.029, 0.050, 0.045 points, worst 0.050, against the 0.15 tolerance.
  * Phenotype rolls use a seeded stream of their own, never the genotype stream. Drives the real generator and color engine.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
@@ -35,8 +36,8 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Galiceno.txt');
 const rolls = 1000000;
-const forcedRolls = 250000;
-const mixRolls = 40000;
+const forcedRolls = 1700000;
+const mixRolls = 400000;
 
 const chestnutNames = ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'];
 const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay'];
@@ -173,7 +174,7 @@ describe('Galiceno coat colors (Equoria-9vlnn)', () => {
       mixStreams[name] = stream(forcedProfile(mixLoci[name]), mixRolls, seed, seed + 1);
       seed += 2;
     }
-  }, 180000);
+  }, 600000);
 
   const percent = names => (names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls) * 100;
   const grayPercent = () =>
@@ -280,14 +281,14 @@ describe('Galiceno coat colors (Equoria-9vlnn)', () => {
   });
 
   it('rolls the Cream carriers as Palomino, Buckskin, Smoky Black, Seal Buckskin or grey, at the base-color shares (forced stream)', () => {
-    streamShares(creamStream, forcedCreamTargets, forcedRolls, 0.4);
+    streamShares(creamStream, forcedCreamTargets, forcedRolls, 0.15);
   });
 
   it('rolls the Roan carriers as Bay, Red, Blue and Seal Brown Roan or grey, at the base-color shares (forced stream)', () => {
-    streamShares(roanStream, forcedRoanTargets, forcedRolls, 0.4);
+    streamShares(roanStream, forcedRoanTargets, forcedRolls, 0.15);
   });
 
   it.each(Object.keys(mixTargets))('names the %s mix coats at the base-color shares (forced stream)', mix => {
-    streamShares(mixStreams[mix], mixTargets[mix], mixRolls, 1.0);
+    streamShares(mixStreams[mix], mixTargets[mix], mixRolls, 0.3);
   });
 });

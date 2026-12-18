@@ -1,6 +1,6 @@
 /**
  * Galiceno Cream and Roan against the real database (Equoria-9vlnn, Q-DESK-681 A): the database row equals the seed, and the
- * data-only migration 20261221440000 turns the prior row (Cr_Cream n/n only, Rn_Roan rn/rn only) into that seed without touching other rows.
+ * data-only migration 20261221790000_galiceno_colors_correction turns the prior row (Cr_Cream n/n only, Rn_Roan rn/rn only) into that seed without touching other rows.
  * Real database (equoria_test or its private lane), real SQL, no mocks.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
