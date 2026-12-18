@@ -97,6 +97,11 @@ describe('Deliboz in the real database (Equoria-rfoye)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
+  it('stores the rare chestnut roll: E/E 0.995 and e/e 0.005 (Q-DESK-942 A, about 1 in 200 starter horses)', () => {
+    expect(row.breedGeneticProfile.allowedAlleles.E_Extension).toEqual(['E/E', 'e/e']);
+    expect(row.breedGeneticProfile.alleleWeights.E_Extension).toEqual({ 'E/E': 0.995, 'e/e': 0.005 });
+  });
+
   it('defaults to Gaited, and a new horse of the breed is born with that discipline', () => {
     expect(row.defaultTrait).toBe('Gaited');
     expect(breedDefaultDiscipline(row)).toBe('Gaited');

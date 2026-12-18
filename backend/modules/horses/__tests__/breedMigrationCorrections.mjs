@@ -70,6 +70,7 @@ export const correctingMigrations = {
   '20261217430000_chincoteague_pony_splash_white_1': ['Chincoteague pony'],
   '20261217330000_american_miniature_horse_w13_carriers': ['American Miniature Horse'],
   '20261217490000_deliboz_gaited_pace': ['Deliboz'],
+  '20261221830000_deliboz_colors_correction': ['Deliboz'],
   '20261217530000_pindos_pony_gaited_amble': ['Pindos Pony'],
   '20261217510000_mazury_horse_five_point_chestnut_step': ['Mazury horse'],
   '20261217690000_basuto_pony_markings_step': ['Basuto Pony'],
