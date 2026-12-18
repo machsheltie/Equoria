@@ -12,6 +12,7 @@ import {
   findKeysetPage,
   readKeysetParams,
 } from '../../../utils/paginationHelper.mjs';
+import { leadershipChanged, transferPresidency } from '../services/clubLeadership.mjs';
 // Equoria-pwwuz (ADR-011): the leadership-transfer producer notifies the
 // promoted member. createNotification writes the durable Notification DB row
 // (source of truth, surfaced by useGameNotifications) AND emits the matching
@@ -548,20 +549,15 @@ export async function transferLeadership(req, res) {
       return res.status(404).json({ success: false, message: 'Target user is not a club member' });
     }
 
-    await prisma.$transaction([
-      prisma.clubMembership.update({
-        where: { clubIdUserId: { clubId, userId } },
-        data: { role: 'member' },
-      }),
-      prisma.clubMembership.update({
-        where: { clubIdUserId: { clubId, userId: newPresidentId } },
-        data: { role: 'president' },
-      }),
-      prisma.club.update({
-        where: { id: clubId },
-        data: { leaderId: newPresidentId },
-      }),
-    ]);
+    // Equoria-17hnd: re-checked under a row lock inside the transaction.
+    const outcome = await transferPresidency({ clubId, userId, newPresidentId });
+    if (outcome === leadershipChanged) {
+      return res.status(409).json({
+        success: false,
+        message:
+          'Club leadership changed while this transfer was in progress. Reload and try again.',
+      });
+    }
 
     logger.info(
       `[clubController.transferLeadership] Club ${clubId}: ${userId} → ${newPresidentId}`,
@@ -590,6 +586,9 @@ export async function transferLeadership(req, res) {
 
     return res.json({ success: true });
   } catch (error) {
+    if (error?.status === 503) {
+      return res.status(503).json({ success: false, message: error.message });
+    }
     logger.error(`[clubController.transferLeadership] ${error.message}`);
     return res.status(500).json({ success: false, message: 'Failed to transfer leadership' });
   }
