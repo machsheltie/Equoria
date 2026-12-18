@@ -15,7 +15,8 @@
  *
  * Auth + ownership: every route here requires authenticated horse-ownership
  * via `requireOwnership('horse')` — same security posture as the parent's
- * inline definitions before extraction.
+ * inline definitions before extraction — except /prestige, which any signed-in
+ * player may read (Q-DESK-918 B).
  */
 
 import express from 'express';
@@ -69,7 +70,8 @@ router.get(
  *
  * The horse's Prestige record read from the Prestige Event Ledger: overall
  * total, total per competition type, and the shows that earned it.
- * Security: horse ownership required (visitors are not settled).
+ * Open to any signed-in player (Q-DESK-918 B, Equoria-2pptw), like Show Results
+ * (GET /horses/:id/visit/show-results). The body carries no owner or breeder fields.
  */
 router.get(
   '/:horseId/prestige',
@@ -89,7 +91,6 @@ router.get(
       return next();
     },
   ],
-  requireOwnership('horse', { idParam: 'horseId' }),
   getHorsePrestige,
 );
 

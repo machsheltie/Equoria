@@ -3,8 +3,8 @@
  * (Equoria-2eylq, owner ruling Q-DESK-850 A; Q-DESK-852 C: no breeder or
  * earlier-owner history). Overall total, a total per competition type and the
  * shows that earned it, read from the Prestige Event Ledger (Equoria-jyf8c).
- * Owner only: nothing settles Prestige for visitors, so another player's horse
- * answers 404 exactly like a horse that does not exist.
+ * Q-DESK-918 B (2026-12-18, Equoria-2pptw): any signed-in player reads it, like Show
+ * Results; a horse that does not exist answers 404. Owner and breeder history stay out.
  *
  * Real DB: the ledger rows are written by the real settlement writer.
  */
@@ -162,13 +162,42 @@ describe('GET /horses/:horseId/prestige (real DB)', () => {
     expect(res.body).toMatchObject({ horseId: horse.id, total: 0, byType: [], shows: [] });
   });
 
-  it("another player's horse answers 404, like a horse that does not exist", async () => {
+  it("a visiting player reads another player's horse Prestige: totals, per-type totals and earning shows", async () => {
     const horse = await makeHorse(owner.id);
-    await settle(horse, await makeShow('Dressage', `${prefix}-private`), 1, 5, new Date('2026-12-20T12:00:00Z'));
+    await settle(horse, await makeShow('Dressage', `${prefix}-visited-a`), 1, 5, new Date('2026-12-20T12:00:00Z'));
+    await settle(horse, await makeShow('Show Jumping', `${prefix}-visited-b`), 2, 5, new Date('2026-12-21T12:00:00Z'));
+    const ownerRead = await get(horse.id, ownerToken);
     const res = await get(horse.id, strangerToken);
-    expect(res.status).toBe(404);
-    expect(JSON.stringify(res.body)).not.toContain(`${prefix}-private`);
-    expect((await get(2147483000, ownerToken)).status).toBe(404);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual(ownerRead.body);
+    expect(res.body.total).toBe(16);
+    expect(res.body.byType.map(t => [t.discipline, t.prestige])).toEqual([
+      ['Dressage', 10],
+      ['Show Jumping', 6],
+    ]);
+    expect(res.body.shows.map(s => s.showName)).toEqual([`${prefix}-visited-b`, `${prefix}-visited-a`]);
+    // Q-DESK-852 C: nothing about who owned or bred the horse, and no owner, breeder or ledger-row fields.
+    expect(Object.keys(res.body).sort()).toEqual(['byType', 'horseId', 'shows', 'success', 'total']);
+    expect(Object.keys(res.body.shows[0]).sort()).toEqual([
+      'discipline',
+      'placement',
+      'prestigeAwarded',
+      'settledAt',
+      'showId',
+      'showName',
+      'showType',
+    ]);
+    expect(JSON.stringify(res.body)).not.toMatch(
+      /breeder|previousOwner|ownerId|userId|username|email|distinctOwnerCount/i,
+    );
+  });
+
+  it('a horse that does not exist, or an invalid id, keeps the existing error answers', async () => {
+    expect((await get(2147483000, strangerToken)).status).toBe(404);
+    const bad = await get('abc', strangerToken);
+    expect(bad.status).toBe(400);
+    expect(bad.body).toMatchObject({ success: false, message: 'Validation failed' });
+    expect((await get(0, strangerToken)).status).toBe(400);
   });
 
   it('refuses a caller who is not signed in', async () => {

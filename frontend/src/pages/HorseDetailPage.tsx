@@ -361,8 +361,8 @@ const HorseDetailPage: React.FC = () => {
                 </Suspense>
               </TabsContent>
               <TabsContent value="show-results" className="mt-0 p-6">
-                {/* Equoria-2eylq (Q-DESK-850 A): the horse's Prestige, owner only. */}
-                {!isVisitor && <PrestigeSection horseId={horse.id} />}
+                {/* Equoria-2eylq (Q-DESK-850 A): the horse's Prestige; visitors see it too (Q-DESK-918 B). */}
+                <PrestigeSection horseId={horse.id} />
                 <ShowResultsTab horseId={horse.id} />
               </TabsContent>
               <TabsContent value="pedigree" className="mt-0 p-6">

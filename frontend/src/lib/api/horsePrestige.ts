@@ -1,7 +1,7 @@
 /**
  * A horse's Prestige record (Equoria-2eylq, owner ruling Q-DESK-850 A):
  * GET /api/v1/horses/:horseId/prestige, read from the Prestige Event Ledger.
- * Owner only; no rank until ranks exist (Equoria-jyf8c.1).
+ * Open to visitors (Q-DESK-918 B); no rank until ranks exist (Equoria-jyf8c.1).
  */
 
 import { useQuery } from '@tanstack/react-query';

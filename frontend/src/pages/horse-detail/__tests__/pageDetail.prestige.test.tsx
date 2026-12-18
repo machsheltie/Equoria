@@ -3,13 +3,12 @@
  *
  * The owner sees the horse's Prestige (total, per competition type, the shows
  * that earned it) on the Show Results tab, read from GET /horses/:id/prestige.
- * A visitor does not: no ruling settles Prestige for visitors, so the page
- * never asks for it. The real HorseDetailPage at /horses/:id; MSW at the HTTP
+ * A visitor sees it too (Q-DESK-918 B, Equoria-2pptw), like Show Results. The real HorseDetailPage at /horses/:id; MSW at the HTTP
  * boundary only.
  */
 
 import React from 'react';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import { describe, it, expect } from 'vitest';
@@ -74,8 +73,7 @@ describe('the horse page Prestige', () => {
     );
   });
 
-  it('a visitor never asks for it and never sees it', async () => {
-    let asked = false;
+  it("a visitor sees the horse's Prestige on the Show Results tab", async () => {
     server.use(
       http.get(`${base}/api/v1/horses/:id`, () =>
         HttpResponse.json({ success: false, message: 'Horse not found' }, { status: 404 })
@@ -110,16 +108,16 @@ describe('the horse page Prestige', () => {
         HttpResponse.json({ success: true, data: [], pagination: {} })
       ),
       http.get(`${base}/api/v1/horses/:id/prestige`, () => {
-        asked = true;
         return HttpResponse.json(prestige);
       })
     );
     renderAt('/horses/99');
     await userEvent.click(await screen.findByRole('tab', { name: 'Show Results' }));
-    await screen.findByText('No shows entered yet');
-    await waitFor(() =>
-      expect(screen.queryByText(/Prestige earned in all/)).not.toBeInTheDocument()
+    const panel = within(await screen.findByRole('tabpanel', { name: 'Show Results' }));
+    expect(await panel.findByText(/Prestige earned in all/)).toBeInTheDocument();
+    expect(panel.getByRole('list', { name: 'Shows that earned Prestige' })).toHaveTextContent(
+      'Lantern Cup'
     );
-    expect(asked).toBe(false);
+    expect(await panel.findByText('No shows entered yet')).toBeInTheDocument();
   });
 });

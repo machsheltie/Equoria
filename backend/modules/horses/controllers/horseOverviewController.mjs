@@ -235,10 +235,10 @@ function parseCompetitionPlacement(placement) {
  * GET /api/v1/horses/:horseId/prestige (Equoria-2eylq, owner ruling Q-DESK-850 A)
  *
  * The horse page's Prestige record: overall total, total per competition type
- * and the shows that earned it, from the Prestige Event Ledger. Owner only:
- * no ruling settles Prestige for visitors, so another player's horse answers
- * 404, the same envelope as a missing horse (CWE-639), as the competition
- * history does. Read-only; no rank until ranks exist (Equoria-jyf8c.1).
+ * and the shows that earned it, from the Prestige Event Ledger. Any signed-in
+ * player may read it (owner ruling Q-DESK-918 B, Equoria-2pptw), like Show
+ * Results; a missing horse answers 404. The body holds no owner or breeder data
+ * (Q-DESK-852 C). Read-only; no rank until ranks exist (Equoria-jyf8c.1).
  */
 export async function getHorsePrestige(req, res, next) {
   try {
@@ -248,9 +248,9 @@ export async function getHorsePrestige(req, res, next) {
     }
     const horse = await prisma.horse.findUnique({
       where: { id: horseId },
-      select: { id: true, userId: true },
+      select: { id: true },
     });
-    if (!horse || horse.userId !== req.user.id) {
+    if (!horse) {
       return res.status(404).json({ success: false, message: 'Horse not found' });
     }
     const record = await getHorsePrestigeRecord(horseId);

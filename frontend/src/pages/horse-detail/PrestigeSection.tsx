@@ -3,7 +3,7 @@
  * ruling Q-DESK-850 A): the Prestige it has earned, what each kind of
  * competition added, and the shows that earned it, newest first. No rank (ranks
  * do not exist yet, Equoria-jyf8c.1) and no breeder or earlier-owner story
- * (Q-DESK-852 C). Owner only: the page never mounts it for a visitor.
+ * (Q-DESK-852 C). Visitors see it too (Q-DESK-918 B).
  *
  * Reads as a short passage of honours, not a metrics card: one sentence-sized
  * total, the types it came from, then the roll of shows. Authored CSS in
