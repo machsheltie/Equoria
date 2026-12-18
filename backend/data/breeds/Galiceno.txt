@@ -1,14 +1,18 @@
+-- Cream and classic Roan (Q-DESK-681 A, Equoria-9vlnn): the Galiceno registry color records (galiceno.org/color-genetics.html) list the Bay Roan NiNa and the dark Buckskin
+-- Windfire and describe Red and Blue Roan; the breed association names Buckskin, Palomino and Roans. A color known from a few registered horses (gene known) is about 1 in 200 founders,
+-- so single Cream n/Cr 0.005 and classic Roan Rn/rn 0.005 (never two copies at the start; the new coats take the default shade). Grey, dun, base colors and white markings are
+-- unchanged (Q-682; nothing shows the markings smaller, Q-DESK-783). Pinto and Appaloosa stay out (registry rules, Q-760). No frequency is published; these are game estimates.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Galiceno', 'Gaited', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
-    "Cr_Cream": ["n/n"],
+    "Cr_Cream": ["n/n", "n/Cr"],
     "D_Dun": ["D/nd1", "nd1/nd1", "nd1/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
     "Ch_Champagne": ["n/n"],
     "G_Gray": ["g/g", "G/g"],
-    "Rn_Roan": ["rn/rn"],
+    "Rn_Roan": ["rn/rn", "Rn/rn"],
     "W_DominantWhite": ["w/w"],
     "TO_Tobiano": ["to/to"],
     "O_FrameOvero": ["n/n"],
@@ -25,12 +29,12 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "alleleWeights": {
     "E_Extension": {"e/e": 0.32, "E/e": 0.42, "E/E": 0.26},
     "A_Agouti": {"a/a": 0.35, "A/a": 0.32, "A/A": 0.16, "A/At": 0.08, "At/At": 0.01, "At/a": 0.08},
-    "Cr_Cream": {"n/n": 1.0},
+    "Cr_Cream": {"n/n": 0.995, "n/Cr": 0.005},
     "D_Dun": {"D/nd1": 0.03, "nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.72},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 0.92, "G/g": 0.08},
-    "Rn_Roan": {"rn/rn": 1.0},
+    "Rn_Roan": {"rn/rn": 0.995, "Rn/rn": 0.005},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
