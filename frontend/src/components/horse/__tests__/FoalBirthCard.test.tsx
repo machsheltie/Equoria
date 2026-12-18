@@ -1,7 +1,8 @@
 /**
  * The foal birth card (Equoria-c72yq; owner ruling Q-DESK-858 A). Real
  * FoalBirthCard, real useFoalBirthCard, real apiClient; only the HTTP boundary
- * is stubbed with MSW, in the shape of POST /api/v1/horses/:id/birth-card.
+ * is stubbed with MSW, in the shape of GET /api/v1/horses/:id/birth-card and
+ * POST /api/v1/horses/:id/birth-card/dismiss.
  */
 
 import React from 'react';
@@ -28,13 +29,21 @@ const card: FoalBirthCardData = {
   traits: [{ name: 'Brave' }],
 };
 
+// Dismissals the player recorded (POST .../dismiss), reset by each serve().
+const dismissals: number[] = [];
+
 function serve(responses: Array<FoalBirthCardData | null>) {
   const asked: number[] = [];
+  dismissals.length = 0;
   server.use(
-    http.post(`${base}/api/v1/horses/${horseId}/birth-card`, () => {
+    http.get(`${base}/api/v1/horses/${horseId}/birth-card`, () => {
       asked.push(1);
       const next = responses[Math.min(asked.length - 1, responses.length - 1)];
       return HttpResponse.json({ success: true, data: { card: next } });
+    }),
+    http.post(`${base}/api/v1/horses/${horseId}/birth-card/dismiss`, () => {
+      dismissals.push(1);
+      return HttpResponse.json({ success: true, data: { dismissed: true } });
     })
   );
   return asked;
@@ -91,15 +100,33 @@ describe('FoalBirthCard', () => {
     rerender(ui);
     expect(screen.queryByTestId('foal-birth-card')).not.toBeInTheDocument();
     expect(asked).toHaveLength(1);
+    await waitFor(() => expect(dismissals).toHaveLength(1));
   });
 
-  it('closes on Escape', async () => {
+  it('closes on Escape and records the dismissal', async () => {
     const user = userEvent.setup();
     serve([card]);
     renderCard();
     await screen.findByTestId('foal-birth-card');
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByTestId('foal-birth-card')).not.toBeInTheDocument());
+    await waitFor(() => expect(dismissals).toHaveLength(1));
+  });
+
+  it('shows the card again after a reload that happened before dismissing', async () => {
+    const user = userEvent.setup();
+    // Nothing was dismissed, so the server still holds the card for the reload.
+    const asked = serve([card]);
+    const first = renderCard();
+    await screen.findByTestId('foal-birth-card');
+    // Reload: the page unmounts without a dismissal, then opens again.
+    first.unmount();
+    renderCard();
+    await screen.findByTestId('foal-birth-card');
+    expect(asked).toHaveLength(2);
+    expect(dismissals).toHaveLength(0);
+    await user.click(screen.getByTestId('foal-birth-card-continue'));
+    await waitFor(() => expect(dismissals).toHaveLength(1));
   });
 
   it('never asks for a horse that is not an owned foal', async () => {

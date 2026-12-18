@@ -1,5 +1,6 @@
 /**
- * Birth card of a new foal (Equoria-c72yq, owner ruling Q-DESK-858 A).
+ * Birth card of a new foal (Equoria-c72yq, owner ruling Q-DESK-858 A; split by
+ * Equoria-tszxl).
  *
  * The first time a player opens a new foal on the horse page, a short birth card
  * shows once: portrait, sex, coat and markings, both parents, and any trait the
@@ -8,14 +9,12 @@
  * and unnamed until revealed), so the traits come only through the public trait
  * view.
  *
- * "Shown once" is a server fact. The card is returned by the same transaction
- * that writes the (player, foal) marker; the marker's primary key makes two
- * simultaneous opens agree on a single winner, and a reopen gets no card.
- *
- * The marker is written with raw SQL because the generated Prisma client is a
- * single copy shared by every checkout on this machine; the table itself is
- * declared in packages/database/prisma/models/horses-breeding.prisma
- * (HorseBirthCardSeen).
+ * Two operations, so that a read never writes:
+ *  - getBirthCard: returns the card while this owner has not dismissed it. A
+ *    reload before dismissing shows the card again. Writes nothing.
+ *  - dismissBirthCard: records "seen" for (player, foal). The marker's primary
+ *    key makes a repeated or simultaneous dismiss record one row (createMany
+ *    skipDuplicates inside a transaction).
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -33,10 +32,32 @@ function cardMarkings(phenotype) {
     : null;
 }
 
+const foalHorseSelect = {
+  userId: true,
+  sex: true,
+  dateOfBirth: true,
+  imageUrl: true,
+  phenotype: true,
+  epigeneticModifiers: true,
+  sire: { select: { name: true } },
+  dam: { select: { name: true } },
+};
+
+/** A foal that this user owns, or null. */
+async function ownedFoal(client, horseId, userId, now) {
+  const horse = await client.horse.findUnique({
+    where: { id: horseId },
+    select: foalHorseSelect,
+  });
+  if (!horse || horse.userId !== userId || !isFoalByBirthDate(horse.dateOfBirth, now)) {
+    return null;
+  }
+  return horse;
+}
+
 /**
- * Open a foal for its owner. Returns the birth card the first time, and null
- * every other time (a reopen, a horse that is not a foal, a horse that is not
- * the caller's).
+ * The card for an owned foal the player has not dismissed yet, else null.
+ * Read-only: no marker is written here.
  *
  * @param {number} horseId
  * @param {string} userId - the authenticated player
@@ -48,44 +69,55 @@ function cardMarkings(phenotype) {
  *   traits: Array<{name: string}>
  * }>}
  */
-export async function openBirthCard(horseId, userId, now = new Date()) {
+export async function getBirthCard(horseId, userId, now = new Date()) {
+  const horse = await ownedFoal(prisma, horseId, userId, now);
+  if (!horse) {
+    return null;
+  }
+
+  const seen = await prisma.horseBirthCardSeen.findFirst({
+    where: { userId, horseId },
+    select: { userId: true },
+  });
+  if (seen) {
+    return null;
+  }
+
+  return {
+    imageUrl: horse.imageUrl ?? null,
+    sex: horse.sex,
+    colorName: typeof horse.phenotype?.colorName === 'string' ? horse.phenotype.colorName : null,
+    markings: cardMarkings(horse.phenotype),
+    sire: horse.sire ? { name: horse.sire.name } : null,
+    dam: horse.dam ? { name: horse.dam.name } : null,
+    // Revealed traits only; a hidden trait is not in this list.
+    traits: visibleTraitKeys(horse.epigeneticModifiers).map(key => ({
+      name: playerTraitLabel(key),
+    })),
+  };
+}
+
+/**
+ * Record that this owner has dismissed the birth card of an owned foal. Writes
+ * one (player, foal) marker; repeating it is harmless. Writes nothing for a horse
+ * that is not an owned foal.
+ *
+ * @param {number} horseId
+ * @param {string} userId
+ * @param {Date} [now]
+ * @returns {Promise<boolean>} true when the horse is an owned foal (marker present)
+ */
+export async function dismissBirthCard(horseId, userId, now = new Date()) {
   return prisma.$transaction(async tx => {
-    const horse = await tx.horse.findUnique({
-      where: { id: horseId },
-      select: {
-        userId: true,
-        sex: true,
-        dateOfBirth: true,
-        imageUrl: true,
-        phenotype: true,
-        epigeneticModifiers: true,
-        sire: { select: { name: true } },
-        dam: { select: { name: true } },
-      },
+    const horse = await ownedFoal(tx, horseId, userId, now);
+    if (!horse) {
+      return false;
+    }
+
+    await tx.horseBirthCardSeen.createMany({
+      data: [{ userId, horseId }],
+      skipDuplicates: true,
     });
-    if (!horse || horse.userId !== userId || !isFoalByBirthDate(horse.dateOfBirth, now)) {
-      return null;
-    }
-
-    const written = await tx.$executeRaw`
-      INSERT INTO "horse_birth_card_seen" ("userId", "horseId")
-      VALUES (${userId}, ${horseId})
-      ON CONFLICT ("userId", "horseId") DO NOTHING`;
-    if (written === 0) {
-      return null;
-    }
-
-    return {
-      imageUrl: horse.imageUrl ?? null,
-      sex: horse.sex,
-      colorName: typeof horse.phenotype?.colorName === 'string' ? horse.phenotype.colorName : null,
-      markings: cardMarkings(horse.phenotype),
-      sire: horse.sire ? { name: horse.sire.name } : null,
-      dam: horse.dam ? { name: horse.dam.name } : null,
-      // Revealed traits only; a hidden trait is not in this list.
-      traits: visibleTraitKeys(horse.epigeneticModifiers).map(key => ({
-        name: playerTraitLabel(key),
-      })),
-    };
+    return true;
   });
 }

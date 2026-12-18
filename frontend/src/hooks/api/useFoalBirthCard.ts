@@ -1,15 +1,14 @@
 /**
- * The birth card of a new foal (Equoria-c72yq, owner ruling Q-DESK-858 A).
+ * The birth card of a new foal (Equoria-c72yq, owner ruling Q-DESK-858 A; split
+ * by Equoria-tszxl).
  *
- * POST /api/v1/horses/:id/birth-card answers the card the first time this
- * player opens the foal and `card: null` every time after, so asking is what
- * uses the one showing up. The ask is made once per opening: the result is kept
- * for as long as the page holds the foal (a React remount in development shares
- * the same request) and dropped as soon as nothing is looking at it, so leaving
- * the page and coming back never re-shows a card that was already shown.
+ * GET /api/v1/horses/:id/birth-card returns the card while this player has not
+ * dismissed it, and `card: null` after. It writes nothing, so a reload before
+ * dismissing shows the card again. POST .../birth-card/dismiss records the
+ * dismissal (Continue, Escape or Back); the card then stays away.
  */
 
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import type { HorseMarkings } from '@/pages/horse-detail/HorseDetailPageTypes';
 
@@ -29,10 +28,12 @@ interface BirthCardResponse {
   card: FoalBirthCardData | null;
 }
 
+const birthCardKey = (horseId: number) => ['horse', horseId, 'birthCard'] as const;
+
 export function useFoalBirthCard(horseId: number, enabled: boolean) {
   return useQuery<BirthCardResponse, Error>({
-    queryKey: ['horse', horseId, 'birthCard'],
-    queryFn: () => apiClient.post<BirthCardResponse>(`/api/v1/horses/${horseId}/birth-card`, {}),
+    queryKey: birthCardKey(horseId),
+    queryFn: () => apiClient.get<BirthCardResponse>(`/api/v1/horses/${horseId}/birth-card`),
     enabled: enabled && horseId > 0,
     staleTime: Infinity,
     gcTime: 0,
@@ -40,5 +41,16 @@ export function useFoalBirthCard(horseId: number, enabled: boolean) {
     refetchOnMount: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
+  });
+}
+
+/** Records that the player dismissed the card; the cached answer then reads `card: null`. */
+export function useDismissFoalBirthCard(horseId: number) {
+  const queryClient = useQueryClient();
+  return useMutation<unknown, Error, void>({
+    mutationFn: () => apiClient.post(`/api/v1/horses/${horseId}/birth-card/dismiss`, {}),
+    onSuccess: () => {
+      queryClient.setQueryData<BirthCardResponse>(birthCardKey(horseId), { card: null });
+    },
   });
 }

@@ -14,7 +14,7 @@ import React, { useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useBackClosesDialog } from '@/hooks/useBackClosesDialog';
 import { useDialogFocus } from '@/hooks/useDialogFocus';
-import { useFoalBirthCard } from '@/hooks/api/useFoalBirthCard';
+import { useDismissFoalBirthCard, useFoalBirthCard } from '@/hooks/api/useFoalBirthCard';
 import type { FoalBirthCardData } from '@/hooks/api/useFoalBirthCard';
 import { Button } from '@/components/ui/button';
 import { getHorseImage, getHorseImageStyle } from '@/lib/breed-images';
@@ -112,10 +112,19 @@ interface GateProps {
 /** Asks for the card when a foal is opened and shows it until the player continues. */
 const FoalBirthCard: React.FC<GateProps> = ({ horseId, breed, eligible }) => {
   const { data } = useFoalBirthCard(horseId, eligible);
+  const dismiss = useDismissFoalBirthCard(horseId);
   const [dismissedFor, setDismissedFor] = React.useState<number | null>(null);
   if (!data?.card || dismissedFor === horseId) return null;
   return (
-    <FoalBirthCardView card={data.card} breed={breed} onContinue={() => setDismissedFor(horseId)} />
+    <FoalBirthCardView
+      card={data.card}
+      breed={breed}
+      onContinue={() => {
+        // Hide at once; the dismissal is recorded so a reload does not show it again.
+        setDismissedFor(horseId);
+        dismiss.mutate();
+      }}
+    />
   );
 };
 

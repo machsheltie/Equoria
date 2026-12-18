@@ -583,7 +583,7 @@ export const rawTraitListAllowlist = Object.freeze([
   },
   {
     file: 'backend/modules/horses/services/horseBirthCardService.mjs',
-    functions: ['openBirthCard'],
+    functions: ['getBirthCard'],
     reason: "display: the new foal's revealed trait names on its birth card (no effect decided)",
   },
   {

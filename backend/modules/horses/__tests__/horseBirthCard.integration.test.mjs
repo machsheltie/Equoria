@@ -70,15 +70,24 @@ async function makeHorse(userId, name, extra = {}) {
   return horse;
 }
 
-function openCard(horseId, { token, csrf }) {
-  return request(app)
-    .post(`/api/v1/horses/${horseId}/birth-card`)
+function authed(req, { token, csrf }) {
+  return req
     .set('Authorization', `Bearer ${token}`)
     .set('Origin', ORIGIN)
     .set('Cookie', csrf.cookieHeader)
     .set('X-CSRF-Token', csrf.csrfToken)
     .set('Content-Type', 'application/json')
     .send({});
+}
+
+// Read: the card while it is undismissed. Writes nothing.
+function readCard(horseId, auth) {
+  return authed(request(app).get(`/api/v1/horses/${horseId}/birth-card`), auth);
+}
+
+// Write: the player dismissed the card (Continue, Escape or Back).
+function dismissCard(horseId, auth) {
+  return authed(request(app).post(`/api/v1/horses/${horseId}/birth-card/dismiss`), auth);
 }
 
 const markerCount = horseId =>
@@ -119,7 +128,7 @@ afterAll(async () => {
   await cleanup.run();
 }, 120000);
 
-describe('POST /api/v1/horses/:id/birth-card', () => {
+describe('birth card read and dismiss', () => {
   it('shows the card once with exactly the five listed items, and never again', async () => {
     const colour = fixtureColor();
     const foal = await makeHorse(owner.id, `${fixturePrefix}-Foal1`, {
@@ -132,7 +141,7 @@ describe('POST /api/v1/horses/:id/birth-card', () => {
       epigeneticModifiers: { positive: ['brave'], negative: [], hidden: [] },
     });
 
-    const first = await openCard(foal.id, ownerAuth);
+    const first = await readCard(foal.id, ownerAuth);
     expect(first.status).toBe(200);
     const { card } = first.body.data;
     expect(Object.keys(card).sort()).toEqual(
@@ -145,12 +154,40 @@ describe('POST /api/v1/horses/:id/birth-card', () => {
     expect(card.sire).toEqual({ name: sire.name });
     expect(card.dam).toEqual({ name: dam.name });
     expect(card.traits).toEqual([{ name: 'Brave' }]);
+    // Reading does not mark it seen.
+    expect(await markerCount(foal.id)).toBe(0);
+
+    const dismissed = await dismissCard(foal.id, ownerAuth);
+    expect(dismissed.status).toBe(200);
+    expect(dismissed.body.data).toEqual({ dismissed: true });
     expect(await markerCount(foal.id)).toBe(1);
 
-    const again = await openCard(foal.id, ownerAuth);
+    const again = await readCard(foal.id, ownerAuth);
     expect(again.status).toBe(200);
     expect(again.body.data).toEqual({ card: null });
     expect(await markerCount(foal.id)).toBe(1);
+  });
+
+  it('shows the card again after a reload, until it is dismissed', async () => {
+    const foal = await makeHorse(owner.id, `${fixturePrefix}-Foal7`);
+    expect((await readCard(foal.id, ownerAuth)).body.data.card).not.toBeNull();
+    expect((await readCard(foal.id, ownerAuth)).body.data.card).not.toBeNull();
+    expect(await markerCount(foal.id)).toBe(0);
+
+    await dismissCard(foal.id, ownerAuth);
+    expect((await readCard(foal.id, ownerAuth)).body.data).toEqual({ card: null });
+  });
+
+  it('records a repeated dismiss once and writes nothing for a grown horse', async () => {
+    const foal = await makeHorse(owner.id, `${fixturePrefix}-Foal8`);
+    expect((await dismissCard(foal.id, ownerAuth)).status).toBe(200);
+    expect((await dismissCard(foal.id, ownerAuth)).status).toBe(200);
+    expect(await markerCount(foal.id)).toBe(1);
+
+    const grown = await dismissCard(dam.id, ownerAuth);
+    expect(grown.status).toBe(200);
+    expect(grown.body.data).toEqual({ dismissed: true });
+    expect(await markerCount(dam.id)).toBe(0);
   });
 
   it('never names a hidden trait, and carries no genotype or odds', async () => {
@@ -160,7 +197,7 @@ describe('POST /api/v1/horses/:id/birth-card', () => {
       epigeneticModifiers: { positive: ['brave'], negative: [], hidden: ['confident'] },
     });
 
-    const res = await openCard(foal.id, ownerAuth);
+    const res = await readCard(foal.id, ownerAuth);
     expect(res.body.data.card.traits).toEqual([{ name: 'Brave' }]);
     const text = JSON.stringify(res.body).toLowerCase();
     expect(text).not.toContain('confident');
@@ -171,26 +208,25 @@ describe('POST /api/v1/horses/:id/birth-card', () => {
 
   it('shows a foal with no recorded parents or traits as nulls and an empty list', async () => {
     const foal = await makeHorse(owner.id, `${fixturePrefix}-Foal3`);
-    const res = await openCard(foal.id, ownerAuth);
+    const res = await readCard(foal.id, ownerAuth);
     expect(res.body.data.card.sire).toBeNull();
     expect(res.body.data.card.dam).toBeNull();
     expect(res.body.data.card.traits).toEqual([]);
   });
 
-  it('answers two simultaneous first opens with exactly one card', async () => {
+  it('records simultaneous dismissals as exactly one marker', async () => {
     const foal = await makeHorse(owner.id, `${fixturePrefix}-Foal4`);
     const results = await Promise.all([
-      openCard(foal.id, ownerAuth),
-      openCard(foal.id, ownerAuth),
-      openCard(foal.id, ownerAuth),
+      dismissCard(foal.id, ownerAuth),
+      dismissCard(foal.id, ownerAuth),
+      dismissCard(foal.id, ownerAuth),
     ]);
-    const cards = results.map(r => r.body.data.card).filter(Boolean);
-    expect(cards).toHaveLength(1);
+    results.forEach(r => expect(r.status).toBe(200));
     expect(await markerCount(foal.id)).toBe(1);
   });
 
   it('is not shown for a grown horse and leaves no marker', async () => {
-    const res = await openCard(dam.id, ownerAuth);
+    const res = await readCard(dam.id, ownerAuth);
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual({ card: null });
     expect(await markerCount(dam.id)).toBe(0);
@@ -198,18 +234,22 @@ describe('POST /api/v1/horses/:id/birth-card', () => {
 
   it("answers 404 for someone else's foal and leaves no marker", async () => {
     const foal = await makeHorse(owner.id, `${fixturePrefix}-Foal5`);
-    const res = await openCard(foal.id, otherAuth);
+    const res = await readCard(foal.id, otherAuth);
     expect(res.status).toBe(404);
+    const dismissed = await dismissCard(foal.id, otherAuth);
+    expect(dismissed.status).toBe(404);
     expect(await markerCount(foal.id)).toBe(0);
     expect(other.id).not.toBe(owner.id);
   });
 
   it('shows the card to a new owner of the same foal once more (once per foal per owner)', async () => {
     const foal = await makeHorse(owner.id, `${fixturePrefix}-Foal6`);
-    expect((await openCard(foal.id, ownerAuth)).body.data.card).not.toBeNull();
+    expect((await readCard(foal.id, ownerAuth)).body.data.card).not.toBeNull();
+    await dismissCard(foal.id, ownerAuth);
     await prisma.horse.update({ where: { id: foal.id }, data: { userId: other.id } });
-    expect((await openCard(foal.id, otherAuth)).body.data.card).not.toBeNull();
-    expect((await openCard(foal.id, otherAuth)).body.data.card).toBeNull();
+    expect((await readCard(foal.id, otherAuth)).body.data.card).not.toBeNull();
+    await dismissCard(foal.id, otherAuth);
+    expect((await readCard(foal.id, otherAuth)).body.data.card).toBeNull();
     expect(await markerCount(foal.id)).toBe(2);
   });
 });
