@@ -7,6 +7,10 @@
  * page stays put. When the dialog closes any other way (its button, Escape) the
  * entry is removed again with one history.back(), but only while it is still
  * the current entry, so a link that navigated away is never undone.
+ *
+ * A router push or replace made while standing on pop-up entries is a
+ * navigation away: it ends as [prev, page, new] with no pop-up entry left, also
+ * when two pop-ups are stacked (Equoria-h66pl).
  */
 import { useEffect, useRef } from 'react';
 
@@ -24,15 +28,28 @@ const marker = 'equoriaDialogEntry';
 const stack: BackEntry[] = [];
 let nextId = 1;
 let listening = false;
-// Entries whose pop-up closed but whose history.back() is still waiting one
-// tick: a navigation in that tick still counts them as the entries to drop.
-const pendingRemovals = new Map<number, number>();
-// Marked entries still in history whose pop-up already closed (the lower of two
-// pop-ups closed first). A later navigation must still step past them.
-const deadEntries = new Set<number>();
 // history.state survives a refresh, so a marker must say which page load wrote
 // it. Anything not written by this load is a plain entry to us.
 const loadId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+
+// Which history entries are pop-up entries. Key: a marker this load wrote that
+// its entry still carries. Value: the marked entry directly beneath it, or 0
+// when the entry beneath is a plain page entry. Entries never move in history,
+// so this changes only when a marker is written (a pop-up opens) or lost (a
+// navigation replaces it, or steps back past it and pushes). Closing a pop-up
+// or travelling Back/Forward changes no entry, so it changes nothing here.
+const below = new Map<number, number>();
+// A closed pop-up's history.back(), held one tick so a navigation in that tick
+// can drop the entry with its own push instead of racing the back().
+const pendingBack = new Map<number, number>();
+// While one of our own Back/go() trips is travelling, history is not where it
+// will land, so every push, replace and pop-up opening waits for it.
+let travelling = 0;
+const waiting: Array<() => void> = [];
+// A router write was held or redone: the router must re-read the location.
+let tellRouter = false;
+// The popstate sent so the router re-reads the location is not a Back press.
+let resyncing = false;
 
 function currentMarker(): EntryMarker | undefined {
   const m = (window.history.state as Record<string, unknown> | null)?.[marker];
@@ -48,83 +65,123 @@ function currentOwnId(): number | undefined {
   return m && m.load === loadId ? m.id : undefined;
 }
 
+// The pop-up entries under foot: the current entry and each pop-up entry
+// directly beneath it, top first. Empty on a plain entry.
+function markedRun(): number[] {
+  const run: number[] = [];
+  for (
+    let id = currentOwnId();
+    id !== undefined && below.has(id);
+    id = below.get(id) || undefined
+  ) {
+    run.push(id);
+  }
+  return run;
+}
+
+function whenSettled(run: () => void) {
+  if (travelling > 0) waiting.push(run);
+  else run();
+}
+
+function settle() {
+  while (travelling === 0 && waiting.length > 0) waiting.shift()?.();
+  if (travelling > 0 || !tellRouter) return;
+  tellRouter = false;
+  resyncing = true;
+  try {
+    window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }));
+  } finally {
+    resyncing = false;
+  }
+}
+
+// One trip of ours through history. With `arrive` (a navigation stepping back
+// to its page) the landing popstate is swallowed before the router sees it, and
+// `arrive` makes the new entry. Without it (a pop-up entry being removed) the
+// landing reaches the router and onPopState as usual. Held writes run after.
+function travel(delta: number, arrive?: () => void) {
+  const swallow = arrive !== undefined;
+  travelling += 1;
+  function landed(event: Event) {
+    if (swallow) event.stopImmediatePropagation();
+    done();
+  }
+  function done() {
+    window.removeEventListener('popstate', landed, swallow);
+    window.clearTimeout(timer);
+    travelling -= 1;
+    arrive?.();
+    settle();
+  }
+  // Capture runs before the router's listener; a bubble listener added now
+  // runs after the router's and onPopState.
+  window.addEventListener('popstate', landed, swallow);
+  const timer = window.setTimeout(done, 1000); // a pop that never arrives must not hold writes forever
+  window.history.go(delta);
+}
+
 // Back/Forward landed on an entry: close every dialog opened after it, and step
 // past a marked entry of this load that no open dialog owns (left behind by a
 // navigation). Entries from an earlier load count as plain entries.
 function onPopState() {
+  if (resyncing) return;
   const landed = currentOwnId();
-  for (const n of deadEntries) if (n > (landed ?? 0)) deadEntries.delete(n);
   const above = stack.filter((e) => e.id > (landed ?? 0));
   for (const e of above.reverse()) {
     stack.splice(stack.indexOf(e), 1);
     e.close();
   }
-  if (landed !== undefined && !stack.some((e) => e.id === landed)) window.history.back();
+  if (landed !== undefined && !stack.some((e) => e.id === landed)) travel(-1);
 }
 
-// Run `run` once a popstate has landed. The event is swallowed (capture phase,
-// before the router's listener), so the router never shows the intermediate
-// entry; the caller tells the router afterwards.
-function afterPop(run: () => void) {
-  const finish = () => {
-    window.removeEventListener('popstate', gate, true);
-    window.clearTimeout(timer);
-    run();
-  };
-  function gate(event: Event) {
-    event.stopImmediatePropagation();
-    finish();
-  }
-  window.addEventListener('popstate', gate, true);
-  const timer = window.setTimeout(finish, 1000); // a pop that never arrives must not eat the navigation
-}
-
-// A router push while pop-ups own history entries is a navigation away (menu
-// link, confirm button). History must end as [prev, page, new] with no marked
-// entry left to bounce Forward:
-//  - one entry: replace it;
-//  - several (stacked pop-ups, or a pop-up closed in an earlier tick whose
-//    removal is still queued): step back past all of them to the page, then push
-//    (the push drops the entries above it).
+// Every push and replace passes through here, so `below` stays true:
+//  - a pop-up's own marker: recorded above the pop-up entry under foot (if any);
+//  - anything else on a plain entry: untouched;
+//  - anything else on one pop-up entry: replaces it (history [prev, page, new]);
+//  - anything else on N stacked pop-up entries: steps back N to the page, then
+//    pushes, which drops them all (history [prev, page, new] again).
 let patched = false;
-function replaceOwnEntryOnPush() {
+function patchHistory() {
   if (patched) return;
   patched = true;
-  const original = window.history.pushState.bind(window.history);
-  window.history.pushState = (state: unknown, unused: string, url?: string | URL | null) => {
-    const own = (state as Record<string, unknown> | null)?.[marker] as EntryMarker | undefined;
-    const id = currentOwnId();
-    if (own?.load === loadId) return original(state, unused, url);
-    if (id === undefined) {
-      deadEntries.clear(); // this push drops everything above the current entry
-      return original(state, unused, url);
-    }
-    const owned = new Set([
-      ...stack.map((e) => e.id).filter((n) => n <= id),
-      ...[...pendingRemovals.keys()].filter((n) => n <= id),
-      ...[...deadEntries].filter((n) => n <= id),
-    ]);
-    if (!owned.has(id)) return original(state, unused, url);
-    for (const [n, timer] of pendingRemovals) {
-      window.clearTimeout(timer);
-      pendingRemovals.delete(n);
-    }
-    // Every owned entry is gone from history after this push or replace, so no
-    // pop-up may keep counting it (a pop-up that navigates itself and stays open
-    // would otherwise be counted again by a later menu link).
-    for (let i = stack.length - 1; i >= 0; i--) if (owned.has(stack[i].id)) stack.splice(i, 1);
-    for (const n of owned) deadEntries.delete(n);
-    if (owned.size === 1) {
-      window.history.replaceState(state, unused, url);
-      return undefined;
-    }
-    afterPop(() => {
-      original(state, unused, url);
-      window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }));
-    });
-    window.history.go(-owned.size);
-    return undefined;
+  const h = window.history;
+  const push = h.pushState.bind(h);
+  const replace = h.replaceState.bind(h);
+  const through = (op: 'pushState' | 'replaceState') => {
+    const plain = op === 'pushState' ? push : replace;
+    return (state: unknown, unused: string, url?: string | URL | null): void => {
+      if (travelling > 0) {
+        waiting.push(() => {
+          tellRouter = true;
+          h[op](state, unused, url);
+        });
+        return;
+      }
+      const own = (state as Record<string, unknown> | null)?.[marker] as EntryMarker | undefined;
+      if (own?.load === loadId) {
+        // A pop-up opening, or the router re-saving the entry it stands on.
+        if (!below.has(own.id)) below.set(own.id, op === 'pushState' ? (markedRun()[0] ?? 0) : 0);
+        plain(state, unused, url);
+        return;
+      }
+      const run = markedRun();
+      for (const id of run) {
+        below.delete(id);
+        window.clearTimeout(pendingBack.get(id));
+        pendingBack.delete(id);
+      }
+      if (run.length === 0) plain(state, unused, url);
+      else if (run.length === 1) replace(state, unused, url);
+      else
+        travel(-run.length, () => {
+          push(state, unused, url);
+          tellRouter = true;
+        });
+    };
   };
+  h.pushState = through('pushState');
+  h.replaceState = through('replaceState');
 }
 
 export function useBackClosesDialog(open: boolean, close: () => void): void {
@@ -134,42 +191,46 @@ export function useBackClosesDialog(open: boolean, close: () => void): void {
   useEffect(() => {
     if (!open || typeof window === 'undefined') return undefined;
     const entry: BackEntry = { id: nextId++, close: () => closeRef.current() };
+    let closed = false;
     // Deferred one tick so React StrictMode's setup/cleanup/setup pass never
     // leaves a history.back() racing the second push.
     const timer = window.setTimeout(() => {
-      const state = {
-        ...(window.history.state as Record<string, unknown> | null),
-        [marker]: { load: loadId, id: entry.id } satisfies EntryMarker,
-      };
-      // A dialog entry left by an earlier load (refresh while a pop-up was
-      // open) already sits on top of this page: reuse it, so refreshing does
-      // not add one entry per refresh.
-      const leftover = currentMarker();
-      if (leftover && leftover.load !== loadId) window.history.replaceState(state, '');
-      else window.history.pushState(state, '');
-      stack.push(entry);
-      replaceOwnEntryOnPush();
-      if (!listening) {
-        window.addEventListener('popstate', onPopState);
-        listening = true;
-      }
+      patchHistory();
+      whenSettled(() => {
+        if (closed) return;
+        const state = {
+          ...(window.history.state as Record<string, unknown> | null),
+          [marker]: { load: loadId, id: entry.id } satisfies EntryMarker,
+        };
+        // A dialog entry left by an earlier load (refresh while a pop-up was
+        // open) already sits on top of this page: reuse it, so refreshing does
+        // not add one entry per refresh.
+        const leftover = currentMarker();
+        if (leftover && leftover.load !== loadId) window.history.replaceState(state, '');
+        else window.history.pushState(state, '');
+        stack.push(entry);
+        if (!listening) {
+          window.addEventListener('popstate', onPopState);
+          listening = true;
+        }
+      });
     }, 0);
     return () => {
+      closed = true;
       window.clearTimeout(timer);
       const at = stack.indexOf(entry);
       if (at === -1) return; // never pushed, or Back already popped it
       stack.splice(at, 1);
-      if (currentOwnId() !== entry.id) {
-        deadEntries.add(entry.id); // its marked entry is still in history, below another
-        return;
-      }
-      // One tick later, so a navigation in the same tick can drop the entry
-      // with the push instead of racing this history.back().
-      pendingRemovals.set(
+      // Not under foot: a navigation took its entry, or the entry sits beneath
+      // another pop-up's and stays marked until a navigation or Back passes it.
+      if (currentOwnId() !== entry.id) return;
+      pendingBack.set(
         entry.id,
         window.setTimeout(() => {
-          pendingRemovals.delete(entry.id);
-          if (currentOwnId() === entry.id) window.history.back();
+          pendingBack.delete(entry.id);
+          whenSettled(() => {
+            if (currentOwnId() === entry.id && below.has(entry.id)) travel(-1);
+          });
         }, 0)
       );
     };
