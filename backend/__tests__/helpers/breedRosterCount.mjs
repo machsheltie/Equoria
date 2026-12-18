@@ -159,6 +159,7 @@
  * 'Nisean horse' -> 460; Equoria-ya0cy (2026-12-16) added.
  * 'Camarillo White Horse' -> 461; Equoria-chrj3 (2026-12-14) added.
  * Equoria-gf764 (2026-12-18) removed 'Part-Arabian' -> 460 (owner ruling Q-DESK-943: not a breed or an official cross).
+ * Equoria-ibzte (2026-12-18) removed 'Oberlander Horse' -> 459 (owner ruling Q-DESK-945 C: South German Coldblood stays).
  * Each further 'Add <breed>' bead adds one here (a removed breed takes one off).
  */
-export const breedRosterCount = 460;
+export const breedRosterCount = 459;

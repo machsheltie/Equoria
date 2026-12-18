@@ -93,7 +93,8 @@ describe('breed default disciplines (q232)', () => {
   const expectedDisciplineCounts = {
     Gymkhana: 60,
     Racing: 14,
-    'Pleasure Driving': 102,
+    // Q-DESK-945 C (Equoria-ibzte): the Oberlander Horse, a Pleasure Driving breed, was removed by the owner; it was 102.
+    'Pleasure Driving': 101,
     // Q-DESK-943 (Equoria-gf764): Part-Arabian, an Endurance breed, was removed by the owner; Endurance was 37.
     Endurance: 36,
     Gaited: 54,

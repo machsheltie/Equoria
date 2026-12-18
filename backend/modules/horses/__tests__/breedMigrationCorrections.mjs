@@ -209,9 +209,11 @@ export const correctingMigrations = {
  * Add an entry here when a breed is removed (see the removal checks in
  * breedMigrationSeedParity.test.mjs).
  *   Part-Arabian: Q-DESK-943, 2026-12-18, Equoria-gf764.
+ *   Oberlander Horse: Q-DESK-945 C, 2026-12-18, Equoria-ibzte.
  */
 export const removedBreeds = {
   'Part-Arabian': '20261221870000_remove_part_arabian_breed',
+  'Oberlander Horse': '20261221890000_remove_oberlander_horse_breed',
 };
 
 /** Breed name -> its correcting migration directories, oldest first (the order they run in). */

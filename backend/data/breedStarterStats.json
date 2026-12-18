@@ -9197,48 +9197,6 @@
       "std": 4.4
     }
   },
-  "Oberlander Horse": {
-    "precision": {
-      "mean": 13.4,
-      "std": 4.4
-    },
-    "strength": {
-      "mean": 17.4,
-      "std": 4.4
-    },
-    "speed": {
-      "mean": 13.4,
-      "std": 4.4
-    },
-    "agility": {
-      "mean": 14.4,
-      "std": 4.4
-    },
-    "intelligence": {
-      "mean": 17.4,
-      "std": 4.4
-    },
-    "stamina": {
-      "mean": 17.4,
-      "std": 4.4
-    },
-    "balance": {
-      "mean": 17.4,
-      "std": 4.4
-    },
-    "flexibility": {
-      "mean": 14.4,
-      "std": 4.4
-    },
-    "obedience": {
-      "mean": 17.4,
-      "std": 4.4
-    },
-    "focus": {
-      "mean": 17.4,
-      "std": 4.4
-    }
-  },
   "Ogaden": {
     "precision": {
       "mean": 13.8,

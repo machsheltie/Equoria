@@ -139,15 +139,18 @@ describe('breed insert migrations carry the seed data (Codex 1214a)', () => {
     expect(mismatches).toEqual([]);
   });
 
-  it('a removed breed has no seed file, an earlier insert, and a later guarded delete (Q-DESK-943)', () => {
+  it('a removed breed has no seed file, an earlier insert, and a later guarded delete (Q-DESK-943, Q-DESK-945)', () => {
     const problems = [];
+    // Breeds whose row came from the base seed load, not from an insert migration, so there is no
+    // insert to order the removal after (Oberlander Horse, Equoria-ibzte).
+    const createdBySeedLoad = new Set(['Oberlander Horse']);
     expect(Object.keys(removedBreeds).length).toBeGreaterThan(0);
     for (const [name, removalDir] of Object.entries(removedBreeds)) {
       if (seedRows.has(name)) {
         problems.push(`${name} is removed but still has a seed file`);
       }
       const insert = allInserts.find(candidate => candidate.name === name);
-      if (!insert) {
+      if (!insert && !createdBySeedLoad.has(name)) {
         problems.push(`${name} has no insert migration`);
       }
       const removal = migrations.find(candidate => candidate.dir === removalDir);
