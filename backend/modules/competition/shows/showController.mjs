@@ -52,7 +52,18 @@ export async function createShow(req, res) {
       return res.status(401).json({ success: false, message: 'Authentication required' });
     }
 
-    const { name, discipline, level, entryFee = 0, description } = req.body;
+    const { name, discipline, level, entryFee = 0, description, showType } = req.body;
+
+    // Equoria-3s28k (Q-DESK-487): only the game's seasonal events and clubs create Parades.
+    // A player's show is never one, so a request for one is refused, not quietly turned into
+    // a ridden show.
+    if (typeof showType === 'string' && showType.trim().toLowerCase() === 'parade') {
+      return res.status(403).json({
+        success: false,
+        code: 'paradesNotPlayerHosted',
+        message: 'Parades are held by the seasonal events and by clubs, not by players.',
+      });
+    }
 
     if (!name || typeof name !== 'string' || name.trim().length < 2) {
       return res

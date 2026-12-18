@@ -28,6 +28,7 @@ import { lockClubRowTx, refundUnpaidPrizeShareToPayerInTx } from './clubShowServ
 import {
   claimUnsettledPlacementTx,
   clearStagedOrdering,
+  completeClaimedShow,
   completeUnenteredShow,
   findPartiallySettledShowIds,
   payoutUserIds,
@@ -464,12 +465,9 @@ async function settleClaimedRiddenShow(show, claimedOrdering, { now, scoreRng, s
   // @@unique([showId, horseId]) result guard backstops any bypass. stagedOrdering
   // outlives the payout phase: a show that ends with it still set is half-settled
   // and recoverPartiallySettledShow finishes it (Equoria-cmw85.2).
-  await prisma.show.update({
-    where: { id: show.id },
-    data: { status: 'completed', executedAt: now, claimedAt: null },
-  });
+  const live = await completeClaimedShow(show, now);
 
-  const failures = await payOutPlacements(show, stagedOrdering, new Set(), { now, statGainRng });
+  const failures = await payOutPlacements(live, stagedOrdering, new Set(), { now, statGainRng });
 
   const failedNote = failures.length > 0 ? `, ${failures.length} failed to settle` : '';
   logger.info(

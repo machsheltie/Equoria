@@ -18,9 +18,13 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-import { calculatePlacedPrize, paidPlaceCount } from '../rules/competitionRewards.mjs';
+import {
+  calculateParadePrize,
+  calculatePlacedPrize,
+  paidPlaceCount,
+} from '../rules/competitionRewards.mjs';
 import { stagedRankingProblem } from '../rules/stagedRanking.mjs';
-import { lockUserRowsTx } from './showEscrowTx.mjs';
+import { lockUserRowsTx, moveGameParadeFeesToPotInTx } from './showEscrowTx.mjs';
 import {
   lockClubRowTx,
   lockShowCreatorRowsTx,
@@ -141,7 +145,13 @@ export async function getSettledShowIds(showIds, { client = prisma } = {}) {
  */
 export function planPlacementPayouts(show, stagedOrdering, settledHorseIds) {
   const totalPrize = Math.max(0, show.prize);
-  const prizeFor = placement => calculatePlacedPrize(totalPrize, placement, stagedOrdering.length);
+  // A Parade pays its whole pot to the horses that placed, whatever the field (Q-DESK-525,
+  // Q-DESK-551): a short field shares it in 50:30:20 proportions and nothing goes back.
+  const isParade = show.showType === 'parade';
+  const prizeFor = placement =>
+    isParade
+      ? calculateParadePrize(totalPrize, placement, stagedOrdering.length)
+      : calculatePlacedPrize(totalPrize, placement, stagedOrdering.length);
 
   const pending = stagedOrdering
     .filter(staged => !settledHorseIds.has(staged.horseId))
@@ -152,6 +162,7 @@ export function planPlacementPayouts(show, stagedOrdering, settledHorseIds) {
   const pendingTotal = pending.reduce((sum, p) => sum + p.prize, 0);
   const winnerPending = pending.some(p => p.staged.placement === 1);
   const unpaidPrizeShare =
+    !isParade &&
     stagedOrdering.length < paidPlaceCount &&
     winnerPending &&
     show.prizeEscrow >= totalPrize - paidSoFar
@@ -269,6 +280,34 @@ export async function completeUnenteredShow(show, now) {
     await settleUnenteredShowPrizeInTx(tx, show.id);
   });
   await clearStagedOrdering(show.id);
+}
+
+/**
+ * Mark a claimed show 'completed' before its entries are paid (Equoria-koodu). A game-run
+ * Parade's entry fees become its prize pot in the same transaction (Q-DESK-487, design P-24;
+ * moveGameParadeFeesToPotInTx), and the show handed back carries that pot so the payout plan
+ * sees it. Any other show is returned as it was.
+ *
+ * @param {{ id: number }} show
+ * @param {Date} now
+ * @returns {Promise<object>} the show to pay out
+ */
+export async function completeClaimedShow(show, now) {
+  return prisma.$transaction(async tx => {
+    const pot = await moveGameParadeFeesToPotInTx(tx, show.id);
+    await tx.show.update({
+      where: { id: show.id },
+      data: { status: 'completed', executedAt: now, claimedAt: null },
+    });
+    if (pot === 0) {
+      return show;
+    }
+    const { prize, prizeEscrow, feeEscrow } = await tx.show.findUnique({
+      where: { id: show.id },
+      select: { prize: true, prizeEscrow: true, feeEscrow: true },
+    });
+    return { ...show, prize, prizeEscrow, feeEscrow };
+  });
 }
 
 /**

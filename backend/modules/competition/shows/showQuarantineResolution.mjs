@@ -40,8 +40,13 @@ import {
   takeJobBarrierSharedTx,
 } from '../../staff/index.mjs';
 import { systemAccountBurn, systemAccountShowEscrow } from '../../economy/index.mjs';
-import { lockUserRowsTx, settleShowFeeEscrowInTx } from './showEscrowTx.mjs';
+import {
+  lockUserRowsTx,
+  moveGameParadeFeesToPotInTx,
+  settleShowFeeEscrowInTx,
+} from './showEscrowTx.mjs';
 import { lockClubRowTx, refundUnpaidPrizeShareToPayerInTx } from './clubShowService.mjs';
+import { isGameRunParade } from '../rules/competitionRewards.mjs';
 import { announceSettledEntry, settleEntryInTx } from './showExecutionService.mjs';
 import { scoreOrdering, scoringHorseSelect } from './showOrdering.mjs';
 import {
@@ -91,12 +96,31 @@ export async function loadQuarantinedShow(client, showId) {
 }
 
 /**
+ * A game-run Parade that has not yet paid anyone still holds its fees in feeEscrow; its pot
+ * is those fees (Q-DESK-487, P-24). The plan reads the show as it will stand once the
+ * settlement has moved them (moveGameParadeFeesToPotInTx), so the placings, the digest and
+ * the test run all see the same pot.
+ */
+function withGameParadePot(show) {
+  if (!isGameRunParade(show) || !(show.feeEscrow > 0)) {
+    return show;
+  }
+  return {
+    ...show,
+    prize: show.prize + show.feeEscrow,
+    prizeEscrow: show.prizeEscrow + show.feeEscrow,
+    feeEscrow: 0,
+  };
+}
+
+/**
  * What settling this show would do, from the show as read. Pure over its input.
  *
  * @returns {{ kind: string, ordering: Array|null, pending: Array<{ staged: object, prize: number }>,
  *   unpaidPrizeShare: number, prizeRefund: number, feesToCreator: number }}
  */
-export function planQuarantinedSettlement(show) {
+export function planQuarantinedSettlement(liveShow) {
+  const show = withGameParadePot(liveShow);
   const results = show.competitionResults ?? [];
   const kind = show.executedAt || results.length > 0 ? 'halfSettled' : 'unexecuted';
   const base = { kind, prizeRefund: 0, feesToCreator: show.feeEscrow };
@@ -270,6 +294,8 @@ async function settleQuarantinedInTx(
     throw refusal('This show was already run', 409, 'showNotQuarantined');
   }
   await lockHorseAndAccountRows(tx, plan);
+  // The pot the plan was made for (withGameParadePot): the fees move in once the show is claimed.
+  await moveGameParadeFeesToPotInTx(tx, showId);
   const coinsBefore = await countCoins(tx, userIds, live);
 
   // Equoria-law5w: what each placing was really paid (escrow only).

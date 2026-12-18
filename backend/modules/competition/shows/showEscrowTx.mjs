@@ -21,6 +21,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { checkEntryEligibility } from '../services/entryEligibility.mjs';
+import { isGameRunParade } from '../rules/competitionRewards.mjs';
 import {
   systemAccountShowEscrow,
   systemAccountBurn,
@@ -216,6 +217,42 @@ export function enterShowTx(
     ),
     { message: busyMessage },
   );
+}
+
+/**
+ * A game-run Parade pays out 100% of its entry fees to the top three, 50/30/20
+ * (Q-DESK-487, design P-24). Once its entries are final, the fees held for it become its
+ * prize pot: they move from feeEscrow to prize and prizeEscrow, so the ordinary placement
+ * payout takes them from the show's escrow and nothing is left to settle to a host (there is
+ * none) or to burn. The coins stay in SystemAccount[showEscrow]; only the show's own columns
+ * change. Runs inside the caller's transaction, takes the show row lock, and moves only what
+ * feeEscrow still holds, so a second call moves nothing.
+ *
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @param {number} showId
+ * @returns {Promise<number>} the coins moved into the pot
+ */
+export async function moveGameParadeFeesToPotInTx(tx, showId) {
+  const rows = await tx.$queryRaw`
+    SELECT "feeEscrow", "showType", "createdByUserId", "createdByClubId"
+    FROM "shows" WHERE "id" = ${showId} FOR NO KEY UPDATE`;
+  const show = rows[0];
+  if (!show || !isGameRunParade(show)) {
+    return 0;
+  }
+  const fees = Number(show.feeEscrow);
+  if (!(fees > 0)) {
+    return 0;
+  }
+  const moved = await tx.show.updateMany({
+    where: { id: showId, feeEscrow: { gte: fees } },
+    data: {
+      feeEscrow: { decrement: fees },
+      prize: { increment: fees },
+      prizeEscrow: { increment: fees },
+    },
+  });
+  return moved.count === 1 ? fees : 0;
 }
 
 /**

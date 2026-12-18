@@ -84,6 +84,10 @@
   ],
   "exclusiveWithoutAllRowJob": [
     {
+      "file": "backend/modules/competition/__tests__/paradeCreation.integration.test.mjs",
+      "reason": "The file asserts the game-wide show escrow and burn balances (SystemAccounts every show pays into), so another file paying into them at the same moment breaks the count; it runs no all-row job and is exclusive only so no other file changes those balances while it runs (Equoria-3s28k)."
+    },
+    {
       "file": "backend/modules/competition/__tests__/clubShowTreasury.integration.test.mjs",
       "reason": "The file asserts the game-wide show escrow balance (a SystemAccount every show pays into), so another file paying into that escrow at the same moment breaks the count; it runs no all-row job and is exclusive only so no other file changes that balance while it runs (Equoria-qh81m)."
     },
@@ -543,6 +547,11 @@
       "reason": "paradeOrderingFromInputs(...): scores and ranks the inputs handed; no writes."
     },
     {
+      "name": "completeClaimedShow",
+      "files": ["backend/modules/competition/shows/showSettlementRecovery.mjs"],
+      "reason": "completeClaimedShow(show, now): marks the one claimed show completed and, for a game-run Parade, moves its held fees into its prize columns; writes only that show's row."
+    },
+    {
       "name": "completeUnenteredShow",
       "files": ["backend/modules/competition/shows/showSettlementRecovery.mjs"],
       "reason": "completeUnenteredShow(show, now): completes the one claimed show nobody entered and refunds its prize escrow to its creator or club; writes only that show's rows."
@@ -556,6 +565,11 @@
       "name": "settleShowFeeEscrow",
       "files": ["backend/modules/competition/shows/showEscrowTx.mjs"],
       "reason": "settleShowFeeEscrow(showId): settles the one show's fee escrow."
+    },
+    {
+      "name": "moveGameParadeFeesToPotInTx",
+      "files": ["backend/modules/competition/shows/showEscrowTx.mjs"],
+      "reason": "moveGameParadeFeesToPotInTx(tx, showId): moves the one game-run Parade's held fees into its own prize columns; writes only that show's row."
     },
     {
       "name": "settleShowFeeEscrowInTx",

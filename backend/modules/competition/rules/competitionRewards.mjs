@@ -19,6 +19,42 @@ export function calculatePlacedPrize(totalPrize, placement, entrantCount) {
 }
 
 /**
+ * Coins owed to a staged placing of a Parade (Q-DESK-525 and Q-DESK-551, design
+ * P-24a, P-24b, P-25d). The whole pot is always paid: with three or more horses
+ * the shares are 50/30/20; with two the placed horses split it 50:30 (62.5% and
+ * 37.5%); one horse takes all of it. Each share below first place rounds down
+ * and the coins left over go to the winner. Nothing goes back to anyone.
+ */
+export function calculateParadePrize(totalPrize, placement, entrantCount) {
+  const placed = Math.min(entrantCount, paidPlaceCount);
+  if (!(placement >= 1) || placement > placed) {
+    return 0;
+  }
+  // Whole-number weights keep every division exact (0.3 is not).
+  const weights = [50, 30, 20].slice(0, placed);
+  const weightSum = weights.reduce((sum, w) => sum + w, 0);
+  const floorShare = place => Math.floor((totalPrize * weights[place - 1]) / weightSum);
+  if (placement > 1) {
+    return floorShare(placement);
+  }
+  let rest = totalPrize;
+  for (let place = 2; place <= placed; place += 1) {
+    rest -= floorShare(place);
+  }
+  return rest;
+}
+
+/**
+ * True for a Parade the game itself runs (a seasonal event's): it has no host and no club.
+ * Its pot is the entry fees (Q-DESK-487, design P-24).
+ *
+ * @param {{ showType?: string, createdByUserId?: string|null, createdByClubId?: number|null }} show
+ */
+export function isGameRunParade(show) {
+  return show.showType === 'parade' && !show.createdByUserId && !show.createdByClubId;
+}
+
+/**
  * Calculate the prize for a placing in a field of the given size.
  * @param {number} totalPrizePool - Total prize money available
  * @param {number} placement - Horse's placement (1st, 2nd, 3rd, etc.)

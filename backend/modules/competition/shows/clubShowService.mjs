@@ -28,9 +28,13 @@
  * (creation); the Club row before the show row on every return, so a creation
  * and a return never take them crosswise.
  *
- * Not built here (owned elsewhere): the officer's create-show screen and route
- * and how a club show's entry fees and a short field are paid out (P-25c..e,
- * Equoria-3s28k for club Parades); the owner-only cancel itself (Equoria-mm47a).
+ * A club Parade (Equoria-3s28k, Q-DESK-487) is a club show with showType 'parade': the
+ * same automatic prize from the treasury, the same entry fees into the treasury
+ * (Q-DESK-820), and a short field shares the whole prize 50:30:20 with nothing returned
+ * (Q-DESK-551, planPlacementPayouts).
+ *
+ * Not built here (owned elsewhere): the officer's create-show screen; the owner-only
+ * cancel itself (Equoria-mm47a).
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -72,6 +76,9 @@ export class ClubShowRefusal extends Error {
 /** Club roles that may create a club show (P-25). */
 const creatorRoles = new Set(['president', 'officer']);
 
+/** The show types a club may create: a ridden show or a Parade (Q-DESK-487). */
+const clubShowTypes = new Set(['ridden', 'parade']);
+
 /**
  * Lock a club's row (FOR NO KEY UPDATE, as the other money paths take theirs).
  * No-op for a null id. Returns false when the club no longer exists.
@@ -89,7 +96,14 @@ export async function lockClubRowTx(tx, clubId) {
 }
 
 /** The inputs createClubShow accepts, checked before any database work. */
-function readCreateInput({ name, discipline, level, entryFee = 0, kind = 'regular' }) {
+function readCreateInput({
+  name,
+  discipline,
+  level,
+  entryFee = 0,
+  kind = 'regular',
+  showType = 'ridden',
+}) {
   if (!name || typeof name !== 'string' || name.trim().length < 2) {
     throw new ClubShowRefusal('invalidClubShow', 'Show name must be at least 2 characters');
   }
@@ -101,6 +115,10 @@ function readCreateInput({ name, discipline, level, entryFee = 0, kind = 'regula
   }
   if (!isClubShowKind(kind)) {
     throw new ClubShowRefusal('invalidClubShow', 'Unknown club show');
+  }
+  // A club hosts ridden shows and Parades (Q-DESK-487); every other type stays as it was.
+  if (!clubShowTypes.has(showType)) {
+    throw new ClubShowRefusal('invalidClubShow', 'A club can hold a show or a Parade');
   }
   let levelMin = 1;
   let levelMax = 999;
@@ -114,7 +132,7 @@ function readCreateInput({ name, discipline, level, entryFee = 0, kind = 'regula
     levelMin = level;
     levelMax = level;
   }
-  return { name: name.trim(), discipline, entryFee, kind, levelMin, levelMax };
+  return { name: name.trim(), discipline, entryFee, kind, showType, levelMin, levelMax };
 }
 
 /** The club's shows that have not finished running (a cancelled show never runs, so is never running). */
@@ -179,7 +197,8 @@ async function checkSpecialShowTx(tx, clubId, kind, now) {
  * timing rule refuses it, or the treasury cannot cover the prize.
  *
  * @param {{ clubId: number, userId: string, name: string, discipline: string,
- *   level?: number, entryFee?: number, kind?: string, description?: string }} input
+ *   level?: number, entryFee?: number, kind?: string, showType?: 'ridden'|'parade',
+ *   description?: string }} input
  * @param {{ now?: Date }} [options]
  * @returns {Promise<object>} the created show
  */
@@ -250,6 +269,7 @@ export async function createClubShow(input, { now = new Date() } = {}) {
           createdAt: now,
           createdByClubId: clubId,
           clubShowKind: show.kind,
+          showType: show.showType,
           prizeEscrow: prize,
           feeEscrow: 0,
         },

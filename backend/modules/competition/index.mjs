@@ -56,3 +56,6 @@ export { recordShowFailure } from './shows/showFailureLog.mjs';
 // Equoria-mm47a (Q-DESK-801): the owner's one cancel of a show that has not run, behind the
 // owner-only admin route.
 export { cancelShowByOwner, ShowCancelRefusal } from './shows/showCancelService.mjs';
+// Equoria-3s28k (Q-DESK-487): the game's own Parades of a month's seasonal event, for the
+// seasonal scheduler to call; no player route reaches it.
+export { createEventParade, EventParadeRefusal } from './shows/eventParadeService.mjs';
