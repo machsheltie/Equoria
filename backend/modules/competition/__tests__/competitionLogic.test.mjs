@@ -256,8 +256,9 @@ describe('calculateStatGain', () => {
         expect(result).toHaveProperty('stat');
         expect(result).toHaveProperty('amount', 1);
         // Owner ruling R8 (2026-10-15) + C6: the bible's discipline table (23 then; Pleasure Driving made 24 on 2026-10-21) (Equoria-576c0 B3).
-        // Old contract: Racing stats speed / stamina / intelligence. New: Focus is tertiary (C6).
-        expect(['speed', 'stamina', 'focus']).toContain(result.stat);
+        // Old contract: Racing stats speed / stamina / focus. New ruling (Q-DESK-948 A /
+        // CHAT-1208-TEN-STAT, 2026-12-08): Racing is speed / stamina / strength.
+        expect(['speed', 'stamina', 'strength']).toContain(result.stat);
         gotGain = true;
         break;
       }
@@ -344,8 +345,12 @@ describe('calculateHorseLevel — exact levels', () => {
       epigeneticModifiers: { positive: ['fast', 'athletic', 'focused', 'brave', 'resilient'], negative: [] },
       disciplineScores: { Racing: 200 },
     };
-    // Base 100 + legacy 25 + affinity 25 + training 200 = 350 -> level 8
-    expect(calculateHorseLevel(horse, 'Racing')).toBeGreaterThanOrEqual(7);
+    // Old contract: the three stats averaged equally, 100 + trait terms + 200
+    // training, level 7 or more. New ruling (Q-DESK-948 A / CHAT-1208-TEN-STAT):
+    // Racing is speed 50 / stamina 30 / strength 20, traits add nothing, and this
+    // horse has no strength: 0.5*100 + 0.3*100 + 0.2*0 = 80; training +200 = 280;
+    // level = floor(280 / 50) + 1 = 6.
+    expect(calculateHorseLevel(horse, 'Racing')).toBe(6);
   });
 });
 
@@ -379,7 +384,9 @@ describe('calculateStatGain — deterministic rolls', () => {
     const statGain = calculateStatGain(1, 'Racing');
     expect(statGain).not.toBeNull();
     expect(statGain.amount).toBe(1);
-    expect(['speed', 'stamina', 'focus']).toContain(statGain.stat);
+    // Old contract: Racing speed / stamina / focus. New ruling (Q-DESK-948 A /
+    // CHAT-1208-TEN-STAT, 2026-12-08): Racing is speed / stamina / strength.
+    expect(['speed', 'stamina', 'strength']).toContain(statGain.stat);
   });
 
   it('awards nothing to 1st, 2nd or 3rd place when the roll fails', () => {
@@ -416,10 +423,13 @@ describe('discipline roster and stat triples', () => {
   });
 
   // Owner ruling R8 (2026-10-15) + C6: the bible's discipline table.
+  // Old contract: Racing speed/stamina/focus, Dressage precision/focus/obedience,
+  // Western Pleasure focus/obedience/intelligence. New ruling (Q-DESK-948 A /
+  // CHAT-1208-TEN-STAT, 2026-12-08): the approved 24-discipline ten-stat 50/30/20 table.
   it('gives each discipline the bible stat triple', () => {
-    expect(getDisciplineConfig('Racing').stats).toEqual(['speed', 'stamina', 'focus']);
-    expect(getDisciplineConfig('Dressage').stats).toEqual(['precision', 'focus', 'obedience']);
-    expect(getDisciplineConfig('Western Pleasure').stats).toEqual(['focus', 'obedience', 'intelligence']);
+    expect(getDisciplineConfig('Racing').stats).toEqual(['speed', 'stamina', 'strength']);
+    expect(getDisciplineConfig('Dressage').stats).toEqual(['precision', 'flexibility', 'obedience']);
+    expect(getDisciplineConfig('Western Pleasure').stats).toEqual(['focus', 'obedience', 'precision']);
     expect(getDisciplineConfig('Gaited').stats).toEqual(['flexibility', 'balance', 'obedience']);
   });
 });

@@ -135,13 +135,17 @@ describe('one discipline level for a horse (Equoria-n56bt)', () => {
       const res = await get(`/api/v1/competition/show/${showByDiscipline.get(discipline).id}/entries`);
       return res.body.entries.find(e => e.horseId === horse.id).level;
     };
-    // Dressage: 0.5*90 + 0.3*40 + 0.2*30 = 63; trained +30; Dressage saddle +5
-    // and All Purpose bridle +2 -> 100, level 3. (Equal average + training
-    // without tack read 83, level 2.)
-    expect(await field('Dressage')).toBe(3);
-    // Racing: 0.5*40 + 0.3*45 + 0.2*40 = 41.5; trained +5; All Purpose bridle
-    // +2 (the Dressage saddle scores 0 here) -> 48.5, rounds to 49, level 1.
-    // (The trait bonus counted twice used to lift it to level 2.)
+    // Old contract (before Equoria-10u77.3): Dressage weighted precision 50 /
+    // focus 30 / obedience 20, which read 63 + 30 training + 7 tack = 100, level 3.
+    // New ruling (Q-DESK-948 A / CHAT-1208-TEN-STAT): Dressage is precision 50 /
+    // flexibility 30 / obedience 20: 0.5*90 + 0.3*35 + 0.2*30 = 61.5; trained +30;
+    // Dressage saddle +5 and All Purpose bridle +2 -> 98.5, rounds to 99, level 2.
+    expect(await field('Dressage')).toBe(2);
+    // Old contract: Racing weighted speed/stamina/focus (0.5*40 + 0.3*45 + 0.2*40
+    // = 41.5). New ruling: Racing is speed 50 / stamina 30 / strength 20, and the
+    // fixture horse has strength 0: 0.5*40 + 0.3*45 + 0.2*0 = 33.5; trained +5;
+    // All Purpose bridle +2 (the Dressage saddle scores 0 here) -> 40.5, rounds
+    // to 41, level 1. (The trait bonus counted twice used to lift it to level 2.)
     expect(await field('Racing')).toBe(1);
   });
 });
