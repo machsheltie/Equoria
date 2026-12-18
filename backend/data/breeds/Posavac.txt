@@ -78,12 +78,12 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "E/E": 0.35
     },
     "A_Agouti": {
-      "a/a": 0.2,
-      "A/a": 0.36,
+      "a/a": 0.1375,
+      "A/a": 0.41,
       "A/A": 0.224,
       "A/At": 0.112,
       "At/At": 0.014,
-      "At/a": 0.09
+      "At/a": 0.1025
     },
     "Cr_Cream": {
       "n/n": 1
@@ -100,8 +100,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n": 1
     },
     "G_Gray": {
-      "g/g": 0.9,
-      "G/g": 0.1
+      "g/g": 0.95,
+      "G/g": 0.05
     },
     "Rn_Roan": {
       "rn/rn": 0.96,
@@ -166,7 +166,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 541, "status": "derived"},
+    "bayBlackDistribution": {"value": 539, "status": "derived"},
     "sooty": {"value": 408, "status": "derived"},
     "pangare": {"value": 359, "status": "derived"},
     "flaxen": {"value": 396, "status": "derived"}
