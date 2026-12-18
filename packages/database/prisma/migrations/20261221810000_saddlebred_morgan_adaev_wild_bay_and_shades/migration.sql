@@ -14,6 +14,8 @@
 -- Existing horses keep their coats; only the breed profile used for new horses changes. A row with no profile
 -- object, or a database without the breed, is left alone (seeding then reads backend/data/breeds/<breed>.txt).
 
+BEGIN;
+
 UPDATE "breeds" AS b
 SET "breedGeneticProfile" = jsonb_set(jsonb_set(jsonb_set(jsonb_set(b."breedGeneticProfile", '{allowedAlleles,A_Agouti}', '["a/a","A/a","A/A","A/At","At/At","At/a","A+/A+","A+/A","A+/a"]'::jsonb), '{alleleWeights,A_Agouti}', '{"a/a":0.2556,"A/a":0.3529,"A/A":0.2098,"A/At":0.0343,"At/At":0.0095,"At/a":0.0916,"A+/A+":0.002,"A+/A":0.012,"A+/a":0.0323}'::jsonb), '{appearanceTendencyMeans,bayBlackDistribution}', '{"value":512,"status":"derived"}'::jsonb), '{shadeBias}', COALESCE(b."breedGeneticProfile" -> 'shadeBias', '{}'::jsonb) || '{"Bay":{"light":0.143,"standard":0.143,"dark":0.143,"blood":0.143,"copper":0.143,"wild":0.143,"honey":0.143},"Chestnut":{"light":0.2,"medium":0.2,"dark":0.2,"golden":0.2,"standard":0.2},"Palomino":{"light":0.167,"golden":0.167,"classic":0.167,"dark":0.167,"chocolate":0.167,"isabella":0.167},"Buckskin":{"cream":0.25,"golden":0.25,"burnished":0.25,"copper":0.25}}'::jsonb)
 WHERE b."name" = 'American Saddlebred'
@@ -28,3 +30,5 @@ UPDATE "breeds" AS b
 SET "breedGeneticProfile" = jsonb_set(jsonb_set(jsonb_set(jsonb_set(b."breedGeneticProfile", '{allowedAlleles,A_Agouti}', '["a/a","A/a","A/A","A/At","At/At","At/a","A+/A+","A+/A","A+/a"]'::jsonb), '{alleleWeights,A_Agouti}', '{"a/a":0.2385,"A/a":0.3433,"A/A":0.1831,"A/At":0.0916,"At/At":0.0114,"At/a":0.0858,"A+/A+":0.002,"A+/A":0.012,"A+/a":0.0323}'::jsonb), '{appearanceTendencyMeans,bayBlackDistribution}', '{"value":522,"status":"derived"}'::jsonb), '{shadeBias}', COALESCE(b."breedGeneticProfile" -> 'shadeBias', '{}'::jsonb) || '{"Bay":{"light":0.143,"standard":0.143,"dark":0.143,"honey":0.143,"copper":0.143,"blood":0.143,"wild":0.143},"Chestnut":{"light":0.2,"medium":0.2,"dark":0.2,"golden":0.2,"standard":0.2},"Palomino":{"pale":0.167,"golden":0.167,"copper":0.167,"classic":0.167,"chocolate":0.167,"isabella":0.167},"Buckskin":{"cream":0.25,"golden":0.25,"burnished":0.25,"copper":0.25}}'::jsonb)
 WHERE b."name" = 'Adaev'
   AND jsonb_typeof(b."breedGeneticProfile") = 'object';
+
+COMMIT;
