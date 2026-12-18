@@ -100,6 +100,55 @@ function HashMenu() {
   );
 }
 
+function SelfNavigatingSpotlightAndMenu() {
+  const navigate = useNavigate();
+  const [spot, setSpot] = React.useState(false);
+  const [menu, setMenu] = React.useState(false);
+  return (
+    <>
+      <button onClick={() => setSpot(true)}>open spotlight</button>
+      <button onClick={() => setMenu(true)}>open menu</button>
+      <Popup open={spot} label="spotlight">
+        <button onClick={() => navigate('/b-step')}>next step</button>
+      </Popup>
+      <Popup open={menu} label="menu">
+        <button
+          onClick={() => {
+            navigate('/c-go');
+            setMenu(false);
+          }}
+        >
+          menu link
+        </button>
+      </Popup>
+    </>
+  );
+}
+
+function LowerClosesFirst() {
+  const navigate = useNavigate();
+  const [lower, setLower] = React.useState(false);
+  const [upper, setUpper] = React.useState(false);
+  return (
+    <>
+      <button onClick={() => setLower(true)}>open lower</button>
+      <button onClick={() => setUpper(true)}>open upper</button>
+      <button onClick={() => setLower(false)}>close lower</button>
+      <Popup open={lower} label="lower" />
+      <Popup open={upper} label="upper">
+        <button
+          onClick={() => {
+            navigate('/d-go');
+            setUpper(false);
+          }}
+        >
+          upper link
+        </button>
+      </Popup>
+    </>
+  );
+}
+
 afterEach(() => window.history.replaceState(null, '', '/'));
 
 describe('useBackClosesDialog — stacked pop-ups and split ticks', () => {
@@ -184,5 +233,70 @@ describe('useBackClosesDialog — stacked pop-ups and split ticks', () => {
     await settle();
     expect(window.location.hash).toBe('#section');
     expect(screen.getByTestId('where')).toHaveTextContent('/hub-h#section');
+  });
+
+  it('a pop-up that navigates itself and stays open does not make a later menu link step back too far', async () => {
+    window.history.pushState(null, '', '/prev-t');
+    window.history.pushState(null, '', '/hub-t');
+    const lengthBefore = window.history.length;
+    const user = userEvent.setup();
+    render(
+      <BrowserRouter>
+        <Where />
+        <SelfNavigatingSpotlightAndMenu />
+      </BrowserRouter>
+    );
+    await user.click(screen.getByText('open spotlight'));
+    await screen.findByRole('dialog', { name: 'spotlight' });
+    await waitFor(() => expect(hasMarker()).toBe(true));
+    await user.click(screen.getByText('next step'));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/b-step'));
+    await user.click(screen.getByText('open menu'));
+    await screen.findByRole('dialog', { name: 'menu' });
+    await settle();
+    await user.click(screen.getByText('menu link'));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/c-go'));
+    await settle();
+    expect(hasMarker()).toBe(false);
+    expect(window.history.length).toBe(lengthBefore + 2);
+
+    await travel(() => window.history.back());
+    expect(window.location.pathname).toBe('/b-step');
+    await travel(() => window.history.back());
+    expect(window.location.pathname).toBe('/hub-t');
+  });
+
+  it('the lower pop-up closed first while the upper stays open: a link from the upper leaves no marker behind', async () => {
+    window.history.pushState(null, '', '/prev-l');
+    window.history.pushState(null, '', '/hub-l');
+    const lengthBefore = window.history.length;
+    const user = userEvent.setup();
+    render(
+      <BrowserRouter>
+        <Where />
+        <LowerClosesFirst />
+      </BrowserRouter>
+    );
+    await user.click(screen.getByText('open lower'));
+    await screen.findByRole('dialog', { name: 'lower' });
+    await waitFor(() => expect(hasMarker()).toBe(true));
+    await user.click(screen.getByText('open upper'));
+    await screen.findByRole('dialog', { name: 'upper' });
+    await settle();
+    await user.click(screen.getByText('close lower'));
+    await settle();
+    await user.click(screen.getByText('upper link'));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/d-go'));
+    await settle();
+    expect(hasMarker()).toBe(false);
+    expect(window.history.length).toBe(lengthBefore + 1);
+
+    await travel(() => window.history.back());
+    expect(window.location.pathname).toBe('/hub-l');
+    await travel(() => window.history.forward());
+    expect(window.location.pathname).toBe('/d-go');
+    await travel(() => window.history.back());
+    await travel(() => window.history.back());
+    expect(window.location.pathname).toBe('/prev-l');
   });
 });

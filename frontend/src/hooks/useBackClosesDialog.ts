@@ -27,6 +27,9 @@ let listening = false;
 // Entries whose pop-up closed but whose history.back() is still waiting one
 // tick: a navigation in that tick still counts them as the entries to drop.
 const pendingRemovals = new Map<number, number>();
+// Marked entries still in history whose pop-up already closed (the lower of two
+// pop-ups closed first). A later navigation must still step past them.
+const deadEntries = new Set<number>();
 // history.state survives a refresh, so a marker must say which page load wrote
 // it. Anything not written by this load is a plain entry to us.
 const loadId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -50,6 +53,7 @@ function currentOwnId(): number | undefined {
 // navigation). Entries from an earlier load count as plain entries.
 function onPopState() {
   const landed = currentOwnId();
+  for (const n of deadEntries) if (n > (landed ?? 0)) deadEntries.delete(n);
   const above = stack.filter((e) => e.id > (landed ?? 0));
   for (const e of above.reverse()) {
     stack.splice(stack.indexOf(e), 1);
@@ -90,18 +94,26 @@ function replaceOwnEntryOnPush() {
   window.history.pushState = (state: unknown, unused: string, url?: string | URL | null) => {
     const own = (state as Record<string, unknown> | null)?.[marker] as EntryMarker | undefined;
     const id = currentOwnId();
-    if (own?.load === loadId || id === undefined) return original(state, unused, url);
+    if (own?.load === loadId) return original(state, unused, url);
+    if (id === undefined) {
+      deadEntries.clear(); // this push drops everything above the current entry
+      return original(state, unused, url);
+    }
     const owned = new Set([
       ...stack.map((e) => e.id).filter((n) => n <= id),
       ...[...pendingRemovals.keys()].filter((n) => n <= id),
+      ...[...deadEntries].filter((n) => n <= id),
     ]);
     if (!owned.has(id)) return original(state, unused, url);
     for (const [n, timer] of pendingRemovals) {
       window.clearTimeout(timer);
       pendingRemovals.delete(n);
     }
-    for (let i = stack.length - 1; i >= 0; i--)
-      if (owned.has(stack[i].id) && owned.size > 1) stack.splice(i, 1);
+    // Every owned entry is gone from history after this push or replace, so no
+    // pop-up may keep counting it (a pop-up that navigates itself and stays open
+    // would otherwise be counted again by a later menu link).
+    for (let i = stack.length - 1; i >= 0; i--) if (owned.has(stack[i].id)) stack.splice(i, 1);
+    for (const n of owned) deadEntries.delete(n);
     if (owned.size === 1) {
       window.history.replaceState(state, unused, url);
       return undefined;
@@ -147,7 +159,10 @@ export function useBackClosesDialog(open: boolean, close: () => void): void {
       const at = stack.indexOf(entry);
       if (at === -1) return; // never pushed, or Back already popped it
       stack.splice(at, 1);
-      if (currentOwnId() !== entry.id) return;
+      if (currentOwnId() !== entry.id) {
+        deadEntries.add(entry.id); // its marked entry is still in history, below another
+        return;
+      }
       // One tick later, so a navigation in the same tick can drop the entry
       // with the push instead of racing this history.back().
       pendingRemovals.set(
