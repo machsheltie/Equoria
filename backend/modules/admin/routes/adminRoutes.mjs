@@ -12,6 +12,7 @@ import { requireRole, requireStaffCheckin } from '../../../middleware/auth.mjs';
 import {
   evaluateTraits,
   getFoalDevelopment,
+  getHorsePrestigeLedger,
   getTraitDefinitions,
   getTraitRevelationAnalyticsHandler,
   manualHorseAging,
@@ -51,6 +52,8 @@ router.get('/foals/development', getFoalDevelopment);
 // ── Horses ────────────────────────────────────────────────────────────────────
 // Owner only (owner ruling q341, 2026-11-03). The Steward's Office shows them
 // under horses.age.set.
+// Equoria-eonrf: read-only Prestige ledger for audit (Owner and Admins; players never see it).
+router.get('/horses/:id/prestige-ledger', getHorsePrestigeLedger);
 router.post('/horses/age', ...ownerOnly, manualHorseAging);
 router.post('/horses/:id/set-age', ...ownerOnly, setHorseAge);
 

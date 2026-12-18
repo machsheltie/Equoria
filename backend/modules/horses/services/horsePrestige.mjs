@@ -289,3 +289,33 @@ export async function getHorsePrestigeRecord(horseId, client = prisma) {
   ]);
   return { total, byType: byType.filter(t => t.prestige > 0), shows };
 }
+
+/**
+ * One page of a horse's Prestige ledger, oldest first (Equoria-eonrf), every
+ * input and weight that made each row, for staff audit. Read-only.
+ *
+ * @param {number} horseId
+ * @param {{ limit: number, offset: number }} page
+ * @param {object} [client]
+ * @returns {Promise<{ total: number, rows: Array<object> }>}
+ */
+export async function listHorsePrestigeLedger(horseId, { limit, offset }, client = prisma) {
+  const [[count], rows] = await Promise.all([
+    client.$queryRaw`
+      SELECT COUNT(*)::int AS "total" FROM "horse_prestige_events" WHERE "horseId" = ${horseId}`,
+    client.$queryRaw`
+      SELECT e."id", e."showId", s."name" AS "showName", e."discipline", e."showType",
+             e."eventClass", e."eventLevel", e."fieldSize", e."distinctOwnerCount",
+             e."placement", e."prestigeValid", e."placementBase",
+             e."fieldWeight"::float8 AS "fieldWeight", e."levelWeight"::float8 AS "levelWeight",
+             e."eventClassWeight"::float8 AS "eventClassWeight", e."basePrestige",
+             e."repeatWinBonus", e."streakBefore", e."streakAfter", e."prestigeAwarded",
+             e."rulesVersion", e."settledAt", e."createdAt"
+      FROM "horse_prestige_events" e
+      LEFT JOIN "shows" s ON s."id" = e."showId"
+      WHERE e."horseId" = ${horseId}
+      ORDER BY e."settledAt" ASC, e."id" ASC
+      LIMIT ${limit} OFFSET ${offset}`,
+  ]);
+  return { total: count.total, rows };
+}

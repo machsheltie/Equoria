@@ -17,7 +17,7 @@
 
 import cronJobService from '../../../services/cronJobs.mjs';
 import nightlyTraitRevealJob from '../../../services/jobs/nightlyTraitRevealJob.mjs';
-import { runFoalingJob } from '../../horses/index.mjs';
+import { listHorsePrestigeLedger, runFoalingJob } from '../../horses/index.mjs';
 import { finishHorseAge, planHorseAge, writeHorseAgeTx } from '../../../utils/horseAgingSystem.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import {
@@ -337,5 +337,54 @@ export async function cancelShow(req, res, next) {
       return res.status(503).json({ success: false, code: 'serviceBusy', message: error.message });
     }
     return next(error);
+  }
+}
+
+/**
+ * GET /api/v1/admin/horses/:id/prestige-ledger?limit=&offset= (Equoria-eonrf)
+ *
+ * Read-only audit view of one horse's Prestige ledger (bible vol 14: every
+ * Prestige change is ledgered for audit and review): the rows oldest first,
+ * each with its inputs, weights and rules version. Owner and Admins through
+ * the admin router's gate; players never see it.
+ */
+export async function getHorsePrestigeLedger(req, res) {
+  try {
+    const horseId = Number(req.params.id);
+    if (
+      !/^\d+$/.test(String(req.params.id)) ||
+      !Number.isSafeInteger(horseId) ||
+      horseId <= 0 ||
+      horseId > 2147483647
+    ) {
+      return res.status(400).json({ success: false, message: 'Invalid horse ID' });
+    }
+    const limit = req.query.limit === undefined ? 50 : Number(req.query.limit);
+    const offset = req.query.offset === undefined ? 0 : Number(req.query.offset);
+    if (
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      limit > 200 ||
+      !Number.isInteger(offset) ||
+      offset < 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'limit must be 1 to 200 and offset 0 or more',
+      });
+    }
+    const horse = await prisma.horse.findUnique({ where: { id: horseId }, select: { id: true } });
+    if (!horse) {
+      return res.status(404).json({ success: false, message: 'Horse not found' });
+    }
+    const { total, rows } = await listHorsePrestigeLedger(horseId, { limit, offset });
+    return res.json({ success: true, data: { horseId, total, limit, offset, rows } });
+  } catch (error) {
+    logger.error(
+      `[adminController] GET /api/admin/horses/:id/prestige-ledger error: ${error.message}`,
+    );
+    return res
+      .status(500)
+      .json({ success: false, message: 'Failed to retrieve the Prestige ledger' });
   }
 }

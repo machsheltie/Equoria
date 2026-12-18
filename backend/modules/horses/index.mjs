@@ -95,6 +95,7 @@ export {
 // Equoria-jyf8c: the Prestige Event Ledger, written by the show settlements.
 export {
   computeHorsePrestige,
+  listHorsePrestigeLedger,
   recordClassPrestigeTx,
   recordHorsePrestigeTx,
 } from './services/horsePrestige.mjs';
