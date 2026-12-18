@@ -8,6 +8,8 @@
 -- share. Breeding keeps any non-lethal genotype whose alleles both belong to the breed, so
 -- this file lists what starting horses roll, not what a foal can inherit. Seal brown (Q-DESK-672,
 -- Equoria-2raf5): 20% of the A copies are At, so the bay 20 includes seal brown; a/a stays 0.8.
+-- White markings (Equoria-9yhal, Q-DESK-947 A): the 1896 manual names a blaze and variable white on the legs as the old horse's
+-- marks, so one small step up: blaze 0.05 -> 0.10 (none 0.55 -> 0.50) and the per-leg chance 0.25 -> 0.30; the leg type mix stays.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Old English Black', 'Pleasure Driving', $json${
   "allowedAlleles": {
@@ -54,8 +56,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.55, "star": 0.20, "strip": 0.12, "blaze": 0.05, "snip": 0.08},
-    "legsGeneralProbability": 0.25,
+    "face": {"none": 0.50, "star": 0.20, "strip": 0.12, "blaze": 0.10, "snip": 0.08},
+    "legsGeneralProbability": 0.30,
     "legSpecificProbabilities": {
       "coronet": 0.40, "pastern": 0.30, "sock": 0.18, "stocking": 0.12
     },
