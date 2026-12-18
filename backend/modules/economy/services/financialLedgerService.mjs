@@ -492,15 +492,45 @@ export async function getTransactionsForUser(
   const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
   const safePageSize = clampLimit(pageSize);
   // Equoria-qyhir: the history is the player's side of each move, once.
-  const hiddenIds = await pairedGameSideRowIds(userId);
-  const where = hiddenIds.length > 0 ? { userId, id: { notIn: hiddenIds } } : { userId };
+  // Equoria-fbb96: the hidden ids stay in memory and are skipped while the page is
+  // read; they are never sent back as one bind variable each (Prisma refuses
+  // past 32,767).
+  const hiddenIds = new Set(await pairedGameSideRowIds(userId));
+  const where = { userId };
+  const findVisibleRows = async args => {
+    if (hiddenIds.size === 0) {
+      return prisma.userTransaction.findMany(args);
+    }
+    const { take, skip = 0, ...rest } = args;
+    const chunk = Math.max(take, 200);
+    const visible = [];
+    let toSkip = skip;
+    let offset = 0;
+    for (;;) {
+      const rows = await prisma.userTransaction.findMany({ ...rest, take: chunk, skip: offset });
+      for (const row of rows) {
+        if (hiddenIds.has(row.id)) {
+          continue;
+        }
+        if (toSkip > 0) {
+          toSkip -= 1;
+        } else if (visible.length < take) {
+          visible.push(row);
+        }
+      }
+      offset += rows.length;
+      if (visible.length >= take || rows.length < chunk) {
+        return visible;
+      }
+    }
+  };
 
   // Keyset page (Equoria-cmw85.20): newest first, ties on the instant broken by id,
   // so a transaction written while the player pages is neither skipped nor repeated.
   // `cursor` continues a list; `page` still works without one. The total is a
   // separate count.
   const [{ items: rows, pageInfo }, total] = await Promise.all([
-    findKeysetPage(args => prisma.userTransaction.findMany(args), {
+    findKeysetPage(findVisibleRows, {
       where,
       sort: [
         { key: 'createdAt', dir: 'desc', type: 'date' },
@@ -522,7 +552,7 @@ export async function getTransactionsForUser(
         },
       },
     }),
-    prisma.userTransaction.count({ where }),
+    prisma.userTransaction.count({ where }).then(count => count - hiddenIds.size),
   ]);
 
   return {

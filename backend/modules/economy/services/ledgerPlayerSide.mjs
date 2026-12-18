@@ -52,37 +52,80 @@ export const mirroredCategories = Object.freeze({
   showCancelledEntryRefund: 'showCancelledEntryFeeRefund',
 });
 
-const showIdOf = metadata =>
-  metadata && metadata.showId !== undefined && metadata.showId !== null
-    ? String(metadata.showId)
-    : null;
+/** The first index in a time-sorted list whose time is at least `target`. */
+function firstAtOrAfter(list, target) {
+  let low = 0;
+  let high = list.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (list[mid].time < target) {
+      low = mid + 1;
+    } else {
+      high = mid;
+    }
+  }
+  return low;
+}
 
-/** Ids of the player's game-side rows that duplicate a player row of the same move. */
+/**
+ * Ids of the player's game-side rows that duplicate a player row of the same move.
+ *
+ * Equoria-fbb96: the rows come back as a lean SELECT (only the two metadata
+ * fields the rules read), and each game-side row looks only at the player rows
+ * of its own category, amount and show that sit inside the same-move window (a
+ * time-sorted bucket and a binary search), not at every player row. The pairing
+ * rules are unchanged: oldest game row first (id breaks ties), the nearest
+ * untaken player row of the opposite direction wins, an equal gap goes to the
+ * earlier row, and each player row is used once.
+ */
 export async function pairedGameSideRowIds(userId, client = prisma) {
-  const playerCategories = Object.values(mirroredCategories);
-  const rows = await client.userTransaction.findMany({
-    where: { userId, category: { in: [...Object.keys(mirroredCategories), ...playerCategories] } },
-    select: { id: true, type: true, amount: true, category: true, metadata: true, createdAt: true },
-    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-  });
-  const players = rows.filter(r => !isGameSideRow(r.metadata));
+  const categories = [...Object.keys(mirroredCategories), ...Object.values(mirroredCategories)];
+  const rows = await client.$queryRaw`
+    SELECT "id", "type", "amount", "category", "createdAt",
+           "metadata" -> 'systemAccountSide' AS "side",
+           "metadata" ->> 'showId' AS "showId"
+    FROM "user_transactions"
+    WHERE "userId" = ${userId} AND "category" = ANY(${categories}::text[])
+    ORDER BY "createdAt" ASC, "id" ASC`;
+  const games = [];
+  const buckets = new Map();
+  for (const r of rows) {
+    const row = {
+      id: r.id,
+      type: r.type,
+      category: r.category,
+      amount: r.amount,
+      show: r.showId ?? null,
+      time: r.createdAt.getTime(),
+    };
+    if (r.side) {
+      games.push(row);
+    } else {
+      const key = `${row.category}|${row.amount}|${row.show}`;
+      const bucket = buckets.get(key);
+      if (bucket) {
+        bucket.push(row);
+      } else {
+        buckets.set(key, [row]);
+      }
+    }
+  }
   const taken = new Set();
   const hidden = [];
-  for (const game of rows.filter(r => isGameSideRow(r.metadata))) {
-    const mirrorCategory = mirroredCategories[game.category];
+  for (const game of games) {
+    const bucket = buckets.get(`${mirroredCategories[game.category]}|${game.amount}|${game.show}`);
+    if (!bucket) {
+      continue;
+    }
     let best = null;
     let bestGap = Infinity;
-    for (const p of players) {
-      const gap = Math.abs(p.createdAt.getTime() - game.createdAt.getTime());
-      if (
-        !taken.has(p.id) &&
-        p.category === mirrorCategory &&
-        p.amount === game.amount &&
-        p.type !== game.type &&
-        showIdOf(p.metadata) === showIdOf(game.metadata) &&
-        gap <= sameMoveMs &&
-        gap < bestGap
-      ) {
+    for (let i = firstAtOrAfter(bucket, game.time - sameMoveMs); i < bucket.length; i += 1) {
+      const p = bucket[i];
+      if (p.time > game.time + sameMoveMs) {
+        break;
+      }
+      const gap = Math.abs(p.time - game.time);
+      if (!taken.has(p.id) && p.type !== game.type && gap < bestGap) {
         best = p;
         bestGap = gap;
       }
