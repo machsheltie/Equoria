@@ -102,6 +102,27 @@
   text-underline-offset: 3px;
 }
 
+/* The seasonal post's way on to its page (same gold as the ribbon link). */
+.news-post__more {
+  margin: var(--space-4) 0 0;
+}
+
+.news-post__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--gold-primary);
+  text-decoration: none;
+}
+
+.news-post__link:hover {
+  color: var(--gold-light);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* ── Emblems ─────────────────────────────────────────────────────────── */
 .news-emblem {
   width: 16px;

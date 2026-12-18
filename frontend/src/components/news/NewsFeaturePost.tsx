@@ -10,6 +10,7 @@
  */
 
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { FrostedPanel, FrostedPanelTitle } from '@/components/ui/game';
 import type { NewsItem, NewsTile } from '@/lib/api/news';
 import { NewsEmblem } from './NewsEmblem';
@@ -100,6 +101,11 @@ export function NewsFeaturePost({ item }: { item: NewsItem }) {
             </ul>
           )}
           <Signature item={item} />
+          <p className="news-post__more">
+            <Link to="/seasonal-events" className="news-post__link">
+              See this month’s Seasonal Events
+            </Link>
+          </p>
         </FrostedPanel>
       </article>
     );

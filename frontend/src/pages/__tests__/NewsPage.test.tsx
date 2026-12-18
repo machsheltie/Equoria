@@ -256,6 +256,27 @@ describe('NewsPage — the Night Road', () => {
     expect(screen.queryByRole('heading', { level: 2, name: /ahead/i })).not.toBeInTheDocument();
   });
 
+  it('links the monthly seasonal event post to the Seasonal Events page', async () => {
+    const monthlyEvent = entry({
+      postType: 'seasonalEvent',
+      title: 'Festival Of Lights',
+      body: 'Welcome to the November seasonal event.',
+      tiles: [],
+      authorName: 'Stacey',
+      authorRoleLabel: 'Head Admin',
+      gameDate: '2026-11-01',
+      publishAt: '2026-11-01T04:00:00.000Z',
+      endsAt: '2026-12-01T05:00:00.000Z',
+      lastGameDate: '2026-11-30',
+    });
+    stubFeed(() => page({ today: '2026-11-23', items: [monthlyEvent], ahead: [monthlyEvent] }));
+    renderNews();
+
+    const post = await screen.findByRole('article', { name: 'Festival Of Lights' });
+    const link = within(post).getByRole('link', { name: 'See this month’s Seasonal Events' });
+    expect(link).toHaveAttribute('href', '/seasonal-events');
+  });
+
   it('signs a post whose author’s account is gone as "Equoria Staff"', async () => {
     stubFeed(() =>
       page({
