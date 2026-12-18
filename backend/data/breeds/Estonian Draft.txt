@@ -1,3 +1,8 @@
+-- Colors (Equoria-iuxp5, Q-DESK-682 B): the Estonian Agriculture and Food Board lists the draft population as about 58% Chestnut, 36% Bay, 4% Roan and 2% Black
+-- (no cohort year or denominator), against the game's 45% Chestnut, 41.25% Bay family, 13.75% Black and 8% classic Roan. One 5-point step each, in the direction the
+-- evidence shows and never to a quoted number: Chestnut e/e 0.45 -> 0.50 (E/e 0.38 -> 0.345, E/E 0.17 -> 0.155, carved in proportion), Black -5 (13.75% -> 8.75%: a/a 0.25 -> 0.175),
+-- the Bay family unchanged (41.25%: the other A_Agouti genotypes scaled together by 1.1, so the A/a and At/a split stays 0.8/0.2), classic Roan 8% -> 3% (Rn/rn 0.08 -> 0.03).
+-- No Grey, Dun, Cream, marking, modifier, shade, rating or temperament moves. Existing horses keep their coats.
 -- White markings (Equoria-lzvoh, Q-DESK-783 A): the home society prefers sparse markings on head, body and legs, so face white went one small
 -- step lower (65% -> 60%: none 0.35 -> 0.40, blaze 0.13 -> 0.08, the other face types kept) and the per-leg chance 0.45 -> 0.40; the leg type mix, the
 -- cap of four legs and the colors are unchanged.
@@ -26,14 +31,14 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"e/e": 0.45, "E/e": 0.38, "E/E": 0.17},
-    "A_Agouti": {"a/a": 0.25, "A/a": 0.36, "A/A": 0.192, "A/At": 0.096, "At/At": 0.012, "At/a": 0.09},
+    "E_Extension": {"e/e": 0.50, "E/e": 0.345, "E/E": 0.155},
+    "A_Agouti": {"a/a": 0.175, "A/a": 0.396, "A/A": 0.2112, "A/At": 0.1056, "At/At": 0.0132, "At/a": 0.099},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 1.0},
-    "Rn_Roan": {"rn/rn": 0.92, "Rn/rn": 0.08},
+    "Rn_Roan": {"rn/rn": 0.97, "Rn/rn": 0.03},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
