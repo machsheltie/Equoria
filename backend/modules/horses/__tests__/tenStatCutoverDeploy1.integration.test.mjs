@@ -254,11 +254,12 @@ describe('ten-stat cutover, deploy 1 (Equoria-10u77.2)', () => {
       return { created, starter, foal, byId };
     });
 
-    // No statement on these paths names the retired endurance column, and no INSERT gives a
-    // new horse a boldness value.
+    // No statement on these paths names the retired endurance column. Boldness is still a
+    // declared field until Equoria-10u77.3, and Prisma sends a declared field's @default (0)
+    // in every INSERT, so the stored values below (not the column list) prove that no caller
+    // value and no parent value reaches a new horse.
     expect(naming(statements, endurancePattern)).toEqual([]);
     expect(inserts(statements)).toHaveLength(3);
-    expect(naming(inserts(statements), boldnessPattern)).toEqual([]);
 
     // The created horse keeps the ten stats it was given; the retired values were ignored.
     for (const stat of tenStats) {
