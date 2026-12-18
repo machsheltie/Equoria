@@ -100,12 +100,12 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n": 1
     },
     "G_Gray": {
-      "g/g": 0.93,
-      "G/g": 0.07
+      "g/g": 0.98,
+      "G/g": 0.02
     },
     "Rn_Roan": {
-      "rn/rn": 0.97,
-      "Rn/rn": 0.03
+      "rn/rn": 1,
+      "Rn/rn": 0
     },
     "W_DominantWhite": {
       "w/w": 1
