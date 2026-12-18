@@ -154,6 +154,21 @@ describe('useEventStream', () => {
     expect(spy).toHaveBeenCalledWith({ queryKey: ['game-notifications'] });
   });
 
+  // Equoria-9qsmo: a new private message must reach an OPEN inbox, not only
+  // the unread badge. The DM frame (`event: message`) is the only path that
+  // carries it, so the same catch-all must refresh the inbox list query.
+  it("invalidates the open inbox list when a 'message' (DM) frame arrives", () => {
+    const qc = new QueryClient();
+    const spy = vi.spyOn(qc, 'invalidateQueries');
+    renderHook(() => useEventStream(), { wrapper: createWrapper(qc) });
+
+    spy.mockClear();
+    lastSource!.emit('message');
+
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['messages', 'inbox'] });
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['messages', 'unread-count'] });
+  });
+
   it('exports sseEventNames matching exactly the backend producer event types', () => {
     // Lockstep contract with the backend createNotification(...) type strings.
     expect([...sseEventNames]).toEqual([

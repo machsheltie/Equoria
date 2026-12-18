@@ -151,7 +151,13 @@ export function useEventStream(): void {
         source.addEventListener(name, invalidateBalance);
       }
     }
-    source.onmessage = invalidate;
+    // Equoria-9qsmo: the DM frame (`event: message`) is the only path that
+    // carries a new private message, so it also refreshes the open inbox list
+    // (same key useInbox reads), not just the badge and notification count.
+    source.onmessage = () => {
+      invalidate();
+      queryClient.invalidateQueries({ queryKey: ['messages', 'inbox'] });
+    };
 
     // EventSource auto-reconnects on transient drop; onerror is informational
     // only. We do NOT close on error — letting the browser retry is the
