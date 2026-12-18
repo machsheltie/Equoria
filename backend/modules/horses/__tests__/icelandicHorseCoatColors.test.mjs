@@ -47,24 +47,46 @@
  *   Red Roan             1.0892%  whole-breed, 1 name + 3 shades (1.35M) 0.0161-0.0375    4.20
  *   Blue Roan            0.7493%  whole-breed, 1 name + 3 shades (1.35M) 0.0140-0.0312    4.20
  *   Seal Brown (7 names) forced loci, within family (1.0M)               0.1470          4.20  (seed 20261223, worst other 2.24)
+ * Within-family streams (added in fix round 1 of the review of this bead): every family under 5% of founders with a shade
+ * split (13 families; Smoky Black has one shade, Chestnut, Bay and Black are over 5%) is also rolled 2,000,000 times through
+ * the engine's own selectShade on the seed's weights, each on its own stream (seed 20261230 + index), and every shade is checked
+ * within the family against a hard-coded share (percent of the family, from the engine's 10-slot counts), tolerance 4.2
+ * sampling deviations at the 0.15 point cap (the cap never binds). A 0.05 move of one shade weight shifts that shade's share by
+ * about 5 points of the family, 30 or more sampling deviations away. Worst deviation over six other seed sets (offsets
+ * 1000 to 5000 added to every seed, scratch script, 40 shade checks each): 3.60 sampling deviations against the 4.20 limit.
+ *   family (within family)  stream seed  rolls       tolerance (points)  sd multiple
+ *   Palomino              20261230     2,000,000   0.1361-0.1455       4.20
+ *   Buckskin              20261231     2,000,000   0.1361-0.1455       4.20
+ *   Cremello              20261232     2,000,000   0.1361-0.1455       4.20
+ *   Perlino               20261233     2,000,000   0.1361-0.1455       4.20
+ *   Smoky Cream           20261234     2,000,000   0.1485              4.20
+ *   Grulla                20261235     2,000,000   0.1188              4.20
+ *   Red Dun               20261236     2,000,000   0.1361-0.1455       4.20
+ *   Bay Dun               20261237     2,000,000   0.1361-0.1455       4.20
+ *   Silver Bay            20261238     2,000,000   0.1361-0.1455       4.20
+ *   Silver Black          20261239     2,000,000   0.1361-0.1455       4.20
+ *   Silver Grulla         20261240     2,000,000   0.1361-0.1455       4.20
+ *   Red Roan              20261241     2,000,000   0.1145-0.1479       4.20
+ *   Blue Roan             20261242     2,000,000   0.1188-0.1455       4.20
+ *   Seal Brown (above) is the fourteenth: 1,000,000 rolls, seed 20261223, 0.1470, 4.20, worst other 2.24.
  * No-shadeBias coats are checked by their own name on the same stream: the six Grey names (20% in all, tolerance 0.0418-0.0851),
  * Seal Buckskin, Seal Dun, Seal Brown Roan, Seal Brown Dunskin, Seal Perlino, Silver Seal and Silver Seal Brown Dun (the seven seal
  * brown modifiers this profile rolls), Dunalino, Dunskin, the Roan coats on other bases and every Silver or Cream coat,
  * 69 names in all, at 4.20 sampling deviations each. Family checks (Chestnut, Bay, Seal Brown, Black plain; Grey; every
  * name with Roan; every name with Silver) and genotype checks (Roan 5, Grey 20, Silver 8, Cream 15, true Dun 10, e/e 35)
  * are also 4.20 sampling deviations at the 0.3 cap.
- * Families under 5% of founders: all but Chestnut, Bay and Black. The whole-breed tolerance of each is 4.2 deviations of
- * its own share (0.0050 to 0.0988 points across all 104 name and shade checks), tighter than 0.15 points of the family would be, so a halved or doubled shade or
- * family weight fails on that stream. Seal Brown (3.129%, seven names) also has a forced-loci stream checked within the
- * family: the engine's own selectShade on the seed's weights, plus a lockstep check of 30,000 real generator draws
- * (loci forced to a plain seal brown base) named by the real namer against a twin direct roll (zero mismatches).
+ * Families under 5% of founders: all but Chestnut, Bay and Black. Each also has a within-family stream (table above), checked
+ * within the family at 0.15 points or less, so a halved, doubled or 0.05-shifted shade weight fails there. Seal Brown (3.129%,
+ * seven names) additionally has a lockstep check of 30,000 real generator draws (loci forced to a plain seal brown base)
+ * named by the real namer against a twin direct roll (zero mismatches). The whole-breed stream still checks every shade through
+ * the real generator and namer.
  * Name lists (Roan, Silver, Grey) list every name the profile can roll on any seed; a test fails when a rolled name with
  * Roan, Silver or Grey in it is missing from them. A test also enumerates every seal brown name the real namer can produce
  * (33 besides the plain family) and names each: the seven that roll have their own share check, the other 26 never roll.
  *
- * Seeds: whole-breed stream 20261222, Seal Brown forced stream 20261223 (fixed arbitrary values, never picked until a
+ * Seeds: whole-breed stream 20261222, Seal Brown forced stream 20261223, family streams 20261230 to 20261242 (fixed arbitrary values, never picked until a
  * test passed; five other seeds were tried by scratch script and every check passed on each).
- * Runtime: whole file about 110 s measured on 2026-12-18 (one jest run, two files; beforeAll limit 230 s, about 2x).
+ * Runtime: whole file 171 s measured on 2026-12-18 with other agents running (about 110 s idle, plus 7 s for the family streams; beforeAll limit 230 s).
  *
  * The old Roan weight fails this file: the Roan family check, the Red Roan, Bay Roan and Blue Roan name checks, the
  * genotype share, the Seal Brown Roan check and the seal modifier shares (Seal Buckskin, Seal Dun) all failed on the
@@ -91,6 +113,8 @@ const wholeSeed = 20261222;
 const sealSeed = 20261223;
 const sealRolls = 1000000;
 const lockstepRolls = 30000;
+const familyRolls = 2000000;
+const familySeedBase = 20261230;
 const shadeCap = 0.15;
 const familyCap = 0.3;
 const sigmas = 4.2;
@@ -210,6 +234,24 @@ const shareTargets = [
   { key: 'Silver Dunskin', percent: 0.0288 },
   { key: 'Perlino Roan', percent: 0.0241 },
   { key: 'Silver Dapple Grulla', percent: 0.0189 },
+];
+// Within-family shade shares (percent of the family), hard-coded from the engine's slot counts on the seed's weights
+// (weights are multiples of 0.05, so selectShade scales them to 10 slots and rounds: Red Roan 0.45 : 0.35 : 0.20 is
+// 5 : 4 : 2 slots, 45.4545 : 36.3636 : 18.1818 percent). Every family here is under 5% of founders and has a shade split.
+const familyShadeTargets = [
+  { family: 'Palomino', shades: { pale: 30, golden: 40, copper: 30 } },
+  { family: 'Buckskin', shades: { cream: 30, golden: 40, burnished: 30 } },
+  { family: 'Cremello', shades: { light: 30, standard: 40, dark: 30 } },
+  { family: 'Perlino', shades: { light: 30, standard: 40, dark: 30 } },
+  { family: 'Smoky Cream', shades: { standard: 50, dark: 50 } },
+  { family: 'Grulla', shades: { light: 20, standard: 20, mouse: 20, slate: 20, dark: 20 } },
+  { family: 'Red Dun', shades: { light: 40, standard: 30, dark: 30 } },
+  { family: 'Bay Dun', shades: { light: 30, standard: 40, dark: 30 } },
+  { family: 'Silver Bay', shades: { light: 30, standard: 40, dark: 30 } },
+  { family: 'Silver Black', shades: { light: 30, standard: 40, dark: 30 } },
+  { family: 'Silver Grulla', shades: { light: 30, standard: 40, dark: 30 } },
+  { family: 'Red Roan', shades: { light: 45.4545, standard: 36.3636, dark: 18.1818 } },
+  { family: 'Blue Roan', shades: { light: 40, standard: 40, dark: 20 } },
 ];
 const sealNames = [
   'Standard Seal Brown',
@@ -332,6 +374,7 @@ describe('Icelandic horse coat colors (Equoria-p6wbk, Q-DESK-682 B)', () => {
   let offList = 0;
   let sealTallies;
   let sealLockstepMismatches = 0;
+  const familyTallies = new Map();
   const genotypeCounts = { roan: 0, grey: 0, silver: 0, cream: 0, dun: 0, 'e/e': 0 };
   const nameCounts = new Map();
   const shadeCounts = new Map();
@@ -412,6 +455,17 @@ describe('Icelandic horse coat colors (Equoria-p6wbk, Q-DESK-682 B)', () => {
         sealLockstepMismatches++;
       }
     }
+    // Every other family under 5 percent with a shade split: engine selectShade on the seed's weights, 2M rolls each on
+    // its own stream, checked within the family (the whole-breed stream checks the same shades through the real namer).
+    familyShadeTargets.forEach(({ family }, index) => {
+      const familyRng = seededRng(familySeedBase + index);
+      const tally = new Map();
+      for (let i = 0; i < familyRolls; i++) {
+        const shade = selectShade(family, profile.shadeBias, 0, familyRng);
+        tally.set(shade, (tally.get(shade) ?? 0) + 1);
+      }
+      familyTallies.set(family, tally);
+    });
   }, 230000);
 
   it('reads its own seed file: the parsed breed name is exactly Icelandic horse, and only listed genotypes roll', () => {
@@ -531,6 +585,12 @@ describe('Icelandic horse coat colors (Equoria-p6wbk, Q-DESK-682 B)', () => {
       ]),
       ...familyShareTargets.map(({ label, percent }) => [label, deviationsInTolerance(percent, wholeRolls, familyCap)]),
       ...sealNames.map(name => [name, deviationsInTolerance(100 / 7, sealRolls, shadeCap)]),
+      ...familyShadeTargets.flatMap(({ family, shades }) =>
+        Object.entries(shades).map(([shade, percent]) => [
+          `${family}|${shade}`,
+          deviationsInTolerance(percent, familyRolls, shadeCap),
+        ]),
+      ),
     ];
     expect(multiples.filter(([, multiple]) => multiple < 4)).toEqual([]);
   });
@@ -545,6 +605,22 @@ describe('Icelandic horse coat colors (Equoria-p6wbk, Q-DESK-682 B)', () => {
     }
     expect(sealLockstepMismatches).toBe(0);
   });
+
+  it.each(familyShadeTargets.map(({ family }) => family))(
+    '%s (under 5 percent of founders): each shade is its hard-coded share of the family within 0.15 points, 2M forced-stream rolls',
+    family => {
+      const { shades } = familyShadeTargets.find(target => target.family === family);
+      expect(Object.keys(profile.shadeBias[family]).sort()).toEqual(Object.keys(shades).sort());
+      const tally = familyTallies.get(family);
+      for (const [shade, percent] of Object.entries(shades)) {
+        const limit = shareTolerance(percent, familyRolls, shadeCap);
+        const rolled = ((tally.get(shade) ?? 0) / familyRolls) * 100;
+        expect([`${family}|${shade}`, Math.abs(rolled - percent) < limit]).toEqual([`${family}|${shade}`, true]);
+      }
+      // A 0.05 move of one shade weight shifts its share by about 5 points of the family (3.2 to 10 here): far outside
+      // the 0.15 limit, so it fails above.
+    },
+  );
 
   it.each(absentSealModifierNames)('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
     expect([name, nameCounts.has(name)]).toEqual([name, false]);
