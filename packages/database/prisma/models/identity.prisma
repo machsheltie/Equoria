@@ -21,7 +21,7 @@ model User {
   /// Treated as sensitive PII: redacted from audit/request logs.
   dateOfBirth      DateTime?
   /// In-game currency (or balance)
-  money            Int               @default(1000)
+  money            Int               @default(10000)
   /// Current level of the user
   level            Int               @default(1)
   /// Experience points toward next level
