@@ -205,3 +205,37 @@ describe('logged request addresses mask token-like query values (Equoria-80ot6)'
     });
   });
 });
+
+describe('maskSensitiveQueryInUrl copes with an address that has no prototype (Equoria-80ot6 round 1)', () => {
+  it('does not throw for Object.create(null) and still masks request log lines', () => {
+    const noProto = Object.create(null);
+    expect(() => maskSensitiveQueryInUrl(noProto)).not.toThrow();
+
+    const lines = [];
+    const transport = new winston.transports.Stream({
+      stream: new Writable({
+        write(chunk, _encoding, callback) {
+          lines.push(chunk.toString());
+          callback();
+        },
+      }),
+    });
+    logger.add(transport);
+    try {
+      const req = {
+        method: 'GET',
+        originalUrl: noProto,
+        url: noProto,
+        ip: '203.0.113.42',
+        body: {},
+        query: {},
+        params: {},
+        get: () => undefined,
+      };
+      expect(() => errorRequestLogger(new Error('boom'), req, { statusCode: 500 }, () => {})).not.toThrow();
+      expect(lines.length).toBeGreaterThan(0);
+    } finally {
+      logger.remove(transport);
+    }
+  });
+});

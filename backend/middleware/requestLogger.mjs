@@ -72,7 +72,14 @@ export function maskSensitiveQueryInUrl(url) {
   if (url === null || url === undefined) {
     return url;
   }
-  const text = String(url);
+  // An address that cannot be turned into text (an object with no prototype)
+  // must not break the logger that is reporting it.
+  let text;
+  try {
+    text = String(url);
+  } catch {
+    return '[unprintable address]';
+  }
   const queryStart = text.indexOf('?');
   if (queryStart === -1) {
     return maskEmailsInText(text);

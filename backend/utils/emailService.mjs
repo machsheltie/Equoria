@@ -14,7 +14,6 @@
  * are absent, SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS are used instead. With
  * neither, or with only some GMAIL_* values, production sends throw.
  */
-
 import logger from './logger.mjs';
 import fs from 'fs';
 import path from 'path';
@@ -22,6 +21,7 @@ import { createSmtpTransport } from './smtpTransport.mjs';
 import { createGmailApiTransport, readGmailConfig } from './gmailApiTransport.mjs';
 import { supportEmail, generateEmailTemplate, generatePlainTextEmail } from './emailTemplates.mjs';
 import { maskEmailAddress, tokenLinkForLog } from './emailIdentityPolicy.mjs';
+import { maskSensitiveQueryInUrl } from '../middleware/requestLogger.mjs';
 
 // Email configuration
 const emailConfig = {
@@ -181,7 +181,7 @@ export async function sendVerificationEmail(email, token, user = {}) {
     logger.info('[EmailService] Email verification (DEV MODE - not sent)', {
       to: maskEmailAddress(email), // Equoria-5vyuh: never a raw address
       subject,
-      verificationUrl: tokenLinkForLog(verificationUrl),
+      verificationUrl: maskSensitiveQueryInUrl(tokenLinkForLog(verificationUrl)),
       htmlLength: htmlEmail.length,
       textLength: plainTextEmail.length,
     });
@@ -319,7 +319,7 @@ export async function sendPasswordResetEmail(email, token, user = {}) {
     logger.info('[EmailService] Password reset email (DEV MODE - not sent)', {
       to: maskEmailAddress(email), // owner ruling 2026-10-19: logs carry a masked address
       subject,
-      resetUrl: tokenLinkForLog(resetUrl),
+      resetUrl: maskSensitiveQueryInUrl(tokenLinkForLog(resetUrl)),
       htmlLength: htmlEmail.length,
       textLength: plainTextEmail.length,
     });
