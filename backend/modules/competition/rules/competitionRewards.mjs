@@ -79,6 +79,32 @@ export function paradePlacementAwardOptions(show) {
   };
 }
 
+/** Design P-18: the ribbons of 1st, 2nd and 3rd at a Parade. */
+const paradePodiumRibbons = Object.freeze(['Blue', 'Red', 'Yellow']);
+
+/** Design P-18: the ribbon of every Parade finisher placed 4th or lower. */
+export const paradeFinisherRibbon = 'White';
+
+/**
+ * The ribbon a Parade placement wins (design P-18 and P-20, Equoria-k1p62.10).
+ *
+ * The colours are the ones Stacey's Parade-awards question listed for every choice
+ * (Q-DESK-487: "ribbons (Blue, Red, Yellow, White)"), in the order of the live
+ * conformation ribbons (`rewardTable` in conformationShowScoring.mjs): Blue, Red and
+ * Yellow for 1st to 3rd, White for every other finisher. Nothing else rides on a
+ * Parade ribbon (no title points or breeding boost). The ribbon is not stored: it
+ * follows from the place recorded on the result.
+ *
+ * @param {number} placement - 1-indexed place.
+ * @returns {string|null} The ribbon, or null for anything that is not a place.
+ */
+export function paradeRibbon(placement) {
+  if (!Number.isInteger(placement) || placement < 1) {
+    return null;
+  }
+  return paradePodiumRibbons[placement - 1] ?? paradeFinisherRibbon;
+}
+
 /**
  * Calculate the prize for a placing in a field of the given size.
  * @param {number} totalPrizePool - Total prize money available

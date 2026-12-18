@@ -81,6 +81,11 @@ export async function awardPlacementProgression(
   },
 ) {
   const placeAwards = computePlacementAwards(placementNumber);
+  // `awards.horseXp` is the Horse Points this placement actually pays, after the
+  // multiplier (doubled at a game-run Parade). It is what the horse receives below and
+  // what recordProgressionOnResult stores as `horsePointsAwarded`, so any log or
+  // notification built from it shows the paid figure. The name stays `horseXp`
+  // because the awards table and its callers use it.
   const awards = { ...placeAwards, horseXp: placeAwards.horseXp * horsePointsMultiplier };
 
   // 1. Horse XP — all entrants.

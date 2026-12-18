@@ -14,6 +14,7 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { isResultOfPlayer } from '../../users/index.mjs';
+import { paradeRibbon } from '../rules/competitionRewards.mjs';
 
 const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -69,20 +70,38 @@ export function readConformationAward(raw) {
 }
 
 /**
- * What a result's `statGains` recorded, split by discipline: a conformation
- * result carries a ribbon award, every other result a stat gain. Every results
- * read projects through this one function so they cannot drift apart.
+ * The ribbon a Parade result won, from its recorded place (design P-18, P-20;
+ * Equoria-k1p62.10), or null when it has no place. A Parade writes nothing to
+ * `statGains` (P-16a), so its ribbon is read from the place, never stored.
+ *
+ * @param {unknown} placement - CompetitionResult.placement.
+ * @returns {{ ribbon: string } | null}
+ */
+export function readParadeAward(placement) {
+  const ribbon = paradeRibbon(toPlacement(placement));
+  return ribbon ? { ribbon } : null;
+}
+
+/**
+ * What a result recorded: a conformation result carries a ribbon award stored in
+ * `statGains`, every other result a stat gain. A Parade result (and only a
+ * Parade's) also carries `paradeAward`, its ribbon by place. Every results read
+ * projects through this one function so they cannot drift apart.
  *
  * @param {string} discipline - CompetitionResult.discipline.
  * @param {unknown} statGains - CompetitionResult.statGains.
+ * @param {{ showType?: string, placement?: unknown }} [show] - The show's type and the
+ *   result's place (null when the show has not run).
  * @returns {{ statGain: { stat: string, gain: number } | null,
- *   conformationAward: { ribbon: string, titlePoints: number } | null }}
+ *   conformationAward: { ribbon: string, titlePoints: number } | null,
+ *   paradeAward?: { ribbon: string } | null }}
  */
-export function readRecordedAwards(discipline, statGains) {
+export function readRecordedAwards(discipline, statGains, { showType, placement } = {}) {
   const isConformation = discipline === 'conformation';
   return {
     statGain: isConformation ? null : readStatGain(statGains),
     conformationAward: isConformation ? readConformationAward(statGains) : null,
+    ...(showType === 'parade' ? { paradeAward: readParadeAward(placement) } : {}),
   };
 }
 
@@ -112,7 +131,10 @@ function toPlacement(raw) {
 export function toResultView(row, viewerId) {
   const isViewerEntry = isResultOfPlayer(row, viewerId);
   const isViewerHorse = Boolean(viewerId) && row.horse?.userId === viewerId;
-  const { statGain, conformationAward } = readRecordedAwards(row.discipline, row.statGains);
+  const { statGain, ...recordedAwards } = readRecordedAwards(row.discipline, row.statGains, {
+    showType: row.show?.showType,
+    placement: row.placement,
+  });
   return {
     resultId: row.id,
     horseId: row.horseId,
@@ -128,7 +150,8 @@ export function toResultView(row, viewerId) {
     runDate: toIsoOrNull(row.runDate),
     horsePointsAwarded: row.horsePointsAwarded ?? null,
     statGain: isViewerHorse ? statGain : null,
-    conformationAward,
+    // conformationAward, and paradeAward on a Parade result.
+    ...recordedAwards,
   };
 }
 
@@ -152,6 +175,8 @@ const resultSelect = {
   entrantUserId: true,
   horse: { select: { name: true, userId: true } },
   entrant: { select: { username: true } },
+  // A Parade result reads its ribbon from its place (P-18).
+  show: { select: { showType: true } },
 };
 
 /**
@@ -278,8 +303,11 @@ export function toHorseShowRow(show, result) {
     horsePointsAwarded: result?.horsePointsAwarded ?? null,
     winnings: result ? toNumberOrNull(result.prizeWon) : null,
     ...(result
-      ? readRecordedAwards(result.discipline, result.statGains)
-      : { statGain: null, conformationAward: null }),
+      ? readRecordedAwards(result.discipline, result.statGains, {
+          showType: show.showType,
+          placement: result.placement,
+        })
+      : readRecordedAwards(null, null, { showType: show.showType, placement: null })),
   };
 }
 

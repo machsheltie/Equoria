@@ -15,6 +15,10 @@
  *   P-21 / C-17   Tied final scores are ordered by a fresh luck re-roll among the tied
  *                 horses, and every roll is stored with the result (Q-DESK-478).
  *   B-6 / C-17    The inputs used are stored, versioned, on the result.
+ *   P-18 / P-20   Every finisher gets a ribbon by place: Blue, Red, Yellow, then White for
+ *                 every other finisher (the colours of Q-DESK-487, in the order of the live
+ *                 conformation ribbons). The ribbon follows from the recorded place and is
+ *                 read back with the results; nothing is written to statGains (P-16a).
  *
  * Every horse: gaits 70/69/70/69, conformation 72 in all eight regions, Calm, health
  * Very Good (+3%), never groomed. Luck is pinned to +1% for every entry, so the rider's
@@ -32,6 +36,13 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import { staffLevels } from '../../../constants/staffLevels.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import { executeClosedShows } from '../shows/showExecutionService.mjs';
+import { resolveReward } from '../services/conformationShowScoring.mjs';
+import {
+  getHorseShowResults,
+  getShowResultsView,
+  readRecordedAwards,
+  toHorseShowRow,
+} from '../services/competitionResultRecord.mjs';
 
 const uid = () => randomBytes(6).toString('hex');
 const prefix = 'TestFixture-k1p6210';
@@ -137,7 +148,7 @@ async function runParade(creator, entrants, scoreRng) {
   });
   const after = await prisma.show.findUnique({ where: { id: show.id }, select: { status: true } });
   const rows = await prisma.competitionResult.findMany({ where: { showId: show.id } });
-  return { status: after.status, byHorse: new Map(rows.map(r => [r.horseId, r])) };
+  return { showId: show.id, status: after.status, byHorse: new Map(rows.map(r => [r.horseId, r])) };
 }
 
 /** +1% luck for each entry; any later call (a tie re-roll) reads the next value in `tieRolls`. */
@@ -317,5 +328,61 @@ describe('ties are ordered by a luck re-roll and every roll is kept (P-21, C-17,
     expect(highResult.scoreInputs.tieRolls[0].roll).toBeGreaterThan(lowResult.scoreInputs.tieRolls[0].roll);
     // The shown score is unchanged by the re-roll; Horse Points follow the place (game-run: doubled).
     expect([highResult.horsePointsAwarded, lowResult.horsePointsAwarded]).toEqual([20, 10]);
+  });
+});
+
+describe('every Parade finisher gets a ribbon by place (P-18, P-20)', () => {
+  const parade = placement => readRecordedAwards('Dressage', null, { showType: 'parade', placement });
+
+  it('Blue, Red and Yellow for 1st to 3rd, White for every other finisher', () => {
+    expect([1, 2, 3, 4, 5, 12].map(p => parade(p).paradeAward)).toEqual([
+      { ribbon: 'Blue' },
+      { ribbon: 'Red' },
+      { ribbon: 'Yellow' },
+      { ribbon: 'White' },
+      { ribbon: 'White' },
+      { ribbon: 'White' },
+    ]);
+  });
+
+  it('uses the same colour for each place as the live conformation ribbons', () => {
+    for (let placement = 1; placement <= 10; placement += 1) {
+      expect(parade(placement).paradeAward.ribbon).toBe(resolveReward(placement).ribbon);
+    }
+  });
+
+  it('gives no ribbon to an entry with no place, and no Parade award to any other show', () => {
+    expect(parade(null).paradeAward).toBeNull();
+    expect(parade('0').paradeAward).toBeNull();
+    expect(readRecordedAwards('Dressage', null, { showType: 'ridden', placement: 1 })).not.toHaveProperty(
+      'paradeAward',
+    );
+    expect(readRecordedAwards('conformation', null, { showType: 'conformation', placement: 1 })).not.toHaveProperty(
+      'paradeAward',
+    );
+  });
+
+  it('shows no ribbon yet on a Parade that has not run', () => {
+    const row = toHorseShowRow(
+      { id: 1, name: 'Parade', showType: 'parade', discipline: 'Dressage', status: 'open', runDate: null },
+      null,
+    );
+    expect(row.paradeAward).toBeNull();
+  });
+
+  it('the settled Parade stores no statGains; its results and each horse history read the ribbon by place', async () => {
+    const ribbons = ['Blue', 'Red', 'Yellow', 'White'];
+    for (const { horse } of gameEntrants) {
+      expect(gameRun.byHorse.get(horse.id).statGains).toBeNull();
+    }
+    const view = await getShowResultsView(gameRun.showId, gameEntrants[0].owner.id);
+    expect(view.results.map(r => [r.horseId, r.placement, r.paradeAward, r.conformationAward])).toEqual(
+      gameEntrants.map(({ horse }, i) => [horse.id, i + 1, { ribbon: ribbons[i] }, null]),
+    );
+    for (const [i, { horse }] of gameEntrants.entries()) {
+      const { rows } = await getHorseShowResults(horse.id, { skip: 0, take: 10 });
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ showId: gameRun.showId, placement: i + 1, paradeAward: { ribbon: ribbons[i] } });
+    }
   });
 });
