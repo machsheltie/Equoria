@@ -18,7 +18,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { enterCompetitionShow } from '../controllers/competitionEntryController.mjs';
 import { executeClosedShows } from '../shows/showExecutionService.mjs';
 import { repairVanishedShareOwnerXp } from '../shows/paradeVanishedShare.mjs';
-import { testRunQuarantinedShow, runQuarantinedShow } from '../shows/showQuarantineResolution.mjs';
+import { testRunQuarantinedShow, runQuarantinedShow, latestToolUse } from '../shows/showQuarantineResolution.mjs';
 import { createEventParade } from '../shows/eventParadeService.mjs';
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
@@ -221,6 +221,33 @@ describe('a Parade placing whose horse vanished before recovery is still paid ou
     expect((await prisma.show.findUnique({ where: { id: parade.showId } })).prizeEscrow).toBe(0);
     expect(await moneyOf(second.owner.id)).toBe(secondWallet + 90);
     expect(await moneyOf(third.owner.id)).toBe(150 - entryFee + 60);
+  }, 180000);
+
+  it('Test Run, the staff audit record and Run Show all count the vanished placing and its coins as paid (Codex r23)', async () => {
+    const parade = await buildParade();
+    const { first, second, third } = await payOnlyTheWinner(parade);
+    await prisma.horse.delete({ where: { id: second.horse.id } });
+    await poison(third.horse.id, 0);
+    await prisma.show.update({ where: { id: parade.showId }, data: { status: 'quarantined', executionAttempts: 3 } });
+    const actor = { id: first.owner.id, role: 'owner' };
+
+    // Second place (90) is the vanished one; third (60) is the ordinary unpaid placing.
+    const tested = await testRunQuarantinedShow(parade.showId, { actor });
+    expect(tested).toMatchObject({ passed: true, prizeToPlacings: 150 });
+    expect(tested.placements.map(p => [p.placement, p.prize]).sort()).toEqual([
+      [2, 90],
+      [3, 60],
+    ]);
+    const testAudit = await latestToolUse(parade.showId);
+    expect(testAudit.after).toMatchObject({ action: 'testRun', prizeToPlacings: 150 });
+
+    const ran = await runQuarantinedShow(parade.showId, { actor });
+    expect(ran).toMatchObject({ status: 'completed', settled: 2 });
+    const runAudit = await latestToolUse(parade.showId);
+    expect(runAudit.after.settledPlacements.map(p => [p.placement, p.prize]).sort()).toEqual([
+      [2, 90],
+      [3, 60],
+    ]);
   }, 180000);
 
   it("gives a vanished placing's entrant its owner XP (15 for second), exactly once, on the nightly recovery", async () => {

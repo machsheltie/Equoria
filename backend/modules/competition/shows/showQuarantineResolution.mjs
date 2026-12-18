@@ -319,8 +319,11 @@ async function settleQuarantinedInTx(
     });
     paidByHorse.set(staged.horseId, paid);
   }
+  // Equoria-3s28k (Codex r23): a vanished placing's share is paid like any other, so the preview,
+  // the audit record and the response report it with the coins it really got.
+  const vanishedPaid = [];
   for (const { staged, prize } of plan.vanished ?? []) {
-    await payVanishedParadeShareInTx(tx, live, staged, prize);
+    vanishedPaid.push({ staged, paid: await payVanishedParadeShareInTx(tx, live, staged, prize) });
   }
   if (plan.prizeRefund > 0) {
     await refundUnpaidPrizeShareToPayerInTx(tx, live, plan.prizeRefund);
@@ -343,13 +346,18 @@ async function settleQuarantinedInTx(
     error.code = 'conservationMismatch';
     throw error;
   }
-  return { live, plan, digest, paidByHorse, conservation };
+  // Every placing settled, what it was really paid: the ordinary ones, then the vanished ones.
+  const placings = [
+    ...plan.pending.map(({ staged }) => ({ staged, paid: paidByHorse.get(staged.horseId) ?? 0 })),
+    ...vanishedPaid,
+  ];
+  return { live, plan, digest, paidByHorse, placings, conservation };
 }
 
 /** What a settlement did, in the shape the owner's page shows. */
-async function describeSettlement({ live, plan, paidByHorse, conservation }, client) {
+async function describeSettlement({ live, plan, placings, conservation }, client) {
   const owners = await client.user.findMany({
-    where: { id: { in: [...new Set(plan.pending.map(p => p.staged.userId))] } },
+    where: { id: { in: [...new Set(placings.map(p => p.staged.userId))] } },
     select: { id: true, username: true },
   });
   const ownerNames = new Map(owners.map(u => [u.id, u.username]));
@@ -358,15 +366,15 @@ async function describeSettlement({ live, plan, paidByHorse, conservation }, cli
     kind: plan.kind,
     attempts: live.executionAttempts,
     entryCount: live.entries.length,
-    placements: plan.pending.map(({ staged }) => ({
+    placements: placings.map(({ staged, paid }) => ({
       placement: staged.placement,
       horseId: staged.horseId,
       horseName: staged.horseName,
       ownerName: ownerNames.get(staged.userId) ?? null,
       score: staged.score,
-      prize: paidByHorse.get(staged.horseId) ?? 0,
+      prize: paid,
     })),
-    prizeToPlacings: [...paidByHorse.values()].reduce((sum, paid) => sum + paid, 0),
+    prizeToPlacings: placings.reduce((sum, p) => sum + p.paid, 0),
     unpaidPrizeShareToHost: plan.unpaidPrizeShare + plan.prizeRefund,
     entryFeesToHost: plan.feesToCreator,
     coinsIn: conservation.coinsIn,
@@ -550,10 +558,10 @@ export async function runQuarantinedShow(
             action: runShowAction,
             status: 'completed',
             commitSha: deployedCommitSha(),
-            settledPlacements: result.plan.pending.map(p => ({
+            settledPlacements: result.placings.map(p => ({
               placement: p.staged.placement,
               horseId: p.staged.horseId,
-              prize: result.paidByHorse.get(p.staged.horseId),
+              prize: p.paid,
             })),
             entryFeesToHost: result.plan.feesToCreator,
             coinsIn: result.conservation.coinsIn,
@@ -582,5 +590,5 @@ export async function runQuarantinedShow(
   for (const { staged } of settled.plan.pending) {
     await announceSettledEntry(settled.live, staged, settled.paidByHorse.get(staged.horseId));
   }
-  return { showId, status: 'completed', settled: settled.plan.pending.length };
+  return { showId, status: 'completed', settled: settled.placings.length };
 }
