@@ -40,10 +40,45 @@
  * Roan (roan), Seal Buckskin (inside the buckskin family, 11.717% of it).
  *
  * Expected shares are hard-coded constants from the bead's targets (below), never computed from the
- * seed's weights. Every tolerance is at most 0.15 points on this test's own seeded stream of one
- * million rolls (about 40 seconds in node; the timeout is sized to the measured run). Small palomino
- * and buckskin shades use 0.05. The last test proves every shade tolerance is smaller than the shift
+ * seed's weights. Every tolerance is at most 0.15 points on this test's own seeded stream of two
+ * million rolls (about 70 seconds in node; the timeout is sized to the measured run). Small palomino
+ * and buckskin shades use 0.05, Nonfading Black 0.064 (just under the 0.0646 a 0.05 change in its weight
+ * causes; 0.05 was only 2.9 sd), Seal Perlino 0.005 and the three Cr/Cr coats 0.015. The last test proves every shade tolerance is smaller than the shift
  * a 0.05 change in that shade's own weight would cause, so a wrong weight cannot pass.
+ *
+ * COVERAGE TABLE (measured by scratch script over the real generator and phenotype code, 2,000,000 rolls per
+ * seed; every family sits on the whole-breed stream below, none needs a forced-loci stream because the rarest,
+ * Seal Perlino 0.0155 and Smoky Cream 0.045, are already checked at 5.7 and 10 sd on it). "sd x" is tolerance /
+ * binomial sd; "fixed" is the deviation on this test's seed 20261214; "worst other" is the largest absolute
+ * deviation over six other seeds (11-16), in points of the whole breed:
+ *   family (founder share)          expected   tol    sd x   fixed    worst other
+ *   gray overlay                    42         0.15    4.3   -0.0029  0.0861
+ *   pinto overlay                    3         0.15   12.4   -0.0094  0.0245
+ *   roan overlay                     2         0.15   15.2   -0.0033  0.0058
+ *   dun overlay                      1         0.15   21.3    0.0025  0.0112
+ *   Bay with Seal Brown (20.78)     20.783     0.15    5.2    0.0000  0.0364
+ *   Seal Brown inside Bay (2.44)     2.435     0.15   13.8    0.0037  0.0170
+ *   Chestnut (15.21)                15.209     0.15    5.9   -0.0177  0.0510
+ *   Black with Smoky Black (9)       9         0.15    7.4   -0.0483  0.0673
+ *   Smoky Black (1.42)               1.422     0.15   17.9   -0.0095  0.0096
+ *   Palomino (2.87)                  2.871     0.15   12.7    0.0176  0.0135
+ *   Buckskin with Seal Buckskin     3.923      0.15   10.9    0.0113  0.0165
+ *   Seal Buckskin (0.46)             0.460     0.15   31.4   -0.0034  0.0054
+ *   Cremello, Cr/Cr (0.091)          0.0908    0.015   7.0    0.0015  0.0020
+ *   Perlino with Seal Perlino        0.1242    0.015   6.0    0.0004  0.0039
+ *   Seal Perlino (0.0155)            0.0155    0.005   5.7   -0.0009  0.0017
+ *   Smoky Cream, Cr/Cr (0.045)       0.0450    0.015  10.0    0.0018  0.0023
+ * Shade checks (sd x on the same stream): Standard Bay 7.4, Golden Bay 16.6, Blood Bay 14.5, Copper Bay 16.6,
+ * Mahogany Bay 12.6, Honey Bay 22.2, Standard Chestnut 10.3, Red Chestnut 9.9, Light Chestnut 16.5, Golden
+ * Chestnut 20.7, Dark+Liver Chestnut 12.1, Nonfading Black 3.8 (tolerance 0.064), Fading Black 18.3, Classic
+ * Palomino 7.1, Golden Palomino 8.4, Light Palomino 10.8, Dark Palomino 12.1, Chocolate Palomino 14.8, Isabella
+ * Palomino 18.7, Classic Buckskin 5.7, Golden Buckskin 7.2, Buttermilk Buckskin 9.2, Copper Buckskin 12.0; the
+ * worst of those on the six other seeds are Red Chestnut 0.0606 and Standard Chestnut 0.0420 of their 0.15 (every other shade is under 0.032,
+ * the 0.05 palomino and buckskin shades under 0.013, Nonfading Black 0.013 of 0.064).
+ * Seal Perlino 0.0155 is the measured share (3,260 of 21 million rolls over seven seeds); the bay-pattern
+ * estimate 0.1242 x 0.11717 = 0.0145 is a little low, so the measured value is the hard-coded one.
+ * Halving or doubling the Cr/Cr weight moves Cremello, Perlino and Smoky Cream by far more than 0.015, and
+ * Seal Perlino by 0.0078 against its 0.005, so each fails; removing Cr/Cr founders fails every one of them.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
@@ -60,7 +95,7 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Australian Pony.txt');
 // Own seeded stream for these checks (tolerance 0.15 needs this many rolls).
-const rolls = 1000000;
+const rolls = 2000000;
 const tolerance = 0.15;
 const smallTolerance = 0.05;
 
@@ -93,6 +128,11 @@ const palominoNames = [
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
 const roanNames = [
+  // roan-flagged cream coats keep their cream name; the dun ones roll on other seeds
+  'Cremello Dun',
+  'Perlino Dun',
+  'Smoky Cream Dun',
+  'Seal Perlino Dun',
   'Cremello',
   'Perlino',
   'Seal Perlino',
@@ -111,6 +151,13 @@ const roanNames = [
   'Red Dun Roan',
   'Grulla Roan',
   'Seal Brown Dunskin',
+  'Seal Dun',
+  'Dunskin',
+  'Dunalino',
+  'Smoky Grulla',
+  'Bay Dun',
+  'Red Dun',
+  'Grulla',
 ];
 const dunNames = [
   'Cremello Dun',
@@ -144,9 +191,13 @@ const buckskinCream = 1.3077; // buckskin pattern 3.923 of 3
 // times Cr/Cr 0.005 times each base's founder share: chestnut e/e 0.3494, black 0.6506 x a/a 0.266, bay-pattern the rest.
 const cremelloNames = ['Cremello'];
 const perlinoNames = ['Perlino', 'Seal Perlino'];
+const sealPerlinoNames = ['Seal Perlino'];
 const smokyCreamNames = ['Smoky Cream'];
 const twoCreamShare = { cremello: 0.0908, perlino: 0.1242, smokyCream: 0.045 };
 const twoCreamTolerance = 0.015;
+// Seal Perlino (seal brown Cr/Cr bay pattern): the measured share over 21 million rolls, 5.7 sd at 0.005.
+const sealPerlinoShare = 0.0155;
+const sealPerlinoTolerance = 0.005;
 const bayShare = 21 * bayKept * bayCream;
 const chestnutShare = 15 * chestnutCream;
 const blackShare = 7.578 * plainKept;
@@ -206,7 +257,7 @@ const shadeChecks = [
     family: 'Black',
     key: 'standard',
     familyPercent: blackShare,
-    tol: smallTolerance,
+    tol: 0.064,
   },
   { names: ['Fading Black'], percent: 0.18 * blackShare, family: 'Black', key: 'faded', familyPercent: blackShare },
   {
@@ -336,7 +387,7 @@ describe('Australian Pony coat colors (Equoria-qb08e)', () => {
         bump(counts, name);
       }
     }
-  }, 150000);
+  }, 240000);
 
   const category = key => ((categories.get(key) ?? 0) / rolls) * 100;
   const share = names => names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls;
@@ -362,6 +413,12 @@ describe('Australian Pony coat colors (Equoria-qb08e)', () => {
     expect(counts.get('Smoky Cream')).toBeGreaterThan(0);
   });
 
+  it('rolls Seal Perlino (a seal brown Cr/Cr bay-pattern horse) on its own, tight enough that halving or doubling Cr/Cr fails', () => {
+    near(sealPerlinoNames, sealPerlinoShare, sealPerlinoTolerance);
+    expect(sealPerlinoShare / 2).toBeGreaterThan(sealPerlinoTolerance);
+    expect(counts.get('Seal Perlino')).toBeGreaterThan(0);
+  });
+
   it('rolls the overlay categories at the bead targets: gray 42, pinto 3, roan 2, dun 1', () => {
     expect(Math.abs(category('gray') - 42)).toBeLessThan(tolerance);
     expect(Math.abs(category('pinto') - 3)).toBeLessThan(tolerance);
@@ -374,6 +431,7 @@ describe('Australian Pony coat colors (Equoria-qb08e)', () => {
     expect([...dunSeen].filter(name => !dunNames.includes(name))).toEqual([]);
     expect(roanSeen.has('Seal Brown Roan')).toBe(true);
     expect(dunSeen.has('Seal Dun')).toBe(true);
+    expect(dunSeen.has('Seal Brown Dunskin')).toBe(true);
     expect(roanSeen.has('Bay Roan')).toBe(true);
     expect(dunSeen.has('Bay Dun')).toBe(true);
   });
