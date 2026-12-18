@@ -16,11 +16,13 @@
  *   Grey 8 whole 1,000,000 0.25 (sd 0.027, 9) | Chestnut 28.27 whole 1,000,000 0.25 (sd 0.045, 5.5) | Bay 33.64 whole 1,000,000 0.25 (sd 0.047, 5.3)
  *   Black 21.03 whole 1,000,000 0.25 (sd 0.041, 6.1) | Seal Brown 5.41 whole 1,000,000 0.25 (sd 0.023, 11) | every shade and Dun coat 0.15 (sd <= 0.032, >= 4.7)
  *   Cream coats alone .444 whole 1,000,000 0.05 (sd 0.0067, 7.5; halving or doubling the weight fails); Roan coats alone the same
- *   Cream coats within a forced one-copy-Cream stream (Dun off): 1,700,000 rolls, 0.15 (sd <= 0.037, >= 4.0): Palomino 29.44, Buckskin 35.03,
- *   Smoky Black 21.90, Seal Buckskin 5.63, Grey 8; the Roan stream the same shares as Bay, Red, Blue and Seal Brown Roan.
- *   Mixes (Cream with Dun, Roan with Dun, Cream with Roan): 400,000 forced rolls each, shares within 0.3 (sd <= 0.075, >= 4.0); the coat
- *   names are checked by name and the base-color shares themselves are pinned at 0.15 by the two 1.7 million streams above.
- *   Worst deviation on the forced Cream stream (1,700,000 rolls) over five other seeds (11, 222, 3333, 44444, 555555), measured by scratch
+ *   Forced one-modifier streams: ONE shared genotype draw of 1,700,000 rolls (Cream, Roan and Dun fixed, every other weight the seed's),
+ *   and five variants per draw that override only Cream, Roan and Dun: Cream, Roan, Cream+Dun, Roan+Dun, Cream+Roan. Every variant is
+ *   checked by name at one tolerance, 0.15 points (sd <= 0.037, >= 4.0 for the 35.03 share; the other shares are 4.5 or more):
+ *   Palomino 29.44 | Buckskin 35.03 | Smoky Black 21.90 | Seal Buckskin 5.63 | Grey 8, with the Roan variant Red, Bay, Blue and Seal Brown
+ *   Roan, the Cream+Dun variant Dunalino, Dunskin, Smoky Grulla, Seal Brown Dunskin, the Roan+Dun variant Red Dun Roan, Bay Dun Roan,
+ *   Grulla Roan, Seal Brown Roan, and the Cream+Roan variant Palomino Roan, Buckskin Roan, Blue Roan, Seal Brown Roan.
+ *   Worst deviation of any variant share over five other seeds (11, 222, 3333, 44444, 555555), 1,700,000 draws each, measured by scratch
  *   script: 0.032, 0.025, 0.029, 0.050, 0.045 points, worst 0.050, against the 0.15 tolerance.
  * Phenotype rolls use a seeded stream of their own, never the genotype stream. Drives the real generator and color engine.
  */
@@ -37,7 +39,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Galiceno.txt');
 const rolls = 1000000;
 const forcedRolls = 1700000;
-const mixRolls = 400000;
 
 const chestnutNames = ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'];
 const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay'];
@@ -89,10 +90,13 @@ const mixTargets = {
   roanDun: { 'Red Dun Roan': 29.44, 'Bay Dun Roan': 35.03, 'Grulla Roan': 21.9, 'Seal Brown Roan': 5.63, gray: 8 },
   creamRoan: { 'Palomino Roan': 29.44, 'Buckskin Roan': 35.03, 'Blue Roan': 21.9, 'Seal Brown Roan': 5.63, gray: 8 },
 };
-const mixLoci = {
-  creamDun: { Cr_Cream: { 'n/Cr': 1 }, Rn_Roan: { 'rn/rn': 1 }, D_Dun: { 'D/nd1': 1 } },
-  roanDun: { Cr_Cream: { 'n/n': 1 }, Rn_Roan: { 'Rn/rn': 1 }, D_Dun: { 'D/nd1': 1 } },
-  creamRoan: { Cr_Cream: { 'n/Cr': 1 }, Rn_Roan: { 'Rn/rn': 1 }, D_Dun: { 'nd2/nd2': 1 } },
+// The five forced variants. Each overrides only the Cream, Roan and Dun loci of one shared genotype draw.
+const variantLoci = {
+  cream: { Cr_Cream: 'n/Cr', Rn_Roan: 'rn/rn', D_Dun: 'nd2/nd2' },
+  roan: { Cr_Cream: 'n/n', Rn_Roan: 'Rn/rn', D_Dun: 'nd2/nd2' },
+  creamDun: { Cr_Cream: 'n/Cr', Rn_Roan: 'rn/rn', D_Dun: 'D/nd1' },
+  roanDun: { Cr_Cream: 'n/n', Rn_Roan: 'Rn/rn', D_Dun: 'D/nd1' },
+  creamRoan: { Cr_Cream: 'n/Cr', Rn_Roan: 'Rn/rn', D_Dun: 'nd2/nd2' },
 };
 
 describe('Galiceno coat colors (Equoria-9vlnn)', () => {
@@ -104,21 +108,8 @@ describe('Galiceno coat colors (Equoria-9vlnn)', () => {
   let roanCarriers = 0;
   let creamHomozygous = 0;
   let roanHomozygous = 0;
-  const creamStream = new Map();
-  const roanStream = new Map();
-  const mixStreams = {};
+  const variantStreams = {};
 
-  const stream = (forcedProfile, count, genotypeSeed, phenotypeSeed) => {
-    const result = new Map();
-    const rng = seededRng(genotypeSeed);
-    const phenotypeRng = seededRng(phenotypeSeed);
-    for (let i = 0; i < count; i++) {
-      const phenotype = calculateBreedPhenotype(generateGenotype(forcedProfile, rng), forcedProfile, phenotypeRng);
-      const key = phenotype.colorName.endsWith('Grey') ? 'gray' : phenotype.colorName;
-      result.set(key, (result.get(key) ?? 0) + 1);
-    }
-    return result;
-  };
   const forcedProfile = loci => ({ ...profile, alleleWeights: { ...profile.alleleWeights, ...loci } });
 
   beforeAll(() => {
@@ -150,29 +141,27 @@ describe('Galiceno coat colors (Equoria-9vlnn)', () => {
       counts.set(phenotype.colorName, (counts.get(phenotype.colorName) ?? 0) + 1);
     }
 
-    // Forced streams: the seed's real profile with only the named loci replaced, so every other weight is the seed's.
-    const dunOff = { D_Dun: { 'nd2/nd2': 1 } };
-    creamStream.clear();
-    for (const [k, v] of stream(
-      forcedProfile({ Cr_Cream: { 'n/Cr': 1 }, Rn_Roan: { 'rn/rn': 1 }, ...dunOff }),
-      forcedRolls,
-      20261303,
-      20261304,
-    )) {
-      creamStream.set(k, v);
+    // One shared genotype draw of the seed's real profile (Cream, Roan and Dun fixed so every other weight is the seed's); each of the
+    // five variants copies the genotype, overrides only Cream, Roan and Dun, and gets its own phenotype roll from a seeded stream.
+    const drawProfile = forcedProfile({
+      Cr_Cream: { 'n/n': 1 },
+      Rn_Roan: { 'rn/rn': 1 },
+      D_Dun: { 'nd2/nd2': 1 },
+    });
+    const drawRng = seededRng(20261303);
+    const variantRngs = {};
+    let variantSeed = 20261304;
+    for (const variant of Object.keys(variantLoci)) {
+      variantStreams[variant] = new Map();
+      variantRngs[variant] = seededRng(variantSeed++);
     }
-    for (const [k, v] of stream(
-      forcedProfile({ Cr_Cream: { 'n/n': 1 }, Rn_Roan: { 'Rn/rn': 1 }, ...dunOff }),
-      forcedRolls,
-      20261305,
-      20261306,
-    )) {
-      roanStream.set(k, v);
-    }
-    let seed = 20261307;
-    for (const name of Object.keys(mixLoci)) {
-      mixStreams[name] = stream(forcedProfile(mixLoci[name]), mixRolls, seed, seed + 1);
-      seed += 2;
+    for (let i = 0; i < forcedRolls; i++) {
+      const base = generateGenotype(drawProfile, drawRng);
+      for (const [variant, loci] of Object.entries(variantLoci)) {
+        const phenotype = calculateBreedPhenotype({ ...base, ...loci }, drawProfile, variantRngs[variant]);
+        const key = phenotype.colorName.endsWith('Grey') ? 'gray' : phenotype.colorName;
+        variantStreams[variant].set(key, (variantStreams[variant].get(key) ?? 0) + 1);
+      }
     }
   }, 600000);
 
@@ -281,14 +270,14 @@ describe('Galiceno coat colors (Equoria-9vlnn)', () => {
   });
 
   it('rolls the Cream carriers as Palomino, Buckskin, Smoky Black, Seal Buckskin or grey, at the base-color shares (forced stream)', () => {
-    streamShares(creamStream, forcedCreamTargets, forcedRolls, 0.15);
+    streamShares(variantStreams.cream, forcedCreamTargets, forcedRolls, 0.15);
   });
 
   it('rolls the Roan carriers as Bay, Red, Blue and Seal Brown Roan or grey, at the base-color shares (forced stream)', () => {
-    streamShares(roanStream, forcedRoanTargets, forcedRolls, 0.15);
+    streamShares(variantStreams.roan, forcedRoanTargets, forcedRolls, 0.15);
   });
 
   it.each(Object.keys(mixTargets))('names the %s mix coats at the base-color shares (forced stream)', mix => {
-    streamShares(mixStreams[mix], mixTargets[mix], mixRolls, 0.3);
+    streamShares(variantStreams[mix], mixTargets[mix], forcedRolls, 0.15);
   });
 });
