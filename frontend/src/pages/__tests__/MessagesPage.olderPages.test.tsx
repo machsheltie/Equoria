@@ -40,8 +40,8 @@ function message(id: number) {
 }
 
 /** Page 1 holds the newest messages (ids 6..4); page 2 holds the rest (3..1). */
-const PAGE_ONE = [6, 5, 4].map(message);
-const PAGE_TWO = [3, 2, 1].map(message);
+const pageOne = [6, 5, 4].map(message);
+const pageTwo = [3, 2, 1].map(message);
 
 function stubInboxPages(options: { failPageTwoTimes?: number } = {}) {
   let pageTwoFailuresLeft = options.failPageTwoTimes ?? 0;
@@ -52,7 +52,7 @@ function stubInboxPages(options: { failPageTwoTimes?: number } = {}) {
         return HttpResponse.json({
           success: true,
           data: {
-            messages: PAGE_ONE,
+            messages: pageOne,
             total: 6,
             page: 1,
             pageInfo: { nextCursor: 'cursor-page-2', hasMore: true },
@@ -67,7 +67,7 @@ function stubInboxPages(options: { failPageTwoTimes?: number } = {}) {
         return HttpResponse.json({
           success: true,
           data: {
-            messages: PAGE_TWO,
+            messages: pageTwo,
             total: 6,
             page: 2,
             pageInfo: { nextCursor: null, hasMore: false },
