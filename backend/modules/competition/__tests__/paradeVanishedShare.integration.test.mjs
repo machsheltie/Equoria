@@ -45,9 +45,13 @@ afterAll(async () => {
   cleanup.add(() => prisma.rider.deleteMany({ where: { id: { in: riderIds } } }), 'rider');
   cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horse');
   cleanup.add(() => prisma.userTransaction.deleteMany({ where: { userId: { in: userIds } } }), 'userTransaction');
+  cleanup.add(() => prisma.xpEvent.deleteMany({ where: { userId: { in: userIds } } }), 'xpEvent');
   cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'user');
   await cleanup.run();
 }, 60000);
+
+const xpOf = async userId => (await prisma.user.findUnique({ where: { id: userId }, select: { xp: true } })).xp;
+const xpEventsOf = userId => prisma.xpEvent.count({ where: { userId, reason: { startsWith: 'Parade ' } } });
 
 const moneyOf = async userId =>
   Number((await prisma.user.findUnique({ where: { id: userId }, select: { money: true } })).money);
@@ -216,5 +220,38 @@ describe('a Parade placing whose horse vanished before recovery is still paid ou
     expect((await prisma.show.findUnique({ where: { id: parade.showId } })).prizeEscrow).toBe(0);
     expect(await moneyOf(second.owner.id)).toBe(secondWallet + 90);
     expect(await moneyOf(third.owner.id)).toBe(150 - entryFee + 60);
+  }, 180000);
+
+  it("gives a vanished placing's entrant its owner XP (15 for second), exactly once, on the nightly recovery", async () => {
+    const parade = await buildParade();
+    const { second, third } = await payOnlyTheWinner(parade);
+    const secondXp = await xpOf(second.owner.id);
+    await prisma.horse.delete({ where: { id: second.horse.id } });
+    await poison(third.horse.id, 0);
+    await run(parade.showId);
+
+    expect(await xpOf(second.owner.id)).toBe(secondXp + 15);
+    expect(await xpEventsOf(second.owner.id)).toBe(1);
+    await run(parade.showId);
+    expect(await xpOf(second.owner.id)).toBe(secondXp + 15);
+    expect(await xpEventsOf(second.owner.id)).toBe(1);
+  }, 180_000);
+
+  it("gives the owner XP once across the failed nightly run and the owner's Run Show", async () => {
+    const parade = await buildParade();
+    const { first, second, third } = await payOnlyTheWinner(parade);
+    const secondXp = await xpOf(second.owner.id);
+    await prisma.horse.delete({ where: { id: second.horse.id } });
+    await poison(third.horse.id, 0);
+    await prisma.show.update({ where: { id: parade.showId }, data: { status: 'quarantined', executionAttempts: 3 } });
+    const actor = { id: first.owner.id, role: 'owner' };
+
+    expect(await testRunQuarantinedShow(parade.showId, { actor })).toMatchObject({ passed: true });
+    expect(await xpOf(second.owner.id)).toBe(secondXp); // the test run keeps nothing
+    expect(await runQuarantinedShow(parade.showId, { actor })).toMatchObject({ status: 'completed' });
+    expect(await xpOf(second.owner.id)).toBe(secondXp + 15);
+    await run(parade.showId); // a further nightly pass
+    expect(await xpOf(second.owner.id)).toBe(secondXp + 15);
+    expect(await xpEventsOf(second.owner.id)).toBe(1);
   }, 180000);
 });

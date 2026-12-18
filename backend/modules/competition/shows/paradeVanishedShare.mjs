@@ -9,7 +9,8 @@
  */
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { systemAccountShowEscrow, debitSystemAccountOrThrow } from '../../economy/index.mjs';
-import { calculateParadePrize } from '../rules/competitionRewards.mjs';
+import { addXpToUserCore } from '../../users/index.mjs';
+import { calculateParadePrize, computePlacementAwards } from '../rules/competitionRewards.mjs';
 import { lockUserRowsTx, takeEscrowedPrizeInTx } from './showEscrowTx.mjs';
 
 const payoutCategory = 'showPayoutPrize';
@@ -69,6 +70,20 @@ export async function payVanishedParadeShareInTx(tx, show, staged, prize) {
     metadata: { showId: show.id, placement: staged.placement, horseGone: true },
   });
   await tx.user.update({ where: { id: staged.userId }, data: { money: { increment: paid } } });
+  // The owner XP a normal placing earns (20/15/10, never doubled), once per show + placing:
+  // the XpEvent row is the record, written in this transaction under the entrant's row lock.
+  const ownerXp = computePlacementAwards(staged.placement).userXp;
+  if (ownerXp > 0) {
+    // The reason text is the once-only key: one per show + placing.
+    const reason = `Parade ${show.id} placing ${staged.placement}: owner XP for a placed horse that was gone before payout`;
+    const given = await tx.xpEvent.findFirst({
+      where: { userId: staged.userId, reason },
+      select: { id: true },
+    });
+    if (!given) {
+      await addXpToUserCore(tx, staged.userId, ownerXp, reason);
+    }
+  }
   return paid;
 }
 
