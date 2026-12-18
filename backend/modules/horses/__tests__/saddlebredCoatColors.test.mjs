@@ -10,6 +10,12 @@
  *     q321 (2026-10-30): Palomino is Light, Golden, Classic, Dark, Chocolate.
  *   - Every shade of a color is equally likely (q270; q296 2026-10-29 extends it
  *     to Buckskin, the Champagnes and the Cream Champagnes).
+ *   - Owner ruling 2026-12-15 (Stacey, chat; authorises this change to an existing test), adds Honey Bay,
+ *     Standard Chestnut, Isabella Palomino and Copper Buckskin as shades, and the wild
+ *     bay allele A+ at the Abyssinian's rates, which brings Wild Buckskin, Wild Perlino,
+ *     Wild Amber Champagne and Wild Amber Cream Champagne. A+ also names its plain bay
+ *     Wild Bay, so the shade checks below count only horses without A+ (old contract:
+ *     no A+, Palomino five shades at 0.2, Buckskin three shades).
  *
  * Equoria-7woyj (owner rulings q309-q316, 2026-10-29): a color family's shade is
  * part of the owner's name (Bay + dark = Mahogany Bay, Seal Brown + sealskin =
@@ -41,6 +47,8 @@ describe('American Saddlebred coat colors (Equoria-de7ts)', () => {
   let profile;
   const colorCounts = new Map();
   const shadeCounts = new Map();
+  // Colors of horses without the wild bay allele: their Wild Bay comes only from the shade roll.
+  const shadeRollCounts = new Map();
   let sealCount = 0;
 
   beforeAll(() => {
@@ -50,6 +58,9 @@ describe('American Saddlebred coat colors (Equoria-de7ts)', () => {
       const genotype = generateGenotype(profile, rng);
       const { colorName, shade } = calculateBreedPhenotype(genotype, profile, rng);
       colorCounts.set(colorName, (colorCounts.get(colorName) ?? 0) + 1);
+      if (!genotype.A_Agouti.includes('A+')) {
+        shadeRollCounts.set(colorName, (shadeRollCounts.get(colorName) ?? 0) + 1);
+      }
       const key = `${colorName}|${shade}`;
       shadeCounts.set(key, (shadeCounts.get(key) ?? 0) + 1);
       if (sealBased(genotype)) {
@@ -78,8 +89,22 @@ describe('American Saddlebred coat colors (Equoria-de7ts)', () => {
 
   // Each shade's owner name(s); dark chestnut is Dark Chestnut or Liver Chestnut.
   const newShades = {
-    Bay: [['Standard Bay'], ['Mahogany Bay'], ['Golden Bay'], ['Blood Bay'], ['Copper Bay'], ['Wild Bay']],
-    Chestnut: [['Red Chestnut'], ['Dark Chestnut', 'Liver Chestnut'], ['Light Chestnut'], ['Golden Chestnut']],
+    Bay: [
+      ['Standard Bay'],
+      ['Mahogany Bay'],
+      ['Golden Bay'],
+      ['Blood Bay'],
+      ['Copper Bay'],
+      ['Wild Bay'],
+      ['Honey Bay'],
+    ],
+    Chestnut: [
+      ['Red Chestnut'],
+      ['Dark Chestnut', 'Liver Chestnut'],
+      ['Light Chestnut'],
+      ['Golden Chestnut'],
+      ['Standard Chestnut'],
+    ],
     // q321 (owner 2026-10-30): five Palomino shades; Classic Palomino now rolls.
     Palomino: [
       ['Light Palomino'],
@@ -87,6 +112,7 @@ describe('American Saddlebred coat colors (Equoria-de7ts)', () => {
       ['Classic Palomino'],
       ['Dark Palomino'],
       ['Chocolate Palomino'],
+      ['Isabella Palomino'],
     ],
     // Owner 2026-12-10 (Equoria-ra3gs): every seal brown shade, Standard included.
     'Seal Brown': [
@@ -101,7 +127,7 @@ describe('American Saddlebred coat colors (Equoria-de7ts)', () => {
   };
 
   it.each(Object.entries(newShades))('rolls every %s shade, each about equally often', (family, shades) => {
-    const count = names => names.reduce((sum, name) => sum + (colorCounts.get(name) ?? 0), 0);
+    const count = names => names.reduce((sum, name) => sum + (shadeRollCounts.get(name) ?? 0), 0);
     const total = shades.reduce((sum, names) => sum + count(names), 0);
     expect(colorCounts.has(family)).toBe(false);
     for (const name of shades.flat()) {
@@ -125,8 +151,15 @@ describe('American Saddlebred shade weights (Equoria-de7ts, owner ruling q296)',
     expect(new Set(Object.values(weights)).size).toBe(1);
   });
 
-  it('rolls the five Palomino shades, each a 0.2 share (owner ruling q321)', () => {
-    expect(profile.shadeBias.Palomino).toEqual({ light: 0.2, golden: 0.2, classic: 0.2, dark: 0.2, chocolate: 0.2 });
+  it('rolls the six Palomino shades, each a 1/6 share (owner rulings q321 and 2026-12-15)', () => {
+    expect(profile.shadeBias.Palomino).toEqual({
+      light: 0.167,
+      golden: 0.167,
+      classic: 0.167,
+      dark: 0.167,
+      chocolate: 0.167,
+      isabella: 0.167,
+    });
     const rng = seededRng(20261030);
     const genotype = { E_Extension: 'e/e', A_Agouti: 'A/a', Cr_Cream: 'Cr/n' };
     const counts = new Map();
@@ -141,11 +174,12 @@ describe('American Saddlebred shade weights (Equoria-de7ts, owner ruling q296)',
       'Classic Palomino',
       'Dark Palomino',
       'Golden Palomino',
+      'Isabella Palomino',
       'Light Palomino',
     ]);
     for (const count of counts.values()) {
-      expect(count / total).toBeGreaterThan(0.19);
-      expect(count / total).toBeLessThan(0.21);
+      expect(count / total).toBeGreaterThan(1 / 6 - 0.01);
+      expect(count / total).toBeLessThan(1 / 6 + 0.01);
     }
   });
 
@@ -159,9 +193,14 @@ describe('American Saddlebred shade weights (Equoria-de7ts, owner ruling q296)',
       expect(shade).toBe('standard');
       counts.set(colorName, (counts.get(colorName) ?? 0) + 1);
     }
-    // burnished, cream, golden as the owner's names (Equoria-7woyj)
-    expect([...counts.keys()].sort()).toEqual(['Buttermilk Buckskin', 'Classic Buckskin', 'Golden Buckskin']);
-    const fair = total / 3;
+    // burnished, cream, golden and (2026-12-15) copper as the owner's names (Equoria-7woyj)
+    expect([...counts.keys()].sort()).toEqual([
+      'Buttermilk Buckskin',
+      'Classic Buckskin',
+      'Copper Buckskin',
+      'Golden Buckskin',
+    ]);
+    const fair = total / 4;
     for (const count of counts.values()) {
       expect(count).toBeGreaterThan(fair * 0.9);
       expect(count).toBeLessThan(fair * 1.1);

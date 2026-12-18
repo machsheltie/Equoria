@@ -146,22 +146,33 @@ describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672
     expect(off).toEqual([]);
   });
 
+  // Owner ruling 2026-12-15 (Stacey, chat; authorises this change to an existing test): the Saddlebred and the Morgan carry the wild bay
+  // allele A+ at the Abyssinian's rates (A+/A+ 0.0020, A+/A 0.0120, A+/a 0.0323); their own researched
+  // weights are scaled by 0.9537 to make room (4 decimals, the rounding remainder on a/a). Old contract:
+  // no A+ and the unscaled weights (Saddlebred a/a 0.268, A/a 0.37, A/A 0.22, A/At 0.036, At/At 0.01,
+  // At/a 0.096; Morgan a/a 0.293, A/a 0.41, A/A 0.143, A/At 0.061, At/At 0.006, At/a 0.087).
   it('keeps the exempt breeds out of the split: Saddlebred, Morgan and Abaga hold their own At odds', () => {
     expect(profiles.get('American Saddlebred').alleleWeights.A_Agouti).toEqual({
-      'a/a': 0.268,
-      'A/a': 0.37,
-      'A/A': 0.22,
-      'A/At': 0.036,
-      'At/At': 0.01,
-      'At/a': 0.096,
+      'a/a': 0.2556,
+      'A/a': 0.3529,
+      'A/A': 0.2098,
+      'A/At': 0.0343,
+      'At/At': 0.0095,
+      'At/a': 0.0916,
+      'A+/A+': 0.002,
+      'A+/A': 0.012,
+      'A+/a': 0.0323,
     });
     expect(profiles.get('Morgan USA').alleleWeights.A_Agouti).toEqual({
-      'a/a': 0.293,
-      'A/a': 0.41,
-      'A/A': 0.143,
-      'A/At': 0.061,
-      'At/At': 0.006,
-      'At/a': 0.087,
+      'a/a': 0.2794,
+      'A/a': 0.391,
+      'A/A': 0.1364,
+      'A/At': 0.0582,
+      'At/At': 0.0057,
+      'At/a': 0.083,
+      'A+/A+': 0.002,
+      'A+/A': 0.012,
+      'A+/a': 0.0323,
     });
     expect(profiles.get('Abaga').alleleWeights.A_Agouti).toEqual({ 'a/a': 0.974, 'At/a': 0.0258, 'At/At': 0.0002 });
     expect(bayBreeds).toContain('American Saddlebred');

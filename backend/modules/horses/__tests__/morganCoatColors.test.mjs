@@ -9,9 +9,13 @@
  *     seal brown foal.
  *   - Wild bay exists in Morgans (owner ruling 2026-12-07, Equoria-z8jy4):
  *     a Bay shade rolled at birth, as for the American Saddlebred, so 1 in 10
- *     new Morgan bays (about 1 in 27 new Morgans) is Wild Bay. It is not
- *     inherited: the A+ allele stays out of every breed until the genetics
- *     overhaul sets breed odds (q313/q315, Equoria-8xxnf; Equoria-7e379).
+ *     new Morgan bays (about 1 in 27 new Morgans) is Wild Bay.
+ *     Owner ruling 2026-12-15 (Stacey, chat; authorises this change to an existing test): the Morgan also
+ *     carries the wild bay allele A+ at the Abyssinian's rates (A+/A+ 0.0020, A+/A
+ *     0.0120, A+/a 0.0323), so Wild Bay is also inherited and Wild Buckskin and Wild
+ *     Perlino can roll. Old contract: "the A+ allele stays out of every breed until
+ *     the genetics overhaul sets breed odds" (q313/q315, Equoria-7e379); the shade
+ *     check below now counts only horses without A+.
  *   - Colors with no record in purebred Morgans never roll: champagne, pearl,
  *     mushroom, appaloosa, brindle and an all-white dominant white; and no
  *     Morgan carries tobiano or Sabino1 (0 of 465 Morgans, Avila et al. 2022).
@@ -42,6 +46,9 @@ function sealBased(genotype) {
 describe('Morgan coat colors (Equoria-svj33)', () => {
   let profile;
   const colorCounts = new Map();
+  // Colors of horses without the wild bay allele: their Wild Bay comes only from the shade roll.
+  const shadeRollCounts = new Map();
+  let wildGeneCount = 0;
   let sealCount = 0;
   let tobianoCount = 0;
   let sabinoCount = 0;
@@ -53,6 +60,11 @@ describe('Morgan coat colors (Equoria-svj33)', () => {
       const genotype = generateGenotype(profile, rng);
       const phenotype = calculateBreedPhenotype(genotype, profile, rng);
       colorCounts.set(phenotype.colorName, (colorCounts.get(phenotype.colorName) ?? 0) + 1);
+      if (genotype.A_Agouti.includes('A+')) {
+        wildGeneCount++;
+      } else {
+        shadeRollCounts.set(phenotype.colorName, (shadeRollCounts.get(phenotype.colorName) ?? 0) + 1);
+      }
       if (sealBased(genotype)) {
         sealCount++;
       }
@@ -84,14 +96,23 @@ describe('Morgan coat colors (Equoria-svj33)', () => {
     expect(calculatePhenotype(foal).colorName).toBe('Standard Seal Brown');
   });
 
-  it('rolls Wild Bay as a birth shade of bay, 1 in 10 new Morgan bays (Equoria-7e379)', () => {
+  it('rolls Wild Bay as a birth shade of bay, 1 in 10 Morgan bays without A+ (Equoria-7e379)', () => {
     const bayNames = new Set(Object.values(familyShadeNames.Bay));
-    const bays = [...colorCounts].filter(([name]) => bayNames.has(name)).reduce((sum, [, n]) => sum + n, 0);
-    const wild = colorCounts.get('Wild Bay') ?? 0;
+    const bays = [...shadeRollCounts].filter(([name]) => bayNames.has(name)).reduce((sum, [, n]) => sum + n, 0);
+    const wild = shadeRollCounts.get('Wild Bay') ?? 0;
+    const withoutA = rolls - wildGeneCount;
     expect(wild / bays).toBeGreaterThan(0.085);
     expect(wild / bays).toBeLessThan(0.115);
-    expect(wild / rolls).toBeGreaterThan(0.032);
-    expect(wild / rolls).toBeLessThan(0.043);
+    expect(wild / withoutA).toBeGreaterThan(0.032);
+    expect(wild / withoutA).toBeLessThan(0.043);
+  });
+
+  it('carries the wild bay allele in about 4.6% of new Morgans, with Wild Buckskin and Wild Perlino (2026-12-15)', () => {
+    expect(wildGeneCount / rolls).toBeGreaterThan(0.04);
+    expect(wildGeneCount / rolls).toBeLessThan(0.052);
+    expect(colorCounts.get('Wild Buckskin') > 0).toBe(true);
+    const parent = { E_Extension: 'E/E', A_Agouti: 'A+/A+', Cr_Cream: 'Cr/Cr' };
+    expect(calculatePhenotype(parent).colorName).toBe('Wild Perlino');
   });
 
   it('never rolls a color the breed does not have', () => {
