@@ -13,14 +13,14 @@ import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 
-const MEMORY_LIMIT_BYTES = 1.5 * 1024 * 1024 * 1024;
+const memoryLimitBytes = 1.5 * 1024 * 1024 * 1024;
 
 describe('Equoria-thjb9: User.money database default', () => {
   const cleanup = createCleanupTracker();
 
   afterAll(async () => {
     await cleanup.run();
-    expect(process.memoryUsage().rss).toBeLessThan(MEMORY_LIMIT_BYTES);
+    expect(process.memoryUsage().rss).toBeLessThan(memoryLimitBytes);
   }, 60000);
 
   it('a user created without a money value reads 10000 from the database', async () => {
