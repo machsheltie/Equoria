@@ -36,8 +36,8 @@ import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
 import { updateUserSettingsPaths } from '../../../utils/userSettingsPaths.mjs';
 
 // Stat boost pool. Names match Horse schema fields exactly. The retired numeric
-// endurance stat is not in it (CHAT-1208-TEN-STAT, Equoria-10u77.2); boldness leaves
-// it with Equoria-10u77.4, which limits every stat reward to the ten stats.
+// endurance and boldness stats are not in it (CHAT-1208-TEN-STAT, Equoria-10u77.2 and
+// Equoria-10u77.4): every stat reward is limited to the ten stats.
 const STATS = [
   'precision',
   'strength',
@@ -46,7 +46,6 @@ const STATS = [
   'intelligence',
   'stamina',
   'balance',
-  'boldness',
   'flexibility',
   'obedience',
   'focus',
@@ -285,7 +284,7 @@ export async function feedHorse({ userId, horseId, rng = Math.random }) {
       // raw SQL) to the parameterized `tx.$executeRaw(Prisma.sql\`…\`)` form.
       // Every VALUE is bound via ${} (Prisma binds, never string-splices); the
       // ONLY raw interpolation is the stat-column identifier, which cannot be a
-      // bound parameter and is provably one of the 12 STATS (whitelist-checked
+      // bound parameter and is provably one of the ten STATS (whitelist-checked
       // below). The pregnancy JSONB bump uses jsonb_set on a COALESCE'd base so a
       // NULL/absent counter starts at 0 then becomes 1.
       const setFragments = [
@@ -305,7 +304,7 @@ export async function feedHorse({ userId, horseId, rng = Math.random }) {
           e.status = 500;
           throw e;
         }
-        // Safe identifier interpolation: statBoost.stat is provably one of the 12
+        // Safe identifier interpolation: statBoost.stat is provably one of the ten
         // STATS. Column identifiers cannot be bound parameters, so Prisma.raw is
         // the documented mechanism for trusted (non-user-input) identifiers.
         const statCol = Prisma.raw(`"${statBoost.stat}"`);

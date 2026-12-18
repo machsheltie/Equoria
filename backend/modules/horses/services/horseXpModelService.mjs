@@ -266,6 +266,25 @@ export function validateStatName(statName) {
   return validHorseStats.includes(statName);
 }
 
+// Numeric Boldness and Endurance are retired (CHAT-1208-TEN-STAT, Equoria-10u77.4). A request
+// naming either gets this explicit refusal; it is never remapped to another stat.
+const retiredStatNames = ['boldness', 'endurance'];
+
+/**
+ * The reason a stat name cannot be allocated, or null when it can.
+ * @param {string} statName
+ * @returns {string|null}
+ */
+export function statNameProblem(statName) {
+  if (validateStatName(statName)) {
+    return null;
+  }
+  if (retiredStatNames.includes(statName)) {
+    return `${statName} is no longer a horse stat. Valid stats: ${validHorseStats.join(', ')}`;
+  }
+  return `Invalid stat name: ${statName}. Valid stats: ${validHorseStats.join(', ')}`;
+}
+
 /**
  * Allocate a stat point to a specific horse stat
  * @param {number} horseId - Horse ID
@@ -279,7 +298,7 @@ export async function allocateStatPoint(horseId, statName) {
       throw new Error('Horse ID is required.');
     }
     if (!validateStatName(statName)) {
-      throw new Error(`Invalid stat name: ${statName}. Valid stats: ${validHorseStats.join(', ')}`);
+      throw new Error(statNameProblem(statName));
     }
 
     // Equoria-wsj2i: atomic conditional claim replaces the former read-check-write

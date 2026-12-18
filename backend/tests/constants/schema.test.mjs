@@ -198,20 +198,23 @@ describe('🏇 UNIT: Schema Constants Validation', () => {
       const expectedStats = [
         'speed',
         'agility',
-        // Old contract: twelve stats incl. endurance. Ruling CHAT-1208-TEN-STAT (Equoria-10u77.2): the numeric endurance stat is retired and no longer a Horse field; boldness stays in this list until Equoria-10u77.4.
+        // Old contract: twelve stats incl. endurance. Ruling CHAT-1208-TEN-STAT (Equoria-10u77.2): the numeric endurance stat is retired and no longer a Horse field; boldness left it with Equoria-10u77.4: ten stats.
+        'stamina',
         'strength',
         'precision',
         'balance',
         'intelligence',
         'focus',
         'obedience',
-        'boldness',
         'flexibility', // This should be included
       ];
 
       expectedStats.forEach(stat => {
         expect(horseStatValues).toContain(stat);
       });
+      expect(horseStatValues).toHaveLength(10);
+      expect(horseStatValues).not.toContain('boldness');
+      expect(horseStatValues).not.toContain('endurance');
 
       // Verify flexibility is specifically included
       expect(horseStats.FLEXIBILITY).toBe('flexibility');

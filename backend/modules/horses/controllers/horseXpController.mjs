@@ -142,10 +142,9 @@ export async function allocateStatPoint(req, res) {
     }
 
     // Validate stat name first
-    if (!horseXpModel.validateStatName(statName)) {
-      throw new ValidationError(
-        `Invalid stat name: ${statName}. Valid stats: speed, stamina, agility, balance, precision, intelligence, boldness, flexibility, obedience, focus`,
-      );
+    const statProblem = horseXpModel.statNameProblem(statName);
+    if (statProblem) {
+      throw new ValidationError(statProblem);
     }
 
     // Verify horse ownership

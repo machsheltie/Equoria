@@ -175,10 +175,8 @@ export const groomInteractionTypeValues = Object.values(groomInteractionTypes);
  * Horse stats a stat grant may name (farrier shoeing, Horse Points allocation).
  *
  * Owner ruling 2026-12-08 (CHAT-1208-TEN-STAT): a horse has ten stats. The numeric
- * endurance stat is retired and is no longer a Horse field (Equoria-10u77.2), so no grant
- * can name it. Boldness is retired too, but stays listed here until Equoria-10u77.4 limits
- * these grants to the ten stats (and Equoria-10u77.3 swaps the discipline map that still
- * names it).
+ * endurance and boldness stats are retired (Equoria-10u77.2, Equoria-10u77.4), so no grant
+ * can name them: this list is the ten active stats and nothing else.
  */
 export const horseStats = {
   SPEED: 'speed',
@@ -190,7 +188,6 @@ export const horseStats = {
   INTELLIGENCE: 'intelligence',
   FOCUS: 'focus',
   OBEDIENCE: 'obedience',
-  BOLDNESS: 'boldness',
   FLEXIBILITY: 'flexibility',
 };
 

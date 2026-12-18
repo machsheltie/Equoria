@@ -17,6 +17,7 @@ import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import {
   addXpToHorse,
   validateStatName,
+  statNameProblem,
   allocateStatPoint,
   getHorseXpHistory,
   getHorseXpStatus,
@@ -423,7 +424,7 @@ describe('validateStatName() — every stat', () => {
       'balance',
       'precision',
       'intelligence',
-      'boldness',
+      'strength',
       'flexibility',
       'obedience',
       'focus',
@@ -431,6 +432,16 @@ describe('validateStatName() — every stat', () => {
     for (const stat of validStats) {
       expect(validateStatName(stat)).toBe(true);
     }
+  });
+});
+
+describe('validateStatName() — retired stats (Equoria-10u77.4)', () => {
+  it('refuses boldness and endurance, with a message that says they are retired', () => {
+    for (const stat of ['boldness', 'endurance']) {
+      expect(validateStatName(stat)).toBe(false);
+      expect(statNameProblem(stat)).toContain(`${stat} is no longer a horse stat`);
+    }
+    expect(statNameProblem('speed')).toBeNull();
   });
 });
 

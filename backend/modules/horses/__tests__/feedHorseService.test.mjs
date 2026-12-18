@@ -30,7 +30,8 @@ import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 // The stats matching backend/modules/horses/services/horseFeedService.mjs STATS array.
 // Old contract: twelve stats incl. endurance. Ruling CHAT-1208-TEN-STAT (Equoria-10u77.2):
 // the numeric endurance stat is retired and is no longer a Horse field, so the pool drops it
-// (as coordination left it when its column was dropped); boldness leaves with Equoria-10u77.4.
+// (as coordination left it when its column was dropped). Equoria-10u77.4: boldness leaves the
+// pool too, so it is the ten stats of the ruling and nothing else.
 const expectedStats = [
   'precision',
   'strength',
@@ -39,7 +40,6 @@ const expectedStats = [
   'intelligence',
   'stamina',
   'balance',
-  'boldness',
   'flexibility',
   'obedience',
   'focus',
@@ -158,6 +158,20 @@ describe('the retired endurance stat is never picked (Equoria-10u77.2)', () => {
   });
 });
 
+describe('the retired boldness stat is never picked (Equoria-10u77.4)', () => {
+  it('the pool is exactly the ten stats of the ruling', () => {
+    const picked = new Set();
+    for (let r = 0; r < 1; r += 0.005) {
+      const result = rollStatBoost('elite', seqRng([0.001, r]));
+      picked.add(result.stat);
+    }
+    expect([...picked].sort()).toEqual([...expectedStats].sort());
+    expect(picked.size).toBe(10);
+    expect(picked.has('boldness')).toBe(false);
+    expect(picked.has('endurance')).toBe(false);
+  });
+});
+
 describe('feedHorse service — stat-boost integration (real DB)', () => {
   let userId;
   let horseId;
@@ -234,6 +248,19 @@ describe('feedHorse service — stat-boost integration (real DB)', () => {
     expect(fresh.intelligence).toBe(before.intelligence + 1);
     // The unrelated stat (speed) must NOT have been bumped.
     expect(fresh.speed).toBe(50);
+  });
+
+  it('a roll aimed at the old boldness slot raises one of the ten stats and never boldness (Equoria-10u77.4)', async () => {
+    const keys = [...expectedStats, 'boldness'];
+    const select = Object.fromEntries(keys.map(k => [k, true]));
+    const before = await prisma.horse.findUnique({ where: { id: horseId }, select });
+    // Old 11-stat pool: boldness sat at index 7, so 7.5 / 11 selected it.
+    const result = await feedHorse({ userId, horseId, rng: seqRng([0.01, 7.5 / 11]) });
+    expect(expectedStats).toContain(result.statBoost.stat);
+    const after = await prisma.horse.findUnique({ where: { id: horseId }, select });
+    expect(after.boldness).toBe(before.boldness);
+    const raised = expectedStats.filter(k => after[k] === before[k] + 1);
+    expect(raised).toEqual([result.statBoost.stat]);
   });
 
   it('does not apply stat boost when rng misses threshold', async () => {
