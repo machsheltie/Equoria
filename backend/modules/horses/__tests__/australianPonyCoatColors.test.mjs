@@ -42,43 +42,50 @@
  * Expected shares are hard-coded constants from the bead's targets (below), never computed from the
  * seed's weights. Every tolerance is at most 0.15 points on this test's own seeded stream of two
  * million rolls (about 70 seconds in node; the timeout is sized to the measured run). Small palomino
- * and buckskin shades use 0.05, Nonfading Black 0.064 (just under the 0.0646 a 0.05 change in its weight
- * causes; 0.05 was only 2.9 sd), Seal Perlino 0.005 and the three Cr/Cr coats 0.015. Nonfading Black's tolerance is 0.064,
- * about 3.76 sd. A full 5-point step (0.82/0.18 -> 0.87/0.13) fails the rolled check. A lone +0.05 on the black weight
- * is not caught by the rolled check (its shift of about 0.0646 is just above the tolerance); the meta test catches it.
- * The last test proves every shade tolerance is smaller than the shift a 0.05 change in that shade's own weight would cause.
+ * and buckskin shades use 0.05, Nonfading Black 0.064 (0.05 was only 2.9 sd), Seal Perlino 0.005 and the three Cr/Cr coats
+ * 0.015. Nonfading Black's tolerance 0.064 is 3.76 sd. A +0.05 change in its weight (0.82 -> 0.87) shifts its expected
+ * share by 0.0646, just above the tolerance, so the meta test below fails it. On the rolled check alone the same
+ * change moves the measured Nonfading Black to +0.0525 (inside 0.064) because this seed's own deviation is -0.0125, so
+ * the rolled check misses a lone +0.05; a full 5-point step (0.82/0.18 -> 0.87/0.13) moves it to +0.3579 and fails the
+ * rolled check. The last test proves every shade tolerance is smaller than the shift a 0.05 change in that shade's own
+ * weight would cause.
  *
- * COVERAGE TABLE (measured by scratch script over the real generator and phenotype code, 2,000,000 rolls per
- * seed; every family sits on the whole-breed stream below, none needs a forced-loci stream because the rarest,
- * Seal Perlino 0.0155 and Smoky Cream 0.045, are already checked at 5.7 and 10 sd on it). "sd x" is tolerance /
- * binomial sd; "fixed" is the deviation on this test's seed 20261214; "worst other" is the largest absolute
- * deviation over six other seeds (11-16), in points of the whole breed:
+ * COVERAGE TABLE (measured by a scratch script that runs this test's exact loop, generateGenotype then
+ * calculateBreedPhenotype on one seededRng with the same categories, 2,000,000 rolls per seed; every family sits on the
+ * whole-breed stream, none needs a forced-loci stream because the rarest, Seal Perlino 0.0155 and Smoky Cream 0.045,
+ * are already checked at 5.7 and 10 sd on it). "sd x" is tolerance / binomial sd; "fixed" is the measured deviation on
+ * this test's own seed 20261214; "worst other" is the largest absolute deviation over six OTHER seeds (11, 12, 13, 14,
+ * 15, 16; the test seed is not among them), in points of the whole breed:
  *   family (founder share)          expected   tol    sd x   fixed    worst other
- *   gray overlay                    42         0.15    4.3   -0.0029  0.0861
- *   pinto overlay                    3         0.15   12.4   -0.0094  0.0245
- *   roan overlay                     2         0.15   15.2   -0.0033  0.0058
- *   dun overlay                      1         0.15   21.3    0.0025  0.0112
+ *   gray overlay                    42         0.15    4.3   -0.0288  0.0861
+ *   pinto overlay                    3         0.15   12.4    0.0153  0.0245
+ *   roan overlay                     2         0.15   15.2   -0.0058  0.0046
+ *   dun overlay                      1         0.15   21.3    0.0050  0.0112
  *   Bay with Seal Brown (20.78)     20.783     0.15    5.2    0.0000  0.0364
- *   Seal Brown inside Bay (2.44)     2.435     0.15   13.8    0.0037  0.0170
- *   Chestnut (15.21)                15.209     0.15    5.9   -0.0177  0.0510
- *   Black with Smoky Black (9)       9         0.15    7.4   -0.0483  0.0673
- *   Smoky Black (1.42)               1.422     0.15   17.9   -0.0095  0.0096
- *   Palomino (2.87)                  2.871     0.15   12.7    0.0176  0.0135
- *   Buckskin with Seal Buckskin     3.923      0.15   10.9    0.0113  0.0165
- *   Seal Buckskin (0.46)             0.460     0.15   31.4   -0.0034  0.0054
- *   Cremello, Cr/Cr (0.091)          0.0908    0.015   7.0    0.0015  0.0020
- *   Perlino with Seal Perlino        0.1242    0.015   6.0    0.0004  0.0039
- *   Seal Perlino (0.0155)            0.0155    0.005   5.7   -0.0009  0.0017
- *   Smoky Cream, Cr/Cr (0.045)       0.0450    0.015  10.0    0.0018  0.0023
- * Shade checks (sd x on the same stream): Standard Bay 7.4, Golden Bay 16.6, Blood Bay 14.5, Copper Bay 16.6,
- * Mahogany Bay 12.6, Honey Bay 22.2, Standard Chestnut 10.3, Red Chestnut 9.9, Light Chestnut 16.5, Golden
- * Chestnut 20.7, Dark+Liver Chestnut 12.1, Nonfading Black 3.8 (tolerance 0.064), Fading Black 18.3, Classic
- * Palomino 7.1, Golden Palomino 8.4, Light Palomino 10.8, Dark Palomino 12.1, Chocolate Palomino 14.8, Isabella
- * Palomino 18.7, Classic Buckskin 5.7, Golden Buckskin 7.2, Buttermilk Buckskin 9.2, Copper Buckskin 12.0; the
- * worst of those on the six other seeds are Red Chestnut 0.0606 and Standard Chestnut 0.0420 of their 0.15 (every other shade is under 0.032,
- * the 0.05 palomino and buckskin shades under 0.013, Nonfading Black 0.013 of 0.064).
+ *   Seal Brown inside Bay (2.44)     2.435     0.15   13.8   -0.0017  0.0170
+ *   Chestnut (15.21)                15.209     0.15    5.9    0.0113  0.0510
+ *   Black with Smoky Black (9)       9         0.15    7.4   -0.0673  0.0607
+ *   Smoky Black (1.42)               1.422     0.15   17.9    0.0009  0.0097
+ *   Palomino (2.87)                  2.871     0.15   12.7    0.0113  0.0176
+ *   Buckskin with Seal Buckskin     3.923      0.15   10.9    0.0092  0.0165
+ *   Seal Buckskin (0.46)             0.460     0.15   31.4    0.0027  0.0054
+ *   Cremello, Cr/Cr (0.091)          0.0908    0.015   7.0   -0.0009  0.0020
+ *   Perlino with Seal Perlino        0.1242    0.015   6.0    0.0029  0.0039
+ *   Seal Perlino (0.0155)            0.0155    0.005   5.7    0.0002  0.0018
+ *   Smoky Cream, Cr/Cr (0.045)       0.0450    0.015  10.0    0.0013  0.0023
+ * Shade checks (sd x on the same stream; fixed / worst other as above, points of the whole breed): Standard Bay 7.4
+ * (0.0082 / 0.0309), Golden Bay 16.6 (0.0129 / 0.0101), Blood Bay 14.5 (-0.0121 / 0.0160), Copper Bay 16.6 (0.0053 /
+ * 0.0156), Mahogany Bay 12.6 (-0.0049 / 0.0118), Honey Bay 22.2 (-0.0077 / 0.0083), Standard Chestnut 10.3 (0.0068 /
+ * 0.0420), Red Chestnut 9.9 (-0.0017 / 0.0606), Light Chestnut 16.5 (0.0050 / 0.0146), Golden Chestnut 20.7 (-0.0032 /
+ * 0.0136), Dark+Liver Chestnut 12.1 (0.0044 / 0.0266), Nonfading Black 3.8 (tolerance 0.064; -0.0125 / 0.0129), Fading
+ * Black 18.3 (-0.0107 / 0.0116), Classic Palomino 7.1 (0.0047 / 0.0104), Golden Palomino 8.4 (0.0032 / 0.0101), Light
+ * Palomino 10.8 (0.0042 / 0.0034), Dark Palomino 12.1 (0.0024 / 0.0062), Chocolate Palomino 14.8 (-0.0013 / 0.0046),
+ * Isabella Palomino 18.7 (-0.0019 / 0.0056), Classic Buckskin 5.7 (0.0081 / 0.0076), Golden Buckskin 7.2 (0.0002 /
+ * 0.0121), Buttermilk Buckskin 9.2 (0.0057 / 0.0100), Copper Buckskin 12.0 (-0.0074 / 0.0085). The 0.05 palomino and
+ * buckskin shades stay under 0.013 of 0.05, Nonfading Black under 0.013 of 0.064, every other shade under 0.061 of 0.15.
  * Seal Perlino 0.0155 is the measured share (3,260 of 21 million rolls over seven seeds); the bay-pattern
- * estimate 0.1242 x 0.11717 = 0.0145 is a little low, so the measured value is the hard-coded one.
+ * estimate 0.1242 x 0.11717 = 0.0145 is a little low (a seal brown horse with dun keeps the plain name Seal Perlino
+ * and is counted plain), so the measured value is the hard-coded one.
  * Halving or doubling the Cr/Cr weight moves Cremello, Perlino and Smoky Cream by far more than 0.015, and
  * Seal Perlino by 0.0078 against its 0.005, so each fails; removing Cr/Cr founders fails every one of them.
  *
