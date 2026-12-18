@@ -505,11 +505,14 @@ jobs:
           #   1. --max-old-space-size=8192 — raise V8 old-space to 8GB, matching
           #      the local `npm test` invocation (ubuntu-latest runners have
           #      ≥16GB RAM, so this is well within budget).
-          #   2. --workerIdleMemoryLimit=1500MB — Jest 29 auto-recycles a worker
-          #      after a test file completes if its RSS exceeds the limit. This
-          #      prevents cumulative bloat from leaking module caches, coverage
-          #      counters, and Prisma client instances across hundreds of
-          #      suites in a single worker.
+          #   2. --workerIdleMemoryLimit=512MB — Jest auto-recycles a worker
+          #      after a test file completes if its V8 heapUsed (jest-worker
+          #      reads process.memoryUsage().heapUsed, not RSS) exceeds the
+          #      limit. Equoria-8yra7: at 1500MB it never fired (heap after a
+          #      file peaks under 1.5GB while resident memory keeps the
+          #      high-water mark of every heavy file), so a worker's RSS
+          #      ratcheted past the 1.5GB test memory guard. 512MB matches
+          #      backend/jest.config.mjs and recycles after the heavy files.
           mkdir -p test-results
           jest_args=(
             --testPathPatterns="$SHARD_PATTERN"
