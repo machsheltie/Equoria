@@ -43,11 +43,17 @@ const foalHorseSelect = {
   dam: { select: { name: true } },
 };
 
+/** What the dismiss path needs to check ownership and age: nothing else is loaded. */
+const ownershipSelect = {
+  userId: true,
+  dateOfBirth: true,
+};
+
 /** A foal that this user owns, or null. */
-async function ownedFoal(client, horseId, userId, now) {
+async function ownedFoal(client, horseId, userId, now, select = foalHorseSelect) {
   const horse = await client.horse.findUnique({
     where: { id: horseId },
-    select: foalHorseSelect,
+    select,
   });
   if (!horse || horse.userId !== userId || !isFoalByBirthDate(horse.dateOfBirth, now)) {
     return null;
@@ -105,11 +111,12 @@ export async function getBirthCard(horseId, userId, now = new Date()) {
  * @param {number} horseId
  * @param {string} userId
  * @param {Date} [now]
- * @returns {Promise<boolean>} true when the horse is an owned foal (marker present)
+ * @returns {Promise<boolean>} true when the horse is an owned foal and its marker is recorded;
+ *   false when nothing was recorded
  */
 export async function dismissBirthCard(horseId, userId, now = new Date()) {
   return prisma.$transaction(async tx => {
-    const horse = await ownedFoal(tx, horseId, userId, now);
+    const horse = await ownedFoal(tx, horseId, userId, now, ownershipSelect);
     if (!horse) {
       return false;
     }

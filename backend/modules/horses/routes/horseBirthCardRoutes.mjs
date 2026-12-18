@@ -29,6 +29,7 @@ router.get(
   '/:id/birth-card',
   queryRateLimiter,
   authenticateToken,
+  rejectPollutedRequest,
   validateHorseId,
   requireOwnership('horse'),
   async (req, res) => {
@@ -51,8 +52,9 @@ router.post(
   requireOwnership('horse'),
   async (req, res) => {
     try {
-      await dismissBirthCard(parseInt(req.params.id, 10), req.user.id);
-      return res.status(200).json({ success: true, data: { dismissed: true } });
+      // false when the horse is not an owned foal: nothing was recorded, and the reply says so.
+      const dismissed = await dismissBirthCard(parseInt(req.params.id, 10), req.user.id);
+      return res.status(200).json({ success: true, data: { dismissed } });
     } catch (error) {
       logger.error(`[horseBirthCardRoutes POST /:id/birth-card/dismiss] Error: ${error.message}`);
       return res.status(500).json({ success: false, message: 'Internal server error' });

@@ -1,5 +1,6 @@
 /**
- * POST /api/v1/horses/:id/birth-card — the birth card of a new foal
+ * GET /api/v1/horses/:id/birth-card (read) and POST /api/v1/horses/:id/birth-card/dismiss
+ * (write) — the birth card of a new foal
  * (Equoria-c72yq, owner ruling Q-DESK-858 A).
  *
  * Real Express app, real database, no mocks. The card shows once per foal per
@@ -168,6 +169,14 @@ describe('birth card read and dismiss', () => {
     expect(await markerCount(foal.id)).toBe(1);
   });
 
+  it('refuses a polluted read (duplicate id query) and shows nothing for it', async () => {
+    const foal = await makeHorse(owner.id, `${fixturePrefix}-Foal9`);
+    const polluted = await authed(request(app).get(`/api/v1/horses/${foal.id}/birth-card?id=1&id=2`), ownerAuth);
+    expect(polluted.status).toBe(400);
+    expect(polluted.body.data).toBeUndefined();
+    expect(await markerCount(foal.id)).toBe(0);
+  });
+
   it('shows the card again after a reload, until it is dismissed', async () => {
     const foal = await makeHorse(owner.id, `${fixturePrefix}-Foal7`);
     expect((await readCard(foal.id, ownerAuth)).body.data.card).not.toBeNull();
@@ -186,7 +195,8 @@ describe('birth card read and dismiss', () => {
 
     const grown = await dismissCard(dam.id, ownerAuth);
     expect(grown.status).toBe(200);
-    expect(grown.body.data).toEqual({ dismissed: true });
+    // Truthful reply: nothing was recorded for a grown horse.
+    expect(grown.body.data).toEqual({ dismissed: false });
     expect(await markerCount(dam.id)).toBe(0);
   });
 

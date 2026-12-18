@@ -25,9 +25,16 @@ interface CardProps {
   card: FoalBirthCardData;
   breed: string;
   onContinue: () => void;
+  /** True when the last Continue did not reach the server; the card is still open. */
+  dismissFailed?: boolean;
 }
 
-export const FoalBirthCardView: React.FC<CardProps> = ({ card, breed, onContinue }) => {
+export const FoalBirthCardView: React.FC<CardProps> = ({
+  card,
+  breed,
+  onContinue,
+  dismissFailed = false,
+}) => {
   useBackClosesDialog(true, onContinue);
   const overlayRef = useRef<HTMLDivElement>(null);
   useDialogFocus(overlayRef, true);
@@ -93,6 +100,11 @@ export const FoalBirthCardView: React.FC<CardProps> = ({ card, breed, onContinue
             </div>
           )}
         </dl>
+        {dismissFailed && (
+          <p role="alert" className="foal-birth-card__retry" data-testid="foal-birth-card-retry">
+            That didn&apos;t go through. Please try again.
+          </p>
+        )}
         <Button type="button" onClick={onContinue} data-testid="foal-birth-card-continue">
           Continue
         </Button>
@@ -114,15 +126,24 @@ const FoalBirthCard: React.FC<GateProps> = ({ horseId, breed, eligible }) => {
   const { data } = useFoalBirthCard(horseId, eligible);
   const dismiss = useDismissFoalBirthCard(horseId);
   const [dismissedFor, setDismissedFor] = React.useState<number | null>(null);
+  const [dismissFailed, setDismissFailed] = React.useState(false);
   if (!data?.card || dismissedFor === horseId) return null;
   return (
     <FoalBirthCardView
       card={data.card}
       breed={breed}
+      dismissFailed={dismissFailed}
       onContinue={() => {
         // Hide at once; the dismissal is recorded so a reload does not show it again.
+        // If the record fails, the card comes back with a retry line until it is recorded.
         setDismissedFor(horseId);
-        dismiss.mutate();
+        setDismissFailed(false);
+        dismiss.mutate(undefined, {
+          onError: () => {
+            setDismissedFor(null);
+            setDismissFailed(true);
+          },
+        });
       }}
     />
   );

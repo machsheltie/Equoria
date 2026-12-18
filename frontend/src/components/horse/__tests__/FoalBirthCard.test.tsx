@@ -129,6 +129,36 @@ describe('FoalBirthCard', () => {
     await waitFor(() => expect(dismissals).toHaveLength(1));
   });
 
+  it('keeps the card open with a plain retry line when recording the dismissal fails', async () => {
+    const user = userEvent.setup();
+    const asked = serve([card]);
+    // The first dismissal fails at the server; the second one succeeds.
+    let attempts = 0;
+    server.use(
+      http.post(`${base}/api/v1/horses/${horseId}/birth-card/dismiss`, () => {
+        attempts += 1;
+        if (attempts === 1) {
+          return HttpResponse.json({ success: false, message: 'boom' }, { status: 500 });
+        }
+        dismissals.push(1);
+        return HttpResponse.json({ success: true, data: { dismissed: true } });
+      })
+    );
+    renderCard();
+    await screen.findByTestId('foal-birth-card');
+    await user.click(screen.getByTestId('foal-birth-card-continue'));
+
+    const retry = await screen.findByTestId('foal-birth-card-retry');
+    expect(retry).toHaveTextContent("That didn't go through. Please try again.");
+    expect(screen.getByTestId('foal-birth-card')).toBeInTheDocument();
+    expect(asked).toHaveLength(1);
+
+    await user.click(screen.getByTestId('foal-birth-card-continue'));
+    await waitFor(() => expect(screen.queryByTestId('foal-birth-card')).not.toBeInTheDocument());
+    expect(attempts).toBe(2);
+    await waitFor(() => expect(dismissals).toHaveLength(1));
+  });
+
   it('never asks for a horse that is not an owned foal', async () => {
     const asked = serve([card]);
     renderCard(false);
