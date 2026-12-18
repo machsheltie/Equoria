@@ -7,9 +7,10 @@
 -- (sums to 100, so no unknown share and nothing is spread). The loci roll independently and are solved in this order:
 -- gray first (G/g 0.58, hides the base coat), then the base mix over the other 42: a/a 0.381 (16 / 42,
 -- so every a/a E/E horse is black), the rest bay (26 / 42); A/a and A/A split the bay share any way.
--- Chestnut (Q-DESK-942 A, 2026-12-18, rare-founder rate per Q-DESK-681): e/e is 0.005, about 1 in 200 starter
--- horses (E/E 0.995), carved proportionally from the rest, so ungrayed Black and Bay shrink by 0.5 percent of
--- themselves and an e/e horse shows chestnut only when it is not gray (about 0.21 of all horses); no chestnut shade
+-- Chestnut (Q-DESK-942 A, 2026-12-18, rare-founder rate per Q-DESK-681): about 1 in 200 starter horses SHOW chestnut.
+-- Gray (G/g 0.58) hides the base coat, so an e/e horse shows chestnut only when it is not gray (0.42 of them). The
+-- genotype e/e is therefore 0.012 (E/E 0.988): 0.42 x 0.012 = 0.504 percent of all horses show chestnut, about 1 in 198,
+-- carved proportionally from the rest, so ungrayed Black and Bay shrink by 1.2 percent of themselves; no chestnut shade
 -- weights (no shade evidence), so it rolls the standard shade. No cream, dun, roan or pinto, so no leak coats. Shade weights are the
 -- bead's shares over each family total (Bay /26, Black /16, off the 0.05 grid): Bay standard 0.49, light
 -- (Golden) 0.09, blood 0.12, copper 0.09, dark (Mahogany) 0.16, honey 0.05; Black standard (Nonfading) 0.77,
@@ -48,7 +49,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"E/E": 0.995, "e/e": 0.005},
+    "E_Extension": {"E/E": 0.988, "e/e": 0.012},
     "A_Agouti": {"a/a": 0.381, "A/a": 0.28, "A/A": 0.1721, "A/At": 0.0861, "At/At": 0.0108, "At/a": 0.07},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd2/nd2": 1.0},
