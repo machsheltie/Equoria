@@ -50,6 +50,14 @@ const waiting: Array<() => void> = [];
 let tellRouter = false;
 // The popstate sent so the router re-reads the location is not a Back press.
 let resyncing = false;
+// A pop-up entry we left behind by stepping back sits ahead of a pop-up entry
+// that is still open. A navigation from the open one must then drop it with a
+// push; a replace would leave it in Forward (Equoria-5ran1). Cleared by any push.
+let deadAhead = false;
+// Back/Forward/go() calls made by the page (a player's Back press) that have
+// not landed yet. A close in that window must not step back a second time.
+let outside = 0;
+const afterOutside: Array<() => void> = [];
 
 function currentMarker(): EntryMarker | undefined {
   const m = (window.history.state as Record<string, unknown> | null)?.[marker];
@@ -77,6 +85,27 @@ function markedRun(): number[] {
     run.push(id);
   }
   return run;
+}
+
+let goNative: (delta: number) => void = (delta) => window.history.go(delta);
+
+// A Back/Forward/go() from the page, not ours: note it until it lands.
+function trackOutside() {
+  outside += 1;
+  let over = false;
+  const landed = () => {
+    if (over) return;
+    over = true;
+    window.removeEventListener('popstate', landed);
+    window.clearTimeout(timer);
+    outside -= 1;
+    // The router's listener (added earlier) has run; run held closes after it.
+    window.setTimeout(() => {
+      while (outside === 0 && afterOutside.length > 0) afterOutside.shift()?.();
+    }, 0);
+  };
+  window.addEventListener('popstate', landed);
+  const timer = window.setTimeout(landed, 1000);
 }
 
 function whenSettled(run: () => void) {
@@ -111,6 +140,7 @@ function travel(delta: number, arrive?: () => void) {
     window.removeEventListener('popstate', landed, swallow);
     window.clearTimeout(timer);
     travelling -= 1;
+    if (!swallow && currentOwnId() !== undefined) deadAhead = true;
     arrive?.();
     settle();
   }
@@ -118,7 +148,7 @@ function travel(delta: number, arrive?: () => void) {
   // runs after the router's and onPopState.
   window.addEventListener('popstate', landed, swallow);
   const timer = window.setTimeout(done, 1000); // a pop that never arrives must not hold writes forever
-  window.history.go(delta);
+  goNative(delta);
 }
 
 // Back/Forward landed on an entry: close every dialog opened after it, and step
@@ -128,6 +158,7 @@ function onPopState() {
   if (resyncing) return;
   const landed = currentOwnId();
   const above = stack.filter((e) => e.id > (landed ?? 0));
+  if (landed !== undefined && above.length > 0) deadAhead = true;
   for (const e of above.reverse()) {
     stack.splice(stack.indexOf(e), 1);
     e.close();
@@ -141,11 +172,37 @@ function onPopState() {
 //  - anything else on one pop-up entry: replaces it (history [prev, page, new]);
 //  - anything else on N stacked pop-up entries: steps back N to the page, then
 //    pushes, which drops them all (history [prev, page, new] again).
+// The router numbers its entries from the entry it stood on when it wrote. A
+// write held behind a trip of ours was numbered from the wrong entry, so it is
+// renumbered from the entry it will really land after (Equoria-5ran1).
+function withRouterIdx(state: unknown, isPush: boolean): unknown {
+  const mine = (state as { idx?: unknown } | null)?.idx;
+  const here = (window.history.state as { idx?: unknown } | null)?.idx;
+  if (typeof mine !== 'number' || typeof here !== 'number') return state;
+  return { ...(state as object), idx: isPush ? here + 1 : here };
+}
+
 let patched = false;
 function patchHistory() {
   if (patched) return;
   patched = true;
   const h = window.history;
+  const nativeGo = h.go.bind(h);
+  const nativeBack = h.back.bind(h);
+  const nativeForward = h.forward.bind(h);
+  goNative = nativeGo;
+  h.go = (delta?: number) => {
+    if (delta) trackOutside();
+    nativeGo(delta);
+  };
+  h.back = () => {
+    trackOutside();
+    nativeBack();
+  };
+  h.forward = () => {
+    trackOutside();
+    nativeForward();
+  };
   const push = h.pushState.bind(h);
   const replace = h.replaceState.bind(h);
   const through = (op: 'pushState' | 'replaceState') => {
@@ -154,7 +211,7 @@ function patchHistory() {
       if (travelling > 0) {
         waiting.push(() => {
           tellRouter = true;
-          h[op](state, unused, url);
+          h[op](withRouterIdx(state, op === 'pushState'), unused, url);
         });
         return;
       }
@@ -162,6 +219,7 @@ function patchHistory() {
       if (own?.load === loadId) {
         // A pop-up opening, or the router re-saving the entry it stands on.
         if (!below.has(own.id)) below.set(own.id, op === 'pushState' ? (markedRun()[0] ?? 0) : 0);
+        if (op === 'pushState') deadAhead = false;
         plain(state, unused, url);
         return;
       }
@@ -171,11 +229,14 @@ function patchHistory() {
         window.clearTimeout(pendingBack.get(id));
         pendingBack.delete(id);
       }
-      if (run.length === 0) plain(state, unused, url);
-      else if (run.length === 1) replace(state, unused, url);
+      if (run.length === 0) {
+        if (op === 'pushState') deadAhead = false;
+        plain(state, unused, url);
+      } else if (run.length === 1 && !deadAhead) replace(state, unused, url);
       else
         travel(-run.length, () => {
           push(state, unused, url);
+          deadAhead = false;
           tellRouter = true;
         });
     };
@@ -228,9 +289,14 @@ export function useBackClosesDialog(open: boolean, close: () => void): void {
         entry.id,
         window.setTimeout(() => {
           pendingBack.delete(entry.id);
-          whenSettled(() => {
-            if (currentOwnId() === entry.id && below.has(entry.id)) travel(-1);
-          });
+          const stepBack = () =>
+            whenSettled(() => {
+              if (currentOwnId() === entry.id && below.has(entry.id)) travel(-1);
+            });
+          // A player's Back is still on its way: let it land first, then see
+          // whether the entry is still ours to remove.
+          if (outside > 0) afterOutside.push(stepBack);
+          else stepBack();
         }, 0)
       );
     };

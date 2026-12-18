@@ -636,3 +636,155 @@ describe('useBackClosesDialog — stacked pop-ups and split ticks', () => {
     expect(window.history.length).toBe(lengthBefore + 1);
   });
 });
+
+// Equoria-5ran1: edge cases left after Equoria-h66pl (review-3 minors 1-3).
+
+// Upper pop-up closes first; then the lower one's link is followed.
+function UpperClosesFirst() {
+  const navigate = useNavigate();
+  const [lower, setLower] = React.useState(false);
+  const [upper, setUpper] = React.useState(false);
+  return (
+    <>
+      <button onClick={() => setLower(true)}>open lower</button>
+      <button onClick={() => setUpper(true)}>open upper</button>
+      <button onClick={() => setUpper(false)}>close upper</button>
+      <Popup open={lower} label="lower">
+        <button
+          onClick={() => {
+            navigate('/e-go');
+            setLower(false);
+          }}
+        >
+          lower link
+        </button>
+      </Popup>
+      <Popup open={upper} label="upper" onClose={() => setUpper(false)} />
+    </>
+  );
+}
+
+// Browser Back and a close in one task.
+function BackAndClose({ closeFirst }: { closeFirst: boolean }) {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <>
+      <button onClick={() => setOpen(true)}>open it</button>
+      <button
+        onClick={() => {
+          if (closeFirst) {
+            setOpen(false);
+            window.history.back();
+          } else {
+            window.history.back();
+            setOpen(false);
+          }
+        }}
+      >
+        back and close
+      </button>
+      <Popup open={open} label="menu" onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
+const routerIdx = () => (window.history.state as { idx?: number } | null)?.idx;
+
+describe('useBackClosesDialog — Equoria-5ran1 edge cases', () => {
+  it('the top pop-up closes first, then a link from the lower one: history ends [prev, page, new] and Forward does not bounce', async () => {
+    window.history.pushState(null, '', '/prev-e');
+    window.history.pushState(null, '', '/hub-e');
+    const lengthBefore = window.history.length;
+    const user = userEvent.setup();
+    render(
+      <BrowserRouter>
+        <Where />
+        <UpperClosesFirst />
+      </BrowserRouter>
+    );
+    await user.click(screen.getByText('open lower'));
+    await screen.findByRole('dialog', { name: 'lower' });
+    await waitFor(() => expect(hasMarker()).toBe(true));
+    await user.click(screen.getByText('open upper'));
+    await screen.findByRole('dialog', { name: 'upper' });
+    await settle();
+    await user.click(screen.getByText('close upper'));
+    await settle();
+    expect(screen.queryByRole('dialog', { name: 'upper' })).toBeNull();
+    await user.click(screen.getByText('lower link'));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/e-go'));
+    await settle();
+    expect(window.location.pathname).toBe('/e-go');
+    expect(hasMarker()).toBe(false);
+    expect(window.history.length).toBe(lengthBefore + 1);
+
+    await travel(() => window.history.back());
+    expect(window.location.pathname).toBe('/hub-e');
+    expect(screen.getByTestId('where')).toHaveTextContent('/hub-e');
+    await travel(() => window.history.forward());
+    expect(window.location.pathname).toBe('/e-go');
+    expect(screen.getByTestId('where')).toHaveTextContent('/e-go');
+    expect(hasMarker()).toBe(false);
+    await travel(() => window.history.back());
+    await travel(() => window.history.back());
+    expect(window.location.pathname).toBe('/prev-e');
+  });
+
+  for (const closeFirst of [true, false]) {
+    it(`Browser Back and a close in the same task step back once (${closeFirst ? 'close' : 'Back'} first)`, async () => {
+      window.history.pushState(null, '', '/prev-k');
+      window.history.pushState(null, '', '/hub-k');
+      const user = userEvent.setup();
+      render(
+        <BrowserRouter>
+          <Where />
+          <BackAndClose closeFirst={closeFirst} />
+        </BrowserRouter>
+      );
+      await user.click(screen.getByText('open it'));
+      await screen.findByRole('dialog');
+      await waitFor(() => expect(hasMarker()).toBe(true));
+      await user.click(screen.getByText('back and close'));
+      await settle();
+      await settle();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(window.location.pathname).toBe('/hub-k');
+      expect(screen.getByTestId('where')).toHaveTextContent('/hub-k');
+      expect(hasMarker()).toBe(false);
+      await travel(() => window.history.back());
+      expect(window.location.pathname).toBe('/prev-k');
+    });
+  }
+
+  it('writes held while the hook travels get distinct, rising router idx values', async () => {
+    window.history.pushState(null, '', '/prev-i');
+    window.history.pushState(null, '', '/hub-i');
+    const user = userEvent.setup();
+    render(
+      <BrowserRouter>
+        <Where />
+        <TwoPopupsThen
+          go={(navigate) => {
+            navigate('/first-i');
+            navigate('/second-i');
+            navigate('/third-i');
+          }}
+        />
+      </BrowserRouter>
+    );
+    await openBothPopups(user);
+    await user.click(screen.getByText('go'));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/third-i'));
+    await settle();
+    const seen: Array<[string, number | undefined]> = [[window.location.pathname, routerIdx()]];
+    for (let i = 0; i < 3; i += 1) {
+      await travel(() => window.history.back());
+      seen.push([window.location.pathname, routerIdx()]);
+    }
+    expect(seen.map(([p]) => p)).toEqual(['/third-i', '/second-i', '/first-i', '/hub-i']);
+    const idx = seen.map(([, i]) => i as number);
+    expect(idx[0]).toBe(idx[3] + 3);
+    expect(idx[1]).toBe(idx[3] + 2);
+    expect(idx[2]).toBe(idx[3] + 1);
+  });
+});
