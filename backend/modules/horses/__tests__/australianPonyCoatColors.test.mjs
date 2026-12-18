@@ -43,8 +43,10 @@
  * seed's weights. Every tolerance is at most 0.15 points on this test's own seeded stream of two
  * million rolls (about 70 seconds in node; the timeout is sized to the measured run). Small palomino
  * and buckskin shades use 0.05, Nonfading Black 0.064 (just under the 0.0646 a 0.05 change in its weight
- * causes; 0.05 was only 2.9 sd), Seal Perlino 0.005 and the three Cr/Cr coats 0.015. The last test proves every shade tolerance is smaller than the shift
- * a 0.05 change in that shade's own weight would cause, so a wrong weight cannot pass.
+ * causes; 0.05 was only 2.9 sd), Seal Perlino 0.005 and the three Cr/Cr coats 0.015. Nonfading Black's tolerance is 0.064,
+ * about 3.76 sd. A full 5-point step (0.82/0.18 -> 0.87/0.13) fails the rolled check. A lone +0.05 on the black weight
+ * is not caught by the rolled check (its shift of about 0.0646 is just above the tolerance); the meta test catches it.
+ * The last test proves every shade tolerance is smaller than the shift a 0.05 change in that shade's own weight would cause.
  *
  * COVERAGE TABLE (measured by scratch script over the real generator and phenotype code, 2,000,000 rolls per
  * seed; every family sits on the whole-breed stream below, none needs a forced-loci stream because the rarest,
@@ -343,6 +345,7 @@ const shadeChecks = [
 ];
 
 describe('Australian Pony coat colors (Equoria-qb08e)', () => {
+  let name;
   let profile;
   const counts = new Map(); // plain base coats by colour name
   const categories = new Map(); // the exclusive overlay categories
@@ -353,7 +356,7 @@ describe('Australian Pony coat colors (Equoria-qb08e)', () => {
   let crCrGenotypes = 0;
 
   beforeAll(() => {
-    ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Australian Pony.txt'));
+    ({ name, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Australian Pony.txt'));
     const rng = seededRng(20261214);
     const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
     for (let i = 0; i < rolls; i++) {
@@ -394,6 +397,10 @@ describe('Australian Pony coat colors (Equoria-qb08e)', () => {
   // The sample is fixed by the seed, so a tolerance is a statement about the fit, not about luck.
   const near = (names, percent, tol = tolerance) =>
     expect([names, Math.abs(share(names) * 100 - percent) < tol]).toEqual([names, true]);
+
+  it('parses the seed as the breed Australian Pony', () => {
+    expect(name).toBe('Australian Pony');
+  });
 
   it('rolls two-Cream founders (Cr/Cr) at about 1 in 200 per Q-DESK-681 A, and halving or doubling the weight would fail', () => {
     const crCrPercent = (crCrGenotypes / rolls) * 100;
