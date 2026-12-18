@@ -85,7 +85,7 @@ export {
   horseNameRejectionReason,
   horseNameMaxLength,
 } from './services/horseNamePolicy.mjs';
-export { generateStoreStats } from './services/horseStarterStats.mjs';
+export { generateStoreStats, statKeys as starterStatKeys } from './services/horseStarterStats.mjs';
 export { analyzeHorseTemperament } from './services/horseTemperamentAnalysis.mjs';
 export {
   addXpToHorseCore,

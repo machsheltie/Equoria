@@ -14,11 +14,10 @@
  * user's chosen breed, temperament, and breed-aware color.
  *
  * Game-design history preserved (do NOT regress when editing):
- *   - Equoria-3f0yx: ESM-native JSON load (readFileSync + JSON.parse) for
- *     the per-breed starter-stat distribution. Do NOT switch to
- *     `createRequire(import.meta.url)` (CommonJS bridge) or to import
- *     attributes (`with { type: 'json' }`) without a separate ESLint
- *     config bump.
+ *   - Equoria-10u77.1 (owner rulings Q-DESK-639/640/948): the chosen-breed
+ *     horse's stats come from the SAME generator as the Horse Trader
+ *     (horses module `generateStoreStats`): ten stats, each 1-20, a natural
+ *     total around 160. This controller has no stat roller of its own.
  *   - Equoria-vbrc4: the breed-genotype + phenotype computation MUST run
  *     OUTSIDE prisma.$transaction. Doing the genotype/phenotype work
  *     inside the 5s tx budget caused Prisma P2028 "transaction already
@@ -34,17 +33,12 @@
  *     generic defaults (CONTRIBUTING.md "JSONB type guard").
  */
 
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, resolve } from 'node:path';
-
 import { AppError } from '../../../errors/index.mjs';
 import logger from '../../../utils/logger.mjs';
 import { maskEmailsInError } from '../../../utils/emailIdentityPolicy.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { updateUserSettingsPaths } from '../../../utils/userSettingsPaths.mjs';
-import { horseStatValues } from '../../../constants/schema.mjs';
 import { canonicalizeHorseSex } from '../../../../packages/database/horseSexCanonical.mjs';
 // Equoria-zalyb: the starter horse's name is a player-typed horse name, so it
 // meets the SAME rule as every other one, imported from the horses barrel. (Until
@@ -58,6 +52,7 @@ import {
   calculateBreedPhenotype,
   generateMarkings,
   generateTemperamentWithDefault,
+  generateStoreStats,
   generateBreedPhysiqueOrRefuse,
   breedBirthDisciplineScores,
   rollCoatImageUrl,
@@ -68,64 +63,6 @@ import {
 import { generateStoreHorseTraitRoster } from '../../traits/index.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { horseArrivalCare } from '../../../utils/horseArrivalCare.mjs';
-
-// Equoria-3f0yx: ESM-native JSON load. See module docstring for the
-// rationale on readFileSync vs createRequire vs import attributes.
-const breedStarterStatsDir = dirname(fileURLToPath(import.meta.url));
-const breedStarterStats = JSON.parse(
-  readFileSync(resolve(breedStarterStatsDir, '../../../data/breedStarterStats.json'), 'utf8'),
-);
-
-/**
- * Generate breed-specific starter stats using mean + stdDev from breed data.
- * Uses normal distribution (Box-Muller) around the breed's mean for each stat.
- * Clamps each stat to [1, 100] and ensures total does not exceed 200.
- */
-function generateStarterStats(breedName) {
-  const statNames = horseStatValues;
-  const breedData = breedName ? breedStarterStats[breedName] : null;
-
-  const stats = {};
-
-  if (breedData) {
-    // Box-Muller transform for normal distribution
-    function normalRandom(mean, std) {
-      const u1 = Math.random();
-      const u2 = Math.random();
-      const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
-      return Math.round(mean + z * std);
-    }
-
-    for (const stat of statNames) {
-      const def = breedData[stat];
-      if (def) {
-        stats[stat] = Math.max(1, Math.min(100, normalRandom(def.mean, def.std)));
-      } else {
-        stats[stat] = Math.max(1, Math.min(100, normalRandom(15, 3)));
-      }
-    }
-
-    // Enforce total cap of 200
-    let total = Object.values(stats).reduce((a, b) => a + b, 0);
-    while (total > 200) {
-      // Reduce the highest stat by 1
-      const highest = statNames.reduce((a, b) => (stats[a] >= stats[b] ? a : b));
-      if (stats[highest] > 1) {
-        stats[highest]--;
-        total--;
-      } else {
-        break;
-      }
-    }
-  } else {
-    // Fallback: balanced stats, ~17 each across 12 stats
-    statNames.forEach(s => {
-      stats[s] = 17;
-    });
-  }
-
-  return stats;
-}
 
 /** Refusal code for complete-onboarding before the welcome wizard is done (Equoria-mif2g). */
 export const onboardingWizardNotFinishedCode = 'onboardingWizardNotFinished';
@@ -473,7 +410,7 @@ async function advanceOnboardingDrawing(tendencyRng, req, res, next) {
             name: suppliedHorseName,
             breedId: breed.id,
             sex: normalizedGender,
-            ...generateStarterStats(breed.name),
+            ...generateStoreStats(breed.name),
             ...physique,
             // Equoria-tl5l8: born with the chosen breed's discipline at +5.
             disciplineScores: breedBirthDisciplineScores(breed) ?? {},

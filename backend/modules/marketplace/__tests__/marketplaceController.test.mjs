@@ -442,19 +442,19 @@ describe('marketplaceController integration', () => {
       // stdDev, so we use a generous bound here. The point is to catch a
       // generator regression that returns constant zeros or random 1-100,
       // not to pin the distribution shape.
+      // Equoria-10u77.1 (owner ruling Q-DESK-948): ten stats; boldness and
+      // endurance are no longer rolled.
       const statKeys = [
-        'speed',
-        'stamina',
-        'agility',
-        'balance',
         'precision',
+        'strength',
+        'speed',
+        'agility',
         'intelligence',
-        'boldness',
+        'stamina',
+        'balance',
         'flexibility',
         'obedience',
         'focus',
-        'endurance',
-        'strength',
       ];
       for (const key of statKeys) {
         const s = profile[key];
@@ -464,15 +464,16 @@ describe('marketplaceController integration', () => {
         expect(typeof value).toBe('number');
         // Lower bound: 1 (game minimum) OR mean - 6*std, whichever is higher
         // Upper bound: 20 (store maximum) OR mean + 6*std, whichever is lower
-        // Old contract: each stat in [1, 100], total ≤ 200. Owner ruling 2026-10-16
-        // (Equoria-7wqbs): store horses get each stat 1–20, totaling exactly 200.
+        // Old contract (owner ruling 2026-10-16, Equoria-7wqbs): twelve stats, each 1–20,
+        // total exactly 200. New (Q-DESK-948, 2026-12-18): ten stats, each 1–20.
         expect(value).toBeGreaterThanOrEqual(Math.max(1, mean - 6 * std));
         expect(value).toBeLessThanOrEqual(Math.min(20, mean + 6 * std));
       }
 
-      // Owner ruling 2026-10-16: the stored total is exactly 200.
+      // Owner ruling Q-DESK-948: a natural total around 160, drawn per horse (140-180).
       const total = statKeys.reduce((sum, k) => sum + stored[k], 0);
-      expect(total).toBe(200);
+      expect(total).toBeGreaterThanOrEqual(140);
+      expect(total).toBeLessThanOrEqual(180);
 
       createdHorseIds.push(horseId);
     });

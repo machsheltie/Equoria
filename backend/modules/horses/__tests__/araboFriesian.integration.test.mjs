@@ -28,7 +28,12 @@ import { generateConformationScores, conformationRegions } from '../services/con
 import { generateGaitScores } from '../services/gaitService.mjs';
 import { generateTemperament } from '../services/temperamentService.mjs';
 import { temperamentTypes } from '../data/temperamentTypes.mjs';
-import { generateStoreStats, statKeys, totalStatCap } from '../services/horseStarterStats.mjs';
+import {
+  generateStoreStats,
+  statKeys,
+  starterTotalFloor,
+  starterTotalCeiling,
+} from '../services/horseStarterStats.mjs';
 import { breedDefaultDiscipline } from '../services/birthDiscipline.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -154,12 +159,14 @@ describe('Arabo-Friesian in the real database (Equoria-23paf)', () => {
     }
   });
 
-  it('gives a store horse of the breed 12 stats of 1 to 20 totalling exactly 200', () => {
+  it('gives a store horse of the breed ten stats of 1 to 20 with a natural total of 140 to 180', () => {
     const random = seededRng(20261212);
     for (let i = 0; i < 200; i++) {
       const stats = generateStoreStats(breedName, { random });
       expect(Object.keys(stats).sort()).toEqual([...statKeys].sort());
-      expect(Object.values(stats).reduce((sum, value) => sum + value, 0)).toBe(totalStatCap);
+      const statTotal = Object.values(stats).reduce((sum, value) => sum + value, 0);
+      expect(statTotal).toBeGreaterThanOrEqual(starterTotalFloor);
+      expect(statTotal).toBeLessThanOrEqual(starterTotalCeiling);
       for (const value of Object.values(stats)) {
         expect(value).toBeGreaterThanOrEqual(1);
         expect(value).toBeLessThanOrEqual(20);

@@ -152,53 +152,51 @@ export function sanitizeSql(sql) {
 // Pure, no DB. Tests at backend/modules/horses/__tests__/syncBreedStarterStats.test.mjs.
 
 /**
- * Canonical 12 stat keys that every breed starter-stats profile must contain.
- * Mirrors the keys used in backend/services/horseStarterStats.mjs and the
- * shape every existing breedStarterStats.json entry already has.
+ * Canonical ten stat keys that every breed starter-stats profile must contain
+ * (Equoria-10u77.1: boldness and endurance are no longer rolled). Mirrors the
+ * keys used in backend/modules/horses/services/horseStarterStats.mjs and the
+ * shape every existing breedStarterStats.json entry has.
  */
 export const defaultStarterStatKeys = Object.freeze([
-  'speed',
-  'stamina',
-  'agility',
-  'balance',
   'precision',
+  'strength',
+  'speed',
+  'agility',
   'intelligence',
-  'boldness',
+  'stamina',
+  'balance',
   'flexibility',
   'obedience',
   'focus',
-  'endurance',
-  'strength',
 ]);
 
 const defaultStarterStatMeanRange = Object.freeze([14, 18]);
-const defaultStarterStatStd = 3;
+// Per-stat swing of the approved ten-stat rule (owner ruling Q-DESK-948).
+const defaultStarterStatStd = 4.4;
 
 // Deterministic per-stat default means in [14, 18], cycling through the range
 // so the generated profile matches the visual shape of an existing curated
 // entry (mixed means across the 5-wide window, not flat 16/16/16). Pin to a
 // fixed sequence so repeat imports never produce drift on the same input.
 const defaultStarterStatMeans = Object.freeze({
-  speed: 14,
-  stamina: 18,
-  agility: 16,
-  balance: 16,
   precision: 15,
+  strength: 16,
+  speed: 14,
+  agility: 16,
   intelligence: 18,
-  boldness: 17,
+  stamina: 18,
+  balance: 16,
   flexibility: 15,
   obedience: 16,
   focus: 16,
-  endurance: 18,
-  strength: 16,
 });
 
 /**
  * Return a default starter-stats profile of the canonical shape:
- *   { speed: {mean, std}, stamina: {mean, std}, ... } for all 12 stats.
+ *   { precision: {mean, std}, strength: {mean, std}, ... } for all ten stats.
  *
  * Means are integers in [14, 18] (matches the curated baseline) and std is
- * 3 (matches every existing entry in backend/data/breedStarterStats.json).
+ * 4.4 (matches every existing entry in backend/data/breedStarterStats.json).
  *
  * Deterministic: same call → same output, so repeat imports don't drift the
  * file's contents.

@@ -50,20 +50,22 @@ describe('Equoria-i8vt8 — breed-starter-stats sync helpers', () => {
   // generateDefaultStarterStats — shape contract
   // -------------------------------------------------------------------------
   describe('generateDefaultStarterStats', () => {
-    it('returns a profile with all 12 canonical stat keys', () => {
+    it('returns a profile with all ten canonical stat keys (Equoria-10u77.1: no boldness, no endurance)', () => {
       const profile = generateDefaultStarterStats();
       const keys = Object.keys(profile).sort();
       expect(keys).toEqual([...defaultStarterStatKeys].sort());
-      expect(keys).toHaveLength(12);
+      expect(keys).toHaveLength(10);
+      expect(keys).not.toContain('boldness');
+      expect(keys).not.toContain('endurance');
     });
 
-    it('every stat has integer mean in [14, 18] and std = 3', () => {
+    it('every stat has integer mean in [14, 18] and std = 4.4', () => {
       const profile = generateDefaultStarterStats();
       for (const entry of Object.values(profile)) {
         expect(Number.isInteger(entry.mean)).toBe(true);
         expect(entry.mean).toBeGreaterThanOrEqual(14);
         expect(entry.mean).toBeLessThanOrEqual(18);
-        expect(entry.std).toBe(3);
+        expect(entry.std).toBe(4.4);
       }
     });
   });

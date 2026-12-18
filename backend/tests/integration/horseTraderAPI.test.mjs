@@ -8,7 +8,7 @@
  * - Happy path: horse created, coins deducted, correct response shape
  * - Sex selection: 'mare' / 'stallion' input (any casing) stored as canonical
  *   Title Case ('Mare' / 'Stallion') — Equoria-duz2
- * - Stat generation: all 12 stats in [1, 20] range, total ≤ 200
+ * - Stat generation: ten stats in [1, 20] range, total 140–180 (Equoria-10u77.1)
  * - Age anchor: created horse is age 3, healthStatus 'Excellent'
  * - Validation: missing / invalid breedId, invalid sex → 400
  * - Non-existent breed → 404
@@ -161,26 +161,29 @@ describe('🐴 INTEGRATION: Horse Trader Store API', () => {
     const h = res.body.data.horse;
     createdHorseIds.push(h.id);
 
+    // Old contract (owner ruling 2026-10-16, Equoria-7wqbs): twelve stats, each 1–20,
+    // total exactly 200. New (Q-DESK-948, 2026-12-18, Equoria-10u77.1): ten stats, each
+    // 1–20, a natural total of 140–180; boldness and endurance are not rolled.
     const statFields = [
-      'speed',
-      'stamina',
-      'agility',
-      'balance',
       'precision',
+      'strength',
+      'speed',
+      'agility',
       'intelligence',
-      'boldness',
+      'stamina',
+      'balance',
       'flexibility',
       'obedience',
       'focus',
     ];
-
-    // Old contract: each stat in [1, 100], total ≤ 200. Owner ruling 2026-10-16
-    // (Equoria-7wqbs): store horses get each stat 1–20, totaling exactly 200.
     for (const field of statFields) {
       expect(h[field]).toBeGreaterThanOrEqual(1);
       expect(h[field]).toBeLessThanOrEqual(20);
       expect(Number.isInteger(h[field])).toBe(true);
     }
+    const statTotal = statFields.reduce((sum, field) => sum + h[field], 0);
+    expect(statTotal).toBeGreaterThanOrEqual(140);
+    expect(statTotal).toBeLessThanOrEqual(180);
   });
 
   it('should include message with horse name in response', async () => {

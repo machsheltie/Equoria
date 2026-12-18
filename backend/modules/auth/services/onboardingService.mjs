@@ -61,6 +61,7 @@ import {
   calculatePhenotype,
   generateMarkings,
   generateTemperament,
+  generateStoreStats,
   generateBreedPhysiqueOrRefuse,
   breedScoresMissingCode,
   breedBirthDisciplineScores,
@@ -178,6 +179,11 @@ export async function createStarterHorseForNewUser(
     // horse is created (the outer catch logs it; registration still succeeds).
     const temperament = generateTemperament(breedName);
 
+    // Equoria-10u77.1 (owner ruling Q-DESK-640, 2026-12-14): the free starter horse is
+    // rolled from its breed like a Horse Trader horse; no flat all-equal starter. Rolled
+    // before the insert, so a breed without a profile creates no horse.
+    const starterStats = generateStoreStats(breedName);
+
     const starterHorse = await prisma.horse.create({
       data: {
         name: starterHorseName(user.username),
@@ -194,18 +200,7 @@ export async function createStarterHorseForNewUser(
         // could not be resolved, so this is never NULL.
         breedId: starterBreedId,
         userId: user.id,
-        speed: 17,
-        stamina: 17,
-        agility: 17,
-        balance: 17,
-        precision: 17,
-        intelligence: 17,
-        boldness: 17,
-        flexibility: 17,
-        obedience: 17,
-        focus: 17,
-        endurance: 17,
-        strength: 17,
+        ...starterStats,
         // Owner ruling 2026-10-28 (Equoria-fd3f2): Excellent health and fully fed.
         ...horseArrivalCare(),
         ...physique,

@@ -1,27 +1,28 @@
 /**
  * Horse Starter Stats Service
  *
- * Single source of truth for breed-derived starter stats. Both the production
- * store-purchase path (modules/marketplace/controllers/marketplaceController.mjs
- * → buyStoreHorse) and the performance test seed
- * (seed/seedPerformanceData.mjs → seedPerformanceHorses) MUST go through this
- * module. Random stats — or any other ad-hoc generator — are forbidden.
+ * Single source of truth for breed-derived starter stats. Every path that
+ * hands a player a freshly rolled horse MUST go through `generateStoreStats`:
+ * the Horse Trader store (modules/marketplace/controllers/marketplaceController.mjs
+ * → buyStoreHorse), the signup breed-choice horse and the free starter horse
+ * (modules/auth), and the performance test seed (seed/seedPerformanceData.mjs).
+ * Random stats, or any other ad-hoc roller, are forbidden.
  *
- * Contract:
- *   - Each of the 12 stats is sampled from a per-breed normal distribution
- *     (mean, stdDev) defined in `backend/data/breedStarterStats.json`.
- *   - Owner ruling 2026-10-16 (Equoria-7wqbs): "Store horses: each stat 1–20
- *     at purchase, totaling 200." Every stat is in [1, 20] and the TOTAL
- *     across all 12 stats is exactly 200 (12 × 20 = 240, so it always fits).
- *     Means in the JSON sum to ~195-200; Box-Muller variance moves a sample
- *     either side, so `clampStatsToTotalCap` scales an over-200 roll down
- *     proportionally and `topUpStatsToTotal` adds the shortfall of an
- *     under-200 roll one point at a time to randomly chosen stats below 20.
- *
- * Extracted from marketplaceController.mjs as a shared service so the perf
- * seed can call the SAME generator the store calls. Random-stat seeds give
- * false performance numbers because they don't exercise the same code paths
- * (and don't match real horse data shape).
+ * Contract (owner rulings Q-DESK-639/640/641/642, 2026-12-14, and Q-DESK-948,
+ * 2026-12-18; bead Equoria-10u77.1):
+ *   - A horse has ten stats: precision, strength, speed, agility, intelligence,
+ *     stamina, balance, flexibility, obedience, focus. Boldness and endurance
+ *     are not rolled.
+ *   - Every stat is a whole number from 1 to 20.
+ *   - The natural total is drawn per horse from a bell curve centred on 160
+ *     (spread 6, kept between 140 and 180), so most horses total 150-170.
+ *   - Each breed keeps its shape: `backend/data/breedStarterStats.json` holds a
+ *     mean per stat. Each stat gets a random push (the profile `std`, 4.4), the
+ *     pushes are balanced so they cancel, and the whole horse is shifted so the
+ *     ten stats sum to the drawn total exactly.
+ *   - A horse with any stat outside 1-20 is thrown away and rolled again. There
+ *     is no clamping and no pushing of leftover points onto other stats, so
+ *     nothing piles up at 20 or at 1.
  *
  * @module services/horseStarterStats
  */
@@ -36,9 +37,7 @@ const __filename__ = fileURLToPath(import.meta.url);
 const __dirname__ = dirname(__filename__);
 // Equoria-rg7s4: canonical data file is backend/data/breedStarterStats.json.
 // This loader lives at backend/modules/horses/services/, so reaching it is
-// three levels up ('..','..','..') then 'data' — NOT one level ('..','data'),
-// which resolved to the nonexistent backend/modules/horses/data/ after the
-// horses-module move and made every store purchase + perf-seed run throw.
+// three levels up ('..','..','..') then 'data'.
 const breedStarterStatsPath = resolve(
   __dirname__,
   '..',
@@ -52,142 +51,86 @@ let breedStarterStatsByName = {};
 try {
   breedStarterStatsByName = JSON.parse(readFileSync(breedStarterStatsPath, 'utf8'));
 } catch (err) {
-  // Loading this file is required for store purchases AND perf-seed runs.
-  // Log loudly at boot so the failure is obvious in deployment logs rather
-  // than silent until the first buy attempt or seed step.
+  // Loading this file is required for store purchases, signup horses AND
+  // perf-seed runs. Log loudly at boot so the failure is obvious in deployment
+  // logs rather than silent until the first roll.
   logger.error(
     `[horseStarterStats] FATAL: Failed to load breedStarterStats.json (${breedStarterStatsPath}): ${err.message}. ` +
-      'Every store purchase and perf-seed run will throw until this file is readable.',
+      'Every starter-horse roll will throw until this file is readable.',
   );
 }
 
 /**
- * Canonical 12-stat ordering. Order matches the Prisma schema's Horse model
- * declaration. Any consumer that hardcodes a different order is a bug.
+ * The ten stats of a horse, in canonical order (Equoria-10u77.1). Any consumer
+ * that hardcodes a different order is a bug.
  */
 export const statKeys = [
-  'speed',
-  'stamina',
-  'agility',
-  'balance',
   'precision',
+  'strength',
+  'speed',
+  'agility',
   'intelligence',
-  'boldness',
+  'stamina',
+  'balance',
   'flexibility',
   'obedience',
   'focus',
-  'strength',
-  'endurance',
 ];
 
+/** Every starter stat is a whole number from 1 to 20 (owner ruling Q-DESK-948). */
+export const starterStatMinimum = 1;
+export const starterStatMaximum = 20;
+
 /**
- * Sample a single stat using Box-Muller for a true normal distribution.
- * Clamped to [1, 100] — no zeros, no over-100s. Each stat is independent.
- *
- * @param {{ mean: number, stdDev: number }} params
- * @param {() => number} [random] - uniform [0, 1) source (defaults to Math.random)
- * @returns {number} integer stat value in [1, 100]
+ * The natural total: drawn per horse from Normal(160, 6), kept between 140 and
+ * 180, so about 90% of horses total 150-170 (owner ruling Q-DESK-948).
  */
-export function sampleStat({ mean, stdDev }, random = Math.random) {
+export const starterTotalMean = 160;
+export const starterTotalSd = 6;
+export const starterTotalFloor = 140;
+export const starterTotalCeiling = 180;
+
+// Rejection limits. About 16 rolls are needed per horse on average; these are
+// ceilings that exist only so a corrupt profile fails loudly instead of looping.
+const maxRollsPerTotal = 2000;
+const maxTotalRedraws = 5;
+
+/**
+ * One draw from a standard normal distribution (Box-Muller).
+ *
+ * @param {() => number} random - uniform [0, 1) source
+ * @returns {number}
+ */
+export function sampleNormal(random = Math.random) {
   const u1 = random() || Number.EPSILON; // guard against log(0)
   const u2 = random();
-  const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
-  return Math.max(1, Math.min(100, Math.round(mean + stdDev * z)));
+  return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
 }
 
 /**
- * Cap a stat object's total at `cap`, preserving the [1, ∞) lower bound on
- * every individual stat. Game rule: total ≤ 200, no stat < 1.
+ * Round real values to whole numbers whose sum is exactly `total` (largest
+ * remainder): floor every value, then give the missing points one each to the
+ * values with the largest fractional parts.
  *
- * Algorithm:
- *   1. If total ≤ cap, return as-is.
- *   2. Proportionally scale every stat by `cap / total`, clamping each
- *      result to a minimum of 1.
- *   3. The clamp step may push the post-scale total back above `cap` (when
- *      some stats were rounded UP to 1). Iteratively decrement the highest
- *      stat by 1 until the total reaches `cap`. This terminates: in the
- *      worst case every stat is 1 and total = statKeys.length, well under
- *      any realistic cap.
- *
- * Why proportional + iterative trim instead of a single pass: pure
- * proportional scaling can violate the cap when low-end stats clamp to 1.
- * Iterative trim from the top redistributes the excess fairly without
- * touching the floor.
- *
- * @param {Record<string, number>} stats - Object keyed by stat name
- * @param {number} cap - Maximum allowed sum across all stats
- * @returns {Record<string, number>} new stats object with total ≤ cap
+ * @param {number[]} values - real values summing to `total` (within float error)
+ * @param {number} total - integer target sum
+ * @returns {number[]}
  */
-export function clampStatsToTotalCap(stats, cap) {
-  const entries = Object.entries(stats);
-  let total = entries.reduce((s, [, v]) => s + v, 0);
-  if (total <= cap) {
-    return { ...stats };
-  }
-
-  const factor = cap / total;
-  const result = Object.fromEntries(
-    entries.map(([k, v]) => [k, Math.max(1, Math.round(v * factor))]),
-  );
-  total = Object.values(result).reduce((s, v) => s + v, 0);
-
-  while (total > cap) {
-    // Trim 1 from the largest stat that's still above 1.
-    const sorted = Object.entries(result).sort(([, a], [, b]) => b - a);
-    const target = sorted.find(([, v]) => v > 1);
-    if (!target) {
-      break; // safety; mathematically unreachable when cap ≥ statKeys.length
-    }
-    result[target[0]] -= 1;
-    total -= 1;
-  }
-
-  return result;
-}
-
-/**
- * Total stats game-rule cap. Exposed so callers can reference the same
- * constant the service enforces internally — and so a test can assert
- * `total <= totalStatCap` against a sampled horse.
- */
-export const totalStatCap = 200;
-
-/**
- * Owner ruling 2026-10-16 (Equoria-7wqbs): a store horse's stats are each
- * 1–20 at purchase and total exactly totalStatCap.
- */
-export const storeStatMinimum = 1;
-export const storeStatMaximum = 20;
-export const storeStatTotal = totalStatCap;
-
-/**
- * Raise a stat object's total to exactly `total`, one point at a time, each
- * point going to a randomly chosen stat still below `max`. Leaves a stat
- * object whose total is already ≥ `total` unchanged.
- *
- * @param {Record<string, number>} stats - Object keyed by stat name
- * @param {number} total - Target sum
- * @param {number} max - Highest value any stat may reach
- * @param {() => number} [random] - uniform [0, 1) source (defaults to Math.random)
- * @returns {Record<string, number>} new stats object
- */
-export function topUpStatsToTotal(stats, total, max, random = Math.random) {
-  const result = { ...stats };
-  let sum = Object.values(result).reduce((s, v) => s + v, 0);
-  while (sum < total) {
-    const open = Object.keys(result).filter(k => result[k] < max);
-    if (open.length === 0) {
-      break; // every stat is at max: total is unreachable
-    }
-    const key = open[Math.min(open.length - 1, Math.floor(random() * open.length))];
-    result[key] += 1;
-    sum += 1;
+function roundToTotal(values, total) {
+  const floors = values.map(v => Math.floor(v));
+  const missing = total - floors.reduce((s, v) => s + v, 0);
+  const byRemainder = values
+    .map((v, index) => ({ index, remainder: v - Math.floor(v) }))
+    .sort((a, b) => b.remainder - a.remainder);
+  const result = [...floors];
+  for (let i = 0; i < missing && i < byRemainder.length; i++) {
+    result[byRemainder[i].index] += 1;
   }
   return result;
 }
 
 /**
- * Generate a complete 12-stat object for a horse of the given breed.
+ * Generate a complete ten-stat object for a horse of the given breed.
  *
  * Every breed in the DB MUST have a matching profile in
  * `backend/data/breedStarterStats.json`. Lookup miss = data bug = throw with
@@ -197,10 +140,10 @@ export function topUpStatsToTotal(stats, total, max, random = Math.random) {
  * @param {string} breedName - Breed display name (must match JSON key exactly)
  * @param {{ random?: () => number }} [options] - `random`: uniform [0, 1)
  *   source for every draw (defaults to Math.random; tests pass a seeded one)
- * @returns {Record<string, number>} object keyed by statKeys, each in
- *   [storeStatMinimum, storeStatMaximum], summing to exactly totalStatCap
- * @throws {Error} (statusCode=500) on missing breed name, missing profile,
- *   or incomplete profile
+ * @returns {Record<string, number>} object keyed by statKeys, each a whole
+ *   number in [starterStatMinimum, starterStatMaximum]
+ * @throws {Error} (statusCode=500) on missing breed name, missing or incomplete
+ *   profile, or a profile that cannot produce a valid horse
  */
 export function generateStoreStats(breedName, { random = Math.random } = {}) {
   if (!breedName) {
@@ -229,25 +172,47 @@ export function generateStoreStats(breedName, { random = Math.random } = {}) {
     throw Object.assign(
       new Error(
         `breedStarterStats.json profile for "${breedName}" is incomplete ` +
-          `(missing: ${missingKeys.join(', ')}). All 12 stats must be present.`,
+          `(missing: ${missingKeys.join(', ')}). All ${statKeys.length} stats must be present.`,
       ),
       { statusCode: 500 },
     );
   }
 
-  const sampled = Object.fromEntries(
-    statKeys.map(k => {
-      const s = profile[k];
-      // JSON uses `std`; sampleStat uses `stdDev`. Accept either.
-      const stdDev = typeof s.stdDev === 'number' ? s.stdDev : s.std;
-      const value = sampleStat({ mean: s.mean, stdDev: stdDev ?? 3 }, random);
-      return [k, Math.max(storeStatMinimum, Math.min(storeStatMaximum, value))];
-    }),
+  const means = statKeys.map(k => profile[k].mean);
+  const sigmas = statKeys.map(k => profile[k].std ?? profile[k].stdDev ?? 4.4);
+
+  for (let redraw = 0; redraw < maxTotalRedraws; redraw++) {
+    const total = Math.min(
+      starterTotalCeiling,
+      Math.max(
+        starterTotalFloor,
+        Math.round(starterTotalMean + starterTotalSd * sampleNormal(random)),
+      ),
+    );
+
+    for (let attempt = 0; attempt < maxRollsPerTotal; attempt++) {
+      // A random push per stat, balanced so the pushes cancel out.
+      const pushes = sigmas.map(sigma => sigma * sampleNormal(random));
+      const pushAverage = pushes.reduce((s, v) => s + v, 0) / pushes.length;
+      const raw = means.map((mean, i) => mean + pushes[i] - pushAverage);
+      // Shift the whole horse equally so the ten stats sum to the drawn total.
+      const shift = (total - raw.reduce((s, v) => s + v, 0)) / raw.length;
+      const rounded = roundToTotal(
+        raw.map(v => v + shift),
+        total,
+      );
+      if (rounded.every(v => v >= starterStatMinimum && v <= starterStatMaximum)) {
+        return Object.fromEntries(statKeys.map((k, i) => [k, rounded[i]]));
+      }
+    }
+  }
+
+  throw Object.assign(
+    new Error(
+      `Could not roll a valid starter horse for breed "${breedName}" ` +
+        `(ten whole stats from ${starterStatMinimum} to ${starterStatMaximum}). ` +
+        'Check the breed profile in backend/data/breedStarterStats.json.',
+    ),
+    { statusCode: 500 },
   );
-  // Owner ruling 2026-10-16: each stat 1–20, total exactly 200. Scaling an
-  // over-200 roll down keeps every stat within [1, 20]; topping an under-200
-  // roll up never lifts a stat past 20. Enforced at generation time in the
-  // SAME path the store and the perf seed both use.
-  const capped = clampStatsToTotalCap(sampled, storeStatTotal);
-  return topUpStatsToTotal(capped, storeStatTotal, storeStatMaximum, random);
 }
