@@ -71,6 +71,20 @@ const typeIcons: Record<WYAGItem['type'], React.ReactNode> = {
   'market-sale': <Trophy className="w-4 h-4 text-[var(--gold-primary)]" />,
 };
 
+// One plain line per summary section the server could not load (its dataWarnings
+// key). Unknown keys fall back to a generic line, so a new section still reports.
+const partialLossLines: Record<string, string> = {
+  competitionResultsUnavailable: 'Your show results could not load just now.',
+  messagesUnavailable: 'Your messages could not load just now.',
+  foalMilestonesUnavailable: 'Your foal updates could not load just now.',
+  traitNewsUnavailable: 'Trait news could not load just now.',
+  staffNewsUnavailable: 'Your staff news could not load just now.',
+  clubActivityUnavailable: 'Club activity could not load just now.',
+  trainingCompletionsUnavailable: 'Training updates could not load just now.',
+  marketSalesUnavailable: 'Your market sales could not load just now.',
+};
+const genericPartialLossLine = 'Part of this summary could not load just now.';
+
 /* ─── WYAGItem row ───────────────────────────────────────────────────────── */
 function WYAGRow({ item, onClose }: { item: WYAGItem; onClose: () => void }) {
   const content = (
@@ -173,6 +187,11 @@ export function WhileYouWereGone() {
   const items = allItems.slice(0, wyagMaxItems);
   // No "+ more activity" line beyond the shown items (owner ruling 2026-10-23,
   // Equoria-oey96.53): the overlay shows its items and nothing promising more.
+  const missingLines = [
+    ...new Set(
+      (data?.dataWarnings ?? []).map((key) => partialLossLines[key] ?? genericPartialLossLine)
+    ),
+  ];
 
   return createPortal(
     <div
@@ -239,7 +258,7 @@ export function WhileYouWereGone() {
               Try again
             </Button>
           </div>
-        ) : items.length === 0 ? (
+        ) : items.length === 0 && missingLines.length === 0 ? (
           <p className="text-sm text-[var(--cream)] py-4 text-center opacity-60">
             Nothing new since your last visit. Your stable is resting peacefully.
           </p>
@@ -247,6 +266,11 @@ export function WhileYouWereGone() {
           <div>
             {items.map((item, i) => (
               <WYAGRow key={`${item.type}-${i}`} item={item} onClose={close} />
+            ))}
+            {missingLines.map((line) => (
+              <p key={line} className="text-xs text-[var(--cream)] py-2 opacity-70" role="status">
+                {line}
+              </p>
             ))}
           </div>
         )}

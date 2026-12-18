@@ -29,6 +29,8 @@ interface WYAGResponse {
   items: WYAGItem[];
   since: string;
   hasMore: boolean;
+  // Names of summary sections that could not load (backend wyagController).
+  dataWarnings?: string[];
 }
 
 export const wyagKeys = {
