@@ -30,7 +30,7 @@ import { PageContainer } from '@/components/layout/PageContainer';
 import { Surface } from '@/components/ui/Surface';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/game';
-import { Skeleton, ErrorState } from '@/components/ui/state';
+import { Skeleton, ErrorState, InlineError } from '@/components/ui/state';
 import EmptyState from '@/components/ui/EmptyState';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { useInbox, useSentMessages, useUnreadCount } from '@/hooks/api/useMessages';
@@ -82,6 +82,10 @@ const MessagesPage: React.FC = () => {
     isError: inboxError,
     error: inboxErrorObj,
     refetch: refetchInbox,
+    hasNextPage: inboxHasOlder,
+    fetchNextPage: fetchInboxOlder,
+    isFetchingNextPage: inboxFetchingOlder,
+    isFetchNextPageError: inboxOlderFailed,
   } = useInbox();
   const {
     data: sentData,
@@ -89,6 +93,10 @@ const MessagesPage: React.FC = () => {
     isError: sentError,
     error: sentErrorObj,
     refetch: refetchSent,
+    hasNextPage: sentHasOlder,
+    fetchNextPage: fetchSentOlder,
+    isFetchingNextPage: sentFetchingOlder,
+    isFetchNextPageError: sentOlderFailed,
   } = useSentMessages();
   const { data: unreadData } = useUnreadCount();
   const {
@@ -114,6 +122,11 @@ const MessagesPage: React.FC = () => {
   const isError = activeTab === 'inbox' ? inboxError : sentError;
   const errorObj = activeTab === 'inbox' ? inboxErrorObj : sentErrorObj;
   const refetch = activeTab === 'inbox' ? refetchInbox : refetchSent;
+  // Older pages (Equoria-19gtz): the active box's cursor drives "Show older".
+  const hasOlder = activeTab === 'inbox' ? inboxHasOlder : sentHasOlder;
+  const fetchOlder = activeTab === 'inbox' ? fetchInboxOlder : fetchSentOlder;
+  const fetchingOlder = activeTab === 'inbox' ? inboxFetchingOlder : sentFetchingOlder;
+  const olderFailed = activeTab === 'inbox' ? inboxOlderFailed : sentOlderFailed;
 
   const handleSelectMessage = (id: number) => {
     setSelectedMessageId((prev) => (prev === id ? null : id));
@@ -135,7 +148,9 @@ const MessagesPage: React.FC = () => {
   const messagesErrorCopy = userMessageFor(errorObj);
   const messagesBody = isLoading ? (
     <ListSkeleton />
-  ) : isError ? (
+  ) : isError && !olderFailed ? (
+    // A failed OLDER page keeps the rows on screen and reports at its own button
+    // (Equoria-19gtz, same rule as the Bank ledger, Equoria-eazaw).
     // ERROR before EMPTY (doctrine §1): a failed inbox/sent fetch must never
     // fall through to "Your inbox is empty" — that is a lie about system state.
     <ErrorState
@@ -169,6 +184,24 @@ const MessagesPage: React.FC = () => {
           onSelect={handleSelectMessage}
         />
       ))}
+      {hasOlder && (
+        <div className="flex flex-col items-start gap-2 pt-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void fetchOlder()}
+            pending={fetchingOlder}
+            data-testid="older-messages-button"
+          >
+            Show older
+          </Button>
+          {olderFailed && (
+            <InlineError
+              message={`We couldn't load older messages. ${messagesErrorCopy.message}`}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 

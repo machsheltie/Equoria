@@ -12,26 +12,42 @@
  *   - useReportMessage() → mutation({ messageId, reason, note? }) (Equoria-10fyr)
  */
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { messagesApi, SendMessageRequest } from '@/lib/api-client';
 import type { ForumReportReason } from '@/lib/api/forum';
+import type { InboxPage, InboxResponse } from '@/lib/api/messages';
 
 const inboxStaleTime = 30_000;
 const unreadStaleTime = 30_000;
 const messageStaleTime = 60_000;
 
+/**
+ * Message boxes page newest first, 50 at a time, with a keyset cursor
+ * (Equoria-19gtz). The hooks keep the InboxResponse shape (`data.messages` is
+ * every loaded page as one list); `fetchNextPage` loads the next older page.
+ */
+function flattenMessagePages(data: { pages: InboxPage[] }): InboxResponse {
+  return { messages: data.pages.flatMap((page) => page.messages) };
+}
+
 export function useInbox() {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: ['messages', 'inbox'],
-    queryFn: () => messagesApi.getInbox(),
+    queryFn: ({ pageParam }) => messagesApi.getInbox(pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.pageInfo?.nextCursor ?? undefined,
+    select: flattenMessagePages,
     staleTime: inboxStaleTime,
   });
 }
 
 export function useSentMessages() {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: ['messages', 'sent'],
-    queryFn: () => messagesApi.getSent(),
+    queryFn: ({ pageParam }) => messagesApi.getSent(pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.pageInfo?.nextCursor ?? undefined,
+    select: flattenMessagePages,
     staleTime: inboxStaleTime,
   });
 }

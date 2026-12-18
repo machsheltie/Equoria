@@ -40,6 +40,11 @@ export interface InboxResponse {
   messages: DirectMessage[];
 }
 
+/** One server page of a message box. `pageInfo.nextCursor` continues the list (Equoria-19gtz). */
+export interface InboxPage extends InboxResponse {
+  pageInfo?: { nextCursor: string | null; hasMore: boolean };
+}
+
 export interface SendMessageRequest {
   recipientId: string;
   subject: string;
@@ -47,9 +52,16 @@ export interface SendMessageRequest {
   tag?: string;
 }
 
+function withCursor(path: string, cursor: string | null): string {
+  return cursor ? `${path}?cursor=${encodeURIComponent(cursor)}` : path;
+}
+
 export const messagesApi = {
-  getInbox: () => apiClient.get<InboxResponse>('/api/v1/messages/inbox'),
-  getSent: () => apiClient.get<InboxResponse>('/api/v1/messages/sent'),
+  /** One page, newest first. Pass the previous page's `pageInfo.nextCursor` for older messages. */
+  getInbox: (cursor: string | null = null) =>
+    apiClient.get<InboxPage>(withCursor('/api/v1/messages/inbox', cursor)),
+  getSent: (cursor: string | null = null) =>
+    apiClient.get<InboxPage>(withCursor('/api/v1/messages/sent', cursor)),
   getUnreadCount: () => apiClient.get<{ count: number }>('/api/v1/messages/unread-count'),
   /** Distinct correspondents (either direction, deduplicated) — Equoria-r4cyk. */
   getConversationsCount: () =>
