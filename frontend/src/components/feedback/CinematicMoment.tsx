@@ -13,9 +13,10 @@
  * Reduced motion: no scale animation, simple fade only.
  */
 
-import React, { useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useBackClosesDialog } from '@/hooks/useBackClosesDialog';
+import { useDialogFocus } from '@/hooks/useDialogFocus';
 
 export type CinematicVariant = 'trait-discovery' | 'foal-birth' | 'cup-win';
 
@@ -63,6 +64,10 @@ export default function CinematicMoment({
   // Back dismisses the moment before leaving the page (Equoria-j37s6).
   useBackClosesDialog(true, onDismiss);
 
+  // Focus moves in, stays in, and returns on dismissal (Equoria-2no8y).
+  const overlayRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(overlayRef, true);
+
   // Auto-dismiss after 3 seconds
   useEffect(() => {
     const timer = setTimeout(onDismiss, autoDismissMs);
@@ -84,7 +89,9 @@ export default function CinematicMoment({
 
   const content = (
     <div
-      className="fixed inset-0 flex items-center justify-center z-[var(--z-celebration)]"
+      ref={overlayRef}
+      tabIndex={-1}
+      className="fixed inset-0 flex items-center justify-center z-[var(--z-celebration)] outline-none"
       style={{ background: 'rgba(0,0,0,0.85)' }}
       role="dialog"
       aria-modal="true"

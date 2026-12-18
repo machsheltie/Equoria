@@ -27,6 +27,7 @@ import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/state';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { useBackClosesDialog } from '@/hooks/useBackClosesDialog';
+import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { useWhileYouWereGone, type WYAGItem } from '@/hooks/api/useWhileYouWereGone';
 
 const absenceThresholdMs = 4 * 60 * 60 * 1000; // 4 hours
@@ -153,6 +154,9 @@ export function WhileYouWereGone() {
   }, [userId]);
   // Back closes the overlay where the player is, like Escape (Equoria-j37s6).
   useBackClosesDialog(visible, close);
+  // Focus moves in, stays in, and returns on dismissal (Equoria-2no8y).
+  const overlayRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(overlayRef, visible);
   useEffect(() => {
     if (!visible) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -172,10 +176,12 @@ export function WhileYouWereGone() {
 
   return createPortal(
     <div
+      ref={overlayRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label="While you were away"
-      className="fixed inset-0 z-[var(--z-celebration)] flex items-end sm:items-center justify-center p-4"
+      className="fixed inset-0 z-[var(--z-celebration)] flex items-end sm:items-center justify-center p-4 outline-none"
     >
       {/* Backdrop */}
       <div
