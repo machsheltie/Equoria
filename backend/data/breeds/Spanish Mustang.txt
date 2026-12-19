@@ -44,8 +44,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "w/w"
     ],
     "TO_Tobiano": [
-      "to/to",
-      "TO/to"
+      "to/to"
     ],
     "O_FrameOvero": [
       "n/n",
@@ -126,8 +125,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "w/w": 1
     },
     "TO_Tobiano": {
-      "to/to": 0.96,
-      "TO/to": 0.04
+      "to/to": 1
     },
     "O_FrameOvero": {
       "n/n": 0.95,
