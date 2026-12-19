@@ -9,9 +9,17 @@
  * other point applied here is Q-DESK-784 A (owner 2026-12-14): a very rare spotted (Leopard Complex) coat for registered
  * Appaloosa Sport Horses, which the AWSSR admits. Old contract: LP_LeopardComplex locked to lp/lp. New contract: one copy
  * only, LP/lp 0.005 (1 in 200 founders, Q-DESK-681 A), never LP/LP. The breed-data audit needs a Pattern 1 allele beside
- * any LP allele, so Pattern 1 is allowed one copy at 0.5 (a documented default; it has no effect without LP, and the
- * true pattern-gene rate is Dot's research, Q-DESK-684). A carrier shows one of the 11 Leopard-complex names.
+ * any LP allele, so Pattern 1 is allowed one copy. Old contract: PATN1 0.5 (half of founders carried it hidden). New
+ * ruling Q-DESK-790 A (owner 2026-12-15): founders carry the hidden full-spots gene about as rarely as the spotting gene,
+ * PATN1/patn1 0.005 (1 in 200, matching LP). A carrier shows one of the 11 Leopard-complex names.
  * Camarillo White W4 and W22 (Q-DESK-612) and every other locus or weight are not changed.
+ *
+ * Measured coverage (400000 rolls each; shares in per cent of founders; sd 0.011; tolerance 0.06 = 5.4 sd):
+ *   family               founder share  stream             rolls   measured (this seed)  worst over seeds 1-5
+ *   Champagne Ch/n       0.5            one shared stream  400000  0.502                 0.511 (+0.011, 1.0 sd)
+ *   Leopard LP/lp        0.5            one shared stream  400000  0.498                 0.490 (-0.010, 0.9 sd)
+ *   Pattern 1 PATN1/patn1 0.5           one shared stream  400000  0.508                 0.509 (+0.009, 0.8 sd)
+ * The double copies (Ch/Ch, LP/LP, PATN1/PATN1) measured 0 on every seed.
  *
  * Each tolerance is at least 5 standard deviations of the sampling error of its stream (400000 rolls, sd 0.011 points
  * at 0.5 per cent). Drives the real generator and color engine with the real seed profile and a fixed seed.
@@ -68,6 +76,7 @@ describe('American Warmblood one-copy Champagne and Leopard Complex (Equoria-emk
       }
       bump(`champagne:${genotype.Ch_Champagne}`);
       bump(`lp:${genotype.LP_LeopardComplex}`);
+      bump(`patn1:${genotype.PATN1_Pattern1}`);
       const lpCarrier = genotype.LP_LeopardComplex === 'LP/lp';
       if (leopardNames.includes(phenotype.colorName) && !lpCarrier) {
         leopardNameNotCarrier++;
@@ -133,11 +142,16 @@ describe('American Warmblood one-copy Champagne and Leopard Complex (Equoria-emk
     expect(profile.alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.995, 'LP/lp': 0.005 });
     expect(Object.keys(profile.shadeBias)).toEqual(expect.arrayContaining(leopardNames));
     expect(profile.allowedAlleles.PATN1_Pattern1).toEqual(['patn1/patn1', 'PATN1/patn1']);
-    expect(profile.alleleWeights.PATN1_Pattern1).toEqual({ 'patn1/patn1': 0.5, 'PATN1/patn1': 0.5 });
+    expect(profile.alleleWeights.PATN1_Pattern1).toEqual({ 'patn1/patn1': 0.995, 'PATN1/patn1': 0.005 });
     expect(profile.advancedMarkingsBias.snowflakeProbabilityMultiplier).toBe(1.0);
     expect(profile.advancedMarkingsBias.frostProbabilityMultiplier).toBe(1.0);
     expect(counts.get('lp:LP/LP') ?? 0).toBe(0);
     expect(Math.abs(share(counts.get('lp:LP/lp') ?? 0) - 0.5)).toBeLessThan(0.06);
+  });
+
+  it('rolls the hidden full-spots gene on 1 in 200 founders, never double (Q-DESK-790 A; was 1 in 2)', () => {
+    expect(counts.get('patn1:PATN1/PATN1') ?? 0).toBe(0);
+    expect(Math.abs(share(counts.get('patn1:PATN1/patn1') ?? 0) - 0.5)).toBeLessThan(0.06);
   });
 
   it('shows a Leopard-complex name only on a one-copy carrier, and a carrier shows one with a shade set', () => {

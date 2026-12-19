@@ -47,6 +47,22 @@ const leopardSql = readFileSync(
   ),
   'utf8',
 );
+const patn1Sql = readFileSync(
+  join(
+    here,
+    '..',
+    '..',
+    '..',
+    '..',
+    'packages',
+    'database',
+    'prisma',
+    'migrations',
+    '20261222240000_american_warmblood_rare_pattern1',
+    'migration.sql',
+  ),
+  'utf8',
+);
 const { profile, defaultTrait } = parseBreedSourceFile(
   readFileSync(join(here, '..', '..', '..', 'data', 'breeds', 'American Warmblood.txt'), 'utf8'),
   'American Warmblood.txt',
@@ -86,6 +102,11 @@ const earlierShadeLabels = {
   'Amber Cream Champagne': { light: 0.333, rich: 0.333, dark: 0.333 },
   'Classic Cream Champagne': { light: 0.333, silver: 0.333, charcoal: 0.333 },
 };
+// Right after the Leopard migration (20261217760000) Pattern 1 stood at 0.5; the Pattern 1 migration moves it to the seed.
+const afterLeopardMigration = () => ({
+  ...profile,
+  alleleWeights: { ...profile.alleleWeights, PATN1_Pattern1: { 'patn1/patn1': 0.5, 'PATN1/patn1': 0.5 } },
+});
 const profileAfterMigration = () => ({
   ...profile,
   shadeBias: {
@@ -135,7 +156,7 @@ describe('American Warmblood in the real database (Equoria-emkrd)', () => {
     expect(alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.995, 'LP/lp': 0.005 });
     expect(shadeBias['Fewspot Leopard']).toEqual({ porcelain: 0.6, frosted: 0.4 });
     expect(allowedAlleles.PATN1_Pattern1).toEqual(['patn1/patn1', 'PATN1/patn1']);
-    expect(alleleWeights.PATN1_Pattern1).toEqual({ 'patn1/patn1': 0.5, 'PATN1/patn1': 0.5 });
+    expect(alleleWeights.PATN1_Pattern1).toEqual({ 'patn1/patn1': 0.995, 'PATN1/patn1': 0.005 });
     expect(row.breedGeneticProfile.advancedMarkingsBias.snowflakeProbabilityMultiplier).toBe(1.0);
     expect(row.breedGeneticProfile.advancedMarkingsBias.frostProbabilityMultiplier).toBe(1.0);
     expect(shadeBias.Leopard).toEqual({ 'light spotted': 0.4, freckled: 0.4, 'bold spotted': 0.2 });
@@ -174,7 +195,7 @@ describe('American Warmblood in the real database (Equoria-emkrd)', () => {
         await tx.$executeRawUnsafe(leopardSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: afterLeopardMigration() },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
@@ -191,6 +212,23 @@ describe('American Warmblood in the real database (Equoria-emkrd)', () => {
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
           { name: breedName, breedGeneticProfile: profileAfterMigration() },
+          { name: 'otherBreed', breedGeneticProfile: {} },
+        ]);
+      }
+    });
+  });
+
+  it('replays the Pattern 1 migration twice from half-of-founders (0.5) to the seed, touching only that locus (Q-DESK-790 A)', async () => {
+    const previous = afterLeopardMigration();
+    await prisma.$transaction(async tx => {
+      await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
+      await tx.$executeRaw`INSERT INTO "breeds" VALUES
+        (${breedName}, ${JSON.stringify(previous)}::jsonb), ('otherBreed', '{}'::jsonb)`;
+      for (let pass = 0; pass < 2; pass++) {
+        await tx.$executeRawUnsafe(patn1Sql);
+        const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
+        expect(rows).toEqual([
+          { name: breedName, breedGeneticProfile: profile },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
@@ -222,6 +260,7 @@ describe('American Warmblood in the real database (Equoria-emkrd)', () => {
         (${breedName}, NULL), (${breedName}, 'null'::jsonb), (${breedName}, '[]'::jsonb), (${breedName}, '"legacy"'::jsonb)`;
       expect(await tx.$executeRawUnsafe(migrationSql)).toBe(0);
       expect(await tx.$executeRawUnsafe(leopardSql)).toBe(0);
+      expect(await tx.$executeRawUnsafe(patn1Sql)).toBe(0);
     });
   });
 
