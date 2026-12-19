@@ -1,7 +1,7 @@
 /**
  * Novoalexandrian Draft colors against the real database (Equoria-yvlru): the database row equals the seed, and the data-only migration
  * 20261222090000_novoalexandrian_draft_colour_step turns the prior row (the old Chestnut and Agouti weights) into that seed
- * without touching other rows or other profile keys. 5-point steps (Q-DESK-682 B): Chestnut +10, Black -5, Bay family -5.
+ * without touching other rows or other profile keys. One 5-point step per colour (Q-DESK-682 B): Chestnut +5, Black -5, Bay family unchanged.
  * Real database (equoria_test or its private lane), real SQL, no mocks.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -81,14 +81,14 @@ describe('Novoalexandrian Draft colors in the real database (Equoria-yvlru)', ()
 
   it('stores the two stepped weight maps and leaves the rest of the profile alone', () => {
     const { alleleWeights, allowedAlleles, markingBias } = row.breedGeneticProfile;
-    expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.6, 'E/e': 0.28, 'E/E': 0.12 });
+    expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.55, 'E/e': 0.315, 'E/E': 0.135 });
     expect(alleleWeights.A_Agouti).toEqual({
-      'a/a': 0.25,
-      'A/a': 0.3857,
-      'A/A': 0.1714,
-      'A/At': 0.0858,
-      'At/At': 0.0107,
-      'At/a': 0.0964,
+      'a/a': 0.2222,
+      'A/a': 0.4,
+      'A/A': 0.1778,
+      'A/At': 0.0889,
+      'At/At': 0.0111,
+      'At/a': 0.1,
     });
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.95, 'Rn/rn': 0.05 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.97, 'G/g': 0.03 });

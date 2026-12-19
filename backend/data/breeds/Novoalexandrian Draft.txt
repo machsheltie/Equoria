@@ -1,10 +1,10 @@
 -- Colors (Equoria-yvlru, Q-DESK-682 B): the Ukrainian state stud enterprise describes Chestnut, red roaning and Chestnut with scattered white hairs as predominant
 -- in the Novoalexandrian Draft, and Bay and Black as rare (no percentages published), against the game's 50% Chestnut, 35% Bay family and 15% Black. Only in the direction
--- the evidence shows, never to a quoted number, in 5-point steps: Bay family -5 (35% -> 30%), Black -5 (15% -> 10%), Chestnut +10 (50% -> 60%). E_Extension e/e 0.5 -> 0.6
--- (E/e 0.35 -> 0.28, E/E 0.15 -> 0.12, carved in proportion); A_Agouti a/a 0.30 -> 0.25 and the other five genotypes scaled together by 15/14 (A/a 0.3857, A/A 0.1714,
--- A/At 0.0858, At/At 0.0107, At/a 0.0964, rounded to four places to sum to 1), so the Seal Brown share of the Bay family stays as it was. Roan (Rn/rn 0.05), Grey (G/g 0.03),
--- Dun (nd1 and nd2 only, neither is Dun), markings, modifiers, shade maps, ratings and temperaments are unchanged: the sources give no figure for them and savrasa is not
--- established as true Dun. Existing horses keep their coats.
+-- the evidence shows, never to a quoted number, one 5-point step per colour: Chestnut +5 (50% -> 55%), Black -5 (15% -> 10%), Bay family unchanged at 35%. E_Extension e/e
+-- 0.5 -> 0.55 (E/e 0.35 -> 0.315, E/E 0.15 -> 0.135, carved in proportion); A_Agouti a/a 0.30 -> 0.2222 (0.45 x 0.2222 = 10% Black) and the other five genotypes scaled
+-- together by 10/9 (A/a 0.4, A/A 0.1778, A/At 0.0889, At/At 0.0111, At/a 0.1, rounded to four places to sum to 1), so the Bay family stays 35% (0.45 x 0.7778) and the
+-- Seal Brown share of the Bay family stays as it was. Roan (Rn/rn 0.05), Grey (G/g 0.03), Dun (nd1 and nd2 only, neither is Dun), markings, modifiers, shade maps,
+-- ratings and temperaments are unchanged: the sources give no figure for them and savrasa is not established as true Dun. Existing horses keep their coats.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Novoalexandrian Draft', 'Pleasure Driving', $json${
   "allowedAlleles": {
@@ -80,17 +80,17 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {
-      "e/e": 0.6,
-      "E/e": 0.28,
-      "E/E": 0.12
+      "e/e": 0.55,
+      "E/e": 0.315,
+      "E/E": 0.135
     },
     "A_Agouti": {
-      "a/a": 0.25,
-      "A/a": 0.3857,
-      "A/A": 0.1714,
-      "A/At": 0.0858,
-      "At/At": 0.0107,
-      "At/a": 0.0964
+      "a/a": 0.2222,
+      "A/a": 0.4,
+      "A/A": 0.1778,
+      "A/At": 0.0889,
+      "At/At": 0.0111,
+      "At/a": 0.1
     },
     "Cr_Cream": {
       "n/n": 1
