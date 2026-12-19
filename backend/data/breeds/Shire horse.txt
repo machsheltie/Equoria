@@ -118,8 +118,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n": 1
     },
     "SB1_Sabino1": {
-      "n/n": 0.8,
-      "SB1/n": 0.2
+      "n/n": 0.85,
+      "SB1/n": 0.15
     },
     "SW_SplashWhite": {
       "n/n": 1
