@@ -11,18 +11,18 @@ function mainShards(file) {
 
 describe('CI backend module assignments (Equoria-6w2ir)', () => {
   it.each([
-    ['staff', 4],
-    ['grooms', 5],
-    ['users', 5],
-    ['competition', 6],
-    ['traits', 8],
-    ['economy', 8],
-    ['training', 8],
-    ['marketplace', 8],
-    ['breeding', 8],
-    ['trainers', 8],
-    ['community', 8],
-    ['crafting', 8],
+    ['staff', 13],
+    ['grooms', 1],
+    ['users', 1],
+    ['competition', 8],
+    ['traits', 18],
+    ['economy', 18],
+    ['training', 18],
+    ['marketplace', 18],
+    ['breeding', 18],
+    ['trainers', 18],
+    ['community', 18],
+    ['crafting', 18],
   ])('assigns direct and nested %s suites to shard %i alone', (domain, shard) => {
     const root = `backend/modules/${domain}`;
     expect(mainShards(`${root}/__tests__/example.test.mjs`)).toEqual([shard]);
@@ -39,14 +39,14 @@ describe('CI backend module assignments (Equoria-6w2ir)', () => {
   });
 
   it.each([
-    ['modules/competition/__tests__/contests/integration/results.test.mjs', 6],
-    ['modules/staff/tests/integration/__tests__/rota.test.mjs', 4],
+    ['modules/competition/__tests__/contests/integration/results.test.mjs', 8],
+    ['modules/staff/tests/integration/__tests__/rota.test.mjs', 13],
     ['modules/other/backend/modules/users/__tests__/example.test.mjs', 2],
-    ['modules/users/__tests__/tests/example.test.mjs', 5],
-    ['modules/grooms/__tests__/models/example.test.mjs', 5],
-    ['modules/staff/modules/docs/__tests__/example.test.mjs', 4],
-    ['modules/competition/modules/horses/__tests__/AbcCoatColors.test.mjs', 6],
-    ['modules/users/modules/auth/__tests__/loginTimingOracle.integration.test.mjs', 5],
+    ['modules/users/__tests__/tests/example.test.mjs', 1],
+    ['modules/grooms/__tests__/models/example.test.mjs', 1],
+    ['modules/staff/modules/docs/__tests__/example.test.mjs', 13],
+    ['modules/competition/modules/horses/__tests__/AbcCoatColors.test.mjs', 8],
+    ['modules/users/modules/auth/__tests__/loginTimingOracle.integration.test.mjs', 1],
     ['__tests__/backend/modules/users/__tests__/example.test.mjs', 3],
     ['tests/integration/competition/__tests__/example.test.mjs', 2],
     ['services/__tests__/example.test.mjs', 3],

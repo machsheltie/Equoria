@@ -8,12 +8,12 @@ const observer = 'staffTicketTargetsAuthz.integration.test.mjs';
 
 it.each([
   [`__tests__/${observer}`, 3],
-  ['__tests__/staffTicketRecipientsAuthz.integration.test.mjs', 4],
-  ['__tests__/staffTicketsAuthz.integration.test.mjs', 4],
-  ['__tests__/staffTicketEmailOutbox.integration.test.mjs', 4],
-  [`services/__tests__/${observer}`, 4],
-  [`__tests__/nested/${observer}`, 4],
-  ['__tests__/staffTicketTargetsAuthz.test.mjs', 4],
+  ['__tests__/staffTicketRecipientsAuthz.integration.test.mjs', 13],
+  ['__tests__/staffTicketsAuthz.integration.test.mjs', 13],
+  ['__tests__/staffTicketEmailOutbox.integration.test.mjs', 13],
+  [`services/__tests__/${observer}`, 13],
+  [`__tests__/nested/${observer}`, 13],
+  ['__tests__/staffTicketTargetsAuthz.test.mjs', 13],
 ])('isolates the staff notification count from ticket filings — %s runs only on shard %i', (file, expected) => {
   for (const root of ['modules/staff/', 'backend/modules/staff/']) {
     const path = root + file;

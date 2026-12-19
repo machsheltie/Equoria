@@ -255,20 +255,20 @@ Marwari, Vyatka, Shire, with Kiso and Sorraia pending), each 140 to 400 s on CI.
 
 Measured job times before the change:
 
-| Shard | Old range / work       |        Run 50423688518 job | Run 50428393602 job | Run 50308592012 job |
-| ----- | ---------------------- | -------------------------: | ------------------: | ------------------: |
-| 1     | aaa–baq, tests/        |                   19.3 min |            12.0 min |                     |
-| 2     | integration + modules  |                   18.1 min |            15.4 min |                     |
-| 3     | serial tree suites     |                    9.8 min |             9.8 min |                     |
-| 4     | bar–bot, staff         |                   16.8 min |            20.5 min |                     |
-| 5     | bou–com, grooms, users |                   22.6 min |            25.4 min |                     |
-| 6     | con–geq, competition   |        cancelled at 30 min |            27.7 min |            21.5 min |
-| 7     | ger–keq                |                   19.3 min |            25.8 min |                     |
-| 8     | ker–meq, eight modules |                   25.5 min |           cancelled |            18.2 min |
-| 9     | mer–ork                |                   19.3 min |           cancelled |                     |
-| 10    | orl–rur                |                   20.3 min |           cancelled |                     |
-| 11    | rus–tok                |                   17.0 min |           cancelled |                     |
-| 12    | tol–zzz                | cancelled (never finished) |           cancelled |            23.4 min |
+| Shard | Old range / work       | Run 50423688518 job | Run 50428393602 job | Run 50308592012 job |
+| ----- | ---------------------- | ------------------: | ------------------: | ------------------: |
+| 1     | aaa–baq, tests/        |            19.3 min |            12.0 min |                     |
+| 2     | integration + modules  |            18.1 min |            15.4 min |                     |
+| 3     | serial tree suites     |             9.8 min |             9.8 min |                     |
+| 4     | bar–bot, staff         |            16.8 min |            20.5 min |                     |
+| 5     | bou–com, grooms, users |            22.6 min |            25.4 min |                     |
+| 6     | con–geq, competition   | cancelled at 30 min |            27.7 min |            21.5 min |
+| 7     | ger–keq                |            19.3 min |            25.8 min |                     |
+| 8     | ker–meq, eight modules |            25.5 min |           cancelled |            18.2 min |
+| 9     | mer–ork                |            19.3 min |           cancelled |                     |
+| 10    | orl–rur                |            20.3 min |           cancelled |                     |
+| 11    | rus–tok                |            17.0 min |           cancelled |                     |
+| 12    | tol–zzz                |            25.3 min |           cancelled |            23.4 min |
 
 The model, fitted on the job logs of those runs (per-suite times are the mean over every
 log that printed them; Jest prints a time only for suites over 5 s, so unprinted suites
