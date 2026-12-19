@@ -1,11 +1,19 @@
+-- Equoria-yc3bp (Q-DESK-681 A, Q-DESK-682 B, Q-DESK-760). Estonian Native: the EHKAS colour guide and studbook name Silver Black
+-- Rokkar 713E, Silver Bay Muuksi Ralla E1144 and Rokk E051 (tested Silver plus one Cream), so single Silver (Z/n) and single Cream
+-- (n/Cr) become one-copy founder rolls of about 1 in 200 each (0.005; the other copy keeps 0.995), carved from the plain n/n pair
+-- of their own locus only, so no base colour, Grey, Dun or Roan share moves for them. The guide calls classic Roan uncommon, so
+-- Roan takes one 5-point step down (Rn/rn 0.10 -> 0.05, rn/rn 0.90 -> 0.95): all 5 freed points go to non-Roan (rn/rn), the only
+-- weight that rises by 5; nothing else rises by more than 0.5. No double Silver or double Cream founder is seeded; breeding
+-- keeps any non-lethal genotype whose alleles belong to the breed. Markings, modifiers, shades, Grey, Dun and every other weight
+-- are unchanged, and existing horses keep their coats.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Estonian Native', 'Gymkhana', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
-    "Cr_Cream": ["n/n"],
+    "Cr_Cream": ["n/n", "n/Cr"],
     "D_Dun": ["D/nd1", "D/nd2", "nd1/nd1", "nd1/nd2", "nd2/nd2"],
-    "Z_Silver": ["n/n"],
+    "Z_Silver": ["n/n", "Z/n"],
     "Ch_Champagne": ["n/n"],
     "G_Gray": ["g/g", "G/g"],
     "Rn_Roan": ["rn/rn", "Rn/rn"],
@@ -25,12 +33,12 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "alleleWeights": {
     "E_Extension": {"e/e": 0.30, "E/e": 0.42, "E/E": 0.28},
     "A_Agouti": {"a/a": 0.35, "A/a": 0.32, "A/A": 0.16, "A/At": 0.08, "At/At": 0.01, "At/a": 0.08},
-    "Cr_Cream": {"n/n": 1.0},
+    "Cr_Cream": {"n/n": 0.995, "n/Cr": 0.005},
     "D_Dun": {"D/nd1": 0.05, "D/nd2": 0.05, "nd1/nd1": 0.10, "nd1/nd2": 0.13, "nd2/nd2": 0.67},
-    "Z_Silver": {"n/n": 1.0},
+    "Z_Silver": {"n/n": 0.995, "Z/n": 0.005},
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 0.88, "G/g": 0.12},
-    "Rn_Roan": {"rn/rn": 0.90, "Rn/rn": 0.10},
+    "Rn_Roan": {"rn/rn": 0.95, "Rn/rn": 0.05},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
