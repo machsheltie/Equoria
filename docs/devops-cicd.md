@@ -48,7 +48,7 @@ run on every push again.
 
 | Check                                | Laptop, `.husky/pre-push`                                     | GitHub Actions, every push to `master` and every PR                          |
 | ------------------------------------ | ------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Backend Jest                         | Related test files only, serial, capped at 30                 | Whole suite, 12 shards (`test.yml` Backend Tests) + Coverage Gate            |
+| Backend Jest                         | Related test files only, serial, capped at 30                 | Whole suite, 18 shards (`test.yml` Backend Tests) + Coverage Gate            |
 | Frontend Vitest                      | Related test files only, 2 workers, capped at 40              | Whole suite with coverage (`test.yml` Frontend Tests)                        |
 | ESLint + Prettier                    | Changed backend/frontend files only, CI's rules               | Whole tree (`test.yml` Lint & Format; Doctrine Gate's lint-and-format check) |
 | Typecheck                            | Not run                                                       | `tsc` inside the frontend build (`ci-cd.yml` Build Validation)               |
@@ -244,54 +244,88 @@ and 49540731726, but the same shard took very different times on different
 runners (shard 8: 912 s and 1,655 s of Jest time for identical suites, shard 6:
 1,505 s and 801 s), and shards 6, 7 and 8 reached 26, 23 and 28 minutes.
 
-The twelve-shard split below replaces the nine-shard one (Equoria-3t9v4). Ten
-breed coat suites landed on 2026-12-16, all in the last range, each taking 200 to
-416 s on CI; shard 9 passed in 12 minutes on run 49820209472 and then needed about
-40 minutes on runs 49965808068 and 49969672311 (cancelled at the 30-minute
-limit; shard 7 was cancelled on the first of them). The split is weighted by the
-suite times printed in the job logs of those three runs: each suite's time is the
-mean over every job that printed it (Jest prints a time only for suites over 5 s;
-two unprinted suites count 3 s). Jest time is about 0.5 times the summed suite
-times on two workers, plus a fixed part per shard measured from the same logs:
-about 95 s of setup for a sampling-only shard, and 150 to 290 s more where a shard
-also runs modules. Runners differ a lot: the same shard took up to 1.7 times
-longer on one runner than another. The predictions below are for the mean of
-what was measured; the last column adds a 1.25 times slower runner.
+Equoria-w6a5p: the twelve-shard split was already at its limit. Quality Gate run
+50423688518 (7b20a0582) cancelled shard 6 at the 30-minute limit, and shards 5 and 8
+took 22.6 and 25.5 minutes; run 50428393602 had shards 5, 6 and 7 at 25.4, 27.7 and
+25.8 minutes, and run 50308592012 had shard 12 at 23.4. Job time of the same shard
+differed by up to 1.7 times between runners (shard 1: 12.0 and 19.3 minutes for the
+same suites), so a shard planned for 20 minutes on a typical runner can still pass 30
+on a slow one. Breed coat suites keep landing (Novoalexandrian, Soviet Heavy Draft,
+Marwari, Vyatka, Shire, with Kiso and Sorraia pending), each 140 to 400 s on CI.
 
-| Shard | Breed prefix range   | Other work                                                                      | Breed suites | Predicted job time | At 1.25x |
-| ----- | -------------------- | ------------------------------------------------------------------------------- | -----------: | -----------------: | -------: |
-| 1     | aaa–baq              | `tests/` (not integration), seed, scripts, models, eslint-plugins               |           35 |           15.9 min | 19.8 min |
-| 4     | bar–bot              | staff                                                                           |           16 |           16.5 min | 20.6 min |
-| 5     | bou–com              | grooms, users                                                                   |           32 |           16.7 min | 20.9 min |
-| 6     | con–geq              | competition                                                                     |           30 |           16.6 min | 20.8 min |
-| 7     | ger–keq              | none                                                                            |           25 |           16.2 min | 20.3 min |
-| 8     | ker–meq              | traits, economy, training, marketplace, breeding, trainers, community, crafting |           18 |           15.9 min | 19.8 min |
-| 9     | mer–ork              | none                                                                            |           24 |           16.0 min | 20.0 min |
-| 10    | orl–rur              | none                                                                            |           21 |           17.4 min | 21.7 min |
-| 11    | rus–tok              | none                                                                            |           20 |           17.3 min | 21.7 min |
-| 12    | tol–zzz, other names | none                                                                            |           16 |           17.1 min | 21.3 min |
+Measured job times before the change:
 
-Shard 2 (integration tests and the remaining modules) takes about 15 minutes
-and shard 3 (serial) about 12 to 13; both are unchanged. The same model applied
-to the old layout gives shard 9 at 39 minutes, shard 7 at 26 and shard 1 at 22,
-which matches what the three runs showed. The gap between the predictions and
-the 30-minute timeout is room for new breed coat suites: one more 250 s suite
-adds about 2 minutes to whichever shard it lands in. Rebalance again when a
-shard passes about 20 minutes on a typical runner, or any shard lands at 25
-minutes or more: move a coat boundary from the heaviest shard toward a lighter
-neighbour first, and add a shard only when the ranges cannot fit.
+| Shard | Old range / work       |        Run 50423688518 job | Run 50428393602 job | Run 50308592012 job |
+| ----- | ---------------------- | -------------------------: | ------------------: | ------------------: |
+| 1     | aaa–baq, tests/        |                   19.3 min |            12.0 min |                     |
+| 2     | integration + modules  |                   18.1 min |            15.4 min |                     |
+| 3     | serial tree suites     |                    9.8 min |             9.8 min |                     |
+| 4     | bar–bot, staff         |                   16.8 min |            20.5 min |                     |
+| 5     | bou–com, grooms, users |                   22.6 min |            25.4 min |                     |
+| 6     | con–geq, competition   |        cancelled at 30 min |            27.7 min |            21.5 min |
+| 7     | ger–keq                |                   19.3 min |            25.8 min |                     |
+| 8     | ker–meq, eight modules |                   25.5 min |           cancelled |            18.2 min |
+| 9     | mer–ork                |                   19.3 min |           cancelled |                     |
+| 10    | orl–rur                |                   20.3 min |           cancelled |                     |
+| 11    | rus–tok                |                   17.0 min |           cancelled |                     |
+| 12    | tol–zzz                | cancelled (never finished) |           cancelled |            23.4 min |
+
+The model, fitted on the job logs of those runs (per-suite times are the mean over every
+log that printed them; Jest prints a time only for suites over 5 s, so unprinted suites
+count 3 s; the six suites with no CI time yet count 280 s each): Jest time is 0.51 times the
+summed breed-suite times, plus a fixed part for the module groups that share a shard
+(grooms and users 108 s, competition 165 s, staff 225 s, the eight lighter modules 228 s);
+the job adds about 1.4 minutes of setup. This reproduced the measured Jest times of the
+sampling-only shards within 2 percent (shard 7: 0.51 times 2,147 s = 1,095 s against 1,096 s).
+
+The eighteen-shard split below replaces the twelve-shard one (Equoria-w6a5p). The ranges
+are the best sixteen-way division of the 257 breed suites (the sum of their times is
+23,814 s, 0.51 of which is 12,145 s of Jest time) with the module groups placed where they
+cost least, so no breed shard is predicted above 15.2 minutes on a typical runner and
+none above 19.0 minutes on a runner 1.25 times slower.
+
+| Shard | Breed prefix range   | Other work                                                                       | Breed suites | Predicted job time | At 1.25x |
+| ----- | -------------------- | -------------------------------------------------------------------------------- | -----------: | -----------------: | -------: |
+| 1     | aaa–auu              | `tests/` (not integration), seed, scripts, models, eslint-plugins, grooms, users |           30 |           15.2 min | 19.0 min |
+| 4     | auv–boq              | none                                                                             |           19 |           14.6 min | 18.3 min |
+| 5     | bor–cat              | none                                                                             |           21 |           14.9 min | 18.7 min |
+| 6     | cau–dol              | none                                                                             |           24 |           15.0 min | 18.7 min |
+| 7     | dom–gak              | none                                                                             |           16 |           15.2 min | 19.0 min |
+| 8     | gal–ham              | competition                                                                      |           15 |           15.2 min | 19.0 min |
+| 9     | han–kem              | none                                                                             |           19 |           15.2 min | 19.0 min |
+| 10    | ken–mam              | none                                                                             |           14 |           15.1 min | 18.9 min |
+| 11    | man–meq              | none                                                                             |            9 |           14.5 min | 18.2 min |
+| 12    | mer–noq              | none                                                                             |           21 |           15.2 min | 18.9 min |
+| 13    | nor–pem              | staff                                                                            |           11 |           15.1 min | 18.8 min |
+| 14    | pen–res              | none                                                                             |           16 |           14.3 min | 17.8 min |
+| 15    | ret–shh              | none                                                                             |           12 |           13.7 min | 17.2 min |
+| 16    | shi–tuq              | none                                                                             |           16 |           15.0 min | 18.7 min |
+| 17    | tur–wek              | none                                                                             |            7 |           14.8 min | 18.5 min |
+| 18    | wel–zzz, other names | traits, economy, training, marketplace, breeding, trainers, community, crafting  |            7 |           13.8 min | 17.2 min |
+
+Shard 2 (integration tests, the remaining modules and the quiet timing suites) is unchanged
+at about 16.4 minutes predicted (18.1 minutes on the slowest measured runner); shard 3
+(serial) takes about 10. One more 250 s breed suite adds about 2 minutes to whichever shard
+it lands in. Rebalance again when a shard passes about 20 minutes on a typical runner, or
+any shard lands at 25 minutes or more: move a coat boundary from the heaviest shard toward
+a lighter neighbour first, and add a shard only when the ranges cannot fit. The boundaries
+sit at the first prefix of each range, so a new breed lands in the range its first three
+letters fall in; shards 14, 15 and 18 have the most room. Eighteen shards run two at a
+time, so a full Quality Gate takes longer in wall-clock time than twelve did, because the
+work is the same and each shard repeats about 1.4 minutes of setup.
 
 To rebalance, change the range starts in the shard patterns of `test.yml`
-(each range ends one prefix before the next one starts), keep shard 12 as the
+(each range ends one prefix before the next one starts), keep shard 18 as the
 last range, and update the same boundaries in `backend/__tests__/ciBackendShards.test.mjs`.
-`check-ci-shard-exclusivity.mjs` proves every suite lands in exactly one shard.
+`check-ci-shard-exclusivity.mjs` proves every suite lands in exactly one shard
+(1,851 Jest files, 18 shards, 0 overlaps, 0 uncovered).
 
 After the breed split, shard 2 took 1,704 seconds in run 49058834011 and
 timed out in run 49092763666. The matrix now pairs breed batches with
 modules under `backend/modules/<domain>/`, including nested
-`__tests__` directories. Shard 4 takes staff except for the ticket
-target checks described below. Shard 5 takes grooms and users, and
-shard 6 takes competition. These 305 suites accounted for about
+`__tests__` directories. Shard 13 takes staff except for the ticket
+target checks described below. Shard 1 takes grooms and users, and
+shard 8 takes competition (Equoria-w6a5p moved these from shards 4, 5 and 6). These 305 suites accounted for about
 1,005 worker-seconds in the first run. For future rebalancing, compare job
 durations with per-worker intervals between suite teardowns in the memory
 records below. Two workers can run at once, so their summed time exceeds
@@ -303,7 +337,7 @@ and overlapped 249 s of the 252.8 s `belgianRidingPonyCoatColors` suite
 on the other worker. The shared game-wide lock can make exclusive suites
 wait. These intervals do not measure lock wait time.
 
-Shards 4–8 use `backend/tests/config/CiSamplingSequencer.mjs` in the same
+Shards 1, 8, 13 and 18 use `backend/tests/config/CiSamplingSequencer.mjs` in the same
 Jest coverage run. It queues exclusive module suites first, other module
 suites next and direct breed sampling last, keeping Jest's order within
 each group. With a fresh cache, `--listTests` moved shard 4's first breed
@@ -312,12 +346,12 @@ This controls queue order only. Workers can overlap at group boundaries,
 and runner speed still affects whether the job finishes in time.
 
 In run 49103370819, `staffTicketRecipientsAuthz` and `staffTicketTargetsAuthz`
-ran concurrently on shard 4. The first suite files tickets that notify
+ran concurrently on shard 4 (now shard 13). The first suite files tickets that notify
 every current resolver. The second checks that rejected requests write
 nothing. Its admin received two extra notifications while the ticket and
 log counts stayed unchanged. CI now runs only one staff suite on shard 3,
 `modules/staff/__tests__/staffTicketTargetsAuthz.integration.test.mjs`.
-This keeps its database separate from ticket writers on shard 4.
+This keeps its database separate from ticket writers on shard 13.
 
 Shard 2 keeps `tests/integration/`, the remaining parallel module suites
 and a separate pass for its quiet timing suites. Shard 3 also runs the

@@ -32,26 +32,33 @@ function mainShards(file) {
 describe('CI backend workload (Equoria-6w2ir)', () => {
   const files = enumerateJestTestFiles(jestConfig, { cwd: repo });
 
-  it('divides the measured sampling workload into ten disjoint batches outside shard 2', () => {
+  it('divides the measured sampling workload into sixteen disjoint batches outside shard 2', () => {
     const breeds = files.filter(file => `${path.posix.dirname(file)}/` === horses && file.endsWith(suffix));
     const batches = new Set(breeds.flatMap(mainShards));
-    expect(batches).toEqual(new Set([1, 4, 5, 6, 7, 8, 9, 10, 11, 12]));
+    expect(batches).toEqual(new Set([1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]));
     for (const file of breeds) {
       const name = path.basename(file, suffix);
-      // Equoria-3t9v4: ranges weighted by measured suite time, by the first three letters.
+      // Equoria-w6a5p (was Equoria-3t9v4: ten ranges): sixteen ranges weighted by measured
+      // suite time, by the first three letters.
       const prefix = name.slice(0, 3).toLowerCase();
       const starts = [
-        ['tol', 12],
-        ['rus', 11],
-        ['orl', 10],
-        ['mer', 9],
-        ['ker', 8],
-        ['ger', 7],
-        ['con', 6],
-        ['bou', 5],
-        ['bar', 4],
+        ['wel', 18],
+        ['tur', 17],
+        ['shi', 16],
+        ['ret', 15],
+        ['pen', 14],
+        ['nor', 13],
+        ['mer', 12],
+        ['man', 11],
+        ['ken', 10],
+        ['han', 9],
+        ['gal', 8],
+        ['dom', 7],
+        ['cau', 6],
+        ['bor', 5],
+        ['auv', 4],
       ];
-      const shard = !/^[a-z]/.test(prefix) ? 12 : (starts.find(([start]) => prefix >= start)?.[1] ?? 1);
+      const shard = !/^[a-z]/.test(prefix) ? 18 : (starts.find(([start]) => prefix >= start)?.[1] ?? 1);
       expect(mainShards(file)).toEqual([shard]);
     }
     expect(backend.strategy['max-parallel']).toBe(2);
@@ -64,7 +71,7 @@ describe('CI backend workload (Equoria-6w2ir)', () => {
     for (const name of ['Abc', 'Jade', 'Kite', 'Oregon', 'Pony', 'z', '42', '_new', 'Été', '']) {
       const hits = mainShards(horses + name + suffix);
       expect(hits).toHaveLength(1);
-      expect([1, 4, 5, 6, 7, 8, 9, 10, 11, 12]).toContain(hits[0]);
+      expect([1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]).toContain(hits[0]);
     }
     expect(mainShards(`${horses}futureCoatColors.integration.test.mjs`)).toEqual([2]);
     expect(mainShards(`${horses}nested/new${suffix}`)).toEqual([2]);
