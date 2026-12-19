@@ -1,3 +1,11 @@
+-- Equoria-dqf5d (Q-DESK-681 A, Q-DESK-682 B, Q-DESK-760). Vyatka horse: Belousova 2023 (2,949 records, 86 DNA-tested
+-- horses) and Belousova 2020 (31 tested, 11 D/D) show no Roan in the purebred scope, so Roan takes one 5-point step down
+-- (Rn/rn 0.10 -> 0.05, rn/rn 0.90 -> 0.95). The tested group also has two-copy Dun, one Cr/Cr+Dun stallion and one
+-- W20/n D/nd2 stallion. Each of those is known from a few horses, so single Cream (n/Cr) and W20 (W20/w) become
+-- one-copy founder rolls of about 1 in 200 (0.005; the other copy keeps 0.995). Two-copy Dun (D/D 0.05) takes one
+-- 5-point step from nd2/nd2 (0.15 -> 0.10), which keeps the other Dun weights. No double Cream or W20/W20 founder is
+-- seeded; breeding keeps any non-lethal genotype whose alleles belong to the breed. Base colors, markings, modifiers,
+-- shades and every other weight are unchanged, and existing horses keep their coats.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Vyatka horse', 'Pleasure Driving', $json${
   "allowedAlleles": {
@@ -15,9 +23,11 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "At/a"
     ],
     "Cr_Cream": [
-      "n/n"
+      "n/n",
+      "n/Cr"
     ],
     "D_Dun": [
+      "D/D",
       "D/nd1",
       "D/nd2",
       "nd1/nd1",
@@ -38,7 +48,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "Rn/rn"
     ],
     "W_DominantWhite": [
-      "w/w"
+      "w/w",
+      "W20/w"
     ],
     "TO_Tobiano": [
       "to/to"
@@ -87,14 +98,16 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "At/a": 0.1
     },
     "Cr_Cream": {
-      "n/n": 1
+      "n/n": 0.995,
+      "n/Cr": 0.005
     },
     "D_Dun": {
+      "D/D": 0.05,
       "D/nd1": 0.4,
       "D/nd2": 0.22,
       "nd1/nd1": 0.1,
       "nd1/nd2": 0.13,
-      "nd2/nd2": 0.15
+      "nd2/nd2": 0.1
     },
     "Z_Silver": {
       "n/n": 1
@@ -106,11 +119,12 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "g/g": 1
     },
     "Rn_Roan": {
-      "rn/rn": 0.9,
-      "Rn/rn": 0.1
+      "rn/rn": 0.95,
+      "Rn/rn": 0.05
     },
     "W_DominantWhite": {
-      "w/w": 1
+      "w/w": 0.995,
+      "W20/w": 0.005
     },
     "TO_Tobiano": {
       "to/to": 1

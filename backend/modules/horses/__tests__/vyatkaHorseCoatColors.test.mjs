@@ -1,0 +1,514 @@
+/**
+ * Vyatka horse founder colors (Equoria-dqf5d, Q-DESK-681 A, Q-DESK-682 B, Q-DESK-760). Targets are game estimates, never shown.
+ *
+ * Old contract (seed on master): Cr_Cream n/n only, W_DominantWhite w/w only, D_Dun with no D/D (D/nd1 0.40, D/nd2 0.22,
+ * nd1/nd1 0.10, nd1/nd2 0.13, nd2/nd2 0.15), Rn_Roan rn/rn 0.90 and Rn/rn 0.10 (10% classic Roan).
+ * Evidence (pure breed only, Q-DESK-760): Belousova 2023 (2,949 records, 86 DNA-tested horses) reports no Roan in the purebred
+ * scope; Belousova 2020 (31 tested, 11 D/D) shows two-copy Dun, one Cr/Cr plus Dun stallion and one W20/n D/nd2 stallion.
+ * New ruling: Roan moves one 5-point step in the direction of the research (Rn/rn 0.10 -> 0.05, Q-DESK-682 B), never to a quoted
+ * number (the research shows none, so 5% is a step, not a target); single Cream (n/Cr) and W20 (W20/w) are each known from a few
+ * tested horses, so each is a one-copy founder roll of about 1 in 200 (0.005, the other copy 0.995; Q-DESK-681 A); two-copy Dun
+ * takes one 5-point step (D/D 0.05 from nd2/nd2 0.15 -> 0.10). No double Cream or W20/W20 founder is seeded; breeding keeps any
+ * non-lethal genotype whose alleles belong to the breed, so Cr/Cr and W20/W20 foals of two carriers are viable (checked below).
+ * Base colors, white markings, modifiers, shade maps and every other weight are unchanged. Existing horses keep their coats.
+ *
+ * Every expected share is a hard-coded percent of the whole breed (or of the family on a forced stream), enumerated by script over
+ * all 864 combinations of the six loci that vary (E, A, Cr, D, Rn, W20) with the real generator weights and the real namer, rolled
+ * at 27,720 even steps of the shade draw per combination (the namer draws one number), never read from the seed under test.
+ * Every tolerance is 4.2 sampling deviations of its own share, capped at 0.15 points for a name or shade and 0.3 for a family;
+ * the seed's shade weights are pinned exactly, so a weight moved by 0.05 fails.
+ *
+ * Coverage table (every family with a shadeBias entry in the parsed seed, plus the cream and roan names the namer gives the Bay,
+ * Seal Brown, Black and Chestnut bases; shares of the whole breed; tolerance in points; "worst" is the largest deviation in
+ * sampling deviations over the committed seeds and six more, offsets 11, 22, 33, 44, 55 and 66 added to every seed, against a
+ * limit of 4.2; every number measured by script, sd multiple 4.20 everywhere):
+ *   family (shadeBias)  founder share  stream (rolls)                               tolerance        worst
+ *   Bay Dun             32.9933%       whole-breed name + 3 shades (2.0M)           0.0887-0.1396    1.91
+ *   Grulla              16.7196%       whole-breed name + 5 shades (2.0M)           0.0534-0.1108    2.97
+ *   Bay                 16.2504%       whole-breed names, 3 (2.0M)                  0.0640-0.0732    1.68
+ *   Black                8.2350%       whole-breed names, 2 (2.0M)                  0.0590           1.80
+ *   Red Dun              7.5998%       whole-breed name + 3 shades (2.0M)           0.0443-0.0787    2.68
+ *   Chestnut             3.7423%       forced family, 3 shades (2.0M)               0.1361-0.1455    1.98
+ *                                      whole-breed names, 4 (2.0M)                  0.0220-0.0361    1.99
+ *   Seal Brown           2.9645%       forced family, 7 names (2.0M)                0.1039           2.07
+ *                                      whole-breed names, 7 (2.0M)                  0.0193           2.06
+ *   Blue Roan            0.4400%       forced family, 3 shades (2.0M)               0.1188-0.1455    1.01
+ *   Red Roan             0.1990%       forced family, 3 shades (2.0M)               0.1145-0.1479    3.16
+ *   Seal Dun, Seal Brown Roan, Bay Roan, Bay Dun Roan, Grulla Roan, Red Dun Roan: whole-breed names (2.0M), 0.0204-0.0706.
+ *   Cream names (Classic Buckskin, Classic Palomino, Dunskin, Dunalino, Smoky Black, Smoky Grulla, Seal Buckskin, Seal Brown
+ *   Dunskin, Buckskin Roan, Palomino Roan): whole-breed names (2.0M), tolerance 4.2 sd of each own share, 0.0009-0.0121.
+ *   Genotype shares on the same 2.0M stream: n/Cr 0.5%, W20/w 0.5% (tolerance 0.0209), D/D 5%, Rn/rn 5% (tolerance 0.0647).
+ *   Halving or doubling n/Cr or W20/w moves its share by 0.25 points (12 times the 0.0209 tolerance); halving D/D moves it 2.5 points; a Roan weight moved by 0.05 moves it 5 points.
+ * Named checks: Seal Brown Roan, Seal Dun, Seal Buckskin and Seal Brown Dunskin each have their own share check and a forced-loci
+ * name check; Seal Perlino (Cr/Cr, a foal-only genotype) has a forced-loci name check. Seeds: whole-breed 20261501, forced 20261502
+ * to 20261505. The committed seeds were fixed before any run; the six offset seeds are a scratch sweep, not committed. All checks
+ * passed on all seven seeds (largest deviation 3.16 sampling deviations).
+ *
+ * Grulla note: the parsed seed's Grulla weights are five equal shades (0.2 each; the seed file's legacy "silver grey / standard /
+ * burnished" keys are rewritten by the parser), so Grulla is checked as five 3.3439% shares of the breed.
+ *
+ * Documented cost (constants only, Q-DESK-682 B): the research shows no Roan at all, so Roan stays 5% after one 5-point step (5
+ * points remain for later steps); the Belousova groups give no Cream or W20 frequency, so 0.5% is the Q-DESK-681 A estimate, not a
+ * measurement; D/D 5% is one step toward the tested 11 of 31 (35%), a gap of 30 points left for later steps.
+ */
+import { describe, it, expect, beforeAll } from '@jest/globals';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
+import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { selectShade } from '../services/coatShade.mjs';
+import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
+import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Vyatka horse.txt');
+const shadeRolls = 2000000;
+const forcedRolls = 2000000;
+const lockstepRolls = 30000;
+const inheritanceRolls = 60000;
+const shadeCap = 0.15;
+const sigmas = 4.2;
+const sampleDeviation = (percent, count) => {
+  const p = percent / 100;
+  return Math.sqrt((p * (1 - p)) / count) * 100;
+};
+const shareTolerance = (percent, count, cap) => Math.min(cap, sigmas * sampleDeviation(percent, count));
+const deviationsInTolerance = (percent, count, cap) =>
+  shareTolerance(percent, count, cap) / sampleDeviation(percent, count);
+
+const sealNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Sealskin',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+];
+const sealNameOfShade = {
+  standard: 'Standard Seal Brown',
+  dark: 'Dark Seal Brown',
+  light: 'Light Seal Brown',
+  sealskin: 'Sealskin',
+  black: 'Black Seal Brown',
+  mahogany: 'Mahogany Seal Brown',
+  chocolate: 'Chocolate Seal Brown',
+};
+const chestnutNameOfShade = {
+  light: ['Light Chestnut'],
+  medium: ['Red Chestnut'],
+  dark: ['Dark Chestnut', 'Liver Chestnut'],
+};
+
+// The loci every forced stream fixes besides its base color: no Cream, no W20, no Grey, no Dun (unless the stream is about it).
+const plainLoci = { Cr_Cream: 'n/n', W_DominantWhite: 'w/w', G_Gray: 'g/g', D_Dun: 'nd2/nd2', Rn_Roan: 'rn/rn' };
+const forcedStreams = [
+  {
+    family: 'Seal Brown',
+    seed: 20261502,
+    loci: { ...plainLoci, E_Extension: 'E/e', A_Agouti: 'At/a' },
+    shares: Object.fromEntries(sealNames.map(name => [name, 14.2857])),
+    keyOf: shade => sealNameOfShade[shade],
+    matches: (phenotype, shade) => phenotype.colorName === sealNameOfShade[shade] && phenotype.shade === 'standard',
+  },
+  {
+    family: 'Chestnut',
+    seed: 20261503,
+    loci: { ...plainLoci, E_Extension: 'e/e', A_Agouti: 'A/a' },
+    shares: { light: 30, medium: 40, dark: 30 },
+    keyOf: shade => shade,
+    matches: (phenotype, shade) =>
+      chestnutNameOfShade[shade].includes(phenotype.colorName) && phenotype.shade === 'standard',
+  },
+  {
+    family: 'Red Roan',
+    seed: 20261504,
+    loci: { ...plainLoci, E_Extension: 'e/e', A_Agouti: 'A/a', Rn_Roan: 'Rn/rn' },
+    shares: { light: 45.4545, standard: 36.3636, dark: 18.1818 },
+    keyOf: shade => shade,
+    matches: (phenotype, shade) => phenotype.colorName === 'Red Roan' && phenotype.shade === shade,
+  },
+  {
+    family: 'Blue Roan',
+    seed: 20261505,
+    loci: { ...plainLoci, E_Extension: 'E/e', A_Agouti: 'a/a', Rn_Roan: 'Rn/rn' },
+    shares: { light: 40, standard: 40, dark: 20 },
+    keyOf: shade => shade,
+    matches: (phenotype, shade) => phenotype.colorName === 'Blue Roan' && phenotype.shade === shade,
+  },
+];
+
+// Percent of the whole breed, hard-coded (enumerated by script, see the header).
+const nameTargets = {
+  'Bay Dun': 32.9933,
+  Grulla: 16.7196,
+  'Red Dun': 7.5998,
+  'Standard Bay': 6.5002,
+  'Seal Dun': 6.019,
+  'Golden Bay': 4.8751,
+  'Mahogany Bay': 4.8751,
+  'Nonfading Black': 4.1175,
+  'Fading Black': 4.1175,
+  'Bay Dun Roan': 1.7365,
+  'Red Chestnut': 1.4973,
+  'Light Chestnut': 1.123,
+  'Grulla Roan': 0.88,
+  'Bay Roan': 0.864,
+  'Dark Chestnut': 0.5719,
+  'Liver Chestnut': 0.551,
+  'Seal Brown Roan': 0.4752,
+  'Blue Roan': 0.44,
+  ...Object.fromEntries(sealNames.map(name => [name, 0.4235])),
+  'Red Dun Roan': 0.4,
+  'Red Roan': 0.199,
+  Dunskin: 0.1658,
+  'Smoky Grulla': 0.084,
+  'Classic Buckskin': 0.0817,
+  'Smoky Black': 0.0414,
+  Dunalino: 0.0382,
+  'Seal Brown Dunskin': 0.0302,
+  'Classic Palomino': 0.0188,
+  'Seal Buckskin': 0.0149,
+  'Buckskin Roan': 0.0043,
+  'Palomino Roan': 0.001,
+};
+const pairTargets = {
+  'Bay Dun|standard': 13.1973,
+  'Bay Dun|light': 9.898,
+  'Bay Dun|dark': 9.898,
+  'Grulla|light': 3.3439,
+  'Grulla|standard': 3.3439,
+  'Grulla|mouse': 3.3439,
+  'Grulla|slate': 3.3439,
+  'Grulla|dark': 3.3439,
+  'Red Dun|light': 3.0399,
+  'Red Dun|standard': 2.2799,
+  'Red Dun|dark': 2.2799,
+};
+const genotypeTargets = [
+  { key: 'Cr_Cream:n/Cr', label: 'single Cream n/Cr', percent: 0.5 },
+  { key: 'W_DominantWhite:W20/w', label: 'W20/w', percent: 0.5 },
+  { key: 'D_Dun:D/D', label: 'two-copy Dun D/D', percent: 5 },
+  { key: 'Rn_Roan:Rn/rn', label: 'classic Roan carriers', percent: 5 },
+];
+// Founder names no genotype of this profile can roll (no Silver, Champagne, Pearl, Mushroom, Grey or pattern gene; Cr/Cr is
+// foal-only, so the double-Cream names are checked by forced loci below, not as founders).
+const neverRollNames = [
+  'Seal Perlino',
+  'Perlino',
+  'Perlino Dun',
+  'Perlino Roan',
+  'Cremello',
+  'Cremello Dun',
+  'Smoky Cream',
+  'Smoky Cream Dun',
+  'Seal Pearl',
+  'Mushroom Seal Brown',
+  'Sable',
+  'Silver Seal',
+  'Silver Bay',
+  'Silver Grulla',
+  'Champagne',
+  'Brindle',
+  'Dapple Grey',
+  'Steel Grey',
+  'Rose Grey',
+  'White Grey',
+  'Fleabitten Grey',
+  'Light Dapple Grey',
+  'Dominant White',
+];
+// Named forced-loci checks (the namer is deterministic for these genotypes): [label, loci, name].
+const forcedNames = [
+  ['Seal Buckskin', { E_Extension: 'E/e', A_Agouti: 'At/a', Cr_Cream: 'n/Cr' }, 'Seal Buckskin'],
+  [
+    'Seal Brown Dunskin',
+    { E_Extension: 'E/e', A_Agouti: 'At/a', Cr_Cream: 'n/Cr', D_Dun: 'D/nd1' },
+    'Seal Brown Dunskin',
+  ],
+  [
+    'Seal Brown Dunskin on D/D',
+    { E_Extension: 'E/e', A_Agouti: 'At/a', Cr_Cream: 'n/Cr', D_Dun: 'D/D' },
+    'Seal Brown Dunskin',
+  ],
+  ['Seal Dun', { E_Extension: 'E/e', A_Agouti: 'At/a', D_Dun: 'D/nd1' }, 'Seal Dun'],
+  ['Seal Dun on D/D', { E_Extension: 'E/e', A_Agouti: 'At/a', D_Dun: 'D/D' }, 'Seal Dun'],
+  ['Seal Brown Roan', { E_Extension: 'E/e', A_Agouti: 'At/a', Rn_Roan: 'Rn/rn' }, 'Seal Brown Roan'],
+  ['Seal Perlino (foal of two carriers)', { E_Extension: 'E/e', A_Agouti: 'At/a', Cr_Cream: 'Cr/Cr' }, 'Seal Perlino'],
+  ['Classic Buckskin', { E_Extension: 'E/e', A_Agouti: 'A/a', Cr_Cream: 'n/Cr' }, 'Classic Buckskin'],
+  ['Dunskin', { E_Extension: 'E/e', A_Agouti: 'A/a', Cr_Cream: 'n/Cr', D_Dun: 'D/nd1' }, 'Dunskin'],
+  ['Classic Palomino', { E_Extension: 'e/e', A_Agouti: 'A/a', Cr_Cream: 'n/Cr' }, 'Classic Palomino'],
+  ['Dunalino', { E_Extension: 'e/e', A_Agouti: 'A/a', Cr_Cream: 'n/Cr', D_Dun: 'D/nd1' }, 'Dunalino'],
+  ['Smoky Black', { E_Extension: 'E/e', A_Agouti: 'a/a', Cr_Cream: 'n/Cr' }, 'Smoky Black'],
+  ['Smoky Grulla', { E_Extension: 'E/e', A_Agouti: 'a/a', Cr_Cream: 'n/Cr', D_Dun: 'D/nd1' }, 'Smoky Grulla'],
+  ['Perlino (foal of two carriers)', { E_Extension: 'E/e', A_Agouti: 'A/a', Cr_Cream: 'Cr/Cr' }, 'Perlino'],
+  ['Cremello (foal of two carriers)', { E_Extension: 'e/e', A_Agouti: 'A/a', Cr_Cream: 'Cr/Cr' }, 'Cremello'],
+];
+
+describe('Vyatka horse coat colors (Equoria-dqf5d)', () => {
+  let profile;
+  let breedName;
+  let offList = 0;
+  let twoCopyFounders = 0;
+  const genotypeCounts = {};
+  const nameCounts = new Map();
+  const pairCounts = new Map();
+  const forcedCounts = new Map();
+  const forcedNameResults = [];
+
+  beforeAll(() => {
+    ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Vyatka horse.txt'));
+    const rng = seededRng(20261501);
+    for (let i = 0; i < shadeRolls; i++) {
+      const genotype = generateGenotype(profile, rng);
+      for (const [locus, pair] of Object.entries(genotype)) {
+        if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
+          offList++;
+        }
+      }
+      for (const key of ['Cr_Cream', 'W_DominantWhite', 'D_Dun', 'Rn_Roan']) {
+        const tag = `${key}:${genotype[key]}`;
+        genotypeCounts[tag] = (genotypeCounts[tag] ?? 0) + 1;
+      }
+      if (genotype.Cr_Cream === 'Cr/Cr' || genotype.W_DominantWhite === 'W20/W20') {
+        twoCopyFounders++;
+      }
+      const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+      nameCounts.set(phenotype.colorName, (nameCounts.get(phenotype.colorName) ?? 0) + 1);
+      const pairKey = `${phenotype.colorName}|${phenotype.shade}`;
+      pairCounts.set(pairKey, (pairCounts.get(pairKey) ?? 0) + 1);
+    }
+    for (const { family, seed, loci, keyOf, matches } of forcedStreams) {
+      const rollRng = seededRng(seed);
+      const tallies = new Map();
+      for (let i = 0; i < forcedRolls; i++) {
+        const key = keyOf(selectShade(family, profile.shadeBias, 0, rollRng));
+        tallies.set(key, (tallies.get(key) ?? 0) + 1);
+      }
+      // Lockstep: the real generator draws each horse, the real namer names it; a twin generator of the same seed feeds the
+      // direct roll. Equal rolls prove the direct stream above is the namer's own stream.
+      const namerRng = seededRng(seed);
+      const twinRng = seededRng(seed);
+      const genotypeRng = seededRng(seed + 1000);
+      let mismatches = 0;
+      for (let i = 0; i < lockstepRolls; i++) {
+        const genotype = { ...generateGenotype(profile, genotypeRng), ...loci };
+        const phenotype = calculateBreedPhenotype(genotype, profile, namerRng);
+        if (!matches(phenotype, selectShade(family, profile.shadeBias, 0, twinRng))) {
+          mismatches++;
+        }
+      }
+      forcedCounts.set(family, { tallies, mismatches });
+    }
+    const nameRng = seededRng(20261506);
+    for (const [label, loci, expected] of forcedNames) {
+      const names = new Set();
+      for (let i = 0; i < 40; i++) {
+        const genotype = { ...generateGenotype(profile, nameRng), ...plainLoci, ...loci };
+        names.add(calculateBreedPhenotype(genotype, profile, nameRng).colorName);
+      }
+      forcedNameResults.push([label, [...names], expected]);
+    }
+  }, 600000);
+
+  const near = (actual, percent, count, cap) =>
+    expect(Math.abs(actual - percent)).toBeLessThan(shareTolerance(percent, count, cap));
+
+  it('reads its own seed file: the parsed breed name is exactly Vyatka horse, and only listed genotypes roll', () => {
+    expect(breedName).toBe('Vyatka horse');
+    expect(offList).toBe(0);
+    expect(twoCopyFounders).toBe(0);
+  });
+
+  it('stores the one-copy Cream and W20 rolls, the D/D step and the Roan step, and leaves the other weights as they were', () => {
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.005 });
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w']);
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005 });
+    expect(profile.allowedAlleles.D_Dun).toEqual(['D/D', 'D/nd1', 'D/nd2', 'nd1/nd1', 'nd1/nd2', 'nd2/nd2']);
+    expect(profile.alleleWeights.D_Dun).toEqual({
+      'D/D': 0.05,
+      'D/nd1': 0.4,
+      'D/nd2': 0.22,
+      'nd1/nd1': 0.1,
+      'nd1/nd2': 0.13,
+      'nd2/nd2': 0.1,
+    });
+    expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
+    expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.95, 'Rn/rn': 0.05 });
+    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.12, 'E/e': 0.45, 'E/E': 0.43 });
+    expect(profile.alleleWeights.A_Agouti).toEqual({
+      'a/a': 0.3,
+      'A/a': 0.4,
+      'A/A': 0.128,
+      'A/At': 0.064,
+      'At/At': 0.008,
+      'At/a': 0.1,
+    });
+    expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
+    expect(profile.alleleWeights.Z_Silver).toEqual({ 'n/n': 1 });
+    expect(profile.alleleWeights.Ch_Champagne).toEqual({ 'n/n': 1 });
+    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 1 });
+    expect(profile.alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 1 });
+    for (const locus of ['Cr_Cream', 'D_Dun', 'Rn_Roan', 'W_DominantWhite', 'E_Extension', 'A_Agouti']) {
+      const sum = Object.values(profile.alleleWeights[locus]).reduce((x, y) => x + y, 0);
+      expect(sum).toBeCloseTo(1, 10);
+    }
+  });
+
+  it('fails if the old contract returns: Roan 10%, no Cream, no W20 and no D/D', () => {
+    expect(profile.alleleWeights.Rn_Roan['Rn/rn']).not.toBe(0.1);
+    expect(profile.alleleWeights.Cr_Cream['n/Cr']).toBeGreaterThan(0);
+    expect(profile.alleleWeights.W_DominantWhite['W20/w']).toBeGreaterThan(0);
+    expect(profile.alleleWeights.D_Dun['D/D']).toBeGreaterThan(0);
+    expect(Math.abs(((genotypeCounts['Rn_Roan:Rn/rn'] ?? 0) / shadeRolls) * 100 - 10)).toBeGreaterThan(4);
+  });
+
+  it('keeps the shade weight maps exactly as the parsed seed states them', () => {
+    expect(profile.shadeBias).toEqual({
+      Bay: { light: 0.3, standard: 0.4, dark: 0.3 },
+      'Seal Brown': {
+        standard: 0.143,
+        dark: 0.143,
+        light: 0.143,
+        sealskin: 0.143,
+        black: 0.143,
+        mahogany: 0.143,
+        chocolate: 0.143,
+      },
+      Black: { standard: 0.5, faded: 0.5 },
+      Chestnut: { light: 0.3, medium: 0.4, dark: 0.3 },
+      Grulla: { light: 0.2, standard: 0.2, mouse: 0.2, slate: 0.2, dark: 0.2 },
+      'Bay Dun': { light: 0.3, standard: 0.4, dark: 0.3 },
+      'Red Dun': { light: 0.4, standard: 0.3, dark: 0.3 },
+      'Red Roan': { light: 0.45, standard: 0.35, dark: 0.2 },
+      'Blue Roan': { light: 0.4, standard: 0.4, dark: 0.2 },
+    });
+  });
+
+  it.each(genotypeTargets.map(target => [target.label, target]))(
+    'rolls %s within its tolerance of the hard-coded founder share',
+    (label, { key, percent }) => {
+      near(((genotypeCounts[key] ?? 0) / shadeRolls) * 100, percent, shadeRolls, shadeCap);
+    },
+  );
+
+  it('documents the cost of one step as constants: no Roan in the research, a tested D/D share far above the seed', () => {
+    const seed = { roan: 5, dd: 5, cream: 0.5, w20: 0.5 };
+    expect(10 - seed.roan).toBeCloseTo(5, 2);
+    expect(seed.roan - 0).toBeCloseTo(5, 2);
+    expect((11 / 31) * 100 - seed.dd).toBeGreaterThan(29);
+    expect(0.15 - 0.1).toBeCloseTo(0.05, 10);
+    expect(seed.cream).toBe(seed.w20);
+  });
+
+  it('rolls only the named coats and every one of them occurs', () => {
+    const known = new Set(Object.keys(nameTargets));
+    expect([...nameCounts.keys()].filter(name => !known.has(name))).toEqual([]);
+    for (const name of known) {
+      expect([name, (nameCounts.get(name) ?? 0) > 0]).toEqual([name, true]);
+    }
+  });
+
+  it('rolls every coat name within 4.2 sampling deviations of its hard-coded share (cap 0.15 points of the breed)', () => {
+    for (const [name, percent] of Object.entries(nameTargets)) {
+      const share = ((nameCounts.get(name) ?? 0) / shadeRolls) * 100;
+      expect([name, Math.abs(share - percent) < shareTolerance(percent, shadeRolls, shadeCap)]).toEqual([name, true]);
+    }
+  });
+
+  it('rolls the Bay Dun, Grulla and Red Dun shades within 4.2 sampling deviations of their hard-coded shares', () => {
+    for (const [pair, percent] of Object.entries(pairTargets)) {
+      const share = ((pairCounts.get(pair) ?? 0) / shadeRolls) * 100;
+      expect([pair, Math.abs(share - percent) < shareTolerance(percent, shadeRolls, shadeCap)]).toEqual([pair, true]);
+    }
+  });
+
+  it.each(['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'])(
+    'rolls %s by its own name (a modifier on the seal brown base)',
+    name => {
+      expect([name, (nameCounts.get(name) ?? 0) > 0]).toEqual([name, true]);
+    },
+  );
+
+  it.each(forcedNames.map(([label, , expected], index) => [label, index, expected]))(
+    'names the forced %s genotype exactly',
+    (label, index, expected) => {
+      expect(forcedNameResults[index]).toEqual([label, [expected], expected]);
+    },
+  );
+
+  for (const { family, shares } of forcedStreams) {
+    it(`names every ${family} horse of the real generator and namer as the direct shade roll does (${lockstepRolls} rolls), and rolls its shares within 0.15 points of the family (${forcedRolls} rolls)`, () => {
+      const { tallies, mismatches } = forcedCounts.get(family);
+      expect([family, mismatches]).toEqual([family, 0]);
+      expect([family, [...tallies.keys()].sort()]).toEqual([family, Object.keys(shares).sort()]);
+      for (const [key, percent] of Object.entries(shares)) {
+        const share = ((tallies.get(key) ?? 0) / forcedRolls) * 100;
+        const limit = shareTolerance(percent, forcedRolls, shadeCap);
+        expect([family, key, Math.abs(share - percent) < limit]).toEqual([family, key, true]);
+      }
+    });
+  }
+
+  it('sizes every check at 4 sampling deviations or more, at the 0.15 point cap', () => {
+    const multiples = [
+      ...Object.entries(nameTargets).map(([name, percent]) => [
+        name,
+        deviationsInTolerance(percent, shadeRolls, shadeCap),
+      ]),
+      ...Object.entries(pairTargets).map(([pair, percent]) => [
+        pair,
+        deviationsInTolerance(percent, shadeRolls, shadeCap),
+      ]),
+      ...genotypeTargets.map(({ label, percent }) => [label, deviationsInTolerance(percent, shadeRolls, shadeCap)]),
+      ...forcedStreams.flatMap(({ family, shares }) =>
+        Object.entries(shares).map(([key, percent]) => [
+          `${family} ${key}`,
+          deviationsInTolerance(percent, forcedRolls, shadeCap),
+        ]),
+      ),
+    ];
+    expect(multiples.filter(([, multiple]) => multiple < 4)).toEqual([]);
+  });
+
+  it.each(neverRollNames)('never rolls %s as a founder (no gene for it in this profile, or foal-only)', name => {
+    expect([name, nameCounts.has(name)]).toEqual([name, false]);
+  });
+
+  it('keeps two-copy Cream and W20 viable for foals of two carrier parents, and two-copy Dun for D/nd1 parents', () => {
+    const rng = seededRng(20261507);
+    const parentRng = seededRng(20261508);
+    const parent = {
+      ...generateGenotype(profile, parentRng),
+      Cr_Cream: 'n/Cr',
+      W_DominantWhite: 'W20/w',
+      D_Dun: 'D/nd1',
+    };
+    const seen = { Cr_Cream: 0, W_DominantWhite: 0, D_Dun: 0 };
+    for (let i = 0; i < inheritanceRolls; i++) {
+      const foal = inheritColorGenotype(parent, parent, profile, rng);
+      if (foal.Cr_Cream === 'Cr/Cr') {
+        seen.Cr_Cream++;
+      }
+      if (foal.W_DominantWhite === 'W20/W20') {
+        seen.W_DominantWhite++;
+      }
+      if (foal.D_Dun === 'D/D') {
+        seen.D_Dun++;
+      }
+    }
+    // Only a fatal combination re-rolls (q422); the Cream and W20 doubles live (owner q399), so a quarter of such foals take two copies.
+    for (const [locus, count] of Object.entries(seen)) {
+      expect([locus, count > inheritanceRolls * 0.2 && count < inheritanceRolls * 0.3]).toEqual([locus, true]);
+    }
+  });
+
+  it('leaves white markings and modifiers as they were', () => {
+    expect(profile.markingBias.face).toEqual({ none: 0.55, star: 0.22, strip: 0.12, blaze: 0.04, snip: 0.07 });
+    expect(profile.markingBias.legsGeneralProbability).toBe(0.2);
+    expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.18, flaxen: 0.06, pangare: 0.1, rabicano: 0.1 });
+  });
+});
