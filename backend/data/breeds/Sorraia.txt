@@ -71,9 +71,9 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {
-      "e/e": 0.05,
+      "e/e": 0,
       "E/e": 0.35,
-      "E/E": 0.6
+      "E/E": 0.65
     },
     "A_Agouti": {
       "a/a": 0.55,
