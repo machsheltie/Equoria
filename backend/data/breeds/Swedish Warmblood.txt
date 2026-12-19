@@ -24,7 +24,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "nd2/nd2"
     ],
     "Z_Silver": [
-      "n/n"
+      "n/n",
+      "Z/n"
     ],
     "Ch_Champagne": [
       "n/n"
@@ -95,7 +96,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "nd2/nd2": 0.75
     },
     "Z_Silver": {
-      "n/n": 1
+      "n/n": 0.995,
+      "Z/n": 0.005
     },
     "Ch_Champagne": {
       "n/n": 1
@@ -207,7 +209,12 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     },
     "Smoky Black": {
       "standard": 1
-    }
+    },
+    "Silver Bay": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Black": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Seal": {"light": 0.333, "brushed bronze": 0.333, "burnished": 0.333},
+    "Silver Smoky Black": {"steel": 0.5, "rich black": 0.5}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1,
