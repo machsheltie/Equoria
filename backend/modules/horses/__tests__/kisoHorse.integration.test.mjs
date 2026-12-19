@@ -1,7 +1,7 @@
 /**
  * Kiso horse colors against the real database (Equoria-upc1k): the database row equals the seed, and the data-only migration
- * 20261222160000 turns the prior row (E_Extension e/e 0.10, E/e 0.40, E/E 0.50; A_Agouti a/a 0.10, A/a 0.36, A/A 0.288, A/At
- * 0.144, At/At 0.018, At/a 0.09) into that seed without touching other rows or other keys of the profile.
+ * 20261222160000 turns the prior row (A_Agouti a/a 0.10, A/a 0.36, A/A 0.288, A/At 0.144, At/At 0.018, At/a 0.09; E_Extension e/e 0.10,
+ * E/e 0.40, E/E 0.50, which it leaves alone) into that seed without touching other rows or other keys of the profile.
  * Real database (equoria_test or its private lane), real SQL and services, no mocks.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -42,7 +42,7 @@ const { profile, defaultTrait } = parseBreedSourceFile(
 );
 const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
-  previous.alleleWeights.E_Extension = { 'e/e': 0.1, 'E/e': 0.4, 'E/E': 0.5 };
+  previous.alleleWeights.E_Extension = { 'e/e': 0.1, 'E/e': 0.4, 'E/E': 0.5 }; // old row; the migration leaves E_Extension alone
   previous.alleleWeights.A_Agouti = {
     'a/a': 0.1,
     'A/a': 0.36,
@@ -82,16 +82,16 @@ describe('Kiso horse in the real database (Equoria-upc1k)', () => {
     expect(row.defaultTrait).toBe('Gymkhana');
   });
 
-  it('stores the one-step Chestnut and Black weights and leaves true Dun, Cream and the white markings alone', () => {
+  it('stores the one-step Black weights, keeps Chestnut as it was, and leaves true Dun, Cream and the white markings alone', () => {
     const { alleleWeights, markingBias } = row.breedGeneticProfile;
-    expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.05, 'E/e': 0.4, 'E/E': 0.55 });
+    expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.1, 'E/e': 0.4, 'E/E': 0.5 });
     expect(alleleWeights.A_Agouti).toEqual({
-      'a/a': 0.0421,
-      'A/a': 0.3832,
-      'A/A': 0.3064,
-      'A/At': 0.1533,
-      'At/At': 0.0192,
-      'At/a': 0.0958,
+      'a/a': 0.0445,
+      'A/a': 0.3822,
+      'A/A': 0.3058,
+      'A/At': 0.1529,
+      'At/At': 0.0191,
+      'At/a': 0.0955,
     });
     expect(alleleWeights.D_Dun).toEqual({
       'D/nd1': 0.1,
