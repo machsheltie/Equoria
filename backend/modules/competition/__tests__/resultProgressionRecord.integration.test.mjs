@@ -26,7 +26,7 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 
 const uid = () => randomBytes(6).toString('hex');
 // The Dressage stats the post-show roll may raise (rules/competitionRewards.mjs).
-const dressageGainStats = ['precision', 'focus', 'obedience'];
+const dressageGainStats = ['precision', 'flexibility', 'obedience'];
 
 const cleanup = createCleanupTracker();
 afterAll(() => cleanup.run(), 60000);
@@ -102,7 +102,7 @@ async function makeCloseableShow(creatorId, tag, extra = {}) {
   });
 }
 
-const statSelect = { precision: true, focus: true, obedience: true };
+const statSelect = { precision: true, flexibility: true, obedience: true };
 
 describe('competition results record Horse Points and stat gains (R6)', () => {
   it('the nightly executor records every entrant’s Horse Points and only a stat gain that really happened', async () => {
@@ -187,6 +187,49 @@ describe('competition results record Horse Points and stat gains (R6)', () => {
       horsePointsAwarded: computePlacementAwards(1).horseXp,
       statGains: { stat: 'precision', gain: 1 },
     });
+  }, 30000);
+
+  // Owner ten-stat table (2026-12-08): Dressage raises precision, flexibility or obedience.
+  it('records a flexibility gain when the roll picks the second Dressage stat', async () => {
+    const owner = await makeOwner('F');
+    const horseIds = [];
+    const horse = await makeHorse(owner.id, 50, horseIds);
+    const show = await makeCloseableShow(owner.id, 'F', { status: 'completed' });
+    registerCleanup({ showIds: [show.id], horseIds, userIds: [owner.id] });
+    await prisma.competitionResult.create({
+      data: {
+        score: 60,
+        placement: 1,
+        discipline: 'Dressage',
+        runDate: new Date(),
+        showName: show.name,
+        prizeWon: 0,
+        horseId: horse.id,
+        showId: show.id,
+      },
+    });
+    const before = await prisma.horse.findUnique({ where: { id: horse.id }, select: statSelect });
+    const rolls = [0, 0.5]; // the roll succeeds, then picks index 1 of the Dressage stats
+    await prisma.$transaction(async tx => {
+      const progression = await awardPlacementProgression(tx, {
+        horseId: horse.id,
+        ownerId: owner.id,
+        placementNumber: 1,
+        discipline: 'Dressage',
+        horseName: horse.name,
+        rng: () => rolls.shift(),
+      });
+      await recordProgressionOnResult(tx, { showId: show.id, horseId: horse.id }, progression);
+    });
+    const row = await prisma.competitionResult.findUnique({
+      where: { showIdHorseId: { showId: show.id, horseId: horse.id } },
+      select: { statGains: true },
+    });
+    expect(row.statGains).toEqual({ stat: 'flexibility', gain: 1 });
+    const after = await prisma.horse.findUnique({ where: { id: horse.id }, select: statSelect });
+    expect(after.flexibility).toBe(before.flexibility + 1);
+    expect(after.precision).toBe(before.precision);
+    expect(after.obedience).toBe(before.obedience);
   }, 30000);
 
   // Owner ruling R8 (2026-10-15): stats are never capped. Old contract: a horse at
