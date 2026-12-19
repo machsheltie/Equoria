@@ -226,7 +226,20 @@ test.describe.serial('Feed stat-gain notifications — end-to-end (Equoria-50pn)
     const feedButton = page.getByTestId('action-feed');
     await expect(feedButton).toBeEnabled({ timeout: 15_000 });
 
-    // The twelve stat numbers in the horse page's quick-stats summary.
+    // The ten approved stats, by the names the page renders (ten-stat table, owner 2026-12-08).
+    const tenStatNames = [
+      'agility',
+      'balance',
+      'flexibility',
+      'focus',
+      'intelligence',
+      'obedience',
+      'precision',
+      'speed',
+      'stamina',
+      'strength',
+    ];
+    // The ten stat numbers in the horse page's quick-stats summary (ten-stat table, owner 2026-12-08).
     const statValues = page.locator('[data-testid^="horse-quick-stat-"]');
     const readStats = async (): Promise<Record<string, number>> =>
       Object.fromEntries(
@@ -268,7 +281,8 @@ test.describe.serial('Feed stat-gain notifications — end-to-end (Equoria-50pn)
         }).toPass({ timeout: 15_000 });
       }
 
-      await expect(statValues).toHaveCount(12, { timeout: 15_000 });
+      await expect(statValues).toHaveCount(tenStatNames.length, { timeout: 15_000 });
+      expect(Object.keys(await readStats()).sort()).toEqual([...tenStatNames].sort());
       const statsBefore = await readStats();
       for (const [name, value] of Object.entries(statsBefore)) {
         expect(Number.isInteger(value), `stat ${name} reads ${value}`).toBe(true);
@@ -305,7 +319,7 @@ test.describe.serial('Feed stat-gain notifications — end-to-end (Equoria-50pn)
 
       const boost = feedJson.data.statBoost;
       if (boost) {
-        // Stat-gain branch: exactly +1, to one of the page's twelve stats.
+        // Stat-gain branch: exactly +1, to one of the page's ten stats.
         expect(boost.amount).toBe(1);
         expect(Object.keys(statsBefore)).toContain(boost.stat);
         // The page itself changes: that stat's number rises by exactly 1 ...

@@ -83,7 +83,7 @@ export const guideSectionsShows: readonly GuideSection[] = [
       },
       {
         kind: 'example',
-        text: "**An example.** Moonflower enters a Hunter show. Her Balance is 80 (half of it counts: 40), her Precision is 60 (30%: 18) and her Intelligence is 50 (20%: 10). That's **68**. She has trained in Hunter for two weeks (**+10**) and wears a Hunter Saddle and a Hunter Bridle (**+5** and **+5**). Her score going into the ring is **88**.",
+        text: "**An example.** Moonflower enters a Hunter show. Her Balance is 80 (half of it counts: 40), her Precision is 60 (30%: 18) and her Focus is 50 (20%: 10). That's **68**. She has trained in Hunter for two weeks (**+10**) and wears a Hunter Saddle and a Hunter Bridle (**+5** and **+5**). Her score going into the ring is **88**.",
       },
       {
         kind: 'paragraph',
